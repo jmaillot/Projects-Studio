@@ -41,7 +41,7 @@
 **Depends on:** none. **Plans:** 1 plan
 
 Plans:
-- [ ] 114-01-PLAN.md — D-06 time-bomb fix + french-typography fixes + R-16 reframe (baseline → 0 documented failures)
+- [x] 114-01-PLAN.md — D-06 time-bomb fix + french-typography fixes + R-16 reframe (baseline → 0 documented failures)
 
 ### Phase 115: Lint Exit 0
 **Goal:** The linter runs clean repo-wide (R-19).
@@ -57,4 +57,4 @@ Plans:
 **Depends on:** 114 recommended (suite must be green to prove lint fixes behavior-neutral). **Plans:** 1
 
 Plans:
-- [ ] 115-01-PLAN.md — Fix all 88 lint errors per census worklist; lint exit-0 gate + zero-behavior-change diff audit
+- [x] 115-01-PLAN.md — Fix all 88 lint errors per census worklist; lint exit-0 gate + zero-behavior-change diff audit

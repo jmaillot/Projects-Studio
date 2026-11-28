@@ -17,14 +17,14 @@
 
 ### Phase 114: Baseline → Zero + R-16 reframe (test/docs-only)
 
-- [ ] **BASE-01**: D-06 time-bomb fixed — webhook-routes.test.mjs NOW derived relative to Date.now() (test-only); suite loses documented failure #2.
-- [ ] **BASE-02**: french-typography fixed — 47 breaches / 21 fr.json keys corrected (mechanical D-05 typography: punctuation/spacing rules); suite loses documented failure #1; full suite = **0 failures**.
-- [ ] **HK-05**: R-16 known-flake doc reframed per R-21 — governance.test.mjs:242 named as the second contention member (cross-referenced in both existing comment blocks); webhook-routes misattribution corrected in PROJECT.md if referenced.
+- [x] **BASE-01**: D-06 time-bomb fixed — webhook-routes.test.mjs NOW derived relative to Date.now() (test-only); suite loses documented failure #2.
+- [x] **BASE-02**: french-typography fixed — 47 breaches / 21 fr.json keys corrected (mechanical D-05 typography: punctuation/spacing rules); suite loses documented failure #1; full suite = **0 failures**.
+- [x] **HK-05**: R-16 known-flake doc reframed per R-21 — governance.test.mjs:242 named as the second contention member (cross-referenced in both existing comment blocks); webhook-routes misattribution corrected in PROJECT.md if referenced.
 
 ### Phase 115: Lint exit 0 (R-19)
 
-- [ ] **LINT-01**: all 88 errors fixed with the research's per-error census as the worklist; the 7 catch-body cases use the shared emptying pattern; the 3 need-a-look items verified before deletion (no dead code that pins or docs reference).
-- [ ] **LINT-02**: linter runs exit 0; zero behavior change (suite stays 2836 / 0 fails after 114); pins unchanged (635/94/64/86) — annotate same-commit if any shift.
+- [x] **LINT-01**: all 88 errors fixed with the research's per-error census as the worklist; the 7 catch-body cases use the shared emptying pattern; the 3 need-a-look items verified before deletion (no dead code that pins or docs reference).
+- [x] **LINT-02**: linter runs exit 0; zero behavior change (suite stays 2836 / 0 fails after 114); pins unchanged (635/94/64/86) — annotate same-commit if any shift.
 
 ## Requirement → phase map
 

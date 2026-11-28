@@ -39,7 +39,10 @@
 2. Zero server diff; zero new keys; pins unchanged (annotated same-commit if shifted).
 3. Full suite 2836 / 0 failures.
 
-**Depends on:** none. **Plans:** TBD
+**Depends on:** none. **Plans:** 1 plan
+
+Plans:
+- [ ] 116-01-PLAN.md — projects 860→880 + overview/home trailing gutters, zero-diff gates
 
 ### Phase 117: Members Pending-Invites Conversion
 **Goal:** The last data list in cards on the design language.

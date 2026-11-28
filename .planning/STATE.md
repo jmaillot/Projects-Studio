@@ -14,14 +14,14 @@ progress:
   percent: 0
 ---
 
-# Project State: Projects Studio — v3.9
+# Project State: Projects Studio — v3.12
 
 ## Project Reference
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace.
-- **Current milestone:** v3.9 Backup & Settings UI Refresh (Phases 111–113)
-- **Milestone goal:** Operator UI for Entra group → workspace mappings (manual GUID + manual label, no Graph), honest OIDC linking docs, and the deferred restore-source selection.
-- **Roadmap:** `.planning/ROADMAP.md` — Phases 101–105, 15/15 requirements mapped.
+- **Current milestone:** v3.12 Test Stability & Polish (Phase 118)
+- **Milestone goal:** Shrink the suite's flake surface to the documented parks — fix the two genuinely fixable transient families (backup-scheduler D-06 wait, push-server PUSH-04 log race) with test-only, assertion-preserving changes, and close the 4-item polish census.
+- **Roadmap:** `.planning/ROADMAP.md` — Phase 118, 6/6 requirements (TS-01..TS-06) mapped.
 - **Requirements:** `.planning/REQUIREMENTS.md` (owner rulings R-1..R-5 baked in).
 
 ## Current Position

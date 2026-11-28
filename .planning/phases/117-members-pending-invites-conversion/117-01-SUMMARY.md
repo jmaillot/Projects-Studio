@@ -3,7 +3,7 @@ phase: 117-members-pending-invites-conversion
 plan: 01
 subsystem: members-ui
 tags: [design-sweep, perm-t, i18n, invites]
-requires: [PH-116 design-language sweep]
+requires: [PH-116 design-language sweep] [status v3.12: spurious dependency — 116/117 were declared independent and executed in parallel (members.js untouched by 116)]
 provides: [pending-invites perm-t table, page.members.col.invite, page.members.col.expires]
 affects: []
 tech-stack:

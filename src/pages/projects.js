@@ -53,7 +53,7 @@ export function pageProjects() {
       })
       .join('')}</div>`;
   else
-    body = `<div class="panel" style="overflow-x:auto"><table class="perm-t" style="min-width:860px"><thead><tr><th style="padding-left:14px">${t('page.field.project')}</th><th style="text-align:left">${t('page.field.status')}</th><th style="text-align:left">${t('page.member.lead')}</th><th style="text-align:left">${t('nav.route.team')}</th><th style="text-align:left">${t('table.members')}</th><th style="text-align:left;width:16%">${t('page.design.lab.progress')}</th><th>${t('nav.route.tasks')}</th><th style="text-align:left">${t('page.projects.col.start')}</th><th style="text-align:left">${t('page.home.col.due')}</th><th style="text-align:left">${t('page.projects.col.lastActivity')}</th><th></th><th></th></tr></thead><tbody>
+    body = `<div class="panel" style="overflow-x:auto"><table class="perm-t" style="min-width:880px"><thead><tr><th style="padding-left:14px">${t('page.field.project')}</th><th style="text-align:left">${t('page.field.status')}</th><th style="text-align:left">${t('page.member.lead')}</th><th style="text-align:left">${t('nav.route.team')}</th><th style="text-align:left">${t('table.members')}</th><th style="text-align:left;width:16%">${t('page.design.lab.progress')}</th><th>${t('nav.route.tasks')}</th><th style="text-align:left">${t('page.projects.col.start')}</th><th style="text-align:left">${t('page.home.col.due')}</th><th style="text-align:left">${t('page.projects.col.lastActivity')}</th><th></th><th></th></tr></thead><tbody>
     ${ps
       .map(p => {
         const ts = tasksOf(p.id);

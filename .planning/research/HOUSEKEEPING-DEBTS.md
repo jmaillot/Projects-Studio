@@ -107,7 +107,7 @@ package.json:19 — `"test": "node --test --test-concurrency=2 test/*.test.mjs"`
 
 | Option | Cost | Benefit | Verdict |
 |--------|------|---------|---------|
-| Fully serial local+CI (`--test-concurrency=1`) | ~7–8 min every run (+60%) | Kills the contention family at the root; baseline becomes deterministic fail-count | **No** — pays 60% on every run to suppress a rare flake the [2,3] gate already tolerates |
+| Fully serial local+CI (`--test-concurrency=1`) | ~7–8 min every run (+60%) | Kills the contention family at the root; baseline becomes deterministic fail-count | **No** — pays 60% on every run to suppress a rare flake the [2,3] gate already tolerates (run 2 of 2 today produced fail 2 exactly — the family doesn't even fire reliably) |
 | Serial CI-only (new `test:ci` script) | CI-only slowdown; local keeps 4m36 | Same determinism where it matters (verification runs) | **Marginal** — but note the [2,3] band gates exist precisely because CI/verification runs ARE the contention runs; serializing them would let gates tighten to [0–1 documented] |
 | `--test-isolation=none` | Risky | None found — locale-registry-fixture **depends on process isolation** (its header documents the fixture/`LOCALE_CODES` readdir race; separate processes are what keeps the fixture from poisoning other boots) | **Rejected — actively harmful** |
 | Test-file-level batching (run files in serial batches of 2, files internally serial) | Complexity | Half-measure, no clear win | **No** |
@@ -140,7 +140,7 @@ The contention family produces at most ONE extra failure per full run (never mor
 ## Sources (all live-verified 2026-11-29)
 
 - `npx eslint .` (88 errors, JSON breakdown), `npx eslint export/ src/pages/backup.js` (23)
-- `node --test test/webhook-routes.test.mjs` isolated; `node --test --test-concurrency=1` trio; full `npm test` run (4m36, failures = the 2 documented, third-family did not fire)
+- `node --test test/webhook-routes.test.mjs` isolated; `node --test --test-concurrency=1` trio; full `npm test` ×2 (4m36; run 2 counts: **2836 tests / 2803 pass / fail 2 / 31 skipped** — exactly the 2 documented failures, contention family did not fire)
 - server.js:3283/:4569/:4564 D-06 health window; test/webhook-routes.test.mjs:11/:116-131 fixture
 - test/governance.test.mjs:242 members test; test/french-typography.test.mjs rules + 47-breach output
 - 111-VERIFICATION.md Note 1/Note 2; 113-01-PLAN/SUMMARY/VERIFICATION (R-16 structure); 104/105/106/109/112 SUMMARY+VERIFICATION contention sightings; PROJECT.md v3.9 shipped record

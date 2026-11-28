@@ -1,5 +1,5 @@
 /* ---------- MEMBERS / PROFILE / TEAMS ---------- */
-import { ago, esc, foldForSearch, minsAgo } from '../core/utils.js';
+import { ago, esc, fmtDate, foldForSearch, minsAgo } from '../core/utils.js';
 import { ic } from '../core/icons.js';
 import { ROLES } from '../core/constants.js';
 import {
@@ -121,12 +121,12 @@ export function pageMembers() {
     }</div>
     ${
       pending.length && isAdmin
-        ? `<div class="panel" style="margin-top:14px"><div class="panel-h"><h2>${t('page.members.pendingInvites')}</h2><span class="faint">${pending.length}</span></div>${pending
+        ? `<div class="panel" style="margin-top:14px"><div class="panel-h"><h2>${t('page.members.pendingInvites')}</h2><span class="faint">${pending.length}</span></div><div style="overflow-x:auto"><table class="perm-t" style="min-width:880px"><thead><tr><th style="padding-left:14px">${t('page.members.col.invite')}</th><th style="text-align:left">${t('page.members.col.role')}</th><th style="text-align:left">${t('page.members.col.expires')}</th><th></th></tr></thead><tbody>${pending
             .map(
               p =>
-                `<div class="mini" style="min-height:48px"><span class="picon" style="--c:#6B7280">${ic('mail', 14)}</span><div class="grow"><div style="font-weight:500">${esc(p.email || t('page.members.anyoneWithLink'))}</div><div class="faint" style="font-size:12px">${t('page.members.invitedAs', { role: esc(p.roleLabel), n: Math.max(0, Math.round((p.expiresAt - Date.now()) / 86400000)) })}</div></div>${p.email ? `<button class="btn btn-secondary btn-sm" data-a="resendPendingInvite" data-id="${esc(p.id)}">${t('act.resend')}</button>` : ''}<button class="btn btn-secondary btn-sm" data-a="revokeInvite" data-id="${esc(p.id)}">${t('act.revoke')}</button></div>`,
+                `<tr><td style="padding-left:14px">${esc(p.email || t('page.members.anyoneWithLink'))}</td><td style="text-align:left">${esc(p.roleLabel)}</td><td style="text-align:left" class="muted">${p.expiresAt == null ? '—' : fmtDate(p.expiresAt)}</td><td>${p.email ? `<button class="btn btn-secondary btn-sm" data-a="resendPendingInvite" data-id="${esc(p.id)}">${t('act.resend')}</button>` : ''}<button class="btn btn-secondary btn-sm" data-a="revokeInvite" data-id="${esc(p.id)}">${t('act.revoke')}</button></td></tr>`,
             )
-            .join('')}</div>`
+            .join('')}</tbody></table></div></div>`
         : ''
     }`
     }

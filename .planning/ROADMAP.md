@@ -51,4 +51,7 @@
 2. Full suite: 2836 / 0 fails (post-114 baseline); pins unchanged or annotated same-commit.
 3. Zero behavior change — diff audit shows only dead-code/unused-var removals and the 7 catch-body patterns.
 
-**Depends on:** 114 recommended (suite must be green to prove lint fixes behavior-neutral). **Plans:** TBD
+**Depends on:** 114 recommended (suite must be green to prove lint fixes behavior-neutral). **Plans:** 1
+
+Plans:
+- [ ] 115-01-PLAN.md — Fix all 88 lint errors per census worklist; lint exit-0 gate + zero-behavior-change diff audit

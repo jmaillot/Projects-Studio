@@ -41,4 +41,7 @@
 2. Zero server.js/api diff; zero new deps; pins unchanged.
 3. Full suite 2836 / 0 documented failures; polish items closed annotate-not-rewrite (STATE.md in place).
 
-**Depends on:** none. **Plans:** TBD
+**Depends on:** none. **Plans:** 1 plan
+
+Plans:
+- [ ] 118-01-PLAN.md — 2 assertion-preserving test fixes (deadline poll TS-01, log poll TS-02) + parks check & polish batch (TS-03..06)

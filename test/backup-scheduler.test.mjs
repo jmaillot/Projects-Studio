@@ -168,14 +168,22 @@ test('a sweep fire during an active run records skipped_overlap and never starts
     const started = await op.post('/api/backup/runs', { scope: { kind: 'instance' } });
     assert.equal(started.status, 200, `run now: ${JSON.stringify(started.data)}`);
 
-    /* Wait until the run reaches an active stage, then trigger the sweep. */
+    /* Wait until the run reaches an active stage, then trigger the sweep.
+       Time bound (wall clock), not an iteration bound — under full-suite
+       load each HTTP roundtrip inflates, so an iteration cap could exhaust
+       before the stage is observed. Same Date.now() deadline idiom as
+       waitRunFinished above; early-exit on done/failed unchanged. */
     let active = false;
-    for (let i = 0; i < 200 && !active; i++) {
+    let lastStage = null;
+    const deadline = Date.now() + 60_000;
+    while (!active && Date.now() <= deadline) {
       const cur = await op.get('/api/backup/runs/current');
-      if (['collecting', 'archiving', 'verifying'].includes(cur.data.stage)) active = true;
-      else if (cur.data.stage === 'done' || cur.data.stage === 'failed') break;
+      lastStage = cur.data.stage;
+      if (['collecting', 'archiving', 'verifying'].includes(lastStage)) active = true;
+      else if (lastStage === 'done' || lastStage === 'failed') break;
       else await sleep(25);
     }
+    if (!active) throw new Error(`manual run never reached an active stage within 60s (stage=${lastStage})`);
     assert.ok(active, 'manual run reached an active stage before the sweep fired');
 
     const created = await op.post('/api/backup/tasks', { name: 'Overlapped', scope: { kind: 'instance' }, cron: '0 3 * * *' });

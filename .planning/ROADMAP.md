@@ -42,7 +42,7 @@
 **Depends on:** none. **Plans:** 1 plan
 
 Plans:
-- [ ] 116-01-PLAN.md — projects 860→880 + overview/home trailing gutters, zero-diff gates
+- [x] 116-01-PLAN.md — projects 860→880 + overview/home trailing gutters, zero-diff gates
 
 ### Phase 117: Members Pending-Invites Conversion
 **Goal:** The last data list in cards on the design language.
@@ -58,4 +58,4 @@ Plans:
 **Depends on:** none (independent files vs 116 — may run parallel). **Plans:** 1 plan
 
 Plans:
-- [ ] 117-01-PLAN.md — pending-invites cards → perm-t (in-file idiom mirror) + 2 col keys ×5, pins net-zero
+- [x] 117-01-PLAN.md — pending-invites cards → perm-t (in-file idiom mirror) + 2 col keys ×5, pins net-zero

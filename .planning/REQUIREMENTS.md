@@ -17,14 +17,14 @@
 
 ### Phase 116: Table detailing sweep (client-only, tiny)
 
-- [ ] **SW-01**: projects.js table view min-width 860 → 880 (:56).
-- [ ] **SW-02**: overview.js portfolio table (:34) + home.js progress table (:69) get the trailing gutter th per R-22 — judgeable live on the dev server.
-- [ ] **SW-03**: zero new keys expected (0 keys, 0 pins per research); verify counts and annotate same-commit only if greps prove a shift.
+- [x] **SW-01**: projects.js table view min-width 860 → 880 (:56).
+- [x] **SW-02**: overview.js portfolio table (:34) + home.js progress table (:69) get the trailing gutter th per R-22 — judgeable live on the dev server.
+- [x] **SW-03**: zero new keys expected (0 keys, 0 pins per research); verify counts and annotate same-commit only if greps prove a shift.
 
 ### Phase 117: Members pending-invites conversion (client-only, small)
 
-- [ ] **INV-01**: members.js pending-invites cards (:122–131) → perm-t table — the last true "data list in cards"; the members directory table (:72–121) is the in-file idiom reference; When column from served expiresAt.
-- [ ] **INV-02**: 1–3 new page.members.* keys ×5 same commit (within the W4 ≤4/task budget); data-a net-zero expected (2 card buttons → 2 gutter buttons); annotate same-commit if greps prove a shift.
+- [x] **INV-01**: members.js pending-invites cards (:122–131) → perm-t table — the last true "data list in cards"; the members directory table (:72–121) is the in-file idiom reference; When column from served expiresAt.
+- [x] **INV-02**: 1–3 new page.members.* keys ×5 same commit (within the W4 ≤4/task budget); data-a net-zero expected (2 card buttons → 2 gutter buttons); annotate same-commit if greps prove a shift.
 
 ## Requirement → phase map
 

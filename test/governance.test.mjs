@@ -1,3 +1,14 @@
+/* KNOWN FLAKE (R-16: document-not-chase) — sibling sighting of the
+   v3.3-era scheduler/load contention family whose record lives in the
+   test/backup-routes.test.mjs header comment: the operator-workspaces-members
+   test below (~line 242, "GET /api/auth/operator/workspaces/:id/members
+   returns members and active reassign targets") failed under FULL-SUITE
+   load during 111 verification and is isolated-green on rerun
+   (evidence: .planning/phases/111-VERIFICATION.md, Note 1 — the note
+   initially misattributed this sighting to webhook-routes; corrected per
+   R-21 in v3.10). Family record: backup-routes + locale-registry-fixture +
+   this file's :242 members test. Full-suite sightings are not regressions;
+   runner serialization is parked as future housekeeping. */
 /* Governance suite (Phase 79, WSG-07/WSG-08). Proves the operator-gated
    /api/auth/operator/workspaces route family, the workspaces.archived soft
    flag (schema + migration + requireWorkspace entry funnel), the empty-only

@@ -4,7 +4,11 @@
 // the i18n scan gate here failed under FULL-SUITE load only, and an isolated
 // rerun was 5/5 green (evidence:
 // .planning/phases/110-docs-test-housekeeping/110-VERIFICATION.md). This
-// proves the family is contention, not backup-specific. Full-suite sightings
+// proves the family is contention, not backup-specific. Family members:
+// test/backup-routes.test.mjs ~:508 and test/governance.test.mjs:242 (the
+// operator-workspaces-members test, failed under full-suite load during
+// 111 verification) — see the backup-routes header for the complete record.
+// Full-suite sightings
 // are not regressions; runner serialization is parked as future housekeeping.
 /* The one-JSON-file-is-one-locale contract, proven end-to-end with a real fixture.
    D-08 / Pitfall 6: adding a locale must require exactly one thing — dropping a JSON file

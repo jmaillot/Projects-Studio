@@ -31,11 +31,20 @@
 // isolated — 110 verification: 16/16 x2 isolated green. Sibling
 // corroboration: test/locale-registry-fixture.test.mjs failed the same
 // way under full-suite load during 110 verification (see its header for
-// the sibling record; family evidence in
+// the sibling record), and test/governance.test.mjs:242 (the
+// operator-workspaces-members test) failed the same way during 111
+// verification — the family record lists backup-routes ~:508,
+// locale-registry-fixture, and governance :242; test/webhook-routes.test.mjs
+// has one transient 404 sighting (109-VERIFICATION), but its 'active'/'failing'
+// assertion was the D-06 time-bomb, NOT contention — fixed in v3.10
+// (family evidence in
 // .planning/phases/110-docs-test-housekeeping/110-VERIFICATION.md).
-// Full-suite sightings of this family are NOT regressions and do not
-// alter the "exactly 2 documented failures" baseline identity
-// (french-typography, webhook-routes GET list). Runner serialization is
+// Full-suite sightings of this family are NOT regressions. [v3.10: the
+// "exactly 2 documented failures" baseline identity (french-typography,
+// webhook-routes GET list) is retired — baseline is now 0 documented
+// failures: french-typography fixed (v3.10) and webhook-routes was the
+// D-06 time-bomb, not a stable failure — misattribution corrected per
+// R-21.] Runner serialization is
 // parked as future housekeeping (R-16).
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';

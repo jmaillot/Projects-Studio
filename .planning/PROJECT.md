@@ -4,14 +4,14 @@
 
 ## Current State
 
-**v3.8 shipped 2026-11-29** (2 phases, 109–110, all verified; audit passed — 6/6 requirements, E2E verified). All Governance tabs unified on the v3.7 table design language (SA candidates fully converted, Backup/Restore tabs at parity); the webhook-events due.reminder flake is dead (baseline now exactly 2 documented failures: french-typography content, webhook-routes GET list); planning-bookkeeping debt closed (6 bracketed annotations, 3 seeds marked). Post-phase owner change integrated: the settings audit-trail card removed (client surface only; D-12 pins annotated — verbs 86, data-a 635, data-v 94).
+**v3.8 shipped 2026-11-29** (2 phases, 109–110, all verified; audit passed — 6/6 requirements, E2E verified). All Governance tabs unified on the v3.7 table design language (SA candidates fully converted, Backup/Restore tabs at parity); the webhook-events due.reminder flake is dead (baseline now exactly 2 documented failures: french-typography content, webhook-routes GET list [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21]); planning-bookkeeping debt closed (6 bracketed annotations, 3 seeds marked). Post-phase owner change integrated: the settings audit-trail card removed (client surface only; D-12 pins annotated — verbs 86, data-a 635, data-v 94).
 
 **v3.7 shipped 2026-11-29** (3 phases, 106–108, all verified; audit passed — 15/15 requirements wired, 4/4 E2E flows). The project is a
 self-hosted, zero-dependency, multi-tenant project-management workspace: hand-rolled Node server
 (server.js ~14k lines), Vite SPA under src/, dual-engine SQLite/Postgres, backup/restore with
 local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **now with optional team
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
-archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list).
+archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
 
 ## Current Milestone: v3.10 Housekeeping Debts (started 2026-11-29)
 
@@ -30,7 +30,7 @@ archive presence stat** (stat-only, three-state badge). Test baseline: 2836 test
 - **Settings** — the 6 data lists (sessions, API keys, projects ×2, push devices, tfa factors, members) → perm-t with keyed empty states; members + projects ship WITHOUT When columns (no served field — never a payload extension); min-width:880 only on the 6-col apikeys table
 - **Housekeeping** — the v3.3-era scheduler/load flake documented-as-known-flake (R-16: cross-referenced comments in backup-routes + locale-registry-fixture, PROJECT.md annotation, runner serialization parked); STATE.md drift fixed
 
-**Decisions:** R-14 all 6 settings tables · R-15 superset headers · R-16 document-not-chase · R-17 design language = data lists only. Pins NET-ZERO across the milestone (data-a 635 / data-v 94 / data-r 64 / verbs 86). 14 new keys ×5 (2 backup + 12 settings — 112's overage vs ≤8 verifier-accepted: 22 header slots, 5 reusable, no page.* borrowing). 17 pre-existing lint errors ruled observation-only. webhook-routes noted as a second contention family (future housekeeping candidate).
+**Decisions:** R-14 all 6 settings tables · R-15 superset headers · R-16 document-not-chase · R-17 design language = data lists only. Pins NET-ZERO across the milestone (data-a 635 / data-v 94 / data-r 64 / verbs 86). 14 new keys ×5 (2 backup + 12 settings — 112's overage vs ≤8 verifier-accepted: 22 header slots, 5 reusable, no page.* borrowing). 17 pre-existing lint errors ruled observation-only. webhook-routes noted as a second contention family (future housekeeping candidate) [v3.10 R-21: misattribution corrected — webhook-routes was the D-06 time-bomb; real second member is governance.test.mjs:242].
 
 <!-- Next Milestone Goals placeholder — filled by /gsd-new-milestone -->
 
@@ -108,7 +108,7 @@ archive presence stat** (stat-only, three-state badge). Test baseline: 2836 test
 - **Restore:** preview-from-manifest, import-as-new (-restored) default, guarded overwrite (type-to-confirm + pre-restore snapshot), Super-Admin-only instance DR + security contract (threats_open 0, ASVS L1), restore authority scoped by live rights, DR revokes all sessions.
 - **Polish:** Super Admin console role-first listing + promote-search, verify-checksum + archive download tiering, rotation-deletion preview + kept-until badges, restore-list invalidation keyed on run identity, PG-parity e2e (full backup→S3→DR cycle), 18-test DST cron matrix, DEPLOY.md trust docs.
 
-**Known gaps carried forward:** webhook-events/webhook-routes test family, french-typography Phase-88 fr keys, logo junk-name quirk (export/backup.js:666 — origin of the removed "[object Promise]/" debris), scheduler overlap load-flake [status v3.9: documented-known-flake — comment at test/backup-routes.test.mjs header + locale-registry-fixture sibling; runner serialization parked as future housekeeping (R-16)]; all documented in deferred-items, acknowledged at close.
+**Known gaps carried forward:** webhook-events/webhook-routes test family [v3.10: retired — webhook-routes was the D-06 time-bomb (fixed), not a contention family; the R-16 record lists backup-routes + locale-registry-fixture + governance.test.mjs:242], french-typography Phase-88 fr keys [v3.10: fixed — 21 keys, 0 breaches], logo junk-name quirk (export/backup.js:666 — origin of the removed "[object Promise]/" debris), scheduler overlap load-flake [status v3.9: documented-known-flake — comment at test/backup-routes.test.mjs header + locale-registry-fixture sibling; runner serialization parked as future housekeeping (R-16)]; all documented in deferred-items, acknowledged at close.
 
 </details>
 

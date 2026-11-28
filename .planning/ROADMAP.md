@@ -44,4 +44,4 @@
 **Depends on:** none. **Plans:** 1 plan
 
 Plans:
-- [ ] 118-01-PLAN.md — 2 assertion-preserving test fixes (deadline poll TS-01, log poll TS-02) + parks check & polish batch (TS-03..06)
+- [x] 118-01-PLAN.md — 2 assertion-preserving test fixes (deadline poll TS-01, log poll TS-02) + parks check & polish batch (TS-03..06)

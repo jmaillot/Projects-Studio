@@ -15,12 +15,12 @@
 
 ### Phase 118: Test Stability & Polish (one phase — test/docs-only)
 
-- [ ] **TS-01**: backup-scheduler.test.mjs:160 — iteration-bound poll (200×25ms) → time-based deadline poll (the deadline idiom already exists in the same file); log observed stage in the error so any post-fix sighting is diagnosable.
-- [ ] **TS-02**: push-server.test.mjs:380 (PUSH-04) — async stdout log capture vs sync assert → bounded poll on the captured log before asserting.
-- [ ] **TS-03**: parks re-confirmed in the research record (restore-overwrite EPIPE, R-16 CPU-contention family) — no code change; the R-16 comments stay as-is.
-- [ ] **TS-04**: 117 plan `pt.json` typo — bracketed correction (annotate-not-rewrite).
-- [ ] **TS-05**: 117 SUMMARY spurious `requires: [PH-116]` — bracketed correction.
-- [ ] **TS-06**: STATE.md header drift fixed in place (title/milestone lines → v3.11-complete truth); PROJECT.md:7 double-annotation deduped (one bracketed note survives).
+- [x] **TS-01**: backup-scheduler.test.mjs:160 — iteration-bound poll (200×25ms) → time-based deadline poll (the deadline idiom already exists in the same file); log observed stage in the error so any post-fix sighting is diagnosable.
+- [x] **TS-02**: push-server.test.mjs:380 (PUSH-04) — async stdout log capture vs sync assert → bounded poll on the captured log before asserting.
+- [x] **TS-03**: parks re-confirmed in the research record (restore-overwrite EPIPE, R-16 CPU-contention family) — no code change; the R-16 comments stay as-is.
+- [x] **TS-04**: 117 plan `pt.json` typo — bracketed correction (annotate-not-rewrite).
+- [x] **TS-05**: 117 SUMMARY spurious `requires: [PH-116]` — bracketed correction.
+- [x] **TS-06**: STATE.md header drift fixed in place (title/milestone lines → v3.11-complete truth); PROJECT.md:7 double-annotation deduped (one bracketed note survives).
 
 ## Requirement → phase map
 

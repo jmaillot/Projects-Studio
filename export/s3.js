@@ -63,7 +63,7 @@ export function sliceError(error) {
    Encode everything except unreserved chars (A-Za-z0-9 - . _ ~) and
    '/'; %XX uppercase, UTF-8 bytes. Never encode '/'. */
 export function s3UriEncode(str) {
-  return String(str).replace(/[^A-Za-z0-9\-._~\/]/g, (ch) =>
+  return String(str).replace(/[^A-Za-z0-9\-._~/]/g, (ch) =>
     [...Buffer.from(ch, 'utf8')]
       .map((b) => '%' + b.toString(16).toUpperCase())
       .join(''),
@@ -387,7 +387,7 @@ export async function probeS3(config) {
   }
   try {
     await deleteObject(config, marker);
-  } catch (e) {
+  } catch {
     return { ...base, key: 'deleteFailed', warning: true };
   }
   return { ...base, ok: true, key: 'success' };

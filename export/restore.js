@@ -970,7 +970,6 @@ function assertFragmentTotality(data, map) {
    verbatim so runRestore (Task 2) persists them into restore_runs.error. ---- */
 export async function restoreImportAsNew(opts = {}) {
   const runId = (typeof opts.runId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(opts.runId) ? opts.runId : crypto.randomUUID()).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
-  const startedAt = Number.isFinite(opts.startedAt) ? opts.startedAt : Date.now();
   const scope = opts.scope ?? null;
   const operatorId = typeof opts.operatorId === 'string' && opts.operatorId ? opts.operatorId : null;
 
@@ -1391,7 +1390,6 @@ export function restoreRemoteKey(dest, rowLike) {
 
 export async function resolveRestoreSource(rowLike, configs, opts = {}) {
   const disabledBehavior = opts.disabledBehavior === 'skip' ? 'skip' : 'refuse';
-  const taskId = rowLike.task_id ?? rowLike.taskId;
   const runId = rowLike.id ?? opts.runId;
   const filename = rowLike.filename;
   const sha256 = rowLike.sha256;
@@ -1541,7 +1539,7 @@ async function dbRunAudit(action, operator, runId, targetName, workspaceId) {
   );
 }
 
-async function repairFromSnapshot(snapshotPath, snapshotSha256, swappedDests, dirs) {
+async function repairFromSnapshot(snapshotPath, snapshotSha256, swappedDests) {
   /* The snapshot is OUR OWN verified archive (runExport self-verifies
      before publish), but posture stays fail-closed: a snapshot that cannot
      be verified or extracted throws — the caller surfaces the repair
@@ -1581,7 +1579,7 @@ async function repairFromSnapshot(snapshotPath, snapshotSha256, swappedDests, di
    are skipped entirely (import-as-new doctrine). Returns the unit's
    result shape; every early exit is keyed via the shared failWith. ---- */
 async function overwriteProjectFragment(env) {
-  const { runId, scope, operatorId, targetWorkspaceId, targetProjectId, snapshot, backupRun, archivePath, data, manifest, dirs, stagingDir, failWith, trackSwap, hooks } = env;
+  const { runId, scope, targetWorkspaceId, targetProjectId, snapshot, backupRun, archivePath, data, manifest, dirs, stagingDir, failWith, trackSwap, hooks } = env;
   const pid = scope.id;
 
   /* BKRST-05 (95-04): a project overwrite needs its armed target —
@@ -1597,7 +1595,6 @@ async function overwriteProjectFragment(env) {
   const taskIds = new Set(tasks.map(t => t.id));
   const comments = arr(data.comments).filter(c => c && typeof c.id === 'string' && taskIds.has(c.taskId));
   const files = arr(data.files).filter(f => f && typeof f.id === 'string' && f.project === pid);
-  const projIds = new Set([pid]);
 
   /* Totality pre-check over the fragment (D-89-10 discipline): every
      reference must resolve within the fragment itself. */
@@ -1714,7 +1711,7 @@ async function overwriteProjectFragment(env) {
     }
   } catch (err) {
     try {
-      await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swapped, dirs);
+      await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swapped);
     } catch (repairErr) {
       logRestoreWarn(`overwrite ${runId}: snapshot repair after swap failure ALSO failed: ${repairErr?.message ?? repairErr}`);
     }
@@ -1764,7 +1761,7 @@ async function overwriteProjectFragment(env) {
     });
   } catch (err) {
     try {
-      await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swapped, dirs);
+      await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swapped);
     } catch (repairErr) {
       logRestoreWarn(`overwrite ${runId}: snapshot repair after tx failure ALSO failed: ${repairErr?.message ?? repairErr}`);
     }
@@ -1873,7 +1870,7 @@ export async function restoreOverwriteUnit(opts = {}) {
   }
 
   /* ---- SNAPSHOT FIRST (P7/D-89-5) — before ANY mutation ---- */
-  let snapshot = null;
+  let snapshot;
   let stagingDir = null;
   let swapDir = null;
   let swappedDests = []; // outer scope: the unexpected-throw catch repairs from it
@@ -1950,7 +1947,7 @@ export async function restoreOverwriteUnit(opts = {}) {
 
     /* Streaming read-back (WR fix) — rows retained only for consumed
        tables; the rest is counted, never buffered. */
-    const { archiveRows, archiveCounts } = await readStagedTables(manifest, stagingDir);
+    const { archiveRows } = await readStagedTables(manifest, stagingDir);
 
     const srcRow = scope.kind === 'workspace'
       ? (archiveRows.workspaces ?? []).find(r => r?.id === scope.id)
@@ -2163,7 +2160,7 @@ export async function restoreOverwriteUnit(opts = {}) {
       /* swap failure: repair from the snapshot (some dests may already be
          swapped), sweep, fail keyed */
       try {
-        await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests, dirs);
+        await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests);
       } catch (repairErr) {
         logRestoreWarn(`overwrite ${runId}: snapshot repair after swap failure ALSO failed: ${repairErr?.message ?? repairErr}`);
       }
@@ -2180,7 +2177,6 @@ export async function restoreOverwriteUnit(opts = {}) {
         me: null,
       },
     };
-    let verification;
     try {
       await dbTx(async txScope => {
         const t = Date.now();
@@ -2242,7 +2238,7 @@ export async function restoreOverwriteUnit(opts = {}) {
          SNAPSHOT (D-89-3: the snapshot is the file-layer net ONLY) and
          sweep every staging tree. */
       try {
-        await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests, dirs);
+        await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests);
       } catch (repairErr) {
         logRestoreWarn(`overwrite ${runId}: snapshot repair after tx failure ALSO failed: ${repairErr?.message ?? repairErr}`);
       }
@@ -2287,7 +2283,7 @@ export async function restoreOverwriteUnit(opts = {}) {
        outer scope tracks swapped dests in a let declared beside stagingDir
        so the repair net still fires. */
     try {
-      if (swappedDests.length > 0) await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests, dirs);
+      if (swappedDests.length > 0) await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests);
     } catch (repairErr) {
       logRestoreWarn(`overwrite ${runId}: snapshot repair after unexpected failure ALSO failed: ${repairErr?.message ?? repairErr}`);
     }
@@ -2595,7 +2591,7 @@ export async function restoreInstanceUnit(opts = {}) {
   }
 
   /* ---- SNAPSHOT FIRST (P7/D-89-5) — before ANY mutation ---- */
-  let snapshot = null;
+  let snapshot;
   let stagingDir = null;
   let swapDir = null;
   let swappedDests = [];
@@ -2687,7 +2683,7 @@ export async function restoreInstanceUnit(opts = {}) {
 
     /* Streaming read-back (WR fix) — rows retained only for consumed
        tables; the rest is counted, never buffered. */
-    const { archiveRows, archiveCounts } = await readStagedTables(manifest, stagingDir);
+    const { archiveRows } = await readStagedTables(manifest, stagingDir);
 
     const archiveWsRows = (archiveRows.workspaces ?? []).filter(r => r && typeof r.id === 'string' && r.id);
     if (archiveWsRows.length === 0) {
@@ -2879,7 +2875,7 @@ export async function restoreInstanceUnit(opts = {}) {
       }
     } catch (err) {
       try {
-        await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests, dirs);
+        await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests);
       } catch (repairErr) {
         logRestoreWarn(`DR ${runId}: snapshot repair after swap failure ALSO failed: ${repairErr?.message ?? repairErr}`);
       }
@@ -2962,7 +2958,7 @@ export async function restoreInstanceUnit(opts = {}) {
          SNAPSHOT (D-89-3) and sweep. */
       dropStagedTmp(); // the staged S3 temp is never consumed past a failed tx
       try {
-        await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests, dirs);
+        await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests);
       } catch (repairErr) {
         logRestoreWarn(`DR ${runId}: snapshot repair after tx failure ALSO failed: ${repairErr?.message ?? repairErr}`);
       }
@@ -3010,7 +3006,7 @@ export async function restoreInstanceUnit(opts = {}) {
   } catch (err) {
     /* unexpected throw outside the tx — belt-and-braces repair + sweep */
     try {
-      if (swappedDests.length > 0) await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests, dirs);
+      if (swappedDests.length > 0) await repairFromSnapshot(path.join(backupsRoot(), snapshot.filename), snapshot.sha256, swappedDests);
     } catch (repairErr) {
       logRestoreWarn(`DR ${runId}: snapshot repair after unexpected failure ALSO failed: ${repairErr?.message ?? repairErr}`);
     }

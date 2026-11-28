@@ -225,7 +225,7 @@ export function purgeSnapshots(maxAgeMs = 30 * 24 * 3600 * 1000, { now = Date.no
   for (const entry of fs.readdirSync(dir)) {
     if (!entry.endsWith('.tar.gz')) continue;
     const full = path.join(dir, entry);
-    let mtime = 0;
+    let mtime;
     try { mtime = fs.statSync(full).mtimeMs; } catch { continue; }
     if (mtime > cutoff) continue;
     try { fs.rmSync(full, { force: true }); } catch { continue; }
@@ -311,17 +311,6 @@ async function tarFileEntry(gzip, name, filePath, mtime) {
     await writeChunk(gzip, chunk);
   }
   await writeChunk(gzip, Buffer.alloc((512 - (size % 512)) % 512));
-}
-
-/* ---- checksum helpers (streamed — never readFile a whole dump) ---- */
-function sha256File(filePath) {
-  return new Promise((resolve, reject) => {
-    const hash = crypto.createHash('sha256');
-    const read = fs.createReadStream(filePath, { highWaterMark: 64 * 1024 });
-    read.on('data', chunk => hash.update(chunk));
-    read.on('error', reject);
-    read.on('end', () => resolve(hash.digest('hex')));
-  });
 }
 
 /* 90-02 (D-90-11): exported for the verify-checksum route — the streaming
@@ -460,7 +449,7 @@ function collectDocFile(record, dirs, stagingDir, filesRootReal) {
   let real;
   try {
     real = fs.realpathSync(blob);
-  } catch (err) {
+  } catch {
     return { ...entry, missingBlob: true }; // D-04: record + continue
   }
   if (!contained(real, filesRootReal)) return { ...entry, pathEscaped: true }; // D-06: skip, never follow

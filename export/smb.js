@@ -259,7 +259,7 @@ export function buildNtlmType3(type2, user, domain, password, clientChallenge, t
   domainName.copy(msg, off); off += domainName.length;
   userName.copy(msg, off); off += userName.length;
   workstation.copy(msg, off); off += workstation.length;
-  sessionKey.copy(msg, off); off += sessionKey.length;
+  sessionKey.copy(msg, off);
 
   return { message: msg, ntlmv2Hash: v2hash, blob, ntProofStr, lmv2, sessionBaseKey: sbk };
 }
@@ -722,7 +722,6 @@ export const SMB2_COM = {
 
 const STATUS_MORE_PROCESSING_REQUIRED = 0xc0000016;
 const STATUS_SESSION_EXPIRED = 0xc000005a;
-const SMB2_HDR_FLAGS_REPLY = 0x1;
 const SMB2_HDR_FLAGS_ASYNC = 0x2;
 const SMB2_HDR_FLAGS_SIGNED = 0x8;
 

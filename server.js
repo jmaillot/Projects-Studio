@@ -58,7 +58,7 @@ import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 /* Phase 45: the raw node:sqlite import moved out — db-adapter.mjs owns the
    handle. server.js only ever sees the adapter facade + transitional shims. */
-import { createMailer, unsubscribeUrl, unsubscribeUrlGlobal, verifyUnsubscribeToken, decodeUnsubscribePayload, buildUnsubscribePage } from './mailer.js';
+import { createMailer, unsubscribeUrlGlobal, verifyUnsubscribeToken, decodeUnsubscribePayload, buildUnsubscribePage } from './mailer.js';
 import { createOidc, pkcePair, verifyIdToken } from './oidc.js';
 import { buildOtpauthUri, generateRecoveryCode, generateTotpSecret, normalizeRecoveryCode, recoveryHash, verifyTotpCode } from './totp.js';
 import { referencesHidden } from './src/lib/redaction.js';
@@ -90,7 +90,7 @@ import { assignGfsBuckets, gfsBucketFor } from './export/gfs.js'; // Phase 92 (B
 import { probeS3, statS3 } from './export/s3.js'; // 88-01 seam (staged-fetch read-back) — Plan 103-02: the mirror legs collapsed into resolveRestoreSource (imported from export/restore.js below); server.js no longer calls the seams directly. 108-01: statS3 (CARRY-01, NEW name — never probeS3 on the stat route, D-89-14 12-site pin)
 import { connectFtp, probeFtp, statFtp } from './export/ftp.js'; // Phase 98 (98-01): the 97 zero-dep client — descriptor upload/verify wiring; 98-02: probeFtp (DEST-03); the ftp mirror leg rides resolveRestoreSource (Plan 103-02). 108-01: statFtp (CARRY-01)
 import { probeSmb, connectSmb, statSmb } from './export/smb.js'; // Phase 100 (100-03): the 99 zero-dep client — probeSmb (DEST-03 SC-2 probe parity); 100-04: connectSmb for the prune wrappers; the smb mirror leg rides resolveRestoreSource (Plan 103-02). 108-01: statSmb (CARRY-01, CREATE-minus-READ frame — never rm()'s delete-on-close)
-import { streamVerifyArchive, sweepStaleRestoreStaging, restoreStagingDir, runRestore, restoreOverwriteUnit, restoreInstanceUnit, setRestoreRunEmitter, resolveRestoreSource, restoreRemoteKey, mirrorMissing, clearMirrorFlag } from './export/restore.js';
+import { streamVerifyArchive, sweepStaleRestoreStaging, runRestore, restoreOverwriteUnit, restoreInstanceUnit, setRestoreRunEmitter, resolveRestoreSource, restoreRemoteKey, mirrorMissing } from './export/restore.js';
 import frLocale from './src/locales/fr.json' with { type: 'json' };
 /* Phase 45 (D-05): async dual-backend database facade. Boot, then every
    converted callsite, goes through this module — see db-adapter.mjs. */
@@ -3145,7 +3145,7 @@ async function runReminderPass({ now: at = new Date() } = {}) {
             appUrl: APP_URL,
             ...(logoUrl ? { logoUrl } : {}),
             ...(unsubscribe ? { unsubscribeUrl: unsubscribe } : {}),
-            sections: acc.sections.map(({ wsId: _wsId, logoUrl: _logoUrl, ...s }) => s),
+            sections: acc.sections.map(({ wsId: _wsId, logoUrl: _logoUrl, ...s }) => { void _wsId; void _logoUrl; return s; }),
           }),
           now(),
         ]);
@@ -10628,7 +10628,7 @@ async function handleApi(req, res, url) {
       for (const r of rows) {
         if (!(await visible(r))) continue; // dropped, never error'd
         let scope = null;
-        try { scope = JSON.parse(r.scope); } catch { scope = null; }
+        try { scope = JSON.parse(r.scope); } catch { /* scope stays null */ }
         const name = await scopeLabel(scope);
         /* 96-02 byte-identity REVEALED 2026-11-26 (owner UAT report: the
            single-valued destLocation badge masked the S3/FTP/SMB mirrors
@@ -10988,9 +10988,7 @@ async function handleApi(req, res, url) {
     let scope = null;
     try {
       scope = JSON.parse(row.scope);
-    } catch {
-      scope = null;
-    }
+    } catch { /* scope stays null */ }
     if (!scope || (scope.kind !== 'workspace' && scope.kind !== 'project')) {
       await auditBackupTask(user, 'restore_refused:restoreScopeUnsupported');
       return fail(res, 400, 'restoreScopeUnsupported', 'That archive scope cannot be restored');
@@ -11119,9 +11117,7 @@ async function handleApi(req, res, url) {
     let scope = null;
     try {
       scope = JSON.parse(row.scope);
-    } catch {
-      scope = null;
-    }
+    } catch { /* scope stays null */ }
     if (!scope || scope.kind !== 'instance') {
       await auditBackupTask(user, 'restore_refused:restoreTargetMismatch');
       return fail(res, 400, 'restoreTargetMismatch', 'An instance restore needs an instance-scope archive');
@@ -11220,9 +11216,7 @@ async function handleApi(req, res, url) {
       let liveProject = null;
       try {
         liveProject = (JSON.parse(targetRow.doc)?.data?.projects ?? []).find(p => p?.id === targetProjectId);
-      } catch {
-        liveProject = null;
-      }
+      } catch { /* liveProject stays null */ }
       if (!liveProject) {
         await auditBackupTask(user, 'restore_refused:restoreTargetMissing');
         return fail(res, 404, 'restoreTargetMissing', 'That target project does not exist in the target workspace');
@@ -11257,9 +11251,7 @@ async function handleApi(req, res, url) {
     let scope = null;
     try {
       scope = JSON.parse(row.scope);
-    } catch {
-      scope = null;
-    }
+    } catch { /* scope stays null */ }
     if (!scope || (scope.kind !== 'workspace' && scope.kind !== 'project')) {
       await auditBackupTask(user, 'restore_refused:restoreTargetMismatch');
       return fail(res, 400, 'restoreTargetMismatch', 'An overwrite needs an archive whose scope matches the target');
@@ -11357,9 +11349,7 @@ async function handleApi(req, res, url) {
         let scope = null;
         try {
           scope = JSON.parse(r.scope);
-        } catch {
-          scope = null;
-        }
+        } catch { /* scope stays null */ }
         return { ...r, scope };
       }),
     });
@@ -11564,9 +11554,7 @@ async function handleApi(req, res, url) {
     let scope = null;
     try {
       scope = JSON.parse(row.scope);
-    } catch {
-      scope = null;
-    }
+    } catch { /* scope stays null */ }
     /* T-90-02: the instance tier is the confidentiality boundary — checked
        AFTER the role gate, BEFORE any location resolution or byte leaves. */
     if (scope?.kind === 'instance' && !isInstanceAdmin(user)) {

@@ -466,11 +466,10 @@ async function storOnce(ctl, targetPath, stream) {
   });
   /* If the control channel rejects first (426), kill the pipe. */
   finalP.catch(() => { try { dataSock.destroy(); } catch { /* gone */ } });
-  let pipeErr = null;
   try {
     await pipeline(stream, dataSock);
-  } catch (e) {
-    pipeErr = e;
+  } catch {
+    /* pipe failure surfaces via the finalP check below */
   }
   try {
     const res = await finalP;
@@ -605,7 +604,7 @@ export async function probeFtp(config, opts = {}) {
   }
   try {
     await ftp.dele(marker);
-  } catch (e) {
+  } catch {
     await ftp.quit().catch(() => {});
     return { ...base, key: 'deleteFailed', warning: true };
   }

@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 — Milestone v3.11 Design-Language Sweep SHIPPED.*
+*Last updated: 2026-11-29 — Milestone v3.12 Test Stability & Polish started.*
 
 ## Current State
 
@@ -12,6 +12,14 @@ self-hosted, zero-dependency, multi-tenant project-management workspace: hand-ro
 local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **now with optional team
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
+
+## Current Milestone: v3.12 Test Stability & Polish (started 2026-11-29)
+
+**Goal:** Deterministic waits for the 2 fixable transient families (backup-scheduler deadline poll, push-server log poll — assertions unchanged per R-25); parks stay documented; the polish census closes (2 typo annotations, STATE.md drift, PROJECT.md dedup).
+
+**Phase shape:** 118, one phase (R-24 — test/docs-only, homogeneous).
+
+**Research:** `.planning/research/TEST-STABILITY.md` (065043c5 — HIGH; 6-family census, the 2 fixes chosen because a deterministic seam exists without weakening assertions).
 
 ## Milestone v3.11 Design-Language Sweep — SHIPPED (2026-11-29)
 

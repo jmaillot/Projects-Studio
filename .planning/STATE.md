@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.9
-milestone_name: Backup & Settings UI Refresh
-status: milestone_complete
+milestone: v3.10
+milestone_name: Housekeeping Debts
+status: initialized
 stopped_at: Completed 111-01-PLAN.md — Phase 111 done (BK-01..03)
-last_updated: "2026-11-28T19:55:00.000Z"
+last_updated: "2026-11-28T20:43:21.000Z"
 state_head: ddaa48bda1cfdbee94fdeb089d273add192dfe59
 progress:
-  total_phases: 3
-  completed_phases: 3
+  total_phases: 2
+  completed_phases: 0
   total_plans: 0
-  completed_plans: 3
-  percent: 100
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State: Projects Studio — v3.9

@@ -8,7 +8,9 @@ import { startServer, withDb, signup, client, inviteToken } from './helpers/serv
 
 const TOKEN = 'webhook-test-token';
 const SECRET = 'whsec-route-secret';
-const NOW = Date.parse('2026-11-15T12:00:00Z');
+// Window-relative on purpose (time-bomb fix, v3.10 / D-06 / R-18): server.js:4569 computes the
+// 7-day health window against the live clock, so a yesterday-stamped dead delivery stays in-window forever.
+const NOW = Date.now() - 86400000;
 
 let server;
 let ws;

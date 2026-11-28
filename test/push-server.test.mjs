@@ -377,6 +377,13 @@ test('429 and network errors keep the row and only log a warning (PUSH-04)', asy
   const rowsBefore = sinkRows().filter(r => r.workspace_id === fx.ws.id).length;
   await putNotif(fx, mention('n-f5', fx.mA.member_id, 'mB', null));
   assert.equal(sinkRows().filter(r => r.workspace_id === fx.ws.id).length, rowsBefore, 'retryable failures never sweep');
+  /* The warn log is emitted asynchronously after the delivery attempt fails,
+     so poll the captured output on a wall-clock deadline before asserting —
+     a missing log line still fails (nothing is weakened). */
+  const logDeadline = Date.now() + 5_000;
+  while (!/push send n-f5/.test(sink.output()) && Date.now() <= logDeadline) {
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
   assert.match(sink.output(), /push send n-f5/, 'non-sweep failures are logged');
 });
 

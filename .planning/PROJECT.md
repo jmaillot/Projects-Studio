@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 — Milestone v3.10 Housekeeping Debts SHIPPED.*
+*Last updated: 2026-11-29 — Milestone v3.11 Design-Language Sweep started.*
 
 ## Current State
 
@@ -12,6 +12,16 @@ self-hosted, zero-dependency, multi-tenant project-management workspace: hand-ro
 local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **now with optional team
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
+
+## Current Milestone: v3.11 Design-Language Sweep (started 2026-11-29)
+
+**Goal:** Close the last 4 design-language drifts — projects table min-width 880, dashboard gutters (R-22, revertible on branch), members pending-invites → perm-t (the last data list in cards). Exemptions ratified (R-23): feeds, cards, task-view family, auth/errors stay as-is.
+
+**Phase shape:** 116 table detailing sweep (tiny) + 117 members pending-invites (small) — independent files, parallelizable.
+
+**Workflow (owner request):** all commits land on **feat/design-sweep**; the owner reviews on a local dev server; merge to main only after the eyeball pass.
+
+**Research:** `.planning/research/DESIGN-SWEEP.md` (7f145ca9 — HIGH; the sweep is nearly done: 4 on-idiom surfaces, ~12 exempt, 4 drifts; zero server changes).
 
 ## Milestone v3.10 Housekeeping Debts — SHIPPED (2026-11-29)
 

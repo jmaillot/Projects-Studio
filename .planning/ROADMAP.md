@@ -52,4 +52,7 @@
 2. ×5 parity + i18n:scan clean; zero server diff; pins net-zero or annotated same-commit.
 3. Full suite 2836 / 0 failures.
 
-**Depends on:** none (independent files vs 116 — may run parallel). **Plans:** TBD
+**Depends on:** none (independent files vs 116 — may run parallel). **Plans:** 1 plan
+
+Plans:
+- [ ] 117-01-PLAN.md — pending-invites cards → perm-t (in-file idiom mirror) + 2 col keys ×5, pins net-zero

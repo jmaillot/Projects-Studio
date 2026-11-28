@@ -202,3 +202,5 @@ last_updated: 2026-11-23T14:43:40.279Z
   }
 ]
 ````
+
+| deviation | 118 | test/backup-scheduler.test.mjs | 197 | F1-sweep park: D-06 rows=0 transient is a sweep-side swallowed runExport throw (server.js:4147), pre-existing (5/20 A/B on original code); parked into EPIPE-class record |

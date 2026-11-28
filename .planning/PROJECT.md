@@ -1,10 +1,10 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 — Milestone v3.10 Housekeeping Debts started.*
+*Last updated: 2026-11-29 — Milestone v3.10 Housekeeping Debts SHIPPED.*
 
 ## Current State
 
-**v3.8 shipped 2026-11-29** (2 phases, 109–110, all verified; audit passed — 6/6 requirements, E2E verified). All Governance tabs unified on the v3.7 table design language (SA candidates fully converted, Backup/Restore tabs at parity); the webhook-events due.reminder flake is dead (baseline now exactly 2 documented failures: french-typography content, webhook-routes GET list [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21]); planning-bookkeeping debt closed (6 bracketed annotations, 3 seeds marked). Post-phase owner change integrated: the settings audit-trail card removed (client surface only; D-12 pins annotated — verbs 86, data-a 635, data-v 94).
+**v3.8 shipped 2026-11-29** (2 phases, 109–110, all verified; audit passed — 6/6 requirements, E2E verified). All Governance tabs unified on the v3.7 table design language (SA candidates fully converted, Backup/Restore tabs at parity); the webhook-events due.reminder flake is dead (baseline now exactly 2 documented failures: french-typography content, webhook-routes GET list `[status v3.10: both since fixed — D-06 time-bomb + typography, baseline 0 documented failures (phases 114)]` [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21]); planning-bookkeeping debt closed (6 bracketed annotations, 3 seeds marked). Post-phase owner change integrated: the settings audit-trail card removed (client surface only; D-12 pins annotated — verbs 86, data-a 635, data-v 94).
 
 **v3.7 shipped 2026-11-29** (3 phases, 106–108, all verified; audit passed — 15/15 requirements wired, 4/4 E2E flows). The project is a
 self-hosted, zero-dependency, multi-tenant project-management workspace: hand-rolled Node server
@@ -13,13 +13,18 @@ local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
 
-## Current Milestone: v3.10 Housekeeping Debts (started 2026-11-29)
+## Milestone v3.10 Housekeeping Debts — SHIPPED (2026-11-29)
 
-**Goal:** Close every accumulated debt — baseline → 0 documented failures (D-06 time-bomb + french-typography fixable, R-18), all 88 lint errors (R-19, v3.0 lint-exit-0 precedent), R-16 doc reframed to the real contention family (governance.test.mjs — R-21), serialization parked third time with justification (R-20).
+**Goal:** Close every accumulated debt — baseline → 0 documented failures (R-18), all 88 lint errors (R-19, v3.0 lint-exit-0 precedent), R-16 doc reframed to the real contention family (R-21), serialization parked with justification (R-20).
 
-**Phase shape:** 114 baseline→zero + R-16 reframe (test/docs-only) → 115 lint exit 0 (needs green suite to prove behavior-neutrality).
+**Shipped:**
+- **Baseline → 0** — the D-06 webhook-routes time-bomb fixed (test-only NOW = Date.now() − 86400000; server window logic untouched) and the french-typography breaches cleared (21 fr.json keys, mechanical D-05 rules, meaning unchanged) — **suite 2836 / 2805 pass / 0 fail / 31 skipped, fully green**
+- **Lint exit 0** — all 88 census errors fixed in 6 allowed classes (62 unused bindings, 8 catch-body emptyings, 4 dead assignments, 13 regex {n} quantifiers, 1 escape, 3 grep-verified deletions); zero behavior change, 2 D-12 annotations for source-scrape pins pointing at lint-dead code
+- **R-16 reframed** — the real contention family: backup-routes + locale-registry-fixture + governance.test.mjs:242 (webhook-routes was a misattribution — it WAS the time-bomb, "NOT contention" now explicit); serialization parked third time (4m36 vs +60% serial, flake too unreliable to justify)
 
-**Research:** `.planning/research/HOUSEKEEPING-DEBTS.md` (47dbf4e5 — HIGH; the webhook-routes "second contention family" was a misattribution — it IS the D-06 time-bomb; lint census: 88 errors, ~75 trivial, 7 catch-body pattern, 3 need-a-look).
+**Decisions:** R-18 baseline→0 · R-19 all-88 lint · R-20 park serialization · R-21 reframe family. Pins NET-ZERO (data-a 635 / data-v 94 / data-r 64 / verbs 86). The baseline identity changed this milestone: 2 documented failures → 0.
+
+<!-- Next Milestone Goals placeholder — filled by /gsd-new-milestone -->
 
 ## Milestone v3.9 Backup & Settings UI Refresh — SHIPPED (2026-11-29)
 

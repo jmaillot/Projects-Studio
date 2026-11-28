@@ -2,7 +2,7 @@
 gsd_state_version: "1.0"
 milestone: v3.10
 milestone_name: Housekeeping Debts
-status: initialized
+status: milestone_complete
 stopped_at: Completed 111-01-PLAN.md — Phase 111 done (BK-01..03)
 last_updated: "2026-11-28T20:43:21.000Z"
 state_head: ddaa48bda1cfdbee94fdeb089d273add192dfe59
@@ -27,7 +27,7 @@ progress:
 ## Current Position
 
 - **Phase:** 112 — 112-01 complete (1/1 plans; 113 in flight)
-- **Status:** 114 + 115 VERIFIED (4/4 + 5/5) — ready for /gsd-complete-milestone
+- **Status:** Milestone v3.10 complete — audit passed (5/5 requirements verified independently, baseline 0 failures), archived
 - **Progress:** ▰▰▰▰▰ 114 · ▰▰▰▰▰ 115
 
 ## Performance Metrics

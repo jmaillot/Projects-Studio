@@ -5,6 +5,20 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.10.0] — 2026-11-29 — Housekeeping Debts
+
+2 phases (114–115). Highlights:
+
+- **Test baseline → zero documented failures**: the webhook-routes D-06
+  time-bomb fixed (relative NOW fixture) and the french-typography breaches
+  cleared (21 keys, mechanical rules) — the suite is fully green (2836 tests,
+  0 fail).
+- **Lint exit 0**: all 88 accumulated lint errors fixed with zero behavior
+  change (diff-audited per hunk).
+- **Flake doc honesty**: the known-flake family correctly identifies
+  governance.test.mjs as its second member; serialization of the test runner
+  re-assessed and parked with measured justification.
+
 ## [3.9.0] — 2026-11-29 — Backup & Settings UI Refresh
 
 3 phases (111–113). Highlights:

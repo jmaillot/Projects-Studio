@@ -80,7 +80,6 @@ const preview = async (op, taskId) => {
 };
 
 const DAY = 24 * 3600 * 1000;
-const HOUR = 3600 * 1000;
 /* 2026-01-02 Fri — the yearly primer (the task's first run of 2026). */
 const BASE = Date.UTC(2026, 0, 2, 2, 30);
 

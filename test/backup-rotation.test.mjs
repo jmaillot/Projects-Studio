@@ -121,10 +121,6 @@ function breakBackupsDir(srv) {
   fs.rmSync(backupsDir(srv), { recursive: true, force: true });
   fs.writeFileSync(backupsDir(srv), 'not a directory');
 }
-function unbreakBackupsDir(srv) {
-  fs.rmSync(backupsDir(srv), { force: true });
-  fs.mkdirSync(backupsDir(srv), { recursive: true });
-}
 
 /* ---------- tracer slice: verified success → expired archive deleted + audited ---------- */
 
@@ -230,7 +226,7 @@ test('exactly-one-bucket: first-of-year/month/ISO-week positions pin the delete-
     // r1 first of 2025 AND first of Jan AND W01 → yearly (exactly one bucket).
     const r1 = seedRun(server, taskId, { id: 'b-r1', at: Date.UTC(2025, 0, 2, 10), filename: `backup-task-${taskId}-20250102-100000.tar.gz` });
     // r2 same ISO week, same month, year seen → daily.
-    const r2 = seedRun(server, taskId, { id: 'b-r2', at: Date.UTC(2025, 0, 3, 10), filename: `backup-task-${taskId}-20250103-100000.tar.gz` });
+    seedRun(server, taskId, { id: 'b-r2', at: Date.UTC(2025, 0, 3, 10), filename: `backup-task-${taskId}-20250103-100000.tar.gz` });
     // r3 first of ISO W02 → weekly.
     seedRun(server, taskId, { id: 'b-r3', at: Date.UTC(2025, 0, 8, 10), filename: `backup-task-${taskId}-20250108-100000.tar.gz` });
     // r4 first of ISO W03 → weekly (weekly is a first-of-week tier, not "everything after the first week").

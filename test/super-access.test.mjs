@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { ADMIN, client, inviteToken, login, signup, startServer } from './helpers/server.mjs';
+import { ADMIN, inviteToken, login, signup, startServer } from './helpers/server.mjs';
 
 const PASSWORD = 'super-password-1';
 const ACCOUNT = (name, email) => ({ name, email, password: PASSWORD });

@@ -87,7 +87,6 @@ function archivePath(run) {
 
 /* ---- Task 1: golden ustar round-trip (manifest entry 0, tar-inspectable) ---- */
 test('project-scope export round-trips through host tar with manifest.json as entry 0', () => {
-  const res = { ok: false };
   // runExport is async — drive it through an IIFE so the test body stays sync-assertive
   return (async () => {
     const run = await backup.runExport({ kind: 'project', id: 'p1' });

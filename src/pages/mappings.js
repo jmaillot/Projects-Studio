@@ -220,7 +220,7 @@ const usageSection = () => {
   if (!usage.length && !orphans.length) return '';
   const usageTr = u => {
     const [delta, rest] = splitFirst(u.action);
-    const [ns, tail2] = splitFirst(rest);
+    const [tail2] = splitFirst(rest);
     const [guid, reason] = splitFirst(tail2);
     const label = USAGE_ACTION_KEYS[delta] ? t(USAGE_ACTION_KEYS[delta]) : esc(delta);
     const reasonLabel = reason && USAGE_REASON_KEYS[reason] ? `<span class="faint">${t(USAGE_REASON_KEYS[reason])}</span>` : reason ? `<span class="faint">${esc(reason)}</span>` : '';

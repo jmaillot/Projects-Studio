@@ -5029,8 +5029,6 @@ export async function backupPollTick() {
      Both are "a finished archive just appeared": identity change catches
      them; identity REPEAT on a settled terminal run keeps the tick silent
      (no refetch loop, exactly-once per finished run). */
-  const backupPrevStage = S.ui.backupRun?.stage || null;
-  const backupPrevRunId = S.ui.backupRun?.startedAt || null;
   /* Phase 94 (Rule 2 — restore operators): the runs/current read is a
      BACKUP_MANAGE surface (server.js 9295) — a Restore Operator (canBackup
      false) must SKIP this half instead of fetching a guaranteed 403 that
@@ -5097,8 +5095,6 @@ export async function backupPollTick() {
      refetches unconditionally inside the 1s tick (Pitfall 8: invalidate
      here, refetch at the render boundary). A settled terminal run polling
      with the SAME identity never re-invalidates. */
-  const backupNowRunId = S.ui.backupRun?.startedAt || null;
-  const backupFinishedArrived = !backupActive && !!backupNowRunId && backupNowRunId !== backupPrevRunId;
 
   if ((backupActive || restoreActive) && !backupPollTimer) backupStartPolling();
   if (!backupActive && !restoreActive) backupStopPolling();

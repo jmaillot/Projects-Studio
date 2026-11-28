@@ -180,7 +180,6 @@ function fakeSmb(scenario = {}) {
     let expireCounts = { ...(scenario.expireCounts ?? {}) };
     let expireAttemptCounts = { ...(scenario.expireAttemptCounts ?? {}) };
     const expiryOccurrences = {};
-    let treeConnected = false;
 
     const send = (reqFrame, { status = 0, credits = 1, treeId: tid, sessionId: sid, sign = true, body = Buffer.alloc(0), signingKeyOverride = null }) => {
       const hdr = decodeSmb2Header(reqFrame);
@@ -282,7 +281,6 @@ function fakeSmb(scenario = {}) {
         }
         case SMB2_COM.TREE_CONNECT: {
           if (scenario.treeConnectStatus) { send(frame, { status: scenario.treeConnectStatus }); return; }
-          treeConnected = true;
           /* MS-SMB2 §2.2.10 reply body: StructureSize 16 + ShareFlags +
              ShareType + SharedShadows — the raw-mode client frames the
              reply by the spec shape (b+16), so the body must be whole. */

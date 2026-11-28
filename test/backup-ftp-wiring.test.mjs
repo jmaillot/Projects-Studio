@@ -145,7 +145,7 @@ test('ftp probe route: guard-chain order matches the S3 probe token-for-token (T
   const ftp = slice('/api/backup/tasks/ftp-probe');
   const tokens = [
     /if \(!sameOrigin\(req\)\) return fail\(res, 403, 'crossOriginRejected'/,
-    /const user = await requireUser\(req, res\);\n    if \(!user\) return;/,
+    /const user = await requireUser\(req, res\);\n {4}if \(!user\) return;/,
     /tooMany\(`backupprobe\|\$\{user\.id\}`, 10, 15 \* 60 \* 1000\)/,
     /hasInstanceRole\(user\.id, CAP\.BACKUP_MANAGE\)/,
     /auditBackupTask\(user, 'backup_probe_refused:backupManageRequired'\)/,
@@ -186,7 +186,7 @@ test('probe-at-save: BOTH twins exist (create AND edit — Pitfall 6) with audit
   /* 2026-11-26: the logProbeFailure diagnostic line (owner UAT: FTP
      refusal undiagnosable from docker logs) sits between the audit and
      the fail — the regex tolerates it additively. */
-  const twin = /let ftpProbe = null;\n    if \((body\?\.ftpEnabled === true|ftpEnabled) && FTP\.enabled\) \{\n      ftpProbe = await probeFtp\(FTP\.config\(\)\);\n      if \(!ftpProbe\.ok\) \{\n        await auditBackupTask\(user, `backup_task_refused:ftpProbe:\$\{ftpProbe\.key\}`(, id)?\);\n        (?:logProbeFailure\('ftp', ftpProbe(, id)?\);\n        )?return fail\(res, 400, ftpProbe\.key, 'FTP destination probe failed — the task was not saved'\);/;
+  const twin = /let ftpProbe = null;\n {4}if \((body\?\.ftpEnabled === true|ftpEnabled) && FTP\.enabled\) \{\n {6}ftpProbe = await probeFtp\(FTP\.config\(\)\);\n {6}if \(!ftpProbe\.ok\) \{\n {8}await auditBackupTask\(user, `backup_task_refused:ftpProbe:\$\{ftpProbe\.key\}`(, id)?\);\n {8}(?:logProbeFailure\('ftp', ftpProbe(, id)?\);\n {8})?return fail\(res, 400, ftpProbe\.key, 'FTP destination probe failed — the task was not saved'\);/;
   assert.match(create, twin, 'CREATE twin: hard refusal on !ok');
   assert.match(edit, twin, 'EDIT twin: hard refusal on !ok (Pitfall 6)');
   assert.equal((s.match(/backup_task_refused:ftpProbe:/g) || []).length, 2, 'exactly two twin refusal sites');
@@ -240,7 +240,7 @@ test('toggle row: backupTaskFtp mirror rendered AFTER the S3 row, gated on api.f
 test('api.js: ftpEnabled trio — state default + getter + strict-boolean /api/config apply', () => {
   const a = src('src/core/api.js');
   assert.match(a, /ftpEnabled: false,/, 'state default fail-closed');
-  assert.match(a, /get ftpEnabled\(\) \{\n    return state\.ftpEnabled;/, 'getter beside the s3 getter');
+  assert.match(a, /get ftpEnabled\(\) \{\n {4}return state\.ftpEnabled;/, 'getter beside the s3 getter');
   assert.match(a, /state\.ftpEnabled = !!r\.data\?\.ftpEnabled;/, 'strict boolean gate (V5 idiom)');
   const apply = a.indexOf('state.ftpEnabled = !!r.data?.ftpEnabled;');
   const s3Apply = a.indexOf('state.s3Enabled = !!r.data?.s3Enabled;');
@@ -255,8 +255,8 @@ test('i18n: page.backup.ftpToggle present in all 5 locales (same-commit rule)', 
 
 test('actions.js: the four ftp mirror sites sit beside their s3 analogs (D-01)', () => {
   const a = src('src/actions/actions.js');
-  assert.match(a, /ftpEnabled: false,\n  \/\* Phase 100/, 'form default beside s3Enabled (smb twin additive after it, 100-03)');
-  assert.match(a, /IN\.backupTaskFtp = el => \{\n  if \(S\.ui\.backupTaskForm\) S\.ui\.backupTaskForm\.ftpEnabled = el\.checked;\n\};/, 'IN handler staged (no re-render)');
+  assert.match(a, /ftpEnabled: false,\n {2}\/\* Phase 100/, 'form default beside s3Enabled (smb twin additive after it, 100-03)');
+  assert.match(a, /IN\.backupTaskFtp = el => \{\n {2}if \(S\.ui\.backupTaskForm\) S\.ui\.backupTaskForm\.ftpEnabled = el\.checked;\n\};/, 'IN handler staged (no re-render)');
   assert.match(a, /ftpEnabled: task\.ftp_enabled === 1,/, 'hydration from the stored flag');
   assert.match(a, /if \(api\.ftpEnabled\) body\.ftpEnabled = form\.ftpEnabled === true;/, 'payload strict-boolean, gated on api.ftpEnabled');
   const payload = a.indexOf('if (api.ftpEnabled) body.ftpEnabled');

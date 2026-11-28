@@ -139,7 +139,7 @@ function fakeFtp({ deleReply = '250 deleted' } = {}) {
 
 /* Remote-destination env for the server under test. `smbPort`/'smbScenario'
    wire the fakeSmb frame server; omit both for an unreachable SMB. */
-function remoteEnv({ ftpPort, smbPort, smbScenario } = {}) {
+function remoteEnv({ ftpPort, smbPort } = {}) {
   const env = {
     FTP_HOST: '127.0.0.1',
     FTP_PORT: String(ftpPort ?? 1), // port 1 = connection refused (prune_failed path)

@@ -63,7 +63,6 @@ test('md4: 448-bit-span message (56 bytes) — padding boundary', () => {
   // 0x80 ++ 63 zero bytes... no: 0x80 then length immediately at the
   // block boundary (zero 0x00 fill bytes before the LE length field).
   // openssl dgst -md4 -provider legacy cross-checked at pin time.
-  const msg = Buffer.from('abcdefghijklmnopqrstuvwxyzabcde', 'utf8'); // 31 bytes
   const msg56 = Buffer.from('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZABCD', 'utf8'); // 56 bytes
   assert.equal(msg56.length, 56);
   assert.equal(md4(msg56).toString('hex'), 'd7ef17117787158e8b15f2d0b24d3dbc');

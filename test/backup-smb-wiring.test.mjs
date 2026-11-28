@@ -13,7 +13,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import net from 'node:net';
 import crypto from 'node:crypto';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -106,7 +105,7 @@ test('upload loop: smb arm per R-4 — client write + sidecar write, NO SIZE ver
   assert.match(arm, /writtenSha !== sha256/, 'the R-4 read-back verify re-hashes the written object against the archive sha256 (the ftp SIZE-check analog — a non-round-tripping upload refuses as upload_failed, never at restore time)');
   assert.match(arm, /smb\.write\(`\$\{smbKey\}\.sha256`/, 'the sidecar rides write as ${key}.sha256');
   assert.match(arm, /backup-task-\$\{runMeta\.taskId\}\/\$\{filename\}/, 'task runs upload under the D-88-6 task prefix (SAME key shape as ftp)');
-  assert.match(arm, /sha256\}  \$\{filename\}\\n/, 'the sidecar carries the exact "<hash>  <name>\\n" byte format');
+  assert.match(arm, /sha256\} {2}\$\{filename\}\\n/, 'the sidecar carries the exact "<hash>  <name>\\n" byte format');
   assert.equal((arm.match(/\.size\(/g) || []).length, 0, 'NO SIZE verify on the smb arm (R-4 documented deviation — SMB2 exposes no size query)');
   assert.match(arm, /smb\.close\(\)/, 'the client session is closed best-effort in finally (ftp quit analog)');
 });
@@ -417,7 +416,7 @@ test('probe-at-save EDIT twin: resolved smbEnabled read/keep, hard refuse, UPDAT
 test('api.js trio: smbEnabled state default (fail-closed), getter, strict-boolean config read', () => {
   const a = src('src/core/api.js');
   assert.match(a, /smbEnabled: false,/, 'state default false — fail-closed');
-  assert.match(a, /get smbEnabled\(\) \{\n    return state\.smbEnabled;\n  \}/, 'the getter exists');
+  assert.match(a, /get smbEnabled\(\) \{\n {4}return state\.smbEnabled;\n {2}\}/, 'the getter exists');
   assert.match(a, /state\.smbEnabled = !!r\.data\?\.smbEnabled;/, 'V5 strict-boolean config read');
 });
 
@@ -437,7 +436,7 @@ test('backup.js toggle row: smb row clones the ftp row, render-gated on api.smbE
 test('actions.js ×5: smb twins at every ftp site', () => {
   const a = src('src/actions/actions.js');
   assert.match(a, /smbEnabled: false,\n\}\);/, 'site 1: backupTaskFormDefaults smbEnabled default');
-  assert.match(a, /IN\.backupTaskSmb = el => \{\n  if \(S\.ui\.backupTaskForm\) S\.ui\.backupTaskForm\.smbEnabled = el\.checked;\n\};/, 'site 2: checkbox handler, no re-render');
+  assert.match(a, /IN\.backupTaskSmb = el => \{\n {2}if \(S\.ui\.backupTaskForm\) S\.ui\.backupTaskForm\.smbEnabled = el\.checked;\n\};/, 'site 2: checkbox handler, no re-render');
   assert.match(a, /smbEnabled: task\.smb_enabled === 1,/, 'site 3: edit prefill from smb_enabled');
   assert.match(a, /if \(api\.smbEnabled\) body\.smbEnabled = form\.smbEnabled === true;/, 'site 4: body gate serializes displayed state');
   assert.match(a, /const sprobe = res\.data\?\.smbProbe;/, 'site 5: probe toast chain reads res.data.smbProbe');

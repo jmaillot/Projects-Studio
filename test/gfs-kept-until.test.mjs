@@ -30,8 +30,6 @@
    - position monotonicity within a bucket (older ⇒ strictly larger).
    ===================================================================== */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { test } from 'node:test';
 import { ADMIN, login, signup, startServer, withDb } from './helpers/server.mjs';
 
@@ -88,7 +86,6 @@ const history = async (op, taskId) => {
 const keptByRunId = rows => Object.fromEntries(rows.filter(r => r.keptPosition).map(r => [r.id, r.keptPosition]));
 
 const DAY = 24 * 3600 * 1000;
-const HOUR = 3600 * 1000;
 /* 2026-01-02 Fri (ISO week W01, first of year) — the yearly primer. */
 const BASE = Date.UTC(2026, 0, 2, 2, 30);
 

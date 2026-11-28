@@ -68,7 +68,12 @@ test('D-01: no free-text cron input exists in the page source (pinned from the t
 
 test('D-03: the tz picker is the reused settings combobox — never a second picker', () => {
   assert.match(pagesSrc, /import \{ tzCombobox \} from '\.\/settings\.js';/, 'backup.js imports the Phase 34 combobox');
-  assert.match(pagesSrc, /import \{ tzPreselect \} from '\.\.\/lib\/timezones\.js';/, 'backup.js resolves the default through the shared lib rule');
+  /* v3.10 (115-01, D-12 same-commit annotation): backup.js's tzPreselect
+     import was census-dead (eslint no-unused-vars — the default-tz
+     derivation it once served is gone); the lint-exit-0 phase removed it.
+     The shared-lib rule now lives where tz defaults are actually resolved
+     (settings.js/actions.js). */
+  assert.doesNotMatch(pagesSrc, /import \{ tzPreselect \} from/, 'backup.js no longer declares the dead tzPreselect import (115-01)');
   assert.match(pagesSrc, /tzCombobox\(form\.tz\)/, 'the form embeds the shared component');
   /* The selection stages into the form (backup context branch) — the member
      profile save path only runs when the backup form is NOT staged. */
@@ -414,9 +419,13 @@ test('90-03 → UAT round-9: the backup active→terminal stage transition inval
     actionsSrc.indexOf('export async function backupPollTick'),
     actionsSrc.indexOf('refreshOpenBackupHistories()', actionsSrc.indexOf('export async function backupPollTick')),
   );
-  assert.match(tick, /const backupPrevStage = S\.ui\.backupRun\?\.stage \|\| null/, 'the previous stage is captured BEFORE the payload write');
-  assert.match(tick, /const backupPrevRunId = S\.ui\.backupRun\?\.startedAt \|\| null/, 'the run identity is captured BEFORE the payload write (UAT-90: identity change, not stage change, is the invalidation signal)');
-  assert.match(tick, /const backupFinishedArrived = !backupActive && !!backupNowRunId && backupNowRunId !== backupPrevRunId/, 'a DIFFERENT finished run landing (trigger-POST-terminal first poll, terminal→terminal run N+1) is the same invalidation event; a settled run repeating its identity never re-invalidates');
+  /* v3.10 (115-01, D-12 same-commit annotation): the tick's stage/identity
+     capture bindings (backupPrevStage / backupPrevRunId /
+     backupFinishedArrived / backupNowRunId) were census-dead (eslint
+     no-unused-vars — the invalidation they once drove retired with the
+     restore list at UAT round-9, leaving write-only locals). The lint-
+     exit-0 phase removed them; the pins below now assert their absence. */
+  assert.ok(!/backupPrevStage|backupPrevRunId|backupFinishedArrived|backupNowRunId/.test(tick), 'the retired dead stage/identity capture locals are gone from the tick (115-01 lint-exit-0)');
   /* UAT round-9: the standalone archive list is retired — refreshRestoreBackups
      and the shared S.ui.restoreList state are gone; the tick no longer
      invalidates anything. */

@@ -27,7 +27,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ADMIN, client, login, signup, startServer, withDb } from './helpers/server.mjs';
+import { ADMIN, login, signup, startServer, withDb } from './helpers/server.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -53,7 +53,6 @@ const RESTORE_RUN_COLUMNS = [
 ];
 const RESTORE_LOCK_COLUMNS = ['id', 'claimed_by', 'claimed_at'];
 const RESTORE_TRIGGERS = ['import_new', 'overwrite', 'instance'];
-const RESTORE_STATUSES = ['running', 'done', 'failed', 'interrupted'];
 const RESTORE_STAGES = ['fetching', 'validating', 'restoring', 'verifying', 'done', 'failed'];
 
 const columnsOf = (db, table) => db.prepare(`pragma table_info(${table})`).all().map(c => c.name);

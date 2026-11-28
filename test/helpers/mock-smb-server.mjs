@@ -13,7 +13,6 @@ import {
   decodeSmb2Header,
   encodeSmb2Header,
   encodeNbssHeader,
-  deriveSigningKey,
   ntlmHash,
   utf16le,
 } from '../../export/smb.js';

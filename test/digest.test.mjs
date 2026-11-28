@@ -11,7 +11,6 @@
    uses unique dates/slugs and per-workspace ledger filters.
    ===================================================================== */
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -431,7 +430,6 @@ test('D-11: email_reminder true AND false are BOTH suppressed for a digest user'
   assert.ok(res.emitted.length > 0, 'reminder loop emitted rows');
   /* Phase 91: the two same-user workspaces coalesce into ONE aggregated email. */
   const payloadsBeforeD11 = smtp.payloads.length;
-  const msgs = await waitFor(smtp, 1, 'one aggregated digest for the two-workspace digest user');
   await new Promise(r => setTimeout(r, 500));
   const mine = smtp.payloads.slice(payloadsBeforeD11).map(decode).filter(x => x.to === on.email && /Daily digest/.test(x.subject));
   assert.equal(mine.length, 1, `exactly one digest email for the user (got ${mine.length})`);
@@ -771,7 +769,6 @@ test('UNSUB-01: an https-APP_URL digest carries List-Unsubscribe/-Post headers a
   assert.equal(decoded.length, 1 + 36 + 32, 'fixed 69-byte framing');
   assert.equal(decoded[0], 0x02, 'version byte first');
   assert.equal(decoded.subarray(1, 37).toString('utf8'), userId, 'bytes 1-36 are the user id (no wsId in the global token)');
-  const key = crypto.createHash('sha256').update('projects-digest-key').update('unsubscribe-tokens:v1').digest();
 
   /* Footer (Phase 91 D-03): ONE global footer whose link is the global
      unsubscribe URL in BOTH parts — the per-ws settings anchor retires

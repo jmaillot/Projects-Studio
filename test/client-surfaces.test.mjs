@@ -240,7 +240,7 @@ test86('the Run now card renders the scope picker from payload-driven lists with
   /* the project list rides the doc payload, never local assumptions */
   assert.match(p, /S\.data\?\.projects/, 'the project picker does not read the payload-driven project list');
   assert.match(p, /api\.workspace\?\.id/, 'the workspace scope does not read the loaded api.workspace payload');
-  const card = p.match(/const runNowCard = \w+ => \{[\s\S]*?\n\};/);
+  const card = p.match(/const runNowCard = (?:\w+ |\(\) )?=> \{[\s\S]*?\n\};/);
   assert.ok(card, 'runNowCard not found');
   assert.match(card[0], /esc\(p\.id\)/, 'the project option id is not esc()d');
   assert.match(card[0], /esc\(p\.name \|\| p\.id\)/, 'the project option name is not esc()d');

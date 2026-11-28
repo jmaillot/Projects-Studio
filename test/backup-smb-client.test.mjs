@@ -15,27 +15,13 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import net from 'node:net';
 import { test } from 'node:test';
 import {
   connectSmb,
   SMB_ECHO_INTERVAL_S,
   SMB2_COM,
 } from '../export/smb.js';
-import {
-  fakeSmb,
-  signFrameWith,
-  verifyFrameWith,
-  sessionSetupBody,
-  negotiateBody,
-  createBody,
-  writeReplyBody,
-  readReplyBody,
-  closeBody,
-  signingKeyFromType3,
-  MOCK_TYPE2,
-  SMB2_HDR_REPLY,
-} from './helpers/smb-mock.mjs';
+import { fakeSmb } from './helpers/smb-mock.mjs';
 
 /* ------------------------------- tracer test ------------------------------- */
 

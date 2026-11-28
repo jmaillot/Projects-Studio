@@ -23,7 +23,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createBucket, putObject, getObject, probeS3, downloadToStaged, uploadArchive, S3_MULTIPART_THRESHOLD, S3_PART_SIZE } from '../export/s3.js';
+import { createBucket, putObject, getObject, probeS3, downloadToStaged, uploadArchive } from '../export/s3.js';
 
 /* D-08 gate idiom — the whole e2e is opt-in. */
 const minioUrl = process.env.MINIO_TEST_URL;

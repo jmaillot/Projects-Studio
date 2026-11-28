@@ -40,7 +40,6 @@ import { ROOT } from './helpers/server.mjs';
 
 const VITE_BIN = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 const FIXTURE_CODE = 'xx';
-const FIXTURE_PATH = path.join(ROOT, 'src', 'locales', `${FIXTURE_CODE}.json`); // real-tree sentinel — must never exist (after() asserts)
 
 /* A minimal catalogue mirroring en.json's structure plus a display-name entry. The
    translated string is unique to the fixture, so a marker can only be satisfied by the

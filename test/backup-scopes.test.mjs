@@ -22,8 +22,6 @@ async function grantRole(server, email, role) {
   return (await login(server.base, email, 'password-1234')).client;
 }
 
-const makeBackupOp = (server, email) => grantRole(server, email, 'backup_operator');
-
 test('GET /api/backup/scopes: 401 unauthenticated; 403 fail-closed for a roleless user', async () => {
   const server = await startServer({});
   try {
@@ -45,7 +43,6 @@ for (const role of ['backup_operator', 'restore_operator']) {
     const server = await startServer({});
     try {
       const op = await grantRole(server, `op-scopes-${role}@test.local`, role);
-      const ws = withDb(server.dbPath, db => db.prepare('select id, name, slug from workspaces limit 1').get());
       // an archived workspace must be excluded
       withDb(server.dbPath, db => db.prepare('insert into workspaces (id, slug, name, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,1)').run('ws-arch', 'arch', 'Archived', '{}', 1, Date.now(), Date.now()));
       const res = await op.get('/api/backup/scopes');

@@ -33,9 +33,8 @@ import { api } from '../core/api.js';
 import { S } from '../core/store.js';
 import { t, getLocale, formatTime } from '../core/i18n.js';
 import { esc, fmtDate } from '../core/utils.js';
-import { empty, fsize } from '../ui/helpers.js';
+import { empty } from '../ui/helpers.js';
 import { tzCombobox } from './settings.js';
-import { tzPreselect } from '../lib/timezones.js';
 import { refreshBackupTasks, refreshBackupScopes, refreshRestoreHistory, refreshBackupHistory, backupPollTick, backupPollKickAllowed, restorePollKickAllowed } from '../actions/actions.js';
 
 /* Verbatim governance.js fullstate shapes: 403 → lock glyph + err.code403 +
@@ -52,7 +51,7 @@ const fullErr = () =>
    phase-92 scopes payload (XWS-01/D-11: S.ui.backupScopes, loaded workspace
    fallback). Selection lives in S.ui.backupScope (staged state, never
    the DOM); the server re-validates everything and is the sole authority. */
-const runNowCard = flags => {
+const runNowCard = () => {
   const scope = S.ui.backupScope || { kind: 'instance', id: null };
   const opt = (value, label) => `<option value="${value}"${scope.kind === value ? ' selected' : ''}>${t(label)}</option>`;
   const projects = Array.isArray(S.data?.projects) ? S.data.projects : [];
@@ -806,7 +805,7 @@ const restoreRunTr = run => {
     const s = typeof run.summary === 'string' && run.summary ? JSON.parse(run.summary) : null;
     skipped = Array.isArray(s?.skipped) ? s.skipped : [];
   } catch {
-    skipped = [];
+    /* summary unparsable — skipped stays [] */
   }
   /* UAT 2026-11-27 (owner: the Run cell showed only the workspace name —
      "Prod" — never WHICH archive was restored): the source archive
@@ -892,7 +891,7 @@ export function pageBackup() {
   return `<div class="page wide">
     <div class="ph"><div><h1>${t('nav.route.backup')}</h1><p>${t('page.backup.subtitle')}</p></div></div>
     <div class="row" style="gap:8px;margin-top:8px">${flags.canBackup ? `<span class="badge green">${t('page.backup.flagBackup')}</span>` : ''}${flags.canRestore ? `<span class="badge">${t('page.backup.flagRestore')}</span>` : ''}${!flags.canBackup && !flags.canRestore ? '<span class="badge">—</span>' : ''}</div>
-    ${flags.canBackup ? runNowCard(flags) : ''}
+    ${flags.canBackup ? runNowCard() : ''}
     ${flags.canBackup ? runProgress() : ''}
     ${flags.canBackup ? taskFormCard() : ''}
     <div class="row" style="gap:8px;align-items:center;margin-top:16px">

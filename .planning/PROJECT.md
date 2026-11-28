@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 — Milestone v3.11 Design-Language Sweep started.*
+*Last updated: 2026-11-29 — Milestone v3.11 Design-Language Sweep SHIPPED.*
 
 ## Current State
 
@@ -13,15 +13,18 @@ local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
 
-## Current Milestone: v3.11 Design-Language Sweep (started 2026-11-29)
+## Milestone v3.11 Design-Language Sweep — SHIPPED (2026-11-29)
 
-**Goal:** Close the last 4 design-language drifts — projects table min-width 880, dashboard gutters (R-22, revertible on branch), members pending-invites → perm-t (the last data list in cards). Exemptions ratified (R-23): feeds, cards, task-view family, auth/errors stay as-is.
+**Goal:** Close the last 4 design-language drifts — projects table min-width 880, dashboard gutters (R-22), members pending-invites → perm-t (the last data list in cards). Exemptions ratified (R-23).
 
-**Phase shape:** 116 table detailing sweep (tiny) + 117 members pending-invites (small) — independent files, parallelizable.
+**Shipped:**
+- **Table detailing** — projects.js table view at min-width:880; the overview portfolio table and home progress table carry the trailing gutter (owner judged live on a dev server and approved — the first branch-workflow milestone)
+- **Members pending-invites** — the last data list in cards converted to perm-t (min-width:880, When from served expiresAt via fmtDate, countdown retired, +2 keys ×5, invitedAs deleted ×5 as scan-flagged dead, Resend/Revoke one-for-one in the gutter)
+- **The design-language sweep is COMPLETE** — every data list in the SPA is now on the perm-t idiom or a ratified exemption (R-23 + R-17 classes)
 
-**Workflow (owner request):** all commits land on **feat/design-sweep**; the owner reviews on a local dev server; merge to main only after the eyeball pass.
+**Decisions:** R-22 gutters implemented, revertible, owner-approved · R-23 exemptions ratified (+ W-1 archival note recording the R-17-class exemptions). First milestone on the branch workflow: feat/design-sweep → owner dev-server review → fast-forward merge. Pins NET-ZERO (635/94/64/86). Zero server/API diff.
 
-**Research:** `.planning/research/DESIGN-SWEEP.md` (7f145ca9 — HIGH; the sweep is nearly done: 4 on-idiom surfaces, ~12 exempt, 4 drifts; zero server changes).
+<!-- Next Milestone Goals placeholder — filled by /gsd-new-milestone -->
 
 ## Milestone v3.10 Housekeeping Debts — SHIPPED (2026-11-29)
 

@@ -2,7 +2,7 @@
 gsd_state_version: "1.0"
 milestone: v3.11
 milestone_name: Design-Language Sweep
-status: initialized
+status: milestone_complete
 stopped_at: Completed 111-01-PLAN.md — Phase 111 done (BK-01..03)
 last_updated: "2026-11-28T22:10:55.000Z"
 state_head: ddaa48bda1cfdbee94fdeb089d273add192dfe59
@@ -27,7 +27,7 @@ progress:
 ## Current Position
 
 - **Phase:** 112 — 112-01 complete (1/1 plans; 113 in flight)
-- **Status:** 116 + 117 VERIFIED (3/3 each) — owner eyeball-approved on dev server, merged to main — ready for /gsd-complete-milestone
+- **Status:** Milestone v3.11 complete — audit passed (5/5 requirements verified in code), branch workflow honored, archived
 - **Progress:** ▰▰▰▰▰ 116 · ▰▰▰▰▰ 117
 
 ## Performance Metrics

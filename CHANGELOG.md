@@ -5,6 +5,18 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.11.0] — 2026-11-29 — Design-Language Sweep
+
+2 phases (116–117). Highlights:
+
+- **The design-language sweep is complete**: every data list in the SPA now
+  renders the perm-t table idiom (or a ratified exemption). This milestone
+  closed the last 4 drifts: the projects table min-width, trailing action
+  gutters on the overview/home dashboard tables, and the members
+  pending-invites cards → perm-t conversion.
+- First milestone shipped via the branch workflow (feature branch → owner
+  dev-server review → merge).
+
 ## [3.10.0] — 2026-11-29 — Housekeeping Debts
 
 2 phases (114–115). Highlights:

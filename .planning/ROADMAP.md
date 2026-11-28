@@ -38,7 +38,10 @@
 2. Both fixes are test/fixture-only (zero server.js/src diff; fr.json copy changes are typography of existing strings — meaning unchanged).
 3. R-16 comments name the real family (backup-routes + locale-registry-fixture + governance.test.mjs, cross-referenced); PROJECT.md carries no stale webhook-routes-as-contention claim.
 
-**Depends on:** none. **Plans:** TBD
+**Depends on:** none. **Plans:** 1 plan
+
+Plans:
+- [ ] 114-01-PLAN.md — D-06 time-bomb fix + french-typography fixes + R-16 reframe (baseline → 0 documented failures)
 
 ### Phase 115: Lint Exit 0
 **Goal:** The linter runs clean repo-wide (R-19).

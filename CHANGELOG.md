@@ -5,6 +5,20 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.12.0] — 2026-11-29 — Test Stability & Polish
+
+1 phase (118). Highlights:
+
+- **Deterministic test waits**: the backup-scheduler D-06 poll became a 60 s
+  wall-clock deadline with stage-in-error diagnostics, and the push-server
+  log assertion now polls the capture sink — test assertions unchanged.
+- **Honest park**: A/B testing + independent reproduction proved the one
+  remaining flaky assertion is a server-side swallowed export throw (not a
+  wait problem); it stays documented with the exact failing assertion
+  recorded, and the server-side fix (failed row on the throw path) is the
+  next milestone's backlog item.
+- **Polish**: documentation annotations and STATE.md drift closed.
+
 ## [3.11.0] — 2026-11-29 — Design-Language Sweep
 
 2 phases (116–117). Highlights:

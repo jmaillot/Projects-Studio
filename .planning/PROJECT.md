@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 — Milestone v3.12 Test Stability & Polish started.*
+*Last updated: 2026-11-29 — Milestone v3.12 Test Stability & Polish SHIPPED.*
 
 ## Current State
 
@@ -13,13 +13,19 @@ local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
 
-## Current Milestone: v3.12 Test Stability & Polish (started 2026-11-29)
+## Milestone v3.12 Test Stability & Polish — SHIPPED (2026-11-29)
 
-**Goal:** Deterministic waits for the 2 fixable transient families (backup-scheduler deadline poll, push-server log poll — assertions unchanged per R-25); parks stay documented; the polish census closes (2 typo annotations, STATE.md drift, PROJECT.md dedup).
+**Goal:** Deterministic waits for the 2 fixable transient families; parks stay documented; the polish census closes.
 
-**Phase shape:** 118, one phase (R-24 — test/docs-only, homogeneous).
+**Shipped:**
+- **TS-01** — backup-scheduler D-06 wait is now a 60s wall-clock deadline with stage-in-error diagnostics (assertions byte-identical, diff-gated)
+- **TS-02** — push-server PUSH-04 log capture behind a bounded 5s poll (assert.match untouched, helper zero-diff) — push-server ×5 all green
+- **F1 park-with-evidence** — the executor's A/B test + the verifier's independent 20-run reproduction proved the residual failure is the sweep-side swallowed runExport throw (server.js:4141-4148, rows=0), pre-existing and wait-independent; the historically-unrecorded failing assertion is now recorded; the next milestone carries the server-side fix backlog item (failed row on the throw path restores D-06 never-silent)
+- **Polish** — 117 plan/SUMMARY typo annotations (annotate-not-rewrite), STATE.md header to v3.12 posture (v3.9 residue 0), PROJECT.md:7 deduped to one bracket; parks re-confirmed zero-diff
 
-**Research:** `.planning/research/TEST-STABILITY.md` (065043c5 — HIGH; 6-family census, the 2 fixes chosen because a deterministic seam exists without weakening assertions).
+**Decisions:** R-24 one phase · R-25 assertions-unchanged enforced by diff gates. Pins NET-ZERO (635/94/64/86). Zero server/API diff.
+
+<!-- Next Milestone Goals placeholder — filled by /gsd-new-milestone -->
 
 ## Milestone v3.11 Design-Language Sweep — SHIPPED (2026-11-29)
 

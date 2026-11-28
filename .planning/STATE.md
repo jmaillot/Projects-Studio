@@ -2,7 +2,7 @@
 gsd_state_version: "1.0"
 milestone: v3.12
 milestone_name: Test Stability & Polish
-status: initialized
+status: milestone_complete
 stopped_at: Completed 118-01-PLAN.md — Phase 118 plan 01 done (TS-01..06; F1-sweep park documented)
 last_updated: "2026-11-28T23:30:00.000Z"
 state_head: ddaa48bda1cfdbee94fdeb089d273add192dfe59
@@ -27,7 +27,7 @@ progress:
 ## Current Position
 
 - **Phase:** 112 — 112-01 complete (1/1 plans; 113 in flight)
-- **Status:** 118 VERIFIED (8/8) — ready for /gsd-complete-milestone
+- **Status:** Milestone v3.12 complete — audit passed (6/6 requirements, F1 park coherent, future server-side item carried), archived
 - **Progress:** ▰▰▰▰▰ 118
 
 ## Performance Metrics

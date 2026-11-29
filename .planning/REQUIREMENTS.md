@@ -29,18 +29,18 @@ The release record for v3.13 was never written: the tag exists, the version does
 
 Four paths must be excluded, for four different measured reasons.
 
-- [ ] **CAR-01**: `.prettierignore` excludes `public/sw.js`, `src/lib/timezones.js`, `docs/` and `README.md`, each with a justification comment naming its reason
-- [ ] **CAR-02**: `test/sw-contract.test.mjs` is fully green and `SW_HASH_PIN` is byte-identical to its pre-milestone value
-- [ ] **CAR-03**: `node scripts/gen-timezones.mjs` then `git diff --exit-code src/lib/timezones.js` exits 0 — generator and artifact agree
-- [ ] **CAR-04**: `docs/DEPLOY.md` §19's `docker-compose.yml` fragment still nests under `services:` (4-space indent intact) and the symptom→cause table header is still asserted verbatim
+- [x] **CAR-01**: `.prettierignore` excludes `public/sw.js`, `src/lib/timezones.js`, `docs/` and `README.md`, each with a justification comment naming its reason
+- [x] **CAR-02**: `test/sw-contract.test.mjs` is fully green and `SW_HASH_PIN` is byte-identical to its pre-milestone value
+- [x] **CAR-03**: `node scripts/gen-timezones.mjs` then `git diff --exit-code src/lib/timezones.js` exits 0 — generator and artifact agree
+- [x] **CAR-04**: `docs/DEPLOY.md` §19's `docker-compose.yml` fragment still nests under `services:` (4-space indent intact) and the symptom→cause table header is still asserted verbatim
 
 ### Scanner repair (SCN)
 
 The i18n scanner's positional rule misfires on a semantically-neutral reformat.
 
-- [ ] **SCN-01**: `scripts/i18n-scan.mjs` no longer classifies the paren-stripped lookup at `src/pages/inbox.js:65` as a display table — `npm run i18n:scan` exits 0 and `npm run build` succeeds
-- [ ] **SCN-02**: the scanner's existing test suite stays green and gains one regression case for the paren-stripped form
-- [ ] **SCN-03**: `test/fixtures/i18n-pending.json` remains **empty** — the allow-list is not used to absorb a false positive
+- [x] **SCN-01**: `scripts/i18n-scan.mjs` no longer classifies the paren-stripped lookup at `src/pages/inbox.js:65` as a display table — `npm run i18n:scan` exits 0 and `npm run build` succeeds
+- [x] **SCN-02**: the scanner's existing test suite stays green and gains one regression case for the paren-stripped form
+- [x] **SCN-03**: `test/fixtures/i18n-pending.json` remains **empty** — the allow-list is not used to absorb a false positive
 
 ### Zone reformat (FMT)
 
@@ -60,9 +60,9 @@ Five commits, each green on its own, `test/` last.
 
 The e2e gate is dead at `HEAD`: a v3.13 regression, not this milestone's, but squarely in its scope.
 
-- [ ] **E2E-01**: `e2e/await-access.spec.mjs` asserts the catalogue keys that actually exist — `settings.operator.demoteNote`, `settings.operator.demoteConfirmBody`, `settings.operator.confirm` — not `demoteShort` / `demoteConfirm`, which `e285e9f4` (v3.13, phase 120-01) renamed and left the spec pointing at
-- [ ] **E2E-02**: `npm run e2e` executes **all 155 tests** (0 aborted at import); the 6 pre-existing failures (`backup-console-restore-op`, `dashboard`, `flows` 2FA-fr, `french-overflow` 21-route sweep, `operator-revoke-cycle` en+fr) are recorded as carried debt, not fixed here
-- [ ] **E2E-03**: a missing catalogue key fails **one** test instead of aborting the whole run — the module-top-level assertion pattern that let 155 tests die silently is moved inside a `test()`
+- [x] **E2E-01**: `e2e/await-access.spec.mjs` asserts the catalogue keys that actually exist — `settings.operator.demoteNote`, `settings.operator.demoteConfirmBody`, `settings.operator.confirm` — not `demoteShort` / `demoteConfirm`, which `e285e9f4` (v3.13, phase 120-01) renamed and left the spec pointing at
+- [x] **E2E-02**: `npm run e2e` executes **all 155 tests** (0 aborted at import); the 6 pre-existing failures (`backup-console-restore-op`, `dashboard`, `flows` 2FA-fr, `french-overflow` 21-route sweep, `operator-revoke-cycle` en+fr) are recorded as carried debt, not fixed here
+- [x] **E2E-03**: a missing catalogue key fails **one** test instead of aborting the whole run — the module-top-level assertion pattern that let 155 tests die silently is moved inside a `test()`
 
 ### Park closure (PARK)
 
@@ -107,16 +107,16 @@ Isolated green is the expected null result for a contention flake, not evidence.
 | ARC-03 | 121 | Complete |
 | ARC-04 | 121 | Complete |
 | ARC-05 | 121 | Complete |
-| CAR-01 | 122 | Pending |
-| CAR-02 | 122 | Pending |
-| CAR-03 | 122 | Pending |
-| CAR-04 | 122 | Pending |
-| SCN-01 | 122 | Pending |
-| SCN-02 | 122 | Pending |
-| SCN-03 | 122 | Pending |
-| E2E-01 | 122 | Pending |
-| E2E-02 | 122 | Pending |
-| E2E-03 | 122 | Pending |
+| CAR-01 | 122 | Complete |
+| CAR-02 | 122 | Complete |
+| CAR-03 | 122 | Complete |
+| CAR-04 | 122 | Complete |
+| SCN-01 | 122 | Complete |
+| SCN-02 | 122 | Complete |
+| SCN-03 | 122 | Complete |
+| E2E-01 | 122 | Complete |
+| E2E-02 | 122 | Complete |
+| E2E-03 | 122 | Complete |
 | FMT-01 | 123 | Pending |
 | FMT-02 | 123 | Pending |
 | FMT-03 | 123 | Pending |

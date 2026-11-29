@@ -2,19 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.14
 milestone_name: Backlog Debt Clearance
-current_phase: 122
-current_phase_name: Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair
-status: executing
-stopped_at: Phase 122 planned (3 plans, 3 waves, checker PASS)
-last_updated: "2026-11-29T15:17:32.539Z"
+current_phase: 123
+current_phase_name: Reformat Zones — src, e2e, server.js, rest
+status: planning
+stopped_at: Phase 122 complete, ready to plan Phase 123
+last_updated: "2026-11-29T16:17:47.133Z"
 last_activity: 2026-11-29
-last_activity_desc: Phase 122 execution started
-state_head: c1f2085dc4bb8eca980d31221fc11583dc647f01
+last_activity_desc: Phase 122 complete, transitioned to Phase 123
+state_head: c8251dc70985acdd8c4eea652b3a4a70ce83c68f
 progress:
   total_phases: 5
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 6
-  completed_plans: 3
+  completed_plans: 6
+  percent: 40
 ---
 
 # Project State: Projects Studio — v3.14
@@ -31,12 +32,12 @@ See: `.planning/PROJECT.md` (updated 2026-11-29)
 
 ## Current Position
 
-Phase: 122 (Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair) — EXECUTING
-Plan: 3 of 3 complete — Phase 122 plans all done (122-03 executed)
-Status: Phase 122 executed — awaiting verify/ship
-Last activity: 2026-11-29 — 122-03 executed (e2e import-abort fixed, criterion-7 proof, baseline 159 executed / 154 pass / 5 failures recorded, wall clock 6.6 min)
+Phase: 123 — Reformat Zones — src, e2e, server.js, rest
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-29 — Phase 122 complete, transitioned to Phase 123
 
-Progress: [██░░░░░░░░] 20%
+Progress: [████░░░░░░] 40%
 
 ## Performance Metrics
 
@@ -106,7 +107,7 @@ Progress: [██░░░░░░░░] 20%
 ## Session Continuity
 
 **Last session:** 2026-11-29T16:20:00Z
-**Stopped at:** Phase 122 executing — plan 122-03 complete (E2E-01..03 green: import abort fixed, criterion-7 proof, baseline 159/154/5 with signatures, wall clock 399 s)
+**Stopped at:** Phase 122 complete, ready to plan Phase 123
 **Resume file:** None — Phase 122 fully executed; next is verify-work / Phase 123 planning
 
 - **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).

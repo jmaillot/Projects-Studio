@@ -43,21 +43,23 @@ import es from '../src/locales/es.json' with { type: 'json' };
 const cat = en;
 
 /* WSG-11: the await-page + operator-console keys exist in all 5 catalogues. */
-for (const key of [
-  'page.auth.noWorkspaceTitle',
-  'page.auth.noWorkspaceBody',
-  'page.auth.awaitPollHint',
-  'settings.operator.promote',
-  'settings.operator.demoteShort',
-  'settings.operator.demoteConfirmBody',
-  'settings.operator.demoteConfirm',
-  'settings.operator.toastPromoted',
-  'settings.operator.toastDemoted',
-]) {
-  for (const [lang, catalogue] of [['en', en], ['fr', fr], ['nl', nl], ['de', de], ['es', es]]) {
-    test.expect(typeof catalogue[key], `${lang} catalogue carries ${key}`).toBe('string');
+test('WSG-11: the await-page + operator-console keys exist in all 5 catalogues', () => {
+  for (const key of [
+    'page.auth.noWorkspaceTitle',
+    'page.auth.noWorkspaceBody',
+    'page.auth.awaitPollHint',
+    'settings.operator.promote',
+    'settings.operator.demoteNote',
+    'settings.operator.demoteConfirmBody',
+    'settings.operator.confirm',
+    'settings.operator.toastPromoted',
+    'settings.operator.toastDemoted',
+  ]) {
+    for (const [lang, catalogue] of [['en', en], ['fr', fr], ['nl', nl], ['de', de], ['es', es]]) {
+      test.expect(typeof catalogue[key], `${lang} catalogue carries ${key}`).toBe('string');
+    }
   }
-}
+});
 
 /* ---------- the closed-gate server (WORKSPACE_CREATION unset = false) ---------- */
 const AWAIT_PORT = Number(process.env.E2E_AWAIT_PORT || 4319);

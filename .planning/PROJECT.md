@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 after Phase 122 (Reformat Pre-Flight complete — carve-outs, scanner rule, e2e gate repaired)*
+*Last updated: 2026-11-29 after Phase 123 (Reformat Zones complete — src 42 / e2e 20 / server.js solo / rest 22 reformatted, one green commit per zone, e2e baseline contract met exactly)*
 
 ## Current State
 

@@ -26,7 +26,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-11-29)
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace.
-- **Current focus:** Milestone v3.14 Backlog Debt Clearance — Phase 122 complete, Phase 123 (Reformat Zones) next.
+- **Current focus:** Milestone v3.14 Backlog Debt Clearance — Phase 123 complete (all 4 zones reformatted, 159/154/5 e2e contract held), Phase 124 (test/ zone last + the 19 re-anchors) next.
 - **Roadmap:** `.planning/ROADMAP.md` — 5 phases (121–125), 33/33 requirements mapped.
 - **Requirements:** `.planning/REQUIREMENTS.md` — REL-01..04, ARC-01..05, CAR-01..04,
   SCN-01..03, FMT-01..09, PARK-01..05 (30 total).

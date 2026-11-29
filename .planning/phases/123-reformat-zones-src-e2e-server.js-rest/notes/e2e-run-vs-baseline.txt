@@ -1,0 +1,30 @@
+# 123-03 e2e-run-vs-baseline.txt — D-123-6 contract comparison vs 122-E2E-BASELINE (Format 2)
+
+**Date:** 2026-11-29 · **Commit under test:** 916cf7f6 (style(123-02) e2e/ zone reformat)
+**Command:** `timeout 1200 npm run e2e` (D-123-7 single run, retries 0) · **Wall clock:** 6.8m
+**Raw log:** /tmp/opencode/e2e-123.log
+
+## Executed totals
+
+| Metric | Baseline (122 actuals) | This run | Match |
+|---|---|---|---|
+| Executed | 159 | 159 (154 passed + 5 failed, all specs imported) | ✓ |
+| Passed | 154 | 154 | ✓ |
+| Failed | 5 | 5 | ✓ |
+
+## Failure-by-failure comparison (spec + test + first-failure signature)
+
+| # | Spec | Test | Baseline signature | This run's first failure line | Match |
+|---|------|------|--------------------|-------------------------------|-------|
+| 1 | backup-console-restore-op.spec.mjs | the restore operator sees only fail-closed permitted rows in the unified history | Error: expect(locator).toBeVisible() failed | Error: expect(locator).toBeVisible() failed | ✓ |
+| 2 | dashboard.spec.mjs | admin sees the four-panel dashboard, a task row opens the drawer; member is blocked and sees My access | Error: expect(locator).toBeVisible() failed | Error: expect(locator).toBeVisible() failed | ✓ |
+| 3 | french-overflow.spec.mjs | the 21-route French sweep: every route proves a French marker, then zero English-catalogue leaks | Error: route members: untranslated English served | Error: route members: untranslated English served | ✓ |
+| 4 | operator-revoke-cycle.spec.mjs (en) | the operator revokes the victim through the settings card … (en) | Error: catalogue key missing in en: settings.operator.title | Error: catalogue key missing in en: settings.operator.title | ✓ |
+| 5 | operator-revoke-cycle.spec.mjs (fr) | same test, (fr) variant | Error: catalogue key missing in fr: settings.operator.title | Error: catalogue key missing in fr: settings.operator.title | ✓ |
+
+## Verdict
+
+Exactly the 122-E2E-BASELINE contract: 159 executed / 154 passed / exactly the 5 baseline
+failures with identical spec + test-name + first-failure signatures. No new failure, no abort
+at import. The reformat contributed zero e2e regressions — D-123-6 satisfied. The single
+permitted e2e run (D-123-7) is spent; no further e2e runs in later zones.

@@ -9,7 +9,7 @@ import { esc, foldForSearch } from '../core/utils.js';
 import { t } from '../core/i18n.js';
 import { ic } from '../core/icons.js';
 import { av } from '../ui/helpers.js';
-import { D, S, assignableInProject, mem, proj, task } from '../core/store.js';
+import { D, S, TM, assignableInProject, mem, memberTeams, proj, task } from '../core/store.js';
 import { ASSIGNEE_CAP } from '../core/constants.js';
 
 export function assigneePickModal(m, H) {
@@ -36,13 +36,23 @@ export function assigneePickModal(m, H) {
         : ''
     }
     ${atCap ? `<div class="alert info" style="margin:0">${ic('circle-alert', 14)}<span>${t('page.field.assigneeCap', { n: ASSIGNEE_CAP })}</span></div>` : ''}
-    <div class="col" style="gap:2px;max-height:280px;overflow:auto;border:1px solid var(--border);border-radius:var(--r);padding:4px">
+    <div class="panel" style="max-height:280px;overflow-y:auto;padding:4px">
       ${
         cands
           .map(mm => {
             const on = st.draft.includes(mm.id);
             const blocked = !on && atCap;
-            return `<button type="button" role="checkbox" aria-checked="${on}" aria-disabled="${blocked}" class="opt ${on ? 'on' : ''}${blocked ? ' off' : ''}" data-a="assigneePickToggle" data-v="${mm.id}" style="padding:8px;flex-direction:row;align-items:center;gap:8px;border-radius:var(--r)">${av(mm.id, 'sm', false)}<b style="font-size:12.5px">${esc(mm.name)}</b>${on ? ic('check', 13) : ''}</button>`;
+            /* PK-01: same reference as the team picker — one bordered panel,
+               a selection BOX at the left of every row, the member's team on
+               the right (the team-edit member list's own columns). The row is
+               a <button>: the box is a decorative span, aria stays on it. */
+            return `<button type="button" role="checkbox" aria-checked="${on}" aria-disabled="${blocked}" class="opt${on ? ' on' : ''}${blocked ? ' off' : ''} pk" data-a="assigneePickToggle" data-v="${mm.id}"><span class="selbox${on ? ' on' : ''}" aria-hidden="true">${on ? ic('check', 10) : ''}</span>${av(mm.id, 'sm', false)}<b class="grow trunc">${esc(mm.name)}</b><span class="r">${memberTeams(
+              mm,
+            )
+              .map(id => TM[id])
+              .filter(tm => tm.id)
+              .map(tm => esc(tm.name))
+              .join(', ')}</span></button>`;
           })
           .join('') || `<div class="mi faint" style="cursor:default">${t('modal.assigneeNoMatches')}</div>`
       }

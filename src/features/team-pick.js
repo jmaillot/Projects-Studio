@@ -38,12 +38,16 @@ export function teamPickModal(m, H) {
             .join('')}</div>`
         : ''
     }
-    <div class="col" role="listbox" id="tp-list" style="gap:2px;max-height:280px;overflow:auto;border:1px solid var(--border);border-radius:var(--r);padding:4px">
+    <div class="panel" role="listbox" id="tp-list" style="max-height:280px;overflow-y:auto;padding:4px">
       ${
         cands
           .map((tm, i) => {
             const on = st.draft.includes(tm.id);
-            return `<button type="button" role="option" aria-selected="${i === st.hl}" class="opt ${i === st.hl ? 'hl' : ''}${on ? ' on' : ''}" data-a="teamPickAdd" data-v="${tm.id}" style="padding:8px;flex-direction:row;align-items:center;gap:8px;border-radius:var(--r)">${ic('users', 14)}<b style="font-size:12.5px">${esc(tm.name)}</b>${on ? ic('check', 13) : ''}</button>`;
+            /* PK-01: the owner's reference is the team-edit member list — one
+               bordered panel, hairline rows, a selection BOX at the left of
+               every row. The row is a <button>, so the box is a decorative
+               span (the aria state stays on the button), never a nested input. */
+            return `<button type="button" role="option" aria-selected="${i === st.hl}" class="opt ${i === st.hl ? 'hl' : ''}${on ? ' on' : ''} pk" data-a="teamPickAdd" data-v="${tm.id}"><span class="selbox${on ? ' on' : ''}" aria-hidden="true">${on ? ic('check', 10) : ''}</span>${ic('users', 14)}<b class="grow trunc">${esc(tm.name)}</b></button>`;
           })
           .join('') || `<div class="mi faint" style="cursor:default">${t('modal.teamNoMatches')}</div>`
       }

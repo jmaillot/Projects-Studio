@@ -172,7 +172,11 @@ Plans:
   4. `npm test` at `--test-concurrency=2` reports 2829 tests / 0 documented failures on the final tree
   5. The runner configuration is untouched: `grep -c -- '--test-concurrency=2' package.json` is unchanged, `git diff b4774cb1 -- package.json` contains only the `3.13.0` version line, `e2e/playwright.config.mjs` is byte-identical, and `git diff b4774cb1 -- test/ | grep -c '\.skip('` finds no new skip
 
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+- [ ] 125-01-PLAN.md — coordinate re-verification + park header corrections (annotate-not-rewrite, name-keyed) + coordinate transcript
+- [ ] 125-02-PLAN.md — ×3 Tier-1 evidence window (D-125-1 protocol) + WINDOWS closure rows + criterion-5 immutability proof
 
 ---
 
@@ -187,7 +191,7 @@ Phases execute in numeric order: 121 → (121.1 if INSERTED) → 122 → 123 →
 | 122. Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair | 3/3 | Complete    | 2026-11-29 |
 | 123. Reformat Zones — src, e2e, server.js, rest | 5/5 | Complete    | 2026-11-29 |
 | 124. Reformat Zone — test/ Last, and the 19 Re-Anchors | 2/2 | Complete    | 2026-11-29 |
-| 125. Park Closure on the Settled Tree | 0/TBD | Not started | - |
+| 125. Park Closure on the Settled Tree | 0/2 | Not started | - |
 
 ---
 

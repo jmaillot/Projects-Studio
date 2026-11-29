@@ -1,0 +1,20 @@
+e2e criterion-7 proof — one missing key fails exactly one test, the run survives
+Date: 2026-11-29T15:44:15Z  Tree: 954e98c6
+Scope: e2e/await-access.spec.mjs only (npx playwright test --config e2e/playwright.config.mjs e2e/await-access.spec.mjs)
+
+=== (a) baseline run of the spec ===
+4 passed (35.5s)
+
+=== (b) deliberately delete settings.operator.toastDemoted from src/locales/en.json ===
+EXIT: 0
+Result: 1 failed (WSG-11 at await-access.spec.mjs:46) + 3 passed (36.7s)
+  -> exactly ONE test failed; the spec's other tests still executed (per-test failure, NOT an import abort)
+
+=== (d) restore the key byte-identically ===
+git checkout -- src/locales/en.json
+git status --short src/locales/en.json   -> (empty)
+
+=== (c) full transcript of failing run (tail) ===
+  1 failed
+    [chromium] › e2e/await-access.spec.mjs:46:1 › WSG-11: the await-page + operator-console keys exist in all 5 catalogues
+  3 passed (36.7s)

@@ -1,0 +1,38 @@
+=== scratch proof: reflow-tolerant verbs pin regex vs the genuinely prettier-formatted src/core/api.js (FMT-08, D-123-3) ===
+date: 2026-11-29T17:41:06Z
+
+Command sequence (mechanics per 123-PLAN Task 1; copy-only — the live tree is never modified):
+  1. cp src/core/api.js /tmp/opencode/api.scratch.js
+  2. npx prettier --write --config .prettierrc.json /tmp/opencode/api.scratch.js   # ALWAYS --config, from project root (defaults double-quote and invalidate measurements)
+  3. count /call\('(\w+)'/g  (old regex) on both files
+  4. count /call\(\s*'(\w+)'/g (new regex, D-123-1) on both files
+  5. mutation check: on the scratch-formatted copy rename call( -> callRemoved( at the src/core/api.js:718 dashboard GET site, recount new regex
+  6. verb-set check: all captured verbs ∈ GET/POST/PUT/PATCH/DELETE on both trees
+  7. rm /tmp/opencode/api.scratch.js
+  8. git status --short -- src/core/api.js
+
+--- old regex /call\('(\w+)'/g ---
+unformatted (live src/core/api.js):        86
+scratch-formatted (/tmp/opencode/api.scratch.js): 85
+→ the reformat of the 260-char dashboard call (src/core/api.js:718, DASH-01) into the multi-line call(\n 'GET', …) form drops exactly one site. Matches the CONTEXT scout finding.
+
+--- new regex /call\(\s*'(\w+)'/g ---
+unformatted:        86
+scratch-formatted:  86
+→ pin value 86 holds on both trees (D-123-1: pin never edited, matching strategy made whitespace-insensitive).
+
+--- mutation check (genuine drift still caught) ---
+dashboard call at src/core/api.js:718 matched in scratch copy: true
+callRemoved( present after mutation: true
+new regex on mutated copy: 85
+→ the pin still fails on genuine call-site drift (a moved/renamed call drops the count).
+
+--- verb-set check ---
+verbs unformatted all ∈ {GET,POST,PUT,PATCH,DELETE}: true (distinct: GET,POST,PATCH,DELETE,PUT)
+verbs formatted   all ∈ {GET,POST,PUT,PATCH,DELETE}: true
+
+--- scratch cleanup ---
+rm /tmp/opencode/api.scratch.js → done (also removed the temp measurement script /tmp/opencode/mutation-check.mjs)
+
+--- restored-tree confirmation ---
+git status --short -- src/core/api.js → EMPTY (the proof was copy-only; the live tree is untouched)

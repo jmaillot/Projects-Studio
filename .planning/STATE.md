@@ -5,16 +5,16 @@ milestone_name: Backlog Debt Clearance
 current_phase: 123
 current_phase_name: Reformat Zones — src, e2e, server.js, rest
 status: planning
-stopped_at: Phase 123 planned — 5 plans validated, ready to execute
-last_updated: "2026-11-29T17:30:40.674Z"
+stopped_at: Completed 123-01-PLAN.md
+last_updated: "2026-11-29T17:48:03.893Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 122 complete, transitioned to Phase 123
-state_head: b8b3d042732a1d38c32c549c29e8c2b1d0ef2a39
+state_head: 167c8f4edd85d9d6b59316085837f0cddf2834d7
 progress:
   total_phases: 5
   completed_phases: 2
   total_plans: 11
-  completed_plans: 6
+  completed_plans: 7
 ---
 
 # Project State: Projects Studio — v3.14
@@ -32,9 +32,11 @@ See: `.planning/PROJECT.md` (updated 2026-11-29)
 ## Current Position
 
 Phase: 123 — Reformat Zones — src, e2e, server.js, rest
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-11-29 — Phase 122 complete, transitioned to Phase 123
+Current Plan: 2
+Total Plans in Phase: 5
+Plan: 1 of 5 complete (123-01)
+Status: Executing phase 123
+Last activity: 2026-11-29 — 123-01 complete (fix(123-00) pre-zone regex fix + 2832/0 baseline)
 
 Progress: [████░░░░░░] 40%
 
@@ -54,6 +56,7 @@ Progress: [████░░░░░░] 40%
 | Phase 122 P01 | 15m | 3 tasks | 4 files |
 | Phase 122 P02 | 13m | 3 tasks | 4 files |
 | Phase 122 P03 | 34m | 3 tasks | 4 files |
+| Phase 123 P01 | 12m | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -105,12 +108,16 @@ Progress: [████░░░░░░] 40%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T17:30:40.624Z
-**Stopped at:** Phase 123 planned — 5 plans validated, ready to execute
-**Resume file:** .planning/phases/123-reformat-zones-src-e2e-server.js-rest/123-01-PLAN.md
+**Last session:** 2026-11-29T17:48:03.842Z
+**Stopped at:** Completed 123-01-PLAN.md
+**Resume file:** None
 
 - **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).
 - **Next:** `/gsd-verify-work 122`, then Phase 123 compares its e2e zone commit against 122-E2E-BASELINE.md — expected set deviated from the plan estimate: flows 2FA-fr passed this run; recorded actuals are the contract (5 failures).
 - **Known transients (isolated-green, pre-existing):** `test/restore-overwrite.test.mjs`
   restore-lock family; `oidc-sso` port collision. The R-16 parks
   (`backup-routes`, `governance`, `locale-registry-fixture`) are this milestone's Phase 125 scope.
+
+## Decisions
+
+- [Phase 123]: D-123-1 applied: verbs pin regex made reflow-tolerant (/call\(\s*'/g), pin value 86 untouched — fix(123-00) commit 167c8f4e

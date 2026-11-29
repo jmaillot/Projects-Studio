@@ -1,0 +1,24 @@
+=== clean-tree baseline: full test suite after fix(123-00), before any zone work (123-PLAN Task 3) ===
+date: 2026-11-29T17:47:00Z (run started ~17:43Z post-commit 167c8f4e)
+
+Command sequence:
+  1. git commit fix(123-00) — the pre-zone verbs regex fix landed (167c8f4e)
+  2. npm test   # frozen --test-concurrency=2 via package.json, clean tree
+
+--- verbatim summary (npm test, Format 1 raw output) ---
+ℹ tests 2832
+ℹ suites 17
+ℹ pass 2801
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 31
+ℹ todo 0
+ℹ duration_ms 276617.532577
+npm test exit: 0
+
+--- stale-figure annotation (record-don't-rewrite; ROADMAP criterion text NOT edited, Pitfall 4) ---
+The ROADMAP's "2829 tests" figure is stale by 3. Actual clean-tree count on the post-123-00 tree:
+2832 tests / 2801 pass / 31 skipped / 0 fail. The 2829 figure predates the last three test
+additions; per record-don't-rewrite the criterion text stays untouched and this transcript is
+the authoritative count-stability baseline for all Phase 123 zone gates (plans 02-05): every
+zone gate requires 0 documented failures + test-count stability against 2832.

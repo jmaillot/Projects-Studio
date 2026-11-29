@@ -53,7 +53,7 @@ Five commits, each green on its own, `test/` last.
 - [ ] **FMT-05**: the `test/` zone reformats **last** (167 files) — after every repair it hosts has landed
 - [ ] **FMT-06**: the 19 reformat-caused failures are repaired by re-anchoring each assertion's **matching strategy** (e.g. `split('\n').find(…)` → bounded slice, `(e) =>` → paren-agnostic, padded table regex → whitespace-tolerant); no expected *value* changes and no assertion is skipped or widened to `.*`
 - [ ] **FMT-07**: `npx prettier --check .` exits 0 and `.prettierrc.json` is byte-identical to `b4774cb1`
-- [ ] **FMT-08**: pins `data-a 634 / data-v 95 / data-r 64` are unmoved and `verbs 86` is reconciled to a named `file:line` before any pin edit
+- [x] **FMT-08**: pins `data-a 634 / data-v 95 / data-r 64` are unmoved and `verbs 86` is reconciled to a named `file:line` before any pin edit
 - [ ] **FMT-09**: `git diff -w` per zone shows whitespace/reflow only; no identifier, string literal or assertion value altered outside the ratified repairs
 
 ### E2E gate restoration (E2E)
@@ -121,7 +121,7 @@ Isolated green is the expected null result for a contention flake, not evidence.
 | FMT-02 | 123 | Pending |
 | FMT-03 | 123 | Pending |
 | FMT-04 | 123 | Pending |
-| FMT-08 | 123 | Pending |
+| FMT-08 | 123 | Complete |
 | FMT-05 | 124 | Pending |
 | FMT-06 | 124 | Pending |
 | FMT-07 | 124 | Pending |

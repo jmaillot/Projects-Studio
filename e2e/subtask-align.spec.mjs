@@ -113,15 +113,19 @@ test('depth-2 subrow meta cells stay on the shared column grid', async ({ browse
     const measured = Math.abs(grandX - parentX);
     /* Diagnostic artifact: dump the measured geometry for the failure report. */
     if (measured > 1) {
-      const diag = await page.evaluate(([sid, col]) => {
-        const g = document.querySelector(`.subrows div[data-sid="${sid}"] .${col}`);
-        const p = document.querySelector(`[data-task-row="t_align_main"] .${col}`);
-        const gs = getComputedStyle(g), ps = getComputedStyle(p);
-        return {
-          grand: { left: g.getBoundingClientRect().left, pad: gs.paddingLeft, bl: gs.borderLeftWidth, ind: gs.getPropertyValue('--ind') || '(none)' },
-          parent: { left: p.getBoundingClientRect().left, pad: ps.paddingLeft, bl: ps.borderLeftWidth },
-        };
-      }, ['st_a3', col]);
+      const diag = await page.evaluate(
+        ([sid, col]) => {
+          const g = document.querySelector(`.subrows div[data-sid="${sid}"] .${col}`);
+          const p = document.querySelector(`[data-task-row="t_align_main"] .${col}`);
+          const gs = getComputedStyle(g),
+            ps = getComputedStyle(p);
+          return {
+            grand: { left: g.getBoundingClientRect().left, pad: gs.paddingLeft, bl: gs.borderLeftWidth, ind: gs.getPropertyValue('--ind') || '(none)' },
+            parent: { left: p.getBoundingClientRect().left, pad: ps.paddingLeft, bl: ps.borderLeftWidth },
+          };
+        },
+        ['st_a3', col],
+      );
       console.log(`DIAG ${col}:`, JSON.stringify(diag));
     }
     expect(measured, `${col}: depth-2 vs parent`).toBeLessThanOrEqual(1);
@@ -172,15 +176,19 @@ async function chipInnerLeftX(loc) {
 }
 
 async function chipDiag(page, selChip, selPill) {
-  const diag = await page.evaluate(([chip, pill]) => {
-    const c = document.querySelector(chip);
-    const p = document.querySelector(pill);
-    const cs = getComputedStyle(c), ps = getComputedStyle(p);
-    return {
-      chip: { left: c.getBoundingClientRect().left, pad: cs.paddingLeft, height: cs.height },
-      pill: { left: p.getBoundingClientRect().left, pad: ps.paddingLeft, height: ps.height },
-    };
-  }, [selChip, selPill]);
+  const diag = await page.evaluate(
+    ([chip, pill]) => {
+      const c = document.querySelector(chip);
+      const p = document.querySelector(pill);
+      const cs = getComputedStyle(c),
+        ps = getComputedStyle(p);
+      return {
+        chip: { left: c.getBoundingClientRect().left, pad: cs.paddingLeft, height: cs.height },
+        pill: { left: p.getBoundingClientRect().left, pad: ps.paddingLeft, height: ps.height },
+      };
+    },
+    [selChip, selPill],
+  );
   console.log('DIAG chip-content vs pill-content:', JSON.stringify(diag));
 }
 
@@ -287,15 +295,19 @@ async function stpillInnerLeftX(loc) {
 }
 
 async function stpillDiag(page, selCell, selPill) {
-  const diag = await page.evaluate(([cell, pill]) => {
-    const c = document.querySelector(`${cell} .stpill`);
-    const p = document.querySelector(pill);
-    const cs = getComputedStyle(c), ps = getComputedStyle(p);
-    return {
-      stpill: { left: c.getBoundingClientRect().left, pad: cs.paddingLeft, height: cs.height },
-      pill: { left: p.getBoundingClientRect().left, pad: ps.paddingLeft, height: ps.height },
-    };
-  }, [selCell, selPill]);
+  const diag = await page.evaluate(
+    ([cell, pill]) => {
+      const c = document.querySelector(`${cell} .stpill`);
+      const p = document.querySelector(pill);
+      const cs = getComputedStyle(c),
+        ps = getComputedStyle(p);
+      return {
+        stpill: { left: c.getBoundingClientRect().left, pad: cs.paddingLeft, height: cs.height },
+        pill: { left: p.getBoundingClientRect().left, pad: ps.paddingLeft, height: ps.height },
+      };
+    },
+    [selCell, selPill],
+  );
   console.log('DIAG stpill-content vs pill-content:', JSON.stringify(diag));
 }
 

@@ -41,7 +41,10 @@ async function openTasksTable(page) {
     .getByRole('navigation', { name: fmt('a11y.mainNav') })
     .getByRole('button', { name: fmt('nav.route.tasks'), exact: true })
     .click();
-  await page.getByRole('button', { name: fmt('page.project.tab.table') }).first().click();
+  await page
+    .getByRole('button', { name: fmt('page.project.tab.table') })
+    .first()
+    .click();
   await expect(page.getByRole('button', { name: fmt('popover.savedViews') })).toBeVisible();
 }
 
@@ -58,17 +61,13 @@ async function openTasksTable(page) {
    swallowed Escape fails fast and visibly. */
 async function setColumn(page, label, checked) {
   await page.getByRole('button', { name: fmt('act.columns') }).click();
-  const box = page
-    .locator('.pop.floating label')
-    .filter({ hasText: label })
-    .getByRole('checkbox');
+  const box = page.locator('.pop.floating label').filter({ hasText: label }).getByRole('checkbox');
   if ((await box.isChecked()) !== checked) {
     /* Phase 63 SC-3: arm the live-PUT completion signal BEFORE the trigger
        (D-08 arm-before-act) — postData without `name` = the live row. */
-    const livePut = page.waitForResponse(r =>
-      r.url().endsWith('/api/me/views') &&
-      r.request().method() === 'PUT' &&
-      !JSON.parse(r.request().postData() || '{}').name);
+    const livePut = page.waitForResponse(
+      r => r.url().endsWith('/api/me/views') && r.request().method() === 'PUT' && !JSON.parse(r.request().postData() || '{}').name,
+    );
     await box.click();
     await livePut;
   }
@@ -84,12 +83,18 @@ test('save, apply, update and delete a named view on the tasks table (VIEW-02)',
   await setColumn(page, fmt('page.field.status'), false);
   await setColumn(page, fmt('page.field.priority'), false);
   await page.getByRole('button', { name: new RegExp(fmt('page.sortLabel')) }).click();
-  await page.locator('.pop.floating').getByRole('button', { name: fmt('page.field.due') }).click();
+  await page
+    .locator('.pop.floating')
+    .getByRole('button', { name: fmt('page.field.due') })
+    .click();
   await expect(page.locator('.pop.floating')).toHaveCount(0);
 
   /* Save current… → prompt modal → named row stored. */
   await page.getByRole('button', { name: fmt('popover.savedViews') }).click();
-  await page.locator('.pop.floating').getByRole('button', { name: fmt('popover.saveCurrentView') }).click();
+  await page
+    .locator('.pop.floating')
+    .getByRole('button', { name: fmt('popover.saveCurrentView') })
+    .click();
   const nameInput = page.locator('#prompt-in');
   await expect(nameInput).toBeVisible();
   await nameInput.fill(VIEW_NAME);
@@ -128,10 +133,9 @@ test('save, apply, update and delete a named view on the tasks table (VIEW-02)',
      (savedViewsUi.js applyTableView → persistLiveView) — arm the live-PUT
      waiter BEFORE the row click so the applied state's write-through is
      awaited before any later toggle can mis-bind a stale in-flight PUT. */
-  const appliedPut = page.waitForResponse(r =>
-    r.url().endsWith('/api/me/views') &&
-    r.request().method() === 'PUT' &&
-    !JSON.parse(r.request().postData() || '{}').name);
+  const appliedPut = page.waitForResponse(
+    r => r.url().endsWith('/api/me/views') && r.request().method() === 'PUT' && !JSON.parse(r.request().postData() || '{}').name,
+  );
   await page.locator('.pop.floating').getByRole('button', { name: VIEW_NAME, exact: true }).click();
   /* Phase 63 SC-3: scope to the newest toast — the unscoped locator matched
      any live toast with this text and raced the app's 4200 ms toast
@@ -151,9 +155,15 @@ test('save, apply, update and delete a named view on the tasks table (VIEW-02)',
   /* Update with explicit confirm (D-12): show Status again, then Update. */
   await setColumn(page, fmt('page.field.status'), true);
   await page.getByRole('button', { name: fmt('popover.savedViews') }).click();
-  await page.locator('.pop.floating').getByRole('button', { name: fmt('popover.updateView') }).click();
+  await page
+    .locator('.pop.floating')
+    .getByRole('button', { name: fmt('popover.updateView') })
+    .click();
   await expect(page.locator('.modal', { hasText: fmt('modal.updateTableViewConfirm', { name: VIEW_NAME }) })).toBeVisible();
-  await page.locator('.modal').getByRole('button', { name: fmt('popover.updateView') }).click();
+  await page
+    .locator('.modal')
+    .getByRole('button', { name: fmt('popover.updateView') })
+    .click();
   /* Phase 63 SC-3: scope to the newest toast — THE triage-confirmed root
      cause: the identical first-save toast is still alive (< 4.2 s in fast
      serial runs) and the unscoped locator resolved to 2 elements. */

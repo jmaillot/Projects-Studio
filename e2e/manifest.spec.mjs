@@ -42,10 +42,5 @@ test('GET /manifest.webmanifest body parses with the frozen field set (D-08/D-09
     expect(manifest[field], `manifest.${field}`).toBe(value);
   }
   const srcs = manifest.icons.map(i => i.src);
-  expect(srcs).toEqual([
-    '/icon-192.png',
-    '/icon-512.png',
-    '/icon-maskable-192.png',
-    '/icon-maskable-512.png',
-  ]);
+  expect(srcs).toEqual(['/icon-192.png', '/icon-512.png', '/icon-maskable-192.png', '/icon-maskable-512.png']);
 });

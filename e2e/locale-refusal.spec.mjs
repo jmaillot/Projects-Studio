@@ -34,7 +34,11 @@ import es from '../src/locales/es.json' with { type: 'json' };
 /* The refusal key under test — the same one the server's fail() code maps
    through tErr on the client (src/core/api.js → src/core/i18n.js). */
 const REFUSAL_KEY = 'err.signupDomainNotAllowed';
-for (const [lang, cat] of [['nl', nl], ['de', de], ['es', es]]) {
+for (const [lang, cat] of [
+  ['nl', nl],
+  ['de', de],
+  ['es', es],
+]) {
   test.expect(typeof cat[REFUSAL_KEY], `${lang} catalogue carries ${REFUSAL_KEY}`).toBe('string');
 }
 

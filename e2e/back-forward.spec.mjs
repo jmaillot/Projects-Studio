@@ -51,7 +51,7 @@ const navBtn = (page, r, lang) =>
 test.beforeAll(async () => {
   const client = apiClient(BASE_URL, { name: 'bf-owner', ip: fixture.user.ip });
   expectStatus('owner login', await client.post('/api/auth/login', { email: OWNER.email, password: OWNER.password }), [200]);
-  await withAcmeDoc(client, 'bf task fixture', (doc) => {
+  await withAcmeDoc(client, 'bf task fixture', doc => {
     if (!(doc.doc.data.projects || []).some(p => p.id === 'p_bf_roadmap')) {
       doc.doc.data.projects = [
         ...(doc.doc.data.projects || []),
@@ -128,7 +128,9 @@ for (const lang of ['en', 'fr']) {
     // (the boot-time sentinel window flag survives, proving no re-init).
     test('manual navigation writes history: back and forward restore views with no reload', async ({ page }) => {
       await signIn(page, lang);
-      await page.evaluate(() => { window.__bfBootSentinel = 'alive'; });
+      await page.evaluate(() => {
+        window.__bfBootSentinel = 'alive';
+      });
 
       // inbox → my tasks → home: three distinct views via the sidebar.
       await navBtn(page, 'inbox', lang).click();

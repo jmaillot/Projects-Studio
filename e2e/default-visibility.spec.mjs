@@ -17,10 +17,7 @@ import { test, expect } from '@playwright/test';
 import { BASE_URL, PASSWORD, apiClient, clientIp, createAccount, inviteToken, newRunId } from './helpers/setup.mjs';
 
 async function signIn(page, account, lang = 'en') {
-  const d =
-    lang === 'fr'
-      ? { email: 'E-mail', password: 'Mot de passe', submit: 'Se connecter' }
-      : { email: 'Email', password: 'Password', submit: 'Sign in' };
+  const d = lang === 'fr' ? { email: 'E-mail', password: 'Mot de passe', submit: 'Se connecter' } : { email: 'Email', password: 'Password', submit: 'Sign in' };
   await page.goto('/');
   await page.getByLabel(d.email).fill(account.email);
   await page.getByLabel(d.password, { exact: true }).fill(account.password);
@@ -142,9 +139,7 @@ test('owner default-visibility setting seeds private creations and hides them fr
     await expect
       .poll(
         async () => {
-          created = ((await maker.client.get(`/api/workspaces/${slug}`)).data?.doc?.data?.projects || []).find(
-            p => p.name === name,
-          );
+          created = ((await maker.client.get(`/api/workspaces/${slug}`)).data?.doc?.data?.projects || []).find(p => p.name === name);
           return created || null;
         },
         { timeout: 15_000 },
@@ -154,13 +149,9 @@ test('owner default-visibility setting seeds private creations and hides them fr
 
     /* Server-side funnel proof: the outsider's redacted doc never contains it. */
     await expect
-      .poll(
-        async () =>
-          ((await outsider.client.get(`/api/workspaces/${slug}`)).data?.doc?.data?.projects || []).some(
-            p => p.name === name,
-          ),
-        { timeout: 10_000 },
-      )
+      .poll(async () => ((await outsider.client.get(`/api/workspaces/${slug}`)).data?.doc?.data?.projects || []).some(p => p.name === name), {
+        timeout: 10_000,
+      })
       .toBe(false);
 
     /* Invisible to a non-invited member: the outsider's projects list
@@ -181,9 +172,7 @@ test('owner default-visibility setting seeds private creations and hides them fr
     const toggle2 = ownerPage2.locator(`input[data-in='prefToggle'][data-k='defaultPrivate']`);
     await expect(toggle2).toBeVisible();
     if (await toggle2.isChecked()) await toggle2.click();
-    await expect
-      .poll(async () => (await owner.get(`/api/workspaces/${slug}`)).data.doc.prefs?.defaultPrivate, { timeout: 10_000 })
-      .toBe(false);
+    await expect.poll(async () => (await owner.get(`/api/workspaces/${slug}`)).data.doc.prefs?.defaultPrivate, { timeout: 10_000 }).toBe(false);
     await ownerCtx2.close();
 
     const makerCtx2 = await browser.newContext({ baseURL: BASE_URL, extraHTTPHeaders: { 'x-forwarded-for': maker.ip } });
@@ -198,9 +187,7 @@ test('owner default-visibility setting seeds private creations and hides them fr
     await expect
       .poll(
         async () => {
-          created2 = ((await maker.client.get(`/api/workspaces/${slug}`)).data?.doc?.data?.projects || []).find(
-            p => p.name === publicName,
-          );
+          created2 = ((await maker.client.get(`/api/workspaces/${slug}`)).data?.doc?.data?.projects || []).find(p => p.name === publicName);
           return created2 || null;
         },
         { timeout: 15_000 },

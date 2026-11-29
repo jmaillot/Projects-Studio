@@ -55,7 +55,13 @@ test('WSG-11: the await-page + operator-console keys exist in all 5 catalogues',
     'settings.operator.toastPromoted',
     'settings.operator.toastDemoted',
   ]) {
-    for (const [lang, catalogue] of [['en', en], ['fr', fr], ['nl', nl], ['de', de], ['es', es]]) {
+    for (const [lang, catalogue] of [
+      ['en', en],
+      ['fr', fr],
+      ['nl', nl],
+      ['de', de],
+      ['es', es],
+    ]) {
       test.expect(typeof catalogue[key], `${lang} catalogue carries ${key}`).toBe('string');
     }
   }
@@ -72,42 +78,37 @@ let stopped = false;
 
 async function startClosedServer() {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-e2e-await-'));
-  child = spawn(
-    process.execPath,
-    ['server.js'],
-    {
-      cwd: path.resolve(import.meta.dirname, '..'),
-      env: {
-        ...process.env,
-        PORT: String(AWAIT_PORT),
-        HOST: '127.0.0.1',
-        DATA_DIR: dataDir,
-        DB_PATH: path.join(dataDir, 'projects.db'),
-        SEED_DATA: 'false',
-        ALLOW_SIGNUP: 'true',
-        TRUST_PROXY: 'true',
-        ADMIN_EMAIL: ADMIN.email,
-        ADMIN_PASSWORD: ADMIN.password,
-        ADMIN_NAME: 'E2E Await Admin',
-        WORKSPACE_NAME: 'Acme',
-        WORKSPACE_SLUG: 'acme',
-        MAX_UPLOAD_MB: '1',
-        /* SUPER_ACCESS deliberately 'false' — the spec encodes the pre-super-
+  child = spawn(process.execPath, ['server.js'], {
+    cwd: path.resolve(import.meta.dirname, '..'),
+    env: {
+      ...process.env,
+      PORT: String(AWAIT_PORT),
+      HOST: '127.0.0.1',
+      DATA_DIR: dataDir,
+      DB_PATH: path.join(dataDir, 'projects.db'),
+      SEED_DATA: 'false',
+      ALLOW_SIGNUP: 'true',
+      TRUST_PROXY: 'true',
+      ADMIN_EMAIL: ADMIN.email,
+      ADMIN_PASSWORD: ADMIN.password,
+      ADMIN_NAME: 'E2E Await Admin',
+      WORKSPACE_NAME: 'Acme',
+      WORKSPACE_SLUG: 'acme',
+      MAX_UPLOAD_MB: '1',
+      /* SUPER_ACCESS deliberately 'false' — the spec encodes the pre-super-
            access tenancy semantics (promoted-operator onboarding). The shared
            server gates it off the same way (milestone-close decision,
            2026-11-21); the dedicated server must match or its process.env
            passthrough would re-open the door. */
-        SUPER_ACCESS: 'false',
-        /* WORKSPACE_CREATION deliberately unset — the fail-closed gate. */
-      },
-      stdio: 'inherit',
+      SUPER_ACCESS: 'false',
+      /* WORKSPACE_CREATION deliberately unset — the fail-closed gate. */
     },
-  );
+    stdio: 'inherit',
+  });
   child.on('exit', code => {
     if (code && code !== 0 && !stopped) throw new Error(`closed-gate server exited with ${code}`);
   });
 }
-
 
 async function stopClosedServer() {
   stopped = true;
@@ -218,10 +219,7 @@ test('case 2: a promoted user is auto-entered — reload fallback lands onboardi
     await expect(page.getByRole('heading', { name: AWAIT_HEADING })).toBeVisible({ timeout: 15_000 });
 
     /* The operator promotes the awaiting account (78-01 endpoint). */
-    expect(
-      (await admin.post(`/api/auth/operator/users/${awaiter2.id}/promote`, {})).status,
-      'promote',
-    ).toBe(200);
+    expect((await admin.post(`/api/auth/operator/users/${awaiter2.id}/promote`, {})).status, 'promote').toBe(200);
 
     /* No membership → the soft path cannot resolve → honest reload → boot
        routing sees canCreateWorkspace (operator) → onboarding. The boot path

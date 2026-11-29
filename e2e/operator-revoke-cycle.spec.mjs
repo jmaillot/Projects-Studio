@@ -167,7 +167,9 @@ test.describe('phase 22 operator revoke cycle', () => {
      re-enable → login) can legitimately cross up to four 30s boundaries. */
   test.setTimeout(300_000);
   for (const lang of ['en', 'fr']) {
-    test(`the operator revokes the victim through the settings card; the victim gets the honest teardown and the operator survives (${lang})`, async ({ browser }) => {
+    test(`the operator revokes the victim through the settings card; the victim gets the honest teardown and the operator survives (${lang})`, async ({
+      browser,
+    }) => {
       const tag = `oprev-${lang}`;
 
       /* The victim account with its own workspace and locale. */
@@ -182,10 +184,18 @@ test.describe('phase 22 operator revoke cycle', () => {
       const first = await enrollAndEnableTfa(acct.client);
       await nextWindow(first.lastStepSec);
       const regSec = Math.floor(Date.now() / 1000) + 1;
-      const regen = await must('regen', await acct.client.post('/api/auth/tfa/recovery', { currentPassword: PASSWORD, code: totpAt(first.secret, regSec) }), [200]);
+      const regen = await must(
+        'regen',
+        await acct.client.post('/api/auth/tfa/recovery', { currentPassword: PASSWORD, code: totpAt(first.secret, regSec) }),
+        [200],
+      );
       expect(regen.recoveryCodes.length).toBeGreaterThan(0);
       await nextWindow(regSec);
-      await must('disable', await acct.client.post('/api/auth/tfa/disable', { currentPassword: PASSWORD, code: totpAt(first.secret, Math.floor(Date.now() / 1000) + 1) }), [200]);
+      await must(
+        'disable',
+        await acct.client.post('/api/auth/tfa/disable', { currentPassword: PASSWORD, code: totpAt(first.secret, Math.floor(Date.now() / 1000) + 1) }),
+        [200],
+      );
       const second = await enrollAndEnableTfa(acct.client);
       expect(second.secret).toBeTruthy();
 

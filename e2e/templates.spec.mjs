@@ -281,17 +281,11 @@ test('md import: a Markdown file opens the editor draft and saves through the fu
 
     /* The example downloads work client-side (Blob, no server route): two
        buttons, one complete example per kind. */
-    const [d1] = await Promise.all([
-      page.waitForEvent('download'),
-      toolbar.locator('button[data-a="tplImportExample"][data-v="task"]').click(),
-    ]);
+    const [d1] = await Promise.all([page.waitForEvent('download'), toolbar.locator('button[data-a="tplImportExample"][data-v="task"]').click()]);
     expect(d1.suggestedFilename()).toBe('template-example-task.md');
     expect(toolbar.locator('button[data-a="tplImportExample"][data-v="task"]')).toContainText(mdLabels.importTaskLabel);
     expect(toolbar.locator('button[data-a="tplImportExample"][data-v="project"]')).toContainText(mdLabels.importProjectLabel);
-    const [d2] = await Promise.all([
-      page.waitForEvent('download'),
-      toolbar.locator('button[data-a="tplImportExample"][data-v="project"]').click(),
-    ]);
+    const [d2] = await Promise.all([page.waitForEvent('download'), toolbar.locator('button[data-a="tplImportExample"][data-v="project"]').click()]);
     expect(d2.suggestedFilename()).toBe('template-example-project.md');
 
     /* Import the example file itself: parse → editor modal, never a blind save. */

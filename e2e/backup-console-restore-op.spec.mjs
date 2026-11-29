@@ -76,7 +76,17 @@ async function setupBackupConsole(run) {
 
   /* One instance-scope task (BACKUP_MANAGE is implicit for the admin). */
   const taskName = `Console Task ${run}`;
-  const task = await must('task create', await ownerClient.post('/api/backup/tasks', { name: taskName, scope: { kind: 'instance' }, cron: '0 3 * * *', tz: 'Europe/Paris', retention: { daily: 7, weekly: 4, monthly: 3, yearly: 1 } }), [201, 200]);
+  const task = await must(
+    'task create',
+    await ownerClient.post('/api/backup/tasks', {
+      name: taskName,
+      scope: { kind: 'instance' },
+      cron: '0 3 * * *',
+      tz: 'Europe/Paris',
+      retention: { daily: 7, weekly: 4, monthly: 3, yearly: 1 },
+    }),
+    [201, 200],
+  );
 
   /* One manual run of the task's scope (manual trigger, instance scope). */
   await must('manual run', await ownerClient.post('/api/backup/runs', { scope: { kind: 'instance' } }), [201, 200]);
@@ -96,9 +106,22 @@ test.describe('phase 94 restore-operator unified history', () => {
     const fx = await setupBackupConsole(run);
     /* A second workspace the ROP has NO membership in — its task + run must
        be DROPPED from the ROP's unified history (fail-closed, never error'd). */
-    const outsiderWs = await must('outsider ws', await fx.ownerClient.post('/api/workspaces', { name: `Outsider ${run}`, slug: `outsider-${run}`.slice(0, 40) }), [201]);
+    const outsiderWs = await must(
+      'outsider ws',
+      await fx.ownerClient.post('/api/workspaces', { name: `Outsider ${run}`, slug: `outsider-${run}`.slice(0, 40) }),
+      [201],
+    );
     const outsiderWsId = outsiderWs.workspace.id;
-    const wsTask = await must('ws task create', await fx.ownerClient.post('/api/backup/tasks', { name: `Outsider Task ${run}`, scope: { kind: 'workspace', id: outsiderWsId }, cron: '30 4 * * *', tz: 'Europe/Paris' }), [201, 200]);
+    const wsTask = await must(
+      'ws task create',
+      await fx.ownerClient.post('/api/backup/tasks', {
+        name: `Outsider Task ${run}`,
+        scope: { kind: 'workspace', id: outsiderWsId },
+        cron: '30 4 * * *',
+        tz: 'Europe/Paris',
+      }),
+      [201, 200],
+    );
 
     /* Manual scope-triggered runs carry NO task_id (D-11) — wait on the
        GLOBAL lock state instead: a terminal newest row and no 'running'
@@ -121,7 +144,10 @@ test.describe('phase 94 restore-operator unified history', () => {
     const wsDeadline = Date.now() + 30_000;
     while (Date.now() < wsDeadline) {
       const res = await fx.ownerClient.post('/api/backup/runs', { scope: { kind: 'workspace', id: outsiderWsId } });
-      if (res.status === 201 || res.status === 200) { wsRun = res; break; }
+      if (res.status === 201 || res.status === 200) {
+        wsRun = res;
+        break;
+      }
       if (res.status !== 409) must('ws manual run', res, [201, 200]);
       await new Promise(r => setTimeout(r, 1000));
     }
@@ -158,8 +184,18 @@ test.describe('phase 94 restore-operator unified history', () => {
       await expect(sblock).toBeVisible();
       /* The run-row vocabulary: the trigger word and the terminal status are
          run-row spans (not the hidden filter <option>s). */
-      await expect(sblock.locator('span.faint').filter({ hasText: fmt('page.backup.triggerManual') }).first()).toBeVisible();
-      await expect(sblock.locator('span.badge').filter({ hasText: fmt('page.backup.statusSucceeded') }).first()).toBeVisible();
+      await expect(
+        sblock
+          .locator('span.faint')
+          .filter({ hasText: fmt('page.backup.triggerManual') })
+          .first(),
+      ).toBeVisible();
+      await expect(
+        sblock
+          .locator('span.badge')
+          .filter({ hasText: fmt('page.backup.statusSucceeded') })
+          .first(),
+      ).toBeVisible();
 
       /* Fail-closed (T-92-01): the outsider workspace's RUN is dropped from
          the ROP's unified history — selecting its task filter yields the

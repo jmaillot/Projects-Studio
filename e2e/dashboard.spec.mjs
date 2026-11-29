@@ -95,7 +95,10 @@ async function setupDashboardWorkspace(run) {
     fav: false,
     recur: null,
   });
-  doc.data.tasks = [task('t_dash_overdue', 'DASH-101', 'Overdue dashboard row', isoDay(-3)), task('t_dash_upcoming', 'DASH-102', 'Upcoming dashboard row', isoDay(2))];
+  doc.data.tasks = [
+    task('t_dash_overdue', 'DASH-101', 'Overdue dashboard row', isoDay(-3)),
+    task('t_dash_upcoming', 'DASH-102', 'Upcoming dashboard row', isoDay(2)),
+  ];
   const put = await adminClient.put(`/api/workspaces/${slug}`, { revision: got.data.revision, doc });
   if (put.status !== 200) throw new Error(`dashboard fixture PUT failed: ${put.status} ${JSON.stringify(put.data)?.slice(0, 300)}`);
   return { slug, admin, member, projectId };

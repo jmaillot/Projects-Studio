@@ -208,7 +208,9 @@ test.describe('phase 21 tfa disable cycle', () => {
      disable) can legitimately cross up to three 30s boundaries. */
   test.setTimeout(240_000);
   for (const lang of ['en', 'fr']) {
-    test(`the full disable cycle: enable → login 2FA → disable → login without 2FA → re-enable, with the recovery-code rejection regression at the form (${lang})`, async ({ browser }) => {
+    test(`the full disable cycle: enable → login 2FA → disable → login without 2FA → re-enable, with the recovery-code rejection regression at the form (${lang})`, async ({
+      browser,
+    }) => {
       const tag = `tdis-${lang}`;
       const acct = await createAccount(BASE_URL, run, tag, `TfaDisable ${lang}`, { locale: lang, workspace: `tdis-${lang}-${run}` });
       const { secret, recoveryCodes, lastStepSec } = await enrollAndEnableTfa(acct.client);

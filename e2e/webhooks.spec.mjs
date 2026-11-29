@@ -121,7 +121,9 @@ async function openWebhooksTab(page, lang) {
 /* The webhook API path of the fixture project. */
 const hooksPath = (slug, pid) => `/api/workspaces/${slug}/projects/${pid}/webhooks`;
 
-test('owner creates a webhook, sees the show-once secret, dismissal drops it for good; the hook row shows its Active badge (D-10/T-67-12)', async ({ browser }) => {
+test('owner creates a webhook, sees the show-once secret, dismissal drops it for good; the hook row shows its Active badge (D-10/T-67-12)', async ({
+  browser,
+}) => {
   const run = newRunId();
   const name = `Webhook Secret ${run}`;
   const { account, client } = await createAccount(BASE_URL, run, 'wh-sec', 'Webhook Owner', { locale: 'en', workspace: `wh-sec-${run}` });
@@ -197,7 +199,8 @@ test('Send test shows the immediate delivered result through the real request sh
        exactly the {ok, statusCode} shape the 67-03 route returns on a
        successful delivery. */
     await page.route(`**/api/workspaces/*/projects/*/webhooks/${hookId}/test`, route =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, statusCode: 200 }) }));
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, statusCode: 200 }) }),
+    );
 
     await row.locator('button[data-a="whTest"]').click();
     await expect(row.locator('[data-wh-test="ok"]')).toHaveText(L.en.testOk(200));
@@ -228,7 +231,8 @@ test('Send test shows the failure result when the delivery fails (D-11)', async 
 
     /* The route answers the failure shape: statusCode 500, ok false. */
     await page.route(`**/api/workspaces/*/projects/*/webhooks/${hookId}/test`, route =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, statusCode: 500 }) }));
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, statusCode: 500 }) }),
+    );
 
     await row.locator('button[data-a="whTest"]').click();
     await expect(row.locator('[data-wh-test="fail"]')).toHaveText(L.en.testFail(500));

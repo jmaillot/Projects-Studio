@@ -245,10 +245,10 @@ test('at 390×844 every hideable card field follows hidden[] both ways and no-eq
    (expect.poll — no sleeps). */
 async function expectNoHorizontalOverflow(page, label) {
   await expect
-    .poll(
-      () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-      { message: `${label}: horizontal overflow at the phone viewport`, timeout: 5000 },
-    )
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), {
+      message: `${label}: horizontal overflow at the phone viewport`,
+      timeout: 5000,
+    })
     .toBeLessThanOrEqual(0);
 }
 

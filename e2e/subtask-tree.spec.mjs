@@ -142,8 +142,16 @@ test('list view renders the tree: carets expand position-ordered subrows, nested
        content box must sit strictly right of its parent's — an inline
        padding-left replacing the base pulled children left (prod finding). */
     await expect(kids.nth(0)).toHaveAttribute('style', /--ind:16px/);
-    const parentX = await subrows.nth(0).locator('span, input, button').first().evaluate(el => el.getBoundingClientRect().x);
-    const childX = await kids.nth(0).locator('span, input, button').first().evaluate(el => el.getBoundingClientRect().x);
+    const parentX = await subrows
+      .nth(0)
+      .locator('span, input, button')
+      .first()
+      .evaluate(el => el.getBoundingClientRect().x);
+    const childX = await kids
+      .nth(0)
+      .locator('span, input, button')
+      .first()
+      .evaluate(el => el.getBoundingClientRect().x);
     expect(childX).toBeGreaterThan(parentX);
   } finally {
     await context.close();
@@ -160,7 +168,10 @@ test('drawer shows the nested checklist ordered by position', async ({ browser }
     await expect(checklist.filter({ hasText: `Root one ${RUN}` })).toBeVisible();
     await expect(checklist.filter({ hasText: `Root two ${RUN}` })).toBeVisible();
     /* Expand r1 in the drawer: children ordered c1 then c2 (D-03). */
-    await checklist.filter({ hasText: `Root one ${RUN}` }).locator('[data-a="toggleSubNode"]').click();
+    await checklist
+      .filter({ hasText: `Root one ${RUN}` })
+      .locator('[data-a="toggleSubNode"]')
+      .click();
     const c1 = checklist.filter({ hasText: `Child alpha ${RUN}` });
     const c2 = checklist.filter({ hasText: `Child beta ${RUN}` });
     await expect(c1).toBeVisible();
@@ -225,7 +236,8 @@ test('illegal demote past level 5 shows the localized error toast and leaves the
     const got = await client.get(`/api/workspaces/${acct.slug}`);
     const sub = got.data.doc.data.tasks.find(t => t.id === T2).subtasks.find(s => s.id === 'st_d5b');
     expect(sub.parentId).toBe('st_d4');
-    expect(sub.position).toBe(1);  } finally {
+    expect(sub.position).toBe(1);
+  } finally {
     await context.close();
   }
 });

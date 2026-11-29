@@ -80,7 +80,9 @@ test.beforeEach(() => {
 test.describe('phase 24 admin revoke cycle', () => {
   test.setTimeout(180_000);
   for (const lang of ['en', 'fr']) {
-    test(`the workspace admin revokes a member from the members surface; the member gets the honest teardown and the peer admin is immune (${lang})`, async ({ browser }) => {
+    test(`the workspace admin revokes a member from the members surface; the member gets the honest teardown and the peer admin is immune (${lang})`, async ({
+      browser,
+    }) => {
       const tag = `admrev-${lang}`;
       const slug = `${tag}-${run}`.slice(0, 40);
 
@@ -100,11 +102,7 @@ test.describe('phase 24 admin revoke cycle', () => {
       };
       const memberClient = apiClient(BASE_URL, { name: 'member', ip: member.ip });
       await must('member signup', await memberClient.post('/api/auth/signup', { name: member.name, email: member.email, password: member.password }), [201]);
-      const invite = await must(
-        'member invite',
-        await admin.client.post(`/api/workspaces/${slug}/invites`, { emails: [member.email], role: 'member' }),
-        [201],
-      );
+      const invite = await must('member invite', await admin.client.post(`/api/workspaces/${slug}/invites`, { emails: [member.email], role: 'member' }), [201]);
       await must('member accept', await memberClient.post(`/api/invites/${inviteToken(invite.invites[0].url)}/accept`, {}), [200, 201]);
 
       /* A PEER ADMIN of the same workspace — the refusal-path target. */
@@ -116,11 +114,7 @@ test.describe('phase 24 admin revoke cycle', () => {
       };
       const peerClient = apiClient(BASE_URL, { name: 'peer', ip: peer.ip });
       await must('peer signup', await peerClient.post('/api/auth/signup', { name: peer.name, email: peer.email, password: peer.password }), [201]);
-      const peerInvite = await must(
-        'peer invite',
-        await admin.client.post(`/api/workspaces/${slug}/invites`, { emails: [peer.email], role: 'admin' }),
-        [201],
-      );
+      const peerInvite = await must('peer invite', await admin.client.post(`/api/workspaces/${slug}/invites`, { emails: [peer.email], role: 'admin' }), [201]);
       await must('peer accept', await peerClient.post(`/api/invites/${inviteToken(peerInvite.invites[0].url)}/accept`, {}), [200, 201]);
 
       /* The member signs in from a real browser — the device about to be

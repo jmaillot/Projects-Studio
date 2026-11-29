@@ -188,15 +188,16 @@ test('at 390px the long-task card wraps with zero overflow and the toolbar stays
     expect(box && box.width).toBeGreaterThan(0);
 
     /* D-11: per-card horizontal overflow ≤ 2px, on every card (not just the fixture). */
-    const overs = await page
-      .locator('.only-m .panel')
-      .evaluateAll((els) => els.map((el) => el.scrollWidth - el.clientWidth));
+    const overs = await page.locator('.only-m .panel').evaluateAll(els => els.map(el => el.scrollWidth - el.clientWidth));
     expect(overs.length).toBeGreaterThan(0);
-    expect(overs.filter((o) => o > 2), `cards overflowing by >2px: ${overs.join(',')}`).toEqual([]);
+    expect(
+      overs.filter(o => o > 2),
+      `cards overflowing by >2px: ${overs.join(',')}`,
+    ).toEqual([]);
 
     /* D-08: the long title wraps — never nowrap, never ellipsis. */
     const title = card.locator('b').first();
-    const cs = await title.evaluate((el) => {
+    const cs = await title.evaluate(el => {
       const s = getComputedStyle(el);
       return { whiteSpace: s.whiteSpace, textOverflow: s.textOverflow, overflowWrap: s.overflowWrap };
     });
@@ -223,10 +224,10 @@ test('at 390px the long-task card wraps with zero overflow and the toolbar stays
    surface reached from these fixtures. */
 async function expectNoHorizontalOverflow(page, label) {
   await expect
-    .poll(
-      () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-      { message: `${label}: horizontal overflow at the phone viewport`, timeout: 5000 },
-    )
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), {
+      message: `${label}: horizontal overflow at the phone viewport`,
+      timeout: 5000,
+    })
     .toBeLessThanOrEqual(0);
 }
 

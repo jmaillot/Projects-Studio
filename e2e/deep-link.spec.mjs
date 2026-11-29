@@ -42,7 +42,7 @@ const fixture = { user: { ...OWNER, ip: clientIp(run, 'dl-owner') } };
 test.beforeAll(async () => {
   const client = apiClient(BASE_URL, { name: 'dl-owner', ip: fixture.user.ip });
   expectStatus('owner login', await client.post('/api/auth/login', { email: OWNER.email, password: OWNER.password }), [200]);
-  await withAcmeDoc(client, 'dl task fixture', (doc) => {
+  await withAcmeDoc(client, 'dl task fixture', doc => {
     doc.doc.data.projects = [
       ...(doc.doc.data.projects || []),
       {
@@ -99,10 +99,7 @@ test.beforeAll(async () => {
     /* G-23-4: a real team fixture so /w/acme/team/:id has something to resolve
        against (applyDeepLink's team branch matches data.teams by id). */
     const teams = (doc.doc.data.teams || []).filter(t => !String(t.id).startsWith('tm_dl_'));
-    doc.doc.data.teams = [
-      ...teams,
-      { id: TEAM_ID, name: TEAM_NAME, icon: 'users', c: '#3B82C4', desc: `Deep-link team fixture ${run}` },
-    ];
+    doc.doc.data.teams = [...teams, { id: TEAM_ID, name: TEAM_NAME, icon: 'users', c: '#3B82C4', desc: `Deep-link team fixture ${run}` }];
   });
 });
 

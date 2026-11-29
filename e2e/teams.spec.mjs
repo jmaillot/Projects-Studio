@@ -54,8 +54,7 @@ async function openEditTeam(page, slug, teamName) {
   await page.getByRole('button', { name: en['act.editTeam'] }).click();
 }
 
-const memberCheck = (page, name) =>
-  page.locator('label.mi', { hasText: name }).locator('input[type="checkbox"]');
+const memberCheck = (page, name) => page.locator('label.mi', { hasText: name }).locator('input[type="checkbox"]');
 
 test.describe('team page hygiene (TEAM-02, TEAM-03)', () => {
   /* One fixture workspace, reused by the EN and FR rows. */

@@ -92,10 +92,7 @@ async function addTeams(client, slug, defs) {
   const got = await client.get(`/api/workspaces/${slug}`);
   if (got.status !== 200) throw Error(`workspace GET failed with HTTP ${got.status}`);
   const doc = got.data.doc;
-  doc.data.teams = [
-    ...(doc.data.teams || []),
-    ...defs.map(({ id, name }) => ({ id, name, icon: 'users', c: '#3B82C4', desc: `Team ${name}` })),
-  ];
+  doc.data.teams = [...(doc.data.teams || []), ...defs.map(({ id, name }) => ({ id, name, icon: 'users', c: '#3B82C4', desc: `Team ${name}` }))];
   const put = await client.put(`/api/workspaces/${slug}`, { revision: got.data.revision, doc });
   if (put.status !== 200) throw new Error(`teams PUT failed with HTTP ${put.status}`);
 }
@@ -125,7 +122,11 @@ async function assertSettingsModal(page, lang, tab, projectName) {
 /* D-04 open/switch matrix, run for both locales: gear → General, Share →
    Access, and the tab bar switches the body both ways. */
 async function openSwitchMatrix(browser, account, lang, projectName) {
-  const context = await browser.newContext({ baseURL: BASE_URL, locale: lang === 'fr' ? 'fr-FR' : 'en-US', extraHTTPHeaders: { 'x-forwarded-for': account.ip } });
+  const context = await browser.newContext({
+    baseURL: BASE_URL,
+    locale: lang === 'fr' ? 'fr-FR' : 'en-US',
+    extraHTTPHeaders: { 'x-forwarded-for': account.ip },
+  });
   const page = await context.newPage();
   try {
     await openProjectPage(page, account, lang, projectName);
@@ -372,7 +373,11 @@ test('a non-manager sees the Access section read-only with the lock hint — no 
    a full re-render by switching tabs, and asserts every value survived the
    re-render (all fields are data-in-bound to S.ui.pform). */
 async function survivalSweep(browser, account, lang, projectName, values) {
-  const context = await browser.newContext({ baseURL: BASE_URL, locale: lang === 'fr' ? 'fr-FR' : 'en-US', extraHTTPHeaders: { 'x-forwarded-for': account.ip } });
+  const context = await browser.newContext({
+    baseURL: BASE_URL,
+    locale: lang === 'fr' ? 'fr-FR' : 'en-US',
+    extraHTTPHeaders: { 'x-forwarded-for': account.ip },
+  });
   const page = await context.newPage();
   try {
     await openProjectPage(page, account, lang, projectName);

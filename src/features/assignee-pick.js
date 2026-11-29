@@ -46,7 +46,7 @@ export function assigneePickModal(m, H) {
                a selection BOX at the left of every row, the member's team on
                the right (the team-edit member list's own columns). The row is
                a <button>: the box is a decorative span, aria stays on it. */
-            return `<button type="button" role="checkbox" aria-checked="${on}" aria-disabled="${blocked}" class="opt${on ? ' on' : ''}${blocked ? ' off' : ''} pk" data-a="assigneePickToggle" data-v="${mm.id}"><span class="selbox${on ? ' on' : ''}" aria-hidden="true">${on ? ic('check', 10) : ''}</span>${av(mm.id, 'sm', false)}<b class="grow trunc">${esc(mm.name)}</b><span class="r">${memberTeams(
+            return `<button type="button" role="checkbox" aria-checked="${on}" aria-disabled="${blocked}" class="pk${on ? ' on' : ''}${blocked ? ' off' : ''}" data-a="assigneePickToggle" data-v="${mm.id}"><span class="selbox${on ? ' on' : ''}" aria-hidden="true">${on ? ic('check', 10) : ''}</span>${av(mm.id, 'sm', false)}<b class="grow trunc">${esc(mm.name)}</b><span class="r">${memberTeams(
               mm,
             )
               .map(id => TM[id])

@@ -881,13 +881,14 @@
   box-shadow: inset 0 0 0 2px var(--accent-soft);
 }
 
-/* Picker rows [v3.13 PK-01]: the owner's reference is the team-edit member
-   list — ONE bordered panel, compact rows, a selection box at the left of
-   every row. The two button-based pickers (team, assignee) therefore drop
-   the card-style .opt chrome for the .mi row metrics; the accent ring of
-   .opt.on would fight the box, so it is neutralised here. */
-.opt.pk {
-  flex-direction: row;
+/* Picker rows [v3.13 PK-01/PK-02]: the owner's reference is the team-edit
+   member list — ONE bordered panel, compact rows, a selection box at the left
+   of every row. `.pk` is the row primitive, shared by every picker list
+   (button rows for the team/assignee pickers, div rows for the governance
+   role picker): it deliberately does NOT borrow the auth card `.opt`, so no
+   cascade guard is needed for the box. */
+.pk {
+  display: flex;
   align-items: center;
   gap: 9px;
   width: 100%;
@@ -896,40 +897,26 @@
   border: 0;
   border-radius: var(--r-sm);
   background: transparent;
+  color: inherit;
+  font: inherit;
   text-align: left;
+  cursor: pointer;
 }
-.opt.pk:hover,
-.opt.pk.hl,
-.opt.pk:focus-visible {
+.pk:hover,
+.pk.hl {
   background: var(--surface-2);
-  outline: none;
 }
-.opt.pk.on {
-  box-shadow: none;
+/* The governance rows are divs (makeFocusable adds the tab stop), so unlike
+   the button rows they really do take keyboard focus — keep base.css's
+   focus-visible ring instead of suppressing it. */
+.pk:focus-visible {
+  background: var(--surface-2);
 }
-.opt.pk b {
+.pk b {
   font-weight: 500;
   font-size: var(--fs-sm);
 }
-/* .opt span (auth.css) would otherwise repaint the box label text-3 and
-   .opt.on .i would paint the check accent-on-accent: pin both to the box. */
-.opt.pk .selbox {
-  color: var(--on-accent);
-}
-.opt.pk .selbox .i {
-  color: inherit;
-}
-/* hairline row separators — the reference list's own rhythm */
-.opt.pk + .opt.pk {
-  border-top: 1px solid var(--divider);
-}
-/* the cap-blocked rows (assignee picker at ASSIGNEE_CAP) carry .off and
-   aria-disabled; without this they looked fully selectable. */
-.opt.pk.off {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.opt.pk .r {
+.pk .r {
   margin-left: auto;
   color: var(--text-3);
   font-size: var(--fs-xs);
@@ -937,4 +924,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* hairline row separators — the reference list's own rhythm */
+.pk + .pk {
+  border-top: 1px solid var(--divider);
+}
+/* the cap-blocked rows (assignee picker at ASSIGNEE_CAP) carry .off and
+   aria-disabled; without this they looked fully selectable. */
+.pk.off {
+  opacity: 0.45;
+  cursor: not-allowed;
 }

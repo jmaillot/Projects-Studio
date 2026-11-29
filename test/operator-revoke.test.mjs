@@ -168,14 +168,20 @@ test('D-113 pre-v1.4 database: the boot stamp flags the ADMIN_EMAIL account and 
 const listUsers = (cookie, srv = server) =>
   fetch(`${srv.base}/api/auth/operator/users`, { headers: { cookie } });
 
-test('D-121: operator gets 200 with rows exposing exactly the five D-121 fields', async () => {
+test('D-121: operator gets 200 with rows exposing exactly the D-121 fields plus the promotion stamps', async () => {
   const operator = (await login(server.base, ADMIN_EMAIL, ADMIN_PASSWORD)).client;
   const res = await listUsers(operator.cookie());
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.ok(Array.isArray(body.users) && body.users.length >= 2, 'users array present');
   for (const row of body.users) {
-    assert.deepEqual(Object.keys(row).sort(), ['email', 'id', 'is_instance_admin', 'last_login_at', 'name'], 'exactly the five D-121 fields');
+    /* owner 2026-11-29: promotedAt / promotedByName joined the payload for the
+       console's Granted-by / Granted columns (audit-derived, read-only). */
+    assert.deepEqual(
+      Object.keys(row).sort(),
+      ['email', 'id', 'is_instance_admin', 'last_login_at', 'name', 'promotedAt', 'promotedByName'],
+      'exactly the five D-121 fields plus the two promotion stamps',
+    );
     assert.equal(typeof row.id, 'string');
     assert.equal(typeof row.email, 'string');
     assert.equal(typeof row.is_instance_admin, 'number');

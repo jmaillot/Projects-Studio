@@ -6245,12 +6245,19 @@ export async function refreshInstanceRoles() {
   render();
   return S.ui.govRoles;
 }
-A.govRoleGrantAsk = async () => {
+A.govRoleGrantAsk = async el => {
   if (!S.ui.operatorUsers) await refreshOperatorUsers(); // D-07: the picker's pool
-  /* 93-01 (D-03): inherit the tab-picker's staged draft (role/user) if one
-     is staged — the dialog opens pre-filtered to that role. */
-  const prev = S.ui.govRoleMod;
-  S.ui.govRoleMod = { userId: prev?.userId || null, role: prev?.role || 'backup_operator', q: '' };
+  /* Owner ruling 2026-11-29 (supersedes 93-01 D-03): no tab has an inline
+     picker — the Grant button opens this dialog everywhere. The dialog seeds
+     its target from the caller:
+       - operator tabs → the ROLE of the tab the operator stands on
+         (govSuperSeg), no user staged;
+       - Super Admins tab → the 'super_admin' mode tag (data-v on the button),
+         which the dialog renders without a role select and confirms through
+         A.operatorPromote. */
+  const adminMode = el?.dataset?.v === 'super_admin';
+  const tabRole = S.ui.govSuperSeg === 'restore' ? 'restore_operator' : 'backup_operator';
+  S.ui.govRoleMod = { userId: null, role: adminMode ? 'super_admin' : tabRole, q: '' };
   import('../pages/governance.js')
     .then(m => {
       openModal({ type: 'custom', cls: 'sm', render: () => m.govRoleBody() });
@@ -6294,6 +6301,21 @@ A.govRoleGrantCancel = () => {
 A.govRoleGrantConfirm = async () => {
   const st = S.ui.govRoleMod;
   if (!st?.userId) return;
+  /* Admin mode (owner 2026-11-29): 'super_admin' is a client-side mode tag,
+     never a server role — the confirm rides the UNCHANGED promote endpoint
+     and its refetch reconcile (D-90-5). */
+  if (st.role === 'super_admin') {
+    const res = await api.operatorPromote(st.userId);
+    if (!res.ok) {
+      if (res.status === 401) return; // D-28: the central intercept owns the teardown
+      return toast(tErr(res.data?.code, null, res.error || t('err.serverUnreachable')), { kind: 'err' });
+    }
+    S.ui.govRoleMod = null;
+    closeModal();
+    await refreshOperatorUsers(); // re-fetch so the roster shows the new Super Admin
+    toast(t('settings.operator.toastPromoted'));
+    return;
+  }
   const res = await api.instanceRoleGrant(st.userId, st.role);
   if (!res.ok) {
     if (res.status === 401) return; // D-28: the central intercept owns the teardown
@@ -6340,11 +6362,6 @@ IN.govQ = el => {
   S.ui.govQ = el.value;
   render();
 };
-IN.govOpQ = el => {
-  S.ui.govOpQ = el.value;
-  S.ui.govSuperShown = null; // D-90-4: the candidate slice counter resets when the query changes
-  render();
-};
 A.govSeg = el => {
   S.ui.govSegV = el.dataset.v;
   render();
@@ -6358,13 +6375,6 @@ A.govSeg = el => {
 A.govSuperSeg = el => {
   S.ui.govSuperSeg = el.dataset.v;
   S.ui.govRoleMod = null;
-  render();
-};
-/* 90-01 (D-90-4): the candidate slice counter — +10 per click; the query
-   input resets it (IN.govOpQ). The cap is the visible affordance, never
-   a growing default. */
-A.govSuperMore = () => {
-  S.ui.govSuperShown = (S.ui.govSuperShown || 10) + 10;
   render();
 };
 const govWsById = id => (S.ui.govWs || []).find(w => w.id === id);

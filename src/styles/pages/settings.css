@@ -336,6 +336,15 @@
   text-align: left;
   white-space: nowrap;
 }
+/* Governance tables (owner 2026-11-29): every header AND cell flush left. The
+   perm-t default centers cells while several headers opt into left, so each
+   value sat away from its own column header — the slug read as if it belonged
+   to Members. Alignment is per-table here, not a global perm-t change (the
+   settings matrices rely on the centered default). */
+.perm-t.gov-t th,
+.perm-t.gov-t td {
+  text-align: left;
+}
 .perm-t th {
   font-weight: 500;
   color: var(--text-2);

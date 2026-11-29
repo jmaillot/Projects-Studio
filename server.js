@@ -8717,6 +8717,18 @@ async function handleApi(req, res, url) {
     if (!operator) return;
     if (!isInstanceAdmin(operator)) return fail(res, 403, 'operatorOnly', 'Only the instance operator can do that');
     const rows = await db.all('select id, name, email, is_instance_admin, last_login_at from users order by created_at');
+    /* Owner ruling 2026-11-29: the Super Admins roster shows Grants / Granted
+       by / Granted — the same three columns the operator tabs carry. Who
+       promoted whom and when lives in the append-only audit trail
+       (operator_promoted), never in a users column: one pass, newest first,
+       the FIRST row per target wins (a demote-then-repromote reads the last
+       promotion). The bootstrap owner has no promotion row at all, so its
+       promotedAt/promotedByName stay null and the client renders '—'. */
+    const promos = await db.all(
+      "select target_id, actor_name, created_at from audit_log where action = 'operator_promoted' order by created_at desc",
+    );
+    const promoBy = new Map();
+    for (const p of promos) if (!promoBy.has(p.target_id)) promoBy.set(p.target_id, p);
     return json(res, 200, {
       users: rows.map(r => ({
         id: r.id,
@@ -8724,6 +8736,8 @@ async function handleApi(req, res, url) {
         email: r.email,
         is_instance_admin: r.is_instance_admin,
         last_login_at: r.last_login_at,
+        promotedAt: promoBy.get(r.id)?.created_at ?? null,
+        promotedByName: promoBy.get(r.id)?.actor_name ?? null,
       })),
     });
   }
@@ -9484,7 +9498,7 @@ async function handleApi(req, res, url) {
     if (!operator) return;
     if (!isInstanceAdmin(operator)) return fail(res, 403, 'operatorOnly', 'Only the instance operator can do that');
     const rows = await db.all(`select ir.id, ir.user_id, ir.role, ir.granted_by, ir.granted_at,
-        tu.name as user_name, tu.email as user_email,
+        tu.name as user_name, tu.email as user_email, tu.last_login_at as user_last_login,
         gu.name as granted_by_name, gu.email as granted_by_email
       from instance_roles ir
       left join users tu on tu.id = ir.user_id
@@ -9514,6 +9528,7 @@ async function handleApi(req, res, url) {
         userName: r.user_name || r.user_id,
         userEmail: r.user_email || null,
         grantedByName: r.granted_by_name || r.granted_by, // D-33: deleted-granter fallback to raw id
+        lastLoginAt: r.user_last_login, // owner 2026-11-29: the Last sign-in column the SA tab already had — same columns on every tab
       })),
       recent, // D-32
     });

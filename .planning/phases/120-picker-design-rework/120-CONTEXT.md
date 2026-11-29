@@ -28,8 +28,13 @@ rows stop after the name.
 
 | Picker | File | Before | After |
 |---|---|---|---|
-| Team picker (invite + member-edit) | `src/features/team-pick.js` | `.col` of card-style `.opt` buttons, trailing check glyph | `.panel` listbox, `.opt.pk` rows with `.selbox` at the left |
-| Assignee picker | `src/features/assignee-pick.js` | same card rows, name only | same `.panel` + `.opt.pk` + `.selbox`, member's team as the right column |
+| Team picker (invite + member-edit) | `src/features/team-pick.js` | `.col` of card-style `.opt` buttons, trailing check glyph | `.panel` listbox, `.pk` rows with `.selbox` at the left |
+| Assignee picker | `src/features/assignee-pick.js` | same card rows, name only | same `.panel` + `.pk` + `.selbox`, member's team as the right column |
+| Governance role picker (Grant dialog) | `src/pages/governance.js` | `.srow` divs with an accent outline on the selected row | `.panel` + `.pk` div rows (same primitive), email as the right column |
+
+`.pk` is a standalone row primitive, not `.opt` + a modifier: the auth card `.opt`
+styles (`.opt span`, `.opt.on .i`) would otherwise repaint the box and its check, and
+the governance rows are `<div>`s that must not inherit card chrome.
 
 Not touched, because they already are boxed-selection surfaces: the team-edit member
 list itself (the reference), the template picker boxes, the icon/colour swatches, the
@@ -37,9 +42,10 @@ export format boxes.
 
 ## Constraints honoured
 
-- The rows stay `<button>` (`role="option"` / `role="checkbox"`): a nested `<input>`
-  inside a button is invalid HTML and unreachable, so `.selbox` is a **decorative**
-  `<span aria-hidden="true">` and the aria state stays on the row. The `data-a` /
-  `data-v` pins are unchanged (635 / 94 / 64 net-zero).
+- The rows stay `<button>` (`role="option"` / `role="checkbox"`) in the two feature
+  pickers: a nested `<input>` inside a button is invalid HTML and unreachable, so
+  `.selbox` is a **decorative** `<span aria-hidden="true">` and the aria state stays on
+  the row. The governance rows are `<div role="option">` for the same reason. The
+  `data-a` / `data-v` / `data-r` pins are unchanged (635 / 94 / 64 net-zero).
 - Presentation only: no handler, no state shape, no i18n key changed. `i18n:scan` clean.
 - Zero server diff.

@@ -49,11 +49,12 @@
 
 - Reference patterns captured via browse, one by one, as design contracts (PK-01)
 - Reimplementation ×5, esc(), pins annotated if shifted (PK-02)
-- Zero server diff unless surfaced at discuss (PK-03)
+- Zero server diff unless a payload gap surfaces at discuss (PK-03) — the console
+  column parity surfaced that gap: two additive read-only fields on existing GETs
 
 **Success criteria:**
 1. Each designated picker matches its captured reference pattern (structure + interaction), verified via browse snapshot of the real app.
-2. ×5 parity + i18n:scan clean; pins net-zero or annotated same-commit; zero server diff.
+2. ×5 parity + i18n:scan clean; pins net-zero or annotated same-commit; zero NEW server route.
 3. Full suite 2836 / 0 documented failures.
 
 **Depends on:** owner captures (phase starts when the owner shows the first reference). **Plans:** 120-01 (team picker + assignee picker — the boxed-selection pattern).

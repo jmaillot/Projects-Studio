@@ -100,7 +100,7 @@ export function pageGovernance() {
     : !(S.ui.govWs || []).length
       ? empty('archive', t('page.governance.emptyTitle'), t('page.governance.emptyBody'), '', 'sm', 3)
       : rows.length
-        ? `<table class="perm-t" style="min-width:880px"><thead><tr><th style="padding-left:14px">${t('page.governance.colName')}</th><th style="text-align:left">${t('page.governance.colSlug')}</th><th>${t('page.governance.colMembers')}</th><th style="text-align:left">${t('page.governance.colCreator')}</th><th style="text-align:left">${t('page.governance.colCreated')}</th><th style="text-align:left">${t('page.governance.colStatus')}</th><th></th></tr></thead><tbody>${rows.map(wsRow).join('')}</tbody></table>`
+        ? `<table class="perm-t gov-t" style="min-width:880px"><thead><tr><th style="padding-left:14px">${t('page.governance.colName')}</th><th>${t('page.governance.colSlug')}</th><th>${t('page.governance.colMembers')}</th><th>${t('page.governance.colCreator')}</th><th>${t('page.governance.colCreated')}</th><th>${t('page.governance.colStatus')}</th><th></th></tr></thead><tbody>${rows.map(wsRow).join('')}</tbody></table>`
         : empty('search', t('page.governance.noMatchesTitle'), t('page.governance.noMatchesBody', { query: esc(q) }), '', 'sm', 3);
 
   return `<div class="page wide" style="max-width:1200px">
@@ -147,78 +147,68 @@ export function superAdminsView() {
      payload exists (the hasRows gate is dropped). The backup/restore tabs
      render without it. */
   const body = segV === 'admins' ? `${superRosterView()}${recentHtml()}` : roleTabView(segV === 'backup' ? 'backup_operator' : 'restore_operator');
-  /* D-90-3: the admins view carries its own lead — searching = adding, the
-     roster = managing; the separation is visible in the layout. */
+  /* Owner 2026-11-29: the admins tab's lead no longer promises an inline
+     search — adding rides the Grant button + dialog, exactly like the two
+     operator tabs; the roster stays the managing surface. */
   const lead = segV === 'admins' ? `<p class="hint" style="margin:0 0 10px">${t('page.governance.superLead')}</p>` : '';
   return `<div class="sblock" style="margin-top:16px"><h2 style="margin-bottom:4px">${t('page.governance.superTitle')}</h2><div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">${seg}</div>${lead}${body}</div>`;
 }
 
 /* The Super Admins roster (D-90-2): is_instance_admin rows ONLY from the
-   S.ui.operatorUsers payload — the search input mounts here (S.ui.govOpQ);
-   the ≥2-char candidate search over the SAME payload rides below it (the
-   roster never filters on the query). The inline-confirm stages (revoke /
-   demote) and the row markup carry over verbatim — D-118/D-119 semantics
-   untouched; owner rows are immune, the operator's own row explains the
-   keep-current semantics. Roster-empty is a defensive keyed guard (the
-   instance owner is always a Super Admin — never an expected shape). */
+   S.ui.operatorUsers payload. Owner ruling 2026-11-29 (supersedes the D-90-3
+   inline search, exactly as it superseded 93-01 D-03 on the operator tabs):
+   adding a Super Admin is the SAME gesture as granting an operator role — a
+   "+ Make Super Admin" button opening the shared searchable picker dialog in
+   admin mode. The inline ≥2-char candidate search, its cap note and its
+   show-more are gone: they made the operator search twice for one grant.
+   The inline-confirm stages (revoke / demote) and the row markup carry over
+   verbatim — D-118/D-119 semantics untouched; owner rows are immune, the
+   operator's own row explains the keep-current semantics. Roster-empty is a
+   defensive keyed guard (the instance owner is always a Super Admin — never
+   an expected shape). */
 function superRosterView() {
   const all = S.ui.operatorUsers;
   if (!all) return '';
   const meId = api.user?.id;
   const admins = all.filter(u => u.is_instance_admin);
   /* 109-01 (GOV-01): the srow cards → the v3.7 perm-t table idiom (the
-     mappings.js recipe) — container restyle ONLY: roster-first (above),
-     promote-only candidates, 2-char floor, cap-note (D-90-4) all carry
-     over untouched. Four columns: User / When (last sign-in) / gutter. */
+     mappings.js recipe) — container restyle ONLY.
+     Owner 2026-11-29: the three tabs carry the SAME columns — User / Granted
+     by / Granted / Last sign-in / actions — so the console reads as one table
+     in three slices. There is no Grants badge column: on a page whose tab
+     already names the role, "Super Admin" (or "Backup operator") in every row
+     says nothing. `promotedAt` / `promotedByName` come from the append-only
+     audit trail (operator_promoted); the bootstrap owner has neither and an
+     honest '—' renders instead of a guessed date. */
   const rosterRow = u => `<tr>
-    <td style="padding-left:14px"><span class="row" style="gap:8px"><span class="trunc" style="display:inline-block;max-width:260px;vertical-align:bottom" title="${esc(u.name || '')}">${esc(u.name || '')}</span><span class="faint trunc" style="display:inline-block;max-width:220px;vertical-align:bottom" title="${esc(u.email)}">${esc(u.email)}</span>${u.id === meId ? `<span class="badge green">${t('settings.operator.youBadge')}</span>` : ''}${u.is_instance_admin ? `<span class="badge">${t('settings.operator.ownerBadge')}</span>` : ''}</span></td>
-    <td><span class="faint">${u.last_login_at ? ago(u.last_login_at) : '—'}</span></td>
+    <td style="padding-left:14px"><span class="row" style="gap:8px"><span class="trunc" style="display:inline-block;max-width:260px;vertical-align:bottom" title="${esc(u.name || '')}">${esc(u.name || '')}</span><span class="faint trunc" style="display:inline-block;max-width:220px;vertical-align:bottom" title="${esc(u.email)}">${esc(u.email)}</span>${u.id === meId ? `<span class="badge green">${t('settings.operator.youBadge')}</span>` : ''}</span></td>
+    <td><span class="faint trunc" style="display:inline-block;max-width:200px;vertical-align:bottom" title="${esc(u.promotedByName || '')}">${esc(u.promotedByName || '—')}</span></td>
+    <td class="faint" style="white-space:nowrap">${u.promotedAt ? esc(ago(u.promotedAt)) : '—'}</td>
+    <td><span class="faint" style="white-space:nowrap">${u.last_login_at ? ago(u.last_login_at) : '—'}</span></td>
     <td><span class="row" style="gap:8px;justify-content:flex-end">${S.ui.operatorRevoke === u.id
         ? `<span class="row" style="gap:8px"><span class="hint">${t('settings.operator.confirmBody')}</span><button class="btn btn-danger btn-sm" data-a="operatorRevokeConfirm" data-id="${esc(u.id)}">${t('settings.operator.confirm')}</button><button class="btn btn-secondary btn-sm" data-a="operatorRevokeCancel">${t('common.cancel')}</button></span>`
         : S.ui.operatorDemote === u.id
-          ? `<span class="row" style="gap:8px"><span class="hint">${t('settings.operator.demoteConfirmBody')}</span><button class="btn btn-danger btn-sm" data-a="operatorDemote" data-id="${esc(u.id)}">${t('settings.operator.demoteConfirm')}</button><button class="btn btn-secondary btn-sm" data-a="operatorDemoteCancel">${t('common.cancel')}</button></span>`
+          ? `<span class="row" style="gap:8px"><span class="hint">${t('settings.operator.demoteConfirmBody')}</span><button class="btn btn-danger btn-sm" data-a="operatorDemote" data-id="${esc(u.id)}">${t('page.governance.rolesRevoke')}</button><button class="btn btn-secondary btn-sm" data-a="operatorDemoteCancel">${t('common.cancel')}</button></span>`
           : u.is_instance_admin
-            ? `<span class="row" style="gap:8px"><span class="hint">${u.id === meId ? t('settings.operator.selfNote') : t('settings.operator.ownerImmune')}</span><button class="btn btn-secondary btn-sm" data-a="operatorDemoteAsk" data-id="${esc(u.id)}">${t('settings.operator.demoteShort')}</button></span>`
+            ? `<span class="row" style="gap:8px"><span class="hint">${t('settings.operator.demoteNote')}</span><button class="btn btn-danger btn-sm" data-a="operatorDemoteAsk" data-id="${esc(u.id)}">${t('page.governance.rolesRevoke')}</button></span>`
             : `<span class="row" style="gap:8px"><button class="btn btn-secondary btn-sm" data-a="operatorPromote" data-id="${esc(u.id)}">${t('settings.operator.promote')}</button><button class="btn btn-secondary btn-sm" data-a="operatorRevokeAsk" data-id="${esc(u.id)}">${t('settings.operator.revokeShort')}</button></span>`
       }</span></td>
   </tr>`;
-  const search = `<div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap"><div class="inwrap">${ic('search', 13)}<input class="input search-sm" id="gov-op-q" data-in="govOpQ" placeholder="${t('page.governance.searchOp')}" value="${esc(S.ui.govOpQ || '')}" aria-label="${t('page.governance.searchOp')}"></div></div>`;
-  /* D-90-3: the persistent threshold hint — no nag chrome, it explains the
-     2-character floor once, always visible below the input. */
-  const hint = `<p class="hint" style="margin:0 0 10px">${t('page.governance.superSearchHint')}</p>`;
+  /* The add path — the SAME button idiom and position as roleTabView's grant
+     button (owner 2026-11-29). data-v pins the admin mode on the shared
+     dialog opener; the dialog's confirm rides the UNCHANGED A.operatorPromote
+     refetch reconcile (D-90-5) — the new Super Admin joins the roster with no
+     page reload. The label names the role being granted ("+ Super Admin"), the
+     same way the operator tabs read "+ Backup Operator" / "+ Restore
+     Operator". */
+  const grantBtn = `<button class="btn btn-primary btn-sm" data-a="govRoleGrantAsk" data-v="super_admin">${ic('plus', 13)}${t('page.governance.superRoleName')}</button>`;
   const roster = `<div class="panel" style="overflow-x:auto">${admins.length
-    ? `<table class="perm-t" style="min-width:880px"><thead><tr><th style="padding-left:14px">${t('page.governance.rolesColUser')}</th><th style="text-align:left">${t('page.governance.superColWhen')}</th><th></th></tr></thead><tbody>${admins.map(rosterRow).join('')}</tbody></table>`
-    : empty('users', t('page.governance.superRosterEmptyTitle'), t('page.governance.superRosterEmptyBody'), '', 'sm', 1)}</div>`;
-  /* D-90-3: the search floor is 2 characters — below it ONLY the roster
-     renders (no candidates block at all). At/above it the PINNED filter
-     expression (name OR email, lowercase substring — the govOpQ idiom)
-     searches ALL users over the SAME payload, and non-admin matches render
-     as promote-ONLY candidates: no revoke-sessions on a candidate row
-     (seed constraint) — revocation stays a roster action. The promote CTA
-     is the UNCHANGED A.operatorPromote refetch reconcile (D-90-5): the
-     candidate leaves the results and joins the roster with NO page reload. */
-  let candidatesHtml = '';
-  const qRaw = (S.ui.govOpQ || '').trim();
-  const q = qRaw.toLowerCase();
-  if (q.length >= 2) {
-    const matches = all.filter(u => (u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q));
-    const candidates = matches.filter(u => !u.is_instance_admin);
-    const candRow = u => `<tr>
-      <td style="padding-left:14px"><span class="row" style="gap:8px"><span class="trunc" style="display:inline-block;max-width:260px;vertical-align:bottom" title="${esc(u.name || '')}">${esc(u.name || '')}</span><span class="faint trunc" style="display:inline-block;max-width:220px;vertical-align:bottom" title="${esc(u.email || '')}">${esc(u.email || '')}</span></span></td>
-      <td><span class="faint">${u.last_login_at ? ago(u.last_login_at) : '—'}</span></td>
-      <td><span class="row" style="gap:8px;justify-content:flex-end"><button class="btn btn-secondary btn-sm" data-a="operatorPromote" data-id="${esc(u.id)}">${t('settings.operator.promote')}</button></span></td>
-    </tr>`;
-    /* D-90-4: cap 10 + show-more (+10 per click) — the cap note is ALWAYS
-       visible above the list so the cap itself is visible; the slice
-       counter resets when the query changes (IN.govOpQ). No infinite
-       scroll, ever. */
-    const shown = S.ui.govSuperShown || 10;
-    const slice = candidates.slice(0, shown);
-    candidatesHtml = `<div style="margin-top:12px"><div class="label">${t('page.governance.superMatchCount', { query: esc(qRaw), n: String(candidates.length) })}</div>${candidates.length
-      ? `<div class="hint" style="margin:4px 0 8px">${t('page.governance.superCapNote', { shown: String(Math.min(shown, candidates.length)), total: String(candidates.length) })}</div><div class="panel" style="overflow-x:auto"><table class="perm-t" style="min-width:880px"><thead><tr><th style="padding-left:14px">${t('page.governance.rolesColUser')}</th><th style="text-align:left">${t('page.governance.superColWhen')}</th><th></th></tr></thead><tbody>${slice.map(candRow).join('')}</tbody></table></div>${candidates.length > shown ? `<div class="row" style="margin-top:8px"><button class="btn btn-secondary btn-sm" data-a="govSuperMore">${t('page.governance.superShowMore')}</button></div>` : ''}`
-      : empty('search', t('page.governance.superNoMatchesTitle'), t('page.governance.superNoMatchesBody', { query: esc(qRaw) }), '', 'sm', 1)}</div>`;
-  }
-  return `${search}${hint}${roster}${candidatesHtml}`;
+    ? `<table class="perm-t gov-t" style="min-width:900px"><thead><tr><th style="padding-left:14px">${t('page.governance.rolesColUser')}</th><th style="white-space:nowrap">${t('page.governance.rolesColGrantedBy')}</th><th style="white-space:nowrap">${t('page.governance.rolesColGranted')}</th><th style="white-space:nowrap">${t('page.governance.superColWhen')}</th><th></th></tr></thead><tbody>${admins.map(rosterRow).join('')}</tbody></table>`
+    : /* D-90-6: the defensive roster-empty guard — the instance owner is always
+         a Super Admin, so this shape is never expected; the grant CTA sits
+         front and center (the D-34 idiom the operator tabs use). */
+      empty('users', t('page.governance.superRosterEmptyTitle'), t('page.governance.superRosterEmptyBody'), `<div class="row" style="justify-content:center;margin-top:10px">${grantBtn}</div>`, 'sm', 1)}</div>`;
+  return `<div>${admins.length ? `<div class="row" style="margin-bottom:10px;justify-content:flex-end">${grantBtn}</div>` : ''}${roster}</div>`;
 }
 
 /* =====================================================================
@@ -238,18 +228,11 @@ function superRosterView() {
    the short-circuit holds their capabilities implicitly (D-12) — no
    client-side filtering.
    ===================================================================== */
-const roleBadge = role =>
-  `<span class="badge ${role === 'backup_operator' ? 'green' : ''}">${t(role === 'backup_operator' ? 'page.backup.flagBackup' : 'page.backup.flagRestore')}</span>`;
 export function roleTabView(role) {
   const all = S.ui.govRoles;
   if (!all) return '';
   const rows = all.filter(r => r.role === role);
   const dupUid = S.ui.govRoleDup;
-  /* Per-tab staged draft: only the stage whose role matches this tab
-     drives this picker (per-tab state isolation — the seg switch nulls
-     the stage entirely). */
-  const stMod = S.ui.govRoleMod;
-  const st = stMod && stMod.role === role ? stMod : { userId: null, q: '' };
   /* 93-01 (D-02): one row per USER per tab — the payload is one row per
      (user_id, role) via the unique index, so grouping by userId never
      dedupes a grant, only folds a multi-grant user (impossible per role
@@ -259,41 +242,53 @@ export function roleTabView(role) {
     if (!byUser.has(r.userId)) byUser.set(r.userId, []);
     byUser.get(r.userId).push(r);
   }
-  /* The stacked Grants badge — one per grant, carrying the granted date
-     (ago()) and grantedByName, every payload string through esc()
-     (T-79-10). */
-  const grantMeta = r =>
-    `${t('page.governance.rolesColGranted')} ${esc(ago(r.grantedAt))}${r.grantedByName ? ` · ${esc(r.grantedByName)}` : ''}`;
+  /* One line per grant: the date only — the column header already says
+     "Granted", so the old "Granted <when>" prefix just repeated it. */
+  const grantMeta = r => esc(ago(r.grantedAt));
   /* Revoke per GRANT (never per user) — each badge row carries its own
      control riding the unchanged DELETE /api/auth/operator/instance-roles
      handler; refusals surface verbatim via the keyed tErr toast. */
   const revokeCtl = r =>
     S.ui.govRoleRevoke === r.id
       ? `<span class="row" style="gap:8px;justify-content:flex-end"><span class="hint">${t('page.governance.rolesRevokeConfirm')}</span><button class="btn btn-danger btn-sm" data-a="govRoleRevokeConfirm" data-id="${esc(r.id)}">${t('page.governance.rolesRevoke')}</button><button class="btn btn-secondary btn-sm" data-a="govRoleRevokeCancel">${t('common.cancel')}</button></span>`
-      : `<button class="btn btn-secondary btn-sm" data-a="govRoleRevokeAsk" data-id="${esc(r.id)}">${t('page.governance.rolesRevoke')}</button>`;
+      : `<button class="btn btn-danger btn-sm" data-a="govRoleRevokeAsk" data-id="${esc(r.id)}">${t('page.governance.rolesRevoke')}</button>`;
   const row = grants => {
     const first = grants[0];
     const dup = dupUid === first.userId;
+    /* Stacked cells: one line per grant, in the same order in every column so
+       the granters and the dates stay aligned. grantedByName is resolved
+       server-side (D-33, raw-id fallback), so a deleted granter still shows
+       something honest rather than an empty cell.
+       Owner 2026-11-29: no Grants badge column — every row on this tab holds
+       the same role, which the tab itself already says. The three tabs now
+       carry the SAME columns: User / Granted by / Granted / Last sign-in. */
+    const cell = (html, cls = 'hint') =>
+      `<div style="display:flex;flex-direction:column;gap:6px">${grants.map(r => `<div class="${cls}" style="margin:0">${html(r)}</div>`).join('')}</div>`;
     return `<tr${dup ? ' style="background:var(--amber-soft)"' : ''}>
    <td style="padding-left:14px"><span class="row" style="gap:8px"><span class="trunc" style="display:inline-block;max-width:220px;vertical-align:bottom;font-weight:600">${esc(first.userName)}</span>${first.userEmail ? `<span class="faint trunc" style="display:inline-block;max-width:200px;vertical-align:bottom">${esc(first.userEmail)}</span>` : ''}${dup ? `<span class="badge amber">${t('page.governance.rolesDupBadge')}</span>` : ''}</span></td>
-    <td>${grants.map(r => `<div style="margin:2px 0;display:flex;flex-direction:column;gap:2px">${roleBadge(r.role)}<span class="hint" style="margin:0">${grantMeta(r)}</span></div>`).join('')}</td>
-   <td><span class="faint">${esc(ago(first.grantedAt))}</span></td>
-   <td><span class="row" style="gap:8px;justify-content:flex-end;align-items:flex-start;flex-direction:column">${grants.map(r => revokeCtl(r)).join('')}</span></td>
+    <td>${cell(r => esc(r.grantedByName || '—'), 'faint trunc')}</td>
+    <td>${cell(r => grantMeta(r))}</td>
+    <td><span class="faint" style="white-space:nowrap">${first.lastLoginAt ? ago(first.lastLoginAt) : '—'}</span></td>
+    <td><span class="row" style="gap:8px;justify-content:flex-end;align-items:flex-start;flex-direction:column">${grants.map(r => revokeCtl(r)).join('')}</span></td>
   </tr>`;
   };
-  const grantBtn = `<button class="btn btn-primary btn-sm" data-a="govRoleGrantAsk">${ic('plus', 13)}${t('page.governance.rolesGrant')}</button>`;
-  /* 93-01 (D-03): the lean tab picker — table + selectable picker + Grant
-     button. Selection stages into S.ui.govRoleMod (role pinned to this
-     tab); the Grant dialog reuses the shared picker body and inherits the
-     staged draft. Only renders once the operator-users payload is staged. */
-  const picker = S.ui.operatorUsers
-    ? `<div style="margin-bottom:12px"><div class="label" style="margin-bottom:6px">${t('page.governance.rolesGrantTitle')}</div>${govPickerInput('gov-role-tab-q', st, 'gov-role-tab-list', role)}${govPickerList(role, st, 'gov-role-tab-list')}</div>`
-    : '';
+  /* Owner 2026-11-29: the button names the role it grants — "+ Backup
+     Operator" / "+ Restore Operator" — so the three tabs read as one family
+     (the Super Admins tab carries "+ Super Admin"). The labels reuse the tab
+     keys: the button and its tab say the same words. */
+  const roleLabel = t(role === 'backup_operator' ? 'page.governance.superSegBackup' : 'page.governance.superSegRestore');
+  const grantBtn = `<button class="btn btn-primary btn-sm" data-a="govRoleGrantAsk">${ic('plus', 13)}${roleLabel}</button>`;
+  /* Owner ruling 2026-11-29 (supersedes 93-01 D-03's inline tab picker): the
+     tab carries NO picker. The inline search only pre-seeded the Grant
+     dialog — the operator searched once inline, picked, then searched/confirmed
+     the same list again inside the modal. ONE path now: the Grant button opens
+     the dialog, whose own picker (govRoleBody) does the searching, and the
+     dialog opens on THIS tab's role. */
   const body = byUser.size
-    ? `<table class="perm-t" style="min-width:880px"><thead><tr><th style="padding-left:14px">${t('page.governance.rolesColUser')}</th><th style="text-align:left">${t('page.governance.rolesColGrants')}</th><th style="text-align:left">${t('page.governance.rolesColGranted')}</th><th></th></tr></thead><tbody>${[...byUser.values()].map(row).join('')}</tbody></table>`
+    ? `<table class="perm-t gov-t" style="min-width:900px"><thead><tr><th style="padding-left:14px">${t('page.governance.rolesColUser')}</th><th style="white-space:nowrap">${t('page.governance.rolesColGrantedBy')}</th><th style="white-space:nowrap">${t('page.governance.rolesColGranted')}</th><th style="white-space:nowrap">${t('page.governance.superColWhen')}</th><th></th></tr></thead><tbody>${[...byUser.values()].map(row).join('')}</tbody></table>`
     : /* D-34: the standard governance empty box — the Grant button front and center. */
       empty('users', t('page.governance.rolesEmptyTitle'), t('page.governance.rolesEmptyBody'), `<div class="row" style="justify-content:center;margin-top:10px">${grantBtn}</div>`, 'sm', 3);
-  return `<div>${picker}${byUser.size ? `<div class="row" style="margin-bottom:10px;justify-content:flex-end">${grantBtn}</div>` : ''}<div class="panel" style="overflow-x:auto">${body}</div></div>`;
+  return `<div>${byUser.size ? `<div class="row" style="margin-bottom:10px;justify-content:flex-end">${grantBtn}</div>` : ''}<div class="panel" style="overflow-x:auto">${body}</div></div>`;
 }
 
 /* D-32: the recent-activity trail — rendered ONLY from the server-supplied
@@ -309,7 +304,7 @@ function recentHtml() {
      exists — the old hasRows gate is dropped. A missing trail renders
      nothing — no skeleton, no fake rows (honest nulls, D-34 doctrine). */
   if (!Array.isArray(recent) || !recent.length) return '';
-  return `<div style="margin-top:12px"><div class="label" style="margin-bottom:6px">${t('page.governance.rolesRecentTitle')}</div><div class="panel" style="overflow-x:auto"><table class="perm-t"><thead><tr><th style="padding-left:14px">${t('page.governance.rolesRecentAction')}</th><th style="text-align:left">${t('page.governance.rolesRecentTarget')}</th><th style="text-align:left">${t('page.governance.rolesRecentBy')}</th><th style="text-align:left">${t('page.governance.rolesRecentWhen')}</th></tr></thead><tbody>${recent
+  return `<div style="margin-top:12px"><div class="label" style="margin-bottom:6px">${t('page.governance.rolesRecentTitle')}</div><div class="panel" style="overflow-x:auto"><table class="perm-t gov-t"><thead><tr><th style="padding-left:14px">${t('page.governance.rolesRecentAction')}</th><th>${t('page.governance.rolesRecentTarget')}</th><th>${t('page.governance.rolesRecentBy')}</th><th>${t('page.governance.rolesRecentWhen')}</th></tr></thead><tbody>${recent
     .map(
       a => `<tr><td><span class="badge">${esc(roleVerb(a.action))}</span></td><td><span class="trunc">${esc(a.targetName || '—')}</span></td><td><span class="faint trunc">${esc(a.actorName || '—')}</span></td><td><span class="faint">${esc(ago(a.createdAt))}</span></td></tr>`,
     )
@@ -336,7 +331,11 @@ const govCandidates = (role, qRaw) => {
      offering them again just creates duplicate-grant noise. `held` is the
      set of user ids holding THIS tab's role (fix: the filter shipped in
      79e142dd referenced an undefined binding — ReferenceError on first
-     keystroke). */
+     keystroke).
+     Admin mode (role === 'super_admin', owner 2026-11-29): the held set is
+     empty by construction — the Super Admin holders ARE the `is_instance_admin`
+     rows the next filter already drops, so the same expression yields exactly
+     the non-admin pool. No branch needed. */
   const held = new Set((S.ui.govRoles || []).filter(r => r.role === role).map(r => r.userId));
   return (S.ui.operatorUsers || [])
     .filter(u => !u.is_instance_admin)
@@ -351,9 +350,17 @@ const govPickerList = (role, st, listId) => {
      candidates (or the honest noMatches message). */
   const qTrim = (st.q || '').trim();
   const cands = qTrim ? govCandidates(role, st.q) : [];
-  const opt = c =>
-    `<div class="srow" role="option" aria-selected="${st.userId === c.u.id}" data-a="govRolePick" data-v="${esc(c.u.id)}" data-role="${role}" style="cursor:pointer;${st.userId === c.u.id ? 'outline:2px solid var(--accent)' : ''}"><div><div class="row" style="gap:8px"><span class="trunc" style="display:inline-block;max-width:220px;vertical-align:bottom;font-weight:600">${esc(c.u.name || '')}</span><span class="faint trunc" style="display:inline-block;max-width:200px;vertical-align:bottom">${esc(c.u.email || '')}</span>${c.held ? `<span class="badge amber">${t('page.governance.rolesDupBadge')}</span>` : ''}</div></div></div>`;
-  return `<div class="panel" role="listbox" id="${listId}" style="max-height:220px;overflow-y:auto">${cands.length ? cands.map(opt).join('') : `<p class="hint" style="margin:6px 0 0">${qTrim ? t('popover.noMatches') : t('page.governance.rolesPickerIdle')}</p>`}</div>`;
+  /* PK-02 [v3.13]: the row is the shared .pk primitive (one bordered panel,
+     a selection box at the left, identity then the muted right column) — the
+     same pattern the team and assignee pickers adopted from the owner's
+     reference. The email becomes the right-hand column the reference has;
+     the row stays a div with role="option" (no nested input), so the box is
+     a decorative aria-hidden span and aria-selected carries the state. */
+  const opt = c => {
+    const on = st.userId === c.u.id;
+    return `<div class="pk" role="option" aria-selected="${st.userId === c.u.id}" data-a="govRolePick" data-v="${esc(c.u.id)}" data-role="${role}"><span class="selbox${on ? ' on' : ''}" aria-hidden="true">${on ? ic('check', 10) : ''}</span><b class="grow trunc">${esc(c.u.name || '')}</b>${c.held ? `<span class="badge amber">${t('page.governance.rolesDupBadge')}</span>` : ''}<span class="r">${esc(c.u.email || '')}</span></div>`;
+  };
+  return `<div class="panel" role="listbox" id="${listId}" style="max-height:220px;overflow-y:auto;padding:4px">${cands.length ? cands.map(opt).join('') : `<p class="hint" style="margin:6px 4px">${qTrim ? t('popover.noMatches') : t('page.governance.rolesPickerIdle')}</p>`}</div>`;
 };
 const govPickerInput = (id, st, listId, role) =>
   `<div class="inwrap">${ic('search', 13)}<input class="input search-sm" id="${id}" data-in="govRoleQ" data-role="${role}" placeholder="${t('page.governance.searchOp')}" value="${esc(st.q || '')}" role="combobox" aria-expanded="${!!(st.q || '').trim()}" aria-controls="${listId}" aria-label="${t('page.governance.searchOp')}"></div>`;
@@ -361,15 +368,30 @@ const govPickerInput = (id, st, listId, role) =>
 export function govRoleBody() {
   const st = S.ui.govRoleMod || { userId: null, role: 'backup_operator', q: '' };
   const role = st.role || 'backup_operator';
-  const roleSel = `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><label class="label" style="margin:0" for="gov-role-sel">${t('page.governance.rolesPickRole')}</label><select class="input" id="gov-role-sel" data-in="govRoleSel">${['backup_operator', 'restore_operator'].map(r => `<option value="${r}" ${role === r ? 'selected' : ''}>${t(r === 'backup_operator' ? 'page.backup.flagBackup' : 'page.backup.flagRestore')}</option>`).join('')}</select></div>`;
+  /* Admin mode (owner 2026-11-29): the SAME dialog serves the Super Admins
+     tab — one searchable picker, one confirm. The role select is meaningless
+     there (there is exactly one role), so it is not rendered; the copy and the
+     confirm label switch with the mode. `super_admin` is a client-side mode
+     tag, never a server role: the confirm rides the promote handler. */
+  const isAdmin = role === 'super_admin';
+  const roleSel = isAdmin
+    ? ''
+    : `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><label class="label" style="margin:0" for="gov-role-sel">${t('page.governance.rolesPickRole')}</label><select class="input" id="gov-role-sel" data-in="govRoleSel">${['backup_operator', 'restore_operator'].map(r => `<option value="${r}" ${role === r ? 'selected' : ''}>${t(r === 'backup_operator' ? 'page.backup.flagBackup' : 'page.backup.flagRestore')}</option>`).join('')}</select></div>`;
+  /* Owner 2026-11-29: the confirm names the role in both modes — "Grant
+     Backup Operator" / "Grant Super Admin" — so the three tabs read alike. */
+  const confirmLabel = t('page.governance.rolesGrantConfirm', {
+    role: isAdmin
+      ? t('page.governance.superRoleName')
+      : t(role === 'backup_operator' ? 'page.governance.superSegBackup' : 'page.governance.superSegRestore'),
+  });
   return `<div class="modal-b" style="padding-top:18px;gap:10px">
-    <h2 style="margin:0;font-size:16px">${t('page.governance.rolesGrantTitle')}</h2>
-    <p class="hint" style="margin:0">${t('page.governance.rolesModalHint')}</p>
+    <h2 style="margin:0;font-size:16px">${t(isAdmin ? 'page.governance.superGrantTitle' : 'page.governance.rolesGrantTitle')}</h2>
+    <p class="hint" style="margin:0">${t(isAdmin ? 'page.governance.superGrantHint' : 'page.governance.rolesModalHint')}</p>
     ${govPickerInput('gov-role-q', st, 'gov-role-list', role)}
     ${roleSel}
     ${govPickerList(role, st, 'gov-role-list')}
   </div>
-  <div class="modal-f"><span class="sp"></span><button class="btn btn-secondary" data-a="govRoleGrantCancel">${t('common.cancel')}</button><button class="btn btn-primary" data-a="govRoleGrantConfirm" ${st.userId ? '' : 'disabled'}>${t('page.governance.rolesGrant')}</button></div>`;
+  <div class="modal-f"><span class="sp"></span><button class="btn btn-secondary" data-a="govRoleGrantCancel">${t('common.cancel')}</button><button class="btn btn-primary" data-a="govRoleGrantConfirm" ${st.userId ? '' : 'disabled'}>${confirmLabel}</button></div>`;
 }
 
 /* =====================================================================
@@ -465,11 +487,11 @@ export const govOrphanTeardown = () => {
   if (S.ui.govRoleMod) S.ui.govRoleMod = null;
   if (S.ui.govRoleDup) S.ui.govRoleDup = null;
   if (S.ui.govRoleRevoke) S.ui.govRoleRevoke = null;
-  /* 90-01: the console's seg stage and the candidate slice counter never
-     survive route exit either — a stale seg/zero slice state must never
-     cross a route boundary. */
+  /* 90-01: the console's seg stage never survives route exit — a stale seg
+     must never cross a route boundary. (The candidate slice counter retired
+     with the inline search, owner 2026-11-29: the Grant dialog holds the
+     picker now, and its stage is torn down above.) */
   S.ui.govSuperSeg = null;
-  S.ui.govSuperShown = null;
 };
 /* Phase 60 (D-05): the teardown registry pattern — no poll to kill here, but
    a stale orphan-disposition stage must never survive route exit. */

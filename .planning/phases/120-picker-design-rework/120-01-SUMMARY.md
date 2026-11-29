@@ -7,10 +7,15 @@
 
 | File | Change |
 |---|---|
-| `src/features/team-pick.js` | list container `.col` → `.panel`; rows → `.opt.pk` with a `.selbox` at the left, icon, truncating name |
+| `src/features/team-pick.js` | list container `.col` → `.panel`; rows → `.pk` with a `.selbox` at the left, icon, truncating name |
 | `src/features/assignee-pick.js` | same container + rows, plus the reference's right-hand muted column (the member's teams) |
-| `src/styles/components.css` | new `.selbox` (+`.on`) and `.opt.pk` block (+ hover/hl/focus, `.on`, `.off`, `b`, `.r`, `+` divider) |
-| `.planning/phases/120-picker-design-rework/*` | the design contract (`120-CONTEXT.md`), this plan + summary, 3 screenshots |
+| `src/pages/governance.js` | `govPickerList` → `.pk` div rows in the Grant dialog; the per-tab inline picker removed; Grants table gains a Granted-by column and `.gov-t` left alignment; the Super Admins tab's inline search replaced by the same Grant button + dialog (admin mode); the roster gains Grants / Granted by / Granted columns; every grant button names its role ("+ Backup Operator" / "+ Restore Operator" / "+ Super Admin") |
+| `src/actions/actions.js` | `govRoleGrantAsk` seeds the dialog from the caller (active operator tab, or `super_admin` mode from the SA button); `govRoleGrantConfirm` routes the admin mode through the unchanged promote handler; `IN.govOpQ` / `A.govSuperMore` retired with the inline search |
+| `server.js` | `GET /api/auth/operator/users` gains `promotedAt` / `promotedByName` per user, read from the append-only `audit_log` (`operator_promoted`, newest first, first row per target) — the SA roster's Granted-by / Granted columns. `GET /api/auth/operator/instance-roles` gains `lastLoginAt` per row so the operator tabs carry the same Last sign-in column. Two additive read-only payload fields on existing routes, no new endpoint, no schema change |
+| `src/styles/components.css` | new `.selbox` (+`.on`) and the `.pk` row primitive (+ hover/hl/focus, `.on`, `.off`, `b`, `.r`, `+` divider) |
+| `src/styles/pages/settings.css` | `.perm-t.gov-t` — every governance header and cell flush left |
+| `src/locales/*.json` ×5 | `page.governance.rolesColGrantedBy` re-instated (its own column) |
+| `.planning/phases/120-picker-design-rework/*` | the design contract (`120-CONTEXT.md`), this plan + summary, screenshots |
 
 ## The contract that was applied
 
@@ -58,12 +63,63 @@ Captured from the team-edit member list (`reference-team-members.png`):
   `test/i18n-toast.test.mjs` → 26/26 (pins `data-a 635 / data-v 94` net-zero).
 - `npm test` → see the run log in the commit body; the restore-lock family is the known
   transient (isolated re-run of `test/restore-overwrite.test.mjs` → 24/24).
-- `git diff --stat` → no `server/` file touched (PK-03).
+- `git diff --stat` → PK-03 was amended by owner ruling: the column parity needs the
+  granter/login stamps the console never fetched, so two additive read-only fields were
+  added to two existing GET payloads (`server.js` only, no new route, no schema change).
 
 ## Not done (out of scope, by design)
 
 - The team-edit member list itself is the reference — untouched.
 - Template picker boxes, icon/colour swatches, export format boxes already are
   boxed-selection surfaces — untouched.
-- The governance role picker (`govPickerList`) is a `.srow` listbox with an outline
-  selection; it was not designated by the owner in this pass.
+
+## Owner rulings layered on this pass (2026-11-29, same session)
+
+1. **Governance role picker → the same boxed pattern.** `govPickerList` rows are now
+   the shared `.pk` primitive (`<div role="option">` + `.selbox` + name + email as the
+   right-hand column), inside the same `.panel`.
+2. **One search path per role tab.** The inline per-tab picker only pre-seeded the
+   Grant dialog — the operator searched twice for one grant. The tab now carries the
+   Grant button only; the dialog opens on that tab's role.
+3. **The Granted-by column is back.** The granter had been folded into the Granted line
+   as `date · name`, which read as part of the timestamp; it is its own column again
+   (`page.governance.rolesColGrantedBy`, re-instated ×5), and every per-grant cell
+   stacks in the same order so badges, granters and dates stay aligned.
+4. **Governance tables flush left.** `.perm-t.gov-t` left-aligns every header AND cell
+   for this page only — the centered `perm-t` default left each value adrift from its
+   own header (the slug read as if it belonged to Members). The settings matrices keep
+   the centered default.
+5. **Super Admins tab → the same Grant button.** The inline ≥2-char candidate search,
+   its cap note and its show-more are retired; "+ Make Super Admin" opens the same
+   dialog in admin mode (no role select, its own title/hint, confirm rides the
+   unchanged `api.operatorPromote` + refetch reconcile).
+6. **Every grant button names its role.** "+ Backup Operator", "+ Restore Operator",
+   "+ Super Admin" — the button and its tab say the same words, so the three tabs read
+   as one family. The dialog's confirm follows ("Grant Backup Operator" / "Grant Super
+   Admin" / "Grant Restore Operator"); the generic "Grant role" key retired ×5.
+7. **The same columns on every tab.** User / Granted by / Granted / Last sign-in /
+   actions. There is no Grants badge column: on a tab that already names the role, a
+   role badge in every row says nothing. The Super Admins roster's Granted-by / Granted
+   cells read the append-only audit trail (`operator_promoted`, newest first, first row
+   per target), so `GET /api/auth/operator/users` gained `promotedAt` /
+   `promotedByName` and `GET /api/auth/operator/instance-roles` gained `lastLoginAt` —
+   two additive read-only fields on existing routes, no new endpoint, no schema change.
+8. **Revoke is one control everywhere.** The roster's "Remove Super Admin" becomes the
+   operator tabs' red "Revoke" (`page.governance.rolesRevoke`), with the same two-stage
+   inline confirm; `settings.operator.demoteShort` / `demoteConfirm` retired ×5. The
+   operator tabs' own revoke control also moved to `btn-danger`, so all three tabs
+   match.
+
+9. **The roster hint was false, and is fixed.** The demote control carried "Owner
+   accounts are immune to Super Admin revocation". It is not: `POST .../demote` has one
+   guard, the LAST Super Admin; any Super Admin may demote a peer. `ownerImmune` is a
+   SESSION-revocation rule on two other routes (operator revoke-sessions, workspace
+   admin revoke) and means "only you can sign out your own Super Admin account". The
+   hint now states the real consequence ("Removes instance-wide access. Workspace
+   memberships stay."), and `err.ownerImmune` says what it means instead of naming a
+   role it never protected.
+
+Vocabulary note for future copy: there is no separate "instance owner" account. One
+flag (`users.is_instance_admin`) marks a Super Admin; boot stamps it on `ADMIN_EMAIL`
+if nobody is flagged. A "workspace owner" is an unrelated `memberships.role`. Copy
+must not imply a third tier.

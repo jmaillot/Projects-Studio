@@ -103,7 +103,10 @@ test('aria combobox/listbox/option contract with .hl highlight, and esc() on eve
   assert.match(p, /autocomplete="off"/, 'the search input must disable native autocomplete');
   assert.match(p, /role="listbox" id="tp-list"/, 'the listbox role is missing');
   assert.match(p, /role="option" aria-selected="\$\{i === st\.hl\}"/, 'the option aria contract is missing');
-  assert.match(p, /class="opt \$\{i === st\.hl \? 'hl' : ''\}/, 'the .hl highlight class is missing');
+  /* v3.13 PK-02: the row class moved from the auth card `.opt` to the shared
+     picker row primitive `.pk` (the governance role picker — a div row — uses
+     it too). Intent unchanged: the highlighted row carries .hl. */
+  assert.match(p, /class="pk\$\{i === st\.hl \? ' hl' : ''\}/, 'the .hl highlight class is missing');
   assert.ok(!/\$\{tm\.name\}/.test(p), 'a raw tm.name interpolation survives — every team name must ride esc()');
   assert.ok(!/\$\{m\.name\}/.test(p), 'a raw member-name interpolation survives — every name must ride esc()');
 });

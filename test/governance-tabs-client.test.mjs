@@ -22,6 +22,9 @@
        instanceRoleDuplicate exist ×5; retired keys absent ×5
    (i) revoke rides the grant id (per GRANT, never per user); zero new
        mutation endpoint URLs in actions.js
+   (j) v3.13 (owner 2026-11-29): the tab carries NO inline picker — the
+       Grant dialog is the single search path, its role seeded from the
+       active tab
    ===================================================================== */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -80,15 +83,27 @@ test('(c) rolesCard dissolution: no roles seg value, no sblock/h2 wrapper, roles
   assert.doesNotMatch(p, /export function rolesCard\(\)/, 'rolesCard() still exists as its own card');
 });
 
-/* (d) per-role tab body: shared User/Grants/Actions columns + stacked grant badges */
-test('(d) per-role tabs render User/Grants/Actions columns with STACKED grant badges (role + date + granted-by, esc)', () => {
+/* (d) per-role tab body: the SAME columns as the Super Admins tab */
+test('(d) per-role tabs render User/Granted-by/Granted/Last-sign-in/Actions — the same columns as the Super Admins tab — with STACKED grant cells (esc)', () => {
   const p = page();
-  const thead = p.match(/<thead><tr><th style="padding-left:14px">\$\{t\('page\.governance\.rolesColUser'\)\}<\/th><th style="text-align:left">\$\{t\('page\.governance\.rolesColGrants'\)\}<\/th><th style="text-align:left">\$\{t\('page\.governance\.rolesColGranted'\)\}<\/th><th><\/th><\/tr><\/thead>/);
-  assert.ok(thead, 'the per-tab table header must be User / Grants / (actions) — got no User/Grants columns');
-  /* the stacked badge: one badge per grant carrying grantedByName and the granted date, esc()d */
-  assert.match(p, /grants\.map\(\s*\(?r\)?\s*=>\s*`<div[^>]*>\$\{roleBadge\(r\.role\)\}[\s\S]{0,200}?<\/div>`\s*\)\.join\(''\)/, 'the stacked per-grant badge block is missing');
-  assert.match(p, /esc\(ago\(r\.grantedAt\)\)/, 'the grant badge must carry the granted date via esc(ago())');
-  assert.match(p, /esc\(r\.grantedByName\)/, 'the grant badge must carry grantedByName via esc()');
+  /* v3.13 (owner 2026-11-29): grantedByName got its own column back, and the
+     per-table .gov-t class flushes every header/cell left (the centered
+     perm-t default left values adrift from their headers), so the inline
+     text-align:left on each th is gone.
+     Owner 2026-11-29 (2nd pass): no Grants badge column — on a tab that
+     already names the role, a role badge in every row says nothing. All three
+     tabs now carry User / Granted by / Granted / Last sign-in / actions. */
+  const thead = p.match(
+    /<thead><tr><th style="padding-left:14px">\$\{t\('page\.governance\.rolesColUser'\)\}<\/th><th style="white-space:nowrap">\$\{t\('page\.governance\.rolesColGrantedBy'\)\}<\/th><th style="white-space:nowrap">\$\{t\('page\.governance\.rolesColGranted'\)\}<\/th><th style="white-space:nowrap">\$\{t\('page\.governance\.superColWhen'\)\}<\/th><th><\/th><\/tr><\/thead>/,
+  );
+  assert.ok(thead, 'the per-tab table header must be User / Granted by / Granted / Last sign-in / (actions)');
+  /* the stacked cells: one line per grant in every column, so granters and
+     dates stay aligned — the granter cell is esc()d with an honest '—'. */
+  assert.match(p, /const cell = \(html, cls = 'hint'\) =>/, 'the stacked-cell helper is missing (columns must stay per-grant)');
+  assert.match(p, /cell\(r => esc\(r\.grantedByName \|\| '—'\)/, 'the Granted-by column must stack grantedByName via esc()');
+  assert.match(p, /esc\(ago\(r\.grantedAt\)\)/, 'the Granted column must carry the granted date via esc(ago())');
+  assert.match(p, /first\.lastLoginAt \? ago\(first\.lastLoginAt\) : '—'/, 'the Last sign-in cell must read lastLoginAt with an honest dash');
+  assert.doesNotMatch(p, /roleBadge/, 'the retired Grants badge column still renders');
   assert.match(p, /data-a="govRoleRevokeAsk" data-id="\$\{esc\(r\.id\)\}"/, 'revoke must carry the GRANT id, not the user id');
 });
 
@@ -128,19 +143,29 @@ test('(g) pickers use role=option + aria-selected toggles, foldForSearch filteri
 });
 
 /* (h) ×5 locale parity: renamed/new keys present, guard keys, retired keys absent */
-test('(h) ×5 parity: superTitle + tab labels + Grants column present; guard keys ×5; retired keys absent ×5', () => {
+test('(h) ×5 parity: superTitle + tab labels + the shared columns present; guard keys ×5; retired keys absent ×5', () => {
   const need = [
     'page.governance.superTitle',
     'page.governance.superSegAdmins',
     'page.governance.superSegBackup',
     'page.governance.superSegRestore',
     'page.governance.superSegAria',
-    'page.governance.rolesColGrants',
+    'page.governance.rolesColGrantedBy',
     'page.governance.rolesColUser',
+    'page.governance.superColWhen',
     'popover.noMatches',
   ];
   const guards = ['err.ownerImmune', 'err.instanceRoleAdminImplicit', 'err.instanceRoleDuplicate'];
-  const retired = ['page.governance.rolesLead', 'page.governance.rolesColRole', 'page.governance.rolesTitle', 'page.governance.rolesColGrantedBy'];
+  /* v3.13 (owner 2026-11-29): rolesColGrantedBy is UN-retired — phase 93 had
+     folded the granter into the Granted line ("date · name"), which read as
+     part of the timestamp. The owner asked for the granter as its own column,
+     so the key is live again and only the three 93-01 retirements stay pinned. */
+  const retired = [
+    'page.governance.rolesLead',
+    'page.governance.rolesColRole',
+    'page.governance.rolesTitle',
+    'page.governance.rolesColGrants', // owner 2026-11-29 (2nd pass): the redundant badge column left every tab
+  ];
   for (const [lc, cat] of Object.entries(LOCALES)) {
     for (const k of need) assert.ok(cat[k], `${k} missing in ${lc}`);
     for (const k of guards) assert.ok(cat[k], `guard key ${k} missing in ${lc}`);
@@ -158,4 +183,33 @@ test('(i) revoke rides the existing DELETE handler; actions.js touches no new en
   const apiSrc = src('src/core/api.js');
   const hits = apiSrc.match(/instance-roles/g) || [];
   assert.equal(hits.length, 3, `api.js must carry exactly the 3 frozen instance-roles paths, found ${hits.length}`);
+});
+
+/* (j) v3.13 (owner 2026-11-29): the tab carries NO inline picker — ONE search
+   path. The inline listbox only pre-seeded the Grant dialog, so the operator
+   searched twice for one gesture. The dialog keeps the picker and seeds its
+   ROLE from the tab the operator stands on. */
+test('(j) no inline tab picker: the Grant dialog is the single search path, role seeded from the active tab', () => {
+  const p = page();
+  assert.doesNotMatch(p, /gov-role-tab-q/, 'the inline tab picker input still renders');
+  assert.doesNotMatch(p, /gov-role-tab-list/, 'the inline tab picker listbox still renders');
+  assert.doesNotMatch(p, /const picker = S\.ui\.operatorUsers/, 'the inline tab picker block still builds');
+  /* the dialog still owns the picker */
+  const modal = p.match(/export function govRoleBody\(\)[\s\S]*?\n\}/);
+  assert.ok(modal, 'govRoleBody missing');
+  assert.match(modal[0], /govPickerInput\('gov-role-q', st, 'gov-role-list', role\)/, 'the dialog lost its search input');
+  assert.match(modal[0], /govPickerList\(role, st, 'gov-role-list'\)/, 'the dialog lost its listbox');
+  /* the stage is seeded from the tab, and starts with no user selected */
+  const a = actions();
+  assert.match(
+    a,
+    /const tabRole = S\.ui\.govSuperSeg === 'restore' \? 'restore_operator' : 'backup_operator';/,
+    'the Grant dialog must seed its role from the active tab',
+  );
+  assert.match(
+    a,
+    /S\.ui\.govRoleMod = \{ userId: null, role: adminMode \? 'super_admin' : tabRole, q: '' \};/,
+    'the dialog must open with no user staged',
+  );
+  assert.doesNotMatch(a, /prev\?\.userId \|\| null/, 'the retired inline-stage inheritance still runs');
 });

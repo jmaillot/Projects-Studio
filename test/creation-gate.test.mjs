@@ -286,6 +286,37 @@ test('operator promotes a user — the flag flips, the users list reflects it, o
     assert.equal(row.target_name, targetRow.name);
     assert.equal(row.target_email, targetRow.email);
     assert.equal(Number.isInteger(row.created_at), true);
+    /* owner 2026-11-29: the Super Admins roster's Granted-by / Granted columns
+       read the audit trail, not a users column — the list payload carries the
+       promotion's actor name and instant, and null for a target that was never
+       promoted (the bootstrap owner). */
+    const list2 = (await operator.get('/api/auth/operator/users')).data.users;
+    const promoted = list2.find(u => u.id === targetRow.id);
+    assert.equal(promoted.promotedAt, row.created_at, 'the list carries the promotion instant');
+    assert.equal(promoted.promotedByName, opRow.name, 'the list carries the granter name');
+    const owner = list2.find(u => u.id === opRow.id);
+    assert.equal(owner.promotedAt, null, 'the bootstrap owner was never promoted');
+    assert.equal(owner.promotedByName, null, 'the bootstrap owner has no granter');
+  } finally {
+    servers.delete(server.base);
+    await server.stop();
+  }
+});
+
+test('a demote-then-repromote reads the LAST promotion in the list (newest first, no stale granter)', async () => {
+  const server = await startServer({});
+  servers.set(server.base, server);
+  try {
+    const { operator, targetRow } = await operatorAndTarget(server.base);
+    await operator.post(`/api/auth/operator/users/${targetRow.id}/promote`);
+    await operator.post(`/api/auth/operator/users/${targetRow.id}/demote`);
+    const again = await operator.post(`/api/auth/operator/users/${targetRow.id}/promote`);
+    assert.equal(again.status, 200);
+    const row = auditRows(server)
+      .filter(r => r.action === 'operator_promoted')
+      .sort((x, y) => y.created_at - x.created_at)[0];
+    const listed = (await operator.get('/api/auth/operator/users')).data.users.find(u => u.id === targetRow.id);
+    assert.equal(listed.promotedAt, row.created_at, 'the newest promotion wins');
   } finally {
     servers.delete(server.base);
     await server.stop();

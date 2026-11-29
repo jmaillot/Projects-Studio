@@ -48,8 +48,8 @@ progress:
 - **R-26 Failure email on throw path** — the throw-path fires also invoke handleBackupTaskOutcome, guarded so an email failure cannot mask the row insert.
 - **R-27 UPDATE-then-INSERT** — the catch marks the stale `running` row `failed` first, then records; the record step itself is guarded.
 - **R-28 Picker reference-driven rework** — the owner shows reference patterns via browse, one by one; each captured pattern is documented as the design contract and becomes the requirement. Reference fidelity over invention.
-- **Picker rework is presentation-only** — client-only, zero server diff, unless a reference demands payload fields (then surface at discuss, never invent).
-- **Standing gates:** zero new npm dependencies; keyed refusals ×5 locales same-commit; `data-a 635 / data-v 94 / data-r 64` net-zero or annotated same-commit; baseline 2836 tests / 0 documented failures (≤1 transient isolated-green).
+- **Picker rework is presentation-only** — client-only, unless a reference demands payload fields (then surface it, never invent). The console column parity did: two additive read-only fields on two existing GETs (granter + last sign-in), no new route, no schema change.
+- **Standing gates:** zero new npm dependencies; keyed refusals ×5 locales same-commit; `data-a 634 / data-v 95 / data-r 64` (annotated same-commit: −1 data-a for the retired SA show-more, +1 data-v for the SA admin-mode pin); baseline 2836 tests / 0 documented failures (≤1 transient isolated-green).
 
 ### Todos
 
@@ -72,6 +72,8 @@ progress:
 ## Decisions
 
 - [Phase 120]: `.selbox` is a decorative `aria-hidden` span, not an `<input>` — the picker rows are `<button role="option"|"checkbox">` (the click delegation and the team picker's `aria-activedescendant` contract need them), so a nested input would be invalid and unreachable.
+- [Phase 120]: `.pk` is a standalone row primitive, NOT `.opt` + a modifier — the auth card's `.opt span` / `.opt.on .i` would repaint the box and its check, and the governance rows are `<div>`s that must not inherit card chrome.
+- [Phase 120]: one search path per governance tab — the Grant button opens the shared dialog, which seeds its role from the active operator tab; `super_admin` is a client-side mode tag on the same dialog, never a server role.
 - [Phase 120]: the two cascade guards (`.opt.pk .selbox { color: var(--on-accent) }`, `.opt.pk .selbox .i { color: inherit }`) are load-bearing — `auth.css`'s `.opt span` / `.opt.on .i` would otherwise paint the check accent-on-accent.
 - [Phase 120]: focus restore falls back to `data-in` for TEXT controls only — a checkbox/radio group shares one `data-in` and resolving it to the group's first member would steal focus from the control the user touched.
 - [Phase 101]: D-02 overrides MAP-01: GET unthrottled, DELETE throttled-before-gate (403 consumes a try)

@@ -166,6 +166,26 @@ test('grant writes the instance_roles row (granted_by/granted_at) and the audit_
   }
 });
 
+/* owner 2026-11-29: the GET payload carries lastLoginAt so all three console
+   tabs render the SAME columns (User / Granted by / Granted / Last sign-in). */
+test('GET instance-roles carries lastLoginAt per row (the console parity column)', async () => {
+  const server = await startServer({});
+  try {
+    await makeUser(server, 'Grantee', 'grantee@test.local');
+    const operator = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const granteeId = userIdByEmail(server, 'grantee@test.local');
+    await operator.post('/api/auth/operator/instance-roles', { userId: granteeId, role: 'backup_operator' });
+    const res = await operator.get('/api/auth/operator/instance-roles');
+    assert.equal(res.status, 200);
+    const row = res.data.roles.find(r => r.userId === granteeId);
+    assert.ok(row, 'the granted row is missing from the payload');
+    assert.ok('lastLoginAt' in row, 'lastLoginAt is not in the row payload');
+    assert.equal(row.lastLoginAt, withDb(server.dbPath, db => db.prepare('select last_login_at from users where id = ?').get(granteeId).last_login_at));
+  } finally {
+    await server.stop();
+  }
+});
+
 test('a user may hold BOTH roles as two rows (D-02); the other role stays grantable after a duplicate', async () => {
   const server = await startServer({});
   try {

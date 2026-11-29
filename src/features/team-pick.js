@@ -47,7 +47,7 @@ export function teamPickModal(m, H) {
                bordered panel, hairline rows, a selection BOX at the left of
                every row. The row is a <button>, so the box is a decorative
                span (the aria state stays on the button), never a nested input. */
-            return `<button type="button" role="option" aria-selected="${i === st.hl}" class="opt ${i === st.hl ? 'hl' : ''}${on ? ' on' : ''} pk" data-a="teamPickAdd" data-v="${tm.id}"><span class="selbox${on ? ' on' : ''}" aria-hidden="true">${on ? ic('check', 10) : ''}</span>${ic('users', 14)}<b class="grow trunc">${esc(tm.name)}</b></button>`;
+            return `<button type="button" role="option" aria-selected="${i === st.hl}" class="pk${i === st.hl ? ' hl' : ''}${on ? ' on' : ''}" data-a="teamPickAdd" data-v="${tm.id}"><span class="selbox${on ? ' on' : ''}" aria-hidden="true">${on ? ic('check', 10) : ''}</span>${ic('users', 14)}<b class="grow trunc">${esc(tm.name)}</b></button>`;
           })
           .join('') || `<div class="mi faint" style="cursor:default">${t('modal.teamNoMatches')}</div>`
       }

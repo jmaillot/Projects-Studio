@@ -118,7 +118,7 @@ test('api client exposes operatorPromote/operatorDemote (78-01 endpoints)', () =
   assert.match(api, /async operatorDemote\(userId\) \{\s*return call\('POST', `\/api\/auth\/operator\/users\/\$\{encodeURIComponent\(userId\)\}\/demote`\);/);
 });
 
-const KEYS = ['page.auth.awaitPollHint', 'settings.operator.promote', 'settings.operator.demoteShort', 'settings.operator.demoteConfirmBody', 'settings.operator.demoteConfirm', 'settings.operator.toastPromoted', 'settings.operator.toastDemoted'];
+const KEYS = ['page.auth.awaitPollHint', 'settings.operator.promote', 'settings.operator.demoteConfirmBody', 'settings.operator.toastPromoted', 'settings.operator.toastDemoted'];
 
 for (const key of KEYS) {
   for (const [lang, cat] of [['en', en], ['fr', fr], ['nl', nl], ['de', de], ['es', es]]) {

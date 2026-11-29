@@ -1,0 +1,85 @@
+# 123-04 evidence: server.js solo reformat + 2 repairs (Format 2)
+
+## Claim 1: fix(123-03-a) touches ONLY the 2 declared test files
+
+```
+$ git show --name-only --format= 14b510ed
+test/backup-ftp-wiring.test.mjs
+test/restore-created-by.test.mjs
+```
+Exact equality with the plan's declared list: PASS.
+
+## Claim 2: scratch-verify — both test files green on formatted server.js, then byte-identical restore
+
+```
+$ cp server.js /tmp/opencode/server.js.pre-format
+$ npx prettier --write --config .prettierrc.json server.js   # exit 0
+$ node --test test/backup-ftp-wiring.test.mjs test/restore-created-by.test.mjs
+ℹ tests 33   ℹ pass 33   ℹ fail 0
+$ git checkout -- server.js
+$ cmp server.js /tmp/opencode/server.js.pre-format && echo RESTORE BYTE-IDENTICAL
+RESTORE BYTE-IDENTICAL
+$ node --test test/backup-ftp-wiring.test.mjs test/restore-created-by.test.mjs
+ℹ pass 33   ℹ fail 0        # green on the UNFORMATTED tree too
+```
+
+## Claim 3: style(123-03) solo path (FMT-03 / T-123-08)
+
+```
+$ git show --stat --format= e1ebecfa
+ server.js | 1280 ++++++++++++++++++++++++++++++++++++++------------------
+ 1 file changed, 902 insertions(+), 378 deletions(-)
+$ test "$(git show --name-only --format= e1ebecfa)" = "server.js"   # SOLO PATH PROVEN
+```
+
+## Claim 4: pure-whitespace intent — prettier round-trip proof (wave-2/3 precedent)
+
+`git diff -w --stat e1ebecfa^ e1ebecfa -- server.js` is NON-empty (1204 changed hunks;
+line joins/splits survive -w) — same finding as 123-02/123-03; substituted per precedent:
+
+```
+$ git show HEAD:server.js > /tmp/opencode/server.js.head          # pre-format content
+$ npx prettier --config .prettierrc.json --parser babel < /tmp/opencode/server.js.head \
+    > /tmp/opencode/server.js.roundtrip
+$ cmp server.js /tmp/opencode/server.js.roundtrip                 # exit 0
+ROUND-TRIP BYTE-EQUAL: commit is exactly prettier output
+```
+→ zero identifier, string-literal, or route change (stronger than -w emptiness). server.js
+post-format: 14676 lines.
+
+## Claim 5: literal gate cycle after the commit (D-123-5 order)
+
+```
+$ node scripts/i18n-scan.mjs
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead
+exit 0
+$ npm run lint        # exit 0
+$ npm test            # tests 2832 / pass 2801 / fail 0 / skipped 31  (exact 123-01 baseline)
+$ git status --short  # empty
+$ npx prettier --check server.js
+All matched files use Prettier code style!
+```
+No e2e run (D-123-7 — single run already spent at the e2e zone).
+
+## Claim 6: .prettierrc.json integrity (T-123-08 mitigation)
+
+```
+$ sha256sum .prettierrc.json
+ac7d1ee5533fc829497347fd82d153a78286ec981cb7cec22ed3be19389672c6
+$ git show b4774cb1:.prettierrc.json | sha256sum
+ac7d1ee5533fc829497347fd82d153a78286ec981cb7cec22ed3be19389672c6   # byte-identical
+```
+
+## Repair details (T-123-09: matching-strategy only, values verbatim)
+
+- Row 9 (backup-ftp-wiring.test.mjs:204 test): binding arrays captured from the head after
+  each extracted SQL statement (`insert` / `updateSql`), split on `\s*,\s*`, members asserted
+  individually: task.s3_enabled, task.ftp_enabled, task.smb_enabled, task.last_notified_state
+  (and updated.* equivalents). ftp_enabled-present-in-BOTH-write-paths semantics preserved.
+  Note: the plan's bare `\[task\.id` head capture hit an earlier single-element `[task.id]`
+  binding array in server.js, so the capture anchors to the already-extracted SQL statements
+  (documented deviation, same intent).
+- Row 10 (restore-created-by.test.mjs:53): regex replaced verbatim with the measured
+  reflow-tolerant form `/emitRestoreRunEvent\(\s*\{[^)]*?kind:\s*'start'/g`; `sites.length === 3`
+  count, `slice(i, i+400)` chunk checks, and trigger coverage untouched. 33/33 pass pre- AND
+  post-reformat.

@@ -6,16 +6,16 @@ current_phase: 123
 current_phase_name: Reformat Zones — src, e2e, server.js, rest
 current_plan: 5
 status: executing
-stopped_at: Completed 123-03-PLAN.md
-last_updated: "2026-11-29T18:20:53.100Z"
+stopped_at: Completed 123-04-PLAN.md
+last_updated: "2026-11-29T18:30:09.703Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 122 complete, transitioned to Phase 123
-state_head: 27c9b14e6f9714dda0432f1f977c0da5b2074468
+state_head: e1ebecfa03d2da4d1b20de7a53b91084ab94c36c
 progress:
   total_phases: 5
   completed_phases: 2
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 10
 ---
 
 # Project State: Projects Studio — v3.14
@@ -59,6 +59,7 @@ Progress: [████░░░░░░] 40%
 | Phase 123 P01 | 12m | 3 tasks | 3 files |
 | Phase 123 P02 | ~15 min | 2 tasks | 49 files |
 | Phase 123 P03 | ~22 min | 2 tasks | 21 files |
+| Phase 123 P04 | ~14 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -110,8 +111,8 @@ Progress: [████░░░░░░] 40%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T18:20:53.054Z
-**Stopped at:** Completed 123-03-PLAN.md
+**Last session:** 2026-11-29T18:30:09.658Z
+**Stopped at:** Completed 123-04-PLAN.md
 **Resume file:** None
 
 - **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).
@@ -126,3 +127,4 @@ Progress: [████░░░░░░] 40%
 - [Phase 123]: 123-02: git diff -w empty replaced by prettier round-trip proof (42/42) — unsatisfiable for real reformats
 - [Phase 123]: 123-02: rows 4/5 repairs re-anchored the measured breaks (inner object-literal regex / long POST includes), not the plan-named sites; plan's \n\s*\}; extractor anchor rejected by scratch test
 - [Phase 123]: 123-03: git diff -w unsatisfiable again; round-trip 20/20 precedent applied; e2e contract met exactly (159/154/5, same signatures) — D-123-7 run spent
+- [Phase 123]: 123-04: git diff -w round-trip precedent applied third time; row-9 capture anchored to extracted SQL (bare [task.id hit earlier array)

@@ -48,7 +48,7 @@ Five commits, each green on its own, `test/` last.
 
 - [x] **FMT-01**: the `src/` zone reformats and carries its own repairs; `i18n:scan` → `lint` → `npm test` → clean `git status` all green
 - [x] **FMT-02**: the `e2e/` zone reformats; gates green (Playwright run once)
-- [ ] **FMT-03**: `server.js` reformats **alone**, in its own commit — never bundled with other files
+- [x] **FMT-03**: `server.js` reformats **alone**, in its own commit — never bundled with other files
 - [ ] **FMT-04**: the rest remainder (`export/`, `scripts/`, `mailer.js`, `mcp.js`, `groups.js`, `domains.js`, `db-adapter.mjs`, `vite.config.js`, `eslint.config.js`, `webhook-ssrf.js`, `search-terms.mjs`, `integrations/`) reformats; gates green
 - [ ] **FMT-05**: the `test/` zone reformats **last** (167 files) — after every repair it hosts has landed
 - [ ] **FMT-06**: the 19 reformat-caused failures are repaired by re-anchoring each assertion's **matching strategy** (e.g. `split('\n').find(…)` → bounded slice, `(e) =>` → paren-agnostic, padded table regex → whitespace-tolerant); no expected *value* changes and no assertion is skipped or widened to `.*`
@@ -119,7 +119,7 @@ Isolated green is the expected null result for a contention flake, not evidence.
 | E2E-03 | 122 | Complete |
 | FMT-01 | 123 | Complete |
 | FMT-02 | 123 | Complete |
-| FMT-03 | 123 | Pending |
+| FMT-03 | 123 | Complete |
 | FMT-04 | 123 | Pending |
 | FMT-08 | 123 | Complete |
 | FMT-05 | 124 | Pending |

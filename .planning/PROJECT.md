@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 — Milestone v3.12 Test Stability & Polish SHIPPED.*
+*Last updated: 2026-11-29 — Milestone v3.13 Sweep Fix & Picker Design started.*
 
 ## Current State
 
@@ -12,6 +12,14 @@ self-hosted, zero-dependency, multi-tenant project-management workspace: hand-ro
 local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **now with optional team
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
+
+## Current Milestone: v3.13 Sweep Fix & Picker Design (started 2026-11-29)
+
+**Goal:** Two parts — (1) the carried server-side sweep fix (failed row UPDATE-then-INSERT per R-27 + failure email per R-26, D-06 never-silent restored, F1 park closed); (2) the picker design rework driven by owner reference patterns shown via browse (R-28 — captured patterns become design contracts; research at phase time).
+
+**Phase shape:** 119 sweep fix (server-side, small, research done) → 120 picker rework (client-only, starts when the owner shows the first reference).
+
+**Research:** `.planning/research/SWEEP-FIX.md` (23c64031 — HIGH; zero migration, zero locale change for the fix; consumer-safety table all-green).
 
 ## Milestone v3.12 Test Stability & Polish — SHIPPED (2026-11-29)
 

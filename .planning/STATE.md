@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.12
-milestone_name: Test Stability & Polish
-status: milestone_complete
+milestone: v3.13
+milestone_name: Sweep Fix & Picker Design
+status: initialized
 stopped_at: Completed 118-01-PLAN.md — Phase 118 plan 01 done (TS-01..06; F1-sweep park documented)
-last_updated: "2026-11-28T23:30:00.000Z"
+last_updated: "2026-11-29T08:23:32.000Z"
 state_head: ddaa48bda1cfdbee94fdeb089d273add192dfe59
 progress:
-  total_phases: 1
-  completed_phases: 1
+  total_phases: 2
+  completed_phases: 0
   total_plans: 0
-  completed_plans: 1
-  percent: 100
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State: Projects Studio — v3.12

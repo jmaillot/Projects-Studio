@@ -23,7 +23,7 @@
    ===================================================================== */
 
 // KNOWN FLAKE (R-16: document-not-chase) — this file hosts the v3.3-era
-// scheduler/load contention family: the restore re-upload test (:534,
+// scheduler/load contention family: the restore re-upload test (:539,
 // "restore upload: a re-uploaded instance archive publishes as
 // uploaded-<name>") can fail under FULL-SUITE load only (real backup run +
 // pollCurrent under CPU contention, sharing the process with the v3.3
@@ -33,7 +33,7 @@
 // way under full-suite load during 110 verification (see its header for
 // the sibling record), and test/governance.test.mjs:242 (the
 // operator-workspaces-members test) failed the same way during 111
-// verification — the family record lists backup-routes :534,
+// verification — the family record lists backup-routes :539,
 // locale-registry-fixture, and governance :197 (the delete-with-dispositions test; the
 // "operator-workspaces-members" name quoted above belongs to the members test at :253 —
 // see governance's header for the honest note); test/webhook-routes.test.mjs

@@ -1,14 +1,14 @@
 /* KNOWN FLAKE (R-16: document-not-chase) — sibling sighting of the
    v3.3-era scheduler/load contention family whose record lives in the
    test/backup-routes.test.mjs header comment: the delete-with-dispositions
-   test below (:197, "delete with full dispositions → 200 …") failed under
+   test below (:202, "delete with full dispositions → 200 …") failed under
    FULL-SUITE load during 111 verification and is isolated-green on rerun
    (the "operator-workspaces-members" name originally recorded here belongs
-   to the members test at :253, not :242-inside-:197 — honest note per
+   to the members test at :258, not :247-inside-:202 — honest note per
    121-03; evidence: .planning/phases/111-VERIFICATION.md, Note 1 — the note
    initially misattributed this sighting to webhook-routes; corrected per
    R-21 in v3.10). Family record: backup-routes :534 +
-   locale-registry-fixture :161 + this file's :197 delete test. Full-suite
+   locale-registry-fixture :165 + this file's :202 delete test. Full-suite
    sightings are not regressions; runner serialization is parked as future
    housekeeping. VERDICT (121-03, PARK-01): chemin déterministe: non —
    absence documentée (governance delete runs db.tx at server.js:12136,

@@ -1,7 +1,7 @@
 // KNOWN FLAKE (R-16: document-not-chase) — sibling sighting of the v3.3-era
 // scheduler/load contention family whose record lives in the
 // test/backup-routes.test.mjs header comment: the i18n scan gate test here
-// (:161, "the i18n scan gate reports zero findings across the fixture
+// (:165, "the i18n scan gate reports zero findings across the fixture
 // lifecycle") failed under FULL-SUITE load only during phase 110
 // verification, and an isolated rerun was 5/5 green (evidence:
 // .planning/phases/110-docs-test-housekeeping/110-VERIFICATION.md). This

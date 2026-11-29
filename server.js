@@ -4144,7 +4144,54 @@ export async function runBackupSchedulerPass({ now: at } = {}) {
         );
       }
     } catch (err) {
-      logWarn(`backup scheduler: task ${task.id}: ${err?.message || err}`);
+      /* D-06 never-silent, THROW-path half (Phase 119, SF-01/SF-02, R-27/R-26).
+         The two refused-fire branches above cover the paths that RETURN; a fire
+         that THROWS used to leave no row of any kind, so history lied by
+         omission (the F1-sweep transient: rows=0 at ~9% under load).
+
+         UPDATE first, INSERT only if there was nothing to update: a throw that
+         escaped the writer seam AFTER the start emit leaves a stale `running`
+         row for this task, and marking it `failed` keeps the one-row-per-fire
+         invariant. The observed rows=0 window is the other half — the throw
+         preceded the start emit — where the fresh row is the only honest
+         record. Nothing is written for size/sha/duration/filename: nothing was
+         produced (D-V4 row truth).
+
+         The record step carries its own try/catch: history-write trouble must
+         never starve the remaining due tasks in this tick (T-87-04), so it
+         degrades to the logWarn it used to be. */
+      const msg = String(err?.message || err).slice(0, 500);
+      let failedRunId = null;
+      try {
+        const stale = await db.get(
+          "select id from backup_runs where task_id = ? and status = 'running' order by started_at desc limit 1",
+          [task.id],
+        );
+        if (stale) {
+          await db.run("update backup_runs set status = 'failed', error = ?, finished_at = ? where id = ?", [msg, nowMs, stale.id]);
+          failedRunId = stale.id;
+        } else {
+          failedRunId = uid();
+          await db.run(
+            'insert into backup_runs (id, task_id, scope, trigger, status, error, started_at, created_at) values (?,?,?,?,?,?,?,?)',
+            [failedRunId, task.id, task.scope, 'scheduled', 'failed', msg, nowMs, nowMs],
+          );
+        }
+      } catch (recErr) {
+        logWarn(`backup scheduler: task ${task.id}: failed-row record skipped: ${recErr?.message || recErr}`);
+      }
+      /* R-26: the operator hears about a throwing fire exactly like any other
+         backup failure — the 87-03 seam transition guard (compare-and-update on
+         backup_tasks.last_notified_state, D-15/D-16) keeps a flapping task to
+         ONE email, and this call is itself guarded so an email-side failure can
+         never mask the row write above. runId is the row we just wrote, so the
+         POL-02 dedup key (backup-alert:<runId>:<recipient>) is per-fire honest. */
+      try {
+        await handleBackupTaskOutcome(task.id, failedRunId || uid(), 'failed', msg);
+      } catch (notifyErr) {
+        logWarn(`backup scheduler: task ${task.id}: failure notification skipped: ${notifyErr?.message || notifyErr}`);
+      }
+      logWarn(`backup scheduler: task ${task.id}: ${msg}`);
     }
   }
   return due.length;

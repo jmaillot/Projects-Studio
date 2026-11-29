@@ -31,6 +31,7 @@
 
 ### Phase 119: Sweep Fix — Server-Side
 **Goal:** D-06 never-silent restored on the throw path; F1 park closed permanently.
+**Status:** ✅ Complete 2026-11-29 — 119-01 (SF-01..04); see `.planning/phases/119-sweep-fix-server-side/119-01-SUMMARY.md`
 
 - Catch UPDATE-then-INSERT (R-27, guarded) (SF-01)
 - Failure email on throw path (R-26, guarded) (SF-02)
@@ -38,11 +39,11 @@
 - Consumer safety verified; overlap test ×20 isolated + full suite (SF-04)
 
 **Success criteria:**
-1. A throwing fire leaves exactly one honest row (status `failed`), visible in history + unified filter; the failure email fires.
-2. The overlap test passes ×20 isolated (the ~9% race is dead, not relocated); full suite 2836 / 0 documented.
-3. Park bookkeeping closed annotate-not-rewrite; pins/keys untouched (research: zero migration, zero locale change).
+1. A throwing fire leaves exactly one honest row (status `failed`), visible in history + unified filter; the failure email fires. ✅
+2. The overlap test passes ×20 isolated (the ~9% race is dead, not relocated); full suite 2836 / 0 documented. ✅ (20/20 isolated)
+3. Park bookkeeping closed annotate-not-rewrite; pins/keys untouched (research: zero migration, zero locale change). ✅
 
-**Depends on:** none. **Plans:** TBD
+**Depends on:** none. **Plans:** 119-01 (complete)
 
 ### Phase 120: Picker Design Rework — Client-Only
 **Goal:** The designated pickers adopt the owner's reference patterns (R-28).

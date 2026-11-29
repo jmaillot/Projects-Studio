@@ -17,10 +17,10 @@
 
 ### Phase 119: Sweep fix — server-side (the carried backlog item)
 
-- [ ] **SF-01**: catch block UPDATE-then-INSERT per R-27 — mark stale running row `failed`, record the honest failure row; record step guarded (T-87-04).
-- [ ] **SF-02**: throw-path fires invoke handleBackupTaskOutcome per R-26 (failure email), guarded.
-- [ ] **SF-03**: test re-enablement — backup-scheduler.test.mjs:198 `skipped_overlap` widened to `failed|skipped_overlap` (research: otherwise the ~9% race relocates one line down); park bookkeeping updated (WINDOWS.md:206, PROJECT.md:23 — annotate-not-rewrite; F1 park closed).
-- [ ] **SF-04**: consumer safety verified — history card, unified filter, retention/prune/GFS/checksum, boot sweep (research table); overlap test ×20 isolated + full suite as verify.
+- [x] **SF-01**: catch block UPDATE-then-INSERT per R-27 — mark stale running row `failed`, record the honest failure row; record step guarded (T-87-04). **Done:** `runBackupSchedulerPass` catch selects the task's `running` row → UPDATE to `failed` (+error, finished_at), else INSERT the 8-param `failed` row; the record step has its own try/catch → logWarn.
+- [x] **SF-02**: throw-path fires invoke handleBackupTaskOutcome per R-26 (failure email), guarded. **Done:** `handleBackupTaskOutcome(task.id, failedRunId || uid(), 'failed', msg)` in its own try/catch; the transition guard keeps consecutive failures to one email, the POL-02 dedup key uses the row we just wrote.
+- [x] **SF-03**: test re-enablement — backup-scheduler.test.mjs:198 `skipped_overlap` widened to `failed|skipped_overlap` (research: otherwise the ~9% race relocates one line down); park bookkeeping updated (WINDOWS.md:206, PROJECT.md:23 — annotate-not-rewrite; F1 park closed). **Done:** `:197`/`:199` byte-identical; a `failed` row must carry its `error`; WINDOWS/PROJECT/118-VERIFICATION/118-01-SUMMARY annotated (originals kept).
+- [x] **SF-04**: consumer safety verified — history card, unified filter, retention/prune/GFS/checksum, boot sweep (research table); overlap test ×20 isolated + full suite as verify. **Done:** every consumer re-read (succeeded/deleted-only reads); overlap test ×20 isolated → 20/20 green; eslint clean; i18n:scan 0; build ok; full suite in the commit body.
 
 ### Phase 120: Picker design rework — client-only (research at phase time)
 

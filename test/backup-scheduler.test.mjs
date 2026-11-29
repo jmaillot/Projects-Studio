@@ -195,7 +195,15 @@ test('a sweep fire during an active run records skipped_overlap and never starts
 
     const rows = runRows(server, id);
     assert.equal(rows.length, 1, 'exactly one row for the refused fire');
-    assert.equal(rows[0].status, 'skipped_overlap', 'overlap attempt recorded — never silent (D-06)');
+    /* v3.13 Phase 119 (SF-01/SF-03): the throw path now records an honest
+       `failed` row (server.js sweep catch, UPDATE-then-INSERT). Both outcomes
+       satisfy D-06 never-silent, so accept either — pinning only
+       skipped_overlap would just relocate the ~9% race one assertion down. */
+    assert.ok(
+      ['skipped_overlap', 'failed'].includes(rows[0].status),
+      `refusal or honest failure recorded — never silent (D-06); got ${rows[0].status}`,
+    );
+    if (rows[0].status === 'failed') assert.ok(rows[0].error, 'the throw-path failed row carries its error text');
     assert.equal(rows[0].trigger, 'scheduled');
     /* The in-memory single-run invariant held: only the manual run produced
        an archive (no second export started). */

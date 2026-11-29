@@ -3,15 +3,15 @@ gsd_state_version: "1.0"
 milestone: v3.13
 milestone_name: Sweep Fix & Picker Design
 status: initialized
-stopped_at: Completed 120-01-PLAN.md — picker design rework (PK-01..03; boxed-selection rows on the team + assignee pickers)
-last_updated: "2026-11-29T10:20:00.000Z"
-state_head: e8117e1c
+stopped_at: Completed 119-01-PLAN.md — sweep throw-path fix (SF-01..04; honest failed row + guarded failure email; F1 park closed)
+last_updated: "2026-11-29T12:10:00.000Z"
+state_head: e285e9f4
 progress:
   total_phases: 2
-  completed_phases: 1
-  total_plans: 1
-  completed_plans: 1
-  percent: 50
+  completed_phases: 2
+  total_plans: 2
+  completed_plans: 2
+  percent: 100
 ---
 
 # Project State: Projects Studio — v3.13
@@ -26,20 +26,22 @@ progress:
 
 ## Current Position
 
-- **Phase:** 120 — 120-01 complete (1/1 plans; Phase 119 not started)
-- **Status:** Phase 120 done — the team + assignee pickers adopt the captured boxed-selection pattern; Phase 119 (server-side sweep fix) is next
-- **Progress:** ▰▰▱▱▱ 120-01
+- **Phase:** 119 + 120 complete (2/2 plans) — milestone v3.13 ready to ship
+- **Status:** Both phases done — the sweep throw path records an honest `failed` row and fires the failure email (F1 park closed); the pickers ride the captured boxed-selection pattern
+- **Progress:** ▰▰▰▰▰ 119-01 · 120-01
 
 ## Performance Metrics
 
 | Phase | Plans | Tasks | Duration | Started | Completed |
 |-------|-------|-------|----------|---------|-----------|
 | 120 | 1 | 5 | 1h | 2026-11-29T09:20Z | 2026-11-29T10:20Z |
+| 119 | 1 | 4 | 40m | 2026-11-29T11:20Z | 2026-11-29T12:00Z |
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 120 P01 | 1h | 5 tasks | 7 files |
+| Phase 119 P01 | 40m | 4 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -53,7 +55,7 @@ progress:
 
 ### Todos
 
-- **Phase 119 (SF-01..04)** — the carried server-side backup-sweep failed-row item: catch-block UPDATE-then-INSERT, throw-path failure email, `backup-scheduler.test.mjs:198` widening, consumer safety. Not started.
+- (none) — v3.13 complete (119 + 120). Milestone close/archive is the owner's call.
 
 ### Blockers
 
@@ -61,16 +63,19 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T10:20:00.000Z
-**Stopped at:** Completed 120-01-PLAN.md — team + assignee pickers on the captured boxed-selection pattern
-**Resume file:** `.planning/phases/120-picker-design-rework/120-01-SUMMARY.md`
+**Last session:** 2026-11-29T12:10:00.000Z
+**Stopped at:** Completed 119-01-PLAN.md — the sweep throw path now records an honest `failed` row and fires the failure email
+**Resume file:** `.planning/phases/119-sweep-fix-server-side/119-01-SUMMARY.md`
 
-- **Last action:** the focus-loss fix in `src/shell/render.js` (id-less `data-in` text fields now survive the re-render) + the picker rework; both verified in browse on the real app.
-- **Next:** `/gsd-plan-phase 119` — the carried server-side sweep failed-row item (SF-01..04).
-- **Known transients (both isolated-green, pre-existing):** `test/restore-overwrite.test.mjs` restore-lock family and `test/backup-scheduler.test.mjs:197` — the latter IS the SF-03 item Phase 119 fixes.
+- **Last action:** the sweep catch fix in `server.js` (UPDATE-then-INSERT + guarded `handleBackupTaskOutcome`) and the `:198` assertion widening; the D-06 overlap test ran 20/20 isolated.
+- **Next:** `/gsd-complete-milestone` for v3.13, or a new milestone — the roadmap has no queued phase.
+- **Known transients (isolated-green, pre-existing):** `test/restore-overwrite.test.mjs` restore-lock family; `test/backup-scheduler.test.mjs:197` is **fixed** (Phase 119) and no longer a transient; `oidc-sso` port collision and `locale-registry-fixture` remain runner-serialization parks (R-16).
 
 ## Decisions
 
+- [Phase 119]: the sweep catch SELECTs the task's `running` row before deciding UPDATE vs INSERT — `task_id = ?` is what keeps a concurrent MANUAL run (task_id NULL) safe from being marked failed by a scheduled fire's throw.
+- [Phase 119]: the throw-path email reuses `handleBackupTaskOutcome` unchanged — its compare-and-update on `last_notified_state` is the anti-mail-storm guard, so a throw that escaped AFTER the seam's own `fail` event stays silent here.
+- [Phase 119]: both the record step and the notify step keep their own try/catch → logWarn (T-87-04): history or mail trouble must never starve the remaining due tasks in the tick.
 - [Phase 120]: `.selbox` is a decorative `aria-hidden` span, not an `<input>` — the picker rows are `<button role="option"|"checkbox">` (the click delegation and the team picker's `aria-activedescendant` contract need them), so a nested input would be invalid and unreachable.
 - [Phase 120]: `.pk` is a standalone row primitive, NOT `.opt` + a modifier — the auth card's `.opt span` / `.opt.on .i` would repaint the box and its check, and the governance rows are `<div>`s that must not inherit card chrome.
 - [Phase 120]: one search path per governance tab — the Grant button opens the shared dialog, which seeds its role from the active operator tab; `super_admin` is a client-side mode tag on the same dialog, never a server role.

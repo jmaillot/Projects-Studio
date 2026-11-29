@@ -19,6 +19,7 @@ advisory:
     category: architectural
     reason: "The parked D-06 rows=0 failure is not test noise alone: the server contract 'never silent' (D-06) is violated on the throw path — a scheduled fire that throws records NO history row of any kind. Test-side park is correct under the zero-server-diff constraint, but the underlying robustness gap deserves a FUTURE backlog item."
     evidence_status: "reproduced independently (verifier run 4/20: rows=0 at :197; mechanism read directly at server.js:4141-4148)"
+    resolution: "CLOSED 2026-11-29 by Phase 119 (119-01, SF-01..04): the sweep catch now marks the stale running row failed / inserts an honest failed row (UPDATE-then-INSERT, guarded per T-87-04) and fires the 87-03 failure email (guarded); backup-scheduler.test.mjs:198 widened to failed|skipped_overlap; overlap test ×20 isolated green. Historical record annotated, not rewritten."
 ---
 
 # Phase 118: Test Stability & Polish — Verification Report

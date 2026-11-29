@@ -65,7 +65,7 @@ The research's honesty clause (§2) asked for the post-fix sighting's exact asse
 - **A/B:** original code (HEAD~ of adafede9) run 20× isolated → **5 failures**; new code → same failure rate class (~3/34 + 1 full-suite). The transient is **pre-existing and independent of the wait mechanism**.
 - **Failing assertion:** `assert.equal(rows.length, 1, 'exactly one row for the refused fire')` — **0 !== 1**, never the active-stage wait (`assert.ok(active...)` did not fail in any post-fix run).
 - **Mechanism:** the scheduled fire's `runExport` throws inside the sweep's per-task try/catch (server.js:4146-4148 `logWarn` swallow) → no row of any kind → rows=0. Consistent with the F3/EPIPE-class stream-teardown family (research M-B), manifesting on the sweep side.
-- **Disposition:** PARK into F3's record, per research option (d) and the milestone's honesty requirement. Unfixable test-only (the fix would be server-side error handling; zero server.js diff is a standing constraint). R-25 forbids weakening the assertion.
+- **Disposition:** PARK into F3's record, per research option (d) and the milestone's honesty requirement. Unfixable test-only (the fix would be server-side error handling; zero server.js diff is a standing constraint). R-25 forbids weakening the assertion. **[v3.13 Phase 119 — CLOSED 2026-11-29:** the server-side fix shipped (UPDATE-then-INSERT failed row + guarded failure email); `:198` widened to `failed|skipped_overlap`; overlap test ×20 isolated green. This park record is annotated, never rewritten.]
 - **Next sighting protocol:** any future D-06 failure should record the exact assertion; `stage=` timeout errors (TS-01's new diagnostics) continue to distinguish wait exhaustion from this park.
 
 ## Deviations from Plan

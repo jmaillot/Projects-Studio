@@ -28,7 +28,7 @@ archive presence stat** (stat-only, three-state badge). Test baseline: 2836 test
 **Shipped:**
 - **TS-01** — backup-scheduler D-06 wait is now a 60s wall-clock deadline with stage-in-error diagnostics (assertions byte-identical, diff-gated)
 - **TS-02** — push-server PUSH-04 log capture behind a bounded 5s poll (assert.match untouched, helper zero-diff) — push-server ×5 all green
-- **F1 park-with-evidence** — the executor's A/B test + the verifier's independent 20-run reproduction proved the residual failure is the sweep-side swallowed runExport throw (server.js:4141-4148, rows=0), pre-existing and wait-independent; the historically-unrecorded failing assertion is now recorded; the next milestone carries the server-side fix backlog item (failed row on the throw path restores D-06 never-silent)
+- **F1 park-with-evidence** — the executor's A/B test + the verifier's independent 20-run reproduction proved the residual failure is the sweep-side swallowed runExport throw (server.js:4141-4148, rows=0), pre-existing and wait-independent; the historically-unrecorded failing assertion is now recorded; the next milestone carries the server-side fix backlog item (failed row on the throw path restores D-06 never-silent) [v3.13 Phase 119: **shipped** — UPDATE-then-INSERT failed row + guarded failure email; overlap test ×20 isolated green; park closed]
 - **Polish** — 117 plan/SUMMARY typo annotations (annotate-not-rewrite), STATE.md header to v3.12 posture (v3.9 residue 0), PROJECT.md:7 deduped to one bracket; parks re-confirmed zero-diff
 
 **Decisions:** R-24 one phase · R-25 assertions-unchanged enforced by diff gates. Pins NET-ZERO (635/94/64/86). Zero server/API diff.

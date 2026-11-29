@@ -203,4 +203,4 @@ last_updated: 2026-11-23T14:43:40.279Z
 ]
 ````
 
-| deviation | 118 | test/backup-scheduler.test.mjs | 197 | F1-sweep park: D-06 rows=0 transient is a sweep-side swallowed runExport throw (server.js:4147), pre-existing (5/20 A/B on original code); parked into EPIPE-class record |
+| deviation | 118 | test/backup-scheduler.test.mjs | 197 | F1-sweep park: D-06 rows=0 transient is a sweep-side swallowed runExport throw (server.js:4147), pre-existing (5/20 A/B on original code); parked into EPIPE-class record — **CLOSED 2026-11-29 by 119-01 (SF-01/SF-02/SF-03):** the sweep catch now records the honest `failed` row (UPDATE-then-INSERT, guarded) and fires the 87-03 failure email; `:198` widened to `failed|skipped_overlap`; overlap test ×20 isolated green. Park record closed, not rewritten. |

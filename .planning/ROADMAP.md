@@ -119,7 +119,14 @@ Plans:
   4. Pins are unmoved at `data-a 634 / data-v 95 / data-r 64`; the `verbs` pin's `86 → 85` delta is reconciled to a named `file:line` in the phase summary **before** any pin edit, and no pin was edited to make a gate pass
   5. `git diff -w --stat` is empty for each of the four commits — no identifier, string literal or assertion value changed — and after the `e2e/` zone commit `npm run e2e` still executes all 155 tests with **exactly** the 6 pre-existing failures recorded in Phase 122 (no new failure, no abort): the reformat contributes zero e2e regressions, measured rather than assumed
 
-**Plans**: TBD
+**Plans**: 5 plans (sequential — one commit-group per plan, waves 1–5)
+
+Plans:
+- [ ] 123-01-PLAN.md — Pre-zone verbs-regex fix (fix(123-00)) + D-123-3 scratch proof + 2832/0 baseline (FMT-08)
+- [ ] 123-02-PLAN.md — src zone: rows 2–8 repairs ahead (fix(123-01-a)) + pure-whitespace reformat style(123-01) + gates (FMT-01, FMT-08)
+- [ ] 123-03-PLAN.md — e2e zone: style(123-02) + gates + the one e2e run vs 122-E2E-BASELINE (FMT-02)
+- [ ] 123-04-PLAN.md — server.js alone: rows 9–10 repairs ahead (fix(123-03-a)) + solo style(123-03) + gates (FMT-03)
+- [ ] 123-05-PLAN.md — rest zone: row-11 repair ahead (fix(123-04-a)) + style(123-04) + criteria 1/3/5 proofs + annotations (FMT-04, FMT-08)
 
 ---
 

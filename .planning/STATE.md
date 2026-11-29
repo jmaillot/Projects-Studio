@@ -4,16 +4,16 @@ milestone: v3.14
 milestone_name: Backlog Debt Clearance
 current_phase: 122
 current_phase_name: Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair
-status: planning
-stopped_at: Phase 122 context gathered
-last_updated: "2026-11-29T14:38:12.161Z"
+status: executing
+stopped_at: Phase 122 planned (3 plans, 3 waves, checker PASS)
+last_updated: "2026-11-29T15:17:32.539Z"
 last_activity: 2026-11-29
-last_activity_desc: Phase 121 complete, transitioned to Phase 122
-state_head: 63e91009f0697792a380f7c3d8a3b5da2102979e
+last_activity_desc: Phase 122 execution started
+state_head: c1f2085dc4bb8eca980d31221fc11583dc647f01
 progress:
   total_phases: 5
   completed_phases: 1
-  total_plans: 3
+  total_plans: 6
   completed_plans: 3
 ---
 
@@ -31,10 +31,10 @@ See: `.planning/PROJECT.md` (updated 2026-11-29)
 
 ## Current Position
 
-Phase: 122 — Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-11-29 — Phase 121 complete, transitioned to Phase 122
+Phase: 122 (Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair) — EXECUTING
+Plan: 1 of 3 complete — 122-01 done, 122-02 next
+Status: Executing Phase 122
+Last activity: 2026-11-29 — 122-01 executed (carve-outs + gen-timezones marker-splice, CAR-03 gate green)
 
 Progress: [██░░░░░░░░] 20%
 
@@ -51,6 +51,7 @@ Progress: [██░░░░░░░░] 20%
 |------|----------|-------|-------|
 | Phase 120 P01 | 1h | 5 tasks | 7 files |
 | Phase 119 P01 | 40m | 4 tasks | 10 files |
+| Phase 122 P01 | 15m | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -78,6 +79,9 @@ Progress: [██░░░░░░░░] 20%
   `e285e9f4` (v3.13 phase 120-01) and the spec was not updated, so Playwright aborts at import
   and **0 of 155 tests run** at `HEAD`. Repaired in Phase 122 (E2E-01..03), before the `e2e/`
   zone needs verifying. The 6 pre-existing e2e failures are carried debt, not this milestone's.
+- **CAR-03 resolved by marker-splice (user-approved at 122-01 checkpoint).** `gen-timezones.mjs`
+  splices back the 87-04 hand head/tail via a marker comment in `src/lib/timezones.js` — the one
+  sanctioned byte change to that generated artifact.
 - **The bump target is `3.13.0`, never `3.14.0`.** The debt is a missing release record; `3.14.0`
   would erase the release that actually shipped. Tag `v3.13` is annotated, not re-pointed.
 - **Standing gates:** zero new npm dependencies; `.prettierrc.json` byte-identical to `b4774cb1`;
@@ -95,12 +99,12 @@ Progress: [██░░░░░░░░] 20%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T14:38:12.121Z
-**Stopped at:** Phase 122 context gathered
-**Resume file:** .planning/phases/122-reformat-pre-flight-carve-outs-scanner-e2e-gate-repair/122-CONTEXT.md
+**Last session:** 2026-11-29T14:59:02.484Z
+**Stopped at:** Phase 122 executing — plan 122-01 complete (CAR-01..04 green, CAR-03 fixed via user-approved marker-splice)
+**Resume file:** .planning/phases/122-reformat-pre-flight-carve-outs-scanner-e2e-gate-repair/122-02-PLAN.md
 
-- **Last action:** roadmap creation for v3.14 Backlog Debt Clearance (phases 121–125).
-- **Next:** `/gsd-plan-phase 121` — release identity, archive hygiene, and park classification.
+- **Last action:** 122-01 executed — four measured .prettierignore carve-outs (06197d1e) + gen-timezones marker-splice preserving the 87-04 hand tail (d48b768a).
+- **Next:** `/gsd-execute-phase 122` continues with 122-02 (scanner repair SCN-01..03).
 - **Known transients (isolated-green, pre-existing):** `test/restore-overwrite.test.mjs`
   restore-lock family; `oidc-sso` port collision. The R-16 parks
   (`backup-routes`, `governance`, `locale-registry-fixture`) are this milestone's Phase 125 scope.

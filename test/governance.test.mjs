@@ -14,6 +14,13 @@
    absence documentée (governance delete runs db.tx at server.js:12136,
    rollback discipline pinned at db-adapter.mjs:636-671 — failures surface
    as non-200) — disposition: fermeture documentée en 125. */
+/* CLOSED (125, PARK-02/03/04): test keyed on its NAME — "delete with full
+   dispositions → 200 …" (currently at :211, member_released assertion at
+   :269-270; :202/:247 were pre-reformat hints; the members test quoted by
+   name sits at :282). Cause re-verified on the shipped tree: operator delete
+   server.js:9218-9219, purge+audit rows in ONE db.tx :9284-9336, rollback
+   pinned at db-adapter.mjs:646-658 (sqliteTx) / :667-686 (pgTx). Evidence
+   tier: <see WINDOWS.md>. */
 /* Governance suite (Phase 79, WSG-07/WSG-08). Proves the operator-gated
    /api/auth/operator/workspaces route family, the workspaces.archived soft
    flag (schema + migration + requireWorkspace entry funnel), the empty-only

@@ -68,7 +68,7 @@ test('the /api/backup/scopes handler keeps its separate-query guard comment and 
 
 test('the Run-now workspace picker renders from S.ui.backupScopes (D-11) with the loaded-workspace fallback only', () => {
   const p = backupSrc();
-  assert.match(p, /runNowScopes = Array\.isArray\(S\.ui\.backupScopes\) && S\.ui\.backupScopes\.length/);
+  assert.match(p, /runNowScopes\s*=\s*Array\.isArray\(\s*S\.ui\.backupScopes\)\s*&&\s*S\.ui\.backupScopes\.length/);
   assert.match(p, /data-in="backupScopeId"/, 'the staged-state input contract holds');
   assert.match(p, /refreshBackupScopes\(\)/, 'the page kicks the once-per-session scopes fill');
   /* No api.workspace option markup inside runNowCard — the loaded workspace

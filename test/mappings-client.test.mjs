@@ -212,7 +212,7 @@ test('A.mapEditAsk/Save/Cancel stage the draft and PATCH all four fields (never 
   const save = a.match(/A\.mapEditSave = async \(\) => \{[\s\S]*?\n\};/);
   const cancel = a.match(/A\.mapEditCancel = \(\) => \{[\s\S]*?\n\};/);
   assert.ok(ask && save && cancel, 'the edit trio is missing');
-  assert.match(ask[0], /S\.ui\.mapEdit = \{ id: row\.id/, 'the ask handler does not stage the draft');
+  assert.match(ask[0], /S\.ui\.mapEdit = \{\s*id: row\.id/, 'the ask handler does not stage the draft');
   assert.match(ask[0], /openModal\(\{ type: 'custom', cls: 'sm', render: \(\) => m\.mapEditBody/, 'the modal host idiom is missing');
   assert.match(save[0], /\(d\.label \|\| ''\)\.trim\(\)/, 'the label pre-check is missing');
   assert.match(save[0], /api\.groupMappingUpdate\(d\.id, \{ workspaceId: d\.wsId \|\| '', teamId: d\.teamId \|\| null, role: d\.role \|\| 'member', label \}\)/, 'the PATCH body must carry ALL FOUR fields');

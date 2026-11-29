@@ -407,7 +407,7 @@ test('90-03 → UAT round-5: the missing-blob state is a run-level WARNING (ambe
   );
   assert.match(
     runRowBody,
-    /warn \? ` <span class="badge amber" title="\$\{esc\(t\('page\.backup\.missingBlobWarn', \{ n: Number\(run\.missing_blob_count\) \}\)\)\}">\$\{t\('page\.backup\.statusWarning'\)\}<\/span>` : ''/,
+    /warn\s*\?\s*` <span class="badge amber" title="\$\{esc\(t\('page\.backup\.missingBlobWarn', \{ n: Number\(run\.missing_blob_count\) \}\)\)\}">\$\{t\('page\.backup\.statusWarning'\)\}<\/span>`\s*:\s*''/,
     'the amber Warning badge carries the missingBlobWarn detail in its tooltip',
   );
 });

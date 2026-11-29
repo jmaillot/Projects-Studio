@@ -525,14 +525,15 @@ test('main.js wires the banner through the [73-01] lazy-import block only', () =
      the boot line keeps its .then shape and now carries the surfacing catch
      (static prefix only; deliberate exception to the house convention). */
   assert.ok(
-    main.includes('bannerMod().then(m => m.checkIos()).catch(bannerChunkFailed)'),
+    /bannerMod\(\)\s*\.then\(\s*m\s*=>\s*m\.checkIos\(\)\s*\)\s*\.catch\(\s*bannerChunkFailed\s*\)/.test(main),
     'the boot-time call keeps the bannerMod().then(m => m.checkIos()) shape with the 73-IN-03 surfacing catch (D-06 runtime reachability)',
   );
   assert.ok(
     main.includes("console.warn('install banner chunk failed', err)"),
     'the surfacing catch uses the static-prefix warn shape (ASVS V5: no raw interpolation)',
   );
-  const bannerBlock = main.slice(main.indexOf('const bannerMod'), main.indexOf('bannerMod().then(m => m.checkIos()).catch(bannerChunkFailed)'));
+  const bootChain = main.search(/bannerMod\(\)\s*\.then\(\s*m\s*=>\s*m\.checkIos\(\)\s*\)\s*\.catch\(\s*bannerChunkFailed\s*\)/);
+  const bannerBlock = main.slice(main.indexOf('const bannerMod'), bootChain);
   const silentCatches = bannerBlock.match(/\.catch\(\(\) => \{\}\)/g) || [];
   assert.equal(silentCatches.length, 0, 'no silent .catch(() => {}) remains on the bannerMod chains (73-IN-03)');
   assert.ok(!main.includes('pwa.install'), 'no banner strings in the entry (D-09)');

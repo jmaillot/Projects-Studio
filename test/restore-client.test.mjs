@@ -593,7 +593,14 @@ test('95-05: the project overwrite wraps the POST in confirmDlg with the CURRENT
 
 test('95-05: the overwrite payload carries targetId + targetProjectId + confirmName; success resets the armed project', () => {
   const proj = actionsSrc.slice(actionsSrc.indexOf('A.restoreOverwrite ='), actionsSrc.indexOf('const scopeId = S.ui.restorePreviewData?.data?.scope?.id;'));
-  assert.ok(proj.includes('api.restoreOverwrite({ runId, targetId: wsId, targetProjectId: projId, confirmName: targetProject.name, source: restoreArmedSource(runId) })'), 'the POST mirrors the 95-04 route contract (105-01: + armed source, omitted when default)');
+  /* 123 row 5 (123-RESEARCH): the POST call wraps under the reformat — match
+     the same call shape whitespace-tolerantly instead of as a literal; the
+     boundary below measured reflow-stable (55 chars, never wraps). */
+  assert.match(
+    proj,
+    /api\.restoreOverwrite\(\{\s*runId,\s*targetId:\s*wsId,\s*targetProjectId:\s*projId,\s*confirmName:\s*targetProject\.name,\s*source:\s*restoreArmedSource\(runId\),?\s*\}\)/,
+    'the POST mirrors the 95-04 route contract (105-01: + armed source, omitted when default)',
+  );
   assert.ok(proj.includes('S.ui.restoreTargetProject = null'), 'the accepted overwrite resets the armed project');
   assert.ok(proj.includes("'restoreTargetMissing'"), 'a trigger attempt without a target refuses client-side with the keyed message');
 });

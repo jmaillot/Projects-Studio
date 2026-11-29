@@ -175,7 +175,11 @@ test('the dialog confirm in admin mode rides the UNCHANGED A.operatorPromote rec
 /* (6) the roster-empty state is keyed and carries the grant CTA */
 test('the roster-empty guard is keyed and carries the grant CTA (D-90-6/D-34)', () => {
   const r = rosterView();
-  assert.match(r, /empty\('users', t\('page\.governance\.superRosterEmptyTitle'\), t\('page\.governance\.superRosterEmptyBody'\), `/, 'the roster-empty guard is missing/unkeyed');
+  assert.match(
+    r,
+    /empty\(\s*'users',\s*t\('page\.governance\.superRosterEmptyTitle'\),\s*t\('page\.governance\.superRosterEmptyBody'\),\s*`/,
+    'the roster-empty guard is missing/unkeyed',
+  );
   assert.match(r, /justify-content:center;margin-top:10px">\$\{grantBtn\}</, 'the empty state does not offer the grant CTA');
 });
 

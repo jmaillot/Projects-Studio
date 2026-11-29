@@ -211,10 +211,15 @@ const SERVER_FORMATS = () => {
 
 test('the modal format list is xlsx, mspdi, csv on the server build and csv only on the static build', () => {
   const modal = read('src/overlays/modals.js').split('export function exportModal')[1];
-  const formatsLine = modal.split('\n').find(l => l.includes('const FORMATS'));
-  assert.ok(formatsLine, 'the format list is built per mode');
-  const serverList = formatsLine.split('?')[1].split(':')[0];
-  const staticList = formatsLine.split(':')[1];
+  /* 123 row 7 (123-RESEARCH): the FORMATS ternary wraps under the reformat —
+     bounded-slice the `const FORMATS` … `;` window (same-file SERVER_FORMATS
+     idiom) and parse the ternary against the slice, no single-line assumption. */
+  const formatsStart = modal.indexOf('const FORMATS');
+  const formatsEnd = modal.indexOf(';', formatsStart);
+  assert.ok(formatsStart !== -1 && formatsEnd > formatsStart, 'the format list is built per mode');
+  const formatsSlice = modal.slice(formatsStart, formatsEnd);
+  const serverList = formatsSlice.split('?')[1].split(':')[0];
+  const staticList = formatsSlice.split(':')[1];
   assert.ok(serverList.includes("'xlsx'") && serverList.includes("'mspdi'") && serverList.includes("'csv'"), 'the server build offers all three');
   assert.ok(!staticList.includes("'xlsx'") && !staticList.includes("'mspdi'") && staticList.includes("'csv'"), 'the static build offers CSV only');
   assert.ok(modal.includes("t('export.format.' + id)"), 'each radio reads its catalogue label');

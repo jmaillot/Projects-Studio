@@ -4,18 +4,18 @@ milestone: v3.14
 milestone_name: Backlog Debt Clearance
 current_phase: 123
 current_phase_name: Reformat Zones — src, e2e, server.js, rest
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Completed 123-01-PLAN.md
-last_updated: "2026-11-29T17:48:27.169Z"
+stopped_at: Completed 123-02-PLAN.md
+last_updated: "2026-11-29T18:05:47.123Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 122 complete, transitioned to Phase 123
-state_head: d96a66a75aabf2f21cd8746adc26935b20e27863
+state_head: 68625fe10362b8eaa392916c7757d534abc82d91
 progress:
   total_phases: 5
   completed_phases: 2
   total_plans: 11
-  completed_plans: 7
+  completed_plans: 8
 ---
 
 # Project State: Projects Studio — v3.14
@@ -33,7 +33,7 @@ See: `.planning/PROJECT.md` (updated 2026-11-29)
 ## Current Position
 
 Phase: 123 — Reformat Zones — src, e2e, server.js, rest
-Current Plan: 2
+Current Plan: 4
 Total Plans in Phase: 5
 Status: Ready to execute
 Last activity: 2026-11-29 — 123-01 complete (fix(123-00) pre-zone regex fix + 2832/0 baseline)
@@ -57,6 +57,7 @@ Progress: [████░░░░░░] 40%
 | Phase 122 P02 | 13m | 3 tasks | 4 files |
 | Phase 122 P03 | 34m | 3 tasks | 4 files |
 | Phase 123 P01 | 12m | 3 tasks | 3 files |
+| Phase 123 P02 | ~15 min | 2 tasks | 49 files |
 
 ## Accumulated Context
 
@@ -108,8 +109,8 @@ Progress: [████░░░░░░] 40%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T17:48:27.119Z
-**Stopped at:** Completed 123-01-PLAN.md
+**Last session:** 2026-11-29T18:05:39.986Z
+**Stopped at:** Completed 123-02-PLAN.md
 **Resume file:** None
 
 - **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).
@@ -121,3 +122,5 @@ Progress: [████░░░░░░] 40%
 ## Decisions
 
 - [Phase 123]: D-123-1 applied: verbs pin regex made reflow-tolerant (/call\(\s*'/g), pin value 86 untouched — fix(123-00) commit 167c8f4e
+- [Phase 123]: 123-02: git diff -w empty replaced by prettier round-trip proof (42/42) — unsatisfiable for real reformats
+- [Phase 123]: 123-02: rows 4/5 repairs re-anchored the measured breaks (inner object-literal regex / long POST includes), not the plan-named sites; plan's \n\s*\}; extractor anchor rejected by scratch test

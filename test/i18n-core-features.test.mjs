@@ -163,7 +163,7 @@ test('the HTTP verbs and the API paths are byte-identical', () => {
   assert.ok(src.includes("call('GET', '/api/config')"), 'the config call moved');
   assert.ok(src.includes("call('PUT', `/api/workspaces/${encodeURIComponent(slug)}`"), 'the put call moved');
   assert.ok(src.includes("call('DELETE', `/api/workspaces/${encodeURIComponent(slug)}/members/"), 'the delete call moved');
-  const verbs = [...src.matchAll(/call\('(\w+)'/g)].map(m => m[1]);
+  const verbs = [...src.matchAll(/call\(\s*'(\w+)'/g)].map(m => m[1]);
   assert.ok(
     verbs.every(v => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(v)),
     'a verb changed',

@@ -33,7 +33,7 @@ See: `.planning/PROJECT.md` (updated 2026-11-29)
 ## Current Position
 
 Phase: 123 — Reformat Zones — src, e2e, server.js, rest
-Current Plan: 3
+Current Plan: 2
 Total Plans in Phase: 5
 Status: Ready to execute
 Last activity: 2026-11-29 — 123-01 complete (fix(123-00) pre-zone regex fix + 2832/0 baseline)

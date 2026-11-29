@@ -301,9 +301,11 @@ Proof: `git log --diff-filter=R --name-status -1` → 13 × `R100` (record in ph
 
 ## Open Questions
 
-1. **ARC-03 literal wording vs tool reality** — SC 3/ARC-03 demand `phases clear --confirm` → `{"cleared": 0}`; the tool counts 121's own dir. Recommendation: dry-probe proof mid-phase (A2) — confirm with user at plan review if the SC checker is strict.
-2. **Governance header inconsistency** — recorded line (:242) and quoted test name (test at :253) disagree; locked decision says correct ":242 → inside the test starting :197". The one-line verdict should state both facts; no re-opening needed.
-3. **Has begin-phase for 121 already run?** The lock still says phase 100 today; if the orchestrator's begin-phase runs before the executor, ARC-04's delete target won't exist — handled by the conditional in §6.
+*(All resolved 2026-11-29 during planning. Q1: resolved via the dry-probe interpretation (A2) adopted by Plan 121-02 Task 3 — VALIDATION.md encodes it, `{"cleared": 0}` deferred to post-milestone. Q2: resolved by the Plan 121-03 header verdict stating both the corrected line (:197 test) and the :253 name-mismatch — no re-opening. Q3: resolved by Plan 121-02 Task 3's §6 conditional — live phase-121 claim left alone, stale phase-100 record deleted only if present.)*
+
+1. **ARC-03 literal wording vs tool reality** — SC 3/ARC-03 demand `phases clear --confirm` → `{"cleared": 0}`; the tool counts 121's own dir. Recommendation: dry-probe proof mid-phase (A2) — confirm with user at plan review if the SC checker is strict. **(RESOLVED — Plan 121-02 adoption)**
+2. **Governance header inconsistency** — recorded line (:242) and quoted test name (test at :253) disagree; locked decision says correct ":242 → inside the test starting :197". The one-line verdict should state both facts; no re-opening needed. **(RESOLVED — Plan 121-03 header verdict states both facts)**
+3. **Has begin-phase for 121 already run?** The lock still says phase 100 today; if the orchestrator's begin-phase runs before the executor, ARC-04's delete target won't exist — handled by the conditional in §6. **(RESOLVED — Plan 121-02 §6 conditional)**
 
 ## Environment Availability
 

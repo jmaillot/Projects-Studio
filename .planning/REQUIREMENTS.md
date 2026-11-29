@@ -50,11 +50,11 @@ Five commits, each green on its own, `test/` last.
 - [x] **FMT-02**: the `e2e/` zone reformats; gates green (Playwright run once)
 - [x] **FMT-03**: `server.js` reformats **alone**, in its own commit — never bundled with other files
 - [x] **FMT-04**: the rest remainder (`export/`, `scripts/`, `mailer.js`, `mcp.js`, `groups.js`, `domains.js`, `db-adapter.mjs`, `vite.config.js`, `eslint.config.js`, `webhook-ssrf.js`, `search-terms.mjs`, `integrations/`) reformats; gates green
-- [ ] **FMT-05**: the `test/` zone reformats **last** (167 files) — after every repair it hosts has landed
-- [ ] **FMT-06**: the 19 reformat-caused failures are repaired by re-anchoring each assertion's **matching strategy** (e.g. `split('\n').find(…)` → bounded slice, `(e) =>` → paren-agnostic, padded table regex → whitespace-tolerant); no expected *value* changes and no assertion is skipped or widened to `.*`
-- [ ] **FMT-07**: `npx prettier --check .` exits 0 and `.prettierrc.json` is byte-identical to `b4774cb1`
+- [x] **FMT-05**: the `test/` zone reformats **last** (167 files) — after every repair it hosts has landed *(measured: 168 files; stale-by-1 figure annotated record-don't-rewrite per D-124-5 — evidence: 124-02-null-result-record.txt)*
+- [x] **FMT-06**: the 19 reformat-caused failures are repaired by re-anchoring each assertion's **matching strategy** (e.g. `split('\n').find(…)` → bounded slice, `(e) =>` → paren-agnostic, padded table regex → whitespace-tolerant); no expected *value* changes and no assertion is skipped or widened to `.*` *(measured: 0 reformat-caused failures, zero re-anchors needed — vacuously satisfied; annotated per D-124-1/D-124-5 — evidence: 124-02-d124-6-added-lines-audit.txt)*
+- [x] **FMT-07**: `npx prettier --check .` exits 0 and `.prettierrc.json` is byte-identical to `b4774cb1`
 - [x] **FMT-08**: pins `data-a 634 / data-v 95 / data-r 64` are unmoved and `verbs 86` is reconciled to a named `file:line` before any pin edit
-- [ ] **FMT-09**: `git diff -w` per zone shows whitespace/reflow only; no identifier, string literal or assertion value altered outside the ratified repairs
+- [x] **FMT-09**: `git diff -w` per zone shows whitespace/reflow only; no identifier, string literal or assertion value altered outside the ratified repairs
 
 ### E2E gate restoration (E2E)
 
@@ -122,10 +122,10 @@ Isolated green is the expected null result for a contention flake, not evidence.
 | FMT-03 | 123 | Complete |
 | FMT-04 | 123 | Complete |
 | FMT-08 | 123 | Complete |
-| FMT-05 | 124 | Pending |
-| FMT-06 | 124 | Pending |
-| FMT-07 | 124 | Pending |
-| FMT-09 | 124 | Pending |
+| FMT-05 | 124 | Complete |
+| FMT-06 | 124 | Complete |
+| FMT-07 | 124 | Complete |
+| FMT-09 | 124 | Complete |
 | PARK-01 | 121 | Complete |
 | PARK-02 | 125 | Pending |
 | PARK-03 | 125 | Pending |

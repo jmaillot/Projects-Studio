@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 after Phase 123 (Reformat Zones complete — src 42 / e2e 20 / server.js solo / rest 22 reformatted, one green commit per zone, e2e baseline contract met exactly)*
+*Last updated: 2026-11-29 after Phase 124 (Reformat Zone complete — test/ 168 files reformatted, `prettier --check .` green repo-wide, FMT-09 milestone audit proven)*
 
 ## Current State
 

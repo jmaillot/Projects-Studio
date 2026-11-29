@@ -972,7 +972,11 @@ function displayPosition(tokens, info, index, text) {
   if (call && call.callee === 'mutate' && call.argIndex === 1) return 'ruleToast';
   if (call && call.callee && DISPLAY_HELPERS[call.callee]?.includes(call.argIndex)) return 'ruleHelperArgument';
   if (object && DISPLAY_PROPERTIES.has(object.propName)) return 'ruleDisplayName';
-  if (object && slot.frame?.constName && DISPLAY_TABLE_CONST.test(slot.frame.constName)) return 'ruleDisplayName';
+  /* A dotted-prefix concatenation (`'notif.burst.' + <constName>`) makes the
+     const a composed CATALOGUE KEY holder — its literal values are key
+     fragments, not display names, even when the const name itself looks like
+     a display-table const (DISPLAY_TABLE_CONST). */
+  if (object && slot.frame?.constName && DISPLAY_TABLE_CONST.test(slot.frame.constName) && !feedsDottedKeyConcatenation(tokens, slot.frame.constName)) return 'ruleDisplayName';
   if (object && isDisplayTableObject(tokens, info, index)) return 'ruleDisplayName';
   if (!isDisplayShape(text)) return null;
   if (isDisplayTableElement(tokens, info, index)) return 'ruleDisplayLabel';
@@ -995,6 +999,12 @@ function isDisplayTableObject(tokens, info, index) {
   if (!frame.elements || frame.close < 0) return false;
   const after = tokens[frame.close + 1];
   if (!after || after.type !== 'punc' || after.value !== '[') return false;
+  /* A paren-stripped reflow (prettier) can make a pure CATALOGUE LOOKUP look
+     like a display table: `const tName = { due_reminder: 'dueReminder' }[x]`
+     feeding `'notif.burst.' + tName`. The dotted-prefix concatenation is the
+     evidence that the literal's values are machine key fragments, not
+     display names — a genuine display table has no such concatenation. */
+  if (frame.constName && feedsDottedKeyConcatenation(tokens, frame.constName)) return false;
   let values = 0;
   for (const [gs, ge] of frame.elements) {
     const sep = propertySeparator(tokens, gs, ge);
@@ -1009,6 +1019,25 @@ function isDisplayTableObject(tokens, info, index) {
     }
   }
   return values > 0;
+}
+
+/* The name is concatenated after a dotted key prefix: a string literal like
+   'notif.burst.' (lowercase segments ending in '.') followed by `+ <name>`.
+   The literal's result is a composed CATALOGUE KEY, so values assigned into
+   <name> are key fragments, not display names. Narrow on purpose: the
+   exemption fires ONLY on dotted-prefix concatenation evidence, never on
+   every immediately-indexed literal. */
+function feedsDottedKeyConcatenation(tokens, constName) {
+  const prefix = /^[a-z][a-z0-9.]*\.$/;
+  for (let i = 0; i + 2 < tokens.length; i++) {
+    const str = tokens[i];
+    if (str.type !== 'str' || !prefix.test(str.value.trim())) continue;
+    const plus = tokens[i + 1];
+    if (!plus || plus.type !== 'punc' || plus.value !== '+') continue;
+    const operand = tokens[i + 2];
+    if (operand && operand.type === 'ident' && operand.value === constName) return true;
+  }
+  return false;
 }
 
 /* The default value of a parameter: `const nav = (next = 'Continue') => …`. */

@@ -1,0 +1,20 @@
+=== scratch proof: i18n-scan vs the genuinely prettier-formatted src/pages/inbox.js (ROADMAP criterion 4, D-122-3) ===
+date: 2026-11-29T15:33:30Z
+
+Command sequence (mechanics per 122-RESEARCH Pitfall 5, swap-in-place variant):
+  1. npx prettier src/pages/inbox.js > /tmp/opencode/inbox.formatted.js   # tree untouched
+  2. diff src/pages/inbox.js /tmp/opencode/inbox.formatted.js             # exactly 2 hunks (line 65 paren-strip + line 121 multi-line explode)
+  3. cp /tmp/opencode/inbox.formatted.js src/pages/inbox.js               # swap the reformatted file in place
+  4. node scripts/i18n-scan.mjs                                           # the real scanner against the reformatted tree
+  5. git checkout -- src/pages/inbox.js                                   # restore byte-identical
+  6. git status --short -- src/pages/inbox.js                             # empty = restored
+
+--- hunk 1 (the paren-stripped lookup, line 65): ---
+  <   const tName = ({ due_reminder: 'dueReminder', past_due: 'pastDue' })[first.type] || first.type;
+  >   const tName = { due_reminder: 'dueReminder', past_due: 'pastDue' }[first.type] || first.type;
+
+--- swap in place + scan ---
+scanner exit=0
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead
+--- restored-tree confirmation ---
+git status --short -- src/pages/inbox.js → EMPTY (byte-identical restore confirmed)

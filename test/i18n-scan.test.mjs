@@ -156,6 +156,20 @@ test('the scanner decodes an HTML entity before reporting it', () => {
   assert.ok(!reported.includes('Create account &amp; join'));
 });
 
+test('a paren-stripped lookup whose values feed a dotted-key concatenation is not a display table (prettier reflow shape, SCN-01)', () => {
+  const source = [
+    "const tName = { due_reminder: 'dueReminder', past_due: 'pastDue' }[first.type] || first.type;",
+    "const keyName = 'notif.burst.' + tName;",
+  ].join('\n');
+  const found = scanSource(source, 'src/x.js', { catalogue: {} });
+  assert.deepEqual(found, []); // pre-fix: exactly 2 ruleDisplayName findings (red run in phase notes/)
+});
+
+test('a genuine immediately-indexed display table is still reported (SCN-01 negative control)', () => {
+  const found = scanSource("const g = v.group; const label = { owner: 'Owner', admin: 'Admin' }[g];", 'src/x.js', { catalogue: {} });
+  assert.deepEqual(texts(found), ['Admin', 'Owner']); // every display value of a real table stays reported
+});
+
 test('the scanner reports each one of the REAL_INSTANCES excerpts and nothing else', () => {
   for (const instance of REAL_INSTANCES) {
     const found = scanSource(instance.snippet, instance.file, { catalogue: {} });

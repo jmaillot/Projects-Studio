@@ -1,0 +1,228 @@
+i18n scan — 1 literals, 0 pending, 1 unlisted, 0 stale, 53 unresolved, 0 placeholder-mismatch, 1 dead
+unlisted  ../../../../tmp/i18n-scan-3USLM4/src/x.js:1  ruleProse  A brand new literal nobody extracted
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2586  notif.push.mentioned
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2587  notif.push.assigned
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2588  notif.push.commented
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2589  notif.push.due
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2626  notif.push.testBody
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2751  notif.email.byReminders
+unresolved  src/locales/en.json:1  notif.mention (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.assign (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.assignRemoved (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.comment (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.update (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.projectAtRisk (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.taskDueToday (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.dueReminder (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.pastDue (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.mention (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.assign (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.assignRemoved (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.comment (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.update (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.dueReminder (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.pastDue (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.generic (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.expand (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.collapse (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.reminder.morningOf (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.reminder.pastDue (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.byReminders (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.greeting (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.verb.mention (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.verb.assign (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.verb.comment (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.verb.update (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.verb.reminder (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.subject.reminder (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.body.sentence (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.body.openTask (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.body.button (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.body.footer (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.mentioned (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.assigned (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.commented (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.due (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.test (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.testBody (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.subject (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.subjectWs (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.dueToday (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.overdue (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.footer (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.unsubscribe (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.unsubscribe.verified (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.unsubscribe.neutral (parity: missing from en.json)
+dead  a11y.dismiss
+i18n scan FAILED — 55 violation(s).
+i18n scan — 0 literals, 0 pending, 0 unlisted, 1 stale, 54 unresolved, 1 placeholder-mismatch, 0 dead
+stale     src/x.js  Gone
+unresolved  ../../../../tmp/i18n-scan-lcC2hA/src/x.js:2  nope.missing
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2586  notif.push.mentioned
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2587  notif.push.assigned
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2588  notif.push.commented
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2589  notif.push.due
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2626  notif.push.testBody
+unresolved  /home/jmaillot/Projects/gr8r/server.js:2751  notif.email.byReminders
+unresolved  src/locales/en.json:1  notif.mention (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.assign (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.assignRemoved (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.comment (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.update (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.projectAtRisk (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.taskDueToday (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.dueReminder (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.pastDue (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.mention (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.assign (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.assignRemoved (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.comment (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.update (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.dueReminder (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.pastDue (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.generic (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.expand (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.burst.collapse (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.reminder.morningOf (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.reminder.pastDue (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.byReminders (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.greeting (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.verb.mention (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.verb.assign (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.verb.comment (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.verb.update (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.verb.reminder (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.subject.reminder (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.body.sentence (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.body.openTask (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.body.button (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.email.body.footer (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.mentioned (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.assigned (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.commented (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.due (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.test (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.push.testBody (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.subject (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.subjectWs (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.dueToday (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.overdue (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.footer (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.digest.unsubscribe (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.unsubscribe.verified (parity: missing from en.json)
+unresolved  src/locales/en.json:1  notif.unsubscribe.neutral (parity: missing from en.json)
+placeholder-mismatch  ../../../../tmp/i18n-scan-lcC2hA/src/x.js:3  a11y.dismiss
+i18n scan FAILED — 56 violation(s).
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 2 unresolved, 0 placeholder-mismatch, 0 dead
+unresolved  /tmp/i18n-scan-6tXLjv/server.js:2  notif.email.greeting
+unresolved  src/locales/fr.json:1  notif.email.greeting (parity: missing from fr.json)
+i18n scan FAILED — 2 violation(s).
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 2 unresolved, 0 placeholder-mismatch, 0 dead
+unresolved  /tmp/i18n-scan-8UChRZ/server.js:1  notif.email.greeting
+unresolved  src/locales/fr.json:1  notif.email.greeting (parity: missing from fr.json)
+i18n scan FAILED — 2 violation(s).
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 1 unresolved, 0 placeholder-mismatch, 1 dead
+unresolved  src/locales/fr.json:1  notif.drift.key (parity: missing from fr.json)
+dead  notif.drift.key
+i18n scan FAILED — 2 violation(s).
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 1 dead
+dead  a.gone
+i18n scan FAILED — 1 violation(s).
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead
+✔ the scanner exports its contract and imports nothing but node:fs, node:path, node:url and ./locales.mjs (2.741128ms)
+✔ the scanner walks a tree and reports one finding per occurrence (4.478152ms)
+✔ the scanner reports an HTML text node, a display attribute, a toast, an empty() title, a display name and a prose literal (1.362524ms)
+✔ the scanner decodes an HTML entity before reporting it (0.328094ms)
+✖ a paren-stripped lookup whose values feed a dotted-key concatenation is not a display table (prettier reflow shape, SCN-01) (1.970535ms)
+✔ a genuine immediately-indexed display table is still reported (SCN-01 negative control) (0.342533ms)
+✔ the scanner reports each one of the REAL_INSTANCES excerpts and nothing else (1.429273ms)
+✔ the scanner reports NOTHING for the MACHINE_INSTANCES excerpts (1.174729ms)
+✔ the scanner never reports a data-*, class, id, href or style value (0.321183ms)
+✔ a t() key the English catalogue does not carry is an unresolved violation (0.453421ms)
+✔ a t() call site whose vars do not match the value placeholders is a placeholder-mismatch violation (0.765357ms)
+✔ a dynamic t() key is not a literal key and is not reported (0.213752ms)
+✔ a finding covered by the allow-list is accepted, an unlisted finding and a stale entry are violations (0.396131ms)
+✔ the build gate is not vacuous: a literal in neither the catalogue nor the allow-list is unlisted (204.27738ms)
+✔ the CLI exits 1 on an unlisted finding, a stale entry, an unresolved key and a placeholder mismatch (116.912927ms)
+✔ the six view modules carry no user-visible literal and no allow-list entry (172.784682ms)
+✔ the six view modules keep the earlier waves' formatter and search wiring (0.265488ms)
+✔ the entry module carries no user-visible literal and the allow-list is EMPTY (180.909622ms)
+✔ the scan finds NO user-visible literal anywhere under src/ (147.422852ms)
+✔ the allow-list is EMPTY and the scan verdict over the real tree is green (3526.704227ms)
+✔ the raw coverage sweep reports no unexplained capitalised single-word occurrence (252.976524ms)
+✔ every t() call site under src/ resolves in the English catalogue with matching placeholders (3520.69694ms)
+✔ the build gate fails on the real tree when a user-visible literal is added and not put in the catalogue (4173.627279ms)
+✔ no data-a, data-r or data-v site of the live tree is ever reported (156.060181ms)
+✔ the allow-list fixture is exactly [] — the empty allow-list is contractual (D-07, D-09) (0.201327ms)
+✔ the scanner exits 0 on the live tree today (D-07) (3691.783802ms)
+✔ a tFor notif.* key missing from fr.json is a server-family violation and fails main() (1.107573ms)
+✔ a tFor notif.* key present in BOTH catalogues passes main() (0.650439ms)
+✔ a t() notif.* key in a server file is covered by the same family (0.619114ms)
+✔ notif.* EN↔FR parity drift fails main() with no call site at all (D-09) (0.575268ms)
+✔ composed notif.* keys are skipped by the server family (0.553393ms)
+✔ non-notif tFor call sites in a server file are outside the family (D-08 width pin) (0.584045ms)
+✔ an empty notif.* namespace is a legal empty input, not an error (0.633816ms)
+✔ the src-side scan output is byte-compatible — no server or parity findings leak into scanTree (Pitfall 8) (3531.3122ms)
+✔ the build gate exits 1 through a real subprocess when a server file carries an unresolvable notif.* key (49.237594ms)
+✔ the server family reports zero violations over the live server.js and mailer.js (45.287134ms)
+✔ the live tree is notif.* parity-clean (EN↔FR) (4.143875ms)
+✔ src/data/seed.js is never scanned (147.566677ms)
+✔ a catalogue key no source references is reported dead (UX-01 criterion 5) (0.225027ms)
+✔ a key referenced only through a composed t() prefix is NOT dead (no false positive) (0.172323ms)
+✔ the dynamic allow-list exempts the interpolated key families (0.155763ms)
+✔ a key-shaped literal counts as a reference wherever it appears (permissive contract) (0.118794ms)
+✔ main() gates on dead keys — exit 1 when one lingers, 0 when the tree is clean (0.99732ms)
+✔ the live post-teardown tree is dead-key clean (124.210393ms)
+ℹ tests 44
+ℹ suites 0
+ℹ pass 43
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20205.33451
+
+✖ failing tests:
+
+test at test/i18n-scan.test.mjs:159:1
+✖ a paren-stripped lookup whose values feed a dotted-key concatenation is not a display table (prettier reflow shape, SCN-01) (1.970535ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   {
+  +     col: 30,
+  +     file: 'src/x.js',
+  +     kind: 'ruleDisplayName',
+  +     line: 1,
+  +     text: 'dueReminder'
+  +   },
+  +   {
+  +     col: 55,
+  +     file: 'src/x.js',
+  +     kind: 'ruleDisplayName',
+  +     line: 1,
+  +     text: 'pastDue'
+  +   }
+  + ]
+  - []
+  
+      at TestContext.<anonymous> (file:///home/jmaillot/Projects/gr8r/test/i18n-scan.test.mjs:165:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ { file: 'src/x.js', line: 1, col: 30, kind: 'ruleDisplayName', text: 'dueReminder' }, { file: 'src/x.js', line: 1, col: 55, kind: 'ruleDisplayName', text: 'pastDue' } ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

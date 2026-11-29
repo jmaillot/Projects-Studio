@@ -147,7 +147,10 @@ test('the 99 client fetchSmbToStaged enforces sha256 (T-100-10 — no unverified
 
 test('the ftp legs are byte-identical to their 98-04 posture (no behavior change from this plan — the helper keeps the shared dispatch)', () => {
   const s = restoreSrc();
-  assert.equal((s.match(/const back = await \(leg\.dest === 's3' \? downloadToStaged : leg\.dest === 'ftp' \? fetchToStaged : fetchSmbToStaged\)\(leg\.config, key, sha256, restoreStagingDir\(\)\);/g) || []).length, 1, 'the shared seam dispatch exists exactly once — the single-source call shape (98-04/100-05 byte-identical semantics, key computed per leg)');
+  /* RESEARCH row 11 (123): whitespace-tolerant re-anchor — prettier reflow wraps the
+     one-line dispatch after this zone reformats export/restore.js. Matching-strategy
+     only (\s* at the = / ( / ? / : seams); the exactly-once count semantics preserved verbatim. */
+  assert.equal((s.match(/const back\s*=\s*await\s*\(leg\.dest\s*===\s*'s3'\s*\?\s*downloadToStaged\s*:\s*leg\.dest\s*===\s*'ftp'\s*\?\s*fetchToStaged\s*:\s*fetchSmbToStaged\)\s*\(\s*leg\.config\s*,\s*key\s*,\s*sha256\s*,\s*restoreStagingDir\(\)\s*,?\s*\)\s*;/g) || []).length, 1, 'the shared seam dispatch exists exactly once — the single-source call shape (98-04/100-05 byte-identical semantics, key computed per leg)');
   const drStart = s.indexOf('export async function restoreInstanceUnit(');
   const slice = s.slice(drStart, s.indexOf('SNAPSHOT FIRST', drStart));
   const delegate = slice.indexOf('resolveRestoreSource(');

@@ -56,6 +56,14 @@ Five commits, each green on its own, `test/` last.
 - [ ] **FMT-08**: pins `data-a 634 / data-v 95 / data-r 64` are unmoved and `verbs 86` is reconciled to a named `file:line` before any pin edit
 - [ ] **FMT-09**: `git diff -w` per zone shows whitespace/reflow only; no identifier, string literal or assertion value altered outside the ratified repairs
 
+### E2E gate restoration (E2E)
+
+The e2e gate is dead at `HEAD`: a v3.13 regression, not this milestone's, but squarely in its scope.
+
+- [ ] **E2E-01**: `e2e/await-access.spec.mjs` asserts the catalogue keys that actually exist — `settings.operator.demoteNote`, `settings.operator.demoteConfirmBody`, `settings.operator.confirm` — not `demoteShort` / `demoteConfirm`, which `e285e9f4` (v3.13, phase 120-01) renamed and left the spec pointing at
+- [ ] **E2E-02**: `npm run e2e` executes **all 155 tests** (0 aborted at import); the 6 pre-existing failures (`backup-console-restore-op`, `dashboard`, `flows` 2FA-fr, `french-overflow` 21-route sweep, `operator-revoke-cycle` en+fr) are recorded as carried debt, not fixed here
+- [ ] **E2E-03**: a missing catalogue key fails **one** test instead of aborting the whole run — the module-top-level assertion pattern that let 155 tests die silently is moved inside a `test()`
+
 ### Park closure (PARK)
 
 Isolated green is the expected null result for a contention flake, not evidence.
@@ -90,17 +98,65 @@ Isolated green is the expected null result for a contention flake, not evidence.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| REL-01..04 | TBD | Pending |
-| ARC-01..05 | TBD | Pending |
-| CAR-01..04 | TBD | Pending |
-| SCN-01..03 | TBD | Pending |
-| FMT-01..09 | TBD | Pending |
-| PARK-01..05 | TBD | Pending |
+| REL-01 | 121 | Pending |
+| REL-02 | 121 | Pending |
+| REL-03 | 121 | Pending |
+| REL-04 | 121 | Pending |
+| ARC-01 | 121 | Pending |
+| ARC-02 | 121 | Pending |
+| ARC-03 | 121 | Pending |
+| ARC-04 | 121 | Pending |
+| ARC-05 | 121 | Pending |
+| CAR-01 | 122 | Pending |
+| CAR-02 | 122 | Pending |
+| CAR-03 | 122 | Pending |
+| CAR-04 | 122 | Pending |
+| SCN-01 | 122 | Pending |
+| SCN-02 | 122 | Pending |
+| SCN-03 | 122 | Pending |
+| E2E-01 | 122 | Pending |
+| E2E-02 | 122 | Pending |
+| E2E-03 | 122 | Pending |
+| FMT-01 | 123 | Pending |
+| FMT-02 | 123 | Pending |
+| FMT-03 | 123 | Pending |
+| FMT-04 | 123 | Pending |
+| FMT-08 | 123 | Pending |
+| FMT-05 | 124 | Pending |
+| FMT-06 | 124 | Pending |
+| FMT-07 | 124 | Pending |
+| FMT-09 | 124 | Pending |
+| PARK-01 | 121 | Pending |
+| PARK-02 | 125 | Pending |
+| PARK-03 | 125 | Pending |
+| PARK-04 | 125 | Pending |
+| PARK-05 | 125 | Pending |
 
 **Coverage:**
-- v3.14 requirements: 30 total
-- Mapped to phases: 0 (filled by roadmap creation)
-- Unmapped: 30 ⚠️
+- v3.14 requirements: 33 total
+- Mapped to phases: 33 ✓
+- Unmapped: 0
+
+**Phase load:** 121 → 10 (REL-01..04, ARC-01..05, PARK-01) · 122 → 10 (CAR-01..04, SCN-01..03,
+E2E-01..03) · 123 → 5 (FMT-01..04, FMT-08) · 124 → 4 (FMT-05, FMT-06, FMT-07, FMT-09) ·
+125 → 4 (PARK-02..05).
+
+**Mapping notes:**
+- **E2E-01..03 sit in Phase 122, not a new phase.** The e2e gate is dead at `HEAD` for a v3.13
+  reason (a spec asserting two renamed catalogue keys), so it is *pre-flight* work: Phase 123's
+  e2e zone commit cannot be verified at all until the suite executes again. Folding it into 122
+  keeps the phase count at five and puts both "unblock the gates before the reformat" repairs in
+  the same phase. The 6 pre-existing e2e failures are recorded debt, not this milestone's work.
+- **PARK-01 sits in Phase 121, not 125.** The research's §7 resolution splits the park work:
+  classification is read-only and decides whether a real *code fix* is needed, and a code fix must
+  never be entangled with a reformat commit — so it lands with the bookkeeping. PARK-02..05 (keying,
+  verdicts, evidence) land in 125, on the settled tree. If classification finds a deterministic
+  path, INSERTED phase `121.1` runs before Phase 122.
+- **FMT-08 is in 123**, where the pins are actually read per zone (the `verbs` `86 → 85` delta is a
+  `src/` reformat artefact and must be reconciled to a named `file:line` before any pin edit).
+- **FMT-09 is in 124**, because "per zone shows whitespace/reflow only" can only be asserted over
+  the complete zone sequence — the last zone is what makes the audit whole. Phase 123 still gates
+  each of its own four commits on `git diff -w --stat` being empty.
 
 ---
 *Requirements defined: 2026-11-29*

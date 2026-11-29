@@ -339,7 +339,7 @@ README.md
 | A3 | Full-suite e2e wall clock fits in 15–20 min | D-122-14 budget | If longer, one retry then deviation handling (already prescribed) |
 | A4 | The scanner rule shape proposed here satisfies D-122-1's "concatenation-into-key forms as catalogue lookups" wording | Scanner rule | Alternate shape is at the agent's discretion (D-122 discretion), so low risk |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **CAR-03 resolution route** — marker-splicing in `scripts/gen-timezones.mjs` + a one-time byte change to `src/lib/timezones.js` is the only route found that makes `gen && git diff --exit-code` exit 0 without behaviour change. Confirm with the user (planner checkpoint) since CONTEXT assumed agreement already held.
 2. **D-122-12 ordering** — literal reading modifies pinned files (Pitfall 1). Recommended reconciliation (scratch-measure → entries → verify no-op) keeps the *intent* (measured, provable carve-outs) intact; planner should encode the safe sequence.

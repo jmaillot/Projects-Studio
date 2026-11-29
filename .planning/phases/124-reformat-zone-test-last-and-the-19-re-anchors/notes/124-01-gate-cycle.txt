@@ -1,0 +1,29 @@
+# 124-01 gate cycle transcript — pre-phase anchors, style(124-01) purity proof, D-123-5 gates (Format 2 house style)
+# Recorded 2026-11-29 on the clean tree (main, branching_strategy=none), prettier 3.10.1,
+# .prettierrc.json byte-identical to b4774cb1 (verified below). Every command quoted verbatim (re-runnable).
+
+## PRE-PHASE ANCHORS (Task 1)
+
+# Anchor 1 — PRE_PHASE_HEAD (feeds plan 02's diff audits)
+# $ git rev-parse HEAD
+PRE_PHASE_HEAD = 5bd24a70d6e8ff8f83a0c33e0a692153f1b1192f
+
+# Anchor 2 — config identity
+# $ git diff --exit-code b4774cb1 -- .prettierrc.json
+# exit 0 (CONFIG_OK) — .prettierrc.json byte-identical to b4774cb1
+
+# Anchor 3 — .skip( census baseline
+# $ git grep -o '\.skip(' HEAD -- test/ | wc -l
+# 3  (compose-config ×2, export-xlsx ×1) — matches b4774cb1 baseline, criterion-3 anchor holds
+
+# Anchor 4 — pins green on the CLEAN tree
+# $ node --test test/i18n-shell.test.mjs test/i18n-toast.test.mjs test/i18n-core-features.test.mjs
+# ℹ tests 52 / pass 52 / fail 0 / skipped 0 (duration_ms 6946)
+
+# Anchor 5 — warn-count confirmation
+# $ npx prettier --check . 2>&1 | grep -c '\[warn\]'
+# 169 raw matches = 168 file-warn paths + 1 prettier summary line ("[warn] Code style issues found
+# in 168 files."). Equivalent-intent deviation per the 123 waves 2–4 precedent: the plan's
+# expected "= 168" is satisfied as 168 file warns; all 168 warn paths are under test/ (verified
+# `grep -v '^test/'` over the warn list returns only the summary line). FMT-05's "167" in
+# REQUIREMENTS is stale by 1 — annotated, never rewritten (research Pitfall 7).

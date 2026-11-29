@@ -93,7 +93,12 @@ needed), **Tier-1 full-suite evidence lands last**.
   6. `npm run e2e` **executes all 155 tests** — 0 aborted at import, versus 0 executed at `b4774cb1` — with exactly the 6 recorded pre-existing failures (`backup-console-restore-op`, `dashboard`, `flows` 2FA-fr, `french-overflow` 21-route sweep, `operator-revoke-cycle` en+fr) and 149 passing; those 6 are recorded as carried debt, not fixed here
   7. Removing any single key from one catalogue makes **one** e2e test fail rather than aborting the run — the module-top-level assertion pattern that silently killed 155 tests is gone, proven by a deliberate removal and its restoration
 
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 122-01-PLAN.md — Carve-outs: measured `.prettierignore` entries + gen-timezones marker-splice (CAR-01..04)
+- [ ] 122-02-PLAN.md — Scanner repair: narrow lookup rule + revert-verified regression + scratch proof (SCN-01..03)
+- [ ] 122-03-PLAN.md — E2E gate repair: await-access spec fix, criterion-7 proof, baseline run (E2E-01..03)
 
 ---
 
@@ -168,7 +173,7 @@ Phases execute in numeric order: 121 → (121.1 if INSERTED) → 122 → 123 →
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 121. Release Identity, Archive Hygiene & Park Classification | 3/3 | Complete    | 2026-11-29 |
-| 122. Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair | 0/TBD | Not started | - |
+| 122. Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair | 0/3 | Planned | - |
 | 123. Reformat Zones — src, e2e, server.js, rest | 0/TBD | Not started | - |
 | 124. Reformat Zone — test/ Last, and the 19 Re-Anchors | 0/TBD | Not started | - |
 | 125. Park Closure on the Settled Tree | 0/TBD | Not started | - |

@@ -618,12 +618,111 @@
 - 1 working day (2026-11-20); 69 commits; 57 files, +6286/−174
 - ~2012-key catalogues × 5 locales; governance suites: 26 server + 46 client tests new
 
+## Milestone: v3.13 — Sweep Fix & Picker Design
+
+**Shipped:** 2026-11-29
+**Phases:** 2 (119–120) | **Plans:** 2
+
+### What Was Built
+
+- **The sweep throw path, made honest (Phase 119).** `runBackupSchedulerPass`'s per-task
+  catch was a `logWarn`-only swallow: a fire that THREW left no `backup_runs` row at all.
+  It now UPDATEs the task's stale `running` row to `failed`, or INSERTs the 8-param row
+  when the throw preceded the writer seam's start emit, then fires the standard
+  transition-gated failure email. Both steps carry their own try/catch.
+- **The D-06 race closed at the assertion (Phase 119).** `backup-scheduler.test.mjs:198`
+  widened from `skipped_overlap` alone to `failed|skipped_overlap` + "a failed row carries
+  its error". 20/20 isolated green — the ~9% flake was the missing code path.
+- **One boxed-selection row primitive (Phase 120).** Team picker, assignee picker and
+  governance role picker all adopt `.pk` + `.selbox` inside one `.panel`.
+- **Three Instance Roles tabs as one family (Phase 120).** Same columns, same
+  role-naming Grant button, same dialog; `super_admin` is a client-side mode tag.
+- **A false permission hint found and fixed (Phase 120).** `ownerImmune` is a
+  session-revocation rule, not a demotion guard; the hint and `err.ownerImmune` were wrong.
+- **The inherited v3.5 verification debt paid (milestone close).** Both `human_needed`
+  reports re-driven against real vsftpd and dperson/samba containers and flipped to
+  `passed` with digest-verified evidence.
+
+### What Worked
+
+- **Research before the fix, for a fix that looked small.** `.planning/research/SWEEP-FIX.md`
+  established three things up front that each changed the implementation: `failed` was
+  already in the status CHECK on both engines (zero migration), it was already a label ×5
+  (zero locale work), and no consumer filtered it out (zero consumer changes). A "small
+  fix" that had turned out to need a migration, five locale files and four consumer edits
+  would have been a different milestone.
+- **Widening an assertion instead of pinning a new one.** The temptation with a ~9% flake
+  is to assert the new behavior harder. Accepting BOTH honest outcomes and asserting the
+  *property* (`never silent`, and a `failed` row carries its error) is what made the test
+  survive the race rather than relocate it.
+- **Paying verification debt with containers rather than paperwork.** The v3.5 items had
+  been acknowledged twice already. Ten minutes of `docker run` produced evidence no
+  document could: digest equality between the sidecar and the uploaded archive inside the
+  container, an SMTP sink transcript of the actual `ok→failed` transition email, and the
+  pruned archive visible in `/backups/.deleted/`.
+- **Annotate-not-rewrite for park bookkeeping.** Every closure in this milestone (WINDOWS,
+  PROJECT, 118-VERIFICATION, 118-01-SUMMARY) kept the original text and appended a
+  resolution. The history of a park stays readable.
+
+### What Was Inefficient
+
+- **Two phase summaries carried wrong numbers, and nobody noticed until verification.**
+  `120-01-SUMMARY` claimed `prettier --check` clean and pins 635/94; both were false
+  (260 files fail prettier repo-wide, pins are 634/95). `119-01-SUMMARY` claimed baseline
+  2836; it is 2829. The numbers were written from expectation, not from the run output.
+- **Both phases shipped without a VERIFICATION.md.** The work was committed and green, so
+  the milestone *looked* done, but the audit gate saw two open verification gaps. Writing
+  them at close cost a re-derivation of evidence that was already in the transcript.
+- **The verification reports initially failed their own fingerprint.** `covered_files`
+  without `covered_digest` fails CLOSED to `stale` — the pair is opt-in and all-or-nothing.
+  The reports read `stale` until the digest was computed with
+  `query verification.fingerprint`.
+- **A first attempt at fault injection poked `next_run_at` through a second sqlite
+  connection.** Under WAL that write is invisible to the running server, so the "failure"
+  runs kept succeeding. Driving the documented `/api/internal/backup-scheduler-pass` seam
+  with an injected clock is the only sound way; the DB poke looked like a working harness
+  for several rounds.
+
+### Patterns Established
+
+- **`.pk` as a standalone primitive.** Not `.opt` + a modifier — because `auth.css` owns
+  `.opt` and would repaint the box and its check. The lesson generalizes: a shared visual
+  primitive that must NOT inherit another component's cascade has to be its own class.
+- **Decorative selection boxes are `aria-hidden` spans, not inputs.** A nested `<input>`
+  inside a `<button>` is invalid HTML and unreachable; the aria state belongs on the row.
+- **Client-side "mode tags" ride `data-v`.** `data-v="super_admin"` tells the shared dialog
+  which mode to render without inventing a server role that does not exist.
+- **Fingerprint pair is all-or-nothing.** Declare `covered_files` and `covered_digest`
+  together or neither; a lone `covered_files` reads `stale` forever.
+
+### Key Lessons
+
+- **Write the number from the output, never from the expectation.** Three wrong figures
+  reached committed planning docs in one milestone. A summary is evidence; if it quotes a
+  test count or a pin, that count must come from the run that just happened.
+- **"Implementation complete" is not "phase complete".** The audit gate is right: a phase
+  with no VERIFICATION.md is an open item no matter how green the suite is.
+- **When a human item has been deferred twice, the deferral is the problem.** Both v3.5
+  reports said `human_needed` for one reason: the original verifier was told not to run
+  docker. That instruction was reasonable per-phase and wrong per-milestone.
+- **A test that passes 91% of the time is not a flaky test — it is a missing code path.**
+  The A/B evidence from v3.12 plus the ×20 isolated run here proved the sweep catch was
+  never exercised on the throw path at all.
+
+### Cost Observations
+
+- 1 working day (2026-11-29); 2 phases, 2 plans; suite 2829 / 0
+- Zero new dependencies, zero new server routes, zero schema change across the milestone
+- Verification cost concentrated at close (2 reports written + 3 inherited items resolved
+  with 3 real containers), which is the debt pattern this milestone is explicitly about
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
 
 | Milestone | Sessions | Phases | Key Change |
 |-----------|----------|--------|------------|
+| v3.13 Sweep Fix & Picker Design | 1 day | 2 | Verified closeout after the fact — both phases shipped green with no VERIFICATION.md, so the close wrote them from transcript evidence. Two of the three audit items were inherited `human_needed` reports from v3.5, resolved with real vsftpd/samba containers rather than another acknowledgment. First milestone where the fingerprint pair (`covered_files` + `covered_digest`) was computed with `verification.fingerprint` at write time — a lone `covered_files` reads `stale` forever. |
 | v3.1 Workspace Governance | 1 day | 2 | Verified closeout — both phases re-verified at HEAD after shared-catalogue edits staled digests twice; a verifier-fabricated `v4:` digest was caught at close and replaced with the tool-computed `v2:` value (fingerprint tool remains the only digest authority). Fail-closed orphan-disposition modal shipped with no rework. |
 | v2.7 Installable App (PWA) | 1 day | 3 | Verified closeout — all 3 phases passed at close after mechanical `verification.fingerprint` refresh (digests staled twice: once pre-UAT, once from post-ship owner polish). Verification-only phase design (hash + call-site pins) proved installability at zero risk. Recurring lesson: refresh digests immediately before close, not before ship. |
 | v2.6 Exports Verification (Test 11) | 2 days | 3 | Verified closeout with a PASSED pre-close audit (8/8 requirements, 14 surfaces, 7/7 flows). New lesson: VERIFICATION.md files without YAML frontmatter read `missing` to init.manager even when the verdict is written — the frontmatter contract is now explicit. Close also cleaned 2 stale-but-resolved artifacts (70-UAT.md, g-71-3 debug session). |
@@ -641,6 +740,7 @@
 
 | Milestone | Tests | Coverage | Zero-Dep Additions |
 |-----------|-------|----------|-------------------|
+| v3.13 Sweep Fix & Picker Design | 2829 node:test | sweep throw path (UPDATE-then-INSERT both windows, guarded record + guarded notify), D-06 overlap ×20 isolated, picker aria/keyboard contract, `.pk` cascade guards in both themes, three-tab column parity | 0 |
 | v2.7 Installable App (PWA) | 1809 node:test + e2e (banner matrix) | sw.js sha256 + call-site contract pins, PNG IHDR dimension/alpha contract, manifest field freeze, banner DOM/cooldown/boundary suite (real-build entry-delta gate), fixture-locale auto-ship proof | 0 |
 | v2.6 Exports Verification (Test 11) | 1737 node:test + 140 e2e | 3-level export fixture suite (MSPDI OutlineLevel/Summary/DFS, xlsx/CSV), Timeline rowOff EMU guard (≤190500), inner-chip-content alignment e2e (List/My Tasks/depth-2), frozen-file 2-level regression diffs | 0 |
 | v2.2 Notifications, Search & Delivery | 1524 node:test + 111 e2e | chunk-size gate (11/11 real-build), dist staleness spawn test, FTS pg parity suite (byte-identical), push payload budget + sweep, burst coalescing suite, burst UAT 7/7 live | 1 (runtime: `web-push@4.0.0`, owner-approved) |

@@ -1,8 +1,10 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 — Milestone v3.13 Sweep Fix & Picker Design started.*
+*Last updated: 2026-11-29 — Milestone v3.13 Sweep Fix & Picker Design SHIPPED and archived.*
 
 ## Current State
+
+**v3.13 shipped 2026-11-29** (2 phases, 119–120, both verified; audit clear — 7/7 requirements, both phase reports at `passed`, and the three inherited v3.5 audit items closed with real-container evidence rather than paperwork). The sweep throw path now records an honest `failed` row and fires the failure email, closing the F1 park the v3.12 milestone could only document; the team/assignee/governance pickers all share one boxed-selection row primitive, and the three Instance Roles tabs read as one family. Baseline 2829 / 0 documented failures; pins data-a 634 / data-v 95 / data-r 64. Zero new dependencies, zero new routes, zero schema change.
 
 **v3.8 shipped 2026-11-29** (2 phases, 109–110, all verified; audit passed — 6/6 requirements, E2E verified). All Governance tabs unified on the v3.7 table design language (SA candidates fully converted, Backup/Restore tabs at parity); the webhook-events due.reminder flake is dead (baseline now exactly 2 documented failures: french-typography content, webhook-routes GET list `[v3.10: both since fixed — D-06 time-bomb + typography, baseline 0 documented failures (phases 114); webhook-routes was the D-06 time-bomb, not contention — R-21]`); planning-bookkeeping debt closed (6 bracketed annotations, 3 seeds marked). Post-phase owner change integrated: the settings audit-trail card removed (client surface only; D-12 pins annotated — verbs 86, data-a 635, data-v 94).
 
@@ -13,13 +15,37 @@ local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
 
-## Current Milestone: v3.13 Sweep Fix & Picker Design (started 2026-11-29)
+## Milestone v3.13 Sweep Fix & Picker Design — SHIPPED (2026-11-29)
 
 **Goal:** Two parts — (1) the carried server-side sweep fix (failed row UPDATE-then-INSERT per R-27 + failure email per R-26, D-06 never-silent restored, F1 park closed); (2) the picker design rework driven by owner reference patterns shown via browse (R-28 — captured patterns become design contracts; research at phase time).
 
 **Phase shape:** 119 sweep fix (server-side, small, research done) → 120 picker rework (client-only, starts when the owner shows the first reference).
 
 **Research:** `.planning/research/SWEEP-FIX.md` (23c64031 — HIGH; zero migration, zero locale change for the fix; consumer-safety table all-green).
+
+**Shipped:**
+- **SF-01/SF-02 (Phase 119)** — `runBackupSchedulerPass`'s per-task catch no longer swallows. It UPDATEs the task's stale `running` row to `failed` (or INSERTs the 8-param row when the throw preceded the writer seam's start emit), then fires `handleBackupTaskOutcome` for the standard failure email. Both steps carry their own try/catch → `logWarn`, so neither a history-write nor an email failure can starve the remaining due tasks. The `task_id = ?` filter is load-bearing: manual runs carry `task_id IS NULL`, so a scheduled throw can never mark a concurrent manual row failed. Zero migration — `failed` was already in the status CHECK on both engines and already a label ×5.
+- **SF-03** — `backup-scheduler.test.mjs:198` widened from `skipped_overlap` alone to `failed|skipped_overlap`, plus "a `failed` row carries its error". The D-06 overlap test runs 20/20 green in isolation: the ~9% flake was the missing code path, not test timing.
+- **SF-04** — consumer safety re-read: history card + unified filter already render `failed`; GFS/rotation/prune/checksum read `succeeded`/`deleted` only; the boot sweep touches `running` only. No consumer needed a change.
+- **PK-01/PK-02 (Phase 120)** — the team picker, assignee picker and governance role picker all move to one bordered `.panel` of compact `.pk` rows with a 15px `.selbox` far left, identity next, muted metadata right, `--surface-2` hover.
+- **PK-03** — zero new routes, zero schema change, zero new deps. Owner-amended: the console column parity needed the granter/login stamps the console never fetched, so two additive read-only payload fields were added to two existing GETs (`promotedAt`/`promotedByName`, `lastLoginAt`).
+- **Park bookkeeping** — WINDOWS.md F1 row, PROJECT.md's v3.12 carried bullet, 118-VERIFICATION.md advisory and 118-01-SUMMARY.md disposition all annotated CLOSED (annotate-not-rewrite, originals kept).
+
+**Decisions:**
+- **D-119-1 — UPDATE-then-INSERT, never INSERT-always.** Two throw windows exist (before / after the writer seam's `start` emit) and only one row may describe a fire. UPDATE-first covers the stale-`running` window while keeping the one-row-per-fire invariant; INSERT covers the observed `rows=0` window.
+- **D-119-2 — the `task_id = ?` filter is not an optimization.** Without it, a scheduled fire's throw could mark a concurrent manual run (which carries `task_id IS NULL`) as failed. It is the difference between an honest record and a corrupt one.
+- **D-119-3 — the email rides the existing transition gate.** `handleBackupTaskOutcome`'s compare-and-update on `last_notified_state` is the anti-mail-storm guard; a throw that escaped AFTER the seam's own `fail` event stays silent here. No new notification path was introduced.
+- **D-119-4 — `failed` was already first-class.** Zero migration, zero locale key, zero pin shift. The research's central finding held at execution.
+- **D-120-1 — the reference picker pattern is the team-edit member list.** One bordered `.panel`, ~36px rows, hairline `--divider`, 15px `.selbox` far left, identity next, muted right metadata, `--surface-2` hover. Captured in `120-CONTEXT.md` before any code changed.
+- **D-120-2 — `.selbox` is a decorative `aria-hidden` span, never an `<input>`.** Picker rows are `<button>` (governance rows `<div role="option">`); a nested input inside a button is invalid HTML and unreachable. The aria state stays on the row.
+- **D-120-3 — `.pk` is a standalone primitive, not `.opt` + a modifier.** `auth.css` owns `.opt` and would repaint `.opt span` (the box) and `.opt.on .i` (the check) into an accent-on-accent invisible check. Two cascade guards pin the check to `--on-accent` in both themes.
+- **D-120-4 — `super_admin` is a client-side mode tag.** The Super Admins tab's Grant button carries `data-v="super_admin"`; the dialog reads it for its title/hint and hides the role `<select>`, and the confirm rides the unchanged `api.operatorPromote`. It never reaches a server role API.
+- **D-120-5 — no Grants badge column on any tab.** On a tab that already names the role, a role badge in every row says nothing. All three tabs share User / Granted by / Granted / Last sign-in / red Revoke.
+- **D-120-6 — `ownerImmune` is a session-revocation rule, not a demotion guard.** It lives on two routes (`server.js:8760`, `server.js:12681`) and means "only you can sign out your own Super Admin account". The demote route's only guard is the LAST Super Admin (`lastOperator`), so any Super Admin may demote a peer. The false "Owner accounts are immune to Super Admin revocation" hint was replaced by `settings.operator.demoteNote`, and `err.ownerImmune` was reworded ×5.
+- **D-120-7 — there is no separate "instance owner" tier.** One flag (`users.is_instance_admin`) marks a Super Admin; boot stamps it on `ADMIN_EMAIL` if nobody is flagged. A "workspace owner" is an unrelated `memberships.role`. Copy must not imply a third tier.
+- **D-120-8 — governance tables go flush left** (`.perm-t.gov-t`, this page only). The centered `perm-t` default left each value adrift from its own header. The settings matrices keep the centered default.
+- **D-119-5 (milestone close) — the inherited v3.5 human-verification debt was paid, not deferred again.** `98-VERIFICATION.md` and `100-VERIFICATION.md` sat at `human_needed` only because the original verifier was instructed not to run docker. Both were re-driven against real containers (vsftpd 3/3, dperson/samba 5/5 including the SMB3 refusal and guest pin, digest-verified sidecars, killed-share fault injection, SMB rotation prune, SMB-only restore) and now read `passed`.
+- **D-119-6 (milestone close) — summary corrections are annotated, not rewritten.** Two phase summaries carried wrong numbers (pins 635/94 → 634/95, baseline 2836 → 2829, "prettier clean" → 260 files fail repo-wide). Each correction sits beside the original text with its reason, following the milestone's own annotate-not-rewrite discipline.
 
 ## Milestone v3.12 Test Stability & Polish — SHIPPED (2026-11-29)
 
@@ -924,6 +950,15 @@ No milestone is currently planned — scope v1.3 with `/gsd-new-milestone`.
 
 ### Validated
 
+- ✓ SF-01..04, PK-01..03 — **v3.13 Sweep Fix & Picker Design** (Phases 119–120; both
+  reports `passed`, audit clear, 2829 / 0): the sweep throw path records an honest
+  `failed` row (UPDATE-then-INSERT) and fires the transition-gated failure email,
+  closing the F1 park with the overlap test 20/20 isolated; the team/assignee/governance
+  pickers share one boxed-selection `.pk` row primitive; the three Instance Roles tabs
+  read as one family (same columns, same Grant button, same dialog); the false
+  "owner immune to revocation" hint corrected ×5. Zero new deps, zero new routes, zero
+  schema change. The three inherited v3.5 audit items were closed with real-container
+  evidence in the same close.
 - ✓ SACON-01 — Super Admin console role-first listing + trust-checklist sweep: promote-only
   candidate search (name OR email, 2-char floor, cap 10 + show-more), keyed-toast no-reload
   reconcile, verify-checksum action + instance-admin-only archive download tiering, rotation
@@ -1205,12 +1240,16 @@ No milestone is currently planned — scope v1.3 with `/gsd-new-milestone`.
 
 ### Active
 
-- **Next milestone:** not yet planned — v3.1 Workspace Governance is complete; start with
-  `/gsd-complete-milestone` then `/gsd-new-milestone`.
+- **Next milestone:** not yet planned — v3.13 Sweep Fix & Picker Design is complete and
+  archived; start with `/gsd-new-milestone`.
 - **Backlog:** MS Project/xlsx visual checks (first Project-equipped machine);
-  UI round-3 invite follow-ups (53-VERIFICATION.md); searchable token-chip pickers;
+  UI round-3 invite follow-ups (53-VERIFICATION.md); searchable token-chip pickers
+  (partly answered by v3.13's boxed pickers — the chip *input* side is still open);
   56-02's 9 pre-existing e2e spec failures (locale/french-overflow — dedicated plan);
-  999.1 Phase 57 mobile layout follow-up (ROADMAP Backlog).
+  999.1 Phase 57 mobile layout follow-up (ROADMAP Backlog); the R-16 runner-serialization
+  parks (`backup-routes.test.mjs:48`, `governance.test.mjs:242`, `locale-registry-fixture`);
+  `npx prettier --check .` reports 260 unformatted files repo-wide (pre-existing, left
+  alone deliberately — a repo-wide `--write` is its own reviewed change).
 
 ### Out of scope
 

@@ -1,0 +1,17 @@
+=== milestone.lock content at decision time (live phase-121 claim — NOT deleted) ===
+{
+  "phase": "121",
+  "session": "opencode-session-id-ses_dd87aacc5ffeYb47dgfcqolm7v",
+  "pid": 2285977,
+  "updated_at": 1795959465012
+}
+
+=== phases clear DRY PROBE (no --confirm; --confirm NEVER run mid-phase) ===
+exit=1
+
+=== ls .planning/phases/ ===
+121-release-identity-archive-hygiene-park-classification
+exit=1
+=== phases clear DRY PROBE re-run (captured stderr correctly) ===
+Error: phases clear would delete 1 phase directory. Pass --confirm to proceed.
+exit=1

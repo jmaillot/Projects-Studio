@@ -5,17 +5,16 @@ milestone_name: Backlog Debt Clearance
 current_phase: 123
 current_phase_name: Reformat Zones — src, e2e, server.js, rest
 status: planning
-stopped_at: Phase 122 complete, ready to plan Phase 123
-last_updated: "2026-11-29T16:17:47.133Z"
+stopped_at: Phase 123 context gathered
+last_updated: "2026-11-29T16:27:55.420Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 122 complete, transitioned to Phase 123
-state_head: c8251dc70985acdd8c4eea652b3a4a70ce83c68f
+state_head: b59451ef1ce614780b8cc72691dbec48908f4baf
 progress:
   total_phases: 5
   completed_phases: 2
   total_plans: 6
   completed_plans: 6
-  percent: 40
 ---
 
 # Project State: Projects Studio — v3.14
@@ -106,9 +105,9 @@ Progress: [████░░░░░░] 40%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T16:20:00Z
-**Stopped at:** Phase 122 complete, ready to plan Phase 123
-**Resume file:** None — Phase 122 fully executed; next is verify-work / Phase 123 planning
+**Last session:** 2026-11-29T16:27:55.371Z
+**Stopped at:** Phase 123 context gathered
+**Resume file:** .planning/phases/123-reformat-zones-src-e2e-server.js-rest/123-CONTEXT.md
 
 - **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).
 - **Next:** `/gsd-verify-work 122`, then Phase 123 compares its e2e zone commit against 122-E2E-BASELINE.md — expected set deviated from the plan estimate: flows 2FA-fr passed this run; recorded actuals are the contract (5 failures).

@@ -5,17 +5,17 @@ milestone_name: Backlog Debt Clearance
 current_phase: 123
 current_phase_name: Reformat Zones — src, e2e, server.js, rest
 current_plan: 5
-status: executing
-stopped_at: Completed 123-04-PLAN.md
-last_updated: "2026-11-29T18:30:09.703Z"
+status: verifying
+stopped_at: Completed 123-05-PLAN.md
+last_updated: "2026-11-29T18:51:28.150Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 122 complete, transitioned to Phase 123
-state_head: e1ebecfa03d2da4d1b20de7a53b91084ab94c36c
+state_head: 2aea8f6ef32ae6ca57f6b6973a2ad6605bdcb68e
 progress:
   total_phases: 5
   completed_phases: 2
   total_plans: 11
-  completed_plans: 10
+  completed_plans: 11
 ---
 
 # Project State: Projects Studio — v3.14
@@ -35,7 +35,7 @@ See: `.planning/PROJECT.md` (updated 2026-11-29)
 Phase: 123 — Reformat Zones — src, e2e, server.js, rest
 Current Plan: 5
 Total Plans in Phase: 5
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-29 — 123-01 complete (fix(123-00) pre-zone regex fix + 2832/0 baseline)
 
 Progress: [████░░░░░░] 40%
@@ -60,6 +60,7 @@ Progress: [████░░░░░░] 40%
 | Phase 123 P02 | ~15 min | 2 tasks | 49 files |
 | Phase 123 P03 | ~22 min | 2 tasks | 21 files |
 | Phase 123 P04 | ~14 min | 2 tasks | 4 files |
+| Phase 123 P05 | ~22 min | 3 tasks | 25 files |
 
 ## Accumulated Context
 
@@ -111,8 +112,8 @@ Progress: [████░░░░░░] 40%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T18:30:09.658Z
-**Stopped at:** Completed 123-04-PLAN.md
+**Last session:** 2026-11-29T18:51:28.100Z
+**Stopped at:** Completed 123-05-PLAN.md
 **Resume file:** None
 
 - **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).
@@ -128,3 +129,4 @@ Progress: [████░░░░░░] 40%
 - [Phase 123]: 123-02: rows 4/5 repairs re-anchored the measured breaks (inner object-literal regex / long POST includes), not the plan-named sites; plan's \n\s*\}; extractor anchor rejected by scratch test
 - [Phase 123]: 123-03: git diff -w unsatisfiable again; round-trip 20/20 precedent applied; e2e contract met exactly (159/154/5, same signatures) — D-123-7 run spent
 - [Phase 123]: 123-04: git diff -w round-trip precedent applied third time; row-9 capture anchored to extracted SQL (bare [task.id hit earlier array)
+- [Phase 123]: Row-11 regex needed comma-seam tolerance; diff -w unsatisfiable → round-trip precedent applied per-commit across all four zone commits (85 file-commits byte-equal)

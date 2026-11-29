@@ -1,0 +1,188 @@
+=== Criterion 1 proof — 2026-11-29T18:47:15Z, HEAD 2aea8f6e ===
+
+$ npx prettier --check src e2e server.js export scripts mailer.js mcp.js groups.js domains.js db-adapter.mjs vite.config.js eslint.config.js webhook-ssrf.js search-terms.mjs integrations
+Checking formatting...
+All matched files use Prettier code style!
+exit=0
+
+$ npx prettier --check .  (repo-wide; warn list verbatim below)
+169
+--- warn list ---
+[warn] test/assignees-guard.test.mjs
+[warn] test/assignees-migration.test.mjs
+[warn] test/audit-log.test.mjs
+[warn] test/backup-checksum.test.mjs
+[warn] test/backup-cron.test.mjs
+[warn] test/backup-download.test.mjs
+[warn] test/backup-export.test.mjs
+[warn] test/backup-ftp-client.test.mjs
+[warn] test/backup-ftp-e2e.test.mjs
+[warn] test/backup-ftp-parser.test.mjs
+[warn] test/backup-ftp-restore-gates.test.mjs
+[warn] test/backup-ftp-wiring.test.mjs
+[warn] test/backup-history-client.test.mjs
+[warn] test/backup-prune.test.mjs
+[warn] test/backup-restore-fullcycle-e2e.test.mjs
+[warn] test/backup-rotation-preview.test.mjs
+[warn] test/backup-rotation.test.mjs
+[warn] test/backup-routes.test.mjs
+[warn] test/backup-s3-sigv4.test.mjs
+[warn] test/backup-s3-upload.test.mjs
+[warn] test/backup-scheduler.test.mjs
+[warn] test/backup-scopes.test.mjs
+[warn] test/backup-smb-client.test.mjs
+[warn] test/backup-smb-crypto.test.mjs
+[warn] test/backup-smb-e2e.test.mjs
+[warn] test/backup-smb-restore-gates.test.mjs
+[warn] test/backup-smb-wiring.test.mjs
+[warn] test/backup-tasks-api.test.mjs
+[warn] test/browser-push.test.mjs
+[warn] test/build-chunk-size.test.mjs
+[warn] test/build-locales.test.mjs
+[warn] test/catalogue.test.mjs
+[warn] test/client-surfaces.test.mjs
+[warn] test/compose-config.test.mjs
+[warn] test/copy-sqlite-to-pg.test.mjs
+[warn] test/creation-gate-client.test.mjs
+[warn] test/creation-gate.test.mjs
+[warn] test/dashboard.test.mjs
+[warn] test/db-adapter.test.mjs
+[warn] test/default-private.test.mjs
+[warn] test/dependencies.test.mjs
+[warn] test/destination-registry-gate.test.mjs
+[warn] test/digest.test.mjs
+[warn] test/domain-admission-sso.test.mjs
+[warn] test/domain-admission.test.mjs
+[warn] test/dst-cron-boundaries.test.mjs
+[warn] test/due-reminders.test.mjs
+[warn] test/e2e-server-guard.test.mjs
+[warn] test/email-outbox.test.mjs
+[warn] test/export-client.test.mjs
+[warn] test/export-csv.test.mjs
+[warn] test/export-gantt.test.mjs
+[warn] test/export-model.test.mjs
+[warn] test/export-mspdi.test.mjs
+[warn] test/export-prohibition.test.mjs
+[warn] test/export-route.test.mjs
+[warn] test/export-xlsx.test.mjs
+[warn] test/gfs-kept-until.test.mjs
+[warn] test/governance-client.test.mjs
+[warn] test/governance-console.test.mjs
+[warn] test/governance-rename.test.mjs
+[warn] test/governance-tabs-client.test.mjs
+[warn] test/governance.test.mjs
+[warn] test/group-mappings-api.test.mjs
+[warn] test/groups-config-api.test.mjs
+[warn] test/groups-core.test.mjs
+[warn] test/groups-sso.test.mjs
+[warn] test/hardening.test.mjs
+[warn] test/helpers/dashboard-client-loader.mjs
+[warn] test/helpers/mock-smb-server.mjs
+[warn] test/helpers/oidc-idp.mjs
+[warn] test/helpers/smb-mock.mjs
+[warn] test/helpers/unzip.mjs
+[warn] test/helpers/visibility-fixture.mjs
+[warn] test/helpers/xml.mjs
+[warn] test/i18n-actions-modules.test.mjs
+[warn] test/i18n-core-features.test.mjs
+[warn] test/i18n-format.test.mjs
+[warn] test/i18n-overlays.test.mjs
+[warn] test/i18n-plural.test.mjs
+[warn] test/i18n-scan.test.mjs
+[warn] test/i18n-shell.test.mjs
+[warn] test/i18n-toast.test.mjs
+[warn] test/i18n.test.mjs
+[warn] test/icon-contract.test.mjs
+[warn] test/inbox-burst.test.mjs
+[warn] test/instance-roles-api.test.mjs
+[warn] test/invite-hierarchy.test.mjs
+[warn] test/invite-revision.test.mjs
+[warn] test/local-prefs.test.mjs
+[warn] test/locale-registry-fixture.test.mjs
+[warn] test/make-diagnostic-xml.mjs
+[warn] test/make-export-samples.mjs
+[warn] test/manifest-contract.test.mjs
+[warn] test/mappings-client.test.mjs
+[warn] test/mcp.test.mjs
+[warn] test/membership.test.mjs
+[warn] test/migration.test.mjs
+[warn] test/next-carry.test.mjs
+[warn] test/notif-email-link.test.mjs
+[warn] test/notif-hydration.test.mjs
+[warn] test/notif-i18n.test.mjs
+[warn] test/notif-prefs.test.mjs
+[warn] test/oidc-docs.test.mjs
+[warn] test/oidc-sso.test.mjs
+[warn] test/operator-revoke.test.mjs
+[warn] test/palette-dispatch.test.mjs
+[warn] test/perm.test.mjs
+[warn] test/pg-matrix.test.mjs
+[warn] test/privacy.test.mjs
+[warn] test/project-creation.test.mjs
+[warn] test/push-server.test.mjs
+[warn] test/pwa-banner.test.mjs
+[warn] test/qr.fixture.test.mjs
+[warn] test/release-identity.test.mjs
+[warn] test/responsive-css-scope.test.mjs
+[warn] test/restore-client.test.mjs
+[warn] test/restore-created-by.test.mjs
+[warn] test/restore-import.test.mjs
+[warn] test/restore-instance.test.mjs
+[warn] test/restore-overwrite.test.mjs
+[warn] test/restore-preview.test.mjs
+[warn] test/restore-routes.test.mjs
+[warn] test/restore-s3-e2e.test.mjs
+[warn] test/restore-security.test.mjs
+[warn] test/restore-source-param.test.mjs
+[warn] test/restore-source-resolution.test.mjs
+[warn] test/restore-stat.test.mjs
+[warn] test/saved-views.test.mjs
+[warn] test/scope.test.mjs
+[warn] test/search-fts.test.mjs
+[warn] test/search-server.test.mjs
+[warn] test/self-visibility.test.mjs
+[warn] test/settings-client.test.mjs
+[warn] test/settings-tz-combobox.test.mjs
+[warn] test/settings-tz.test.mjs
+[warn] test/static-db-audit.test.mjs
+[warn] test/subject-encode.test.mjs
+[warn] test/subtask-tree.test.mjs
+[warn] test/super-access.test.mjs
+[warn] test/sw-contract.test.mjs
+[warn] test/team-pick-client.test.mjs
+[warn] test/template-md.test.mjs
+[warn] test/templates.test.mjs
+[warn] test/tenancy.test.mjs
+[warn] test/tfa-disable.test.mjs
+[warn] test/tfa-multi-factor.test.mjs
+[warn] test/tfa-recovery-regen.test.mjs
+[warn] test/tfa-security-email.test.mjs
+[warn] test/totp-encryption.test.mjs
+[warn] test/totp-rewrap.test.mjs
+[warn] test/transparency.test.mjs
+[warn] test/tz-dedup.test.mjs
+[warn] test/tz-resolve.test.mjs
+[warn] test/undo-membership.test.mjs
+[warn] test/unsubscribe-route.test.mjs
+[warn] test/unsubscribe-token.test.mjs
+[warn] test/upload.test.mjs
+[warn] test/views-columns.test.mjs
+[warn] test/views-migration.test.mjs
+[warn] test/visibility-migration.test.mjs
+[warn] test/visibility-team.test.mjs
+[warn] test/webhook-delivery.test.mjs
+[warn] test/webhook-events.test.mjs
+[warn] test/webhook-routes.test.mjs
+[warn] test/webhook-ssrf.test.mjs
+[warn] test/workspace-logo.test.mjs
+[warn] test/xws-gate.test.mjs
+[warn] Code style issues found in 168 files. Run Prettier with --write to fix.
+--- non-test paths in warn list ---
+[warn] Code style issues found in 168 files. Run Prettier with --write to fix.
+non_test_count=1
+
+=== CORRECTED FILE-PATH ASSERTION ===
+Prettier's trailing line '[warn] Code style issues found in 168 files. Run Prettier with --write to fix.' is a summary, not a path.
+File-path warn lines (excluding the summary): 168
+grep -v '^\[warn\] *test/' warn-files.txt → exit 1 (zero non-test paths)
+VERDICT: repo-wide warn list contains ONLY test/ paths — criterion 1 PROVEN (matches RESEARCH's measured 168).

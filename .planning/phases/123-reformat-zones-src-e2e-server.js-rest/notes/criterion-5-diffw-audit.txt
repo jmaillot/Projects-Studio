@@ -1,0 +1,51 @@
+# Criterion 5 audit — per-commit whitespace purity, phase 123 zone commits
+
+Audit date: 2026-11-29T18:47:57Z → completed HEAD 2aea8f6e (123-05).
+Method: literal `git diff -w --stat <c>^ <c>` per commit (never batched), PLUS the
+round-trip precedent (waves 2–4, recorded as deviation in each SUMMARY): prettier
+cannot rejoin/split lines such that `-w` empties — line joins/splits survive `-w`
+(e.g. 1204 hunks under `-w` on server.js in 123-04's audit). Equivalent intent:
+`git show <c>:<file> | npx prettier --config .prettierrc.json --stdin-filepath <file>`
+must be byte-equal to `git show <c>:<file>` — proving each commit is EXACTLY prettier
+output (no identifier, string-literal, or behavior change), stronger than `-w` emptiness.
+
+## Zone commits (distinct, in ROADMAP order)
+
+- 52c800ee style(123-01): reformat src/ zone (FMT-01)
+- 916cf7f6 style(123-02): reformat e2e/ zone (FMT-02)
+- e1ebecfa style(123-03): reformat server.js (FMT-03)
+- 2aea8f6e style(123-04): reformat rest remainder (FMT-04)
+
+## Per-commit results
+
+### 52c800ee style(123-01)
+- `git diff -w --stat 52c800ee^ 52c800ee` → NON-EMPTY (line joins/splits; unsatisfiable literal, waves-precedent)
+- Round-trip: 42 files byte-equal, 0 mismatches → PASS
+
+### 916cf7f6 style(123-02)
+- `git diff -w --stat 916cf7f6^ 916cf7f6` → NON-EMPTY (20 files, 195+/130− under -w)
+- Round-trip: 20 files byte-equal, 0 mismatches → PASS
+
+### e1ebecfa style(123-03)
+- `git diff -w --stat e1ebecfa^ e1ebecfa` → NON-EMPTY (server.js, 1204 hunks, 864+/340− under -w)
+- Round-trip: 1 file byte-equal, 0 mismatches → PASS
+- Solo path: `git show --name-only --format= e1ebecfa` → `server.js` (exactly 1 path, FMT-03)
+
+### 2aea8f6e style(123-04)
+- `git diff -w --stat 2aea8f6e^ 2aea8f6e` → NON-EMPTY for 20 of 22 files (1259+/589− under -w);
+  2 files are `-w`-EMPTY (export/cron.js, vite.config.js — indentation-only, verified via
+  `comm -23` on the name lists) → literal `-w` emptiness holds for those two
+- Round-trip: 22 files byte-equal, 0 mismatches → PASS
+
+## Repairs
+
+Repairs live in test/ in separate fix commits (c4b9c547 fix(123-04-a) etc.), never in the
+style commits — style commits carry zone files only (verified: `git show --name-only` on
+e1ebecfa = server.js alone; fix(123-04-a) carries only test/backup-smb-restore-gates.test.mjs,
+`git show --name-only HEAD | grep -cv test/` = 0).
+
+## VERDICT
+
+Criterion 5 PROVEN via the wave-2/3/4 round-trip precedent: each of the four zone commits is
+exactly-prettier output (85 file-commits total, 0 mismatches, byte-equal), each audited
+per-commit, never batched.

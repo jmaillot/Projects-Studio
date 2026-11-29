@@ -6,16 +6,16 @@ current_phase: 124
 current_phase_name: Reformat Zone — test/ Last, and the 19 Re-Anchors
 current_plan: Not started
 status: planning
-stopped_at: Phase 124 planned — 2 plans validated, ready to execute
-last_updated: "2026-11-29T20:10:48.962Z"
+stopped_at: Completed 124-02-PLAN.md
+last_updated: "2026-11-29T20:41:53.470Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 123 complete, transitioned to Phase 124
-state_head: 7de781f1945bdc61dead358d69deb9a822cc4367
+state_head: 8f0398d288ed7876072ccb3ddfd00ed5f246cc7a
 progress:
   total_phases: 5
   completed_phases: 3
   total_plans: 13
-  completed_plans: 11
+  completed_plans: 13
 ---
 
 # Project State: Projects Studio — v3.14
@@ -112,9 +112,9 @@ Progress: [██████░░░░] 60%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T20:10:48.892Z
-**Stopped at:** test
-**Resume file:** .planning/phases/124-reformat-zone-test-last-and-the-19-re-anchors/124-01-PLAN.md
+**Last session:** 2026-11-29T20:41:53.105Z
+**Stopped at:** Completed 124-02-PLAN.md
+**Resume file:** None
 
 - **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).
 - **Next:** `/gsd-verify-work 122`, then Phase 123 compares its e2e zone commit against 122-E2E-BASELINE.md — expected set deviated from the plan estimate: flows 2FA-fr passed this run; recorded actuals are the contract (5 failures).
@@ -130,3 +130,4 @@ Progress: [██████░░░░] 60%
 - [Phase 123]: 123-03: git diff -w unsatisfiable again; round-trip 20/20 precedent applied; e2e contract met exactly (159/154/5, same signatures) — D-123-7 run spent
 - [Phase 123]: 123-04: git diff -w round-trip precedent applied third time; row-9 capture anchored to extracted SQL (bare [task.id hit earlier array)
 - [Phase 123]: Row-11 regex needed comma-seam tolerance; diff -w unsatisfiable → round-trip precedent applied per-commit across all four zone commits (85 file-commits byte-equal)
+- [Phase 124]: FMT-06/FMT-09 proven mechanically: census 3/3, zero new regex content, no .* widen; milestone -w audit 231/256 prettier-equal, sanctioned deltas classified; 125 inherits proven-clean tree

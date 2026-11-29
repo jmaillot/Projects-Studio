@@ -230,7 +230,7 @@ milestone (`.planning/seeds/super-admin-console-role-first-listing.md`).
 - Group → operator mapping: members of a mapped group are auto-promoted to instance operator
 - Sync removals at login: removed from group = membership removed/demoted at next login, with last-operator and last-owner guards still enforced
 - Workspace settings editing (rename/slug) from the /governance page (v3.1 deferral)
-- Older backlog: searchable token-chip pickers, 56-02 e2e spec failures, Phase 57 mobile layout follow-up
+Disposition: 56-02 e2e spec failures closed in v3.2 · token-chip pickers superseded by v3.13's `.pk` rows (Phase 120) · Phase 57 mobile layout follow-up grep-verified dangling (no live follow-up target in .planning/ or docs/, 2026-11-29)
 
 **Key context:** zero new dependencies (no Graph SDK — claims-first design); group claims are
 snapshot-at-login (no periodic reconcile); unmapped users behave exactly as today (fail-closed);
@@ -535,8 +535,8 @@ docs/project-templates.md §3).
 kinds; dedup_key carries diff `occurredAt` (CR-01); `pinnedFetch` closes the within-attempt DNS
 rebinding window (WR-01-fix).
 
-**Next milestone:** goals not yet defined — start with `/gsd-new-milestone`. Open backlog item:
-Phase 999.1 (Phase 65 UAT Test 11 — exports in MS Project).
+**Next milestone:** goals not yet defined — start with `/gsd-new-milestone`.
+Disposition: Phase 999.1 (Phase 65 UAT Test 11 — exports in MS Project) grep-verified dangling — promoted to Phase 69 and closed in v2.6 (see milestones/v2.6-ROADMAP.md); no live 999.1 phase exists (.planning/, docs/, 2026-11-29)
 
 <details>
 <summary>v2.4 planning record (pre-ship) — kept for context</summary>

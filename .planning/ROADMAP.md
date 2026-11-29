@@ -39,7 +39,7 @@ needed), **Tier-1 full-suite evidence lands last**.
 
 - [x] **Phase 121: Release Identity, Archive Hygiene & Park Classification** - Make the repo's account of what shipped true, empty `.planning/phases/`, and classify the three parks — all before the reformat diff exists (completed 2026-11-29)
 - [x] **Phase 122: Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair** - Exclude the four paths the reformat would destroy, fix the i18n scanner so a paren-stripped lookup is not read as a display table, and bring the dead e2e gate back to life before the e2e zone needs verifying (completed 2026-11-29)
-- [ ] **Phase 123: Reformat Zones — src, e2e, server.js, rest** - Four zone commits, each green on its own, with `server.js` alone and the pins unmoved
+- [x] **Phase 123: Reformat Zones — src, e2e, server.js, rest** - Four zone commits, each green on its own, with `server.js` alone and the pins unmoved (completed 2026-11-29)
 - [ ] **Phase 124: Reformat Zone — test/ Last, and the 19 Re-Anchors** - The 167-file zone lands last with its 19 reformat-caused assertions repaired by matching strategy, closing the repo-wide format gate
 - [ ] **Phase 125: Park Closure on the Settled Tree** - Close the three parks at the evidence tier each classification supports, keyed on test name, with no skip and no retry
 
@@ -119,14 +119,14 @@ Plans:
   4. Pins are unmoved at `data-a 634 / data-v 95 / data-r 64`; the `verbs` pin's `86 → 85` delta is reconciled to a named `file:line` in the phase summary **before** any pin edit, and no pin was edited to make a gate pass
   5. `git diff -w --stat` is empty for each of the four commits — no identifier, string literal or assertion value changed — and after the `e2e/` zone commit `npm run e2e` still executes all 155 tests with **exactly** the 6 pre-existing failures recorded in Phase 122 (no new failure, no abort): the reformat contributes zero e2e regressions, measured rather than assumed
 
-**Plans**: 5 plans (sequential — one commit-group per plan, waves 1–5)
+**Plans**: 5/5 plans complete (sequential — one commit-group per plan, waves 1–5)
 
 Plans:
-- [ ] 123-01-PLAN.md — Pre-zone verbs-regex fix (fix(123-00)) + D-123-3 scratch proof + 2832/0 baseline (FMT-08)
-- [ ] 123-02-PLAN.md — src zone: rows 2–8 repairs ahead (fix(123-01-a)) + pure-whitespace reformat style(123-01) + gates (FMT-01, FMT-08)
-- [ ] 123-03-PLAN.md — e2e zone: style(123-02) + gates + the one e2e run vs 122-E2E-BASELINE (FMT-02)
-- [ ] 123-04-PLAN.md — server.js alone: rows 9–10 repairs ahead (fix(123-03-a)) + solo style(123-03) + gates (FMT-03)
-- [ ] 123-05-PLAN.md — rest zone: row-11 repair ahead (fix(123-04-a)) + style(123-04) + criteria 1/3/5 proofs + annotations (FMT-04, FMT-08)
+- [x] 123-01-PLAN.md — Pre-zone verbs-regex fix (fix(123-00)) + D-123-3 scratch proof + 2832/0 baseline (FMT-08)
+- [x] 123-02-PLAN.md — src zone: rows 2–8 repairs ahead (fix(123-01-a)) + pure-whitespace reformat style(123-01) + gates (FMT-01, FMT-08)
+- [x] 123-03-PLAN.md — e2e zone: style(123-02) + gates + the one e2e run vs 122-E2E-BASELINE (FMT-02)
+- [x] 123-04-PLAN.md — server.js alone: rows 9–10 repairs ahead (fix(123-03-a)) + solo style(123-03) + gates (FMT-03)
+- [x] 123-05-PLAN.md — rest zone: row-11 repair ahead (fix(123-04-a)) + style(123-04) + criteria 1/3/5 proofs + annotations (FMT-04, FMT-08)
 
 ---
 
@@ -181,7 +181,7 @@ Phases execute in numeric order: 121 → (121.1 if INSERTED) → 122 → 123 →
 |-------|----------------|--------|-----------|
 | 121. Release Identity, Archive Hygiene & Park Classification | 3/3 | Complete    | 2026-11-29 |
 | 122. Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair | 3/3 | Complete    | 2026-11-29 |
-| 123. Reformat Zones — src, e2e, server.js, rest | 0/TBD | Not started | - |
+| 123. Reformat Zones — src, e2e, server.js, rest | 5/5 | Complete    | 2026-11-29 |
 | 124. Reformat Zone — test/ Last, and the 19 Re-Anchors | 0/TBD | Not started | - |
 | 125. Park Closure on the Settled Tree | 0/TBD | Not started | - |
 

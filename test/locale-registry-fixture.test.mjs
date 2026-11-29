@@ -1,15 +1,19 @@
 // KNOWN FLAKE (R-16: document-not-chase) — sibling sighting of the v3.3-era
 // scheduler/load contention family whose record lives in the
-// test/backup-routes.test.mjs header comment: during phase 110 verification
-// the i18n scan gate here failed under FULL-SUITE load only, and an isolated
-// rerun was 5/5 green (evidence:
+// test/backup-routes.test.mjs header comment: the i18n scan gate test here
+// (:161, "the i18n scan gate reports zero findings across the fixture
+// lifecycle") failed under FULL-SUITE load only during phase 110
+// verification, and an isolated rerun was 5/5 green (evidence:
 // .planning/phases/110-docs-test-housekeeping/110-VERIFICATION.md). This
 // proves the family is contention, not backup-specific. Family members:
-// test/backup-routes.test.mjs ~:508 and test/governance.test.mjs:242 (the
-// operator-workspaces-members test, failed under full-suite load during
-// 111 verification) — see the backup-routes header for the complete record.
+// test/backup-routes.test.mjs :534 and test/governance.test.mjs :197 (the
+// delete-with-dispositions test, failed under full-suite load during 111
+// verification) — see the backup-routes header for the complete record.
 // Full-suite sightings
 // are not regressions; runner serialization is parked as future housekeeping.
+// VERDICT (121-03, PARK-01): chemin déterministe: non — absence documentée
+// (scan is deterministic — i18n-scan.mjs main() returns 0/1; contention,
+// not code) — disposition: fermeture documentée en 125.
 /* The one-JSON-file-is-one-locale contract, proven end-to-end with a real fixture.
    D-08 / Pitfall 6: adding a locale must require exactly one thing — dropping a JSON file
    into src/locales/. This suite drops a fixture (xx.json), runs the SAME `vite build` CI

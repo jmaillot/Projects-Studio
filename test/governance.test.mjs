@@ -1,14 +1,19 @@
 /* KNOWN FLAKE (R-16: document-not-chase) — sibling sighting of the
    v3.3-era scheduler/load contention family whose record lives in the
-   test/backup-routes.test.mjs header comment: the operator-workspaces-members
-   test below (~line 242, "GET /api/auth/operator/workspaces/:id/members
-   returns members and active reassign targets") failed under FULL-SUITE
-   load during 111 verification and is isolated-green on rerun
-   (evidence: .planning/phases/111-VERIFICATION.md, Note 1 — the note
+   test/backup-routes.test.mjs header comment: the delete-with-dispositions
+   test below (:197, "delete with full dispositions → 200 …") failed under
+   FULL-SUITE load during 111 verification and is isolated-green on rerun
+   (the "operator-workspaces-members" name originally recorded here belongs
+   to the members test at :253, not :242-inside-:197 — honest note per
+   121-03; evidence: .planning/phases/111-VERIFICATION.md, Note 1 — the note
    initially misattributed this sighting to webhook-routes; corrected per
-   R-21 in v3.10). Family record: backup-routes + locale-registry-fixture +
-   this file's :242 members test. Full-suite sightings are not regressions;
-   runner serialization is parked as future housekeeping. */
+   R-21 in v3.10). Family record: backup-routes :534 +
+   locale-registry-fixture :161 + this file's :197 delete test. Full-suite
+   sightings are not regressions; runner serialization is parked as future
+   housekeeping. VERDICT (121-03, PARK-01): chemin déterministe: non —
+   absence documentée (governance delete runs db.tx at server.js:12136,
+   rollback discipline pinned at db-adapter.mjs:636-671 — failures surface
+   as non-200) — disposition: fermeture documentée en 125. */
 /* Governance suite (Phase 79, WSG-07/WSG-08). Proves the operator-gated
    /api/auth/operator/workspaces route family, the workspaces.archived soft
    flag (schema + migration + requireWorkspace entry funnel), the empty-only

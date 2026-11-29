@@ -23,7 +23,7 @@
    ===================================================================== */
 
 // KNOWN FLAKE (R-16: document-not-chase) — this file hosts the v3.3-era
-// scheduler/load contention family: the restore re-upload test (~:508,
+// scheduler/load contention family: the restore re-upload test (:534,
 // "restore upload: a re-uploaded instance archive publishes as
 // uploaded-<name>") can fail under FULL-SUITE load only (real backup run +
 // pollCurrent under CPU contention, sharing the process with the v3.3
@@ -33,8 +33,10 @@
 // way under full-suite load during 110 verification (see its header for
 // the sibling record), and test/governance.test.mjs:242 (the
 // operator-workspaces-members test) failed the same way during 111
-// verification — the family record lists backup-routes ~:508,
-// locale-registry-fixture, and governance :242; test/webhook-routes.test.mjs
+// verification — the family record lists backup-routes :534,
+// locale-registry-fixture, and governance :197 (the delete-with-dispositions test; the
+// "operator-workspaces-members" name quoted above belongs to the members test at :253 —
+// see governance's header for the honest note); test/webhook-routes.test.mjs
 // has one transient 404 sighting (109-VERIFICATION), but its 'active'/'failing'
 // assertion was the D-06 time-bomb, NOT contention — fixed in v3.10
 // (family evidence in
@@ -46,6 +48,9 @@
 // D-06 time-bomb, not a stable failure — misattribution corrected per
 // R-21.] Runner serialization is
 // parked as future housekeeping (R-16).
+// VERDICT (121-03, PARK-01): chemin déterministe: non — absence documentée
+// (route catch honest at server.js:10971-10977, no silent swallow) —
+// disposition: fermeture documentée en 125.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';

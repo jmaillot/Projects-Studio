@@ -1,0 +1,38 @@
+=== scratch proof: 7 src-zone repairs (123-RESEARCH rows 2-8) verified against the genuinely prettier-formatted src tree, then on the restored unformatted tree (123-02 Task 1) ===
+date: 2026-11-29T17:55:00Z
+
+Command sequence (mechanics per PATTERNS § 4 Format 2, swap-in-place variant):
+
+  1. npx prettier --write --config .prettierrc.json src         # src zone formatted IN PLACE (always --config .prettierrc.json)
+  2. node --test test/backup-history-client.test.mjs test/xws-gate.test.mjs test/mappings-client.test.mjs test/restore-client.test.mjs test/pwa-banner.test.mjs test/export-client.test.mjs test/governance-console.test.mjs test/i18n-shell.test.mjs test/i18n-toast.test.mjs test/i18n-core-features.test.mjs
+     → RED run, exactly 7 failures = RESEARCH rows 2-8, one per row:
+       not ok 18  90-03 → UAT round-5 ... missing-blob WARNING  (row 2, backup-history-client)
+       not ok 42  the modal format list xlsx/mspdi/csv          (row 7, export-client)
+       not ok 52  the roster-empty guard carries grant CTA      (row 8, governance-console)
+       not ok 124 A.mapEditAsk/Save/Cancel stage the draft      (row 4, mappings-client)
+       not ok 177 main.js wires the banner [73-01] block        (row 6, pwa-banner)
+       not ok 216 95-05: the overwrite payload ...           (row 5, restore-client)
+       not ok 224 the Run-now workspace picker backupScopes     (row 3, xws-gate)
+  3. apply the 7 matching-strategy repairs to test/ (values verbatim)
+  4. re-run step 2 → GREEN: tests 224 / pass 224 / fail 0 / skipped 0, exit 0
+     (includes the three pin files: data-a 634 / data-v 95 / data-r 64 unmoved, FMT-08)
+  5. git checkout -- src                                       # byte-identical restore
+  6. git status --short -- src → EMPTY (restore confirmed)
+  7. node --test <the 7 repaired files> on the restored UNFORMATTED tree
+     → GREEN: tests 172 / pass 172 / fail 0, exit 0 (repairs match both reflow shapes)
+
+--- measured reflow shapes per row (formatted src, prettier printWidth 160) ---
+row 2 src/pages/backup.js:219  `const warn = run.status === 'succeeded' && Number(run.missing_blob_count) > 0;` STAYED single-line (fits 160); the break is the amber-badge ternary: `(warn\n          ? \` <span ...` — tail `</span>\`\n          : '')`. Repair: `warn\s*\?\s*` + `<\/span>\`\s*:\s*''`.
+row 3 src/pages/backup.js:76   wraps as measured: `const runNowScopes =\n    Array.isArray(S.ui.backupScopes) && S.ui.backupScopes.length`. Repair: `runNowScopes\s*=\s*Array\.isArray\(\s*S\.ui\.backupScopes\)\s*&&\s*S\.ui\.backupScopes\.length` (kept the `.length` tail — value fidelity).
+row 4 src/actions/actions.js   the three block extractors `/A\.mapEdit\w+ = … => \{[\s\S]*?\n\};/` STILL MATCH post-reformat (top-level closers keep 0-indent `};`); the actual break is the inner assert `/S\.ui\.mapEdit = \{ id: row\.id/` — the staged-draft object wraps one-key-per-line. Repair: extractor anchors untouched, inner regex → `/S\.ui\.mapEdit = \{\s*id: row\.id/`. NOTE: the plan's proposed `\n\s*\};` extractor anchor was scratch-tested and REJECTED — it false-stops at the wrapped object literal's `\n  };` closer (truncates ask[0] mid-body, breaking the openModal idiom assert). Measured deviation, recorded in 123-02-SUMMARY.
+row 5 src/actions/actions.js:6086  the slice boundary `const scopeId = S.ui.restorePreviewData?.data?.scope?.id;` (55 chars) STAYED single-line; the actual break is the long POST includes wrapping one-arg-per-line with trailing comma. Repair: includes → whitespace-tolerant regex with `,?\s*\}` tail (matches both single-line untrailing-comma and multi-line trailing-comma shapes).
+row 6 src/main.js:98           chain wraps: `bannerMod()\n  .then(m => m.checkIos())\n  .catch(bannerChunkFailed);`. Repair: includes → regex `bannerMod\(\)\s*\.then\(\s*m\s*=>\s*m\.checkIos\(\)\s*\)\s*\.catch\(\s*bannerChunkFailed\s*\)`; the bannerBlock slice's indexOf literal → same regex via .search() (indexOf would return −1 on the formatted tree).
+row 7 src/overlays/modals.js:443  `const FORMATS = api.enabled\n    ? [ … ]\n    : [['csv', 'table-2']];` — single-line split breaks. Repair: bounded slice `indexOf('const FORMATS') … indexOf(';', start)` (same-file SERVER_FORMATS idiom), parse `?`/`:` against the slice.
+row 8 src/pages/governance.js:212  `empty(\n  'users',\n  t('page.governance.superRosterEmptyTitle'),\n  t('page.governance.superRosterEmptyBody'),\n  \`<div …` — repair: `\s*` seams at `empty(` / `,` / `, \`` seams, trailing backtick kept (matches both shapes). The second regex `justify-content:center;margin-top:10px">\$\{grantBtn\}<` still matches (template-literal line intact) — untouched.
+
+--- green on formatted tree (step 4) ---
+tests 224 / pass 224 / fail 0 / skipped 0, exit=0
+--- restored-tree confirmation ---
+git status --short -- src → EMPTY (byte-identical restore confirmed)
+--- green on unformatted tree (step 7) ---
+tests 172 / pass 172 / fail 0, exit=0

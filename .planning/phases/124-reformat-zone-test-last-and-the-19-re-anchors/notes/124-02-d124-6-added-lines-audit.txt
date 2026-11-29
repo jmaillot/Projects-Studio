@@ -1,0 +1,119 @@
+# D-124-6 mechanical audit — added-lines classification + .skip census (Phase 124, plan 02)
+# Measured 2026-11-29 on the committed tree (HEAD = cf492d05), via git diff / git grep (read-only).
+# prettier 3.10.1; .prettierrc.json byte-identical to b4774cb1 (verified exit 0 by 124-01 Task 1).
+# FMT-06 rule, restated verbatim: matching strategy only — never expected value, never a skip, never a widen.
+# Scope: ADDED lines of the phase's test/ diff `git diff 5bd24a70d6e8ff8f83a0c33e0a692153f1b1192f..HEAD -- test/`
+#        (PRE_PHASE_HEAD anchor from 124-01; NOT a tree census — reflow alone shifts regex-line counts,
+#        research Pitfall 5: db-adapter 13→14, export-prohibition 9→8, static-db-audit 4→3).
+
+## 1. .skip census (criterion 3 anchor)
+
+$ git grep -o '\.skip(' b4774cb1 -- test/ | wc -l
+3
+$ git grep -o '\.skip(' HEAD -- test/ | wc -l
+3
+$ git grep -o '\.skip(' HEAD -- test/
+HEAD:test/compose-config.test.mjs:.skip(
+HEAD:test/compose-config.test.mjs:.skip(
+HEAD:test/export-xlsx.test.mjs:.skip(
+→ 3 = 3 (compose-config ×2, export-xlsx ×1). UNCHANGED. PASS.
+
+## 2. Added-lines classification
+
+$ git diff 5bd24a70..HEAD --stat -- test/ | tail -1
+ 168 files changed, 7903 insertions(+), 3204 deletions(-)
+
+The plan's step-2 expectation ("ZERO added regex lines" via `grep '^+'` filtering) is unsatisfiable
+on a real reflow: prettier's line joins/splits/splits make pre-existing regex lines appear as ADDED
+(8071 '+' lines vs 3204 '-' lines — the delta is wrapping, not content). Equivalent-intent
+classification substituted (deviation precedent, recorded in 124-02-SUMMARY), with FOUR mechanical
+proofs that zero NEW regex content was introduced:
+
+(a) Regex-token set identity across the diff — every regex-literal-looking token in ADDED lines
+    also appears in REMOVED lines (0 novel tokens):
+
+$ git diff 5bd24a70..HEAD -- test/ | grep '^-' | grep -vE '^---' | grep -oE '/[^/ ]{2,60}/[gimsuy]*' | sort -u > removed-tokens.txt
+$ git diff 5bd24a70..HEAD -- test/ | grep '^+' | grep -vE '^\+\+\+' | grep -oE '/[^/ ]{2,60}/[gimsuy]*' | sort -u > added-tokens.txt   # 125 tokens
+$ comm -13 removed-tokens.txt added-tokens.txt | wc -l
+0
+→ NO added regex literal absent from the removed set. PASS.
+
+(b) 'new RegExp' occurrence count identical:
+
+$ git grep -o 'new RegExp' 5bd24a70 -- test/ | wc -l   → 67
+$ git grep -o 'new RegExp' HEAD -- test/ | wc -l       → 67
+PASS.
+
+(c) Backslash-class fragment multiset identical:
+
+$ git grep -oh '\\[dwsSbW]' 5bd24a70 -- test/ | sort | uniq -c > base-cls.txt
+$ git grep -oh '\\[dwsSbW]' HEAD -- test/ | sort | uniq -c > head-cls.txt
+$ diff base-cls.txt head-cls.txt && echo IDENTICAL
+IDENTICAL
+PASS.
+
+(d) Super-string proof: 124-01's exhaustive round-trip purity (168/168 files byte-equal to
+    prettier(parent)) makes ANY new or edited regex literal impossible — prettier re-emits the
+    parent's content verbatim modulo whitespace; a content change would break byte-equality.
+
+Classification outcome: ZERO added regex lines requiring re-anchor classification (the measured
+re-anchor list is empty per D-124-1). The 123-REVIEW yardsticks were not needed (no A1 contingency).
+
+## 3. Explicit no-`.*` proof
+
+The plan's literal gate `! git diff BASE HEAD -- test/ | grep '^+' | grep -qE '\.\*'` FAILS on this
+tree — 5 lines containing `.*` appear in '+' position because the reflow rewrapped pre-existing
+lines (same unsatisfiable-literal-gate class as D-124-2's `git diff -w`). Equivalent-intent proof —
+"no `.*` quantifier INTRODUCED or WIDENED" — substituted with three mechanical checks:
+
+The 5 '+' lines containing `.*`, each with its byte-identical '-' counterpart (fragment preserved,
+wrapping only):
+
+  1. test/backup-smb-client.test.mjs
+     -  const imports = [...src.matchAll(/^import .* from '([^']+)';?\s*$/gm)].map((m) => m[1]);
+     +  const imports = [...src.matchAll(/^import .* from '([^']+)';?\s*$/gm)].map(m => m[1]);
+     → regex `/^import .* from '([^']+)';?\s*$/gm` byte-identical both sides (arrow-paren reflow).
+  2. test/digest.test.mjs
+     -  if (process.env.DBG91) console.log('D08 RAW:', smtp.payloads.slice(payloadsBeforeD08).map(r => (r.match(/^Subject: (.*)$/m) || [])[1]));
+     +  smtp.payloads.slice(payloadsBeforeD08).map(r => (r.match(/^Subject: (.*)$/m) || [])[1]),
+     → regex `/^Subject: (.*)$/m` byte-identical both sides (statement rewrap).
+  3. test/email-outbox.test.mjs
+     -    m.data.match(/^Subject: (.*)$/m)[1]
+     +      .match(/^Subject: (.*)$/m)[1]
+     → regex `/^Subject: (.*)$/m` byte-identical (method-chain rewrap).
+  4. test/tfa-multi-factor.test.mjs
+     -    db.prepare('select rc.* from recovery_codes rc join users u on u.id = rc.user_id where u.email = ? order by rc.created_at').all(email));
+     +    db.prepare('select rc.* from recovery_codes rc join users u on u.id = rc.user_id where u.email = ? order by rc.created_at').all(email),
+     → SQL `rc.*` column selector byte-identical (not even a regex — trailing paren→comma join).
+  5. test/unsubscribe-token.test.mjs
+     -  assert.ok(!/\?|&|@|:.*@/.test(unsubscribeUrl(KEY, 'https://app.test', WS_ID, USER_ID).split('/unsubscribe/')[1]), 'opaque single path segment — no readable identifiers (D-09/D-12)');
+     +    !/\?|&|@|:.*@/.test(unsubscribeUrl(KEY, 'https://app.test', WS_ID, USER_ID).split('/unsubscribe/')[1]),
+     → regex `/\?|&|@|:.*@/` byte-identical (assert rewrap; message unchanged).
+
+Whole-tree occurrence counts:
+
+$ git grep -o '\.\*' 5bd24a70 -- test/ | wc -l   → 111
+$ git grep -o '\.\*' HEAD -- test/ | wc -l       → 111
+PASS (occurrence counts identical; `grep -o` counts occurrences, immune to join/split).
+
+Context-fragment multiset (10 chars either side of `.*`) byte-identical:
+
+$ git grep -oh '.\{0,10\}\.\*.\{0,10\}' 5bd24a70 -- test/ | sort | uniq -c | sort -k2 > base-frags.txt
+$ git grep -oh '.\{0,10\}\.\*.\{0,10\}' HEAD -- test/ | sort | uniq -c | sort -k2 > head-frags.txt
+$ diff base-frags.txt head-frags.txt && echo IDENTICAL
+IDENTICAL
+PASS — every `.*` sits in the byte-identical surrounding context at base and HEAD: no `.*` was
+introduced, removed, or widened anywhere in test/.
+
+## VERDICT
+
+- .skip census: 3 = 3 (b4774cb1 = HEAD; compose-config ×2, export-xlsx ×1) — criterion 3 anchor HOLDS.
+- Added-lines classification: ZERO new regex content introduced (token-set identity 0 novel,
+  new RegExp 67=67, class multiset identical, round-trip 168/168) — FMT-06 matching-strategy rule
+  respected; no re-anchor classification entries (null result per D-124-1).
+- No `.*` quantifier introduced or widened: occurrence count 111=111, fragment multiset identical,
+  all 5 '+' `.*` lines byte-identical to their '-' counterparts (pre-existing, reflow-wrapped).
+- The plan's literal `grep '^+' | grep -qE '\.\*'` gate is unsatisfiable on a real reflow;
+  equivalent-intent mechanical proofs above substituted and recorded in 124-02-SUMMARY.md.
+
+→ D-124-6 / FMT-06 PROVEN; criterion 3 closed.

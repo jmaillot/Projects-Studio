@@ -84,13 +84,37 @@ import { buildWorkbook } from './export/xlsx.js';
 import { buildMspdi } from './export/mspdi.js';
 /* Phase 86 (86-02, D-16): the /api/backup/runs surface — trigger + status
    routes wire the 86-01 pipeline; run-state/sweep/claim all come from it. */
-import { runExport, getRunState, cancelRun, sweepStaleBackupStaging, purgeSnapshots, setBackupRunWriter, setBackupDestination, setBackupGfsBucketProvider, scopeLabel, runLabel, instanceSlug, backupsRoot, sha256AndSize } from './export/backup.js';
+import {
+  runExport,
+  getRunState,
+  cancelRun,
+  sweepStaleBackupStaging,
+  purgeSnapshots,
+  setBackupRunWriter,
+  setBackupDestination,
+  setBackupGfsBucketProvider,
+  scopeLabel,
+  runLabel,
+  instanceSlug,
+  backupsRoot,
+  sha256AndSize,
+} from './export/backup.js';
 import { parseCron, nextRunAt, describeCron, cronToPreset } from './export/cron.js';
 import { assignGfsBuckets, gfsBucketFor } from './export/gfs.js'; // Phase 92 (BKNAME-02): THE single pure GFS definition — verbatim relocation
 import { probeS3, statS3 } from './export/s3.js'; // 88-01 seam (staged-fetch read-back) — Plan 103-02: the mirror legs collapsed into resolveRestoreSource (imported from export/restore.js below); server.js no longer calls the seams directly. 108-01: statS3 (CARRY-01, NEW name — never probeS3 on the stat route, D-89-14 12-site pin)
 import { connectFtp, probeFtp, statFtp } from './export/ftp.js'; // Phase 98 (98-01): the 97 zero-dep client — descriptor upload/verify wiring; 98-02: probeFtp (DEST-03); the ftp mirror leg rides resolveRestoreSource (Plan 103-02). 108-01: statFtp (CARRY-01)
 import { probeSmb, connectSmb, statSmb } from './export/smb.js'; // Phase 100 (100-03): the 99 zero-dep client — probeSmb (DEST-03 SC-2 probe parity); 100-04: connectSmb for the prune wrappers; the smb mirror leg rides resolveRestoreSource (Plan 103-02). 108-01: statSmb (CARRY-01, CREATE-minus-READ frame — never rm()'s delete-on-close)
-import { streamVerifyArchive, sweepStaleRestoreStaging, runRestore, restoreOverwriteUnit, restoreInstanceUnit, setRestoreRunEmitter, resolveRestoreSource, restoreRemoteKey, mirrorMissing } from './export/restore.js';
+import {
+  streamVerifyArchive,
+  sweepStaleRestoreStaging,
+  runRestore,
+  restoreOverwriteUnit,
+  restoreInstanceUnit,
+  setRestoreRunEmitter,
+  resolveRestoreSource,
+  restoreRemoteKey,
+  mirrorMissing,
+} from './export/restore.js';
 import frLocale from './src/locales/fr.json' with { type: 'json' };
 /* Phase 45 (D-05): async dual-backend database facade. Boot, then every
    converted callsite, goes through this module — see db-adapter.mjs. */
@@ -161,13 +185,7 @@ const ALLOW_SIGNUP = process.env.ALLOW_SIGNUP === 'true';
    defined). No trim, no case folding: unset and '' are DIFFERENT (Pitfall 4). */
 const _WORKSPACE_CREATION_RAW = process.env.WORKSPACE_CREATION;
 const WORKSPACE_CREATION =
-  _WORKSPACE_CREATION_RAW === undefined
-    ? false
-    : _WORKSPACE_CREATION_RAW === 'true'
-      ? true
-      : _WORKSPACE_CREATION_RAW === 'false'
-        ? false
-        : null; // sentinel → boot-refuse
+  _WORKSPACE_CREATION_RAW === undefined ? false : _WORKSPACE_CREATION_RAW === 'true' ? true : _WORKSPACE_CREATION_RAW === 'false' ? false : null; // sentinel → boot-refuse
 /* [2026-11-21, owner quick-task] SUPER_ACCESS: the super-access gate. When
    'false', the instance admin keeps instance-level powers (governance:
    create/archive/delete/rename, operator console) but can NO LONGER enter a
@@ -178,14 +196,7 @@ const WORKSPACE_CREATION =
    strict token discipline as WORKSPACE_CREATION (WSG-01): exactly 'true' or
    'false', unset defaults to true, any other token boot-refuses. */
 const _SUPER_ACCESS_RAW = process.env.SUPER_ACCESS;
-const SUPER_ACCESS =
-  _SUPER_ACCESS_RAW === undefined
-    ? true
-    : _SUPER_ACCESS_RAW === 'true'
-      ? true
-      : _SUPER_ACCESS_RAW === 'false'
-        ? false
-        : null; // sentinel → boot-refuse
+const SUPER_ACCESS = _SUPER_ACCESS_RAW === undefined ? true : _SUPER_ACCESS_RAW === 'true' ? true : _SUPER_ACCESS_RAW === 'false' ? false : null; // sentinel → boot-refuse
 const SEED_DATA = process.env.SEED_DATA !== 'false';
 const WORKSPACE_NAME = (process.env.WORKSPACE_NAME || 'Projects Studio').trim() || 'Projects Studio';
 const WORKSPACE_SLUG = String(process.env.WORKSPACE_SLUG || '').trim();
@@ -214,14 +225,7 @@ const S3_ACCESS_KEY_ID = String(process.env.S3_ACCESS_KEY_ID || '').trim();
 const S3_SECRET_KEY = String(process.env.S3_SECRET_KEY || '');
 const S3_REGION = String(process.env.S3_REGION || '').trim() || 'us-east-1';
 const _S3_PATH_STYLE_RAW = process.env.S3_PATH_STYLE;
-const S3_PATH_STYLE =
-  _S3_PATH_STYLE_RAW === undefined
-    ? true
-    : _S3_PATH_STYLE_RAW === 'true'
-      ? true
-      : _S3_PATH_STYLE_RAW === 'false'
-        ? false
-        : null; // sentinel → boot-refuse
+const S3_PATH_STYLE = _S3_PATH_STYLE_RAW === undefined ? true : _S3_PATH_STYLE_RAW === 'true' ? true : _S3_PATH_STYLE_RAW === 'false' ? false : null; // sentinel → boot-refuse
 
 /* Phase 96 (D-05): dormant FTP/SMB destination env — boot-frozen like the
    S3 pair. Read ONCE here; no process.env reads after boot. No FTP/SMB
@@ -283,21 +287,15 @@ if ((SMB_HOST || SMB_SHARE || SMB_USER || SMB_PASSWORD) && !(SMB_HOST && SMB_SHA
    typo must never silently weaken or open the gate. Runs before listen (the
    module top evaluates before main()), via the wired main().catch exit path. */
 if (WORKSPACE_CREATION === null) {
-  logError(
-    `WORKSPACE_CREATION: invalid value ${JSON.stringify(_WORKSPACE_CREATION_RAW)} — only 'true' or 'false' are accepted (unset defaults to false)`,
-  );
+  logError(`WORKSPACE_CREATION: invalid value ${JSON.stringify(_WORKSPACE_CREATION_RAW)} — only 'true' or 'false' are accepted (unset defaults to false)`);
   process.exit(1);
 }
 if (SUPER_ACCESS === null) {
-  logError(
-    `SUPER_ACCESS: invalid value ${JSON.stringify(_SUPER_ACCESS_RAW)} — only 'true' or 'false' are accepted (unset defaults to true)`,
-  );
+  logError(`SUPER_ACCESS: invalid value ${JSON.stringify(_SUPER_ACCESS_RAW)} — only 'true' or 'false' are accepted (unset defaults to true)`);
   process.exit(1);
 }
 if (S3_PATH_STYLE === null) {
-  logError(
-    `S3_PATH_STYLE: invalid value ${JSON.stringify(_S3_PATH_STYLE_RAW)} — only 'true' or 'false' are accepted (unset defaults to true)`,
-  );
+  logError(`S3_PATH_STYLE: invalid value ${JSON.stringify(_S3_PATH_STYLE_RAW)} — only 'true' or 'false' are accepted (unset defaults to true)`);
   process.exit(1);
 }
 
@@ -308,13 +306,7 @@ if (S3_PATH_STYLE === null) {
    door composes the EXACT same pipeline (T-75-16: no bypass lane, no
    reimplemented matching). The boot-frozen consts are the module's own
    exports, evaluated once at first import. */
-import {
-  SIGNUP_DOMAINS,
-  INVITE_DOMAINS,
-  emailDomainRefusal,
-  emailFromEmail,
-  isWildcardList,
-} from './domains.js';
+import { SIGNUP_DOMAINS, INVITE_DOMAINS, emailDomainRefusal, emailFromEmail, isWildcardList } from './domains.js';
 
 /* D-05: the AES-256 master key material comes from the environment. Missing or
    unusable on the enable path → fail-closed 503 naming MASTER_KEY (D-06/D-58). */
@@ -435,7 +427,9 @@ const FTP = {
       const stored = await ftp.size(key);
       return stored === expectedSizeBytes;
     } finally {
-      await ftp.quit().catch(() => { /* best-effort */ });
+      await ftp.quit().catch(() => {
+        /* best-effort */
+      });
     }
   },
 };
@@ -1214,8 +1208,12 @@ async function initDb() {
   // it is inert after this copy. Idempotent: the update matches only rows
   // where aad_oid is still null.
   try {
-    await db.run('update users set aad_oid = (select oid from users u2 where u2.id = users.id) where aad_oid is null and exists (select 1 from users u3 where u3.id = users.id and u3.oid is not null)');
-  } catch { /* legacy column absent — fresh DB, nothing to migrate */ }
+    await db.run(
+      'update users set aad_oid = (select oid from users u2 where u2.id = users.id) where aad_oid is null and exists (select 1 from users u3 where u3.id = users.id and u3.oid is not null)',
+    );
+  } catch {
+    /* legacy column absent — fresh DB, nothing to migrate */
+  }
   // Phase 67 (67-02): delivery ctx snapshot column — additive, byte-identical
   // to the SCHEMA declaration (Pitfall P-B); second boot is a no-op.
   await adapterEnsureColumn('webhook_deliveries', 'ctx', "text not null default ''");
@@ -1616,9 +1614,7 @@ function normalizeTaskAssignees(t, memberIds) {
 
 function normalizeAssigneesData(data, memberIds = null) {
   if (!data || !Array.isArray(data.tasks)) return;
-  const ids = memberIds
-    ? new Set(memberIds)
-    : new Set((Array.isArray(data.members) ? data.members : []).map(m => m?.id).filter(Boolean));
+  const ids = memberIds ? new Set(memberIds) : new Set((Array.isArray(data.members) ? data.members : []).map(m => m?.id).filter(Boolean));
   for (const t of data.tasks) {
     if (!t || typeof t !== 'object') continue;
     normalizeTaskAssignees(t, ids);
@@ -2021,9 +2017,7 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
      An explicit private (true or false) always wins over the pref (D-04). */
   const seedPrivateIds = new Set();
   if (stored?.prefs?.defaultPrivate === true && Array.isArray(next.data?.projects)) {
-    const storedIds = new Set(
-      (Array.isArray(stored?.data?.projects) ? stored.data.projects : []).map(p => p?.id),
-    );
+    const storedIds = new Set((Array.isArray(stored?.data?.projects) ? stored.data.projects : []).map(p => p?.id));
     for (const p of next.data.projects) {
       if (p && typeof p === 'object' && p.id && !storedIds.has(p.id) && !('private' in p)) {
         seedPrivateIds.add(p.id);
@@ -2036,10 +2030,13 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
      write-guard) reads it. The roster scope set is the union of stored and
      incoming members — an admin roster edit and the task writes ride the same
      PUT, and the removed member's assignments are handled by stripMember. */
-  normalizeAssigneesData(next.data, [
-    ...((Array.isArray(stored?.data?.members) ? stored.data.members : []).map(m => m?.id)),
-    ...((Array.isArray(next.data.members) ? next.data.members : []).map(m => m?.id)),
-  ].filter(Boolean));
+  normalizeAssigneesData(
+    next.data,
+    [
+      ...(Array.isArray(stored?.data?.members) ? stored.data.members : []).map(m => m?.id),
+      ...(Array.isArray(next.data.members) ? next.data.members : []).map(m => m?.id),
+    ].filter(Boolean),
+  );
   /* [Phase 65, 65-01 D-01/D-01a/D-03] The subtask-tree whitelist sink — runs
      right after the assignee pass, BEFORE any perm gate reads tasks, so the
      stored doc and every downstream consumer (FTS, exports, MCP) always see
@@ -2053,9 +2050,7 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
      back, the catch below maps the code to a 400 (fail()), and neither the
      stored doc nor the FTS index changes. */
   {
-    const storedTasks65 = new Map(
-      (Array.isArray(stored?.data?.tasks) ? stored.data.tasks : []).map(t => [t?.id, t]).filter(([id]) => id),
-    );
+    const storedTasks65 = new Map((Array.isArray(stored?.data?.tasks) ? stored.data.tasks : []).map(t => [t?.id, t]).filter(([id]) => id));
     const subSig65 = list => JSON.stringify((Array.isArray(list) ? list : []).map(s => [s?.id, s?.parentId, s?.position, !!s?.done]));
     for (const t of next.data.tasks || []) {
       if (!t || typeof t !== 'object' || !Array.isArray(t.subtasks) || !t.subtasks.length) continue;
@@ -2111,9 +2106,7 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
   const permDeniedComments = new Set();
   const permDeniedFiles = new Set();
   const isBelowManager = !isWorkspaceManager && !!memberId;
-  const memberTeams53 = isBelowManager && membership?.workspace_id
-    ? await teamsOfMember(membership.workspace_id, memberId, membership)
-    : [];
+  const memberTeams53 = isBelowManager && membership?.workspace_id ? await teamsOfMember(membership.workspace_id, memberId, membership) : [];
   if (isBelowManager) {
     const permProjects = new Map((storedData.projects || []).map(p => [p?.id, p]).filter(([id]) => id));
     const effCache = new Map();
@@ -2137,7 +2130,10 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
       if (!t?.id) continue;
       const prev = storedTasksById.get(t.id);
       const tProj = prev?.project || t.project;
-      if (!tProj) { permDeniedTasks.add(t.id); continue; }
+      if (!tProj) {
+        permDeniedTasks.add(t.id);
+        continue;
+      }
       if (hiddenProjects.has(tProj) || reservedTasks.has(t.id)) continue;
       if (prev && !changed(prev, t)) continue;
       if (PROJECT_PERMS.indexOf(effFor(tProj)) < EDIT_RANK) permDeniedTasks.add(t.id);
@@ -2155,10 +2151,11 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
     const storedCommentsById = new Map((storedData.comments || []).map(c => [c?.id, c]).filter(([id]) => id));
     const incomingCommentIds = new Set((nextData.comments || []).map(c => c?.id).filter(Boolean));
     const storedTasksProject = new Map([...storedTasksById].map(([id, t]) => [id, t?.project || null]));
-    const commentProject = c => storedTasksProject.get(c?.task)
-      || (nextData.tasks || []).find(t => t?.id === c?.task)?.project
-      || (storedData.files || []).find(f => f?.id && f?.task === c?.task)?.project
-      || null;
+    const commentProject = c =>
+      storedTasksProject.get(c?.task) ||
+      (nextData.tasks || []).find(t => t?.id === c?.task)?.project ||
+      (storedData.files || []).find(f => f?.id && f?.task === c?.task)?.project ||
+      null;
     for (const c of nextData.comments || []) {
       if (!c?.id || !c.task) continue;
       if (hiddenProjects.has(commentProject(c)) || reservedTasks.has(c.task)) continue;
@@ -2184,7 +2181,10 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
       if (!f?.id) continue;
       const prevF = storedFilesById.get(f.id);
       const fProj = prevF?.project || f.project;
-      if (!fProj) { permDeniedFiles.add(f.id); continue; }
+      if (!fProj) {
+        permDeniedFiles.add(f.id);
+        continue;
+      }
       if (hiddenProjects.has(fProj) || reservedTasks.has(f.task)) continue;
       if (prevF && !changed(prevF, f)) continue;
       if (PROJECT_PERMS.indexOf(effFor(fProj)) < EDIT_RANK) permDeniedFiles.add(f.id);
@@ -2341,7 +2341,7 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
       if (!t?.id || !t.project) continue;
       const assigneeIds = [
         ...(Array.isArray(t.assignees) ? t.assignees : []),
-        ...((Array.isArray(t.subtasks) ? t.subtasks : []).flatMap(s => (Array.isArray(s?.assignees) ? s.assignees : []))),
+        ...(Array.isArray(t.subtasks) ? t.subtasks : []).flatMap(s => (Array.isArray(s?.assignees) ? s.assignees : [])),
       ];
       for (const a of assigneeIds) {
         if (!(await memberCanReadProject(projectById.get(t.project), wsId, a))) {
@@ -2659,7 +2659,6 @@ async function sendPushFor(wsRow, nextDoc, newNotifs, isTest = false, onlyEndpoi
     }
   }
 }
-
 
 const NOTIF_EMAIL_KIND = {
   mention: 'email_mention',
@@ -3128,9 +3127,7 @@ async function runReminderPass({ now: at = new Date() } = {}) {
       const logoUrl = acc.sections.find(s => s.logoUrl)?.logoUrl || null;
       /* Phase 91 (D-02): GLOBAL user-scoped unsubscribe token (0x02) under
          the same MASTER_KEY + https APP_URL gates the per-ws link had. */
-      const unsubscribe = unsubscribeHmacKey() && APP_URL.startsWith('https://')
-        ? unsubscribeUrlGlobal(unsubscribeHmacKey(), APP_URL, acc.userId)
-        : null;
+      const unsubscribe = unsubscribeHmacKey() && APP_URL.startsWith('https://') ? unsubscribeUrlGlobal(unsubscribeHmacKey(), APP_URL, acc.userId) : null;
       await db.tx(async () => {
         const r = await db.run('insert or ignore into email_outbox (id, workspace_id, dedup_key, kind, recipient, ctx, created_at) values (?,?,?,?,?,?,?)', [
           uid(),
@@ -3145,7 +3142,11 @@ async function runReminderPass({ now: at = new Date() } = {}) {
             appUrl: APP_URL,
             ...(logoUrl ? { logoUrl } : {}),
             ...(unsubscribe ? { unsubscribeUrl: unsubscribe } : {}),
-            sections: acc.sections.map(({ wsId: _wsId, logoUrl: _logoUrl, ...s }) => { void _wsId; void _logoUrl; return s; }),
+            sections: acc.sections.map(({ wsId: _wsId, logoUrl: _logoUrl, ...s }) => {
+              void _wsId;
+              void _logoUrl;
+              return s;
+            }),
           }),
           now(),
         ]);
@@ -3301,16 +3302,10 @@ function webhookDedupKey(hookId, event, subjectId, occurrence) {
   return occurrence == null || occurrence === '' ? base : `${base}:${occurrence}`;
 }
 function enqueueWebhookDelivery({ hookId, workspaceId, event, subjectId, occurrence, ctxJson }) {
-  return db.run('insert or ignore into webhook_deliveries (id, workspace_id, hook_id, event, dedup_key, ctx, attempt, status, created_at) values (?, ?, ?, ?, ?, ?, 0, ?, ?)', [
-    uid(),
-    workspaceId,
-    hookId,
-    event,
-    webhookDedupKey(hookId, event, subjectId, occurrence),
-    ctxJson || '',
-    'pending',
-    now(),
-  ]);
+  return db.run(
+    'insert or ignore into webhook_deliveries (id, workspace_id, hook_id, event, dedup_key, ctx, attempt, status, created_at) values (?, ?, ?, ?, ?, ?, 0, ?, ?)',
+    [uid(), workspaceId, hookId, event, webhookDedupKey(hookId, event, subjectId, occurrence), ctxJson || '', 'pending', now()],
+  );
 }
 
 /* WHK-02 (67-02) shared emission — called from EXACTLY TWO sites: the
@@ -3324,7 +3319,10 @@ function enqueueWebhookDelivery({ hookId, workspaceId, event, subjectId, occurre
 async function emitWebhookEvent(workspaceId, { projectId, event, subjectId, occurrence, ctxJson }) {
   let claimed = 0;
   try {
-    const hooks = await db.all("select id, events from webhook_hooks where workspace_id = ? and project_id = ? and status = 'active'", [workspaceId, projectId]);
+    const hooks = await db.all("select id, events from webhook_hooks where workspace_id = ? and project_id = ? and status = 'active'", [
+      workspaceId,
+      projectId,
+    ]);
     for (const hook of hooks) {
       let list = [];
       try {
@@ -3446,24 +3444,17 @@ const webhookSubjectKey = d => {
 async function webhookFailDelivery(d, newAttempt, atMs, statusCode, errorText, retryAfterHeader, payloadHash) {
   const lastError = String(errorText || '').slice(0, 500);
   if (isDead(newAttempt)) {
-    await db.run("update webhook_deliveries set status = 'dead', last_status_code = ?, last_error = ?, payload_hash = coalesce(?, payload_hash), next_attempt_at = null where id = ? and attempt = ?", [
-      statusCode,
-      lastError,
-      payloadHash ?? null,
-      d.id,
-      newAttempt,
-    ]);
+    await db.run(
+      "update webhook_deliveries set status = 'dead', last_status_code = ?, last_error = ?, payload_hash = coalesce(?, payload_hash), next_attempt_at = null where id = ? and attempt = ?",
+      [statusCode, lastError, payloadHash ?? null, d.id, newAttempt],
+    );
     return { dead: 1 };
   }
   const nextAt = nextAttemptMs({ attempt: d.attempt, retryAfterHeader, now: atMs });
-  await db.run("update webhook_deliveries set status = 'failed', next_attempt_at = ?, last_status_code = ?, last_error = ?, payload_hash = coalesce(?, payload_hash) where id = ? and attempt = ?", [
-    nextAt,
-    statusCode,
-    lastError,
-    payloadHash ?? null,
-    d.id,
-    newAttempt,
-  ]);
+  await db.run(
+    "update webhook_deliveries set status = 'failed', next_attempt_at = ?, last_status_code = ?, last_error = ?, payload_hash = coalesce(?, payload_hash) where id = ? and attempt = ?",
+    [nextAt, statusCode, lastError, payloadHash ?? null, d.id, newAttempt],
+  );
   return { failed: 1 };
 }
 
@@ -3480,13 +3471,20 @@ async function deliverWebhook(d, atMs, fetchFn, lookup) {
   /* T-67-02 guarded attempt claim: bump BEFORE the fetch — a concurrent
      pass racing on the same attempt number loses (changes = 0). Status
      stays pending/failed during the HTTP call. */
-  const claimed = await db.run('update webhook_deliveries set attempt = attempt + 1 where id = ? and attempt = ? and status in (?, ?)', [d.id, d.attempt, 'pending', 'failed']);
+  const claimed = await db.run('update webhook_deliveries set attempt = attempt + 1 where id = ? and attempt = ? and status in (?, ?)', [
+    d.id,
+    d.attempt,
+    'pending',
+    'failed',
+  ]);
   if (!claimed.changes) return { skipped: 1 };
   const newAttempt = d.attempt + 1;
   let host = '?';
   try {
     host = new URL(hook.url).host;
-  } catch { /* logged as '?' — never the full URL (T-67-03) */ }
+  } catch {
+    /* logged as '?' — never the full URL (T-67-03) */
+  }
 
   /* WHK-05 per-attempt SSRF re-check, BEFORE fetch. A refusal consumes the
      attempt and reschedules per D-05 — the guard is re-evaluated on the
@@ -3526,13 +3524,10 @@ async function deliverWebhook(d, atMs, fetchFn, lookup) {
   }
 
   if (res && res.ok) {
-    await db.run("update webhook_deliveries set status = 'delivered', delivered_at = ?, last_status_code = ?, last_error = '', payload_hash = ? where id = ? and attempt = ?", [
-      atMs,
-      res.status,
-      payloadHash,
-      d.id,
-      newAttempt,
-    ]);
+    await db.run(
+      "update webhook_deliveries set status = 'delivered', delivered_at = ?, last_status_code = ?, last_error = '', payload_hash = ? where id = ? and attempt = ?",
+      [atMs, res.status, payloadHash, d.id, newAttempt],
+    );
     logInfo(`webhook delivery ${d.id} hook ${hook.id} delivered (status ${res.status}, host ${host}, attempt ${newAttempt})`);
     return { delivered: 1 };
   }
@@ -3563,7 +3558,10 @@ async function runWebhookDeliveryPass({ now: at, fetch: fetchFn, lookup } = {}) 
   }
   let due;
   try {
-    due = await db.all("select * from webhook_deliveries where status in ('pending', 'failed') and (next_attempt_at is null or next_attempt_at <= ?) order by created_at", [atMs]);
+    due = await db.all(
+      "select * from webhook_deliveries where status in ('pending', 'failed') and (next_attempt_at is null or next_attempt_at <= ?) order by created_at",
+      [atMs],
+    );
   } catch (err) {
     logWarn(`webhook drain select: ${err.message}`);
     return tally;
@@ -3618,7 +3616,12 @@ async function emailFailDelivery(d, newAttempt, atMs, errorText) {
 async function deliverEmail(d, atMs, sendFn) {
   /* Guarded attempt claim (T-67-02 pattern): bump BEFORE the send — a
      concurrent pass racing on the same attempt number loses. */
-  const claimed = await db.run('update email_outbox set attempt = attempt + 1 where id = ? and attempt = ? and status in (?, ?)', [d.id, d.attempt, 'pending', 'failed']);
+  const claimed = await db.run('update email_outbox set attempt = attempt + 1 where id = ? and attempt = ? and status in (?, ?)', [
+    d.id,
+    d.attempt,
+    'pending',
+    'failed',
+  ]);
   if (!claimed.changes) return { skipped: 1 };
   const newAttempt = d.attempt + 1;
   let ctx;
@@ -3697,7 +3700,10 @@ async function runEmailDeliveryPassNow({ now: at, send: sendFn } = {}) {
   }
   let due;
   try {
-    due = await db.all("select * from email_outbox where status in ('pending', 'failed') and (next_attempt_at is null or next_attempt_at <= ?) order by created_at", [atMs]);
+    due = await db.all(
+      "select * from email_outbox where status in ('pending', 'failed') and (next_attempt_at is null or next_attempt_at <= ?) order by created_at",
+      [atMs],
+    );
   } catch (err) {
     logWarn(`email outbox drain select: ${err.message}`);
     return tally;
@@ -3769,15 +3775,25 @@ function webhookTestLookup(map) {
    Writer errors never propagate (the seam swallows them). */
 const writeBackupRunRow = async event => {
   if (event.kind === 'start') {
-    await db.run(
-      'insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)',
-      [event.runId, event.taskId ?? null, JSON.stringify({ kind: event.scope?.kind, id: event.scope?.id ?? null }), event.trigger, 'running', event.startedAt, now()],
-    );
+    await db.run('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)', [
+      event.runId,
+      event.taskId ?? null,
+      JSON.stringify({ kind: event.scope?.kind, id: event.scope?.id ?? null }),
+      event.trigger,
+      'running',
+      event.startedAt,
+      now(),
+    ]);
   } else if (event.kind === 'complete') {
-    await db.run(
-      'update backup_runs set status = ?, finished_at = ?, duration_ms = ?, size_bytes = ?, sha256 = ?, filename = ? where id = ?',
-      ['succeeded', event.finishedAt, event.durationMs, event.sizeBytes, event.sha256, event.filename, event.runId],
-    );
+    await db.run('update backup_runs set status = ?, finished_at = ?, duration_ms = ?, size_bytes = ?, sha256 = ?, filename = ? where id = ?', [
+      'succeeded',
+      event.finishedAt,
+      event.durationMs,
+      event.sizeBytes,
+      event.sha256,
+      event.filename,
+      event.runId,
+    ]);
     if (event.taskId) {
       /* Phase 92 (BKNAME-02, D-02): bucket-at-creation — query the task's
          PRIOR succeeded runs in the rotation ordering (`created_at asc, id
@@ -3814,18 +3830,27 @@ const writeBackupRunRow = async event => {
        carries filename/sha256/size like a success. The email gate rides it
        as a FAILED outcome (failure email on entry, recovery on later
        success, D-88-3) — handleBackupTaskOutcome needs no change. */
-    await db.run(
-      'update backup_runs set status = ?, finished_at = ?, duration_ms = ?, size_bytes = ?, sha256 = ?, filename = ?, error = ? where id = ?',
-      ['upload_failed', event.finishedAt, event.durationMs, event.sizeBytes ?? null, event.sha256 ?? null, event.filename ?? null, event.error, event.runId],
-    );
+    await db.run('update backup_runs set status = ?, finished_at = ?, duration_ms = ?, size_bytes = ?, sha256 = ?, filename = ?, error = ? where id = ?', [
+      'upload_failed',
+      event.finishedAt,
+      event.durationMs,
+      event.sizeBytes ?? null,
+      event.sha256 ?? null,
+      event.filename ?? null,
+      event.error,
+      event.runId,
+    ]);
     if (event.taskId) {
       await handleBackupTaskOutcome(event.taskId, event.runId, 'failed', event.error);
     }
   } else if (event.kind === 'fail') {
-    await db.run(
-      'update backup_runs set status = ?, finished_at = ?, duration_ms = ?, error = ? where id = ?',
-      ['failed', event.finishedAt, event.durationMs, event.error, event.runId],
-    );
+    await db.run('update backup_runs set status = ?, finished_at = ?, duration_ms = ?, error = ? where id = ?', [
+      'failed',
+      event.finishedAt,
+      event.durationMs,
+      event.error,
+      event.runId,
+    ]);
     if (event.taskId) {
       /* 87-03: outcome transition (ok→failed failure email on transition
          only, D-15 — consecutive failures never re-email). */
@@ -3843,10 +3868,10 @@ setBackupRunWriter(writeBackupRunRow);
 setBackupGfsBucketProvider(async ({ taskId, runId }) => {
   const row = await db.get('select id, created_at from backup_runs where id = ?', [runId]);
   if (!row) return null;
-  const prior = await db.all(
-    "select id, created_at from backup_runs where task_id = ? and status = 'succeeded' and id <> ? order by created_at asc, id asc",
-    [taskId, runId],
-  );
+  const prior = await db.all("select id, created_at from backup_runs where task_id = ? and status = 'succeeded' and id <> ? order by created_at asc, id asc", [
+    taskId,
+    runId,
+  ]);
   return gfsBucketFor(prior, row);
 });
 
@@ -3880,10 +3905,17 @@ async function emitRestoreRunEvent(event) {
    write through parameterized statements. */
 const writeRestoreRunRow = async event => {
   if (event.kind === 'start') {
-    await db.run(
-      'insert into restore_runs (id, scope, trigger, status, stage, archive_name, created_by, started_at, created_at) values (?,?,?,?,?,?,?,?,?)',
-      [event.runId, JSON.stringify({ kind: event.scope?.kind, id: event.scope?.id ?? null }), event.trigger, 'running', 'fetching', typeof event.archiveName === 'string' ? event.archiveName : null, typeof event.createdBy === 'string' ? event.createdBy : null, event.startedAt, now()],
-    );
+    await db.run('insert into restore_runs (id, scope, trigger, status, stage, archive_name, created_by, started_at, created_at) values (?,?,?,?,?,?,?,?,?)', [
+      event.runId,
+      JSON.stringify({ kind: event.scope?.kind, id: event.scope?.id ?? null }),
+      event.trigger,
+      'running',
+      'fetching',
+      typeof event.archiveName === 'string' ? event.archiveName : null,
+      typeof event.createdBy === 'string' ? event.createdBy : null,
+      event.startedAt,
+      now(),
+    ]);
   } else if (event.kind === 'update') {
     await db.run(
       'update restore_runs set stage = coalesce(?, stage), snapshot_run_id = coalesce(?, snapshot_run_id), snapshot_tag = coalesce(?, snapshot_tag), summary = coalesce(?, summary), final_name = coalesce(?, final_name) where id = ?',
@@ -3898,13 +3930,19 @@ const writeRestoreRunRow = async event => {
       'update restore_runs set status = ?, stage = ?, error = ?, summary = coalesce(?, summary), final_name = coalesce(?, final_name), finished_at = ? where id = ? and status = ?',
       ['failed', 'failed', String(event.error ?? '').slice(0, 300), event.summary ?? null, event.finalName ?? null, event.finishedAt, event.runId, 'running'],
     );
-    if (res.changes) await handleRestoreRunOutcome(event.runId, 'failed', { error: String(event.error ?? '').slice(0, 300), finalName: event.finalName ?? null });
+    if (res.changes)
+      await handleRestoreRunOutcome(event.runId, 'failed', { error: String(event.error ?? '').slice(0, 300), finalName: event.finalName ?? null });
   } else if (event.kind === 'finish') {
     const res = await db.run(
       'update restore_runs set status = ?, stage = ?, summary = coalesce(?, summary), final_name = coalesce(?, final_name), finished_at = ? where id = ? and status = ?',
       ['done', 'done', event.summary ?? null, event.finalName ?? null, event.finishedAt, event.runId, 'running'],
     );
-    if (res.changes) await handleRestoreRunOutcome(event.runId, 'done', { finalName: event.finalName ?? null, scopeKind: event.scopeKind ?? null, projectName: event.projectName ?? null });
+    if (res.changes)
+      await handleRestoreRunOutcome(event.runId, 'done', {
+        finalName: event.finalName ?? null,
+        scopeKind: event.scopeKind ?? null,
+        projectName: event.projectName ?? null,
+      });
   }
 };
 setRestoreRunWriter(writeRestoreRunRow);
@@ -4096,10 +4134,7 @@ function logProbeFailure(dest, probe, id) {
 
 export async function runBackupSchedulerPass({ now: at } = {}) {
   const nowMs = at instanceof Date ? at.getTime() : Number(at ?? Date.now());
-  const due = await db.all(
-    'select * from backup_tasks where enabled = 1 and next_run_at is not null and next_run_at <= ?',
-    [nowMs],
-  );
+  const due = await db.all('select * from backup_tasks where enabled = 1 and next_run_at is not null and next_run_at <= ?', [nowMs]);
   for (const task of due) {
     /* T-87-04: one malformed task never starves the others in the same tick. */
     try {
@@ -4123,14 +4158,24 @@ export async function runBackupSchedulerPass({ now: at } = {}) {
          above, so the 87-02 catch-up-once discipline holds for the skipped
          window as well. */
       if (await restoreLockHeld()) {
-        await db.run(
-          'insert into backup_runs (id, task_id, scope, trigger, status, error, started_at, created_at) values (?,?,?,?,?,?,?,?)',
-          [uid(), task.id, task.scope, 'scheduled', 'skipped_overlap', 'restore_in_progress', nowMs, nowMs],
-        );
+        await db.run('insert into backup_runs (id, task_id, scope, trigger, status, error, started_at, created_at) values (?,?,?,?,?,?,?,?)', [
+          uid(),
+          task.id,
+          task.scope,
+          'scheduled',
+          'skipped_overlap',
+          'restore_in_progress',
+          nowMs,
+          nowMs,
+        ]);
         continue;
       }
       let scope;
-      try { scope = JSON.parse(task.scope); } catch { scope = {}; }
+      try {
+        scope = JSON.parse(task.scope);
+      } catch {
+        scope = {};
+      }
       /* 86-D-10 overlap: the sweep maps runExport's SYNCHRONOUS claim refusal
          — the claim inside runExport is the atomicity point (86-02 precedent,
          chosen over a pre-claim getRunState() probe). A refused fire records
@@ -4138,10 +4183,15 @@ export async function runBackupSchedulerPass({ now: at } = {}) {
          a second export. */
       const result = await runExport(scope, { taskId: task.id, trigger: 'scheduled', taskName: task.name });
       if (!result.ok && result.code === 'backupRunInProgress') {
-        await db.run(
-          'insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)',
-          [uid(), task.id, task.scope, 'scheduled', 'skipped_overlap', nowMs, nowMs],
-        );
+        await db.run('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)', [
+          uid(),
+          task.id,
+          task.scope,
+          'scheduled',
+          'skipped_overlap',
+          nowMs,
+          nowMs,
+        ]);
       }
     } catch (err) {
       /* D-06 never-silent, THROW-path half (Phase 119, SF-01/SF-02, R-27/R-26).
@@ -4163,19 +4213,22 @@ export async function runBackupSchedulerPass({ now: at } = {}) {
       const msg = String(err?.message || err).slice(0, 500);
       let failedRunId = null;
       try {
-        const stale = await db.get(
-          "select id from backup_runs where task_id = ? and status = 'running' order by started_at desc limit 1",
-          [task.id],
-        );
+        const stale = await db.get("select id from backup_runs where task_id = ? and status = 'running' order by started_at desc limit 1", [task.id]);
         if (stale) {
           await db.run("update backup_runs set status = 'failed', error = ?, finished_at = ? where id = ?", [msg, nowMs, stale.id]);
           failedRunId = stale.id;
         } else {
           failedRunId = uid();
-          await db.run(
-            'insert into backup_runs (id, task_id, scope, trigger, status, error, started_at, created_at) values (?,?,?,?,?,?,?,?)',
-            [failedRunId, task.id, task.scope, 'scheduled', 'failed', msg, nowMs, nowMs],
-          );
+          await db.run('insert into backup_runs (id, task_id, scope, trigger, status, error, started_at, created_at) values (?,?,?,?,?,?,?,?)', [
+            failedRunId,
+            task.id,
+            task.scope,
+            'scheduled',
+            'failed',
+            msg,
+            nowMs,
+            nowMs,
+          ]);
         }
       } catch (recErr) {
         logWarn(`backup scheduler: task ${task.id}: failed-row record skipped: ${recErr?.message || recErr}`);
@@ -4213,10 +4266,12 @@ async function sweepStaleBackupRuns() {
    UPDATEs (no DDL — D-89-31: schema comes from boot runSchema only). */
 async function sweepStaleRestoreRuns() {
   const marked =
-    (await db.run(
-      "update restore_runs set status = 'interrupted', stage = 'failed', error = 'interrupted at boot', finished_at = ? where status = 'running'",
-      [now()],
-    ))?.changes || 0;
+    (
+      await db.run(
+        "update restore_runs set status = 'interrupted', stage = 'failed', error = 'interrupted at boot', finished_at = ? where status = 'running'",
+        [now()],
+      )
+    )?.changes || 0;
   const released = (await db.run('update restore_lock set claimed_by = null, claimed_at = null where claimed_by is not null'))?.changes || 0;
   return { marked, released };
 }
@@ -4399,7 +4454,9 @@ async function pruneFtp(key) {
     if (err?.code === 'ftpPathNotFound') return; // already pruned — success
     throw err;
   } finally {
-    await ftp.quit().catch(() => { /* best-effort */ });
+    await ftp.quit().catch(() => {
+      /* best-effort */
+    });
   }
 }
 async function pruneSmb(key) {
@@ -4411,7 +4468,9 @@ async function pruneSmb(key) {
     if (err?.smbClass === 'pathNotFound' || err?.code === 'smbPathNotFound') return; // already pruned — success
     throw err;
   } finally {
-    await smb.close().catch(() => { /* best-effort */ });
+    await smb.close().catch(() => {
+      /* best-effort */
+    });
   }
 }
 
@@ -4458,7 +4517,9 @@ async function pruneRunMirrors(taskId, taskName, deleteSet) {
         await db.run('update backup_runs set remote_pruned = 1 where id = ?', [row.id]);
         await audit(`backup_prune_ok:${dest}`);
       } catch (err) {
-        await audit(`backup_prune_failed:${dest}:${err?.key || err?.code || 'unknown'}`).catch(() => { /* the audit never becomes fatal */ });
+        await audit(`backup_prune_failed:${dest}:${err?.key || err?.code || 'unknown'}`).catch(() => {
+          /* the audit never becomes fatal */
+        });
         logWarn(`backup prune ${dest} run ${row.id}: ${err?.key || err?.code || err?.message || err}`);
       }
     }
@@ -4484,10 +4545,9 @@ export async function runBackupRotationPass({ now: at, taskId: onlyTaskId } = {}
       if (runsAsc.length < 2) continue;
       /* D-13 (T-87-07): resolve the newest VERIFIED run's explicit ID first —
          the exclusion below is by ID, never by ordering arithmetic. */
-      const newestVerified = await db.get(
-        "select id from backup_runs where task_id = ? and status = 'succeeded' order by created_at desc, id desc limit 1",
-        [taskId],
-      );
+      const newestVerified = await db.get("select id from backup_runs where task_id = ? and status = 'succeeded' order by created_at desc, id desc limit 1", [
+        taskId,
+      ]);
       /* Phase 92 (BKNAME-02): rotation READS the stored gfs_bucket — never
          re-derives from created_at (D-02: the stored column is the truth
          the naming/backfill wrote). A succeeded row with an unexpectedly
@@ -4547,10 +4607,7 @@ export async function runBackupRotationPass({ now: at, taskId: onlyTaskId } = {}
         }
       }
       const ids = deleteSet.map(r => r.id);
-      const marked = await db.run(
-        `update backup_runs set status = 'deleted' where id in (${ids.map(() => '?').join(',')}) and task_id = ?`,
-        [...ids, taskId],
-      );
+      const marked = await db.run(`update backup_runs set status = 'deleted' where id in (${ids.map(() => '?').join(',')}) and task_id = ?`, [...ids, taskId]);
       /* T-87-08: one audited rotation event per task pass — ids, per-id
          bucket and why named in the action string (house convention:
          details ride the action column). */
@@ -4613,7 +4670,10 @@ function webhookHookView(h, health) {
    otherwise 'active'. No in-app notification (D-06). */
 async function webhookHookHealth(hookId, status) {
   if (status === 'disabled') return 'disabled';
-  const dead = await db.get("select count(*) as n from webhook_deliveries where hook_id = ? and status = 'dead' and created_at >= ?", [hookId, now() - WEBHOOK_RETENTION_MS]);
+  const dead = await db.get("select count(*) as n from webhook_deliveries where hook_id = ? and status = 'dead' and created_at >= ?", [
+    hookId,
+    now() - WEBHOOK_RETENTION_MS,
+  ]);
   return dead?.n ? 'failing' : 'active';
 }
 
@@ -4640,7 +4700,12 @@ function webhookValidateBody(body, { requireUrl } = {}) {
     fields.format = body.format;
   }
   if (body?.events !== undefined) {
-    if (!Array.isArray(body.events) || !body.events.length || body.events.length > WEBHOOK_EVENTS.length || body.events.some(e => !WEBHOOK_EVENTS.includes(e))) {
+    if (
+      !Array.isArray(body.events) ||
+      !body.events.length ||
+      body.events.length > WEBHOOK_EVENTS.length ||
+      body.events.some(e => !WEBHOOK_EVENTS.includes(e))
+    ) {
       return { error: ['webhookError', `Events must be a non-empty subset of: ${WEBHOOK_EVENTS.join(', ')}`] };
     }
     fields.events = body.events;
@@ -5338,10 +5403,14 @@ async function migrateUserViews() {
       );
       if (!owner?.user_id) continue;
       for (const key of ws.keys) {
-        await db.run(
-          'insert or ignore into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)',
-          [ws.id, owner.user_id, key, '', JSON.stringify(ws.views[key]), VIEW_SCHEMA_VERSION],
-        );
+        await db.run('insert or ignore into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)', [
+          ws.id,
+          owner.user_id,
+          key,
+          '',
+          JSON.stringify(ws.views[key]),
+          VIEW_SCHEMA_VERSION,
+        ]);
       }
       /* The doc-field delete lives in the SAME transaction as the row
          copies, so a crashed boot can never leave rows and doc disagreeing. */
@@ -6399,7 +6468,10 @@ function isInstanceAdmin(user) {
    effect. Callers pass a CAP constant, never a role slug (D-09). */
 async function userCapabilities(user) {
   const rows = await db.all('select role from instance_roles where user_id = ?', [user.id]);
-  return capabilitiesFor(isInstanceAdmin(user), rows.map(r => r.role));
+  return capabilitiesFor(
+    isInstanceAdmin(user),
+    rows.map(r => r.role),
+  );
 }
 
 async function hasInstanceRole(userId, capability) {
@@ -6609,7 +6681,13 @@ async function handleApi(req, res, url) {
     let claimed = 0;
     for (const e of Array.isArray(body?.enqueue) ? body.enqueue : []) {
       try {
-        const r = await enqueueWebhookDelivery({ hookId: e.hookId, workspaceId: e.workspaceId || body?.workspaceId, event: e.event, subjectId: e.subjectId, occurrence: e.occurrence });
+        const r = await enqueueWebhookDelivery({
+          hookId: e.hookId,
+          workspaceId: e.workspaceId || body?.workspaceId,
+          event: e.event,
+          subjectId: e.subjectId,
+          occurrence: e.occurrence,
+        });
         claimed += r?.changes || 0;
       } catch (err) {
         logWarn(`webhook test enqueue: ${err.message}`);
@@ -6686,7 +6764,7 @@ async function handleApi(req, res, url) {
     if (body?.action === 'emit') {
       const event = body.event && typeof body.event === 'object' ? body.event : {};
       await emitRestoreRunEvent(event);
-      return json(res, 200, { row: event.runId ? await db.get('select * from restore_runs where id = ?', [String(event.runId)]) ?? null : null });
+      return json(res, 200, { row: event.runId ? ((await db.get('select * from restore_runs where id = ?', [String(event.runId)])) ?? null) : null });
     }
     return fail(res, 404, 'notFound', 'Unknown probe action');
   }
@@ -6815,7 +6893,11 @@ async function handleApi(req, res, url) {
          (tid matches, non-guest shape) substitutes for the claim — the IdP
          vouches for its own members' mailboxes. Guests and cross-tenant
          identities still require literal email_verified === true. */
-      const trustTenantEmail = ['true', '1', 'yes', 'on'].includes(String(process.env.OIDC_TRUST_TENANT_EMAIL ?? '').trim().toLowerCase());
+      const trustTenantEmail = ['true', '1', 'yes', 'on'].includes(
+        String(process.env.OIDC_TRUST_TENANT_EMAIL ?? '')
+          .trim()
+          .toLowerCase(),
+      );
       const verifiedEmail = claims.email_verified === true || (trustTenantEmail && isPinnedTenant && !guestShape);
       let row = await db.get('select u.* from oidc_identities i join users u on u.id = i.user_id where i.issuer = ? and i.subject = ?', [
         OIDC.config.issuer,
@@ -6932,7 +7014,9 @@ async function handleApi(req, res, url) {
             );
           });
         };
-        const groupRows = await db.all("select workspace_id, role, member_id, provenance from memberships where user_id = ? and provenance like 'group:%'", [row.id]);
+        const groupRows = await db.all("select workspace_id, role, member_id, provenance from memberships where user_id = ? and provenance like 'group:%'", [
+          row.id,
+        ]);
         for (const wsId of new Set([...mappedByWs.keys(), ...groupRows.map(r => r.workspace_id)])) {
           const mapped = mappedByWs.get(wsId);
           /* Widened Phase 81 select: the delete cell needs member_id and the
@@ -6959,7 +7043,9 @@ async function handleApi(req, res, url) {
             let liveTeamIds = new Set();
             try {
               liveTeamIds = new Set((JSON.parse(wsCell.doc)?.data?.teams || []).map(t => t?.id).filter(Boolean));
-            } catch { /* sweep-only: nothing live, nothing granted */ }
+            } catch {
+              /* sweep-only: nothing live, nothing granted */
+            }
             const claimedSet = new Set(claimState.groups);
             const livePair = new Map(); // `${teamId}\u0000${guid}` → { teamId, guid }
             for (const m of mappings) {
@@ -6976,7 +7062,20 @@ async function handleApi(req, res, url) {
                 await db.tx(async () => {
                   await db.run(
                     'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-                    [uid(), row.id, row.id, `group_team_skipped:group:${m.group_guid}:dead-team`, 0, clientIp(req), wsId, row.name, row.email, row.name, row.email, now()],
+                    [
+                      uid(),
+                      row.id,
+                      row.id,
+                      `group_team_skipped:group:${m.group_guid}:dead-team`,
+                      0,
+                      clientIp(req),
+                      wsId,
+                      row.name,
+                      row.email,
+                      row.name,
+                      row.email,
+                      now(),
+                    ],
                   );
                 });
                 continue;
@@ -6992,14 +7091,21 @@ async function handleApi(req, res, url) {
                rows (provenance null or non-group) are structurally outside
                this select — immune. Each deletion gets its own db.tx with
                its encoded audit row (T-106-03). */
-            const stale = (await db.all("select team_id, provenance from team_members where workspace_id = ? and user_id = ? and provenance like 'group:%'", [wsId, row.id])).filter(r => {
+            const stale = (
+              await db.all("select team_id, provenance from team_members where workspace_id = ? and user_id = ? and provenance like 'group:%'", [wsId, row.id])
+            ).filter(r => {
               const g = String(r.provenance).slice('group:'.length);
               return !livePair.has(`${r.team_id}\u0000${g}`) || !liveTeamIds.has(r.team_id);
             });
             for (const r of stale) {
               const guid = String(r.provenance).slice('group:'.length);
               await db.tx(async () => {
-                await db.run('delete from team_members where workspace_id = ? and user_id = ? and team_id = ? and provenance = ?', [wsId, row.id, r.team_id, r.provenance]);
+                await db.run('delete from team_members where workspace_id = ? and user_id = ? and team_id = ? and provenance = ?', [
+                  wsId,
+                  row.id,
+                  r.team_id,
+                  r.provenance,
+                ]);
                 await db.run(
                   'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
                   [uid(), row.id, row.id, `group_team_removed:group:${guid}`, 0, clientIp(req), wsId, row.name, row.email, row.name, row.email, now()],
@@ -7064,7 +7170,20 @@ async function handleApi(req, res, url) {
               await updateDoc(wsId, doc => stripMember(doc, existing.member_id, row.id));
               await db.run(
                 'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-                [uid(), row.id, row.id, `group_membership_removed:group:${guid}:lost-claim`, 0, clientIp(req), wsId, row.name, row.email, row.name, row.email, now()],
+                [
+                  uid(),
+                  row.id,
+                  row.id,
+                  `group_membership_removed:group:${guid}:lost-claim`,
+                  0,
+                  clientIp(req),
+                  wsId,
+                  row.name,
+                  row.email,
+                  row.name,
+                  row.email,
+                  now(),
+                ],
               );
             });
             continue;
@@ -7083,7 +7202,20 @@ async function handleApi(req, res, url) {
             await db.tx(async () => {
               await db.run(
                 'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-                [uid(), row.id, row.id, `group_membership_skipped:group:${mapped.groupGuid}:${skipReason}`, 0, clientIp(req), wsId, row.name, row.email, row.name, row.email, now()],
+                [
+                  uid(),
+                  row.id,
+                  row.id,
+                  `group_membership_skipped:group:${mapped.groupGuid}:${skipReason}`,
+                  0,
+                  clientIp(req),
+                  wsId,
+                  row.name,
+                  row.email,
+                  row.name,
+                  row.email,
+                  now(),
+                ],
               );
             });
             continue;
@@ -7120,7 +7252,20 @@ async function handleApi(req, res, url) {
               await db.tx(async () => {
                 await db.run(
                   'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-                  [uid(), row.id, row.id, `group_role_downgraded:group:${guid}:mapped-lower`, 0, clientIp(req), wsId, row.name, row.email, row.name, row.email, now()],
+                  [
+                    uid(),
+                    row.id,
+                    row.id,
+                    `group_role_downgraded:group:${guid}:mapped-lower`,
+                    0,
+                    clientIp(req),
+                    wsId,
+                    row.name,
+                    row.email,
+                    row.name,
+                    row.email,
+                    now(),
+                  ],
                 );
               });
               continue;
@@ -7141,7 +7286,20 @@ async function handleApi(req, res, url) {
           await db.tx(async () => {
             await db.run(
               'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-              [uid(), row.id, row.id, wasUpgrade ? `group_role_upgraded:group:${mapped.groupGuid}` : `group_granted:group:${mapped.groupGuid}`, 0, clientIp(req), wsId, row.name, row.email, row.name, row.email, now()],
+              [
+                uid(),
+                row.id,
+                row.id,
+                wasUpgrade ? `group_role_upgraded:group:${mapped.groupGuid}` : `group_granted:group:${mapped.groupGuid}`,
+                0,
+                clientIp(req),
+                wsId,
+                row.name,
+                row.email,
+                row.name,
+                row.email,
+                now(),
+              ],
             );
           });
         }
@@ -7184,9 +7342,9 @@ async function handleApi(req, res, url) {
            no used_at write on refusal — a filtered invite is neither consumed
            nor messaged, and loosening the list revives it. The signup list is
            deliberately never consulted here (one door, one rule — DOM-03). */
-        const pendingInvites = (await db.all('select * from invites where email = ? collate nocase and used_at is null and expires_at > ?', [row.email, now()])).filter(
-          invite => emailDomainRefusal(invite.email, INVITE_DOMAINS) === null,
-        );
+        const pendingInvites = (
+          await db.all('select * from invites where email = ? collate nocase and used_at is null and expires_at > ?', [row.email, now()])
+        ).filter(invite => emailDomainRefusal(invite.email, INVITE_DOMAINS) === null);
         if (pendingInvites.length === 1) {
           /* Exactly one pending invite: auto-accept with the acceptance
              recipe VERBATIM from the accept route — addMembership with the
@@ -7517,10 +7675,11 @@ async function handleApi(req, res, url) {
        endpoint URL hijack the row (reparent + key swap → silent victim
        unsubscribe). Replacement is now scoped to THIS member's own row; a
        row owned by someone else is never reparented — honest 409, keyed. */
-    const existing = await db.get(
-      'select workspace_id, user_id, created_at from push_subscriptions where endpoint = ? and workspace_id = ? and user_id = ?',
-      [endpoint, ws.id, user.id],
-    );
+    const existing = await db.get('select workspace_id, user_id, created_at from push_subscriptions where endpoint = ? and workspace_id = ? and user_id = ?', [
+      endpoint,
+      ws.id,
+      user.id,
+    ]);
     const foreign = await db.get('select user_id from push_subscriptions where endpoint = ?', [endpoint]);
     /* Any pre-existing row this session does not own in THIS workspace is
        refused (another member's row, or your own row under another
@@ -7613,10 +7772,22 @@ async function handleApi(req, res, url) {
     } catch {
       /* corrupt stored blob: read as no live state — viewOf() defaults apply */
     }
-    if (liveRow && liveChanged) await db.run('update saved_views set blob = ?, schema_version = ? where workspace_id = ? and user_id = ? and key = ? and name = ?', [JSON.stringify(live), VIEW_SCHEMA_VERSION, wsId, userId, key, '']);
+    if (liveRow && liveChanged)
+      await db.run('update saved_views set blob = ?, schema_version = ? where workspace_id = ? and user_id = ? and key = ? and name = ?', [
+        JSON.stringify(live),
+        VIEW_SCHEMA_VERSION,
+        wsId,
+        userId,
+        key,
+        '',
+      ]);
     const named = [];
     if (NAMED_VIEW_KEYS.has(key)) {
-      const rows = await db.all("select name, blob, schema_version from saved_views where workspace_id = ? and user_id = ? and key = ? and name != ''", [wsId, userId, key]);
+      const rows = await db.all("select name, blob, schema_version from saved_views where workspace_id = ? and user_id = ? and key = ? and name != ''", [
+        wsId,
+        userId,
+        key,
+      ]);
       for (const row of rows) {
         let blob = {};
         let changed;
@@ -7629,7 +7800,15 @@ async function handleApi(req, res, url) {
         } catch {
           changed = true; /* corrupt blob: normalized to the empty whitelist blob */
         }
-        if (changed) await db.run('update saved_views set blob = ?, schema_version = ? where workspace_id = ? and user_id = ? and key = ? and name = ?', [JSON.stringify(blob), VIEW_SCHEMA_VERSION, wsId, userId, key, row.name]);
+        if (changed)
+          await db.run('update saved_views set blob = ?, schema_version = ? where workspace_id = ? and user_id = ? and key = ? and name = ?', [
+            JSON.stringify(blob),
+            VIEW_SCHEMA_VERSION,
+            wsId,
+            userId,
+            key,
+            row.name,
+          ]);
         named.push({ name: row.name, blob });
       }
     }
@@ -7689,7 +7868,14 @@ async function handleApi(req, res, url) {
       const dup = rows.find(r => r.name.toLowerCase() === lower);
       if (dup && dup.name !== name) return fail(res, 409, 'viewNameConflict', 'A view with this name already exists');
       if (!dup && rows.length >= NAMED_VIEW_MAX) return fail(res, 413, 'viewLimitReached', 'Saved view limit reached (20 max)');
-      await db.run('insert or replace into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)', [ws.id, user.id, key, name, blobStr, VIEW_SCHEMA_VERSION]);
+      await db.run('insert or replace into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)', [
+        ws.id,
+        user.id,
+        key,
+        name,
+        blobStr,
+        VIEW_SCHEMA_VERSION,
+      ]);
       return json(res, 200, await viewsBody(ws.id, user.id, key));
     }
     // Merge into the existing row instead of replacing it (D-14 prohibition):
@@ -7711,7 +7897,14 @@ async function handleApi(req, res, url) {
     if (Buffer.byteLength(JSON.stringify(clean), 'utf8') > NAMED_VIEW_BLOB_MAX_BYTES) {
       return fail(res, 413, 'viewBlobTooLarge', 'Saved view is too large (2 kB max)');
     }
-    await db.run('insert or replace into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)', [ws.id, user.id, key, '', JSON.stringify(clean), VIEW_SCHEMA_VERSION]);
+    await db.run('insert or replace into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)', [
+      ws.id,
+      user.id,
+      key,
+      '',
+      JSON.stringify(clean),
+      VIEW_SCHEMA_VERSION,
+    ]);
     return json(res, 200, await viewsBody(ws.id, user.id, key));
   }
 
@@ -8485,7 +8678,7 @@ async function handleApi(req, res, url) {
       for (const p of doc?.data?.projects || []) {
         if (!p?.id) continue;
         if (!superOwner && !(await memberCanReadProject(p, row.id, myId))) continue;
-        const reason = superOwner ? 'member' : projectAccessReason(p, myId, memberTeams) ?? 'member';
+        const reason = superOwner ? 'member' : (projectAccessReason(p, myId, memberTeams) ?? 'member');
         const entry = { id: p.id, name: p.name || p.id, reason };
         if (reason === 'team') {
           const tid = memberTeams.find(t => Array.isArray(p.teams) && p.teams.includes(t));
@@ -8569,18 +8762,21 @@ async function handleApi(req, res, url) {
     const f = v.fields;
     const id = uid();
     const secret = crypto.randomBytes(32).toString('hex');
-    await db.run('insert into webhook_hooks (id, workspace_id, project_id, url, secret, format, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)', [
-      id,
-      ctx.ws.id,
-      project.id,
-      f.url,
-      secret,
-      f.format || 'teams-adaptive',
-      JSON.stringify(f.events),
-      'active',
-      ctx.membership.member_id || ctx.user.id,
-      now(),
-    ]);
+    await db.run(
+      'insert into webhook_hooks (id, workspace_id, project_id, url, secret, format, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)',
+      [
+        id,
+        ctx.ws.id,
+        project.id,
+        f.url,
+        secret,
+        f.format || 'teams-adaptive',
+        JSON.stringify(f.events),
+        'active',
+        ctx.membership.member_id || ctx.user.id,
+        now(),
+      ],
+    );
     logInfo(`webhook hook ${id} created for project ${project.id} in ws ${ctx.ws.id} (host ${new URL(f.url).host})`);
     const row = await db.get('select * from webhook_hooks where id = ?', [id]);
     /* D-10: the raw secret rides THIS response only — never a list/patch
@@ -8771,9 +8967,7 @@ async function handleApi(req, res, url) {
        the FIRST row per target wins (a demote-then-repromote reads the last
        promotion). The bootstrap owner has no promotion row at all, so its
        promotedAt/promotedByName stay null and the client renders '—'. */
-    const promos = await db.all(
-      "select target_id, actor_name, created_at from audit_log where action = 'operator_promoted' order by created_at desc",
-    );
+    const promos = await db.all("select target_id, actor_name, created_at from audit_log where action = 'operator_promoted' order by created_at desc");
     const promoBy = new Map();
     for (const p of promos) if (!promoBy.has(p.target_id)) promoBy.set(p.target_id, p);
     return json(res, 200, {
@@ -8963,7 +9157,20 @@ async function handleApi(req, res, url) {
       await db.run('update workspaces set archived = ? where id = ?', [archiving ? 1 : 0, ws.id]);
       await db.run(
         'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-        [uid(), operator.id, ws.id, archiving ? 'workspace_archived' : 'workspace_unarchived', 0, clientIp(req), ws.id, operator.name, operator.email, ws.name, ws.slug, now()],
+        [
+          uid(),
+          operator.id,
+          ws.id,
+          archiving ? 'workspace_archived' : 'workspace_unarchived',
+          0,
+          clientIp(req),
+          ws.id,
+          operator.name,
+          operator.email,
+          ws.name,
+          ws.slug,
+          now(),
+        ],
       );
     });
     await logSecurity(operator.id, archiving ? 'workspace_archived' : 'workspace_unarchived');
@@ -9090,17 +9297,36 @@ async function handleApi(req, res, url) {
       await db.run(
         'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
         [
-          uid(), operator.id, ws.id, 'workspace_deleted', 0, clientIp(req), ws.id, operator.name, operator.email,
-          `${ws.name} (slug: ${ws.slug}) — dispositions: ${reassignedN} reassigned, ${releasedN} released`, ws.slug, now(),
+          uid(),
+          operator.id,
+          ws.id,
+          'workspace_deleted',
+          0,
+          clientIp(req),
+          ws.id,
+          operator.name,
+          operator.email,
+          `${ws.name} (slug: ${ws.slug}) — dispositions: ${reassignedN} reassigned, ${releasedN} released`,
+          ws.slug,
+          now(),
         ],
       );
       for (const p of planned) {
         await db.run(
           'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
           [
-            uid(), operator.id, p.userId, p.type === 'reassign' ? 'member_reassigned' : 'member_released', 0, clientIp(req), ws.id,
-            operator.name, operator.email, p.userId,
-            p.type === 'reassign' ? `reassigned to ${p.targetName} (slug: ${p.targetSlug}) as ${p.role}` : 'released', now(),
+            uid(),
+            operator.id,
+            p.userId,
+            p.type === 'reassign' ? 'member_reassigned' : 'member_released',
+            0,
+            clientIp(req),
+            ws.id,
+            operator.name,
+            operator.email,
+            p.userId,
+            p.type === 'reassign' ? `reassigned to ${p.targetName} (slug: ${p.targetSlug}) as ${p.role}` : 'released',
+            now(),
           ],
         );
       }
@@ -9128,9 +9354,12 @@ async function handleApi(req, res, url) {
     const ws = await db.get('select id from workspaces where id = ?', [operatorWsMembersReadMatch[1]]);
     if (!ws) return fail(res, 404, 'notFound', 'Not found');
     const targets = (
-      await db.all(`select w.id, w.slug, w.name,
+      await db.all(
+        `select w.id, w.slug, w.name,
           (select count(*) from memberships m where m.workspace_id = w.id) as member_count
-        from workspaces w where w.id is not ? and w.archived = 0`, [operatorWsMembersReadMatch[1]])
+        from workspaces w where w.id is not ? and w.archived = 0`,
+        [operatorWsMembersReadMatch[1]],
+      )
     ).map(r => ({ id: r.id, slug: r.slug, name: r.name, memberCount: r.member_count }));
     return json(res, 200, {
       members: (await membersOf(ws.id)).map(m => ({ userId: m.user_id, name: m.name, email: m.email, role: m.role })),
@@ -9138,7 +9367,9 @@ async function handleApi(req, res, url) {
     });
   }
 
-  const operatorWsMemberMatch = pathname.match(/^\/api\/auth\/operator\/workspaces\/([A-Za-z0-9_-]{1,64})\/members\/([A-Za-z0-9_-]{1,64})\/(reassign|release)$/);
+  const operatorWsMemberMatch = pathname.match(
+    /^\/api\/auth\/operator\/workspaces\/([A-Za-z0-9_-]{1,64})\/members\/([A-Za-z0-9_-]{1,64})\/(reassign|release)$/,
+  );
   if (operatorWsMemberMatch && method === 'POST') {
     // Pitfall 22 order: sameOrigin FIRST, before any body read or throttle.
     if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
@@ -9158,7 +9389,20 @@ async function handleApi(req, res, url) {
         await db.run('delete from memberships where workspace_id = ? and user_id = ?', [wsId, targetUserId]);
         await db.run(
           'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-          [uid(), operator.id, targetUserId, 'member_released', 0, clientIp(req), wsId, operator.name, operator.email, targetUserId, `released from ${ws.name} (slug: ${ws.slug})`, now()],
+          [
+            uid(),
+            operator.id,
+            targetUserId,
+            'member_released',
+            0,
+            clientIp(req),
+            wsId,
+            operator.name,
+            operator.email,
+            targetUserId,
+            `released from ${ws.name} (slug: ${ws.slug})`,
+            now(),
+          ],
         );
       });
       await logSecurity(operator.id, 'member_released');
@@ -9182,7 +9426,20 @@ async function handleApi(req, res, url) {
       await db.run('delete from memberships where workspace_id = ? and user_id = ?', [wsId, targetUserId]);
       await db.run(
         'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-        [uid(), operator.id, targetUserId, 'member_reassigned', 0, clientIp(req), wsId, operator.name, operator.email, targetUserId, `reassigned to ${target.name} (slug: ${target.slug}) as ${role}`, now()],
+        [
+          uid(),
+          operator.id,
+          targetUserId,
+          'member_reassigned',
+          0,
+          clientIp(req),
+          wsId,
+          operator.name,
+          operator.email,
+          targetUserId,
+          `reassigned to ${target.name} (slug: ${target.slug}) as ${role}`,
+          now(),
+        ],
       );
     });
     await logSecurity(operator.id, 'member_reassigned');
@@ -9238,7 +9495,10 @@ async function handleApi(req, res, url) {
     }
     // T-80-07 (accepted): label is opaque display-only text — never a match
     // key, never rendered until Phase 83 (escaping happens there).
-    const label = String(body?.label || '').trim().slice(0, 200) || null;
+    const label =
+      String(body?.label || '')
+        .trim()
+        .slice(0, 200) || null;
     const t = now();
     const row = {
       id: uid(),
@@ -9330,7 +9590,7 @@ async function handleApi(req, res, url) {
         createdAt: r.created_at,
         updatedAt: r.updated_at,
         dead: !r.ws_exists || r.ws_archived === 1,
-        deadReason: !r.ws_exists ? 'workspace-deleted' : (r.ws_archived === 1 ? 'workspace-archived' : null),
+        deadReason: !r.ws_exists ? 'workspace-deleted' : r.ws_archived === 1 ? 'workspace-archived' : null,
         liveMembers: r.live_members,
       })),
     });
@@ -9362,13 +9622,26 @@ async function handleApi(req, res, url) {
       // group_mapping_saved's logInfo content); D-11: operator actor attribution.
       await db.run(
         'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-        [uid(), operator.id, row.workspace_id, 'group_mapping_deleted', 0, clientIp(req), row.workspace_id,
-         operator.name, operator.email, row.label || row.workspace_id,
-         `group ${row.group_guid} → workspace ${row.workspace_id} (${row.role})${row.label ? ` "${row.label}"` : ''}`, now()],
+        [
+          uid(),
+          operator.id,
+          row.workspace_id,
+          'group_mapping_deleted',
+          0,
+          clientIp(req),
+          row.workspace_id,
+          operator.name,
+          operator.email,
+          row.label || row.workspace_id,
+          `group ${row.group_guid} → workspace ${row.workspace_id} (${row.role})${row.label ? ` "${row.label}"` : ''}`,
+          now(),
+        ],
       );
     });
     await logSecurity(operator.id, 'group_mapping_deleted');
-    logInfo(`group mapping deleted: group ${row.group_guid} → workspace ${row.workspace_id} (${row.role})${row.label ? ` "${row.label}"` : ''} by ${operator.email}`);
+    logInfo(
+      `group mapping deleted: group ${row.group_guid} → workspace ${row.workspace_id} (${row.role})${row.label ? ` "${row.label}"` : ''} by ${operator.email}`,
+    );
     return json(res, 200, { deleted: true });
   }
 
@@ -9434,11 +9707,19 @@ async function handleApi(req, res, url) {
         next.team_id = teamId;
       }
     }
-    if (body?.label !== undefined) next.label = String(body.label || '').trim().slice(0, 200) || null;
+    if (body?.label !== undefined)
+      next.label =
+        String(body.label || '')
+          .trim()
+          .slice(0, 200) || null;
     /* MAP-03 dup pre-check on workspace retarget: another mapping of the SAME
        group already on the target workspace refuses before any write. */
     if (next.workspace_id !== row.workspace_id) {
-      const dup = await db.get('select 1 from group_mappings where group_guid = ? and workspace_id = ? and id <> ?', [row.group_guid, next.workspace_id, row.id]);
+      const dup = await db.get('select 1 from group_mappings where group_guid = ? and workspace_id = ? and id <> ?', [
+        row.group_guid,
+        next.workspace_id,
+        row.id,
+      ]);
       if (dup) return fail(res, 400, 'groupMappingDuplicate', 'That group is already mapped to this workspace');
     }
     /* Audit detail rides the DELETE's target_email slot style, but only the
@@ -9453,13 +9734,32 @@ async function handleApi(req, res, url) {
     const t = now();
     try {
       await db.tx(async () => {
-        await db.run('update group_mappings set workspace_id = ?, role = ?, team_id = ?, label = ?, updated_at = ? where id = ?', [next.workspace_id, next.role, next.team_id, next.label, t, row.id]);
+        await db.run('update group_mappings set workspace_id = ?, role = ?, team_id = ?, label = ?, updated_at = ? where id = ?', [
+          next.workspace_id,
+          next.role,
+          next.team_id,
+          next.label,
+          t,
+          row.id,
+        ]);
         // D-10/D-11: same audit shape as the DELETE sibling — operator actor,
         // GUID + workspace + before→after detail in the free-text slot.
         await db.run(
           'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-          [uid(), operator.id, next.workspace_id, 'group_mapping_updated', 0, clientIp(req), next.workspace_id,
-           operator.name, operator.email, row.label || row.workspace_id, detail, t],
+          [
+            uid(),
+            operator.id,
+            next.workspace_id,
+            'group_mapping_updated',
+            0,
+            clientIp(req),
+            next.workspace_id,
+            operator.name,
+            operator.email,
+            row.label || row.workspace_id,
+            detail,
+            t,
+          ],
         );
       });
     } catch (err) {
@@ -9471,7 +9771,15 @@ async function handleApi(req, res, url) {
     await logSecurity(operator.id, 'group_mapping_updated');
     logInfo(`group mapping updated: ${detail} by ${operator.email}`);
     return json(res, 200, {
-      mapping: { id: row.id, groupGuid: row.group_guid, workspaceId: next.workspace_id, role: next.role, kind: row.kind, teamId: next.team_id, label: next.label },
+      mapping: {
+        id: row.id,
+        groupGuid: row.group_guid,
+        workspaceId: next.workspace_id,
+        role: next.role,
+        kind: row.kind,
+        teamId: next.team_id,
+        label: next.label,
+      },
     });
   }
 
@@ -9504,7 +9812,9 @@ async function handleApi(req, res, url) {
     // bounded and newest-first (discretion bound: 100). WR-83-03: the literal
     // `group_` prefix — `_` is ESCAPED so the LIKE cannot over-match
     // `groupX:group:…` one-char variants.
-    const trail = await db.all("select action, workspace_id, created_at from audit_log where action like 'group\\_%:group:%' escape '\\' order by created_at desc limit 100");
+    const trail = await db.all(
+      "select action, workspace_id, created_at from audit_log where action like 'group\\_%:group:%' escape '\\' order by created_at desc limit 100",
+    );
     // Query C — Phase 107 (SPA-04): the Usage Log slice — the SAME escaped
     // WR-83-03 LIKE (byte-exact: an unescaped group_% would pull
     // group_mapping_saved/deleted configuration rows in, Pitfall 3), which
@@ -9514,7 +9824,9 @@ async function handleApi(req, res, url) {
     // email then stays honest-null — the FIRST-colon split for rendering is
     // a client concern (D-08) and the encoded actions are NEVER transformed
     // server-side (:9409 doctrine).
-    const usageRows = await db.all("select action, workspace_id, target_name, target_email, created_at from audit_log where action like 'group\\_%:group:%' escape '\\' order by created_at desc limit 100");
+    const usageRows = await db.all(
+      "select action, workspace_id, target_name, target_email, created_at from audit_log where action like 'group\\_%:group:%' escape '\\' order by created_at desc limit 100",
+    );
     const usage = usageRows.map(a => ({
       action: a.action,
       workspaceId: a.workspace_id,
@@ -9558,7 +9870,8 @@ async function handleApi(req, res, url) {
     const recentRows = await db.all(
       `select action, actor_name, actor_email, target_name, target_email, created_at
         from audit_log where action in ('instance_role_granted','instance_role_revoked')
-        order by created_at desc limit 8`);
+        order by created_at desc limit 8`,
+    );
     const recent = recentRows.map(a => ({
       action: a.action,
       actorName: a.actor_name,
@@ -9608,10 +9921,13 @@ async function handleApi(req, res, url) {
     const row = { id: uid(), user_id: target.id, role: body.role, granted_by: operator.id, granted_at: now() };
     // BKROLE-03/D-18/T-85-05: grant + audit share ONE db.tx.
     await db.tx(async () => {
-      await db.run(
-        'insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?,?,?,?,?)',
-        [row.id, row.user_id, row.role, row.granted_by, row.granted_at],
-      );
+      await db.run('insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?,?,?,?,?)', [
+        row.id,
+        row.user_id,
+        row.role,
+        row.granted_by,
+        row.granted_at,
+      ]);
       await db.run(
         'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
         [
@@ -9729,7 +10045,11 @@ async function handleApi(req, res, url) {
       if (kind === 'workspace') return !!(await db.get('select id from workspaces where id = ?', [id]));
       for (const ws of await db.all('select doc from workspaces')) {
         let doc;
-        try { doc = JSON.parse(ws.doc)?.data ?? {}; } catch { continue; }
+        try {
+          doc = JSON.parse(ws.doc)?.data ?? {};
+        } catch {
+          continue;
+        }
         if ((Array.isArray(doc.projects) ? doc.projects : []).some(p => p?.id === id)) return true;
       }
       return false;
@@ -9743,7 +10063,11 @@ async function handleApi(req, res, url) {
      translates server strings. */
   const backupTaskShape = row => {
     let scope;
-    try { scope = JSON.parse(row.scope); } catch { scope = {}; }
+    try {
+      scope = JSON.parse(row.scope);
+    } catch {
+      scope = {};
+    }
     /* Phase 94 (D-02): the descriptor grows `preset` — the flat reverse-map
        (cronToPreset, same parseCron discipline) the editor uses to pre-select
        the builder dropdowns; null → the readonly custom fallback. Additive
@@ -9762,7 +10086,11 @@ async function handleApi(req, res, url) {
     if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
     const user = await requireUser(req, res);
     if (!user) return;
-    if (!(await hasInstanceRole(user.id, CAP.BACKUP_MANAGE)) && !(await hasInstanceRole(user.id, CAP.RESTORE_USE)) && !(isInstanceAdmin(user) && SUPER_ACCESS)) {
+    if (
+      !(await hasInstanceRole(user.id, CAP.BACKUP_MANAGE)) &&
+      !(await hasInstanceRole(user.id, CAP.RESTORE_USE)) &&
+      !(isInstanceAdmin(user) && SUPER_ACCESS)
+    ) {
       return fail(res, 403, 'backupRoleRequired', 'You need a backup role to see that');
     }
     /* 95-05 (BKRST-05): each entry gains an ADDITIVE `projects: [{id,name}]`
@@ -9773,7 +10101,11 @@ async function handleApi(req, res, url) {
        helper). */
     const workspaces = (await db.all('select id, name, slug, doc from workspaces where archived = 0 order by name, id')).map(w => {
       let doc;
-      try { doc = JSON.parse(w.doc)?.data ?? {}; } catch { doc = {}; }
+      try {
+        doc = JSON.parse(w.doc)?.data ?? {};
+      } catch {
+        doc = {};
+      }
       return {
         id: w.id,
         name: w.name,
@@ -9954,7 +10286,25 @@ async function handleApi(req, res, url) {
     };
     await db.run(
       'insert into backup_tasks (id, name, scope, cron, tz, enabled, retention_daily, retention_weekly, retention_monthly, retention_yearly, next_run_at, s3_enabled, ftp_enabled, smb_enabled, last_notified_state, created_at, updated_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      [task.id, task.name, task.scope, task.cron, task.tz, task.enabled, task.retention_daily, task.retention_weekly, task.retention_monthly, task.retention_yearly, task.next_run_at, task.s3_enabled, task.ftp_enabled, task.smb_enabled, task.last_notified_state, task.created_at, task.updated_at],
+      [
+        task.id,
+        task.name,
+        task.scope,
+        task.cron,
+        task.tz,
+        task.enabled,
+        task.retention_daily,
+        task.retention_weekly,
+        task.retention_monthly,
+        task.retention_yearly,
+        task.next_run_at,
+        task.s3_enabled,
+        task.ftp_enabled,
+        task.smb_enabled,
+        task.last_notified_state,
+        task.created_at,
+        task.updated_at,
+      ],
     );
     await auditBackupTask(user, 'backup_task_created', task.id, task.name);
     /* MIN-07: the probe outcome at save is audited too — the backup_* audit
@@ -9962,23 +10312,27 @@ async function handleApi(req, res, url) {
        already audited above; deleteFailed is a warning, keyed in the detail). */
     if (s3Probe) {
       await auditBackupTask(user, s3Probe.ok ? 'backup_s3_probe_ok' : 'backup_s3_probe_failed', task.id, s3Probe.key);
-    if (!s3Probe.ok) logProbeFailure('s3', s3Probe, task.id);
+      if (!s3Probe.ok) logProbeFailure('s3', s3Probe, task.id);
     }
     if (ftpProbe) {
       await auditBackupTask(user, ftpProbe.ok ? 'backup_ftp_probe_ok' : 'backup_ftp_probe_failed', task.id, ftpProbe.key);
-    if (!ftpProbe.ok) logProbeFailure('ftp', ftpProbe, task.id);
+      if (!ftpProbe.ok) logProbeFailure('ftp', ftpProbe, task.id);
     }
     if (smbProbe) {
       await auditBackupTask(user, smbProbe.ok ? 'backup_smb_probe_ok' : 'backup_smb_probe_failed', task.id, smbProbe.key);
-    if (!smbProbe.ok) logProbeFailure('smb', smbProbe, task.id);
+      if (!smbProbe.ok) logProbeFailure('smb', smbProbe, task.id);
     }
     logInfo(`backup task created: ${task.name} (${task.id}) cron="${task.cron}" tz=${task.tz}`);
     /* s3Probe rides the response so the client can toast the keyed outcome
        (SC-1: probe-at-save is visible, not silent). ftpProbe rides beside
        it (98-02 DEST-03 parity); smbProbe rides beside both (100-03). */
-    return json(res, 200, s3Probe || ftpProbe || smbProbe
-      ? { task: backupTaskShape(task), ...(s3Probe ? { s3Probe } : {}), ...(ftpProbe ? { ftpProbe } : {}), ...(smbProbe ? { smbProbe } : {}) }
-      : { task: backupTaskShape(task) });
+    return json(
+      res,
+      200,
+      s3Probe || ftpProbe || smbProbe
+        ? { task: backupTaskShape(task), ...(s3Probe ? { s3Probe } : {}), ...(ftpProbe ? { ftpProbe } : {}), ...(smbProbe ? { smbProbe } : {}) }
+        : { task: backupTaskShape(task) },
+    );
   }
 
   const backupTaskMatch = pathname.match(/^\/api\/backup\/tasks\/([A-Za-z0-9_-]{1,64})$/);
@@ -10187,26 +10541,46 @@ async function handleApi(req, res, url) {
     };
     await db.run(
       'update backup_tasks set name = ?, scope = ?, cron = ?, tz = ?, enabled = ?, retention_daily = ?, retention_weekly = ?, retention_monthly = ?, retention_yearly = ?, next_run_at = ?, s3_enabled = ?, ftp_enabled = ?, smb_enabled = ?, updated_at = ? where id = ?',
-      [updated.name, updated.scope, updated.cron, updated.tz, updated.enabled, updated.retention_daily, updated.retention_weekly, updated.retention_monthly, updated.retention_yearly, updated.next_run_at, updated.s3_enabled, updated.ftp_enabled, updated.smb_enabled, updated.updated_at, id],
+      [
+        updated.name,
+        updated.scope,
+        updated.cron,
+        updated.tz,
+        updated.enabled,
+        updated.retention_daily,
+        updated.retention_weekly,
+        updated.retention_monthly,
+        updated.retention_yearly,
+        updated.next_run_at,
+        updated.s3_enabled,
+        updated.ftp_enabled,
+        updated.smb_enabled,
+        updated.updated_at,
+        id,
+      ],
     );
     await auditBackupTask(user, 'backup_task_updated', id, updated.name);
     /* MIN-07: probe outcome audit on edit — same symmetry as the create path. */
     if (s3Probe) {
       await auditBackupTask(user, s3Probe.ok ? 'backup_s3_probe_ok' : 'backup_s3_probe_failed', id, s3Probe.key);
-    if (!s3Probe.ok) logProbeFailure('s3', s3Probe, id);
+      if (!s3Probe.ok) logProbeFailure('s3', s3Probe, id);
     }
     if (ftpProbe) {
       await auditBackupTask(user, ftpProbe.ok ? 'backup_ftp_probe_ok' : 'backup_ftp_probe_failed', id, ftpProbe.key);
-    if (!ftpProbe.ok) logProbeFailure('ftp', ftpProbe, id);
+      if (!ftpProbe.ok) logProbeFailure('ftp', ftpProbe, id);
     }
     if (smbProbe) {
       await auditBackupTask(user, smbProbe.ok ? 'backup_smb_probe_ok' : 'backup_smb_probe_failed', id, smbProbe.key);
-    if (!smbProbe.ok) logProbeFailure('smb', smbProbe, id);
+      if (!smbProbe.ok) logProbeFailure('smb', smbProbe, id);
     }
     logInfo(`backup task updated: ${updated.name} (${id}) enabled=${updated.enabled}`);
-    return json(res, 200, s3Probe || ftpProbe || smbProbe
-      ? { task: backupTaskShape(updated), ...(s3Probe ? { s3Probe } : {}), ...(ftpProbe ? { ftpProbe } : {}), ...(smbProbe ? { smbProbe } : {}) }
-      : { task: backupTaskShape(updated) });
+    return json(
+      res,
+      200,
+      s3Probe || ftpProbe || smbProbe
+        ? { task: backupTaskShape(updated), ...(s3Probe ? { s3Probe } : {}), ...(ftpProbe ? { ftpProbe } : {}), ...(smbProbe ? { smbProbe } : {}) }
+        : { task: backupTaskShape(updated) },
+    );
   }
 
   /* -------------- S3 probe-at-save (Phase 88, D-88-15, SC-1) --------------
@@ -10353,9 +10727,12 @@ async function handleApi(req, res, url) {
        anywhere): s3 → probeS3, ftp → probeFtp, smb → probeSmb with the
        family's onError logWarn idiom. smb carries `guest`; NO httpWarning
        (R-3). Each seam's keyed result returns VERBATIM. */
-    const result = source === 's3' ? await probeS3(S3.config())
-      : source === 'ftp' ? await probeFtp(FTP.config())
-      : await probeSmb(SMB.config(), { onError: e => logWarn(`smb probe raw error: ${e?.message || e}`) });
+    const result =
+      source === 's3'
+        ? await probeS3(S3.config())
+        : source === 'ftp'
+          ? await probeFtp(FTP.config())
+          : await probeSmb(SMB.config(), { onError: e => logWarn(`smb probe raw error: ${e?.message || e}`) });
     await auditBackupTask(user, result.ok ? 'restore_probe_ok' : `restore_probe_failed:${source}`, user.id, result.key);
     if (!result.ok) logProbeFailure(source, result);
     logInfo(`restore probe: ${source} → ${result.key}${result.httpWarning ? ' (plain-http endpoint)' : ''}${result.guest ? ' (guest session)' : ''}`);
@@ -10410,14 +10787,18 @@ async function handleApi(req, res, url) {
       return fail(res, 400, 'restoreSourceNotMirrored', NO_SURVIVING_COPY_ERR);
     }
     const key = restoreRemoteKey(source, row);
-    const stat = source === 's3' ? await statS3(S3.config(), key)
-      : source === 'ftp' ? await statFtp(FTP.config(), key)
-      : await statSmb(SMB.config(), key, { onError: e => logWarn(`smb stat raw error: ${e?.message || e}`) });
-    const result = stat.unreachable !== undefined
-      ? { ok: false, key: stat.unreachable }
-      : stat.present
-        ? { ok: true, present: true, key: 'archivePresent' }
-        : { ok: false, present: false, key: 'archiveMissing' };
+    const stat =
+      source === 's3'
+        ? await statS3(S3.config(), key)
+        : source === 'ftp'
+          ? await statFtp(FTP.config(), key)
+          : await statSmb(SMB.config(), key, { onError: e => logWarn(`smb stat raw error: ${e?.message || e}`) });
+    const result =
+      stat.unreachable !== undefined
+        ? { ok: false, key: stat.unreachable }
+        : stat.present
+          ? { ok: true, present: true, key: 'archivePresent' }
+          : { ok: false, present: false, key: 'archiveMissing' };
     await auditBackupTask(user, result.ok ? 'restore_stat_ok' : `restore_stat_failed:${source}`, user.id, result.key);
     if (!result.ok) logProbeFailure(source, result);
     logInfo(`restore stat: ${source} → ${result.key}`);
@@ -10476,7 +10857,11 @@ async function handleApi(req, res, url) {
       } else {
         for (const ws of await db.all('select doc from workspaces')) {
           let doc;
-          try { doc = JSON.parse(ws.doc)?.data ?? {}; } catch { continue; }
+          try {
+            doc = JSON.parse(ws.doc)?.data ?? {};
+          } catch {
+            continue;
+          }
           if ((Array.isArray(doc.projects) ? doc.projects : []).some(p => p?.id === scopeId)) {
             scopeExists = true;
             break;
@@ -10666,7 +11051,11 @@ async function handleApi(req, res, url) {
       /* Per-run fail-closed visibility (T-92-01). */
       const visible = async r => {
         let scope = null;
-        try { scope = JSON.parse(r.scope); } catch { return false; }
+        try {
+          scope = JSON.parse(r.scope);
+        } catch {
+          return false;
+        }
         if (!scope?.kind) return false;
         if (scope.kind === 'instance') return true; // covered by the operator gate above
         if (scope.kind === 'workspace') return superAccess || !!(await membershipOf(scope.id, user.id));
@@ -10674,7 +11063,11 @@ async function handleApi(req, res, url) {
           if (superAccess) return true;
           for (const ws of await db.all('select id, doc from workspaces')) {
             let doc;
-            try { doc = JSON.parse(ws.doc)?.data ?? {}; } catch { continue; }
+            try {
+              doc = JSON.parse(ws.doc)?.data ?? {};
+            } catch {
+              continue;
+            }
             if ((Array.isArray(doc.projects) ? doc.projects : []).some(p => p?.id === scope.id) && (await membershipOf(ws.id, user.id))) return true;
           }
           return false;
@@ -10690,7 +11083,11 @@ async function handleApi(req, res, url) {
       for (const r of rows) {
         if (!(await visible(r))) continue; // dropped, never error'd
         let scope = null;
-        try { scope = JSON.parse(r.scope); } catch { /* scope stays null */ }
+        try {
+          scope = JSON.parse(r.scope);
+        } catch {
+          /* scope stays null */
+        }
         const name = await scopeLabel(scope);
         /* 96-02 byte-identity REVEALED 2026-11-26 (owner UAT report: the
            single-valued destLocation badge masked the S3/FTP/SMB mirrors
@@ -10706,7 +11103,15 @@ async function handleApi(req, res, url) {
           /* Phase 94 renders this verbatim — the run label mirrors the
              archive filename exactly (BKNAME-01: the client derives
              nothing; UAT 2026-11-27: task rows lead with the task name). */
-          label: runLabel({ instance: instanceSlug(), scope: scope?.kind ?? 'instance', label: name, gfsBucket: r.gfs_bucket, createdAt: r.created_at, taskId: r.task_id, taskName: taskNames.get(r.task_id) || '' }),
+          label: runLabel({
+            instance: instanceSlug(),
+            scope: scope?.kind ?? 'instance',
+            label: name,
+            gfsBucket: r.gfs_bucket,
+            createdAt: r.created_at,
+            taskId: r.task_id,
+            taskName: taskNames.get(r.task_id) || '',
+          }),
         });
       }
       return json(res, 200, { runs: out });
@@ -10735,7 +11140,9 @@ async function handleApi(req, res, url) {
         };
       });
     if (taskId === 'manual') {
-      const rows = await db.all('select id, task_id, uploaded, ftp_uploaded, smb_uploaded, remote_pruned, checksum_ok, checksum_checked_at, missing_blob_count, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at from backup_runs where task_id is null order by created_at desc, id desc limit 50');
+      const rows = await db.all(
+        'select id, task_id, uploaded, ftp_uploaded, smb_uploaded, remote_pruned, checksum_ok, checksum_checked_at, missing_blob_count, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at from backup_runs where task_id is null order by created_at desc, id desc limit 50',
+      );
       return json(res, 200, { runs: historyChrome(rows) });
     }
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(taskId)) return fail(res, 404, 'taskNotFound', 'That backup task does not exist');
@@ -10752,12 +11159,14 @@ async function handleApi(req, res, url) {
        only when the payload carries it (payload-flag chrome, D-89-21), and
        never computes retention itself (D-90-12/16 — zero client GFS math).
        Never stored: a policy change re-renders truthfully on the next read. */
-    const succeededAsc = await db.all(
-      "select id, created_at from backup_runs where task_id = ? and status = 'succeeded' order by created_at asc, id asc",
+    const succeededAsc = await db.all("select id, created_at from backup_runs where task_id = ? and status = 'succeeded' order by created_at asc, id asc", [
+      taskId,
+    ]);
+    const kept = succeededAsc.length ? gfsKeptPositions(task, succeededAsc) : null;
+    const rows = await db.all(
+      'select id, task_id, uploaded, ftp_uploaded, smb_uploaded, remote_pruned, checksum_ok, checksum_checked_at, missing_blob_count, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at from backup_runs where task_id = ? order by created_at desc, id desc limit 50',
       [taskId],
     );
-    const kept = succeededAsc.length ? gfsKeptPositions(task, succeededAsc) : null;
-    const rows = await db.all('select id, task_id, uploaded, ftp_uploaded, smb_uploaded, remote_pruned, checksum_ok, checksum_checked_at, missing_blob_count, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at from backup_runs where task_id = ? order by created_at desc, id desc limit 50', [taskId]);
     return json(res, 200, {
       runs: historyChrome(rows).map(r => {
         const kp = kept?.get(r.id);
@@ -10804,10 +11213,9 @@ async function handleApi(req, res, url) {
     );
     if (!runsAsc.length) return json(res, 200, { noRuns: true });
     /* T-87-07 shape: the newest verified run's explicit ID resolves first. */
-    const newestVerified = await db.get(
-      "select id from backup_runs where task_id = ? and status = 'succeeded' order by created_at desc, id desc limit 1",
-      [taskId],
-    );
+    const newestVerified = await db.get("select id from backup_runs where task_id = ? and status = 'succeeded' order by created_at desc, id desc limit 1", [
+      taskId,
+    ]);
     const buckets = assignGfsBuckets(runsAsc);
     const keep = { daily: task.retention_daily, weekly: task.retention_weekly, monthly: task.retention_monthly, yearly: task.retention_yearly };
     const seenPerBucket = {};
@@ -10934,7 +11342,11 @@ async function handleApi(req, res, url) {
       return fail(res, 403, 'backupRoleRequired', 'Only a Restore Operator can upload backup archives');
     }
     const rawName = url.searchParams.get('name') || '';
-    const base = path.basename(rawName).replace(/[^\w.\- ]+/g, '_').replace(/^\.+/, '_').trim();
+    const base = path
+      .basename(rawName)
+      .replace(/[^\w.\- ]+/g, '_')
+      .replace(/^\.+/, '_')
+      .trim();
     if (!base.endsWith('.tar.gz') || base.length < 8 || base.length > 180) {
       return fail(res, 400, 'restoreUploadName', 'Provide a .tar.gz archive filename');
     }
@@ -11025,7 +11437,9 @@ async function handleApi(req, res, url) {
     if (!backupRunId) {
       return fail(res, 400, 'restoreInvalidRunId', 'That backup run reference is invalid');
     }
-    const row = await db.get('select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [backupRunId]);
+    const row = await db.get('select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [
+      backupRunId,
+    ]);
     /* UAT 2026-11-27 (owner): a ROTATED row (status 'deleted' — the local
        archive was pruned) is still restorable when a remote mirror survives
        (smb/ftp/s3 flag). The gate admits succeeded + deleted; the REAL
@@ -11050,7 +11464,9 @@ async function handleApi(req, res, url) {
     let scope = null;
     try {
       scope = JSON.parse(row.scope);
-    } catch { /* scope stays null */ }
+    } catch {
+      /* scope stays null */
+    }
     if (!scope || (scope.kind !== 'workspace' && scope.kind !== 'project')) {
       await auditBackupTask(user, 'restore_refused:restoreScopeUnsupported');
       return fail(res, 400, 'restoreScopeUnsupported', 'That archive scope cannot be restored');
@@ -11062,7 +11478,8 @@ async function handleApi(req, res, url) {
        SUPER_ACCESS — the same authority idiom as the /api/backup/scopes
        gate) restores a project WITHOUT live membership; the archive still
        confers nothing (the role is the authority, not the archive). */
-    const targetWorkspaceId = typeof body?.targetWorkspaceId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(body.targetWorkspaceId) ? body.targetWorkspaceId : null;
+    const targetWorkspaceId =
+      typeof body?.targetWorkspaceId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(body.targetWorkspaceId) ? body.targetWorkspaceId : null;
     const superAccess = isInstanceAdmin(user) && SUPER_ACCESS;
     if (scope.kind === 'project') {
       const memberOk = targetWorkspaceId
@@ -11090,10 +11507,25 @@ async function handleApi(req, res, url) {
       return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
     }
     const restoreRunId = uid();
-    await emitRestoreRunEvent({ kind: 'start', runId: restoreRunId, scope: { kind: scope.kind, id: scope.id ?? null }, trigger: 'import_new', startedAt: now(), archiveName: row.filename ?? null, createdBy: user.id });
+    await emitRestoreRunEvent({
+      kind: 'start',
+      runId: restoreRunId,
+      scope: { kind: scope.kind, id: scope.id ?? null },
+      trigger: 'import_new',
+      startedAt: now(),
+      archiveName: row.filename ?? null,
+      createdBy: user.id,
+    });
     runRestore({
       runId: restoreRunId,
-      backupRun: { filename: row.filename, sha256: row.sha256, uploaded: row.uploaded, ftp_uploaded: row.ftp_uploaded, smb_uploaded: row.smb_uploaded, taskId: row.task_id },
+      backupRun: {
+        filename: row.filename,
+        sha256: row.sha256,
+        uploaded: row.uploaded,
+        ftp_uploaded: row.ftp_uploaded,
+        smb_uploaded: row.smb_uploaded,
+        taskId: row.task_id,
+      },
       scope: { kind: scope.kind, id: scope.id ?? null },
       targetWorkspaceId,
       operatorId: user.id,
@@ -11155,7 +11587,9 @@ async function handleApi(req, res, url) {
       await auditBackupTask(user, 'restore_refused:confirmPhraseMismatch');
       return fail(res, 400, 'confirmPhraseMismatch', 'Confirmation phrase does not match');
     }
-    const row = await db.get('select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [backupRunId]);
+    const row = await db.get('select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [
+      backupRunId,
+    ]);
     /* UAT 2026-11-27 (owner): a ROTATED row (status 'deleted' — the local
        archive was pruned) is still restorable when a remote mirror survives
        (smb/ftp/s3 flag). The gate admits succeeded + deleted; the REAL
@@ -11179,7 +11613,9 @@ async function handleApi(req, res, url) {
     let scope = null;
     try {
       scope = JSON.parse(row.scope);
-    } catch { /* scope stays null */ }
+    } catch {
+      /* scope stays null */
+    }
     if (!scope || scope.kind !== 'instance') {
       await auditBackupTask(user, 'restore_refused:restoreTargetMismatch');
       return fail(res, 400, 'restoreTargetMismatch', 'An instance restore needs an instance-scope archive');
@@ -11196,10 +11632,25 @@ async function handleApi(req, res, url) {
       return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
     }
     const restoreRunId = uid();
-    await emitRestoreRunEvent({ kind: 'start', runId: restoreRunId, scope: { kind: 'instance', id: null }, trigger: 'instance', startedAt: now(), archiveName: row.filename ?? null, createdBy: user.id });
+    await emitRestoreRunEvent({
+      kind: 'start',
+      runId: restoreRunId,
+      scope: { kind: 'instance', id: null },
+      trigger: 'instance',
+      startedAt: now(),
+      archiveName: row.filename ?? null,
+      createdBy: user.id,
+    });
     restoreInstanceUnit({
       runId: restoreRunId,
-      backupRun: { filename: row.filename, sha256: row.sha256, uploaded: row.uploaded, ftp_uploaded: row.ftp_uploaded, smb_uploaded: row.smb_uploaded, taskId: row.task_id },
+      backupRun: {
+        filename: row.filename,
+        sha256: row.sha256,
+        uploaded: row.uploaded,
+        ftp_uploaded: row.ftp_uploaded,
+        smb_uploaded: row.smb_uploaded,
+        taskId: row.task_id,
+      },
       s3Config: S3.enabled ? S3.config() : null, // the 88-01 seam — DR must fetch a rotated-away archive (90-04 e2e, Rule 1)
       ftpConfig: FTP.enabled ? FTP.config() : null, // the 98-04 read-back seam — DR fetches an ftp_uploaded archive via the 97 client
       smbConfig: SMB.enabled ? SMB.config() : null, // the 100-05 read-back seam — DR fetches an smb_uploaded archive via the 99 client
@@ -11278,7 +11729,9 @@ async function handleApi(req, res, url) {
       let liveProject = null;
       try {
         liveProject = (JSON.parse(targetRow.doc)?.data?.projects ?? []).find(p => p?.id === targetProjectId);
-      } catch { /* liveProject stays null */ }
+      } catch {
+        /* liveProject stays null */
+      }
       if (!liveProject) {
         await auditBackupTask(user, 'restore_refused:restoreTargetMissing');
         return fail(res, 404, 'restoreTargetMissing', 'That target project does not exist in the target workspace');
@@ -11287,9 +11740,16 @@ async function handleApi(req, res, url) {
     }
     if (typeof body?.confirmName !== 'string' || body.confirmName !== confirmAgainst) {
       await auditBackupTask(user, 'restore_refused:confirmPhraseMismatch');
-      return fail(res, 400, 'confirmPhraseMismatch', targetProjectId ? 'The typed name does not match the target project' : 'The typed name does not match the target workspace');
+      return fail(
+        res,
+        400,
+        'confirmPhraseMismatch',
+        targetProjectId ? 'The typed name does not match the target project' : 'The typed name does not match the target workspace',
+      );
     }
-    const row = await db.get('select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [backupRunId]);
+    const row = await db.get('select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [
+      backupRunId,
+    ]);
     /* UAT 2026-11-27 (owner): a ROTATED row (status 'deleted' — the local
        archive was pruned) is still restorable when a remote mirror survives
        (smb/ftp/s3 flag). The gate admits succeeded + deleted; the REAL
@@ -11313,7 +11773,9 @@ async function handleApi(req, res, url) {
     let scope = null;
     try {
       scope = JSON.parse(row.scope);
-    } catch { /* scope stays null */ }
+    } catch {
+      /* scope stays null */
+    }
     if (!scope || (scope.kind !== 'workspace' && scope.kind !== 'project')) {
       await auditBackupTask(user, 'restore_refused:restoreTargetMismatch');
       return fail(res, 400, 'restoreTargetMismatch', 'An overwrite needs an archive whose scope matches the target');
@@ -11344,7 +11806,15 @@ async function handleApi(req, res, url) {
       return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
     }
     const restoreRunId = uid();
-    await emitRestoreRunEvent({ kind: 'start', runId: restoreRunId, scope: { kind: scope.kind, id: projectScope ? scope.id : targetId }, trigger: 'overwrite', startedAt: now(), archiveName: row.filename ?? null, createdBy: user.id });
+    await emitRestoreRunEvent({
+      kind: 'start',
+      runId: restoreRunId,
+      scope: { kind: scope.kind, id: projectScope ? scope.id : targetId },
+      trigger: 'overwrite',
+      startedAt: now(),
+      archiveName: row.filename ?? null,
+      createdBy: user.id,
+    });
     restoreOverwriteUnit({
       runId: restoreRunId,
       /* 2026-11-26 UAT (owner: overwrite restore of an smb-located run
@@ -11352,7 +11822,14 @@ async function handleApi(req, res, url) {
          unit and the ftp/smb configs join the seam set — the overwrite
          pipeline now resolves rotated-away archives like import_new/DR
          do (98-04/100-05 parity). */
-      backupRun: { filename: row.filename, sha256: row.sha256, uploaded: row.uploaded, ftp_uploaded: row.ftp_uploaded, smb_uploaded: row.smb_uploaded, taskId: row.task_id },
+      backupRun: {
+        filename: row.filename,
+        sha256: row.sha256,
+        uploaded: row.uploaded,
+        ftp_uploaded: row.ftp_uploaded,
+        smb_uploaded: row.smb_uploaded,
+        taskId: row.task_id,
+      },
       scope: projectScope ? { kind: 'project', id: scope.id } : { kind: 'workspace', id: targetId },
       operator: { id: user.id, email: user.email },
       targetWorkspaceId: targetId,
@@ -11381,7 +11858,9 @@ async function handleApi(req, res, url) {
     if (!(await hasInstanceRole(user.id, CAP.RESTORE_USE))) {
       return fail(res, 403, 'backupRoleRequired', 'Only a Restore Operator can watch restores');
     }
-    const row = await db.get("select id, scope, status, stage, final_name, started_at from restore_runs where status = 'running' order by created_at desc limit 1");
+    const row = await db.get(
+      "select id, scope, status, stage, final_name, started_at from restore_runs where status = 'running' order by created_at desc limit 1",
+    );
     if (!row) return json(res, 200, { idle: true });
     return json(res, 200, {
       runId: row.id,
@@ -11411,7 +11890,9 @@ async function handleApi(req, res, url) {
         let scope = null;
         try {
           scope = JSON.parse(r.scope);
-        } catch { /* scope stays null */ }
+        } catch {
+          /* scope stays null */
+        }
         return { ...r, scope };
       }),
     });
@@ -11473,7 +11954,11 @@ async function handleApi(req, res, url) {
            resolveRestoreSource (export/restore.js — doctrine comments and
            the UAT 2026-11-27 transport-404 ruling live there now). The
            route keeps its own refusal envelopes verbatim. */
-        const src = await resolveRestoreSource(row, { s3: S3.enabled ? S3.config() : null, ftp: FTP.enabled ? FTP.config() : null, smb: SMB.enabled ? SMB.config() : null }, { disabledBehavior: 'refuse', source: reqSource ?? undefined });
+        const src = await resolveRestoreSource(
+          row,
+          { s3: S3.enabled ? S3.config() : null, ftp: FTP.enabled ? FTP.config() : null, smb: SMB.enabled ? SMB.config() : null },
+          { disabledBehavior: 'refuse', source: reqSource ?? undefined },
+        );
         if (src.ok) {
           stagedPath = src.stagedPath;
           archivePath = src.archivePath;
@@ -11488,15 +11973,20 @@ async function handleApi(req, res, url) {
             return fail(res, 400, code, src.reason === 'sourceInvalid' ? NOT_RECOGNIZED_ERR : NO_SURVIVING_COPY_ERR);
           }
           await auditBackupTask(user, 'restore_refused:restoreArchiveMissing');
-          const why = src.reason === 'fetchFailed'
-            ? (src.dest === 's3' ? `That backup archive could not be fetched from S3 (${src.err.detail})`
-              : src.dest === 'ftp' ? `That backup archive could not be fetched from FTP (${src.err.detail})`
-              : `That backup archive could not be fetched from SMB (${src.err.detail})`)
-            : src.reason === 'disabled'
-              ? (src.dest === 's3' ? 'That backup archive lives in S3 but no S3 destination is configured'
-                : src.dest === 'ftp' ? 'That backup archive lives in FTP but no FTP destination is configured'
-                : 'That backup archive lives in SMB but no SMB destination is configured')
-              : 'That backup archive is gone from all destinations';
+          const why =
+            src.reason === 'fetchFailed'
+              ? src.dest === 's3'
+                ? `That backup archive could not be fetched from S3 (${src.err.detail})`
+                : src.dest === 'ftp'
+                  ? `That backup archive could not be fetched from FTP (${src.err.detail})`
+                  : `That backup archive could not be fetched from SMB (${src.err.detail})`
+              : src.reason === 'disabled'
+                ? src.dest === 's3'
+                  ? 'That backup archive lives in S3 but no S3 destination is configured'
+                  : src.dest === 'ftp'
+                    ? 'That backup archive lives in FTP but no FTP destination is configured'
+                    : 'That backup archive lives in SMB but no SMB destination is configured'
+                : 'That backup archive is gone from all destinations';
           return fail(res, 404, 'restoreArchiveMissing', why);
         }
       }
@@ -11595,10 +12085,9 @@ async function handleApi(req, res, url) {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(runId)) {
       return fail(res, 404, 'taskNotFound', 'That backup run does not exist');
     }
-    const row = await db.get(
-      'select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?',
-      [runId],
-    );
+    const row = await db.get('select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [
+      runId,
+    ]);
     if (!row || !row.filename) {
       await auditBackupTask(user, 'backup_download_refused:restoreArchiveMissing');
       return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from both destinations');
@@ -11616,7 +12105,9 @@ async function handleApi(req, res, url) {
     let scope = null;
     try {
       scope = JSON.parse(row.scope);
-    } catch { /* scope stays null */ }
+    } catch {
+      /* scope stays null */
+    }
     /* T-90-02: the instance tier is the confidentiality boundary — checked
        AFTER the role gate, BEFORE any location resolution or byte leaves. */
     if (scope?.kind === 'instance' && !isInstanceAdmin(user)) {
@@ -11639,7 +12130,11 @@ async function handleApi(req, res, url) {
           await auditBackupTask(user, 'backup_download_refused:restoreArchiveMissing');
           return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from all destinations');
         }
-        const src = await resolveRestoreSource(row, { s3: S3.enabled ? S3.config() : null, ftp: FTP.enabled ? FTP.config() : null, smb: SMB.enabled ? SMB.config() : null }, { disabledBehavior: 'refuse', source: reqSource ?? undefined });
+        const src = await resolveRestoreSource(
+          row,
+          { s3: S3.enabled ? S3.config() : null, ftp: FTP.enabled ? FTP.config() : null, smb: SMB.enabled ? SMB.config() : null },
+          { disabledBehavior: 'refuse', source: reqSource ?? undefined },
+        );
         if (src.ok) {
           /* The 88-01 seam re-verifies the digest on the stream-back itself —
              a mismatch refuses keyed before any byte reaches the client. */
@@ -11655,15 +12150,20 @@ async function handleApi(req, res, url) {
             return fail(res, 400, code, src.reason === 'sourceInvalid' ? NOT_RECOGNIZED_ERR : NO_SURVIVING_COPY_ERR);
           }
           await auditBackupTask(user, 'backup_download_refused:restoreArchiveMissing');
-          const why = src.reason === 'fetchFailed'
-            ? (src.dest === 's3' ? `That backup archive could not be fetched from S3 (${src.err.detail})`
-              : src.dest === 'ftp' ? `That backup archive could not be fetched from FTP (${src.err.detail})`
-              : `That backup archive could not be fetched from SMB (${src.err.detail})`)
-            : src.reason === 'disabled'
-              ? (src.dest === 's3' ? 'That backup archive lives in S3 but no S3 destination is configured'
-                : src.dest === 'ftp' ? 'That backup archive lives in FTP but no FTP destination is configured'
-                : 'That backup archive lives in SMB but no SMB destination is configured')
-              : 'That backup archive is gone from all destinations';
+          const why =
+            src.reason === 'fetchFailed'
+              ? src.dest === 's3'
+                ? `That backup archive could not be fetched from S3 (${src.err.detail})`
+                : src.dest === 'ftp'
+                  ? `That backup archive could not be fetched from FTP (${src.err.detail})`
+                  : `That backup archive could not be fetched from SMB (${src.err.detail})`
+              : src.reason === 'disabled'
+                ? src.dest === 's3'
+                  ? 'That backup archive lives in S3 but no S3 destination is configured'
+                  : src.dest === 'ftp'
+                    ? 'That backup archive lives in FTP but no FTP destination is configured'
+                    : 'That backup archive lives in SMB but no SMB destination is configured'
+                : 'That backup archive is gone from all destinations';
           return fail(res, 404, 'restoreArchiveMissing', why);
         }
       }
@@ -11724,10 +12224,7 @@ async function handleApi(req, res, url) {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(runId)) {
       return fail(res, 404, 'taskNotFound', 'That backup run does not exist');
     }
-    const row = await db.get(
-      'select id, task_id, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?',
-      [runId],
-    );
+    const row = await db.get('select id, task_id, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [runId]);
     if (!row || !row.filename) {
       await auditBackupTask(user, 'backup_verify_refused:restoreArchiveMissing');
       return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from both destinations');
@@ -11764,7 +12261,11 @@ async function handleApi(req, res, url) {
           await auditBackupTask(user, 'backup_verify_refused:restoreArchiveMissing');
           return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from all destinations');
         }
-        const src = await resolveRestoreSource(row, { s3: S3.enabled ? S3.config() : null, ftp: FTP.enabled ? FTP.config() : null, smb: SMB.enabled ? SMB.config() : null }, { disabledBehavior: 'refuse', source: reqSource ?? undefined });
+        const src = await resolveRestoreSource(
+          row,
+          { s3: S3.enabled ? S3.config() : null, ftp: FTP.enabled ? FTP.config() : null, smb: SMB.enabled ? SMB.config() : null },
+          { disabledBehavior: 'refuse', source: reqSource ?? undefined },
+        );
         if (src.ok) {
           /* The 88-01 seam re-hashes ON the stream-back and refuses keyed
              (s3Class sha256Mismatch) — that keyed throw IS the verify result
@@ -11779,9 +12280,12 @@ async function handleApi(req, res, url) {
           else if (err?.code === 'smbSha256Mismatch') ok = false;
           else if (mirrorMissing(err)) {
             await auditBackupTask(user, 'backup_verify_refused:restoreArchiveMissing');
-            const why = src.dest === 's3' ? `That backup archive could not be fetched from S3 (${src.err.detail})`
-              : src.dest === 'ftp' ? `That backup archive could not be fetched from FTP (${src.err.detail})`
-              : `That backup archive could not be fetched from SMB (${src.err.detail})`;
+            const why =
+              src.dest === 's3'
+                ? `That backup archive could not be fetched from S3 (${src.err.detail})`
+                : src.dest === 'ftp'
+                  ? `That backup archive could not be fetched from FTP (${src.err.detail})`
+                  : `That backup archive could not be fetched from SMB (${src.err.detail})`;
             return fail(res, 404, 'restoreArchiveMissing', why);
           } else throw err;
         } else {
@@ -11796,11 +12300,18 @@ async function handleApi(req, res, url) {
             return fail(res, 400, code, src.reason === 'sourceInvalid' ? NOT_RECOGNIZED_ERR : NO_SURVIVING_COPY_ERR);
           }
           await auditBackupTask(user, 'backup_verify_refused:restoreArchiveMissing');
-          return fail(res, 404, 'restoreArchiveMissing', src.reason === 'disabled'
-            ? (src.dest === 's3' ? 'That backup archive lives in S3 but no S3 destination is configured'
-              : src.dest === 'ftp' ? 'That backup archive lives in FTP but no FTP destination is configured'
-              : 'That backup archive lives in SMB but no SMB destination is configured')
-            : 'That backup archive is gone from all destinations');
+          return fail(
+            res,
+            404,
+            'restoreArchiveMissing',
+            src.reason === 'disabled'
+              ? src.dest === 's3'
+                ? 'That backup archive lives in S3 but no S3 destination is configured'
+                : src.dest === 'ftp'
+                  ? 'That backup archive lives in FTP but no FTP destination is configured'
+                  : 'That backup archive lives in SMB but no SMB destination is configured'
+              : 'That backup archive is gone from all destinations',
+          );
         }
       }
       /* Both outcomes persist with the SERVER timestamp — the client badge
@@ -12274,7 +12785,10 @@ async function handleApi(req, res, url) {
          are swept at the next sign-in, never purged here (same immunity
          doctrine as GS-01/GS-03). The reinsert loop below cannot resurrect
          group rows, which is correct — manual edits must not own them. */
-      await db.run("delete from team_members where workspace_id = ? and user_id = ? and (provenance is null or provenance not like 'group:%')", [ctx.ws.id, target.id]);
+      await db.run("delete from team_members where workspace_id = ? and user_id = ? and (provenance is null or provenance not like 'group:%')", [
+        ctx.ws.id,
+        target.id,
+      ]);
       for (const t of teams)
         await db.run('insert or ignore into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)', [
           ctx.ws.id,
@@ -12421,9 +12935,7 @@ async function handleApi(req, res, url) {
         counts.set(mid, (counts.get(mid) || 0) + 1);
       }
     }
-    const load = [...counts.entries()]
-      .map(([memberId, count]) => ({ memberId, name: memberName.get(memberId), count }))
-      .sort((a, b) => b.count - a.count);
+    const load = [...counts.entries()].map(([memberId, count]) => ({ memberId, name: memberName.get(memberId), count })).sort((a, b) => b.count - a.count);
     /* DASH-03/D-06: upcoming = today..+7d, not done — flat, dueDate ascending. */
     const horizon = addDaysIso(today, 7);
     const upcoming = tasks
@@ -12471,7 +12983,7 @@ async function handleApi(req, res, url) {
     for (const p of doc?.data?.projects || []) {
       if (!p?.id) continue;
       if (!superOwner && !(await memberCanReadProject(p, ctx.ws.id, myId))) continue;
-      const reason = superOwner ? 'member' : projectAccessReason(p, myId, memberTeams) ?? 'member';
+      const reason = superOwner ? 'member' : (projectAccessReason(p, myId, memberTeams) ?? 'member');
       const entry = { id: p.id, name: p.name || p.id, reason };
       if (reason === 'team') {
         const tid = memberTeams.find(t => Array.isArray(p.teams) && p.teams.includes(t));
@@ -12680,7 +13192,10 @@ async function handleApi(req, res, url) {
       const docNow = JSON.parse(ctx.ws.doc);
       const projects = Array.isArray(docNow?.data?.projects) ? docNow.data.projects : [];
       const guestScopes = projects.filter(p => Array.isArray(p?.members) && p.members.includes(guestMid));
-      const shape = validateGuestInviteShape('viewer', guestScopes.filter(p => p.id !== wsProjectMemberMatch[2]).map(p => p.id));
+      const shape = validateGuestInviteShape(
+        'viewer',
+        guestScopes.filter(p => p.id !== wsProjectMemberMatch[2]).map(p => p.id),
+      );
       if (shape) return fail(res, 400, shape.code, shape.message);
     }
     try {
@@ -12799,11 +13314,7 @@ async function handleApi(req, res, url) {
        fallback. The candidate list is derived for ALL inviter tiers and the
        guest shape is validated BEFORE tier branching (T-53-05: the
        admin/owner path had no guest-project check today). */
-    const guestProjects = Array.isArray(body?.scope?.projects)
-      ? body.scope.projects
-      : body?.project
-        ? [body.project]
-        : [];
+    const guestProjects = Array.isArray(body?.scope?.projects) ? body.scope.projects : body?.project ? [body.project] : [];
     const guestShapeRefusal = validateGuestInviteShape(role, guestProjects);
     if (guestShapeRefusal) return fail(res, 400, guestShapeRefusal.code, guestShapeRefusal.message);
     /* VIS-04 member-tier validation (T-50-05): viewer role only, a real
@@ -13153,18 +13664,22 @@ async function handleApi(req, res, url) {
        is NOT called (its match branch would rewrite match.role — a clobber);
        the ensureMember path is kept verbatim on the new-member branch. */
     if (invite.project) {
-      await updateDoc(ws.id, async doc => {
-        const p = (Array.isArray(doc.data.projects) ? doc.data.projects : []).find(p => p?.id === invite.project);
-        if (!p) return;
-        const memberId = existingMembership
-          ? existingMembership.member_id || (await memberIdFor(ws.id, user))
-          : await ensureMember(doc, user, invite.role, ws.id);
-        if (memberId && Array.isArray(p.members) && !p.members.includes(memberId)) p.members.push(memberId);
-        /* Accept-must-not-move-revision contract (invite-revision.test.mjs):
+      await updateDoc(
+        ws.id,
+        async doc => {
+          const p = (Array.isArray(doc.data.projects) ? doc.data.projects : []).find(p => p?.id === invite.project);
+          if (!p) return;
+          const memberId = existingMembership
+            ? existingMembership.member_id || (await memberIdFor(ws.id, user))
+            : await ensureMember(doc, user, invite.role, ws.id);
+          if (memberId && Array.isArray(p.members) && !p.members.includes(memberId)) p.members.push(memberId);
+          /* Accept-must-not-move-revision contract (invite-revision.test.mjs):
            the membership row is the source of truth and syncProfiles completes
            the roster on read; this mirrored-profile write must not charge the
            revision the inviter's client still holds. */
-      }, { bumpRevision: false });
+        },
+        { bumpRevision: false },
+      );
     }
     // Links sent to a specific address are single-use; joining clears every pending one for that address.
     if (invite.email) {
@@ -13731,11 +14246,7 @@ async function handleUnsubscribe(req, res, token) {
       : (await db.all('select workspace_id from memberships where user_id = ?', [payload.userId])).map(m => m.workspace_id);
     for (const wsId of targets) {
       const merged = { ...(await getStoredNotifPrefs(payload.userId, wsId)), email_digest: false };
-      await db.run('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)', [
-        wsId,
-        payload.userId,
-        JSON.stringify(merged),
-      ]);
+      await db.run('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)', [wsId, payload.userId, JSON.stringify(merged)]);
     }
   }
   /* D-02 (post-verification only): the page locale rides the token user's
@@ -13966,9 +14477,17 @@ async function main() {
      boot + a daily tick (best-effort, never throws into boot). */
   const purgedSnapshots = purgeSnapshots();
   if (purgedSnapshots) logInfo(`snapshot purge: removed ${purgedSnapshots} archive(s) older than 30 days`);
-  setInterval(() => {
-    try { const n = purgeSnapshots(); if (n) logInfo(`snapshot purge: removed ${n} archive(s) older than 30 days`); } catch (err) { logWarn(`snapshot purge failed: ${err?.message || err}`); }
-  }, 24 * 3600 * 1000).unref();
+  setInterval(
+    () => {
+      try {
+        const n = purgeSnapshots();
+        if (n) logInfo(`snapshot purge: removed ${n} archive(s) older than 30 days`);
+      } catch (err) {
+        logWarn(`snapshot purge failed: ${err?.message || err}`);
+      }
+    },
+    24 * 3600 * 1000,
+  ).unref();
   /* BKRST-02/D-89-31 (89-02): stale running restore runs become interrupted
      and a held restore_lock is released at boot — the same stale-sweep
      idiom as the backup sweep, before the first trigger can observe them. */
@@ -14085,7 +14604,9 @@ async function main() {
        invite-create + invite-accept + sso-reconcile ride INVITE_DOMAINS
        (already inherit-resolved via ?? in domains.js). Source attribution
        stays on the two D-06 lines above, which are deliberately untouched. */
-    logInfo(`domains: door matrix — signup: ${domainListLog(SIGNUP_DOMAINS)} | invite-create: ${domainListLog(INVITE_DOMAINS)} | invite-accept: ${domainListLog(INVITE_DOMAINS)} | sso-jit: ${domainListLog(SIGNUP_DOMAINS)} | sso-reconcile: ${domainListLog(INVITE_DOMAINS)}`);
+    logInfo(
+      `domains: door matrix — signup: ${domainListLog(SIGNUP_DOMAINS)} | invite-create: ${domainListLog(INVITE_DOMAINS)} | invite-accept: ${domainListLog(INVITE_DOMAINS)} | sso-jit: ${domainListLog(SIGNUP_DOMAINS)} | sso-reconcile: ${domainListLog(INVITE_DOMAINS)}`,
+    );
     /* Phase 78 (WSG-03, D-11 style): one grep-able line answering how the
        creation gate resolved — docker logs answers "who can create". */
     logInfo(`workspace creation: ${WORKSPACE_CREATION ? 'open (any authenticated user)' : 'closed (instance operators only)'}`);
@@ -14133,7 +14654,10 @@ async function main() {
        mid-shutdown). The boot sweep remains the backstop for a hard crash
        that never reaches this handler. */
     const activeRun = getRunState();
-    if (activeRun && (activeRun.stage === 'collecting' || activeRun.stage === 'archiving' || activeRun.stage === 'verifying' || activeRun.stage === 'uploading')) {
+    if (
+      activeRun &&
+      (activeRun.stage === 'collecting' || activeRun.stage === 'archiving' || activeRun.stage === 'verifying' || activeRun.stage === 'uploading')
+    ) {
       cancelRun();
     }
     server.close(async () => {

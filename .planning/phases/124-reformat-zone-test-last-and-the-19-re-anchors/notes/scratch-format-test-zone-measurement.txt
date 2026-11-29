@@ -1,0 +1,38 @@
+=== Phase 124 scratch proof: test/ zone reformat measured in place (D-124-1 / D-124-8) ===
+date: 2026-11-29T19:52:07Z (reformat) — suite 19:52–19:57 UTC; all runs from project root with --config .prettierrc.json
+
+Command sequence:
+  1. git status --short                                # clean tree confirmed
+  2. npx prettier --check .                            # baseline: 168 warn files, ALL under test/ (grep -v '\[warn\] test/' empty)
+  3. git grep -o '\.skip(' b4774cb1 -- test/ | wc -l   # 3
+  4. git grep -o '\.skip(' HEAD -- test/ | wc -l       # 3 (compose-config ×2, export-xlsx ×1)
+  5. npx prettier --write --config .prettierrc.json test   # 168 files changed, 7905+/3204−
+  6. time npm test  (timeout 900)                      # 2832 tests / 2801 pass / 31 skipped / 0 fail — duration_ms 276363 (4m36s wall)
+  7. per-file isolated runs (node --test --test-concurrency=1) of the 11 Phase-123 repair host files
+     + the 3 pin files (D-124-8 sweep):
+       backup-history-client 26/26/0 · xws-gate 4/4/0 · mappings-client 45/45/0 · restore-client 32/32/0
+       pwa-banner 35/35/0 · export-client 20/20/0 · governance-console 10/10/0 · backup-ftp-wiring 27/27/0
+       restore-created-by 6/6/0 · backup-smb-restore-gates 12/12/0 · i18n-core-features 26/26/0
+       i18n-shell 18/18/0 · i18n-toast 8/8/0   → ALL matchers survive the test/ reformat
+  8. npx playwright test --list --config e2e/playwright.config.mjs   # 159 tests in 27 files — unchanged
+     (NOTE: bare `npx playwright test --list` from repo root reports "0 tests in 0 files" —
+      the config flag is required; package.json's e2e script carries it.)
+  9. time node scripts/i18n-scan.mjs                   # exit 0, all-zero line, 4.2 s (scanner runs FROM its own reformatted rest-zone source)
+ 10. time npm run lint                                 # exit 0, 7.3 s
+ 11. time npm run build                                # ✓ built in 321ms, 4.9 s
+ 12. git grep census on formatted tree: .skip( → 3; regex-bearing lines 413 → 412
+     (reflow moved regex lines across line boundaries in db-adapter.test.mjs 13→14,
+      export-prohibition 9→8, static-db-audit 4→3 — the reformat itself shifts census
+      counts without adding/removing regex content)
+ 13. git checkout -- test
+ 14. git status --short -- test                        # EMPTY — byte-identical restore confirmed
+ 15. npx prettier --check .                            # back to 168 warns (baseline re-confirmed)
+ 16. git diff --exit-code b4774cb1 -- .prettierrc.json # byte-identical confirmed
+
+--- headline result ---
+MEASURED RE-ANCHOR LIST IS EMPTY: reformatting the entire test/ zone (168 files) breaks
+ZERO test assertions. Full suite on the formatted tree: 2832/2801/31/0 — identical to the
+clean-tree baseline. Neither named flake family fired (backup-scheduler:160 skipped_overlap,
+restore-overwrite "lock released"). ROADMAP's "19" (FMT-05/FMT-06's "19 reformat-caused
+failures") is an estimate that did not materialize: actual = 0. D-124-1's null-result
+protocol (CONTEXT specifics) applies — record with this transcript as evidence.

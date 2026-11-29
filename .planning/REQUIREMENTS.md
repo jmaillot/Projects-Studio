@@ -47,7 +47,7 @@ The i18n scanner's positional rule misfires on a semantically-neutral reformat.
 Five commits, each green on its own, `test/` last.
 
 - [x] **FMT-01**: the `src/` zone reformats and carries its own repairs; `i18n:scan` → `lint` → `npm test` → clean `git status` all green
-- [ ] **FMT-02**: the `e2e/` zone reformats; gates green (Playwright run once)
+- [x] **FMT-02**: the `e2e/` zone reformats; gates green (Playwright run once)
 - [ ] **FMT-03**: `server.js` reformats **alone**, in its own commit — never bundled with other files
 - [ ] **FMT-04**: the rest remainder (`export/`, `scripts/`, `mailer.js`, `mcp.js`, `groups.js`, `domains.js`, `db-adapter.mjs`, `vite.config.js`, `eslint.config.js`, `webhook-ssrf.js`, `search-terms.mjs`, `integrations/`) reformats; gates green
 - [ ] **FMT-05**: the `test/` zone reformats **last** (167 files) — after every repair it hosts has landed
@@ -118,7 +118,7 @@ Isolated green is the expected null result for a contention flake, not evidence.
 | E2E-02 | 122 | Complete |
 | E2E-03 | 122 | Complete |
 | FMT-01 | 123 | Complete |
-| FMT-02 | 123 | Pending |
+| FMT-02 | 123 | Complete |
 | FMT-03 | 123 | Pending |
 | FMT-04 | 123 | Pending |
 | FMT-08 | 123 | Complete |

@@ -147,7 +147,11 @@ Plans:
   4. `node scripts/i18n-scan.mjs`, `npm run lint` and `npm run build` all exit 0 on the fully formatted tree, and `git status --short` is empty after the suite restores its probes
   5. `git diff -w b4774cb1 -- . ':!.planning'` shows whitespace/reflow only across all five zones — no behaviour-bearing line changed anywhere in the milestone's reformat
 
-**Plans**: TBD
+Plans: 2 plans
+
+Plans:
+- [ ] 124-01-PLAN.md — style(124-01) zone commit over all 168 test/ files (tracer: reformat + round-trip purity + full D-123-5 gate cycle proving FMT-07 repo-wide green; re-anchor list measured EMPTY per D-124-1)
+- [ ] 124-02-PLAN.md — D-124-6 added-lines audit + .skip census + D-124-7 FMT-09 milestone-wide audit + criterion-1 null-result record
 
 ---
 

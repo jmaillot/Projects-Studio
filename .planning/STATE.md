@@ -3,66 +3,57 @@ gsd_state_version: "1.0"
 milestone: v3.13
 milestone_name: Sweep Fix & Picker Design
 status: initialized
-stopped_at: Completed 118-01-PLAN.md — Phase 118 plan 01 done (TS-01..06; F1-sweep park documented)
-last_updated: "2026-11-29T08:23:32.000Z"
-state_head: ddaa48bda1cfdbee94fdeb089d273add192dfe59
+stopped_at: Completed 120-01-PLAN.md — picker design rework (PK-01..03; boxed-selection rows on the team + assignee pickers)
+last_updated: "2026-11-29T10:20:00.000Z"
+state_head: e8117e1c
 progress:
   total_phases: 2
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  completed_phases: 1
+  total_plans: 1
+  completed_plans: 1
+  percent: 50
 ---
 
-# Project State: Projects Studio — v3.12
+# Project State: Projects Studio — v3.13
 
 ## Project Reference
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace.
-- **Current milestone:** v3.12 Test Stability & Polish (Phase 118)
-- **Milestone goal:** Shrink the suite's flake surface to the documented parks — fix the two genuinely fixable transient families (backup-scheduler D-06 wait, push-server PUSH-04 log race) with test-only, assertion-preserving changes, and close the 4-item polish census.
-- **Roadmap:** `.planning/ROADMAP.md` — Phase 118, 6/6 requirements (TS-01..TS-06) mapped.
-- **Requirements:** `.planning/REQUIREMENTS.md` (owner rulings R-1..R-5 baked in).
+- **Current milestone:** v3.13 Sweep Fix & Picker Design (Phases 119–120)
+- **Milestone goal:** Close the carried backup-sweep failed-row item (server-side, Phase 119) and rework the designated pickers onto the owner's captured reference patterns (client-only, Phase 120).
+- **Roadmap:** `.planning/ROADMAP.md` — Phase 119 (SF-01..04), Phase 120 (PK-01..03).
+- **Requirements:** `.planning/REQUIREMENTS.md` (owner rulings R-26..R-28 baked in).
 
 ## Current Position
 
-- **Phase:** 112 — 112-01 complete (1/1 plans; 113 in flight)
-- **Status:** Milestone v3.12 complete — audit passed (6/6 requirements, F1 park coherent, future server-side item carried), archived
-- **Progress:** ▰▰▰▰▰ 118
+- **Phase:** 120 — 120-01 complete (1/1 plans; Phase 119 not started)
+- **Status:** Phase 120 done — the team + assignee pickers adopt the captured boxed-selection pattern; Phase 119 (server-side sweep fix) is next
+- **Progress:** ▰▰▱▱▱ 120-01
 
 ## Performance Metrics
 
 | Phase | Plans | Tasks | Duration | Started | Completed |
 |-------|-------|-------|----------|---------|-----------|
-| 101 | 1 | - | - | - | - |
-| 102 | - | - | - | - | - |
-| 103 | 1 of 2 | 2 | 23m | 2026-11-28T00:23Z | 2026-11-28T00:46Z |
-| 104 | - | - | - | - | - |
-| 105 | - | - | - | - | - |
-| 111 | 1 of 1 | 2 | 35m | 2026-11-28T19:20Z | 2026-11-28T19:55Z |
+| 120 | 1 | 5 | 1h | 2026-11-29T09:20Z | 2026-11-29T10:20Z |
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
-| Phase 101 P01 | 40m | 3 tasks | 4 files |
-| Phase 103 P01 | 23m | 2 tasks | 1 files |
-| Phase 106 P01 | 35m | 3 tasks | 4 files |
-| Phase 108 P02 | 45 min | 3 tasks | 10 files |
+| Phase 120 P01 | 1h | 5 tasks | 7 files |
 
 ## Accumulated Context
 
 ### Decisions (milestone-invariant)
 
-- **R-1 No Graph** — manual GUID paste + manual label; zero API permissions/consent; Graph lookup explicitly deferred.
-- **R-2 Workspace membership only** — roles owner|admin|member; viewer refuses at save; no instance-role mappings this milestone.
-- **R-3 Lazy revocation** — mapping delete never touches memberships; removal sync at next SSO login; UI copy states it honestly.
-- **R-4 Flags are the truth** — restore-source availability from run mirror flags; dedicated throttled POST probe, never in the list GET (D-89-14).
-- **R-5 Refactor before extension** — Phase 103 (byte-identical golden-pinned ladder extraction) MUST precede Phase 104 (`source` param). Non-negotiable.
-- **Standing gates:** zero new npm dependencies; keyed refusals ×5 locales same-commit; dual-engine DDL lockstep via adapterEnsureColumn — research says NO schema change needed (group_mappings carries every column); membershipsOf byte-gate green.
+- **R-26 Failure email on throw path** — the throw-path fires also invoke handleBackupTaskOutcome, guarded so an email failure cannot mask the row insert.
+- **R-27 UPDATE-then-INSERT** — the catch marks the stale `running` row `failed` first, then records; the record step itself is guarded.
+- **R-28 Picker reference-driven rework** — the owner shows reference patterns via browse, one by one; each captured pattern is documented as the design contract and becomes the requirement. Reference fidelity over invention.
+- **Picker rework is presentation-only** — client-only, zero server diff, unless a reference demands payload fields (then surface at discuss, never invent).
+- **Standing gates:** zero new npm dependencies; keyed refusals ×5 locales same-commit; `data-a 635 / data-v 94 / data-r 64` net-zero or annotated same-commit; baseline 2836 tests / 0 documented failures (≤1 transient isolated-green).
 
 ### Todos
 
-- (none yet)
+- **Phase 119 (SF-01..04)** — the carried server-side backup-sweep failed-row item: catch-block UPDATE-then-INSERT, throw-path failure email, `backup-scheduler.test.mjs:198` widening, consumer safety. Not started.
 
 ### Blockers
 
@@ -70,16 +61,19 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-11-28T13:55:03.465Z
-**Stopped at:** Completed 112-01-PLAN.md — all 6 settings lists on perm-t; pins net-zero
-**Resume file:** None
+**Last session:** 2026-11-29T10:20:00.000Z
+**Stopped at:** Completed 120-01-PLAN.md — team + assignee pickers on the captured boxed-selection pattern
+**Resume file:** `.planning/phases/120-picker-design-rework/120-01-SUMMARY.md`
 
-- **Last action:** v3.6 roadmap created (Phases 101–105) with 100% requirement coverage; REQUIREMENTS.md traceability filled.
-- **Next:** `/gsd-discuss-phase 101` or `/gsd-plan-phase 101`.
-- **Research flags:** Phase 103 (golden-test design before touching 3 call sites) and Phase 104 (sha256 twin seam + restore lock — highest-consequence integration) warrant deeper research at planning. Phases 101, 102, 105 use standard patterns (copy-verbatim guard ladder; governance.js analog; docs-only).
+- **Last action:** the focus-loss fix in `src/shell/render.js` (id-less `data-in` text fields now survive the re-render) + the picker rework; both verified in browse on the real app.
+- **Next:** `/gsd-plan-phase 119` — the carried server-side sweep failed-row item (SF-01..04).
+- **Known transients (both isolated-green, pre-existing):** `test/restore-overwrite.test.mjs` restore-lock family and `test/backup-scheduler.test.mjs:197` — the latter IS the SF-03 item Phase 119 fixes.
 
 ## Decisions
 
+- [Phase 120]: `.selbox` is a decorative `aria-hidden` span, not an `<input>` — the picker rows are `<button role="option"|"checkbox">` (the click delegation and the team picker's `aria-activedescendant` contract need them), so a nested input would be invalid and unreachable.
+- [Phase 120]: the two cascade guards (`.opt.pk .selbox { color: var(--on-accent) }`, `.opt.pk .selbox .i { color: inherit }`) are load-bearing — `auth.css`'s `.opt span` / `.opt.on .i` would otherwise paint the check accent-on-accent.
+- [Phase 120]: focus restore falls back to `data-in` for TEXT controls only — a checkbox/radio group shares one `data-in` and resolving it to the group's first member would steal focus from the control the user touched.
 - [Phase 101]: D-02 overrides MAP-01: GET unthrottled, DELETE throttled-before-gate (403 consumes a try)
 - [Phase 101]: isUniqueViolation classifier exported from db-adapter.mjs; SC-4 mismatch = liveMembers===0; SC-1 = 403 non-operator + 404 unknown-id (no oracle)
 - [Phase 106]: Option A: sync cell owns all group team writes off raw mappings; changes-only WHERE-guard upsert protects zero-write pins

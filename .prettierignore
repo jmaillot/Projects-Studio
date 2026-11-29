@@ -4,3 +4,11 @@ package-lock.json
 # GSD-managed planning artifacts: written by tooling, not hand-formatted source.
 .planning
 .gsd
+# public/sw.js: sha256-pinned byte identity (test/sw-contract.test.mjs SW_HASH_PIN) — prettier would rewrite 64 lines incl. the verbatim (e) => handler pins.
+public/sw.js
+# src/lib/timezones.js: generated artifact of scripts/gen-timezones.mjs — prettier would reflow all 838 list lines.
+src/lib/timezones.js
+# docs: operator-facing markdown incl. the §19 docker-compose snippet contract (test/oidc-docs.test.mjs) — prettier would rewrite 269 lines across 5 files.
+docs
+# README.md: copy-paste command snippets — same class as docs/ (32 lines would move).
+README.md

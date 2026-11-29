@@ -1,0 +1,19 @@
+# Measured prettier would-change deltas (measure-first, D-122-12)
+# Measured 2026-11-29 on this tree, via `npx prettier <path> | diff - <path> | grep -c '^[<>]'`
+# (read-only pipes — no --write before the .prettierignore entries existed, per RESEARCH Pitfall 1)
+# prettier 3.10.1, .prettierrc.json byte-identical to b4774cb1.
+
+public/sw.js: 64
+src/lib/timezones.js: 838
+README.md: 32
+docs/DEPLOY.md: 98
+docs/MCP-TEMPLATE-PROMPT.md: 68
+docs/notification-audit.md: 78
+docs/POSTGRES.md: 10
+docs/project-templates.md: 15
+# docs/ total: 269 lines across 5 files
+
+# No-op proof after entries (criterion 1):
+# npx prettier --check public/sw.js src/lib/timezones.js docs README.md  -> exit 0
+# npx prettier --write public/sw.js src/lib/timezones.js docs README.md  -> git status --short empty
+# (transcript below)

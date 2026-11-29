@@ -32,9 +32,9 @@ See: `.planning/PROJECT.md` (updated 2026-11-29)
 ## Current Position
 
 Phase: 122 (Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair) — EXECUTING
-Plan: 1 of 3 complete — 122-01 done, 122-02 next
+Plan: 2 of 3 complete — 122-02 done, 122-03 next
 Status: Executing Phase 122
-Last activity: 2026-11-29 — 122-01 executed (carve-outs + gen-timezones marker-splice, CAR-03 gate green)
+Last activity: 2026-11-29 — 122-02 executed (scanner misfire fixed via dotted-prefix-concatenation rule, criterion-4 scratch proof recorded)
 
 Progress: [██░░░░░░░░] 20%
 
@@ -52,6 +52,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 120 P01 | 1h | 5 tasks | 7 files |
 | Phase 119 P01 | 40m | 4 tasks | 10 files |
 | Phase 122 P01 | 15m | 3 tasks | 4 files |
+| Phase 122 P02 | 13m | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -82,6 +83,10 @@ Progress: [██░░░░░░░░] 20%
 - **CAR-03 resolved by marker-splice (user-approved at 122-01 checkpoint).** `gen-timezones.mjs`
   splices back the 87-04 hand head/tail via a marker comment in `src/lib/timezones.js` — the one
   sanctioned byte change to that generated artifact.
+- **Scanner rule guards BOTH firing paths (122-02 discovery).** The prettier misfire actually
+  routes through `DISPLAY_TABLE_CONST` (`tName` matches `/(names?|labels?|titles?|headings?)$/i`),
+  not only through `isDisplayTableObject`; `feedsDottedKeyConcatenation` (`'prefix.' + <constName>`
+  evidence) exempts both paths, never blanket (T-122-04).
 - **The bump target is `3.13.0`, never `3.14.0`.** The debt is a missing release record; `3.14.0`
   would erase the release that actually shipped. Tag `v3.13` is annotated, not re-pointed.
 - **Standing gates:** zero new npm dependencies; `.prettierrc.json` byte-identical to `b4774cb1`;
@@ -99,12 +104,12 @@ Progress: [██░░░░░░░░] 20%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T14:59:02.484Z
-**Stopped at:** Phase 122 executing — plan 122-01 complete (CAR-01..04 green, CAR-03 fixed via user-approved marker-splice)
-**Resume file:** .planning/phases/122-reformat-pre-flight-carve-outs-scanner-e2e-gate-repair/122-02-PLAN.md
+**Last session:** 2026-11-29T15:27:15Z
+**Stopped at:** Phase 122 executing — plan 122-02 complete (SCN-01..03 green, criterion-4 proof recorded, allow-list untouched)
+**Resume file:** .planning/phases/122-reformat-pre-flight-carve-outs-scanner-e2e-gate-repair/122-03-PLAN.md
 
-- **Last action:** 122-01 executed — four measured .prettierignore carve-outs (06197d1e) + gen-timezones marker-splice preserving the 87-04 hand tail (d48b768a).
-- **Next:** `/gsd-execute-phase 122` continues with 122-02 (scanner repair SCN-01..03).
+- **Last action:** 122-02 executed — narrow `feedsDottedKeyConcatenation` rule (f11d304b) with revert-verified red run + criterion-4 scratch proof in phase notes/.
+- **Next:** `/gsd-execute-phase 122` continues with 122-03 (e2e repair + baseline E2E-01..03).
 - **Known transients (isolated-green, pre-existing):** `test/restore-overwrite.test.mjs`
   restore-lock family; `oidc-sso` port collision. The R-16 parks
   (`backup-routes`, `governance`, `locale-registry-fixture`) are this milestone's Phase 125 scope.

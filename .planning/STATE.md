@@ -6,15 +6,15 @@ current_phase: 125
 current_phase_name: Park Closure on the Settled Tree
 current_plan: Not started
 status: planning
-stopped_at: Phase 125 context gathered
-last_updated: "2026-11-29T21:54:08.318Z"
+stopped_at: Phase 125 planned — 2 plans validated, ready to execute
+last_updated: "2026-11-29T22:08:36.579Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 124 complete, transitioned to Phase 125
-state_head: f905383f9f7dfb6cc198ce0c71247ef0229fef0e
+state_head: 0a7f4d51471051241390b8f770ad9918ec6a9000
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 13
+  total_plans: 15
   completed_plans: 13
 ---
 
@@ -112,9 +112,9 @@ Progress: [████████░░] 80%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T21:54:08.248Z
-**Stopped at:** Phase 125 context gathered
-**Resume file:** .planning/phases/125-park-closure-on-the-settled-tree/125-CONTEXT.md
+**Last session:** 2026-11-29T22:08:36.508Z
+**Stopped at:** Phase 125 planned — 2 plans validated, ready to execute
+**Resume file:** .planning/phases/125-park-closure-on-the-settled-tree/125-01-PLAN.md
 
 - **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).
 - **Next:** `/gsd-verify-work 122`, then Phase 123 compares its e2e zone commit against 122-E2E-BASELINE.md — expected set deviated from the plan estimate: flows 2FA-fr passed this run; recorded actuals are the contract (5 failures).

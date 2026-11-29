@@ -40,7 +40,7 @@ needed), **Tier-1 full-suite evidence lands last**.
 - [x] **Phase 121: Release Identity, Archive Hygiene & Park Classification** - Make the repo's account of what shipped true, empty `.planning/phases/`, and classify the three parks — all before the reformat diff exists (completed 2026-11-29)
 - [x] **Phase 122: Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair** - Exclude the four paths the reformat would destroy, fix the i18n scanner so a paren-stripped lookup is not read as a display table, and bring the dead e2e gate back to life before the e2e zone needs verifying (completed 2026-11-29)
 - [x] **Phase 123: Reformat Zones — src, e2e, server.js, rest** - Four zone commits, each green on its own, with `server.js` alone and the pins unmoved (completed 2026-11-29)
-- [ ] **Phase 124: Reformat Zone — test/ Last, and the 19 Re-Anchors** - The 167-file zone lands last with its 19 reformat-caused assertions repaired by matching strategy, closing the repo-wide format gate
+- [x] **Phase 124: Reformat Zone — test/ Last, and the 19 Re-Anchors** - The 167-file zone lands last with its 19 reformat-caused assertions repaired by matching strategy, closing the repo-wide format gate (completed 2026-11-29)
 - [ ] **Phase 125: Park Closure on the Settled Tree** - Close the three parks at the evidence tier each classification supports, keyed on test name, with no skip and no retry
 
 **Coverage:** 33/33 requirements mapped — 121 → 10 (REL-01..04, ARC-01..05, PARK-01) ·
@@ -147,11 +147,11 @@ Plans:
   4. `node scripts/i18n-scan.mjs`, `npm run lint` and `npm run build` all exit 0 on the fully formatted tree, and `git status --short` is empty after the suite restores its probes
   5. `git diff -w b4774cb1 -- . ':!.planning'` shows whitespace/reflow only across all five zones — no behaviour-bearing line changed anywhere in the milestone's reformat
 
-Plans: 2 plans
+Plans: 2/2 plans complete
 
 Plans:
-- [ ] 124-01-PLAN.md — style(124-01) zone commit over all 168 test/ files (tracer: reformat + round-trip purity + full D-123-5 gate cycle proving FMT-07 repo-wide green; re-anchor list measured EMPTY per D-124-1)
-- [ ] 124-02-PLAN.md — D-124-6 added-lines audit + .skip census + D-124-7 FMT-09 milestone-wide audit + criterion-1 null-result record
+- [x] 124-01-PLAN.md — style(124-01) zone commit over all 168 test/ files (tracer: reformat + round-trip purity + full D-123-5 gate cycle proving FMT-07 repo-wide green; re-anchor list measured EMPTY per D-124-1)
+- [x] 124-02-PLAN.md — D-124-6 added-lines audit + .skip census + D-124-7 FMT-09 milestone-wide audit + criterion-1 null-result record
 
 ---
 
@@ -186,7 +186,7 @@ Phases execute in numeric order: 121 → (121.1 if INSERTED) → 122 → 123 →
 | 121. Release Identity, Archive Hygiene & Park Classification | 3/3 | Complete    | 2026-11-29 |
 | 122. Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair | 3/3 | Complete    | 2026-11-29 |
 | 123. Reformat Zones — src, e2e, server.js, rest | 5/5 | Complete    | 2026-11-29 |
-| 124. Reformat Zone — test/ Last, and the 19 Re-Anchors | 0/TBD | Not started | - |
+| 124. Reformat Zone — test/ Last, and the 19 Re-Anchors | 2/2 | Complete    | 2026-11-29 |
 | 125. Park Closure on the Settled Tree | 0/TBD | Not started | - |
 
 ---

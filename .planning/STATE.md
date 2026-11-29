@@ -2,20 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v3.14
 milestone_name: Backlog Debt Clearance
-current_phase: 124
-current_phase_name: Reformat Zone — test/ Last, and the 19 Re-Anchors
+current_phase: 125
+current_phase_name: Park Closure on the Settled Tree
 current_plan: Not started
 status: planning
-stopped_at: Completed 124-02-PLAN.md
-last_updated: "2026-11-29T20:41:53.470Z"
+stopped_at: Phase 124 complete, ready to plan Phase 125
+last_updated: "2026-11-29T20:58:52.699Z"
 last_activity: 2026-11-29
-last_activity_desc: Phase 123 complete, transitioned to Phase 124
-state_head: 8f0398d288ed7876072ccb3ddfd00ed5f246cc7a
+last_activity_desc: Phase 124 complete, transitioned to Phase 125
+state_head: 26c37777a7a949aa6cee5c5a5a9342ed4f59ba61
 progress:
   total_phases: 5
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 13
   completed_plans: 13
+  percent: 80
 ---
 
 # Project State: Projects Studio — v3.14
@@ -32,13 +33,13 @@ See: `.planning/PROJECT.md` (updated 2026-11-29)
 
 ## Current Position
 
-Phase: 124 — Reformat Zone — test/ Last, and the 19 Re-Anchors
+Phase: 125 — Park Closure on the Settled Tree
 Current Plan: Not started
 Total Plans in Phase: 5
 Status: Ready to plan
-Last activity: 2026-11-29 — Phase 123 complete, transitioned to Phase 124
+Last activity: 2026-11-29 — Phase 124 complete, transitioned to Phase 125
 
-Progress: [██████░░░░] 60%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
@@ -113,7 +114,7 @@ Progress: [██████░░░░] 60%
 ## Session Continuity
 
 **Last session:** 2026-11-29T20:41:53.105Z
-**Stopped at:** Completed 124-02-PLAN.md
+**Stopped at:** Phase 124 complete, ready to plan Phase 125
 **Resume file:** None
 
 - **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).

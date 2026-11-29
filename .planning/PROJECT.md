@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 — Milestone v3.14 Backlog Debt Clearance started.*
+*Last updated: 2026-11-29 after Phase 122 (Reformat Pre-Flight complete — carve-outs, scanner rule, e2e gate repaired)*
 
 ## Current State
 

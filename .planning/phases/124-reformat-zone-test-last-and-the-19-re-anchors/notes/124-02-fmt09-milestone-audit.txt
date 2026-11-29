@@ -1,0 +1,71 @@
+# FMT-09 milestone-wide whitespace audit — `git diff -w b4774cb1 -- . ':!.planning'` (Phase 124, plan 02)
+# Measured 2026-11-29 on the committed tree (HEAD = cf492d05), via git diff -w (read-only), run ONCE at phase end (criterion 5 letter).
+# prettier 3.10.1; .prettierrc.json byte-identical to b4774cb1.
+# D-124-7 scope guard: ':!.planning' excludes planning churn; literal -w non-emptiness per-commit is superseded by the
+# per-commit round-trip proof (123 precedent, 4th wave) — this milestone-wide check is the classification audit.
+
+## 1. Enumeration of surviving hunks under -w
+
+$ git diff -w b4774cb1 -- . ':!.planning' > /tmp/opencode/124-fmt09-diffw.txt   # 29504 lines
+$ grep '^diff --git' /tmp/opencode/124-fmt09-diffw.txt | wc -l                  # 256 files
+
+NON-EMPTY as expected (4th consecutive wave): line joins/splits survive `-w` (which normalizes
+intra-line whitespace only, not cross-line structure).
+
+## 2. Mechanical classification — round-trip sweep against the milestone base
+
+For every one of the 256 files in the -w diff (never sampled), HEAD content was compared
+byte-for-byte against a fresh prettier run (project .prettierrc.json) of the b4774cb1 blob:
+
+$ git show b4774cb1:<file> | npx prettier --config .prettierrc.json --stdin-filepath <file> | diff - <(git show HEAD:<file>)
+
+Result: **231 RT-CLEAN + 2 exempt (package-lock.json prettierignored; src/lib/timezones.js
+.prettierignore carve-out) + 23 RT-DIFF.**
+
+RT-CLEAN (231 files) ⟹ HEAD = prettier(b4774cb1 content) byte-equal ⟹ ZERO content change across
+the milestone — the -w deltas on these files are pure prettier reflow (join/split), unrepresentable
+as whitespace-only, exactly the documented `-w` limitation. No classification needed: pure reflow.
+
+The 23 RT-DIFF files each have a non-style commit in b4774cb1..HEAD (git log per file, listed
+below) — every one a sanctioned, reviewer-audited milestone commit; NONE touched by any 124 commit
+(`git diff --name-only 5bd24a70..HEAD` excluding .planning = test/ only, and style(124-01) is
+round-trip-proven 168/168):
+
+| File | Non-style commit(s) | Classification |
+|---|---|---|
+| src/lib/timezones.js | d48b768a fix(122-01) | **Sanctioned Group 1** — marker-splice: the -w delta is exactly one added line `/* ==== hand-maintained section: preserved by scripts/gen-timezones.mjs ==== */` (CAR-03; file otherwise a .prettierignore carve-out) |
+| test/i18n-core-features.test.mjs | 167c8f4e fix(123-00) | **Sanctioned Group 2** — verbs regex `call\('(\w+)'/g` → `call\(\s*'(\w+)'/g` (seam tolerance, 86-count preserved, mutation-proofed per 123-REVIEW) |
+| test/backup-history-client.test.mjs, test/export-client.test.mjs, test/governance-console.test.mjs, test/mappings-client.test.mjs, test/pwa-banner.test.mjs, test/restore-client.test.mjs, test/xws-gate.test.mjs | 4f3becc6 fix(123-01-a) | **Sanctioned Group 3** — `\s`/`[\s\S]*?`/`\s*\?\s*` seam-tolerance re-anchors, values unchanged (FMT-01) |
+| test/backup-ftp-wiring.test.mjs, test/restore-created-by.test.mjs | 14b510ed fix(123-03-a) | Sanctioned Group 3 (binding-array split + emitRestoreRunEvent tolerant form, FMT-03) |
+| test/backup-smb-restore-gates.test.mjs | c4b9c547 fix(123-04-a) | Sanctioned Group 3 (dispatch regex exactly-once preserved, FMT-04) |
+| test/backup-routes.test.mjs, test/governance.test.mjs, test/locale-registry-fixture.test.mjs | 2ce3e830, d74b6b0e test(121) | Comment-only KNOWN-FLAKE header coordinate fixes (WR-01) — no assertion semantics |
+| test/release-identity.test.mjs | 2062f429 test(121-01) | New guard test (four version surfaces agree) — sanctioned milestone scope, not a reformat artifact |
+| test/i18n-scan.test.mjs | f11d304b fix(122-02) | Scanner fix SCN-01..03 (src/scripts zone, sanctioned) |
+| e2e/await-access.spec.mjs | 954e98c6 test(122-03) | E2E-01 spec repair (sanctioned, D-123-7 scope) |
+| scripts/gen-timezones.mjs | d48b768a fix(122-01) | Group 1's generator counterpart (marker-splice, CAR-03) |
+| scripts/i18n-scan.mjs | f11d304b fix(122-02) | Scanner fix (sanctioned) |
+| .prettierignore | 06197d1e chore(122-01) | The four carve-outs themselves (CAR-01/02/04) — config, sanctioned |
+| CHANGELOG.md, package.json | 410ad5e8 feat(121-01) | 3.13.0 release entry + version bump — sanctioned milestone scope |
+| package-lock.json | (prettierignored) | Exempt from prettier; version-bump artifact of 410ad5e8 |
+| test/restore-source-param.test.mjs | (style(124-01) only) | Prettier non-idempotency deviation (124-01 Deviation 1): HEAD is the canonical prettier FIXED POINT of the parent content — prettier(prettier(parent)) == child AND prettier(child) == child; strengthened purity criterion, zero semantic edit possible |
+
+Cross-check: the file list touched by 124's commits (5bd24a70..HEAD, excluding .planning) is
+`test` only — every non-test delta in the milestone diff pre-dates Phase 124 and was reviewed in
+its own phase (123-REVIEW.md, 122/121 summaries).
+
+## 3. Group 2/3 spot verification (verbatim -w fragments)
+
+- fix(123-00): `-  const verbs = [...src.matchAll(/call\('(\w+)'/g)]...` → `+  const verbs = [...src.matchAll(/call\(\s*'(\w+)'/g)]...` ✔ (seam only)
+- fix(123-01-a): assert.match single-line → multi-line array with `[\s\S]*?` / `\s*\?\s*` seams, regex bodies byte-identical ✔
+- fix(123-04-a): assert.ok/assert.equal single-line → multi-line arg splits, `/flag: smb_uploaded === 1, config: configs\.smb/g` byte-identical ✔
+
+## VERDICT
+
+whitespace/reflow only, EXCEPT the following classified legitimate deltas:
+- src/lib/timezones.js + scripts/gen-timezones.js marker-splice (fix(122-01), CAR-03 — sanctioned code change; file a .prettierignore carve-out)
+- test/ regex seam-tolerance lines (fix(123-00) verbs pin; fix(123-01-a/-03-a/-04-a) re-anchors — FMT-06 matching-strategy only, counts/messages verbatim per 123-REVIEW.md)
+- ancillary sanctioned milestone commits: 121 release entry/guard (410ad5e8, 2062f429), 122 carve-outs/scanner/e2e repair (06197d1e, f11d304b, 954e98c6), 121 comment-only header fixes (2ce3e830, d74b6b0e), 124-01's documented prettier non-idempotency fixed point (restore-source-param)
+→ FMT-09 PROVEN; 125 inherits a proven-clean tree.
+
+No delta outside the classified set: 231/256 files byte-equal to prettier(base); the other 25
+each carry exactly one sanctioned commit citation above. No unratified behavior-bearing change.

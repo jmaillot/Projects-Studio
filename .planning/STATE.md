@@ -2,10 +2,12 @@
 gsd_state_version: "1.0"
 milestone: v3.13
 milestone_name: Sweep Fix & Picker Design
-status: initialized
+status: Awaiting next milestone
 stopped_at: Completed 119-01-PLAN.md — sweep throw-path fix (SF-01..04; honest failed row + guarded failure email; F1 park closed)
-last_updated: "2026-11-29T12:10:00.000Z"
-state_head: e285e9f4
+last_updated: "2026-11-29T11:28:39.659Z"
+last_activity: 2026-11-29
+last_activity_desc: Milestone v3.13 completed and archived
+state_head: 5118d0f0f6697b4d8295685a4322296b38690b97
 progress:
   total_phases: 2
   completed_phases: 2
@@ -26,9 +28,10 @@ progress:
 
 ## Current Position
 
-- **Phase:** 119 + 120 complete (2/2 plans) — milestone v3.13 ready to ship
-- **Status:** Both phases done — the sweep throw path records an honest `failed` row and fires the failure email (F1 park closed); the pickers ride the captured boxed-selection pattern
-- **Progress:** ▰▰▰▰▰ 119-01 · 120-01
+Phase: Milestone v3.13 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-29 — Milestone v3.13 completed and archived
 
 ## Performance Metrics
 
@@ -85,3 +88,7 @@ progress:
 - [Phase 101]: isUniqueViolation classifier exported from db-adapter.mjs; SC-4 mismatch = liveMembers===0; SC-1 = 403 non-operator + 404 unknown-id (no oracle)
 - [Phase 106]: Option A: sync cell owns all group team writes off raw mappings; changes-only WHERE-guard upsert protects zero-write pins
 - [Phase 108]: created_by captured at the 3 start-event emit sites; display name resolved server-side via left join users; additive DDL only (no schema-block/epoch registry)
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone

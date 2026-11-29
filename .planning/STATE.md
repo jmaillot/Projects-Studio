@@ -2,19 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.14
 milestone_name: Backlog Debt Clearance
-current_phase: 121
-current_phase_name: Release Identity, Archive Hygiene & Park Classification
-status: executing
-stopped_at: Phase 121 context gathered
-last_updated: "2026-11-29T13:33:10.767Z"
+current_phase: 122
+current_phase_name: Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair
+status: planning
+stopped_at: Phase 121 complete, ready to plan Phase 122
+last_updated: "2026-11-29T14:16:29.077Z"
 last_activity: 2026-11-29
-last_activity_desc: Roadmap written for v3.14 (5 phases, 100% coverage)
-state_head: 04971c95e8407cf4aaf3394b61819075e87c3912
+last_activity_desc: Phase 121 complete, transitioned to Phase 122
+state_head: d7105f6121a96537d7b6f790a02ca221d2915541
 progress:
   total_phases: 5
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 3
-  completed_plans: 0
+  completed_plans: 3
+  percent: 20
 ---
 
 # Project State: Projects Studio — v3.14
@@ -31,12 +32,12 @@ See: `.planning/PROJECT.md` (updated 2026-11-29)
 
 ## Current Position
 
-Phase: 121 (Release Identity, Archive Hygiene & Park Classification) — READY TO EXECUTE
-Plan: 0 of TBD in current phase
-Status: Ready to execute
-Last activity: 2026-11-29 — Roadmap written for v3.14 (5 phases, 100% coverage)
+Phase: 122 — Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-11-29 — Phase 121 complete, transitioned to Phase 122
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██░░░░░░░░] 20%
 
 ## Performance Metrics
 
@@ -96,7 +97,7 @@ Progress: [░░░░░░░░░░] 0%
 ## Session Continuity
 
 **Last session:** 2026-11-29T13:05:04.630Z
-**Stopped at:** Phase 121 context gathered
+**Stopped at:** Phase 121 complete, ready to plan Phase 122
 **Resume file:** .planning/phases/121-release-identity-archive-hygiene-park-classification/121-CONTEXT.md
 
 - **Last action:** roadmap creation for v3.14 Backlog Debt Clearance (phases 121–125).

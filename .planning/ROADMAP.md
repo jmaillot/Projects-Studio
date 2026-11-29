@@ -37,7 +37,7 @@ before/after disagreement between the researchers is dissolved by splitting the 
 **classification lands with the bookkeeping** (read-only, and it decides whether a real code fix is
 needed), **Tier-1 full-suite evidence lands last**.
 
-- [ ] **Phase 121: Release Identity, Archive Hygiene & Park Classification** - Make the repo's account of what shipped true, empty `.planning/phases/`, and classify the three parks — all before the reformat diff exists
+- [x] **Phase 121: Release Identity, Archive Hygiene & Park Classification** - Make the repo's account of what shipped true, empty `.planning/phases/`, and classify the three parks — all before the reformat diff exists (completed 2026-11-29)
 - [ ] **Phase 122: Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair** - Exclude the four paths the reformat would destroy, fix the i18n scanner so a paren-stripped lookup is not read as a display table, and bring the dead e2e gate back to life before the e2e zone needs verifying
 - [ ] **Phase 123: Reformat Zones — src, e2e, server.js, rest** - Four zone commits, each green on its own, with `server.js` alone and the pins unmoved
 - [ ] **Phase 124: Reformat Zone — test/ Last, and the 19 Re-Anchors** - The 167-file zone lands last with its 19 reformat-caused assertions repaired by matching strategy, closing the repo-wide format gate
@@ -167,7 +167,7 @@ Phases execute in numeric order: 121 → (121.1 if INSERTED) → 122 → 123 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 121. Release Identity, Archive Hygiene & Park Classification | 0/TBD | Not started | - |
+| 121. Release Identity, Archive Hygiene & Park Classification | 3/3 | Complete    | 2026-11-29 |
 | 122. Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair | 0/TBD | Not started | - |
 | 123. Reformat Zones — src, e2e, server.js, rest | 0/TBD | Not started | - |
 | 124. Reformat Zone — test/ Last, and the 19 Re-Anchors | 0/TBD | Not started | - |

@@ -10,20 +10,20 @@
 
 The release record for v3.13 was never written: the tag exists, the version does not.
 
-- [ ] **REL-01**: `CHANGELOG.md` carries a `## [3.13.0] — 2026-11-29 — Sweep Fix & Picker Design` entry immediately above `3.12.0`, written from the shipped record (`MILESTONES.md` + `PROJECT.md` §v3.13) and covering SF-01…04 and PK-01…03
-- [ ] **REL-02**: `package.json` and `package-lock.json` (root `version` **and** `packages[""]`) all read `3.13.0` — not `3.14.0`, which would erase the release that actually shipped
-- [ ] **REL-03**: `test/release-identity.test.mjs` asserts `package.json.version` === `package-lock.json.version` === the first `## [` heading in `CHANGELOG.md`, and fails when they diverge
-- [ ] **REL-04**: the `v3.13` tag / `3.12.0` discrepancy is annotated in `milestones/v3.13-ROADMAP.md`; the tag is **not** re-pointed
+- [x] **REL-01**: `CHANGELOG.md` carries a `## [3.13.0] — 2026-11-29 — Sweep Fix & Picker Design` entry immediately above `3.12.0`, written from the shipped record (`MILESTONES.md` + `PROJECT.md` §v3.13) and covering SF-01…04 and PK-01…03
+- [x] **REL-02**: `package.json` and `package-lock.json` (root `version` **and** `packages[""]`) all read `3.13.0` — not `3.14.0`, which would erase the release that actually shipped
+- [x] **REL-03**: `test/release-identity.test.mjs` asserts `package.json.version` === `package-lock.json.version` === the first `## [` heading in `CHANGELOG.md`, and fails when they diverge
+- [x] **REL-04**: the `v3.13` tag / `3.12.0` discrepancy is annotated in `milestones/v3.13-ROADMAP.md`; the tag is **not** re-pointed
 
 ### Archive & planning hygiene (ARC)
 
 `.planning/phases/` holds six milestones' directories; one command cannot archive them.
 
-- [ ] **ARC-01**: phases `106`→`118` moved by `git mv` into six destination folders — `106,107,108 → v3.7-phases` · `109,110 → v3.8` · `111,112,113 → v3.9` · `114,115 → v3.10` · `116,117 → v3.11` · `118 → v3.12` — with rename detection preserved
-- [ ] **ARC-02**: phases `101`→`105` deleted after a recorded `diff -rq` proving byte-identity with `milestones/v3.6-phases/`, with the decision written down
-- [ ] **ARC-03**: `phases clear --confirm` reports `{"cleared": 0}` — the positive proof that `.planning/phases/` holds no stale milestone directory
-- [ ] **ARC-04**: the stale `.planning/milestone.lock` (phase 100, dead pid) is deleted, not re-pointed
-- [ ] **ARC-05**: the three dead `Active` entries are purged from `PROJECT.md`, each leaving a one-line disposition — 56-02 → closed v3.2 · 999.1/Phase 57 → grep-verified dangling · chip-input → superseded by v3.13's `.pk` rows
+- [x] **ARC-01**: phases `106`→`118` moved by `git mv` into six destination folders — `106,107,108 → v3.7-phases` · `109,110 → v3.8` · `111,112,113 → v3.9` · `114,115 → v3.10` · `116,117 → v3.11` · `118 → v3.12` — with rename detection preserved
+- [x] **ARC-02**: phases `101`→`105` deleted after a recorded `diff -rq` proving byte-identity with `milestones/v3.6-phases/`, with the decision written down
+- [x] **ARC-03**: `phases clear --confirm` reports `{"cleared": 0}` — the positive proof that `.planning/phases/` holds no stale milestone directory
+- [x] **ARC-04**: the stale `.planning/milestone.lock` (phase 100, dead pid) is deleted, not re-pointed
+- [x] **ARC-05**: the three dead `Active` entries are purged from `PROJECT.md`, each leaving a one-line disposition — 56-02 → closed v3.2 · 999.1/Phase 57 → grep-verified dangling · chip-input → superseded by v3.13's `.pk` rows
 
 ### Reformat carve-outs (CAR)
 
@@ -68,7 +68,7 @@ The e2e gate is dead at `HEAD`: a v3.13 regression, not this milestone's, but sq
 
 Isolated green is the expected null result for a contention flake, not evidence.
 
-- [ ] **PARK-01**: each of the three parks is **classified first** — does a code path make the failure deterministic? — with the finding recorded per park
+- [x] **PARK-01**: each of the three parks is **classified first** — does a code path make the failure deterministic? — with the finding recorded per park
 - [ ] **PARK-02**: the parks are keyed on **test name**, with line numbers demoted to hints; all three recorded coordinates are corrected (they are currently stale: `:48` is a comment, `:242` is inside the test at `197`, `locale-registry-fixture` has no line)
 - [ ] **PARK-03**: each park is closed with the evidence tier its result supports — Tier-1 (a deterministic reproduction, or `×3` consecutive full-suite green at `--test-concurrency=2`) closes it; otherwise it closes as "documented, cause identified, unfixed". Isolated green alone never closes a park
 - [ ] **PARK-04**: `WINDOWS.md` carries a closure row per park, matching the F1 row's shape
@@ -98,15 +98,15 @@ Isolated green is the expected null result for a contention flake, not evidence.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| REL-01 | 121 | Pending |
-| REL-02 | 121 | Pending |
-| REL-03 | 121 | Pending |
-| REL-04 | 121 | Pending |
-| ARC-01 | 121 | Pending |
-| ARC-02 | 121 | Pending |
-| ARC-03 | 121 | Pending |
-| ARC-04 | 121 | Pending |
-| ARC-05 | 121 | Pending |
+| REL-01 | 121 | Complete |
+| REL-02 | 121 | Complete |
+| REL-03 | 121 | Complete |
+| REL-04 | 121 | Complete |
+| ARC-01 | 121 | Complete |
+| ARC-02 | 121 | Complete |
+| ARC-03 | 121 | Complete |
+| ARC-04 | 121 | Complete |
+| ARC-05 | 121 | Complete |
 | CAR-01 | 122 | Pending |
 | CAR-02 | 122 | Pending |
 | CAR-03 | 122 | Pending |
@@ -126,7 +126,7 @@ Isolated green is the expected null result for a contention flake, not evidence.
 | FMT-06 | 124 | Pending |
 | FMT-07 | 124 | Pending |
 | FMT-09 | 124 | Pending |
-| PARK-01 | 121 | Pending |
+| PARK-01 | 121 | Complete |
 | PARK-02 | 125 | Pending |
 | PARK-03 | 125 | Pending |
 | PARK-04 | 125 | Pending |

@@ -21,7 +21,8 @@
 
 **Goal:** Two parts. (1) The carried server-side fix: the sweep fire-loop catch records an honest `failed` row (UPDATE-then-INSERT per R-27) AND fires the failure email (R-26) — restoring the D-06 never-silent contract and closing the F1 park permanently. (2) The picker design rework: the owner shows reference patterns via browse one by one (R-28), each captured pattern becomes the design contract for the designated pickers (research + requirements filled at phase time from the captures).
 
-**Constraints (standing):** ×5 locales same commit; pins at data-a 635 / data-v 94 / data-r 64 / verbs 86; baseline 2836 / 0 documented failures; picker rework presentation-only (zero server diff unless a payload gap surfaces at discuss).
+**Constraints (standing):** ×5 locales same commit; pins at data-a 634 / data-v 95 / data-r 64 / verbs 86; baseline 2829 / 0 documented failures; picker rework presentation-only (zero server diff unless a payload gap surfaces at discuss).
+*(Corrected 2026-11-29 at milestone close: this line was written as "data-a 635 / data-v 94" and "2836". The measured pins at both phase commits are 634 / 95 / 64, and the suite count after Phase 120's two key retirements is 2829. Annotated rather than silently rewritten — the delta is explained in the Phase 120 verification report.)*
 
 **Research:** `.planning/research/SWEEP-FIX.md` (23c64031 — HIGH; zero migration, `failed` already in the schema CHECK both engines + UI ×5; the one design decision: UPDATE-then-INSERT; consumer-safety table all-green).
 
@@ -40,13 +41,14 @@
 
 **Success criteria:**
 1. A throwing fire leaves exactly one honest row (status `failed`), visible in history + unified filter; the failure email fires. ✅
-2. The overlap test passes ×20 isolated (the ~9% race is dead, not relocated); full suite 2836 / 0 documented. ✅ (20/20 isolated)
+2. The overlap test passes ×20 isolated (the ~9% race is dead, not relocated); full suite 2829 / 0 documented. ✅ (20/20 isolated)
 3. Park bookkeeping closed annotate-not-rewrite; pins/keys untouched (research: zero migration, zero locale change). ✅
 
 **Depends on:** none. **Plans:** 119-01 (complete)
 
 ### Phase 120: Picker Design Rework — Client-Only
 **Goal:** The designated pickers adopt the owner's reference patterns (R-28).
+**Status:** ✅ Complete 2026-11-29 — 120-01 (PK-01..03); see `.planning/phases/120-picker-design-rework/120-01-SUMMARY.md`
 
 - Reference patterns captured via browse, one by one, as design contracts (PK-01)
 - Reimplementation ×5, esc(), pins annotated if shifted (PK-02)
@@ -56,6 +58,6 @@
 **Success criteria:**
 1. Each designated picker matches its captured reference pattern (structure + interaction), verified via browse snapshot of the real app.
 2. ×5 parity + i18n:scan clean; pins net-zero or annotated same-commit; zero NEW server route.
-3. Full suite 2836 / 0 documented failures.
+3. Full suite 2829 / 0 documented failures. ✅
 
 **Depends on:** owner captures (phase starts when the owner shows the first reference). **Plans:** 120-01 (team picker + assignee picker — the boxed-selection pattern).

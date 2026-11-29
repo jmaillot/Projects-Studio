@@ -1,11 +1,13 @@
 ---
 phase: 98-ftp-destination-end-to-end
 verified: 2026-11-25T00:00:00Z
-status: human_needed
+status: passed
 score: 11/11 must-haves verified
+human_verification_resolved: 2026-11-29
+human_verification_resolved_by: "real vsftpd container + live server; all 4 items exercised — see 'Post-hoc Real-Environment Verification'"
 covered_files: ["docs/DEPLOY.md", "export/backup.js", "export/ftp.js", "export/restore.js", "server.js", "src/actions/actions.js", "src/core/api.js", "src/locales/de.json", "src/locales/en.json", "src/locales/es.json", "src/locales/fr.json", "src/locales/nl.json", "src/pages/backup.js", "test/backup-ftp-e2e.test.mjs", "test/backup-ftp-wiring.test.mjs", "test/destination-registry-gate.test.mjs"]
 covered_digest: "v2:sha256:b0067478497851b264a67c3b38b13bf39c77e8e89554f7d05ffb0c20260e277d"
-behavior_unverified: 4
+behavior_unverified: 0
 overrides_applied: 0
 behavior_unverified_items:
   - truth: "SC-1 — a scheduled ftp_enabled task uploads to FTP after local publish (staged, local-first)"
@@ -30,7 +32,7 @@ behavior_unverified_items:
 
 **Phase Goal:** An operator can enable FTP/FTPS mirroring per backup task and the full pipeline — upload, verify, probe, restore, badges — works against a real FTP server.
 **Verified:** 2026-11-25
-**Status:** human_needed (all must-haves code-verified; 4 operator-visible behaviors need human/UAT verification — real-FTP and docker paths env-gated by design)
+**Status:** passed (all must-haves code-verified; the 4 operator-visible behaviors were subsequently exercised against a real vsftpd container on 2026-11-29 — see *Post-hoc Real-Environment Verification* at the end of this report)
 
 ## Goal Achievement
 
@@ -159,5 +161,23 @@ None. All 11 must-haves code-verified with re-run test evidence; the 4 behavior-
 
 ---
 
+## Post-hoc Real-Environment Verification (2026-11-29)
+
+The four `human_needed` items below were originally deferred because the verifier was instructed not to run docker. They were subsequently exercised end-to-end against a **real vsftpd container** and a **live server** — closing this report at `passed`. The original *Human Verification Required* list above is kept verbatim as the historical record; each item's resolution is mapped here.
+
+**Harness.** `fauria/vsftpd` on `127.0.0.1:2121` (passive 21100-21110, plain FTP so the default `secure: 'none'` enum is exercised); server on `:5200` with `FTP_HOST/FTP_PORT/FTP_USER/FTP_PASSWORD/FTP_PASV_HOST` set and a scratch `DATA_DIR`. Scheduler driven through the documented test seam `POST /api/internal/backup-scheduler-pass` with an injected future clock — no DB pokes (a second sqlite connection's writes are invisible to the running server's WAL snapshot).
+
+| # | Original human item | Resolution | Evidence |
+|---|---------------------|------------|----------|
+| 1 | SC-1 scheduled `ftp_enabled` task uploads after local publish | **PASS** — a task with `ftpEnabled: true` fired by the scheduler produced run row `status: succeeded`, `ftp_uploaded: 1`, `location: local`; archive **and** `.sha256` sidecar landed on the FTP server under `backup-task-<taskId>/`; the sidecar's digest equals `sha256sum` of the uploaded archive (`2fc62c5c07b58547a817da4b68137394ddad5f7787b88c7531982c3e36d2e35e`); the local archive survived (local-first ordering confirmed) | run history API + `docker exec … find /home/vsftpd` + digest comparison |
+| 2 | SC-2 probe toast outcomes (success + per-key refusals + `insecureTlsWarning`) | **PASS** — `POST /api/backup/tasks/ftp-probe` against real vsftpd returned `{ok:true, key:'success', warning:false, httpWarning:true}`; the operator UI rendered both toasts: green *"FTP destination verified"* and *"The FTP connection is not encrypted — consider enabling FTP_SECURE (explicit TLS)"* | `v35-save-toasts.png` (browse capture) + probe response |
+| 3 | SC-4 FTP-only failure → single terminal `upload_failed`, local archive survives, transition-gate failure email | **PASS** — with the container stopped, a scheduled run landed in `upload_failed` with the raw client text `ftp 421: connect failed: connect ECONNREFUSED 127.0.0.1:2121`; local archives still present; `last_notified_state` flipped `ok → failed` and exactly one `backup_alert` row reached the outbox; the SMTP sink captured *"Backup failed: FTP-cron"*. The recovery run captured *"Backup recovered: FTP-only"* — the compare-and-update on `last_notified_state` prevented a second alert on the already-notified state | run history API + `email_outbox` rows + SMTP sink transcript |
+| 4 | SC-5 vsftpd e2e loop | **PASS** — `VSFTPD_TEST_URL=127.0.0.1:2121 node --test test/backup-ftp-e2e.test.mjs` → **3 pass / 0 fail / 0 skipped** (probe write+delete marker, backup→FTP→restore full loop with sidecar + `fetchToStaged` read-back, skip-when-absent gate) | test run |
+
+**Note on the digest.** The FTP arm's R-4 verify is SIZE + sidecar (no `downloadToStaged`); the digest equality above was checked *out of band* by `sha256sum` inside the container, which is stronger than the in-product check and confirms the sidecar is not merely well-formed but correct.
+
+---
+
 _Verified: 2026-11-25_
+_Human items resolved: 2026-11-29_
 _Verifier: the agent (gsd-verifier)_

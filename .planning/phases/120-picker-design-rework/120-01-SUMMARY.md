@@ -57,12 +57,23 @@ Captured from the team-edit member list (`reference-team-members.png`):
     pair of the dark palette;
   - screenshots: `after-team-pick.png`, `after-assignee-pick.png`.
 - `npx eslint` on the 3 JS files → clean.
-- `npx prettier --check` on the 4 touched files → clean.
+- `npx prettier --check` on the 4 touched files → **not clean**.
+  *(Correction 2026-11-29, at verification: this line originally read "clean". It is
+  not, and never was: `prettier --check` flags 260 files repo-wide including files
+  this phase never touched, and the same three files fail identically at
+  `e285e9f4^`. Repo-wide formatting drift predates this phase. `prettier --write` was
+  deliberately not run — it would rewrite 260 files and bury the picker diff. The
+  real lint gate, eslint, is clean.)*
 - `npm run i18n:scan` → `0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead`.
 - `node --test test/team-pick-client.test.mjs` → 9/9. `test/i18n-shell.test.mjs` +
-  `test/i18n-toast.test.mjs` → 26/26 (pins `data-a 635 / data-v 94` net-zero).
-- `npm test` → see the run log in the commit body; the restore-lock family is the known
-  transient (isolated re-run of `test/restore-overwrite.test.mjs` → 24/24).
+  `test/i18n-toast.test.mjs` → 26/26 (pins `data-a 634 / data-v 95`, net-zero).
+  *(Correction 2026-11-29, at verification: an earlier draft of this line read
+  `635 / 94`. The committed pins — and a fresh run — are `634 / 95`: the SA tab's
+  Grant button adds one `data-v="super_admin"` carrier while the retired
+  `govSuperMore` control removes one `data-a`. The assertion in
+  `test/i18n-shell.test.mjs:355/357` is the authority.)*
+- `npm test` → see the run log in the commit body; baseline **2829 / 0**; the restore-lock
+  family is the known transient (isolated re-run of `test/restore-overwrite.test.mjs` → 24/24).
 - `git diff --stat` → PK-03 was amended by owner ruling: the column parity needs the
   granter/login stamps the console never fetched, so two additive read-only fields were
   added to two existing GET payloads (`server.js` only, no new route, no schema change).

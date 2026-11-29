@@ -60,8 +60,10 @@ per-fire honest.
 - `npx eslint server.js test/backup-scheduler.test.mjs` → clean.
 - `node scripts/i18n-scan.mjs` → `0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead` (no key touched).
 - `npm run build` → ok.
-- `npm test` → see the commit body for the run log; baseline 2836 / 0 documented
+- `npm test` → see the commit body for the run log; baseline **2829 / 0** documented
   failures, known transients reported honestly when they appear.
+  *(Correction 2026-11-29, at verification: an earlier draft of this line read 2836.
+  The committed run — and the suite count after Phase 120's key retirements — is 2829.)*
 
 ## Not done (out of scope, by design)
 

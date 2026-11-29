@@ -5,6 +5,41 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.13.0] — 2026-11-29 — Sweep Fix & Picker Design
+
+2 phases (119–120). Highlights:
+
+- **The sweep throw path is honest now (SF-01/02)**: `runBackupSchedulerPass`'s per-task
+  catch no longer swallows a fire that threw. It UPDATEs the task's stale `running` row to
+  `failed` (or INSERTs the 8-param row when the throw preceded the writer seam's start emit),
+  then fires `handleBackupTaskOutcome` so the operator gets the same failure email as any
+  other backup failure. Both steps carry their own try/catch — a history-write or email
+  failure degrades to a log line instead of starving the remaining due tasks. Zero
+  migration — `failed` was already in the status CHECK on both engines and a label ×5.
+- **The D-06 race is dead, not relocated (SF-03/04)**: `backup-scheduler.test.mjs:198` was
+  pinned to `skipped_overlap` alone, which only proved the RETURN paths; it now accepts
+  `failed` too and asserts that a `failed` row carries its error text. The overlap test
+  runs 20/20 green in isolation — the flake was the missing code path, not test timing.
+  Consumer safety re-read confirmed no consumer needed a change.
+- **Pickers adopt the owner's reference pattern (PK-01/02)**: the team picker, assignee
+  picker and governance role picker move from card-style option rows to one bordered
+  `.panel` of compact `.pk` rows with a 15px `.selbox` at the far left, identity next,
+  muted metadata right, `--surface-2` hover. `.pk` is a standalone primitive rather than
+  an `.opt` modifier (the `.opt` cascade would repaint the box and its check — two cascade
+  guards pin the check to `--on-accent` in both themes); the box is a decorative
+  `aria-hidden` span, the aria state stays on the row.
+- **One Instance-Roles tab family (PK-03, owner rulings)**: every tab carries the same
+  columns, the same Grant button naming its own role, and the same dialog — the Super
+  Admins tab's inline search retired in favour of it, with `super_admin` as a client-side
+  mode tag. Governance tables go flush left so each value sits under its own header.
+- **A false permission hint fixed**: the demote control claimed "Owner accounts are immune
+  to Super Admin revocation" — untrue; the demote route's only guard is the LAST Super
+  Admin. The hint now states the real consequence and `err.ownerImmune` was reworded ×5.
+- **Inherited v3.5 human-verification debt paid**: `98-VERIFICATION.md` and
+  `100-VERIFICATION.md` re-driven against real containers (vsftpd e2e 3/3, dperson/samba
+  e2e 5/5, scheduled FTP+SMB mirror with digest-verified sidecars, killed-share fault
+  injection, SMB rotation prune, restore from an SMB-only copy). Both reports `passed`.
+
 ## [3.12.0] — 2026-11-29 — Test Stability & Polish
 
 1 phase (118). Highlights:

@@ -49,7 +49,10 @@ test('CARRY-02: created_by is ensured via adapterEnsureColumn — additive DDL o
 
 test('CARRY-02: exactly THREE start-event emit sites carry createdBy: user.id', () => {
   const s = serverSrc();
-  const sites = [...s.matchAll(/emitRestoreRunEvent\(\{ kind: 'start'/g)].map(m => m.index);
+  /* 123-04 repair (RESEARCH row 10, class A): prettier wraps `emitRestoreRunEvent({` to a
+     multi-line call (measured server.js:11510/11635/11809 post-format) — reflow-tolerant form,
+     site count (`sites.length === 3`) and chunk checks untouched. */
+  const sites = [...s.matchAll(/emitRestoreRunEvent\(\s*\{[^)]*?kind:\s*'start'/g)].map(m => m.index);
   assert.equal(sites.length, 3, `exactly three start-event emit sites exist (found ${sites.length})`);
   const withCreatedBy = sites.map(i => s.slice(i, i + 400)).filter(chunk => /createdBy: user\.id/.test(chunk));
   assert.equal(withCreatedBy.length, 3, 'all three emit sites stamp createdBy: user.id (event-payload route)');

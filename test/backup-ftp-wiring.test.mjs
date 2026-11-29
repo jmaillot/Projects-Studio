@@ -205,10 +205,22 @@ test('ftp_enabled persists: INSERT columns/binding AND UPDATE SET clause (both w
   const s = serverSrc();
   const insert = s.match(/insert into backup_tasks[^']+'/)[0];
   assert.match(insert, /ftp_enabled/, 'ftp_enabled in the INSERT column list');
-  assert.match(s, /\[task\.id[^\]]*task\.s3_enabled, task\.ftp_enabled, task\.smb_enabled, task\.last_notified_state/, 'INSERT binding array carries task.ftp_enabled beside s3_enabled (smb_enabled additive, 100-03)');
+  /* 123-04 repair (RESEARCH row 9, class A): prettier wraps the binding arrays one-element-per-line
+     with trailing commas — capture the array head right after each extracted SQL statement, then
+     split on comma whitespace and assert the members verbatim. (A bare \[task\.id head capture
+     would hit earlier single-element [task.id] binding arrays, so the capture anchors to the SQL.) */
+  const insertBinding = (s.slice(s.indexOf(insert) + insert.length).match(/\[[^\]]*/) || [''])[0];
+  const insertMembers = insertBinding.split(/\s*,\s*/).map(m => m.trim());
+  for (const member of ['task.s3_enabled', 'task.ftp_enabled', 'task.smb_enabled', 'task.last_notified_state']) {
+    assert.ok(insertMembers.includes(member), `INSERT binding array carries ${member} (ftp_enabled beside s3_enabled, smb_enabled additive 100-03)`);
+  }
   const updateSql = s.match(/'update backup_tasks set name = \?[^']+'/)[0];
   assert.match(updateSql, /s3_enabled = \?, ftp_enabled = \?, smb_enabled = \?, updated_at = \?/, 'UPDATE SET clause carries ftp_enabled beside s3_enabled (smb_enabled additive, 100-03)');
-  assert.match(s, /updated\.s3_enabled, updated\.ftp_enabled, updated\.smb_enabled, updated\.updated_at/, 'UPDATE binding array carries updated.ftp_enabled');
+  const updateBinding = (s.slice(s.indexOf(updateSql) + updateSql.length).match(/\[[^\]]*/) || [''])[0];
+  const updateMembers = updateBinding.split(/\s*,\s*/).map(m => m.trim());
+  for (const member of ['updated.s3_enabled', 'updated.ftp_enabled', 'updated.smb_enabled', 'updated.updated_at']) {
+    assert.ok(updateMembers.includes(member), `UPDATE binding array carries ${member} (updated.ftp_enabled beside s3_enabled)`);
+  }
   assert.match(s, /ftp_enabled: body\?\.ftpEnabled === true \? 1 : 0/, 'CREATE task object maps the boolean');
   assert.match(s, /ftp_enabled: ftpEnabled \? 1 : 0/, 'EDIT updated object maps the resolved flag');
 });

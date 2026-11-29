@@ -32,9 +32,9 @@ See: `.planning/PROJECT.md` (updated 2026-11-29)
 ## Current Position
 
 Phase: 122 (Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair) — EXECUTING
-Plan: 2 of 3 complete — 122-02 done, 122-03 next
-Status: Executing Phase 122
-Last activity: 2026-11-29 — 122-02 executed (scanner misfire fixed via dotted-prefix-concatenation rule, criterion-4 scratch proof recorded)
+Plan: 3 of 3 complete — Phase 122 plans all done (122-03 executed)
+Status: Phase 122 executed — awaiting verify/ship
+Last activity: 2026-11-29 — 122-03 executed (e2e import-abort fixed, criterion-7 proof, baseline 159 executed / 154 pass / 5 failures recorded, wall clock 6.6 min)
 
 Progress: [██░░░░░░░░] 20%
 
@@ -53,6 +53,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 119 P01 | 40m | 4 tasks | 10 files |
 | Phase 122 P01 | 15m | 3 tasks | 4 files |
 | Phase 122 P02 | 13m | 3 tasks | 4 files |
+| Phase 122 P03 | 34m | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -104,12 +105,12 @@ Progress: [██░░░░░░░░] 20%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T15:27:15Z
-**Stopped at:** Phase 122 executing — plan 122-02 complete (SCN-01..03 green, criterion-4 proof recorded, allow-list untouched)
-**Resume file:** .planning/phases/122-reformat-pre-flight-carve-outs-scanner-e2e-gate-repair/122-03-PLAN.md
+**Last session:** 2026-11-29T16:20:00Z
+**Stopped at:** Phase 122 executing — plan 122-03 complete (E2E-01..03 green: import abort fixed, criterion-7 proof, baseline 159/154/5 with signatures, wall clock 399 s)
+**Resume file:** None — Phase 122 fully executed; next is verify-work / Phase 123 planning
 
-- **Last action:** 122-02 executed — narrow `feedsDottedKeyConcatenation` rule (f11d304b) with revert-verified red run + criterion-4 scratch proof in phase notes/.
-- **Next:** `/gsd-execute-phase 122` continues with 122-03 (e2e repair + baseline E2E-01..03).
+- **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).
+- **Next:** `/gsd-verify-work 122`, then Phase 123 compares its e2e zone commit against 122-E2E-BASELINE.md — expected set deviated from the plan estimate: flows 2FA-fr passed this run; recorded actuals are the contract (5 failures).
 - **Known transients (isolated-green, pre-existing):** `test/restore-overwrite.test.mjs`
   restore-lock family; `oidc-sso` port collision. The R-16 parks
   (`backup-routes`, `governance`, `locale-registry-fixture`) are this milestone's Phase 125 scope.

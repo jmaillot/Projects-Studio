@@ -159,13 +159,20 @@ export function fxSet(o) {
   S.ui.fx = Object.assign(S.ui.fx || {}, o);
 }
 export const fxc = (kind, id) => (S.ui.fx && S.ui.fx[kind] === id ? ' fx-' + kind : '');
-/* Focus survives full re-renders: every control is addressable by its data-* identity. */
-export const FKEYS = ['a', 'id', 'r', 'tab', 'pop', 'ctx', 'k', 'v', 'sec', 'i', 'field', 'sid', 'key', 'e', 'f', 'dragCard', 'taskRow'];
+/* Focus survives full re-renders: every control is addressable by its data-* identity.
+   `in` is the last resort for the id-less text fields (a modal's own search box, the
+   backup task name): it only applies to text controls, because a group of checkboxes
+   or radios shares one data-in and resolving that to the group's first member would
+   move focus off the control the user actually touched. */
+export const FKEYS = ['a', 'id', 'r', 'tab', 'pop', 'ctx', 'k', 'v', 'sec', 'i', 'field', 'sid', 'key', 'e', 'f', 'in', 'dragCard', 'taskRow'];
+const textish = el => /^(textarea|select)$/i.test(el.tagName) || (el.tagName === 'INPUT' && !/^(checkbox|radio|file|hidden|range|color)$/i.test(el.type));
 export function focusKey(el) {
   if (!el || el === document.body || !el.tagName) return null;
   if (el.id) return '#' + CSS.escape(el.id);
   const d = el.dataset || {};
-  const parts = FKEYS.filter(k => d[k] != null).map(k => `[data-${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${CSS.escape(d[k])}"]`);
+  const parts = FKEYS.filter(k => d[k] != null && (k !== 'in' || textish(el))).map(
+    k => `[data-${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${CSS.escape(d[k])}"]`,
+  );
   return parts.length ? el.tagName.toLowerCase() + parts.join('') : null;
 }
 export function tryFocus(key) {
@@ -183,10 +190,16 @@ export function tryFocus(key) {
   return false;
 }
 /* Shared focus restore used by render() (CR-01): re-focus the control
-   addressed by id and re-apply its caret selection after a DOM swap. Callers
-   guard on a truthy fid. */
-export function restoreFocus(fid, s0, s1) {
-  const el = document.getElementById(fid);
+   addressed by selector (an id selector, or the data-* identity focusKey()
+   derives for id-less controls) and re-apply its caret selection after a DOM
+   swap. Callers guard on a truthy selector. */
+export function restoreFocus(sel, s0, s1) {
+  let el;
+  try {
+    el = document.querySelector(sel);
+  } catch {
+    return;
+  }
   if (!el || el === document.activeElement) return;
   el.focus({ preventScroll: true });
   try {
@@ -230,7 +243,6 @@ export function render() {
   if (authSig && authSig !== render._authSig) fx[S.ui.auth === 'onboarding' ? 'step' : 'auth'] = true;
   render._authSig = authSig;
   const a = document.activeElement;
-  const fid = a && a.id;
   let s0 = null,
     s1 = null;
   const fkey = focusKey(a);
@@ -255,9 +267,12 @@ export function render() {
       el.scrollLeft = l;
     }
   });
-  if (fid) restoreFocus(fid, s0, s1);
-  // Return focus to whatever opened a surface that just closed; otherwise keep the control that had it.
+  /* Focus was lost by the DOM swap when nothing re-claimed it (a modal's
+     autofocus input, say): only then restore the previous control, so the
+     restore can never steal focus from a surface that just opened. */
   const lost = () => !document.activeElement || document.activeElement === document.body;
+  if (fkey && lost()) restoreFocus(fkey, s0, s1);
+  // Return focus to whatever opened a surface that just closed; otherwise keep the control that had it.
   if (prevOv.modals > ov.modals) {
     const k = S.ui.modalOpeners.splice(ov.modals).shift();
     if (lost()) tryFocus(k);
@@ -266,7 +281,6 @@ export function render() {
   if (prevOv.drawer && !ov.drawer && lost()) tryFocus(S.ui.drawerOpener);
   if (prevOv.pal && !ov.pal && lost()) tryFocus(S.ui.palOpener);
   if (prevOv.sub && !ov.sub && lost()) tryFocus('.drawer .subt [data-sid="' + (S.ui.lastSub || '') + '"]');
-  if (lost() && fkey) tryFocus(fkey);
   render._ov = ov;
   const played = S.ui.fx;
   S.ui.fx = {};

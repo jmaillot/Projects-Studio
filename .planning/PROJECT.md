@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 — Milestone v3.13 Sweep Fix & Picker Design SHIPPED and archived.*
+*Last updated: 2026-11-29 — Milestone v3.14 Backlog Debt Clearance started.*
 
 ## Current State
 
@@ -14,6 +14,17 @@ self-hosted, zero-dependency, multi-tenant project-management workspace: hand-ro
 local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **now with optional team
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
+
+## Current Milestone: v3.14 Backlog Debt Clearance
+
+**Goal:** Close the verified backlog debt — release bookkeeping (v3.13 shipped without a version bump or a CHANGELOG entry), 13 unarchived phase directories, the 260-file prettier gap, and the R-16 parks — with zero product behavior change.
+
+**Target features:**
+- **Release & archive bookkeeping** — retroactive `3.13.0` CHANGELOG entry + `package.json` bump; archive phases 106→118 into `milestones/v3.7-phases` … `v3.12-phases`; purge dead `Active` entries (56-02 closed in v3.2, the 999.1/Phase 57 reference resolves to nothing, chip-input covered by v3.13); clean the stale `milestone.lock`.
+- **Prettier repo-wide** — four zone commits (test 167 / src 43 / e2e 20 / rest 30), with the full suite, `i18n:scan` and the `data-a 634 / data-v 95 / data-r 64` pins re-run between each.
+- **R-16 parks closed with proof** — `backup-routes.test.mjs:48`, `governance.test.mjs:242` and `locale-registry-fixture` reproduced ×20 in isolation; green closes the park with evidence (Phase 119 discipline), red documents the real cause.
+
+**Explicitly out:** the chip-input picker work (already covered by v3.13's `.pk` rows plus the existing search input + chip + Backspace contract), and any change to product behavior — `src/`, `server.js` and the routes may only be reformatted, never rewritten.
 
 ## Milestone v3.13 Sweep Fix & Picker Design — SHIPPED (2026-11-29)
 
@@ -1240,16 +1251,16 @@ No milestone is currently planned — scope v1.3 with `/gsd-new-milestone`.
 
 ### Active
 
-- **Next milestone:** not yet planned — v3.13 Sweep Fix & Picker Design is complete and
-  archived; start with `/gsd-new-milestone`.
-- **Backlog:** MS Project/xlsx visual checks (first Project-equipped machine);
-  UI round-3 invite follow-ups (53-VERIFICATION.md); searchable token-chip pickers
-  (partly answered by v3.13's boxed pickers — the chip *input* side is still open);
-  56-02's 9 pre-existing e2e spec failures (locale/french-overflow — dedicated plan);
-  999.1 Phase 57 mobile layout follow-up (ROADMAP Backlog); the R-16 runner-serialization
-  parks (`backup-routes.test.mjs:48`, `governance.test.mjs:242`, `locale-registry-fixture`);
-  `npx prettier --check .` reports 260 unformatted files repo-wide (pre-existing, left
-  alone deliberately — a repo-wide `--write` is its own reviewed change).
+- **v3.14 Backlog Debt Clearance (current milestone):**
+  - [ ] **BK-01..03**: release bookkeeping — retroactive `3.13.0` CHANGELOG + `package.json` bump,
+    `milestone.lock` cleaned.
+  - [ ] **BK-04**: phases 106→118 archived into their `milestones/v3.*-phases/` folders.
+  - [ ] **BK-05**: dead `Active` backlog entries purged (56-02 closed in v3.2; the 999.1 /
+    Phase 57 reference resolves to nothing; chip-input covered by v3.13).
+  - [ ] **FMT-01..04**: `prettier --write` in four zone commits, gates re-run between each.
+  - [ ] **PARK-01..03**: the R-16 parks reproduced ×20 in isolation, then closed with proof.
+- **Backlog (carried past v3.14):** MS Project/xlsx visual checks (first Project-equipped
+  machine); UI round-3 invite follow-ups (53-VERIFICATION.md).
 
 ### Out of scope
 

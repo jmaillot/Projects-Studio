@@ -27,3 +27,117 @@ PRE_PHASE_HEAD = 5bd24a70d6e8ff8f83a0c33e0a692153f1b1192f
 # expected "= 168" is satisfied as 168 file warns; all 168 warn paths are under test/ (verified
 # `grep -v '^test/'` over the warn list returns only the summary line). FMT-05's "167" in
 # REQUIREMENTS is stale by 1 — annotated, never rewritten (research Pitfall 7).
+
+## STYLE(124-01) ZONE COMMIT + ROUND-TRIP PURITY PROOF (Task 2, tracer)
+
+# $ npx prettier --write --config .prettierrc.json test
+# → 168 files changed, 7905+/3204− (first pass)
+# $ git status --short -- test | grep -v '\.mjs$'   → empty (zero non-.mjs churn, matches research)
+# Commit (amended, see deviation below): 2a72210a style(124-01): reformat test/ zone (FMT-05)
+#   168 files changed, 7903+/3204− — only test/*.mjs paths (non-.mjs count: 0)
+
+# Round-trip purity proof (D-124-2; Pattern 1; exhaustive, NEVER sampled):
+# per file F: prettier(parent blob) byte-equal to child blob
+#   git show HEAD~1:F | npx prettier --config .prettierrc.json --stdin-filepath F | diff - <(git show HEAD:F)
+# RESULT: 168/168 byte-equal, 0 failures — VERDICT: PURE (whitespace/reflow only)
+
+### Deviation (Rule 3 — unsatisfiable verify, equivalent-intent replacement, 123 waves 2–4 precedent)
+# test/restore-source-param.test.mjs exposed a prettier non-idempotency: prettier maps
+# parent → X (first --write result) → Y (stable fixed point), with X ≠ Y (1241 → 1239 lines,
+# join/split of db.run/db2.prepare argument lists — zero content change). A single --write pass
+# left X, which `npx prettier --check test` flags (checked: "[warn] test/restore-source-param.test.mjs").
+# Resolution: second --write pass on that one file → Y; commit amended (message unchanged).
+# Purity criterion for this file strengthened, not weakened: prettier(prettier(parent)) == child
+# AND prettier(child) == child (child is the canonical prettier fixed point of parent's content —
+# semantic edits remain impossible). All other 167 files pass the direct single-application
+# prettier(parent) == child check. Note: `npx prettier --check .` (Task 3 gate) proves
+# stability for every file in the repo independently of this proof.
+
+# Final counts after amendment: 168/168 byte-equal (167 single-application + 1 double-application), 0 failures.
+
+## GATE CYCLE — D-123-5 order, on the COMMITTED formatted tree (Task 3)
+
+# Gate 1: i18n scan
+# $ node scripts/i18n-scan.mjs
+i18n scan — 0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead
+scan exit=0
+
+# Gate 2: lint
+# $ npm run lint
+> projects-studio@3.13.0 lint
+> eslint .
+
+lint exit=0
+
+# Gate 3: npm test (timeout 900, --test-concurrency=2)
+# Expected per D-124-5 actuals: 2832 tests / 2801 pass / 31 skipped / 0 fail.
+# ANNOTATION (record-don't-rewrite): ROADMAP criterion 1's "2829" and "19 re-anchors" are stale
+# estimates — actuals 2832/2801/31/0 and measured re-anchor list EMPTY (D-124-1) govern.
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+npm test exit=0
+# RESULT (formal committed-tree run, exit 0, duration_ms 278755):
+# ℹ tests 2832
+# ℹ pass 2801
+# ℹ fail 0
+# ℹ skipped 31
+# ℹ cancelled 0
+# → matches D-124-5 actuals exactly (2832/2801/31/0). Neither D-124-4 named park family fired —
+#   no retry needed, protocol not invoked. (An ERR_ASSERTION stderr trace from a passing test's
+#   expected-error capture appeared mid-stream in a first informal run; the formal run above is
+#   the gate evidence: fail 0, exit 0. Full output archived at /tmp/opencode/124-npmtest-full.txt.)
+
+# Gate 4: git status
+# $ git status --short
+ M .planning/phases/124-reformat-zone-test-last-and-the-19-re-anchors/notes/124-01-gate-cycle.txt
+status-lines=1
+
+# Gate 5: repo-wide check (FMT-07 — FIRST time repo-wide green)
+# $ npx prettier --check .
+All matched files use Prettier code style!
+check exit=0
+
+# Gate 6: build
+# $ npm run build
+
+✓ built in 333ms
+build exit=0
+
+# D-124-8 sweep sanity — 11 Phase-123 repair hosts + 3 pin files, isolated runs, --test-concurrency=1
+# $ node --test --test-concurrency=1 <file>   (per file below)
+test/backup-history-client.test.mjs: tests 26 / pass 26 / fail 0
+test/xws-gate.test.mjs: tests 4 / pass 4 / fail 0
+test/mappings-client.test.mjs: tests 45 / pass 45 / fail 0
+test/restore-client.test.mjs: tests 32 / pass 32 / fail 0
+test/pwa-banner.test.mjs: tests 35 / pass 35 / fail 0
+test/export-client.test.mjs: tests 20 / pass 20 / fail 0
+test/governance-console.test.mjs: tests 10 / pass 10 / fail 0
+test/backup-ftp-wiring.test.mjs: tests 27 / pass 27 / fail 0
+test/restore-created-by.test.mjs: tests 6 / pass 6 / fail 0
+test/backup-smb-restore-gates.test.mjs: tests 12 / pass 12 / fail 0
+test/i18n-core-features.test.mjs: tests 26 / pass 26 / fail 0
+test/i18n-shell.test.mjs: tests 18 / pass 18 / fail 0
+test/i18n-toast.test.mjs: tests 8 / pass 8 / fail 0
+SWEEP TOTAL: 269 tests, 0 fail
+
+# Sweep ANNOTATION (record-don't-rewrite): research's headline "279 tests" is a summing slip —
+# its own D-124-8 table sums to 269 (26+4+45+32+35+20+10+27+6+12+26+18+8), and every per-file
+# count above matches the research table exactly. All 13 green, 0 fail → all Phase-123 repair
+# matchers survive the reformat; no additional re-anchors (consistent with the EMPTY list).
+
+# NO e2e run — D-123-7 scoped the e2e run to 123's e2e zone commit (Pitfall 4 noted: bare
+# `playwright test --list` reports 0/0; --config flag required — not applicable here, no e2e gate in 124).
+
+## VERDICT
+# All six D-123-5 gates exit 0 with expected counts: scan all-zero / lint clean / suite
+# 2832/2801/31/0 / status empty (test residue) / --check . exit 0 (FMT-07 FIRST repo-wide green)
+# / build ✓. 13-file D-124-8 sweep green (269 tests, 0 fail). D-124-4 protocol not invoked.
+# TASK 3 GATES: PASSED

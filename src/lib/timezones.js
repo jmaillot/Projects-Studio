@@ -430,6 +430,7 @@ export const TIMEZONES = [
   { id: "Pacific/Wallis", name: "Wallis" },
   { id: "UTC", name: "UTC" },
 ];
+/* ==== hand-maintained section: preserved by scripts/gen-timezones.mjs ==== */
 
 /* D-04 preselect chain, computed at render (nothing auto-saves):
    1. a stored tz that resolves (legacy labels through resolveTz per D-05,

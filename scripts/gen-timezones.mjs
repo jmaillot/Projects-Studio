@@ -56,6 +56,43 @@ const body =
   zones.map(z => `  { id: ${JSON.stringify(z.id)}, name: ${JSON.stringify(z.name)} },`).join('\n') +
   '\n];\n';
 
+/* Marker-splice (122-01, CAR-03): the artifact's hand-maintained tail — the
+   87-04 tzPreselect block appended after the generated list — must survive
+   regeneration. Everything from the marker line onward is hand-owned and is
+   spliced back verbatim; the generator rewrites only HEADER + the list
+   through `];`. Fail loudly instead of silently truncating (T-122-01). */
+const MARKER =
+  '/* ==== hand-maintained section: preserved by scripts/gen-timezones.mjs ==== */\n';
+const LIST_START = 'export const TIMEZONES = [\n';
+
+const existing = fs.readFileSync(OUT, 'utf8');
+const markerIdx = existing.indexOf(MARKER);
+if (markerIdx === -1) {
+  console.error(
+    `refusing to write: ${path.relative(process.cwd(), OUT)} is missing the hand-section marker.\n` +
+      `Re-add this line immediately after the generated '];' to open the hand section:\n` +
+      MARKER.trim(),
+  );
+  process.exit(1);
+}
+const handTail = existing.slice(markerIdx);
+if (handTail.trim() === MARKER.trim() || !/export\s/.test(handTail.slice(MARKER.length))) {
+  console.error('refusing to write: hand section after the marker is empty or looks truncated');
+  process.exit(1);
+}
+if (!existing.slice(0, markerIdx).endsWith('\n];\n')) {
+  console.error('refusing to write: the hand-section marker does not directly follow the generated "];"');
+  process.exit(1);
+}
+const listStartIdx = existing.indexOf(LIST_START);
+if (listStartIdx === -1) {
+  console.error('refusing to write: could not locate the generated list start in the existing artifact');
+  process.exit(1);
+}
+/* The hand head (87-04 header prose + the resolveTz import) lives before the
+   generated list; splice it back too so the prose stays hand-owned. */
+const head = existing.slice(0, listStartIdx);
+
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, body);
+fs.writeFileSync(OUT, head + body.slice(HEADER.length) + handTail);
 console.log(`wrote ${path.relative(process.cwd(), OUT)} (${zones.length} zones)`);

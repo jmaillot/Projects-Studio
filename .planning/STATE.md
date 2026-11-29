@@ -5,17 +5,16 @@ milestone_name: Backlog Debt Clearance
 current_phase: 122
 current_phase_name: Reformat Pre-Flight — Carve-Outs, Scanner & E2E Gate Repair
 status: planning
-stopped_at: Phase 121 complete, ready to plan Phase 122
-last_updated: "2026-11-29T14:16:29.077Z"
+stopped_at: Phase 122 context gathered
+last_updated: "2026-11-29T14:38:12.161Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 121 complete, transitioned to Phase 122
-state_head: d7105f6121a96537d7b6f790a02ca221d2915541
+state_head: 63e91009f0697792a380f7c3d8a3b5da2102979e
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 3
   completed_plans: 3
-  percent: 20
 ---
 
 # Project State: Projects Studio — v3.14
@@ -96,9 +95,9 @@ Progress: [██░░░░░░░░] 20%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T13:05:04.630Z
-**Stopped at:** Phase 121 complete, ready to plan Phase 122
-**Resume file:** .planning/phases/121-release-identity-archive-hygiene-park-classification/121-CONTEXT.md
+**Last session:** 2026-11-29T14:38:12.121Z
+**Stopped at:** Phase 122 context gathered
+**Resume file:** .planning/phases/122-reformat-pre-flight-carve-outs-scanner-e2e-gate-repair/122-CONTEXT.md
 
 - **Last action:** roadmap creation for v3.14 Backlog Debt Clearance (phases 121–125).
 - **Next:** `/gsd-plan-phase 121` — release identity, archive hygiene, and park classification.

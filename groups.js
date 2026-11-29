@@ -124,9 +124,7 @@ export function resolve(claimGroups, mappings) {
   const winners = new Map(); // workspaceId → { role, groupGuid } (highest role wins)
   let operatorFlag = null;
 
-  const claimed = Array.isArray(claimGroups)
-    ? claimGroups.map(canonicalizeGuid).filter(Boolean)
-    : [];
+  const claimed = Array.isArray(claimGroups) ? claimGroups.map(canonicalizeGuid).filter(Boolean) : [];
   const claimedSet = new Set(claimed);
   const rows = Array.isArray(mappings) ? mappings : [];
 

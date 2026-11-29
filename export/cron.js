@@ -219,7 +219,7 @@ export function nextRunAt(cron, tzLabel, fromMs = Date.now()) {
   let t = Math.floor((Number(fromMs) + MINUTE_MS) / MINUTE_MS) * MINUTE_MS;
   if (!Number.isFinite(t)) return null;
   let cur = partsAt(t);
-  for (let scanned = 0; scanned < MAX_SCAN_MINUTES; ) {
+  for (let scanned = 0; scanned < MAX_SCAN_MINUTES;) {
     if (p.mon.has(Number(cur.date.slice(5, 7))) && dayMatches(p, Number(cur.date.slice(8, 10)), cur.dow)) {
       /* Matching day: scan its minutes until the wall date rolls over. */
       while (scanned < MAX_SCAN_MINUTES) {

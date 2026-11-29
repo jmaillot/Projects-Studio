@@ -133,11 +133,7 @@ const UNSUB_MAC_BYTES = 32; // HMAC-SHA256
 const UNSUB_PAYLOAD_BYTES = 1 + 2 * UNSUB_ID_BYTES;
 
 function makeUnsubscribeToken(key, wsId, userId) {
-  const payload = Buffer.concat([
-    Buffer.from([UNSUB_TOKEN_VERSION]),
-    Buffer.from(String(wsId), 'utf8'),
-    Buffer.from(String(userId), 'utf8'),
-  ]);
+  const payload = Buffer.concat([Buffer.from([UNSUB_TOKEN_VERSION]), Buffer.from(String(wsId), 'utf8'), Buffer.from(String(userId), 'utf8')]);
   const mac = crypto.createHmac('sha256', key).update(payload).digest();
   return Buffer.concat([payload, mac]).toString('base64url');
 }
@@ -174,8 +170,7 @@ function verifyUnsubscribeToken(key, tokenB64url) {
   try {
     const raw = Buffer.from(String(tokenB64url), 'base64url');
     const version = raw[0];
-    const payloadBytes =
-      version === UNSUB_TOKEN_VERSION ? UNSUB_PAYLOAD_BYTES : version === UNSUB_USER_TOKEN_VERSION ? UNSUB_USER_PAYLOAD_BYTES : 0;
+    const payloadBytes = version === UNSUB_TOKEN_VERSION ? UNSUB_PAYLOAD_BYTES : version === UNSUB_USER_TOKEN_VERSION ? UNSUB_USER_PAYLOAD_BYTES : 0;
     if (!payloadBytes) return false;
     if (raw.length !== payloadBytes + UNSUB_MAC_BYTES) return false;
     const payload = raw.subarray(0, payloadBytes);
@@ -587,7 +582,7 @@ function buildNotifMessage(config, msg) {
   } catch {
     /* SC-5 boundary guard: any render failure degrades to the pre-Phase-36
        English literals — a broken catalogue blanks nothing, kills nothing. */
-    const verb = ({ mention: 'mentioned you in', assign: 'assigned you to', comment: 'commented on' })[msg.kind] || 'updated';
+    const verb = { mention: 'mentioned you in', assign: 'assigned you to', comment: 'commented on' }[msg.kind] || 'updated';
     frame = {
       greeting: 'Hi,',
       subject: `${actor} ${verb} ${taskTitle}`,
@@ -599,17 +594,7 @@ function buildNotifMessage(config, msg) {
   }
   const { greeting, subject, sentence, openTask, button, footer } = frame;
 
-  const textBody = [
-    greeting,
-    '',
-    sentence,
-    ...(snippet ? ['', `“${snippet}”`] : []),
-    '',
-    openTask,
-    url,
-    '',
-    footer,
-  ].join('\r\n');
+  const textBody = [greeting, '', sentence, ...(snippet ? ['', `“${snippet}”`] : []), '', openTask, url, '', footer].join('\r\n');
 
   const htmlBody = `<!doctype html>
 <html lang="${locale}">
@@ -700,7 +685,8 @@ function buildRestoreAlertMessage(config, msg) {
      restore lands in a NEW workspace holding the project; an overwrite
      replaces in place. The SUBJECT names the project too (the workspace
      name alone read as if the workspace was restored). */
-  const subjectVars = msg.scopeKind === 'project' || (msg.scopeKind === 'overwrite' && text(msg.projectName)) ? { name: text(msg.projectName) } : { name: finalName || runId };
+  const subjectVars =
+    msg.scopeKind === 'project' || (msg.scopeKind === 'overwrite' && text(msg.projectName)) ? { name: text(msg.projectName) } : { name: finalName || runId };
   /* UAT 2026-11-27 (owner: a project restore email read as if the workspace
      itself was restored): the copy matches the real scope — a project
      restore lands in a NEW workspace holding the project; an overwrite
@@ -730,7 +716,11 @@ function buildRestoreAlertMessage(config, msg) {
     /* EN fallback literals — the interim copy until plan 06's locale commit */
     const subjectName = subjectVars.name;
     frame.greeting = 'Hi,';
-    frame.subject = failed ? `Restore failed: ${finalName || runId}` : subjectKey === 'restore.alert.done.project.subject' ? `Restore completed: project ${subjectName}` : `Restore completed: ${subjectName}`;
+    frame.subject = failed
+      ? `Restore failed: ${finalName || runId}`
+      : subjectKey === 'restore.alert.done.project.subject'
+        ? `Restore completed: project ${subjectName}`
+        : `Restore completed: ${subjectName}`;
     frame.sentence = failed
       ? `The restore run${finalName ? ` for "${finalName}"` : ''} failed. Check the restore history for details.`
       : bodyKey === 'restore.alert.done.overwriteProject.body'
@@ -745,15 +735,7 @@ function buildRestoreAlertMessage(config, msg) {
 
   const detail = errorText ? `Error: ${errorText}` : null;
   const detailRun = runId ? `Run: ${runId}` : null;
-  const textBody = [
-    frame.greeting,
-    '',
-    frame.sentence,
-    ...(detailRun ? ['', detailRun] : []),
-    ...(detail ? ['', detail] : []),
-    '',
-    frame.footer,
-  ].join('\r\n');
+  const textBody = [frame.greeting, '', frame.sentence, ...(detailRun ? ['', detailRun] : []), ...(detail ? ['', detail] : []), '', frame.footer].join('\r\n');
 
   const htmlBody = `<!doctype html>
 <html lang="en">
@@ -849,15 +831,7 @@ function buildBackupAlertMessage(config, msg) {
 
   const detail = errorText ? `Error: ${errorText}` : null;
   const detailRun = runId ? `Run: ${runId}` : null;
-  const textBody = [
-    frame.greeting,
-    '',
-    frame.sentence,
-    ...(detailRun ? ['', detailRun] : []),
-    ...(detail ? ['', detail] : []),
-    '',
-    frame.footer,
-  ].join('\r\n');
+  const textBody = [frame.greeting, '', frame.sentence, ...(detailRun ? ['', detailRun] : []), ...(detail ? ['', detail] : []), '', frame.footer].join('\r\n');
 
   const htmlBody = `<!doctype html>
 <html lang="en">
@@ -992,8 +966,7 @@ function buildDigestMessage(config, msg) {
   const htmlItems = items =>
     items
       .map(
-        t =>
-          `<li style="margin:0 0 8px"><a href="${escapeHtml(taskUrl(t))}" style="color:#3b5bdb;text-decoration:none">${escapeHtml(taskLabel(t))}</a></li>`,
+        t => `<li style="margin:0 0 8px"><a href="${escapeHtml(taskUrl(t))}" style="color:#3b5bdb;text-decoration:none">${escapeHtml(taskLabel(t))}</a></li>`,
       )
       .join('');
   const htmlSection = (label, items) =>
@@ -1391,7 +1364,21 @@ function buildInviteMessage(config, invite) {
    verifyUnsubscribeToken exported pure — the token contract Phase 42's
    endpoint consumes, frozen by test/unsubscribe-token.test.mjs. Keys are
    arguments; the mailer module itself never touches MASTER_KEY. */
-export { encodeWord, truncate, buildDigestMessage, buildDigestAggregatedMessage, makeUnsubscribeToken, unsubscribeUrl, makeUserUnsubscribeToken, unsubscribeUrlGlobal, verifyUnsubscribeToken, decodeUnsubscribePayload, buildUnsubscribePage, buildBackupAlertMessage, buildRestoreAlertMessage };
+export {
+  encodeWord,
+  truncate,
+  buildDigestMessage,
+  buildDigestAggregatedMessage,
+  makeUnsubscribeToken,
+  unsubscribeUrl,
+  makeUserUnsubscribeToken,
+  unsubscribeUrlGlobal,
+  verifyUnsubscribeToken,
+  decodeUnsubscribePayload,
+  buildUnsubscribePage,
+  buildBackupAlertMessage,
+  buildRestoreAlertMessage,
+};
 
 export function createMailer(env = process.env) {
   const config = readConfig(env);

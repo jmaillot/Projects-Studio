@@ -7,9 +7,9 @@
         "url": "{env:PRJSTUDIO_MCP_URL}",
         "oauth": false,
         "headers": {
-          "Authorization": "Bearer {env:PRJSTUDIO_MCP_TOKEN}"
-        }
-      }
-    }
-  }
+          "Authorization": "Bearer {env:PRJSTUDIO_MCP_TOKEN}",
+        },
+      },
+    },
+  },
 }

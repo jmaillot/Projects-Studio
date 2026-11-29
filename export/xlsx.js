@@ -30,17 +30,27 @@
    is via test/helpers/unzip.mjs (node:zlib), never the library reader.
    ===================================================================== */
 import { createWorkbook, addWorksheet, setActiveSheet, makeWorkbookView } from '@office-kit/xlsx/workbook';
+import { setCell, setColumnWidth, setFreezePanes, makePageSetup, getCell, setRowHeight, mergeCells } from '@office-kit/xlsx/worksheet';
 import {
-  setCell, setColumnWidth, setFreezePanes, makePageSetup, getCell, setRowHeight, mergeCells,
-} from '@office-kit/xlsx/worksheet';
-import {
-  formatAsHeader, setCellNumberFormat, setBold, indentCell, wrapCellText,
-  setCellBackgroundColor, setRangeBackgroundColor,
+  formatAsHeader,
+  setCellNumberFormat,
+  setBold,
+  indentCell,
+  wrapCellText,
+  setCellBackgroundColor,
+  setRangeBackgroundColor,
 } from '@office-kit/xlsx/styles';
 import { makeBarChart, makeBarSeries, makeChartSpace } from '@office-kit/xlsx/chart';
 import {
-  addChartAt, makeShapeProperties, makeSolidFill, makeColor, makeSrgbColor, makeLine,
-  makeDrawing, makeShapeDrawingItem, makePresetGeometry,
+  addChartAt,
+  makeShapeProperties,
+  makeSolidFill,
+  makeColor,
+  makeSrgbColor,
+  makeLine,
+  makeDrawing,
+  makeShapeDrawingItem,
+  makePresetGeometry,
 } from '@office-kit/xlsx/drawing';
 import { workbookToBuffer } from '@office-kit/xlsx/node';
 import { buildGantt } from '../src/export/gantt.js';
@@ -228,31 +238,29 @@ function fillTimeline(wb, ws, model) {
     const items = [];
     gantt.bars.forEach((bar, i) => {
       const fill = solid(GANTT_PALETTE[bar.statusId] || GANTT_PALETTE.backlog);
-      items.push(makeShapeDrawingItem(
-        twoCell(axis.columnOf(bar.start) + 3, bar.row + 2, axis.columnOf(bar.due) + 4, bar.row + 3, 0, 0, 'twoCell'),
-        {
+      items.push(
+        makeShapeDrawingItem(twoCell(axis.columnOf(bar.start) + 3, bar.row + 2, axis.columnOf(bar.due) + 4, bar.row + 3, 0, 0, 'twoCell'), {
           name: `bar-${i}`,
           spPr: makeShapeProperties({
             geometry: makePresetGeometry('roundRect'),
             fill,
             ln: makeLine({ fill }),
           }),
-        },
-      ));
+        }),
+      );
     });
     gantt.links.forEach((link, i) => {
       const { fromCol, toCol } = linkAnchorCols(axis, link);
-      items.push(makeShapeDrawingItem(
-        twoCell(fromCol, link.predRow + 2, toCol, link.succRow + 2, LINK_ROW_OFF_PRED, LINK_ROW_OFF_SUCC, 'oneCell'),
-        {
+      items.push(
+        makeShapeDrawingItem(twoCell(fromCol, link.predRow + 2, toCol, link.succRow + 2, LINK_ROW_OFF_PRED, LINK_ROW_OFF_SUCC, 'oneCell'), {
           connector: true,
           name: `link-${i}`,
           spPr: makeShapeProperties({
             geometry: makePresetGeometry('bentConnector3'),
             ln: makeLine({ w: LINK_WIDTH_EMU, fill: solid(GANTT_LINK_COLOR), tailEnd: { type: 'triangle' } }),
           }),
-        },
-      ));
+        }),
+      );
     });
     /* Only assign the drawing when there is something to draw — an
        empty drawing part would break the zero-data workbook (R5). */
@@ -377,12 +385,17 @@ function addBarChart(ws, at, title, labels, counts, catRef, valRef, opts = {}) {
     fill: makeSolidFill(makeColor(makeSrgbColor('4F46E5'))),
     ln: makeLine({ fill: makeSolidFill(makeColor(makeSrgbColor('312E81'))) }),
   });
-  addChartAt(ws, at, {
-    space: makeChartSpace({
-      plotArea: { chart: makeBarChart({ barDir: opts.barDir || 'col', grouping: 'clustered', series: [series] }) },
-      title,
-    }),
-  }, { widthPx: opts.widthPx || 520, heightPx: opts.heightPx || 300 });
+  addChartAt(
+    ws,
+    at,
+    {
+      space: makeChartSpace({
+        plotArea: { chart: makeBarChart({ barDir: opts.barDir || 'col', grouping: 'clustered', series: [series] }) },
+        title,
+      }),
+    },
+    { widthPx: opts.widthPx || 520, heightPx: opts.heightPx || 300 },
+  );
 }
 
 /**
@@ -466,16 +479,30 @@ export async function buildWorkbook(model) {
     setBold(wb, getCell(summaryWs, 19, 1), true);
     model.charts.status.labels.forEach((label, i) => setCell(summaryWs, 20 + i, 1, label));
     model.charts.status.counts.forEach((count, i) => setCell(summaryWs, 20 + i, 2, count));
-    addBarChart(summaryWs, 'D2', model.charts.status.title, model.charts.status.labels, model.charts.status.counts,
-      'Summary!$A$20:$A$24', 'Summary!$B$20:$B$24');
+    addBarChart(
+      summaryWs,
+      'D2',
+      model.charts.status.title,
+      model.charts.status.labels,
+      model.charts.status.counts,
+      'Summary!$A$20:$A$24',
+      'Summary!$B$20:$B$24',
+    );
   }
   if (model.charts.priority) {
     setCell(summaryWs, 26, 1, model.charts.priority.title);
     setBold(wb, getCell(summaryWs, 26, 1), true);
     model.charts.priority.labels.forEach((label, i) => setCell(summaryWs, 27 + i, 1, label));
     model.charts.priority.counts.forEach((count, i) => setCell(summaryWs, 27 + i, 2, count));
-    addBarChart(summaryWs, 'D20', model.charts.priority.title, model.charts.priority.labels, model.charts.priority.counts,
-      'Summary!$A$27:$A$31', 'Summary!$B$27:$B$31');
+    addBarChart(
+      summaryWs,
+      'D20',
+      model.charts.priority.title,
+      model.charts.priority.labels,
+      model.charts.priority.counts,
+      'Summary!$A$27:$A$31',
+      'Summary!$B$27:$B$31',
+    );
   }
   await yieldToLoop();
 
@@ -543,9 +570,16 @@ export async function buildWorkbook(model) {
     labels.forEach((label, i) => setCell(membersWs, blockStart + 1 + i, 1, label));
     counts.forEach((count, i) => setCell(membersWs, blockStart + 1 + i, 2, count));
     const lastRow = blockStart + labels.length;
-    addBarChart(membersWs, 'F2', model.charts.assignees.title, labels, counts,
-      `Members!$A$${blockStart + 1}:$A$${lastRow}`, `Members!$B$${blockStart + 1}:$B$${lastRow}`,
-      { barDir: 'bar', heightPx: 320 });
+    addBarChart(
+      membersWs,
+      'F2',
+      model.charts.assignees.title,
+      labels,
+      counts,
+      `Members!$A$${blockStart + 1}:$A$${lastRow}`,
+      `Members!$B$${blockStart + 1}:$B$${lastRow}`,
+      { barDir: 'bar', heightPx: 320 },
+    );
   }
   await yieldToLoop();
 

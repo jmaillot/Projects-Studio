@@ -23,14 +23,7 @@ import net from 'node:net';
 function deniedIp(ip) {
   if (net.isIPv4(ip)) {
     const [a, b] = ip.split('.').map(Number);
-    return (
-      a === 127 ||
-      a === 10 ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 169 && b === 254) ||
-      a === 0
-    );
+    return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || a === 0;
   }
   return /^(::1|f[cd]|fe[89ab])/i.test(ip) || ip === '::';
 }
@@ -52,9 +45,7 @@ export async function ssrfOk(urlStr, { lookup } = {}) {
   }
   /* dns.lookup({all:true}) yields [{ address, family }]; a bare-string
      array (injected fake) is accepted too. Empty resolution is fail-closed. */
-  const addresses = (Array.isArray(resolved) ? resolved : [])
-    .map(entry => (typeof entry === 'string' ? entry : entry?.address))
-    .filter(Boolean);
+  const addresses = (Array.isArray(resolved) ? resolved : []).map(entry => (typeof entry === 'string' ? entry : entry?.address)).filter(Boolean);
   if (!addresses.length) return { ok: false, reason: 'no-addresses' };
   /* WHK-05 adjacency edge: ONE denied IP blocks the whole URL. */
   const bad = addresses.find(ip => deniedIp(ip));

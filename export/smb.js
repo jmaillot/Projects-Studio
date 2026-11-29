@@ -81,17 +81,26 @@ export function md4(bytes) {
   const F = (x, y, z) => ((x & y) | (~x & z)) >>> 0;
   const G = (x, y, z) => ((x & y) | (x & z) | (y & z)) >>> 0;
   const H = (x, y, z) => (x ^ y ^ z) >>> 0;
-  const K2 = 0x5a827999, K3 = 0x6ed9eba1;
-  const R1 = [3, 7, 11, 19], R2 = [3, 5, 9, 13], R3 = [3, 9, 11, 15];
+  const K2 = 0x5a827999,
+    K3 = 0x6ed9eba1;
+  const R1 = [3, 7, 11, 19],
+    R2 = [3, 5, 9, 13],
+    R3 = [3, 9, 11, 15];
   const k2 = [0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15];
   const k3 = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15];
 
-  let a = 0x67452301, b = 0xefcdab89, c = 0x98badcfe, d = 0x10325476;
+  let a = 0x67452301,
+    b = 0xefcdab89,
+    c = 0x98badcfe,
+    d = 0x10325476;
 
   for (let i = 0; i < padded.length; i += 64) {
     const X = [];
     for (let j = 0; j < 16; j++) X.push(padded.readUInt32LE(i + j * 4));
-    const AA = a, BB = b, CC = c, DD = d;
+    const AA = a,
+      BB = b,
+      CC = c,
+      DD = d;
     const st = { a, b, c, d };
 
     /* Role cycle per RFC op list: [ABCD], [DABC], [CDAB], [BCDA].
@@ -137,7 +146,8 @@ export function ntlmHash(password) {
    user is UPPERCASED before concat; domain case-preserved; ALWAYS
    UTF-16LE regardless of negotiated OEM (Pitfall 9). */
 export function ntlmv2Hash(user, domain, ntHashValue) {
-  return crypto.createHmac('md5', ntHashValue)
+  return crypto
+    .createHmac('md5', ntHashValue)
     .update(utf16le(String(user).toUpperCase() + String(domain)))
     .digest();
 }
@@ -158,11 +168,11 @@ export function buildNtlmType1() {
   msg.writeUInt32LE(1, 8);
   msg.writeUInt32LE(
     0x00000001 | // Negotiate Unicode
-    0x00000002 | // Negotiate OEM
-    0x00000200 | // Negotiate NTLM
-    0x00008000 | // Negotiate Always Sign
-    0x00080000 | // Negotiate NTLM2 Key
-    0x20000000,  // Negotiate 128
+      0x00000002 | // Negotiate OEM
+      0x00000200 | // Negotiate NTLM
+      0x00008000 | // Negotiate Always Sign
+      0x00080000 | // Negotiate NTLM2 Key
+      0x20000000, // Negotiate 128
     12,
   );
   return msg;
@@ -172,9 +182,7 @@ export function buildNtlmType1() {
    TargetInfo is returned VERBATIM (AV_PAIR sequence is echoed
    unmodified per MS-NLMP — never rebuilt). */
 export function parseNtlmType2(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length < 48 ||
-      buf.subarray(0, 8).toString('latin1') !== 'NTLMSSP\0' ||
-      buf.readUInt32LE(8) !== 2) {
+  if (!Buffer.isBuffer(buf) || buf.length < 48 || buf.subarray(0, 8).toString('latin1') !== 'NTLMSSP\0' || buf.readUInt32LE(8) !== 2) {
     const err = new Error('smb: invalid NTLM type-2 challenge message');
     err.code = 'smbGeneric';
     err.smbClass = 'generic';
@@ -202,18 +210,22 @@ export function buildNtlmType3(type2, user, domain, password, clientChallenge, t
   const blob = Buffer.concat([
     Buffer.from([0x01, 0x01, 0x00, 0x00]),
     Buffer.from([0x00, 0x00, 0x00, 0x00]),
-    timestamp,                       // 8 bytes, 100ns since 1601 (LE)
-    clientChallenge,                 // 8 bytes
+    timestamp, // 8 bytes, 100ns since 1601 (LE)
+    clientChallenge, // 8 bytes
     Buffer.from([0x00, 0x00, 0x00, 0x00]),
-    targetInfo,                      // verbatim from type-2
+    targetInfo, // verbatim from type-2
     Buffer.from([0x00, 0x00, 0x00, 0x00]),
   ]);
-  const ntProofStr = crypto.createHmac('md5', v2hash)
-    .update(Buffer.concat([challenge, blob])).digest();
+  const ntProofStr = crypto
+    .createHmac('md5', v2hash)
+    .update(Buffer.concat([challenge, blob]))
+    .digest();
   const ntResponse = Buffer.concat([ntProofStr, blob]);
   const lmv2 = Buffer.concat([
-    crypto.createHmac('md5', v2hash)
-      .update(Buffer.concat([challenge, clientChallenge])).digest(),
+    crypto
+      .createHmac('md5', v2hash)
+      .update(Buffer.concat([challenge, clientChallenge]))
+      .digest(),
     clientChallenge,
   ]);
   const sbk = sessionBaseKey(v2hash, ntProofStr);
@@ -239,26 +251,43 @@ export function buildNtlmType3(type2, user, domain, password, clientChallenge, t
      layout skipped Domain and SessionKey and put NT @24 — a real
      server parses shifted fields and CLOSES the connection (owner NAS
      UAT round 3). */
-  msg.writeUInt16LE(lmv2.length, 12); msg.writeUInt16LE(lmv2.length, 14); msg.writeUInt32LE(lmOff, 16);
-  msg.writeUInt16LE(ntResponse.length, 20); msg.writeUInt16LE(ntResponse.length, 22); msg.writeUInt32LE(ntOff, 24);
-  msg.writeUInt16LE(domainName.length, 28); msg.writeUInt16LE(domainName.length, 30); msg.writeUInt32LE(domOff, 32);
-  msg.writeUInt16LE(userName.length, 36); msg.writeUInt16LE(userName.length, 38); msg.writeUInt32LE(userOff, 40);
-  msg.writeUInt16LE(workstation.length, 44); msg.writeUInt16LE(workstation.length, 46); msg.writeUInt32LE(wsOff, 48);
-  msg.writeUInt16LE(sessionKey.length, 52); msg.writeUInt16LE(sessionKey.length, 54); msg.writeUInt32LE(skOff, 56);
+  msg.writeUInt16LE(lmv2.length, 12);
+  msg.writeUInt16LE(lmv2.length, 14);
+  msg.writeUInt32LE(lmOff, 16);
+  msg.writeUInt16LE(ntResponse.length, 20);
+  msg.writeUInt16LE(ntResponse.length, 22);
+  msg.writeUInt32LE(ntOff, 24);
+  msg.writeUInt16LE(domainName.length, 28);
+  msg.writeUInt16LE(domainName.length, 30);
+  msg.writeUInt32LE(domOff, 32);
+  msg.writeUInt16LE(userName.length, 36);
+  msg.writeUInt16LE(userName.length, 38);
+  msg.writeUInt32LE(userOff, 40);
+  msg.writeUInt16LE(workstation.length, 44);
+  msg.writeUInt16LE(workstation.length, 46);
+  msg.writeUInt32LE(wsOff, 48);
+  msg.writeUInt16LE(sessionKey.length, 52);
+  msg.writeUInt16LE(sessionKey.length, 54);
+  msg.writeUInt32LE(skOff, 56);
   msg.writeUInt32LE(
     0x00000001 | // Negotiate Unicode
-    0x00000200 | // Request Target
-    0x00008000 | // Negotiate Always Sign
-    0x00080000 | // Negotiate NTLM2 Key (v2 session security)
-    0x20000000,  // Negotiate 128
+      0x00000200 | // Request Target
+      0x00008000 | // Negotiate Always Sign
+      0x00080000 | // Negotiate NTLM2 Key (v2 session security)
+      0x20000000, // Negotiate 128
     60,
   );
   let off = 64;
-  lmv2.copy(msg, off); off += lmv2.length;
-  ntResponse.copy(msg, off); off += ntResponse.length;
-  domainName.copy(msg, off); off += domainName.length;
-  userName.copy(msg, off); off += userName.length;
-  workstation.copy(msg, off); off += workstation.length;
+  lmv2.copy(msg, off);
+  off += lmv2.length;
+  ntResponse.copy(msg, off);
+  off += ntResponse.length;
+  domainName.copy(msg, off);
+  off += domainName.length;
+  userName.copy(msg, off);
+  off += userName.length;
+  workstation.copy(msg, off);
+  off += workstation.length;
   sessionKey.copy(msg, off);
 
   return { message: msg, ntlmv2Hash: v2hash, blob, ntProofStr, lmv2, sessionBaseKey: sbk };
@@ -267,9 +296,11 @@ export function buildNtlmType3(type2, user, domain, password, clientChallenge, t
 /* SMB2 signing key (MS-SMB2 §3.1.5.2, SMB 2.1): HMAC-SHA256 over the
    literal label 'SMB2AESKey' ++ 0x00, first 16 bytes. */
 export function deriveSigningKey(sessionKey) {
-  return crypto.createHmac('sha256', sessionKey)
+  return crypto
+    .createHmac('sha256', sessionKey)
     .update(Buffer.concat([Buffer.from('SMB2AESKey', 'latin1'), Buffer.from([0x00])]))
-    .digest().subarray(0, 16);
+    .digest()
+    .subarray(0, 16);
 }
 
 /* =====================================================================
@@ -396,44 +427,63 @@ export function createFrameParser({ raw = false, requestSide = false } = {}) {
    Offset+Length fields; fixed-structure replies use their spec size.
    Unknown or over-running frames fall back to the bare-error form. */
 function smb2ReplyFrameLen(head, command) {
-  const u16 = (off) => (off + 2 <= head.length ? head.readUInt16LE(off) : 0);
-  const u32 = (off) => (off + 4 <= head.length ? head.readUInt32LE(off) : 0);
+  const u16 = off => (off + 2 <= head.length ? head.readUInt16LE(off) : 0);
+  const u32 = off => (off + 4 <= head.length ? head.readUInt32LE(off) : 0);
   const b = 64; // body starts here
   switch (command) {
-    case 0x00: { // NEGOTIATE — security buffer offsets are ABSOLUTE frame offsets (0 = absent)
+    case 0x00: {
+      // NEGOTIATE — security buffer offsets are ABSOLUTE frame offsets (0 = absent)
       const sbo = u16(b + 56);
       const sbl = u16(b + 58);
       let len = sbo > 0 && sbl > 0 ? sbo + sbl : b + 66; // no buffer → the 0x41 fixed body (66 bytes)
       const dialect = u16(b + 4);
-      if (dialect === 0x0311 && u16(b + 6) > 0) { // negotiate contexts trail the security buffer
+      if (dialect === 0x0311 && u16(b + 6) > 0) {
+        // negotiate contexts trail the security buffer
         let off = u32(b + 60);
         for (let i = 0, n = u16(b + 6); i < n; i++) off += 8 + Math.ceil(u16(off + 2) / 8) * 8;
         len = Math.max(len, off);
       }
       return len;
     }
-    case 0x01: { // SESSION_SETUP — same absolute-offset semantics (0 = absent → fixed 8-byte body)
+    case 0x01: {
+      // SESSION_SETUP — same absolute-offset semantics (0 = absent → fixed 8-byte body)
       const sbo = u16(b + 4);
       const sbl = u16(b + 6);
       return sbo > 0 && sbl > 0 ? sbo + sbl : b + 8;
     }
-    case 0x02: return b + 4;   // LOGOFF
-    case 0x03: return b + 16;  // TREE_CONNECT
-    case 0x04: return b + 4;   // TREE_DISCONNECT
-    case 0x05: return b + 88;  // CREATE
-    case 0x06: return b + 60;  // CLOSE
-    case 0x07: return b + 4;   // FLUSH
-    case 0x08: return u16(b + 2) + u32(b + 4); // READ: DataOffset+DataLength (absolute)
-    case 0x09: return b + 16 + u16(b + 12) + u16(b + 14); // WRITE (+ channel info)
-    case 0x0a: return b + 8;   // LOCK
-    case 0x0b: return Math.max(u32(b + 4) + u32(b + 8), u32(b + 12) + u32(b + 16)); // IOCTL in/out
-    case 0x0d: return b + 4;   // ECHO
+    case 0x02:
+      return b + 4; // LOGOFF
+    case 0x03:
+      return b + 16; // TREE_CONNECT
+    case 0x04:
+      return b + 4; // TREE_DISCONNECT
+    case 0x05:
+      return b + 88; // CREATE
+    case 0x06:
+      return b + 60; // CLOSE
+    case 0x07:
+      return b + 4; // FLUSH
+    case 0x08:
+      return u16(b + 2) + u32(b + 4); // READ: DataOffset+DataLength (absolute)
+    case 0x09:
+      return b + 16 + u16(b + 12) + u16(b + 14); // WRITE (+ channel info)
+    case 0x0a:
+      return b + 8; // LOCK
+    case 0x0b:
+      return Math.max(u32(b + 4) + u32(b + 8), u32(b + 12) + u32(b + 16)); // IOCTL in/out
+    case 0x0d:
+      return b + 4; // ECHO
     case 0x0e: // QUERY_DIRECTORY: OutputBufferOffset+Length
-    case 0x0f: return u16(b + 2) + u32(b + 4); // CHANGE_NOTIFY
-    case 0x10: return u16(b + 2) + u32(b + 4); // QUERY_INFO
-    case 0x11: return b + 2;   // SET_INFO
-    case 0x12: return b + 24;  // OPLOCK_BREAK
-    default: return null;      // unknown → keyed framing violation, never a hang
+    case 0x0f:
+      return u16(b + 2) + u32(b + 4); // CHANGE_NOTIFY
+    case 0x10:
+      return u16(b + 2) + u32(b + 4); // QUERY_INFO
+    case 0x11:
+      return b + 2; // SET_INFO
+    case 0x12:
+      return b + 24; // OPLOCK_BREAK
+    default:
+      return null; // unknown → keyed framing violation, never a hang
   }
 }
 
@@ -441,72 +491,95 @@ function smb2ReplyFrameLen(head, command) {
    absolute-offset idiom, per-command request shapes (MS-SMB2 §2.2.3).
    Used by tests only — the wire client never parses requests. */
 export function smb2RequestFrameLen(head, command) {
-  const u16 = (off) => (off + 2 <= head.length ? head.readUInt16LE(off) : 0);
-  const u32 = (off) => (off + 4 <= head.length ? head.readUInt32LE(off) : 0);
+  const u16 = off => (off + 2 <= head.length ? head.readUInt16LE(off) : 0);
+  const u32 = off => (off + 4 <= head.length ? head.readUInt32LE(off) : 0);
   const b = 64;
   switch (command) {
-    case 0x00: { // NEGOTIATE: 36 fixed + DialectCount u16s (2 reserved bytes before the dialect array)
+    case 0x00: {
+      // NEGOTIATE: 36 fixed + DialectCount u16s (2 reserved bytes before the dialect array)
       const count = u16(b + 32);
       return b + 36 + 2 + count * 2;
     }
-    case 0x01: { // SESSION_SETUP: SecurityBufferOffset+Length (absolute, 0 = absent)
+    case 0x01: {
+      // SESSION_SETUP: SecurityBufferOffset+Length (absolute, 0 = absent)
       const sbo = u16(b + 12);
       const sbl = u16(b + 14);
       return sbo > 0 && sbl > 0 ? sbo + sbl : b + 24;
     }
-    case 0x02: return b + 4;   // LOGOFF
-    case 0x03: { // TREE_CONNECT: PathOffset@body+4 / PathLength@body+6 (absolute)
+    case 0x02:
+      return b + 4; // LOGOFF
+    case 0x03: {
+      // TREE_CONNECT: PathOffset@body+4 / PathLength@body+6 (absolute)
       const o = u16(b + 4);
       const l = u16(b + 6);
       return o > 0 && l > 0 ? o + l : b + 8;
     }
-    case 0x04: return b + 4;   // TREE_DISCONNECT
-    case 0x05: { // CREATE: NameOffset/Length at body 44/46, ContextsOffset/Length at body 48/52 (absolute)
+    case 0x04:
+      return b + 4; // TREE_DISCONNECT
+    case 0x05: {
+      // CREATE: NameOffset/Length at body 44/46, ContextsOffset/Length at body 48/52 (absolute)
       const o = u16(b + 44);
       const l = u16(b + 46);
       let len = o > 0 && l > 0 ? o + l : b + 56;
-      const cxtOff = u32(b + 48), cxtLen = u32(b + 52);
+      const cxtOff = u32(b + 48),
+        cxtLen = u32(b + 52);
       if (cxtOff > 0 && cxtLen > 0) len = Math.max(len, cxtOff + cxtLen);
       return len;
     }
-    case 0x06: return b + 24;  // CLOSE
-    case 0x07: return b + 4;   // FLUSH
-    case 0x08: { // READ: BufferOffset/Length at body 12/16
+    case 0x06:
+      return b + 24; // CLOSE
+    case 0x07:
+      return b + 4; // FLUSH
+    case 0x08: {
+      // READ: BufferOffset/Length at body 12/16
       const o = u16(b + 12);
       return o > 0 ? o : b + 48;
     }
-    case 0x09: { // WRITE: DataOffset@body+2 / Length@body+4 (absolute)
+    case 0x09: {
+      // WRITE: DataOffset@body+2 / Length@body+4 (absolute)
       const o = u16(b + 2);
       const l = u32(b + 4);
       return o > 0 && l > 0 ? o + l : b + 48;
     }
-    case 0x0a: return b + 32;  // LOCK (1 entry)
-    case 0x0b: { // IOCTL: InputOffset/Count then OutputOffset/Count
-      const i = u32(b + 4), il = u32(b + 8), o = u32(b + 12), ol = u32(b + 16);
+    case 0x0a:
+      return b + 32; // LOCK (1 entry)
+    case 0x0b: {
+      // IOCTL: InputOffset/Count then OutputOffset/Count
+      const i = u32(b + 4),
+        il = u32(b + 8),
+        o = u32(b + 12),
+        ol = u32(b + 16);
       let len = b + 56;
       if (i > 0 && il > 0) len = Math.max(len, i + il);
       if (o > 0 && ol > 0) len = Math.max(len, o + ol);
       return len;
     }
-    case 0x0c: return b + 32;  // CANCEL
-    case 0x0d: return b + 4;   // ECHO
-    case 0x0e: { // QUERY_DIRECTORY: BufferOffset/Length at body 16/18 (absolute)
+    case 0x0c:
+      return b + 32; // CANCEL
+    case 0x0d:
+      return b + 4; // ECHO
+    case 0x0e: {
+      // QUERY_DIRECTORY: BufferOffset/Length at body 16/18 (absolute)
       const o = u16(b + 16);
       const l = u16(b + 18);
       return o > 0 && l > 0 ? o + l : b + 32;
     }
-    case 0x0f: return b + 8;   // CHANGE_NOTIFY
-    case 0x10: { // QUERY_INFO: InputOffset/Count at body 2/4 (absolute)
+    case 0x0f:
+      return b + 8; // CHANGE_NOTIFY
+    case 0x10: {
+      // QUERY_INFO: InputOffset/Count at body 2/4 (absolute)
       const o = u16(b + 2);
       const l = u16(b + 4);
       return o > 0 && l > 0 ? o + l : b + 32;
     }
-    case 0x11: { // SET_INFO: BufferOffset/Length at body 2/4 (absolute)
+    case 0x11: {
+      // SET_INFO: BufferOffset/Length at body 2/4 (absolute)
       const o = u16(b + 2);
       const l = u16(b + 4);
       return o > 0 && l > 0 ? o + l : b + 32;
     }
-    default: return null;
+    default:
+      return null;
   }
 }
 
@@ -515,19 +588,30 @@ export function smb2RequestFrameLen(head, command) {
    client expects 0x82 (positive) / 0x83 (negative) — checked by the
    session engine in 99-02. */
 export function encodeNbssSessionRequest(calledName = '*SMBSERVER', callingName = 'projects-studio') {
-  const pad32 = (s) => Buffer.from(String(s).toUpperCase().slice(0, 32).padEnd(32, ' '), 'latin1');
+  const pad32 = s => Buffer.from(String(s).toUpperCase().slice(0, 32).padEnd(32, ' '), 'latin1');
   return Buffer.concat([Buffer.from([32]), pad32(calledName), Buffer.from([32]), pad32(callingName)]);
 }
 
 /* SMB2 64-byte header codec. messageId/sessionId/asyncId are BigInt
    (u64); signature is a 16-byte Buffer (zeros = unsigned). */
 export function encodeSmb2Header({
-  command = 0, creditCharge = 0, status = 0, credits = 1, flags = 0,
-  nextCommand = 0, messageId = 0n, asyncId = 0n, treeId = 0,
-  sessionId = 0n, signature = null,
+  command = 0,
+  creditCharge = 0,
+  status = 0,
+  credits = 1,
+  flags = 0,
+  nextCommand = 0,
+  messageId = 0n,
+  asyncId = 0n,
+  treeId = 0,
+  sessionId = 0n,
+  signature = null,
 } = {}) {
   const h = Buffer.alloc(64);
-  h[0] = 0xfe; h[1] = 0x53; h[2] = 0x4d; h[3] = 0x42; // FE 'S' 'M' 'B'
+  h[0] = 0xfe;
+  h[1] = 0x53;
+  h[2] = 0x4d;
+  h[3] = 0x42; // FE 'S' 'M' 'B'
   h.writeUInt16LE(64, 4);
   h.writeUInt16LE(creditCharge, 6);
   h.writeUInt32LE(status >>> 0, 8);
@@ -544,8 +628,7 @@ export function encodeSmb2Header({
 }
 
 export function decodeSmb2Header(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length < 64 ||
-      buf[0] !== 0xfe || buf[1] !== 0x53 || buf[2] !== 0x4d || buf[3] !== 0x42) {
+  if (!Buffer.isBuffer(buf) || buf.length < 64 || buf[0] !== 0xfe || buf[1] !== 0x53 || buf[2] !== 0x4d || buf[3] !== 0x42) {
     throw nbssViolation('not an SMB2 frame (bad ProtocolId)');
   }
   return {
@@ -577,24 +660,24 @@ export function decodeSmb2Header(buf) {
    (OQ-3 adopted resolution: the two refusal paths stay distinct).
    Errno strings (ECONNREFUSED/ETIMEDOUT/EHOSTUNREACH) → unreachable. */
 export const SMB_ERROR_CLASSES = {
-  0xc000006d: 'authFailed',        // STATUS_LOGON_FAILED
-  0xc000006a: 'authFailed',        // STATUS_WRONG_PASSWORD
-  0xc0000064: 'authFailed',        // STATUS_NO_SUCH_USER
-  0xc00000cc: 'shareNotFound',     // STATUS_BAD_NETWORK_NAME
+  0xc000006d: 'authFailed', // STATUS_LOGON_FAILED
+  0xc000006a: 'authFailed', // STATUS_WRONG_PASSWORD
+  0xc0000064: 'authFailed', // STATUS_NO_SUCH_USER
+  0xc00000cc: 'shareNotFound', // STATUS_BAD_NETWORK_NAME
   0xc0000022: 'treeConnectFailed', // STATUS_ACCESS_DENIED
-  0xc0000035: 'nameConflict',      // STATUS_OBJECT_NAME_COLLISION
-  0xc000007f: 'noSpace',           // STATUS_DISK_FULL
-  0xc0000044: 'noSpace',           // STATUS_QUOTA_EXCEEDED
-  0xc000005a: 'sessionExpired',    // STATUS_NETWORK_SESSION_EXPIRED
-  0xc0000034: 'pathNotFound',      // STATUS_OBJECT_NAME_NOT_FOUND (100-01 additive — prune idempotency, Pitfall 1)
+  0xc0000035: 'nameConflict', // STATUS_OBJECT_NAME_COLLISION
+  0xc000007f: 'noSpace', // STATUS_DISK_FULL
+  0xc0000044: 'noSpace', // STATUS_QUOTA_EXCEEDED
+  0xc000005a: 'sessionExpired', // STATUS_NETWORK_SESSION_EXPIRED
+  0xc0000034: 'pathNotFound', // STATUS_OBJECT_NAME_NOT_FOUND (100-01 additive — prune idempotency, Pitfall 1)
   /* UAT 2026-11-27 (owner: deleting the SMB archive answered smbGeneric on
      the read-back — the mirror flag never cleared): DSM/Samba answer a
      CREATE-on-deleted-file with OTHER not-found statuses than
      OBJECT_NAME_NOT_FOUND — PATH_NOT_FOUND (parent traversal) and
      DELETE_PENDING (the delete is still settling). All three mean "the
      object is not readable" and map to pathNotFound. */
-  0xc000003a: 'pathNotFound',      // STATUS_OBJECT_PATH_NOT_FOUND
-  0xc0000056: 'pathNotFound',      // STATUS_DELETE_PENDING
+  0xc000003a: 'pathNotFound', // STATUS_OBJECT_PATH_NOT_FOUND
+  0xc0000056: 'pathNotFound', // STATUS_DELETE_PENDING
 };
 
 const SMB_CLASS_MESSAGES = {
@@ -632,7 +715,7 @@ export function smbErrorFrom(statusOrErrno, context = '') {
   } else if (statusOrErrno === 'SMB_DIALECT_UNSUPPORTED') {
     smbClass = 'generic';
     code = 'smbDialectUnsupported'; // OQ-3: NOT signingRequired
-  /* UAT 2026-11-27 (e2e falsification, dperson/samba 4.12 SMB3-min): the
+    /* UAT 2026-11-27 (e2e falsification, dperson/samba 4.12 SMB3-min): the
      server answers the client's 2.0.2/2.1 NEGOTIATE with
      STATUS_NOT_SUPPORTED (0xc00000bb) — the same "no common dialect"
      refusal the client string-sentinel carries. Keyed identically AND
@@ -766,13 +849,13 @@ export function buildNegotiateRequest() {
      bytes early; a real server read DialectCount=0 and silently
      ignored the request — owner NAS UAT round 3). */
   const body = Buffer.alloc(38 + SMB_DIALECTS_OFFERED.length * 2);
-  body.writeUInt16LE(36, 0);                      // StructureSize
-  body.writeUInt16LE(0x0003, 2);                  // SecurityMode (signing enabled+required)
-  body.writeUInt32LE(0, 4);                       // Reserved (4 bytes)
-  body.writeUInt32LE(0, 8);                       // Capabilities
+  body.writeUInt16LE(36, 0); // StructureSize
+  body.writeUInt16LE(0x0003, 2); // SecurityMode (signing enabled+required)
+  body.writeUInt32LE(0, 4); // Reserved (4 bytes)
+  body.writeUInt32LE(0, 8); // Capabilities
   const guid = Buffer.from(crypto.randomUUID().replace(/-/g, ''), 'hex');
-  guid.copy(body, 12);                            // ClientGuid (16)
-  body.writeBigUInt64LE(0n, 28);                  // ClientStartTime
+  guid.copy(body, 12); // ClientGuid (16)
+  body.writeBigUInt64LE(0n, 28); // ClientStartTime
   body.writeUInt16LE(SMB_DIALECTS_OFFERED.length, 36); // DialectCount
   SMB_DIALECTS_OFFERED.forEach((d, i) => body.writeUInt16LE(d, 38 + i * 2));
   return body;
@@ -783,14 +866,14 @@ export function buildNegotiateRequest() {
 export function buildSessionSetupRequest(securityBuffer) {
   const bufOff = 64 + 24;
   const body = Buffer.alloc(24 + securityBuffer.length);
-  body.writeUInt16LE(25, 0);                      // StructureSize
-  body.writeUInt8(0, 2);                          // VcNumber
-  body.writeUInt8(0x0003 & 0xff, 3);              // SecurityMode (byte field)
-  body.writeUInt32LE(0, 4);                       // Capabilities
-  body.writeUInt32LE(0, 8);                       // Channel
-  body.writeUInt16LE(bufOff, 12);                 // SecurityBufferOffset
-  body.writeUInt16LE(securityBuffer.length, 14);  // SecurityBufferLength
-  body.writeBigUInt64LE(0n, 16);                  // PreviousSessionId
+  body.writeUInt16LE(25, 0); // StructureSize
+  body.writeUInt8(0, 2); // VcNumber
+  body.writeUInt8(0x0003 & 0xff, 3); // SecurityMode (byte field)
+  body.writeUInt32LE(0, 4); // Capabilities
+  body.writeUInt32LE(0, 8); // Channel
+  body.writeUInt16LE(bufOff, 12); // SecurityBufferOffset
+  body.writeUInt16LE(securityBuffer.length, 14); // SecurityBufferLength
+  body.writeBigUInt64LE(0n, 16); // PreviousSessionId
   securityBuffer.copy(body, 24);
   return body;
 }
@@ -799,10 +882,10 @@ export function buildSessionSetupRequest(securityBuffer) {
 function buildTreeConnectRequest(sharePath) {
   const name = utf16le(sharePath);
   const body = Buffer.alloc(8 + name.length);
-  body.writeUInt16LE(9, 0);                       // StructureSize
-  body.writeUInt16LE(0, 2);                       // Reserved
-  body.writeUInt16LE(64 + 8, 4);                  // PathOffset
-  body.writeUInt16LE(name.length, 6);             // PathLength
+  body.writeUInt16LE(9, 0); // StructureSize
+  body.writeUInt16LE(0, 2); // Reserved
+  body.writeUInt16LE(64 + 8, 4); // PathOffset
+  body.writeUInt16LE(name.length, 6); // PathLength
   name.copy(body, 8);
   return body;
 }
@@ -812,21 +895,21 @@ function buildTreeConnectRequest(sharePath) {
 function buildCreateRequest(name, { access, disposition, createOptions = 0 }) {
   const nameBuf = utf16le(name);
   const body = Buffer.alloc(56 + nameBuf.length);
-  body.writeUInt16LE(57, 0);                      // StructureSize
-  body.writeUInt8(0, 2);                          // SecurityFlags
-  body.writeUInt8(0, 3);                          // RequestedOplockLevel
-  body.writeUInt32LE(2, 4);                       // ImpersonationLevel (2 = Impersonation — 0 = Anonymous, Samba's ACL path resolves Anonymous against the share root and answers OBJECT_NAME_NOT_FOUND, owner NAS UAT round 3; smbclient sends 2)
-  body.writeBigUInt64LE(0n, 8);                   // SmbCreateFlags
-  body.writeBigUInt64LE(0n, 16);                  // Reserved
-  body.writeUInt32LE(access, 24);                 // DesiredAccess (SPECIFIC rights — smbclient's working frame carries 0x12019f; GENERIC_* masks rely on server-side mapping that this Samba build does not apply to CREATE)
-  body.writeUInt32LE(0, 28);                      // FileAttributes
-  body.writeUInt32LE(0x3, 32);                    // ShareAccess (FILE_SHARE_READ|WRITE — smbclient parity; 0 = FILE_SHARE_NONE which DSM Samba refuses on CREATE)
-  body.writeUInt32LE(disposition, 36);            // CreateDisposition
-  body.writeUInt32LE(createOptions, 40);          // CreateOptions
-  body.writeUInt16LE(64 + 56, 44);                // NameOffset
-  body.writeUInt16LE(nameBuf.length, 46);         // NameLength
-  body.writeUInt32LE(0, 48);                      // CreateContextsOffset
-  body.writeUInt32LE(0, 52);                      // CreateContextsLength
+  body.writeUInt16LE(57, 0); // StructureSize
+  body.writeUInt8(0, 2); // SecurityFlags
+  body.writeUInt8(0, 3); // RequestedOplockLevel
+  body.writeUInt32LE(2, 4); // ImpersonationLevel (2 = Impersonation — 0 = Anonymous, Samba's ACL path resolves Anonymous against the share root and answers OBJECT_NAME_NOT_FOUND, owner NAS UAT round 3; smbclient sends 2)
+  body.writeBigUInt64LE(0n, 8); // SmbCreateFlags
+  body.writeBigUInt64LE(0n, 16); // Reserved
+  body.writeUInt32LE(access, 24); // DesiredAccess (SPECIFIC rights — smbclient's working frame carries 0x12019f; GENERIC_* masks rely on server-side mapping that this Samba build does not apply to CREATE)
+  body.writeUInt32LE(0, 28); // FileAttributes
+  body.writeUInt32LE(0x3, 32); // ShareAccess (FILE_SHARE_READ|WRITE — smbclient parity; 0 = FILE_SHARE_NONE which DSM Samba refuses on CREATE)
+  body.writeUInt32LE(disposition, 36); // CreateDisposition
+  body.writeUInt32LE(createOptions, 40); // CreateOptions
+  body.writeUInt16LE(64 + 56, 44); // NameOffset
+  body.writeUInt16LE(nameBuf.length, 46); // NameLength
+  body.writeUInt32LE(0, 48); // CreateContextsOffset
+  body.writeUInt32LE(0, 52); // CreateContextsLength
   nameBuf.copy(body, 56);
   return body;
 }
@@ -843,16 +926,16 @@ function buildWriteRequest(fileId, chunk, offset) {
      (0xc0000128) to every WRITE while CREATE/CLOSE looked healthy.
      Buffer starts at body 48 => DataOffset 112 (8-aligned). */
   const body = Buffer.alloc(48 + chunk.length);
-  body.writeUInt16LE(49, 0);                      // StructureSize
-  body.writeUInt16LE(64 + 48, 2);                 // DataOffset (8-aligned)
-  body.writeUInt32LE(chunk.length, 4);            // Length
-  body.writeBigUInt64LE(BigInt(offset), 8);       // Offset (u64)
-  fileId.copy(body, 16);                          // FileId (16)
-  body.writeUInt32LE(0, 32);                      // Channel (reserved 2.x)
-  body.writeUInt32LE(0, 36);                      // RemainingBytes
-  body.writeUInt16LE(0, 40);                      // WriteChannelInfoOffset
-  body.writeUInt16LE(0, 42);                      // WriteChannelInfoLength
-  body.writeUInt32LE(0, 44);                      // Flags
+  body.writeUInt16LE(49, 0); // StructureSize
+  body.writeUInt16LE(64 + 48, 2); // DataOffset (8-aligned)
+  body.writeUInt32LE(chunk.length, 4); // Length
+  body.writeBigUInt64LE(BigInt(offset), 8); // Offset (u64)
+  fileId.copy(body, 16); // FileId (16)
+  body.writeUInt32LE(0, 32); // Channel (reserved 2.x)
+  body.writeUInt32LE(0, 36); // RemainingBytes
+  body.writeUInt16LE(0, 40); // WriteChannelInfoOffset
+  body.writeUInt16LE(0, 42); // WriteChannelInfoLength
+  body.writeUInt32LE(0, 44); // Flags
   chunk.copy(body, 48);
   return body;
 }
@@ -864,27 +947,27 @@ function buildReadRequest(fileId, length, offset) {
      rejects a 48-byte body with STATUS_INVALID_PARAMETER (0xc000000d)
      — owner-NAS UAT round 3: WRITE/CLOSE fine, READ-only failure. */
   const body = Buffer.alloc(49);
-  body.writeUInt16LE(49, 0);                      // StructureSize
-  body.writeUInt8(0, 2);                          // Padding
-  body.writeUInt8(0, 3);                          // Reserved
-  body.writeUInt32LE(length, 4);                  // Length
-  body.writeBigUInt64LE(BigInt(offset), 8);       // Offset (u64)
-  fileId.copy(body, 16);                          // FileId (16)
-  body.writeUInt32LE(0, 32);                      // MinimumCount
-  body.writeUInt32LE(0, 36);                      // Channel
-  body.writeUInt32LE(0, 40);                      // RemainingBytes
-  body.writeUInt16LE(0, 44);                      // ReadChannelInfoOffset
-  body.writeUInt16LE(0, 46);                      // ReadChannelInfoLength
+  body.writeUInt16LE(49, 0); // StructureSize
+  body.writeUInt8(0, 2); // Padding
+  body.writeUInt8(0, 3); // Reserved
+  body.writeUInt32LE(length, 4); // Length
+  body.writeBigUInt64LE(BigInt(offset), 8); // Offset (u64)
+  fileId.copy(body, 16); // FileId (16)
+  body.writeUInt32LE(0, 32); // MinimumCount
+  body.writeUInt32LE(0, 36); // Channel
+  body.writeUInt32LE(0, 40); // RemainingBytes
+  body.writeUInt16LE(0, 44); // ReadChannelInfoOffset
+  body.writeUInt16LE(0, 46); // ReadChannelInfoLength
   return body;
 }
 
 /* CLOSE (§2.2.15): 24-byte struct with the FileId inline. */
 function buildCloseRequest(fileId) {
   const body = Buffer.alloc(24);
-  body.writeUInt16LE(24, 0);                      // StructureSize
-  body.writeUInt16LE(0, 2);                       // Flags
-  body.writeUInt32LE(0, 4);                       // Reserved
-  fileId.copy(body, 8);                           // FileId (16)
+  body.writeUInt16LE(24, 0); // StructureSize
+  body.writeUInt16LE(0, 2); // Flags
+  body.writeUInt32LE(0, 4); // Reserved
+  fileId.copy(body, 8); // FileId (16)
   return body;
 }
 
@@ -908,8 +991,8 @@ function ntTimestamp() {
    read attrs 0x80, write attrs 0x100, DELETE 0x10000, READ_CONTROL
    0x20000, traverse 0x20, list dir 0x1 (dir context), add file 0x2,
    add subdir 0x4. */
-const FILE_RIGHTS_RW = 0x0012019f;  // exact smbclient working mask
-const FILE_RIGHTS_R = 0x00120089;   // read-data/attrs + traverse + READ_CONTROL
+const FILE_RIGHTS_RW = 0x0012019f; // exact smbclient working mask
+const FILE_RIGHTS_R = 0x00120089; // read-data/attrs + traverse + READ_CONTROL
 const FILE_RIGHTS_RW_DELETE = 0x0013019f;
 const FILE_OPEN_IF = 0x00000001;
 const FILE_CREATE = 0x00000002;
@@ -998,7 +1081,7 @@ function createSession(socket, config, opts) {
     parser: createFrameParser({ raw }),
     config,
     opts,
-    pending: null,          // { messageId, resolve, reject }
+    pending: null, // { messageId, resolve, reject }
     messageId: 0n,
     sessionId: 0n,
     treeId: 0,
@@ -1016,7 +1099,11 @@ function failPending(s, err) {
   const p = s.pending;
   if (s.pending === p) s.pending = null;
   if (!p) return;
-  try { p.reject(err); } catch { /* already settled */ }
+  try {
+    p.reject(err);
+  } catch {
+    /* already settled */
+  }
 }
 
 /* Guest-session signing key fallback (UAT 2026-11-27, live e2e
@@ -1072,18 +1159,26 @@ function handleFrame(s, frame) {
   }
   s.pending = null;
   s.socket.setTimeout(0);
-  try { p.resolve({ header: hdr, body: frame.subarray(64), frame }); } catch { /* settled */ }
+  try {
+    p.resolve({ header: hdr, body: frame.subarray(64), frame });
+  } catch {
+    /* settled */
+  }
 }
 
 function protocolViolation(s, why) {
   const err = genericError(why);
   s.fatal = s.fatal || err;
-  try { s.socket.destroy(); } catch { /* gone */ }
+  try {
+    s.socket.destroy();
+  } catch {
+    /* gone */
+  }
   failPending(s, err);
 }
 
 function bindTransport(s) {
-  s.socket.on('data', (chunk) => {
+  s.socket.on('data', chunk => {
     let frames;
     try {
       ({ frames } = s.parser.feed(chunk));
@@ -1100,13 +1195,21 @@ function bindTransport(s) {
        command got no reply (negotiate? auth? write?), never a bare
        timeout. */
     const what = p ? `no ${p.context || `SMB2 command 0x${p.command.toString(16)}`} reply` : 'idle timeout';
-    try { s.socket.destroy(); } catch { /* gone */ }
+    try {
+      s.socket.destroy();
+    } catch {
+      /* gone */
+    }
     failPending(s, p ? smbErrorFrom('ETIMEDOUT', `timed out waiting for an SMB2 reply — ${what}`) : undefined);
   });
-  s.socket.on('error', (err) => {
+  s.socket.on('error', err => {
     s.fatal = s.fatal || smbErrorFrom(err?.code || 'ECONNREFUSED', `transport error: ${String(err?.code ?? '')}`);
     failPending(s, s.fatal);
-    try { s.socket.destroy(); } catch { /* gone */ }
+    try {
+      s.socket.destroy();
+    } catch {
+      /* gone */
+    }
   });
   s.socket.on('close', () => {
     s.closed = true;
@@ -1173,14 +1276,22 @@ async function negotiate(s) {
   if (res.header.status !== 0) throw smbErrorFrom(res.header.status, 'negotiate');
   const dialect = res.body.readUInt16LE(4);
   if (!SMB_DIALECTS_OFFERED.includes(dialect)) {
-    try { s.socket.destroy(); } catch { /* gone */ }
+    try {
+      s.socket.destroy();
+    } catch {
+      /* gone */
+    }
     throw smbErrorFrom('SMB_DIALECT_UNSUPPORTED', `server selected dialect 0x${dialect.toString(16).padStart(4, '0')} (only 2.0.2/2.1 offered)`);
   }
   const securityMode = res.body.readUInt16LE(2);
   if ((securityMode & 0x0001) === 0) {
     /* SC-2 unconditional signing: a server that refuses signing is
        outside the supported envelope — abort keyed (T-99-05). */
-    try { s.socket.destroy(); } catch { /* gone */ }
+    try {
+      s.socket.destroy();
+    } catch {
+      /* gone */
+    }
     throw smbErrorFrom('SMB_SIGNING_REFUSED', 'server did not negotiate SMB2 signing');
   }
   if ((res.header.credits ?? 0) < 1) throw genericError('server granted zero credits at negotiate');
@@ -1214,15 +1325,17 @@ async function sessionAuthRound(s) {
     s.config.domain ?? '',
     s.config.password,
     crypto.randomBytes(8),
-    (() => { const b = Buffer.alloc(8); b.writeBigUInt64LE(ntTimestamp()); return b; })(),
+    (() => {
+      const b = Buffer.alloc(8);
+      b.writeBigUInt64LE(ntTimestamp());
+      return b;
+    })(),
   );
   /* Derive the signing key BEFORE the type-3 goes out. SMB 2.x signs
      with the sessionBaseKey raw; SMB 3.0+ applies the "SMB2AESKey" KDF
      (the client offers only 2.0.2/2.1 today, but the branch keeps the
      3.x path honest if dialects widen). */
-  s.signingKey = s.dialect >= 0x0300
-    ? deriveSigningKey(type3.sessionBaseKey)
-    : type3.sessionBaseKey;
+  s.signingKey = s.dialect >= 0x0300 ? deriveSigningKey(type3.sessionBaseKey) : type3.sessionBaseKey;
   /* UAT 2026-11-27 guest fallback reserve: Bad User sessions sign with
      the guest account's own key — SessionBaseKey(guest) =
      HMAC-MD5(ntlmv2Hash(user, MD4('')), NTProofStr_wire). The NTProofStr
@@ -1294,7 +1407,7 @@ async function runWithExpiry(s, runOnce, context) {
   if (res.header.status !== STATUS_SESSION_EXPIRED) return res;
   if (s.sessionExpiredCount >= 2) throw smbErrorFrom(STATUS_SESSION_EXPIRED, context);
   s.sessionExpiredCount++;
-  await sessionAuthRound(s);   // fresh NTLMv2 on the SAME transport
+  await sessionAuthRound(s); // fresh NTLMv2 on the SAME transport
   const replay = await runOnce(); // fresh MessageId (new sendRequest)
   if (replay.header.status === STATUS_SESSION_EXPIRED) {
     throw smbErrorFrom(STATUS_SESSION_EXPIRED, context);
@@ -1372,11 +1485,7 @@ async function readFile(s, fileId) {
 }
 
 async function closeFile(s, fileId, context = 'close') {
-  const res = await runWithExpiry(
-    s,
-    () => sendRequest(s, SMB2_COM.CLOSE, buildCloseRequest(fileId), { context }),
-    context,
-  );
+  const res = await runWithExpiry(s, () => sendRequest(s, SMB2_COM.CLOSE, buildCloseRequest(fileId), { context }), context);
   expectOk(res, context);
 }
 
@@ -1389,21 +1498,31 @@ async function establish(config, opts) {
      with no toast. 10s caps on both establishment phases; the per-command
      30s timeout (DEFAULT_COMMAND_TIMEOUT_MS) only arms after establish. */
   const establishTimeoutMs = opts.connectTimeoutMs ?? 10_000;
-  const withTimeout = (promise, what) => new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      socket.destroy();
-      reject(smbErrorFrom('ETIMEDOUT', `${what} timed out (${establishTimeoutMs}ms)`));
-    }, establishTimeoutMs);
-    promise.then(
-      v => { clearTimeout(timer); resolve(v); },
-      e => { clearTimeout(timer); reject(e); },
-    );
-  });
+  const withTimeout = (promise, what) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        socket.destroy();
+        reject(smbErrorFrom('ETIMEDOUT', `${what} timed out (${establishTimeoutMs}ms)`));
+      }, establishTimeoutMs);
+      promise.then(
+        v => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        e => {
+          clearTimeout(timer);
+          reject(e);
+        },
+      );
+    });
   const socket = net.connect(port, config.host);
-  await withTimeout(new Promise((resolve, reject) => {
-    socket.once('connect', resolve);
-    socket.once('error', (err) => reject(smbErrorFrom(err?.code || 'ECONNREFUSED', `connect failed (${String(err?.code ?? 'error')})`)));
-  }), `TCP connect to ${config.host}:${port}`);
+  await withTimeout(
+    new Promise((resolve, reject) => {
+      socket.once('connect', resolve);
+      socket.once('error', err => reject(smbErrorFrom(err?.code || 'ECONNREFUSED', `connect failed (${String(err?.code ?? 'error')})`)));
+    }),
+    `TCP connect to ${config.host}:${port}`,
+  );
   /* NBSS session request (0x81) → expect 0x82 positive response.
      UAT 2026-11-26 (owner report: TCP 445 OK but the probe still keyed
      unreachable): NBSS is the PORT 139 session protocol — a real server
@@ -1414,22 +1533,25 @@ async function establish(config, opts) {
      NAS. The handshake now runs on 139 only (or opts.nbss === true). */
   const wantsNbss = (config.port ?? 445) === 139 || opts.nbss === true;
   if (wantsNbss) {
-    await withTimeout(new Promise((resolve, reject) => {
-      const onData = (chunk) => {
-        socket.removeListener('data', onData);
-        socket.removeListener('error', onErr);
-        if (chunk[0] === 0x82) resolve();
-        else if (chunk[0] === 0x83) reject(genericError('NBSS session request refused (0x83)'));
-        else reject(genericError('not an NBSS session accept'));
-      };
-      const onErr = (err) => {
-        socket.removeListener('data', onData);
-        reject(smbErrorFrom(err?.code || 'ECONNREFUSED', 'NBSS session request failed'));
-      };
-      socket.on('data', onData);
-      socket.once('error', onErr);
-      socket.write(encodeNbssSessionRequest());
-    }), 'NBSS session request');
+    await withTimeout(
+      new Promise((resolve, reject) => {
+        const onData = chunk => {
+          socket.removeListener('data', onData);
+          socket.removeListener('error', onErr);
+          if (chunk[0] === 0x82) resolve();
+          else if (chunk[0] === 0x83) reject(genericError('NBSS session request refused (0x83)'));
+          else reject(genericError('not an NBSS session accept'));
+        };
+        const onErr = err => {
+          socket.removeListener('data', onData);
+          reject(smbErrorFrom(err?.code || 'ECONNREFUSED', 'NBSS session request failed'));
+        };
+        socket.on('data', onData);
+        socket.once('error', onErr);
+        socket.write(encodeNbssSessionRequest());
+      }),
+      'NBSS session request',
+    );
   }
   const s = createSession(socket, config, opts);
   bindTransport(s);
@@ -1443,8 +1565,12 @@ async function establish(config, opts) {
     if (!s.pending && !s.closed && !s.echoInFlight && s.socket.writable) {
       s.echoInFlight = true;
       sendRequest(s, SMB2_COM.ECHO, buildEchoRequest(), { context: 'echo keep-alive' })
-        .catch(() => { /* idle echo failures surface on the next command */ })
-        .finally(() => { s.echoInFlight = false; });
+        .catch(() => {
+          /* idle echo failures surface on the next command */
+        })
+        .finally(() => {
+          s.echoInFlight = false;
+        });
     }
   }, echoMs);
   s.echoTimer.unref?.();
@@ -1463,7 +1589,9 @@ export function connectSmb(config, opts = {}) {
   const ensure = () => ctlP;
 
   const smb = {
-    connect: async () => { await ctlP; },
+    connect: async () => {
+      await ctlP;
+    },
     write: async (path, buffer) => {
       const s = await ensure();
       const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
@@ -1472,17 +1600,21 @@ export function connectSmb(config, opts = {}) {
       try {
         await writeFile(s, fileId, buf);
       } finally {
-        await closeFile(s, fileId, `close after write ${path}`).catch(() => { /* close failure never masks the write result */ });
+        await closeFile(s, fileId, `close after write ${path}`).catch(() => {
+          /* close failure never masks the write result */
+        });
       }
       return true;
     },
-    read: async (path) => {
+    read: async path => {
       const s = await ensure();
       const fileId = await createFile(s, path, { access: FILE_RIGHTS_R, disposition: FILE_OPEN_IF });
       try {
         return await readFile(s, fileId);
       } finally {
-        await closeFile(s, fileId, `close after read ${path}`).catch(() => { /* close failure never masks the data */ });
+        await closeFile(s, fileId, `close after read ${path}`).catch(() => {
+          /* close failure never masks the data */
+        });
       }
     },
     /* Phase 108 (CARRY-01): read()'s CREATE frame minus the READ —
@@ -1490,13 +1622,15 @@ export function connectSmb(config, opts = {}) {
        frame (FILE_DELETE_ON_CLOSE / DELETE access would DELETE the
        archive on stat — Pitfall 2). Full QUERY_INFO is out of scope
        (locked) — existence is all the badge needs. */
-    stat: async (path) => {
+    stat: async path => {
       const s = await ensure();
       const fileId = await createFile(s, path, { access: FILE_RIGHTS_R, disposition: FILE_OPEN_IF });
-      await closeFile(s, fileId, `stat ${path}`).catch(() => { /* close failure never masks the stat result */ });
+      await closeFile(s, fileId, `stat ${path}`).catch(() => {
+        /* close failure never masks the stat result */
+      });
       return true;
     },
-    rm: async (path) => {
+    rm: async path => {
       const s = await ensure();
       /* Delete-on-close: CREATE with FILE_DELETE_ON_CLOSE + DELETE
          access; the CLOSE executes the delete server-side. */
@@ -1510,11 +1644,7 @@ export function connectSmb(config, opts = {}) {
     },
     echo: async () => {
       const s = await ensure();
-      const res = await runWithExpiry(
-        s,
-        () => sendRequest(s, SMB2_COM.ECHO, buildEchoRequest(), { context: 'echo' }),
-        'echo',
-      );
+      const res = await runWithExpiry(s, () => sendRequest(s, SMB2_COM.ECHO, buildEchoRequest(), { context: 'echo' }), 'echo');
       expectOk(res, 'echo');
       return true;
     },
@@ -1534,14 +1664,20 @@ export function connectSmb(config, opts = {}) {
            timeout, and DSM's per-user connection cap then refuses the
            NEXT session's TREE_CONNECT with BAD_NETWORK_NAME (owner
            NAS UAT round 3 — clean close lifted the throttle). */
-        await new Promise((resolve) => {
+        await new Promise(resolve => {
           s.socket.once('close', resolve);
           s.socket.end();
           setTimeout(resolve, 500);
         });
         return;
-      } catch { /* best-effort — destroy below regardless */ }
-      try { s.socket.destroy(); } catch { /* gone */ }
+      } catch {
+        /* best-effort — destroy below regardless */
+      }
+      try {
+        s.socket.destroy();
+      } catch {
+        /* gone */
+      }
     },
     /* Test/debug surface (not a user API): expiry counter + MessageId
        cursor; never carries credentials. */
@@ -1570,11 +1706,19 @@ export async function probeSmb(config, opts = {}) {
   /* UAT 2026-11-26: opts.onError(rawError) lets the CALLER log the raw
      transport error while the returned result stays keys-only (T-100-01
      scrub doctrine governs the API-riding RESULT, not operator logs). */
-  const onError = (e) => { try { opts.onError?.(e); } catch { /* logging never breaks the probe */ } };
+  const onError = e => {
+    try {
+      opts.onError?.(e);
+    } catch {
+      /* logging never breaks the probe */
+    }
+  };
   const base = { ok: false, key: null, warning: false };
   const smb = connectSmb(config, opts);
-  const finish = async (result) => {
-    await smb.close().catch(() => { /* best-effort, ftp quit parity */ });
+  const finish = async result => {
+    await smb.close().catch(() => {
+      /* best-effort, ftp quit parity */
+    });
     return result;
   };
   try {
@@ -1596,17 +1740,17 @@ export async function probeSmb(config, opts = {}) {
     onError(e);
     return finish({ ...base, key: e?.smbClass || 'unreachable' });
   }
-    try {
-      await smb.rm(marker);
-    } catch {
-      return finish({ ...base, key: 'deleteFailed' }); // HARD refuse — warning stays false
-    }
-    const result = { ...base, ok: true, key: 'success' };
-    /* SC-2: surface guest sessions informationally (D-23 doctrine —
+  try {
+    await smb.rm(marker);
+  } catch {
+    return finish({ ...base, key: 'deleteFailed' }); // HARD refuse — warning stays false
+  }
+  const result = { ...base, ok: true, key: 'success' };
+  /* SC-2: surface guest sessions informationally (D-23 doctrine —
        server passes the flag through verbatim). */
-    const debug = await smb.__debug().catch(() => null);
-    if (debug?.guestSession) result.guest = true;
-    return finish(result);
+  const debug = await smb.__debug().catch(() => null);
+  if (debug?.guestSession) result.guest = true;
+  return finish(result);
 }
 
 /* Phase 108 (CARRY-01): the SMB stat seam — CREATE(read()'s frame minus
@@ -1619,10 +1763,18 @@ export async function probeSmb(config, opts = {}) {
 export async function statSmb(config, key, opts = {}) {
   /* opts.onError(rawError) parity with probeSmb — the caller logs the raw
      transport error while the returned result stays keys-only. */
-  const onError = (e) => { try { opts.onError?.(e); } catch { /* logging never breaks the stat */ } };
+  const onError = e => {
+    try {
+      opts.onError?.(e);
+    } catch {
+      /* logging never breaks the stat */
+    }
+  };
   const smb = connectSmb(config, opts);
-  const finish = async (result) => {
-    await smb.close().catch(() => { /* best-effort, ftp quit parity */ });
+  const finish = async result => {
+    await smb.close().catch(() => {
+      /* best-effort, ftp quit parity */
+    });
     return result;
   };
   try {
@@ -1652,10 +1804,14 @@ export async function fetchSmbToStaged(config, remoteKey, expectedSha256, stagin
     await smb.connect();
     data = await smb.read(remoteKey);
   } catch (e) {
-    await smb.close().catch(() => { /* best-effort */ });
+    await smb.close().catch(() => {
+      /* best-effort */
+    });
     throw e;
   }
-  await smb.close().catch(() => { /* best-effort */ });
+  await smb.close().catch(() => {
+    /* best-effort */
+  });
   const sha256 = crypto.createHash('sha256').update(data).digest('hex');
   if (sha256 !== expectedSha256) {
     const err = new Error(`smb download: sha256 mismatch for ${remoteKey} — the staged file was not written`);

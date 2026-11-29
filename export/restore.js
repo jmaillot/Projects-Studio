@@ -187,11 +187,10 @@ function parseHeader(block, archivePath) {
 
   const size = parseOctal(block.subarray(124, 136), `size of "${name}"`, archivePath);
   if (size > MAX_USTAR_SIZE) {
-    throw keyed(
-      'restoreArchiveOversize',
-      `restore: size field ${size} for "${name}" exceeds the ustar writer bound ${MAX_USTAR_SIZE} in ${archivePath}`,
-      { name, size },
-    );
+    throw keyed('restoreArchiveOversize', `restore: size field ${size} for "${name}" exceeds the ustar writer bound ${MAX_USTAR_SIZE} in ${archivePath}`, {
+      name,
+      size,
+    });
   }
 
   const mode = parseOctal(block.subarray(100, 108), `mode of "${name}"`, archivePath);
@@ -432,7 +431,10 @@ export async function streamVerifyArchive(archivePath, expectedSha256) {
   };
   const { sha256 } = await readArchiveEntries(archivePath, { onEntry });
   if (overflow || !manifestBody) {
-    throw keyed('restoreManifestCorrupt', `restore: manifest.json is ${overflow ? `over the ${MANIFEST_MAX_BYTES}-byte sanity bound` : 'missing (entry 0 is not a manifest)'} in ${archivePath}`);
+    throw keyed(
+      'restoreManifestCorrupt',
+      `restore: manifest.json is ${overflow ? `over the ${MANIFEST_MAX_BYTES}-byte sanity bound` : 'missing (entry 0 is not a manifest)'} in ${archivePath}`,
+    );
   }
   let manifest;
   try {
@@ -445,8 +447,10 @@ export async function streamVerifyArchive(archivePath, expectedSha256) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw bad('is not an object');
   if (manifest.formatVersion !== 1) throw bad(`carries formatVersion ${JSON.stringify(manifest.formatVersion)} — only 1 is known`);
   if (
-    !Array.isArray(manifest.tables)
-    || manifest.tables.some(t => !t || typeof t !== 'object' || typeof t.name !== 'string' || typeof t.classification !== 'string' || !Number.isSafeInteger(t.rows))
+    !Array.isArray(manifest.tables) ||
+    manifest.tables.some(
+      t => !t || typeof t !== 'object' || typeof t.name !== 'string' || typeof t.classification !== 'string' || !Number.isSafeInteger(t.rows),
+    )
   ) {
     throw bad('carries a malformed tables array (entries need name/classification/rows)');
   }
@@ -606,11 +610,14 @@ async function readStagedTables(manifest, stagingDir) {
             const row = JSON.parse(line);
             count += 1;
             if (rows) rows.push(row);
-          } catch { /* sha-verified bytes always parse; skip defensively anyway */ }
+          } catch {
+            /* sha-verified bytes always parse; skip defensively anyway */
+          }
         }
       } catch (err) {
-        if (err?.code === 'ENOENT') { /* vanished between existsSync and open — treat as empty */ }
-        else throw err;
+        if (err?.code === 'ENOENT') {
+          /* vanished between existsSync and open — treat as empty */
+        } else throw err;
       }
     }
     if (rows) archiveRows[t.name] = rows;
@@ -692,7 +699,8 @@ export function planRemap(manifest, archiveRows, liveContext = {}) {
   if (!operatorId) {
     throw keyed('restoreRemapIncomplete', 'restore: no restoring operator identity', { reason: 'noOperator' });
   }
-  const operatorMemberId = typeof liveContext.operatorMemberId === 'string' && liveContext.operatorMemberId ? liveContext.operatorMemberId : memberBase(operatorId);
+  const operatorMemberId =
+    typeof liveContext.operatorMemberId === 'string' && liveContext.operatorMemberId ? liveContext.operatorMemberId : memberBase(operatorId);
   const isLiveUser = typeof liveContext.isLiveUser === 'function' ? liveContext.isLiveUser : () => false;
   const fresh = () => crypto.randomUUID();
   const wsRows = arr(archiveRows?.workspaces);
@@ -888,7 +896,12 @@ export function planRemap(manifest, archiveRows, liveContext = {}) {
     const remapped = {
       projects: [{ ...project, id: map.get(scope.id) }],
       tasks: tasks.map(t => {
-        const n = { ...t, id: map.get(t.id), parentId: t.parentId && map.has(t.parentId) ? map.get(t.parentId) : t.parentId ?? null, project: map.get(t.project) };
+        const n = {
+          ...t,
+          id: map.get(t.id),
+          parentId: t.parentId && map.has(t.parentId) ? map.get(t.parentId) : (t.parentId ?? null),
+          project: map.get(t.project),
+        };
         if (t.project && !map.has(t.project)) n.project = map.get(scope.id); // parentless ref safety — totality already refused unknown refs
         n.assignees = (Array.isArray(t.assignees) ? t.assignees : []).filter(a => a === operatorMemberId);
         delete n.assignee;
@@ -969,7 +982,9 @@ function assertFragmentTotality(data, map) {
    { ok: false, code, error } — keyed reader/refusal classes pass through
    verbatim so runRestore (Task 2) persists them into restore_runs.error. ---- */
 export async function restoreImportAsNew(opts = {}) {
-  const runId = (typeof opts.runId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(opts.runId) ? opts.runId : crypto.randomUUID()).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+  const runId = (typeof opts.runId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(opts.runId) ? opts.runId : crypto.randomUUID())
+    .replace(/[^A-Za-z0-9_-]/g, '_')
+    .slice(0, 64);
   const scope = opts.scope ?? null;
   const operatorId = typeof opts.operatorId === 'string' && opts.operatorId ? opts.operatorId : null;
 
@@ -1160,14 +1175,24 @@ export async function restoreImportAsNew(opts = {}) {
         /* member_id mirrors memberIdFor: base m_<8slice>, taken → m_<full> */
         let memberId = operatorMemberId;
         if (await txScope.get('select 1 from memberships where workspace_id = ? and member_id = ?', [wsId, memberId])) memberId = `m_${operatorId}`;
-        await txScope.run(
-          'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-          [wsId, slug, finalName, plan.sourceWs.color ?? '#1D1C1A', JSON.stringify(nextDoc), 1, t, t, 0],
-        );
-        await txScope.run(
-          'insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)',
-          [wsId, operatorId, 'owner', memberId, 'restore'],
-        );
+        await txScope.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+          wsId,
+          slug,
+          finalName,
+          plan.sourceWs.color ?? '#1D1C1A',
+          JSON.stringify(nextDoc),
+          1,
+          t,
+          t,
+          0,
+        ]);
+        await txScope.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+          wsId,
+          operatorId,
+          'owner',
+          memberId,
+          'restore',
+        ]);
         for (const r of plan.teamMemberRows) {
           await txScope.run('insert into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)', [wsId, r.teamId, r.memberId, r.userId]);
         }
@@ -1240,15 +1265,20 @@ export async function restoreImportAsNew(opts = {}) {
      NEVER inserted — counted honestly; the user_id validation skips fold
      into the same shape. */
   const summary = {
-    skipped: [
-      ...plan.skippedOperational,
-      ...(plan.invitesSkipped > 0 ? [{ table: 'invites', rows: plan.invitesSkipped }] : []),
-    ],
+    skipped: [...plan.skippedOperational, ...(plan.invitesSkipped > 0 ? [{ table: 'invites', rows: plan.invitesSkipped }] : [])],
     memberships: { skipped: plan.membershipsSkipped, inserted: plan.membershipRows.length },
     teamMembers: { skipped: plan.teamMembersSkipped, inserted: plan.teamMemberRows.length },
     files: { restored: blobPlan.length, missingBlob: missingBlobRestored },
   };
-  await emitRestoreEvent({ kind: 'finish', runId, summary: JSON.stringify(summary), finalName, finishedAt: Date.now(), scopeKind: plan.kind, projectName: plan.kind === 'project' ? (plan.projectName || '') : '' });
+  await emitRestoreEvent({
+    kind: 'finish',
+    runId,
+    summary: JSON.stringify(summary),
+    finalName,
+    finishedAt: Date.now(),
+    scopeKind: plan.kind,
+    projectName: plan.kind === 'project' ? plan.projectName || '' : '',
+  });
   fs.rmSync(stagingDir, { recursive: true, force: true }); // success sweep — staging is spent
   return { ok: true, runId, workspaceId: wsId, finalName, slug, summary };
 }
@@ -1398,9 +1428,7 @@ export async function resolveRestoreSource(rowLike, configs, opts = {}) {
   const smb_uploaded = rowLike.smb_uploaded;
   /* local-first: the on-disk archive wins (D-88-16) — no staged temp is
      created when it resolves (D-89-16 parity). */
-  const localPath = opts.archivePath !== undefined
-    ? opts.archivePath
-    : (filename ? path.join(backupsRoot(), filename) : null);
+  const localPath = opts.archivePath !== undefined ? opts.archivePath : filename ? path.join(backupsRoot(), filename) : null;
   /* Phase 104 (RSRC-02): explicit `source` override — the default path
      (local-first, registry order s3 > ftp > smb) is byte-identical when
      opts.source is undefined (R-5; the 16 goldens in
@@ -1467,7 +1495,13 @@ export async function resolveRestoreSource(rowLike, configs, opts = {}) {
   const requestedLeg = requested !== null ? legs.find(leg => leg.dest === requested) : null;
   if (requestedLeg) {
     if (!requestedLeg.flag) {
-      return { ok: false, dest: requested, reason: 'sourceNotMirrored', localPath, err: { code: 'restoreArchiveMissing', detail: null, mirrorLost: null, raw: null } };
+      return {
+        ok: false,
+        dest: requested,
+        reason: 'sourceNotMirrored',
+        localPath,
+        err: { code: 'restoreArchiveMissing', detail: null, mirrorLost: null, raw: null },
+      };
     }
   } else if (legs.every(leg => leg.flag !== true)) {
     return { ok: false, dest: null, reason: 'missing', localPath, err: { code: 'restoreArchiveMissing', detail: null, mirrorLost: null, raw: null } };
@@ -1480,7 +1514,13 @@ export async function resolveRestoreSource(rowLike, configs, opts = {}) {
         /* GD-5: an explicitly requested source whose destination is
            disabled refuses in ALL sites — the skip-mode divergence is a
            DEFAULT-path-only contract. */
-        return { ok: false, dest: leg.dest, reason: 'sourceNotMirrored', localPath, err: { code: 'restoreArchiveMissing', detail: null, mirrorLost: null, raw: null } };
+        return {
+          ok: false,
+          dest: leg.dest,
+          reason: 'sourceNotMirrored',
+          localPath,
+          err: { code: 'restoreArchiveMissing', detail: null, mirrorLost: null, raw: null },
+        };
       }
       if (disabledBehavior === 'refuse') {
         return { ok: false, dest: leg.dest, reason: 'disabled', localPath, err: { code: 'restoreArchiveMissing', detail: null, mirrorLost: null, raw: null } };
@@ -1492,7 +1532,12 @@ export async function resolveRestoreSource(rowLike, configs, opts = {}) {
     }
     try {
       const key = restoreRemoteKey(leg.dest, rowLike);
-      const back = await (leg.dest === 's3' ? downloadToStaged : leg.dest === 'ftp' ? fetchToStaged : fetchSmbToStaged)(leg.config, key, sha256, restoreStagingDir());
+      const back = await (leg.dest === 's3' ? downloadToStaged : leg.dest === 'ftp' ? fetchToStaged : fetchSmbToStaged)(
+        leg.config,
+        key,
+        sha256,
+        restoreStagingDir(),
+      );
       return { ok: true, dest: leg.dest, archivePath: back.tmpPath, stagedPath: back.tmpPath, sha256: back.sha256 ?? null, localPath };
     } catch (err) {
       /* UAT 2026-11-27 (owner ruling): a live fetch proving the object gone
@@ -1548,16 +1593,18 @@ async function repairFromSnapshot(snapshotPath, snapshotSha256, swappedDests) {
   const repairDir = path.join(restoreStagingDir(), `repair-${crypto.randomUUID()}`);
   try {
     await extractArchive(snapshotPath, repairDir, verified.manifest);
-    const snapIds = new Set(
-      (verified.manifest.files ?? []).filter(f => !isFlaggedRow(f)).map(f => String(f.id)),
-    );
+    const snapIds = new Set((verified.manifest.files ?? []).filter(f => !isFlaggedRow(f)).map(f => String(f.id)));
     for (const dest of swappedDests) {
       const id = path.basename(dest);
       const snapEntry = (verified.manifest.files ?? []).find(f => String(f.id) === id && !isFlaggedRow(f));
       if (snapEntry) {
         fs.copyFileSync(path.join(repairDir, snapEntry.path), dest); // restore pre-restore content
       } else if (!snapIds.has(id)) {
-        try { fs.unlinkSync(dest); } catch { /* ENOENT-tolerant (doc-PUT idiom) */ }
+        try {
+          fs.unlinkSync(dest);
+        } catch {
+          /* ENOENT-tolerant (doc-PUT idiom) */
+        }
       }
     }
   } finally {
@@ -1579,7 +1626,8 @@ async function repairFromSnapshot(snapshotPath, snapshotSha256, swappedDests) {
    are skipped entirely (import-as-new doctrine). Returns the unit's
    result shape; every early exit is keyed via the shared failWith. ---- */
 async function overwriteProjectFragment(env) {
-  const { runId, scope, targetWorkspaceId, targetProjectId, snapshot, backupRun, archivePath, data, manifest, dirs, stagingDir, failWith, trackSwap, hooks } = env;
+  const { runId, scope, targetWorkspaceId, targetProjectId, snapshot, backupRun, archivePath, data, manifest, dirs, stagingDir, failWith, trackSwap, hooks } =
+    env;
   const pid = scope.id;
 
   /* BKRST-05 (95-04): a project overwrite needs its armed target —
@@ -1607,7 +1655,16 @@ async function overwriteProjectFragment(env) {
     if (f.task && !taskIds.has(f.task)) unresolved.push({ what: 'file.task', ref: String(f.task) });
   }
   if (unresolved.length) {
-    return failWith(keyed('restoreRemapIncomplete', `restore: ${unresolved.length} unresolved reference(s) in the project fragment — ids are never dropped silently (D-89-10): ${unresolved.slice(0, 3).map(u => `${u.what}=${JSON.stringify(u.ref)}`).join(', ')}`, { reason: 'unresolvedRefs', refs: unresolved.slice(0, 10) }));
+    return failWith(
+      keyed(
+        'restoreRemapIncomplete',
+        `restore: ${unresolved.length} unresolved reference(s) in the project fragment — ids are never dropped silently (D-89-10): ${unresolved
+          .slice(0, 3)
+          .map(u => `${u.what}=${JSON.stringify(u.ref)}`)
+          .join(', ')}`,
+        { reason: 'unresolvedRefs', refs: unresolved.slice(0, 10) },
+      ),
+    );
   }
 
   /* Target resolution: the live workspace row, then the armed project
@@ -1629,10 +1686,24 @@ async function overwriteProjectFragment(env) {
      fragment's name vs the target workspace's OTHER projects — the armed
      target project id is EXCLUDED (a same-named overwrite must succeed,
      research Pitfall 1). */
-  const archiveName = String(project?.name ?? '').trim().toLowerCase();
-  const conflicting = liveProjects.filter(p => p.id !== targetProjectId && String(p.name ?? '').trim().toLowerCase() === archiveName);
+  const archiveName = String(project?.name ?? '')
+    .trim()
+    .toLowerCase();
+  const conflicting = liveProjects.filter(
+    p =>
+      p.id !== targetProjectId &&
+      String(p.name ?? '')
+        .trim()
+        .toLowerCase() === archiveName,
+  );
   if (conflicting.length) {
-    return failWith(keyed('restoreNameCollision', `restore: a project named "${project.name}" already exists in the target workspace (conflicting: ${conflicting.map(p => p.name).join(', ')})`, { names: conflicting.map(p => p.name) }));
+    return failWith(
+      keyed(
+        'restoreNameCollision',
+        `restore: a project named "${project.name}" already exists in the target workspace (conflicting: ${conflicting.map(p => p.name).join(', ')})`,
+        { names: conflicting.map(p => p.name) },
+      ),
+    );
   }
 
   /* The D-01 deletion set over the live doc: task-id closure seeded by
@@ -1658,7 +1729,9 @@ async function overwriteProjectFragment(env) {
   const deadRef = ref => ref === targetProjectId || (typeof ref === 'string' && deadTasks.has(ref));
   const keptActivity = arr(stored.activity).filter(a => !(a && typeof a === 'object' && (deadRef(a.project) || deadRef(a.task))));
   const keptNotifs = arr(stored.notifs).filter(n => !(n && typeof n.to === 'string' && (deadRef(n.project) || deadRef(n.task))));
-  const keptEvents = arr(stored.events).filter(e => !(e && typeof e === 'object' && (deadRef(e.project) || deadRef(e.projectId) || deadRef(e.task) || deadRef(e.taskId))));
+  const keptEvents = arr(stored.events).filter(
+    e => !(e && typeof e === 'object' && (deadRef(e.project) || deadRef(e.projectId) || deadRef(e.task) || deadRef(e.taskId))),
+  );
 
   /* The next document — the kept arrays plus the archive fragment,
      ids VERBATIM, every other stored collection untouched. */
@@ -1680,13 +1753,23 @@ async function overwriteProjectFragment(env) {
   await emitRestoreEvent({ kind: 'update', runId, stage: 'restoring' });
   const dataDir = path.dirname(dirs.filesDir);
   const swapDir = path.join(dataDir, `restore-swap-${runId}`);
-  const sweepSwap = () => { try { fs.rmSync(swapDir, { recursive: true, force: true }); } catch { /* best-effort */ } };
+  const sweepSwap = () => {
+    try {
+      fs.rmSync(swapDir, { recursive: true, force: true });
+    } catch {
+      /* best-effort */
+    }
+  };
   fs.mkdirSync(path.join(swapDir, 'files'), { recursive: true });
   fs.mkdirSync(path.join(swapDir, 'logos'), { recursive: true });
 
   const stagedFiles = (manifest.files ?? []).filter(f => !isFlaggedRow(f));
   const newIds = new Set(stagedFiles.map(f => String(f.id)));
-  const oldIds = new Set(arr(stored.files).filter(f => f && typeof f.id === 'string' && (f.project === targetProjectId || deadTasks.has(f.task))).map(f => f.id));
+  const oldIds = new Set(
+    arr(stored.files)
+      .filter(f => f && typeof f.id === 'string' && (f.project === targetProjectId || deadTasks.has(f.task)))
+      .map(f => f.id),
+  );
   const removedIds = [...oldIds].filter(id => !newIds.has(id));
   const blobPlan = stagedFiles.map(row => ({
     src: path.join(stagingDir, row.path),
@@ -1724,10 +1807,7 @@ async function overwriteProjectFragment(env) {
   try {
     await dbTx(async txScope => {
       const t = Date.now();
-      await txScope.run(
-        'update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?',
-        [JSON.stringify(nextDoc), t, targetWorkspaceId],
-      );
+      await txScope.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?', [JSON.stringify(nextDoc), t, targetWorkspaceId]);
       if (typeof hooks?.midTx === 'function') await hooks.midTx(); // test-only injection point
       await syncTaskFts(txScope, targetWorkspaceId, { data: stored }, nextDoc);
       await emitRestoreEvent({ kind: 'update', runId, stage: 'verifying' });
@@ -1771,17 +1851,42 @@ async function overwriteProjectFragment(env) {
 
   /* POST-commit: compensating unlink of removed blobs (ENOENT-tolerant). */
   for (const id of removedIds) {
-    try { fs.unlinkSync(path.join(dirs.filesDir, id)); } catch { /* ENOENT-tolerant */ }
-    try { fs.unlinkSync(path.join(dirs.logosDir, id)); } catch { /* ENOENT-tolerant */ }
+    try {
+      fs.unlinkSync(path.join(dirs.filesDir, id));
+    } catch {
+      /* ENOENT-tolerant */
+    }
+    try {
+      fs.unlinkSync(path.join(dirs.logosDir, id));
+    } catch {
+      /* ENOENT-tolerant */
+    }
   }
   sweepSwap(); // the swap dir is spent
 
   const summary = {
     skipped: [],
-    project: { replaced: targetProjectId, name: project?.name ?? null, tasks: tasks.length, comments: comments.length, files: files.length, deadTasks: deadTasks.size },
+    project: {
+      replaced: targetProjectId,
+      name: project?.name ?? null,
+      tasks: tasks.length,
+      comments: comments.length,
+      files: files.length,
+      deadTasks: deadTasks.size,
+    },
     files: { swapped: blobPlan.length, removed: removedIds.length },
   };
-  await emitRestoreEvent({ kind: 'finish', runId, summary: JSON.stringify(summary), finalName: targetRow.name, finishedAt: Date.now(), scopeKind: 'overwrite', /* UAT 2026-11-27: a project overwrite names the PROJECT in the email, not the workspace alone */ projectName: targetProjectId ? (summary.project?.name || '') : '' });
+  await emitRestoreEvent({
+    kind: 'finish',
+    runId,
+    summary: JSON.stringify(summary),
+    finalName: targetRow.name,
+    finishedAt: Date.now(),
+    scopeKind: 'overwrite',
+    /* UAT 2026-11-27: a project overwrite names the PROJECT in the email, not the workspace alone */ projectName: targetProjectId
+      ? summary.project?.name || ''
+      : '',
+  });
   return {
     ok: true,
     runId,
@@ -1796,7 +1901,9 @@ async function overwriteProjectFragment(env) {
 }
 
 export async function restoreOverwriteUnit(opts = {}) {
-  const runId = (typeof opts.runId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(opts.runId) ? opts.runId : crypto.randomUUID()).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+  const runId = (typeof opts.runId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(opts.runId) ? opts.runId : crypto.randomUUID())
+    .replace(/[^A-Za-z0-9_-]/g, '_')
+    .slice(0, 64);
   const backupRun = opts.backupRun && typeof opts.backupRun === 'object' ? opts.backupRun : {};
   const scope = opts.scope ?? null;
   const operator = opts.operator && typeof opts.operator === 'object' ? opts.operator : null;
@@ -1807,7 +1914,15 @@ export async function restoreOverwriteUnit(opts = {}) {
      unit — the unit owns releasing it on EVERY exit (the finally
      discipline via the failWith funnel + the success path). */
   const releaseLock = typeof opts.releaseLock === 'function' ? opts.releaseLock : null;
-  const release = async () => { if (releaseLock) { try { await releaseLock(); } catch { /* best-effort */ } } };
+  const release = async () => {
+    if (releaseLock) {
+      try {
+        await releaseLock();
+      } catch {
+        /* best-effort */
+      }
+    }
+  };
 
   const failWith = async err => {
     const code = typeof err?.code === 'string' ? err.code : null;
@@ -1836,7 +1951,16 @@ export async function restoreOverwriteUnit(opts = {}) {
      preserved — these legs are additive below it. */
   let archivePath = opts.archivePath ?? (backupRun.filename ? path.join(backupsRoot(), backupRun.filename) : null);
   let stagedTmp = null;
-  const dropStagedTmp = () => { if (stagedTmp) { try { fs.rmSync(stagedTmp, { force: true }); } catch { /* best-effort */ } stagedTmp = null; } };
+  const dropStagedTmp = () => {
+    if (stagedTmp) {
+      try {
+        fs.rmSync(stagedTmp, { force: true });
+      } catch {
+        /* best-effort */
+      }
+      stagedTmp = null;
+    }
+  };
   /* 2026-11-27 UAT (owner: overwrite of an s3-located run answered
      restoreArchiveMissing): the s3 read-back twin joined FIRST (registry
      order s3 > ftp > smb, D-04) — Plan 103-02 (R-5): the whole ladder
@@ -1846,15 +1970,22 @@ export async function restoreOverwriteUnit(opts = {}) {
      envelopes verbatim (failWith so the funnel releases the
      restore_lock, 89-05 CR) and its dropStagedTmp contract (D-89-16).
      Disabled destinations silently skip (documented divergence). */
-  const src = await resolveRestoreSource(backupRun, { s3: opts.s3Config, ftp: opts.ftpConfig, smb: opts.smbConfig }, { disabledBehavior: 'skip', runId, archivePath, source: opts.source });
+  const src = await resolveRestoreSource(
+    backupRun,
+    { s3: opts.s3Config, ftp: opts.ftpConfig, smb: opts.smbConfig },
+    { disabledBehavior: 'skip', runId, archivePath, source: opts.source },
+  );
   if (src.ok) {
     archivePath = src.archivePath;
     stagedTmp = src.stagedPath;
   } else if (src.reason === 'fetchFailed') {
     dropStagedTmp();
-    const why = src.dest === 's3' ? `restore: archive not retrievable — local missing and the S3 seam failed (${src.err.detail})`
-      : src.dest === 'ftp' ? `restore: archive not retrievable — local missing and the FTP seam failed (${src.err.detail})`
-      : `restore: archive not retrievable — local missing and the SMB seam failed (${src.err.detail})`;
+    const why =
+      src.dest === 's3'
+        ? `restore: archive not retrievable — local missing and the S3 seam failed (${src.err.detail})`
+        : src.dest === 'ftp'
+          ? `restore: archive not retrievable — local missing and the FTP seam failed (${src.err.detail})`
+          : `restore: archive not retrievable — local missing and the SMB seam failed (${src.err.detail})`;
     return failWith(keyed('restoreArchiveMissing', why));
   } else if (src.reason === 'sourceInvalid') {
     /* Phase 104 (RSRC-02): explicit-source refusals surface through the
@@ -1925,7 +2056,9 @@ export async function restoreOverwriteUnit(opts = {}) {
        engine never trusts its caller; runs after the snapshot: the net is
        unconditional). */
     if (manifest?.scope?.kind !== scope.kind || manifest?.scope?.id !== scope.id) {
-      return failWith(keyed('restoreTargetMismatch', `restore: archive scope (${manifest?.scope?.kind ?? 'unknown'}) does not match the overwrite scope (${scope.kind})`));
+      return failWith(
+        keyed('restoreTargetMismatch', `restore: archive scope (${manifest?.scope?.kind ?? 'unknown'}) does not match the overwrite scope (${scope.kind})`),
+      );
     }
 
     stagingDir = path.join(restoreStagingDir(), `restore-${runId}`);
@@ -1942,20 +2075,33 @@ export async function restoreOverwriteUnit(opts = {}) {
        skips; an overwrite of live data never does. */
     if (extracted.skipped.length > 0) {
       const first = extracted.skipped[0];
-      return failWith(keyed('restoreEntryRejected', `restore: overwrite refused — the archive carried ${extracted.skipped.length} entry/entries outside its manifest contract (first: "${first.name}", ${first.code})`, { name: first.name }));
+      return failWith(
+        keyed(
+          'restoreEntryRejected',
+          `restore: overwrite refused — the archive carried ${extracted.skipped.length} entry/entries outside its manifest contract (first: "${first.name}", ${first.code})`,
+          { name: first.name },
+        ),
+      );
     }
 
     /* Streaming read-back (WR fix) — rows retained only for consumed
        tables; the rest is counted, never buffered. */
     const { archiveRows } = await readStagedTables(manifest, stagingDir);
 
-    const srcRow = scope.kind === 'workspace'
-      ? (archiveRows.workspaces ?? []).find(r => r?.id === scope.id)
-      : (archiveRows.workspaces ?? []).find(r => arr(docData(r).projects).some(p => p?.id === scope.id));
+    const srcRow =
+      scope.kind === 'workspace'
+        ? (archiveRows.workspaces ?? []).find(r => r?.id === scope.id)
+        : (archiveRows.workspaces ?? []).find(r => arr(docData(r).projects).some(p => p?.id === scope.id));
     if (!srcRow) {
-      return failWith(keyed('restoreRemapIncomplete', scope.kind === 'project'
-        ? `restore: project ${scope.id} was not found in the archive tables`
-        : `restore: workspace ${scope.id} is missing from the archive tables`, { reason: scope.kind === 'project' ? 'projectMissing' : 'workspaceMissing' }));
+      return failWith(
+        keyed(
+          'restoreRemapIncomplete',
+          scope.kind === 'project'
+            ? `restore: project ${scope.id} was not found in the archive tables`
+            : `restore: workspace ${scope.id} is missing from the archive tables`,
+          { reason: scope.kind === 'project' ? 'projectMissing' : 'workspaceMissing' },
+        ),
+      );
     }
     const data = docData(srcRow);
 
@@ -2015,7 +2161,16 @@ export async function restoreOverwriteUnit(opts = {}) {
     }
     for (const ref of arr(data.projOrder)) if (!projIds.has(ref)) unresolved.push({ what: 'projOrder[]', ref: String(ref) });
     if (unresolved.length) {
-      return failWith(keyed('restoreRemapIncomplete', `restore: ${unresolved.length} unresolved reference(s) — ids are never dropped silently (D-89-10): ${unresolved.slice(0, 3).map(u => `${u.what}=${JSON.stringify(u.ref)}`).join(', ')}`, { reason: 'unresolvedRefs', refs: unresolved.slice(0, 10) }));
+      return failWith(
+        keyed(
+          'restoreRemapIncomplete',
+          `restore: ${unresolved.length} unresolved reference(s) — ids are never dropped silently (D-89-10): ${unresolved
+            .slice(0, 3)
+            .map(u => `${u.what}=${JSON.stringify(u.ref)}`)
+            .join(', ')}`,
+          { reason: 'unresolvedRefs', refs: unresolved.slice(0, 10) },
+        ),
+      );
     }
 
     /* Roster replace-with-validation (Pitfall 3 + flag 3): archive rows
@@ -2077,7 +2232,15 @@ export async function restoreOverwriteUnit(opts = {}) {
         invitesSkipped += 1;
         continue;
       }
-      keptInvites.push({ tokenHash: r.token_hash, email: r.email ?? null, role: r.role, teams: r.teams ?? null, createdBy: r.created_by, createdAt: r.created_at ?? Date.now(), expiresAt: r.expires_at ?? Date.now() + 7 * 86400000 });
+      keptInvites.push({
+        tokenHash: r.token_hash,
+        email: r.email ?? null,
+        role: r.role,
+        teams: r.teams ?? null,
+        createdBy: r.created_by,
+        createdAt: r.created_at ?? Date.now(),
+        expiresAt: r.expires_at ?? Date.now() + 7 * 86400000,
+      });
     }
 
     /* The next document — verbatim ids, whitelisted shapes ONLY
@@ -2137,7 +2300,11 @@ export async function restoreOverwriteUnit(opts = {}) {
       return failWith(keyed('restoreTargetMissing', 'restore: target workspace no longer exists'));
     }
     const oldData = docData(targetRow);
-    const oldFileIds = new Set(arr(oldData.files).filter(f => f && typeof f.id === 'string').map(f => f.id));
+    const oldFileIds = new Set(
+      arr(oldData.files)
+        .filter(f => f && typeof f.id === 'string')
+        .map(f => f.id),
+    );
     const oldLogo = typeof oldData.logo === 'string' && oldData.logo ? oldData.logo : null;
     const oldIds = new Set([...oldFileIds, ...(oldLogo ? [oldLogo] : [])]);
     /* Removals: precise dest resolution — the logo id lands in logosDir,
@@ -2182,17 +2349,31 @@ export async function restoreOverwriteUnit(opts = {}) {
         const t = Date.now();
         /* Identity preserved (D-89-6): id/slug/created_at untouched — the
            row takes the archive's name/color/doc + revision+1. */
-        await txScope.run(
-          'update workspaces set doc = ?, name = ?, color = ?, revision = revision + 1, updated_at = ? where id = ?',
-          [JSON.stringify(nextDoc), srcRow.name ?? targetRow.name, srcRow.color ?? targetRow.color ?? '#1D1C1A', t, targetWorkspaceId],
-        );
+        await txScope.run('update workspaces set doc = ?, name = ?, color = ?, revision = revision + 1, updated_at = ? where id = ?', [
+          JSON.stringify(nextDoc),
+          srcRow.name ?? targetRow.name,
+          srcRow.color ?? targetRow.color ?? '#1D1C1A',
+          t,
+          targetWorkspaceId,
+        ]);
         await txScope.run('delete from memberships where workspace_id = ?', [targetWorkspaceId]);
         for (const m of keptMemberships) {
-          await txScope.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [targetWorkspaceId, m.userId, m.role, m.memberId, m.provenance]);
+          await txScope.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+            targetWorkspaceId,
+            m.userId,
+            m.role,
+            m.memberId,
+            m.provenance,
+          ]);
         }
         await txScope.run('delete from team_members where workspace_id = ?', [targetWorkspaceId]);
         for (const r of keptTeamMembers) {
-          await txScope.run('insert into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)', [targetWorkspaceId, r.teamId, r.memberId, r.userId]);
+          await txScope.run('insert into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)', [
+            targetWorkspaceId,
+            r.teamId,
+            r.memberId,
+            r.userId,
+          ]);
         }
         await txScope.run('delete from invites where workspace_id = ?', [targetWorkspaceId]);
         for (const iv of keptInvites) {
@@ -2202,7 +2383,16 @@ export async function restoreOverwriteUnit(opts = {}) {
              old row, insert under the target. The never-drops-rows rule
              applies to roster/data rows, not to a unique-key collision. */
           await txScope.run('delete from invites where token_hash = ?', [iv.tokenHash]);
-          await txScope.run('insert into invites (token_hash, email, role, teams, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?,?)', [iv.tokenHash, iv.email, iv.role, iv.teams, targetWorkspaceId, iv.createdBy, iv.createdAt, iv.expiresAt]);
+          await txScope.run('insert into invites (token_hash, email, role, teams, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?,?)', [
+            iv.tokenHash,
+            iv.email,
+            iv.role,
+            iv.teams,
+            targetWorkspaceId,
+            iv.createdBy,
+            iv.createdAt,
+            iv.expiresAt,
+          ]);
         }
 
         if (typeof hooks.midTx === 'function') await hooks.midTx(); // test-only injection point
@@ -2249,7 +2439,11 @@ export async function restoreOverwriteUnit(opts = {}) {
     /* POST-commit: compensating unlink of removed blobs (doc-PUT idiom,
        ENOENT-tolerant) — the DB no longer references them. */
     for (const id of removedIds) {
-      try { fs.unlinkSync(path.join(removedDest(id), id)); } catch { /* ENOENT-tolerant */ }
+      try {
+        fs.unlinkSync(path.join(removedDest(id), id));
+      } catch {
+        /* ENOENT-tolerant */
+      }
     }
 
     /* Skip report (D-89-7/OQ4): operational-classified tables ride the
@@ -2320,7 +2514,11 @@ export async function runRestore(opts = {}) {
        own keyed envelopes verbatim (throw keyed — resolve-by-design, the
        outer catch folds the failure into the run row). */
     let archivePath = opts.archivePath ?? null;
-    const src = await resolveRestoreSource(backupRun, { s3: opts.s3Config, ftp: opts.ftpConfig, smb: opts.smbConfig }, { disabledBehavior: 'skip', runId, archivePath: opts.archivePath, source: opts.source });
+    const src = await resolveRestoreSource(
+      backupRun,
+      { s3: opts.s3Config, ftp: opts.ftpConfig, smb: opts.smbConfig },
+      { disabledBehavior: 'skip', runId, archivePath: opts.archivePath, source: opts.source },
+    );
     if (src.ok) {
       archivePath = src.archivePath;
       stagedTmp = src.stagedPath;
@@ -2333,9 +2531,12 @@ export async function runRestore(opts = {}) {
       /* GD-5: explicit+not-mirrored/disabled refuses even in skip mode. */
       throw keyed('restoreSourceNotMirrored', 'restore: that backup archive has no surviving copy at the requested source');
     } else if (src.reason === 'fetchFailed') {
-      const why = src.dest === 's3' ? `restore: archive not retrievable — local missing and the S3 seam failed (${src.err.detail})`
-        : src.dest === 'ftp' ? `restore: archive not retrievable — local missing and the FTP seam failed (${src.err.detail})`
-        : `restore: archive not retrievable — local missing and the SMB seam failed (${src.err.detail})`;
+      const why =
+        src.dest === 's3'
+          ? `restore: archive not retrievable — local missing and the S3 seam failed (${src.err.detail})`
+          : src.dest === 'ftp'
+            ? `restore: archive not retrievable — local missing and the FTP seam failed (${src.err.detail})`
+            : `restore: archive not retrievable — local missing and the SMB seam failed (${src.err.detail})`;
       throw keyed('restoreArchiveMissing', why);
     }
     if (!archivePath || !fs.existsSync(archivePath)) {
@@ -2425,16 +2626,12 @@ export async function extractArchive(archivePath, destDir, manifest, opts = {}) 
        follow. */
     const parentReal = fs.realpathSync(path.dirname(target));
     if (!contained(parentReal, destReal)) {
-      throw keyed(
-        'restoreContainmentViolated',
-        `restore: extraction target for "${entry.name}" escapes ${destReal} through a symlink`,
-        { name: entry.name },
-      );
+      throw keyed('restoreContainmentViolated', `restore: extraction target for "${entry.name}" escapes ${destReal} through a symlink`, { name: entry.name });
     }
     const expected =
       gated.kind === 'manifest'
         ? null // the manifest entry itself carries no row contract
-        : tableRows.get(entry.name)?.sha256 ?? fileRows.get(entry.name)?.sha256 ?? null;
+        : (tableRows.get(entry.name)?.sha256 ?? fileRows.get(entry.name)?.sha256 ?? null);
     const stream = fs.createWriteStream(target, { flags: 'w', mode: 0o644 });
     stream.on('error', err => walkerRef.walker?.destroy(err));
     activeStream = stream;
@@ -2520,7 +2717,9 @@ export async function extractArchive(archivePath, destDir, manifest, opts = {}) 
 
    _hooks (test-only): afterSnapshot/midTx injection points. */
 export async function restoreInstanceUnit(opts = {}) {
-  const runId = (typeof opts.runId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(opts.runId) ? opts.runId : crypto.randomUUID()).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+  const runId = (typeof opts.runId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(opts.runId) ? opts.runId : crypto.randomUUID())
+    .replace(/[^A-Za-z0-9_-]/g, '_')
+    .slice(0, 64);
   const backupRun = opts.backupRun && typeof opts.backupRun === 'object' ? opts.backupRun : {};
   const operator = opts.operator && typeof opts.operator === 'object' ? opts.operator : null;
   const operatorId = operator?.id ?? (typeof opts.operatorId === 'string' ? opts.operatorId : null);
@@ -2533,7 +2732,15 @@ export async function restoreInstanceUnit(opts = {}) {
      backup run (manual + scheduled, D-89-1) refuses skipped_overlap until
      reboot. The inner paths' explicit cleanup()+release() calls stay
      harmless (release is idempotent — CAS on claimed_by = the caller). */
-  const release = async () => { if (releaseLock) { try { await releaseLock(); } catch { /* best-effort */ } } };
+  const release = async () => {
+    if (releaseLock) {
+      try {
+        await releaseLock();
+      } catch {
+        /* best-effort */
+      }
+    }
+  };
 
   const failWith = async err => {
     const code = typeof err?.code === 'string' ? err.code : null;
@@ -2559,7 +2766,14 @@ export async function restoreInstanceUnit(opts = {}) {
      lock wedges every later restore AND backup run). */
   let stagedTmp = null;
   const dropStagedTmp = () => {
-    if (stagedTmp) { try { fs.unlinkSync(stagedTmp); } catch { /* best-effort — the sweep collects leftovers */ } stagedTmp = null; }
+    if (stagedTmp) {
+      try {
+        fs.unlinkSync(stagedTmp);
+      } catch {
+        /* best-effort — the sweep collects leftovers */
+      }
+      stagedTmp = null;
+    }
   };
   let archivePath = opts.archivePath ?? null;
   /* fetching (mirrors runRestore): Plan 103-02 (R-5) — the ladder lives
@@ -2568,15 +2782,22 @@ export async function restoreInstanceUnit(opts = {}) {
      restore_lock (89-05 CR contract — a stranded lock wedges every later
      restore AND backup run). The unit keeps its own keyed envelopes
      verbatim and its dropStagedTmp contract (D-89-16). */
-  const src = await resolveRestoreSource(backupRun, { s3: opts.s3Config, ftp: opts.ftpConfig, smb: opts.smbConfig }, { disabledBehavior: 'skip', runId, archivePath: opts.archivePath, source: opts.source });
+  const src = await resolveRestoreSource(
+    backupRun,
+    { s3: opts.s3Config, ftp: opts.ftpConfig, smb: opts.smbConfig },
+    { disabledBehavior: 'skip', runId, archivePath: opts.archivePath, source: opts.source },
+  );
   if (src.ok) {
     archivePath = src.archivePath;
     stagedTmp = src.stagedPath;
   } else if (src.reason === 'fetchFailed') {
     dropStagedTmp();
-    const why = src.dest === 's3' ? `restore: archive not retrievable — local missing and the S3 seam failed (${src.err.detail})`
-      : src.dest === 'ftp' ? `restore: archive not retrievable — local missing and the FTP seam failed (${src.err.detail})`
-      : `restore: archive not retrievable — local missing and the SMB seam failed (${src.err.detail})`;
+    const why =
+      src.dest === 's3'
+        ? `restore: archive not retrievable — local missing and the S3 seam failed (${src.err.detail})`
+        : src.dest === 'ftp'
+          ? `restore: archive not retrievable — local missing and the FTP seam failed (${src.err.detail})`
+          : `restore: archive not retrievable — local missing and the SMB seam failed (${src.err.detail})`;
     return failWith(keyed('restoreArchiveMissing', why));
   } else if (src.reason === 'sourceInvalid') {
     /* Phase 104 (RSRC-02): explicit-source refusal through failWith —
@@ -2699,8 +2920,16 @@ export async function restoreInstanceUnit(opts = {}) {
     for (const r of archiveWsRows) {
       const d = docData(r);
       parsedDocs.set(r.id, d);
-      const projIds = new Set(arr(d.projects).filter(p => p && typeof p.id === 'string').map(p => p.id));
-      const taskIds = new Set(arr(d.tasks).filter(t => t && typeof t.id === 'string').map(t => t.id));
+      const projIds = new Set(
+        arr(d.projects)
+          .filter(p => p && typeof p.id === 'string')
+          .map(p => p.id),
+      );
+      const taskIds = new Set(
+        arr(d.tasks)
+          .filter(t => t && typeof t.id === 'string')
+          .map(t => t.id),
+      );
       if (typeof d.logo === 'string' && d.logo) projIds.add(d.logo);
       const unresolved = [];
       for (const t of arr(d.tasks)) {
@@ -2716,7 +2945,13 @@ export async function restoreInstanceUnit(opts = {}) {
       if (unresolved.length) {
         cleanup();
         await release();
-        return failWith(keyed('restoreRemapIncomplete', `restore: workspace ${r.id} carries ${unresolved.length} unresolved reference(s) (D-89-10): ${unresolved.slice(0, 3).join(', ')}`, { reason: 'unresolvedRefs', workspaceId: r.id }));
+        return failWith(
+          keyed(
+            'restoreRemapIncomplete',
+            `restore: workspace ${r.id} carries ${unresolved.length} unresolved reference(s) (D-89-10): ${unresolved.slice(0, 3).join(', ')}`,
+            { reason: 'unresolvedRefs', workspaceId: r.id },
+          ),
+        );
       }
     }
 
@@ -2782,7 +3017,16 @@ export async function restoreInstanceUnit(opts = {}) {
         invitesSkipped += 1;
         continue;
       }
-      keptInvites.push({ tokenHash: r.token_hash, email: r.email ?? null, role: r.role, teams: r.teams ?? null, wsId: r.workspace_id, createdBy: r.created_by, createdAt: r.created_at ?? Date.now(), expiresAt: r.expires_at ?? Date.now() + 7 * 86400000 });
+      keptInvites.push({
+        tokenHash: r.token_hash,
+        email: r.email ?? null,
+        role: r.role,
+        teams: r.teams ?? null,
+        wsId: r.workspace_id,
+        createdBy: r.created_by,
+        createdAt: r.created_at ?? Date.now(),
+        expiresAt: r.expires_at ?? Date.now() + 7 * 86400000,
+      });
     }
 
     /* instance_roles rebuild — EXCEPTED from the operational skip (D-89-8).
@@ -2828,18 +3072,28 @@ export async function restoreInstanceUnit(opts = {}) {
     const blobFor = (id, logo) => {
       const row = manifestFileByPath.get(`${logo ? 'logos' : 'files'}/${id}`);
       if (!row) return null; // doc references a blob the archive didn't carry — totality guard below refuses
-      return { src: path.join(stagingDir, row.path), stage: path.join(swapDir, 'files', String(id)), dest: path.join(logo ? dirs.logosDir : dirs.filesDir, String(id)) };
+      return {
+        src: path.join(stagingDir, row.path),
+        stage: path.join(swapDir, 'files', String(id)),
+        dest: path.join(logo ? dirs.logosDir : dirs.filesDir, String(id)),
+      };
     };
     const blobPlan = [];
     let missingBlobs = 0;
     for (const id of archiveFileIds) {
       const b = blobFor(id, false);
-      if (!b) { missingBlobs += 1; continue; }
+      if (!b) {
+        missingBlobs += 1;
+        continue;
+      }
       blobPlan.push(b);
     }
     for (const id of archiveLogoIds) {
       const b = blobFor(id, true);
-      if (!b) { missingBlobs += 1; continue; }
+      if (!b) {
+        missingBlobs += 1;
+        continue;
+      }
       blobPlan.push(b);
     }
     if (missingBlobs > 0) {
@@ -2906,13 +3160,26 @@ export async function restoreInstanceUnit(opts = {}) {
         await txScope.run('delete from memberships', []);
         await txScope.run('delete from workspaces', []);
         for (const r of archiveWsRows) {
-          await txScope.run(
-            'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-            [r.id, r.slug ?? r.id, r.name ?? r.id, r.color ?? '#1D1C1A', r.doc ?? '{}', Number.isSafeInteger(r.revision) ? r.revision : 1, r.created_at ?? Date.now(), r.updated_at ?? Date.now(), r.archived ? 1 : 0],
-          );
+          await txScope.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+            r.id,
+            r.slug ?? r.id,
+            r.name ?? r.id,
+            r.color ?? '#1D1C1A',
+            r.doc ?? '{}',
+            Number.isSafeInteger(r.revision) ? r.revision : 1,
+            r.created_at ?? Date.now(),
+            r.updated_at ?? Date.now(),
+            r.archived ? 1 : 0,
+          ]);
         }
         for (const m of keptMemberships) {
-          await txScope.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [m.wsId, m.userId, m.role, m.memberId, m.provenance]);
+          await txScope.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+            m.wsId,
+            m.userId,
+            m.role,
+            m.memberId,
+            m.provenance,
+          ]);
         }
         for (const r of keptTeamMembers) {
           await txScope.run('insert into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)', [r.wsId, r.teamId, r.memberId, r.userId]);
@@ -2922,11 +3189,26 @@ export async function restoreInstanceUnit(opts = {}) {
              token over (delete the stale row, insert under the archive's
              workspace). */
           await txScope.run('delete from invites where token_hash = ?', [iv.tokenHash]);
-          await txScope.run('insert into invites (token_hash, email, role, teams, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?,?)', [iv.tokenHash, iv.email, iv.role, iv.teams, iv.wsId, iv.createdBy, iv.createdAt, iv.expiresAt]);
+          await txScope.run('insert into invites (token_hash, email, role, teams, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?,?)', [
+            iv.tokenHash,
+            iv.email,
+            iv.role,
+            iv.teams,
+            iv.wsId,
+            iv.createdBy,
+            iv.createdAt,
+            iv.expiresAt,
+          ]);
         }
         await txScope.run('delete from instance_roles', []);
         for (const r of keptInstanceRoles) {
-          await txScope.run('insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?,?,?,?,?)', [r.id, r.userId, r.role, r.grantedBy, r.grantedAt]);
+          await txScope.run('insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?,?,?,?,?)', [
+            r.id,
+            r.userId,
+            r.role,
+            r.grantedBy,
+            r.grantedAt,
+          ]);
         }
 
         if (typeof hooks.midTx === 'function') await hooks.midTx(); // test-only injection point
@@ -2974,7 +3256,11 @@ export async function restoreInstanceUnit(opts = {}) {
        the D-89-25 GLOBAL session revocation (every session, including the
        initiator's — the re-login wall IS the notification, D-89-28). */
     for (const id of removedIds) {
-      try { fs.unlinkSync(path.join(removedDest(id), id)); } catch { /* ENOENT-tolerant */ }
+      try {
+        fs.unlinkSync(path.join(removedDest(id), id));
+      } catch {
+        /* ENOENT-tolerant */
+      }
     }
     await dbRun('delete from sessions', []);
 

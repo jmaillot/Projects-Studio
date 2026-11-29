@@ -69,7 +69,10 @@ function splitLiterals(sql) {
     let end = at + 1;
     while (end < rest.length) {
       if (rest[end] === "'") {
-        if (rest[end + 1] === "'") { end += 2; continue; } // escaped ''
+        if (rest[end + 1] === "'") {
+          end += 2;
+          continue;
+        } // escaped ''
         break;
       }
       end += 1;
@@ -132,10 +135,7 @@ export function toPgSql(sql) {
     // collation form (uniqueSlug/wsBySlug/instance-admin stamp/pending invites).
     // Must run before the bare-nocase rule, and the ? → $n pass below runs
     // after so lower(?) keeps its parameter.
-    out = out.replace(
-      /([A-Za-z_][\w.]*)\s*=\s*\?\s+collate\s+nocase/gi,
-      (_m, col) => `lower(${col}) = lower(?)`,
-    );
+    out = out.replace(/([A-Za-z_][\w.]*)\s*=\s*\?\s+collate\s+nocase/gi, (_m, col) => `lower(${col}) = lower(?)`);
     // remaining col collate nocase → lower(col) (order by / bare references)
     out = out.replace(/([A-Za-z_][\w.]*)\s+collate\s+nocase/gi, (_m, col) => `lower(${col})`);
 
@@ -152,7 +152,12 @@ export function toPgSql(sql) {
   } else if (pgConflict) {
     // Parse the column list from the (rewritten) insert to build the update set.
     const m = result.match(/\binsert\s+into\s+[A-Za-z_][\w]*\s*\(([^)]*)\)/i);
-    const cols = m ? m[1].split(',').map(c => c.trim().replace(/^"|"$/g, '')).filter(Boolean) : [];
+    const cols = m
+      ? m[1]
+          .split(',')
+          .map(c => c.trim().replace(/^"|"$/g, ''))
+          .filter(Boolean)
+      : [];
     const target = PG_CONFLICT_TARGETS[pgConflict.table];
     const sets = cols.map(c => `${c} = excluded.${c}`).join(', ');
     result = result.replace(/\s*;\s*$/, '');
@@ -601,7 +606,11 @@ export function pgSchemaVariant(schema = SQLITE_SCHEMA) {
    prepare is single-statement; pg rewrites through run()). ---------------- */
 export async function runSchema(schemaSql) {
   const sql = backendKind === 'pg' ? pgSchemaVariant(schemaSql) : schemaSql;
-  for (const stmt of sql.split(/;\s*\n/).map(s => s.trim()).filter(Boolean)) await run(stmt);
+  for (const stmt of sql
+    .split(/;\s*\n/)
+    .map(s => s.trim())
+    .filter(Boolean))
+    await run(stmt);
 }
 
 /* ---- SQLite backend ---------------------------------------------------- */
@@ -646,7 +655,10 @@ function sqliteTx(fn) {
       throw err;
     }
   });
-  sqliteTxTail = run.then(() => {}, () => {}); // settled, never poisoned
+  sqliteTxTail = run.then(
+    () => {},
+    () => {},
+  ); // settled, never poisoned
   return run;
 }
 
@@ -677,7 +689,11 @@ async function pgTx(fn) {
 function sqliteTxScope(fn) {
   const scope = {
     get: (sql, params) => sqliteRows(sqlite.prepare(sql).get(...params)),
-    all: (sql, params) => sqlite.prepare(sql).all(...params).map(sqliteRows),
+    all: (sql, params) =>
+      sqlite
+        .prepare(sql)
+        .all(...params)
+        .map(sqliteRows),
     run: (sql, params) => sqliteRun(sql, params),
   };
   return fn(scope);
@@ -688,7 +704,12 @@ export async function get(sql, params = []) {
   return backendKind === 'pg' ? pgGet(sql, params) : sqliteRows(sqlite.prepare(sql).get(...params));
 }
 export async function all(sql, params = []) {
-  return backendKind === 'pg' ? pgAll(sql, params) : sqlite.prepare(sql).all(...params).map(sqliteRows);
+  return backendKind === 'pg'
+    ? pgAll(sql, params)
+    : sqlite
+        .prepare(sql)
+        .all(...params)
+        .map(sqliteRows);
 }
 export async function run(sql, params = []) {
   return backendKind === 'pg' ? pgRun(sql, params) : sqliteRun(sql, params);
@@ -724,9 +745,7 @@ const stripTags = s => String(s ?? '').replace(/<[^>]+>/g, ' ');
    depth-first — by a local import-free walk (db-adapter mirrors the
    subtree.js comparator rule; byte-parity is pinned by the FTS suites). */
 function orderedSubtaskTitles(t, fold) {
-  const list = (Array.isArray(t?.subtasks) ? t.subtasks : []).filter(
-    s => s && typeof s === 'object' && typeof s.title === 'string' && s.title,
-  );
+  const list = (Array.isArray(t?.subtasks) ? t.subtasks : []).filter(s => s && typeof s === 'object' && typeof s.title === 'string' && s.title);
   const out = [];
   const walk = parentId => {
     const kids = [];
@@ -734,7 +753,7 @@ function orderedSubtaskTitles(t, fold) {
       const s = list[i];
       if ((s.parentId ?? null) === parentId) kids.push({ s, i });
     }
-    kids.sort((a, b) => (a.s.position - b.s.position) || (a.i - b.i));
+    kids.sort((a, b) => a.s.position - b.s.position || a.i - b.i);
     for (const { s } of kids) {
       out.push(fold ? foldForSearch(s.title).text : s.title);
       walk(s.id);
@@ -798,17 +817,9 @@ export async function ensureSearchIndex() {
 export async function syncTaskFts(scope, wsId, storedDoc, next) {
   if (!backendKind) return;
   const pg = backendKind === 'pg';
-  const stored = new Map(
-    (Array.isArray(storedDoc?.data?.tasks) ? storedDoc.data.tasks : [])
-      .map(t => [t?.id, t])
-      .filter(([id]) => id),
-  );
-  const upcoming = new Map(
-    (Array.isArray(next?.data?.tasks) ? next.data.tasks : [])
-      .map(t => [t?.id, t])
-      .filter(([id]) => id),
-  );
-  const remove = (id) =>
+  const stored = new Map((Array.isArray(storedDoc?.data?.tasks) ? storedDoc.data.tasks : []).map(t => [t?.id, t]).filter(([id]) => id));
+  const upcoming = new Map((Array.isArray(next?.data?.tasks) ? next.data.tasks : []).map(t => [t?.id, t]).filter(([id]) => id));
+  const remove = id =>
     pg
       ? scope.run('delete from task_search_projection where workspace_id = ? and task_id = ?', [wsId, id])
       : scope.run('delete from task_fts where ws_id = ? and task_id = ?', [wsId, id]);
@@ -855,10 +866,10 @@ export async function syncTaskFts(scope, wsId, storedDoc, next) {
   const counted = pg
     ? await scope.get('select count(*) as n from task_search_projection where workspace_id = ?', [wsId])
     : await scope.get('select count(*) as n from task_fts where ws_id = ?', [wsId]);
-  await scope.run(
-    'insert into fts_meta (workspace_id, task_count) values (?, ?) on conflict(workspace_id) do update set task_count = excluded.task_count',
-    [wsId, counted.n],
-  );
+  await scope.run('insert into fts_meta (workspace_id, task_count) values (?, ?) on conflict(workspace_id) do update set task_count = excluded.task_count', [
+    wsId,
+    counted.n,
+  ]);
 }
 
 /* Terms arrive ALREADY SANITIZED (searchTerms output — [a-z0-9]+ tokens);
@@ -879,11 +890,7 @@ export async function searchTasks(wsId, terms, limit = 30) {
     );
   }
   const match = terms.map(t => `${t}*`).join(' ');
-  return all('select task_id, project_id from task_fts where task_fts match ? and ws_id = ? order by rank, task_id limit ?', [
-    match,
-    wsId,
-    limit,
-  ]);
+  return all('select task_id, project_id from task_fts where task_fts match ? and ws_id = ? order by rank, task_id limit ?', [match, wsId, limit]);
 }
 
 /* D-08 boot sweep: cheap staleness check (marker row + live count vs
@@ -917,10 +924,10 @@ export async function ftsSweep(wsId, doc) {
         [wsId, t.id, String(t.project ?? ''), `${foldedTitle} ${foldedBody}`, `${foldedTitle} ${foldedBody}`],
       );
     }
-    await run(
-      'insert into fts_meta (workspace_id, task_count) values (?, ?) on conflict(workspace_id) do update set task_count = excluded.task_count',
-      [wsId, tasks.length],
-    );
+    await run('insert into fts_meta (workspace_id, task_count) values (?, ?) on conflict(workspace_id) do update set task_count = excluded.task_count', [
+      wsId,
+      tasks.length,
+    ]);
     return tasks.length;
   }
   await run('begin immediate');
@@ -935,10 +942,10 @@ export async function ftsSweep(wsId, doc) {
         foldForSearch(stripTags(t.desc)).text + foldedSubtaskSuffix(t), // 65-05: same suffix as syncTaskFts insert — sweep parity
       ]);
     }
-    await run(
-      'insert into fts_meta (workspace_id, task_count) values (?, ?) on conflict(workspace_id) do update set task_count = excluded.task_count',
-      [wsId, tasks.length],
-    );
+    await run('insert into fts_meta (workspace_id, task_count) values (?, ?) on conflict(workspace_id) do update set task_count = excluded.task_count', [
+      wsId,
+      tasks.length,
+    ]);
     await run('commit');
     return tasks.length;
   } catch (err) {
@@ -946,7 +953,6 @@ export async function ftsSweep(wsId, doc) {
     throw err;
   }
 }
-
 
 /* ---- capability gate (D-09): pragma / wal_checkpoint / vacuum into are
    SQLite-only. On pg they no-op with one info line — never ported. ------ */
@@ -961,11 +967,7 @@ export async function sqliteOnly(fn, label, kind) {
 
 /* ---- connectDb — backend selection + fail-closed boot probe (D-04) ---- */
 function sqlitePath(opts = {}) {
-  return (
-    opts.dbPath ||
-    process.env.DB_PATH ||
-    path.join(process.env.DATA_DIR || path.join(process.cwd(), 'data'), 'projects.db')
-  );
+  return opts.dbPath || process.env.DB_PATH || path.join(process.env.DATA_DIR || path.join(process.cwd(), 'data'), 'projects.db');
 }
 
 export async function connectDb(opts = {}) {

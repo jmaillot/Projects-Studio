@@ -105,18 +105,29 @@ function dataDirs() {
    refused, fail-closed (threat T-86-02 / V5 input validation). ---- */
 const DATA_TABLES = ['workspaces', 'memberships', 'team_members', 'invites'];
 const OPERATIONAL_TABLES = [
-  'users', 'totp_factors', 'oidc_identities', 'sessions', 'login_challenges',
-  'recovery_codes', 'security_log', 'audit_log', 'reminders_sent',
-  'user_notif_prefs', 'push_subscriptions', 'saved_views', 'api_keys',
-  'webhook_hooks', 'webhook_deliveries', 'email_outbox', 'group_mappings',
+  'users',
+  'totp_factors',
+  'oidc_identities',
+  'sessions',
+  'login_challenges',
+  'recovery_codes',
+  'security_log',
+  'audit_log',
+  'reminders_sent',
+  'user_notif_prefs',
+  'push_subscriptions',
+  'saved_views',
+  'api_keys',
+  'webhook_hooks',
+  'webhook_deliveries',
+  'email_outbox',
+  'group_mappings',
   'instance_roles',
 ];
-export const TABLES = Object.freeze(
-  [
-    ...DATA_TABLES.map(name => ({ name, classification: 'data' })),
-    ...OPERATIONAL_TABLES.map(name => ({ name, classification: 'operational' })),
-  ],
-);
+export const TABLES = Object.freeze([
+  ...DATA_TABLES.map(name => ({ name, classification: 'data' })),
+  ...OPERATIONAL_TABLES.map(name => ({ name, classification: 'operational' })),
+]);
 
 /* Keyset columns per table (paginated reads — NEVER whole-table all()).
    `id` where the schema carries one; otherwise the natural/composite
@@ -159,7 +170,10 @@ export function getRunState() {
 }
 
 export function claimRun(scope) {
-  if (currentRun && (currentRun.stage === 'collecting' || currentRun.stage === 'archiving' || currentRun.stage === 'verifying' || currentRun.stage === 'uploading')) {
+  if (
+    currentRun &&
+    (currentRun.stage === 'collecting' || currentRun.stage === 'archiving' || currentRun.stage === 'verifying' || currentRun.stage === 'uploading')
+  ) {
     return null; // D-10: one export at a time — caller refuses with backupRunInProgress
   }
   const runId = crypto.randomUUID(); // D-18
@@ -226,11 +240,27 @@ export function purgeSnapshots(maxAgeMs = 30 * 24 * 3600 * 1000, { now = Date.no
     if (!entry.endsWith('.tar.gz')) continue;
     const full = path.join(dir, entry);
     let mtime;
-    try { mtime = fs.statSync(full).mtimeMs; } catch { continue; }
+    try {
+      mtime = fs.statSync(full).mtimeMs;
+    } catch {
+      continue;
+    }
     if (mtime > cutoff) continue;
-    try { fs.rmSync(full, { force: true }); } catch { continue; }
-    try { fs.rmSync(`${full}.sha256`, { force: true }); } catch { /* best-effort */ }
-    try { dbRun('update backup_runs set status = ? where filename = ?', ['deleted', `.snapshots/${entry}`]); } catch { /* best-effort */ }
+    try {
+      fs.rmSync(full, { force: true });
+    } catch {
+      continue;
+    }
+    try {
+      fs.rmSync(`${full}.sha256`, { force: true });
+    } catch {
+      /* best-effort */
+    }
+    try {
+      dbRun('update backup_runs set status = ? where filename = ?', ['deleted', `.snapshots/${entry}`]);
+    } catch {
+      /* best-effort */
+    }
     purged += 1;
   }
   return purged;
@@ -320,7 +350,10 @@ export async function sha256AndSize(filePath) {
   const hex = await new Promise((resolve, reject) => {
     const hash = crypto.createHash('sha256');
     const read = fs.createReadStream(filePath, { highWaterMark: 64 * 1024 });
-    read.on('data', chunk => { size += chunk.length; hash.update(chunk); });
+    read.on('data', chunk => {
+      size += chunk.length;
+      hash.update(chunk);
+    });
     read.on('error', reject);
     read.on('end', () => resolve(hash.digest('hex')));
   });
@@ -337,8 +370,7 @@ export async function verifyStagedBackup(stagingDir, manifest) {
   for (const rel of checks) {
     const staged = path.join(stagingDir, rel);
     const { sha256 } = await sha256AndSize(staged);
-    const expected = manifest.tables.find(t => t.path === rel)?.sha256
-      ?? manifest.files.find(f => f.path === rel)?.sha256;
+    const expected = manifest.tables.find(t => t.path === rel)?.sha256 ?? manifest.files.find(f => f.path === rel)?.sha256;
     if (sha256 !== expected) {
       throw new Error(`backup: manifest self-verification MISMATCH for ${rel} (expected ${expected}, got ${sha256})`);
     }
@@ -368,7 +400,11 @@ async function withSnapshotReads(stagingDir, fn) {
       await client.query('commit');
       return out;
     } catch (err) {
-      try { await client.query('rollback'); } catch { /* fence teardown best-effort */ }
+      try {
+        await client.query('rollback');
+      } catch {
+        /* fence teardown best-effort */
+      }
       throw err;
     } finally {
       client.release();
@@ -403,12 +439,13 @@ async function dumpTable(name, read, stagingDir) {
   // and a later async write error becomes an unhandled 'error' event.
   try {
     for (;;) {
-      const page = cursor === null
-        ? await read(`select * from ${name} order by ${order} limit ?`, [PAGE_SIZE])
-        : await read(
-          `select * from ${name} where (${cols.join(',')}) > (${cols.map(() => '?').join(',')}) order by ${order} limit ?`,
-          [...cursor, PAGE_SIZE],
-        );
+      const page =
+        cursor === null
+          ? await read(`select * from ${name} order by ${order} limit ?`, [PAGE_SIZE])
+          : await read(`select * from ${name} where (${cols.join(',')}) > (${cols.map(() => '?').join(',')}) order by ${order} limit ?`, [
+              ...cursor,
+              PAGE_SIZE,
+            ]);
       for (const row of page) {
         const line = Buffer.from(JSON.stringify(row) + '\n');
         hash.update(line);
@@ -493,24 +530,23 @@ function collectLogo(logoFile, dirs, stagingDir, logosRootReal) {
    commit. Symlinks are never followed: escapes carry `pathEscaped`,
    in-tree symlinks carry `symlinkSkipped` (their target is already
    collected by its real path — copying would duplicate bytes). */
-const RESERVED_ROOT_ENTRIES = Object.freeze(
-  new Set(['manifest.json', ...TABLES.map(t => `${t.name}.ndjson`)]),
-);
+const RESERVED_ROOT_ENTRIES = Object.freeze(new Set(['manifest.json', ...TABLES.map(t => `${t.name}.ndjson`)]));
 
 function collectInstanceFiles(dirs, stagingDir, files) {
   const rootReal = fs.realpathSync(dirs.dataDir);
   /* tmp/, backups/ and the staging dir (.backup-staging, inside backups when
      BACKUPS_DIR is overridden) are machinery, never user data (D-01). */
   const skip = new Set(['tmp', 'backups', backupStagingSkipName]);
-  const record = (rel, real, flags) => files.push({
-    id: rel,
-    name: path.basename(rel),
-    ext: path.extname(rel).slice(1) || null,
-    project: null,
-    task: null,
-    path: rel,
-    ...flags,
-  });
+  const record = (rel, real, flags) =>
+    files.push({
+      id: rel,
+      name: path.basename(rel),
+      ext: path.extname(rel).slice(1) || null,
+      project: null,
+      task: null,
+      path: rel,
+      ...flags,
+    });
   const walk = dir => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
@@ -595,12 +631,18 @@ export async function scopeLabel(scope) {
     if (scope?.kind === 'project' && scope.id) {
       for (const ws of await dbAll('select doc from workspaces')) {
         let doc;
-        try { doc = JSON.parse(ws.doc)?.data ?? {}; } catch { continue; }
+        try {
+          doc = JSON.parse(ws.doc)?.data ?? {};
+        } catch {
+          continue;
+        }
         const p = (Array.isArray(doc.projects) ? doc.projects : []).find(x => x?.id === scope.id);
         if (p) return p.name || '';
       }
     }
-  } catch { /* filename nicety only */ }
+  } catch {
+    /* filename nicety only */
+  }
   return '';
 }
 
@@ -620,7 +662,7 @@ function archiveName(scope, now, meta = {}) {
      shape (fail-safe filename nicety — archives are never renamed). */
   const taskSlug = slugify(meta.taskName);
   if (meta.taskId && taskSlug) {
-    const parts = [taskSlug, slugify(meta.label) || (meta.instance || instanceSlug())];
+    const parts = [taskSlug, slugify(meta.label) || meta.instance || instanceSlug()];
     /* D-01: the GFS marker rides task runs only — manual generic runs omit
        it entirely. */
     if (meta.gfsBucket) parts.push(meta.gfsBucket);
@@ -646,7 +688,7 @@ export function runLabel({ instance, scope, label = '', gfsBucket = null, create
      slug; unresolvable name degrades to the Phase-92 shape. */
   const taskSlug = slugify(taskName);
   if (taskId && taskSlug) {
-    const parts = [taskSlug, slugify(label) || (instance || instanceSlug())];
+    const parts = [taskSlug, slugify(label) || instance || instanceSlug()];
     if (gfsBucket) parts.push(gfsBucket);
     parts.push(stamp);
     return parts.join('-');
@@ -660,7 +702,11 @@ export function runLabel({ instance, scope, label = '', gfsBucket = null, create
 }
 
 function rmStaging(stagingDir) {
-  try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch { /* D-15 best-effort */ }
+  try {
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+  } catch {
+    /* D-15 best-effort */
+  }
 }
 
 /* ---- Persisted-run writer seam (Phase 87, 87-02, BKBCK-04 / 86-D-11).
@@ -697,7 +743,9 @@ async function emitRunEvent(event) {
   if (!backupRunWriter) return;
   try {
     await backupRunWriter(event);
-  } catch { /* history-write trouble never fails a run (see contract above) */ }
+  } catch {
+    /* history-write trouble never fails a run (see contract above) */
+  }
 }
 
 /* ---- GFS marker seam (Phase 92, BKNAME-01/D-02): server.js installs ONE
@@ -771,7 +819,11 @@ export async function runExport(scope, meta = {}) {
       if (scope.kind === 'project' || scope.kind === 'workspace') {
         for (const ws of await read('select * from workspaces', [])) {
           let doc;
-          try { doc = JSON.parse(ws.doc)?.data ?? {}; } catch { continue; }
+          try {
+            doc = JSON.parse(ws.doc)?.data ?? {};
+          } catch {
+            continue;
+          }
           if (scope.kind === 'workspace' && ws.id !== scope.id) continue;
           if (scope.kind === 'project' && !(doc.files ?? []).some(f => f?.project === scope.id)) continue;
           for (const record of doc.files ?? []) {
@@ -878,7 +930,9 @@ export async function runExport(scope, meta = {}) {
        join (badges, restore resolution, download) resolves unchanged. */
     const publishDir = runMeta.localOnly ? path.join(dirs.backupsDir, '.snapshots') : dirs.backupsDir;
     if (runMeta.localOnly) fs.mkdirSync(publishDir, { recursive: true });
-    const baseName = runMeta.localOnly ? `.snapshots/${archiveName(scope, runMeta.now ?? Date.now(), runMeta)}` : archiveName(scope, runMeta.now ?? Date.now(), runMeta);
+    const baseName = runMeta.localOnly
+      ? `.snapshots/${archiveName(scope, runMeta.now ?? Date.now(), runMeta)}`
+      : archiveName(scope, runMeta.now ?? Date.now(), runMeta);
     let filename = baseName;
     let uniquifier = 1;
     while (fs.existsSync(path.join(dirs.backupsDir, filename)) && uniquifier < 100) {
@@ -961,7 +1015,9 @@ export async function runExport(scope, meta = {}) {
             /* Keep-alive is client-owned (NOOP timer) — no pipeline-level
                NOOP here (98-RESEARCH Pitfall 3). Quit is best-effort: the
                upload outcome rides the SIZE + sidecar results. */
-            await ftp.quit().catch(() => { /* best-effort */ });
+            await ftp.quit().catch(() => {
+              /* best-effort */
+            });
           }
           /* D-89-15 mirror / 96-02 one-site rule: ftp_uploaded is the run's
              honest FTP badge source. Marked ONLY here — after STOR, the
@@ -1011,7 +1067,9 @@ export async function runExport(scope, meta = {}) {
             /* Best-effort session teardown (TREE_DISCONNECT → LOGOFF —
                the ftp quit analog): the upload outcome rides the write
                results. */
-            await smb.close().catch(() => { /* best-effort */ });
+            await smb.close().catch(() => {
+              /* best-effort */
+            });
           }
           /* 96-02 one-site rule mirror: smb_uploaded is the run's honest
              SMB badge source. Marked ONLY here — after the archive AND
@@ -1020,21 +1078,28 @@ export async function runExport(scope, meta = {}) {
              Exactly ONE write site for this flag in this file. */
           await dbRun('update backup_runs set smb_uploaded = 1 where id = ?', [runId]);
         } else {
-        await uploadArchive(provided.config, destination, key, sha256, (partsDone, partsTotal) => {
-          currentRun = { ...currentRun, partsDone, partsTotal };
-          emitRunEvent({ kind: 'progress', runId, stage: 'uploading', partsDone, partsTotal }); // writer errors swallowed by the seam
-        }, { isCancelled: () => currentRun.cancelled }); // MIN-04: shutdown mid-upload lands at the next part boundary → abort multipart → upload_failed
-        /* D-88-8 verification: stream the object BACK and compare against
+          await uploadArchive(
+            provided.config,
+            destination,
+            key,
+            sha256,
+            (partsDone, partsTotal) => {
+              currentRun = { ...currentRun, partsDone, partsTotal };
+              emitRunEvent({ kind: 'progress', runId, stage: 'uploading', partsDone, partsTotal }); // writer errors swallowed by the seam
+            },
+            { isCancelled: () => currentRun.cancelled },
+          ); // MIN-04: shutdown mid-upload lands at the next part boundary → abort multipart → upload_failed
+          /* D-88-8 verification: stream the object BACK and compare against
            the stored whole-archive sha256 — the ETag is never trusted
            (Pitfall 4). The sidecar must exist AND carry the same hash. */
-        const back = await downloadToStaged(provided.config, key, sha256, dirs.tmpDir);
-        fs.rmSync(back.tmpPath, { force: true });
-        const sideRes = await getObject(provided.config, `${key}.sha256`);
-        const sideText = (await sideRes.body()).toString('utf8');
-        if (sideText.split(/\s+/)[0] !== sha256) {
-          throw new Error(`s3 upload: sidecar sha256 mismatch for ${key}`);
-        }
-        /* D-89-15 (89-03): per-run upload truth — the restore list's honest
+          const back = await downloadToStaged(provided.config, key, sha256, dirs.tmpDir);
+          fs.rmSync(back.tmpPath, { force: true });
+          const sideRes = await getObject(provided.config, `${key}.sha256`);
+          const sideText = (await sideRes.body()).toString('utf8');
+          if (sideText.split(/\s+/)[0] !== sha256) {
+            throw new Error(`s3 upload: sidecar sha256 mismatch for ${key}`);
+          }
+          /* D-89-15 (89-03): per-run upload truth — the restore list's honest
            S3 badge source (Pitfall 6: a column, never a heuristic). Marked
            ONLY here, after the D-88-8 stream-back verify AND the sidecar
            comparison both passed; never in a catch path — upload_failed and
@@ -1043,7 +1108,7 @@ export async function runExport(scope, meta = {}) {
            manual + task runs both flow through this one site. A mark
            failure routes into upload_failed (below) — the run never lies
            about a state it failed to record. */
-        await dbRun('update backup_runs set uploaded = 1 where id = ?', [runId]);
+          await dbRun('update backup_runs set uploaded = 1 where id = ?', [runId]);
         } // else — s3 arm (byte-preserved)
       } catch (err) {
         failedUploads.push({ name: destName, err });
@@ -1056,13 +1121,18 @@ export async function runExport(scope, meta = {}) {
       /* OQ-3 composition: ≥2 destinations failing names them all — but in
          96 only S3 can upload, so this branch is UNREACHABLE by design and
          the single-destination path keeps the RAW sliced message (D-06). */
-      const errorText = failedUploads.length >= 2
-        ? `upload failed: ${failedUploads.map(f => f.name).join(', ')} — first error: ${msg}`
-        : msg;
+      const errorText = failedUploads.length >= 2 ? `upload failed: ${failedUploads.map(f => f.name).join(', ')} — first error: ${msg}` : msg;
       currentRun = { ...currentRun, stage: 'upload_failed', error: errorText, finishedAt: Date.now() };
       await emitRunEvent({
-        kind: 'upload_failed', runId, ...runMeta, filename, sha256, sizeBytes: size,
-        error: errorText, startedAt: startedAtMs, finishedAt: currentRun.finishedAt,
+        kind: 'upload_failed',
+        runId,
+        ...runMeta,
+        filename,
+        sha256,
+        sizeBytes: size,
+        error: errorText,
+        startedAt: startedAtMs,
+        finishedAt: currentRun.finishedAt,
         durationMs: currentRun.finishedAt - startedAtMs,
       });
       return { ok: false, runId, code: 'uploadFailed', filename, sha256, sizeBytes: size, error: errorText };
@@ -1085,17 +1155,28 @@ export async function runExport(scope, meta = {}) {
 
     completeRun(filename, sha256);
     await emitRunEvent({
-      kind: 'complete', runId, ...runMeta, filename, sha256, sizeBytes: size,
-      startedAt: startedAtMs, finishedAt: currentRun.finishedAt, durationMs: currentRun.finishedAt - startedAtMs,
+      kind: 'complete',
+      runId,
+      ...runMeta,
+      filename,
+      sha256,
+      sizeBytes: size,
+      startedAt: startedAtMs,
+      finishedAt: currentRun.finishedAt,
+      durationMs: currentRun.finishedAt - startedAtMs,
     });
     return { ok: true, runId, filename, sha256 };
   } catch (err) {
     rmStaging(stagingDir); // D-15: failed runs leave NOTHING behind
     failRun(err);
     await emitRunEvent({
-      kind: 'fail', runId, ...runMeta,
+      kind: 'fail',
+      runId,
+      ...runMeta,
       error: String(err?.message || err).slice(0, 300),
-      startedAt: startedAtMs, finishedAt: currentRun.finishedAt, durationMs: currentRun.finishedAt - startedAtMs,
+      startedAt: startedAtMs,
+      finishedAt: currentRun.finishedAt,
+      durationMs: currentRun.finishedAt - startedAtMs,
     });
     return { ok: false, runId, error: String(err?.message || err) };
   }

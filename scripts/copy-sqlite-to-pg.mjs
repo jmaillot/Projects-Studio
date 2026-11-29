@@ -116,7 +116,10 @@ const pool = new Pool({ connectionString: dbUrl, max: 2 });
 
 /* Apply the variant to the (empty) target — same statement split as the
    adapter's runSchema(). */
-for (const stmt of pgSchemaVariant().split(/;\s*\n/).map(s => s.trim()).filter(Boolean)) {
+for (const stmt of pgSchemaVariant()
+  .split(/;\s*\n/)
+  .map(s => s.trim())
+  .filter(Boolean)) {
   await pool.query(stmt);
 }
 
@@ -144,9 +147,7 @@ try {
      memberships.team/scope) that the pg variant does not create — copy the
      INTERSECTION of source and target columns so the insert always matches
      the target table. */
-  const { rows: pgColRows } = await pool.query(
-    `select table_name, column_name from information_schema.columns where table_schema = current_schema()`,
-  );
+  const { rows: pgColRows } = await pool.query(`select table_name, column_name from information_schema.columns where table_schema = current_schema()`);
   const pgCols = new Map();
   for (const { table_name, column_name } of pgColRows) {
     if (!pgCols.has(table_name)) pgCols.set(table_name, new Set());
@@ -163,7 +164,10 @@ try {
     const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
     const insert = `insert into ${table} (${cols.join(', ')}) values (${placeholders})`;
     for (const row of rows) {
-      await client.query(insert, cols.map(name => mapValue(table, name, row[name])));
+      await client.query(
+        insert,
+        cols.map(name => mapValue(table, name, row[name])),
+      );
     }
     counts[table] = rows.length;
   }

@@ -83,7 +83,12 @@ export const INVITE_DOMAINS = parseDomainList(process.env.ALLOW_INVITE_DOMAINS, 
    null = admitted, object = keyed generic refusal (D-04 — no policy reveal).
    The caller picks the door's list (DP-1 passes SIGNUP_DOMAINS, never the
    invite list — one door, one rule). An unparseable email refuses, never throws. */
-export function emailDomainRefusal(email, domains, code = 'signupDomainNotAllowed', message = 'This email is outside the domains allowed to create an account') {
+export function emailDomainRefusal(
+  email,
+  domains,
+  code = 'signupDomainNotAllowed',
+  message = 'This email is outside the domains allowed to create an account',
+) {
   if (!domains) return null; // door off — fail-open (unset)
   if (isWildcardList(domains)) return null; // explicit '*' — allow-all
   const domain = emailFromEmail(email);

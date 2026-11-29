@@ -182,11 +182,11 @@ export function parsePasvPort(line) {
    Message is scrubbed (PASS/USER never appear) and sliced (300 chars). */
 export function ftpErrorFrom(code, text, context = '') {
   const CLASSES = {
-    530: 'ftpAuthFailed',      // login incorrect
-    550: 'ftpPathNotFound',    // file/dir unavailable
-    552: 'ftpQuotaExceeded',   // exceeded storage allocation
+    530: 'ftpAuthFailed', // login incorrect
+    550: 'ftpPathNotFound', // file/dir unavailable
+    552: 'ftpQuotaExceeded', // exceeded storage allocation
     426: 'ftpTransferAborted', // connection closed; transfer aborted
-    421: 'ftpUnreachable',     // service not available / idle timeout
+    421: 'ftpUnreachable', // service not available / idle timeout
   };
   const scrubbed = scrubTranscript(text);
   const raw = `ftp ${code}: ${scrubbed}${context ? ` ${context}` : ''}`.trim();
@@ -217,13 +217,13 @@ function attachControl(socket, config, opts) {
     buf: '',
     replyState: createReplyState(),
     pending: null,
-    transferDepth: 0,   // data transfer in flight (NOOP gate)
-    noopSwallowed: 0,   // stray 2xx counter (OQ-2 debug surface)
+    transferDepth: 0, // data transfer in flight (NOOP gate)
+    noopSwallowed: 0, // stray 2xx counter (OQ-2 debug surface)
     dataSocks: new Set(),
     closed: false,
     fatal: null,
     session: undefined, // TLS session captured once (P8)
-    noopTimer: null,    // D-03 keep-alive (armed post-connect)
+    noopTimer: null, // D-03 keep-alive (armed post-connect)
   };
   bindControl(ctl, socket);
   return ctl;
@@ -235,7 +235,7 @@ function attachControl(socket, config, opts) {
    dynamically so the swap is a rebind, not a rewrite. */
 function bindControl(ctl, sock) {
   ctl.socket = sock;
-  sock.on('data', (chunk) => {
+  sock.on('data', chunk => {
     ctl.buf += chunk.toString('utf8');
     drainReplies(ctl);
   });
@@ -248,7 +248,7 @@ function bindControl(ctl, sock) {
     err.code = p?.line?.startsWith('RETR ') ? 'ftpTransferAborted' : 'ftpUnreachable';
     failPending(ctl, p, err);
   });
-  sock.on('error', (err) => {
+  sock.on('error', err => {
     ctl.fatal = ctl.fatal || keyedError(421, `control channel error: ${sliceError(err)}`);
     const p = ctl.pending;
     destroyDataSocks(ctl);
@@ -260,10 +260,7 @@ function bindControl(ctl, sock) {
     if (ctl.noopTimer) clearInterval(ctl.noopTimer);
     const wasTransfer = ctl.transferDepth > 0;
     destroyDataSocks(ctl);
-    const err = keyedError(
-      wasTransfer ? 426 : 421,
-      'control channel closed by the server',
-    );
+    const err = keyedError(wasTransfer ? 426 : 421, 'control channel closed by the server');
     err.code = wasTransfer ? 'ftpTransferAborted' : 'ftpUnreachable'; // P5
     failPending(ctl, ctl.pending, err);
   });
@@ -271,7 +268,11 @@ function bindControl(ctl, sock) {
 
 function destroyDataSocks(ctl) {
   for (const s of ctl.dataSocks) {
-    try { s.destroy(); } catch { /* already gone */ }
+    try {
+      s.destroy();
+    } catch {
+      /* already gone */
+    }
   }
   ctl.dataSocks.clear();
 }
@@ -279,7 +280,11 @@ function destroyDataSocks(ctl) {
 function failPending(ctl, p, err) {
   if (!p) return;
   if (ctl.pending === p) ctl.pending = null;
-  try { reject(p, err); } catch { /* already settled */ }
+  try {
+    reject(p, err);
+  } catch {
+    /* already settled */
+  }
 }
 
 function reject(p, err) {
@@ -386,7 +391,7 @@ function dialData(ctl, dialHost, port) {
     return new Promise((resolve, reject) => {
       const sock = net.connect(port, dialHost);
       sock.once('connect', () => resolve(sock));
-      sock.once('error', (err) => {
+      sock.once('error', err => {
         const e = keyedError(421, `data channel connect failed: ${sliceError(err)}`);
         e.code = 'ftpPassiveFailed';
         reject(e);
@@ -397,13 +402,13 @@ function dialData(ctl, dialHost, port) {
     const sock = tls.connect({
       host: dialHost,
       port,
-      session: ctl.session,          // P8: session reuse on EVERY data connect
-      servername: dialHost,          // honest SNI even under pasvHost override
+      session: ctl.session, // P8: session reuse on EVERY data connect
+      servername: dialHost, // honest SNI even under pasvHost override
       rejectUnauthorized: !cfg.insecure,
       minVersion: 'TLSv1.2',
     });
     sock.once('secureConnect', () => resolve(sock));
-    sock.once('error', (err) => reject(dataTlsFailed(err)));
+    sock.once('error', err => reject(dataTlsFailed(err)));
   });
 }
 
@@ -437,7 +442,9 @@ async function openDataChannel(ctl) {
       const port = parseEpsvPort(`229 ${res.lines.join(' ')}`);
       if (port !== null) return connectData(ctl, port);
     }
-  } catch { /* EPSV unsupported/failed — PASV fallback below */ }
+  } catch {
+    /* EPSV unsupported/failed — PASV fallback below */
+  }
   let pasvRes = null;
   try {
     pasvRes = await sendCommand(ctl, 'PASV', { context: 'passive' });
@@ -465,7 +472,13 @@ async function storOnce(ctl, targetPath, stream) {
     context: targetPath,
   });
   /* If the control channel rejects first (426), kill the pipe. */
-  finalP.catch(() => { try { dataSock.destroy(); } catch { /* gone */ } });
+  finalP.catch(() => {
+    try {
+      dataSock.destroy();
+    } catch {
+      /* gone */
+    }
+  });
   try {
     await pipeline(stream, dataSock);
   } catch {
@@ -475,7 +488,11 @@ async function storOnce(ctl, targetPath, stream) {
     const res = await finalP;
     return res;
   } catch (e) {
-    try { dataSock.destroy(); } catch { /* gone */ }
+    try {
+      dataSock.destroy();
+    } catch {
+      /* gone */
+    }
     throw e;
   } finally {
     ctl.transferDepth--;
@@ -496,7 +513,13 @@ async function retrTo(ctl, sourcePath, hashTap, out) {
   const dataSock = await openDataChannel(ctl);
   ctl.transferDepth++;
   const finalP = sendCommand(ctl, `RETR ${sourcePath}`, { expect: [226], context: sourcePath });
-  finalP.catch(() => { try { dataSock.destroy(); } catch { /* gone */ } });
+  finalP.catch(() => {
+    try {
+      dataSock.destroy();
+    } catch {
+      /* gone */
+    }
+  });
   let pipeErr = null;
   try {
     await pipeline(dataSock, hashTap, out);
@@ -512,18 +535,24 @@ async function retrTo(ctl, sourcePath, hashTap, out) {
   }
   ctl.transferDepth--;
   if (finalErr) {
-    try { dataSock.destroy(); } catch { /* gone */ }
+    try {
+      dataSock.destroy();
+    } catch {
+      /* gone */
+    }
     throw finalErr;
   }
   if (pipeErr) {
     /* Stream-level verify failure — keyed ftpChecksumFailed (OQ-1). */
-    const err = new Error(
-      sliceError(new Error(`ftp download: RETR stream verify failed for ${sourcePath}: ${sliceError(pipeErr)}`)),
-    );
+    const err = new Error(sliceError(new Error(`ftp download: RETR stream verify failed for ${sourcePath}: ${sliceError(pipeErr)}`)));
     err.code = 'ftpChecksumFailed';
     err.ftpCode = null;
     err.ftpTransient = false;
-    try { dataSock.destroy(); } catch { /* gone */ }
+    try {
+      dataSock.destroy();
+    } catch {
+      /* gone */
+    }
     throw err;
   }
   return res;
@@ -545,16 +574,22 @@ export async function fetchToStaged(config, sourcePath, expectedSha256, stagingD
     await retrTo(ctl, sourcePath, hashTap, out);
   } catch (e) {
     fs.rmSync(tmpPath, { force: true });
-    try { ctl.socket.destroy(); } catch { /* gone */ }
+    try {
+      ctl.socket.destroy();
+    } catch {
+      /* gone */
+    }
     throw e;
   }
   const sha256 = hash.digest('hex');
   if (sha256 !== expectedSha256) {
     fs.rmSync(tmpPath, { force: true });
-    try { ctl.socket.destroy(); } catch { /* gone */ }
-    const err = new Error(
-      sliceError(new Error(`ftp download: sha256 mismatch for ${sourcePath}: expected ${expectedSha256}, got ${sha256}`)),
-    );
+    try {
+      ctl.socket.destroy();
+    } catch {
+      /* gone */
+    }
+    const err = new Error(sliceError(new Error(`ftp download: sha256 mismatch for ${sourcePath}: expected ${expectedSha256}, got ${sha256}`)));
     err.code = 'ftpSha256Mismatch';
     err.ftpCode = null;
     err.ftpTransient = false;
@@ -562,8 +597,14 @@ export async function fetchToStaged(config, sourcePath, expectedSha256, stagingD
   }
   try {
     await sendCommand(ctl, 'QUIT', { context: 'quit' });
-  } catch { /* best-effort */ }
-  try { ctl.socket.destroy(); } catch { /* gone */ }
+  } catch {
+    /* best-effort */
+  }
+  try {
+    ctl.socket.destroy();
+  } catch {
+    /* gone */
+  }
   return { tmpPath, sha256 };
 }
 
@@ -636,7 +677,7 @@ export async function statFtp(config, key, opts = {}) {
 }
 
 function cmdExpect(ctl, line, okCodes, context = '') {
-  return sendCommand(ctl, line, { context }).then((res) => {
+  return sendCommand(ctl, line, { context }).then(res => {
     const codes = Array.isArray(okCodes) ? okCodes : [okCodes];
     if (!codes.includes(res.code)) throw ftpErrorFrom(res.code, res.lines.join(' '), context);
     return res;
@@ -651,7 +692,7 @@ function tlsHandshakeFailed(stage, err) {
   return e;
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function establish(config, opts) {
   const secure = config.secure ?? 'explicit';
@@ -673,14 +714,18 @@ async function establish(config, opts) {
         socket.once('error', reject);
       });
     } catch (err) {
-      try { socket.destroy(); } catch { /* gone */ }
+      try {
+        socket.destroy();
+      } catch {
+        /* gone */
+      }
       throw tlsHandshakeFailed('implicit connect', err);
     }
   } else {
     socket = net.connect(port, config.host);
     await new Promise((resolve, reject) => {
       socket.once('connect', resolve);
-      socket.once('error', (err) => reject(keyedError(421, `connect failed: ${sliceError(err)}`)));
+      socket.once('error', err => reject(keyedError(421, `connect failed: ${sliceError(err)}`)));
     });
   }
   const ctl = attachControl(socket, config, opts);
@@ -710,7 +755,11 @@ async function establish(config, opts) {
         tlsSock.once('error', reject);
       });
     } catch (err) {
-      try { socket.destroy(); } catch { /* gone */ }
+      try {
+        socket.destroy();
+      } catch {
+        /* gone */
+      }
       throw tlsHandshakeFailed('upgrade', err);
     }
     /* Swap the transport: plaintext handlers off, TLS handlers on —
@@ -775,11 +824,8 @@ export function connectFtp(config, opts = {}) {
     let lastErr = null;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       try {
-        const stream = typeof source === 'string'
-          ? fs.createReadStream(source, { highWaterMark: 1024 * 1024 })
-          : Buffer.isBuffer(source)
-            ? Readable.from([source])
-            : source;
+        const stream =
+          typeof source === 'string' ? fs.createReadStream(source, { highWaterMark: 1024 * 1024 }) : Buffer.isBuffer(source) ? Readable.from([source]) : source;
         await storOnce(ctl, targetPath, stream);
         return true;
       } catch (err) {
@@ -793,7 +839,9 @@ export function connectFtp(config, opts = {}) {
   }
 
   const ftp = {
-    connect: async () => { await ctlP; },
+    connect: async () => {
+      await ctlP;
+    },
     /* UAT 2026-11-26 (owner NAS report: probe AND uploads would 553 because
        STOR never creates parent directories — the per-task prefix
        `backup-task-<id>/` and the probe prefix are not pre-provisioned on
@@ -811,18 +859,17 @@ export function connectFtp(config, opts = {}) {
         prefix = prefix ? `${prefix}/${segment}` : segment;
         await sendCommand(ctl, `MKD ${prefix}`, { context: targetPath }).catch(() => {});
       }
-      const stream = source && typeof source !== 'string' && !(source instanceof Readable) && typeof source.read !== 'function'
-        ? Readable.from(source)
-        : source;
+      const stream =
+        source && typeof source !== 'string' && !(source instanceof Readable) && typeof source.read !== 'function' ? Readable.from(source) : source;
       await storWithRetry(ctl, targetPath, stream, storOpts);
       return true;
     },
-    dele: async (targetPath) => {
+    dele: async targetPath => {
       const ctl = await ensure();
       await cmdExpect(ctl, `DELE ${targetPath}`, 250, targetPath);
       return true;
     },
-    size: async (targetPath) => {
+    size: async targetPath => {
       const ctl = await ensure();
       const res = await cmdExpect(ctl, `SIZE ${targetPath}`, 213, targetPath);
       const n = Number((res.lines[0] || '').trim());
@@ -832,7 +879,7 @@ export function connectFtp(config, opts = {}) {
     /* REST is RETR-only (P6): sets the restart point for a following
        RETR. NEVER valid on the STOR path — the upload retry is a full
        restart (T10 pins zero `REST ` lines on the upload transcript). */
-    rest: async (offset) => {
+    rest: async offset => {
       const ctl = await ensure();
       await cmdExpect(ctl, `REST ${Number(offset) | 0}`, 350, `restart@${offset}`);
       return true;
@@ -848,8 +895,14 @@ export function connectFtp(config, opts = {}) {
       if (ctl.noopTimer) clearInterval(ctl.noopTimer);
       try {
         await sendCommand(ctl, 'QUIT', { context: 'quit' });
-      } catch { /* best-effort — the socket goes either way */ }
-      try { ctl.socket.destroy(); } catch { /* gone */ }
+      } catch {
+        /* best-effort — the socket goes either way */
+      }
+      try {
+        ctl.socket.destroy();
+      } catch {
+        /* gone */
+      }
     },
     end: async () => ftp.quit(),
     /* Test/debug surface (not a user API): the OQ-2 swallow counter and

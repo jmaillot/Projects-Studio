@@ -18,8 +18,8 @@ const BUILD_LOCALES = new Set([
   BASE_LOCALE,
   ...(process.env.LOCALES
     ? process.env.LOCALES.split(',')
-      .map(s => s.trim())
-      .filter(Boolean)
+        .map(s => s.trim())
+        .filter(Boolean)
     : localeCodes()),
 ]);
 

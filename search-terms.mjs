@@ -41,7 +41,5 @@ export function foldForSearch(s) {
 export function searchTerms(q) {
   const folded = foldForSearch(String(q ?? '')).text;
   if (folded.trim().length < 2) return []; // D-15
-  return folded
-    .split(/[^a-z0-9]+/)
-    .filter(t => t.length >= 2);
+  return folded.split(/[^a-z0-9]+/).filter(t => t.length >= 2);
 }

@@ -63,18 +63,33 @@ export const MCP_COLOR_VARS = {
    label ids, never free strings — this is the closed vocabulary. The original
    product catalog plus the infrastructure/migration set (2026-11-10). */
 export const MCP_LABELS = [
-  'design', 'frontend', 'backend', 'research', 'content', 'bug', 'qa', 'growth',
-  'assessment', 'preparation', 'migration', 'validation',
-  'identity', 'email', 'licensing', 'network', 'security', 'backup',
-  'documentation', 'vendor',
+  'design',
+  'frontend',
+  'backend',
+  'research',
+  'content',
+  'bug',
+  'qa',
+  'growth',
+  'assessment',
+  'preparation',
+  'migration',
+  'validation',
+  'identity',
+  'email',
+  'licensing',
+  'network',
+  'security',
+  'backup',
+  'documentation',
+  'vendor',
 ];
 /* Recurrence values exactly as the client stores them (actions.js RECUR_DAYS). */
 export const MCP_RECUR = ['Daily', 'Weekly', 'Every 2 weeks', 'Monthly'];
 const DUE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PROTOCOL_VERSION = '2025-06-18';
 
-const esc = s =>
-  String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /* ------------------------- API keys (psk_live_) ------------------------- */
 
@@ -320,10 +335,12 @@ export function createMcp(deps) {
     const members = await roster(ctx);
     const exact = members.find(m => m.id === ref);
     if (exact) return exact.id;
-    const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const hit =
-      members.find(m => m.email && m.email.toLowerCase() === String(ref).toLowerCase()) ||
-      members.find(m => fold(m.name) === fold(ref));
+    const fold = s =>
+      String(s || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    const hit = members.find(m => m.email && m.email.toLowerCase() === String(ref).toLowerCase()) || members.find(m => fold(m.name) === fold(ref));
     if (!hit) throw toolError(`Unknown member "${ref}" — use a member id, email, or exact name (see list_members)`);
     return hit.id;
   }
@@ -333,7 +350,11 @@ export function createMcp(deps) {
      user_id; project access lists on member_id — tools need both. */
   async function resolveMembership(ctx, ref) {
     const members = await roster(ctx);
-    const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const fold = s =>
+      String(s || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
     const hit =
       members.find(m => m.id === ref) ||
       members.find(m => m.email && m.email.toLowerCase() === String(ref).toLowerCase()) ||
@@ -341,7 +362,10 @@ export function createMcp(deps) {
     if (!hit) throw toolError(`Unknown member "${ref}" — use a member id, email, or exact name (see list_members)`);
     const row =
       (await db.get('select user_id, role, member_id from memberships where workspace_id = ? and member_id = ?', [ctx.ws.id, hit.id])) ||
-      (await db.get('select user_id, role, member_id from memberships where workspace_id = ? and user_id = (select id from users where email = ?)', [ctx.ws.id, (hit.email || '').toLowerCase()]));
+      (await db.get('select user_id, role, member_id from memberships where workspace_id = ? and user_id = (select id from users where email = ?)', [
+        ctx.ws.id,
+        (hit.email || '').toLowerCase(),
+      ]));
     if (!row) throw toolError(`Unknown member "${ref}" — no membership row found`);
     return { user_id: row.user_id, member_id: row.member_id || hit.id, role: row.role, email: hit.email, name: hit.name };
   }
@@ -371,9 +395,7 @@ export function createMcp(deps) {
       if (Array.isArray(next.assignees)) next.assignees = next.assignees.filter(id => !hit(id));
       if (hit(next.assignee)) next.assignee = null; // legacy scalar, if any
       if (Array.isArray(next.subtasks) && next.subtasks.some(s => Array.isArray(s?.assignees) && s.assignees.some(hit))) {
-        next.subtasks = next.subtasks.map(s =>
-          Array.isArray(s?.assignees) ? { ...s, assignees: s.assignees.filter(id => !hit(id)) } : s,
-        );
+        next.subtasks = next.subtasks.map(s => (Array.isArray(s?.assignees) ? { ...s, assignees: s.assignees.filter(id => !hit(id)) } : s));
       }
       return next;
     });
@@ -464,16 +486,17 @@ export function createMcp(deps) {
       name: 'daily-standup',
       description: 'Standup summary: what moved yesterday, what is in progress, what is blocked.',
       arguments: [{ name: 'project', description: 'Project id or key prefix (optional — all projects if omitted)', required: false }],
-      build: a => [
-        'Prepare my daily standup from Projects Studio.',
-        a.project ? `Scope: project ${a.project}.` : 'Scope: every project in the workspace.',
-        'Using the Projects Studio MCP tools:',
-        '1. whoami to confirm the workspace and project map.',
-        '2. list_tasks filtered on statuses progress and review to build "in progress" and "waiting on review".',
-        '3. list_activity to summarize what moved since the previous day.',
-        '4. list_tasks with status backlog and a non-null dependency list (get_task) to flag anything blocked.',
-        'Then output: Done since yesterday / In progress / Blocked or needs review — one bullet per task with its key, title, assignee and due date. Be factual: only what the data says.',
-      ].join('\n'),
+      build: a =>
+        [
+          'Prepare my daily standup from Projects Studio.',
+          a.project ? `Scope: project ${a.project}.` : 'Scope: every project in the workspace.',
+          'Using the Projects Studio MCP tools:',
+          '1. whoami to confirm the workspace and project map.',
+          '2. list_tasks filtered on statuses progress and review to build "in progress" and "waiting on review".',
+          '3. list_activity to summarize what moved since the previous day.',
+          '4. list_tasks with status backlog and a non-null dependency list (get_task) to flag anything blocked.',
+          'Then output: Done since yesterday / In progress / Blocked or needs review — one bullet per task with its key, title, assignee and due date. Be factual: only what the data says.',
+        ].join('\n'),
     },
     {
       name: 'triage-backlog',
@@ -483,7 +506,7 @@ export function createMcp(deps) {
         { name: 'limit', description: 'How many backlog tasks to examine (default 50)', required: false },
       ],
       build: a => {
-        if (!a.project) throw new Error("Missing required argument: project");
+        if (!a.project) throw new Error('Missing required argument: project');
         return [
           `Triage the Backlog of project ${a.project} in Projects Studio.`,
           'Using the Projects Studio MCP tools:',
@@ -502,7 +525,7 @@ export function createMcp(deps) {
         { name: 'summary', description: 'Short summary of what was done', required: false },
       ],
       build: a => {
-        if (!a.task) throw new Error("Missing required argument: task");
+        if (!a.task) throw new Error('Missing required argument: task');
         return [
           `Prepare the review handoff for task ${a.task}.`,
           'Using the Projects Studio MCP tools:',
@@ -548,7 +571,8 @@ export function createMcp(deps) {
       },
     },
     whoami: {
-      description: 'Identify the API key: workspace, your role, scope, expiry, and a compact project map (id + key prefix + name) usable as a stable project reference.',
+      description:
+        'Identify the API key: workspace, your role, scope, expiry, and a compact project map (id + key prefix + name) usable as a stable project reference.',
       schema: {},
       run: async ctx => {
         const doc = await loadDoc(ctx.ws);
@@ -611,10 +635,16 @@ export function createMcp(deps) {
       run: async (ctx, a) => {
         canWrite(ctx);
         const doc = await loadDoc(ctx.ws);
-        const used = new Set(projectsOf(doc).map(p => p.key).filter(Boolean));
+        const used = new Set(
+          projectsOf(doc)
+            .map(p => p.key)
+            .filter(Boolean),
+        );
         let key = a.key || null;
         if (!key) {
-          const letters = String(a.name).toUpperCase().replace(/[^A-Z]/g, '');
+          const letters = String(a.name)
+            .toUpperCase()
+            .replace(/[^A-Z]/g, '');
           for (const cand of [letters.slice(0, 4), letters.slice(0, 3), letters.slice(0, 5) || 'PRJ']) {
             if (cand && !used.has(cand)) {
               key = cand;
@@ -707,7 +737,19 @@ export function createMcp(deps) {
             if (teams.some(t => !knownTeams.has(t))) throw toolError('teams[] contains an unknown team id — see list_teams');
             p.teams = teams;
           }
-          result = { id: p.id, key: p.key, name: p.name, description: p.desc, status: p.status, start: p.start ?? null, due: p.due ?? null, icon: p.icon ?? null, color: p.color ?? null, lead: p.lead ?? null, teams: p.teams ?? [] };
+          result = {
+            id: p.id,
+            key: p.key,
+            name: p.name,
+            description: p.desc,
+            status: p.status,
+            start: p.start ?? null,
+            due: p.due ?? null,
+            icon: p.icon ?? null,
+            color: p.color ?? null,
+            lead: p.lead ?? null,
+            teams: p.teams ?? [],
+          };
         });
         return { updated: true, project: result };
       },
@@ -900,9 +942,16 @@ export function createMcp(deps) {
         canWrite(ctx);
         const target = await resolveMembership(ctx, a.member);
         const doc = await loadDoc(ctx.ws);
-        const tm = (Array.isArray(doc?.data?.teams) ? doc.data.teams : []).find(t => t?.id === a.team || (t?.name || '').toLowerCase() === a.team.toLowerCase());
+        const tm = (Array.isArray(doc?.data?.teams) ? doc.data.teams : []).find(
+          t => t?.id === a.team || (t?.name || '').toLowerCase() === a.team.toLowerCase(),
+        );
         if (!tm) throw toolError(`Team not found: ${a.team} — use a team id or exact name (see list_teams)`);
-        await db.run('insert or ignore into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)', [ctx.ws.id, tm.id, target.member_id, target.user_id]);
+        await db.run('insert or ignore into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)', [
+          ctx.ws.id,
+          tm.id,
+          target.member_id,
+          target.user_id,
+        ]);
         return { added: true, team: tm.id, member: target.member_id };
       },
     },
@@ -917,7 +966,9 @@ export function createMcp(deps) {
         canWrite(ctx);
         const target = await resolveMembership(ctx, a.member);
         const doc = await loadDoc(ctx.ws);
-        const tm = (Array.isArray(doc?.data?.teams) ? doc.data.teams : []).find(t => t?.id === a.team || (t?.name || '').toLowerCase() === a.team.toLowerCase());
+        const tm = (Array.isArray(doc?.data?.teams) ? doc.data.teams : []).find(
+          t => t?.id === a.team || (t?.name || '').toLowerCase() === a.team.toLowerCase(),
+        );
         if (!tm) throw toolError(`Team not found: ${a.team} — use a team id or exact name (see list_teams)`);
         await db.run('delete from team_members where workspace_id = ? and team_id = ? and user_id = ?', [ctx.ws.id, tm.id, target.user_id]);
         return { removed: true, team: tm.id, member: target.member_id };
@@ -925,7 +976,8 @@ export function createMcp(deps) {
     },
     /* ------------------------- members & invites ------------------------- */
     invite_member: {
-      description: 'Create a join invite for an email address. Returns the one-time join URL — deliver it to the invitee yourself (this server never sends email). Roles: admin, member, or viewer. A viewer (guest) invite requires an accessible project with guest invites enabled.',
+      description:
+        'Create a join invite for an email address. Returns the one-time join URL — deliver it to the invitee yourself (this server never sends email). Roles: admin, member, or viewer. A viewer (guest) invite requires an accessible project with guest invites enabled.',
       write: true,
       schema: {
         email: { t: 's', req: true, max: 200 },
@@ -983,7 +1035,8 @@ export function createMcp(deps) {
       },
     },
     update_member: {
-      description: "Change a workspace member's role (admin/member/viewer — ownership transfers separately) or title. Owner-tier rules apply: only an owner manages admins/owners, and the last owner cannot be demoted or removed.",
+      description:
+        "Change a workspace member's role (admin/member/viewer — ownership transfers separately) or title. Owner-tier rules apply: only an owner manages admins/owners, and the last owner cannot be demoted or removed.",
       write: true,
       schema: {
         member: { t: 's', req: true, max: 200 },
@@ -1009,7 +1062,8 @@ export function createMcp(deps) {
         await writeDoc(ctx.ws, async d => {
           const profile = (d.data.members || []).find(m => m.id === target.member_id || m.userId === target.user_id);
           if (profile) {
-            if (a.role !== undefined && a.role !== target.role) profile.role = { owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'Guest' }[nextRole] || profile.role;
+            if (a.role !== undefined && a.role !== target.role)
+              profile.role = { owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'Guest' }[nextRole] || profile.role;
             if (a.title !== undefined) profile.title = a.title;
           }
         });
@@ -1017,7 +1071,8 @@ export function createMcp(deps) {
       },
     },
     remove_member: {
-      description: 'Remove a member from the workspace: their membership, team rows and profile go; their tasks keep existing unassigned. Owner-tier rules and the last-owner guard apply.',
+      description:
+        'Remove a member from the workspace: their membership, team rows and profile go; their tasks keep existing unassigned. Owner-tier rules and the last-owner guard apply.',
       write: true,
       schema: {
         member: { t: 's', req: true, max: 200 },
@@ -1112,7 +1167,10 @@ export function createMcp(deps) {
         let rows = await visibleTasks(ctx, doc);
         if (a.project) {
           await findVisibleProjectRef(ctx, a.project, doc);
-          rows = rows.filter(t => t.project === a.project || t.project === (projectsOf(doc).find(p => p.key && p.key.toUpperCase() === String(a.project).toUpperCase()) || {}).id);
+          rows = rows.filter(
+            t =>
+              t.project === a.project || t.project === (projectsOf(doc).find(p => p.key && p.key.toUpperCase() === String(a.project).toUpperCase()) || {}).id,
+          );
         }
         if (a.status) rows = rows.filter(t => t.status === a.status);
         if (a.assignee) rows = rows.filter(t => t.assignee === a.assignee);
@@ -1165,7 +1223,8 @@ export function createMcp(deps) {
        color a hex value. The MCP surface is scoped to ONE workspace via the
        key, so there is no workspace selector — "this workspace" is implicit. */
     update_workspace: {
-      description: "Update this workspace's settings: name, URL slug, or color (hex). Changing the slug changes every workspace URL — existing browser bookmarks and open sessions keep working through redirects, but anything referencing the old URL breaks.",
+      description:
+        "Update this workspace's settings: name, URL slug, or color (hex). Changing the slug changes every workspace URL — existing browser bookmarks and open sessions keep working through redirects, but anything referencing the old URL breaks.",
       write: true,
       schema: {
         name: { t: 's', max: 60 },
@@ -1194,7 +1253,11 @@ export function createMcp(deps) {
             .replace(/[\u0300-\u036f]/g, '')
             .replace(/[^a-z0-9-]+/g, '-')
             .replace(/^-+|-+$/g, '');
-          const next = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(normalized) && !['api', 'w', 'join', 'assets', 'static', 'health', 'login', 'signup', 'onboarding', 'settings', 'admin'].includes(normalized) ? normalized : null;
+          const next =
+            /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(normalized) &&
+            !['api', 'w', 'join', 'assets', 'static', 'health', 'login', 'signup', 'onboarding', 'settings', 'admin'].includes(normalized)
+              ? normalized
+              : null;
           if (!next) throw toolError('Invalid slug — use 2–40 lowercase letters, numbers, or hyphens');
           if (await db.get('select 1 from workspaces where slug = ? collate nocase and id is not ?', [next, ctx.ws.id])) {
             throw toolError(`Slug "${next}" is already taken`);
@@ -1319,7 +1382,8 @@ export function createMcp(deps) {
       },
     },
     update_task: {
-      description: 'Update a task: title, description, dates (due/start), estimate, priority, labels or assignee (id, email, or exact name). Use move_task for status changes.',
+      description:
+        'Update a task: title, description, dates (due/start), estimate, priority, labels or assignee (id, email, or exact name). Use move_task for status changes.',
       write: true,
       schema: {
         id: { t: 's', req: true },
@@ -1374,7 +1438,13 @@ export function createMcp(deps) {
           if (a.assignee !== undefined && a.assignee !== t.assignee) {
             if (a.assignee) a.assignee = await resolveAssignee(ctx, a.assignee);
             const members = await roster(ctx);
-            logActivity(d, ctx, 'assigned', t, a.assignee ? { kind: 'assignedTo', value: members.find(m => m.id === a.assignee)?.name || a.assignee } : { kind: 'unassigned' });
+            logActivity(
+              d,
+              ctx,
+              'assigned',
+              t,
+              a.assignee ? { kind: 'assignedTo', value: members.find(m => m.id === a.assignee)?.name || a.assignee } : { kind: 'unassigned' },
+            );
             t.assignee = a.assignee || null;
           }
           t.updated = now();
@@ -1494,7 +1564,8 @@ export function createMcp(deps) {
       },
     },
     handoff_task: {
-      description: 'Atomic review handoff: move a task to review, optionally reassign it, and post a summary comment — the gesture of an agent finishing work. One transaction, one activity trail.',
+      description:
+        'Atomic review handoff: move a task to review, optionally reassign it, and post a summary comment — the gesture of an agent finishing work. One transaction, one activity trail.',
       write: true,
       schema: {
         id: { t: 's', req: true },
@@ -1529,7 +1600,15 @@ export function createMcp(deps) {
           }
           live.updated = now();
         });
-        return { handedOff: true, task: await taskOut(ctx, tasksOf(await loadDoc(ctx.ws)).find(x => x.id === t.id), doc), ...result };
+        return {
+          handedOff: true,
+          task: await taskOut(
+            ctx,
+            tasksOf(await loadDoc(ctx.ws)).find(x => x.id === t.id),
+            doc,
+          ),
+          ...result,
+        };
       },
     },
     archive_task: {
@@ -1607,19 +1686,17 @@ export function createMcp(deps) {
         const members = await roster(ctx);
         const tasks = new Map(tasksOf(doc).map(t => [t.id, t]));
         const projects = new Map(projectsOf(doc).map(p => [p.id, p]));
-        const rows = (Array.isArray(doc?.data?.activity) ? doc.data.activity : [])
-          .slice(0, a.limit ?? 30)
-          .map(e => ({
-            verb: e.verb,
-            by: e.by,
-            byName: e.by ? members.find(m => m.id === e.by)?.name || e.by : null,
-            task: e.task || null,
-            taskTitle: e.task ? tasks.get(e.task)?.title || null : null,
-            project: e.project || null,
-            projectName: e.project ? projects.get(e.project)?.name || null : null,
-            at: e.at,
-            extra: e.extra || {},
-          }));
+        const rows = (Array.isArray(doc?.data?.activity) ? doc.data.activity : []).slice(0, a.limit ?? 30).map(e => ({
+          verb: e.verb,
+          by: e.by,
+          byName: e.by ? members.find(m => m.id === e.by)?.name || e.by : null,
+          task: e.task || null,
+          taskTitle: e.task ? tasks.get(e.task)?.title || null : null,
+          project: e.project || null,
+          projectName: e.project ? projects.get(e.project)?.name || null : null,
+          at: e.at,
+          extra: e.extra || {},
+        }));
         return { total: rows.length, activity: rows };
       },
     },
@@ -1745,8 +1822,16 @@ export function createMcp(deps) {
           if (!t || typeof t !== 'object' || typeof t.title !== 'string' || !t.title.trim()) {
             throw toolError('Every item of tasks[] needs a non-empty "title"');
           }
-          if (Object.keys(t).some(k => !['title', 'description', 'status', 'assignee', 'priority', 'due', 'start', 'labels', 'recur', 'estimate', 'subtasks'].includes(k))) {
-            throw toolError(`Unknown key in tasks[] item: ${Object.keys(t).filter(k => !['title', 'description', 'status', 'assignee', 'priority', 'due', 'start', 'labels', 'recur', 'estimate', 'subtasks'].includes(k)).join(', ')}`);
+          if (
+            Object.keys(t).some(
+              k => !['title', 'description', 'status', 'assignee', 'priority', 'due', 'start', 'labels', 'recur', 'estimate', 'subtasks'].includes(k),
+            )
+          ) {
+            throw toolError(
+              `Unknown key in tasks[] item: ${Object.keys(t)
+                .filter(k => !['title', 'description', 'status', 'assignee', 'priority', 'due', 'start', 'labels', 'recur', 'estimate', 'subtasks'].includes(k))
+                .join(', ')}`,
+            );
           }
           if (t.status && !MCP_STATUSES.includes(t.status)) throw toolError(`tasks[] item status must be one of: ${MCP_STATUSES.join(', ')}`);
           if (t.priority && !MCP_PRIORITIES.includes(t.priority)) throw toolError(`tasks[] item priority must be one of: ${MCP_PRIORITIES.join(', ')}`);
@@ -1754,7 +1839,8 @@ export function createMcp(deps) {
           if (t.start && !DUE_RE.test(t.start)) throw toolError('tasks[] item start must be YYYY-MM-DD');
           if (t.recur && !MCP_RECUR.includes(t.recur)) throw toolError(`tasks[] item recur must be one of: ${MCP_RECUR.join(', ')}`);
           if (t.labels && (!Array.isArray(t.labels) || t.labels.length > 10)) throw toolError('tasks[] item labels must be an array of at most 10 strings');
-          if (t.subtasks && (!Array.isArray(t.subtasks) || t.subtasks.length > 20)) throw toolError('tasks[] item subtasks must be an array of at most 20 strings');
+          if (t.subtasks && (!Array.isArray(t.subtasks) || t.subtasks.length > 20))
+            throw toolError('tasks[] item subtasks must be an array of at most 20 strings');
           return t;
         });
         if (!items.length) throw toolError('tasks[] must not be empty');
@@ -1788,7 +1874,11 @@ export function createMcp(deps) {
               due: it.due || null,
               start: it.start || null,
               labels: Array.isArray(it.labels) ? it.labels : [],
-              subtasks: (Array.isArray(it.subtasks) ? it.subtasks : []).map(title => ({ id: uid('s'), title: String(title).trim().slice(0, 200), done: false })),
+              subtasks: (Array.isArray(it.subtasks) ? it.subtasks : []).map(title => ({
+                id: uid('s'),
+                title: String(title).trim().slice(0, 200),
+                done: false,
+              })),
               attachments: [],
               deps: [],
               desc: it.description ? (it.description.includes('<') ? it.description : `<p>${esc(it.description)}</p>`) : '',
@@ -1874,7 +1964,8 @@ export function createMcp(deps) {
       } else if (rule.t === 'arr') {
         if (!Array.isArray(v)) throw toolError(`Argument "${key}" must be an array of strings`);
         if (rule.maxLen && v.length > rule.maxLen) throw toolError(`Argument "${key}" accepts at most ${rule.maxLen} items`);
-        if (v.some(x => typeof x !== 'string' || (rule.itemMax && x.length > rule.itemMax))) throw toolError(`Argument "${key}" items must be strings of at most ${rule.itemMax} characters`);
+        if (v.some(x => typeof x !== 'string' || (rule.itemMax && x.length > rule.itemMax)))
+          throw toolError(`Argument "${key}" items must be strings of at most ${rule.itemMax} characters`);
         out[key] = v;
       } else if (rule.t === 'objs') {
         if (!Array.isArray(v)) throw toolError(`Argument "${key}" must be an array of objects`);

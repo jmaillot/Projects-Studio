@@ -976,7 +976,8 @@ function displayPosition(tokens, info, index, text) {
      const a composed CATALOGUE KEY holder — its literal values are key
      fragments, not display names, even when the const name itself looks like
      a display-table const (DISPLAY_TABLE_CONST). */
-  if (object && slot.frame?.constName && DISPLAY_TABLE_CONST.test(slot.frame.constName) && !feedsDottedKeyConcatenation(tokens, slot.frame.constName)) return 'ruleDisplayName';
+  if (object && slot.frame?.constName && DISPLAY_TABLE_CONST.test(slot.frame.constName) && !feedsDottedKeyConcatenation(tokens, slot.frame.constName))
+    return 'ruleDisplayName';
   if (object && isDisplayTableObject(tokens, info, index)) return 'ruleDisplayName';
   if (!isDisplayShape(text)) return null;
   if (isDisplayTableElement(tokens, info, index)) return 'ruleDisplayLabel';

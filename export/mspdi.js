@@ -167,8 +167,7 @@ function taskSchedule(row, fallbackStartISO) {
      Duration, so an estimate-based Duration on a multi-day span renders a
      tiny bar (the owner's "lines, not blocks"). The estimate fills in only
      when the dates don't span any working days. */
-  const minutes =
-    spanDays > 0 ? spanDays * 480 : (estimateMinutes ?? (dated ? 480 : 0));
+  const minutes = spanDays > 0 ? spanDays * 480 : (estimateMinutes ?? (dated ? 480 : 0));
   let finishISO;
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(row.due))) {
     finishISO = row.due;
@@ -330,9 +329,8 @@ export function buildMspdi(model) {
     const dated = /^\d{4}-\d{2}-\d{2}$/.test(String(row.start)) || /^\d{4}-\d{2}-\d{2}$/.test(String(row.due));
     const isTopLevel = typeof row.depth !== 'number';
     const manualFlag = dated && isTopLevel ? `<Manual>1</Manual>` : '<Manual>0</Manual>';
-    const manualDates = dated && isTopLevel
-      ? `<ManualStart>${start}</ManualStart><ManualFinish>${finish}</ManualFinish><ManualDuration>${duration}</ManualDuration>`
-      : '';
+    const manualDates =
+      dated && isTopLevel ? `<ManualStart>${start}</ManualStart><ManualFinish>${finish}</ManualFinish><ManualDuration>${duration}</ManualDuration>` : '';
     const typeXml = isTopLevel ? 1 : 0;
 
     /* SNET pin (owner report "all lines 20/11"): only rows whose start
@@ -340,9 +338,7 @@ export function buildMspdi(model) {
        rows stay unconstrained so the project-start fallback still
        applies to them. */
     const constraint =
-      start && finish && /^\d{4}-\d{2}-\d{2}$/.test(String(row.start))
-        ? `<ConstraintType>4</ConstraintType><ConstraintDate>${start}</ConstraintDate>`
-        : '';
+      start && finish && /^\d{4}-\d{2}-\d{2}$/.test(String(row.start)) ? `<ConstraintType>4</ConstraintType><ConstraintDate>${start}</ConstraintDate>` : '';
 
     /* 65-05 (SUB-04, Pattern 5): OutlineLevel rides the model's row depth —
        a nested row at depth n emits n+1 (1-based; the existing contract
@@ -353,9 +349,10 @@ export function buildMspdi(model) {
        pair the three, and the gant.png zero-duration defect hit exactly
        the OutlineLevel rows. Summary is the positional adjacency set
        computed above. */
-    const outline = typeof row.depth === 'number'
-      ? `<WBS>${esc(outlineNumbers[rowIndex65])}</WBS><OutlineNumber>${esc(outlineNumbers[rowIndex65])}</OutlineNumber><OutlineLevel>${row.depth + 1}</OutlineLevel>`
-      : '';
+    const outline =
+      typeof row.depth === 'number'
+        ? `<WBS>${esc(outlineNumbers[rowIndex65])}</WBS><OutlineNumber>${esc(outlineNumbers[rowIndex65])}</OutlineNumber><OutlineLevel>${row.depth + 1}</OutlineLevel>`
+        : '';
 
     tasksXml.push(
       `<Task><UID>${uid}</UID><ID>${uid}</ID><Name>${esc(row.title)}</Name>${manualFlag}<Type>${typeXml}</Type>${outline}<Start>${start}</Start><Finish>${finish}</Finish><Duration>${duration}</Duration>${manualDates}<DurationFormat>7</DurationFormat><Milestone>${isMilestone ? 1 : 0}</Milestone><Summary>${summaryAt.has(rowIndex65) ? 1 : 0}</Summary>${percentXml}${constraint}${notes}${links}${attrs}</Task>`,

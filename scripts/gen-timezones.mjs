@@ -51,18 +51,14 @@ for (const id of ids) {
 }
 
 const body =
-  HEADER +
-  'export const TIMEZONES = [\n' +
-  zones.map(z => `  { id: ${JSON.stringify(z.id)}, name: ${JSON.stringify(z.name)} },`).join('\n') +
-  '\n];\n';
+  HEADER + 'export const TIMEZONES = [\n' + zones.map(z => `  { id: ${JSON.stringify(z.id)}, name: ${JSON.stringify(z.name)} },`).join('\n') + '\n];\n';
 
 /* Marker-splice (122-01, CAR-03): the artifact's hand-maintained tail — the
    87-04 tzPreselect block appended after the generated list — must survive
    regeneration. Everything from the marker line onward is hand-owned and is
    spliced back verbatim; the generator rewrites only HEADER + the list
    through `];`. Fail loudly instead of silently truncating (T-122-01). */
-const MARKER =
-  '/* ==== hand-maintained section: preserved by scripts/gen-timezones.mjs ==== */\n';
+const MARKER = '/* ==== hand-maintained section: preserved by scripts/gen-timezones.mjs ==== */\n';
 const LIST_START = 'export const TIMEZONES = [\n';
 
 const existing = fs.readFileSync(OUT, 'utf8');

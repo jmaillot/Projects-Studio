@@ -63,55 +63,31 @@ export function sliceError(error) {
    Encode everything except unreserved chars (A-Za-z0-9 - . _ ~) and
    '/'; %XX uppercase, UTF-8 bytes. Never encode '/'. */
 export function s3UriEncode(str) {
-  return String(str).replace(/[^A-Za-z0-9\-._~/]/g, (ch) =>
-    [...Buffer.from(ch, 'utf8')]
-      .map((b) => '%' + b.toString(16).toUpperCase())
-      .join(''),
-  );
+  return String(str).replace(/[^A-Za-z0-9\-._~/]/g, ch => [...Buffer.from(ch, 'utf8')].map(b => '%' + b.toString(16).toUpperCase()).join(''));
 }
 
 /* ---- SigV4 signer (pinned by AWS-documented golden vectors) ----
    Returns a wire-header object (lowercase keys) that includes exactly
    the signed set + Authorization. `path` must already be S3-encoded;
    `query` values are S3-encoded here. payloadHash is the REAL hash. */
-export function sigv4Sign({
-  method,
-  host,
-  path,
-  query = {},
-  extraHeaders = {},
-  payloadHash,
-  accessKeyId,
-  secretAccessKey,
-  region = 'us-east-1',
-  amzDate,
-}) {
+export function sigv4Sign({ method, host, path, query = {}, extraHeaders = {}, payloadHash, accessKeyId, secretAccessKey, region = 'us-east-1', amzDate }) {
   const headers = { host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate };
   for (const [k, v] of Object.entries(extraHeaders || {})) {
     headers[String(k).toLowerCase()] = String(v).trim();
   }
   const names = Object.keys(headers).sort();
-  const canonicalHeaders = names.map((n) => `${n}:${headers[n]}\n`).join('');
+  const canonicalHeaders = names.map(n => `${n}:${headers[n]}\n`).join('');
   const signedHeaders = names.join(';');
   const canonicalQuery = Object.entries(query)
     .map(([k, v]) => `${s3UriEncode(k)}=${s3UriEncode(v)}`)
     .sort()
     .join('&');
-  const canonicalRequest = [
-    String(method).toUpperCase(),
-    path,
-    canonicalQuery,
-    canonicalHeaders,
-    signedHeaders,
-    payloadHash,
-  ].join('\n');
+  const canonicalRequest = [String(method).toUpperCase(), path, canonicalQuery, canonicalHeaders, signedHeaders, payloadHash].join('\n');
   const scope = `${amzDate.slice(0, 8)}/${region}/s3/aws4_request`;
   const stringToSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256Hex(canonicalRequest)].join('\n');
   const key = signingKey(secretAccessKey, amzDate.slice(0, 8), region);
   const signature = crypto.createHmac('sha256', key).update(stringToSign).digest('hex');
-  headers.authorization =
-    `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${scope},` +
-    `SignedHeaders=${signedHeaders},Signature=${signature}`;
+  headers.authorization = `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${scope},` + `SignedHeaders=${signedHeaders},Signature=${signature}`;
   return headers;
 }
 
@@ -138,9 +114,7 @@ export function amzDateNow() {
 
 function requestPath(config, key) {
   const encodedKey = key ? '/' + s3UriEncode(key) : '';
-  return config.pathStyle === false
-    ? encodedKey || '/'
-    : `/${config.bucket}${encodedKey}`;
+  return config.pathStyle === false ? encodedKey || '/' : `/${config.bucket}${encodedKey}`;
 }
 
 function queryString(query) {
@@ -178,9 +152,7 @@ export function s3Request(config, opts) {
          (and the signed host) carry the bucket, so SigV4 stays valid.
        An endpoint path prefix (e.g. http://gateway.internal/alias) is
        preserved verbatim in BOTH modes. */
-    const host = config.pathStyle === false
-      ? `${config.bucket}.${endpointUrl.host}`
-      : endpointUrl.host;
+    const host = config.pathStyle === false ? `${config.bucket}.${endpointUrl.host}` : endpointUrl.host;
     const basePath = endpointUrl.pathname === '/' ? '' : endpointUrl.pathname.replace(/\/+$/, '');
     const rawPath = basePath + requestPath(config, opts.key);
     const reqPath = rawPath + (qs ? '?' + qs : '');
@@ -216,34 +188,30 @@ export function s3Request(config, opts) {
     for (const [k, v] of Object.entries(opts.headers || {})) {
       if (String(k).toLowerCase() === 'content-length') wireHeaders['content-length'] = v;
     }
-    const req = mod.request(
-      url,
-      { method, headers: wireHeaders },
-      (res) => {
-        if (res.statusCode >= 300) {
-          consumeAndThrowS3Error(res, reject, body); // MIN-05: the piped body stream is destroyed inside
-          return;
-        }
-        resolve({
-          status: res.statusCode,
-          headers: res.headers,
-          stream: res,
-          body() {
-            return new Promise((res2, rej2) => {
-              const chunks = [];
-              res.on('data', (c) => chunks.push(c));
-              res.on('error', rej2);
-              res.on('end', () => res2(Buffer.concat(chunks)));
-            });
-          },
-        });
-      },
-    );
+    const req = mod.request(url, { method, headers: wireHeaders }, res => {
+      if (res.statusCode >= 300) {
+        consumeAndThrowS3Error(res, reject, body); // MIN-05: the piped body stream is destroyed inside
+        return;
+      }
+      resolve({
+        status: res.statusCode,
+        headers: res.headers,
+        stream: res,
+        body() {
+          return new Promise((res2, rej2) => {
+            const chunks = [];
+            res.on('data', c => chunks.push(c));
+            res.on('error', rej2);
+            res.on('end', () => res2(Buffer.concat(chunks)));
+          });
+        },
+      });
+    });
     req.on('error', reject);
     if (Buffer.isBuffer(body)) req.end(body);
     else if (isStream) {
       body.pipe(req);
-      body.on('error', (e) => req.destroy(e));
+      body.on('error', e => req.destroy(e));
     } else req.end();
   });
 }
@@ -286,7 +254,7 @@ export function s3ErrorFrom(status, bodyText, fallbackCode = null) {
    readable so the keyed error code is still extracted. */
 function consumeAndThrowS3Error(res, reject, body) {
   const chunks = [];
-  res.on('data', (c) => chunks.push(c));
+  res.on('data', c => chunks.push(c));
   res.on('error', () => reject(new Error('s3: error response body unreadable')));
   res.on('end', () => {
     const text = Buffer.concat(chunks).toString('utf8');
@@ -428,9 +396,7 @@ export async function downloadToStaged(config, key, expectedSha256, stagingDir) 
   const sha256 = hash.digest('hex');
   if (sha256 !== expectedSha256) {
     fs.rmSync(tmpPath, { force: true });
-    const err = new Error(
-      sliceError(new Error(`s3 download: sha256 mismatch for ${key}: expected ${expectedSha256}, got ${sha256}`)),
-    );
+    const err = new Error(sliceError(new Error(`s3 download: sha256 mismatch for ${key}: expected ${expectedSha256}, got ${sha256}`)));
     err.s3Class = 'sha256Mismatch';
     throw err;
   }
@@ -495,19 +461,16 @@ function sha256WholeFile(filePath) {
 async function abortMultipart(config, key, uploadId) {
   try {
     await s3Request(config, { method: 'DELETE', key, query: { uploadId } });
-  } catch { /* abort is best-effort cleanup — the original error wins */ }
+  } catch {
+    /* abort is best-effort cleanup — the original error wins */
+  }
 }
 
 /* Upload the `<key>.sha256` sidecar (D-88-8). Same content shape as the
    local sidecar: `<sha256>  <filename>\n`. */
 async function uploadSidecar(config, key, expectedSha256) {
   const base = key.slice(key.lastIndexOf('/') + 1);
-  await putObject(
-    config,
-    `${key}.sha256`,
-    Buffer.from(`${expectedSha256}  ${base}\n`),
-    { contentType: 'text/plain' },
-  );
+  await putObject(config, `${key}.sha256`, Buffer.from(`${expectedSha256}  ${base}\n`), { contentType: 'text/plain' });
 }
 
 async function uploadSinglePut(config, stagedPath, key, expectedSha256, size, attempts, backoffMs, notify, ensureNotCancelled) {
@@ -605,7 +568,9 @@ async function uploadMultipart(config, stagedPath, key, size, partSize, attempts
     /* A Complete response can be HTTP 200 while still reporting an error
        in its body (S3 quirk) — fail closed on either. */
     if (/<Error>/.test(compBody)) {
-      throw new Error('s3 multipart: complete reported an error — the object may exist despite this failure (integrity stays protected by the D-88-8 stream-back verify)');
+      throw new Error(
+        's3 multipart: complete reported an error — the object may exist despite this failure (integrity stays protected by the D-88-8 stream-back verify)',
+      );
     }
     return { mode: 'multipart', partsTotal, uploadId };
   } catch (err) {
@@ -634,7 +599,11 @@ export async function uploadArchive(config, stagedPath, key, expectedSha256, onP
   const attempts = opts.attempts ?? 3;
   const backoffMs = opts.backoffMs ?? (attempt => 500 * 2 ** (attempt - 1));
   const notify = (done, total) => {
-    try { onProgress?.(done, total); } catch { /* progress must never fail an upload */ }
+    try {
+      onProgress?.(done, total);
+    } catch {
+      /* progress must never fail an upload */
+    }
   };
   /* MIN-04: the shutdown handler cancels `uploading` runs too (server.js
      flips the run's `cancelled` flag) — the check lands at the next part /

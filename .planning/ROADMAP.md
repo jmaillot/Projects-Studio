@@ -56,4 +56,4 @@
 2. ×5 parity + i18n:scan clean; pins net-zero or annotated same-commit; zero server diff.
 3. Full suite 2836 / 0 documented failures.
 
-**Depends on:** owner captures (phase starts when the owner shows the first reference). **Plans:** TBD
+**Depends on:** owner captures (phase starts when the owner shows the first reference). **Plans:** 120-01 (team picker + assignee picker — the boxed-selection pattern).

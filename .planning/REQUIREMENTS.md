@@ -24,9 +24,9 @@
 
 ### Phase 120: Picker design rework — client-only (research at phase time)
 
-- [ ] **PK-01**: each owner-shown reference pattern captured via browse and documented as the design contract for the designated picker(s) (R-28) — requirement text filled at phase time from the captures.
-- [ ] **PK-02**: reimplementation ×5 locales same commit, esc() everywhere, D-12 pins annotated same-commit if shifted.
-- [ ] **PK-03**: zero server diff unless a payload gap surfaces at discuss (then surfaced to owner, never invented silently).
+- [x] **PK-01**: each owner-shown reference pattern captured via browse and documented as the design contract for the designated picker(s) (R-28) — requirement text filled at phase time from the captures. **Captured 2026-11-29:** the team-edit member list (one bordered panel, compact rows, a 15px selection box at the left of every row, hairline dividers, `--surface-2` hover) → `.planning/phases/120-picker-design-rework/120-CONTEXT.md`.
+- [x] **PK-02**: reimplementation ×5 locales same commit, esc() everywhere, D-12 pins annotated same-commit if shifted. **Done:** team picker + assignee picker rows; no key added/removed, `data-a 635 / data-v 94 / data-r 64` net-zero (i18n:scan clean, i18n pins 26/26).
+- [x] **PK-03**: zero server diff unless a payload gap surfaces at discuss (then surfaced to owner, never invented silently). **Confirmed:** `git diff --stat` touches only `src/features/*` + `src/styles/components.css`.
 
 ## Requirement → phase map
 

@@ -1,151 +1,268 @@
 # Project Research Summary
 
-**Project:** Projects Studio v3.6 — Entra ID Mappings, OIDC linking docs, restore-source selection
-**Domain:** Self-hosted multi-tenant PM tool — SSO group-mapping admin surface + DR restore ergonomics, on a zero-dependency Node.js stdlib app
-**Researched:** 2026-11-27
-**Confidence:** HIGH (all four research files codebase-grounded with line-level verification)
+**Project:** Projects Studio v3.14 — Backlog Debt Clearance
+**Domain:** Housekeeping / debt-closure on a shipped zero-dependency multi-tenant PM app (no new capability)
+**Researched:** 2026-11-29
+**Confidence:** HIGH — every load-bearing claim was executed against a throwaway copy of `HEAD`, not inferred
+
+---
 
 ## Executive Summary
 
-v3.6 is an incremental milestone on an existing, opinionated codebase: a zero-new-dependency Node.js (>=24, `node:sqlite`) server with a hand-rolled Vite SPA, shipping three features — (1) an operator-facing Entra ID group-mappings CRUD page, (2) a docs-only rewrite of the OIDC linking policy in DEPLOY.md, and (3) restore-source selection with per-source availability checks on the v3.5 backup registry. The unanimous research verdict: **zero stack additions**. Every capability rides existing seams — the `group_mappings` table (v3.2), the `oidcEnabled` config flag (D-10), the hand-rolled OIDC flow, the destination registry and probe functions (v3.5), and the house patterns (guard ladder, keyed refusals ×5 locales, server-derived truth). Anyone tempted to add an MS Graph SDK, an OIDC client lib, a form framework, or dotenv should be refused: those are locked-out decisions, not oversights.
+This milestone ships **no user-visible behaviour**. Its three workstreams are release/archive
+bookkeeping, a repo-wide Prettier reformat, and the closure of three parked flaky tests. The
+research's central finding is that **the two workstreams described as "mechanical" are the
+dangerous ones**, and the one described as "the real work" is not.
 
-The recommended approach is integration, not invention: a new lazy `mappings` route + two colocated server routes (GET list, DELETE), a *refactor-first* restore path (extract the ×3 duplicated staged-fetch ladders into one `resolveRestoreSource` helper, then add the `source` param), and one docs pass covering the Azure `ApplicationGroup` manifest + Enterprise Application assignment steps plus the `OIDC_TRUST_TENANT_EMAIL` decision tree.
+**What is actually broken today.** CI is red on `main`, before any of this: `.github/workflows/ci.yml`
+runs `lint` → `format:check` → `build` → `test`, and `format:check` fails on **260 files**, so the
+pipeline stops at step 22 and never reaches build or test. Separately, `git tag v3.13` points at a
+commit whose `package.json` says **`3.12.0`** with no `3.13.0` CHANGELOG entry — two different
+release tags both claim version 3.12.0, and nothing in the repo tests release identity.
 
-The key risks are all documented in PITFALLS.md with codebase line references: raw GUID paste bypassing `canonicalizeGuid` (duplicate/dead mappings), stored XSS via operator labels on re-render paths, delete-copy promising instant member removal (semantics are deferred-to-next-login), existence-oracle leaks via 403/404 mixing, probe-on-page-load freezing the restore console, and bypassing the sha256-guarded read-back twins when restoring from a chosen source. All are preventable with the existing house funnels — provided each is written into its phase plan *before* code.
+**The reformat is not behaviour-neutral for this codebase's gates.** Measured on a clean copy of
+`HEAD`: `prettier --write .` then `npm test` → **2829 tests, 2779 pass, 19 fail** (baseline: 0).
+All 19 are *text assertions that lost their match*, not logic assertions that changed their answer.
+Five mechanisms, each needing a different repair: the i18n scanner's positional rule (4), verbatim
+`arrowParens` pins (4), markdown table padding (1), single-line call-shape regexes (1), and
+line-oriented `split('\n')` source parsing (9).
 
-## Key Findings
+**And `npm run build` dies.** The scanner false positive fires inside `prebuild → i18n:scan`, so
+`npm run build` fails, which would also kill the e2e CI job.
 
-### Recommended Stack
+**Key recommendations.** Exclude four paths from the reformat rather than format them
+(`public/sw.js`, `src/lib/timezones.js`, `docs/`, `README.md`) — each for a measured, different
+reason. Repair the 19 assertions by re-anchoring their *matching strategy*, never their expected
+value. Fix `scripts/i18n-scan.mjs` rather than editing `src/` or polluting the allow-list. Add the
+missing `release-identity` test so the version debt cannot recur. And close the parks on a
+**classification** (is there a deterministic code path?) rather than on isolated green runs, which
+are the *expected null result* for a contention flake.
 
-**Zero new dependencies.** `package.json` stays byte-identical except the 3.6.0 version bump. The standing invariant (no npm runtime deps since v1.1) holds without exception.
+---
 
-**Core technologies (unchanged):**
-- Node.js >=24 (`node:http`, `node:crypto`, `node:sqlite`) — every v3.6 capability is plain stdlib work already proven in v3.2–v3.5
-- Vite ^8.3.8 — new Mappings page as its own lazy chunk (Settings/Governance precedent, 500 kB gate)
-- Playwright ^1.65.1 — new e2e specs for mappings CRUD + restore-source picker, existing config
-- **Explicitly rejected:** MS Graph SDK (no-permission posture), OIDC client libs (`oidc.js` shipped), data-grid/select libs (picker patterns exist), destination SDKs (hand-rolled clients UAT-validated)
+## 1. Stack — nothing is installed, the question is flags and order
 
-### Expected Features
+Full detail: `STACK.md`.
 
-**Must have (table stakes):**
-- Mappings page: list / create (GUID paste canonicalized + label + workspace picker + role picker owner/admin/member) / delete — Instance nav, gated on `oidcEnabled` && operator (client hides, server 403 enforces)
-- `DELETE /api/governance/group-mappings/:id` — audited, keyed `groupMappingNotFound` ×5 locales, **no membership mutation** (removal at next SSO login)
-- Strict GUID validation at save; duplicate (guid+workspace+kind) refused; viewer role refused server-side regardless of UI
-- Restore-source picker (enabled destinations only) + per-source availability check behind the existing restore lock
-- DEPLOY.md rewrite: `groupMembershipClaims: "ApplicationGroup"` manifest step, Enterprise Application group assignment, `OIDC_TRUST_TENANT_EMAIL` decision tree, symptom table
+| Surface | Version | Role |
+|---|---|---|
+| Node.js | 24.21.0 (`.nvmrc` = 24) | `node --test`, the server, the scripts |
+| Prettier | 3.10.1 (installed = registry latest) | the reformat; **do not bump** — a different version produces a different diff than CI's |
+| ESLint | 10.15.0 (10.16.0 exists) | the regression detector; **do not bump** — new rules would confound the reformat |
+| git | 2.53.0 | `git mv` preserves rename detection (`R100`) |
 
-**Should have (differentiators):**
-- Inline dead-mapping hints per row ("not seen at any login since X")
-- Manual-vs-seen label mismatch display
-- Restore-source health badges on the Restore page itself (Proxmox-style, where the action happens)
-- Docs organized by symptom ("groups claim empty" → the two Azure steps)
+**Zero new npm dependencies** — the project's hard rule, and the research confirms nothing is
+needed: `eslint-config-prettier` has nothing to turn off (64 rules, zero stylistic conflicts,
+verified via `--print-config`), and every alternative to the existing tooling is a downgrade.
 
-**Defer (v2+):**
-- Bulk CSV mapping import; optional Graph-backed group browser (owner posture change required)
+Config is **frozen**: `printWidth 160 · singleQuote · trailingComma all · arrowParens avoid`.
+`printWidth: 160` is the root of the breakage — it collapses multi-line constructs into single
+long lines, which is exactly the transform the source-scraping regexes cannot survive.
 
-### Architecture Approach
+`node --test` flags: keep `--test-concurrency=2` (default would be 5 on this 6-core box). Do not
+add `--test-force-exit` (masks hangs), `--test-shard` (perturbs the contention being measured),
+`--test-timeout` (converts a flake into a different failure), or retries (hides the failure).
 
-Integration points are all verified in the live codebase. The mappings page follows the governance.js analog: new lazy route registered in ROUTE_IDS first (else 404), nav-gated via the already-shipped `api.oidcEnabled`, routes colocated after the existing group-mappings POST (:8957) with the guard ladder copied verbatim from the dead-mappings GET (:9026). Restore-source selection **must extract first, extend second**: the identical local→s3→ftp→smb ladder appears in three server.js routes (preview/overwrite/instance) and has already drifted once — a fourth edit without extraction guarantees drift. The `source` param validates against mirror flags; `sources[]` is server-derived (D-23/D-89-14); the availability probe is a dedicated POST, never inside the list GET.
+---
 
-**Major components:**
-1. **Mappings server routes** (GET + DELETE at server.js:8957 area) — guard ladder, keyed refusals, audit, no schema change
-2. **`src/pages/mappings.js`** — new lazy page, one shared escaping template, full repaints only
-3. **`resolveRestoreSource(row, requested)` helper** — extracted twin-seam ladder, byte-identical behavior pinned by golden tests before the `source` param lands
-4. **`POST /api/backup/restore/source-check`** — on-demand probe dispatch over existing `probeS3/probeFtp/probeSmb`, operator-keyed throttle, CAP.RESTORE_USE
-5. **DEPLOY.md + .env.example** — docs only, verified against server.js:6673–6715
+## 2. The reformat blast radius — measured, not estimated
 
-### Critical Pitfalls
+Full detail: `V3.14-ORCHESTRATOR-VERIFICATION.md` (the orchestrator re-ran everything) and `PITFALLS.md`.
 
-1. **Raw GUID paste stored without the `canonicalizeGuid` funnel** — every write path routes through `guidRefusal`/`canonicalizeGuid`; regression test proves `{braced}`/uppercase/no-hyphen collapse to one row. (Mappings backend)
-2. **Stored XSS via operator labels on re-render paths** — one escaping template, full-table repaints for every state change (poll, locale switch, delete repaint); hostile-label test in the same phase. (Mappings UI)
-3. **Delete-copy promising instant member removal** — copy must state deferred revocation at next SSO login; DELETE route never touches `memberships`. (Mappings UI)
-4. **Existence oracle via 403/404 mixing** — uniform 404 discipline for non-operators; never echo the requested GUID. (Mappings backend)
-5. **Probe-on-page-load freezes the restore console** — mirror flags render synchronously; probes are explicit, on-demand, per-source; a UI probe never clears a mirror flag. (Restore UI)
-6. **Twin-seam bypass / mid-run source swap** — selection reorders the existing guarded legs (flag+config+sha256+dropStagedTmp+mirrorMissing); source frozen once staging starts; a switch = a new runId. No new stage enums — detail lives in error text + audit. (Restore backend)
+**Census:** `prettier --check .` → 260 files. `test/` 167 · `src/` 43 · `e2e/` 20 · rest 30. Sum = 260 ✓.
 
-## Implications for Roadmap
+**Suite after reformat:** 2829 tests / 2779 pass / **19 fail**. Baseline 0.
 
-Based on research, suggested phase structure:
+| # | Mechanism | Count | Repair class |
+|---|---|---|---|
+| (a) | i18n scanner positional rule — parens stripped from a lookup-table expression | 4 | **Fix the scanner** |
+| (b) | `arrowParens: avoid` breaks verbatim call-site pins | 4 | Re-anchor / exclude `sw.js` |
+| (c) | Markdown table padding destroys an exact header string | 1 | Exclude `docs/` |
+| (d) | Argument reflow breaks a single-line call-shape regex | 1 | Re-anchor |
+| (e) | `split('\n').find(…)` assumes one physical line (46 sites / 23 files exist) | 9 | Re-anchor |
 
-### Phase 1: Mappings backend — server routes + funnels
-**Rationale:** The DELETE endpoint is the only genuinely new server surface; building it before any UI prevents the UI from inventing a bypass around the funnels (Pitfall 1). No client dependency.
-**Delivers:** `GET /api/governance/group-mappings` (workspace names joined inline), `DELETE /api/governance/group-mappings/:id`, duplicate refusal with try/catch + pre-check (both dialects, parity test), viewer/instance-role refusals, 5-locale keys, audit.
-**Addresses:** DELETE endpoint + audit (P1)
-**Avoids:** Pitfalls 1, 4, 5, 6
+**The `src/` zone alone also breaks the build:** `i18n:scan` reports 2 unlisted literals at
+`src/pages/inbox.js:65` (`ruleDisplayName`, `dueReminder` / `pastDue`). Cause: Prettier removes the
+redundant parens from `({ due_reminder: … })[first.type]`, the object literal then begins a
+statement, and the scanner's `isDisplayTableObject()` rule reads two camelCase machine ids as
+display names. Because the scan is `prebuild`, **`npm run build` fails**.
 
-### Phase 2: Mappings SPA — page + nav
-**Rationale:** Depends on Phase 1 routes and the already-shipped `api.oidcEnabled`. ROUTE_IDS registration must come first or the catch-all 404s.
-**Delivers:** New lazy `mappings` route, nav item in the Instance group, create form (paste + workspace picker + role picker), delete with honest next-login confirmation copy, dead-mapping trail reuse.
-**Addresses:** Mappings CRUD page (P1), dead-mapping hints (P2)
-**Avoids:** Pitfalls 2, 3
+**The verbs pin silently decrements.** `/call\('(\w+)'/g` is a *count*; `printWidth: 160` moves one
+`call('GET', …)` onto a new line and the pin goes `86 → 85` with no warning. Reconcile the delta to
+a named `file:line` before touching the pin.
 
-### Phase 3: Restore-source refactor — extract the shared ladder
-**Rationale:** **The one hard ordering constraint**: the ×3 duplicated staged-fetch ladders must be extracted into `resolveRestoreSource` *before* the `source` param lands, or the param gets edited in three places. Pure refactor pinned by golden tests.
-**Delivers:** One `resolveRestoreSource(row, requested)` helper, byte-identical behavior.
-**Addresses:** Prerequisite for restore-source selection (P1)
-**Avoids:** Pitfall 10 (twin-seam bypass), the ladder-drift trap
+**Pins that do NOT move:** `data-a 634 / data-v 95 / data-r 64` are token counts over `src/**/*.js`
+— a pure reformat cannot change them. If they move, a real edit slipped into the commit.
 
-### Phase 4: Restore-source backend — `source` param + probe route
-**Rationale:** Depends on Phase 3. The probe route can land here; refusal keys ride the same commit.
-**Delivers:** Optional `body.source` on restore routes (omitted = registry order, backward compatible), `sources[]` derived server-side in the backups GET, `POST /api/backup/restore/source-check` with keyed throttle, `restoreSourceNotMirrored`/`restoreSourceUnavailable` ×5 locales.
-**Addresses:** Restore-source selection server side (P1)
-**Avoids:** Pitfalls 10, 11, 12 (source frozen at staging start; no new stage enums)
+---
 
-### Phase 5: Restore-source SPA + OIDC docs
-**Rationale:** Depends on Phase 4; docs are independent and light — they can ride this phase or run parallel. The docs' "copy Object ID" step pairs with the mappings paste field (adjacent phases rule).
-**Delivers:** Restore dialog source selector rendering `sources[]` with on-demand availability badges; DEPLOY.md linking-policy rewrite (ApplicationGroup manifest, Enterprise App assignment, trust-tenant-email decision tree, guest carve-out, symptom table); `.env.example` expansion.
-**Addresses:** Restore picker + availability UI (P1), DEPLOY.md rewrite (P1)
-**Avoids:** Pitfalls 7, 8, 9 (docs verified against server.js:6673–6715; zero probes on page load)
+## 3. The carve-outs — four decisions, four different reasons
 
-### Phase Ordering Rationale
+| Path | Reason to exclude | Evidence |
+|---|---|---|
+| `public/sw.js` | sha256 byte-identity pin (`3536255a…` → `a9c7beab…`) + 2 verbatim handler-line pins; the test's own message says *"STOP and justify; do NOT update the pin to make this pass"*; standing v2.7 ruling: zero edits | 3 assertions |
+| `src/lib/timezones.js` | **generated** by `scripts/gen-timezones.mjs` with `JSON.stringify` (double quotes) against `singleQuote: true` — formatting the artifact guarantees permanent generator drift | 838 changed lines |
+| `docs/` | fenced operator snippets are copy-paste contracts: §19's `docker-compose.yml` fragment is dedented from 4 spaces to column 0, so the documented snippet becomes **invalid YAML**. A test also asserts an exact table header | content regression, untested |
+| `README.md` | same class as `docs/`, 41 lines of churn, no gate benefit | — |
 
-- **Phases 1–2 = the mappings feature; 3–4–5 = restore-source + docs.** Each feature is a server-first, client-second pair — the house pattern.
-- **The extraction-before-extension rule (Phase 3 before Phase 4) is the only non-negotiable ordering trap** in this milestone.
-- Every phase carries the standing gates: keyed refusals ×5 locales in the same commit, pg-parity suite, Playwright e2e on existing fixtures, chunk-gate for the new lazy route.
+Each addition carries a justification comment in `.prettierignore`, which already documents its
+`.planning` / `.gsd` entries in the same style.
 
-### Research Flags
+---
 
-Phases likely needing deeper research during planning:
-- **Phase 3 (ladder extraction):** refactor with behavioral-pinning requirements — golden tests must be designed carefully before touching three call sites
-- **Phase 4 (restore-source backend):** touches the sha256-guarded twin seam, restore lock, and run-state machine — the highest-consequence integration in the milestone
+## 4. Archive — 18 directories, 5 of them already archived, and one command that cannot work
 
-Phases with standard patterns (skip research-phase):
-- **Phase 1:** guard ladder + funnel reuse is copy-verbatim from two existing routes
-- **Phase 2:** governance.js is the direct analog; picker patterns shipped in v3.2/v3.4
-- **Phase 5 (docs):** content verified against shipped v1.6 SSO semantics; no code paths change
+Full detail: `ARCHITECTURE.md` §Anti-Pattern 1 and `FEATURES.md` §Workstream 1.
 
-## Confidence Assessment
+- `.planning/phases/` holds **18** dirs (101–118), not 13. Six destination folders
+  (`v3.7-phases` … `v3.12-phases`) **have never existed**.
+- **101–105 are byte-identical duplicates** of `milestones/v3.6-phases/` (`diff -rq` silent on all
+  five). v3.6 archived by *copy* where v3.5 archived by *move*. Following the v3.6 precedent
+  reproduces the bug.
+- **`phases clear` cannot do this archive.** Measured in a scratch repo: it moves *every*
+  non-sentinel dir into *one* `<archive-version>-phases/` folder. With six milestones stacked, one
+  invocation mislabels five milestones' history and stacks duplicates under the wrong label. The
+  correct tool is **six `git mv` batches**, then one `phases clear --confirm` that reports
+  `{"cleared": 0}` as the *proof* the directory is empty.
 
-| Area | Confidence | Notes |
-|------|------------|-------|
-| Stack | HIGH | Zero additions; verified against package.json and shipped v3.2–v3.5 seams |
-| Features | HIGH | Cross-checked against Keycloak, Grafana, Unleash, restic/Proxmox conventions + learn.microsoft.com manifest reference |
-| Architecture | HIGH | Every line reference read directly in the live codebase, not inferred |
-| Pitfalls | HIGH | Codebase-grounded (groups.js, server.js, export/restore.js, DEPLOY.md) with per-pitfall phase mapping |
+Target layout: `106,107,108 → v3.7-phases` · `109,110 → v3.8` · `111,112,113 → v3.9` ·
+`114,115 → v3.10` · `116,117 → v3.11` · `118 → v3.12`.
 
-**Overall confidence:** HIGH — this is integration research on a well-documented internal codebase with locked decisions; external docs were only needed for the Entra manifest behavior (confirmed).
+---
 
-### Gaps to Address
+## 5. Release identity — the debt nobody listed
 
-- **Label mismatch display feasibility:** FEATURES.md marks it additive *only if* the last-seen GUID→display-name snapshot is already stored — verify during Phase 1 planning whether v3.2 reconciliation persists that data; defer to v1.x if not.
-- **Dead-mapping inline hints data availability:** the "not seen since X" hint assumes last-seen timestamps exist; confirm the exact payload shape during Phase 1/2 planning.
-- **Chunk-gate manifest:** confirm whether the 500 kB chunk gate enumerates chunks explicitly; if so, add `mappings` to it in Phase 2.
-- **Restore probe UX placement:** health badges on the Backup console (source-side) are v1.x — decide during Phase 5 planning whether to include.
+`git tag v3.13` → `package.json` `3.12.0`, `package-lock.json` `3.12.0`, CHANGELOG top entry
+`[3.12.0]`. There is **no `3.13.0` anywhere**. No test, no CI step, and no runtime surface checks
+this (`/api/health` returns `{ ok, uptime }`; the Dockerfile stamps no version).
+
+**The bump target is `3.13.0`, not `3.14.0`** — the debt is a missing release record, not a forward
+version. `npm version 3.13.0 --no-git-tag-version` writes both JSON files correctly; hand-editing
+`package.json` alone leaves a split-brain lockfile. Zero consumers to update: no version string
+exists in `server.js`, `src/` or `index.html`.
+
+**Retroactive tag repair:** prefer a forward-fix commit + annotation (Option A) over `git tag -f`.
+Re-pointing is defensible only for a single-maintainer self-hosted repo and only if recorded.
+
+**The durable fix is a gate**, not vigilance: `test/release-identity.test.mjs` asserting
+`package.json.version === package-lock.json.version ===` the CHANGELOG's first heading.
+
+---
+
+## 6. The parks — isolated green is the null result, not evidence
+
+Full detail: `PITFALLS.md` §Pitfall 8.
+
+The milestone's original protocol ("×20 isolated; green closes the park") is **scientifically
+invalid for this family**, and the files say so themselves:
+
+> *"It never reproduces isolated — 110 verification: 16/16 x2 isolated green."* — `backup-routes.test.mjs` header
+
+That file is *still* a documented flake. The corpus already contains **32 isolated-green runs** of
+flakes that still fail in the suite. Reproduced live during research: full suite → 1 failure; same
+file isolated ×3 → **45/45 green**, same hour, same tree.
+
+**Structural reason:** `--test-concurrency=2` runs two files in flight. An isolated run is
+`--test-concurrency=1` by construction — it *deletes* the second party to the race instead of
+observing it. You cannot measure a two-process race from a one-process run.
+
+**The approach chosen:** classify before measuring. For each park ask *"is there a code path that
+makes the failure deterministic?"* — Phase 119's template, where the real proof was a **swallowed
+throw** found by reading `server.js`, and the 20 runs merely corroborated. If such a path exists,
+the fix is a code change. If not, the flake is contention by elimination and closes honestly as
+**"documented, cause identified, unfixed"** — the posture this project has already shipped three
+milestones on.
+
+**All three recorded coordinates are stale:**
+- `backup-routes.test.mjs:48` is a line inside the `KNOWN FLAKE` header comment; the real target is
+  the test at **534**, and the header still cites `~:508`.
+- `governance.test.mjs:242` is the `member_released` assertion inside the test at **197**; the
+  record calls it "the operator-workspaces-members test", a name that **does not exist** in the file.
+- `locale-registry-fixture` has no line at all; the scan-gate test is at **161**.
+
+Parks should be **keyed on test name**, with line numbers demoted to a hint.
+
+---
+
+## 7. Unresolved conflict between researchers — parks before or after the reformat?
+
+Two researchers disagree; the orchestrator records both rather than silently picking one.
+
+- **FEATURES.md and PITFALLS.md: parks LAST.** The `test/` zone rewrites all three park files
+  (`governance.test.mjs` 514 → 577 lines). Evidence taken before is invalidated by the next commit.
+- **ARCHITECTURE.md: parks FIRST.** Evidence should describe *pristine* code, and the reformat will
+  move the anchors regardless, so record them early and annotate the drift (D-119-6).
+
+**Resolution adopted:** split the work, which dissolves the conflict.
+1. **Classification happens early** (with bookkeeping), because it is read-only, cheap, and decides
+   whether a *code fix* is needed — and a code fix must never be entangled with a reformat commit.
+2. **If a deterministic path is found** → its own phase, *before* the reformat, as a real source change.
+3. **If not** → the parks close as "documented, cause identified, unfixed", with any Tier-1
+   full-suite evidence (`×3` consecutive green at `--test-concurrency=2`, the config that fails)
+   taken **after** the reformat, so it describes the shipped tree.
+
+Tier-2 (isolated green, any multiple) never closes a park. Tier-3 (isolated green at
+`--test-concurrency=1`, or `--test-isolation=none`) is actively misleading.
+
+---
+
+## 8. Implications for the roadmap
+
+**Order is load-bearing: bookkeeping → reformat → park evidence.**
+
+1. **Bookkeeping first.** No code churn. Fixes release identity and the archive split *before* the
+   260-file diff, so the reformat is attributable to v3.14. Also performs the park classification.
+2. **Reformat second, in zones, `test/` last.** Each zone commit carries its reformat *and* its
+   repairs — a zone is done when `i18n:scan` + `lint` + `npm test` + pins are green. Four green
+   commits, never one red one.
+3. **Park evidence last**, on the settled tree.
+
+**Zone order (by blast radius, breaking zones first):** `src/` (43) → `e2e/` (20) → `server.js`
+alone (1) → rest remainder (24) → `test/` (167, last, because the repairs from every earlier zone
+live there — formatting tests first means formatting them twice).
+
+**Gate triple per zone, in this order:** `node scripts/i18n-scan.mjs` → `npm run lint` → `npm test`
+→ `git status --short` (empty, proving the suite restored its probes). `prettier --check` is **not**
+a valid gate during the milestone — it is the thing being changed.
+
+**Verification cost:** ~7 min per full suite run × 4 zones ≈ 30 min. Non-negotiable: a single
+combined 260-file commit makes a red suite undiagnosable.
+
+**Anti-patterns to refuse explicitly:** one `prettier --write .` commit · one `phases clear` for six
+milestones · updating `SW_HASH_PIN` to pass · adding the scanner's violations to the allow-list ·
+a "green baseline" commit followed by a "red reformat" commit · `phases clear --force` ·
+`--test-concurrency=1` or `--test-isolation=none` "to stabilise CI" (R-20's +60% tax).
+
+---
+
+## 9. Confidence
+
+| Area | Level | Basis |
+|---|---|---|
+| Reformat blast radius | **HIGH** | Full suite run before/after on a clean copy of `HEAD`; 19 failures enumerated by name |
+| Carve-outs | **HIGH** | Each exclusion measured (sha256 flip, 838 generator lines, YAML dedent) |
+| Archive mechanics | **HIGH** | `phases clear` behaviour reproduced in a scratch repo; 101–105 byte-identity via `diff -rq` |
+| Release identity | **HIGH** | Both JSON version fields and the CHANGELOG head read directly; tag inspected |
+| Park outcomes | **MEDIUM** | Coordinates verified stale; whether any park reproduces is unknowable without the classification |
+| Park ordering | **CONFLICT** | Two researchers disagree; resolution recorded in §7 |
+
+---
 
 ## Sources
 
-### Primary (HIGH confidence)
-- Codebase reads (2026-11-27): `groups.js`, `server.js` (multiple verified ranges), `export/{backup,restore,s3,ftp,smb}.js`, `db-adapter.mjs`, `src/shell/{layout,render}.js`, `src/core/api.js`, `src/pages/governance.js`, `docs/DEPLOY.md`, `package.json`
-- learn.microsoft.com — Entra app manifest `groupMembershipClaims` reference (ApplicationGroup semantics)
-- Grafana Entra ID OAuth docs, GeoServer Azure OIDC, Open WebUI Entra group sync, Broadcom KB (empty-groups-claim failure mode)
-
-### Secondary (MEDIUM confidence)
-- Keycloak Server Administration (mapping admin conventions, sync-at-login semantics), Unleash Keycloak group-sync docs, Netbox SSO discussion
-- restic/Proxmox restore conventions (explicit source selection + readiness checks)
-
-### Tertiary (LOW confidence)
-- None material — no speculative sources; the only MEDIUM items above are established tool behaviors
+- `.planning/research/STACK.md` · `FEATURES.md` · `ARCHITECTURE.md` · `PITFALLS.md` — the four
+  dimension studies for v3.14
+- `.planning/research/V3.14-ORCHESTRATOR-VERIFICATION.md` — the orchestrator's independent
+  full-suite reproduction (authoritative where numbers differ)
+- `.planning/research/archive-v3.6/` — the previous milestone's generic-named research files,
+  preserved after this milestone's researchers took over the fixed template filenames
+  (recoverable from `f6c39e86`)
+- Repository ground truth measured 2026-11-29 at `b4774cb1`: `package.json`, `package-lock.json`,
+  `CHANGELOG.md`, `.prettierrc.json`, `.prettierignore`, `.github/workflows/ci.yml`,
+  `scripts/i18n-scan.mjs`, `test/sw-contract.test.mjs`, `test/backup-routes.test.mjs`,
+  `test/governance.test.mjs`, `test/locale-registry-fixture.test.mjs`, `.planning/phases/`,
+  `.planning/milestones/`
 
 ---
-*Research completed: 2026-11-27*
-*Ready for roadmap: yes*
+
+*Research synthesized: 2026-11-29 for v3.14 Backlog Debt Clearance*

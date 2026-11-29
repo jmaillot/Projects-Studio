@@ -45,10 +45,7 @@ test('no decryptTotpSecret expression is followed by a nullish or || fallback (D
 });
 
 test('requireTotpSecret returns ok:false on null — never a plaintext pass-through', () => {
-  const body = serverSource.slice(
-    serverSource.indexOf('function requireTotpSecret'),
-    serverSource.indexOf('/* D-46: pending'),
-  );
+  const body = serverSource.slice(serverSource.indexOf('function requireTotpSecret'), serverSource.indexOf('/* D-46: pending'));
   assert.match(body, /return secret \? \{ ok: true, secret \} : \{ ok: false \};/, 'the wrapper shape moved');
   assert.ok(!/\?\?/.test(body) && !/\|\|/.test(body), 'the wrapper itself carries a fallback');
 });
@@ -98,11 +95,7 @@ test('the shared helper is the ONLY wrapped call site — step-ups verify any fa
      secret directly (no wrapped local, no factor-row lookup — Pitfall 2). */
   assert.equal((serverSource.match(/const wrapped = requireTotpSecret\(/g) || []).length, 1, 'the helper is the only wrapped call site (D-10)');
   assert.equal((serverSource.match(/verifyTotpCode\(wrapped\.secret/g) || []).length, 1, 'wrapped.secret must feed verifyTotpCode inside the helper only');
-  assert.equal(
-    (serverSource.match(/if \(!wrapped\.ok\) continue;/g) || []).length,
-    1,
-    'the helper must skip an undecryptable factor alone (D-12)',
-  );
+  assert.equal((serverSource.match(/if \(!wrapped\.ok\) continue;/g) || []).length, 1, 'the helper must skip an undecryptable factor alone (D-12)');
   assert.equal(
     (serverSource.match(/if \(!wrapped\.ok\) return 'masterKey';/g) || []).length,
     0,
@@ -296,8 +289,8 @@ test('the migration filter and re-check share exactly ONE version-recognizer pre
   /* The two v1-only shapes are gone for good: a resurfaced `not like 'v1:%'`
      sole filter or `startsWith('v1:')` re-check would destroy future-version
      envelope rows on boot (T-25-01). */
-  assert.ok(!serverSource.includes("not like 'v1:%'"), "a v1-only SQL filter resurfaced");
-  assert.ok(!serverSource.includes("startsWith('v1:')"), "a v1-only startsWith re-check resurfaced");
+  assert.ok(!serverSource.includes("not like 'v1:%'"), 'a v1-only SQL filter resurfaced');
+  assert.ok(!serverSource.includes("startsWith('v1:')"), 'a v1-only startsWith re-check resurfaced');
 
   /* The in-transaction D-75 re-check calls the shared predicate — the
      defense-in-depth layers cannot silently drift apart. */
@@ -318,8 +311,8 @@ test('requireTotpSecret keeps its D-77/D-79 signature and single-decrypt-boundar
 /* ---------- KEY-02 (Phase 25): keyring + v2 envelope ---------- */
 
 const SUITE_KEY = 'projects-enc-suite-key';
-const sha256Hex = (m) => crypto.createHash('sha256').update(m).digest('hex');
-const idOf = (m) => sha256Hex(m).slice(0, 8); // D-K3 mirror: first 8 hex of sha256(raw material)
+const sha256Hex = m => crypto.createHash('sha256').update(m).digest('hex');
+const idOf = m => sha256Hex(m).slice(0, 8); // D-K3 mirror: first 8 hex of sha256(raw material)
 
 /* Test-side v2 mirror (envelope mirror pattern): wraps a known secret exactly
    as D-K4 specifies, against an explicit key material — used to plant

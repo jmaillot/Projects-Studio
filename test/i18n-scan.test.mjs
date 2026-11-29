@@ -16,7 +16,18 @@ import path from 'node:path';
 import url from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-import { scanSource, scanTree, compare, EXCLUDED_FILES, main, sweepDisplayLabels, scanServerNotifKeys, notifParity, findDeadKeys, DEAD_KEY_ALLOWLIST } from '../scripts/i18n-scan.mjs';
+import {
+  scanSource,
+  scanTree,
+  compare,
+  EXCLUDED_FILES,
+  main,
+  sweepDisplayLabels,
+  scanServerNotifKeys,
+  notifParity,
+  findDeadKeys,
+  DEAD_KEY_ALLOWLIST,
+} from '../scripts/i18n-scan.mjs';
 import en from '../src/locales/en.json' with { type: 'json' };
 
 const REPO_ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
@@ -540,14 +551,16 @@ test('the build gate exits 1 through a real subprocess when a server file carrie
     'test/fixtures/i18n-pending.json': JSON.stringify([]),
   });
   const driver = [
-    "import { main } from " + JSON.stringify(path.join(REPO_ROOT, 'scripts/i18n-scan.mjs')) + ';',
-    'const options = ' + JSON.stringify({
-      root: path.join(dir, 'src'),
-      allowList: path.join(dir, 'test/fixtures/i18n-pending.json'),
-      catalogue: path.join(dir, 'src/locales/en.json'),
-      frCatalogue: path.join(dir, 'src/locales/fr.json'),
-      serverFiles: [path.join(dir, 'server.js')],
-    }) + ';',
+    'import { main } from ' + JSON.stringify(path.join(REPO_ROOT, 'scripts/i18n-scan.mjs')) + ';',
+    'const options = ' +
+      JSON.stringify({
+        root: path.join(dir, 'src'),
+        allowList: path.join(dir, 'test/fixtures/i18n-pending.json'),
+        catalogue: path.join(dir, 'src/locales/en.json'),
+        frCatalogue: path.join(dir, 'src/locales/fr.json'),
+        serverFiles: [path.join(dir, 'server.js')],
+      }) +
+      ';',
     'process.exit(main([], options));',
   ].join('\n');
   let code = 0;
@@ -598,7 +611,9 @@ test('src/data/seed.js is never scanned', () => {
 const LIVE = { 'a.live': 'Live', 'a.gone': 'Gone' };
 
 function deadOf(catalogue, sources) {
-  return findDeadKeys(catalogue, sources).map(f => f.text).sort();
+  return findDeadKeys(catalogue, sources)
+    .map(f => f.text)
+    .sort();
 }
 
 /* The live src/ tree as a { relPath: text } map, for the whole-tree dead check. */
@@ -664,5 +679,9 @@ test('the live post-teardown tree is dead-key clean', () => {
   for (const file of ['server.js', 'mailer.js']) sources[file] = fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
   for (const [rel, text] of walkSrcTexts()) sources[rel] = text;
   const dead = findDeadKeys(catalogue, sources).filter(f => !DEAD_KEY_ALLOWLIST.some(p => f.text.startsWith(p)));
-  assert.deepEqual(dead.map(f => f.text), [], `live dead keys: ${dead.map(f => f.text).join(', ')}`);
+  assert.deepEqual(
+    dead.map(f => f.text),
+    [],
+    `live dead keys: ${dead.map(f => f.text).join(', ')}`,
+  );
 });

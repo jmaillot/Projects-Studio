@@ -44,7 +44,11 @@ for (const role of ['backup_operator', 'restore_operator']) {
     try {
       const op = await grantRole(server, `op-scopes-${role}@test.local`, role);
       // an archived workspace must be excluded
-      withDb(server.dbPath, db => db.prepare('insert into workspaces (id, slug, name, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,1)').run('ws-arch', 'arch', 'Archived', '{}', 1, Date.now(), Date.now()));
+      withDb(server.dbPath, db =>
+        db
+          .prepare('insert into workspaces (id, slug, name, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,1)')
+          .run('ws-arch', 'arch', 'Archived', '{}', 1, Date.now(), Date.now()),
+      );
       const res = await op.get('/api/backup/scopes');
       assert.equal(res.status, 200, `${role}: ${JSON.stringify(res.data)}`);
       assert.ok(Array.isArray(res.data.workspaces), 'workspaces array');
@@ -65,11 +69,22 @@ test('GET /api/backup/scopes: projects entries carry exactly {id, name} from the
   try {
     const op = await grantRole(server, `op-scopes-proj@test.local`, 'backup_operator');
     const ws = withDb(server.dbPath, db => db.prepare('select id from workspaces limit 1').get());
-    withDb(server.dbPath, db => db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify({ data: { projects: [{ id: 'p1', name: 'Alpha', extra: 'drop-me' }, { id: 'p2' }] } }), ws.id));
+    withDb(server.dbPath, db =>
+      db
+        .prepare('update workspaces set doc = ? where id = ?')
+        .run(JSON.stringify({ data: { projects: [{ id: 'p1', name: 'Alpha', extra: 'drop-me' }, { id: 'p2' }] } }), ws.id),
+    );
     const res = await op.get('/api/backup/scopes');
     assert.equal(res.status, 200);
     const entry = res.data.workspaces.find(w => w.id === ws.id);
-    assert.deepEqual(entry.projects, [{ id: 'p1', name: 'Alpha' }, { id: 'p2', name: 'p2' }], 'live doc projects, name falls back to id, extra keys dropped');
+    assert.deepEqual(
+      entry.projects,
+      [
+        { id: 'p1', name: 'Alpha' },
+        { id: 'p2', name: 'p2' },
+      ],
+      'live doc projects, name falls back to id, extra keys dropped',
+    );
   } finally {
     await server.stop();
   }

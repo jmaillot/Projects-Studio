@@ -42,8 +42,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const RUN_FILE = 'backup-workspace-20261123-130000.tar.gz';
 const shaOf = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 
-const verifyAuditRows = srv =>
-  withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'backup_verify%' order by created_at, id").all());
+const verifyAuditRows = srv => withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'backup_verify%' order by created_at, id").all());
 const userIdByEmail = (srv, email) => withDb(srv.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
 const runRowById = (srv, id) =>
   withDb(srv.dbPath, db => db.prepare('select checksum_ok, checksum_checked_at, sha256, filename, uploaded from backup_runs where id = ?').get(id));
@@ -60,9 +59,25 @@ async function makeBackupOp(server, email) {
 function insertRun(server, { scope = { kind: 'workspace', id: 'w1' }, uploaded = 0, filename = RUN_FILE, sha = null } = {}) {
   const id = crypto.randomUUID();
   withDb(server.dbPath, db =>
-    db.prepare(
-      'insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, uploaded, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    ).run(id, null, JSON.stringify(scope), 'manual', 'succeeded', Date.now() - 60000, Date.now(), 1234, 2048, sha || '0'.repeat(64), filename, uploaded, Date.now()),
+    db
+      .prepare(
+        'insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, uploaded, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(
+        id,
+        null,
+        JSON.stringify(scope),
+        'manual',
+        'succeeded',
+        Date.now() - 60000,
+        Date.now(),
+        1234,
+        2048,
+        sha || '0'.repeat(64),
+        filename,
+        uploaded,
+        Date.now(),
+      ),
   );
   return id;
 }
@@ -191,7 +206,14 @@ test('the throttle: ten attempts consume the budget — the 11th is 429 tooManyA
 
 maybeMinio('90-02 e2e: S3-located archive verifies through downloadToStaged — 200 { ok: true } with the row persisted', async () => {
   const bucket = `projects-studio-verify-e2e-${crypto.randomUUID().slice(0, 8)}`;
-  await createBucket({ endpoint: minioUrl, bucket, accessKeyId: S3_ENV().S3_ACCESS_KEY_ID, secretAccessKey: S3_ENV().S3_SECRET_KEY, region: 'us-east-1', pathStyle: true });
+  await createBucket({
+    endpoint: minioUrl,
+    bucket,
+    accessKeyId: S3_ENV().S3_ACCESS_KEY_ID,
+    secretAccessKey: S3_ENV().S3_SECRET_KEY,
+    region: 'us-east-1',
+    pathStyle: true,
+  });
 
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-verify-e2e-'));
   const server = await startServer({ dataDir, env: { ...S3_ENV(), S3_BUCKET: bucket } });

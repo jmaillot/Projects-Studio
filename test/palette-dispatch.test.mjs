@@ -83,7 +83,11 @@ function stubFetch() {
     }
     /* workspace load: the client reads id/slug/role/memberId/revision off it */
     if (/\/api\/workspaces\/[^/]+$/.test(path)) {
-      return { ok: true, status: 200, text: async () => JSON.stringify({ id: 'w1', slug: 'acme', name: 'Acme', color: '#123456', role: 'owner', memberId: 'm1', revision: 1 }) };
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ id: 'w1', slug: 'acme', name: 'Acme', color: '#123456', role: 'owner', memberId: 'm1', revision: 1 }),
+      };
     }
     return { ok: true, status: 200, text: async () => '{}' };
   };

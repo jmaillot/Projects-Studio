@@ -84,8 +84,7 @@ async function makeWorkspace(tasks, prefs, tz = TZ, srv = server) {
   return { ws, memberId: mem.member_id, userId: mem.user_id, email: owner.email, tasks: fixtureTasks };
 }
 
-const revisionOf = (slug, srv = server) =>
-  withDb(srv.dbPath, db => db.prepare('select revision from workspaces where slug = ?').get(slug).revision);
+const revisionOf = (slug, srv = server) => withDb(srv.dbPath, db => db.prepare('select revision from workspaces where slug = ?').get(slug).revision);
 const notifRows = (slug, srv = server) =>
   withDb(srv.dbPath, db => JSON.parse(db.prepare('select doc from workspaces where slug = ?').get(slug).doc).data.notifs);
 const digestKeys = wsId =>
@@ -191,11 +190,13 @@ function addPeerMember(ws, docPatch = null, scope = null, srv = server) {
   const peerEmail = `peer-${seq}@test.local`;
   withDb(srv.dbPath, db => {
     db.prepare('insert into users (id, email, name, password_hash, created_at) values (?,?,?,?,?)').run(
-      peerUserId, peerEmail, 'Peer', 'not-a-real-hash', Date.now(),
+      peerUserId,
+      peerEmail,
+      'Peer',
+      'not-a-real-hash',
+      Date.now(),
     );
-    db.prepare('insert into memberships (workspace_id, user_id, role, member_id, scope) values (?,?,?,?,?)').run(
-      ws.id, peerUserId, 'member', 'm-peer', scope,
-    );
+    db.prepare('insert into memberships (workspace_id, user_id, role, member_id, scope) values (?,?,?,?,?)').run(ws.id, peerUserId, 'member', 'm-peer', scope);
     const doc = JSON.parse(db.prepare('select doc from workspaces where id = ?').get(ws.id).doc);
     doc.data.members.push({ id: 'm-peer', name: 'Peer', email: peerEmail, userId: null, tz: TZ });
     if (docPatch) docPatch(doc);
@@ -269,14 +270,19 @@ test('DIGEST-01: opted-in member gets ONE localized digest at 08:00 — due-toda
   assert.equal(digestKeys(wsB.id).length, 0, 'no digest claim without a stored email_digest === true row');
   assert.ok(uidB, 'membership carries a user_id');
   assert.ok(!smtp.payloads.some(raw => raw.includes(`/w/${wsB.slug}/`)), 'no digest email for the opted-out workspace');
-  assert.equal(resB.digests, 1, 'only ws\'s overdue catch-up digest fires — wsB (no stored opt-in row) contributes zero sends');
+  assert.equal(resB.digests, 1, "only ws's overdue catch-up digest fires — wsB (no stored opt-in row) contributes zero sends");
 });
 
 /* ---------------- CR-01 recipient-scope pin (38-03, multi-member) ---------------- */
 
-test('CR-01: a digest recipient receives ONLY their own, in-scope tasks — never another member\'s tasks or out-of-scope titles', async () => {
+test("CR-01: a digest recipient receives ONLY their own, in-scope tasks — never another member's tasks or out-of-scope titles", async () => {
   const DUE = '2026-04-20'; // fresh date — the pass scans every workspace
-  const { ws, userId: m1UserId, email: m1Email, memberId: m1MemberId } = await makeWorkspace(
+  const {
+    ws,
+    userId: m1UserId,
+    email: m1Email,
+    memberId: m1MemberId,
+  } = await makeWorkspace(
     m => [
       task(m, { key: 'K-A1', title: 'Ordinary task', due: DUE }),
       task(m, { key: 'K-A2', title: 'Private task', due: DUE, project: 'p-private' }),
@@ -293,9 +299,7 @@ test('CR-01: a digest recipient receives ONLY their own, in-scope tasks — neve
     JSON.stringify({ teams: [], projects: ['p1'] }),
   );
   withDb(server.dbPath, db =>
-    db.prepare('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)').run(
-      ws.id, peer.userId, JSON.stringify(DIGEST_ONLY),
-    ),
+    db.prepare('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)').run(ws.id, peer.userId, JSON.stringify(DIGEST_ONLY)),
   );
 
   const res = await trigger(at8(DUE));
@@ -314,7 +318,7 @@ test('CR-01: a digest recipient receives ONLY their own, in-scope tasks — neve
      over-suppress — both of M1's own tasks appear, the peer's does not. */
   assert.ok(digestM1.text.includes(`/w/${ws.slug}/task/K-A1`), 'M1 digest lists K-A1');
   assert.ok(digestM1.text.includes(`/w/${ws.slug}/task/K-A2`), 'M1 digest lists K-A2 (M1 can read the private project)');
-  assert.ok(!digestM1.text.includes('K-B1'), 'M1 digest does NOT list the peer\'s task K-B1');
+  assert.ok(!digestM1.text.includes('K-B1'), "M1 digest does NOT list the peer's task K-B1");
 
   /* Exactly one digest claim per opted-in member. */
   assert.deepEqual(
@@ -336,7 +340,10 @@ test('SC-2: a second 08:00 pass (simulated restart) sends nothing and the ledger
 
   const second = await trigger(at8('2026-02-01'));
   assert.equal(digestKeys(ws.id).length, 1, 'exactly one digest ledger key after the replay pass');
-  const replayed = smtp.payloads.slice().map(decode).filter(x => x.to === email && x.text.includes(`/w/${ws.slug}/`));
+  const replayed = smtp.payloads
+    .slice()
+    .map(decode)
+    .filter(x => x.to === email && x.text.includes(`/w/${ws.slug}/`));
   assert.equal(replayed.length, 1, 'no second SMTP payload for the same day');
   assert.equal(second.digests, 0, 'digests is 0 on the second response');
 });
@@ -360,7 +367,10 @@ test('D-12: nothing due or overdue → no email, no ledger claim, no revision bu
 
 test('D-01/D-02: missed 08:00 → 14:00 catch-up delivers once, with content computed at 14:00', async () => {
   const { ws, userId, email, tasks } = await makeWorkspace(
-    m => [task(m, { id: 'tEarly', key: 'K-C1', title: 'Early task', due: '2026-01-30' }), task(m, { id: 'tLate', key: 'K-C2', title: 'Rescheduled task', due: '2026-02-05' })],
+    m => [
+      task(m, { id: 'tEarly', key: 'K-C1', title: 'Early task', due: '2026-01-30' }),
+      task(m, { id: 'tLate', key: 'K-C2', title: 'Rescheduled task', due: '2026-02-05' }),
+    ],
     DIGEST_ONLY,
   );
 
@@ -400,8 +410,14 @@ test('DIGEST-02: digest user loses reminder emails at the fan-out — inbox rows
   const revisionBefore = revisionOf(ws.slug);
 
   const res = await trigger(at8('2026-03-02'));
-  assert.ok(res.emitted.some(n => n.type === 'due_reminder' && n.task === tasks[0].id), 'due_reminder notif emitted by the reminder loop');
-  assert.ok(res.emitted.some(n => n.type === 'past_due' && n.task === tasks[1].id), 'past_due notif emitted by the reminder loop');
+  assert.ok(
+    res.emitted.some(n => n.type === 'due_reminder' && n.task === tasks[0].id),
+    'due_reminder notif emitted by the reminder loop',
+  );
+  assert.ok(
+    res.emitted.some(n => n.type === 'past_due' && n.task === tasks[1].id),
+    'past_due notif emitted by the reminder loop',
+  );
 
   const msgs = await waitFor(smtp, 1, 'digest email');
   await new Promise(r => setTimeout(r, 500)); // let any (wrongly) unsuppressed reminder email land
@@ -423,7 +439,10 @@ test('D-11: email_reminder true AND false are BOTH suppressed for a digest user'
 
   const res = await trigger(at8('2026-03-03'));
   for (const { ws } of [on, off]) {
-    assert.ok(notifRows(ws.slug).some(n => n.type === 'due_reminder'), `reminder row present for ${ws.slug}`);
+    assert.ok(
+      notifRows(ws.slug).some(n => n.type === 'due_reminder'),
+      `reminder row present for ${ws.slug}`,
+    );
     const wsRows = notifRows(ws.slug).map(n => n.task);
     assert.ok(res.emitted.filter(n => n.task && wsRows.includes(n.task)).length > 0, `emitted rows correspond to doc notif rows for ${ws.slug}`);
   }
@@ -431,19 +450,23 @@ test('D-11: email_reminder true AND false are BOTH suppressed for a digest user'
   /* Phase 91: the two same-user workspaces coalesce into ONE aggregated email. */
   const payloadsBeforeD11 = smtp.payloads.length;
   await new Promise(r => setTimeout(r, 500));
-  const mine = smtp.payloads.slice(payloadsBeforeD11).map(decode).filter(x => x.to === on.email && /Daily digest/.test(x.subject));
+  const mine = smtp.payloads
+    .slice(payloadsBeforeD11)
+    .map(decode)
+    .filter(x => x.to === on.email && /Daily digest/.test(x.subject));
   assert.equal(mine.length, 1, `exactly one digest email for the user (got ${mine.length})`);
   for (const { ws } of [on, off]) {
-    assert.deepEqual(digestKeys(ws.id), [`${ws.id}:${on.userId}:digest:2026-03-03`], `byte-compatible claim for ${ws.slug} (reminder emails still suppressed — digest wins)`);
+    assert.deepEqual(
+      digestKeys(ws.id),
+      [`${ws.id}:${on.userId}:digest:2026-03-03`],
+      `byte-compatible claim for ${ws.slug} (reminder emails still suppressed — digest wins)`,
+    );
   }
 });
 
 /* SC-3: mention + assignment emails fire UNCHANGED for a digest user. */
 test('SC-3: mention and assign emails still fire immediately for a digest user', async () => {
-  const { ws, email, memberId } = await makeWorkspace(
-    m => [task(m, { key: 'K-M1', title: 'Mentioned task', due: '2026-03-04' })],
-    { email_digest: true },
-  );
+  const { ws, email, memberId } = await makeWorkspace(m => [task(m, { key: 'K-M1', title: 'Mentioned task', due: '2026-03-04' })], { email_digest: true });
   await trigger(at8('2026-03-04')); // suppress reminders; consume the digest
   await waitFor(smtp, 1, 'digest');
   const before = smtp.payloads.length;
@@ -469,15 +492,26 @@ test('SC-3: mention and assign emails still fire immediately for a digest user',
   assign.task = doc.data.tasks[0].id;
   withDb(server.dbPath, db => db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), ws.id));
   const cur = revisionOf(ws.slug);
-  const put = await owners.get(server.base).c.put(`/api/workspaces/${ws.slug}`, { revision: cur, doc: { ...doc, data: { ...doc.data, notifs: [...doc.data.notifs, mention, assign] } } });
+  const put = await owners
+    .get(server.base)
+    .c.put(`/api/workspaces/${ws.slug}`, { revision: cur, doc: { ...doc, data: { ...doc.data, notifs: [...doc.data.notifs, mention, assign] } } });
   assert.equal(put.status, 200, `doc push ${put.status}`);
 
   const msgs = await waitFor(smtp, 2, 'mention + assign emails');
   void before;
-  const kinds = msgs.filter(x => x.to === email).map(x => x.subject).join(' | ');
+  const kinds = msgs
+    .filter(x => x.to === email)
+    .map(x => x.subject)
+    .join(' | ');
   assert.ok(!kinds.includes('Daily digest'), 'no digest re-send');
-  assert.ok(msgs.some(x => x.to === email && x.text.includes('You were mentioned')), 'mention email captured');
-  assert.ok(msgs.some(x => x.to === email && x.text.includes('Task assigned to you')), 'assign email captured');
+  assert.ok(
+    msgs.some(x => x.to === email && x.text.includes('You were mentioned')),
+    'mention email captured',
+  );
+  assert.ok(
+    msgs.some(x => x.to === email && x.text.includes('Task assigned to you')),
+    'assign email captured',
+  );
 });
 
 /* D-08/D-11: a digest-OFF member (no stored email_digest) keeps Phase 37
@@ -487,12 +521,22 @@ test('D-08: digest-OFF member (no stored prefs) still receives reminder emails a
   const { ws, email } = await makeWorkspace(m => [task(m, { key: 'K-OFF1', title: 'Reminder flows', due: '2026-03-05' })]);
 
   const res = await trigger(at8('2026-03-05'));
-  assert.ok(res.emitted.some(n => n.type === 'due_reminder'), 'reminder row emitted');
+  assert.ok(
+    res.emitted.some(n => n.type === 'due_reminder'),
+    'reminder row emitted',
+  );
   const payloadsBeforeD08 = smtp.payloads.length;
   await waitFor(smtp, 1, 'reminder email for the digest-OFF member');
   await new Promise(r => setTimeout(r, 500));
-  const mine = smtp.payloads.slice(payloadsBeforeD08).map(decode).filter(x => x.text.includes(`/w/${ws.slug}/`));
-  if (process.env.DBG91) console.log('D08 RAW:', smtp.payloads.slice(payloadsBeforeD08).map(r => (r.match(/^Subject: (.*)$/m) || [])[1]));
+  const mine = smtp.payloads
+    .slice(payloadsBeforeD08)
+    .map(decode)
+    .filter(x => x.text.includes(`/w/${ws.slug}/`));
+  if (process.env.DBG91)
+    console.log(
+      'D08 RAW:',
+      smtp.payloads.slice(payloadsBeforeD08).map(r => (r.match(/^Subject: (.*)$/m) || [])[1]),
+    );
   assert.equal(mine.length, 1, 'exactly one email for the workspace');
   assert.ok(!mine[0].subject.includes('Daily digest'), 'it is a reminder email, not a digest');
   assert.ok(mine[0].text.includes('K-OFF1'), 'the reminder mentions the task');
@@ -509,7 +553,11 @@ test('DIGEST-03: undefined-falsy and stored-false are OFF, stored true still opt
   const res = await trigger(at8('2026-03-06'));
   assert.equal(digestKeys(offU.ws.id).length, 0, 'undefined-falsy default → no digest claim');
   assert.equal(digestKeys(offF.ws.id).length, 0, 'stored email_digest: false → no digest claim');
-  assert.deepEqual(digestKeys(onT.ws.id), [`${onT.ws.id}:${onT.userId}:digest:2026-03-06`], 'stored email_digest: true still opts in through the same accessor');
+  assert.deepEqual(
+    digestKeys(onT.ws.id),
+    [`${onT.ws.id}:${onT.userId}:digest:2026-03-06`],
+    'stored email_digest: true still opts in through the same accessor',
+  );
   assert.ok(res.digests >= 1);
 
   /* Post-inversion the merged accessor no longer carries email_digest: true,
@@ -565,7 +613,9 @@ test('SUBJ-01 (Phase 91 supersession): a member of two workspaces gets ONE same-
   const toUser = msgs.filter(x => x.to === a.email && (x.text.includes('K-WSA') || x.text.includes('K-WSB')));
   assert.equal(toUser.length, 1, `exactly one email for the user (got ${toUser.length})`);
   assert.match(toUser[0].subject, /Daily digest|Résumé quotidien/, 'localized digest subject frame');
-  const row = withDb(server.dbPath, db => db.prepare('select ctx from email_outbox where kind = \'digest-aggregated\' and dedup_key = ?').get(`digest:user:${a.userId}:2026-05-10`));
+  const row = withDb(server.dbPath, db =>
+    db.prepare("select ctx from email_outbox where kind = 'digest-aggregated' and dedup_key = ?").get(`digest:user:${a.userId}:2026-05-10`),
+  );
   assert.ok(row, 'aggregated outbox row present');
   const ctx = JSON.parse(row.ctx);
   /* Catch-up honesty: stale opted-in workspaces legitimately contribute
@@ -621,7 +671,11 @@ test('SUBJ-02/D-06: a task whose project row has no name degrades to title-only 
 
 test('T-40-06: an invisible private project name appears NOWHERE in a non-member digest payload', async () => {
   const DUE = '2026-05-13';
-  const { ws, email: m1Email, memberId: m1MemberId } = await makeWorkspace(
+  const {
+    ws,
+    email: m1Email,
+    memberId: m1MemberId,
+  } = await makeWorkspace(
     m => [
       task(m, { key: 'K-V1', title: 'Visible task', due: DUE }),
       task(m, { key: 'K-H1', title: 'Hidden task', due: DUE, project: 'p-private' }),
@@ -635,9 +689,7 @@ test('T-40-06: an invisible private project name appears NOWHERE in a non-member
     JSON.stringify({ teams: [], projects: ['p1'] }),
   );
   withDb(server.dbPath, db =>
-    db.prepare('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)').run(
-      ws.id, peer.userId, JSON.stringify(DIGEST_ONLY),
-    ),
+    db.prepare('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)').run(ws.id, peer.userId, JSON.stringify(DIGEST_ONLY)),
   );
 
   await trigger(at8(DUE));
@@ -673,7 +725,12 @@ test('SUBJ-01/SC-5: subjectWs renders per-locale and the English-literal fallbac
 
   /* SC-5: a catalogue render throw degrades to the catch-frame English
      literal — subject keeps the [ws] prefix and the count. */
-  const broken = { ...enJson, get 'notif.digest.subjectWs'() { throw new Error('catalogue exploded'); } };
+  const broken = {
+    ...enJson,
+    get 'notif.digest.subjectWs'() {
+      throw new Error('catalogue exploded');
+    },
+  };
   registerCatalogue('en', broken);
   try {
     const d = decode(mk('en', 'Poison WS').data);
@@ -686,7 +743,11 @@ test('SUBJ-01/SC-5: subjectWs renders per-locale and the English-literal fallbac
 
   /* Happy paths, both locales, rendered directly through the builder. */
   assert.equal(decode(mk('en', 'Fresh WS').data).subject, '[Fresh WS] Daily digest: 1 task(s)', 'EN subjectWs render');
-  assert.equal(decode(mk('fr', 'Atelier').data).subject, '[Atelier] Résumé quotidien\u00a0: 1 tâche(s)', 'FR subjectWs render (NBSP typography + accents ride encodeWord)');
+  assert.equal(
+    decode(mk('fr', 'Atelier').data).subject,
+    '[Atelier] Résumé quotidien\u00a0: 1 tâche(s)',
+    'FR subjectWs render (NBSP typography + accents ride encodeWord)',
+  );
   const long = decode(mk('en', 'W'.repeat(80)).data);
   assert.ok(long.subject.startsWith(`[${'W'.repeat(64)}…]`), 'ws name capped at 64 chars by mailer-side truncate (D-11)');
 });
@@ -730,12 +791,7 @@ after(async () => {
 });
 
 test('UNSUB-01: an https-APP_URL digest carries List-Unsubscribe/-Post headers and the footer settings link in BOTH MIME parts', async () => {
-  const { ws, userId, email } = await makeWorkspace(
-    m => [task(m, { key: 'K-U1', title: 'Unsub task', due: '2026-06-01' })],
-    DIGEST_ONLY,
-    TZ,
-    httpsServer,
-  );
+  const { ws, userId, email } = await makeWorkspace(m => [task(m, { key: 'K-U1', title: 'Unsub task', due: '2026-06-01' })], DIGEST_ONLY, TZ, httpsServer);
 
   const res = await trigger(at8('2026-06-01'), httpsServer);
   assert.ok(res.digests >= 1, 'digest fires on the https fixture');
@@ -754,7 +810,12 @@ test('UNSUB-01: an https-APP_URL digest carries List-Unsubscribe/-Post headers a
   /* Ordering probe (RFC 8058 §3.1 resolution): Subject → List-Unsubscribe →
      List-Unsubscribe-Post → Date. */
   const idx = name => raw.indexOf(`${name}: `);
-  assert.ok(idx('Subject') < raw.indexOf('List-Unsubscribe') && raw.indexOf('List-Unsubscribe') < idx('List-Unsubscribe-Post') && idx('List-Unsubscribe-Post') < idx('Date'), 'header order Subject → List-Unsubscribe → List-Unsubscribe-Post → Date');
+  assert.ok(
+    idx('Subject') < raw.indexOf('List-Unsubscribe') &&
+      raw.indexOf('List-Unsubscribe') < idx('List-Unsubscribe-Post') &&
+      idx('List-Unsubscribe-Post') < idx('Date'),
+    'header order Subject → List-Unsubscribe → List-Unsubscribe-Post → Date',
+  );
 
   /* Token shape: opaque single path segment, base64url, no padding, no CR/LF. */
   const token = headerLine[1].split('/unsubscribe/')[1];
@@ -773,10 +834,16 @@ test('UNSUB-01: an https-APP_URL digest carries List-Unsubscribe/-Post headers a
   /* Footer (Phase 91 D-03): ONE global footer whose link is the global
      unsubscribe URL in BOTH parts — the per-ws settings anchor retires
      with the per-ws send. */
-  for (const [part, name] of [[digest.text, 'text'], [digest.html, 'html']]) {
+  for (const [part, name] of [
+    [digest.text, 'text'],
+    [digest.html, 'html'],
+  ]) {
     assert.ok(part.includes('https://app.test/unsubscribe/'), `${name} part carries the global unsubscribe link`);
   }
-  assert.ok(digest.text.includes('notification settings. If you weren\'t expecting it, you can ignore this email. https://app.test/'), 'text link is INLINE after the footer sentence');
+  assert.ok(
+    digest.text.includes("notification settings. If you weren't expecting it, you can ignore this email. https://app.test/"),
+    'text link is INLINE after the footer sentence',
+  );
   assert.ok(digest.html.includes(`Unsubscribe from these emails</a>`), 'HTML part renders the localized link label');
 });
 
@@ -839,12 +906,7 @@ after(async () => {
 });
 
 test('UNSUB-01/D-05 gate 1: a digest from a server booted WITHOUT MASTER_KEY carries NO List-Unsubscribe headers (footer still renders in BOTH parts)', async () => {
-  const { ws, email } = await makeWorkspace(
-    m => [task(m, { key: 'K-NOKEY', title: 'No-key task', due: '2026-06-03' })],
-    DIGEST_ONLY,
-    TZ,
-    gate1Server,
-  );
+  const { ws, email } = await makeWorkspace(m => [task(m, { key: 'K-NOKEY', title: 'No-key task', due: '2026-06-03' })], DIGEST_ONLY, TZ, gate1Server);
 
   const res = await trigger(at8('2026-06-03'), gate1Server);
   assert.ok(res.digests >= 1, 'digest fires on the no-MASTER_KEY server (keyring absence is fail-open, not fatal)');
@@ -897,8 +959,7 @@ test('UNSUB-01/D-05 gate 2: an http://APP_URL digest carries NO List-Unsubscribe
    rows; they go green after the server.js coalescing + mailer template.
    ===================================================================== */
 
-const outboxRow = dedupKey =>
-  withDb(server.dbPath, db => db.prepare('select * from email_outbox where dedup_key = ?').get(dedupKey));
+const outboxRow = dedupKey => withDb(server.dbPath, db => db.prepare('select * from email_outbox where dedup_key = ?').get(dedupKey));
 const outboxOldWsKeys = wsId =>
   withDb(server.dbPath, db =>
     db
@@ -939,7 +1000,10 @@ test('Phase 91 SC1/SC2: a digest user in 4 workspaces receives exactly ONE aggre
   const res = await trigger(at8(DUE));
   assert.ok(res.digests >= 1, 'digest pass enqueues');
   await waitFor(smtp, 1, 'the aggregated digest email');
-  const sent = smtp.payloads.slice(payloadsBefore).map(decode).filter(x => x.to === email && x.text.includes('K91-'));
+  const sent = smtp.payloads
+    .slice(payloadsBefore)
+    .map(decode)
+    .filter(x => x.to === email && x.text.includes('K91-'));
   assert.equal(sent.length, 1, `exactly ONE email total for the 4-ws user (got ${sent.length} — the pinned 4× duplicate)`);
   assert.equal(sent[0].to, email, 'the single email lands on the enrolled address');
 
@@ -1025,7 +1089,10 @@ test('Phase 91 SC3: restart hole — partial claims before the crash still yield
   const res = await trigger(at8(DUE));
   void res;
   await waitFor(smtp, 1, 'the restart-hole digest email');
-  const sent = smtp.payloads.slice(payloadsBefore).map(decode).filter(x => x.to === email && x.text.includes('K91R-'));
+  const sent = smtp.payloads
+    .slice(payloadsBefore)
+    .map(decode)
+    .filter(x => x.to === email && x.text.includes('K91R-'));
   assert.equal(sent.length, 1, `exactly ONE email after the partial-claim restart (got ${sent.length})`);
 
   /* Sections accumulate independent of the claim result — ALL 4 workspaces
@@ -1035,7 +1102,10 @@ test('Phase 91 SC3: restart hole — partial claims before the crash still yield
   const ctx = JSON.parse(row.ctx);
   assert.equal(ctx.sections.length, 4, 'ALL 4 sections survive the restart (no section loss)');
   for (const { ws } of fixtures) {
-    assert.ok(ctx.sections.some(s => s.wsSlug === ws.slug), `section for ${ws.slug} present despite pre-existing claim`);
+    assert.ok(
+      ctx.sections.some(s => s.wsSlug === ws.slug),
+      `section for ${ws.slug} present despite pre-existing claim`,
+    );
   }
 
   /* Claims converge on the byte-compatible ledger: 4 total (2 pre-existing

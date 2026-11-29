@@ -40,39 +40,38 @@ test('(a) same task + same type unread rows coalesce into ONE burst descriptor',
   assert.equal(g.gk, 't1|comment');
   assert.equal(g.members.length, 3);
   /* newest-member position + newest first: the summary sits where the newest member was */
-  assert.deepEqual(g.members.map(m => m.id), ['n3', 'n2', 'n1']);
+  assert.deepEqual(
+    g.members.map(m => m.id),
+    ['n3', 'n2', 'n1'],
+  );
   assert.equal(g.open, false);
 });
 
 test('(b) read rows stand alone and unread groups never absorb read siblings', () => {
-  const ns = [
-    n('n1', 't1', 'comment', 300, true),
-    n('n2', 't1', 'comment', 200),
-    n('n3', 't1', 'comment', 100),
-    n('n4', 't1', 'comment', 50, true),
-  ];
+  const ns = [n('n1', 't1', 'comment', 300, true), n('n2', 't1', 'comment', 200), n('n3', 't1', 'comment', 100), n('n4', 't1', 'comment', 50, true)];
   const out = groupBursts(ns);
   /* read n1 standalone, unread pair grouped, read n4 standalone */
   assert.equal(out.length, 3);
   assert.equal(out[0].burst, undefined);
   assert.equal(out[0].id, 'n1');
   assert.equal(out[1].burst, true);
-  assert.deepEqual(out[1].members.map(m => m.id), ['n2', 'n3']);
+  assert.deepEqual(
+    out[1].members.map(m => m.id),
+    ['n2', 'n3'],
+  );
   assert.equal(out[2].id, 'n4');
 });
 
 test('(c) groups never cross task or type', () => {
-  const ns = [
-    n('n1', 't1', 'comment', 400),
-    n('n2', 't2', 'comment', 300),
-    n('n3', 't1', 'update', 200),
-    n('n4', 't1', 'comment', 100),
-  ];
+  const ns = [n('n1', 't1', 'comment', 400), n('n2', 't2', 'comment', 300), n('n3', 't1', 'update', 200), n('n4', 't1', 'comment', 100)];
   const out = groupBursts(ns);
   /* n1+n4 group (same task+type); n2 and n3 stay plain */
   assert.equal(out.length, 3);
   assert.equal(out[0].burst, true);
-  assert.deepEqual(out[0].members.map(m => m.id), ['n1', 'n4']);
+  assert.deepEqual(
+    out[0].members.map(m => m.id),
+    ['n1', 'n4'],
+  );
   assert.equal(out[1].id, 'n2');
   assert.equal(out[2].id, 'n3');
 });
@@ -93,7 +92,10 @@ test('(e) openSet with the group key flattens members into the output; closed ke
   assert.equal(open.length, 3);
   assert.equal(open[0].burst, true);
   assert.equal(open[0].open, true);
-  assert.deepEqual(open.slice(1).map(x => x.id), ['n2', 'n1']);
+  assert.deepEqual(
+    open.slice(1).map(x => x.id),
+    ['n2', 'n1'],
+  );
 });
 
 test('(f) burstUnreadIds fans to every unread member id of the group key (group mark-read)', () => {

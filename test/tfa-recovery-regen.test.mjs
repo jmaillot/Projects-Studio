@@ -134,11 +134,7 @@ test('D-85 headline regression: a recovery code can never satisfy the step-up', 
   assert.equal((await res.json()).code, 'codeRejected');
 
   const after = recoveryRows('regenRegress@test.local');
-  assert.deepEqual(
-    after.map(r => r.code_hash).sort(),
-    before.map(r => r.code_hash).sort(),
-    'the code set is byte-unchanged',
-  );
+  assert.deepEqual(after.map(r => r.code_hash).sort(), before.map(r => r.code_hash).sort(), 'the code set is byte-unchanged');
   for (const r of after) assert.equal(r.used_at, null, 'no code was burned');
 
   // SC-4 kept explicit on a second success path (this user's tfa-regen budget

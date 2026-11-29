@@ -32,7 +32,7 @@ const maybe = PG_URL ? test : test.skip;
 const TABLES = Object.freeze([
   'users',
   'workspaces',
-  'api_keys', /* Phase 46 (MCP) — mirrored from scripts/copy-sqlite-to-pg.mjs */
+  'api_keys' /* Phase 46 (MCP) — mirrored from scripts/copy-sqlite-to-pg.mjs */,
   'totp_factors',
   'oidc_identities',
   'sessions',
@@ -45,8 +45,8 @@ const TABLES = Object.freeze([
   'audit_log',
   'reminders_sent',
   'user_notif_prefs',
-  'webhook_hooks', /* Phase 67 (WHK-05) — mirror-table parity */
-  'webhook_deliveries', /* Phase 67 (WHK-03) — mirror-table parity */
+  'webhook_hooks' /* Phase 67 (WHK-05) — mirror-table parity */,
+  'webhook_deliveries' /* Phase 67 (WHK-03) — mirror-table parity */,
 ]);
 
 /* Run the script as a real child process — the contract under test IS the CLI. */
@@ -162,7 +162,8 @@ maybe('source immutability: source file hash is byte-identical after runs (D-14)
   }
 });
 
-maybe('no-secret-leak: child output never contains the connection string (T-45-09)', async () => {  const { dbPath, cleanup } = await buildSource();
+maybe('no-secret-leak: child output never contains the connection string (T-45-09)', async () => {
+  const { dbPath, cleanup } = await buildSource();
   try {
     await dropPgSchema(PG_URL);
     const first = await runCopy(dbPath);

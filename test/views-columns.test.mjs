@@ -20,8 +20,7 @@ let owner;
 let ws;
 let stranger; // signed up, never a member
 
-const viewRows = () =>
-  withDb(server.dbPath, db => db.prepare('select workspace_id, user_id, key, name, blob, schema_version from saved_views').all());
+const viewRows = () => withDb(server.dbPath, db => db.prepare('select workspace_id, user_id, key, name, blob, schema_version from saved_views').all());
 
 before(async () => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-views-'));

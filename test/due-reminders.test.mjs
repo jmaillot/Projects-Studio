@@ -137,12 +137,16 @@ async function makeMultiWorkspace({ extraMembers = [], tasks, prefs = {}, projec
   return { ws, memberId: mem.member_id, own: emitted => emitted.filter(n => ids.has(n.task)) };
 }
 
-const revisionOf = (slug, srv = server) =>
-  withDb(srv.dbPath, db => db.prepare('select revision from workspaces where slug = ?').get(slug).revision);
+const revisionOf = (slug, srv = server) => withDb(srv.dbPath, db => db.prepare('select revision from workspaces where slug = ?').get(slug).revision);
 const notifRows = (slug, srv = server) =>
   withDb(srv.dbPath, db => JSON.parse(db.prepare('select doc from workspaces where slug = ?').get(slug).doc).data.notifs);
 const reminderKeys = wsId =>
-  withDb(server.dbPath, db => db.prepare('select dedup_key from reminders_sent where workspace_id = ?').all(wsId).map(r => r.dedup_key));
+  withDb(server.dbPath, db =>
+    db
+      .prepare('select dedup_key from reminders_sent where workspace_id = ?')
+      .all(wsId)
+      .map(r => r.dedup_key),
+  );
 
 /* Default fixture task. Unique id/key per call — the pass scans all workspaces. */
 let uid = 0;
@@ -208,10 +212,7 @@ test('REM-02/03: due-day morning fires once; second run is a no-op; due-date edi
   const keys = reminderKeys(ws.id);
   assert.equal(keys.length, 1);
   const tId = emitted[0].task;
-  assert.ok(
-    keys.includes(`${ws.id}:${tId}:${memberId}:morning_of:2026-01-15`),
-    'dedup key carries ws, task, assignee, offset and due date',
-  );
+  assert.ok(keys.includes(`${ws.id}:${tId}:${memberId}:morning_of:2026-01-15`), 'dedup key carries ws, task, assignee, offset and due date');
   assert.equal(revisionOf(ws.slug), revisionBefore + 1, 'one emit → exactly one revision bump');
 
   /* Simulated restart: a fresh pass invocation (no shared memo) re-scans. */
@@ -229,7 +230,10 @@ test('REM-02/03: due-day morning fires once; second run is a no-op; due-date edi
   });
   const reArmed = own(await trigger(at8('2026-01-16')));
   assert.equal(reArmed.length, 1, 'new due date → new keys → reminders re-arm');
-  assert.ok(reArmed.every(n => !emitted.some(e => e.id === n.id)), 'fresh notification rows');
+  assert.ok(
+    reArmed.every(n => !emitted.some(e => e.id === n.id)),
+    'fresh notification rows',
+  );
 });
 
 /* ---------- REM-06: post-08:00 late catch-up — restart after 08:00 (G-37-3) ---------- */
@@ -248,10 +252,7 @@ test('REM-06: a pass at 14:30 local on the due date emits EXACTLY ONE Due today;
   assert.match(emitted[0].snippet, /Due today: Ship it/);
   const keys = reminderKeys(ws.id);
   assert.equal(keys.length, 1);
-  assert.ok(
-    keys.includes(`${ws.id}:${emitted[0].task}:${memberId}:morning_of:2026-01-15`),
-    'dedup key carries ws, task, assignee, offset and due date',
-  );
+  assert.ok(keys.includes(`${ws.id}:${emitted[0].task}:${memberId}:morning_of:2026-01-15`), 'dedup key carries ws, task, assignee, offset and due date');
   assert.equal(notifRows(ws.slug).length, 1, 'one notif appended to the doc');
   assert.equal(revisionOf(ws.slug), revisionBefore + 1, 'one emit → exactly one revision bump');
 
@@ -275,7 +276,10 @@ test('CR-01: emitted rows match the client notif contract (at + read)', async ()
     assert.ok(n.snippet, 'row carries snippet');
   }
   const rows = notifRows(ws.slug);
-  assert.ok(rows.every(r => typeof r.at === 'number' && r.read === false), 'doc-persisted rows match the contract');
+  assert.ok(
+    rows.every(r => typeof r.at === 'number' && r.read === false),
+    'doc-persisted rows match the contract',
+  );
 });
 
 /* ---------------- Task 2: window matrix — morning_of only ---------------- */
@@ -285,12 +289,19 @@ test('REM-02: morning_of opens on the due date; nothing fires before it (day-bef
   assert.equal(own(await trigger(at8('2026-01-30'))).length, 0, 'two days out: silent');
   assert.equal(own(await trigger(at8('2026-01-31'))).length, 0, 'day before the due date: silent');
   const first = own(await trigger(at8('2026-02-01')));
-  assert.deepEqual(first.map(n => n.snippet), ['Due today: Ship it'], 'morning_of fires on the due-date morning');
+  assert.deepEqual(
+    first.map(n => n.snippet),
+    ['Due today: Ship it'],
+    'morning_of fires on the due-date morning',
+  );
   /* Month boundary (and the DST-jump month): due Mar 1 — Feb 28 (the old
      day-before morning) stays silent, Mar 1 fires. */
   const { own: own2 } = await makeWorkspace(m => [task(m, { due: '2026-03-01' })]);
   assert.equal(own2(await trigger(at8('2026-02-28'))).length, 0, 'month rollover: nothing fires the morning before');
-  assert.deepEqual(own2(await trigger(at8('2026-03-01'))).map(n => n.snippet), ['Due today: Ship it']);
+  assert.deepEqual(
+    own2(await trigger(at8('2026-03-01'))).map(n => n.snippet),
+    ['Due today: Ship it'],
+  );
 });
 
 test('REM-02: both offsets across a due-date boundary in one pass — due today + due yesterday', async () => {
@@ -302,9 +313,15 @@ test('REM-02: both offsets across a due-date boundary in one pass — due today 
   /* tToday: morning_of. tYesterday: morning_of (open catch-up window) +
      past_due — the open window plus an absent dedup key IS the catch-up. */
   assert.equal(emitted.length, 3);
-  assert.deepEqual(emitted.filter(n => n.task === 'tToday').map(n => n.snippet), ['Due today: Today']);
   assert.deepEqual(
-    emitted.filter(n => n.task === 'tYesterday').map(n => n.snippet).sort(),
+    emitted.filter(n => n.task === 'tToday').map(n => n.snippet),
+    ['Due today: Today'],
+  );
+  assert.deepEqual(
+    emitted
+      .filter(n => n.task === 'tYesterday')
+      .map(n => n.snippet)
+      .sort(),
     ['Due today: Yesterday', 'Past due: Yesterday'],
   );
 });
@@ -321,24 +338,15 @@ test('REM-04: done, archived, project-archived, private-hidden and due-less task
     task(m, { id: 'tOk', key: 'P1-7', due: '2026-01-15' }),
   ]);
   // Register the extra projects into this fixture's workspace doc before the pass.
-  const wsRow = withDb(server.dbPath, db =>
-    db.prepare('select id from workspaces where doc like ?').get(`%tProjArch%`),
-  );
+  const wsRow = withDb(server.dbPath, db => db.prepare('select id from workspaces where doc like ?').get(`%tProjArch%`));
   withDb(server.dbPath, db => {
     const row = db.prepare('select doc from workspaces where id = ?').get(wsRow.id);
     const doc = JSON.parse(row.doc);
-    doc.data.projects.push(
-      { id: 'pArch', name: 'Archived', archived: true },
-      { id: 'pPriv', name: 'Private', private: true, members: ['someone-else'] },
-    );
+    doc.data.projects.push({ id: 'pArch', name: 'Archived', archived: true }, { id: 'pPriv', name: 'Private', private: true, members: ['someone-else'] });
     db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsRow.id);
   });
   const emitted = own(await trigger(at8('2026-01-15')));
-  assert.deepEqual(
-    emitted.map(n => n.task).sort(),
-    ['tOk'],
-    'only the plain remindable task fires (morning_of only)',
-  );
+  assert.deepEqual(emitted.map(n => n.task).sort(), ['tOk'], 'only the plain remindable task fires (morning_of only)');
 });
 
 /* --------------------- REM-04: past-due nudge semantics --------------------- */
@@ -350,7 +358,11 @@ test('REM-04: past_due fires exactly once at the first 08:00 after the due date'
   assert.ok(onDue.length >= 1 && onDue.every(n => n.type === 'due_reminder'), 'due-date morning is due_reminder only');
   /* First 08:00 after: past_due. */
   const after = own(await trigger(at8('2026-01-11')));
-  assert.deepEqual(after.map(n => n.type), ['past_due'], 'past_due fires the morning after, exactly once');
+  assert.deepEqual(
+    after.map(n => n.type),
+    ['past_due'],
+    'past_due fires the morning after, exactly once',
+  );
   assert.match(after[0].snippet, /Past due: Ship it/);
   /* Still overdue a week later: still exactly one. */
   const week = own(await trigger(at8('2026-01-18')));
@@ -384,7 +396,10 @@ test('D-27-5: due_reminder/past_due prefs === false gate in-app rows; missing ke
   const { own: ownPast } = await makeWorkspace(m => [task(m, { due: '2026-01-14' })], { past_due: false });
   const gated = ownPast(await trigger(at8('2026-01-15')));
   assert.equal(gated.filter(n => n.type === 'past_due').length, 0, 'past_due: false gates the overdue nudge even with due_reminder on');
-  assert.ok(gated.every(n => n.type === 'due_reminder'), 'due reminders unaffected by past_due: false');
+  assert.ok(
+    gated.every(n => n.type === 'due_reminder'),
+    'due reminders unaffected by past_due: false',
+  );
 });
 
 /* --------------------- D-27-5: defaults ON, phase 34 --------------------- */
@@ -424,14 +439,20 @@ test('D-27-5: a legacy doc carrying notifPrefs reads all-ON defaults — the fie
 test('REM-02: Pacific label maps through DST — the local date, not the UTC date, decides', async () => {
   const { own: ownP } = await makeWorkspace(m => [task(m, { due: '2026-03-09' })], {}, '(GMT-08:00) Pacific Time');
   const fire = ownP(await trigger('2026-03-09T16:00:00Z'));
-  assert.ok(fire.some(n => n.snippet === 'Due today: Ship it'), '08:00 America/Los_Angeles on Mar 9 (PDT) opens the morning_of window');
+  assert.ok(
+    fire.some(n => n.snippet === 'Due today: Ship it'),
+    '08:00 America/Los_Angeles on Mar 9 (PDT) opens the morning_of window',
+  );
   const { own: ownE } = await makeWorkspace(m => [task(m, { due: '2026-03-09' })], {}, '(GMT-08:00) Pacific Time');
   const notYet = ownE(await trigger('2026-03-08T16:00:00Z'));
   assert.equal(notYet.length, 0, 'Mar 8 local: no window open for a Mar 9 due (day-before offset removed in Phase 37)');
   /* Unknown/empty label → Paris fallback (D-07 — deliberately replaces the
      legacy UTC fallback). Inject 07:00Z = 08:00 Europe/Paris (CET, winter). */
   const { own: ownU } = await makeWorkspace(m => [task(m, { due: '2026-01-15' })], {}, '');
-  assert.ok(ownU(await trigger('2026-01-15T07:00:00Z')).some(n => n.snippet === 'Due today: Ship it'), 'empty tz label falls back to Europe/Paris (D-07)');
+  assert.ok(
+    ownU(await trigger('2026-01-15T07:00:00Z')).some(n => n.snippet === 'Due today: Ship it'),
+    'empty tz label falls back to Europe/Paris (D-07)',
+  );
 });
 
 /* ================= Phase 55 D-55-10: per-assignee reminder fan-out ================= */
@@ -439,10 +460,17 @@ test('REM-02: Pacific label maps through DST — the local date, not the UTC dat
 test('D-55-10 (a)+(c): 2 assignees in different TZs — one reminder each at their own window, replay emits nothing', async () => {
   const { ws, memberId, own } = await makeMultiWorkspace({
     extraMembers: [{ id: 'mA-tz', tz: '(GMT-08:00) Pacific Time' }],
-    tasks: m => [{
-      id: 'tTz', key: 'P1-TZ', title: 'Tz task', status: 'todo', due: '2026-01-15',
-      assignees: [m, 'mA-tz'], project: 'p1',
-    }],
+    tasks: m => [
+      {
+        id: 'tTz',
+        key: 'P1-TZ',
+        title: 'Tz task',
+        status: 'todo',
+        due: '2026-01-15',
+        assignees: [m, 'mA-tz'],
+        project: 'p1',
+      },
+    ],
   });
   /* 08:00Z = London 08:00 (window opens for the owner) but Pacific 00:00 —
      mA-tz's window is still closed (D-27-1 per-member window). */
@@ -470,43 +498,82 @@ test('D-55-10 (a)+(c): 2 assignees in different TZs — one reminder each at the
 test('D-55-10 (b): a member with prefs off gets no reminder while other assignees still do', async () => {
   const { own } = await makeMultiWorkspace({
     extraMembers: [{ id: 'mB-prefs' }],
-    tasks: m => [{
-      id: 'tPrefs', key: 'P1-PR', title: 'Prefs task', status: 'todo', due: '2026-01-20',
-      assignees: [m, 'mB-prefs'], project: 'p1',
-    }],
+    tasks: m => [
+      {
+        id: 'tPrefs',
+        key: 'P1-PR',
+        title: 'Prefs task',
+        status: 'todo',
+        due: '2026-01-20',
+        assignees: [m, 'mB-prefs'],
+        project: 'p1',
+      },
+    ],
     prefs: { due_reminder: false, past_due: false },
   });
   const day = own(await trigger(at8('2026-01-20')));
-  assert.deepEqual(day.map(n => n.to), ['mB-prefs'], 'the off-prefs member is silent, the other assignee still reminded');
+  assert.deepEqual(
+    day.map(n => n.to),
+    ['mB-prefs'],
+    'the off-prefs member is silent, the other assignee still reminded',
+  );
   assert.equal(day[0].type, 'due_reminder');
   const after = own(await trigger(at8('2026-01-21')));
-  assert.deepEqual(after.map(n => n.to), ['mB-prefs'], 'past_due also fans out only to the opted-in assignee');
+  assert.deepEqual(
+    after.map(n => n.to),
+    ['mB-prefs'],
+    'past_due also fans out only to the opted-in assignee',
+  );
 });
 
 test('D-55-10 (d): one member failing memberCanReadProject does not suppress the others (per-member isolation)', async () => {
   const { own } = await makeMultiWorkspace({
     extraMembers: [{ id: 'mC-vis' }, { id: 'mD-vis' }],
-    projects: [{ id: 'p1', name: 'P1' }, { id: 'pPriv2', name: 'Private', private: true, members: ['mC-vis'] }],
-    tasks: () => [{
-      id: 'tVis', key: 'P1-VS', title: 'Vis task', status: 'todo', due: '2026-01-22',
-      assignees: ['mC-vis', 'mD-vis'], project: 'pPriv2',
-    }],
+    projects: [
+      { id: 'p1', name: 'P1' },
+      { id: 'pPriv2', name: 'Private', private: true, members: ['mC-vis'] },
+    ],
+    tasks: () => [
+      {
+        id: 'tVis',
+        key: 'P1-VS',
+        title: 'Vis task',
+        status: 'todo',
+        due: '2026-01-22',
+        assignees: ['mC-vis', 'mD-vis'],
+        project: 'pPriv2',
+      },
+    ],
   });
   const emitted = own(await trigger(at8('2026-01-22')));
-  assert.deepEqual(emitted.map(n => n.to), ['mC-vis'], 'only the member who can read the private project is reminded');
+  assert.deepEqual(
+    emitted.map(n => n.to),
+    ['mC-vis'],
+    'only the member who can read the private project is reminded',
+  );
 });
 
 test('D-55-10 (e): subtask assignees get NO reminder fan-out this phase (D-55-5)', async () => {
   const { ws, own } = await makeMultiWorkspace({
     extraMembers: [{ id: 'mE-sub' }],
-    tasks: m => [{
-      id: 'tSub', key: 'P1-SB', title: 'Sub task', status: 'todo', due: '2026-01-23',
-      assignees: [m], project: 'p1',
-      subtasks: [{ id: 's1', title: 'Sub', status: 'todo', assignees: ['mE-sub'] }],
-    }],
+    tasks: m => [
+      {
+        id: 'tSub',
+        key: 'P1-SB',
+        title: 'Sub task',
+        status: 'todo',
+        due: '2026-01-23',
+        assignees: [m],
+        project: 'p1',
+        subtasks: [{ id: 's1', title: 'Sub', status: 'todo', assignees: ['mE-sub'] }],
+      },
+    ],
   });
   const emitted = own(await trigger(at8('2026-01-23')));
-  assert.ok(emitted.every(n => n.to !== 'mE-sub'), 'the subtask assignee is never reminded');
+  assert.ok(
+    emitted.every(n => n.to !== 'mE-sub'),
+    'the subtask assignee is never reminded',
+  );
   assert.equal(emitted.length, 1, 'only the task-level assignee fans out');
   assert.ok(!reminderKeys(ws.id).some(k => k.includes(':mE-sub:')), 'no ledger row for the subtask assignee');
 });
@@ -601,7 +668,10 @@ test('REM-05: email gate, deep link, by:null never self-skipped, failure isolati
     /* Claim this workspace's remaining past_due window so later clocks in
        this suite emit nothing further for it. */
     const nudge = own(await trigger(at8('2026-01-16'), mail));
-    assert.deepEqual(nudge.map(n => n.type), ['past_due']);
+    assert.deepEqual(
+      nudge.map(n => n.type),
+      ['past_due'],
+    );
     await new Promise(r => setTimeout(r, 300));
   });
 

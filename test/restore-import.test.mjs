@@ -121,25 +121,38 @@ restore.setRestoreRunEmitter(async event => {
   /* The engine never emits 'start' (the trigger route owns the start row,
      Task 2) — mirror that contract by upserting the base row first so the
      standalone engine is observable. */
-  await db.run(
-    'insert or ignore into restore_runs (id, scope, trigger, status, stage, started_at, created_at) values (?,?,?,?,?,?,?)',
-    [event.runId, '{}', event.trigger ?? 'import_new', 'running', 'fetching', event.startedAt ?? t, t],
-  );
+  await db.run('insert or ignore into restore_runs (id, scope, trigger, status, stage, started_at, created_at) values (?,?,?,?,?,?,?)', [
+    event.runId,
+    '{}',
+    event.trigger ?? 'import_new',
+    'running',
+    'fetching',
+    event.startedAt ?? t,
+    t,
+  ]);
   if (event.kind === 'start') {
-    await db.run(
-      'insert into restore_runs (id, scope, trigger, status, stage, started_at, created_at) values (?,?,?,?,?,?,?)',
-      [event.runId, JSON.stringify(event.scope ?? {}), event.trigger ?? 'import_new', 'running', 'fetching', event.startedAt ?? t, t],
-    );
+    await db.run('insert into restore_runs (id, scope, trigger, status, stage, started_at, created_at) values (?,?,?,?,?,?,?)', [
+      event.runId,
+      JSON.stringify(event.scope ?? {}),
+      event.trigger ?? 'import_new',
+      'running',
+      'fetching',
+      event.startedAt ?? t,
+      t,
+    ]);
   } else if (event.kind === 'update') {
-    await db.run(
-      'update restore_runs set stage = coalesce(?, stage), final_name = coalesce(?, final_name), summary = coalesce(?, summary) where id = ?',
-      [event.stage ?? null, event.finalName ?? null, event.summary ?? null, event.runId],
-    );
+    await db.run('update restore_runs set stage = coalesce(?, stage), final_name = coalesce(?, final_name), summary = coalesce(?, summary) where id = ?', [
+      event.stage ?? null,
+      event.finalName ?? null,
+      event.summary ?? null,
+      event.runId,
+    ]);
   } else if (event.kind === 'fail') {
-    await db.run(
-      "update restore_runs set status = 'failed', stage = 'failed', error = ?, finished_at = ? where id = ?",
-      [String(event.error ?? '').slice(0, 300), event.finishedAt ?? t, event.runId],
-    );
+    await db.run("update restore_runs set status = 'failed', stage = 'failed', error = ?, finished_at = ? where id = ?", [
+      String(event.error ?? '').slice(0, 300),
+      event.finishedAt ?? t,
+      event.runId,
+    ]);
   } else if (event.kind === 'finish') {
     await db.run(
       "update restore_runs set status = 'done', stage = 'done', summary = coalesce(?, summary), final_name = coalesce(?, final_name), finished_at = ? where id = ?",
@@ -164,15 +177,40 @@ before(async () => {
   await db.run('insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?,?,?,?,?)', ['ir-1', OP_ID, 'restore_operator', OP_ID, NOW]);
 
   // the archived workspace + its roster rows
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    [WS_ID, 'acme', 'Acme', '#123456', JSON.stringify(richDoc()), 7, NOW, NOW, 0],
-  );
-  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [WS_ID, OP_ID, 'member', OP_MEMBER, 'manual']);
-  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [WS_ID, LIVE_ID, 'admin', 'm_2222222', 'manual']);
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    WS_ID,
+    'acme',
+    'Acme',
+    '#123456',
+    JSON.stringify(richDoc()),
+    7,
+    NOW,
+    NOW,
+    0,
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+    WS_ID,
+    OP_ID,
+    'member',
+    OP_MEMBER,
+    'manual',
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+    WS_ID,
+    LIVE_ID,
+    'admin',
+    'm_2222222',
+    'manual',
+  ]);
   await db.run('insert into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)', [WS_ID, 'team1', OP_MEMBER, OP_ID]);
   await db.run('insert into invites (token_hash, email, role, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?)', [
-    'tok-1', 'inv@test.local', 'member', WS_ID, OP_ID, NOW, NOW + 86_400_000,
+    'tok-1',
+    'inv@test.local',
+    'member',
+    WS_ID,
+    OP_ID,
+    NOW,
+    NOW + 86_400_000,
   ]);
   // dangling rows (user deleted after the rows were written) — raw handle
   const raw = rawDb();
@@ -241,7 +279,10 @@ test('89-04 tracer: a workspace archive imports as-new with totality-validated r
   /* whole id graph fresh + internally consistent */
   const projIds = doc.projects.map(p => p.id);
   assert.equal(projIds.length, 2);
-  assert.ok(projIds.every(id => id && id !== 'p1' && id !== 'p2'), 'project ids fresh');
+  assert.ok(
+    projIds.every(id => id && id !== 'p1' && id !== 'p2'),
+    'project ids fresh',
+  );
   assert.ok(new Set(projIds).size === 2, 'project ids unique');
   assert.deepEqual(doc.projOrder, projIds, 'projOrder remapped onto the fresh project ids, order kept');
   const t1 = doc.tasks.find(t => t.title === 'Root');
@@ -352,7 +393,17 @@ test('89-04 planRemap (unit): an unmapped project reference fails keyed restoreR
 test('89-04 planRemap (unit): user ids are NEVER remapped (prohibition P4 — live users are the identity universe)', () => {
   const rows = {
     workspaces: [
-      { id: WS_ID, slug: 'acme', name: 'Acme', color: '#123456', doc: JSON.stringify({ data: { projects: [], tasks: [], files: [], comments: [], teams: [], projOrder: [] } }), revision: 1, created_at: NOW, updated_at: NOW, archived: 0 },
+      {
+        id: WS_ID,
+        slug: 'acme',
+        name: 'Acme',
+        color: '#123456',
+        doc: JSON.stringify({ data: { projects: [], tasks: [], files: [], comments: [], teams: [], projOrder: [] } }),
+        revision: 1,
+        created_at: NOW,
+        updated_at: NOW,
+        archived: 0,
+      },
     ],
     memberships: [{ workspace_id: WS_ID, user_id: OP_ID, role: 'owner', member_id: 'm_1111111', provenance: 'manual' }],
     team_members: [],
@@ -382,11 +433,7 @@ test('89-04: a crafted doc referencing an unknown project id fails keyed restore
 
   // surgically add a task referencing a project id that exists nowhere
   const wsFile = path.join(into, 'workspaces.ndjson');
-  const lines = fs
-    .readFileSync(wsFile, 'utf8')
-    .trim()
-    .split('\n')
-    .map(JSON.parse);
+  const lines = fs.readFileSync(wsFile, 'utf8').trim().split('\n').map(JSON.parse);
   const row = lines.find(r => r.id === WS_ID);
   const doc = JSON.parse(row.doc);
   doc.data.tasks.push({ id: 't-evil', project: 'p-unknown', title: 'Evil', desc: '' });
@@ -443,11 +490,23 @@ test('89-04: a crafted doc referencing an unknown project id fails keyed restore
 /* ---------- project-scope splice into a live target ---------- */
 
 test('89-04: a project archive splices its fragment into a live target workspace with a revision bump and FTS sync', async () => {
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at) values (?,?,?,?,?,?,?,?)',
-    ['ws-target', 'target', 'Target', '#000000', JSON.stringify({ data: { projects: [{ id: 'tp1', name: 'Home' }], tasks: [], comments: [], files: [], teams: [], projOrder: ['tp1'] } }), 1, NOW, NOW],
-  );
-  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ['ws-target', OP_ID, 'owner', OP_MEMBER, 'manual']);
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at) values (?,?,?,?,?,?,?,?)', [
+    'ws-target',
+    'target',
+    'Target',
+    '#000000',
+    JSON.stringify({ data: { projects: [{ id: 'tp1', name: 'Home' }], tasks: [], comments: [], files: [], teams: [], projOrder: ['tp1'] } }),
+    1,
+    NOW,
+    NOW,
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+    'ws-target',
+    OP_ID,
+    'owner',
+    OP_MEMBER,
+    'manual',
+  ]);
 
   const run = await backup.runExport({ kind: 'project', id: 'p1' });
   assert.equal(run.ok, true, `runExport failed: ${run.error}`);
@@ -467,13 +526,25 @@ test('89-04: a project archive splices its fragment into a live target workspace
   assert.equal(row.revision, 2, 'the splice bumps revision (doc-PUT discipline)');
   const doc = JSON.parse(row.doc).data;
   assert.equal(doc.projects.length, 2, 'the original project survives');
-  assert.ok(doc.projects.some(p => p.id === 'tp1'), 'original target content untouched');
+  assert.ok(
+    doc.projects.some(p => p.id === 'tp1'),
+    'original target content untouched',
+  );
   const freshProj = doc.projects.find(p => p.id !== 'tp1');
   assert.ok(freshProj, 'the archived project arrives with a fresh id');
-  assert.ok(doc.tasks.some(t => t.project === freshProj.id && t.title === 'Root'), 'fragment tasks spliced with remapped project refs');
-  assert.ok(doc.tasks.some(t => t.title === 'Sub' && doc.tasks.some(p => p.id === t.parentId && p.title === 'Root')), 'parentId chain intact in the splice');
+  assert.ok(
+    doc.tasks.some(t => t.project === freshProj.id && t.title === 'Root'),
+    'fragment tasks spliced with remapped project refs',
+  );
+  assert.ok(
+    doc.tasks.some(t => t.title === 'Sub' && doc.tasks.some(p => p.id === t.parentId && p.title === 'Root')),
+    'parentId chain intact in the splice',
+  );
   assert.ok(!doc.tasks.some(t => t.title === 'Other'), 'NO cross-project bleed — only p1 fragment');
-  assert.ok(doc.comments.some(c => doc.tasks.some(t => t.id === c.taskId && t.title === 'Root')), 'comment.taskId resolves in the spliced fragment');
+  assert.ok(
+    doc.comments.some(c => doc.tasks.some(t => t.id === c.taskId && t.title === 'Root')),
+    'comment.taskId resolves in the spliced fragment',
+  );
   assert.ok(!doc.files.some(f => f.name === 'g.txt'), 'the p2 file never enters the fragment');
   assert.deepEqual(doc.projOrder, ['tp1', freshProj.id], 'projOrder gains the fresh project id');
   const splicedFile = doc.files.find(f => f.name === 'a.txt');
@@ -493,7 +564,11 @@ test('89-04: a project archive splices its fragment into a live target workspace
   assert.equal(projSkipped.users, 2, 'project scope reports the operational users rows');
   assert.equal(projSkipped.instance_roles, 1, 'project scope reports the operational instance_roles rows');
   assert.equal(projSkipped.invites, 2, 'project scope reports the never-restored invites');
-  assert.deepEqual(projSummary.memberships, { skipped: 3, inserted: 0 }, 'the source roster rows (incl. the ghost) are reported honestly; a splice inserts no membership');
+  assert.deepEqual(
+    projSummary.memberships,
+    { skipped: 3, inserted: 0 },
+    'the source roster rows (incl. the ghost) are reported honestly; a splice inserts no membership',
+  );
   assert.equal((await db.get('select count(*) as n from users')).n, 2, 'NEGATIVE: no users row landed via the splice');
   assert.equal((await db.get('select count(*) as n from instance_roles')).n, 1, 'NEGATIVE: no instance_roles row landed via the splice');
   assert.equal((await db.get('select count(*) as n from sessions')).n, 0, 'NEGATIVE: no sessions row landed via the splice');
@@ -509,11 +584,7 @@ test('89-04 task 3: a mixed archive yields the full summary shape { skipped: [{t
   assert.equal(res.ok, true, `restore failed: ${res.code ?? ''} ${res.error ?? ''}`);
 
   /* the FROZEN shape — exactly these top-level keys */
-  assert.deepEqual(
-    Object.keys(res.summary).sort(),
-    ['files', 'memberships', 'skipped', 'teamMembers'],
-    'the summary contract shape is frozen',
-  );
+  assert.deepEqual(Object.keys(res.summary).sort(), ['files', 'memberships', 'skipped', 'teamMembers'], 'the summary contract shape is frozen');
   /* every skipped entry is { table, rows } with a positive count; the
      operational family (per the frozen TABLES classification) is complete */
   for (const s of res.summary.skipped) {
@@ -524,7 +595,11 @@ test('89-04 task 3: a mixed archive yields the full summary shape { skipped: [{t
   assert.equal(skippedTables.users, 2, 'operational users rows counted (2 live users in the archive)');
   assert.equal(skippedTables.instance_roles, 1, 'operational instance_roles rows counted');
   assert.equal(skippedTables.invites, 2, 'invites (live + ghost referencers) counted');
-  assert.deepEqual(res.summary.memberships, { skipped: 3, inserted: 1 }, 'user_id validation folds into the same shape: archive memberships all skip, operator inserted');
+  assert.deepEqual(
+    res.summary.memberships,
+    { skipped: 3, inserted: 1 },
+    'user_id validation folds into the same shape: archive memberships all skip, operator inserted',
+  );
   assert.deepEqual(res.summary.teamMembers, { skipped: 1, inserted: 1 }, 'ghost team_members row skipped + reported, live row inserted');
 
   /* negative insert sweep — per operational table (D-89-7) */

@@ -50,13 +50,7 @@ test('P.mappings lazy-imports the mappings page exporting pageMappings', () => {
 
 /* (d) ×5 catalogue parity for the Task-1 keys */
 test('the mappings i18n keys exist in ALL 5 catalogues', () => {
-  const keys = [
-    'nav.route.mappings',
-    'page.mappings.subtitle',
-    'page.mappings.loading',
-    'page.mappings.emptyTitle',
-    'page.mappings.emptyBody',
-  ];
+  const keys = ['nav.route.mappings', 'page.mappings.subtitle', 'page.mappings.loading', 'page.mappings.emptyTitle', 'page.mappings.emptyBody'];
   for (const k of keys) {
     assert.ok(en[k] && fr[k] && nl[k] && de[k] && es[k], `${k} missing from a catalogue`);
   }
@@ -138,7 +132,13 @@ test('the 107-01 Task-1 i18n keys exist in ALL 5 catalogues (and viaGroup is ret
   for (const k of keys) {
     assert.ok(en[k] && fr[k] && nl[k] && de[k] && es[k], `${k} missing from a catalogue`);
   }
-  for (const [name, cat] of [['en', en], ['fr', fr], ['nl', nl], ['de', de], ['es', es]]) {
+  for (const [name, cat] of [
+    ['en', en],
+    ['fr', fr],
+    ['nl', nl],
+    ['de', de],
+    ['es', es],
+  ]) {
     assert.ok(!cat['page.mappings.viaGroup'], `${name} still carries the retired viaGroup key`);
   }
 });
@@ -183,7 +183,11 @@ test('A.mapCreate sends the draft teamId (null when unset) in the camelCase body
 /* the api method exists and PATCHes the 106 route */
 test('api.groupMappingUpdate PATCHes the 106 route with the encodeURIComponentd id', () => {
   const a = src('src/core/api.js');
-  assert.match(a, /async groupMappingUpdate\(id, body\) \{\s*\n\s*return call\('PATCH', `\/api\/governance\/group-mappings\/\$\{encodeURIComponent\(id\)\}`, body\);/, 'the PATCH method is missing or malformed');
+  assert.match(
+    a,
+    /async groupMappingUpdate\(id, body\) \{\s*\n\s*return call\('PATCH', `\/api\/governance\/group-mappings\/\$\{encodeURIComponent\(id\)\}`, body\);/,
+    'the PATCH method is missing or malformed',
+  );
 });
 
 /* the modal body: GUID read-only (no data-in binding), esc'd mono + hint */
@@ -215,7 +219,11 @@ test('A.mapEditAsk/Save/Cancel stage the draft and PATCH all four fields (never 
   assert.match(ask[0], /S\.ui\.mapEdit = \{\s*id: row\.id/, 'the ask handler does not stage the draft');
   assert.match(ask[0], /openModal\(\{ type: 'custom', cls: 'sm', render: \(\) => m\.mapEditBody/, 'the modal host idiom is missing');
   assert.match(save[0], /\(d\.label \|\| ''\)\.trim\(\)/, 'the label pre-check is missing');
-  assert.match(save[0], /api\.groupMappingUpdate\(d\.id, \{ workspaceId: d\.wsId \|\| '', teamId: d\.teamId \|\| null, role: d\.role \|\| 'member', label \}\)/, 'the PATCH body must carry ALL FOUR fields');
+  assert.match(
+    save[0],
+    /api\.groupMappingUpdate\(d\.id, \{ workspaceId: d\.wsId \|\| '', teamId: d\.teamId \|\| null, role: d\.role \|\| 'member', label \}\)/,
+    'the PATCH body must carry ALL FOUR fields',
+  );
   assert.doesNotMatch(save[0], /groupGuid: /, 'the PATCH body must NEVER carry groupGuid');
   assert.match(save[0], /res\.status === 401\) return/, 'the 401 silent bail is missing');
   assert.match(save[0], /tErr\(code, null, res\.error \|\| t\('err\.serverUnreachable'\)\)/, 'the keyed refusal funnel is missing');
@@ -343,15 +351,34 @@ test('the govDeadCard block carries no data-a attributes (display-only; re-scope
 
 /* (c) the renamed keys: page.mappings.dead* ×5, page.governance.dead* nowhere */
 test('page.mappings.dead* keys exist ×5 and page.governance.dead* keys exist in NO catalogue', () => {
-  const keys = ['page.mappings.deadTitle', 'page.mappings.deadLead', 'page.mappings.deadColGuid', 'page.mappings.deadColWorkspace', 'page.mappings.deadColTeam', 'page.mappings.deadColLastSeen'];
+  const keys = [
+    'page.mappings.deadTitle',
+    'page.mappings.deadLead',
+    'page.mappings.deadColGuid',
+    'page.mappings.deadColWorkspace',
+    'page.mappings.deadColTeam',
+    'page.mappings.deadColLastSeen',
+  ];
   for (const k of keys) {
     assert.ok(en[k] && fr[k] && nl[k] && de[k] && es[k], `${k} missing from a catalogue`);
   }
-  for (const [name, cat] of [['en', en], ['fr', fr], ['nl', nl], ['de', de], ['es', es]]) {
+  for (const [name, cat] of [
+    ['en', en],
+    ['fr', fr],
+    ['nl', nl],
+    ['de', de],
+    ['es', es],
+  ]) {
     assert.ok(!cat['page.mappings.deadOrphans'] && !cat['page.mappings.deadTrail'], `${name} still carries a retired deadOrphans/deadTrail key`);
   }
   const deadPrefix = /^page\.governance\.dead/;
-  for (const [name, cat] of [['en', en], ['fr', fr], ['nl', nl], ['de', de], ['es', es]]) {
+  for (const [name, cat] of [
+    ['en', en],
+    ['fr', fr],
+    ['nl', nl],
+    ['de', de],
+    ['es', es],
+  ]) {
     assert.ok(!Object.keys(cat).some(k => deadPrefix.test(k)), `${name} still carries a page.governance.dead* key`);
   }
 });
@@ -390,7 +417,11 @@ test('A.mapCreate canonicalizes the GUID pre-submit and POSTs the camelCase body
   assert.match(a, /import \{ canonicalizeGuid \} from '\.\.\/core\/guid\.js';/, 'actions.js does not import canonicalizeGuid');
   assert.match(fn[0], /canonicalizeGuid\(f\.guid \|\| ''\)/, 'the GUID is not canonicalized before submit');
   assert.ok(fn[0].indexOf('canonicalizeGuid') < fn[0].indexOf('groupMappingCreate'), 'canonicalization must run before the POST');
-  assert.match(fn[0], /groupGuid: guid, workspaceId: f\.wsId \|\| '', teamId: f\.teamId \|\| null, role: f\.role \|\| 'member', label/, 'the camelCase body shape is wrong');
+  assert.match(
+    fn[0],
+    /groupGuid: guid, workspaceId: f\.wsId \|\| '', teamId: f\.teamId \|\| null, role: f\.role \|\| 'member', label/,
+    'the camelCase body shape is wrong',
+  );
   assert.match(fn[0], /\(f\.label \|\| ''\)\.trim\(\)/, 'the label is not trimmed');
 });
 
@@ -553,12 +584,27 @@ test('the usage section labels all group lifecycle actions incl. the 106-01 team
 /* ×5 parity for the Task-3 key batch */
 test('the 107-01 Task-3 i18n keys exist in ALL 5 catalogues', () => {
   const keys = [
-    'page.mappings.usageTitle', 'page.mappings.usageLead',
-    'page.mappings.usageColAction', 'page.mappings.usageColGuid', 'page.mappings.usageColGroup', 'page.mappings.usageColWho', 'page.mappings.usageColWhen',
-    'page.mappings.usageEmptyTitle', 'page.mappings.usageEmptyBody', 'page.mappings.usageCapNote',
-    'page.mappings.usage.action.granted', 'page.mappings.usage.action.upgraded', 'page.mappings.usage.action.downgraded',
-    'page.mappings.usage.action.removed', 'page.mappings.usage.action.teamGranted', 'page.mappings.usage.action.teamRemoved', 'page.mappings.usage.action.skipped',
-    'page.mappings.usage.reason.guardRefused', 'page.mappings.usage.reason.lostClaim', 'page.mappings.usage.reason.deadTeam', 'page.mappings.usage.reason.mappedLower',
+    'page.mappings.usageTitle',
+    'page.mappings.usageLead',
+    'page.mappings.usageColAction',
+    'page.mappings.usageColGuid',
+    'page.mappings.usageColGroup',
+    'page.mappings.usageColWho',
+    'page.mappings.usageColWhen',
+    'page.mappings.usageEmptyTitle',
+    'page.mappings.usageEmptyBody',
+    'page.mappings.usageCapNote',
+    'page.mappings.usage.action.granted',
+    'page.mappings.usage.action.upgraded',
+    'page.mappings.usage.action.downgraded',
+    'page.mappings.usage.action.removed',
+    'page.mappings.usage.action.teamGranted',
+    'page.mappings.usage.action.teamRemoved',
+    'page.mappings.usage.action.skipped',
+    'page.mappings.usage.reason.guardRefused',
+    'page.mappings.usage.reason.lostClaim',
+    'page.mappings.usage.reason.deadTeam',
+    'page.mappings.usage.reason.mappedLower',
   ];
   for (const k of keys) {
     assert.ok(en[k] && fr[k] && nl[k] && de[k] && es[k], `${k} missing from a catalogue`);
@@ -571,7 +617,11 @@ test('the 107-01 Task-3 i18n keys exist in ALL 5 catalogues', () => {
 test('the staged delete carries the TEAM-08 role-loss clause keyed on the client-side only-mapping derivation', () => {
   const p = src('src/pages/mappings.js');
   const row = p.match(/const mapTr = m => \{[\s\S]*?\n\};/);
-  assert.match(row[0], /S\.ui\.mapRows\.filter\(r => r\.groupGuid === m\.groupGuid && r\.workspaceId === m\.workspaceId\)\.length === 1/, 'the only-mapping derivation is missing');
+  assert.match(
+    row[0],
+    /S\.ui\.mapRows\.filter\(r => r\.groupGuid === m\.groupGuid && r\.workspaceId === m\.workspaceId\)\.length === 1/,
+    'the only-mapping derivation is missing',
+  );
   assert.match(row[0], /page\.mappings\.deleteCopyRole/, 'the role-loss clause key is missing');
   assert.match(row[0], /page\.mappings\.deleteCopy/, 'the lazy-revocation copy must stay (the clause appends, never replaces)');
 });
@@ -583,7 +633,12 @@ test('en.json page.mappings.deleteCopyRole carries the verbatim role-loss clause
     en['page.mappings.deleteCopyRole'].includes('members will also lose their workspace role at that same next sign-in.'),
     'the verbatim TEAM-08 clause is missing from en.json deleteCopyRole',
   );
-  for (const [name, cat] of [['fr', fr], ['nl', nl], ['de', de], ['es', es]]) {
+  for (const [name, cat] of [
+    ['fr', fr],
+    ['nl', nl],
+    ['de', de],
+    ['es', es],
+  ]) {
     assert.ok(cat['page.mappings.deleteCopyRole'] && cat['page.mappings.deleteCopyRole'].length > 20, `${name} deleteCopyRole is missing or stub-length`);
   }
 });
@@ -598,5 +653,8 @@ test('all data-a attributes in mappings.js live outside the dead-card region (D-
   const afterCard = p.slice(cardStart);
   const afterModal = afterCard.slice(afterCard.indexOf('export function mapEditBody'));
   assert.doesNotMatch(afterModal, /data-a="(?!mapEdit)/, 'an unexpected data-a leaked after the edit modal');
-  assert.ok(p.slice(0, cardStart).includes('data-a="mapDeleteAsk"') && p.slice(0, cardStart).includes('data-a="mapCreate"'), 'the interactive controls are missing from the page region above the card');
+  assert.ok(
+    p.slice(0, cardStart).includes('data-a="mapDeleteAsk"') && p.slice(0, cardStart).includes('data-a="mapCreate"'),
+    'the interactive controls are missing from the page region above the card',
+  );
 });

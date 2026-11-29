@@ -52,12 +52,7 @@ function chunksByPrefix(prefix) {
 
 test('every emitted .js chunk is <= 500000 bytes', () => {
   const oversized = jsChunks().filter(c => c.bytes > MAX_CHUNK_BYTES);
-  assert.deepEqual(
-    oversized,
-    [],
-    `oversized chunks (limit ${MAX_CHUNK_BYTES} bytes):\n` +
-      oversized.map(c => `  ${c.name}: ${c.bytes} bytes`).join('\n'),
-  );
+  assert.deepEqual(oversized, [], `oversized chunks (limit ${MAX_CHUNK_BYTES} bytes):\n` + oversized.map(c => `  ${c.name}: ${c.bytes} bytes`).join('\n'));
 });
 
 /* ---------- split-existence assertions ---------- */
@@ -67,66 +62,126 @@ test('every emitted .js chunk is <= 500000 bytes', () => {
    500 kB gate so the index bundle can't silently regress. */
 test('the build emits an entry index chunk within the 500 kB gate', () => {
   const entry = chunksByPrefix('index');
-  assert.ok(entry.length > 0, `no index-*.js entry chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    entry.length > 0,
+    `no index-*.js entry chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
   for (const c of entry) assert.ok(c.bytes <= MAX_CHUNK_BYTES, `entry chunk ${c.name}: ${c.bytes} bytes > ${MAX_CHUNK_BYTES}`);
 });
 
 test('the build emits a lazy qrcode chunk', () => {
   const chunks = chunksByPrefix('qrcode');
-  assert.ok(chunks.length > 0, `no qrcode-*.js chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    chunks.length > 0,
+    `no qrcode-*.js chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
 });
 
 test('the build emits a lazy settings chunk', () => {
   const chunks = chunksByPrefix('settings');
-  assert.ok(chunks.length > 0, `no settings-*.js chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    chunks.length > 0,
+    `no settings-*.js chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
 });
 
 test('the build emits a lazy seed chunk', () => {
   const chunks = chunksByPrefix('seed');
-  assert.ok(chunks.length > 0, `no seed-*.js chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    chunks.length > 0,
+    `no seed-*.js chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
 });
 
 test('the build emits a lazy export-model chunk', () => {
   const chunks = chunksByPrefix('model');
-  assert.ok(chunks.length > 0, `no model-*.js chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    chunks.length > 0,
+    `no model-*.js chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
 });
 
 /* 56-02 final edge set: design-system, members, activity, search. */
 
 test('the build emits a lazy viewSync chunk (57-01: the per-user view substrate)', () => {
   const chunks = chunksByPrefix('viewSync');
-  assert.ok(chunks.length > 0, `no viewSync-*.js chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    chunks.length > 0,
+    `no viewSync-*.js chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
 });
 test('the build emits a lazy design-system chunk', () => {
   const chunks = chunksByPrefix('design-system');
-  assert.ok(chunks.length > 0, `no design-system-*.js chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    chunks.length > 0,
+    `no design-system-*.js chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
 });
 
 test('the build emits a lazy members chunk', () => {
   const chunks = chunksByPrefix('members');
-  assert.ok(chunks.length > 0, `no members-*.js chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    chunks.length > 0,
+    `no members-*.js chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
 });
 
 test('the build emits a lazy activity chunk', () => {
   const chunks = chunksByPrefix('activity');
-  assert.ok(chunks.length > 0, `no activity-*.js chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    chunks.length > 0,
+    `no activity-*.js chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
 });
 
 test('the build emits a lazy search chunk', () => {
   const chunks = chunksByPrefix('search');
-  assert.ok(chunks.length > 0, `no search-*.js chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    chunks.length > 0,
+    `no search-*.js chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
 });
 
 /* 66-03: the template surfaces (Settings CRUD card, the create-modal picker,
    the template editor) are one lazy chunk — the D-13 entry-gate remedy. */
 test('the build emits a lazy template-ui chunk', () => {
   const chunks = chunksByPrefix('template-ui');
-  assert.ok(chunks.length > 0, `no template-ui-*.js chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    chunks.length > 0,
+    `no template-ui-*.js chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
 });
 
 /* 102-01 (MAPUI-01): the Entra ID Mappings surface lazy-loads its own chunk
    (layout.js P.mappings dynamic import) — the entry chunk never carries it. */
 test('the build emits a lazy mappings chunk', () => {
   const chunks = chunksByPrefix('mappings');
-  assert.ok(chunks.length > 0, `no mappings-*.js chunk in assets:\n${jsChunks().map(c => c.name).join('\n')}`);
+  assert.ok(
+    chunks.length > 0,
+    `no mappings-*.js chunk in assets:\n${jsChunks()
+      .map(c => c.name)
+      .join('\n')}`,
+  );
 });

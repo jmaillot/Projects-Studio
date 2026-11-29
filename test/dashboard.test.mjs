@@ -18,11 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { login, startServer, withDb } from './helpers/server.mjs';
-import {
-  createVisibilityFixtureDb,
-  VIS_PASSWORD,
-  VIS_WS,
-} from './helpers/visibility-fixture.mjs';
+import { createVisibilityFixtureDb, VIS_PASSWORD, VIS_WS } from './helpers/visibility-fixture.mjs';
 
 /* The server's date anchor: localParts('') rides the resolveTz default zone
    (Europe/Paris). Replicate the exact Intl math — no production imports. */
@@ -51,8 +47,7 @@ const EMAILS = Object.freeze({
   m_guest: 'guest@visfix.local',
 });
 
-const dash = (cl, slug = VIS_WS.slug, query = '') =>
-  cl.get(`/api/workspaces/${slug}/dashboard${query}`);
+const dash = (cl, slug = VIS_WS.slug, query = '') => cl.get(`/api/workspaces/${slug}/dashboard${query}`);
 
 let server;
 let dir;
@@ -71,21 +66,48 @@ before(async () => {
     const doc = JSON.parse(row.doc);
     doc.data.tasks.push(
       /* Overdue, PRIVATE project (power-admin proof): p_hidden ('Hidden From Plain'). */
-      { id: 't_odhidden', key: 'odhidden', project: 'p_hidden', title: 'Overdue hidden task', status: 'todo', due: addDaysIso(today, -3), assignees: ['m_admin'], subtasks: [] },
+      {
+        id: 't_odhidden',
+        key: 'odhidden',
+        project: 'p_hidden',
+        title: 'Overdue hidden task',
+        status: 'todo',
+        due: addDaysIso(today, -3),
+        assignees: ['m_admin'],
+        subtasks: [],
+      },
       /* Overdue on the open project, oldest first group ordering. */
       { id: 't_od5', key: 'od5', project: 'p_open', title: 'Overdue five days', status: 'todo', due: addDaysIso(today, -5), assignees: [], subtasks: [] },
       { id: 't_od4', key: 'od4', project: 'p_open', title: 'Overdue four days', status: 'todo', due: addDaysIso(today, -4), assignees: [], subtasks: [] },
       /* Due exactly today → upcoming, NOT overdue (boundary). */
       { id: 't_today', key: 'today', project: 'p_open', title: 'Due today', status: 'todo', due: today, assignees: ['m_admin'], subtasks: [] },
-      { id: 't_up1', key: 'up1', project: 'p_open', title: 'Due tomorrow', status: 'todo', due: addDaysIso(today, 1), assignees: ['m_plain', 'm_team'], subtasks: [] },
-      { id: 't_up2', key: 'up2', project: 'p_open', title: 'Due in two days', status: 'todo', due: addDaysIso(today, 2), assignees: ['m_plain', 'm_team'], subtasks: [] },
+      {
+        id: 't_up1',
+        key: 'up1',
+        project: 'p_open',
+        title: 'Due tomorrow',
+        status: 'todo',
+        due: addDaysIso(today, 1),
+        assignees: ['m_plain', 'm_team'],
+        subtasks: [],
+      },
+      {
+        id: 't_up2',
+        key: 'up2',
+        project: 'p_open',
+        title: 'Due in two days',
+        status: 'todo',
+        due: addDaysIso(today, 2),
+        assignees: ['m_plain', 'm_team'],
+        subtasks: [],
+      },
       /* Done task: never in ANY panel; its assignee must not inflate load. */
       { id: 't_done', key: 'done', project: 'p_open', title: 'Already done', status: 'done', due: addDaysIso(today, -3), assignees: ['m_plain'], subtasks: [] },
       { id: 't_nodue', key: 'nodue', project: 'p_membershare', title: 'No due date', status: 'todo', assignees: [], subtasks: [] },
     );
     const nowMs = Date.now();
     doc.data.activity.unshift(
-      { id: 'a_new', by: 'm_plain', verb: 'task_create', task: 't_up1', project: 'p_open', at: nowMs - 60 * 60 * 1000, extra: '' },        // 1 h old
+      { id: 'a_new', by: 'm_plain', verb: 'task_create', task: 't_up1', project: 'p_open', at: nowMs - 60 * 60 * 1000, extra: '' }, // 1 h old
       { id: 'a_3d', by: 'm_team', verb: 'task_complete', task: 't_done', project: 'p_open', at: nowMs - 3 * 24 * 60 * 60 * 1000, extra: '' }, // 3 d old
       { id: 'a_40d', by: 'm_admin', verb: 'task_create', task: 't_od5', project: 'p_open', at: nowMs - 40 * 24 * 60 * 60 * 1000, extra: '' }, // 40 d old
     );
@@ -130,14 +152,17 @@ test('gate: a nonexistent workspace slug answers 404', async () => {
 
 /* ---- 2. Overdue aggregate: power-admin proof + grouping/sorting (DASH-01, D-10) ---- */
 
-test('overdue: the PRIVATE project\'s overdue task reaches the admin payload with its real name (power-admin proof)', async () => {
+test("overdue: the PRIVATE project's overdue task reaches the admin payload with its real name (power-admin proof)", async () => {
   const res = await dash(S.m_admin);
   assert.equal(res.status, 200);
   const wire = JSON.stringify(res.data);
-  assert.ok(wire.includes('Hidden From Plain'), 'the private project\'s real name is on the wire');
+  assert.ok(wire.includes('Hidden From Plain'), "the private project's real name is on the wire");
   const hiddenGroup = res.data.overdue.find(g => g.projectId === 'p_hidden');
   assert.ok(hiddenGroup, 'the private project forms its own overdue group');
-  assert.ok(hiddenGroup.tasks.some(t => t.key === 'odhidden'), 'the private overdue task is listed');
+  assert.ok(
+    hiddenGroup.tasks.some(t => t.key === 'odhidden'),
+    'the private overdue task is listed',
+  );
 });
 
 test('overdue: groups sorted by oldest dueDate, tasks within groups by dueDate (D-10)', async () => {
@@ -145,13 +170,13 @@ test('overdue: groups sorted by oldest dueDate, tasks within groups by dueDate (
   const groupIds = res.data.overdue.map(g => g.projectId);
   assert.deepEqual(groupIds, ['p_open', 'p_hidden'], 'p_open (oldest −5d) before p_hidden (−3d)');
   const open = res.data.overdue.find(g => g.projectId === 'p_open');
-  assert.deepEqual(open.tasks.map(t => t.key), ['od5', 'od4'], 'tasks within the group ascend by dueDate');
+  assert.deepEqual(
+    open.tasks.map(t => t.key),
+    ['od5', 'od4'],
+    'tasks within the group ascend by dueDate',
+  );
   for (const g of res.data.overdue) {
-    assert.deepEqual(
-      Object.keys(g).sort(),
-      ['projectId', 'projectName', 'tasks'],
-      'group entries carry exactly what the panel renders plus keys',
-    );
+    assert.deepEqual(Object.keys(g).sort(), ['projectId', 'projectName', 'tasks'], 'group entries carry exactly what the panel renders plus keys');
     for (const t of g.tasks) assert.deepEqual(Object.keys(t).sort(), ['due', 'key', 'name']);
   }
 });
@@ -160,7 +185,10 @@ test('overdue: the due-today task is NOT overdue (boundary), and done tasks appe
   const res = await dash(S.m_admin);
   const overdueWire = JSON.stringify(res.data.overdue);
   assert.equal(overdueWire.includes('"today"'), false, 'due-today task absent from overdue');
-  assert.ok(res.data.upcoming.some(t => t.key === 'today'), 'due-today task lands in upcoming');
+  assert.ok(
+    res.data.upcoming.some(t => t.key === 'today'),
+    'due-today task lands in upcoming',
+  );
   const wire = JSON.stringify(res.data);
   assert.equal(wire.includes('Already done'), false, 'done task invisible');
   for (const panel of ['overdue', 'load', 'upcoming']) {
@@ -196,7 +224,10 @@ test('load: sorted count descending (D-10)', async () => {
 
 test('upcoming: due-today included (boundary), sorted due ascending, flat entries', async () => {
   const res = await dash(S.m_admin);
-  assert.deepEqual(res.data.upcoming.map(t => t.key), ['today', 'up1', 'up2']);
+  assert.deepEqual(
+    res.data.upcoming.map(t => t.key),
+    ['today', 'up1', 'up2'],
+  );
   for (const t of res.data.upcoming) {
     assert.deepEqual(Object.keys(t).sort(), ['due', 'key', 'name', 'projectId']);
   }
@@ -210,16 +241,25 @@ test('upcoming: due-today included (boundary), sorted due ascending, flat entrie
 
 test('activity: default window 7d — includes the 3-day row, excludes the 40-day row, newest first', async () => {
   const res = await dash(S.m_admin);
-  assert.deepEqual(res.data.activity.map(a => a.id), ['a_new', 'a_3d']);
+  assert.deepEqual(
+    res.data.activity.map(a => a.id),
+    ['a_new', 'a_3d'],
+  );
   for (const a of res.data.activity) assert.deepEqual(Object.keys(a).sort(), ['at', 'by', 'id', 'project', 'task', 'verb']);
 });
 
 test('activity: 24h excludes the 3-day-old row; 30d includes it and still excludes 40d', async () => {
   const d24 = await dash(S.m_admin, VIS_WS.slug, '?activityWindow=24h');
   assert.equal(d24.status, 200);
-  assert.deepEqual(d24.data.activity.map(a => a.id), ['a_new']);
+  assert.deepEqual(
+    d24.data.activity.map(a => a.id),
+    ['a_new'],
+  );
   const d30 = await dash(S.m_admin, VIS_WS.slug, '?activityWindow=30d');
-  assert.deepEqual(d30.data.activity.map(a => a.id), ['a_new', 'a_3d']);
+  assert.deepEqual(
+    d30.data.activity.map(a => a.id),
+    ['a_new', 'a_3d'],
+  );
 });
 
 test('activity: an invalid window value fails 400 with the keyed body BEFORE any doc work', async () => {
@@ -256,10 +296,7 @@ test('source order: badActivityWindow check sits above JSON.parse(ctx.ws.doc) in
   const end = src.indexOf('the member self-view — the Phase 52', start);
   assert.ok(start > -1 && end > start, 'dashboard route block located');
   const block = src.slice(start, end);
-  assert.ok(
-    block.indexOf('badActivityWindow') < block.indexOf('JSON.parse(ctx.ws.doc)'),
-    'whitelist precedes doc parse in code order',
-  );
+  assert.ok(block.indexOf('badActivityWindow') < block.indexOf('JSON.parse(ctx.ws.doc)'), 'whitelist precedes doc parse in code order');
 });
 
 /* ---- 6. Payload scaffolding: the four-panel shape (DASH-04 single payload) ---- */
@@ -267,6 +304,8 @@ test('source order: badActivityWindow check sits above JSON.parse(ctx.ws.doc) in
 test('payload: exactly the four aggregate keys in one single-payload call (DASH-04)', async () => {
   const res = await dash(S.m_admin);
   assert.deepEqual(Object.keys(res.data).sort(), ['activity', 'load', 'overdue', 'upcoming']);
-  assert.ok(res.data.overdue.length > 0 && res.data.load.length > 0 && res.data.upcoming.length > 0 && res.data.activity.length > 0,
-    'all four panels filled by one endpoint call');
+  assert.ok(
+    res.data.overdue.length > 0 && res.data.load.length > 0 && res.data.upcoming.length > 0 && res.data.activity.length > 0,
+    'all four panels filled by one endpoint call',
+  );
 });

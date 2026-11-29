@@ -32,8 +32,7 @@ let teamKey;
 let teamRpcId = 0;
 let teamMcpSession;
 
-const docRow = () =>
-  withDb(server.dbPath, db => db.prepare('select doc, revision from workspaces where id = ?').get(VIS_WS.id));
+const docRow = () => withDb(server.dbPath, db => db.prepare('select doc, revision from workspaces where id = ?').get(VIS_WS.id));
 const storedDoc = () => JSON.parse(docRow().doc);
 const project = id => storedDoc().data.projects.find(p => p.id === id);
 
@@ -96,7 +95,12 @@ before(async () => {
   const keyRes = await teamSession.client.post('/api/keys', { label: 'team-link', scope: 'read', workspaceId: VIS_WS.id, days: 90 });
   assert.equal(keyRes.status, 201, 'm_team creates a read key');
   teamKey = keyRes.data.key;
-  const init = await mcpPost({ jsonrpc: '2.0', id: ++teamRpcId, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'team-link-test', version: '0.0.0' } } });
+  const init = await mcpPost({
+    jsonrpc: '2.0',
+    id: ++teamRpcId,
+    method: 'initialize',
+    params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'team-link-test', version: '0.0.0' } },
+  });
   assert.equal(init.status, 200);
   teamMcpSession = init.headers.get('mcp-session-id');
   await mcpPost({ jsonrpc: '2.0', method: 'notifications/initialized' });
@@ -121,9 +125,7 @@ test('team join grants live access to a team-linked private project (D-50-5)', a
 });
 
 test('leaving the team revokes on the very next request — byte-identical 404, unless individually listed', async () => {
-  withDb(server.dbPath, db =>
-    db.prepare('delete from team_members where workspace_id = ? and team_id = ? and user_id = ?').run(VIS_WS.id, 'engA', 'u_team'),
-  );
+  withDb(server.dbPath, db => db.prepare('delete from team_members where workspace_id = ? and team_id = ? and user_id = ?').run(VIS_WS.id, 'engA', 'u_team'));
   /* No caching: the VERY next read already sees the revocation. */
   const viaDoc = await docGet(teamSession);
   assert.ok(!viaDoc.ids.includes('p_teamshare'), 'the live team grant is revoked immediately');

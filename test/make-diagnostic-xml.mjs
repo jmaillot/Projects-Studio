@@ -24,10 +24,16 @@ function task(uid, name, outlinePath, level, opts) {
     `<Task><UID>${uid}</UID><ID>${uid}</ID><Name>${esc(name)}</Name>` +
     `<Manual>${o.manual}</Manual><Type>${o.type}</Type>` +
     `<WBS>${esc(outlinePath)}</WBS><OutlineNumber>${esc(outlinePath)}</OutlineNumber><OutlineLevel>${level}</OutlineLevel>` +
-    start + finish + duration + manualDates + '<DurationFormat>7</DurationFormat>' +
+    start +
+    finish +
+    duration +
+    manualDates +
+    '<DurationFormat>7</DurationFormat>' +
     '<Milestone>0</Milestone><Summary>0</Summary>' +
-    `<PercentComplete>${o.pc}</PercentComplete>` + estimated +
-    constraint + work +
+    `<PercentComplete>${o.pc}</PercentComplete>` +
+    estimated +
+    constraint +
+    work +
     '</Task>'
   );
 }
@@ -60,8 +66,10 @@ const variants = [
 let uid = 0;
 const tasksXml = [];
 for (const [label, opts] of variants) {
-  uid += 1; const sUid = uid;
-  uid += 1; const cUid = uid;
+  uid += 1;
+  const sUid = uid;
+  uid += 1;
+  const cUid = uid;
   const pair = variants.findIndex(v => v[0] === label) + 1;
   tasksXml.push(summary(sUid, `S${pair} summary`, `${pair}`));
   tasksXml.push(task(cUid, label, `${pair}.1`, 1, opts));
@@ -81,13 +89,15 @@ const xml =
   '<DurationFormat>7</DurationFormat>' +
   '<Calendars><Calendar><UID>1</UID><Name>Standard</Name><IsBaseCalendar>1</IsBaseCalendar>' +
   '<WeekDays>' +
-  [0, 1, 2, 3, 4, 5, 6].map(i => {
-    const working = i >= 1 && i <= 5;
-    const inner = working
-      ? '<DayWorking>1</DayWorking><WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes>'
-      : '<DayWorking>0</DayWorking>';
-    return `<WeekDay><DayType>${i + 1}</DayType>${inner}</WeekDay>`;
-  }).join('') +
+  [0, 1, 2, 3, 4, 5, 6]
+    .map(i => {
+      const working = i >= 1 && i <= 5;
+      const inner = working
+        ? '<DayWorking>1</DayWorking><WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes>'
+        : '<DayWorking>0</DayWorking>';
+      return `<WeekDay><DayType>${i + 1}</DayType>${inner}</WeekDay>`;
+    })
+    .join('') +
   '</WeekDays></Calendar></Calendars>' +
   `<Tasks>${tasksXml.join('')}</Tasks>` +
   '</Project>';

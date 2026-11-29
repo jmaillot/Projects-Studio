@@ -100,9 +100,7 @@ test('the export route reads the raw document exactly once — as the docForClie
 
   /* The markers themselves document the rule ("Never ctx.ws.doc."), so
      comments must be stripped before counting — only real code counts. */
-  const code = route
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/[^\n]*/gm, '');
+  const code = route.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/[^\n]*/gm, '');
   const occurrences = code.split('ctx.ws.doc').length - 1;
   assert.equal(
     occurrences,
@@ -119,12 +117,46 @@ test('the export route reads the raw document exactly once — as the docForClie
 test('every module under export/ imports only node builtins, writer subpaths and src/ relative modules', () => {
   if (!fs.existsSync(EXPORT)) return; // vacuously true before plan 02 Task 3 creates the directory
   const NODE_BUILTINS = new Set([
-    'assert', 'buffer', 'child_process', 'crypto', 'events', 'fs', 'http', 'https',
-    'module', 'os', 'path', 'stream', 'string_decoder', 'timers', 'tty', 'url',
-    'util', 'zlib', 'node:assert', 'node:buffer', 'node:child_process', 'node:crypto',
-    'node:events', 'node:fs', 'node:http', 'node:https', 'node:module', 'node:net',
-    'node:os', 'node:path', 'node:sqlite', 'node:stream', 'node:stream/promises', 'node:string_decoder', 'node:timers', 'node:tls', 'node:tty',
-    'node:url', 'node:util', 'node:zlib',
+    'assert',
+    'buffer',
+    'child_process',
+    'crypto',
+    'events',
+    'fs',
+    'http',
+    'https',
+    'module',
+    'os',
+    'path',
+    'stream',
+    'string_decoder',
+    'timers',
+    'tty',
+    'url',
+    'util',
+    'zlib',
+    'node:assert',
+    'node:buffer',
+    'node:child_process',
+    'node:crypto',
+    'node:events',
+    'node:fs',
+    'node:http',
+    'node:https',
+    'node:module',
+    'node:net',
+    'node:os',
+    'node:path',
+    'node:sqlite',
+    'node:stream',
+    'node:stream/promises',
+    'node:string_decoder',
+    'node:timers',
+    'node:tls',
+    'node:tty',
+    'node:url',
+    'node:util',
+    'node:zlib',
   ]);
   for (const file of walk(EXPORT)) {
     const rel = path.relative(REPO_ROOT, file);
@@ -142,10 +174,7 @@ test('every module under export/ imports only node builtins, writer subpaths and
         const relToRoot = path.relative(REPO_ROOT, resolved);
         ok = relToRoot.startsWith('src/') || relToRoot.startsWith('export/') || relToRoot === 'db-adapter.mjs';
       }
-      assert.ok(
-        ok,
-        `${rel} imports '${spec}' — export/ modules may import only node builtins, @office-kit/xlsx subpaths and relative modules under src/`,
-      );
+      assert.ok(ok, `${rel} imports '${spec}' — export/ modules may import only node builtins, @office-kit/xlsx subpaths and relative modules under src/`);
     }
   }
 });

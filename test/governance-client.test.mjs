@@ -33,7 +33,11 @@ const page = () => src('src/pages/governance.js');
 /* (a) the orphan fork: memberCount > 0 → orphan modal stage; 0 → typed confirm */
 test('govDeleteAsk forks on memberCount: >0 opens the orphan modal, 0 goes to the slug type-to-confirm', () => {
   const a = actions();
-  assert.match(a, /if \(ws\.memberCount > 0\) \{[\s\S]{0,400}?S\.ui\.govOrphan = \{ ws, members: null, targets: null \}/, 'the >0 fork does not stage the orphan modal');
+  assert.match(
+    a,
+    /if \(ws\.memberCount > 0\) \{[\s\S]{0,400}?S\.ui\.govOrphan = \{ ws, members: null, targets: null \}/,
+    'the >0 fork does not stage the orphan modal',
+  );
   assert.match(a, /memberCount > 0[\s\S]{0,1400}?typeName: ws\.slug/, 'the 0-member path misses the slug type-to-confirm');
 });
 
@@ -63,7 +67,11 @@ test('govOrphanSubmit sends the per-member dispositions array through operatorWs
   assert.match(a, /const dispositions = o\.members\.map\(m => \(\{ userId: m\.userId, \.\.\.S\.ui\.govDispositions\[m\.userId\] \}\)\);/);
   assert.match(a, /govDelete\(o\.ws\.id, dispositions\)/);
   const api = src('src/core/api.js');
-  assert.match(api, /async operatorWsDelete\(id, dispositions\) \{\s*return call\('POST', `\/api\/auth\/operator\/workspaces\/\$\{encodeURIComponent\(id\)\}\/delete`, \{ dispositions \}\);/, 'the delete body does not carry dispositions');
+  assert.match(
+    api,
+    /async operatorWsDelete\(id, dispositions\) \{\s*return call\('POST', `\/api\/auth\/operator\/workspaces\/\$\{encodeURIComponent\(id\)\}\/delete`, \{ dispositions \}\);/,
+    'the delete body does not carry dispositions',
+  );
 });
 
 /* (e) four refusals → four distinct keys (WR-02 added targetArchived) */
@@ -72,7 +80,11 @@ test('the delete-path refusal codes map to DISTINCT keyed err toasts (Pitfall 5)
   const m = a.match(/const keyed = \[([^\]]+)\]\.includes\(code\);/);
   assert.ok(m, 'the keyed refusal list is missing');
   const keys = m[1].split(',').map(s => s.trim().replace(/'/g, ''));
-  assert.deepEqual(keys.sort(), ['dispositionRequired', 'memberAlreadyMember', 'targetArchived', 'workspaceNotEmpty'], 'the keyed list is not the four refusal codes');
+  assert.deepEqual(
+    keys.sort(),
+    ['dispositionRequired', 'memberAlreadyMember', 'targetArchived', 'workspaceNotEmpty'],
+    'the keyed list is not the four refusal codes',
+  );
   assert.match(a, /t\('err\.' \+ code\)/, 'the keyed lookup is missing');
   for (const k of keys) {
     assert.ok(en[`err.${k}`] && fr[`err.${k}`] && nl[`err.${k}`] && de[`err.${k}`] && es[`err.${k}`], `err.${k} missing from a catalogue`);
@@ -84,12 +96,20 @@ test('confirmModal typeName exact-match gates archive/delete OK — mixed-case s
   const modals = src('src/overlays/modals.js');
   assert.match(modals, /const ok = !needs \|\| \(S\.ui\.confirmText \|\| ''\) === needs;/, 'the exact-match OK gate moved');
   const act = src('src/actions/actions.js');
-  assert.match(act, /A\.confirmOk = \(\) => \{\s*const m = S\.ui\.modals\[S\.ui\.modals\.length - 1\];\s*if \(m\.typeName && S\.ui\.confirmText !== m\.typeName\) return;/, 'the confirmOk exact-match guard moved');
+  assert.match(
+    act,
+    /A\.confirmOk = \(\) => \{\s*const m = S\.ui\.modals\[S\.ui\.modals\.length - 1\];\s*if \(m\.typeName && S\.ui\.confirmText !== m\.typeName\) return;/,
+    'the confirmOk exact-match guard moved',
+  );
   // no case-insensitive shortcut anywhere on the confirm path
   assert.doesNotMatch(modals + act, /confirmText[\s\S]{0,80}toLowerCase\(\)/, 'a case-insensitive confirm bypass exists');
   // archive + delete asks carry the slug as typeName (IN-01: the standalone
   // release ask was deleted — release rides the orphan dispositions path)
-  assert.match(act, /typeName: ws\.slug,[\s\S]{0,200}?run: async \(\) => \{\s*const res = await api\.operatorWsArchive/ , 'archive ask misses the slug typeName');
+  assert.match(
+    act,
+    /typeName: ws\.slug,[\s\S]{0,200}?run: async \(\) => \{\s*const res = await api\.operatorWsArchive/,
+    'archive ask misses the slug typeName',
+  );
 });
 
 /* (g) long-text backstop: the row keeps .trunc on name/slug/creator cells */
@@ -129,7 +149,15 @@ test('governance.js mounts the seg-staged Super Admins console: superTitle shell
   assert.match(p, /export function superAdminsView\(\)/, 'the console did not replace the operator section in governance.js');
   assert.doesNotMatch(p, /operatorCard/, 'the legacy operatorCard function survives the 90-01 rewrite');
   assert.match(p, /t\('page\.governance\.superTitle'\)/, 'the console shell heading key is missing');
-  for (const a of ['operatorPromote', 'operatorDemoteAsk', 'operatorDemote', 'operatorDemoteCancel', 'operatorRevokeAsk', 'operatorRevokeConfirm', 'operatorRevokeCancel']) {
+  for (const a of [
+    'operatorPromote',
+    'operatorDemoteAsk',
+    'operatorDemote',
+    'operatorDemoteCancel',
+    'operatorRevokeAsk',
+    'operatorRevokeConfirm',
+    'operatorRevokeCancel',
+  ]) {
     assert.match(p, new RegExp(`data-a="${a}"`), `the ${a} control did not relocate`);
   }
   assert.match(p, /S\.ui\.operatorDemote === u\.id/, 'the demote D-90 stage gate moved');
@@ -159,7 +187,11 @@ test('the operator api methods are called only from the governance path (actions
 test('the governance page renders the console section only for isInstanceAdmin (WSG-09, D-11/D-112)', () => {
   const p = page();
   assert.match(p, /api\.user\?\.isInstanceAdmin \? superAdminsView\(\) : ''/, 'the console section is not gated on the server isInstanceAdmin payload');
-  assert.match(p, /api\.user\?\.isInstanceAdmin && !S\.ui\.operatorUsers\) refreshOperatorUsers\(\)/, 'the operator users fetch is not gated on the server payload');
+  assert.match(
+    p,
+    /api\.user\?\.isInstanceAdmin && !S\.ui\.operatorUsers\) refreshOperatorUsers\(\)/,
+    'the operator users fetch is not gated on the server payload',
+  );
   const roster = p.match(/function superRosterView\(\) \{[\s\S]*?\n\}/);
   assert.ok(roster, 'superRosterView not found in governance.js');
   assert.match(roster[0], /if \(!all\) return '';/, 'the empty-state null guard moved');
@@ -185,9 +217,17 @@ test('the lastOperator 409 code surfaces as an err toast using the existing err.
   const a = actions();
   /* the demote path surfaces the server's refusal code through the tErr pipeline
      (tErr resolves err.lastOperator for the 409 count guard) */
-  assert.match(a, /A\.operatorDemote = async el => \{[\s\S]{0,600}?const c = res\.data\?\.code;[\s\S]{0,200}?tErr\(c, null, res\.error \|\| t\('err\.serverUnreachable'\)\), \{ kind: 'err' \}/, 'the demote refusal pipeline moved');
+  assert.match(
+    a,
+    /A\.operatorDemote = async el => \{[\s\S]{0,600}?const c = res\.data\?\.code;[\s\S]{0,200}?tErr\(c, null, res\.error \|\| t\('err\.serverUnreachable'\)\), \{ kind: 'err' \}/,
+    'the demote refusal pipeline moved',
+  );
   // verbatim-reuse discipline: no new operator key was invented for the relocation
-  assert.equal(Object.keys(en).filter(k => k.startsWith('settings.operator.')).length, Object.keys(fr).filter(k => k.startsWith('settings.operator.')).length, 'catalogue drift on the reused operator keys');
+  assert.equal(
+    Object.keys(en).filter(k => k.startsWith('settings.operator.')).length,
+    Object.keys(fr).filter(k => k.startsWith('settings.operator.')).length,
+    'catalogue drift on the reused operator keys',
+  );
 });
 
 /* (h) honest 403 fullstate for a non-operator deep link */
@@ -234,7 +274,11 @@ test('govEditSave forks on slug change: name-only runs directly, slug change wra
    T-83-08 XSS boundary and the D-82-5 permanent-404 warning */
 test('the rename confirm body interpolates the old slug bold via esc() and warns the permanent 404 (D-82-5/T-83-08)', () => {
   const a = actions();
-  assert.match(a, /t\('page\.governance\.confirmRenameBody', \{ old: `<b>\$\{esc\(ws\.origSlug\)\}<\/b>`, slug: esc\(ws\.origSlug\) \}\)/, 'the old slug is not esc()-wrapped bold in the confirm body');
+  assert.match(
+    a,
+    /t\('page\.governance\.confirmRenameBody', \{ old: `<b>\$\{esc\(ws\.origSlug\)\}<\/b>`, slug: esc\(ws\.origSlug\) \}\)/,
+    'the old slug is not esc()-wrapped bold in the confirm body',
+  );
   const confirmBlock = a.match(/if \(!slugChanged\) return run\(\);[\s\S]*?\n\};/);
   assert.ok(confirmBlock, 'the govEditSave fork block not found');
   assert.match(confirmBlock[0], /page\.governance\.confirmRenameBody/, 'the confirm body does not use the keyed 404 warning');
@@ -244,7 +288,11 @@ test('the rename confirm body interpolates the old slug bold via esc() and warns
    suggestion with one click to adopt (D-07) */
 test('a 409 slugTaken refusal surfaces the suggestion payload with a one-click adopt in the modal (D-07)', () => {
   const a = actions();
-  assert.match(a, /res\.data\?\.code === 'slugTaken' && res\.data\?\.suggestion[\s\S]{0,200}?S\.ui\.govEditSuggest = res\.data\.suggestion;/, 'the slugTaken refusal does not stage the suggestion');
+  assert.match(
+    a,
+    /res\.data\?\.code === 'slugTaken' && res\.data\?\.suggestion[\s\S]{0,200}?S\.ui\.govEditSuggest = res\.data\.suggestion;/,
+    'the slugTaken refusal does not stage the suggestion',
+  );
   const p = page();
   assert.match(p, /data-a="govEditAdopt" data-slug="\$\{esc\(suggest\)\}"/, 'the modal does not offer the suggestion with an esc()d adopt control');
 });
@@ -291,7 +339,11 @@ test('refreshMappings fetches operatorDeadMappings alongside its fills and stage
   const mapRefresh = a.match(/export async function refreshMappings\(\) \{[\s\S]*?\n\}/);
   assert.ok(mapRefresh, 'refreshMappings moved');
   assert.match(mapRefresh[0], /const dead = await api\.operatorDeadMappings\(\);/, 'the dead-mappings read does not ride the mappings fill');
-  assert.match(mapRefresh[0], /S\.ui\.govDead = dead\.ok \? \{ orphans: dead\.data\.orphans \|\| \[\], trail: dead\.data\.trail \|\| \[\], usage: dead\.data\.usage \|\| \[\] \} : null;/, 'the payload is not normalized/honest on refusal');
+  assert.match(
+    mapRefresh[0],
+    /S\.ui\.govDead = dead\.ok \? \{ orphans: dead\.data\.orphans \|\| \[\], trail: dead\.data\.trail \|\| \[\], usage: dead\.data\.usage \|\| \[\] \} : null;/,
+    'the payload is not normalized/honest on refusal',
+  );
 });
 
 /* (83-02 h) the rename + dead-card keys exist with parity across all 5 catalogues.

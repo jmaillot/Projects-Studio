@@ -81,12 +81,10 @@ async function waitFor(smtp, count, ms = 5000) {
   return smtp.messages.length;
 }
 
-const factors = () =>
-  withDb(server.dbPath, db => db.prepare('select * from totp_factors order by created_at').all());
+const factors = () => withDb(server.dbPath, db => db.prepare('select * from totp_factors order by created_at').all());
 /* Replay-guard reset (same pattern as tfa-multi-factor.test.mjs): lets a fresh
    current-window code verify again without sleeping 30s between tests. */
-const resetReplay = () =>
-  withDb(server.dbPath, db => db.prepare('update totp_factors set last_step = 0').run());
+const resetReplay = () => withDb(server.dbPath, db => db.prepare('update totp_factors set last_step = 0').run());
 
 /* ------------------------------- fixtures -------------------------------- */
 

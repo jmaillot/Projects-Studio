@@ -84,7 +84,9 @@ maybeFtp('e2e: backup → FTP → restore full loop (SC-3/SC-5 — archive + sid
     await ftp.stor(`${ftpKey}.sha256`, Buffer.from(`${expectedSha}  ${filename}\n`));
     assert.equal(await ftp.size(`${ftpKey}.sha256`), `${expectedSha}  ${filename}\n`.length, 'sidecar present under the task prefix');
   } finally {
-    await ftp.quit().catch(() => { /* best-effort */ });
+    await ftp.quit().catch(() => {
+      /* best-effort */
+    });
   }
 
   /* ---- restore leg (D-05): fetchToStaged — single-shot + sha256. */
@@ -94,7 +96,10 @@ maybeFtp('e2e: backup → FTP → restore full loop (SC-3/SC-5 — archive + sid
   assert.equal(fs.readFileSync(back.tmpPath).equals(bytes), true, 'restore returns byte-identical content from the FTP copy');
 
   /* Sidecar read-back carries the run-row hash verbatim (R-4 stamp). */
-  const sidecarSha = crypto.createHash('sha256').update(Buffer.from(`${expectedSha}  ${filename}\n`)).digest('hex');
+  const sidecarSha = crypto
+    .createHash('sha256')
+    .update(Buffer.from(`${expectedSha}  ${filename}\n`))
+    .digest('hex');
   const sidecar = await fetchToStaged(CONFIG, `${ftpKey}.sha256`, sidecarSha, stagingDir);
   assert.ok(fs.readFileSync(sidecar.tmpPath, 'utf8').startsWith(expectedSha), 'sidecar carries the run-row hash');
 

@@ -50,8 +50,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* The 89-03 route-suite helpers, mirrored locally (the e2e boots its own
    server with S3 env — different fixture family from the offline suite). */
-const userIdByEmail = (srv, email) =>
-  withDb(srv.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
+const userIdByEmail = (srv, email) => withDb(srv.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
 
 async function makeOp(server, email, role) {
   const joined = await signup(server.base, { name: 'Op', email });
@@ -82,7 +81,14 @@ async function runManualBackup(backupOp) {
 
 maybeMinio('e2e 89-03: S3-located archive — list badge s3 → preview via downloadToStaged → sha256 verified → staged temp cleaned (D-89-14/16/18)', async () => {
   const bucket = `projects-studio-restore-e2e-${crypto.randomUUID().slice(0, 8)}`;
-  await createBucket({ endpoint: minioUrl, bucket, accessKeyId: S3_ENV().S3_ACCESS_KEY_ID, secretAccessKey: S3_ENV().S3_SECRET_KEY, region: 'us-east-1', pathStyle: true });
+  await createBucket({
+    endpoint: minioUrl,
+    bucket,
+    accessKeyId: S3_ENV().S3_ACCESS_KEY_ID,
+    secretAccessKey: S3_ENV().S3_SECRET_KEY,
+    region: 'us-east-1',
+    pathStyle: true,
+  });
 
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-restore-e2e-'));
   const server = await startServer({ dataDir, env: { ...S3_ENV(), S3_BUCKET: bucket } });

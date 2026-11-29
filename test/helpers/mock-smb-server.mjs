@@ -7,15 +7,7 @@
    ===================================================================== */
 import net from 'node:net';
 import crypto from 'node:crypto';
-import {
-  SMB2_COM,
-  createFrameParser,
-  decodeSmb2Header,
-  encodeSmb2Header,
-  encodeNbssHeader,
-  ntlmHash,
-  utf16le,
-} from '../../export/smb.js';
+import { SMB2_COM, createFrameParser, decodeSmb2Header, encodeSmb2Header, encodeNbssHeader, ntlmHash, utf16le } from '../../export/smb.js';
 const SMB2_HDR_REPLY = 0x1;
 const MOCK_CHALLENGE = Buffer.from([0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef]);
 const MOCK_TARGET_INFO = Buffer.concat([Buffer.from([0x02, 0x0c]), utf16le('PROJECTS_STUDIODOM'), Buffer.from([0x00, 0x00])]);
@@ -23,7 +15,9 @@ const MOCK_TYPE2 = (() => {
   const buf = Buffer.alloc(48 + MOCK_TARGET_INFO.length);
   buf.write('NTLMSSP\0', 0, 'latin1');
   buf.writeUInt32LE(2, 8);
-  buf.writeUInt16LE(0, 12); buf.writeUInt16LE(0, 14); buf.writeUInt32LE(48, 16);
+  buf.writeUInt16LE(0, 12);
+  buf.writeUInt16LE(0, 14);
+  buf.writeUInt32LE(48, 16);
   buf.writeUInt32LE(0x00000001 | 0x00000200 | 0x00008000 | 0x00080000 | 0x00800000 | 0x20000000, 20);
   MOCK_CHALLENGE.copy(buf, 24);
   buf.writeUInt16LE(MOCK_TARGET_INFO.length, 40);
@@ -91,7 +85,8 @@ function signingKeyFromType3(type3Buf, creds) {
   const ntOff = type3Buf.readUInt32LE(24);
   const ntResponse = type3Buf.subarray(ntOff, ntOff + ntLen);
   const ntProof = ntResponse.subarray(0, 16);
-  const v2hash = crypto.createHmac('md5', ntlmHash(creds.password))
+  const v2hash = crypto
+    .createHmac('md5', ntlmHash(creds.password))
     .update(utf16le(String(creds.user).toUpperCase() + String(creds.domain)))
     .digest();
   /* SMB 2.x signing key = sessionBaseKey RAW (no SMB3 AES KDF) —
@@ -107,7 +102,7 @@ function fakeSmb(scenario = {}, credsOverride = {}) {
   let fileIdCounter = 0;
   const files = new Map();
   const fidMap = new Map();
-  const server = net.createServer((socket) => {
+  const server = net.createServer(socket => {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     /* 2026-11-26: no unconditional NBSS accept — the client only sends
@@ -117,7 +112,7 @@ function fakeSmb(scenario = {}, credsOverride = {}) {
       if (!getParser.p) getParser.p = createFrameParser({ raw: !nbssMode, requestSide: true });
       return getParser.p;
     };
-    const parser = { feed: (c) => getParser().feed(c) };
+    const parser = { feed: c => getParser().feed(c) };
     const sessionId = 0x1234n;
     const treeId = 0x5678;
     let signingKey = null;
@@ -137,16 +132,14 @@ function fakeSmb(scenario = {}, credsOverride = {}) {
          9 + ByteCount, MS-SMB2 §2.2.2) — the raw-mode client frames error
          replies at 64+8+ByteCount and hangs if only the 64-byte header
          arrives (2026-11-26). */
-      const errBody = status !== 0 && body.length === 0
-        ? Buffer.concat([Buffer.from([0x09, 0x00, 0x00, 0x00]), Buffer.alloc(4)])
-        : body;
+      const errBody = status !== 0 && body.length === 0 ? Buffer.concat([Buffer.from([0x09, 0x00, 0x00, 0x00]), Buffer.alloc(4)]) : body;
       const frame = Buffer.concat([h, errBody]);
       if (useSign) signFrameWith(signingKey, frame);
       if (nbssMode) socket.write(encodeNbssHeader(0x00, frame.length));
       socket.write(frame);
     };
-    const fidName = (hex) => fidMap.get(hex);
-    const handle = (frame) => {
+    const fidName = hex => fidMap.get(hex);
+    const handle = frame => {
       const hdr = decodeSmb2Header(frame);
       const body = frame.subarray(64);
       if ((hdr.flags & 0x8) !== 0 && hdr.command === SMB2_COM.SESSION_SETUP) {
@@ -157,7 +150,9 @@ function fakeSmb(scenario = {}, credsOverride = {}) {
       }
       commands.push({ command: hdr.command });
       switch (hdr.command) {
-        case SMB2_COM.NEGOTIATE: send(frame, { sign: false, body: negotiateBody(0x0210, 0x0003) }); return;
+        case SMB2_COM.NEGOTIATE:
+          send(frame, { sign: false, body: negotiateBody(0x0210, 0x0003) });
+          return;
         case SMB2_COM.SESSION_SETUP: {
           const off = body.readUInt16LE(12);
           const len = body.readUInt16LE(14);
@@ -177,12 +172,18 @@ function fakeSmb(scenario = {}, credsOverride = {}) {
           return;
         }
         case SMB2_COM.CREATE: {
-          if (scenario.createStatus) { send(frame, { status: scenario.createStatus }); return; }
+          if (scenario.createStatus) {
+            send(frame, { status: scenario.createStatus });
+            return;
+          }
           const nameLen = body.readUInt16LE(46);
           const nameOff = body.readUInt16LE(44);
           /* The client translates `/` → `\` on the wire (SMB2
              separator); normalize back so file keys stay slash-keyed. */
-          const name = frame.subarray(nameOff, nameOff + nameLen).toString('utf16le').replace(/\\/g, '/');
+          const name = frame
+            .subarray(nameOff, nameOff + nameLen)
+            .toString('utf16le')
+            .replace(/\\/g, '/');
           const fileId = Buffer.alloc(16);
           fileId.writeUInt32LE(++fileIdCounter, 0);
           if (!files.has(name)) files.set(name, Buffer.alloc(0));
@@ -191,7 +192,10 @@ function fakeSmb(scenario = {}, credsOverride = {}) {
           return;
         }
         case SMB2_COM.WRITE: {
-          if (scenario.writeStatus) { send(frame, { status: scenario.writeStatus }); return; }
+          if (scenario.writeStatus) {
+            send(frame, { status: scenario.writeStatus });
+            return;
+          }
           const dataOff = body.readUInt16LE(2);
           const len = body.readUInt32LE(4);
           const offset = Number(body.readBigUInt64LE(8));
@@ -206,12 +210,17 @@ function fakeSmb(scenario = {}, credsOverride = {}) {
           send(frame, { body: writeReplyBody(len) });
           return;
         }
-        case SMB2_COM.CLOSE: send(frame, { body: closeBody(body.subarray(8, 24)) }); return;
+        case SMB2_COM.CLOSE:
+          send(frame, { body: closeBody(body.subarray(8, 24)) });
+          return;
         /* UAT 2026-11-27: READ — the smb upload arm's R-4 read-back
            verify re-reads the written object (the ftp SIZE-check analog);
            the mock serves the captured file bytes per §2.2.16.2. */
         case SMB2_COM.READ: {
-          if (scenario.readStatus) { send(frame, { status: scenario.readStatus }); return; }
+          if (scenario.readStatus) {
+            send(frame, { status: scenario.readStatus });
+            return;
+          }
           const length = body.readUInt32LE(4);
           const offset = Number(body.readBigUInt64LE(8));
           const fidHex = body.subarray(16, 32).toString('hex');
@@ -228,16 +237,23 @@ function fakeSmb(scenario = {}, credsOverride = {}) {
           send(frame, { body: b });
           return;
         }
-        case SMB2_COM.ECHO: send(frame, { body: Buffer.from([0x04, 0x00, 0x00, 0x00]) }); return;
-        case SMB2_COM.TREE_DISCONNECT: send(frame, { body: Buffer.from([0x04, 0x00, 0x00, 0x00]) }); return;
-        case SMB2_COM.LOGOFF: send(frame, { body: Buffer.from([0x04, 0x00, 0x00, 0x00]) }); return;
-        default: send(frame, { status: 0xc0000003 });
+        case SMB2_COM.ECHO:
+          send(frame, { body: Buffer.from([0x04, 0x00, 0x00, 0x00]) });
+          return;
+        case SMB2_COM.TREE_DISCONNECT:
+          send(frame, { body: Buffer.from([0x04, 0x00, 0x00, 0x00]) });
+          return;
+        case SMB2_COM.LOGOFF:
+          send(frame, { body: Buffer.from([0x04, 0x00, 0x00, 0x00]) });
+          return;
+        default:
+          send(frame, { status: 0xc0000003 });
       }
     };
     let nbssConsumed = 0;
     let nbssDetected = false; // 2026-11-26 round 3: framing is NBSS everywhere — the first byte discriminates only the 0x81 handshake
     let nbssMode = false; // replies carry the 4-byte NBSS prefix (always true since the NBSS-everywhere fix)
-    socket.on('data', (chunk) => {
+    socket.on('data', chunk => {
       let c = chunk;
       if (!nbssDetected && c.length > 0) {
         nbssDetected = true;
@@ -247,7 +263,8 @@ function fakeSmb(scenario = {}, credsOverride = {}) {
           nbssConsumed = 66;
         }
       }
-      if (nbssConsumed > 0 && nbssConsumed < 66) { // 0x81 handshake path only — NBSS frames carry their own prefix through the parser
+      if (nbssConsumed > 0 && nbssConsumed < 66) {
+        // 0x81 handshake path only — NBSS frames carry their own prefix through the parser
         const need = 66 - nbssConsumed;
         const take = Math.min(need, c.length);
         nbssConsumed += take;
@@ -261,12 +278,20 @@ function fakeSmb(scenario = {}, credsOverride = {}) {
   return {
     commands,
     files,
-    listen: async () => { await new Promise((r) => server.listen(0, '127.0.0.1', r)); },
+    listen: async () => {
+      await new Promise(r => server.listen(0, '127.0.0.1', r));
+    },
     port: () => server.address().port,
     close: async () => {
-      for (const sk of sockets) { try { sk.destroy(); } catch { /* gone */ } }
+      for (const sk of sockets) {
+        try {
+          sk.destroy();
+        } catch {
+          /* gone */
+        }
+      }
       server.closeAllConnections?.();
-      await new Promise((r) => server.close(r));
+      await new Promise(r => server.close(r));
     },
   };
 }

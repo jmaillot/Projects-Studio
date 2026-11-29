@@ -59,10 +59,7 @@ for (const locale of ['en', 'fr']) {
   fs.writeFileSync(xlsxPath, workbook);
 
   const xml = buildMspdi(model);
-  assert.ok(
-    xml.includes('<OutlineLevel>2</OutlineLevel>'),
-    `no OutlineLevel 2 in the ${locale} MSPDI — the nested level is missing from the XML`,
-  );
+  assert.ok(xml.includes('<OutlineLevel>2</OutlineLevel>'), `no OutlineLevel 2 in the ${locale} MSPDI — the nested level is missing from the XML`);
   const xmlPath = path.join(OUT_DIR, `project-${locale}.xml`);
   fs.writeFileSync(xmlPath, xml, 'utf8');
 

@@ -53,7 +53,10 @@ async function bootVisfixServer(t) {
 function csvRows(buffer) {
   const text = buffer.toString('utf8');
   assert.ok(text.charCodeAt(0) === 0xfeff, 'response body starts with the UTF-8 BOM');
-  return text.slice(1).split('\r\n').filter(line => line.length > 0);
+  return text
+    .slice(1)
+    .split('\r\n')
+    .filter(line => line.length > 0);
 }
 
 test('export route: member-lead can export a visible project as CSV with proper headers', async t => {

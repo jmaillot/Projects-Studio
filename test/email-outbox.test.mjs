@@ -76,10 +76,23 @@ const trigger = (payload = {}, srv = server) =>
   }).then(async r => ({ status: r.status, data: await r.json().catch(() => null) }));
 
 function insertEmail(id, over = {}) {
-  const row = { wsId: ws.id, dedup: `${id}-dedup`, kind: 'notif', recipient: 'to@test.local', ctx: JSON.stringify({ type: 'notif', to: 'to@test.local' }), attempt: 0, status: 'pending', nextAt: null, createdAt: NOW, ...over };
+  const row = {
+    wsId: ws.id,
+    dedup: `${id}-dedup`,
+    kind: 'notif',
+    recipient: 'to@test.local',
+    ctx: JSON.stringify({ type: 'notif', to: 'to@test.local' }),
+    attempt: 0,
+    status: 'pending',
+    nextAt: null,
+    createdAt: NOW,
+    ...over,
+  };
   withDb(server.dbPath, db =>
     db
-      .prepare('insert into email_outbox (id, workspace_id, dedup_key, kind, recipient, ctx, attempt, status, next_attempt_at, created_at) values (?,?,?,?,?,?,?,?,?,?)')
+      .prepare(
+        'insert into email_outbox (id, workspace_id, dedup_key, kind, recipient, ctx, attempt, status, next_attempt_at, created_at) values (?,?,?,?,?,?,?,?,?,?)',
+      )
       .run(id, row.wsId, row.dedup, row.kind, row.recipient, row.ctx, row.attempt, row.status, row.nextAt, row.createdAt),
   );
   return row;
@@ -128,9 +141,7 @@ test('end-to-end: a doc-PUT notification is claimed into the outbox, delivered b
   const doc = read.data.doc;
   doc.data.projects = [{ id: 'p1', name: 'P1' }];
   doc.data.tasks = [{ id: 't1', key: 'P1-1', title: 'Outbox task', status: 'todo', project: 'p1', assignees: [] }];
-  doc.data.notifs = [
-    { id: 'n-e2e-1', type: 'mention', to: memberId, by: 'doc-by', task: 't1', snippet: 'hello outbox', at: NOW, read: false },
-  ];
+  doc.data.notifs = [{ id: 'n-e2e-1', type: 'mention', to: memberId, by: 'doc-by', task: 't1', snippet: 'hello outbox', at: NOW, read: false }];
   const saved = await owner.put(`/api/workspaces/${ws.slug}`, { revision: read.data.revision, doc });
   assert.equal(saved.status, 200, `baseline PUT ${saved.status} ${JSON.stringify(saved.data)}`);
 
@@ -176,7 +187,11 @@ test('end-to-end: a doc-PUT notification is claimed into the outbox, delivered b
 
   /* A second identical claim (same dedup_key) is a no-op — INSERT OR IGNORE. */
   const noop = withDb(server.dbPath, db =>
-    db.prepare("insert or ignore into email_outbox (id, workspace_id, dedup_key, kind, recipient, ctx, created_at) values ('x2', ?, 'notif:n-e2e-1', 'notif', 'to@test.local', '', ?)").run(ws.id, NOW),
+    db
+      .prepare(
+        "insert or ignore into email_outbox (id, workspace_id, dedup_key, kind, recipient, ctx, created_at) values ('x2', ?, 'notif:n-e2e-1', 'notif', 'to@test.local', '', ?)",
+      )
+      .run(ws.id, NOW),
   );
   assert.equal(noop.changes, 0, 'UNIQUE dedup_key + INSERT OR IGNORE refuses the duplicate (A5: changes read is portable)');
   const stillOne = outboxCount("dedup_key = 'notif:n-e2e-1'");
@@ -242,7 +257,9 @@ test('purge: a dead row older than 7 days is deleted; a recent dead row stays (D
 test('MAILER disabled: producers skip claiming and the pass leaves rows untouched (open question 2)', async () => {
   withDb(mailerOff.dbPath, db =>
     db
-      .prepare('insert into email_outbox (id, workspace_id, dedup_key, kind, recipient, ctx, attempt, status, next_attempt_at, created_at) values (?,?,?,?,?,?,?,?,?,?)')
+      .prepare(
+        'insert into email_outbox (id, workspace_id, dedup_key, kind, recipient, ctx, attempt, status, next_attempt_at, created_at) values (?,?,?,?,?,?,?,?,?,?)',
+      )
       .run('off-row', wsOff.id, 'off-dedup', 'notif', 'to@test.local', JSON.stringify({ type: 'notif', to: 'to@test.local' }), 0, 'pending', null, NOW),
   );
   const pass = await trigger({ now: NOW, send: { ok: true } }, mailerOff);
@@ -259,7 +276,13 @@ test('digest: one outbox row per claimed digest — Phase 91: the row is the AGG
   const mem = await makeDigestFixture('2026-01-15', { email_digest: true, email_reminder: false, due_reminder: false, past_due: false });
   const result = await triggerReminders('2026-01-15T08:00:00Z');
   assert.equal(result.digests, 1, 'one digest claimed');
-  const ledger = withDb(server.dbPath, db => db.prepare('select dedup_key from reminders_sent where workspace_id = ?').all(ws.id).map(x => x.dedup_key).filter(k => k.includes(':digest:')));
+  const ledger = withDb(server.dbPath, db =>
+    db
+      .prepare('select dedup_key from reminders_sent where workspace_id = ?')
+      .all(ws.id)
+      .map(x => x.dedup_key)
+      .filter(k => k.includes(':digest:')),
+  );
   assert.equal(ledger.length, 1, 'exactly one semantic claim, byte-compatible (SC4/D-12 preserved)');
   const rows = withDb(server.dbPath, db => db.prepare('select * from email_outbox where dedup_key = ?').all(`digest:user:${mem.user_id}:2026-01-15`));
   assert.equal(rows.length, 1, 'exactly ONE transport claim per USER/DAY (Phase 91 D-04)');
@@ -268,7 +291,11 @@ test('digest: one outbox row per claimed digest — Phase 91: the row is the AGG
   const ctx = JSON.parse(rows[0].ctx);
   assert.equal(ctx.type, 'digest-aggregated');
   assert.equal(ctx.appUrl, 'http://app.test');
-  assert.deepEqual(ctx.sections.map(s => s.wsSlug), ['outbox-ws'], 'the single workspace rides as one section');
+  assert.deepEqual(
+    ctx.sections.map(s => s.wsSlug),
+    ['outbox-ws'],
+    'the single workspace rides as one section',
+  );
   assert.deepEqual(
     ctx.sections[0].dueToday.map(t => t.title),
     ['Digest task'],
@@ -279,7 +306,11 @@ test('digest: one outbox row per claimed digest — Phase 91: the row is the AGG
      collide, nothing is claimed, no second outbox row (no-double-send). */
   const replay = await triggerReminders('2026-01-15T08:00:00Z');
   assert.equal(replay.digests, 0, 'the re-run claims nothing');
-  assert.equal(withDb(server.dbPath, db => db.prepare('select count(*) as n from reminders_sent where workspace_id = ?').get(ws.id).n), 1, 'ledger unchanged');
+  assert.equal(
+    withDb(server.dbPath, db => db.prepare('select count(*) as n from reminders_sent where workspace_id = ?').get(ws.id).n),
+    1,
+    'ledger unchanged',
+  );
   assert.equal(outboxCount("dedup_key like 'digest:%'"), 1, 'still exactly one outbox row');
 
   /* Delivery rides the pass — the ctx rebuilds into a sendDigestAggregated
@@ -291,7 +322,10 @@ test('digest: one outbox row per claimed digest — Phase 91: the row is the AGG
   assert.ok(call, 'the pass rebuilt the aggregated digest email');
   assert.equal(call.to, 'outbox-owner@test.local');
   assert.equal(call.sections[0].wsSlug, 'outbox-ws');
-  assert.deepEqual(call.sections[0].dueToday.map(t => t.title), ['Digest task']);
+  assert.deepEqual(
+    call.sections[0].dueToday.map(t => t.title),
+    ['Digest task'],
+  );
   assert.equal(emailRow(rows[0].id).status, 'delivered');
 });
 
@@ -302,7 +336,11 @@ test('digest: an empty digest claims nothing and writes no outbox row (D-12 guar
   const result = await triggerReminders('2027-03-05T08:00:00Z');
   assert.equal(result.digests, 0, 'no digest claimed for an empty digest');
   assert.equal(outboxCount("dedup_key like 'digest:%'"), before, 'no transport claim either');
-  assert.equal(withDb(server.dbPath, db => db.prepare('select count(*) as n from reminders_sent').get().n), ledgerBefore, 'no ledger claim (D-12)');
+  assert.equal(
+    withDb(server.dbPath, db => db.prepare('select count(*) as n from reminders_sent').get().n),
+    ledgerBefore,
+    'no ledger claim (D-12)',
+  );
 });
 
 /* ------------------- Task 3: D-04 scope boundary (source asserts) -------------------
@@ -317,7 +355,11 @@ const serverSource = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
 
 test('D-04 boundary: the outbox enqueue exists at exactly the notif + digest + backup-alert + restore-alert claim sites', () => {
   const enqueueCalls = serverSource.match(/insert or ignore into email_outbox/g) || [];
-  assert.equal(enqueueCalls.length, 4, 'exactly four claim sites: notif (queueNotifEmails) + digest + backup_alert (87-03 D-17) + restore_alert (89-04 D-89-28)');
+  assert.equal(
+    enqueueCalls.length,
+    4,
+    'exactly four claim sites: notif (queueNotifEmails) + digest + backup_alert (87-03 D-17) + restore_alert (89-04 D-89-28)',
+  );
   const enclosing = (src, idx) => {
     const re = /\n(?:async )?function ([A-Za-z_]\w*)/g;
     let last = null;
@@ -350,7 +392,11 @@ test('D-04 boundary: sendInvite and sendSecurityAlert remain direct fire-and-for
      the producer sites never call MAILER directly anymore. */
   const deliverStart = serverSource.indexOf('async function deliverEmail');
   const deliverEnd = serverSource.indexOf('async function runEmailDeliveryPass');
-  for (const [site, name] of [['MAILER.sendNotif(', 'sendNotif'], ['MAILER.sendDigest(', 'sendDigest'], ['MAILER.sendRestoreAlert(', 'sendRestoreAlert']]) {
+  for (const [site, name] of [
+    ['MAILER.sendNotif(', 'sendNotif'],
+    ['MAILER.sendDigest(', 'sendDigest'],
+    ['MAILER.sendRestoreAlert(', 'sendRestoreAlert'],
+  ]) {
     const occurrences = [];
     let at = serverSource.indexOf(site);
     while (at !== -1) {
@@ -419,11 +465,7 @@ test('89-04 restore outcome: a done import claims one restore_alert per recipien
   /* one claim per recipient — Backup Operator (the owner) + Super Admin */
   const claims = restoreClaims(restoreRunId);
   assert.equal(claims.length, 2, `exactly one claim per recipient: ${JSON.stringify(claims.map(c => c.recipient))}`);
-  assert.deepEqual(
-    claims.map(c => c.recipient).sort(),
-    ['outbox-owner@test.local', ADMIN.email].sort(),
-    'recipients = Backup Operators ∪ Super Admins',
-  );
+  assert.deepEqual(claims.map(c => c.recipient).sort(), ['outbox-owner@test.local', ADMIN.email].sort(), 'recipients = Backup Operators ∪ Super Admins');
   for (const c of claims) {
     assert.equal(c.kind, 'restore_alert');
     assert.equal(c.workspace_id, '', 'instance-scope sentinel workspace_id');
@@ -474,7 +516,9 @@ with tarfile.open(out, "w:gz", format=tarfile.USTAR_FORMAT) as t:
   const t = Date.now();
   withDb(server.dbPath, db =>
     db
-      .prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, uploaded, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .prepare(
+        'insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, uploaded, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      )
       .run('run-crafted-fail', null, '{"kind":"workspace","id":"nope"}', 'manual', 'succeeded', t, t, 5, 10, sha, 'crafted-fail.tar.gz', 0, t),
   );
 
@@ -556,7 +600,8 @@ test('89-06: the restore.alert.* catalogue copy renders — the plan-06 locale h
   /* RFC 2047 decode — a non-ASCII subject (the typographic quotes) travels
      as encoded-words; the assertion reads the DECODED subject. */
   const subjectOf = m =>
-    m.data.match(/^Subject: (.*)$/m)[1]
+    m.data
+      .match(/^Subject: (.*)$/m)[1]
       .split(/(?==\?UTF-8\?B\?)/)
       .map(part => (/^=\?UTF-8\?B\?/.test(part) ? Buffer.from(part.match(/\?B\?([^?]*)\?=/)[1], 'base64').toString('utf8') : part))
       .join('')

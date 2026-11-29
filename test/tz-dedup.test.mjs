@@ -32,7 +32,7 @@ const trigger = (nowIso, srv = server) =>
     body: JSON.stringify({ now: nowIso }),
   }).then(async r => {
     assert.equal(r.status, 200, `trigger status ${r.status}`);
-    return (await r.json());
+    return await r.json();
   });
 
 const owners = new Map();
@@ -69,8 +69,7 @@ async function fixture({ members, tasks, digest = false, srv = server } = {}) {
   const created = await owner.c.post('/api/workspaces', { name: `Ws${++seq}`, slug: `ws-${seq}` });
   assert.equal(created.status, 201, 'workspace created');
   const ws = withDb(srv.dbPath, db => db.prepare('select * from workspaces where slug = ?').get(`ws-${seq}`));
-  const mem = withDb(srv.dbPath, db =>
-    db.prepare('select member_id, user_id from memberships where workspace_id = ? order by rowid limit 1').get(ws.id));
+  const mem = withDb(srv.dbPath, db => db.prepare('select member_id, user_id from memberships where workspace_id = ? order by rowid limit 1').get(ws.id));
   assert.ok(mem?.member_id, 'membership carries a member_id');
   members = members.map(m => (m.id === 'OWNER' ? { ...m, id: mem.member_id } : m));
   const fixtureTasks = typeof tasks === 'function' ? tasks(mem.member_id) : tasks;
@@ -88,12 +87,13 @@ async function fixture({ members, tasks, digest = false, srv = server } = {}) {
   withDb(srv.dbPath, db => db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), ws.id));
   if (digest) {
     withDb(srv.dbPath, db =>
-      db.prepare('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)')
-        .run(ws.id, mem.user_id, JSON.stringify({ email_digest: true })));
+      db
+        .prepare('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)')
+        .run(ws.id, mem.user_id, JSON.stringify({ email_digest: true })),
+    );
   }
   const ids = new Set(fixtureTasks.map(t => t.id));
-  return { ws, memberId: mem.member_id, userId: mem.user_id, owner,
-    own: r => (r?.emitted || r || []).filter(n => ids.has(n.task)) };
+  return { ws, memberId: mem.member_id, userId: mem.user_id, owner, own: r => (r?.emitted || r || []).filter(n => ids.has(n.task)) };
 }
 
 const setMemberTz = (wsId, memberId, tz, srv = server) =>
@@ -104,7 +104,12 @@ const setMemberTz = (wsId, memberId, tz, srv = server) =>
   });
 
 const digestKeys = wsId =>
-  withDb(server.dbPath, db => db.prepare('select dedup_key from reminders_sent where workspace_id = ?').all(wsId).map(r => r.dedup_key));
+  withDb(server.dbPath, db =>
+    db
+      .prepare('select dedup_key from reminders_sent where workspace_id = ?')
+      .all(wsId)
+      .map(r => r.dedup_key),
+  );
 
 before(async () => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-tz-dedup-'));
@@ -152,10 +157,11 @@ test('D-11b: a tz switch yielding a different localDate fires exactly one new cl
   assert.equal(repeat.digests, 0, 'no duplicate for the same (user, localDate)');
   const digestRows = digestKeys(ws.id).filter(k => k.includes(':digest:'));
   assert.equal(digestRows.length, 2, 'two claims total: 01-15 (London) + 01-16 (LA)');
-  assert.deepEqual(digestRows.sort(), [
-    `${ws.id}:${userId}:digest:2026-01-15`,
-    `${ws.id}:${userId}:digest:2026-01-16`,
-  ], 'D-11 ledger key shape byte-identical: ws:user:digest:localDate');
+  assert.deepEqual(
+    digestRows.sort(),
+    [`${ws.id}:${userId}:digest:2026-01-15`, `${ws.id}:${userId}:digest:2026-01-16`],
+    'D-11 ledger key shape byte-identical: ws:user:digest:localDate',
+  );
 });
 
 /* reminder variant of (a): claimed reminder does not re-fire under tz change */

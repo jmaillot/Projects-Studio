@@ -101,8 +101,16 @@ test('upload loop: smb arm per R-4 — client write + sidecar write, NO SIZE ver
   const arm = b.slice(i, b.indexOf('update backup_runs set smb_uploaded = 1'));
   assert.match(arm, /connectSmb\(provided\.config\)/, 'the arm builds the 99 client from the descriptor config');
   assert.match(arm, /smb\.connect\(\)/, 'the session is established before the writes');
-  assert.match(arm, /smb\.write\(smbKey, fs\.readFileSync\(destination\)\)/, 'the published archive is READ into a buffer and written under the task prefix (UAT 2026-11-27: smb.write takes a BUFFER — the path argument wrote Buffer.from(path), corrupting every smb archive)');
-  assert.match(arm, /writtenSha !== sha256/, 'the R-4 read-back verify re-hashes the written object against the archive sha256 (the ftp SIZE-check analog — a non-round-tripping upload refuses as upload_failed, never at restore time)');
+  assert.match(
+    arm,
+    /smb\.write\(smbKey, fs\.readFileSync\(destination\)\)/,
+    'the published archive is READ into a buffer and written under the task prefix (UAT 2026-11-27: smb.write takes a BUFFER — the path argument wrote Buffer.from(path), corrupting every smb archive)',
+  );
+  assert.match(
+    arm,
+    /writtenSha !== sha256/,
+    'the R-4 read-back verify re-hashes the written object against the archive sha256 (the ftp SIZE-check analog — a non-round-tripping upload refuses as upload_failed, never at restore time)',
+  );
   assert.match(arm, /smb\.write\(`\$\{smbKey\}\.sha256`/, 'the sidecar rides write as ${key}.sha256');
   assert.match(arm, /backup-task-\$\{runMeta\.taskId\}\/\$\{filename\}/, 'task runs upload under the D-88-6 task prefix (SAME key shape as ftp)');
   assert.match(arm, /sha256\} {2}\$\{filename\}\\n/, 'the sidecar carries the exact "<hash>  <name>\\n" byte format');
@@ -162,21 +170,40 @@ async function pipeFreshDb(label) {
 }
 
 async function pipeSeedWorkspace(id, files) {
-  await dbAdapter.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    [id, id, `WS ${id}`, '#123456', JSON.stringify({ data: { files } }), 1, PIPE_NOW, PIPE_NOW, 0],
-  );
+  await dbAdapter.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    id,
+    id,
+    `WS ${id}`,
+    '#123456',
+    JSON.stringify({ data: { files } }),
+    1,
+    PIPE_NOW,
+    PIPE_NOW,
+    0,
+  ]);
 }
 
 async function pipeInsertTask(id, smbEnabled) {
-  await dbAdapter.run(
-    'insert into backup_tasks (id, name, scope, cron, created_at, updated_at, smb_enabled) values (?,?,?,?,?,?,?)',
-    [id, `task ${id}`, JSON.stringify({ kind: 'project', id: 'p1' }), '0 3 * * *', PIPE_NOW, PIPE_NOW, smbEnabled],
-  );
+  await dbAdapter.run('insert into backup_tasks (id, name, scope, cron, created_at, updated_at, smb_enabled) values (?,?,?,?,?,?,?)', [
+    id,
+    `task ${id}`,
+    JSON.stringify({ kind: 'project', id: 'p1' }),
+    '0 3 * * *',
+    PIPE_NOW,
+    PIPE_NOW,
+    smbEnabled,
+  ]);
 }
 
 function mockSmbConfig(mock) {
-  return { host: '127.0.0.1', share: '\\\\127.0.0.1\\projects-studio', port: mock.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret' };
+  return {
+    host: '127.0.0.1',
+    share: '\\\\127.0.0.1\\projects-studio',
+    port: mock.port(),
+    user: 'projects-studio',
+    domain: 'DOMAIN',
+    password: 'projects-studio-secret',
+  };
 }
 
 /* Descriptor with the server.js closure CONTRACT (taskId + smb_enabled fail-closed). */
@@ -197,20 +224,24 @@ function pipeSmbDescriptor(mock) {
 function pipeRunWriter() {
   setBackupRunWriter(async event => {
     if (event.kind === 'start') {
-      await dbAdapter.run(
-        'insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)',
-        [event.runId, event.taskId ?? null, JSON.stringify(event.scope), event.trigger, 'running', event.startedAt, Date.now()],
-      );
+      await dbAdapter.run('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)', [
+        event.runId,
+        event.taskId ?? null,
+        JSON.stringify(event.scope),
+        event.trigger,
+        'running',
+        event.startedAt,
+        Date.now(),
+      ]);
     } else if (event.kind === 'complete' || event.kind === 'upload_failed') {
       const status = event.kind === 'complete' ? 'succeeded' : 'upload_failed';
-      await dbAdapter.run('update backup_runs set status = ?, error = ?, finished_at = ? where id = ?',
-        [status, event.error ?? null, Date.now(), event.runId]);
+      await dbAdapter.run('update backup_runs set status = ?, error = ?, finished_at = ? where id = ?', [status, event.error ?? null, Date.now(), event.runId]);
     }
   });
 }
 
 test('pipeline: task run with smb_enabled=1 uploads archive + sidecar under the task prefix and sets smb_uploaded=1', async () => {
-  await pipeFreshDb("success");
+  await pipeFreshDb('success');
   fs.mkdirSync(PIPE_FILES_DIR, { recursive: true });
   fs.writeFileSync(path.join(PIPE_FILES_DIR, 'f1'), 'project one blob\n');
   await pipeSeedWorkspace('ws1', [{ id: 'f1', project: 'p1', name: 'a.txt', ext: 'txt' }]);
@@ -233,7 +264,11 @@ test('pipeline: task run with smb_enabled=1 uploads archive + sidecar under the 
     assert.ok(mock.files.has(`${key}.sha256`), 'sidecar stored as ${key}.sha256');
     const storedArchive = Buffer.concat([...mock.files.entries()].filter(([k]) => k === key).map(([, v]) => v));
     assert.equal(storedArchive.length > 0, true, 'archive bytes landed');
-    assert.equal(mock.files.get(`${key}.sha256`).toString('utf8'), `${run.sha256}  ${run.filename}\n`, 'sidecar carries the exact "<hash>  <name>\\n" byte format');
+    assert.equal(
+      mock.files.get(`${key}.sha256`).toString('utf8'),
+      `${run.sha256}  ${run.filename}\n`,
+      'sidecar carries the exact "<hash>  <name>\\n" byte format',
+    );
     // the run row carries the one-site flag
     const row = await dbAdapter.get('select smb_uploaded, uploaded, ftp_uploaded from backup_runs where id = ?', [run.runId]);
     assert.equal(row.smb_uploaded, 1, 'smb_uploaded = 1 after success');
@@ -252,7 +287,7 @@ test('pipeline: task run with smb_enabled=1 uploads archive + sidecar under the 
 });
 
 test('pipeline: task row smb_enabled=0 → no SMB connection attempted, run stays local-only', async () => {
-  await pipeFreshDb("disabled");
+  await pipeFreshDb('disabled');
   fs.mkdirSync(PIPE_FILES_DIR, { recursive: true });
   fs.writeFileSync(path.join(PIPE_FILES_DIR, 'f1'), 'blob\n');
   await pipeSeedWorkspace('ws1', [{ id: 'f1', project: 'p1', name: 'a.txt', ext: 'txt' }]);
@@ -276,7 +311,7 @@ test('pipeline: task row smb_enabled=0 → no SMB connection attempted, run stay
 });
 
 test('pipeline: manual run (taskId-less) → closure returns null, nothing written to the mock (R-2)', async () => {
-  await pipeFreshDb("manual");
+  await pipeFreshDb('manual');
   fs.mkdirSync(PIPE_FILES_DIR, { recursive: true });
   fs.writeFileSync(path.join(PIPE_FILES_DIR, 'f1'), 'blob\n');
   await pipeSeedWorkspace('ws1', [{ id: 'f1', project: 'p1', name: 'a.txt', ext: 'txt' }]);
@@ -301,7 +336,7 @@ test('pipeline: manual run (taskId-less) → closure returns null, nothing writt
 });
 
 test('pipeline: smb write fails → single terminal upload_failed naming smb, local archive survives, smb_uploaded stays 0', async () => {
-  await pipeFreshDb("writefail");
+  await pipeFreshDb('writefail');
   fs.mkdirSync(PIPE_FILES_DIR, { recursive: true });
   fs.writeFileSync(path.join(PIPE_FILES_DIR, 'f1'), 'blob\n');
   await pipeSeedWorkspace('ws1', [{ id: 'f1', project: 'p1', name: 'a.txt', ext: 'txt' }]);
@@ -344,9 +379,9 @@ test('smb-probe route: path exists with the ftp-probe guard chain order VERBATIM
   assert.ok(i !== -1, 'the smb-probe route exists');
   const block = s.slice(i, i + 1400);
   const order = [
-    ['sameOrigin', block.indexOf("if (!sameOrigin(req))")],
+    ['sameOrigin', block.indexOf('if (!sameOrigin(req))')],
     ['requireUser', block.indexOf('await requireUser(req, res)')],
-    ['tooMany', block.indexOf("tooMany(`backupprobe|")],
+    ['tooMany', block.indexOf('tooMany(`backupprobe|')],
     ['CAP.BACKUP_MANAGE', block.indexOf('CAP.BACKUP_MANAGE')],
     ['SMB.enabled', block.indexOf('if (!SMB.enabled)')],
     ['probeSmb', block.indexOf('await probeSmb(SMB.config(),')],
@@ -402,7 +437,7 @@ test('probe-at-save EDIT twin: resolved smbEnabled read/keep, hard refuse, UPDAT
   assert.ok(!/deleteFailed/.test(block), 'NO deleteFailed exemption on edit');
   const updated = s.slice(s.indexOf('const updated = {', i), s.indexOf("'update backup_tasks set", i));
   assert.match(updated, /smb_enabled: smbEnabled \? 1 : 0/, 'smb_enabled lands in the updated object');
-  const updateSql = s.slice(s.indexOf("'update backup_tasks set", i), s.indexOf('await auditBackupTask(user, \'backup_task_updated\'', i));
+  const updateSql = s.slice(s.indexOf("'update backup_tasks set", i), s.indexOf("await auditBackupTask(user, 'backup_task_updated'", i));
   assert.match(updateSql, /smb_enabled = \?/, 'smb_enabled in the UPDATE set list');
   const ride = s.slice(s.indexOf('backup_task_updated', i), s.indexOf('S3 probe-at-save', i));
   assert.match(ride, /backup_smb_probe_ok/, 'probe outcome audited on edit');
@@ -428,7 +463,7 @@ test('backup.js toggle row: smb row clones the ftp row, render-gated on api.smbE
   assert.ok(i > ftp, 'the smb row renders AFTER the ftp row');
   const start = p.lastIndexOf('${api.smbEnabled', i);
   assert.ok(start !== -1 && p.slice(start, i).length < 200, 'the row is render-gated on api.smbEnabled');
-  const row = p.slice(start, p.indexOf('` : \'\'', i));
+  const row = p.slice(start, p.indexOf("` : ''", i));
   assert.match(row, /form\.smbEnabled \? ' checked' : ''/, 'checked state rides form.smbEnabled');
   assert.match(row, /t\('page\.backup\.smbToggle'\)/, 'the label is the smbToggle key');
 });
@@ -436,7 +471,11 @@ test('backup.js toggle row: smb row clones the ftp row, render-gated on api.smbE
 test('actions.js ×5: smb twins at every ftp site', () => {
   const a = src('src/actions/actions.js');
   assert.match(a, /smbEnabled: false,\n\}\);/, 'site 1: backupTaskFormDefaults smbEnabled default');
-  assert.match(a, /IN\.backupTaskSmb = el => \{\n {2}if \(S\.ui\.backupTaskForm\) S\.ui\.backupTaskForm\.smbEnabled = el\.checked;\n\};/, 'site 2: checkbox handler, no re-render');
+  assert.match(
+    a,
+    /IN\.backupTaskSmb = el => \{\n {2}if \(S\.ui\.backupTaskForm\) S\.ui\.backupTaskForm\.smbEnabled = el\.checked;\n\};/,
+    'site 2: checkbox handler, no re-render',
+  );
   assert.match(a, /smbEnabled: task\.smb_enabled === 1,/, 'site 3: edit prefill from smb_enabled');
   assert.match(a, /if \(api\.smbEnabled\) body\.smbEnabled = form\.smbEnabled === true;/, 'site 4: body gate serializes displayed state');
   assert.match(a, /const sprobe = res\.data\?\.smbProbe;/, 'site 5: probe toast chain reads res.data.smbProbe');
@@ -447,7 +486,17 @@ test('actions.js smb toast chain: keyed classes, guest INFO branch, NO httpWarni
   const i = a.indexOf('const sprobe = res.data?.smbProbe;');
   const block = a.slice(i, a.indexOf('toast(t(form.editing', i));
   assert.match(block, /sprobe\.key === 'success'\) toast\(t\('toast\.smbProbeSuccess'\)\)/, 'success branch keyed');
-  for (const k of ['smbAuthFailed', 'smbShareNotFound', 'smbTreeConnectFailed', 'smbSigningRequired', 'smbNoSpace', 'smbNameConflict', 'smbSessionExpired', 'smbGeneric', 'smbDialectUnsupported']) {
+  for (const k of [
+    'smbAuthFailed',
+    'smbShareNotFound',
+    'smbTreeConnectFailed',
+    'smbSigningRequired',
+    'smbNoSpace',
+    'smbNameConflict',
+    'smbSessionExpired',
+    'smbGeneric',
+    'smbDialectUnsupported',
+  ]) {
     assert.match(block, new RegExp(`tErr\\('${k}'`), `the ${k} err branch exists`);
   }
   assert.match(block, /sprobe\.guest === true\) toast\(t\('toast\.smbGuestAccess'\), \{ kind: 'info' \}\)/, 'guest → keyed INFO toast (SC-2)');

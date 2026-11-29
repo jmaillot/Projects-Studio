@@ -39,7 +39,7 @@ import { fakeSmb } from './helpers/smb-mock.mjs';
    UNIT HALF — fake S3 sink (the backup-s3-upload idiom).
    --------------------------------------------------------------------- */
 function startSink(handler) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const server = http.createServer(handler);
     server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
   });
@@ -65,7 +65,9 @@ function fakeFtpStat(sizeFor) {
     ctrlSocks.add(socket);
     socket.write('220 mock FTP ready\r\n');
     let buf = '';
-    const reply = line => { if (socket.writable) socket.write(line + '\r\n'); };
+    const reply = line => {
+      if (socket.writable) socket.write(line + '\r\n');
+    };
     socket.on('data', chunk => {
       buf += chunk.toString('utf8');
       let idx;
@@ -80,17 +82,27 @@ function fakeFtpStat(sizeFor) {
         else if (cmd.startsWith('SIZE')) {
           const target = line.slice(5).trim();
           reply(sizeFor(target));
-        } else if (cmd.startsWith('QUIT')) { reply('221 bye'); socket.end(); }
-        else reply('200 ok');
+        } else if (cmd.startsWith('QUIT')) {
+          reply('221 bye');
+          socket.end();
+        } else reply('200 ok');
       }
     });
   });
   return {
     commands,
-    listen: async () => { await new Promise(r => ctrl.listen(0, '127.0.0.1', r)); },
+    listen: async () => {
+      await new Promise(r => ctrl.listen(0, '127.0.0.1', r));
+    },
     port: () => ctrl.address().port,
     close: async () => {
-      for (const s of ctrlSocks) { try { s.destroy(); } catch { /* gone */ } }
+      for (const s of ctrlSocks) {
+        try {
+          s.destroy();
+        } catch {
+          /* gone */
+        }
+      }
       ctrl.closeAllConnections?.();
       await new Promise(r => ctrl.close(r));
     },
@@ -131,7 +143,9 @@ test('108-01 statS3: HEAD 200 → present; HEAD 404 → missing (s3Status first 
     server.close();
   }
   const denied = await startSink((req, res) => {
-    res.writeHead(403, { 'x-amz-error-code': 'InvalidAccessKeyId', 'content-type': 'application/xml' }).end('<?xml version="1.0"?><Error><Code>InvalidAccessKeyId</Code></Error>');
+    res
+      .writeHead(403, { 'x-amz-error-code': 'InvalidAccessKeyId', 'content-type': 'application/xml' })
+      .end('<?xml version="1.0"?><Error><Code>InvalidAccessKeyId</Code></Error>');
   });
   try {
     assert.deepEqual(await statS3(sinkConfig(denied.port), KEY), { unreachable: 'badCreds' });
@@ -162,7 +176,10 @@ test('108-01 statFtp: 213 finite size → present; 550 → missing; 421 → unre
   await ok.listen();
   try {
     assert.deepEqual(await statFtp(ftpConfig(ok.port()), KEY), { present: true });
-    assert.ok(ok.commands.some(c => c.startsWith(`SIZE ${KEY}`)), 'the stat issued SIZE against the run key');
+    assert.ok(
+      ok.commands.some(c => c.startsWith(`SIZE ${KEY}`)),
+      'the stat issued SIZE against the run key',
+    );
   } finally {
     await ok.close();
   }
@@ -229,7 +246,9 @@ test('108-01 statSmb: 0xc0000034 on CREATE → missing; auth refusal → unreach
   } finally {
     await denied.close();
   }
-  assert.deepEqual(await statSmb({ host: '127.0.0.1', port: 1, user: 'u', domain: 'D', password: 'p', share: '\\\\h\\s' }, KEY), { unreachable: 'unreachable' });
+  assert.deepEqual(await statSmb({ host: '127.0.0.1', port: 1, user: 'u', domain: 'D', password: 'p', share: '\\\\h\\s' }, KEY), {
+    unreachable: 'unreachable',
+  });
 });
 
 /* ---------------------------------------------------------------------
@@ -256,17 +275,29 @@ function plantRows(server, rows) {
     );
     for (const r of rows) {
       ins.run(
-        r.id, r.taskId ?? 'task-matrix', JSON.stringify(r.scope ?? { kind: 'workspace', id: 'ws-1' }), 'manual', 'deleted',
-        T, T, 0, 1, r.sha256 ?? 'a'.repeat(64), r.filename ?? 'backup-gone-local.tar.gz', null, T,
-        r.uploaded ?? 0, r.ftp_uploaded ?? 0, r.smb_uploaded ?? 0,
+        r.id,
+        r.taskId ?? 'task-matrix',
+        JSON.stringify(r.scope ?? { kind: 'workspace', id: 'ws-1' }),
+        'manual',
+        'deleted',
+        T,
+        T,
+        0,
+        1,
+        r.sha256 ?? 'a'.repeat(64),
+        r.filename ?? 'backup-gone-local.tar.gz',
+        null,
+        T,
+        r.uploaded ?? 0,
+        r.ftp_uploaded ?? 0,
+        r.smb_uploaded ?? 0,
       );
     }
   });
 }
 
 const STAT_AUDITS = dataDir => () =>
-  withDb(path.join(dataDir, 'projects.db'), db2 =>
-    db2.prepare("select * from audit_log where action like 'restore_stat%' order by created_at, id").all());
+  withDb(path.join(dataDir, 'projects.db'), db2 => db2.prepare("select * from audit_log where action like 'restore_stat%' order by created_at, id").all());
 
 const flagsOf = (server, runId) =>
   withDb(server.dbPath, db2 => db2.prepare('select uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?').get(runId));
@@ -284,7 +315,10 @@ test('108-01 stat route: ftp present/missing through a LIVE fake ftp seam — th
   });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-stat-ok@test.local');
-    plantRows(server, [{ id: 'stat-ftp-ok', uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0 }, { id: 'stat-ftp-gone', uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0, filename: 'backup-gone-ftp.tar.gz' }]);
+    plantRows(server, [
+      { id: 'stat-ftp-ok', uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0 },
+      { id: 'stat-ftp-gone', uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0, filename: 'backup-gone-ftp.tar.gz' },
+    ]);
     const ok = await restoreOp.post('/api/backup/restore/stat', { runId: 'stat-ftp-ok', source: 'ftp' });
     assert.equal(ok.status, 200, `ftp stat present: ${JSON.stringify(ok.data)}`);
     assert.deepEqual(ok.data, { ok: true, present: true, key: 'archivePresent' }, 'present returns the three-state contract verbatim');
@@ -294,10 +328,17 @@ test('108-01 stat route: ftp present/missing through a LIVE fake ftp seam — th
     /* T-104-06 parity: zero run-state mutation from a stat. */
     for (const id of ['stat-ftp-ok', 'stat-ftp-gone']) {
       const f = flagsOf(server, id);
-      assert.deepEqual({ uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded }, { uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0 }, `mirror flags byte-identical after stat (${id})`);
+      assert.deepEqual(
+        { uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded },
+        { uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0 },
+        `mirror flags byte-identical after stat (${id})`,
+      );
     }
     /* SIZE against the derived key (single-source ladder — Pitfall 4). */
-    assert.ok(ftp.commands.some(c => c.startsWith('SIZE backup-task-task-matrix/backup-gone-local.tar.gz')), 'the route hit the REAL seam at the restoreRemoteKey path');
+    assert.ok(
+      ftp.commands.some(c => c.startsWith('SIZE backup-task-task-matrix/backup-gone-local.tar.gz')),
+      'the route hit the REAL seam at the restoreRemoteKey path',
+    );
   } finally {
     await server.stop();
     await ftp.close();
@@ -341,8 +382,15 @@ test('108-01 stat route: keyed refusals reuse the probe code family verbatim —
     await server.stop();
   }
   const audits = STAT_AUDITS(dataDir)();
-  for (const action of ['restore_stat_refused:restoreSourceNotMirrored', 'restore_stat_refused:restoreSourceInvalid', 'restore_stat_refused:restoreArchiveMissing']) {
-    assert.ok(audits.some(a => a.action === action), `${action} audited`);
+  for (const action of [
+    'restore_stat_refused:restoreSourceNotMirrored',
+    'restore_stat_refused:restoreSourceInvalid',
+    'restore_stat_refused:restoreArchiveMissing',
+  ]) {
+    assert.ok(
+      audits.some(a => a.action === action),
+      `${action} audited`,
+    );
   }
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
@@ -361,7 +409,10 @@ test('108-01 stat route: role gate refuses non-operators with backupRoleRequired
     await server.stop();
   }
   const audits = STAT_AUDITS(dataDir)();
-  assert.ok(audits.some(a => a.action === 'restore_stat_refused:restoreRoleRequired'), 'restore_stat_refused:restoreRoleRequired audited');
+  assert.ok(
+    audits.some(a => a.action === 'restore_stat_refused:restoreRoleRequired'),
+    'restore_stat_refused:restoreRoleRequired audited',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 

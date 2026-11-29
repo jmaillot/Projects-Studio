@@ -31,7 +31,12 @@ const fakeUid = (() => {
 /* ---------- normalize: lazy heal of legacy/junk shapes (D-01a/D-03) ---------- */
 
 test('legacy flat subtasks heal: missing parentId → null, missing position → array index', () => {
-  const t = { subtasks: [{ id: 'a', title: 'A', done: false }, { id: 'b', title: 'B', done: true }] };
+  const t = {
+    subtasks: [
+      { id: 'a', title: 'A', done: false },
+      { id: 'b', title: 'B', done: true },
+    ],
+  };
   normalizeTaskSubtasks(t, fakeUid);
   assert.equal(t.subtasks[0].parentId, null);
   assert.equal(t.subtasks[0].position, 0);
@@ -45,7 +50,10 @@ test('legacy flat subtasks heal: missing parentId → null, missing position →
 test('junk/missing position values normalize to array index (Number.isInteger rule)', () => {
   const t = { subtasks: [{ id: 'a' }, { id: 'b', position: 'junk' }, { id: 'c', position: 1.5 }] };
   normalizeTaskSubtasks(t, fakeUid);
-  assert.deepEqual(t.subtasks.map(s => s.position), [0, 1, 2]);
+  assert.deepEqual(
+    t.subtasks.map(s => s.position),
+    [0, 1, 2],
+  );
 });
 
 test('non-object entries (null, junk) are spliced out', () => {
@@ -60,7 +68,12 @@ test('dangling parentId normalizes to null (no cross-task linkage ever persists)
     { subtasks: [{ id: 'a', parentId: 'ghost', title: 'A' }] },
     /* the crafted case: parentId references ANOTHER task's subtask id — the
        normalize pass is per-task, so a valid-in-another-task id is still dangling */
-    { subtasks: [{ id: 'b', title: 'B' }, { id: 'c', parentId: 'b', title: 'C' }] },
+    {
+      subtasks: [
+        { id: 'b', title: 'B' },
+        { id: 'c', parentId: 'b', title: 'C' },
+      ],
+    },
   ];
   normalizeTaskSubtasks(tasks[0], fakeUid);
   normalizeTaskSubtasks(tasks[1], fakeUid);
@@ -103,13 +116,19 @@ test('orderedSiblings sorts by (position, arrayIndex) — never locale-sensitive
   const list = [
     { id: 'a', parentId: null, position: 2 },
     { id: 'b', parentId: null, position: 0 },
-    { id: 'c', parentId: null, position: 2 }, /* tie with 'a' → array order */
+    { id: 'c', parentId: null, position: 2 } /* tie with 'a' → array order */,
     { id: 'd', parentId: 'a', position: 0 },
   ];
   const roots = orderedSiblings(list, null);
-  assert.deepEqual(roots.map(s => s.id), ['b', 'a', 'c']);
+  assert.deepEqual(
+    roots.map(s => s.id),
+    ['b', 'a', 'c'],
+  );
   const children = orderedSiblings(list, 'a');
-  assert.deepEqual(children.map(s => s.id), ['d']);
+  assert.deepEqual(
+    children.map(s => s.id),
+    ['d'],
+  );
 });
 
 /* ---------- funnel round-trip: the whitelist sink through a real server ---------- */
@@ -168,7 +187,10 @@ test('legacy flat subtasks in a stored doc read back healed (parentId null, posi
     key: 'ACME-2',
     title: 'Legacy task',
     status: 'todo',
-    subtasks: [{ id: 'L1', title: 'old flat', done: false }, { id: 'L2', title: 'second', done: true }],
+    subtasks: [
+      { id: 'L1', title: 'old flat', done: false },
+      { id: 'L2', title: 'second', done: true },
+    ],
   });
   try {
     assert.ok(task, 'the legacy task is missing from the read-back doc');
@@ -207,7 +229,11 @@ test('repeat-PUT of the same tree is idempotent (Pitfall 6)', async () => {
     const admin = client(server.base, 'admin');
     await admin.post('/api/auth/login', { email: ADMIN.email, password: ADMIN.password });
     const ws = await admin.get('/api/workspaces/acme');
-    const doc = { data: { tasks: [{ id: 't4', key: 'ACME-4', title: 'Idem', status: 'todo', subtasks: [{ id: 'w1', parentId: null, position: 0, title: 'R', done: false }] }] } };
+    const doc = {
+      data: {
+        tasks: [{ id: 't4', key: 'ACME-4', title: 'Idem', status: 'todo', subtasks: [{ id: 'w1', parentId: null, position: 0, title: 'R', done: false }] }],
+      },
+    };
     const put1 = await admin.put('/api/workspaces/acme', { revision: ws.data.revision, doc });
     assert.equal(put1.status, 200);
     const ws2 = await admin.get('/api/workspaces/acme');
@@ -215,7 +241,10 @@ test('repeat-PUT of the same tree is idempotent (Pitfall 6)', async () => {
     assert.equal(put2.status, 200);
     const read = await admin.get('/api/workspaces/acme');
     const t4 = read.data.doc.data.tasks.find(x => x.id === 't4');
-    assert.deepEqual(t4.subtasks.map(s => ({ id: s.id, parentId: s.parentId, position: s.position })), [{ id: 'w1', parentId: null, position: 0 }]);
+    assert.deepEqual(
+      t4.subtasks.map(s => ({ id: s.id, parentId: s.parentId, position: s.position })),
+      [{ id: 'w1', parentId: null, position: 0 }],
+    );
   } finally {
     await server.stop();
   }
@@ -257,7 +286,7 @@ test('validateMove: a move pushing any node past level 5 is subtaskDepth (D-04)'
     { id: 'c2', parentId: 'c1', position: 0 },
     { id: 'c3', parentId: 'c2', position: 0 },
     { id: 'c4', parentId: 'c3', position: 0 },
-    { id: 'c5', parentId: 'c4', position: 0 }, /* level 5 — the cap */
+    { id: 'c5', parentId: 'c4', position: 0 } /* level 5 — the cap */,
     { id: 'm1', parentId: null, position: 1 },
     { id: 'm2', parentId: 'm1', position: 0 },
   ];
@@ -273,9 +302,18 @@ test('subtreeHeight counts levels including the root; unknown id → 0', () => {
 
 test('validateSubtree: a well-formed list passes; self/2-cycles and depth 6 fail with stable codes', () => {
   assert.deepEqual(validateSubtree(vList), { ok: true });
-  assert.deepEqual(validateSubtree([{ id: 'a', parentId: 'a' }, { id: 'b', parentId: null }]), { code: 'subtaskCycle' });
   assert.deepEqual(
-    validateSubtree([{ id: 'a', parentId: 'b' }, { id: 'b', parentId: 'a' }]),
+    validateSubtree([
+      { id: 'a', parentId: 'a' },
+      { id: 'b', parentId: null },
+    ]),
+    { code: 'subtaskCycle' },
+  );
+  assert.deepEqual(
+    validateSubtree([
+      { id: 'a', parentId: 'b' },
+      { id: 'b', parentId: 'a' },
+    ]),
     { code: 'subtaskCycle' },
   );
   const six = [
@@ -284,7 +322,7 @@ test('validateSubtree: a well-formed list passes; self/2-cycles and depth 6 fail
     { id: 'd3', parentId: 'd2' },
     { id: 'd4', parentId: 'd3' },
     { id: 'd5', parentId: 'd4' },
-    { id: 'd6', parentId: 'd5' }, /* level 6 — over the cap */
+    { id: 'd6', parentId: 'd5' } /* level 6 — over the cap */,
   ];
   assert.deepEqual(validateSubtree(six), { code: 'subtaskDepth' });
   /* junk entries and dangling parents are ignored here — normalize owns them */
@@ -439,7 +477,10 @@ test('rmSub kill-set: {sid} ∪ descendantsOf removes the whole subtree (childre
   ];
   const kill = new Set([descendantsOf(list, 'b').map(s => s.id), 'b'].flat());
   const rest = list.filter(s => !kill.has(s.id));
-  assert.deepEqual(rest.map(s => s.id), ['a', 'c']);
+  assert.deepEqual(
+    rest.map(s => s.id),
+    ['a', 'c'],
+  );
 });
 
 /* ---------- 65-02 rollup: leaf-only progress, never double-counts (SUB-03) ---------- */

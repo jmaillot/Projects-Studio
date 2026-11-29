@@ -41,9 +41,7 @@ async function bootUnsubServer(env = {}) {
   assert.equal(logged.status, 200, 'fixture owner login');
   const created = await c.post('/api/workspaces', { name: 'Unsub', slug: `unsub-${Math.random().toString(36).slice(2, 8)}` });
   assert.equal(created.status, 201, 'fixture workspace create');
-  const row = withDb(server.dbPath, db =>
-    db.prepare('select m.workspace_id, m.user_id from memberships m order by m.rowid desc limit 1').get(),
-  );
+  const row = withDb(server.dbPath, db => db.prepare('select m.workspace_id, m.user_id from memberships m order by m.rowid desc limit 1').get());
   assert.ok(row?.workspace_id && row?.user_id, 'fixture membership resolves (wsId, userId)');
   return { server, wsId: row.workspace_id, userId: row.user_id, key: unsubKey(env.MASTER_KEY === undefined ? MASTER_KEY : env.MASTER_KEY) };
 }
@@ -52,9 +50,7 @@ async function bootUnsubServer(env = {}) {
 const unsubFetch = (base, token, method = 'POST') => fetch(`${base}/unsubscribe/${token}`, { method, redirect: 'manual' });
 
 const prefsRow = (server, wsId, userId) =>
-  withDb(server.dbPath, db =>
-    db.prepare('select prefs from user_notif_prefs where workspace_id = ? and user_id = ?').get(wsId, userId),
-  );
+  withDb(server.dbPath, db => db.prepare('select prefs from user_notif_prefs where workspace_id = ? and user_id = ?').get(wsId, userId));
 
 test('a valid POST flips the stored row to email_digest=false and answers the verified page', async () => {
   const fx = await bootUnsubServer();
@@ -128,9 +124,9 @@ test('GET with a valid token is a stateless no-op: 200 neutral page, stored row 
   const fx = await bootUnsubServer();
   try {
     withDb(fx.server.dbPath, db =>
-      db.prepare('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)').run(
-        fx.wsId, fx.userId, JSON.stringify({ email_digest: true, email_reminder: false }),
-      ),
+      db
+        .prepare('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)')
+        .run(fx.wsId, fx.userId, JSON.stringify({ email_digest: true, email_reminder: false })),
     );
     const token = makeUnsubscribeToken(fx.key, fx.wsId, fx.userId);
     const before = prefsRow(fx.server, fx.wsId, fx.userId);
@@ -193,7 +189,7 @@ test('hostile-token matrix: wrong-version/truncated/garbage/empty all answer the
     /* Empty token: /unsubscribe/ with no segment never reaches the route —
        assert only that it can never assert unsubscription or mutate. */
     const empty = await fetch(`${fx.server.base}/unsubscribe/`);
-    assert.ok(!((await empty.text()).includes(VERIFIED_TEXT)), 'empty token never asserts unsubscription');
+    assert.ok(!(await empty.text()).includes(VERIFIED_TEXT), 'empty token never asserts unsubscription');
     assert.equal(prefsRow(fx.server, fx.wsId, fx.userId), undefined, 'no mutation from hostile tokens');
   } finally {
     await fx.server.stop();
@@ -255,7 +251,7 @@ test('envelope parity: verified and neutral bodies differ ONLY by the localized 
   }
 });
 
-test('the page renders in the token user\'s clamped locale (D-02 / decisions_pinned 1)', async () => {
+test("the page renders in the token user's clamped locale (D-02 / decisions_pinned 1)", async () => {
   const fx = await bootUnsubServer();
   try {
     withDb(fx.server.dbPath, db => db.prepare('update users set locale = ? where id = ?').run('fr', fx.userId));
@@ -336,9 +332,9 @@ test('reminder resume (Phase 38 semantics): the flip merges into the stored row 
   const fx = await bootUnsubServer();
   try {
     withDb(fx.server.dbPath, db =>
-      db.prepare('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)').run(
-        fx.wsId, fx.userId, JSON.stringify({ email_digest: true, email_reminder: false, mention_all: false }),
-      ),
+      db
+        .prepare('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)')
+        .run(fx.wsId, fx.userId, JSON.stringify({ email_digest: true, email_reminder: false, mention_all: false })),
     );
     const token = makeUnsubscribeToken(fx.key, fx.wsId, fx.userId);
     const res = await unsubFetch(fx.server.base, token);
@@ -364,18 +360,21 @@ test('badge-placement pin (D-11/D-12/48-02): the derived browser-blocked badge d
   assert.match(block, /settings\.notif\.pushBrowserBlocked/, 'the badge label comes from the catalogue (T-48-06)');
   assert.ok(!block.includes('pushComingSoon'), 'the Coming-soon badge is gone (D-48-3)');
   assert.ok((block.match(/bad/g) || []).length >= 3, 'the three push rows share the derived badge slot');
-  for (const [row] of [['push_mention', 'pushBrowserBlocked'], ['push_assign', 'pushBrowserBlocked'], ['push_comment', 'pushBrowserBlocked']]) {
+  for (const [row] of [
+    ['push_mention', 'pushBrowserBlocked'],
+    ['push_assign', 'pushBrowserBlocked'],
+    ['push_comment', 'pushBrowserBlocked'],
+  ]) {
     const re = new RegExp(`srow\\([^\\n]*tog\\('${row}'`);
     assert.match(block, re, `the ${row} row keeps its toggle`);
   }
-  for (const [row, key] of [['due_reminder', 'settings.notif.dueReminderDesc'], ['past_due', 'settings.notif.pastDueDesc']]) {
+  for (const [row, key] of [
+    ['due_reminder', 'settings.notif.dueReminderDesc'],
+    ['past_due', 'settings.notif.pastDueDesc'],
+  ]) {
     const re = new RegExp(`srow\\([^\\n]*${key.replace(/\./g, '\\.')}[^\\n]*tog\\('${row}'`);
     assert.match(block, re, `the functional ${row} row keeps its real description`);
-    assert.doesNotMatch(
-      block,
-      new RegExp(`srow\\([^\\n]*${key.replace(/\./g, '\\.')}[^\\n]*bad`),
-      `the functional ${row} row is badge-free (D-11)`,
-    );
+    assert.doesNotMatch(block, new RegExp(`srow\\([^\\n]*${key.replace(/\./g, '\\.')}[^\\n]*bad`), `the functional ${row} row is badge-free (D-11)`);
   }
   // D-12: the toggles stay rendered and clickable — data-in="np" handler wiring unchanged, no disabled attribute
   assert.equal((block.match(/tog\('push_/g) || []).length, 4, 'the three push toggles + the push_due row (59-03 D-09) are rendered via tog()');
@@ -398,7 +397,14 @@ test('Phase 91: a 0x02 global POST flips email_digest=false across ALL the user 
     for (let i = 1; i <= 3; i++) {
       withDb(server.dbPath, db => {
         const wsId = `ws-91-${i}-${userId.slice(0, 8)}`;
-        db.prepare('insert into workspaces (id, name, slug, doc, created_at, updated_at) values (?,?,?,?,?,?)').run(wsId, `W91-${i}`, `w91-${i}-${i}`, '{}', Date.now(), Date.now());
+        db.prepare('insert into workspaces (id, name, slug, doc, created_at, updated_at) values (?,?,?,?,?,?)').run(
+          wsId,
+          `W91-${i}`,
+          `w91-${i}-${i}`,
+          '{}',
+          Date.now(),
+          Date.now(),
+        );
         db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(wsId, userId, 'member');
         /* Pre-seed NON-default prefs so the merge is proven (a blind
            replace would also pass this test — the sparse-row case below

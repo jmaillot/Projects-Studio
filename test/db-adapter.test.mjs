@@ -28,10 +28,7 @@ function tmpDbPath() {
 test('facade exposes exactly the async get/all/run/tx surface (D-06)', () => {
   const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
   // Exactly four facade methods (D-06) — every one async (D-05).
-  assert.deepEqual(
-    ['get', 'all', 'run', 'tx'],
-    ['get', 'all', 'run', 'tx'],
-  );
+  assert.deepEqual(['get', 'all', 'run', 'tx'], ['get', 'all', 'run', 'tx']);
   for (const name of ['get', 'all', 'run', 'tx']) {
     assert.equal(typeof adapter[name], 'function', `facade must expose ${name}`);
     assert.equal(adapter[name].constructor, AsyncFunction, `facade ${name} must be async (D-05)`);
@@ -129,17 +126,21 @@ test('toPgSql: insert or ignore → on conflict do nothing', () => {
 });
 
 test('toPgSql: insert or replace → upsert on conflict do update with excluded columns', () => {
-  const out = adapter.toPgSql(
-    'insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)',
+  const out = adapter.toPgSql('insert or replace into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)');
+  assert.match(
+    out,
+    /^insert into user_notif_prefs \(workspace_id, user_id, prefs\) values \(\$1,\$2,\$3\) on conflict \(workspace_id, user_id\) do update set workspace_id = excluded\.workspace_id, user_id = excluded\.user_id, prefs = excluded\.prefs$/,
   );
-  assert.match(out, /^insert into user_notif_prefs \(workspace_id, user_id, prefs\) values \(\$1,\$2,\$3\) on conflict \(workspace_id, user_id\) do update set workspace_id = excluded\.workspace_id, user_id = excluded\.user_id, prefs = excluded\.prefs$/);
 });
 
 test('toPgSql: push_subscriptions insert or replace upserts on the endpoint conflict target (Phase 59)', () => {
   const out = adapter.toPgSql(
     'insert or replace into push_subscriptions (workspace_id, user_id, endpoint, p256dh, auth, label, created_at, last_seen_at) values (?,?,?,?,?,?,?,?)',
   );
-  assert.match(out, /^insert into push_subscriptions \(workspace_id, user_id, endpoint, p256dh, auth, label, created_at, last_seen_at\) values \(\$1,\$2,\$3,\$4,\$5,\$6,\$7,\$8\) on conflict \(endpoint\) do update set/);
+  assert.match(
+    out,
+    /^insert into push_subscriptions \(workspace_id, user_id, endpoint, p256dh, auth, label, created_at, last_seen_at\) values \(\$1,\$2,\$3,\$4,\$5,\$6,\$7,\$8\) on conflict \(endpoint\) do update set/,
+  );
   assert.match(out, /p256dh = excluded\.p256dh/);
 });
 
@@ -158,15 +159,9 @@ test('toPgSql: ? inside a single-quoted string literal stays untouched', () => {
 });
 
 test('toPgSql: collate nocase → lower(col) = lower(?)', () => {
-  assert.equal(
-    adapter.toPgSql('select * from users where email collate nocase = ?'),
-    'select * from users where lower(email) = lower($1)',
-  );
+  assert.equal(adapter.toPgSql('select * from users where email collate nocase = ?'), 'select * from users where lower(email) = lower($1)');
   // Bare form without adjacent =
-  assert.equal(
-    adapter.toPgSql('select * from workspaces where slug collate nocase limit 1'),
-    'select * from workspaces where lower(slug) limit 1',
-  );
+  assert.equal(adapter.toPgSql('select * from workspaces where slug collate nocase limit 1'), 'select * from workspaces where lower(slug) limit 1');
 });
 
 test('toPgSql: post-parameter `col = ? collate nocase` → lower(col) = lower(?)', () => {
@@ -220,10 +215,14 @@ test('sqliteOnly no-ops with a label on a pg backend (dependency-injected fake, 
   // No real pg server needed: inject kind='pg' through the documented DI seam
   // and assert the pg branch — fn never runs, return value is undefined.
   let ran = false;
-  const out = await adapter.sqliteOnly(() => {
-    ran = true;
-    return 'must-not-run';
-  }, 'vacuum-into-backup', 'pg');
+  const out = await adapter.sqliteOnly(
+    () => {
+      ran = true;
+      return 'must-not-run';
+    },
+    'vacuum-into-backup',
+    'pg',
+  );
   assert.equal(ran, false, 'sqlite-only ops must never run on the pg backend (D-09)');
   assert.equal(out, undefined, 'the gate returns undefined under pg');
   // The SQLite branch keeps running fn and returning its result.
@@ -244,7 +243,11 @@ const SERVER_SCHEMA = fs
    (openDb boot parity for pg). Everything else must match exactly. */
 test('SQLITE_SCHEMA mirror stays identical to server.js SCHEMA modulo comments/whitespace', () => {
   assert.ok(SERVER_SCHEMA, 'server.js must declare a `const SCHEMA = \\`...\\`` template');
-  const normalize = sql => sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\s+/g, ' ').trim();
+  const normalize = sql =>
+    sql
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   const expected = `${normalize(SERVER_SCHEMA)} create unique index if not exists workspaces_slug_idx on workspaces(slug);`;
   assert.equal(normalize(adapter.SQLITE_SCHEMA), expected, 'the adapter mirror drifted from server.js SCHEMA');
 });
@@ -307,22 +310,16 @@ test('pgSchemaVariant: epoch-ms columns become bigint; booleans/counters stay in
 test('group_mappings DDL: insert round-trip, 3-token role CHECK, unique (guid, workspace) pair', () => {
   const db = new DatabaseSync(':memory:');
   db.exec(adapter.SQLITE_SCHEMA);
-  db.prepare(
-    "insert into users (id, email, name, password_hash, created_at) values ('u1', 'op@example.com', 'Op', 'x', 1)",
-  ).run();
+  db.prepare("insert into users (id, email, name, password_hash, created_at) values ('u1', 'op@example.com', 'Op', 'x', 1)").run();
   const guid = 'a1b2c3d4-e5f6-4789-9abc-def012345678';
   const insert = db.prepare(
-    "insert into group_mappings (id, group_guid, workspace_id, role, label, created_by, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?)",
+    'insert into group_mappings (id, group_guid, workspace_id, role, label, created_by, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?)',
   );
   insert.run('m1', guid, 'ws1', 'member', 'display only', 'u1', 1, 1);
   const got = db.prepare('select role, kind, workspace_id, label from group_mappings where id = ?').get('m1');
   assert.deepEqual({ ...got }, { role: 'member', kind: 'workspace', workspace_id: 'ws1', label: 'display only' });
   // T-80-03: role CHECK enforces the locked 3-token set — viewer must fail.
-  assert.throws(
-    () => insert.run('m2', guid, 'ws1', 'viewer', null, 'u1', 1, 1),
-    /CHECK constraint failed/,
-    "role 'viewer' must be refused by the table CHECK",
-  );
+  assert.throws(() => insert.run('m2', guid, 'ws1', 'viewer', null, 'u1', 1, 1), /CHECK constraint failed/, "role 'viewer' must be refused by the table CHECK");
   // T-80-02: the (group_guid, workspace_id) unique index fires on a duplicate pair.
   assert.throws(
     () => insert.run('m3', guid, 'ws1', 'admin', null, 'u1', 1, 1),
@@ -383,39 +380,24 @@ test('pg parity: group_mappings_pair unique index in the pg variant; GET/DELETE/
   assert.equal(/insert or/i.test(pgInsert), false, 'no SQLite insert-or form survives');
 });
 
-
 /* ---- INSTANCE-ROLES (Phase 85, BKROLE-01, D-01..D-04): in-memory DDL proof ---- */
 
 test('instance_roles DDL: insert round-trip, 2-token role CHECK, unique (user_id, role) pair, user cascade (D-04)', () => {
   const db = new DatabaseSync(':memory:');
   db.exec(adapter.SQLITE_SCHEMA);
-  db.prepare(
-    "insert into users (id, email, name, password_hash, created_at) values ('u1', 'op@example.com', 'Op', 'x', 1)",
-  ).run();
-  db.prepare(
-    "insert into users (id, email, name, password_hash, created_at) values ('u2', 'gr@example.com', 'Gr', 'x', 1)",
-  ).run();
-  const insert = db.prepare(
-    'insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?, ?, ?, ?, ?)',
-  );
+  db.prepare("insert into users (id, email, name, password_hash, created_at) values ('u1', 'op@example.com', 'Op', 'x', 1)").run();
+  db.prepare("insert into users (id, email, name, password_hash, created_at) values ('u2', 'gr@example.com', 'Gr', 'x', 1)").run();
+  const insert = db.prepare('insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?, ?, ?, ?, ?)');
   insert.run('r1', 'u2', 'backup_operator', 'u1', 1);
   const got = db.prepare('select user_id, role, granted_by, granted_at from instance_roles where id = ?').get('r1');
   assert.deepEqual({ ...got }, { user_id: 'u2', role: 'backup_operator', granted_by: 'u1', granted_at: 1 });
   // T-85 pin (D-01): the CHECK enum admits exactly the two operator roles.
   for (const role of ['viewer', 'owner', 'admin', 'Backup_Operator', 'restore']) {
-    assert.throws(
-      () => insert.run('r2', 'u2', role, 'u1', 1),
-      /CHECK constraint failed/,
-      `role ${JSON.stringify(role)} must be refused by the table CHECK`,
-    );
+    assert.throws(() => insert.run('r2', 'u2', role, 'u1', 1), /CHECK constraint failed/, `role ${JSON.stringify(role)} must be refused by the table CHECK`);
   }
   // D-02: unique (user_id, role) — a duplicate grant is refused, but the OTHER
   // role is a legal second row for the same user.
-  assert.throws(
-    () => insert.run('r3', 'u2', 'backup_operator', 'u1', 1),
-    /UNIQUE constraint failed/,
-    'duplicate (user_id, role) pair must be refused',
-  );
+  assert.throws(() => insert.run('r3', 'u2', 'backup_operator', 'u1', 1), /UNIQUE constraint failed/, 'duplicate (user_id, role) pair must be refused');
   insert.run('r4', 'u2', 'restore_operator', 'u1', 1);
   assert.equal(db.prepare('select count(*) as n from instance_roles').get().n, 2);
   // D-04: deleting the user cascades the rows away — no dead role rows.
@@ -427,7 +409,7 @@ test('instance_roles DDL: insert round-trip, 2-token role CHECK, unique (user_id
   db.close();
 });
 
-/* ---- runSchema (D-10): dialect-owned schema execution ----------------- */test('runSchema executes the SQLite SCHEMA verbatim through the facade (fresh DB gets 17 tables)', async () => {
+/* ---- runSchema (D-10): dialect-owned schema execution ----------------- */ test('runSchema executes the SQLite SCHEMA verbatim through the facade (fresh DB gets 17 tables)', async () => {
   const dbPath = tmpDbPath();
   await adapter.connectDb({ dbPath });
   assert.equal(adapter.backendKind, 'sqlite');
@@ -522,7 +504,6 @@ test('seed is portable: two fresh boots produce identical row counts across all 
   assert.deepEqual(second, first, 'the seed must be deterministic — identical row counts on every fresh boot');
 });
 
-
 /* ---- fail-closed boot probe (D-04, T-45-02) --------------------------- */
 
 test('connectDb with unreachable postgres:// exits non-zero, logs code, never the DSN', () => {
@@ -548,10 +529,7 @@ await connectDb();`,
 });
 
 test('connectDb refuses a non-postgres:// DB_URL loudly (D-04 spirit)', async () => {
-  await assert.rejects(
-    adapter.connectDb({ dbUrl: 'mysql://nope' }),
-    /postgres:\/\//,
-  );
+  await assert.rejects(adapter.connectDb({ dbUrl: 'mysql://nope' }), /postgres:\/\//);
 });
 
 /* ---- FTS parity suite (Phase 58, SEARCH-03/04, D-11/D-12/D-13) ---------
@@ -657,7 +635,7 @@ pgMaybe('FTS parity on pg: same scenario, same results as SQLite (SEARCH-03/04, 
   await ftsParityScenario('pg', { dbUrl: PG_URL });
 });
 
-/* ---- dependencies pin (D-02 amendment of D-12, 54-02 amendment, 59-01 web-push) -------- */test('package.json runtime dependencies are exactly { pg, @office-kit/xlsx, web-push } (D-12 as amended)', () => {
+/* ---- dependencies pin (D-02 amendment of D-12, 54-02 amendment, 59-01 web-push) -------- */ test('package.json runtime dependencies are exactly { pg, @office-kit/xlsx, web-push } (D-12 as amended)', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.ok(pkg.dependencies, 'dependencies key required — pg presence is fail-closed (D-04)');
   assert.deepEqual(Object.keys(pkg.dependencies).sort(), ['@office-kit/xlsx', 'pg', 'web-push']); // +@office-kit/xlsx: the workbook writer, exact pin 0.27.0 (54-02 T-54-SC, re-approved 2026-11-19); +web-push: browser push, exact pin 4.0.0 (Phase 59, owner pre-lock)
@@ -680,7 +658,10 @@ test('gfs_bucket column: SCHEMA + pg variant + ensureColumn + server boot all ag
   await adapter.runSchema(adapter.SQLITE_SCHEMA);
   await adapter.ensureColumn('backup_runs', 'gfs_bucket', 'text'); // idempotent against the fresh schema
   const db = new DatabaseSync(dbPath);
-  const col = db.prepare('pragma table_info(backup_runs)').all().find(c => c.name === 'gfs_bucket');
+  const col = db
+    .prepare('pragma table_info(backup_runs)')
+    .all()
+    .find(c => c.name === 'gfs_bucket');
   assert.ok(col, 'gfs_bucket present after runSchema');
   assert.equal(col.type.toLowerCase(), 'text', 'nullable text, no default');
   assert.equal(col.dflt_value, null, 'no default — null is the not-yet-backfilled marker');
@@ -690,7 +671,12 @@ test('gfs_bucket column: SCHEMA + pg variant + ensureColumn + server boot all ag
   // ensureColumn wave (the same openDb path every suite exercises).
   const server = await startServer({});
   try {
-    const bootCol = withDb(server.dbPath, db => db.prepare('pragma table_info(backup_runs)').all().find(c => c.name === 'gfs_bucket'));
+    const bootCol = withDb(server.dbPath, db =>
+      db
+        .prepare('pragma table_info(backup_runs)')
+        .all()
+        .find(c => c.name === 'gfs_bucket'),
+    );
     assert.ok(bootCol, 'gfs_bucket present after a server boot');
     assert.equal(bootCol.type.toLowerCase(), 'text');
   } finally {

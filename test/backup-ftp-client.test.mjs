@@ -74,7 +74,7 @@ v/avEZdXnFNZh5sAFkAMd92IPvt8
 /* ------------------------ scripted mock FTP server ------------------------ */
 
 function fakeFtp(scenario = {}) {
-  const commands = [];     // recorded command lines (ordering assertions)
+  const commands = []; // recorded command lines (ordering assertions)
   const dataReceived = []; // buffers captured from data connections
   const delays = scenario.delays ?? {};
 
@@ -85,7 +85,7 @@ function fakeFtp(scenario = {}) {
   let storCount = 0;
   let dataDone = false;
   const servedDataSocks = new Set();
-  const serveRetrPayload = (sock) => {
+  const serveRetrPayload = sock => {
     if (servedDataSocks.has(sock) || !retrActive || !scenario.retrPayload) return;
     servedDataSocks.add(sock);
     sock.write(scenario.retrPayload);
@@ -95,17 +95,15 @@ function fakeFtp(scenario = {}) {
   /* secureExplicit → the data listener is TLS too (PROT P semantics);
      the client's data-channel tls.connect would hang forever against a
      plain socket (no server hello), so the mock must match the mode. */
-  const dataSrvOpts = scenario.secureExplicit
-    ? { key: TEST_KEY, cert: TEST_CERT, rejectUnauthorized: false, maxVersion: 'TLSv1.2' }
-    : undefined;
-  const dataServer = (scenario.secureExplicit ? tls.createServer : net.createServer.bind(net))(dataSrvOpts, (sock) => {
+  const dataSrvOpts = scenario.secureExplicit ? { key: TEST_KEY, cert: TEST_CERT, rejectUnauthorized: false, maxVersion: 'TLSv1.2' } : undefined;
+  const dataServer = (scenario.secureExplicit ? tls.createServer : net.createServer.bind(net))(dataSrvOpts, sock => {
     currentDataSock = sock;
-    sock.on('data', (c) => dataReceived.push(c));
+    sock.on('data', c => dataReceived.push(c));
     sock.on('end', () => sock.end());
     serveRetrPayload(sock);
   });
   let dataPort = null;
-  const dataReady = new Promise((resolve) => {
+  const dataReady = new Promise(resolve => {
     dataServer.listen(0, '127.0.0.1', () => {
       dataPort = dataServer.address().port;
       resolve();
@@ -113,17 +111,19 @@ function fakeFtp(scenario = {}) {
   });
 
   const ctrlSocks = new Set();
-  const ctrl = net.createServer((socket) => {
+  const ctrl = net.createServer(socket => {
     ctrlSocks.add(socket);
     socket.on('close', () => ctrlSocks.delete(socket));
     const state = { socket, ended: false, tlsUp: false };
     const reply = (line, delay = 0) => {
-      setTimeout(() => { if (!state.ended && state.socket.writable) state.socket.write(line + '\r\n'); }, delay);
+      setTimeout(() => {
+        if (!state.ended && state.socket.writable) state.socket.write(line + '\r\n');
+      }, delay);
     };
     state.socket.write('220 mock FTP ready\r\n');
     let buf = '';
-    const attach = (sock) => {
-      sock.on('data', (chunk) => {
+    const attach = sock => {
+      sock.on('data', chunk => {
         buf += chunk.toString('utf8');
         let idx;
         while ((idx = buf.indexOf('\r\n')) >= 0) {
@@ -134,7 +134,7 @@ function fakeFtp(scenario = {}) {
         }
       });
     };
-    const processLine = (line) => {
+    const processLine = line => {
       const cmd = line.toUpperCase();
       if (cmd.startsWith('USER')) {
         reply(scenario.userReply ?? '331 password required', delays.USER ?? 0);
@@ -187,10 +187,15 @@ function fakeFtp(scenario = {}) {
            flush the 226 immediately. */
         if (scenario.slow226Ms) {
           state.socket.write('150 opening data connection\r\n');
-          storPending = () => setTimeout(() => { if (state.socket.writable) state.socket.write('226 Transfer complete\r\n'); }, scenario.slow226Ms);
+          storPending = () =>
+            setTimeout(() => {
+              if (state.socket.writable) state.socket.write('226 Transfer complete\r\n');
+            }, scenario.slow226Ms);
           if (dataDone) storPending();
         } else {
-          storPending = () => { if (state.socket.writable) state.socket.write('226 Transfer complete\r\n'); };
+          storPending = () => {
+            if (state.socket.writable) state.socket.write('226 Transfer complete\r\n');
+          };
           state.socket.write('150 opening data connection\r\n');
           if (dataDone) storPending();
         }
@@ -201,7 +206,9 @@ function fakeFtp(scenario = {}) {
           reply(scenario.retrErrorReply);
         } else {
           retrActive = true;
-          retrPending = () => { if (state.socket.writable) state.socket.write('226 Transfer complete\r\n'); };
+          retrPending = () => {
+            if (state.socket.writable) state.socket.write('226 Transfer complete\r\n');
+          };
           state.socket.write('150 opening data connection\r\n');
           serveRetrPayload(currentDataSock);
         }
@@ -219,7 +226,7 @@ function fakeFtp(scenario = {}) {
   });
   /* When the data connection finishes (client half-closed), complete the
      pending transfer with 226 — the scripted 150 → 226 sequence. */
-  dataServer.on('connection', (sock) => {
+  dataServer.on('connection', sock => {
     sock.on('end', () => {
       sock.end();
       if (!scenario.retrPayload && !scenario.storNoReply && !scenario.controlDropAfterStor && !dataDone) {
@@ -240,15 +247,21 @@ function fakeFtp(scenario = {}) {
     dataReceived,
     storCount: () => storCount,
     listen: async () => {
-      await new Promise((r) => ctrl.listen(0, '127.0.0.1', r));
+      await new Promise(r => ctrl.listen(0, '127.0.0.1', r));
       await dataReady;
     },
     port: () => ctrl.address().port,
     close: async () => {
-      for (const s of ctrlSocks) { try { s.destroy(); } catch { /* gone */ } }
+      for (const s of ctrlSocks) {
+        try {
+          s.destroy();
+        } catch {
+          /* gone */
+        }
+      }
       ctrl.closeAllConnections?.();
       dataServer.closeAllConnections?.();
-      await Promise.all([new Promise((r) => ctrl.close(r)), new Promise((r) => dataServer.close(r))]);
+      await Promise.all([new Promise(r => ctrl.close(r)), new Promise(r => dataServer.close(r))]);
     },
   };
 }
@@ -269,26 +282,29 @@ function fakeFtpTls() {
   let storPending = null;
   let dataDone = false;
   const allSocks = new Set();
-  const dataServer = tls.createServer(tlsOpts, (sock) => {
+  const dataServer = tls.createServer(tlsOpts, sock => {
     allSocks.add(sock);
     sock.on('close', () => allSocks.delete(sock));
-    sock.on('data', (c) => dataReceived.push(c));
+    sock.on('data', c => dataReceived.push(c));
     sock.on('end', () => {
       sock.end();
-      if (!dataDone) { dataDone = true; storPending?.(); }
+      if (!dataDone) {
+        dataDone = true;
+        storPending?.();
+      }
     });
   });
   /* Server-side handshake completion event — the accepted socket is
      post-handshake here, so isSessionReused() is meaningful. */
-  dataServer.on('secureConnection', (sock) => {
+  dataServer.on('secureConnection', sock => {
     dataSessionReused.push(sock.isSessionReused());
   });
-  const ctrl = tls.createServer(tlsOpts, (socket) => {
+  const ctrl = tls.createServer(tlsOpts, socket => {
     allSocks.add(socket);
     socket.on('close', () => allSocks.delete(socket));
     socket.write('220 mock FTPS ready\r\n');
     let buf = '';
-    socket.on('data', (chunk) => {
+    socket.on('data', chunk => {
       buf += chunk.toString('utf8');
       let idx;
       while ((idx = buf.indexOf('\r\n')) >= 0) {
@@ -302,7 +318,9 @@ function fakeFtpTls() {
         else if (cmd.startsWith('EPSV')) socket.write(`229 Entering Extended Passive Mode (|||${dataPort}|)\r\n`);
         else if (cmd.startsWith('STOR')) {
           socket.write('150 opening data connection\r\n');
-          storPending = () => { if (socket.writable) socket.write('226 Transfer complete\r\n'); };
+          storPending = () => {
+            if (socket.writable) socket.write('226 Transfer complete\r\n');
+          };
         } else if (cmd.startsWith('QUIT')) {
           socket.write('221 bye\r\n');
           socket.end();
@@ -318,16 +336,22 @@ function fakeFtpTls() {
     dataReceived,
     dataSessionReused,
     listen: async () => {
-      await new Promise((r) => ctrl.listen(0, '127.0.0.1', r));
-      await new Promise((r) => dataServer.listen(0, '127.0.0.1', r));
+      await new Promise(r => ctrl.listen(0, '127.0.0.1', r));
+      await new Promise(r => dataServer.listen(0, '127.0.0.1', r));
       dataPort = dataServer.address().port;
     },
     port: () => ctrl.address().port,
     close: async () => {
-      for (const s of allSocks) { try { s.destroy(); } catch { /* gone */ } }
+      for (const s of allSocks) {
+        try {
+          s.destroy();
+        } catch {
+          /* gone */
+        }
+      }
       ctrl.closeAllConnections?.();
       dataServer.closeAllConnections?.();
-      await Promise.all([new Promise((r) => ctrl.close(r)), new Promise((r) => dataServer.close(r))]);
+      await Promise.all([new Promise(r => ctrl.close(r)), new Promise(r => dataServer.close(r))]);
     },
   };
 }
@@ -350,11 +374,7 @@ test('tracer: STOR/DELE round-trip over the mock server (plain FTP, end-to-end)'
     await ftp.dele('/backup/tracer.bin');
     await ftp.quit();
 
-    assert.equal(
-      Buffer.concat(server.dataReceived).toString('utf8'),
-      bytes.toString('utf8'),
-      'data listener received the exact bytes',
-    );
+    assert.equal(Buffer.concat(server.dataReceived).toString('utf8'), bytes.toString('utf8'), 'data listener received the exact bytes');
     const cmds = server.commands;
     const order = ['USER ', 'PASS ', 'TYPE I', 'EPSV', 'STOR ', 'DELE ', 'QUIT'];
     let cursor = -1;
@@ -363,7 +383,7 @@ test('tracer: STOR/DELE round-trip over the mock server (plain FTP, end-to-end)'
       assert.ok(at > cursor, `command ${prefix} recorded in order (before=${cursor}, found=${at})`);
       cursor = at;
     }
-    assert.ok(cmds.findIndex((c) => c.startsWith('EPSV')) < cmds.findIndex((c) => c.startsWith('STOR')), 'EPSV before STOR');
+    assert.ok(cmds.findIndex(c => c.startsWith('EPSV')) < cmds.findIndex(c => c.startsWith('STOR')), 'EPSV before STOR');
   } finally {
     await server.close();
   }
@@ -383,11 +403,20 @@ test('UAT 2026-11-26: stor issues best-effort MKD for every parent segment befor
     await ftp.stor('backup-task-abc/nested/dir/file.tar.gz', Readable.from([Buffer.from('x')]));
     await ftp.quit();
     const cmds = server.commands;
-    assert.ok(cmds.some((c) => c.startsWith('MKD backup-task-abc')), 'MKD root prefix');
-    assert.ok(cmds.some((c) => c.startsWith('MKD backup-task-abc/nested')), 'MKD cumulative nested prefix');
-    assert.ok(cmds.some((c) => c.startsWith('MKD backup-task-abc/nested/dir')), 'MKD full parent prefix');
-    assert.ok(cmds.findIndex((c) => c.startsWith('MKD ')) < cmds.findIndex((c) => c.startsWith('STOR ')), 'all MKD before the STOR');
-    assert.ok(!cmds.some((c) => c.startsWith('MKD backup-task-abc/nested/dir/file.tar.gz')), 'never MKD the file itself');
+    assert.ok(
+      cmds.some(c => c.startsWith('MKD backup-task-abc')),
+      'MKD root prefix',
+    );
+    assert.ok(
+      cmds.some(c => c.startsWith('MKD backup-task-abc/nested')),
+      'MKD cumulative nested prefix',
+    );
+    assert.ok(
+      cmds.some(c => c.startsWith('MKD backup-task-abc/nested/dir')),
+      'MKD full parent prefix',
+    );
+    assert.ok(cmds.findIndex(c => c.startsWith('MKD ')) < cmds.findIndex(c => c.startsWith('STOR ')), 'all MKD before the STOR');
+    assert.ok(!cmds.some(c => c.startsWith('MKD backup-task-abc/nested/dir/file.tar.gz')), 'never MKD the file itself');
   } finally {
     await server.close();
   }
@@ -411,7 +440,10 @@ test('fetchToStaged happy path: staged file with exact bytes + matching sha256 (
     assert.equal(sha256, sha);
     assert.equal(fs.readFileSync(tmpPath).toString('utf8'), payload.toString('utf8'), 'staged file exact bytes');
     assert.ok(tmpPath.includes('ftp-download-'), 'ftp- prefixed temp name');
-    assert.ok(server.commands.some((c) => c.startsWith('RETR /backup/archive.tar.gz')), 'RETR recorded');
+    assert.ok(
+      server.commands.some(c => c.startsWith('RETR /backup/archive.tar.gz')),
+      'RETR recorded',
+    );
   } finally {
     fs.rmSync(stagingDir, { recursive: true, force: true });
     await server.close();
@@ -431,9 +463,9 @@ test('fetchToStaged corrupt stream: keyed ftpSha256Mismatch AND temp file remove
         'deadbeef'.repeat(8),
         stagingDir,
       ),
-      (err) => err.code === 'ftpSha256Mismatch',
+      err => err.code === 'ftpSha256Mismatch',
     );
-    const leftovers = fs.readdirSync(stagingDir).filter((f) => f.endsWith('.tmp'));
+    const leftovers = fs.readdirSync(stagingDir).filter(f => f.endsWith('.tmp'));
     assert.equal(leftovers.length, 0, 'no .tmp file left in stagingDir');
   } finally {
     fs.rmSync(stagingDir, { recursive: true, force: true });
@@ -493,8 +525,14 @@ test('explicit mode: AUTH TLS → PBSZ 0 → PROT P → USER → PASS recorded i
       assert.ok(at > cursor, `explicit handshake step ${prefix} recorded in order (found=${at})`);
       cursor = at;
     }
-    assert.ok(cmds.every((c) => !c.startsWith('EPSV ALL')), 'never EPSV ALL');
-    assert.ok(cmds.every((c) => !c.startsWith('PROT C')), 'never PROT C');
+    assert.ok(
+      cmds.every(c => !c.startsWith('EPSV ALL')),
+      'never EPSV ALL',
+    );
+    assert.ok(
+      cmds.every(c => !c.startsWith('PROT C')),
+      'never PROT C',
+    );
   } finally {
     await server.close();
   }
@@ -516,8 +554,14 @@ test('implicit mode: TLS-first with zero AUTH/PBSZ/PROT lines recorded (P9)', as
     });
     await ftp.noop();
     await ftp.quit();
-    assert.ok(server.commands.some((c) => c.startsWith('NOOP')), 'NOOP recorded');
-    assert.ok(server.commands.every((c) => !c.startsWith('AUTH') && !c.startsWith('PBSZ') && !c.startsWith('PROT')), 'no AUTH/PBSZ/PROT exchange on implicit mode');
+    assert.ok(
+      server.commands.some(c => c.startsWith('NOOP')),
+      'NOOP recorded',
+    );
+    assert.ok(
+      server.commands.every(c => !c.startsWith('AUTH') && !c.startsWith('PBSZ') && !c.startsWith('PROT')),
+      'no AUTH/PBSZ/PROT exchange on implicit mode',
+    );
   } finally {
     await server.close();
   }
@@ -530,30 +574,29 @@ test('T6: NOOP sent mid-transfer; stray 200 swallowed; 226 still resolves STOR',
   const server = fakeFtp({ slow226Ms: 500 });
   await server.listen();
   try {
-    const ftp = await connectFtp({
-      host: '127.0.0.1',
-      port: server.port(),
-      user: 'projects-studio',
-      password: 'pw',
-      secure: 'none',
-      // noopIntervalS in seconds: 0.05s = 50ms — fires well within the 500ms window
-    }, { noopIntervalS: 0.05 });
+    const ftp = await connectFtp(
+      {
+        host: '127.0.0.1',
+        port: server.port(),
+        user: 'projects-studio',
+        password: 'pw',
+        secure: 'none',
+        // noopIntervalS in seconds: 0.05s = 50ms — fires well within the 500ms window
+      },
+      { noopIntervalS: 0.05 },
+    );
     const staged = path.join(os.tmpdir(), `projects-studio-t6-${process.pid}.bin`);
     fs.writeFileSync(staged, payload);
     try {
       await ftp.stor('/backup/t6.bin', staged);
       const debug = await ftp.__debug();
       const cmds = server.commands;
-      const storAt = cmds.findIndex((c) => c.startsWith('STOR '));
-      const noopAt = cmds.findIndex((c) => c.startsWith('NOOP'));
+      const storAt = cmds.findIndex(c => c.startsWith('STOR '));
+      const noopAt = cmds.findIndex(c => c.startsWith('NOOP'));
       assert.ok(storAt >= 0, 'STOR recorded');
       assert.ok(noopAt > storAt, 'NOOP recorded mid-transfer (after STOR)');
       assert.ok(debug.noopSwallowed > 0, `stray 200 swallowed + counted (got ${debug.noopSwallowed})`);
-      assert.equal(
-        Buffer.concat(server.dataReceived).toString('utf8'),
-        payload.toString('utf8'),
-        '226 resolved STOR with correct bytes',
-      );
+      assert.equal(Buffer.concat(server.dataReceived).toString('utf8'), payload.toString('utf8'), '226 resolved STOR with correct bytes');
     } finally {
       fs.rmSync(staged, { force: true });
     }
@@ -568,16 +611,19 @@ test('T9: server never replies → keyed rejection AND sockets destroyed, no han
   const server = fakeFtp({ storNoReply: true });
   await server.listen();
   try {
-    const ftp = await connectFtp({
-      host: '127.0.0.1',
-      port: server.port(),
-      user: 'projects-studio',
-      password: 'pw',
-      secure: 'none',
-    }, { commandTimeoutMs: 250, attempts: 1 });
+    const ftp = await connectFtp(
+      {
+        host: '127.0.0.1',
+        port: server.port(),
+        user: 'projects-studio',
+        password: 'pw',
+        secure: 'none',
+      },
+      { commandTimeoutMs: 250, attempts: 1 },
+    );
     await assert.rejects(
       ftp.stor('/backup/t9.bin', Readable.from([Buffer.from('x')])),
-      (err) => err.code === 'ftpUnreachable' || err.code === 'ftpTransferAborted',
+      err => err.code === 'ftpUnreachable' || err.code === 'ftpTransferAborted',
     );
     await ftp.quit();
   } finally {
@@ -594,13 +640,16 @@ test('T10: forced 426 → retry re-opens fresh passive channel, whole file from 
   const staged = path.join(os.tmpdir(), `projects-studio-t10-${process.pid}.bin`);
   fs.writeFileSync(staged, payload);
   try {
-    const ftp = await connectFtp({
-      host: '127.0.0.1',
-      port: server.port(),
-      user: 'projects-studio',
-      password: 'pw',
-      secure: 'none',
-    }, { attempts: 3, backoffMs: () => 20 });
+    const ftp = await connectFtp(
+      {
+        host: '127.0.0.1',
+        port: server.port(),
+        user: 'projects-studio',
+        password: 'pw',
+        secure: 'none',
+      },
+      { attempts: 3, backoffMs: () => 20 },
+    );
     await ftp.stor('/backup/t10.bin', staged);
     await ftp.quit();
 
@@ -612,12 +661,18 @@ test('T10: forced 426 → retry re-opens fresh passive channel, whole file from 
       assert.equal(chunk.length, payload.length, 'each attempt re-sends the whole file from byte 0');
       assert.ok(chunk.equals(payload), 'identical bytes re-sent per attempt');
     }
-    assert.ok(server.commands.every((c) => !c.startsWith('REST ')), 'ZERO REST lines on the upload transcript (P6)');
+    assert.ok(
+      server.commands.every(c => !c.startsWith('REST ')),
+      'ZERO REST lines on the upload transcript (P6)',
+    );
     /* EPSV before each STOR — a fresh passive channel per attempt. */
-    const storIdx = server.commands.map((c, i) => [c, i]).filter(([c]) => c.startsWith('STOR ')).map(([, i]) => i);
+    const storIdx = server.commands
+      .map((c, i) => [c, i])
+      .filter(([c]) => c.startsWith('STOR '))
+      .map(([, i]) => i);
     assert.equal(storIdx.length, 2);
     for (const si of storIdx) {
-      const epsvBefore = server.commands.slice(0, si).some((c) => c.startsWith('EPSV'));
+      const epsvBefore = server.commands.slice(0, si).some(c => c.startsWith('EPSV'));
       assert.ok(epsvBefore, 'EPSV precedes each STOR');
     }
   } finally {
@@ -643,8 +698,14 @@ test('EPSV 5xx → PASV fallback once; both failing → keyed ftpPassiveFailed',
     await ftp.stor('/backup/t3.bin', Readable.from([payload]));
     await ftp.quit();
     const cmds = server.commands;
-    assert.ok(cmds.some((c) => c.startsWith('EPSV')), 'EPSV attempted first');
-    assert.ok(cmds.some((c) => c.startsWith('PASV')), 'PASV fallback after EPSV 5xx');
+    assert.ok(
+      cmds.some(c => c.startsWith('EPSV')),
+      'EPSV attempted first',
+    );
+    assert.ok(
+      cmds.some(c => c.startsWith('PASV')),
+      'PASV fallback after EPSV 5xx',
+    );
     assert.equal(Buffer.concat(server.dataReceived).toString('utf8'), payload.toString('utf8'), 'transfer over the PASV data channel');
   } finally {
     await server.close();
@@ -653,23 +714,22 @@ test('EPSV 5xx → PASV fallback once; both failing → keyed ftpPassiveFailed',
   const server2 = fakeFtp({ epsvReply: '500 Unknown command EPSV', pasvReply: '500 PASV refused' });
   await server2.listen();
   try {
-    const ftp = await connectFtp({
-      host: '127.0.0.1',
-      port: server2.port(),
-      user: 'projects-studio',
-      password: 'pw',
-      secure: 'none',
-    }, { attempts: 1 });
-    await assert.rejects(
-      ftp.stor('/backup/t3.bin', Readable.from([Buffer.from('x')])),
-      (err) => err.code === 'ftpPassiveFailed',
+    const ftp = await connectFtp(
+      {
+        host: '127.0.0.1',
+        port: server2.port(),
+        user: 'projects-studio',
+        password: 'pw',
+        secure: 'none',
+      },
+      { attempts: 1 },
     );
+    await assert.rejects(ftp.stor('/backup/t3.bin', Readable.from([Buffer.from('x')])), err => err.code === 'ftpPassiveFailed');
     await ftp.quit();
   } finally {
     await server2.close();
   }
 });
-
 
 /* ------------------ probeFtp (OQ-3, keyed shape) ------------------ */
 
@@ -682,8 +742,14 @@ test('probeFtp success: { ok, key success, httpWarning false } + marker STOR/DEL
       { ok: res.ok, key: res.key, warning: res.warning, httpWarning: res.httpWarning },
       { ok: true, key: 'success', warning: false, httpWarning: true /* secure none → warning even on success */ },
     );
-    assert.ok(server.commands.some((c) => c.startsWith('STOR projects-studio-probe/probe-')), 'projects-studio-probe marker STORed');
-    assert.ok(server.commands.some((c) => c.startsWith('DELE projects-studio-probe/probe-')), 'marker DELEted');
+    assert.ok(
+      server.commands.some(c => c.startsWith('STOR projects-studio-probe/probe-')),
+      'projects-studio-probe marker STORed',
+    );
+    assert.ok(
+      server.commands.some(c => c.startsWith('DELE projects-studio-probe/probe-')),
+      'marker DELEted',
+    );
   } finally {
     await server.close();
   }
@@ -697,7 +763,10 @@ test('probeFtp auth failure: keyed ftpAuthFailed', async () => {
     assert.equal(res.ok, false);
     assert.equal(res.key, 'ftpAuthFailed');
     assert.equal(res.warning, false);
-    assert.ok(server.commands.every((c) => !c.startsWith('STOR')), 'no marker STORed on auth failure');
+    assert.ok(
+      server.commands.every(c => !c.startsWith('STOR')),
+      'no marker STORed on auth failure',
+    );
   } finally {
     await server.close();
   }
@@ -716,10 +785,7 @@ test('probeFtp deleteFailed: warning true when DELE is refused', async () => {
   await server.listen();
   try {
     const res = await probeFtp({ host: '127.0.0.1', port: server.port(), user: 'u', password: 'p', secure: 'none' });
-    assert.deepEqual(
-      { ok: res.ok, key: res.key, warning: res.warning },
-      { ok: false, key: 'deleteFailed', warning: true },
-    );
+    assert.deepEqual({ ok: res.ok, key: res.key, warning: res.warning }, { ok: false, key: 'deleteFailed', warning: true });
   } finally {
     await server.close();
   }
@@ -743,17 +809,17 @@ test('P5: control channel destroyed mid-STOR → keyed ftpTransferAborted', asyn
   const server = fakeFtp({ controlDropAfterStor: 80 });
   await server.listen();
   try {
-    const ftp = await connectFtp({
-      host: '127.0.0.1',
-      port: server.port(),
-      user: 'projects-studio',
-      password: 'pw',
-      secure: 'none',
-    }, { attempts: 1 });
-    await assert.rejects(
-      ftp.stor('/backup/p5.bin', Readable.from([Buffer.from('x'.repeat(64))])),
-      (err) => err.code === 'ftpTransferAborted',
+    const ftp = await connectFtp(
+      {
+        host: '127.0.0.1',
+        port: server.port(),
+        user: 'projects-studio',
+        password: 'pw',
+        secure: 'none',
+      },
+      { attempts: 1 },
     );
+    await assert.rejects(ftp.stor('/backup/p5.bin', Readable.from([Buffer.from('x'.repeat(64))])), err => err.code === 'ftpTransferAborted');
     await ftp.quit();
   } finally {
     await server.close();

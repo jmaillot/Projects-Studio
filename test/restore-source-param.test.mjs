@@ -95,17 +95,43 @@ async function resetWorld() {
 
   await db.run('insert into users (id, email, name, password_hash, created_at) values (?,?,?,?,?)', [OP.id, OP.email, OP.name, 'x', T]);
   const src = { id: 'ws-src', slug: 'src-fixture', name: 'Source WS' };
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    [src.id, src.slug, src.name, '#123456', wsDoc(src.id, src.name), 1, T, T, 0],
-  );
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    src.id,
+    src.slug,
+    src.name,
+    '#123456',
+    wsDoc(src.id, src.name),
+    1,
+    T,
+    T,
+    0,
+  ]);
   const tgt = { id: 'ws-target', slug: 'target-fixture', name: 'Target WS' };
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    [tgt.id, tgt.slug, tgt.name, '#654321', wsDoc(tgt.id, tgt.name), 1, T, T, 0],
-  );
-  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [src.id, OP.id, 'owner', 'm_op-src', 'manual']);
-  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [tgt.id, OP.id, 'owner', 'm_op-tgt', 'manual']);
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    tgt.id,
+    tgt.slug,
+    tgt.name,
+    '#654321',
+    wsDoc(tgt.id, tgt.name),
+    1,
+    T,
+    T,
+    0,
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+    src.id,
+    OP.id,
+    'owner',
+    'm_op-src',
+    'manual',
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+    tgt.id,
+    OP.id,
+    'owner',
+    'm_op-tgt',
+    'manual',
+  ]);
 
   fs.writeFileSync(path.join(FILES_DIR, 'f1'), 'source new blob\n');
   fs.writeFileSync(path.join(LOGOS_DIR, 'lg1'), 'source new logo');
@@ -116,7 +142,9 @@ async function resetWorld() {
 
 await freshDb();
 await db.ensureSearchIndex();
-restore.setRestoreRunEmitter(async () => { /* best-effort discipline */ });
+restore.setRestoreRunEmitter(async () => {
+  /* best-effort discipline */
+});
 await resetWorld();
 
 /* ---------------------------------------------------------------------
@@ -125,7 +153,8 @@ await resetWorld();
    --------------------------------------------------------------------- */
 const makeAuditReader = dataDir => () =>
   withDb(path.join(dataDir, 'projects.db'), db2 =>
-    db2.prepare("select * from audit_log where action like 'restore_refused:restoreSource%' order by created_at, id").all());
+    db2.prepare("select * from audit_log where action like 'restore_refused:restoreSource%' order by created_at, id").all(),
+  );
 
 async function makeRestoreOp(server, email) {
   const joined = await signup(server.base, { name: 'Restore Op', email });
@@ -171,9 +200,22 @@ function plantRows(server, rows) {
     );
     for (const r of rows) {
       ins.run(
-        r.id, r.taskId ?? 'task-matrix', JSON.stringify(r.scope ?? { kind: 'workspace', id: 'ws-1' }), 'manual', 'deleted',
-        T, T, 0, 1, r.sha256 ?? 'a'.repeat(64), r.filename ?? 'backup-gone-local.tar.gz', null, T,
-        r.uploaded ?? 0, r.ftp_uploaded ?? 0, r.smb_uploaded ?? 0,
+        r.id,
+        r.taskId ?? 'task-matrix',
+        JSON.stringify(r.scope ?? { kind: 'workspace', id: 'ws-1' }),
+        'manual',
+        'deleted',
+        T,
+        T,
+        0,
+        1,
+        r.sha256 ?? 'a'.repeat(64),
+        r.filename ?? 'backup-gone-local.tar.gz',
+        null,
+        T,
+        r.uploaded ?? 0,
+        r.ftp_uploaded ?? 0,
+        r.smb_uploaded ?? 0,
       );
     }
   });
@@ -215,7 +257,10 @@ test('104-01 route: preview ?source=<valid> on a flag-0 run → 400 restoreSourc
     await server.stop();
   }
   const audits = makeAuditReader(dataDir)();
-  assert.ok(audits.some(a => a.action === 'restore_refused:restoreSourceNotMirrored'), 'preview not-mirrored refusal audits restore_refused:restoreSourceNotMirrored');
+  assert.ok(
+    audits.some(a => a.action === 'restore_refused:restoreSourceNotMirrored'),
+    'preview not-mirrored refusal audits restore_refused:restoreSourceNotMirrored',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -234,7 +279,10 @@ test('104-01 route: preview ?source=bogus → 400 restoreSourceInvalid (never a 
     await server.stop();
   }
   const audits = makeAuditReader(dataDir)();
-  assert.ok(audits.some(a => a.action === 'restore_refused:restoreSourceInvalid'), 'preview invalid-source refusal audits restore_refused:restoreSourceInvalid');
+  assert.ok(
+    audits.some(a => a.action === 'restore_refused:restoreSourceInvalid'),
+    'preview invalid-source refusal audits restore_refused:restoreSourceInvalid',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -289,7 +337,11 @@ test('104-01 engine: helper explicit source visits ONLY the requested leg — ft
 });
 
 test('104-01 engine: helper explicit local with a missing local file → reason missing DIRECTLY (no mirror fall-through, GD-2)', async () => {
-  const src = await restore.resolveRestoreSource({ ...GONE_ROW, uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 }, { s3: deadS3, ftp: deadFtp, smb: deadSmb }, { source: 'local' });
+  const src = await restore.resolveRestoreSource(
+    { ...GONE_ROW, uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 },
+    { s3: deadS3, ftp: deadFtp, smb: deadSmb },
+    { source: 'local' },
+  );
   assert.equal(src.ok, false);
   assert.equal(src.reason, 'missing');
   assert.equal(src.dest, 'local');
@@ -324,7 +376,18 @@ test('104-01 engine: helper explicit source fetches through the REQUESTED leg on
   await new Promise(r => fake.listen(0, '127.0.0.1', r));
   try {
     const rowLike = { ...GONE_ROW, taskId: 'task-fixture', filename: sourceRun.filename, sha256: sourceRun.sha256, uploaded: 1 };
-    const src = await restore.resolveRestoreSource(rowLike, { s3: { endpoint: `http://127.0.0.1:${fake.address().port}`, bucket: 'b', accessKeyId: 'a', secretAccessKey: 's', region: 'r', pathStyle: true } }, { source: 's3', runId: 'param-s3-success-run', /* the REAL archive exists locally — override the local derivation so the explicit MIRROR leg is what answers */ archivePath: path.join(BACKUPS_DIR, 'gone-local.tar.gz') });
+    const src = await restore.resolveRestoreSource(
+      rowLike,
+      { s3: { endpoint: `http://127.0.0.1:${fake.address().port}`, bucket: 'b', accessKeyId: 'a', secretAccessKey: 's', region: 'r', pathStyle: true } },
+      {
+        source: 's3',
+        runId: 'param-s3-success-run',
+        /* the REAL archive exists locally — override the local derivation so the explicit MIRROR leg is what answers */ archivePath: path.join(
+          BACKUPS_DIR,
+          'gone-local.tar.gz',
+        ),
+      },
+    );
     assert.equal(src.ok, true, `explicit s3 fetch: ${JSON.stringify({ ...src, err: undefined })}`);
     assert.equal(src.dest, 's3', 'the REQUESTED leg answered');
     assert.equal(src.sha256, sourceRun.sha256, 'the staged fetch re-verified the digest');
@@ -397,7 +460,8 @@ test('104-02 unit: restoreInstanceUnit explicit source on a flag-0 run → keyed
 
 const BACKUP_VERIFY_REFUSED = dataDir => () =>
   withDb(path.join(dataDir, 'projects.db'), db2 =>
-    db2.prepare("select * from audit_log where action like 'backup_%_refused:restoreSource%' order by created_at, id").all());
+    db2.prepare("select * from audit_log where action like 'backup_%_refused:restoreSource%' order by created_at, id").all(),
+  );
 
 test('104-02 route: download ?source= — bogus → 400 restoreSourceInvalid; flag-0 valid → 400 restoreSourceNotMirrored (backup_download_refused tokens)', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-src-param-dl-'));
@@ -405,7 +469,10 @@ test('104-02 route: download ?source= — bogus → 400 restoreSourceInvalid; fl
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-param-dl@test.local');
     await makeBackupOpAndRun(server, 'bop-param-dl@test.local', restoreOp);
-    plantRows(server, [{ id: 'param-dl-invalid', uploaded: 1 }, { id: 'param-dl-flag0', uploaded: 1, ftp_uploaded: 0 }]);
+    plantRows(server, [
+      { id: 'param-dl-invalid', uploaded: 1 },
+      { id: 'param-dl-flag0', uploaded: 1, ftp_uploaded: 0 },
+    ]);
     const bad = await restoreOp.get('/api/backup/download?runId=param-dl-invalid&source=bogus');
     assert.equal(bad.status, 400, `download bogus: ${JSON.stringify(bad.data)}`);
     assert.equal(bad.data.code, 'restoreSourceInvalid');
@@ -416,8 +483,14 @@ test('104-02 route: download ?source= — bogus → 400 restoreSourceInvalid; fl
     await server.stop();
   }
   const audits = BACKUP_VERIFY_REFUSED(dataDir)();
-  assert.ok(audits.some(a => a.action === 'backup_download_refused:restoreSourceInvalid'), 'download audits backup_download_refused:restoreSourceInvalid');
-  assert.ok(audits.some(a => a.action === 'backup_download_refused:restoreSourceNotMirrored'), 'download audits backup_download_refused:restoreSourceNotMirrored');
+  assert.ok(
+    audits.some(a => a.action === 'backup_download_refused:restoreSourceInvalid'),
+    'download audits backup_download_refused:restoreSourceInvalid',
+  );
+  assert.ok(
+    audits.some(a => a.action === 'backup_download_refused:restoreSourceNotMirrored'),
+    'download audits backup_download_refused:restoreSourceNotMirrored',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -427,7 +500,10 @@ test('104-02 route: verify-checksum body.source — bogus → 400 restoreSourceI
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-param-vf@test.local');
     await makeBackupOpAndRun(server, 'bop-param-vf@test.local', restoreOp);
-    plantRows(server, [{ id: 'param-vf-invalid', uploaded: 1 }, { id: 'param-vf-flag0', uploaded: 1, smb_uploaded: 0 }]);
+    plantRows(server, [
+      { id: 'param-vf-invalid', uploaded: 1 },
+      { id: 'param-vf-flag0', uploaded: 1, smb_uploaded: 0 },
+    ]);
     const bad = await restoreOp.post('/api/backup/verify-checksum', { runId: 'param-vf-invalid', source: 'bogus' });
     assert.equal(bad.status, 400, `verify bogus: ${JSON.stringify(bad.data)}`);
     assert.equal(bad.data.code, 'restoreSourceInvalid');
@@ -438,8 +514,14 @@ test('104-02 route: verify-checksum body.source — bogus → 400 restoreSourceI
     await server.stop();
   }
   const audits = BACKUP_VERIFY_REFUSED(dataDir)();
-  assert.ok(audits.some(a => a.action === 'backup_verify_refused:restoreSourceInvalid'), 'verify audits backup_verify_refused:restoreSourceInvalid');
-  assert.ok(audits.some(a => a.action === 'backup_verify_refused:restoreSourceNotMirrored'), 'verify audits backup_verify_refused:restoreSourceNotMirrored');
+  assert.ok(
+    audits.some(a => a.action === 'backup_verify_refused:restoreSourceInvalid'),
+    'verify audits backup_verify_refused:restoreSourceInvalid',
+  );
+  assert.ok(
+    audits.some(a => a.action === 'backup_verify_refused:restoreSourceNotMirrored'),
+    'verify audits backup_verify_refused:restoreSourceNotMirrored',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -449,7 +531,10 @@ test('104-02 route: POST /api/backup/restore trigger refuses source BEFORE the l
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-param-tr@test.local');
     await makeBackupOpAndRun(server, 'bop-param-tr@test.local', restoreOp);
-    plantRows(server, [{ id: 'param-tr-flag0', uploaded: 1, ftp_uploaded: 0 }, { id: 'param-tr-invalid', uploaded: 1 }]);
+    plantRows(server, [
+      { id: 'param-tr-flag0', uploaded: 1, ftp_uploaded: 0 },
+      { id: 'param-tr-invalid', uploaded: 1 },
+    ]);
     const first = await restoreOp.post('/api/backup/restore', { runId: 'param-tr-flag0', source: 'ftp' });
     assert.equal(first.status, 400, `trigger flag-0: ${JSON.stringify(first.data)}`);
     assert.equal(first.data.code, 'restoreSourceNotMirrored');
@@ -465,8 +550,14 @@ test('104-02 route: POST /api/backup/restore trigger refuses source BEFORE the l
     await server.stop();
   }
   const audits = makeAuditReader(dataDir)();
-  assert.ok(audits.some(a => a.action === 'restore_refused:restoreSourceNotMirrored'), 'trigger audits restore_refused:restoreSourceNotMirrored');
-  assert.ok(audits.some(a => a.action === 'restore_refused:restoreSourceInvalid'), 'trigger audits restore_refused:restoreSourceInvalid');
+  assert.ok(
+    audits.some(a => a.action === 'restore_refused:restoreSourceNotMirrored'),
+    'trigger audits restore_refused:restoreSourceNotMirrored',
+  );
+  assert.ok(
+    audits.some(a => a.action === 'restore_refused:restoreSourceInvalid'),
+    'trigger audits restore_refused:restoreSourceInvalid',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -488,13 +579,44 @@ test('104-02 route: instance + overwrite triggers refuse source (restore_refused
     /* the overwrite route gates targetId/confirmName BEFORE the run-row read —
        plant a live target so the source refusal (post-row position) answers. */
     withDb(server.dbPath, db2 => {
-      db2.prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)')
-        .run('ws-tgt-param', 'tgt-param-fixture', 'Param Target', '#999999', JSON.stringify({ data: { members: [], projects: [], tasks: [], comments: [], files: [], teams: [], projOrder: [], logo: null, notifs: [], events: [], savedViews: [], recentSearches: [], activity: [] }, _meta: { workspaceName: 'Param Target' } }), 1, T, T, 0);
+      db2.prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)').run(
+        'ws-tgt-param',
+        'tgt-param-fixture',
+        'Param Target',
+        '#999999',
+        JSON.stringify({
+          data: {
+            members: [],
+            projects: [],
+            tasks: [],
+            comments: [],
+            files: [],
+            teams: [],
+            projOrder: [],
+            logo: null,
+            notifs: [],
+            events: [],
+            savedViews: [],
+            recentSearches: [],
+            activity: [],
+          },
+          _meta: { workspaceName: 'Param Target' },
+        }),
+        1,
+        T,
+        T,
+        0,
+      );
     });
     const dr = await admin.post('/api/backup/restore/instance', { runId: 'param-dr-invalid', confirmPhrase: 'RESTORE-INSTANCE', source: 'bogus' });
     assert.equal(dr.status, 400, `instance trigger: ${JSON.stringify(dr.data)}`);
     assert.equal(dr.data.code, 'restoreSourceInvalid');
-    const owv = await backupOp.post('/api/backup/restore/overwrite', { runId: 'param-ovw-invalid', targetId: 'ws-tgt-param', confirmName: 'Param Target', source: 'nope' });
+    const owv = await backupOp.post('/api/backup/restore/overwrite', {
+      runId: 'param-ovw-invalid',
+      targetId: 'ws-tgt-param',
+      confirmName: 'Param Target',
+      source: 'nope',
+    });
     assert.equal(owv.status, 400, `overwrite trigger: ${JSON.stringify(owv.data)}`);
     assert.equal(owv.data.code, 'restoreSourceInvalid');
   } finally {
@@ -542,7 +664,12 @@ test('104-03 matrix: explicit s3 (flag=1, destination disabled) → keyed restor
     await server.stop();
   }
   const audits = withDb(path.join(dataDir, 'projects.db'), db2 =>
-    db2.prepare("select action, count(*) as n from audit_log where action like '%restoreSource%' or action = 'restore_refused:restoreArchiveMissing' group by action").all());
+    db2
+      .prepare(
+        "select action, count(*) as n from audit_log where action like '%restoreSource%' or action = 'restore_refused:restoreArchiveMissing' group by action",
+      )
+      .all(),
+  );
   const byAction = Object.fromEntries(audits.map(a => [a.action, a.n]));
   assert.ok(byAction['restore_refused:restoreSourceNotMirrored'] >= 1, 'preview GD-5 audited');
   assert.ok(byAction['backup_download_refused:restoreSourceNotMirrored'] >= 1, 'download GD-5 audited');
@@ -588,15 +715,23 @@ function fakeFtpProbe() {
   const dataServer = net.createServer(sock => {
     sock.on('data', c => dataReceived.push(c));
     sock.on('end', () => sock.end());
-    sock.on('end', () => { dataDone = true; storPending?.(); });
-    sock.on('close', () => { dataDone = true; storPending?.(); });
+    sock.on('end', () => {
+      dataDone = true;
+      storPending?.();
+    });
+    sock.on('close', () => {
+      dataDone = true;
+      storPending?.();
+    });
   });
   const ctrlSocks = new Set();
   const ctrl = net.createServer(socket => {
     ctrlSocks.add(socket);
     socket.write('220 mock FTP ready\r\n');
     let buf = '';
-    const reply = line => { if (socket.writable) socket.write(line + '\r\n'); };
+    const reply = line => {
+      if (socket.writable) socket.write(line + '\r\n');
+    };
     socket.on('data', chunk => {
       buf += chunk.toString('utf8');
       let idx;
@@ -611,12 +746,16 @@ function fakeFtpProbe() {
         else if (cmd.startsWith('EPSV')) reply(`229 Entering Extended Passive Mode (|||${dataPort}|)`);
         else if (cmd.startsWith('PASV')) reply(`227 Entering Passive Mode (127,0,0,1,${dataPort >> 8},${dataPort & 255})`);
         else if (cmd.startsWith('STOR')) {
-          storPending = () => { if (socket.writable) socket.write('226 Transfer complete\r\n'); };
+          storPending = () => {
+            if (socket.writable) socket.write('226 Transfer complete\r\n');
+          };
           socket.write('150 opening data connection\r\n');
           if (dataDone) storPending();
         } else if (cmd.startsWith('DELE')) reply('250 deleted');
-        else if (cmd.startsWith('QUIT')) { reply('221 bye'); socket.end(); }
-        else reply('200 ok');
+        else if (cmd.startsWith('QUIT')) {
+          reply('221 bye');
+          socket.end();
+        } else reply('200 ok');
       }
     });
   });
@@ -630,7 +769,13 @@ function fakeFtpProbe() {
     },
     port: () => ctrl.address().port,
     close: async () => {
-      for (const s of ctrlSocks) { try { s.destroy(); } catch { /* gone */ } }
+      for (const s of ctrlSocks) {
+        try {
+          s.destroy();
+        } catch {
+          /* gone */
+        }
+      }
       ctrl.closeAllConnections?.();
       dataServer.closeAllConnections?.();
       await Promise.all([new Promise(r => ctrl.close(r)), new Promise(r => dataServer.close(r))]);
@@ -639,8 +784,7 @@ function fakeFtpProbe() {
 }
 
 const PROBE_AUDITS = dataDir => () =>
-  withDb(path.join(dataDir, 'projects.db'), db2 =>
-    db2.prepare("select * from audit_log where action like 'restore_probe%' order by created_at, id").all());
+  withDb(path.join(dataDir, 'projects.db'), db2 => db2.prepare("select * from audit_log where action like 'restore_probe%' order by created_at, id").all());
 
 const flagsOf = (server, runId) =>
   withDb(server.dbPath, db2 => db2.prepare('select uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?').get(runId));
@@ -664,10 +808,21 @@ test('104-02 probe route: ftp probe through a LIVE fake ftp seam → 200 { ok, k
       { ok: true, key: 'success', warning: false, httpWarning: true },
       'the seam result returns VERBATIM (secure none → httpWarning true)',
     );
-    assert.ok(ftp.commands.some(c => c.startsWith('STOR projects-studio-probe/probe-')), 'the probe marker was STORed — the route hit the REAL seam');
-    assert.ok(ftp.commands.some(c => c.startsWith('DELE projects-studio-probe/probe-')), 'the probe marker was DELEted');
+    assert.ok(
+      ftp.commands.some(c => c.startsWith('STOR projects-studio-probe/probe-')),
+      'the probe marker was STORed — the route hit the REAL seam',
+    );
+    assert.ok(
+      ftp.commands.some(c => c.startsWith('DELE projects-studio-probe/probe-')),
+      'the probe marker was DELEted',
+    );
     /* T-104-06: zero run-state mutation. */
-    const f = flagsOf(server, 'probe-ftp-ok'); assert.deepEqual({ uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded }, { uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0 }, 'mirror flags byte-identical after the probe');
+    const f = flagsOf(server, 'probe-ftp-ok');
+    assert.deepEqual(
+      { uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded },
+      { uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0 },
+      'mirror flags byte-identical after the probe',
+    );
     /* T-104-05: audit token + result.key-only detail, never config —
        read AFTER stop() (WAL checkpoint, the golden's note). */
   } finally {
@@ -680,8 +835,18 @@ test('104-02 probe route: ftp probe through a LIVE fake ftp seam → 200 { ok, k
   assert.equal(ok.target_name, 'success', 'audit detail = result.key ONLY');
   /* the `ip` column legitimately carries the client's loopback — only the
      config-bearing text fields must stay scrubbed. */
-  const auditBlob = JSON.stringify({ action: ok.action, target_id: ok.target_id, actor_name: ok.actor_name, actor_email: ok.actor_email, target_name: ok.target_name, target_email: ok.target_email });
-  assert.ok(!auditBlob.includes('probe-user-secret') && !auditBlob.includes('probe-pass-secret') && !auditBlob.includes('127.0.0.1'), 'no config/credential text in the audit row (Pitfall 5 / T-98-04)');
+  const auditBlob = JSON.stringify({
+    action: ok.action,
+    target_id: ok.target_id,
+    actor_name: ok.actor_name,
+    actor_email: ok.actor_email,
+    target_name: ok.target_name,
+    target_email: ok.target_email,
+  });
+  assert.ok(
+    !auditBlob.includes('probe-user-secret') && !auditBlob.includes('probe-pass-secret') && !auditBlob.includes('127.0.0.1'),
+    'no config/credential text in the audit row (Pitfall 5 / T-98-04)',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -706,14 +871,28 @@ test('104-02 probe route: keyed refusals — not-mirrored, invalid enum (incl. l
     const missing = await restoreOp.post('/api/backup/restore/probe', { runId: 'probe-ref-gone', source: 'smb' });
     assert.equal(missing.status, 404, `missing run: ${JSON.stringify(missing.data)}`);
     assert.equal(missing.data.code, 'restoreArchiveMissing');
-    const f = flagsOf(server, 'probe-ref-nm'); assert.deepEqual({ uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded }, { uploaded: 1, ftp_uploaded: 0, smb_uploaded: 1 }, 'flags unchanged through every refusal');
+    const f = flagsOf(server, 'probe-ref-nm');
+    assert.deepEqual(
+      { uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded },
+      { uploaded: 1, ftp_uploaded: 0, smb_uploaded: 1 },
+      'flags unchanged through every refusal',
+    );
   } finally {
     await server.stop();
   }
   const audits = PROBE_AUDITS(dataDir)();
-  assert.ok(audits.some(a => a.action === 'restore_probe_refused:restoreSourceNotMirrored'), 'not-mirrored refusal audited');
-  assert.ok(audits.some(a => a.action === 'restore_probe_refused:restoreSourceInvalid'), 'invalid-source refusal audited');
-  assert.ok(audits.some(a => a.action === 'restore_probe_refused:restoreArchiveMissing'), 'missing-run refusal audited');
+  assert.ok(
+    audits.some(a => a.action === 'restore_probe_refused:restoreSourceNotMirrored'),
+    'not-mirrored refusal audited',
+  );
+  assert.ok(
+    audits.some(a => a.action === 'restore_probe_refused:restoreSourceInvalid'),
+    'invalid-source refusal audited',
+  );
+  assert.ok(
+    audits.some(a => a.action === 'restore_probe_refused:restoreArchiveMissing'),
+    'missing-run refusal audited',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -760,7 +939,12 @@ test('104-02 probe route: ftp probe of a flag-1 row against a DEAD ftp endpoint 
     assert.equal(res.data.ok, false);
     assert.equal(res.data.key, 'unreachable');
     assert.ok(res.data.error, 'the seam carries its own sliced error text — verbatim');
-    const f = flagsOf(server, 'probe-dead-ftp'); assert.deepEqual({ uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded }, { uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0 }, 'a FAILED probe never mutates run state either');
+    const f = flagsOf(server, 'probe-dead-ftp');
+    assert.deepEqual(
+      { uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded },
+      { uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0 },
+      'a FAILED probe never mutates run state either',
+    );
   } finally {
     await server.stop();
   }
@@ -768,7 +952,10 @@ test('104-02 probe route: ftp probe of a flag-1 row against a DEAD ftp endpoint 
   const failed = audits.find(a => a.action === 'restore_probe_failed:ftp');
   assert.ok(failed, 'restore_probe_failed:ftp audited');
   assert.equal(failed.target_name, 'unreachable', 'audit detail = result.key ONLY');
-  assert.ok(!JSON.stringify({ action: failed.action, target_id: failed.target_id, target_name: failed.target_name }).includes('127.0.0.1'), 'no endpoint text in the config-bearing audit fields (T-104-05)');
+  assert.ok(
+    !JSON.stringify({ action: failed.action, target_id: failed.target_id, target_name: failed.target_name }).includes('127.0.0.1'),
+    'no endpoint text in the config-bearing audit fields (T-104-05)',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -815,10 +1002,24 @@ test('104-02 probe route: s3 probe through a LIVE sink → 200 { ok, key success
       { ok: true, key: 'success', warning: false, httpWarning: true },
       'the probeS3 result returns VERBATIM (plain-http sink → httpWarning true)',
     );
-    assert.ok(sink.hits.some(h => h.method === 'HEAD' && h.url.includes('projects-studio-test-bucket')), 'HeadBucket hit');
-    assert.ok(sink.hits.some(h => h.method === 'PUT' && h.url.includes('projects-studio-probe/probe-')), 'marker PUT');
-    assert.ok(sink.hits.some(h => h.method === 'DELETE' && h.url.includes('projects-studio-probe/probe-')), 'marker DELETE');
-    const f = flagsOf(server, 'probe-s3-ok'); assert.deepEqual({ uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded }, { uploaded: 1, ftp_uploaded: 0, smb_uploaded: 0 }, 'flags unchanged');
+    assert.ok(
+      sink.hits.some(h => h.method === 'HEAD' && h.url.includes('projects-studio-test-bucket')),
+      'HeadBucket hit',
+    );
+    assert.ok(
+      sink.hits.some(h => h.method === 'PUT' && h.url.includes('projects-studio-probe/probe-')),
+      'marker PUT',
+    );
+    assert.ok(
+      sink.hits.some(h => h.method === 'DELETE' && h.url.includes('projects-studio-probe/probe-')),
+      'marker DELETE',
+    );
+    const f = flagsOf(server, 'probe-s3-ok');
+    assert.deepEqual(
+      { uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded },
+      { uploaded: 1, ftp_uploaded: 0, smb_uploaded: 0 },
+      'flags unchanged',
+    );
   } finally {
     await server.stop();
     sink.server.closeAllConnections?.();
@@ -836,8 +1037,14 @@ test('104-02 probe route: s3 + smb probes of dead destinations → 200 { ok:fals
     dataDir,
     env: {
       S3_ENDPOINT: 'http://127.0.0.1:1',
-      S3_BUCKET: 'b', S3_ACCESS_KEY_ID: 'k', S3_SECRET_KEY: 's',
-      SMB_HOST: '127.0.0.1', SMB_SHARE: 's', SMB_USER: 'u', SMB_PASSWORD: 'p', SMB_PORT: '1',
+      S3_BUCKET: 'b',
+      S3_ACCESS_KEY_ID: 'k',
+      S3_SECRET_KEY: 's',
+      SMB_HOST: '127.0.0.1',
+      SMB_SHARE: 's',
+      SMB_USER: 'u',
+      SMB_PASSWORD: 'p',
+      SMB_PORT: '1',
     },
   });
   try {
@@ -854,13 +1061,24 @@ test('104-02 probe route: s3 + smb probes of dead destinations → 200 { ok:fals
     assert.equal(smb.data.key, 'unreachable');
     assert.ok(!('httpWarning' in smb.data), 'R-3: NO httpWarning on the smb result');
     assert.ok(!('guest' in smb.data), 'no guest on a failed smb probe');
-    const f = flagsOf(server, 'probe-dead-all'); assert.deepEqual({ uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded }, { uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 }, 'flags unchanged through failed probes');
+    const f = flagsOf(server, 'probe-dead-all');
+    assert.deepEqual(
+      { uploaded: f.uploaded, ftp_uploaded: f.ftp_uploaded, smb_uploaded: f.smb_uploaded },
+      { uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 },
+      'flags unchanged through failed probes',
+    );
   } finally {
     await server.stop();
   }
   const audits = PROBE_AUDITS(dataDir)();
-  assert.ok(audits.some(a => a.action === 'restore_probe_failed:s3' && a.target_name === 'unreachable'), 'restore_probe_failed:s3 audited with key-only detail');
-  assert.ok(audits.some(a => a.action === 'restore_probe_failed:smb' && a.target_name === 'unreachable'), 'restore_probe_failed:smb audited with key-only detail');
+  assert.ok(
+    audits.some(a => a.action === 'restore_probe_failed:s3' && a.target_name === 'unreachable'),
+    'restore_probe_failed:s3 audited with key-only detail',
+  );
+  assert.ok(
+    audits.some(a => a.action === 'restore_probe_failed:smb' && a.target_name === 'unreachable'),
+    'restore_probe_failed:smb audited with key-only detail',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -884,7 +1102,10 @@ test('104-02 pin: every probeS3/probeFtp/probeSmb call site sits in a config-sav
   assert.equal(seen.length, 12, 'exactly the 12 expected seam call sites (config-save create + edit twins, s3/ftp/smb/restore probe routes)');
   /* behavior pin: the restore/backups list GET slice itself carries zero seam calls */
   const listStart = s.indexOf("pathname === '/api/backup/restore/backups' && method === 'GET'");
-  const listEnd = s.indexOf("pathname === '/api/backup/restore/backups'", listStart + 10) === -1 ? listStart + 4000 : s.indexOf("pathname === '/api/backup/restore/backups'", listStart + 10);
+  const listEnd =
+    s.indexOf("pathname === '/api/backup/restore/backups'", listStart + 10) === -1
+      ? listStart + 4000
+      : s.indexOf("pathname === '/api/backup/restore/backups'", listStart + 10);
   const listSlice = s.slice(listStart, listEnd);
   assert.ok(!/probeS3|probeFtp|probeSmb/.test(listSlice), 'the restore backups list GET contains zero probe-seam calls');
 });
@@ -914,7 +1135,10 @@ test('108-01 pin: every statS3/statFtp/statSmb call site sits in the stat route 
   assert.equal(probeCount, 12, 'the 104 probe-seam pin still holds at exactly 12 (D-89-14 untouched)');
   /* behavior pin: the restore/backups list GET slice itself carries zero stat calls */
   const listStart = s.indexOf("pathname === '/api/backup/restore/backups' && method === 'GET'");
-  const listEnd = s.indexOf("pathname === '/api/backup/restore/backups'", listStart + 10) === -1 ? listStart + 4000 : s.indexOf("pathname === '/api/backup/restore/backups'", listStart + 10);
+  const listEnd =
+    s.indexOf("pathname === '/api/backup/restore/backups'", listStart + 10) === -1
+      ? listStart + 4000
+      : s.indexOf("pathname === '/api/backup/restore/backups'", listStart + 10);
   const listSlice = s.slice(listStart, listEnd);
   assert.ok(!/statS3|statFtp|statSmb/.test(listSlice), 'the restore backups list GET contains zero stat-seam calls');
 });
@@ -932,9 +1156,19 @@ test('104-02 sources[]: local first, then s3/ftp/smb in registry order when all 
   const server = await startServer({
     dataDir,
     env: {
-      S3_ENDPOINT: 'http://127.0.0.1:1', S3_BUCKET: 'b', S3_ACCESS_KEY_ID: 'k', S3_SECRET_KEY: 's',
-      FTP_HOST: '127.0.0.1', FTP_PORT: '1', FTP_USER: 'u', FTP_PASSWORD: 'p',
-      SMB_HOST: '127.0.0.1', SMB_SHARE: 's', SMB_USER: 'u', SMB_PASSWORD: 'p', SMB_PORT: '1',
+      S3_ENDPOINT: 'http://127.0.0.1:1',
+      S3_BUCKET: 'b',
+      S3_ACCESS_KEY_ID: 'k',
+      S3_SECRET_KEY: 's',
+      FTP_HOST: '127.0.0.1',
+      FTP_PORT: '1',
+      FTP_USER: 'u',
+      FTP_PASSWORD: 'p',
+      SMB_HOST: '127.0.0.1',
+      SMB_SHARE: 's',
+      SMB_USER: 'u',
+      SMB_PASSWORD: 'p',
+      SMB_PORT: '1',
     },
   });
   try {

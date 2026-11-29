@@ -77,7 +77,10 @@ test('both routing hooks land gated users on the await state with the poll start
   const actions = src('src/actions/actions.js');
   const main = src('src/main.js');
   // enterNoWorkspace (login/signup path)
-  assert.match(actions, /S\.ui\.auth = api\.canCreateWorkspace \? 'onboarding' : 'no-workspace';\s*if \(api\.canCreateWorkspace\) \{[\s\S]{0,200}\}\s*else startAwaitPoll\(\);/);
+  assert.match(
+    actions,
+    /S\.ui\.auth = api\.canCreateWorkspace \? 'onboarding' : 'no-workspace';\s*if \(api\.canCreateWorkspace\) \{[\s\S]{0,200}\}\s*else startAwaitPoll\(\);/,
+  );
   // boot path (main.js)
   assert.match(main, /startAwaitPoll/);
 });
@@ -118,10 +121,22 @@ test('api client exposes operatorPromote/operatorDemote (78-01 endpoints)', () =
   assert.match(api, /async operatorDemote\(userId\) \{\s*return call\('POST', `\/api\/auth\/operator\/users\/\$\{encodeURIComponent\(userId\)\}\/demote`\);/);
 });
 
-const KEYS = ['page.auth.awaitPollHint', 'settings.operator.promote', 'settings.operator.demoteConfirmBody', 'settings.operator.toastPromoted', 'settings.operator.toastDemoted'];
+const KEYS = [
+  'page.auth.awaitPollHint',
+  'settings.operator.promote',
+  'settings.operator.demoteConfirmBody',
+  'settings.operator.toastPromoted',
+  'settings.operator.toastDemoted',
+];
 
 for (const key of KEYS) {
-  for (const [lang, cat] of [['en', en], ['fr', fr], ['nl', nl], ['de', de], ['es', es]]) {
+  for (const [lang, cat] of [
+    ['en', en],
+    ['fr', fr],
+    ['nl', nl],
+    ['de', de],
+    ['es', es],
+  ]) {
     test(`${lang} catalogue carries ${key} (WSG-11)`, () => {
       assert.equal(typeof cat[key], 'string');
     });

@@ -108,11 +108,7 @@ test('resolve: two mappings to one workspace with roles member+admin → single 
 });
 
 test('resolve: member/admin/owner on one workspace → owner wins', () => {
-  const mappings = [
-    row(GUID_A, 'ws1', 'member'),
-    row(GUID_B, 'ws1', 'admin'),
-    row(GUID_A, 'ws1', 'owner'),
-  ];
+  const mappings = [row(GUID_A, 'ws1', 'member'), row(GUID_B, 'ws1', 'admin'), row(GUID_A, 'ws1', 'owner')];
   assert.deepEqual(resolve(claimGroups, mappings).grants, [{ workspaceId: 'ws1', role: 'owner', groupGuid: GUID_A }]);
 });
 
@@ -147,11 +143,7 @@ test('resolve: claim-side GUID variants canonicalize before matching', () => {
 test('resolve: operator mapping row matched → operatorFlag true; unmatched → null', () => {
   const operatorRow = row(GUID_A, 'operator-flag', 'member', 'operator');
   assert.equal(resolve(claimGroups, [operatorRow]).operatorFlag, true, 'matched operator row');
-  assert.equal(
-    resolve([GUID_B], [operatorRow]).operatorFlag,
-    null,
-    'operator row whose group is not claimed → null (no flag, never false)',
-  );
+  assert.equal(resolve([GUID_B], [operatorRow]).operatorFlag, null, 'operator row whose group is not claimed → null (no flag, never false)');
 });
 
 test('resolve: operator rows never produce workspace grants', () => {
@@ -161,7 +153,13 @@ test('resolve: operator rows never produce workspace grants', () => {
 
 test('resolve: never throws on any input', () => {
   for (const claim of [null, undefined, 'garbage', 42, {}, [null, 5, {}, 'zz-not-a-guid', GUID_A]]) {
-    for (const mappings of [null, undefined, 'garbage', 42, [null, {}, { group_guid: 7 }, { group_guid: GUID_A, workspace_id: 'ws1', role: 'Owner' }, row(GUID_A, 'ws1', 'member')]]) {
+    for (const mappings of [
+      null,
+      undefined,
+      'garbage',
+      42,
+      [null, {}, { group_guid: 7 }, { group_guid: GUID_A, workspace_id: 'ws1', role: 'Owner' }, row(GUID_A, 'ws1', 'member')],
+    ]) {
       assert.doesNotThrow(() => resolve(claim, mappings), `resolve(${JSON.stringify(claim)}, ${JSON.stringify(mappings)}) threw`);
     }
   }

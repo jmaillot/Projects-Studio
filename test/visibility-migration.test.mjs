@@ -46,16 +46,9 @@ const storedDoc = () => JSON.parse(docRow().doc);
 const projectById = () => Object.fromEntries(storedDoc().data.projects.map(p => [p.id, p]));
 const membershipRows = () =>
   withDb(server.dbPath, db =>
-    db
-      .prepare('select user_id, member_id, role, team, scope from memberships where workspace_id = ? order by user_id')
-      .all(VIS_WS.id),
+    db.prepare('select user_id, member_id, role, team, scope from memberships where workspace_id = ? order by user_id').all(VIS_WS.id),
   );
-const inviteRows = () =>
-  withDb(server.dbPath, db =>
-    db
-      .prepare('select email, role, team, teams, workspace_id, scope from invites order by email')
-      .all(),
-  );
+const inviteRows = () => withDb(server.dbPath, db => db.prepare('select email, role, team, teams, workspace_id, scope from invites order by email').all());
 
 /* Everything the visibility state owns, compared byte-for-byte across reboot. */
 function snapshot() {
@@ -75,20 +68,21 @@ async function visibleViaDocGet(actorEmail) {
   return { status: res.status, ids: (res.data?.doc?.data?.projects || []).map(p => p.id).sort() };
 }
 
-const emailOf = mid => ({
-  m_admin: 'admin@visfix.local',
-  m_admin2: 'admin2@visfix.local', // Phase 52 (D-52-9): the admin × team-only divergence actor
-  m_owner: 'owner@visfix.local',
-  m_plain: 'plain@visfix.local',
-  m_team: 'team@visfix.local',
-  m_scoped: 'scoped@visfix.local',
-  m_guest: 'guest@visfix.local',
-  m_doconly: 'doconly@visfix.local',
-  /* Phase 53 (53-01) team-perm actor cells. */
-  m_teamviewonly: 'teamviewonly@visfix.local',
-  m_teamrevoked: 'teamrevoked@visfix.local',
-  m_danglingteam: 'danglingteam@visfix.local',
-}[mid]);
+const emailOf = mid =>
+  ({
+    m_admin: 'admin@visfix.local',
+    m_admin2: 'admin2@visfix.local', // Phase 52 (D-52-9): the admin × team-only divergence actor
+    m_owner: 'owner@visfix.local',
+    m_plain: 'plain@visfix.local',
+    m_team: 'team@visfix.local',
+    m_scoped: 'scoped@visfix.local',
+    m_guest: 'guest@visfix.local',
+    m_doconly: 'doconly@visfix.local',
+    /* Phase 53 (53-01) team-perm actor cells. */
+    m_teamviewonly: 'teamviewonly@visfix.local',
+    m_teamrevoked: 'teamrevoked@visfix.local',
+    m_danglingteam: 'danglingteam@visfix.local',
+  })[mid];
 
 before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-visibility-'));
@@ -105,9 +99,7 @@ before(async () => {
     planted
       .prepare('insert into memberships (workspace_id, user_id, role, member_id, scope) values (?,?,?,?,?)')
       .run(VIS_WS.id, 'u_corrupt', 'member', 'm_corrupt', 'not-json{');
-    planted
-      .prepare('insert into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)')
-      .run(VIS_WS.id, 'engA', 'm_corrupt', 'u_corrupt');
+    planted.prepare('insert into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)').run(VIS_WS.id, 'engA', 'm_corrupt', 'u_corrupt');
   } finally {
     planted.close();
   }
@@ -117,9 +109,15 @@ before(async () => {
     preBoot = {
       doc: JSON.parse(raw.prepare('select doc from workspaces where id = ?').get(VIS_WS.id).doc),
       membershipScopes: Object.fromEntries(
-        raw.prepare('select member_id, scope from memberships where workspace_id = ?').all(VIS_WS.id).map(r => [r.member_id, r.scope]),
+        raw
+          .prepare('select member_id, scope from memberships where workspace_id = ?')
+          .all(VIS_WS.id)
+          .map(r => [r.member_id, r.scope]),
       ),
-      inviteScopes: raw.prepare('select scope from invites where workspace_id = ?').all(VIS_WS.id).map(r => r.scope),
+      inviteScopes: raw
+        .prepare('select scope from invites where workspace_id = ?')
+        .all(VIS_WS.id)
+        .map(r => r.scope),
       revision: raw.prepare('select revision from workspaces where id = ?').get(VIS_WS.id).revision,
     };
   } finally {
@@ -141,12 +139,18 @@ test('fixture DB (pre-boot): the legacy shapes the sweep consumes are on disk', 
   assert.deepEqual(JSON.parse(preBoot.membershipScopes.m_scoped), VIS_SCOPED_SCOPE, 'm_scoped carries {projects, teams} scope');
   assert.deepEqual(JSON.parse(preBoot.membershipScopes.m_guest), VIS_GUEST_SCOPE, 'm_guest carries the invite-derived scope');
   assert.equal(preBoot.membershipScopes.m_corrupt, 'not-json{', 'the planted fail-open cell carries unparseable scope JSON');
-  assert.ok(preBoot.inviteScopes.some(s => s !== null && s !== undefined), 'an invites row carries a scope value');
-  assert.ok(Object.values(preProjects).some(p => Array.isArray(p.teams)), 'a stored project carries p.teams');
+  assert.ok(
+    preBoot.inviteScopes.some(s => s !== null && s !== undefined),
+    'an invites row carries a scope value',
+  );
+  assert.ok(
+    Object.values(preProjects).some(p => Array.isArray(p.teams)),
+    'a stored project carries p.teams',
+  );
   assert.equal(preProjects.p_legacy.access, 'private', 'a stored project carries the legacy p.access string');
   /* CR-01 (49-05): the scalar cell's pre-boot shape — the exact marker
      sweepNeeded must detect and the tx must convert. */
-  assert.equal(preProjects.p_legacyteam.team, 'engA', 'the scalar cell carries team:\'engA\' on disk pre-boot');
+  assert.equal(preProjects.p_legacyteam.team, 'engA', "the scalar cell carries team:'engA' on disk pre-boot");
   assert.equal('teams' in preProjects.p_legacyteam, false, 'the scalar cell carries NO teams key (the pre-Phase-32 shape)');
   assert.equal(preProjects.p_sealed.private, true, 'the sealed project is sealed on disk pre-boot (D-49-8 input)');
   assert.equal(preBoot.revision, 1, 'the fixture ships at revision 1');
@@ -158,13 +162,19 @@ test('boot 1 writes NOTHING: scope columns stay populated and the doc is byte-id
   assert.ok(membershipRows().length >= 7, 'all memberships present');
   assert.equal(membershipRows().find(r => r.member_id === 'm_scoped').scope, JSON.stringify(VIS_SCOPED_SCOPE), 'm_scoped scope column untouched (dormant)');
   assert.equal(membershipRows().find(r => r.member_id === 'm_guest').scope, JSON.stringify(VIS_GUEST_SCOPE), 'm_guest scope column untouched (dormant)');
-  assert.ok(inviteRows().some(r => r.scope !== null && r.scope !== undefined), 'the invites row keeps its scope value (dormant)');
+  assert.ok(
+    inviteRows().some(r => r.scope !== null && r.scope !== undefined),
+    'the invites row keeps its scope value (dormant)',
+  );
 
   /* No boot pass touches the stored doc: revision, slug and the TEAM-01 state
      are untouched, and the doc bytes equal the fixture's. */
   assert.equal(docRow().revision, 1);
   assert.equal(docRow().slug, VIS_WS.slug);
-  assert.ok(membershipRows().every(r => r.team === null), 'the TEAM-01 backfill still found zero eligible rows');
+  assert.ok(
+    membershipRows().every(r => r.team === null),
+    'the TEAM-01 backfill still found zero eligible rows',
+  );
   /* NOTE: boot 1 does append the planted m_corrupt doc profile (the pre-existing
      backfillMemberships ensureMember pass — untouched by this plan); byte-identity
      of the visibility state across boots is pinned by the second-boot test below. */
@@ -216,7 +226,11 @@ test('dormant scope cell: corrupt scope JSON is never read — plain member sema
      historical invariant still holds: never a lockout, never an elevation. */
   const { status, ids } = await visibleViaDocGet('corrupt@visfix.local');
   assert.equal(status, 200, 'the corrupt-scope member still reads the workspace');
-  assert.deepEqual(ids, ['p_adminteam', 'p_legacy', 'p_open', 'p_publicgain', 'p_teamboth', 'p_teamshare'], 'plain member semantics: live team grants + publics, nothing more');
+  assert.deepEqual(
+    ids,
+    ['p_adminteam', 'p_legacy', 'p_open', 'p_publicgain', 'p_teamboth', 'p_teamshare'],
+    'plain member semantics: live team grants + publics, nothing more',
+  );
   const projects = projectById();
   assert.deepEqual(projects.p_teamshare.members, ['m_admin'], 'nothing materialized — the grant is LIVE via team_members');
   assert.deepEqual(projects.p_hidden.members, ['m_admin'], 'no elevation: the access list still governs');
@@ -234,8 +248,7 @@ test('second boot is byte-identical and ZERO pre-visibility backups exist (sweep
   /* 50-02: the NEW migrations are no-ops here too — this fixture carries no
      pre-visibility snapshot (fail-open posture) and no legacy guest rows, so
      neither migration may write or back up. */
-  const newBackups = prefix =>
-    fs.readdirSync(dataDir).filter(name => name.startsWith(prefix) && name.endsWith('.db'));
+  const newBackups = prefix => fs.readdirSync(dataDir).filter(name => name.startsWith(prefix) && name.endsWith('.db'));
   assert.equal(newBackups('projects-pre-team-link-').length, 0, 'zero projects-pre-team-link- backups (fail-open posture writes nothing)');
   assert.equal(newBackups('projects-pre-guest-normalize-').length, 0, 'zero projects-pre-guest-normalize- backups (no guest rows)');
 
@@ -280,8 +293,7 @@ describe('restoreTeamLinks (D-50-6): pre-sweep backup provenance', { concurrency
   let srv;
   let postRestore;
 
-  const wsRow = () =>
-    withDb(srv.dbPath, db => db.prepare('select doc, revision from workspaces where id = ?').get(VIS_WS.id));
+  const wsRow = () => withDb(srv.dbPath, db => db.prepare('select doc, revision from workspaces where id = ?').get(VIS_WS.id));
   const doc = () => JSON.parse(wsRow().doc);
   const project = id => doc().data.projects.find(p => p.id === id);
   const backupsOf = prefix => fs.readdirSync(dir).filter(n => n.startsWith(prefix) && n.endsWith('.db'));
@@ -423,11 +435,8 @@ describe('normalizeGuestRoles (D-50-10): legacy guest rows normalize to viewer',
   let postNormalize;
 
   const membershipRole = () =>
-    withDb(srv.dbPath, db =>
-      db.prepare('select role from memberships where workspace_id = ? and user_id = ?').get(VIS_WS.id, 'u_guest')?.role,
-    );
-  const inviteRoles = () =>
-    withDb(srv.dbPath, db => db.prepare('select email, role from invites where workspace_id = ? order by email').all(VIS_WS.id));
+    withDb(srv.dbPath, db => db.prepare('select role from memberships where workspace_id = ? and user_id = ?').get(VIS_WS.id, 'u_guest')?.role);
+  const inviteRoles = () => withDb(srv.dbPath, db => db.prepare('select email, role from invites where workspace_id = ? order by email').all(VIS_WS.id));
   const backupsOf = prefix => fs.readdirSync(dir).filter(n => n.startsWith(prefix) && n.endsWith('.db'));
 
   before(async () => {
@@ -489,7 +498,10 @@ describe('normalizeGuestRoles (D-50-10): legacy guest rows normalize to viewer',
     assert.equal(membershipRole(), 'viewer', 'the planted memberships role guest → viewer');
     const roles = inviteRoles().map(r => r.role);
     assert.ok(roles.length >= 1, 'the planted invite row is present');
-    assert.ok(roles.every(r => r === 'viewer'), 'every planted invites role guest → viewer');
+    assert.ok(
+      roles.every(r => r === 'viewer'),
+      'every planted invites role guest → viewer',
+    );
   });
 
   test('the funnel treats the normalized member as a viewer (D-50-11: behavior, not data model)', async () => {

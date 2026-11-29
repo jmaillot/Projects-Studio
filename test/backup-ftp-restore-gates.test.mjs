@@ -36,9 +36,19 @@ const helperSlice = s => {
 test('import_new+units: the ftp read-back leg exists ONCE in resolveRestoreSource, gated on flag === 1 && config (single-source pattern)', () => {
   const s = restoreSrc();
   const slice = helperSlice(s);
-  assert.ok(slice.includes("{ dest: 'ftp', flag: ftp_uploaded === 1, config: configs.ftp }"), 'the ftp leg gate lives in the helper (flag IS the truth + D-05 config seam)');
-  assert.equal((s.match(/flag: ftp_uploaded === 1, config: configs\.ftp/g) || []).length, 1, 'the ftp gate exists exactly ONCE in the file — zero duplicated ladder logic');
-  assert.ok(s.includes('await (leg.dest === \'s3\' ? downloadToStaged : leg.dest === \'ftp\' ? fetchToStaged : fetchSmbToStaged)('), 'the leg calls fetchToStaged via the helper dispatch');
+  assert.ok(
+    slice.includes("{ dest: 'ftp', flag: ftp_uploaded === 1, config: configs.ftp }"),
+    'the ftp leg gate lives in the helper (flag IS the truth + D-05 config seam)',
+  );
+  assert.equal(
+    (s.match(/flag: ftp_uploaded === 1, config: configs\.ftp/g) || []).length,
+    1,
+    'the ftp gate exists exactly ONCE in the file — zero duplicated ladder logic',
+  );
+  assert.ok(
+    s.includes("await (leg.dest === 's3' ? downloadToStaged : leg.dest === 'ftp' ? fetchToStaged : fetchSmbToStaged)("),
+    'the leg calls fetchToStaged via the helper dispatch',
+  );
   assert.equal((s.match(/await fetchToStaged\(/g) || []).length, 0, 'no inline fetchToStaged call sites remain in the units');
 });
 
@@ -46,8 +56,8 @@ test('import_new+units: the ftp leg sits ABOVE nothing but BELOW the local-first
   const s = restoreSrc();
   const slice = helperSlice(s);
   const localCheck = slice.indexOf('fs.existsSync(localPath)');
-  const s3Gate = slice.indexOf("flag: uploaded === 1, config: configs.s3");
-  const ftpGate = slice.indexOf("flag: ftp_uploaded === 1, config: configs.ftp");
+  const s3Gate = slice.indexOf('flag: uploaded === 1, config: configs.s3');
+  const ftpGate = slice.indexOf('flag: ftp_uploaded === 1, config: configs.ftp');
   assert.ok(localCheck !== -1 && s3Gate !== -1 && ftpGate !== -1, 'all three stages present');
   assert.ok(localCheck < s3Gate && s3Gate < ftpGate, 'local → s3 → ftp ordering, pinned once in the helper');
   /* the units delegate — every caller shares the pinned ordering */
@@ -84,7 +94,7 @@ test('DR: the ftp leg rides the shared local-first + s3 ordering via delegation 
   const delegate = slice.indexOf('resolveRestoreSource(');
   const terminal = slice.indexOf('restore: archive not found at the resolved path');
   assert.ok(delegate !== -1 && terminal !== -1 && delegate < terminal, 'DR resolves through the helper before its own keyed terminal');
-  assert.ok(helperSlice(s).includes("flag: ftp_uploaded === 1, config: configs.ftp"), 'the shared ftp gate the DR twin rides is pinned once in the helper');
+  assert.ok(helperSlice(s).includes('flag: ftp_uploaded === 1, config: configs.ftp'), 'the shared ftp gate the DR twin rides is pinned once in the helper');
 });
 
 /* ---- plumbing: opts.ftpConfig from the same seam as opts.s3Config ---- */
@@ -94,7 +104,11 @@ test('server.js: both restore triggers pass ftpConfig next to s3Config, sourced 
   const first = s.indexOf('ftpConfig: FTP.enabled ? FTP.config() : null');
   assert.ok(first !== -1, 'import_new trigger passes ftpConfig');
   assert.equal(s.indexOf('ftpConfig: FTP.enabled ? FTP.config() : null', first + 1) !== -1, true, 'DR trigger passes ftpConfig too');
-  assert.equal((s.match(/ftpConfig: FTP\.enabled \? FTP\.config\(\) : null/g) || []).length, 3, 'exactly three ftpConfig plumbing sites (import_new + DR + overwrite)');
+  assert.equal(
+    (s.match(/ftpConfig: FTP\.enabled \? FTP\.config\(\) : null/g) || []).length,
+    3,
+    'exactly three ftpConfig plumbing sites (import_new + DR + overwrite)',
+  );
   const s1 = s.indexOf('s3Config: S3.enabled ? S3.config() : null');
   assert.ok(s.indexOf('ftpConfig', s1) !== -1, 'ftpConfig rides the same call site as s3Config');
 });
@@ -106,7 +120,11 @@ test('server.js: both restore-trigger selects carry ftp_uploaded', () => {
      an ftp-located row had no restore path at all). The overwrite-restore
      fix joined a 4th select (owner report: overwrite of a local-deleted
      run answered restoreArchiveMissing). */
-  assert.equal((s.match(/select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded(, smb_uploaded)? from backup_runs where id = \?/g) || []).length, 4, 'import_new + DR + download + overwrite selects read ftp_uploaded (verify carries a lighter select — same flags minus scope/status)');
+  assert.equal(
+    (s.match(/select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded(, smb_uploaded)? from backup_runs where id = \?/g) || []).length,
+    4,
+    'import_new + DR + download + overwrite selects read ftp_uploaded (verify carries a lighter select — same flags minus scope/status)',
+  );
 });
 
 test('server.js: backupRun carries ftp_uploaded into both units', () => {
@@ -119,13 +137,17 @@ test('zero badge code: destLocation still reads ftp_uploaded via the 96-02 order
   const i = s.indexOf("if (r.ftp_uploaded === 1) return 'ftp'");
   assert.ok(i !== -1, 'the ordered scan arm is the badge source');
   const r = restoreSrc();
-  assert.equal((r.match(/ftp_uploaded/g) || []).length, 4, 'restore.js mentions ftp_uploaded only in the helper (row normalization + leg gate) + clearMirrorFlag column map (Plan 103-02: the three inline gates collapsed into ONE helper leg — count 6 → 4)');
+  assert.equal(
+    (r.match(/ftp_uploaded/g) || []).length,
+    4,
+    'restore.js mentions ftp_uploaded only in the helper (row normalization + leg gate) + clearMirrorFlag column map (Plan 103-02: the three inline gates collapsed into ONE helper leg — count 6 → 4)',
+  );
 });
 
 test('the 97 client fetchToStaged enforces sha256 (T-98-06 — no unverified bytes reach restore)', () => {
   const s = ftpClientSrc();
   const i = s.indexOf('export async function fetchToStaged(');
   const slice = s.slice(i, i + 2000);
-  assert.ok(slice.includes("sha256 !== expectedSha256"), 'mismatch refuses');
+  assert.ok(slice.includes('sha256 !== expectedSha256'), 'mismatch refuses');
   assert.ok(slice.includes('ftpSha256Mismatch'), 'keyed error code');
 });

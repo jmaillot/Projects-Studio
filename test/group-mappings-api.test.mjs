@@ -37,29 +37,18 @@ const acmeId = srv => withDb(srv.dbPath, db => db.prepare('select id, name, slug
 /* governance-rename fixtures, extended with createdAt for ordering pins */
 const insertMapping = (srv, { guid, wsId, kind = 'workspace', label = null, role = 'member', createdAt = Date.now() }) =>
   withDb(srv.dbPath, db =>
-    db.prepare('insert into group_mappings (id, group_guid, workspace_id, role, kind, label, created_at, updated_at) values (?,?,?,?,?,?,?,?)').run(
-      'gm-' + guid.slice(0, 8),
-      guid,
-      wsId,
-      role,
-      kind,
-      label,
-      createdAt,
-      createdAt,
-    ));
+    db
+      .prepare('insert into group_mappings (id, group_guid, workspace_id, role, kind, label, created_at, updated_at) values (?,?,?,?,?,?,?,?)')
+      .run('gm-' + guid.slice(0, 8), guid, wsId, role, kind, label, createdAt, createdAt),
+  );
 const insertTrail = (srv, { action, wsId = null, createdAt = Date.now() }) =>
   withDb(srv.dbPath, db =>
-    db.prepare('insert into audit_log (id, action, session_count, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?)').run(
-      'al-' + Math.random().toString(36).slice(2, 10),
-      action,
-      0,
-      wsId,
-      'sys',
-      'sys@test.local',
-      'sys',
-      'sys@test.local',
-      createdAt,
-    ));
+    db
+      .prepare(
+        'insert into audit_log (id, action, session_count, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?)',
+      )
+      .run('al-' + Math.random().toString(36).slice(2, 10), action, 0, wsId, 'sys', 'sys@test.local', 'sys', 'sys@test.local', createdAt),
+  );
 const seedMembership = (srv, { wsId, email, provenance }) =>
   withDb(srv.dbPath, db => {
     const u = db.prepare('select id from users where email = ?').get(email);
@@ -242,7 +231,11 @@ test('unknown mapping id DELETE → uniform generic 404 notFound for the operato
     assert.equal(empty.data.code, 'notFound');
     insertMapping(server, { guid: GUID_OK.toLowerCase(), wsId: acmeId(server).id });
     const populated = await operator.del('/api/governance/group-mappings/gm-different-id');
-    assert.deepEqual({ status: populated.status, code: populated.data.code }, { status: empty.status, code: empty.data.code }, 'identical refusal with and without rows — no oracle');
+    assert.deepEqual(
+      { status: populated.status, code: populated.data.code },
+      { status: empty.status, code: empty.data.code },
+      'identical refusal with and without rows — no oracle',
+    );
   } finally {
     await server.stop();
   }
@@ -314,9 +307,21 @@ test('dead-mappings trail returns ONLY encoded guard rows — group_mapping_save
 /* ---------- T7: the dialect-parity duplicate classifier (D-14, MAP-03) ---------- */
 
 test('isUniqueViolation: true for SQLite and pg unique-violation shapes, false for anything else', () => {
-  assert.equal(isUniqueViolation(new Error('UNIQUE constraint failed: group_mappings.group_guid, group_mappings.workspace_id')), true, 'SQLite shape (node:sqlite, proven db-adapter.test.mjs:327)');
-  assert.equal(isUniqueViolation(Object.assign(new Error('duplicate key value violates unique constraint "group_mappings_pair"'), { code: '23505' })), true, 'pg unique_violation by code');
-  assert.equal(isUniqueViolation(new Error('duplicate key value violates unique constraint "group_mappings_pair"')), true, 'pg message shape matched even without err.code (A1 widening)');
+  assert.equal(
+    isUniqueViolation(new Error('UNIQUE constraint failed: group_mappings.group_guid, group_mappings.workspace_id')),
+    true,
+    'SQLite shape (node:sqlite, proven db-adapter.test.mjs:327)',
+  );
+  assert.equal(
+    isUniqueViolation(Object.assign(new Error('duplicate key value violates unique constraint "group_mappings_pair"'), { code: '23505' })),
+    true,
+    'pg unique_violation by code',
+  );
+  assert.equal(
+    isUniqueViolation(new Error('duplicate key value violates unique constraint "group_mappings_pair"')),
+    true,
+    'pg message shape matched even without err.code (A1 widening)',
+  );
   assert.equal(isUniqueViolation(null), false, 'null error is not a duplicate');
   assert.equal(isUniqueViolation(new Error('CHECK constraint failed: role')), false, 'CHECK violations are NOT duplicates — must rethrow');
   assert.equal(isUniqueViolation(new Error('no such table: group_mappings')), false);
@@ -330,15 +335,19 @@ test('dead-mappings route: a mapping whose team vanished from the doc is an orph
   try {
     const ws = acmeId(server);
     withDb(server.dbPath, db =>
-      db.prepare('insert into group_mappings (id, group_guid, workspace_id, role, kind, team_id, created_at, updated_at) values (?,?,?,?,?,?,?,?)').run(
-        'gm-teamdead', GUID_OK.toLowerCase(), ws.id, 'member', 'workspace', 'team-gone', Date.now(), Date.now(),
-      ));
+      db
+        .prepare('insert into group_mappings (id, group_guid, workspace_id, role, kind, team_id, created_at, updated_at) values (?,?,?,?,?,?,?,?)')
+        .run('gm-teamdead', GUID_OK.toLowerCase(), ws.id, 'member', 'workspace', 'team-gone', Date.now(), Date.now()),
+    );
     insertMapping(server, { guid: GUID_B, wsId: 'missing-workspace-id' }); // the pre-existing workspace-deleted class
     const operator = (await login(server.base, ADMIN.email, ADMIN.password)).client;
     const res = await operator.get('/api/auth/operator/dead-mappings');
     assert.equal(res.status, 200);
     const byGuid = Object.fromEntries(res.data.orphans.map(o => [o.group_guid, o]));
-    assert.deepEqual({ deadReason: byGuid[GUID_OK.toLowerCase()].deadReason, teamId: byGuid[GUID_OK.toLowerCase()].team_id }, { deadReason: 'team-deleted', teamId: 'team-gone' });
+    assert.deepEqual(
+      { deadReason: byGuid[GUID_OK.toLowerCase()].deadReason, teamId: byGuid[GUID_OK.toLowerCase()].team_id },
+      { deadReason: 'team-deleted', teamId: 'team-gone' },
+    );
     assert.equal(byGuid[GUID_B].deadReason, 'workspace-deleted', 'the pre-existing workspace class still renders');
   } finally {
     await server.stop();
@@ -352,10 +361,8 @@ test('dead-mappings route: a mapping whose team vanished from the doc is an orph
    same-tx group_mapping_updated audit row (AUD-01).
    ===================================================================== */
 
-const patchRow = (srv, id) =>
-  withDb(srv.dbPath, db => db.prepare('select * from group_mappings where id = ?').get(id));
-const updatedAudits = srv =>
-  withDb(srv.dbPath, db => db.prepare("select * from audit_log where action = 'group_mapping_updated'").all());
+const patchRow = (srv, id) => withDb(srv.dbPath, db => db.prepare('select * from group_mappings where id = ?').get(id));
+const updatedAudits = srv => withDb(srv.dbPath, db => db.prepare("select * from audit_log where action = 'group_mapping_updated'").all());
 
 test('PATCH happy path: role + label partially updated, EXACTLY one group_mapping_updated audit row, memberships/team_members byte-identical', async () => {
   const server = await startServer({});
@@ -374,7 +381,15 @@ test('PATCH happy path: role + label partially updated, EXACTLY one group_mappin
 
     const res = await operator.patch('/api/governance/group-mappings/gm-a1b2c3d4', { role: 'member', label: 'New Label' });
     assert.equal(res.status, 200, `PATCH must succeed: ${JSON.stringify(res.data)}`);
-    assert.deepEqual(res.data.mapping, { id: 'gm-a1b2c3d4', groupGuid: GUID_OK.toLowerCase(), workspaceId: ws.id, role: 'member', kind: 'workspace', teamId: null, label: 'New Label' });
+    assert.deepEqual(res.data.mapping, {
+      id: 'gm-a1b2c3d4',
+      groupGuid: GUID_OK.toLowerCase(),
+      workspaceId: ws.id,
+      role: 'member',
+      kind: 'workspace',
+      teamId: null,
+      label: 'New Label',
+    });
 
     const row = patchRow(server, 'gm-a1b2c3d4');
     assert.equal(row.role, 'member');
@@ -449,7 +464,11 @@ test('PATCH unknown id → uniform generic 404 notFound (D-01)', async () => {
     assert.equal(empty.data.code, 'notFound');
     insertMapping(server, { guid: GUID_OK.toLowerCase(), wsId: acmeId(server).id });
     const populated = await operator.patch('/api/governance/group-mappings/gm-different-id', { role: 'member' });
-    assert.deepEqual({ status: populated.status, code: populated.data.code }, { status: empty.status, code: empty.data.code }, 'identical refusal with and without rows — no oracle');
+    assert.deepEqual(
+      { status: populated.status, code: populated.data.code },
+      { status: empty.status, code: empty.data.code },
+      'identical refusal with and without rows — no oracle',
+    );
   } finally {
     await server.stop();
   }
@@ -529,9 +548,10 @@ test('PATCH retarget onto a workspace already holding the same group → 400 gro
     insertMapping(server, { guid: GUID_B, wsId: ws.id }); // noise, different guid
     // the COLLIDING row: same guid, target workspace — inserted before the PATCH
     withDb(server.dbPath, db =>
-      db.prepare('insert into group_mappings (id, group_guid, workspace_id, role, kind, created_at, updated_at) values (?,?,?,?,?,?,?)').run(
-        'gm-collide', GUID_OK.toLowerCase(), ws2, 'member', 'workspace', Date.now(), Date.now(),
-      ));
+      db
+        .prepare('insert into group_mappings (id, group_guid, workspace_id, role, kind, created_at, updated_at) values (?,?,?,?,?,?,?)')
+        .run('gm-collide', GUID_OK.toLowerCase(), ws2, 'member', 'workspace', Date.now(), Date.now()),
+    );
     const res = await operator.patch('/api/governance/group-mappings/gm-a1b2c3d4', { workspaceId: ws2 });
     assert.equal(res.status, 400);
     assert.equal(res.data.code, 'groupMappingDuplicate', 'the (guid, workspace) pair pre-check refuses before any write');
@@ -662,11 +682,20 @@ test('POST teamId: valid team lands; unknown team → groupMappingTeamUnknown; t
     const ws2 = (await joined.client.post('/api/workspaces', { name: 'Arch Co 2' })).data.workspace.id;
     setDocTeams(server, ws2, [{ id: 'team-arch', name: 'Arch' }]);
     withDb(server.dbPath, db => db.prepare('update workspaces set archived = 1 where id = ?').run(ws2));
-    const archived = await operator.post('/api/governance/group-mappings', { groupGuid: '33333333-3333-3333-3333-333333333333', workspaceId: ws2, role: 'member', teamId: 'team-arch' });
+    const archived = await operator.post('/api/governance/group-mappings', {
+      groupGuid: '33333333-3333-3333-3333-333333333333',
+      workspaceId: ws2,
+      role: 'member',
+      teamId: 'team-arch',
+    });
     assert.equal(archived.status, 400);
     assert.equal(archived.data.code, 'groupMappingTeamUnknown', 'a team on an archived (non-live) workspace refuses live-only');
 
-    const plain = await operator.post('/api/governance/group-mappings', { groupGuid: '44444444-4444-4444-4444-444444444444', workspaceId: ws.id, role: 'member' });
+    const plain = await operator.post('/api/governance/group-mappings', {
+      groupGuid: '44444444-4444-4444-4444-444444444444',
+      workspaceId: ws.id,
+      role: 'member',
+    });
     assert.equal(plain.status, 200, 'no team slot = exactly v3.6 behavior');
     assert.equal(plain.data.mapping.teamId, null);
     assert.equal(patchRow(server, plain.data.mapping.id).team_id, null);
@@ -686,22 +715,32 @@ test('GET payload carries teamId/teamName/teamMissing: live-team row resolves th
     const t = Date.now();
     const ins = (id, guid, teamId) =>
       withDb(server.dbPath, db =>
-        db.prepare('insert into group_mappings (id, group_guid, workspace_id, role, kind, team_id, created_at, updated_at) values (?,?,?,?,?,?,?,?)').run(
-          id, guid, ws.id, 'member', 'workspace', teamId, t, t,
-        ));
-    ins('gm-live-team', GUID_OK.toLowerCase(), 'team-alpha');   // live team → resolved name
-    ins('gm-dead-team', GUID_B, 'team-ghost');                  // team left the doc → teamMissing
+        db
+          .prepare('insert into group_mappings (id, group_guid, workspace_id, role, kind, team_id, created_at, updated_at) values (?,?,?,?,?,?,?,?)')
+          .run(id, guid, ws.id, 'member', 'workspace', teamId, t, t),
+      );
+    ins('gm-live-team', GUID_OK.toLowerCase(), 'team-alpha'); // live team → resolved name
+    ins('gm-dead-team', GUID_B, 'team-ghost'); // team left the doc → teamMissing
     ins('gm-no-team', '44444444-4444-4444-4444-444444444444', null); // unset → null/false
 
     const res = await operator.get('/api/governance/group-mappings');
     assert.equal(res.status, 200);
     const byId = Object.fromEntries(res.data.mappings.map(r => [r.id, r]));
-    assert.deepEqual({ teamId: byId['gm-live-team'].teamId, teamName: byId['gm-live-team'].teamName, teamMissing: byId['gm-live-team'].teamMissing },
-      { teamId: 'team-alpha', teamName: 'Alpha Team', teamMissing: false }, 'live team resolves its server-side name');
-    assert.deepEqual({ teamId: byId['gm-dead-team'].teamId, teamName: byId['gm-dead-team'].teamName, teamMissing: byId['gm-dead-team'].teamMissing },
-      { teamId: 'team-ghost', teamName: null, teamMissing: true }, 'a doc-deleted team flags teamMissing with a null name');
-    assert.deepEqual({ teamId: byId['gm-no-team'].teamId, teamName: byId['gm-no-team'].teamName, teamMissing: byId['gm-no-team'].teamMissing },
-      { teamId: null, teamName: null, teamMissing: false }, 'unset team is null across the board');
+    assert.deepEqual(
+      { teamId: byId['gm-live-team'].teamId, teamName: byId['gm-live-team'].teamName, teamMissing: byId['gm-live-team'].teamMissing },
+      { teamId: 'team-alpha', teamName: 'Alpha Team', teamMissing: false },
+      'live team resolves its server-side name',
+    );
+    assert.deepEqual(
+      { teamId: byId['gm-dead-team'].teamId, teamName: byId['gm-dead-team'].teamName, teamMissing: byId['gm-dead-team'].teamMissing },
+      { teamId: 'team-ghost', teamName: null, teamMissing: true },
+      'a doc-deleted team flags teamMissing with a null name',
+    );
+    assert.deepEqual(
+      { teamId: byId['gm-no-team'].teamId, teamName: byId['gm-no-team'].teamName, teamMissing: byId['gm-no-team'].teamMissing },
+      { teamId: null, teamName: null, teamMissing: false },
+      'unset team is null across the board',
+    );
   } finally {
     await server.stop();
   }
@@ -714,13 +753,23 @@ test('GET /api/auth/operator/workspaces carries teams per workspace from the doc
   try {
     const operator = (await login(server.base, ADMIN.email, ADMIN.password)).client;
     const ws = acmeId(server);
-    setDocTeams(server, ws.id, [{ id: 'team-alpha', name: 'Alpha Team' }, { id: 'team-beta', name: null }]);
+    setDocTeams(server, ws.id, [
+      { id: 'team-alpha', name: 'Alpha Team' },
+      { id: 'team-beta', name: null },
+    ]);
 
     const res = await operator.get('/api/auth/operator/workspaces');
     assert.equal(res.status, 200);
     const row = res.data.workspaces.find(w => w.id === ws.id);
     assert.ok(row, 'the workspace row is missing');
-    assert.deepEqual(row.teams, [{ id: 'team-alpha', name: 'Alpha Team' }, { id: 'team-beta', name: null }], 'the doc.teams do not ride the payload as {id,name} pairs');
+    assert.deepEqual(
+      row.teams,
+      [
+        { id: 'team-alpha', name: 'Alpha Team' },
+        { id: 'team-beta', name: null },
+      ],
+      'the doc.teams do not ride the payload as {id,name} pairs',
+    );
     /* a workspace with NO doc teams carries an empty array (never undefined) */
     const joined = await signup(server.base, { name: 'Teams Feed 2', email: 'teamsfeed2@test.local' });
     await joined.client.post('/api/workspaces', { name: 'Teams Feed Co' });
@@ -752,12 +801,19 @@ test('dead-mappings GET returns {orphans, trail, usage}: usage rows camelCase wi
     const usage = res.data.usage;
     assert.ok(Array.isArray(usage), 'the usage slice is missing');
     assert.equal(usage.length, 3, 'group_mapping_saved must NOT match the escaped LIKE');
-    assert.equal(usage[0].action, 'group_membership_skipped:group:d16b5a5b-1234-4abc-9d2e-abcdef012345:guard-refused', 'usage is newest-first raw (no server transform, D-08)');
+    assert.equal(
+      usage[0].action,
+      'group_membership_skipped:group:d16b5a5b-1234-4abc-9d2e-abcdef012345:guard-refused',
+      'usage is newest-first raw (no server transform, D-08)',
+    );
     for (const u of usage) {
       assert.ok('workspaceId' in u && 'targetName' in u && 'createdAt' in u, `the usage row is not camelCased: ${JSON.stringify(u)}`);
     }
     assert.equal(usage[0].targetName, 'sys', 'targetName populated from the audit row');
-    assert.ok(usage.some(u => u.action.startsWith('group_team_granted:')), 'the 106-01 team verb must ride the usage slice');
+    assert.ok(
+      usage.some(u => u.action.startsWith('group_team_granted:')),
+      'the 106-01 team verb must ride the usage slice',
+    );
     /* the trail SELECT carries the Who columns too (the dead-trail extension) */
     // the trail shape is untouched; usage is the new consumer
   } finally {

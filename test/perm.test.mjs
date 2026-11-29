@@ -31,10 +31,7 @@ let server;
 let admin; // m_admin's client (admin role, lead of p_teamshare)
 let member; // m_team's client (plain member, engA team_members row)
 
-const storedDoc = () =>
-  JSON.parse(
-    withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(VIS_WS.id)).doc,
-  );
+const storedDoc = () => JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(VIS_WS.id)).doc);
 const project = id => storedDoc().data.projects.find(p => p.id === id);
 const task = id => storedDoc().data.tasks.find(t => t.id === id);
 
@@ -136,8 +133,7 @@ test('row 5: normalizeProjects sweeps a dangling team key and a non-PERMS team v
   p.perms['team:ghost'] = 'Can edit'; // ghost ∉ p.teams
   p.perms['team:engA'] = 'Owner only'; // not a PERMS value
   p.perms['m_plain'] = 'Can view'; // non-team key keeps member semantics
-  withDb(server.dbPath, db =>
-    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), VIS_WS.id));
+  withDb(server.dbPath, db => db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), VIS_WS.id));
   // normalizeProjects mutates the merged doc on the PUT path — a doc read only
   // normalizes the served COPY, so persist the sweep through a doc PUT.
   const put = await docPutAs(admin, () => {});
@@ -296,7 +292,11 @@ test('row 14: the membership edit surface can never drive a guest to zero projec
   const after = storedDoc();
   const id = guestProfile.id;
   const stillScoped = after.data.projects.filter(p => Array.isArray(p.members) && p.members.includes(id));
-  assert.deepEqual(stillScoped.map(p => p.id), ['p_membershare'], 'no clamp, no downgrade — the scope is untouched');
+  assert.deepEqual(
+    stillScoped.map(p => p.id),
+    ['p_membershare'],
+    'no clamp, no downgrade — the scope is untouched',
+  );
 });
 
 /* -------------------- rows 16-18 (CR-01 regression, 2026-11-09) --------------------
@@ -361,4 +361,3 @@ test('row 15 (T-53-06 MCP ceiling): the MCP server exposes exactly three tools a
   );
   assert.ok(!names.some(n => /invite/.test(n)), 'no MCP tool name mentions invites — no MCP path can mint one');
 });
-

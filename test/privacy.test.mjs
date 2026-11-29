@@ -507,7 +507,12 @@ const privInit = async () => {
   await privRpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'privacy-404', version: '0.0.0' } });
   await fetch(`${server.base}/mcp`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${privKey}`, 'mcp-session-id': privSession },
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${privKey}`,
+      'mcp-session-id': privSession,
+    },
     body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
   });
 };
@@ -536,7 +541,12 @@ test('404 body-equality: file serve answers a byte-identical body for hidden and
 });
 
 test('404 body-equality: get_task answers the same error shape for hidden-project and nonexistent ids', async () => {
-  const keyRes = await bob.post('/api/keys', { label: 'privacy-404', scope: 'read', workspaceId: (await bob.get('/api/workspaces')).data.workspaces[0].id, days: 90 });
+  const keyRes = await bob.post('/api/keys', {
+    label: 'privacy-404',
+    scope: 'read',
+    workspaceId: (await bob.get('/api/workspaces')).data.workspaces[0].id,
+    days: 90,
+  });
   assert.equal(keyRes.status, 201, 'Bob creates a read key');
   privKey = keyRes.data.key;
   await privInit();
@@ -574,15 +584,11 @@ test('NEW MODEL: team-derived access to a private project answers 404', async ()
      its lead, so the still-private p_ownerblind is the honest probe.) */
   const wsId = withDb(server.dbPath, db => db.prepare('select id from workspaces where slug = ?').get('acme').id);
   withDb(server.dbPath, db =>
-    db
-      .prepare('insert or ignore into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)')
-      .run(wsId, 'product', bobId, bobUserId),
+    db.prepare('insert or ignore into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)').run(wsId, 'product', bobId, bobUserId),
   );
   const view = (await bob.get('/api/workspaces/acme')).data;
   assert.equal(proj(view.doc, 'p_ownerblind'), undefined, 'team-derived access no longer opens the project');
-  withDb(server.dbPath, db =>
-    db.prepare('delete from team_members where workspace_id = ? and user_id = ?').run(wsId, bobUserId),
-  );
+  withDb(server.dbPath, db => db.prepare('delete from team_members where workspace_id = ? and user_id = ?').run(wsId, bobUserId));
 });
 
 test('NEW MODEL: public projects are independent of any membership column (the collapse gain)', async () => {

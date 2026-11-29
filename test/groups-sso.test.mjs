@@ -73,7 +73,14 @@ function seedMapping(db, { guid, workspaceId, role = 'member', kind = 'workspace
    team whitelist — D-02). */
 function seedWorkspaceWithTeams(db, { id, slug, name, teams }) {
   const t = Date.now();
-  db.prepare('insert into workspaces (id, slug, name, doc, created_at, updated_at) values (?,?,?,?,?,?)').run(id, slug, name, JSON.stringify({ data: { teams } }), t, t);
+  db.prepare('insert into workspaces (id, slug, name, doc, created_at, updated_at) values (?,?,?,?,?,?)').run(
+    id,
+    slug,
+    name,
+    JSON.stringify({ data: { teams } }),
+    t,
+    t,
+  );
 }
 
 /* Seed one pending invite through the real API — a harness-owner login creates
@@ -120,20 +127,32 @@ test('group-mapped user with a pending invite ALSO auto-accepts — provenance s
       const ws = db.prepare('select * from workspaces where slug = ?').get(slug);
       seedMapping(db, { guid: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', workspaceId: ws.id, role: 'member' });
     });
-    const { callback } = await runFlow(server, {
-      sub: 'sub-pinc',
-      email: 'pinc-user@example.com',
-      email_verified: true,
-      groups: ['aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'],
-    }, 'code-pinc');
+    const { callback } = await runFlow(
+      server,
+      {
+        sub: 'sub-pinc',
+        email: 'pinc-user@example.com',
+        email_verified: true,
+        groups: ['aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'],
+      },
+      'code-pinc',
+    );
     assert.equal(callback.location, '/', 'the mapped + invited login lands on /');
     withDb(server.dbPath, db => {
       const user = db.prepare('select * from users where email = ?').get('pinc-user@example.com');
       const rows = db.prepare('select * from memberships where user_id = ?').all(user.id);
       assert.equal(rows.length, 1, 'grant + invite reconcile onto ONE row');
       assert.equal(rows[0].role, 'member');
-      assert.equal(rows[0].provenance, 'group:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', 'creation origin survives the invite reconcile (D-81-7 — no clobber to invite)');
-      assert.equal(db.prepare('select count(*) as n from invites where used_at is not null and email = ?').get('pinc-user@example.com').n, 1, 'the invite was reconciled');
+      assert.equal(
+        rows[0].provenance,
+        'group:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+        'creation origin survives the invite reconcile (D-81-7 — no clobber to invite)',
+      );
+      assert.equal(
+        db.prepare('select count(*) as n from invites where used_at is not null and email = ?').get('pinc-user@example.com').n,
+        1,
+        'the invite was reconciled',
+      );
     });
   } finally {
     await server.stop();
@@ -144,7 +163,10 @@ test('empty/absent groups claim and zero mappings write nothing — login procee
   for (const [name, claims] of [
     ['no groups key', { sub: 'sub-empty-1', email: 'empty1@example.com', email_verified: true }],
     ['empty groups array', { sub: 'sub-empty-2', email: 'empty2@example.com', email_verified: true, groups: [] }],
-    ['groups claim, zero mappings', { sub: 'sub-empty-3', email: 'empty3@example.com', email_verified: true, groups: ['11111111-2222-3333-4444-555555555555'] }],
+    [
+      'groups claim, zero mappings',
+      { sub: 'sub-empty-3', email: 'empty3@example.com', email_verified: true, groups: ['11111111-2222-3333-4444-555555555555'] },
+    ],
   ]) {
     const server = await startServer({ env: oidcEnv() });
     try {
@@ -182,7 +204,11 @@ test('operator-mapped login grants is_instance_admin atomically with an audit ro
       assert.equal(audits[0].actor_id, user.id, 'actor = the granted user (self-grant)');
       assert.equal(audits[0].target_id, user.id, 'target = the granted user');
       assert.ok(audits[0].ip, 'ip captured from the request');
-      assert.equal(db.prepare('select count(*) as n from memberships where user_id = ?').get(user.id).n, 0, 'operator-kind mapping grants no workspace membership');
+      assert.equal(
+        db.prepare('select count(*) as n from memberships where user_id = ?').get(user.id).n,
+        0,
+        'operator-kind mapping grants no workspace membership',
+      );
     });
     // Login 2 — already-operator: no write, no audit (D-81-5).
     const second = await runFlow(server, claims, 'code-op-2');
@@ -224,7 +250,7 @@ test('already-operator with operator mapping logs in with zero writes (D-81-5 bi
     assert.equal(second.callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('preop@example.com').id;
-      assert.equal(db.prepare("select count(*) as n from audit_log where actor_id = ?").get(uid).n, 1, 'already-operator login wrote nothing (changes-only)');
+      assert.equal(db.prepare('select count(*) as n from audit_log where actor_id = ?').get(uid).n, 1, 'already-operator login wrote nothing (changes-only)');
     });
   } finally {
     await server.stop();
@@ -240,7 +266,11 @@ test('overage claim logs the fixed message and writes nothing (D-81-10)', async 
       seedWorkspace(db, { id: 'ws-over', slug: 'overws', name: 'Over WS' });
       seedMapping(db, { guid: '91111111-2222-3333-4444-555555555555', workspaceId: 'ws-over', role: 'member' });
     });
-    const { callback } = await runFlow(server, { sub: 'sub-overage', email: 'overage@example.com', email_verified: true, _claim_names: { groups: 'src1' } }, 'code-overage');
+    const { callback } = await runFlow(
+      server,
+      { sub: 'sub-overage', email: 'overage@example.com', email_verified: true, _claim_names: { groups: 'src1' } },
+      'code-overage',
+    );
     assert.equal(callback.location, '/', 'overage login proceeds as unmapped');
     const out = server.output();
     assert.ok(out.includes('sso groups claim overage — treating as unmapped'), 'the fixed overage line is present');
@@ -248,7 +278,11 @@ test('overage claim logs the fixed message and writes nothing (D-81-10)', async 
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('overage@example.com').id;
       assert.equal(db.prepare('select count(*) as n from memberships where user_id = ?').get(uid).n, 0, 'zero grant writes');
-      assert.equal(db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n, 0, 'zero delta audit rows (D-82-11 migration of the sso_group% verb pin)');
+      assert.equal(
+        db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n,
+        0,
+        'zero delta audit rows (D-82-11 migration of the sso_group% verb pin)',
+      );
     });
   } finally {
     await server.stop();
@@ -269,12 +303,16 @@ test('archived or missing workspace skips that grant with logWarn — other gran
       seedMapping(db, { guid: 'c1111111-2222-3333-4444-555555555555', workspaceId: 'ws-never-existed', role: 'member' });
       db.prepare('update workspaces set archived = 1 where id = ?').run('ws-dead');
     });
-    const { callback } = await runFlow(server, {
-      sub: 'sub-deadws',
-      email: 'deadws@example.com',
-      email_verified: true,
-      groups: ['a1111111-2222-3333-4444-555555555555', 'b1111111-2222-3333-4444-555555555555', 'c1111111-2222-3333-4444-555555555555'],
-    }, 'code-deadws');
+    const { callback } = await runFlow(
+      server,
+      {
+        sub: 'sub-deadws',
+        email: 'deadws@example.com',
+        email_verified: true,
+        groups: ['a1111111-2222-3333-4444-555555555555', 'b1111111-2222-3333-4444-555555555555', 'c1111111-2222-3333-4444-555555555555'],
+      },
+      'code-deadws',
+    );
     assert.equal(callback.location, '/', 'dead targets never fail the login');
     const out = server.output();
     assert.ok(out.includes('sso group grant skipped — workspace missing or archived'), 'fixed self-describing skip line present');
@@ -288,11 +326,14 @@ test('archived or missing workspace skips that grant with logWarn — other gran
          to security_log): the grant is now an encoded audit row and each skip
          carries its own skip row (archived-workspace / dead-workspace). */
       const audits = db.prepare('select * from audit_log where actor_id = ? order by action').all(uid);
-      assert.deepEqual(audits.map(a => a.action), [
-        'group_granted:group:b1111111-2222-3333-4444-555555555555',
-        'group_membership_skipped:group:a1111111-2222-3333-4444-555555555555:archived-workspace',
-        'group_membership_skipped:group:c1111111-2222-3333-4444-555555555555:dead-workspace',
-      ]);
+      assert.deepEqual(
+        audits.map(a => a.action),
+        [
+          'group_granted:group:b1111111-2222-3333-4444-555555555555',
+          'group_membership_skipped:group:a1111111-2222-3333-4444-555555555555:archived-workspace',
+          'group_membership_skipped:group:c1111111-2222-3333-4444-555555555555:dead-workspace',
+        ],
+      );
     });
   } finally {
     await server.stop();
@@ -309,18 +350,26 @@ test('DP-4 pin: mapped group + domain-refused email → generic error redirect, 
       seedWorkspace(db, { id: 'ws-dp4', slug: 'dp4ws', name: 'DP4 WS' });
       seedMapping(db, { guid: 'd1111111-2222-3333-4444-555555555555', workspaceId: 'ws-dp4', role: 'member' });
     });
-    const { callback } = await runFlow(server, {
-      sub: 'sub-dp4',
-      email: 'refused@blocked.org',
-      email_verified: true,
-      groups: ['d1111111-2222-3333-4444-555555555555'],
-    }, 'code-dp4');
+    const { callback } = await runFlow(
+      server,
+      {
+        sub: 'sub-dp4',
+        email: 'refused@blocked.org',
+        email_verified: true,
+        groups: ['d1111111-2222-3333-4444-555555555555'],
+      },
+      'code-dp4',
+    );
     assert.equal(callback.location, '/login?sso=error', 'the ONE generic refusal surface — no new params');
     assert.ok(!sessionCookieOf(callback.cookies), 'no session minted');
     withDb(server.dbPath, db => {
       assert.equal(db.prepare('select count(*) as n from users where email = ?').get('refused@blocked.org').n, 0, 'no users row');
       assert.equal(db.prepare('select count(*) as n from oidc_identities where subject = ?').get('sub-dp4').n, 0, 'no identity row');
-      assert.equal(db.prepare('select count(*) as n from memberships m join users u on u.id = m.user_id where u.email = ?').get('refused@blocked.org').n, 0, 'no membership row — the door precedes the grant block');
+      assert.equal(
+        db.prepare('select count(*) as n from memberships m join users u on u.id = m.user_id where u.email = ?').get('refused@blocked.org').n,
+        0,
+        'no membership row — the door precedes the grant block',
+      );
     });
   } finally {
     await server.stop();
@@ -333,13 +382,21 @@ test('DP-4 pin: mapped group + domain-refused email → generic error redirect, 
 test('regression pin: mapped-shape claim with no matching mapping is byte-identical (criterion 5)', async () => {
   const server = await startServer({ env: oidcEnv() });
   try {
-    const { callback } = await runFlow(server, { sub: 'sub-reg', email: 'regression@example.com', email_verified: true, groups: ['e1111111-2222-3333-4444-555555555555'] }, 'code-reg');
+    const { callback } = await runFlow(
+      server,
+      { sub: 'sub-reg', email: 'regression@example.com', email_verified: true, groups: ['e1111111-2222-3333-4444-555555555555'] },
+      'code-reg',
+    );
     assert.equal(callback.location, '/', 'same redirect as pre-milestone');
     assert.ok(sessionCookieOf(callback.cookies), 'session minted as usual');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('regression@example.com').id;
       assert.equal(db.prepare("select count(*) as n from security_log where user_id = ? and verb = 'sso_login'").get(uid).n, 1, 'sso_login fires as today');
-      assert.equal(db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n, 0, 'zero group delta rows (D-82-11 migration of the sso_group% verb pin)');
+      assert.equal(
+        db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n,
+        0,
+        'zero group delta rows (D-82-11 migration of the sso_group% verb pin)',
+      );
       assert.equal(db.prepare('select count(*) as n from memberships where user_id = ?').get(uid).n, 0);
     });
   } finally {
@@ -397,14 +454,22 @@ test('grant-path throw lands on /login?sso=error with no session and no partial 
 test('byte-identical gate: no group rows + no pending grants → zero writes, zero delta rows beyond sso_login (D-82-10)', async () => {
   const server = await startServer({ env: oidcEnv() });
   try {
-    const { callback } = await runFlow(server, { sub: 'sub-byte-id', email: 'byteid@example.com', email_verified: true, groups: ['33111111-2222-3333-4444-555555555555'] }, 'code-byteid');
+    const { callback } = await runFlow(
+      server,
+      { sub: 'sub-byte-id', email: 'byteid@example.com', email_verified: true, groups: ['33111111-2222-3333-4444-555555555555'] },
+      'code-byteid',
+    );
     assert.equal(callback.location, '/', 'the mapped-shape login lands on /');
     assert.ok(sessionCookieOf(callback.cookies), 'a session is minted as usual');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('byteid@example.com').id;
       assert.equal(db.prepare('select count(*) as n from memberships where user_id = ?').get(uid).n, 0, 'ZERO membership writes');
       assert.equal(db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n, 0, 'ZERO group_% delta rows');
-      assert.equal(db.prepare("select count(*) as n from security_log where user_id = ? and verb != 'sso_login'").get(uid).n, 0, 'ZERO security_log rows beyond sso_login');
+      assert.equal(
+        db.prepare("select count(*) as n from security_log where user_id = ? and verb != 'sso_login'").get(uid).n,
+        0,
+        'ZERO security_log rows beyond sso_login',
+      );
       assert.equal(db.prepare("select count(*) as n from security_log where user_id = ? and verb = 'sso_login'").get(uid).n, 1, 'sso_login fires exactly once');
     });
   } finally {
@@ -433,8 +498,15 @@ test('no-op re-login pin: group row exactly matching the mapped role writes noth
       assert.equal(rows.length, 1);
       assert.equal(rows[0].role, 'admin');
       assert.equal(rows[0].provenance, 'group:34111111-2222-3333-4444-555555555555');
-      const audits = db.prepare("select action from audit_log where actor_id = ? and action like 'group_%'").all(uid).map(r => r.action);
-      assert.deepEqual(audits, ['group_granted:group:34111111-2222-3333-4444-555555555555'], 'exactly login 1’s grant row — the re-login added ZERO delta rows');
+      const audits = db
+        .prepare("select action from audit_log where actor_id = ? and action like 'group_%'")
+        .all(uid)
+        .map(r => r.action);
+      assert.deepEqual(
+        audits,
+        ['group_granted:group:34111111-2222-3333-4444-555555555555'],
+        'exactly login 1’s grant row — the re-login added ZERO delta rows',
+      );
     });
   } finally {
     await server.stop();
@@ -451,7 +523,11 @@ test('team-bearing mapping grants the team row with group:<guid> provenance alon
       seedWorkspaceWithTeams(db, { id: 'ws-team1', slug: 'team1ws', name: 'Team1 WS', teams: [{ id: 'team-a', name: 'A' }] });
       seedMapping(db, { guid: '91111111-2222-3333-4444-555555555555', workspaceId: 'ws-team1', role: 'member', teamId: 'team-a' });
     });
-    const { callback } = await runFlow(server, { sub: 'sub-team1', email: 'team1@example.com', email_verified: true, groups: ['91111111-2222-3333-4444-555555555555'] }, 'code-team1');
+    const { callback } = await runFlow(
+      server,
+      { sub: 'sub-team1', email: 'team1@example.com', email_verified: true, groups: ['91111111-2222-3333-4444-555555555555'] },
+      'code-team1',
+    );
     assert.equal(callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('team1@example.com').id;
@@ -463,7 +539,10 @@ test('team-bearing mapping grants the team row with group:<guid> provenance alon
       assert.equal(team.team_id, 'team-a');
       assert.equal(team.provenance, 'group:91111111-2222-3333-4444-555555555555', 'provenance stamped group:<guid>');
       assert.ok(team.member_id, 'member_id carried');
-      const audits = db.prepare("select action from audit_log where actor_id = ? and action like 'group_%'").all(uid).map(r => r.action);
+      const audits = db
+        .prepare("select action from audit_log where actor_id = ? and action like 'group_%'")
+        .all(uid)
+        .map(r => r.action);
       assert.ok(audits.includes('group_team_granted:group:91111111-2222-3333-4444-555555555555'), 'the distinct group_team_granted delta row landed (TEAM-06)');
     });
   } finally {
@@ -488,9 +567,21 @@ test('team-bearing re-login with unchanged mappings writes nothing (changes-only
     assert.equal(second.callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('team2@example.com').id;
-      const audits = db.prepare("select action from audit_log where actor_id = ? and action like 'group_%'").all(uid).map(r => r.action).sort();
-      assert.deepEqual(audits, ['group_granted:group:92111111-2222-3333-4444-555555555555', 'group_team_granted:group:92111111-2222-3333-4444-555555555555'], 'exactly login 1’s role + team rows — the re-login added ZERO delta rows');
-      assert.equal(db.prepare('select count(*) as n from team_members where workspace_id = ? and user_id = ?').get('ws-team2', uid).n, 1, 'exactly one team row — no duplicate from the re-login');
+      const audits = db
+        .prepare("select action from audit_log where actor_id = ? and action like 'group_%'")
+        .all(uid)
+        .map(r => r.action)
+        .sort();
+      assert.deepEqual(
+        audits,
+        ['group_granted:group:92111111-2222-3333-4444-555555555555', 'group_team_granted:group:92111111-2222-3333-4444-555555555555'],
+        'exactly login 1’s role + team rows — the re-login added ZERO delta rows',
+      );
+      assert.equal(
+        db.prepare('select count(*) as n from team_members where workspace_id = ? and user_id = ?').get('ws-team2', uid).n,
+        1,
+        'exactly one team row — no duplicate from the re-login',
+      );
     });
   } finally {
     await server.stop();
@@ -508,24 +599,35 @@ test('non-winner mapping still grants its team (TEAM-05)', async () => {
         id: 'ws-team3',
         slug: 'team3ws',
         name: 'Team3 WS',
-        teams: [{ id: 'team-a', name: 'A' }, { id: 'team-b', name: 'B' }],
+        teams: [
+          { id: 'team-a', name: 'A' },
+          { id: 'team-b', name: 'B' },
+        ],
       });
       seedMapping(db, { guid: '93111111-2222-3333-4444-555555555555', workspaceId: 'ws-team3', role: 'admin', teamId: 'team-a' });
       seedMapping(db, { guid: '94111111-2222-3333-4444-555555555555', workspaceId: 'ws-team3', role: 'member', teamId: 'team-b' });
     });
-    const { callback } = await runFlow(server, {
-      sub: 'sub-team3',
-      email: 'team3@example.com',
-      email_verified: true,
-      groups: ['93111111-2222-3333-4444-555555555555', '94111111-2222-3333-4444-555555555555'],
-    }, 'code-team3');
+    const { callback } = await runFlow(
+      server,
+      {
+        sub: 'sub-team3',
+        email: 'team3@example.com',
+        email_verified: true,
+        groups: ['93111111-2222-3333-4444-555555555555', '94111111-2222-3333-4444-555555555555'],
+      },
+      'code-team3',
+    );
     assert.equal(callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('team3@example.com').id;
       const mem = db.prepare('select * from memberships where workspace_id = ?').get('ws-team3');
       assert.equal(mem.role, 'admin', 'the winner’s role applies');
       const teams = db.prepare('select team_id, provenance from team_members where workspace_id = ? and user_id = ? order by team_id').all('ws-team3', uid);
-      assert.deepEqual(teams.map(t => t.team_id), ['team-a', 'team-b'], 'the NON-winner mapping’s team was granted too (TEAM-05)');
+      assert.deepEqual(
+        teams.map(t => t.team_id),
+        ['team-a', 'team-b'],
+        'the NON-winner mapping’s team was granted too (TEAM-05)',
+      );
       assert.equal(teams[1].provenance, 'group:94111111-2222-3333-4444-555555555555', 'each team row carries its own driving group');
     });
   } finally {
@@ -552,20 +654,36 @@ test('mapped-lower downgrades a group-derived row with mapped-lower audit; ident
     assert.equal(first.callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('gs03@example.com').id;
-      db.prepare("insert into memberships (workspace_id, user_id, role, member_id, team, scope, provenance) values ('ws-gs03', ?, 'admin', ?, null, null, 'group:72111111-2222-3333-4444-555555555555')").run(uid, `m_${uid}`);
-      db.prepare("insert into memberships (workspace_id, user_id, role, member_id, team, scope, provenance) values ('ws-gs03m', ?, 'admin', ?, null, null, 'manual')").run(uid, `m2_${uid}`);
+      db.prepare(
+        "insert into memberships (workspace_id, user_id, role, member_id, team, scope, provenance) values ('ws-gs03', ?, 'admin', ?, null, null, 'group:72111111-2222-3333-4444-555555555555')",
+      ).run(uid, `m_${uid}`);
+      db.prepare(
+        "insert into memberships (workspace_id, user_id, role, member_id, team, scope, provenance) values ('ws-gs03m', ?, 'admin', ?, null, null, 'manual')",
+      ).run(uid, `m2_${uid}`);
     });
     // Login 1 — mapping matches: first login on ws-gs03 is mapped==existing
     // no-op (D-81-5); ws-gs03m has no mapping and a manual row → immune.
-    const second = await runFlow(server, { sub: 'sub-gs03', email: 'gs03@example.com', email_verified: true, groups: ['72111111-2222-3333-4444-555555555555'] }, 'code-gs03-2');
+    const second = await runFlow(
+      server,
+      { sub: 'sub-gs03', email: 'gs03@example.com', email_verified: true, groups: ['72111111-2222-3333-4444-555555555555'] },
+      'code-gs03-2',
+    );
     assert.equal(second.callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('gs03@example.com').id;
-      assert.equal(db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n, 0, 'mapped==existing login wrote zero delta rows (D-81-5 no-op pin)');
+      assert.equal(
+        db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n,
+        0,
+        'mapped==existing login wrote zero delta rows (D-81-5 no-op pin)',
+      );
     });
     // Remap admin→member, then login → the group row downgrades; manual immune.
     withDb(server.dbPath, db => db.prepare('update group_mappings set role = ? where group_guid = ?').run('member', '72111111-2222-3333-4444-555555555555'));
-    const third = await runFlow(server, { sub: 'sub-gs03', email: 'gs03@example.com', email_verified: true, groups: ['72111111-2222-3333-4444-555555555555'] }, 'code-gs03-3');
+    const third = await runFlow(
+      server,
+      { sub: 'sub-gs03', email: 'gs03@example.com', email_verified: true, groups: ['72111111-2222-3333-4444-555555555555'] },
+      'code-gs03-3',
+    );
     assert.equal(third.callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('gs03@example.com').id;
@@ -598,11 +716,19 @@ test('sole-owner downgrade refused: row intact, login proceeds, guard-refused au
       seedMapping(db, { guid: '82111111-2222-3333-4444-555555555555', workspaceId: 'ws-gs03o', role: 'owner' });
     });
     // Login 1 — mapped claim grants the JIT user as OWNER (group provenance).
-    const first = await runFlow(server, { sub: 'sub-gs03o', email: 'gs03o@example.com', email_verified: true, groups: ['82111111-2222-3333-4444-555555555555'] }, 'code-gs03o-1');
+    const first = await runFlow(
+      server,
+      { sub: 'sub-gs03o', email: 'gs03o@example.com', email_verified: true, groups: ['82111111-2222-3333-4444-555555555555'] },
+      'code-gs03o-1',
+    );
     assert.equal(first.callback.location, '/');
     // Remap owner→member; the user is now the SOLE owner with a lower mapping.
     withDb(server.dbPath, db => db.prepare('update group_mappings set role = ? where group_guid = ?').run('member', '82111111-2222-3333-4444-555555555555'));
-    const second = await runFlow(server, { sub: 'sub-gs03o', email: 'gs03o@example.com', email_verified: true, groups: ['82111111-2222-3333-4444-555555555555'] }, 'code-gs03o-2');
+    const second = await runFlow(
+      server,
+      { sub: 'sub-gs03o', email: 'gs03o@example.com', email_verified: true, groups: ['82111111-2222-3333-4444-555555555555'] },
+      'code-gs03o-2',
+    );
     assert.equal(second.callback.location, '/', 'the refused downgrade login still lands on /');
     assert.ok(sessionCookieOf(second.callback.cookies), 'the refused login still mints a session');
     const out = server.output();
@@ -636,7 +762,11 @@ test('overage login removes nothing and grants nothing — group row survives (S
       seedMapping(db, { guid: '52111111-2222-3333-4444-555555555555', workspaceId: 'ws-sc5', role: 'member' });
     });
     // Login 1 — mapped claim grants the group-derived row.
-    const first = await runFlow(server, { sub: 'sub-sc5', email: 'sc5@example.com', email_verified: true, groups: ['52111111-2222-3333-4444-555555555555'] }, 'code-sc5-1');
+    const first = await runFlow(
+      server,
+      { sub: 'sub-sc5', email: 'sc5@example.com', email_verified: true, groups: ['52111111-2222-3333-4444-555555555555'] },
+      'code-sc5-1',
+    );
     assert.equal(first.callback.location, '/');
     // Login 2 — _claim_names overage: treated as unmapped, whole pass skipped.
     const second = await runFlow(server, { sub: 'sub-sc5', email: 'sc5@example.com', email_verified: true, _claim_names: { groups: 'src1' } }, 'code-sc5-2');
@@ -652,8 +782,16 @@ test('overage login removes nothing and grants nothing — group row survives (S
       /* D-82-11 migration (was: 'no new group verbs after login 1'): login 1
          wrote its one group_granted delta row; the overage login adds NONE.
          Zero sso_group% verbs remain — the delta trail is audit_log only. */
-      assert.equal(db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n, 1, 'exactly login 1’s grant delta row — the overage login added zero');
-      assert.equal(db.prepare("select count(*) as n from security_log where user_id = ? and verb like 'sso_group%'").get(uid).n, 0, 'zero sso_group% verbs remain (D-82-11)');
+      assert.equal(
+        db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n,
+        1,
+        'exactly login 1’s grant delta row — the overage login added zero',
+      );
+      assert.equal(
+        db.prepare("select count(*) as n from security_log where user_id = ? and verb like 'sso_group%'").get(uid).n,
+        0,
+        'zero sso_group% verbs remain (D-82-11)',
+      );
     });
   } finally {
     await server.stop();
@@ -672,7 +810,11 @@ test('sole-owner removal refused: row intact, login proceeds, loud PII-free warn
       seedMapping(db, { guid: '42111111-2222-3333-4444-555555555555', workspaceId: 'ws-guard', role: 'owner' });
     });
     // Login 1 — the mapping grants the JIT user as OWNER with group provenance.
-    const first = await runFlow(server, { sub: 'sub-guard', email: 'guard@example.com', email_verified: true, groups: ['42111111-2222-3333-4444-555555555555'] }, 'code-guard-1');
+    const first = await runFlow(
+      server,
+      { sub: 'sub-guard', email: 'guard@example.com', email_verified: true, groups: ['42111111-2222-3333-4444-555555555555'] },
+      'code-guard-1',
+    );
     assert.equal(first.callback.location, '/');
     withDb(server.dbPath, db => {
       const row = db.prepare('select * from memberships where workspace_id = ?').get('ws-guard');
@@ -723,11 +865,17 @@ test('lost-claim login removes ONLY the group:<guid> row — manual rows immune 
     // Seed the immune manual row AFTER login 1 (the user row must exist).
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('loss@example.com').id;
-      db.prepare("insert into memberships (workspace_id, user_id, role, member_id, team, scope, provenance) values ('ws-keep', ?, 'admin', ?, null, null, 'manual')").run(uid, `m_${uid}`);
+      db.prepare(
+        "insert into memberships (workspace_id, user_id, role, member_id, team, scope, provenance) values ('ws-keep', ?, 'admin', ?, null, null, 'manual')",
+      ).run(uid, `m_${uid}`);
     });
     // The mapping is deleted between logins; the claim no longer carries the GUID.
     withDb(server.dbPath, db => db.prepare('delete from group_mappings where group_guid = ?').run('32111111-2222-3333-4444-555555555555'));
-    const second = await runFlow(server, { sub: 'sub-loss', email: 'loss@example.com', email_verified: true, groups: ['99999999-8888-7777-6666-555555555555'] }, 'code-loss-2');
+    const second = await runFlow(
+      server,
+      { sub: 'sub-loss', email: 'loss@example.com', email_verified: true, groups: ['99999999-8888-7777-6666-555555555555'] },
+      'code-loss-2',
+    );
     assert.equal(second.callback.location, '/', 'the lost-claim login still succeeds');
     assert.ok(sessionCookieOf(second.callback.cookies), 'login 2 minted a session');
     withDb(server.dbPath, db => {
@@ -737,7 +885,11 @@ test('lost-claim login removes ONLY the group:<guid> row — manual rows immune 
       assert.equal(rows[0].workspace_id, 'ws-keep', 'the surviving row is the manual one');
       assert.equal(rows[0].role, 'admin');
       assert.equal(rows[0].provenance, 'manual');
-      assert.equal(db.prepare('select count(*) as n from team_members where workspace_id = ? and user_id = ?').get('ws-loss', uid).n, 0, 'team authority rows purged with the membership');
+      assert.equal(
+        db.prepare('select count(*) as n from team_members where workspace_id = ? and user_id = ?').get('ws-loss', uid).n,
+        0,
+        'team authority rows purged with the membership',
+      );
       const audits = db.prepare("select * from audit_log where actor_id = ? and action like 'group_membership_removed%'").all(uid);
       assert.equal(audits.length, 1, 'exactly one removal audit row');
       assert.equal(audits[0].action, 'group_membership_removed:group:32111111-2222-3333-4444-555555555555:lost-claim');
@@ -766,17 +918,27 @@ test('viewer row is upgraded to the mapped role — group writer flips provenanc
     assert.equal(first.callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('viewer-up@example.com').id;
-      db.prepare("insert into memberships (workspace_id, user_id, role, member_id, team, scope, provenance) values (?, ?, 'viewer', ?, null, null, 'invite')").run('ws-viewer-up', uid, `m_${uid}`);
+      db.prepare(
+        "insert into memberships (workspace_id, user_id, role, member_id, team, scope, provenance) values (?, ?, 'viewer', ?, null, null, 'invite')",
+      ).run('ws-viewer-up', uid, `m_${uid}`);
     });
     // Login 2 — mapped: viewer (0) < member (1) → upgrade, origin preserved.
     withDb(server.dbPath, db => seedMapping(db, { guid: '21111111-2222-3333-4444-555555555555', workspaceId: 'ws-viewer-up', role: 'member' }));
-    const second = await runFlow(server, { sub: 'sub-viewer-up', email: 'viewer-up@example.com', email_verified: true, groups: ['21111111-2222-3333-4444-555555555555'] }, 'code-viewer-up-2');
+    const second = await runFlow(
+      server,
+      { sub: 'sub-viewer-up', email: 'viewer-up@example.com', email_verified: true, groups: ['21111111-2222-3333-4444-555555555555'] },
+      'code-viewer-up-2',
+    );
     assert.equal(second.callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('viewer-up@example.com').id;
       const row = db.prepare('select * from memberships where user_id = ?').get(uid);
       assert.equal(row.role, 'member', 'the viewer row was upgraded to the mapped role');
-      assert.equal(row.provenance, 'group:21111111-2222-3333-4444-555555555555', 'the GROUP writer owns the role it set — provenance flips to group:<guid> (D-82-7)');
+      assert.equal(
+        row.provenance,
+        'group:21111111-2222-3333-4444-555555555555',
+        'the GROUP writer owns the role it set — provenance flips to group:<guid> (D-82-7)',
+      );
       /* D-82-11 migration (was: sso_group_role_change verb pin): the upgrade
          is now an encoded audit_log row. */
       const audits = db.prepare("select * from audit_log where actor_id = ? and action like 'group_%'").all(uid);
@@ -817,9 +979,21 @@ test('same-role mapped re-login writes nothing — changes-only holds (D-81-2/D-
       assert.equal(rows.length, 1);
       assert.equal(rows[0].role, 'member');
       assert.equal(rows[0].provenance, 'group:31111111-2222-3333-4444-555555555555');
-      assert.equal(db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n, 1, 're-login added ZERO delta rows (D-82-11 migration of the group-verb pin)');
-      assert.equal(db.prepare("select count(*) as n from security_log where user_id = ? and verb = 'sso_login'").get(uid).n, 2, 'sso_login still fires (D-81-5)');
-      assert.equal(db.prepare("select count(*) as n from security_log where user_id = ? and verb like 'sso_group%'").get(uid).n, 0, 'zero sso_group% verbs remain — the delta trail is audit_log only');
+      assert.equal(
+        db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n,
+        1,
+        're-login added ZERO delta rows (D-82-11 migration of the group-verb pin)',
+      );
+      assert.equal(
+        db.prepare("select count(*) as n from security_log where user_id = ? and verb = 'sso_login'").get(uid).n,
+        2,
+        'sso_login still fires (D-81-5)',
+      );
+      assert.equal(
+        db.prepare("select count(*) as n from security_log where user_id = ? and verb like 'sso_group%'").get(uid).n,
+        0,
+        'zero sso_group% verbs remain — the delta trail is audit_log only',
+      );
     });
   } finally {
     await server.stop();
@@ -840,16 +1014,26 @@ test('lower mapped role does not overwrite a higher existing row (D-81-2)', asyn
     assert.equal(first.callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('owner-hold@example.com').id;
-      db.prepare("insert into memberships (workspace_id, user_id, role, member_id, team, scope, provenance) values ('ws-owner', ?, 'owner', ?, null, null, 'manual')").run(uid, `m_${uid}`);
+      db.prepare(
+        "insert into memberships (workspace_id, user_id, role, member_id, team, scope, provenance) values ('ws-owner', ?, 'owner', ?, null, null, 'manual')",
+      ).run(uid, `m_${uid}`);
     });
-    const second = await runFlow(server, { sub: 'sub-owner-hold', email: 'owner-hold@example.com', email_verified: true, groups: ['41111111-2222-3333-4444-555555555555'] }, 'code-owner-2');
+    const second = await runFlow(
+      server,
+      { sub: 'sub-owner-hold', email: 'owner-hold@example.com', email_verified: true, groups: ['41111111-2222-3333-4444-555555555555'] },
+      'code-owner-2',
+    );
     assert.equal(second.callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('owner-hold@example.com').id;
       const row = db.prepare('select * from memberships where user_id = ?').get(uid);
       assert.equal(row.role, 'owner', 'the owner row was NOT downgraded');
       assert.equal(row.provenance, 'manual');
-      assert.equal(db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n, 0, 'no delta rows on a skipped grant (D-82-11 migration of the group-verb pin)');
+      assert.equal(
+        db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n,
+        0,
+        'no delta rows on a skipped grant (D-82-11 migration of the group-verb pin)',
+      );
     });
   } finally {
     await server.stop();
@@ -860,7 +1044,10 @@ test('lower mapped role does not overwrite a higher existing row (D-81-2)', asyn
    two roles on ONE workspace → resolve() highest wins regardless of claim
    GUID order (D-82-1); grant with no teams touches no team_members row. */
 test('edge probes: two workspaces, highest-role-wins order-stable, no team writes', async () => {
-  for (const order of [['61111111-2222-3333-4444-555555555555', '51111111-2222-3333-4444-555555555555'], ['51111111-2222-3333-4444-555555555555', '61111111-2222-3333-4444-555555555555']]) {
+  for (const order of [
+    ['61111111-2222-3333-4444-555555555555', '51111111-2222-3333-4444-555555555555'],
+    ['51111111-2222-3333-4444-555555555555', '61111111-2222-3333-4444-555555555555'],
+  ]) {
     const server = await startServer({ env: oidcEnv() });
     try {
       withDb(server.dbPath, db => {
@@ -871,7 +1058,11 @@ test('edge probes: two workspaces, highest-role-wins order-stable, no team write
         seedMapping(db, { guid: '71111111-2222-3333-4444-555555555555', workspaceId: 'ws-other', role: 'admin' });
       });
       const email = `edge-${order[0].slice(0, 2)}@example.com`;
-      const { callback } = await runFlow(server, { sub: `sub-edge-${order[0].slice(0, 2)}`, email, email_verified: true, groups: [...order, '71111111-2222-3333-4444-555555555555'] }, `code-edge-${order[0].slice(0, 2)}`);
+      const { callback } = await runFlow(
+        server,
+        { sub: `sub-edge-${order[0].slice(0, 2)}`, email, email_verified: true, groups: [...order, '71111111-2222-3333-4444-555555555555'] },
+        `code-edge-${order[0].slice(0, 2)}`,
+      );
       assert.equal(callback.location, '/');
       withDb(server.dbPath, db => {
         const uid = db.prepare('select id from users where email = ?').get(email).id;
@@ -885,11 +1076,16 @@ test('edge probes: two workspaces, highest-role-wins order-stable, no team write
            applies ONE delta per workspace (D-82-10) — ws-hi gets one grant
            row carrying the HIGHEST mapped role's guid (owner, D-82-1),
            ws-other one row; the losing member mapping writes nothing. */
-        const audits = db.prepare("select action from audit_log where actor_id = ? and action like 'group_granted:%'").all(uid).map(r => r.action).sort();
-        assert.deepEqual(audits, [
-          'group_granted:group:61111111-2222-3333-4444-555555555555',
-          'group_granted:group:71111111-2222-3333-4444-555555555555',
-        ], 'one grant delta row per workspace — highest-rank guid wins');
+        const audits = db
+          .prepare("select action from audit_log where actor_id = ? and action like 'group_granted:%'")
+          .all(uid)
+          .map(r => r.action)
+          .sort();
+        assert.deepEqual(
+          audits,
+          ['group_granted:group:61111111-2222-3333-4444-555555555555', 'group_granted:group:71111111-2222-3333-4444-555555555555'],
+          'one grant delta row per workspace — highest-rank guid wins',
+        );
         assert.equal(db.prepare('select count(*) as n from team_members where user_id = ?').get(uid).n, 0, 'no-teams grant writes zero team_members rows');
       });
     } finally {
@@ -953,27 +1149,41 @@ test('deleted mapping sweeps only its team row — membership survives via the s
         id: 'ws-sw1',
         slug: 'sw1ws',
         name: 'SW1 WS',
-        teams: [{ id: 'team-a', name: 'A' }, { id: 'team-b', name: 'B' }],
+        teams: [
+          { id: 'team-a', name: 'A' },
+          { id: 'team-b', name: 'B' },
+        ],
       });
       seedMapping(db, { guid: '95111111-2222-3333-4444-555555555555', workspaceId: 'ws-sw1', role: 'admin', teamId: 'team-a' });
       seedMapping(db, { guid: '96111111-2222-3333-4444-555555555555', workspaceId: 'ws-sw1', role: 'member', teamId: 'team-b' });
     });
-    const { callback } = await runFlow(server, {
-      sub: 'sub-sw1',
-      email: 'sw1@example.com',
-      email_verified: true,
-      groups: ['95111111-2222-3333-4444-555555555555', '96111111-2222-3333-4444-555555555555'],
-    }, 'code-sw1-1');
+    const { callback } = await runFlow(
+      server,
+      {
+        sub: 'sub-sw1',
+        email: 'sw1@example.com',
+        email_verified: true,
+        groups: ['95111111-2222-3333-4444-555555555555', '96111111-2222-3333-4444-555555555555'],
+      },
+      'code-sw1-1',
+    );
     assert.equal(callback.location, '/');
     // The non-winner team mapping is deleted between logins.
     withDb(server.dbPath, db => db.prepare('delete from group_mappings where group_guid = ?').run('96111111-2222-3333-4444-555555555555'));
-    const second = await runFlow(server, { sub: 'sub-sw1', email: 'sw1@example.com', email_verified: true, groups: ['95111111-2222-3333-4444-555555555555'] }, 'code-sw1-2');
+    const second = await runFlow(
+      server,
+      { sub: 'sub-sw1', email: 'sw1@example.com', email_verified: true, groups: ['95111111-2222-3333-4444-555555555555'] },
+      'code-sw1-2',
+    );
     assert.equal(second.callback.location, '/');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('sw1@example.com').id;
       const mem = db.prepare('select * from memberships where workspace_id = ?').get('ws-sw1');
       assert.equal(mem.role, 'admin', 'the membership SURVIVES via the surviving mapping');
-      const teams = db.prepare('select team_id from team_members where workspace_id = ? and user_id = ?').all('ws-sw1', uid).map(t => t.team_id);
+      const teams = db
+        .prepare('select team_id from team_members where workspace_id = ? and user_id = ?')
+        .all('ws-sw1', uid)
+        .map(t => t.team_id);
       assert.deepEqual(teams, ['team-a'], 'only the deleted mapping’s team row was swept');
       const audits = db.prepare("select action from audit_log where actor_id = ? and action like 'group_team_removed%'").all(uid);
       assert.equal(audits.length, 1);
@@ -1001,7 +1211,11 @@ test('team_id edited away sweeps the team row at next sign-in — membership sur
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('sw2@example.com').id;
       assert.equal(db.prepare('select * from memberships where workspace_id = ?').get('ws-sw2').role, 'member', 'membership intact');
-      assert.equal(db.prepare('select count(*) as n from team_members where workspace_id = ? and user_id = ?').get('ws-sw2', uid).n, 0, 'the team row was swept');
+      assert.equal(
+        db.prepare('select count(*) as n from team_members where workspace_id = ? and user_id = ?').get('ws-sw2', uid).n,
+        0,
+        'the team row was swept',
+      );
     });
   } finally {
     await server.stop();
@@ -1035,7 +1249,11 @@ test('doc-deleted team: row swept, role still granted, skip audit + PII-free war
       const mem = db.prepare('select * from memberships where workspace_id = ?').get('ws-sw3');
       assert.equal(mem.role, 'member', 'the ROLE still grants (skip-still-grants)');
       assert.equal(mem.provenance, 'group:98111111-2222-3333-4444-555555555555');
-      assert.equal(db.prepare('select count(*) as n from team_members where workspace_id = ? and user_id = ?').get('ws-sw3', uid).n, 0, 'the group-stamped row was swept');
+      assert.equal(
+        db.prepare('select count(*) as n from team_members where workspace_id = ? and user_id = ?').get('ws-sw3', uid).n,
+        0,
+        'the group-stamped row was swept',
+      );
       const audits = db.prepare("select action from audit_log where actor_id = ? and action like 'group_team_skipped%'").all(uid);
       assert.equal(audits.length, 1);
       assert.equal(audits[0].action, 'group_team_skipped:group:98111111-2222-3333-4444-555555555555:dead-team');
@@ -1053,7 +1271,15 @@ test('manual team rows survive the sweep arms', async () => {
   const server = await startServer({ env: oidcEnv() });
   try {
     withDb(server.dbPath, db => {
-      seedWorkspaceWithTeams(db, { id: 'ws-sw4', slug: 'sw4ws', name: 'SW4 WS', teams: [{ id: 'team-a', name: 'A' }, { id: 'team-m', name: 'M' }] });
+      seedWorkspaceWithTeams(db, {
+        id: 'ws-sw4',
+        slug: 'sw4ws',
+        name: 'SW4 WS',
+        teams: [
+          { id: 'team-a', name: 'A' },
+          { id: 'team-m', name: 'M' },
+        ],
+      });
       seedMapping(db, { guid: '99111111-2222-3333-4444-555555555555', workspaceId: 'ws-sw4', role: 'member', teamId: 'team-a' });
     });
     const claims = { sub: 'sub-sw4', email: 'sw4@example.com', email_verified: true, groups: ['99111111-2222-3333-4444-555555555555'] };
@@ -1070,7 +1296,11 @@ test('manual team rows survive the sweep arms', async () => {
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('sw4@example.com').id;
       const teams = db.prepare('select team_id, provenance from team_members where workspace_id = ? and user_id = ? order by team_id').all('ws-sw4', uid);
-      assert.deepEqual(teams.map(t => t.team_id), ['team-a', 'team-m'], 'the manual row survived the sweep');
+      assert.deepEqual(
+        teams.map(t => t.team_id),
+        ['team-a', 'team-m'],
+        'the manual row survived the sweep',
+      );
       assert.equal(teams[1].provenance, null, 'the manual row stays provenance-null');
     });
   } finally {
@@ -1087,7 +1317,11 @@ test('overage login leaves team rows alone (SC5)', async () => {
       seedWorkspaceWithTeams(db, { id: 'ws-sw5', slug: 'sw5ws', name: 'SW5 WS', teams: [{ id: 'team-a', name: 'A' }] });
       seedMapping(db, { guid: 'a0111111-2222-3333-4444-555555555555', workspaceId: 'ws-sw5', role: 'member', teamId: 'team-a' });
     });
-    const first = await runFlow(server, { sub: 'sub-sw5', email: 'sw5@example.com', email_verified: true, groups: ['a0111111-2222-3333-4444-555555555555'] }, 'code-sw5-1');
+    const first = await runFlow(
+      server,
+      { sub: 'sub-sw5', email: 'sw5@example.com', email_verified: true, groups: ['a0111111-2222-3333-4444-555555555555'] },
+      'code-sw5-1',
+    );
     assert.equal(first.callback.location, '/');
     const second = await runFlow(server, { sub: 'sub-sw5', email: 'sw5@example.com', email_verified: true, _claim_names: { groups: 'src1' } }, 'code-sw5-2');
     assert.equal(second.callback.location, '/');
@@ -1111,7 +1345,11 @@ test('lost-claim removal purges the granted team row via the GS-01 blanket delet
       seedWorkspaceWithTeams(db, { id: 'ws-sw6', slug: 'sw6ws', name: 'SW6 WS', teams: [{ id: 'team-a', name: 'A' }] });
       seedMapping(db, { guid: 'a1111111-2222-3333-4444-555555555555', workspaceId: 'ws-sw6', role: 'member', teamId: 'team-a' });
     });
-    const first = await runFlow(server, { sub: 'sub-sw6', email: 'sw6@example.com', email_verified: true, groups: ['a1111111-2222-3333-4444-555555555555'] }, 'code-sw6-1');
+    const first = await runFlow(
+      server,
+      { sub: 'sub-sw6', email: 'sw6@example.com', email_verified: true, groups: ['a1111111-2222-3333-4444-555555555555'] },
+      'code-sw6-1',
+    );
     assert.equal(first.callback.location, '/');
     withDb(server.dbPath, db => db.prepare('delete from group_mappings where group_guid = ?').run('a1111111-2222-3333-4444-555555555555'));
     const second = await runFlow(server, { sub: 'sub-sw6', email: 'sw6@example.com', email_verified: true, groups: [] }, 'code-sw6-2');
@@ -1134,12 +1372,27 @@ test('manual teams PUT preserves group-stamped rows and reinserts only the manua
   const server = await startServer({ env: oidcEnv() });
   try {
     withDb(server.dbPath, db => {
-      seedWorkspaceWithTeams(db, { id: 'ws-put', slug: 'putws', name: 'PUT WS', teams: [{ id: 'team-a', name: 'A' }, { id: 'team-m', name: 'M' }] });
+      seedWorkspaceWithTeams(db, {
+        id: 'ws-put',
+        slug: 'putws',
+        name: 'PUT WS',
+        teams: [
+          { id: 'team-a', name: 'A' },
+          { id: 'team-m', name: 'M' },
+        ],
+      });
       const admin = db.prepare('select id from users where email = ?').get(ADMIN.email);
-      db.prepare("insert into memberships (workspace_id, user_id, role, member_id, provenance) values ('ws-put', ?, 'owner', ?, 'manual')").run(admin.id, `m_${admin.id.slice(0, 8)}`);
+      db.prepare("insert into memberships (workspace_id, user_id, role, member_id, provenance) values ('ws-put', ?, 'owner', ?, 'manual')").run(
+        admin.id,
+        `m_${admin.id.slice(0, 8)}`,
+      );
       seedMapping(db, { guid: 'a2111111-2222-3333-4444-555555555555', workspaceId: 'ws-put', role: 'member', teamId: 'team-a' });
     });
-    const { callback } = await runFlow(server, { sub: 'sub-put', email: 'put@example.com', email_verified: true, groups: ['a2111111-2222-3333-4444-555555555555'] }, 'code-put');
+    const { callback } = await runFlow(
+      server,
+      { sub: 'sub-put', email: 'put@example.com', email_verified: true, groups: ['a2111111-2222-3333-4444-555555555555'] },
+      'code-put',
+    );
     assert.equal(callback.location, '/');
     const ssoUid = withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get('put@example.com').id);
     const admin = (await login(server.base, ADMIN.email, ADMIN.password)).client;
@@ -1147,7 +1400,11 @@ test('manual teams PUT preserves group-stamped rows and reinserts only the manua
     assert.equal(res.status, 200, `manual PUT must succeed: ${JSON.stringify(res.data)}`);
     withDb(server.dbPath, db => {
       const rows = db.prepare('select team_id, provenance from team_members where workspace_id = ? and user_id = ? order by team_id').all('ws-put', ssoUid);
-      assert.deepEqual(rows.map(r => r.team_id), ['team-a', 'team-m'], 'the group row survived AND the manual set landed');
+      assert.deepEqual(
+        rows.map(r => r.team_id),
+        ['team-a', 'team-m'],
+        'the group row survived AND the manual set landed',
+      );
       assert.equal(rows[0].provenance, 'group:a2111111-2222-3333-4444-555555555555', 'the group row keeps its provenance');
       assert.equal(rows[1].provenance, null, 'the manual row is provenance-null');
     });
@@ -1172,7 +1429,10 @@ test('boot warns dead-team mappings; zero-rows boot stays byte-identical (TEAM-0
     const booted = await startServer({ dataDir: dir, env: oidcEnv() });
     try {
       const out = booted.output();
-      assert.ok(out.includes('group mapping dead: group a3111111-2222-3333-4444-555555555555 → missing team team-a in workspace ws-boot'), 'the dead-team boot warn is present');
+      assert.ok(
+        out.includes('group mapping dead: group a3111111-2222-3333-4444-555555555555 → missing team team-a in workspace ws-boot'),
+        'the dead-team boot warn is present',
+      );
     } finally {
       await booted.stop();
     }

@@ -31,10 +31,7 @@ test('compose forwards MASTER_KEY_PREVIOUS via optional :- form, directly after 
   assert.ok(prevIdx !== -1, 'MASTER_KEY_PREVIOUS line exists in docker-compose.yml');
   assert.equal(prevIdx, masterIdx + 1, 'MASTER_KEY_PREVIOUS is the line immediately after MASTER_KEY (D-07)');
   const line = lines[prevIdx];
-  assert.ok(
-    line.includes('${MASTER_KEY_PREVIOUS:-'),
-    'uses the optional ${MASTER_KEY_PREVIOUS:-} form (fresh installs keep booting)',
-  );
+  assert.ok(line.includes('${MASTER_KEY_PREVIOUS:-'), 'uses the optional ${MASTER_KEY_PREVIOUS:-} form (fresh installs keep booting)');
   assert.ok(!line.includes(':?'), 'never uses the required :? form (T-35-03)');
 });
 
@@ -73,8 +70,5 @@ test('docker compose config exits 0 with MASTER_KEY_PREVIOUS set and forwards th
     }
     throw err;
   }
-  assert.ok(
-    stdout.includes('MASTER_KEY_PREVIOUS: old-key-sentinel-value'),
-    'rendered config carries the forwarded value in the service environment (T-35-05)',
-  );
+  assert.ok(stdout.includes('MASTER_KEY_PREVIOUS: old-key-sentinel-value'), 'rendered config carries the forwarded value in the service environment (T-35-05)');
 });

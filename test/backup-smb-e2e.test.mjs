@@ -128,7 +128,9 @@ maybeSamba('e2e: backup analog → SMB → restore full loop (SC-5 — archive-a
     const readBack = await smb.read(smbKey);
     assert.equal(readBack.equals(bytes), true, 'client read-back is byte-identical');
   } finally {
-    await smb.close().catch(() => { /* best-effort */ });
+    await smb.close().catch(() => {
+      /* best-effort */
+    });
   }
 
   /* ---- restore leg: fetchSmbToStaged — single-shot + sha256 before
@@ -154,7 +156,9 @@ maybeSamba('e2e: backup analog → SMB → restore full loop (SC-5 — archive-a
     await smb2.connect();
     await smb2.rm(smbKey);
   } finally {
-    await smb2.close().catch(() => { /* best-effort */ });
+    await smb2.close().catch(() => {
+      /* best-effort */
+    });
   }
 
   fs.rmSync(back.tmpPath, { force: true });

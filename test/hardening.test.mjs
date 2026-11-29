@@ -181,9 +181,7 @@ test('smuggled role/teams/scope keys cannot influence the acceptance outcome (HA
     // everything comes ONLY from the invite row (SCOPE-05), never the body.
     const grant = email =>
       withDb(server.dbPath, db => ({
-        ...db
-          .prepare('select m.role, m.scope from memberships m join users u on u.id = m.user_id where u.email = ?')
-          .get(email),
+        ...db.prepare('select m.role, m.scope from memberships m join users u on u.id = m.user_id where u.email = ?').get(email),
         teams: db
           .prepare('select tm.team_id from team_members tm join users u on u.id = tm.user_id where u.email = ? order by tm.team_id')
           .all(email)
@@ -211,9 +209,7 @@ function seedDeadWorkspaceInvite(server, { email = null, role = 'member' } = {})
   const db = new DatabaseSync(server.dbPath, { enableForeignKeyConstraints: false });
   try {
     const owner = db.prepare('select id from users where email = ?').get(ADMIN.email);
-    db.prepare(
-      'insert into invites (token_hash, email, role, teams, scope, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)',
-    ).run(
+    db.prepare('insert into invites (token_hash, email, role, teams, scope, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)').run(
       crypto.createHash('sha256').update(token).digest('hex'),
       email,
       role,
@@ -265,9 +261,17 @@ function seedLegacyAdminInvite(server, { email = null, role = 'admin' } = {}) {
   try {
     const owner = db.prepare('select id from users where email = ?').get(ADMIN.email);
     const ws = db.prepare('select id from workspaces order by rowid limit 1').get();
-    db.prepare(
-      'insert into invites (token_hash, email, role, teams, scope, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)',
-    ).run(crypto.createHash('sha256').update(token).digest('hex'), email, role, null, null, ws.id, owner.id, Date.now(), Date.now() + 86400000);
+    db.prepare('insert into invites (token_hash, email, role, teams, scope, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)').run(
+      crypto.createHash('sha256').update(token).digest('hex'),
+      email,
+      role,
+      null,
+      null,
+      ws.id,
+      owner.id,
+      Date.now(),
+      Date.now() + 86400000,
+    );
   } finally {
     db.close();
   }
@@ -312,11 +316,7 @@ test('HARD-02b: accepting a seeded email-less admin-role invite row refuses the 
     assert.equal(data.code, 'inviteAdminEmailRequired');
     withDb(server.dbPath, db => {
       const user = db.prepare('select id from users where email = ?').get('climber@test.local');
-      const rows = user
-        ? db
-            .prepare('select m.role from memberships m where m.user_id = ? and m.role in (?, ?)')
-            .all(user.id, 'admin', 'owner')
-        : [];
+      const rows = user ? db.prepare('select m.role from memberships m where m.user_id = ? and m.role in (?, ?)').all(user.id, 'admin', 'owner') : [];
       assert.equal(rows.length, 0, 'no admin/owner membership row was created');
     });
   } finally {

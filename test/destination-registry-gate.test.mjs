@@ -25,7 +25,10 @@ test('registry seam: export/backup.js exports setBackupDestination and NOT setBa
   assert.match(b, /export function setBackupDestination\(name, dest\) \{/, 'the D-01 registry setter is exported');
   assert.ok(!/setBackupS3Destination/.test(b), 'the legacy single-slot setter is removed outright — NO compat shim (OQ-1)');
   // descriptor shape is documented at the seam (D-01 fields)
-  assert.match(b, /\{ label, enabled, upload, verify, probe, fetchToStaged,\s*manualPrefix \}|label, enabled, upload, verify, probe, fetchToStaged,|manualPrefix/);
+  assert.match(
+    b,
+    /\{ label, enabled, upload, verify, probe, fetchToStaged,\s*manualPrefix \}|label, enabled, upload, verify, probe, fetchToStaged,|manualPrefix/,
+  );
   assert.match(b, /manualPrefix/, 'the manual-run prefix is DECLARED BY the destination (D-01)');
 });
 
@@ -74,7 +77,11 @@ test('run truth: exactly ONE "update backup_runs set uploaded = 1" write site in
 test('upload slot: ordered registry iteration with the dormant-slot skip contract (D-05)', () => {
   const b = backupSrc();
   assert.match(b, /for \(const \[destName, dest\] of destinations\) \{/, 'the upload slot iterates the registry in insertion order');
-  assert.match(b, /typeof dest\.upload !== 'function'\) continue;/, 'slots whose upload fn is unset are SKIPPED — the dormant-slot contract phases 97/100 fill');
+  assert.match(
+    b,
+    /typeof dest\.upload !== 'function'\) continue;/,
+    'slots whose upload fn is unset are SKIPPED — the dormant-slot contract phases 97/100 fill',
+  );
   assert.match(b, /setStage\('uploading'\)/, 'the uploading stage transition survives');
   assert.match(b, /downloadToStaged\(provided\.config, key, sha256/, 'the D-88-8 stream-back verify survives');
 });
@@ -138,7 +145,14 @@ test('config payload (96-02, D-02/T-96-03): flat sibling ftpEnabled/smbEnabled b
   assert.ok(i !== -1, 's3Enabled stays byte-identical in /api/config');
   const block = s.slice(i, i + 600);
   assert.match(block, /ftpEnabled: !!\(FTP_HOST && FTP_USER && FTP_PASSWORD\)/, 'ftpEnabled is a flat boolean derived from the boot-frozen consts (D-05)');
-  assert.match(block, /smbEnabled: !!\(SMB_HOST && SMB_SHARE && SMB_USER && SMB_PASSWORD\)/, 'smbEnabled is a flat boolean derived from the boot-frozen consts (D-05)');
+  assert.match(
+    block,
+    /smbEnabled: !!\(SMB_HOST && SMB_SHARE && SMB_USER && SMB_PASSWORD\)/,
+    'smbEnabled is a flat boolean derived from the boot-frozen consts (D-05)',
+  );
   // T-96-03: no nested destinations object leaks into the config payload
-  assert.ok(!/destinations: \{/.test(s.slice(s.indexOf("pathname === '/api/config'"), s.indexOf("pathname === '/api/config'") + 800)), 'no destinations:{} nesting in the config payload');
+  assert.ok(
+    !/destinations: \{/.test(s.slice(s.indexOf("pathname === '/api/config'"), s.indexOf("pathname === '/api/config'") + 800)),
+    'no destinations:{} nesting in the config payload',
+  );
 });

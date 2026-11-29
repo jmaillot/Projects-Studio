@@ -97,8 +97,15 @@ test('a project-scoped invite accept does not move the revision and grants assig
   doc.data.projects = [
     ...(doc.data.projects || []),
     {
-      id: 'p_scope', key: 'scoped', name: 'Scoped', private: false, members: [], perms: {},
-      team: 'tp1', status: 'active', allowInviteGuests: true,
+      id: 'p_scope',
+      key: 'scoped',
+      name: 'Scoped',
+      private: false,
+      members: [],
+      perms: {},
+      team: 'tp1',
+      status: 'active',
+      allowInviteGuests: true,
     },
   ];
   doc.data.projOrder = [...(doc.data.projOrder || []), 'p_scope'];

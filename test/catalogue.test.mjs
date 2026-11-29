@@ -11,7 +11,6 @@ import fr from '../src/locales/fr.json' with { type: 'json' };
 import { BASE_LOCALE, LOCALES, registerCatalogue } from '../src/core/i18n.js';
 import { ROOT } from './helpers/server.mjs';
 
-
 const LOCALES_DIR = path.join(ROOT, 'src', 'locales');
 
 /* The registry is derived (56-04): the build-shipped codes (the glob keys) plus the base,
@@ -428,11 +427,7 @@ test('the project declares exactly the approved runtime dependencies { pg, @offi
     '0.27.0',
     'the workbook writer stays at the exact approved pin 0.27.0 (T-54-SC, re-approved 2026-11-19) — no caret/tilde drift',
   );
-  assert.equal(
-    dependencies['web-push'],
-    '4.0.0',
-    'web-push stays at the exact approved pin 4.0.0 (Phase 59 D-12) — no caret/tilde drift',
-  );
+  assert.equal(dependencies['web-push'], '4.0.0', 'web-push stays at the exact approved pin 4.0.0 (Phase 59 D-12) — no caret/tilde drift');
 });
 
 /* ---------- the seed catalogues ---------- */
@@ -487,7 +482,14 @@ test('the French catalogue carries no fr-only key outside the contract and webho
   /* webhook.* is fr-only by design (67-04): the EN twins live in
      src/overlays/webhooks-labels.json so the 500,000-byte entry-chunk gate is not
      blown — parity with that table is asserted by test/build-locales.test.mjs. */
-  const stray = Object.keys(fr).filter(key => !key.startsWith(CONTRACT_NAMESPACE) && !key.startsWith(WEBHOOK_NAMESPACE) && !key.startsWith(TEMPLATE_MD_NAMESPACE) && !key.startsWith(TPL_HIDE_NAMESPACE) && !Object.hasOwn(en, key));
+  const stray = Object.keys(fr).filter(
+    key =>
+      !key.startsWith(CONTRACT_NAMESPACE) &&
+      !key.startsWith(WEBHOOK_NAMESPACE) &&
+      !key.startsWith(TEMPLATE_MD_NAMESPACE) &&
+      !key.startsWith(TPL_HIDE_NAMESPACE) &&
+      !Object.hasOwn(en, key),
+  );
   assert.deepEqual(stray, [], `fr-only keys outside contract.* are a bug (${stray.map(key => `fr-only key: ${key}`).join(', ')})`);
 });
 

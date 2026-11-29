@@ -185,10 +185,7 @@ const mention = (id, to, by) => ({ id, type: 'mention', to, by, task: 't1', snip
 /* ---------------- SC-1: FR vs EN on the same workspace, one run ---------------- */
 
 test('SC-1: a FR-locale recipient gets a French mention email; EN recipients of the same workspace get English', async () => {
-  await putNotifs([
-    mention('n-fr-1', frMemberId, ownerMemberId),
-    mention('n-en-1', ownerMemberId, frMemberId),
-  ]);
+  await putNotifs([mention('n-fr-1', frMemberId, ownerMemberId), mention('n-en-1', ownerMemberId, frMemberId)]);
   const msgs = await waitFor(smtp, 2, 'fr/en pair');
 
   const fr = payloadFor(msgs, 'zoe@test.local');
@@ -205,7 +202,7 @@ test('SC-1: a FR-locale recipient gets a French mention email; EN recipients of 
   assert.match(en.subject, /mentioned you in/, `EN subject: ${en.subject}`);
   assert.ok(en.text.includes('Hi,'), `EN greeting: ${en.text.split('\r\n')[0]}`);
   assert.ok(en.text.includes('Open the task:'), `EN open-task line: ${en.text}`);
-  assert.ok(en.text.includes("You receive this because of your notification settings"), `EN footer: ${en.text}`);
+  assert.ok(en.text.includes('You receive this because of your notification settings'), `EN footer: ${en.text}`);
 });
 
 /* ---------- I18N-02: no global locale mutation ---------- */
@@ -303,9 +300,31 @@ const INBOX_BLOCK = inboxSource.slice(NF_START, BLOCK_END).replace(/^export /gm,
 
 function compileInbox({ task = () => null, proj = () => null, mem = () => null, fmtComment = s => s } = {}) {
   return new Function(
-    't', 'has', 'esc', 'task', 'proj', 'mem', 'av', 'pColor', 'ago', 'ic', 'fmtComment',
+    't',
+    'has',
+    'esc',
+    'task',
+    'proj',
+    'mem',
+    'av',
+    'pColor',
+    'ago',
+    'ic',
+    'fmtComment',
     `${INBOX_BLOCK}; return { notifText, notifIcon, inboxItem };`,
-  )(t, has, esc, task, proj, mem, () => '', () => 'p', () => 'ago', () => '', fmtComment);
+  )(
+    t,
+    has,
+    esc,
+    task,
+    proj,
+    mem,
+    () => '',
+    () => 'p',
+    () => 'ago',
+    () => '',
+    fmtComment,
+  );
 }
 
 const fixtureTask = () => ({ id: 't-key', title: 'Rapport naïf', project: 'p1' });
@@ -349,9 +368,7 @@ test('I18N-03: emitted reminder rows carry key + vars snapshot + the English sni
   assert.equal(read.status, 200);
   const next = read.data.doc;
   next.data.members = doc.data.members.map(m => ({ ...m, tz: REMINDER_TZ }));
-  next.data.tasks = [
-    { id: 't-keyed', key: 'P1-9', title: 'Clé à molette', status: 'todo', assignee: ownerMemberId, project: 'p1', due: '2026-03-10' },
-  ];
+  next.data.tasks = [{ id: 't-keyed', key: 'P1-9', title: 'Clé à molette', status: 'todo', assignee: ownerMemberId, project: 'p1', due: '2026-03-10' }];
   const saved = await owner.put(`/api/workspaces/${ws.slug}`, { revision: read.data.revision, doc: next });
   assert.equal(saved.status, 200, `doc PUT ${saved.status}`);
   const trigger = await fetch(`${server.base}/api/internal/reminder-pass`, {
@@ -397,7 +414,11 @@ test('SC-3: a pre-upgrade reminder row (no key) renders byte-identically to toda
 test('SC-3: a legacy prose row (n.text) renders byte-identically', async () => {
   const { notifText } = compileInbox({ task: fixtureTask, mem: () => ({ name: 'Zoé' }) });
   const html = notifText({ id: 'n-old2', type: 'mention', to: 'm1', by: 'm2', task: 't-key', text: 'pinged you', at: 1, read: false });
-  assert.equal(html, '<b style="font-weight:600">Zoé</b> <span class="muted">pinged you</span> <b style="font-weight:500">Rapport naïf</b>', `prose pin: ${html}`);
+  assert.equal(
+    html,
+    '<b style="font-weight:600">Zoé</b> <span class="muted">pinged you</span> <b style="font-weight:500">Rapport naïf</b>',
+    `prose pin: ${html}`,
+  );
 });
 
 test('D-04: client-composed rows (notifyMembers) never carry a key/vars pair — even when a caller supplies one', () => {
@@ -416,7 +437,12 @@ test('D-04: client-composed rows (notifyMembers) never carry a key/vars pair —
   /* Runtime pin: a caller-supplied key/vars is not copied into the row. */
   const d = { members: [{ id: 'm1' }], notifs: [] };
   const D = () => d;
-  const realNotify = new Function('D', 'uid', 'NOTIF_CAP', 'save', `${fnSource}; return notifyMembers;`)(D, () => 'n1', 100, () => {});
+  const realNotify = new Function('D', 'uid', 'NOTIF_CAP', 'save', `${fnSource}; return notifyMembers;`)(
+    D,
+    () => 'n1',
+    100,
+    () => {},
+  );
   realNotify(['m1'], { type: 'mention', by: null, task: 't1', snippet: 'x', key: 'notif.reminder.morningOf', vars: { title: 'X' } });
   const row = d.notifs[0];
   assert.ok(row, 'row emitted');

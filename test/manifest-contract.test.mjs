@@ -37,10 +37,7 @@ describe('server.js manifest serving contract (D-12)', () => {
       "server.js MIME map must contain '.webmanifest': 'application/manifest+json' verbatim (no charset suffix)",
     );
     /* Charset-annotated variants are rejected by Chromium — guard the exact string. */
-    assert.ok(
-      !server.includes("'application/manifest+json;"),
-      'the manifest MIME type must carry no charset suffix',
-    );
+    assert.ok(!server.includes("'application/manifest+json;"), 'the manifest MIME type must carry no charset suffix');
   });
 
   test('COMPRESSIBLE is a Set literal containing .webmanifest', () => {
@@ -53,7 +50,7 @@ describe('server.js manifest serving contract (D-12)', () => {
 
   test('cacheControl() no-cache branch includes manifest.webmanifest alongside index.html and sw.js', () => {
     const fn = server.slice(server.indexOf('function cacheControl('), server.indexOf('function serveStatic('));
-    assert.ok(fn.includes("manifest.webmanifest"), 'cacheControl() must name manifest.webmanifest in its no-cache branch');
+    assert.ok(fn.includes('manifest.webmanifest'), 'cacheControl() must name manifest.webmanifest in its no-cache branch');
     assert.ok(fn.includes("path.basename(file) === 'index.html'"), 'no-cache branch must keep index.html');
     assert.ok(fn.includes("path.basename(file) === 'sw.js'"), 'no-cache branch must keep sw.js');
     assert.match(fn, /manifest\.webmanifest.*\)\s+return 'no-cache'/s, 'the manifest condition must return no-cache');
@@ -95,10 +92,7 @@ describe('public/manifest.webmanifest frozen field set (D-08/D-09)', () => {
       assert.equal(manifest.icons[i].purpose, icon.purpose, `icon[${i}].purpose must be ${icon.purpose}`);
     });
     /* apple-touch-icon is head-link-only (D-11) — iOS ignores manifest icons. */
-    assert.ok(
-      !manifest.icons.some(i => i.src.includes('apple-touch')),
-      'apple-touch-icon must NOT appear in the manifest icons',
-    );
+    assert.ok(!manifest.icons.some(i => i.src.includes('apple-touch')), 'apple-touch-icon must NOT appear in the manifest icons');
   });
 });
 

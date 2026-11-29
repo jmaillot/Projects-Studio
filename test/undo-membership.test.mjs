@@ -241,15 +241,8 @@ test('D-06: the local-mode undo stays a plain restore(snap) with zero API calls'
   const idxGate = body.indexOf('if (!api.enabled) return;');
   const idxSet = body.indexOf('setMemberTeams', idxGate);
   assert.ok(idxGate > -1 && idxSet > -1, 'the undo path gates on api.enabled before any membership write');
-  assert.ok(
-    !body.slice(idxRestore, idxGate).includes('setMemberTeams'),
-    'no membership write appears before the api.enabled gate',
-  );
-  assert.equal(
-    [...body.matchAll(/setMemberTeams/g)].length,
-    1,
-    'the undo path performs exactly one membership-write call site',
-  );
+  assert.ok(!body.slice(idxRestore, idxGate).includes('setMemberTeams'), 'no membership write appears before the api.enabled gate');
+  assert.equal([...body.matchAll(/setMemberTeams/g)].length, 1, 'the undo path performs exactly one membership-write call site');
 });
 
 /* WR-01 (Gap 1) source-scan pin: the undo onAction early-returns on
@@ -312,4 +305,3 @@ test('WR-02: pushNow() takes and releases the shared pushing mutex around its PU
   const pushBody = src.slice(src.indexOf('async function push()'), start);
   assert.match(pushBody, /pushing = true/, 'push() retains its own take of the same shared mutex');
 });
-

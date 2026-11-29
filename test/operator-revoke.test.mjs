@@ -23,17 +23,14 @@ const revoke = (cookie, userId, srv = server) =>
     headers: { cookie },
   });
 
-const authedGet = (cookie, srv = server) =>
-  fetch(`${srv.base}/api/auth/sessions`, { headers: { cookie } });
+const authedGet = (cookie, srv = server) => fetch(`${srv.base}/api/auth/sessions`, { headers: { cookie } });
 
 function userRow(email, srv = server) {
   return withDb(srv.dbPath, db => db.prepare('select * from users where email = ?').get(email));
 }
 
 const sessionCount = (email, srv = server) =>
-  withDb(srv.dbPath, db =>
-    db.prepare('select count(*) as n from sessions s join users u on u.id = s.user_id where u.email = ?').get(email).n,
-  );
+  withDb(srv.dbPath, db => db.prepare('select count(*) as n from sessions s join users u on u.id = s.user_id where u.email = ?').get(email).n);
 
 const securityRows = (email, srv = server) =>
   withDb(srv.dbPath, db =>
@@ -149,8 +146,7 @@ test('D-113 pre-v1.4 database: the boot stamp flags the ADMIN_EMAIL account and 
   await first.stop();
 
   const second = await startServer({ dataDir: dir, env: { MASTER_KEY: 'projects-op-legacy-key' } });
-  const flagOf = email =>
-    withDb(second.dbPath, db => db.prepare('select is_instance_admin as f from users where email = ?').get(email)?.f);
+  const flagOf = email => withDb(second.dbPath, db => db.prepare('select is_instance_admin as f from users where email = ?').get(email)?.f);
   assert.equal(flagOf(ADMIN_EMAIL), 1, 'the ADMIN_EMAIL-matching account is now flagged');
   assert.equal(flagOf('legacy@test.local'), 0, 'other accounts remain unflagged');
   await second.stop();
@@ -165,8 +161,7 @@ test('D-113 pre-v1.4 database: the boot stamp flags the ADMIN_EMAIL account and 
 
 /* --------------------- D-121 users-list route (plan 22-02 task 1) --------------------- */
 
-const listUsers = (cookie, srv = server) =>
-  fetch(`${srv.base}/api/auth/operator/users`, { headers: { cookie } });
+const listUsers = (cookie, srv = server) => fetch(`${srv.base}/api/auth/operator/users`, { headers: { cookie } });
 
 test('D-121: operator gets 200 with rows exposing exactly the D-121 fields plus the promotion stamps', async () => {
   const operator = (await login(server.base, ADMIN_EMAIL, ADMIN_PASSWORD)).client;
@@ -231,7 +226,7 @@ test('workspace owner membership WITHOUT the flag is refused — the gate reads 
   // (memberships vs the users column); the gate must read the column only.
   withDb(server2.dbPath, db =>
     db
-      .prepare('insert into memberships (workspace_id, user_id, role) select id, ?, \'owner\' from workspaces where slug = \'acme\'')
+      .prepare("insert into memberships (workspace_id, user_id, role) select id, ?, 'owner' from workspaces where slug = 'acme'")
       .run(userRow('wsadmin@test.local', server2).id),
   );
   await signup(server2.base, { name: 'wsVictim', email: 'wsvictim@test.local', password: GOOD });

@@ -18,7 +18,7 @@ import { probeS3, downloadToStaged, s3Request } from '../export/s3.js';
 
 /* In-process S3-shaped sink. handler(req, res) keyed on method+path. */
 function startSink(handler) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const server = http.createServer(handler);
     server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
   });
@@ -35,8 +35,7 @@ function sinkConfig(port, bucket = 'projects-studio') {
   };
 }
 
-const XML = (code) =>
-  `<?xml version="1.0"?><Error><Code>${code}</Code><Message>msg</Message></Error>`;
+const XML = code => `<?xml version="1.0"?><Error><Code>${code}</Code><Message>msg</Message></Error>`;
 
 test('probe: success (head ok, put ok, delete ok) on plain http carries httpWarning', async () => {
   const { server, port } = await startSink((req, res) => {
@@ -138,13 +137,13 @@ test('download seam: corrupted body refuses with keyed sha256Mismatch and remove
     const goodSha = crypto.createHash('sha256').update('ORIGINAL').digest('hex');
     await assert.rejects(
       () => downloadToStaged(sinkConfig(port), 'backup-task-t1/a.tar.gz', goodSha, stagingDir),
-      (err) => {
+      err => {
         assert.equal(err.s3Class, 'sha256Mismatch');
         assert.match(err.message, /sha256 mismatch/);
         return true;
       },
     );
-    const leftovers = fs.readdirSync(stagingDir).filter((f) => f.endsWith('.tmp'));
+    const leftovers = fs.readdirSync(stagingDir).filter(f => f.endsWith('.tmp'));
     assert.equal(leftovers.length, 0, 'staged temp file removed on refusal');
   } finally {
     server.close();
@@ -187,7 +186,10 @@ function startS3Sink({ failPart = null, discard = false, completeErrorBody = fal
         const id = `upload-${++uploadIdCounter}`;
         state.initUploadIds.push(id);
         state.parts.set(id, new Map());
-        return respond(200, `<?xml version="1.0"?><InitiateMultipartUploadResult><Bucket>projects-studio</Bucket><Key>${path}</Key><UploadId>${id}</UploadId></InitiateMultipartUploadResult>`);
+        return respond(
+          200,
+          `<?xml version="1.0"?><InitiateMultipartUploadResult><Bucket>projects-studio</Bucket><Key>${path}</Key><UploadId>${id}</UploadId></InitiateMultipartUploadResult>`,
+        );
       }
       // CompleteMultipartUpload: POST <key>?uploadId=
       if (req.method === 'POST' && url.searchParams.has('uploadId')) {
@@ -197,7 +199,10 @@ function startS3Sink({ failPart = null, discard = false, completeErrorBody = fal
           // MIN-06 regression input: HTTP 200 with an error in the body (S3 quirk)
           return respond(200, '<?xml version="1.0"?><Error><Code>InternalError</Code><Message>we committed it anyway</Message></Error>');
         }
-        return respond(200, `<?xml version="1.0"?><CompleteMultipartUploadResult><Location>lo</Location><Bucket>projects-studio</Bucket><Key>${path}</Key><ETag>"etag"</ETag></CompleteMultipartUploadResult>`);
+        return respond(
+          200,
+          `<?xml version="1.0"?><CompleteMultipartUploadResult><Location>lo</Location><Bucket>projects-studio</Bucket><Key>${path}</Key><ETag>"etag"</ETag></CompleteMultipartUploadResult>`,
+        );
       }
       // UploadPart: PUT <key>?partNumber=&uploadId=
       if (req.method === 'PUT' && url.searchParams.has('uploadId')) {
@@ -274,14 +279,11 @@ test('executor: payload above threshold goes CreateMultipartUpload → serial pa
   const { server, port, state } = await startS3Sink();
   try {
     const progress = [];
-    const result = await uploadArchive(
-      sinkConfig(port),
-      staged,
-      'backup-task-t1/big.tar.gz',
-      sha,
-      (done, total) => progress.push([done, total]),
-      { thresholdBytes: 4 * KB, partSize, backoffMs: () => 1 },
-    );
+    const result = await uploadArchive(sinkConfig(port), staged, 'backup-task-t1/big.tar.gz', sha, (done, total) => progress.push([done, total]), {
+      thresholdBytes: 4 * KB,
+      partSize,
+      backoffMs: () => 1,
+    });
     assert.equal(result.mode, 'multipart');
     assert.equal(result.partsTotal, 5);
     assert.equal(state.initUploadIds.length, 1, 'one multipart initiated');
@@ -298,7 +300,13 @@ test('executor: payload above threshold goes CreateMultipartUpload → serial pa
     const completeXml = state.completed[0].body.toString('utf8');
     for (let n = 1; n <= 5; n++) assert.match(completeXml, new RegExp(`<PartNumber>${n}</PartNumber>`), `complete lists part ${n}`);
     assert.ok(state.objects.get('backup-task-t1/big.tar.gz.sha256'), 'sidecar uploaded after complete');
-    assert.deepEqual(progress, [[1, 5], [2, 5], [3, 5], [4, 5], [5, 5]]);
+    assert.deepEqual(progress, [
+      [1, 5],
+      [2, 5],
+      [3, 5],
+      [4, 5],
+      [5, 5],
+    ]);
   } finally {
     server.close();
     fs.rmSync(staged, { force: true });
@@ -313,11 +321,11 @@ test('executor: a part failing twice then succeeding resumes from the SAME stage
   fs.writeFileSync(staged, bytes);
   const { server, port, state } = await startS3Sink({ failPart: { partNumber: 2, failTimes: 2 } });
   try {
-    const result = await uploadArchive(
-      sinkConfig(port), staged, 'backup-task-t1/retry.tar.gz', sha,
-      () => {},
-      { thresholdBytes: 1, partSize, backoffMs: () => 1 },
-    );
+    const result = await uploadArchive(sinkConfig(port), staged, 'backup-task-t1/retry.tar.gz', sha, () => {}, {
+      thresholdBytes: 1,
+      partSize,
+      backoffMs: () => 1,
+    });
     assert.equal(result.mode, 'multipart');
     assert.equal(state.aborted.length, 0, 'no abort when a part recovers within the attempt budget');
     const parts = state.parts.get(state.initUploadIds[0]);
@@ -325,7 +333,11 @@ test('executor: a part failing twice then succeeding resumes from the SAME stage
     const ok = parts.get(2)[2];
     assert.equal(ok.toString('hex'), bytes.subarray(partSize, 2 * partSize).toString('hex'), 'the retried attempt re-sends the SAME byte range (D-88-16)');
     for (const attempt of parts.get(2)) {
-      assert.equal(attempt.toString('hex'), bytes.subarray(partSize, 2 * partSize).toString('hex'), 'EVERY attempt re-sends the SAME byte range (D-88-16: re-read from the immutable file)');
+      assert.equal(
+        attempt.toString('hex'),
+        bytes.subarray(partSize, 2 * partSize).toString('hex'),
+        'EVERY attempt re-sends the SAME byte range (D-88-16: re-read from the immutable file)',
+      );
     }
     assert.equal(state.completed.length, 1);
   } finally {
@@ -342,12 +354,9 @@ test('executor: a part failing 3 times triggers AbortMultipartUpload and rejects
   const { server, port, state } = await startS3Sink({ failPart: { partNumber: 1, failTimes: 99 } });
   try {
     await assert.rejects(
-      () => uploadArchive(
-        sinkConfig(port), staged, 'backup-task-t1/aborted.tar.gz', sha,
-        () => {},
-        { thresholdBytes: 1, partSize: 4 * KB, backoffMs: () => 1 },
-      ),
-      (err) => {
+      () =>
+        uploadArchive(sinkConfig(port), staged, 'backup-task-t1/aborted.tar.gz', sha, () => {}, { thresholdBytes: 1, partSize: 4 * KB, backoffMs: () => 1 }),
+      err => {
         assert.match(err.message, /503/);
         return true;
       },
@@ -371,7 +380,11 @@ test('executor: memory stays bounded — every byte path is a createReadStream s
   const executor = src.slice(src.indexOf('BACKUP UPLOAD EXECUTOR'));
   assert.ok(!executor.includes('readFileSync'), 'no readFileSync in the executor — never a whole-file Buffer');
   assert.ok(!executor.includes('readFile('), 'no readFile in the executor');
-  assert.match(executor, /createReadStream\(stagedPath, \{ start, end, highWaterMark: 1024 \* 1024 \}\)/, 'parts stream as 1 MiB-bounded slices of the staged file');
+  assert.match(
+    executor,
+    /createReadStream\(stagedPath, \{ start, end, highWaterMark: 1024 \* 1024 \}\)/,
+    'parts stream as 1 MiB-bounded slices of the staged file',
+  );
   assert.match(executor, /sha256Range\(stagedPath, start, end\)/, 'part hashes stream from the same bounded ranges');
   /* Functional backstop: a file four times the part size uploads with
      exact serial ranges (proves slicing, not buffering, feeds the wire). */
@@ -382,11 +395,11 @@ test('executor: memory stays bounded — every byte path is a createReadStream s
   fs.writeFileSync(staged, bytes);
   const { server, port, state } = await startS3Sink();
   try {
-    const result = await uploadArchive(
-      sinkConfig(port), staged, 'backup-task-t1/bounded.tar.gz', sha,
-      () => {},
-      { thresholdBytes: 1, partSize, backoffMs: () => 1 },
-    );
+    const result = await uploadArchive(sinkConfig(port), staged, 'backup-task-t1/bounded.tar.gz', sha, () => {}, {
+      thresholdBytes: 1,
+      partSize,
+      backoffMs: () => 1,
+    });
     assert.equal(result.partsTotal, 3);
     const received = [];
     for (let n = 1; n <= 3; n++) received.push(state.parts.get(state.initUploadIds[0]).get(n)[0]);
@@ -456,7 +469,10 @@ test('host construction: an endpoint path prefix is preserved in both addressing
   });
   try {
     await s3Request({ ...sinkConfig(port), endpoint: `http://127.0.0.1:${port}/alias` }, { method: 'PUT', key: 'k.bin', body: Buffer.from('x') });
-    await s3Request({ ...sinkConfig(port), endpoint: `http://127.0.0.1:${port}/alias`, pathStyle: false }, { method: 'PUT', key: 'k.bin', body: Buffer.from('x') });
+    await s3Request(
+      { ...sinkConfig(port), endpoint: `http://127.0.0.1:${port}/alias`, pathStyle: false },
+      { method: 'PUT', key: 'k.bin', body: Buffer.from('x') },
+    );
     assert.deepEqual(seen, [
       { host: `127.0.0.1:${port}`, url: '/alias/projects-studio/k.bin' },
       { host: `projects-studio.127.0.0.1:${port}`, url: '/alias/k.bin' },
@@ -494,14 +510,15 @@ test('min-05: an early error response destroys the piped request stream (no orph
     const stream = fs.createReadStream(staged, { highWaterMark: 1024 * 1024 });
     try {
       await assert.rejects(
-        () => s3Request(sinkConfig(port), {
-          method: 'PUT',
-          key: 'k.bin',
-          body: stream,
-          bodyLength: 64 * KB,
-          payloadHash: crypto.createHash('sha256').update(fs.readFileSync(staged)).digest('hex'),
-        }),
-        (err) => {
+        () =>
+          s3Request(sinkConfig(port), {
+            method: 'PUT',
+            key: 'k.bin',
+            body: stream,
+            bodyLength: 64 * KB,
+            payloadHash: crypto.createHash('sha256').update(fs.readFileSync(staged)).digest('hex'),
+          }),
+        err => {
           assert.match(err.message, /503/);
           return true;
         },
@@ -524,12 +541,8 @@ test('min-06: a Complete answered 200-with-<Error> does NOT abort the committed 
   const { server, port, state } = await startS3Sink({ completeErrorBody: true });
   try {
     await assert.rejects(
-      () => uploadArchive(
-        sinkConfig(port), staged, 'backup-task-t1/comp-err.tar.gz', sha,
-        () => {},
-        { thresholdBytes: 1, partSize, backoffMs: () => 1 },
-      ),
-      (err) => {
+      () => uploadArchive(sinkConfig(port), staged, 'backup-task-t1/comp-err.tar.gz', sha, () => {}, { thresholdBytes: 1, partSize, backoffMs: () => 1 }),
+      err => {
         assert.match(err.message, /object may exist/);
         return true;
       },
@@ -553,12 +566,18 @@ test('min-04: cancellation between multipart parts aborts the transaction and re
     // Simulate a shutdown flip after the first part lands (MIN-04: cancel at the upload boundary)
     let cancelled = false;
     await assert.rejects(
-      () => uploadArchive(
-        sinkConfig(port), staged, 'backup-task-t1/cancel.tar.gz', sha,
-        () => { cancelled = true; },
-        { thresholdBytes: 1, partSize, backoffMs: () => 1, isCancelled: () => cancelled },
-      ),
-      (err) => {
+      () =>
+        uploadArchive(
+          sinkConfig(port),
+          staged,
+          'backup-task-t1/cancel.tar.gz',
+          sha,
+          () => {
+            cancelled = true;
+          },
+          { thresholdBytes: 1, partSize, backoffMs: () => 1, isCancelled: () => cancelled },
+        ),
+      err => {
         assert.match(err.message, /cancelled/);
         return true;
       },
@@ -588,4 +607,3 @@ test('min-01: NoSuchBucket probe failures surface their own s3NoBucket class, no
     server.close();
   }
 });
-

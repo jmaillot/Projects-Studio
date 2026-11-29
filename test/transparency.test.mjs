@@ -21,14 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { login, startServer } from './helpers/server.mjs';
-import {
-  createVisibilityFixtureDb,
-  VIS_ACTORS,
-  VIS_PASSWORD,
-  VIS_USER_IDS,
-  VIS_WS,
-  VISIBILITY_MODEL,
-} from './helpers/visibility-fixture.mjs';
+import { createVisibilityFixtureDb, VIS_ACTORS, VIS_PASSWORD, VIS_USER_IDS, VIS_WS, VISIBILITY_MODEL } from './helpers/visibility-fixture.mjs';
 
 const EMAILS = Object.freeze({
   m_admin: 'admin@visfix.local',
@@ -55,8 +48,7 @@ let server;
 let dir;
 const S = {}; // mid → cookie client
 
-const vis = (client, memberId, slug = VIS_WS.slug) =>
-  client.get(`/api/workspaces/${slug}/members/${memberId}/visibility`);
+const vis = (client, memberId, slug = VIS_WS.slug) => client.get(`/api/workspaces/${slug}/members/${memberId}/visibility`);
 const docIds = async mid => {
   const res = await S[mid].get(`/api/workspaces/${VIS_WS.slug}`);
   assert.equal(res.status, 200, `${mid} reads the redacted doc`);
@@ -70,7 +62,9 @@ const endpointIds = async mid => {
     /* Phase 52 UI review: the optional teamName (a SINGLE team name for
        team-granted access) is allowed; rosters and access lists still are not. */
     assert.deepEqual(
-      Object.keys(p).filter(k => k !== 'teamName').sort(),
+      Object.keys(p)
+        .filter(k => k !== 'teamName')
+        .sort(),
       ['id', 'name', 'reason'],
       'project entries carry exactly {id, name, reason[, teamName]} — no rosters, no access lists',
     );
@@ -174,7 +168,11 @@ test('documented divergence: admin × team-only grant — the funnel is the auth
     assert.equal(res.data.projects.find(p => p.id === teamCell).reason, 'team', `${teamCell}: the live team link is the first matching reason`);
   }
   const served = await docIds('m_admin2');
-  assert.deepEqual(served.sort(), ['p_legacy', 'p_open', 'p_publicgain'], 'the admin doc-GET stays access-list-gated — a pinned divergence, not parity (mirror-drift precedent)');
+  assert.deepEqual(
+    served.sort(),
+    ['p_legacy', 'p_open', 'p_publicgain'],
+    'the admin doc-GET stays access-list-gated — a pinned divergence, not parity (mirror-drift precedent)',
+  );
 });
 
 /* ---- 4. Reason rows (D-52-5/D-52-6): first-match coarse codes ---- */

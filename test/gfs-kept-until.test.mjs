@@ -54,28 +54,18 @@ async function makeTask(srv, op, name) {
    kept-position computation reads rows only, never the archive bytes. */
 function seedRun(srv, taskId, { id, at, status = 'succeeded' }) {
   withDb(srv.dbPath, db =>
-    db.prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)').run(
-      id,
-      taskId,
-      JSON.stringify({ kind: 'instance' }),
-      'scheduled',
-      status,
-      at,
-      at,
-    ),
+    db
+      .prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)')
+      .run(id, taskId, JSON.stringify({ kind: 'instance' }), 'scheduled', status, at, at),
   );
   return id;
 }
 
 const setRetention = (srv, taskId, retention) =>
   withDb(srv.dbPath, db =>
-    db.prepare('update backup_tasks set retention_daily = ?, retention_weekly = ?, retention_monthly = ?, retention_yearly = ? where id = ?').run(
-      retention.daily ?? 7,
-      retention.weekly ?? 4,
-      retention.monthly ?? 12,
-      retention.yearly ?? 5,
-      taskId,
-    ),
+    db
+      .prepare('update backup_tasks set retention_daily = ?, retention_weekly = ?, retention_monthly = ?, retention_yearly = ? where id = ?')
+      .run(retention.daily ?? 7, retention.weekly ?? 4, retention.monthly ?? 12, retention.yearly ?? 5, taskId),
   );
 
 const history = async (op, taskId) => {

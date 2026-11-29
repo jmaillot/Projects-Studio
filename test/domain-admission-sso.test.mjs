@@ -82,7 +82,10 @@ test('DP-4: an out-of-list SSO email is refused after email_verified — generic
     });
 
     /* D-09 PII pin: the refusal log carries the domain only, never the local part. */
-    const line = server.output().split('\n').find(l => l.includes('sso signup domain refused'));
+    const line = server
+      .output()
+      .split('\n')
+      .find(l => l.includes('sso signup domain refused'));
     assert.ok(line, 'the DP-4 refusal log line is missing');
     assert.ok(line.includes('b.com'), `the refusal line must carry the domain, got: ${line}`);
     assert.ok(!line.includes('outsider'), `the refusal line must NEVER carry the email local part, got: ${line}`);
@@ -232,7 +235,10 @@ test('DP-5: loosening the list revives the refused invite — the next SSO login
     withDb(server.dbPath, db => {
       const user = db.prepare('select * from users where email = ?').get('revive@x.com');
       assert.equal(db.prepare('select count(*) as n from memberships where user_id = ?').get(user.id).n, 1, 'the membership was granted');
-      assert.ok(db.prepare('select * from security_log where user_id = ? and verb = ?').get(user.id, 'sso_invite_accepted'), 'the sso_invite_accepted verb fired');
+      assert.ok(
+        db.prepare('select * from security_log where user_id = ? and verb = ?').get(user.id, 'sso_invite_accepted'),
+        'the sso_invite_accepted verb fired',
+      );
     });
   } finally {
     await server.stop();
@@ -324,7 +330,11 @@ test('immunity 1 — a linked identity re-logs in after mid-life tightening: the
     assert.ok(!server.output().includes('sso signup domain refused'), 'boot 2: NO DP-4 refusal logged for the linked identity');
     withDb(server.dbPath, db => {
       assert.equal(db.prepare('select count(*) as n from users where email = ?').get('linked@a.com').n, 1, 'the user row is unchanged — no second account');
-      assert.equal(db.prepare('select count(*) as n from oidc_identities where subject = ?').get('sub-imm1').n, 1, 'the identity row is unchanged — no re-link churn');
+      assert.equal(
+        db.prepare('select count(*) as n from oidc_identities where subject = ?').get('sub-imm1').n,
+        1,
+        'the identity row is unchanged — no re-link churn',
+      );
     });
   } finally {
     await server.stop();
@@ -340,8 +350,20 @@ test('immunity 2 — a pre-seeded linked identity logs in under a list that excl
   let server = await startServer({ dataDir, env: { ...oidcEnv() } });
   try {
     withDb(server.dbPath, db => {
-      db.prepare('insert into users (id, email, name, password_hash, created_at) values (?,?,?,?,?)').run('u_imm2', 'seeded@x.com', 'Seeded User', 'not-a-real-scrypt-hash', Date.now());
-      db.prepare('insert into oidc_identities (id, user_id, issuer, subject, created_at) values (?,?,?,?,?)').run('i_imm2', 'u_imm2', idp.issuer, 'sub-imm2', Date.now());
+      db.prepare('insert into users (id, email, name, password_hash, created_at) values (?,?,?,?,?)').run(
+        'u_imm2',
+        'seeded@x.com',
+        'Seeded User',
+        'not-a-real-scrypt-hash',
+        Date.now(),
+      );
+      db.prepare('insert into oidc_identities (id, user_id, issuer, subject, created_at) values (?,?,?,?,?)').run(
+        'i_imm2',
+        'u_imm2',
+        idp.issuer,
+        'sub-imm2',
+        Date.now(),
+      );
     });
   } finally {
     await server.stop();
@@ -410,7 +432,11 @@ test('immunity 3 — an existing member re-invited to another workspace under a 
     withDb(server.dbPath, db => {
       const invite = db.prepare('select used_at from invites where email = ?').get('member@x.com');
       /* Two invite rows exist (A consumed, B pending) — assert on the B row via its token-time email and used_at IS NULL count. */
-      assert.equal(db.prepare('select count(*) as n from invites where email = ? and used_at is null').get('member@x.com').n, 1, 'exactly one invite (B) stays pending — the refusal consumed NOTHING');
+      assert.equal(
+        db.prepare('select count(*) as n from invites where email = ? and used_at is null').get('member@x.com').n,
+        1,
+        'exactly one invite (B) stays pending — the refusal consumed NOTHING',
+      );
       const user = db.prepare('select * from users where email = ?').get('member@x.com');
       assert.equal(db.prepare('select count(*) as n from memberships where user_id = ?').get(user.id).n, 1, 'the existing membership in A is untouched');
       assert.ok(invite, 'the invite rows survive the refusal');
@@ -427,7 +453,11 @@ test('immunity 3 — an existing member re-invited to another workspace under a 
     withDb(server.dbPath, db => {
       const user = db.prepare('select * from users where email = ?').get('member@x.com');
       assert.equal(db.prepare('select count(*) as n from memberships where user_id = ?').get(user.id).n, 2, 'the membership in B was granted on revival');
-      assert.equal(db.prepare('select count(*) as n from invites where email = ? and used_at is null').get('member@x.com').n, 0, 'the revived accept consumed the pending invite');
+      assert.equal(
+        db.prepare('select count(*) as n from invites where email = ? and used_at is null').get('member@x.com').n,
+        0,
+        'the revived accept consumed the pending invite',
+      );
     });
   } finally {
     await server.stop();
@@ -441,7 +471,10 @@ const matrixLineOf = out => out.split('\n').find(l => l.includes('domains: door 
 test('D-11: boot logs ONE combined line carrying all five door labels (SC4 — no reader assembly)', async () => {
   const server = await startServer({ env: { ...oidcEnv(), ALLOW_SIGNUP_DOMAINS: 'a.com', ALLOW_INVITE_DOMAINS: 'b.com' } });
   try {
-    const lines = server.output().split('\n').filter(l => l.includes('domains: door matrix'));
+    const lines = server
+      .output()
+      .split('\n')
+      .filter(l => l.includes('domains: door matrix'));
     assert.equal(lines.length, 1, `exactly one combined matrix line, got ${lines.length}`);
     for (const door of ['signup:', 'invite-create:', 'invite-accept:', 'sso-jit:', 'sso-reconcile:']) {
       assert.ok(lines[0].includes(door), `the combined line must carry the ${door} label, got: ${lines[0]}`);
@@ -471,7 +504,10 @@ test('D-11: unset ALLOW_INVITE_DOMAINS inherits the signup list on all three inv
   try {
     const line = matrixLineOf(server.output());
     assert.ok(line, 'the combined matrix line is missing');
-    assert.ok(line.includes('invite-create: a.com') && line.includes('invite-accept: a.com') && line.includes('sso-reconcile: a.com'), `inherit direction 1: ${line}`);
+    assert.ok(
+      line.includes('invite-create: a.com') && line.includes('invite-accept: a.com') && line.includes('sso-reconcile: a.com'),
+      `inherit direction 1: ${line}`,
+    );
   } finally {
     await server.stop();
   }
@@ -483,7 +519,10 @@ test('D-11: an own wider invite list stands alone on the invite doors (D-03/D-04
     const line = matrixLineOf(server.output());
     assert.ok(line, 'the combined matrix line is missing');
     assert.ok(line.includes('signup: a.com') && line.includes('sso-jit: a.com'), `signup doors keep their own list: ${line}`);
-    assert.ok(line.includes('invite-create: b.com, c.com') && line.includes('invite-accept: b.com, c.com') && line.includes('sso-reconcile: b.com, c.com'), `invite doors show the wider own list: ${line}`);
+    assert.ok(
+      line.includes('invite-create: b.com, c.com') && line.includes('invite-accept: b.com, c.com') && line.includes('sso-reconcile: b.com, c.com'),
+      `invite doors show the wider own list: ${line}`,
+    );
   } finally {
     await server.stop();
   }
@@ -503,7 +542,14 @@ test("D-11: set-but-empty shows 'deny-all' on the signup doors; a fully absent e
   try {
     const line = matrixLineOf(off.output());
     assert.ok(line, 'the combined matrix line is missing');
-    assert.ok(line.includes('signup: off') && line.includes('invite-create: off') && line.includes('invite-accept: off') && line.includes('sso-jit: off') && line.includes('sso-reconcile: off'), `off row: ${line}`);
+    assert.ok(
+      line.includes('signup: off') &&
+        line.includes('invite-create: off') &&
+        line.includes('invite-accept: off') &&
+        line.includes('sso-jit: off') &&
+        line.includes('sso-reconcile: off'),
+      `off row: ${line}`,
+    );
   } finally {
     await off.stop();
   }

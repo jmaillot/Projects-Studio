@@ -85,9 +85,11 @@ after(async () => {
 /* ------------------------- retired scope substrate ------------------------- */
 
 test('the scope columns still exist on memberships and invites (sweep input)', () => {
-  const cols = withDb(server.dbPath, db =>
-    db.prepare("select name from pragma_table_info('memberships') where name = 'scope'").all().length +
-    db.prepare("select name from pragma_table_info('invites') where name = 'scope'").all().length,
+  const cols = withDb(
+    server.dbPath,
+    db =>
+      db.prepare("select name from pragma_table_info('memberships') where name = 'scope'").all().length +
+      db.prepare("select name from pragma_table_info('invites') where name = 'scope'").all().length,
   );
   assert.equal(cols, 2, 'both scope columns survive as legacy sweep input');
 });
@@ -139,7 +141,11 @@ test('a plain member\u2019s doc GET omits private projects they are not on and e
 
 test('a member on the access list reads the private project; the owner (admin) sees everything', async () => {
   const ownerView = (await owner.get('/api/workspaces/acme')).data;
-  assert.equal(ownerView.doc.data.projects.some(p => p.id === 'p_priv1'), true, 'admin bypass survives (D-49-1)');
+  assert.equal(
+    ownerView.doc.data.projects.some(p => p.id === 'p_priv1'),
+    true,
+    'admin bypass survives (D-49-1)',
+  );
 
   // Add the member to p_priv1's access list via the roster route.
   const roster = (await owner.get('/api/workspaces/acme/members')).data.members;
@@ -150,7 +156,11 @@ test('a member on the access list reads the private project; the owner (admin) s
   p.members.push(memberMid);
   assert.equal((await owner.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);
   const view = (await member.get('/api/workspaces/acme')).data;
-  assert.equal(view.doc.data.projects.some(p => p.id === 'p_priv1'), true, 'access-list membership opens the private project');
+  assert.equal(
+    view.doc.data.projects.some(p => p.id === 'p_priv1'),
+    true,
+    'access-list membership opens the private project',
+  );
 });
 
 test('a stale doc PUT cannot resurrect a hidden row', async () => {
@@ -165,7 +175,11 @@ test('a stale doc PUT cannot resurrect a hidden row', async () => {
 
   // The member's stale view still carries p_priv1; the merge reserves it.
   const stale = structuredClone((await member.get('/api/workspaces/acme')).data.doc);
-  assert.equal(stale.data.projects.some(p => p.id === 'p_priv1'), false, 'precondition: the member no longer sees p_priv1');
+  assert.equal(
+    stale.data.projects.some(p => p.id === 'p_priv1'),
+    false,
+    'precondition: the member no longer sees p_priv1',
+  );
   stale.data.projects.push({ id: 'p_priv1', key: 'prv1', name: 'Resurrected', private: true, members: [], teams: [] });
   const saved = await member.put('/api/workspaces/acme', { revision: 999999, doc: stale });
   assert.notEqual(saved.status, 200, 'a stale revision is rejected outright');
@@ -192,10 +206,22 @@ test('the assignee write-guard passes an assignee on the access list', async () 
   const doc = structuredClone(live.doc);
   const p = doc.data.projects.find(p => p.id === 'p_priv1');
   if (!p.members.includes(memberMid)) p.members.push(memberMid);
-  doc.data.tasks.push({ id: 't_guard_ok', key: 'GRD-2', title: 'Guard pass probe', status: 'todo', assignee: memberMid, project: 'p_priv1', labels: [], subtasks: [] });
+  doc.data.tasks.push({
+    id: 't_guard_ok',
+    key: 'GRD-2',
+    title: 'Guard pass probe',
+    status: 'todo',
+    assignee: memberMid,
+    project: 'p_priv1',
+    labels: [],
+    subtasks: [],
+  });
   const res = await owner.put('/api/workspaces/acme', { revision: live.revision, doc });
   assert.equal(res.status, 200, 'the write lands');
-  assert.ok(storedDoc().data.tasks.some(t => t.id === 't_guard_ok'), 'the task is stored');
+  assert.ok(
+    storedDoc().data.tasks.some(t => t.id === 't_guard_ok'),
+    'the task is stored',
+  );
   // Restore the closed state for the file-serve cells below.
   const restore = (await owner.get('/api/workspaces/acme')).data;
   const rdoc = structuredClone(restore.doc);
@@ -347,17 +373,53 @@ test('send-time guards: an assignee off the private access list is never reminde
       withDb(mail.dbPath, db => {
         const live = JSON.parse(db.prepare('select doc from workspaces where id = ?').get(wsRow.id).doc);
         live.data.tasks.push(
-          { id: 't_on', key: 'ON-1', title: 'On-list reminder task', status: 'todo', assignee: onMid, project: 'p_priv', due: '2027-03-15', labels: [], subtasks: [] },
-          { id: 't_off', key: 'OFF-1', title: 'Off-list reminder task', status: 'todo', assignee: offMid, project: 'p_priv', due: '2027-03-15', labels: [], subtasks: [] },
-          { id: 't_admin', key: 'AD-1', title: 'Admin reminder task', status: 'todo', assignee: ownerMid, project: 'p_priv', due: '2027-03-15', labels: [], subtasks: [] },
+          {
+            id: 't_on',
+            key: 'ON-1',
+            title: 'On-list reminder task',
+            status: 'todo',
+            assignee: onMid,
+            project: 'p_priv',
+            due: '2027-03-15',
+            labels: [],
+            subtasks: [],
+          },
+          {
+            id: 't_off',
+            key: 'OFF-1',
+            title: 'Off-list reminder task',
+            status: 'todo',
+            assignee: offMid,
+            project: 'p_priv',
+            due: '2027-03-15',
+            labels: [],
+            subtasks: [],
+          },
+          {
+            id: 't_admin',
+            key: 'AD-1',
+            title: 'Admin reminder task',
+            status: 'todo',
+            assignee: ownerMid,
+            project: 'p_priv',
+            due: '2027-03-15',
+            labels: [],
+            subtasks: [],
+          },
         );
         db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(live), wsRow.id);
       });
       const emitted = await triggerReminders(mail, at8('2027-03-15'));
       const reminders = emitted.filter(n => n.type === 'due_reminder');
-      assert.ok(reminders.some(n => n.task === 't_on' && n.to === onMid), 'on-list reminder delivered');
+      assert.ok(
+        reminders.some(n => n.task === 't_on' && n.to === onMid),
+        'on-list reminder delivered',
+      );
       assert.ok(!reminders.some(n => n.task === 't_off'), 'no reminder row for the off-list assignee');
-      assert.ok(reminders.some(n => n.task === 't_admin' && n.to === ownerMid), 'admin assignee still reminded');
+      assert.ok(
+        reminders.some(n => n.task === 't_admin' && n.to === ownerMid),
+        'admin assignee still reminded',
+      );
     });
 
     await t.test('the email mirror never queues an off-list reminder email', async () => {
@@ -365,7 +427,10 @@ test('send-time guards: an assignee off the private access list is never reminde
       while (!smtp.messages.some(raw => textPart(raw).includes('On-list reminder task')) && Date.now() < deadline) {
         await new Promise(r => setTimeout(r, 50));
       }
-      assert.ok(smtp.messages.some(raw => textPart(raw).includes('On-list reminder task')), 'the on-list reminder email arrived');
+      assert.ok(
+        smtp.messages.some(raw => textPart(raw).includes('On-list reminder task')),
+        'the on-list reminder email arrived',
+      );
       assert.ok(!smtp.messages.some(raw => textPart(raw).includes('Off-list reminder task')), 'no off-list email');
     });
   } finally {
@@ -391,8 +456,16 @@ test('fixture: activity rows and recent-search terms planted on public and priva
 
 test('the member\u2019s activity feed and recent searches carry zero private-project references', async () => {
   const view = (await member.get('/api/workspaces/acme')).data;
-  assert.deepEqual(view.doc.data.activity.map(a => a.id), ['act_in'], 'the activity feed lists no private event');
-  assert.deepEqual(view.doc.data.recentSearches, ['In Scope planning', 'generic term'], 'recent-search terms naming a private project are scrubbed ("In Scope planning" survives — its only hidden collision was scope-derived, retired with the scope term)');
+  assert.deepEqual(
+    view.doc.data.activity.map(a => a.id),
+    ['act_in'],
+    'the activity feed lists no private event',
+  );
+  assert.deepEqual(
+    view.doc.data.recentSearches,
+    ['In Scope planning', 'generic term'],
+    'recent-search terms naming a private project are scrubbed ("In Scope planning" survives — its only hidden collision was scope-derived, retired with the scope term)',
+  );
 });
 
 /* ---- Phase 34 (SEARCH-01, D-13): tokenized redaction end-to-end ---- */
@@ -496,7 +569,10 @@ test('the assign notify and the watcher set ride the same eligibility filter', (
   clientCreateTask({ title: 'Out of scope assign', project: 'p_out', assignees: ['m_marked'] });
   assert.ok(!CD().notifs.some(n => n.to === 'm_marked' && n.type === 'assign'), 'no assign notify to an out-of-scope assignee');
   clientCreateTask({ title: 'In scope assign', project: 'p_in', assignees: ['m_marked'] });
-  assert.ok(CD().notifs.some(n => n.to === 'm_marked' && n.type === 'assign'), 'in-scope assignee still notified');
+  assert.ok(
+    CD().notifs.some(n => n.to === 'm_marked' && n.type === 'assign'),
+    'in-scope assignee still notified',
+  );
   const tOut = { id: 't3', project: 'p_out', assignees: ['m_plain'], creator: 'm_marked' };
   const watchers = clientTaskWatchers(tOut);
   assert.ok(!watchers.includes('m_marked'), 'out-of-scope watcher filtered');

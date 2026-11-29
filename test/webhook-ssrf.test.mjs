@@ -52,7 +52,11 @@ test('multi-IP host: ANY denied IP blocks the whole URL (WHK-05 adjacency)', asy
 });
 
 test('fail-closed: lookup errors return ok:false, never throw', async () => {
-  const r = await ssrfOk('https://host.example/hook', { lookup: async () => { throw new Error('ENODATA'); } });
+  const r = await ssrfOk('https://host.example/hook', {
+    lookup: async () => {
+      throw new Error('ENODATA');
+    },
+  });
   assert.equal(r.ok, false);
   assert.ok(r.reason);
 });
@@ -73,13 +77,21 @@ test('pinnedFetch fail-closed: no pinned addresses or non-https URL reject witho
 
 test('pinnedFetch pins the TLS connect to the validated set: the lookup yields ONLY validated IPs, servername keeps the cert host', async () => {
   const seen = {};
-  const fakeRes = { statusCode: 200, headers: { 'retry-after': '7' }, on(ev, fn) { if (ev === 'end') process.nextTick(fn); } };
+  const fakeRes = {
+    statusCode: 200,
+    headers: { 'retry-after': '7' },
+    on(ev, fn) {
+      if (ev === 'end') process.nextTick(fn);
+    },
+  };
   const requestImpl = (url, opts, cb) => {
     seen.url = url;
     seen.servername = opts.servername;
     /* the pinned lookup is exercised in place — a rebinding flip of the
        real DNS can never reach it: it returns the validated set, always */
-    opts.lookup('whatever-dns-says.example', {}, (err, addr) => { seen.resolved = err ? null : addr; });
+    opts.lookup('whatever-dns-says.example', {}, (err, addr) => {
+      seen.resolved = err ? null : addr;
+    });
     process.nextTick(() => cb(fakeRes));
     return { on() {}, write() {}, end() {}, destroy() {} };
   };
@@ -95,7 +107,13 @@ test('pinnedFetch pins the TLS connect to the validated set: the lookup yields O
 test('pinnedFetch surfaces transport errors and honors an already-aborted signal', async () => {
   const requestImpl = () => ({ on() {}, write() {}, end() {}, destroy() {} });
   await assert.rejects(
-    () => pinnedFetch('https://host.example/hook', { addresses: ['20.42.0.1'], request: () => { throw new Error('ECONNREFUSED'); } }),
+    () =>
+      pinnedFetch('https://host.example/hook', {
+        addresses: ['20.42.0.1'],
+        request: () => {
+          throw new Error('ECONNREFUSED');
+        },
+      }),
     /ECONNREFUSED/,
   );
   const controller = new AbortController();

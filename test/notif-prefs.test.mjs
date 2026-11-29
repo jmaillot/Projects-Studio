@@ -39,8 +39,7 @@ const DEFAULTS = {
   mention_all: true,
 };
 
-const prefsRows = () =>
-  withDb(server.dbPath, db => db.prepare('select workspace_id, user_id, prefs from user_notif_prefs').all());
+const prefsRows = () => withDb(server.dbPath, db => db.prepare('select workspace_id, user_id, prefs from user_notif_prefs').all());
 
 before(async () => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-prefs-'));
@@ -117,9 +116,7 @@ test('GET drops legacy stored keys — the read filter absorbs removed keys, no 
   legacy.assign_self = false;
   legacy.assign_status = true;
   legacy.assign_over = false;
-  withDb(server.dbPath, db =>
-    db.prepare('update user_notif_prefs set prefs = ? where workspace_id = ?').run(JSON.stringify(legacy), ws.id),
-  );
+  withDb(server.dbPath, db => db.prepare('update user_notif_prefs set prefs = ? where workspace_id = ?').run(JSON.stringify(legacy), ws.id));
 
   const got = await owner.get(`/api/me/notif-prefs?workspace=${ws.id}`);
   assert.equal(got.status, 200, `GET legacy row ${got.status}`);
@@ -128,7 +125,11 @@ test('GET drops legacy stored keys — the read filter absorbs removed keys, no 
   }
   assert.equal(got.data.prefs.email_reminder, false, 'the surviving stored keys still read back');
   // Stored state at this point (from (a)): email_reminder=false, push_comment=false.
-  assert.deepEqual(got.data.prefs, { ...DEFAULTS, email_reminder: false, push_comment: false }, 'legacy row reads exactly as defaults + surviving stored state');
+  assert.deepEqual(
+    got.data.prefs,
+    { ...DEFAULTS, email_reminder: false, push_comment: false },
+    'legacy row reads exactly as defaults + surviving stored state',
+  );
 });
 
 /* ------------------- (c) values coerced to boolean ------------------- */
@@ -241,14 +242,15 @@ test('two users with exactly equal prefs remain two distinct rows, accessor outp
 
   const rows = prefsRows().filter(r => r.workspace_id === ws.id);
   const userIds = withDb(server.dbPath, db =>
-    db.prepare("select user_id from memberships where workspace_id = ? and user_id in (select id from users where email in ('prefs-owner@test.local','prefs-bob@test.local'))").all(ws.id).map(r => r.user_id),
+    db
+      .prepare(
+        "select user_id from memberships where workspace_id = ? and user_id in (select id from users where email in ('prefs-owner@test.local','prefs-bob@test.local'))",
+      )
+      .all(ws.id)
+      .map(r => r.user_id),
   );
   assert.equal(rows.length, userIds.length, 'no merge/collapse — one row per user');
-  assert.deepEqual(
-    rows.map(r => r.user_id).sort(),
-    [...userIds].sort(),
-    'two distinct rows keyed by user_id',
-  );
+  assert.deepEqual(rows.map(r => r.user_id).sort(), [...userIds].sort(), 'two distinct rows keyed by user_id');
 
   const aPrefs = (await owner.get(`/api/me/notif-prefs?workspace=${ws.id}`)).data.prefs;
   const bPrefs = (await bob.get(`/api/me/notif-prefs?workspace=${ws.id}`)).data.prefs;
@@ -394,9 +396,8 @@ test('two users with different rows get different outcomes — the reminder gate
     assert.equal(off.status, 200, `A opts out ${off.status}`);
 
     // Both tasks are due; the pass must resolve prefs per assignee (Pitfall 1).
-    const emails = withDb(
-      mail.dbPath,
-      db => db.prepare('select m.member_id, u.email from memberships m join users u on u.id = m.user_id where m.workspace_id = ?').all(mailWs.id),
+    const emails = withDb(mail.dbPath, db =>
+      db.prepare('select m.member_id, u.email from memberships m join users u on u.id = m.user_id where m.workspace_id = ?').all(mailWs.id),
     );
     const memberA = emails.find(r => r.email === 'mail-a@test.local').member_id;
     const memberB = emails.find(r => r.email === 'mail-b@test.local').member_id;
@@ -412,12 +413,19 @@ test('two users with different rows get different outcomes — the reminder gate
 
     const emitted = await trigger(at8('2026-01-15'));
     const mine = emitted.filter(n => n.task === 'ptA' || n.task === 'ptB');
-    assert.ok(mine.some(n => n.task === 'ptB'), 'B (defaults) still gets reminder rows');
+    assert.ok(
+      mine.some(n => n.task === 'ptB'),
+      'B (defaults) still gets reminder rows',
+    );
 
     await new Promise(r => setTimeout(r, 300));
     // Reminder emails carry the task deep link; the invite email to B does not.
     const reminderMails = smtp.messages.filter(raw => textPart(raw).includes('http://app.test/w/'));
-    assert.equal(reminderMails.filter(raw => textPart(raw).includes('http://app.test/w/mail-ws/') && textPart(raw).match(/task\/PW-A/)).length, 0, 'no reminder email to A (email_reminder=false)');
+    assert.equal(
+      reminderMails.filter(raw => textPart(raw).includes('http://app.test/w/mail-ws/') && textPart(raw).match(/task\/PW-A/)).length,
+      0,
+      'no reminder email to A (email_reminder=false)',
+    );
     const bRows = mine.filter(n => n.task === 'ptB').length;
     assert.equal(reminderMails.length, bRows, 'one email per B reminder row — A is skipped');
     assert.ok(bRows >= 1, 'B got at least one reminder row');

@@ -88,10 +88,7 @@ export function startMockIdp() {
             ? form.get('code_verifier') === idp.tokenConfig.demandVerifier
             : (form.get('code_verifier') || '').length >= 43;
           const ok =
-            form.get('grant_type') === 'authorization_code' &&
-            form.get('code') === idp.tokenConfig.code &&
-            verifierOk &&
-            form.get('client_secret') === 'sec';
+            form.get('grant_type') === 'authorization_code' && form.get('code') === idp.tokenConfig.code && verifierOk && form.get('client_secret') === 'sec';
           if (!ok) {
             res.writeHead(400, { 'content-type': 'application/json' });
             res.end(JSON.stringify({ error: 'invalid_grant' }));

@@ -28,11 +28,16 @@ const SHEET_ORDER = ['Summary', 'Tasks', 'Board', 'Timeline', 'Members'];
 /* Full-opt-in model: descriptions, comments and subtasks all in —
    the widest Tasks-sheet shape. */
 function buildModel(opts = { descriptions: true, comments: true, subtasks: true }) {
-  return buildExportModel(makeDoc(), 'p_alpha', { scope: 'all', options: opts }, {
-    translate: k => k,
-    labelName: id => 'L:' + id,
-    now: NOW,
-  });
+  return buildExportModel(
+    makeDoc(),
+    'p_alpha',
+    { scope: 'all', options: opts },
+    {
+      translate: k => k,
+      labelName: id => 'L:' + id,
+      now: NOW,
+    },
+  );
 }
 
 async function buildZip(model) {
@@ -94,7 +99,10 @@ test('the Tasks sheet has one row per model row plus the header', async () => {
 
 test('the assignee cell holds the member NAME, never the member id', async () => {
   const model = buildModel();
-  assert.ok(model.rows.some(r => r.assignees === 'Pat Plain'), 'fixture sanity: Pat Plain is exported');
+  assert.ok(
+    model.rows.some(r => r.assignees === 'Pat Plain'),
+    'fixture sanity: Pat Plain is exported',
+  );
   const { parts } = await buildZip(model);
   const shared = parts.get('xl/sharedStrings.xml');
   assert.ok(shared.includes('Pat Plain'), 'assignee name reaches shared strings');
@@ -192,8 +200,7 @@ test('progress cells store the raw 0-100 value under the literal-percent format 
   assert.ok(!/formatCode="0%"/.test(stylesXml), 'the multiplying percentage code 0% must not be used');
 
   /* the done task (ALPHA-3, progress 100) and in-progress (ALPHA-2, 45) */
-  const progressCells = [...xml.matchAll(/<c\s+([^>]*?)>\s*<v>(\d+)<\/v>\s*<\/c>/g)]
-    .filter(m => /r="H\d+"/.test(m[1]));
+  const progressCells = [...xml.matchAll(/<c\s+([^>]*?)>\s*<v>(\d+)<\/v>\s*<\/c>/g)].filter(m => /r="H\d+"/.test(m[1]));
   const values = progressCells.map(m => Number(m[2]));
   assert.ok(values.includes(45), `the in-progress task stores 45 (got ${values.join(', ')})`);
   assert.ok(values.includes(100), `the done task stores 100 (got ${values.join(', ')})`);
@@ -269,9 +276,7 @@ function readCell(xml, ref, sharedStrings) {
 
 function parseSharedStrings(sharedXml) {
   if (!sharedXml) return [];
-  return [...sharedXml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m =>
-    [...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(t => t[1]).join(''),
-  );
+  return [...sharedXml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => [...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(t => t[1]).join(''));
 }
 
 /* Pull one chart's category and value caches out of chart XML. */
@@ -364,7 +369,7 @@ test('the meta date cells are real dates: numeric cells under a builtin date num
   }
 });
 
-test('A19 and chart1\'s title both come from the model — a French build renders the French title everywhere', async () => {
+test("A19 and chart1's title both come from the model — a French build renders the French title everywhere", async () => {
   const en = buildModel();
   const { parts } = await buildZip(en);
   const summaryXml = parts.get('xl/worksheets/sheet1.xml');
@@ -379,11 +384,16 @@ test('A19 and chart1\'s title both come from the model — a French build render
     'export.chart.priority': 'Tâches par priorité',
     'export.chart.assignees': 'Tâches ouvertes par assigné',
   };
-  const frModel = buildExportModel(makeDoc(), 'p_alpha', { scope: 'all', options: { descriptions: true, comments: true, subtasks: true } }, {
-    translate: k => frValues[k] || k,
-    labelName: id => 'L:' + id,
-    now: NOW,
-  });
+  const frModel = buildExportModel(
+    makeDoc(),
+    'p_alpha',
+    { scope: 'all', options: { descriptions: true, comments: true, subtasks: true } },
+    {
+      translate: k => frValues[k] || k,
+      labelName: id => 'L:' + id,
+      now: NOW,
+    },
+  );
   const fr = await buildZip(frModel);
   const frSummary = fr.parts.get('xl/worksheets/sheet1.xml');
   const frShared = parseSharedStrings(fr.parts.get('xl/sharedStrings.xml'));
@@ -406,7 +416,10 @@ test('all-zero data emits NO chart part and NO source block, and the workbook st
   /* the workbook remains valid: five sheets, ordered, frozen */
   const wbXml = parts.get('xl/workbook.xml');
   assertWellFormed(wbXml);
-  assert.deepEqual(tags(wbXml, 'sheet').map(t => /name="([^"]*)"/.exec(t)[1]), SHEET_ORDER);
+  assert.deepEqual(
+    tags(wbXml, 'sheet').map(t => /name="([^"]*)"/.exec(t)[1]),
+    SHEET_ORDER,
+  );
   for (let i = 1; i <= 5; i++) {
     assert.match(tags(parts.get(`xl/worksheets/sheet${i}.xml`), 'pane').join(''), /state="frozen"/, `sheet${i} still frozen`);
   }
@@ -443,9 +456,17 @@ function sheetValues(xml, sharedStrings) {
   return out;
 }
 
-const modelOf = (doc, pid, opts = {}) => buildExportModel(doc, pid, { scope: 'all', ...opts }, {
-  translate: k => k, labelName: id => 'L:' + id, now: NOW,
-});
+const modelOf = (doc, pid, opts = {}) =>
+  buildExportModel(
+    doc,
+    pid,
+    { scope: 'all', ...opts },
+    {
+      translate: k => k,
+      labelName: id => 'L:' + id,
+      now: NOW,
+    },
+  );
 
 test('Board lane rows appear in the locked order with the model counts, cards carry their fields (R7)', async () => {
   const model = modelOf(makeChartDoc(), 'p_chart');
@@ -461,8 +482,15 @@ test('Board lane rows appear in the locked order with the model counts, cards ca
     }
     return -1;
   });
-  assert.ok(laneRows.every(r => r > 0), 'every lane label is present');
-  assert.deepEqual([...laneRows].sort((a, b) => a - b), laneRows, 'lane rows appear in backlog, todo, progress, review, done order');
+  assert.ok(
+    laneRows.every(r => r > 0),
+    'every lane label is present',
+  );
+  assert.deepEqual(
+    [...laneRows].sort((a, b) => a - b),
+    laneRows,
+    'lane rows appear in backlog, todo, progress, review, done order',
+  );
   laneRows.forEach((row, i) => {
     assert.equal(Number(values.get(`B${row}`)), model.board.lanes[i].count, `lane ${model.board.lanes[i].id} count`);
     const card = model.board.lanes[i].cards[0];
@@ -487,9 +515,19 @@ test('the empty-lane fixture still shows its label with count 0 (R7 empty)', asy
   const shared = parseSharedStrings(parts.get('xl/sharedStrings.xml'));
   const values = sheetValues(xml, shared);
   const labels = model.board.lanes.map(l => l.label);
-  const rows = labels.map(label => Number(Object.entries(Object.fromEntries(values)).find(([, v]) => v === label)?.[0]?.slice(1)));
+  const rows = labels.map(label =>
+    Number(
+      Object.entries(Object.fromEntries(values))
+        .find(([, v]) => v === label)?.[0]
+        ?.slice(1),
+    ),
+  );
   assert.ok(rows.every(Number.isFinite), 'all five lane labels rendered');
-  assert.deepEqual([...rows].sort((a, b) => a - b), rows, 'lanes in locked order');
+  assert.deepEqual(
+    [...rows].sort((a, b) => a - b),
+    rows,
+    'lanes in locked order',
+  );
   const todoIdx = model.board.lanes.findIndex(l => l.id === 'todo');
   const todoRow = rows[todoIdx];
   assert.equal(Number(values.get(`B${todoRow}`)), 0, 'the empty todo lane shows count 0');
@@ -534,7 +572,7 @@ test('a dated Board card stores its start serial under numFmtId 14 in column G (
   assert.equal(xfAttr(xf, 'numFmtId'), '14', 'the Board start cell carries the builtin short-date format');
 });
 
-test('Board card progress stores the same number AND format as that task\'s Tasks-sheet cell', async () => {
+test("Board card progress stores the same number AND format as that task's Tasks-sheet cell", async () => {
   const model = modelOf(makeDoc(), 'p_alpha');
   const task = model.rows.find(r => r.id === 't_a3'); // ALPHA-2, progress 45
   assert.equal(task.progress, 45);
@@ -543,7 +581,11 @@ test('Board card progress stores the same number AND format as that task\'s Task
   const board = sheetValues(parts.get('xl/worksheets/sheet3.xml'), shared);
   const tasksXml = parts.get('xl/worksheets/sheet2.xml');
   const tasks = sheetValues(tasksXml, shared);
-  const taskRow = Number(Object.entries(Object.fromEntries(tasks)).find(([ref, v]) => /^A\d+$/.test(ref) && v === task.key)?.[0]?.slice(1));
+  const taskRow = Number(
+    Object.entries(Object.fromEntries(tasks))
+      .find(([ref, v]) => /^A\d+$/.test(ref) && v === task.key)?.[0]
+      ?.slice(1),
+  );
   assert.ok(taskRow, 'the task row found by its key on Tasks');
   /* progress on Board sits in column I under the card's lane row */
   const boardRef = [...board.entries()].find(([ref, v]) => /^I\d+$/.test(ref) && v === String(task.progress));
@@ -555,7 +597,7 @@ test('Board card progress stores the same number AND format as that task\'s Task
   assert.equal(boardS, taskS, 'the two progress cells carry the identical style index (same number format)');
 });
 
-test('Members rows equal the model and the source block matches chart3\'s cache (T-54-11)', async () => {
+test("Members rows equal the model and the source block matches chart3's cache (T-54-11)", async () => {
   const model = modelOf(makeDoc(), 'p_alpha');
   const { parts } = await buildZip(model);
   const xml = parts.get('xl/worksheets/sheet5.xml');
@@ -604,7 +646,11 @@ test('chart3 is absent for the zero-chart fixture while all five sheets stay val
   assert.equal(parts.get('xl/charts/chart3.xml'), undefined, 'no chart part for zero data');
   assert.ok(!/[Cc]hart/.test(parts.get('xl/worksheets/sheet5.xml')), 'no Members source block for zero data');
   const wbXml = parts.get('xl/workbook.xml');
-  assert.deepEqual(tags(wbXml, 'sheet').map(t => /name="([^"]*)"/.exec(t)[1]), SHEET_ORDER, 'five sheets still in order');
+  assert.deepEqual(
+    tags(wbXml, 'sheet').map(t => /name="([^"]*)"/.exec(t)[1]),
+    SHEET_ORDER,
+    'five sheets still in order',
+  );
   for (let i = 1; i <= 5; i++) {
     assert.match(tags(parts.get(`xl/worksheets/sheet${i}.xml`), 'pane').join(''), /state="frozen"/, `sheet${i} still frozen`);
   }
@@ -615,17 +661,23 @@ test('chart3 is absent for the zero-chart fixture while all five sheets stay val
    Today column, freeze and viewport, cap degradation.
    ===================================================================== */
 import { buildGantt, toDay as ganttToDay, fromDay as ganttFromDay } from '../src/export/gantt.js';
-import {
-  makeDailyGanttDoc, makeWeeklyGanttDoc, makeZeroDatedDoc, makeCapDoc, makeFutureDoc,
-} from './fixtures/export-fixtures.mjs';
+import { makeDailyGanttDoc, makeWeeklyGanttDoc, makeZeroDatedDoc, makeCapDoc, makeFutureDoc } from './fixtures/export-fixtures.mjs';
 
 const NOW_GANTT = new Date('2026-03-15T12:00:00Z');
 const NOW_WEEKLY = new Date('2026-04-01T12:00:00Z');
 const NOW_FUTURE = new Date('2026-05-15T12:00:00Z');
 
-const ganttModel = (doc, now = NOW_GANTT) => buildExportModel(doc, 'p_g', { scope: 'all' }, {
-  translate: k => k, labelName: id => 'L:' + id, now,
-});
+const ganttModel = (doc, now = NOW_GANTT) =>
+  buildExportModel(
+    doc,
+    'p_g',
+    { scope: 'all' },
+    {
+      translate: k => k,
+      labelName: id => 'L:' + id,
+      now,
+    },
+  );
 
 /* Resolve the Timeline sheet part (sheet4) and its drawing part through
    the sheet's relationship file — never a hardcoded drawing number. */
@@ -645,7 +697,7 @@ function anchors(drawingXml) {
   assert.ok(drawingXml, 'a drawing part exists');
   return [...drawingXml.matchAll(/<xdr:twoCellAnchor([^>]*)>([\s\S]*?)<\/xdr:twoCellAnchor>/g)].map(m => {
     const body = m[2];
-    const marker = (tag) => {
+    const marker = tag => {
       const seg = new RegExp(`<xdr:${tag}>([\\s\\S]*?)</xdr:${tag}>`).exec(body)?.[1] || '';
       return {
         col: Number(/<xdr:col>(\d+)<\/xdr:col>/.exec(seg)?.[1]),
@@ -696,8 +748,20 @@ test('Timeline date headers on row 2, month row on row 1, width 4.5, heights 18/
   assert.ok(firstMonthCell && firstMonthCell.startsWith('export.month.'), 'the month label is a catalogue key through the model translator');
   const monthCells = [...values.entries()].filter(([ref, v]) => /1$/.test(ref) && String(v).startsWith('export.month.'));
   const monthIdxs = monthCells.map(([ref]) => ref);
-  assert.ok(monthIdxs.every(ref => merges.some(m => m.startsWith(ref.split('').filter(ch => /[A-Z]/.test(ch)).join('') + '1:')) || merges.some(m => m.split(':')[0] === ref)),
-    'every month label anchors one of the merged spans');
+  assert.ok(
+    monthIdxs.every(
+      ref =>
+        merges.some(m =>
+          m.startsWith(
+            ref
+              .split('')
+              .filter(ch => /[A-Z]/.test(ch))
+              .join('') + '1:',
+          ),
+        ) || merges.some(m => m.split(':')[0] === ref),
+    ),
+    'every month label anchors one of the merged spans',
+  );
 
   const weekly = ganttModel(makeWeeklyGanttDoc(), NOW_WEEKLY);
   const axisWeekly = buildGantt(weekly).axis;
@@ -707,8 +771,11 @@ test('Timeline date headers on row 2, month row on row 1, width 4.5, heights 18/
   assert.equal(weeklyCells.length, 3 + axisWeekly.columns, 'weekly: one header per week column on row 2');
   const lastWeeklyRef = [...weeklyRow2.matchAll(/<c r="([A-Z]+)2"/g)][weeklyCells.length - 1][1] + '2';
   const lastWeekly = new RegExp(`<c r="${lastWeeklyRef}"[^>]*><v>([\\d.]+)</v>`).exec(weeklyParts.sheet);
-  assert.equal(Number(lastWeekly[1]), serial(ganttFromDay(ganttToDay(axisWeekly.startISO) + (axisWeekly.columns - 1) * 7)),
-    'the last weekly header holds the Monday of the last week column');
+  assert.equal(
+    Number(lastWeekly[1]),
+    serial(ganttFromDay(ganttToDay(axisWeekly.startISO) + (axisWeekly.columns - 1) * 7)),
+    'the last weekly header holds the Monday of the last week column',
+  );
 });
 
 test('Timeline pane: frozen at xSplit 3 and topLeftCell one column before today (D-54-7)', async () => {
@@ -740,7 +807,7 @@ test('Timeline shapes: one anchored roundRect per bar, NO diamonds (milestones e
 
   /* connectors are emitted after bars so they draw on top */
   const firstLink = list.findIndex(a => a.connector);
-  const lastSp = list.map(a => a.connector ? -1 : list.indexOf(a)).reduce((x, y) => Math.max(x, y), -1);
+  const lastSp = list.map(a => (a.connector ? -1 : list.indexOf(a))).reduce((x, y) => Math.max(x, y), -1);
   assert.ok(firstLink > lastSp, 'every cxnSp comes after every bar');
 });
 
@@ -807,8 +874,11 @@ test('zero dated tasks: no drawing, but table header, date header and Today fill
   assert.equal(values.get('B2'), 'export.col.title');
   assert.equal(values.get('C2'), 'export.col.status');
   const row2 = /<row r="2"[^>]*>([\s\S]*?)<\/row>/.exec(sheet)[1];
-  assert.equal([...row2.matchAll(/<c r="[A-Z]+2"/g)].length, 3 + buildGantt(ganttModel(makeZeroDatedDoc())).axis.columns,
-    'the date header keeps one cell per axis column, on row 2');
+  assert.equal(
+    [...row2.matchAll(/<c r="[A-Z]+2"/g)].length,
+    3 + buildGantt(ganttModel(makeZeroDatedDoc())).axis.columns,
+    'the date header keeps one cell per axis column, on row 2',
+  );
   /* Today fill on the export-date column: a style change only, so pin
      the fill color in styles.xml. */
   assert.ok(parts.get('xl/styles.xml').includes('FEF3C7'), 'the Today column fill survives an empty Gantt');
@@ -887,7 +957,10 @@ test('the exact-cap fixture draws all 400 shapes with no note row (R13 inclusive
   const values = sheetValues(sheet, shared);
   const noteRows = [...values.entries()].filter(([, v]) => v === 'export.timeline.truncated');
   assert.equal(noteRows.length, 0, 'no truncation note at exactly 400 shapes');
-  assert.ok(list.some(a => a.connector), 'at least one cxnSp exists');
+  assert.ok(
+    list.some(a => a.connector),
+    'at least one cxnSp exists',
+  );
 });
 
 test('WR-01 (rewritten, D-70-5): the Timeline status column reads the PER-BAR status — the id-keyed label map is retired', async () => {
@@ -910,7 +983,11 @@ test('WR-01 (rewritten, D-70-5): the Timeline status column reads the PER-BAR st
   assert.ok(parentRow > 0 && childOneRow === parentRow + 1 && childTwoRow === parentRow + 2, 'the child bar rows follow their parent on the Timeline table');
   assert.equal(values.get('C' + parentRow), parent.status, 'the parent bar row shows the parent status');
   assert.equal(values.get('C' + childOneRow), 'task.status.done', 'the done child bar row shows its OWN status');
-  assert.equal(values.get('C' + childTwoRow), 'task.status.todo', 'the last child bar row shows its OWN status — the retired id-keyed map would have shown the parent label here (WR-01 landmine)');
+  assert.equal(
+    values.get('C' + childTwoRow),
+    'task.status.todo',
+    'the last child bar row shows its OWN status — the retired id-keyed map would have shown the parent label here (WR-01 landmine)',
+  );
   /* D-70-3: child titles carry the real-depth indent (depth 0 → 1 level);
      the parent title is bold and unindented. Column B only. */
   const xfs = cellXfs(parts.get('xl/styles.xml'));
@@ -932,7 +1009,10 @@ test('Phase 70 (D-70-3): Timeline child rows indent by REAL DEPTH (depth+1) unde
   const rowOf = v => Number([...values.entries()].find(([, x]) => x === v)?.[0]?.slice(1));
   const titles = ['Deep tree task', 'Sub A', 'Sub A.1 (deepest)', 'Sub A.2', 'Sub B'];
   const rows = titles.map(rowOf);
-  assert.ok(rows.every(n => n > 0), 'all tree rows render on the Timeline');
+  assert.ok(
+    rows.every(n => n > 0),
+    'all tree rows render on the Timeline',
+  );
   for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1] < rows[i], `DFS order: ${titles[i - 1]} precedes ${titles[i]}`);
   const xfs = cellXfs(parts.get('xl/styles.xml'));
   const indentOf = ref => {
@@ -1054,7 +1134,12 @@ test('65-05: nested rows render on the Tasks sheet in model order (SUB-04)', asy
 import { makeMspdiDoc } from './fixtures/export-fixtures.mjs';
 
 test('69-01: the 3-level tree renders on the Tasks sheet in DFS order with dotted keys and the pinned fixed-1 indent', async () => {
-  const model69 = buildExportModel(makeMspdiDoc(), 'p_msp', { scope: 'all', options: { subtasks: true, descriptions: true } }, { translate: k => k, labelName: id => id, now: NOW });
+  const model69 = buildExportModel(
+    makeMspdiDoc(),
+    'p_msp',
+    { scope: 'all', options: { subtasks: true, descriptions: true } },
+    { translate: k => k, labelName: id => id, now: NOW },
+  );
   const { parts } = await buildZip(model69);
   const shared = parseSharedStrings(parts.get('xl/sharedStrings.xml'));
   const sheetXml = parts.get('xl/worksheets/sheet2.xml');
@@ -1062,7 +1147,10 @@ test('69-01: the 3-level tree renders on the Tasks sheet in DFS order with dotte
   const rowOf = v => Number([...values.entries()].find(([, x]) => x === v)?.[0]?.slice(1));
   const titles = ['Deep tree task', 'Sub A', 'Sub A.1 (deepest)', 'Sub A.2', 'Sub B'];
   const rows = titles.map(rowOf);
-  assert.ok(rows.every(n => n > 0), 'all 3-level rows render on the Tasks sheet');
+  assert.ok(
+    rows.every(n => n > 0),
+    'all 3-level rows render on the Tasks sheet',
+  );
   for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1] < rows[i], `DFS order: ${titles[i - 1]} precedes ${titles[i]}`);
   /* Dotted keys land in the key column (A) of the child rows. */
   const keys = ['MSP-13.1', 'MSP-13.1.1', 'MSP-13.1.2', 'MSP-13.2'];

@@ -40,20 +40,32 @@ async function freshDb() {
 before(async () => {
   await freshDb();
   fs.mkdirSync(BACKUPS_DIR, { recursive: true });
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    [
-      'ws1',
-      'ws1',
-      'WS ws1',
-      '#123456',
-      JSON.stringify({ data: { members: [], projects: [], tasks: [], comments: [], files: [], activity: [], notifs: [], events: [], projOrder: [], savedViews: [], recentSearches: [], logo: null } }),
-      1,
-      1700000000000,
-      1700000000000,
-      0,
-    ],
-  );
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    'ws1',
+    'ws1',
+    'WS ws1',
+    '#123456',
+    JSON.stringify({
+      data: {
+        members: [],
+        projects: [],
+        tasks: [],
+        comments: [],
+        files: [],
+        activity: [],
+        notifs: [],
+        events: [],
+        projOrder: [],
+        savedViews: [],
+        recentSearches: [],
+        logo: null,
+      },
+    }),
+    1,
+    1700000000000,
+    1700000000000,
+    0,
+  ]);
   const run = await backup.runExport({ kind: 'workspace', id: 'ws1' });
   assert.equal(run.ok, true, `runExport failed: ${run.error}`);
   CLEAN_ARCHIVE = path.join(BACKUPS_DIR, run.filename);
@@ -383,11 +395,7 @@ test('89-01 extraction: pathEscaped/nameReserved/symlinkSkipped rows carried wit
   const destDir = runDir('flagged-run');
   const result = await restore.extractArchive(archivePath, destDir, manifest);
   assert.equal(result.ok, true, 'flagged rows never stop the run');
-  assert.deepEqual(
-    result.flagged.map(f => f.id).sort(),
-    ['escapee', 'link', 'manifest.json'],
-    'all three flag variants carried',
-  );
+  assert.deepEqual(result.flagged.map(f => f.id).sort(), ['escapee', 'link', 'manifest.json'], 'all three flag variants carried');
 });
 
 test('89-01 extraction: extraction into a symlinked subdirectory under destDir refuses keyed — nothing escapes', async () => {
@@ -440,4 +448,3 @@ test('89-01 extraction: unmanifested and gate-refused entries are skipped — ne
   assert.ok(skippedNames.includes('files/stealer'), 'unmanifested skip is reported');
   assert.ok(skippedNames.includes('secret_table.ndjson'), 'gate-refused skip is reported');
 });
-

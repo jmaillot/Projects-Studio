@@ -63,8 +63,7 @@ import { ADMIN, client, login, signup, startServer, withDb } from './helpers/ser
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const backupAuditRows = srv =>
-  withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'backup_run_%' order by created_at, id").all());
+const backupAuditRows = srv => withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'backup_run_%' order by created_at, id").all());
 const userIdByEmail = (srv, email) => withDb(srv.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
 
 /* A holder + the operator client, granted through the Phase 85 grant route. */
@@ -120,7 +119,11 @@ test('holder POST returns a UUID immediately; polling reaches done with filename
     assert.equal(payload.stage, 'done', `expected done, got: ${JSON.stringify(payload)}`);
     assert.deepEqual(payload.scope, { kind: 'instance', id: null });
     assert.ok(typeof payload.startedAt === 'string' && !Number.isNaN(Date.parse(payload.startedAt)), 'startedAt is an ISO timestamp');
-    assert.match(payload.filename, /^[a-z0-9-]+-instance-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.tar\.gz$/, 'the Phase 92 filename shape + minute tail (instance segment + UTC date, manual = no GFS marker)');
+    assert.match(
+      payload.filename,
+      /^[a-z0-9-]+-instance-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.tar\.gz$/,
+      'the Phase 92 filename shape + minute tail (instance segment + UTC date, manual = no GFS marker)',
+    );
     assert.match(payload.sha256, /^[0-9a-f]{64}$/, 'the whole-archive sha256');
 
     /* the archive really landed, and the .sha256 sidecar matches the final bytes */
@@ -219,7 +222,10 @@ test('claim race pinned: two immediate POSTs yield exactly ONE started run — t
 
     const audits = backupAuditRows(server);
     assert.equal(audits.filter(x => x.action === 'backup_run_started:instance').length, 1, 'exactly one started run');
-    assert.ok(audits.some(x => x.action === 'backup_run_refused:backupRunInProgress'), 'the lost race is audited (D-20)');
+    assert.ok(
+      audits.some(x => x.action === 'backup_run_refused:backupRunInProgress'),
+      'the lost race is audited (D-20)',
+    );
     await pollCurrent(holder, { until: p => p.stage === 'done' || p.stage === 'failed' });
   } finally {
     await server.stop();
@@ -274,7 +280,10 @@ test('concurrent run refused: while the first export runs, a second POST gets 40
     assert.equal(second.data.code, 'backupRunInProgress');
 
     const audits = backupAuditRows(server);
-    assert.ok(audits.some(a => a.action === 'backup_run_refused:backupRunInProgress'), 'the concurrent refusal is audited (D-20)');
+    assert.ok(
+      audits.some(a => a.action === 'backup_run_refused:backupRunInProgress'),
+      'the concurrent refusal is audited (D-20)',
+    );
 
     /* exactly one run ever started */
     assert.equal(audits.filter(a => a.action === 'backup_run_started:instance').length, 1);
@@ -302,7 +311,7 @@ test('throttle is operator-keyed and consumes a try even on refusal: 5 refused a
     /* another operator still has their own budget — the key is per-operator */
     const other = await makeBackupOp(server, 'op-other@test.local');
     const ok = await other.post('/api/backup/runs', { scope: { kind: 'instance' } });
-    assert.equal(ok.status, 200, 'a different operator is not throttled by the first operator\'s window');
+    assert.equal(ok.status, 200, "a different operator is not throttled by the first operator's window");
   } finally {
     await server.stop();
   }
@@ -330,22 +339,26 @@ async function seedGoldenHistory(server) {
   withDb(server.dbPath, db => db.prepare('update backup_tasks set id = ? where id = ?').run('task-golden-1', rawId));
   const seed = (id, at, extra = {}) =>
     withDb(server.dbPath, db =>
-      db.prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, finished_at, duration_ms, size_bytes, sha256, filename, error, uploaded) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(
-        id,
-        'taskId' in extra ? extra.taskId : 'task-golden-1',
-        JSON.stringify({ kind: 'instance', id: null }),
-        extra.trigger ?? 'scheduled',
-        extra.status ?? 'succeeded',
-        at,
-        at,
-        at + 45_000,
-        45_000,
-        1_048_576,
-        'a'.repeat(64),
-        extra.filename ?? `golden-${id}.tar.gz`,
-        extra.error ?? null,
-        0,
-      ),
+      db
+        .prepare(
+          'insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, finished_at, duration_ms, size_bytes, sha256, filename, error, uploaded) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        )
+        .run(
+          id,
+          'taskId' in extra ? extra.taskId : 'task-golden-1',
+          JSON.stringify({ kind: 'instance', id: null }),
+          extra.trigger ?? 'scheduled',
+          extra.status ?? 'succeeded',
+          at,
+          at,
+          at + 45_000,
+          45_000,
+          1_048_576,
+          'a'.repeat(64),
+          extra.filename ?? `golden-${id}.tar.gz`,
+          extra.error ?? null,
+          0,
+        ),
     );
   const DAY = 24 * 3600 * 1000;
   const base = Date.UTC(2026, 0, 2, 2, 30);
@@ -414,25 +427,35 @@ test('POST /api/backup/tasks no longer refuses backupNotConfigured — Phase 87 
 async function seedAllRuns(server) {
   const op = await makeBackupOp(server, 'op-all@test.local');
   const t1 = (await op.post('/api/backup/tasks', { name: 'All One', scope: { kind: 'instance' }, cron: '30 2 * * *' })).data.task.id;
-  const t2 = (await op.post('/api/backup/tasks', { name: 'All Two', scope: { kind: 'workspace', id: withDb(server.dbPath, db => db.prepare('select id from workspaces limit 1').get()).id }, cron: '30 2 * * *' })).data.task.id;
+  const t2 = (
+    await op.post('/api/backup/tasks', {
+      name: 'All Two',
+      scope: { kind: 'workspace', id: withDb(server.dbPath, db => db.prepare('select id from workspaces limit 1').get()).id },
+      cron: '30 2 * * *',
+    })
+  ).data.task.id;
   const seed = (id, taskId, at, extra = {}) =>
     withDb(server.dbPath, db =>
-      db.prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, gfs_bucket) values (?,?,?,?,?,?,?,?)').run(
-        id,
-        taskId,
-        JSON.stringify(extra.scope ?? { kind: 'instance', id: null }),
-        extra.trigger ?? 'scheduled',
-        extra.status ?? 'succeeded',
-        at,
-        at,
-        extra.gfs !== undefined ? extra.gfs : 'daily',
-      ),
+      db
+        .prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, gfs_bucket) values (?,?,?,?,?,?,?,?)')
+        .run(
+          id,
+          taskId,
+          JSON.stringify(extra.scope ?? { kind: 'instance', id: null }),
+          extra.trigger ?? 'scheduled',
+          extra.status ?? 'succeeded',
+          at,
+          at,
+          extra.gfs !== undefined ? extra.gfs : 'daily',
+        ),
     );
   const DAY = 24 * 3600 * 1000;
   const base = Date.UTC(2026, 5, 1, 2);
   seed('all-t1-a', t1, base);
   seed('all-t1-b', t1, base + DAY, { status: 'failed' });
-  seed('all-t2-ws', t2, base + 2 * DAY, { scope: { kind: 'workspace', id: withDb(server.dbPath, db => db.prepare('select id from workspaces limit 1').get()).id } });
+  seed('all-t2-ws', t2, base + 2 * DAY, {
+    scope: { kind: 'workspace', id: withDb(server.dbPath, db => db.prepare('select id from workspaces limit 1').get()).id },
+  });
   seed('all-manual-1', null, base + 3 * DAY, { trigger: 'manual', gfs: null });
   const admin = (await login(server.base, ADMIN.email, ADMIN.password)).client;
   return { op, admin, t1, t2 };
@@ -445,8 +468,14 @@ test('?all=1 returns cross-task rows with gfs_bucket and a server-resolved label
     const res = await admin.get('/api/backup/runs?all=1');
     assert.equal(res.status, 200);
     assert.equal(res.data.runs.length, 4, 'cross-task + manual rows, newest first');
-    assert.deepEqual(res.data.runs.map(r => r.id), ['all-manual-1', 'all-t2-ws', 'all-t1-b', 'all-t1-a']);
-    assert.ok(res.data.runs.every(r => 'gfs_bucket' in r), 'rows carry gfs_bucket');
+    assert.deepEqual(
+      res.data.runs.map(r => r.id),
+      ['all-manual-1', 'all-t2-ws', 'all-t1-b', 'all-t1-a'],
+    );
+    assert.ok(
+      res.data.runs.every(r => 'gfs_bucket' in r),
+      'rows carry gfs_bucket',
+    );
     const labeled = res.data.runs.find(r => r.id === 'all-t1-a');
     /* UAT 2026-11-27 rename: task rows lead with the task-name slug ('All One' → all-one),
        then the scope segment (instance-scope → the instance name), gfs, stamp */
@@ -454,7 +483,10 @@ test('?all=1 returns cross-task rows with gfs_bucket and a server-resolved label
     const wsRun = res.data.runs.find(r => r.id === 'all-t2-ws');
     assert.equal(wsRun.label, 'all-two-acme-daily-2026-06-03-02-00', 'server-resolved label: task name + WORKSPACE name (scopeLabel) + minute stamp');
     assert.ok(!('scope' in labeled), 'the raw scope JSON stays internal');
-    assert.ok(res.data.runs.every(r => !('keptPosition' in r)), 'history variant carries no keptPosition (Phase 94 renders history)');
+    assert.ok(
+      res.data.runs.every(r => !('keptPosition' in r)),
+      'history variant carries no keptPosition (Phase 94 renders history)',
+    );
     assert.ok(res.data.runs.some(r => r.task_id === t1));
   } finally {
     await server.stop();
@@ -465,14 +497,37 @@ test('?all=1 filters: task / task=manual / trigger / status narrow; limit+offset
   const server = await startServer({ env: { PROJECTS_STUDIO_INSTANCE_NAME: 'alltest' } });
   try {
     const { admin, op, t2 } = await seedAllRuns(server);
-    assert.deepEqual((await admin.get('/api/backup/runs?all=1&task=manual')).data.runs.map(r => r.id), ['all-manual-1'], "task=manual matches task_id NULL rows only");
-    assert.deepEqual((await admin.get(`/api/backup/runs?all=1&task=${t2}`)).data.runs.map(r => r.id), ['all-t2-ws']);
-    assert.deepEqual((await op.get(`/api/backup/runs?all=1&task=${t2}`)).data.runs, [], 'a non-member operator’s workspace-scope task view narrows to the fail-closed empty set');
-    assert.deepEqual((await admin.get('/api/backup/runs?all=1&trigger=scheduled')).data.runs.map(r => r.id), ['all-t2-ws', 'all-t1-b', 'all-t1-a']);
-    assert.deepEqual((await admin.get('/api/backup/runs?all=1&status=failed')).data.runs.map(r => r.id), ['all-t1-b']);
+    assert.deepEqual(
+      (await admin.get('/api/backup/runs?all=1&task=manual')).data.runs.map(r => r.id),
+      ['all-manual-1'],
+      'task=manual matches task_id NULL rows only',
+    );
+    assert.deepEqual(
+      (await admin.get(`/api/backup/runs?all=1&task=${t2}`)).data.runs.map(r => r.id),
+      ['all-t2-ws'],
+    );
+    assert.deepEqual(
+      (await op.get(`/api/backup/runs?all=1&task=${t2}`)).data.runs,
+      [],
+      'a non-member operator’s workspace-scope task view narrows to the fail-closed empty set',
+    );
+    assert.deepEqual(
+      (await admin.get('/api/backup/runs?all=1&trigger=scheduled')).data.runs.map(r => r.id),
+      ['all-t2-ws', 'all-t1-b', 'all-t1-a'],
+    );
+    assert.deepEqual(
+      (await admin.get('/api/backup/runs?all=1&status=failed')).data.runs.map(r => r.id),
+      ['all-t1-b'],
+    );
     assert.deepEqual((await admin.get('/api/backup/runs?all=1&status=running')).data.runs, [], 'unknown status narrows to empty');
-    assert.deepEqual((await admin.get('/api/backup/runs?all=1&limit=2')).data.runs.map(r => r.id), ['all-manual-1', 'all-t2-ws']);
-    assert.deepEqual((await admin.get('/api/backup/runs?all=1&limit=2&offset=2')).data.runs.map(r => r.id), ['all-t1-b', 'all-t1-a']);
+    assert.deepEqual(
+      (await admin.get('/api/backup/runs?all=1&limit=2')).data.runs.map(r => r.id),
+      ['all-manual-1', 'all-t2-ws'],
+    );
+    assert.deepEqual(
+      (await admin.get('/api/backup/runs?all=1&limit=2&offset=2')).data.runs.map(r => r.id),
+      ['all-t1-b', 'all-t1-a'],
+    );
   } finally {
     await server.stop();
   }
@@ -486,7 +541,11 @@ test('?all=1 fail-closed scope: a workspace-scope run is INVISIBLE to an operato
     const outsider = await makeBackupOp(server, 'op-outside@test.local');
     const seen = await outsider.get('/api/backup/runs?all=1');
     assert.equal(seen.status, 200);
-    assert.deepEqual(seen.data.runs.map(r => r.id).filter(id => id === 'all-t2-ws'), [], 'the workspace-scope run is dropped, not error’d');
+    assert.deepEqual(
+      seen.data.runs.map(r => r.id).filter(id => id === 'all-t2-ws'),
+      [],
+      'the workspace-scope run is dropped, not error’d',
+    );
     assert.equal(seen.data.runs.length, 3, 'the other three rows still served');
 
     // Grant the outsider a live membership → the row becomes visible.
@@ -498,13 +557,17 @@ test('?all=1 fail-closed scope: a workspace-scope run is INVISIBLE to an operato
     // direct membership insert via the admin's workspace invite flow is heavyweight — use withDb
     const wsId = withDb(server.dbPath, db => db.prepare('select id from workspaces limit 1').get()).id;
     withDb(server.dbPath, db =>
-      db.prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,?)').run(
-        wsId, userIdByEmail(server, 'op-outside@test.local'), 'viewer', 'm-outside',
-      ),
+      db
+        .prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,?)')
+        .run(wsId, userIdByEmail(server, 'op-outside@test.local'), 'viewer', 'm-outside'),
     );
     const after = await outsider.get('/api/backup/runs?all=1');
-    assert.ok(after.data.runs.some(r => r.id === 'all-t2-ws'), 'live membership → the row is served');
-    void op; void t2;
+    assert.ok(
+      after.data.runs.some(r => r.id === 'all-t2-ws'),
+      'live membership → the row is served',
+    );
+    void op;
+    void t2;
 
     // Super Admin sees everything.
     const adminView = await admin.get('/api/backup/runs?all=1');

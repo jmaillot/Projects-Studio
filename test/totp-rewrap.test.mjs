@@ -28,9 +28,7 @@ const sealAesGcm = (secret, material, version) => {
   const tag = cipher.getAuthTag().toString('base64');
   const ctB64 = ct.toString('base64');
   const ivB64 = iv.toString('base64');
-  return version === 'v2'
-    ? `v2:${key.toString('hex').slice(0, 8)}:${ivB64}:${tag}:${ctB64}`
-    : `v1:${ivB64}:${tag}:${ctB64}`;
+  return version === 'v2' ? `v2:${key.toString('hex').slice(0, 8)}:${ivB64}:${tag}:${ctB64}` : `v1:${ivB64}:${tag}:${ctB64}`;
 };
 const wrapV1 = (secret, material) => sealAesGcm(secret, material, 'v1');
 const wrapV2 = (secret, material) => sealAesGcm(secret, material, 'v2');
@@ -50,12 +48,10 @@ const unwrapWith = (envelope, materials) => {
 
 /* ---------- row/backup helpers (migration.test.mjs / totp-encryption pattern) ---------- */
 
-const plant = (dbPath, email, value) =>
-  withDb(dbPath, db => db.prepare('update users set two_fa_secret = ? where email = ?').run(value, email));
+const plant = (dbPath, email, value) => withDb(dbPath, db => db.prepare('update users set two_fa_secret = ? where email = ?').run(value, email));
 const userRow = (dbPath, email) => withDb(dbPath, db => db.prepare('select * from users where email = ?').get(email));
 const backups = dataDir => fs.readdirSync(dataDir).filter(name => name.startsWith(BACKUP_PREFIX) && name.endsWith('.db'));
-const enableFor = (dbPath, email) =>
-  withDb(dbPath, db => db.prepare('update users set two_fa_enabled = 1, two_fa_last_step = 0 where email = ?').run(email));
+const enableFor = (dbPath, email) => withDb(dbPath, db => db.prepare('update users set two_fa_enabled = 1, two_fa_last_step = 0 where email = ?').run(email));
 
 const SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 const K1 = 'rewrap-old-key'; // becomes MASTER_KEY_PREVIOUS
@@ -93,11 +89,7 @@ test('tracer: one v1-under-previous row re-wraps to v2 under the NEW key id in o
     'the re-sealed envelope must carry the NEW key id (D-K10: target is always v2)',
   );
   assert.equal(unwrapWith(tracerRowAfterRotation, { [idOf(K2)]: K2 }), SECRET, 'the new envelope must decrypt to the original secret');
-  assert.equal(
-    backups(tracerDir).length,
-    1,
-    `exactly one pre-migration backup for the rotation boot, found: ${backups(tracerDir).join(', ')}`,
-  );
+  assert.equal(backups(tracerDir).length, 1, `exactly one pre-migration backup for the rotation boot, found: ${backups(tracerDir).join(', ')}`);
   assert.match(boot2.output(), / {2}TOTP re-wrap: 1 row\(s\) re-sealed/, 'the re-wrap summary line must report the re-seal');
   await boot2.stop();
 
@@ -148,11 +140,7 @@ test('seed matrix: v1-under-previous, v1-under-current, v2-under-previous, v2-un
     plant(dbPath, seed[3][0], v2curBefore); // v2 under the CURRENT key — must end byte-identical
     plant(dbPath, seed[4][0], seed[4][1]); // plaintext — migrateTotpEncryption's stock in the same boot (Pitfall 2)
     const iv = crypto.randomBytes(12);
-    plant(
-      dbPath,
-      seed[5][0],
-      `v2:zzzzzzzz:${iv.toString('base64')}:${Buffer.alloc(16).toString('base64')}:${crypto.randomBytes(24).toString('base64')}`,
-    ); // undecryptable under every keyring key (D-K9)
+    plant(dbPath, seed[5][0], `v2:zzzzzzzz:${iv.toString('base64')}:${Buffer.alloc(16).toString('base64')}:${crypto.randomBytes(24).toString('base64')}`); // undecryptable under every keyring key (D-K9)
     plant(dbPath, seed[6][0], ''); // blank — nobody's stock
 
     const boot2 = await startServer({ dataDir: dir, env: { MASTER_KEY: K2, MASTER_KEY_PREVIOUS: K1 } });
@@ -178,7 +166,11 @@ test('seed matrix: v1-under-previous, v1-under-current, v2-under-previous, v2-un
       boot2.output().includes(`user ${undecId} carries an envelope that decrypts under neither keyring key`),
       'a D-K9 warn naming the user id must have been emitted',
     );
-    assert.match(boot2.output(), / {2}TOTP re-wrap: 4 row\(s\) re-sealed/, 'summary counters must match the candidates: 3 planted stale + the plaintext the encryption pass sealed earlier in the same boot');
+    assert.match(
+      boot2.output(),
+      / {2}TOTP re-wrap: 4 row\(s\) re-sealed/,
+      'summary counters must match the candidates: 3 planted stale + the plaintext the encryption pass sealed earlier in the same boot',
+    );
     assert.match(boot2.output(), / {2}TOTP re-wrap: 4 row\(s\) re-sealed to v2:<current-key-id>, 1 undecryptable/, 'the undecryptable count must be reported');
     const minted = backups(dir);
     assert.ok(minted.length >= 1 && minted.length <= 2, `one backup per pass at most (encryption + re-wrap), found ${minted.length}`);
@@ -188,7 +180,11 @@ test('seed matrix: v1-under-previous, v1-under-current, v2-under-previous, v2-un
     const before = seed.map(([email]) => rowOf(email));
     const boot3 = await startServer({ dataDir: dir, env: { MASTER_KEY: K2, MASTER_KEY_PREVIOUS: K1 } });
     servers.push(boot3);
-    assert.deepEqual(seed.map(([email]) => rowOf(email)), before, 'every row byte-identical after the second rotation boot');
+    assert.deepEqual(
+      seed.map(([email]) => rowOf(email)),
+      before,
+      'every row byte-identical after the second rotation boot',
+    );
     /* The D-K9 row is a stale candidate FOREVER (it must never be mutated or
        guessed), so the pass re-scans it and D-74 mints one backup per rotation
        boot before discovering nothing is re-sealable — the rows themselves are
@@ -413,7 +409,9 @@ const DEPLOY = fs.readFileSync(new URL('../docs/DEPLOY.md', import.meta.url), 'u
 
 /* The key-id one-liner: first `node -e '…'` fenced line carrying the sha256
    derivation. Fails loudly (and intentionally) if DEPLOY.md rephrases it. */
-const oneLinerMatch = DEPLOY.match(/node -e '(console\.log\(require\("crypto"\)\.createHash\("sha256"\)\.update\(process\.env\.MASTER_KEY\)\.digest\("hex"\)\.slice\(0, 8\)\))'/);
+const oneLinerMatch = DEPLOY.match(
+  /node -e '(console\.log\(require\("crypto"\)\.createHash\("sha256"\)\.update\(process\.env\.MASTER_KEY\)\.digest\("hex"\)\.slice\(0, 8\)\))'/,
+);
 if (!oneLinerMatch) throw new Error('runbook one-liner not found in DEPLOY.md — doc/test drift; fix the runbook or this parser');
 const RUNBOOK_ONE_LINER = oneLinerMatch[1];
 

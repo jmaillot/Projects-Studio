@@ -118,7 +118,12 @@ const mkAuthority = rows => new Map(rows.map(r => [r.member_id, r]));
 
 test('the authority map is keyed by member_id and built from the workspace-scoped query', async () => {
   const queried = [];
-  const db = { all: async (sql, params) => { queried.push([sql, params]); return AUTH_ROWS; } };
+  const db = {
+    all: async (sql, params) => {
+      queried.push([sql, params]);
+      return AUTH_ROWS;
+    },
+  };
   const authority = await authorityMapBuilder()(db, { id: 'ws1' });
   assert.ok(queried[0][0].includes('where m.workspace_id = ?'), 'the query must be workspace-scoped');
   assert.deepEqual(queried[0][1], ['ws1']);

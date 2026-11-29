@@ -32,8 +32,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOCALES = ['en', 'fr', 'es', 'de', 'nl'];
 const readLocale = loc => JSON.parse(fs.readFileSync(path.join(REPO, 'src/locales', loc + '.json'), 'utf8'));
 
-const taskAuditRows = srv =>
-  withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'backup_%' order by created_at, id").all());
+const taskAuditRows = srv => withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'backup_%' order by created_at, id").all());
 const userIdByEmail = (srv, email) => withDb(srv.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
 
 /* A holder + the operator client, granted through the Phase 85 grant route. */
@@ -144,7 +143,10 @@ test('invalid retention → 400 invalidRetention; omitted retention → D-09 def
   try {
     const op = await makeBackupOp(server, 'op-retention@test.local');
     const refused = await op.post('/api/backup/tasks', {
-      name: 'X', scope: { kind: 'instance' }, cron: '30 2 * * *', retention: { daily: -1 },
+      name: 'X',
+      scope: { kind: 'instance' },
+      cron: '30 2 * * *',
+      retention: { daily: -1 },
     });
     assert.equal(refused.status, 400);
     assert.equal(refused.data.code, 'invalidRetention');
@@ -268,9 +270,11 @@ test('DELETE removes the task row while its backup_runs rows persist as history'
     /* Plant a run row directly — history is written by later plans; the pin
        is that DELETE cascades NOTHING. */
     withDb(server.dbPath, db =>
-      db.prepare(
-        "insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-hist-1', ?, '{}', 'scheduled', 'succeeded', 111, 111)",
-      ).run(id),
+      db
+        .prepare(
+          "insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-hist-1', ?, '{}', 'scheduled', 'succeeded', 111, 111)",
+        )
+        .run(id),
     );
 
     const deleted = await op.del(`/api/backup/tasks/${id}`);
@@ -302,25 +306,42 @@ test('every 87-01 refusal key exists in all five locale catalogues (no duplicate
 
 /* ---------- Phase 88 (88-02): additive S3 migration (BKBCK-05, D-88-2/12) ---------- */
 
-const runsDdl = srv =>
-  withDb(srv.dbPath, db => db.prepare("select sql from sqlite_master where type = 'table' and name = 'backup_runs'").get()?.sql);
+const runsDdl = srv => withDb(srv.dbPath, db => db.prepare("select sql from sqlite_master where type = 'table' and name = 'backup_runs'").get()?.sql);
 
 test('fresh boot: backup_tasks.s3_enabled exists defaulting false; backup_runs status CHECK carries upload_failed', async () => {
   const server = await startServer({});
   try {
-    const cols = withDb(server.dbPath, db => db.prepare('pragma table_info(backup_tasks)').all().map(c => c.name));
+    const cols = withDb(server.dbPath, db =>
+      db
+        .prepare('pragma table_info(backup_tasks)')
+        .all()
+        .map(c => c.name),
+    );
     assert.ok(cols.includes('s3_enabled'), 's3_enabled column present on a fresh install');
-    const def = withDb(server.dbPath, db => db.prepare("pragma table_info(backup_tasks)").all().find(c => c.name === 's3_enabled'));
+    const def = withDb(server.dbPath, db =>
+      db
+        .prepare('pragma table_info(backup_tasks)')
+        .all()
+        .find(c => c.name === 's3_enabled'),
+    );
     assert.equal(String(def.dflt_value), '0', 'defaults to 0 (D-88-12)');
 
     /* The widened CHECK accepts upload_failed and still rejects typos. */
     withDb(server.dbPath, db =>
-      db.prepare("insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-upf', NULL, '{}', 'manual', 'upload_failed', 1, 1)").run(),
+      db
+        .prepare(
+          "insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-upf', NULL, '{}', 'manual', 'upload_failed', 1, 1)",
+        )
+        .run(),
     );
     assert.throws(
       () =>
         withDb(server.dbPath, db =>
-          db.prepare("insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-typo', NULL, '{}', 'manual', 'uploaded', 1, 1)").run(),
+          db
+            .prepare(
+              "insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-typo', NULL, '{}', 'manual', 'uploaded', 1, 1)",
+            )
+            .run(),
         ),
       'a typo status is still refused by the CHECK',
     );
@@ -328,7 +349,11 @@ test('fresh boot: backup_tasks.s3_enabled exists defaulting false; backup_runs s
     assert.throws(
       () =>
         withDb(server.dbPath, db =>
-          db.prepare("insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-stg', NULL, '{}', 'manual', 'uploading', 1, 1)").run(),
+          db
+            .prepare(
+              "insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-stg', NULL, '{}', 'manual', 'uploading', 1, 1)",
+            )
+            .run(),
         ),
       "'uploading' stays out of the status enum (stage rides the D-19 payload)",
     );
@@ -392,7 +417,12 @@ test('legacy DB reboot: s3_enabled added additively and the status CHECK rebuilt
 
     const rebooted = await startServer({ dataDir: dir });
     try {
-      const cols = withDb(rebooted.dbPath, db => db.prepare('pragma table_info(backup_tasks)').all().map(c => c.name));
+      const cols = withDb(rebooted.dbPath, db =>
+        db
+          .prepare('pragma table_info(backup_tasks)')
+          .all()
+          .map(c => c.name),
+      );
       assert.ok(cols.includes('s3_enabled'), 'ensureColumn added s3_enabled to the legacy table');
       const legacyTask = withDb(rebooted.dbPath, db => db.prepare('select * from backup_tasks where id = ?').get('t-legacy'));
       assert.equal(legacyTask?.s3_enabled, 0, 'the carried row defaults to 0 (D-88-12)');
@@ -409,7 +439,11 @@ test('legacy DB reboot: s3_enabled added additively and the status CHECK rebuilt
 
       /* The rebuilt CHECK accepts the new terminal state. */
       withDb(rebooted.dbPath, db =>
-        db.prepare("insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-old-2', 't-legacy', '{}', 'manual', 'upload_failed', 11, 11)").run(),
+        db
+          .prepare(
+            "insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-old-2', 't-legacy', '{}', 'manual', 'upload_failed', 11, 11)",
+          )
+          .run(),
       );
     } finally {
       await rebooted.stop();
@@ -504,8 +538,10 @@ test('S3 env set: boolean exposure carries no identifiers (T-88-05); gate accept
     assert.equal(cfg.status, 200);
     assert.equal(cfg.data.s3Enabled, true);
     const raw = JSON.stringify(cfg.data);
-    assert.ok(!raw.includes('projects-studio-test-bucket') && !raw.includes(sink.port.toString()) && !raw.includes('projects-studio-test-key'),
-      'the config payload never carries the bucket/endpoint/key (T-88-05/D-88-11)');
+    assert.ok(
+      !raw.includes('projects-studio-test-bucket') && !raw.includes(sink.port.toString()) && !raw.includes('projects-studio-test-key'),
+      'the config payload never carries the bucket/endpoint/key (T-88-05/D-88-11)',
+    );
 
     const created = await op.post('/api/backup/tasks', { name: 'S3 task', scope: { kind: 'instance' }, cron: '30 2 * * *', s3Enabled: true });
     assert.equal(created.status, 200, `create: ${JSON.stringify(created.data)}`);
@@ -541,9 +577,18 @@ test('probe route maps keyed results: success (+httpWarning), s3ClockSkew, badCr
     assert.equal(probe.data.key, 'success');
     assert.equal(probe.data.httpWarning, true, 'plain-http endpoint warns the operator (D-88-14)');
     assert.ok(okSink.hits.filter(h => h.method === 'HEAD').length >= 1, 'HeadBucket ran');
-    assert.ok(okSink.hits.some(h => h.method === 'PUT' && h.url.includes('projects-studio-probe/')), 'marker PUT ran (D-88-15 write+delete)');
-    assert.ok(okSink.hits.some(h => h.method === 'DELETE' && h.url.includes('projects-studio-probe/')), 'marker DELETE ran');
-    assert.ok(taskAuditRows(okServer).some(r => r.action === 'backup_s3_probe_ok'), 'probe audited');
+    assert.ok(
+      okSink.hits.some(h => h.method === 'PUT' && h.url.includes('projects-studio-probe/')),
+      'marker PUT ran (D-88-15 write+delete)',
+    );
+    assert.ok(
+      okSink.hits.some(h => h.method === 'DELETE' && h.url.includes('projects-studio-probe/')),
+      'marker DELETE ran',
+    );
+    assert.ok(
+      taskAuditRows(okServer).some(r => r.action === 'backup_s3_probe_ok'),
+      'probe audited',
+    );
   } finally {
     await okServer.stop();
     okSink.server.close();
@@ -637,7 +682,10 @@ test('probe-at-save (SC-1): unreachable/badCreds/s3ClockSkew refuse the save key
     const created = await op.post('/api/backup/tasks', { name: 'Skew task', scope: { kind: 'instance' }, cron: '30 2 * * *', s3Enabled: true });
     assert.equal(created.status, 400, `create: ${JSON.stringify(created.data)}`);
     assert.equal(created.data.code, 's3ClockSkew', 'D-88-17: the self-host trap names the refusal');
-    assert.ok(taskAuditRows(skewServer).some(r => r.action === 'backup_task_refused:s3Probe:s3ClockSkew'), 'refusal audited');
+    assert.ok(
+      taskAuditRows(skewServer).some(r => r.action === 'backup_task_refused:s3Probe:s3ClockSkew'),
+      'refusal audited',
+    );
     const listed = await op.get('/api/backup/tasks');
     assert.ok(!listed.data.tasks.some(t => t.name === 'Skew task'), 'the refused create wrote no row');
 
@@ -744,14 +792,17 @@ function startS3RideSink() {
     const chunks = [];
     req.on('data', c => chunks.push(c));
     req.on('end', () => {
-      if (req.method === 'POST' && url.searchParams.has('uploads')) return res.writeHead(200).end('<InitiateMultipartUploadResult><UploadId>u1</UploadId></InitiateMultipartUploadResult>');
-      if (req.method === 'POST' && url.searchParams.has('uploadId')) return res.writeHead(200).end('<CompleteMultipartUploadResult></CompleteMultipartUploadResult>');
+      if (req.method === 'POST' && url.searchParams.has('uploads'))
+        return res.writeHead(200).end('<InitiateMultipartUploadResult><UploadId>u1</UploadId></InitiateMultipartUploadResult>');
+      if (req.method === 'POST' && url.searchParams.has('uploadId'))
+        return res.writeHead(200).end('<CompleteMultipartUploadResult></CompleteMultipartUploadResult>');
       if (req.method === 'PUT' && url.searchParams.has('uploadId')) return res.writeHead(200, { etag: '"p"' }).end();
       if (req.method === 'PUT') {
         /* The SC-1 marker probe (projects-studio-probe/) must SUCCEED at save time —
            the `fail` gate simulates upload-PUT failures only. */
         if (url.pathname.includes('projects-studio-probe/')) return res.writeHead(200).end();
-        if (state.fail) return res.writeHead(503, { 'content-type': 'application/xml' }).end('<?xml version="1.0"?><Error><Code>ServiceUnavailable</Code></Error>');
+        if (state.fail)
+          return res.writeHead(503, { 'content-type': 'application/xml' }).end('<?xml version="1.0"?><Error><Code>ServiceUnavailable</Code></Error>');
         state.objects.set(decodeURIComponent(url.pathname.replace(/^\/projects-studio\/?/, '')), Buffer.concat(chunks));
         return res.writeHead(200).end();
       }
@@ -790,9 +841,14 @@ function startSmtpCatcher() {
           if (nl < 0) return;
           const line = data.slice(0, nl);
           data = data.slice(nl + 2);
-          if (/^DATA$/i.test(line)) { phase = 'data'; socket.write('354 go\r\n'); }
-          else if (/^QUIT/i.test(line)) { socket.write('221 bye\r\n'); socket.end(); return; }
-          else socket.write('250 ok\r\n');
+          if (/^DATA$/i.test(line)) {
+            phase = 'data';
+            socket.write('354 go\r\n');
+          } else if (/^QUIT/i.test(line)) {
+            socket.write('221 bye\r\n');
+            socket.end();
+            return;
+          } else socket.write('250 ok\r\n');
         } else {
           const end = data.indexOf('\r\n.\r\n');
           if (end < 0) return;
@@ -886,9 +942,18 @@ test('88-03: upload_failed enters as a FAILED outcome (failure email), later suc
       const m = d.match(/^Subject: (.*)$/m);
       return m ? m[1] : '';
     });
-    assert.ok(subjects.some(s => s.startsWith('Backup failed:')), `failure email delivered (got: ${JSON.stringify(subjects)})`);
-    assert.ok(subjects.some(s => s.startsWith('Backup recovered:')), `recovery email delivered (got: ${JSON.stringify(subjects)})`);
-    assert.ok(deliveries.some(d => d.includes('S3 ride')), 'alert names the task');
+    assert.ok(
+      subjects.some(s => s.startsWith('Backup failed:')),
+      `failure email delivered (got: ${JSON.stringify(subjects)})`,
+    );
+    assert.ok(
+      subjects.some(s => s.startsWith('Backup recovered:')),
+      `recovery email delivered (got: ${JSON.stringify(subjects)})`,
+    );
+    assert.ok(
+      deliveries.some(d => d.includes('S3 ride')),
+      'alert names the task',
+    );
     // the uploaded object exists in the sink and its sidecar matches the row hash
     const keys = [...sink.state.objects.keys()];
     const objKey = keys.find(k => k.startsWith(`backup-task-${taskId}/`) && !k.endsWith('.sha256'));

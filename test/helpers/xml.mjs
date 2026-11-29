@@ -11,9 +11,7 @@
 
 /* Strip the declaration and comments so the stack checker only sees tags. */
 function stripPrologue(xml) {
-  return xml
-    .replace(/<\?[\s\S]*?\?>/g, '')
-    .replace(/<!--[\s\S]*?-->/g, '');
+  return xml.replace(/<\?[\s\S]*?\?>/g, '').replace(/<!--[\s\S]*?-->/g, '');
 }
 
 /* Assert the document's tags balance. Ignores the XML declaration,

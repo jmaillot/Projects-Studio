@@ -45,11 +45,7 @@ let ws;
 
 const namedRows = () =>
   withDb(server.dbPath, db =>
-    db
-      .prepare(
-        "select workspace_id, user_id, key, name, blob, schema_version from saved_views where name != '' order by name",
-      )
-      .all(),
+    db.prepare("select workspace_id, user_id, key, name, blob, schema_version from saved_views where name != '' order by name").all(),
   );
 
 const putNamed = (blob, name = 'Work', key = 'tasks') => owner.put('/api/me/views', { workspace: ws.id, key, name, blob });
@@ -122,7 +118,11 @@ test('PUT named row: blob over 2 kB rejected; exactly 2 kB accepted (boundary)',
   const over = await putNamed({ hidden: ['x'.repeat(2034)] }, 'Too Big');
   assert.equal(over.status, 413, 'blob above 2 kB rejected');
   assert.equal(over.data?.code, 'viewBlobTooLarge', 'keyed blob-cap error');
-  assert.equal(namedRows().some(r => r.name === 'Too Big'), false, 'rejected row not stored');
+  assert.equal(
+    namedRows().some(r => r.name === 'Too Big'),
+    false,
+    'rejected row not stored',
+  );
 });
 
 /* ------------------- (c) uniqueness (D-12) ------------------- */
@@ -141,7 +141,7 @@ test('PUT name duplicating an existing row differing only by case is a keyed con
 test('GET with an old-schema blob + unknown fields intersects leniently and normalizes schema_version', async () => {
   withDb(server.dbPath, db =>
     db
-      .prepare("insert or replace into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)")
+      .prepare('insert or replace into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)')
       .run(ws.id, namedRows().find(r => r.name === 'Work').user_id, 'tasks', 'Legacy', JSON.stringify({ filters: [], futureField: { x: 1 }, q: 'leak' }), 0),
   );
   const got = await owner.get(`/api/me/views?workspace=${ws.id}&key=tasks`);
@@ -155,11 +155,7 @@ test('GET with an old-schema blob + unknown fields intersects leniently and norm
 });
 
 test('GET with a corrupt stored blob reads clean — never a 500', async () => {
-  withDb(server.dbPath, db =>
-    db
-      .prepare("update saved_views set blob = '{not json' where workspace_id = ? and key = 'tasks' and name = 'Legacy'")
-      .run(ws.id),
-  );
+  withDb(server.dbPath, db => db.prepare("update saved_views set blob = '{not json' where workspace_id = ? and key = 'tasks' and name = 'Legacy'").run(ws.id));
   const got = await owner.get(`/api/me/views?workspace=${ws.id}&key=tasks`);
   assert.equal(got.status, 200, 'corrupt blob tolerated');
   const legacy = got.data.views.named.find(v => v.name === 'Legacy');
@@ -171,9 +167,16 @@ test('GET with a corrupt stored blob reads clean — never a 500', async () => {
 test('DELETE by (workspace, key, name) removes the row and returns the canonical body', async () => {
   const del = await owner.del(`/api/me/views?workspace=${ws.id}&key=tasks&name=${encodeURIComponent('Boundary')}`);
   assert.equal(del.status, 200);
-  assert.equal(namedRows().some(r => r.name === 'Boundary'), false, 'row gone');
+  assert.equal(
+    namedRows().some(r => r.name === 'Boundary'),
+    false,
+    'row gone',
+  );
   assert.equal(Array.isArray(del.data.views.named), true, 'canonical GET body returned');
-  assert.equal(del.data.views.named.some(v => v.name === 'Boundary'), false);
+  assert.equal(
+    del.data.views.named.some(v => v.name === 'Boundary'),
+    false,
+  );
 });
 
 test('DELETE the live row (name=empty) removes it; GET then returns live null (D-14 reset)', async () => {
@@ -183,9 +186,7 @@ test('DELETE the live row (name=empty) removes it; GET then returns live null (D
   const del = await owner.del(`/api/me/views?workspace=${ws.id}&key=mytasks&name=`);
   assert.equal(del.status, 200);
   assert.equal(del.data.views.live, null, 'live row gone');
-  const rows = withDb(server.dbPath, db =>
-    db.prepare("select 1 from saved_views where workspace_id = ? and key = 'mytasks' and name = ''").all(ws.id),
-  );
+  const rows = withDb(server.dbPath, db => db.prepare("select 1 from saved_views where workspace_id = ? and key = 'mytasks' and name = ''").all(ws.id));
   assert.equal(rows.length, 0, 'sentinel row deleted from storage');
 });
 
@@ -205,7 +206,11 @@ test('PUT named view for a project key family is rejected; GET returns no named 
 test('DELETE is membership-gated like GET/PUT — a non-member reads 404', async () => {
   const stranger = (await signup(server.base, { name: 'Stranger', email: 'named-views-stranger@test.local', password: PASSWORD })).client;
   assert.equal((await stranger.del(`/api/me/views?workspace=${ws.id}&key=tasks&name=Work`)).status, 404);
-  assert.equal(namedRows().some(r => r.name === 'Work'), true, "stranger can't delete the owner's row");
+  assert.equal(
+    namedRows().some(r => r.name === 'Work'),
+    true,
+    "stranger can't delete the owner's row",
+  );
   const spoof = await owner.put('/api/me/views', { workspace: ws.id, key: 'tasks', name: 'Spoof', blob: { hidden: [] }, user_id: 'someone-else' });
   assert.equal(spoof.status, 200);
   assert.equal(namedRows().find(r => r.name === 'Spoof').user_id, namedRows().find(r => r.name === 'Work').user_id, 'row attributed to the session user');

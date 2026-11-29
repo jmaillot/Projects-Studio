@@ -66,7 +66,7 @@ test("ALLOW_SIGNUP_DOMAINS='*' admits every domain — explicit allow-all wider 
 });
 
 test("wildcard is case/whitespace/NFKC-tolerant and mixed '*,a.com' stays an exact allowlist (no wildcard leakage)", async () => {
-  for (const raw of [ ' * ', '＊', '*', ]) {
+  for (const raw of [' * ', '＊', '*']) {
     const server = await startServer({ env: { ALLOW_SIGNUP_DOMAINS: raw } });
     try {
       const res = await signup(server.base, { name: 'Wild', email: 'any@whatever.example' });
@@ -90,7 +90,9 @@ test("ALLOW_INVITE_DOMAINS='*' allows invites from every domain independently of
   const server = await startServer({ env: { ALLOW_SIGNUP_DOMAINS: 'a.com', ALLOW_INVITE_DOMAINS: '*' } });
   try {
     const { owner } = await ownerAndWs(server.base);
-    const res = await owner.post(`/api/workspaces/${(await owner.get('/api/workspaces')).data.workspaces[0].slug}/invites`, { emails: ['anyone@outside.example'] });
+    const res = await owner.post(`/api/workspaces/${(await owner.get('/api/workspaces')).data.workspaces[0].slug}/invites`, {
+      emails: ['anyone@outside.example'],
+    });
     assert.ok([200, 201].includes(res.status), `wildcard invite door must admit an out-of-signup-list email, got ${res.status}: ${JSON.stringify(res.data)}`);
   } finally {
     await server.stop();
@@ -100,7 +102,10 @@ test("ALLOW_INVITE_DOMAINS='*' allows invites from every domain independently of
 test("wildcard boot log prints '*' for the resolved list", async () => {
   const server = await startServer({ env: { ALLOW_SIGNUP_DOMAINS: '*', ALLOW_INVITE_DOMAINS: undefined } });
   try {
-    const line = server.output().split('\n').find(l => l.includes('domains: ALLOW_SIGNUP_DOMAINS:'));
+    const line = server
+      .output()
+      .split('\n')
+      .find(l => l.includes('domains: ALLOW_SIGNUP_DOMAINS:'));
     assert.ok(line, 'the D-06 source-tagged boot line exists');
     assert.match(line, /domains: ALLOW_SIGNUP_DOMAINS: \* \(source: own\)/);
   } finally {
@@ -159,7 +164,10 @@ test("DOM-07 symmetric trailing-dot equivalence: listed 'a.com.' admits a@a.com"
 test('env matrix: unset/unset — both doors off (invite line reads off, source inherit)', async () => {
   const server = await startServer({ env: { ALLOW_SIGNUP_DOMAINS: undefined, ALLOW_INVITE_DOMAINS: undefined } });
   try {
-    const line = server.output().split('\n').find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
+    const line = server
+      .output()
+      .split('\n')
+      .find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
     assert.ok(line, 'invite boot line missing');
     assert.ok(line.includes(': off (source: inherit)'), `both unset → off/inherit, got: ${line}`);
   } finally {
@@ -172,7 +180,10 @@ test("env matrix: a.com/'' — signup allowlist, invite deny-all standing alone 
   try {
     const ok = await signup(server.base, { name: 'In', email: 'in@a.com' });
     assert.equal(ok.status, 201);
-    const line = server.output().split('\n').find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
+    const line = server
+      .output()
+      .split('\n')
+      .find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
     assert.ok(line.includes(': deny-all (source: own)'), `set-empty invite must stand alone as deny-all/own, got: ${line}`);
   } finally {
     await server.stop();
@@ -185,7 +196,10 @@ test("env matrix: ''/unset — signup deny-all, invite inherits deny-all (D-02)"
     const res = await signup(server.base, { name: 'Blocked', email: 'blocked@a.com' });
     assert.equal(res.status, 400);
     assert.equal(res.data.code, 'signupDomainNotAllowed');
-    const line = server.output().split('\n').find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
+    const line = server
+      .output()
+      .split('\n')
+      .find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
     assert.ok(line.includes(': deny-all (source: inherit)'), `deny-all must inherit, got: ${line}`);
   } finally {
     await server.stop();
@@ -195,7 +209,10 @@ test("env matrix: ''/unset — signup deny-all, invite inherits deny-all (D-02)"
 test("env matrix: ' a , B '/unset — list canonicalizes to {a, b} (case, whitespace, source inherit)", async () => {
   const server = await startServer({ env: { ALLOW_SIGNUP_DOMAINS: ' a , B ', ALLOW_INVITE_DOMAINS: undefined } });
   try {
-    const line = server.output().split('\n').find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
+    const line = server
+      .output()
+      .split('\n')
+      .find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
     assert.ok(line.includes(': a, b (source: inherit)'), `must resolve {a, b}, got: ${line}`);
     /* no signup probe here: bare-domain entries (a, b) can never equal an
     email's dotted domain — the resolved-list boot log IS the observable */
@@ -207,7 +224,10 @@ test("env matrix: ' a , B '/unset — list canonicalizes to {a, b} (case, whites
 test("env matrix: 'a,,b'/unset — empty middle entry dropped with a boot warning (D-05)", async () => {
   const server = await startServer({ env: { ALLOW_SIGNUP_DOMAINS: 'a,,b', ALLOW_INVITE_DOMAINS: undefined } });
   try {
-    const line = server.output().split('\n').find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
+    const line = server
+      .output()
+      .split('\n')
+      .find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
     assert.ok(line.includes(': a, b (source: inherit)'), `empty middle entry must be dropped, got: ${line}`);
     assert.ok(/ALLOW_SIGNUP_DOMAINS: dropping invalid entry/.test(server.output()), 'the D-05 boot warning must be observable');
   } finally {
@@ -235,13 +255,15 @@ test("env matrix: ' , '/unset — whitespace-only entries dropped with warnings,
 test('dedupe idempotency: A.COM, a.com, a.com., a.com collapse to one canonical entry', async () => {
   const server = await startServer({ env: { ALLOW_SIGNUP_DOMAINS: 'A.COM, a.com, a.com., a.com', ALLOW_INVITE_DOMAINS: undefined } });
   try {
-    const line = server.output().split('\n').find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
+    const line = server
+      .output()
+      .split('\n')
+      .find(l => l.includes('domains: ALLOW_INVITE_DOMAINS:'));
     assert.ok(line.includes(': a.com (source: inherit)'), `duplicates must dedupe to one canonical entry, got: ${line}`);
   } finally {
     await server.stop();
   }
 });
-
 
 test('unset ALLOW_INVITE_DOMAINS inherits the signup list, source-tagged inherit in the boot log', async () => {
   const server = await startServer({ env: { ALLOW_SIGNUP_DOMAINS: 'a.com', ALLOW_INVITE_DOMAINS: undefined } });
@@ -377,7 +399,12 @@ test('MCP invite_member composes the same funnel: in-list inserts, out-of-list r
     const mcpPost = (body, session) =>
       fetch(`${server.base}/mcp`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${key}`, ...(session ? { 'mcp-session-id': session } : {}) },
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${key}`,
+          ...(session ? { 'mcp-session-id': session } : {}),
+        },
         body: JSON.stringify(body),
       });
     const rpc = async (method, params, session) => {
@@ -387,7 +414,11 @@ test('MCP invite_member composes the same funnel: in-list inserts, out-of-list r
       let result;
       if (type.includes('text/event-stream')) {
         const raw = await res.text();
-        const line = raw.split('\n').filter(l => l.startsWith('data:')).map(l => JSON.parse(l.slice(5).trim())).find(m => m.id !== undefined && m.result);
+        const line = raw
+          .split('\n')
+          .filter(l => l.startsWith('data:'))
+          .map(l => JSON.parse(l.slice(5).trim()))
+          .find(m => m.id !== undefined && m.result);
         result = line.result;
       } else {
         result = (await res.json()).result;
@@ -552,25 +583,35 @@ test('DP-3 link-only invite: the body email is re-derived against the live list 
     const mintLinkOnly = () => {
       const token = crypto.randomBytes(24).toString('base64url');
       withDb(server.dbPath, db =>
-        db.prepare(
-          'insert into invites (token_hash, email, role, teams, workspace_id, created_by, created_at, expires_at) values (?,null,?,?,?,?,?,?)',
-        ).run(sha256hex(token), 'member', '[]', wsId, createdBy, t, t + 7 * 86400 * 1000),
+        db
+          .prepare('insert into invites (token_hash, email, role, teams, workspace_id, created_by, created_at, expires_at) values (?,null,?,?,?,?,?,?)')
+          .run(sha256hex(token), 'member', '[]', wsId, createdBy, t, t + 7 * 86400 * 1000),
       );
       return token;
     };
     const refusedToken = mintLinkOnly();
     const refused = await client(server.base).post(`/api/invites/${refusedToken}/accept`, { name: 'Out', email: 'out@x.com', password: 'password-1234' });
-    assert.equal(refused.status, 403, `an out-of-list body email must be refused on a link-only invite, got ${refused.status}: ${JSON.stringify(refused.data)}`);
+    assert.equal(
+      refused.status,
+      403,
+      `an out-of-list body email must be refused on a link-only invite, got ${refused.status}: ${JSON.stringify(refused.data)}`,
+    );
     assert.equal(refused.data.code, 'inviteDomainNoLonger');
     const created = withDb(server.dbPath, db => db.prepare('select count(*) as n from users where email = ?').get('out@x.com').n);
     assert.equal(created, 0, 'the refusal must fire before createUser');
     /* the row survives (non-consuming) */
-    assert.ok(withDb(server.dbPath, db => db.prepare('select 1 as ok from invites where token_hash = ?').get(sha256hex(refusedToken))), 'the link-only invite row survives');
+    assert.ok(
+      withDb(server.dbPath, db => db.prepare('select 1 as ok from invites where token_hash = ?').get(sha256hex(refusedToken))),
+      'the link-only invite row survives',
+    );
 
     const acceptedToken = mintLinkOnly();
     const accepted = await client(server.base).post(`/api/invites/${acceptedToken}/accept`, { name: 'In', email: 'in@a.com', password: 'password-1234' });
     assert.ok([200, 201].includes(accepted.status), `an in-list body email is accepted, got ${accepted.status}: ${JSON.stringify(accepted.data)}`);
-    assert.equal(withDb(server.dbPath, db => db.prepare('select count(*) as n from users where email = ?').get('in@a.com').n), 1);
+    assert.equal(
+      withDb(server.dbPath, db => db.prepare('select count(*) as n from users where email = ?').get('in@a.com').n),
+      1,
+    );
   } finally {
     await server.stop();
   }
@@ -589,18 +630,29 @@ test('CR-01 regression: a signed-in user accepting a link-only invite is gated o
     const t = Date.now();
     const token = crypto.randomBytes(24).toString('base64url');
     withDb(server.dbPath, db =>
-      db.prepare(
-        'insert into invites (token_hash, email, role, teams, workspace_id, created_by, created_at, expires_at) values (?,null,?,?,?,?,?,?)',
-      ).run(sha256hex(token), 'member', '[]', wsId, createdBy, t, t + 7 * 86400 * 1000),
+      db
+        .prepare('insert into invites (token_hash, email, role, teams, workspace_id, created_by, created_at, expires_at) values (?,null,?,?,?,?,?,?)')
+        .run(sha256hex(token), 'member', '[]', wsId, createdBy, t, t + 7 * 86400 * 1000),
     );
     const res = await intruderClient.post(`/api/invites/${token}/accept`, {});
     assert.equal(res.status, 403, `a signed-in off-list email must be refused on a link-only invite, got ${res.status}: ${JSON.stringify(res.data)}`);
     assert.equal(res.data.code, 'inviteDomainNoLonger');
-    assert.equal(withDb(server.dbPath, db => db.prepare('select count(*) as n from memberships where user_id = ?').get(
-      withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get('off@x.com').id),
-    ).n), 0, 'no membership may be granted to the off-list session email');
+    assert.equal(
+      withDb(
+        server.dbPath,
+        db =>
+          db
+            .prepare('select count(*) as n from memberships where user_id = ?')
+            .get(withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get('off@x.com').id)).n,
+      ),
+      0,
+      'no membership may be granted to the off-list session email',
+    );
     /* the row survives — non-consuming (D-07) */
-    assert.ok(withDb(server.dbPath, db => db.prepare('select 1 as ok from invites where token_hash = ?').get(sha256hex(token))), 'the invite row survives the refusal');
+    assert.ok(
+      withDb(server.dbPath, db => db.prepare('select 1 as ok from invites where token_hash = ?').get(sha256hex(token))),
+      'the invite row survives the refusal',
+    );
   } finally {
     await server.stop();
   }
@@ -610,11 +662,23 @@ test('WR-01 regression: malformed non-empty entries (@example.com, .example.com,
   const server = await startServer({ env: { ALLOW_SIGNUP_DOMAINS: 'a.com, @example.com, .example.com, example .com' } });
   try {
     /* each malformed entry must produce its D-05 warning */
-    const warnings = server.output().split('\n').filter(l => l.includes('ALLOW_SIGNUP_DOMAINS: dropping invalid entry'));
+    const warnings = server
+      .output()
+      .split('\n')
+      .filter(l => l.includes('ALLOW_SIGNUP_DOMAINS: dropping invalid entry'));
     assert.ok(warnings.length >= 3, `each malformed entry must warn (D-05), got ${warnings.length}`);
-    assert.ok(warnings.some(l => l.includes('@example.com')), 'the @-prefixed entry must be named in a warning');
-    assert.ok(warnings.some(l => l.includes('.example.com')), 'the leading-dot entry must be named in a warning');
-    assert.ok(warnings.some(l => l.includes('example .com')), 'the internal-space entry must be named in a warning');
+    assert.ok(
+      warnings.some(l => l.includes('@example.com')),
+      'the @-prefixed entry must be named in a warning',
+    );
+    assert.ok(
+      warnings.some(l => l.includes('.example.com')),
+      'the leading-dot entry must be named in a warning',
+    );
+    assert.ok(
+      warnings.some(l => l.includes('example .com')),
+      'the internal-space entry must be named in a warning',
+    );
     /* and the door still works for the one valid entry */
     const out = await signup(server.base, { name: 'Blocked', email: 'blocked@example.com' });
     assert.equal(out.status, 400);
@@ -640,7 +704,12 @@ test('cross-door parity: the MCP door and the UI invite-create door agree on eve
     const mcpPost = (body, session) =>
       fetch(`${server.base}/mcp`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${key}`, ...(session ? { 'mcp-session-id': session } : {}) },
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${key}`,
+          ...(session ? { 'mcp-session-id': session } : {}),
+        },
         body: JSON.stringify(body),
       });
     const rpc = async (method, params, session) => {
@@ -650,7 +719,11 @@ test('cross-door parity: the MCP door and the UI invite-create door agree on eve
       let result;
       if (type.includes('text/event-stream')) {
         const raw = await res.text();
-        const line = raw.split('\n').filter(l => l.startsWith('data:')).map(l => JSON.parse(l.slice(5).trim())).find(m => m.id !== undefined && m.result);
+        const line = raw
+          .split('\n')
+          .filter(l => l.startsWith('data:'))
+          .map(l => JSON.parse(l.slice(5).trim()))
+          .find(m => m.id !== undefined && m.result);
         result = line.result;
       } else {
         result = (await res.json()).result;
@@ -665,7 +738,10 @@ test('cross-door parity: the MCP door and the UI invite-create door agree on eve
       return out?.isError ? 'refuse' : 'admit';
     };
     const uiInvite = async email => {
-      const res = await owner.post(`/api/workspaces/${(await owner.get('/api/workspaces')).data.workspaces[0].slug}/invites`, { emails: [email], role: 'member' });
+      const res = await owner.post(`/api/workspaces/${(await owner.get('/api/workspaces')).data.workspaces[0].slug}/invites`, {
+        emails: [email],
+        role: 'member',
+      });
       return res.status === 201 ? 'admit' : 'refuse';
     };
 
@@ -712,7 +788,7 @@ test('accept-path isolation: with a.com signup / b.com invites, the accept route
 
 test('source invariant: the accept-route region never references the signup-list const (DOM-03, one door one rule)', async () => {
   const source = fs.readFileSync(path.join(import.meta.dirname, '..', 'server.js'), 'utf8');
-  const marker = source.indexOf("const acceptMatch = pathname.match(/^\\/api\\/invites\\/([A-Za-z0-9_-]{16,128})\\/accept$/);");
+  const marker = source.indexOf('const acceptMatch = pathname.match(/^\\/api\\/invites\\/([A-Za-z0-9_-]{16,128})\\/accept$/);');
   assert.ok(marker !== -1, 'the accept-route marker moved');
   const region = source.slice(marker, source.indexOf('/* HARD-03 (D-05): resolve explicitly', marker));
   assert.ok(region.includes('inviteDomainNoLonger'), 'the DP-3 gate must live inside the accept region');

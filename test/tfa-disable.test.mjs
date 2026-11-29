@@ -102,11 +102,9 @@ function mintChallenge(srv, email) {
     .digest('hex');
   const userId = userRow(email, srv).id;
   withDb(srv.dbPath, db =>
-    db.prepare('insert into login_challenges (challenge_token_hash, user_id, expires_at, attempts) values (?,?,?,0)').run(
-      createHash('sha256').update(token).digest('hex'),
-      userId,
-      Date.now() + 5 * 60 * 1000,
-    ),
+    db
+      .prepare('insert into login_challenges (challenge_token_hash, user_id, expires_at, attempts) values (?,?,?,0)')
+      .run(createHash('sha256').update(token).digest('hex'), userId, Date.now() + 5 * 60 * 1000),
   );
   return token;
 }
@@ -151,11 +149,7 @@ test('D-102 headline regression: a valid unused recovery code can never disable 
   assert.equal((await res.json()).code, 'codeRejected');
 
   const afterRows = recoveryRows('disRegress@test.local');
-  assert.deepEqual(
-    afterRows.map(r => r.code_hash).sort(),
-    beforeRows.map(r => r.code_hash).sort(),
-    'the recovery-code set is byte-unchanged',
-  );
+  assert.deepEqual(afterRows.map(r => r.code_hash).sort(), beforeRows.map(r => r.code_hash).sort(), 'the recovery-code set is byte-unchanged');
   for (const r of afterRows) assert.equal(r.used_at, null, 'no code was burned');
   assert.equal(userRow('disRegress@test.local').two_fa_enabled, 1, '2FA is still enabled');
   assert.equal(securityRows('disRegress@test.local').length, 0, 'no security_log row on failure');
@@ -202,7 +196,7 @@ test('D-105: disable revokes every other session and keeps the caller signed in'
   assert.equal(meB.status, 401, 'D-105: every other session is revoked');
 });
 
-test('Pitfall 5: a different user\'s pending challenge survives another user\'s disable', async () => {
+test("Pitfall 5: a different user's pending challenge survives another user's disable", async () => {
   const a = await makeUser('disCrossA', server2);
   const b = await makeUser('disCrossB', server2);
   const [secret] = await enableTfa(a, 'disCrossA', server2);
@@ -215,12 +209,12 @@ test('Pitfall 5: a different user\'s pending challenge survives another user\'s 
   assert.equal(res.status, 200);
 
   const bRows = challengeRows('disCrossB@test.local', server2);
-  assert.equal(bRows.length, 1, 'Pitfall 5: B\'s challenge is untouched by A\'s disable');
+  assert.equal(bRows.length, 1, "Pitfall 5: B's challenge is untouched by A's disable");
   // B's own challenge still completes a real 2FA login — the delete is
   // user-scoped, never unscoped.
   resetLastStep('disCrossB@test.local', server2);
   const bLogin = await challengeLogin(server2, `projects_tfa_challenge=${bToken}`, { code: liveCode(bSecret) });
-  assert.equal(bLogin.status, 200, 'B\'s challenge is alive and still completes the sign-in');
+  assert.equal(bLogin.status, 200, "B's challenge is alive and still completes the sign-in");
 });
 
 test('D-107: exactly one tfa_disabled row on success and zero rows on the wrong-password path', async () => {

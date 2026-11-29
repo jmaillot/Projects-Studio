@@ -17,7 +17,10 @@ import { inflateRawSync } from 'node:zlib';
 export function unzip(buf) {
   let eocd = -1;
   for (let i = buf.length - 22; i >= 0; i--) {
-    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
   }
   if (eocd < 0) throw new Error('not a zip archive');
 

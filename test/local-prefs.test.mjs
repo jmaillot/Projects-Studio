@@ -17,9 +17,7 @@ globalThis.localStorage = {
 /* store.js's import graph touches document at module load (utils.js font swap). */
 globalThis.document = { querySelectorAll: () => [] };
 
-const { NOTIF_PREF_DEFAULTS, NOTIF_PREF_KEYS, notifPrefsKey, getLocalNotifPrefs, setLocalNotifPrefs } = await import(
-  '../src/core/notifPrefs.js'
-);
+const { NOTIF_PREF_DEFAULTS, NOTIF_PREF_KEYS, notifPrefsKey, getLocalNotifPrefs, setLocalNotifPrefs } = await import('../src/core/notifPrefs.js');
 
 test('(a) an absent key reads the all-ON defaults (email_comment the only false)', () => {
   backing.clear();
@@ -59,10 +57,7 @@ test('(c) two workspace ids produce two isolated keys — no bleed (D-08)', () =
 
 test('(d) non-whitelisted keys and non-boolean values are rejected on read', () => {
   backing.clear();
-  backing.set(
-    notifPrefsKey('ws-a'),
-    JSON.stringify({ email_reminder: false, evil_key: true, push_due: 'yes', email_mention: 1, mention_team: false }),
-  );
+  backing.set(notifPrefsKey('ws-a'), JSON.stringify({ email_reminder: false, evil_key: true, push_due: 'yes', email_mention: 1, mention_team: false }));
   const prefs = getLocalNotifPrefs('ws-a');
   assert.equal(prefs.evil_key, undefined, 'unknown key dropped');
   assert.equal(prefs.push_due, true, "push_due whitelisted (D-09) — a non-boolean stored value drops → the default 'true'");

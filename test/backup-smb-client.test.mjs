@@ -16,11 +16,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import {
-  connectSmb,
-  SMB_ECHO_INTERVAL_S,
-  SMB2_COM,
-} from '../export/smb.js';
+import { connectSmb, SMB_ECHO_INTERVAL_S, SMB2_COM } from '../export/smb.js';
 import { fakeSmb } from './helpers/smb-mock.mjs';
 
 /* ------------------------------- tracer test ------------------------------- */
@@ -42,8 +38,16 @@ test('tracer: full handshake (NEGOTIATE → SESSION_SETUP×2 → TREE_CONNECT �
     await smb.close();
 
     const cmds = server.commands;
-    const order = [SMB2_COM.NEGOTIATE, SMB2_COM.SESSION_SETUP, SMB2_COM.SESSION_SETUP, SMB2_COM.TREE_CONNECT, SMB2_COM.ECHO, SMB2_COM.TREE_DISCONNECT, SMB2_COM.LOGOFF];
-    assert.equal(cmds.length, order.length, `exactly ${order.length} commands recorded (got ${cmds.length}: ${cmds.map((c) => c.command).join(',')})`);
+    const order = [
+      SMB2_COM.NEGOTIATE,
+      SMB2_COM.SESSION_SETUP,
+      SMB2_COM.SESSION_SETUP,
+      SMB2_COM.TREE_CONNECT,
+      SMB2_COM.ECHO,
+      SMB2_COM.TREE_DISCONNECT,
+      SMB2_COM.LOGOFF,
+    ];
+    assert.equal(cmds.length, order.length, `exactly ${order.length} commands recorded (got ${cmds.length}: ${cmds.map(c => c.command).join(',')})`);
     order.forEach((cmd, i) => assert.equal(cmds[i].command, cmd, `command #${i} is ${cmd} in order`));
     /* MessageId correlation: strictly increasing from 0. */
     for (let i = 0; i < cmds.length; i++) assert.equal(cmds[i].messageId, BigInt(i), `MessageId ${i} at position ${i}`);
@@ -78,17 +82,20 @@ test('forged reply signature → connection closed, keyed generic, never dispatc
   const server = fakeSmb({ wrongSigningKey: true });
   await server.listen();
   try {
-    const smb = connectSmb({
-      host: '127.0.0.1',
-      port: server.port(),
-      user: 'projects-studio',
-      domain: 'DOMAIN',
-      password: 'projects-studio-secret',
-      share: '\\\\127.0.0.1\\projects-studio',
-    }, { commandTimeoutMs: 2000 });
+    const smb = connectSmb(
+      {
+        host: '127.0.0.1',
+        port: server.port(),
+        user: 'projects-studio',
+        domain: 'DOMAIN',
+        password: 'projects-studio-secret',
+        share: '\\\\127.0.0.1\\projects-studio',
+      },
+      { commandTimeoutMs: 2000 },
+    );
     await assert.rejects(
       smb.connect(),
-      (err) => {
+      err => {
         assert.equal(err.code, 'smbGeneric');
         assert.equal(err.smbClass, 'generic');
         return true;
@@ -106,12 +113,12 @@ test('transport-refused connection → keyed unreachable', async () => {
   const smb = connectSmb({
     host: '127.0.0.1',
     port: 1, // nothing listens
-    user: 'u', domain: 'D', password: 'p', share: '\\\\h\\s',
+    user: 'u',
+    domain: 'D',
+    password: 'p',
+    share: '\\\\h\\s',
   });
-  await assert.rejects(
-    smb.connect(),
-    (err) => err.code === 'smbUnreachable' && err.smbClass === 'unreachable',
-  );
+  await assert.rejects(smb.connect(), err => err.code === 'smbUnreachable' && err.smbClass === 'unreachable');
 });
 
 test('NBSS session request refused (0x83) → keyed generic (139-style path, opts.nbss)', async () => {
@@ -119,7 +126,7 @@ test('NBSS session request refused (0x83) → keyed generic (139-style path, opt
   await server.listen();
   try {
     const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'u', domain: 'D', password: 'p', share: '\\\\h\\s' }, { nbss: true });
-    await assert.rejects(smb.connect(), (err) => err.smbClass === 'generic');
+    await assert.rejects(smb.connect(), err => err.smbClass === 'generic');
   } finally {
     await server.close();
   }
@@ -133,18 +140,29 @@ test('multi-chunk upload: serial ≤60416 WRITE frames with strictly increasing 
   const server = fakeSmb();
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\127.0.0.1\\projects-studio' });
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\127.0.0.1\\projects-studio',
+    });
     await smb.connect();
     await smb.write('/backup/big.bin', payload);
     await smb.close();
 
     const writes = server.writes;
     assert.equal(writes.length, 3, `150000 bytes → 3 chunks (60416+60416+29168); got ${writes.length}`);
-    assert.deepEqual(writes.map((w) => w.offset), [0, 60416, 120832], 'offsets advance by acked bytes — no skip, no repeat');
+    assert.deepEqual(
+      writes.map(w => w.offset),
+      [0, 60416, 120832],
+      'offsets advance by acked bytes — no skip, no repeat',
+    );
     for (const w of writes) assert.ok(w.length <= 60416, `no oversized WRITE frame (${w.length})`);
     assert.equal(writes[2].length, 29168, 'final chunk carries exactly the remainder');
     /* Command order includes TREE_DISCONNECT before LOGOFF. */
-    const cmds = server.commands.map((c) => c.command);
+    const cmds = server.commands.map(c => c.command);
     const disIdx = cmds.indexOf(SMB2_COM.TREE_DISCONNECT);
     const logIdx = cmds.indexOf(SMB2_COM.LOGOFF);
     assert.ok(disIdx > -1 && logIdx > disIdx, 'close() sends TREE_DISCONNECT then LOGOFF');
@@ -162,7 +180,14 @@ test('partial-write knob: reply Count < chunk → re-issue from the un-acked off
   const server = fakeSmb({ partialWrite: true });
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\127.0.0.1\\projects-studio' });
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\127.0.0.1\\projects-studio',
+    });
     await smb.connect();
     await smb.write('/backup/partial.bin', payload);
     const back = await smb.read('/backup/partial.bin');
@@ -185,7 +210,14 @@ test('write-then-read round trip + rm recorded over the mock', async () => {
   const server = fakeSmb();
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\127.0.0.1\\projects-studio' });
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\127.0.0.1\\projects-studio',
+    });
     await smb.connect();
     await smb.write('/backup/rt.bin', payload);
     const back = await smb.read('/backup/rt.bin');
@@ -193,7 +225,7 @@ test('write-then-read round trip + rm recorded over the mock', async () => {
     await smb.rm('/backup/rt.bin');
     await smb.close();
     /* rm = CREATE (delete-on-close) → CLOSE. */
-    const cmds = server.commands.map((c) => c.command);
+    const cmds = server.commands.map(c => c.command);
     assert.ok(cmds.includes(SMB2_COM.CREATE), 'CREATE recorded for rm');
     const disIdx = cmds.indexOf(SMB2_COM.TREE_DISCONNECT);
     assert.ok(cmds.indexOf(SMB2_COM.LOGOFF) > disIdx, 'TREE_DISCONNECT → LOGOFF order');
@@ -207,10 +239,21 @@ test('single-chunk small write: exactly one ≤60416 WRITE frame, read matches',
   const server = fakeSmb();
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\127.0.0.1\\projects-studio' });
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\127.0.0.1\\projects-studio',
+    });
     await smb.connect();
     await smb.write('/backup/tiny.bin', payload);
-    assert.deepEqual(server.writes.map((w) => [w.offset, w.length]), [[0, 4]], 'one WRITE frame');
+    assert.deepEqual(
+      server.writes.map(w => [w.offset, w.length]),
+      [[0, 4]],
+      'one WRITE frame',
+    );
     assert.ok((await smb.read('/backup/tiny.bin')).equals(payload));
     await smb.close();
   } finally {
@@ -225,7 +268,14 @@ test('sessionExpired mid-WRITE → re-SESSION_SETUP on same transport, replay wi
   const server = fakeSmb({ expireCounts: { [SMB2_COM.WRITE]: 1 } });
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\127.0.0.1\\projects-studio' });
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\127.0.0.1\\projects-studio',
+    });
     await smb.connect();
     await smb.write('/backup/exp.bin', payload);
     const back = await smb.read('/backup/exp.bin');
@@ -233,17 +283,21 @@ test('sessionExpired mid-WRITE → re-SESSION_SETUP on same transport, replay wi
 
     const cmds = server.commands;
     /* The expiry reply was served for the FIRST WRITE attempt. */
-    const expiryReplies = server.replies.filter((h) => h.status === 0xc000005a);
+    const expiryReplies = server.replies.filter(h => h.status === 0xc000005a);
     assert.equal(expiryReplies.length, 1, 'exactly one sessionExpired reply injected');
     /* Re-auth round: 4 SESSION_SETUPs total (initial pair + re-auth pair). */
-    const setups = cmds.filter((c) => c.command === SMB2_COM.SESSION_SETUP);
+    const setups = cmds.filter(c => c.command === SMB2_COM.SESSION_SETUP);
     assert.equal(setups.length, 4, `initial + re-auth SESSION_SETUP rounds (got ${setups.length})`);
     /* Replay: fresh MessageId. `writes` records only storage-backed
        (successful) writes — the expiry reply never reached storage. */
-    const writes = cmds.filter((c) => c.command === SMB2_COM.WRITE);
+    const writes = cmds.filter(c => c.command === SMB2_COM.WRITE);
     assert.equal(writes.length, 2, 'the WRITE was replayed exactly once');
     assert.ok(writes[1].messageId > writes[0].messageId, `fresh MessageId on replay (${writes[1].messageId} > ${writes[0].messageId})`);
-    assert.deepEqual(server.writes.map((w) => w.offset), [0], 'replay landed at the failed chunk offset 0 (no restart, no duplication)');
+    assert.deepEqual(
+      server.writes.map(w => w.offset),
+      [0],
+      'replay landed at the failed chunk offset 0 (no restart, no duplication)',
+    );
     /* Signatures valid across the re-auth boundary. */
     for (const c of cmds) {
       if (c.sigValid !== null) assert.equal(c.sigValid, true, `cmd=${c.command} signature valid after re-auth`);
@@ -257,13 +311,20 @@ test('expiry storm → caps 1/command + 2/session surface smbClass sessionExpire
   const server = fakeSmb({ expireAttemptCounts: { [SMB2_COM.ECHO]: 3 } });
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\127.0.0.1\\projects-studio' });
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\127.0.0.1\\projects-studio',
+    });
     await smb.connect();
     await smb.echo(); // expiry #1 → replay OK (count 1)
     await smb.echo(); // expiry #2 → replay OK (count 2)
     await assert.rejects(
-      smb.echo(),   // expiry #3 → at cap
-      (err) => {
+      smb.echo(), // expiry #3 → at cap
+      err => {
         assert.equal(err.code, 'smbSessionExpired');
         assert.equal(err.smbClass, 'sessionExpired');
         return true;
@@ -273,7 +334,7 @@ test('expiry storm → caps 1/command + 2/session surface smbClass sessionExpire
     const debug = await smb.__debug();
     assert.equal(debug.sessionExpiredCount, 2, 'exactly 2 lifetime replays consumed');
     /* Expiry replies recorded ×3, successful replays ×2. */
-    const echoes = server.commands.filter((c) => c.command === SMB2_COM.ECHO);
+    const echoes = server.commands.filter(c => c.command === SMB2_COM.ECHO);
     assert.equal(echoes.length, 5, '3 expiring echoes + 2 successful replays (3rd never replayed)');
   } finally {
     await server.close();
@@ -286,8 +347,15 @@ test('LOGON_FAILED on final SESSION_SETUP → authFailed', async () => {
   const server = fakeSmb({ sessionSetupStatus: 0xc000006d });
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'wrong-password', share: '\\\\h\\s' });
-    await assert.rejects(smb.connect(), (err) => {
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'wrong-password',
+      share: '\\\\h\\s',
+    });
+    await assert.rejects(smb.connect(), err => {
       assert.equal(err.code, 'smbAuthFailed');
       assert.equal(err.smbClass, 'authFailed');
       return true;
@@ -301,16 +369,30 @@ test('BAD_NETWORK_NAME → shareNotFound; ACCESS_DENIED → treeConnectFailed', 
   const server = fakeSmb({ treeConnectStatus: 0xc00000cc });
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\h\\missing' });
-    await assert.rejects(smb.connect(), (err) => err.smbClass === 'shareNotFound' && err.code === 'smbShareNotFound');
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\h\\missing',
+    });
+    await assert.rejects(smb.connect(), err => err.smbClass === 'shareNotFound' && err.code === 'smbShareNotFound');
   } finally {
     await server.close();
   }
   const server2 = fakeSmb({ treeConnectStatus: 0xc0000022 });
   await server2.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server2.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\h\\denied' });
-    await assert.rejects(smb.connect(), (err) => err.smbClass === 'treeConnectFailed' && err.code === 'smbTreeConnectFailed');
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server2.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\h\\denied',
+    });
+    await assert.rejects(smb.connect(), err => err.smbClass === 'treeConnectFailed' && err.code === 'smbTreeConnectFailed');
   } finally {
     await server2.close();
   }
@@ -320,12 +402,16 @@ test('DISK_FULL on WRITE → noSpace; OBJECT_NAME_COLLISION on CREATE → nameCo
   const server = fakeSmb({ writeStatus: 0xc000007f });
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\h\\projects-studio' });
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\h\\projects-studio',
+    });
     await smb.connect();
-    await assert.rejects(
-      smb.write('/backup/full.bin', Buffer.from('x')),
-      (err) => err.smbClass === 'noSpace' && err.code === 'smbNoSpace',
-    );
+    await assert.rejects(smb.write('/backup/full.bin', Buffer.from('x')), err => err.smbClass === 'noSpace' && err.code === 'smbNoSpace');
     await smb.close();
   } finally {
     await server.close();
@@ -333,12 +419,16 @@ test('DISK_FULL on WRITE → noSpace; OBJECT_NAME_COLLISION on CREATE → nameCo
   const server2 = fakeSmb({ createStatus: 0xc0000035 });
   await server2.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server2.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\h\\projects-studio' });
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server2.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\h\\projects-studio',
+    });
     await smb.connect();
-    await assert.rejects(
-      smb.write('/backup/collision.bin', Buffer.from('x')),
-      (err) => err.smbClass === 'nameConflict' && err.code === 'smbNameConflict',
-    );
+    await assert.rejects(smb.write('/backup/collision.bin', Buffer.from('x')), err => err.smbClass === 'nameConflict' && err.code === 'smbNameConflict');
     await smb.close();
   } finally {
     await server2.close();
@@ -351,8 +441,15 @@ test('dialect refusal (0x0300 reply) → generic + smbDialectUnsupported (OQ-3 a
   const server = fakeSmb({ dialectReply: 0x0300 });
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\h\\s' });
-    await assert.rejects(smb.connect(), (err) => {
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\h\\s',
+    });
+    await assert.rejects(smb.connect(), err => {
       assert.equal(err.code, 'smbDialectUnsupported');
       assert.equal(err.smbClass, 'generic', 'dialect-mismatch stays generic — NOT signingRequired');
       return true;
@@ -366,8 +463,15 @@ test('signing-not-agreed SecurityMode → signingRequired abort (T-99-05, SC-2 e
   const server = fakeSmb({ securityMode: 0x0000 });
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\h\\s' });
-    await assert.rejects(smb.connect(), (err) => {
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\h\\s',
+    });
+    await assert.rejects(smb.connect(), err => {
       assert.equal(err.code, 'smbSigningRequired');
       assert.equal(err.smbClass, 'signingRequired');
       return true;
@@ -398,15 +502,21 @@ test('D-04 scrub: no type-3 / NT-response / password material in ANY surfaced er
     const server = fakeSmb(knob);
     await server.listen();
     try {
-      const smb = connectSmb({
-        host: '127.0.0.1', port: server.port(),
-        user: 'projects-studio', domain: 'DOMAIN', password: password ?? 'projects-studio-secret',
-        share: '\\\\h\\s',
-      }, /* nbssRefuse tests the 139-style path (2026-11-26 direct-445 fix) */ knob.nbssRefuse ? { nbss: true } : {});
+      const smb = connectSmb(
+        {
+          host: '127.0.0.1',
+          port: server.port(),
+          user: 'projects-studio',
+          domain: 'DOMAIN',
+          password: password ?? 'projects-studio-secret',
+          share: '\\\\h\\s',
+        },
+        /* nbssRefuse tests the 139-style path (2026-11-26 direct-445 fix) */ knob.nbssRefuse ? { nbss: true } : {},
+      );
       try {
         await smb.connect();
-        await smb.echo().catch((e) => errors.push(e));
-        await smb.write('/x.bin', Buffer.from('x')).catch((e) => errors.push(e));
+        await smb.echo().catch(e => errors.push(e));
+        await smb.write('/x.bin', Buffer.from('x')).catch(e => errors.push(e));
       } catch (e) {
         errors.push(e);
       }
@@ -415,7 +525,7 @@ test('D-04 scrub: no type-3 / NT-response / password material in ANY surfaced er
     }
   }
   const refused = connectSmb({ host: '127.0.0.1', port: 1, user: 'u', domain: 'D', password: PASSWORD, share: '\\\\h\\s' });
-  await refused.connect().catch((e) => errors.push(e));
+  await refused.connect().catch(e => errors.push(e));
 
   assert.ok(errors.length >= 8, `error scenarios produced errors (got ${errors.length})`);
   for (const err of errors) {
@@ -470,12 +580,16 @@ test('OBJECT_NAME_NOT_FOUND on CREATE → pathNotFound over the wire', async () 
   const server = fakeSmb({ createStatus: 0xc0000034 });
   await server.listen();
   try {
-    const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\h\\projects-studio' });
+    const smb = connectSmb({
+      host: '127.0.0.1',
+      port: server.port(),
+      user: 'projects-studio',
+      domain: 'DOMAIN',
+      password: 'projects-studio-secret',
+      share: '\\\\h\\projects-studio',
+    });
     await smb.connect();
-    await assert.rejects(
-      smb.write('/backup/missing.bin', Buffer.from('x')),
-      (err) => err.smbClass === 'pathNotFound' && err.code === 'smbPathNotFound',
-    );
+    await assert.rejects(smb.write('/backup/missing.bin', Buffer.from('x')), err => err.smbClass === 'pathNotFound' && err.code === 'smbPathNotFound');
     await smb.close();
   } finally {
     await server.close();
@@ -483,11 +597,22 @@ test('OBJECT_NAME_NOT_FOUND on CREATE → pathNotFound over the wire', async () 
 });
 
 test('guest detection: SessionFlags bit 0x0001 at reply-body offset 2 → __debug().guestSession', async () => {
-  for (const [flags, want] of [[0x0001, true], [0x0000, false], [0x0002, false]]) {
+  for (const [flags, want] of [
+    [0x0001, true],
+    [0x0000, false],
+    [0x0002, false],
+  ]) {
     const server = fakeSmb({ sessionFlags: flags });
     await server.listen();
     try {
-      const smb = connectSmb({ host: '127.0.0.1', port: server.port(), user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\h\\s' });
+      const smb = connectSmb({
+        host: '127.0.0.1',
+        port: server.port(),
+        user: 'projects-studio',
+        domain: 'DOMAIN',
+        password: 'projects-studio-secret',
+        share: '\\\\h\\s',
+      });
       await smb.connect();
       const debug = await smb.__debug();
       assert.equal(debug.guestSession, want, `SessionFlags 0x${flags.toString(16)} → guestSession ${want}`);
@@ -500,7 +625,7 @@ test('guest detection: SessionFlags bit 0x0001 at reply-body offset 2 → __debu
 
 test('export/smb.js imports only node: builtins (zero new dependencies)', () => {
   const src = fs.readFileSync(new URL('../export/smb.js', import.meta.url), 'utf8');
-  const imports = [...src.matchAll(/^import .* from '([^']+)';?\s*$/gm)].map((m) => m[1]);
+  const imports = [...src.matchAll(/^import .* from '([^']+)';?\s*$/gm)].map(m => m[1]);
   assert.ok(imports.length >= 2, `imports found (${imports.length})`);
   for (const i of imports) assert.ok(i.startsWith('node:'), `non-builtin import: ${i}`);
 });
@@ -509,20 +634,25 @@ test('export/smb.js imports only node: builtins (zero new dependencies)', () => 
    Phase 100 plan 01 — Task 2: probeSmb + fetchSmbToStaged
    ===================================================================== */
 
-const smbProbeConfig = (port) => ({ host: '127.0.0.1', port, user: 'projects-studio', domain: 'DOMAIN', password: 'projects-studio-secret', share: '\\\\127.0.0.1\\projects-studio' });
+const smbProbeConfig = port => ({
+  host: '127.0.0.1',
+  port,
+  user: 'projects-studio',
+  domain: 'DOMAIN',
+  password: 'projects-studio-secret',
+  share: '\\\\127.0.0.1\\projects-studio',
+});
 
 test('UAT 2026-11-26: a silent host (TCP accepts, NBSS never answers) no longer hangs forever — bounded establish timeout rejects keyed unreachable', async () => {
   const { connectSmb } = await import('../export/smb.js');
   const net = await import('node:net');
-  const silent = net.createServer(() => { /* accept, never respond */ });
-  await new Promise((r) => silent.listen(0, '127.0.0.1', r));
+  const silent = net.createServer(() => {
+    /* accept, never respond */
+  });
+  await new Promise(r => silent.listen(0, '127.0.0.1', r));
   try {
     const smb = connectSmb(smbProbeConfig(silent.address().port), { connectTimeoutMs: 150 });
-    await assert.rejects(
-      smb.connect(),
-      (err) => err.smbClass === 'unreachable',
-      'the establish timeout maps onto the keyed unreachable class',
-    );
+    await assert.rejects(smb.connect(), err => err.smbClass === 'unreachable', 'the establish timeout maps onto the keyed unreachable class');
   } finally {
     silent.close();
   }
@@ -539,7 +669,7 @@ test('probeSmb happy path → keyed { ok: true, key: "success" }, no httpWarning
     /* Marker under the backup-smb/ prefix; the probe ends with its rm. */
     const src = fs.readFileSync(new URL('../export/smb.js', import.meta.url), 'utf8');
     assert.ok(/backup-smb\/probe-/.test(src), 'marker lives under the backup-smb/ prefix');
-    const cmds = server.commands.map((c) => c.command);
+    const cmds = server.commands.map(c => c.command);
     assert.ok(cmds.includes(SMB2_COM.CREATE) && cmds.includes(SMB2_COM.WRITE), 'probe wrote its marker');
   } finally {
     await server.close();
@@ -611,17 +741,20 @@ test('fetchSmbToStaged: matching sha256 → staging file with identical bytes; m
 
     await assert.rejects(
       fetchSmbToStaged(smbProbeConfig(server.port()), '/backup/staged.bin', 'deadbeef'.repeat(8), staging),
-      (err) => err.code === 'smbSha256Mismatch',
+      err => err.code === 'smbSha256Mismatch',
       'sha256 mismatch refuses keyed (T-98-06 discipline)',
     );
-    const leftovers = fs.readdirSync(staging).filter((f) => f.startsWith('smb-download-'));
-    assert.deepEqual(leftovers.filter((f) => {
-      const buf = fs.readFileSync(`${staging}/${f}`);
-      return !buf.equals(payload);
-    }), [], 'no mismatched staging file left behind');
+    const leftovers = fs.readdirSync(staging).filter(f => f.startsWith('smb-download-'));
+    assert.deepEqual(
+      leftovers.filter(f => {
+        const buf = fs.readFileSync(`${staging}/${f}`);
+        return !buf.equals(payload);
+      }),
+      [],
+      'no mismatched staging file left behind',
+    );
   } finally {
     await server.close();
     fs.rmSync(staging, { recursive: true, force: true });
   }
 });
-

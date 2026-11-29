@@ -51,7 +51,10 @@ test('UNSUB-01 freeze: unsubscribeUrl returns exactly appUrl + /unsubscribe/ + t
   assert.equal(unsubscribeUrl(KEY, 'https://app.test', WS_ID, USER_ID), `https://app.test/unsubscribe/${token}`);
   assert.equal(unsubscribeUrl(KEY, 'https://app.test/', WS_ID, USER_ID), `https://app.test/unsubscribe/${token}`, 'trailing slash normalized, never doubled');
   assert.ok(!unsubscribeUrl(KEY, 'https://app.test', WS_ID, USER_ID).includes('?'), 'no query string (D-09)');
-  assert.ok(!/\?|&|@|:.*@/.test(unsubscribeUrl(KEY, 'https://app.test', WS_ID, USER_ID).split('/unsubscribe/')[1]), 'opaque single path segment — no readable identifiers (D-09/D-12)');
+  assert.ok(
+    !/\?|&|@|:.*@/.test(unsubscribeUrl(KEY, 'https://app.test', WS_ID, USER_ID).split('/unsubscribe/')[1]),
+    'opaque single path segment — no readable identifiers (D-09/D-12)',
+  );
 });
 
 test('UNSUB-01 freeze: domain separation — different purpose tags over the same material produce different signatures', () => {
@@ -70,7 +73,11 @@ test('UNSUB-01 freeze: domain separation — different purpose tags over the sam
 test('UNSUB-01 freeze: verifyUnsubscribeToken accepts a freshly made token and binds the key', () => {
   const token = makeUnsubscribeToken(KEY, WS_ID, USER_ID);
   assert.equal(verifyUnsubscribeToken(KEY, token), true, 'fresh token verifies');
-  assert.equal(verifyUnsubscribeToken(crypto.createHash('sha256').update('another-key').digest(), token), false, 'token from a different key fails (key binding)');
+  assert.equal(
+    verifyUnsubscribeToken(crypto.createHash('sha256').update('another-key').digest(), token),
+    false,
+    'token from a different key fails (key binding)',
+  );
 });
 
 test('UNSUB-01 freeze: flipping any single payload byte breaks verification', () => {
@@ -97,7 +104,11 @@ test('UNSUB-01 freeze: truncated, oversized, wrong-version and non-base64 tokens
   const raw = Buffer.from(token, 'base64url');
   assert.equal(verifyUnsubscribeToken(KEY, raw.subarray(0, 100).toString('base64url')), false, 'truncated token → false');
   assert.equal(verifyUnsubscribeToken(KEY, raw.subarray(0, 73).toString('base64url')), false, 'MAC-less token → false');
-  assert.equal(verifyUnsubscribeToken(KEY, Buffer.concat([raw, Buffer.alloc(1)]).toString('base64url')), false, 'oversized token → false (strict exact length)');
+  assert.equal(
+    verifyUnsubscribeToken(KEY, Buffer.concat([raw, Buffer.alloc(1)]).toString('base64url')),
+    false,
+    'oversized token → false (strict exact length)',
+  );
   const wrongVersion = Buffer.from(raw);
   wrongVersion[0] = 0x02;
   assert.equal(verifyUnsubscribeToken(KEY, wrongVersion.toString('base64url')), false, 'unknown version byte → false');

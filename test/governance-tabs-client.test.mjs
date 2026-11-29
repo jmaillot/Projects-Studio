@@ -79,7 +79,11 @@ test('(c) rolesCard dissolution: no roles seg value, no sblock/h2 wrapper, roles
   const p = page();
   assert.doesNotMatch(p, /\['roles',\s*'page\.governance\.rolesTitle'\]/, 'the `roles` seg value still exists');
   assert.doesNotMatch(p, /page\.governance\.rolesLead/, 'rolesLead is still referenced in governance.js');
-  assert.doesNotMatch(p, /<div class="sblock"[^>]*><h2[^>]*>\$\{t\('page\.governance\.rolesTitle'\)\}<\/h2><p class="hint"[^>]*>\$\{t\('page\.governance\.rolesLead'\)\}/, 'the rolesCard sblock/h2/lead wrapper still exists');
+  assert.doesNotMatch(
+    p,
+    /<div class="sblock"[^>]*><h2[^>]*>\$\{t\('page\.governance\.rolesTitle'\)\}<\/h2><p class="hint"[^>]*>\$\{t\('page\.governance\.rolesLead'\)\}/,
+    'the rolesCard sblock/h2/lead wrapper still exists',
+  );
   assert.doesNotMatch(p, /export function rolesCard\(\)/, 'rolesCard() still exists as its own card');
 });
 
@@ -111,12 +115,20 @@ test('(d) per-role tabs render User/Granted-by/Granted/Last-sign-in/Actions — 
 test('(e) the recent-activity trail renders only inside the admins tab branch (D-04)', () => {
   const p = page();
   /* the tab-body switch: trail rides ONLY the admins branch; backup/restore route to roleTabView */
-  assert.match(p, /const body = segV === 'admins' \? `\$\{superRosterView\(\)\}\$\{recentHtml\(\)\}` : roleTabView\(segV === 'backup' \? 'backup_operator' : 'restore_operator'\);/, 'the tab-body switch must render recentHtml() only inside the admins branch');
+  assert.match(
+    p,
+    /const body = segV === 'admins' \? `\$\{superRosterView\(\)\}\$\{recentHtml\(\)\}` : roleTabView\(segV === 'backup' \? 'backup_operator' : 'restore_operator'\);/,
+    'the tab-body switch must render recentHtml() only inside the admins branch',
+  );
   const tabFn = p.match(/export function roleTabView\(role\)\s*\{[\s\S]*?\n\}/);
   assert.ok(tabFn, 'roleTabView missing');
   assert.ok(!tabFn[0].includes('recentHtml('), 'backup/restore tab bodies must not render the trail');
   /* the hasRows-only gate is dropped: the trail renders whenever the payload exists */
-  assert.match(p, /function recentHtml\(\)\s*\{[\s\S]{0,400}?!Array\.isArray\(recent\) \|\| !recent\.length\) return '';/, 'recentHtml must render whenever the SA tab is active and the recent payload exists');
+  assert.match(
+    p,
+    /function recentHtml\(\)\s*\{[\s\S]{0,400}?!Array\.isArray\(recent\) \|\| !recent\.length\) return '';/,
+    'recentHtml must render whenever the SA tab is active and the recent payload exists',
+  );
 });
 
 /* (f) the dead-search fix: IN.govRoleQ writes state AND re-renders */
@@ -206,10 +218,6 @@ test('(j) no inline tab picker: the Grant dialog is the single search path, role
     /const tabRole = S\.ui\.govSuperSeg === 'restore' \? 'restore_operator' : 'backup_operator';/,
     'the Grant dialog must seed its role from the active tab',
   );
-  assert.match(
-    a,
-    /S\.ui\.govRoleMod = \{ userId: null, role: adminMode \? 'super_admin' : tabRole, q: '' \};/,
-    'the dialog must open with no user staged',
-  );
+  assert.match(a, /S\.ui\.govRoleMod = \{ userId: null, role: adminMode \? 'super_admin' : tabRole, q: '' \};/, 'the dialog must open with no user staged');
   assert.doesNotMatch(a, /prev\?\.userId \|\| null/, 'the retired inline-stage inheritance still runs');
 });

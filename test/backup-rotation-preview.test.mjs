@@ -49,29 +49,18 @@ async function makeTask(srv, op, name) {
    rows only, never archive bytes. */
 function seedRun(srv, taskId, { id, at }) {
   withDb(srv.dbPath, db =>
-    db.prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, filename) values (?,?,?,?,?,?,?,?)').run(
-      id,
-      taskId,
-      JSON.stringify({ kind: 'instance' }),
-      'scheduled',
-      'succeeded',
-      at,
-      at,
-      `backup-${id}.tar.gz`,
-    ),
+    db
+      .prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, filename) values (?,?,?,?,?,?,?,?)')
+      .run(id, taskId, JSON.stringify({ kind: 'instance' }), 'scheduled', 'succeeded', at, at, `backup-${id}.tar.gz`),
   );
   return id;
 }
 
 const setRetention = (srv, taskId, retention) =>
   withDb(srv.dbPath, db =>
-    db.prepare('update backup_tasks set retention_daily = ?, retention_weekly = ?, retention_monthly = ?, retention_yearly = ? where id = ?').run(
-      retention.daily ?? 7,
-      retention.weekly ?? 4,
-      retention.monthly ?? 12,
-      retention.yearly ?? 5,
-      taskId,
-    ),
+    db
+      .prepare('update backup_tasks set retention_daily = ?, retention_weekly = ?, retention_monthly = ?, retention_yearly = ? where id = ?')
+      .run(retention.daily ?? 7, retention.weekly ?? 4, retention.monthly ?? 12, retention.yearly ?? 5, taskId),
   );
 
 const preview = async (op, taskId) => {
@@ -152,11 +141,7 @@ test('rotation-preview: grouped counts match the keep-N walk; runs carry filenam
     const res = await preview(op, taskId);
     assert.equal(res.status, 200);
     const { groups, total } = res.data;
-    assert.deepEqual(
-      Object.keys(groups),
-      ['daily', 'weekly', 'monthly', 'yearly'],
-      'the four groups render in the fixed order with honest zeros (D-90-14)',
-    );
+    assert.deepEqual(Object.keys(groups), ['daily', 'weekly', 'monthly', 'yearly'], 'the four groups render in the fixed order with honest zeros (D-90-14)');
     assert.equal(groups.daily.count, 3, 'keep 2 over 5 dailies → the 3 oldest are candidates');
     assert.equal(groups.weekly.count, 0, 'honest zero — the weekly slot is within keep');
     assert.equal(groups.monthly.count, 0, 'honest zero');
@@ -259,6 +244,10 @@ test('90-UAT item 6: the expanded projection detail list scrolls within the pane
   const start = src.indexOf('const detailId = `backupDel-${scale}`');
   assert.ok(start !== -1, 'the detail container template exists');
   const row = src.slice(start, src.indexOf('};', start));
-  assert.match(row, /id="\$\{detailId\}"[^`]*max-height:\d+px;overflow-y:auto/, 'the expanded detail list container carries an explicit max-height and scrolls vertically instead of pushing the page');
+  assert.match(
+    row,
+    /id="\$\{detailId\}"[^`]*max-height:\d+px;overflow-y:auto/,
+    'the expanded detail list container carries an explicit max-height and scrolls vertically instead of pushing the page',
+  );
   assert.match(row, /class="mono trunc" style="max-width:\d+px" title="/, 'each detail row stays trunc+title (90-03 deviation accepted by owner)');
 });

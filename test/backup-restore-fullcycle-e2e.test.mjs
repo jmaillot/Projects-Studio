@@ -92,7 +92,10 @@ async function pollRestoreRun(runId, { timeoutMs = 120_000 } = {}) {
     while (Date.now() < deadline) {
       const { rows } = await pool.query('select * from restore_runs where id = $1', [runId]);
       last = rows[0] ?? null;
-      if (last && (last.status === 'done' || last.status === 'failed')) { terminal = last; return; }
+      if (last && (last.status === 'done' || last.status === 'failed')) {
+        terminal = last;
+        return;
+      }
       await sleep(150);
     }
   });
@@ -100,122 +103,136 @@ async function pollRestoreRun(runId, { timeoutMs = 120_000 } = {}) {
   return terminal;
 }
 
-maybe('e2e 90-04 full cycle on PG: task → run → S3 upload → local delete → s3 badge → preview via downloadToStaged → DR restore on PG → run report + zero sessions (D-90-17)', async () => {
-  const bucket = `projects-studio-fullcycle-${crypto.randomUUID().slice(0, 8)}`;
-  await createBucket({ endpoint: minioUrl, bucket, accessKeyId: S3_ENV().S3_ACCESS_KEY_ID, secretAccessKey: S3_ENV().S3_SECRET_KEY, region: 'us-east-1', pathStyle: true });
+maybe(
+  'e2e 90-04 full cycle on PG: task → run → S3 upload → local delete → s3 badge → preview via downloadToStaged → DR restore on PG → run report + zero sessions (D-90-17)',
+  async () => {
+    const bucket = `projects-studio-fullcycle-${crypto.randomUUID().slice(0, 8)}`;
+    await createBucket({
+      endpoint: minioUrl,
+      bucket,
+      accessKeyId: S3_ENV().S3_ACCESS_KEY_ID,
+      secretAccessKey: S3_ENV().S3_SECRET_KEY,
+      region: 'us-east-1',
+      pathStyle: true,
+    });
 
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-fullcycle-e2e-'));
-  /* T-90-07: clean schema BEFORE boot (pg-matrix idiom) — one shared live
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-fullcycle-e2e-'));
+    /* T-90-07: clean schema BEFORE boot (pg-matrix idiom) — one shared live
      DB, per-file execution only. DB_URL selects the pg backend (the
      harness strips DB_PATH when DB_URL is present). */
-  await dropPgSchema(pgUrl);
-  const server = await startServer({
-    dataDir,
-    env: { DB_URL: pgUrl, MASTER_KEY: 'fullcycle-e2e-master-key', ...S3_ENV(), S3_BUCKET: bucket },
-  });
-  try {
-    /* The Super Admin holds every capability (roles.js D-12 short-circuit):
-       task CRUD, run trigger, history, preview AND the DR trigger. */    const admin = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    await dropPgSchema(pgUrl);
+    const server = await startServer({
+      dataDir,
+      env: { DB_URL: pgUrl, MASTER_KEY: 'fullcycle-e2e-master-key', ...S3_ENV(), S3_BUCKET: bucket },
+    });
+    try {
+      /* The Super Admin holds every capability (roles.js D-12 short-circuit):
+       task CRUD, run trigger, history, preview AND the DR trigger. */ const admin = (await login(server.base, ADMIN.email, ADMIN.password)).client;
 
-    /* (1) The backup task — instance scope, S3-enabled: the D-88-15
+      /* (1) The backup task — instance scope, S3-enabled: the D-88-15
        probe-at-save writes+deletes a marker against live MinIO BEFORE the
        row lands (unreachable/badCreds would refuse the save keyed). */
-    const task = await admin.post('/api/backup/tasks', {
-      name: 'Full-cycle e2e task',
-      cron: '30 2 * * *',
-      scope: { kind: 'instance' },
-      s3Enabled: true,
-    });
-    assert.equal(task.status, 200, `task create: ${JSON.stringify(task.data)}`);
-    assert.ok(task.data.task?.id, 'the task row exists');
-    assert.ok(task.data.s3Probe?.ok !== false || task.data.s3Probe?.key === 'deleteFailed',
-      `the S3 probe proved the write path: ${JSON.stringify(task.data.s3Probe)}`);
+      const task = await admin.post('/api/backup/tasks', {
+        name: 'Full-cycle e2e task',
+        cron: '30 2 * * *',
+        scope: { kind: 'instance' },
+        s3Enabled: true,
+      });
+      assert.equal(task.status, 200, `task create: ${JSON.stringify(task.data)}`);
+      assert.ok(task.data.task?.id, 'the task row exists');
+      assert.ok(
+        task.data.s3Probe?.ok !== false || task.data.s3Probe?.key === 'deleteFailed',
+        `the S3 probe proved the write path: ${JSON.stringify(task.data.s3Probe)}`,
+      );
 
-    /* (2) Trigger the run riding the task's scope (the 87-04 per-task
+      /* (2) Trigger the run riding the task's scope (the 87-04 per-task
        Run-now seam) and poll to terminal succeeded. */
-    const post = await admin.post('/api/backup/runs', { scope: { kind: 'instance' } });
-    assert.equal(post.status, 200, `run trigger: ${JSON.stringify(post.data)}`);
-    const runId = post.data.runId;
-    assert.match(runId, UUID_RE, 'a D-18 UUID leaves before the pipeline finishes');
-    const done = await pollBackupCurrent(admin);
-    assert.equal(done.stage, 'done', `run reached terminal: ${JSON.stringify(done)}`);
-    assert.ok(done.filename && /^[0-9a-f]{64}$/.test(done.sha256), 'done payload carries filename + whole-archive sha256');
+      const post = await admin.post('/api/backup/runs', { scope: { kind: 'instance' } });
+      assert.equal(post.status, 200, `run trigger: ${JSON.stringify(post.data)}`);
+      const runId = post.data.runId;
+      assert.match(runId, UUID_RE, 'a D-18 UUID leaves before the pipeline finishes');
+      const done = await pollBackupCurrent(admin);
+      assert.equal(done.stage, 'done', `run reached terminal: ${JSON.stringify(done)}`);
+      assert.ok(done.filename && /^[0-9a-f]{64}$/.test(done.sha256), 'done payload carries filename + whole-archive sha256');
 
-    /* (3) The local archive is GONE — survival-in-S3 posture: only the S3
+      /* (3) The local archive is GONE — survival-in-S3 posture: only the S3
        object (uploaded after full D-88-8 stream-back verification) remains. */
-    const localArchive = path.join(dataDir, 'backups', done.filename);
-    assert.ok(fs.existsSync(localArchive), 'fixture sanity: the run really published locally first');
-    fs.rmSync(localArchive, { force: true });
-    fs.rmSync(`${localArchive}.sha256`, { force: true });
+      const localArchive = path.join(dataDir, 'backups', done.filename);
+      assert.ok(fs.existsSync(localArchive), 'fixture sanity: the run really published locally first');
+      fs.rmSync(localArchive, { force: true });
+      fs.rmSync(`${localArchive}.sha256`, { force: true });
 
-    /* (4) History badge = run-row truth ONLY: no local file + uploaded = 1
+      /* (4) History badge = run-row truth ONLY: no local file + uploaded = 1
        → 's3', without a single ListObjectsV2 (D-89-14). The run report
        fields ride the same row (D-14 projection). */
-    const history = await admin.get('/api/backup/runs?taskId=manual');
-    assert.equal(history.status, 200, `history: ${JSON.stringify(history.data)}`);
-    const row = history.data.runs.find(r => r.id === runId);
-    assert.ok(row, 'the run is listed under the manual Run-now history');
-    assert.equal(row.location, 's3', 'the honest s3 badge after local deletion');
-    assert.equal(row.uploaded, 1, 'uploaded = 1 — the 88 writer seam landed the object');
-    assert.equal(row.status, 'succeeded', 'the run row is terminal succeeded');
-    assert.equal(row.task_id, null, 'manual Run-now rides the task scope, outside rotation (D-11)');
-    assert.equal(row.sha256, done.sha256, 'the row sha256 equals the done-payload digest');
-    assert.ok(Number.isInteger(row.size_bytes) && row.size_bytes > 0, `size_bytes populated: ${row.size_bytes}`);
-    assert.equal(row.missing_blob_count, 0, 'no missing blobs — DR will accept this archive (D-90-23)');
+      const history = await admin.get('/api/backup/runs?taskId=manual');
+      assert.equal(history.status, 200, `history: ${JSON.stringify(history.data)}`);
+      const row = history.data.runs.find(r => r.id === runId);
+      assert.ok(row, 'the run is listed under the manual Run-now history');
+      assert.equal(row.location, 's3', 'the honest s3 badge after local deletion');
+      assert.equal(row.uploaded, 1, 'uploaded = 1 — the 88 writer seam landed the object');
+      assert.equal(row.status, 'succeeded', 'the run row is terminal succeeded');
+      assert.equal(row.task_id, null, 'manual Run-now rides the task scope, outside rotation (D-11)');
+      assert.equal(row.sha256, done.sha256, 'the row sha256 equals the done-payload digest');
+      assert.ok(Number.isInteger(row.size_bytes) && row.size_bytes > 0, `size_bytes populated: ${row.size_bytes}`);
+      assert.equal(row.missing_blob_count, 0, 'no missing blobs — DR will accept this archive (D-90-23)');
 
-    /* (5) Preview resolves the archive through the 88-01 downloadToStaged
+      /* (5) Preview resolves the archive through the 88-01 downloadToStaged
        stream-back seam, re-verifying sha256 on the streaming pass. */
-    const preview = await admin.get(`/api/backup/restore/preview?runId=${runId}`);
-    assert.equal(preview.status, 200, `preview: ${JSON.stringify(preview.data)}`);
-    assert.equal(preview.data.checksum, done.sha256, 'the streamed digest equals the run-row sha256 (D-89-18)');
-    assert.equal(preview.data.runId, runId);
-    assert.ok(Array.isArray(preview.data.tables) && preview.data.tables.length >= 1, 'manifest-derived tables present');
-    assert.equal(preview.data.missingBlobCount, 0);
-    /* rm-finally discipline (D-89-16): the staged temp never outlives the
+      const preview = await admin.get(`/api/backup/restore/preview?runId=${runId}`);
+      assert.equal(preview.status, 200, `preview: ${JSON.stringify(preview.data)}`);
+      assert.equal(preview.data.checksum, done.sha256, 'the streamed digest equals the run-row sha256 (D-89-18)');
+      assert.equal(preview.data.runId, runId);
+      assert.ok(Array.isArray(preview.data.tables) && preview.data.tables.length >= 1, 'manifest-derived tables present');
+      assert.equal(preview.data.missingBlobCount, 0);
+      /* rm-finally discipline (D-89-16): the staged temp never outlives the
        response. */
-    const stagingDir = path.join(dataDir, 'backups', 'restore-staging');
-    assert.deepEqual(fs.existsSync(stagingDir) ? fs.readdirSync(stagingDir) : [], [], 'restore-staging is empty after the preview');
-    assert.ok(!fs.existsSync(localArchive), 'previewing an S3-located archive does not resurrect the local file');
+      const stagingDir = path.join(dataDir, 'backups', 'restore-staging');
+      assert.deepEqual(fs.existsSync(stagingDir) ? fs.readdirSync(stagingDir) : [], [], 'restore-staging is empty after the preview');
+      assert.ok(!fs.existsSync(localArchive), 'previewing an S3-located archive does not resurrect the local file');
 
-    /* (6) DR restore ON PG — instance restore as Super Admin with the
+      /* (6) DR restore ON PG — instance restore as Super Admin with the
        type-to-confirm phrase (server re-validates it exactly, D-89-27). */
-    const dr = await admin.post('/api/backup/restore/instance', { runId, confirmPhrase: 'RESTORE-INSTANCE' });
-    assert.equal(dr.status, 200, `DR trigger: ${JSON.stringify(dr.data)}`);
-    assert.match(dr.data.runId, UUID_RE, 'a fresh restore run id');
+      const dr = await admin.post('/api/backup/restore/instance', { runId, confirmPhrase: 'RESTORE-INSTANCE' });
+      assert.equal(dr.status, 200, `DR trigger: ${JSON.stringify(dr.data)}`);
+      assert.match(dr.data.runId, UUID_RE, 'a fresh restore run id');
 
-    /* (7) The restore run reaches terminal done on PG with its summary
+      /* (7) The restore run reaches terminal done on PG with its summary
        populated (the skip report + replaced/skipped counters). */
-    const restoreRow = await pollRestoreRun(dr.data.runId);
-    assert.equal(restoreRow.status, 'done', `DR run terminal: ${restoreRow?.status} ${restoreRow?.error ?? ''}`);
-    assert.equal(restoreRow.final_name, 'instance');
-    const summary = JSON.parse(restoreRow.summary);
-    assert.ok(Array.isArray(summary.skipped), 'the operational skip report is an array (D-89-7/OQ4)');
-    assert.ok(summary.instanceRoles && summary.memberships && summary.files && 'apiKeys' in summary,
-      `the run report counters are populated: ${JSON.stringify(Object.keys(summary))}`);
+      const restoreRow = await pollRestoreRun(dr.data.runId);
+      assert.equal(restoreRow.status, 'done', `DR run terminal: ${restoreRow?.status} ${restoreRow?.error ?? ''}`);
+      assert.equal(restoreRow.final_name, 'instance');
+      const summary = JSON.parse(restoreRow.summary);
+      assert.ok(Array.isArray(summary.skipped), 'the operational skip report is an array (D-89-7/OQ4)');
+      assert.ok(
+        summary.instanceRoles && summary.memberships && summary.files && 'apiKeys' in summary,
+        `the run report counters are populated: ${JSON.stringify(Object.keys(summary))}`,
+      );
 
-    /* The backup run report is the persisted DB truth on PG: size_bytes +
+      /* The backup run report is the persisted DB truth on PG: size_bytes +
        sha256 populated on the row the history API projected above. */
-    await withPg(pgUrl, async pool => {
-      const { rows } = await pool.query('select size_bytes, sha256, status, uploaded from backup_runs where id = $1', [runId]);
-      const dbRow = rows[0];
-      assert.ok(dbRow, 'the backup run row persisted on PG');
-      assert.equal(dbRow.status, 'succeeded');
-      assert.equal(dbRow.uploaded, 1);
-      assert.equal(dbRow.sha256, done.sha256);
-      assert.ok(Number(dbRow.size_bytes) > 0, `size_bytes on the live row: ${dbRow.size_bytes}`);
-    });
+      await withPg(pgUrl, async pool => {
+        const { rows } = await pool.query('select size_bytes, sha256, status, uploaded from backup_runs where id = $1', [runId]);
+        const dbRow = rows[0];
+        assert.ok(dbRow, 'the backup run row persisted on PG');
+        assert.equal(dbRow.status, 'succeeded');
+        assert.equal(dbRow.uploaded, 1);
+        assert.equal(dbRow.sha256, done.sha256);
+        assert.ok(Number(dbRow.size_bytes) > 0, `size_bytes on the live row: ${dbRow.size_bytes}`);
+      });
 
-    /* Post-commit GLOBAL session revocation (D-89-25): EVERY session row is
+      /* Post-commit GLOBAL session revocation (D-89-25): EVERY session row is
        gone — including the initiator's; the re-login wall IS the
        notification (D-89-28 — no email claims for trigger='instance'). */
-    await withPg(pgUrl, async pool => {
-      const { rows } = await pool.query('select count(*)::int as n from sessions');
-      assert.equal(rows[0].n, 0, 'zero session rows remain after the DR commit');
-    });
-    const revoked = await admin.get('/api/backup/restore/runs');
-    assert.equal(revoked.status, 401, 'the initiator cookie is dead — the next request re-authenticates (live proof of the revocation)');
-  } finally {
-    await server.stop();
-    fs.rmSync(dataDir, { recursive: true, force: true });
-  }
-});
+      await withPg(pgUrl, async pool => {
+        const { rows } = await pool.query('select count(*)::int as n from sessions');
+        assert.equal(rows[0].n, 0, 'zero session rows remain after the DR commit');
+      });
+      const revoked = await admin.get('/api/backup/restore/runs');
+      assert.equal(revoked.status, 401, 'the initiator cookie is dead — the next request re-authenticates (live proof of the revocation)');
+    } finally {
+      await server.stop();
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  },
+);

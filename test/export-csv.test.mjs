@@ -9,7 +9,11 @@ import { makeDoc, makeEmptyProjectDoc } from './fixtures/export-fixtures.mjs';
 
 const NOW = new Date(2026, 1, 1, 12, 0, 0);
 const build = opts => buildExportModel(makeDoc(), 'p_alpha', opts || { scope: 'all' }, { translate: k => k, labelName: id => 'L:' + id, now: NOW });
-const parseLines = csv => csv.replace(/^\uFEFF/, '').split('\r\n').filter(l => l !== '');
+const parseLines = csv =>
+  csv
+    .replace(/^\uFEFF/, '')
+    .split('\r\n')
+    .filter(l => l !== '');
 
 test('the first character is the UTF-8 BOM', () => {
   const csv = toCsv(build());
@@ -40,9 +44,48 @@ test('lines are CRLF-terminated and one row per exported task plus the header', 
 test('semicolon, comma, quote and newline quoting per RFC 4180', () => {
   const doc = makeDoc();
   doc.tasks.push(
-    { id: 't_q1', project: 'p_alpha', key: 'Q-1', title: 'has, comma', status: 'todo', priority: 'none', assignees: [], labels: [], estimate: '', subtasks: [], deps: [], order: 200 },
-    { id: 't_q2', project: 'p_alpha', key: 'Q-2', title: 'has "quote"', status: 'todo', priority: 'none', assignees: [], labels: [], estimate: '', subtasks: [], deps: [], order: 201 },
-    { id: 't_q3', project: 'p_alpha', key: 'Q-3', title: 'has\nnewline', status: 'todo', priority: 'none', assignees: [], labels: [], estimate: '', subtasks: [], deps: [], order: 202 },
+    {
+      id: 't_q1',
+      project: 'p_alpha',
+      key: 'Q-1',
+      title: 'has, comma',
+      status: 'todo',
+      priority: 'none',
+      assignees: [],
+      labels: [],
+      estimate: '',
+      subtasks: [],
+      deps: [],
+      order: 200,
+    },
+    {
+      id: 't_q2',
+      project: 'p_alpha',
+      key: 'Q-2',
+      title: 'has "quote"',
+      status: 'todo',
+      priority: 'none',
+      assignees: [],
+      labels: [],
+      estimate: '',
+      subtasks: [],
+      deps: [],
+      order: 201,
+    },
+    {
+      id: 't_q3',
+      project: 'p_alpha',
+      key: 'Q-3',
+      title: 'has\nnewline',
+      status: 'todo',
+      priority: 'none',
+      assignees: [],
+      labels: [],
+      estimate: '',
+      subtasks: [],
+      deps: [],
+      order: 202,
+    },
   );
   const csv = toCsv(buildExportModel(doc, 'p_alpha', { scope: 'all' }, { translate: k => k, labelName: i => i, now: NOW }));
   assert.ok(csv.includes('"has, comma"'), 'a comma is now a quotable character (the separator is ;) — the title contains a comma so it must be quoted');
@@ -56,10 +99,62 @@ test('semicolon, comma, quote and newline quoting per RFC 4180', () => {
 test('= + - and @ leading values all gain the apostrophe', () => {
   const doc = makeDoc();
   doc.tasks.push(
-    { id: 't_f1', project: 'p_alpha', key: 'F-1', title: '=1+1', status: 'todo', priority: 'none', assignees: [], labels: [], estimate: '', subtasks: [], deps: [], order: 210 },
-    { id: 't_f2', project: 'p_alpha', key: 'F-2', title: '+SUM(A1)', status: 'todo', priority: 'none', assignees: [], labels: [], estimate: '', subtasks: [], deps: [], order: 211 },
-    { id: 't_f3', project: 'p_alpha', key: 'F-3', title: '-2 degrees', status: 'todo', priority: 'none', assignees: [], labels: [], estimate: '', subtasks: [], deps: [], order: 212 },
-    { id: 't_f4', project: 'p_alpha', key: 'F-4', title: '@risk', status: 'todo', priority: 'none', assignees: [], labels: [], estimate: '', subtasks: [], deps: [], order: 213 },
+    {
+      id: 't_f1',
+      project: 'p_alpha',
+      key: 'F-1',
+      title: '=1+1',
+      status: 'todo',
+      priority: 'none',
+      assignees: [],
+      labels: [],
+      estimate: '',
+      subtasks: [],
+      deps: [],
+      order: 210,
+    },
+    {
+      id: 't_f2',
+      project: 'p_alpha',
+      key: 'F-2',
+      title: '+SUM(A1)',
+      status: 'todo',
+      priority: 'none',
+      assignees: [],
+      labels: [],
+      estimate: '',
+      subtasks: [],
+      deps: [],
+      order: 211,
+    },
+    {
+      id: 't_f3',
+      project: 'p_alpha',
+      key: 'F-3',
+      title: '-2 degrees',
+      status: 'todo',
+      priority: 'none',
+      assignees: [],
+      labels: [],
+      estimate: '',
+      subtasks: [],
+      deps: [],
+      order: 212,
+    },
+    {
+      id: 't_f4',
+      project: 'p_alpha',
+      key: 'F-4',
+      title: '@risk',
+      status: 'todo',
+      priority: 'none',
+      assignees: [],
+      labels: [],
+      estimate: '',
+      subtasks: [],
+      deps: [],
+      order: 213,
+    },
   );
   const csv = toCsv(buildExportModel(doc, 'p_alpha', { scope: 'all' }, { translate: k => k, labelName: i => i, now: NOW }));
   assert.ok(csv.includes("'=1+1"));
@@ -84,9 +179,14 @@ test('an empty description writes an empty field, never the word undefined', () 
 });
 
 test('option toggles widen the header exactly as the model does', () => {
-  const base = build().columns.map(c => c.label).join(';');
+  const base = build()
+    .columns.map(c => c.label)
+    .join(';');
   assert.equal(parseLines(toCsv(build({ scope: 'all', options: { descriptions: true } })))[0], base + ';export.col.description');
-  assert.equal(parseLines(toCsv(build({ scope: 'all', options: { comments: true } })))[0], base + ';export.col.comments;export.col.latestComment;export.col.thread');
+  assert.equal(
+    parseLines(toCsv(build({ scope: 'all', options: { comments: true } })))[0],
+    base + ';export.col.comments;export.col.latestComment;export.col.thread',
+  );
 });
 
 test('accented and non-Latin text round-trips through UTF-8 bytes', () => {
@@ -113,7 +213,10 @@ test('static-mode Blob equivalent: Buffer from toCsv starts with the BOM and par
   assert.equal(blobEquivalent.length, Buffer.byteLength(csv), 'the buffer is the exact byte payload');
   const text = blobEquivalent.toString('utf8');
   assert.equal(text.charCodeAt(0), 0xfeff, 'the payload still starts with the BOM');
-  const lines = text.replace(/^\uFEFF/, '').split('\r\n').filter(l => l !== '');
+  const lines = text
+    .replace(/^\uFEFF/, '')
+    .split('\r\n')
+    .filter(l => l !== '');
   assert.equal(lines.length, model.rows.length + 1, 'header plus one row per exported task');
 });
 
@@ -143,11 +246,19 @@ test('65-05: nested rows appear in model order with per-level keys on the CSV (S
 import { makeMspdiDoc } from './fixtures/export-fixtures.mjs';
 
 test('69-01: the 3-level tree exports flat DFS rows with dotted keys and no outline column (CSV)', () => {
-  const m = buildExportModel(makeMspdiDoc(), 'p_msp', { scope: 'all', options: { subtasks: true, descriptions: true } }, { translate: k => k, labelName: id => id, now: NOW });
+  const m = buildExportModel(
+    makeMspdiDoc(),
+    'p_msp',
+    { scope: 'all', options: { subtasks: true, descriptions: true } },
+    { translate: k => k, labelName: id => id, now: NOW },
+  );
   const lines = parseLines(toCsv(m));
   const rowOf = key => lines.findIndex(l => l.startsWith(key + ';'));
   const order = ['MSP-13', 'MSP-13.1', 'MSP-13.1.1', 'MSP-13.1.2', 'MSP-13.2'].map(rowOf);
-  assert.ok(order.every(i => i > 0), 'all 3-level rows are present');
+  assert.ok(
+    order.every(i => i > 0),
+    'all 3-level rows are present',
+  );
   for (let i = 1; i < order.length; i++) assert.ok(order[i - 1] < order[i], 'DFS order: t_x13, Sub A, Sub A.1, Sub A.2, Sub B');
   assert.ok(lines[order[2]].includes('Sub A.1 (deepest)'), 'the deepest row carries its own title');
   assert.ok(!/outline|level/i.test(lines[0]), 'the CSV header carries no outline/level column (flat by design)');

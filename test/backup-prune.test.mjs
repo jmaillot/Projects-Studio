@@ -39,8 +39,7 @@ const serverSrc = () => src('server.js');
 const BACKUP_TOKEN = 'prune-test-token';
 const userIdByEmail = (srv, email) => withDb(srv.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
 const runRow = (srv, id) => withDb(srv.dbPath, db => db.prepare('select * from backup_runs where id = ?').get(id));
-const pruneAudits = srv =>
-  withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'backup_prune%' order by created_at, id").all());
+const pruneAudits = srv => withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'backup_prune%' order by created_at, id").all());
 
 async function makeBackupOp(server, email) {
   const joined = await signup(server.base, { name: 'Backup Op', email });
@@ -66,19 +65,23 @@ const archivePaths = (srv, filename) => [path.join(backupsDir(srv), filename), `
 
 function seedRun(srv, taskId, { id, at, filename, flags = {} }) {
   withDb(srv.dbPath, db =>
-    db.prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, filename, uploaded, ftp_uploaded, smb_uploaded) values (?,?,?,?,?,?,?,?,?,?,?)').run(
-      id,
-      taskId,
-      JSON.stringify({ kind: 'instance' }),
-      'scheduled',
-      'succeeded',
-      at,
-      at,
-      filename,
-      flags.uploaded ?? 0,
-      flags.ftp_uploaded ?? 0,
-      flags.smb_uploaded ?? 0,
-    ),
+    db
+      .prepare(
+        'insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, filename, uploaded, ftp_uploaded, smb_uploaded) values (?,?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(
+        id,
+        taskId,
+        JSON.stringify({ kind: 'instance' }),
+        'scheduled',
+        'succeeded',
+        at,
+        at,
+        filename,
+        flags.uploaded ?? 0,
+        flags.ftp_uploaded ?? 0,
+        flags.smb_uploaded ?? 0,
+      ),
   );
   fs.mkdirSync(backupsDir(srv), { recursive: true });
   for (const p of archivePaths(srv, filename)) fs.writeFileSync(p, `fake-${id}`);
@@ -93,13 +96,9 @@ async function makeTask(srv, op, name) {
 
 const setRetention = (srv, taskId, retention) =>
   withDb(srv.dbPath, db =>
-    db.prepare('update backup_tasks set retention_daily = ?, retention_weekly = ?, retention_monthly = ?, retention_yearly = ? where id = ?').run(
-      retention.daily ?? 7,
-      retention.weekly ?? 4,
-      retention.monthly ?? 12,
-      retention.yearly ?? 5,
-      taskId,
-    ),
+    db
+      .prepare('update backup_tasks set retention_daily = ?, retention_weekly = ?, retention_monthly = ?, retention_yearly = ? where id = ?')
+      .run(retention.daily ?? 7, retention.weekly ?? 4, retention.monthly ?? 12, retention.yearly ?? 5, taskId),
   );
 
 /* Minimal line-protocol FTP control server (fakeFtp idiom, test/
@@ -131,9 +130,14 @@ function fakeFtp({ deleReply = '250 deleted' } = {}) {
   });
   return {
     commands,
-    listen: async () => { await new Promise(r => server.listen(0, '127.0.0.1', r)); },
+    listen: async () => {
+      await new Promise(r => server.listen(0, '127.0.0.1', r));
+    },
     port: () => server.address().port,
-    close: async () => { server.closeAllConnections?.(); await new Promise(r => server.close(r)); },
+    close: async () => {
+      server.closeAllConnections?.();
+      await new Promise(r => server.close(r));
+    },
   };
 }
 
@@ -178,13 +182,24 @@ test('remote_pruned rides all three runs SELECTs (all=1 / manual / task) — res
      Phase 108 (CARRY-01): the restore-stat route's flag-read SELECT
      joined too (flags ARE the stat's truth, R-4 — same single-line
      shape, +1). */
-  assert.equal(selects.length, 13, `three runs SELECTs + delete-set + restore-list + two 100-05 restore-trigger SELECTs + three UAT mirror-leg SELECTs + the overwrite SELECT + the restore-probe SELECT + the restore-stat SELECT (${selects.length})`);
+  assert.equal(
+    selects.length,
+    13,
+    `three runs SELECTs + delete-set + restore-list + two 100-05 restore-trigger SELECTs + three UAT mirror-leg SELECTs + the overwrite SELECT + the restore-probe SELECT + the restore-stat SELECT (${selects.length})`,
+  );
   const runsSelects = selects.filter(l => l.includes('checksum_ok'));
   assert.equal(runsSelects.length, 3, 'three runs SELECT lines carry the full history chrome');
   for (const q of runsSelects) assert.ok(q.includes('remote_pruned'), 'each runs SELECT carries remote_pruned');
   const untouched = selects.filter(l => !l.includes('checksum_ok'));
-  assert.equal(untouched.length, 10, 'the delete-set SELECT + the restore-list SELECT + the two 100-05 restore-trigger SELECTs + the three UAT mirror-leg SELECTs + the overwrite SELECT + the restore-probe SELECT + the restore-stat SELECT remain');
-  assert.ok(untouched.every(l => !l.includes('remote_pruned')), 'delete-set + restore SELECTs stay free of remote_pruned (restore never publishes it)');
+  assert.equal(
+    untouched.length,
+    10,
+    'the delete-set SELECT + the restore-list SELECT + the two 100-05 restore-trigger SELECTs + the three UAT mirror-leg SELECTs + the overwrite SELECT + the restore-probe SELECT + the restore-stat SELECT remain',
+  );
+  assert.ok(
+    untouched.every(l => !l.includes('remote_pruned')),
+    'delete-set + restore SELECTs stay free of remote_pruned (restore never publishes it)',
+  );
 });
 
 test('runs payload: exactly ONE new key remote_pruned — every existing key byte-identical (golden set)', async () => {
@@ -194,14 +209,35 @@ test('runs payload: exactly ONE new key remote_pruned — every existing key byt
     const taskId = await makeTask(server, op, 'Payload task');
     const at = Date.UTC(2026, 10, 2, 10);
     withDb(server.dbPath, db =>
-      db.prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, filename, gfs_bucket) values (?,?,?,?,?,?,?,?,?)').run(
-        'run-payload-1', taskId, JSON.stringify({ kind: 'instance' }), 'scheduled', 'succeeded', at, at, `backup-task-${taskId}-x.tar.gz`, 'daily',
-      ),
+      db
+        .prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, filename, gfs_bucket) values (?,?,?,?,?,?,?,?,?)')
+        .run('run-payload-1', taskId, JSON.stringify({ kind: 'instance' }), 'scheduled', 'succeeded', at, at, `backup-task-${taskId}-x.tar.gz`, 'daily'),
     );
     const golden = new Set([
-      'id', 'task_id', 'scope', 'uploaded', 'ftp_uploaded', 'smb_uploaded', 'remote_pruned', 'checksum_ok', 'checksum_checked_at',
-      'missing_blob_count', 'trigger', 'status', 'started_at', 'finished_at', 'duration_ms', 'size_bytes', 'sha256', 'filename',
-      'error', 'created_at', 'gfs_bucket', 'location', 'label', 'keptPosition',
+      'id',
+      'task_id',
+      'scope',
+      'uploaded',
+      'ftp_uploaded',
+      'smb_uploaded',
+      'remote_pruned',
+      'checksum_ok',
+      'checksum_checked_at',
+      'missing_blob_count',
+      'trigger',
+      'status',
+      'started_at',
+      'finished_at',
+      'duration_ms',
+      'size_bytes',
+      'sha256',
+      'filename',
+      'error',
+      'created_at',
+      'gfs_bucket',
+      'location',
+      'label',
+      'keptPosition',
     ]);
     const body = (await op.get(`/api/backup/runs?taskId=${taskId}`)).data;
     const manualBody = (await op.get('/api/backup/runs?taskId=manual')).data;
@@ -226,11 +262,21 @@ test('second boot is a DDL no-op — remote_pruned still a single column, existi
   let server;
   try {
     server = await startServer({ dataDir: dir, env: { BACKUP_TEST_TOKEN: BACKUP_TOKEN } });
-    const cols1 = withDb(server.dbPath, db => db.prepare("pragma table_info(backup_runs)").all().filter(c => c.name === 'remote_pruned'));
+    const cols1 = withDb(server.dbPath, db =>
+      db
+        .prepare('pragma table_info(backup_runs)')
+        .all()
+        .filter(c => c.name === 'remote_pruned'),
+    );
     assert.equal(cols1.length, 1, 'column created on first boot');
     await server.stop();
     server = await startServer({ dataDir: dir, env: { BACKUP_TEST_TOKEN: BACKUP_TOKEN } });
-    const cols2 = withDb(server.dbPath, db => db.prepare("pragma table_info(backup_runs)").all().filter(c => c.name === 'remote_pruned'));
+    const cols2 = withDb(server.dbPath, db =>
+      db
+        .prepare('pragma table_info(backup_runs)')
+        .all()
+        .filter(c => c.name === 'remote_pruned'),
+    );
     assert.equal(cols2.length, 1, 'second boot adds NO second column (ensureColumn idempotent)');
     assert.equal(cols2[0].dflt_value, '0', 'default stays 0');
   } finally {
@@ -245,7 +291,9 @@ test('floor-guard (D-01): a sole mirror (uploaded=0, S3 enabled) is NEVER delete
   const server = await startServer({
     env: {
       BACKUP_TEST_TOKEN: BACKUP_TOKEN,
-      S3_BUCKET: 'guard-bucket', S3_ACCESS_KEY_ID: 'k', S3_SECRET_KEY: 's', // S3.enabled = true
+      S3_BUCKET: 'guard-bucket',
+      S3_ACCESS_KEY_ID: 'k',
+      S3_SECRET_KEY: 's', // S3.enabled = true
       ...remoteEnv({ ftpPort: 1, smbPort: 1 }), // unreachable — any delete attempt would fail loudly
     },
   });
@@ -259,7 +307,12 @@ test('floor-guard (D-01): a sole mirror (uploaded=0, S3 enabled) is NEVER delete
     seedRun(server, taskId, { id: 'prune-primer', at: Date.UTC(2026, 0, 5, 2, 30), filename: `backup-task-${taskId}-20260105-023000.tar.gz` });
     seedRun(server, taskId, { id: 'prune-monthly', at: Date.UTC(2026, 10, 1, 2, 0), filename: `backup-task-${taskId}-20261101-020000.tar.gz` });
     seedRun(server, taskId, { id: 'prune-weekly', at: Date.UTC(2026, 10, 2, 2, 0), filename: `backup-task-${taskId}-20261102-020000.tar.gz` });
-    const sole = seedRun(server, taskId, { id: 'prune-sole', at: base, filename: `backup-task-${taskId}-20261103-023000.tar.gz`, flags: { ftp_uploaded: 1, smb_uploaded: 1 } });
+    const sole = seedRun(server, taskId, {
+      id: 'prune-sole',
+      at: base,
+      filename: `backup-task-${taskId}-20261103-023000.tar.gz`,
+      flags: { ftp_uploaded: 1, smb_uploaded: 1 },
+    });
     seedRun(server, taskId, { id: 'prune-new', at: base + day, filename: `backup-task-${taskId}-20261105-023000.tar.gz` });
 
     const report = await rotationPass(server, { taskId });
@@ -280,7 +333,7 @@ test('floor-guard (D-01): a sole mirror (uploaded=0, S3 enabled) is NEVER delete
 test('no S3 configured → floor-guard open: mirrors prune with backup_prune_ok (D-01 "no S3 custody" branch)', async () => {
   const ftp = fakeFtp();
   await ftp.listen();
-  const smb = fakeSmb({}, { domain: "" });
+  const smb = fakeSmb({}, { domain: '' });
   await smb.listen();
   const server = await startServer({ env: { BACKUP_TEST_TOKEN: BACKUP_TOKEN, ...remoteEnv({ ftpPort: ftp.port(), smbPort: smb.port() }) } });
   try {
@@ -293,7 +346,12 @@ test('no S3 configured → floor-guard open: mirrors prune with backup_prune_ok 
     seedRun(server, taskId, { id: 'ns-primer', at: Date.UTC(2026, 0, 5, 2, 30), filename: `backup-task-${taskId}-20260105-023000.tar.gz` });
     seedRun(server, taskId, { id: 'ns-monthly', at: Date.UTC(2026, 10, 1, 2, 0), filename: `backup-task-${taskId}-20261101-020000.tar.gz` });
     seedRun(server, taskId, { id: 'ns-weekly', at: Date.UTC(2026, 10, 2, 2, 0), filename: `backup-task-${taskId}-20261102-020000.tar.gz` });
-    const doomed = seedRun(server, taskId, { id: 'ns-doomed', at: base, filename: `backup-task-${taskId}-20261103-023000.tar.gz`, flags: { ftp_uploaded: 1, smb_uploaded: 1 } });
+    const doomed = seedRun(server, taskId, {
+      id: 'ns-doomed',
+      at: base,
+      filename: `backup-task-${taskId}-20261103-023000.tar.gz`,
+      flags: { ftp_uploaded: 1, smb_uploaded: 1 },
+    });
     seedRun(server, taskId, { id: 'ns-new', at: base + day, filename: `backup-task-${taskId}-20261105-023000.tar.gz` });
 
     const report = await rotationPass(server, { taskId });
@@ -302,12 +360,11 @@ test('no S3 configured → floor-guard open: mirrors prune with backup_prune_ok 
     assert.equal(row.status, 'deleted', 'run rotated');
     assert.equal(row.remote_pruned, 1, 'remote_pruned = 1 after both mirrors pruned');
     const audits = pruneAudits(server).filter(a => a.target_id === taskId);
-    assert.deepEqual(
-      audits.map(a => a.action).sort(),
-      ['backup_prune_ok:ftp', 'backup_prune_ok:smb'],
-      'one ok audit per destination',
+    assert.deepEqual(audits.map(a => a.action).sort(), ['backup_prune_ok:ftp', 'backup_prune_ok:smb'], 'one ok audit per destination');
+    assert.ok(
+      ftp.commands.some(c => c.startsWith('DELE ')),
+      'FTP DELE was issued',
     );
-    assert.ok(ftp.commands.some(c => c.startsWith('DELE ')), 'FTP DELE was issued');
     assert.ok(smb.files.size === 0 || true, 'smb mock reachable');
     assert.ok(smb.commands.includes(12) || smb.commands.length > 0, 'smb session reached the mock (commands recorded)');
   } finally {
@@ -333,7 +390,12 @@ test('idempotency: an already-pruned mirror (DELE 550 / SMB 0xc0000034) prunes a
     seedRun(server, taskId, { id: 'idem-primer', at: Date.UTC(2026, 0, 5, 2, 30), filename: `backup-task-${taskId}-20260105-023000.tar.gz` });
     seedRun(server, taskId, { id: 'idem-monthly', at: Date.UTC(2026, 10, 1, 2, 0), filename: `backup-task-${taskId}-20261101-020000.tar.gz` });
     seedRun(server, taskId, { id: 'idem-weekly', at: Date.UTC(2026, 10, 2, 2, 0), filename: `backup-task-${taskId}-20261102-020000.tar.gz` });
-    const doomed = seedRun(server, taskId, { id: 'idem-doomed', at: base, filename: `backup-task-${taskId}-20261103-023000.tar.gz`, flags: { ftp_uploaded: 1, smb_uploaded: 1 } });
+    const doomed = seedRun(server, taskId, {
+      id: 'idem-doomed',
+      at: base,
+      filename: `backup-task-${taskId}-20261103-023000.tar.gz`,
+      flags: { ftp_uploaded: 1, smb_uploaded: 1 },
+    });
     seedRun(server, taskId, { id: 'idem-new', at: base + day, filename: `backup-task-${taskId}-20261105-023000.tar.gz` });
 
     await rotationPass(server, { taskId });
@@ -360,7 +422,12 @@ test('containment (D-05): unreachable mirrors prune-fail per destination — aud
     seedRun(server, taskId, { id: 'fail-primer', at: Date.UTC(2026, 0, 5, 2, 30), filename: `backup-task-${taskId}-20260105-023000.tar.gz` });
     seedRun(server, taskId, { id: 'fail-monthly', at: Date.UTC(2026, 10, 1, 2, 0), filename: `backup-task-${taskId}-20261101-020000.tar.gz` });
     seedRun(server, taskId, { id: 'fail-weekly', at: Date.UTC(2026, 10, 2, 2, 0), filename: `backup-task-${taskId}-20261102-020000.tar.gz` });
-    const doomed = seedRun(server, taskId, { id: 'fail-doomed', at: base, filename: `backup-task-${taskId}-20261103-023000.tar.gz`, flags: { ftp_uploaded: 1, smb_uploaded: 1 } });
+    const doomed = seedRun(server, taskId, {
+      id: 'fail-doomed',
+      at: base,
+      filename: `backup-task-${taskId}-20261103-023000.tar.gz`,
+      flags: { ftp_uploaded: 1, smb_uploaded: 1 },
+    });
     seedRun(server, taskId, { id: 'fail-new', at: base + day, filename: `backup-task-${taskId}-20261105-023000.tar.gz` });
 
     const report = await rotationPass(server, { taskId });
@@ -372,8 +439,14 @@ test('containment (D-05): unreachable mirrors prune-fail per destination — aud
     const audits = pruneAudits(server).filter(a => a.target_id === taskId);
     const failed = audits.filter(a => a.action.startsWith('backup_prune_failed:'));
     assert.equal(failed.length, 2, 'one failed audit per destination');
-    assert.ok(failed.every(a => /backup_prune_failed:(ftp|smb):[A-Za-z]/.test(a.action)), 'failure detail is the KEYED code only (Pitfall 5 — no raw error text)');
-    assert.ok(failed.every(a => !/password|secret|smb:\/\//i.test(a.action)), 'no credential material in the audit trail');
+    assert.ok(
+      failed.every(a => /backup_prune_failed:(ftp|smb):[A-Za-z]/.test(a.action)),
+      'failure detail is the KEYED code only (Pitfall 5 — no raw error text)',
+    );
+    assert.ok(
+      failed.every(a => !/password|secret|smb:\/\//i.test(a.action)),
+      'no credential material in the audit trail',
+    );
   } finally {
     await server.stop();
   }
@@ -382,7 +455,7 @@ test('containment (D-05): unreachable mirrors prune-fail per destination — aud
 test('prune keys mirror the UPLOAD arm (backup-task-<taskId>/<filename>) — manualPrefixes never used', async () => {
   const ftp = fakeFtp();
   await ftp.listen();
-  const smb = fakeSmb({}, { domain: "" });
+  const smb = fakeSmb({}, { domain: '' });
   await smb.listen();
   const server = await startServer({ env: { BACKUP_TEST_TOKEN: BACKUP_TOKEN, ...remoteEnv({ ftpPort: ftp.port(), smbPort: smb.port() }) } });
   try {
@@ -395,7 +468,12 @@ test('prune keys mirror the UPLOAD arm (backup-task-<taskId>/<filename>) — man
     seedRun(server, taskId, { id: 'key-primer', at: Date.UTC(2026, 0, 5, 2, 30), filename: `backup-task-${taskId}-20260105-023000.tar.gz` });
     seedRun(server, taskId, { id: 'key-monthly', at: Date.UTC(2026, 10, 1, 2, 0), filename: `backup-task-${taskId}-20261101-020000.tar.gz` });
     seedRun(server, taskId, { id: 'key-weekly', at: Date.UTC(2026, 10, 2, 2, 0), filename: `backup-task-${taskId}-20261102-020000.tar.gz` });
-    seedRun(server, taskId, { id: 'key-doomed', at: base, filename: `backup-task-${taskId}-20261103-023000.tar.gz`, flags: { ftp_uploaded: 1, smb_uploaded: 1 } });
+    seedRun(server, taskId, {
+      id: 'key-doomed',
+      at: base,
+      filename: `backup-task-${taskId}-20261103-023000.tar.gz`,
+      flags: { ftp_uploaded: 1, smb_uploaded: 1 },
+    });
     seedRun(server, taskId, { id: 'key-new', at: base + day, filename: `backup-task-${taskId}-20261105-023000.tar.gz` });
 
     await rotationPass(server, { taskId });

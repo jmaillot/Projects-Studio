@@ -18,7 +18,9 @@ let ws;
 
 const docOf = () => JSON.parse(withDb(path.join(tempDir, 'projects.db'), db => db.prepare('select doc from workspaces where id = ?').get(ws.id).doc));
 const savedViewsRows = () =>
-  withDb(path.join(tempDir, 'projects.db'), db => db.prepare('select workspace_id, user_id, key, name, blob, schema_version from saved_views order by key').all());
+  withDb(path.join(tempDir, 'projects.db'), db =>
+    db.prepare('select workspace_id, user_id, key, name, blob, schema_version from saved_views order by key').all(),
+  );
 const memberships = () =>
   withDb(path.join(tempDir, 'projects.db'), db => db.prepare('select user_id, role from memberships where workspace_id = ?').all(ws.id));
 
@@ -74,7 +76,10 @@ test('boot 2: doc.views rows land attributed to the OWNER, doc stripped, idempot
     assert.equal(tasksRow.user_id, ownerRow.user_id, 'owner attribution (D-06 accepted caveat)');
     assert.equal(tasksRow.schema_version, 1);
     assert.deepEqual(JSON.parse(tasksRow.blob).hidden, ['start'], 'legacy blob copied verbatim');
-    assert.ok(rows.some(r => r.key === 'p:legacy1'), 'every key family rides the sweep');
+    assert.ok(
+      rows.some(r => r.key === 'p:legacy1'),
+      'every key family rides the sweep',
+    );
 
     const mytasks = rows.find(r => r.key === 'mytasks');
     assert.deepEqual(JSON.parse(mytasks.blob), { showDone: false }, 'the newer per-user row is NOT overwritten');
@@ -129,9 +134,7 @@ test('the served doc never carries a views field, even a crafted stored doc', as
     /* Craft the field directly on disk, as a pre-migration write would. */
     const doc = docOf();
     doc.views = { tasks: { hidden: ['title'] } };
-    withDb(path.join(tempDir, 'projects.db'), db =>
-      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), ws.id),
-    );
+    withDb(path.join(tempDir, 'projects.db'), db => db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), ws.id));
     const got = await c.get('/api/workspaces/mig-ws');
     if (got.status === 200 && got.data?.doc) {
       assert.equal(got.data.doc.views, undefined, 'normalizeDoc strips the field on every read');

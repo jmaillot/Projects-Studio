@@ -115,9 +115,7 @@ function variants(marker) {
      therefore searched in a third form: every NBSP rewritten to the \xA0 escape, the
      rest of the characters left as the minifier leaves them. */
   if (marker.includes('\u00a0')) {
-    const nbspEscaped = [...marker]
-      .map(ch => (ch.codePointAt(0) === 0xa0 ? '\\xA0' : ch))
-      .join('');
+    const nbspEscaped = [...marker].map(ch => (ch.codePointAt(0) === 0xa0 ? '\\xA0' : ch)).join('');
     return nbspEscaped === marker ? [marker] : [marker, escaped, nbspEscaped];
   }
   return escaped === marker ? [marker] : [marker, escaped];

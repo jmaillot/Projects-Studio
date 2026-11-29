@@ -51,16 +51,13 @@ function checkSites(src, file) {
 }
 
 test('(f) G-34-6: hydrateNotifPrefs is exported from actions.js', () => {
-  assert.ok(
-    actionsSrc.includes('export async function hydrateNotifPrefs()'),
-    'actions.js must export hydrateNotifPrefs so main.js boot can call it'
-  );
+  assert.ok(actionsSrc.includes('export async function hydrateNotifPrefs()'), 'actions.js must export hydrateNotifPrefs so main.js boot can call it');
 });
 
 test('(g) G-34-6: main.js imports hydrateNotifPrefs from ./actions/actions.js', () => {
   assert.ok(
     /import\s*{[^}]*hydrateNotifPrefs[^}]*}\s*from\s*'\.\/actions\/actions\.js'/.test(mainSrc),
-    "main.js must import hydrateNotifPrefs from './actions/actions.js'"
+    "main.js must import hydrateNotifPrefs from './actions/actions.js'",
   );
 });
 
@@ -79,11 +76,7 @@ test('(i) G-34-6: pollNotifs does NOT hydrate prefs (boot-time concern, not a 30
   const end = mainSrc.indexOf('setInterval(pollNotifs', start);
   assert.ok(start !== -1 && end !== -1, 'pollNotifs not found in main.js');
   const pollBody = mainSrc.slice(start, end);
-  assert.equal(
-    pollBody.includes('hydrateNotifPrefs'),
-    false,
-    'pollNotifs must not call hydrateNotifPrefs — prefs hydrate at boot/entry, not on a 30s poll'
-  );
+  assert.equal(pollBody.includes('hydrateNotifPrefs'), false, 'pollNotifs must not call hydrateNotifPrefs — prefs hydrate at boot/entry, not on a 30s poll');
 });
 
 test('(a) merge(undefined, undefined) returns the D-27-5 all-ON defaults (11 keys, email_comment the only false)', () => {

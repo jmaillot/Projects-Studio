@@ -90,7 +90,22 @@ let sourceRun = null;
 async function resetWorld() {
   events = [];
   await db.run('pragma foreign_keys = off');
-  for (const t of ['memberships', 'team_members', 'invites', 'instance_roles', 'audit_log', 'backup_runs', 'restore_runs', 'workspaces', 'users', 'sessions', 'saved_views', 'user_notif_prefs', 'webhook_hooks', 'email_outbox']) {
+  for (const t of [
+    'memberships',
+    'team_members',
+    'invites',
+    'instance_roles',
+    'audit_log',
+    'backup_runs',
+    'restore_runs',
+    'workspaces',
+    'users',
+    'sessions',
+    'saved_views',
+    'user_notif_prefs',
+    'webhook_hooks',
+    'email_outbox',
+  ]) {
     await db.run(`delete from ${t}`);
   }
   fs.rmSync(FILES_DIR, { recursive: true, force: true });
@@ -104,23 +119,71 @@ async function resetWorld() {
 
   /* The archive world: two workspaces + roster + the operational rows DR
      must skip. ws-a carries a file blob f1 + logo lg1. */
-  for (const [wsId, slug, fileId, logo] of [['ws-a', 'alpha', 'f1', 'lg1'], ['ws-b', 'beta', null, null]]) {
-    await db.run(
-      'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-      [wsId, slug, wsId === 'ws-a' ? 'Alpha WS' : 'Beta WS', '#123456', JSON.stringify(wsDoc(wsId, { fileId, logo })), 3, T, T, 0],
-    );
-    await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [wsId, OP.id, 'owner', `m_${OP.id.slice(0, 8)}`, 'manual']);
-    if (wsId === 'ws-a') await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [wsId, LIVE.id, 'member', 'm_live-mem', 'manual']);
+  for (const [wsId, slug, fileId, logo] of [
+    ['ws-a', 'alpha', 'f1', 'lg1'],
+    ['ws-b', 'beta', null, null],
+  ]) {
+    await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+      wsId,
+      slug,
+      wsId === 'ws-a' ? 'Alpha WS' : 'Beta WS',
+      '#123456',
+      JSON.stringify(wsDoc(wsId, { fileId, logo })),
+      3,
+      T,
+      T,
+      0,
+    ]);
+    await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+      wsId,
+      OP.id,
+      'owner',
+      `m_${OP.id.slice(0, 8)}`,
+      'manual',
+    ]);
+    if (wsId === 'ws-a')
+      await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+        wsId,
+        LIVE.id,
+        'member',
+        'm_live-mem',
+        'manual',
+      ]);
   }
-  await db.run('insert into invites (token_hash, email, role, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?)', ['hash-live', 'newbie@test.local', 'member', 'ws-a', OP.id, T, T + 60000]);
+  await db.run('insert into invites (token_hash, email, role, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?)', [
+    'hash-live',
+    'newbie@test.local',
+    'member',
+    'ws-a',
+    OP.id,
+    T,
+    T + 60000,
+  ]);
   /* The dead-id instance_roles row: the P9 probe (planted FK-off — the
      real vector is a cross-instance DR). */
   await db.run('insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?,?,?,?,?)', ['ir-live', LIVE.id, 'backup_operator', OP.id, T]);
   await db.run('insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?,?,?,?,?)', ['ir-dead', DEAD, 'restore_operator', OP.id, T]);
   /* Operational rows DR must SKIP (kept live, listed in the summary). */
-  await db.run('insert into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)', ['ws-a', OP.id, 'board', 'My view', '{}', 1]);
+  await db.run('insert into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?,?,?,?,?,?)', [
+    'ws-a',
+    OP.id,
+    'board',
+    'My view',
+    '{}',
+    1,
+  ]);
   await db.run('insert into user_notif_prefs (workspace_id, user_id, prefs) values (?,?,?)', ['ws-a', OP.id, '{}']);
-  await db.run('insert into webhook_hooks (id, workspace_id, project_id, url, secret, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?)', ['wh-1', 'ws-a', 'p1', 'https://hook.test/x', 'sec', '[]', 'active', OP.id, T]);
+  await db.run('insert into webhook_hooks (id, workspace_id, project_id, url, secret, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?)', [
+    'wh-1',
+    'ws-a',
+    'p1',
+    'https://hook.test/x',
+    'sec',
+    '[]',
+    'active',
+    OP.id,
+    T,
+  ]);
   /* A live session for the initiator — DR must revoke it POST-commit. */
   await db.run('insert into sessions (token_hash, user_id, created_at, expires_at) values (?,?,?,?)', ['hash-op-session', OP.id, T, T + 86400000]);
 
@@ -137,10 +200,17 @@ async function resetWorld() {
   /* Post-export drift: a NEW workspace (referencing blobs the archive
      never carried — DR must unlink them post-commit) + a revision bump —
      both must be gone/reverted after DR (replacement, never a merge). */
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    ['ws-extra', 'extra', 'Extra WS', '#123456', JSON.stringify(wsDoc('ws-extra', { projectId: 'px', fileId: 'f-old', logo: 'lg-old' })), 1, T, T, 0],
-  );
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    'ws-extra',
+    'extra',
+    'Extra WS',
+    '#123456',
+    JSON.stringify(wsDoc('ws-extra', { projectId: 'px', fileId: 'f-old', logo: 'lg-old' })),
+    1,
+    T,
+    T,
+    0,
+  ]);
   await db.run('update workspaces set revision = 9 where id = ?', ['ws-a']);
   await db.run('pragma foreign_keys = on');
 }
@@ -291,8 +361,7 @@ const sinkConfig = (port, bucket = 'projects-studio') => ({
   pathStyle: true,
 });
 
-const stagingEntries = () =>
-  fs.existsSync(restore.restoreStagingDir()) ? fs.readdirSync(restore.restoreStagingDir()) : [];
+const stagingEntries = () => (fs.existsSync(restore.restoreStagingDir()) ? fs.readdirSync(restore.restoreStagingDir()) : []);
 
 test('90-review WR-01: the staged S3-fallback temp never outlives the response on the post-download failure exits (D-89-16 rm-finally)', async () => {
   await resetWorld();
@@ -315,7 +384,14 @@ test('90-review WR-01: the staged S3-fallback temp never outlives the response o
        staged download succeeded. Pre-fix this leaked the whole instance
        credentials archive into restore-staging until the boot-only sweep. */
     dropLocal();
-    const r1 = await drUnit({ ...s3Fallback, _hooks: { afterSnapshot: () => { throw new Error('injected snapshot-block failure'); } } });
+    const r1 = await drUnit({
+      ...s3Fallback,
+      _hooks: {
+        afterSnapshot: () => {
+          throw new Error('injected snapshot-block failure');
+        },
+      },
+    });
     assert.equal(r1.ok, false, `DR refused as injected: ${r1?.error}`);
     assert.equal(stagingEntries().length, 0, `the staged archive is dropped on the snapshot-catch exit (left behind: ${stagingEntries().join(', ')})`);
     assert.equal(stagingEntries().length, 0, `the staged archive is dropped on the snapshot-catch exit (left behind: ${stagingEntries().join(', ')})`);
@@ -435,9 +511,14 @@ test('89-05 DR route role-gate matrix: backup_operator / restore_operator / plai
   try {
     const backupOp = await makeBackupOp(srv, ro, 'dr-backup-op@test.local');
     const restoreOp = await makeRestoreOp(srv, ro, 'dr-restore-op@test.local');
-    const plain = (await signup(srv.base, { name: 'Plain', email: 'dr-plain@test.local' })) && (await login(srv.base, 'dr-plain@test.local', 'password-1234')).client;
+    const plain =
+      (await signup(srv.base, { name: 'Plain', email: 'dr-plain@test.local' })) && (await login(srv.base, 'dr-plain@test.local', 'password-1234')).client;
 
-    for (const [who, cl] of [['backup_operator', backupOp], ['restore_operator', restoreOp], ['plain member', plain]]) {
+    for (const [who, cl] of [
+      ['backup_operator', backupOp],
+      ['restore_operator', restoreOp],
+      ['plain member', plain],
+    ]) {
       const res = await cl.post('/api/backup/restore/instance', { runId, confirmPhrase: 'RESTORE-INSTANCE' });
       assert.equal(res.status, 403, `${who}: ${JSON.stringify(res.data)}`);
       assert.equal(res.data.code, 'operatorOnly', `${who}: the existing instance-roles family code — no new refusal code`);

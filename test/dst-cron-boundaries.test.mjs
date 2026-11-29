@@ -50,16 +50,40 @@ const SPRING_FORWARD = Object.freeze([
 ]);
 
 const FALL_BACK = Object.freeze([
-  { zone: 'Europe/Paris', day: '2026-10-25', seed: Date.parse('2026-10-24T22:00:00Z'), next: Date.parse('2026-10-25T00:30:00Z'), later: Date.parse('2026-10-25T01:30:00Z') },
-  { zone: 'Europe/Paris', day: '2027-10-31', seed: Date.parse('2027-10-30T22:00:00Z'), next: Date.parse('2027-10-31T00:30:00Z'), later: Date.parse('2027-10-31T01:30:00Z') },
+  {
+    zone: 'Europe/Paris',
+    day: '2026-10-25',
+    seed: Date.parse('2026-10-24T22:00:00Z'),
+    next: Date.parse('2026-10-25T00:30:00Z'),
+    later: Date.parse('2026-10-25T01:30:00Z'),
+  },
+  {
+    zone: 'Europe/Paris',
+    day: '2027-10-31',
+    seed: Date.parse('2027-10-30T22:00:00Z'),
+    next: Date.parse('2027-10-31T00:30:00Z'),
+    later: Date.parse('2027-10-31T01:30:00Z'),
+  },
   { zone: 'America/New_York', day: '2026-11-01', seed: Date.parse('2026-11-01T04:00:00Z'), next: Date.parse('2026-11-01T07:30:00Z'), later: null },
   { zone: 'America/New_York', day: '2027-11-07', seed: Date.parse('2027-11-07T04:00:00Z'), next: Date.parse('2027-11-07T07:30:00Z'), later: null },
 ]);
 
 /* US fall-back ambiguous-hour probe: 01:30 occurs TWICE (EDT then EST). */
 const US_AMBIGUOUS = Object.freeze([
-  { zone: 'America/New_York', day: '2026-11-01', seed: Date.parse('2026-11-01T04:00:00Z'), next: Date.parse('2026-11-01T05:30:00Z'), later: Date.parse('2026-11-01T06:30:00Z') },
-  { zone: 'America/New_York', day: '2027-11-07', seed: Date.parse('2027-11-07T04:00:00Z'), next: Date.parse('2027-11-07T05:30:00Z'), later: Date.parse('2027-11-07T06:30:00Z') },
+  {
+    zone: 'America/New_York',
+    day: '2026-11-01',
+    seed: Date.parse('2026-11-01T04:00:00Z'),
+    next: Date.parse('2026-11-01T05:30:00Z'),
+    later: Date.parse('2026-11-01T06:30:00Z'),
+  },
+  {
+    zone: 'America/New_York',
+    day: '2027-11-07',
+    seed: Date.parse('2027-11-07T04:00:00Z'),
+    next: Date.parse('2027-11-07T05:30:00Z'),
+    later: Date.parse('2027-11-07T06:30:00Z'),
+  },
 ]);
 
 /* Digest 08:00 control on every transition day (same local-midnight seeds). */
@@ -89,10 +113,11 @@ for (const c of SPRING_FORWARD) {
        cron field); the transition day itself never sees a fire. */
     const lp = wall(c.zone, got);
     assert.notEqual(lp.date, c.day, `NO fire with a local time on the transition day ${c.day}`);
-    assert.equal(lp.date, c.day === '2026-03-29' ? '2026-03-30'
-      : c.day === '2027-03-28' ? '2027-03-29'
-      : c.day === '2026-03-08' ? '2026-03-09' : '2027-03-15',
-      `the next fire is ${lp.date} — the day AFTER the transition`);
+    assert.equal(
+      lp.date,
+      c.day === '2026-03-29' ? '2026-03-30' : c.day === '2027-03-28' ? '2027-03-29' : c.day === '2026-03-08' ? '2026-03-09' : '2027-03-15',
+      `the next fire is ${lp.date} — the day AFTER the transition`,
+    );
     assert.equal(lp.hour, 2, `the next fire is 02:30 local on ${lp.date}`);
     /* The explicit anti-case: the scanner never substitutes the shifted
        03:30 for the nonexistent 02:30. */
@@ -161,7 +186,10 @@ test('SC-3: the label source and the scheduler source are the SAME parse — des
     const p = parseCron(expr);
     const d = describeCron(expr);
     assert.equal(cronToPreset(expr), d.kind, `cronToPreset is the describeCron kind projection for ${expr}`);
-    assert.ok(p.hour.has(d.hour) && p.minute.has(d.minute), `the descriptor ${d.hour}:${d.minute} singleton is a member of the scheduler's own parse for ${expr}`);
+    assert.ok(
+      p.hour.has(d.hour) && p.minute.has(d.minute),
+      `the descriptor ${d.hour}:${d.minute} singleton is a member of the scheduler's own parse for ${expr}`,
+    );
     if (d.kind === 'weekly') assert.ok(p.dow.has(d.weekday), `the weekly descriptor's weekday rides the same parse (${expr})`);
     if (d.kind === 'monthly' || d.kind === 'yearly') assert.ok(p.dom.has(d.dom), `the dom singleton rides the same parse (${expr})`);
     if (d.kind === 'yearly') assert.ok(p.mon.has(d.mon), `the mon singleton rides the same parse (${expr})`);

@@ -43,10 +43,7 @@ test('the combobox wiring is pinned: input data-in, option data-a, and the 43-03
   assert.match(actionsSrc, /A\.tzSel\s*=\s*IN\.tzSel/, 'the 43-03 alias A.tzSel = IN.tzSel must pin both namespaces');
   assert.match(keyboardSrc, /\[data-in="tzSel"\]/, 'keyboard.js must route the combobox input keys');
   for (const key of ['ArrowDown', 'ArrowUp', 'Enter', 'Escape']) {
-    assert.ok(
-      keyboardSrc.slice(keyboardSrc.indexOf('[data-in="tzSel"]')).includes(`'${key}'`),
-      `keyboard.js must handle ${key} for the combobox`,
-    );
+    assert.ok(keyboardSrc.slice(keyboardSrc.indexOf('[data-in="tzSel"]')).includes(`'${key}'`), `keyboard.js must handle ${key} for the combobox`);
   }
 });
 
@@ -68,9 +65,9 @@ test('D-02: offsets are computed at render via Intl shortOffset — no cached ta
 
 test('D-03: no runtime zone enumeration under src/, and the static list is imported', () => {
   const walk = dir =>
-    fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
-      e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.js') ? [path.join(dir, e.name)] : [],
-    );
+    fs
+      .readdirSync(dir, { withFileTypes: true })
+      .flatMap(e => (e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.js') ? [path.join(dir, e.name)] : []));
   for (const f of walk(path.join(REPO, 'src'))) {
     assert.ok(!fs.readFileSync(f, 'utf8').includes('supportedValuesOf'), `supportedValuesOf leaked into ${path.relative(REPO, f)}`);
   }
@@ -85,7 +82,10 @@ test('preselect chain ordering (D-04 → D-05 → D-07), pinned structurally: st
   const tzLibSrc = read('src/lib/timezones.js');
   const fn = tzLibSrc.slice(tzLibSrc.indexOf('export function tzPreselect'));
   assert.ok(fn, 'tzPreselect must be exported from ../lib/timezones.js');
-  assert.ok(settingsSrc.includes("export { tzPreselect } from '../lib/timezones.js';"), 'settings.js re-exports the moved rule (single import site for its chunk)');
+  assert.ok(
+    settingsSrc.includes("export { tzPreselect } from '../lib/timezones.js';"),
+    'settings.js re-exports the moved rule (single import site for its chunk)',
+  );
   const iResolve = fn.indexOf('resolveTz(');
   const iBrowser = fn.indexOf('resolvedOptions()');
   const iParis = fn.indexOf("'Europe/Paris'");
@@ -133,7 +133,10 @@ test('the zone list is sorted ascending, duplicate-free, and covers the funnel t
   for (const must of ['Europe/Paris', 'America/Los_Angeles', 'Europe/Berlin', 'Europe/London', 'Asia/Tokyo']) {
     assert.ok(ids.includes(must), `${must} missing — a resolveTz target would render unselectable`);
   }
-  assert.ok(TIMEZONES.every(z => !z.name.includes('_')), 'display names must not leak raw underscores');
+  assert.ok(
+    TIMEZONES.every(z => !z.name.includes('_')),
+    'display names must not leak raw underscores',
+  );
 });
 
 /* G-44-3, WR-02: a stored valid tz always preselects itself — never Paris.

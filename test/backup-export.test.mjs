@@ -40,10 +40,17 @@ function wsDoc(files, logo = null) {
 }
 
 async function seedWorkspace(id, files, logo = null) {
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    [id, id, `WS ${id}`, '#123456', wsDoc(files, logo), 1, NOW, NOW, 0],
-  );
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    id,
+    id,
+    `WS ${id}`,
+    '#123456',
+    wsDoc(files, logo),
+    1,
+    NOW,
+    NOW,
+    0,
+  ]);
 }
 
 before(async () => {
@@ -55,13 +62,15 @@ before(async () => {
   fs.writeFileSync(path.join(FILES_DIR, 'f3'), 'workspace two blob\n');
   fs.writeFileSync(path.join(LOGOS_DIR, 'lg1'), 'logo-one-bytes');
   fs.writeFileSync(path.join(LOGOS_DIR, 'lg2'), 'logo-two-bytes');
-  await seedWorkspace('ws1', [
-    { id: 'f1', project: 'p1', name: 'a.txt', ext: 'txt' },
-    { id: 'f2', project: 'p2', name: 'b.txt', ext: 'txt' },
-  ], 'lg1');
-  await seedWorkspace('ws2', [
-    { id: 'f3', project: 'p9', name: 'c.txt', ext: 'txt' },
-  ], 'lg2');
+  await seedWorkspace(
+    'ws1',
+    [
+      { id: 'f1', project: 'p1', name: 'a.txt', ext: 'txt' },
+      { id: 'f2', project: 'p2', name: 'b.txt', ext: 'txt' },
+    ],
+    'lg1',
+  );
+  await seedWorkspace('ws2', [{ id: 'f3', project: 'p9', name: 'c.txt', ext: 'txt' }], 'lg2');
 });
 
 after(async () => {
@@ -292,10 +301,15 @@ test('90-03: the writer stamps missing_blob_count — flagged count for a missin
     backup.setBackupRunWriter(async event => {
       if (event.kind === 'start') {
         capturedId = event.runId;
-        await db.run(
-          'insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)',
-          [event.runId, null, JSON.stringify({ kind: event.scope?.kind ?? 'project' }), 'manual', 'running', event.startedAt, NOW],
-        );
+        await db.run('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)', [
+          event.runId,
+          null,
+          JSON.stringify({ kind: event.scope?.kind ?? 'project' }),
+          'manual',
+          'running',
+          event.startedAt,
+          NOW,
+        ]);
       } else if (event.kind === 'complete') {
         await db.run("update backup_runs set status = 'succeeded', filename = ? where id = ?", [event.filename, event.runId]);
       }
@@ -330,16 +344,14 @@ test('manifest self-verification mismatch fails closed on a corrupted staged byt
     const manifest = {
       formatVersion: 1,
       scope: { kind: 'project', id: 'p1' },
-      tables: [{ name: 'workspaces', classification: 'data', path: 'workspaces.ndjson', rows: 1, sha256: sha256Hex(path.join(stagingDir, 'workspaces.ndjson')) }],
+      tables: [
+        { name: 'workspaces', classification: 'data', path: 'workspaces.ndjson', rows: 1, sha256: sha256Hex(path.join(stagingDir, 'workspaces.ndjson')) },
+      ],
       files: [],
     };
     await backup.verifyStagedBackup(stagingDir, manifest); // honest bytes pass
     fs.appendFileSync(path.join(stagingDir, 'workspaces.ndjson'), 'tampered\n');
-    await assert.rejects(
-      () => backup.verifyStagedBackup(stagingDir, manifest),
-      /MISMATCH/,
-      'corrupted staged byte must throw — never repair-and-pass',
-    );
+    await assert.rejects(() => backup.verifyStagedBackup(stagingDir, manifest), /MISMATCH/, 'corrupted staged byte must throw — never repair-and-pass');
     fs.rmSync(stagingDir, { recursive: true, force: true });
   })();
 });
@@ -389,7 +401,8 @@ function startS3Sink({ failPuts = false } = {}) {
       if (req.method === 'POST' && url.searchParams.has('uploads')) {
         return res.writeHead(200).end('<InitiateMultipartUploadResult><UploadId>u1</UploadId></InitiateMultipartUploadResult>');
       }
-      if (req.method === 'POST' && url.searchParams.has('uploadId')) return res.writeHead(200).end('<CompleteMultipartUploadResult></CompleteMultipartUploadResult>');
+      if (req.method === 'POST' && url.searchParams.has('uploadId'))
+        return res.writeHead(200).end('<CompleteMultipartUploadResult></CompleteMultipartUploadResult>');
       if (req.method === 'PUT' && url.searchParams.has('uploadId')) return res.writeHead(200, { etag: '"p"' }).end();
       if (req.method === 'PUT') {
         state.puts.push(key);
@@ -455,7 +468,10 @@ test('88-03: S3-enabled run — local publish FIRST, then uploading stage with p
     assert.equal(progress[0].stage, 'uploading');
     assert.equal(progress[0].partsDone, 1);
     assert.equal(progress[0].partsTotal, 1);
-    assert.ok(events.some(e => e.kind === 'complete' && e.filename === run.filename), 'complete still emitted after upload');
+    assert.ok(
+      events.some(e => e.kind === 'complete' && e.filename === run.filename),
+      'complete still emitted after upload',
+    );
   } finally {
     setBackupDestination('s3', null);
     setBackupRunWriter(null);
@@ -592,9 +608,23 @@ test('92 naming: collision suffix -2 lands BEFORE .tar.gz and the sidecar carrie
 
 test('92 naming: runLabel mirrors the filename structure for the UI payload (Phase 94 renders without deriving)', () => {
   /* UAT 2026-11-27 rename: task rows lead with the task-name slug */
-  const task = backup.runLabel({ instance: 'pjstudio', scope: 'workspace', label: 'Marketing', gfsBucket: 'weekly', createdAt: Date.UTC(2026, 10, 23, 12, 5), taskId: 't1', taskName: 'DB Dump' });
+  const task = backup.runLabel({
+    instance: 'pjstudio',
+    scope: 'workspace',
+    label: 'Marketing',
+    gfsBucket: 'weekly',
+    createdAt: Date.UTC(2026, 10, 23, 12, 5),
+    taskId: 't1',
+    taskName: 'DB Dump',
+  });
   assert.equal(task, 'db-dump-marketing-weekly-2026-11-23-12-05');
-  const label = backup.runLabel({ instance: 'pjstudio', scope: 'workspace', label: 'Marketing', gfsBucket: 'weekly', createdAt: Date.UTC(2026, 10, 23, 12, 5) });
+  const label = backup.runLabel({
+    instance: 'pjstudio',
+    scope: 'workspace',
+    label: 'Marketing',
+    gfsBucket: 'weekly',
+    createdAt: Date.UTC(2026, 10, 23, 12, 5),
+  });
   assert.equal(label, 'pjstudio-ws-marketing-weekly-2026-11-23-12-05');
   const manual = backup.runLabel({ instance: 'pjstudio', scope: 'instance', label: '', gfsBucket: null, createdAt: Date.UTC(2026, 10, 23, 12, 5) });
   assert.equal(manual, 'pjstudio-instance-2026-11-23-12-05', 'manual label carries no GFS segment');

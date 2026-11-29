@@ -134,19 +134,11 @@ test('golden pin: multipart PUT-part matches hand-written canonical request', ()
     partHash,
   ].join('\n');
   const scope = '20130524/us-east-1/s3/aws4_request';
-  const stringToSign = [
-    'AWS4-HMAC-SHA256',
-    DATE,
-    scope,
-    crypto.createHash('sha256').update(canonicalRequest).digest('hex'),
-  ].join('\n');
+  const stringToSign = ['AWS4-HMAC-SHA256', DATE, scope, crypto.createHash('sha256').update(canonicalRequest).digest('hex')].join('\n');
   const hmac2 = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
   const kDate = hmac2('AWS4' + SECRET, '20130524');
   const kSigning = hmac2(hmac2(hmac2(kDate, 'us-east-1'), 's3'), 'aws4_request');
-  const expectedSignature = crypto
-    .createHmac('sha256', kSigning)
-    .update(stringToSign)
-    .digest('hex');
+  const expectedSignature = crypto.createHmac('sha256', kSigning).update(stringToSign).digest('hex');
 
   assert.match(signed.authorization, /Signature=([0-9a-f]{64})$/);
   const actualSignature = /Signature=([0-9a-f]{64})$/.exec(signed.authorization)[1];
@@ -165,12 +157,24 @@ test('s3UriEncode: spaces and # encode per S3 rules, unlike generic encodeURICom
   assert.notEqual(encoded, encodeURIComponent(key));
   // the encoded key produces a DIFFERENT signature than encodeURIComponent output
   const a = sigv4Sign({
-    method: 'PUT', host: 'h', path: `/${encoded}`, payloadHash: EMPTY_HASH,
-    accessKeyId: AKID, secretAccessKey: SECRET, region: 'us-east-1', amzDate: DATE,
+    method: 'PUT',
+    host: 'h',
+    path: `/${encoded}`,
+    payloadHash: EMPTY_HASH,
+    accessKeyId: AKID,
+    secretAccessKey: SECRET,
+    region: 'us-east-1',
+    amzDate: DATE,
   });
   const b = sigv4Sign({
-    method: 'PUT', host: 'h', path: `/${encodeURIComponent(key)}`, payloadHash: EMPTY_HASH,
-    accessKeyId: AKID, secretAccessKey: SECRET, region: 'us-east-1', amzDate: DATE,
+    method: 'PUT',
+    host: 'h',
+    path: `/${encodeURIComponent(key)}`,
+    payloadHash: EMPTY_HASH,
+    accessKeyId: AKID,
+    secretAccessKey: SECRET,
+    region: 'us-east-1',
+    amzDate: DATE,
   });
   assert.notEqual(a.authorization, b.authorization);
 });
@@ -186,7 +190,10 @@ test('s3UriEncode: unicode encodes deterministically to uppercase UTF-8 bytes an
 /* ---- Task 2 behavior: keyed error mapping (D-88-17, A4, V14) ---- */
 
 test('error mapping: RequestTimeTooSkewed is a distinct s3ClockSkew class (SC-3)', () => {
-  const err = s3ErrorFrom(403, '<?xml version="1.0"?><Error><Code>RequestTimeTooSkewed</Code><Message>The difference between the request time and the current time is too large.</Message></Error>');
+  const err = s3ErrorFrom(
+    403,
+    '<?xml version="1.0"?><Error><Code>RequestTimeTooSkewed</Code><Message>The difference between the request time and the current time is too large.</Message></Error>',
+  );
   assert.equal(err.s3ClockSkew, true);
   assert.equal(err.s3Class, 'clockSkew');
   assert.equal(err.s3Status, 403);

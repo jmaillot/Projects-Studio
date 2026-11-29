@@ -39,8 +39,7 @@ const runRow = (srv, id) => withDb(srv.dbPath, db => db.prepare('select * from b
 const taskRow = (srv, id) => withDb(srv.dbPath, db => db.prepare('select * from backup_tasks where id = ?').get(id));
 const rotationAudits = srv =>
   withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'backup_rotation%' order by created_at, id").all());
-const outboxRows = srv =>
-  withDb(srv.dbPath, db => db.prepare("select * from email_outbox where kind = 'backup_alert' order by created_at, id").all());
+const outboxRows = srv => withDb(srv.dbPath, db => db.prepare("select * from email_outbox where kind = 'backup_alert' order by created_at, id").all());
 
 /* A holder + the operator client, granted through the Phase 85 grant route. */
 async function makeBackupOp(server, email) {
@@ -82,16 +81,9 @@ const archivePaths = (srv, filename) => [path.join(backupsDir(srv), filename), `
    sidecar files on disk. */
 function seedRun(srv, taskId, { id, at, filename }) {
   withDb(srv.dbPath, db =>
-    db.prepare("insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, filename) values (?,?,?,?,?,?,?,?)").run(
-      id,
-      taskId,
-      JSON.stringify({ kind: 'instance' }),
-      'scheduled',
-      'succeeded',
-      at,
-      at,
-      filename,
-    ),
+    db
+      .prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, filename) values (?,?,?,?,?,?,?,?)')
+      .run(id, taskId, JSON.stringify({ kind: 'instance' }), 'scheduled', 'succeeded', at, at, filename),
   );
   fs.mkdirSync(backupsDir(srv), { recursive: true });
   for (const p of archivePaths(srv, filename)) fs.writeFileSync(p, `fake-${id}`);
@@ -106,13 +98,9 @@ async function makeTask(srv, op, name) {
 
 const setRetention = (srv, taskId, retention) =>
   withDb(srv.dbPath, db =>
-    db.prepare('update backup_tasks set retention_daily = ?, retention_weekly = ?, retention_monthly = ?, retention_yearly = ? where id = ?').run(
-      retention.daily ?? 7,
-      retention.weekly ?? 4,
-      retention.monthly ?? 12,
-      retention.yearly ?? 5,
-      taskId,
-    ),
+    db
+      .prepare('update backup_tasks set retention_daily = ?, retention_weekly = ?, retention_monthly = ?, retention_yearly = ? where id = ?')
+      .run(retention.daily ?? 7, retention.weekly ?? 4, retention.monthly ?? 12, retention.yearly ?? 5, taskId),
   );
 
 /* Replace DATA_DIR/backups with a regular FILE — fs.mkdirSync(...{recursive})
@@ -249,7 +237,12 @@ test('exactly-one-bucket: first-of-year/month/ISO-week positions pin the delete-
     assert.equal(runRow(server, r1).status, 'deleted');
     assert.equal(runRow(server, 'b-r3').status, 'deleted');
     assert.equal(runRow(server, 'b-r4').status, 'deleted');
-    for (const [id, name] of [['b-r2', '20250103'], ['b-r5', '20250203'], ['b-r6', '20250210'], ['b-r7', '20260105']]) {
+    for (const [id, name] of [
+      ['b-r2', '20250103'],
+      ['b-r5', '20250203'],
+      ['b-r6', '20250210'],
+      ['b-r7', '20260105'],
+    ]) {
       assert.equal(runRow(server, id).status, 'succeeded', `${id} kept`);
       assert.ok(fs.existsSync(archivePaths(server, `backup-task-${taskId}-${name}-100000.tar.gz`)[0]), `${id} file kept`);
     }
@@ -274,15 +267,9 @@ test('manual archives (task_id NULL) never appear in any task deletable set (D-1
     seedRun(server, taskId, { id: 'run-task-new', at: Date.UTC(2026, 10, 5, 2, 30), filename: `backup-task-${taskId}-20261105-023000.tar.gz` });
     // A manual archive: task_id NULL, frozen 86-D-14 naming.
     withDb(server.dbPath, db =>
-      db.prepare("insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)").run(
-        'run-manual-1',
-        null,
-        JSON.stringify({ kind: 'instance' }),
-        'manual',
-        'succeeded',
-        Date.UTC(2025, 0, 2),
-        Date.UTC(2025, 0, 2),
-      ),
+      db
+        .prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)')
+        .run('run-manual-1', null, JSON.stringify({ kind: 'instance' }), 'manual', 'succeeded', Date.UTC(2025, 0, 2), Date.UTC(2025, 0, 2)),
     );
     for (const p of archivePaths(server, 'backup-instance-20250102-000000.tar.gz')) fs.writeFileSync(p, 'fake-manual');
 
@@ -349,9 +336,18 @@ test('failure on transition emails each recipient once; consecutive failure emai
     let rows = outboxRows(server);
     const emails = new Set([ADMIN.email, 'op-alert@test.local']);
     assert.equal(rows.length, emails.size, `one claim per recipient (${rows.length})`);
-    assert.ok(rows.every(r => r.kind === 'backup_alert'), 'kind backup_alert');
-    assert.ok(rows.every(r => r.workspace_id === ''), 'instance-scope sentinel workspace_id');
-    assert.ok(rows.every(r => r.dedup_key.startsWith('backup-alert:')), 'dedup_key prefix');
+    assert.ok(
+      rows.every(r => r.kind === 'backup_alert'),
+      'kind backup_alert',
+    );
+    assert.ok(
+      rows.every(r => r.workspace_id === ''),
+      'instance-scope sentinel workspace_id',
+    );
+    assert.ok(
+      rows.every(r => r.dedup_key.startsWith('backup-alert:')),
+      'dedup_key prefix',
+    );
     assert.ok(rows.some(r => r.recipient === ADMIN.email) && rows.some(r => r.recipient === 'op-alert@test.local'), 'role-resolved recipients (D-17)');
     const ctx = JSON.parse(rows[0].ctx);
     assert.equal(ctx.transition, 'failed');
@@ -380,7 +376,11 @@ test('recovery on failed→ok emails recovery rows only; NULL→ok first success
        attempt logs one `email delivery <id> → <recipient>` line (dead SMTP).
        DB reads after a fire that ran the snapshot fence are not used for
        post-fire assertions (fence visibility quirk — see SUMMARY). */
-    const deliveries = () => server.output().split('\n').filter(l => l.includes('email delivery') && l.includes('→')).length;
+    const deliveries = () =>
+      server
+        .output()
+        .split('\n')
+        .filter(l => l.includes('email delivery') && l.includes('→')).length;
 
     // First-ever outcome is a SUCCESS from NULL state — no transition email.
     const nowMs = Date.now();
@@ -401,11 +401,20 @@ test('recovery on failed→ok emails recovery rows only; NULL→ok first success
     withDb(server.dbPath, db => db.prepare('update backup_tasks set next_run_at = ? where id = ?').run(Date.now() - 60_000, taskId));
     await schedulerPass(server, Date.now());
     await new Promise(r => setTimeout(r, 800));
-    const lines = server.output().split('\n').filter(l => l.includes('email delivery') && l.includes('→'));
+    const lines = server
+      .output()
+      .split('\n')
+      .filter(l => l.includes('email delivery') && l.includes('→'));
     const recoveryLines = lines.slice(afterFirst);
     assert.equal(recoveryLines.length, 2, `recovery claims only, one per recipient (${recoveryLines.length})`);
-    assert.ok(recoveryLines.some(l => l.includes(ADMIN.email)), 'admin recipient (role-resolved, D-17)');
-    assert.ok(recoveryLines.some(l => l.includes('op-recover@test.local')), 'backup_operator recipient');
+    assert.ok(
+      recoveryLines.some(l => l.includes(ADMIN.email)),
+      'admin recipient (role-resolved, D-17)',
+    );
+    assert.ok(
+      recoveryLines.some(l => l.includes('op-recover@test.local')),
+      'backup_operator recipient',
+    );
 
     // Steady success again — no new claims (no transition).
     const afterRecovery = deliveries();
@@ -503,7 +512,10 @@ test('rotation NULL-fallback: pre-backfill succeeded rows (gfs_bucket NULL) rota
 
     // NO historical write: the pass must leave every gfs_bucket NULL.
     const bucketsAfter = withDb(server.dbPath, db => db.prepare('select id, gfs_bucket from backup_runs where task_id = ?').all(taskId));
-    assert.ok(bucketsAfter.every(r => r.gfs_bucket === null), 'rotation never writes gfs_bucket — the sweep is the only historical writer');
+    assert.ok(
+      bucketsAfter.every(r => r.gfs_bucket === null),
+      'rotation never writes gfs_bucket — the sweep is the only historical writer',
+    );
   } finally {
     await server.stop();
   }

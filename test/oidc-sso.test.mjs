@@ -85,8 +85,8 @@ test('the happy path: start → authorize URL → callback → session (SSO-01)'
   idp.tokenConfig = { code: 'auth-code-1', claims: { nonce: q.get('nonce'), email_verified: true } };
 
   /* 3. callback: state matches, code exchanges, id_token verifies. */
-  const callback = await nav(server.base, `/api/auth/oidc/callback?code=auth-code-1&state=${encodeURIComponent(q.get("state"))}`, flowCookie);
-  if (callback.location !== "/") console.log("SERVER OUT:", server.output());
+  const callback = await nav(server.base, `/api/auth/oidc/callback?code=auth-code-1&state=${encodeURIComponent(q.get('state'))}`, flowCookie);
+  if (callback.location !== '/') console.log('SERVER OUT:', server.output());
   assert.equal(callback.status, 302);
   assert.equal(callback.location, '/', 'the callback redirects into the SPA root');
   const sessionCookie = sessionCookieOf(callback.cookies);
@@ -151,8 +151,7 @@ async function runFlow({ srv, claims = {}, alg, kid, signKey, demandVerifier, co
     ...(signKey && { signKey }),
     ...(demandVerifier && { demandVerifier }),
   };
-  const path =
-    callbackPath || `/api/auth/oidc/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(q.get('state'))}`;
+  const path = callbackPath || `/api/auth/oidc/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(q.get('state'))}`;
   const callback = await nav(target.base, path, flowCookie);
   return { start, callback, flowCookie, q };
 }
@@ -234,7 +233,9 @@ for (const [label, guestClaims] of [
 
     /* email_verified: true in every row — the failure is specifically the
        guest/tenant shape, never an unverified-email side effect (G-30-1). */
-    const { callback } = await runFlow({ claims: { ...guestClaims, sub: `sub-guest-${guestClaims.idp ?? guestClaims.acct ?? guestClaims.tid}`, email: victimEmail, email_verified: true } });
+    const { callback } = await runFlow({
+      claims: { ...guestClaims, sub: `sub-guest-${guestClaims.idp ?? guestClaims.acct ?? guestClaims.tid}`, email: victimEmail, email_verified: true },
+    });
     assert.equal(callback.status, 302);
     assert.equal(callback.location, '/login?sso=error', 'the guest token fails closed to the generic error marker');
     assert.equal(sessionCookieOf(callback.cookies), null, 'the existing account is never signed into');
@@ -242,7 +243,11 @@ for (const [label, guestClaims] of [
     withDb(server.dbPath, db => {
       const victim = db.prepare('select id from users where email = ?').get(victimEmail);
       assert.equal(db.prepare('select count(*) as n from sessions where user_id = ?').get(victim.id).n, 0, 'no session row for the existing account');
-      assert.equal(db.prepare('select count(*) as n from oidc_identities where user_id = ?').get(victim.id).n, 0, 'no identity row ever links the guest to the existing account');
+      assert.equal(
+        db.prepare('select count(*) as n from oidc_identities where user_id = ?').get(victim.id).n,
+        0,
+        'no identity row ever links the guest to the existing account',
+      );
     });
   });
 }
@@ -373,7 +378,11 @@ test('SSO-08 matrix: state mismatched → no session', async () => {
 test('SSO-08 matrix: state replayed (same callback URL twice) → no second session', async () => {
   const srv = await freshMatrixServer();
   const before = sessionsTotal(srv);
-  const { callback: first, q, flowCookie } = await runFlow({ srv, code: 'mx-code-replay', claims: { sub: 'sub-mx-replay', email: 'replay.user@example.com', email_verified: true } });
+  const {
+    callback: first,
+    q,
+    flowCookie,
+  } = await runFlow({ srv, code: 'mx-code-replay', claims: { sub: 'sub-mx-replay', email: 'replay.user@example.com', email_verified: true } });
   assert.equal(first.location, '/', 'the first callback legitimately signs in');
   const afterFirst = sessionsTotal(srv);
   assert.equal(afterFirst, before + 1, 'exactly one session from the first callback');
@@ -428,7 +437,14 @@ after(async () => {
 
 test('SSO-05: a TOTP-enrolled account authenticating via SSO gets the challenge, NEVER a session', async () => {
   tfaServer = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer, MASTER_KEY: 'projects-oidc-tfa-suite' },
+    env: {
+      OIDC_ENABLED: 'true',
+      OIDC_TENANT_ID: 't-1',
+      OIDC_CLIENT_ID: 'cid',
+      OIDC_CLIENT_SECRET: 'sec',
+      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      MASTER_KEY: 'projects-oidc-tfa-suite',
+    },
   });
   const EMAIL = '2fa.sso@example.com';
   const secret = await enrollTfa(tfaServer, EMAIL, 'correct-horse-9');
@@ -446,7 +462,11 @@ test('SSO-05: a TOTP-enrolled account authenticating via SSO gets the challenge,
   assert.equal(sessionCookieOf(callback.cookies), null, 'NO session cookie — SSO never bypasses 2FA');
 
   withDb(tfaServer.dbPath, db => {
-    assert.equal(db.prepare('select count(*) as n from sessions where user_id = ?').get(id).n, sessionsBeforeSso, 'zero NEW sessions rows before TOTP verification');
+    assert.equal(
+      db.prepare('select count(*) as n from sessions where user_id = ?').get(id).n,
+      sessionsBeforeSso,
+      'zero NEW sessions rows before TOTP verification',
+    );
     const rows = db.prepare('select * from login_challenges where user_id = ?').all(id);
     assert.equal(rows.length, 1, 'exactly one login_challenges row for the user');
     const ttl = rows[0].expires_at - Date.now();
@@ -462,7 +482,10 @@ test('SSO-05: a TOTP-enrolled account authenticating via SSO gets the challenge,
   assert.equal(verify.status, 200, 'a valid TOTP code completes the SSO-initiated pending-2FA login');
   const verifyCookies = verify.headers.getSetCookie?.() || [];
   assert.ok(sessionCookieOf(verifyCookies), 'the session cookie was minted by the UNCHANGED route');
-  assert.ok(verifyCookies.some(c => c.startsWith('projects_tfa_challenge=') && c.includes('Max-Age=0')), 'the challenge cookie was cleared');
+  assert.ok(
+    verifyCookies.some(c => c.startsWith('projects_tfa_challenge=') && c.includes('Max-Age=0')),
+    'the challenge cookie was cleared',
+  );
   withDb(tfaServer.dbPath, db => {
     assert.equal(db.prepare('select count(*) as n from sessions where user_id = ?').get(id).n, sessionsBeforeSso + 1, 'exactly one NEW session after TOTP');
     assert.equal(db.prepare('select count(*) as n from login_challenges where user_id = ?').get(id).n, 0, 'the challenge row was consumed');
@@ -470,8 +493,9 @@ test('SSO-05: a TOTP-enrolled account authenticating via SSO gets the challenge,
 
   /* SSO sessions are ordinary sessions rows: the existing revocation path
      teardown applies identically (SSO-05). */
-  const tokenHash = withDb(tfaServer.dbPath, db =>
-    db.prepare('select token_hash from sessions where user_id = ? order by created_at desc limit 1').get(id).token_hash,
+  const tokenHash = withDb(
+    tfaServer.dbPath,
+    db => db.prepare('select token_hash from sessions where user_id = ? order by created_at desc limit 1').get(id).token_hash,
   );
   const revoke = await fetch(`${tfaServer.base}/api/auth/sessions/${tokenHash.slice(0, 12)}`, {
     method: 'DELETE',
@@ -492,7 +516,11 @@ test('SSO-05: a TOTP-enrolled account authenticating via SSO gets the challenge,
   withDb(tfaServer.dbPath, db => {
     const user = db.prepare('select id from users where email = ?').get(EMAIL);
     assert.equal(db.prepare('select count(*) as n from login_challenges where user_id = ?').get(user.id).n, 0, 'no second challenge row');
-    assert.equal(db.prepare('select count(*) as n from sessions where user_id = ?').get(user.id).n, sessionsBeforeSso, 'no second session (the revoked SSO session was not resurrected)');
+    assert.equal(
+      db.prepare('select count(*) as n from sessions where user_id = ?').get(user.id).n,
+      sessionsBeforeSso,
+      'no second session (the revoked SSO session was not resurrected)',
+    );
   });
 });
 
@@ -560,7 +588,11 @@ test('SSO-07/D-06: a first-login SSO user with exactly one pending invite gets i
   });
   withDb(inviteServer.dbPath, db => seedInvite(db, 'invite.one@example.com', 'viewer', { teams: '["t-1"]', scope: '{"projects":["p-1"]}' }));
 
-  const { callback } = await runFlow({ srv: inviteServer, code: 'inv-code-1', claims: { sub: 'sub-inv-one', email: 'INVITE.ONE@example.com', email_verified: true } });
+  const { callback } = await runFlow({
+    srv: inviteServer,
+    code: 'inv-code-1',
+    claims: { sub: 'sub-inv-one', email: 'INVITE.ONE@example.com', email_verified: true },
+  });
   assert.equal(callback.status, 302);
   assert.equal(callback.location, '/', 'the auto-accepted user lands in the app');
   assert.ok(sessionCookieOf(callback.cookies), 'a session was minted');
@@ -588,30 +620,50 @@ test('SSO-07: a first-login SSO user with MULTIPLE pending invites is surfaced, 
     seedInvite(db, 'invite.multi@example.com', 'member');
     seedInvite(db, 'invite.multi@example.com', 'viewer');
   });
-  const { callback } = await runFlow({ srv: inviteServer, code: 'inv-code-2', claims: { sub: 'sub-inv-multi', email: 'invite.multi@example.com', email_verified: true } });
+  const { callback } = await runFlow({
+    srv: inviteServer,
+    code: 'inv-code-2',
+    claims: { sub: 'sub-inv-multi', email: 'invite.multi@example.com', email_verified: true },
+  });
   assert.equal(callback.status, 302);
   assert.equal(callback.location, '/#invitations', 'the callback redirects to the invitations landing');
   withDb(inviteServer.dbPath, db => {
     const user = db.prepare('select id from users where email = ?').get('invite.multi@example.com');
     assert.equal(db.prepare('select count(*) as n from memberships where user_id = ?').get(user.id).n, 0, 'no silent mass-accept: no membership row');
-    assert.equal(db.prepare('select count(*) as n from invites where email = ? and used_at is null').get('invite.multi@example.com').n, 2, 'BOTH invites remain pending — never stranded');
+    assert.equal(
+      db.prepare('select count(*) as n from invites where email = ? and used_at is null').get('invite.multi@example.com').n,
+      2,
+      'BOTH invites remain pending — never stranded',
+    );
   });
 });
 
 test('SSO-07: expired invites are ignored — not accepted, not blocking', async () => {
   withDb(inviteServer.dbPath, db => seedInvite(db, 'invite.expired@example.com', 'admin', { expired: true }));
-  const { callback } = await runFlow({ srv: inviteServer, code: 'inv-code-3', claims: { sub: 'sub-inv-exp', email: 'invite.expired@example.com', email_verified: true } });
+  const { callback } = await runFlow({
+    srv: inviteServer,
+    code: 'inv-code-3',
+    claims: { sub: 'sub-inv-exp', email: 'invite.expired@example.com', email_verified: true },
+  });
   assert.equal(callback.status, 302);
   assert.equal(callback.location, '/', 'the expired invite neither blocks nor elevates');
   withDb(inviteServer.dbPath, db => {
     const user = db.prepare('select id from users where email = ?').get('invite.expired@example.com');
     assert.equal(db.prepare('select count(*) as n from memberships where user_id = ?').get(user.id).n, 0, 'no membership from an expired invite');
-    assert.equal(db.prepare('select used_at from invites where email = ?').get('invite.expired@example.com').used_at, null, 'the expired invite stays untouched');
+    assert.equal(
+      db.prepare('select used_at from invites where email = ?').get('invite.expired@example.com').used_at,
+      null,
+      'the expired invite stays untouched',
+    );
   });
 });
 
 test('SSO-07: a repeat SSO login after acceptance creates no duplicate membership', async () => {
-  const { callback } = await runFlow({ srv: inviteServer, code: 'inv-code-4', claims: { sub: 'sub-inv-one', email: 'invite.one@example.com', email_verified: true } });
+  const { callback } = await runFlow({
+    srv: inviteServer,
+    code: 'inv-code-4',
+    claims: { sub: 'sub-inv-one', email: 'invite.one@example.com', email_verified: true },
+  });
   assert.equal(callback.status, 302);
   assert.equal(callback.location, '/', 'the repeat login signs in normally');
   withDb(inviteServer.dbPath, db => {
@@ -630,16 +682,20 @@ test('SSO-07/HARD-03: an invite whose workspace was deleted is consumed with no 
   const seed = new DatabaseSync(inviteServer.dbPath, { enableForeignKeyConstraints: false });
   try {
     const owner = seed.prepare('select id from users where email = ?').get('owner@test.local');
-    seed.prepare(
-      'insert into invites (token_hash, email, role, teams, scope, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)',
-    ).run(sha256hex(token), 'invite.gone@example.com', 'member', null, null, 'ws-deleted-hardening', owner.id, Date.now(), Date.now() + 86400000);
+    seed
+      .prepare('insert into invites (token_hash, email, role, teams, scope, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)')
+      .run(sha256hex(token), 'invite.gone@example.com', 'member', null, null, 'ws-deleted-hardening', owner.id, Date.now(), Date.now() + 86400000);
     /* A second pending invite for a DIFFERENT address proves the twin skipped
        the address-wide clearing write (which the happy path always fires). */
     seedInvite(seed, 'invite.untouched@example.com', 'member');
   } finally {
     seed.close();
   }
-  const { callback } = await runFlow({ srv: inviteServer, code: 'inv-code-gone', claims: { sub: 'sub-inv-gone', email: 'invite.gone@example.com', email_verified: true } });
+  const { callback } = await runFlow({
+    srv: inviteServer,
+    code: 'inv-code-gone',
+    claims: { sub: 'sub-inv-gone', email: 'invite.gone@example.com', email_verified: true },
+  });
   assert.equal(callback.status, 302);
   assert.equal(callback.location, '/login?sso=error', 'the dead-workspace reconcile lands on the ONE generic ssoError surface (D-04)');
   withDb(inviteServer.dbPath, db => {
@@ -701,7 +757,14 @@ for (const [label, env] of GATING_ROWS) {
 
 test('SSO-06 config row: oidcSsoOnly tracks the env when SSO is enabled', async () => {
   const sso = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer, OIDC_SSO_ONLY: 'true' },
+    env: {
+      OIDC_ENABLED: 'true',
+      OIDC_TENANT_ID: 't-1',
+      OIDC_CLIENT_ID: 'cid',
+      OIDC_CLIENT_SECRET: 'sec',
+      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_SSO_ONLY: 'true',
+    },
   });
   try {
     const config = await fetch(`${sso.base}/api/config`).then(r => r.json());
@@ -714,7 +777,14 @@ test('SSO-06 config row: oidcSsoOnly tracks the env when SSO is enabled', async 
 
 test('SSO-06/D-07: /api/auth/login under SSO-only answers a bare 404 notFound — never 403-with-message', async () => {
   const sso = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer, OIDC_SSO_ONLY: 'true' },
+    env: {
+      OIDC_ENABLED: 'true',
+      OIDC_TENANT_ID: 't-1',
+      OIDC_CLIENT_ID: 'cid',
+      OIDC_CLIENT_SECRET: 'sec',
+      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_SSO_ONLY: 'true',
+    },
   });
   try {
     const res = await fetch(`${sso.base}/api/auth/login`, {
@@ -741,7 +811,14 @@ test('SSO-06/D-07: /api/auth/login under SSO-only answers a bare 404 notFound �
 
 test('SSO-06/Pitfall-6 coherence: tfa/login, logout and me stay functional under SSO-only', async () => {
   const sso = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer, OIDC_SSO_ONLY: 'true' },
+    env: {
+      OIDC_ENABLED: 'true',
+      OIDC_TENANT_ID: 't-1',
+      OIDC_CLIENT_ID: 'cid',
+      OIDC_CLIENT_SECRET: 'sec',
+      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_SSO_ONLY: 'true',
+    },
   });
   try {
     // tfa/login: NO challenge cookie → 401 challengeExpired — the route RAN (not 404).
@@ -767,7 +844,14 @@ test('SSO-06/Pitfall-6 coherence: tfa/login, logout and me stay functional under
 
 test('SSO-06: signup remains governed by the existing ALLOW_SIGNUP flag (no new behavior)', async () => {
   const sso = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer, OIDC_SSO_ONLY: 'true' },
+    env: {
+      OIDC_ENABLED: 'true',
+      OIDC_TENANT_ID: 't-1',
+      OIDC_CLIENT_ID: 'cid',
+      OIDC_CLIENT_SECRET: 'sec',
+      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_SSO_ONLY: 'true',
+    },
   });
   try {
     const s = await signup(sso.base, { name: 'Still Open', email: 'signup.ssoonly@example.com', password: 'password-1234' });
@@ -812,7 +896,10 @@ test('SSO-06/D-08: SSO-only is REVERSIBLE — clearing the flag reopens password
       body: JSON.stringify({ email: 'revive.me@example.com', password: 'correct-horse-9' }),
     });
     assert.equal(res.status, 200, 'removing OIDC_SSO_ONLY restores password sign-in for the same account');
-    assert.ok(res.headers.getSetCookie?.().some(c => c.startsWith('projects_session=')), 'a session was minted');
+    assert.ok(
+      res.headers.getSetCookie?.().some(c => c.startsWith('projects_session=')),
+      'a session was minted',
+    );
   } finally {
     await second.stop();
     fs.rmSync(dir, { recursive: true, force: true });

@@ -49,7 +49,8 @@ function parseRules(band) {
     } else if (c === '}') {
       depth--;
       if (depth === 0) {
-        const selector = band.slice(prevEnd, open)
+        const selector = band
+          .slice(prevEnd, open)
           .replace(/\/\*[\s\S]*?\*\//g, '')
           .trim();
         rules.push({ selector, body: band.slice(open + 1, i) });
@@ -64,22 +65,16 @@ test('POL-03: ≤900px band scopes flex-shrink:0 to .page.flush .toolbar', () =>
   const css = fs.readFileSync(CSS_PATH, 'utf8');
   const rules = parseRules(extract900pxBand(css));
 
-  const scoped = rules.find((r) => r.selector === '.page.flush .toolbar');
+  const scoped = rules.find(r => r.selector === '.page.flush .toolbar');
   assert.ok(scoped, 'a .page.flush .toolbar rule must exist in the ≤900px band');
-  assert.match(
-    scoped.body.replace(/\s+/g, ' '),
-    /flex-shrink:\s*0/,
-    '.page.flush .toolbar must keep flex-shrink: 0 (Phase 64 D-07 squeeze fix)'
-  );
+  assert.match(scoped.body.replace(/\s+/g, ' '), /flex-shrink:\s*0/, '.page.flush .toolbar must keep flex-shrink: 0 (Phase 64 D-07 squeeze fix)');
 });
 
 test('POL-03: no bare .toolbar flex-shrink rule remains in the ≤900px band', () => {
   const css = fs.readFileSync(CSS_PATH, 'utf8');
   const rules = parseRules(extract900pxBand(css));
 
-  const bare = rules.find(
-    (r) => r.selector === '.toolbar' && /flex-shrink/.test(r.body)
-  );
+  const bare = rules.find(r => r.selector === '.toolbar' && /flex-shrink/.test(r.body));
   assert.ok(!bare, 'D-09: bare .toolbar must not get flex-shrink in the band');
 });
 

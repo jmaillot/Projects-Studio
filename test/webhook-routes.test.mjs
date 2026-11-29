@@ -20,10 +20,20 @@ let member;
 const hooksUrl = `/api/workspaces/${'wh-routes'}/projects/p1/webhooks`;
 const dbRow = id => withDb(server.dbPath, db => db.prepare('select * from webhook_hooks where id = ?').get(id));
 const insertHook = (h = {}) => {
-  const hook = { id: h.id || `wh-${Math.random().toString(36).slice(2, 8)}`, url: h.url || 'https://hook.test/flows/abc', format: h.format || 'teams-adaptive', events: h.events || '["task.created"]', status: h.status || 'active' };
+  const hook = {
+    id: h.id || `wh-${Math.random().toString(36).slice(2, 8)}`,
+    url: h.url || 'https://hook.test/flows/abc',
+    format: h.format || 'teams-adaptive',
+    events: h.events || '["task.created"]',
+    status: h.status || 'active',
+  };
   withDb(server.dbPath, db =>
-    db.prepare('insert into webhook_hooks (id, workspace_id, project_id, url, secret, format, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)')
-      .run(hook.id, ws.id, 'p1', hook.url, SECRET, hook.format, hook.events, hook.status, 'u-owner', NOW));
+    db
+      .prepare(
+        'insert into webhook_hooks (id, workspace_id, project_id, url, secret, format, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(hook.id, ws.id, 'p1', hook.url, SECRET, hook.format, hook.events, hook.status, 'u-owner', NOW),
+  );
   return hook;
 };
 
@@ -119,8 +129,12 @@ test('GET list: no secret field anywhere; health computed from deliveries (D-06)
   insertHook({ id: 'wh-health' });
   /* a dead delivery inside the 7-day window → 'failing' */
   withDb(server.dbPath, db =>
-    db.prepare('insert into webhook_deliveries (id, workspace_id, hook_id, event, dedup_key, attempt, status, next_attempt_at, created_at) values (?,?,?,?,?,?,?,?,?)')
-      .run('d-health', ws.id, 'wh-health', 'task.created', 'wh-health:task.created:t-dead', 5, 'dead', null, NOW));
+    db
+      .prepare(
+        'insert into webhook_deliveries (id, workspace_id, hook_id, event, dedup_key, attempt, status, next_attempt_at, created_at) values (?,?,?,?,?,?,?,?,?)',
+      )
+      .run('d-health', ws.id, 'wh-health', 'task.created', 'wh-health:task.created:t-dead', 5, 'dead', null, NOW),
+  );
   const r = await owner.get(hooksUrl);
   assert.equal(r.status, 200);
   for (const h of r.data.hooks) {
@@ -152,8 +166,12 @@ test('PATCH updates filter/format/status (last-write-wins); DELETE removes the h
   assert.equal(row.project_id, 'p1');
   /* a delivery row predates the delete — the audit trail must survive */
   withDb(server.dbPath, db =>
-    db.prepare('insert into webhook_deliveries (id, workspace_id, hook_id, event, dedup_key, attempt, status, next_attempt_at, created_at) values (?,?,?,?,?,?,?,?,?)')
-      .run('d-edit', ws.id, 'wh-edit', 'task.created', 'wh-edit:task.created:t1', 1, 'delivered', null, NOW));
+    db
+      .prepare(
+        'insert into webhook_deliveries (id, workspace_id, hook_id, event, dedup_key, attempt, status, next_attempt_at, created_at) values (?,?,?,?,?,?,?,?,?)',
+      )
+      .run('d-edit', ws.id, 'wh-edit', 'task.created', 'wh-edit:task.created:t1', 1, 'delivered', null, NOW),
+  );
   const del = await owner.del(base);
   assert.equal(del.status, 200, `delete ${del.status}`);
   assert.equal(dbRow(hook.id), undefined, 'the hook row is gone');
@@ -166,11 +184,7 @@ test('PATCH updates filter/format/status (last-write-wins); DELETE removes the h
 test('PATCH validation: bad format/event/status → 400; 404 on an unknown hook id', async () => {
   const hook = insertHook({ id: 'wh-patch-valid' });
   const base = `/api/workspaces/${ws.slug}/projects/p1/webhooks/${hook.id}`;
-  for (const body of [
-    { format: 'carrier-pigeon' },
-    { events: ['nope.event'] },
-    { status: 'paused' },
-  ]) {
+  for (const body of [{ format: 'carrier-pigeon' }, { events: ['nope.event'] }, { status: 'paused' }]) {
     const r = await owner.patch(base, body);
     assert.equal(r.status, 400, `${JSON.stringify(body)} → ${r.status}`);
   }
@@ -240,11 +254,23 @@ test('two rapid test calls → TWO delivery rows (nonce dedup exemption); a REAL
   const rows = withDb(server.dbPath, db => db.prepare("select * from webhook_deliveries where hook_id = 'wh-test-nonce'").all());
   assert.equal(rows.length, 2, 'each button press sends — no dedup merge on test deliveries');
   /* the real-event control: the same subject claimed twice is ONE row */
-  const t1 = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: { 'sendtest2.logic.azure.com': ['93.184.216.34'] }, enqueue: [{ hookId: 'wh-test-nonce', event: 'task.created', subjectId: 't1', workspaceId: ws.id }] });
-  const t2 = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: { 'sendtest2.logic.azure.com': ['93.184.216.34'] }, enqueue: [{ hookId: 'wh-test-nonce', event: 'task.created', subjectId: 't1', workspaceId: ws.id }] });
+  const t1 = await trigger({
+    now: NOW,
+    fetch: { statusCode: 200 },
+    lookup: { 'sendtest2.logic.azure.com': ['93.184.216.34'] },
+    enqueue: [{ hookId: 'wh-test-nonce', event: 'task.created', subjectId: 't1', workspaceId: ws.id }],
+  });
+  const t2 = await trigger({
+    now: NOW,
+    fetch: { statusCode: 200 },
+    lookup: { 'sendtest2.logic.azure.com': ['93.184.216.34'] },
+    enqueue: [{ hookId: 'wh-test-nonce', event: 'task.created', subjectId: 't1', workspaceId: ws.id }],
+  });
   assert.equal(t1.data.claimed, 1);
   assert.equal(t2.data.claimed, 0, 'the real exactly-once dedup still holds');
-  const real = withDb(server.dbPath, db => db.prepare("select count(*) as n from webhook_deliveries where hook_id = 'wh-test-nonce' and dedup_key = 'wh-test-nonce:task.created:t1'").get());
+  const real = withDb(server.dbPath, db =>
+    db.prepare("select count(*) as n from webhook_deliveries where hook_id = 'wh-test-nonce' and dedup_key = 'wh-test-nonce:task.created:t1'").get(),
+  );
   assert.equal(real.n, 1);
 });
 

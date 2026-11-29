@@ -70,12 +70,10 @@ describe('public/sw.js byte-identity contract (D-01)', () => {
   const sw = source('public/sw.js');
 
   test('sha256 of sw.js equals the Phase 48/59 contract pin — zero byte drift', () => {
-    const actual = createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'public/sw.js'))).digest('hex');
-    assert.equal(
-      actual,
-      SW_HASH_PIN,
-      'public/sw.js drifted from the Phase 48/59 contract — STOP and justify; do NOT update the pin to make this pass',
-    );
+    const actual = createHash('sha256')
+      .update(fs.readFileSync(path.join(ROOT, 'public/sw.js')))
+      .digest('hex');
+    assert.equal(actual, SW_HASH_PIN, 'public/sw.js drifted from the Phase 48/59 contract — STOP and justify; do NOT update the pin to make this pass');
   });
 
   test('the notificationclick handler registration line is present verbatim', () => {
@@ -86,10 +84,7 @@ describe('public/sw.js byte-identity contract (D-01)', () => {
   });
 
   test('the push handler registration line is present verbatim', () => {
-    assert.ok(
-      sw.includes("self.addEventListener('push', (e) => {"),
-      "sw.js must contain self.addEventListener('push', (e) => { verbatim",
-    );
+    assert.ok(sw.includes("self.addEventListener('push', (e) => {"), "sw.js must contain self.addEventListener('push', (e) => { verbatim");
   });
 });
 
@@ -128,11 +123,7 @@ describe('registration call-site contract (D-04)', () => {
     const files = [...jsFiles('src'), ...jsFiles('public')];
     const combined = files.map(source).join('\n');
     const calls = combined.match(/navigator\.serviceWorker\.register/g) || [];
-    assert.equal(
-      calls.length,
-      1,
-      `expected exactly one navigator.serviceWorker.register call site across ${files.length} files, found ${calls.length}`,
-    );
+    assert.equal(calls.length, 1, `expected exactly one navigator.serviceWorker.register call site across ${files.length} files, found ${calls.length}`);
   });
 
   test('the register call is the /sw.js literal with default (root) scope — inside src/core/push.js', () => {
@@ -146,10 +137,7 @@ describe('registration call-site contract (D-04)', () => {
   test('the api.enabled gate is intact inside the registerSw registration path', () => {
     const push = source('src/core/push.js');
     const GATE_LINE = "if (!('serviceWorker' in navigator) || !api.enabled) return;";
-    assert.ok(
-      push.includes(GATE_LINE),
-      'registerSw must gate registration on the api.enabled check — the push-gated registration contract',
-    );
+    assert.ok(push.includes(GATE_LINE), 'registerSw must gate registration on the api.enabled check — the push-gated registration contract');
     /* the gate lives on the registerSw export, before the register call.
        74-IN-01 (D-77-15): the anchor is the FULL quoted gate line already
        asserted verbatim above — never a first-substring indexOf (which
@@ -167,12 +155,12 @@ describe('registration call-site contract (D-04)', () => {
 
   test('74-IN-02: the ROOT derivation survives without import.meta.dirname (fileURLToPath fallback)', () => {
     const self = source('test/sw-contract.test.mjs');
-    assert.ok(
-      self.includes("path.dirname(fileURLToPath(import.meta.url))"),
-      'the ROOT derivation uses the defensive fileURLToPath fallback (D-77-16)',
-    );
+    assert.ok(self.includes('path.dirname(fileURLToPath(import.meta.url))'), 'the ROOT derivation uses the defensive fileURLToPath fallback (D-77-16)');
     assert.ok(self.includes("import { fileURLToPath } from 'node:url';"), 'fileURLToPath is imported from node:url');
-    assert.ok(!/\bpath\w*\.\w+\(import\.meta\.dirname/.test(self) && !/= import\.meta\.dirname/.test(self), 'no bare import.meta.dirname usage remains in this file (74-IN-02)');
+    assert.ok(
+      !/\bpath\w*\.\w+\(import\.meta\.dirname/.test(self) && !/= import\.meta\.dirname/.test(self),
+      'no bare import.meta.dirname usage remains in this file (74-IN-02)',
+    );
     /* smoke recompute: the fallback yields the same ROOT the old derivation did */
     const recomputed = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
     assert.equal(path.join(recomputed, 'public', 'sw.js'), path.join(ROOT, 'public', 'sw.js'), 'the fallback ROOT equals the module ROOT');
@@ -181,14 +169,7 @@ describe('registration call-site contract (D-04)', () => {
 
   test('both boot paths intact: the load listener and the enterApp 59-UAT re-fire', () => {
     const main = source('src/main.js');
-    assert.ok(
-      main.includes("addEventListener('load', registerSw);"),
-      "src/main.js must boot the SW via addEventListener('load', registerSw)",
-    );
-    assert.ok(
-      main.includes('registerSw(); // 59-UAT fix'),
-      'src/main.js enterApp must re-fire registerSw() with the 59-UAT fix marker (SPA login path)',
-    );
+    assert.ok(main.includes("addEventListener('load', registerSw);"), "src/main.js must boot the SW via addEventListener('load', registerSw)");
+    assert.ok(main.includes('registerSw(); // 59-UAT fix'), 'src/main.js enterApp must re-fire registerSw() with the 59-UAT fix marker (SPA login path)');
   });
 });
-

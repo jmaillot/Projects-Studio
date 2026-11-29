@@ -129,25 +129,79 @@ async function resetWorld() {
 
   /* The overwrite target — identity holder (id/slug/created_at must survive). */
   const target = wsRow('ws-target', 'target-fixture', 'Target WS', targetDoc());
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    [target.id, target.slug, target.name, target.color, target.doc, target.revision, target.createdAt, target.updatedAt, 0],
-  );
-  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ['ws-target', OP.id, 'owner', `m_${OP.id.slice(0, 8)}`, 'manual']);
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    target.id,
+    target.slug,
+    target.name,
+    target.color,
+    target.doc,
+    target.revision,
+    target.createdAt,
+    target.updatedAt,
+    0,
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+    'ws-target',
+    OP.id,
+    'owner',
+    `m_${OP.id.slice(0, 8)}`,
+    'manual',
+  ]);
 
   /* The archive source workspace + roster rows (live / dead mix). */
   const src = wsRow('ws-src', 'src-fixture', 'Source WS', sourceDoc());
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    [src.id, src.slug, src.name, src.color, src.doc, src.revision, src.createdAt, src.updatedAt, 0],
-  );
-  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ['ws-src', OP.id, 'owner', `m_${OP.id.slice(0, 8)}`, 'manual']);
-  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ['ws-src', LIVE.id, 'member', 'm_live-mem', 'manual']);
-  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ['ws-src', DEAD, 'member', 'm_dead-mem', 'manual']);
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    src.id,
+    src.slug,
+    src.name,
+    src.color,
+    src.doc,
+    src.revision,
+    src.createdAt,
+    src.updatedAt,
+    0,
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+    'ws-src',
+    OP.id,
+    'owner',
+    `m_${OP.id.slice(0, 8)}`,
+    'manual',
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+    'ws-src',
+    LIVE.id,
+    'member',
+    'm_live-mem',
+    'manual',
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+    'ws-src',
+    DEAD,
+    'member',
+    'm_dead-mem',
+    'manual',
+  ]);
   await db.run('insert into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)', ['ws-src', 'team1', 'm_live-mem', LIVE.id]);
   await db.run('insert into team_members (workspace_id, team_id, member_id, user_id) values (?,?,?,?)', ['ws-src', 'team1', 'm_dead-mem', DEAD]);
-  await db.run('insert into invites (token_hash, email, role, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?)', ['hash-live', 'newbie@test.local', 'member', 'ws-src', OP.id, T, T + 60000]);
-  await db.run('insert into invites (token_hash, email, role, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?)', ['hash-dead', 'ghost@test.local', 'member', 'ws-src', DEAD, T, T + 60000]);
+  await db.run('insert into invites (token_hash, email, role, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?)', [
+    'hash-live',
+    'newbie@test.local',
+    'member',
+    'ws-src',
+    OP.id,
+    T,
+    T + 60000,
+  ]);
+  await db.run('insert into invites (token_hash, email, role, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?)', [
+    'hash-dead',
+    'ghost@test.local',
+    'member',
+    'ws-src',
+    DEAD,
+    T,
+    T + 60000,
+  ]);
   await db.run('pragma foreign_keys = on');
 
   /* Blobs: the target's (pre-restore state) and the source's (archive content). */
@@ -183,7 +237,10 @@ function overwriteUnit(overrides = {}) {
 }
 
 const targetRow = async () => db.get('select * from workspaces where id = ?', ['ws-target']);
-const membershipsOf = async () => (await db.all('select user_id, role, member_id, provenance from memberships where workspace_id = ?', ['ws-target'])).sort((a, b) => a.user_id.localeCompare(b.user_id));
+const membershipsOf = async () =>
+  (await db.all('select user_id, role, member_id, provenance from memberships where workspace_id = ?', ['ws-target'])).sort((a, b) =>
+    a.user_id.localeCompare(b.user_id),
+  );
 
 test('89-05 snapshot-first ordering (P7/D-89-5): an injection right after the snapshot leaves the snapshot archive + audit row in place and ZERO mutations behind', async () => {
   await resetWorld();
@@ -191,7 +248,11 @@ test('89-05 snapshot-first ordering (P7/D-89-5): an injection right after the sn
   const beforeRevision = (await targetRow()).revision;
 
   const result = await overwriteUnit({
-    _hooks: { afterSnapshot: async () => { throw new Error('injected:afterSnapshot'); } },
+    _hooks: {
+      afterSnapshot: async () => {
+        throw new Error('injected:afterSnapshot');
+      },
+    },
   });
   assert.equal(result.ok, false, 'the injected failure fails the unit');
   assert.match(result.error, /injected:afterSnapshot/);
@@ -237,8 +298,16 @@ test('89-05 overwrite replaces the data exactly with identity preserved (D-89-6/
 
   /* Data = the archive's data (replacement, never a merge). */
   const doc = JSON.parse(after.doc);
-  assert.deepEqual(doc.data.projects.map(p => p.id), ['p1'], 'archive project present');
-  assert.deepEqual(doc.data.tasks.map(t => t.id), ['t1'], 'archive task present, old task gone');
+  assert.deepEqual(
+    doc.data.projects.map(p => p.id),
+    ['p1'],
+    'archive project present',
+  );
+  assert.deepEqual(
+    doc.data.tasks.map(t => t.id),
+    ['t1'],
+    'archive task present, old task gone',
+  );
   assert.equal(fs.existsSync(path.join(FILES_DIR, 'f-old')), false, 'removed old blob unlinked post-commit (doc-PUT idiom)');
   assert.equal(fs.readFileSync(path.join(FILES_DIR, 'f1'), 'utf8'), 'source new blob\n', 'swapped blob content matches the archive');
   assert.equal(fs.readFileSync(path.join(LOGOS_DIR, 'lg1'), 'utf8'), 'source new logo');
@@ -299,7 +368,11 @@ test('89-05 repair net (D-89-3): a mid-tx failure rolls the DB back AND restores
   const oldBlob = fs.readFileSync(path.join(FILES_DIR, 'f-old'), 'utf8');
 
   const result = await overwriteUnit({
-    _hooks: { midTx: async () => { throw new Error('injected:midTx'); } },
+    _hooks: {
+      midTx: async () => {
+        throw new Error('injected:midTx');
+      },
+    },
   });
   assert.equal(result.ok, false, 'the injected mid-tx failure fails the unit');
 
@@ -307,7 +380,11 @@ test('89-05 repair net (D-89-3): a mid-tx failure rolls the DB back AND restores
   const after = await targetRow();
   assert.equal(after.doc, before.doc, 'the doc rolled back to the pre-restore content');
   assert.equal(after.revision, before.revision, 'revision rolled back');
-  assert.deepEqual((await membershipsOf()).map(r => r.user_id), [OP.id], 'the target roster rolled back');
+  assert.deepEqual(
+    (await membershipsOf()).map(r => r.user_id),
+    [OP.id],
+    'the target roster rolled back',
+  );
 
   /* File layer: repaired FROM THE SNAPSHOT — the swapped-in blob is gone,
      the pre-restore blob content is back. */
@@ -328,11 +405,9 @@ test('89-05 entry-gate refusal fails keyed BEFORE any DB write or blob mutation 
   const crypto = await import('node:crypto');
   fs.mkdirSync(BACKUPS_DIR, { recursive: true });
   const crafted = path.join(BACKUPS_DIR, 'crafted-overwrite.tar.gz');
-  execFileSync(
-    'python3',
-    [
-      '-c',
-      `import tarfile, io, json, time
+  execFileSync('python3', [
+    '-c',
+    `import tarfile, io, json, time
 manifest = json.dumps({"formatVersion": 1, "scope": {"kind": "workspace", "id": "ws-src"}, "tables": [], "files": [], "createdAt": int(time.time() * 1000)}).encode()
 evil = b"pwned\\n"
 with tarfile.open(${JSON.stringify(crafted)}, "w:gz", format=tarfile.USTAR_FORMAT) as t:
@@ -341,8 +416,7 @@ with tarfile.open(${JSON.stringify(crafted)}, "w:gz", format=tarfile.USTAR_FORMA
     ti2 = tarfile.TarInfo("../evil.txt"); ti2.size = len(evil); ti2.mtime = 0
     t.addfile(ti2, io.BytesIO(evil))
 `,
-    ],
-  );
+  ]);
   const sha = crypto.createHash('sha256').update(fs.readFileSync(crafted)).digest('hex');
 
   const beforeDoc = (await targetRow()).doc;
@@ -450,13 +524,35 @@ test('95-04 project overwrite happy path: the archive fragment replaces the targ
 
   const doc = JSON.parse(after.doc).data;
   /* ids VERBATIM from the archive — no remap. */
-  assert.deepEqual(doc.projects.map(p => p.id), ['p-keep', 'p1'], 'kept project survives, archive project appended');
-  assert.deepEqual(doc.tasks.map(t => t.id), ['t-keep', 't1'], 'kept tasks survive, archive task appended verbatim');
-  assert.deepEqual(doc.comments.map(c => c.id), ['c-keep', 'c1']);
-  assert.deepEqual(doc.files.map(f => f.id), ['f-keep', 'f1']);
+  assert.deepEqual(
+    doc.projects.map(p => p.id),
+    ['p-keep', 'p1'],
+    'kept project survives, archive project appended',
+  );
+  assert.deepEqual(
+    doc.tasks.map(t => t.id),
+    ['t-keep', 't1'],
+    'kept tasks survive, archive task appended verbatim',
+  );
+  assert.deepEqual(
+    doc.comments.map(c => c.id),
+    ['c-keep', 'c1'],
+  );
+  assert.deepEqual(
+    doc.files.map(f => f.id),
+    ['f-keep', 'f1'],
+  );
   assert.deepEqual(doc.projOrder, ['p-keep', 'p1']);
-  assert.deepEqual(doc.projects.find(p => p.id === 'p1'), { id: 'p1', name: 'New Project', color: '#33aa55' }, 'the archive project row is verbatim');
-  assert.deepEqual(doc.teams.map(t => t.id), ['team-keep'], 'the target teams collection is untouched (project scope splices no teams)');
+  assert.deepEqual(
+    doc.projects.find(p => p.id === 'p1'),
+    { id: 'p1', name: 'New Project', color: '#33aa55' },
+    'the archive project row is verbatim',
+  );
+  assert.deepEqual(
+    doc.teams.map(t => t.id),
+    ['team-keep'],
+    'the target teams collection is untouched (project scope splices no teams)',
+  );
   assert.equal(doc.logo, 'lg-old', 'the workspace logo reference is untouched');
   assert.equal(fs.existsSync(path.join(LOGOS_DIR, 'lg-old')), true, 'the workspace logo blob is untouched');
 
@@ -478,9 +574,21 @@ test('95-04 D-01 deletion set: project entry, task-id closure (subtasks), commen
   assert.ok(!doc.comments.some(c => c.id === 'c-old'), 'comment of a dead task gone');
   assert.ok(!doc.files.some(f => f.id === 'f-old' || f.id === 'f-old2'), 'files by project or dead task gone');
   assert.ok(!doc.projOrder.includes('p-old'), 'projOrder ref gone');
-  assert.deepEqual(doc.activity.map(a => a.id), ['a2'], 'activity references to the project/dead tasks gone');
-  assert.deepEqual(doc.notifs.map(n => n.id), ['n2'], 'notif references to the project/dead tasks gone');
-  assert.deepEqual(doc.events.map(e => e.id), ['e3'], 'event references to the project/dead tasks gone');
+  assert.deepEqual(
+    doc.activity.map(a => a.id),
+    ['a2'],
+    'activity references to the project/dead tasks gone',
+  );
+  assert.deepEqual(
+    doc.notifs.map(n => n.id),
+    ['n2'],
+    'notif references to the project/dead tasks gone',
+  );
+  assert.deepEqual(
+    doc.events.map(e => e.id),
+    ['e3'],
+    'event references to the project/dead tasks gone',
+  );
 });
 
 test('95-04 same-named overwrite SUCCEEDS — the collision scan excludes the armed target project id (Pitfall 1 self-exclusion)', async () => {
@@ -492,7 +600,11 @@ test('95-04 same-named overwrite SUCCEEDS — the collision scan excludes the ar
   const result = await projectOverwriteUnit();
   assert.equal(result.ok, true, `same-named overwrite refused: ${result.error}`);
   const doc = JSON.parse((await targetRow()).doc).data;
-  assert.deepEqual(doc.projects.map(p => p.id), ['p-keep', 'p1'], 'the overwrite landed');
+  assert.deepEqual(
+    doc.projects.map(p => p.id),
+    ['p-keep', 'p1'],
+    'the overwrite landed',
+  );
 });
 
 test('95-04 true collision refuses keyed restoreNameCollision naming the conflicting project — before the tx, after the snapshot', async () => {
@@ -682,8 +794,27 @@ async function bootOverwriteWorld() {
   const ro = openReader(srv);
   const op = await makeBackupOpRoute(srv, ro, 'ow-op@test.local');
   const ownerId = ro.get('select id from users where email = ?', ADMIN.email).id;
-  const doc = JSON.stringify({ data: { projects: [{ id: 'p-live', name: 'P Live', color: '#111111' }], tasks: [{ id: 't-live', project: 'p-live', title: 'Live task', desc: '' }], comments: [], files: [], teams: [], projOrder: ['p-live'], logo: null, members: [], activity: [], notifs: [], events: [], savedViews: [], recentSearches: [] } });
-  ro.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', ...['ws-ow', 'overwrite-me', 'Overwrite Me', '#123456', doc, 5, T, T, 0]);
+  const doc = JSON.stringify({
+    data: {
+      projects: [{ id: 'p-live', name: 'P Live', color: '#111111' }],
+      tasks: [{ id: 't-live', project: 'p-live', title: 'Live task', desc: '' }],
+      comments: [],
+      files: [],
+      teams: [],
+      projOrder: ['p-live'],
+      logo: null,
+      members: [],
+      activity: [],
+      notifs: [],
+      events: [],
+      savedViews: [],
+      recentSearches: [],
+    },
+  });
+  ro.run(
+    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
+    ...['ws-ow', 'overwrite-me', 'Overwrite Me', '#123456', doc, 5, T, T, 0],
+  );
   const backupRes = await op.post('/api/backup/runs', { scope: { kind: 'workspace', id: 'ws-ow' } });
   assert.equal(backupRes.status, 200, `backup trigger: ${JSON.stringify(backupRes.data)}`);
   for (let i = 0; i < 200; i++) {
@@ -694,7 +825,26 @@ async function bootOverwriteWorld() {
   const row = ro.get('select id, status, sha256 from backup_runs where id = ?', backupRes.data.runId);
   assert.equal(row.status, 'succeeded', 'the workspace archive landed');
   /* Live drift the overwrite must revert (D-89-6: replacement, never merge). */
-  const drifted = JSON.stringify({ data: { projects: [{ id: 'p-live', name: 'P Live', color: '#111111' }, { id: 'p-drift', name: 'P Drift', color: '#222222' }], tasks: [], comments: [], files: [], teams: [], projOrder: ['p-live', 'p-drift'], logo: null, members: [], activity: [], notifs: [], events: [], savedViews: [], recentSearches: [] } });
+  const drifted = JSON.stringify({
+    data: {
+      projects: [
+        { id: 'p-live', name: 'P Live', color: '#111111' },
+        { id: 'p-drift', name: 'P Drift', color: '#222222' },
+      ],
+      tasks: [],
+      comments: [],
+      files: [],
+      teams: [],
+      projOrder: ['p-live', 'p-drift'],
+      logo: null,
+      members: [],
+      activity: [],
+      notifs: [],
+      events: [],
+      savedViews: [],
+      recentSearches: [],
+    },
+  });
   ro.run('update workspaces set doc = ?, revision = 9 where id = ?', ...[drifted, 'ws-ow']);
   const anInstance = await op.post('/api/backup/runs', { scope: { kind: 'instance' } });
   assert.equal(anInstance.status, 200);
@@ -725,7 +875,10 @@ test('89-05 overwrite route (BKRST-03): Backup Operator + exact CURRENT target n
     const docRow = w.ro.get('select doc, revision from workspaces where id = ?', 'ws-ow');
     const doc = JSON.parse(docRow.doc);
     assert.ok(!doc.data.projects.some(p => p.id === 'p-drift'), 'the drift project is GONE (replacement)');
-    assert.ok(doc.data.projects.some(p => p.id === 'p-live'), 'the archive project set is back');
+    assert.ok(
+      doc.data.projects.some(p => p.id === 'p-live'),
+      'the archive project set is back',
+    );
     assert.equal(w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by, null, 'the lock released');
   } finally {
     await closeWorld(w, w.ro);
@@ -771,7 +924,10 @@ test('89-05 overwrite route role-gate: Restore Operator + plain member → 403 b
     assert.equal(plain.status, 201);
     const plainClient = (await login(w.srv.base, 'ow-plain@test.local', 'password-1234')).client;
 
-    for (const [who, cl] of [['restore_operator', restoreOp], ['plain member', plainClient]]) {
+    for (const [who, cl] of [
+      ['restore_operator', restoreOp],
+      ['plain member', plainClient],
+    ]) {
       const res = await cl.post('/api/backup/restore/overwrite', { runId: w.backupRunId, targetId: 'ws-ow', confirmName: w.targetName });
       assert.equal(res.status, 403, `${who}: ${JSON.stringify(res.data)}`);
       assert.equal(res.data.code, 'backupManageRequired', `${who}: keyed backupManageRequired`);
@@ -812,8 +968,27 @@ test('89-05 overwrite route outbox gate: a done overwrite claims one restore_ale
   const ro = openReader(srv);
   try {
     const op = await makeBackupOpRoute(srv, ro, 'ow-outbox-op@test.local');
-    const doc = JSON.stringify({ data: { projects: [{ id: 'p1', name: 'P1', color: '#111111' }], tasks: [], comments: [], files: [], teams: [], projOrder: ['p1'], logo: null, members: [], activity: [], notifs: [], events: [], savedViews: [], recentSearches: [] } });
-    ro.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', ...['ws-ob', 'outbox-ws', 'Outbox WS', '#123456', doc, 1, T, T, 0]);
+    const doc = JSON.stringify({
+      data: {
+        projects: [{ id: 'p1', name: 'P1', color: '#111111' }],
+        tasks: [],
+        comments: [],
+        files: [],
+        teams: [],
+        projOrder: ['p1'],
+        logo: null,
+        members: [],
+        activity: [],
+        notifs: [],
+        events: [],
+        savedViews: [],
+        recentSearches: [],
+      },
+    });
+    ro.run(
+      'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
+      ...['ws-ob', 'outbox-ws', 'Outbox WS', '#123456', doc, 1, T, T, 0],
+    );
     const backupRes = await op.post('/api/backup/runs', { scope: { kind: 'workspace', id: 'ws-ob' } });
     assert.equal(backupRes.status, 200);
     for (let i = 0; i < 200; i++) {
@@ -846,11 +1021,36 @@ test('95-04 D-04 global lock unchanged on the project path: a claimed restore_lo
   try {
     const op = await makeBackupOpRoute(srv, ro, 'ow-proj-lock-op@test.local');
     const ownerId = ro.get('select id from users where email = ?', ADMIN.email).id;
-    const doc = JSON.stringify({ data: { projects: [{ id: 'p-live', name: 'P Live', color: '#111111' }], tasks: [], comments: [], files: [], teams: [], projOrder: ['p-live'], logo: null, members: [], activity: [], notifs: [], events: [], savedViews: [], recentSearches: [] } });
-    ro.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', ...['ws-lock', 'lock-ws', 'Lock WS', '#123456', doc, 1, T, T, 0]);
-    ro.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ...['ws-lock', ownerId, 'owner', `m_${ownerId.slice(0, 8)}`, 'manual']);
+    const doc = JSON.stringify({
+      data: {
+        projects: [{ id: 'p-live', name: 'P Live', color: '#111111' }],
+        tasks: [],
+        comments: [],
+        files: [],
+        teams: [],
+        projOrder: ['p-live'],
+        logo: null,
+        members: [],
+        activity: [],
+        notifs: [],
+        events: [],
+        savedViews: [],
+        recentSearches: [],
+      },
+    });
+    ro.run(
+      'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
+      ...['ws-lock', 'lock-ws', 'Lock WS', '#123456', doc, 1, T, T, 0],
+    );
+    ro.run(
+      'insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)',
+      ...['ws-lock', ownerId, 'owner', `m_${ownerId.slice(0, 8)}`, 'manual'],
+    );
     const opId = ro.get('select id from users where email = ?', 'ow-proj-lock-op@test.local').id;
-    ro.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ...['ws-lock', opId, 'member', `m_${opId.slice(0, 8)}`, 'manual']);
+    ro.run(
+      'insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)',
+      ...['ws-lock', opId, 'member', `m_${opId.slice(0, 8)}`, 'manual'],
+    );
     const backupRes = await op.post('/api/backup/runs', { scope: { kind: 'project', id: 'p-live' } });
     assert.equal(backupRes.status, 200);
     for (let i = 0; i < 200; i++) {
@@ -861,7 +1061,12 @@ test('95-04 D-04 global lock unchanged on the project path: a claimed restore_lo
 
     /* The D-04 plant: a restore claimed by ANOTHER operator. */
     ro.run('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1', ...['someone-else', Date.now()]);
-    const refused = await op.post('/api/backup/restore/overwrite', { runId: backupRes.data.runId, targetId: 'ws-lock', targetProjectId: 'p-live', confirmName: 'P Live' });
+    const refused = await op.post('/api/backup/restore/overwrite', {
+      runId: backupRes.data.runId,
+      targetId: 'ws-lock',
+      targetProjectId: 'p-live',
+      confirmName: 'P Live',
+    });
     assert.equal(refused.status, 409, `lock-held project overwrite: ${JSON.stringify(refused.data)}`);
     assert.equal(refused.data.code, 'backupRestoreInProgress', 'the SAME keyed refusal the workspace path rides — no per-scope bypass');
     const audits = ro.get("select count(*) as n from audit_log where action = 'restore_refused:restoreInProgress'").n;

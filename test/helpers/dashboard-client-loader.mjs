@@ -15,10 +15,7 @@ const STUBS = [
     stub(`export const S = { ui: {} };
 export const D = () => ({ ws: {}, projects: [], tasks: [] });`),
   ],
-  [
-    '/core/api.js',
-    stub(`export const api = { dashboard: (...args) => globalThis.__apiDashboard(...args) };`),
-  ],
+  ['/core/api.js', stub(`export const api = { dashboard: (...args) => globalThis.__apiDashboard(...args) };`)],
   [
     '/shell/render.js',
     stub(`export const ROUTE_TEARDOWN = {};

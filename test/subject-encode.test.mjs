@@ -68,7 +68,6 @@ function decode(raw) {
   return { to: (raw.match(/^To: <([^>]+)>/m) || [])[1] || '', subject, text: parts[0] || '', html: parts[1] || '' };
 }
 
-
 const mailerFor = smtp =>
   createMailer({
     SMTP_HOST: '127.0.0.1',
@@ -129,9 +128,7 @@ test('D-09: encodeWord strips CRLF injection — no second header line possible'
 test('D-09: FR accents encode as RFC 2047 =?UTF-8?B? encoded-words (no mojibake)', () => {
   const out = encodeWord('Résumé');
   assert.ok(out.startsWith('=?UTF-8?B?'), 'FR accents take the base64 encoded-word path');
-  const decoded = [...out.matchAll(/=\?UTF-8\?B\?([A-Za-z0-9+/=]+)\?=/g)]
-    .map(m => Buffer.from(m[1], 'base64').toString('utf8'))
-    .join('');
+  const decoded = [...out.matchAll(/=\?UTF-8\?B\?([A-Za-z0-9+/=]+)\?=/g)].map(m => Buffer.from(m[1], 'base64').toString('utf8')).join('');
   assert.equal(decoded, 'Résumé', 'round-trip preserves the accents');
 });
 
@@ -141,9 +138,7 @@ test('D-09: 200+ char emoji-heavy name — no stray C0, round-trip preserves ful
   /* Folding inserts legitimate \r\n SP between encoded-words — exclude it. */
   // eslint-disable-next-line no-control-regex -- the assertion checks FOR control chars
   assert.ok(!/[\x00-\x1F]/.test(out.replace(/\r\n /g, '')), 'no stray C0 control char in output');
-  const decoded = [...out.matchAll(/=\?UTF-8\?B\?([A-Za-z0-9+/=]+)\?=/g)]
-    .map(m => Buffer.from(m[1], 'base64').toString('utf8'))
-    .join('');
+  const decoded = [...out.matchAll(/=\?UTF-8\?B\?([A-Za-z0-9+/=]+)\?=/g)].map(m => Buffer.from(m[1], 'base64').toString('utf8')).join('');
   assert.equal(decoded, name, 'full 400-char name preserved through the encoded-word round-trip');
 });
 

@@ -64,7 +64,10 @@ function bootAttempt(extraEnv) {
 test("WORKSPACE_CREATION='true' boots with the open-gate log line", async () => {
   const server = await startServer({ env: { WORKSPACE_CREATION: 'true' } });
   try {
-    const line = server.output().split('\n').find(l => l.includes('workspace creation:'));
+    const line = server
+      .output()
+      .split('\n')
+      .find(l => l.includes('workspace creation:'));
     assert.ok(line, 'the boot log line exists');
     assert.match(line, /workspace creation: open \(any authenticated user\)/);
   } finally {
@@ -75,7 +78,10 @@ test("WORKSPACE_CREATION='true' boots with the open-gate log line", async () => 
 test("WORKSPACE_CREATION='false' boots with the closed-gate log line", async () => {
   const server = await startServer({ env: { WORKSPACE_CREATION: 'false' } });
   try {
-    const line = server.output().split('\n').find(l => l.includes('workspace creation:'));
+    const line = server
+      .output()
+      .split('\n')
+      .find(l => l.includes('workspace creation:'));
     assert.ok(line, 'the boot log line exists');
     assert.match(line, /workspace creation: closed \(instance operators only\)/);
   } finally {
@@ -86,7 +92,10 @@ test("WORKSPACE_CREATION='false' boots with the closed-gate log line", async () 
 test('unset WORKSPACE_CREATION boots fail-closed with the closed-gate log line', async () => {
   const server = await startServer({ env: { WORKSPACE_CREATION: undefined } });
   try {
-    const line = server.output().split('\n').find(l => l.includes('workspace creation:'));
+    const line = server
+      .output()
+      .split('\n')
+      .find(l => l.includes('workspace creation:'));
     assert.ok(line, 'the boot log line exists');
     assert.match(line, /workspace creation: closed \(instance operators only\)/);
   } finally {
@@ -145,9 +154,7 @@ test('closed gate: a workspace owner who is NOT an operator is refused (D-112)',
     assert.equal(created.status, 201);
     const ws = created.data.workspace.slug;
 
-    const [row] = (
-      await operator.post(`/api/workspaces/${ws}/invites`, { emails: ['invitee@test.local'], role: 'member' })
-    ).data.invites;
+    const [row] = (await operator.post(`/api/workspaces/${ws}/invites`, { emails: ['invitee@test.local'], role: 'member' })).data.invites;
     // accept-creates-account (membership.test.mjs flow): a signed-up account
     // with the invite's email would 409 accountExistsSignIn instead.
     const fresh = client(server.base, 'invitee');
@@ -480,20 +487,16 @@ test('--add-user does NOT set is_instance_admin on the created account (bootstra
   const first = await startServer({ dataDir: dir }); // boots + seeds admin + workspace
   await first.stop();
   const { code } = await new Promise(resolve => {
-    const child = spawn(
-      process.execPath,
-      ['server.js', '--add-user', 'clib@test.local', 'Cli User'],
-      {
-        cwd: path.resolve(import.meta.dirname, '..'),
-        env: {
-          ...process.env,
-          DATA_DIR: dir,
-          DB_PATH: path.join(dir, 'projects.db'),
-          USER_PASSWORD: 'cli-password-1',
-        },
-        stdio: ['ignore', 'pipe', 'pipe'],
+    const child = spawn(process.execPath, ['server.js', '--add-user', 'clib@test.local', 'Cli User'], {
+      cwd: path.resolve(import.meta.dirname, '..'),
+      env: {
+        ...process.env,
+        DATA_DIR: dir,
+        DB_PATH: path.join(dir, 'projects.db'),
+        USER_PASSWORD: 'cli-password-1',
       },
-    );
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let out = '';
     child.stdout.on('data', c => (out += c));
     child.stderr.on('data', c => (out += c));

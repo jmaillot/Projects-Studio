@@ -55,11 +55,15 @@ const RESTORE_LOCK_COLUMNS = ['id', 'claimed_by', 'claimed_at'];
 const RESTORE_TRIGGERS = ['import_new', 'overwrite', 'instance'];
 const RESTORE_STAGES = ['fetching', 'validating', 'restoring', 'verifying', 'done', 'failed'];
 
-const columnsOf = (db, table) => db.prepare(`pragma table_info(${table})`).all().map(c => c.name);
+const columnsOf = (db, table) =>
+  db
+    .prepare(`pragma table_info(${table})`)
+    .all()
+    .map(c => c.name);
 const insertRunRow = (db, { id, trigger = 'import_new', status, stage, startedAt, finishedAt = null, error = null }) =>
-  db.prepare(
-    'insert into restore_runs (id, scope, trigger, status, stage, started_at, finished_at, error, created_at) values (?,?,?,?,?,?,?,?,?)',
-  ).run(id, '{}', trigger, status, stage, startedAt, finishedAt, error, startedAt);
+  db
+    .prepare('insert into restore_runs (id, scope, trigger, status, stage, started_at, finished_at, error, created_at) values (?,?,?,?,?,?,?,?,?)')
+    .run(id, '{}', trigger, status, stage, startedAt, finishedAt, error, startedAt);
 
 async function bootTwice(plants = null) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-restore-'));
@@ -67,7 +71,14 @@ async function bootTwice(plants = null) {
   await first.stop();
   if (plants) withDb(first.dbPath, plants);
   const second = await startServer({ dataDir: dir });
-  return { dir, srv: second, async close() { await second.stop(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  return {
+    dir,
+    srv: second,
+    async close() {
+      await second.stop();
+      fs.rmSync(dir, { recursive: true, force: true });
+    },
+  };
 }
 
 /* ---------- Task 1: schema + boot sweeps (tracer) ---------- */
@@ -206,7 +217,10 @@ test('89-02 writer: start/update/fail persist the D-89-29 stage vocabulary verba
   const srv = await bootProbe();
   try {
     const t0 = Date.now();
-    const started = await probe(srv, { action: 'emit', event: { kind: 'start', runId: 'r-1', scope: { kind: 'workspace', id: 'ws-1' }, trigger: 'import_new', startedAt: t0 } });
+    const started = await probe(srv, {
+      action: 'emit',
+      event: { kind: 'start', runId: 'r-1', scope: { kind: 'workspace', id: 'ws-1' }, trigger: 'import_new', startedAt: t0 },
+    });
     assert.equal(started.status, 200);
     assert.equal(started.data.row.status, 'running', 'start inserts a running row');
     assert.equal(started.data.row.stage, 'fetching', 'start stage is fetching (D-89-29 first stage)');
@@ -214,7 +228,10 @@ test('89-02 writer: start/update/fail persist the D-89-29 stage vocabulary verba
     assert.equal(started.data.row.trigger, 'import_new');
     assert.equal(started.data.row.started_at, t0);
 
-    const updated = await probe(srv, { action: 'emit', event: { kind: 'update', runId: 'r-1', stage: 'restoring', snapshotRunId: 'snap-1', snapshotTag: 'pre_restore', finalName: 'ws-restored' } });
+    const updated = await probe(srv, {
+      action: 'emit',
+      event: { kind: 'update', runId: 'r-1', stage: 'restoring', snapshotRunId: 'snap-1', snapshotTag: 'pre_restore', finalName: 'ws-restored' },
+    });
     assert.equal(updated.data.row.stage, 'restoring', 'stage transitions persist verbatim');
     assert.equal(updated.data.row.snapshot_run_id, 'snap-1');
     assert.equal(updated.data.row.snapshot_tag, 'pre_restore');
@@ -243,7 +260,10 @@ test('89-02 writer: finish lands status/stage done and persists summary; every t
     const summary = JSON.stringify({ skipped: [], tables: 4 });
     for (const trigger of RESTORE_TRIGGERS) {
       const runId = `r-${trigger}`;
-      await probe(srv, { action: 'emit', event: { kind: 'start', runId, scope: { kind: trigger === 'instance' ? 'instance' : 'workspace', id: null }, trigger, startedAt: t0 } });
+      await probe(srv, {
+        action: 'emit',
+        event: { kind: 'start', runId, scope: { kind: trigger === 'instance' ? 'instance' : 'workspace', id: null }, trigger, startedAt: t0 },
+      });
       const done = await probe(srv, { action: 'emit', event: { kind: 'finish', runId, summary, finalName: `${trigger}-restored`, finishedAt: t0 + 100 } });
       assert.equal(done.data.row.status, 'done', `${trigger}: finish lands done`);
       assert.equal(done.data.row.stage, 'done', `${trigger}: finish stage done`);
@@ -265,7 +285,10 @@ test('89-02 writer: a planted writer exception (CHECK violation) never fails the
     assert.equal(res.status, 200, 'the emitting caller never sees the writer error');
     assert.equal(res.data.row, null, 'no row persisted for the refused event');
     // the seam stays alive for the next event
-    const ok = await probe(srv, { action: 'emit', event: { kind: 'start', runId: 'r-after', scope: { kind: 'workspace', id: null }, trigger: 'import_new', startedAt: Date.now() } });
+    const ok = await probe(srv, {
+      action: 'emit',
+      event: { kind: 'start', runId: 'r-after', scope: { kind: 'workspace', id: null }, trigger: 'import_new', startedAt: Date.now() },
+    });
     assert.equal(ok.data.row.status, 'running', 'the writer seam still works after a swallowed error');
   } finally {
     await srv.stop();
@@ -298,7 +321,10 @@ test('89-02 mutual exclusion: a held restore lock refuses the manual backup trig
     assert.equal(refused.data.code, 'backupRestoreInProgress', 'the shared D-89-1 refusal vocabulary');
 
     const audits = withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'backup_run_refused:%'").all());
-    assert.ok(audits.some(a => a.action === 'backup_run_refused:restoreInProgress'), 'the refused attempt is audited (D-89-22)');
+    assert.ok(
+      audits.some(a => a.action === 'backup_run_refused:restoreInProgress'),
+      'the refused attempt is audited (D-89-22)',
+    );
 
     const runs = withDb(srv.dbPath, db => db.prepare('select * from backup_runs').all());
     assert.equal(runs.length, 0, 'no backup run row created — no export started');
@@ -377,10 +403,21 @@ const seedWorkspace = (dbPath, { id = 'ws-a', slug = 'acme-fixture', name = 'Acm
     };
     const t = Date.now();
     db.prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at) values (?,?,?,?,?,?,?,?)').run(
-      id, slug, name, '#123456', JSON.stringify(doc), 1, t, t,
+      id,
+      slug,
+      name,
+      '#123456',
+      JSON.stringify(doc),
+      1,
+      t,
+      t,
     );
     db.prepare('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)').run(
-      id, ownerId, 'owner', `m_${String(ownerId).slice(0, 8)}`, 'manual',
+      id,
+      ownerId,
+      'owner',
+      `m_${String(ownerId).slice(0, 8)}`,
+      'manual',
     );
   });
 
@@ -459,7 +496,10 @@ test('89-04 trigger+poll: POST returns a fresh uuid immediately; the pipeline wa
     const second = await op.post('/api/backup/restore', { runId: backupRunId });
     assert.equal(second.status, 200, `second restore: ${JSON.stringify(second.data)}`);
     await pollRestoreCurrent(op, { until: p => p.idle === true || p.stage === 'done' });
-    const secondRow = await pollDb(srv.dbPath, db => db.prepare('select * from restore_runs where id = ? and status = ?').get(second.data.runId, 'done') ?? null);
+    const secondRow = await pollDb(
+      srv.dbPath,
+      db => db.prepare('select * from restore_runs where id = ? and status = ?').get(second.data.runId, 'done') ?? null,
+    );
     assert.ok(secondRow, 'second run lands done');
     assert.equal(secondRow.final_name, 'Acme-restored-2', 'D-89-13: the auto-counter walks to -restored-2');
     const history2 = await op.get('/api/backup/restore/runs');
@@ -495,7 +535,10 @@ test('89-04 D-89-1 restore-side half: an active export refuses the restore trigg
     const refused = await op.post('/api/backup/restore', { runId: firstRunId });
     assert.equal(refused.status, 409, `export-active restore: ${JSON.stringify(refused.data)}`);
     assert.equal(refused.data.code, 'backupRestoreInProgress', 'the shared D-89-1 refusal vocabulary');
-    const auditsExport = await pollDb(srv.dbPath, db => db.prepare("select count(*) as n from audit_log where action = 'restore_refused:restoreInProgress'").get() ?? null);
+    const auditsExport = await pollDb(
+      srv.dbPath,
+      db => db.prepare("select count(*) as n from audit_log where action = 'restore_refused:restoreInProgress'").get() ?? null,
+    );
     assert.ok(auditsExport.n >= 1, 'the export-active refusal is audited');
     assert.equal(withDb(srv.dbPath, db => db.prepare('select count(*) as n from restore_runs').get()).n, 0, 'no restore run row on refusal');
 
@@ -534,12 +577,20 @@ test('89-04 D-89-1: a held restore_lock refusal is audited on a quiet system (lo
     const refused = await op.post('/api/backup/restore', { runId: backupRunId });
     assert.equal(refused.status, 409, `lock-held: ${JSON.stringify(refused.data)}`);
     assert.equal(refused.data.code, 'backupRestoreInProgress');
-    const audits = await pollDb(srv.dbPath, db => {
-      const n = db.prepare("select count(*) as n from audit_log where action = 'restore_refused:restoreInProgress'").get().n;
-      return n >= 1 ? { n } : null;
-    }, { timeoutMs: 3000 });
+    const audits = await pollDb(
+      srv.dbPath,
+      db => {
+        const n = db.prepare("select count(*) as n from audit_log where action = 'restore_refused:restoreInProgress'").get().n;
+        return n >= 1 ? { n } : null;
+      },
+      { timeoutMs: 3000 },
+    );
     assert.ok(audits.n >= 1, 'the lock-held refusal is audited (D-89-22)');
-    assert.equal(withDb(srv.dbPath, db => db.prepare('select claimed_by from restore_lock where id = 1').get()).claimed_by, 'restorer-x', 'the refusal left the claim intact');
+    assert.equal(
+      withDb(srv.dbPath, db => db.prepare('select claimed_by from restore_lock where id = 1').get()).claimed_by,
+      'restorer-x',
+      'the refusal left the claim intact',
+    );
     assert.equal(withDb(srv.dbPath, db => db.prepare('select count(*) as n from restore_runs').get()).n, 0, 'no run row on refusal');
 
     /* with the lock free, the same trigger starts normally (quiet system —
@@ -548,7 +599,10 @@ test('89-04 D-89-1: a held restore_lock refusal is audited on a quiet system (lo
     const started = await op.post('/api/backup/restore', { runId: backupRunId });
     assert.equal(started.status, 200, `free-lock restore: ${JSON.stringify(started.data)}`);
     await pollRestoreCurrent(op, { until: p => p.idle === true || p.stage === 'done' });
-    const doneRow = await pollDb(srv.dbPath, db => db.prepare('select * from restore_runs where id = ? and status = ?').get(started.data.runId, 'done') ?? null);
+    const doneRow = await pollDb(
+      srv.dbPath,
+      db => db.prepare('select * from restore_runs where id = ? and status = ?').get(started.data.runId, 'done') ?? null,
+    );
     assert.ok(doneRow, 'the free-lock run lands done');
   } finally {
     await srv.stop();
@@ -567,7 +621,11 @@ test('89-04 gates: a plain member gets 403 backupRoleRequired + audited; five re
     const refused = await plainClient.post('/api/backup/restore', { runId: 'whatever' });
     assert.equal(refused.status, 403, `plain member: ${JSON.stringify(refused.data)}`);
     assert.equal(refused.data.code, 'backupRoleRequired', 'the D-89-21 keyed refusal');
-    assert.equal(withDb(srv.dbPath, db => db.prepare("select count(*) as n from audit_log where action = 'restore_refused:restoreRoleRequired'").get()).n, 1, 'the 403 is audited');
+    assert.equal(
+      withDb(srv.dbPath, db => db.prepare("select count(*) as n from audit_log where action = 'restore_refused:restoreRoleRequired'").get()).n,
+      1,
+      'the 403 is audited',
+    );
 
     /* 429: a restore operator burning the 5-try window on keyed body
        refusals — every refused attempt consumed a try (D-89-22) */
@@ -609,11 +667,19 @@ test('89-04 D-89-23 targeting matrix: project archive without a target / with a 
     assert.equal(notMember.status, 400, `non-member target: ${JSON.stringify(notMember.data)}`);
     assert.equal(notMember.data.code, 'restoreNoWorkspace');
     /* every refusal left the lock UNCLAIMED (the check precedes the claim, D-89-23) */
-    assert.equal(withDb(srv.dbPath, db => db.prepare('select claimed_by from restore_lock where id = 1').get()).claimed_by, null, 'the lock was never claimed by a refused trigger');
+    assert.equal(
+      withDb(srv.dbPath, db => db.prepare('select claimed_by from restore_lock where id = 1').get()).claimed_by,
+      null,
+      'the lock was never claimed by a refused trigger',
+    );
     assert.equal(withDb(srv.dbPath, db => db.prepare('select count(*) as n from restore_runs').get()).n, 0, 'no run row on refused targeting');
 
     /* 3. the live-member target restores: op joins ws-other → splice lands */
-    withDb(srv.dbPath, db => db.prepare('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)').run('ws-other', opId, 'member', `m_${String(opId).slice(0, 8)}`, 'manual'));
+    withDb(srv.dbPath, db =>
+      db
+        .prepare('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)')
+        .run('ws-other', opId, 'member', `m_${String(opId).slice(0, 8)}`, 'manual'),
+    );
     const started = await op.post('/api/backup/restore', { runId: backupRunId, targetWorkspaceId: 'ws-other' });
     assert.equal(started.status, 200, `member target: ${JSON.stringify(started.data)}`);
     await pollRestoreCurrent(op, { until: p => p.idle === true || p.stage === 'done' });
@@ -623,7 +689,11 @@ test('89-04 D-89-23 targeting matrix: project archive without a target / with a 
     const targetDoc = JSON.parse(withDb(srv.dbPath, db => db.prepare('select doc, revision from workspaces where id = ?').get('ws-other')).doc);
     assert.equal(targetDoc.data.projects.length, 1, 'the archived project arrived');
     assert.notEqual(targetDoc.data.projects[0].id, 'p1', 'fresh project id');
-    assert.equal(withDb(srv.dbPath, db => db.prepare('select revision from workspaces where id = ?').get('ws-other')).revision, 2, 'the splice bumped the revision');
+    assert.equal(
+      withDb(srv.dbPath, db => db.prepare('select revision from workspaces where id = ?').get('ws-other')).revision,
+      2,
+      'the splice bumped the revision',
+    );
   } finally {
     await srv.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });
@@ -666,9 +736,26 @@ with tarfile.open(out, "w:gz", format=tarfile.USTAR_FORMAT) as t:
     const sha = crypto.createHash('sha256').update(fs.readFileSync(crafted)).digest('hex');
     const size = fs.statSync(crafted).size;
     withDb(srv.dbPath, db =>
-      db.prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, uploaded, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?)').run(
-        'run-crafted', null, JSON.stringify({ kind: 'workspace', id: 'ws-a' }), 'manual', 'succeeded', Date.now(), Date.now(), 5, size, sha, 'crafted.tar.gz', 0, Date.now(),
-      ));
+      db
+        .prepare(
+          'insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, uploaded, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        )
+        .run(
+          'run-crafted',
+          null,
+          JSON.stringify({ kind: 'workspace', id: 'ws-a' }),
+          'manual',
+          'succeeded',
+          Date.now(),
+          Date.now(),
+          5,
+          size,
+          sha,
+          'crafted.tar.gz',
+          0,
+          Date.now(),
+        ),
+    );
 
     const res = await op.post('/api/backup/restore', { runId: 'run-crafted' });
     assert.equal(res.status, 200, `crafted trigger: ${JSON.stringify(res.data)}`);
@@ -676,7 +763,11 @@ with tarfile.open(out, "w:gz", format=tarfile.USTAR_FORMAT) as t:
     assert.ok(failed, 'the run lands failed');
     assert.ok(/restoreEntryRejected/.test(failed.error ?? ''), `the keyed class persists verbatim: ${failed.error}`);
     assert.equal(withDb(srv.dbPath, db => db.prepare('select count(*) as n from workspaces').get()).n, baseline, 'ZERO rows inserted');
-    assert.equal(withDb(srv.dbPath, db => db.prepare('select claimed_by from restore_lock where id = 1').get()).claimed_by, null, 'the pipeline released the lock in its finally');
+    assert.equal(
+      withDb(srv.dbPath, db => db.prepare('select claimed_by from restore_lock where id = 1').get()).claimed_by,
+      null,
+      'the pipeline released the lock in its finally',
+    );
 
     /* no staging debris left behind (D-89-32) */
     const restoreStaging = path.join(dataDir, 'tmp', 'restore');
@@ -692,7 +783,10 @@ with tarfile.open(out, "w:gz", format=tarfile.USTAR_FORMAT) as t:
 test('89-04 stage CHECK enforcement: an invalid stage through the writer is refused by the schema — the row keeps its prior stage', async () => {
   const srv = await bootProbe();
   try {
-    const started = await probe(srv, { action: 'emit', event: { kind: 'start', runId: 'r-check', scope: { kind: 'workspace', id: 'ws-1' }, trigger: 'import_new', startedAt: Date.now() } });
+    const started = await probe(srv, {
+      action: 'emit',
+      event: { kind: 'start', runId: 'r-check', scope: { kind: 'workspace', id: 'ws-1' }, trigger: 'import_new', startedAt: Date.now() },
+    });
     assert.equal(started.data.row.stage, 'fetching');
     const bogus = await probe(srv, { action: 'emit', event: { kind: 'update', runId: 'r-check', stage: 'teleporting' } });
     assert.equal(bogus.status, 200, 'the caller never sees the CHECK error (best-effort)');
@@ -725,7 +819,8 @@ test('89-04 history: GET /api/backup/restore/runs is capped at 50 rows, newest-f
     const t0 = Date.now() - 120_000;
     withDb(srv.dbPath, db => {
       const ins = db.prepare('insert into restore_runs (id, scope, trigger, status, stage, started_at, finished_at, created_at) values (?,?,?,?,?,?,?,?)');
-      for (let i = 0; i < 55; i++) ins.run(`h-${String(i).padStart(2, '0')}`, '{}', 'import_new', 'done', 'done', t0 + i * 1000, t0 + i * 1000 + 100, t0 + i * 1000);
+      for (let i = 0; i < 55; i++)
+        ins.run(`h-${String(i).padStart(2, '0')}`, '{}', 'import_new', 'done', 'done', t0 + i * 1000, t0 + i * 1000 + 100, t0 + i * 1000);
     });
     const history = await op.get('/api/backup/restore/runs');
     assert.equal(history.status, 200);
@@ -765,12 +860,20 @@ test('89-05 mutual exclusion, overwrite direction: an active export refuses POST
     const refused = await op.post('/api/backup/restore/overwrite', { runId: firstRunId, targetId: 'ws-a', confirmName: 'Acme' });
     assert.equal(refused.status, 409, `export-active overwrite: ${JSON.stringify(refused.data)}`);
     assert.equal(refused.data.code, 'backupRestoreInProgress', 'the shared D-89-1 refusal vocabulary');
-    const audits = await pollDb(srv.dbPath, db => {
-      const n = db.prepare("select count(*) as n from audit_log where action = 'restore_refused:restoreInProgress'").get().n;
-      return n >= 1 ? { n } : null;
-    }, { timeoutMs: 3000 });
+    const audits = await pollDb(
+      srv.dbPath,
+      db => {
+        const n = db.prepare("select count(*) as n from audit_log where action = 'restore_refused:restoreInProgress'").get().n;
+        return n >= 1 ? { n } : null;
+      },
+      { timeoutMs: 3000 },
+    );
     assert.ok(audits.n >= 1, 'the export-active overwrite refusal is audited');
-    assert.equal(withDb(srv.dbPath, db => db.prepare("select count(*) as n from restore_runs where trigger = 'overwrite'").get()).n, 0, 'no overwrite run row on refusal');
+    assert.equal(
+      withDb(srv.dbPath, db => db.prepare("select count(*) as n from restore_runs where trigger = 'overwrite'").get()).n,
+      0,
+      'no overwrite run row on refusal',
+    );
 
     await pollCurrent(op, { until: p => p.stage === 'done' || p.stage === 'failed' });
     await sleep(300); // let the export pipeline's tail work drain fully
@@ -810,14 +913,29 @@ const seedOverwriteTarget = (dbPath, { ownerId, memberId = null, targetProjectNa
     };
     const t = Date.now();
     db.prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at) values (?,?,?,?,?,?,?,?)').run(
-      'ws-target', 'overwrite-target', 'Target WS', '#123456', JSON.stringify(doc), 4, t, t,
+      'ws-target',
+      'overwrite-target',
+      'Target WS',
+      '#123456',
+      JSON.stringify(doc),
+      4,
+      t,
+      t,
     );
     db.prepare('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)').run(
-      'ws-target', ownerId, 'owner', `m_${String(ownerId).slice(0, 8)}`, 'manual',
+      'ws-target',
+      ownerId,
+      'owner',
+      `m_${String(ownerId).slice(0, 8)}`,
+      'manual',
     );
     if (memberId) {
       db.prepare('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)').run(
-        'ws-target', memberId, 'member', `m_${String(memberId).slice(0, 8)}`, 'manual',
+        'ws-target',
+        memberId,
+        'member',
+        `m_${String(memberId).slice(0, 8)}`,
+        'manual',
       );
     }
   });
@@ -844,19 +962,34 @@ test('95-04 overwrite route accepts project scope: Backup-Op member + exact live
   try {
     const w = await bootProjectOverwriteWorld(srv, 'ow-proj-op@test.local');
 
-    const res = await w.op.post('/api/backup/restore/overwrite', { runId: w.runId, targetId: 'ws-target', targetProjectId: 'p-old', confirmName: 'Old Project' });
+    const res = await w.op.post('/api/backup/restore/overwrite', {
+      runId: w.runId,
+      targetId: 'ws-target',
+      targetProjectId: 'p-old',
+      confirmName: 'Old Project',
+    });
     assert.equal(res.status, 200, `project overwrite trigger: ${JSON.stringify(res.data)}`);
     assert.match(res.data.runId, /^[0-9a-f-]{36}$/i, 'the run id leaves before the pipeline');
     await pollDb(srv.dbPath, db => db.prepare("select id from restore_runs where id = ? and status = 'done'").get(res.data.runId) ?? null);
 
     const docRow = withDb(srv.dbPath, db => db.prepare('select doc, revision, name from workspaces where id = ?').get('ws-target'));
     const doc = JSON.parse(docRow.doc).data;
-    assert.deepEqual(doc.projects.map(p => p.id), ['p-keep', 'p1'], 'p-old replaced by the archive fragment, p-keep untouched');
-    assert.deepEqual(doc.tasks.map(t => t.id), ['t-keep', 't1'], 'ids verbatim');
+    assert.deepEqual(
+      doc.projects.map(p => p.id),
+      ['p-keep', 'p1'],
+      'p-old replaced by the archive fragment, p-keep untouched',
+    );
+    assert.deepEqual(
+      doc.tasks.map(t => t.id),
+      ['t-keep', 't1'],
+      'ids verbatim',
+    );
     assert.deepEqual(doc.projOrder, ['p-keep', 'p1']);
     assert.equal(docRow.name, 'Target WS', 'the workspace identity is untouched (project scope never renames)');
     assert.equal(withDb(srv.dbPath, db => db.prepare('select claimed_by from restore_lock where id = 1').get()).claimed_by, null, 'the lock released');
-    const audits = withDb(srv.dbPath, db => db.prepare("select target_name from audit_log where action = 'restore_started:overwrite' order by created_at desc limit 1").get());
+    const audits = withDb(srv.dbPath, db =>
+      db.prepare("select target_name from audit_log where action = 'restore_started:overwrite' order by created_at desc limit 1").get(),
+    );
     assert.equal(audits.target_name, 'project', 'the project path audits scope token project');
     const startScope = withDb(srv.dbPath, db => db.prepare('select scope from restore_runs where id = ?').get(res.data.runId));
     assert.deepEqual(JSON.parse(startScope.scope), { kind: 'project', id: 'p1' }, 'the run row carries the archive project scope');
@@ -885,10 +1018,19 @@ test('95-04 overwrite route project scope: confirmName is validated against the 
     assert.ok(audits.n >= 3, 'every near-miss audited');
     assert.equal(withDb(srv.dbPath, db => db.prepare('select claimed_by from restore_lock where id = 1').get()).claimed_by, null, 'the lock never claimed');
 
-    const missing = await w.op.post('/api/backup/restore/overwrite', { runId: w.runId, targetId: 'ws-target', targetProjectId: 'p-nope', confirmName: 'Whatever' });
+    const missing = await w.op.post('/api/backup/restore/overwrite', {
+      runId: w.runId,
+      targetId: 'ws-target',
+      targetProjectId: 'p-nope',
+      confirmName: 'Whatever',
+    });
     assert.equal(missing.status, 404, `unknown target project: ${JSON.stringify(missing.data)}`);
     assert.equal(missing.data.code, 'restoreTargetMissing', 'keyed missing-target refusal');
-    assert.equal(withDb(srv.dbPath, db => db.prepare("select count(*) as n from restore_runs where trigger = 'overwrite'").get()).n, 0, 'no run rows from refused triggers');
+    assert.equal(
+      withDb(srv.dbPath, db => db.prepare("select count(*) as n from restore_runs where trigger = 'overwrite'").get()).n,
+      0,
+      'no run rows from refused triggers',
+    );
     const after = withDb(srv.dbPath, db => db.prepare('select doc, revision from workspaces where id = ?').get('ws-target'));
     assert.equal(after.doc, before.doc, 'zero state change');
     assert.equal(after.revision, before.revision, 'revision untouched');
@@ -912,7 +1054,12 @@ test('95-04 overwrite route project-scope role matrix: a Backup Operator WITHOUT
     assert.equal(backupRes.status, 200);
     await pollCurrent(op, { until: p => p.stage === 'done' || p.stage === 'failed' });
 
-    const refused = await op.post('/api/backup/restore/overwrite', { runId: backupRes.data.runId, targetId: 'ws-target', targetProjectId: 'p-old', confirmName: 'Old Project' });
+    const refused = await op.post('/api/backup/restore/overwrite', {
+      runId: backupRes.data.runId,
+      targetId: 'ws-target',
+      targetProjectId: 'p-old',
+      confirmName: 'Old Project',
+    });
     assert.equal(refused.status, 400, `non-member backup op: ${JSON.stringify(refused.data)}`);
     assert.equal(refused.data.code, 'restoreNoWorkspace', 'the D-05 keyed refusal');
     assert.equal(withDb(srv.dbPath, db => db.prepare('select claimed_by from restore_lock where id = 1').get()).claimed_by, null, 'the lock never claimed');
@@ -920,17 +1067,31 @@ test('95-04 overwrite route project-scope role matrix: a Backup Operator WITHOUT
     /* Restore Operator: fails the unchanged CAP.BACKUP_MANAGE gate — the
        workspace-path role chain is byte-unchanged. */
     const restoreOp = await makeRestoreOp(srv, 'ow-proj-restore-op@test.local');
-    const res403 = await restoreOp.post('/api/backup/restore/overwrite', { runId: backupRes.data.runId, targetId: 'ws-target', targetProjectId: 'p-old', confirmName: 'Old Project' });
+    const res403 = await restoreOp.post('/api/backup/restore/overwrite', {
+      runId: backupRes.data.runId,
+      targetId: 'ws-target',
+      targetProjectId: 'p-old',
+      confirmName: 'Old Project',
+    });
     assert.equal(res403.status, 403, `restore op: ${JSON.stringify(res403.data)}`);
     assert.equal(res403.data.code, 'backupManageRequired', 'the unchanged overwrite role refusal');
 
     /* Super Admin bypass: no membership of ws-target, still allowed. */
     const admin = (await login(srv.base, ADMIN.email, ADMIN.password)).client;
-    const allowed = await admin.post('/api/backup/restore/overwrite', { runId: backupRes.data.runId, targetId: 'ws-target', targetProjectId: 'p-old', confirmName: 'Old Project' });
+    const allowed = await admin.post('/api/backup/restore/overwrite', {
+      runId: backupRes.data.runId,
+      targetId: 'ws-target',
+      targetProjectId: 'p-old',
+      confirmName: 'Old Project',
+    });
     assert.equal(allowed.status, 200, `SA bypass: ${JSON.stringify(allowed.data)}`);
     await pollDb(srv.dbPath, db => db.prepare("select id from restore_runs where id = ? and status = 'done'").get(allowed.data.runId) ?? null);
     const doc = JSON.parse(withDb(srv.dbPath, db => db.prepare('select doc from workspaces where id = ?').get('ws-target')).doc).data;
-    assert.deepEqual(doc.projects.map(p => p.id), ['p-keep', 'p1'], 'the SA-triggered overwrite landed');
+    assert.deepEqual(
+      doc.projects.map(p => p.id),
+      ['p-keep', 'p1'],
+      'the SA-triggered overwrite landed',
+    );
     assert.equal(withDb(srv.dbPath, db => db.prepare('select claimed_by from restore_lock where id = 1').get()).claimed_by, null, 'the lock released');
   } finally {
     await srv.stop();

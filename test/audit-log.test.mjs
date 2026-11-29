@@ -73,10 +73,11 @@ test('AUD-01: operator revoke writes exactly one complete audit_log row in the s
 
 test('D-A5: the security_log dual-write survives — the verb row still exists for the target', async () => {
   const targetRow = withDb(server.dbPath, db => db.prepare('select * from users where email = ?').get('auditvictim@test.local'));
-  const logs = withDb(server.dbPath, db =>
-    db.prepare('select verb from security_log where user_id = ? order by created_at').all(targetRow.id),
+  const logs = withDb(server.dbPath, db => db.prepare('select verb from security_log where user_id = ? order by created_at').all(targetRow.id));
+  assert.ok(
+    logs.some(l => l.verb === 'sessions_revoked_by_operator'),
+    'security verb still recorded',
   );
-  assert.ok(logs.some(l => l.verb === 'sessions_revoked_by_operator'), 'security verb still recorded');
 });
 
 /* --------------------- criterion 3: rollback atomicity --------------------- */
@@ -158,8 +159,9 @@ async function seedAdminTierFixtures() {
   // spent two, so the member and outsider roles reuse the AUD-01 victim
   // accounts (exists: true) instead of signing up fresh ones.
   ws.mateUserId = await mkMember('rollback victim', 'rollbackvictim@test.local', 'member', { exists: true });
-  ws.outsiderUserId = (await signup(server.base, { name: 'non member', email: 'nonmember@test.local', password: GOOD })).data?.user?.id
-    || withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get('nonmember@test.local')).id; // no invite: a true non-member
+  ws.outsiderUserId =
+    (await signup(server.base, { name: 'non member', email: 'nonmember@test.local', password: GOOD })).data?.user?.id ||
+    withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get('nonmember@test.local')).id; // no invite: a true non-member
   // The instance operator is ALREADY a member of this workspace: the workspace
   // creator (ADMIN_EMAIL) becomes its owner, so no invite is needed — the
   // ownerImmune path must be reachable BEFORE the rank rule for this target.
@@ -201,18 +203,17 @@ test('AUD-02: workspace admin revokes a member — one audited row with workspac
   assert.equal(row.target_name, mateRow.name);
   assert.equal(row.target_email, mateRow.email);
 
-  const logs = withDb(server.dbPath, db =>
-    db.prepare('select verb from security_log where user_id = ?').all(mateRow.id),
+  const logs = withDb(server.dbPath, db => db.prepare('select verb from security_log where user_id = ?').all(mateRow.id));
+  assert.ok(
+    logs.some(l => l.verb === 'sessions_revoked_by_workspace_admin'),
+    'security_log dual-write for the target',
   );
-  assert.ok(logs.some(l => l.verb === 'sessions_revoked_by_workspace_admin'), 'security_log dual-write for the target');
 });
 
 test('AUD-02: admin targets a PEER ADMIN — 403 adminOnly, nothing deleted, nothing written', async () => {
   const boss2 = (await login(server.base, 'tierbosstwo@test.local', GOOD)).client;
   const auditsBefore = auditRows().length;
-  const sessionsBefore = withDb(server.dbPath, db =>
-    db.prepare('select count(*) as n from sessions where user_id = ?').get(ws.bossUserId).n,
-  );
+  const sessionsBefore = withDb(server.dbPath, db => db.prepare('select count(*) as n from sessions where user_id = ?').get(ws.bossUserId).n);
 
   const res = await adminRevoke(boss2.cookie(), ws.bossUserId); // self-tier: role exactly 'admin' is refused (strict <)
   assert.equal(res.status, 403);
@@ -270,9 +271,7 @@ test('AUD-02: member and viewer callers are refused by requireWorkspace — 403 
 test('AUD-02: zero active sessions — 200 {revoked: 0}, no audit row, no security row (D-117)', async () => {
   const boss2 = await boss2Login(); // boss2's 5th and final throttle try
   const mateRow = withDb(server.dbPath, db => db.prepare('select * from users where email = ?').get('rollbackvictim@test.local'));
-  const secBefore = withDb(server.dbPath, db =>
-    db.prepare('select count(*) as n from security_log where user_id = ?').get(mateRow.id).n,
-  );
+  const secBefore = withDb(server.dbPath, db => db.prepare('select count(*) as n from security_log where user_id = ?').get(mateRow.id).n);
   const auditsBefore = auditRows().filter(r => r.action === 'sessions_revoked_by_workspace_admin').length;
 
   // The member-caller gate test above re-logged mate in, so this first revoke
@@ -300,17 +299,31 @@ test('AUD-02: zero active sessions — 200 {revoked: 0}, no audit row, no securi
 /* ==================== AUD-03: the tier-scoped audit trail read ==================== */
 
 /* The audit read: GET /api/audit-log?verb=&before=&beforeId= → { rows, nextBefore }. */
-const auditGet = (cookie, query = '') =>
-  fetch(`${server.base}/api/audit-log${query}`, { headers: { cookie } });
+const auditGet = (cookie, query = '') => fetch(`${server.base}/api/audit-log${query}`, { headers: { cookie } });
 
 test('AUD-03: instance operator reads the whole trail — both verbs, workspace-less rows included', async () => {
   const operator = (await login(server.base, ADMIN_EMAIL, ADMIN_PASSWORD)).client;
   // The rollback-atomicity test above recreated an empty audit_log, so seed one
   // workspace-less operator row to stand for the operator tier.
   withDb(server.dbPath, db =>
-    db.prepare(
-      'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-    ).run('op-seed-row', 'op-actor', 'op-target', 'sessions_revoked_by_operator', 1, '127.0.0.1', null, 'Op Actor', 'op@t.local', 'Op Target', 'target@t.local', Date.now() + 5000),
+    db
+      .prepare(
+        'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(
+        'op-seed-row',
+        'op-actor',
+        'op-target',
+        'sessions_revoked_by_operator',
+        1,
+        '127.0.0.1',
+        null,
+        'Op Actor',
+        'op@t.local',
+        'Op Target',
+        'target@t.local',
+        Date.now() + 5000,
+      ),
   );
   const res = await auditGet(operator.cookie());
   assert.equal(res.status, 200);
@@ -319,7 +332,10 @@ test('AUD-03: instance operator reads the whole trail — both verbs, workspace-
   const actions = new Set(body.rows.map(r => r.action));
   assert.ok(actions.has('sessions_revoked_by_operator'), 'operator-tier rows served');
   assert.ok(actions.has('sessions_revoked_by_workspace_admin'), 'admin-tier rows served');
-  assert.ok(body.rows.some(r => r.workspace_id === null), 'workspace_id null rows visible to the operator');
+  assert.ok(
+    body.rows.some(r => r.workspace_id === null),
+    'workspace_id null rows visible to the operator',
+  );
 });
 
 test('AUD-03: workspace admin reads only their workspace rows — null-workspace rows NEVER served', async () => {
@@ -329,8 +345,14 @@ test('AUD-03: workspace admin reads only their workspace rows — null-workspace
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.ok(body.rows.length > 0, 'admin sees their own workspace rows');
-  assert.ok(body.rows.every(r => r.workspace_id === ws.id), 'every row scoped to the admin workspace');
-  assert.ok(body.rows.some(r => r.action === 'sessions_revoked_by_workspace_admin'), 'admin verb row present');
+  assert.ok(
+    body.rows.every(r => r.workspace_id === ws.id),
+    'every row scoped to the admin workspace',
+  );
+  assert.ok(
+    body.rows.some(r => r.action === 'sessions_revoked_by_workspace_admin'),
+    'admin verb row present',
+  );
 });
 
 test('AUD-03: cross-membership — the server resolves ALL admin memberships, not the current workspace (G-24-5)', async () => {
@@ -359,7 +381,20 @@ test('AUD-03: cross-membership — the server resolves ALL admin memberships, no
     const ins = db.prepare(
       'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
     );
-    ins.run('xmem-b-row', ws.bossUserId, ws.bossUserId, 'sessions_revoked_by_workspace_admin', 1, '127.0.0.1', wsB.id, 'Boss', 'tierboss@test.local', 'Boss', 'tierboss@test.local', Date.now() + 9000);
+    ins.run(
+      'xmem-b-row',
+      ws.bossUserId,
+      ws.bossUserId,
+      'sessions_revoked_by_workspace_admin',
+      1,
+      '127.0.0.1',
+      wsB.id,
+      'Boss',
+      'tierboss@test.local',
+      'Boss',
+      'tierboss@test.local',
+      Date.now() + 9000,
+    );
     ins.run('xmem-op-row', 'x-op', 'x-target', 'sessions_revoked_by_operator', 1, '127.0.0.1', null, 'Op', 'op@t.local', 'T', 't@t.local', Date.now() + 9500);
   });
 
@@ -367,7 +402,10 @@ test('AUD-03: cross-membership — the server resolves ALL admin memberships, no
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.ok(body.rows.length > 0, 'rows served');
-  assert.ok(body.rows.every(r => r.workspace_id === ws.id), 'every served row belongs to workspace A — never B, never NULL');
+  assert.ok(
+    body.rows.every(r => r.workspace_id === ws.id),
+    'every served row belongs to workspace A — never B, never NULL',
+  );
   assert.ok(body.rows.some(r => r.id === 'xmem-b-row') === false, 'workspace B row is NOT served');
   assert.ok(body.rows.some(r => r.id === 'xmem-op-row') === false, 'null-workspace operator row is NOT served');
 });
@@ -388,19 +426,38 @@ test('AUD-03: verb filter — exactly one verb per query, unknown verbs match no
       'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
     );
     ins.run('vf-op-row', 'a', 'b', 'sessions_revoked_by_operator', 1, '127.0.0.1', null, 'A', 'a@t.local', 'B', 'b@t.local', Date.now() + 6000);
-    ins.run('vf-ad-row', 'a', 'b', 'sessions_revoked_by_workspace_admin', 1, '127.0.0.1', ws?.id || null, 'A', 'a@t.local', 'B', 'b@t.local', Date.now() + 7000);
+    ins.run(
+      'vf-ad-row',
+      'a',
+      'b',
+      'sessions_revoked_by_workspace_admin',
+      1,
+      '127.0.0.1',
+      ws?.id || null,
+      'A',
+      'a@t.local',
+      'B',
+      'b@t.local',
+      Date.now() + 7000,
+    );
   });
   const opRes = await auditGet(c, '?verb=sessions_revoked_by_operator');
   assert.equal(opRes.status, 200);
   const opBody = await opRes.json();
   assert.ok(opBody.rows.length > 0, 'operator-verb rows exist');
-  assert.ok(opBody.rows.every(r => r.action === 'sessions_revoked_by_operator'), 'only operator rows');
+  assert.ok(
+    opBody.rows.every(r => r.action === 'sessions_revoked_by_operator'),
+    'only operator rows',
+  );
 
   const adRes = await auditGet(c, '?verb=sessions_revoked_by_workspace_admin');
   assert.equal(adRes.status, 200);
   const adBody = await adRes.json();
   assert.ok(adBody.rows.length > 0, 'admin-verb rows exist');
-  assert.ok(adBody.rows.every(r => r.action === 'sessions_revoked_by_workspace_admin'), 'only admin rows');
+  assert.ok(
+    adBody.rows.every(r => r.action === 'sessions_revoked_by_workspace_admin'),
+    'only admin rows',
+  );
 
   const unRes = await auditGet(c, '?verb=some_unknown_verb');
   assert.equal(unRes.status, 200, 'unknown verb is a filter, not a 400 (flagged assumption)');
@@ -417,7 +474,20 @@ test('AUD-03: keyset pagination — 100 per page, no duplicates, terminates with
       'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
     );
     for (let i = 0; i < 105; i++) {
-      ins.run(`pg-${String(i).padStart(5, '0')}`, 'pg-actor', 'pg-target', 'sessions_revoked_by_operator', 1, '127.0.0.1', null, 'Pagination Actor', 'actor@pg.test', 'Pagination Target', 'target@pg.test', base - i * 1000);
+      ins.run(
+        `pg-${String(i).padStart(5, '0')}`,
+        'pg-actor',
+        'pg-target',
+        'sessions_revoked_by_operator',
+        1,
+        '127.0.0.1',
+        null,
+        'Pagination Actor',
+        'actor@pg.test',
+        'Pagination Target',
+        'target@pg.test',
+        base - i * 1000,
+      );
     }
   });
 
@@ -450,9 +520,24 @@ test('AUD-03: deleted-user survival — trail rows render from snapshot columns 
   // The rollback-atomicity test wiped earlier operator rows, so re-seed a trail
   // row for the victim exactly as the revoke route would have written it.
   withDb(server.dbPath, db =>
-    db.prepare(
-      'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
-    ).run('victim-row', 'op-actor', victim.id, 'sessions_revoked_by_operator', 2, '127.0.0.1', null, 'Owner', 'owner@test.local', victim.name, victim.email, Date.now() + 8000),
+    db
+      .prepare(
+        'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(
+        'victim-row',
+        'op-actor',
+        victim.id,
+        'sessions_revoked_by_operator',
+        2,
+        '127.0.0.1',
+        null,
+        'Owner',
+        'owner@test.local',
+        victim.name,
+        victim.email,
+        Date.now() + 8000,
+      ),
   );
   // No FK on audit_log (D-A2): deleting the user leaves the trail row intact.
   withDb(server.dbPath, db => db.prepare('delete from users where id = ?').run(victim.id));

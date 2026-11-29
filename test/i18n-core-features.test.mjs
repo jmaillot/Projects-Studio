@@ -258,24 +258,49 @@ test('the derived catalogue check: strict en-subset for es/de/nl; en↔fr modulo
      excluded by the filter above, never an allow-list entry. */
   const FR_LEGACY_ALLOW = [
     // the lazy webhook-labels table's fr twins (67-04)
-    'webhook.serverOnly', 'webhook.addTitle', 'webhook.url', 'webhook.urlHint', 'webhook.events',
-    'webhook.event.1', 'webhook.event.2', 'webhook.event.3', 'webhook.event.4', 'webhook.event.5',
-    'webhook.event.6', 'webhook.event.7', 'webhook.event.8', 'webhook.format', 'webhook.format.1',
-    'webhook.format.2', 'webhook.format.3', 'webhook.secretTitle', 'webhook.secretHint', 'webhook.copy',
-    'webhook.copied', 'webhook.empty', 'webhook.badge.active', 'webhook.badge.failing', 'webhook.badge.disabled',
-    'webhook.test', 'webhook.testOk', 'webhook.testFail', 'webhook.enable', 'webhook.disable',
+    'webhook.serverOnly',
+    'webhook.addTitle',
+    'webhook.url',
+    'webhook.urlHint',
+    'webhook.events',
+    'webhook.event.1',
+    'webhook.event.2',
+    'webhook.event.3',
+    'webhook.event.4',
+    'webhook.event.5',
+    'webhook.event.6',
+    'webhook.event.7',
+    'webhook.event.8',
+    'webhook.format',
+    'webhook.format.1',
+    'webhook.format.2',
+    'webhook.format.3',
+    'webhook.secretTitle',
+    'webhook.secretHint',
+    'webhook.copy',
+    'webhook.copied',
+    'webhook.empty',
+    'webhook.badge.active',
+    'webhook.badge.failing',
+    'webhook.badge.disabled',
+    'webhook.test',
+    'webhook.testOk',
+    'webhook.testFail',
+    'webhook.enable',
+    'webhook.disable',
     'webhook.del',
     // the lazy template-md-labels table's fr twins (67-06/07)
-    'templates.importBtn', 'templates.importTip', 'templates.importEmpty', 'templates.importFailed',
-    'templates.importTaskLabel', 'templates.importProjectLabel', 'templates.hideStarters',
+    'templates.importBtn',
+    'templates.importTip',
+    'templates.importEmpty',
+    'templates.importFailed',
+    'templates.importTaskLabel',
+    'templates.importProjectLabel',
+    'templates.hideStarters',
     'templates.hideStartersDesc',
   ];
   const extras = Object.keys(fr).filter(k => !enKeys.has(k) && k !== 'contract.frenchOnly');
-  assert.deepEqual(
-    [...extras].sort(),
-    [...FR_LEGACY_ALLOW].sort(),
-    'fr carries an extra key outside the documented allow-list (D-12)',
-  );
+  assert.deepEqual([...extras].sort(), [...FR_LEGACY_ALLOW].sort(), 'fr carries an extra key outside the documented allow-list (D-12)');
 });
 
 test('the icon baseline holds at its maintained size', () => {
@@ -295,7 +320,7 @@ test('the icon baseline holds at its maintained size', () => {
 const RENDERER_SRC = fs.readFileSync(path.join(ROOT, 'src/features/subtask-popovers.js'), 'utf8');
 const LIST_SRC = fs.readFileSync(path.join(ROOT, 'src/components/task-list.js'), 'utf8');
 
-const columnsBranch = RENDERER_SRC.slice(RENDERER_SRC.indexOf('const meta = opt.columns'), RENDERER_SRC.indexOf("walk(sid, depth + 1)"));
+const columnsBranch = RENDERER_SRC.slice(RENDERER_SRC.indexOf('const meta = opt.columns'), RENDERER_SRC.indexOf('walk(sid, depth + 1)'));
 
 test('the columns branch emits the four meta cells (D-71-1)', () => {
   for (const cell of ['c-meta c-status', 'c-meta c-assignee', 'c-meta c-priority', 'c-meta c-due'])
@@ -324,12 +349,14 @@ test('the toggleSub contract survives the columns branch (D-71-2, T-71-01 XSS)',
   const toggleDecl = RENDERER_SRC.match(/const toggle = `<input type="checkbox" class="check"[^`]*`;/);
   assert.ok(toggleDecl, 'the toggleSub input template is missing');
   const toggle = toggleDecl[0];
-  for (const attr of ['data-a="toggleSub"', 'data-id="${tid}"', 'data-sid="${sid}"'])
-    assert.ok(toggle.includes(attr), `the toggle input lost ${attr}`);
-  assert.ok(toggle.includes('${s.done ? \'checked\' : \'\'}'), 'the checked state is not derived from s.done');
+  for (const attr of ['data-a="toggleSub"', 'data-id="${tid}"', 'data-sid="${sid}"']) assert.ok(toggle.includes(attr), `the toggle input lost ${attr}`);
+  assert.ok(toggle.includes("${s.done ? 'checked' : ''}"), 'the checked state is not derived from s.done');
   assert.ok(toggle.includes("t('a11y.subtaskReopen'") && toggle.includes("t('a11y.subtaskComplete'"), 'the aria labels are not the catalogue lookups');
   /* the chip composes the pill next to the SAME input, inside the status cell */
-  assert.ok(columnsBranch.includes('${toggle}${stPill(s.done ? \'done\' : \'todo\')}'), 'the status chip does not wrap the toggleSub input with the done/todo pill');
+  assert.ok(
+    columnsBranch.includes("${toggle}${stPill(s.done ? 'done' : 'todo')}"),
+    'the status chip does not wrap the toggleSub input with the done/todo pill',
+  );
   /* user-controlled strings escape: the title goes through esc(), the empty-assignees fallback is a catalogue key */
   assert.ok(RENDERER_SRC.includes('const et = esc(s.title);'), 'the subtask title is not escaped');
   assert.ok(columnsBranch.includes(`t('common.unassigned')`), 'the empty-assignees fallback is not the catalogue key');
@@ -388,7 +415,10 @@ test('the status chip shows a visible keyboard focus indicator (WR-01, WCAG 2.4.
 
 test('the --cols fallback documents LCOLS as its sync source (IN-01)', () => {
   const fallbackComment = LIST_CSS.slice(LIST_CSS.indexOf('.subrow {'), LIST_CSS.lastIndexOf('grid-template-columns'));
-  assert.ok(fallbackComment.includes('LCOLS') && fallbackComment.includes('task-list.js'), 'the fallback template does not reference LCOLS / task-list.js as the sync source');
+  assert.ok(
+    fallbackComment.includes('LCOLS') && fallbackComment.includes('task-list.js'),
+    'the fallback template does not reference LCOLS / task-list.js as the sync source',
+  );
 });
 
 test('the subrow meta cells carry the parent cells\u2019 horizontal padding (G-71-1)', () => {
@@ -406,5 +436,9 @@ test('the subrow meta cells carry the parent cells\u2019 horizontal padding (G-7
   // Decoy pin: count the ANCHORED full declaration, not the substring — the
   // .grp rule carries `padding: 0 8px 0 22px` and must not be miscounted.
   const anchored = LIST_CSS.match(/^[ \t]*padding: 0 8px;[ \t]*$/gm) || [];
-  assert.strictEqual(anchored.length, 3, `expected exactly 3 anchored "padding: 0 8px;" declarations (.thead > div, .trow > div, .subrow > .c-meta), found ${anchored.length}`);
+  assert.strictEqual(
+    anchored.length,
+    3,
+    `expected exactly 3 anchored "padding: 0 8px;" declarations (.thead > div, .trow > div, .subrow > .c-meta), found ${anchored.length}`,
+  );
 });

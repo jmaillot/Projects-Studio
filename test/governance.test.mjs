@@ -33,8 +33,7 @@ import { ADMIN, login, signup, startServer, withDb } from './helpers/server.mjs'
 const userRow = (srv, email) => withDb(srv.dbPath, db => db.prepare('select * from users where email = ?').get(email));
 const auditRows = srv => withDb(srv.dbPath, db => db.prepare('select * from audit_log order by created_at, id').all());
 const wsRow = (srv, slug) => withDb(srv.dbPath, db => db.prepare('select * from workspaces where slug = ?').get(slug));
-const membershipsOfWs = (srv, wsId) =>
-  withDb(srv.dbPath, db => db.prepare('select * from memberships where workspace_id = ? order by user_id').all(wsId));
+const membershipsOfWs = (srv, wsId) => withDb(srv.dbPath, db => db.prepare('select * from memberships where workspace_id = ? order by user_id').all(wsId));
 
 /* A workspace owned by a non-operator plain user (open creation gate):
    the operator provably holds NO membership in it. */
@@ -67,7 +66,10 @@ test('operator GET /api/auth/operator/workspaces lists ALL workspaces incl. one 
     assert.equal(typeof row.createdAt, 'number');
     assert.equal(row.archived, false);
     // the seeded Acme workspace is listed too
-    assert.ok(rows.find(w => w.slug === 'acme'), 'the seeded workspace is listed');
+    assert.ok(
+      rows.find(w => w.slug === 'acme'),
+      'the seeded workspace is listed',
+    );
   } finally {
     await server.stop();
   }
@@ -144,7 +146,11 @@ test('archive hides the workspace from the member listing and refuses slug entry
     // hidden from the member's workspace list (membershipsOf filter)
     const me = await owner.get('/api/auth/me');
     assert.equal(me.status, 200);
-    assert.equal(me.data.user.workspaces?.find(w => w.slug === ws.slug), undefined, 'archived ws hidden from the member list');
+    assert.equal(
+      me.data.user.workspaces?.find(w => w.slug === ws.slug),
+      undefined,
+      'archived ws hidden from the member list',
+    );
 
     // unarchive restores access
     const unarchived = await operator.post(`/api/auth/operator/workspaces/${ws.id}/unarchive`);
@@ -152,7 +158,10 @@ test('archive hides the workspace from the member listing and refuses slug entry
     const restored = await owner.get(`/api/workspaces/${ws.slug}`);
     assert.equal(restored.status, 200, 'slug entry restored');
     const meAfter = await owner.get('/api/auth/me');
-    assert.ok(meAfter.data.user.workspaces?.find(w => w.slug === ws.slug), 'workspace back in the member list');
+    assert.ok(
+      meAfter.data.user.workspaces?.find(w => w.slug === ws.slug),
+      'workspace back in the member list',
+    );
   } finally {
     await server.stop();
   }
@@ -209,7 +218,9 @@ test('delete with full dispositions → 200; memberships moved/dropped; workspac
     const invite = await owner.post(`/api/workspaces/${ws.slug}/invites`, { emails: ['doomed-member@test.local'], role: 'member' });
     assert.equal(invite.status, 201, `invite must be minted, got ${invite.status}: ${JSON.stringify(invite.data)}`);
     const member = await joined.client.post(`/api/invites/${invite.data.invites[0].url.split('/join/')[1]}/accept`, {
-      name: 'Invitee', email: 'doomed-member@test.local', password: 'password-1234',
+      name: 'Invitee',
+      email: 'doomed-member@test.local',
+      password: 'password-1234',
     });
     assert.ok([200, 201].includes(member.status), `invite accept must succeed: ${JSON.stringify(member.data)}`);
 
@@ -238,13 +249,26 @@ test('delete with full dispositions → 200; memberships moved/dropped; workspac
     const moved = landingMs.find(m => m.user_id === memberId);
     assert.ok(moved, 'reassigned member now holds a landing membership');
     assert.equal(moved.role, 'member');
-    assert.equal(landingMs.find(m => m.user_id === ownerId), undefined, 'released member dropped');
+    assert.equal(
+      landingMs.find(m => m.user_id === ownerId),
+      undefined,
+      'released member dropped',
+    );
 
     // audit trail: one row for the delete AND rows for each disposition
     const rows = auditRows(server).slice(auditBefore);
-    assert.ok(rows.some(r => r.action === 'workspace_deleted'), 'a workspace_deleted audit row exists');
-    assert.ok(rows.some(r => r.action === 'member_reassigned'), 'a member_reassigned audit row exists');
-    assert.ok(rows.some(r => r.action === 'member_released'), 'a member_released audit row exists');
+    assert.ok(
+      rows.some(r => r.action === 'workspace_deleted'),
+      'a workspace_deleted audit row exists',
+    );
+    assert.ok(
+      rows.some(r => r.action === 'member_reassigned'),
+      'a member_reassigned audit row exists',
+    );
+    assert.ok(
+      rows.some(r => r.action === 'member_released'),
+      'a member_released audit row exists',
+    );
     const del = rows.find(r => r.action === 'workspace_deleted');
     assert.equal(del.actor_id, userRow(server, ADMIN.email).id);
     assert.match(del.target_name || '', /doomed-co|Doomed Co/, 'the audit snapshot echoes the workspace');
@@ -265,7 +289,9 @@ test('GET /api/auth/operator/workspaces/:id/members returns members and active r
     const invite = await owner.post(`/api/workspaces/${ws.slug}/invites`, { emails: ['orphan-member@test.local'], role: 'member' });
     assert.equal(invite.status, 201, `invite must be minted, got ${invite.status}: ${JSON.stringify(invite.data)}`);
     const member = await joined.client.post(`/api/invites/${invite.data.invites[0].url.split('/join/')[1]}/accept`, {
-      name: 'Orphan Member', email: 'orphan-member@test.local', password: 'password-1234',
+      name: 'Orphan Member',
+      email: 'orphan-member@test.local',
+      password: 'password-1234',
     });
     assert.ok([200, 201].includes(member.status), `invite accept must succeed: ${JSON.stringify(member.data)}`);
 
@@ -281,11 +307,17 @@ test('GET /api/auth/operator/workspaces/:id/members returns members and active r
     const memberEmails = res.data.members.map(m => m.email).sort();
     assert.deepEqual(memberEmails, ['orphan-co-owner@test.local', 'orphan-member@test.local'], 'both members listed');
     const orphanMember = res.data.members.find(m => m.email === 'orphan-member@test.local');
-    assert.ok(orphanMember.userId && orphanMember.name === 'Orphan Member' && orphanMember.role === 'member', `member payload shape: ${JSON.stringify(orphanMember)}`);
+    assert.ok(
+      orphanMember.userId && orphanMember.name === 'Orphan Member' && orphanMember.role === 'member',
+      `member payload shape: ${JSON.stringify(orphanMember)}`,
+    );
 
     const targets = res.data.targets;
     assert.ok(Array.isArray(targets), 'payload carries a targets array');
-    assert.ok(targets.find(t => t.id === landing.id), 'the active workspace IS a reassign target');
+    assert.ok(
+      targets.find(t => t.id === landing.id),
+      'the active workspace IS a reassign target',
+    );
     assert.equal(targets.find(t => t.id === landing.id).memberCount, 1, 'target carries its member count');
     assert.equal(targets.find(t => t.id === landing.id).name, 'Landing Co');
     assert.ok(!targets.find(t => t.id === ws.id), 'the delete target itself is excluded');
@@ -346,7 +378,9 @@ test('reassign into an ARCHIVED destination workspace → 409 targetArchived, no
     const invite = await owner.post(`/api/workspaces/${ws.slug}/invites`, { emails: ['mover@test.local'], role: 'member' });
     assert.equal(invite.status, 201);
     await joined.client.post(`/api/invites/${invite.data.invites[0].url.split('/join/')[1]}/accept`, {
-      name: 'Mover', email: 'mover@test.local', password: 'password-1234',
+      name: 'Mover',
+      email: 'mover@test.local',
+      password: 'password-1234',
     });
     const { ws: shelved } = await plainWorkspace(server.base, 'Shelved Co', 'shelved-co');
     const arch = await operator.post(`/api/auth/operator/workspaces/${shelved.id}/archive`);
@@ -355,12 +389,20 @@ test('reassign into an ARCHIVED destination workspace → 409 targetArchived, no
 
     // standalone reassign path
     const res = await operator.post(`/api/auth/operator/workspaces/${ws.id}/members/${moverId}/reassign`, {
-      targetWorkspaceId: shelved.id, role: 'member',
+      targetWorkspaceId: shelved.id,
+      role: 'member',
     });
     assert.equal(res.status, 409, `expected 409, got ${res.status}: ${JSON.stringify(res.data)}`);
     assert.equal(res.data.code, 'targetArchived');
-    assert.ok(membershipsOfWs(server, ws.id).some(m => m.user_id === moverId), 'the membership stayed put');
-    assert.equal(membershipsOfWs(server, shelved.id).some(m => m.user_id === moverId), false, 'no membership landed in the archived ws');
+    assert.ok(
+      membershipsOfWs(server, ws.id).some(m => m.user_id === moverId),
+      'the membership stayed put',
+    );
+    assert.equal(
+      membershipsOfWs(server, shelved.id).some(m => m.user_id === moverId),
+      false,
+      'no membership landed in the archived ws',
+    );
 
     // delete-path disposition reassign hits the same refusal (both members disposed)
     const ownerId = userRow(server, 'mover-co-owner@test.local').id;
@@ -374,7 +416,10 @@ test('reassign into an ARCHIVED destination workspace → 409 targetArchived, no
     assert.equal(del.status, 409);
     assert.equal(del.data.code, 'targetArchived');
     assert.ok(wsRow(server, 'mover-co'), 'the workspace is intact');
-    assert.ok(membershipsOfWs(server, ws.id).some(m => m.user_id === moverId), 'the membership is intact');
+    assert.ok(
+      membershipsOfWs(server, ws.id).some(m => m.user_id === moverId),
+      'the membership is intact',
+    );
   } finally {
     await server.stop();
   }
@@ -388,24 +433,32 @@ test('standalone reassign to a target where the member already holds a membershi
     const joined = await signup(server.base, { name: 'Duper', email: 'duper@test.local' });
     const invite = await owner.post(`/api/workspaces/${ws.slug}/invites`, { emails: ['duper@test.local'], role: 'member' });
     await joined.client.post(`/api/invites/${invite.data.invites[0].url.split('/join/')[1]}/accept`, {
-      name: 'Duper', email: 'duper@test.local', password: 'password-1234',
+      name: 'Duper',
+      email: 'duper@test.local',
+      password: 'password-1234',
     });
     const { owner: targetOwner, ws: target } = await plainWorkspace(server.base, 'Target Co', 'target-co');
     const duperId = userRow(server, 'duper@test.local').id;
     // duper joins the target workspace too (via the target workspace's owner invite)
     const tInvite = await targetOwner.post(`/api/workspaces/${target.slug}/invites`, { emails: ['duper@test.local'], role: 'member' });
     await joined.client.post(`/api/invites/${tInvite.data.invites[0].url.split('/join/')[1]}/accept`, {
-      name: 'Duper', email: 'duper@test.local', password: 'password-1234',
+      name: 'Duper',
+      email: 'duper@test.local',
+      password: 'password-1234',
     });
     const auditBefore = auditRows(server).length;
 
     const res = await operator.post(`/api/auth/operator/workspaces/${ws.id}/members/${duperId}/reassign`, {
-      targetWorkspaceId: target.id, role: 'member',
+      targetWorkspaceId: target.id,
+      role: 'member',
     });
     assert.equal(res.status, 409, `expected 409, got ${res.status}: ${JSON.stringify(res.data)}`);
     assert.equal(res.data.code, 'memberAlreadyMember');
     // no mutation: the source membership is untouched
-    assert.ok(membershipsOfWs(server, ws.id).find(m => m.user_id === duperId), 'source membership intact');
+    assert.ok(
+      membershipsOfWs(server, ws.id).find(m => m.user_id === duperId),
+      'source membership intact',
+    );
     assert.equal(auditRows(server).length, auditBefore, 'no audit row for a refused mutation');
   } finally {
     await server.stop();
@@ -420,20 +473,25 @@ test('standalone reassign upserts the target membership with the chosen role and
     const joined = await signup(server.base, { name: 'Mover', email: 'mover@test.local' });
     const invite = await owner.post(`/api/workspaces/${ws.slug}/invites`, { emails: ['mover@test.local'], role: 'member' });
     await joined.client.post(`/api/invites/${invite.data.invites[0].url.split('/join/')[1]}/accept`, {
-      name: 'Mover', email: 'mover@test.local', password: 'password-1234',
+      name: 'Mover',
+      email: 'mover@test.local',
+      password: 'password-1234',
     });
     const { ws: target } = await plainWorkspace(server.base, 'Next Co', 'next-co');
     const moverId = userRow(server, 'mover@test.local').id;
     const auditBefore = auditRows(server).length;
 
     const res = await operator.post(`/api/auth/operator/workspaces/${ws.id}/members/${moverId}/reassign`, {
-      targetWorkspaceId: target.id, role: 'admin',
+      targetWorkspaceId: target.id,
+      role: 'admin',
     });
     assert.equal(res.status, 200, `reassign must succeed, got ${res.status}: ${JSON.stringify(res.data)}`);
     const targetMs = membershipsOfWs(server, target.id).find(m => m.user_id === moverId);
     assert.ok(targetMs, 'target membership exists');
     assert.equal(targetMs.role, 'admin', 'the chosen role is honored');
-    const row = auditRows(server).slice(auditBefore).find(r => r.action === 'member_reassigned');
+    const row = auditRows(server)
+      .slice(auditBefore)
+      .find(r => r.action === 'member_reassigned');
     assert.ok(row, 'one member_reassigned audit row exists');
   } finally {
     await server.stop();
@@ -504,7 +562,12 @@ test('a pre-column DB (workspaces without archived) boots and gains workspaces.a
   )`);
   const server = await startServer({ dataDir: dir });
   try {
-    const cols = withDb(server.dbPath, db => db.prepare("pragma table_info(workspaces)").all().map(c => c.name));
+    const cols = withDb(server.dbPath, db =>
+      db
+        .prepare('pragma table_info(workspaces)')
+        .all()
+        .map(c => c.name),
+    );
     assert.ok(cols.includes('archived'), 'adapterEnsureColumn added the archived column');
     const legacy = withDb(server.dbPath, db => db.prepare('select archived from workspaces where slug = ?').get('acme'));
     assert.equal(legacy.archived, 0, 'existing rows default to 0 — no backfill errors');

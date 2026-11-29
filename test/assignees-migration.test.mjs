@@ -27,7 +27,15 @@ function craftedDoc() {
       projects: [{ id: 'p1', key: 'one', name: 'One', private: false, members: [], teams: [] }],
       projOrder: ['p1'],
       tasks: [
-        { id: 't_scalar', project: 'p1', title: 'Legacy scalar', status: 'todo', assignee: 'mA', labels: [], subtasks: [{ id: 's1', title: 'Legacy sub scalar', status: 'todo', assignee: 'mB' }] },
+        {
+          id: 't_scalar',
+          project: 'p1',
+          title: 'Legacy scalar',
+          status: 'todo',
+          assignee: 'mA',
+          labels: [],
+          subtasks: [{ id: 's1', title: 'Legacy sub scalar', status: 'todo', assignee: 'mB' }],
+        },
         { id: 't_dupe', project: 'p1', title: 'Dedupe cell', status: 'todo', assignees: ['mA', 'mA', 'mB'], labels: [], subtasks: [] },
         { id: 't_junk', project: 'p1', title: 'Junk cell', status: 'todo', assignees: ['mA', null, 'mX', 42, '', 'mB'], labels: [], subtasks: [] },
         { id: 't_cap', project: 'p1', title: 'Cap cell', status: 'todo', assignees: ['mA', 'mB', 'mC', 'mD', 'mE', 'mA', 'mF'], labels: [], subtasks: [] },
@@ -123,7 +131,15 @@ test('(f) INVARIANT: every task and subtask read path yields assignees as an Arr
 test('a PUT carrying a legacy scalar assignee is normalized on write — the stored doc carries only arrays', async () => {
   const live = (await owner.get('/api/workspaces/acme')).data;
   const doc = structuredClone(live.doc);
-  doc.data.tasks.push({ id: 't_new_scalar', project: 'p1', title: 'Scalar via PUT', status: 'todo', assignee: 'mB', labels: [], subtasks: [{ id: 's_new', title: 'Sub scalar via PUT', status: 'todo', assignee: 'mC' }] });
+  doc.data.tasks.push({
+    id: 't_new_scalar',
+    project: 'p1',
+    title: 'Scalar via PUT',
+    status: 'todo',
+    assignee: 'mB',
+    labels: [],
+    subtasks: [{ id: 's_new', title: 'Sub scalar via PUT', status: 'todo', assignee: 'mC' }],
+  });
   assert.equal((await owner.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);
   const stored = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where slug = ?').get('acme').doc));
   const t = stored.data.tasks.find(t => t.id === 't_new_scalar');

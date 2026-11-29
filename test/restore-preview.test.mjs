@@ -79,10 +79,17 @@ before(async () => {
   fs.mkdirSync(LOGOS_DIR, { recursive: true });
   fs.writeFileSync(path.join(FILES_DIR, 'f1'), 'project one blob\n');
   fs.writeFileSync(path.join(LOGOS_DIR, 'lg1'), 'logo-one-bytes');
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    ['ws1', 'ws1', 'WS ws1', '#123456', wsDoc(), 1, NOW, NOW, 0],
-  );
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    'ws1',
+    'ws1',
+    'WS ws1',
+    '#123456',
+    wsDoc(),
+    1,
+    NOW,
+    NOW,
+    0,
+  ]);
   const run = await backup.runExport({ kind: 'workspace', id: 'ws1' });
   assert.equal(run.ok, true, `runExport failed: ${run.error}`);
   RUN = run;
@@ -112,11 +119,7 @@ function manifestViaHostTar() {
    exactly, in order. */
 function expectedEntryNames(manifest) {
   const tarred = f => !f.missingBlob && !f.pathEscaped && !f.nameReserved && !f.symlinkSkipped;
-  return [
-    'manifest.json',
-    ...manifest.tables.map(t => t.path),
-    ...manifest.files.filter(tarred).map(f => f.path),
-  ];
+  return ['manifest.json', ...manifest.tables.map(t => t.path), ...manifest.files.filter(tarred).map(f => f.path)];
 }
 
 /* ---- Task 1: golden round-trip ---- */
@@ -130,12 +133,11 @@ test('89-01 golden round-trip: a real 86 archive streams through the reader — 
     'enumerated entries match the manifest-declared table/file paths exactly, in order',
   );
   assert.equal(entries[0].name, 'manifest.json', 'manifest.json is tar entry 0');
-  assert.equal(
-    entries[0].size,
-    Buffer.byteLength(JSON.stringify(manifest, null, 2)),
-    'entry-0 size field equals the manifest JSON byte length',
+  assert.equal(entries[0].size, Buffer.byteLength(JSON.stringify(manifest, null, 2)), 'entry-0 size field equals the manifest JSON byte length');
+  assert.ok(
+    entries.every(e => Number.isSafeInteger(e.size) && e.size >= 0),
+    'size fields parse clean',
   );
-  assert.ok(entries.every(e => Number.isSafeInteger(e.size) && e.size >= 0), 'size fields parse clean');
   for (const file of manifest.files.filter(f => !f.missingBlob)) {
     const hit = entries.find(e => e.name === file.path);
     assert.ok(hit, `file entry ${file.path} enumerated`);
@@ -149,7 +151,11 @@ test('89-01: whole-archive sha256 recomputed on the SAME streaming pass equals t
   assert.equal(sha256, sidecar, 'pipe-computed digest equals the .sha256 sidecar');
   assert.equal(sha256, RUN.sha256, 'pipe-computed digest equals the run-row digest');
   let tapped = null;
-  const again = await restore.readArchiveEntries(tarPath(), { onHash: h => { tapped = h; } });
+  const again = await restore.readArchiveEntries(tarPath(), {
+    onHash: h => {
+      tapped = h;
+    },
+  });
   assert.equal(tapped, sidecar, 'onHash observer receives the same digest');
   assert.equal(again.sha256, sidecar);
 });
@@ -170,7 +176,12 @@ test('89-01: an entry name over 100 chars round-trips through the ustar prefix f
     const hit = entries.find(e => e.name === name);
     assert.ok(
       hit,
-      `reader reconstructs prefix+'/'+base — saw: ${entries.map(e => e.name).filter(n => n.includes('d1/')).join(', ') || '(none)'}`,
+      `reader reconstructs prefix+'/'+base — saw: ${
+        entries
+          .map(e => e.name)
+          .filter(n => n.includes('d1/'))
+          .join(', ') || '(none)'
+      }`,
     );
     assert.equal(hit.size, Buffer.byteLength('prefix-field payload\n'));
   } finally {
@@ -217,10 +228,7 @@ test('89-01 extraction: a real archive materializes the FLAT staged tree under r
     assert.ok(fs.existsSync(path.join(destDir, t.path)), `${t.path} extracted`);
   }
   assert.deepEqual(result.flagged, [], 'a clean archive carries zero flagged rows');
-  assert.ok(
-    result.extracted.length >= manifest.tables.length + 2,
-    'manifest + every declared table + both blobs extracted',
-  );
+  assert.ok(result.extracted.length >= manifest.tables.length + 2, 'manifest + every declared table + both blobs extracted');
 });
 
 test('89-01 sweep: planted orphans under restore-staging are removed with an exact count', () => {
@@ -246,10 +254,8 @@ test('89-01 sweep: planted orphans under restore-staging are removed with an exa
    the reader pins; this half owns the HTTP surface.
    ===================================================================== */
 
-const restoreAuditRows = srv =>
-  withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'restore_%' order by created_at, id").all());
-const userIdByEmail = (srv, email) =>
-  withDb(srv.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
+const restoreAuditRows = srv => withDb(srv.dbPath, db => db.prepare("select * from audit_log where action like 'restore_%' order by created_at, id").all());
+const userIdByEmail = (srv, email) => withDb(srv.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
 
 /* A Restore Operator granted through the Phase 85 route (the sanctioned
    authority path — never a row planted by hand). */
@@ -269,25 +275,27 @@ async function makeRestoreOp(server, email) {
    ROUTE is the subject under test (the 86-02 suite idiom). */
 function insertRun(server, row) {
   withDb(server.dbPath, db =>
-    db.prepare(
-      `insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at, uploaded)
+    db
+      .prepare(
+        `insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at, uploaded)
        values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    ).run(
-      row.id,
-      row.taskId ?? null,
-      JSON.stringify(row.scope ?? { kind: 'instance', id: null }),
-      row.trigger ?? 'manual',
-      row.status,
-      row.startedAt ?? 1000,
-      row.finishedAt ?? 2000,
-      row.durationMs ?? 1000,
-      row.sizeBytes ?? 1234,
-      row.sha256 ?? 'a'.repeat(64),
-      row.filename ?? null,
-      row.error ?? null,
-      row.createdAt,
-      row.uploaded ?? 0,
-    ),
+      )
+      .run(
+        row.id,
+        row.taskId ?? null,
+        JSON.stringify(row.scope ?? { kind: 'instance', id: null }),
+        row.trigger ?? 'manual',
+        row.status,
+        row.startedAt ?? 1000,
+        row.finishedAt ?? 2000,
+        row.durationMs ?? 1000,
+        row.sizeBytes ?? 1234,
+        row.sha256 ?? 'a'.repeat(64),
+        row.filename ?? null,
+        row.error ?? null,
+        row.createdAt,
+        row.uploaded ?? 0,
+      ),
   );
 }
 
@@ -371,9 +379,17 @@ test('89-03 list: honest dual-location rows newest-first — real local run, del
 
     /* newest-first by created_at, id desc as tiebreak (the 9044/9051 idiom) */
     const order = rows.map(r => r.createdAt);
-    assert.deepEqual(order, [...order].sort((a, b) => b - a), 'rows are newest-first by created_at');
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => b - a),
+      'rows are newest-first by created_at',
+    );
     const stable = await restoreOp.get('/api/backup/restore/backups');
-    assert.deepEqual(stable.data.runs.map(r => r.runId), rows.map(r => r.runId), 'two consecutive polls return identical row order');
+    assert.deepEqual(
+      stable.data.runs.map(r => r.runId),
+      rows.map(r => r.runId),
+      'two consecutive polls return identical row order',
+    );
 
     /* non-terminal rows are ABSENT — history poison never enters the restore surface */
     assert.ok(!rows.some(r => r.status === 'running'), 'running row absent');
@@ -389,7 +405,23 @@ test('89-03 list: honest dual-location rows newest-first — real local run, del
     assert.equal(local.trigger, 'manual');
     assert.deepEqual(
       Object.keys(local).sort(),
-      ['createdAt', 'filename', 'finishedAt', 'ftp_uploaded', 'location', 'runId', 'sha256', 'sizeBytes', 'smb_uploaded', 'sources', 'startedAt', 'status', 'taskId', 'trigger', 'uploaded'].sort(),
+      [
+        'createdAt',
+        'filename',
+        'finishedAt',
+        'ftp_uploaded',
+        'location',
+        'runId',
+        'sha256',
+        'sizeBytes',
+        'smb_uploaded',
+        'sources',
+        'startedAt',
+        'status',
+        'taskId',
+        'trigger',
+        'uploaded',
+      ].sort(),
       'render-only payload shape — server-derived, client renders verbatim (2026-11-26: mirror flags revealed for the secondary badges; Phase 104 RSRC-03: sources[] joins, server-derived per D-23)',
     );
     assert.deepEqual(local.sources, ['local'], 'sources[] server-derived: local file present, no destinations enabled → local only');
@@ -445,7 +477,12 @@ test('89-03 uploaded: boot ensureColumn adds backup_runs.uploaded to a pre-exist
   });
   const server = await startServer({ dataDir });
   try {
-    const cols = withDb(dbPath, db => db.prepare('pragma table_info(backup_runs)').all().map(c => c.name));
+    const cols = withDb(dbPath, db =>
+      db
+        .prepare('pragma table_info(backup_runs)')
+        .all()
+        .map(c => c.name),
+    );
     assert.ok(cols.includes('uploaded'), 'ensureColumn added uploaded at boot');
     const legacy = withDb(dbPath, db => db.prepare('select uploaded from backup_runs where id = ?').get('legacy-run'));
     assert.equal(legacy.uploaded, 0, 'the pre-existing row defaults to 0 (no data loss, fail-closed badge)');
@@ -522,10 +559,20 @@ test('96-02 destination columns: boot adds ftp_enabled/smb_enabled (backup_tasks
   });
   const server = await startServer({ dataDir });
   try {
-    const taskCols = withDb(dbPath, db => db.prepare('pragma table_info(backup_tasks)').all().map(c => c.name));
+    const taskCols = withDb(dbPath, db =>
+      db
+        .prepare('pragma table_info(backup_tasks)')
+        .all()
+        .map(c => c.name),
+    );
     assert.ok(taskCols.includes('ftp_enabled'), 'ensureColumn added backup_tasks.ftp_enabled at boot');
     assert.ok(taskCols.includes('smb_enabled'), 'ensureColumn added backup_tasks.smb_enabled at boot');
-    const runCols = withDb(dbPath, db => db.prepare('pragma table_info(backup_runs)').all().map(c => c.name));
+    const runCols = withDb(dbPath, db =>
+      db
+        .prepare('pragma table_info(backup_runs)')
+        .all()
+        .map(c => c.name),
+    );
     assert.ok(runCols.includes('ftp_uploaded'), 'ensureColumn added backup_runs.ftp_uploaded at boot');
     assert.ok(runCols.includes('smb_uploaded'), 'ensureColumn added backup_runs.smb_uploaded at boot');
     const task = withDb(dbPath, db => db.prepare('select s3_enabled, ftp_enabled, smb_enabled from backup_tasks where id = ?').get('legacy-task'));
@@ -594,20 +641,33 @@ test('89-03 uploaded: a fully verified S3 upload marks uploaded=1; disabled S3 a
      backup_runs row id, exactly as production installs it at boot. */
   backup.setBackupRunWriter(async ev => {
     if (ev.kind === 'start') {
-      await db.run(
-        'insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)',
-        [ev.runId, ev.taskId ?? null, JSON.stringify({ kind: ev.scope?.kind, id: ev.scope?.id ?? null }), ev.trigger, 'running', ev.startedAt, Date.now()],
-      );
+      await db.run('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)', [
+        ev.runId,
+        ev.taskId ?? null,
+        JSON.stringify({ kind: ev.scope?.kind, id: ev.scope?.id ?? null }),
+        ev.trigger,
+        'running',
+        ev.startedAt,
+        Date.now(),
+      ]);
     } else if (ev.kind === 'complete') {
-      await db.run(
-        'update backup_runs set status = ?, finished_at = ?, duration_ms = ?, size_bytes = ?, sha256 = ?, filename = ? where id = ?',
-        ['succeeded', ev.finishedAt, ev.durationMs, ev.sizeBytes, ev.sha256, ev.filename, ev.runId],
-      );
+      await db.run('update backup_runs set status = ?, finished_at = ?, duration_ms = ?, size_bytes = ?, sha256 = ?, filename = ? where id = ?', [
+        'succeeded',
+        ev.finishedAt,
+        ev.durationMs,
+        ev.sizeBytes,
+        ev.sha256,
+        ev.filename,
+        ev.runId,
+      ]);
     } else if (ev.kind === 'upload_failed') {
-      await db.run(
-        'update backup_runs set status = ?, error = ?, filename = ?, sha256 = ? where id = ?',
-        ['upload_failed', ev.error, ev.filename ?? null, ev.sha256 ?? null, ev.runId],
-      );
+      await db.run('update backup_runs set status = ?, error = ?, filename = ?, sha256 = ? where id = ?', [
+        'upload_failed',
+        ev.error,
+        ev.filename ?? null,
+        ev.sha256 ?? null,
+        ev.runId,
+      ]);
     }
   });
   const sinkConfig = () => ({
@@ -670,7 +730,10 @@ test('89-03 streamVerifyArchive: a clean archive returns the validated manifest 
   assert.equal(res.manifest.formatVersion, 1);
   assert.equal(res.manifest.generator, manifestViaHost.generator);
   assert.deepEqual(res.manifest.scope, manifestViaHost.scope);
-  assert.deepEqual(res.manifest.tables.map(t => t.name), manifestViaHost.tables.map(t => t.name));
+  assert.deepEqual(
+    res.manifest.tables.map(t => t.name),
+    manifestViaHost.tables.map(t => t.name),
+  );
   assert.equal(res.manifest.files.length, manifestViaHost.files.length);
 });
 
@@ -719,10 +782,12 @@ test('89-03 streamVerifyArchive: a corrupt manifest refuses keyed restoreManifes
   };
   await variant(JSON.stringify({ formatVersion: 2, tables: [], files: [], scope: { kind: 'instance' }, createdAt: 1 }), 'unknown formatVersion refuses');
   await variant(JSON.stringify({ formatVersion: 1, tables: 'nope', files: [], scope: { kind: 'instance' }, createdAt: 1 }), 'non-array tables refuse');
-  await variant(JSON.stringify({ formatVersion: 1, tables: [{ name: 'workspaces' }], files: [], scope: { kind: 'instance' }, createdAt: 1 }), 'a table missing classification/rows refuses');
+  await variant(
+    JSON.stringify({ formatVersion: 1, tables: [{ name: 'workspaces' }], files: [], scope: { kind: 'instance' }, createdAt: 1 }),
+    'a table missing classification/rows refuses',
+  );
   fs.rmSync(craftDir, { recursive: true, force: true });
 });
-
 
 /* =====================================================================
    89-03 Task 3 (BKRST-01) — GET /api/backup/restore/preview?runId=
@@ -734,7 +799,12 @@ test('89-03 streamVerifyArchive: a corrupt manifest refuses keyed restoreManifes
    ===================================================================== */
 
 const restoreAuditActions = srv =>
-  withDb(srv.dbPath, db => db.prepare("select action from audit_log where action like 'restore_refused:%' order by created_at, id").all().map(r => r.action));
+  withDb(srv.dbPath, db =>
+    db
+      .prepare("select action from audit_log where action like 'restore_refused:%' order by created_at, id")
+      .all()
+      .map(r => r.action),
+  );
 
 /* Craft an archive under dataDir/backups with host tar (independent of
    the reader under test). Entries: list of { name, content }. Returns
@@ -769,13 +839,26 @@ test('89-03 preview: a local archive streams the manifest — payload is manifes
     assert.ok(Array.isArray(p.tables) && p.tables.length >= 1, 'manifest-derived tables');
     const ws = p.tables.find(t => t.name === 'workspaces');
     assert.ok(ws && ws.rows >= 1 && typeof ws.classification === 'string', 'workspaces row-count present with its classification');
-    assert.ok(p.tables.every(t => Object.keys(t).sort().join(',') === 'classification,name,rows'), 'tables carry ONLY name/classification/rows');
+    assert.ok(
+      p.tables.every(t => Object.keys(t).sort().join(',') === 'classification,name,rows'),
+      'tables carry ONLY name/classification/rows',
+    );
     assert.ok(Array.isArray(p.files) && p.files.length >= 1, 'manifest-derived files');
-    assert.deepEqual(p.files.map(f => Object.keys(f).sort()), p.files.map(() => ['ext', 'flagged', 'name', 'size'].sort()), 'files carry ONLY name/ext/size/flagged');
+    assert.deepEqual(
+      p.files.map(f => Object.keys(f).sort()),
+      p.files.map(() => ['ext', 'flagged', 'name', 'size'].sort()),
+      'files carry ONLY name/ext/size/flagged',
+    );
     assert.equal(p.fileCount, p.files.length);
     assert.equal(p.missingBlobCount, 0, 'a clean archive has zero missing blobs');
-    assert.ok(p.files.every(f => f.flagged === false), 'clean blobs are unflagged');
-    assert.ok(p.skippedEntries.some(s => s.name === 'projects.db'), 'instance archives skip-and-record DATA_DIR-relative entries (extraction parity)');
+    assert.ok(
+      p.files.every(f => f.flagged === false),
+      'clean blobs are unflagged',
+    );
+    assert.ok(
+      p.skippedEntries.some(s => s.name === 'projects.db'),
+      'instance archives skip-and-record DATA_DIR-relative entries (extraction parity)',
+    );
   } finally {
     await server.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });
@@ -813,9 +896,7 @@ test('89-03 preview: a corrupt manifest refuses keyed restoreManifestCorrupt; an
     const restoreOp = await makeRestoreOp(server, 'rop-craft@test.local');
 
     // corrupt manifest: real digest in the row, broken JSON inside
-    const corrupt = craftArchive(dataDir, 'corrupt-manifest.tar.gz', [
-      { name: 'manifest.json', content: '{ this is not json' },
-    ]);
+    const corrupt = craftArchive(dataDir, 'corrupt-manifest.tar.gz', [{ name: 'manifest.json', content: '{ this is not json' }]);
     insertRun(server, { id: 'run-corrupt', status: 'succeeded', filename: corrupt.filename, sha256: corrupt.sha256, createdAt: 2000 });
     const bad = await restoreOp.get('/api/backup/restore/preview?runId=run-corrupt');
     assert.equal(bad.status, 400, `corrupt manifest: ${JSON.stringify(bad.data)}`);

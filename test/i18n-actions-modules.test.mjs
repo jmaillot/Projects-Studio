@@ -144,7 +144,7 @@ test('the keyboard map keeps its route keys and its action ids', () => {
   /* The route map's keys are single-letter shortcuts and its values are
      route ids — machine identifiers (D-08). A byte-stable anchor for the
      GO_MAP literal and one action call. */
-  assert.ok(src.includes("const GO_MAP = {"), 'the route map moved');
+  assert.ok(src.includes('const GO_MAP = {'), 'the route map moved');
   assert.ok(
     src.includes("h: 'home'") &&
       src.includes("t: 'mytasks'") &&

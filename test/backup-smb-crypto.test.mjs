@@ -33,11 +33,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import {
-  md4, utf16le, ntlmHash, ntlmv2Hash,
-  buildNtlmType1, parseNtlmType2, buildNtlmType3, sessionBaseKey,
-  deriveSigningKey,
-} from '../export/smb.js';
+import { md4, utf16le, ntlmHash, ntlmv2Hash, buildNtlmType1, parseNtlmType2, buildNtlmType3, sessionBaseKey, deriveSigningKey } from '../export/smb.js';
 
 /* --------------------------------------------------------------------
    MD4 — RFC 1320 §A.5 (7/7)
@@ -94,20 +90,22 @@ const CLIENT_NONCE = Buffer.from([0xff, 0xff, 0xff, 0x00, 0x11, 0x22, 0x33, 0x44
 const TIMESTAMP = Buffer.alloc(8);
 TIMESTAMP.writeBigUInt64LE(0x0090d336b734c301n, 0);
 // Concrete TargetInfo: MsvAvNbDomainName("DOMAIN") + MsvAvEOL terminator.
-const TARGET_INFO = Buffer.concat([
-  Buffer.from([0x02, 0x00, 0x0c, 0x00]), utf16le('DOMAIN'), Buffer.from([0x00, 0x00, 0x00, 0x00]),
-]);
+const TARGET_INFO = Buffer.concat([Buffer.from([0x02, 0x00, 0x0c, 0x00]), utf16le('DOMAIN'), Buffer.from([0x00, 0x00, 0x00, 0x00])]);
 
 function buildType2Fixture() {
   const targetInfo = TARGET_INFO;
   const buf = Buffer.alloc(52 + targetInfo.length);
   buf.write('NTLMSSP\0', 0, 'latin1');
-  buf.writeUInt32LE(2, 8);                    // type 2
-  buf.writeUInt16LE(0, 12); buf.writeUInt16LE(0, 14); buf.writeUInt32LE(52, 16); // target name (empty) @52
-  buf.writeUInt32LE(0x00880201, 20);          // flags: Unicode | NTLM | NTLM2key | TARGET_INFO
-  CHALLENGE.copy(buf, 24);                    // ServerChallenge @24
-  Buffer.alloc(8).copy(buf, 32);              // Context
-  buf.writeUInt16LE(targetInfo.length, 40); buf.writeUInt16LE(targetInfo.length, 42); buf.writeUInt32LE(52, 44);
+  buf.writeUInt32LE(2, 8); // type 2
+  buf.writeUInt16LE(0, 12);
+  buf.writeUInt16LE(0, 14);
+  buf.writeUInt32LE(52, 16); // target name (empty) @52
+  buf.writeUInt32LE(0x00880201, 20); // flags: Unicode | NTLM | NTLM2key | TARGET_INFO
+  CHALLENGE.copy(buf, 24); // ServerChallenge @24
+  Buffer.alloc(8).copy(buf, 32); // Context
+  buf.writeUInt16LE(targetInfo.length, 40);
+  buf.writeUInt16LE(targetInfo.length, 42);
+  buf.writeUInt32LE(52, 44);
   targetInfo.copy(buf, 52);
   return buf;
 }
@@ -117,7 +115,8 @@ test('ntlmv2Hash: HMAC-MD5(ntHash, UTF-16LE(UPPER(user)+domain)), hand-written c
   // Independent hand-written construction (sigv4-pin idiom): the v2 hash
   // must equal HMAC-MD5 over the spec-verbatim input built here, NOT via
   // ntlmv2Hash's own concat path.
-  const expected = crypto.createHmac('md5', Buffer.from('cd06ca7c7e10c99b1d33b7485a2ed808', 'hex'))
+  const expected = crypto
+    .createHmac('md5', Buffer.from('cd06ca7c7e10c99b1d33b7485a2ed808', 'hex'))
     .update(Buffer.from('USER', 'utf16le'))
     .update(Buffer.from('DOMAIN', 'utf16le'))
     .digest();
@@ -159,9 +158,10 @@ test('buildNtlmType3: byte-exact chain — NTProofStr++blob, LMv2, SessionBaseKe
   assert.equal(out.ntProofStr.toString('hex'), '46ed51d932c09ed336c2bd76f87a39f9');
   assert.equal(out.sessionBaseKey.toString('hex'), '022354a8c45e2ea979b0b6bb3fab2e24');
   // v2 hash re-pinned via the same independent construction as above.
-  assert.equal(out.ntlmv2Hash.toString('hex'),
-    crypto.createHmac('md5', Buffer.from('cd06ca7c7e10c99b1d33b7485a2ed808', 'hex'))
-      .update(Buffer.from('USERDOMAIN', 'utf16le')).digest().toString('hex'));
+  assert.equal(
+    out.ntlmv2Hash.toString('hex'),
+    crypto.createHmac('md5', Buffer.from('cd06ca7c7e10c99b1d33b7485a2ed808', 'hex')).update(Buffer.from('USERDOMAIN', 'utf16le')).digest().toString('hex'),
+  );
 
   assert.equal(msg.readUInt16LE(20), 16 + out.blob.length, 'NT response length = proof(16)+blob');
   assert.equal(out.lmv2.length, 24, 'LMv2 is exactly 24 bytes');
@@ -185,17 +185,14 @@ test('buildNtlmType3: byte-exact chain — NTProofStr++blob, LMv2, SessionBaseKe
   // SessionBaseKey = HMAC-MD5(ntlmv2Hash, NTProofStr) — chain consistency.
   const sbk = crypto.createHmac('md5', out.ntlmv2Hash).update(out.ntProofStr).digest();
   assert.equal(out.sessionBaseKey.toString('hex'), sbk.toString('hex'));
-  assert.equal(
-    sessionBaseKey(out.ntlmv2Hash, out.ntProofStr).toString('hex'),
-    sbk.toString('hex'),
-    'standalone sessionBaseKey() agrees',
-  );
+  assert.equal(sessionBaseKey(out.ntlmv2Hash, out.ntProofStr).toString('hex'), sbk.toString('hex'), 'standalone sessionBaseKey() agrees');
 
   // LMv2 = HMAC-MD5(v2hash, challenge ++ nonce) ++ nonce.
-  const lmv2 = crypto.createHmac('md5', out.ntlmv2Hash)
-    .update(Buffer.concat([CHALLENGE, CLIENT_NONCE])).digest();
-  assert.equal(out.lmv2.toString('hex'),
-    Buffer.concat([lmv2, CLIENT_NONCE]).toString('hex'));
+  const lmv2 = crypto
+    .createHmac('md5', out.ntlmv2Hash)
+    .update(Buffer.concat([CHALLENGE, CLIENT_NONCE]))
+    .digest();
+  assert.equal(out.lmv2.toString('hex'), Buffer.concat([lmv2, CLIENT_NONCE]).toString('hex'));
 
   // User buffer carries 'user' UTF-16LE (case-preserved), workstation empty ok.
   const userLen = msg.readUInt16LE(36);
@@ -212,9 +209,11 @@ test('deriveSigningKey: HMAC-SHA256(sbk, SMB2AESKey+0x00)[:16] — self-pinned',
   const out = buildNtlmType3(t2, 'user', 'DOMAIN', 'SecREt01', CLIENT_NONCE, TIMESTAMP);
   const key = deriveSigningKey(out.sessionBaseKey);
   assert.equal(key.length, 16);
-  const expected = crypto.createHmac('sha256', out.sessionBaseKey)
+  const expected = crypto
+    .createHmac('sha256', out.sessionBaseKey)
     .update(Buffer.concat([Buffer.from('SMB2AESKey', 'latin1'), Buffer.from([0x00])]))
-    .digest().subarray(0, 16);
+    .digest()
+    .subarray(0, 16);
   assert.equal(key.toString('hex'), expected.toString('hex'));
   assert.equal(key.toString('hex'), '8faae6a2cbf71e317031379d7cd02c08');
 });
@@ -231,13 +230,10 @@ test('deriveSigningKey: HMAC-SHA256(sbk, SMB2AESKey+0x00)[:16] — self-pinned',
    pinned here (deviation documented in 99-01-SUMMARY).
    ===================================================================== */
 
-import {
-  encodeNbssHeader, createFrameParser, encodeNbssSessionRequest,
-  encodeSmb2Header, decodeSmb2Header,
-} from '../export/smb.js';
+import { encodeNbssHeader, createFrameParser, encodeNbssSessionRequest, encodeSmb2Header, decodeSmb2Header } from '../export/smb.js';
 
 test('encodeNbssHeader: 4-byte big-endian, 0x1FFFF encodes exactly', () => {
-  const h = encodeNbssHeader(0x00, 0x1FFFF);
+  const h = encodeNbssHeader(0x00, 0x1ffff);
   assert.equal(h.length, 4);
   assert.deepEqual([...h], [0x00, 0x01, 0xff, 0xff], '17th bit lives in byte-1 bit 0 (RFC 1002)');
   const h2 = encodeNbssHeader(0x81, 0);
@@ -247,7 +243,7 @@ test('encodeNbssHeader: 4-byte big-endian, 0x1FFFF encodes exactly', () => {
 test('encodeNbssHeader: 0x20000 refuses with keyed generic protocol violation', () => {
   assert.throws(
     () => encodeNbssHeader(0x00, 0x20000),
-    (e) => e.smbClass === 'generic' && e.code === 'smbGeneric',
+    e => e.smbClass === 'generic' && e.code === 'smbGeneric',
   );
 });
 
@@ -270,10 +266,7 @@ test('createFrameParser: 1-byte-then-remainder split reassembles one frame with 
 test('createFrameParser: two frames in one chunk dispatch in order', () => {
   const a = Buffer.from('AAAA');
   const b = Buffer.from('BBBBBB');
-  const both = Buffer.concat([
-    encodeNbssHeader(0x00, a.length), a,
-    encodeNbssHeader(0x00, b.length), b,
-  ]);
+  const both = Buffer.concat([encodeNbssHeader(0x00, a.length), a, encodeNbssHeader(0x00, b.length), b]);
   const r = createFrameParser().feed(both);
   assert.equal(r.frames.length, 2);
   assert.equal(r.frames[0].payload.toString(), 'AAAA');
@@ -340,9 +333,13 @@ test('SMB2 header round-trips all fields byte-exactly (little-endian)', () => {
 
 test('async-flag reply decodes without misreading SessionId (AsyncId @32)', () => {
   const hdr = encodeSmb2Header({
-    command: 0x09, status: 0x00000103, credits: 1,
+    command: 0x09,
+    status: 0x00000103,
+    credits: 1,
     flags: 0x00000002 | 0x00000001, // ASYNC | REPLY
-    messageId: 42n, asyncId: 0xdeadbeefn, sessionId: 0x0102030405060708n,
+    messageId: 42n,
+    asyncId: 0xdeadbeefn,
+    sessionId: 0x0102030405060708n,
   });
   const d = decodeSmb2Header(hdr);
   assert.equal(d.flags & 0x00000002, 0x00000002);
@@ -365,14 +362,14 @@ import { smbErrorFrom, smbScrubMessage } from '../export/smb.js';
 
 test('smbErrorFrom: status→smbClass map (SC-3 closed 9-enum)', () => {
   const cases = [
-    [0xc000006d, 'authFailed'],   // LOGON_FAILED
-    [0xc000006a, 'authFailed'],   // WRONG_PASSWORD
-    [0xc0000064, 'authFailed'],   // NO_SUCH_USER
-    [0xc00000cc, 'shareNotFound'],// BAD_NETWORK_NAME
+    [0xc000006d, 'authFailed'], // LOGON_FAILED
+    [0xc000006a, 'authFailed'], // WRONG_PASSWORD
+    [0xc0000064, 'authFailed'], // NO_SUCH_USER
+    [0xc00000cc, 'shareNotFound'], // BAD_NETWORK_NAME
     [0xc0000022, 'treeConnectFailed'], // ACCESS_DENIED
     [0xc0000035, 'nameConflict'], // OBJECT_NAME_COLLISION
-    [0xc000007f, 'noSpace'],      // DISK_FULL
-    [0xc0000044, 'noSpace'],      // QUOTA_EXCEEDED
+    [0xc000007f, 'noSpace'], // DISK_FULL
+    [0xc0000044, 'noSpace'], // QUOTA_EXCEEDED
     ['SMB_SIGNING_REFUSED', 'signingRequired'],
     [0xc000005a, 'sessionExpired'], // NETWORK_SESSION_EXPIRED
     [0xc0000034, 'pathNotFound'], // OBJECT_NAME_NOT_FOUND (100-01 additive — prune idempotency)
@@ -404,9 +401,9 @@ test('D-04 scrub: poisoned type-3/NT-response/password fixtures never appear in 
   const password = 'SecREt01';
   const t2 = parseNtlmType2(buildType2Fixture());
   const out = buildNtlmType3(t2, 'user', 'DOMAIN', password, CLIENT_NONCE, TIMESTAMP);
-  const poison1 = out.message.toString('latin1');                 // type-3 blob
+  const poison1 = out.message.toString('latin1'); // type-3 blob
   const poison2 = out.ntProofStr.toString('hex') + out.lmv2.toString('hex'); // NT/LMv2 response hex
-  const poison3 = out.sessionBaseKey.toString('hex');             // key bytes hex
+  const poison3 = out.sessionBaseKey.toString('hex'); // key bytes hex
 
   const errs = [
     smbErrorFrom(0xc000006d),

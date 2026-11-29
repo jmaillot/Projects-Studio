@@ -26,12 +26,19 @@ let factorSnap; // totp_factors snapshot after the copy boot (M2 baseline)
 let schemaSnap; // pragma table_info snapshot after the copy boot (M2 baseline)
 
 const factors = () => withDb(server.dbPath, db => db.prepare('select * from totp_factors order by created_at').all());
-const factorInfo = () => withDb(server.dbPath, db => db.prepare("pragma table_info('totp_factors')").all().map(c => ({ ...c })));
+const factorInfo = () =>
+  withDb(server.dbPath, db =>
+    db
+      .prepare("pragma table_info('totp_factors')")
+      .all()
+      .map(c => ({ ...c })),
+  );
 const prefactorBackups = () => fs.readdirSync(dataDir).filter(name => name.startsWith('projects-prefactors-') && name.endsWith('.db'));
 const userIdOf = email => withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
 const recoveryRows = email =>
   withDb(server.dbPath, db =>
-    db.prepare('select rc.* from recovery_codes rc join users u on u.id = rc.user_id where u.email = ? order by rc.created_at').all(email));
+    db.prepare('select rc.* from recovery_codes rc join users u on u.id = rc.user_id where u.email = ? order by rc.created_at').all(email),
+  );
 /* Zero a user's per-factor replay guards so a current-window code verifies (D-04). */
 const zeroFactorSteps = (email = EMAIL) =>
   withDb(server.dbPath, db => db.prepare('update totp_factors set last_step = 0 where user_id = (select id from users where email = ?)').run(email));
@@ -247,14 +254,10 @@ test('T8b: legacy enroll/enable are fenced once factor rows exist (TOTP2-05/CR-0
   const uid = userIdOf(email);
   withDb(server.dbPath, db => db.prepare('update users set two_fa_enabled = 1 where id = ?').run(uid));
   withDb(server.dbPath, db =>
-    db.prepare('insert into totp_factors (id, user_id, name, secret, last_step, created_at) values (?,?,?,?,?,?)').run(
-      'fence-factor',
-      uid,
-      'Other',
-      'v1:fence',
-      0,
-      Date.now(),
-    ));
+    db
+      .prepare('insert into totp_factors (id, user_id, name, secret, last_step, created_at) values (?,?,?,?,?,?)')
+      .run('fence-factor', uid, 'Other', 'v1:fence', 0, Date.now()),
+  );
   // Legacy enroll on a 2FA-enabled account is refused (TOTP2-05) — no new
   // pending secret is minted, no factor row is stacked.
   const enroll2 = await c.post('/api/auth/tfa/enroll', { currentPassword: PASSWORD });
@@ -287,11 +290,15 @@ test('T9: removing a factor with a code from the REMOVED factor itself is refuse
   assert.equal(factors().filter(f => f.user_id === userIdOf(EMAIL)).length, 2, 'no row was deleted');
 });
 
-test('T10: removing with a REMAINING factor\'s code succeeds and the survivor still logs in (D-15/D-16)', async () => {
+test("T10: removing with a REMAINING factor's code succeeds and the survivor still logs in (D-15/D-16)", async () => {
   zeroFactorSteps(EMAIL);
   const auth = (await loginTfa(server.base, EMAIL, PASSWORD, totpAt(plainSecret, Date.now() / 1000))).client;
-  const [primaryId, tabletId] = factors().filter(f => f.user_id === userIdOf(EMAIL)).map(f => f.id);
-  const recoveryBefore = recoveryRows(EMAIL).map(r => r.code_hash).sort();
+  const [primaryId, tabletId] = factors()
+    .filter(f => f.user_id === userIdOf(EMAIL))
+    .map(f => f.id);
+  const recoveryBefore = recoveryRows(EMAIL)
+    .map(r => r.code_hash)
+    .sort();
   // The code comes from the SURVIVOR (Tablet), not the removed primary.
   zeroFactorSteps(EMAIL);
   const res = await auth.post('/api/auth/tfa/factors/remove', {
@@ -303,7 +310,14 @@ test('T10: removing with a REMAINING factor\'s code succeeds and the survivor st
   const rows = factors().filter(f => f.user_id === userIdOf(EMAIL));
   assert.equal(rows.length, 1, 'only the target row died');
   assert.equal(rows[0].id, tabletId, 'the remaining factor survives');
-  assert.equal(recoveryRows(EMAIL).map(r => r.code_hash).sort().join(), recoveryBefore.join(), 'recovery codes untouched (D-17)');
+  assert.equal(
+    recoveryRows(EMAIL)
+      .map(r => r.code_hash)
+      .sort()
+      .join(),
+    recoveryBefore.join(),
+    'recovery codes untouched (D-17)',
+  );
   // The survivor still authenticates at login.
   zeroFactorSteps(EMAIL);
   const l = await loginTfa(server.base, EMAIL, PASSWORD, totpAt(plainSecret2, Date.now() / 1000));
@@ -327,7 +341,7 @@ test('T11: removing the LAST factor runs the disable teardown verbatim (D-18/TOT
   const othersGone = await other.get('/api/auth/tfa/factors');
   assert.equal(othersGone.status, 401, 'other sessions were revoked');
   const keepAlive = await keep.get('/api/auth/tfa/factors');
-  assert.equal(keepAlive.status, 200, 'the caller\'s own session survives (revoke-others-keep-current)');
+  assert.equal(keepAlive.status, 200, "the caller's own session survives (revoke-others-keep-current)");
 });
 
 test('T13: no half-state after the last removal — zero factors, 2FA off (Pitfall 4)', async () => {
@@ -348,7 +362,9 @@ test('T12: a single (non-last) factor removal does NOT rotate recovery codes (D-
   const s1 = enroll.data.secret;
   const enable = await c.post('/api/auth/tfa/enable', { code: totpAt(s1, Date.now() / 1000) });
   assert.equal(enable.status, 200);
-  const before = recoveryRows(email).map(r => r.code_hash).sort();
+  const before = recoveryRows(email)
+    .map(r => r.code_hash)
+    .sort();
   assert.equal(before.length, 10);
   // Add a second factor (step-up from the first), then remove it.
   zeroFactorSteps(email);
@@ -358,14 +374,23 @@ test('T12: a single (non-last) factor removal does NOT rotate recovery codes (D-
   assert.equal(enable2.status, 200, `enable2: ${JSON.stringify(enable2.data)}`);
   assert.equal(enable2.data.recoveryCodes, undefined, 'no rotation on the additional enable (D-17)');
   zeroFactorSteps(email);
-  const spareId = factors().filter(f => f.user_id === userIdOf(email)).map(f => f.id)[1];
+  const spareId = factors()
+    .filter(f => f.user_id === userIdOf(email))
+    .map(f => f.id)[1];
   const rm = await c.post('/api/auth/tfa/factors/remove', {
     factorId: spareId,
     currentPassword: PASSWORD,
     code: totpAt(s1, Date.now() / 1000),
   });
   assert.equal(rm.status, 200, `remove: ${JSON.stringify(rm.data)}`);
-  assert.equal(recoveryRows(email).map(r => r.code_hash).sort().join(), before.join(), 'recovery codes byte-identical — no rotation');
+  assert.equal(
+    recoveryRows(email)
+      .map(r => r.code_hash)
+      .sort()
+      .join(),
+    before.join(),
+    'recovery codes byte-identical — no rotation',
+  );
   const urow = withDb(server.dbPath, db => db.prepare('select two_fa_enabled from users where email = ?').get(email));
   assert.equal(urow.two_fa_enabled, 1, '2FA stays on with one factor left');
 });

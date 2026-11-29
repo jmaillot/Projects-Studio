@@ -8,14 +8,7 @@
    ===================================================================== */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  parseReply,
-  createReplyState,
-  parseEpsvPort,
-  parsePasvPort,
-  ftpErrorFrom,
-  scrubFtpLine,
-} from '../export/ftp.js';
+import { parseReply, createReplyState, parseEpsvPort, parsePasvPort, ftpErrorFrom, scrubFtpLine } from '../export/ftp.js';
 
 test('golden vector: multiline 2xx with embedded same-code body line (P2 pin)', () => {
   const r = parseReply('200-Command okay\r\n200-body starts with 200- digits\r\n200 done\r\n');

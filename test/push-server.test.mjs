@@ -30,7 +30,9 @@ let stranger;
 const keyFile = () => path.join(tempDir, 'vapid-keys.json');
 const storedKeys = () => JSON.parse(fs.readFileSync(keyFile(), 'utf8'));
 const subs = () =>
-  withDb(server.dbPath, db => db.prepare('select workspace_id, user_id, endpoint, p256dh, auth, label, created_at, last_seen_at from push_subscriptions order by created_at').all());
+  withDb(server.dbPath, db =>
+    db.prepare('select workspace_id, user_id, endpoint, p256dh, auth, label, created_at, last_seen_at from push_subscriptions order by created_at').all(),
+  );
 
 before(async () => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-push-'));
@@ -133,7 +135,11 @@ test('oversized labels are byte-capped, not rejected', async () => {
 
 test('DELETE removes only the caller own row by endpoint', async () => {
   // Second device on a second row.
-  await owner.post(`/api/me/push-subscriptions?workspace=${ws.id}`, { ...CANONICAL, endpoint: 'https://push.example.com/send/device2', label: 'Phone — Safari' });
+  await owner.post(`/api/me/push-subscriptions?workspace=${ws.id}`, {
+    ...CANONICAL,
+    endpoint: 'https://push.example.com/send/device2',
+    label: 'Phone — Safari',
+  });
   assert.equal(subs().length, 2);
   const del = await owner.del(`/api/me/push-subscriptions?workspace=${ws.id}&endpoint=${encodeURIComponent(CANONICAL.endpoint)}`);
   assert.equal(del.status, 200);
@@ -361,11 +367,7 @@ test('404/410 from the push service deletes the row in the same pass; success up
   await new Promise(r => setTimeout(r, 20)); // last_seen_at is ms-resolution — let it move
   await putNotif(fx, mention('n-f4', fx.mA.member_id, 'mB', null));
   const rows = sinkRows().filter(r => r.workspace_id === fx.ws.id);
-  assert.deepEqual(
-    rows.map(r => r.endpoint).sort(),
-    ['https://push.example.com/send/f4-ok'],
-    'dead 404/410 rows swept, live row kept',
-  );
+  assert.deepEqual(rows.map(r => r.endpoint).sort(), ['https://push.example.com/send/f4-ok'], 'dead 404/410 rows swept, live row kept');
   assert.ok(rows[0].last_seen_at > seenBefore, 'last_seen_at refreshed on success');
 });
 
@@ -392,7 +394,9 @@ test('per-device test-send route: real payload path with the test marker, caller
   const other = await sinkAccount('Sink Peer', 'push-sink-peer@test.local');
   const fx = await sinkWorkspace({ extraMembers: [{ id: 'mB', name: 'Bob' }] });
   // Invite the peer as a real member so route guard ladders (membership 404s) differ from row ownership.
-  const mem = withDb(sink.dbPath, db => db.prepare('select member_id, user_id from memberships where workspace_id = ? and user_id = ?').get(fx.ws.id, fx.mA.user_id));
+  const mem = withDb(sink.dbPath, db =>
+    db.prepare('select member_id, user_id from memberships where workspace_id = ? and user_id = ?').get(fx.ws.id, fx.mA.user_id),
+  );
   assert.ok(mem);
   await subscribe(fx.client, fx.ws.id, 'https://push.example.com/send/f6-owner');
   await subscribe(other, fx.ws.id, 'https://push.example.com/send/f6-peer');
@@ -444,7 +448,9 @@ test('reminder pass pushes for a DIGEST user (D-10) with the inbox row untouched
   await subscribe(fxDigest.client, fxDigest.ws.id, 'https://push.example.com/send/g1');
   const emitted = await triggerPass(AT8);
   assert.equal(emitted.filter(n => n.task === 'tr1').length, 1, 'reminder emitted exactly once (reminders_sent claim)');
-  const send = sinkSends().filter(s => s.endpoint === 'https://push.example.com/send/g1').at(-1);
+  const send = sinkSends()
+    .filter(s => s.endpoint === 'https://push.example.com/send/g1')
+    .at(-1);
   assert.ok(send, 'digest user received the reminder push (push never digest-suppressed)');
   assert.equal(send.payload.title, 'Task due', 'D-16 reminder title carries no sender');
   assert.equal(send.payload.body, 'PUSH-3 Digest reminder');
@@ -462,8 +468,6 @@ test('reminder pass pushes for a DIGEST user (D-10) with the inbox row untouched
   const docOff = withDb(sink.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(fxOff.ws.id));
   assert.match(docOff.doc, /due_reminder/, 'inbox row survives the push gate');
 });
-
-
 
 test('restart with no env loads the SAME persisted keys and keeps subscriptions (PUSH-05 tracer proof)', async () => {
   const keysBefore = storedKeys();
@@ -488,5 +492,8 @@ test('restart with no env loads the SAME persisted keys and keeps subscriptions 
   assert.equal(post.status, 200, 'route still works after restart');
   const rows = subs();
   assert.equal(rows.length, 2, 'pre-restart row survived + one new subscription');
-  assert.ok(rows.some(r => r.endpoint === 'https://push.example.com/send/device2'), 'pre-restart row still present');
+  assert.ok(
+    rows.some(r => r.endpoint === 'https://push.example.com/send/device2'),
+    'pre-restart row still present',
+  );
 });

@@ -70,8 +70,16 @@ test('CARRY-02: writeRestoreRunRow start-insert names created_by (write-once)', 
   const s = serverSrc();
   const writerStart = s.indexOf('const writeRestoreRunRow =');
   const writer = s.slice(writerStart, s.indexOf('setRestoreRunWriter(', writerStart));
-  assert.match(writer, /insert into restore_runs \(id, scope, trigger, status, stage, archive_name, created_by, started_at, created_at\) values \(\?,\?,\?,\?,\?,\?,\?,\?,\?\)/, 'the start insert names created_by in the explicit column list');
-  assert.match(writer, /typeof event\.createdBy === 'string' \? event\.createdBy : null/, 'createdBy binds conditionally (string or null — legacy/missing never a non-string)');
+  assert.match(
+    writer,
+    /insert into restore_runs \(id, scope, trigger, status, stage, archive_name, created_by, started_at, created_at\) values \(\?,\?,\?,\?,\?,\?,\?,\?,\?\)/,
+    'the start insert names created_by in the explicit column list',
+  );
+  assert.match(
+    writer,
+    /typeof event\.createdBy === 'string' \? event\.createdBy : null/,
+    'createdBy binds conditionally (string or null — legacy/missing never a non-string)',
+  );
   /* The other branches stay untouched: created_by is write-once at start */
   assert.ok(!writer.includes('created_by ='), 'no update branch writes created_by (write-once discipline)');
 });
@@ -102,11 +110,7 @@ test('CARRY-03: the SSO callback outer catch logs ONE fixed non-interpolated lin
 
 test('CARRY-04: the DEPLOY.md symptom table carries the email-optional-claim row', () => {
   const s = readFileSync(new URL('../docs/DEPLOY.md', import.meta.url), 'utf8');
-  for (const fragment of [
-    'One user fails sign-in where another succeeds',
-    'Azure AD omits the optional `email` claim',
-    'Add optional claim → `email`',
-  ]) {
+  for (const fragment of ['One user fails sign-in where another succeeds', 'Azure AD omits the optional `email` claim', 'Add optional claim → `email`']) {
     assert.ok(s.includes(fragment), `the symptom row contains: ${fragment}`);
   }
 });

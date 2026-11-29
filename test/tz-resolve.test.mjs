@@ -42,7 +42,11 @@ test('T-44-01: hostile input never throws and always falls back to Europe/Paris'
 
 test('A2: aliases and case variants are accepted and stored canonical (G-44-3, deliberate spec change)', () => {
   assert.equal(resolveTz('Asia/Tokyo'), 'Asia/Tokyo');
-  assert.equal(resolveTz('America/Argentina/Buenos_Aires'), 'America/Buenos_Aires', 'multi-segment zone canonicalizes to this ICU\'s supported id (selectable in the list)');
+  assert.equal(
+    resolveTz('America/Argentina/Buenos_Aires'),
+    'America/Buenos_Aires',
+    "multi-segment zone canonicalizes to this ICU's supported id (selectable in the list)",
+  );
   assert.equal(resolveTz('US/Pacific'), 'America/Los_Angeles', 'legacy alias canonicalized');
   assert.equal(resolveTz('america/new_york'), 'America/New_York', 'case-variant input, canonical output');
   assert.equal(resolveTz('UTC'), 'UTC');

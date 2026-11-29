@@ -180,8 +180,7 @@ function fakeBip(outcome = 'accepted') {
   return ev;
 }
 
-const banner = () =>
-  globalThis.document.body.children.find(c => c._classes.has('install-banner') && !c.removed);
+const banner = () => globalThis.document.body.children.find(c => c._classes.has('install-banner') && !c.removed);
 const ctaBtn = el => el && el.children.find(c => c._classes.has('install-cta'));
 const xBtn = el => el && el.children.find(c => c._classes.has('ibtn-xs'));
 
@@ -542,12 +541,18 @@ test('main.js wires the banner through the [73-01] lazy-import block only', () =
 
 test('the banner module carries the pure seams and the cooldown contract', () => {
   const mod = fs.readFileSync(new URL('../src/features/install-banner.js', import.meta.url), 'utf8');
-  for (const exp of ['export function onBip(', 'export function onInstalled(', 'export function checkIos(', 'export function isIos(', 'export function cooldownExpired('])
+  for (const exp of [
+    'export function onBip(',
+    'export function onInstalled(',
+    'export function checkIos(',
+    'export function isIos(',
+    'export function cooldownExpired(',
+  ])
     assert.ok(mod.includes(exp), `missing export: ${exp}`);
   assert.ok(mod.includes('pwa.installDismissedAt'), 'the cooldown key lives in the chunk');
   assert.ok(mod.includes('14 * 864e5'), 'the 14-day window is explicit');
   assert.ok(mod.includes('document.body.appendChild'), 'body-level mount, outside the app root (A1)');
-  assert.ok(mod.includes("(display-mode: standalone)"), 'standalone detection present');
+  assert.ok(mod.includes('(display-mode: standalone)'), 'standalone detection present');
   /* the ONLY prompt() call site is the Install click handler */
   const promptSites = mod.match(/\.prompt\(\)/g) || [];
   assert.equal(promptSites.length, 1, 'exactly one prompt() call site in the module');
@@ -750,9 +755,7 @@ test('a real vite build emits exactly one lazy install-banner chunk (D-09)', () 
 
 test('the entry chunk grew by at most 200 bytes over the pre-banner baseline (D-09)', () => {
   assert.equal(buildErr, '', buildErr || 'build ok');
-  const baseline = JSON.parse(
-    fs.readFileSync(new URL('./fixtures/banner-entry-baseline.json', import.meta.url), 'utf8'),
-  );
+  const baseline = JSON.parse(fs.readFileSync(new URL('./fixtures/banner-entry-baseline.json', import.meta.url), 'utf8'));
   const entry = builtChunks().filter(c => /^index-/.test(c.name));
   assert.ok(entry.length === 1, `one index-* entry chunk expected:\n${entry.map(c => c.name).join('\n')}`);
   const delta = entry[0].bytes - baseline.baseline;

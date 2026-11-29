@@ -122,10 +122,7 @@ test('a stale dist refuses fail-closed: exit 1 and the exact stale message', asy
     fs.writeFileSync(MANIFEST, pristineManifest.replace('"file"', '"file" '));
     const result = await collect(spawnGuard({ port: stalePort, dataDir }));
     assert.equal(result.code, 1, `the wrapper must exit 1 on a stale dist (got ${result.code})`);
-    assert.ok(
-      result.stderr.includes('dist/ stale — run `npm run build`'),
-      `stderr must carry the exact actionable message\n${result.stderr}`,
-    );
+    assert.ok(result.stderr.includes('dist/ stale — run `npm run build`'), `stderr must carry the exact actionable message\n${result.stderr}`);
   } finally {
     /* Restore before anything else can observe the doctored state. */
     fs.writeFileSync(MANIFEST, pristineManifest);

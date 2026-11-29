@@ -43,7 +43,10 @@ test('(a) my-access derives ONLY from the server response — payload-driven, ne
   assert.match(b, /if \(api\.enabled && !S\.ui\.myAccessData && !S\.ui\.myAccessErr\) refreshMyAccess\(\);/, 'the payload-driven kick moved');
   assert.match(b, /else if \(!data\.workspaces\.length\)/, 'the payload shape (data.workspaces, 95-02 aggregate) moved');
   assert.match(b, /body = data\.workspaces\s*\n\s*\.map\(/, 'the my-access groups no longer render from the payload');
-  assert.ok(!/visibleProjects\(\)/.test(b.replace(/never from\s+visibleProjects\(\)/, '')), 'my-access calls visibleProjects() — the client doc is not the truth-teller');
+  assert.ok(
+    !/visibleProjects\(\)/.test(b.replace(/never from\s+visibleProjects\(\)/, '')),
+    'my-access calls visibleProjects() — the client doc is not the truth-teller',
+  );
 });
 
 test('(b) pIcon rides the helpers import and renders in the my-access rows', () => {
@@ -98,7 +101,11 @@ test('95-02 (D-09): the purge button renders only when revoked keys exist, with 
   assert.match(b, /data-a="apiKeyPurgeConfirm"/, 'the confirm stage exists');
   assert.match(b, /S\.ui\.apiKeyPurge/, 'the purge stage rides S.ui (the 95-02 state key)');
   assert.match(b, /S\.ui\.apiKeyPurge\s*\n\s*\?[\s\S]*?data-a="apiKeyPurgeConfirm"[\s\S]*?data-a="apiKeyCancel"/, 'confirm+cancel only when armed');
-  assert.match(b, /: `<div class="sblock"><div class="row" style="justify-content:flex-end"><button class="btn btn-danger-ghost btn-sm" data-a="apiKeyPurgeAsk">/, 'the unarmed branch renders the ask button only');
+  assert.match(
+    b,
+    /: `<div class="sblock"><div class="row" style="justify-content:flex-end"><button class="btn btn-danger-ghost btn-sm" data-a="apiKeyPurgeAsk">/,
+    'the unarmed branch renders the ask button only',
+  );
 });
 
 test('95-02 (D-13): the workspace URL sits on one line — ellipsis + full-URL title tooltip, no marquee', () => {

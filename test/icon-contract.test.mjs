@@ -114,9 +114,7 @@ describe('manifest cross-check: icon srcs resolve to real committed files', () =
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     for (const rel of Object.keys(ICONS)) {
       const src = '/' + path.basename(rel);
-      const referenced =
-        manifest.icons.some(i => i.src === src) ||
-        html.includes(`href="${src}"`);
+      const referenced = manifest.icons.some(i => i.src === src) || html.includes(`href="${src}"`);
       assert.ok(referenced, `${src} must be referenced by the manifest or index.html`);
     }
   });

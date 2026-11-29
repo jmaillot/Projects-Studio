@@ -40,7 +40,19 @@ export const VIS_CREATED_AT = 1_700_000_000_000;
    D-52-9) extends both sets: m_admin2 (admin whose ONLY private-project grant
    is a live team link — the funnel-authority divergence cell) and three
    project cells (p_adminteam, p_leadonly, p_lostvis). */
-export const VIS_ACTORS = Object.freeze(['m_admin', 'm_owner', 'm_plain', 'm_team', 'm_scoped', 'm_guest', 'm_doconly', 'm_admin2', /* Phase 53 (53-01, D-03) team-perm actor cells — VISIBILITY ONLY: per-team perms (p.perms['team:'+id]) gate content WRITES and never tier visibility, so these actors' visible sets are derived from the SAME D-50-5 predicate as before: */ 'm_teamviewonly', 'm_teamrevoked', 'm_danglingteam']);
+export const VIS_ACTORS = Object.freeze([
+  'm_admin',
+  'm_owner',
+  'm_plain',
+  'm_team',
+  'm_scoped',
+  'm_guest',
+  'm_doconly',
+  'm_admin2',
+  /* Phase 53 (53-01, D-03) team-perm actor cells — VISIBILITY ONLY: per-team perms (p.perms['team:'+id]) gate content WRITES and never tier visibility, so these actors' visible sets are derived from the SAME D-50-5 predicate as before: */ 'm_teamviewonly',
+  'm_teamrevoked',
+  'm_danglingteam',
+]);
 export const VIS_PROJECTS = Object.freeze([
   'p_membershare',
   'p_hidden',
@@ -80,7 +92,7 @@ const USERS = Object.freeze({
   /* m_admin2 (Phase 52, D-52-9): an admin in engA whose ONLY grant to
      p_adminteam is a live team link. The transparency funnel lists it;
      the access-list-gated admin doc-GET path hides it. */
-  m_admin2: { userId: 'u_admin2', email: 'admin2@visfix.local', name: "Ari Admin II", role: 'admin', roleLabel: 'Admin' },
+  m_admin2: { userId: 'u_admin2', email: 'admin2@visfix.local', name: 'Ari Admin II', role: 'admin', roleLabel: 'Admin' },
   /* Phase 53 (53-01, D-03) team-perm actor cells. Visibility stays boolean —
      the per-team perms stored as p.perms['team:'+teamId] gate content WRITES
      only, so none of these rows tier visibility (boolean-only cells). */
@@ -131,21 +143,81 @@ export function visfixDoc() {
       ],
       projects: [
         /* Plain member on the access list of a private project. */
-        { id: 'p_membershare', key: 'membershare', name: 'Member Share', private: true, members: ['m_plain'], lead: 'm_plain', teams: [], status: 'active', perms: {} },
+        {
+          id: 'p_membershare',
+          key: 'membershare',
+          name: 'Member Share',
+          private: true,
+          members: ['m_plain'],
+          lead: 'm_plain',
+          teams: [],
+          status: 'active',
+          perms: {},
+        },
         /* Plain member NOT on the access list (hidden cell). */
-        { id: 'p_hidden', key: 'hidden', name: 'Hidden From Plain', private: true, members: ['m_admin'], lead: 'm_admin', teams: [], status: 'active', perms: {} },
+        {
+          id: 'p_hidden',
+          key: 'hidden',
+          name: 'Hidden From Plain',
+          private: true,
+          members: ['m_admin'],
+          lead: 'm_admin',
+          teams: [],
+          status: 'active',
+          perms: {},
+        },
         /* Team-derived cell (D-50-5): m_team's engA team_members row grants
            live access — NO materialization step (sweep retired). */
-        { id: 'p_teamshare', key: 'teamshare', name: 'Team Share', private: true, members: ['m_admin'], lead: 'm_admin', teams: ['engA'], status: 'active', perms: {} },
+        {
+          id: 'p_teamshare',
+          key: 'teamshare',
+          name: 'Team Share',
+          private: true,
+          members: ['m_admin'],
+          lead: 'm_admin',
+          teams: ['engA'],
+          status: 'active',
+          perms: {},
+        },
         /* Team-linked AND individually listed (D-50-5 unless-clause): m_team
            keeps access even after leaving engA (individual entry stands). */
-        { id: 'p_teamboth', key: 'teamboth', name: 'Team And Member', private: true, members: ['m_admin', 'm_team'], lead: 'm_admin', teams: ['engA'], status: 'active', perms: {} },
+        {
+          id: 'p_teamboth',
+          key: 'teamboth',
+          name: 'Team And Member',
+          private: true,
+          members: ['m_admin', 'm_team'],
+          lead: 'm_admin',
+          teams: ['engA'],
+          status: 'active',
+          perms: {},
+        },
         /* Scope.projects grant cell (D-03 inversion) — private, NOT in members. */
         { id: 'p_scopeproj', key: 'scopeproj', name: 'Scope Project', private: true, members: [], lead: null, teams: [], status: 'active', perms: {} },
         /* Scope.teams ∩ p.teams grant cell (D-03 A1 union). */
-        { id: 'p_scopeteam', key: 'scopeteam', name: 'Scope Team', private: true, members: ['m_admin'], lead: 'm_admin', teams: ['scopedTeam'], status: 'active', perms: {} },
+        {
+          id: 'p_scopeteam',
+          key: 'scopeteam',
+          name: 'Scope Team',
+          private: true,
+          members: ['m_admin'],
+          lead: 'm_admin',
+          teams: ['scopedTeam'],
+          status: 'active',
+          perms: {},
+        },
         /* Access-list member OUT OF scope: hidden today, stays hidden (RESEARCH row 7). */
-        { id: 'p_scopeddeny', key: 'scopeddeny', name: 'Scope Deny', private: true, members: ['m_scoped'], lead: 'm_scoped', teams: [], status: 'active', perms: {} },
+        {
+          id: 'p_scopeddeny',
+          key: 'scopeddeny',
+          name: 'Scope Deny',
+          private: true,
+          members: ['m_scoped'],
+          lead: 'm_scoped',
+          teams: [],
+          status: 'active',
+          perms: {},
+        },
         /* The ONE intentional Phase 49 visibility gain: out-of-scope member ×
            PUBLIC project — hidden today, visible after the model swap. The
            engA link on a public project changes nothing (public is public):
@@ -154,13 +226,33 @@ export function visfixDoc() {
         /* Sealed: private, empty members, no teams, no scope anywhere (D-49-8). */
         { id: 'p_sealed', key: 'sealed', name: 'Sealed', private: true, members: [], lead: null, teams: [], status: 'active', perms: {} },
         /* Legacy p.access:'private' with no boolean private (server.js:754). */
-        { id: 'p_legacy', key: 'legacyp', name: 'Legacy Access', access: 'private', members: ['m_admin'], lead: 'm_admin', teams: [], status: 'active', perms: {} },
+        {
+          id: 'p_legacy',
+          key: 'legacyp',
+          name: 'Legacy Access',
+          access: 'private',
+          members: ['m_admin'],
+          lead: 'm_admin',
+          teams: [],
+          status: 'active',
+          perms: {},
+        },
         /* Legacy scalar `team` cell (CR-01, 49-05): a pre-Phase-32 stored doc —
            scalar `team` key, NO `teams` key. The Phase 50 sweep retirement
            means NOTHING converts or deletes this key: the D-50-5 predicate
            reads p.teams only, so the engA link here is dead — a live-team
            grant must use the teams[] spelling. */
-        { id: 'p_legacyteam', key: 'legacyteam', name: 'Legacy Scalar Team', private: true, members: ['m_admin'], lead: 'm_admin', team: 'engA', status: 'active', perms: {} },
+        {
+          id: 'p_legacyteam',
+          key: 'legacyteam',
+          name: 'Legacy Scalar Team',
+          private: true,
+          members: ['m_admin'],
+          lead: 'm_admin',
+          team: 'engA',
+          status: 'active',
+          perms: {},
+        },
         /* Plain public project. */
         { id: 'p_open', key: 'open', name: 'Open', private: false, members: [], lead: null, teams: [], status: 'active', perms: {} },
         /* Phase 52 (D-52-9) cells:
@@ -181,7 +273,17 @@ export function visfixDoc() {
              access list of a private project with NO team link; the
              transparency suite removes the entry and the server list must
              shrink on the very next request. */
-        { id: 'p_lostvis', key: 'lostvis', name: 'Lost Visibility', private: true, members: ['m_team'], lead: 'm_admin', teams: [], status: 'active', perms: {} },
+        {
+          id: 'p_lostvis',
+          key: 'lostvis',
+          name: 'Lost Visibility',
+          private: true,
+          members: ['m_team'],
+          lead: 'm_admin',
+          teams: [],
+          status: 'active',
+          perms: {},
+        },
       ],
       tasks: [
         { id: 't_open', project: 'p_open', title: 'Open task', status: 'todo', subtasks: [] },

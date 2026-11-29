@@ -5,7 +5,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { buildExportModel, DEFAULT_OPTIONS, STATUS_IDS, PRIORITY_IDS, taskProgress, plainText } from '../src/export/model.js';
-import { makeDoc, makeEmptyProjectDoc, makeZeroChartDoc, makeEmptyLaneDoc, makeChartDoc, makeMilestoneDoc, makeMultiAssigneeDoc, makeMspdiDoc } from './fixtures/export-fixtures.mjs';
+import {
+  makeDoc,
+  makeEmptyProjectDoc,
+  makeZeroChartDoc,
+  makeEmptyLaneDoc,
+  makeChartDoc,
+  makeMilestoneDoc,
+  makeMultiAssigneeDoc,
+  makeMspdiDoc,
+} from './fixtures/export-fixtures.mjs';
 
 /* Deterministic injected deps: a translator that just echoes the key so
    assertions can pin exact catalogue keys, and a fixed export date whose
@@ -52,7 +61,11 @@ test('archived and completed filters follow the toggles', () => {
   const arch = build(makeDoc(), 'p_alpha', { scope: 'all', options: { archived: true } });
   assert.ok(keys(arch).includes('ALPHA-7'), 'archived toggle adds the archived row');
   const noDone = build(makeDoc(), 'p_alpha', { scope: 'all', options: { completed: false } });
-  assert.equal(topRows(noDone).some(r => r.statusId === 'done'), false, 'completed:false drops every done row');
+  assert.equal(
+    topRows(noDone).some(r => r.statusId === 'done'),
+    false,
+    'completed:false drops every done row',
+  );
 });
 
 test('view scope keeps exactly the given ids in that order; foreign ids are ignored', () => {
@@ -78,12 +91,18 @@ test('default columns and rows omit description, comments and thread; toggles ad
   assert.equal(row.thread, undefined);
 
   const desc = build(makeDoc(), 'p_alpha', { scope: 'all', options: { descriptions: true } });
-  assert.deepEqual(desc.columns.map(c => c.key), [...colKeys, 'description']);
+  assert.deepEqual(
+    desc.columns.map(c => c.key),
+    [...colKeys, 'description'],
+  );
   const descRow = desc.rows.find(r => r.id === 't_a12');
   assert.equal(descRow.description, 'Bonjour & naïve café 日本語');
 
   const com = build(makeDoc(), 'p_alpha', { scope: 'all', options: { comments: true } });
-  assert.deepEqual(com.columns.map(c => c.key), [...colKeys, 'comments', 'latestComment', 'thread']);
+  assert.deepEqual(
+    com.columns.map(c => c.key),
+    [...colKeys, 'comments', 'latestComment', 'thread'],
+  );
   const comRow = com.rows.find(r => r.id === 't_a5');
   assert.equal(comRow.comments, 2);
   assert.equal(comRow.latestComment, 'Second, latest note');
@@ -93,16 +112,33 @@ test('default columns and rows omit description, comments and thread; toggles ad
 
   const sub = build(makeDoc(), 'p_alpha', { scope: 'all', options: { subtasks: true } });
   const children = sub.rows.filter(r => r.parent === 't_a9');
-  assert.deepEqual(children.map(c => c.key), ['ALPHA-9.1', 'ALPHA-9.2']);
-  assert.deepEqual(children.map(c => c.progress), [100, 0]);
-  assert.deepEqual(children.map(c => c.statusId), ['done', 'todo']);
+  assert.deepEqual(
+    children.map(c => c.key),
+    ['ALPHA-9.1', 'ALPHA-9.2'],
+  );
+  assert.deepEqual(
+    children.map(c => c.progress),
+    [100, 0],
+  );
+  assert.deepEqual(
+    children.map(c => c.statusId),
+    ['done', 'todo'],
+  );
   /* Owner rule 2026-11-17 (gap G-1), supersedes the 2026-11-10 rule: a
      subtask due DEFAULTS to the parent task's due, but a manually-set
      subtask due WINS. Start stays per the 2026-11-10 request (never
      blank — MS Project falls back to the PROJECT start). This fixture's
      subtasks carry no own due, so both fields are the inherited case. */
-  assert.deepEqual(children.map(c => c.start), ['2026-01-06', '2026-01-06'], 'subtask start = parent task start');
-  assert.deepEqual(children.map(c => c.due), ['2026-01-14', '2026-01-14'], 'subtask due defaults to the parent task due (manual values win — owner 2026-11-17, gap G-1; supersedes the 2026-11-10 rule)');
+  assert.deepEqual(
+    children.map(c => c.start),
+    ['2026-01-06', '2026-01-06'],
+    'subtask start = parent task start',
+  );
+  assert.deepEqual(
+    children.map(c => c.due),
+    ['2026-01-14', '2026-01-14'],
+    'subtask due defaults to the parent task due (manual values win — owner 2026-11-17, gap G-1; supersedes the 2026-11-10 rule)',
+  );
   assert.equal(topRows(sub).length, topRows(def).length, 'children are not extra top rows');
 });
 
@@ -173,7 +209,11 @@ test('child rows are excluded from kpis (D-54-10)', () => {
 
 test('overdue uses the injected now, never the wall clock (D-54-16)', () => {
   const m = build(makeDoc(), 'p_alpha', { scope: 'all' });
-  assert.equal(m.kpis.overdue, 2, 't_a8 (2026-01-01) and t_a9 (2026-01-14, the subtasked task gained dates with the owner subtask-inheritance fix) are both before the injected 2026-02-01 and not done');
+  assert.equal(
+    m.kpis.overdue,
+    2,
+    't_a8 (2026-01-01) and t_a9 (2026-01-14, the subtasked task gained dates with the owner subtask-inheritance fix) are both before the injected 2026-02-01 and not done',
+  );
   const later = build(makeDoc(), 'p_alpha', { scope: 'all' }, { now: new Date(2025, 0, 1) });
   assert.equal(later.kpis.overdue, 0, 'a 2025 export date finds nothing overdue');
   assert.equal(later.exportDateISO, '2025-01-01');
@@ -196,7 +236,16 @@ test('project summary carries meta, lead name and rounded progress over exported
   const m = build(makeDoc(), 'p_alpha', { scope: 'all' });
   assert.deepEqual(
     { ...m.project, statusLabel: m.project.statusLabel },
-    { id: 'p_alpha', key: 'alpha', name: 'Alpha Project', statusLabel: 'project.status.active', leadName: 'Léa Lead', start: '2026-01-05', due: '2026-03-31', progress: Math.round((2 / 12) * 100) },
+    {
+      id: 'p_alpha',
+      key: 'alpha',
+      name: 'Alpha Project',
+      statusLabel: 'project.status.active',
+      leadName: 'Léa Lead',
+      start: '2026-01-05',
+      due: '2026-03-31',
+      progress: Math.round((2 / 12) * 100),
+    },
   );
   const empty = buildExportModel(makeEmptyProjectDoc(), 'p_empty', {}, deps());
   assert.equal(empty.project.progress, 0, 'progress is 0, never NaN, for zero rows');
@@ -233,10 +282,15 @@ test('the assignees cell is the comma-joined member names, never the raw ids (D-
 });
 
 test('localized labels come from the injected translator and label resolver', () => {
-  const m = build(makeDoc(), 'p_alpha', { scope: 'all' }, {
-    translate: k => ({ 'task.status.progress': 'En cours', 'task.priority.high': 'Haute', 'export.col.title': 'Titre' }[k] || k),
-    labelName: id => ({ backend: 'Backend' }[id] || id),
-  });
+  const m = build(
+    makeDoc(),
+    'p_alpha',
+    { scope: 'all' },
+    {
+      translate: k => ({ 'task.status.progress': 'En cours', 'task.priority.high': 'Haute', 'export.col.title': 'Titre' })[k] || k,
+      labelName: id => ({ backend: 'Backend' })[id] || id,
+    },
+  );
   const r = m.rows.find(r => r.id === 't_a3');
   assert.equal(r.status, 'En cours');
   assert.equal(r.priority, 'Haute');
@@ -275,8 +329,14 @@ test('drift gate: STATUS_IDS and PRIORITY_IDS match src/core/constants.js', asyn
   globalThis.document = { addEventListener: () => {}, visibilityState: 'visible', querySelectorAll: () => [] };
   globalThis.window = { addEventListener: () => {}, dispatchEvent: () => {}, location: { href: 'x' } };
   const { STATUSES, PRIOS } = await import('../src/core/constants.js');
-  assert.deepEqual(STATUS_IDS, STATUSES.map(s => s.id));
-  assert.deepEqual(PRIORITY_IDS, PRIOS.map(p => p.id));
+  assert.deepEqual(
+    STATUS_IDS,
+    STATUSES.map(s => s.id),
+  );
+  assert.deepEqual(
+    PRIORITY_IDS,
+    PRIOS.map(p => p.id),
+  );
 });
 
 /* ---- 54-01 Task 3: the five-toggle matrix (each toggle adds exactly its content) ---- */
@@ -286,24 +346,45 @@ test('five-toggle matrix: each toggle on adds exactly its content and nothing el
   const defRowCount = topRows(def).length;
 
   const desc = build(makeDoc(), 'p_alpha', { scope: 'all', options: { descriptions: true } });
-  assert.deepEqual(desc.columns.map(c => c.key), [...defKeys, 'description']);
+  assert.deepEqual(
+    desc.columns.map(c => c.key),
+    [...defKeys, 'description'],
+  );
   assert.equal(topRows(desc).length, defRowCount, 'descriptions adds no rows');
 
   const com = build(makeDoc(), 'p_alpha', { scope: 'all', options: { comments: true } });
-  assert.deepEqual(com.columns.map(c => c.key), [...defKeys, 'comments', 'latestComment', 'thread']);
+  assert.deepEqual(
+    com.columns.map(c => c.key),
+    [...defKeys, 'comments', 'latestComment', 'thread'],
+  );
   assert.equal(topRows(com).length, defRowCount, 'comments adds no rows');
 
   const sub = build(makeDoc(), 'p_alpha', { scope: 'all', options: { subtasks: true } });
   assert.equal(topRows(sub).length, defRowCount, 'subtasks adds no TOP rows — children ride under parents');
-  assert.ok(sub.rows.some(r => r.parent === 't_a9'), 'the subtask children exist');
-  assert.deepEqual(def.rows.map(r => r.id).sort(), topRows(sub).map(r => r.id).sort(), 'top rows identical to default');
+  assert.ok(
+    sub.rows.some(r => r.parent === 't_a9'),
+    'the subtask children exist',
+  );
+  assert.deepEqual(
+    def.rows.map(r => r.id).sort(),
+    topRows(sub)
+      .map(r => r.id)
+      .sort(),
+    'top rows identical to default',
+  );
 
   const done = build(makeDoc(), 'p_alpha', { scope: 'all', options: { completed: false } });
-  assert.ok(topRows(done).every(r => r.statusId !== 'done'), 'completed false removes every done row');
+  assert.ok(
+    topRows(done).every(r => r.statusId !== 'done'),
+    'completed false removes every done row',
+  );
   assert.equal(topRows(done).length, defRowCount - 2, 'exactly the two done rows leave');
 
   const arch = build(makeDoc(), 'p_alpha', { scope: 'all', options: { archived: true } });
-  assert.ok(topRows(arch).some(r => r.id === 't_a7'), 'archived true adds the archived row');
+  assert.ok(
+    topRows(arch).some(r => r.id === 't_a7'),
+    'archived true adds the archived row',
+  );
   assert.equal(topRows(arch).length, defRowCount + 1, 'exactly one row joins');
 });
 
@@ -313,8 +394,15 @@ test('all toggles off reproduces the default column set and row count', () => {
     options: { descriptions: false, comments: false, subtasks: false, completed: false, archived: false },
   });
   const baseline = build(makeDoc(), 'p_alpha', { scope: 'all', options: { completed: false } });
-  assert.deepEqual(allOff.columns.map(c => c.key), baseline.columns.map(c => c.key));
-  assert.deepEqual(allOff.rows.map(r => r.id), baseline.rows.map(r => r.id), 'explicit false === omitted');
+  assert.deepEqual(
+    allOff.columns.map(c => c.key),
+    baseline.columns.map(c => c.key),
+  );
+  assert.deepEqual(
+    allOff.rows.map(r => r.id),
+    baseline.rows.map(r => r.id),
+    'explicit false === omitted',
+  );
 });
 
 test('completed false plus subtasks true never emits a child of a filtered-out parent (D-54-9)', () => {
@@ -323,7 +411,10 @@ test('completed false plus subtasks true never emits a child of a filtered-out p
   for (const r of m.rows) {
     if (r.parent) {
       const parentKey = r.parent;
-      assert.ok([...topIds].some(id => id === parentKey), 'no child outlives a filtered-out parent');
+      assert.ok(
+        [...topIds].some(id => id === parentKey),
+        'no child outlives a filtered-out parent',
+      );
     }
   }
   /* t_a5 is done; if it has children none may survive — it has none, so the
@@ -342,9 +433,18 @@ const prefixedDeps = over => deps({ translate: k => 'T:' + k, ...over });
 test('summary meta: name, lead, status, start, due, progress in order with kinds (54-03)', () => {
   const m = build(makeDoc(), 'p_alpha', { scope: 'all' }, prefixedDeps());
   const meta = m.summary.meta;
-  assert.deepEqual(meta.map(e => e.key), ['name', 'lead', 'status', 'start', 'due', 'progress']);
-  assert.deepEqual(meta.map(e => e.kind), ['text', 'text', 'text', 'date', 'date', 'percent']);
-  assert.deepEqual(meta.map(e => e.label), ['T:export.meta.name', 'T:export.meta.lead', 'T:export.meta.status', 'T:export.meta.start', 'T:export.meta.due', 'T:export.meta.progress']);
+  assert.deepEqual(
+    meta.map(e => e.key),
+    ['name', 'lead', 'status', 'start', 'due', 'progress'],
+  );
+  assert.deepEqual(
+    meta.map(e => e.kind),
+    ['text', 'text', 'text', 'date', 'date', 'percent'],
+  );
+  assert.deepEqual(
+    meta.map(e => e.label),
+    ['T:export.meta.name', 'T:export.meta.lead', 'T:export.meta.status', 'T:export.meta.start', 'T:export.meta.due', 'T:export.meta.progress'],
+  );
   assert.equal(meta[0].value, 'Alpha Project');
   assert.equal(meta[1].value, 'Léa Lead');
   assert.equal(meta[2].value, 'T:project.status.active', 'statusLabel is already a translator output');
@@ -357,9 +457,18 @@ test('summary kpis: four labelled entries equal to the row counts', () => {
   const m = build(makeDoc(), 'p_alpha', { scope: 'all' }, prefixedDeps());
   const n = topRows(m).length;
   const done = topRows(m).filter(r => r.statusId === 'done').length;
-  assert.deepEqual(m.summary.kpis.map(k => k.key), ['total', 'open', 'done', 'overdue']);
-  assert.deepEqual(m.summary.kpis.map(k => k.label), ['T:export.kpi.total', 'T:export.kpi.open', 'T:export.kpi.done', 'T:export.kpi.overdue']);
-  assert.deepEqual(m.summary.kpis.map(k => k.value), [n, n - done, done, 2]);
+  assert.deepEqual(
+    m.summary.kpis.map(k => k.key),
+    ['total', 'open', 'done', 'overdue'],
+  );
+  assert.deepEqual(
+    m.summary.kpis.map(k => k.label),
+    ['T:export.kpi.total', 'T:export.kpi.open', 'T:export.kpi.done', 'T:export.kpi.overdue'],
+  );
+  assert.deepEqual(
+    m.summary.kpis.map(k => k.value),
+    [n, n - done, done, 2],
+  );
 });
 
 test('status and priority charts tally exported top rows and ignore child rows (D-54-10)', () => {
@@ -373,7 +482,11 @@ test('status and priority charts tally exported top rows and ignore child rows (
   const manualP = {};
   for (const r of topRows(sub)) manualP[r.priorityId] = (manualP[r.priorityId] || 0) + 1;
   for (const id of PRIORITY_IDS) assert.equal(pr[id], manualP[id] || 0, `priority tally for ${id}`);
-  assert.equal(STATUS_IDS.reduce((s, id) => s + st[id], 0), topRows(sub).length, 'child rows never inflate the chart');
+  assert.equal(
+    STATUS_IDS.reduce((s, id) => s + st[id], 0),
+    topRows(sub).length,
+    'child rows never inflate the chart',
+  );
 });
 
 test('chart fixture: counts match the manual tally for every status, priority and assignee', () => {
@@ -415,10 +528,20 @@ test('the zero-chart fixture is null because the model has no exported row, not 
 
 test('board lanes are exactly the five ids in order, counts match, cards sort by order', () => {
   const m = buildExportModel(makeChartDoc(), 'p_chart', { scope: 'all' }, prefixedDeps());
-  assert.deepEqual(m.board.lanes.map(l => l.id), ['backlog', 'todo', 'progress', 'review', 'done']);
-  assert.deepEqual(m.board.lanes.map(l => l.count), [2, 3, 2, 1, 2]);
+  assert.deepEqual(
+    m.board.lanes.map(l => l.id),
+    ['backlog', 'todo', 'progress', 'review', 'done'],
+  );
+  assert.deepEqual(
+    m.board.lanes.map(l => l.count),
+    [2, 3, 2, 1, 2],
+  );
   const todo = m.board.lanes[1].cards;
-  assert.deepEqual(todo.map(c => c.key), ['CH-3', 'CH-4', 'CH-5'], 'card order follows the task order field');
+  assert.deepEqual(
+    todo.map(c => c.key),
+    ['CH-3', 'CH-4', 'CH-5'],
+    'card order follows the task order field',
+  );
   for (const lane of m.board.lanes) {
     assert.equal(lane.count, lane.cards.length);
     assert.equal(lane.label, 'T:task.status.' + lane.id);
@@ -436,7 +559,7 @@ test('board lanes are exactly the five ids in order, counts match, cards sort by
   assert.deepEqual(
     doneLane.cards.map(c => c.key),
     ['ALPHA-3', 'ALPHA-3.1', 'ALPHA-3.2', 'ALPHA-6', 'ALPHA-9.1', 'ALPHA-13.1.1'],
-    'done lane: parent ALPHA-3 (order 50) then its dotted-key children, then ALPHA-6 (60), then the other subtasked parents\' done children in order-key order (9 then 13)',
+    "done lane: parent ALPHA-3 (order 50) then its dotted-key children, then ALPHA-6 (60), then the other subtasked parents' done children in order-key order (9 then 13)",
   );
   for (const lane of sub.board.lanes) {
     const expected = sub.rows.filter(r => r.statusId === lane.id).length;
@@ -458,7 +581,11 @@ test('Phase 70: board child cards are flat cards keyed by dotted key carrying th
   assert.ok(childOne && childTwo, 'each subtask is its own flat card in the lane of its status');
   assert.equal(childOne.title, 'Child one');
   assert.equal(childTwo.title, 'Child two');
-  assert.equal(progressLane.cards.some(c => c.key === 'ALPHA-9'), true, 'the parent card stays in its own lane');
+  assert.equal(
+    progressLane.cards.some(c => c.key === 'ALPHA-9'),
+    true,
+    'the parent card stays in its own lane',
+  );
   /* D-55-5 pin companion: child cards carry the child's OWN assignee fields. */
   assert.equal(childOne.assigneeName, 'export.unassigned');
   assert.equal(childTwo.assigneeName, 'export.unassigned');
@@ -476,14 +603,27 @@ test('Phase 70: board child cards are flat cards keyed by dotted key carrying th
 
 test('an empty lane still renders: count 0 and an empty cards array (R7 empty)', () => {
   const m = buildExportModel(makeEmptyLaneDoc(), 'p_lane', { scope: 'all' }, prefixedDeps());
-  assert.deepEqual(m.board.lanes.map(l => l.id), ['backlog', 'todo', 'progress', 'review', 'done']);
-  assert.deepEqual(m.board.lanes.map(l => l.count), [2, 0, 0, 0, 2]);
+  assert.deepEqual(
+    m.board.lanes.map(l => l.id),
+    ['backlog', 'todo', 'progress', 'review', 'done'],
+  );
+  assert.deepEqual(
+    m.board.lanes.map(l => l.count),
+    [2, 0, 0, 0, 2],
+  );
   for (const lane of m.board.lanes.filter(l => l.count === 0)) {
     assert.deepEqual(lane.cards, [], `the empty ${lane.id} lane still exists with no cards`);
   }
   const backlog = m.board.lanes[0].cards;
-  assert.deepEqual(backlog.map(c => c.key), ['LANE-1', 'LANE-2'], 'cards sort by order (10 before 20)');
-  assert.deepEqual(backlog.map(c => c.assigneeName), ['Léa Lead', 'Pat Plain']);
+  assert.deepEqual(
+    backlog.map(c => c.key),
+    ['LANE-1', 'LANE-2'],
+    'cards sort by order (10 before 20)',
+  );
+  assert.deepEqual(
+    backlog.map(c => c.assigneeName),
+    ['Léa Lead', 'Pat Plain'],
+  );
   assert.equal(backlog[0].priorityLabel, 'T:task.priority.medium');
   assert.equal(backlog[0].progress, 0);
 });
@@ -497,15 +637,36 @@ test('members: one row per assignee plus Unassigned, totals equal open plus done
   assert.equal(unassigned.length, 1, 'unassigned appears exactly once');
   assert.equal(unassigned[0].name, 'T:export.unassigned');
   const m = buildExportModel(makeChartDoc(), 'p_chart', { scope: 'all' }, prefixedDeps());
-  assert.deepEqual(m.members.map(e => e.name), ['Pat Plain', 'Gus Guest', 'Léa Lead', 'T:export.unassigned']);
-  assert.deepEqual(m.members.map(e => [e.open, e.done, e.total]), [[4, 0, 4], [2, 0, 2], [2, 1, 3], [0, 1, 1]]);
-  assert.ok(m.members.every(e => e.name !== 'm_plain' && e.name !== 'm_lead' && e.name !== 'm_guest'), 'member ids never leak as names');
+  assert.deepEqual(
+    m.members.map(e => e.name),
+    ['Pat Plain', 'Gus Guest', 'Léa Lead', 'T:export.unassigned'],
+  );
+  assert.deepEqual(
+    m.members.map(e => [e.open, e.done, e.total]),
+    [
+      [4, 0, 4],
+      [2, 0, 2],
+      [2, 1, 3],
+      [0, 1, 1],
+    ],
+  );
+  assert.ok(
+    m.members.every(e => e.name !== 'm_plain' && e.name !== 'm_lead' && e.name !== 'm_guest'),
+    'member ids never leak as names',
+  );
 });
 
 test('milestones sort by date then name and derive state from the injected export date (D-54-13)', () => {
   const m = buildExportModel(makeMilestoneDoc(), 'p_ms', { scope: 'all' }, prefixedDeps());
-  assert.deepEqual(m.milestones.map(x => x.date), ['2026-01-05', '2026-02-01', '2026-03-01'], 'sorted by date, undated entry dropped');
-  assert.deepEqual(m.milestones.map(x => x.name), ['Before milestone', 'On-export-date milestone', 'After milestone']);
+  assert.deepEqual(
+    m.milestones.map(x => x.date),
+    ['2026-01-05', '2026-02-01', '2026-03-01'],
+    'sorted by date, undated entry dropped',
+  );
+  assert.deepEqual(
+    m.milestones.map(x => x.name),
+    ['Before milestone', 'On-export-date milestone', 'After milestone'],
+  );
   assert.equal(m.milestones[0].state, 'T:export.milestone.done', 'before the export date reads done');
   assert.equal(m.milestones[1].state, 'T:export.milestone.upcoming', 'dated exactly ON the export date reads upcoming');
   assert.equal(m.milestones[2].state, 'T:export.milestone.upcoming');
@@ -516,7 +677,17 @@ test('milestones sort by date then name and derive state from the injected expor
 
 test('headers carry the localized labels for board, members and milestones', () => {
   const m = build(makeDoc(), 'p_alpha', { scope: 'all' }, prefixedDeps());
-  assert.deepEqual(m.headers.board, ['T:export.col.lane', 'T:export.col.count', 'T:export.col.key', 'T:export.col.title', 'T:export.col.assignees', 'T:export.col.priority', 'T:export.col.start', 'T:export.col.due', 'T:export.col.progress']);
+  assert.deepEqual(m.headers.board, [
+    'T:export.col.lane',
+    'T:export.col.count',
+    'T:export.col.key',
+    'T:export.col.title',
+    'T:export.col.assignees',
+    'T:export.col.priority',
+    'T:export.col.start',
+    'T:export.col.due',
+    'T:export.col.progress',
+  ]);
   assert.deepEqual(m.headers.members, ['T:export.col.member', 'T:export.col.open', 'T:export.col.done', 'T:export.col.total']);
   assert.deepEqual(m.headers.milestones, ['T:export.col.name', 'T:export.col.date', 'T:export.col.state']);
 });
@@ -646,8 +817,7 @@ test('taskProgress matches the subtree rollupProgress rule on a nested fixture (
    buildExportModel as DFS rows — depth 0/1/2, dotted keys, per-level
    parent ids, top-level-due inheritance. Add-only (NFR-03).
    ===================================================================== */
-const buildMspModel = (opts = {}) =>
-  buildExportModel(makeMspdiDoc(), 'p_msp', { scope: 'all', options: { subtasks: true, descriptions: true } }, deps(opts));
+const buildMspModel = (opts = {}) => buildExportModel(makeMspdiDoc(), 'p_msp', { scope: 'all', options: { subtasks: true, descriptions: true } }, deps(opts));
 
 test('69-01: the t_x13 3-level tree emits DFS rows with depth 0/1/2, dotted keys and per-level parent ids', () => {
   const m = buildMspModel();
@@ -705,7 +875,11 @@ test('70-02: a subtask with no own due under an UNDATED top-level task emits an 
   doc.tasks.find(t => t.id === 't_a9').due = '';
   const m = build(doc, 'p_alpha', { scope: 'all', options: { subtasks: true } });
   const children = m.rows.filter(r => r.parent === 't_a9');
-  assert.deepEqual(children.map(c => c.due), ['', ''], 'no inherited due when the top-level task carries none');
+  assert.deepEqual(
+    children.map(c => c.due),
+    ['', ''],
+    'no inherited due when the top-level task carries none',
+  );
 });
 
 test('69-01: row id contract holds on the 3-level tree (depth-0 task row keeps t_x13; nested rows carry own ids)', () => {

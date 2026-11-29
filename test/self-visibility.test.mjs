@@ -15,15 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { login, startServer, withDb } from './helpers/server.mjs';
-import {
-  createVisibilityFixtureDb,
-  VIS_ACTORS,
-  VIS_CREATED_AT,
-  VIS_PASSWORD,
-  VIS_USER_IDS,
-  VIS_WS,
-  VISIBILITY_MODEL,
-} from './helpers/visibility-fixture.mjs';
+import { createVisibilityFixtureDb, VIS_ACTORS, VIS_CREATED_AT, VIS_PASSWORD, VIS_USER_IDS, VIS_WS, VISIBILITY_MODEL } from './helpers/visibility-fixture.mjs';
 
 const EMAILS = Object.freeze({
   m_admin: 'admin@visfix.local',
@@ -82,14 +74,32 @@ before(async () => {
       ],
       teams: [],
       projects: [
-        { id: 'p_alpha_open', key: 'OPEN', name: 'Alpha Open', private: true, members: ['m_plain'], lead: 'm_plain', teams: [], status: 'active', icon: 'rocket', color: '#C54B78' },
+        {
+          id: 'p_alpha_open',
+          key: 'OPEN',
+          name: 'Alpha Open',
+          private: true,
+          members: ['m_plain'],
+          lead: 'm_plain',
+          teams: [],
+          status: 'active',
+          icon: 'rocket',
+          color: '#C54B78',
+        },
         { id: 'p_alpha_priv', key: 'PRIV', name: 'Alpha Priv', private: true, members: ['m_admin'], lead: 'm_admin', teams: [], status: 'active' },
       ],
     },
   };
   withDb(server.dbPath, db => {
     db.prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at) values (?,?,?,?,?,?,?,?)').run(
-      'ws_alpha', 'alpha', 'Alpha', '#5A67D8', JSON.stringify(alphaDoc), 1, VIS_CREATED_AT + 1000, VIS_CREATED_AT + 1000,
+      'ws_alpha',
+      'alpha',
+      'Alpha',
+      '#5A67D8',
+      JSON.stringify(alphaDoc),
+      1,
+      VIS_CREATED_AT + 1000,
+      VIS_CREATED_AT + 1000,
     );
     const ins = db.prepare('insert into memberships (workspace_id, user_id, role, member_id, scope) values (?,?,?,?,?)');
     ins.run('ws_alpha', uidFor(EMAILS.m_admin), 'admin', 'm_admin', null);
@@ -105,15 +115,11 @@ after(async () => {
 
 /* ---- 1. Funnel parity per actor (TRN-01, anti-tautology) ---- */
 
-test('self-view: every actor\'s project set matches the hand-derived funnel expectations', async () => {
+test("self-view: every actor's project set matches the hand-derived funnel expectations", async () => {
   for (const mid of SELF_ACTORS) {
     const res = await self(S[mid]);
     assert.equal(res.status, 200, `${mid} reads their own access picture`);
-    assert.deepEqual(
-      [...new Set(res.data.projects.map(p => p.id))].sort(),
-      expectedIds(mid).sort(),
-      `${mid}: self-view set matches the hand-derived oracle`,
-    );
+    assert.deepEqual([...new Set(res.data.projects.map(p => p.id))].sort(), expectedIds(mid).sort(), `${mid}: self-view set matches the hand-derived oracle`);
   }
 });
 
@@ -127,7 +133,7 @@ test('self-view: reason codes reuse the Phase 52 vocabulary (D-12), team rows ca
   const team = await self(S.m_team);
   const pTeamshare = team.data.projects.find(p => p.id === 'p_teamshare');
   assert.equal(pTeamshare.reason, 'team');
-  assert.equal(pTeamshare.teamName, 'Eng A', 'the member\'s OWN team name only');
+  assert.equal(pTeamshare.teamName, 'Eng A', "the member's OWN team name only");
   assert.deepEqual(Object.keys(pTeamshare).sort(), ['id', 'name', 'reason', 'teamName']);
   const pTeamboth = team.data.projects.find(p => p.id === 'p_teamboth');
   assert.equal(pTeamboth.reason, 'member', 'membership tier beats the live team link (first-match)');
@@ -138,7 +144,7 @@ test('self-view: reason codes reuse the Phase 52 vocabulary (D-12), team rows ca
      WITHOUT any granter field. */
   const lost = team.data.projects.find(p => p.id === 'p_lostvis');
   assert.equal(lost.reason, 'member', 'the grant class is visible');
-  assert.equal('granter' in lost, false, 'no granter field — never the granter\'s identity');
+  assert.equal('granter' in lost, false, "no granter field — never the granter's identity");
   const wire = JSON.stringify(team.data);
   assert.equal(wire.includes('Andy Admin'), false, 'no granter name on the wire');
 });
@@ -159,11 +165,19 @@ test('shape: exactly ONE top-level key `projects`; entries carry exactly {id,nam
   }
 });
 
-test('redaction (byte-level): no OTHER actor\'s id, name, or email anywhere in the serialized payload', async () => {
+test("redaction (byte-level): no OTHER actor's id, name, or email anywhere in the serialized payload", async () => {
   const NAMES = Object.freeze({
-    m_admin: 'Andy Admin', m_owner: 'Olive Owner', m_plain: 'Pat Plain', m_team: 'Tessa Team',
-    m_scoped: 'Sam Scoped', m_guest: 'Gus Guest', m_doconly: 'Dee DocOnly', m_admin2: 'Ari Admin II',
-    m_teamviewonly: 'Vera ViewOnly', m_teamrevoked: 'Rex Revoked', m_danglingteam: 'Dan Dangling',
+    m_admin: 'Andy Admin',
+    m_owner: 'Olive Owner',
+    m_plain: 'Pat Plain',
+    m_team: 'Tessa Team',
+    m_scoped: 'Sam Scoped',
+    m_guest: 'Gus Guest',
+    m_doconly: 'Dee DocOnly',
+    m_admin2: 'Ari Admin II',
+    m_teamviewonly: 'Vera ViewOnly',
+    m_teamrevoked: 'Rex Revoked',
+    m_danglingteam: 'Dan Dangling',
   });
   for (const mid of SELF_ACTORS) {
     const res = await self(S[mid]);
@@ -216,7 +230,11 @@ test('my-access: a member of 2 workspaces whose second workspace holds no readab
   const res = await myAccess(S.m_team);
   assert.equal(res.status, 200);
   assert.deepEqual(Object.keys(res.data), ['workspaces'], 'the aggregate exposes workspaces and nothing else');
-  assert.deepEqual(res.data.workspaces.map(w => w.id), ['ws_visfix'], 'only the workspace with readable projects is listed');
+  assert.deepEqual(
+    res.data.workspaces.map(w => w.id),
+    ['ws_visfix'],
+    'only the workspace with readable projects is listed',
+  );
   assert.deepEqual(Object.keys(res.data.workspaces[0]).sort(), ['id', 'name', 'projects', 'slug'], 'group carries id/name/slug/projects only');
   for (const p of res.data.workspaces[0].projects) {
     assert.ok(!['p_alpha_open', 'p_alpha_priv'].includes(p.id), 'no alpha project leaks into the visfix group');
@@ -228,13 +246,17 @@ test('my-access: groups carry the additive icon/color/role fields and the funnel
   assert.equal(res.status, 200);
   assert.deepEqual(res.data.workspaces.map(w => w.id).sort(), ['ws_alpha', 'ws_visfix'], 'both member workspaces with readable projects appear');
   const alpha = res.data.workspaces.find(w => w.id === 'ws_alpha');
-  assert.deepEqual(alpha.projects.map(p => p.id), ['p_alpha_open'], 'the private alpha project is funnel-hidden');
+  assert.deepEqual(
+    alpha.projects.map(p => p.id),
+    ['p_alpha_open'],
+    'the private alpha project is funnel-hidden',
+  );
   const open = alpha.projects[0];
   assert.equal(open.name, 'Alpha Open');
   assert.equal(open.reason, 'lead', 'the lead grant class names itself (normalizeProjects guarantees lead ∈ members)');
   assert.equal(open.icon, 'rocket', 'the project icon rides through additively');
   assert.equal(open.color, '#C54B78', 'the project color rides through additively (raw — the client normalizes)');
-  assert.equal(open.role, 'member', 'the caller\'s own membership role feeds the D-08 badge');
+  assert.equal(open.role, 'member', "the caller's own membership role feeds the D-08 badge");
   /* Entry shape: base funnel keys + the additive trio, nothing else. */
   assert.deepEqual(Object.keys(open).sort(), ['color', 'icon', 'id', 'name', 'reason', 'role']);
 });
@@ -243,10 +265,18 @@ test('my-access: the private alpha project keeps NO icon/color/role echo when it
   const res = await myAccess(S.m_admin);
   const alpha = res.data.workspaces.find(w => w.id === 'ws_alpha');
   assert.ok(alpha, 'm_admin (alpha admin, doc member m_admin) reads the private alpha project');
-  assert.deepEqual(alpha.projects.map(p => p.id), ['p_alpha_priv'], 'admins do NOT bypass the private-project access list (D-49 posture)');
+  assert.deepEqual(
+    alpha.projects.map(p => p.id),
+    ['p_alpha_priv'],
+    'admins do NOT bypass the private-project access list (D-49 posture)',
+  );
   const priv = alpha.projects[0];
   assert.equal(priv.reason, 'lead', 'the lead grant class names itself (normalizeProjects guarantees lead ∈ members)');
-  assert.deepEqual(Object.keys(priv).sort(), ['color', 'icon', 'id', 'name', 'reason', 'role'].filter(k => k !== 'icon' && k !== 'color'), 'a project without icon/color stays exactly {id,name,reason,role}');
+  assert.deepEqual(
+    Object.keys(priv).sort(),
+    ['color', 'icon', 'id', 'name', 'reason', 'role'].filter(k => k !== 'icon' && k !== 'color'),
+    'a project without icon/color stays exactly {id,name,reason,role}',
+  );
 });
 
 test('my-access: a signed-in user with zero memberships answers 200 with an empty list', async () => {

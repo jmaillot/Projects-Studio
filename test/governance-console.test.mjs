@@ -58,7 +58,11 @@ test('the seg control mirrors the govSeg idiom: role=group, aria-pressed, defaul
   assert.match(v, /class="seg" role="group" aria-label="\$\{t\('page\.governance\.superSegAria'\)\}"/, 'the seg group is missing its role/aria shape');
   assert.match(v, /data-a="govSuperSeg" data-v="\$\{v\}" aria-pressed="\$\{segV === v\}"/, 'the seg buttons lost the aria-pressed two-state contract');
   assert.match(v, /S\.ui\.govSuperSeg \|\| 'admins'/, 'the seg default is not admins — roster-first is non-negotiable (D-90-2)');
-  assert.match(v, /segV === 'admins' \? `\$\{superRosterView\(\)\}\$\{recentHtml\(\)\}` : roleTabView\(segV === 'backup' \? 'backup_operator' : 'restore_operator'\)/, 'the 93-01 three-tab switch is missing (roster/trail under admins, role tabs for backup/restore)');
+  assert.match(
+    v,
+    /segV === 'admins' \? `\$\{superRosterView\(\)\}\$\{recentHtml\(\)\}` : roleTabView\(segV === 'backup' \? 'backup_operator' : 'restore_operator'\)/,
+    'the 93-01 three-tab switch is missing (roster/trail under admins, role tabs for backup/restore)',
+  );
   // there is NO tab component: no role="tab" anywhere on the page
   assert.doesNotMatch(page(), /role="tab"/, 'a tab component leaked into the console (research Pitfall 7)');
   // the handler mirrors the govSeg idiom: set the staged stage, rerender
@@ -102,12 +106,7 @@ test('the add path is the Grant button + shared picker dialog; the D-90-3 inline
   const cols = [...head[1].matchAll(/t\('(page\.governance\.[A-Za-z]+)'\)/g)].map(m => m[1]);
   assert.deepEqual(
     cols,
-    [
-      'page.governance.rolesColUser',
-      'page.governance.rolesColGrantedBy',
-      'page.governance.rolesColGranted',
-      'page.governance.superColWhen',
-    ],
+    ['page.governance.rolesColUser', 'page.governance.rolesColGrantedBy', 'page.governance.rolesColGranted', 'page.governance.superColWhen'],
     'the roster header lost the Granted by / Granted columns (or regained the redundant Grants one)',
   );
   assert.match(r, /esc\(u\.promotedByName \|\| '—'\)/, 'the Granted-by cell does not fall back to an honest dash');
@@ -137,8 +136,16 @@ test('the add path is the Grant button + shared picker dialog; the D-90-3 inline
   const modal = page().match(/export function govRoleBody\(\)[\s\S]*?\n\}/);
   assert.ok(modal, 'govRoleBody missing');
   assert.match(modal[0], /const isAdmin = role === 'super_admin';/, 'the dialog lost its admin mode');
-  assert.match(modal[0], /t\(isAdmin \? 'page\.governance\.superGrantTitle' : 'page\.governance\.rolesGrantTitle'\)/, 'the dialog title does not switch on the mode');
-  assert.match(modal[0], /t\(isAdmin \? 'page\.governance\.superGrantHint' : 'page\.governance\.rolesModalHint'\)/, 'the dialog hint does not switch on the mode');
+  assert.match(
+    modal[0],
+    /t\(isAdmin \? 'page\.governance\.superGrantTitle' : 'page\.governance\.rolesGrantTitle'\)/,
+    'the dialog title does not switch on the mode',
+  );
+  assert.match(
+    modal[0],
+    /t\(isAdmin \? 'page\.governance\.superGrantHint' : 'page\.governance\.rolesModalHint'\)/,
+    'the dialog hint does not switch on the mode',
+  );
   assert.match(modal[0], /const roleSel = isAdmin\s*\?\s*''\s*:/, 'the role select still renders in admin mode (there is exactly one role)');
 });
 
@@ -165,11 +172,7 @@ test('the dialog confirm in admin mode rides the UNCHANGED A.operatorPromote rec
   );
   /* 'super_admin' is a client-side mode tag: it never reaches the server role API */
   assert.doesNotMatch(a, /instanceRoleGrant\([^)]*super_admin/, 'the mode tag leaked into the server role grant');
-  assert.match(
-    a,
-    /const adminMode = el\?\.dataset\?\.v === 'super_admin';/,
-    'the dialog opener does not read the admin mode off the button',
-  );
+  assert.match(a, /const adminMode = el\?\.dataset\?\.v === 'super_admin';/, 'the dialog opener does not read the admin mode off the button');
 });
 
 /* (6) the roster-empty state is keyed and carries the grant CTA */

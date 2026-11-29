@@ -129,7 +129,11 @@ test('an account that only belongs to beta cannot read or write acme', async () 
 test('a viewer reads but cannot write', async () => {
   /* [2026-11-09 53-02] A guest invite needs exactly one project whose guest
      toggle is ON (T-53-05 + D-50-8). */
-  assert.equal((await owner.patch('/api/workspaces/acme/projects/p_acme', { allowInviteGuests: true })).status, 200, 'the guest toggle is opened for the fixture project');
+  assert.equal(
+    (await owner.patch('/api/workspaces/acme/projects/p_acme', { allowInviteGuests: true })).status,
+    200,
+    'the guest toggle is opened for the fixture project',
+  );
   await join(owner, 'acme', cara, 'cara@test.local', 'viewer', 'p_acme');
 
   const read = await cara.get('/api/workspaces/acme');

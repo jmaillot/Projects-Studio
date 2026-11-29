@@ -16,10 +16,11 @@ let admin;
 let alice;
 
 /* Read the current served doc + revision for a client. */
-const read = c => c.get('/api/workspaces/acme').then(r => {
-  assert.equal(r.status, 200, `GET /api/workspaces/acme for ${c.name}`);
-  return { revision: r.data.revision, doc: r.data.doc };
-});
+const read = c =>
+  c.get('/api/workspaces/acme').then(r => {
+    assert.equal(r.status, 200, `GET /api/workspaces/acme for ${c.name}`);
+    return { revision: r.data.revision, doc: r.data.doc };
+  });
 
 /* PUT a mutated doc snapshot like the settings page does (docSnapshot shape:
    the served doc goes back as `doc` next to the revision). */
@@ -30,18 +31,18 @@ const put = (c, snap, mutate) => {
 };
 
 /* The stored doc's members array, read straight from SQLite. */
-const storedMembers = () =>
-  withDb(server.dbPath, db => JSON.parse(db.prepare('select doc from workspaces where slug = ?').get('acme').doc).data.members);
+const storedMembers = () => withDb(server.dbPath, db => JSON.parse(db.prepare('select doc from workspaces where slug = ?').get('acme').doc).data.members);
 
 const byEmail = (members, email) => members.find(m => (m.email || '').toLowerCase() === email);
 
 async function joinMember(email, name, pool) {
   const inv = await admin.post('/api/workspaces/acme/invites', { emails: [email], role: 'Member' });
   assert.equal(inv.status, 201, `invite ${email}`);
-  const accepted = await client(server.base, name).post(
-    `/api/invites/${encodeURIComponent(inviteToken(inv.data.invites[0].url))}/accept`,
-    { name, email, password: GOOD },
-  );
+  const accepted = await client(server.base, name).post(`/api/invites/${encodeURIComponent(inviteToken(inv.data.invites[0].url))}/accept`, {
+    name,
+    email,
+    password: GOOD,
+  });
   assert.equal(accepted.status, 201, `accept ${email}`);
   const c = client(server.base, email);
   assert.equal((await c.post('/api/auth/login', { email, password: GOOD })).status, 200, `login ${email}`);
@@ -107,7 +108,7 @@ test('member-role client saves their OWN tz and it persists (Pitfall 1: the disc
   assert.equal(byEmail(storedMembers(), 'alice-tz@test.local').tz, 'Asia/Tokyo', 'own tz persisted in the stored doc');
 });
 
-test('member-role client can never write ANOTHER member\'s tz (self-only carve-out)', async () => {
+test("member-role client can never write ANOTHER member's tz (self-only carve-out)", async () => {
   const snap = await read(alice);
   const res = await put(alice, snap, doc => {
     byEmail(doc.data.members, 'bob-tz@test.local').tz = 'America/Sao_Paulo';
@@ -146,7 +147,7 @@ test('hostile tz submit coerces to Europe/Paris at save time (D-10, T-44-04)', a
   assert.equal(byEmail(storedMembers(), 'alice-tz@test.local').tz, 'Europe/Paris', 'hostile string never stored raw');
 });
 
-test('empty tz submit stores \'\' (D-07: resolves to Europe/Paris on read)', async () => {
+test("empty tz submit stores '' (D-07: resolves to Europe/Paris on read)", async () => {
   const snap = await read(alice);
   const res = await put(alice, snap, doc => {
     byEmail(doc.data.members, 'alice-tz@test.local').tz = '';
@@ -210,7 +211,7 @@ test('admin PUT alias tz on another member stores the canonical id (WR-01 + cano
   assert.equal(byEmail(storedMembers(), 'bob-tz@test.local').tz, 'America/Los_Angeles', 'alias stored canonical');
 });
 
-test('admin PUT omitting another member\'s tz keeps the stored value (WR-01 undefined guard)', async () => {
+test("admin PUT omitting another member's tz keeps the stored value (WR-01 undefined guard)", async () => {
   const snap = await read(admin);
   const res = await put(admin, snap, doc => {
     delete byEmail(doc.data.members, 'bob-tz@test.local').tz;
@@ -219,7 +220,7 @@ test('admin PUT omitting another member\'s tz keeps the stored value (WR-01 unde
   assert.equal(byEmail(storedMembers(), 'bob-tz@test.local').tz, 'America/Los_Angeles', 'omitted tz never wipes the stored value');
 });
 
-test('admin PUT empty-string tz on another member clears to \'\' (D-07 semantics, WR-01)', async () => {
+test("admin PUT empty-string tz on another member clears to '' (D-07 semantics, WR-01)", async () => {
   const snap = await read(admin);
   const res = await put(admin, snap, doc => {
     byEmail(doc.data.members, 'bob-tz@test.local').tz = '  ';

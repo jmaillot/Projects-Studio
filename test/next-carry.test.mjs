@@ -29,9 +29,7 @@ const serverSource = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
    from location.pathname only — never a client-supplied next value. */
 test('logged-out boot writes /login?next= from location.pathname before render', () => {
   // The carry site exists and builds the URL from location.pathname.
-  const carry = mainSource.match(
-    /history\.replaceState\(null, '', `\/login\?next=\$\{encodeURIComponent\(location\.pathname\)\}`\)/,
-  );
+  const carry = mainSource.match(/history\.replaceState\(null, '', `\/login\?next=\$\{encodeURIComponent\(location\.pathname\)\}`\)/);
   assert.ok(carry, 'src/main.js must rewrite to /login?next=<encodeURIComponent(location.pathname)>');
   // It is gated on restFromPath — a bare auth route entry must not gain a next.
   assert.match(
@@ -41,7 +39,7 @@ test('logged-out boot writes /login?next= from location.pathname before render',
   );
   // And the carry site precedes the logged-out render() call.
   const at = mainSource.indexOf(carry[0]);
-  const loggedOut = mainSource.indexOf("S.ui.wantedSlug = slugFromPath || null;");
+  const loggedOut = mainSource.indexOf('S.ui.wantedSlug = slugFromPath || null;');
   assert.ok(loggedOut !== -1 && at > loggedOut, 'carry site must live in the logged-out boot branch');
   assert.ok(
     mainSource.indexOf('render();', at) > at && mainSource.indexOf('render();', at) - at < 300,
@@ -54,22 +52,15 @@ test('logged-out boot writes /login?next= from location.pathname before render',
 /* Test 2 (static): finishLogin keeps the full four-clause path-only rule. */
 test('finishLogin retains the exact path-only validator rule', () => {
   const rule = "next.startsWith('/') && !next.startsWith('//') && !next.includes('\\\\') && !next.includes('://')";
-  assert.ok(
-    actionsSource.includes(rule),
-    'finishLogin must keep the exact four-clause path-only rule: ' + rule,
-  );
+  assert.ok(actionsSource.includes(rule), 'finishLogin must keep the exact four-clause path-only rule: ' + rule);
   // And it still assigns via location.assign on a valid next.
   const idx = actionsSource.indexOf(rule);
-  assert.ok(
-    actionsSource.includes('location.assign(next)', idx),
-    'a valid next must be followed with a full location.assign navigation',
-  );
+  assert.ok(actionsSource.includes('location.assign(next)', idx), 'a valid next must be followed with a full location.assign navigation');
 });
 
 /* Test 3 (rule table): the validator predicate mirrored verbatim from the
    source above — deep links pass, every open-redirect shape fails. */
-const PATH_ONLY = (next) =>
-  next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && !next.includes('://');
+const PATH_ONLY = next => next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && !next.includes('://');
 
 test('deep-link paths pass the path-only validator', () => {
   for (const good of ['/w/acme/task/K-12', '/w/acme/file/abc_123', '/w/acme']) {

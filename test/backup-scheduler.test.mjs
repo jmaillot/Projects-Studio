@@ -35,8 +35,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const userIdByEmail = (srv, email) => withDb(srv.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
 const taskRow = (srv, id) => withDb(srv.dbPath, db => db.prepare('select * from backup_tasks where id = ?').get(id));
-const runRows = (srv, taskId) =>
-  withDb(srv.dbPath, db => db.prepare('select * from backup_runs where task_id = ? order by created_at, id').all(taskId));
+const runRows = (srv, taskId) => withDb(srv.dbPath, db => db.prepare('select * from backup_runs where task_id = ? order by created_at, id').all(taskId));
 
 /* A holder + the operator client, granted through the Phase 85 grant route. */
 async function makeBackupOp(server, email) {
@@ -104,7 +103,11 @@ test('a due task fires through the sweep → persisted scheduled run row; next_r
     /* Phase 92 (BKNAME-01): the scheduled archive carries the instance name,
        scope token and stored GFS marker (id-based rotation needs no taskId
        in the name). PROJECTS_STUDIO_INSTANCE_NAME pinned in this server's env. */
-    assert.match(row.filename, /^nightly-testsuite-[a-z]+-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.tar\.gz$/, 'scheduled shape: task-name + instance + gfs + minute stamp (UAT 2026-11-27 rename)');
+    assert.match(
+      row.filename,
+      /^nightly-testsuite-[a-z]+-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.tar\.gz$/,
+      'scheduled shape: task-name + instance + gfs + minute stamp (UAT 2026-11-27 rename)',
+    );
     assert.ok(row.sha256 && row.sha256.length === 64, 'whole-archive sha256 persisted');
     assert.ok(row.duration_ms >= 0, 'duration persisted');
     const archivePath = path.join(server.dataDir, 'backups', row.filename);
@@ -135,7 +138,11 @@ test('a manual POST /api/backup/runs run persists a backup_runs row (writer seam
     assert.equal(row.trigger, 'manual');
     assert.equal(row.task_id, null, 'D-11: manual archives carry task_id NULL');
     assert.equal(row.status, 'succeeded');
-    assert.match(row.filename, /^testsuite-instance-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.tar\.gz$/, 'Phase 92 manual shape + minute tail: instance segment + UTC date, NO GFS marker (D-01/BKNAME-01)');
+    assert.match(
+      row.filename,
+      /^testsuite-instance-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.tar\.gz$/,
+      'Phase 92 manual shape + minute tail: instance segment + UTC date, NO GFS marker (D-01/BKNAME-01)',
+    );
     assert.ok(row.sha256 && row.sha256.length === 64);
     assert.ok(Number.isInteger(row.size_bytes) && row.size_bytes > 0, 'size persisted');
     assert.ok(Number.isInteger(row.duration_ms), 'duration persisted');
@@ -148,7 +155,11 @@ test('a manual POST /api/backup/runs run persists a backup_runs row (writer seam
 test('the scheduler-pass route 404s without the test token (fail-closed like the reminder-pass pattern)', async () => {
   const server = await startServer({});
   try {
-    const res = await fetch(`${server.base}/api/internal/backup-scheduler-pass`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    const res = await fetch(`${server.base}/api/internal/backup-scheduler-pass`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
     assert.equal(res.status, 404, 'unset BACKUP_TEST_TOKEN → 404 like any unknown route');
   } finally {
     await server.stop();
@@ -199,10 +210,7 @@ test('a sweep fire during an active run records skipped_overlap and never starts
        `failed` row (server.js sweep catch, UPDATE-then-INSERT). Both outcomes
        satisfy D-06 never-silent, so accept either — pinning only
        skipped_overlap would just relocate the ~9% race one assertion down. */
-    assert.ok(
-      ['skipped_overlap', 'failed'].includes(rows[0].status),
-      `refusal or honest failure recorded — never silent (D-06); got ${rows[0].status}`,
-    );
+    assert.ok(['skipped_overlap', 'failed'].includes(rows[0].status), `refusal or honest failure recorded — never silent (D-06); got ${rows[0].status}`);
     if (rows[0].status === 'failed') assert.ok(rows[0].error, 'the throw-path failed row carries its error text');
     assert.equal(rows[0].trigger, 'scheduled');
     /* The in-memory single-run invariant held: only the manual run produced
@@ -288,9 +296,11 @@ test('boot marks stale status=running run rows interrupted (BKBCK-03)', async ()
   const server1 = await startServer({ dataDir: dir });
   try {
     withDb(server1.dbPath, db =>
-      db.prepare(
-        "insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-boot-1', null, '{}', 'scheduled', 'running', ?, ?)",
-      ).run(Date.now(), Date.now()),
+      db
+        .prepare(
+          "insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values ('run-boot-1', null, '{}', 'scheduled', 'running', ?, ?)",
+        )
+        .run(Date.now(), Date.now()),
     );
     const before = withDb(server1.dbPath, db => db.prepare('select status from backup_runs where id = ?').get('run-boot-1'));
     assert.equal(before.status, 'running');
@@ -318,9 +328,11 @@ test('a malformed stored cron logs, clears its cache, and never starves the othe
     /* The malformed row bypasses the API's write-time validation (a direct
        write, as a corrupted row would be) — the sweep must survive it. */
     withDb(server.dbPath, db =>
-      db.prepare(
-        "insert into backup_tasks (id, name, scope, cron, tz, enabled, retention_daily, retention_weekly, retention_monthly, retention_yearly, next_run_at, last_notified_state, created_at, updated_at) values ('task-bad','Corrupted','{\"kind\":\"instance\"}','not a cron !!','Europe/Paris',1,7,4,12,5,?,null,?,?)",
-      ).run(nowMs - 60_000, nowMs, nowMs),
+      db
+        .prepare(
+          "insert into backup_tasks (id, name, scope, cron, tz, enabled, retention_daily, retention_weekly, retention_monthly, retention_yearly, next_run_at, last_notified_state, created_at, updated_at) values ('task-bad','Corrupted','{\"kind\":\"instance\"}','not a cron !!','Europe/Paris',1,7,4,12,5,?,null,?,?)",
+        )
+        .run(nowMs - 60_000, nowMs, nowMs),
     );
     withDb(server.dbPath, db => db.prepare('update backup_tasks set next_run_at = ? where id = ?').run(nowMs - 60_000, healthyId));
 
@@ -355,9 +367,9 @@ async function makeRestoreOp(server, email) {
 
 const seedRun = (srv, { id, taskId, trigger = 'scheduled', status = 'succeeded', createdAt }) =>
   withDb(srv.dbPath, db =>
-    db.prepare(
-      'insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)',
-    ).run(id, taskId, '{}', trigger, status, createdAt, createdAt),
+    db
+      .prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)')
+      .run(id, taskId, '{}', trigger, status, createdAt, createdAt),
   );
 
 test('GET /api/backup/runs?taskId= returns the task runs newest-first capped at 50 (D-14)', async () => {
@@ -468,7 +480,10 @@ test('a sweep fire while a restore lock is held records skipped_overlap with rea
     assert.equal(rows[0].error, 'restore_in_progress', 'the skip reason names the restore lock');
     assert.equal(rows[0].trigger, 'scheduled');
     /* No archive started: only the manual-free path below may add rows. */
-    assert.ok(!fs.existsSync(path.join(server.dataDir, 'backups')) || fs.readdirSync(path.join(server.dataDir, 'backups')).length === 0, 'no export artifacts under the lock');
+    assert.ok(
+      !fs.existsSync(path.join(server.dataDir, 'backups')) || fs.readdirSync(path.join(server.dataDir, 'backups')).length === 0,
+      'no export artifacts under the lock',
+    );
 
     /* Free the lock → the same task fires exactly as before (regression control). */
     withDb(server.dbPath, db => db.prepare('update restore_lock set claimed_by = null, claimed_at = null where id = 1').run());
@@ -476,7 +491,10 @@ test('a sweep fire while a restore lock is held records skipped_overlap with rea
     withDb(server.dbPath, db => db.prepare('update backup_tasks set next_run_at = ? where id = ?').run(now2 - 60_000, id));
     await schedulerPass(server, now2);
     const rows2 = runRows(server, id);
-    assert.ok(rows2.some(r => r.status === 'succeeded'), 'free-lock fire behaves exactly as before');
+    assert.ok(
+      rows2.some(r => r.status === 'succeeded'),
+      'free-lock fire behaves exactly as before',
+    );
   } finally {
     await server.stop();
   }

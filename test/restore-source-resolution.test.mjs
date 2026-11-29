@@ -112,17 +112,43 @@ async function resetWorld() {
 
   await db.run('insert into users (id, email, name, password_hash, created_at) values (?,?,?,?,?)', [OP.id, OP.email, OP.name, 'x', T]);
   const src = { id: 'ws-src', slug: 'src-fixture', name: 'Source WS' };
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    [src.id, src.slug, src.name, '#123456', wsDoc(src.id, src.name), 1, T, T, 0],
-  );
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    src.id,
+    src.slug,
+    src.name,
+    '#123456',
+    wsDoc(src.id, src.name),
+    1,
+    T,
+    T,
+    0,
+  ]);
   const tgt = { id: 'ws-target', slug: 'target-fixture', name: 'Target WS' };
-  await db.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    [tgt.id, tgt.slug, tgt.name, '#654321', wsDoc(tgt.id, tgt.name), 1, T, T, 0],
-  );
-  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [src.id, OP.id, 'owner', 'm_op-src', 'manual']);
-  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [tgt.id, OP.id, 'owner', 'm_op-tgt', 'manual']);
+  await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    tgt.id,
+    tgt.slug,
+    tgt.name,
+    '#654321',
+    wsDoc(tgt.id, tgt.name),
+    1,
+    T,
+    T,
+    0,
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+    src.id,
+    OP.id,
+    'owner',
+    'm_op-src',
+    'manual',
+  ]);
+  await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', [
+    tgt.id,
+    OP.id,
+    'owner',
+    'm_op-tgt',
+    'manual',
+  ]);
 
   fs.writeFileSync(path.join(FILES_DIR, 'f1'), 'source new blob\n');
   fs.writeFileSync(path.join(LOGOS_DIR, 'lg1'), 'source new logo');
@@ -133,7 +159,9 @@ async function resetWorld() {
 
 await freshDb();
 await db.ensureSearchIndex();
-restore.setRestoreRunEmitter(async () => { /* events collector — best-effort discipline */ });
+restore.setRestoreRunEmitter(async () => {
+  /* events collector — best-effort discipline */
+});
 await resetWorld();
 
 /* overwriteUnit driver — the 89-05 idiom verbatim (shapes: routes read
@@ -162,9 +190,22 @@ async function plantRun(id, flags, taskId = 'task-fixture') {
     `insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at, uploaded, ftp_uploaded, smb_uploaded)
      values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
-      id, taskId, JSON.stringify({ kind: 'workspace', id: 'ws-src' }), 'manual', 'deleted',
-      T, T, 0, 1, sourceRun.sha256, `backup-gone-local-${id}.tar.gz`, null, T,
-      flags.uploaded ?? 0, flags.ftp_uploaded ?? 0, flags.smb_uploaded ?? 0,
+      id,
+      taskId,
+      JSON.stringify({ kind: 'workspace', id: 'ws-src' }),
+      'manual',
+      'deleted',
+      T,
+      T,
+      0,
+      1,
+      sourceRun.sha256,
+      `backup-gone-local-${id}.tar.gz`,
+      null,
+      T,
+      flags.uploaded ?? 0,
+      flags.ftp_uploaded ?? 0,
+      flags.smb_uploaded ?? 0,
     ],
   );
 }
@@ -183,12 +224,18 @@ function fakeS3NotFound() {
   return {
     listen: () => new Promise(r => server.listen(0, '127.0.0.1', r)),
     port: () => server.address().port,
-    close: () => new Promise(r => { server.closeAllConnections?.(); server.close(r); }),
+    close: () =>
+      new Promise(r => {
+        server.closeAllConnections?.();
+        server.close(r);
+      }),
   };
 }
 
 function fakeFtpNotFound() {
-  const dataServer = net.createServer(sock => { sock.end(); }); // 0-byte data stream; RETR's 550 is the verdict
+  const dataServer = net.createServer(sock => {
+    sock.end();
+  }); // 0-byte data stream; RETR's 550 is the verdict
   let dataPort = null;
   const server = net.createServer(sock => {
     sock.write('220 fake ftp ready\r\n');
@@ -204,8 +251,10 @@ function fakeFtpNotFound() {
         else if (line.startsWith('TYPE')) sock.write('200 ok\r\n');
         else if (line.startsWith('EPSV')) sock.write(`229 Entering Extended Passive Mode (|||${dataPort}|)\r\n`);
         else if (line.startsWith('RETR')) sock.write('550 no such file\r\n');
-        else if (line.startsWith('QUIT')) { sock.write('221 bye\r\n'); sock.end(); }
-        else sock.write('200 ok\r\n');
+        else if (line.startsWith('QUIT')) {
+          sock.write('221 bye\r\n');
+          sock.end();
+        } else sock.write('200 ok\r\n');
       }
     });
   });
@@ -217,7 +266,8 @@ function fakeFtpNotFound() {
     },
     port: () => server.address().port,
     close: async () => {
-      server.closeAllConnections?.(); dataServer.closeAllConnections?.();
+      server.closeAllConnections?.();
+      dataServer.closeAllConnections?.();
       await new Promise(r => server.close(r));
       await new Promise(r => dataServer.close(r));
     },
@@ -240,7 +290,8 @@ function fakeFtpNotFound() {
    checkpointed. */
 const makeAuditReader = dataDir => () =>
   withDb(path.join(dataDir, 'projects.db'), db2 =>
-    db2.prepare("select * from audit_log where action like '%restoreArchiveMissing%' order by created_at, id").all());
+    db2.prepare("select * from audit_log where action like '%restoreArchiveMissing%' order by created_at, id").all(),
+  );
 
 async function makeRestoreOp(server, email) {
   const joined = await signup(server.base, { name: 'Restore Op', email });
@@ -301,11 +352,25 @@ test('103-01 route golden: preview selection order — local-first beats all thr
         `insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at, uploaded, ftp_uploaded, smb_uploaded)
          values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       );
-      const plant = (id, flags) => ins.run(
-        id, 'task-matrix', JSON.stringify({ kind: 'workspace', id: 'ws-1' }), 'manual', 'deleted',
-        T, T, 0, 1, 'a'.repeat(64), 'backup-gone-local.tar.gz', null, T,
-        flags.uploaded ?? 0, flags.ftp_uploaded ?? 0, flags.smb_uploaded ?? 0,
-      );
+      const plant = (id, flags) =>
+        ins.run(
+          id,
+          'task-matrix',
+          JSON.stringify({ kind: 'workspace', id: 'ws-1' }),
+          'manual',
+          'deleted',
+          T,
+          T,
+          0,
+          1,
+          'a'.repeat(64),
+          'backup-gone-local.tar.gz',
+          null,
+          T,
+          flags.uploaded ?? 0,
+          flags.ftp_uploaded ?? 0,
+          flags.smb_uploaded ?? 0,
+        );
       plant('run-up-only', { uploaded: 1 });
       plant('run-ftp-only', { ftp_uploaded: 1 });
       plant('run-smb-only', { smb_uploaded: 1 });
@@ -316,8 +381,22 @@ test('103-01 route golden: preview selection order — local-first beats all thr
          sha256 → same resolvable local file) wearing ALL THREE flags.
          The ladder must never run — the local archive wins. */
       ins.run(
-        'run-clone-flags', realRun.taskId ?? 'task-matrix', JSON.stringify({ kind: 'instance', id: null }), 'manual', 'deleted',
-        T, T, 0, 1, realRun.sha256, realRun.filename, null, T, 1, 1, 1,
+        'run-clone-flags',
+        realRun.taskId ?? 'task-matrix',
+        JSON.stringify({ kind: 'instance', id: null }),
+        'manual',
+        'deleted',
+        T,
+        T,
+        0,
+        1,
+        realRun.sha256,
+        realRun.filename,
+        null,
+        T,
+        1,
+        1,
+        1,
       );
     });
 
@@ -348,7 +427,10 @@ test('103-01 route golden: preview selection order — local-first beats all thr
     await server.stop();
   }
   const audits = makeAuditReader(dataDir)();
-  assert.ok(audits.some(a => a.action === 'restore_refused:restoreArchiveMissing'), 'preview refusals audit restore_refused:restoreArchiveMissing');
+  assert.ok(
+    audits.some(a => a.action === 'restore_refused:restoreArchiveMissing'),
+    'preview refusals audit restore_refused:restoreArchiveMissing',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -368,11 +450,25 @@ test('103-01 route golden: download selection order — same matrix, backup_down
         `insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at, uploaded, ftp_uploaded, smb_uploaded)
          values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       );
-      const plant = (id, flags) => ins.run(
-        id, 'task-matrix', JSON.stringify({ kind: 'workspace', id: 'ws-1' }), 'manual', 'deleted',
-        T, T, 0, 1, 'a'.repeat(64), 'backup-gone-local.tar.gz', null, T,
-        flags.uploaded ?? 0, flags.ftp_uploaded ?? 0, flags.smb_uploaded ?? 0,
-      );
+      const plant = (id, flags) =>
+        ins.run(
+          id,
+          'task-matrix',
+          JSON.stringify({ kind: 'workspace', id: 'ws-1' }),
+          'manual',
+          'deleted',
+          T,
+          T,
+          0,
+          1,
+          'a'.repeat(64),
+          'backup-gone-local.tar.gz',
+          null,
+          T,
+          flags.uploaded ?? 0,
+          flags.ftp_uploaded ?? 0,
+          flags.smb_uploaded ?? 0,
+        );
       plant('dl-up-only', { uploaded: 1 });
       plant('dl-ftp-only', { ftp_uploaded: 1 });
       plant('dl-smb-only', { smb_uploaded: 1 });
@@ -380,8 +476,22 @@ test('103-01 route golden: download selection order — same matrix, backup_down
       plant('dl-all-flags', { uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 });
       plant('dl-none', {});
       ins.run(
-        'dl-clone-flags', realRun.taskId ?? 'task-matrix', JSON.stringify({ kind: 'workspace', id: null }), 'manual', 'deleted',
-        T, T, 0, 1, realRun.sha256, realRun.filename, null, T, 1, 1, 1,
+        'dl-clone-flags',
+        realRun.taskId ?? 'task-matrix',
+        JSON.stringify({ kind: 'workspace', id: null }),
+        'manual',
+        'deleted',
+        T,
+        T,
+        0,
+        1,
+        realRun.sha256,
+        realRun.filename,
+        null,
+        T,
+        1,
+        1,
+        1,
       );
     });
 
@@ -412,7 +522,10 @@ test('103-01 route golden: download selection order — same matrix, backup_down
     await server.stop();
   }
   const audits = makeAuditReader(dataDir)();
-  assert.ok(audits.some(a => a.action === 'backup_download_refused:restoreArchiveMissing'), 'download refusals audit backup_download_refused:restoreArchiveMissing');
+  assert.ok(
+    audits.some(a => a.action === 'backup_download_refused:restoreArchiveMissing'),
+    'download refusals audit backup_download_refused:restoreArchiveMissing',
+  );
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -455,7 +568,11 @@ test('103-01 unit golden: restoreOverwriteUnit seam order — s3 config ahead of
   });
   assert.equal(result.ok, false);
   assert.equal(result.code, 'restoreArchiveMissing');
-  assert.match(result.error, /restore: archive not retrievable — local missing and the S3 seam failed \(/, 's3 is the FIRST resolvable leg — its failure answers');
+  assert.match(
+    result.error,
+    /restore: archive not retrievable — local missing and the S3 seam failed \(/,
+    's3 is the FIRST resolvable leg — its failure answers',
+  );
 });
 
 test('103-01 unit golden: runRestore disabled-destination silent skip → keyed terminal "not found at either destination" (site 5)', async () => {
@@ -623,7 +740,10 @@ test('103-01 byte-identity: verify-checksum envelope + sha-mismatch RESULT seman
   assert.ok(slice.includes("err?.s3Class === 'sha256Mismatch'") && slice.includes('ok = false;'), 's3 mismatch → ok = false');
   assert.ok(slice.includes("err?.code === 'ftpSha256Mismatch'"), 'ftp mismatch → ok = false');
   assert.ok(slice.includes("err?.code === 'smbSha256Mismatch'"), 'smb mismatch → ok = false');
-  assert.ok(slice.includes('if (mirrorMissing(err))'), 'the verify catch still routes mirrorMissing to the keyed 404 — only the mismatch classes go to ok=false');
+  assert.ok(
+    slice.includes('if (mirrorMissing(err))'),
+    'the verify catch still routes mirrorMissing to the keyed 404 — only the mismatch classes go to ok=false',
+  );
   assert.ok(slice.includes('update backup_runs set checksum_ok = ?'), 'both outcomes persist checksum_ok (the 200 result, never a 4xx)');
 
   /* Cross-reference: the behavioral RESULT pin lives in
@@ -656,7 +776,7 @@ test('103-01 byte-identity: restoreOverwriteUnit keyed envelopes verbatim (site 
   assert.ok(slice.includes(SEAM_FAILED.ftp));
   assert.ok(slice.includes(SEAM_FAILED.smb));
   assert.ok(slice.includes(UNIT_TERMINAL));
-  assert.ok(slice.includes('failWith(keyed(\'restoreArchiveMissing\''), 'overwrite routes failures through failWith (lock-release funnel, 89-05 CR)');
+  assert.ok(slice.includes("failWith(keyed('restoreArchiveMissing'"), 'overwrite routes failures through failWith (lock-release funnel, 89-05 CR)');
 });
 
 test('103-01 byte-identity: runRestore keyed envelopes verbatim (site 5)', () => {
@@ -665,7 +785,7 @@ test('103-01 byte-identity: runRestore keyed envelopes verbatim (site 5)', () =>
   assert.ok(slice.includes(SEAM_FAILED.ftp));
   assert.ok(slice.includes(SEAM_FAILED.smb));
   assert.ok(slice.includes(RUNRESTORE_TERMINAL));
-  assert.ok(slice.includes('throw keyed(\'restoreArchiveMissing\''), 'import_new throws keyed (no failWith in this unit — today\'s shape)');
+  assert.ok(slice.includes("throw keyed('restoreArchiveMissing'"), "import_new throws keyed (no failWith in this unit — today's shape)");
 });
 
 test('103-01 byte-identity: restoreInstanceUnit keyed envelopes verbatim (site 6)', () => {
@@ -674,7 +794,7 @@ test('103-01 byte-identity: restoreInstanceUnit keyed envelopes verbatim (site 6
   assert.ok(slice.includes(SEAM_FAILED.ftp));
   assert.ok(slice.includes(SEAM_FAILED.smb));
   assert.ok(slice.includes(UNIT_TERMINAL));
-  assert.ok(slice.includes('failWith(keyed(\'restoreArchiveMissing\''), 'DR routes failures through failWith (lock-release funnel)');
+  assert.ok(slice.includes("failWith(keyed('restoreArchiveMissing'"), 'DR routes failures through failWith (lock-release funnel)');
 });
 
 test('103-01 byte-identity: mirror-truth mechanism present in both files (file-wide string presence — checker W1: no per-site counts)', () => {

@@ -109,7 +109,13 @@ test('EN and FR catalogues carry the export keys with identical placeholders', (
     'export.submit',
     'export.notice.staticMode',
   ];
-  const placeholders = v => (typeof v === 'string' ? [...v.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',') : '');
+  const placeholders = v =>
+    typeof v === 'string'
+      ? [...v.matchAll(/\{(\w+)\}/g)]
+          .map(m => m[1])
+          .sort()
+          .join(',')
+      : '';
   for (const k of keys) {
     assert.ok(en[k] !== undefined, `EN has ${k}`);
     assert.ok(fr[k] !== undefined, `FR has ${k}`);
@@ -118,7 +124,9 @@ test('EN and FR catalogues carry the export keys with identical placeholders', (
   assert.equal(typeof en['export.scope.count'], 'object', 'scope.count is a one/other plural');
   assert.deepEqual(Object.keys(fr['export.scope.count']).sort(), ['one', 'other']);
   /* The prohibition: no export value may name the native Project binary. */
-  const values = Object.entries(en).flatMap(([k, v]) => (k.startsWith('export.') ? (typeof v === 'object' ? Object.entries(v).map(([sub, s]) => [k + '.' + sub, s]) : [[k, v]]) : []));
+  const values = Object.entries(en).flatMap(([k, v]) =>
+    k.startsWith('export.') ? (typeof v === 'object' ? Object.entries(v).map(([sub, s]) => [k + '.' + sub, s]) : [[k, v]]) : [],
+  );
   for (const [k, text] of values) {
     assert.ok(!/\.mpp/.test(text), `${k} does not mention .mpp`);
     assert.ok(!/[<>"]/.test(text), `${k} carries no angle bracket or double quote`);
@@ -134,7 +142,7 @@ test('DEFAULT_OPTIONS stays frozen with the five toggles (model/CSV client parit
 
 test('the context menu carries exactly one exportOpen item, guarded by canManageProject', () => {
   const src = read('src/overlays/context-menu.js');
-  assert.equal(src.split("data-a=\"${act}\"").length >= 1, true, 'menu items ride the I factory');
+  assert.equal(src.split('data-a="${act}"').length >= 1, true, 'menu items ride the I factory');
   assert.equal(src.split('exportOpen').length - 1, 1, 'exactly one exportOpen occurrence');
   const guarded = src.slice(src.indexOf('exportOpen') - 200, src.indexOf('exportOpen'));
   assert.ok(guarded.includes('canManageProject(pr)'), 'the item is guarded by canManageProject(pr)');
@@ -161,7 +169,10 @@ test('the static submit branch builds CSV locally and never calls download', () 
   const src = read('src/actions/actions.js');
   const submit = src.slice(src.indexOf('A.exportSubmit'));
   const submitEnd = submit.indexOf('\n};');
-  const staticBranch = submit.slice(submit.indexOf('!api.enabled'), submit.indexOf('\n  const body = {') > -1 ? submit.indexOf('\n  const body = {') : submitEnd);
+  const staticBranch = submit.slice(
+    submit.indexOf('!api.enabled'),
+    submit.indexOf('\n  const body = {') > -1 ? submit.indexOf('\n  const body = {') : submitEnd,
+  );
   assert.ok(staticBranch.includes('toCsv('), 'the static branch calls toCsv directly');
   assert.ok(staticBranch.includes('new Blob('), 'the static branch builds a Blob');
   assert.ok(staticBranch.includes('saveBlob('), 'the static branch saves via saveBlob');
@@ -223,7 +234,10 @@ test('the modal format list is xlsx, mspdi, csv on the server build and csv only
   assert.ok(serverList.includes("'xlsx'") && serverList.includes("'mspdi'") && serverList.includes("'csv'"), 'the server build offers all three');
   assert.ok(!staticList.includes("'xlsx'") && !staticList.includes("'mspdi'") && staticList.includes("'csv'"), 'the static build offers CSV only');
   assert.ok(modal.includes("t('export.format.' + id)"), 'each radio reads its catalogue label');
-  assert.ok(modal.includes("data-in=\"${name === 'expScope' ? 'exportScope' : 'exportFormat'}\"") || modal.includes("'exportFormat'"), 'the radios write through IN.exportFormat');
+  assert.ok(
+    modal.includes("data-in=\"${name === 'expScope' ? 'exportScope' : 'exportFormat'}\"") || modal.includes("'exportFormat'"),
+    'the radios write through IN.exportFormat',
+  );
 });
 
 test('the mspdi notice renders only on the server build and only when mspdi is selected', () => {

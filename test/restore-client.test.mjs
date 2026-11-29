@@ -39,7 +39,18 @@ test('the api client exports the five restore methods with the keyed-error doc b
   );
   /* The keyed-error doc block names the route refusal vocabulary EXACTLY as
      the server emits it (89-03/04/05 routes) — closed on both sides. */
-  for (const code of ['restoreArchiveMissing', 'restoreManifestCorrupt', 'restoreEntryRejected', 'restoreShaMismatch', 'restoreNoWorkspace', 'backupRestoreInProgress', 'operatorOnly', 'backupRoleRequired', 'backupManageRequired', 'tooManyAttempts']) {
+  for (const code of [
+    'restoreArchiveMissing',
+    'restoreManifestCorrupt',
+    'restoreEntryRejected',
+    'restoreShaMismatch',
+    'restoreNoWorkspace',
+    'backupRestoreInProgress',
+    'operatorOnly',
+    'backupRoleRequired',
+    'backupManageRequired',
+    'tooManyAttempts',
+  ]) {
     assert.ok(apiSrc.includes(code), `the restore doc block names the refusal ${code} exactly as the server emits it`);
   }
   assert.match(apiSrc, /encodeURIComponent\(runId\)/, 'the preview read carries runId in the query string');
@@ -82,10 +93,7 @@ test('the preview drawer opens ONLY from a manifest payload and renders it verba
 
 test('the poll loop is ONE timer — backupPollTick fetches both currents, no second interval exists', () => {
   assert.match(actionsSrc, /api\.restoreRunCurrent\(/, 'the shared tick also fetches the restore current payload');
-  const tick = actionsSrc.slice(
-    actionsSrc.indexOf('export async function backupPollTick'),
-    actionsSrc.indexOf('function backupStartPolling'),
-  );
+  const tick = actionsSrc.slice(actionsSrc.indexOf('export async function backupPollTick'), actionsSrc.indexOf('function backupStartPolling'));
   assert.ok(tick.includes('api.backupRunCurrent') && tick.includes('api.restoreRunCurrent'), 'the ONE tick serves both surfaces');
   assert.ok(!/restorePollTimer|restoreStartPolling|restoreStopPolling/.test(actionsSrc), 'no second interval machinery exists — ONE timer (D-89-1)');
   const intervals = actionsSrc.match(/setInterval\(/g) || [];
@@ -119,20 +127,31 @@ test('restore empty/loading/history states mirror the backup card discipline', (
      + the table's Run cell. */
   assert.match(pagesSrc, /t\('page\.restore\.skipReportLabel'\)/, 'the skipped-tables report is keyed (D-89-7: report-only, never hidden)');
   assert.match(pagesSrc, /t\('page\.restore\.errorToggle'\)/, 'the expandable error toggle is keyed');
-  assert.match(pagesSrc, /restoreRuns\.map\(r => \(\{ at: Number\(r\.started_at\) \|\| 0, row: restoreRunTr\(r\)\s*\}\)\)/, 'restore rows enter the merged date-ordered stream — no client cap');
+  assert.match(
+    pagesSrc,
+    /restoreRuns\.map\(r => \(\{ at: Number\(r\.started_at\) \|\| 0, row: restoreRunTr\(r\)\s*\}\)\)/,
+    'restore rows enter the merged date-ordered stream — no client cap',
+  );
   /* UAT 2026-11-27 (owner: the Run cell showed only the workspace name):
      the Run cell leads with the SOURCE archive filename (archive_name
      rides the runs payload + the server select); the final workspace
      name stays as the secondary hint. */
   const runTrSlice = pagesSrc.slice(pagesSrc.indexOf('const restoreRunTr ='), pagesSrc.indexOf('const restoreRunTr =') + 1800);
   assert.match(runTrSlice, /run\.archive_name/, 'the Run cell renders the restored archive filename');
-  assert.ok(read('server.js').includes('r.archive_name, r.created_by, u.name as created_by_name'), 'the runs select carries archive_name (+ created_by / created_by_name via the CARRY-02 left join — pin extended, never weakened)');
+  assert.ok(
+    read('server.js').includes('r.archive_name, r.created_by, u.name as created_by_name'),
+    'the runs select carries archive_name (+ created_by / created_by_name via the CARRY-02 left join — pin extended, never weakened)',
+  );
   assert.ok(!/\.slice\(0, 50\)/.test(pagesSrc), 'no client-side 50 cap');
   assert.match(pagesSrc, /esc\(run\.error\)/, 'restore errors render through esc()');
   assert.match(pagesSrc, /restorePollKickAllowed\(\)/, 'the restore kick honors the WR-02 failure cooldown');
   /* The page kick covers a mid-restore deep link — the shared tick re-fetches
      the restore current payload on page entry (backup.js:336 idiom). */
-  assert.match(pagesSrc, /flags\.canRestore && !S\.ui\.restoreRun && !S\.ui\.restorePending && restorePollKickAllowed\(\)/, 'the page kick covers the restore surface (mid-restore re-entry)');
+  assert.match(
+    pagesSrc,
+    /flags\.canRestore && !S\.ui\.restoreRun && !S\.ui\.restorePending && restorePollKickAllowed\(\)/,
+    'the page kick covers the restore surface (mid-restore re-entry)',
+  );
 });
 
 test('the tracer happy path is wired: list fill → preview fetch → import-as-new → shared poll', () => {
@@ -152,27 +171,58 @@ test('5-locale key parity for the 89-06 restore surface', () => {
   const required = [
     'page.restore.title',
     'page.restore.restoreAction',
-    'page.restore.locLocal', 'page.restore.locS3', 'page.restore.locMissing',
-    'page.restore.previewTitle', 'page.restore.previewCorrupt',
-    'page.restore.scopeLabel', 'page.restore.targetPickLabel', 'page.restore.targetPickHint', 'page.restore.targetArmed', 'page.restore.tablesLabel', 'page.restore.filesLabel', 'page.restore.checksumLabel',
-    'page.restore.skippedTablesNote', 'page.restore.restoreNewAction',
-    'page.restore.stageLabel', 'page.restore.pending',
-    'page.restore.stageFetching', 'page.restore.stageValidating', 'page.restore.stageRestoring', 'page.restore.stageVerifying',
-    'page.restore.stageDone', 'page.restore.stageFailed',
-    'page.restore.runDone', 'page.restore.runFailed',
-    'page.restore.skipReportLabel', 'page.restore.errorToggle',
+    'page.restore.locLocal',
+    'page.restore.locS3',
+    'page.restore.locMissing',
+    'page.restore.previewTitle',
+    'page.restore.previewCorrupt',
+    'page.restore.scopeLabel',
+    'page.restore.targetPickLabel',
+    'page.restore.targetPickHint',
+    'page.restore.targetArmed',
+    'page.restore.tablesLabel',
+    'page.restore.filesLabel',
+    'page.restore.checksumLabel',
+    'page.restore.skippedTablesNote',
+    'page.restore.restoreNewAction',
+    'page.restore.stageLabel',
+    'page.restore.pending',
+    'page.restore.stageFetching',
+    'page.restore.stageValidating',
+    'page.restore.stageRestoring',
+    'page.restore.stageVerifying',
+    'page.restore.stageDone',
+    'page.restore.stageFailed',
+    'page.restore.runDone',
+    'page.restore.runFailed',
+    'page.restore.skipReportLabel',
+    'page.restore.errorToggle',
   ];
   for (const key of required) assert.ok(pagesSrc.includes(key) || actionsSrc.includes(key), `the combined source uses ${key}`);
   const sets = new Set();
   for (const loc of ['en', 'fr', 'es', 'de', 'nl']) {
     const cat = JSON.parse(read(`src/locales/${loc}.json`));
-    sets.add(Object.keys(cat).filter(k => k.startsWith('page.restore.')).sort().join('|'));
+    sets.add(
+      Object.keys(cat)
+        .filter(k => k.startsWith('page.restore.'))
+        .sort()
+        .join('|'),
+    );
     for (const key of required) assert.ok(Object.hasOwn(cat, key), `${loc} is missing ${key}`);
   }
   assert.equal(sets.size, 1, 'page.restore.* key sets are identical across the five locales');
   /* The keyed refusal vocabulary this slice renders (plan keys + the
      error-codes catalogue closure: every code the restore routes emit). */
-  for (const code of ['restoreArchiveMissing', 'restoreNoWorkspace', 'backupRestoreInProgress', 'restoreEntryRejected', 'restoreShaMismatch', 'restoreInvalidRunId', 'restoreScopeUnsupported', 'restoreManifestCorrupt']) {
+  for (const code of [
+    'restoreArchiveMissing',
+    'restoreNoWorkspace',
+    'backupRestoreInProgress',
+    'restoreEntryRejected',
+    'restoreShaMismatch',
+    'restoreInvalidRunId',
+    'restoreScopeUnsupported',
+    'restoreManifestCorrupt',
+  ]) {
     for (const loc of ['en', 'fr', 'es', 'de', 'nl']) {
       const cat = JSON.parse(read(`src/locales/${loc}.json`));
       assert.ok(typeof cat[`err.${code}`] === 'string' && cat[`err.${code}`] !== '', `${loc} err.${code} is non-empty`);
@@ -214,7 +264,10 @@ test('105-01: the picker consumes sources[] verbatim — zero client-side availa
      no destination-enabled math anywhere under the page. The mirror flags
      themselves DO render as row badges (render-verbatim, R-4) — what is
      forbidden is deriving the PICKER's availability from them. */
-  assert.ok(!pagesSrc.includes('S3.enabled') && !pagesSrc.includes('FTP.enabled') && !pagesSrc.includes('SMB.enabled'), 'no destination-enabled derivation under the page');
+  assert.ok(
+    !pagesSrc.includes('S3.enabled') && !pagesSrc.includes('FTP.enabled') && !pagesSrc.includes('SMB.enabled'),
+    'no destination-enabled derivation under the page',
+  );
   const picker = pagesSrc.slice(pagesSrc.indexOf('const sourcePicker'), pagesSrc.indexOf('${sourcePicker}'));
   assert.ok(!picker.includes('uploaded') && !picker.includes('.enabled'), 'the picker reads ONLY sources[] — no flag math inside the picker');
   /* The pending-run progress panel carries NO source/probe markup (no
@@ -244,7 +297,7 @@ test('the overwrite flow uses the exact-name confirmModal idiom — payload-name
   assert.match(pagesSrc, /data-a="restoreOverwrite"/, 'the drawer renders the overwrite CTA');
   /* D-89-21: the CTA renders only when the payload's canBackup flag is true
      AND the archive is workspace-scope — never recomputed authority. */
-  assert.match(pagesSrc, /const kind = d\.scope\?\.kind;/, 'the drawer CTAs gate on the preview payload\'s scope kind');
+  assert.match(pagesSrc, /const kind = d\.scope\?\.kind;/, "the drawer CTAs gate on the preview payload's scope kind");
   assert.match(pagesSrc, /kind === 'workspace'/, 'the overwrite CTA renders for workspace archives only');
   assert.match(pagesSrc, /flags\?\.canBackup/, 'the overwrite CTA gates on the payload flag');
   assert.match(pagesSrc, /btn-danger" data-a="restoreOverwrite"/, 'the overwrite CTA is destructive-styled, never accent');
@@ -252,12 +305,18 @@ test('the overwrite flow uses the exact-name confirmModal idiom — payload-name
      cover BOTH branches (project path first, workspace path after). */
   const h = actionsSrc.slice(actionsSrc.indexOf('A.restoreOverwrite ='), actionsSrc.indexOf('A.restoreOverwrite =') + 4600);
   assert.ok(h.includes('confirmDlg('), 'the overwrite flow opens the existing confirm idiom');
-  assert.ok(h.includes('typeName: target.name'), 'typeName is the target\'s EXACT current name from the payload (D-89-27)');
+  assert.ok(h.includes('typeName: target.name'), "typeName is the target's EXACT current name from the payload (D-89-27)");
   assert.ok(h.includes('danger: true'), 'the overwrite confirm is danger-styled');
-  assert.ok(h.includes('page.restore.confirmOverwriteTitle') && h.includes('page.restore.confirmOverwriteBody'), 'the consequence copy is keyed (target + pre_restore snapshot + not undoable)');
+  assert.ok(
+    h.includes('page.restore.confirmOverwriteTitle') && h.includes('page.restore.confirmOverwriteBody'),
+    'the consequence copy is keyed (target + pre_restore snapshot + not undoable)',
+  );
   assert.ok(h.includes('page.restore.confirmOverwriteOk'), 'the OK label is keyed');
   assert.ok(h.includes('api.restoreOverwrite(') && h.includes('confirmName: target.name'), 'OK calls the overwrite route with the confirm value');
-  assert.ok(h.includes('S.ui.restorePending = true') && h.includes('backupStartPolling()'), 'the accepted overwrite hands over to the pending panel + shared poll');
+  assert.ok(
+    h.includes('S.ui.restorePending = true') && h.includes('backupStartPolling()'),
+    'the accepted overwrite hands over to the pending panel + shared poll',
+  );
 });
 
 test('the DR flow is Super-Admin-only with the literal RESTORE-INSTANCE phrase rendered untranslated in --mono', () => {
@@ -273,10 +332,16 @@ test('the DR flow is Super-Admin-only with the literal RESTORE-INSTANCE phrase r
   assert.match(actionsSrc, /const DR_CONFIRM_PHRASE = 'RESTORE-INSTANCE';/, 'the DR phrase is a named machine constant');
   assert.match(dr, /<span class="mono">\$\{DR_CONFIRM_PHRASE\}<\/span>/, 'the phrase renders untranslated in --mono inside the confirm body');
   assert.ok(dr.includes('confirmDlg('), 'the DR flow opens the existing confirm idiom');
-  assert.ok(dr.includes('confirmPhrase: DR_CONFIRM_PHRASE'), 'OK calls the DR route with the literal phrase value (the shared OK gate guarantees the typed value matches)');
+  assert.ok(
+    dr.includes('confirmPhrase: DR_CONFIRM_PHRASE'),
+    'OK calls the DR route with the literal phrase value (the shared OK gate guarantees the typed value matches)',
+  );
   assert.ok(dr.includes('typeName: DR_CONFIRM_PHRASE'), 'typeName is the literal phrase (server re-validates !==)');
   assert.ok(dr.includes('danger: true'), 'the DR confirm is danger-styled');
-  assert.ok(dr.includes('page.restore.confirmInstanceTitle') && dr.includes('page.restore.confirmInstanceBody'), 'the consequence copy is keyed (OQ4 operand-loss sentence included)');
+  assert.ok(
+    dr.includes('page.restore.confirmInstanceTitle') && dr.includes('page.restore.confirmInstanceBody'),
+    'the consequence copy is keyed (OQ4 operand-loss sentence included)',
+  );
   assert.ok(dr.includes('page.restore.confirmInstanceOk'), 'the OK label is keyed');
   assert.ok(dr.includes('api.restoreInstance('), 'OK calls the DR route');
   assert.ok(dr.includes('S.ui.restorePending = true') && dr.includes('backupStartPolling()'), 'the accepted DR hands over to the pending panel + shared poll');
@@ -301,7 +366,10 @@ test('project archives show the workspace picker — live memberships verbatim, 
   const pick = pagesSrc.slice(pagesSrc.indexOf('restoreTargetPick'), pagesSrc.indexOf('restoreTargetPick') + 900);
   assert.ok(/esc\(w\.name\)|esc\(String\(w\.name\)\)/.test(pick), 'workspace names render through esc()');
   const rn = actionsSrc.slice(actionsSrc.indexOf('A.restoreNew ='), actionsSrc.indexOf('A.restoreNew =') + 1200);
-  assert.ok(rn.includes("'restoreTargetMissing'"), 'a project trigger attempt without a target refuses client-side with the keyed pick-a-target message (UAT round-10: not the membership refusal)');
+  assert.ok(
+    rn.includes("'restoreTargetMissing'"),
+    'a project trigger attempt without a target refuses client-side with the keyed pick-a-target message (UAT round-10: not the membership refusal)',
+  );
 });
 
 test('restore refusals ride the CLOSED toast map — every route-level code maps 1:1 onto a ×5 key, no freeform strings', () => {
@@ -309,10 +377,20 @@ test('restore refusals ride the CLOSED toast map — every route-level code maps
   assert.ok(start > 0, 'the closed refusal map is declared');
   const map = actionsSrc.slice(start, actionsSrc.indexOf('};', start));
   const codes = [
-    'backupRoleRequired', 'backupManageRequired', 'operatorOnly', 'tooManyAttempts',
-    'restoreInvalidRunId', 'restoreArchiveMissing', 'restoreNoWorkspace', 'restoreScopeUnsupported',
-    'backupRestoreInProgress', 'restoreEntryRejected', 'restoreShaMismatch',
-    'confirmPhraseMismatch', 'restoreTargetMismatch', 'restoreTargetMissing',
+    'backupRoleRequired',
+    'backupManageRequired',
+    'operatorOnly',
+    'tooManyAttempts',
+    'restoreInvalidRunId',
+    'restoreArchiveMissing',
+    'restoreNoWorkspace',
+    'restoreScopeUnsupported',
+    'backupRestoreInProgress',
+    'restoreEntryRejected',
+    'restoreShaMismatch',
+    'confirmPhraseMismatch',
+    'restoreTargetMismatch',
+    'restoreTargetMissing',
   ];
   for (const c of codes) assert.match(map, new RegExp(`${c}:\\s*'`), `the map covers ${c}`);
   assert.match(map, /restoreManifestCorrupt:\s*'page\.restore\.previewCorrupt'/, 'the corrupt class maps to the UI-SPEC contract copy');
@@ -341,19 +419,31 @@ test('restore refusals ride the CLOSED toast map — every route-level code maps
 
 test('5-locale key parity for the Task-2 destructive surface', () => {
   const required = [
-    'page.restore.restoreOverwriteAction', 'page.restore.restoreInstanceAction',
+    'page.restore.restoreOverwriteAction',
+    'page.restore.restoreInstanceAction',
     'page.restore.newNameLead',
-    'page.restore.confirmOverwriteTitle', 'page.restore.confirmOverwriteBody', 'page.restore.confirmOverwriteOk',
-    'page.restore.confirmInstanceTitle', 'page.restore.confirmInstanceBody', 'page.restore.confirmInstanceOk',
+    'page.restore.confirmOverwriteTitle',
+    'page.restore.confirmOverwriteBody',
+    'page.restore.confirmOverwriteOk',
+    'page.restore.confirmInstanceTitle',
+    'page.restore.confirmInstanceBody',
+    'page.restore.confirmInstanceOk',
     /* The 89-04 handoff: email alert keys are top-level (backup.alert.* idiom),
        consumed by the server's buildRestoreAlertMessage via tFor. */
-    'restore.alert.done.subject', 'restore.alert.done.body',
-    'restore.alert.failed.subject', 'restore.alert.failed.body',
+    'restore.alert.done.subject',
+    'restore.alert.done.body',
+    'restore.alert.failed.subject',
+    'restore.alert.failed.body',
   ];
   const sets = new Set();
   for (const loc of ['en', 'fr', 'es', 'de', 'nl']) {
     const cat = JSON.parse(read(`src/locales/${loc}.json`));
-    sets.add(Object.keys(cat).filter(k => k.startsWith('page.restore.')).sort().join('|'));
+    sets.add(
+      Object.keys(cat)
+        .filter(k => k.startsWith('page.restore.'))
+        .sort()
+        .join('|'),
+    );
     for (const key of required) assert.ok(Object.hasOwn(cat, key), `${loc} is missing ${key}`);
   }
   assert.equal(sets.size, 1, 'page.restore.* key sets stay identical across the five locales (same-commit doctrine)');
@@ -385,7 +475,11 @@ test('backstop: long-text render sites truncate with title attrs and the counter
   /* UAT 2026-11-27: the Run cell leads with the archive filename (mono,
      title carries it); the final workspace name stays as the faint
      secondary hint — same truncation + esc discipline. */
-  assert.match(pagesSrc, /<span class="mono trunc" style="display:inline-block;max-width:\d+px" title="\$\{esc\(archiveName \|\| finalName\)\}">/, 'the history archive filename truncates with the full value in title');
+  assert.match(
+    pagesSrc,
+    /<span class="mono trunc" style="display:inline-block;max-width:\d+px" title="\$\{esc\(archiveName \|\| finalName\)\}">/,
+    'the history archive filename truncates with the full value in title',
+  );
   /* The sha256 12-char slice idiom (backup.js history tooltip round-6) —
      the list sha trunc span is retired with the list. */
   assert.match(pagesSrc, /const runTip = \[run\.label, run\.filename\]/, 'the archive filename rides the history tooltip');
@@ -397,7 +491,11 @@ test('backstop: long-text render sites truncate with title attrs and the counter
   assert.match(progress, /page\.restore\.runDone/, 'the done body carries the payload name');
   assert.ok(!progress.includes('trunc'), 'the stage panel never truncates the counter name — it renders fully and wraps');
   /* The picker's workspace names carry title attrs for the truncated form. */
-  assert.match(pagesSrc, /data-a="restoreTargetPick" data-id="\$\{esc\(w\.id\)\}" title="\$\{esc\(w\.name\)\}"/, 'picker names truncate with the full value in title');
+  assert.match(
+    pagesSrc,
+    /data-a="restoreTargetPick" data-id="\$\{esc\(w\.id\)\}" title="\$\{esc\(w\.name\)\}"/,
+    'picker names truncate with the full value in title',
+  );
 });
 
 test('backstop: near-miss confirm input keeps OK disabled with no error chrome; the DR operand renders --mono untranslated', () => {
@@ -445,7 +543,14 @@ test('105-01: the probe rides api.restoreProbe ONLY — one call site, inside A.
   assert.match(apiSrc, /async restoreProbe\(/, 'the api client exports restoreProbe');
   assert.match(apiSrc, /call\('POST', '\/api\/backup\/restore\/probe'/, 'the probe POSTs the live Phase-104 route');
   /* Refusal vocabulary of the probe route, named verbatim in the doc block. */
-  for (const code of ['tooManyAttempts', 'backupRoleRequired', 'restoreInvalidRunId', 'restoreArchiveMissing', 'restoreSourceInvalid', 'restoreSourceNotMirrored']) {
+  for (const code of [
+    'tooManyAttempts',
+    'backupRoleRequired',
+    'restoreInvalidRunId',
+    'restoreArchiveMissing',
+    'restoreSourceInvalid',
+    'restoreSourceNotMirrored',
+  ]) {
     assert.ok(apiSrc.includes(code), `the probe doc block names the refusal ${code} exactly as the server emits it`);
   }
   const sites = [...actionsSrc.matchAll(/api\.restoreProbe\(/g)].length;
@@ -453,7 +558,7 @@ test('105-01: the probe rides api.restoreProbe ONLY — one call site, inside A.
   const probe = actionsSrc.slice(actionsSrc.indexOf('A.restoreProbe ='), actionsSrc.indexOf('A.restoreProbe =') + 1500);
   assert.ok(probe.includes('api.restoreProbe('), 'the probe call sits inside A.restoreProbe');
   assert.ok(probe.includes("source === 'local'"), 'local never probes (the server keyed-400s it)');
-  assert.ok(probe.includes('`${runId}|${source}`'), 'probe state is keyed runId|source — one run\'s result never leaks into another');
+  assert.ok(probe.includes('`${runId}|${source}`'), "probe state is keyed runId|source — one run's result never leaks into another");
   assert.ok(/restore(Missing)?Toast\(/.test(probe), 'probe refusals ride the closed restoreMissingToast map');
   assert.ok(probe.includes('restoreProbeToast('), 'the probe result toasts through the keyed family mapping');
   /* Zero probes on load: the page layer never calls the probe at all. */
@@ -461,7 +566,11 @@ test('105-01: the probe rides api.restoreProbe ONLY — one call site, inside A.
 });
 
 test('105-01: the source picker renders probe affordances + honest badges; failed probes never disable a chip', () => {
-  assert.match(pagesSrc, /data-a="restoreProbe" data-id="\$\{esc\(d\.runId\)\}" data-source="\$\{esc\(s\)\}"/, 'the probe button carries esc()d runId + source data attributes');
+  assert.match(
+    pagesSrc,
+    /data-a="restoreProbe" data-id="\$\{esc\(d\.runId\)\}" data-source="\$\{esc\(s\)\}"/,
+    'the probe button carries esc()d runId + source data attributes',
+  );
   assert.match(pagesSrc, /aria-label="\$\{t\('page\.restore\.sourceProbeCheck'\)\}"/, 'the probe button is labelled');
   assert.match(pagesSrc, /aria-busy="true"/, 'the pending probe is aria-busy');
   assert.match(pagesSrc, /s !== 'local'/, 'NO probe control renders for local (server refuses it keyed)');
@@ -477,18 +586,29 @@ test('105-01: the source picker renders probe affordances + honest badges; faile
 
 test('105-01: 5-locale parity for the source picker + probe keys', () => {
   const required = [
-    'page.restore.sourcePickLabel', 'page.restore.sourcePickHint',
-    'page.restore.sourceProbeCheck', 'page.restore.sourceProbeChecking',
-    'page.restore.sourceProbeOk', 'page.restore.sourceProbeFail',
+    'page.restore.sourcePickLabel',
+    'page.restore.sourcePickHint',
+    'page.restore.sourceProbeCheck',
+    'page.restore.sourceProbeChecking',
+    'page.restore.sourceProbeOk',
+    'page.restore.sourceProbeFail',
   ];
   const sets = new Set();
   for (const loc of ['en', 'fr', 'es', 'de', 'nl']) {
     const cat = JSON.parse(read(`src/locales/${loc}.json`));
-    sets.add(Object.keys(cat).filter(k => k.startsWith('page.restore.')).sort().join('|'));
+    sets.add(
+      Object.keys(cat)
+        .filter(k => k.startsWith('page.restore.'))
+        .sort()
+        .join('|'),
+    );
     for (const key of required) assert.ok(Object.hasOwn(cat, key), `${loc} is missing ${key}`);
   }
   assert.equal(sets.size, 1, 'page.restore.* key sets stay identical across the five locales (same-commit doctrine)');
-  assert.ok(pagesSrc.includes('page.restore.sourceProbeCheck') && pagesSrc.includes('page.restore.sourcePickHint'), 'the new keys are consumed by the page source');
+  assert.ok(
+    pagesSrc.includes('page.restore.sourceProbeCheck') && pagesSrc.includes('page.restore.sourcePickHint'),
+    'the new keys are consumed by the page source',
+  );
 });
 
 /* =====================================================================
@@ -501,7 +621,14 @@ test('108-01: the stat rides api.restoreStat ONLY — one call site, inside A.re
   assert.match(apiSrc, /async restoreStat\(/, 'the api client exports restoreStat');
   assert.match(apiSrc, /call\('POST', '\/api\/backup\/restore\/stat'/, 'the stat POSTs the live Phase-108 route');
   /* Refusal vocabulary of the stat route — the SAME probe code family, named verbatim. */
-  for (const code of ['tooManyAttempts', 'backupRoleRequired', 'restoreInvalidRunId', 'restoreArchiveMissing', 'restoreSourceInvalid', 'restoreSourceNotMirrored']) {
+  for (const code of [
+    'tooManyAttempts',
+    'backupRoleRequired',
+    'restoreInvalidRunId',
+    'restoreArchiveMissing',
+    'restoreSourceInvalid',
+    'restoreSourceNotMirrored',
+  ]) {
     assert.ok(apiSrc.includes(code), `the stat doc block names the refusal ${code} exactly as the server emits it`);
   }
   const sites = [...actionsSrc.matchAll(/api\.restoreStat\(/g)].length;
@@ -509,14 +636,18 @@ test('108-01: the stat rides api.restoreStat ONLY — one call site, inside A.re
   const stat = actionsSrc.slice(actionsSrc.indexOf('A.restoreStat ='), actionsSrc.indexOf('A.restoreStat =') + 1500);
   assert.ok(stat.includes('api.restoreStat('), 'the stat call sits inside A.restoreStat');
   assert.ok(stat.includes("source === 'local'"), 'local never stats (the server keyed-400s it)');
-  assert.ok(stat.includes('`${runId}|${source}`'), 'stat state is keyed runId|source — one run\'s result never leaks into another');
+  assert.ok(stat.includes('`${runId}|${source}`'), "stat state is keyed runId|source — one run's result never leaks into another");
   assert.ok(/restore(Missing)?Toast\(/.test(stat), 'stat refusals ride the closed restoreMissingToast map');
   /* Zero stats on load: the page layer never calls the stat at all. */
   assert.ok(!pagesSrc.includes('api.restoreStat'), 'no stat call under the page — stats fire only from explicit clicks (D-89-14)');
 });
 
 test('108-01: the source picker renders the additive stat affordance + the three-state stat badge; probe pins stay literal', () => {
-  assert.match(pagesSrc, /data-a="restoreStat" data-id="\$\{esc\(d\.runId\)\}" data-source="\$\{esc\(s\)\}"/, 'the stat button carries esc()d runId + source data attributes');
+  assert.match(
+    pagesSrc,
+    /data-a="restoreStat" data-id="\$\{esc\(d\.runId\)\}" data-source="\$\{esc\(s\)\}"/,
+    'the stat button carries esc()d runId + source data attributes',
+  );
   assert.match(pagesSrc, /aria-label="\$\{t\('page\.restore\.sourceStatCheck'\)\}"/, 'the stat button is labelled');
   assert.match(pagesSrc, /page\.restore\.sourceStatChecking/, 'the pending stat is labelled');
   /* The 105-01 pinned probe substrings survive ADDITIVELY (decision A1). */
@@ -529,7 +660,11 @@ test('108-01: the source picker renders the additive stat affordance + the three
   assert.match(pagesSrc, /page\.restore\.sourceStatOk/, 'the stat ok badge copy is keyed');
   assert.match(pagesSrc, /page\.restore\.sourceProbeMissing/, 'the archiveMissing badge is the third honest state');
   assert.match(pagesSrc, /page\.restore\.sourceStatFail/, 'the unreachable stat badge copy is keyed');
-  assert.match(pagesSrc, /title="\$\{esc\(String\(stat\.result\.key \|\| ''\)\)\}"/, 'the stat badge exposes the raw result key in title (honest: key inspectable)');
+  assert.match(
+    pagesSrc,
+    /title="\$\{esc\(String\(stat\.result\.key \|\| ''\)\)\}"/,
+    'the stat badge exposes the raw result key in title (honest: key inspectable)',
+  );
   /* A stat result never disables the source chip (R-4: the flag is truth). */
   const picker = pagesSrc.slice(pagesSrc.indexOf('const sourcePicker'), pagesSrc.indexOf('${sourcePicker}'));
   assert.ok(!/data-a="restoreSourcePick"[^>]*disabled/.test(picker), 'the source chip is never disabled by a stat result');
@@ -537,13 +672,21 @@ test('108-01: the source picker renders the additive stat affordance + the three
 
 test('108-01: 5-locale parity for the stat keys', () => {
   const required = [
-    'page.restore.sourceProbeMissing', 'page.restore.sourceStatCheck',
-    'page.restore.sourceStatChecking', 'page.restore.sourceStatOk', 'page.restore.sourceStatFail',
+    'page.restore.sourceProbeMissing',
+    'page.restore.sourceStatCheck',
+    'page.restore.sourceStatChecking',
+    'page.restore.sourceStatOk',
+    'page.restore.sourceStatFail',
   ];
   const sets = new Set();
   for (const loc of ['en', 'fr', 'es', 'de', 'nl']) {
     const cat = JSON.parse(read(`src/locales/${loc}.json`));
-    sets.add(Object.keys(cat).filter(k => k.startsWith('page.restore.')).sort().join('|'));
+    sets.add(
+      Object.keys(cat)
+        .filter(k => k.startsWith('page.restore.'))
+        .sort()
+        .join('|'),
+    );
     for (const key of required) assert.ok(Object.hasOwn(cat, key), `${loc} is missing ${key}`);
   }
   assert.equal(sets.size, 1, 'page.restore.* key sets stay identical across the five locales (same-commit doctrine)');
@@ -561,21 +704,36 @@ test('95-05: the drawer renders the project chip row from the scopes payload and
   /* Payload-driven: the chips read S.ui.backupScopes[].projects (via
      scopeTargets), NOT the memberships fallback — no api.workspace option
      markup in the picker. */
-  assert.match(pagesSrc, /scopeTargets\.find\(w => w\.id === S\.ui\.restoreTarget\)\?\.projects/, 'the chips read the scopes payload projects of the chosen workspace');
+  assert.match(
+    pagesSrc,
+    /scopeTargets\.find\(w => w\.id === S\.ui\.restoreTarget\)\?\.projects/,
+    'the chips read the scopes payload projects of the chosen workspace',
+  );
   const pickSlice = pagesSrc.slice(pagesSrc.indexOf('data-a="restoreProjectPick"') - 600, pagesSrc.indexOf('data-a="restoreProjectPick"') + 300);
   assert.ok(pickSlice.includes('S.ui.restoreTargetProject === p.id'), 'picking arms S.ui.restoreTargetProject');
   assert.ok(pickSlice.includes('esc(p.name)'), 'project names render through esc()');
   const ppDecl = pagesSrc.slice(pagesSrc.indexOf('const pickedWsProjects'), pagesSrc.indexOf('${projectPicker}'));
-  assert.ok(ppDecl.includes('scopeTargets') && !ppDecl.includes('api.workspaces'), 'the project picker rides the scopes payload only — no memberships reference');
+  assert.ok(
+    ppDecl.includes('scopeTargets') && !ppDecl.includes('api.workspaces'),
+    'the project picker rides the scopes payload only — no memberships reference',
+  );
   /* Workspace switch invalidates the armed project (D-02 reset). */
   const pick = actionsSrc.slice(actionsSrc.indexOf('A.restoreTargetPick ='), actionsSrc.indexOf('A.restoreProjectPick ='));
   assert.ok(pick.includes('S.ui.restoreTargetProject = null'), 'switching the workspace target resets the armed project');
 });
 
 test('95-05: both CTAs for project archives; Overwrite is armed only when a target project is picked', () => {
-  assert.match(pagesSrc, /kind === 'project' && flags\?\.canBackup && S\.ui\.restoreTarget && S\.ui\.restoreTargetProject/, 'the project Overwrite CTA gates on the payload flag + BOTH armed ids');
+  assert.match(
+    pagesSrc,
+    /kind === 'project' && flags\?\.canBackup && S\.ui\.restoreTarget && S\.ui\.restoreTargetProject/,
+    'the project Overwrite CTA gates on the payload flag + BOTH armed ids',
+  );
   assert.match(pagesSrc, /page\.restore\.overwriteCta/, 'the project Overwrite CTA copy is keyed');
-  assert.match(pagesSrc, /btn-danger" data-a="restoreOverwrite" data-id="\$\{esc\(d\.runId\)\}">\$\{ic\('pencil', 14\)\}\$\{t\('page\.restore\.overwriteCta'\)\}/, 'the project Overwrite CTA is destructive-styled');
+  assert.match(
+    pagesSrc,
+    /btn-danger" data-a="restoreOverwrite" data-id="\$\{esc\(d\.runId\)\}">\$\{ic\('pencil', 14\)\}\$\{t\('page\.restore\.overwriteCta'\)\}/,
+    'the project Overwrite CTA is destructive-styled',
+  );
   /* Restore-as-new stays beside it (D-02 owner ruling). */
   assert.match(pagesSrc, /kind === 'workspace' \|\| kind === 'project'/, 'Restore-as-new renders for both scopes — both CTAs, never Overwrite-only');
 });
@@ -584,7 +742,10 @@ test('95-05: the project overwrite wraps the POST in confirmDlg with the CURRENT
   const proj = actionsSrc.slice(actionsSrc.indexOf('A.restoreOverwrite ='), actionsSrc.indexOf('const scopeId = S.ui.restorePreviewData?.data?.scope?.id;'));
   assert.ok(proj.includes("scope?.kind === 'project'"), 'the action branches on the project scope');
   assert.ok(proj.includes('confirmDlg('), 'the project overwrite opens the confirm idiom');
-  assert.ok(proj.includes('typeName: targetProject.name'), 'typeName is the target project CURRENT name from the scopes payload (chrome — the server re-validates vs the live doc)');
+  assert.ok(
+    proj.includes('typeName: targetProject.name'),
+    'typeName is the target project CURRENT name from the scopes payload (chrome — the server re-validates vs the live doc)',
+  );
   assert.ok(proj.includes('danger: true'), 'the confirm is danger-styled');
   assert.ok(proj.includes('page.restore.overwriteConfirmTitle'), 'the confirm title is keyed');
   /* (D-03) collision refusal rides the existing closed-map vocabulary. */
@@ -610,11 +771,19 @@ test('95-05: 5-locale parity for the project picker + overwrite keys', () => {
   const sets = new Set();
   for (const loc of ['en', 'fr', 'es', 'de', 'nl']) {
     const cat = JSON.parse(read(`src/locales/${loc}.json`));
-    sets.add(Object.keys(cat).filter(k => k.startsWith('page.restore.')).sort().join('|'));
+    sets.add(
+      Object.keys(cat)
+        .filter(k => k.startsWith('page.restore.'))
+        .sort()
+        .join('|'),
+    );
     for (const key of required) assert.ok(Object.hasOwn(cat, key), `${loc} is missing ${key}`);
   }
   assert.equal(sets.size, 1, 'page.restore.* key sets stay identical across the five locales');
-  assert.ok(pagesSrc.includes('page.restore.overwriteCta') && actionsSrc.includes('page.restore.overwriteConfirmTitle'), 'the new keys are consumed by the source, not just declared');
+  assert.ok(
+    pagesSrc.includes('page.restore.overwriteCta') && actionsSrc.includes('page.restore.overwriteConfirmTitle'),
+    'the new keys are consumed by the source, not just declared',
+  );
 });
 
 /* =====================================================================
@@ -626,7 +795,11 @@ test('95-05: 5-locale parity for the project picker + overwrite keys', () => {
    ===================================================================== */
 test('108-02: the Trigger cell renders esc(run.created_by_name) with the honest legacy-— fallback; no raw uid', () => {
   const cell = pagesSrc.slice(pagesSrc.indexOf('const restoreRunTr ='), pagesSrc.indexOf('const restoreRunTr =') + 2600);
-  assert.match(cell, /run\.created_by_name \? esc\(String\(run\.created_by_name\)\) : '—'/, 'the Trigger cell renders the esc()d display name with the legacy dash fallback');
+  assert.match(
+    cell,
+    /run\.created_by_name \? esc\(String\(run\.created_by_name\)\) : '—'/,
+    'the Trigger cell renders the esc()d display name with the legacy dash fallback',
+  );
   assert.match(cell, /t\('page\.restore\.initiatorLabel'\)/, 'the cell consumes the initiatorLabel key (i18n-scan-visible)');
   /* The pinned 89-06 runTr slice assertions above stay literal — the
      additive ternary does not restructure the Run cell. */
@@ -639,12 +812,18 @@ test('108-02: page.restore.initiatorLabel exists in all five locales (same-commi
   for (const loc of ['en', 'fr', 'es', 'de', 'nl']) {
     const cat = JSON.parse(read(`src/locales/${loc}.json`));
     assert.ok(typeof cat['page.restore.initiatorLabel'] === 'string' && cat['page.restore.initiatorLabel'] !== '', `${loc} has a non-empty initiatorLabel`);
-    sets.add(Object.keys(cat).filter(k => k.startsWith('page.restore.')).sort().join('|'));
+    sets.add(
+      Object.keys(cat)
+        .filter(k => k.startsWith('page.restore.'))
+        .sort()
+        .join('|'),
+    );
   }
   assert.equal(sets.size, 1, 'page.restore.* key sets stay identical across the five locales');
 });
 
-test('consideration-matrix tally — all 18 explicit rows are pinned by at least one cell', () => {  /* The tally lives IN this file and reads its own test names, so an edit
+test('consideration-matrix tally — all 18 explicit rows are pinned by at least one cell', () => {
+  /* The tally lives IN this file and reads its own test names, so an edit
      that drops a pinned cell (or a row's last assertion cell) fails here. */
   const self = read('test/restore-client.test.mjs');
   const titles = [...self.matchAll(/^test\('([^']+)'/gm)].map(m => m[1]);

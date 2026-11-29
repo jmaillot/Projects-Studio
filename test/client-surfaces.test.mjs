@@ -23,10 +23,7 @@ let dataDir;
 let server;
 const sessions = {}; // email → client
 
-const storedDoc = () =>
-  JSON.parse(
-    withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(VIS_WS.id)).doc,
-  );
+const storedDoc = () => JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(VIS_WS.id)).doc);
 const project = id => storedDoc().data.projects.find(p => p.id === id);
 
 /* The one doc-sync cell helper: GET the current doc+revision as `email`,
@@ -137,7 +134,7 @@ test('END-TO-END: the non-admin lead links then unlinks a team via doc-sync (Tea
 
 /* ---------------- Phase 51 (51-02): D-51-4 honest not-found ---------------- */
 
-test('END-TO-END: after an admin privatizes p_open, the member\'s served doc no longer carries it (the visibility epoch)', async () => {
+test("END-TO-END: after an admin privatizes p_open, the member's served doc no longer carries it (the visibility epoch)", async () => {
   /* The admin flips p_open private through doc-sync; m_team (not a member of
      p_open, no team link) stops seeing it — the GET that drives the client's
      hydration no longer contains the project. That hydration IS the epoch
@@ -150,7 +147,7 @@ test('END-TO-END: after an admin privatizes p_open, the member\'s served doc no 
   const get = await c.get(`/api/workspaces/${VIS_WS.slug}`);
   assert.equal(get.status, 200);
   const ids = (get.data.doc.data.projects || []).map(p => p.id);
-  assert.ok(!ids.includes('p_open'), 'the privatized project is redacted from the member\'s served doc');
+  assert.ok(!ids.includes('p_open'), "the privatized project is redacted from the member's served doc");
 });
 
 test('D-51-4: applyDoc records the visibility epoch — vanished projects are detected, not crashed on or silently dropped', async () => {
@@ -198,13 +195,27 @@ test('D-51-4: applyDoc records the visibility epoch — vanished projects are de
   Object.assign(store.S, fresh(), { ui: store.S.ui });
   store.S.ui.modals = [];
   assert.equal(store.proj('p_vanish')?.name, 'Vanish', 'the local doc carries the project before hydration');
-  assert.ok(store.allTasks().some(t => t.id === 't1'), 'the task on the visible project is listed before the epoch');
+  assert.ok(
+    store.allTasks().some(t => t.id === 't1'),
+    'the task on the visible project is listed before the epoch',
+  );
 
-  const ok = store.applyDoc({ data: { ...JSON.parse(JSON.stringify(store.S.data)), projects: [{ id: 'p_keep', name: 'Keep', subtasks: [] }], projOrder: ['p_keep'] }, prefs: {}, views: {} }, 5);
+  const ok = store.applyDoc(
+    {
+      data: { ...JSON.parse(JSON.stringify(store.S.data)), projects: [{ id: 'p_keep', name: 'Keep', subtasks: [] }], projOrder: ['p_keep'] },
+      prefs: {},
+      views: {},
+    },
+    5,
+  );
   assert.equal(ok, true);
   assert.ok(store.S.ui.lostProjects?.includes('p_vanish'), 'the vanished project id is recorded on S.ui.lostProjects');
   assert.equal(store.proj('p_vanish'), undefined, 'the project is gone from the local doc after hydration');
-  assert.equal(store.allTasks().some(t => t.id === 't1'), false, 'allTasks filters the orphaned task through canSee(proj) — no raw exception path');
+  assert.equal(
+    store.allTasks().some(t => t.id === 't1'),
+    false,
+    'allTasks filters the orphaned task through canSee(proj) — no raw exception path',
+  );
 
   const ok2 = store.applyDoc({ data: JSON.parse(JSON.stringify(store.S.data)), prefs: {}, views: {} }, 6);
   assert.equal(ok2, true);
@@ -258,7 +269,11 @@ test86('the stage markup renders verbatim from the polled payload — no client-
      branch on a stage literal) — so the file-level ban keeps its intent by
      targeting derivation branches, not the keyed map. */
   assert.doesNotMatch(prog[0], /collecting|archiving|verifying/, 'a hardcoded backup stage name leaked into runProgress');
-  assert.doesNotMatch(p, /===\s*'(?:collecting|archiving|verifying|fetching|validating|restoring)'/, 'a stage-literal branch leaked into the page — stage rendering is a keyed map lookup');
+  assert.doesNotMatch(
+    p,
+    /===\s*'(?:collecting|archiving|verifying|fetching|validating|restoring)'/,
+    'a stage-literal branch leaked into the page — stage rendering is a keyed map lookup',
+  );
   /* on done the archive filename + sha256 render as text; no download action */
   assert.match(prog[0], /esc\(run\.filename \|\| ''\)/, 'the archive filename is not esc()d');
   assert.match(prog[0], /esc\(run\.sha256 \|\| ''\)/, 'the sha256 is not esc()d');
@@ -298,8 +313,16 @@ test86('the run api methods keep the frozen call() shapes (D-16)', () => {
      backwards-compatible: a bare call sends { scope } only; the per-task
      Run-now (UAT 2026-11-26) sends { scope, taskId } so the destination
      registry's per-task opt-in closures gate all three destinations. */
-  assert.match(api, /async backupRun\(scope, extra = undefined, \{ signal \} = \{\}\) \{\s*return call\('POST', '\/api\/backup\/runs', extra \? \{ scope, \.\.\.extra \} : \{ scope \}, \{ signal \}\);/, 'backupRun drifted off the frozen shape');
-  assert.match(api, /async backupRunCurrent\(\{ signal \} = \{\}\) \{\s*return call\('GET', '\/api\/backup\/runs\/current', undefined, \{ signal \}\);/, 'backupRunCurrent drifted off the frozen shape');
+  assert.match(
+    api,
+    /async backupRun\(scope, extra = undefined, \{ signal \} = \{\}\) \{\s*return call\('POST', '\/api\/backup\/runs', extra \? \{ scope, \.\.\.extra \} : \{ scope \}, \{ signal \}\);/,
+    'backupRun drifted off the frozen shape',
+  );
+  assert.match(
+    api,
+    /async backupRunCurrent\(\{ signal \} = \{\}\) \{\s*return call\('GET', '\/api\/backup\/runs\/current', undefined, \{ signal \}\);/,
+    'backupRunCurrent drifted off the frozen shape',
+  );
 });
 
 test86('the run-surface vocabulary ships with parity across all 5 catalogues (D-12)', () => {
@@ -324,4 +347,3 @@ test86('the run-surface vocabulary ships with parity across all 5 catalogues (D-
     for (const k of KEYS) assert.ok(cat[k], `${lang} catalogue lost ${k}`);
   }
 });
-

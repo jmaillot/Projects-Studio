@@ -99,7 +99,15 @@ test('(d) removing a member strips their id from task and subtask arrays; emptie
   const live = (await owner.get('/api/workspaces/acme')).data;
   const doc = structuredClone(live.doc);
   doc.data.tasks.push(
-    { id: 't_rm', project: 'p_in', title: 'Removal probe', status: 'todo', assignees: [ownerMid, memberMid], labels: [], subtasks: [{ id: 's_rm', title: 'Sub', status: 'todo', assignees: [memberMid, ownerMid] }] },
+    {
+      id: 't_rm',
+      project: 'p_in',
+      title: 'Removal probe',
+      status: 'todo',
+      assignees: [ownerMid, memberMid],
+      labels: [],
+      subtasks: [{ id: 's_rm', title: 'Sub', status: 'todo', assignees: [memberMid, ownerMid] }],
+    },
     { id: 't_rm_solo', project: 'p_in', title: 'Solo probe', status: 'todo', assignees: [memberMid], labels: [], subtasks: [] },
   );
   assert.equal((await owner.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);

@@ -32,23 +32,24 @@ const firstHeading = changelog.match(/^## \[(\d+\.\d+\.\d+)\]/m);
 
 test('release identity: package.json, package-lock (root + packages[""]) and CHANGELOG first heading agree', () => {
   assert.equal(
-    pkg.version, '3.13.0',
-    'package.json version must be 3.13.0 (REL-01, D-121-5): the v3.13 milestone shipped with the manifest still at 3.12.0 — healed by `npm version 3.13.0 --no-git-tag-version` in Phase 121'
+    pkg.version,
+    '3.13.0',
+    'package.json version must be 3.13.0 (REL-01, D-121-5): the v3.13 milestone shipped with the manifest still at 3.12.0 — healed by `npm version 3.13.0 --no-git-tag-version` in Phase 121',
   );
   assert.equal(
-    lock.version, pkg.version,
-    'package-lock.json root version must equal package.json version (REL-02, D-121-4): the pre-existing split-brain (root 3.12.0 vs packages[""] 3.6.0) is exactly what this assertion catches'
+    lock.version,
+    pkg.version,
+    'package-lock.json root version must equal package.json version (REL-02, D-121-4): the pre-existing split-brain (root 3.12.0 vs packages[""] 3.6.0) is exactly what this assertion catches',
   );
   assert.equal(
-    lock.packages[''].version, pkg.version,
-    'package-lock.json packages[""].version must equal package.json version (REL-02, D-121-5): the lockfile split-brain class (3.6.0 vs 3.12.0) must never reappear — always bump via npm version'
+    lock.packages[''].version,
+    pkg.version,
+    'package-lock.json packages[""].version must equal package.json version (REL-02, D-121-5): the lockfile split-brain class (3.6.0 vs 3.12.0) must never reappear — always bump via npm version',
   );
-  assert.ok(
-    firstHeading,
-    'CHANGELOG.md has no `## [x.y.z]` heading (REL-01, D-121-4): v3.13 shipped with no entry at all'
-  );
+  assert.ok(firstHeading, 'CHANGELOG.md has no `## [x.y.z]` heading (REL-01, D-121-4): v3.13 shipped with no entry at all');
   assert.equal(
-    firstHeading[1], pkg.version,
-    'CHANGELOG.md first heading version must equal package.json version (REL-03, D-121-4): the shipped release record and the manifests must tell the same story'
+    firstHeading[1],
+    pkg.version,
+    'CHANGELOG.md first heading version must equal package.json version (REL-03, D-121-4): the shipped release record and the manifests must tell the same story',
   );
 });

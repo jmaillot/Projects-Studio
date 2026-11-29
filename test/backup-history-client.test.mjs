@@ -29,7 +29,11 @@ test('the api client exports the task CRUD + history methods with the keyed-erro
     assert.match(apiSrc, new RegExp(`async ${name}\\(`), `api.js must export ${name}`);
   }
   assert.match(apiSrc, /taskNameRequired \/\/\/|taskNameRequired \//, 'sanity: the doc block names the refusals');
-  assert.match(apiSrc, /invalidSchedule[\s\S]*invalidTimezone[\s\S]*backupInvalidScope[\s\S]*invalidRetention/, 'the keyed-error doc block covers the 87-01 refusal vocabulary');
+  assert.match(
+    apiSrc,
+    /invalidSchedule[\s\S]*invalidTimezone[\s\S]*backupInvalidScope[\s\S]*invalidRetention/,
+    'the keyed-error doc block covers the 87-01 refusal vocabulary',
+  );
   assert.match(apiSrc, /encodeURIComponent\(taskId\)/, 'the history read carries taskId in the query string');
 });
 
@@ -77,8 +81,16 @@ test('D-03: the tz picker is the reused settings combobox — never a second pic
   assert.match(pagesSrc, /tzCombobox\(form\.tz\)/, 'the form embeds the shared component');
   /* The selection stages into the form (backup context branch) — the member
      profile save path only runs when the backup form is NOT staged. */
-  assert.match(actionsSrc, /if \(S\.ui\.backupTaskForm\) \{[\s\S]*?backupTaskForm\.tz = el\.dataset\.v/, 'IN.tzSel routes form-context selections into S.ui.backupTaskForm.tz');
-  assert.match(actionsSrc, /import \{ tzPreselect \} from '\.\.\/lib\/timezones\.js';/, 'actions.js resolves the tz default through the shared tzPreselect (leaf lib — no entry→settings edge)');
+  assert.match(
+    actionsSrc,
+    /if \(S\.ui\.backupTaskForm\) \{[\s\S]*?backupTaskForm\.tz = el\.dataset\.v/,
+    'IN.tzSel routes form-context selections into S.ui.backupTaskForm.tz',
+  );
+  assert.match(
+    actionsSrc,
+    /import \{ tzPreselect \} from '\.\.\/lib\/timezones\.js';/,
+    'actions.js resolves the tz default through the shared tzPreselect (leaf lib — no entry→settings edge)',
+  );
   /* The settings combobox takes the override parameter (backward compatible). */
   const settingsSrc = read('src/pages/settings.js');
   assert.match(settingsSrc, /export function tzCombobox\(storedOverride\)/, 'tzCombobox accepts the staged-form override');
@@ -90,7 +102,11 @@ test('toggle / delete / Run-now handlers exist and refill through the fill loop'
   }
   assert.match(actionsSrc, /api\.backupTaskToggle\(/, 'toggle rides the partial-PUT api method');
   assert.match(actionsSrc, /api\.backupTaskDelete\(/, 'delete rides the DELETE api method');
-  assert.match(actionsSrc, /api\.backupRun\(task\.scope, \{ taskId: task\.id \}\)/, 'per-task Run now reuses the Phase 86 run endpoint with the task scope + the taskId (UAT 2026-11-26: the registry opt-in closures gate all three destinations)');
+  assert.match(
+    actionsSrc,
+    /api\.backupRun\(task\.scope, \{ taskId: task\.id \}\)/,
+    'per-task Run now reuses the Phase 86 run endpoint with the task scope + the taskId (UAT 2026-11-26: the registry opt-in closures gate all three destinations)',
+  );
   const toggleBody = actionsSrc.slice(actionsSrc.indexOf('A.backupTaskToggle ='));
   assert.ok(toggleBody.slice(0, 700).includes('refreshBackupTasks'), 'toggle refills via refreshBackupTasks (server owns next_run_at)');
 });
@@ -105,7 +121,11 @@ test('D-04 (Phase 94): the unified history sblock renders the payload verbatim �
      label rides the tooltip). */
   assert.match(pagesSrc, /title="\$\{esc\(runTip\)\}"/, 'the full label (+ filename) rides the tooltip through esc()');
   assert.match(pagesSrc, /esc\(shortLabel\)/, 'the abbreviated label renders through esc()');
-  assert.match(pagesSrc, /const shortLabel = String\(run\.label \|\| ''\)\.replace\(\/\^\[0-9a-f\]\{12\}-\/, ''\)/, 'the display abbreviation strips only the 12-hex instance prefix');
+  assert.match(
+    pagesSrc,
+    /const shortLabel = String\(run\.label \|\| ''\)\.replace\(\/\^\[0-9a-f\]\{12\}-\/, ''\)/,
+    'the display abbreviation strips only the 12-hex instance prefix',
+  );
   assert.match(pagesSrc, /GFS_SCALE_KEYS\[run\.gfs_bucket\]/, 'the GFS badge derives from gfs_bucket through the four gfs keys (A3)');
   /* esc() on every interpolated payload field of the run row (UAT round-6:
      filename + sha travel in the tooltip, not stacked divs) */
@@ -142,7 +162,11 @@ test('88-03: the client renders upload_failed + the uploading stage verbatim fro
   assert.match(pagesSrc, /upload_failed: 'page\.backup\.statusUploadFailed'/, 'upload_failed is a keyed first-class status');
   assert.match(pagesSrc, /run\.stage === 'uploading'/, 'the uploading stage branch exists in runProgress');
   assert.match(pagesSrc, /t\('page\.backup\.stageUploading'\)/, 'the uploading stage label is keyed');
-  assert.match(pagesSrc, /t\('page\.backup\.partsProgress', \{ done: run\.partsDone, total: run\.partsTotal \}\)/, 'parts progress renders the payload fields verbatim');
+  assert.match(
+    pagesSrc,
+    /t\('page\.backup\.partsProgress', \{ done: run\.partsDone, total: run\.partsTotal \}\)/,
+    'parts progress renders the payload fields verbatim',
+  );
   /* No client-side stage or parts derivation: the stage string and the
      counts come from the payload; nothing recomputes them. */
   assert.ok(!/partsDone\s*[+\-*]|partsDone\s*=\s*[^=]|Math\.ceil.*parts/i.test(pagesSrc), 'no client-side parts math');
@@ -152,27 +176,79 @@ test('88-03: the client renders upload_failed + the uploading stage verbatim fro
 
 test('5-locale key parity for every 87-04 backup page key', () => {
   const required = [
-    'page.backup.tasksTitle', 'page.backup.taskFormTitle', 'page.backup.taskEditTitle', 'page.backup.taskNameLabel',
-    'page.backup.scheduleLabel', 'page.backup.tzLabel', 'page.backup.nextRunLabel',
-    'page.backup.presetDaily', 'page.backup.presetWeekly', 'page.backup.presetMonthly', 'page.backup.presetCustom',
-    'page.backup.fieldMinute', 'page.backup.fieldHour', 'page.backup.fieldDayOfMonth', 'page.backup.fieldMonth', 'page.backup.fieldDayOfWeek',
-    'page.backup.taskSaveAction', 'page.backup.taskCancelAction', 'page.backup.taskSaved', 'page.backup.taskUpdated',
-    'page.backup.taskEnabled', 'page.backup.taskDisabled', 'page.backup.taskEnable', 'page.backup.taskDisable',
-    'page.backup.taskRunNow', 'page.backup.taskDelete', 'page.backup.taskDeleteBody', 'page.backup.taskDeleted',
-    'page.backup.summaryDaily', 'page.backup.summaryWeekly', 'page.backup.summaryMonthly', 'page.backup.summaryCustom',
+    'page.backup.tasksTitle',
+    'page.backup.taskFormTitle',
+    'page.backup.taskEditTitle',
+    'page.backup.taskNameLabel',
+    'page.backup.scheduleLabel',
+    'page.backup.tzLabel',
+    'page.backup.nextRunLabel',
+    'page.backup.presetDaily',
+    'page.backup.presetWeekly',
+    'page.backup.presetMonthly',
+    'page.backup.presetCustom',
+    'page.backup.fieldMinute',
+    'page.backup.fieldHour',
+    'page.backup.fieldDayOfMonth',
+    'page.backup.fieldMonth',
+    'page.backup.fieldDayOfWeek',
+    'page.backup.taskSaveAction',
+    'page.backup.taskCancelAction',
+    'page.backup.taskSaved',
+    'page.backup.taskUpdated',
+    'page.backup.taskEnabled',
+    'page.backup.taskDisabled',
+    'page.backup.taskEnable',
+    'page.backup.taskDisable',
+    'page.backup.taskRunNow',
+    'page.backup.taskDelete',
+    'page.backup.taskDeleteBody',
+    'page.backup.taskDeleted',
+    'page.backup.summaryDaily',
+    'page.backup.summaryWeekly',
+    'page.backup.summaryMonthly',
+    'page.backup.summaryCustom',
     'page.backup.scheduleSummaryPrefix',
-    'page.backup.historyAction', 'page.backup.historyTitle', 'page.backup.historyCap', 'page.backup.historyEmpty',
-    'page.backup.historyLoading', 'page.backup.historyUnavailable', 'page.backup.errorToggle',
+    'page.backup.historyAction',
+    'page.backup.historyTitle',
+    'page.backup.historyCap',
+    'page.backup.historyEmpty',
+    'page.backup.historyLoading',
+    'page.backup.historyUnavailable',
+    'page.backup.errorToggle',
     'page.backup.downloadAction',
-    'page.backup.verifyChecksumAction', 'page.backup.checksumChecking', 'page.backup.statusWarning', 'page.backup.scheduleCol',
-    'page.backup.statusRunning', 'page.backup.statusSucceeded', 'page.backup.statusFailed',
-    'page.backup.statusInterrupted', 'page.backup.statusSkippedOverlap', 'page.backup.statusDeleted', 'page.backup.statusUnknown',
-    'page.backup.triggerManual', 'page.backup.triggerScheduled', 'page.backup.triggerUnknown',
-    'page.backup.summaryYearly', 'page.backup.colTask', 'page.backup.colScope', 'page.backup.colSchedule',
-    'page.backup.colRun', 'page.backup.colInitiator',
-    'page.backup.colLastRun', 'page.backup.checksumWarn', 'page.backup.retentionLabel', 'page.backup.customScheduleHint',
-    'page.backup.filterAll', 'page.backup.filterTrigger', 'page.backup.filterStatus', 'page.backup.historyManualEntry',
-    'page.backup.historyManualHint', 'page.backup.historyPrev', 'page.backup.historyNext', 'page.backup.historyColType',
+    'page.backup.verifyChecksumAction',
+    'page.backup.checksumChecking',
+    'page.backup.statusWarning',
+    'page.backup.scheduleCol',
+    'page.backup.statusRunning',
+    'page.backup.statusSucceeded',
+    'page.backup.statusFailed',
+    'page.backup.statusInterrupted',
+    'page.backup.statusSkippedOverlap',
+    'page.backup.statusDeleted',
+    'page.backup.statusUnknown',
+    'page.backup.triggerManual',
+    'page.backup.triggerScheduled',
+    'page.backup.triggerUnknown',
+    'page.backup.summaryYearly',
+    'page.backup.colTask',
+    'page.backup.colScope',
+    'page.backup.colSchedule',
+    'page.backup.colRun',
+    'page.backup.colInitiator',
+    'page.backup.colLastRun',
+    'page.backup.checksumWarn',
+    'page.backup.retentionLabel',
+    'page.backup.customScheduleHint',
+    'page.backup.filterAll',
+    'page.backup.filterTrigger',
+    'page.backup.filterStatus',
+    'page.backup.historyManualEntry',
+    'page.backup.historyManualHint',
+    'page.backup.historyPrev',
+    'page.backup.historyNext',
+    'page.backup.historyColType',
   ];
   for (const key of required) assert.ok(pagesSrc.includes(key) || actionsSrc.includes(key), `the combined source uses ${key}`);
   for (const loc of ['en', 'fr', 'es', 'de', 'nl']) {
@@ -181,7 +257,15 @@ test('5-locale key parity for every 87-04 backup page key', () => {
   }
   /* The keyed refusal vocabulary the task routes can emit (87-01 catalogue). */
   const en = JSON.parse(read('src/locales/en.json'));
-  for (const code of ['taskNameRequired', 'invalidSchedule', 'invalidTimezone', 'backupInvalidScope', 'invalidRetention', 'taskNotFound', 'backupManageRequired']) {
+  for (const code of [
+    'taskNameRequired',
+    'invalidSchedule',
+    'invalidTimezone',
+    'backupInvalidScope',
+    'invalidRetention',
+    'taskNotFound',
+    'backupManageRequired',
+  ]) {
     assert.ok(Object.hasOwn(en, `err.${code}`), `err.${code} resolves in the refusal catalogue`);
   }
 });
@@ -208,13 +292,21 @@ test('Phase 94 BKUI-01: real table, humanized schedule only, 4-state last-run ba
   /* The badge input: ONE page-load fetch of the frozen route, latest per
      task_id derived client-side (created_at desc server sort). */
   assert.match(actionsSrc, /api\.backupRuns\(\{ all: 1, limit: 50 \}\)/, 'the badge fetch rides the frozen ?all=1 route');
-  assert.match(actionsSrc, /for \(const r of runs\) if \(r\?\.task_id && !latest\[r\.task_id\]\) latest\[r\.task_id\] = r;/, 'latest-run-per-task derived client-side from the created_at-desc order');
+  assert.match(
+    actionsSrc,
+    /for \(const r of runs\) if \(r\?\.task_id && !latest\[r\.task_id\]\) latest\[r\.task_id\] = r;/,
+    'latest-run-per-task derived client-side from the created_at-desc order',
+  );
 });
 
 test('Phase 94 BKUI-02/03: prefill reads task.schedule.preset with the cronDirty guard intact; 4 retention scales staged + sent', () => {
   const edit = actionsSrc.slice(actionsSrc.indexOf('A.backupTaskEdit ='), actionsSrc.indexOf('A.backupTaskCancel ='));
   /* D-02: the prefill maps the SERVER preset (the client never evaluates cron). */
-  assert.match(edit, /sp\.preset === 'daily' \|\| sp\.preset === 'weekly' \|\| sp\.preset === 'monthly' \|\| sp\.preset === 'yearly'/, 'the prefill reverse-maps task.schedule.preset');
+  assert.match(
+    edit,
+    /sp\.preset === 'daily' \|\| sp\.preset === 'weekly' \|\| sp\.preset === 'monthly' \|\| sp\.preset === 'yearly'/,
+    'the prefill reverse-maps task.schedule.preset',
+  );
   assert.match(edit, /cronLocked: !matched/, 'a null preset locks the builder to the readonly custom fallback');
   /* CRITICAL: the prefill NEVER sets cronDirty — a name-only edit cannot
      rewrite the cron (RESEARCH pitfall 1). */
@@ -223,7 +315,10 @@ test('Phase 94 BKUI-02/03: prefill reads task.schedule.preset with the cronDirty
   /* D-02: the raw expression renders ONLY in the readonly custom fallback. */
   const cronEscs = [...pagesSrc.matchAll(/esc\((form\.customCron|task\.cron)/g)].map(m => m[1]);
   assert.ok(cronEscs.length >= 1, 'the custom fallback renders the raw expression');
-  assert.ok(cronEscs.every(v => v === 'form.customCron'), 'esc(task.cron) appears NOWHERE — only the staged customCron fallback');
+  assert.ok(
+    cronEscs.every(v => v === 'form.customCron'),
+    'esc(task.cron) appears NOWHERE — only the staged customCron fallback',
+  );
   assert.match(pagesSrc, /customScheduleHint/, 'the honest custom hint is rendered');
   /* Header above the form block (D-02). */
   assert.match(pagesSrc, /form\.editing \? 'page\.backup\.taskEditTitle' : 'page\.backup\.taskFormTitle'/, 'the Edit header sits above the form');
@@ -231,10 +326,17 @@ test('Phase 94 BKUI-02/03: prefill reads task.schedule.preset with the cronDirty
   assert.match(actionsSrc, /retention: \{ daily: 7, weekly: 4, monthly: 12, yearly: 5 \}/, 'form defaults carry all four scales');
   assert.match(actionsSrc, /retention_monthly \?\? 12/, 'edit preloads monthly');
   assert.match(actionsSrc, /retention_yearly \?\? 5/, 'edit preloads yearly');
-  assert.match(actionsSrc, /body\.retention = \{ daily: form\.retention\.daily, weekly: form\.retention\.weekly, monthly: form\.retention\.monthly, yearly: form\.retention\.yearly \}/, 'all four ALWAYS sent on save');
+  assert.match(
+    actionsSrc,
+    /body\.retention = \{ daily: form\.retention\.daily, weekly: form\.retention\.weekly, monthly: form\.retention\.monthly, yearly: form\.retention\.yearly \}/,
+    'all four ALWAYS sent on save',
+  );
   for (const f of ['daily', 'weekly', 'monthly', 'yearly']) assert.match(pagesSrc, new RegExp(`data-f="${f}"`), `the ${f} retention input is wired`);
-  for (const k of ['gfsDaily', 'gfsWeekly', 'gfsMonthly', 'gfsYearly']) assert.ok(pagesSrc.includes(`page.backup.${k}`), `the ${f2name(k)} label uses the existing gfs key`);
-  function f2name(k) { return k.replace('gfs', 'gfs '); }
+  for (const k of ['gfsDaily', 'gfsWeekly', 'gfsMonthly', 'gfsYearly'])
+    assert.ok(pagesSrc.includes(`page.backup.${k}`), `the ${f2name(k)} label uses the existing gfs key`);
+  function f2name(k) {
+    return k.replace('gfs', 'gfs ');
+  }
 });
 
 test('Phase 94 negatives: NO cron logic of any kind under src/ (T-87-11 extended)', () => {
@@ -256,9 +358,13 @@ test('Phase 94 negatives: NO cron logic of any kind under src/ (T-87-11 extended
 test('Phase 88 SC-1 wiring: the S3 checkbox renders only with the config flag, stages like every field, and rides the save body', () => {
   /* Render-only doctrine: the toggle markup is behind the server's config
      boolean (api.s3Enabled), never an unconditional render. */
-  assert.match(pagesSrc, /api\.s3Enabled \? `<div class="row"[\s\S]*?data-in="backupTaskS3"/, 'the checkbox renders ONLY when /api/config says s3Enabled (render-only)');
+  assert.match(
+    pagesSrc,
+    /api\.s3Enabled \? `<div class="row"[\s\S]*?data-in="backupTaskS3"/,
+    'the checkbox renders ONLY when /api/config says s3Enabled (render-only)',
+  );
   assert.match(pagesSrc, /page\.backup\.s3Toggle/, 'the toggle label resolves from the catalogue');
-  assert.ok(pagesSrc.includes('esc(t(\'page.backup.s3Toggle\'))'), 'the rendered label goes through esc()');
+  assert.ok(pagesSrc.includes("esc(t('page.backup.s3Toggle'))"), 'the rendered label goes through esc()');
 
   /* Staged-state discipline: the checkbox is the state, like the retention
      inputs — no re-render on toggle. */
@@ -269,7 +375,10 @@ test('Phase 88 SC-1 wiring: the S3 checkbox renders only with the config flag, s
   /* The save always serializes the DISPLAYED state (on AND off) when the
      destination exists — an absent flag would silently keep a stored value. */
   const handler = actionsSrc.slice(actionsSrc.indexOf('A.backupTaskSave ='), actionsSrc.indexOf('A.backupTaskSave =') + 4000);
-  assert.ok(handler.includes('if (api.s3Enabled) body.s3Enabled = form.s3Enabled === true;'), 'the save serializes the flag whenever the server exposes the destination');
+  assert.ok(
+    handler.includes('if (api.s3Enabled) body.s3Enabled = form.s3Enabled === true;'),
+    'the save serializes the flag whenever the server exposes the destination',
+  );
 
   /* The config flag rides api.js state from /api/config (server ground truth). */
   assert.match(apiSrc, /state\.s3Enabled = !!r\.data\?\.s3Enabled/, 'init() reads the strict boolean from /api/config');
@@ -284,11 +393,20 @@ test('Phase 88 SC-1 wiring: a successful save carrying s3Probe toasts the keyed 
      warned-but-accepted path, badCreds/unreachable are errors, s3ClockSkew
      rides the keyed refusal catalogue with the unreachable fallback. */
   assert.ok(handler.includes("probe.key === 'success'") && handler.includes("t('toast.s3ProbeSuccess')"), 'success → toast.s3ProbeSuccess');
-  assert.ok(handler.includes("probe.key === 'deleteFailed'") && handler.includes("t('toast.s3ProbeDeleteFailed')"), 'deleteFailed → toast.s3ProbeDeleteFailed (warning, not error)');
+  assert.ok(
+    handler.includes("probe.key === 'deleteFailed'") && handler.includes("t('toast.s3ProbeDeleteFailed')"),
+    'deleteFailed → toast.s3ProbeDeleteFailed (warning, not error)',
+  );
   assert.ok(handler.includes("probe.key === 'badCreds'") && handler.includes("t('toast.s3ProbeBadCreds')"), 'badCreds → toast.s3ProbeBadCreds');
   assert.ok(handler.includes("probe.key === 'unreachable'") && handler.includes("t('toast.s3ProbeUnreachable')"), 'unreachable → toast.s3ProbeUnreachable');
-  assert.ok(handler.includes("probe.key === 's3ClockSkew'") && handler.includes("tErr('s3ClockSkew', null, t('toast.s3ProbeUnreachable'))"), 's3ClockSkew → keyed catalogue with the unreachable fallback (D-88-17)');
-  assert.ok(handler.includes('probe.httpWarning') && handler.includes("t('toast.s3ProbeHttpWarning')"), 'a plain-http endpoint adds the http warning toast (D-88-14)');
+  assert.ok(
+    handler.includes("probe.key === 's3ClockSkew'") && handler.includes("tErr('s3ClockSkew', null, t('toast.s3ProbeUnreachable'))"),
+    's3ClockSkew → keyed catalogue with the unreachable fallback (D-88-17)',
+  );
+  assert.ok(
+    handler.includes('probe.httpWarning') && handler.includes("t('toast.s3ProbeHttpWarning')"),
+    'a plain-http endpoint adds the http warning toast (D-88-14)',
+  );
   /* The probe toasts ride a 200 — a refusal still goes through the central
      tErr funnel, never through the probe mapping. */
   assert.ok(handler.indexOf('res.data?.s3Probe') > handler.indexOf('!res.ok'), 'the probe mapping reads only successful saves');
@@ -314,7 +432,11 @@ test('90-02: the download CTA renders ONLY for resolved locations — the locati
   assert.ok(!/run\.location === 'local' \|\| run\.location === 's3'\s*\?\s*`<span class="row"/.test(pagesSrc), 'the old local|s3-only CTA gate is gone');
   /* The badge reuses the restore location vocabulary (locLocal/locS3/
      locMissing) — neutral badge, accent only for s3, never green/red. */
-  assert.match(pagesSrc, /t\(RESTORE_LOCATION_KEYS\[run\.location\]\)/, 'the badge reuses the restore location keys (table status cell renders known locations only; missing runs have no CTAs)');
+  assert.match(
+    pagesSrc,
+    /t\(RESTORE_LOCATION_KEYS\[run\.location\]\)/,
+    'the badge reuses the restore location keys (table status cell renders known locations only; missing runs have no CTAs)',
+  );
   assert.match(pagesSrc, /class="badge\$\{run\.location === 's3' \? ' accent' : ''\}"/, 'the badge is neutral with the s3 accent');
   /* One download path (54-02): Blob + the server's Content-Disposition →
      saveBlob — success never calls res.text(). */
@@ -345,7 +467,10 @@ test('90-02 task 3: the verify CTA renders only for non-missing runs — busy sw
      call sits on the result path (restoreToast is refusal-only, D-90-11). */
   const actionHead = actionsSrc.slice(actionsSrc.indexOf('A.backupVerifyChecksum ='), actionsSrc.indexOf('};', actionsSrc.indexOf('A.backupVerifyChecksum =')));
   assert.ok(actionHead.includes('api.backupVerifyChecksum(id'), 'the action rides the api verify method');
-  assert.ok(actionHead.includes('toast(restoreMissingToast('), 'refusals surface through the closed map — the detail-carrying wrapper (restoreArchiveMissing carries the seam detail)');
+  assert.ok(
+    actionHead.includes('toast(restoreMissingToast('),
+    'refusals surface through the closed map — the detail-carrying wrapper (restoreArchiveMissing carries the seam detail)',
+  );
   assert.ok(actionHead.includes('refreshOpenBackupHistories()'), 'the result re-renders through the open-history refresh');
   /* UAT round-5 (owner ruling): the RESULT path toasts at click time — the
      durable badge is gone, the toast IS the feedback (Checksum verified /
@@ -377,14 +502,25 @@ test('90-02 task 3: the verify CTA renders only for non-missing runs — busy sw
 test('90-03 → 94: the unified GFS badge derives from run.gfs_bucket through the four gfs keys — zero client GFS math', () => {
   const rowBody = pagesSrc.slice(pagesSrc.indexOf('const historyTr ='), pagesSrc.indexOf('const historySblock ='));
   assert.match(rowBody, /const gfsKey = GFS_SCALE_KEYS\[run\.gfs_bucket\]/, 'the badge resolves gfs_bucket through the four gfs keys');
-  assert.match(rowBody, /const scheduleCell = gfsKey \? `<span class="badge" style="white-space:nowrap"><span class="mono">\$\{t\(gfsKey\)\}<\/span><\/span>` : '<span class="faint">—<\/span>';/, 'the GFS badge lives in its own single-line Schedule column cell (UAT round-5/7)');
+  assert.match(
+    rowBody,
+    /const scheduleCell = gfsKey \? `<span class="badge" style="white-space:nowrap"><span class="mono">\$\{t\(gfsKey\)\}<\/span><\/span>` : '<span class="faint">—<\/span>';/,
+    'the GFS badge lives in its own single-line Schedule column cell (UAT round-5/7)',
+  );
   /* {scale} vocabulary is the FOUR gfs keys — no other scale vocabulary. */
-  assert.match(pagesSrc, /const GFS_SCALE_KEYS = \{ daily: 'page\.backup\.gfsDaily', weekly: 'page\.backup\.gfsWeekly', monthly: 'page\.backup\.gfsMonthly', yearly: 'page\.backup\.gfsYearly' \}/, 'the four GFS scale keys are the one scale vocabulary');
+  assert.match(
+    pagesSrc,
+    /const GFS_SCALE_KEYS = \{ daily: 'page\.backup\.gfsDaily', weekly: 'page\.backup\.gfsWeekly', monthly: 'page\.backup\.gfsMonthly', yearly: 'page\.backup\.gfsYearly' \}/,
+    'the four GFS scale keys are the one scale vocabulary',
+  );
   /* Zero client GFS math (T-90-06): no retention arithmetic under src/ and
      NO client-side keptPosition composition (the unified payload carries
      none — A3). */
   assert.ok(!/\.keptPosition|kept ? \?/.test(pagesSrc), 'no keptPosition handling under src/ — the unified rows carry none');
-  assert.ok(!/retention_daily|retention_weekly|retention_monthly|retention_yearly/.test(rowBody), 'the run/history renderer never reads retention counts — the client computes nothing');
+  assert.ok(
+    !/retention_daily|retention_weekly|retention_monthly|retention_yearly/.test(rowBody),
+    'the run/history renderer never reads retention counts — the client computes nothing',
+  );
 });
 
 /* =====================================================================
@@ -415,17 +551,23 @@ test('90-03 → UAT round-5: the missing-blob state is a run-level WARNING (ambe
 test('90-03 → UAT round-9: the backup active→terminal stage transition invalidates nothing — the restore list is retired', () => {
   /* Region-scoped to the tick function body — assertions must not leak to
      the restore tick half or the polling helpers. */
-  const tick = pagesSrc === '' ? '' : actionsSrc.slice(
-    actionsSrc.indexOf('export async function backupPollTick'),
-    actionsSrc.indexOf('refreshOpenBackupHistories()', actionsSrc.indexOf('export async function backupPollTick')),
-  );
+  const tick =
+    pagesSrc === ''
+      ? ''
+      : actionsSrc.slice(
+          actionsSrc.indexOf('export async function backupPollTick'),
+          actionsSrc.indexOf('refreshOpenBackupHistories()', actionsSrc.indexOf('export async function backupPollTick')),
+        );
   /* v3.10 (115-01, D-12 same-commit annotation): the tick's stage/identity
      capture bindings (backupPrevStage / backupPrevRunId /
      backupFinishedArrived / backupNowRunId) were census-dead (eslint
      no-unused-vars — the invalidation they once drove retired with the
      restore list at UAT round-9, leaving write-only locals). The lint-
      exit-0 phase removed them; the pins below now assert their absence. */
-  assert.ok(!/backupPrevStage|backupPrevRunId|backupFinishedArrived|backupNowRunId/.test(tick), 'the retired dead stage/identity capture locals are gone from the tick (115-01 lint-exit-0)');
+  assert.ok(
+    !/backupPrevStage|backupPrevRunId|backupFinishedArrived|backupNowRunId/.test(tick),
+    'the retired dead stage/identity capture locals are gone from the tick (115-01 lint-exit-0)',
+  );
   /* UAT round-9: the standalone archive list is retired — refreshRestoreBackups
      and the shared S.ui.restoreList state are gone; the tick no longer
      invalidates anything. */
@@ -460,7 +602,10 @@ test('94-02 UAT-2: the Next-run cell renders date AND time via formatTime (clock
   assert.match(pagesSrc, /import \{ t, getLocale, formatTime \} from '\.\.\/core\/i18n\.js';/, 'formatTime is imported in backup.js');
   const tableBody = pagesSrc.slice(pagesSrc.indexOf('const taskTable ='), pagesSrc.indexOf('/* Builder form'));
   assert.match(tableBody, /formatTime\(nextRunTs\)/, 'the next-run renders the time from the raw ms timestamp');
-  assert.ok(!/toISOString\(\)/.test(tableBody), 'the next-run cell never routes through toISOString — parseDate only understands YYYY-MM-DD, so full ISO datetimes format to empty strings (UAT round-3 bug)');
+  assert.ok(
+    !/toISOString\(\)/.test(tableBody),
+    'the next-run cell never routes through toISOString — parseDate only understands YYYY-MM-DD, so full ISO datetimes format to empty strings (UAT round-3 bug)',
+  );
 });
 
 /* =====================================================================
@@ -483,7 +628,11 @@ test('94-02 UAT-3: Type column + merged restore rows in the unified sblock', () 
      backup rows keep the pinned verbatim renderer. */
   const sblockBody = pagesSrc.slice(pagesSrc.indexOf('const historySblock ='), pagesSrc.indexOf('const lastRunBadge ='));
   assert.match(sblockBody, /const merged = \[/, 'backup + restore rows merge into one date-ordered stream (UAT round-6: date-ordered history)');
-  assert.match(sblockBody, /visibleRuns\.map\(r => \(\{ at: Number\(r\.started_at\) \|\| Number\(r\.created_at\) \|\| 0, row: historyTr\(r\)\s*\}\)\)/, 'backup rows enter the merged stream verbatim');
+  assert.match(
+    sblockBody,
+    /visibleRuns\.map\(r => \(\{ at: Number\(r\.started_at\) \|\| Number\(r\.created_at\) \|\| 0, row: historyTr\(r\)\s*\}\)\)/,
+    'backup rows enter the merged stream verbatim',
+  );
   /* UAT round-4: the Type filter gates BOTH sides (all/backup/restore). */
   assert.match(sblockBody, /const showBackup = f\.type !== 'restore';/, 'the Type filter gates the backup rows');
   assert.match(sblockBody, /const showRestore = f\.type !== 'backup';/, 'the Type filter gates the restore rows');
@@ -498,7 +647,11 @@ test('94-02 UAT-3: Type column + merged restore rows in the unified sblock', () 
   assert.ok(!/restoreHistoryFilter[\s\S]{0,80}restoreRuns/.test(sblockBody), 'no filter gating between the backup filter and the restore rows');
   /* Additive fill-loop kick — no route change, no payload recompute. */
   assert.match(actionsSrc, /export async function refreshRestoreHistory\(\)/, 'refreshRestoreHistory is exported from actions.js');
-  assert.match(pagesSrc, /!S\.ui\.restoreHistory && !S\.ui\.restoreHistoryFetching\) refreshRestoreHistory\(\)/, 'the page kicks the restore-history fetch when the payload is absent');
+  assert.match(
+    pagesSrc,
+    /!S\.ui\.restoreHistory && !S\.ui\.restoreHistoryFetching\) refreshRestoreHistory\(\)/,
+    'the page kicks the restore-history fetch when the payload is absent',
+  );
   assert.match(actionsSrc, /S\.ui\.restoreHistoryFetching = true/, 'the fetch carries the loop-prevention guard');
 });
 
@@ -521,7 +674,11 @@ test('94-03 UAT-3b: Rotated (deleted) rows excluded from the default render; the
   assert.ok(!sblockBody.includes('${h.runs.map(historyTr)'), 'no unfiltered backup-row render remains');
   /* The Rotated filter entry: 'deleted' is a first-class status-filter option,
      labelled through page.backup.statusDeleted ("Rotated" in en). */
-  assert.match(pagesSrc, /const HISTORY_FILTER_STATUSES = \['running', 'succeeded', 'failed', 'upload_failed', 'deleted'\]/, 'the Rotated entry is in the status filter');
+  assert.match(
+    pagesSrc,
+    /const HISTORY_FILTER_STATUSES = \['running', 'succeeded', 'failed', 'upload_failed', 'deleted'\]/,
+    'the Rotated entry is in the status filter',
+  );
   assert.match(pagesSrc, /HISTORY_FILTER_STATUSES\.map\(s => \[s, t\(RUN_STATUS_KEYS\[s\]\)\]\)/, 'the filter label resolves through RUN_STATUS_KEYS');
   const en = JSON.parse(read('src/locales/en.json'));
   assert.equal(en['page.backup.statusDeleted'], 'Rotated', 'the filter entry label is Rotated via the existing key');
@@ -572,7 +729,9 @@ test('94-03 UAT-4b: retention label at box middle; GFS labels horizontally cente
   assert.match(retentionRow, /align-items:flex-end/, 'the retention row keeps align-items:flex-end');
   /* Each GFS scale label rides the .field structure: label above its input, horizontally centered (UAT round-3). */
   for (const k of ['gfsDaily', 'gfsWeekly', 'gfsMonthly', 'gfsYearly']) {
-    const re = new RegExp(`<div class="field"><label class="label" style="text-align:center">\\$\{t\\('page\\.backup\\.${k}'\\)\\}</label><input class="input" type="number"`);
+    const re = new RegExp(
+      `<div class="field"><label class="label" style="text-align:center">\\$\{t\\('page\\.backup\\.${k}'\\)\\}</label><input class="input" type="number"`,
+    );
     assert.match(formCard, re, `the ${k} label sits above its box, horizontally centered`);
   }
   assert.match(retentionRow, /label class="label" style="text-align:center"/, 'GFS scale labels center horizontally within their boxes');

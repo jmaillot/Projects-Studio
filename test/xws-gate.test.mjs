@@ -55,7 +55,7 @@ test('membershipsOf: the call-site set is byte-pinned — declaration + the froz
 
 test('the /api/backup/scopes handler keeps its separate-query guard comment and never routes through membershipsOf', () => {
   const s = serverSrc();
-  const start = s.indexOf("Phase 92 (D-06): the operator-gated scope picker");
+  const start = s.indexOf('Phase 92 (D-06): the operator-gated scope picker');
   const end = s.indexOf("'/api/backup/tasks'");
   assert.ok(start !== -1 && end > start, 'the scopes handler block moved — re-pin the gate');
   const handler = s.slice(start, end);

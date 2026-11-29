@@ -118,10 +118,7 @@ test('the fixture chunk carries the fixture string and the derived registry offe
   const assets = assetsOf(OUT_DIR);
   const fixtureChunk = assets.find(a => new RegExp(`^${FIXTURE_CODE}-`).test(a.name));
   assert.ok(fixtureChunk, `the ${FIXTURE_CODE} chunk is one of the built assets`);
-  assert.ok(
-    fixtureChunk.text.includes(FIXTURE_CATALOGUE.app.title),
-    'the fixture chunk carries the fixture’s own translated string, not an empty stub',
-  );
+  assert.ok(fixtureChunk.text.includes(FIXTURE_CATALOGUE.app.title), 'the fixture chunk carries the fixture’s own translated string, not an empty stub');
   /* The registry is DERIVED in the bundle: `Object.keys(glob).map(code).sort()` builds the
      registry, so the proof that xx is offered is the glob key itself reaching the bundle —
      plus the name-map entry the registry's native names come from. Under Vite 8 the glob

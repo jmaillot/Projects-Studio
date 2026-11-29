@@ -475,11 +475,7 @@ test('the second boot leaves team_members byte-identical — no duplicates, no s
 const PREFS_BACKUP_PREFIX = 'projects-pre-notif-prefs-';
 const prefsBackups = () => fs.readdirSync(dataDir).filter(name => name.startsWith(PREFS_BACKUP_PREFIX) && name.endsWith('.db'));
 const prefRows = wsId =>
-  withDb(server.dbPath, db =>
-    db
-      .prepare('select workspace_id, user_id, prefs from user_notif_prefs where workspace_id = ? order by user_id')
-      .all(wsId),
-  );
+  withDb(server.dbPath, db => db.prepare('select workspace_id, user_id, prefs from user_notif_prefs where workspace_id = ? order by user_id').all(wsId));
 
 test('the first boot backfills doc-carried notifPrefs into one row per member and strips the field', () => {
   const fixturePrefs = {
@@ -572,9 +568,7 @@ test('oidc_identities lands with its SCHEMA definition and is byte-identical acr
         .map(c => [c.name, c.type, c.notnull, c.pk]),
       table: db.prepare('select sql from sqlite_master where type = ? and name = ?').get('table', 'oidc_identities')?.sql,
       indexes: withDb(server.dbPath, d =>
-        d
-          .prepare("select name, sql from sqlite_master where type = 'index' and tbl_name = 'oidc_identities' order by name")
-          .all(),
+        d.prepare("select name, sql from sqlite_master where type = 'index' and tbl_name = 'oidc_identities' order by name").all(),
       ),
       rows: withDb(server.dbPath, d => d.prepare('select count(*) as n from oidc_identities').get().n),
     }));
@@ -593,8 +587,14 @@ test('oidc_identities lands with its SCHEMA definition and is byte-identical acr
     ],
     'the guarded-create definition matches the SCHEMA declaration',
   );
-  assert.ok(firstBoot.indexes.some(i => i.name === 'oidc_identities_subject'), 'the unique (issuer, subject) index exists');
-  assert.ok(firstBoot.indexes.some(i => i.name === 'oidc_identities_user'), 'the user index exists');
+  assert.ok(
+    firstBoot.indexes.some(i => i.name === 'oidc_identities_subject'),
+    'the unique (issuer, subject) index exists',
+  );
+  assert.ok(
+    firstBoot.indexes.some(i => i.name === 'oidc_identities_user'),
+    'the user index exists',
+  );
   assert.equal(firstBoot.rows, 0, 'the legacy fixture has no SSO identities — zero rows land at boot');
 
   await server.stop();
@@ -608,8 +608,16 @@ test('oidc_identities lands with its SCHEMA definition and is byte-identical acr
 test('the scope columns land on memberships and invites and survive the reboot unchanged', async () => {
   const scopeColumns = () =>
     withDb(server.dbPath, db => ({
-      memberships: db.prepare('pragma table_info(memberships)').all().find(c => c.name === 'scope') || null,
-      invites: db.prepare('pragma table_info(invites)').all().find(c => c.name === 'scope') || null,
+      memberships:
+        db
+          .prepare('pragma table_info(memberships)')
+          .all()
+          .find(c => c.name === 'scope') || null,
+      invites:
+        db
+          .prepare('pragma table_info(invites)')
+          .all()
+          .find(c => c.name === 'scope') || null,
     }));
 
   const firstBoot = scopeColumns();
@@ -619,7 +627,12 @@ test('the scope columns land on memberships and invites and survive the reboot u
   assert.equal(firstBoot.invites.type, 'TEXT', 'invites.scope is a plain text column');
   // No backfill: null = workspace-wide is the correct legacy state (D-02).
   assert.deepEqual(
-    withDb(server.dbPath, db => db.prepare('select distinct scope from memberships').all().map(r => r.scope)),
+    withDb(server.dbPath, db =>
+      db
+        .prepare('select distinct scope from memberships')
+        .all()
+        .map(r => r.scope),
+    ),
     [null],
     'every membership reads scope-null by absence',
   );
@@ -637,7 +650,8 @@ test('the scope columns land on memberships and invites and survive the reboot u
    read from sqlite_master so the pin stays green before the table exists
    (Wave 0) and asserts real byte-identity once the schema lands (Task 2). */
 test('totp_factors rides the additive-migration discipline — byte-identical across boots (D-06)', async () => {
-  const factorDdl = () => withDb(server.dbPath, db => db.prepare("select type, name, sql from sqlite_master where tbl_name = 'totp_factors' order by type, name").all());
+  const factorDdl = () =>
+    withDb(server.dbPath, db => db.prepare("select type, name, sql from sqlite_master where tbl_name = 'totp_factors' order by type, name").all());
   const factorRowCount = () =>
     withDb(server.dbPath, db => {
       const exists = db.prepare("select count(*) as n from sqlite_master where type = 'table' and name = 'totp_factors'").get().n;
@@ -950,14 +964,7 @@ test('PREFS: a two-member workspace backfills per member and a corrupt doc is sk
     insertUser.run('u_eve', 'eve@prefs.local', 'Eve Prefs', hash, 1_700_000_000_000);
     const insertWs = db.prepare('insert into workspaces (id, name, doc, revision, created_at, updated_at) values (?,?,?,?,?,?)');
     const t = 1_700_000_000_000;
-    insertWs.run(
-      'ws_pinned',
-      'Pinned Studio',
-      JSON.stringify({ data: { notifPrefs: pinnedPrefs, projects: [], tasks: [] }, prefs: {}, views: {} }),
-      1,
-      t,
-      t,
-    );
+    insertWs.run('ws_pinned', 'Pinned Studio', JSON.stringify({ data: { notifPrefs: pinnedPrefs, projects: [], tasks: [] }, prefs: {}, views: {} }), 1, t, t);
     /* T-34-05: the corrupt row — malformed JSON that would crash an unguarded
        JSON.parse at boot. */
     insertWs.run('ws_corrupt', 'Corrupt Studio', '{"data":{"notifPrefs":{"email_mention":false', 1, t, t);
@@ -969,7 +976,12 @@ test('PREFS: a two-member workspace backfills per member and a corrupt doc is sk
 
   const dirPrefsBackups = () => fs.readdirSync(dir).filter(name => name.startsWith('projects-pre-notif-prefs-') && name.endsWith('.db'));
   const wsRows = () =>
-    withDb(dbPath, db => db.prepare('select id, doc from workspaces order by id').all().map(r => ({ id: r.id, doc: r.doc })));
+    withDb(dbPath, db =>
+      db
+        .prepare('select id, doc from workspaces order by id')
+        .all()
+        .map(r => ({ id: r.id, doc: r.doc })),
+    );
   const rows = () => withDb(dbPath, db => db.prepare('select workspace_id, user_id, prefs from user_notif_prefs order by workspace_id, user_id').all());
 
   const first = await startServer({ dataDir: dir });
@@ -983,8 +995,16 @@ test('PREFS: a two-member workspace backfills per member and a corrupt doc is sk
     'both members of ws_pinned got exactly the workspace-level prefs object (D-09)',
   );
   assert.equal(afterFirst.prefs.filter(r => r.workspace_id === 'ws_corrupt').length, 0, 'the corrupt-doc workspace migrated zero rows — skipped, not crashed');
-  assert.equal(afterFirst.docs.find(r => r.id === 'ws_corrupt').doc, '{"data":{"notifPrefs":{"email_mention":false', 'the corrupt blob is byte-identical on disk');
-  assert.equal('notifPrefs' in JSON.parse(afterFirst.docs.find(r => r.id === 'ws_pinned').doc).data, false, 'the ws_pinned doc was stripped in the same transaction (D-11)');
+  assert.equal(
+    afterFirst.docs.find(r => r.id === 'ws_corrupt').doc,
+    '{"data":{"notifPrefs":{"email_mention":false',
+    'the corrupt blob is byte-identical on disk',
+  );
+  assert.equal(
+    'notifPrefs' in JSON.parse(afterFirst.docs.find(r => r.id === 'ws_pinned').doc).data,
+    false,
+    'the ws_pinned doc was stripped in the same transaction (D-11)',
+  );
   assert.equal(dirPrefsBackups().length, 1, 'exactly one pre-migration backup for the migrating boot (T-34-06)');
   await first.stop();
 
@@ -1043,7 +1063,10 @@ async function makeBackupOp(server, email) {
   const joined = await signup(server.base, { name: 'Backup Op', email });
   assert.equal(joined.status, 201, `signup ${email}: ${JSON.stringify(joined.data)}`);
   const operator = (await login(server.base, ADMIN.email, ADMIN.password)).client;
-  const grant = await operator.post('/api/auth/operator/instance-roles', { userId: withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(email).id), role: 'backup_operator' });
+  const grant = await operator.post('/api/auth/operator/instance-roles', {
+    userId: withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(email).id),
+    role: 'backup_operator',
+  });
   assert.equal(grant.status, 200, `grant: ${JSON.stringify(grant.data)}`);
   return (await login(server.base, email, 'password-1234')).client;
 }
@@ -1059,9 +1082,9 @@ test('gfs_bucket backfill sweep: historical NULL rows filled at boot via the sha
     const base = Date.UTC(2026, 0, 2, 2, 30);
     const seed = (id, at, gfs = null) =>
       withDb(server.dbPath, db =>
-        db.prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, gfs_bucket) values (?,?,?,?,?,?,?,?)').run(
-          id, taskId, JSON.stringify({ kind: 'instance' }), 'scheduled', 'succeeded', at, at, gfs,
-        ),
+        db
+          .prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, gfs_bucket) values (?,?,?,?,?,?,?,?)')
+          .run(id, taskId, JSON.stringify({ kind: 'instance' }), 'scheduled', 'succeeded', at, at, gfs),
       );
     const y = seed('bf-yearly', base); // 2026 yearly
     const m = seed('bf-monthly', base + 31 * DAY); // Feb monthly
@@ -1076,7 +1099,9 @@ test('gfs_bucket backfill sweep: historical NULL rows filled at boot via the sha
     await server.stop();
     server = await startServer({ dataDir });
 
-    const rows = withDb(server.dbPath, db => db.prepare('select id, created_at, gfs_bucket from backup_runs where task_id = ? order by created_at asc, id asc').all(taskId));
+    const rows = withDb(server.dbPath, db =>
+      db.prepare('select id, created_at, gfs_bucket from backup_runs where task_id = ? order by created_at asc, id asc').all(taskId),
+    );
     const expected = assignGfsBuckets(rows);
     for (const r of rows) {
       assert.ok(r.gfs_bucket, `${r.id} carries a stored bucket after the sweep`);
@@ -1089,13 +1114,21 @@ test('gfs_bucket backfill sweep: historical NULL rows filled at boot via the sha
     assert.equal(rows.find(r => r.id === 'bf-yearly').gfs_bucket, 'yearly');
     assert.equal(rows.find(r => r.id === 'bf-monthly').gfs_bucket, 'monthly');
     assert.equal(rows.find(r => r.id === 'bf-weekly').gfs_bucket, 'weekly');
-    void y; void m; void w; void d1; void d2;
+    void y;
+    void m;
+    void w;
+    void d1;
+    void d2;
 
     // Reboot again: boot 3 — the sweep must be a strict no-op (idempotent).
     const before = JSON.stringify(rows);
     await server.stop();
     server = await startServer({ dataDir });
-    const after2 = JSON.stringify(withDb(server.dbPath, db => db.prepare('select id, created_at, gfs_bucket from backup_runs where task_id = ? order by created_at asc, id asc').all(taskId)));
+    const after2 = JSON.stringify(
+      withDb(server.dbPath, db =>
+        db.prepare('select id, created_at, gfs_bucket from backup_runs where task_id = ? order by created_at asc, id asc').all(taskId),
+      ),
+    );
     assert.equal(after2, before, 'the second sweep mutated nothing — `where gfs_bucket is null` idempotency holds');
   } finally {
     await server.stop();

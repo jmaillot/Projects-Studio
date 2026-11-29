@@ -80,9 +80,25 @@ const shaOf = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 function insertRun(server, { scope = { kind: 'workspace', id: 'w1' }, uploaded = 0, filename = RUN_FILE, sha = null } = {}) {
   const id = crypto.randomUUID();
   withDb(server.dbPath, db =>
-    db.prepare(
-      'insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, uploaded, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    ).run(id, null, JSON.stringify(scope), 'manual', 'succeeded', Date.now() - 60000, Date.now(), 1234, 2048, sha || '0'.repeat(64), filename, uploaded, Date.now()),
+    db
+      .prepare(
+        'insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, uploaded, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(
+        id,
+        null,
+        JSON.stringify(scope),
+        'manual',
+        'succeeded',
+        Date.now() - 60000,
+        Date.now(),
+        1234,
+        2048,
+        sha || '0'.repeat(64),
+        filename,
+        uploaded,
+        Date.now(),
+      ),
   );
   return id;
 }
@@ -256,7 +272,14 @@ test('funnel order pinned in source: sameOrigin → requireUser → throttle →
 
 maybeMinio('90-02 e2e: S3-located archive downloads through downloadToStaged — 200 with the uploaded bytes, staged temp cleaned (D-89-16)', async () => {
   const bucket = `projects-studio-dl-e2e-${crypto.randomUUID().slice(0, 8)}`;
-  await createBucket({ endpoint: minioUrl, bucket, accessKeyId: S3_ENV().S3_ACCESS_KEY_ID, secretAccessKey: S3_ENV().S3_SECRET_KEY, region: 'us-east-1', pathStyle: true });
+  await createBucket({
+    endpoint: minioUrl,
+    bucket,
+    accessKeyId: S3_ENV().S3_ACCESS_KEY_ID,
+    secretAccessKey: S3_ENV().S3_SECRET_KEY,
+    region: 'us-east-1',
+    pathStyle: true,
+  });
 
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-backup-dl-e2e-'));
   const server = await startServer({ dataDir, env: { ...S3_ENV(), S3_BUCKET: bucket } });

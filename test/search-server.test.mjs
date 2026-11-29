@@ -107,7 +107,10 @@ test('merge dedupe: a shared id appears exactly once; server-only ids append aft
   assert.deepEqual(ids, ['t1', 't2', 't3']);
   assert.equal(ids.filter(id => id === 't2').length, 1);
   // local-first ordering preserved
-  assert.deepEqual(serverOnlyTasks(local, server).map(t => t.id), ['t3']);
+  assert.deepEqual(
+    serverOnlyTasks(local, server).map(t => t.id),
+    ['t3'],
+  );
 });
 
 test('abort semantics: dispatching query B cancels query A immediately (D-02)', async () => {

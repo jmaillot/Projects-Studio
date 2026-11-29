@@ -38,7 +38,10 @@ const ensureProject = async (who, slug, id = 'p_guest_fixture') => {
   assert.equal(got.status, 200, `workspace ${slug} readable`);
   const doc = got.data.doc;
   if (!(doc.data.projects || []).some(p => p.id === id)) {
-    doc.data.projects = [...(doc.data.projects || []), { id, key: id, name: 'Guest fixture', private: false, members: [], perms: {}, team: null, status: 'active', allowInviteGuests: true }];
+    doc.data.projects = [
+      ...(doc.data.projects || []),
+      { id, key: id, name: 'Guest fixture', private: false, members: [], perms: {}, team: null, status: 'active', allowInviteGuests: true },
+    ];
     doc.data.projOrder = [...(doc.data.projOrder || []), id];
     const put = await who.put(`/api/workspaces/${slug}`, { revision: got.data.revision, doc });
     assert.equal(put.status, 200, `fixture project ${id} created in ${slug}`);
@@ -346,7 +349,8 @@ test('leave reports the next workspace and needs another owner', async () => {
 test('deleting a workspace cascades memberships and invites', async () => {
   const gammaProjectId = await ensureProject(eve, 'gamma');
   const gamma = (await eve.get('/api/workspaces/gamma')).data;
-  const inviteRow = (await eve.post('/api/workspaces/gamma/invites', { emails: ['ghost@test.local'], role: 'viewer', project: gammaProjectId })).data.invites[0];
+  const inviteRow = (await eve.post('/api/workspaces/gamma/invites', { emails: ['ghost@test.local'], role: 'viewer', project: gammaProjectId })).data
+    .invites[0];
   const token = inviteToken(inviteRow.url);
 
   const deleted = await eve.del('/api/workspaces/gamma');
@@ -620,7 +624,8 @@ Object.defineProperty(globalThis, 'navigator', {
 const { register } = await import('node:module');
 register(new URL('./virtual-icons-loader.mjs', import.meta.url), import.meta.url);
 
-const { applyDoc, D, S, memberInProjectTeams, memberTeams, assignableInProject, hasPendingChanges, resetDirty, hydrateFromServer, save } = await import('../src/core/store.js');
+const { applyDoc, D, S, memberInProjectTeams, memberTeams, assignableInProject, hasPendingChanges, resetDirty, hydrateFromServer, save } =
+  await import('../src/core/store.js');
 const { api } = await import('../src/core/api.js');
 const { emitMentions } = await import('../src/actions/actions.js');
 
@@ -731,8 +736,25 @@ test('55-08 recovery: applyDoc + resetDirty clear both pollNotifs guards after a
     }
     if (path === '/api/workspaces/acme') {
       return json({
-        id: 'w1', name: 'Acme', slug: 'acme', role: 'owner', revision: 7,
-        doc: { data: { me: 'm_boss', members: [{ id: 'm_boss', name: 'Boss', status: 'active' }], teams: [], projects: [], projOrder: [], tasks: [], comments: [], notifs: [], activity: [] }, views: {} },
+        id: 'w1',
+        name: 'Acme',
+        slug: 'acme',
+        role: 'owner',
+        revision: 7,
+        doc: {
+          data: {
+            me: 'm_boss',
+            members: [{ id: 'm_boss', name: 'Boss', status: 'active' }],
+            teams: [],
+            projects: [],
+            projOrder: [],
+            tasks: [],
+            comments: [],
+            notifs: [],
+            activity: [],
+          },
+          views: {},
+        },
       });
     }
     return { ok: false, status: 404, text: async () => '{}' };
@@ -896,8 +918,28 @@ test('project membership edits: immediate effect, hierarchy guard, team-term coe
     const doc = structuredClone(live.doc);
     const ownerId = (await rosterOf()).find(m => m.role === 'owner').memberId;
     doc.data.teams = [{ id: 'tA', name: 'Alpha', members: [] }];
-    doc.data.projects.push({ id: 'p_priv', key: 'priv', name: 'Private', private: true, members: [ownerId], lead: ownerId, teams: [], status: 'active', perms: {} });
-    doc.data.projects.push({ id: 'p_team', key: 'team', name: 'Team Private', private: true, members: [ownerId], lead: ownerId, teams: ['tA'], status: 'active', perms: {} });
+    doc.data.projects.push({
+      id: 'p_priv',
+      key: 'priv',
+      name: 'Private',
+      private: true,
+      members: [ownerId],
+      lead: ownerId,
+      teams: [],
+      status: 'active',
+      perms: {},
+    });
+    doc.data.projects.push({
+      id: 'p_team',
+      key: 'team',
+      name: 'Team Private',
+      private: true,
+      members: [ownerId],
+      lead: ownerId,
+      teams: ['tA'],
+      status: 'active',
+      perms: {},
+    });
     assert.equal((await boss.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);
 
     // 1) Admin adds U to p.members → the very next request reads P (same session).

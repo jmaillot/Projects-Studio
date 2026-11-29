@@ -41,7 +41,11 @@ before(async () => {
 });
 
 after(async () => {
-  try { server.stop?.(); } catch { /* teardown best-effort */ }
+  try {
+    server.stop?.();
+  } catch {
+    /* teardown best-effort */
+  }
 });
 
 test('super-access: the operator reads a workspace they have NO membership in', async () => {
@@ -55,12 +59,28 @@ test('super-access: the operator sees PRIVATE projects in the visibility list', 
   const got = await operator.get(`/api/workspaces/${foreignSlug}`);
   assert.equal(got.status, 200);
   const doc = got.data.doc;
-  doc.data.projects = [...(doc.data.projects || []), { id: 'p_super_private', key: 'p_super_private', name: 'Super private', private: true, members: [], perms: {}, team: null, status: 'active', allowInviteGuests: false }];
+  doc.data.projects = [
+    ...(doc.data.projects || []),
+    {
+      id: 'p_super_private',
+      key: 'p_super_private',
+      name: 'Super private',
+      private: true,
+      members: [],
+      perms: {},
+      team: null,
+      status: 'active',
+      allowInviteGuests: false,
+    },
+  ];
   const put = await operator.put(`/api/workspaces/${foreignSlug}`, { revision: got.data.revision, doc });
   assert.equal(put.status, 200, 'operator (owner rank) writes the doc');
   const vis = await operator.get(`/api/workspaces/${foreignSlug}/me/visibility`);
   assert.equal(vis.status, 200);
-  assert.ok((vis.data.projects || []).some(p => p.id === 'p_super_private'), 'private project visible to super-owner');
+  assert.ok(
+    (vis.data.projects || []).some(p => p.id === 'p_super_private'),
+    'private project visible to super-owner',
+  );
   // the honest member-lockout control: a plain member of foreign-ws (invited
   // here, no operator flag, no project access) must NOT see the private project
   const inv = await member.post(`/api/workspaces/${foreignSlug}/invites`, { emails: ['super-out@test.local'], role: 'member' });
@@ -131,7 +151,9 @@ test('super-access: operator write inside archived workspace is refused (viewer 
    enter a foreign workspace (no synthetic membership; membership-only
    switcher). Token discipline: an invalid token boot-refuses (WSG-01 mold). */
 test('super-access off: SUPER_ACCESS=false closes foreign entry, governance keeps working', async t => {
-  const server2 = await startServer({ env: { SUPER_ACCESS: 'false', ADMIN_EMAIL: 'saoff@test.local', ADMIN_PASSWORD: 'sa-off-pass-1', ADMIN_NAME: 'SA Off Admin' } });
+  const server2 = await startServer({
+    env: { SUPER_ACCESS: 'false', ADMIN_EMAIL: 'saoff@test.local', ADMIN_PASSWORD: 'sa-off-pass-1', ADMIN_NAME: 'SA Off Admin' },
+  });
   t.after(() => server2.stop?.());
   const helpers = await import('./helpers/server.mjs');
   const ops = (await helpers.login(server2.base, 'saoff@test.local', 'sa-off-pass-1')).client;
@@ -151,5 +173,9 @@ test('super-access off: SUPER_ACCESS=false closes foreign entry, governance keep
   const list = await ops.get('/api/auth/operator/workspaces');
   assert.equal(list.status, 200, 'governance powers intact');
   const me = await ops.get('/api/auth/me');
-  assert.deepEqual((me.data.user.workspaces || []).map(w => w.slug), ['acme'], 'switcher lists only real memberships');
+  assert.deepEqual(
+    (me.data.user.workspaces || []).map(w => w.slug),
+    ['acme'],
+    'switcher lists only real memberships',
+  );
 });

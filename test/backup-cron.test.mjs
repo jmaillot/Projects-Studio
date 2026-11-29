@@ -29,9 +29,18 @@ test('parseCron accepts the full grammar: star, steps, lists, ranges, range-step
 
   const mixed = parseCron('*/15 2,6 1-5 3 0');
   assert.ok(mixed, 'steps/lists/ranges/dow-0 parse');
-  assert.deepEqual([...mixed.minute].sort((a, b) => a - b), [0, 15, 30, 45]);
-  assert.deepEqual([...mixed.hour].sort((a, b) => a - b), [2, 6]);
-  assert.deepEqual([...mixed.dom].sort((a, b) => a - b), [1, 2, 3, 4, 5]);
+  assert.deepEqual(
+    [...mixed.minute].sort((a, b) => a - b),
+    [0, 15, 30, 45],
+  );
+  assert.deepEqual(
+    [...mixed.hour].sort((a, b) => a - b),
+    [2, 6],
+  );
+  assert.deepEqual(
+    [...mixed.dom].sort((a, b) => a - b),
+    [1, 2, 3, 4, 5],
+  );
   assert.deepEqual([...mixed.mon], [3]);
   assert.deepEqual([...mixed.dow], [0]);
   assert.deepEqual([...parseCron('0 0 1-15/2 * *').dom], [1, 3, 5, 7, 9, 11, 13, 15], 'range-steps land');

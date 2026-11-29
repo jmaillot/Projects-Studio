@@ -200,29 +200,18 @@ test('rename does NOT write an audit_log row (D-06: logInfo only)', async () => 
 
 const insertMapping = (srv, { guid, wsId, kind = 'workspace', label = null }) =>
   withDb(srv.dbPath, db =>
-    db.prepare('insert into group_mappings (id, group_guid, workspace_id, role, kind, label, created_at, updated_at) values (?,?,?,?,?,?,?,?)').run(
-      'gm-' + guid.slice(0, 8),
-      guid,
-      wsId,
-      'member',
-      kind,
-      label,
-      Date.now(),
-      Date.now(),
-    ));
+    db
+      .prepare('insert into group_mappings (id, group_guid, workspace_id, role, kind, label, created_at, updated_at) values (?,?,?,?,?,?,?,?)')
+      .run('gm-' + guid.slice(0, 8), guid, wsId, 'member', kind, label, Date.now(), Date.now()),
+  );
 const insertTrail = (srv, { action, wsId = null, createdAt = Date.now() }) =>
   withDb(srv.dbPath, db =>
-    db.prepare('insert into audit_log (id, action, session_count, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?)').run(
-      'al-' + Math.random().toString(36).slice(2, 10),
-      action,
-      0,
-      wsId,
-      'sys',
-      'sys@test.local',
-      'sys',
-      'sys@test.local',
-      createdAt,
-    ));
+    db
+      .prepare(
+        'insert into audit_log (id, action, session_count, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?)',
+      )
+      .run('al-' + Math.random().toString(36).slice(2, 10), action, 0, wsId, 'sys', 'sys@test.local', 'sys', 'sys@test.local', createdAt),
+  );
 
 test('operator GET dead-mappings surfaces orphaned group_mappings rows with their fields', async () => {
   const server = await startServer({});
@@ -314,7 +303,10 @@ test('trail list is ordered created_at desc', async () => {
     insertTrail(server, { action: 'groupX:group:zzz:guard-refused', createdAt: base });
     const res = await operator.get('/api/auth/operator/dead-mappings');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.data.trail.map(r => r.action), ['group_membership_removed:group:bbb:guard-refused', 'group_membership_removed:group:aaa:guard-refused']);
+    assert.deepEqual(
+      res.data.trail.map(r => r.action),
+      ['group_membership_removed:group:bbb:guard-refused', 'group_membership_removed:group:aaa:guard-refused'],
+    );
   } finally {
     await server.stop();
   }

@@ -46,13 +46,22 @@ test('ensureSearchIndex + syncTaskFts through the tx scope, then searchTasks fin
 
   /* Two-token prefix query (D-13: implicit AND + prefix). */
   let hits = await adapter.searchTasks('ws1', searchTerms('elodie fich'));
-  assert.deepEqual(hits.map(h => h.task_id), ['t1']);
+  assert.deepEqual(
+    hits.map(h => h.task_id),
+    ['t1'],
+  );
   /* Accent-folded index side (D-11). */
   hits = await adapter.searchTasks('ws1', searchTerms('Élodie'));
-  assert.deepEqual(hits.map(h => h.task_id), ['t1']);
+  assert.deepEqual(
+    hits.map(h => h.task_id),
+    ['t1'],
+  );
   /* HTML stripped at index time (D-06 idiom) — 'wrap' matches the tag-free body. */
   hits = await adapter.searchTasks('ws1', searchTerms('wrap'));
-  assert.deepEqual(hits.map(h => h.task_id), ['t2']);
+  assert.deepEqual(
+    hits.map(h => h.task_id),
+    ['t2'],
+  );
   /* No cross-workspace bleed. */
   assert.deepEqual(await adapter.searchTasks('ws_other', searchTerms('elodie')), []);
   /* D-15: empty term list → [] without touching MATCH. */
@@ -77,7 +86,10 @@ test('unchanged doc leaves the index untouched; changed/removed tasks re-sync (S
      the old body token is gone from the row). */
   const renamed = { data: { tasks: [{ ...doc.data.tasks[0], title: 'Renamed élodie', desc: 'fresh body' }] } };
   await adapter.tx(async scope => adapter.syncTaskFts(scope, 'ws1', doc, renamed));
-  assert.deepEqual((await adapter.searchTasks('ws1', searchTerms('renamed'))).map(h => h.task_id), ['t1']);
+  assert.deepEqual(
+    (await adapter.searchTasks('ws1', searchTerms('renamed'))).map(h => h.task_id),
+    ['t1'],
+  );
   assert.deepEqual(await adapter.searchTasks('ws1', searchTerms('stable')), []);
 
   /* Delete → row removed (SEARCH-03 empty edge). */
@@ -129,12 +141,24 @@ test('65-05: a task whose ONLY matchable text is a subtask title is found (D-06)
   await adapter.tx(async scope => adapter.syncTaskFts(scope, 'ws1', null, doc));
 
   /* Title-only hits at depth 1 and depth 2. */
-  assert.deepEqual((await adapter.searchTasks('ws1', searchTerms('zorblat'))).map(h => h.task_id), ['t_sub']);
-  assert.deepEqual((await adapter.searchTasks('ws1', searchTerms('deep leaf'))).map(h => h.task_id), ['t_sub']);
+  assert.deepEqual(
+    (await adapter.searchTasks('ws1', searchTerms('zorblat'))).map(h => h.task_id),
+    ['t_sub'],
+  );
+  assert.deepEqual(
+    (await adapter.searchTasks('ws1', searchTerms('deep leaf'))).map(h => h.task_id),
+    ['t_sub'],
+  );
   /* Implicit AND across TWO different subtasks' titles. */
-  assert.deepEqual((await adapter.searchTasks('ws1', searchTerms('zorblat autre'))).map(h => h.task_id), ['t_sub']);
+  assert.deepEqual(
+    (await adapter.searchTasks('ws1', searchTerms('zorblat autre'))).map(h => h.task_id),
+    ['t_sub'],
+  );
   /* The parent's own text still matches; no cross-workspace bleed. */
-  assert.deepEqual((await adapter.searchTasks('ws1', searchTerms('opaque'))).map(h => h.task_id), ['t_sub']);
+  assert.deepEqual(
+    (await adapter.searchTasks('ws1', searchTerms('opaque'))).map(h => h.task_id),
+    ['t_sub'],
+  );
   assert.deepEqual(await adapter.searchTasks('ws_other', searchTerms('zorblat')), []);
 
   /* The index body carries the folded subtask titles in buildTree order —
@@ -183,14 +207,21 @@ test('65-05: retitle and delete of a subtask reindex on the next sync (D-08, Pit
   assert.ok(bodyAfter.includes('renamed feuille'), 'the new subtask title is in the index');
   assert.ok(!bodyAfter.includes('deep leaf'), 'the old subtask title is gone from the row');
   assert.deepEqual(await adapter.searchTasks('ws1', searchTerms('deep')), [], 'old subtask title unindexed');
-  assert.deepEqual((await adapter.searchTasks('ws1', searchTerms('renamed feuille'))).map(h => h.task_id), ['t_sub']);
+  assert.deepEqual(
+    (await adapter.searchTasks('ws1', searchTerms('renamed feuille'))).map(h => h.task_id),
+    ['t_sub'],
+  );
 
   /* Deleting a subtask drops its title on the next funnel write (D-08). */
   const pruned = JSON.parse(JSON.stringify(retitled));
   pruned.data.tasks[0].subtasks = pruned.data.tasks[0].subtasks.filter(s => s.id !== 's2');
   await adapter.tx(async scope => adapter.syncTaskFts(scope, 'ws1', retitled, pruned));
   assert.deepEqual(await adapter.searchTasks('ws1', searchTerms('renamed')), [], 'deleted subtask title dropped from the index');
-  assert.deepEqual((await adapter.searchTasks('ws1', searchTerms('zorblat'))).map(h => h.task_id), ['t_sub'], 'surviving subtree still indexed');
+  assert.deepEqual(
+    (await adapter.searchTasks('ws1', searchTerms('zorblat'))).map(h => h.task_id),
+    ['t_sub'],
+    'surviving subtree still indexed',
+  );
 
   /* A byte-identical doc (same subtask signature) stays untouched. */
   const rowidStable = withDb(dbPath, db => db.prepare('select rowid from task_fts where task_id = ?').get('t_sub')).rowid;
@@ -206,7 +237,7 @@ let owner;
 let plain; // member who CANNOT read the private p_hidden project
 let dataDir;
 
-const searchRoute = (q) => `/api/workspaces/${VIS_WS.slug}/search?q=${encodeURIComponent(q)}`;
+const searchRoute = q => `/api/workspaces/${VIS_WS.slug}/search?q=${encodeURIComponent(q)}`;
 
 before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-search-fts-'));
@@ -268,16 +299,16 @@ test('65-04: a hit whose terms also match a subtask title carries subtaskMatch (
   assert.ok(hit, 'task must still be found');
   assert.equal(hit.subtaskMatch, 'Dossier cartes 2026');
   /* No deep-link surface: the hit is the parent task, same shape as before. */
-  assert.deepEqual(
-    Object.keys(hit).sort(),
-    ['id', 'key', 'projectId', 'snippet', 'subtaskMatch', 'title'].sort(),
-  );
+  assert.deepEqual(Object.keys(hit).sort(), ['id', 'key', 'projectId', 'snippet', 'subtaskMatch', 'title'].sort());
 });
 
 test('implicit AND is enforced: one token missing → no hit', async () => {
   const res = await owner.get(searchRoute('elodie zzzz'));
   assert.equal(res.status, 200);
-  assert.equal(res.data.tasks.some(t => t.id === 't_fts_elodie'), false);
+  assert.equal(
+    res.data.tasks.some(t => t.id === 't_fts_elodie'),
+    false,
+  );
 });
 
 test('65-05: a search matching ONLY a subtask title returns the parent task (D-06/D-07)', async () => {
@@ -292,7 +323,10 @@ test('65-05: a search matching ONLY a subtask title returns the parent task (D-0
   /* Implicit AND still holds: one token off a subtask title → no hit. */
   const miss = await owner.get(searchRoute('cartes absentmot'));
   assert.equal(miss.status, 200);
-  assert.equal(miss.data.tasks.some(t => t.id === 't_fts_elodie'), false);
+  assert.equal(
+    miss.data.tasks.some(t => t.id === 't_fts_elodie'),
+    false,
+  );
 });
 
 test('BYTE-LEVEL leak test: a member querying a private task title gets zero occurrences in the body bytes (SEARCH-02)', async () => {
@@ -332,7 +366,10 @@ test('deleted tasks leave the index through the funnel (SEARCH-03 delete edge)',
   assert.equal(put.status, 200);
   const res = await owner.get(searchRoute('elodie'));
   assert.equal(res.status, 200);
-  assert.equal(res.data.tasks.some(t => t.id === 't_fts_elodie'), false);
+  assert.equal(
+    res.data.tasks.some(t => t.id === 't_fts_elodie'),
+    false,
+  );
 });
 
 /* ---------------- C. MCP mirror write path (D-10, Pitfall 1) ------------
@@ -383,7 +420,12 @@ test('an MCP writeDoc task is findable via the search route immediately (D-10, S
     body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
   });
 
-  const call = await mcpRpc(key, 'tools/call', { name: 'create_task', arguments: { project: 'p_open', title: 'Zorblat mcp snapshot', description: 'Created through the mirror path' } }, sid);
+  const call = await mcpRpc(
+    key,
+    'tools/call',
+    { name: 'create_task', arguments: { project: 'p_open', title: 'Zorblat mcp snapshot', description: 'Created through the mirror path' } },
+    sid,
+  );
   assert.equal(call.data?.result?.isError, undefined, `create_task must succeed: ${call.data?.result?.content?.[0]?.text ?? ''}`);
 
   /* Same tick as the tx resolution: the owner's next search finds it. */
@@ -402,7 +444,10 @@ test('ftsSweep heals drift: a directly deleted row is restored on the next sweep
   await adapter.ensureSearchIndex();
   const doc = { data: { tasks: [{ id: 't9', project: 'p9', title: 'Heal me élodie', desc: 'sweep body', status: 'todo' }] } };
   await adapter.tx(async scope => adapter.syncTaskFts(scope, 'ws1', null, doc));
-  assert.deepEqual((await adapter.searchTasks('ws1', searchTerms('heal'))).map(h => h.task_id), ['t9']);
+  assert.deepEqual(
+    (await adapter.searchTasks('ws1', searchTerms('heal'))).map(h => h.task_id),
+    ['t9'],
+  );
 
   /* Simulate drift: the index row vanishes outside any write path. */
   await adapter.run('delete from task_fts where task_id = ?', ['t9']);
@@ -411,7 +456,10 @@ test('ftsSweep heals drift: a directly deleted row is restored on the next sweep
   /* Marker row now disagrees with the live doc → the sweep rebuilds. */
   const swept = await adapter.ftsSweep('ws1', doc);
   assert.equal(swept, 1);
-  assert.deepEqual((await adapter.searchTasks('ws1', searchTerms('heal'))).map(h => h.task_id), ['t9']);
+  assert.deepEqual(
+    (await adapter.searchTasks('ws1', searchTerms('heal'))).map(h => h.task_id),
+    ['t9'],
+  );
   fs.rmSync(path.dirname(dbPath), { recursive: true, force: true });
 });
 
@@ -441,7 +489,11 @@ test('a real boot heals a corrupted index before the route serves results (D-08 
      against the SAME dataDir, and confirm the sweep restored findability. */
   withDb(server.dbPath, db => db.prepare('delete from task_fts where task_id = ?').run('t_open'));
   const before = await fetch(server.base + searchRoute('open'), { headers: { cookie: owner.cookie() } });
-  assert.deepEqual((await before.json()).tasks.filter(t => t.id === 't_open'), [], 'drifted row is unfindable pre-reboot');
+  assert.deepEqual(
+    (await before.json()).tasks.filter(t => t.id === 't_open'),
+    [],
+    'drifted row is unfindable pre-reboot',
+  );
   await server.stop();
   server = await startServer({ dataDir });
   const o = await login(server.base, 'owner@visfix.local', VIS_PASSWORD);
@@ -452,5 +504,8 @@ test('a real boot heals a corrupted index before the route serves results (D-08 
   plain = m.client;
   const res = await owner.get(searchRoute('open'));
   assert.equal(res.status, 200);
-  assert.ok(res.data.tasks.some(t => t.id === 't_open'), 'boot sweep restored the drifted row');
+  assert.ok(
+    res.data.tasks.some(t => t.id === 't_open'),
+    'boot sweep restored the drifted row',
+  );
 });

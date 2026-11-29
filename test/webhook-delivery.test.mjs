@@ -57,7 +57,9 @@ function insertHook(h = {}) {
   const hook = { id: 'wh1', url: 'https://hook.test/flows/abc', events: '["task.created"]', status: 'active', format: 'teams-adaptive', ...h };
   withDb(server.dbPath, db =>
     db
-      .prepare('insert into webhook_hooks (id, workspace_id, project_id, url, secret, format, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)')
+      .prepare(
+        'insert into webhook_hooks (id, workspace_id, project_id, url, secret, format, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)',
+      )
       .run(hook.id, ws.id, 'p1', hook.url, SECRET, hook.format, hook.events, hook.status, 'u-wh', NOW),
   );
   return hook;
@@ -69,7 +71,9 @@ function insertDelivery(d = {}) {
   const row = { id: 'd1', hook, event, dedup: `${hook}:${event}:${d.subject || 't1'}`, status: 'pending', attempt: 0, nextAt: null, createdAt: NOW, ...d };
   withDb(server.dbPath, db =>
     db
-      .prepare('insert into webhook_deliveries (id, workspace_id, hook_id, event, dedup_key, attempt, status, next_attempt_at, created_at) values (?,?,?,?,?,?,?,?,?)')
+      .prepare(
+        'insert into webhook_deliveries (id, workspace_id, hook_id, event, dedup_key, attempt, status, next_attempt_at, created_at) values (?,?,?,?,?,?,?,?,?)',
+      )
       .run(row.id, ws.id, row.hook, row.event, row.dedup, row.attempt, row.status, row.nextAt, row.createdAt),
   );
   return row;
@@ -84,10 +88,20 @@ const callsOf = r => (Array.isArray(r.data?.calls) ? r.data.calls : []);
 
 test('double enqueue with the same (hook, event, subject) claims exactly ONE row; one HTTP send', async () => {
   insertHook();
-  const first = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP, enqueue: [{ hookId: 'wh1', event: 'task.created', subjectId: 't1', workspaceId: ws.id }] });
+  const first = await trigger({
+    now: NOW,
+    fetch: { statusCode: 200 },
+    lookup: LOOKUP,
+    enqueue: [{ hookId: 'wh1', event: 'task.created', subjectId: 't1', workspaceId: ws.id }],
+  });
   assert.equal(first.status, 200, `trigger ${first.status} ${JSON.stringify(first.data)}`);
   assert.equal(first.data.claimed, 1);
-  const second = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP, enqueue: [{ hookId: 'wh1', event: 'task.created', subjectId: 't1', workspaceId: ws.id }] });
+  const second = await trigger({
+    now: NOW,
+    fetch: { statusCode: 200 },
+    lookup: LOOKUP,
+    enqueue: [{ hookId: 'wh1', event: 'task.created', subjectId: 't1', workspaceId: ws.id }],
+  });
   assert.equal(second.status, 200);
   assert.equal(second.data.claimed, 0, 'the second identical claim is a no-op (exactly-once)');
   const rows = withDb(server.dbPath, db => db.prepare("select * from webhook_deliveries where dedup_key = 'wh1:task.created:t1'").all());
@@ -101,20 +115,45 @@ test('CR-01 fix (v2.4 audit): a repeat event with a NEW occurrence claims a seco
   insertHook({ id: 'wh-occ' });
   const occ1 = '2026-11-15T12:00:00.000Z';
   const occ2 = '2026-11-15T13:30:00.000Z';
-  const first = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP, enqueue: [{ hookId: 'wh-occ', event: 'task.created', subjectId: 't1', workspaceId: ws.id, occurrence: occ1 }] });
+  const first = await trigger({
+    now: NOW,
+    fetch: { statusCode: 200 },
+    lookup: LOOKUP,
+    enqueue: [{ hookId: 'wh-occ', event: 'task.created', subjectId: 't1', workspaceId: ws.id, occurrence: occ1 }],
+  });
   assert.equal(first.data.claimed, 1, `first occurrence claims ${JSON.stringify(first.data)}`);
-  const dup = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP, enqueue: [{ hookId: 'wh-occ', event: 'task.created', subjectId: 't1', workspaceId: ws.id, occurrence: occ1 }] });
+  const dup = await trigger({
+    now: NOW,
+    fetch: { statusCode: 200 },
+    lookup: LOOKUP,
+    enqueue: [{ hookId: 'wh-occ', event: 'task.created', subjectId: 't1', workspaceId: ws.id, occurrence: occ1 }],
+  });
   assert.equal(dup.data.claimed, 0, 'the SAME occurrence stays exactly-once');
-  const second = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP, enqueue: [{ hookId: 'wh-occ', event: 'task.created', subjectId: 't1', workspaceId: ws.id, occurrence: occ2 }] });
+  const second = await trigger({
+    now: NOW,
+    fetch: { statusCode: 200 },
+    lookup: LOOKUP,
+    enqueue: [{ hookId: 'wh-occ', event: 'task.created', subjectId: 't1', workspaceId: ws.id, occurrence: occ2 }],
+  });
   assert.equal(second.data.claimed, 1, 'a NEW real-world occurrence is no longer dropped forever');
-  const rows = withDb(server.dbPath, db => db.prepare("select dedup_key, status from webhook_deliveries where dedup_key like 'wh-occ:task.created:t1:%' order by dedup_key").all());
-  assert.deepEqual(rows.map(r => r.dedup_key), [`wh-occ:task.created:t1:${occ1}`, `wh-occ:task.created:t1:${occ2}`]);
+  const rows = withDb(server.dbPath, db =>
+    db.prepare("select dedup_key, status from webhook_deliveries where dedup_key like 'wh-occ:task.created:t1:%' order by dedup_key").all(),
+  );
+  assert.deepEqual(
+    rows.map(r => r.dedup_key),
+    [`wh-occ:task.created:t1:${occ1}`, `wh-occ:task.created:t1:${occ2}`],
+  );
   assert.equal(rows[1].status, 'delivered', 'the repeat occurrence was actually delivered');
 });
 
 test('delivery is HMAC-signed with the hook secret over the raw body', async () => {
   insertHook({ id: 'wh-sig' });
-  const r = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP, enqueue: [{ hookId: 'wh-sig', event: 'task.created', subjectId: 't1', workspaceId: ws.id }] });
+  const r = await trigger({
+    now: NOW,
+    fetch: { statusCode: 200 },
+    lookup: LOOKUP,
+    enqueue: [{ hookId: 'wh-sig', event: 'task.created', subjectId: 't1', workspaceId: ws.id }],
+  });
   const call = callsOf(r)[0];
   assert.ok(call, 'one recorded call');
   assert.equal(call.signature, `sha256=${createHmac('sha256', SECRET).update(call.body).digest('hex')}`);
@@ -123,7 +162,12 @@ test('delivery is HMAC-signed with the hook secret over the raw body', async () 
 
 test('a teams-messagecard hook delivers a MessageCard body (67-02 formatter wired)', async () => {
   insertHook({ id: 'wh-mc', format: 'teams-messagecard' });
-  const r = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP, enqueue: [{ hookId: 'wh-mc', event: 'task.created', subjectId: 't1', workspaceId: ws.id }] });
+  const r = await trigger({
+    now: NOW,
+    fetch: { statusCode: 200 },
+    lookup: LOOKUP,
+    enqueue: [{ hookId: 'wh-mc', event: 'task.created', subjectId: 't1', workspaceId: ws.id }],
+  });
   const call = callsOf(r)[0];
   assert.ok(call, 'one recorded call');
   const payload = JSON.parse(call.body);
@@ -133,7 +177,12 @@ test('a teams-messagecard hook delivers a MessageCard body (67-02 formatter wire
 
 test('a raw-json hook delivers the raw stringified envelope (no card wrapper)', async () => {
   insertHook({ id: 'wh-raw', format: 'raw-json' });
-  const r = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP, enqueue: [{ hookId: 'wh-raw', event: 'task.created', subjectId: 't1', workspaceId: ws.id }] });
+  const r = await trigger({
+    now: NOW,
+    fetch: { statusCode: 200 },
+    lookup: LOOKUP,
+    enqueue: [{ hookId: 'wh-raw', event: 'task.created', subjectId: 't1', workspaceId: ws.id }],
+  });
   const call = callsOf(r)[0];
   assert.ok(call, 'one recorded call');
   const payload = JSON.parse(call.body);

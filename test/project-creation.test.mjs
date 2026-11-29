@@ -33,12 +33,8 @@ let server;
 let member; // m_team's client
 let admin; // m_admin's client
 
-const storedDoc = () =>
-  JSON.parse(
-    withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(VIS_WS.id)).doc,
-  );
-const writeStoredDoc = doc =>
-  withDb(server.dbPath, db => db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), VIS_WS.id));
+const storedDoc = () => JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(VIS_WS.id)).doc);
+const writeStoredDoc = doc => withDb(server.dbPath, db => db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), VIS_WS.id));
 const setRestriction = on => {
   const doc = storedDoc();
   doc.prefs = { ...(doc.prefs || {}), permCreate: on === null ? undefined : on };

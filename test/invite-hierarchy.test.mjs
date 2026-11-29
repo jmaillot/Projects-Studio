@@ -45,8 +45,7 @@ let admin;
 let member; // m_plain — the member-tier actor for the VIS-04 cells
 let guest; // m_guest — the multi-project viewer (INV-04)
 
-const docRow = () =>
-  withDb(server.dbPath, db => db.prepare('select doc, revision from workspaces where id = ?').get(VIS_WS.id));
+const docRow = () => withDb(server.dbPath, db => db.prepare('select doc, revision from workspaces where id = ?').get(VIS_WS.id));
 const storedDoc = () => JSON.parse(docRow().doc);
 const project = id => storedDoc().data.projects.find(p => p.id === id);
 
@@ -178,7 +177,17 @@ describe('VIS-04 — the per-project guest-invite toggle', () => {
     const get = await owner.get(`/api/workspaces/${VIS_WS.slug}`);
     const revision = get.data.revision;
     const doc = JSON.parse(JSON.stringify(get.data.doc));
-    doc.data.projects.push({ id: 'p_fresh', key: 'fresh', name: 'Fresh', private: true, members: ['m_owner'], lead: 'm_owner', teams: [], status: 'active', perms: {} });
+    doc.data.projects.push({
+      id: 'p_fresh',
+      key: 'fresh',
+      name: 'Fresh',
+      private: true,
+      members: ['m_owner'],
+      lead: 'm_owner',
+      teams: [],
+      status: 'active',
+      perms: {},
+    });
     const put = await owner.put(`/api/workspaces/${VIS_WS.slug}`, { revision, doc });
     assert.equal(put.status, 200, 'the owner creates a private project via the doc PUT');
     assert.equal(project('p_fresh').allowInviteGuests, undefined, 'the creation path never writes the toggle true');
@@ -236,7 +245,11 @@ describe('VIS-04 — the per-project guest-invite toggle', () => {
     const onOff = await admin.post(`/api/workspaces/${VIS_WS.slug}/invites`, { emails: ['direct2@visfix.local'], role: 'viewer', project: 'p_hidden' });
     assert.equal(onOff.status, 403, 'a toggle-OFF project refuses the admin guest invite at creation');
     assert.equal(onOff.data.code, 'inviteGuestToggleOff');
-    const onProject = await admin.post(`/api/workspaces/${VIS_WS.slug}/invites`, { emails: ['direct3@visfix.local'], role: 'viewer', project: 'p_membershare' });
+    const onProject = await admin.post(`/api/workspaces/${VIS_WS.slug}/invites`, {
+      emails: ['direct3@visfix.local'],
+      role: 'viewer',
+      project: 'p_membershare',
+    });
     assert.equal(onProject.status, 201, 'a toggle-ON project accepts the admin guest invite');
     assert.equal(onProject.data.invites[0].project, 'p_membershare', 'the admin invite carries its project');
   });
@@ -264,7 +277,8 @@ describe('VIS-04 — the per-project guest-invite toggle', () => {
   });
 
   test('a stale member guest invite fails closed at accept (D-50-8)', async () => {
-    const [row] = (await member.post(`/api/workspaces/${VIS_WS.slug}/invites`, { emails: ['stale@visfix.local'], role: 'viewer', project: 'p_membershare' })).data.invites;
+    const [row] = (await member.post(`/api/workspaces/${VIS_WS.slug}/invites`, { emails: ['stale@visfix.local'], role: 'viewer', project: 'p_membershare' }))
+      .data.invites;
     assert.equal(row.project, 'p_membershare');
     const token = inviteToken(row.url);
 
@@ -276,7 +290,11 @@ describe('VIS-04 — the per-project guest-invite toggle', () => {
     });
     assert.equal(refused.status, 403);
     assert.equal(refused.data.code, 'inviteGuestToggleOff', 'the accept re-derives the toggle from the CURRENT doc');
-    const pending = withDb(server.dbPath, db => db.prepare('select used_at from invites where token_hash = ?').get(withDb(server.dbPath, db => db.prepare("select token_hash from invites where email = 'stale@visfix.local'").get().token_hash)));
+    const pending = withDb(server.dbPath, db =>
+      db
+        .prepare('select used_at from invites where token_hash = ?')
+        .get(withDb(server.dbPath, db => db.prepare("select token_hash from invites where email = 'stale@visfix.local'").get().token_hash)),
+    );
     assert.equal(pending.used_at, null, 'the refusal does not consume the invite');
 
     await owner.patch(`/api/workspaces/${VIS_WS.slug}/projects/p_membershare`, { allowInviteGuests: true });
@@ -328,16 +346,11 @@ describe('VIS-04 — the per-project guest-invite toggle', () => {
     /* ...and the grant is live on the very next request. */
     const res = await scoped.client.get(`/api/workspaces/${VIS_WS.slug}`);
     assert.equal(res.status, 200);
-    assert.ok(
-      (res.data?.doc?.data?.projects || []).map(p => p.id).includes('p_membershare'),
-      'the project is readable on the next request',
-    );
+    assert.ok((res.data?.doc?.data?.projects || []).map(p => p.id).includes('p_membershare'), 'the project is readable on the next request');
 
     /* No role clobber: the pre-existing membership row keeps its role, and
        ensureMember was never called for the already-member acceptor. */
-    const role = withDb(server.dbPath, db =>
-      db.prepare('select role from memberships where workspace_id = ? and user_id = ?').get(VIS_WS.id, 'u_scoped'),
-    );
+    const role = withDb(server.dbPath, db => db.prepare('select role from memberships where workspace_id = ? and user_id = ?').get(VIS_WS.id, 'u_scoped'));
     assert.equal(role.role, 'member', 'the existing workspace role is not rewritten by the accept');
     assert.equal(project('p_membershare').members.includes('m_plain'), true, 'pre-existing entries untouched');
   });

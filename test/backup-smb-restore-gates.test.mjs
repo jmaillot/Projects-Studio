@@ -40,9 +40,19 @@ const helperSlice = s => {
 test('import_new+units: the smb read-back leg exists ONCE in resolveRestoreSource, gated on flag === 1 && config (single-source pattern)', () => {
   const s = restoreSrc();
   const slice = helperSlice(s);
-  assert.ok(slice.includes("{ dest: 'smb', flag: smb_uploaded === 1, config: configs.smb }"), 'the smb leg gate lives in the helper (flag IS the truth + D-05 config seam)');
-  assert.equal((s.match(/flag: smb_uploaded === 1, config: configs\.smb/g) || []).length, 1, 'the smb gate exists exactly ONCE in the file — zero duplicated ladder logic');
-  assert.ok(s.includes('await (leg.dest === \'s3\' ? downloadToStaged : leg.dest === \'ftp\' ? fetchToStaged : fetchSmbToStaged)('), 'the leg calls fetchSmbToStaged via the helper dispatch');
+  assert.ok(
+    slice.includes("{ dest: 'smb', flag: smb_uploaded === 1, config: configs.smb }"),
+    'the smb leg gate lives in the helper (flag IS the truth + D-05 config seam)',
+  );
+  assert.equal(
+    (s.match(/flag: smb_uploaded === 1, config: configs\.smb/g) || []).length,
+    1,
+    'the smb gate exists exactly ONCE in the file — zero duplicated ladder logic',
+  );
+  assert.ok(
+    s.includes("await (leg.dest === 's3' ? downloadToStaged : leg.dest === 'ftp' ? fetchToStaged : fetchSmbToStaged)("),
+    'the leg calls fetchSmbToStaged via the helper dispatch',
+  );
   assert.equal((s.match(/await fetchSmbToStaged\(/g) || []).length, 0, 'no inline fetchSmbToStaged call sites remain in the units');
 });
 
@@ -50,9 +60,9 @@ test('import_new+units: the smb leg sits BELOW the local-first check, the s3 leg
   const s = restoreSrc();
   const slice = helperSlice(s);
   const localCheck = slice.indexOf('fs.existsSync(localPath)');
-  const s3Gate = slice.indexOf("flag: uploaded === 1, config: configs.s3");
-  const ftpGate = slice.indexOf("flag: ftp_uploaded === 1, config: configs.ftp");
-  const smbGate = slice.indexOf("flag: smb_uploaded === 1, config: configs.smb");
+  const s3Gate = slice.indexOf('flag: uploaded === 1, config: configs.s3');
+  const ftpGate = slice.indexOf('flag: ftp_uploaded === 1, config: configs.ftp');
+  const smbGate = slice.indexOf('flag: smb_uploaded === 1, config: configs.smb');
   assert.ok(localCheck !== -1 && s3Gate !== -1 && ftpGate !== -1 && smbGate !== -1, 'all four stages present');
   assert.ok(localCheck < s3Gate && s3Gate < ftpGate && ftpGate < smbGate, 'local → s3 → ftp → smb ordering, prior gates untouched, pinned once');
   /* the units delegate — every caller shares the pinned ordering */
@@ -89,7 +99,7 @@ test('DR: the smb leg rides the shared local-first + s3/ftp ordering via delegat
   const delegate = slice.indexOf('resolveRestoreSource(');
   const terminal = slice.indexOf('restore: archive not found at the resolved path');
   assert.ok(delegate !== -1 && terminal !== -1 && delegate < terminal, 'DR resolves through the helper before its own keyed terminal');
-  assert.ok(helperSlice(s).includes("flag: smb_uploaded === 1, config: configs.smb"), 'the shared smb gate the DR twin rides is pinned once in the helper');
+  assert.ok(helperSlice(s).includes('flag: smb_uploaded === 1, config: configs.smb'), 'the shared smb gate the DR twin rides is pinned once in the helper');
 });
 
 /* ---- plumbing: opts.smbConfig from the same seam as opts.ftpConfig ---- */
@@ -99,7 +109,11 @@ test('server.js: both restore triggers pass smbConfig next to ftpConfig, sourced
   const first = s.indexOf('smbConfig: SMB.enabled ? SMB.config() : null');
   assert.ok(first !== -1, 'import_new trigger passes smbConfig');
   assert.equal(s.indexOf('smbConfig: SMB.enabled ? SMB.config() : null', first + 1) !== -1, true, 'DR trigger passes smbConfig too');
-  assert.equal((s.match(/smbConfig: SMB\.enabled \? SMB\.config\(\) : null/g) || []).length, 3, 'exactly three smbConfig plumbing sites (import_new + DR + overwrite)');
+  assert.equal(
+    (s.match(/smbConfig: SMB\.enabled \? SMB\.config\(\) : null/g) || []).length,
+    3,
+    'exactly three smbConfig plumbing sites (import_new + DR + overwrite)',
+  );
   const f1 = s.indexOf('ftpConfig: FTP.enabled ? FTP.config() : null');
   assert.ok(s.indexOf('smbConfig', f1) !== -1, 'smbConfig rides the same call site as ftpConfig');
 });
@@ -110,7 +124,11 @@ test('server.js: both restore-trigger selects carry smb_uploaded', () => {
      triggers with the smb mirror leg (owner report: an smb-located run
      answered restoreArchiveMissing). The overwrite-restore fix joined a
      4th select (overwrite of a local-deleted run). */
-  assert.equal((s.match(/select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = \?/g) || []).length, 4, 'import_new + DR + download + overwrite selects read smb_uploaded (verify carries a lighter select — same flags minus scope/status)');
+  assert.equal(
+    (s.match(/select id, task_id, scope, status, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = \?/g) || []).length,
+    4,
+    'import_new + DR + download + overwrite selects read smb_uploaded (verify carries a lighter select — same flags minus scope/status)',
+  );
 });
 
 test('server.js: backupRun carries smb_uploaded into both units', () => {
@@ -133,7 +151,11 @@ test('zero badge code: destLocation still reads smb_uploaded via the 96-02 order
   const i = s.indexOf("if (r.smb_uploaded === 1) return 'smb'");
   assert.ok(i !== -1, 'the ordered scan arm is the badge source');
   const r = restoreSrc();
-  assert.equal((r.match(/smb_uploaded/g) || []).length, 4, 'restore.js mentions smb_uploaded only in the helper (row normalization + leg gate) + clearMirrorFlag column map (Plan 103-02: the three inline gates collapsed into ONE helper leg — count 6 → 4)');
+  assert.equal(
+    (r.match(/smb_uploaded/g) || []).length,
+    4,
+    'restore.js mentions smb_uploaded only in the helper (row normalization + leg gate) + clearMirrorFlag column map (Plan 103-02: the three inline gates collapsed into ONE helper leg — count 6 → 4)',
+  );
 });
 
 test('the 99 client fetchSmbToStaged enforces sha256 (T-100-10 — no unverified bytes reach restore)', () => {
@@ -142,7 +164,7 @@ test('the 99 client fetchSmbToStaged enforces sha256 (T-100-10 — no unverified
   const slice = s.slice(i, i + 2000);
   assert.ok(slice.includes('sha256 !== expectedSha256'), 'mismatch refuses');
   assert.ok(slice.includes('smbSha256Mismatch'), 'keyed error code');
-  assert.ok(slice.indexOf("if (sha256 !== expectedSha256)") < slice.indexOf('writeFileSync'), 'verification happens BEFORE any staging file exists');
+  assert.ok(slice.indexOf('if (sha256 !== expectedSha256)') < slice.indexOf('writeFileSync'), 'verification happens BEFORE any staging file exists');
 });
 
 test('the ftp legs are byte-identical to their 98-04 posture (no behavior change from this plan — the helper keeps the shared dispatch)', () => {
@@ -150,7 +172,15 @@ test('the ftp legs are byte-identical to their 98-04 posture (no behavior change
   /* RESEARCH row 11 (123): whitespace-tolerant re-anchor — prettier reflow wraps the
      one-line dispatch after this zone reformats export/restore.js. Matching-strategy
      only (\s* at the = / ( / ? / : seams); the exactly-once count semantics preserved verbatim. */
-  assert.equal((s.match(/const back\s*=\s*await\s*\(leg\.dest\s*===\s*'s3'\s*\?\s*downloadToStaged\s*:\s*leg\.dest\s*===\s*'ftp'\s*\?\s*fetchToStaged\s*:\s*fetchSmbToStaged\)\s*\(\s*leg\.config\s*,\s*key\s*,\s*sha256\s*,\s*restoreStagingDir\(\)\s*,?\s*\)\s*;/g) || []).length, 1, 'the shared seam dispatch exists exactly once — the single-source call shape (98-04/100-05 byte-identical semantics, key computed per leg)');
+  assert.equal(
+    (
+      s.match(
+        /const back\s*=\s*await\s*\(leg\.dest\s*===\s*'s3'\s*\?\s*downloadToStaged\s*:\s*leg\.dest\s*===\s*'ftp'\s*\?\s*fetchToStaged\s*:\s*fetchSmbToStaged\)\s*\(\s*leg\.config\s*,\s*key\s*,\s*sha256\s*,\s*restoreStagingDir\(\)\s*,?\s*\)\s*;/g,
+      ) || []
+    ).length,
+    1,
+    'the shared seam dispatch exists exactly once — the single-source call shape (98-04/100-05 byte-identical semantics, key computed per leg)',
+  );
   const drStart = s.indexOf('export async function restoreInstanceUnit(');
   const slice = s.slice(drStart, s.indexOf('SNAPSHOT FIRST', drStart));
   const delegate = slice.indexOf('resolveRestoreSource(');

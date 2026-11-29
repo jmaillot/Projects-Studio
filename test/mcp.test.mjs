@@ -85,7 +85,7 @@ const callTool = async (key, name, args = {}, session = sid) => {
   return { isError: !!out?.isError, data };
 };
 
-const createKey = async (body) => {
+const createKey = async body => {
   const res = await owner.client.post('/api/keys', body);
   return { status: res.status, data: res.data };
 };
@@ -102,9 +102,7 @@ before(async () => {
   withDb(server.dbPath, db => {
     const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
     const doc = JSON.parse(row.doc);
-    doc.data.projects = [
-      { id: 'p1', key: 'TEST', name: 'Test Project', desc: '', status: 'active', private: false, members: [], teams: [], archived: false },
-    ];
+    doc.data.projects = [{ id: 'p1', key: 'TEST', name: 'Test Project', desc: '', status: 'active', private: false, members: [], teams: [], archived: false }];
     db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsId);
   });
 });
@@ -311,7 +309,7 @@ test('a read-scoped key cannot write but can read; its session is its own', asyn
   withDb(server.dbPath, db => db.prepare("update api_keys set scope = 'read' where label = 'OpenCode'").run());
   const stale = await mcpPost(writeKey, { jsonrpc: '2.0', id: 97, method: 'tools/list' }, sid);
   assert.equal(stale.status, 401);
-  assert.equal((await stale.json()).code, "mcpSessionStale");
+  assert.equal((await stale.json()).code, 'mcpSessionStale');
   sid = await handshake(writeKey);
   const deniedWrite = await callTool(writeKey, 'create_task', { project: proj.id, title: 'should fail' });
   assert.equal(deniedWrite.isError, true);
@@ -362,7 +360,9 @@ test('DELETE /api/keys/:id revokes; the key stops working immediately', async ()
 });
 
 test('every tool call lands in the audit log with an mcp. action', async () => {
-  const rows = withDb(server.dbPath, db => db.prepare("select action from audit_log where action like 'mcp%' or action like 'api_key%' order by created_at").all());
+  const rows = withDb(server.dbPath, db =>
+    db.prepare("select action from audit_log where action like 'mcp%' or action like 'api_key%' order by created_at").all(),
+  );
   const actions = rows.map(r => r.action);
   assert.ok(actions.includes('mcp.list_projects'));
   assert.ok(actions.includes('mcp.create_task'));
@@ -697,10 +697,7 @@ test('create_task: start date, inline subtasks and top position', async () => {
   assert.equal((await call('create_task', { project: 'TEST', title: 'Bad start', start: '15/11/2026' })).isError, true);
 
   /* create_tasks batch carries start + subtasks too */
-  const batch = await call('create_tasks', { project: 'TEST', tasks: [
-    { title: 'Batch A', start: '2026-12-01', subtasks: ['Sub 1'] },
-    { title: 'Batch B' },
-  ] });
+  const batch = await call('create_tasks', { project: 'TEST', tasks: [{ title: 'Batch A', start: '2026-12-01', subtasks: ['Sub 1'] }, { title: 'Batch B' }] });
   assert.equal(batch.isError, false);
   const gotBatch = await call('get_task', { id: batch.data.tasks[0].id });
   assert.ok(gotBatch.data.subtasks.length === 1);
@@ -874,10 +871,14 @@ test('65-05: a member strip removes a nested subtask assignee without disturbing
     const removed = await call('remove_member', { member: 'substrip@test.local' });
     assert.equal(removed.isError, false, `remove must succeed: ${JSON.stringify(removed.data)}`);
     const t = storedTree();
-    assert.deepEqual(t.subtasks.map(s => [s.id, s.parentId, s.position]), [
-      ['s_root1', null, 0],
-      ['s_nested', 's_root1', 0],
-    ], 'tree fields survive the strip intact');
+    assert.deepEqual(
+      t.subtasks.map(s => [s.id, s.parentId, s.position]),
+      [
+        ['s_root1', null, 0],
+        ['s_nested', 's_root1', 0],
+      ],
+      'tree fields survive the strip intact',
+    );
     assert.deepEqual(t.subtasks[0].assignees, [], 'the root subtask assignee is stripped');
     assert.deepEqual(t.subtasks[1].assignees, [], 'the NESTED subtask assignee is stripped too (flat-array walk)');
   } finally {
@@ -940,9 +941,7 @@ test('66-01: MCP writeDoc runs the templates sink — junk drops, D-02 fields su
     const tpls = storedTemplates();
     assert.equal(tpls.length, 1);
     const t = tpls[0];
-    assert.deepEqual(Object.keys(t).sort(), [
-      'body', 'color', 'createdAt', 'createdBy', 'fav', 'icon', 'id', 'kind', 'name', 'position', 'updatedAt',
-    ]);
+    assert.deepEqual(Object.keys(t).sort(), ['body', 'color', 'createdAt', 'createdBy', 'fav', 'icon', 'id', 'kind', 'name', 'position', 'updatedAt']);
     assert.equal(t.id, 'tplmcp1');
     assert.equal(t.kind, 'task');
     assert.equal(t.name, 'MCP template');
@@ -973,10 +972,13 @@ test('66-01: a writeDoc touching a doc with a cyclic embedded template tree is r
       id: 'tplcyc',
       kind: 'task',
       name: 'Cyclic',
-      body: { title: 'T', subtasks: [
-        { id: 'c1', parentId: 'c2', position: 0, title: 'Cycle one', done: false },
-        { id: 'c2', parentId: 'c1', position: 1, title: 'Cycle two', done: false },
-      ] },
+      body: {
+        title: 'T',
+        subtasks: [
+          { id: 'c1', parentId: 'c2', position: 0, title: 'Cycle one', done: false },
+          { id: 'c2', parentId: 'c1', position: 1, title: 'Cycle two', done: false },
+        ],
+      },
     },
   ]);
   const revisionBefore = withDb(server.dbPath, db => db.prepare('select revision from workspaces where id = ?').get(wsId)).revision;
@@ -1013,19 +1015,20 @@ test('66-01: a writeDoc touching a doc with a cyclic embedded template tree is r
 import { createVisibilityFixtureDb, MIRROR_MODEL, VISIBILITY_MODEL, VIS_ACTORS, VIS_PASSWORD, VIS_WS } from './helpers/visibility-fixture.mjs';
 
 const PAR_ACTORS = VIS_ACTORS.filter(id => id !== 'm_doconly');
-const parEmailOf = mid => ({
-  m_admin: 'admin@visfix.local',
-  m_admin2: 'admin2@visfix.local', // Phase 52 (D-52-9): the admin × team-only divergence actor
-  m_owner: 'owner@visfix.local',
-  m_plain: 'plain@visfix.local',
-  m_team: 'team@visfix.local',
-  m_scoped: 'scoped@visfix.local',
-  m_guest: 'guest@visfix.local',
-  /* Phase 53 (53-01, D-03) team-perm actor cells. */
-  m_teamviewonly: 'teamviewonly@visfix.local',
-  m_teamrevoked: 'teamrevoked@visfix.local',
-  m_danglingteam: 'danglingteam@visfix.local',
-}[mid]);
+const parEmailOf = mid =>
+  ({
+    m_admin: 'admin@visfix.local',
+    m_admin2: 'admin2@visfix.local', // Phase 52 (D-52-9): the admin × team-only divergence actor
+    m_owner: 'owner@visfix.local',
+    m_plain: 'plain@visfix.local',
+    m_team: 'team@visfix.local',
+    m_scoped: 'scoped@visfix.local',
+    m_guest: 'guest@visfix.local',
+    /* Phase 53 (53-01, D-03) team-perm actor cells. */
+    m_teamviewonly: 'teamviewonly@visfix.local',
+    m_teamrevoked: 'teamrevoked@visfix.local',
+    m_danglingteam: 'danglingteam@visfix.local',
+  })[mid];
 
 let parServer;
 let parDir;
@@ -1190,7 +1193,10 @@ test('53-01 client parity fixture: the client canSee mirror agrees with the serv
     documentElement: { style: { setProperty() {} } },
   };
   globalThis.CustomEvent = class {
-    constructor(type, opts) { this.type = type; this.detail = opts?.detail; }
+    constructor(type, opts) {
+      this.type = type;
+      this.detail = opts?.detail;
+    }
   };
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   const store = await import('../src/core/store.js');
@@ -1219,7 +1225,10 @@ test('documented divergence residue: dormant scope grants are invisible on BOTH 
      from scope, and the sealed cell stays sealed. */
   const scopedServer = (await parVisibleDocIds('m_scoped')).ids;
   const scopedMirror = await parMirrorIds('m_scoped');
-  assert.ok(scopedServer.includes('p_scopeddeny') && scopedMirror.includes('p_scopeddeny'), 'access-list entry visible on both engines (scope subtraction is gone)');
+  assert.ok(
+    scopedServer.includes('p_scopeddeny') && scopedMirror.includes('p_scopeddeny'),
+    'access-list entry visible on both engines (scope subtraction is gone)',
+  );
   assert.ok(!scopedServer.includes('p_scopeproj') && !scopedMirror.includes('p_scopeproj'), 'dormant scope grant materializes NOWHERE (sweep retired)');
   assert.ok(!scopedMirror.includes('p_sealed') && !scopedServer.includes('p_sealed'), 'sealed project stays sealed for scoped actors');
 });
@@ -1278,7 +1287,10 @@ test('POST /api/keys/purge-revoked removes only revoked rows and writes one valu
   const gone2 = await mk('Purge Gone 2');
   assert.equal((await owner.client.del(`/api/keys/${gone1.id}`)).status, 200);
   assert.equal((await owner.client.del(`/api/keys/${gone2.id}`)).status, 200);
-  const revokedBefore = withDb(server.dbPath, db => db.prepare('select count(*) as n from api_keys where user_id = ? and revoked_at is not null').get(owner.data.user.id).n);
+  const revokedBefore = withDb(
+    server.dbPath,
+    db => db.prepare('select count(*) as n from api_keys where user_id = ? and revoked_at is not null').get(owner.data.user.id).n,
+  );
   assert.ok(revokedBefore >= 2, 'the two fresh revocations are in place (earlier tests may have revoked more)');
   const before = purgeAudits();
   const res = await owner.client.post('/api/keys/purge-revoked');
@@ -1287,7 +1299,10 @@ test('POST /api/keys/purge-revoked removes only revoked rows and writes one valu
   assert.equal(res.data.removed, revokedBefore, 'every revoked row of the caller goes — and ONLY revoked rows');
   const rows = withDb(server.dbPath, db => db.prepare('select * from api_keys where label like ?').all('Purge%'));
   assert.deepEqual(rows.map(r => r.label).sort(), ['Purge Keep A', 'Purge Keep B'], 'the active keys survive the purge');
-  assert.ok(rows.every(r => !r.revoked_at), 'the surviving rows are all active');
+  assert.ok(
+    rows.every(r => !r.revoked_at),
+    'the surviving rows are all active',
+  );
   const audit = withDb(server.dbPath, db => db.prepare("select * from audit_log where action = 'api_key_purged' order by rowid desc limit 1").get());
   assert.equal(purgeAudits(), before + 1, 'exactly ONE audit event per purge');
   assert.equal(audit.target_name, String(revokedBefore), 'the audit row carries the removed count');

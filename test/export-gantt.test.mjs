@@ -15,14 +15,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import {
-  DAILY_LIMIT_DAYS, SHAPE_CAP,
-  toDay, fromDay, dayDiff, padToWeek, makeAxis, columnLetter, buildGantt,
-} from '../src/export/gantt.js';
+import { DAILY_LIMIT_DAYS, SHAPE_CAP, toDay, fromDay, dayDiff, padToWeek, makeAxis, columnLetter, buildGantt } from '../src/export/gantt.js';
 import { buildExportModel } from '../src/export/model.js';
 import {
-  makeDailyGanttDoc, makeWeeklyGanttDoc, makeBoundaryDocs,
-  makeZeroDatedDoc, makeCapDoc, makeFutureDoc, makeMspdiDoc,
+  makeDailyGanttDoc,
+  makeWeeklyGanttDoc,
+  makeBoundaryDocs,
+  makeZeroDatedDoc,
+  makeCapDoc,
+  makeFutureDoc,
+  makeMspdiDoc,
 } from './fixtures/export-fixtures.mjs';
 
 const NOW_DAILY = new Date('2026-03-15T12:00:00Z');
@@ -150,14 +152,25 @@ test('a start-equals-due task is one column wide on both axes', () => {
   assert.ok(span.start < span.due, 'sanity: W-1 spans days');
   assert.equal(weekly.axis.mode, 'weekly');
   const oneWeekTask = weekly.bars.find(b => b.key === 'W-2');
-  assert.equal(weekly.axis.columnOf(oneWeekTask.due) - weekly.axis.columnOf(oneWeekTask.start) + 1, 1, 'one column on the weekly axis when the task sits inside one week');
+  assert.equal(
+    weekly.axis.columnOf(oneWeekTask.due) - weekly.axis.columnOf(oneWeekTask.start) + 1,
+    1,
+    'one column on the weekly axis when the task sits inside one week',
+  );
 });
 
 test('bars sort by start then title, and the first bar is table index 0', () => {
   const g = dailyGantt();
-  assert.deepEqual(g.bars.map(b => b.key), ['G-3', 'G-2', 'G-1'], 'sorted by start (03-02, 03-10, 03-20)');
+  assert.deepEqual(
+    g.bars.map(b => b.key),
+    ['G-3', 'G-2', 'G-1'],
+    'sorted by start (03-02, 03-10, 03-20)',
+  );
   assert.equal(g.bars[0].row, 0);
-  assert.deepEqual(g.bars.map(b => b.row), [0, 1, 2]);
+  assert.deepEqual(
+    g.bars.map(b => b.row),
+    [0, 1, 2],
+  );
 });
 
 test('milestones continue the table index after the bars and sort by date', () => {
@@ -262,8 +275,7 @@ test('a future project yields axis.today null and untouched bars', () => {
    (D-70-3, D-70-5), parent-only link map (CR-01) and child-inclusive
    SHAPE_CAP accounting (D-70-6).
    ===================================================================== */
-const subModel = (doc, now = NOW_DAILY) =>
-  buildExportModel(doc, 'p_msp', { scope: 'all', options: { subtasks: true } }, { now });
+const subModel = (doc, now = NOW_DAILY) => buildExportModel(doc, 'p_msp', { scope: 'all', options: { subtasks: true } }, { now });
 
 test('Phase 70: bars are parent-grouped DFS — sorted parents each followed immediately by their dotted-key subtree, rows gapless (D-70-7, A1)', () => {
   const g = buildGantt(subModel(makeMspdiDoc()));
@@ -272,14 +284,20 @@ test('Phase 70: bars are parent-grouped DFS — sorted parents each followed imm
      Subtasked task), then MSP-2 (03-05), MSP-9 (03-06), MSP-4 (03-09).
      Each parent is followed by its whole subtree in lexicographic
      dotted-key order — codepoint order IS DFS within a parent group. */
-  assert.deepEqual(g.bars.map(b => b.key), [
-    'MSP-1',
-    'MSP-13', 'MSP-13.1', 'MSP-13.1.1', 'MSP-13.1.2', 'MSP-13.2',
-    'MSP-3', 'MSP-3.1', 'MSP-3.2',
-    'MSP-2', 'MSP-9', 'MSP-4',
-  ]);
-  assert.deepEqual(g.bars.map(b => b.row), g.bars.map((_, i) => i), 'row indexes are gapless 0..n-1 in emission order (ROW BASIS)');
-  assert.deepEqual(g.milestones.map(m => m.row), [g.bars.length, g.bars.length + 1], 'milestones continue after the bars with no gap');
+  assert.deepEqual(
+    g.bars.map(b => b.key),
+    ['MSP-1', 'MSP-13', 'MSP-13.1', 'MSP-13.1.1', 'MSP-13.1.2', 'MSP-13.2', 'MSP-3', 'MSP-3.1', 'MSP-3.2', 'MSP-2', 'MSP-9', 'MSP-4'],
+  );
+  assert.deepEqual(
+    g.bars.map(b => b.row),
+    g.bars.map((_, i) => i),
+    'row indexes are gapless 0..n-1 in emission order (ROW BASIS)',
+  );
+  assert.deepEqual(
+    g.milestones.map(m => m.row),
+    [g.bars.length, g.bars.length + 1],
+    'milestones continue after the bars with no gap',
+  );
 });
 
 test('Phase 70: each bar carries status (the row label), depth and indentLevels = depth+1 (D-70-3, D-70-5)', () => {
@@ -319,7 +337,7 @@ test('Phase 70: a dep into a subtask id produces no link; a dep between parents 
 });
 
 test('Phase 70: child bars count toward SHAPE_CAP 400 strict — 399 parents + 1 child draws, 400 + 1 truncates (D-70-6)', () => {
-  const subCap = (parents) => {
+  const subCap = parents => {
     const doc = makeCapDoc(parents, 0);
     doc.tasks[0].subtasks = [{ parentId: null, position: 0, title: 'Cap child', done: false }];
     return buildGantt(buildExportModel(doc, 'p_g', { scope: 'all', options: { subtasks: true } }, { now: NOW_DAILY }));

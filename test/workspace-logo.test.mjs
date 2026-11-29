@@ -36,10 +36,11 @@ function postLogo(base, cookie, bytes, extraHeaders = {}) {
 async function inviteMember(server, admin) {
   const inv = await admin.client.post('/api/workspaces/acme/invites', { emails: ['mate@test.local'], role: 'member' });
   assert.equal(inv.status, 201, `invite failed: ${JSON.stringify(inv.data)}`);
-  const accepted = await client(server.base, 'mate').post(
-    `/api/invites/${encodeURIComponent(inviteToken(inv.data.invites[0].url))}/accept`,
-    { name: 'Mate', email: 'mate@test.local', password: 'password-1234' },
-  );
+  const accepted = await client(server.base, 'mate').post(`/api/invites/${encodeURIComponent(inviteToken(inv.data.invites[0].url))}/accept`, {
+    name: 'Mate',
+    email: 'mate@test.local',
+    password: 'password-1234',
+  });
   assert.equal(accepted.status, 201);
   return login(server.base, 'mate@test.local', 'password-1234');
 }
@@ -292,5 +293,9 @@ test('removeLogo wiring: every data-a action in settings.js resolves in A or IN'
 
   assert.ok(dataA.has('removeLogo'), 'sanity: settings.js uses data-a="removeLogo" (the button under test)');
   const unresolved = [...dataA].filter(name => !A.has(name) && !IN.has(name));
-  assert.deepEqual(unresolved, [], `every data-a action in settings.js must resolve to a function in A (click) or IN (change/input); unresolved: ${unresolved.join(', ')}`);
+  assert.deepEqual(
+    unresolved,
+    [],
+    `every data-a action in settings.js must resolve to a function in A (click) or IN (change/input); unresolved: ${unresolved.join(', ')}`,
+  );
 });

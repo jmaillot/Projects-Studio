@@ -37,10 +37,18 @@ test('unauthenticated POST → 401 signInRequired before any workspace probing (
     // bad-guid body and unknown-workspace body MUST be indistinguishable to
     // a caller the gate has not passed — same status, same keyed refusal.
     const badGuid = await anon.post('/api/governance/group-mappings', { groupGuid: 'not-a-guid', workspaceId: 'whatever', role: 'member' });
-    const badWs = await anon.post('/api/governance/group-mappings', { groupGuid: GUID_OK, workspaceId: '00000000-0000-0000-0000-000000000000', role: 'member' });
+    const badWs = await anon.post('/api/governance/group-mappings', {
+      groupGuid: GUID_OK,
+      workspaceId: '00000000-0000-0000-0000-000000000000',
+      role: 'member',
+    });
     assert.equal(badGuid.status, 401, `expected 401, got ${badGuid.status}: ${JSON.stringify(badGuid.data)}`);
     assert.equal(badWs.status, 401);
-    assert.deepEqual({ status: badWs.status, code: badWs.data.code }, { status: badGuid.status, code: badGuid.data.code }, 'the gate must not leak which body part was wrong');
+    assert.deepEqual(
+      { status: badWs.status, code: badWs.data.code },
+      { status: badGuid.status, code: badGuid.data.code },
+      'the gate must not leak which body part was wrong',
+    );
     assert.equal(mappingsCount(server), 0);
   } finally {
     await server.stop();
@@ -100,7 +108,11 @@ test('operator refusals: bad guid, unknown workspace, bad role, duplicate — 40
     assert.equal(badGuid.status, 400);
     assert.equal(badGuid.data.code, 'groupMappingBadGuid');
 
-    const unknownWs = await operator.post('/api/governance/group-mappings', { groupGuid: GUID_OK, workspaceId: '00000000-0000-0000-0000-000000000000', role: 'member' });
+    const unknownWs = await operator.post('/api/governance/group-mappings', {
+      groupGuid: GUID_OK,
+      workspaceId: '00000000-0000-0000-0000-000000000000',
+      role: 'member',
+    });
     assert.equal(unknownWs.status, 400);
     assert.equal(unknownWs.data.code, 'groupMappingUnknownWorkspace');
 
@@ -143,7 +155,10 @@ test('operator + valid body → 200, row readable with the CANONICALIZED guid an
     assert.equal(row.group_guid, GUID_OK.toLowerCase());
     assert.equal(row.workspace_id, wsId);
     assert.equal(row.role, 'admin');
-    assert.equal(row.created_by, withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(ADMIN.email).id));
+    assert.equal(
+      row.created_by,
+      withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(ADMIN.email).id),
+    );
     assert.equal(row.created_at, row.updated_at);
   } finally {
     await server.stop();

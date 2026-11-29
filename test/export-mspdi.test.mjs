@@ -46,7 +46,19 @@ const PROJECT_ORDER = [
   'Assignments',
 ];
 
-const TASK_ORDER = ['UID', 'ID', 'Name', 'Type', 'Start', 'Finish', 'Duration', 'DurationFormat', 'Milestone', 'Summary', 'PercentComplete']; /* OutlineLevel sits between Type and Start on child rows only — checked positionally in the inheritance test */
+const TASK_ORDER = [
+  'UID',
+  'ID',
+  'Name',
+  'Type',
+  'Start',
+  'Finish',
+  'Duration',
+  'DurationFormat',
+  'Milestone',
+  'Summary',
+  'PercentComplete',
+]; /* OutlineLevel sits between Type and Start on child rows only — checked positionally in the inheritance test */
 
 /* Slice the raw XML for one task by its Name value. */
 function taskSlice(xml, name) {
@@ -141,16 +153,73 @@ test('dated spans win over estimates and dated rows never collapse to zero durat
      on a multi-day span renders a near-zero bar ("lines, not blocks"). */
   const mismatchDoc = {
     members: [{ id: 'm1', name: 'Me', role: 'Owner' }],
-    projects: [{ id: 'p1', name: 'P', key: 'PRJ', status: 'active', start: '2026-11-02', due: '2026-12-31', lead: 'm1', members: ['m1'], teams: [], archived: false }],
+    projects: [
+      { id: 'p1', name: 'P', key: 'PRJ', status: 'active', start: '2026-11-02', due: '2026-12-31', lead: 'm1', members: ['m1'], teams: [], archived: false },
+    ],
     tasks: [
       /* estimate 2h but a five-working-day span: the SPAN must win */
-      { id: 't1', project: 'p1', key: 'PRJ-1', title: 'Span wins', status: 'todo', priority: 'medium', assignees: [], labels: [], estimate: '2h', subtasks: [], deps: [], order: 1, start: '2026-11-09', due: '2026-11-13' },
+      {
+        id: 't1',
+        project: 'p1',
+        key: 'PRJ-1',
+        title: 'Span wins',
+        status: 'todo',
+        priority: 'medium',
+        assignees: [],
+        labels: [],
+        estimate: '2h',
+        subtasks: [],
+        deps: [],
+        order: 1,
+        start: '2026-11-09',
+        due: '2026-11-13',
+      },
       /* start only, no due, no estimate: minimum one working day, never zero */
-      { id: 't2', project: 'p1', key: 'PRJ-2', title: 'Start only', status: 'todo', priority: 'medium', assignees: [], labels: [], estimate: '', subtasks: [], deps: [], order: 2, start: '2026-11-09' },
+      {
+        id: 't2',
+        project: 'p1',
+        key: 'PRJ-2',
+        title: 'Start only',
+        status: 'todo',
+        priority: 'medium',
+        assignees: [],
+        labels: [],
+        estimate: '',
+        subtasks: [],
+        deps: [],
+        order: 2,
+        start: '2026-11-09',
+      },
       /* undated, estimate only: the estimate duration survives */
-      { id: 't3', project: 'p1', key: 'PRJ-3', title: 'Estimate only', status: 'todo', priority: 'medium', assignees: [], labels: [], estimate: '3h', subtasks: [], deps: [], order: 3 },
+      {
+        id: 't3',
+        project: 'p1',
+        key: 'PRJ-3',
+        title: 'Estimate only',
+        status: 'todo',
+        priority: 'medium',
+        assignees: [],
+        labels: [],
+        estimate: '3h',
+        subtasks: [],
+        deps: [],
+        order: 3,
+      },
       /* undated, nothing: zero duration stays (a line at the project start) */
-      { id: 't4', project: 'p1', key: 'PRJ-4', title: 'Nothing at all', status: 'todo', priority: 'medium', assignees: [], labels: [], estimate: '', subtasks: [], deps: [], order: 4 },
+      {
+        id: 't4',
+        project: 'p1',
+        key: 'PRJ-4',
+        title: 'Nothing at all',
+        status: 'todo',
+        priority: 'medium',
+        assignees: [],
+        labels: [],
+        estimate: '',
+        subtasks: [],
+        deps: [],
+        order: 4,
+      },
     ],
     comments: [],
     projOrder: ['p1'],
@@ -456,7 +525,12 @@ const assignmentPairs = out =>
   out
     .slice(out.indexOf('<Assignments>') + 13, out.indexOf('</Assignments>'))
     .match(/<Assignment><UID>\d+<\/UID><TaskUID>\d+<\/TaskUID><ResourceUID>\d+<\/ResourceUID>/g)
-    ?.map(s => s.match(/<UID>(\d+)<\/UID><TaskUID>(\d+)<\/TaskUID><ResourceUID>(\d+)<\/ResourceUID>/).slice(1).map(Number)) || [];
+    ?.map(s =>
+      s
+        .match(/<UID>(\d+)<\/UID><TaskUID>(\d+)<\/TaskUID><ResourceUID>(\d+)<\/ResourceUID>/)
+        .slice(1)
+        .map(Number),
+    ) || [];
 
 test('multi-assignee MSPDI (a): a 2-assignee task yields 2 Resources and 2 task-major assignment pairs', () => {
   const out = buildMultiMspdi();
@@ -464,7 +538,15 @@ test('multi-assignee MSPDI (a): a 2-assignee task yields 2 Resources and 2 task-
   const pairs = assignmentPairs(out);
   assert.equal(pairs.length, 3);
   /* rows: t_ma1 → TaskUID 1, t_ma2 → 2, t_ma3 → 3. Resources: m_one → 1, m_two → 2. */
-  assert.deepEqual(pairs, [[1, 1, 1], [2, 1, 2], [3, 2, 1]], 'task-major order: both members of the shared task first, then the solo task');
+  assert.deepEqual(
+    pairs,
+    [
+      [1, 1, 1],
+      [2, 1, 2],
+      [3, 2, 1],
+    ],
+    'task-major order: both members of the shared task first, then the solo task',
+  );
   assert.ok(out.includes('<UID>1</UID><TaskUID>1</TaskUID><ResourceUID>1</ResourceUID>'), 'per-pair UIDs are sequential from 1');
 });
 
@@ -473,7 +555,11 @@ test('multi-assignee MSPDI (b): a member shared by two tasks appears once in Res
   assert.equal(resourceNames(out).filter(n => n === 'Ada One').length, 1, 'exactly one Ada One resource');
   const pairs = assignmentPairs(out);
   assert.equal(pairs.filter(([, , r]) => r === 1).length, 2, 'resource UID 1 assigned on both of its tasks');
-  assert.deepEqual(pairs.filter(([, t]) => t === 2).map(([, , r]) => r), [1], 'the solo task pairs with the shared member');
+  assert.deepEqual(
+    pairs.filter(([, t]) => t === 2).map(([, , r]) => r),
+    [1],
+    'the solo task pairs with the shared member',
+  );
 });
 
 test('multi-assignee MSPDI (c): an empty-assignee task emits no resource and no pair', () => {
@@ -488,7 +574,9 @@ test('multi-assignee MSPDI (c): an empty-assignee task emits no resource and no 
 test('multi-assignee MSPDI: the subtasked parent emits pairs on its OWN UID, the child never shadows it (CR-01 pair level)', () => {
   const doc = makeMultiAssigneeDoc();
   doc.tasks[0].subtasks[0].assignees = ['m_two']; // child with its own assignee
-  const out = buildMspdi(buildExportModel(doc, 'p_multi', { scope: 'all', options: { subtasks: true } }, { translate: k => k, labelName: id => id, now: EXPORT_NOW }));
+  const out = buildMspdi(
+    buildExportModel(doc, 'p_multi', { scope: 'all', options: { subtasks: true } }, { translate: k => k, labelName: id => id, now: EXPORT_NOW }),
+  );
   const pairs = assignmentPairs(out);
   assert.equal(pairs.length, 3, 'the child adds NO assignment row (the parent Task carries the assignment)');
   assert.ok(!pairs.some(([, t]) => t === 1 && false));
@@ -568,7 +656,10 @@ test('69-01: OutlineLevel = depth+1 at every level of the 3-level tree; the top 
     const onAt = row.indexOf('<OutlineNumber>');
     const olAt = row.indexOf('<OutlineLevel>');
     const startAt = row.indexOf('<Start>');
-    assert.ok(wbsAt === typeAt + '<Type>0</Type>'.length && onAt > wbsAt && olAt > onAt && olAt < startAt, `${name}: WBS→OutlineNumber→OutlineLevel after Type, before Start`);
+    assert.ok(
+      wbsAt === typeAt + '<Type>0</Type>'.length && onAt > wbsAt && olAt > onAt && olAt < startAt,
+      `${name}: WBS→OutlineNumber→OutlineLevel after Type, before Start`,
+    );
   }
 });
 
@@ -581,7 +672,11 @@ test('69-01: positional Summary re-derivation walk generalizes to any depth (no 
     }
     const nextLevel = i + 1 < taskRows69.length ? level69(taskRows69[i + 1]) : null;
     const expected = nextLevel === level + 1 ? 1 : 0;
-    assert.equal(summary69(taskRows69[i]), expected, `row ${i} (${titles69[i]}): Summary ${expected} by positional adjacency (level ${level}, next ${nextLevel})`);
+    assert.equal(
+      summary69(taskRows69[i]),
+      expected,
+      `row ${i} (${titles69[i]}): Summary ${expected} by positional adjacency (level ${level}, next ${nextLevel})`,
+    );
   }
   /* The 3-level shape specifically: Sub A (parent of A.1) is a Summary,
      its leaf siblings are not, and the t_x13 parent row is a Summary. */
@@ -594,7 +689,10 @@ test('69-01: positional Summary re-derivation walk generalizes to any depth (no 
 
 test('69-01: DFS order and the notes channel on the serialized 3-level XML', () => {
   const order = ['Deep tree task', 'Sub A', 'Sub A.1 (deepest)', 'Sub A.2', 'Sub B'].map(t => titles69.indexOf(t));
-  assert.ok(order.every(i => i !== -1), 'all 3-level rows exist in the Tasks block');
+  assert.ok(
+    order.every(i => i !== -1),
+    'all 3-level rows exist in the Tasks block',
+  );
   for (let i = 1; i < order.length; i++) assert.ok(order[i - 1] < order[i], 'DFS order: t_x13 before Sub A before A.1, A.2, then Sub B');
   /* Notes channel (descriptions:true): the desc round-trips through the
      model's plainText and the writer's escapeXml — plain text survives verbatim. */

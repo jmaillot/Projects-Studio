@@ -89,10 +89,7 @@ async function makeWorkspace(srv, owner, slug) {
   const created = await owner.c.post('/api/workspaces', { name: slug, slug });
   assert.equal(created.status, 201, `workspace ${slug}: ${created.status}`);
   const { rows } = await withPg(url, pool =>
-    pool.query(
-      'select w.id as ws_id, m.member_id, m.user_id from workspaces w join memberships m on m.workspace_id = w.id where w.slug = $1',
-      [slug],
-    ),
+    pool.query('select w.id as ws_id, m.member_id, m.user_id from workspaces w join memberships m on m.workspace_id = w.id where w.slug = $1', [slug]),
   );
   assert.equal(rows.length, 1, 'one owner membership row');
   return { wsId: rows[0].ws_id, memberId: rows[0].member_id, userId: rows[0].user_id };
@@ -192,9 +189,7 @@ maybe('pg matrix: reminders_sent exactly-once — the {changes: 0} branch suppre
     const again = (await trigger(srv, at8('2026-01-15'))).filter(n => n.task === 't1');
     assert.equal(again.length, 0, 'second pass suppressed — claim row exists, {changes: 0} branch (REM-03 on pg)');
 
-    const { rows } = await withPg(url, pool =>
-      pool.query('select count(*)::int as n from reminders_sent where workspace_id = $1', [ws.wsId]),
-    );
+    const { rows } = await withPg(url, pool => pool.query('select count(*)::int as n from reminders_sent where workspace_id = $1', [ws.wsId]));
     assert.equal(rows[0].n, 1, 'exactly one claim row on pg');
   } finally {
     await srv.stop();
@@ -253,9 +248,7 @@ maybe('pg matrix: user_notif_prefs upsert keeps ONE row with the last write (Pit
     const p2 = await owner.c.put('/api/me/notif-prefs', { workspace: ws.wsId, prefs: { email_reminder: true, past_due: false } });
     assert.equal(p2.status, 200, 'second prefs PUT');
 
-    const { rows } = await withPg(url, pool =>
-      pool.query('select workspace_id, user_id, prefs from user_notif_prefs where workspace_id = $1', [ws.wsId]),
-    );
+    const { rows } = await withPg(url, pool => pool.query('select workspace_id, user_id, prefs from user_notif_prefs where workspace_id = $1', [ws.wsId]));
     assert.equal(rows.length, 1, 'upsert never deletes-and-reinserts — still exactly one row');
     const stored = JSON.parse(rows[0].prefs);
     assert.equal(stored.email_reminder, true, 'last write wins');
@@ -275,14 +268,13 @@ maybe('pg matrix: login_challenges round-trip — facade-level insert/read, no e
     const ws = await makeWorkspace(srv, owner, 'pg-challenges');
     await withPg(url, async pool => {
       const expires = Date.now() + 60_000;
-      await pool.query(
-        'insert into login_challenges (challenge_token_hash, user_id, expires_at, attempts) values ($1,$2,$3,$4)',
-        ['a'.repeat(64), ws.userId, expires, 0],
-      );
-      const { rows } = await pool.query(
-        'select challenge_token_hash, user_id, expires_at, attempts from login_challenges where user_id = $1',
-        [ws.userId],
-      );
+      await pool.query('insert into login_challenges (challenge_token_hash, user_id, expires_at, attempts) values ($1,$2,$3,$4)', [
+        'a'.repeat(64),
+        ws.userId,
+        expires,
+        0,
+      ]);
+      const { rows } = await pool.query('select challenge_token_hash, user_id, expires_at, attempts from login_challenges where user_id = $1', [ws.userId]);
       assert.equal(rows.length, 1, 'challenge row round-trips on pg');
       assert.equal(typeof rows[0].expires_at, 'number', `bigint expires_at decodes as a number (got ${typeof rows[0].expires_at})`);
       assert.equal(rows[0].attempts, 0, 'integer counter stays integer');
@@ -318,18 +310,25 @@ maybe('pg matrix: backup export parity — identical manifest row counts + per-t
   });
 
   async function seed() {
-    await db.run(
-      'insert into users (id, email, name, password_hash, created_at) values (?,?,?,?,?)',
-      ['pu1', 'parity@test.local', 'Parity User', 'x'.repeat(60), NOW],
-    );
-    await db.run(
-      'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-      ['pw1', 'pw1', 'Parity', '#abcdef', DOC, 1, NOW, NOW, 0],
-    );
-    await db.run(
-      'insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)',
-      ['pw1', 'pu1', 'owner', null, 'manual'],
-    );
+    await db.run('insert into users (id, email, name, password_hash, created_at) values (?,?,?,?,?)', [
+      'pu1',
+      'parity@test.local',
+      'Parity User',
+      'x'.repeat(60),
+      NOW,
+    ]);
+    await db.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+      'pw1',
+      'pw1',
+      'Parity',
+      '#abcdef',
+      DOC,
+      1,
+      NOW,
+      NOW,
+      0,
+    ]);
+    await db.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ['pw1', 'pu1', 'owner', null, 'manual']);
   }
 
   function extractManifest(tarPath) {

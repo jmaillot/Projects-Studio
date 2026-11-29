@@ -38,9 +38,15 @@ const fakeEl = () => ({
   style: {},
   dataset: {},
   classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-  appendChild() {}, removeChild() {}, remove() {}, setAttribute() {}, removeAttribute() {},
-  focus() {}, addEventListener() {},
-  scrollTop: 0, scrollLeft: 0,
+  appendChild() {},
+  removeChild() {},
+  remove() {},
+  setAttribute() {},
+  removeAttribute() {},
+  focus() {},
+  addEventListener() {},
+  scrollTop: 0,
+  scrollLeft: 0,
   querySelector: () => fakeEl(),
   querySelectorAll: () => [],
 });
@@ -57,7 +63,7 @@ globalThis.document = {
   addEventListener: () => {},
   body: fakeEl(),
   title: '',
-  hidden: true, /* the tracer's scenario: the tab is hidden */
+  hidden: true /* the tracer's scenario: the tab is hidden */,
   documentElement: fakeEl(),
   activeElement: null,
   createElement: fakeEl,
@@ -74,7 +80,10 @@ globalThis.CSS = globalThis.CSS || { escape: s => s };
 globalThis.requestAnimationFrame = () => {};
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
 globalThis.CustomEvent = class CustomEvent {
-  constructor(type, opts) { this.type = type; this.detail = opts?.detail; }
+  constructor(type, opts) {
+    this.type = type;
+    this.detail = opts?.detail;
+  }
 };
 
 /* The showNotification recorder: every call lands here, at module scope. */
@@ -123,14 +132,8 @@ S.notifPrefs = { push_mention: true, push_assign: true, push_comment: true };
 test('public/sw.js is the minimal click router: notificationclick, same-origin URL, no network/lifecycle handler, no module reference', () => {
   const sw = source('public/sw.js');
   assert.ok(sw.includes("addEventListener('notificationclick'"), 'sw.js must own the notificationclick handler');
-  assert.ok(
-    sw.includes("new URL(e.notification.data?.url || '/', self.location.origin)"),
-    'the click URL must resolve against self.location.origin (T-48-03)',
-  );
-  assert.ok(
-    sw.includes('u.origin === self.location.origin'),
-    'an absolute URL must be constrained to the worker origin (CR-01)',
-  );
+  assert.ok(sw.includes("new URL(e.notification.data?.url || '/', self.location.origin)"), 'the click URL must resolve against self.location.origin (T-48-03)');
+  assert.ok(sw.includes('u.origin === self.location.origin'), 'an absolute URL must be constrained to the worker origin (CR-01)');
   assert.ok(!/\b(fetch|install|activate|import)\b/.test(sw), 'sw.js must carry no fetch/install/activate/import token (T-48-02)');
   assert.ok(sw.includes('openWindow'), 'the no-window fallback must open a new window');
 });
@@ -161,14 +164,22 @@ const loadSw = () => {
       openWindow: async () => {},
     },
   };
-  selfStub.addEventListener = (type, fn) => { handlers[type] = fn; };
+  selfStub.addEventListener = (type, fn) => {
+    handlers[type] = fn;
+  };
   new Function('self', source('public/sw.js'))(selfStub);
   const firePush = async data => {
     const waits = [];
     await handlers.push({ data, waitUntil: p => waits.push(p) });
     await Promise.all(waits);
   };
-  return { shown, firePush, setClients: c => { windowClients = c; } };
+  return {
+    shown,
+    firePush,
+    setClients: c => {
+      windowClients = c;
+    },
+  };
 };
 const payload = v => ({ json: () => v });
 
@@ -200,7 +211,11 @@ test('a push with zero window clients displays the ticker with title, body, icon
 test('a malformed push payload never throws; an empty title is never displayed (best-effort, D-13)', async () => {
   const sw = loadSw();
   sw.setClients([]);
-  await sw.firePush({ json: () => { throw new Error('bad json'); } });
+  await sw.firePush({
+    json: () => {
+      throw new Error('bad json');
+    },
+  });
   await sw.firePush(null);
   await sw.firePush(payload({ body: 'no title here' }));
   assert.equal(sw.shown.length, 0, 'malformed / empty payloads degrade to silence');
@@ -334,16 +349,20 @@ test('deriveCandidates maps mention/assign/comment to their push_* prefs and exc
     { id: 'a', type: 'mention', read: false }, // seen duplicate
   ];
   const prefs = { push_mention: true, push_assign: false, push_comment: true };
-  assert.deepEqual(push.deriveCandidates(rows, prefs, ['a']).map(n => n.id), ['c']);
-  assert.deepEqual(push.deriveCandidates(rows, { push_mention: true, push_assign: true, push_comment: true }, ['a']).map(n => n.id), [
-    'b',
-    'c',
-  ], 'a seen id never re-derives, even duplicated in the list');
+  assert.deepEqual(
+    push.deriveCandidates(rows, prefs, ['a']).map(n => n.id),
+    ['c'],
+  );
+  assert.deepEqual(
+    push.deriveCandidates(rows, { push_mention: true, push_assign: true, push_comment: true }, ['a']).map(n => n.id),
+    ['b', 'c'],
+    'a seen id never re-derives, even duplicated in the list',
+  );
   assert.deepEqual(push.deriveCandidates(rows, {}, []), [], 'all prefs off gates everything');
   assert.deepEqual(push.deriveCandidates(null, prefs, []), [], 'a missing notif list yields no candidates');
 });
 
-test("a missing Notification API degrades to a silent no-op — no throw", async () => {
+test('a missing Notification API degrades to a silent no-op — no throw', async () => {
   const Cls = globalThis.Notification;
   delete globalThis.Notification;
   try {
@@ -451,11 +470,8 @@ test('main.js wires the permission memo into the poll render condition (source c
   const src = source('src/main.js');
   assert.ok(src.includes('let _pollPerm'), 'the _pollPerm memo exists beside _pollUnread');
   assert.ok(src.includes('pollPerm()'), 'each poll tick reads the live permission');
-  assert.ok(
-    src.includes('unread !== _pollUnread || permChanged(perm, _pollPerm)'),
-    'the render condition is the combined unread-or-permission diff',
-  );
-  assert.ok(src.includes("_pollPerm = perm;"), 'the memo updates when the condition fires');
+  assert.ok(src.includes('unread !== _pollUnread || permChanged(perm, _pollPerm)'), 'the render condition is the combined unread-or-permission diff');
+  assert.ok(src.includes('_pollPerm = perm;'), 'the memo updates when the condition fires');
 });
 
 /* ---------- expansion (59-03): client helpers + the Settings Push tab ----------
@@ -474,9 +490,13 @@ globalThis.fetch = async (path, opts = {}) => {
   const r = fetchRoute();
   return { ok: r.ok, status: r.status, text: async () => JSON.stringify(r.body) };
 };
-const setFetchRoute = fn => { fetchRoute = fn; };
+const setFetchRoute = fn => {
+  fetchRoute = fn;
+};
 const lastCall = (path, method) => [...fetchCalls].reverse().find(c => c.path === path && c.opts.method === method);
-const resetFetchCalls = () => { fetchCalls.length = 0; };
+const resetFetchCalls = () => {
+  fetchCalls.length = 0;
+};
 
 /* pushManager stub: subscribe records its options, getSubscription is a
    mutable slot so the disable/unsubscribe cases can control it. */
@@ -503,7 +523,7 @@ push.setPushWorkspace(() => 'ws-1');
 const configRoute = () => ({
   ok: true,
   status: 200,
-  body: { vapidPublicKey: '__s' }, /* base64url of bytes [255, 251] — exercises the -/_ decode */
+  body: { vapidPublicKey: '__s' } /* base64url of bytes [255, 251] — exercises the -/_ decode */,
 });
 
 test('enablePush fetches the config, requests permission from the gesture, subscribes with the decoded key and POSTs the canonical body verbatim (D-01/D-04)', async () => {
@@ -514,16 +534,20 @@ test('enablePush fetches the config, requests permission from the gesture, subsc
   assert.equal(r.ok, true, 'the happy path succeeds');
   assert.deepEqual(subscribeCalls[0], {
     userVisibleOnly: true,
-    applicationServerKey: new Uint8Array([255, 251]), /* base64url '-/_' decoded */
+    applicationServerKey: new Uint8Array([255, 251]) /* base64url '-/_' decoded */,
   });
   const post = lastCall('/api/me/push-subscriptions', 'POST');
   assert.ok(post, 'the subscription is POSTed');
-  assert.deepEqual(JSON.parse(post.opts.body), {
-    endpoint: 'https://push.example/ep1',
-    keys: { p256dh: 'k1', auth: 'a1' },
-    label: 'MacBook — Chrome',
-    workspace: 'ws-1',
-  }, 'the canonical toJSON() shape verbatim + the client-chosen label (D-04)');
+  assert.deepEqual(
+    JSON.parse(post.opts.body),
+    {
+      endpoint: 'https://push.example/ep1',
+      keys: { p256dh: 'k1', auth: 'a1' },
+      label: 'MacBook — Chrome',
+      workspace: 'ws-1',
+    },
+    'the canonical toJSON() shape verbatim + the client-chosen label (D-04)',
+  );
 });
 
 test('enablePush asks for permission exactly once when it is still default (D-01)', async () => {
@@ -619,4 +643,3 @@ test('no requestPermission call exists outside a user-gesture handler path (T-59
   const pushSrc = source('src/core/push.js');
   assert.equal(pushSrc.split('requestPermission').length - 1, 1, 'exactly one requestPermission call, inside enablePush (D-01)');
 });
-

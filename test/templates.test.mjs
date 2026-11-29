@@ -41,24 +41,12 @@ test('sanitizeTemplate rebuilds exactly the D-02 key set; unknown fields drop by
     createdAt: 1000,
     updatedAt: 2000,
     junk: 'drop me',
-    assignees: ['m2'], /* D-14: never whitelisted anywhere in template bodies */
+    assignees: ['m2'] /* D-14: never whitelisted anywhere in template bodies */,
     lead: 'm3',
     customFields: {},
   };
   const out = sanitizeTemplate(src, fakeUid, 0);
-  assert.deepEqual(Object.keys(out).sort(), [
-    'body',
-    'color',
-    'createdAt',
-    'createdBy',
-    'fav',
-    'icon',
-    'id',
-    'kind',
-    'name',
-    'position',
-    'updatedAt',
-  ]);
+  assert.deepEqual(Object.keys(out).sort(), ['body', 'color', 'createdAt', 'createdBy', 'fav', 'icon', 'id', 'kind', 'name', 'position', 'updatedAt']);
   assert.equal(out.fav, false); /* default off */
   assert.equal(out.id, 'tpl1');
   assert.equal(out.kind, 'task');
@@ -86,7 +74,8 @@ test('sanitizeTemplate: the fav favourite flag whitelists only true (67-05)', ()
   assert.equal(absent.fav, false);
 });
 
-test('sanitizeTemplate: missing id is generated through the factory; invalid kind falls back to task', () => {  const out = sanitizeTemplate({ kind: 'widget', name: 'X' }, fakeUid, 2);
+test('sanitizeTemplate: missing id is generated through the factory; invalid kind falls back to task', () => {
+  const out = sanitizeTemplate({ kind: 'widget', name: 'X' }, fakeUid, 2);
   assert.equal(out.id, 'gen1');
   assert.equal(out.kind, 'task');
   /* position fallback = the array index (D-03 tie rule) */
@@ -230,10 +219,7 @@ test('tracer: one task template round-trips the funnel write AND read with D-02 
     assert.ok(!('junk' in t));
     assert.ok(!('assignees' in t));
     /* the embedded subtask keeps its Phase 65 canonical shape */
-    assert.deepEqual(
-      Object.keys(t.body.subtasks[0]).sort(),
-      ['done', 'dueOffsetDays', 'id', 'parentId', 'position', 'title'],
-    );
+    assert.deepEqual(Object.keys(t.body.subtasks[0]).sort(), ['done', 'dueOffsetDays', 'id', 'parentId', 'position', 'title']);
   } finally {
     await server.stop();
   }
@@ -290,10 +276,10 @@ test('position ties/missing values normalize to distinct safe integers, rank-pre
   const data = {
     templates: [
       { id: 'a', position: 2 },
-      { id: 'b' }, /* missing → array-index fallback (storage order), then ranked */
-      { id: 'c', position: 2 }, /* tie with 'a' → array order */
+      { id: 'b' } /* missing → array-index fallback (storage order), then ranked */,
+      { id: 'c', position: 2 } /* tie with 'a' → array order */,
       { id: 'd', position: 0 },
-      { id: 'e', position: 'junk' }, /* array-index fallback (4), then ranked */
+      { id: 'e', position: 'junk' } /* array-index fallback (4), then ranked */,
     ],
   };
   normalizeTemplatesData(data, fakeUid);
@@ -318,10 +304,7 @@ test('junk embedded subtask entries are healed in place, never stripped', () => 
         kind: 'task',
         body: {
           title: 'T',
-          subtasks: [
-            { title: 'no id' }, /* missing id/parentId/position */
-            { id: 's2', position: 'junk', title: 'junk position' },
-          ],
+          subtasks: [{ title: 'no id' } /* missing id/parentId/position */, { id: 's2', position: 'junk', title: 'junk position' }],
         },
       },
     ],
@@ -351,48 +334,87 @@ test('a self-parent cycle inside an embedded template tree is rejected wholesale
       },
     ],
   };
-  assert.throws(() => normalizeTemplatesData(data, fakeUid), err => err.code === 'subtaskCycle' && err.status === 400);
+  assert.throws(
+    () => normalizeTemplatesData(data, fakeUid),
+    err => err.code === 'subtaskCycle' && err.status === 400,
+  );
 });
 
 test('subSig65 mirror (v2.4 audit): an unchanged sanitized body skips the wholesale gate — a resend of a stored cyclic tree is healed in place instead of hard-400ing (WR-05 asymmetry)', () => {
-  const poisoned = [{ id: 'a', kind: 'task', name: 'T', body: { title: 'T', subtasks: [{ id: 's1', parentId: 's1', position: 0, title: 'self', done: false }] } }];
-  const data = { templates: [{ id: 'a', kind: 'task', body: { title: 'T', subtasks: [{ id: 's1', parentId: 's1', position: 0, title: 'self', done: false }] } }] };
+  const poisoned = [
+    { id: 'a', kind: 'task', name: 'T', body: { title: 'T', subtasks: [{ id: 's1', parentId: 's1', position: 0, title: 'self', done: false }] } },
+  ];
+  const data = {
+    templates: [{ id: 'a', kind: 'task', body: { title: 'T', subtasks: [{ id: 's1', parentId: 's1', position: 0, title: 'self', done: false }] } }],
+  };
   normalizeTemplatesData(data, fakeUid, { storedTemplates: poisoned });
   assert.equal(data.templates[0].body.subtasks[0].parentId, null, 'heal still runs on unchanged trees — self-parent re-rooted');
 });
 
 test('subSig65 mirror: a body delta re-validates — a cycle introduced on top of a stored template still rejects subtaskCycle', () => {
   const stored = [{ id: 'a', kind: 'task', name: 'T', body: { title: 'T', subtasks: [{ id: 's1', parentId: null, position: 0, title: 'ok', done: false }] } }];
-  const changed = { templates: [{ id: 'a', kind: 'task', body: { title: 'T', subtasks: [
-    { id: 'x', parentId: 'y', position: 0 },
-    { id: 'y', parentId: 'x', position: 1 },
-  ] } }] };
-  assert.throws(() => normalizeTemplatesData(changed, fakeUid, { storedTemplates: stored }), err => err.code === 'subtaskCycle');
+  const changed = {
+    templates: [
+      {
+        id: 'a',
+        kind: 'task',
+        body: {
+          title: 'T',
+          subtasks: [
+            { id: 'x', parentId: 'y', position: 0 },
+            { id: 'y', parentId: 'x', position: 1 },
+          ],
+        },
+      },
+    ],
+  };
+  assert.throws(
+    () => normalizeTemplatesData(changed, fakeUid, { storedTemplates: stored }),
+    err => err.code === 'subtaskCycle',
+  );
 });
 
 test('a mutual cycle and a depth overflow in a template body reject with the stable codes', () => {
   const mutual = {
     templates: [
-      { id: 'a', kind: 'task', body: { subtasks: [
-        { id: 'x', parentId: 'y', position: 0 },
-        { id: 'y', parentId: 'x', position: 1 },
-      ] } },
+      {
+        id: 'a',
+        kind: 'task',
+        body: {
+          subtasks: [
+            { id: 'x', parentId: 'y', position: 0 },
+            { id: 'y', parentId: 'x', position: 1 },
+          ],
+        },
+      },
     ],
   };
-  assert.throws(() => normalizeTemplatesData(mutual, fakeUid), err => err.code === 'subtaskCycle');
+  assert.throws(
+    () => normalizeTemplatesData(mutual, fakeUid),
+    err => err.code === 'subtaskCycle',
+  );
   const six = {
     templates: [
-      { id: 'a', kind: 'task', body: { subtasks: [
-        { id: 'd1', parentId: null, position: 0 },
-        { id: 'd2', parentId: 'd1', position: 0 },
-        { id: 'd3', parentId: 'd2', position: 0 },
-        { id: 'd4', parentId: 'd3', position: 0 },
-        { id: 'd5', parentId: 'd4', position: 0 },
-        { id: 'd6', parentId: 'd5', position: 0 },
-      ] } },
+      {
+        id: 'a',
+        kind: 'task',
+        body: {
+          subtasks: [
+            { id: 'd1', parentId: null, position: 0 },
+            { id: 'd2', parentId: 'd1', position: 0 },
+            { id: 'd3', parentId: 'd2', position: 0 },
+            { id: 'd4', parentId: 'd3', position: 0 },
+            { id: 'd5', parentId: 'd4', position: 0 },
+            { id: 'd6', parentId: 'd5', position: 0 },
+          ],
+        },
+      },
     ],
   };
-  assert.throws(() => normalizeTemplatesData(six, fakeUid), err => err.code === 'subtaskDepth');
+  assert.throws(
+    () => normalizeTemplatesData(six, fakeUid),
+    err => err.code === 'subtaskDepth',
+  );
 });
 
 test('gate=false (read path) heals instead of throwing: a stored cyclic template never breaks reads', () => {
@@ -559,7 +581,13 @@ test('instantiateTemplate: negative/zero offsets pass straight through, no clamp
   const tmpl = {
     id: 'tplN',
     kind: 'project',
-    body: { name: 'N', tasks: [{ title: 'Past', dueOffsetDays: -2 }, { title: 'Today', dueOffsetDays: 0 }] },
+    body: {
+      name: 'N',
+      tasks: [
+        { title: 'Past', dueOffsetDays: -2 },
+        { title: 'Today', dueOffsetDays: 0 },
+      ],
+    },
   };
   const out = instantiateTemplate(tmpl, seqUid(), '2026-06-01');
   assert.equal(out.tasks[0].due, '2026-05-30');
@@ -592,7 +620,11 @@ test('instantiateTemplate: subtask parentId values are remapped through the old�
   assert.equal(nb.parentId, na.id, 'child remapped to the NEW root id — the tree never flattens');
   assert.equal(nc.parentId, nb.id);
   assert.ok(![na.id, nb.id, nc.id].some(id => ['old1', 'old2', 'old3'].includes(id)), 'no template-era subtask id survives');
-  assert.deepEqual(t1.subtasks.map(s => s.position), [0, 1, 2], 'sibling ordering preserved');
+  assert.deepEqual(
+    t1.subtasks.map(s => s.position),
+    [0, 1, 2],
+    'sibling ordering preserved',
+  );
   assert.equal(out.tasks[1].subtasks[0].parentId, null);
   /* stale/cross-task parent references land null (funnel-safe) */
   const orphan = instantiateTemplate(
@@ -642,7 +674,15 @@ test('instantiateTemplate: output rows carry the createProject/createTask field 
       description: 'd',
       status: 'active',
       teams: ['t1'],
-      tasks: [{ title: 'T', notes: 'n', priority: 'high', dueOffsetDays: 2, subtasks: [{ id: 's1', parentId: null, position: 0, title: 'S', done: true, note: 'nt' }] }],
+      tasks: [
+        {
+          title: 'T',
+          notes: 'n',
+          priority: 'high',
+          dueOffsetDays: 2,
+          subtasks: [{ id: 's1', parentId: null, position: 0, title: 'S', done: true, note: 'nt' }],
+        },
+      ],
     },
   };
   const out = instantiateTemplate(tmpl, seqUid(), '2026-06-01', () => 'VX');
@@ -653,8 +693,26 @@ test('instantiateTemplate: output rows carry the createProject/createTask field 
      and a fresh instantiation must render without a reload (the funnel
      refills these on the next server sync regardless). */
   assert.deepEqual(Object.keys(tk).sort(), [
-    'assignees', 'attachments', 'created', 'creator', 'deps', 'desc', 'due', 'estimate', 'fav', 'id',
-    'labels', 'notes', 'order', 'priority', 'project', 'start', 'status', 'subtasks', 'title', 'updated',
+    'assignees',
+    'attachments',
+    'created',
+    'creator',
+    'deps',
+    'desc',
+    'due',
+    'estimate',
+    'fav',
+    'id',
+    'labels',
+    'notes',
+    'order',
+    'priority',
+    'project',
+    'start',
+    'status',
+    'subtasks',
+    'title',
+    'updated',
   ]);
   const s = tk.subtasks[0];
   assert.deepEqual(Object.keys(s).sort(), ['done', 'id', 'note', 'parentId', 'position', 'title']);
@@ -665,7 +723,15 @@ test('sanitizeProjectBody whitelists the embedded task tree with offsets (66-02 
   const out = sanitizeProjectBody({
     name: 'P',
     tasks: [
-      { title: 'T', notes: 'n', priority: 'high', dueOffsetDays: 3, startOffsetDays: 0, junk: 'x', subtasks: [{ id: 's1', parentId: null, position: 0, title: 'S', dueOffsetDays: 2, junk: 1 }] },
+      {
+        title: 'T',
+        notes: 'n',
+        priority: 'high',
+        dueOffsetDays: 3,
+        startOffsetDays: 0,
+        junk: 'x',
+        subtasks: [{ id: 's1', parentId: null, position: 0, title: 'S', dueOffsetDays: 2, junk: 1 }],
+      },
       'junk-entry',
       { title: 'No offsets' },
     ],
@@ -753,7 +819,14 @@ test('landInstantiation (project kind): one mutate lands project + all tasks + a
   /* nextKey semantics: seq seeds 200, first key <key>-201 */
   assert.equal(data.tasks[1].key, 'PX-201');
   assert.equal(data.tasks[2].key, 'PX-202');
-  assert.deepEqual(data.tasks.map(t => t.order).sort((a, b) => a - b).slice(1), [8, 9], 'orders renumbered past the live max');
+  assert.deepEqual(
+    data.tasks
+      .map(t => t.order)
+      .sort((a, b) => a - b)
+      .slice(1),
+    [8, 9],
+    'orders renumbered past the live max',
+  );
   /* the tree survived landing: T2's subtask keeps its canonical shape */
   const parent = data.tasks.find(t => t.title === 'T2');
   assert.equal(parent.subtasks.length, 1);
@@ -802,7 +875,14 @@ test('funnel: instantiated rows from one builder pass ride ONE doc-PUT — one r
           status: 'planning',
           teams: [],
           tasks: [
-            { title: 'T1', dueOffsetDays: 5, subtasks: [{ id: 'sa', parentId: null, position: 0, title: 'A', dueOffsetDays: 2 }, { id: 'sb', parentId: 'sa', position: 1, title: 'B' }] },
+            {
+              title: 'T1',
+              dueOffsetDays: 5,
+              subtasks: [
+                { id: 'sa', parentId: null, position: 0, title: 'A', dueOffsetDays: 2 },
+                { id: 'sb', parentId: 'sa', position: 1, title: 'B' },
+              ],
+            },
             { title: 'T2', dueOffsetDays: 0 },
           ],
         },
@@ -818,7 +898,10 @@ test('funnel: instantiated rows from one builder pass ride ONE doc-PUT — one r
     const after = await admin.get('/api/workspaces/acme');
     assert.equal(after.data.revision, revBefore + 1, 'exactly ONE revision bump for the whole instantiation (D-15)');
     const data = after.data.doc.data;
-    assert.ok(data.projects.some(x => x.id === p.id), 'the project persisted');
+    assert.ok(
+      data.projects.some(x => x.id === p.id),
+      'the project persisted',
+    );
     assert.equal(data.tasks.filter(x => x.project === p.id).length, 2, 'both task rows persisted in the same pass');
     const t1 = data.tasks.find(x => x.project === p.id && x.title === 'T1');
     assert.equal(t1.due, '2026-06-06');
@@ -838,7 +921,7 @@ test('templateFromItem: the saveAsTemplate draft is the inverse of the builder, 
     title: 'Weekly report',
     notes: 'n',
     priority: 'high',
-    assignees: ['m2'], /* never captured (D-14/T-66-05) */
+    assignees: ['m2'] /* never captured (D-14/T-66-05) */,
     lead: 'm3',
     due: '2026-06-08',
     start: '2026-06-01',

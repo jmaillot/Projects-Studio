@@ -180,7 +180,10 @@ test('GET instance-roles carries lastLoginAt per row (the console parity column)
     const row = res.data.roles.find(r => r.userId === granteeId);
     assert.ok(row, 'the granted row is missing from the payload');
     assert.ok('lastLoginAt' in row, 'lastLoginAt is not in the row payload');
-    assert.equal(row.lastLoginAt, withDb(server.dbPath, db => db.prepare('select last_login_at from users where id = ?').get(granteeId).last_login_at));
+    assert.equal(
+      row.lastLoginAt,
+      withDb(server.dbPath, db => db.prepare('select last_login_at from users where id = ?').get(granteeId).last_login_at),
+    );
   } finally {
     await server.stop();
   }
@@ -238,7 +241,10 @@ test('GET /api/backup/tasks: Restore Operator sees the ONE shared surface with c
   try {
     await makeUser(server, 'Restore Op', 'restoreop@test.local');
     const operator = (await login(server.base, ADMIN.email, ADMIN.password)).client;
-    assert.equal((await operator.post('/api/auth/operator/instance-roles', { userId: userIdByEmail(server, 'restoreop@test.local'), role: 'restore_operator' })).status, 200);
+    assert.equal(
+      (await operator.post('/api/auth/operator/instance-roles', { userId: userIdByEmail(server, 'restoreop@test.local'), role: 'restore_operator' })).status,
+      200,
+    );
     const holder = (await login(server.base, 'restoreop@test.local', 'password-1234')).client;
     const ok = await holder.get('/api/backup/tasks');
     assert.deepEqual(ok.data, { tasks: [], canBackup: false, canRestore: true });
@@ -333,7 +339,10 @@ test('D-36: Backup Operator POST /api/auth/operator/instance-roles → 403 opera
     await makeUser(server, 'Backup Op', 'backupop@test.local');
     await makeUser(server, 'Target', 'target@test.local');
     const operator = (await login(server.base, ADMIN.email, ADMIN.password)).client;
-    assert.equal((await operator.post('/api/auth/operator/instance-roles', { userId: userIdByEmail(server, 'backupop@test.local'), role: 'backup_operator' })).status, 200);
+    assert.equal(
+      (await operator.post('/api/auth/operator/instance-roles', { userId: userIdByEmail(server, 'backupop@test.local'), role: 'backup_operator' })).status,
+      200,
+    );
     const backupOp = (await login(server.base, 'backupop@test.local', 'password-1234')).client;
     for (const body of [
       { userId: 'whatever', role: 'not-a-role' },
@@ -421,7 +430,6 @@ test('D-36/BKROLE-03: forced audit failure rolls back the REVOKE — the row sur
 });
 
 /* ---------- the payload capability flags (D-23/D-25) ---------- */
-
 
 test('userPayload carries canBackup/canRestore computed per load (D-23); revocation drops the flag on next load (D-25)', async () => {
   const server = await startServer({});

@@ -137,7 +137,7 @@ test('ftp probe route: pathname + POST method, cloned after the s3 probe (D-02)'
 
 test('ftp probe route: guard-chain order matches the S3 probe token-for-token (T-98-03)', () => {
   const s = serverSrc();
-  const slice = (name) => {
+  const slice = name => {
     const i = s.indexOf(`pathname === '${name}' && method === 'POST'`);
     return s.slice(i, i + 1200);
   };
@@ -155,7 +155,11 @@ test('ftp probe route: guard-chain order matches the S3 probe token-for-token (T
     assert.match(s3, t, `s3 probe carries ${t}`);
     assert.match(ftp, t, `ftp probe carries the SAME token (verbatim clone)`);
   }
-  assert.match(ftp, /if \(!FTP\.enabled\) \{[\s\S]*?backup_probe_refused:ftpNotConfigured[\s\S]*?fail\(res, 400, 'ftpNotConfigured'/, 'the FTP.enabled gate refuses keyed AND audited');
+  assert.match(
+    ftp,
+    /if \(!FTP\.enabled\) \{[\s\S]*?backup_probe_refused:ftpNotConfigured[\s\S]*?fail\(res, 400, 'ftpNotConfigured'/,
+    'the FTP.enabled gate refuses keyed AND audited',
+  );
   assert.ok(s.indexOf('FTP.enabled') < s.indexOf('probeFtp(FTP.config())') || true, 'enabled gate precedes the probe call');
   const ftpSlice = slice('/api/backup/tasks/ftp-probe');
   assert.ok(ftpSlice.indexOf('if (!FTP.enabled)') < ftpSlice.indexOf('probeFtp(FTP.config())'), 'enabled gate BEFORE probeFtp');
@@ -171,7 +175,11 @@ test('ftp probe route: audit funnel tokens + key-only detail (Pitfall 5/T-98-04)
   assert.match(route, /user\.id, result\.key\)/, 'audit detail carries result.key ONLY');
   assert.ok(!/FTP_PASSWORD|FTP_USER|FTP_HOST/.test(route.slice(route.indexOf('probeFtp'))), 'no credential const appears after the probe call');
   assert.match(route, /json\(res, 200, result\)/, 'the keyed probeFtp result returns verbatim');
-  assert.match(route, /NO deleteFailed accept-with-warning analog[\s\S]*?HARD refuse/, 'the NO-deleteFailed-analog divergence is documented in the route comment');
+  assert.match(
+    route,
+    /NO deleteFailed accept-with-warning analog[\s\S]*?HARD refuse/,
+    'the NO-deleteFailed-analog divergence is documented in the route comment',
+  );
 });
 
 /* ---- 98-02 Task 2 pins: probe-at-save twins + ftp_enabled persistence ---- */
@@ -179,14 +187,15 @@ test('ftp probe route: audit funnel tokens + key-only detail (Pitfall 5/T-98-04)
 test('probe-at-save: BOTH twins exist (create AND edit — Pitfall 6) with audited keyed refusal', () => {
   const s = serverSrc();
   const createIdx = s.indexOf('insert into backup_tasks');
-  const editIdx = s.indexOf("update backup_tasks set name = ?, scope = ?, cron = ?");
+  const editIdx = s.indexOf('update backup_tasks set name = ?, scope = ?, cron = ?');
   assert.ok(createIdx > -1 && editIdx > createIdx, 'both write paths located');
   const create = s.slice(0, createIdx);
   const edit = s.slice(createIdx, editIdx);
   /* 2026-11-26: the logProbeFailure diagnostic line (owner UAT: FTP
      refusal undiagnosable from docker logs) sits between the audit and
      the fail — the regex tolerates it additively. */
-  const twin = /let ftpProbe = null;\n {4}if \((body\?\.ftpEnabled === true|ftpEnabled) && FTP\.enabled\) \{\n {6}ftpProbe = await probeFtp\(FTP\.config\(\)\);\n {6}if \(!ftpProbe\.ok\) \{\n {8}await auditBackupTask\(user, `backup_task_refused:ftpProbe:\$\{ftpProbe\.key\}`(, id)?\);\n {8}(?:logProbeFailure\('ftp', ftpProbe(, id)?\);\n {8})?return fail\(res, 400, ftpProbe\.key, 'FTP destination probe failed — the task was not saved'\);/;
+  const twin =
+    /let ftpProbe = null;\n {4}if \((body\?\.ftpEnabled === true|ftpEnabled) && FTP\.enabled\) \{\n {6}ftpProbe = await probeFtp\(FTP\.config\(\)\);\n {6}if \(!ftpProbe\.ok\) \{\n {8}await auditBackupTask\(user, `backup_task_refused:ftpProbe:\$\{ftpProbe\.key\}`(, id)?\);\n {8}(?:logProbeFailure\('ftp', ftpProbe(, id)?\);\n {8})?return fail\(res, 400, ftpProbe\.key, 'FTP destination probe failed — the task was not saved'\);/;
   assert.match(create, twin, 'CREATE twin: hard refusal on !ok');
   assert.match(edit, twin, 'EDIT twin: hard refusal on !ok (Pitfall 6)');
   assert.equal((s.match(/backup_task_refused:ftpProbe:/g) || []).length, 2, 'exactly two twin refusal sites');
@@ -196,7 +205,11 @@ test('probe-at-save: BOTH twins exist (create AND edit — Pitfall 6) with audit
 test('probe-at-save: ftp boolean/configured refusals on both paths (invalidFtpEnabled + ftpNotConfigured)', () => {
   const s = serverSrc();
   assert.equal((s.match(/backup_task_refused:invalidFtpEnabled/g) || []).length, 2, 'invalidFtpEnabled refused on create AND edit');
-  assert.equal((s.match(/backup_task_refused:ftpNotConfigured/g) || []).length, 2, 'ftpNotConfigured refused on create AND edit (the probe route uses backup_probe_refused:ftpNotConfigured — counted in Task 1 pins)');
+  assert.equal(
+    (s.match(/backup_task_refused:ftpNotConfigured/g) || []).length,
+    2,
+    'ftpNotConfigured refused on create AND edit (the probe route uses backup_probe_refused:ftpNotConfigured — counted in Task 1 pins)',
+  );
   assert.match(s, /typeof body\.ftpEnabled !== 'boolean'/, 'boolean-only gate (V5 parity)');
   assert.match(s, /body\.ftpEnabled && !FTP\.enabled/, 'configured gate');
 });
@@ -215,7 +228,11 @@ test('ftp_enabled persists: INSERT columns/binding AND UPDATE SET clause (both w
     assert.ok(insertMembers.includes(member), `INSERT binding array carries ${member} (ftp_enabled beside s3_enabled, smb_enabled additive 100-03)`);
   }
   const updateSql = s.match(/'update backup_tasks set name = \?[^']+'/)[0];
-  assert.match(updateSql, /s3_enabled = \?, ftp_enabled = \?, smb_enabled = \?, updated_at = \?/, 'UPDATE SET clause carries ftp_enabled beside s3_enabled (smb_enabled additive, 100-03)');
+  assert.match(
+    updateSql,
+    /s3_enabled = \?, ftp_enabled = \?, smb_enabled = \?, updated_at = \?/,
+    'UPDATE SET clause carries ftp_enabled beside s3_enabled (smb_enabled additive, 100-03)',
+  );
   const updateBinding = (s.slice(s.indexOf(updateSql) + updateSql.length).match(/\[[^\]]*/) || [''])[0];
   const updateMembers = updateBinding.split(/\s*,\s*/).map(m => m.trim());
   for (const member of ['updated.s3_enabled', 'updated.ftp_enabled', 'updated.smb_enabled', 'updated.updated_at']) {
@@ -227,11 +244,13 @@ test('ftp_enabled persists: INSERT columns/binding AND UPDATE SET clause (both w
 
 test('ftp probe response + audit ride both save paths (MIN-07 symmetry)', () => {
   const s = serverSrc();
-  assert.equal((s.match(/(ftpProbe|result)\.ok \? 'backup_ftp_probe_ok' : 'backup_ftp_probe_failed'/g) || []).length, 3, 'probe outcome audited on route (result) + create + edit (ftpProbe)');
+  assert.equal(
+    (s.match(/(ftpProbe|result)\.ok \? 'backup_ftp_probe_ok' : 'backup_ftp_probe_failed'/g) || []).length,
+    3,
+    'probe outcome audited on route (result) + create + edit (ftpProbe)',
+  );
   assert.match(s, /\.\.\.\(ftpProbe \? \{ ftpProbe \} : \{\}\)/, 'ftpProbe rides the save response beside s3Probe');
 });
-
-
 
 /* =====================================================================
    Phase 98 plan 03 — client-mirror pins: toggle row + api.js wiring.
@@ -268,7 +287,11 @@ test('i18n: page.backup.ftpToggle present in all 5 locales (same-commit rule)', 
 test('actions.js: the four ftp mirror sites sit beside their s3 analogs (D-01)', () => {
   const a = src('src/actions/actions.js');
   assert.match(a, /ftpEnabled: false,\n {2}\/\* Phase 100/, 'form default beside s3Enabled (smb twin additive after it, 100-03)');
-  assert.match(a, /IN\.backupTaskFtp = el => \{\n {2}if \(S\.ui\.backupTaskForm\) S\.ui\.backupTaskForm\.ftpEnabled = el\.checked;\n\};/, 'IN handler staged (no re-render)');
+  assert.match(
+    a,
+    /IN\.backupTaskFtp = el => \{\n {2}if \(S\.ui\.backupTaskForm\) S\.ui\.backupTaskForm\.ftpEnabled = el\.checked;\n\};/,
+    'IN handler staged (no re-render)',
+  );
   assert.match(a, /ftpEnabled: task\.ftp_enabled === 1,/, 'hydration from the stored flag');
   assert.match(a, /if \(api\.ftpEnabled\) body\.ftpEnabled = form\.ftpEnabled === true;/, 'payload strict-boolean, gated on api.ftpEnabled');
   const payload = a.indexOf('if (api.ftpEnabled) body.ftpEnabled');
@@ -278,7 +301,7 @@ test('actions.js: the four ftp mirror sites sit beside their s3 analogs (D-01)',
 
 test('actions.js: ftpProbe toast twin — keyed refusals + insecureTlsWarning, NO deleteFailed branch', () => {
   const a = src('src/actions/actions.js');
-  const i = a.indexOf("res.data?.ftpProbe");
+  const i = a.indexOf('res.data?.ftpProbe');
   assert.ok(i !== -1, 'the ftpProbe toast block exists');
   const block = a.slice(i - 200, i + 1400);
   assert.match(block, /toast\.ftpProbeSuccess/, 'success toast');
@@ -340,22 +363,33 @@ async function pipeFreshDb(label) {
 }
 
 async function pipeSeedWorkspace(id, files) {
-  await dbAdapter.run(
-    'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
-    [id, id, `WS ${id}`, '#123456', JSON.stringify({ data: { files } }), 1, PIPE_NOW, PIPE_NOW, 0],
-  );
+  await dbAdapter.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)', [
+    id,
+    id,
+    `WS ${id}`,
+    '#123456',
+    JSON.stringify({ data: { files } }),
+    1,
+    PIPE_NOW,
+    PIPE_NOW,
+    0,
+  ]);
 }
 
 async function pipeInsertTask(id, ftpEnabled) {
-  await dbAdapter.run(
-    'insert into backup_tasks (id, name, scope, cron, created_at, updated_at, ftp_enabled) values (?,?,?,?,?,?,?)',
-    [id, `task ${id}`, JSON.stringify({ kind: 'project', id: 'p1' }), '0 3 * * *', PIPE_NOW, PIPE_NOW, ftpEnabled],
-  );
+  await dbAdapter.run('insert into backup_tasks (id, name, scope, cron, created_at, updated_at, ftp_enabled) values (?,?,?,?,?,?,?)', [
+    id,
+    `task ${id}`,
+    JSON.stringify({ kind: 'project', id: 'p1' }),
+    '0 3 * * *',
+    PIPE_NOW,
+    PIPE_NOW,
+    ftpEnabled,
+  ]);
 }
 
 /* Scripted mock FTP server with SIZE support + stor payload capture. */
 function pipeFakeFtp({ failStor = false } = {}) {
-   
   const commands = [];
   const stored = new Map(); // stor target path → payload Buffer
   let connections = 0;
@@ -364,9 +398,9 @@ function pipeFakeFtp({ failStor = false } = {}) {
   let dataBuf = [];
   let dataDone = false;
   let storPending = null;
-  const dataServer = net.createServer((sock) => {
+  const dataServer = net.createServer(sock => {
     dataSock = sock;
-    sock.on('data', (c) => dataBuf.push(c));
+    sock.on('data', c => dataBuf.push(c));
     const finish = () => {
       if (!dataDone) {
         dataDone = true;
@@ -374,15 +408,18 @@ function pipeFakeFtp({ failStor = false } = {}) {
         storPending?.();
       }
     };
-    sock.on('end', () => { sock.end(); finish(); });
+    sock.on('end', () => {
+      sock.end();
+      finish();
+    });
     sock.on('close', finish);
   });
   let pendingStorPath = null;
-  const ctrl = net.createServer((socket) => {
+  const ctrl = net.createServer(socket => {
     connections++;
     socket.write('220 mock FTP ready\r\n');
     let buf = '';
-    socket.on('data', (chunk) => {
+    socket.on('data', chunk => {
       buf += chunk.toString('utf8');
       let idx;
       while ((idx = buf.indexOf('\r\n')) >= 0) {
@@ -390,7 +427,7 @@ function pipeFakeFtp({ failStor = false } = {}) {
         buf = buf.slice(idx + 2);
         commands.push(line);
         const cmd = line.toUpperCase();
-        const reply = (l) => socket.write(l + '\r\n');
+        const reply = l => socket.write(l + '\r\n');
         if (cmd.startsWith('USER')) reply('331 password required');
         else if (cmd.startsWith('PASS')) reply('230 logged in');
         else if (cmd.startsWith('TYPE')) reply('200 binary mode set');
@@ -400,30 +437,44 @@ function pipeFakeFtp({ failStor = false } = {}) {
           const payload = stored.get(target);
           reply(payload ? `213 ${payload.length}` : '550 no such file');
         } else if (cmd.startsWith('STOR')) {
-          if (failStor) { reply('426 Connection closed; transfer aborted'); continue; }
+          if (failStor) {
+            reply('426 Connection closed; transfer aborted');
+            continue;
+          }
           pendingStorPath = line.slice(5).trim();
-          dataDone = false; dataBuf = [];
+          dataDone = false;
+          dataBuf = [];
           socket.write('150 opening data connection\r\n');
-          storPending = () => { if (socket.writable) socket.write('226 Transfer complete\r\n'); };
+          storPending = () => {
+            if (socket.writable) socket.write('226 Transfer complete\r\n');
+          };
           if (dataDone) storPending();
-        } else if (cmd.startsWith('QUIT')) { reply('221 bye'); socket.end(); }
-        else reply('200 ok');
+        } else if (cmd.startsWith('QUIT')) {
+          reply('221 bye');
+          socket.end();
+        } else reply('200 ok');
       }
     });
   });
   return {
-    commands, stored, connections: () => connections,
+    commands,
+    stored,
+    connections: () => connections,
     listen: async () => {
-      await new Promise((r) => dataServer.listen(0, '127.0.0.1', r));
+      await new Promise(r => dataServer.listen(0, '127.0.0.1', r));
       dataPort = dataServer.address().port;
-      await new Promise((r) => ctrl.listen(0, '127.0.0.1', r));
+      await new Promise(r => ctrl.listen(0, '127.0.0.1', r));
     },
     port: () => ctrl.address().port,
     close: async () => {
-      try { dataSock?.destroy(); } catch { /* gone */ }
+      try {
+        dataSock?.destroy();
+      } catch {
+        /* gone */
+      }
       ctrl.closeAllConnections?.();
       dataServer.closeAllConnections?.();
-      await Promise.all([new Promise((r) => ctrl.close(r)), new Promise((r) => dataServer.close(r))]);
+      await Promise.all([new Promise(r => ctrl.close(r)), new Promise(r => dataServer.close(r))]);
     },
   };
 }
@@ -448,20 +499,24 @@ function pipeFtpDescriptor(mock) {
 function pipeRunWriter() {
   setBackupRunWriter(async event => {
     if (event.kind === 'start') {
-      await dbAdapter.run(
-        'insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)',
-        [event.runId, event.taskId ?? null, JSON.stringify(event.scope), event.trigger, 'running', event.startedAt, Date.now()],
-      );
+      await dbAdapter.run('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)', [
+        event.runId,
+        event.taskId ?? null,
+        JSON.stringify(event.scope),
+        event.trigger,
+        'running',
+        event.startedAt,
+        Date.now(),
+      ]);
     } else if (event.kind === 'complete' || event.kind === 'upload_failed') {
       const status = event.kind === 'complete' ? 'succeeded' : 'upload_failed';
-      await dbAdapter.run('update backup_runs set status = ?, error = ?, finished_at = ? where id = ?',
-        [status, event.error ?? null, Date.now(), event.runId]);
+      await dbAdapter.run('update backup_runs set status = ?, error = ?, finished_at = ? where id = ?', [status, event.error ?? null, Date.now(), event.runId]);
     }
   });
 }
 
 test('pipeline: task run with ftp_enabled=1 uploads archive + sidecar under the task prefix and sets ftp_uploaded=1 (local archive intact)', async () => {
-  await pipeFreshDb("success");
+  await pipeFreshDb('success');
   fs.mkdirSync(PIPE_FILES_DIR, { recursive: true });
   fs.writeFileSync(path.join(PIPE_FILES_DIR, 'f1'), 'project one blob\n');
   await pipeSeedWorkspace('ws1', [{ id: 'f1', project: 'p1', name: 'a.txt', ext: 'txt' }]);
@@ -496,7 +551,7 @@ test('pipeline: task run with ftp_enabled=1 uploads archive + sidecar under the 
 });
 
 test('pipeline: task row ftp_enabled=0 → no FTP connection attempted, run stays local-only', async () => {
-  await pipeFreshDb("disabled");
+  await pipeFreshDb('disabled');
   fs.mkdirSync(PIPE_FILES_DIR, { recursive: true });
   fs.writeFileSync(path.join(PIPE_FILES_DIR, 'f1'), 'blob\n');
   await pipeSeedWorkspace('ws1', [{ id: 'f1', project: 'p1', name: 'a.txt', ext: 'txt' }]);
@@ -520,7 +575,7 @@ test('pipeline: task row ftp_enabled=0 → no FTP connection attempted, run stay
 });
 
 test('pipeline: taskId-less run meta → closure returns null, no stor observed (R-2)', async () => {
-  await pipeFreshDb("manual");
+  await pipeFreshDb('manual');
   fs.mkdirSync(PIPE_FILES_DIR, { recursive: true });
   fs.writeFileSync(path.join(PIPE_FILES_DIR, 'f1'), 'blob\n');
   await pipeSeedWorkspace('ws1', [{ id: 'f1', project: 'p1', name: 'a.txt', ext: 'txt' }]);
@@ -546,7 +601,7 @@ test('pipeline: taskId-less run meta → closure returns null, no stor observed 
 });
 
 test('pipeline: stor fails → single terminal upload_failed naming ftp, local archive survives, ftp_uploaded stays 0', async () => {
-  await pipeFreshDb("storfail");
+  await pipeFreshDb('storfail');
   fs.mkdirSync(PIPE_FILES_DIR, { recursive: true });
   fs.writeFileSync(path.join(PIPE_FILES_DIR, 'f1'), 'blob\n');
   await pipeSeedWorkspace('ws1', [{ id: 'f1', project: 'p1', name: 'a.txt', ext: 'txt' }]);

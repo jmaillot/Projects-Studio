@@ -16,22 +16,21 @@ import { startServer, withDb, signup, client } from './helpers/server.mjs';
 const doc = data => ({ data });
 
 test('WEBHOOK_EVENTS is the frozen 8-event vocabulary', () => {
-  assert.deepEqual([...WEBHOOK_EVENTS], [
-    'task.created',
-    'task.completed',
-    'task.assigned',
-    'task.deleted',
-    'comment.added',
-    'due.reminder',
-    'project.completed',
-    'subtask.tree-changed',
-  ]);
+  assert.deepEqual(
+    [...WEBHOOK_EVENTS],
+    ['task.created', 'task.completed', 'task.assigned', 'task.deleted', 'comment.added', 'due.reminder', 'project.completed', 'subtask.tree-changed'],
+  );
   assert.equal(Object.isFrozen(WEBHOOK_EVENTS), true);
 });
 
 test('a task id present in next but absent from stored emits exactly one task.created', () => {
   const stored = doc({ tasks: [{ id: 't1', title: 'Old', project: 'p1' }] });
-  const next = doc({ tasks: [{ id: 't1', title: 'Old', project: 'p1' }, { id: 't2', title: 'New', project: 'p1' }] });
+  const next = doc({
+    tasks: [
+      { id: 't1', title: 'Old', project: 'p1' },
+      { id: 't2', title: 'New', project: 'p1' },
+    ],
+  });
   const events = diffWebhookEvents(stored, next);
   assert.equal(events.length, 1);
   assert.equal(events[0].event, 'task.created');
@@ -75,7 +74,10 @@ test('created AND assigned in one save emits two distinct events (adjacency edge
   const stored = doc({ tasks: [] });
   const next = doc({ tasks: [{ id: 't1', title: 'Fresh', project: 'p1', assignees: ['m1'] }] });
   const events = diffWebhookEvents(stored, next);
-  assert.deepEqual(events.map(e => e.event), ['task.created', 'task.assigned']);
+  assert.deepEqual(
+    events.map(e => e.event),
+    ['task.created', 'task.assigned'],
+  );
   assert.equal(events[1].data.assignees.length, 1);
 });
 
@@ -114,7 +116,19 @@ test('a project status flip to complete emits project.completed (name + id)', ()
 
 test('a subtask re-parented emits subtask.tree-changed (Phase 65 parent/child diff signals)', () => {
   const stored = doc({ tasks: [{ id: 't1', title: 'Tree', project: 'p1', subtasks: [{ id: 's1', parentId: null, title: 'a' }] }] });
-  const next = doc({ tasks: [{ id: 't1', title: 'Tree', project: 'p1', subtasks: [{ id: 's1', parentId: 's0', title: 'a' }, { id: 's0', parentId: null, title: 'root' }] }] });
+  const next = doc({
+    tasks: [
+      {
+        id: 't1',
+        title: 'Tree',
+        project: 'p1',
+        subtasks: [
+          { id: 's1', parentId: 's0', title: 'a' },
+          { id: 's0', parentId: null, title: 'root' },
+        ],
+      },
+    ],
+  });
   const events = diffWebhookEvents(stored, next);
   assert.equal(events.length, 1);
   assert.equal(events[0].event, 'subtask.tree-changed');
@@ -154,7 +168,10 @@ test('mention resolution: assignee with oid → mentions[].oid; without → name
     taskId: 't1',
     title: 'Team',
     assignees: ['m1', 'm2'],
-    mentions: [{ memberId: 'm1', name: 'Marie', oid: 'aad-oid-123' }, { memberId: 'm2', name: 'Leo', oid: null }],
+    mentions: [
+      { memberId: 'm1', name: 'Marie', oid: 'aad-oid-123' },
+      { memberId: 'm2', name: 'Leo', oid: null },
+    ],
     projectName: 'P',
     projectId: 'p1',
     authorName: 'Ada',
@@ -167,7 +184,12 @@ test('mention resolution: assignee with oid → mentions[].oid; without → name
 
 test('assignee shape variance does not crash the diff (scalar legacy stored, array canonical next)', () => {
   const stored = doc({ tasks: [{ id: 't1', assignee: 'm1' }] });
-  const next = doc({ tasks: [{ id: 't1', assignees: ['m1'] }, { id: 't2', assignees: [] }] });
+  const next = doc({
+    tasks: [
+      { id: 't1', assignees: ['m1'] },
+      { id: 't2', assignees: [] },
+    ],
+  });
   const events = diffWebhookEvents(stored, next);
   assert.equal(events.length, 1);
   assert.equal(events[0].taskId, 't2');
@@ -176,7 +198,10 @@ test('assignee shape variance does not crash the diff (scalar legacy stored, arr
 test('fail-absent: malformed docs return [] — never a throw', () => {
   assert.deepEqual(diffWebhookEvents(null, null), []);
   assert.deepEqual(diffWebhookEvents('garbage', 42), []);
-  assert.deepEqual(diffWebhookEvents(doc({ tasks: 'not-an-array' }), doc({ tasks: [{ id: 't9' }] })).map(e => e.taskId), ['t9']);
+  assert.deepEqual(
+    diffWebhookEvents(doc({ tasks: 'not-an-array' }), doc({ tasks: [{ id: 't9' }] })).map(e => e.taskId),
+    ['t9'],
+  );
 });
 
 test('zero-import discipline: no import or require statements in the module', () => {
@@ -211,7 +236,9 @@ after(async () => {
 function insertHook({ id = 'wh-e', events = '["task.created"]', status = 'active', project = 'p1' } = {}) {
   withDb(server.dbPath, db =>
     db
-      .prepare('insert into webhook_hooks (id, workspace_id, project_id, url, secret, format, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)')
+      .prepare(
+        'insert into webhook_hooks (id, workspace_id, project_id, url, secret, format, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)',
+      )
       .run(id, ws.id, project, 'https://hook.test/flows/xyz', 'whsec-e', 'teams-adaptive', events, status, 'u-we', Date.now()),
   );
 }
@@ -224,7 +251,10 @@ async function putWithTask(taskId) {
   assert.equal(read.status, 200, `doc read ${read.status}`);
   const next = read.data.doc;
   next.data.projects = [{ id: 'p1', name: 'P1' }];
-  next.data.tasks = [...(Array.isArray(next.data.tasks) ? next.data.tasks : []), { id: taskId, key: 'P1-9', title: `Diff task ${taskId}`, status: 'todo', project: 'p1', assignees: [] }];
+  next.data.tasks = [
+    ...(Array.isArray(next.data.tasks) ? next.data.tasks : []),
+    { id: taskId, key: 'P1-9', title: `Diff task ${taskId}`, status: 'todo', project: 'p1', assignees: [] },
+  ];
   return owner.put(`/api/workspaces/${ws.slug}`, { revision: read.data.revision, doc: next });
 }
 
@@ -283,7 +313,9 @@ test('a due task with a subscribed hook yields exactly ONE due.reminder delivery
   /* Subscribe a hook to due.reminder only. */
   withDb(server.dbPath, db =>
     db
-      .prepare('insert into webhook_hooks (id, workspace_id, project_id, url, secret, format, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)')
+      .prepare(
+        'insert into webhook_hooks (id, workspace_id, project_id, url, secret, format, events, status, created_by, created_at) values (?,?,?,?,?,?,?,?,?,?)',
+      )
       .run('wh-rem', ws.id, 'p1', 'https://hook.test/flows/rem', 'whsec-rem', 'teams-adaptive', '["due.reminder"]', 'active', 'u-we', Date.now()),
   );
   const triggerPass = () =>

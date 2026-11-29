@@ -28,9 +28,7 @@ test('every db.get/all/run/tx facade call is awaited or returned (D-05)', () => 
   /* Comments are stripped first — they routinely mention db.tx() — then each
      call's collapsed prefix must end in `await` or `return`. `//` is only
      treated as a comment when not preceded by `:` (http:// URLs stay intact). */
-  const code = src
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/(^|[^:])\/\/[^\n]*/g, '$1 ');
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1 ');
   const offenders = [];
   const re = /db\.(get|all|run|tx)\(/g;
   let m;

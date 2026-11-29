@@ -37,7 +37,10 @@ export function referencesHidden(term, hiddenTerms) {
     if (nameTokens.length === 0) {
       // Tokenless name: substring fallback so symbol-only hidden names keep
       // the same protection they had under the pre-tokenized matcher.
-      const norm = String(name ?? '').normalize('NFC').toLowerCase().trim();
+      const norm = String(name ?? '')
+        .normalize('NFC')
+        .toLowerCase()
+        .trim();
       if (norm && term.normalize('NFC').toLowerCase().includes(norm)) return true;
       continue;
     }

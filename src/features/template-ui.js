@@ -66,7 +66,7 @@ export function renderTemplateSettings() {
   const list = all.filter(x => x.kind === tab);
   const del = S.ui.tplDelId;
   const preview = x => {
-    const n = x.kind === 'project' ? (x.body?.tasks?.length || 0) : (x.body?.subtasks?.length || 0);
+    const n = x.kind === 'project' ? x.body?.tasks?.length || 0 : x.body?.subtasks?.length || 0;
     return x.kind === 'project' ? t('templates.previewTasks', { n: n }) : t('templates.previewSubtasks', { n: n });
   };
   const rows = list
@@ -80,8 +80,13 @@ export function renderTemplateSettings() {
     })
     .join('');
   return `<div class="sblock" style="margin-top:0"><div class="row" style="margin-bottom:12px"><div class="seg" style="flex:1">${['task', 'project']
-    .map(k => `<button class="${tab === k ? 'on' : ''}" style="flex:1;justify-content:center" data-a="tplTab" data-v="${k}" aria-pressed="${tab === k}">${t(k === 'project' ? 'templates.kindProject' : 'templates.kindTask')}</button>`)
-    .join('')}</div><button class="btn btn-primary" data-a="tplNew">${ic('plus', 14)}${t('templates.new')}</button><label class="btn btn-secondary" style="cursor:pointer" data-tip="${mdt('importTip')}" aria-label="${mdt('importBtn')}"><input type="file" hidden accept=".md,.markdown,.txt" data-in="tplImportFile">${ic('upload', 14)}${mdt('importBtn')}</label><button class="btn btn-secondary" data-a="tplImportExample" data-v="task">${ic('download', 14)}${mdt('importTaskLabel')}</button><button class="btn btn-secondary" data-a="tplImportExample" data-v="project">${ic('download', 14)}${mdt('importProjectLabel')}</button></div>${
+    .map(
+      k =>
+        `<button class="${tab === k ? 'on' : ''}" style="flex:1;justify-content:center" data-a="tplTab" data-v="${k}" aria-pressed="${tab === k}">${t(k === 'project' ? 'templates.kindProject' : 'templates.kindTask')}</button>`,
+    )
+    .join(
+      '',
+    )}</div><button class="btn btn-primary" data-a="tplNew">${ic('plus', 14)}${t('templates.new')}</button><label class="btn btn-secondary" style="cursor:pointer" data-tip="${mdt('importTip')}" aria-label="${mdt('importBtn')}"><input type="file" hidden accept=".md,.markdown,.txt" data-in="tplImportFile">${ic('upload', 14)}${mdt('importBtn')}</label><button class="btn btn-secondary" data-a="tplImportExample" data-v="task">${ic('download', 14)}${mdt('importTaskLabel')}</button><button class="btn btn-secondary" data-a="tplImportExample" data-v="project">${ic('download', 14)}${mdt('importProjectLabel')}</button></div>${
     /* [67-07] the built-in starter catalogue's visibility switch: workspace-level
        pref (S.prefs.hideStarters, the permCreate stored-flag convention) read by
        the project-create modal; "Projet vierge" (blank) always shows. The
@@ -103,7 +108,10 @@ export function projectFavBlock() {
   const favs = (D().templates || []).filter(x => x.kind === 'project' && x.fav === true).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   if (!favs.length) return `<p class="hint" style="margin:0 0 8px">${t('templates.favEmptyHint')}</p>`;
   return `<div class="tmpls" role="radiogroup" style="margin-bottom:8px">${favs
-    .map(x => `<button type="button" class="opt" data-a="tplPick" data-id="${esc(x.id)}" style="padding:10px">${ic(x.icon || 'layers', 16)}<b style="font-size:12.5px">${esc(x.name)}</b><span>${t('templates.previewTasks', { n: x.body?.tasks?.length || 0 })}</span><span style="color:var(--amber)">${ic('star', 12)}</span></button>`)
+    .map(
+      x =>
+        `<button type="button" class="opt" data-a="tplPick" data-id="${esc(x.id)}" style="padding:10px">${ic(x.icon || 'layers', 16)}<b style="font-size:12.5px">${esc(x.name)}</b><span>${t('templates.previewTasks', { n: x.body?.tasks?.length || 0 })}</span><span style="color:var(--amber)">${ic('star', 12)}</span></button>`,
+    )
     .join('')}</div>`;
 }
 
@@ -116,15 +124,15 @@ export function templatePickModal(m, H) {
   const all = [...(D().templates || [])].filter(x => x.kind === kind).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   const ordered = [...all.filter(x => x.fav === true), ...all.filter(x => x.fav !== true)];
   const row = x => {
-    const n = kind === 'project' ? (x.body?.tasks?.length || 0) : (x.body?.subtasks?.length || 0);
+    const n = kind === 'project' ? x.body?.tasks?.length || 0 : x.body?.subtasks?.length || 0;
     return `<button class="mi" data-a="tplPick" data-id="${esc(x.id)}">${ic(x.icon || 'layers', 15)}${esc(x.name)}${x.fav === true ? `<span style="color:var(--amber)" data-tip="${t('templates.favOn')}">${ic('star', 12)}</span>` : ''}<span class="r">${kind === 'project' ? t('templates.previewTasks', { n: n }) : t('templates.previewSubtasks', { n: n })}</span></button>`;
   };
   return `${H(t('modal.fromTemplate'))}
   <div class="modal-b" style="gap:2px">${
     all.length
-      ? (all.some(x => x.fav === true)
-          ? `<div class="mh" style="padding:4px 10px">${t('templates.favSection')}</div>${ordered.map(row).join('')}`
-          : ordered.map(row).join(''))
+      ? all.some(x => x.fav === true)
+        ? `<div class="mh" style="padding:4px 10px">${t('templates.favSection')}</div>${ordered.map(row).join('')}`
+        : ordered.map(row).join('')
       : `<div class="mi faint" style="cursor:default">${t('templates.pickerEmpty')}</div>`
   }</div>
   <div class="modal-f"><span class="sp"></span><button class="btn btn-secondary" data-a="closeModal">${t('common.cancel')}</button></div>`;
@@ -160,11 +168,14 @@ function treeHtml(d, ti) {
         const eligible = picking && pick.sid !== s.id && !descendants.has(s.id);
         const btn = (act, icon, label, extra = '') =>
           `<button class="ibtn ibtn-xs" data-a="${act}" ${tiAttr} data-sid="${esc(s.id)}" data-tip="${label}" aria-label="${label}" ${extra}>${ic(icon, 13)}</button>`;
-        return `<div class="row subt" style="padding-left:${depth * 16}px"><span class="row" style="gap:6px;min-width:0;flex:1">${ic(isRoot ? 'circle' : 'corner-down-right', 12)}<input class="inline-in" style="min-width:0;flex:1" data-in="tplTitle" ${tiAttr} data-sid="${esc(s.id)}" value="${esc(s.title)}" placeholder="${t('a11y.subtaskEnter')}" aria-label="${t('a11y.addSubtask')}"><input type="number" class="input" style="width:64px;flex-shrink:0" data-in="tplOffset" ${tiAttr} data-sid="${esc(s.id)}" value="${s.dueOffsetDays ?? ''}" placeholder="${t('templates.offsetPlaceholder')}" aria-label="${t('templates.offsetLabel')}"></span><span class="row" style="gap:2px">${
-          eligible
-            ? `<button class="ibtn ibtn-xs" data-a="tplReparentHere" ${tiAttr} data-v="${esc(s.id)}" data-tip="${t('templates.reparentHere')}" aria-label="${t('templates.reparentHere')}">${ic('check', 13)}</button>`
-            : btn('tplReparent', 'corner-down-right', t('templates.reparentTitle'), `${isRoot ? '' : 'style="opacity:.55"'}`)
-        }${isRoot ? '' : btn('tplPromote', 'arrow-up', t('act.moveSubUp'))}${hasPrev ? btn('tplDemote', 'arrow-down', t('act.moveSubDown')) : ''}${btn('tplAddChild', 'plus', t('a11y.addSubtask'))}${btn('tplRmSub', 'x', t('act.remove'))}</span></div>` + row(s.id, depth + 1);
+        return (
+          `<div class="row subt" style="padding-left:${depth * 16}px"><span class="row" style="gap:6px;min-width:0;flex:1">${ic(isRoot ? 'circle' : 'corner-down-right', 12)}<input class="inline-in" style="min-width:0;flex:1" data-in="tplTitle" ${tiAttr} data-sid="${esc(s.id)}" value="${esc(s.title)}" placeholder="${t('a11y.subtaskEnter')}" aria-label="${t('a11y.addSubtask')}"><input type="number" class="input" style="width:64px;flex-shrink:0" data-in="tplOffset" ${tiAttr} data-sid="${esc(s.id)}" value="${s.dueOffsetDays ?? ''}" placeholder="${t('templates.offsetPlaceholder')}" aria-label="${t('templates.offsetLabel')}"></span><span class="row" style="gap:2px">${
+            eligible
+              ? `<button class="ibtn ibtn-xs" data-a="tplReparentHere" ${tiAttr} data-v="${esc(s.id)}" data-tip="${t('templates.reparentHere')}" aria-label="${t('templates.reparentHere')}">${ic('check', 13)}</button>`
+              : btn('tplReparent', 'corner-down-right', t('templates.reparentTitle'), `${isRoot ? '' : 'style="opacity:.55"'}`)
+          }${isRoot ? '' : btn('tplPromote', 'arrow-up', t('act.moveSubUp'))}${hasPrev ? btn('tplDemote', 'arrow-down', t('act.moveSubDown')) : ''}${btn('tplAddChild', 'plus', t('a11y.addSubtask'))}${btn('tplRmSub', 'x', t('act.remove'))}</span></div>` +
+          row(s.id, depth + 1)
+        );
       })
       .join('');
   return row(null, 0);
@@ -181,17 +192,26 @@ function offsetCell(d, ti, f) {
 
 export function templateEditModal(m, H) {
   const d = S.ui.tplEditor;
-  if (!d) return `${H(t('templates.editorNew'))}${`<div class="modal-b"></div>`}<div class="modal-f"><span class="sp"></span><button class="btn btn-secondary" data-a="closeModal">${t('common.cancel')}</button></div>`;
+  if (!d)
+    return `${H(t('templates.editorNew'))}${`<div class="modal-b"></div>`}<div class="modal-f"><span class="sp"></span><button class="btn btn-secondary" data-a="closeModal">${t('common.cancel')}</button></div>`;
   const isNew = !d.id;
   const kindBar = isNew
     ? `<div class="field"><span class="label">${t('templates.kindLabel')}</span><div class="seg">${['task', 'project']
-        .map(k => `<button class="${d.kind === k ? 'on' : ''}" data-a="tplKind" data-v="${k}">${t(k === 'project' ? 'templates.kindProject' : 'templates.kindTask')}</button>`)
+        .map(
+          k =>
+            `<button class="${d.kind === k ? 'on' : ''}" data-a="tplKind" data-v="${k}">${t(k === 'project' ? 'templates.kindProject' : 'templates.kindTask')}</button>`,
+        )
         .join('')}</div></div>`
     : '';
   const iconBar = `<div class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap">
     <div class="field"><span class="label">${t('modal.icon')}</span><div class="iconpick" role="radiogroup" aria-label="${t('modal.icon')}">${PICONS.map(i => `<button type="button" role="radio" aria-checked="${d.icon === i}" class="${d.icon === i ? 'on' : ''}" data-a="tplIcon" data-v="${i}" aria-label="${i}">${ic(i, 15)}</button>`).join('')}</div></div>
-    <div class="field"><span class="label">${t('modal.color')}</span><div class="swatches" role="radiogroup" aria-label="${t('modal.color')}" style="max-width:180px">${Object.entries(PCOLORS)
-      .map(([k, v]) => `<button type="button" role="radio" aria-checked="${d.color === k}" class="sw ${d.color === k ? 'on' : ''}" style="--c:${v};width:22px;height:22px" data-a="tplColor" data-v="${k}" aria-label="${k}">${d.color === k ? ic('check', 12) : ''}</button>`)
+    <div class="field"><span class="label">${t('modal.color')}</span><div class="swatches" role="radiogroup" aria-label="${t('modal.color')}" style="max-width:180px">${Object.entries(
+      PCOLORS,
+    )
+      .map(
+        ([k, v]) =>
+          `<button type="button" role="radio" aria-checked="${d.color === k}" class="sw ${d.color === k ? 'on' : ''}" style="--c:${v};width:22px;height:22px" data-a="tplColor" data-v="${k}" aria-label="${k}">${d.color === k ? ic('check', 12) : ''}</button>`,
+      )
       .join('')}</div></div></div>`;
   const treeHeader =
     d.kind === 'task'
@@ -202,12 +222,19 @@ export function templateEditModal(m, H) {
       ? `<div class="field"><label class="label" for="tpl-name">${t('modal.projectName')}</label><input class="input" id="tpl-name" data-in="tplF" data-f="name" value="${esc(d.name || '')}"></div>
     <div class="field"><label class="label" for="tpl-desc">${t('modal.description')}</label><textarea class="textarea" id="tpl-desc" data-in="tplF" data-f="description" rows="2">${esc(d.body.description || '')}</textarea></div>
     <div class="row" style="gap:12px;flex-wrap:wrap">
-      <div class="field" style="max-width:180px"><span class="label">${t('page.field.status')}</span><select class="select" data-in="tplF" data-f="status">${['planning', 'active', 'complete']
-          .map(s => `<option value="${s}" ${d.body.status === s ? 'selected' : ''}>${t('project.status.' + s)}</option>`)
-          .join('')}</select></div>
+      <div class="field" style="max-width:180px"><span class="label">${t('page.field.status')}</span><select class="select" data-in="tplF" data-f="status">${[
+        'planning',
+        'active',
+        'complete',
+      ]
+        .map(s => `<option value="${s}" ${d.body.status === s ? 'selected' : ''}>${t('project.status.' + s)}</option>`)
+        .join('')}</select></div>
       <div class="field"><span class="label">${t('modal.teamsSection')}</span><div class="row" style="gap:6px;flex-wrap:wrap">${teamsList()
-          .map(tm => `<button type="button" class="opt ${d.body.teams.includes(tm.id) ? 'on' : ''}" data-a="tplTeam" data-v="${tm.id}" style="padding:6px">${ic('users', 13)}<b style="font-size:12px">${esc(tm.name)}</b></button>`)
-          .join('')}</div></div>
+        .map(
+          tm =>
+            `<button type="button" class="opt ${d.body.teams.includes(tm.id) ? 'on' : ''}" data-a="tplTeam" data-v="${tm.id}" style="padding:6px">${ic('users', 13)}<b style="font-size:12px">${esc(tm.name)}</b></button>`,
+        )
+        .join('')}</div></div>
     </div>
     ${treeHeader}
     ${(d.body.tasks || [])
@@ -267,7 +294,7 @@ A.tplNew = () => {
    asserted by test/build-locales.test.mjs. */
 import MD_LABELS from './template-md-labels.json' with { type: 'json' };
 import { getLocale } from '../core/i18n.js';
-const mdt = key => (getLocale() === 'fr' ? t('templates.' + key) : MD_LABELS[key] ?? key);
+const mdt = key => (getLocale() === 'fr' ? t('templates.' + key) : (MD_LABELS[key] ?? key));
 /* The file input's change handler (IN dispatch, the uploadLogo pattern):
    read the .md/.markdown/.txt file, parse to a draft (core/template-md —
    pure), then open the ORDINARY editor on it. Nothing saves until the
@@ -392,7 +419,7 @@ A.tplPromote = el => {
   const s = nodeAt(d, el.dataset.ti, el.dataset.sid);
   if (!d || !s || s.parentId == null) return;
   const parent = list.find(x => x.id === s.parentId);
-  if (restructureDraft(list, s, parent ? parent.parentId ?? null : null)) render();
+  if (restructureDraft(list, s, parent ? (parent.parentId ?? null) : null)) render();
 };
 A.tplDemote = el => {
   const d = S.ui.tplEditor;
@@ -579,7 +606,12 @@ A.tplFav = async el => {
   const tm = (D().templates || []).find(x => x.id === el.dataset.id);
   if (!tm) return;
   const snap = snapshot();
-  if (!mutate(() => { tm.fav = tm.fav !== true; })) return;
+  if (
+    !mutate(() => {
+      tm.fav = tm.fav !== true;
+    })
+  )
+    return;
   const res = await pushNow();
   if (!res.ok) {
     restore(snap);

@@ -101,15 +101,14 @@ export function modalHtml(m) {
             const tm = teamsList().find(x => x.id === id);
             return `<span class="chip">${ic('users', 12)}<b>${esc(tm?.name || id)}</b><button type="button" class="ibtn" data-a="mteamToggle" data-v="${id}" aria-label="${t('act.remove')}">${ic('x', 12)}</button></span>`;
           })
-          .join('')}<button type="button" class="btn btn-ghost btn-sm" data-a="teamPickOpen" data-surface="member">${ic('users', 14)}${t('act.editTeams')}</button></div><span class="hint">${t('modal.memberTeamsHint')}</span></fieldset></form><div class="modal-f"><span class="sp"></span><button class="btn btn-secondary" data-a="closeModal">${t('common.cancel')}</button><button class="btn btn-primary" data-a="submitMemberTeams">${t('act.saveChanges')}</button></div>`,
+          .join(
+            '',
+          )}<button type="button" class="btn btn-ghost btn-sm" data-a="teamPickOpen" data-surface="member">${ic('users', 14)}${t('act.editTeams')}</button></div><span class="hint">${t('modal.memberTeamsHint')}</span></fieldset></form><div class="modal-f"><span class="sp"></span><button class="btn btn-secondary" data-a="closeModal">${t('common.cancel')}</button><button class="btn btn-primary" data-a="submitMemberTeams">${t('act.saveChanges')}</button></div>`,
       );
     }
     case 'filePreview':
       /* Chunk-backed (66-03 gate remedy) — S.ui.fpMod is the pre-loaded module. */
-      return wrap(
-        m.file?.type === 'pdf' ? 'xl' : 'lg',
-        S.ui.fpMod ? S.ui.fpMod.filePreviewModal(m, H) : `${H(esc(m.file?.name || ''), '')}${lazyStub()}`,
-      );
+      return wrap(m.file?.type === 'pdf' ? 'xl' : 'lg', S.ui.fpMod ? S.ui.fpMod.filePreviewModal(m, H) : `${H(esc(m.file?.name || ''), '')}${lazyStub()}`);
     /* [66-03 D-11/D-12] The template surfaces — chunk-backed like the two
        above. S.ui.tplUi holds src/features/template-ui.js; the opener
        (A.openTemplatePicker / A.saveAsTemplate, actions/templates.js) loads
@@ -117,12 +116,7 @@ export function modalHtml(m) {
     case 'templatePick':
       return wrap('sm', S.ui.tplUi ? S.ui.tplUi.templatePickModal(m, H) : `${H(t('modal.fromTemplate'))}${lazyStub()}`);
     case 'templateEdit':
-      return wrap(
-        'lg',
-        S.ui.tplUi
-          ? S.ui.tplUi.templateEditModal(m, H)
-          : `${H(esc(S.ui.tplEditor?.name || t('templates.editorNew')))}${lazyStub()}`,
-      );
+      return wrap('lg', S.ui.tplUi ? S.ui.tplUi.templateEditModal(m, H) : `${H(esc(S.ui.tplEditor?.name || t('templates.editorNew')))}${lazyStub()}`);
     case 'saveView':
       return wrap(
         'sm',
@@ -229,13 +223,18 @@ export function projectCreateModal(m, H) {
      blank ("Projet vierge") always shows. Hoisted so the entry chunk stays
      lean — the filter reads one boolean, not an optional chain per row. */
   const hideStarters = S.prefs?.hideStarters === true;
-  const favBlock = S.ui.tplUi?.projectFavBlock
-    ? S.ui.tplUi.projectFavBlock()
-    : `<p class="hint" style="margin:0 0 8px">${t('templates.favEmptyHint')}</p>`;
+  const favBlock = S.ui.tplUi?.projectFavBlock ? S.ui.tplUi.projectFavBlock() : `<p class="hint" style="margin:0 0 8px">${t('templates.favEmptyHint')}</p>`;
   return `${H(t('act.newProject'), t('modal.projectHint'))}
   <form class="modal-b" data-submit="submitProject">
     ${settingsGeneralFields(m)}
-    <div class="field"><span class="label">${t('modal.template')}</span><div class="row" style="margin-bottom:8px"><button type="button" class="btn btn-secondary btn-sm" data-a="openTemplatePicker" data-kind="project">${ic('layers', 14)}${t('modal.fromTemplate')}</button><span class="hint">${t('modal.fromTemplateHint')}</span></div>${favBlock}<div class="tmpls" role="radiogroup">${TEMPLATES.filter(tp => !(hideStarters && tp.id !== 'blank')).map(tp =>`<button type="button" role="radio" aria-checked="${S.ui.pform.tmpl === tp.id}" class="opt ${S.ui.pform.tmpl === tp.id ? 'on' : ''}" data-a="pformSet" data-f="tmpl" data-v="${tp.id}" style="padding:10px">${ic(tp.icon, 16)}<b style="font-size:12.5px">${t(`project.template.${tp.id}.name`)}</b><span>${tp.tasks ? t('common.starterTasks', { n: tp.tasks }) : t(`project.template.${tp.id}.desc`)}</span></button>`).join('')}</div></div>
+    <div class="field"><span class="label">${t('modal.template')}</span><div class="row" style="margin-bottom:8px"><button type="button" class="btn btn-secondary btn-sm" data-a="openTemplatePicker" data-kind="project">${ic('layers', 14)}${t('modal.fromTemplate')}</button><span class="hint">${t('modal.fromTemplateHint')}</span></div>${favBlock}<div class="tmpls" role="radiogroup">${TEMPLATES.filter(
+      tp => !(hideStarters && tp.id !== 'blank'),
+    )
+      .map(
+        tp =>
+          `<button type="button" role="radio" aria-checked="${S.ui.pform.tmpl === tp.id}" class="opt ${S.ui.pform.tmpl === tp.id ? 'on' : ''}" data-a="pformSet" data-f="tmpl" data-v="${tp.id}" style="padding:10px">${ic(tp.icon, 16)}<b style="font-size:12.5px">${t(`project.template.${tp.id}.name`)}</b><span>${tp.tasks ? t('common.starterTasks', { n: tp.tasks }) : t(`project.template.${tp.id}.desc`)}</span></button>`,
+      )
+      .join('')}</div></div>
   </form>
   <div class="modal-f"><span class="sp"></span><button class="btn btn-secondary" data-a="closeModal">${t('common.cancel')}</button><button class="btn btn-primary" data-a="submitProject">${t('palette.createProject')}</button></div>`;
 }
@@ -309,12 +308,12 @@ export function accessBody(m) {
       canManage
         ? `<div style="border-top:1px solid var(--divider);padding-top:12px;margin-top:12px"><div class="eyebrow" style="margin-bottom:8px">${t('modal.teamsSection')}</div>
       <div class="tmpls" role="group" aria-label="${t('modal.teamsSection')}">${teamsList()
-          .filter(tm => !linkedTeams.includes(tm.id))
-          .map(
-            tm =>
-              `<button type="button" class="opt" data-a="shareTeamInvite" data-id="${p.id}" data-tid="${tm.id}" style="padding:8px" aria-label="${esc(t('a11y.inviteTeam', { name: tm.name }))}">${ic('users', 14)}<b style="font-size:12.5px">${esc(tm.name)}</b>${ic('plus', 13)}</button>`,
-          )
-          .join('')}</div>
+        .filter(tm => !linkedTeams.includes(tm.id))
+        .map(
+          tm =>
+            `<button type="button" class="opt" data-a="shareTeamInvite" data-id="${p.id}" data-tid="${tm.id}" style="padding:8px" aria-label="${esc(t('a11y.inviteTeam', { name: tm.name }))}">${ic('users', 14)}<b style="font-size:12.5px">${esc(tm.name)}</b>${ic('plus', 13)}</button>`,
+        )
+        .join('')}</div>
       ${
         linkedTeams.length
           ? `<div class="col" style="gap:2px;margin-top:8px">${linkedTeams
@@ -441,7 +440,13 @@ export function exportModal(m, H) {
      writer is dependency-free CSV; the xlsx and MSPDI writers are
      server-only). Every rendered id is a server EXPORT_FORMATS key, so a
      rendered option is always a servable format. */
-  const FORMATS = api.enabled ? [['xlsx', 'table-2'], ['mspdi', 'file-code'], ['csv', 'table-2']] : [['csv', 'table-2']];
+  const FORMATS = api.enabled
+    ? [
+        ['xlsx', 'table-2'],
+        ['mspdi', 'file-code'],
+        ['csv', 'table-2'],
+      ]
+    : [['csv', 'table-2']];
   const fmt = S.ui.expFormat || FORMATS[0][0];
   /* [2026-11-10 owner redesign] the format picker is compact boxes — icon on
      top, the format code, and a hint line below (owner: "just put a hint
@@ -493,12 +498,20 @@ export function inviteModal(m, H) {
   <form class="modal-b" data-submit="submitInvite" data-surface="invite">
     <div class="field"><label class="label" for="inv-emails">${t('modal.emailAddresses')}</label><textarea class="textarea ${err ? 'is-error' : ''}" id="inv-emails" data-in="inviteDraft" placeholder="name@company.com, another@company.com" rows="3" autofocus>${esc(S.ui.inviteDraft || '')}</textarea>${err ? `<span class="err">${ic('circle-alert', 12)}${err}</span>` : `<span class="hint">${t('modal.emailHint')}</span>`}</div>
     <div class="row" style="gap:12px"><div class="field grow"><label class="label" for="inv-role">${t('modal.role')}</label><select class="select" id="inv-role" data-in="invRole">${INVITE_ROLE_OPTIONS.map(r => `<option ${role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div></div>
-    ${guest ? projectPicker : `<div class="field"><span class="label">${t('nav.route.team')}</span><div class="row" style="flex-wrap:wrap;gap:6px" role="group" aria-label="${t('nav.route.team')}">${(S.ui.inviteTeams || [])
-      .map(id => {
-        const tm = teamsList().find(x => x.id === id);
-        return `<span class="chip">${ic('users', 12)}<b>${esc(tm?.name || id)}</b><button type="button" class="ibtn" data-a="mteamToggle" data-v="${id}" aria-label="${t('act.remove')}">${ic('x', 12)}</button></span>`;
-      })
-      .join('')}<button type="button" class="btn btn-ghost btn-sm" data-a="teamPickOpen" data-surface="invite">${ic('users', 14)}${t('act.editTeams')}</button></div><span class="hint">${t('modal.inviteTeamsHint')}</span></div>`}
+    ${
+      guest
+        ? projectPicker
+        : `<div class="field"><span class="label">${t('nav.route.team')}</span><div class="row" style="flex-wrap:wrap;gap:6px" role="group" aria-label="${t('nav.route.team')}">${(
+            S.ui.inviteTeams || []
+          )
+            .map(id => {
+              const tm = teamsList().find(x => x.id === id);
+              return `<span class="chip">${ic('users', 12)}<b>${esc(tm?.name || id)}</b><button type="button" class="ibtn" data-a="mteamToggle" data-v="${id}" aria-label="${t('act.remove')}">${ic('x', 12)}</button></span>`;
+            })
+            .join(
+              '',
+            )}<button type="button" class="btn btn-ghost btn-sm" data-a="teamPickOpen" data-surface="invite">${ic('users', 14)}${t('act.editTeams')}</button></div><span class="hint">${t('modal.inviteTeamsHint')}</span></div>`
+    }
     ${
       links.length
         ? `<div class="field"><span class="label">${t('modal.inviteLinks')}</span>${links

@@ -185,14 +185,15 @@ function superRosterView() {
     <td><span class="faint trunc" style="display:inline-block;max-width:200px;vertical-align:bottom" title="${esc(u.promotedByName || '')}">${esc(u.promotedByName || '—')}</span></td>
     <td class="faint" style="white-space:nowrap">${u.promotedAt ? esc(ago(u.promotedAt)) : '—'}</td>
     <td><span class="faint" style="white-space:nowrap">${u.last_login_at ? ago(u.last_login_at) : '—'}</span></td>
-    <td><span class="row" style="gap:8px;justify-content:flex-end">${S.ui.operatorRevoke === u.id
+    <td><span class="row" style="gap:8px;justify-content:flex-end">${
+      S.ui.operatorRevoke === u.id
         ? `<span class="row" style="gap:8px"><span class="hint">${t('settings.operator.confirmBody')}</span><button class="btn btn-danger btn-sm" data-a="operatorRevokeConfirm" data-id="${esc(u.id)}">${t('settings.operator.confirm')}</button><button class="btn btn-secondary btn-sm" data-a="operatorRevokeCancel">${t('common.cancel')}</button></span>`
         : S.ui.operatorDemote === u.id
           ? `<span class="row" style="gap:8px"><span class="hint">${t('settings.operator.demoteConfirmBody')}</span><button class="btn btn-danger btn-sm" data-a="operatorDemote" data-id="${esc(u.id)}">${t('page.governance.rolesRevoke')}</button><button class="btn btn-secondary btn-sm" data-a="operatorDemoteCancel">${t('common.cancel')}</button></span>`
           : u.is_instance_admin
             ? `<span class="row" style="gap:8px"><span class="hint">${t('settings.operator.demoteNote')}</span><button class="btn btn-danger btn-sm" data-a="operatorDemoteAsk" data-id="${esc(u.id)}">${t('page.governance.rolesRevoke')}</button></span>`
             : `<span class="row" style="gap:8px"><button class="btn btn-secondary btn-sm" data-a="operatorPromote" data-id="${esc(u.id)}">${t('settings.operator.promote')}</button><button class="btn btn-secondary btn-sm" data-a="operatorRevokeAsk" data-id="${esc(u.id)}">${t('settings.operator.revokeShort')}</button></span>`
-      }</span></td>
+    }</span></td>
   </tr>`;
   /* The add path — the SAME button idiom and position as roleTabView's grant
      button (owner 2026-11-29). data-v pins the admin mode on the shared
@@ -202,12 +203,21 @@ function superRosterView() {
      same way the operator tabs read "+ Backup Operator" / "+ Restore
      Operator". */
   const grantBtn = `<button class="btn btn-primary btn-sm" data-a="govRoleGrantAsk" data-v="super_admin">${ic('plus', 13)}${t('page.governance.superRoleName')}</button>`;
-  const roster = `<div class="panel" style="overflow-x:auto">${admins.length
-    ? `<table class="perm-t gov-t" style="min-width:900px"><thead><tr><th style="padding-left:14px">${t('page.governance.rolesColUser')}</th><th style="white-space:nowrap">${t('page.governance.rolesColGrantedBy')}</th><th style="white-space:nowrap">${t('page.governance.rolesColGranted')}</th><th style="white-space:nowrap">${t('page.governance.superColWhen')}</th><th></th></tr></thead><tbody>${admins.map(rosterRow).join('')}</tbody></table>`
-    : /* D-90-6: the defensive roster-empty guard — the instance owner is always
+  const roster = `<div class="panel" style="overflow-x:auto">${
+    admins.length
+      ? `<table class="perm-t gov-t" style="min-width:900px"><thead><tr><th style="padding-left:14px">${t('page.governance.rolesColUser')}</th><th style="white-space:nowrap">${t('page.governance.rolesColGrantedBy')}</th><th style="white-space:nowrap">${t('page.governance.rolesColGranted')}</th><th style="white-space:nowrap">${t('page.governance.superColWhen')}</th><th></th></tr></thead><tbody>${admins.map(rosterRow).join('')}</tbody></table>`
+      : /* D-90-6: the defensive roster-empty guard — the instance owner is always
          a Super Admin, so this shape is never expected; the grant CTA sits
          front and center (the D-34 idiom the operator tabs use). */
-      empty('users', t('page.governance.superRosterEmptyTitle'), t('page.governance.superRosterEmptyBody'), `<div class="row" style="justify-content:center;margin-top:10px">${grantBtn}</div>`, 'sm', 1)}</div>`;
+        empty(
+          'users',
+          t('page.governance.superRosterEmptyTitle'),
+          t('page.governance.superRosterEmptyBody'),
+          `<div class="row" style="justify-content:center;margin-top:10px">${grantBtn}</div>`,
+          'sm',
+          1,
+        )
+  }</div>`;
   return `<div>${admins.length ? `<div class="row" style="margin-bottom:10px;justify-content:flex-end">${grantBtn}</div>` : ''}${roster}</div>`;
 }
 
@@ -287,7 +297,14 @@ export function roleTabView(role) {
   const body = byUser.size
     ? `<table class="perm-t gov-t" style="min-width:900px"><thead><tr><th style="padding-left:14px">${t('page.governance.rolesColUser')}</th><th style="white-space:nowrap">${t('page.governance.rolesColGrantedBy')}</th><th style="white-space:nowrap">${t('page.governance.rolesColGranted')}</th><th style="white-space:nowrap">${t('page.governance.superColWhen')}</th><th></th></tr></thead><tbody>${[...byUser.values()].map(row).join('')}</tbody></table>`
     : /* D-34: the standard governance empty box — the Grant button front and center. */
-      empty('users', t('page.governance.rolesEmptyTitle'), t('page.governance.rolesEmptyBody'), `<div class="row" style="justify-content:center;margin-top:10px">${grantBtn}</div>`, 'sm', 3);
+      empty(
+        'users',
+        t('page.governance.rolesEmptyTitle'),
+        t('page.governance.rolesEmptyBody'),
+        `<div class="row" style="justify-content:center;margin-top:10px">${grantBtn}</div>`,
+        'sm',
+        3,
+      );
   return `<div>${byUser.size ? `<div class="row" style="margin-bottom:10px;justify-content:flex-end">${grantBtn}</div>` : ''}<div class="panel" style="overflow-x:auto">${body}</div></div>`;
 }
 
@@ -306,7 +323,8 @@ function recentHtml() {
   if (!Array.isArray(recent) || !recent.length) return '';
   return `<div style="margin-top:12px"><div class="label" style="margin-bottom:6px">${t('page.governance.rolesRecentTitle')}</div><div class="panel" style="overflow-x:auto"><table class="perm-t gov-t"><thead><tr><th style="padding-left:14px">${t('page.governance.rolesRecentAction')}</th><th>${t('page.governance.rolesRecentTarget')}</th><th>${t('page.governance.rolesRecentBy')}</th><th>${t('page.governance.rolesRecentWhen')}</th></tr></thead><tbody>${recent
     .map(
-      a => `<tr><td><span class="badge">${esc(roleVerb(a.action))}</span></td><td><span class="trunc">${esc(a.targetName || '—')}</span></td><td><span class="faint trunc">${esc(a.actorName || '—')}</span></td><td><span class="faint">${esc(ago(a.createdAt))}</span></td></tr>`,
+      a =>
+        `<tr><td><span class="badge">${esc(roleVerb(a.action))}</span></td><td><span class="trunc">${esc(a.targetName || '—')}</span></td><td><span class="faint trunc">${esc(a.actorName || '—')}</span></td><td><span class="faint">${esc(ago(a.createdAt))}</span></td></tr>`,
     )
     .join('')}</tbody></table></div></div>`;
 }
@@ -380,9 +398,7 @@ export function govRoleBody() {
   /* Owner 2026-11-29: the confirm names the role in both modes — "Grant
      Backup Operator" / "Grant Super Admin" — so the three tabs read alike. */
   const confirmLabel = t('page.governance.rolesGrantConfirm', {
-    role: isAdmin
-      ? t('page.governance.superRoleName')
-      : t(role === 'backup_operator' ? 'page.governance.superSegBackup' : 'page.governance.superSegRestore'),
+    role: isAdmin ? t('page.governance.superRoleName') : t(role === 'backup_operator' ? 'page.governance.superSegBackup' : 'page.governance.superSegRestore'),
   });
   return `<div class="modal-b" style="padding-top:18px;gap:10px">
     <h2 style="margin:0;font-size:16px">${t(isAdmin ? 'page.governance.superGrantTitle' : 'page.governance.rolesGrantTitle')}</h2>
@@ -445,7 +461,11 @@ export function govOrphanBody(o) {
       ['reassign', 'page.governance.reassign'],
       ['release', 'page.governance.release'],
     ]
-      .map(([v, k]) => `<button class="${d?.type === v ? 'on' : ''}" data-a="govOrphanPick" data-id="${esc(m.userId)}" data-v="${v}" data-ws="${esc(targets[0]?.id || '')}" aria-pressed="${d?.type === v}">${t(k)}</button>`).join('')}</div>`;
+      .map(
+        ([v, k]) =>
+          `<button class="${d?.type === v ? 'on' : ''}" data-a="govOrphanPick" data-id="${esc(m.userId)}" data-v="${v}" data-ws="${esc(targets[0]?.id || '')}" aria-pressed="${d?.type === v}">${t(k)}</button>`,
+      )
+      .join('')}</div>`;
     /* D-08: reassign reveals destination (name + member count, delete target
        excluded) and role (owner/admin/member — viewer excluded) selects in
        the SAME step — no wizard. */

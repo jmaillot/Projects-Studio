@@ -157,7 +157,12 @@ export function diffWebhookEvents(storedDoc, next) {
     const beforeComments = new Set((Array.isArray(storedDoc?.data?.comments) ? storedDoc.data.comments : []).map(c => c?.id).filter(Boolean));
     for (const c of Array.isArray(next?.data?.comments) ? next.data.comments : []) {
       if (!c?.id || beforeComments.has(c.id) || !c.task) continue;
-      events.push({ event: 'comment.added', subjectId: c.id, occurredAt, data: { commentId: c.id, taskId: c.task, taskTitle: taskById.get(c.task)?.title || '', body: c.body || '' } });
+      events.push({
+        event: 'comment.added',
+        subjectId: c.id,
+        occurredAt,
+        data: { commentId: c.id, taskId: c.task, taskTitle: taskById.get(c.task)?.title || '', body: c.body || '' },
+      });
     }
     /* project.completed: the project-level completion flag (status
        'complete') flips — a fresh completed project emits nothing (no

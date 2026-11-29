@@ -61,10 +61,7 @@ export function cooldownExpired(nowMs) {
    path. iPadOS 13+ reports platform 'MacIntel' — the maxTouchPoints clause
    catches it. */
 export function isIos() {
-  return (
-    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  );
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
 function standalone() {

@@ -52,8 +52,7 @@ export const brandPanel = () => `<aside class="auth-panel">
   </aside>`;
 /* The wordmark sits on top of the entry card, at the width the card allows: the
    lockup is 591×208, so it scales instead of being pinned to a fixed height. */
-const cardLogo = () =>
-  `<img class="auth-card-logo" src="/logo-${effectiveDark() ? 'dark' : 'light'}.svg" alt="${t('a11y.brand')}" width="591" height="208" />`;
+const cardLogo = () => `<img class="auth-card-logo" src="/logo-${effectiveDark() ? 'dark' : 'light'}.svg" alt="${t('a11y.brand')}" width="591" height="208" />`;
 /* `topRight` keeps its old meaning (the header's action), so the data-a / data-v
    contract of every entry screen is untouched. */
 export function landingShell(inner, topRight = '') {
@@ -87,11 +86,15 @@ export function renderAuth() {
       `<form class="auth-card auth-entry${S.ui.fx.auth ? ' fx-auth' : ''}" data-submit="doLogin" novalidate>
     ${cardLogo()}
     ${e.login ? `<div class="alert danger" role="alert">${ic('circle-alert', 15)}<span>${esc(e.login)}</span></div>` : ''}
-    ${ssoOnly ? '' : `<div class="auth-fields"><div class="field"><label class="label" for="l-email">${t('common.email')}</label><input class="input input-lg ${icls('email')}" id="l-email" type="email" value="${esc(f.email)}" autocomplete="email" aria-invalid="${!!e.email}" aria-describedby="email-err">${ferr('email')}</div>
+    ${
+      ssoOnly
+        ? ''
+        : `<div class="auth-fields"><div class="field"><label class="label" for="l-email">${t('common.email')}</label><input class="input input-lg ${icls('email')}" id="l-email" type="email" value="${esc(f.email)}" autocomplete="email" aria-invalid="${!!e.email}" aria-describedby="email-err">${ferr('email')}</div>
     <div class="field"><div class="row"><label class="label" for="l-pw">${t('common.password')}</label><span class="sp"></span>${api.enabled ? '' : `<button type="button" class="link" style="font-size:12.5px" data-a="auth" data-v="forgot">${t('page.auth.forgotPassword')}</button>`}</div>
       <div class="inwrap"><input class="input input-lg ${icls('pw')}" id="l-pw" type="${S.ui.showPw ? 'text' : 'password'}" autocomplete="current-password" style="padding-right:38px" aria-invalid="${!!e.pw}"><button type="button" class="ibtn ibtn-sm" style="position:absolute;right:5px" data-a="toggleShowPw" aria-label="${S.ui.showPw ? t('page.auth.hidePw') : t('page.auth.showPw')}">${ic(S.ui.showPw ? 'eye-off' : 'eye', 15)}</button></div>${ferr('pw')}</div></div>
     <label class="row" style="font-size:13px;gap:8px;cursor:pointer"><input type="checkbox" class="check" id="l-rem" checked>${t('page.auth.rememberMe')}</label>
-    <button class="btn btn-primary btn-lg btn-block" data-a="doLogin" id="login-btn">${t('page.auth.signIn')}</button>`}
+    <button class="btn btn-primary btn-lg btn-block" data-a="doLogin" id="login-btn">${t('page.auth.signIn')}</button>`
+    }
     ${api.oidcEnabled ? `${ssoOnly ? '' : `<div class="or">${t('page.auth.or')}</div>`}${ssoBtn()}` : ''}
     ${api.enabled ? (api.allowSignup ? `<p class="auth-foot">${t('page.auth.noAccount')} <button type="button" class="link" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button></p>` : `<p class="auth-foot">${t('page.auth.adminCreates')}</p>`) : `<p class="auth-foot">${t('page.auth.noAccount')} <button type="button" class="link" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button></p>`}</form>`,
       api.enabled ? '' : `<button class="btn btn-ghost btn-sm" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button>`,

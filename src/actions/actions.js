@@ -275,8 +275,7 @@ export function applyPatch(t, patch) {
           /* D-55-13: removed assignees get notified too — the mirror of the
              add path, eligibility pre-filtered (advisory; the server guards
              are the authority). */
-          if (memberScopeEligible(mem(id), t.project))
-            notifyMembers([id], { type: 'assignRemoved', by: D().me, task: t.id, project: t.project });
+          if (memberScopeEligible(mem(id), t.project)) notifyMembers([id], { type: 'assignRemoved', by: D().me, task: t.id, project: t.project });
         }
     } else if (k === 'priority') logAct('changedPriorityOf', t, { kind: 'prioritySet', value: nv });
     else if (k === 'due') logAct('changedDueDateOf', t, nv ? { kind: 'dateSet', value: nv } : { kind: 'dateCleared' });
@@ -364,7 +363,9 @@ A.go = el => {
   if (r === 'settings' && (p.sec === 'sessions' || p.sec === 'tfa' || p.sec === 'apikeys') && api.enabled) {
     refreshSessions();
     refreshTfa(); // T-16-13: the card's on/off split re-reads the server
-    if (p.sec === 'sessions') { /* the trail card was removed; sessions + tfa refresh only */ }
+    if (p.sec === 'sessions') {
+      /* the trail card was removed; sessions + tfa refresh only */
+    }
     if (p.sec === 'apikeys') refreshApiKeys(); // MCP-01: the key rows re-read the server
   }
   if (r === 'settings' && p.sec === 'notif-push' && api.enabled) refreshPushState(); // Phase 59 (D-03): device list + master toggle re-read the server
@@ -612,12 +613,7 @@ A.assigneePickOpen = el => {
   const d = el.dataset;
   const id = d.id;
   const subI = d.i != null ? +d.i : null;
-  const cur =
-    id === '__form'
-      ? S.ui.form.assignees || []
-      : subI != null
-        ? task(id)?.subtasks[subI]?.assignees || []
-        : task(id)?.assignees || [];
+  const cur = id === '__form' ? S.ui.form.assignees || [] : subI != null ? task(id)?.subtasks[subI]?.assignees || [] : task(id)?.assignees || [];
   S.ui.assigneePick = { taskId: id, subtaskIndex: subI, draft: [...cur], q: '' };
   S.ui.pop = null;
   /* 66-03 gate remedy: the picker's bytes ride features/assignee-pick.js —
@@ -667,8 +663,7 @@ A.assigneePickApply = () => {
          activity verbs the old pop used. */
       const prev = Array.isArray(sb.assignees) ? sb.assignees : sb.assignee ? [sb.assignee] : [];
       sb.assignees = draft;
-      for (const id of draft)
-        if (!prev.includes(id)) logAct('assignedASubtaskOn', tk, { kind: 'assignedTo', value: mem(id)?.name ?? '' });
+      for (const id of draft) if (!prev.includes(id)) logAct('assignedASubtaskOn', tk, { kind: 'assignedTo', value: mem(id)?.name ?? '' });
       for (const id of prev) if (!draft.includes(id)) logAct('assignedASubtaskOn', tk, { kind: 'unassigned' });
     });
     return;
@@ -1131,7 +1126,11 @@ A.rmSub = el => {
   mutate(() => {
     /* [Phase 65, 65-02 SUB-02] Children follow parent: the kill-set is the
        target plus every transitive descendant — never an orphaned entry. */
-    const kill = new Set(descendantsOf(t.subtasks, el.dataset.sid).map(s => s.id).concat(el.dataset.sid));
+    const kill = new Set(
+      descendantsOf(t.subtasks, el.dataset.sid)
+        .map(s => s.id)
+        .concat(el.dataset.sid),
+    );
     t.subtasks = t.subtasks.filter(x => !kill.has(x.id));
   });
 };
@@ -1974,11 +1973,7 @@ A.exportOpen = async el => {
      build (the richest artifact), CSV on the static build (the only
      browser writer). The submit path sends S.ui.expFormat verbatim. */
   S.ui.expFormat = api.enabled ? 'xlsx' : 'csv';
-  S.ui.expViewKey = tab.startsWith('v:')
-    ? 'sv:' + tab.slice(2)
-    : ['board', 'list', 'table', 'calendar', 'timeline'].includes(tab)
-      ? 'p:' + p.id
-      : null;
+  S.ui.expViewKey = tab.startsWith('v:') ? 'sv:' + tab.slice(2) : ['board', 'list', 'table', 'calendar', 'timeline'].includes(tab) ? 'p:' + p.id : null;
   openModal({ type: 'export', id });
 };
 IN.exportFormat = el => {
@@ -2002,7 +1997,14 @@ const exportViewIds = p => {
   return applyView(tasksOf(p.id), v).map(t => t.id);
 };
 const exportCount = p =>
-  (S.ui.expMod?.buildExportModel?.(D(), p.id, { scope: S.ui.expScope === 'view' ? 'view' : 'all', ids: exportViewIds(p), options: S.ui.expOptions }, { translate: t, labelName: id => LB[id]?.name || id, now: new Date() })?.rows || []).length;
+  (
+    S.ui.expMod?.buildExportModel?.(
+      D(),
+      p.id,
+      { scope: S.ui.expScope === 'view' ? 'view' : 'all', ids: exportViewIds(p), options: S.ui.expOptions },
+      { translate: t, labelName: id => LB[id]?.name || id, now: new Date() },
+    )?.rows || []
+  ).length;
 /* Static-mode filename helper (D-54-2): the same allow-list as the server —
    every character outside A-Z a-z 0-9 dot underscore hyphen becomes a hyphen. */
 const safeExportStem = value =>
@@ -2710,8 +2712,11 @@ A.pushEnableConfirm = async () => {
   const r = await m.enablePush(label);
   if (r.ok) toast(t('toast.pushEnabled'), { ms: 2000 });
   else if (r.code === 'unavailable') toast(t('err.pushUnavailable'), { kind: 'err', ms: 6000 });
-  else if (r.code === 'denied') m.blockedToastOnce(); // the one-time explanatory toast (D-48-4)
-  else if (r.code === 'dismissed') { /* user closed the prompt — no nag, the toggle stays OFF */ }
+  else if (r.code === 'denied')
+    m.blockedToastOnce(); // the one-time explanatory toast (D-48-4)
+  else if (r.code === 'dismissed') {
+    /* user closed the prompt — no nag, the toggle stays OFF */
+  }
   /* 59-UAT fix: subscribe/error were silent — a failed subscription (bad key,
      SW reject, save POST failure) gave zero feedback and looked like a dead button. */
   else toast(t('err.pushSubscribeFailed'), { kind: 'err', ms: 6000 });
@@ -2736,7 +2741,6 @@ A.pushUnsub = async el => {
   toast(t('toast.pushDisabled'), { ms: 2000 });
   await refreshPushState();
 };
-
 
 /* A.apiKeyCreate — the staged create form's submit (data-submit + button). */
 A.apiKeyCreate = () => {
@@ -4860,7 +4864,14 @@ A.mapDeleteConfirm = async el => {
 A.mapEditAsk = el => {
   const row = (S.ui.mapRows || []).find(r => r.id === el.dataset.id);
   if (!row) return;
-  S.ui.mapEdit = { id: row.id, guid: row.groupGuid || '', wsId: row.workspaceId || '', teamId: row.teamId || null, role: row.role || 'member', label: row.label || '' };
+  S.ui.mapEdit = {
+    id: row.id,
+    guid: row.groupGuid || '',
+    wsId: row.workspaceId || '',
+    teamId: row.teamId || null,
+    role: row.role || 'member',
+    label: row.label || '',
+  };
   import('../pages/mappings.js')
     .then(m => {
       openModal({ type: 'custom', cls: 'sm', render: () => m.mapEditBody(S.ui.mapEdit) });
@@ -5041,13 +5052,13 @@ export async function backupPollTick() {
     S.ui.backupRun = null;
     S.ui.backupPending = false;
   } else {
-  const res = await api.backupRunCurrent({ signal });
-  if (my !== backupPollSeq) return null;
-  if (res.ok) {
-    S.ui.backupRun = res.data;
-    S.ui.backupPending = false;
-  } else {
-    /* D-28: the central intercept owns the 401 teardown. Terminal refusals
+    const res = await api.backupRunCurrent({ signal });
+    if (my !== backupPollSeq) return null;
+    if (res.ok) {
+      S.ui.backupRun = res.data;
+      S.ui.backupPending = false;
+    } else {
+      /* D-28: the central intercept owns the 401 teardown. Terminal refusals
        (403 role loss, 404 route gone) stop the loop AND surface the error —
        a non-holder must never spin against the keyed refusal. WR-02: any
        other failure also clears backupPending (otherwise a failure landing
@@ -5055,12 +5066,12 @@ export async function backupPollTick() {
        stamps backupPollFailedAt — the page's render-kick honors it as a
        cooldown, so a persistent 500/network error degrades to one retry per
        BACKUP_POLL_FAILURE_COOLDOWN_MS instead of a render→fetch→render loop. */
-    if (res.status === 401) return null;
-    S.ui.backupRun = null;
-    S.ui.backupPending = false;
-    if (res.status === 403 || res.status === 404) S.ui.backupErr = { status: res.status };
-    S.ui.backupPollFailedAt = Date.now();
-  }
+      if (res.status === 401) return null;
+      S.ui.backupRun = null;
+      S.ui.backupPending = false;
+      if (res.status === 403 || res.status === 404) S.ui.backupErr = { status: res.status };
+      S.ui.backupPollFailedAt = Date.now();
+    }
   }
   /* 89-06 (D-89-1): the SAME tick also fetches the restore current payload —
      ONE timer serves both surfaces, never a second interval. A backup-only
@@ -5162,8 +5173,7 @@ const RESTORE_REFUSAL_TOASTS = {
   restoreUploadInvalid: 'err.restoreUploadInvalid',
   restoreUploadFailed: 'err.restoreUploadFailed',
 };
-const restoreToast = (code, raw) =>
-  RESTORE_REFUSAL_TOASTS[code] ? t(RESTORE_REFUSAL_TOASTS[code]) : tErr(code, null, raw || t('err.serverUnreachable'));
+const restoreToast = (code, raw) => (RESTORE_REFUSAL_TOASTS[code] ? t(RESTORE_REFUSAL_TOASTS[code]) : tErr(code, null, raw || t('err.serverUnreachable')));
 
 /* UAT 2026-11-27 (owner): a restoreArchiveMissing refusal carries the SERVER
    detail (which seam failed and why — smbPathNotFound vs a transport error).
@@ -5171,9 +5181,7 @@ const restoreToast = (code, raw) =>
    when the mirror was present but the fetch failed — the detail rides the
    toast so a DSM throttle and a true absence are distinguishable. */
 const restoreMissingToast = (code, data) =>
-  code === 'restoreArchiveMissing' && data?.error
-    ? `${t('err.restoreArchiveMissing')} — ${data.error}`
-    : restoreToast(code, data?.error);
+  code === 'restoreArchiveMissing' && data?.error ? `${t('err.restoreArchiveMissing')} — ${data.error}` : restoreToast(code, data?.error);
 
 /* UAT round-9 (owner ruling): the standalone archive list is retired — the
    Restore action rides the unified history table rows; refreshRestoreBackups
@@ -5202,12 +5210,7 @@ A.backupRunNow = async () => {
      2. workspace: the single-option select arrives PRESELECTED, so
         IN.backupScopeId never fires — take the id from api.workspace here
         instead of relying on a change event that never happens. */
-  const wire =
-    scope.kind === 'instance'
-      ? { kind: 'instance' }
-      : scope.kind === 'workspace'
-        ? { kind: 'workspace', id: scope.id || api.workspace?.id }
-        : scope;
+  const wire = scope.kind === 'instance' ? { kind: 'instance' } : scope.kind === 'workspace' ? { kind: 'workspace', id: scope.id || api.workspace?.id } : scope;
   if (wire.kind === 'workspace' && !wire.id) return toast(tErr('scopeNotFound', null, t('err.serverUnreachable')), { kind: 'err' });
   const res = await api.backupRun(wire);
   if (!res.ok) {
@@ -5232,10 +5235,7 @@ IN.backupScopeKind = el => {
      can never disagree — IN.backupScopeId keeps ownership after that. */
   S.ui.backupScope = {
     kind: el.value,
-    id:
-      el.value === 'workspace'
-        ? (Array.isArray(S.ui.backupScopes) && S.ui.backupScopes.length ? S.ui.backupScopes[0].id : api.workspace?.id) || null
-        : null,
+    id: el.value === 'workspace' ? (Array.isArray(S.ui.backupScopes) && S.ui.backupScopes.length ? S.ui.backupScopes[0].id : api.workspace?.id) || null : null,
   };
   render();
 };
@@ -5266,7 +5266,7 @@ const backupTaskFormDefaults = () => ({
   scopeId: null,
   preset: 'daily',
   fields: { ...BACKUP_TASK_FIELD_DEFAULTS },
-   /* UAT r3 2026-11-22: retention is form-staged — the builder exposes ALL
+  /* UAT r3 2026-11-22: retention is form-staged — the builder exposes ALL
       FOUR GFS scales (Phase 94, D-03: day/week/month/year, gfs-keyed labels)
       and always sends them with the save — the displayed value IS the intent.
       Defaults are the server DDL defaults (server.js backup_tasks). */
@@ -5478,7 +5478,17 @@ A.backupTaskSave = async () => {
        server raw message (same misattribution family as the err.unreachable
        S3-wording fix). The err.smb* family is catalogued client-only in the
        error-codes allowlist (100-03). Non-SMB codes pass through unchanged. */
-    const SMB_CLASS_CODES = { unreachable: 'smbUnreachable', authFailed: 'smbAuthFailed', shareNotFound: 'smbShareNotFound', treeConnectFailed: 'smbTreeConnectFailed', signingRequired: 'smbSigningRequired', noSpace: 'smbNoSpace', nameConflict: 'smbNameConflict', sessionExpired: 'smbSessionExpired', generic: 'smbGeneric' };
+    const SMB_CLASS_CODES = {
+      unreachable: 'smbUnreachable',
+      authFailed: 'smbAuthFailed',
+      shareNotFound: 'smbShareNotFound',
+      treeConnectFailed: 'smbTreeConnectFailed',
+      signingRequired: 'smbSigningRequired',
+      noSpace: 'smbNoSpace',
+      nameConflict: 'smbNameConflict',
+      sessionExpired: 'smbSessionExpired',
+      generic: 'smbGeneric',
+    };
     return toast(tErr(SMB_CLASS_CODES[res.data?.code] || res.data?.code, null, res.error || t('err.serverUnreachable')), { kind: 'err' });
   }
   S.ui.backupTaskForm = null;
@@ -5856,7 +5866,7 @@ A.restoreRunErr = el => {
    sent — an armed-but-not-offered value is dropped client-side and refused
    keyed by the server anyway (restoreSourceNotMirrored). */
 const restoreArmedSource = runId => {
-  const sources = (Array.isArray(S.ui.restoreSourcesById?.[String(runId)]) ? S.ui.restoreSourcesById[String(runId)] : []);
+  const sources = Array.isArray(S.ui.restoreSourcesById?.[String(runId)]) ? S.ui.restoreSourcesById[String(runId)] : [];
   const armed = S.ui.restoreSource;
   return armed && sources.includes(armed) && armed !== sources[0] ? armed : undefined;
 };
@@ -5877,7 +5887,7 @@ A.restorePreview = async el => {
   if (prevRunId && prevRunId !== runId) {
     S.ui.restoreSource = null;
     S.ui.restoreProbe = null;
-  S.ui.restoreStat = null;
+    S.ui.restoreStat = null;
   }
   render();
   /* Phase 105 (RSRC-04): the picker's data feed — sources[] rides ONLY the
@@ -5976,8 +5986,7 @@ A.restoreNew = async el => {
      no-membership refusal — it's a client-side "pick a target first"
      (err.restoreTargetMissing), so the Super Admin no-membership bypass
      never shows a misleading membership message. */
-  if (S.ui.restorePreviewData?.data?.scope?.kind === 'project' && !S.ui.restoreTarget)
-    return toast(restoreToast('restoreTargetMissing'), { kind: 'err' });
+  if (S.ui.restorePreviewData?.data?.scope?.kind === 'project' && !S.ui.restoreTarget) return toast(restoreToast('restoreTargetMissing'), { kind: 'err' });
   const res = await api.restoreRun({ runId, targetWorkspaceId: S.ui.restoreTarget || undefined, source: restoreArmedSource(runId) });
   if (!res.ok) {
     if (res.status === 401) return;
@@ -6048,7 +6057,13 @@ A.restoreOverwrite = el => {
       danger: true,
       typeName: targetProject.name,
       run: async () => {
-        const res = await api.restoreOverwrite({ runId, targetId: wsId, targetProjectId: projId, confirmName: targetProject.name, source: restoreArmedSource(runId) });
+        const res = await api.restoreOverwrite({
+          runId,
+          targetId: wsId,
+          targetProjectId: projId,
+          confirmName: targetProject.name,
+          source: restoreArmedSource(runId),
+        });
         if (!res.ok) {
           if (res.status === 401) return;
           return toast(restoreMissingToast(res.data?.code, res.data), { kind: 'err' });
@@ -6059,7 +6074,7 @@ A.restoreOverwrite = el => {
         S.ui.restoreTargetProject = null;
         S.ui.restoreSource = null;
         S.ui.restoreProbe = null;
-  S.ui.restoreStat = null;
+        S.ui.restoreStat = null;
         S.ui.restoreSourcesById = null;
         S.ui.restorePending = true;
         backupStartPolling();
@@ -6089,7 +6104,7 @@ A.restoreOverwrite = el => {
       S.ui.restoreTargetProject = null;
       S.ui.restoreSource = null;
       S.ui.restoreProbe = null;
-  S.ui.restoreStat = null;
+      S.ui.restoreStat = null;
       S.ui.restoreSourcesById = null;
       S.ui.restorePending = true;
       backupStartPolling();
@@ -6120,7 +6135,7 @@ A.restoreInstance = el => {
       S.ui.restorePreviewData = null;
       S.ui.restoreSource = null;
       S.ui.restoreProbe = null;
-  S.ui.restoreStat = null;
+      S.ui.restoreStat = null;
       S.ui.restoreSourcesById = null;
       S.ui.restorePending = true;
       backupStartPolling();

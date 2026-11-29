@@ -27,8 +27,13 @@ export function avStack(ids, max = 3, cls = 'sm', tip = true) {
     .slice(max)
     .map(i => mem(i)?.name)
     .filter(Boolean);
-  return `<span class="avs">${v.slice(0, max).map(i => av(i, cls, tip)).join('')}${
-    v.length > max ? `<span class="av ${cls} more" style="--c:var(--gray)"${rest.length ? ` data-tip="${esc(rest.join(', '))}"` : ''}>+${v.length - max}</span>` : ''
+  return `<span class="avs">${v
+    .slice(0, max)
+    .map(i => av(i, cls, tip))
+    .join('')}${
+    v.length > max
+      ? `<span class="av ${cls} more" style="--c:var(--gray)"${rest.length ? ` data-tip="${esc(rest.join(', '))}"` : ''}>+${v.length - max}</span>`
+      : ''
   }</span>`;
 }
 export function stIcon(st, s = 14) {

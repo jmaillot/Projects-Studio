@@ -587,7 +587,9 @@ export const api = {
     /* Phase 105 (RSRC-04): the armed source rides the preview GET as
        &source= (GD-4: GETs carry query params) — omitted when nothing
        non-default is armed, so the URL is byte-identical to the default. */
-    return call('GET', `/api/backup/restore/preview?runId=${encodeURIComponent(runId)}${source ? `&source=${encodeURIComponent(source)}` : ''}`, undefined, { signal });
+    return call('GET', `/api/backup/restore/preview?runId=${encodeURIComponent(runId)}${source ? `&source=${encodeURIComponent(source)}` : ''}`, undefined, {
+      signal,
+    });
   },
   /* UAT 2026-11-27 (owner): an off-instance archive uploads as a RAW body —
      the same response envelope as call() without the JSON encoding. */
@@ -715,7 +717,12 @@ export const api = {
   async dashboard(activityWindow, { signal } = {}) {
     const slug = state.workspace?.slug;
     if (!slug) return { ok: false, status: 0, error: t('err.noWorkspaceLoaded') };
-    return call('GET', `/api/workspaces/${encodeURIComponent(slug)}/dashboard${activityWindow ? `?activityWindow=${encodeURIComponent(activityWindow)}` : ''}`, undefined, { signal });
+    return call(
+      'GET',
+      `/api/workspaces/${encodeURIComponent(slug)}/dashboard${activityWindow ? `?activityWindow=${encodeURIComponent(activityWindow)}` : ''}`,
+      undefined,
+      { signal },
+    );
   },
   /* AUD-02 (phase 24): the workspace-admin tier — revoke a member's sessions
      from the members surface. D-R1 locks the /api/w/ prefix even though the

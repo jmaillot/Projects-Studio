@@ -72,8 +72,7 @@ const taskRowHtml = (tk, showProject = false) => {
   return `<div class="mini" ${openAttrs}><span class="key faint" style="font-size:12px">${esc(tk.key)}</span><span class="tt">${esc(tk.name)}</span>${showProject && tk.projectId ? `<span class="pj hide-m faint" style="font-size:12px">${esc(projName(tk.projectId))}</span>` : ''}<span class="sp"></span><span class="faint" style="font-size:12px">${esc(relDate(tk.due))}</span></div>`;
 };
 
-const panel = (title, n, body) =>
-  `<section class="panel"><div class="panel-h"><h2>${title}</h2><span class="faint">${n}</span></div>${body}</section>`;
+const panel = (title, n, body) => `<section class="panel"><div class="panel-h"><h2>${title}</h2><span class="faint">${n}</span></div>${body}</section>`;
 const busyBody = () => `<div class="panel-b faint" aria-busy="true">${t('page.dashboard.loading')}</div>`;
 const emptyBody = (icon, title, body) => empty(icon, title, body, '', 'sm', 3);
 
@@ -122,7 +121,12 @@ export function pageDashboard() {
   const loadBody = loading
     ? busyBody()
     : load.length
-      ? load.map(r => `<div class="mini" style="min-height:48px" data-a="go" data-r="member" data-id="${esc(r.memberId)}">${av(r.memberId, 'md', false)}<div class="grow"><div style="font-weight:500">${esc(r.name)}</div></div><span class="badge">${r.count}</span></div>`).join('')
+      ? load
+          .map(
+            r =>
+              `<div class="mini" style="min-height:48px" data-a="go" data-r="member" data-id="${esc(r.memberId)}">${av(r.memberId, 'md', false)}<div class="grow"><div style="font-weight:500">${esc(r.name)}</div></div><span class="badge">${r.count}</span></div>`,
+          )
+          .join('')
       : emptyBody('circle-check', t('page.dashboard.emptyLoad'), t('page.dashboard.emptyLoadBody'));
 
   /* Upcoming: flat rows, server-sorted by due — dates render verbatim. */
@@ -145,7 +149,11 @@ export function pageDashboard() {
     ]
       .map(segBtn)
       .join('')}</div></div>` +
-    (loading ? busyBody() : activity.length ? `<div class="panel-b feed">${activity.map(a => actHtml(a)).join('')}</div>` : `<div class="panel-b faint">${t('page.dashboard.emptyActivity')}</div>`);
+    (loading
+      ? busyBody()
+      : activity.length
+        ? `<div class="panel-b feed">${activity.map(a => actHtml(a)).join('')}</div>`
+        : `<div class="panel-b faint">${t('page.dashboard.emptyActivity')}</div>`);
 
   return `<div class="page wide" style="max-width:1200px">
     <div class="ph"><div><h1>${t('nav.route.dashboard')}</h1><p>${t('page.dashboard.subtitle', { ws: esc(D().ws.name) })}</p></div></div>

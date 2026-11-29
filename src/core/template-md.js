@@ -77,13 +77,17 @@ function collectNotes(lines, i) {
 }
 
 export function parseTemplateMarkdown(text) {
-  const raw = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  const raw = String(text || '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n');
   const { meta, body } = frontMatter(raw);
   const kind = String(meta.kind || '').toLowerCase() === 'project' ? 'project' : 'task';
   const name = String(meta.name || '').trim();
   const icon = String(meta.icon || '').trim() || 'layers';
   const color = String(meta.color || '').trim();
-  const priority = String(meta.priority || '').trim().toLowerCase();
+  const priority = String(meta.priority || '')
+    .trim()
+    .toLowerCase();
 
   /* The subtask id is sequential across the whole draft; parentId points at
      the enclosing heading's node (null = root). */

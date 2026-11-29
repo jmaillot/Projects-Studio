@@ -38,8 +38,7 @@ import { render } from '../shell/render.js';
    (modal.settingsTabWebhooks) is the only webhook string in the base EN
    catalogue. EN↔FR key parity is asserted by test/build-locales.test.mjs. */
 import LABELS from './webhooks-labels.json' with { type: 'json' };
-const interp = (v, vars) =>
-  vars ? v.replace(/\{(\w+)\}/g, (m, n) => (Object.hasOwn(vars, n) ? String(vars[n]) : m)) : v;
+const interp = (v, vars) => (vars ? v.replace(/\{(\w+)\}/g, (m, n) => (Object.hasOwn(vars, n) ? String(vars[n]) : m)) : v);
 const wt = (key, vars) => (getLocale() === 'fr' ? t('webhook.' + key, vars) : interp(LABELS[key] ?? key, vars));
 
 /* Server-side WEBHOOK_FORMATS order (67-03) — the index maps to the
@@ -133,7 +132,8 @@ const secretDialog = secret =>
 /* The tab body — tabBar and H come from projectSettingsModal so the
    tab bar stays the entry chunk's one concern. */
 export function webhooksBody(p, tabBar, H) {
-  if (!canManageProject(p)) return `${H(t('err.projectNotFound'))}${tabBar}<div class="modal-b"></div><div class="modal-f"><span class="sp"></span><button class="btn btn-secondary" data-a="closeModal">${t('act.done')}</button></div>`;
+  if (!canManageProject(p))
+    return `${H(t('err.projectNotFound'))}${tabBar}<div class="modal-b"></div><div class="modal-f"><span class="sp"></span><button class="btn btn-secondary" data-a="closeModal">${t('act.done')}</button></div>`;
   if (!api.enabled)
     return `${H(t('act.projectSettings'))}${tabBar}<div class="modal-b"><div class="alert info">${ic('info', 14)}<span>${wt('serverOnly')}</span></div></div><div class="modal-f"><span class="sp"></span><button class="btn btn-secondary" data-a="closeModal">${t('act.done')}</button></div>`;
   const w = wh();
@@ -195,9 +195,7 @@ A.whSave = async () => {
   if (!/^https:\/\//i.test(url)) return toast(wt('urlHint'), { kind: 'err' });
   if (!f.events.length) return whErr();
   const body = { url, format: f.format, events: f.events };
-  const r = f.id
-    ? await call('PATCH', `${whPath(m.id)}/${f.id}`, body)
-    : await call('POST', whPath(m.id), body);
+  const r = f.id ? await call('PATCH', `${whPath(m.id)}/${f.id}`, body) : await call('POST', whPath(m.id), body);
   if (!r.ok) return whErr();
   S.ui.whForm = { id: null, url: '', events: [WEBHOOK_EVENTS[0]], format: FORMATS[0] };
   /* D-10: the raw secret rides THIS create response only. */

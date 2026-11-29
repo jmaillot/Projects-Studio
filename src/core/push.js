@@ -111,7 +111,13 @@ export async function notifyNewEvents() {
   const key = seenKey(wsId, userId);
   if (_primedFor !== key) {
     _primedFor = key;
-    markSeen(wsId, userId, myNotifs().filter(n => !n.read).map(n => n.id));
+    markSeen(
+      wsId,
+      userId,
+      myNotifs()
+        .filter(n => !n.read)
+        .map(n => n.id),
+    );
     return;
   }
   const seen = getSeen(wsId, userId);
@@ -165,11 +171,7 @@ export const registerSw = () => {
 
 /* CR-02: serviceWorker.ready hangs forever when no SW is registered yet —
    every waiter must be bounded so failures surface as toasts, not dead UI. */
-const swReady = () =>
-  Promise.race([
-    navigator.serviceWorker.ready,
-    new Promise((_, rej) => setTimeout(() => rej(new Error('swUnavailable')), 8000)),
-  ]);
+const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('swUnavailable')), 8000))]);
 
 export const defaultPushLabel = () => {
   try {

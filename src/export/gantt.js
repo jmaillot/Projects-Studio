@@ -74,7 +74,7 @@ export function makeAxis({ paddedStart, paddedEnd, exportDate }) {
   /* The caller pads; a date outside the padded range is never silently
      clamped — the writer omits the Today marker when today is null
      (D-54-7). Out-of-range columnOf calls are a caller bug: throw. */
-  const columnOf = (iso) => {
+  const columnOf = iso => {
     const d = dayDiff(paddedStart, iso);
     if (d < 0 || d >= spanDays) {
       throw new Error(`gantt: date ${iso} outside padded range ${paddedStart}..${paddedEnd}`);
@@ -190,7 +190,9 @@ export function buildGantt(model) {
   for (const b of childBars.filter(b => !parentKeys.has(String(b.key).split('.')[0])).sort((a, b) => plainCmp(a.key, b.key))) {
     bars.push(b);
   }
-  bars.forEach((b, i) => { b.row = i; });
+  bars.forEach((b, i) => {
+    b.row = i;
+  });
 
   /* After the bars, one milestone per dated model milestone, sorted by
      date then name, with consecutive row indexes continuing after the
@@ -220,7 +222,7 @@ export function buildGantt(model) {
       links.push({ predRow: pred.row, succRow: succ.row, predDue: pred.due, succStart: succ.start });
     }
   }
-  links.sort((a, b) => (a.succRow - b.succRow) || (a.predRow - b.predRow));
+  links.sort((a, b) => a.succRow - b.succRow || a.predRow - b.predRow);
 
   /* R13 / T-54-13: the cap counts bars plus connectors only —
      milestone diamonds are outside the budget (the fixture and the

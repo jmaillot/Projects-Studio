@@ -38,7 +38,12 @@ function registryEntry(code) {
 }
 
 const loaderCodes = Object.keys(loaders)
-  .map(key => key.split('/').pop().replace(/\.json$/, ''))
+  .map(key =>
+    key
+      .split('/')
+      .pop()
+      .replace(/\.json$/, ''),
+  )
   .sort();
 
 export let LOCALES = Object.freeze([registryEntry(BASE_LOCALE), ...loaderCodes.map(registryEntry)]);

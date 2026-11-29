@@ -58,10 +58,12 @@ export function timelineHtml(ts, key, p) {
   if (ms.length) rows.push({ type: 'ms' });
   groups.forEach(G => {
     if (g !== 'none') rows.push({ type: 'g', G });
-    G.tasks.sort((a, b) => ((a.start || a.due) > (b.start || b.due) ? 1 : -1)).forEach(t => {
-      rows.push({ type: 't', t });
-      if (t.subtasks.length && S.ui.openTasks[t.id]) pushSubs(t);
-    });
+    G.tasks
+      .sort((a, b) => ((a.start || a.due) > (b.start || b.due) ? 1 : -1))
+      .forEach(t => {
+        rows.push({ type: 't', t });
+        if (t.subtasks.length && S.ui.openTasks[t.id]) pushSubs(t);
+      });
   });
   const RH = 36;
   const H = rows.length * RH;

@@ -25,7 +25,7 @@ export function orderedSiblings(list, parentId) {
     const s = list[i];
     if (s && typeof s === 'object' && s.parentId === parentId) out.push({ s, i });
   }
-  out.sort((a, b) => (a.s.position - b.s.position) || (a.i - b.i));
+  out.sort((a, b) => a.s.position - b.s.position || a.i - b.i);
   return out.map(x => x.s);
 }
 
@@ -105,7 +105,7 @@ export function buildTree(list) {
     else roots.push(n);
   }
   const sortSibs = arr => {
-    arr.sort((a, b) => (a.position - b.position));
+    arr.sort((a, b) => a.position - b.position);
     for (const n of arr) sortSibs(n.children);
   };
   sortSibs(roots);

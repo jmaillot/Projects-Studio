@@ -35,7 +35,15 @@ import { t, getLocale, formatTime } from '../core/i18n.js';
 import { esc, fmtDate } from '../core/utils.js';
 import { empty } from '../ui/helpers.js';
 import { tzCombobox } from './settings.js';
-import { refreshBackupTasks, refreshBackupScopes, refreshRestoreHistory, refreshBackupHistory, backupPollTick, backupPollKickAllowed, restorePollKickAllowed } from '../actions/actions.js';
+import {
+  refreshBackupTasks,
+  refreshBackupScopes,
+  refreshRestoreHistory,
+  refreshBackupHistory,
+  backupPollTick,
+  backupPollKickAllowed,
+  restorePollKickAllowed,
+} from '../actions/actions.js';
 
 /* Verbatim governance.js fullstate shapes: 403 → lock glyph + err.code403 +
    route name + keyed ROLE body + home way out; other fetch errors →
@@ -65,16 +73,17 @@ const runNowCard = () => {
      and Super Admins see every active workspace. Fail-closed fallback:
      empty/absent payload → the loaded workspace only, NEVER memberships
      (cross-workspace visibility is pickers-only; server re-validates). */
-  const runNowScopes = Array.isArray(S.ui.backupScopes) && S.ui.backupScopes.length
-    ? S.ui.backupScopes
-    : api.workspace?.id
-      ? [{ id: api.workspace.id, name: api.workspace.name || api.workspace.id }]
-      : [];
+  const runNowScopes =
+    Array.isArray(S.ui.backupScopes) && S.ui.backupScopes.length
+      ? S.ui.backupScopes
+      : api.workspace?.id
+        ? [{ id: api.workspace.id, name: api.workspace.name || api.workspace.id }]
+        : [];
   const workspaceSel =
     scope.kind === 'workspace'
-      ? (runNowScopes.length
-          ? `<div class="field"><label class="label">${t('page.backup.workspaceLabel')}</label><select class="input" data-in="backupScopeId">${runNowScopes.map(w => `<option value="${esc(w.id)}"${w.id === scope.id ? ' selected' : ''}>${esc(w.name || w.id)}</option>`).join('')}</select></div>`
-          : `<span class="badge">—</span>`)
+      ? runNowScopes.length
+        ? `<div class="field"><label class="label">${t('page.backup.workspaceLabel')}</label><select class="input" data-in="backupScopeId">${runNowScopes.map(w => `<option value="${esc(w.id)}"${w.id === scope.id ? ' selected' : ''}>${esc(w.name || w.id)}</option>`).join('')}</select></div>`
+        : `<span class="badge">—</span>`
       : '';
   /* UAT round-7: the title sits ABOVE the panel (the "Backup tasks" idiom —
      page-level h2, not inside the panel). */
@@ -208,11 +217,14 @@ const historyTr = run => {
      task name starts flush left under the Task header. */
   const scheduleCell = gfsKey ? `<span class="badge" style="white-space:nowrap"><span class="mono">${t(gfsKey)}</span></span>` : '<span class="faint">—</span>';
   const warn = run.status === 'succeeded' && Number(run.missing_blob_count) > 0;
-  const statusCell = `<span style="white-space:nowrap">` + (
-    run.status === 'failed' || run.status === 'upload_failed'
+  const statusCell =
+    `<span style="white-space:nowrap">` +
+    (run.status === 'failed' || run.status === 'upload_failed'
       ? `<span class="badge red">${t(run.status === 'failed' ? 'page.backup.statusFailed' : 'page.backup.statusUploadFailed')}</span>`
       : `<span class="badge ${run.status === 'succeeded' ? 'green' : ''}">${t(RUN_STATUS_KEYS[run.status] || 'page.backup.statusUnknown')}</span>` +
-        (warn ? ` <span class="badge amber" title="${esc(t('page.backup.missingBlobWarn', { n: Number(run.missing_blob_count) }))}">${t('page.backup.statusWarning')}</span>` : '') +
+        (warn
+          ? ` <span class="badge amber" title="${esc(t('page.backup.missingBlobWarn', { n: Number(run.missing_blob_count) }))}">${t('page.backup.statusWarning')}</span>`
+          : '') +
         /* 2026-11-27 UAT (owner: a local-deleted ftp/smb run showed NO
            badge at all): the PRIMARY badge renders for every resolvable
            location — the mirror flags below stay the SECONDARY badges. */
@@ -223,15 +235,9 @@ const historyTr = run => {
            the mirror flags ride the payload — render honest SECONDARY
            badges beside the primary location badge. The 96 ordered scan
            stays the source of the PRIMARY badge only. */
-        (run.uploaded === 1 && run.location !== 's3'
-          ? ` <span class="badge accent">${t(RESTORE_LOCATION_KEYS.s3)}</span>`
-          : '') +
-        (run.ftp_uploaded === 1 && run.location !== 'ftp'
-          ? ` <span class="badge">${t(RESTORE_LOCATION_KEYS.ftp)}</span>`
-          : '') +
-        (run.smb_uploaded === 1 && run.location !== 'smb'
-          ? ` <span class="badge">${t(RESTORE_LOCATION_KEYS.smb)}</span>`
-          : '') +
+        (run.uploaded === 1 && run.location !== 's3' ? ` <span class="badge accent">${t(RESTORE_LOCATION_KEYS.s3)}</span>` : '') +
+        (run.ftp_uploaded === 1 && run.location !== 'ftp' ? ` <span class="badge">${t(RESTORE_LOCATION_KEYS.ftp)}</span>` : '') +
+        (run.smb_uploaded === 1 && run.location !== 'smb' ? ` <span class="badge">${t(RESTORE_LOCATION_KEYS.smb)}</span>` : '') +
         /* Phase 100 (100-04, D-03): the pruned badge — remote mirrors were
            pruned after rotation. Two-condition gate: only a rotated-out
            (deleted) row with remote_pruned = 1 renders it; live runs can
@@ -239,10 +245,8 @@ const historyTr = run => {
            the Rotated filter). Never coupled to the location ternary — a
            pruned run's location resolves through destLocation to its
            surviving flag. */
-        (run.remote_pruned === 1 && run.status === 'deleted'
-          ? ` <span class="badge">${t('page.backup.pruned')}</span>`
-          : '')
-  ) + `</span>`;
+        (run.remote_pruned === 1 && run.status === 'deleted' ? ` <span class="badge">${t('page.backup.pruned')}</span>` : '')) +
+    `</span>`;
   const actionsCell =
     /* 2026-11-26 UAT (owner: the Restore button vanished once the local
        archive rotated away — location 'smb'/'ftp' rows lost every CTA):
@@ -277,16 +281,24 @@ const historySblock = flags => {
     `<select class="input" data-in="${hook}">${options
       .map(([v, label]) => `<option value="${esc(String(v))}"${cur === String(v) ? ' selected' : ''}>${label}</option>`)
       .join('')}</select>`;
-  const taskSel = sel(
-    'backupHistoryTask',
-    f.task,
-    [['', t('page.backup.filterAll')], ['manual', t('page.backup.historyManualEntry')], ...tasks.map(x => [x.id, esc(x.name || x.id)])],
-  );
-  const triggerSel = sel('backupHistoryTrigger', f.trigger, [['', t('page.backup.filterAll')], ['manual', t('page.backup.triggerManual')], ['scheduled', t('page.backup.triggerScheduled')]]);
+  const taskSel = sel('backupHistoryTask', f.task, [
+    ['', t('page.backup.filterAll')],
+    ['manual', t('page.backup.historyManualEntry')],
+    ...tasks.map(x => [x.id, esc(x.name || x.id)]),
+  ]);
+  const triggerSel = sel('backupHistoryTrigger', f.trigger, [
+    ['', t('page.backup.filterAll')],
+    ['manual', t('page.backup.triggerManual')],
+    ['scheduled', t('page.backup.triggerScheduled')],
+  ]);
   const statusSel = sel('backupHistoryStatus', f.status, [['', t('page.backup.filterAll')], ...HISTORY_FILTER_STATUSES.map(s => [s, t(RUN_STATUS_KEYS[s])])]);
   /* UAT round-4: the Type filter (all / backup / restore) — labels reuse the
      existing nav.route.backup / page.restore.title wordings; no new key. */
-  const typeSel = sel('backupHistoryType', f.type, [['', t('page.backup.filterAll')], ['backup', t('nav.route.backup')], ['restore', t('page.restore.title')]]);
+  const typeSel = sel('backupHistoryType', f.type, [
+    ['', t('page.backup.filterAll')],
+    ['backup', t('nav.route.backup')],
+    ['restore', t('page.restore.title')],
+  ]);
   /* 94-02 (UAT-3): the unified sblock MERGES the restore history rows —
      client-only composition of two already-fetched payloads (S.ui.restoreHistory,
      kicked additively by the page fill loop). Restore rows render ALWAYS —
@@ -378,7 +390,13 @@ const scheduleText = task => {
   const hh = Number.isFinite(Number(s.hour)) ? String(Number(s.hour)).padStart(2, '0') : null;
   const mm = Number.isFinite(Number(s.minute)) ? String(Number(s.minute)).padStart(2, '0') : null;
   const time = hh !== null && mm !== null ? `${hh}:${mm}` : null;
-  const dayName = dow => { try { return new Intl.DateTimeFormat(getLocale(), { weekday: 'long' }).format(new Date(2024, 0, 7 + Number(dow) % 7)); } catch { return dow; } };
+  const dayName = dow => {
+    try {
+      return new Intl.DateTimeFormat(getLocale(), { weekday: 'long' }).format(new Date(2024, 0, 7 + (Number(dow) % 7)));
+    } catch {
+      return dow;
+    }
+  };
   if (s.preset === 'daily' && time !== null) return t('page.backup.summaryDaily', { time: time });
   if (s.preset === 'weekly' && time !== null) return t('page.backup.summaryWeekly', { day: dayName(s.weekday), time: time });
   if (s.preset === 'monthly' && time !== null) return t('page.backup.summaryMonthly', { dom: s.dom, time: time });
@@ -397,12 +415,15 @@ const taskTable = (tasks, manage) => {
     </span>`;
   const scopeCell = task => {
     const scope = task.scope && typeof task.scope === 'object' ? task.scope : {};
-    const kind = scope.kind === 'project' ? t('page.backup.scopeProject') : scope.kind === 'workspace' ? t('page.backup.scopeWorkspace') : t('page.backup.scopeInstance');
+    const kind =
+      scope.kind === 'project' ? t('page.backup.scopeProject') : scope.kind === 'workspace' ? t('page.backup.scopeWorkspace') : t('page.backup.scopeInstance');
     const name =
       scope.kind === 'project'
         ? (Array.isArray(S.data?.projects) ? S.data.projects : []).find(p => p?.id === scope.id)?.name || scope.id || ''
         : scope.kind === 'workspace'
-          ? (scope.id === api.workspace?.id ? api.workspace?.name || scope.id : scope.id || '')
+          ? scope.id === api.workspace?.id
+            ? api.workspace?.name || scope.id
+            : scope.id || ''
           : '';
     return name ? `<span class="faint">${esc(kind)} · ${esc(name)}</span>` : `<span class="faint">${esc(kind)}</span>`;
   };
@@ -501,7 +522,13 @@ const taskFormCard = () => {
   const time = `${pad2(form.fields.hour)}:${pad2(form.fields.minute)}`;
   /* Human-readable schedule summary — TEXT derived from the selections only
      (no computed timestamp preview, Pitfall 6; no client cron evaluation). */
-  const dayName = dow => { try { return new Intl.DateTimeFormat(getLocale(), { weekday: 'long' }).format(new Date(2024, 0, 7 + Number(dow) % 7)); } catch { return dow; } };
+  const dayName = dow => {
+    try {
+      return new Intl.DateTimeFormat(getLocale(), { weekday: 'long' }).format(new Date(2024, 0, 7 + (Number(dow) % 7)));
+    } catch {
+      return dow;
+    }
+  };
   const summary =
     form.preset === 'daily'
       ? t('page.backup.summaryDaily', { time: time })
@@ -585,7 +612,13 @@ const taskFormCard = () => {
    drawer idiom (same .drawer classes + scrim) rendered from the page
    layer, because the overlay drawer is task-keyed (drawer.js renderLayer).
    ===================================================================== */
-const RESTORE_LOCATION_KEYS = { local: 'page.restore.locLocal', s3: 'page.restore.locS3', ftp: 'page.restore.locFtp', smb: 'page.restore.locSmb', missing: 'page.restore.locMissing' };
+const RESTORE_LOCATION_KEYS = {
+  local: 'page.restore.locLocal',
+  s3: 'page.restore.locS3',
+  ftp: 'page.restore.locFtp',
+  smb: 'page.restore.locSmb',
+  missing: 'page.restore.locMissing',
+};
 const RESTORE_STAGE_KEYS = {
   fetching: 'page.restore.stageFetching',
   validating: 'page.restore.stageValidating',
@@ -617,7 +650,8 @@ const previewDetail = (label, value) =>
 const snapshotTipLine = () =>
   `<div class="hint" style="margin-top:10px;display:flex;gap:6px;align-items:flex-start">${ic('circle-alert', 13)}<span>${t('page.restore.snapshotTip')}</span></div>`;
 
-const restorePreviewBody = (d, flags) => {  const tables = Array.isArray(d.tables) ? d.tables : [];
+const restorePreviewBody = (d, flags) => {
+  const tables = Array.isArray(d.tables) ? d.tables : [];
   const files = Array.isArray(d.files) ? d.files : [];
   const flagged = files.filter(f => f.flagged);
   const kind = d.scope?.kind;
@@ -630,17 +664,25 @@ const restorePreviewBody = (d, flags) => {  const tables = Array.isArray(d.table
   const memberships = Array.isArray(api.workspaces) ? api.workspaces : [];
   const ctas = [];
   if (kind === 'workspace' || kind === 'project')
-    ctas.push(`<button class="btn btn-primary" data-a="restoreNew" data-id="${esc(d.runId)}">${ic('rotate-ccw', 14)}${t('page.restore.restoreNewAction')}</button>`);
+    ctas.push(
+      `<button class="btn btn-primary" data-a="restoreNew" data-id="${esc(d.runId)}">${ic('rotate-ccw', 14)}${t('page.restore.restoreNewAction')}</button>`,
+    );
   if (kind === 'workspace' && flags?.canBackup && target)
-    ctas.push(`<button class="btn btn-danger" data-a="restoreOverwrite" data-id="${esc(d.runId)}">${ic('pencil', 14)}${t('page.restore.restoreOverwriteAction')}</button>`);
+    ctas.push(
+      `<button class="btn btn-danger" data-a="restoreOverwrite" data-id="${esc(d.runId)}">${ic('pencil', 14)}${t('page.restore.restoreOverwriteAction')}</button>`,
+    );
   /* 95-05 (BKRST-05, D-02): BOTH CTAs for project archives — Overwrite arms
      only when a target workspace AND a target project are picked (payload-
      driven chips below). The server re-validates everything against the
      live doc; the client chrome never replaces that boundary. */
   if (kind === 'project' && flags?.canBackup && S.ui.restoreTarget && S.ui.restoreTargetProject)
-    ctas.push(`<button class="btn btn-danger" data-a="restoreOverwrite" data-id="${esc(d.runId)}">${ic('pencil', 14)}${t('page.restore.overwriteCta')}</button>`);
+    ctas.push(
+      `<button class="btn btn-danger" data-a="restoreOverwrite" data-id="${esc(d.runId)}">${ic('pencil', 14)}${t('page.restore.overwriteCta')}</button>`,
+    );
   if (kind === 'instance' && api.user?.isInstanceAdmin)
-    ctas.push(`<button class="btn btn-danger" data-a="restoreInstance" data-id="${esc(d.runId)}">${ic('hard-drive', 14)}${t('page.restore.restoreInstanceAction')}</button>`);
+    ctas.push(
+      `<button class="btn btn-danger" data-a="restoreInstance" data-id="${esc(d.runId)}">${ic('hard-drive', 14)}${t('page.restore.restoreInstanceAction')}</button>`,
+    );
   /* D-89-23 workspace picker (project archives): live memberships verbatim,
      esc'd names, chosen target armed for the trigger — zero memberships
      render NO picker (the empty-dropdown shape is never rendered). */
@@ -660,7 +702,9 @@ const restorePreviewBody = (d, flags) => {  const tables = Array.isArray(d.table
             w =>
               `<button class="btn btn-sm${S.ui.restoreTarget === w.id ? ' btn-primary' : ''}" data-a="restoreTargetPick" data-id="${esc(w.id)}" title="${esc(w.name)}"><span class="trunc" style="max-width:180px">${esc(w.name)}</span></button>`,
           )
-          .join('')}</div>${pickedName ? `<div class="hint" style="margin:6px 0 0">${t('page.restore.targetArmed', { name: esc(pickedName) })}</div>` : ''}</div>`
+          .join(
+            '',
+          )}</div>${pickedName ? `<div class="hint" style="margin:6px 0 0">${t('page.restore.targetArmed', { name: esc(pickedName) })}</div>` : ''}</div>`
       : '';
   /* 95-05 (D-02): second picker level — projects of the CHOSEN workspace,
      read from the same scopes payload (S.ui.backupScopes[].projects). Same
@@ -752,9 +796,7 @@ const restorePreviewDrawer = flags => {
   const p = S.ui.restorePreview;
   if (!p) return '';
   const d = S.ui.restorePreviewData;
-  const body = !d
-    ? `<div class="faint" style="padding:8px 0" aria-busy="true">${t('page.restore.listLoading')}</div>`
-    : restorePreviewBody(d.data, flags);
+  const body = !d ? `<div class="faint" style="padding:8px 0" aria-busy="true">${t('page.restore.listLoading')}</div>` : restorePreviewBody(d.data, flags);
   return `<div class="drawer-scrim" data-a="restorePreviewClose"></div><div class="drawer"><div class="drawer-h"><strong>${t('page.restore.previewTitle')}</strong><button class="ibtn" data-a="restorePreviewClose" aria-label="${t('a11y.close')}">${ic('x', 15)}</button></div><div class="drawer-b">${body}</div></div>`;
 };
 
@@ -817,7 +859,12 @@ const restoreRunTr = run => {
     archiveName && finalName && finalName !== archiveName ? `<div class="faint" style="margin-top:2px;font-size:12px">${esc(finalName)}</div>` : ''
   }${
     skipped.length
-      ? `<div class="faint" style="margin-top:2px;font-size:12px;max-width:420px;white-space:normal;line-height:1.5">${t('page.restore.skipReportLabel')}: ${esc(skipped.map(s => String(s?.table || '')).filter(Boolean).join(', '))}</div>`
+      ? `<div class="faint" style="margin-top:2px;font-size:12px;max-width:420px;white-space:normal;line-height:1.5">${t('page.restore.skipReportLabel')}: ${esc(
+          skipped
+            .map(s => String(s?.table || ''))
+            .filter(Boolean)
+            .join(', '),
+        )}</div>`
       : ''
   }${
     run.error
@@ -884,9 +931,7 @@ export function pageBackup() {
     backupPollTick();
   /* 87-04: the Phase 87 task console — the task list (payload rows verbatim)
      beside the 86-02 Run now card, with the builder form when staged open. */
-  const body = tasks.length
-    ? taskTable(tasks, flags.canBackup)
-    : empty('hard-drive', t('page.backup.emptyTitle'), t('page.backup.emptyBody'), '', 'sm', 3);
+  const body = tasks.length ? taskTable(tasks, flags.canBackup) : empty('hard-drive', t('page.backup.emptyTitle'), t('page.backup.emptyBody'), '', 'sm', 3);
 
   return `<div class="page wide">
     <div class="ph"><div><h1>${t('nav.route.backup')}</h1><p>${t('page.backup.subtitle')}</p></div></div>

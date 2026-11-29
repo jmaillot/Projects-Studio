@@ -62,7 +62,7 @@ function burstRow(g) {
      member's plain row instead of crashing the summary (Pitfall 4 posture). */
   if (!tk) return inboxItem(first, false);
   const p = proj(tk.project);
-  const tName = ({ due_reminder: 'dueReminder', past_due: 'pastDue' })[first.type] || first.type;
+  const tName = { due_reminder: 'dueReminder', past_due: 'pastDue' }[first.type] || first.type;
   const keyName = 'notif.burst.' + tName;
   const label = has(keyName) ? t(keyName, { n: g.members.length }) : t('notif.burst.generic', { n: g.members.length });
   const expTip = g.open ? t('notif.burst.collapse') : t('notif.burst.expand');
@@ -118,7 +118,14 @@ export function notifIcon(n) {
 export function inboxItem(n, on) {
   const tk = n.task ? task(n.task) : null;
   const p = n.project ? proj(n.project) : tk ? proj(tk.project) : null;
-  const typeIc = { mention: 'at-sign', assign: 'user-plus', comment: 'message-square', update: 'refresh-cw', due_reminder: 'clock', past_due: 'triangle-alert' }[n.type];
+  const typeIc = {
+    mention: 'at-sign',
+    assign: 'user-plus',
+    comment: 'message-square',
+    update: 'refresh-cw',
+    due_reminder: 'clock',
+    past_due: 'triangle-alert',
+  }[n.type];
   return `<div class="row" style="align-items:flex-start;gap:10px;padding:12px var(--gutter);border-bottom:1px solid var(--divider);cursor:pointer;position:relative;${on ? 'background:var(--surface-2);' : ''}" data-a="selNotif" data-id="${n.id}" role="button" tabindex="0">
     ${!n.read ? `<span style="position:absolute;left:6px;top:22px;width:6px;height:6px;border-radius:50%;background:var(--accent)" aria-label="${t('page.inbox.unread')}"></span>` : ''}
     ${notifIcon(n)}

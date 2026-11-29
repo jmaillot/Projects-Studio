@@ -194,16 +194,22 @@ export function renderSidebar() {
       </div>
       <div class="sgroup">
         <div class="sgroup-h">${t('common.instance')}</div>
-        ${/* 2026-11-22 owner ruling (supersedes 85-02 D-21's top-level entry):
+        ${
+          /* 2026-11-22 owner ruling (supersedes 85-02 D-21's top-level entry):
            Backup lives in the Instance group. Still UX gate only — the group
            renders for everyone and the server 403 is the control, so a Backup
-           Operator (regular user) still sees and reaches the entry. */ ''}
+           Operator (regular user) still sees and reaches the entry. */ ''
+        }
         ${api.user?.canBackup || api.user?.canRestore ? sItem('backup', routeName('backup'), 'hard-drive') : ''}
-        ${/* 79-02 (D-11): UX gate only — the server 403 is the control (the
-           layout.js:175 doctrine applies verbatim to the instance scope). */ ''}
+        ${
+          /* 79-02 (D-11): UX gate only — the server 403 is the control (the
+           layout.js:175 doctrine applies verbatim to the instance scope). */ ''
+        }
         ${api.user?.isInstanceAdmin ? sItem('governance', routeName('governance'), 'scale') : ''}
-        ${/* 102-01 (MAPUI-01/D-11): cosmetic gate — the server 403 fullstate on
-           deep-link is the control. The page fetches regardless of oidcEnabled. */ ''}
+        ${
+          /* 102-01 (MAPUI-01/D-11): cosmetic gate — the server 403 fullstate on
+           deep-link is the control. The page fetches regardless of oidcEnabled. */ ''
+        }
         ${api.user?.isInstanceAdmin && api.oidcEnabled ? sItem('mappings', routeName('mappings'), 'link') : ''}
       </div>
       <div class="sgroup" id="side-projects">

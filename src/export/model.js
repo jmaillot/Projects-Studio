@@ -61,13 +61,15 @@ export function taskProgress(t) {
    text (R12, D-54-11): every angle-bracket tag is removed, runs of
    whitespace collapse to one space and the result is trimmed. */
 export function plainText(value) {
-  return String(value ?? '')
-    /* script blocks are removed WITH their content — the payload text
+  return (
+    String(value ?? '')
+      /* script blocks are removed WITH their content — the payload text
        must never reach the export surface (T-54-03, R12). */
-    .replace(/<script[\s\S]*?<\/script\s*>/gi, '')
-    .replace(/<[^>]*>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+      .replace(/<script[\s\S]*?<\/script\s*>/gi, '')
+      .replace(/<[^>]*>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }
 
 /* Local YYYY-MM-DD from a Date — never toISOString (it is UTC). */
@@ -124,7 +126,7 @@ export function buildExportModel(doc, projectId, opts = {}, deps = {}) {
     const rank = new Map(opts.ids.map((id, i) => [id, i]));
     ordered = top.filter(t => rank.has(t.id)).sort((a, b) => rank.get(a.id) - rank.get(b.id));
   } else {
-    ordered = [...top].sort((a, b) => ((a.order ?? 0) - (b.order ?? 0)) || String(a.key || a.id).localeCompare(String(b.key || b.id)));
+    ordered = [...top].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || String(a.key || a.id).localeCompare(String(b.key || b.id)));
   }
 
   /* ---- columns ---- */
@@ -145,9 +147,7 @@ export function buildExportModel(doc, projectId, opts = {}, deps = {}) {
        `assignees`/`assigneeName` hold the comma-joined member names,
        the single cell value of the Tasks and Board sheets. */
     const ids = Array.isArray(t.assignees) ? t.assignees.filter(Boolean) : [];
-    const joined = ids.length
-      ? ids.map(id => memberName.get(id) || id).join(', ')
-      : translate('export.unassigned');
+    const joined = ids.length ? ids.map(id => memberName.get(id) || id).join(', ') : translate('export.unassigned');
     const base = {
       key: t.key || '',
       title: t.title || '',
@@ -177,7 +177,8 @@ export function buildExportModel(doc, projectId, opts = {}, deps = {}) {
       const latest = list[list.length - 1];
       base.latestComment = latest ? plainText(latest.text) : '';
       /* thread lines run newest-first (D-54-9), matching latestComment. */
-      base.thread = [...list].reverse()
+      base.thread = [...list]
+        .reverse()
         .map(c => `${c.by ? memberName.get(c.by) || c.by : ''}, ${c.at ? localISO(new Date(c.at)) : ''}, ${plainText(c.text)}`)
         .join('\n');
     }
@@ -205,15 +206,13 @@ export function buildExportModel(doc, projectId, opts = {}, deps = {}) {
           const s = t.subtasks[i];
           if (s && typeof s === 'object' && (s.parentId ?? null) === parentId) kids.push({ s, i });
         }
-        kids.sort((a, b) => (a.s.position - b.s.position) || (a.i - b.i));
+        kids.sort((a, b) => a.s.position - b.s.position || a.i - b.i);
         kids.forEach(({ s }, k) => {
           const done = !!s?.done;
           /* D-55-5: subtasks carry their OWN assignees array — never the
              hardcoded Unassigned scalars of Phase 54. */
           const sids = Array.isArray(s?.assignees) ? s.assignees.filter(Boolean) : [];
-          const sjoined = sids.length
-            ? sids.map(id => memberName.get(id) || id).join(', ')
-            : translate('export.unassigned');
+          const sjoined = sids.length ? sids.map(id => memberName.get(id) || id).join(', ') : translate('export.unassigned');
           const key = `${parentKey}.${k + 1}`;
           rows.push({
             key,
@@ -347,7 +346,7 @@ export function buildExportModel(doc, projectId, opts = {}, deps = {}) {
     open,
   }));
   /* open descending, then name ascending (plain comparison). */
-  assigneeEntries.sort((a, b) => (b.open - a.open) || plainCmp(a.name, b.name));
+  assigneeEntries.sort((a, b) => b.open - a.open || plainCmp(a.name, b.name));
 
   const charts = {
     status: [...statusCounts.values()].some(c => c > 0)
@@ -384,7 +383,7 @@ export function buildExportModel(doc, projectId, opts = {}, deps = {}) {
   const boardLanes = STATUS_IDS.map(id => {
     const cards = rows
       .filter(r => r.statusId === id)
-      .sort((a, b) => ((a.order ?? 0) - (b.order ?? 0)) || plainCmp(String(a.key), String(b.key)))
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || plainCmp(String(a.key), String(b.key)))
       .map(r => ({
         key: r.key,
         title: r.title,
@@ -420,7 +419,7 @@ export function buildExportModel(doc, projectId, opts = {}, deps = {}) {
     }
   }
   for (const e of memberEntries) e.total = e.open + e.done;
-  memberEntries.sort((a, b) => (b.open - a.open) || plainCmp(a.name, b.name));
+  memberEntries.sort((a, b) => b.open - a.open || plainCmp(a.name, b.name));
 
   /* ---- MILESTONES (R11): date-sorted; done when the date is strictly
      before the EXPORT date (the project-overview predicate

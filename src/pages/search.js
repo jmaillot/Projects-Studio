@@ -43,11 +43,15 @@ export function pageSearch() {
     .map(st => {
       const local = task(st.id);
       const p = proj(st.projectId);
-      const snip = String(st.snippet || '').replace(/<[^>]+>/g, '').slice(0, 120);
+      const snip = String(st.snippet || '')
+        .replace(/<[^>]+>/g, '')
+        .slice(0, 120);
       return `<div class="mini" data-a="openTask" data-id="${esc(st.id)}">${local ? stIcon(local.status) : stIcon('backlog')}<span class="mono faint" style="font-size:11px">${esc(st.key)}</span><span class="tt">${hl(st.title, q)}</span>${
         p ? `<span class="pj"><span class="pdot" style="--c:${pColor(p)}"></span>${esc(p.name)}</span>` : ''
       }${avStack(local?.assignees || [], 3, 'sm')}${
-        snip ? `<span class="faint" style="font-size:12px;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(snip)}</span>` : ''
+        snip
+          ? `<span class="faint" style="font-size:12px;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(snip)}</span>`
+          : ''
       }${
         /* 65-04 (D-07): the subtask-hint — the matched subtask title, highlighted
            like the title span. The row keeps data-a="openTask": clicking opens the
@@ -69,12 +73,7 @@ export function pageSearch() {
             .map(s => `<button class="badge" data-a="setSearch" data-q="${esc(s)}">${ic('history', 11)}${esc(s)}</button>`)
             .join('')}</div>`
         : total
-          ? sec(
-              'tasks',
-              t('nav.route.tasks'),
-              r.tasks.map(t => taskRow(t)).join('') + srvRows,
-              r.tasks.length + srv.length,
-            ) +
+          ? sec('tasks', t('nav.route.tasks'), r.tasks.map(t => taskRow(t)).join('') + srvRows, r.tasks.length + srv.length) +
             sec(
               'projects',
               t('nav.route.projects'),

@@ -81,10 +81,7 @@ A.instantiateTemplate = async (templateId, context = {}) => {
         me: D().me,
         project: context.project,
         actId: () => uid('a'),
-        nextKey:
-          tm.kind === 'task' && context.project && proj(context.project)
-            ? () => nextKey(proj(context.project))
-            : undefined,
+        nextKey: tm.kind === 'task' && context.project && proj(context.project) ? () => nextKey(proj(context.project)) : undefined,
       });
     }) ||
     !landed

@@ -29,12 +29,10 @@ export function teamPickModal(m, H) {
     ${
       st.draft.length
         ? `<div class="row" style="flex-wrap:wrap;gap:6px">${st.draft
-            .map(
-              id => {
-                const tm = teamsList().find(x => x.id === id);
-                return `<span class="chip">${ic('users', 12)}<b>${esc(tm?.name || id)}</b><button type="button" class="ibtn" data-a="teamPickToggle" data-v="${id}" aria-label="${t('act.remove')}">${ic('x', 12)}</button></span>`;
-              },
-            )
+            .map(id => {
+              const tm = teamsList().find(x => x.id === id);
+              return `<span class="chip">${ic('users', 12)}<b>${esc(tm?.name || id)}</b><button type="button" class="ibtn" data-a="teamPickToggle" data-v="${id}" aria-label="${t('act.remove')}">${ic('x', 12)}</button></span>`;
+            })
             .join('')}</div>`
         : ''
     }

@@ -46,8 +46,7 @@ export function ctxMenu(p) {
     const t = task(p.id);
     const s = t?.subtasks.find(x => x.id === p.sid);
     if (!t || !s) return '';
-    const Is = (act, icon, label) =>
-      `<button class="mi" data-a="${act}" data-id="${t.id}" data-sid="${s.id}">${ic(icon, 15)}${label}</button>`;
+    const Is = (act, icon, label) => `<button class="mi" data-a="${act}" data-id="${t.id}" data-sid="${s.id}">${ic(icon, 15)}${label}</button>`;
     const sibs = orderedSiblings(t.subtasks, s.parentId ?? null);
     const hasPrev = sibs.length > 1 && sibs[0].id !== s.id;
     const targets = sibs.filter(x => x.id !== s.id);
@@ -57,7 +56,7 @@ export function ctxMenu(p) {
       (s.parentId != null ? Is('moveSubUp', 'arrow-up', tMsg('act.moveSubUp')) : '') +
       (hasPrev ? Is('moveSubDown', 'arrow-down', tMsg('act.moveSubDown')) : '') +
       (targets.length ? Is('reparentSub', 'corner-down-right', tMsg('act.reparentSub')) : '') +
-      ((s.parentId != null || hasPrev || targets.length) ? sep : '') +
+      (s.parentId != null || hasPrev || targets.length ? sep : '') +
       `<button class="mi danger" data-a="rmSub" data-id="${t.id}" data-sid="${s.id}">${ic('trash-2', 15)}${tMsg('act.delete')}</button>`
     );
   }

@@ -54,16 +54,15 @@ const mapTr = m => {
     ? `<span class="badge amber">${t(m.deadReason === 'workspace-deleted' ? 'page.mappings.deadBadgeDeleted' : 'page.mappings.deadBadgeArchived')}</span>`
     : '';
   /* SPA-01 team cell — keyed off teamMissing (106-02 handoff, Pitfall 2). */
-  const teamCell = m.teamMissing
-    ? `<span class="badge amber">${t('page.mappings.teamMissingBadge')}</span>`
-    : esc(m.teamName || '—');
+  const teamCell = m.teamMissing ? `<span class="badge amber">${t('page.mappings.teamMissingBadge')}</span>` : esc(m.teamName || '—');
   /* D-90 staged inline-confirm (the govRoleRevoke pattern): the staged row
      swaps its controls for the verbatim lazy-revocation copy + confirm/
      cancel pair. The id is the OPAQUE Phase 101 row id — never a
      GUID+workspace composite (Phase 101 D-08). */
-  const ctl = S.ui.mapStage === m.id
-    ? `<span class="row" style="gap:8px;max-width:340px"><span class="hint">${t('page.mappings.deleteCopy')}</span>${S.ui.mapRows.filter(r => r.groupGuid === m.groupGuid && r.workspaceId === m.workspaceId).length === 1 ? `<span class="hint">${t('page.mappings.deleteCopyRole')}</span>` : ''}<button class="btn btn-danger btn-sm" data-a="mapDeleteConfirm" data-id="${esc(m.id)}">${t('page.mappings.deleteConfirm')}</button><button class="btn btn-secondary btn-sm" data-a="mapDeleteCancel">${t('common.cancel')}</button></span>`
-    : `<span class="row" style="gap:8px"><button class="btn btn-secondary btn-sm" data-a="mapEditAsk" data-id="${esc(m.id)}">${t('page.mappings.edit')}</button><button class="btn btn-secondary btn-sm" data-a="mapDeleteAsk" data-id="${esc(m.id)}">${t('page.mappings.delete')}</button></span>`;
+  const ctl =
+    S.ui.mapStage === m.id
+      ? `<span class="row" style="gap:8px;max-width:340px"><span class="hint">${t('page.mappings.deleteCopy')}</span>${S.ui.mapRows.filter(r => r.groupGuid === m.groupGuid && r.workspaceId === m.workspaceId).length === 1 ? `<span class="hint">${t('page.mappings.deleteCopyRole')}</span>` : ''}<button class="btn btn-danger btn-sm" data-a="mapDeleteConfirm" data-id="${esc(m.id)}">${t('page.mappings.deleteConfirm')}</button><button class="btn btn-secondary btn-sm" data-a="mapDeleteCancel">${t('common.cancel')}</button></span>`
+      : `<span class="row" style="gap:8px"><button class="btn btn-secondary btn-sm" data-a="mapEditAsk" data-id="${esc(m.id)}">${t('page.mappings.edit')}</button><button class="btn btn-secondary btn-sm" data-a="mapDeleteAsk" data-id="${esc(m.id)}">${t('page.mappings.delete')}</button></span>`;
   return `<tr><td style="padding-left:14px"><span class="trunc" style="display:inline-block;max-width:220px;vertical-align:bottom;font-weight:600">${esc(m.label || '')}</span>${deadBadge}</td><td><span class="faint mono trunc" style="display:inline-block;max-width:260px;vertical-align:bottom">${esc(m.groupGuid || '')}</span></td><td style="text-align:left"><span class="faint trunc" style="display:inline-block;max-width:180px;vertical-align:bottom">${esc(m.workspaceName || '—')}</span></td><td style="text-align:left">${teamCell}</td><td style="text-align:left"><span class="badge">${t('common.role.' + (m.role || 'member'))}</span></td><td style="text-align:left">${esc(String(m.liveMembers ?? 0))}</td><td style="text-align:left"><span class="faint">${esc(ago(m.createdAt))}</span></td><td style="text-align:left">${ctl}</td></tr>`;
 };
 
@@ -223,7 +222,12 @@ const usageSection = () => {
     const [tail2] = splitFirst(rest);
     const [guid, reason] = splitFirst(tail2);
     const label = USAGE_ACTION_KEYS[delta] ? t(USAGE_ACTION_KEYS[delta]) : esc(delta);
-    const reasonLabel = reason && USAGE_REASON_KEYS[reason] ? `<span class="faint">${t(USAGE_REASON_KEYS[reason])}</span>` : reason ? `<span class="faint">${esc(reason)}</span>` : '';
+    const reasonLabel =
+      reason && USAGE_REASON_KEYS[reason]
+        ? `<span class="faint">${t(USAGE_REASON_KEYS[reason])}</span>`
+        : reason
+          ? `<span class="faint">${esc(reason)}</span>`
+          : '';
     const groupName = (S.ui.mapRows || []).find(r => r.groupGuid === guid)?.label;
     return `<tr><td style="padding-left:14px"><span class="row" style="gap:8px"><span class="badge">${label}</span>${reasonLabel}</span></td><td><span class="faint mono trunc" style="display:inline-block;max-width:260px;vertical-align:bottom">${esc(guid)}</span></td><td style="text-align:left"><span class="trunc" style="display:inline-block;max-width:200px;vertical-align:bottom">${esc(groupName || guid)}</span></td><td style="text-align:left"><span class="faint trunc" style="display:inline-block;max-width:200px;vertical-align:bottom">${esc(u.targetName || '')}</span></td><td style="text-align:left"><span class="faint">${esc(ago(u.createdAt))}</span></td></tr>`;
   };

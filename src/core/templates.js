@@ -105,12 +105,7 @@ export function sanitizeTemplate(record, uidFactory, index = 0) {
   const src = record && typeof record === 'object' ? record : {};
   const kind = src.kind === 'project' ? 'project' : 'task';
   const out = {};
-  out.id =
-    typeof src.id === 'string' && src.id
-      ? src.id
-      : typeof uidFactory === 'function'
-        ? uidFactory()
-        : 'tpl' + (index + 1);
+  out.id = typeof src.id === 'string' && src.id ? src.id : typeof uidFactory === 'function' ? uidFactory() : 'tpl' + (index + 1);
   out.kind = kind;
   out.name = typeof src.name === 'string' ? src.name : '';
   out.icon = typeof src.icon === 'string' ? src.icon : '';
@@ -186,9 +181,7 @@ export function normalizeTemplatesData(data, uidFactory, opts = {}) {
          sanitizer), while any body delta (new tree, new subtask, changed
          field) falls through to full validation. */
       const prev = storedById.get(t.id);
-      const unchanged =
-        !!prev &&
-        JSON.stringify(sanitizeTemplate(prev, null, i)?.body ?? null) === JSON.stringify(t.body);
+      const unchanged = !!prev && JSON.stringify(sanitizeTemplate(prev, null, i)?.body ?? null) === JSON.stringify(t.body);
       if (!unchanged) {
         for (const tree of trees) {
           const verdict = validateSubtree(tree);
@@ -349,8 +342,7 @@ function buildTaskRow(entry, projectId, today, uidFactory, order) {
 export function instantiateTemplate(tmpl, uidFactory, today, keyFn) {
   const t = tmpl && typeof tmpl === 'object' ? tmpl : {};
   const body = t.body && typeof t.body === 'object' ? t.body : {};
-  if (t.kind !== 'project')
-    return { project: null, tasks: [buildTaskRow(body, null, today, uidFactory, 1)] };
+  if (t.kind !== 'project') return { project: null, tasks: [buildTaskRow(body, null, today, uidFactory, 1)] };
   const p = {
     id: uidFactory('p'),
     name: typeof body.name === 'string' ? body.name : '',
@@ -443,7 +435,13 @@ function subDrafts(list, today) {
   return (Array.isArray(list) ? list : [])
     .filter(s => s && typeof s === 'object')
     .map(s => {
-      const d = { id: s.id, parentId: s.parentId === null ? null : s.parentId, position: Number.isSafeInteger(s.position) ? s.position : 0, title: typeof s.title === 'string' ? s.title : '', done: false };
+      const d = {
+        id: s.id,
+        parentId: s.parentId === null ? null : s.parentId,
+        position: Number.isSafeInteger(s.position) ? s.position : 0,
+        title: typeof s.title === 'string' ? s.title : '',
+        done: false,
+      };
       if (typeof s.note === 'string') d.note = s.note;
       const off = dayDiff(today, s.due);
       if (off !== undefined) d.dueOffsetDays = off;

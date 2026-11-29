@@ -109,7 +109,7 @@ export function matchF(t, f) {
     /* D-55-12 any-of: a task matches when ANY selected member is in
        assignees[]; 'none' is the empty-array sentinel so Unassigned tasks
        keep matching. */
-    hit = f.v.some(v => (v === 'none' ? !(t.assignees?.length) : t.assignees?.includes(v)));
+    hit = f.v.some(v => (v === 'none' ? !t.assignees?.length : t.assignees?.includes(v)));
   else if (f.f === 'due') {
     hit = f.v.some(v => {
       if (v === 'nodate') return !t.due;
@@ -182,7 +182,7 @@ export function groupTasks(ts, g) {
     ].map(x => ({ ...x, html: ic('calendar', 14) }));
   groups.forEach(G => {
     G.tasks = ts.filter(t => {
-      if (g === 'assignee') return G.key === 'none' ? !(t.assignees?.length) : t.assignees?.includes(G.key);
+      if (g === 'assignee') return G.key === 'none' ? !t.assignees?.length : t.assignees?.includes(G.key);
       if (g === 'due') return matchF(t, { f: 'due', op: 'is', v: [G.key] });
       return t[g] === G.key;
     });

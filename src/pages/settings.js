@@ -1,6 +1,13 @@
 /* =====================================================================
    SETTINGS · AUTH · ONBOARDING · DESIGN SYSTEM · SYSTEM STATES
-   ===================================================================== */import { availableLocales, formatDate, formatTime, getLocale, isAutoDateFmt, t } from '../core/i18n.js';
+   ===================================================================== */ import {
+  availableLocales,
+  formatDate,
+  formatTime,
+  getLocale,
+  isAutoDateFmt,
+  t,
+} from '../core/i18n.js';
 import { ago, clamp, dOff, deviceLabel, esc, foldForSearch, fmtDate } from '../core/utils.js';
 import { ic, wsLogo } from '../core/icons.js';
 import { D, S, isMemberAdmin, me, projTeams, team } from '../core/store.js';
@@ -165,9 +172,8 @@ export const langSel = v =>
 export const tzOffsetLabel = zone => {
   try {
     return (
-      new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: 'shortOffset' })
-        .formatToParts(new Date())
-        .find(p => p.type === 'timeZoneName')?.value || ''
+      new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: 'shortOffset' }).formatToParts(new Date()).find(p => p.type === 'timeZoneName')
+        ?.value || ''
     );
   } catch {
     return '';
@@ -369,11 +375,7 @@ export function settingsBody(sec, title) {
     case 'datetime':
       return (
         H(t('settings.datetime.lead')) +
-        srow(
-          t('settings.datetime.tzTitle'),
-          t('settings.datetime.tzDesc'),
-          tzCombobox(),
-        ) +
+        srow(t('settings.datetime.tzTitle'), t('settings.datetime.tzDesc'), tzCombobox()) +
         srow(
           t('settings.datetime.dateTitle'),
           `${t('settings.datetime.preview')} <b>${fmtDate(dOff(8))}</b>`,
@@ -454,7 +456,9 @@ export function settingsBody(sec, title) {
             render();
           })
           .catch(() => {});
-        return H(t('settings.nav.templates')) + `<div class="sblock" style="margin-top:0"><p class="hint" aria-busy="true">${t('page.states.loading')}</p></div>`;
+        return (
+          H(t('settings.nav.templates')) + `<div class="sblock" style="margin-top:0"><p class="hint" aria-busy="true">${t('page.states.loading')}</p></div>`
+        );
       }
       return H(t('settings.templates.lead')) + mod.renderTemplateSettings();
     }
@@ -465,7 +469,9 @@ export function settingsBody(sec, title) {
         ? /* perm-t (112-01) — narrow table, min-width deliberately omitted. */
           `<div class="panel" style="overflow-x:auto"><table class="perm-t"><thead><tr><th style="padding-left:14px">${t('settings.colProject')}</th><th style="text-align:left">${t('settings.colTeams')}</th><th style="text-align:left">${t('settings.colStatus')}</th><th></th></tr></thead><tbody>${active
             .map(p => {
-              const tmNames = projTeams(p).map(id => team(id)?.name).filter(Boolean);
+              const tmNames = projTeams(p)
+                .map(id => team(id)?.name)
+                .filter(Boolean);
               return `<tr><td><a class="row" href="#" data-a="go" data-r="project" data-id="${p.id}" style="color:inherit;text-decoration:none">${pIcon(p, '', 14)}<b style="font-weight:500">${esc(p.name)}</b></a></td><td class="faint">${tmNames.length ? esc(tmNames.join(', ')) : '<span class="faint">—</span>'}</td><td><span class="badge faint">${esc(p.status)}</span></td><td></td></tr>`;
             })
             .join('')}</tbody></table></div>`
@@ -489,7 +495,21 @@ export function settingsBody(sec, title) {
         ) +
         srow(t('settings.projects.showDone'), '', tog('showDoneBoard', P.showDoneBoard !== false)) +
         `<div class="sblock"><h2>${t('settings.projects.active')}</h2>${activeRows}</div>` +
-        `<div class="sblock"><h2>${t('settings.projects.archived')}</h2>${arch.length ? /* perm-t (112-01) — narrow table, min-width deliberately omitted. */ `<div class="panel" style="overflow-x:auto"><table class="perm-t"><thead><tr><th style="padding-left:14px">${t('settings.colProject')}</th><th style="text-align:left">${t('settings.colTeams')}</th><th style="text-align:left">${t('settings.colStatus')}</th><th></th></tr></thead><tbody>${arch.map(p => `<tr><td><span class="row" style="gap:8px">${pIcon(p, '', 14)}<b style="font-weight:500">${esc(p.name)}</b></span></td><td class="faint">${(() => { const tmNames = projTeams(p).map(id => team(id)?.name).filter(Boolean); return tmNames.length ? esc(tmNames.join(', ')) : '<span class="faint">—</span>'; })()}</td><td><span class="badge faint">${esc(p.status)}</span></td><td><span class="row" style="gap:8px"><button class="btn btn-secondary btn-sm" data-a="restoreProject" data-id="${p.id}">${t('act.restore')}</button><button class="btn btn-danger-ghost btn-sm" data-a="delProject" data-id="${p.id}">${t('act.delete')}</button></span></td></tr>`).join('')}</tbody></table></div>` : `<p class="faint" style="padding:12px 0">${t('settings.projects.noArchived')}</p>`}<div style="margin-top:12px"><button class="btn btn-secondary btn-sm" data-a="go" data-r="archive">${ic('archive', 13)}${t('settings.projects.openArchive')}</button></div></div>`
+        `<div class="sblock"><h2>${t('settings.projects.archived')}</h2>${
+          arch.length
+            ? /* perm-t (112-01) — narrow table, min-width deliberately omitted. */ `<div class="panel" style="overflow-x:auto"><table class="perm-t"><thead><tr><th style="padding-left:14px">${t('settings.colProject')}</th><th style="text-align:left">${t('settings.colTeams')}</th><th style="text-align:left">${t('settings.colStatus')}</th><th></th></tr></thead><tbody>${arch
+                .map(
+                  p =>
+                    `<tr><td><span class="row" style="gap:8px">${pIcon(p, '', 14)}<b style="font-weight:500">${esc(p.name)}</b></span></td><td class="faint">${(() => {
+                      const tmNames = projTeams(p)
+                        .map(id => team(id)?.name)
+                        .filter(Boolean);
+                      return tmNames.length ? esc(tmNames.join(', ')) : '<span class="faint">—</span>';
+                    })()}</td><td><span class="badge faint">${esc(p.status)}</span></td><td><span class="row" style="gap:8px"><button class="btn btn-secondary btn-sm" data-a="restoreProject" data-id="${p.id}">${t('act.restore')}</button><button class="btn btn-danger-ghost btn-sm" data-a="delProject" data-id="${p.id}">${t('act.delete')}</button></span></td></tr>`,
+                )
+                .join('')}</tbody></table></div>`
+            : `<p class="faint" style="padding:12px 0">${t('settings.projects.noArchived')}</p>`
+        }<div style="margin-top:12px"><button class="btn btn-secondary btn-sm" data-a="go" data-r="archive">${ic('archive', 13)}${t('settings.projects.openArchive')}</button></div></div>`
       );
     }
     case 'my-access': {
@@ -547,13 +567,14 @@ export function settingsBody(sec, title) {
       /* D-04: the label is CLIENT-CHOSEN at subscribe time — Enable opens an
          inline naming step prefilled with the UA-derived suggestion, so two
          identical setups don't collide as identical rows (59-03 UAT finding). */
-      const naming = cfg && !localOn && S.ui.pushNaming
-        ? `<div class="sblock" style="padding:8px 0"><div class="row" style="gap:8px;flex-wrap:wrap">
+      const naming =
+        cfg && !localOn && S.ui.pushNaming
+          ? `<div class="sblock" style="padding:8px 0"><div class="row" style="gap:8px;flex-wrap:wrap">
              <input class="input" id="push-name" style="max-width:280px" value="${esc(S.ui.pushNaming)}" aria-label="${t('settings.notif.pushNameLabel')}">
              <button class="btn btn-primary btn-sm" data-a="pushEnableConfirm">${t('common.save')}</button>
              <button class="btn btn-secondary btn-sm" data-a="pushEnableCancel">${t('common.cancel')}</button>
            </div></div>`
-        : '';
+          : '';
       const master = cfg
         ? srow(
             t('settings.notif.pushEnable'),
@@ -874,7 +895,7 @@ export function settingsBody(sec, title) {
               .join('')}</tbody></table></div>`
           : `<p class="faint" style="padding:12px 0">${t('settings.sessions.noSessions')}</p>`) +
         `<div style="margin-top:16px"><button class="btn btn-danger-ghost" data-a="revokeAll" ${rows.length > 1 ? '' : 'disabled'}>${t('settings.sessions.revokeAll')}</button></div>`
-      )
+      );
     }
   }
   return page404();

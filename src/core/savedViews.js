@@ -99,7 +99,8 @@ function readNamedMap(workspaceId) {
       if (!rows || typeof rows !== 'object' || Array.isArray(rows)) continue;
       const map = {};
       for (const [ln, row] of Object.entries(rows)) {
-        if (row && typeof row === 'object' && row.name && typeof row.blob === 'object' && row.blob) map[ln] = { name: String(row.name), blob: sanitizeViewBlob(row.blob) };
+        if (row && typeof row === 'object' && row.name && typeof row.blob === 'object' && row.blob)
+          map[ln] = { name: String(row.name), blob: sanitizeViewBlob(row.blob) };
       }
       if (Object.keys(map).length) out[key] = map;
     }

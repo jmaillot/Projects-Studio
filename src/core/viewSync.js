@@ -48,7 +48,15 @@ export async function hydrateViews() {
     S.views = getLocalSavedViews(wsId);
     return;
   }
-  const keys = ['tasks', 'mytasks', ...(Array.isArray(D().projects) ? D().projects.filter(p => p?.id).map(p => `p:${p.id}`) : [])];
+  const keys = [
+    'tasks',
+    'mytasks',
+    ...(Array.isArray(D().projects)
+      ? D()
+          .projects.filter(p => p?.id)
+          .map(p => `p:${p.id}`)
+      : []),
+  ];
   let unauthorized = false;
   for (const key of keys) {
     const r = await getViews(wsId, key);
@@ -72,7 +80,17 @@ export { removeLocalSavedView };
 
 /* ---------- named views (Phase 57 plan 02, VIEW-02, D-10/D-11/D-12) ---------- */
 
-import { cachedNamedViews, getLocalNamedViews, isNamedViewKey, removeLocalNamedView, setLocalNamedView, setNamedViewsCache, NAMED_VIEW_KEYS, NAMED_VIEW_MAX, NAMED_VIEW_BLOB_MAX_BYTES } from './savedViews.js';
+import {
+  cachedNamedViews,
+  getLocalNamedViews,
+  isNamedViewKey,
+  removeLocalNamedView,
+  setLocalNamedView,
+  setNamedViewsCache,
+  NAMED_VIEW_KEYS,
+  NAMED_VIEW_MAX,
+  NAMED_VIEW_BLOB_MAX_BYTES,
+} from './savedViews.js';
 
 /* Snapshot of the current live view through the whitelist — never a whole-
    object clone: `q` and every `_`-prefixed render-time transient (e.g. the
@@ -145,7 +163,10 @@ export async function deleteViewRow(workspaceId, key, name) {
     await refreshNamedViews();
     return null;
   }
-  const r = await call('DELETE', `/api/me/views?workspace=${encodeURIComponent(workspaceId || '')}&key=${encodeURIComponent(key || '')}&name=${encodeURIComponent(name || '')}`);
+  const r = await call(
+    'DELETE',
+    `/api/me/views?workspace=${encodeURIComponent(workspaceId || '')}&key=${encodeURIComponent(key || '')}&name=${encodeURIComponent(name || '')}`,
+  );
   if (r.ok) {
     await refreshNamedViews();
     return null;

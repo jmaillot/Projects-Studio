@@ -86,12 +86,18 @@ const bannerMod = () => import('./features/install-banner.js');
 const bannerChunkFailed = err => console.warn('install banner chunk failed', err);
 addEventListener('beforeinstallprompt', e => {
   e.preventDefault?.();
-  bannerMod().then(m => m.onBip(e)).catch(bannerChunkFailed);
+  bannerMod()
+    .then(m => m.onBip(e))
+    .catch(bannerChunkFailed);
 });
 addEventListener('appinstalled', () => {
-  bannerMod().then(m => m.onInstalled()).catch(bannerChunkFailed);
+  bannerMod()
+    .then(m => m.onInstalled())
+    .catch(bannerChunkFailed);
 });
-bannerMod().then(m => m.checkIos()).catch(bannerChunkFailed);
+bannerMod()
+  .then(m => m.checkIos())
+  .catch(bannerChunkFailed);
 
 /* The locale change re-renders the app: one listener, one re-render, never
    batched or debounced (D-01). The loop guard in applyPrefs() keeps this from
@@ -419,7 +425,11 @@ async function seedLegacyLocale() {
       return;
     }
     if (!ws.ok) toast(tk('err.wsLoadFailed'), { kind: 'err', ms: 8000 });
-    else { await seedLegacyLocale(); await hydrateNotifPrefs(); await hydrateViews(); } // G-34-6: adopt the stored prefs before the first render
+    else {
+      await seedLegacyLocale();
+      await hydrateNotifPrefs();
+      await hydrateViews();
+    } // G-34-6: adopt the stored prefs before the first render
     deepLink = restFromPath;
   }
 

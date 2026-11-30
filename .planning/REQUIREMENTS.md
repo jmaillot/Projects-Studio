@@ -59,8 +59,18 @@ Requirements for this milestone. Each maps to roadmap phases (traceability below
 
 ## Traceability
 
-Filled by roadmap after phase mapping.
-
-| Requirement | Phase |
-|-------------|-------|
-| (pending) | — |
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| OIDC-01 | Phase 130 | Pending |
+| OIDC-02 | Phase 130 | Pending |
+| OIDC-03 | Phase 131 | Pending |
+| OIDC-04 | Phase 130 | Pending |
+| OIDC-05 | Phase 130 | Pending |
+| OIDC-06 | Phase 130 | Pending |
+| OIDC-07 | Phase 130 | Pending |
+| OIDC-08 | Phase 132 | Pending |
+| OIDC-09 | Phase 131 | Pending |
+| OIDC-10 | Phase 131 | Pending |
+| OIDC-11 | Phase 132 | Pending |
+| OIDC-12 | Phase 133 | Pending |
+| OIDC-13 | Phase 133 | Pending |

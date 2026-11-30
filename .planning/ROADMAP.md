@@ -2,28 +2,80 @@
 
 ## Milestones
 
-- ✅ **v3.15 MCP v2 — the Complete Agent Surface** — Phases 126–129 (shipped 2026-11-30 — [archive](milestones/v3.15-ROADMAP.md))
-- ✅ **v3.14 Backlog Debt Clearance** — Phases 121–125 (shipped 2026-11-30 — [archive](milestones/v3.14-ROADMAP.md))
-- ✅ **v3.13 Sweep Fix & Picker Design** — Phases 119–120 (shipped 2026-11-29 — [archive](milestones/v3.13-ROADMAP.md))
-- ✅ v3.12 Test Stability & Polish (Shipped: 2026-11-29 — Phase 118 — [archive](milestones/v3.12-ROADMAP.md))
-- ✅ v3.11 Design-Language Sweep (Shipped: 2026-11-29 — Phases 116–117 — [archive](milestones/v3.11-ROADMAP.md))
-- ✅ v3.10 Housekeeping Debts (Shipped: 2026-11-29 — Phases 114–115 — [archive](milestones/v3.10-ROADMAP.md))
-- ✅ v3.9 Backup & Settings UI Refresh (Shipped: 2026-11-29 — Phases 111–113 — [archive](milestones/v3.9-ROADMAP.md))
-- ✅ v3.8 Governance UI Refresh (Shipped: 2026-11-29 — Phases 109–110 — [archive](milestones/v3.8-ROADMAP.md))
-- ✅ v3.7 Mappings UX & Team Mapping (Shipped: 2026-11-29 — Phases 106–108 — [archive](milestones/v3.7-ROADMAP.md))
-- ✅ v3.6 Entra ID Mappings & Restore Sources (Shipped: 2026-11-28 — Phases 101–105 — [archive](milestones/v3.6-ROADMAP.md))
-- ✅ v3.5 Backup Destinations SMB & FTP (Shipped: 2026-11-27 — Phases 96–100)
-- ✅ v3.4 UX Polish & Backup Console Refinement (Shipped: 2026-11-24 — Phases 91–95)
+🚧 **v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default** (current — phases 130–133)
+- ✅ **v3.15 MCP v2 — the Complete Agent Surface** (shipped 2026-11-30, phases 126–129)
 
-*(full shipped-milestone history lives in PROJECT.md + CHANGELOG.md)*
+## Phases
 
----
+- [ ] **Phase 130: Config Resolver & Backward-Compat Pin** — Derived mode contract (pkce/secret/cert), fail-closed ambiguity matrix, `*_FILE` variants, byte-pin secret preservation, named-mode boot log
+- [ ] **Phase 131: Assertion Builder & Mode Dispatch** — PS256 private_key_jwt builder proven by golden vectors, then wired into the token-body switch for cert mode
+- [ ] **Phase 132: Flow State Integrity & Mock-IdP E2E** — PKCE-always across all three modes, consume-once invariant, full mode-matrix e2e
+- [ ] **Phase 133: Docs, Settings Surface & Security Review** — Three Entra setup checklists, AADSTS symptom table, rotation runbook, seed TODO discharge, log-sink review gates
 
-**v3.14 Backlog Debt Clearance** (shipped 2026-11-30): closed release bookkeeping (CHANGELOG 3.13.0 + version/lock alignment + identity test), archive hygiene (18 phase dirs), the 260-file prettier gap (repo-wide `prettier --check` green, test/ last), the dead e2e gate (159 tests, 0 import aborts), and the three R-16 parks (closed "documented, cause identified, unfixed" on the settled tree) — zero product behaviour change. Full detail: [milestones/v3.14-ROADMAP.md](milestones/v3.14-ROADMAP.md).
+## Phase Details
 
----
+### Phase 130: Config Resolver & Backward-Compat Pin
+**Goal**: Self-hosters get a derived, fail-closed auth mode at boot — secret-less PKCE by default, secret mode preserved byte-identically, certificate material validated before first use
+**Depends on**: Nothing (first phase of milestone)
+**Requirements**: OIDC-01, OIDC-02, OIDC-04, OIDC-05, OIDC-06, OIDC-07
+**Success Criteria** (what must be TRUE):
+  1. A self-hoster with no credential env vars set boots, is redirected through SSO, and logs in successfully via PKCE (public client) with no secret or certificate configured
+  2. A self-hoster with an existing secret config boots and logs in exactly as before — the token POST body is byte-identical (proven by a byte-pin test written before any dispatch code changes)
+  3. A config with credentials provided via `*_FILE` paths (`OIDC_CLIENT_CERT_FILE`, `OIDC_CLIENT_KEY_FILE`, `OIDC_CLIENT_SECRET_FILE`) resolves the same as inline values
+  4. Ambiguous configs (secret+cert both set, cert without key, both inline and `_FILE` for the same credential) are refused at boot with a clear named reason, and a previously-booting legacy config still boots identically after upgrade
+  5. The boot log names the resolved mode (`oidc: mode=pkce|secret|cert`) and never contains any credential content
+**Plans**: TBD
 
-## v3.15 MCP v2 — the Complete Agent Surface
+### Phase 131: Assertion Builder & Mode Dispatch
+**Goal**: Certificate-mode self-hosters authenticate with per-exchange signed JWT client assertions built on node:crypto, proven standalone before touching the token path
+**Depends on**: Phase 130
+**Requirements**: OIDC-03, OIDC-09, OIDC-10
+**Success Criteria** (what must be TRUE):
+  1. A self-hoster configured with cert+key PEM completes SSO login end-to-end — Entra (or the mock IdP) accepts the client assertion and issues tokens
+  2. The assertion builder passes golden-vector contract tests standalone (PS256 signature verified, `x5t#S256` = base64url(SHA-256(DER)), `aud` = exact tenant token endpoint, fresh `jti` per exchange, `exp` ≤ 10 min) before any wiring into `exchangeCode`
+  3. Cert+key PEM pairs are parsed and pair-validated at boot — a mismatched or unparseable pair is refused at boot, never fails lazily at first token exchange
+  4. Inline PEM works in both raw multi-line and `\n`-escaped forms (owner ruling), and the whole path uses node:crypto only with zero new npm dependencies
+**Plans**: TBD
 
-**v3.15 MCP v2** (shipped 2026-11-30): the MCP server became the complete agent surface — doc tools (templates instantiators, views, labels, notifications, prefs), rich search (FTS5 + composable filters with per-row visibility), ops read-only behind capability inheritance with the D-128-1 hardened governance gate, and outbound push (per-session SSE, hollow-payload events, post-commit emit hooks, fire-and-forget delivery) — registry 51 → 61 tools, zero deps / zero DDL / zero pin moves. Full detail: [milestones/v3.15-ROADMAP.md](milestones/v3.15-ROADMAP.md).
+### Phase 132: Flow State Integrity & Mock-IdP E2E
+**Goal**: PKCE is a constant layer in every mode and the login flow state machine survives all three modes without regression — proven end-to-end against a mock IdP
+**Depends on**: Phase 131
+**Requirements**: OIDC-08, OIDC-11
+**Success Criteria** (what must be TRUE):
+  1. A fresh S256 code_verifier/challenge is generated and sent in every login attempt in ALL three modes — never reused, verified in the token exchange by the mock IdP per mode
+  2. Flow state is consume-once on every callback exit: a replayed callback, a second exchange, or an aborted login never re-uses a verifier or flow key (mock-IdP byte-level assertions)
+  3. A server restart mid-login lands the user on a clean `sso=error` redirect (in-memory flow state kept per owner ruling; single-process limitation documented, no DDL)
+  4. All three modes pass the mock-IdP e2e mode matrix — one test per mode, including the S256-literal and aud byte assertions
+**Plans**: TBD
 
+### Phase 133: Docs, Settings Surface & Security Review
+**Goal**: Self-hosters and operators can pick, configure, diagnose and rotate each of the three modes without reading source — and the credential-leak and oracle invariants are review-gated
+**Depends on**: Phase 132
+**Requirements**: OIDC-12, OIDC-13
+**Success Criteria** (what must be TRUE):
+  1. DEPLOY.md carries a setup checklist per mode (public-client flows toggle for PKCE, cert upload for cert mode, secret for secret mode), an env-var matrix, and the PKCE-always rationale
+  2. An operator facing a failed token exchange can diagnose from the AADSTS symptom table (7000215/7000218/700025/50148/9002327-family rows) without reading code
+  3. Credential rotation is a runbook: secret rotation and cert rotation each have a documented step-by-step procedure
+  4. The SEED-261130-oidc-token-auth-modes post-implementation doc TODO is discharged item by item (three-mode docs, env-var matrix, fail-closed rules, Entra setup per mode, settings/validation messaging)
+  5. Static review gates hold the invariants: no credential material in any log sink, no `===` comparison on credential contents, D-02 no-oracle refusal discipline intact
+**Plans**: TBD
+
+## Progress
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 130. Config Resolver & Backward-Compat Pin | 0/0 | Not started | - |
+| 131. Assertion Builder & Mode Dispatch | 0/0 | Not started | - |
+| 132. Flow State Integrity & Mock-IdP E2E | 0/0 | Not started | - |
+| 133. Docs, Settings Surface & Security Review | 0/0 | Not started | - |
+
+## Coverage
+
+13/13 v1 requirements mapped — no orphans, no duplicates:
+
+| Requirement | Phase |
+|-------------|-------|
+| OIDC-01, OIDC-02, OIDC-04, OIDC-05, OIDC-06, OIDC-07 | 130 |
+| OIDC-03, OIDC-09, OIDC-10 | 131 |
+| OIDC-08, OIDC-11 | 132 |
+| OIDC-12, OIDC-13 | 133 |

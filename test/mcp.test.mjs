@@ -2115,3 +2115,106 @@ test('127-01 Task 2: cross-filters — compose-stack, filter-clobber honest empt
   assert.equal(unknownMember.isError, true);
   assert.match(String(unknownMember.data), /Unknown member/);
 });
+
+test('127-01 Task 3: revoke-then-search — private-project FTS hits never surface, mid-session revocation included (SRCH-02, SC-2)', async () => {
+  /* ANTI-TAUTOLOGY: every expectation below is hand-derived from the D-50-5
+     predicate (public ∨ memberId ∈ p.members ∨ member's live team ∈ p.teams,
+     with the admin/owner exemption) — never from production visibility code.
+     The FTS index carries NO ACLs, so the visibleTasks gate is the only
+     defense (T-127-01); membership is mutated by doc-patch MID-SESSION on the
+     SAME session id — restarting the server would defeat the per-call
+     readableProjectIds freshness assertion. */
+  const ownKey = (await createKey({ label: 'AdvSearchOwner', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const ownSid = await handshake(ownKey);
+  const mateKey2 = (await viewMate.client.post('/api/keys', { label: 'AdvSearchMate', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const mateSid2 = await handshake(mateKey2);
+  const mateMid = memberIdOf('viewsmate@test.local');
+  const ownerCall = (name, args) => callTool(ownKey, name, args, ownSid);
+  const mateCall = (name, args) => callTool(mateKey2, name, args, mateSid2);
+  const patchProject = members => {
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+      const doc = JSON.parse(row.doc);
+      const p = doc.data.projects.find(p => p.id === 'p_advsearch');
+      if (p) p.members = members;
+      else
+        doc.data.projects.push({
+          id: 'p_advsearch',
+          key: 'SECR',
+          name: 'Adv Search Private',
+          desc: '',
+          status: 'active',
+          private: true,
+          members,
+          teams: [],
+          archived: false,
+        });
+      db.prepare('update workspaces set doc = ?, revision = revision + 1 where id = ?').run(JSON.stringify(doc), wsId);
+    });
+  };
+  try {
+    patchProject([]); // private, NO members — invisible to every non-admin
+
+    /* The owner (admin exemption) creates the FTS-indexed task inside the
+       private project through the tool round-trip (fold-at-write via
+       syncTaskFts in writeDoc). */
+    const created = await ownerCall('create_task', { project: 'SECR', title: 'Élodie privée secrète' });
+    assert.equal(created.isError, false, `owner create in private project: ${JSON.stringify(created.data)}`);
+    const secretId = created.data.task.id;
+    /* Query 'privée' is unique to this task — the public Élodie fixture never
+       collides (implicit AND of folded tokens). */
+    const q = { query: 'privée' };
+
+    /* Actor-relative gate (SC-2): the admin CAN read it... */
+    const ownerHit = await ownerCall('search_tasks_advanced', q);
+    assert.equal(ownerHit.isError, false);
+    assert.ok(
+      ownerHit.data.tasks.some(t => t.id === secretId),
+      'admin owner sees the private-project hit',
+    );
+    /* ...while the member-role mate (not in p.members) gets an honest empty —
+       same FTS index, same query, different actor. */
+    const mateBefore = await mateCall('search_tasks_advanced', q);
+    assert.equal(mateBefore.isError, false, `mate pre-grant search must not error: ${JSON.stringify(mateBefore.data)}`);
+    assert.deepEqual({ total: mateBefore.data.total, tasks: mateBefore.data.tasks }, { total: 0, tasks: [] }, 'private-project hit invisible to a non-member');
+
+    /* GRANT mid-session (doc-patch, same session id) → now visible. */
+    patchProject([mateMid]);
+    const mateGranted = await mateCall('search_tasks_advanced', q);
+    assert.equal(mateGranted.isError, false);
+    assert.ok(
+      mateGranted.data.tasks.some(t => t.id === secretId),
+      'membership grant surfaces the hit on the SAME session',
+    );
+
+    /* REVOKE mid-session → nothing surfaces again (SC-2 exact wording). */
+    patchProject([]);
+    const mateRevoked = await mateCall('search_tasks_advanced', q);
+    assert.equal(mateRevoked.isError, false);
+    assert.deepEqual(
+      { total: mateRevoked.data.total, tasks: mateRevoked.data.tasks },
+      { total: 0, tasks: [] },
+      'revoked membership un-surfaces the hit immediately',
+    );
+
+    /* Archived-task invisibility: re-grant, archive through the tool, gone. */
+    patchProject([mateMid]);
+    const archived = await mateCall('archive_task', { id: secretId });
+    assert.equal(archived.isError, false, `archive must succeed: ${JSON.stringify(archived.data)}`);
+    const mateArchived = await mateCall('search_tasks_advanced', q);
+    assert.equal(mateArchived.isError, false);
+    assert.deepEqual(
+      { total: mateArchived.data.total, tasks: mateArchived.data.tasks },
+      { total: 0, tasks: [] },
+      'archived tasks never surface, even for members',
+    );
+  } finally {
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+      const doc = JSON.parse(row.doc);
+      doc.data.projects = doc.data.projects.filter(p => p.id !== 'p_advsearch');
+      doc.data.tasks = doc.data.tasks.filter(t => t.project !== 'p_advsearch');
+      db.prepare('update workspaces set doc = ?, revision = revision + 1 where id = ?').run(JSON.stringify(doc), wsId);
+    });
+  }
+});

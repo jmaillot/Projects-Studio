@@ -26,6 +26,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { startServer, login, signup, withPg, dropPgSchema, ROOT } from './helpers/server.mjs';
+/* [127-01 Task 3, SC-1] The adapter + the ONE query-fold path — the
+   Postgres leg of the Élodie accent fixture runs through the same
+   dual-engine seam the MCP tool consumes. */
+import * as adapter from '../db-adapter.mjs';
+import { searchTerms } from '../search-terms.mjs';
 
 /* D-08 gate idiom — the whole matrix is opt-in. */
 const url = process.env.POSTGRES_TEST_URL;
@@ -470,5 +475,51 @@ maybe('pg matrix: restore_lock CAS claim/release behaves identically to sqlite u
     await withPg(url, async pool => {
       for (const table of ['restore_runs', 'restore_lock']) await pool.query(`drop table if exists ${table}`);
     });
+  }
+});
+
+/* [127-01 Task 3, SC-1] Adapter-level Postgres leg of the Élodie accent
+   fixture: fold-at-write (syncTaskFts into task_search_projection) +
+   searchTasks on LIVE Postgres — the tsvector projection is built from
+   already-folded text, so the accent-folded query matches; ORDER BY
+   ts_rank precedes LIMIT, so the cap never reorders. This makes the
+   Postgres leg of SC-1 observed on the shipped tree (fold-at-write
+   symmetry is an argument, not a verification). maybe()-gated: the
+   pre-existing env-gated skip discipline, not a new skip. */
+maybe('pg matrix: searchTasks accent round-trip + rank-before-limit on the pg branch (127-01 SC-1)', async () => {
+  await adapter.connectDb({ dbUrl: url });
+  assert.equal(adapter.backendKind, 'pg');
+  const WS = 'ws-127-elodie';
+  try {
+    await adapter.ensureSearchIndex();
+    const doc = {
+      data: {
+        tasks: [
+          { id: 't_pg_elodie', project: 'p1', title: 'Élodie fiche carte', desc: 'Livraison rapide', status: 'todo' },
+          { id: 't_pg_elodie2', project: 'p1', title: 'Élodie préparation', desc: 'Dossier cartes', status: 'todo' },
+        ],
+      },
+    };
+    await adapter.run('delete from task_search_projection where workspace_id = ?', [WS]);
+    await adapter.run('delete from fts_meta where workspace_id = ?', [WS]);
+    /* The funnel/MCP shape: the sync runs INSIDE db.tx with the tx scope. */
+    await adapter.tx(async scope => adapter.syncTaskFts(scope, WS, null, doc));
+
+    const full = await adapter.searchTasks(WS, searchTerms('Élodie'), 1000);
+    assert.deepEqual(full.map(h => h.task_id).sort(), ['t_pg_elodie', 't_pg_elodie2'], 'accent-folded matching on the pg branch (fold-at-write, SC-1)');
+    const capped = await adapter.searchTasks(WS, searchTerms('Élodie'), 1);
+    assert.deepEqual(capped, full.slice(0, 1), 'ORDER BY ts_rank precedes LIMIT — the cap never reorders');
+    /* Two-token implicit AND (to_tsquery 'tok:* & tok2:*'). */
+    const two = await adapter.searchTasks(WS, searchTerms('elodie fich'), 1000);
+    assert.deepEqual(
+      two.map(h => h.task_id),
+      ['t_pg_elodie'],
+    );
+    /* No cross-workspace bleed. */
+    assert.deepEqual(await adapter.searchTasks('ws-other-127', searchTerms('elodie'), 1000), []);
+    await adapter.run('delete from task_search_projection where workspace_id = ?', [WS]);
+    await adapter.run('delete from fts_meta where workspace_id = ?', [WS]);
+  } finally {
+    await adapter.close();
   }
 });

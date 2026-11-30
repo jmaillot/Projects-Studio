@@ -2,15 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v3.16
 milestone_name: OIDC Multi-Mode Token Auth — Secret-less by Default
+current_phase: 130
+current_phase_name: not started — roadmap written, no phase planned
 status: planning
-last_updated: "2026-11-30T15:10:00.000Z"
+stopped_at: Phase 130 context gathered
+last_updated: "2026-11-30T15:28:05.935Z"
 last_activity: 2026-11-30
+last_activity_desc: v3.16 roadmap created
+state_head: 9bb0d56e5627665cd02508ddc5c5873d9ffe8da8
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
-  percent: 0
 ---
 
 # Project State: Projects Studio — v3.16 in planning (phases 130–133 defined)
@@ -69,9 +73,9 @@ Last activity: 2026-11-30 — v3.16 roadmap created
 
 ## Session Continuity
 
-**Last session:** 2026-11-30
-**Stopped at:** v3.16 roadmap written (phases 130–133, 13/13 requirements mapped, REQUIREMENTS.md traceability updated)
-**Resume file:** .planning/ROADMAP.md
+**Last session:** 2026-11-30T15:28:05.915Z
+**Stopped at:** Phase 130 context gathered
+**Resume file:** .planning/phases/130-config-resolver-backward-compat-pin/130-CONTEXT.md
 
 - **Last action:** ROADMAP.md + STATE.md written; REQUIREMENTS.md traceability filled.
 - **Next:** `/gsd-plan-phase 130` — the resolver-first phase with the byte-pin pre-condition.

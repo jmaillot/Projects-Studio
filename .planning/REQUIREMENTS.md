@@ -21,17 +21,17 @@
 
 Per-user saved views live in the `saved_views` table, PK (workspace, user, key, name) — agents cannot see or reuse the human's own filters.
 
-- [ ] **VW-01**: agents can list the key owner's saved views (`list_views`) — per-user scoping through the key's `user_id`, no cross-user leakage
-- [ ] **VW-02**: agents can run one (`run_view`) — the UI-shaped view blob returned verbatim (NOT interpreted server-side), with a `describe` of the supported keys; **blob semantics confirmed at phase discuss** (research open question 1)
-- [ ] **VW-03**: a private project must never leak through a view's saved scope — the `readableProjectIds` re-check applies to view results exactly as to task lists
+- [x] **VW-01**: agents can list the key owner's saved views (`list_views`) — per-user scoping through the key's `user_id`, no cross-user leakage
+- [x] **VW-02**: agents can run one (`run_view`) — the UI-shaped view blob returned verbatim (NOT interpreted server-side), with a `describe` of the supported keys; **blob semantics confirmed at phase discuss** (research open question 1)
+- [x] **VW-03**: a private project must never leak through a view's saved scope — the `readableProjectIds` re-check applies to view results exactly as to task lists
 
 ### Labels (LBL)
 
 The label catalog is a frozen `MCP_LABELS` constant — agents cannot create or rename labels.
 
-- [ ] **LBL-01**: agents with write scope + admin role can create a label (`create_label`) — new `doc.data.labels` owner with a normalizer migrating workspaces on the constant (dual-shape read: table wins over constant)
-- [ ] **LBL-02**: agents with write scope + admin role can update a label (`update_label`) — rename re-points task `labels[]` references in the same transaction
-- [ ] **LBL-03**: label CRUD is admin-gated (workspace-wide vocabulary), and every intentional WINDOWS pin move (data-a/data-v) is reconciled in the phase plan with named file:line before any pin edit (FMT-08 discipline)
+- [x] **LBL-01**: agents with write scope + admin role can create a label (`create_label`) — new `doc.data.labels` owner with a normalizer migrating workspaces on the constant (dual-shape read: table wins over constant)
+- [x] **LBL-02**: agents with write scope + admin role can update a label (`update_label`) — rename re-points task `labels[]` references in the same transaction
+- [x] **LBL-03**: label CRUD is admin-gated (workspace-wide vocabulary), and every intentional WINDOWS pin move (data-a/data-v) is reconciled in the phase plan with named file:line before any pin edit (FMT-08 discipline)
 
 ### Notifications (NTF)
 
@@ -45,7 +45,7 @@ The label catalog is a frozen `MCP_LABELS` constant — agents cannot create or 
 
 `doc.prefs` is workspace-doc-shaped; per-user overrides live client-side (localStorage) — there is no per-user server owner to write.
 
-- [ ] **PREF-01**: agents can read the effective preferences relevant to the key owner (`get_prefs`) — read-only; **write-shaped prefs tools stay out unless phase discuss finds a data owner** (research open question 2)
+- [x] **PREF-01**: agents can read the effective preferences relevant to the key owner (`get_prefs`) — read-only; **write-shaped prefs tools stay out unless phase discuss finds a data owner** (research open question 2)
 
 ### Rich search (SRCH)
 

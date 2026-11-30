@@ -9,12 +9,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { login, signup, startServer, withDb } from './helpers/server.mjs';
+import { ADMIN, login, signup, startServer, withDb } from './helpers/server.mjs';
 
 let server;
 let tempDir;
 let owner; // { client, data }
 let wsId;
+let wsSlug;
 let writeKey; // raw psk_live_ key — lives only in this test's memory
 let sid; // mcp-session-id bound to writeKey
 
@@ -105,9 +106,12 @@ const readFrames = async (res, count, timeoutMs = 5000) => {
   } finally {
     clearTimeout(timer);
   }
-  /* Release the lock so a follow-up readFrames can ride the SAME stream;
-     the timed-out path above already cancelled (and so killed) it. */
-  if (frames.length >= count) reader.releaseLock();
+  /* Release the lock so a follow-up readFrames or body.cancel can ride the
+     SAME stream — including the timed-out path, where the reader was
+     cancelled (and so killed) but the lock would otherwise stick. */
+  try {
+    reader.releaseLock();
+  } catch {}
   return frames;
 };
 
@@ -158,6 +162,7 @@ before(async () => {
   assert.equal(owner.status, 200);
   const wss = await owner.client.get('/api/workspaces');
   wsId = wss.data.workspaces[0].id;
+  wsSlug = wss.data.workspaces[0].slug;
   /* The harness boots an EMPTY workspace (SEED_DATA=false): plant one project
      for the tool round-trips — same shape the client's project modal writes. */
   withDb(server.dbPath, db => {
@@ -2422,4 +2427,243 @@ test('129-01: tools/list stays at 61 — resources/* are dispatch methods, not t
   const session = await handshake(pushKey);
   const res = await rpc(pushKey, 'tools/list', {}, session);
   assert.equal(res.data.result.tools.length, 61);
+});
+
+/* ------------------- 129-02: emit + filter + lifecycle ------------------- */
+/* The push pipeline completion: the post-commit emit hook from BOTH write
+   paths (MCP writeDoc and the REST updateDoc funnel), backup transitions via
+   the MCP.emit export, the per-delivery visibility filter (key live,
+   read-capable, ws-bound, ctx.caps for ops), the bounded ring, and the SSE
+   lifecycle (sweep, corpse cleanup, rate-limit sharing). Dedicated keys keep
+   each fixture in its own per-key rate bucket (60/min — the ring fixture
+   fires 41 requests and must stay under it). */
+
+let ringKey; // dedicated key — the ring-overflow fixture fires 40+ writes
+let revokeKey; // dedicated key — the revocation fixture kills it mid-stream
+let revokeKeyId;
+let wsBId; // a SECOND workspace — the private-ws fixture's key is scoped here
+let wsBKey;
+
+test('129-02 setup: keys and the second workspace for the filter fixtures', async () => {
+  ringKey = (await createKey({ label: 'Ring', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const rk = await createKey({ label: 'Revoke me', scope: 'write', workspaceId: wsId, days: 30 });
+  revokeKey = rk.data.key;
+  revokeKeyId = rk.data.id;
+  const w = await owner.client.post('/api/workspaces', { name: 'Push B Workspace' });
+  assert.equal(w.status, 201, JSON.stringify(w.data));
+  wsBId = w.data.workspace.id;
+  wsBKey = (await createKey({ label: 'Push wsB', scope: 'write', workspaceId: wsBId, days: 30 })).data.key;
+  assert.match(wsBKey, /^psk_live_/);
+});
+
+test('129-02: hollow payload by construction — frame params carry ONLY {uri, kind, ts}; no paths, no backend substrings (SC-4, T-129-03, D-129-4)', async () => {
+  const session = await handshake(pushKey);
+  await rpc(pushKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  const proj = (await callTool(pushKey, 'list_projects', {}, session)).data.projects[0];
+  const stream = await openStream(pushKey, session);
+  const trigger = callTool(pushKey, 'create_task', { project: proj.id, title: 'hollow payload task' }, session);
+  const frames = await readFrames(stream, 1);
+  await trigger;
+  assert.equal(frames.length, 1);
+  for (const f of frames) {
+    /* ALLOWED-keys assertion: any key outside {uri, kind, ts} FAILS — the
+       payload is hollow by construction (never a spread event object). */
+    const extra = Object.keys(f.params).filter(k => !['uri', 'kind', 'ts'].includes(k));
+    assert.deepEqual(extra, [], `forbidden param keys: ${extra.join(', ')}`);
+    assert.ok('uri' in f.params && 'kind' in f.params && 'ts' in f.params);
+    /* No leakage shapes: absolute system paths, storage-backend substrings.
+       (The method name's own "notifications/resources/updated" slashes are
+       protocol, not leakage — shapes mirror the D-19 FORBIDDEN_SHAPES.) */
+    const raw = JSON.stringify(f.params);
+    assert.doesNotMatch(raw, /s3:|ftp|smb/i);
+    assert.doesNotMatch(raw, /\/(home|tmp|var|usr|etc|opt|srv|backups|data)\//);
+  }
+  await stream.body.cancel();
+});
+
+test('129-02: a REST write through the updateDoc funnel emits the same frame — one hook, not per call site (PUSH-03)', async () => {
+  const session = await handshake(pushKey);
+  await rpc(pushKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  /* A dedicated project via MCP first, so the REST PATCH below is
+     deterministic (no reliance on seed state earlier suites may have bent). */
+  const created = await callTool(pushKey, 'create_project', { key: 'PUSH2', name: 'Push Funnel' }, session);
+  assert.equal(created.isError, false, JSON.stringify(created.data));
+  const projectId = created.data.project.id;
+  const stream = await openStream(pushKey, session);
+  /* REST write path: PATCH /api/workspaces/:slug/projects/:pid (the
+     allowInviteGuests toggle) rides the updateDoc funnel — the single REST
+     hook covers every caller. */
+  const docRes = await owner.client.patch(`/api/workspaces/${wsSlug}/projects/${projectId}`, { allowInviteGuests: true });
+  assert.equal(docRes.status, 200, JSON.stringify(docRes.data));
+  /* Drain the subscription backlog first (the MCP create_project queued its
+     event while no stream was open — delivery flushes on the next emit), so
+     the frame read below is EXACTLY the REST funnel's. */
+  const backlogTrigger = callTool(pushKey, 'create_task', { project: projectId, title: 'funnel drain' }, session);
+  await readFrames(stream, 1);
+  await backlogTrigger;
+  const frames = await readFrames(stream, 1);
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].method, 'notifications/resources/updated');
+  assert.equal(frames[0].params.kind, 'workspace-changed');
+  assert.equal(frames[0].params.uri, `gr8r://workspace/${wsId}`);
+  await stream.body.cancel();
+});
+
+test('129-02: revocation cuts the stream at DELIVERY — a revoked key receives no further frames, filter never cached (D-129-5)', async () => {
+  const session = await handshake(revokeKey);
+  await rpc(revokeKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  const proj = (await callTool(revokeKey, 'list_projects', {}, session)).data.projects[0];
+  const stream = await openStream(revokeKey, session);
+  /* Pipe-proof: the subscribed stream delivers BEFORE the revocation. */
+  const pre = callTool(revokeKey, 'create_task', { project: proj.id, title: 'pre-revoke task' }, session);
+  const preFrames = await readFrames(stream, 1);
+  await pre;
+  assert.equal(preFrames.length, 1);
+  /* Revoke mid-stream via the API. */
+  const del = await owner.client.del(`/api/keys/${revokeKeyId}`);
+  assert.equal(del.status, 200);
+  /* A write from ANOTHER key of the same workspace drives the emit — the
+     revoked session's deliver must drop it (key no longer live). */
+  const other = await handshake(pushKeyB);
+  await callTool(pushKeyB, 'create_task', { project: proj.id, title: 'post-revoke task' }, other);
+  const after = await readFrames(stream, 1, 1200);
+  assert.deepEqual(after, [], 'no frame after key revocation — the filter ran at delivery');
+  await stream.body.cancel();
+});
+
+test('129-02: private-ws — a key scoped to workspace B never receives workspace A events (D-129-4 coarse rule)', async () => {
+  const session = await handshake(wsBKey);
+  await rpc(wsBKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsBId}` }, session);
+  const stream = await openStream(wsBKey, session);
+  /* Writes on workspace A (the boot workspace) — the wsB session's queue
+     never holds another workspace's event. */
+  const sessionA = await handshake(pushKey);
+  await callTool(pushKey, 'list_projects', {}, sessionA);
+  await callTool(pushKey, 'create_task', { project: 'PUSH2', title: 'wsA event task' }, sessionA);
+  const frames = await readFrames(stream, 1, 1200);
+  assert.deepEqual(frames, [], 'workspace A events never reach a workspace B session');
+  await stream.body.cancel();
+});
+
+test('129-02: ring overflow — a subscribed session with no open stream holds at most 32 queued events, oldest dropped (D-129-5)', async () => {
+  const session = await handshake(ringKey);
+  await rpc(ringKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  const proj = (await callTool(ringKey, 'list_projects', {}, session)).data.projects[0];
+  /* 40 committed writes queue against a session with NO open stream —
+     delivery has nothing to write to, so the ring is the only bound. */
+  for (let i = 0; i < 40; i++) {
+    const out = await callTool(ringKey, 'create_task', { project: proj.id, title: `ring task ${i}` }, session);
+    assert.equal(out.isError, false, JSON.stringify(out.data));
+  }
+  /* Open the stream, then ONE more write flushes the queue: pushing frame 41
+     onto the capped queue drops the oldest, so EXACTLY the cap (32) delivers
+     — never 40, never 41. The flush write's own frame is among them (push
+     keeps the newest, shift drops the oldest). */
+  const stream = await openStream(ringKey, session);
+  const trigger = callTool(ringKey, 'create_task', { project: proj.id, title: 'ring flush task' }, session);
+  const frames = await readFrames(stream, 32);
+  await trigger;
+  assert.equal(frames.length, 32, 'ring cap 32 — the queue never grew past 32 despite 41 events');
+  await stream.body.cancel();
+});
+
+test('129-02: a dropped stream never resurrects — the close handler nulls the res handle, later emits are silently dropped, writes still succeed (D-129-2)', async () => {
+  const session = await handshake(pushKey);
+  await rpc(pushKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  const stream = await openStream(pushKey, session);
+  await stream.body.cancel(); // client disconnect — 'close' nulls entry.res
+  const out = await callTool(pushKey, 'create_task', { project: 'PUSH2', title: 'post-disconnect task' }, session);
+  assert.equal(out.isError, false, 'the write path never touches a dead subscriber (fire-and-forget, D-129-2)');
+  /* The session is still alive for POSTs (only the stream handle died) —
+     the entry itself is swept later by the idle reaper, never resurrected
+     with a stale res. */
+  const res = await rpc(pushKey, 'tools/list', {}, session);
+  assert.equal(res.status, 200);
+});
+
+test('129-02: scope-drop closes the stream — the reader resolves done and the session is stale (D-129-1, research pitfall 9)', async () => {
+  const scopeKey = (await createKey({ label: 'Scope drop', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const session = await handshake(scopeKey);
+  const stream = await openStream(scopeKey, session);
+  assert.equal(stream.status, 200);
+  withDb(server.dbPath, db => db.prepare("update api_keys set scope = 'read' where label = 'Scope drop'").run());
+  /* The NEXT request observes the changed scope: the session is dropped and
+     the open stream ends BEFORE the registry entry goes. */
+  const res = await mcpPost(scopeKey, { jsonrpc: '2.0', id: ++RPC_ID.n, method: 'tools/list' }, session);
+  assert.equal(res.status, 401);
+  const body = await res.json();
+  assert.equal(body.code, 'mcpSessionStale');
+  const closed = await readClose(stream);
+  assert.equal(closed.done, true);
+});
+
+test('129-02: the per-key bucket is SHARED — GETs exhausting it also refuse POSTs with the same mcpTooManyRequests (PUSH-02, same tooMany bucket)', async () => {
+  const shareKey = (await createKey({ label: 'Bucket share', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const shareSid = await handshake(shareKey);
+  let saw429 = false;
+  for (let i = 0; i < 61 && !saw429; i++) {
+    const res = await openStream(shareKey, shareSid);
+    if (res.status === 429) {
+      saw429 = true;
+      const body = await res.json();
+      assert.match(res.headers.get('content-type') || '', /^application\/json/);
+      assert.equal(body.code, 'mcpTooManyRequests');
+    } else {
+      await res.body?.cancel?.();
+    }
+  }
+  assert.ok(saw429, 'GETs exhaust the bucket');
+  /* A POST on the SAME exhausted key is refused by the SAME bucket. */
+  const post = await mcpPost(shareKey, { jsonrpc: '2.0', id: ++RPC_ID.n, method: 'tools/list' }, shareSid);
+  assert.equal(post.status, 429);
+  const pbody = await post.json();
+  assert.equal(pbody.code, 'mcpTooManyRequests');
+});
+
+test('129-02: the idle sweep closes the stream and frees the session — a later POST on the swept session gets the 400 session-gone shape (D-129-1, D-129-7)', async () => {
+  /* Dedicated server: the sweep knobs ride the createMcp deps seam through
+     env (production defaults stay 60 s tick / 30-min TTL in mcp.js). */
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-mcp-sweep-'));
+  const sw = await startServer({ dataDir: dir, env: { MCP_SWEEP_TICK_MS: '80', MCP_SWEEP_TTL_MS: '300' } });
+  try {
+    const o = await login(sw.base, ADMIN.email, ADMIN.password);
+    assert.equal(o.status, 200);
+    const sws = await o.client.get('/api/workspaces');
+    const k = (await o.client.post('/api/keys', { label: 'Sweep', scope: 'write', workspaceId: sws.data.workspaces[0].id, days: 30 })).data.key;
+    const mcpPostSw = (key, body, session) =>
+      fetch(`${sw.base}/mcp`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${key}`,
+          ...(session ? { 'mcp-session-id': session } : {}),
+        },
+        body: JSON.stringify(body),
+      });
+    const init = await mcpPostSw(k, { jsonrpc: '2.0', id: 1, method: 'initialize', params: INIT_PARAMS }, null);
+    const initBody = await init.json();
+    const session = init.headers.get('mcp-session-id');
+    await mcpPostSw(k, { jsonrpc: '2.0', method: 'notifications/initialized' }, session);
+    const stream = await fetch(`${sw.base}/mcp`, {
+      method: 'GET',
+      headers: { accept: 'text/event-stream', authorization: `Bearer ${k}`, 'mcp-session-id': session },
+    });
+    assert.equal(stream.status, 200);
+    /* The sweep fires within ~TTL+tick: the stream closes, the entry goes. */
+    const closed = await readClose(stream);
+    assert.equal(closed.done, true, 'the idle sweep ended the stream');
+    /* D-129-7 verbatim: the observable is session-gone — the swept session
+       id gets the 400 Bad Request: Server not initialized shape. */
+    const post = await mcpPostSw(k, { jsonrpc: '2.0', id: 2, method: 'tools/list' }, session);
+    assert.equal(post.status, 400);
+    const body = await post.json();
+    /* D-129-7 verbatim: the observable is session-gone — the swept session
+       id answers the :2828 JSON-RPC error shape. */
+    assert.equal(body.error.message, 'Bad Request: Server not initialized');
+    assert.equal(typeof initBody.result.capabilities.resources.subscribe, 'boolean');
+  } finally {
+    await sw.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

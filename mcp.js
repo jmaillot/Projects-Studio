@@ -202,16 +202,37 @@ export function createMcp(deps) {
     }
   }
 
-  /* [129-01] Delivery (D-129-5): the queue drains at delivery; the coarse
-     ws-binding filter already ran at emit, and plan 02 extends this with the
-     per-delivery key-live/caps checks — never cached in the queue. */
-  function deliver(e) {
+  /* [129-02] Delivery (D-129-5): the visibility filter runs PER-DELIVERY,
+     never cached in the queue — key still live (the stream persists between
+     requests, so the api_keys row is re-checked on every delivery),
+     scope still read-capable (read is the floor — read|write both pass),
+     still ws-bound (re-checked per frame even though emit already filtered),
+     and ops events additionally gate ctx.caps at delivery — the Phase 128
+     revocation semantics extended to the stream (T-128-03 discipline: caps
+     never served from the session cache). Async because the checks hit the
+     db; emit fires it and FORGETS it (D-129-2) — the .catch at the call
+     site swallows a db outage so a failed filter pass can never reject into
+     the write path. */
+  async function deliver(e) {
     if (!e.res || !e.queue.length) return;
-    for (const ev of e.queue.splice(0)) {
+    const keyRow = await db.get('select revoked_at, expires_at, scope from api_keys where id = ?', [e.ctx.key.id]);
+    if (!keyRow || keyRow.revoked_at || keyRow.expires_at <= now()) return; // key no longer live — no further frames
+    const scope = validKeyScope(keyRow.scope) || 'read'; // read-capable: read|write both fine, read is the floor
+    if (!scope) return;
+    const frames = e.queue.splice(0);
+    /* Ops frames gate on FRESH caps — computed once per delivery run, only
+       when an ops frame is actually pending (never cached). */
+    const caps = frames.some(f => f.kind === 'backup-state-changed') ? await computeCaps(e.ctx.user) : null;
+    for (const f of frames) {
+      if (f.workspaceId && f.workspaceId !== e.ctx.ws.id) continue; // ws-bound, per delivery
+      if (f.kind === 'backup-state-changed' && !(caps && caps.BACKUP_MANAGE)) continue;
       sseWrite(e, {
         jsonrpc: '2.0',
         method: 'notifications/resources/updated',
-        params: { uri: wsResourceUri(ev.workspaceId), kind: ev.kind, ts: ev.ts },
+        /* Hollow by construction (D-129-4/PUSH-04): params built FIELD-BY-FIELD
+           — allowed keys exactly uri, kind, ts; an event object is never
+           spread. Instance-scoped events (workspaceId null) carry a null uri. */
+        params: { uri: f.workspaceId ? wsResourceUri(f.workspaceId) : null, kind: f.kind, ts: f.ts },
       });
       if (!e.res) return; // corpse mid-drain — stop writing
     }
@@ -220,15 +241,48 @@ export function createMcp(deps) {
   /* [129-01] Emit (D-129-2/D-129-4): fire-and-forget append to every
      subscribed session of that workspace, then immediate delivery. Hollow
      payload {workspaceId, kind, ts} — nothing else (PUSH-04 by construction).
-     Callers MUST run this AFTER commit, outside the tx. */
+     [129-02] Instance-scoped events (workspaceId null, D-129-6) enqueue for
+     ALL subscribed sessions — the ctx.caps gate at delivery is their only
+     gate. Workspace events keep the enqueue-side ws binding so the queue
+     never holds another workspace's event (D-129-4 coarse rule). Callers
+     MUST run this AFTER commit, outside the tx. */
   function emit(workspaceId, kind) {
-    for (const e of sessions.values()) {
-      if (!e.subscribed || e.ctx.ws.id !== workspaceId) continue;
-      e.queue.push({ workspaceId, kind, ts: now() });
+    const ts = now();
+    for (const [, e] of sessions) {
+      if (!e.subscribed) continue;
+      if (workspaceId && e.ctx.ws.id !== workspaceId) continue;
+      e.queue.push({ workspaceId, kind, ts });
       if (e.queue.length > 32) e.queue.shift(); // ring cap 32, oldest dropped (D-129-5)
-      deliver(e);
+      deliver(e).catch(() => {}); // fire-and-forget (D-129-2) — never awaited by the write path
     }
   }
+
+  /* [129-02] Idle sweep (D-129-1): 30-minute TTL over the in-memory
+     lastActivity stamp, one 60 s tick owned by the MCP module. The
+     stamp-check + delete + stream end run SYNCHRONOUSLY in the same tick —
+     a session that authenticated between snapshot and kill cannot exist
+     (single-threaded JS, research pitfall 5). A corpse (res nulled by a
+     throwing write, D-129-2) dies here too and never resurrects: the entry
+     itself is deleted. unref'd so the timer never holds the event loop open
+     on process exit. NO heartbeat frames anywhere (D-129-1). The knobs ride
+     the existing createMcp deps seam — the lifecycle fixtures shorten them;
+     production defaults live here. */
+  const SWEEP_TICK_MS = Number(deps.sweepTickMs) || 60_000;
+  const SWEEP_TTL_MS = Number(deps.sweepTtlMs) || 30 * 60 * 1000;
+  const sweep = setInterval(() => {
+    const cutoff = Date.now() - SWEEP_TTL_MS;
+    for (const [sid, e] of sessions) {
+      if (e.lastActivity >= cutoff) continue;
+      if (e.res) {
+        try {
+          e.res.end();
+        } catch {}
+        e.res = null;
+      }
+      sessions.delete(sid);
+    }
+  }, SWEEP_TICK_MS);
+  sweep.unref?.();
 
   /* ----------------------------- auth ---------------------------------- */
   /* Instance-role capabilities (Phase 128, OPS-01): the SAME funnel REST
@@ -3085,5 +3139,8 @@ export function createMcp(deps) {
     }
   }
 
-  return { handle };
+  /* [129-02] The emit export (no-import wall preserved): server.js holds the
+     MCP const and calls MCP.emit(workspaceId, kind) for REST write-path and
+     ops events — server→mcp direction ONLY, mcp.js never imports server.js. */
+  return { handle, emit };
 }

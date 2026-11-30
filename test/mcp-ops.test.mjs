@@ -717,3 +717,144 @@ test('128-02 SC-5 per-tool: all 5 ops tools have BOTH a success and a refusal au
     );
   }
 });
+
+/* --------------------- 129-02: ops events over the stream --------------------- */
+/* D-129-6/D-129-4: backup run state transitions emit backup-state-changed
+   through the createMcp emit export (server.js writeBackupRunRow → MCP.emit).
+   ws-scoped events carry the workspace uri; instance-scoped events (all-scope
+   tasks, manual archives — workspaceId null) reach a caps holder REGARDLESS
+   of ws binding and gate on ctx.caps at delivery only. Streaming helpers are
+   deliberately duplicated from test/mcp.test.mjs (D-128-4, keep in lock-step). */
+const openStream = async (key, session, base = server.base) =>
+  fetch(`${base}/mcp`, {
+    method: 'GET',
+    headers: {
+      accept: 'text/event-stream',
+      ...(key ? { authorization: `Bearer ${key}` } : {}),
+      ...(session ? { 'mcp-session-id': session } : {}),
+    },
+  });
+
+const readFrames = async (res, count, timeoutMs = 5000) => {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  const frames = [];
+  const timer = setTimeout(() => reader.cancel().catch(() => {}), timeoutMs);
+  try {
+    while (frames.length < count) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) !== -1) {
+        const chunk = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        const data = chunk
+          .split('\n')
+          .filter(l => l.startsWith('data:'))
+          .map(l => l.slice(5).trim())
+          .join('');
+        if (data) frames.push(JSON.parse(data));
+      }
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+  /* Release the lock so a follow-up readFrames or body.cancel can ride the
+     SAME stream — including the timed-out path (D-128-4 lock-step copy). */
+  try {
+    reader.releaseLock();
+  } catch {}
+  return frames;
+};
+
+const readClose = async res => {
+  const reader = res.body.getReader();
+  const { done } = await reader.read();
+  return { done };
+};
+
+/* The boot admin — used for the caps-cut trigger AFTER the revocation (the
+   REST gate would rightly refuse the now-caps-less ops user; the EMIT fires
+   on any transition, whoever triggered it). */
+const adminClient = async () => (await login(server.base, 'owner@test.local', 'owner-password-1')).client;
+
+/* A REAL backup run through the boot-installed writeBackupRunRow seam: POST
+   /api/backup/runs (ops holds BACKUP_MANAGE), poll /api/backup/runs/current
+   until terminal. The run's terminal transition is the emit. */
+const runBackup = async (scope, client = ops.client) => {
+  const post = await client.post('/api/backup/runs', { scope });
+  assert.equal(post.status, 200, `run trigger: ${JSON.stringify(post.data)}`);
+  const deadline = Date.now() + 60000;
+  for (;;) {
+    const poll = await client.get('/api/backup/runs/current');
+    assert.equal(poll.status, 200, `poll failed: ${JSON.stringify(poll.data)}`);
+    if (poll.data.stage === 'done') return post.data.runId;
+    if (poll.data.stage === 'failed') throw new Error(`run failed: ${JSON.stringify(poll.data)}`);
+    if (Date.now() > deadline) throw new Error(`run poll timeout: ${JSON.stringify(poll.data)}`);
+    await new Promise(r => setTimeout(r, 100));
+  }
+};
+
+const assertHollowFrame = frame => {
+  assert.equal(frame.method, 'notifications/resources/updated');
+  assert.equal(frame.id, undefined, 'a notification NEVER carries an id');
+  const extra = Object.keys(frame.params).filter(k => !['uri', 'kind', 'ts'].includes(k));
+  assert.deepEqual(extra, [], `forbidden param keys: ${extra.join(', ')}`);
+  assert.equal(frame.params.kind, 'backup-state-changed');
+  const text = JSON.stringify(frame);
+  for (const re of FORBIDDEN_SHAPES) {
+    assert.doesNotMatch(text, re, `forbidden shape ${re} leaked into the stream payload`);
+  }
+};
+
+test('129-02: a workspace-scoped backup transition emits backup-state-changed on a BACKUP_MANAGE session stream (D-129-6 ws-scoped, SC-3)', async () => {
+  const session = await handshake(opsKey);
+  await rpc(opsKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  const stream = await openStream(opsKey, session);
+  assert.equal(stream.status, 200);
+  await runBackup({ kind: 'workspace', id: wsId });
+  const frames = await readFrames(stream, 1);
+  assert.equal(frames.length, 1);
+  assertHollowFrame(frames[0]);
+  assert.equal(frames[0].params.uri, `gr8r://workspace/${wsId}`);
+  assert.ok(typeof frames[0].params.ts === 'number');
+  await stream.body.cancel();
+});
+
+test('129-02: an instance-scoped backup transition reaches a caps holder regardless of ws binding — uri null, caps gate only (D-129-6 recorded rule)', async () => {
+  const session = await handshake(opsKey);
+  await rpc(opsKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  const stream = await openStream(opsKey, session);
+  await runBackup({ kind: 'instance' });
+  const frames = await readFrames(stream, 1);
+  assert.equal(frames.length, 1);
+  assertHollowFrame(frames[0]);
+  assert.equal(frames[0].params.uri, null, 'instance-scoped events carry a null workspace uri');
+  await stream.body.cancel();
+});
+
+test('129-02: caps-cut — revoking backup_operator stops the ops frames at delivery, the 128 revocation semantics extended to the stream (D-129-5)', async () => {
+  const session = await handshake(opsKey);
+  await rpc(opsKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  const stream = await openStream(opsKey, session);
+  /* Pipe-proof: one ws-scoped run delivers BEFORE the revocation. */
+  await runBackup({ kind: 'workspace', id: wsId });
+  const pre = await readFrames(stream, 1);
+  assert.equal(pre.length, 1);
+  /* Revoke the instance role mid-stream (same mechanism the 128 fixture uses). */
+  withDb(server.dbPath, db => db.prepare("delete from instance_roles where role = 'backup_operator'").run());
+  /* The trigger needs REST BACKUP_MANAGE — the admin fires the transition;
+     the DELIVERY gate is the ops session's fresh caps. */
+  await runBackup({ kind: 'workspace', id: wsId }, await adminClient());
+  const after = await readFrames(stream, 1, 1500);
+  assert.deepEqual(after, [], 'no ops frame after the caps revocation — ctx.caps gated at delivery');
+  await stream.body.cancel();
+  /* Re-grant so the rest of the suite's assumptions about ops hold. */
+  withDb(server.dbPath, db =>
+    db
+      .prepare('insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?,?,?,?,?)')
+      .run(crypto.randomUUID(), userIdOf('ops@test.local').id, 'backup_operator', userIdOf('owner@test.local').id, Date.now()),
+  );
+});

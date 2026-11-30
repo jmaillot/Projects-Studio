@@ -3773,6 +3773,20 @@ function webhookTestLookup(map) {
    manual POST /api/backup/runs path AND scheduled sweep fires — so both
    triggers produce backup_runs history rows. Row id = the D-18 run id.
    Writer errors never propagate (the seam swallows them). */
+/* [129-02] Ops push workspace resolution (A2): the terminal seam events do
+   NOT carry scope (only the start event does) — resolve the workspace from
+   the run row's stored scope JSON (written by the start event). Returns null
+   for instance/project-scoped runs → instance-scoped event, gated on ctx.caps
+   at delivery only (D-129-6). */
+const runScopeWorkspaceId = async runId => {
+  try {
+    const row = await db.get('select scope from backup_runs where id = ?', [runId]);
+    const scope = JSON.parse(row?.scope || 'null');
+    return scope?.kind === 'workspace' ? scope.id : null;
+  } catch {
+    return null;
+  }
+};
 const writeBackupRunRow = async event => {
   if (event.kind === 'start') {
     await db.run('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)', [
@@ -3794,6 +3808,12 @@ const writeBackupRunRow = async event => {
       event.filename,
       event.runId,
     ]);
+    /* [129-02] Ops push (D-129-6/D-129-4): backup-state-changed, hollow
+       payload, emitted AFTER the status update resolved. workspaceId =
+       scope.kind === 'workspace' ? scope.id : null — instance-scoped events
+       (all-scope tasks, manual archives) ride the ctx.caps gate at delivery
+       only (D-129-6 recorded rule). */
+    MCP.emit(await runScopeWorkspaceId(event.runId), 'backup-state-changed');
     if (event.taskId) {
       /* Phase 92 (BKNAME-02, D-02): bucket-at-creation — query the task's
          PRIOR succeeded runs in the rotation ordering (`created_at asc, id
@@ -3840,6 +3860,9 @@ const writeBackupRunRow = async event => {
       event.error,
       event.runId,
     ]);
+    /* [129-02] Ops push (D-129-6): see the complete-branch emit above — the
+       SAME workspaceId resolution and hollow payload. */
+    MCP.emit(await runScopeWorkspaceId(event.runId), 'backup-state-changed');
     if (event.taskId) {
       await handleBackupTaskOutcome(event.taskId, event.runId, 'failed', event.error);
     }
@@ -3851,6 +3874,8 @@ const writeBackupRunRow = async event => {
       event.error,
       event.runId,
     ]);
+    /* [129-02] Ops push (D-129-6): see the complete-branch emit above. */
+    MCP.emit(await runScopeWorkspaceId(event.runId), 'backup-state-changed');
     if (event.taskId) {
       /* 87-03: outcome transition (ok→failed failure email on transition
          only, D-15 — consecutive failures never re-email). */
@@ -5035,6 +5060,12 @@ async function updateDoc(workspaceId, edit, { bumpRevision = true } = {}) {
       : 'update workspaces set doc = ?, updated_at = ? where id = ?',
     [JSON.stringify(doc), now(), workspaceId],
   );
+  /* [129-02] Post-commit push (PUSH-03, D-129-2): ONE hook at the funnel —
+     every REST write caller rides updateDoc, so this single MCP.emit covers
+     them all; individual call sites are never hooked. Fire-and-forget, AFTER
+     the db.run resolved (commit boundary); the sessions registry lives in
+     mcp.js (server→mcp direction only — the no-import wall). */
+  MCP.emit(workspaceId, 'workspace-changed');
   return doc;
 }
 
@@ -14297,6 +14328,11 @@ const MCP = createMcp({
   superAccess: SUPER_ACCESS,
   getRunState,
   membershipOf,
+  /* [129-02] D-129-1 sweep knobs — production defaults live in mcp.js (60 s
+     tick / 30-min TTL); the env override exists ONLY so the lifecycle
+     fixtures can shorten the timing. Unset in production. */
+  sweepTickMs: process.env.MCP_SWEEP_TICK_MS ? Number(process.env.MCP_SWEEP_TICK_MS) : undefined,
+  sweepTtlMs: process.env.MCP_SWEEP_TTL_MS ? Number(process.env.MCP_SWEEP_TTL_MS) : undefined,
   /* Phase 128 (OPS-03): MCP's checksum verify is LOCAL-ONLY — the same
      sha256AndSize pass REST's verify route runs on the local file, persisting
      checksum_ok/checksum_checked_at identically (server timestamp). The

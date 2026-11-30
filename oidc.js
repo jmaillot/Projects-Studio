@@ -165,6 +165,49 @@ export function pkcePair() {
   return { verifier, challenge };
 }
 
+/* =====================================================================
+   private_key_jwt client-assertion builder (Phase 131, D-131-8/11) —
+   pure function, explicit deps only: no Date.now, no randomUUID, no
+   reads of any module state. Sign failures throw from here (D-131-12)
+   and propagate through exchangeCode to the callback's generic catch.
+
+   Header/claims per D-131-5/D-131-11: alg=PS256, typ=JWT, x5t#S256 =
+   base64url(SHA-256(DER of the leaf cert)) derived INSIDE the builder
+   from `cert` so the locked caller surface stays exactly as D-131-8
+   states. aud is the EXACT Entra tenant token endpoint (Pitfall 7 —
+   not the issuer, which ends in /v2.0). exp = now + 600 pinned exactly
+   (10-min assertion lifetime, D-131-10).
+
+   PS256 = RSASSA-PSS over SHA-256 with saltLength = digest length.
+   The OPTIONS-OBJECT overload of crypto.sign is mandatory (Pitfall 2):
+   the string-key overload is PKCS1 v1.5 and would silently sign RS256
+   under a PS256-labeled header. Golden vectors in
+   test/oidc-assertion.test.mjs catch any such drift byte-exactly.
+   ===================================================================== */
+export function buildClientAssertion({ key, cert, clientId, tenantId, now, jti }) {
+  const x5tS256 = crypto
+    .createHash('sha256')
+    .update(new crypto.X509Certificate(cert).raw)
+    .digest('base64url');
+  const header = { alg: 'PS256', typ: 'JWT', 'x5t#S256': x5tS256 };
+  const claims = {
+    iss: clientId,
+    sub: clientId,
+    aud: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
+    iat: now,
+    exp: now + 600,
+    jti,
+  };
+  const h = Buffer.from(JSON.stringify(header)).toString('base64url');
+  const p = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  const sig = crypto.sign('sha256', Buffer.from(`${h}.${p}`), {
+    key: crypto.createPrivateKey(key),
+    padding: crypto.constants.RSA_PKCS1_PSS_PADDING,
+    saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST,
+  }).toString('base64url');
+  return `${h}.${p}.${sig}`;
+}
+
 const b64uJson = s => JSON.parse(Buffer.from(s, 'base64url').toString('utf8'));
 
 function timingSafeEq(a, b) {

@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v3.16
 milestone_name: OIDC Multi-Mode Token Auth — Secret-less by Default
-current_phase: 131
-current_phase_name: Assertion Builder & Mode Dispatch
+current_phase: 132
+current_phase_name: Flow State Integrity & Mock-IdP E2E
 status: executing
 stopped_at: Phase 132 context gathered
-last_updated: "2026-11-30T18:36:16.779Z"
+last_updated: "2026-11-30T19:10:25.197Z"
 last_activity: 2026-11-30
-last_activity_desc: Phase 131 execution started
-state_head: f4ca4942a7dd3065b9aaa5a1de99468a022247f9
+last_activity_desc: Phase 132 execution started
+state_head: 1e72b790b8f42d3d85d4c225c7c7c777ad2d2bd8
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 5
+  total_plans: 8
   completed_plans: 5
 ---
 
@@ -32,10 +32,10 @@ See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.16 milestone start)
 
 ## Current Position
 
-Phase: 131 (Assertion Builder & Mode Dispatch) — EXECUTING
+Phase: 132 (Flow State Integrity & Mock-IdP E2E) — EXECUTING
 Plan: 1 of 3
-Status: Executing Phase 131
-Last activity: 2026-11-30 — Phase 131 execution started
+Status: Executing Phase 132
+Last activity: 2026-11-30 — Phase 132 execution started
 
 ## Performance Metrics
 

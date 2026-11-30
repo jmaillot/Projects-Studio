@@ -26,8 +26,8 @@ metrics:
   completed: 2026-11-30
 status: complete
 plan_head_before: ff09d49f
-plan_head_after: 67b322a2
-commits: 2
+plan_head_after: fea82f92
+commits: 3
 ---
 
 # Phase 125 Plan 02: Park Closure on the Settled Tree — Evidence Window & WINDOWS Rows Summary

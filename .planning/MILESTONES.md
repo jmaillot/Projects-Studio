@@ -1,5 +1,20 @@
 # Milestones
 
+## v3.14 Backlog Debt Clearance (Shipped: 2026-11-30)
+
+**Phases completed:** 5 phases (121–125), 7 plans · gate 2832 tests / 2801 pass / 31 skip / 0 documented failures at `--test-concurrency=2` · zero new dependencies, zero product behaviour change · milestone audit passed (27/27 requirements, 0 blockers)
+
+**Key accomplishments:**
+- **The release record is true (REL-01..04, Phase 121).** v3.13 had shipped with a tag but no version: the retroactive `## [3.13.0]` CHANGELOG entry was written from the shipped record, package.json + package-lock aligned at 3.13.0 via `npm version 3.13.0 --no-git-tag-version` (D-121-5), and `test/release-identity.test.mjs` now guards the chain (package.json ↔ lock ↔ first CHANGELOG heading) so the split-brain cannot recur. The `v3.13` tag / `3.12.0` discrepancy is annotated in `milestones/v3.13-ROADMAP.md`, the tag not re-pointed.
+- **`.planning/` archive hygiene restored (ARC-01..05, Phase 121).** Phases 106→118 `git mv`'d into per-milestone archive folders with rename detection preserved; 101→105 deleted after a recorded byte-identity `diff -rq` against `milestones/v3.6-phases/`; the stale `milestone.lock` (phase 100, dead pid) deleted; the three dead `Active` entries purged from PROJECT.md each with a one-line disposition.
+- **The 260-file prettier gap is closed (FMT-01..09, Phases 122–124).** Zone-committed in load-bearing order — bookkeeping → src (43) → e2e (20) → server.js ALONE → rest remainder → test/ LAST (168 files) — with the four carve-outs protected first (`.prettierignore` for public/sw.js, timezones.js, docs/, README; sw-contract + timezones-generator + DEPLOY-fragment gates) and the i18n scanner fixed so a paren-stripped lookup is not misread as a display table (SCN-01..03). Zero reformat-caused failures survived (FMT-06 vacuously satisfied, annotated); `npx prettier --check .` exits 0 repo-wide with `.prettierrc.json` byte-identical to `b4774cb1` (FMT-07), pins data-a 634 / data-v 95 / data-r 64 unmoved (FMT-08).
+- **The dead e2e gate is alive (E2E-01..03, Phase 122).** `e2e/await-access.spec.mjs` re-pointed at the real catalogue keys (`demoteNote`/`demoteConfirmBody`/`confirm` — the v3.13 rename had left it asserting keys that no longer exist, silently aborting all 155 tests at import); assertions moved inside `test()` so a missing key fails one test instead of the run; all 159 tests now import (6 pre-existing failures recorded as carried debt per E2E-02).
+- **The three R-16 parks closed honestly on the settled tree (PARK-01..05, Phases 121+125).** Classified first (no deterministic code path — full-suite contention on varying singleton victims), keyed on test name with stale coordinates corrected (:48→:602, :242→:211+:269-270, locale no-line→:162), then closed as "documented, cause identified, unfixed" after the attempted ×3 Tier-1 window stopped twice on two DIFFERENT non-family singleton victims (workspace-logo D-09/A4, backup-ftp-client T10) that each ran green isolated and paired — the documented cause demonstrating itself (WINDOWS.md :207-209). No skip added, no retry added, `--test-concurrency=2` untouched.
+
+**Carried debt:** the three documented-closure parks (contention cause, WINDOWS :207-209) · 6 pre-existing e2e failures (E2E-02 record) · singleton-contention flakes remain park-class events, keyed by test name.
+
+---
+
 ## v3.15 MCP v2 — the Complete Agent Surface (Started: 2026-11-30)
 
 **Charter:** turn the MCP server from a task surface (45 tools + 3 prompts) into the complete agent surface — workspace configuration reads, expressive search, operational health (read-only), and outbound change push — with the workspace-boundary discipline intact.

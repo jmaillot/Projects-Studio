@@ -5,6 +5,17 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.15.0] — 2026-11-30 — MCP v2 — the Complete Agent Surface
+
+4 phases (126–129), 7 plans, 65 commits. The MCP server went from a task surface (51 tools) to the complete agent surface (**61 tools**) — zero new npm dependencies, zero DDL, zero pin moves (data-a 634 / data-v 95 / data-r 64 / verbs 86), `src/locales/` untouched.
+
+- **Doc surface (Phase 126, 10 tools)**: template list + task/project instantiators through `landInstantiation` (one transaction, one activity entry, `create_project` key derivation replicated exactly); saved views per-user-scoped with blob-verbatim `run_view` + `describe` and `readableProjectIds` redaction (private projects never leak through a saved scope); admin-gated `create_label`/`update_label` with lazy materialization and same-tx rename re-point; `mark_notification_read` (self-scope) + `send_notification` (honest attribution, in-place refresh rule); `get_prefs` read-only.
+- **Rich search (Phase 127)**: `search_tasks_advanced` — broad FTS over `task_fts` → per-row visibility intersection (never cached, rank order preserved) → composable filters (status × assignee × labels AND × due window × project) → limit last; both-empty refusal; `search_tasks` untouched; a live-Postgres cell proves the dual-engine leg (accent round-trip, ts_rank ordering).
+- **Ops read-only (Phase 128, 5 tools)**: `ctx.caps` capability inheritance recomputed per call (sessions-Map revocation trap fixture-pinned); backup status/history/checksum byte-mirroring the REST gates with the frozen D-19 payload (whitelist by construction — 9 forbidden keys + shape regexes); governance pair (`list_governance_findings`, `list_group_mappings`) behind the **D-128-1 hardened gate** — isInstanceAdmin AND superAccess, deliberately stricter than REST (a documented feature, kill-switch fixture-proven, never to be "fixed" to match REST).
+- **Outbound push (Phase 129)**: the GET 405 became a per-session SSE channel riding the SAME authenticate + rate-limit funnel (cross-key and same-bucket-429 fixtures); standard MCP `resources/subscribe` (`resources: {subscribe: true}` capability); post-commit emit hooks on both sides of the no-import wall (`writeDoc` un-wrap + `{handle, emit}` export) feeding one registry; hollow event payloads `{uri, kind, ts}` — nothing to leak by construction; per-delivery visibility filter (one role revocation cuts both the tools AND the stream); fire-and-forget delivery (a transaction never blocks on a slow subscriber), 30-min idle sweep, bounded ring 32, corpse cleanup.
+
+Every phase closed through the full gate: review→fix→verify with zero open human items.
+
 ## [3.13.0] — 2026-11-29 — Sweep Fix & Picker Design
 
 2 phases (119–120). Highlights:

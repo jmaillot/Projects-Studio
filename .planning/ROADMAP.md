@@ -29,6 +29,8 @@
 Plans:
 - [ ] 130-01-PLAN.md — Byte-pin golden proof: mock-IdP raw-body capture + committed token-POST golden literal, green before any refactor (OIDC-02, OIDC-06)
 - [ ] 130-02-PLAN.md — Derived-mode resolver in oidc.js: pkce/secret/cert derivation, fail-closed ambiguity refusal, `*_FILE` variants, `oidc: mode=` boot log, gating matrix update (OIDC-01, OIDC-04, OIDC-05, OIDC-06, OIDC-07)
+
+### Phase 131: Assertion Builder & Mode Dispatch
 **Goal**: Certificate-mode self-hosters authenticate with per-exchange signed JWT client assertions built on node:crypto, proven standalone before touching the token path
 **Depends on**: Phase 130
 **Requirements**: OIDC-03, OIDC-09, OIDC-10

@@ -3,18 +3,20 @@ gsd_state_version: "1.0"
 milestone: v3.15
 milestone_name: MCP v2 — the Complete Agent Surface
 current_phase: 126
+current_phase_name: not yet planned
 current_plan: Not started
 status: planned
-stopped_at: v3.15 milestone started (roadmap written, 25/25 requirements mapped; run /gsd-plan-phase 126 to begin)
-last_updated: "2026-11-30T00:00:00.000Z"
+stopped_at: Phase 126 planned (2 plans, checker fixes applied) — ready for execute
+last_updated: "2026-11-30T07:21:29.750Z"
 last_activity: 2026-11-30
 last_activity_desc: Milestone v3.15 started — roadmap for phases 126–129 written
-state_head: (milestone start)
+state_head: 6a866931e2c96872f2ae9fa74a8548c956dc0b71
 progress:
   total_phases: 4
   completed_phases: 0
-  total_plans: 0
+  total_plans: 2
   completed_plans: 0
+  percent: 0
 ---
 
 # Project State: Projects Studio — v3.15 MCP v2 — the Complete Agent Surface
@@ -107,9 +109,9 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-11-30
-**Stopped at:** Milestone v3.15 started — roadmap written, no phase planned yet
-**Resume file:** .planning/ROADMAP.md (Phase 126 details)
+**Last session:** 2026-11-30T07:21:29.722Z
+**Stopped at:** Phase 126 planned (2 plans, checker fixes applied) — ready for execute
+**Resume file:** .planning/phases/126-mcp-doc-surface-tools/126-01-PLAN.md
 
 - **Last action:** roadmap for phases 126–129 written; PROJECT.md Next Milestone Goals updated;
   MILESTONES.md v3.15 start recorded; STATE.md reset.

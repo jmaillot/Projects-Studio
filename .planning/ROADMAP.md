@@ -71,7 +71,11 @@
   4. `mark_notification_read` mutates only the key owner's own recipient rows — a key can never mark another recipient's notification read (cross-recipient fixture); `send_notification` requires `to` to resolve to a live workspace membership (dead-user refusal) and attributes the notification honestly (key owner as sender, visible to the recipient)
   5. Notification tools reuse existing `logActivity` verbs or emit no activity entry — the `verbs 86` pin is unmoved at phase close unless a reconciled verb move was sanctioned at discuss; `get_prefs` returns the effective preferences relevant to the key owner, read-only, and no write-shaped prefs tool ships without a confirmed data owner
 
-**Plans**: TBD
+**Plans:** 2 plans
+
+Plans:
+- [ ] 126-01-PLAN.md — read-only trio (list_views, run_view, get_prefs) + admin-gated labels with lazy materialization
+- [ ] 126-02-PLAN.md — templates (list + two instantiators via landInstantiation) + notifications (self-scope mark-read, honest send, zero activity)
 
 ---
 

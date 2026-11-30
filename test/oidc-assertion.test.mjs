@@ -86,3 +86,66 @@ test('header and claims are deterministic across rebuilds with identical inputs 
   assert.equal(a[0], b[0], 'header deterministic');
   assert.equal(a[1], b[1], 'claims deterministic');
 });
+
+/* ---- Expansion contract (Task 2, D-131-10/11/12, D-131-5, D-131-25):
+   the property proofs the golden literal cannot carry alone — freshness,
+   exp pin, x5t correctness, sign-failure throw, forbidden-claim absence. */
+
+test('two builds with the same fixed clock but different jtis differ ONLY in the jti claim (D-131-10)', () => {
+  const a = build().split('.');
+  const b = build({ jti: 'fixed-jti-0002' }).split('.');
+  assert.equal(a[0], b[0], 'header identical for different jtis');
+  const claimsA = JSON.parse(Buffer.from(a[1], 'base64url').toString('utf8'));
+  const claimsB = JSON.parse(Buffer.from(b[1], 'base64url').toString('utf8'));
+  const keysA = Object.keys(claimsA).sort();
+  const keysB = Object.keys(claimsB).sort();
+  assert.deepEqual(keysA, keysB, 'same claim key set');
+  for (const k of keysA) {
+    if (k !== 'jti') assert.equal(claimsA[k], claimsB[k], `claim ${k} identical across jtis`);
+  }
+  assert.notEqual(claimsA.jti, claimsB.jti, 'jti differs');
+});
+
+test('exp equals now + 600 exactly and iat equals now (D-131-10/11)', () => {
+  const claims = JSON.parse(Buffer.from(build().split('.')[1], 'base64url').toString('utf8'));
+  assert.equal(claims.exp, FIXED_NOW + 600);
+  assert.equal(claims.iat, FIXED_NOW);
+});
+
+test('x5t#S256 header equals base64url(SHA-256 of the cert DER) computed independently (D-131-5, OIDC-03)', () => {
+  const header = JSON.parse(Buffer.from(build().split('.')[0], 'base64url').toString('utf8'));
+  const expected = crypto.createHash('sha256')
+    .update(new crypto.X509Certificate(TEST_CERT).raw)
+    .digest('base64url');
+  assert.equal(header['x5t#S256'], expected);
+});
+
+test('minimal claims/headers: no nbf, aud is the exact token-endpoint string (not an array), no legacy x5t (D-131-11/D-131-25)', () => {
+  const [h, p] = build().split('.');
+  const header = JSON.parse(Buffer.from(h, 'base64url').toString('utf8'));
+  const claims = JSON.parse(Buffer.from(p, 'base64url').toString('utf8'));
+  assert.equal(header.alg, 'PS256');
+  assert.equal(header.typ, 'JWT');
+  assert.equal(header.x5t, undefined, 'no legacy SHA-1 x5t header (D-131-25)');
+  assert.deepEqual(Object.keys(header).sort(), ['alg', 'typ', 'x5t#S256']);
+  assert.equal(claims.nbf, undefined, 'no nbf claim');
+  assert.ok(!Array.isArray(claims.aud), 'aud is a string, not an array');
+  assert.equal(claims.aud, 'https://login.microsoftonline.com/test-tenant-id/oauth2/v2.0/token',
+    'aud is the exact Entra tenant token endpoint URL (Pitfall 7)');
+  assert.equal(claims.iss, 'test-client-id');
+  assert.equal(claims.sub, 'test-client-id');
+});
+
+test('a mismatched (wrong) key against the matching cert still builds a syntactically valid JWT — pairing is a boot concern (Plan 02)', () => {
+  const jwt = build({ key: WRONG_KEY });
+  const parts = jwt.split('.');
+  assert.equal(parts.length, 3);
+  assert.ok(pssVerify(`${parts[0]}.${parts[1]}`, parts[2], crypto.createPublicKey(WRONG_KEY).export({ format: 'pem', type: 'spki' })),
+    'the signature verifies against the WRONG key used to sign');
+});
+
+test('building with an invalid PEM throws from the builder (D-131-12)', () => {
+  assert.throws(() => build({ key: 'not-a-key' }));
+  assert.throws(() => build({ cert: 'not-a-cert' }));
+});
+

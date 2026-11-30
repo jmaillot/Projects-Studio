@@ -2,21 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v3.15
 milestone_name: MCP v2 — the Complete Agent Surface
-current_phase: 127
-current_phase_name: MCP Rich Search
+current_phase: 128
+current_phase_name: MCP Ops Read-Only Surface
 current_plan: Not started
 status: planning
-stopped_at: Completed 127-01-PLAN.md
-last_updated: "2026-11-30T09:50:41.465Z"
+stopped_at: "Phase 127 complete (1/1 plan, review clean, verifier 5/5 + pg leg human-verified 11/11) — next: phase 128 mcp-ops-read-only-surface"
+last_updated: "2026-11-30T10:07:20.459Z"
 last_activity: 2026-11-30
-last_activity_desc: Phase 126 complete, transitioned to Phase 127
-state_head: 901c96f54545a95b300b369bfb4e0d9bdb54c6a8
+last_activity_desc: Phase 127 complete, transitioned to Phase 128
+state_head: b07b4a8739185d41ae46c0f4e0fe6563fbe299d5
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 3
   completed_plans: 3
-  percent: 25
+  percent: 50
 ---
 
 # Project State: Projects Studio — v3.15 MCP v2 — the Complete Agent Surface
@@ -34,13 +34,13 @@ See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.15 milestone start)
 
 ## Current Position
 
-Phase: 127 — MCP Rich Search
+Phase: 128 — MCP Ops Read-Only Surface
 Current Plan: Not started
 Total Plans in Phase: 0
 Status: Ready to plan
-Last activity: 2026-11-30 — Phase 126 complete, transitioned to Phase 127
+Last activity: 2026-11-30 — Phase 127 complete, transitioned to Phase 128
 
-Progress: [███░░░░░░░] 25%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -111,9 +111,9 @@ Progress: [███░░░░░░░] 25%
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T09:50:41.431Z
-**Stopped at:** Completed 127-01-PLAN.md
-**Resume file:** None
+**Last session:** 2026-11-30T10:07:20.420Z
+**Stopped at:** Phase 127 complete (1/1 plan, review clean, verifier 5/5 + pg leg human-verified 11/11) — next: phase 128 mcp-ops-read-only-surface
+**Resume file:** .planning/phases/127-mcp-rich-search/127-01-SUMMARY.md
 
 - **Last action:** roadmap for phases 126–129 written; PROJECT.md Next Milestone Goals updated;
   MILESTONES.md v3.15 start recorded; STATE.md reset.

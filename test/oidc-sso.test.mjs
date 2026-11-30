@@ -137,7 +137,7 @@ async function freshMatrixServer() {
   return matrixServer;
 }
 
-async function runFlow({ srv, claims = {}, alg, kid, signKey, demandVerifier, code = 'auth-code-1', callbackPath = null } = {}) {
+async function runFlow({ srv, claims = {}, alg, kid, signKey, demandVerifier, code = 'auth-code-1', callbackPath = null, assertionKnobs = null } = {}) {
   const target = srv || server;
   const start = await nav(target.base, '/api/auth/oidc/start');
   assert.equal(start.status, 302);
@@ -150,6 +150,9 @@ async function runFlow({ srv, claims = {}, alg, kid, signKey, demandVerifier, co
     ...(kid && { kid }),
     ...(signKey && { signKey }),
     ...(demandVerifier && { demandVerifier }),
+    /* Phase 131 (D-131-28): expectation knobs for private_key_jwt cert
+       mode — expectations ONLY, never signer material. */
+    ...(assertionKnobs && assertionKnobs),
   };
   const path = callbackPath || `/api/auth/oidc/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(q.get('state'))}`;
   const callback = await nav(target.base, path, flowCookie);
@@ -407,6 +410,151 @@ test('SSO-08 matrix: wrong PKCE verifier at token exchange → no session', asyn
 
 test('the matrix carries every required fail-closed row (no skips/todos)', () => {
   assert.equal(MATRIX_ROWS.length + 3, 13, '10 claim/token rows + state mismatch + replay + wrong verifier = 13');
+});
+
+/* ---------------- Phase 131 (D-131-18): the cert-mode rows ----------------
+   Cert-mode self-hosters authenticate the token POST with a per-exchange
+   PS256 client assertion (private_key_jwt). These rows sit ADJACENT to the
+   pkce/secret gating rows above and are Phase 131's addition to the matrix.
+   The server boots with the COMMITTED fixtures (test/fixtures/oidc-client-*),
+   the mock IdP verifies the assertion with the SAME fixture public key (one
+   source of truth, D-131-28), and the JWKS/id_token path is the untouched
+   mode-agnostic one (D-131-34). */
+
+const FIXTURE_CERT = fs.readFileSync(new URL('./fixtures/oidc-client-test.crt', import.meta.url), 'utf8');
+const FIXTURE_KEY = fs.readFileSync(new URL('./fixtures/oidc-client-test.key', import.meta.url), 'utf8');
+const ASSERTION_AUD = 'https://login.microsoftonline.com/t-1/oauth2/v2.0/token';
+const ASSERTION_KNOBS = {
+  secret: null,                        // cert mode: the assertion IS the client auth — no client_secret on the wire
+  assertionPublicKey: crypto.createPublicKey(FIXTURE_KEY),
+  assertionAud: ASSERTION_AUD,
+  assertionIss: 'cid',
+};
+
+async function freshCertServer() {
+  return startServer({
+    env: {
+      OIDC_ENABLED: 'true',
+      OIDC_TENANT_ID: 't-1',
+      OIDC_CLIENT_ID: 'cid',
+      OIDC_CLIENT_CERT: FIXTURE_CERT,
+      OIDC_CLIENT_KEY: FIXTURE_KEY,
+      OIDC_ISSUER_OVERRIDE: idp.issuer,
+    },
+  });
+}
+
+test('Phase 131 cert row: cert-mode SSO login completes end-to-end (start → authorize → callback → cert token POST with verified assertion → session)', async () => {
+  const srv = await freshCertServer();
+  try {
+    const before = sessionsTotal(srv);
+    const { callback, q } = await runFlow({
+      srv,
+      code: 'cert-code-1',
+      claims: { sub: 'sub-cert-1', email: 'cert.user@example.com', email_verified: true },
+      assertionKnobs: ASSERTION_KNOBS,
+    });
+    assert.equal(callback.status, 302);
+    if (callback.location !== '/') console.log('SERVER OUT:', srv.output());
+    assert.equal(callback.location, '/', 'the cert-mode callback signs in like any other mode');
+    assert.ok(sessionCookieOf(callback.cookies), 'a session was minted');
+    assert.equal(sessionsTotal(srv), before + 1, 'exactly one new sessions row');
+
+    /* The token POST the server actually sent carried the assertion — and
+       the mock IdP accepted it only because signature/aud/iss/exp/jti all
+       verified (any failure would have 400ed above). Assert the wire shape:
+       assertion params appended last, NO client_secret, PS256 header. */
+    const body = idp.tokenBodies[idp.tokenBodies.length - 1];
+    const keys = [...new URLSearchParams(body).keys()];
+    assert.deepEqual(
+      keys.slice(-2),
+      ['client_assertion_type', 'client_assertion'],
+      'the assertion params ride last on the wire (D-131-14)',
+    );
+    assert.ok(!body.includes('client_secret'), 'cert mode never sends client_secret (Pitfall 1)');
+    const assertion = new URLSearchParams(body).get('client_assertion');
+    const header = JSON.parse(Buffer.from(assertion.split('.')[0], 'base64url').toString('utf8'));
+    assert.equal(header.alg, 'PS256');
+    assert.equal(header.typ, 'JWT');
+    assert.ok(header['x5t#S256'], 'the x5t#S256 header rides the wire assertion');
+    const jwtClaims = JSON.parse(Buffer.from(assertion.split('.')[1], 'base64url').toString('utf8'));
+    assert.equal(jwtClaims.aud, ASSERTION_AUD, 'aud is the exact tenant token endpoint');
+    assert.equal(jwtClaims.iss, 'cid');
+    assert.equal(jwtClaims.exp - jwtClaims.iat, 600, 'exp = now + 600 (D-131-10)');
+
+    withDb(srv.dbPath, db => {
+      const identity = db.prepare('select * from oidc_identities where subject = ?').get('sub-cert-1');
+      assert.ok(identity, 'the id_token verified through the UNCHANGED JWKS path and linked (D-131-34)');
+    });
+    void q;
+  } finally {
+    await srv.stop();
+  }
+});
+
+test('Phase 131 cert row: a replayed assertion body is 400ed by the seen-jti Set; a second NORMAL cert login in the same run succeeds (fresh jti/exp per exchange, D-131-16/29)', async () => {
+  const srv = await freshCertServer();
+  try {
+    /* First exchange: legitimate, assertion accepted, jti recorded. */
+    const first = await runFlow({
+      srv,
+      code: 'cert-code-replay-1',
+      claims: { sub: 'sub-cert-replay', email: 'cert.replay@example.com', email_verified: true },
+      assertionKnobs: ASSERTION_KNOBS,
+    });
+    assert.equal(first.callback.location, '/', 'the first cert login signs in');
+    const capturedBody = idp.tokenBodies[idp.tokenBodies.length - 1];
+    const capturedAssertion = new URLSearchParams(capturedBody).get('client_assertion');
+
+    /* Replaying the SAME captured assertion body as a second exchange → the
+       mock IdP 400s on the seen jti (D-131-29). Re-posting the captured raw
+       body is the faithful replay: a cached/static assertion in the dispatch
+       path would look exactly like this on the wire. */
+    const replay = await fetch(`${idp.base}/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: capturedBody,
+    });
+    assert.equal(replay.status, 400, 'the replayed assertion is rejected (seen jti)');
+
+    /* A second NORMAL cert-mode login in the same run succeeds — the server
+       built a FRESH assertion (new jti, new exp), proving per-exchange
+       freshness and no assertion caching (D-131-16). */
+    const second = await runFlow({
+      srv,
+      code: 'cert-code-replay-2',
+      claims: { sub: 'sub-cert-replay', email: 'cert.replay@example.com', email_verified: true },
+      assertionKnobs: ASSERTION_KNOBS,
+    });
+    assert.equal(second.callback.location, '/', 'a second normal cert login signs in (fresh jti accepted)');
+    const secondBody = idp.tokenBodies[idp.tokenBodies.length - 1];
+    const secondAssertion = new URLSearchParams(secondBody).get('client_assertion');
+    assert.notEqual(secondAssertion, capturedAssertion, 'the second exchange carried a DIFFERENT assertion — built fresh, never cached');
+  } finally {
+    await srv.stop();
+  }
+});
+
+test('Phase 131 cert row: an assertion the IdP rejects lands on the EXISTING generic error marker — no new error surface (D-131-17)', async () => {
+  const srv = await freshCertServer();
+  try {
+    const before = sessionsTotal(srv);
+    /* Wrong expectation knob → the IdP's verification fails closed → 400 →
+       the server's exchange throws → the callback's existing catch
+       redirects to the ONE generic sso error marker. */
+    const { callback } = await runFlow({
+      srv,
+      code: 'cert-code-reject',
+      claims: { sub: 'sub-cert-reject', email: 'cert.reject@example.com', email_verified: true },
+      assertionKnobs: { ...ASSERTION_KNOBS, assertionAud: 'https://login.microsoftonline.com/other-tenant/oauth2/v2.0/token' },
+    });
+    assert.equal(callback.status, 302);
+    assert.equal(callback.location, '/login?sso=error', 'assertion rejection redirects to the EXISTING generic marker');
+    assert.equal(sessionCookieOf(callback.cookies), null, 'no session minted');
+    assert.equal(sessionsTotal(srv), before, 'zero new sessions rows');
+  } finally {
+    await srv.stop();
+  }
 });
 
 /* ---------------- SSO-05 (Phase 30 plan 03): SSO × 2FA ---------------- */

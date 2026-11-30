@@ -317,6 +317,15 @@ New registration):
    into `OIDC_CLIENT_SECRET`.
 4. Copy the Directory (tenant) ID and Application (client) ID from the overview page.
 
+**Single-process flow state (multi-instance limitation):** the OIDC flow state is in-memory
+per process — the login flow state is in-memory and single-process by design (an operator
+can confirm this from the `oidc:` boot line). Multi-instance deployments (replicas behind a
+load balancer)
+must pin each user's login flow to a single instance — sticky sessions or a shared-state
+strategy — otherwise a callback that lands on a different instance than the one that
+issued the login (or a mid-login restart) fails with a generic error redirect to
+`/login?sso=error`.
+
 **SSO-only mode** (`OIDC_SSO_ONLY=true`): the password sign-in path is closed —
 `/api/auth/login` answers a plain 404 with no explanation, and the login page shows only
 the Microsoft button. The 2FA, logout and session endpoints keep working. The mode is

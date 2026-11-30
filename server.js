@@ -386,6 +386,12 @@ const MAILER = createMailer();
    oidc.js at resolver completion, only when OIDC is enabled, and never
    carries credential content. The sso: line further below stays untouched. */
 const OIDC = createOidc(process.env, { log: logInfo });
+/* Phase 132 (D-132-4b): the single-process limitation is surfaced at boot as
+   a SEPARATE static line in the oidc: family — distinct from oidc.js's own
+   one-line mode emission (test/oidc-config.test.mjs pins exactly one
+   `oidc: mode=<mode>` line). Static string only: no credential or env
+   content (D-130-9 discipline). */
+if (OIDC.enabled) logInfo('oidc: flow state in-memory (single-process)');
 /* Phase 88 (D-88-11/13): the boot-frozen S3 capability, mirroring the
    MAILER `.enabled` pattern (optional-facility precedent). `.enabled` = the
    bucket + key pair present — S3_ENDPOINT alone is never sufficient, and

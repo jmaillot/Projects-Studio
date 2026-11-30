@@ -128,7 +128,7 @@ export function renderAuth() {
         `<div class="auth-card${S.ui.fx.auth ? ' fx-auth' : ''}"><div style="display:flex;justify-content:center">${brandLogo(96)}</div><h1>${t('page.auth.joinTitle', { name: esc(j.workspace?.name || D().ws.name) })}</h1><p class="sub">${t('page.auth.existingBody', { email: esc(j.email || t('page.auth.thisAddress')) })}</p>
     ${S.ui.errors.login ? `<div class="alert danger" role="alert">${ic('circle-alert', 15)}<span>${esc(S.ui.errors.login)}</span></div>` : ''}
     <button class="btn btn-primary btn-lg btn-block" data-a="auth" data-v="login">${ic('log-in', 15)}${t('page.auth.signInAndJoin')}</button>
-    ${api.oidcEnabled ? `<div class="or">${t('page.auth.or')}</div>${ssoBtn()}` : ''}
+    ${api.oidcEnabled ? `<div class="or">${t('page.auth.or')}</div>${ssoBtn()}${ssoModeHint()}` : ''}
     <p class="auth-foot">${t('page.auth.wrongAddress', { name: esc(j.workspace?.name || D().ws.name) })}</p></div>`,
       );
     const email = j.email || S.ui.af.email;
@@ -165,7 +165,7 @@ export function renderAuth() {
       <div class="field"><label class="label" for="s-pw">${t('common.password')}</label><input class="input input-lg ${icls('pw')}" id="s-pw" type="password" data-in="pwStrength" value="${esc(S.ui.pwNew || '')}" autocomplete="new-password">${strengthMeter(S.ui.pwNew || '')}${ferr('pw') || `<span class="hint">${t('common.pwHint')}</span>`}</div>
     </div>
     <button class="btn btn-primary btn-lg btn-block" data-a="doSignup" id="signup-btn">${t('page.auth.createAccount')}</button>
-    ${api.oidcEnabled ? `<div class="or">${t('page.auth.or')}</div>${ssoBtn()}` : ''}
+    ${api.oidcEnabled ? `<div class="or">${t('page.auth.or')}</div>${ssoBtn()}${ssoModeHint()}` : ''}
     <p class="hint auth-terms">${t('page.auth.termsNote')}</p>    <p class="auth-foot">${t('page.auth.haveAccount')} <button type="button" class="link" data-a="auth" data-v="login">${t('page.auth.signIn')}</button></p></form>`,
       `<button class="btn btn-ghost btn-sm" data-a="auth" data-v="login">${t('page.auth.logIn')}</button>`,
     );

@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v3.16
 milestone_name: OIDC Multi-Mode Token Auth — Secret-less by Default
 current_phase: 130
-current_phase_name: not started — roadmap written, no phase planned
-status: planning
+current_phase_name: Config Resolver & Backward-Compat Pin
+status: executing
 stopped_at: Phase 130 context gathered
-last_updated: "2026-11-30T15:28:05.935Z"
+last_updated: "2026-11-30T15:59:34.095Z"
 last_activity: 2026-11-30
-last_activity_desc: v3.16 roadmap created
-state_head: 9bb0d56e5627665cd02508ddc5c5873d9ffe8da8
+last_activity_desc: Phase 130 execution started
+state_head: d5a7692aa1900096ee3978a3350eb9df1b78743b
 progress:
   total_phases: 4
   completed_phases: 0
-  total_plans: 0
+  total_plans: 2
   completed_plans: 0
 ---
 
@@ -32,10 +32,10 @@ See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.16 milestone start)
 
 ## Current Position
 
-Phase: 130 (not started — roadmap written, no phase planned)
-Plan: —
-Status: Roadmap defined
-Last activity: 2026-11-30 — v3.16 roadmap created
+Phase: 130 (Config Resolver & Backward-Compat Pin) — EXECUTING
+Plan: 1 of 2
+Status: Executing Phase 130
+Last activity: 2026-11-30 — Phase 130 execution started
 
 ## Performance Metrics
 

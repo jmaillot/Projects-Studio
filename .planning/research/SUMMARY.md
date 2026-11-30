@@ -1,268 +1,161 @@
 # Project Research Summary
 
-**Project:** Projects Studio v3.14 — Backlog Debt Clearance
-**Domain:** Housekeeping / debt-closure on a shipped zero-dependency multi-tenant PM app (no new capability)
-**Researched:** 2026-11-29
-**Confidence:** HIGH — every load-bearing claim was executed against a throwaway copy of `HEAD`, not inferred
-
----
+**Project:** gr8r — milestone v3.16: OIDC Multi-Mode Token Auth (PKCE-only / client secret / client certificate)
+**Domain:** Self-hosted zero-dependency Node.js OIDC relying party (Entra ID) — token-endpoint client authentication modes
+**Researched:** 2026-11-30
+**Confidence:** HIGH (official Microsoft Learn docs read live; RFCs pinned by section; node:crypto APIs verified empirically on the repo runtime, node v24.21.0; full gr8r source read by architecture/pitfalls researchers)
 
 ## Executive Summary
 
-This milestone ships **no user-visible behaviour**. Its three workstreams are release/archive
-bookkeeping, a repo-wide Prettier reformat, and the closure of three parked flaky tests. The
-research's central finding is that **the two workstreams described as "mechanical" are the
-dangerous ones**, and the one described as "the real work" is not.
+This milestone adds a deliberate three-mode selector for token-endpoint client authentication to gr8r's existing hand-rolled, zero-dependency Entra ID SSO implementation: **PKCE-only** (public client, no credential — the documented default), **client secret** (existing behavior, preserved byte-identically), and **client certificate** (private_key_jwt, RFC 7523). The owner-fixed design constraints were validated across all four research streams with essentially no pushback — with one correction the researchers converged on and the owner has adopted: the client assertion must use **PS256 + `x5t#S256`** (base64url SHA-256 of the DER cert), `aud` = the exact tenant token endpoint URL, fresh `jti` per exchange, `exp` ≤ 10 min. RS256 + SHA-1 `x5t` remains a documented fallback only.
 
-**What is actually broken today.** CI is red on `main`, before any of this: `.github/workflows/ci.yml`
-runs `lint` → `format:check` → `build` → `test`, and `format:check` fails on **260 files**, so the
-pipeline stops at step 22 and never reaches build or test. Separately, `git tag v3.13` points at a
-commit whose `package.json` says **`3.12.0`** with no `3.13.0` CHANGELOG entry — two different
-release tags both claim version 3.12.0, and nothing in the repo tests release identity.
+The recommended approach is a **resolver-first refactor confined almost entirely to `oidc.js`**: mode is *derived* from env vars (never declared), ambiguity is refused fail-closed at boot under the D-02 no-oracle pattern, PKCE rides as a constant layer in all three modes (RFC 9700 mandate), and the assertion builder is ~15 lines of `node:crypto` — zero new npm dependencies, all crypto APIs empirically verified on the repo runtime. Industry comparison confirms the design is ahead of the self-hosted field: no peer (GitLab, Outline, Gitea, Authentik) offers private_key_jwt as an RP mode, and none has a mode concept at all — gr8r's boot-time named-mode refusal is strictly better than the opaque token-time failures peers produce.
 
-**The reformat is not behaviour-neutral for this codebase's gates.** Measured on a clean copy of
-`HEAD`: `prettier --write .` then `npm test` → **2829 tests, 2779 pass, 19 fail** (baseline: 0).
-All 19 are *text assertions that lost their match*, not logic assertions that changed their answer.
-Five mechanisms, each needing a different repair: the i18n scanner's positional rule (4), verbatim
-`arrowParens` pins (4), markdown table padding (1), single-line call-shape regexes (1), and
-line-oriented `split('\n')` source parsing (9).
+The dominant risks are operational, not crypto: (1) multi-line PEM mangled by docker-compose/systemd env quoting — the #1 self-hoster failure mode, mitigated by boot-time parse/normalize/refuse and file-path-first docs; (2) silent credential leakage through debugging logs (the POST body is a hand-assembled local variable right where developers debug) — mitigated by scoped construction, redacted logging, and a log-sink contract test; and (3) backward-compat breakage of every existing secret-mode deployment — mitigated by writing a v3.15 byte-pin POST-body test **before** touching `exchangeCode`, and an explicit owner ruling on whether the new boot-refusals may reject configs that previously booted.
 
-**And `npm run build` dies.** The scanner false positive fires inside `prebuild → i18n:scan`, so
-`npm run build` fails, which would also kill the e2e CI job.
+## Key Findings
 
-**Key recommendations.** Exclude four paths from the reformat rather than format them
-(`public/sw.js`, `src/lib/timezones.js`, `docs/`, `README.md`) — each for a measured, different
-reason. Repair the 19 assertions by re-anchoring their *matching strategy*, never their expected
-value. Fix `scripts/i18n-scan.mjs` rather than editing `src/` or polluting the allow-list. Add the
-missing `release-identity` test so the version debt cannot recur. And close the parks on a
-**classification** (is there a deterministic code path?) rather than on isolated green runs, which
-are the *expected null result* for a contention flake.
+### Recommended Stack
 
----
+**Zero new dependencies.** The `jsonwebtoken`/`jose`/`openid-client` ban (D-01 invariant, pinned by `test/dependencies.test.mjs`) holds; the assertion is ~15 lines of `node:crypto`. All changes live in `oidc.js` (`readConfig`, `exchangeCode` body assembly, two new helpers) plus three documentation touchpoints outside it. No DDL, no SPA diff.
 
-## 1. Stack — nothing is installed, the question is flags and order
+**Core technologies:**
+- `node:crypto` `X509Certificate` (Node ≥ 15.6; repo runs v24.21.0): parse operator PEM, expose `.raw` (DER) for thumbprints — verified empirically.
+- `node:crypto` `crypto.sign('sha256', data, { key, padding: RSA_PKCS1_PSS_PADDING, saltLength: 32 })`: PS256 assertion signing — verified round-trip on v24.
+- `node:crypto` `createHash('sha256'|'sha1')`: `x5t#S256` (primary) and legacy `x5t` (fallback) thumbprints — both one-liners from `.raw`.
+- global fetch (existing): token POST; only the body varies per mode. AbortSignal.timeout(10s) house rule unchanged.
 
-Full detail: `STACK.md`.
+**Fixed assertion spec (owner-confirmed, supersedes seed assumption):** header `{ alg: 'PS256', typ: 'JWT', 'x5t#S256': base64url(SHA-256(DER)) }`; claims `iss` = `sub` = clientId, `aud` = exact tenant token endpoint URL (`https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token` — taken from discovery's `token_endpoint`, never a second constant), `jti` = `crypto.randomUUID()` fresh per exchange, `nbf` = now − 60s, `exp` ≤ now + 600s. Built per-POST, never cached. `client_secret_post` stays (no switch to Basic).
 
-| Surface | Version | Role |
-|---|---|---|
-| Node.js | 24.21.0 (`.nvmrc` = 24) | `node --test`, the server, the scripts |
-| Prettier | 3.10.1 (installed = registry latest) | the reformat; **do not bump** — a different version produces a different diff than CI's |
-| ESLint | 10.15.0 (10.16.0 exists) | the regression detector; **do not bump** — new rules would confound the reformat |
-| git | 2.53.0 | `git mv` preserves rename detection (`R100`) |
+### Expected Features
 
-**Zero new npm dependencies** — the project's hard rule, and the research confirms nothing is
-needed: `eslint-config-prettier` has nothing to turn off (64 rules, zero stylistic conflicts,
-verified via `--print-config`), and every alternative to the existing tooling is a downgrade.
+**Must have (table stakes):**
+- Boot-time mode resolution with the fail-closed decision table + D-11-style named-mode boot log — everything hangs off it
+- PKCE-only default mode (`pkcePair()` untouched; token body simply omits credentials)
+- Secret mode preserved byte-identically under the resolver (v3.15 byte-pin test written first)
+- Certificate mode: inline PEM + `*_FILE` variants, x5t#S256 thumbprint, PS256 assertion, zero deps
+- DEPLOY.md: three-mode Entra setup checklists, PKCE-always explanation, AADSTS symptom table, secret rotation runbook, cert rotation runbook
+- Localized refusal keys for ambiguity/validation failures (same-commit rule)
 
-Config is **frozen**: `printWidth 160 · singleQuote · trailingComma all · arrowParens avoid`.
-`printWidth: 160` is the root of the breakage — it collapses multi-line constructs into single
-long lines, which is exactly the transform the source-scraping regexes cannot survive.
+**Should have (differentiators):**
+- Settings surface read-only "resolved auth mode" display (env custody unchanged — credentials never in DB/UI)
+- Boot cert-expiry warning (cheap: cert parsed at boot anyway)
+- Local cert/key pairing check at boot (mismatched pair → boot-refuse; Entra's symptom is indistinguishable otherwise)
 
-`node --test` flags: keep `--test-concurrency=2` (default would be 5 on this 6-core box). Do not
-add `--test-force-exit` (masks hangs), `--test-shard` (perturbs the contention being measured),
-`--test-timeout` (converts a flake into a different failure), or retries (hides the failure).
+**Defer (v2+):**
+- Dual-key overlap cert rotation; mTLS / RFC 8705 modes; multi-IdP; UI-editable credentials (anti-feature — contradicts env-custody precedent)
 
----
+### Architecture Approach
 
-## 2. The reformat blast radius — measured, not estimated
+One-module refactor: `readConfig` gains a pure `resolveCredential()` (mode derived from env: secret present → secret; cert+key in the *same form* → cert; neither → pkce; anything ambiguous → null, indistinguishable from "off" under D-02). `exchangeCode` gains a token-body switch on `config.authMode`; `code_verifier` rides unconditionally in every mode. New module-local helpers: cert/key loader (inline-or-file, boot-frozen, normalized, pair-checked) and `buildClientAssertion()` (PS256, x5t#S256). `buildAuthUrl()`, `pkcePair()`, `verifyIdToken()`, all server.js routes, and the SPA are untouched. Layering contract: state/nonce checks sit *outside* the mode branch; generic `sso=error` redirect preserved (DP-4); mode named only in server logs.
 
-Full detail: `V3.14-ORCHESTRATOR-VERIFICATION.md` (the orchestrator re-ran everything) and `PITFALLS.md`.
+**Major components:**
+1. `resolveCredential(env)` — pure, fully unit-testable; the single fan-out point every other feature reads
+2. `loadCertCredential(env)` — file-or-inline PEM loading, `\n`/CRLF normalization, parse + cert-vs-key sniff + pairing check, all at boot, fail-closed
+3. `buildClientAssertion(config, tokenEndpoint)` — hand-rolled PS256 JWT, fresh per POST
+4. `exchangeCode()` body switch — the only branched site; base params shared, credential fields appended per mode
 
-**Census:** `prettier --check .` → 260 files. `test/` 167 · `src/` 43 · `e2e/` 20 · rest 30. Sum = 260 ✓.
+### Critical Pitfalls
 
-**Suite after reformat:** 2829 tests / 2779 pass / **19 fail**. Baseline 0.
+1. **Half-set config silently downgrades mode (P1)** — resolver must refuse on: cert without key, secret+cert ambiguity, mixed inline/file cert forms, empty-string vars ("empty ≠ unset"), unreadable paths, cert-that-is-a-key. Boot-refuse, never fall back; refusals stay silent (no oracle), success logs the resolved mode.
+2. **`aud` wrong (P2)** — must be the *exact POSTed token endpoint* including `/token` suffix; `aud` = issuer or a hardcoded template fails with opaque `invalid_client`. Mock IdP asserts aud byte-for-byte.
+3. **x5t/alg minefield (P4)** — three independent wrong ways (wrong hash, hashing PEM text instead of DER, base64 vs base64url); header alg must match actual padding. Golden-vector contract tests with a fixed cert.
+4. **Multi-line PEM mangled by env (P5)** — the #1 self-hoster failure; boot-time `normalizePem()` (`\n` escape → newline, `\r` strip) + immediate parse validation. File paths documented as primary, inline as the caveat alternative.
+5. **Backward-compat break of all existing secret deployments (P12)** — v3.15 secret POST body byte-pinned before any dispatch refactor; empty-string cert var handling (boot-refuse vs warn on previously-booting configs) needs an explicit owner ruling.
 
-| # | Mechanism | Count | Repair class |
-|---|---|---|---|
-| (a) | i18n scanner positional rule — parens stripped from a lookup-table expression | 4 | **Fix the scanner** |
-| (b) | `arrowParens: avoid` breaks verbatim call-site pins | 4 | Re-anchor / exclude `sw.js` |
-| (c) | Markdown table padding destroys an exact header string | 1 | Exclude `docs/` |
-| (d) | Argument reflow breaks a single-line call-shape regex | 1 | Re-anchor |
-| (e) | `split('\n').find(…)` assumes one physical line (46 sites / 23 files exist) | 9 | Re-anchor |
+Also load-bearing: fresh `jti` per exchange / no assertion caching (P3), S256 asserted per-mode in e2e (P7), consume-once flow key on ALL callback exits (P8), no credential material in any log sink (P13), clock-skew window `nbf = now−60s` (P15).
 
-**The `src/` zone alone also breaks the build:** `i18n:scan` reports 2 unlisted literals at
-`src/pages/inbox.js:65` (`ruleDisplayName`, `dueReminder` / `pastDue`). Cause: Prettier removes the
-redundant parens from `({ due_reminder: … })[first.type]`, the object literal then begins a
-statement, and the scanner's `isDisplayTableObject()` rule reads two camelCase machine ids as
-display names. Because the scan is `prebuild`, **`npm run build` fails**.
+## Implications for Roadmap
 
-**The verbs pin silently decrements.** `/call\('(\w+)'/g` is a *count*; `printWidth: 160` moves one
-`call('GET', …)` onto a new line and the pin goes `86 → 85` with no warning. Reconcile the delta to
-a named `file:line` before touching the pin.
+Based on research, suggested phase structure (matches the pitfall-to-phase mapping and the architecture build order):
 
-**Pins that do NOT move:** `data-a 634 / data-v 95 / data-r 64` are token counts over `src/**/*.js`
-— a pure reformat cannot change them. If they move, a real edit slipped into the commit.
+### Phase 1: Config Resolver & Backward-Compat Pin
+**Rationale:** The mode contract everything else consumes is defined here; the resolver is a pure function shipping secret-mode as a passthrough, so existing tests stay green and the lowest-risk surface lands first. The v3.15 byte-pin test must exist *before* any dispatch code changes.
+**Delivers:** `resolveCredential()` fail-closed matrix, boot-frozen credential material, cert/key parsing + pairing check, named-mode boot log, refusal-key test matrix.
+**Addresses:** P1 features (mode resolution, PKCE-only default enablement groundwork, secret preservation).
+**Avoids:** Pitfalls 1, 5, 12, 16 (half-set fallback, PEM mangling, legacy break, wrong-cert sniff).
+**Owner decisions to resolve here:** boot-refuse vs warn on legacy configs (P12); `OIDC_CLIENT_SECRET_FILE` symmetry.
 
----
+### Phase 2: Assertion Builder & Mode Dispatch (Cert + PKCE modes)
+**Rationale:** The builder is proven standalone (golden vectors, `crypto.verify` round-trip) before touching the POST path — then wired into `exchangeCode`'s body switch, where the mock IdP verifies the assertion like an id_token.
+**Delivers:** `buildClientAssertion()` (PS256 + x5t#S256, fresh jti, nbf −60s/exp ≤ 600s), cert loader wiring, PKCE-only + cert mode token bodies, redacted logging discipline.
+**Uses:** node:crypto only (STACK.md verified patterns); architecture components 2–4.
+**Avoids:** Pitfalls 2, 3, 4, 7, 13, 15.
+**Owner decisions to resolve here:** inline-PEM escaping convention for docs; boot log affirmation wording.
 
-## 3. The carve-outs — four decisions, four different reasons
+### Phase 3: Flow State, E2E & Multi-Instance Ruling
+**Rationale:** Mode branches multiply callback early-return paths; the flow-consumption invariant (delete before mode dispatch, on all exits) must be pinned against the mock IdP with byte-level assertions once all three modes exist.
+**Delivers:** E2E mode-matrix tests (S256 literal ×3 modes, aud byte-assert, consumed-once verifier, retry paths, eviction → clean `sso=error`), consume-once + TTL sweep pins.
+**Addresses:** P6 flow-state persistence decision — **requires a D-record**: in-memory Map (document single-process requirement) vs dual-engine table (multi-instance PKCE deployments; known-shaped change but real scope).
+**Avoids:** Pitfalls 6, 8, 9.
 
-| Path | Reason to exclude | Evidence |
-|---|---|---|
-| `public/sw.js` | sha256 byte-identity pin (`3536255a…` → `a9c7beab…`) + 2 verbatim handler-line pins; the test's own message says *"STOP and justify; do NOT update the pin to make this pass"*; standing v2.7 ruling: zero edits | 3 assertions |
-| `src/lib/timezones.js` | **generated** by `scripts/gen-timezones.mjs` with `JSON.stringify` (double quotes) against `singleQuote: true` — formatting the artifact guarantees permanent generator drift | 838 changed lines |
-| `docs/` | fenced operator snippets are copy-paste contracts: §19's `docker-compose.yml` fragment is dedented from 4 spaces to column 0, so the documented snippet becomes **invalid YAML**. A test also asserts an exact table header | content regression, untested |
-| `README.md` | same class as `docs/`, 41 lines of churn, no gate benefit | — |
+### Phase 4: Docs, Settings Surface & Security Review
+**Rationale:** Written last, after contract text is stable; docs are mergeable independently and own all the Entra-blade operational traps the RP code cannot check.
+**Delivers:** `.env.example` + DEPLOY.md three-mode checklists, "no redirect URI change required" callouts, AADSTS code table, rotation runbooks, compose newline snippet; settings read-only mode display; security review grep gates (no `===` on credential material, no body in log calls).
+**Addresses:** P2 features (settings display, cert-expiry warning); localization same-commit keys.
+**Avoids:** Pitfalls 10, 11, 12-upgrade-notes, 13, 14.
 
-Each addition carries a justification comment in `.prettierignore`, which already documents its
-`.planning` / `.gsd` entries in the same style.
+### Phase Ordering Rationale
 
----
+- **Resolver first** because it is the single fan-out point; every other feature reads its output (FEATURES.md dependency graph). The backward-compat byte-pin is a pre-condition, not a cleanup.
+- **Builder before wiring** mirrors the architecture build order: prove crypto standalone, then connect — the builder never touches redirect/callback code, so it cannot regress the PKCE layer.
+- **E2E after all modes exist** because per-mode divergence (S256, nonce, consume-once) is the refactor hazard — one test per mode, not one shared test.
+- **Docs last but same-milestone** — Entra setup steps and AADSTS tables are load-bearing deliverables (secret expiry is the #1 silent-SSO-death cause; operators cannot diagnose without them), not afterthoughts.
 
-## 4. Archive — 18 directories, 5 of them already archived, and one command that cannot work
+### Research Flags
 
-Full detail: `ARCHITECTURE.md` §Anti-Pattern 1 and `FEATURES.md` §Workstream 1.
+Phases likely needing deeper research during planning:
+- **Phase 3:** if the owner rules multi-instance flow persistence in scope, the dual-engine table needs schema/dual-engine DDL research (known-shaped but zero-DDL-sensitive). If out of scope, planning is light.
+- **Phase 2:** no further research needed — assertion spec fully pinned; only live-tenant UAT can validate PS256/x5t#S256 acceptance (RS256+SHA-1 fallback documented as a two-line change).
 
-- `.planning/phases/` holds **18** dirs (101–118), not 13. Six destination folders
-  (`v3.7-phases` … `v3.12-phases`) **have never existed**.
-- **101–105 are byte-identical duplicates** of `milestones/v3.6-phases/` (`diff -rq` silent on all
-  five). v3.6 archived by *copy* where v3.5 archived by *move*. Following the v3.6 precedent
-  reproduces the bug.
-- **`phases clear` cannot do this archive.** Measured in a scratch repo: it moves *every*
-  non-sentinel dir into *one* `<archive-version>-phases/` folder. With six milestones stacked, one
-  invocation mislabels five milestones' history and stacks duplicates under the wrong label. The
-  correct tool is **six `git mv` batches**, then one `phases clear --confirm` that reports
-  `{"cleared": 0}` as the *proof* the directory is empty.
+Phases with standard patterns (skip research-phase):
+- **Phase 1:** pure-function resolver + established gr8r fail-closed patterns (parseDomainList tri-state, strict tokens, D-02/D-11 precedents).
+- **Phase 4:** docs + read-only display + review gates — no novel patterns.
 
-Target layout: `106,107,108 → v3.7-phases` · `109,110 → v3.8` · `111,112,113 → v3.9` ·
-`114,115 → v3.10` · `116,117 → v3.11` · `118 → v3.12`.
+## Open Owner Decisions (for requirements/discuss-phase)
 
----
+1. **`OIDC_CLIENT_SECRET_FILE` variant** — symmetry with cert/key `_FILE` variants; owner call.
+2. **Boot log affirmation** — one `logInfo` line naming the resolved mode ("oidc: mode=cert") vs silence; architecture research recommends the affirmation (Entra admins need it), D-02 tolerates success-case logging.
+3. **Flow-state persistence (P6)** — in-memory Map + documented single-process requirement vs dual-engine table for multi-instance PKCE deployments; needs a D-record in Phase 3.
+4. **Boot-refuse vs warn on legacy configs (P12)** — e.g. secret + stray empty `OIDC_CERT_PATH=""` from a compose template that previously booted; conflicts with the strict fail-closed pattern; needs an explicit owner ruling + DEPLOY.md upgrade notes.
+5. **Inline-PEM env escaping convention** — loader normalizes both raw-quoted and `\n`-escaped; owner picks the one documented convention for DEPLOY.md/compose snippets.
 
-## 5. Release identity — the debt nobody listed
+## Confidence Assessment
 
-`git tag v3.13` → `package.json` `3.12.0`, `package-lock.json` `3.12.0`, CHANGELOG top entry
-`[3.12.0]`. There is **no `3.13.0` anywhere**. No test, no CI step, and no runtime surface checks
-this (`/api/health` returns `{ ok, uptime }`; the Dockerfile stamps no version).
+| Area | Confidence | Notes |
+|------|------------|-------|
+| Stack | HIGH | Microsoft Learn certificate-credentials doc (2026-06 update) read live; all node:crypto APIs empirically verified on repo runtime v24.21.0; RFCs pinned by section |
+| Features | HIGH for industry norms + Entra setup; MEDIUM for per-product behavior details where only secondary sources were available |
+| Architecture | HIGH | Full source read (`oidc.js`, `server.js`, tests, `.env.example`, DEPLOY.md); exact line-level integration points; empirical Node verification |
+| Pitfalls | HIGH for protocol/Entra specifics and gr8r integration facts; MEDIUM for Docker/env operational pitfalls (community consensus, not MS docs) |
 
-**The bump target is `3.13.0`, not `3.14.0`** — the debt is a missing release record, not a forward
-version. `npm version 3.13.0 --no-git-tag-version` writes both JSON files correctly; hand-editing
-`package.json` alone leaves a split-brain lockfile. Zero consumers to update: no version string
-exists in `server.js`, `src/` or `index.html`.
+**Overall confidence:** HIGH
 
-**Retroactive tag repair:** prefer a forward-fix commit + annotation (Option A) over `git tag -f`.
-Re-pointing is defensible only for a single-maintainer self-hosted repo and only if recorded.
+### Gaps to Address
 
-**The durable fix is a gate**, not vigilance: `test/release-identity.test.mjs` asserting
-`package.json.version === package-lock.json.version ===` the CHANGELOG's first heading.
-
----
-
-## 6. The parks — isolated green is the null result, not evidence
-
-Full detail: `PITFALLS.md` §Pitfall 8.
-
-The milestone's original protocol ("×20 isolated; green closes the park") is **scientifically
-invalid for this family**, and the files say so themselves:
-
-> *"It never reproduces isolated — 110 verification: 16/16 x2 isolated green."* — `backup-routes.test.mjs` header
-
-That file is *still* a documented flake. The corpus already contains **32 isolated-green runs** of
-flakes that still fail in the suite. Reproduced live during research: full suite → 1 failure; same
-file isolated ×3 → **45/45 green**, same hour, same tree.
-
-**Structural reason:** `--test-concurrency=2` runs two files in flight. An isolated run is
-`--test-concurrency=1` by construction — it *deletes* the second party to the race instead of
-observing it. You cannot measure a two-process race from a one-process run.
-
-**The approach chosen:** classify before measuring. For each park ask *"is there a code path that
-makes the failure deterministic?"* — Phase 119's template, where the real proof was a **swallowed
-throw** found by reading `server.js`, and the 20 runs merely corroborated. If such a path exists,
-the fix is a code change. If not, the flake is contention by elimination and closes honestly as
-**"documented, cause identified, unfixed"** — the posture this project has already shipped three
-milestones on.
-
-**All three recorded coordinates are stale:**
-- `backup-routes.test.mjs:48` is a line inside the `KNOWN FLAKE` header comment; the real target is
-  the test at **534**, and the header still cites `~:508`.
-- `governance.test.mjs:242` is the `member_released` assertion inside the test at **197**; the
-  record calls it "the operator-workspaces-members test", a name that **does not exist** in the file.
-- `locale-registry-fixture` has no line at all; the scan-gate test is at **161**.
-
-Parks should be **keyed on test name**, with line numbers demoted to a hint.
-
----
-
-## 7. Unresolved conflict between researchers — parks before or after the reformat?
-
-Two researchers disagree; the orchestrator records both rather than silently picking one.
-
-- **FEATURES.md and PITFALLS.md: parks LAST.** The `test/` zone rewrites all three park files
-  (`governance.test.mjs` 514 → 577 lines). Evidence taken before is invalidated by the next commit.
-- **ARCHITECTURE.md: parks FIRST.** Evidence should describe *pristine* code, and the reformat will
-  move the anchors regardless, so record them early and annotate the drift (D-119-6).
-
-**Resolution adopted:** split the work, which dissolves the conflict.
-1. **Classification happens early** (with bookkeeping), because it is read-only, cheap, and decides
-   whether a *code fix* is needed — and a code fix must never be entangled with a reformat commit.
-2. **If a deterministic path is found** → its own phase, *before* the reformat, as a real source change.
-3. **If not** → the parks close as "documented, cause identified, unfixed", with any Tier-1
-   full-suite evidence (`×3` consecutive green at `--test-concurrency=2`, the config that fails)
-   taken **after** the reformat, so it describes the shipped tree.
-
-Tier-2 (isolated green, any multiple) never closes a park. Tier-3 (isolated green at
-`--test-concurrency=1`, or `--test-isolation=none`) is actively misleading.
-
----
-
-## 8. Implications for the roadmap
-
-**Order is load-bearing: bookkeeping → reformat → park evidence.**
-
-1. **Bookkeeping first.** No code churn. Fixes release identity and the archive split *before* the
-   260-file diff, so the reformat is attributable to v3.14. Also performs the park classification.
-2. **Reformat second, in zones, `test/` last.** Each zone commit carries its reformat *and* its
-   repairs — a zone is done when `i18n:scan` + `lint` + `npm test` + pins are green. Four green
-   commits, never one red one.
-3. **Park evidence last**, on the settled tree.
-
-**Zone order (by blast radius, breaking zones first):** `src/` (43) → `e2e/` (20) → `server.js`
-alone (1) → rest remainder (24) → `test/` (167, last, because the repairs from every earlier zone
-live there — formatting tests first means formatting them twice).
-
-**Gate triple per zone, in this order:** `node scripts/i18n-scan.mjs` → `npm run lint` → `npm test`
-→ `git status --short` (empty, proving the suite restored its probes). `prettier --check` is **not**
-a valid gate during the milestone — it is the thing being changed.
-
-**Verification cost:** ~7 min per full suite run × 4 zones ≈ 30 min. Non-negotiable: a single
-combined 260-file commit makes a red suite undiagnosable.
-
-**Anti-patterns to refuse explicitly:** one `prettier --write .` commit · one `phases clear` for six
-milestones · updating `SW_HASH_PIN` to pass · adding the scanner's violations to the allow-list ·
-a "green baseline" commit followed by a "red reformat" commit · `phases clear --force` ·
-`--test-concurrency=1` or `--test-isolation=none` "to stabilise CI" (R-20's +60% tax).
-
----
-
-## 9. Confidence
-
-| Area | Level | Basis |
-|---|---|---|
-| Reformat blast radius | **HIGH** | Full suite run before/after on a clean copy of `HEAD`; 19 failures enumerated by name |
-| Carve-outs | **HIGH** | Each exclusion measured (sha256 flip, 838 generator lines, YAML dedent) |
-| Archive mechanics | **HIGH** | `phases clear` behaviour reproduced in a scratch repo; 101–105 byte-identity via `diff -rq` |
-| Release identity | **HIGH** | Both JSON version fields and the CHANGELOG head read directly; tag inspected |
-| Park outcomes | **MEDIUM** | Coordinates verified stale; whether any park reproduces is unknowable without the classification |
-| Park ordering | **CONFLICT** | Two researchers disagree; resolution recorded in §7 |
-
----
+- **Live-tenant UAT of PS256 + x5t#S256**: all crypto verification is local/empirical; acceptance against a real Entra tenant is untested. Mitigation: mock-IdP golden vectors now; RS256+SHA-1 fallback documented as a two-line change if UAT rejects.
+- **Entra "Allow public client flows" semantics**: doc-read (MEDIUM) — whether the toggle is required for server-side web-platform auth-code+PKCE is ambiguous across MS docs; DEPLOY.md must own the AADSTS9002327-family symptom row regardless (P10).
+- **Flow-state persistence (P6)**: blocked on the owner D-record; both options researched, neither implemented.
+- **`OIDC_ISSUER_OVERRIDE` mock-IdP path**: assertion aud must derive from the same config as the POST URL so the test path exercises real derivation — pin this in the e2e design (P2 second variant).
 
 ## Sources
 
-- `.planning/research/STACK.md` · `FEATURES.md` · `ARCHITECTURE.md` · `PITFALLS.md` — the four
-  dimension studies for v3.14
-- `.planning/research/V3.14-ORCHESTRATOR-VERIFICATION.md` — the orchestrator's independent
-  full-suite reproduction (authoritative where numbers differ)
-- `.planning/research/archive-v3.6/` — the previous milestone's generic-named research files,
-  preserved after this milestone's researchers took over the fixed template filenames
-  (recoverable from `f6c39e86`)
-- Repository ground truth measured 2026-11-29 at `b4774cb1`: `package.json`, `package-lock.json`,
-  `CHANGELOG.md`, `.prettierrc.json`, `.prettierignore`, `.github/workflows/ci.yml`,
-  `scripts/i18n-scan.mjs`, `test/sw-contract.test.mjs`, `test/backup-routes.test.mjs`,
-  `test/governance.test.mjs`, `test/locale-registry-fixture.test.mjs`, `.planning/phases/`,
-  `.planning/milestones/`
+### Primary (HIGH confidence)
+- Microsoft Learn — *Microsoft identity platform certificate credentials* (updated 2026-06): assertion claims/header, PS256, x5t#S256, exp ≤ 10 min, aud = token endpoint
+- Microsoft Learn — *v2-oauth2-auth-code-flow* (PKCE methods, spa-redirect restrictions), *reference-error-codes* (AADSTS700025/7000215/7000218/50148), *application secrets policy* (24-month expiry)
+- RFC 7636 §4.1–4.5, RFC 7523 §2.2/§3, RFC 6749 §2.3.1, RFC 7519 §4.1.7, RFC 9700 (Jan 2025, PKCE for all clients), OAuth 2.1 draft-15
+- Local empirical verification (node v24.21.0): X509Certificate raw/fingerprint, SHA-1 vs SHA-256 thumbprints, PS256 + RS256 sign/verify round-trips
+- GitLab OIDC docs + auth dev guidelines; Outline docs (read live) — mode/PKCE landscape
+- MSAL Python/Node source — thumbprint branching, `thumbprintSha256` pattern
+- gr8r source: `oidc.js` (full), `server.js:42,357-365,6836-7030`, `.env.example:160-182`, `docs/DEPLOY.md:301-357`, `test/oidc-sso.test.mjs`, `test/oidc-docs.test.mjs`
+
+### Secondary (MEDIUM confidence)
+- Authentik provider docs + homepage#7161 (public/confidential client-type failure mode)
+- Keycloak "Signed JWT" authenticator (skycloak.io secondary source)
+- Spring Security OAuth2 client reference (PKCE-auto-with-`none` pairing)
+- OpenIDC/mod_auth_openidc discussion #762 (real-world aud-missing-`/token` failure)
+- Community consensus on docker-compose/systemd PEM env mangling
 
 ---
-
-*Research synthesized: 2026-11-29 for v3.14 Backlog Debt Clearance*
+*Research completed: 2026-11-30*
+*Ready for roadmap: yes*

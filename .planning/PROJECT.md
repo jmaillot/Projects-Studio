@@ -8,7 +8,11 @@
 
 ## Next Milestone Goals
 
-To be defined — start with `/gsd-new-milestone` (fresh requirements; nothing carried except the documented carried debt: the three documented-closure parks and the 6 pre-existing e2e failures).
+**v3.15 MCP v2 — the Complete Agent Surface** (started 2026-11-30): turn the MCP server from a task surface (45 tools + 3 prompts) into the complete agent surface — workspace configuration reads, expressive search, operational health (read-only), and outbound change push — with the workspace-boundary discipline intact.
+
+**Phase shape:** 126 doc-surface tools (templates instantiate, saved views list/run, label CRUD, notification write, prefs read — 13 reqs, zero schema) → 127 rich search (FTS5 + in-JS cross-filters, visibility parity — 3 reqs) → 128 ops read-only behind capability inheritance (backup + governance reads, SUPER_ACCESS parity as a hard anti-bypass requirement — 5 reqs) → 129 outbound push (per-session SSE change events replacing the GET 405, emitter hook on write paths — 4 reqs, the only transport-touching phase, strictly last).
+
+**Research:** `.planning/research/MCP-V2.md` (HIGH confidence) + `SUMMARY-V3.15.md`. Owner-confirmed scope: Tier A items 1–5 + Tier B items 6–9; items 7+8 READ-ONLY. Excluded: operator write actions, instance restore, OIDC/server settings, API-key self-management, `psk_ops_` keys. Standing constraints: zero new deps (SSE on Node built-ins), prettier byte-identical, pins 634/95/64/86 with sanctioned movers LBL (data-a/data-v) + NTF (verbs) only, ×5 locales, dual-engine, baseline 2832/2801/31/0, key ⊂ user-rights model.
 
 **v3.8 shipped 2026-11-29** (2 phases, 109–110, all verified; audit passed — 6/6 requirements, E2E verified). All Governance tabs unified on the v3.7 table design language (SA candidates fully converted, Backup/Restore tabs at parity); the webhook-events due.reminder flake is dead (baseline now exactly 2 documented failures: french-typography content, webhook-routes GET list `[v3.10: both since fixed — D-06 time-bomb + typography, baseline 0 documented failures (phases 114); webhook-routes was the D-06 time-bomb, not contention — R-21]`); planning-bookkeeping debt closed (6 bracketed annotations, 3 seeds marked). Post-phase owner change integrated: the settings audit-trail card removed (client surface only; D-12 pins annotated — verbs 86, data-a 635, data-v 94).
 

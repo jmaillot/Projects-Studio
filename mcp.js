@@ -184,6 +184,52 @@ export function createMcp(deps) {
      DIFFERENT key is rejected, so a leaked session id grants nothing. */
   const sessions = new Map();
 
+  /* [129-01] Workspace resource URI (D-129-3): stable per-workspace form. */
+  const wsResourceUri = wsId => `gr8r://workspace/${wsId}`;
+
+  /* [129-01] SSE frame writer (D-129-2): one data: frame, Node built-ins only
+     (res.write of a JSON payload + blank line). Fire-and-forget — never
+     awaited, so a slow subscriber can never delay a POST reply or a tx; a
+     throwing write marks the corpse (res = null) and the plan-02 sweep drops
+     the entry at its next pass. */
+  function sseWrite(e, frame) {
+    if (!e.res) return;
+    try {
+      e.res.write(`data: ${JSON.stringify(frame)}\n\n`);
+      e.lastActivity = Date.now();
+    } catch {
+      e.res = null; // corpse — sweep cleans it (D-129-2)
+    }
+  }
+
+  /* [129-01] Delivery (D-129-5): the queue drains at delivery; the coarse
+     ws-binding filter already ran at emit, and plan 02 extends this with the
+     per-delivery key-live/caps checks — never cached in the queue. */
+  function deliver(e) {
+    if (!e.res || !e.queue.length) return;
+    for (const ev of e.queue.splice(0)) {
+      sseWrite(e, {
+        jsonrpc: '2.0',
+        method: 'notifications/resources/updated',
+        params: { uri: wsResourceUri(ev.workspaceId), kind: ev.kind, ts: ev.ts },
+      });
+      if (!e.res) return; // corpse mid-drain — stop writing
+    }
+  }
+
+  /* [129-01] Emit (D-129-2/D-129-4): fire-and-forget append to every
+     subscribed session of that workspace, then immediate delivery. Hollow
+     payload {workspaceId, kind, ts} — nothing else (PUSH-04 by construction).
+     Callers MUST run this AFTER commit, outside the tx. */
+  function emit(workspaceId, kind) {
+    for (const e of sessions.values()) {
+      if (!e.subscribed || e.ctx.ws.id !== workspaceId) continue;
+      e.queue.push({ workspaceId, kind, ts: now() });
+      if (e.queue.length > 32) e.queue.shift(); // ring cap 32, oldest dropped (D-129-5)
+      deliver(e);
+    }
+  }
+
   /* ----------------------------- auth ---------------------------------- */
   /* Instance-role capabilities (Phase 128, OPS-01): the SAME funnel REST
      uses — exact server.js userCapabilities query shape — resolved through
@@ -290,7 +336,10 @@ export function createMcp(deps) {
      to search. storedDoc is snapshotted BEFORE the edit mutates the parsed
      doc in place, otherwise the diff would compare the doc with itself. */
   async function writeDoc(ws, edit) {
-    return await db.tx(async scope => {
+    /* [129-01] The tx body is UNCHANGED — the emit hook lives AFTER the tx
+       resolves, outside it (D-129-2): emitting inside would fire on rollback
+       paths too (research pitfall 2). Fire-and-forget, never awaited. */
+    const doc = await db.tx(async scope => {
       const row = await db.get('select doc from workspaces where id = ?', [ws.id]);
       if (!row) throw new Error('Workspace not found');
       const doc = JSON.parse(row.doc);
@@ -333,6 +382,10 @@ export function createMcp(deps) {
       await syncTaskFts(scope, ws.id, storedDoc, doc);
       return doc;
     });
+    /* [129-01] Post-commit, outside the tx (D-129-2): one workspace-changed
+       event per committed write. Only runs when the tx resolved. */
+    emit(ws.id, 'workspace-changed');
+    return doc;
   }
 
   function toolError(message) {
@@ -2813,13 +2866,27 @@ export function createMcp(deps) {
     const { id, method, params } = msg || {};
     if (method === 'initialize') {
       const session = crypto.randomUUID();
-      sessions.set(session, { ctx, scope: ctx.scope });
+      /* [129-01] Registry entry extended (D-129-1..3): res = the live SSE
+         ServerResponse once a GET stream opens (null otherwise); subscribed =
+         resources/subscribe accepted for this SESSION; queue = bounded event
+         ring for a paused reader (cap 32, oldest dropped at emit);
+         lastActivity = in-memory idle stamp refreshed per authenticated
+         request (finer than the throttled db last_used_at — the plan-02 TTL
+         sweep's primary source). Caps stay OUT (T-128-03 discipline). */
+      sessions.set(session, { ctx, scope: ctx.scope, res: null, subscribed: false, queue: [], lastActivity: Date.now() });
       return {
         status: 200,
         session,
         body: jsonRpcResult(id, {
           protocolVersion: PROTOCOL_VERSION,
-          capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
+          capabilities: {
+            tools: { listChanged: false },
+            prompts: { listChanged: false },
+            /* [129-01] The GET SSE channel + resources/* methods. Field name
+               is subscribe (VERIFIED against the 2025-06-18 spec — NOT
+               'subscribed'), listChanged false: resources/list is stable. */
+            resources: { subscribe: true, listChanged: false },
+          },
           serverInfo: { name: 'projects-studio', version: '1.1.1' },
         }),
       };
@@ -2847,6 +2914,29 @@ export function createMcp(deps) {
         return { status: 200, body: jsonRpcError(id, -32602, err.message) };
       }
       return { status: 200, body: jsonRpcResult(id, { description: prompt.description, messages: [{ role: 'user', content: { type: 'text', text } }] }) };
+    }
+    /* [129-01] Standard MCP resources mechanism (D-129-3 — NO custom
+       subscribe tool). One workspace resource per key-scoped workspace,
+       stable URI form, no pagination (nextCursor omitted). */
+    if (method === 'resources/list') {
+      return {
+        status: 200,
+        body: jsonRpcResult(id, {
+          resources: [{ uri: wsResourceUri(ctx.ws.id), name: ctx.ws.name || ctx.ws.slug, mimeType: 'application/json' }],
+        }),
+      };
+    }
+    if (method === 'resources/subscribe') {
+      const uri = String(params?.uri || '');
+      if (uri !== wsResourceUri(ctx.ws.id)) return { status: 200, body: jsonRpcError(id, -32002, 'Resource not found') };
+      const e = sessions.get(sid);
+      if (e) e.subscribed = true; // binds the SESSION, not the key (D-129-3)
+      return { status: 200, body: jsonRpcResult(id, {}) };
+    }
+    if (method === 'resources/unsubscribe') {
+      const e = sessions.get(sid);
+      if (e) e.subscribed = false;
+      return { status: 200, body: jsonRpcResult(id, {}) };
     }
     if (method === 'tools/call') {
       const name = String(params?.name || '');
@@ -2907,11 +2997,20 @@ export function createMcp(deps) {
     const method = req.method.toUpperCase();
     const sid = String(req.headers['mcp-session-id'] || '');
     const entry = sid ? sessions.get(sid) : undefined;
+    if (entry) entry.lastActivity = Date.now(); // [129-01] idle stamp for the plan-02 sweep (D-129-1) — no db
     if (entry && entry.ctx.key.id !== ctx.key.id) return fail(res, 401, 'mcpUnauthorized', 'Session belongs to another API key');
     /* Scope changes apply IMMEDIATELY: a live session built under the old
        scope is dropped, so the client must re-initialize (authenticate above
        already rejects revoked/expired keys outright). */
     if (entry && entry.scope !== ctx.scope) {
+      /* [129-01] D-129-1: an open stream ends BEFORE the registry entry goes
+         — the socket would otherwise hang until client timeout. */
+      if (entry.res) {
+        try {
+          entry.res.end();
+        } catch {}
+        entry.res = null;
+      }
       sessions.delete(sid);
       return fail(res, 401, 'mcpSessionStale', 'API key scope changed; re-initialize the session');
     }
@@ -2941,14 +3040,44 @@ export function createMcp(deps) {
         return res.end(payload);
       }
       if (method === 'DELETE') {
-        /* Session termination: the spec's client-driven close. */
-        if (sid && sessions.has(sid)) sessions.delete(sid);
+        /* Session termination: the spec's client-driven close. [129-01] The
+           open SSE stream ends BEFORE the registry entry goes (D-129-1,
+           research pitfall 6). */
+        if (sid && sessions.has(sid)) {
+          const victim = sessions.get(sid);
+          if (victim?.res) {
+            try {
+              victim.res.end();
+            } catch {}
+            victim.res = null;
+          }
+          sessions.delete(sid);
+        }
         res.writeHead(200, { 'Cache-Control': 'no-store' });
         return res.end();
       }
-      /* GET (the optional server→client SSE stream) is not offered: this
-         server never pushes unsolicited messages. 405 is the spec-sanctioned
-         answer for servers without the stream. */
+      /* [129-01] Per-session SSE stream (PUSH-01). This branch sits AFTER the
+         authenticate + tooMany funnel above — a GET rides the SAME per-key
+         rate limit, and the cross-key and scope checks already ran — so 401
+         and 429 arrive as plain JSON from fail() BEFORE any SSE header
+         (PUSH-02, structurally guaranteed, no new guard code). */
+      if (method === 'GET') {
+        if (!sid || !sessions.has(sid)) return fail(res, 400, 'mcpInvalidRequest', 'Bad Request: Server not initialized');
+        if (entry.res) return fail(res, 409, 'mcpStreamExists', 'SSE stream already open for this session');
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+        res.flushHeaders?.();
+        entry.res = res;
+        entry.lastActivity = Date.now();
+        /* A client disconnect must not leave a zombie handle the plan-02
+           sweep would think alive (research pitfall 4). */
+        res.on('close', () => {
+          entry.res = null;
+        });
+        /* RETURN without ending: the stream lives until DELETE, scope-drop,
+           or the plan-02 sweep (D-129-1). The GET stream carries
+           notifications ONLY — never a JSON-RPC response with an id. */
+        return;
+      }
       return fail(res, 405, 'methodNotAllowed', 'Method not allowed (POST a JSON-RPC message, DELETE to close the session)');
     } catch (err) {
       logWarn(`mcp ${method} /mcp: ${err.message}`);

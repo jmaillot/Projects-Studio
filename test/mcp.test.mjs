@@ -2285,11 +2285,141 @@ test('127-01 Task 3: revoke-then-search — private-project FTS hits never surfa
   }
 });
 
-/* 129-01 Wave-0 smoke: openStream against the not-yet-implemented GET still
-   answers the old 405 error. The Task-1 tracer replaces this path (and this
-   assertion) with the real per-session SSE stream. */
-test('129-01 Wave-0 smoke: GET without the SSE channel still answers the old 405', async () => {
-  const res = await openStream(writeKey, sid);
-  assert.equal(res.status, 405);
-  await res.body?.cancel?.();
+/* ----------------------- 129-01: MCP outbound push ---------------------- */
+/* The per-session GET SSE stream: the subscribe round-trip through the
+   UNCHANGED authenticate + rate-limit funnel, cross-key refusal, plain-JSON
+   pre-stream failures, capabilities advertisement, DELETE close, silence
+   between events, and the standard resources/* methods (D-129-1..5).
+   Dedicated keys keep the streaming fixtures in their own per-key rate
+   buckets, isolated from the main suite's writeKey traffic. */
+
+let pushKey; // dedicated write key for the streaming fixtures
+let pushKeyB; // second key — the cross-key refusal fixture
+let hammerKey; // dedicated key — the 429 fixture exhausts its own bucket
+
+test('129-01 setup: keys for the streaming fixtures', async () => {
+  pushKey = (await createKey({ label: 'Push', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  pushKeyB = (await createKey({ label: 'Push B', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  hammerKey = (await createKey({ label: 'Push Hammer', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  assert.match(pushKey, /^psk_live_/);
+});
+
+test('129-01: capabilities advertise resources with subscribe true and listChanged false — field name is subscribe, NOT subscribed', async () => {
+  const init = await rpc(pushKey, 'initialize', INIT_PARAMS, null);
+  assert.equal(init.status, 200);
+  assert.deepEqual(init.data.result.capabilities.resources, { subscribe: true, listChanged: false });
+  await mcpPost(pushKey, { jsonrpc: '2.0', method: 'notifications/initialized' }, init.session);
+});
+
+test('129-01: resources/list returns the workspace resource with a stable URI, no pagination', async () => {
+  const session = await handshake(pushKey);
+  const res = await rpc(pushKey, 'resources/list', {}, session);
+  assert.equal(res.status, 200);
+  assert.equal(res.data.result.resources.length, 1);
+  const r = res.data.result.resources[0];
+  assert.equal(r.uri, `gr8r://workspace/${wsId}`);
+  assert.ok(r.name && typeof r.name === 'string');
+  assert.equal(res.data.result.nextCursor, undefined);
+});
+
+test('129-01: subscribe round-trip — a second tool call drives a workspace-changed notification over the open GET stream (SC-1)', async () => {
+  const session = await handshake(pushKey);
+  const sub = await rpc(pushKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  assert.deepEqual(sub.data.result, {}); // empty-object result = subscription confirmed
+  const proj = (await callTool(pushKey, 'list_projects', {}, session)).data.projects[0];
+  const stream = await openStream(pushKey, session);
+  assert.equal(stream.status, 200);
+  assert.match(stream.headers.get('content-type') || '', /^text\/event-stream/);
+  /* The trigger is a SECOND POST while the reader is pending — the natural
+     shape: open stream → write-driving tool call → the frame arrives. */
+  const trigger = callTool(pushKey, 'create_task', { project: proj.id, title: 'push tracer task' }, session);
+  const frames = await readFrames(stream, 1);
+  const out = await trigger;
+  assert.equal(out.isError, false, JSON.stringify(out.data));
+  assert.equal(frames.length, 1);
+  const frame = frames[0];
+  assert.equal(frame.id, undefined); // a notification NEVER carries an id
+  assert.equal(frame.method, 'notifications/resources/updated');
+  assert.deepEqual({ uri: frame.params.uri, kind: frame.params.kind }, { uri: `gr8r://workspace/${wsId}`, kind: 'workspace-changed' });
+  assert.ok(typeof frame.params.ts === 'number');
+  await stream.body.cancel();
+});
+
+test('129-01: resources/subscribe with an unknown uri answers JSON-RPC error -32002; unsubscribe returns the empty result', async () => {
+  const session = await handshake(pushKey);
+  const res = await rpc(pushKey, 'resources/subscribe', { uri: 'gr8r://workspace/ws_nope' }, session);
+  assert.equal(res.data.error.code, -32002);
+  assert.equal(res.data.error.message, 'Resource not found');
+  const unsub = await rpc(pushKey, 'resources/unsubscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  assert.deepEqual(unsub.data.result, {});
+});
+
+test('129-01: cross-key — key-B GET with key-A session id answers 401 JSON, never the stream (SC-2, PUSH-02)', async () => {
+  const session = await handshake(pushKey);
+  const res = await openStream(pushKeyB, session);
+  assert.equal(res.status, 401);
+  assert.doesNotMatch(res.headers.get('content-type') || '', /text\/event-stream/);
+  const body = await res.json();
+  assert.equal(body.code, 'mcpUnauthorized');
+});
+
+test('129-01: a GET with a bad bearer answers 401 plain JSON before any SSE header', async () => {
+  const res = await openStream('psk_live_nope', 'whatever');
+  assert.equal(res.status, 401);
+  assert.match(res.headers.get('content-type') || '', /^application\/json/);
+  const body = await res.json();
+  assert.equal(body.code, 'mcpUnauthorized');
+});
+
+test('129-01: a GET after exhausting the per-key bucket answers 429 plain JSON — same bucket as POST (PUSH-02)', async () => {
+  const hammerSid = await handshake(hammerKey);
+  let last = null;
+  for (let i = 0; i < 61; i++) {
+    /* Session-less GETs ride the funnel (auth → rate limit → 400) and each
+       consume from the SAME mcp|<key> bucket as POSTs. */
+    const res = await openStream(hammerKey, hammerSid);
+    const type = res.headers.get('content-type') || '';
+    let code = null;
+    if (type.includes('text/event-stream')) await res.body?.cancel?.();
+    else code = (await res.json()).code;
+    last = { status: res.status, type, code };
+  }
+  assert.equal(last.status, 429);
+  assert.match(last.type, /^application\/json/);
+  assert.equal(last.code, 'mcpTooManyRequests');
+});
+
+test('129-01: DELETE closes the open stream — readClose resolves done (D-129-1)', async () => {
+  const session = await handshake(pushKey);
+  const stream = await openStream(pushKey, session);
+  assert.equal(stream.status, 200);
+  const del = await fetch(`${server.base}/mcp`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${pushKey}`, 'mcp-session-id': session },
+  });
+  assert.equal(del.status, 200);
+  await del.text();
+  const closed = await readClose(stream);
+  assert.equal(closed.done, true);
+});
+
+test('129-01: the stream is silent between events — no heartbeat frames (D-129-1)', async () => {
+  const session = await handshake(pushKey);
+  await rpc(pushKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  const proj = (await callTool(pushKey, 'list_projects', {}, session)).data.projects[0];
+  const stream = await openStream(pushKey, session);
+  const trigger = callTool(pushKey, 'create_task', { project: proj.id, title: 'push silence task' }, session);
+  const frames = await readFrames(stream, 1);
+  await trigger;
+  assert.equal(frames.length, 1);
+  /* A short read after the one frame yields NO further data: the timeout
+     cancels the reader, so silence is proven and the suite never hangs. */
+  const more = await readFrames(stream, 1, 700);
+  assert.deepEqual(more, []);
+});
+
+test('129-01: tools/list stays at 61 — resources/* are dispatch methods, not tools', async () => {
+  const session = await handshake(pushKey);
+  const res = await rpc(pushKey, 'tools/list', {}, session);
+  assert.equal(res.data.result.tools.length, 61);
 });

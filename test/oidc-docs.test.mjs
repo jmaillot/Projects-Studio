@@ -82,3 +82,147 @@ test('.env.example OIDC_TRUST_TENANT_EMAIL comment carries why + guest carve-out
   assert.match(comment, /true\/1\/yes\/on/, 'the accepted token list');
   assert.match(comment, /docs\/DEPLOY\.md/, 'the pointer to DEPLOY.md');
 });
+
+/* =====================================================================
+   Phase 133 (plan 133-03, OIDC-12) — pins for the reworked three-mode
+   OIDC section. Every matrix row / checklist step / AADSTS row /
+   rotation step below is load-bearing: deleting any of them from
+   DEPLOY.md trips a pin, so the docs cannot drift from the verified
+   semantics (oidc.js readConfig ground truth + Microsoft Learn AADSTS
+   reference, fetched 2026-11-30). AADSTS9002327 is deliberately NOT
+   pinned: verified ABSENT on the official reference page (OQ2 branch
+   B) — it must not be introduced into the docs.
+   ===================================================================== */
+
+test('DEPLOY.md choosing-a-mode framing: three modes, pkce default, credential only selects', () => {
+  assert.match(deploy, /\*\*Choosing a mode\.\*\*/, 'the choosing-a-mode framing must exist');
+  assert.match(deploy, /`pkce` — the documented default for self-hosters\./, 'pkce is the documented default (nothing to rotate)');
+  assert.match(deploy, /- \*\*`secret`\*\*/, 'secret mode listed');
+  assert.match(deploy, /- \*\*`cert`\*\*/, 'cert mode listed');
+  assert.match(deploy, /mutually exclusive modes, resolved once at boot/, 'modes are mutually exclusive and boot-resolved');
+  assert.match(deploy, /The credential environment variable only \*\*selects\*\* the mode/, 'the credential only SELECTS the mode');
+});
+
+test('DEPLOY.md activation rule rewritten: ENABLED + tenant + clientId, secret NOT required', () => {
+  assert.match(
+    deploy,
+    /SSO turns on only when `OIDC_ENABLED=true` \*\*and\*\* the base set\s*\(`OIDC_TENANT_ID`, `OIDC_CLIENT_ID`\) is present/,
+    'activation = ENABLED + tenant + clientId (oidc.js readConfig ground truth)',
+  );
+  assert.match(
+    deploy,
+    /`OIDC_CLIENT_SECRET` is NOT part of the\s*\nactivation set: with the base set alone the app runs in `pkce` mode/,
+    'the secret is explicitly excluded from the activation set',
+  );
+  assert.doesNotMatch(deploy, /complete variable\s*\nset \(`OIDC_TENANT_ID`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`\)/, 'the stale secret-required activation rule must be gone');
+});
+
+test('DEPLOY.md pins the boot-time ambiguity refusals as the validation surface', () => {
+  assert.match(deploy, /\*\*Boot-time validation \(fail-closed\)\.\*\*/, 'boot-validation section exists');
+  assert.match(deploy, /`OIDC_CLIENT_SECRET` and `OIDC_CLIENT_CERT` both set/, 'SECRET+CERT ambiguity documented');
+  assert.match(deploy, /`OIDC_CLIENT_CERT` set without `OIDC_CLIENT_KEY`/, 'CERT-without-KEY ambiguity documented');
+  assert.match(deploy, /an inline var and its `_FILE` variant both set/, 'inline+_FILE ambiguity documented');
+  assert.match(deploy, /not owner-only \(mode 0600\)/, 'key-file 0600 rule documented');
+  assert.match(deploy, /stops the boot with a\s*\nnamed `oidc:` error/, 'fail-closed boot exit framing');
+});
+
+test('DEPLOY.md per-mode Entra setup checklists: pkce public-client flows, secret value, cert upload', () => {
+  assert.match(deploy, /\*\*pkce mode:\*\* App registration → Authentication → \*\*Allow public client flows\*\* = \*\*Yes\*\*/, 'pkce branch: the public-client flows toggle');
+  assert.match(
+    deploy,
+    /redirect-URI\s*\nallowlisting is the primary boundary/,
+    'pkce branch: redirect-URI allowlisting is the primary boundary',
+  );
+  assert.match(deploy, /\*\*secret mode:\*\* Certificates & secrets → New client secret/, 'secret branch: the secret creation step');
+  assert.match(deploy, /copy the \*\*value\*\* \(not the\s*\nsecret ID\)/, 'secret branch: value not Secret-ID');
+  assert.match(deploy, /\*\*cert mode:\*\* Certificates & secrets → Certificates → Upload certificate/, 'cert branch: the cert-upload step');
+  assert.match(deploy, /upload the\s*\ncertificate's \*\*public part\*\*/, 'cert branch: public part only');
+  assert.match(deploy, /`x5t#S256` \(the SHA-256 of the certificate DER\)/, 'cert branch: x5t#S256 thumbprint note');
+  assert.match(deploy, /RSA key of at least 2048 bits/, 'cert branch: RSA >=2048 requirement');
+});
+
+test('DEPLOY.md env-var matrix: every operator OIDC_* var with mode/default/effect', () => {
+  assert.match(deploy, /\| Variable \| Modes \| Default \| Effect \|/, 'the matrix table exists');
+  for (const v of [
+    'OIDC_ENABLED', 'OIDC_TENANT_ID', 'OIDC_CLIENT_ID',
+    'OIDC_CLIENT_SECRET', 'OIDC_CLIENT_CERT', 'OIDC_CLIENT_KEY',
+    'OIDC_SSO_ONLY', 'OIDC_SCOPES', 'OIDC_TRUST_TENANT_EMAIL', 'OIDC_ISSUER_OVERRIDE',
+  ]) {
+    assert.ok(deploy.includes(`\`${v}\``), `matrix must document ${v}`);
+  }
+  for (const v of ['OIDC_CLIENT_SECRET', 'OIDC_CLIENT_CERT', 'OIDC_CLIENT_KEY']) {
+    assert.match(deploy, new RegExp(`\\\`${v}\\\` \\(\\+\\\`_FILE\\\`\\)`), `matrix must document ${v} (+_FILE variant)`);
+  }
+  assert.match(deploy, /`_FILE` must be owner-only 0600/, 'the key-file 0600 requirement in the matrix');
+  assert.match(deploy, /\*\*TEST-ONLY\*\* \(mock IdP[^]*never set in production/, 'OIDC_ISSUER_OVERRIDE documented as TEST-ONLY');
+  assert.doesNotMatch(deploy, /OIDC_TEST_CLOCK_TOKEN/, 'the test clock token is not an operator var — excluded from the matrix');
+});
+
+test('DEPLOY.md "Why PKCE always" rationale: verifier in every mode, fresh per attempt, RFC 9700/OAuth 2.1', () => {
+  assert.match(deploy, /\*\*Why PKCE always\.\*\*/, 'the rationale section exists');
+  assert.match(
+    deploy,
+    /`code_verifier` on every token exchange in all\s*\nthree modes/,
+    'verifier sent in every mode (oidc.js:464 unconditional)',
+  );
+  assert.match(deploy, /A fresh\s*\nverifier is generated for every login attempt/, 'fresh verifier per attempt');
+  assert.match(deploy, /RFC 9700 and the\s*\nOAuth 2\.1 draft/, 'RFC 9700 / OAuth 2.1 alignment');
+});
+
+test('DEPLOY.md merged AADSTS diagnosis table: verified rows, no-UI-disclosure, boot-first ordering', () => {
+  assert.match(deploy, /\*\*Diagnosing a failed exchange\.\*\*/, 'the diagnosis section exists');
+  assert.match(
+    deploy,
+    /gr8r surfaces \*\*no\*\* IdP error detail anywhere[^]*generic `\/login\?sso=error`/,
+    'the no-UI-disclosure statement (generic sso=error, D-02)',
+  );
+  assert.match(deploy, /look one up \(with its trace\/correlation ID\) at\s*\n`https:\/\/login\.microsoftonline\.com\/error\?code=<code>`/, 'the lookup pointer');
+  // Verified code set — semantics per Microsoft Learn (research-corrected; the
+  // ROADMAP's 50148/7000215 mapping was wrong and must not return).
+  for (const code of ['7000215', '7000218', '7000222', '700025', '700027', '50148']) {
+    assert.match(deploy, new RegExp(`AADSTS${code}`), `the table must carry verified AADSTS row ${code}`);
+  }
+  assert.doesNotMatch(deploy, /AADSTS9002327/, '9002327 was verified absent from Microsoft Learn — it must not appear');
+  assert.match(deploy, /AADSTS7000218[^]*not a public client/, '7000218 → pkce mode mismatch mapping');
+  assert.match(deploy, /AADSTS700025[^]*stale `OIDC_CLIENT_SECRET` still set in `pkce` mode/, '700025 → stale credential mapping');
+  assert.match(deploy, /AADSTS50148[^]*never occur with gr8r's freshly generated S256 pair/, '50148 → bug-symptom mapping (research correction)');
+  assert.match(deploy, /AADSTS7000215[^]*wrong secret \*\*value\*\* was copied/, '7000215 → wrong secret value mapping (research correction)');
+  assert.match(deploy, /AADSTS7000222[^]*client secret expired/, '7000222 → expired secret mapping');
+  assert.match(deploy, /AADSTS700027[^]*assertion signature is invalid/, '700027 → assertion signature mapping');
+  assert.match(deploy, /\| Symptom \| Cause \| Fix \|/, 'the email_verified rows are absorbed into the same merged table');
+});
+
+test('DEPLOY.md credential rotation runbook: secret and cert procedures with zero-downtime overlap', () => {
+  assert.match(deploy, /\*\*Credential rotation\.\*\*/, 'the rotation section exists');
+  assert.match(deploy, /- \*\*Secret rotation:\*\*/, 'secret rotation runbook');
+  assert.match(
+    deploy,
+    /create a\s*\n  new secret[^]*Update `OIDC_CLIENT_SECRET` in `\.env` and restart\s*\n  the container[^]*remove the old secret in Entra/,
+    'secret rotation: Entra new secret → env swap → restart → old secret expiry (D-133-6)',
+  );
+  assert.match(deploy, /- \*\*Cert rotation:\*\*/, 'cert rotation runbook');
+  assert.match(
+    deploy,
+    /upload the new\s*\n  certificate's public part in Entra[^]*Update `OIDC_CLIENT_CERT` \/ `OIDC_CLIENT_KEY`[^]*remove the\s*\n  old certificate in Entra/,
+    'cert rotation: upload new cert → env swap → restart → remove old cert (D-133-6)',
+  );
+  assert.match(deploy, /Entra allows overlapping credentials\s*\nduring the window, so rotation is zero-downtime/, 'the zero-downtime overlap note');
+  assert.match(deploy, /every change below requires a\s*\ncontainer restart/, 'boot-frozen restart requirement');
+  assert.match(deploy, /- \*\*pkce mode:\*\* nothing to rotate/, 'pkce row: nothing to rotate');
+});
+
+test('.env.example OIDC block: mode-selection comment + _FILE variants, superset consistency with the matrix', () => {
+  assert.match(
+    envExample,
+    /SSO turns on only when OIDC_ENABLED=true AND the base set \(OIDC_TENANT_ID,\s*\n# OIDC_CLIENT_ID\) is present/,
+    'the corrected activation comment (base set, no secret)',
+  );
+  assert.match(envExample, /The credential variable only SELECTS the token-endpoint auth\s*\n# mode/, 'the mode-selection comment');
+  assert.match(envExample, /-> pkce \(documented default,/, 'pkce = documented default');
+  for (const v of ['OIDC_CLIENT_SECRET_FILE', 'OIDC_CLIENT_CERT', 'OIDC_CLIENT_CERT_FILE', 'OIDC_CLIENT_KEY', 'OIDC_CLIENT_KEY_FILE']) {
+    assert.ok(envExample.includes(v), `.env.example must carry ${v} so the matrix is a superset`);
+  }
+  assert.match(envExample, /the key file must be owner-only 0600/, 'the 0600 key-file note');
+  assert.match(envExample, /boot refusal \(fail-closed\)/, 'the ambiguity boot-refusal note');
+  assert.doesNotMatch(envExample, /complete set\s*\n# \(OIDC_TENANT_ID, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET\)/, 'the stale secret-required comment must be gone');
+});

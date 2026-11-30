@@ -47,7 +47,7 @@
 - Pins `data-a 634 / data-v 95 / data-r 64 / verbs 86` — zero-move plan stands; the ONLY sanctioned movers are LBL (data-a/data-v) and NTF (verbs) if their tools are shaped as researched — every move reconciled at phase time (FMT-08: named file:line before any pin edit).
 - Any UI string ×5 locales same commit (only LBL editor UI and NTF verbs are exposed to this).
 - Dual-engine rule: any SQL touch works on SQLite AND Postgres via db-adapter (saved_views/labels/FTS reads).
-- Baseline suite 2832/2801/31/0 at `--test-concurrency=2`, no skip, no retry; singleton contention flakes are documented parked behavior (WINDOWS :207-209).
+- Baseline suite 2863/2831/0/32 at `--test-concurrency=2`, no skip, no retry; singleton contention flakes are documented parked behavior (WINDOWS :207-209).
 - MCP surface stays within the key ⊂ user-rights model: one workspace per key, mandatory expiry, membership enforced, audit on read+write.
 
 ### Phase 126: MCP Doc-Surface Tools

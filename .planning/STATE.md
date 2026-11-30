@@ -7,10 +7,10 @@ current_phase_name: Park Closure on the Settled Tree
 current_plan: 3
 status: executing
 stopped_at: Completed 125-01-PLAN.md
-last_updated: "2026-11-30T00:03:31.907Z"
+last_updated: "2026-11-30T00:10:33.684Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 124 complete, transitioned to Phase 125
-state_head: afa5b026b3cb089d8dec9dd0c831c96fbcd56f7d
+state_head: bd542015190aaf8343629f38f8c3587568aab512
 progress:
   total_phases: 5
   completed_phases: 4
@@ -109,7 +109,7 @@ Progress: [████████░░] 80%
 
 ### Blockers
 
-- (none)
+- 125-02 window-restart halted at run 4 (new window run 1 of 3): FOURTH-PARTY red per the owner's D-125-1-amended rule 3 — test/backup-ftp-client.test.mjs:636 T10 'forced 426 → retry re-opens fresh passive channel' failed (2800/1, fail 1, exit 1) on bd542015; none of the THREE named families (backup-scheduler D-06, restore-overwrite lock-released, workspace-logo D-09/A4 per the owner's widening) matched; phase stopped record-don't-skip, checkpoint returned to human (transcript 8032a9c1)
 
 ## Session Continuity
 

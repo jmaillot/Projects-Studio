@@ -190,6 +190,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'list_teams',
     'list_templates',
     'list_views',
+    'mark_notification_read',
     'move_task',
     'remove_member',
     'remove_milestone',
@@ -202,6 +203,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'restore_task',
     'run_view',
     'search_tasks',
+    'send_notification',
     'set_dependencies',
     'toggle_subtask',
     'update_label',
@@ -1876,6 +1878,119 @@ test('126-02: create_project_from_template — create_project key derivation par
       const gone = new Set(d.data.tasks.filter(t => createdProjectIds.includes(t.project)).map(t => t.id));
       d.data.tasks = d.data.tasks.filter(t => !createdProjectIds.includes(t.project));
       d.data.activity = (d.data.activity || []).filter(x => !(x.project && createdProjectIds.includes(x.project)) && !(x.task && gone.has(x.task)));
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), wsId);
+    });
+  }
+});
+
+/* ---- 126-02 Task 3: mark_notification_read + send_notification —
+   member_id self-scope, honest attribution, zero activity entries (D-126-4) ---- */
+
+const memberIdOf = email =>
+  withDb(server.dbPath, db =>
+    db.prepare('select member_id from memberships where workspace_id = ? and user_id = (select id from users where email = ?)').get(wsId, email),
+  ).member_id;
+
+test('126-02: notifications — member_id self-scope, honest by, dead-user/self refusal, in-place refresh, ZERO activity entries (NTF-01/02, D-126-4)', async () => {
+  const notifKey = (await createKey({ label: 'NotifSuite', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const notifSid = await handshake(notifKey);
+  const call = (name, args, session = notifSid, key = notifKey) => callTool(key, name, args, session);
+  const ownerMid = memberIdOf('owner@test.local');
+  const mateMid = memberIdOf('viewsmate@test.local');
+  assert.ok(ownerMid && mateMid && ownerMid !== mateMid, 'both members resolve in member_id space');
+  const storedNotifs = () => JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(wsId)).doc).data.notifs || [];
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+    const d = JSON.parse(row.doc);
+    d.data.notifs = [
+      {
+        id: 'n_foreign',
+        to: mateMid,
+        type: 'mention',
+        by: null,
+        task: null,
+        project: null,
+        snippet: 'addressed to the mate',
+        at: 1,
+        read: false,
+        key: 'act.mention',
+        vars: {},
+        ts: 1,
+      },
+      { id: 'n_own', to: ownerMid, type: 'note', by: null, task: null, project: null, snippet: 'yours', at: 2, read: false },
+    ];
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), wsId);
+  });
+  const activityBefore = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(wsId)).doc).data.activity.length;
+  try {
+    /* (1) Cross-recipient tampering: the foreign row answers the SAME generic
+       not-found error whether absent or another's (T-126-05, no existence leak). */
+    const foreign = await call('mark_notification_read', { id: 'n_foreign' });
+    assert.equal(foreign.isError, true, "another recipient's row is refused");
+    assert.equal(String(foreign.data), 'Notification not found: n_foreign');
+    assert.equal(
+      (await call('mark_notification_read', { id: 'n_absent' })).data,
+      'Notification not found: n_absent',
+      'absent and foreign rows are indistinguishable',
+    );
+    const foreignAfter = storedNotifs().find(n => n.id === 'n_foreign');
+    assert.equal(foreignAfter.read, false, 'the foreign row is untouched');
+
+    /* Own row: read flips, no invented fields. */
+    const own = await call('mark_notification_read', { id: 'n_own' });
+    assert.equal(own.isError, false, `own row must succeed: ${JSON.stringify(own.data)}`);
+    assert.equal(own.data.updated, true);
+    const ownAfter = storedNotifs().find(n => n.id === 'n_own');
+    assert.equal(ownAfter.read, true);
+    assert.ok(!('readAt' in ownAfter), 'no invented readAt field');
+
+    /* (2) send_notification: honest attribution + in-app-only honesty. */
+    const sent = await call('send_notification', { to: 'viewsmate@test.local', snippet: 'First ping from your agent' });
+    assert.equal(sent.isError, false, `send must succeed: ${JSON.stringify(sent.data)}`);
+    assert.equal(sent.data.sent, true);
+    assert.equal(sent.data.refreshed, false);
+    const rows = storedNotifs().filter(n => n.type === 'note' && n.to === mateMid && n.by === ownerMid);
+    assert.equal(rows.length, 1);
+    const row = rows[0];
+    assert.equal(row.to, mateMid, 'to is the recipient doc member id (member_id space)');
+    assert.equal(row.by, ownerMid, 'by is FORCED to the key owner member_id (T-126-06)');
+    assert.equal(row.read, false);
+    assert.ok(!('key' in row) && !('vars' in row), 'honest agent text — no machine key/vars');
+    assert.ok(!('status' in row));
+
+    /* Recipient visibility: the mate's own key sees the row with the honest sender. */
+    const mateSid = await handshake(viewMateKey);
+    const inbox = await callTool(viewMateKey, 'list_notifications', {}, mateSid);
+    assert.equal(inbox.isError, false);
+    const seen = inbox.data.notifications.find(n => n.snippet === 'First ping from your agent');
+    assert.ok(seen, 'the row is visible in the recipient inbox');
+    assert.equal(seen.by, ownerMid);
+
+    /* Dead user refused — resolveMembership requires a live memberships row (T-126-07). */
+    const dead = await call('send_notification', { to: 'ghost@test.local', snippet: 'nope' });
+    assert.equal(dead.isError, true);
+    assert.match(String(dead.data), /Unknown member/);
+    /* Self-notify refused. */
+    const self = await call('send_notification', { to: 'owner@test.local', snippet: 'hi me' });
+    assert.equal(self.isError, true);
+    assert.match(String(self.data), /cannot notify yourself/);
+
+    /* In-place refresh: same (to, type, task, by) unread row refreshes instead of duplicating. */
+    const again = await call('send_notification', { to: 'viewsmate@test.local', snippet: 'Second ping — refreshed' });
+    assert.equal(again.isError, false);
+    assert.equal(again.data.refreshed, true);
+    const after = storedNotifs().filter(n => n.type === 'note' && n.to === mateMid);
+    assert.equal(after.length, 1, 'no duplicate pushed — refreshed in place');
+    assert.equal(after[0].snippet, 'Second ping — refreshed');
+
+    /* (3) Zero-activity proof: notif tools moved doc.data.activity by nothing (D-126-4). */
+    const activityAfter = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(wsId)).doc).data.activity.length;
+    assert.equal(activityAfter, activityBefore, 'ZERO activity entries from notification tools');
+  } finally {
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+      const d = JSON.parse(row.doc);
+      delete d.data.notifs;
       db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), wsId);
     });
   }

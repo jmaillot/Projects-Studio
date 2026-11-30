@@ -2014,6 +2014,85 @@ export function createMcp(deps) {
         };
       },
     },
+    /* [126-02] NTF-01 / T-126-05 — self-scope mutation, delete_comment's
+       ownership-check shape. The ownership field is n.to in MEMBER_ID space
+       (never ctx.user.id — the two id spaces); the refusal is the SAME
+       generic not-found error whether the row is absent OR addressed to
+       someone else (no existence leak). A legacy membership with a null
+       member_id never mutates (canReadProject's !mid posture).
+       D-126-4: NO logActivity — notifs are not activity. */
+    mark_notification_read: {
+      description: 'Mark one of YOUR OWN notifications as read. Notifications addressed to other members answer the same not-found error (self-scope only).',
+      write: true,
+      schema: { id: { t: 's', req: true } },
+      run: async (ctx, a) => {
+        canWrite(ctx);
+        const me = ctx.membership.member_id;
+        if (!me) throw toolError(`Notification not found: ${a.id}`);
+        await writeDoc(ctx.ws, async d => {
+          const notifs = Array.isArray(d.data.notifs) ? d.data.notifs : [];
+          const n = notifs.find(x => x?.id === a.id);
+          if (!n || n.to !== me) throw toolError(`Notification not found: ${a.id}`);
+          n.read = true;
+        });
+        return { updated: true };
+      },
+    },
+    /* [126-02] NTF-02 / D-126-8 / T-126-06/07 — send an agent-authored note:
+       `to` resolves through resolveMembership (a live memberships row —
+       dead users refuse for free); `by` is FORCED to the key owner's
+       member_id (anti-spoofing, never read from args); type enum is
+       ['note'] only (the machine types are client semantics agents must
+       not fake); self-notify refused (notifyMembers self-skip). An unread
+       row with the same (to, type, task, by) refreshes snippet + at IN
+       PLACE instead of pushing a duplicate (store.js:450-454 owner ruling).
+       Delivery honesty: writeDoc runs no queueNotifEmails /
+       enqueueWebhookDeliveries — the fan-out lives only in the doc-PUT
+       route. D-126-4: NO logActivity. */
+    send_notification: {
+      description:
+        'Send a note notification to a workspace member (delivered in-app only; no email/push/webhook). The sender is always the API key owner; you cannot notify yourself.',
+      write: true,
+      schema: {
+        to: { t: 's', req: true },
+        type: { t: 'enum', values: ['note'], def: 'note' },
+        task: { t: 's' },
+        project: { t: 's' },
+        snippet: { t: 's', req: true, max: 500 },
+      },
+      run: async (ctx, a) => {
+        canWrite(ctx);
+        const me = ctx.membership.member_id;
+        if (!me) throw toolError('Your API key has no workspace member identity — notifications cannot be sent');
+        const resolved = await resolveMembership(ctx, a.to);
+        if (resolved.member_id === me) throw toolError('You cannot notify yourself');
+        const row = {
+          id: uid('n'),
+          to: resolved.member_id,
+          type: 'note',
+          by: me,
+          task: a.task || null,
+          project: a.project || null,
+          snippet: a.snippet,
+          at: now(),
+          read: false,
+        };
+        let refreshed = false;
+        await writeDoc(ctx.ws, async d => {
+          const notifs = Array.isArray(d.data.notifs) ? d.data.notifs : [];
+          const dup = notifs.find(n => n && n.to === row.to && n.type === row.type && n.task === row.task && n.by === row.by && !n.read);
+          if (dup) {
+            dup.snippet = row.snippet;
+            dup.at = row.at;
+            refreshed = true;
+          } else {
+            notifs.unshift(row);
+            d.data.notifs = notifs;
+          }
+        });
+        return { sent: true, refreshed, to: row.to };
+      },
+    },
     list_notifications: {
       description: 'The workspace inbox: notifications (mentions, assignments, moves), newest first, names resolved.',
       schema: { unreadOnly: { t: 'b' }, limit: { t: 'n', min: 1, max: 100, def: 30 } },

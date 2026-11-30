@@ -1283,3 +1283,80 @@ test('Phase 132 cert-mode row: a login sends a FRESH 64-char S256 verifier, byte
     },
   });
 });
+
+/* ---------------- Phase 132 (OIDC-11): consume-once rows ---------------- */
+
+/* App-level consume-once (T-132-07 / D-132-2 / D-132-8): a full login, then a
+   REPLAY of the exact callback request (same code/state + same flow cookie).
+   The replay must land on the ONE generic sso=error surface with NO new token
+   POST reaching the IdP — proving the delete-on-use Map (D-132-1) against the
+   stateless oidc.js — and the flow cookie must be cleared on this error exit
+   (every callback exit clears it, D-132-8). */
+test('Phase 132 replay row: a replayed callback lands on generic sso=error with NO new token POST and the flow cookie cleared (D-132-2/8)', async () => {
+  const srv = await startServer({ env: { ...FSV_ENV, OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer } });
+  try {
+    const bodiesBefore = resetIdpCaptures();
+    const start = await nav(srv.base, '/api/auth/oidc/start');
+    if (start.status !== 302) console.log('SERVER OUT (start failed):', srv.output());
+    assert.equal(start.status, 302);
+    const state = queryOf(start.location).get('state');
+    const flowCookie = flowCookieOf(start.cookies);
+    assert.ok(flowCookie, 'start set the transient flow cookie');
+
+    idp.tokenConfig = { code: 'replay-132-code', claims: { nonce: queryOf(start.location).get('nonce'), email_verified: true } };
+    const callbackPath = `/api/auth/oidc/callback?code=${encodeURIComponent('replay-132-code')}&state=${encodeURIComponent(state)}`;
+    const first = await nav(srv.base, callbackPath, flowCookie);
+    assert.equal(first.status, 302);
+    if (first.location !== '/') console.log('SERVER OUT:', srv.output());
+    assert.equal(first.location, '/', 'the first callback legitimately signs in');
+    const afterFirst = idp.tokenBodies.length;
+    assert.equal(afterFirst, bodiesBefore + 1, 'exactly one token POST from the first login');
+
+    /* REPLAY: identical URL + the same flow cookie from the jar. */
+    const replay = await nav(srv.base, callbackPath, flowCookie);
+    assert.equal(replay.status, 302);
+    assert.equal(replay.location, '/login?sso=error', 'the replayed callback fails closed to the generic no-oracle surface');
+    assert.equal(sessionCookieOf(replay.cookies), null, 'the replay mints no session');
+    assert.equal(idp.tokenBodies.length, afterFirst, 'NO new token POST reached the IdP on replay (delete-on-use Map, D-132-1)');
+    assert.ok(
+      replay.cookies.some(c => c.startsWith('projects_oidc_flow=') && c.includes('Max-Age=0')),
+      'the flow cookie is cleared on the error exit (D-132-8 — every callback exit clears it)',
+    );
+    assert.equal(sessionsTotal(srv), 1, 'exactly one session total — the first login only');
+  } finally {
+    await srv.stop();
+    idp.tokenConfig = { code: 'auth-code-1', claims: {} };
+    idp.seenCodes.clear();
+  }
+});
+
+/* IdP-side consume-once (T-132-07 / D-132-3): with tokenConfig.rejectCodeReuse
+   ACTIVE (Plan 02's knob), a SECOND token POST carrying the same captured
+   code+verifier bytes is 400 invalid_grant — the IdP-level enforcement layer
+   beneath the app's delete-on-use Map. The first POST is the honest
+   server-driven exchange (200 via a successful login); the replay re-posts
+   the EXACT captured wire body. seenCodes reset per the Plan 02 discipline. */
+test('Phase 132 IdP row: with rejectCodeReuse active, a second token POST with the same code+verifier pair is 400 invalid_grant (D-132-3)', async () => {
+  const srv = await startServer({ env: { ...FSV_ENV, OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer } });
+  try {
+    idp.seenCodes.clear();
+    const { cb } = await freshVerifierLogin(srv, 'reuse-132-code', { rejectCodeReuse: true });
+    assert.equal(cb.status, 302);
+    if (cb.location !== '/') console.log('SERVER OUT:', srv.output());
+    assert.equal(cb.location, '/', 'the first exchange was accepted (200) — the 400 below is SPECIFICALLY the reuse check');
+
+    /* Re-post the EXACT captured token body bytes (never a re-serialization). */
+    const capturedRaw = idp.tokenBodies[idp.tokenBodies.length - 1];
+    const replay = await fetch(`${idp.base}/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: capturedRaw,
+    });
+    assert.equal(replay.status, 400, 'the IdP rejects the second use of the same code+verifier pair');
+    assert.deepEqual(await replay.json(), { error: 'invalid_grant' }, 'the rejection is the invalid_grant shape');
+  } finally {
+    await srv.stop();
+    idp.tokenConfig = { code: 'auth-code-1', claims: {} };
+    idp.seenCodes.clear();
+  }
+});

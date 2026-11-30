@@ -13,10 +13,17 @@
    ===================================================================== */
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createOidc } from '../oidc.js';
+
+/* Committed 131-01 fixtures (D-131-27) — the cert-mode test material. */
+const fixture = name => fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8').trim();
+const TEST_CERT = fixture('oidc-client-test.crt');
+const TEST_KEY = fixture('oidc-client-test.key');
+const WRONG_KEY = fixture('oidc-client-wrong.key');
 
 /* Real temp files for the *_FILE cases — never mocks (D-130-7/8). */
 let tmpDir;
@@ -31,6 +38,14 @@ after(() => {
 function credFile(name, content) {
   const p = path.join(tmpDir, name);
   fs.writeFileSync(p, content, 'utf8');
+  return p;
+}
+
+/* Private-key material on disk must be owner-only (D-131-6 stat check) —
+   any *_FILE key case in cert mode needs the 0600 chmod. */
+function keyFile(name, content) {
+  const p = credFile(name, content);
+  fs.chmodSync(p, 0o600);
   return p;
 }
 
@@ -65,21 +80,53 @@ test('OIDC_CLIENT_SECRET set derives mode secret', () => {
   assert.equal(oidc.config.clientSecret, 'sec');
 });
 
-test('cert + key inline derives mode cert', () => {
-  const oidc = createOidc({ ...BASE, OIDC_CLIENT_CERT: 'CERT-PEM', OIDC_CLIENT_KEY: 'KEY-PEM' });
+test('cert + key inline derives mode cert (real committed fixtures — the pair is validated at boot, D-131-24)', () => {
+  const oidc = createOidc({ ...BASE, OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: TEST_KEY });
   assert.equal(oidc.config.mode, 'cert');
   assert.equal(oidc.config.clientSecret, null);
 });
 
-test('cert + key via *_FILE derives mode cert', () => {
-  const certPath = credFile('cert.pem', 'CERT-PEM\n');
-  const keyPath = credFile('key.pem', '\nKEY-PEM\n');
+test('cert + key via *_FILE derives mode cert (key file chmod 0600, D-131-6)', () => {
+  const certPath = credFile('cert.pem', `${TEST_CERT}\n`);
+  const keyPath = keyFile('key.pem', `\n${TEST_KEY}\n`);
   const oidc = createOidc({
     ...BASE,
     OIDC_CLIENT_CERT_FILE: certPath,
     OIDC_CLIENT_KEY_FILE: keyPath,
   });
   assert.equal(oidc.config.mode, 'cert');
+});
+
+/* ---- Cert pair boot validation + x5t#S256 (Phase 131, D-131-19/24) ---- */
+
+test('tracer: the committed matching pair boots to mode=cert with clientCert/clientKey/x5tS256 on config (D-131-19)', () => {
+  const keyPath = keyFile('pair-test.key', `${TEST_KEY}\n`);
+  const certPath = credFile('pair-test.crt', `${TEST_CERT}\n`);
+  const oidc = createOidc({ ...BASE, OIDC_CLIENT_CERT_FILE: certPath, OIDC_CLIENT_KEY_FILE: keyPath });
+  assert.equal(oidc.enabled, true);
+  const cfg = oidc.config;
+  assert.equal(cfg.mode, 'cert');
+  assert.equal(cfg.clientCert, TEST_CERT, 'config exposes the cert PEM (D-131-19)');
+  assert.equal(cfg.clientKey, TEST_KEY, 'config exposes the key PEM (D-131-19)');
+  const expected = crypto
+    .createHash('sha256')
+    .update(new crypto.X509Certificate(TEST_CERT).raw)
+    .digest('base64url');
+  assert.equal(cfg.x5tS256, expected, 'x5t#S256 = base64url(SHA-256(DER)) computed at boot (D-131-5)');
+});
+
+test('the disabled/inert object keeps null cert fields (D-131-19)', () => {
+  const oidc = createOidc({ ...BASE, OIDC_ENABLED: 'false', OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: TEST_KEY });
+  assert.equal(oidc.config, null);
+});
+
+test('inline cert + key (fixtures) boots to mode=cert with the same x5tS256 as the _FILE form', () => {
+  const cfg = createOidc({ ...BASE, OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: TEST_KEY }).config;
+  const expected = crypto
+    .createHash('sha256')
+    .update(new crypto.X509Certificate(TEST_CERT).raw)
+    .digest('base64url');
+  assert.equal(cfg.x5tS256, expected);
 });
 
 /* ---- Mode log line (D-130-9, OIDC-07) ---- */
@@ -252,8 +299,8 @@ test('inline-secret-only config keeps every legacy field plus mode secret (OIDC-
 
 /* ---- Trim-then-judge on inline creds (D-130-4) ---- */
 
-test('empty-string inline secret is unset: cert config with OIDC_CLIENT_SECRET="" boots as cert', () => {
-  const oidc = createOidc({ ...BASE, OIDC_CLIENT_SECRET: '', OIDC_CLIENT_CERT: 'CERT-PEM', OIDC_CLIENT_KEY: 'KEY-PEM' });
+test('empty-string inline secret is unset: cert config with OIDC_CLIENT_SECRET="" boots as cert (real fixtures)', () => {
+  const oidc = createOidc({ ...BASE, OIDC_CLIENT_SECRET: '', OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: TEST_KEY });
   assert.equal(oidc.config.mode, 'cert');
 });
 

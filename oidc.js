@@ -70,6 +70,11 @@ import fs from 'node:fs';
 
 const FETCH_TIMEOUT_MS = 10_000;
 
+/* D-131-31: the cert boot-refusal prefix family — every cert pipeline
+   failure throws with this fixed prefix (extends the 130 named-reason
+   throw style: `oidc: ambiguous config — …`). */
+const CERT_PREFIX = 'oidc: cert config — ';
+
 function flag(value, fallback = false) {
   if (value === undefined || value === null || value === '') return fallback;
   const normalized = String(value).trim().toLowerCase();
@@ -103,6 +108,61 @@ function loadCredential(env, base) {
   const value = raw.trim();                                              // D-130-8
   if (!value) throw new Error(`oidc: ${fileVar} resolves to empty content`);
   return value;
+}
+
+/* =====================================================================
+   Cert pair boot validation (Phase 131, D-131-1…6/24/26, OIDC-10) —
+   fail-closed BEFORE any traffic is served: readConfig runs at server.js
+   module scope, so a throw here IS the boot exit before listen(). All
+   refusals use the fixed `oidc: cert config — ` prefix (D-131-31).
+
+   Pipeline per D-131-24: parse cert (X509Certificate) → validity window
+   → parse key (createPrivateKey; encrypted PEMs refused with their own
+   reason) → RSA-only type gate → RSA ≥ 2048 size gate → SPKI-digest
+   pairing via SHA-256 DER compared with crypto.timingSafeEqual (length
+   pre-check first — the house timingSafeEq above takes Strings; this is
+   the Buffer form) → x5t#S256 = base64url(SHA-256(cert DER)) cached on
+   config (D-131-5/19). No thumbprint ever reaches the boot log
+   (D-130-9 contract stays `oidc: mode=cert` only, D-131-30).
+   ===================================================================== */
+function validateCertPair(certPem, keyPem) {
+  let cert;
+  try {
+    cert = new crypto.X509Certificate(certPem);
+  } catch {
+    throw new Error(`${CERT_PREFIX}certificate PEM is not a parseable X.509 certificate (D-131-4)`);
+  }
+  const now = Date.now();
+  if (!(Date.parse(cert.validFrom) <= now && now <= Date.parse(cert.validTo))) {
+    throw new Error(`${CERT_PREFIX}certificate is outside its validity window (notBefore=${cert.validFrom}, notAfter=${cert.validTo}) (D-131-3)`);
+  }
+  let key;
+  try {
+    key = crypto.createPrivateKey(keyPem);
+  } catch (err) {
+    /* Pitfall 3/4: encrypted PEMs get their OWN named reason — a raw
+       ERR_MISSING_PASSPHRASE must not leak (D-131-2). The PEM scan is the
+       fallback if the error code is not distinguishable. */
+    const encrypted = err?.code === 'ERR_MISSING_PASSPHRASE'
+      || /ENCRYPTED PRIVATE KEY|Proc-Type: 4,ENCRYPTED/.test(String(keyPem));
+    if (encrypted) {
+      throw new Error(`${CERT_PREFIX}private key is encrypted (passphrase-protected PEM); gr8r has no passphrase plumbing — provide a plaintext key (D-131-2)`);
+    }
+    throw new Error(`${CERT_PREFIX}private key PEM is not parseable (D-131-2)`);
+  }
+  if (key.asymmetricKeyType !== 'rsa') {
+    throw new Error(`${CERT_PREFIX}private key type is '${key.asymmetricKeyType}' — only RSA is supported for PS256 client assertions (D-131-2)`);
+  }
+  if (key.asymmetricKeySize < 2048) {
+    throw new Error(`${CERT_PREFIX}RSA key is ${key.asymmetricKeySize} bits — at least 2048 required (D-131-2)`);
+  }
+  /* Pairing: SPKI DER digests, timing-safe compare (T-131-06). */
+  const certSpki = cert.publicKey.export({ type: 'spki', format: 'der' });
+  const keySpki = crypto.createPublicKey(key).export({ type: 'spki', format: 'der' });
+  if (certSpki.length !== keySpki.length || !crypto.timingSafeEqual(certSpki, keySpki)) {
+    throw new Error(`${CERT_PREFIX}certificate and private key are not a matching pair (SPKI digest mismatch) (D-131-1)`);
+  }
+  return crypto.createHash('sha256').update(cert.raw).digest('base64url');   // x5t#S256, D-131-5
 }
 
 function readConfig(env) {
@@ -141,11 +201,17 @@ function readConfig(env) {
   const clientSecret = mode === 'secret' ? loadCredential(env, 'SECRET') : null;
   const clientCert = mode === 'cert' ? loadCredential(env, 'CERT') : null;
   const clientKey = mode === 'cert' ? loadCredential(env, 'KEY') : null;
+  /* D-131-24: the load→parse→validate→x5t pipeline lives here — never
+     lazily at first token exchange (OIDC-10). */
+  const x5tS256 = mode === 'cert' ? validateCertPair(clientCert, clientKey) : null;
   const issuer = text(env.OIDC_ISSUER_OVERRIDE) || `https://login.microsoftonline.com/${tenantId}/v2.0`;
   return {
     tenantId,
     clientId,
     clientSecret: mode === 'secret' ? clientSecret : null,
+    clientCert,                                            // D-131-19: cert material on config
+    clientKey,                                             // D-131-19
+    x5tS256,                                               // D-131-5/19
     issuer,
     scopes: text(env.OIDC_SCOPES) || 'openid profile email',
     ssoOnly: flag(env.OIDC_SSO_ONLY),
@@ -322,7 +388,7 @@ export function createOidc(env = process.env, { log } = {}) {
   return {
     enabled: true,
     ssoOnly: config.ssoOnly,
-    config: { tenantId: config.tenantId, clientId: config.clientId, issuer: config.issuer, mode: config.mode, clientSecret: config.clientSecret, trustTenantEmail: config.trustTenantEmail },
+    config: { tenantId: config.tenantId, clientId: config.clientId, issuer: config.issuer, mode: config.mode, clientSecret: config.clientSecret, clientCert: config.clientCert, clientKey: config.clientKey, x5tS256: config.x5tS256, trustTenantEmail: config.trustTenantEmail },
 
     /* The authorize URL carries the full D-01 shape: confidential-client id,
        PKCE S256, state, nonce. The redirect_uri is fixed server-side; the

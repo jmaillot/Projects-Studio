@@ -29,7 +29,7 @@
 
 **Ordering is load-bearing: doc-surface → search → ops → push.** Tier A doc-surface first because it is schema-free and builds the per-user scoping/registry patterns every later phase reuses; rich search second because it is standalone and its only hazard is the visibility-parity matrix (private projects × FTS hits); ops reads third so the `authenticate` caps change is reviewed against a stable, larger tool surface; outbound push last because it is the only transport-touching phase — it opens the GET channel, advertises new capabilities, and emits from `writeDoc`/`updateDoc`, quarantining its blast radius at milestone end once the surface it notifies about is complete. Phases 126→128 are request/response-only; 129 is the protocol phase.
 
-- [ ] **Phase 126: MCP Doc-Surface Tools** — templates, saved views, label write, notification write, prefs read (13 requirements, zero schema)
+- [x] **Phase 126: MCP Doc-Surface Tools** — templates, saved views, label write, notification write, prefs read (13 requirements, zero schema) (completed 2026-11-30)
 - [ ] **Phase 127: MCP Rich Search** — hybrid FTS5 + in-JS cross-filters with visibility parity (3 requirements)
 - [ ] **Phase 128: MCP Ops Read-Only Surface** — backup/governance reads behind capability inheritance, SUPER_ACCESS parity (5 requirements)
 - [ ] **Phase 129: MCP Outbound Push** — per-session SSE change events replacing the GET 405 (4 requirements)
@@ -71,7 +71,7 @@
   4. `mark_notification_read` mutates only the key owner's own recipient rows — a key can never mark another recipient's notification read (cross-recipient fixture); `send_notification` requires `to` to resolve to a live workspace membership (dead-user refusal) and attributes the notification honestly (key owner as sender, visible to the recipient)
   5. Notification tools reuse existing `logActivity` verbs or emit no activity entry — the `verbs 86` pin is unmoved at phase close unless a reconciled verb move was sanctioned at discuss; `get_prefs` returns the effective preferences relevant to the key owner, read-only, and no write-shaped prefs tool ships without a confirmed data owner
 
-**Plans:** 2/2 plans executed
+**Plans:** 2/2 plans complete
 
 Plans:
 - [x] 126-01-PLAN.md — read-only trio (list_views, run_view, get_prefs) + admin-gated labels with lazy materialization
@@ -94,7 +94,10 @@ Plans:
   2. The `readableProjectIds` re-check runs on every result row: a task inside a private project the key owner cannot read never surfaces, even when the FTS index matches it — including after a mid-session membership/visibility change (regression fixture: revoke-then-search returns nothing)
   3. Filters compose (status, assignee, label(s), date range, project scope) and stack with the FTS match rather than replacing it; an empty intersection returns an honest empty result set — a filter-clobber test proves no fallback to unfiltered results ever fires
 
-**Plans**: TBD
+**Plans:** 1 plan
+
+Plans:
+- [ ] 127-01-PLAN.md — search_tasks_advanced: dual-engine FTS + composed cross-filters with visibility parity and honest empty results
 
 ---
 
@@ -148,7 +151,7 @@ Phases execute in numeric order: 126 → 127 → 128 → 129 (127 is content-ind
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 126. MCP Doc-Surface Tools | 2/2 | In Progress|  |
+| 126. MCP Doc-Surface Tools | 2/2 | Complete    | 2026-11-30 |
 | 127. MCP Rich Search | 0/? | Not started | - |
 | 128. MCP Ops Read-Only Surface | 0/? | Not started | - |
 | 129. MCP Outbound Push | 0/? | Not started | - |

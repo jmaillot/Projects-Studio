@@ -1,0 +1,266 @@
+/* =====================================================================
+   test: oidc-config — the derived, fail-closed auth-mode resolver
+   (Phase 130 plan 02, D-130-1 … D-130-9, OIDC-01/04/05/06/07).
+
+   Direct-call unit suite against createOidc(env) — NO spawned server
+   anywhere (research Pitfall 2: a throw in a spawned server crashes the
+   runner). Every ambiguity case is asserted with assert.throws and a
+   regex that names the conflicting env vars verbatim.
+
+   Pinned evaluation order (OQ-3 / D-130-2): OIDC_ENABLED gate → null;
+   missing/empty tenant or clientId → null; ONLY THEN credential
+   trim-then-judge, ambiguity throws and mode derivation.
+   ===================================================================== */
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createOidc } from '../oidc.js';
+
+/* Real temp files for the *_FILE cases — never mocks (D-130-7/8). */
+let tmpDir;
+before(() => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oidc-config-test-'));
+});
+
+after(() => {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+function credFile(name, content) {
+  const p = path.join(tmpDir, name);
+  fs.writeFileSync(p, content, 'utf8');
+  return p;
+}
+
+const BASE = { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid' };
+
+function configOf(env) {
+  const oidc = createOidc({ ...BASE, ...env });
+  return oidc.enabled ? oidc.config : null;
+}
+
+/* Collect exactly what flows through the injected log sink (createOidc's
+   optional options.log — server.js injects its logInfo in Task 3). */
+function sinkLines(env) {
+  const lines = [];
+  const oidc = createOidc({ ...BASE, ...env }, { log: msg => lines.push(msg) });
+  return { oidc, lines };
+}
+
+/* ---- Mode derivation (D-130-1, OIDC-01) ---- */
+
+test('tenant + clientId with NO credential vars derives mode pkce', () => {
+  const oidc = createOidc(BASE);
+  assert.equal(oidc.enabled, true);
+  assert.equal(oidc.config.mode, 'pkce');
+  assert.equal(oidc.config.clientSecret, null, 'clientSecret is null when mode is not secret');
+});
+
+test('OIDC_CLIENT_SECRET set derives mode secret', () => {
+  const oidc = createOidc({ ...BASE, OIDC_CLIENT_SECRET: 'sec' });
+  assert.equal(oidc.enabled, true);
+  assert.equal(oidc.config.mode, 'secret');
+  assert.equal(oidc.config.clientSecret, 'sec');
+});
+
+test('cert + key inline derives mode cert', () => {
+  const oidc = createOidc({ ...BASE, OIDC_CLIENT_CERT: 'CERT-PEM', OIDC_CLIENT_KEY: 'KEY-PEM' });
+  assert.equal(oidc.config.mode, 'cert');
+  assert.equal(oidc.config.clientSecret, null);
+});
+
+test('cert + key via *_FILE derives mode cert', () => {
+  const certPath = credFile('cert.pem', 'CERT-PEM\n');
+  const keyPath = credFile('key.pem', '\nKEY-PEM\n');
+  const oidc = createOidc({
+    ...BASE,
+    OIDC_CLIENT_CERT_FILE: certPath,
+    OIDC_CLIENT_KEY_FILE: keyPath,
+  });
+  assert.equal(oidc.config.mode, 'cert');
+});
+
+/* ---- Mode log line (D-130-9, OIDC-07) ---- */
+
+test('an enabled config emits exactly one `oidc: mode=<derived>` line through the injected sink', () => {
+  const { lines } = sinkLines({ OIDC_CLIENT_SECRET: 'sec' });
+  assert.deepEqual(lines, ['oidc: mode=secret']);
+});
+
+test('the pkce config emits exactly `oidc: mode=pkce`', () => {
+  const { lines } = sinkLines({});
+  assert.deepEqual(lines, ['oidc: mode=pkce']);
+});
+
+test('a disabled config emits nothing (null path, D-130-2/D-130-9)', () => {
+  const lines = [];
+  const oidc = createOidc({ ...BASE, OIDC_ENABLED: 'false' }, { log: msg => lines.push(msg) });
+  assert.equal(oidc.enabled, false);
+  assert.deepEqual(lines, [], 'no mode line for a disabled config');
+});
+
+test('an incomplete config (missing tenant) emits nothing', () => {
+  const lines = [];
+  const oidc = createOidc({ OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid' }, { log: msg => lines.push(msg) });
+  assert.equal(oidc.enabled, false);
+  assert.deepEqual(lines, []);
+});
+
+test('no createOidc log sink → emission is skipped, no crash', () => {
+  const oidc = createOidc(BASE);
+  assert.equal(oidc.config.mode, 'pkce');
+});
+
+test('the mode line never contains credential content (Pitfall 5)', () => {
+  const { lines } = sinkLines({ OIDC_CLIENT_SECRET: 'sec' });
+  for (const line of lines) {
+    assert.match(line, /^oidc: mode=(pkce|secret|cert)$/, `fixed-format line only, got: ${line}`);
+    assert.ok(!line.includes('sec'), 'no credential value substring in the mode line');
+  }
+});
+
+/* ---- Ambiguity throws (D-130-6, OIDC-05) ---- */
+
+test('secret + cert both set → boot throw naming both vars', () => {
+  assert.throws(
+    () => createOidc({ ...BASE, OIDC_CLIENT_SECRET: 'sec', OIDC_CLIENT_CERT: 'CERT-PEM', OIDC_CLIENT_KEY: 'KEY-PEM' }),
+    /OIDC_CLIENT_SECRET and OIDC_CLIENT_CERT/,
+  );
+});
+
+test('cert without key → boot throw naming the missing var', () => {
+  assert.throws(
+    () => createOidc({ ...BASE, OIDC_CLIENT_CERT: 'CERT-PEM' }),
+    /OIDC_CLIENT_CERT.*OIDC_CLIENT_KEY/s,
+  );
+});
+
+test('inline secret + secret _FILE → boot throw naming both vars', () => {
+  const secretPath = credFile('secret.txt', 'sec\n');
+  assert.throws(
+    () => createOidc({ ...BASE, OIDC_CLIENT_SECRET: 'sec', OIDC_CLIENT_SECRET_FILE: secretPath }),
+    /OIDC_CLIENT_SECRET and OIDC_CLIENT_SECRET_FILE/,
+  );
+});
+
+test('inline cert + cert _FILE → boot throw naming both vars', () => {
+  const certPath = credFile('cert2.pem', 'CERT-PEM\n');
+  assert.throws(
+    () => createOidc({ ...BASE, OIDC_CLIENT_CERT: 'CERT-PEM', OIDC_CLIENT_CERT_FILE: certPath }),
+    /OIDC_CLIENT_CERT and OIDC_CLIENT_CERT_FILE/,
+  );
+});
+
+test('inline key + key _FILE → boot throw naming both vars', () => {
+  const keyPath = credFile('key2.pem', 'KEY-PEM\n');
+  assert.throws(
+    () => createOidc({ ...BASE, OIDC_CLIENT_CERT: 'CERT-PEM', OIDC_CLIENT_KEY: 'KEY-PEM', OIDC_CLIENT_KEY_FILE: keyPath }),
+    /OIDC_CLIENT_KEY and OIDC_CLIENT_KEY_FILE/,
+  );
+});
+
+/* ---- *_FILE mechanics (D-130-7/8, OIDC-04) ---- */
+
+test('a *_FILE value resolves identically to the same inline value', () => {
+  const secretPath = credFile('secret-parity.txt', 'sec');
+  const fromFile = createOidc({ ...BASE, OIDC_CLIENT_SECRET_FILE: secretPath }).config;
+  const inline = createOidc({ ...BASE, OIDC_CLIENT_SECRET: 'sec' }).config;
+  assert.equal(fromFile.mode, 'secret');
+  assert.equal(fromFile.clientSecret, inline.clientSecret);
+  assert.equal(fromFile.clientSecret, 'sec');
+});
+
+test('Docker/K8s trailing newline in a secret file trims to the same value (D-130-8)', () => {
+  const secretPath = credFile('secret-newline.txt', 'sec\n\n');
+  const oidc = createOidc({ ...BASE, OIDC_CLIENT_SECRET_FILE: secretPath });
+  assert.equal(oidc.config.clientSecret, 'sec');
+  assert.equal(oidc.config.mode, 'secret');
+});
+
+test('whitespace-only file content throws (empty after trim)', () => {
+  const secretPath = credFile('secret-blank.txt', '   \n\t\n');
+  assert.throws(
+    () => createOidc({ ...BASE, OIDC_CLIENT_SECRET_FILE: secretPath }),
+    /OIDC_CLIENT_SECRET_FILE/,
+  );
+});
+
+test('missing/unreadable *_FILE path throws naming the var (D-130-7)', () => {
+  const missing = path.join(tmpDir, 'does-not-exist.txt');
+  assert.throws(
+    () => createOidc({ ...BASE, OIDC_CLIENT_SECRET_FILE: missing }),
+    /OIDC_CLIENT_SECRET_FILE/,
+  );
+});
+
+/* ---- Null-first ordering (D-130-2, OQ-3) ---- */
+
+test('OIDC_ENABLED=false returns null even with secret + cert both set', () => {
+  const oidc = createOidc({
+    OIDC_ENABLED: 'false',
+    OIDC_TENANT_ID: 't-1',
+    OIDC_CLIENT_ID: 'cid',
+    OIDC_CLIENT_SECRET: 'sec',
+    OIDC_CLIENT_CERT: 'CERT-PEM',
+  });
+  assert.equal(oidc.enabled, false);
+  assert.equal(oidc.config, null);
+});
+
+test('enabled but missing tenant returns null even with secret + cert both set', () => {
+  const oidc = createOidc({
+    OIDC_ENABLED: 'true',
+    OIDC_CLIENT_ID: 'cid',
+    OIDC_CLIENT_SECRET: 'sec',
+    OIDC_CLIENT_CERT: 'CERT-PEM',
+  });
+  assert.equal(oidc.enabled, false);
+  assert.equal(oidc.config, null);
+});
+
+test('enabled but missing clientId returns null even with secret + cert both set', () => {
+  const oidc = createOidc({
+    OIDC_ENABLED: 'true',
+    OIDC_TENANT_ID: 't-1',
+    OIDC_CLIENT_SECRET: 'sec',
+    OIDC_CLIENT_CERT: 'CERT-PEM',
+  });
+  assert.equal(oidc.enabled, false);
+  assert.equal(oidc.config, null);
+});
+
+/* ---- Legacy parity (D-130-1, OIDC-06) ---- */
+
+test('inline-secret-only config keeps every legacy field plus mode secret (OIDC-06)', () => {
+  const oidc = createOidc({
+    ...BASE,
+    OIDC_CLIENT_SECRET: 'sec',
+    OIDC_SCOPES: 'openid profile',
+    OIDC_SSO_ONLY: 'true',
+  });
+  assert.equal(oidc.enabled, true);
+  assert.equal(oidc.ssoOnly, true);
+  assert.deepEqual(oidc.config, {
+    tenantId: 't-1',
+    clientId: 'cid',
+    clientSecret: 'sec',
+    issuer: 'https://login.microsoftonline.com/t-1/v2.0',
+    scopes: 'openid profile',
+    ssoOnly: true,
+    mode: 'secret',
+  });
+});
+
+/* ---- Trim-then-judge on inline creds (D-130-4) ---- */
+
+test('empty-string inline secret is unset: cert config with OIDC_CLIENT_SECRET="" boots as cert', () => {
+  const oidc = createOidc({ ...BASE, OIDC_CLIENT_SECRET: '', OIDC_CLIENT_CERT: 'CERT-PEM', OIDC_CLIENT_KEY: 'KEY-PEM' });
+  assert.equal(oidc.config.mode, 'cert');
+});
+
+test('whitespace-only inline secret is unset: pkce mode, no throw', () => {
+  const oidc = createOidc({ ...BASE, OIDC_CLIENT_SECRET: '   ' });
+  assert.equal(oidc.config.mode, 'pkce');
+});

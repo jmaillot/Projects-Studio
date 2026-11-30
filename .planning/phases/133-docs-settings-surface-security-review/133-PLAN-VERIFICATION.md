@@ -1,4 +1,29 @@
-# Phase 133 — Plan Verification Report (iteration 2)
+# Phase 133 — Plan Verification Report
+
+## Iteration 3 (final) — targeted re-check after commit 06cf0941
+
+**Verdict: PASS** — 0 blocker(s), 0 warning(s), 1 info (advisory only, no revision required)
+
+Scope: only 133-03 Task 3 changed; iteration-2 full coverage analysis stands.
+
+| # | Check | Result | Evidence |
+|---|-------|--------|----------|
+| a | Task 3 fix real; two-armed verify fails on both bad states | ✅ | Action materializes `## Post-implementation discharge (Phase 133)` with one `- [ ]` per Discharge Map item BEFORE ticking. Verify arm 1 (unticked count must be 0) fails partial discharge; arm 2 (ticked count ≥ 7) fails the unmaterialized state (confirmed live: SEED currently has zero checkboxes, prose bullets only — arm 1 passes vacuously there but arm 2 exits non-zero at 0 ticked). Vacuous green is no longer possible. |
+| b | Materialized item count matches research | ✅ | `133-RESEARCH.md` SEED Discharge Map table enumerates exactly 7 items (env-var alternatives/validation; PKCE-always; PKCE-default/nothing-to-rotate; Entra pkce setup; Entra cert setup; settings/validation messaging; fail-closed rules). Task 3's `≥ 7` ticked-arm threshold and its parenthetical item list match 1:1. |
+| c | VALIDATION.md Wave-0 wording fix (iteration-2 info I1) | ✅ | Line 57 now reads "the oidcMode payload assertion lives in test/oidc-sso.test.mjs (133-01)" — matches 133-01's actual placement. |
+| d | New issues introduced by these edits | ⚠️ 1 info only | See advisory below. Nothing else changed in scope; iteration-2 findings table remains accurate. |
+
+### Advisory (info)
+
+**1. [nyquist_compliance] VALIDATION.md per-task map should mirror the plan's verify**
+- Evidence: VALIDATION.md row 133-03-03 lists only arm 1 (`unticked == 0`) of Task 3's two-armed verify; the plan's `<automated>` block (authoritative) carries both arms. Cosmetic divergence in the sampling contract.
+- Related nit: Task 3's `<fails_when>` names "tick lacking its landing pointer" as a failure condition, which no automated arm machine-checks — it is a human/D-133-7 audit check enforced via the SUMMARY output clause. Acceptable.
+
+**Verdict history:** iteration 1 FAIL (2 blockers) → iteration 2 CONCERNS (1 warning, 3 info) → iteration 3 **PASS**.
+
+---
+
+## Iteration 2 (superseded but accurate for scope outside Task 3)
 
 **Phase:** 133 - Docs, Settings Surface & Security Review
 **Plans checked:** 3 (133-01, 133-02, 133-03)

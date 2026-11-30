@@ -46,7 +46,7 @@ created: "2026-11-30"
 | 133-02-02 | 02 | 1 | OIDC-13 | T-133-02+ | gate (c) no-oracle funnel pin, dynamic-row truth referenced (D-133-5c) | static fs + reference | `node --test test/oidc-gates.test.mjs test/oidc-sso.test.mjs && npm test` | ❌ Wave 0 (new) | ⬜ pending |
 | 133-03-01 | 03 | 2 | OIDC-12 | — | DEPLOY.md six-part rework + .env.example refresh, verified AADSTS semantics (D-133-1/2/6/8) | static fs (docs pins) + suite | `node --test test/oidc-docs.test.mjs && node --test test/oidc-gates.test.mjs test/oidc-docs.test.mjs && npm test` | ✅ (extend existing; old pins trip intentionally) | ⬜ pending |
 | 133-03-02 | 03 | 2 | OIDC-12 | — | extended docs pins — matrix rows, checklist steps, AADSTS codes, rotation steps cannot drift | static fs | `node --test test/oidc-docs.test.mjs && npm test` | ✅ | ⬜ pending |
-| 133-03-03 | 03 | 2 | OIDC-13 | — | SEED-261130 checklist fully ticked with landing pointers + SUMMARY discharge map (D-133-7) | static fs (SEED scan) | `grep -v '^#' … SEED… \| grep -c '\- \[ \]' \| awk '{exit ($1==0)?0:1}' && node --test test/oidc-docs.test.mjs` | ✅ (SEED file) | ⬜ pending |
+| 133-03-03 | 03 | 2 | OIDC-13 | — | SEED-261130 checklist fully ticked with landing pointers + SUMMARY discharge map (D-133-7) | static fs (SEED scan) | `grep -v '^#' … SEED… \| grep -c '\- \[ \]' \| awk '{exit ($1==0)?0:1}' && grep -v '^#' … SEED… \| grep -c '\- \[x\]' \| awk '{exit ($1>=7)?0:1}' && node --test test/oidc-docs.test.mjs` | ✅ (SEED file) | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 

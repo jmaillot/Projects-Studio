@@ -73,3 +73,28 @@ certificate**:
 ~15 lines for pkce-only support (mostly already there); mode resolver +
 assertion builder + docs are the bulk. No change to login flow, claims,
 group mapping.
+
+## Post-implementation discharge (Phase 133)
+
+Checklist materialized at discharge time (D-133-7): the item set below is the
+research's SEED Discharge Map, one checkbox per item, each ticked with a
+pointer to where it landed.
+
+- [x] Three-mode env-var alternatives / validation message → docs/DEPLOY.md
+      "Choosing a mode" framing + env-var matrix + "Boot-time validation
+      (fail-closed)" ambiguity list (boot throws ARE the validation surface)
+- [x] PKCE always sent, modes additive → docs/DEPLOY.md "Why PKCE always"
+      rationale paragraph (verifier in every mode, fresh per attempt, RFC 9700)
+- [x] PKCE = documented default for self-hosters, nothing to rotate →
+      docs/DEPLOY.md choosing-a-mode framing + "Credential rotation" pkce row
+- [x] Entra setup: PKCE mode "Allow public client flows" = Yes + strict
+      redirect-URI allowlisting → docs/DEPLOY.md per-mode setup checklist,
+      pkce branch
+- [x] Entra setup: cert mode = upload cert public part → docs/DEPLOY.md
+      per-mode setup checklist, cert branch (x5t#S256 = SHA-256 of cert DER)
+- [x] Settings/validation messaging → `oidcMode` on /api/config (133-01) +
+      ssoModeHint() mode-aware sign-in copy in src/pages/auth.js + 5 locales
+- [x] Fail-closed rules → docs/DEPLOY.md activation-rule rewrite (enabled =
+      ENABLED + tenant + clientId, credential only selects mode) + merged
+      AADSTS diagnosis table; enforced by test/oidc-gates.test.mjs (133-02)
+      and pinned by test/oidc-docs.test.mjs (133-03)

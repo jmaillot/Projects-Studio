@@ -69,7 +69,7 @@ The e2e gate is dead at `HEAD`: a v3.13 regression, not this milestone's, but sq
 Isolated green is the expected null result for a contention flake, not evidence.
 
 - [x] **PARK-01**: each of the three parks is **classified first** — does a code path make the failure deterministic? — with the finding recorded per park
-- [ ] **PARK-02**: the parks are keyed on **test name**, with line numbers demoted to hints; all three recorded coordinates are corrected (they are currently stale: `:48` is a comment, `:242` is inside the test at `197`, `locale-registry-fixture` has no line)
+- [x] **PARK-02**: the parks are keyed on **test name**, with line numbers demoted to hints; all three recorded coordinates are corrected (they are currently stale: `:48` is a comment, `:242` is inside the test at `197`, `locale-registry-fixture` has no line)
 - [ ] **PARK-03**: each park is closed with the evidence tier its result supports — Tier-1 (a deterministic reproduction, or `×3` consecutive full-suite green at `--test-concurrency=2`) closes it; otherwise it closes as "documented, cause identified, unfixed". Isolated green alone never closes a park
 - [ ] **PARK-04**: `WINDOWS.md` carries a closure row per park, matching the F1 row's shape
 - [ ] **PARK-05**: no test is `skip`ped, no retry added, and `--test-concurrency=2` is unchanged
@@ -127,7 +127,7 @@ Isolated green is the expected null result for a contention flake, not evidence.
 | FMT-07 | 124 | Complete |
 | FMT-09 | 124 | Complete |
 | PARK-01 | 121 | Complete |
-| PARK-02 | 125 | Pending |
+| PARK-02 | 125 | Complete |
 | PARK-03 | 125 | Pending |
 | PARK-04 | 125 | Pending |
 | PARK-05 | 125 | Pending |

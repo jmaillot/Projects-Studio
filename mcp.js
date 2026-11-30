@@ -1460,6 +1460,41 @@ export function createMcp(deps) {
         return { updated: true, label: outLabel, repointed };
       },
     },
+    /* [126-02] TPL-01 — templates are doc reads: doc.templates[] is ALREADY
+       normalized by normalizeTemplatesData on every read funnel, so this
+       tool consumes records verbatim and never re-validates (T-66-02,
+       one-validator rule). Summary is a compact shape string: the agent
+       learns what a template produces without fetching bodies. */
+    list_templates: {
+      description:
+        'Workspace templates (task and project kinds) with a compact shape summary — subtask counts for task kind, embedded task/subtask counts for project kind.',
+      schema: {},
+      run: async ctx => {
+        const doc = await loadDoc(ctx.ws);
+        const templates = Array.isArray(doc?.data?.templates) ? doc.data.templates : [];
+        const rows = templates.map(t => {
+          const b = t?.body && typeof t.body === 'object' ? t.body : {};
+          const subCount = (Array.isArray(b.subtasks) ? b.subtasks : []).length;
+          let summary;
+          if (t?.kind === 'project') {
+            const embedded = Array.isArray(b.tasks) ? b.tasks : [];
+            const sub = embedded.reduce((m, e) => m + (Array.isArray(e?.subtasks) ? e.subtasks.length : 0), 0);
+            summary = `${embedded.length} embedded tasks, ${sub} subtasks`;
+          } else {
+            summary = `${typeof b.title === 'string' ? b.title : ''} · ${subCount} subtasks`;
+          }
+          return {
+            id: t?.id || null,
+            kind: t?.kind === 'project' ? 'project' : 'task',
+            name: t?.name || '',
+            ...(t?.icon ? { icon: t.icon } : {}),
+            ...(t?.color ? { color: t.color } : {}),
+            summary,
+          };
+        });
+        return { total: rows.length, templates: rows };
+      },
+    },
     create_task: {
       description: 'Create a task in a project.',
       write: true,

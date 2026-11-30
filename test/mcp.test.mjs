@@ -186,6 +186,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'list_projects',
     'list_tasks',
     'list_teams',
+    'list_templates',
     'list_views',
     'move_task',
     'remove_member',
@@ -1639,5 +1640,61 @@ test('126-01: labels dual-shape — constant fallback, lazy materialization, adm
     assert.equal((await call('create_label', { id: 'badcol', color: 'red' })).isError, true);
   } finally {
     clearCustomLabels();
+  }
+});
+
+/* ---- 126-02 Task 1: list_templates — the registry read over doc.templates ---- */
+
+test('126-02: list_templates lists both kinds with compact shape summaries (TPL-01)', async () => {
+  const tplKey = (await createKey({ label: 'TplList', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const tplSid = await handshake(tplKey);
+  const call = (name, args) => callTool(tplKey, name, args, tplSid);
+  seedTemplates([
+    {
+      id: 'tpl_task_1',
+      kind: 'task',
+      name: 'Weekly review',
+      icon: 'clipboard',
+      color: 'blue',
+      body: {
+        title: 'Do the weekly review',
+        notes: 'Retro checklist',
+        priority: 'high',
+        subtasks: [
+          { id: 's1', parentId: null, position: 0, title: 'Collect metrics', done: false },
+          { id: 's2', parentId: null, position: 1, title: 'Write summary', done: false },
+        ],
+      },
+      position: 0,
+    },
+    {
+      id: 'tpl_proj_1',
+      kind: 'project',
+      name: 'Launch board',
+      body: {
+        name: 'Launch',
+        description: 'Ship it',
+        status: 'planning',
+        tasks: [{ title: 'Draft plan', subtasks: [{ id: 'ls1', parentId: null, position: 0, title: 'Outline', done: false }] }, { title: 'Build' }],
+      },
+      position: 1,
+    },
+  ]);
+  try {
+    const res = await call('list_templates', {});
+    assert.equal(res.isError, false, `list_templates must succeed: ${JSON.stringify(res.data)}`);
+    assert.equal(res.data.total, 2);
+    const taskT = res.data.templates.find(t => t.id === 'tpl_task_1');
+    const projT = res.data.templates.find(t => t.id === 'tpl_proj_1');
+    assert.equal(taskT.kind, 'task');
+    assert.equal(taskT.name, 'Weekly review');
+    assert.equal(taskT.icon, 'clipboard');
+    assert.equal(taskT.color, 'blue');
+    assert.equal(taskT.summary, 'Do the weekly review · 2 subtasks');
+    assert.equal(projT.kind, 'project');
+    assert.equal(projT.summary, '2 embedded tasks, 1 subtasks');
+    assert.ok(!('icon' in projT), 'absent icon stays absent (no fabricated field)');
+  } finally {
+    unseedTemplates();
   }
 });

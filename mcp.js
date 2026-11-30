@@ -34,7 +34,14 @@ import { normalizeTaskSubtasks, validateSubtree } from './src/core/subtree.js';
 /* [66-01] The ONE template sanitizer/funnel sink — the same module
    mergeClientDoc/normalizeDoc run; MCP-authored docs are not a trusted
    bypass for doc.templates[] either (T-66-02). */
-import { normalizeTemplatesData } from './src/core/templates.js';
+import {
+  /* [126-02] The pure instantiation builders — the ONE instantiation path the
+     UI uses; the MCP instantiators land through them for byte-parity (one tx,
+     one activity row, same key/seq semantics). */
+  instantiateTemplate,
+  landInstantiation,
+  normalizeTemplatesData,
+} from './src/core/templates.js';
 /* [126-01] The saved-view blob whitelist + sanitizer — the ONE tracked module
    (server.js imports it too); run_view sanitizes and describes through it
    rather than hand-copying a third VIEW_BLOB_KEYS list. */
@@ -123,6 +130,12 @@ export const MCP_DEFAULT_PREFS = {
   title: 'Head of Product',
 };
 const DUE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/* Local-calendar YYYY-MM-DD — the `today` anchor the template builders use
+   to resolve dueOffsetDays/startOffsetDays (offsetIso, src/core/templates.js). */
+const isoDay = t => {
+  const x = new Date(t);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+};
 const PROTOCOL_VERSION = '2025-06-18';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1458,6 +1471,112 @@ export function createMcp(deps) {
           outLabel = { ...row };
         });
         return { updated: true, label: outLabel, repointed };
+      },
+    },
+    /* [126-02] TPL-02 / D-126-10 — instantiate a task template through the
+       pure builders: build OUTSIDE the tx, land via landInstantiation INSIDE
+       ONE writeDoc (it pushes the task, computes order = maxOrder + 1, and
+       writes the 'created' activity row itself — byte-parity with the UI
+       path, one tx, one entry). NO `position` arg: landInstantiation
+       hard-codes the order, so an accepted-but-unapplied arg would be a
+       dishonest surface (checker fix); `due` is the only anchoring arg
+       (D-126-10). The writeDoc tx already runs normalizeTemplatesData —
+       D-14 enforced by sanitizer silence, never a second validator. */
+    create_task_from_template: {
+      description:
+        'Instantiate a task template into a project — one transaction, one activity entry, identical to the UI path. Subtask dueOffsetDays resolve against the optional due date (or today).',
+      write: true,
+      schema: {
+        template: { t: 's', req: true },
+        project: { t: 's', req: true },
+        due: { t: 's', re: DUE_RE },
+      },
+      run: async (ctx, a) => {
+        canWrite(ctx);
+        const doc = await loadDoc(ctx.ws);
+        const tmpl = (Array.isArray(doc?.data?.templates) ? doc.data.templates : []).find(t => t?.id === a.template);
+        if (!tmpl || tmpl.kind !== 'task') throw toolError(`Task template not found: ${a.template}`);
+        const proj = await findVisibleProjectRef(ctx, a.project, doc);
+        const usedKeys = new Set(
+          tasksOf(doc)
+            .map(x => x.key)
+            .filter(Boolean),
+        );
+        /* create_task's exact key walk (usedKeys snapshot outside the tx —
+           the same pre-read discipline as create_task). */
+        const nextKey = proj.key
+          ? () => {
+              let i = 100;
+              while (usedKeys.has(`${proj.key}-${i}`)) i++;
+              usedKeys.add(`${proj.key}-${i}`);
+              return `${proj.key}-${i++}`;
+            }
+          : undefined;
+        const built = instantiateTemplate(tmpl, uid, a.due || isoDay(now()), null);
+        await writeDoc(ctx.ws, async d => {
+          landInstantiation(d.data, 'task', built, {
+            now: now(),
+            me: ctx.membership.member_id,
+            project: proj.id,
+            actId: () => uid('a'),
+            nextKey,
+          });
+        });
+        return { created: true, task: await taskOut(ctx, built.tasks[0], doc) };
+      },
+    },
+    /* [126-02] TPL-03 / D-126-9 — minimal schema { template, name?, key? }.
+       The key prefix derives with the EXACT create_project algorithm; the
+       project branch of landInstantiation seeds p.seq = 200 (first embedded
+       task key <key>-201), unshifts projOrder, sets lead/members, and writes
+       the 'createdProject' activity row. Template bodies cannot carry
+       milestones (D-14) — the new project carries milestones: []. */
+    create_project_from_template: {
+      description:
+        'Instantiate a project template: the key prefix is derived identically to create_project (or given explicitly), embedded tasks land keyed <key>-201+, one transaction, one createdProject activity entry.',
+      write: true,
+      schema: {
+        template: { t: 's', req: true },
+        name: { t: 's', max: 120 },
+        key: { t: 's', re: /^[A-Z][A-Z0-9]{1,7}$/, max: 8 },
+      },
+      run: async (ctx, a) => {
+        canWrite(ctx);
+        const doc = await loadDoc(ctx.ws);
+        const tmpl = (Array.isArray(doc?.data?.templates) ? doc.data.templates : []).find(t => t?.id === a.template);
+        if (!tmpl || tmpl.kind !== 'project') throw toolError(`Project template not found: ${a.template}`);
+        const used = new Set(
+          projectsOf(doc)
+            .map(p => p.key)
+            .filter(Boolean),
+        );
+        if (a.key && used.has(a.key)) throw toolError(`Project key "${a.key}" is already taken`);
+        /* create_project's exact derivation: letters from the name (the
+           explicit name arg wins over the template name), candidates 4/3/5
+           chars, PRJ/PRJn fallback, uniqueness against the used set. */
+        const deriveKey = name => {
+          const letters = String(name)
+            .toUpperCase()
+            .replace(/[^A-Z]/g, '');
+          let key = null;
+          for (const cand of [letters.slice(0, 4), letters.slice(0, 3), letters.slice(0, 5) || 'PRJ']) {
+            if (cand && !used.has(cand)) {
+              key = cand;
+              break;
+            }
+          }
+          if (!key) key = 'PRJ';
+          let n = 2;
+          while (used.has(key)) key = `PRJ${n++}`;
+          used.add(key);
+          return key;
+        };
+        const built = instantiateTemplate(tmpl, uid, isoDay(now()), name => a.key || deriveKey(name));
+        if (a.name) built.project.name = a.name.trim();
+        await writeDoc(ctx.ws, async d => {
+          landInstantiation(d.data, 'project', built, { now: now(), me: ctx.membership.member_id, actId: () => uid('a') });
+        });
+        return { created: true, project: { id: built.project.id, key: built.project.key, name: built.project.name, status: built.project.status } };
       },
     },
     /* [126-02] TPL-01 — templates are doc reads: doc.templates[] is ALREADY

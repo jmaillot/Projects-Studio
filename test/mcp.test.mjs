@@ -167,7 +167,9 @@ test('handshake, tools/list exposes the full surface', async () => {
     'archive_task',
     'create_label',
     'create_project',
+    'create_project_from_template',
     'create_task',
+    'create_task_from_template',
     'create_tasks',
     'create_team',
     'delete_comment',
@@ -1696,5 +1698,185 @@ test('126-02: list_templates lists both kinds with compact shape summaries (TPL-
     assert.ok(!('icon' in projT), 'absent icon stays absent (no fabricated field)');
   } finally {
     unseedTemplates();
+  }
+});
+
+/* ---- 126-02 Task 2: create_task_from_template + create_project_from_template —
+   pure builders (instantiateTemplate/landInstantiation), one tx, one activity entry ---- */
+
+test('126-02: create_task_from_template lands one task via landInstantiation — one tx, one created entry, offset due anchored to the due arg (TPL-02, D-126-10)', async () => {
+  const instKey = (await createKey({ label: 'InstTask', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const instSid = await handshake(instKey);
+  const call = (name, args, session = instSid, key = instKey) => callTool(key, name, args, session);
+  seedTemplates([
+    {
+      id: 'tpl_inst_task',
+      kind: 'task',
+      name: 'Ship release',
+      body: {
+        title: 'Ship the release',
+        notes: 'Run the gauntlet',
+        priority: 'high',
+        subtasks: [
+          { id: 'i1', parentId: null, position: 0, title: 'Tag the build', done: false, dueOffsetDays: 1 },
+          { id: 'i2', parentId: 'i1', position: 0, title: 'Announce', done: false, dueOffsetDays: 2 },
+        ],
+      },
+      position: 0,
+    },
+  ]);
+  const docBefore = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(wsId)).doc);
+  let createdTaskId;
+  try {
+    const res = await call('create_task_from_template', { template: 'tpl_inst_task', project: 'TEST', due: '2030-01-01' });
+    assert.equal(res.isError, false, `instantiate must succeed: ${JSON.stringify(res.data)}`);
+    createdTaskId = res.data.task.id;
+    assert.equal(res.data.task.title, 'Ship the release');
+    assert.equal(res.data.task.priority, 'high');
+
+    const docAfter = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(wsId)).doc);
+    const newTasks = docAfter.data.tasks.filter(t => !docBefore.data.tasks.some(b => b.id === t.id));
+    assert.equal(newTasks.length, 1, 'exactly one new task landed');
+    const t = newTasks[0];
+    assert.equal(t.project, 'p1');
+    assert.match(t.key, /^TEST-\d+$/, 'create_task key walk parity');
+    assert.ok(t.created, 'created timestamp present');
+    /* The sanitized UI shape: subtask tree carries fresh ids, parentId
+       remapped through the build map, positions, offset dues anchored to
+       the due arg (2030-01-01 + 1/+2). */
+    assert.equal(t.subtasks.length, 2);
+    const root = t.subtasks.find(s => s.parentId === null);
+    const child = t.subtasks.find(s => s.parentId === root.id);
+    assert.equal(root.title, 'Tag the build');
+    assert.equal(child.title, 'Announce');
+    assert.equal(root.due, '2030-01-02');
+    assert.equal(child.due, '2030-01-03');
+    assert.deepEqual(root.done, false);
+    assert.deepEqual(t.labels, [], 'template bodies carry no labels (D-14)');
+
+    /* Exactly ONE new activity row, verb 'created', by = key owner member id (T-126-08). */
+    const newActs = docAfter.data.activity.filter(x => !docBefore.data.activity.some(b => b.id === x.id));
+    assert.equal(newActs.length, 1, 'exactly one activity entry');
+    assert.equal(newActs[0].verb, 'created');
+    assert.equal(newActs[0].task, t.id);
+    assert.equal(newActs[0].project, 'p1');
+    assert.ok(newActs[0].by, 'activity by is in member_id space');
+
+    /* Private-project refusal through findVisibleProjectRef (fixture
+       extension point 3). The OWNER key carries the ROLE_RANK admin
+       exemption, so the refusal is proven with the MEMBER-role mate key
+       (the views fixture's viewMateKey, write scope). */
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+      const d = JSON.parse(row.doc);
+      d.data.projects.push({ id: 'p3', key: 'PRIV2', name: 'Hidden', desc: '', status: 'active', private: true, members: [], teams: [], archived: false });
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), wsId);
+    });
+    const mateSid2 = await handshake(viewMateKey);
+    const refused = await callTool(viewMateKey, 'create_task_from_template', { template: 'tpl_inst_task', project: 'p3' }, mateSid2);
+    assert.equal(refused.isError, true, 'a private project the member-role key cannot read is refused');
+    assert.match(String(refused.data), /Project not found/);
+
+    /* Unknown / wrong-kind template refused. */
+    assert.equal((await call('create_task_from_template', { template: 'tpl_nope', project: 'TEST' })).isError, true);
+  } finally {
+    unseedTemplates();
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+      const d = JSON.parse(row.doc);
+      d.data.projects = d.data.projects.filter(p => p.id !== 'p3');
+      if (createdTaskId) {
+        d.data.tasks = d.data.tasks.filter(t => t.id !== createdTaskId);
+        d.data.activity = (d.data.activity || []).filter(x => x.task !== createdTaskId);
+      }
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), wsId);
+    });
+  }
+});
+
+test('126-02: create_project_from_template — create_project key derivation parity (KANB), <key>-201 seq, projOrder unshift, milestones [] (TPL-03, D-126-9)', async () => {
+  const instKey = (await createKey({ label: 'InstProj', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const instSid = await handshake(instKey);
+  const call = (name, args) => callTool(instKey, name, args, instSid);
+  seedTemplates([
+    {
+      id: 'tpl_inst_proj',
+      kind: 'project',
+      name: 'Kanban Test',
+      body: {
+        name: 'Kanban Test',
+        description: 'A board',
+        status: 'planning',
+        tasks: [
+          { title: 'Kickoff', dueOffsetDays: 0, subtasks: [{ id: 'k1', parentId: null, position: 0, title: 'Agenda', done: false, dueOffsetDays: 3 }] },
+          { title: 'Wrap up', startOffsetDays: 1 },
+        ],
+      },
+      position: 0,
+    },
+  ]);
+  const docBefore = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(wsId)).doc);
+  const createdProjectIds = [];
+  try {
+    const res = await call('create_project_from_template', { template: 'tpl_inst_proj' });
+    assert.equal(res.isError, false, `project instantiate must succeed: ${JSON.stringify(res.data)}`);
+    assert.equal(res.data.project.key, 'KANB', "letters of 'Kanban Test' → KANB, the create_project derivation");
+    assert.equal(res.data.project.name, 'Kanban Test');
+    createdProjectIds.push(res.data.project.id);
+
+    const docAfter = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(wsId)).doc);
+    const p = docAfter.data.projects.find(x => x.id === res.data.project.id);
+    assert.ok(p, 'the project landed');
+    assert.deepEqual(p.milestones, [], 'template bodies cannot carry milestones — D-14 silence, no synthesized milestones');
+    assert.deepEqual(docAfter.data.projOrder[0], p.id, 'projOrder starts with the new project id (Projects page)');
+    const ownerMid = withDb(server.dbPath, db =>
+      db.prepare('select member_id from memberships where workspace_id = ? and user_id = (select id from users where email = ?)').get(wsId, 'owner@test.local'),
+    ).member_id;
+    assert.equal(p.lead, ownerMid);
+    assert.deepEqual(p.members, [ownerMid]);
+
+    /* Embedded tasks keyed <key>-201+ (p.seq seeds 200), offset dates anchored to today. */
+    const newTasks = docAfter.data.tasks.filter(t => t.project === p.id);
+    assert.deepEqual(
+      newTasks.map(t => t.key),
+      [`${p.key}-201`, `${p.key}-202`],
+    );
+    assert.deepEqual(
+      newTasks.map(t => t.labels),
+      [[], []],
+      'embedded tasks carry labels: [] (D-14)',
+    );
+    const kickoff = newTasks.find(t => t.title === 'Kickoff');
+    assert.equal(kickoff.subtasks.length, 1);
+    assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(kickoff.due), 'dueOffsetDays resolved to an ISO day');
+
+    /* Exactly ONE new activity row, verb 'createdProject'. */
+    const newActs = docAfter.data.activity.filter(x => !docBefore.data.activity.some(b => b.id === x.id));
+    assert.equal(newActs.length, 1, 'exactly one activity entry');
+    assert.equal(newActs[0].verb, 'createdProject');
+    assert.equal(newActs[0].project, p.id);
+
+    /* (d) Explicit key override produces that prefix. */
+    const over = await call('create_project_from_template', { template: 'tpl_inst_proj', key: 'OVRD', name: 'Override Board' });
+    assert.equal(over.isError, false);
+    assert.equal(over.data.project.key, 'OVRD');
+    assert.equal(over.data.project.name, 'Override Board');
+    createdProjectIds.push(over.data.project.id);
+    /* A colliding explicit key refuses. */
+    assert.equal((await call('create_project_from_template', { key: 'OVRD' })).isError, true);
+    /* Wrong-kind template refused. */
+    assert.equal((await call('create_project_from_template', { template: 'tpl_inst_task' })).isError, true);
+  } finally {
+    unseedTemplates();
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+      const d = JSON.parse(row.doc);
+      d.data.projects = d.data.projects.filter(p => !createdProjectIds.includes(p.id));
+      d.data.projOrder = (d.data.projOrder || []).filter(id => !createdProjectIds.includes(id));
+      const gone = new Set(d.data.tasks.filter(t => createdProjectIds.includes(t.project)).map(t => t.id));
+      d.data.tasks = d.data.tasks.filter(t => !createdProjectIds.includes(t.project));
+      d.data.activity = (d.data.activity || []).filter(x => !(x.project && createdProjectIds.includes(x.project)) && !(x.task && gone.has(x.task)));
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), wsId);
+    });
   }
 });

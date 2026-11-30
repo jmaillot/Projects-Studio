@@ -341,6 +341,70 @@ export function createMcp(deps) {
     return err;
   }
 
+  /* [Phase 128] Hand mirror of the REST team-name resolver (server.js:4843) —
+     the house constant-mirror discipline (cf. MCP_DEFAULT_PREFS above): the
+     MCP layer never imports server.js, so this 5-line pure fn is duplicated
+     verbatim. Defensive parse: a doc failure yields an EMPTY map, never a
+     throw. NO JSON-in-SQL anywhere (pg parity, TEAM-08). */
+  function docTeamNames(doc) {
+    try {
+      return new Map((JSON.parse(doc)?.data?.teams || []).filter(t => t?.id).map(t => [t.id, t?.name || null]));
+    } catch {
+      return new Map();
+    }
+  }
+
+  /* [Phase 128, D-128-2/T-128-05] THE one governance row loader. The query is
+     the VERBATIM replica of the REST group-mappings GET (server.js:9559-9571):
+     LEFT JOIN workspaces, correlated memberships count with EXACT equality on
+     the group provenance — never a fuzzy pattern-match, which would inflate
+     live_members; team rows never enter the count. Projection computed in JS
+     exactly like server.js:9573-9607; teamName resolution parses one doc per
+     distinct live workspace carrying a team_id. Both governance tools consume
+     THESE rows — list_governance_findings is a derived projection of the same
+     row set: no second query, no second data source, no dump duplication. */
+  async function governanceMappingRows() {
+    const raw = await db.all(
+      "select gm.id, gm.group_guid, gm.workspace_id, gm.role, gm.kind, gm.label, gm.team_id, gm.created_at, gm.updated_at, w.name as workspace_name, w.slug as workspace_slug, w.id is not null as ws_exists, w.archived as ws_archived, (select count(*) from memberships mm where mm.workspace_id = gm.workspace_id and mm.provenance = 'group:' || gm.group_guid) as live_members from group_mappings gm left join workspaces w on w.id = gm.workspace_id order by gm.created_at desc",
+    );
+    const teamWsIds = [...new Set(raw.filter(r => r.team_id && r.ws_exists && r.ws_archived !== 1).map(r => r.workspace_id))];
+    const teamMaps = new Map();
+    for (const wid of teamWsIds) {
+      const wr = await db.get('select doc from workspaces where id = ?', [wid]);
+      teamMaps.set(wid, docTeamNames(wr?.doc));
+    }
+    const mappings = raw.map(r => ({
+      id: r.id,
+      groupGuid: r.group_guid,
+      workspaceId: r.workspace_id,
+      workspaceName: r.ws_exists ? r.workspace_name : null, // dead row: never a fake name (REST parity, server.js:9580)
+      workspaceSlug: r.ws_exists ? r.workspace_slug : null,
+      role: r.role,
+      kind: r.kind,
+      teamId: r.team_id ?? null,
+      teamName: r.team_id && teamMaps.get(r.workspace_id)?.has(r.team_id) ? teamMaps.get(r.workspace_id).get(r.team_id) : null,
+      teamMissing: r.team_id != null && !teamMaps.get(r.workspace_id)?.has(r.team_id),
+      label: r.label, // raw — REST stays dumb data (server.js:9589)
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      dead: !r.ws_exists || r.ws_archived === 1,
+      deadReason: !r.ws_exists ? 'workspace-deleted' : r.ws_archived === 1 ? 'workspace-archived' : null,
+      liveMembers: r.live_members,
+    }));
+    return { mappings, raw };
+  }
+
+  /* [Phase 128, D-128-1] The HARDENED governance gate: isInstanceAdmin AND
+     SUPER_ACCESS truthy at boot. Deliberately STRICTER than REST's
+     isInstanceAdmin-alone guard (server.js:9556-9558) — this divergence is a
+     DOCUMENTED FEATURE (128-CONTEXT D-128-1), never to be "fixed" to match
+     REST: MCP must never become a SUPER_ACCESS bypass. Composition only —
+     no BACKUP_MANAGE or instance ROLE enters this gate. */
+  function requireGovernanceCaps(ctx) {
+    if (!ctx.caps || ctx.caps.isInstanceAdmin !== true || ctx.caps.SUPER_ACCESS !== true)
+      throw toolError('Governance reads require the instance admin and the SUPER_ACCESS boot flag');
+  }
+
   /* --------------------------- visibility -------------------------------- */
   /* [2026-11-07 D-49-2/D-49-4, 2026-11-08 D-50-5, 2026-11-09 Phase 53 (53-01)]
      Mirror of memberCanReadProject (server.js) without the server import:
@@ -2605,6 +2669,55 @@ export function createMcp(deps) {
           checksumCheckedAt: res.checkedAt,
           ok: !!res.ok,
         };
+      },
+    },
+
+    /* ------------------ Phase 128 (OPS-04): governance read pair ------------------
+       The gate is the D-128-1 hardened composition — isInstanceAdmin AND
+       SUPER_ACCESS truthy at boot — deliberately STRICTER than REST's
+       isInstanceAdmin-alone guard (server.js:9556-9558). This divergence is a
+       DOCUMENTED FEATURE, never a defect to be "fixed": under SUPER_ACCESS=false
+       an admin keeps workspace powers (keys are workspace-scoped by
+       construction) while governance reads refuse. Both tools consume the SAME
+       one-query row set (governanceMappingRows above); findings are a derived
+       projection — no second query, no dump duplication (T-128-05). */
+    list_group_mappings: {
+      description:
+        'All group-to-workspace governance mappings for the instance (same data scope as the REST group-mappings GET, newest first, cap 200): workspace name/slug, role, kind, team, dead state with reason, live group-member count. Requires the instance admin AND the SUPER_ACCESS boot flag — deliberately stricter than REST (REST allows the admin alone; D-128-1 documented divergence, a feature not a defect).',
+      schema: {},
+      auditTarget: () => 'mcp:list_group_mappings:all',
+      run: async ctx => {
+        requireGovernanceCaps(ctx);
+        const { mappings } = await governanceMappingRows();
+        const capped = mappings.slice(0, 200); // D-128-3 cap 200, REST parity
+        return { mappings: capped, count: capped.length };
+      },
+    },
+    list_governance_findings: {
+      description:
+        'Governance anomalies derived from the same rows list_group_mappings selects (one query, projection computed in JS — no second data source): dangling mappings (workspace deleted or archived), orphaned mappings (no live group members), and kind/team inconsistencies (team not in the live workspace doc, operator-kind row carrying a team, archived workspace carrying a team). Each finding carries only its row identity and the specific evidence — never the full mapping dump. Requires the instance admin AND the SUPER_ACCESS boot flag (D-128-1 hardened gate).',
+      schema: {},
+      auditTarget: () => 'mcp:list_governance_findings:all',
+      run: async ctx => {
+        requireGovernanceCaps(ctx);
+        /* T-128-05: derived projection of the SAME rows — one query total.
+           Evidence fields only; the full dump is list_group_mappings's job. */
+        const { mappings } = await governanceMappingRows();
+        const findings = [];
+        for (const r of mappings.slice(0, 200)) {
+          const base = { id: r.id, groupGuid: r.groupGuid, workspaceId: r.workspaceId, kind: r.kind, teamId: r.teamId };
+          /* (i) dangling — workspace deleted or archived (REST dead projection) */
+          if (r.dead) findings.push({ ...base, reason: 'dangling', deadReason: r.deadReason });
+          /* (ii) orphaned — zero live group members (exact-equality count) */
+          if (r.liveMembers === 0) findings.push({ ...base, reason: 'orphaned', liveMembers: 0 });
+          /* (iii) kind/team inconsistency — team not in the live workspace doc;
+             operator-kind row carrying a team (dormant kind, defensive); archived
+             workspace carrying a team (resolution is attempted for live ws only) */
+          if (r.teamId != null && r.teamMissing) findings.push({ ...base, reason: 'team-missing', teamMissing: true });
+          if (r.kind === 'operator' && r.teamId != null) findings.push({ ...base, reason: 'operator-kind-with-team', teamMissing: r.teamMissing });
+          if (r.teamId != null && r.deadReason === 'workspace-archived') findings.push({ ...base, reason: 'archived-workspace-with-team' });
+        }
+        return { findings, count: findings.length };
       },
     },
   };

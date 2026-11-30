@@ -183,6 +183,8 @@ test('handshake, tools/list exposes the full surface', async () => {
     'list_activity',
     'list_backup_runs',
     'list_comments',
+    'list_governance_findings', // Phase 128 plan 02 (+2 in plan 02: 59 → 61, same-commit discipline)
+    'list_group_mappings',
     'list_invites',
     'list_labels',
     'list_members',

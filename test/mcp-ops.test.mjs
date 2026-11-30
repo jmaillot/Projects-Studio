@@ -378,3 +378,215 @@ test('128-01: SUPER_ACCESS=false boot never blocks the backup gate (plan-02 cont
     fs.rmSync(tempDir2, { recursive: true, force: true });
   }
 });
+
+/* --------------------- 128-02 Task 3: governance pair (hardened gate, D-128-1) ---------------------
+   THE gate: isInstanceAdmin AND SUPER_ACCESS truthy at boot — deliberately
+   STRICTER than REST's isInstanceAdmin-alone guard (server.js:9556-9558).
+   This divergence is a DOCUMENTED FEATURE (128-CONTEXT D-128-1, OPS-02,
+   SC-2): under SUPER_ACCESS=false an admin keeps workspace powers (keys are
+   workspace-scoped by construction) while governance reads REFUSE even though
+   REST would allow them. NEVER "fix" this to match REST. */
+
+let adminKey;
+let adminSid;
+let archivedWsId; // second workspace, archived via SQL — shared by the shape + findings fixtures
+const adminHandshake = async () => {
+  if (!adminKey) {
+    const owner = await login(server.base, 'owner@test.local', 'owner-password-1');
+    const k = await owner.client.post('/api/keys', { label: 'admin', scope: 'read', workspaceId: wsId, days: 30 });
+    assert.equal(k.status, 201);
+    adminKey = k.data.key;
+    adminSid = await handshake(adminKey);
+  }
+  return adminSid;
+};
+
+const seedMapping = m =>
+  withDb(server.dbPath, db =>
+    db
+      .prepare(
+        'insert into group_mappings (id, group_guid, workspace_id, role, kind, team_id, label, created_by, created_at, updated_at) values (?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(
+        m.id,
+        m.guid,
+        m.ws,
+        m.role ?? 'member',
+        m.kind ?? 'workspace',
+        m.team_id ?? null,
+        m.label ?? null,
+        userIdOf('owner@test.local').id,
+        m.at ?? 1800000000000, // newer than the cap-truncation rows: Task-3 fixtures always land inside the first 200
+        m.at ?? 1800000000000,
+      ),
+  );
+
+const seedGroupMembership = (ws, guid, userId, role = 'member') =>
+  withDb(server.dbPath, db =>
+    db.prepare('insert into memberships (workspace_id, user_id, role, provenance) values (?,?,?,?)').run(ws, userId, role, `group:${guid}`),
+  );
+
+test('128-02 D-128-1: hardened gate — admin+flag OK, member/non-admin refused even with roles', async () => {
+  await adminHandshake();
+  /* Boot flag defaults true (SUPER_ACCESS sentinel unset → true). */
+  const ok = await callTool(adminKey, 'list_group_mappings', {}, adminSid);
+  assert.equal(ok.isError, false, `instance admin with SUPER_ACCESS must pass: ${ok.text}`);
+  const findings = await callTool(adminKey, 'list_governance_findings', {}, adminSid);
+  assert.equal(findings.isError, false, findings.text);
+
+  /* Divergence pin (SC-2): REST's group-mappings GET allows isInstanceAdmin
+     ALONE — here a caps-holder member is refused anyway, and so is the flag-less
+     admin cell (proven in the kill-switch fixture below). NEVER weakened. */
+  const opsGov = await callTool(opsKey, 'list_group_mappings', {}, sid);
+  assert.equal(opsGov.isError, true, 'a backup_operator member must be refused on governance');
+  assert.match(String(opsGov.text), /SUPER_ACCESS|instance admin/i);
+  const plainGov = await callTool(plainKey, 'list_group_mappings', {}, await handshake(plainKey));
+  assert.equal(plainGov.isError, true, 'non-admin refused on governance');
+  const plainFind = await callTool(plainKey, 'list_governance_findings', {}, await handshake(plainKey));
+  assert.equal(plainFind.isError, true, 'non-admin refused on findings');
+});
+
+test('128-02 D-128-3: row shape byte-mirrors the REST GET projection (dead/deadReason/null-if-dead, teamName, liveMembers)', async () => {
+  await adminHandshake();
+  /* A second workspace, then archived via SQL (REST archive semantics: w.archived = 1). */
+  const created = await login(server.base, 'owner@test.local', 'owner-password-1').then(o =>
+    o.client.post('/api/workspaces', { name: 'Archived WS', slug: 'archived-ws' }),
+  );
+  assert.equal(created.status, 201);
+  archivedWsId = created.data.workspace?.id ?? created.data.id;
+  assert.ok(archivedWsId, 'second workspace created');
+  withDb(server.dbPath, db => db.prepare('update workspaces set archived = 1 where id = ?').run(archivedWsId));
+
+  /* Doc patch: one live team on the boot workspace (docTeamNames resolves from data.teams). */
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+    const doc = JSON.parse(row.doc);
+    doc.data.teams = [...(doc.data.teams || []), { id: 'team_live', name: 'Live Team' }];
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsId);
+  });
+
+  /* A dedicated member whose membership carries the group provenance —
+     exact-equality live_members control (the boot fixture users' memberships
+     already exist with invite provenance). */
+  const gmUser = await signup(server.base, { name: 'Group Member', email: 'groupmember@test.local' });
+  assert.equal(gmUser.status, 201);
+  const gmUserId = userIdOf('groupmember@test.local').id;
+  seedGroupMembership(wsId, 'guid_clean', gmUserId);
+  seedMapping({ id: 'gm_clean', guid: 'guid_clean', ws: wsId, team_id: 'team_live' });
+  seedMapping({ id: 'gm_dead', guid: 'guid_dead', ws: 'ws_nonexistent' });
+  seedMapping({ id: 'gm_archived', guid: 'guid_archived', ws: archivedWsId });
+  seedMapping({ id: 'gm_team_gone', guid: 'guid_gone', ws: wsId, team_id: 'team_gone' });
+
+  const res = await callTool(adminKey, 'list_group_mappings', {}, adminSid);
+  assert.equal(res.isError, false, res.text);
+  const byId = Object.fromEntries(res.data.mappings.map(m => [m.id, m]));
+  const clean = byId.gm_clean;
+  assert.deepEqual(
+    Object.keys(clean).sort(),
+    [
+      'createdAt',
+      'dead',
+      'deadReason',
+      'groupGuid',
+      'id',
+      'kind',
+      'label',
+      'liveMembers',
+      'role',
+      'teamId',
+      'teamMissing',
+      'teamName',
+      'updatedAt',
+      'workspaceId',
+      'workspaceName',
+      'workspaceSlug',
+    ].sort(),
+    'camelCase field list mirrors REST exactly (server.js:9573-9607)',
+  );
+  assert.equal(clean.dead, false);
+  assert.equal(clean.deadReason, null);
+  assert.equal(clean.workspaceName, 'Acme');
+  assert.equal(clean.teamName, 'Live Team', 'teamName resolved via the docTeamNames hand mirror');
+  assert.equal(clean.teamMissing, false);
+  assert.equal(clean.liveMembers, 1, 'exact-equality provenance count (team rows never enter it)');
+  const dead = byId.gm_dead;
+  assert.equal(dead.dead, true);
+  assert.equal(dead.deadReason, 'workspace-deleted');
+  assert.equal(dead.workspaceName, null, 'dead row: never a fake name');
+  assert.equal(dead.workspaceSlug, null);
+  assert.equal(dead.liveMembers, 0);
+  const archived = byId.gm_archived;
+  assert.equal(archived.dead, true);
+  assert.equal(archived.deadReason, 'workspace-archived');
+  assert.equal(archived.workspaceName, 'Archived WS', 'archived ws still exists (ws_exists=1) — REST keeps the name; only a DELETED ws nulls it');
+  assert.equal(byId.gm_dead.workspaceName, null, 'deleted ws: never a fake name');
+  const gone = byId.gm_team_gone;
+  assert.equal(gone.teamMissing, true);
+  assert.equal(gone.teamName, null);
+});
+
+test('128-02 D-128-3: cap 200 — truncation behavior pinned', async () => {
+  await adminHandshake();
+  for (let i = 0; i < 205; i++) seedMapping({ id: `gm_cap_${i}`, guid: `guid_cap_${i}`, ws: 'ws_nonexistent', at: 1700000000000 + i });
+  const res = await callTool(adminKey, 'list_group_mappings', {}, adminSid);
+  assert.equal(res.isError, false, res.text);
+  assert.equal(res.data.count, 200, 'cap 200 (D-128-3)');
+  assert.equal(res.data.mappings.length, 200);
+});
+
+test('128-02 D-128-2/T-128-05: findings = derived projection — evidence only, never the dump', async () => {
+  await adminHandshake();
+  seedMapping({ id: 'gm_operator', guid: 'guid_operator', ws: wsId, kind: 'operator', team_id: 'team_live' });
+  seedMapping({ id: 'gm_arch_team', guid: 'guid_arch_team', ws: archivedWsId, team_id: 'team_live' });
+  const res = await callTool(adminKey, 'list_governance_findings', {}, adminSid);
+  assert.equal(res.isError, false, res.text);
+  const f = res.data.findings;
+  const has = (id, reason) => f.some(x => x.id === id && x.reason === reason);
+  assert.ok(has('gm_dead', 'dangling'), 'dangling: workspace-deleted');
+  assert.ok(has('gm_archived', 'dangling'), 'dangling: workspace-archived');
+  assert.ok(has('gm_dead', 'orphaned') && has('gm_clean', 'orphaned') === false, 'orphaned = liveMembers 0; clean row orphan-free');
+  assert.ok(has('gm_team_gone', 'team-missing'), 'team not in the live doc');
+  assert.ok(has('gm_operator', 'operator-kind-with-team'), 'defensive operator-kind rule');
+  assert.ok(
+    has('gm_arch_team', 'archived-workspace-with-team') && has('gm_arch_team', 'dangling'),
+    'archived+team row: both the inconsistency and the dangling finding',
+  );
+
+  /* The clean row produces NO finding at all. */
+  assert.ok(!f.some(x => x.id === 'gm_clean'), 'clean row: zero findings');
+
+  /* Evidence-only shape: no full-dump fields (workspaceName, role, label...). */
+  const ALLOWED = new Set(['id', 'groupGuid', 'workspaceId', 'kind', 'teamId', 'reason', 'deadReason', 'liveMembers', 'teamMissing']);
+  for (const finding of f) {
+    for (const key of Object.keys(finding)) assert.ok(ALLOWED.has(key), `unexpected finding key "${key}" — findings must NOT duplicate the dump`);
+  }
+  const dangling = f.find(x => x.id === 'gm_dead' && x.reason === 'dangling');
+  assert.equal(dangling.deadReason, 'workspace-deleted', 'specific evidence field present');
+  const orphaned = f.find(x => x.id === 'gm_dead' && x.reason === 'orphaned');
+  assert.equal(orphaned.liveMembers, 0);
+});
+
+test('128-02 SC-5: audit rows for BOTH governance tools — success and refusal, target = queried resource', async () => {
+  await adminHandshake();
+  const adminId = userIdOf('owner@test.local').id;
+  const plainId = userIdOf('plain@test.local').id;
+  await callTool(adminKey, 'list_group_mappings', {}, adminSid);
+  await callTool(plainKey, 'list_governance_findings', {}, await handshake(plainKey));
+  const rows = withDb(server.dbPath, db =>
+    db
+      .prepare(
+        "select action, actor_id, target_name from audit_log where action in ('mcp.list_group_mappings','mcp.list_group_mappings.error','mcp.list_governance_findings','mcp.list_governance_findings.error')",
+      )
+      .all(),
+  );
+  const gmOk = rows.filter(r => r.action === 'mcp.list_group_mappings');
+  const gmErr = rows.filter(r => r.action === 'mcp.list_group_mappings.error');
+  const gfOk = rows.filter(r => r.action === 'mcp.list_governance_findings');
+  const gfErr = rows.filter(r => r.action === 'mcp.list_governance_findings.error');
+  assert.ok(gmOk.length >= 1 && gmOk.some(r => r.actor_id === adminId), 'mappings success audited, actor = key owner');
+  assert.ok(gmErr.length >= 1, 'mappings refusal audited');
+  assert.ok(gfOk.length >= 1 && gfOk.some(r => r.actor_id === adminId), 'findings success audited');
+  assert.ok(gfErr.length >= 1 && gfErr.some(r => r.actor_id === plainId), 'findings refusal audited');
+  for (const r of [...gmOk, ...gmErr]) assert.equal(r.target_name, 'mcp:list_group_mappings:all', 'list tool target = the queried resource (all)');
+  for (const r of [...gfOk, ...gfErr]) assert.equal(r.target_name, 'mcp:list_governance_findings:all');
+});

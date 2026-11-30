@@ -6,16 +6,16 @@ current_phase: 126
 current_phase_name: not yet planned
 current_plan: Not started
 status: planned
-stopped_at: Phase 126 planned (2 plans, checker fixes applied) — ready for execute
-last_updated: "2026-11-30T07:21:29.750Z"
+stopped_at: Completed 126-02-PLAN.md
+last_updated: "2026-11-30T08:05:55.360Z"
 last_activity: 2026-11-30
 last_activity_desc: Milestone v3.15 started — roadmap for phases 126–129 written
-state_head: 6a866931e2c96872f2ae9fa74a8548c956dc0b71
+state_head: 312608e902c7b08521c8a89ce681c9ae5f8d599b
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 2
-  completed_plans: 0
+  completed_plans: 2
   percent: 0
 ---
 
@@ -51,6 +51,7 @@ Progress: [░░░░░░░░░░] 0%
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
+| Phase 126 P02 | ~18 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -109,12 +110,16 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T07:21:29.722Z
-**Stopped at:** Phase 126 planned (2 plans, checker fixes applied) — ready for execute
-**Resume file:** .planning/phases/126-mcp-doc-surface-tools/126-01-PLAN.md
+**Last session:** 2026-11-30T08:05:55.327Z
+**Stopped at:** Completed 126-02-PLAN.md
+**Resume file:** None
 
 - **Last action:** roadmap for phases 126–129 written; PROJECT.md Next Milestone Goals updated;
   MILESTONES.md v3.15 start recorded; STATE.md reset.
 - **Next:** `/gsd-plan-phase 126` — the roadmap is written; no phase is planned yet.
 - **Carried debt (documented, not v3.15 scope):** the three v3.14 documented-closure parks
   (full-suite contention, WINDOWS :207-209) and the 6 pre-existing e2e failures.
+
+## Decisions
+
+- [Phase 126]: D-126-8/9/10 landed: notif type enum ['note'], minimal project-template schema, due-only task-template anchoring (no position arg)

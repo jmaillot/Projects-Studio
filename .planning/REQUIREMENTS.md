@@ -13,9 +13,9 @@
 
 `doc.templates[]` is normalized and stored but invisible to agents — they rebuild recurring structures by hand.
 
-- [ ] **TPL-01**: agents can list the workspace's templates (`list_templates`) — id, name, target kind, a compact shape summary; records pass through the same `normalizeTemplatesData` funnel the REST/doc path uses
-- [ ] **TPL-02**: agents can instantiate a task from a template (`create_task_from_template`) into a project they can write — one transaction, one activity entry, D-14 rule enforced by the same sanitizer silence as the UI path
-- [ ] **TPL-03**: agents can instantiate a project from a template (`create_project_from_template`) with the template's milestone/label/structure payload — key prefix derivation identical to `create_project`
+- [x] **TPL-01**: agents can list the workspace's templates (`list_templates`) — id, name, target kind, a compact shape summary; records pass through the same `normalizeTemplatesData` funnel the REST/doc path uses
+- [x] **TPL-02**: agents can instantiate a task from a template (`create_task_from_template`) into a project they can write — one transaction, one activity entry, D-14 rule enforced by the same sanitizer silence as the UI path
+- [x] **TPL-03**: agents can instantiate a project from a template (`create_project_from_template`) with the template's milestone/label/structure payload — key prefix derivation identical to `create_project`
 
 ### Saved views (VW)
 
@@ -37,9 +37,9 @@ The label catalog is a frozen `MCP_LABELS` constant — agents cannot create or 
 
 `doc.data.notifs` is read-only for agents (`list_notifications`) — the agent↔human feedback loop is one-way.
 
-- [ ] **NTF-01**: agents can mark their own notifications read (`mark_notification_read`) — self-scope only: a key may never mutate another recipient's row
-- [ ] **NTF-02**: agents can send a notification to a workspace member (`send_notification`) — `to` must resolve to a live membership; agent-authored notifications are honestly attributed (key owner as sender)
-- [ ] **NTF-03**: activity-verb discipline — notification tools reuse existing `logActivity` verbs or emit no activity entry; any new verb moves the `verbs 86` pin and needs the named reconciliation + ×5 `act.verb.*` locales
+- [x] **NTF-01**: agents can mark their own notifications read (`mark_notification_read`) — self-scope only: a key may never mutate another recipient's row
+- [x] **NTF-02**: agents can send a notification to a workspace member (`send_notification`) — `to` must resolve to a live membership; agent-authored notifications are honestly attributed (key owner as sender)
+- [x] **NTF-03**: activity-verb discipline — notification tools reuse existing `logActivity` verbs or emit no activity entry; any new verb moves the `verbs 86` pin and needs the named reconciliation + ×5 `act.verb.*` locales
 
 ### Key-owner prefs (PREF)
 

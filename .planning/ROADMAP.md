@@ -80,12 +80,12 @@ Plans:
   4. The SEED-261130-oidc-token-auth-modes post-implementation doc TODO is discharged item by item (three-mode docs, env-var matrix, fail-closed rules, Entra setup per mode, settings/validation messaging)
   5. Static review gates hold the invariants: no credential material in any log sink, no `===` comparison on credential contents, D-02 no-oracle refusal discipline intact
 
-**Plans:** 3 plans
+**Plans:** 3/3 plans executed
 
 Plans:
-- [ ] 133-01-PLAN.md — Public `oidcMode` in /api/config + mode-aware sign-in copy (tracer: server → api.js → auth.js + dynamic payload row) (OIDC-13)
-- [ ] 133-02-PLAN.md — Permanent grep-gate suite test/oidc-gates.test.mjs: no credential in log sinks, no `===` on credential contents, no-oracle funnel pin (D-133-5)
-- [ ] 133-03-PLAN.md — DEPLOY.md three-mode rework (checklists, env-var matrix, verified AADSTS table, rotation runbooks) + docs pins + SEED-261130 discharge (OIDC-12, OIDC-13)
+- [x] 133-01-PLAN.md — Public `oidcMode` in /api/config + mode-aware sign-in copy (tracer: server → api.js → auth.js + dynamic payload row) (OIDC-13)
+- [x] 133-02-PLAN.md — Permanent grep-gate suite test/oidc-gates.test.mjs: no credential in log sinks, no `===` on credential contents, no-oracle funnel pin (D-133-5)
+- [x] 133-03-PLAN.md — DEPLOY.md three-mode rework (checklists, env-var matrix, verified AADSTS table, rotation runbooks) + docs pins + SEED-261130 discharge (OIDC-12, OIDC-13)
 
 ## Progress
 

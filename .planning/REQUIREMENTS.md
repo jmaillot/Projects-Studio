@@ -33,8 +33,8 @@ Requirements for this milestone. Each maps to roadmap phases (traceability below
 
 ### Docs & UX
 
-- [ ] **OIDC-12**: Documentation covers the three modes + Entra admin setup per mode (public-client flows toggle for PKCE, cert upload for cert mode), PKCE-always explained, env-var matrix, AADSTS symptom table, credential rotation runbook
-- [ ] **OIDC-13**: Seed's post-implementation doc TODO discharged (checklist in SEED-261130-oidc-token-auth-modes.md — three-mode docs, env-var matrix, fail-closed rules, Entra setup per mode, settings/validation messaging)
+- [x] **OIDC-12**: Documentation covers the three modes + Entra admin setup per mode (public-client flows toggle for PKCE, cert upload for cert mode), PKCE-always explained, env-var matrix, AADSTS symptom table, credential rotation runbook
+- [x] **OIDC-13**: Seed's post-implementation doc TODO discharged (checklist in SEED-261130-oidc-token-auth-modes.md — three-mode docs, env-var matrix, fail-closed rules, Entra setup per mode, settings/validation messaging)
 
 ## Future Requirements
 
@@ -72,5 +72,5 @@ Requirements for this milestone. Each maps to roadmap phases (traceability below
 | OIDC-09 | Phase 131 | Pending |
 | OIDC-10 | Phase 131 | Pending |
 | OIDC-11 | Phase 132 | Pending |
-| OIDC-12 | Phase 133 | Pending |
-| OIDC-13 | Phase 133 | Pending |
+| OIDC-12 | Phase 133 | Executed |
+| OIDC-13 | Phase 133 | Executed |

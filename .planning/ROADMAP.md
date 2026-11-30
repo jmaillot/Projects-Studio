@@ -142,10 +142,10 @@ Plans:
   3. Change events emit from the existing write paths (`writeDoc`/`updateDoc`/ops mutations) via an emitter hook with their transactional discipline unchanged — the pre-existing write-path suites pass unmodified, and the SSE lifecycle (idle reaper, write-lock vs pipelined POST) designed at discuss is implemented as designed
   4. No event carries data the subscriber's key could not have fetched: event payloads pass the same visibility rules as the tools — private-project events never reach a non-reader subscriber and ops-capped events never reach a caps-less one (visibility-parity fixture matrix)
 
-**Plans**: 2 plans
+**Plans**: 1/2 plans executed
 
 Plans:
-- [ ] 129-01-PLAN.md — Wave-0 streaming helpers + GET SSE tracer through the unchanged funnel + resources methods + capabilities (PUSH-01, PUSH-02)
+- [x] 129-01-PLAN.md — Wave-0 streaming helpers + GET SSE tracer through the unchanged funnel + resources methods + capabilities (PUSH-01, PUSH-02)
 - [ ] 129-02-PLAN.md — post-commit emit hook (writeDoc/updateDoc/backup transitions) + per-delivery filter + hollow payload + lifecycle (sweep, corpse cleanup, ring) (PUSH-03, PUSH-04)
 
 ---
@@ -160,4 +160,4 @@ Phases execute in numeric order: 126 → 127 → 128 → 129 (127 is content-ind
 | 126. MCP Doc-Surface Tools | 2/2 | Complete    | 2026-11-30 |
 | 127. MCP Rich Search | 1/1 | Complete    | 2026-11-30 |
 | 128. MCP Ops Read-Only Surface | 2/2 | Complete    | 2026-11-30 |
-| 129. MCP Outbound Push | 0/? | Not started | - |
+| 129. MCP Outbound Push | 1/2 | In Progress|  |

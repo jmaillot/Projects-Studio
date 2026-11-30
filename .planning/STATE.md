@@ -4,18 +4,18 @@ milestone: v3.14
 milestone_name: Backlog Debt Clearance
 current_phase: 125
 current_phase_name: Park Closure on the Settled Tree
-current_plan: Not started
-status: planning
-stopped_at: Phase 125 planned — 2 plans validated, ready to execute
-last_updated: "2026-11-29T22:08:36.579Z"
+current_plan: 3
+status: executing
+stopped_at: Completed 125-01-PLAN.md
+last_updated: "2026-11-30T00:03:31.907Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 124 complete, transitioned to Phase 125
-state_head: 0a7f4d51471051241390b8f770ad9918ec6a9000
+state_head: afa5b026b3cb089d8dec9dd0c831c96fbcd56f7d
 progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 15
-  completed_plans: 13
+  completed_plans: 14
 ---
 
 # Project State: Projects Studio — v3.14
@@ -33,9 +33,9 @@ See: `.planning/PROJECT.md` (updated 2026-11-29)
 ## Current Position
 
 Phase: 125 — Park Closure on the Settled Tree
-Current Plan: Not started
+Current Plan: 2
 Total Plans in Phase: 5
-Status: Ready to plan
+Status: Ready to execute
 Last activity: 2026-11-29 — Phase 124 complete, transitioned to Phase 125
 
 Progress: [████████░░] 80%
@@ -61,6 +61,7 @@ Progress: [████████░░] 80%
 | Phase 123 P03 | ~22 min | 2 tasks | 21 files |
 | Phase 123 P04 | ~14 min | 2 tasks | 4 files |
 | Phase 123 P05 | ~22 min | 3 tasks | 25 files |
+| Phase 125 P01 | 35min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -112,9 +113,9 @@ Progress: [████████░░] 80%
 
 ## Session Continuity
 
-**Last session:** 2026-11-29T22:08:36.508Z
-**Stopped at:** Phase 125 planned — 2 plans validated, ready to execute
-**Resume file:** .planning/phases/125-park-closure-on-the-settled-tree/125-01-PLAN.md
+**Last session:** 2026-11-30T00:03:15.775Z
+**Stopped at:** Completed 125-01-PLAN.md
+**Resume file:** None
 
 - **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).
 - **Next:** `/gsd-verify-work 122`, then Phase 123 compares its e2e zone commit against 122-E2E-BASELINE.md — expected set deviated from the plan estimate: flows 2FA-fr passed this run; recorded actuals are the contract (5 failures).
@@ -131,3 +132,4 @@ Progress: [████████░░] 80%
 - [Phase 123]: 123-04: git diff -w round-trip precedent applied third time; row-9 capture anchored to extracted SQL (bare [task.id hit earlier array)
 - [Phase 123]: Row-11 regex needed comma-seam tolerance; diff -w unsatisfiable → round-trip precedent applied per-commit across all four zone commits (85 file-commits byte-equal)
 - [Phase 124]: FMT-06/FMT-09 proven mechanically: census 3/3, zero new regex content, no .* widen; milestone -w audit 231/256 prettier-equal, sanctioned deltas classified; 125 inherits proven-clean tree
+- [Phase 125]: 125-01: parks closed name-keyed with grep-confirmed coordinates on 502b9dc6; tail-1 verify substituted with full-output fail-0 grep (unsatisfiable as written)

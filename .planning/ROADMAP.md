@@ -24,9 +24,11 @@
   3. A config with credentials provided via `*_FILE` paths (`OIDC_CLIENT_CERT_FILE`, `OIDC_CLIENT_KEY_FILE`, `OIDC_CLIENT_SECRET_FILE`) resolves the same as inline values
   4. Ambiguous configs (secret+cert both set, cert without key, both inline and `_FILE` for the same credential) are refused at boot with a clear named reason, and a previously-booting legacy config still boots identically after upgrade
   5. The boot log names the resolved mode (`oidc: mode=pkce|secret|cert`) and never contains any credential content
-**Plans**: TBD
+**Plans**: 2 plans
 
-### Phase 131: Assertion Builder & Mode Dispatch
+Plans:
+- [ ] 130-01-PLAN.md — Byte-pin golden proof: mock-IdP raw-body capture + committed token-POST golden literal, green before any refactor (OIDC-02, OIDC-06)
+- [ ] 130-02-PLAN.md — Derived-mode resolver in oidc.js: pkce/secret/cert derivation, fail-closed ambiguity refusal, `*_FILE` variants, `oidc: mode=` boot log, gating matrix update (OIDC-01, OIDC-04, OIDC-05, OIDC-06, OIDC-07)
 **Goal**: Certificate-mode self-hosters authenticate with per-exchange signed JWT client assertions built on node:crypto, proven standalone before touching the token path
 **Depends on**: Phase 130
 **Requirements**: OIDC-03, OIDC-09, OIDC-10

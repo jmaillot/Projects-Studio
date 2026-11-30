@@ -185,6 +185,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'list_projects',
     'list_tasks',
     'list_teams',
+    'list_views',
     'move_task',
     'remove_member',
     'remove_milestone',
@@ -195,6 +196,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'reorder_task',
     'restore_project',
     'restore_task',
+    'run_view',
     'search_tasks',
     'set_dependencies',
     'toggle_subtask',
@@ -1362,4 +1364,173 @@ test('purge with no revoked keys answers removed 0 and still audits; the 6th cal
   assert.equal(res6.status, 429);
   assert.equal(res6.data.code, 'tooManyAttempts');
   assert.equal(purgeAudits(), 5, 'the throttled call writes no audit event');
+});
+
+/* ---- 126-01 Task 2: list_views + run_view — per-user SQL reads, blob verbatim + describe, VW-03 redaction ---- */
+
+const VIEW_BLOB_FIXTURE = {
+  filters: [
+    { f: 'project', op: 'is', v: ['p2', 'p1'] },
+    { f: 'status', op: 'is', v: ['todo'] },
+  ],
+  sort: 'due',
+  showDone: true,
+};
+
+let viewMate; // { client } — the 126-01 second member (member role)
+let viewMateKey; // raw psk_live_ write key of the mate
+
+const viewUserId = email => withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
+const seedViewRow = (userId, key, name, blobText) => {
+  withDb(server.dbPath, db =>
+    db
+      .prepare('insert or replace into saved_views (workspace_id, user_id, key, name, blob, schema_version) values (?, ?, ?, ?, ?, ?)')
+      .run(wsId, userId, key, name, blobText, 1),
+  );
+};
+const clearViewRows = userId => {
+  withDb(server.dbPath, db => db.prepare('delete from saved_views where workspace_id = ? and user_id = ?').run(wsId, userId));
+};
+const seedPrivateProject = ownerId => {
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+    const doc = JSON.parse(row.doc);
+    doc.data.projects.push({
+      id: 'p2',
+      key: 'PRIV',
+      name: 'Private Project',
+      desc: '',
+      status: 'active',
+      private: true,
+      members: [ownerId],
+      teams: [],
+      archived: false,
+    });
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsId);
+  });
+};
+const unseedPrivateProject = () => {
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+    const doc = JSON.parse(row.doc);
+    doc.data.projects = doc.data.projects.filter(p => p.id !== 'p2');
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsId);
+  });
+};
+
+test("126-01: list_views is scoped to the key owner — a second user's rows never appear (T-126-01)", async () => {
+  /* REAL second member (member role — reused below as the non-admin redaction victim). */
+  await signup(server.base, { name: 'View Mate', email: 'viewsmate@test.local', password: 'password-1234' });
+  const slug = (await owner.client.get('/api/workspaces')).data.workspaces[0].slug;
+  const invite = await owner.client.post(`/api/workspaces/${slug}/invites`, { emails: ['viewsmate@test.local'], role: 'member' });
+  assert.equal(invite.status, 201, `invite failed: ${JSON.stringify(invite.data)}`);
+  const token = invite.data.invites[0].url.slice(invite.data.invites[0].url.lastIndexOf('/join/') + '/join/'.length);
+  const mate = await login(server.base, 'viewsmate@test.local', 'password-1234');
+  viewMate = mate;
+  const accepted = await mate.client.post(`/api/invites/${token}/accept`, {});
+  assert.ok([200, 201].includes(accepted.status), `accept failed: ${JSON.stringify(accepted.data)}`);
+  const mateKey = (await mate.client.post('/api/keys', { label: 'ViewMate', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  viewMateKey = mateKey;
+  assert.match(mateKey, /^psk_live_/);
+  const mateSid = await handshake(mateKey);
+
+  const mateId = viewUserId('viewsmate@test.local');
+  seedViewRow(mateId, 'tasks', 'Mate View', JSON.stringify({ sort: 'due' }));
+  seedViewRow(mateId, 'tasks', '', JSON.stringify({ group: 'status' }));
+  try {
+    /* Owner's list must not carry ANY of the mate's rows — neither named nor sentinel. */
+    const ownerViews = await callTool(writeKey, 'list_views');
+    assert.equal(ownerViews.isError, false);
+    assert.equal(
+      ownerViews.data.views.some(v => v.name === 'Mate View'),
+      false,
+      "another user's named view never leaks",
+    );
+    assert.equal(
+      ownerViews.data.views.some(v => v.kind === 'live' && v.key === 'tasks'),
+      false,
+      "another user's sentinel row never leaks",
+    );
+
+    /* The mate sees exactly their own two rows. */
+    const mateViews = await callTool(mateKey, 'list_views', {}, mateSid);
+    assert.equal(mateViews.isError, false);
+    assert.equal(mateViews.data.total, 2);
+    assert.deepEqual(
+      mateViews.data.views.map(v => [v.key, v.name, v.kind]),
+      [
+        ['tasks', '', 'live'],
+        ['tasks', 'Mate View', 'named'],
+      ],
+    );
+
+    /* run_view is scoped the same way: the mate reads their own named row;
+       the owner asking for 'Mate View' finds no row of their own → honest
+       empty blob (no cross-user read path exists). */
+    const own = await callTool(mateKey, 'run_view', { key: 'tasks', name: 'Mate View' }, mateSid);
+    assert.equal(own.isError, false);
+    assert.deepEqual(own.data.view.blob, { sort: 'due' });
+    const foreign = await callTool(writeKey, 'run_view', { key: 'tasks', name: 'Mate View' });
+    assert.equal(foreign.isError, false, 'unreachable row is an empty answer, not an error');
+    assert.deepEqual(foreign.data.view.blob, {});
+  } finally {
+    clearViewRows(mateId);
+  }
+});
+
+test('126-01: run_view redacts invisible projects from filters[].v — member key; admin/owner key keeps them (T-126-02)', async () => {
+  const ownerId = viewUserId('owner@test.local');
+  const mateId = viewUserId('viewsmate@test.local');
+  const ownerMemberId = withDb(server.dbPath, db =>
+    db.prepare('select member_id from memberships where workspace_id = ? and user_id = ?').get(wsId, ownerId),
+  ).member_id;
+  seedPrivateProject(ownerMemberId);
+  seedViewRow(mateId, 'tasks', '', JSON.stringify(VIEW_BLOB_FIXTURE)); // live sentinel — redaction applies
+  seedViewRow(mateId, 'tasks', 'Team View', JSON.stringify(VIEW_BLOB_FIXTURE)); // named row — Pitfall 4: redaction applies here too
+  seedViewRow(ownerId, 'tasks', '', JSON.stringify(VIEW_BLOB_FIXTURE)); // owner variant — the exemption
+  seedViewRow(mateId, 'mytasks', '', 'not-json{'); // corrupt blob → defaults, never a 500
+  const mateKey = viewMateKey;
+  try {
+    const mateSid = await handshake(viewMateKey);
+
+    /* Member sentinel row: p2 (private, non-member) redacted, p1 survives,
+       non-project filters untouched, sort/showDone verbatim. */
+    const live = await callTool(mateKey, 'run_view', { key: 'tasks' }, mateSid);
+    assert.equal(live.isError, false, `run_view must succeed: ${JSON.stringify(live.data)}`);
+    assert.deepEqual(live.data.view.blob.filters.find(f => f.f === 'project').v, ['p1'], 'p2 is redacted from the member key');
+    assert.deepEqual(
+      live.data.view.blob.filters.find(f => f.f === 'status'),
+      { f: 'status', op: 'is', v: ['todo'] },
+    );
+    assert.equal(live.data.view.blob.sort, 'due');
+    assert.equal(live.data.view.blob.showDone, true);
+
+    /* Named row: same redaction (Pitfall 4). */
+    const named = await callTool(mateKey, 'run_view', { key: 'tasks', name: 'Team View' }, mateSid);
+    assert.equal(named.isError, false);
+    assert.deepEqual(named.data.view.blob.filters.find(f => f.f === 'project').v, ['p1']);
+
+    /* Owner key: ROLE_RANK.owner ≥ admin → the exemption keeps p2. */
+    const admin = await callTool(writeKey, 'run_view', { key: 'tasks' });
+    assert.equal(admin.isError, false);
+    assert.deepEqual(admin.data.view.blob.filters.find(f => f.f === 'project').v, ['p2', 'p1'], 'admin/owner exemption retains p2');
+
+    /* Corrupt JSON reads as defaults, never a 500. */
+    const corrupt = await callTool(mateKey, 'run_view', { key: 'mytasks' }, mateSid);
+    assert.equal(corrupt.isError, false);
+    assert.deepEqual(corrupt.data.view.blob, {});
+
+    /* describe enumerates the supported shape verbatim (documentation, not interpretation). */
+    assert.deepEqual(live.data.describe.blobKeys, ['filters', 'sort', 'group', 'hidden', 'colW', 'showDone']);
+    assert.ok(live.data.describe.filterFields.includes('project'));
+    assert.deepEqual(live.data.describe.filterOps, ['is', 'not']);
+
+    /* Refusal: a named row on a key outside NAMED_VIEW_KEYS. */
+    const refused = await callTool(writeKey, 'run_view', { key: 'projects', name: 'Nope' });
+    assert.equal(refused.isError, true, 'named views outside tasks/mytasks are refused');
+  } finally {
+    clearViewRows(mateId);
+    clearViewRows(ownerId);
+    unseedPrivateProject();
+  }
 });

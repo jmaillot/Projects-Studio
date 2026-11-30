@@ -35,6 +35,10 @@ import { normalizeTaskSubtasks, validateSubtree } from './src/core/subtree.js';
    mergeClientDoc/normalizeDoc run; MCP-authored docs are not a trusted
    bypass for doc.templates[] either (T-66-02). */
 import { normalizeTemplatesData } from './src/core/templates.js';
+/* [126-01] The saved-view blob whitelist + sanitizer — the ONE tracked module
+   (server.js imports it too); run_view sanitizes and describes through it
+   rather than hand-copying a third VIEW_BLOB_KEYS list. */
+import { NAMED_VIEW_KEYS, sanitizeViewBlob, VIEW_BLOB_KEYS } from './src/core/savedViews.js';
 /* [T-75-16, Phase 75] The ONE canonicalizing domain funnel + the boot-frozen
    invite list — the MCP door composes the same exact-membership pipeline as
    the server doors; it is NOT a trusted bypass for ALLOW_INVITE_DOMAINS. */
@@ -1677,6 +1681,75 @@ export function createMcp(deps) {
           logActivity(d, ctx, 'restored', t, {});
         });
         return { restored: true };
+      },
+    },
+    list_views: {
+      description:
+        "The API key owner's saved views in this workspace: live sentinel rows (name empty) and named views, as summaries (key, name, kind, schemaVersion). View blobs are per-user private state — only this key's own rows are reachable.",
+      schema: {},
+      run: async ctx => {
+        const rows = await db.all('select key, name, blob, schema_version from saved_views where workspace_id = ? and user_id = ? order by key, name', [
+          ctx.ws.id,
+          ctx.user.id,
+        ]);
+        return {
+          total: rows.length,
+          views: rows.map(r => ({ key: r.key, name: r.name, kind: r.name === '' ? 'live' : 'named', schemaVersion: r.schema_version })),
+        };
+      },
+    },
+    run_view: {
+      description:
+        'One saved view of the API key owner, returned verbatim (the whitelisted blob keys only) plus a describe of the supported view shape. Project references inside filters[].v are redacted to the projects the key owner can read; no tasks are resolved or evaluated server-side. Omit name for the live sentinel view; named views exist only for the tasks and mytasks tables.',
+      schema: { key: { t: 's', req: true, max: 40 }, name: { t: 's', max: 100 } },
+      run: async (ctx, a) => {
+        const key = String(a.key).trim();
+        const name = a.name !== undefined ? String(a.name).trim() : '';
+        if (name !== '' && !NAMED_VIEW_KEYS.includes(key)) {
+          throw toolError(`Named views exist only for the "${NAMED_VIEW_KEYS.join('" and "')}" tables — "${key}" carries live state only`);
+        }
+        const row = await db.get('select blob, schema_version from saved_views where workspace_id = ? and user_id = ? and key = ? and name = ?', [
+          ctx.ws.id,
+          ctx.user.id,
+          key,
+          name,
+        ]);
+        /* Lenient-load contract (server viewsBody precedent): corrupt JSON or
+           an absent row read as defaults — never a 500. */
+        let raw = {};
+        if (row?.blob) {
+          try {
+            raw = JSON.parse(row.blob);
+          } catch {
+            raw = {};
+          }
+        }
+        const blob = sanitizeViewBlob(raw);
+        /* VW-03 — the one sanctioned blob mutation: project references are
+           re-checked against readableProjectIds on EVERY call (visibility can
+           change after the view was saved; admins/owners see everything).
+           Emptied filter entries are dropped — an empty v is matchF
+           pass-through, so dropping is the honest shape. Label ids and
+           assignee ids are workspace vocabulary / roster ids: untouched. */
+        if (Array.isArray(blob.filters)) {
+          const ok = await readableProjectIds(ctx, await loadDoc(ctx.ws));
+          blob.filters = blob.filters.filter(f => {
+            if (!f || typeof f !== 'object' || f.f !== 'project' || !Array.isArray(f.v)) return true;
+            const v = f.v.filter(x => ok.has(x));
+            if (!v.length) return false;
+            f.v = v;
+            return true;
+          });
+        }
+        return {
+          view: { key, name, blob, schemaVersion: row?.schema_version ?? null },
+          describe: {
+            blobKeys: [...VIEW_BLOB_KEYS],
+            filterFields: ['status', 'assignee', 'priority', 'due', 'project', 'labels', 'created', 'updated', 'title'],
+            filterOps: ['is', 'not'],
+            note: 'the blob is returned verbatim from the saved view (whitelisted keys only) — nothing is executed server-side',
+          },
+        };
       },
     },
     list_notifications: {

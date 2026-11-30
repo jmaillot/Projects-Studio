@@ -356,7 +356,7 @@ async function fetchJson(url, init = {}) {
   return res.json();
 }
 
-export function createOidc(env = process.env, { log } = {}) {
+export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
   const config = readConfig(env);
 
   if (!config) {
@@ -382,6 +382,13 @@ export function createOidc(env = process.env, { log } = {}) {
      for an enabled (non-null) config. Template over the mode enum ONLY —
      never credential content. Sink absent → emission is skipped. */
   if (typeof log === 'function') log(`oidc: mode=${config.mode}`);
+
+  /* Phase 131 determinism seam (planner decision on research OQ-A2):
+     injectable clock + jti sources consumed ONLY by the cert branch of
+     exchangeCode — defaults keep production behavior (real time, random
+     UUID jti). The frozen pkce/secret paths never call the seam. */
+  const now = typeof nowFn === 'function' ? nowFn : () => Date.now();
+  const freshJti = typeof jtiFn === 'function' ? jtiFn : () => crypto.randomUUID();
 
   /* Discovery + JWKS cache (Pitfall 3): fetched once at first use, issuer
      validated against the pinned value, plus exactly ONE refetch on unknown
@@ -455,6 +462,29 @@ export function createOidc(env = process.env, { log } = {}) {
       params.set('code', code);
       params.set('redirect_uri', redirectUri);
       params.set('code_verifier', verifier);
+      /* Phase 131 (D-131-14/16): cert mode appends the private_key_jwt
+         assertion params AFTER code_verifier — the pkce/secret param
+         assembly above is untouched, so the GOLDEN and PKCE_GOLDEN wire
+         bodies stay byte-frozen (Pitfall 9: conditional append, never a
+         per-mode builder refactor). Fresh now + jti per exchange, no
+         caching (D-131-16). client_secret is NEVER set in cert mode
+         (Pitfall 1). Sign failures propagate — no new error shape
+         (D-131-12/17). Transport unchanged below (form-urlencoded,
+         AbortSignal timeout). */
+      if (config.mode === 'cert') {
+        params.set('client_assertion_type', 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer');
+        params.set(
+          'client_assertion',
+          buildClientAssertion({
+            key: config.clientKey,
+            cert: config.clientCert,
+            clientId: config.clientId,
+            tenantId: config.tenantId,
+            now: Math.floor(now() / 1000),
+            jti: freshJti(),
+          }),
+        );
+      }
       return fetchJson(token_endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },

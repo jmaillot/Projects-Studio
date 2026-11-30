@@ -590,3 +590,116 @@ test('128-02 SC-5: audit rows for BOTH governance tools — success and refusal,
   for (const r of [...gmOk, ...gmErr]) assert.equal(r.target_name, 'mcp:list_group_mappings:all', 'list tool target = the queried resource (all)');
   for (const r of [...gfOk, ...gfErr]) assert.equal(r.target_name, 'mcp:list_governance_findings:all');
 });
+
+/* --------------------- 128-02 Task 4: full fixture matrix (SC-2/SC-4, D-128-4) --------------------- */
+
+test('128-02 matrix, SUPER_ACCESS=true: admin passes all 5, backup-role member passes backup trio only, plain refused everywhere', async () => {
+  await adminHandshake();
+  const tools5 = [
+    ['get_backup_status', {}],
+    ['list_backup_runs', {}],
+    ['verify_backup_checksum', { runId: 'run_verify' }],
+    ['list_group_mappings', {}],
+    ['list_governance_findings', {}],
+  ];
+  for (const [name, args] of tools5) {
+    const r = await callTool(adminKey, name, args, adminSid);
+    assert.equal(r.isError, false, `admin × flag=true × ${name} must pass: ${r.text}`);
+  }
+  for (const [name, args] of tools5) {
+    const r = await callTool(opsKey, name, args, sid);
+    if (name.startsWith('list_group') || name.startsWith('list_governance')) {
+      assert.equal(r.isError, true, `backup_operator member × ${name} must be REFUSED (governance gate needs admin AND flag)`);
+    } else {
+      assert.equal(r.isError, false, `backup_operator member × ${name} must pass: ${r.text}`);
+    }
+  }
+  const plainSid = await handshake(plainKey);
+  for (const [name, args] of tools5) {
+    const r = await callTool(plainKey, name, args, plainSid);
+    assert.equal(r.isError, true, `caps-less member × ${name} must be refused`);
+  }
+});
+
+test('128-02 kill-switch, SUPER_ACCESS=false boot: governance refused for EVERYONE, backup tools unaffected (flag gates governance ONLY)', async () => {
+  const tempDir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-mcp-ops-kill-'));
+  const s2 = await startServer({ dataDir: tempDir3, env: { SUPER_ACCESS: 'false' } });
+  try {
+    /* Boot admin under flag=false — REST would allow this admin's governance reads (server.js:9554 isInstanceAdmin alone); MCP must REFUSE (D-128-1 divergence pinned, SC-2 core). */
+    const admin2 = await login(s2.base, 'owner@test.local', 'owner-password-1');
+    const wss2 = (await admin2.client.get('/api/workspaces')).data.workspaces;
+    const ws2 = wss2[0].id;
+    const ak = (await admin2.client.post('/api/keys', { label: 'a', scope: 'read', workspaceId: ws2, days: 30 })).data.key;
+    const asid = await handshake(ak, s2.base);
+    const govAdmin = await callTool(ak, 'list_group_mappings', {}, asid, s2.base);
+    assert.equal(govAdmin.isError, true, 'admin × flag=false × governance MUST be refused — the SC-2 core cell');
+    const gfAdmin = await callTool(ak, 'list_governance_findings', {}, asid, s2.base);
+    assert.equal(gfAdmin.isError, true, 'findings refused under flag=false too');
+    const bkAdmin = await callTool(ak, 'get_backup_status', {}, asid, s2.base);
+    assert.equal(bkAdmin.isError, false, 'kill-switch gates governance ONLY — backup tools unaffected for admin');
+
+    /* Member with backup_operator under flag=false: backup OK, governance refused. */
+    const s = await signup(s2.base, { name: 'Ops2', email: 'ops2@test.local' });
+    assert.equal(s.status, 201);
+    const u2 = withDb(s2.dbPath, db => db.prepare('select id from users where email = ?').get('ops2@test.local'));
+    withDb(s2.dbPath, db => db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(ws2, u2.id, 'member'));
+    withDb(s2.dbPath, db =>
+      db
+        .prepare('insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?,?,?,?,?)')
+        .run(crypto.randomUUID(), u2.id, 'backup_operator', admin2.data?.id ?? u2.id, Date.now()),
+    );
+    const mk = (await s.client.post('/api/keys', { label: 'm', scope: 'read', workspaceId: ws2, days: 30 })).data.key;
+    const msid = await handshake(mk, s2.base);
+    const bkMember = await callTool(mk, 'list_backup_runs', {}, msid, s2.base);
+    assert.equal(bkMember.isError, false, 'backup history unaffected by the kill-switch');
+    const govMember = await callTool(mk, 'list_group_mappings', {}, msid, s2.base);
+    assert.equal(govMember.isError, true, 'member governance refused under flag=false');
+  } finally {
+    await s2.stop();
+    fs.rmSync(tempDir3, { recursive: true, force: true });
+  }
+});
+
+test('128-02 boot-refuse: an invalid SUPER_ACCESS token kills the server before ready (server.js:293-297 parity)', async () => {
+  await assert.rejects(
+    () => startServer({ env: { SUPER_ACCESS: 'yes' } }), // any token outside {true,false} → null sentinel → boot refuse
+    /server did not start/,
+    'invalid SUPER_ACCESS token must boot-refuse before listen',
+  );
+});
+
+test('128-02 caps orthogonal to key scope (D-128-4): a WRITE-scope key reaches ops reads via the USER instance roles', async () => {
+  const wk = (await ops.client.post('/api/keys', { label: 'ops-write', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const wsid = await handshake(wk);
+  const backup = await callTool(wk, 'list_backup_runs', {}, wsid);
+  assert.equal(backup.isError, false, `write-scope key reaches the backup read via the user's instance_roles: ${backup.text}`);
+  const status = await callTool(wk, 'get_backup_status', {}, wsid);
+  assert.equal(status.isError, false, 'write-scope status read OK');
+  /* And the mirrored refusal: a WRITE-scope key without roles is still refused. */
+  const pwk = (await plain.client.post('/api/keys', { label: 'plain-write', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const refused = await callTool(pwk, 'get_backup_status', {}, await handshake(pwk));
+  assert.equal(refused.isError, true, 'scope never grants caps — the credential is a bearer for the USER roles');
+});
+
+test('128-02 SC-5 per-tool: all 5 ops tools have BOTH a success and a refusal audit row, actor = key owner', async () => {
+  const adminId = userIdOf('owner@test.local').id;
+  const plainId = userIdOf('plain@test.local').id;
+  const rows = withDb(server.dbPath, db =>
+    db
+      .prepare(
+        "select action, actor_id from audit_log where action like 'mcp.%' and (action like 'mcp.get_backup_status%' or action like 'mcp.list_backup_runs%' or action like 'mcp.verify_backup_checksum%' or action like 'mcp.list_group_mappings%' or action like 'mcp.list_governance_findings%')",
+      )
+      .all(),
+  );
+  for (const name of ['get_backup_status', 'list_backup_runs', 'verify_backup_checksum', 'list_group_mappings', 'list_governance_findings']) {
+    const ok = rows.filter(r => r.action === `mcp.${name}`);
+    const err = rows.filter(r => r.action === `mcp.${name}.error`);
+    assert.ok(ok.length >= 1, `success audit row for ${name}`);
+    assert.ok(err.length >= 1, `refusal audit row for ${name} (SC-5 — reads AND refusals)`);
+    assert.ok(ok.some(r => r.actor_id === adminId) || ok.some(r => r.actor_id === userIdOf('ops@test.local').id), `${name} success actor = key owner`);
+    assert.ok(
+      err.some(r => r.actor_id === plainId),
+      `${name} refusal actor = key owner`,
+    );
+  }
+});

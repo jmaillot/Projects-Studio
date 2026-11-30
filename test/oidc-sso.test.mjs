@@ -924,6 +924,41 @@ test('gating: pkce mode (tenant + client id, NO credential vars) → SSO enabled
   }
 });
 
+/* Phase 133 (D-133-3/D-133-4): the public /api/config payload carries the
+   boot-resolved oidcMode — explicit null when disabled (OQ1), the enum
+   string ('pkce'|'secret'|'cert') when enabled, and NEVER credential
+   content (T-133-01: no clientSecret-shaped field anywhere in the payload).
+   Anonymous call: the mode is observable on the wire anyway, per D-133-4. */
+test('gating: anonymous /api/config carries the boot-derived oidcMode enum (null disabled, pkce enabled) and no credential field (D-133-3/D-133-4)', async () => {
+  const disabled = await startServer({ env: {} });
+  const pkceSrv = await startServer({
+    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid' },
+  });
+  try {
+    for (const [srv, expected] of [
+      [disabled, null],
+      [pkceSrv, 'pkce'],
+    ]) {
+      const res = await fetch(srv.base + '/api/config');
+      assert.equal(res.status, 200, 'anonymous GET /api/config answers 200');
+      const body = await res.json();
+      assert.ok('oidcMode' in body, 'oidcMode is present in the payload');
+      assert.equal(body.oidcMode, expected);
+      assert.ok(
+        body.oidcMode === null || ['pkce', 'secret', 'cert'].includes(body.oidcMode),
+        'oidcMode is the enum or null',
+      );
+      const payloadStr = JSON.stringify(body);
+      for (const cred of ['clientSecret', 'clientCert', 'clientKey', 'x5tS256', 'sec', 't-1']) {
+        assert.ok(!payloadStr.includes(cred), `no credential-shaped content (${cred}) in the public payload`);
+      }
+    }
+  } finally {
+    await disabled.stop();
+    await pkceSrv.stop();
+  }
+});
+
 /* ---------------- SSO-06 (Phase 30 plan 04): SSO-only mode — D-07/D-08 ----------------
    With OIDC_SSO_ONLY=true the password door is a bare 404 (no-oracle, never
    403-with-message), the REST of the auth family stays functional (Pitfall 6

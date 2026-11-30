@@ -28,6 +28,10 @@ const state = {
      both default false so the SSO button stays hidden until the config lands. */
   oidcEnabled: false,
   oidcSsoOnly: false, // D-07 client side: hides the password form when SSO is the only door
+  /* Phase 133 (D-133-3): server ground truth — the boot-resolved OIDC mode
+     enum ('pkce'|'secret'|'cert') or null when disabled. Drives mode-aware
+     sign-in help copy only; never a client-side guess. */
+  oidcMode: null,
   /* Phase 88 (D-88-12): S3 toggle visibility is SERVER ground truth from
      /api/config — the boolean only (D-88-11: never endpoint/bucket names).
      Default false fail-closed: the toggle stays hidden until the config lands. */
@@ -157,6 +161,10 @@ export const api = {
   get oidcSsoOnly() {
     return state.oidcSsoOnly;
   },
+  /* Phase 133 (D-133-3): mode enum only — the mode-aware help copy reads this. */
+  get oidcMode() {
+    return state.oidcMode;
+  },
   get s3Enabled() {
     return state.s3Enabled;
   },
@@ -228,6 +236,9 @@ export const api = {
     state.maxUploadMb = Number(r.data?.maxUploadMb) || 25;
     state.oidcEnabled = !!r.data?.oidcEnabled;
     state.oidcSsoOnly = !!r.data?.oidcSsoOnly; // the server already composes ssoOnly ⊆ enabled
+    /* Phase 133 (D-133-3): strict-gate idiom (mirrors s3Enabled) — a
+       tampered/mis-typed value degrades to null; only the enum strings pass. */
+    state.oidcMode = typeof r.data?.oidcMode === 'string' ? r.data.oidcMode : null;
     /* Phase 88: strict boolean gate value (V5 idiom) — the S3 toggle renders
        ONLY when the server says the destination exists (render-only doctrine). */
     state.s3Enabled = !!r.data?.s3Enabled;

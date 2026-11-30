@@ -6851,6 +6851,13 @@ async function handleApi(req, res, url) {
       maxUploadMb: MAX_UPLOAD_MB,
       oidcEnabled: OIDC.enabled,
       oidcSsoOnly: OIDC.ssoOnly,
+      /* Phase 133 (D-133-3/D-133-4): the boot-resolved token-endpoint auth
+         mode — public because mode selection is observable on the wire
+         (assertion vs secret vs none). Enum string only ('pkce'|'secret'|'cert',
+         oidc.js:223), never credential content. Boot-frozen per D-130-9:
+         read from OIDC.config resolved once at createOidc, never a fresh
+         readConfig call at request time. Explicit null when disabled (OQ1). */
+      oidcMode: OIDC.enabled ? OIDC.config.mode : null,
       /* Phase 88 (D-88-11/T-88-05): the S3 boolean ground truth only — never
          the endpoint/bucket names. The client hides the toggle when false. */
       s3Enabled: S3.enabled,

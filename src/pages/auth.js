@@ -73,6 +73,22 @@ export const ssoBtn = () =>
   api.oidcEnabled
     ? `<div class="social"><a class="btn btn-secondary btn-lg" href="/api/auth/oidc/start"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect width="6.4" height="6.4" fill="#F25022"/><rect x="7.6" width="6.4" height="6.4" fill="#7FBA00"/><rect y="7.6" width="6.4" height="6.4" fill="#00A4EF"/><rect x="7.6" y="7.6" width="6.4" height="6.4" fill="#FFB900"/></svg>${t('page.auth.continueMicrosoft')}</a></div>`
     : '';
+/* Phase 133 (D-133-3): cheap mode-aware help copy — display only, driven by
+   the server's /api/config oidcMode enum; no admin config editing exists.
+   pkce names the nothing-to-rotate property; secret/cert point at the
+   docs/DEPLOY.md rotation section by name (never inlining the steps). */
+export const ssoModeHint = () => {
+  if (!api.oidcEnabled) return '';
+  const k =
+    api.oidcMode === 'pkce'
+      ? 'page.auth.ssoModeHintPkce'
+      : api.oidcMode === 'secret'
+        ? 'page.auth.ssoModeHintSecret'
+        : api.oidcMode === 'cert'
+          ? 'page.auth.ssoModeHintCert'
+          : null;
+  return k ? `<p class="hint" style="font-size:12px;margin:6px 0 0;text-align:center">${t(k)}</p>` : '';
+};
 export function renderAuth() {
   const s = S.ui.auth;
   const e = S.ui.errors;
@@ -95,7 +111,7 @@ export function renderAuth() {
     <label class="row" style="font-size:13px;gap:8px;cursor:pointer"><input type="checkbox" class="check" id="l-rem" checked>${t('page.auth.rememberMe')}</label>
     <button class="btn btn-primary btn-lg btn-block" data-a="doLogin" id="login-btn">${t('page.auth.signIn')}</button>`
     }
-    ${api.oidcEnabled ? `${ssoOnly ? '' : `<div class="or">${t('page.auth.or')}</div>`}${ssoBtn()}` : ''}
+    ${api.oidcEnabled ? `${ssoOnly ? '' : `<div class="or">${t('page.auth.or')}</div>`}${ssoBtn()}${ssoModeHint()}` : ''}
     ${api.enabled ? (api.allowSignup ? `<p class="auth-foot">${t('page.auth.noAccount')} <button type="button" class="link" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button></p>` : `<p class="auth-foot">${t('page.auth.adminCreates')}</p>`) : `<p class="auth-foot">${t('page.auth.noAccount')} <button type="button" class="link" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button></p>`}</form>`,
       api.enabled ? '' : `<button class="btn btn-ghost btn-sm" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button>`,
     );

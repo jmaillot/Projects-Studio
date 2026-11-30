@@ -54,7 +54,7 @@ created: "2026-11-30"
 
 ## Wave 0 Requirements
 
-- [ ] Create `test/oidc-gates.test.mjs` — gates (a)/(b)/(c) + the oidcMode payload assertion home (covers D-133-5a/b/c, D-133-3/4)
+- [ ] Create `test/oidc-gates.test.mjs` — gates (a)/(b)/(c) (covers D-133-5a/b/c); the oidcMode payload assertion lives in test/oidc-sso.test.mjs (133-01)
 - [ ] Extend `test/oidc-docs.test.mjs` — pins for the reworked DEPLOY.md sections. NOTE: existing pins on the old secret-only prose WILL go red during the 133-03 rework — that is the intended tripwire; update pins to the new wording in the SAME commit, never loosen.
 - [x] No new fixtures or helpers needed — `test/helpers/server.mjs` + `test/helpers/oidc-idp.mjs` cover the dynamic rows
 

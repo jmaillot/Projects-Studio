@@ -43,12 +43,12 @@ Plans:
   3. Cert+key PEM pairs are parsed and pair-validated at boot — a mismatched or unparseable pair is refused at boot, never fails lazily at first token exchange
   4. Inline PEM works in both raw multi-line and `\n`-escaped forms (owner ruling), and the whole path uses node:crypto only with zero new npm dependencies
 
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans executed
 
 Plans:
 - [x] 131-01-PLAN.md — Fixtures + pure PS256 buildClientAssertion + standalone golden suite green on unchanged exchangeCode
 - [x] 131-02-PLAN.md — Boot-time cert validation pipeline in readConfig + `\n`-escape PEM tolerance with parity tests
-- [ ] 131-03-PLAN.md — Cert-mode dispatch in exchangeCode + CERT_GOLDEN wire pin + mock-IdP assertion verify/jti replay + e2e rows
+- [x] 131-03-PLAN.md — Cert-mode dispatch in exchangeCode + CERT_GOLDEN wire pin + mock-IdP assertion verify/jti replay + e2e rows
 
 ### Phase 132: Flow State Integrity & Mock-IdP E2E
 

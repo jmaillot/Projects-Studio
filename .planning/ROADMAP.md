@@ -61,7 +61,12 @@ Plans:
   3. A server restart mid-login lands the user on a clean `sso=error` redirect (in-memory flow state kept per owner ruling; single-process limitation documented, no DDL)
   4. All three modes pass the mock-IdP e2e mode matrix — one test per mode, including the S256-literal and aud byte assertions
 
-**Plans**: TBD
+**Plans:** 3 plans
+
+Plans:
+- [ ] 132-01-PLAN.md — Clock seam in server.js + TTL-expiry e2e row + boot log line + DEPLOY.md single-process note
+- [ ] 132-02-PLAN.md — Mock-IdP authorize capture + code-reuse knob + per-mode fresh-S256-verifier matrix rows (pkce/secret/cert) with full byte assertions
+- [ ] 132-03-PLAN.md — Replayed-callback row (no second token POST) + IdP code-reuse 400 + true process-restart mid-login row
 
 ### Phase 133: Docs, Settings Surface & Security Review
 

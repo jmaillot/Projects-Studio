@@ -30,7 +30,7 @@
 **Ordering is load-bearing: doc-surface → search → ops → push.** Tier A doc-surface first because it is schema-free and builds the per-user scoping/registry patterns every later phase reuses; rich search second because it is standalone and its only hazard is the visibility-parity matrix (private projects × FTS hits); ops reads third so the `authenticate` caps change is reviewed against a stable, larger tool surface; outbound push last because it is the only transport-touching phase — it opens the GET channel, advertises new capabilities, and emits from `writeDoc`/`updateDoc`, quarantining its blast radius at milestone end once the surface it notifies about is complete. Phases 126→128 are request/response-only; 129 is the protocol phase.
 
 - [x] **Phase 126: MCP Doc-Surface Tools** — templates, saved views, label write, notification write, prefs read (13 requirements, zero schema) (completed 2026-11-30)
-- [ ] **Phase 127: MCP Rich Search** — hybrid FTS5 + in-JS cross-filters with visibility parity (3 requirements)
+- [x] **Phase 127: MCP Rich Search** — hybrid FTS5 + in-JS cross-filters with visibility parity (3 requirements) (completed 2026-11-30)
 - [ ] **Phase 128: MCP Ops Read-Only Surface** — backup/governance reads behind capability inheritance, SUPER_ACCESS parity (5 requirements)
 - [ ] **Phase 129: MCP Outbound Push** — per-session SSE change events replacing the GET 405 (4 requirements)
 
@@ -94,7 +94,7 @@ Plans:
   2. The `readableProjectIds` re-check runs on every result row: a task inside a private project the key owner cannot read never surfaces, even when the FTS index matches it — including after a mid-session membership/visibility change (regression fixture: revoke-then-search returns nothing)
   3. Filters compose (status, assignee, label(s), date range, project scope) and stack with the FTS match rather than replacing it; an empty intersection returns an honest empty result set — a filter-clobber test proves no fallback to unfiltered results ever fires
 
-**Plans:** 1/1 plans executed
+**Plans:** 1/1 plans complete
 
 Plans:
 - [x] 127-01-PLAN.md — search_tasks_advanced: dual-engine FTS + composed cross-filters with visibility parity and honest empty results
@@ -118,7 +118,9 @@ Plans:
   4. `list_governance_findings` and `list_group_mappings` gate on `isInstanceAdmin` + `SUPER_ACCESS` identically to the `/api/governance` GET routes — same-refusal fixture matrix across {admin, member, non-admin} × {SUPER_ACCESS true, false}
   5. Every ops tool call — reads included — lands an `audit_log` row under the existing discipline (actor = key owner, target = the queried resource), proven by an audit-row assertion per tool
 
-**Plans**: TBD
+**Plans**: 2 plans
+- [ ] 128-01-PLAN.md — caps in authenticate (per-call ctx.caps, deps injection) + backup trio with D-19 whitelist
+- [ ] 128-02-PLAN.md — governance pair behind hardened gate + audit threading + full fixture matrix
 
 ---
 
@@ -152,6 +154,6 @@ Phases execute in numeric order: 126 → 127 → 128 → 129 (127 is content-ind
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 126. MCP Doc-Surface Tools | 2/2 | Complete    | 2026-11-30 |
-| 127. MCP Rich Search | 1/1 | In Progress|  |
+| 127. MCP Rich Search | 1/1 | Complete    | 2026-11-30 |
 | 128. MCP Ops Read-Only Surface | 0/? | Not started | - |
 | 129. MCP Outbound Push | 0/? | Not started | - |

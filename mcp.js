@@ -86,6 +86,24 @@ export const MCP_LABELS = [
 ];
 /* Recurrence values exactly as the client stores them (actions.js RECUR_DAYS). */
 export const MCP_RECUR = ['Daily', 'Weekly', 'Every 2 weeks', 'Monthly'];
+/* Effective workspace prefs defaults (src/core/store.js DEFAULT_PREFS). store.js
+   is browser-gated (its import chain touches `document`), so mcp.js hand-mirrors
+   the constant — the same discipline MCP_LABELS keeps for constants.js LABELS.
+   get_prefs merges doc.prefs over these; per-user overrides live client-side. */
+export const MCP_DEFAULT_PREFS = {
+  theme: 'system',
+  accent: 'indigo',
+  side: 'comfortable',
+  density: 'comfortable',
+  weekStart: 1,
+  dateFmt: 'MMM d',
+  tz: '(GMT-07:00) Pacific Time',
+  motion: 'system',
+  home: 'home',
+  openTasks: 'drawer',
+  name: 'Tanjim Islam',
+  title: 'Head of Product',
+};
 const DUE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PROTOCOL_VERSION = '2025-06-18';
 
@@ -1270,6 +1288,19 @@ export function createMcp(deps) {
         }
         await db.run('update workspaces set name = ?, slug = ?, color = ?, updated_at = ? where id = ?', [name, slug, color, now(), ctx.ws.id]);
         return { updated: true, workspace: { id: ctx.ws.id, name, slug, color } };
+      },
+    },
+    get_prefs: {
+      description:
+        'The workspace-effective preferences for this API key: DEFAULT_PREFS merged with the workspace doc prefs (permCreate/defaultPrivate ride along when set). Read-only — per-user overrides live client-side; there is no write-shaped prefs tool.',
+      schema: {},
+      run: async ctx => {
+        const doc = await loadDoc(ctx.ws);
+        return {
+          prefs: { ...MCP_DEFAULT_PREFS, ...(doc?.prefs || {}) },
+          scope: 'workspace',
+          note: 'per-user overrides live client-side; these are the workspace-effective values',
+        };
       },
     },
     list_members: {

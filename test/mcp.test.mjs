@@ -171,6 +171,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'create_team',
     'delete_comment',
     'delete_team',
+    'get_prefs',
     'get_project',
     'get_task',
     'handoff_task',
@@ -204,6 +205,42 @@ test('handshake, tools/list exposes the full surface', async () => {
     'update_workspace',
     'whoami',
   ]);
+});
+
+/* ---- 126-01 Task 1: get_prefs — the thin registry path (PREF-01, D-126-2) ---- */
+
+test('126-01: get_prefs returns merged workspace-effective prefs on write AND read keys', async () => {
+  const got = await callTool(writeKey, 'get_prefs', {});
+  assert.equal(got.isError, false, `get_prefs must succeed: ${JSON.stringify(got.data)}`);
+  assert.equal(typeof got.data.prefs.theme, 'string');
+  assert.equal(got.data.scope, 'workspace');
+  assert.match(got.data.note, /per-user overrides live client-side/);
+  assert.equal(typeof got.data.prefs.weekStart, 'number', 'DEFAULT_PREFS defaults ride the merge');
+
+  /* Read-scope keys may read prefs too — read tools are any-scope (VW/PREF gate). */
+  const readKey = (await createKey({ label: 'PrefsRead', scope: 'read', workspaceId: wsId, days: 30 })).data.key;
+  const readSid = await handshake(readKey);
+  const asReader = await callTool(readKey, 'get_prefs', {}, readSid);
+  assert.equal(asReader.isError, false, `read-scope get_prefs must succeed: ${JSON.stringify(asReader.data)}`);
+  assert.equal(typeof asReader.data.prefs.theme, 'string');
+
+  /* doc.prefs overrides win when present: plant one and re-read. */
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+    const doc = JSON.parse(row.doc);
+    doc.prefs = { ...(doc.prefs || {}), permCreate: true };
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsId);
+  });
+  const withOverride = await callTool(writeKey, 'get_prefs', {});
+  assert.equal(withOverride.isError, false);
+  assert.equal(withOverride.data.prefs.permCreate, true, 'doc.prefs rides the merge');
+  assert.equal(withOverride.data.prefs.theme, 'system', 'defaults still fill absent keys');
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+    const doc = JSON.parse(row.doc);
+    delete doc.prefs;
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsId);
+  });
 });
 
 test('list_projects reports the seeded workspace', async () => {

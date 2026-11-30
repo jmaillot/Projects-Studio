@@ -1860,6 +1860,7 @@
   "err.invalidLogo": "Laden Sie ein Bild im Format png, jpg oder svg hoch",
   "err.logoNotFound": "Logo nicht gefunden",
   "err.invalidJson": "Ungültiger JSON-Körper",
+  "err.badRequest": "Ungültige Anfrage",
   "err.passwordTooShort": "Verwenden Sie mindestens 10 Zeichen",
   "err.accountExists": "Ein Konto mit dieser E-Mail existiert bereits",
   "err.emailSendFailed": "Die E-Mail konnte nicht gesendet werden. Kopieren Sie stattdessen den Link.",

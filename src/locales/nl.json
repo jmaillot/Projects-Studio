@@ -1860,6 +1860,7 @@
   "err.invalidLogo": "Upload een png-, jpg- of svg-afbeelding",
   "err.logoNotFound": "Logo niet gevonden",
   "err.invalidJson": "Ongeldige JSON-tekst",
+  "err.badRequest": "Ongeldig verzoek",
   "err.passwordTooShort": "Gebruik minstens 10 tekens",
   "err.accountExists": "Er bestaat al een account met dat e-mailadres",
   "err.emailSendFailed": "De e-mail kon niet worden verstuurd. Kopieer in plaats daarvan de link.",

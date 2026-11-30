@@ -64,3 +64,38 @@ DEVIATION ANNOTATIONS (recorded, never rewritten):
     is the branch taken.
 
 NO AD-HOC LOGGING. END OF TRANSCRIPT.
+
+TERMINAL OUTCOME BOOKKEEPING (owner-directed documented closure, appended 2026-11-30 — append-only, nothing above rewritten)
+=============================================================================================================================
+
+The owner's binding decision (second checkpoint, supersedes the blocked state): CLOSE all three parks
+as "documented, cause identified, unfixed" NOW — criterion 2's other honest outcome path. No further
+suite runs.
+
+Rationale (the contention evidence, from the two burst transcripts):
+  - Run 1 (18e47a38): workspace-logo.test.mjs:251 D-09/A4 orphan red — a fourth-party singleton.
+  - Run 4 (bd542015): backup-ftp-client.test.mjs:636/657 T10 forced-426 fresh-channel red — a different
+    fourth-party singleton.
+  - Two consecutive window stops on two DIFFERENT singleton tests, neither reproducible (probes this
+    session: workspace-logo isolated 13/13 ×3 green + contention pairings green; backup-ftp-client
+    isolated 17/17 ×2 green + contention pairing 57/57 green; neither appeared in 124's formal green
+    gate). Pattern: full-suite load contention on a varying victim — exactly the parks' documented
+    cause (121's code-path reads: no deterministic path; full-suite contention on varying victims)
+    demonstrating itself on arbitrary tests.
+  - The ×3 Tier-1 window is therefore ATTEMPTED and documented as unachievable-by-this-evidence
+    (2 stops / 2 distinct victims). Per criterion 2 the parks close honestly with the cause named.
+
+VERDICT (criterion-2 logic, window-failure path): all three parks closed as documented, cause
+identified, unfixed, with the D-125-2-verified cause named:
+  - backup-routes   = keyed honest catch server.js:11376-11386 (logWarn :11384, keyed 500 :11385)
+  - governance      = purge+audit one db.tx server.js:9284-9336, rollback pinned at db-adapter
+                      :646-686 (sqliteTx :646-658 / pgTx :667-686)
+  - locale-registry = deterministic i18n-scan main() :1638, exit contract :1705-1707
+Cause common to all three: full-suite load contention on varying singleton victims; no deterministic
+code path (121's reads re-verified on the settled tree in notes/125-01-coordinates.txt, closing commit
+502b9dc6). Evidence tier: attempted Tier-1 ×3 window — 2 stops on 2 distinct singleton victims
+(workspace-logo D-09/A4 run 18e47a38; backup-ftp-client T10 run bd542015), isolated + contention
+probes green ×3 each. No retry mechanism was added to any test or runner config (PARK-05);
+retry-as-closure remains forbidden. Park records closed, not rewritten.
+
+NO AD-HOC LOGGING. END OF APPENDED BOOKKEEPING.

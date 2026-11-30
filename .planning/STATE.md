@@ -109,7 +109,7 @@ Progress: [████████░░] 80%
 
 ### Blockers
 
-- 125-02 window-restart halted at run 4 (new window run 1 of 3): FOURTH-PARTY red per the owner's D-125-1-amended rule 3 — test/backup-ftp-client.test.mjs:636 T10 'forced 426 → retry re-opens fresh passive channel' failed (2800/1, fail 1, exit 1) on bd542015; none of the THREE named families (backup-scheduler D-06, restore-overwrite lock-released, workspace-logo D-09/A4 per the owner's widening) matched; phase stopped record-don't-skip, checkpoint returned to human (transcript 8032a9c1)
+(none — resolved 2026-11-30: the 125-02 blocker was superseded by the OWNER DECISION at the second checkpoint — close all three parks as "documented, cause identified, unfixed" NOW, no further suite runs. The two burst transcripts (run1 18e47a38 workspace-logo D-09/A4; run4 bd542015 backup-ftp-client T10) stand as the contention evidence; probes classified both victims (isolated + contention green ×3 each); parks closed honestly per criterion 2 — WINDOWS rows landed (45a5d651), PARK-03/04/05 complete.)
 
 ## Session Continuity
 

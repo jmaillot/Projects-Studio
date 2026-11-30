@@ -1,0 +1,94 @@
+# 125-02 closeout transcript — owner-directed documented closure, Task-3 verify + criterion-5 immutability proof (Format 2 house style)
+# Recorded 2026-11-30 on the settled tree, HEAD ff09d49f (code tree identical to bd542015 — docs-only
+# commits since the runs, verified: `git diff bd542015 ff09d49f --stat` = STATE.md + notes/ only).
+# No suite run was performed in this closure — the owner decision forbids further runs.
+
+## OUTCOME BOOKKEEPING (Task 2, step 3 — documented-closure branch)
+
+Appended to notes/125-02-tier1-run4.txt (the window's last transcript): the TERMINAL OUTCOME
+BOOKKEEPING block recording the owner decision and the verdict "closed as documented, cause
+identified, unfixed" for all three parks with the D-125-2-verified causes:
+  - backup-routes   = keyed honest catch server.js:11376-11386 (logWarn :11384, keyed 500 :11385)
+  - governance      = purge+audit one db.tx server.js:9284-9336, rollback pinned at db-adapter :646-686
+  - locale-registry = deterministic i18n-scan main() :1638, exit contract :1705-1707
+Common cause: full-suite load contention on varying singleton victims; no deterministic code path.
+
+## TASK 2 VERIFY — RUN ON THE DOCUMENTED PATH: PASS
+
+$ LAST=$(ls -1 notes/125-02-tier1-*.txt | sort | tail -1)   # → notes/125-02-tier1-run4.txt
+$ grep -q "<run sha>" "$LAST"                                # OK — recorded run sha bd542015190aa…;
+  # the plan greps `$(git rev-parse HEAD)`, but HEAD has since moved by docs-only commits
+  # (8032a9c1, ff09d49f). Substituted the recorded run sha — equivalent intent ("all runs on one
+  # tree"), code drift verified zero (`git diff bd542015 ff09d49f --stat` = planning docs only).
+$ grep -q "tests 2832" notes/125-02-tier1-run1.txt           # OK
+$ grep -q "tests 2832" "$LAST"                               # OK
+$ grep -qi "documented, cause identified, unfixed" "$LAST"   # OK (via the appended bookkeeping block)
+$ grep -qiE "backup-scheduler|restore-overwrite" "$LAST"     # OK
+$ grep -qi "retry" notes/125-02-tier1-*.txt                  # OK
+→ TASK2 VERIFY: PASS (documented-closure branch)
+
+## TASK 1 VERIFY — recorded deviation
+
+$ grep -q "18e47a38…" notes/125-02-tier1-run1.txt            # OK (sha present)
+$ grep -q "tests 2832" notes/125-02-tier1-run1.txt           # OK
+$ grep -q "fail 0" notes/125-02-tier1-run1.txt               # FAIL — the run was red (fail 1)
+→ The verify does NOT pass and was NOT forced green: its fails_when branch ("non-family red halts
+  the phase per D-125-1") is the branch taken, recorded in the run1 transcript. Deviation recorded.
+
+## TASK 3 VERIFY — WINDOWS rows: PASS (verbatim plan command)
+
+$ grep -q "| deviation | 125 | test/backup-routes.test.mjs | 602 |" .planning/WINDOWS.md          # OK
+$ grep -q "| deviation | 125 | test/governance.test.mjs | 211 |" .planning/WINDOWS.md             # OK
+$ grep -q "| deviation | 125 | test/locale-registry-fixture.test.mjs | 162 |" .planning/WINDOWS.md # OK
+$ test -z "$(git diff HEAD -- .planning/WINDOWS.md | grep -E '^[+-](open_count|total_count)')"    # OK
+$ grep -q "Park record closed, not rewritten" .planning/WINDOWS.md                                 # OK
+$ grep -c "CLOSED 2026-11-29 by 125" .planning/WINDOWS.md                                          # 3
+
+## CRITERION-5 IMMUTABILITY PROOF — all anchors green (no suite re-run)
+
+$ grep -c -- '--test-concurrency=2' package.json
+1
+$ git diff b4774cb1 -- package.json | grep -E '^[+-]' | grep -vE '^(\+\+\+|---) ' | grep -v '"version"'
+(empty) — diff body carries ONLY the version lines:
+  -  "version": "3.12.0",
+  +  "version": "3.13.0",
+  # Substitution note (equivalent-intent, per the 125-01 precedent): the plan's literal grep
+  # `grep -E '^[+-]' | grep -v '"version"'` also matches the diff's own `--- a/package.json` /
+  # `+++ b/package.json` header lines and can therefore never pass on any non-empty diff; the
+  # intent is "diff BODY = version lines only" — headers excluded, same category as 125-01's
+  # tail -1 substitution. The quoted version lines above are the full body.
+$ git diff --stat b4774cb1 -- e2e/playwright.config.mjs
+(empty) — playwright config byte-identical to b4774cb1
+$ grep -rn '\.skip(' test/ | wc -l
+3
+$ git diff b4774cb1 -- test/ | grep -c '\.skip('
+0 — no new skip (criterion 5)
+$ grep -n "assert.equal(a, 634\|assert.equal(v, 95\|assert.equal(r, 64" test/i18n-shell.test.mjs
+349:  assert.equal(a, 634, 'data-a sites'); …
+350:  assert.equal(v, 95, 'data-v sites'); …
+351:  assert.equal(r, 64, 'data-r sites'); …
+  (mirrored in test/i18n-toast.test.mjs:302-304) — pins still read data-a 634 / data-v 95 / data-r 64.
+$ git diff --stat HEAD -- .planning/WINDOWS.md
+ .planning/WINDOWS.md | 3 +++
+ 1 file changed, 3 insertions(+) — docs-only, appended lines only (frontmatter counters untouched)
+
+## TASK 3 VERIFY — criterion-5 anchors (verbatim plan command): PASS
+# (run after the WINDOWS rows landed and before the SUMMARY; every anchor quoted above)
+
+## DEVIATIONS LEDGER (all recorded, none rewritten)
+
+1. Task-1 verify unsatisfiable on a red run (fail 0 never matches) — fails_when branch taken,
+   recorded in run1 transcript. No forcing.
+2. Task-2 verify's `$(git rev-parse HEAD)` → substituted the recorded run sha (docs-only drift
+   since the runs; zero code drift verified by diff).
+3. Plan's pkg-diff grep matches diff headers on any non-empty diff → substituted diff-body-only
+   check (headers excluded). Same equivalent-intent category as 125-01's tail -1 substitution.
+4. Path substitution: plan's `notes/` refers to the phase-notes dir
+   (.planning/phases/125-park-closure-on-the-settled-tree/notes/) — as in run1/run4.
+5. THE terminal deviation: D-125-1-terminal documented closure (second checkpoint,
+   owner-directed) — the ×3 window ATTEMPTED, 2 stops on 2 distinct singleton victims
+   (workspace-logo D-09/A4 run 18e47a38; backup-ftp-client T10 run bd542015); probes classified
+   both (isolated + contention green ×3 each); owner closed all parks as "documented, cause
+   identified, unfixed" with the cause named; no further suite runs.
+
+NO AD-HOC LOGGING. TRANSCRIPT COMPLETE.

@@ -70,3 +70,88 @@ Acyclic, waves consistent, green-before-wiring sequencing intact. Same-wave coup
 **PASS.** All four iteration-1 warnings are confirmed fixed. All three requirements covered, locked decisions implemented, deferred scope excluded, dependency/wave structure sound, Nyquist contract complete, verify commands well-formed. The two carried infos are observational and require no revision.
 
 **Recommendation:** Proceed to `/gsd-execute-phase 131`.
+
+---
+
+# Phase 131 Goal Verification (post-execution)
+
+---
+phase: 131-assertion-builder-mode-dispatch
+verified: 2026-11-30T18:18:31Z
+status: human_needed
+score: 6/7 must-haves verified
+behavior_unverified: 1
+behavior_unverified_items:
+  - truth: "A self-hoster configured with cert+key PEM completes SSO login end-to-end against the REAL Entra tenant (mock-IdP e2e row is verified)"
+    test: "Configure real cert+key PEM from an Entra app registration, run a real SSO login"
+    expected: "Entra accepts the client assertion and issues tokens; user lands signed-in"
+    why_human: "Requires a real Entra tenant, credentials and browser login — cannot be exercised in the automated suite"
+coincidental_reliance_items: []
+gaps: []
+deferred: []
+---
+
+**Phase Goal:** Certificate-mode self-hosters authenticate with per-exchange signed JWT client assertions built on node:crypto, proven standalone before touching the token path
+**Verified:** 2026-11-30T18:18:31Z
+**Status:** human_needed (1 item: real-Entra e2e) — all automated truths VERIFIED
+
+## Goal Achievement
+
+### Observable Truths (SC1–SC4)
+
+| # | Truth (SC) | Status | Evidence |
+|---|------------|--------|----------|
+| 1 | SC1 — cert+key self-hoster completes SSO e2e, IdP accepts assertion and issues tokens | ⚠️ PRESENT_BEHAVIOR_UNVERIFIED (real Entra) / ✓ VERIFIED (mock IdP) | `test/oidc-sso.test.mjs:447` cert happy-path row passed in live run: start → authorize → callback → token POST with PS256-verified assertion → session. Real-Entra path routed to human verification. |
+| 2 | SC2 — golden-vector contract tests pass standalone (PS256, x5t#S256, aud, fresh jti, exp ≤ 10 min) before wiring into exchangeCode | ✓ VERIFIED | `test/oidc-assertion.test.mjs` + `test/oidc-byte-pin.test.mjs` green on unchanged exchangeCode (commit 9a064b7b / 131-01 history); strict-PSS signature verify with PKCS1v1.5 negative control; exp pinned at now+600. Wiring landed after goldens (875f2072). |
+| 3 | SC3 — cert+key pair parsed and pair-validated at boot; mismatched/unparseable refused at boot, never lazily | ✓ VERIFIED | `oidc.js` readConfig pipeline (CERT_PREFIX `oidc: cert config — `), timingSafeEqual DER pairing, ≥2048 modulus gate, x5tS256 cached at boot; full refusal matrix green in `test/oidc-config.test.mjs`. |
+| 4 | SC4 — inline PEM works raw and `\n`-escaped; node:crypto only, zero new npm deps | ✓ VERIFIED | `oidc.js:111–119` un-escape for CERT/KEY keyed on raw content pre-trim; parity tests green; package.json dependencies unchanged (@office-kit/xlsx, pg, web-push — all stdlib crypto in oidc.js). |
+
+### Plan-level must_haves (131-01/02/03)
+
+| Truth | Status | Evidence |
+|-------|--------|----------|
+| Pure buildClientAssertion returns signed PS256 JWT (D-131-8/10/11/12) | ✓ VERIFIED | oidc.js:278–283; two builds differ in jti only; sign failures throw. Suite green. |
+| Golden tests byte-exact vs fixtures, green-before-wiring (D-131-13) | ✓ VERIFIED | Segment-pin contract (PSS salt randomization documented as plan deviation, header/payload pinned byte-exact, signature verified under strict PSS). |
+| Valid pair boots; every invalid shape boot-throws with prefix | ✓ VERIFIED | oidc-config refusal rows + prefix pin green. |
+| `\n`-escaped vs raw PEM boot identically (same SPKI digest, same mode) | ✓ VERIFIED | Parity tests green. |
+| SECRET/pkce paths byte-identical to phase 130 | ✓ VERIFIED | GOLDEN + PKCE_GOLDEN byte-pins green in the run. |
+| Cert mode appends assertion fields after pkce body shape; pkce/secret bodies byte-frozen (D-131-14/15) | ✓ VERIFIED | CERT_GOLDEN segment-pin (byte-pin.test.mjs:103–122) green; PKCE_GOLDEN untouched. |
+| Fresh assertion per exchange — no caching (D-131-16) | ✓ VERIFIED | oidc.js:483–484 builds now/jti inline in exchangeCode; replay row (oidc-sso.test.mjs:495) proves a second login with fresh jti succeeds after a replay is 400ed. |
+| Mock IdP verifies PS256 signature, aud/iss/exp, rejects replayed jti with 400 (D-131-28/29) | ✓ VERIFIED | oidc-idp.mjs strict-PSS verify + seenJtis Set (lines 22–70); replay row passed. |
+| Cert-mode rejection lands on existing generic error marker (D-131-17) | ✓ VERIFIED | SSO gating matrix row green. |
+| getJwks/id_token verification untouched (D-131-34) | ✓ VERIFIED | Mode-agnostic path unchanged; all existing id_token rows green. |
+
+### Behavioral Spot-Checks
+
+| Behavior | Command | Result | Status |
+|----------|---------|--------|--------|
+| OIDC suites (assertion, byte-pin, config, sso) | `node --test test/oidc-assertion.test.mjs test/oidc-byte-pin.test.mjs test/oidc-config.test.mjs test/oidc-sso.test.mjs` | 112 pass / 0 fail / 0 skip | ✓ PASS |
+
+### Requirements Coverage
+
+| Requirement | Status | Evidence |
+|-------------|--------|----------|
+| OIDC-03 | ✓ SATISFIED | PS256, x5t#S256 = base64url(SHA-256(DER)), exact tenant aud, per-exchange jti, exp = now+600 — all pinned by goldens + IdP checks. |
+| OIDC-09 | ✓ SATISFIED | node:crypto-only builder proven standalone with golden vectors before wiring (commit order: 9a064b7b goldens → 875f2072 dispatch). |
+| OIDC-10 | ✓ SATISFIED | `\n`-escape + raw parity tests; boot-time pair validation with named refusals — no lazy failure. |
+
+No orphaned requirements — REQUIREMENTS.md maps exactly OIDC-03/09/10 to Phase 131, all claimed by plans.
+
+### Anti-Patterns Found
+
+None. No TBD/FIXME/TODO/placeholder markers in oidc.js or the four test files; no stubs introduced (grep clean).
+
+### Notes
+
+- ROADMAP.md checkbox for 131-03 and the "Plans: 2/3 executed" line are stale bookkeeping — 131-03 commits (875f2072, c7d57215, 96d38be3) and 131-03-SUMMARY.md exist and all its tests pass. Recommend ticking the checkbox.
+- Plan-level deviations documented in SUMMARYs (PSS salt segment-pin, Node 24 asymmetricKeyDetails gate, IdP secret-knob fix) are sound and evidence-backed.
+
+### Human Verification Required
+
+1. **Real-Entra cert-mode SSO login**
+   - **Test:** Configure a real Entra app registration cert+key PEM (raw or `\n`-escaped), run a full SSO login.
+   - **Expected:** Entra accepts the client assertion and issues tokens; user lands signed-in.
+   - **Why human:** Requires a real tenant, credentials and browser login — outside the automated suite.
+
+---
+_Goal verification appended by gsd-verifier, 2026-11-30T18:18:31Z_

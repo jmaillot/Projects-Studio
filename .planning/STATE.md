@@ -1,21 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: none (v3.15 shipped — next milestone not started)
-milestone_name: MCP v2 — the Complete Agent Surface
-current_phase: 129
-current_plan: Not started
-status: completed
-stopped_at: "v3.15 archived + tagged. Milestone closed — run /gsd-new-milestone to start the next cycle (SEED-261130-oid OIDC auth modes is the owner-confirmed seed candidate)"
-last_updated: "2026-11-30T14:25:40.326Z"
+milestone: v3.16
+milestone_name: OIDC Multi-Mode Token Auth — Secret-less by Default
+status: planning
+last_updated: "2026-11-30T14:58:05.790Z"
 last_activity: 2026-11-30
-last_activity_desc: Phase 129 complete
-state_head: 1af339d015efea2a078697a604d2abec06dfc991
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 7
-  completed_plans: 7
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State: Projects Studio — between milestones (v3.15 shipped 2026-11-30)
@@ -33,13 +28,10 @@ See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.15 milestone start)
 
 ## Current Position
 
-Phase: 129
-Current Plan: Not started
-Total Plans in Phase: 2
-Status: All phases complete
-Last activity: 2026-11-30 — Phase 129 complete
-
-Progress: [██████████] 100%
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-11-30 — Milestone v3.16 started
 
 ## Performance Metrics
 

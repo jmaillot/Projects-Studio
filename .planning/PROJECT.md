@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-30 at v3.15 milestone close (all 4 phases shipped, audit INTEGRATED)*
+*Last updated: 2026-11-30 at v3.16 milestone start (OIDC multi-mode token auth)*
 
 ## Current State
 
@@ -20,6 +20,20 @@ self-hosted, zero-dependency, multi-tenant project-management workspace: hand-ro
 local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **now with optional team
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
+
+## Current Milestone: v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default
+
+**Goal:** Let self-hosters run Entra ID SSO with no secret or certificate, while keeping secret and certificate auth available — PKCE always on, in all modes.
+
+**Target features:**
+- PKCE-only mode (public client, no credential) as the documented default
+- Client secret mode (current confidential behavior, preserved)
+- Client certificate mode (private_key_jwt, `x5t` thumbprint; inline PEM or file path for cert + key)
+- Fail-closed config resolution — exactly one mode, ambiguous config refused (D-02 no-oracle pattern)
+- Docs + settings UX: three-mode documentation, Entra admin setup per mode, PKCE-always explained, validation messaging
+- Seed: SEED-261130-oidc-token-auth-modes (owner-confirmed). Group claims / app-roles discussion out of scope.
+
+---
 
 ## Milestone v3.15 MCP v2 — SHIPPED (2026-11-30)
 

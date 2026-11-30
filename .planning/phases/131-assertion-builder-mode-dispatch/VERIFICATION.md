@@ -1,76 +1,72 @@
 # Phase 131 Plan Verification — Assertion Builder & Mode Dispatch
 
-**Verified:** 2026-11-30 (goal-backward, pre-execution)
+**Verified:** 2026-11-30 (goal-backward, pre-execution — REVISION ITERATION 2, re-check of commit 94c40625)
 **Plans checked:** 3 (131-01, 131-02, 131-03)
-**Verdict:** **CONCERNS** — 0 blockers, 4 warnings, 2 info. Plans are structurally sound and cover the phase goal; warnings should be fixed before execution but do not invalidate the design.
+**Verdict:** **PASS** — 0 blockers, 0 warnings, 2 info (carried from iteration 1, advisory only — no revision required).
 
 ---
 
-## Requirement Coverage
+## Previous Findings — Resolution Check (4/4 fixed)
+
+| # | Previous finding | Status | Evidence |
+|---|------------------|--------|----------|
+| W1 | Missing `<fails_when>` on `<automated>` verifies | **FIXED** | All 8 automated verify blocks now carry a `<fails_when>` sibling: 01-T1 ("non-zero exit, or a 0 pass / tests 0 count…"), 01-T2, 02-T1, 02-T2 ("any refusal row missing from the test output"), 02-T3, 03-T1 ("CERT_GOLDEN/GOLDEN/PKCE_GOLDEN missing a pass"), 03-T2, 03-T3. Each states a concrete failing condition, not a bare exit-code restatement. |
+| W2 | 131-VALIDATION.md was the seeded template | **FIXED** | Now carries real infrastructure (node:test, quick/full commands, <30s latency), a sampling-rate section, an 8-row per-task verification map (131-01-01 → 131-03-03, each with requirement, threat ref, automated command, file-exists flag), a Wave 0 fixture list, a manual-only openssl corroboration row, and a filled sign-off checklist. Remaining unchecked frontmatter flag (`nyquist_compliant: false`) is correctly reserved for validate-phase §6 per the file's own lifecycle comment. |
+| W3 | RESEARCH.md Open Questions unmarked | **FIXED** | Each of the 3 open questions now carries an inline `**(RESOLVED → …)**` marker pointing at the deciding plan task: Q1/A2 clock-jti seam → 131-03 Task 1; Q2 CERT_GOLDEN location → 131-03 Task 1 (byte-pin file); Q3 fixture generation commands → 131-01 Task 1. Downstream readers no longer see them as open. |
+| W4 | 131-03 Task 3 embedded `npm test` inside the `node --test` arg list | **FIXED** | The verify now reads `node --test test/oidc-sso.test.mjs test/oidc-byte-pin.test.mjs test/oidc-assertion.test.mjs test/oidc-config.test.mjs && npm test` — properly `&&`-separated, matching 131-02 Task 3's correct form. |
+
+---
+
+## Full Goal-Backward Re-Check
+
+### Requirement Coverage
 
 | Requirement | Plans | Covering tasks | Status |
 |-------------|-------|----------------|--------|
-| OIDC-03 (private_key_jwt, PS256, x5t#S256, aud, jti/exp) | 01, 02, 03 | 01-T1/T2 (builder, x5t), 02-T1 (boot x5t), 03-T1 (dispatch, CERT_GOLDEN), 03-T3 (e2e) | COVERED |
-| OIDC-09 (node:crypto-only builder, golden-proven standalone before wiring) | 01, 03 | 01-T1/T2 (standalone goldens, green on unchanged exchangeCode), 03-T1 (wiring after) | COVERED |
-| OIDC-10 (`\n`-escape tolerance + boot-time validation, no lazy failure) | 02, 03 | 02-T1/T2/T3 (validation pipeline, refusal matrix, parity), 03-T3 (e2e cert row) | COVERED |
+| OIDC-03 (private_key_jwt, PS256, x5t#S256, aud, jti/exp) | 01, 02, 03 | 01-T1/T2, 02-T1, 03-T1/T2/T3 | COVERED |
+| OIDC-09 (node:crypto-only builder, golden-proven standalone before wiring) | 01, 03 | 01-T1/T2 (green on unchanged exchangeCode), 03-T1 (wiring after) | COVERED |
+| OIDC-10 (`\n`-escape tolerance + boot-time validation, no lazy failure) | 02, 03 | 02-T1/T2/T3, 03-T3 | COVERED |
 
-ROADMAP success criteria 1–4 all trace to tasks: SC1 → 03-T3 cert e2e row; SC2 → 01-T1/T2 goldens committed green before dispatch (03 depends_on 01); SC3 → 02-T1/T2 boot refusal matrix; SC4 → 02-T3 parity tests + zero-install plans + `dependencies.test.mjs` referenced in verification.
+ROADMAP success criteria still trace: SC1 → 03-T3 cert e2e row; SC2 → 01-T1/T2 goldens green before dispatch (wave ordering enforces this); SC3 → 02-T1/T2 refusal matrix; SC4 → 02-T3 parity + zero-install plans + dependencies.test.mjs.
 
-## Context Compliance (D-131-*)
+### Context Compliance (D-131-*)
 
-- All 34 locked decisions mapped: D-131-1..6 → 02-T1/T2; D-131-7..13 → 01-T1/T2; D-131-14..19 → 03-T1/02-T1; D-131-20..23 → 02-T3; D-131-24/25/26 → 02; D-131-27..30 → 01/03; D-131-31 → 02-T2; D-131-34 → 03-T2 explicitly excludes JWKS path. No contradictions found.
-- Deferred ideas correctly excluded: no RS256/x5t code (01-T2 explicitly asserts NO legacy `x5t` header), no flow-cookie hygiene, no dedicated error marker (03-T3 asserts the EXISTING generic marker).
-- No scope-reduction language found in any task action.
-- Research open questions (A1 aud derivation, A2 clock seam, CERT_GOLDEN location, fixture commands) — each is explicitly resolved in a plan (01-T1 for A1+fixtures, 03-T1 for A2 + byte-pin location). See Warning 3.
+All 34 locked decisions remain mapped as in iteration 1; the revision did not alter any task action semantics — only verify/VALIDATION/RESEARCH bookkeeping changed. Deferred ideas still excluded (no legacy `x5t` code, no flow-cookie hygiene, no dedicated error marker). No scope-reduction language.
 
-## Dependency & Scope
+### Dependencies & Scope
 
-| Plan | Wave | depends_on | Tasks | Files | Estimate | Valid |
-|------|------|-----------|-------|-------|----------|-------|
-| 131-01 | 1 | [] | 2 | 5 | 66k (med) | Yes |
-| 131-02 | 2 | [131-01] | 3 | 2 | 78k (med) | Yes |
-| 131-03 | 3 | [131-01, 131-02] | 3 | 4 | 84k (med) | Yes |
+| Plan | Wave | depends_on | Tasks | Files | Status |
+|------|------|-----------|-------|-------|--------|
+| 131-01 | 1 | [] | 2 | 5 | Valid |
+| 131-02 | 2 | [131-01] | 3 | 2 | Valid |
+| 131-03 | 3 | [131-01, 131-02] | 3 | 4 | Valid |
 
-Acyclic, no forward references, waves consistent with max(deps)+1. Green-before-wiring sequencing (owner-mandated) is enforced by plan structure: 01 commits goldens green against unchanged `exchangeCode`, 03 (wave 3) is the only plan that touches dispatch. No same-wave pairs, no undeclared temporal coupling.
+Acyclic, waves consistent, green-before-wiring sequencing intact. Same-wave coupling: none (all plans in distinct waves). Estimates 66k/78k/84k — within budget.
 
-## Findings
+### Nyquist Compliance
 
-### Warnings
+- 8a presence: all runnable automated verifies have `<fails_when>` ✓
+- VALIDATION.md gate: populated and signed off ✓
+- Sampling continuity: every task's verify is an automated command; no 3-task gap ✓
+- No watch-mode flags; feedback latency <30s ✓
 
-**W1. [nyquist_compliance] Every runnable `<automated>` verify needs a stated failing direction**
-- Plans: 01, 02, 03 (all `<automated>` blocks)
-- Evidence: no `<fails_when>` sibling exists in any plan (grep: 0 matches across all three). All verifiers are bare `node --test …` commands — they fail loudly on red suites, but the plan never states what output constitutes failure vs. pass, weakening the Nyquist gate.
-- Example fix (non-binding): add `<fails_when>` to each automated verify, e.g. "any test file reports `fail 1` / non-zero exit".
+### Verify Command Format Sanity
 
-**W2. [nyquist_compliance] VALIDATION.md is still the seeded template**
-- Plan: phase-level
-- Evidence: `131-VALIDATION.md` is `status: draft`, `nyquist_compliant: false`, with placeholder `{command}` / `REQ-{XX}` cells and an empty per-task verification map — despite the research already containing a complete Phase Requirements → Test Map (§Validation Architecture) that could populate it.
-- Example fix (non-binding): populate the per-task map and sampling commands from the RESEARCH.md test map, and set the frontmatter during plan finalization so execution sampling is contract-bound.
+- No `^`-anchored package-manager grep, no `2>/dev/null || echo` feeding comparisons, no hard-coded count assertions in any `<automated>` block ✓
+- Composite commands use `&&` correctly in both 02-T3 and 03-T3 ✓
 
-**W3. [research_resolution] RESEARCH.md Open Questions are resolved in plans but not marked in RESEARCH.md**
-- File: 131-RESEARCH.md
-- Evidence: `## Open Questions` has no `(RESOLVED)` suffix and questions 1–3 carry no inline RESOLVED marker, yet all three are decided in plan content (A1 → 01-T1 static tenantId aud derivation; A2 + byte-pin location → 03-T1 createOidc clock/jti seam; fixture commands → 01-T1). Downstream re-reads of RESEARCH.md would still see them as open.
-- Example fix (non-binding): mark the section `## Open Questions (RESOLVED)` with one-line pointers to the deciding plan/task.
+---
 
-**W4. [verify_command_format] Invalid composite verify command in 131-03 Task 3**
-- Plan: 131-03, Task 3
-- Evidence: `<automated>node --test test/oidc-sso.test.mjs test/oidc-byte-pin.test.mjs test/oidc-assertion.test.mjs test/oidc-config.test.mjs npm test</automated>` — `npm test` appears inside the `node --test` argument list, so node treats `npm` and `test` as test-file globs (not found / wrong semantics) instead of running the full suite.
-- Example fix (non-binding): separate with `&&` as 131-02 Task 3 already does correctly (`node --test … && npm test`).
+## Carried Info (advisory only, no action required)
 
-### Info
+**I1. [verification_derivation]** 131-01 Task 1 derives aud as the static `https://login.microsoftonline.com/<tenantId>/oauth2/v2.0/token` (research A1). Correct for the target Entra case; the mock-IdP expectation knob in 131-03 keeps the test path configurable. The golden pins this rule explicitly — recorded for the record.
 
-**I1. [verification_derivation] aud derivation hardcodes the Entra host from tenantId (research A1)**
-- Plan: 131-01, Task 1
-- Evidence: builder derives aud as `https://login.microsoftonline.com/<tenantId>/oauth2/v2.0/token` rather than from config.issuer. For real Entra tenants this is exactly the required token endpoint; the mock-IdP expectation knob (131-03) makes the test path configurable. Risk is confined to non-Entra issuer bases, which are out of scope. Recorded here so the golden pins this rule explicitly (it does, via 01-T1).
-
-**I2. [task_completeness] 131-01 truths are builder-contract truths, not end-user observable**
-- Plan: 131-01
-- Evidence: truths like "buildClientAssertion returns a signed PS256 JWT string" are implementation-level — acceptable for a standalone-builder plan whose entire purpose is a code contract; the user-observable outcome lands in 131-03's truths. No action required.
+**I2. [task_completeness]** 131-01 truths are builder-contract truths rather than end-user observable outcomes. Acceptable for a standalone-builder plan; the user-observable outcome lives in 131-03's truths.
 
 ---
 
 ## Verdict
 
-**CONCERNS.** The plan set will achieve the phase goal: all three requirements are fully covered, the owner-mandated green-before-wiring sequencing is structurally enforced via wave ordering, all locked D-131 decisions are implemented, no deferred scope leaks in, and dependency/scope budgets are healthy. Fix the four warnings (cheap edits: `<fails_when>` siblings, VALIDATION.md population, RESEARCH.md resolution markers, one broken verify command) before dispatching execution; none require replanning.
+**PASS.** All four iteration-1 warnings are confirmed fixed. All three requirements covered, locked decisions implemented, deferred scope excluded, dependency/wave structure sound, Nyquist contract complete, verify commands well-formed. The two carried infos are observational and require no revision.
 
-**Recommendation:** Return warnings to planner for a light revision pass; no structural replanning needed. After revision, proceed to `/gsd-execute-phase 131`.
+**Recommendation:** Proceed to `/gsd-execute-phase 131`.

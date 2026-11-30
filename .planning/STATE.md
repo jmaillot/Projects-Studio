@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v3.16
 milestone_name: OIDC Multi-Mode Token Auth — Secret-less by Default
-current_phase: 130
-status: completed
+current_phase: 131
+current_phase_name: Assertion Builder & Mode Dispatch
+status: executing
 stopped_at: Phase 131 context gathered
-last_updated: "2026-11-30T17:22:50.013Z"
+last_updated: "2026-11-30T17:39:37.505Z"
 last_activity: 2026-11-30
-last_activity_desc: Phase 131 context gathered
-state_head: 1fedea79b6a19dd2db1d3996aa313de4f7de213c
+last_activity_desc: Phase 131 execution started
+state_head: 94c40625b603ce96c07e12fd14404aa950d243cc
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 2
+  total_plans: 5
   completed_plans: 2
-current_phase_name: Config Resolver & Backward-Compat Pin
 ---
 
 # Project State: Projects Studio — v3.16 in planning (phases 130–133 defined)
@@ -32,10 +32,10 @@ See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.16 milestone start)
 
 ## Current Position
 
-Phase: 130 — COMPLETE
-Plan: 2 of 2 complete
-Status: Phase 130 complete
-Last activity: 2026-11-30 — Phase 130 marked complete
+Phase: 131 (Assertion Builder & Mode Dispatch) — EXECUTING
+Plan: 1 of 3
+Status: Executing Phase 131
+Last activity: 2026-11-30 — Phase 131 execution started
 
 ## Performance Metrics
 

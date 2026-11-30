@@ -3782,9 +3782,18 @@ const runScopeWorkspaceId = async runId => {
   try {
     const row = await db.get('select scope from backup_runs where id = ?', [runId]);
     const scope = JSON.parse(row?.scope || 'null');
-    return scope?.kind === 'workspace' ? scope.id : null;
+    /* WR-02 fix (review): fail CLOSED on ambiguity — malformed/unrecognized
+       scope JSON (a kind we don't know) must NOT widen a ws-scoped run to
+       instance-scoped distribution (D-129-4 spirit). Known kinds resolve;
+       unknown kinds and parse failures return the REFUSED sentinel, which
+       the emit sites skip (no frame at all). kind-absent rows (legacy
+       NULL-scope archives) legitimately stay instance-scoped (null). */
+    if (scope?.kind === 'workspace') return scope.id;
+    if (scope?.kind === 'instance') return null; // legitimate instance-scoped run (D-17, id omitted)
+    if (scope?.kind) return { refused: true }; // unknown kind — fail closed, no frame
+    return null; // kind-absent legacy rows stay instance-scoped
   } catch {
-    return null;
+    return { refused: true };
   }
 };
 const writeBackupRunRow = async event => {
@@ -3813,7 +3822,12 @@ const writeBackupRunRow = async event => {
        scope.kind === 'workspace' ? scope.id : null — instance-scoped events
        (all-scope tasks, manual archives) ride the ctx.caps gate at delivery
        only (D-129-6 recorded rule). */
-    MCP.emit(await runScopeWorkspaceId(event.runId), 'backup-state-changed');
+    const _ws = await runScopeWorkspaceId(event.runId);
+    if (_ws && typeof _ws === 'object') {
+      /* WR-02: refused scope — no frame */
+    } else {
+      MCP.emit(_ws, 'backup-state-changed');
+    }
     if (event.taskId) {
       /* Phase 92 (BKNAME-02, D-02): bucket-at-creation — query the task's
          PRIOR succeeded runs in the rotation ordering (`created_at asc, id
@@ -3862,7 +3876,12 @@ const writeBackupRunRow = async event => {
     ]);
     /* [129-02] Ops push (D-129-6): see the complete-branch emit above — the
        SAME workspaceId resolution and hollow payload. */
-    MCP.emit(await runScopeWorkspaceId(event.runId), 'backup-state-changed');
+    const _ws = await runScopeWorkspaceId(event.runId);
+    if (_ws && typeof _ws === 'object') {
+      /* WR-02: refused scope — no frame */
+    } else {
+      MCP.emit(_ws, 'backup-state-changed');
+    }
     if (event.taskId) {
       await handleBackupTaskOutcome(event.taskId, event.runId, 'failed', event.error);
     }
@@ -3875,7 +3894,12 @@ const writeBackupRunRow = async event => {
       event.runId,
     ]);
     /* [129-02] Ops push (D-129-6): see the complete-branch emit above. */
-    MCP.emit(await runScopeWorkspaceId(event.runId), 'backup-state-changed');
+    const _ws = await runScopeWorkspaceId(event.runId);
+    if (_ws && typeof _ws === 'object') {
+      /* WR-02: refused scope — no frame */
+    } else {
+      MCP.emit(_ws, 'backup-state-changed');
+    }
     if (event.taskId) {
       /* 87-03: outcome transition (ok→failed failure email on transition
          only, D-15 — consecutive failures never re-email). */

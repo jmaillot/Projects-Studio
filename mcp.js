@@ -217,8 +217,10 @@ export function createMcp(deps) {
     if (!e.res || !e.queue.length) return;
     const keyRow = await db.get('select revoked_at, expires_at, scope from api_keys where id = ?', [e.ctx.key.id]);
     if (!keyRow || keyRow.revoked_at || keyRow.expires_at <= now()) return; // key no longer live — no further frames
+    /* WR-01 fix (review): validKeyScope already coerces (matching the
+       funnel's :325 posture), so the separate null-guard is dead —
+       collapse to the single coerced read-floor check. */
     const scope = validKeyScope(keyRow.scope) || 'read'; // read-capable: read|write both fine, read is the floor
-    if (!scope) return;
     const frames = e.queue.splice(0);
     /* Ops frames gate on FRESH caps — computed once per delivery run, only
        when an ops frame is actually pending (never cached). */

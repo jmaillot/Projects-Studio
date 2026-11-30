@@ -165,6 +165,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'add_team_member',
     'archive_project',
     'archive_task',
+    'create_label',
     'create_project',
     'create_task',
     'create_tasks',
@@ -200,6 +201,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'search_tasks',
     'set_dependencies',
     'toggle_subtask',
+    'update_label',
     'update_member',
     'update_project',
     'update_task',
@@ -1532,5 +1534,110 @@ test('126-01: run_view redacts invisible projects from filters[].v — member ke
     clearViewRows(mateId);
     clearViewRows(ownerId);
     unseedPrivateProject();
+  }
+});
+
+/* ---- 126-01 Task 3: labels — dual-shape catalog, create_label/update_label admin gate, same-tx re-point ---- */
+
+const clearCustomLabels = () => {
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+    const doc = JSON.parse(row.doc);
+    delete doc.data.labels;
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsId);
+  });
+};
+
+test('126-01: labels dual-shape — constant fallback, lazy materialization, admin gate, same-tx re-point (T-126-03/04)', async () => {
+  /* A FRESH write key: the shared writeKey is minutes deep into its 60 req/min
+     window by the time this late-file suite runs. */
+  const labelKey = (await createKey({ label: 'LabelSuite', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const labelSid = await handshake(labelKey);
+  const call = (name, args, session = labelSid, key = labelKey) => callTool(key, name, args, session);
+  const readKey = (await createKey({ label: 'LabelReader', scope: 'read', workspaceId: wsId, days: 30 })).data.key;
+  const readSid = await handshake(readKey);
+  const mateSid = await handshake(viewMateKey); // member-role key from the 126-01 view fixture
+  try {
+    /* (a) Unmigrated workspace: list_labels reads the constant fallback —
+       20 ids, name === id, no color. */
+    const fallback = await call('list_labels');
+    assert.equal(fallback.isError, false);
+    assert.equal(fallback.data.labels.length, 20);
+    assert.ok(
+      fallback.data.labels.every(l => l.name === l.id),
+      'fallback rows carry name === id',
+    );
+    assert.ok(
+      fallback.data.labels.every(l => l.color === undefined),
+      'fallback rows carry no color',
+    );
+
+    /* Gate matrix: member-role AND read-scope keys refused on both tools. */
+    for (const [key, sid] of [
+      [viewMateKey, mateSid],
+      [readKey, readSid],
+    ]) {
+      const deniedCreate = await callTool(key, 'create_label', { id: 'sneaky' }, sid);
+      assert.equal(deniedCreate.isError, true, 'create_label refuses non-admin / read-scope keys');
+      const deniedUpdate = await callTool(key, 'update_label', { id: 'design', name: 'x' }, sid);
+      assert.equal(deniedUpdate.isError, true, 'update_label refuses non-admin / read-scope keys');
+    }
+
+    /* The frozen constant is NOT mutable: update_label on an unmigrated
+       catalog refuses (materialize first). */
+    const frozen = await call('update_label', { id: 'backend', name: 'Backend Team' });
+    assert.equal(frozen.isError, true);
+    assert.match(String(frozen.data), /materialized catalog/);
+
+    /* (b) First write materializes doc.data.labels (constant copy + delta). */
+    const created = await call('create_label', { id: 'backend2', name: 'Backend II', color: '#112233' });
+    assert.equal(created.isError, false, `create_label must succeed: ${JSON.stringify(created.data)}`);
+    assert.equal(created.data.created, true);
+    assert.deepEqual(created.data.label, { id: 'backend2', name: 'Backend II', color: '#112233' });
+    const docAfter = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(wsId)).doc);
+    assert.equal(docAfter.data.labels.length, 21, 'the materialized table is the constant copy + delta');
+    assert.ok(
+      docAfter.data.labels.some(l => l.id === 'design' && l.name === 'design'),
+      'the constant copy rides materialization',
+    );
+
+    /* Uniqueness: duplicate id and duplicate name both refused. */
+    assert.equal((await call('create_label', { id: 'backend2' })).isError, true);
+    assert.equal((await call('create_label', { id: 'uniquename', name: 'Backend II' })).isError, true);
+
+    /* The extended list_labels reads the table: 21 entries, the custom row
+       carries name + color, constant rows keep name === id. */
+    const listed = await call('list_labels');
+    assert.equal(listed.isError, false);
+    assert.equal(listed.data.labels.length, 21);
+    const custom = listed.data.labels.find(l => l.id === 'backend2');
+    assert.deepEqual({ id: custom.id, name: custom.name, color: custom.color }, { id: 'backend2', name: 'Backend II', color: '#112233' });
+
+    /* (c) Rename re-point: a task seeded with labels ['backend'] re-points in
+       the SAME tx. 'backend' is now a materialized row (constant copy). */
+    const task = await call('create_task', { project: 'TEST', title: 'Labelled task', labels: ['backend'] });
+    assert.equal(task.isError, false);
+    /* Collision guard: newId colliding with an existing catalog id refuses. */
+    const collide = await call('update_label', { id: 'backend', newId: 'backend2' });
+    assert.equal(collide.isError, true);
+    const repoint = await call('update_label', { id: 'backend', newId: 'backend_re' });
+    assert.equal(repoint.isError, false, `re-point must succeed: ${JSON.stringify(repoint.data)}`);
+    assert.equal(repoint.data.updated, true);
+    assert.equal(repoint.data.repointed, 1);
+    const got = await call('get_task', { id: task.data.task.id });
+    assert.deepEqual(got.data.labels, ['backend_re'], 'the task labels[] entry re-pointed in the same tx');
+    const docRepointed = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(wsId)).doc);
+    assert.ok(docRepointed.data.labels.some(l => l.id === 'backend_re' && !docRepointed.data.labels.some(x => x.id === 'backend')));
+
+    /* Color-only update on the custom row; nothing-to-update refusal. */
+    const recolor = await call('update_label', { id: 'backend2', color: '#445566' });
+    assert.equal(recolor.isError, false);
+    assert.equal(recolor.data.label.color, '#445566');
+    assert.equal((await call('update_label', { id: 'backend2' })).isError, true);
+
+    /* Bad color refused on both tools. */
+    assert.equal((await call('create_label', { id: 'badcol', color: 'red' })).isError, true);
+  } finally {
+    clearCustomLabels();
   }
 });

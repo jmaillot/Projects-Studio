@@ -88,6 +88,20 @@ export const MCP_LABELS = [
   'documentation',
   'vendor',
 ];
+/* Dual-shape label catalog reader (D-126-3, D-126-7): a materialized
+   doc.data.labels table wins (constant copy + delta); an unmigrated workspace
+   reads the constant fallback shaped as objects { id, name: id }. Legacy
+   bare-string table entries map to { id: s, name: s } — task labels[] stores
+   plain strings, so reads tolerate both shapes. */
+const labelsCatalog = doc => {
+  const table = Array.isArray(doc?.data?.labels) ? doc.data.labels.filter(Boolean) : [];
+  const rows = table.length ? table : MCP_LABELS.map(id => ({ id, name: id }));
+  return rows.map(r => {
+    const row = typeof r === 'string' ? { id: r, name: r } : { id: r.id, name: r.name || r.id };
+    if (typeof r === 'object' && r?.color !== undefined) row.color = r.color;
+    return row;
+  });
+};
 /* Recurrence values exactly as the client stores them (actions.js RECUR_DAYS). */
 export const MCP_RECUR = ['Daily', 'Weekly', 'Every 2 weeks', 'Monthly'];
 /* Effective workspace prefs defaults (src/core/store.js DEFAULT_PREFS). store.js
@@ -1336,11 +1350,13 @@ export function createMcp(deps) {
       },
     },
     list_labels: {
-      description: 'The workspace label catalog with per-label task counts. Tasks store these ids in their labels[] array.',
+      description:
+        'The workspace label catalog with per-label task counts. Tasks store these ids in their labels[] array. Custom labels created through create_label appear here once materialized; uncatalogued ids land in `other`.',
       schema: {},
       run: async ctx => {
         const doc = await loadDoc(ctx.ws);
-        const counts = Object.fromEntries(MCP_LABELS.map(l => [l, 0]));
+        const catalog = labelsCatalog(doc);
+        const counts = Object.fromEntries(catalog.map(row => [row.id, 0]));
         let other = 0;
         for (const t of tasksOf(doc)) {
           if (t.archived) continue;
@@ -1349,7 +1365,99 @@ export function createMcp(deps) {
             else other++;
           }
         }
-        return { labels: MCP_LABELS.map(l => ({ id: l, tasks: counts[l] })), other };
+        return {
+          labels: catalog.map(row => ({ id: row.id, name: row.name, ...(row.color !== undefined ? { color: row.color } : {}), count: counts[row.id] })),
+          other,
+        };
+      },
+    },
+    create_label: {
+      description:
+        'Create a workspace label (vocabulary, not activity — no activity entry). Admin/owner only. The first label write materializes doc.data.labels as the constant catalog copy plus the new row (lazy — no migration); later writes append. id and name are unique per workspace.',
+      write: true,
+      schema: {
+        id: { t: 's', req: true, max: 40 },
+        name: { t: 's', max: 100 },
+        color: { t: 's', max: 9 },
+      },
+      run: async (ctx, a) => {
+        canWrite(ctx);
+        if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin) throw toolError('Only admins and owners can manage the label catalog');
+        if (a.color !== undefined && !/^#[0-9a-f]{3,8}$/i.test(String(a.color))) throw toolError('Invalid color — use a hex value like #C54B78');
+        await writeDoc(ctx.ws, async d => {
+          const catalog = labelsCatalog(d);
+          if (catalog.some(row => row.id === a.id)) throw toolError(`Label id "${a.id}" already exists`);
+          const name = a.name !== undefined ? a.name : a.id;
+          if (catalog.some(row => row.name === name)) throw toolError(`Label name "${name}" already exists`);
+          if (!Array.isArray(d.data.labels)) {
+            /* Lazy materialization (D-126-3): constant copy + delta, no boot migration. */
+            d.data.labels = MCP_LABELS.map(id => ({ id, name: id }));
+          }
+          const row = { id: a.id, name };
+          if (a.color !== undefined) row.color = a.color;
+          d.data.labels.push(row);
+        });
+        const row = { id: a.id, name: a.name !== undefined ? a.name : a.id };
+        if (a.color !== undefined) row.color = a.color;
+        return { created: true, label: row };
+      },
+    },
+    update_label: {
+      description:
+        'Update a workspace label: rename it, change its color, or re-point its id (newId rewrites every task labels[] entry in the same transaction). Admin/owner only. Labels still served by the frozen constant catalog must be materialized first (create a label, then update it).',
+      write: true,
+      schema: {
+        id: { t: 's', req: true, max: 40 },
+        name: { t: 's', max: 100 },
+        color: { t: 's', max: 9 },
+        newId: { t: 's', max: 40 },
+      },
+      run: async (ctx, a) => {
+        canWrite(ctx);
+        if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin) throw toolError('Only admins and owners can manage the label catalog');
+        if (a.name === undefined && a.color === undefined && a.newId === undefined) {
+          throw toolError('Nothing to update — pass name, color or newId');
+        }
+        if (a.color !== undefined && !/^#[0-9a-f]{3,8}$/i.test(String(a.color))) throw toolError('Invalid color — use a hex value like #C54B78');
+        let outLabel = null;
+        let repointed = 0;
+        await writeDoc(ctx.ws, async d => {
+          const table = Array.isArray(d.data.labels) ? d.data.labels : [];
+          const row = table.find(r => r && typeof r === 'object' && r.id === a.id);
+          if (!row) {
+            /* Absent, bare-string (legacy shape), or constant-fallback ids:
+               the frozen constant is NOT mutable — the catalog must be
+               materialized first. */
+            throw toolError(`Label not found in the materialized catalog: ${a.id} — create_label it first`);
+          }
+          const newId = a.newId !== undefined ? a.newId : a.id;
+          if (newId !== a.id) {
+            const catalog = labelsCatalog(d);
+            if (catalog.some(r2 => r2.id === newId)) throw toolError(`Label id "${newId}" already exists`);
+          }
+          if (a.name !== undefined) row.name = a.name;
+          if (a.color !== undefined) row.color = a.color;
+          if (newId !== a.id) {
+            row.id = newId;
+            /* Rename re-point (T-126-04): every task labels[] entry string-equal
+               to the old id, in the SAME transaction. Tasks only — subtasks
+               carry no labels. */
+            for (const t of Array.isArray(d.data.tasks) ? d.data.tasks : []) {
+              if (!Array.isArray(t?.labels)) continue;
+              let touched = false;
+              t.labels = t.labels.map(l => {
+                if (l === a.id) {
+                  touched = true;
+                  return newId;
+                }
+                return l;
+              });
+              if (touched) repointed++;
+            }
+          }
+          outLabel = { ...row };
+        });
+        return { updated: true, label: outLabel, repointed };
       },
     },
     create_task: {

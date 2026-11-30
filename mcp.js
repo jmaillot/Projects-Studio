@@ -1448,6 +1448,14 @@ export function createMcp(deps) {
             const catalog = labelsCatalog(d);
             if (catalog.some(r2 => r2.id === newId)) throw toolError(`Label id "${newId}" already exists`);
           }
+          /* WR-03 fix: name uniqueness enforced on update too — create_label
+             refuses duplicates, update_label must not become the side door. */
+          if (a.name !== undefined) {
+            const catalog = labelsCatalog(d);
+            if (catalog.some(r2 => r2.id !== a.id && r2.name === a.name)) {
+              throw toolError(`Label name "${a.name}" already exists`);
+            }
+          }
           if (a.name !== undefined) row.name = a.name;
           if (a.color !== undefined) row.color = a.color;
           if (newId !== a.id) {
@@ -1509,7 +1517,7 @@ export function createMcp(deps) {
               let i = 100;
               while (usedKeys.has(`${proj.key}-${i}`)) i++;
               usedKeys.add(`${proj.key}-${i}`);
-              return `${proj.key}-${i++}`;
+              return `${proj.key}-${i}`;
             }
           : undefined;
         const built = instantiateTemplate(tmpl, uid, a.due || isoDay(now()), null);
@@ -1571,8 +1579,13 @@ export function createMcp(deps) {
           used.add(key);
           return key;
         };
-        const built = instantiateTemplate(tmpl, uid, isoDay(now()), name => a.key || deriveKey(name));
-        if (a.name) built.project.name = a.name.trim();
+        /* create_project's exact derivation: letters from the FINAL name
+           (the explicit name arg wins over the template body name — WR-02
+           fix: keyFn receives the override so derivation uses it), candidates
+           4/3/5 chars, PRJ/PRJn fallback, uniqueness against the used set. */
+        const finalName = a.name ? a.name.trim() : String(tmpl.body?.name || '');
+        const built = instantiateTemplate(tmpl, uid, isoDay(now()), () => a.key || deriveKey(finalName));
+        if (a.name) built.project.name = finalName;
         await writeDoc(ctx.ws, async d => {
           landInstantiation(d.data, 'project', built, { now: now(), me: ctx.membership.member_id, actId: () => uid('a') });
         });
@@ -2007,7 +2020,7 @@ export function createMcp(deps) {
           view: { key, name, blob, schemaVersion: row?.schema_version ?? null },
           describe: {
             blobKeys: [...VIEW_BLOB_KEYS],
-            filterFields: ['status', 'assignee', 'priority', 'due', 'project', 'labels', 'created', 'updated', 'title'],
+            filterFields: ['status', 'assignee', 'priority', 'due', 'project', 'labels', 'created', 'updated'],
             filterOps: ['is', 'not'],
             note: 'the blob is returned verbatim from the saved view (whitelisted keys only) — nothing is executed server-side',
           },

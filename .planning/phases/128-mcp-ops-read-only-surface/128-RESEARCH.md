@@ -181,7 +181,7 @@ Rules (each verified against source semantics):
 
 **Fixture matrix (ROADMAP SC-2/SC-4):** {admin(is_instance_admin=1), member(instance_roles: backup_operator), non-admin(plain user)} × {SUPER_ACCESS 'true', 'false'} on the 5 tools + REST parity spot-checks. Plus: boot-flag kill-switch (server with SUPER_ACCESS='false': governance refused even for admin; backup tools still work — proving the kill-switch gates governance only), boot-refuse fixture (invalid SUPER_ACCESS token, e.g. `'yes'` → server exits before ready; assert `startServer` throws "server did not start"), backup mirror matrix (admin × caps {BACKUP_MANAGE, RESTORE_USE, none} on status vs history vs checksum — status=BACKUP_MANAGE only, history/checksum=both roles), revocation latency fixture (grant → call OK → revoke → next call refused, same session).
 
-**tools/list same-commit discipline:** the assertion at **test/mcp.test.mjs:156-205** is a full `assert.deepEqual(names, [...])` over the ENTIRE sorted tool list (per-file, exhaustive — verified) — **it must gain the 5 new names in the same commit**, or the baseline suite goes red. Count: 37 existing + 5 = 42.
+**tools/list same-commit discipline:** the assertion at **test/mcp.test.mjs:156-205** is a full `assert.deepEqual(names, [...])` over the ENTIRE sorted tool list (per-file, exhaustive — verified) — **it must gain the 5 new names in the same commit**, or the baseline suite goes red. Count: 56 existing + 5 = 61 (corrected post-127: the 37 figure predates phases 126/127 landing ~19 tools).
 
 ---
 

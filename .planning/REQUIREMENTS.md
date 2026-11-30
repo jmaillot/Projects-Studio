@@ -51,9 +51,9 @@ The label catalog is a frozen `MCP_LABELS` constant — agents cannot create or 
 
 `search_tasks` is accent-folded substring search over titles/descriptions — agents cannot cross-filter (label × status × assignee × date).
 
-- [ ] **SRCH-01**: a rich search tool (`search_tasks_advanced` or equivalent) combines FTS5 match (existing `task_fts`, title+body) with in-JS doc filters — no `task_fts` column extension (dual-engine rebuild rule)
-- [ ] **SRCH-02**: the `readableProjectIds` re-check runs on every result row — FTS has no ACLs; private-project hits must never surface, including through shared team/project membership changes mid-session
-- [ ] **SRCH-03**: filters compose (status, assignee, label(s), date range, project scope); empty results are honest (no fallback to unfiltered)
+- [x] **SRCH-01**: a rich search tool (`search_tasks_advanced` or equivalent) combines FTS5 match (existing `task_fts`, title+body) with in-JS doc filters — no `task_fts` column extension (dual-engine rebuild rule)
+- [x] **SRCH-02**: the `readableProjectIds` re-check runs on every result row — FTS has no ACLs; private-project hits must never surface, including through shared team/project membership changes mid-session
+- [x] **SRCH-03**: filters compose (status, assignee, label(s), date range, project scope); empty results are honest (no fallback to unfiltered)
 
 ### Ops read-only (OPS)
 

@@ -6,16 +6,16 @@ current_phase: 127
 current_phase_name: MCP Rich Search
 current_plan: Not started
 status: planning
-stopped_at: "Phase 126 complete (2/2 plans, review 0 blockers after fixes, verifier 15/15) — next: phase 127 mcp-rich-search"
-last_updated: "2026-11-30T09:06:29.372Z"
+stopped_at: Completed 127-01-PLAN.md
+last_updated: "2026-11-30T09:50:41.465Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 126 complete, transitioned to Phase 127
-state_head: 7af86ca901b7557fc2a1c68477137b89a143d0ba
+state_head: 901c96f54545a95b300b369bfb4e0d9bdb54c6a8
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 2
-  completed_plans: 2
+  total_plans: 3
+  completed_plans: 3
   percent: 25
 ---
 
@@ -52,6 +52,7 @@ Progress: [███░░░░░░░] 25%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 126 P02 | ~18 min | 3 tasks | 2 files |
+| Phase 127 P01 | 2h | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -110,9 +111,9 @@ Progress: [███░░░░░░░] 25%
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T09:06:29.335Z
-**Stopped at:** Phase 126 complete (2/2 plans, review 0 blockers after fixes, verifier 15/15) — next: phase 127 mcp-rich-search
-**Resume file:** .planning/phases/126-mcp-doc-surface-tools/126-02-SUMMARY.md
+**Last session:** 2026-11-30T09:50:41.431Z
+**Stopped at:** Completed 127-01-PLAN.md
+**Resume file:** None
 
 - **Last action:** roadmap for phases 126–129 written; PROJECT.md Next Milestone Goals updated;
   MILESTONES.md v3.15 start recorded; STATE.md reset.
@@ -123,3 +124,4 @@ Progress: [███░░░░░░░] 25%
 ## Decisions
 
 - [Phase 126]: D-126-8/9/10 landed: notif type enum ['note'], minimal project-template schema, due-only task-template anchoring (no position arg)
+- [Phase 127]: search_tasks_advanced: intersection pipeline FTS(1000)→visibleTasks→filters→limit LAST; project filter resolves exact key (production contract), not prefix

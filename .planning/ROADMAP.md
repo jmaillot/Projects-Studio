@@ -94,10 +94,10 @@ Plans:
   2. The `readableProjectIds` re-check runs on every result row: a task inside a private project the key owner cannot read never surfaces, even when the FTS index matches it — including after a mid-session membership/visibility change (regression fixture: revoke-then-search returns nothing)
   3. Filters compose (status, assignee, label(s), date range, project scope) and stack with the FTS match rather than replacing it; an empty intersection returns an honest empty result set — a filter-clobber test proves no fallback to unfiltered results ever fires
 
-**Plans:** 1 plan
+**Plans:** 1/1 plans executed
 
 Plans:
-- [ ] 127-01-PLAN.md — search_tasks_advanced: dual-engine FTS + composed cross-filters with visibility parity and honest empty results
+- [x] 127-01-PLAN.md — search_tasks_advanced: dual-engine FTS + composed cross-filters with visibility parity and honest empty results
 
 ---
 
@@ -152,6 +152,6 @@ Phases execute in numeric order: 126 → 127 → 128 → 129 (127 is content-ind
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 126. MCP Doc-Surface Tools | 2/2 | Complete    | 2026-11-30 |
-| 127. MCP Rich Search | 0/? | Not started | - |
+| 127. MCP Rich Search | 1/1 | In Progress|  |
 | 128. MCP Ops Read-Only Surface | 0/? | Not started | - |
 | 129. MCP Outbound Push | 0/? | Not started | - |

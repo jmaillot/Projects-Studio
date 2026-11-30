@@ -7,7 +7,7 @@
 
 ## Phases
 
-- [ ] **Phase 130: Config Resolver & Backward-Compat Pin** — Derived mode contract (pkce/secret/cert), fail-closed ambiguity matrix, `*_FILE` variants, byte-pin secret preservation, named-mode boot log
+- [x] **Phase 130: Config Resolver & Backward-Compat Pin** — Derived mode contract (pkce/secret/cert), fail-closed ambiguity matrix, `*_FILE` variants, byte-pin secret preservation, named-mode boot log
 - [ ] **Phase 131: Assertion Builder & Mode Dispatch** — PS256 private_key_jwt builder proven by golden vectors, then wired into the token-body switch for cert mode
 - [ ] **Phase 132: Flow State Integrity & Mock-IdP E2E** — PKCE-always across all three modes, consume-once invariant, full mode-matrix e2e
 - [ ] **Phase 133: Docs, Settings Surface & Security Review** — Three Entra setup checklists, AADSTS symptom table, rotation runbook, seed TODO discharge, log-sink review gates
@@ -27,8 +27,8 @@
 **Plans**: 2 plans
 
 Plans:
-- [ ] 130-01-PLAN.md — Byte-pin golden proof: mock-IdP raw-body capture + committed token-POST golden literal, green before any refactor (OIDC-02, OIDC-06)
-- [ ] 130-02-PLAN.md — Derived-mode resolver in oidc.js: pkce/secret/cert derivation, fail-closed ambiguity refusal, `*_FILE` variants, `oidc: mode=` boot log, gating matrix update (OIDC-01, OIDC-04, OIDC-05, OIDC-06, OIDC-07)
+- [x] 130-01-PLAN.md — Byte-pin golden proof: mock-IdP raw-body capture + committed token-POST golden literal, green before any refactor (OIDC-02, OIDC-06)
+- [x] 130-02-PLAN.md — Derived-mode resolver in oidc.js: pkce/secret/cert derivation, fail-closed ambiguity refusal, `*_FILE` variants, `oidc: mode=` boot log, gating matrix update (OIDC-01, OIDC-04, OIDC-05, OIDC-06, OIDC-07)
 
 ### Phase 131: Assertion Builder & Mode Dispatch
 **Goal**: Certificate-mode self-hosters authenticate with per-exchange signed JWT client assertions built on node:crypto, proven standalone before touching the token path

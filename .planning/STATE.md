@@ -4,15 +4,15 @@ milestone: v3.16
 milestone_name: OIDC Multi-Mode Token Auth — Secret-less by Default
 current_phase: 130
 current_phase_name: Config Resolver & Backward-Compat Pin
-status: executing
-stopped_at: Phase 130 context gathered
-last_updated: "2026-11-30T15:59:34.095Z"
+status: phase_complete
+stopped_at: Phase 130 complete — verified 5/5, ready for Phase 131
+last_updated: "2026-11-30T16:30:00.000Z"
 last_activity: 2026-11-30
-last_activity_desc: Phase 130 execution started
+last_activity_desc: Phase 130 executed, reviewed (1 critical fixed), verified 5/5
 state_head: d5a7692aa1900096ee3978a3350eb9df1b78743b
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 2
   completed_plans: 0
 ---
@@ -33,9 +33,9 @@ See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.16 milestone start)
 ## Current Position
 
 Phase: 130 (Config Resolver & Backward-Compat Pin) — EXECUTING
-Plan: 1 of 2
-Status: Executing Phase 130
-Last activity: 2026-11-30 — Phase 130 execution started
+Plan: 2 of 2 complete
+Status: Phase 130 complete — verified 5/5
+Last activity: 2026-11-30 — Phase 130 executed (byte-pin + resolver + review fixes), verified
 
 ## Performance Metrics
 
@@ -74,7 +74,7 @@ Last activity: 2026-11-30 — Phase 130 execution started
 ## Session Continuity
 
 **Last session:** 2026-11-30T15:28:05.915Z
-**Stopped at:** Phase 130 context gathered
+**Stopped at:** Phase 130 complete — verified 5/5, ready for Phase 131
 **Resume file:** .planning/phases/130-config-resolver-backward-compat-pin/130-CONTEXT.md
 
 - **Last action:** ROADMAP.md + STATE.md written; REQUIREMENTS.md traceability filled.

@@ -2668,6 +2668,9 @@ export function createMcp(deps) {
           checksumOk: !!res.ok,
           checksumCheckedAt: res.checkedAt,
           ok: !!res.ok,
+          /* WR-01 fix: a missing-local run is UNVERIFIABLE, not mismatched —
+             the flag lets an agent distinguish the two ok:false cases. */
+          ...(res.unverifiable ? { unverifiable: true } : {}),
         };
       },
     },

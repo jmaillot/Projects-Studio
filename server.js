@@ -14300,12 +14300,19 @@ const MCP = createMcp({
   /* Phase 128 (OPS-03): MCP's checksum verify is LOCAL-ONLY — the same
      sha256AndSize pass REST's verify route runs on the local file, persisting
      checksum_ok/checksum_checked_at identically (server timestamp). The
-     S3/FTP/SMB ladder is REST-only and structurally unreachable from MCP. */
+     S3/FTP/SMB ladder is REST-only and structurally unreachable from MCP.
+     WR-01 fix (review): a run with NO local archive persists the unverifiable
+     outcome too (ok=0, checkedAt stamped) — REST persists BOTH outcomes
+     (server.js:12319-12321) and an ok:false with a null timestamp reads as a
+     digest mismatch, which is a false signal; missing-local is not a mismatch. */
   verifyChecksum: async runId => {
     const row = await db.get('select id, sha256, filename from backup_runs where id = ?', [runId]);
-    if (!row || !row.filename || !fs.existsSync(path.join(backupsRoot(), row.filename))) return { ok: false, checkedAt: null };
-    const ok = (await sha256AndSize(path.join(backupsRoot(), row.filename))).sha256 === row.sha256;
     const checkedAt = new Date().toISOString();
+    if (!row || !row.filename || !fs.existsSync(path.join(backupsRoot(), row.filename))) {
+      await db.run('update backup_runs set checksum_ok = ?, checksum_checked_at = ? where id = ?', [0, checkedAt, runId]);
+      return { ok: false, checkedAt, unverifiable: true };
+    }
+    const ok = (await sha256AndSize(path.join(backupsRoot(), row.filename))).sha256 === row.sha256;
     await db.run('update backup_runs set checksum_ok = ?, checksum_checked_at = ? where id = ?', [ok ? 1 : 0, checkedAt, runId]);
     return { ok, checkedAt };
   },

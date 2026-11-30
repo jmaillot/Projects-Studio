@@ -344,6 +344,20 @@ test('128-01 T2: checksum refusals — caps-less audit row with no persisted res
   const badId = await callTool(opsKey, 'verify_backup_checksum', { runId: '../x' }, sid);
   assert.equal(badId.isError, true, 'path traversal runId refused by the schema regex');
 
+  /* WR-01 regression (review fix): a run whose local archive is MISSING is
+     UNVERIFIABLE, not mismatched — ok:false with unverifiable:true, and the
+     unverifiable outcome is PERSISTED (REST persists both outcomes too). */
+  seedRun({ id: 'run_nofile', scope: '{"kind":"instance"}', filename: 'gone-from-disk.tar.zst', sha256: 'c'.repeat(64) });
+  const missing = await callTool(opsKey, 'verify_backup_checksum', { runId: 'run_nofile' });
+  assert.equal(missing.isError, false, JSON.stringify(missing.data));
+  assert.equal(missing.data.ok, false);
+  assert.equal(missing.data.unverifiable, true, 'missing-local is flagged unverifiable, not a digest mismatch');
+  assert.ok(missing.data.checksumCheckedAt, 'missing-local still stamps the server timestamp');
+  const st3 = withDb(server.dbPath, db => db.prepare('select checksum_ok, checksum_checked_at from backup_runs where id = ?').get('run_nofile'));
+  assert.equal(st3.checksum_ok, 0, 'unverifiable outcome persisted like REST');
+  assert.ok(st3.checksum_checked_at, 'timestamp persisted on the unverifiable branch too');
+  assertFrozenPayload(missing.data);
+
   /* SC-5 target threading: the queried runId rides the audit target on both paths. */
   const rows = withDb(server.dbPath, db =>
     db.prepare("select target_name, action, actor_id from audit_log where action like 'mcp.verify_backup_checksum%' order by rowid").all(),

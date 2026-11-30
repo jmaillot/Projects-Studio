@@ -71,8 +71,8 @@ The server speaks streamable-HTTP request/response only — no `resources` capab
 
 - [x] **PUSH-01**: agents can subscribe to workspace change events (MCP resources or server notifications over the same session) — per-session SSE writer replaces the GET 405; capabilities advertise the new surface
 - [x] **PUSH-02**: the session↔key binding is preserved on the SSE channel (a session is never readable by a different key) and the per-key rate limit applies to subscriptions, not only POSTs
-- [ ] **PUSH-03**: change events emit from the existing write paths (`writeDoc`/`updateDoc`/ops mutations) without changing their transactional discipline — an emitter hook, not a refactor; SSE lifecycle (idle reaper, write-lock vs pipelined POST) is designed at phase discuss (research gap)
-- [ ] **PUSH-04**: no event carries data the subscriber's key could not have fetched — event payloads pass the same visibility rules as the tools (private projects, ops caps)
+- [x] **PUSH-03**: change events emit from the existing write paths (`writeDoc`/`updateDoc`/ops mutations) without changing their transactional discipline — an emitter hook, not a refactor; SSE lifecycle (idle reaper, write-lock vs pipelined POST) is designed at phase discuss (research gap)
+- [x] **PUSH-04**: no event carries data the subscriber's key could not have fetched — event payloads pass the same visibility rules as the tools (private projects, ops caps)
 
 ### Standing constraints (milestone-invariant)
 

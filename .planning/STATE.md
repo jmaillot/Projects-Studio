@@ -5,17 +5,17 @@ milestone_name: MCP v2 — the Complete Agent Surface
 current_phase: 129
 current_phase_name: MCP Outbound Push
 current_plan: Not started
-status: planning
-stopped_at: Completed 129-01-PLAN.md
-last_updated: "2026-11-30T13:11:10.064Z"
+status: verifying
+stopped_at: Completed 129-02-PLAN.md
+last_updated: "2026-11-30T13:47:19.875Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 128 complete, transitioned to Phase 129
-state_head: d86fd37a0137136cdf48085a39a666f699cabb9a
+state_head: 2ee0e909f42f58762c728fee735ff9d83bd05342
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 7
-  completed_plans: 6
+  completed_plans: 7
   percent: 75
 ---
 
@@ -37,7 +37,7 @@ See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.15 milestone start)
 Phase: 129 — MCP Outbound Push
 Current Plan: 2
 Total Plans in Phase: 2
-Status: Executing phase 129 (plan 01 summarized)
+Status: Phase complete — ready for verification
 Last activity: 2026-11-30 — Phase 128 complete, transitioned to Phase 129
 
 Progress: [████████░░] 75%
@@ -57,6 +57,7 @@ Progress: [████████░░] 75%
 | Phase 128 P02 | 35m | 2 tasks | 3 files |
 | Phase 129 P01 | 25m | 2 tasks | 2 files |
 | Phase 129 P01 | 25m | 2 tasks | 2 files |
+| Phase 129 P02 | ~70 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -115,8 +116,8 @@ Progress: [████████░░] 75%
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T13:11:10.014Z
-**Stopped at:** Completed 129-01-PLAN.md
+**Last session:** 2026-11-30T13:47:19.275Z
+**Stopped at:** Completed 129-02-PLAN.md
 **Resume file:** None
 
 - **Last action:** roadmap for phases 126–129 written; PROJECT.md Next Milestone Goals updated;
@@ -135,3 +136,5 @@ Progress: [████████░░] 75%
 - [Phase 128]: list_governance_findings is a derived projection of the group-mappings rows (one query, JS projection, evidence-only) — no second data source, no dump (D-128-2)
 - [Phase 129]: 129-01: GET SSE branch rides the auth+rate-limit funnel structurally (after tooMany/cross-key/scope); capabilities field is 'subscribe' (spec-verified); emit = closure hooks post-commit outside tx; createMcp return stays {handle}
 - [Phase 129]: 129-01: GET SSE branch rides the auth+rate-limit funnel structurally; capabilities field is 'subscribe' (spec-verified); emit = closure hooks post-commit outside tx; createMcp return stays {handle}
+- [Phase 129]: Ops emit workspace resolved from the run row's stored scope JSON (terminal seam events carry no scope); null → instance-scoped per D-129-6
+- [Phase 129]: Sweep knobs ride the createMcp deps seam via MCP_SWEEP_TICK_MS/MCP_SWEEP_TTL_MS env (tests only); production defaults 60s/30-min in mcp.js

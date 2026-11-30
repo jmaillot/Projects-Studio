@@ -1141,9 +1141,11 @@ test('a flow entry older than the TTL is rejected at the callback even though st
 
     /* 4. row cleanup: reset the skew so later rows on this server are
        unaffected (per D-132-10 hygiene). */
+    /* 4. row cleanup: reset the skew once so later rows on this server are
+       unaffected (per D-132-10 hygiene), then verify the reset echo. */
     const reset = await clock(0);
     assert.equal(reset.status, 200);
-    assert.deepEqual((await (await clock(0)).json()), { skewMs: 0 });
+    assert.deepEqual(await reset.json(), { skewMs: 0 });
   } finally {
     await srv.stop();
   }
@@ -1375,10 +1377,14 @@ test('Phase 132 restart row: a TRUE process restart mid-login lands the stale fl
   const os = await import('node:os');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-oidc-restart-'));
   const boot = () => startServer({ dataDir: dir, env: { ...FSV_ENV, OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer } });
-  let srv2 = null;
+  /* CR-fix (132 review M-02): track every server this row boots so the
+     finally stops them ALL — a mid-row assertion failure must not leak a
+     live server holding the dataDir that rmSync then deletes. */
+  const servers = [];
   try {
     const bodiesBefore = resetIdpCaptures();
     const srv1 = await boot();
+    servers.push(srv1);
     const start = await nav(srv1.base, '/api/auth/oidc/start');
     if (start.status !== 302) console.log('SERVER OUT (start failed):', srv1.output());
     assert.equal(start.status, 302);
@@ -1389,7 +1395,8 @@ test('Phase 132 restart row: a TRUE process restart mid-login lands the stale fl
     await srv1.stop();
 
     /* Reboot on the SAME dataDir — fresh ephemeral port, empty flow map. */
-    srv2 = await boot();
+    const srv2 = await boot();
+    servers.push(srv2);
     const callbackPath = `/api/auth/oidc/callback?code=restart-132-code&state=${encodeURIComponent(state)}`;
     const cb = await nav(srv2.base, callbackPath, flowCookie);
     assert.equal(cb.status, 302);
@@ -1410,7 +1417,7 @@ test('Phase 132 restart row: a TRUE process restart mid-login lands the stale fl
     assert.equal(nextStart.status, 302, 'a fresh login can begin on the rebooted process');
     assert.ok(nextStart.location.startsWith(`${idp.base}/oauth2/v2.0/authorize`), 'the fresh flow points at the surviving mock IdP');
   } finally {
-    await srv2?.stop();
+    for (const s of servers) await s.stop?.();
     fs.rmSync(dir, { recursive: true, force: true });
     idp.tokenConfig = { code: 'auth-code-1', claims: {} };
     idp.seenCodes.clear();

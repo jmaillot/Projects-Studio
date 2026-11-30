@@ -7528,12 +7528,28 @@ async function handleApi(req, res, url) {
      only shifts the TTL comparison's clock — no map access, no state
      inspection, and the offset resets to 0 in the harness row cleanup. */
   if (pathname === '/api/internal/oidc-clock' && method === 'POST') {
-    if (!process.env.OIDC_TEST_CLOCK_TOKEN || req.headers['x-oidc-clock-token'] !== process.env.OIDC_TEST_CLOCK_TOKEN) {
+    /* CR-fix (132 review M-01): timing-safe token compare — sha256-then-
+       timingSafeEqual, same discipline as the state-hash compare. Plain
+       string inequality would leak token prefix information via
+       response-time deltas when the env IS set. */
+    const clockToken = process.env.OIDC_TEST_CLOCK_TOKEN;
+    let clockOk = false;
+    if (clockToken) {
+      const a = crypto.createHash('sha256').update(String(req.headers['x-oidc-clock-token'] ?? '')).digest();
+      const b = crypto.createHash('sha256').update(String(clockToken)).digest();
+      clockOk = crypto.timingSafeEqual(a, b);
+    }
+    if (!clockOk) {
       return fail(res, 404, 'notFound', 'Not found');
     }
     const body = await readJson(req).catch(() => ({}));
     const skewMs = Number(body?.skewMs);
-    if (!Number.isFinite(skewMs)) return fail(res, 400, 'badRequest', 'Bad request');
+    /* CR-fix (132 review L-01): clamp the skew to ±24h — Number.isFinite
+       alone would admit ±1e15 and permanently push every flow entry out
+       of the TTL window. Gated by the token, but bounded blast radius. */
+    if (!Number.isFinite(skewMs) || Math.abs(skewMs) > 24 * 60 * 60 * 1000) {
+      return fail(res, 400, 'badRequest', 'Bad request');
+    }
     oidcClockSkew = skewMs;
     return json(res, 200, { skewMs: oidcClockSkew });
   }

@@ -1360,3 +1360,59 @@ test('Phase 132 IdP row: with rejectCodeReuse active, a second token POST with t
     idp.seenCodes.clear();
   }
 });
+
+/* ---------------- Phase 132 (OIDC-11): true process-restart row ---------------- */
+
+/* True process-restart mid-login (T-132-08 / D-132-5): NO simulated map-clear.
+   server #1 boots on a shared dataDir, /start captures the flow cookie +
+   state, the PROCESS DIES (srv.stop()), and server #2 reboots on the same
+   dataDir at a fresh port. The old flow cookie hits server #2's callback with
+   the old code/state — the state-hash compare fires BEFORE exchangeCode
+   (Pitfall 5), so the dead port/redirect never matters — and lands on the ONE
+   generic sso=error with no crash, no session, no orphan token POST. The mock
+   IdP lives in the test process and survives untouched. */
+test('Phase 132 restart row: a TRUE process restart mid-login lands the stale flow on a clean sso=error with no orphan token POST (D-132-5)', async () => {
+  const os = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-oidc-restart-'));
+  const boot = () => startServer({ dataDir: dir, env: { ...FSV_ENV, OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer } });
+  let srv2 = null;
+  try {
+    const bodiesBefore = resetIdpCaptures();
+    const srv1 = await boot();
+    const start = await nav(srv1.base, '/api/auth/oidc/start');
+    if (start.status !== 302) console.log('SERVER OUT (start failed):', srv1.output());
+    assert.equal(start.status, 302);
+    const state = queryOf(start.location).get('state');
+    const flowCookie = flowCookieOf(start.cookies);
+    assert.ok(flowCookie, 'process #1 set the transient flow cookie');
+    /* TRUE process death — the in-memory OIDC_FLOWS dies with the process. */
+    await srv1.stop();
+
+    /* Reboot on the SAME dataDir — fresh ephemeral port, empty flow map. */
+    srv2 = await boot();
+    const callbackPath = `/api/auth/oidc/callback?code=restart-132-code&state=${encodeURIComponent(state)}`;
+    const cb = await nav(srv2.base, callbackPath, flowCookie);
+    assert.equal(cb.status, 302);
+    assert.equal(cb.location, '/login?sso=error', 'the stale flow from process #1 fails CLEAN on process #2 — no crash, no oracle');
+    assert.equal(sessionCookieOf(cb.cookies), null, 'no session minted from the dead flow');
+    assert.ok(
+      cb.cookies.some(c => c.startsWith('projects_oidc_flow=') && c.includes('Max-Age=0')),
+      'the stale flow cookie is cleared on the error exit (D-132-8)',
+    );
+    assert.equal(idp.tokenBodies.length, bodiesBefore, 'no orphan token POST from the dead flow');
+    assert.equal(sessionsTotal(srv2), 0, 'no session rows on the rebooted database from the dead flow');
+
+    /* Server #2 is healthy for a follow-up request — a subsequent start
+       against the rebooted process begins a NEW flow normally. */
+    const config = await fetch(`${srv2.base}/api/config`).then(r => r.json());
+    assert.equal(config.oidcEnabled, true, 'server #2 is healthy and OIDC-enabled after the restart');
+    const nextStart = await nav(srv2.base, '/api/auth/oidc/start');
+    assert.equal(nextStart.status, 302, 'a fresh login can begin on the rebooted process');
+    assert.ok(nextStart.location.startsWith(`${idp.base}/oauth2/v2.0/authorize`), 'the fresh flow points at the surviving mock IdP');
+  } finally {
+    await srv2?.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+    idp.tokenConfig = { code: 'auth-code-1', claims: {} };
+    idp.seenCodes.clear();
+  }
+});

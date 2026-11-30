@@ -1,21 +1,20 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.14
-milestone_name: Backlog Debt Clearance
+milestone: none
+milestone_name: (archived v3.14 — Backlog Debt Clearance shipped 2026-11-30; next milestone not yet defined)
 current_phase: 125
-current_phase_name: Park Closure on the Settled Tree
-current_plan: 3
-status: executing
-stopped_at: Completed 125-01-PLAN.md
-last_updated: "2026-11-30T00:10:33.684Z"
-last_activity: 2026-11-29
-last_activity_desc: Phase 124 complete, transitioned to Phase 125
-state_head: bd542015190aaf8343629f38f8c3587568aab512
+current_plan: Not started
+status: completed
+stopped_at: v3.14 milestone archived (audit passed, 27/27 requirements; run /gsd-new-milestone to start the next)
+last_updated: "2026-11-30T06:09:29.532Z"
+last_activity: 2026-11-30
+last_activity_desc: Phase 125 complete
+state_head: 97bd6bd2eaddf5789c78646223454b91cff38d3d
 progress:
   total_phases: 5
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 15
-  completed_plans: 14
+  completed_plans: 15
 ---
 
 # Project State: Projects Studio — v3.14
@@ -25,20 +24,20 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-11-29)
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace.
-- **Current focus:** Milestone v3.14 Backlog Debt Clearance — Phase 124 complete (repo-wide prettier gate green, FMT-09 proven), Phase 125 (Park Closure on the Settled Tree) next — the final phase of the milestone.
+- **Current focus:** between milestones — v3.14 archived 2026-11-30 (milestone audit passed). Next: `/gsd-new-milestone`.
 - **Roadmap:** `.planning/ROADMAP.md` — 5 phases (121–125), 33/33 requirements mapped.
 - **Requirements:** `.planning/REQUIREMENTS.md` — REL-01..04, ARC-01..05, CAR-01..04,
   SCN-01..03, FMT-01..09, PARK-01..05 (30 total).
 
 ## Current Position
 
-Phase: 125 — Park Closure on the Settled Tree
-Current Plan: 2
+Phase: 125
+Current Plan: Not started
 Total Plans in Phase: 5
-Status: Ready to execute
-Last activity: 2026-11-29 — Phase 124 complete, transitioned to Phase 125
+Status: All phases complete
+Last activity: 2026-11-30 — Phase 125 complete
 
-Progress: [████████░░] 80%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -113,9 +112,9 @@ Progress: [████████░░] 80%
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T00:03:15.775Z
-**Stopped at:** Completed 125-01-PLAN.md
-**Resume file:** None
+**Last session:** 2026-11-30T06:09:29.461Z
+**Stopped at:** Phase 125 complete (2/2 plans, verifier 6/6, milestone v3.14 all phases done)
+**Resume file:** .planning/phases/125-park-closure-on-the-settled-tree/125-02-SUMMARY.md
 
 - **Last action:** 122-03 executed — WSG-11 test() wrap (954e98c6), criterion-7 proof (d16a53d0), baseline 159 executed / 154 passed / 5 failures recorded verbatim in 122-E2E-BASELINE.md (9ee9b116).
 - **Next:** `/gsd-verify-work 122`, then Phase 123 compares its e2e zone commit against 122-E2E-BASELINE.md — expected set deviated from the plan estimate: flows 2FA-fr passed this run; recorded actuals are the contract (5 failures).

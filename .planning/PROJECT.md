@@ -1,10 +1,14 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-29 after Phase 124 (Reformat Zone complete — test/ 168 files reformatted, `prettier --check .` green repo-wide, FMT-09 milestone audit proven)*
+*Last updated: 2026-11-30 at v3.14 milestone close (all 5 phases shipped, audit passed)*
 
 ## Current State
 
-**v3.13 shipped 2026-11-29** (2 phases, 119–120, both verified; audit clear — 7/7 requirements, both phase reports at `passed`, and the three inherited v3.5 audit items closed with real-container evidence rather than paperwork). The sweep throw path now records an honest `failed` row and fires the failure email, closing the F1 park the v3.12 milestone could only document; the team/assignee/governance pickers all share one boxed-selection row primitive, and the three Instance Roles tabs read as one family. Baseline 2829 / 0 documented failures; pins data-a 634 / data-v 95 / data-r 64. Zero new dependencies, zero new routes, zero schema change.
+**v3.14 Backlog Debt Clearance shipped 2026-11-30** (5 phases, 121–125, all verified; milestone audit passed — 27/27 requirements, 0 blockers, all integration chains re-verified live). The release record is true (CHANGELOG `## [3.13.0]`, package/lock at 3.13.0, `release-identity.test.mjs` guarding the chain); `.planning/phases/` holds only live milestone directories (18 archived/deleted with recorded dispositions); the 260-file prettier gap is closed — `npx prettier --check .` exits 0 repo-wide, zones landed bookkeeping→src→e2e→server.js-solo→rest→test-last; the dead e2e gate is alive (159 tests, 0 import aborts, missing-key failure isolation); the three R-16 parks are closed name-keyed as "documented, cause identified, unfixed" — full-suite contention on varying singleton victims (WINDOWS.md :207-209). Baseline 2832/2801/31/0; pins data-a 634 / data-v 95 / data-r 64. Zero new dependencies, zero skip, zero retry, zero product behaviour change.
+
+## Next Milestone Goals
+
+To be defined — start with `/gsd-new-milestone` (fresh requirements; nothing carried except the documented carried debt: the three documented-closure parks and the 6 pre-existing e2e failures).
 
 **v3.8 shipped 2026-11-29** (2 phases, 109–110, all verified; audit passed — 6/6 requirements, E2E verified). All Governance tabs unified on the v3.7 table design language (SA candidates fully converted, Backup/Restore tabs at parity); the webhook-events due.reminder flake is dead (baseline now exactly 2 documented failures: french-typography content, webhook-routes GET list `[v3.10: both since fixed — D-06 time-bomb + typography, baseline 0 documented failures (phases 114); webhook-routes was the D-06 time-bomb, not contention — R-21]`); planning-bookkeeping debt closed (6 bracketed annotations, 3 seeds marked). Post-phase owner change integrated: the settings audit-trail card removed (client surface only; D-12 pins annotated — verbs 86, data-a 635, data-v 94).
 
@@ -15,7 +19,9 @@ local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
 
-## Current Milestone: v3.14 Backlog Debt Clearance
+## Milestone v3.14 Backlog Debt Clearance — SHIPPED (2026-11-30)
+
+<details><summary>Archive of the v3.14 planning section (shipped)</summary>
 
 **Goal:** Close the verified backlog debt — release bookkeeping (v3.13 shipped without a version bump or a CHANGELOG entry), 13 unarchived phase directories, the 260-file prettier gap, and the R-16 parks — with zero product behavior change.
 
@@ -25,6 +31,10 @@ archive presence stat** (stat-only, three-state badge). Test baseline: 2836 test
 - **R-16 parks closed with proof** — `backup-routes.test.mjs:48`, `governance.test.mjs:242` and `locale-registry-fixture` reproduced ×20 in isolation; green closes the park with evidence (Phase 119 discipline), red documents the real cause.
 
 **Explicitly out:** the chip-input picker work (already covered by v3.13's `.pk` rows plus the existing search input + chip + Backspace contract), and any change to product behavior — `src/`, `server.js` and the routes may only be reformatted, never rewritten.
+
+</details>
+
+**Shipped:** all four targets delivered across phases 121–125 — see [milestones/v3.14-ROADMAP.md](milestones/v3.14-ROADMAP.md) for the full record.
 
 ## Milestone v3.13 Sweep Fix & Picker Design — SHIPPED (2026-11-29)
 

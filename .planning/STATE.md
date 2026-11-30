@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v3.16
 milestone_name: OIDC Multi-Mode Token Auth — Secret-less by Default
 current_phase: 130
-current_phase_name: Config Resolver & Backward-Compat Pin
-status: phase_complete
-stopped_at: Phase 130 complete — verified 5/5, ready for Phase 131
-last_updated: "2026-11-30T16:30:00.000Z"
+status: completed
+stopped_at: Phase 131 context gathered
+last_updated: "2026-11-30T17:22:50.013Z"
 last_activity: 2026-11-30
-last_activity_desc: Phase 130 executed, reviewed (1 critical fixed), verified 5/5
-state_head: d5a7692aa1900096ee3978a3350eb9df1b78743b
+last_activity_desc: Phase 130 marked complete
+state_head: 1fedea79b6a19dd2db1d3996aa313de4f7de213c
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 2
-  completed_plans: 0
+  completed_plans: 2
+current_phase_name: Config Resolver & Backward-Compat Pin
 ---
 
 # Project State: Projects Studio — v3.16 in planning (phases 130–133 defined)
@@ -32,10 +32,10 @@ See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.16 milestone start)
 
 ## Current Position
 
-Phase: 130 (Config Resolver & Backward-Compat Pin) — EXECUTING
+Phase: 130 — COMPLETE
 Plan: 2 of 2 complete
-Status: Phase 130 complete — verified 5/5
-Last activity: 2026-11-30 — Phase 130 executed (byte-pin + resolver + review fixes), verified
+Status: Phase 130 complete
+Last activity: 2026-11-30 — Phase 130 marked complete
 
 ## Performance Metrics
 
@@ -73,9 +73,9 @@ Last activity: 2026-11-30 — Phase 130 executed (byte-pin + resolver + review f
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T15:28:05.915Z
-**Stopped at:** Phase 130 complete — verified 5/5, ready for Phase 131
-**Resume file:** .planning/phases/130-config-resolver-backward-compat-pin/130-CONTEXT.md
+**Last session:** 2026-11-30T17:22:49.984Z
+**Stopped at:** Phase 131 context gathered
+**Resume file:** .planning/phases/131-assertion-builder-mode-dispatch/131-CONTEXT.md
 
 - **Last action:** ROADMAP.md + STATE.md written; REQUIREMENTS.md traceability filled.
 - **Next:** `/gsd-plan-phase 130` — the resolver-first phase with the byte-pin pre-condition.

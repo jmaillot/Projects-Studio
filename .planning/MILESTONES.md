@@ -1,5 +1,19 @@
 # Milestones
 
+## v3.15 MCP v2 — the Complete Agent Surface (Started: 2026-11-30)
+
+**Charter:** turn the MCP server from a task surface (45 tools + 3 prompts) into the complete agent surface — workspace configuration reads, expressive search, operational health (read-only), and outbound change push — with the workspace-boundary discipline intact.
+
+**Phases planned:** 4 phases (126–129): 126 doc-surface tools (templates, saved views, label write, notification write, prefs read) · 127 rich search (FTS5 + in-JS cross-filters) · 128 ops read-only behind capability inheritance (backup + governance reads, SUPER_ACCESS parity as a hard anti-bypass requirement) · 129 outbound push (per-session SSE, emitter hook, the only transport-touching phase).
+
+**Requirements:** 25 (TPL-01..03, VW-01..03, LBL-01..03, NTF-01..03, PREF-01 · SRCH-01..03 · OPS-01..05 · PUSH-01..04). Scope owner-confirmed: Tier A items 1–5 + Tier B items 6–9, items 7+8 READ-ONLY; operator writes, restore, OIDC settings, API-key self-management and `psk_ops_` keys excluded.
+
+**Standing constraints:** zero new npm dependencies (SSE writer on Node built-ins) · `.prettierrc.json` byte-identical · pins data-a 634 / data-v 95 / data-r 64 / verbs 86 (sanctioned movers: LBL data-a/data-v, NTF verbs — FMT-08 reconciliation before any pin edit) · ×5 locales same commit · dual-engine SQLite+Postgres · baseline 2832/2801/31/0 at `--test-concurrency=2`, no skip, no retry · key ⊂ user-rights model.
+
+**Research:** `.planning/research/MCP-V2.md` (HIGH confidence) + `.planning/research/SUMMARY-V3.15.md`.
+
+---
+
 ## v3.13 Sweep Fix & Picker Design (Shipped: 2026-11-29)
 
 **Phases completed:** 2 phases (119–120), 2 plans · gate 2829 tests / 0 documented failures · zero new dependencies, zero new server routes, zero schema change

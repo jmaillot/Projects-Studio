@@ -1,0 +1,1 @@
+No external API integration: Phase 130 only refactors the internal env→config resolver (`oidc.js readConfig`) and adds tests — the Entra token POST path already exists and is byte-pinned, not newly integrated; the mock IdP is an in-repo test helper.

@@ -100,6 +100,6 @@ None — no surface beyond the plan's threat model: the only new network-reachab
 ## Self-Check: PASSED
 
 - Files exist: mcp.js, server.js, test/mcp-ops.test.mjs, test/mcp.test.mjs — FOUND
-- Commits exist: 6622f3db, 410a0288, f5ccb14d — FOUND via git log
+- Commits exist: 6622f3db, 410a0288, f5ccb14d, docs commit bbc3003f — FOUND via git log
 - tools/list at 59 names — FOUND (deepEqual green)
 - Full suite 0 fail / 32 skip — FOUND twice

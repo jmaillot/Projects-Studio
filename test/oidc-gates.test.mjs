@@ -112,3 +112,55 @@ test('gate (b): no direct ===/!== on credential contents outside the whitelisted
   assert.match(oidc, /config\.clientSecret != null/, 'oidc.js:460 null-presence check is the canonical whitelisted shape');
   assert.match(oidc, /mode === 'secret'/, 'mode-enum compare is the canonical whitelisted shape');
 });
+/* ---------------------------------------------------------------------
+   DYNAMIC-ROWS (referenced truth — do NOT duplicate here):
+   the behavioral no-oracle guarantees live in test/oidc-sso.test.mjs:
+   - honest-404 rows:                      test/oidc-sso.test.mjs:865-892
+   - SSO-only bare 404 rows:               test/oidc-sso.test.mjs:953-981
+   - internal-route 404 rows:              test/oidc-sso.test.mjs:1111-1117
+   - replay → generic redirect row:        test/oidc-sso.test.mjs:1320
+   Gate (c) below is the STATIC funnel pin that complements those rows.
+   133-03 (wave 2) may extend this file's pins (e.g. DEPLOY.md error-
+   diagnosis section must not teach operators to expect AADSTS codes in
+   the gr8r UI).
+   --------------------------------------------------------------------- */
+
+test('gate (c): /login?sso=error is the sole failure funnel and every callback Location is a whitelisted literal', () => {
+  /* The errorRedirect funnel exists and targets the ONE generic surface. */
+  assert.match(
+    server,
+    /const errorRedirect = \(\) => \{[^]*?Location: '\/login\?sso=error'/,
+    'the errorRedirect funnel (server.js:6901-6905) must target /login?sso=error',
+  );
+  assert.match(server, /ssoRedirect = '\/login\?sso=error'/, 'the invite-gone failure branch funnels to the same generic surface (server.js:7461)');
+
+  /* Scope to the callback handler region by handler boundaries. */
+  const anchor = "if (pathname === '/api/auth/oidc/callback' && method === 'GET') {";
+  const start = server.indexOf(anchor);
+  assert.ok(start !== -1, 'callback handler anchor must exist');
+  const next = server.indexOf("\n  if (pathname === '", start + anchor.length);
+  assert.ok(next !== -1, 'a subsequent handler boundary must exist');
+  const region = server.slice(start, next);
+
+  /* Every Location target in the region must be a whitelisted, server-
+     controlled target — no request-derived redirect (open-redirect ban),
+     no second error surface. */
+  const LOCATION_ALLOW = [
+    /^Location:\s*'\/login\?sso=error'$/, // errorRedirect funnel (sole failure target)
+    /^Location:\s*'\/#tfa'$/, // pending-2FA challenge landing (Pitfall 9)
+    /^Location:\s*ssoRedirect$/, // success funnel variable (init '/' / '/#invitations' / '/login?sso=error')
+  ];
+  const locations = [...region.matchAll(/Location:\s*[^;]+/g)].map(m => m[0].trim().replace(/\s*\}\)$/, ''));
+  assert.ok(locations.length >= 2, 'callback region must contain the funnel plus success redirects (guards against vacuous scoping)');
+  for (const loc of locations) {
+    assert.ok(
+      LOCATION_ALLOW.some(re => re.test(loc)),
+      `unexpected redirect target in the OIDC callback region (D-133-5c no-oracle/no-open-redirect): ${loc}`,
+    );
+  }
+  /* The ssoRedirect variable itself only ever takes whitelisted literal values. */
+  const assignments = [...region.matchAll(/ssoRedirect = ([^;]+);/g)].map(m => m[1].trim());
+  for (const a of assignments) {
+    assert.match(a, /^'(\/|\/#invitations|\/login\?sso=error)'$/, `ssoRedirect may only take whitelisted literals, got: ${a}`);
+  }
+});

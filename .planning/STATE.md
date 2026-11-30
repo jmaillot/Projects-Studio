@@ -6,16 +6,16 @@ current_phase: 129
 current_phase_name: MCP Outbound Push
 current_plan: Not started
 status: planning
-stopped_at: "Phase 128 complete (2/2 plans, WR-01 fixed, verifier 7/7 + 2 human items resolved) — next: phase 129 mcp-outbound-push (last phase of v3.15)"
-last_updated: "2026-11-30T12:16:01.995Z"
+stopped_at: Completed 129-01-PLAN.md
+last_updated: "2026-11-30T13:11:10.064Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 128 complete, transitioned to Phase 129
-state_head: cff381b2d59423dfdee57d8af033851459528f95
+state_head: d86fd37a0137136cdf48085a39a666f699cabb9a
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 5
-  completed_plans: 5
+  total_plans: 7
+  completed_plans: 6
   percent: 75
 ---
 
@@ -35,9 +35,9 @@ See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.15 milestone start)
 ## Current Position
 
 Phase: 129 — MCP Outbound Push
-Current Plan: Not started
-Total Plans in Phase: 0
-Status: Ready to plan
+Current Plan: 2
+Total Plans in Phase: 2
+Status: Executing phase 129 (plan 01 summarized)
 Last activity: 2026-11-30 — Phase 128 complete, transitioned to Phase 129
 
 Progress: [████████░░] 75%
@@ -55,6 +55,8 @@ Progress: [████████░░] 75%
 | Phase 127 P01 | 2h | 3 tasks | 3 files |
 | Phase 128 P01 | 65m | 2 tasks | 4 files |
 | Phase 128 P02 | 35m | 2 tasks | 3 files |
+| Phase 129 P01 | 25m | 2 tasks | 2 files |
+| Phase 129 P01 | 25m | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -113,9 +115,9 @@ Progress: [████████░░] 75%
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T12:16:01.946Z
-**Stopped at:** Phase 128 complete (2/2 plans, WR-01 fixed, verifier 7/7 + 2 human items resolved) — next: phase 129 mcp-outbound-push (last phase of v3.15)
-**Resume file:** .planning/phases/128-mcp-ops-read-only-surface/128-02-SUMMARY.md
+**Last session:** 2026-11-30T13:11:10.014Z
+**Stopped at:** Completed 129-01-PLAN.md
+**Resume file:** None
 
 - **Last action:** roadmap for phases 126–129 written; PROJECT.md Next Milestone Goals updated;
   MILESTONES.md v3.15 start recorded; STATE.md reset.
@@ -131,3 +133,5 @@ Progress: [████████░░] 75%
 - [Phase 128]: Caps recompute per request in handle() — revocation latency one call (T-128-03); verifyChecksum deps primitive is local-only
 - [Phase 128]: Governance gate hardened: MCP list_group_mappings/list_governance_findings require isInstanceAdmin AND SUPER_ACCESS at boot — deliberate documented divergence from REST's admin-alone guard (D-128-1)
 - [Phase 128]: list_governance_findings is a derived projection of the group-mappings rows (one query, JS projection, evidence-only) — no second data source, no dump (D-128-2)
+- [Phase 129]: 129-01: GET SSE branch rides the auth+rate-limit funnel structurally (after tooMany/cross-key/scope); capabilities field is 'subscribe' (spec-verified); emit = closure hooks post-commit outside tx; createMcp return stays {handle}
+- [Phase 129]: 129-01: GET SSE branch rides the auth+rate-limit funnel structurally; capabilities field is 'subscribe' (spec-verified); emit = closure hooks post-commit outside tx; createMcp return stays {handle}

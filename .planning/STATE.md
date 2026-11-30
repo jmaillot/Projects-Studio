@@ -6,16 +6,16 @@ current_phase: 128
 current_phase_name: MCP Ops Read-Only Surface
 current_plan: Not started
 status: planning
-stopped_at: "Phase 127 complete (1/1 plan, review clean, verifier 5/5 + pg leg human-verified 11/11) — next: phase 128 mcp-ops-read-only-surface"
-last_updated: "2026-11-30T10:07:20.459Z"
+stopped_at: Completed 128-01-PLAN.md
+last_updated: "2026-11-30T11:28:59.428Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 127 complete, transitioned to Phase 128
-state_head: b07b4a8739185d41ae46c0f4e0fe6563fbe299d5
+state_head: f5ccb14db6fc1d353ed876a65541e82e518f85ec
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 3
-  completed_plans: 3
+  total_plans: 5
+  completed_plans: 4
   percent: 50
 ---
 
@@ -53,6 +53,7 @@ Progress: [█████░░░░░] 50%
 |------|----------|-------|-------|
 | Phase 126 P02 | ~18 min | 3 tasks | 2 files |
 | Phase 127 P01 | 2h | 3 tasks | 3 files |
+| Phase 128 P01 | 65m | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -111,9 +112,9 @@ Progress: [█████░░░░░] 50%
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T10:07:20.420Z
-**Stopped at:** Phase 127 complete (1/1 plan, review clean, verifier 5/5 + pg leg human-verified 11/11) — next: phase 128 mcp-ops-read-only-surface
-**Resume file:** .planning/phases/127-mcp-rich-search/127-01-SUMMARY.md
+**Last session:** 2026-11-30T11:28:50.335Z
+**Stopped at:** Completed 128-01-PLAN.md
+**Resume file:** None
 
 - **Last action:** roadmap for phases 126–129 written; PROJECT.md Next Milestone Goals updated;
   MILESTONES.md v3.15 start recorded; STATE.md reset.
@@ -125,3 +126,5 @@ Progress: [█████░░░░░] 50%
 
 - [Phase 126]: D-126-8/9/10 landed: notif type enum ['note'], minimal project-template schema, due-only task-template anchoring (no position arg)
 - [Phase 127]: search_tasks_advanced: intersection pipeline FTS(1000)→visibleTasks→filters→limit LAST; project filter resolves exact key (production contract), not prefix
+- [Phase 128]: D-128-5: list_backup_runs replicates REST visible() verbatim via deps-injected membershipOf (fail-closed)
+- [Phase 128]: Caps recompute per request in handle() — revocation latency one call (T-128-03); verifyChecksum deps primitive is local-only

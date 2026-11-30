@@ -129,6 +129,127 @@ test('inline cert + key (fixtures) boots to mode=cert with the same x5tS256 as t
   assert.equal(cfg.x5tS256, expected);
 });
 
+/* ---- Refusal matrix (Phase 131, D-131-1…6/31, OIDC-10): unit rows only —
+   refusals live here, NOT the e2e matrix (D-131-18). Test-only PEM
+   literals below were generated ONCE at development time with openssl
+   (expired cert, encrypted PKCS#8 key, EC key, RSA-1024 key) — no
+   runtime generation (D-131-27 precedent). ---- */
+
+const EC_KEY = `-----BEGIN EC PRIVATE KEY-----
+MHcCAQEEIHxqQLb9sKrYXLrJyqCjzYf9WoLHB5ny1HSm7o8IkUz1oAoGCCqGSM49
+AwEHoUQDQgAEpCxQf3rke2MJBO9d6hKK8I8nfpX26okYL11hRpySBivqT0PSs2Qz
+RDIxiYDtT5miIOPfvLeiy05nDrWIMdKzQg==
+-----END EC PRIVATE KEY-----`;
+
+const RSA_1024_KEY = `-----BEGIN PRIVATE KEY-----
+MIICdQIBADANBgkqhkiG9w0BAQEFAASCAl8wggJbAgEAAoGBAPUsvP6PuKoxMsgD
+DMNPRZwYQFHFdd6T+NuQRFPlWugeCFQx9ApQxwIf7CYFnxORnVR09jAiPdJdK9RM
+CusYAYFrXfLIqxW0zTooxUgn12C9waQ5o8MjEH1wF6cP3IdJ+LhgkM1df1Cxyy16
+hVLm2o8x/sOooCSVs9p+tbfNdEsZAgMBAAECgYBXGhzOx1qQxEfJPSQkox4U1ZzM
+MD2u5J0NzBQqRhpkyn6lAtYzb/0zqQmpfGfGeP4PCjqIYTHbcZRnqNhcKzwk/2pv
+JuV0ff7ipqB7wH6FmvA8izAdPAEnzYfDBTf1yPnCUf3PUWvYaqpwaIRuC4aZgE3e
+lnpfGFzBuYqKGyFKgQJBAP6FOFWO73S1oCx88KF5H6pW5JcQBTXNP+m2yJUtsdc0
+Wl3yK5YyGZT7tGUvQr0VKydev9BzE1B/R5PkF1M/MGkCQQD2mZwktTg2Iy7ri+ck
+y1Mw13w66yuwpzMHK1mBD3K2bNqFouqprcxmJk/UfRQnpySRTO/XJ2jfIMgbxv+Z
+mu8xAkA5ezrSz9oyoIZRJdJulV1aag9sMnkKwpUJondAgbZlZPR3vSas4Bm49POz
+2m2XKH27gYGOgT6+clBnDR9bdKzpAkB0Z55lVYXrSEBlv+ykWbYzYASsa0Z8ZPCZ
+ecUOPxSPOGMOohDTd878iSk1zLUu4p9IV2D/1wKSEQ9kzVLqV1CBAkBvvjKPxef8
+65oOaTJ+cQ0fNlNxXn3nf+LpPK+GVDLjqeCfoL9wPXOA+AqsL6qeXfglCdx+lAXI
+txWCif8Ug+BV
+-----END PRIVATE KEY-----`;
+
+const ENCRYPTED_KEY = `-----BEGIN ENCRYPTED PRIVATE KEY-----
+MIIFNTBfBgkqhkiG9w0BBQ0wUjAxBgkqhkiG9w0BBQwwJAQQVykDPb2rQVN9JvJY
+EJ6ilAICCAAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEEAFOlsAc4PecYEkQ
+s82+6ukEggTQIkPrO3vUx9VEVZ5hEX1ClsM6F1Kg7KR14eolfyRhiBSNW5Sw6vH1
+qbtzrUIQg+mOZsl7FMb96VbbrklKJMzQOkyEAjLMlOZBRXpqKicSkfESLpR2zv8e
+ioea66D45+X4Inp1bR54PT8bRlGB/C9dQ+dKDV3vXWmUkJDXgphEA5Gw+QdVRCf+
+r/nohU6rrOdkpsrfezDu2RDqboSByoMfJ6N4/D0WKRXnNhZ2RYlQVmUvfSJVSBqh
+64CLuBF/rgHe2VWQflQsdNzLYZ4eK9qq7R7ZXyh1OT36H1kDZbrkdFSOU/PbrMzF
+esKWRRdmXtNKAjQCD5A8dTPX8rqRWxWvlS86NzTfiApaGfMPDU5mWTDpeBbXygGp
+mPZW9HccB3LMNxLvmKwjVBwpwyuHCbgJM5vRxgJBNGjju7L8040N33QxKHyduDV2
+QQeO7HGIw6xjVi7+i3/VmmLJGt+xwRdED6hOiljT886EyqMCUlwQ6LWbzfsRJENR
+VXJ3BnLMJo49K/2k4/pBxYNADQPInzIrT4Xt/eU9OX5fW8fFFTQtyyz7kNFROfqC
+NjZs9zfOf1q+SPQIl9s0nhZnKJv2kwvYUeXAxgNq/0DIG+ipnGQy2u9JrcZ5MrN9
+U9FYuDGYcNPP7tjf9coWIbuz9Uv6CUcHjPsQriCANROr0vZWwbhcl7vbr4d2lO7w
+qFTH9O3tER20tBLifdIDqceQqTqS18j6Mmmz8nMn8QR8PeJxZAnQhEnhZFDyiqJY
+xgO+QA+EB9YjbQQd3yMvOO3Jggp0OllJtqW4rogwWPgIlMJn0vZdyKEEpIK11iv5
+hNdTmMgek7b6VtpRujfRxw7YXhy0d6hqqHYrRKiMVqAhz89RbeWyTBR1GYYWf4KM
+hXXkvio2z18Cwj9hTvfqSFIy6oeaYAEBEV+TGDv48s5ASHP11fv65U0oa8mCNZjO
+rv5c+qFiDKtZb0Q21qkdOQqt/ITsE2be12XB09T80kKc00Ft2f7vu6oQ3EjvuhdD
+gAPZtmlTg32a/sSFxJCkL/iQ+rumcwcgHyi15P5YrqYx2eftHE3zG5RKCfPKsNt0
+YvcMEn1VF3ql8GV2co+i5l9p33lD4D1VaGuPOMEd9jyql/N/Ak5kbExEJtEWgist
+KzDX6QYbemhS2kYzpD/mwUFP3YZSySLacmUhev46Vj+A4j2ZHqOflwqPWNsA3v8f
+btSSH4o5oqmqaRcrdM7s7x9gi5N8R/zs1g+AYgZfNPkqD6Y+zKznlazBG8m8YQTk
+leFAYx2C51/7NF96OoD/FCbsWPS0rolGRLY1timDlcdBGxfbVWKPPnGAPzRUpOs3
+EggTEbi0U60nVTuWAsgAi+vrDd1tfaJgQfoPf5peRtIY91zK8aY/s4pfan1LNO2J
+OOsW90wWanrN1jsdXT12pevW9MSZixFpXVZ/4lqC+BTJw6yi8qh7Et/UevX3zvr2
+zgVKOv+KFUXsrqwp4TgODdv5QtTgqCC10ijC5NPS1nAe5anyL8qGPqnLZs2S65Mp
+n0rntZeL/OGnLSOzcpK5ZU9WvljLCu093vTCmPhrk1IwS9eV52g6N6bBNSOp/4gw
+x8A8jPahFATY0HkbEZiklPGO/czhljA7DgPNtB4VZwZLkWTR3spwb80=
+-----END ENCRYPTED PRIVATE KEY-----`;
+
+const EXPIRED_CERT = `-----BEGIN CERTIFICATE-----
+MIIDDjCCAfagAwIBAgITCqiIKDn7Z/z7U1rXcRC1FbKuLjANBgkqhkiG9w0BAQsF
+ADAXMRUwEwYDVQQDDAxncjhyLWV4cGlyZWQwHhcNMTkwMTAxMDAwMDAwWhcNMjAw
+MTAxMDAwMDAwWjAXMRUwEwYDVQQDDAxncjhyLWV4cGlyZWQwggEiMA0GCSqGSIb3
+DQEBAQUAA4IBDwAwggEKAoIBAQDQGgaH43s0MK8/jta+Tz7kGHqEfejNVFeeAl+w
++sRRtsvxvp2aMIHVU2PM6Txv5cKYkmKVLSeU/naUIjlN3pmx0xI11lFSiWLDhPDM
+oOxCjueq275xV9RWFhUSuOXXjKqp9Ci/8ipx+qllV6BrLd5KhLFvOpyLi2AdCV6B
+Cq0bMeo3ayx0aQo4kZINA4OM7fEc1yGRVevJvvFTK5/OTIcRgJiuHMuKp+SxkWVS
+9OQq5hye07aedoKkJhcn6lArmYHpDmoDH7WfxpQx39hQP9t3grvwW4QSAdqe5ThB
+fTeRNNAwTV93giFwffRXfXv4jZidS+vCUM7W4aShTXYlhae9AgMBAAGjUzBRMB0G
+A1UdDgQWBBSlJlXPmL/ulpMUjy0n1WpCfdA/SjAfBgNVHSMEGDAWgBSlJlXPmL/u
+lpMUjy0n1WpCfdA/SjAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IB
+AQB+xff0wKzZ/wDyJscl1i+3VJ4zrL9PMhf/H6//qyOOtMbRZEvSHjKn0owyH8L/
+O/Ag0LCog2hw5XD2pa+Tqaosd272h5lgQxw8HONs8hU2pplmF2w/4TxUTA7YQdxW
++NuBzDg5NaELH899xAHELmcOPmjbqV3bvtKH1uudTh/XAE57FfCLvmRkWvDqK272
+cXbX+I0SP9+CITLn/TQANHtLLTbwBeovDwrTDmBTtMg3DiE+CPG5JcJFdhoSIKOs
+UVfszmQLut9NxUACeOHZGSaFaiw9Zjn3oZsv5n8w3K2i3u5KacKrABejSEhglvCv
+1FBi85G4N6WUD3nTql70un7t
+-----END CERTIFICATE-----`;
+
+const CERT_REFUSALS = [
+  ['mismatched pair (wrong key vs fixture cert)', { OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: WRONG_KEY }, /not a matching pair/],
+  ['EC key', { OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: EC_KEY }, /only RSA is supported/],
+  ['RSA 1024-bit key', { OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: RSA_1024_KEY }, /at least 2048 required/],
+  ['expired cert', { OIDC_CLIENT_CERT: EXPIRED_CERT, OIDC_CLIENT_KEY: TEST_KEY }, /validity window/],
+  ['encrypted (passphrase-protected) key PEM', { OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: ENCRYPTED_KEY }, /encrypted/],
+  ['unparseable cert PEM', { OIDC_CLIENT_CERT: 'not a certificate at all', OIDC_CLIENT_KEY: TEST_KEY }, /not a parseable X.509/],
+];
+
+for (const [label, env, reason] of CERT_REFUSALS) {
+  test(`refusal: ${label} boot-throws with a named reason (D-131-1..4)`, () => {
+    assert.throws(
+      () => createOidc({ ...BASE, ...env }),
+      err => err instanceof Error && reason.test(err.message),
+    );
+  });
+}
+
+test('refusal: world-readable key _FILE (mode & 0o077) boot-throws; inline OIDC_CLIENT_KEY is exempt (D-131-6)', () => {
+  const looseKey = credFile('loose.key', `${TEST_KEY}\n`);
+  fs.chmodSync(looseKey, 0o644);
+  assert.throws(
+    () => createOidc({ ...BASE, OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY_FILE: looseKey }),
+    err => err instanceof Error && /group\/world-accessible/.test(err.message),
+  );
+  const cfg = createOidc({ ...BASE, OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: TEST_KEY }).config;
+  assert.equal(cfg.mode, 'cert', 'inline key env skips the stat check');
+});
+
+test('docs-style pin: EVERY cert refusal message carries the fixed `oidc: cert config — ` prefix (D-131-31)', () => {
+  const shapes = [...CERT_REFUSALS.map(([, env]) => env)];
+  for (const env of shapes) {
+    try {
+      createOidc({ ...BASE, ...env });
+      assert.fail(`expected boot throw for ${JSON.stringify(Object.keys(env))}`);
+    } catch (err) {
+      assert.match(err.message, /^oidc: cert config — /, `prefix missing for: ${err.message}`);
+    }
+  }
+});
+
 /* ---- Mode log line (D-130-9, OIDC-07) ---- */
 
 test('an enabled config emits exactly one `oidc: mode=<derived>` line through the injected sink', () => {

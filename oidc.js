@@ -125,7 +125,15 @@ function loadCredential(env, base) {
    config (D-131-5/19). No thumbprint ever reaches the boot log
    (D-130-9 contract stays `oidc: mode=cert` only, D-131-30).
    ===================================================================== */
-function validateCertPair(certPem, keyPem) {
+function validateCertPair(certPem, keyPem, { keyFilePath } = {}) {
+  /* T-131-04: a key delivered via *_FILE must be owner-only (D-131-6).
+     Inline OIDC_CLIENT_KEY env is exempt — there is no file to stat. */
+  if (keyFilePath) {
+    const st = fs.statSync(keyFilePath);            // readFileSync already proved it readable
+    if ((st.mode & 0o077) !== 0) {
+      throw new Error(`${CERT_PREFIX}key file ${keyFilePath} is group/world-accessible (mode 0${((st.mode & 0o777).toString(8))}) — tighten to owner-only 0600 (D-131-6)`);
+    }
+  }
   let cert;
   try {
     cert = new crypto.X509Certificate(certPem);
@@ -153,8 +161,9 @@ function validateCertPair(certPem, keyPem) {
   if (key.asymmetricKeyType !== 'rsa') {
     throw new Error(`${CERT_PREFIX}private key type is '${key.asymmetricKeyType}' — only RSA is supported for PS256 client assertions (D-131-2)`);
   }
-  if (key.asymmetricKeySize < 2048) {
-    throw new Error(`${CERT_PREFIX}RSA key is ${key.asymmetricKeySize} bits — at least 2048 required (D-131-2)`);
+  const modulusLength = key.asymmetricKeyDetails?.modulusLength;
+  if (modulusLength === undefined || BigInt(modulusLength) < 2048n) {
+    throw new Error(`${CERT_PREFIX}RSA key is ${modulusLength ?? 'unknown'} bits — at least 2048 required (D-131-2)`);
   }
   /* Pairing: SPKI DER digests, timing-safe compare (T-131-06). */
   const certSpki = cert.publicKey.export({ type: 'spki', format: 'der' });
@@ -203,7 +212,9 @@ function readConfig(env) {
   const clientKey = mode === 'cert' ? loadCredential(env, 'KEY') : null;
   /* D-131-24: the load→parse→validate→x5t pipeline lives here — never
      lazily at first token exchange (OIDC-10). */
-  const x5tS256 = mode === 'cert' ? validateCertPair(clientCert, clientKey) : null;
+  const x5tS256 = mode === 'cert'
+    ? validateCertPair(clientCert, clientKey, { keyFilePath: keySrc.filePath || null })
+    : null;
   const issuer = text(env.OIDC_ISSUER_OVERRIDE) || `https://login.microsoftonline.com/${tenantId}/v2.0`;
   return {
     tenantId,

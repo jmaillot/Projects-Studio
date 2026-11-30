@@ -5,16 +5,16 @@ milestone_name: OIDC Multi-Mode Token Auth — Secret-less by Default
 current_phase: 131
 current_phase_name: Assertion Builder & Mode Dispatch
 status: executing
-stopped_at: Phase 131 context gathered
-last_updated: "2026-11-30T17:39:37.505Z"
+stopped_at: Phase 132 context gathered
+last_updated: "2026-11-30T18:36:16.779Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 131 execution started
-state_head: 94c40625b603ce96c07e12fd14404aa950d243cc
+state_head: f4ca4942a7dd3065b9aaa5a1de99468a022247f9
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 5
 ---
 
 # Project State: Projects Studio — v3.16 in planning (phases 130–133 defined)
@@ -73,9 +73,9 @@ Last activity: 2026-11-30 — Phase 131 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T17:22:49.984Z
-**Stopped at:** Phase 131 context gathered
-**Resume file:** .planning/phases/131-assertion-builder-mode-dispatch/131-CONTEXT.md
+**Last session:** 2026-11-30T18:36:16.744Z
+**Stopped at:** Phase 132 context gathered
+**Resume file:** .planning/phases/132-flow-state-integrity-mock-idp-e2e/132-CONTEXT.md
 
 - **Last action:** ROADMAP.md + STATE.md written; REQUIREMENTS.md traceability filled.
 - **Next:** `/gsd-plan-phase 130` — the resolver-first phase with the byte-pin pre-condition.

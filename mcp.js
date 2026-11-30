@@ -1286,34 +1286,73 @@ export function createMcp(deps) {
        precedes LIMIT on both engines) → intersection with visibleTasks(ctx, doc)
        (task_id join ONLY — hits carry no ACLs and the pg branch returns extra
        columns; visibility is re-derived from the live doc per call, never cached,
-       T-127-01) → filters → limit LAST. An empty intersection is an honest empty
+       T-127-01) → filters (AND composition, Trap 5: intersection WITH the id set,
+       never replacement) → limit LAST. An empty intersection is an honest empty
        result — no unfiltered fallback exists anywhere (SRCH-03, T-127-04).
        The both-empty refusal reads the RAW args, never post-fold terms (Trap 4:
        query "a" folds to [] and must stay distinguishable from both-empty).
        Rows reuse taskOut (D-127-4); filters are echoed AS APPLIED — assignee
-       resolved to the member id, project to the project id. search_tasks above
-       stays byte-untouched (D-127-3 coexistence). */
+       resolved to the member id, project to the project id, the rest as given
+       (micro-choice documented here, Trap 8). search_tasks above stays
+       byte-untouched (D-127-3 coexistence). */
     search_tasks_advanced: {
       description:
-        'Advanced search: accent-folded full-text match combined with filters (status, assignee, labels, dueFrom/dueTo, project — Task 2). Query and filters compose as intersection — an empty intersection returns an empty result, never unfiltered matches. Results are ranked by text-match rank (not last-updated).',
-      schema: { query: { t: 's' }, limit: { t: 'n', min: 1, max: 200, def: 50 } },
+        'Advanced search: accent-folded full-text match combined with filters (status, assignee, labels, dueFrom/dueTo, project). Query and filters compose as intersection — an empty intersection returns an empty result, never unfiltered matches. Filter refs are resolved: the echo reports assignee as member id and project as project id; status/labels/dueFrom/dueTo are echoed as given. Results are ranked by text-match rank (not last-updated).',
+      schema: {
+        query: { t: 's' },
+        limit: { t: 'n', min: 1, max: 200, def: 50 },
+        status: { t: 'enum', values: MCP_STATUSES },
+        assignee: { t: 's' },
+        labels: { t: 'arr', maxLen: 10, itemMax: 40 },
+        dueFrom: { t: 's', re: DUE_RE },
+        dueTo: { t: 's', re: DUE_RE },
+        project: { t: 's' },
+      },
       run: async (ctx, a) => {
-        /* D-127-1: empty query + no filters is refused (RAW args). */
-        if (a.query === undefined) throw toolError('nothing to search — pass a query or at least one filter');
+        /* D-127-1: empty query + none of the six filter keys present is refused
+           (RAW args — before any folding, T-127-05). */
+        const hasQuery = a.query !== undefined;
+        const hasFilter = ['status', 'assignee', 'labels', 'dueFrom', 'dueTo', 'project'].some(k => a[k] !== undefined);
+        if (!hasQuery && !hasFilter) throw toolError('nothing to search — pass a query or at least one filter');
         const doc = await loadDoc(ctx.ws);
+        /* Filter refs resolve through the same guards as every other tool — a
+           filter cannot probe invisible entities (T-127-03). Unresolved → toolError. */
+        const resolvedAssignee = a.assignee !== undefined ? await resolveAssignee(ctx, a.assignee) : null;
+        const resolvedProject = a.project !== undefined ? (await findVisibleProjectRef(ctx, a.project, doc)).id : null;
         /* Fold at the query boundary: only searchTerms output reaches the
            adapter — no raw string, no match-syntax injection (T-127-02). */
-        const hits = await searchTasks(ctx.ws.id, searchTerms(a.query), FTS_MATCH_CAP);
+        const hits = hasQuery ? await searchTasks(ctx.ws.id, searchTerms(a.query), FTS_MATCH_CAP) : [];
         /* Engine-agnostic join: take hit.task_id only, discard project_id/folded. */
         const idSet = new Set(hits.map(h => h.task_id));
         /* Visibility re-derived per call from the live doc (SRCH-02). */
         const vis = await visibleTasks(ctx, doc);
+        /* Trap 5: id-set membership FIRST (when a query ran), then per-filter
+           predicates as AND. With no query the visible set is the candidate
+           pool — filters still apply alone. */
         const byId = new Map(vis.map(t => [t.id, t]));
+        const candidates = hasQuery ? hits.map(h => byId.get(h.task_id)).filter(Boolean) : vis;
+        const matched = candidates.filter(t => {
+          if (a.status !== undefined && t.status !== a.status) return false;
+          if (resolvedAssignee !== null && t.assignee !== resolvedAssignee) return false;
+          if (a.labels !== undefined && !a.labels.every(lid => Array.isArray(t.labels) && t.labels.includes(lid))) return false;
+          /* Trap 7: due === null is never "in range" — only a real YYYY-MM-DD
+             string compares against the ISO window. */
+          if (a.dueFrom !== undefined && !(typeof t.due === 'string' && t.due >= a.dueFrom)) return false;
+          if (a.dueTo !== undefined && !(typeof t.due === 'string' && t.due <= a.dueTo)) return false;
+          if (resolvedProject !== null && t.project !== resolvedProject) return false;
+          return true;
+        });
         /* Preserve the adapter's rank order — do NOT re-sort by updated. */
-        const matched = hits.map(h => byId.get(h.task_id)).filter(Boolean);
-        /* Limit LAST: slice AFTER the intersection. */
         const rows = matched.slice(0, a.limit ?? 50);
-        return { query: a.query, filters: {}, total: rows.length, tasks: await Promise.all(rows.map(t => taskOut(ctx, t, doc))) };
+        /* Envelope echo: filters AS APPLIED (resolved ids for refs). */
+        const filters = {};
+        if (a.status !== undefined) filters.status = a.status;
+        if (resolvedAssignee !== null) filters.assignee = resolvedAssignee;
+        if (a.labels !== undefined) filters.labels = a.labels;
+        if (a.dueFrom !== undefined) filters.dueFrom = a.dueFrom;
+        if (a.dueTo !== undefined) filters.dueTo = a.dueTo;
+        if (resolvedProject !== null) filters.project = resolvedProject;
+        return { query: a.query, filters, total: rows.length, tasks: await Promise.all(rows.map(t => taskOut(ctx, t, doc))) };
       },
     },
     /* Workspace row settings (name/slug/color) — the PATCH /api/workspaces/:slug

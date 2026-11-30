@@ -2000,14 +2000,19 @@ test('126-02: notifications — member_id self-scope, honest by, dead-user/self 
 /* ---- 127-01: search_tasks_advanced — rich search (Phase 127, D-127-1..4) ---- */
 
 test('127-01: search_tasks_advanced — Élodie accent round-trip, both-empty refusal, short-query honesty', async () => {
+  /* Dedicated key + session: the suite's OpenCode key is near its 60 req/min
+     MCP budget by the time the appended tests run. */
+  const advKey = (await createKey({ label: 'AdvSearch', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const advSid = await handshake(advKey);
+  const call = (name, args) => callTool(advKey, name, args, advSid);
   /* Accent fixture class from test/search-fts.test.mjs:34-58, through the REAL
      server round-trip: create_task folds at write (syncTaskFts), the query
      folds at read (searchTerms) — the MCP layer proves both ends. */
-  const created = await callTool(writeKey, 'create_task', { project: 'TEST', title: 'Élodie fiche carte' });
+  const created = await call('create_task', { project: 'TEST', title: 'Élodie fiche carte' });
   assert.equal(created.isError, false, `create must succeed: ${JSON.stringify(created.data)}`);
   const elodieId = created.data.task.id;
 
-  const hit = await callTool(writeKey, 'search_tasks_advanced', { query: 'Élodie' });
+  const hit = await call('search_tasks_advanced', { query: 'Élodie' });
   assert.equal(hit.isError, false, `search must succeed: ${JSON.stringify(hit.data)}`);
   assert.equal(hit.data.query, 'Élodie', 'query echoed AS GIVEN (raw)');
   assert.deepEqual(hit.data.filters, {}, 'filters echo present even when empty (D-127-4 envelope)');
@@ -2022,12 +2027,91 @@ test('127-01: search_tasks_advanced — Élodie accent round-trip, both-empty re
   assert.ok('subtasksTotal' in row && 'assigneeName' in row, 'taskOut row shape reused verbatim');
 
   /* D-127-1: both-empty refused with the pinned message (RAW-args level). */
-  const empty = await callTool(writeKey, 'search_tasks_advanced', {});
+  const empty = await call('search_tasks_advanced', {});
   assert.equal(empty.isError, true);
   assert.equal(empty.data, 'nothing to search — pass a query or at least one filter');
 
   /* Trap 4(b): a query folding to [] is NOT an error — honest empty result. */
-  const short = await callTool(writeKey, 'search_tasks_advanced', { query: 'a' });
+  const short = await call('search_tasks_advanced', { query: 'a' });
   assert.equal(short.isError, false, `a folding-to-empty query must not error: ${JSON.stringify(short.data)}`);
   assert.deepEqual({ total: short.data.total, tasks: short.data.tasks }, { total: 0, tasks: [] });
+});
+
+test('127-01 Task 2: cross-filters — compose-stack, filter-clobber honest empty, project prefix, due window', async () => {
+  /* Dedicated key + session (rate-limit headroom). */
+  const advKey2 = (await createKey({ label: 'AdvSearch2', scope: 'write', workspaceId: wsId, days: 30 })).data.key;
+  const advSid2 = await handshake(advKey2);
+  const call = (name, args) => callTool(advKey2, name, args, advSid2);
+  /* Fixture trio inside TEST (query-unique titles so other tests' tasks never
+     bleed into the assertions). */
+  const target = await call('create_task', {
+    project: 'TEST',
+    title: 'Advsearch compose target',
+    status: 'todo',
+    labels: ['design'],
+    due: '2026-06-15',
+    assignee: 'owner@test.local',
+  });
+  assert.equal(target.isError, false, `create target: ${JSON.stringify(target.data)}`);
+  const targetId = target.data.task.id;
+  await call('create_task', { project: 'TEST', title: 'Advsearch compose other', status: 'review', labels: ['bug'] });
+  await call('create_task', { project: 'TEST', title: 'Advsearch window null' }); // due stays null
+
+  /* Compose-stack (SRCH-03 / SC-3): query × status × labels AND together —
+     only the task satisfying ALL three comes back. */
+  const stack = await call('search_tasks_advanced', { query: 'advsearch', status: 'todo', labels: ['design'] });
+  assert.equal(stack.isError, false, `compose stack: ${JSON.stringify(stack.data)}`);
+  assert.deepEqual(
+    stack.data.tasks.map(t => t.id),
+    [targetId],
+    'query × status × labels compose as intersection',
+  );
+  /* Echo AS APPLIED: refs resolved to ids, the rest as given (Trap 8). */
+  assert.equal(stack.data.query, 'advsearch');
+  assert.deepEqual(stack.data.filters, { status: 'todo', labels: ['design'] });
+
+  /* Filter-clobber (SC-3): the query WOULD match live FTS candidates, but the
+     status filter matches none of them → honest total 0, NOT the hit set. */
+  const clobber = await call('search_tasks_advanced', { query: 'advsearch', status: 'backlog' });
+  assert.equal(clobber.isError, false);
+  assert.deepEqual({ total: clobber.data.total, tasks: clobber.data.tasks }, { total: 0, tasks: [] }, 'empty intersection is honest empty — no fallback');
+
+  /* Project key resolution (case-insensitive exact key — the actual
+     findVisibleProjectRef contract; the plan's "key prefix" wording
+     overstated it) scopes the search; an unknown ref refuses. */
+  const byPrefix = await call('search_tasks_advanced', { query: 'advsearch', project: 'test' });
+  assert.equal(byPrefix.isError, false, `project prefix: ${JSON.stringify(byPrefix.data)}`);
+  assert.ok(byPrefix.data.tasks.every(t => t.projectKey === 'TEST'));
+  assert.ok(byPrefix.data.tasks.some(t => t.id === targetId));
+  assert.equal(byPrefix.data.filters.project, (await call('list_projects')).data.projects.find(p => p.key === 'TEST').id, 'project echoed resolved');
+  const unknownProj = await call('search_tasks_advanced', { project: 'ZZZZ' });
+  assert.equal(unknownProj.isError, true);
+  assert.match(String(unknownProj.data), /Project not found/);
+
+  /* Due window (Trap 7): the null-due task is excluded; the windowed one hit. */
+  const win = await call('search_tasks_advanced', { query: 'advsearch', dueFrom: '2026-06-01', dueTo: '2026-06-30' });
+  assert.equal(win.isError, false, `due window: ${JSON.stringify(win.data)}`);
+  assert.deepEqual(
+    win.data.tasks.map(t => t.id),
+    [targetId],
+    'null-due task excluded from any window',
+  );
+  /* Filters-only path works too (no query — filters alone drive the pool). */
+  const filtersOnly = await call('search_tasks_advanced', { dueFrom: '2026-06-01', dueTo: '2026-06-30' });
+  assert.equal(filtersOnly.isError, false);
+  assert.ok(filtersOnly.data.tasks.some(t => t.id === targetId));
+  /* Invalid date string refused at the args level (DUE_RE). */
+  const badDate = await call('search_tasks_advanced', { query: 'advsearch', dueFrom: '12/01/2026' });
+  assert.equal(badDate.isError, true);
+  assert.match(String(badDate.data), /must match/);
+  /* Assignee filter resolves through resolveAssignee and echoes the id. */
+  const ownerMid = memberIdOf('owner@test.local');
+  const byAssignee = await call('search_tasks_advanced', { query: 'advsearch', assignee: 'owner@test.local' });
+  assert.equal(byAssignee.isError, false, `assignee filter: ${JSON.stringify(byAssignee.data)}`);
+  assert.ok(byAssignee.data.tasks.some(t => t.id === targetId));
+  assert.deepEqual(byAssignee.data.filters, { assignee: ownerMid }, 'assignee echoed as the resolved member id');
+  /* Unknown member refused (T-127-03). */
+  const unknownMember = await call('search_tasks_advanced', { assignee: 'ghost@test.local' });
+  assert.equal(unknownMember.isError, true);
+  assert.match(String(unknownMember.data), /Unknown member/);
 });

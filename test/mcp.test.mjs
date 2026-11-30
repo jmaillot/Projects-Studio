@@ -58,6 +58,67 @@ const rpc = async (key, method, params, session) => {
   return { status: res.status, session: res.headers.get('mcp-session-id'), data };
 };
 
+/* ------------------- 129-01 Wave-0: streaming helpers ------------------- */
+/* Node built-ins only (zero deps — milestone standing constraint). The caller
+   drives the body reader; nothing here buffers the whole response, so the
+   close/race fixtures of plan 02 stay possible. GET fixtures send
+   accept: text/event-stream (spec-mandated for GET, unlike the POSTs'
+   application/json, text/event-stream). */
+const openStream = async (key, session) =>
+  fetch(`${server.base}/mcp`, {
+    method: 'GET',
+    headers: {
+      accept: 'text/event-stream',
+      ...(key ? { authorization: `Bearer ${key}` } : {}),
+      ...(session ? { 'mcp-session-id': session } : {}),
+    },
+  });
+
+/* Stream `count` SSE frames off the open response. Replicates the :45-53
+   data-line parse precedent on a reader: split on blank-line frame
+   boundaries, keep data: lines, strip the 5-char prefix, join, JSON.parse.
+   A timeout CANCELS the reader so a silent stream FAILS the fixture
+   (assertions see fewer frames) instead of hanging the suite. */
+const readFrames = async (res, count, timeoutMs = 5000) => {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  const frames = [];
+  const timer = setTimeout(() => reader.cancel().catch(() => {}), timeoutMs);
+  try {
+    while (frames.length < count) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) !== -1) {
+        const chunk = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        const data = chunk
+          .split('\n')
+          .filter(l => l.startsWith('data:'))
+          .map(l => l.slice(5).trim())
+          .join('');
+        if (data) frames.push(JSON.parse(data));
+      }
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+  /* Release the lock so a follow-up readFrames can ride the SAME stream;
+     the timed-out path above already cancelled (and so killed) it. */
+  if (frames.length >= count) reader.releaseLock();
+  return frames;
+};
+
+/* One reader read resolving the done flag — DELETE, sweep, and scope-drop
+   all prove themselves through it. */
+const readClose = async res => {
+  const reader = res.body.getReader();
+  const { done } = await reader.read();
+  return { done };
+};
+
 /* Initialize the handshake the way a client does and pin the session id.
    The initialize call carries NO session yet — `null` (not `undefined`:
    mcpPost's default parameter would kick in on undefined). */
@@ -2222,4 +2283,13 @@ test('127-01 Task 3: revoke-then-search — private-project FTS hits never surfa
       db.prepare('update workspaces set doc = ?, revision = revision + 1 where id = ?').run(JSON.stringify(doc), wsId);
     });
   }
+});
+
+/* 129-01 Wave-0 smoke: openStream against the not-yet-implemented GET still
+   answers the old 405 error. The Task-1 tracer replaces this path (and this
+   assertion) with the real per-session SSE stream. */
+test('129-01 Wave-0 smoke: GET without the SSE channel still answers the old 405', async () => {
+  const res = await openStream(writeKey, sid);
+  assert.equal(res.status, 405);
+  await res.body?.cancel?.();
 });

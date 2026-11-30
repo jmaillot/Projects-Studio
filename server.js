@@ -6952,11 +6952,10 @@ async function handleApi(req, res, url) {
          (tid matches, non-guest shape) substitutes for the claim — the IdP
          vouches for its own members' mailboxes. Guests and cross-tenant
          identities still require literal email_verified === true. */
-      const trustTenantEmail = ['true', '1', 'yes', 'on'].includes(
-        String(process.env.OIDC_TRUST_TENANT_EMAIL ?? '')
-          .trim()
-          .toLowerCase(),
-      );
+      /* WR-02 fix (130 review): trustTenantEmail is boot-frozen in the
+         resolver config (oidc.js readConfig) — never read from
+         process.env per request, and flag() lives in one place. */
+      const trustTenantEmail = OIDC.config.trustTenantEmail === true;
       const verifiedEmail = claims.email_verified === true || (trustTenantEmail && isPinnedTenant && !guestShape);
       let row = await db.get('select u.* from oidc_identities i join users u on u.id = i.user_id where i.issuer = ? and i.subject = ?', [
         OIDC.config.issuer,

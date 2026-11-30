@@ -96,8 +96,14 @@ export function startMockIdp() {
           const verifierOk = idp.tokenConfig.demandVerifier
             ? form.get('code_verifier') === idp.tokenConfig.demandVerifier
             : (form.get('code_verifier') || '').length >= 43;
+          /* Credential check: tokenConfig.secret === null accepts an ABSENT
+             client_secret (pkce public-client form, CR-01 pin); otherwise
+             the pinned HS256 secret 'sec' is required (secret mode golden). */
+          const secretOk = idp.tokenConfig.secret === null
+            ? !form.has('client_secret')
+            : form.get('client_secret') === 'sec';
           const ok =
-            form.get('grant_type') === 'authorization_code' && form.get('code') === idp.tokenConfig.code && verifierOk && form.get('client_secret') === 'sec';
+            form.get('grant_type') === 'authorization_code' && form.get('code') === idp.tokenConfig.code && verifierOk && secretOk;
           if (!ok) {
             res.writeHead(400, { 'content-type': 'application/json' });
             res.end(JSON.stringify({ error: 'invalid_grant' }));

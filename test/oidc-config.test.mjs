@@ -261,3 +261,72 @@ test('whitespace-only inline secret is unset: pkce mode, no throw', () => {
   const oidc = createOidc({ ...BASE, OIDC_CLIENT_SECRET: '   ' });
   assert.equal(oidc.config.mode, 'pkce');
 });
+
+/* ---- 130 review fixes: WR-01 (presence-first mode selection) + WR-02
+   (boot-frozen trustTenantEmail). D-130-5: stale/unreadable CERT/KEY
+   material must stay invisible in modes that do not use it. ---- */
+
+test('WR-01: stale unreadable KEY_FILE does NOT boot-refuse a secret-mode config (D-130-5)', () => {
+  const oidc = createOidc({
+    ...BASE,
+    OIDC_CLIENT_SECRET: 'sec',
+    OIDC_CLIENT_KEY_FILE: path.join(tmpDir, 'does-not-exist.key'),
+  });
+  assert.equal(oidc.config.mode, 'secret');
+  assert.equal(oidc.config.clientSecret, 'sec');
+});
+
+test('WR-01: stale unreadable KEY_FILE alone does NOT boot-refuse a pkce config (D-130-5 — only CERT presence selects cert mode)', () => {
+  const oidc = createOidc({
+    ...BASE,
+    OIDC_CLIENT_CERT_FILE: '',
+    OIDC_CLIENT_KEY_FILE: path.join(tmpDir, 'does-not-exist.key'),
+  });
+  assert.equal(oidc.config.mode, 'pkce');
+});
+
+test('WR-01: unreadable CERT_FILE+KEY_FILE in a cert-SELECTED config still throws (presence selected the mode; D-130-7 fires where it matters)', () => {
+  assert.throws(
+    () => createOidc({
+      ...BASE,
+      OIDC_CLIENT_CERT_FILE: path.join(tmpDir, 'does-not-exist.pem'),
+      OIDC_CLIENT_KEY_FILE: path.join(tmpDir, 'also-missing.key'),
+    }),
+    /OIDC_CLIENT_CERT_FILE unreadable/,
+  );
+});
+
+test('WR-01: unreadable CERT_FILE still throws in cert mode (D-130-7 preserved where it matters)', () => {
+  assert.throws(
+    () => createOidc({
+      ...BASE,
+      OIDC_CLIENT_CERT_FILE: path.join(tmpDir, 'does-not-exist.pem'),
+      OIDC_CLIENT_KEY: 'KEY-PEM',
+    }),
+    /OIDC_CLIENT_CERT_FILE unreadable/,
+  );
+});
+
+test('WR-01: inline+FILE ambiguity still throws even for credentials the mode will not load (D-130-6)', () => {
+  const keyPath = credFile('key.txt', 'KEY-PEM\n');
+  assert.throws(
+    () => createOidc({ ...BASE, OIDC_CLIENT_SECRET: 'sec', OIDC_CLIENT_KEY: 'KEY-PEM', OIDC_CLIENT_KEY_FILE: keyPath }),
+    /OIDC_CLIENT_KEY and OIDC_CLIENT_KEY_FILE/,
+  );
+});
+
+test('WR-02: trustTenantEmail is boot-frozen in config, default false', () => {
+  const oidc = createOidc(BASE);
+  assert.equal(oidc.config.trustTenantEmail, false);
+});
+
+test('WR-02: trustTenantEmail=true boots frozen into config (flag() semantics, one parser)', () => {
+  for (const v of ['true', '1', 'yes', 'on']) {
+    const oidc = createOidc({ ...BASE, OIDC_TRUST_TENANT_EMAIL: v });
+    assert.equal(oidc.config.trustTenantEmail, true, `value ${v}`);
+  }
+  for (const v of ['false', '0', 'no', 'off', 'garbage', '']) {
+    const oidc = createOidc({ ...BASE, OIDC_TRUST_TENANT_EMAIL: v });
+    assert.equal(oidc.config.trustTenantEmail, false, `value ${v}`);
+  }
+});

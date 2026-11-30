@@ -34,7 +34,13 @@
                          (crypto lands in Phase 131; presence only selects
                          the mode here)
      OIDC_CLIENT_KEY[_FILE]      private key paired with the cert — cert
-                         without key boot-refuses
+                         without key boot-refuses; KEY material in a
+                         secret/pkce config is stale and invisible (D-130-5)
+     OIDC_TRUST_TENANT_EMAIL  true = a PINNED-TENANT member (tid matches,
+                         non-guest shape) substitutes for email_verified;
+                         guests and cross-tenant identities still require
+                         literal email_verified === true. Boot-frozen via
+                         readConfig — never read per request.
      OIDC_SSO_ONLY       true = SSO becomes the only sign-in door
      OIDC_SCOPES         default "openid profile email"
      OIDC_ISSUER_OVERRIDE  TEST-ONLY issuer override for the mock IdP
@@ -104,16 +110,37 @@ function readConfig(env) {
   const tenantId = text(env.OIDC_TENANT_ID);
   const clientId = text(env.OIDC_CLIENT_ID);
   if (!tenantId || !clientId) return null;                               // D-130-2: null before any credential check
-  const clientSecret = loadCredential(env, 'SECRET');
-  const clientCert = loadCredential(env, 'CERT');
-  const clientKey = loadCredential(env, 'KEY');
-  if (clientSecret && clientCert) {
+  /* WR-01 fix (130 review): mode selection judges PRESENCE (trimmed
+     non-empty inline or _FILE var), never file content — a stale or
+     unreadable CERT/KEY var stays invisible (D-130-5) in modes that do
+     not use it. Ambiguity throws (D-130-6/7) key on presence; *_FILE
+     content is loaded only for the credential the derived mode consumes
+     (D-130-7/8 still fire — but only where it matters). */
+  const credSources = base => ({
+    inline: String(env[`OIDC_CLIENT_${base}`] ?? '').trim(),            // D-130-4
+    filePath: String(env[`OIDC_CLIENT_${base}_FILE`] ?? '').trim(),
+  });
+  const secretSrc = credSources('SECRET');
+  const certSrc = credSources('CERT');
+  const keySrc = credSources('KEY');
+  for (const [base, src] of [['SECRET', secretSrc], ['CERT', certSrc], ['KEY', keySrc]]) {
+    if (src.inline && src.filePath) {
+      throw new Error(`oidc: ambiguous config — OIDC_CLIENT_${base} and OIDC_CLIENT_${base}_FILE both set; exactly one credential source allowed`);
+    }
+  }
+  const hasSecret = Boolean(secretSrc.inline || secretSrc.filePath);
+  const hasCert = Boolean(certSrc.inline || certSrc.filePath);
+  const hasKey = Boolean(keySrc.inline || keySrc.filePath);
+  if (hasSecret && hasCert) {
     throw new Error('oidc: ambiguous config — OIDC_CLIENT_SECRET and OIDC_CLIENT_CERT both set; exactly one credential mode allowed');
   }
-  if (clientCert && !clientKey) {
+  if (hasCert && !hasKey) {
     throw new Error('oidc: ambiguous config — OIDC_CLIENT_CERT set without OIDC_CLIENT_KEY; the client-assertion pair is incomplete');
   }
-  const mode = clientSecret ? 'secret' : clientCert ? 'cert' : 'pkce';
+  const mode = hasSecret ? 'secret' : hasCert ? 'cert' : 'pkce';
+  const clientSecret = mode === 'secret' ? loadCredential(env, 'SECRET') : null;
+  const clientCert = mode === 'cert' ? loadCredential(env, 'CERT') : null;
+  const clientKey = mode === 'cert' ? loadCredential(env, 'KEY') : null;
   const issuer = text(env.OIDC_ISSUER_OVERRIDE) || `https://login.microsoftonline.com/${tenantId}/v2.0`;
   return {
     tenantId,
@@ -122,6 +149,10 @@ function readConfig(env) {
     issuer,
     scopes: text(env.OIDC_SCOPES) || 'openid profile email',
     ssoOnly: flag(env.OIDC_SSO_ONLY),
+    /* WR-02 fix (130 review): boot-frozen here once — the callback must
+       never read process.env per request (server.js boot-frozen env
+       invariant) nor re-implement flag()'s truthy list. */
+    trustTenantEmail: flag(env.OIDC_TRUST_TENANT_EMAIL),
     mode,
   };
 }
@@ -248,7 +279,7 @@ export function createOidc(env = process.env, { log } = {}) {
   return {
     enabled: true,
     ssoOnly: config.ssoOnly,
-    config: { tenantId: config.tenantId, clientId: config.clientId, issuer: config.issuer, mode: config.mode, clientSecret: config.clientSecret },
+    config: { tenantId: config.tenantId, clientId: config.clientId, issuer: config.issuer, mode: config.mode, clientSecret: config.clientSecret, trustTenantEmail: config.trustTenantEmail },
 
     /* The authorize URL carries the full D-01 shape: confidential-client id,
        PKCE S256, state, nonce. The redirect_uri is fixed server-side; the
@@ -277,17 +308,23 @@ export function createOidc(env = process.env, { log } = {}) {
        generic error marker. */
     async exchangeCode(code, verifier, redirectUri) {
       const { token_endpoint } = await ensureDisco();
+      /* CR-01 fix (130 review): the public-client (pkce) form OMITS
+         client_secret entirely (RFC 6749 §2.1) — a null value inside
+         URLSearchParams stringifies as the literal "client_secret=null"
+         on the wire, which Entra rejects. Secret-mode param ORDER is
+         unchanged (client_id, client_secret, grant_type, …) so the
+         byte-pin golden holds. */
+      const params = new URLSearchParams();
+      params.set('client_id', config.clientId);
+      if (config.clientSecret != null) params.set('client_secret', config.clientSecret);
+      params.set('grant_type', 'authorization_code');
+      params.set('code', code);
+      params.set('redirect_uri', redirectUri);
+      params.set('code_verifier', verifier);
       return fetchJson(token_endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          client_id: config.clientId,
-          client_secret: config.clientSecret,
-          grant_type: 'authorization_code',
-          code,
-          redirect_uri: redirectUri,
-          code_verifier: verifier,
-        }),
+        body: params,
       });
     },
 

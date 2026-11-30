@@ -67,3 +67,33 @@ test('the golden literal contains the credential exactly once and never leaks in
   assert.equal(count, 1, 'credential param appears exactly once in the pinned body');
   assert.equal(GOLDEN.length - GOLDEN.split(needle).join('').length, needle.length * 1);
 });
+
+/* ---- CR-01 fix pin (130 review): the pkce (public-client) wire body.
+   Same wire-capture discipline as the secret-mode golden: raw-string
+   equality against a wire-captured body with fixed deterministic inputs.
+   CR-01 asserted `client_secret` is ABSENT — a null value inside
+   URLSearchParams stringifies as the literal "client_secret=null" and
+   Entra rejects it; the fix omits the param entirely (RFC 6749 §2.1). */
+const PKCE_GOLDEN =
+  'client_id=cid&grant_type=authorization_code&code=fixed-code&redirect_uri=https%3A%2F%2Fapp.example.com%2Fapi%2Fauth%2Foidc%2Fcallback&code_verifier=fixed-verifier-0123456789abcdef0123456789abcdef0123456789';
+
+function pkceModeOidc() {
+  return createOidc({
+    OIDC_ENABLED: 'true',
+    OIDC_TENANT_ID: 't-1',
+    OIDC_CLIENT_ID: 'cid',
+    OIDC_ISSUER_OVERRIDE: idp.issuer,
+  });
+}
+
+test('the pkce-mode token POST body omits client_secret entirely — matches the wire-captured golden byte-for-byte (CR-01)', async () => {
+  const oidc = pkceModeOidc();
+  assert.equal(oidc.config.mode, 'pkce');
+  idp.tokenConfig = { code: FIXED_CODE, claims: {}, secret: null };
+  idp.tokenBodies.length = 0;
+  await oidc.exchangeCode(FIXED_CODE, FIXED_VERIFIER, FIXED_REDIRECT);
+  assert.equal(idp.tokenBodies.length, 1, 'exactly one token POST captured');
+  const body = idp.tokenBodies[0];
+  assert.ok(!body.includes('client_secret'), 'no client_secret substring anywhere in the pkce wire body');
+  assert.equal(body, PKCE_GOLDEN, 'raw body string equals the committed pkce golden literal');
+});

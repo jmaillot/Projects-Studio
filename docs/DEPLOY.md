@@ -291,31 +291,90 @@ Users then click **Continue with Microsoft** on the sign-in page and any invitat
 surface; the button appears **only** when the server config below is complete — nothing
 is rendered from a client-side guess.
 
-Add to `.env` (docker-compose.yml already forwards these to the container — no compose
-edit needed):
+**Choosing a mode.** The token-endpoint authentication runs in exactly one of three
+mutually exclusive modes, resolved once at boot from the environment (`oidc.js`
+`readConfig()` — boot-resolved and boot-frozen; a restart is required for any change):
 
-```dotenv
-OIDC_ENABLED=true
-OIDC_TENANT_ID=<your Entra tenant GUID>
-OIDC_CLIENT_ID=<application (client) ID>
-OIDC_CLIENT_SECRET=<client secret value>
-# OIDC_SSO_ONLY=true
-# OIDC_SCOPES=openid profile email # the default; rarely needs changing
-```
+- **`pkce` — the documented default for self-hosters.** No credential at all: no secret,
+  no certificate, nothing to rotate or leak. The Entra app is registered as a public
+  client and the redirect-URI allowlist becomes the primary security boundary.
+- **`secret`** — for confidential-client deployments that prefer a client secret.
+- **`cert`** — for deployments whose security policy mandates certificate credentials
+  (`private_key_jwt`: gr8r signs the client assertion with the private key).
 
-Activation rule: SSO turns on only when `OIDC_ENABLED=true` **and** the complete variable
-set (`OIDC_TENANT_ID`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`) is present. A partial set is
-treated exactly like a disabled one — the routes answer a plain 404 and reveal nothing.
+The credential environment variable only **selects** the mode — it is never required to
+activate SSO.
+
+**Activation rule:** SSO turns on only when `OIDC_ENABLED=true` **and** the base set
+(`OIDC_TENANT_ID`, `OIDC_CLIENT_ID`) is present. `OIDC_CLIENT_SECRET` is NOT part of the
+activation set: with the base set alone the app runs in `pkce` mode. A partial base set
+(missing tenant or client ID) is treated exactly like a disabled one — the routes answer
+a plain 404 and reveal nothing (fail-closed, no-oracle).
+
+**Boot-time validation (fail-closed).** Ambiguous configuration stops the boot with a
+named `oidc:` error before any traffic is served — the boot log is the validation
+surface:
+
+- `OIDC_CLIENT_SECRET` and `OIDC_CLIENT_CERT` both set → `oidc: ambiguous config — …
+  exactly one credential mode allowed`
+- `OIDC_CLIENT_CERT` set without `OIDC_CLIENT_KEY` → `oidc: ambiguous config — … the
+  client-assertion pair is incomplete`
+- an inline var and its `_FILE` variant both set → `oidc: ambiguous config — … exactly
+  one credential source allowed`
+- a `_FILE` key file not owner-only (mode 0600), an unreadable or empty `_FILE` target,
+  or an invalid cert/key pair (expired cert, non-RSA or <2048-bit key, cert/key
+  mismatch) → refused with a named reason; the boot exits
 
 **Azure Portal app registration** (Entra admin center → Applications → App registrations →
-New registration):
+New registration) — common to every mode:
 
 1. Name the app, select _Accounts in this organizational directory only_ (single tenant).
 2. Platform **Web**, redirect URI: `https://<your-host>/api/auth/oidc/callback` — this
    exact path, HTTPS, no trailing slash.
-3. Certificates & secrets → New client secret → copy the **value** (not the secret ID)
-   into `OIDC_CLIENT_SECRET`.
-4. Copy the Directory (tenant) ID and Application (client) ID from the overview page.
+3. Copy the Directory (tenant) ID and Application (client) ID from the overview page
+   into `OIDC_TENANT_ID` / `OIDC_CLIENT_ID`.
+
+Then the per-mode step:
+
+**pkce mode:** App registration → Authentication → **Allow public client flows** = **Yes**.
+With a public client there is no shared secret to protect, so the **redirect-URI
+allowlisting is the primary boundary** — register only the exact callback URL above and
+remove any unused redirect URIs. Set no credential variable in `.env`.
+
+**secret mode:** Certificates & secrets → New client secret → copy the **value** (not the
+secret ID) into `OIDC_CLIENT_SECRET`.
+
+**cert mode:** Certificates & secrets → Certificates → Upload certificate: upload the
+certificate's **public part** (.cer). The private key never leaves the server — it rides
+`OIDC_CLIENT_KEY` (or `OIDC_CLIENT_KEY_FILE`, which must be owner-only 0600). gr8r sends
+the assertion thumbprint as `x5t#S256` (the SHA-256 of the certificate DER) and requires
+an RSA key of at least 2048 bits whose SPKI digest matches the certificate — the boot
+validation above refuses anything else. Set `OIDC_CLIENT_CERT` and `OIDC_CLIENT_KEY` in
+`.env`.
+
+**Every operator `OIDC_*` variable** (defaults verified against `oidc.js` `readConfig()`;
+configuration is boot-frozen — every change requires a container restart):
+
+| Variable | Modes | Default | Effect |
+|----------|-------|---------|--------|
+| `OIDC_ENABLED` | all | `false` | Master switch: `false` → SSO off, routes answer 404 |
+| `OIDC_TENANT_ID` | all | — (required) | Entra tenant GUID; missing → SSO off (no-oracle) |
+| `OIDC_CLIENT_ID` | all | — (required) | Application (client) ID; missing → SSO off (no-oracle) |
+| `OIDC_CLIENT_SECRET` (+`_FILE`) | selects `secret` | — | Presence (trimmed non-empty) → mode `secret`; inline + `_FILE` both set → boot refusal |
+| `OIDC_CLIENT_CERT` (+`_FILE`) | selects `cert` | — | Presence → mode `cert`; requires `OIDC_CLIENT_KEY` or boot refusal. `\n` escapes in single-line values are un-escaped for PEM convenience |
+| `OIDC_CLIENT_KEY` (+`_FILE`) | `cert` only | — | RSA ≥2048 private key, must pair with the cert (SPKI digest); `_FILE` must be owner-only 0600; invisible (ignored) in `secret`/`pkce` modes |
+| `OIDC_SSO_ONLY` | all | `false` | `true` → password sign-in path closed (`/api/auth/login` answers 404); reversible |
+| `OIDC_SCOPES` | all | `openid profile email` | Overrides the requested scope string |
+| `OIDC_TRUST_TENANT_EMAIL` | all | `false` | `true` → pinned-tenant members substitute for `email_verified` (see linking policy below) |
+| `OIDC_ISSUER_OVERRIDE` | all | derived from tenant | **TEST-ONLY** (mock IdP in the test suite) — never set in production |
+
+**Why PKCE always.** gr8r sends the PKCE `code_verifier` on every token exchange in all
+three modes — it is not a fourth mode but a constant layer: `pkce` mode carries only the
+verifier, while `secret` and `cert` modes add their credential on top of it. A fresh
+verifier is generated for every login attempt (S256 challenge), which protects the
+authorization code even if it is intercepted — the alignment is with RFC 9700 and the
+OAuth 2.1 draft, which require PKCE for authorization-code clients. Microsoft recommends
+PKCE even when a client secret is used; gr8r simply never turns it off.
 
 **Single-process flow state (multi-instance limitation):** the OIDC flow state is in-memory
 per process — the login flow state is in-memory and single-process by design (an operator
@@ -353,18 +412,50 @@ applies to **pinned-tenant members only** (the token's `tid` matches your config
 `email_verified: true` claim — the flag never applies to them. Fix guests at the IdP by
 verifying their mail, not with app config.
 
+**Diagnosing a failed exchange.** gr8r surfaces **no** IdP error detail anywhere — every
+failure funnels to the generic `/login?sso=error` marker and the UI shows only
+"Sign-in with Microsoft failed". The AADSTS codes below therefore appear only on the
+IdP side / in server logs; look one up (with its trace/correlation ID) at
+`https://login.microsoftonline.com/error?code=<code>`. Semantics per Microsoft Learn's
+official error-code reference; ordered by failure point (boot → exchange → linking).
+
 | Symptom | Cause | Fix |
 |---------|-------|-----|
+| Boot refuses to start with `oidc: ambiguous config — …` | Two credential modes at once (`SECRET` + `CERT`), `CERT` without `KEY`, or an inline var + its `_FILE` both set | Keep exactly one credential mode in `.env`, restart |
+| AADSTS7000218 — request body must contain `client_assertion` or `client_secret`, in `pkce` mode | The Entra app registration is not a public client — Entra expects a credential gr8r deliberately does not send (mode mismatch) | Set **Allow public client flows** = Yes on the app registration |
+| AADSTS700025 — client is public, so neither `client_assertion` nor `client_secret` should be presented | A public client is presenting a credential: a stale `OIDC_CLIENT_SECRET` still set in `pkce` mode, or the wrong public-client setting in `secret` mode | Remove the stale credential from `.env` and restart, or fix the Entra public-client setting |
+| AADSTS50148 — `code_verifier` doesn't match `code_challenge` (PKCE) | PKCE mismatch — this should never occur with gr8r's freshly generated S256 pair | Treat as a bug symptom: file an issue with the trace ID |
+| AADSTS7000215 — invalid client secret provided | The wrong secret **value** was copied (copying the Secret-ID instead of the value is the classic error) | Copy the secret's **value** into `OIDC_CLIENT_SECRET`, restart |
+| AADSTS7000222 — the provided client secret keys are expired | The Entra client secret expired | Rotate the secret (runbook below) |
+| AADSTS700027 — client assertion failed signature validation | `cert` mode: the assertion signature is invalid — cert/key mismatch or the wrong certificate uploaded to Entra | Verify the uploaded Entra certificate is the pair of the key in `OIDC_CLIENT_KEY`, restart |
 | "Sign-in with Microsoft failed" (generic error) for a real tenant user | Azure AD work/school token omits `email_verified` | Set `OIDC_TRUST_TENANT_EMAIL=true` (pinned tenant, non-guest) |
 | Guest sign-in fails with the generic error | Guests/external-IdP identities always need the literal `email_verified: true` claim | Verify the guest's email at the IdP — the flag does not cover guests |
 | Still failing with the flag set | Issuer/tenant pinning mismatch (`tid` ≠ `OIDC_TENANT_ID`, or a non-guest external `idp` claim) | Check `OIDC_TENANT_ID` matches the token's `tid`; verify no `idp` claim makes the identity guest-shaped |
 | One user fails sign-in where another succeeds | Azure AD omits the optional `email` claim for that user's token, so `email_verified` linking fails closed | Azure portal → App registration → Token configuration → Add optional claim → `email` |
 
+**Credential rotation.** Configuration is boot-frozen — every change below requires a
+container restart (`docker compose up -d`), and Entra allows overlapping credentials
+during the window, so rotation is zero-downtime when done in this order:
+
+- **Secret rotation:** 1) In Entra (Certificates & secrets → New client secret) create a
+  new secret and copy its **value**. 2) Update `OIDC_CLIENT_SECRET` in `.env` and restart
+  the container. 3) Only after a successful real sign-in, remove the old secret in Entra
+  (or let it expire). Entra accepts both secrets during the overlap and gr8r uses only
+  the one in `.env`, so users see no interruption.
+- **Cert rotation:** 1) Generate a new RSA ≥2048 cert/key pair and upload the new
+  certificate's public part in Entra. 2) Update `OIDC_CLIENT_CERT` / `OIDC_CLIENT_KEY`
+  (or their `_FILE` paths) and restart. 3) After a successful real sign-in, remove the
+  old certificate in Entra. gr8r validates the new pair at boot, so a bad pair refuses
+  the boot rather than causing a mid-day outage.
+- **pkce mode:** nothing to rotate — that is the point of the default.
+
 **Smoke-test checklist** (from an empty config to a working sign-in):
 
-1. `cp .env.example .env` (or edit your existing `.env`) and fill `OIDC_TENANT_ID`,
-   `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`; set `OIDC_ENABLED=true`. Leave
-   `OIDC_SSO_ONLY=false` for the first test so password sign-in still works as a fallback.
+1. `cp .env.example .env` (or edit your existing `.env`) and fill `OIDC_TENANT_ID` and
+   `OIDC_CLIENT_ID`; set `OIDC_ENABLED=true`. Add the credential for the mode you chose
+   (`OIDC_CLIENT_SECRET`, or `OIDC_CLIENT_CERT` + `OIDC_CLIENT_KEY`) — or leave all
+   credential vars unset for `pkce` mode. Leave `OIDC_SSO_ONLY=false` for the first test
+   so password sign-in still works as a fallback.
 2. In the Azure portal (Entra admin center → App registration, step 3 above), make sure
    the redirect URI `https://<your-host>/api/auth/oidc/callback` is registered.
 3. Rebuild and restart — the image must contain the new `oidc.js` module:
@@ -381,8 +472,9 @@ verifying their mail, not with app config.
 5. Open `https://<your-host>/login` — the **Continue with Microsoft** button must be
    visible. Click it: you should be redirected to `login.microsoftonline.com`, sign in
    with a tenant account, and land back in the app as a signed-in user.
-6. Negative check: with `OIDC_ENABLED=false` (or the three vars blank), the button must
-   disappear and `/api/auth/oidc/start` must answer 404 after a restart.
+6. Negative check: with `OIDC_ENABLED=false` (or the base set — tenant and client ID —
+   blank), the button must disappear and `/api/auth/oidc/start` must answer 404 after a
+   restart.
 
 #### Entra group mapping
 

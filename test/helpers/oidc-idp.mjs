@@ -23,6 +23,11 @@ export const idp = {
   base: null,
   issuer: null,
   tokenConfig: { code: 'auth-code-1', claims: {} },
+  /* Raw wire capture (Phase 130 byte-pin): the exact pre-parse token POST
+     body string, pushed BEFORE URLSearchParams consumes it — never a
+     re-serialization. Test-memory only, reset per test via
+     `idp.tokenBodies.length = 0`. */
+  tokenBodies: [],
   /* Mint one id_token per token-endpoint call. Row knobs:
      claims     — claim overrides spread over the defaults (tid: 't-1' is the
                   pinned tenant, present on every honest managed-user token)
@@ -80,7 +85,11 @@ export function startMockIdp() {
         const chunks = [];
         req.on('data', c => chunks.push(c));
         req.on('end', () => {
-          const form = new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
+          /* Raw wire capture BEFORE parsing (D-130-10): the exact bytes the
+             client sent, never form.toString(). */
+          const raw = Buffer.concat(chunks).toString('utf8');
+          idp.tokenBodies.push(raw);
+          const form = new URLSearchParams(raw);
           /* demandVerifier (SSO-08 wrong-verifier row): the mock insists on an
              exact verifier it was handed — the server's real PKCE verifier can
              never match, so the exchange 400s and the callback fails closed. */

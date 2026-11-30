@@ -250,6 +250,54 @@ test('docs-style pin: EVERY cert refusal message carries the fixed `oidc: cert c
   }
 });
 
+/* ---- \n-escape PEM tolerance (Phase 131, D-131-20/21/22): CERT/KEY
+   only, SECRET byte-path frozen (D-131-24). Parity is the contract:
+   the escaped form boots with the SAME x5tS256 as the raw form. ---- */
+
+const escapePem = pem => pem.split('\n').join('\\n');
+
+test('parity: escaped CERT/KEY (literal \\n) boots with the SAME x5tS256 as the raw inline form (D-131-22)', () => {
+  const raw = createOidc({ ...BASE, OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: TEST_KEY }).config;
+  const escaped = createOidc({
+    ...BASE,
+    OIDC_CLIENT_CERT: escapePem(TEST_CERT),
+    OIDC_CLIENT_KEY: escapePem(TEST_KEY),
+  }).config;
+  assert.equal(escaped.mode, 'cert');
+  assert.equal(escaped.x5tS256, raw.x5tS256, 'same SPKI digest / x5t as raw form');
+  assert.equal(escaped.clientCert, TEST_CERT, 'config carries the un-escaped PEM');
+  assert.equal(escaped.clientKey, TEST_KEY);
+});
+
+test('parity: escaped CERT/KEY via _FILE boots identically (D-131-20 — applies to inline AND _FILE)', () => {
+  const raw = createOidc({
+    ...BASE,
+    OIDC_CLIENT_CERT_FILE: credFile('raw-parity.crt', TEST_CERT),
+    OIDC_CLIENT_KEY_FILE: keyFile('raw-parity.key', TEST_KEY),
+  }).config;
+  const escaped = createOidc({
+    ...BASE,
+    OIDC_CLIENT_CERT_FILE: credFile('esc-parity.crt', `${escapePem(TEST_CERT)}\n`),
+    OIDC_CLIENT_KEY_FILE: keyFile('esc-parity.key', `${escapePem(TEST_KEY)}\n`),
+  }).config;
+  assert.equal(escaped.mode, 'cert');
+  assert.equal(escaped.x5tS256, raw.x5tS256);
+});
+
+test('mixed content (real newline AND literal \\n) is treated as raw multi-line — no un-escape (D-131-21)', () => {
+  const mixed = `${TEST_CERT}\n${escapePem(TEST_KEY)}`;
+  assert.throws(
+    () => createOidc({ ...BASE, OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: mixed }),
+    err => err instanceof Error && /^oidc: cert config — /.test(err.message),
+  );
+});
+
+test('SECRET is NEVER un-escaped: an escaped SECRET stays byte-identical (D-131-20/24)', () => {
+  const oidc = createOidc({ ...BASE, OIDC_CLIENT_SECRET: 'sec\\nret' });
+  assert.equal(oidc.config.mode, 'secret');
+  assert.equal(oidc.config.clientSecret, 'sec\\nret', 'literal \\n preserved verbatim');
+});
+
 /* ---- Mode log line (D-130-9, OIDC-07) ---- */
 
 test('an enabled config emits exactly one `oidc: mode=<derived>` line through the injected sink', () => {

@@ -91,21 +91,35 @@ const text = value => String(value ?? '').trim();
    no-oracle); ONLY THEN credentials are judged, ambiguity throws, and the
    mode is derived. Fully synchronous: createOidc runs at server.js module
    scope, so fs.readFileSync only — a throw here IS the boot exit. */
-function loadCredential(env, base) {
-  const inline = String(env[`OIDC_CLIENT_${base}`] ?? '').trim();        // D-130-4
+function loadCredential(env, base, { unescapeNewlines = false } = {}) {
+  const inlineRaw = String(env[`OIDC_CLIENT_${base}`] ?? '');            // raw, untrimmed (D-130-4 judge below)
   const fileVar = `OIDC_CLIENT_${base}_FILE`;
   const filePath = String(env[fileVar] ?? '').trim();
-  if (inline && filePath) {
+  if (inlineRaw.trim() && filePath) {
     throw new Error(`oidc: ambiguous config — OIDC_CLIENT_${base} and ${fileVar} both set; exactly one credential source allowed`);
   }
-  if (!filePath) return inline || null;
   let raw;
-  try {
-    raw = fs.readFileSync(filePath, 'utf8');                             // D-130-7, sync
-  } catch {
-    throw new Error(`oidc: ${fileVar} unreadable (${filePath})`);
+  if (!filePath) {
+    raw = inlineRaw;
+  } else {
+    try {
+      raw = fs.readFileSync(filePath, 'utf8');                           // D-130-7, sync
+    } catch {
+      throw new Error(`oidc: ${fileVar} unreadable (${filePath})`);
+    }
+  }
+  /* D-131-21/22 (\n-escape, CERT/KEY ONLY — D-131-20 keeps the SECRET
+     byte-path frozen): the un-escape decision keys on the raw content
+     BEFORE trim. It fires only when the material carries no real newline
+     of its own — outer whitespace (a Docker/K8s trailing newline on a
+     *_FILE mount) is not PEM structure, so the trimmed interior is what
+     decides; content with BOTH forms stays raw multi-line (D-131-21). */
+  const probe = raw.trim();
+  if (unescapeNewlines && probe && !probe.includes('\n')) {
+    raw = probe.replaceAll('\\n', '\n');
   }
   const value = raw.trim();                                              // D-130-8
+  if (!filePath) return value || null;
   if (!value) throw new Error(`oidc: ${fileVar} resolves to empty content`);
   return value;
 }
@@ -208,8 +222,8 @@ function readConfig(env) {
   }
   const mode = hasSecret ? 'secret' : hasCert ? 'cert' : 'pkce';
   const clientSecret = mode === 'secret' ? loadCredential(env, 'SECRET') : null;
-  const clientCert = mode === 'cert' ? loadCredential(env, 'CERT') : null;
-  const clientKey = mode === 'cert' ? loadCredential(env, 'KEY') : null;
+  const clientCert = mode === 'cert' ? loadCredential(env, 'CERT', { unescapeNewlines: true }) : null;
+  const clientKey = mode === 'cert' ? loadCredential(env, 'KEY', { unescapeNewlines: true }) : null;
   /* D-131-24: the load→parse→validate→x5t pipeline lives here — never
      lazily at first token exchange (OIDC-10). */
   const x5tS256 = mode === 'cert'

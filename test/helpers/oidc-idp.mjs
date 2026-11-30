@@ -73,6 +73,18 @@ export const idp = {
      re-serialization. Test-memory only, reset per test via
      `idp.tokenBodies.length = 0`. */
   tokenBodies: [],
+  /* Phase 132 (D-132-6/7): every authorize-step query the test client
+     actually GETs lands here — {code_challenge, code_challenge_method,
+     state, nonce, client_id, redirect_uri}. Test-memory only, reset per
+     login via `idp.authorizeQueries.length = 0`. */
+  authorizeQueries: [],
+  /* Phase 132 (D-132-3): code-reuse replay Set, knob-gated via
+     tokenConfig.rejectCodeReuse. When the knob is ACTIVE, each ACCEPTED
+     token POST records `${code}|${code_verifier}` and a repeat key is a
+     400 invalid_grant. Inactive by default — an always-on Set would 400
+     honest rows that reuse literal test codes. Reset per login via
+     `idp.seenCodes.clear()`. */
+  seenCodes: new Set(),
   /* Mint one id_token per token-endpoint call. Row knobs:
      claims     — claim overrides spread over the defaults (tid: 't-1' is the
                   pinned tenant, present on every honest managed-user token)
@@ -121,6 +133,23 @@ export function startMockIdp() {
         res.end(JSON.stringify({ issuer: idp.issuer, jwks_uri: `${idp.base}/jwks`, token_endpoint: `${idp.base}/token` }));
         return;
       }
+      if (url.pathname === '/oauth2/v2.0/authorize') {
+        /* Phase 132 authorize capture (research Pitfall 2): the test client
+           GETs the start route's Location so the IdP sees the authorize
+           query the server built — the only place the S256 literal and the
+           code_challenge live before the token leg. Harmless 200. */
+        idp.authorizeQueries.push({
+          code_challenge: url.searchParams.get('code_challenge'),
+          code_challenge_method: url.searchParams.get('code_challenge_method'),
+          state: url.searchParams.get('state'),
+          nonce: url.searchParams.get('nonce'),
+          client_id: url.searchParams.get('client_id'),
+          redirect_uri: url.searchParams.get('redirect_uri'),
+        });
+        res.writeHead(200, { 'content-type': 'text/html' });
+        res.end('<html><body>mock authorize endpoint</body></html>');
+        return;
+      }
       if (url.pathname === '/jwks') {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ keys: [PUBLIC_JWK] }));
@@ -167,6 +196,20 @@ export function startMockIdp() {
           }
           const ok =
             form.get('grant_type') === 'authorization_code' && form.get('code') === idp.tokenConfig.code && verifierOk && secretOk && assertionOk;
+          /* Phase 132 (D-132-3): the code-reuse knob gates the seenCodes
+             Set — ONLY accepted token POSTs record their code|verifier key,
+             and a repeat key is the same 400 invalid_grant shape as the
+             branch below. Knob OFF (default): the Set is untouched, so
+             honest rows reusing literal test codes still pass. */
+          if (ok && idp.tokenConfig.rejectCodeReuse) {
+            const reuseKey = `${form.get('code')}|${form.get('code_verifier')}`;
+            if (idp.seenCodes.has(reuseKey)) {
+              res.writeHead(400, { 'content-type': 'application/json' });
+              res.end(JSON.stringify({ error: 'invalid_grant' }));
+              return;
+            }
+            idp.seenCodes.add(reuseKey);
+          }
           if (!ok) {
             res.writeHead(400, { 'content-type': 'application/json' });
             res.end(JSON.stringify({ error: 'invalid_grant' }));

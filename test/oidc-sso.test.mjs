@@ -1148,3 +1148,91 @@ test('a flow entry older than the TTL is rejected at the callback even though st
     await srv.stop();
   }
 });
+
+/* ---------------- Phase 132 (OIDC-08): fresh-S256-verifier matrix rows ----------------
+   Per D-132-6/7: in EACH mode (pkce/secret/cert) every login sends a FRESH
+   64-char base64url code_verifier on the token POST and an S256
+   code_challenge on the authorize query, byte-proven against the mock IdP.
+   The proof needs the authorize leg actually driven (research Pitfall 2 —
+   the test client never GETs the authorize URL before these rows) plus the
+   per-login tokenBodies snapshot discipline (Pitfall 6). */
+
+const VERIFIER_RE = /^[A-Za-z0-9_-]{64}$/;
+const sha256b64u = s => crypto.createHash('sha256').update(s).digest('base64url');
+
+/* Per-login IdP capture discipline (Pitfall 6): reset the authorizeQueries
+   capture and the code-reuse Set, and return the tokenBodies length
+   snapshot to read against — assertions see ONLY this login's bodies. */
+function resetIdpCaptures() {
+  idp.authorizeQueries.length = 0;
+  idp.seenCodes.clear();
+  return idp.tokenBodies.length;
+}
+
+test('Phase 132 secret-mode row: a login sends a FRESH 64-char S256 verifier, byte-proven against the IdP authorize capture (D-132-6/7)', async () => {
+  const srv = await startServer({
+    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer },
+  });
+  try {
+    /* --- login 1: full D-132-7 byte assertions --- */
+    const before1 = resetIdpCaptures();
+    const start1 = await nav(srv.base, '/api/auth/oidc/start');
+    assert.equal(start1.status, 302);
+    /* Pitfall 2: actually GET the authorize Location so the mock IdP
+       captures the query the server built. */
+    const az1 = await fetch(start1.location, { redirect: 'manual' });
+    assert.equal(az1.status, 200, 'the authorize endpoint served the drive-by GET');
+    assert.equal(idp.authorizeQueries.length, 1, 'the authorize query was captured');
+    const azQ1 = idp.authorizeQueries[0];
+    idp.tokenConfig = { code: 'fsv-code-1', claims: { nonce: azQ1.nonce, email_verified: true } };
+    const cb1 = await nav(
+      srv.base,
+      `/api/auth/oidc/callback?code=fsv-code-1&state=${encodeURIComponent(azQ1.state)}`,
+      flowCookieOf(start1.cookies),
+    );
+    assert.equal(cb1.status, 302);
+    if (cb1.location !== '/') console.log('SERVER OUT:', srv.output());
+    assert.equal(cb1.location, '/', 'the secret-mode login signed in');
+    assert.ok(sessionCookieOf(cb1.cookies), 'a session was minted');
+    assert.equal(idp.tokenBodies.length, before1 + 1, 'exactly one token POST since the snapshot');
+    const form1 = new URLSearchParams(idp.tokenBodies[idp.tokenBodies.length - 1]);
+    const verifier1 = form1.get('code_verifier');
+    assert.match(verifier1, VERIFIER_RE, 'a fresh 64-char base64url code_verifier rode the token POST');
+    /* PINNED RULING A2: the S256 literal lives on the AUTHORIZE query —
+       never on the token POST body. */
+    assert.equal(azQ1.code_challenge_method, 'S256', 'code_challenge_method=S256 pinned on the authorize query');
+    assert.ok(!form1.has('code_challenge_method'), 'the token POST carries no code_challenge_method');
+    /* T-132-05: IdP-side recompute — sha256(captured verifier) must equal
+       the captured authorize code_challenge. */
+    assert.equal(sha256b64u(verifier1), azQ1.code_challenge, 'sha256(code_verifier) recomputes the captured code_challenge');
+    /* PINNED RULING A3 (pkce/secret): redirect_uri is the byte-asserted
+       shared param — aud byte-assert is cert-row only (no assertion JWT
+       exists in these POSTs). */
+    assert.equal(form1.get('redirect_uri'), azQ1.redirect_uri, 'redirect_uri byte-equal between authorize query and token POST');
+    assert.equal(form1.get('client_id'), azQ1.client_id, 'client_id byte-equal across both legs');
+
+    /* --- freshness (T-132-04): a second login in the SAME mode reuses
+       NO verifier — snapshot discipline per login (Pitfall 6). --- */
+    const before2 = resetIdpCaptures();
+    const start2 = await nav(srv.base, '/api/auth/oidc/start');
+    assert.equal(start2.status, 302);
+    const az2 = await fetch(start2.location, { redirect: 'manual' });
+    assert.equal(az2.status, 200);
+    const azQ2 = idp.authorizeQueries[0];
+    idp.tokenConfig = { code: 'fsv-code-2', claims: { nonce: azQ2.nonce, email_verified: true } };
+    const cb2 = await nav(
+      srv.base,
+      `/api/auth/oidc/callback?code=fsv-code-2&state=${encodeURIComponent(azQ2.state)}`,
+      flowCookieOf(start2.cookies),
+    );
+    assert.equal(cb2.location, '/', 'the second login also signed in');
+    assert.equal(idp.tokenBodies.length, before2 + 1, 'snapshot discipline: only the second login\'s body is new');
+    const form2 = new URLSearchParams(idp.tokenBodies[idp.tokenBodies.length - 1]);
+    const verifier2 = form2.get('code_verifier');
+    assert.match(verifier2, VERIFIER_RE);
+    assert.notEqual(verifier2, verifier1, 'two logins in the same mode NEVER reuse a verifier');
+    assert.equal(sha256b64u(verifier2), azQ2.code_challenge, 'the second challenge recomputes from the second verifier');
+  } finally {
+    await srv.stop();
+  }
+});

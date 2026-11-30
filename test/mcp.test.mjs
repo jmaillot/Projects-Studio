@@ -203,6 +203,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'restore_task',
     'run_view',
     'search_tasks',
+    'search_tasks_advanced',
     'send_notification',
     'set_dependencies',
     'toggle_subtask',
@@ -1994,4 +1995,39 @@ test('126-02: notifications — member_id self-scope, honest by, dead-user/self 
       db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), wsId);
     });
   }
+});
+
+/* ---- 127-01: search_tasks_advanced — rich search (Phase 127, D-127-1..4) ---- */
+
+test('127-01: search_tasks_advanced — Élodie accent round-trip, both-empty refusal, short-query honesty', async () => {
+  /* Accent fixture class from test/search-fts.test.mjs:34-58, through the REAL
+     server round-trip: create_task folds at write (syncTaskFts), the query
+     folds at read (searchTerms) — the MCP layer proves both ends. */
+  const created = await callTool(writeKey, 'create_task', { project: 'TEST', title: 'Élodie fiche carte' });
+  assert.equal(created.isError, false, `create must succeed: ${JSON.stringify(created.data)}`);
+  const elodieId = created.data.task.id;
+
+  const hit = await callTool(writeKey, 'search_tasks_advanced', { query: 'Élodie' });
+  assert.equal(hit.isError, false, `search must succeed: ${JSON.stringify(hit.data)}`);
+  assert.equal(hit.data.query, 'Élodie', 'query echoed AS GIVEN (raw)');
+  assert.deepEqual(hit.data.filters, {}, 'filters echo present even when empty (D-127-4 envelope)');
+  assert.ok(
+    hit.data.tasks.some(t => t.id === elodieId),
+    'accent-folded query matches through the MCP layer (SC-1, SQLite leg)',
+  );
+  /* Row shape: the exact taskOut rows (D-127-4) — no second shape. */
+  const row = hit.data.tasks.find(t => t.id === elodieId);
+  assert.equal(row.title, 'Élodie fiche carte');
+  assert.equal(row.projectKey, 'TEST');
+  assert.ok('subtasksTotal' in row && 'assigneeName' in row, 'taskOut row shape reused verbatim');
+
+  /* D-127-1: both-empty refused with the pinned message (RAW-args level). */
+  const empty = await callTool(writeKey, 'search_tasks_advanced', {});
+  assert.equal(empty.isError, true);
+  assert.equal(empty.data, 'nothing to search — pass a query or at least one filter');
+
+  /* Trap 4(b): a query folding to [] is NOT an error — honest empty result. */
+  const short = await callTool(writeKey, 'search_tasks_advanced', { query: 'a' });
+  assert.equal(short.isError, false, `a folding-to-empty query must not error: ${JSON.stringify(short.data)}`);
+  assert.deepEqual({ total: short.data.total, tasks: short.data.tasks }, { total: 0, tasks: [] });
 });

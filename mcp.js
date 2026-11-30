@@ -27,7 +27,12 @@
    read and written as one opaque JSON column, exactly like server.js.
    ===================================================================== */
 import crypto from 'node:crypto';
-import { syncTaskFts } from './db-adapter.mjs';
+import { searchTasks, syncTaskFts } from './db-adapter.mjs';
+/* [127-01] The ONE query sanitization path (D-13/D-15, pinned by
+   test/search-terms-drift.test.mjs): raw agent query → pre-folded
+   [a-z0-9]+ tokens ≥2 chars. Never a fourth inline fold, never raw
+   input into searchTasks (T-127-02). */
+import { searchTerms } from './search-terms.mjs';
 /* [65-05, T-65-11] The ONE tree validator/normalizer (the same module the
    mergeClientDoc funnel uses) — MCP writes are not a trusted bypass. */
 import { normalizeTaskSubtasks, validateSubtree } from './src/core/subtree.js';
@@ -55,6 +60,12 @@ import { INVITE_DOMAINS, emailDomainRefusal } from './domains.js';
    are what the document holds — this module reads and writes them verbatim,
    never a display name. */
 export const MCP_STATUSES = ['backlog', 'todo', 'progress', 'review', 'done'];
+/* [127-01] Broad-FTS pre-selection cap (D-127-2): rank truncation BEFORE
+   in-JS filtering creates false negatives, so the advanced search fetches
+   up to 1000 ranked hits — ORDER BY precedes LIMIT on both engines, the
+   ordering survives. Passed explicitly: forgetting it silently gets the
+   adapter default of 30. */
+export const FTS_MATCH_CAP = 1000;
 export const MCP_PRIORITIES = ['none', 'urgent', 'high', 'medium', 'low']; // 'none' = UI-canonical cleared value (PRIOS, constants.js)
 /* Project lifecycle ids (src/core/constants.js PSTAT). */
 export const MCP_PROJECT_STATUSES = ['planning', 'active', 'risk', 'hold', 'complete'];
@@ -1251,7 +1262,8 @@ export function createMcp(deps) {
       },
     },
     search_tasks: {
-      description: 'Search task titles, descriptions and task keys in the workspace (accent-folded, case-insensitive).',
+      description:
+        'Search task titles, descriptions and task keys in the workspace (accent-folded, case-insensitive). For expressive queries — filters and full-text composition — use search_tasks_advanced.',
       schema: { query: { t: 's', req: true }, limit: { t: 'n', min: 1, max: 50, def: 20 } },
       run: async (ctx, a) => {
         const doc = await loadDoc(ctx.ws);
@@ -1265,6 +1277,43 @@ export function createMcp(deps) {
           .filter(t => fold(t.title).includes(q) || fold(t.desc).includes(q) || fold(t.key).includes(q))
           .slice(0, a.limit ?? 20);
         return { query: a.query, total: rows.length, tasks: await Promise.all(await Promise.all(rows.map(t => taskOut(ctx, t, doc)))) };
+      },
+    },
+    /* [127-01, Phase 127] Rich search (D-127-1..4): full-text match through the
+       dual-engine searchTasks seam (SQLite FTS5 / Postgres task_search_projection)
+       composed with in-JS cross-filters over visibleTasks. Pipeline order is
+       FIXED (D-127-2): broad FTS at FTS_MATCH_CAP (rank order survives — ORDER BY
+       precedes LIMIT on both engines) → intersection with visibleTasks(ctx, doc)
+       (task_id join ONLY — hits carry no ACLs and the pg branch returns extra
+       columns; visibility is re-derived from the live doc per call, never cached,
+       T-127-01) → filters → limit LAST. An empty intersection is an honest empty
+       result — no unfiltered fallback exists anywhere (SRCH-03, T-127-04).
+       The both-empty refusal reads the RAW args, never post-fold terms (Trap 4:
+       query "a" folds to [] and must stay distinguishable from both-empty).
+       Rows reuse taskOut (D-127-4); filters are echoed AS APPLIED — assignee
+       resolved to the member id, project to the project id. search_tasks above
+       stays byte-untouched (D-127-3 coexistence). */
+    search_tasks_advanced: {
+      description:
+        'Advanced search: accent-folded full-text match combined with filters (status, assignee, labels, dueFrom/dueTo, project — Task 2). Query and filters compose as intersection — an empty intersection returns an empty result, never unfiltered matches. Results are ranked by text-match rank (not last-updated).',
+      schema: { query: { t: 's' }, limit: { t: 'n', min: 1, max: 200, def: 50 } },
+      run: async (ctx, a) => {
+        /* D-127-1: empty query + no filters is refused (RAW args). */
+        if (a.query === undefined) throw toolError('nothing to search — pass a query or at least one filter');
+        const doc = await loadDoc(ctx.ws);
+        /* Fold at the query boundary: only searchTerms output reaches the
+           adapter — no raw string, no match-syntax injection (T-127-02). */
+        const hits = await searchTasks(ctx.ws.id, searchTerms(a.query), FTS_MATCH_CAP);
+        /* Engine-agnostic join: take hit.task_id only, discard project_id/folded. */
+        const idSet = new Set(hits.map(h => h.task_id));
+        /* Visibility re-derived per call from the live doc (SRCH-02). */
+        const vis = await visibleTasks(ctx, doc);
+        const byId = new Map(vis.map(t => [t.id, t]));
+        /* Preserve the adapter's rank order — do NOT re-sort by updated. */
+        const matched = hits.map(h => byId.get(h.task_id)).filter(Boolean);
+        /* Limit LAST: slice AFTER the intersection. */
+        const rows = matched.slice(0, a.limit ?? 50);
+        return { query: a.query, filters: {}, total: rows.length, tasks: await Promise.all(rows.map(t => taskOut(ctx, t, doc))) };
       },
     },
     /* Workspace row settings (name/slug/color) — the PATCH /api/workspaces/:slug

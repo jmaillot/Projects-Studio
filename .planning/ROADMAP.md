@@ -118,9 +118,9 @@ Plans:
   4. `list_governance_findings` and `list_group_mappings` gate on `isInstanceAdmin` + `SUPER_ACCESS` identically to the `/api/governance` GET routes — same-refusal fixture matrix across {admin, member, non-admin} × {SUPER_ACCESS true, false}
   5. Every ops tool call — reads included — lands an `audit_log` row under the existing discipline (actor = key owner, target = the queried resource), proven by an audit-row assertion per tool
 
-**Plans**: 1/2 plans executed
+**Plans**: 2/2 plans executed
 - [x] 128-01-PLAN.md — caps in authenticate (per-call ctx.caps, deps injection) + backup trio with D-19 whitelist
-- [ ] 128-02-PLAN.md — governance pair behind hardened gate + audit threading + full fixture matrix
+- [x] 128-02-PLAN.md — governance pair behind hardened gate + audit threading + full fixture matrix
 
 ---
 
@@ -155,5 +155,5 @@ Phases execute in numeric order: 126 → 127 → 128 → 129 (127 is content-ind
 |-------|----------------|--------|-----------|
 | 126. MCP Doc-Surface Tools | 2/2 | Complete    | 2026-11-30 |
 | 127. MCP Rich Search | 1/1 | Complete    | 2026-11-30 |
-| 128. MCP Ops Read-Only Surface | 1/2 | In Progress|  |
+| 128. MCP Ops Read-Only Surface | 2/2 | In Progress|  |
 | 129. MCP Outbound Push | 0/? | Not started | - |

@@ -62,8 +62,8 @@ Backup and governance health are operator-session surfaces — an agent monitori
 - [x] **OPS-01**: architecture = option (b) capability inheritance — `authenticate` loads the key owner's `instance_roles` (same query shape as REST) and exposes `ctx.caps = {BACKUP_MANAGE, RESTORE_USE, isInstanceAdmin, SUPER_ACCESS}`; zero schema, zero new key type
 - [ ] **OPS-02 (anti-requirement, hard)**: the `SUPER_ACCESS=false` composition mirrors `server.js:189-199` EXACTLY — under `SUPER_ACCESS=false` an admin keeps workspace powers but governance access is refused; if MCP's composition differs in any way, MCP is an accidental bypass of the owner's hardening switch. Governance reads additionally refuse unless `SUPER_ACCESS` is truthy at boot
 - [x] **OPS-03**: backup read tools (`list_backup_runs`, `get_backup_status`, `verify_backup_checksum`) gate on `ctx.caps.BACKUP_MANAGE` mirroring `hasInstanceRole(CAP.BACKUP_MANAGE)` — frozen D-19 payload, run history, sha256 sidecar only; **never** expose filesystem paths, destination credentials, or archive bytes
-- [ ] **OPS-04**: governance read tools (`list_governance_findings`, `list_group_mappings`) gate on `isInstanceAdmin` + `SUPER_ACCESS` identically to the `/api/governance` GET routes
-- [ ] **OPS-05**: every ops tool call lands in `audit_log` under the existing discipline (actor = key owner, target = the queried resource), reads included
+- [x] **OPS-04**: governance read tools (`list_governance_findings`, `list_group_mappings`) gate on `isInstanceAdmin` + `SUPER_ACCESS` identically to the `/api/governance` GET routes
+- [x] **OPS-05**: every ops tool call lands in `audit_log` under the existing discipline (actor = key owner, target = the queried resource), reads included
 
 ### Outbound push (PUSH)
 

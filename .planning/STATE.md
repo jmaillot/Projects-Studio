@@ -6,16 +6,16 @@ current_phase: 128
 current_phase_name: MCP Ops Read-Only Surface
 current_plan: Not started
 status: planning
-stopped_at: Completed 128-01-PLAN.md
-last_updated: "2026-11-30T11:28:59.428Z"
+stopped_at: Completed 128-02-PLAN.md
+last_updated: "2026-11-30T11:47:11.646Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 127 complete, transitioned to Phase 128
-state_head: f5ccb14db6fc1d353ed876a65541e82e518f85ec
+state_head: 5834a65a97347daa80b157c7b1a185c4c4a5ee5b
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 5
-  completed_plans: 4
+  completed_plans: 5
   percent: 50
 ---
 
@@ -54,6 +54,7 @@ Progress: [█████░░░░░] 50%
 | Phase 126 P02 | ~18 min | 3 tasks | 2 files |
 | Phase 127 P01 | 2h | 3 tasks | 3 files |
 | Phase 128 P01 | 65m | 2 tasks | 4 files |
+| Phase 128 P02 | 35m | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -112,8 +113,8 @@ Progress: [█████░░░░░] 50%
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T11:28:50.335Z
-**Stopped at:** Completed 128-01-PLAN.md
+**Last session:** 2026-11-30T11:47:11.603Z
+**Stopped at:** Completed 128-02-PLAN.md
 **Resume file:** None
 
 - **Last action:** roadmap for phases 126–129 written; PROJECT.md Next Milestone Goals updated;
@@ -128,3 +129,5 @@ Progress: [█████░░░░░] 50%
 - [Phase 127]: search_tasks_advanced: intersection pipeline FTS(1000)→visibleTasks→filters→limit LAST; project filter resolves exact key (production contract), not prefix
 - [Phase 128]: D-128-5: list_backup_runs replicates REST visible() verbatim via deps-injected membershipOf (fail-closed)
 - [Phase 128]: Caps recompute per request in handle() — revocation latency one call (T-128-03); verifyChecksum deps primitive is local-only
+- [Phase 128]: Governance gate hardened: MCP list_group_mappings/list_governance_findings require isInstanceAdmin AND SUPER_ACCESS at boot — deliberate documented divergence from REST's admin-alone guard (D-128-1)
+- [Phase 128]: list_governance_findings is a derived projection of the group-mappings rows (one query, JS projection, evidence-only) — no second data source, no dump (D-128-2)

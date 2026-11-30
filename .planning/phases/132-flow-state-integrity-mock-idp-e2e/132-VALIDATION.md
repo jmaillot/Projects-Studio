@@ -19,20 +19,20 @@ created: "2026-11-30"
 
 | Property | Value |
 |----------|-------|
-| **Framework** | {pytest 7.x / jest 29.x / vitest / go test / other} |
-| **Config file** | {path or "none — Wave 0 installs"} |
-| **Quick run command** | `{quick command}` |
-| **Full suite command** | `{full command}` |
-| **Estimated runtime** | ~132 seconds |
+| **Framework** | node:test built-in runner (Node v24.21.0, zero new deps) |
+| **Config file** | none — `node --test` convention |
+| **Quick run command** | `node --test test/oidc-sso.test.mjs` |
+| **Full suite command** | `npm test` (`node --test --test-concurrency=2 test/*.test.mjs`) |
+| **Estimated runtime** | <60 seconds (e2e suites spawn servers; full suite ~2 min) |
 
 ---
 
 ## Sampling Rate
 
-- **After every task commit:** Run `{quick run command}`
-- **After every plan wave:** Run `{full suite command}`
+- **After every task commit:** Run `node --test test/oidc-sso.test.mjs` (plus touched suites: oidc-idp/oidc.js changes → also `node --test test/oidc-config.test.mjs test/oidc-byte-pin.test.mjs`)
+- **After every plan wave:** Run `npm test`
 - **Before `/gsd-verify-work`:** Full suite must be green
-- **Max feedback latency:** 132 seconds
+- **Max feedback latency:** ~2 minutes
 
 ---
 
@@ -40,7 +40,13 @@ created: "2026-11-30"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 132-01-01 | 01 | 1 | REQ-{XX} | T-132-01 / — | {expected secure behavior or "N/A"} | unit | `{command}` | ✅ / ❌ W0 | ⬜ pending |
+| 132-01-01 | 01 | 1 | OIDC-11 | T-132-01+ | clock-seam guard (checkpoint:decision) | checkpoint | n/a — human decision gate | n/a | ⬜ pending |
+| 132-01-02 | 01 | 1 | OIDC-11 | T-132-02+ | TTL-expiry arm rejected at callback (D-132-9/10) | e2e | `node --test test/oidc-sso.test.mjs` | ✅ | ⬜ pending |
+| 132-01-03 | 01 | 1 | OIDC-11 | — | single-process limitation: boot log line + DEPLOY.md note (D-132-4a/b) | doc + log | `node --test test/oidc-sso.test.mjs test/oidc-config.test.mjs && grep -c "flow state is in-memory" docs/DEPLOY.md && grep -v '^#' server.js \| grep -c "flow state in-memory"` | ✅ | ⬜ pending |
+| 132-02-01 | 02 | 2 | OIDC-08 | T-132-05+ | IdP authorize capture + knob-gated rejectCodeReuse/seenCodes (D-132-3) | e2e | `node --test test/oidc-sso.test.mjs test/oidc-byte-pin.test.mjs` | ✅ | ⬜ pending |
+| 132-02-02 | 02 | 2 | OIDC-08 | T-132-03+ | per-mode fresh-S256 rows at full D-132-7 depth + freshness (D-132-6/7) | e2e | `node --test test/oidc-sso.test.mjs test/oidc-byte-pin.test.mjs test/oidc-assertion.test.mjs` | ✅ | ⬜ pending |
+| 132-03-01 | 03 | 3 | OIDC-11 | T-132-02+ | replayed callback → sso=error, no token POST, cookie cleared (D-132-2/8); IdP code-reuse 400 | e2e | `node --test test/oidc-sso.test.mjs` | ✅ | ⬜ pending |
+| 132-03-02 | 03 | 3 | OIDC-11 | T-132-04+ | TRUE process-restart mid-login → clean sso=error (D-132-5) | e2e | `node --test test/oidc-sso.test.mjs test/oidc-config.test.mjs && npm test` | ✅ | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -48,11 +54,7 @@ created: "2026-11-30"
 
 ## Wave 0 Requirements
 
-- [ ] `{tests/test_file.py}` — stubs for REQ-{XX}
-- [ ] `{tests/conftest.py}` — shared fixtures
-- [ ] `{framework install}` — if no framework detected
-
-*If none: "Existing infrastructure covers all phase requirements."*
+- [x] Existing infrastructure covers all phase requirements — `test/oidc-sso.test.mjs`, `test/helpers/oidc-idp.mjs`, `test/helpers/server.mjs`, committed cert fixtures all exist. New content lands INSIDE existing files; no new test files required.
 
 ---
 
@@ -60,19 +62,19 @@ created: "2026-11-30"
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
-| {behavior} | REQ-{XX} | {reason} | {steps} |
+| Real multi-instance deployment behavior (flow state shared/sticky) | OIDC-11 | Requires a real multi-process deployment to observe | Deploy two instances behind a load balancer without sticky sessions; observe a login failing at callback with sso=error — the documented limitation, not a bug |
 
-*If none: "All phase behaviors have automated verification."*
+*All other phase behaviors have automated verification.*
 
 ---
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 132s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify with `<fails_when>` (filled this pass; checkpoint task exempt)
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references (none — infra exists)
+- [x] No watch-mode flags
+- [x] Feedback latency < 2 min
+- [ ] `nyquist_compliant: true` set in frontmatter (set by validate-phase §6)
 
-**Approval:** {pending / approved YYYY-MM-DD}
+**Approval:** approved 2026-11-30 (plan-phase checker revision pass; source: 132-RESEARCH.md Validation Architecture)

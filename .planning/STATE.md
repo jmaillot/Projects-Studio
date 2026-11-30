@@ -2,21 +2,21 @@
 gsd_state_version: "1.0"
 milestone: v3.15
 milestone_name: MCP v2 — the Complete Agent Surface
-current_phase: 128
-current_phase_name: MCP Ops Read-Only Surface
+current_phase: 129
+current_phase_name: MCP Outbound Push
 current_plan: Not started
 status: planning
-stopped_at: Completed 128-02-PLAN.md
-last_updated: "2026-11-30T11:47:11.646Z"
+stopped_at: "Phase 128 complete (2/2 plans, WR-01 fixed, verifier 7/7 + 2 human items resolved) — next: phase 129 mcp-outbound-push (last phase of v3.15)"
+last_updated: "2026-11-30T12:16:01.995Z"
 last_activity: 2026-11-30
-last_activity_desc: Phase 127 complete, transitioned to Phase 128
-state_head: 5834a65a97347daa80b157c7b1a185c4c4a5ee5b
+last_activity_desc: Phase 128 complete, transitioned to Phase 129
+state_head: cff381b2d59423dfdee57d8af033851459528f95
 progress:
   total_phases: 4
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 5
   completed_plans: 5
-  percent: 50
+  percent: 75
 ---
 
 # Project State: Projects Studio — v3.15 MCP v2 — the Complete Agent Surface
@@ -34,13 +34,13 @@ See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.15 milestone start)
 
 ## Current Position
 
-Phase: 128 — MCP Ops Read-Only Surface
+Phase: 129 — MCP Outbound Push
 Current Plan: Not started
 Total Plans in Phase: 0
 Status: Ready to plan
-Last activity: 2026-11-30 — Phase 127 complete, transitioned to Phase 128
+Last activity: 2026-11-30 — Phase 128 complete, transitioned to Phase 129
 
-Progress: [█████░░░░░] 50%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
@@ -113,9 +113,9 @@ Progress: [█████░░░░░] 50%
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T11:47:11.603Z
-**Stopped at:** Completed 128-02-PLAN.md
-**Resume file:** None
+**Last session:** 2026-11-30T12:16:01.946Z
+**Stopped at:** Phase 128 complete (2/2 plans, WR-01 fixed, verifier 7/7 + 2 human items resolved) — next: phase 129 mcp-outbound-push (last phase of v3.15)
+**Resume file:** .planning/phases/128-mcp-ops-read-only-surface/128-02-SUMMARY.md
 
 - **Last action:** roadmap for phases 126–129 written; PROJECT.md Next Milestone Goals updated;
   MILESTONES.md v3.15 start recorded; STATE.md reset.

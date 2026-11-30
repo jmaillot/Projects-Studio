@@ -31,7 +31,7 @@
 
 - [x] **Phase 126: MCP Doc-Surface Tools** — templates, saved views, label write, notification write, prefs read (13 requirements, zero schema) (completed 2026-11-30)
 - [x] **Phase 127: MCP Rich Search** — hybrid FTS5 + in-JS cross-filters with visibility parity (3 requirements) (completed 2026-11-30)
-- [ ] **Phase 128: MCP Ops Read-Only Surface** — backup/governance reads behind capability inheritance, SUPER_ACCESS parity (5 requirements)
+- [x] **Phase 128: MCP Ops Read-Only Surface** — backup/governance reads behind capability inheritance, SUPER_ACCESS parity (5 requirements) (completed 2026-11-30)
 - [ ] **Phase 129: MCP Outbound Push** — per-session SSE change events replacing the GET 405 (4 requirements)
 
 **Coverage: 25/25 requirements mapped — 126 → 13 (TPL-01..03, VW-01..03, LBL-01..03, NTF-01..03, PREF-01) · 127 → 3 (SRCH-01..03) · 128 → 5 (OPS-01..05) · 129 → 4 (PUSH-01..04).** Zero orphans, zero duplicates.
@@ -118,7 +118,7 @@ Plans:
   4. `list_governance_findings` and `list_group_mappings` gate on `isInstanceAdmin` + `SUPER_ACCESS` identically to the `/api/governance` GET routes — same-refusal fixture matrix across {admin, member, non-admin} × {SUPER_ACCESS true, false}
   5. Every ops tool call — reads included — lands an `audit_log` row under the existing discipline (actor = key owner, target = the queried resource), proven by an audit-row assertion per tool
 
-**Plans**: 2/2 plans executed
+**Plans**: 2/2 plans complete
 - [x] 128-01-PLAN.md — caps in authenticate (per-call ctx.caps, deps injection) + backup trio with D-19 whitelist
 - [x] 128-02-PLAN.md — governance pair behind hardened gate + audit threading + full fixture matrix
 
@@ -142,7 +142,11 @@ Plans:
   3. Change events emit from the existing write paths (`writeDoc`/`updateDoc`/ops mutations) via an emitter hook with their transactional discipline unchanged — the pre-existing write-path suites pass unmodified, and the SSE lifecycle (idle reaper, write-lock vs pipelined POST) designed at discuss is implemented as designed
   4. No event carries data the subscriber's key could not have fetched: event payloads pass the same visibility rules as the tools — private-project events never reach a non-reader subscriber and ops-capped events never reach a caps-less one (visibility-parity fixture matrix)
 
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+- [ ] 129-01-PLAN.md — Wave-0 streaming helpers + GET SSE tracer through the unchanged funnel + resources methods + capabilities (PUSH-01, PUSH-02)
+- [ ] 129-02-PLAN.md — post-commit emit hook (writeDoc/updateDoc/backup transitions) + per-delivery filter + hollow payload + lifecycle (sweep, corpse cleanup, ring) (PUSH-03, PUSH-04)
 
 ---
 
@@ -155,5 +159,5 @@ Phases execute in numeric order: 126 → 127 → 128 → 129 (127 is content-ind
 |-------|----------------|--------|-----------|
 | 126. MCP Doc-Surface Tools | 2/2 | Complete    | 2026-11-30 |
 | 127. MCP Rich Search | 1/1 | Complete    | 2026-11-30 |
-| 128. MCP Ops Read-Only Surface | 2/2 | In Progress|  |
+| 128. MCP Ops Read-Only Surface | 2/2 | Complete    | 2026-11-30 |
 | 129. MCP Outbound Push | 0/? | Not started | - |

@@ -363,6 +363,12 @@ const OIDC_FLOW_TTL_MS = 10 * 60 * 1000;
    id_token check need them verbatim — they never touch a cookie or any
    persistent store (T-30-01/T-30-02/T-30-03). Pruned on every start. */
 const OIDC_FLOWS = new Map();
+/* Phase 132 (D-132-10): test-injectable clock for the OIDC_FLOWS TTL. The
+   offset is 0 at boot and only the test-token-gated /api/internal/oidc-clock
+   route ever moves it — production behavior is byte-identical to now().
+   Tests never touch the Map itself (map surgery banned). */
+let oidcClockSkew = 0;
+const oidcNow = () => now() + oidcClockSkew;
 /* Timing-safe compare over two fixed-length sha256 hex digests. */
 function timingSafeHex(aHex, bHex) {
   const a = Buffer.from(String(aHex), 'hex');
@@ -6872,9 +6878,9 @@ async function handleApi(req, res, url) {
       nonce,
       verifier,
       redirectUri,
-      createdAt: now(),
+      createdAt: oidcNow(),
     });
-    for (const [key, entry] of OIDC_FLOWS) if (now() - entry.createdAt > OIDC_FLOW_TTL_MS) OIDC_FLOWS.delete(key);
+    for (const [key, entry] of OIDC_FLOWS) if (oidcNow() - entry.createdAt > OIDC_FLOW_TTL_MS) OIDC_FLOWS.delete(key);
 
     const secure = SECURE_COOKIE === 'true' || (SECURE_COOKIE === 'auto' && proto(req) === 'https');
     appendCookie(res, `${OIDC_FLOW_COOKIE}=${flowKey}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${OIDC_FLOW_TTL_MS / 1000}${secure ? '; Secure' : ''}`);
@@ -6898,7 +6904,7 @@ async function handleApi(req, res, url) {
          so a replayed ?code&state with the same flow cookie finds nothing. */
       const flow = flowKey ? OIDC_FLOWS.get(flowKey) : null;
       if (flowKey) OIDC_FLOWS.delete(flowKey);
-      if (!flow || now() - flow.createdAt > OIDC_FLOW_TTL_MS) return errorRedirect();
+      if (!flow || oidcNow() - flow.createdAt > OIDC_FLOW_TTL_MS) return errorRedirect();
 
       const code = String(url.searchParams.get('code') || '');
       const state = String(url.searchParams.get('state') || '');
@@ -7507,6 +7513,23 @@ async function handleApi(req, res, url) {
       logWarn('sso callback: token exchange or verification failed; redirecting to generic error');
       return errorRedirect();
     }
+  }
+
+  /* Phase 132 (D-132-10): test-only clock offset for the OIDC_FLOWS TTL —
+     the guard mirrors the four test-token internal routes above. The route
+     exists ONLY while OIDC_TEST_CLOCK_TOKEN is set (the node:test harness
+     sets it); unset in production the path 404s like any unknown route. It
+     only shifts the TTL comparison's clock — no map access, no state
+     inspection, and the offset resets to 0 in the harness row cleanup. */
+  if (pathname === '/api/internal/oidc-clock' && method === 'POST') {
+    if (!process.env.OIDC_TEST_CLOCK_TOKEN || req.headers['x-oidc-clock-token'] !== process.env.OIDC_TEST_CLOCK_TOKEN) {
+      return fail(res, 404, 'notFound', 'Not found');
+    }
+    const body = await readJson(req).catch(() => ({}));
+    const skewMs = Number(body?.skewMs);
+    if (!Number.isFinite(skewMs)) return fail(res, 400, 'badRequest', 'Bad request');
+    oidcClockSkew = skewMs;
+    return json(res, 200, { skewMs: oidcClockSkew });
   }
 
   if (pathname === '/api/auth/login' && method === 'POST') {

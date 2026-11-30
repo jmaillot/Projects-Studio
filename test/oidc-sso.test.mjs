@@ -1080,3 +1080,71 @@ test('SSO-06/D-08: SSO-only is REVERSIBLE — clearing the flag reopens password
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/* Phase 132 (D-132-9 + D-132-10): the TTL-expiry arm of the consume-once
+   invariant. A flow entry older than OIDC_FLOW_TTL_MS is rejected at the
+   callback even though it is still present in OIDC_FLOWS — proving the
+   expiry arm, not just the deletion arm. The age comes from the
+   test-token-gated clock route (option A: OIDC_TEST_CLOCK_TOKEN env +
+   x-oidc-clock-token header, mirroring the four internal test-token
+   routes); the test NEVER touches the OIDC_FLOWS Map directly. */
+test('a flow entry older than the TTL is rejected at the callback even though still present (D-132-9)', async () => {
+  const srv = await startServer({
+    env: {
+      OIDC_ENABLED: 'true',
+      OIDC_TENANT_ID: 't-1',
+      OIDC_CLIENT_ID: 'cid',
+      OIDC_CLIENT_SECRET: 'sec',
+      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_TEST_CLOCK_TOKEN: 'clock-token-132',
+    },
+  });
+  try {
+    const clock = skew =>
+      fetch(`${srv.base}/api/internal/oidc-clock`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-oidc-clock-token': 'clock-token-132' },
+        body: JSON.stringify({ skewMs: skew }),
+      });
+
+    /* Guard check: without the matching token header the route is a bare
+       404 — the exact no-oracle shape of an unknown route. */
+    const ungated = await fetch(`${srv.base}/api/internal/oidc-clock`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ skewMs: 0 }),
+    });
+    assert.equal(ungated.status, 404, 'the clock route 404s without the token header');
+
+    /* 1. start: flow entry created with createdAt under the (unskewed) clock. */
+    const start = await nav(srv.base, '/api/auth/oidc/start');
+    assert.equal(start.status, 302);
+    const flowCookie = flowCookieOf(start.cookies);
+    assert.ok(flowCookie, 'start set the transient flow cookie');
+
+    /* 2. age the clock past the TTL — the entry stays in the Map, but its
+       createdAt is now older than OIDC_FLOW_TTL_MS as seen by the TTL arm. */
+    const aged = await clock(10 * 60 * 1000 + 60000);
+    assert.equal(aged.status, 200);
+
+    /* 3. callback with the old cookie + code/state → the expiry arm lands on
+       the ONE generic failure surface before any token exchange. */
+    const callback = await nav(
+      srv.base,
+      `/api/auth/oidc/callback?code=ttl-code-1&state=${encodeURIComponent('any-state')}`,
+      flowCookie,
+    );
+    assert.equal(callback.status, 302);
+    assert.equal(callback.location, '/login?sso=error', 'aged-but-present entry rejected with the generic sso=error redirect');
+    const consumed = sessionCookieOf(callback.cookies);
+    assert.ok(!consumed, 'no session minted for an expired flow');
+
+    /* 4. row cleanup: reset the skew so later rows on this server are
+       unaffected (per D-132-10 hygiene). */
+    const reset = await clock(0);
+    assert.equal(reset.status, 200);
+    assert.deepEqual((await (await clock(0)).json()), { skewMs: 0 });
+  } finally {
+    await srv.stop();
+  }
+});

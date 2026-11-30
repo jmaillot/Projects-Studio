@@ -1,0 +1,66 @@
+125-02 TIER-1 EVIDENCE — RUN #4, WINDOW-RESTART RUN 1 OF 3 (RECORDED AS A D-125-1-AMENDED NON-FAMILY / FOURTH-PARTY RED)
+=======================================================================================================================
+
+Date: 2026-11-30
+Purpose: Phase 125 plan 02 — Tier-1 ×3 evidence window, RESTARTED from scratch per the owner's
+         D-125-1-amended decision. This is the new window's run 1 of 3. The prior run #1 transcript
+         (125-02-tier1-run1.txt, non-family workspace-logo red on 18e47a38) remains as HISTORICAL
+         evidence only — it is not part of this new window.
+Commit:  bd542015190aaf8343629f38f8c3587568aab512 (clean tree at start except the recorded
+         .planning/STATE.md blocker-diff left by the prior halted run — planning state, not code;
+         `git status --porcelain` otherwise empty). Same code tree as 18e47a38 (bd542015 is the
+         docs-only transcript commit).
+Node:    v24.21.0
+Config:  package.json "test" script = `node --test --test-concurrency=2 test/*.test.mjs`
+         (concurrency count 1, R-20 respected — no flag override, no retry mechanism).
+
+COMMAND (verbatim, re-runnable):
+  set -o pipefail; npm test > /tmp/opencode/125-02-run4.log 2>&1; echo "NPM_TEST_EXIT=$?"
+  (exit captured directly with pipefail — PATTERNS Pitfall 5; no tee mis-measure)
+
+COUNT LINE (verbatim from the run):
+  ℹ tests 2832
+  ℹ pass 2800
+  ℹ fail 1
+  ℹ skipped 31
+  ℹ duration_ms 279229.8486
+
+HONEST EXIT CODE: 1  (NPM_TEST_EXIT=1)
+
+FAILURE CLASSIFICATION (D-125-1-amended, matched BY NAME):
+  Failing test: "T10: forced 426 → retry re-opens fresh passive channel, whole file from byte 0, zero REST"
+  File: test/backup-ftp-client.test.mjs:636 (assertion at :657 — AssertionError "two fresh data
+        channels opened": actual 1, expected 2)
+  Named family 1 (backup-scheduler D-06 skipped_overlap):        NOT MATCHED — no skipped_overlap failure in the log.
+  Named family 2 (restore-overwrite "lock released"):            NOT MATCHED — no such failure in the log.
+  Named family 3 (workspace-logo D-09/A4 orphan, per the owner's D-125-1-amended widening): NOT MATCHED — no workspace-logo failure in the log (the prior run's flake did not recur; its owner-recorded classification — isolated 13/13 green ×3, contention pairings green, full diagnostic suite green — stands).
+  => FOURTH-PARTY (non-family) RED — a test file that has never appeared in any park family,
+     nor in any recent full-suite gate (124's formal gate 278755 ms / 2832/2801/31/0 included it green).
+
+PROTOCOL OUTCOME (owner's binding continuation instruction, rule 3 — verbatim):
+  "ANY other (fourth-party) red stops the phase again — checkpoint to human, record-don't-skip."
+  Run 4 of the restarted window is a fourth-party red. The phase STOPS here:
+  - No run 5, no run 6 (the restarted ×3 window cannot proceed from a non-family red).
+  - No retry (retries exist ONLY for the three named families; backup-ftp-client T10 is not one).
+  - No WINDOWS closure rows (verdicts land only after a completed window; no window completed).
+  - The restarted ×3 window is UNRESOLVED — neither Tier-1 nor documented-closure path was reached.
+
+CONTEXT NOTES FOR THE HUMAN (observation only, no interpretation applied):
+  - Baseline actuals (D-125-4) 2832/2801/31/0; this run differs ONLY in pass 2800 / fail 1 — same
+    shape as the prior run #1 stop, different failing test.
+  - The T10 assertion observed ONE fresh data channel where the retry path should have opened TWO
+    (forced 426 → retry from byte 0) — recorded as-is, cause not diagnosed (D-125-1 mandates stop,
+    not diagnosis).
+  - Full raw log preserved at /tmp/opencode/125-02-run4.log; the transcript's job is the honest record.
+
+DEVIATION ANNOTATIONS (recorded, never rewritten):
+  - Path: as in run1, the plan's `notes/` refers to the phase-notes dir
+    (.planning/phases/125-park-closure-on-the-settled-tree/notes/) — path substitution only.
+  - Numbering: the restarted window's transcripts are numbered run4/run5/run6 (continuing the
+    sequence rather than reusing run1/2/3, which would collide with the historical run1 transcript);
+    `ls -1 notes/125-02-tier1-*.txt | sort | tail -1` still keys on the LAST transcript of the set.
+  - The plan's Task-1 verify (`grep -q "fail 0" …`) does NOT pass and MUST NOT be forced green:
+    the run failed. The verify's fails_when branch ("non-family red halts the phase per D-125-1")
+    is the branch taken.
+
+NO AD-HOC LOGGING. END OF TRANSCRIPT.

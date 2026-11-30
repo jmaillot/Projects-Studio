@@ -14,6 +14,11 @@
 // VERDICT (121-03, PARK-01): chemin déterministe: non — absence documentée
 // (scan is deterministic — i18n-scan.mjs main() returns 0/1; contention,
 // not code) — disposition: fermeture documentée en 125.
+// CLOSED (125, PARK-02/03/04): test keyed on its NAME — "the i18n scan gate
+// reports zero findings across the fixture lifecycle" (currently at :162; the
+// header's :165 is the assertion line inside it). Cause re-verified on the
+// shipped tree: scripts/i18n-scan.mjs main() :1638, exit contract :1705-1707
+// (violations → 1, else 0) — deterministic. Evidence tier: see WINDOWS.md.
 /* The one-JSON-file-is-one-locale contract, proven end-to-end with a real fixture.
    D-08 / Pitfall 6: adding a locale must require exactly one thing — dropping a JSON file
    into src/locales/. This suite drops a fixture (xx.json), runs the SAME `vite build` CI

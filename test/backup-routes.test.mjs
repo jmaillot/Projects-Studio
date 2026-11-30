@@ -51,6 +51,14 @@
 // VERDICT (121-03, PARK-01): chemin déterministe: non — absence documentée
 // (route catch honest at server.js:10971-10977, no silent swallow) —
 // disposition: fermeture documentée en 125.
+// CLOSED (125, PARK-02/03/04): test keyed on its NAME — "restore upload: a
+// re-uploaded instance archive publishes as uploaded-<name> …" (currently at
+// :602; :539/:534 were pre-reformat hints). Cause re-verified on the shipped
+// tree: route /api/backup/restore/upload server.js:11335, honest catch
+// :11376-11386 (keyed 400 restoreUploadInvalid / 413 uploadTooLarge /
+// 500 restoreUploadFailed, logWarn :11384). Evidence tier: see WINDOWS.md.
+// Family record coordinates above are historical hints; WINDOWS.md row is
+// authoritative.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';

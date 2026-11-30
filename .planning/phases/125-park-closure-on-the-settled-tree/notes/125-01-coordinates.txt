@@ -1,0 +1,147 @@
+# 125-01 coordinate re-verification transcript — D-125-2 grep confirmations for the three parks, D-125-4 actuals supersession, criterion-5 partial anchors, D-125-1 family coordinates (Format 2 house style)
+# Recorded 2026-11-29 on the clean tree (main, branching_strategy=none), prettier 3.10.1,
+# .prettierrc.json byte-identical to b4774cb1 (verified below). Every command quoted verbatim (re-runnable).
+# Purpose (D-125-2 / PARK-02): confirm every coordinate cited by the 125 closure annotations
+# by quoted `grep -n` on the CLOSING commit, before the annotation lands. Research verified the
+# table on HEAD 54b4e9bf; this transcript re-measures on the closing HEAD. Expected sha drift
+# 54b4e9bf → closing HEAD is EXPECTED (per 125-01-PLAN Task 1); only grep output that DIFFERS
+# from the 125-RESEARCH table would be a halt-and-re-derive condition — none did.
+
+## METHOD HEADER
+
+# Closing commit sha (every grep quote below is tied to it):
+# $ git rev-parse HEAD
+CLOSING_HEAD = 502b9dc6d82ef57d896186f290ef67b3d2272fa6
+
+# Config identity:
+# $ git diff b4774cb1 -- .prettierrc.json
+# (empty diff) — .prettierrc.json byte-identical to b4774cb1
+# $ npx prettier --version
+3.10.1
+
+## PARK 2 — test/governance.test.mjs (operator workspaces delete/members)
+
+# Test coordinates:
+# $ grep -n "delete with full dispositions\|member_released\|operator-workspaces-members" test/governance.test.mjs
+4:   test below (:202, "delete with full dispositions → 200 …") failed under
+6:   (the "operator-workspaces-members" name originally recorded here belongs
+211:test('delete with full dispositions → 200; memberships moved/dropped; workspace, memberships and invites gone; audit rows for delete AND dispositions', async () => {
+269:      rows.some(r => r.action === 'member_released'),
+270:      'a member_released audit row exists',
+
+# The members test the header misattributes, keyed by name:
+# $ grep -n "test('GET /api/auth/operator/workspaces/:id/members" test/governance.test.mjs
+282:test('GET /api/auth/operator/workspaces/:id/members returns members and active reassign targets (delete target + archived excluded)', async () => {
+
+# Cause — operator delete route match:
+# $ grep -n "operatorWsDeleteMatch" server.js
+9218:  const operatorWsDeleteMatch = pathname.match(/^\/api\/auth\/operator\/workspaces\/([A-Za-z0-9_-]{1,64})\/delete$/);
+9219:  if (operatorWsDeleteMatch && method === 'POST') {
+9226:    const ws = await db.get('select * from workspaces where id = ?', [operatorWsDeleteMatch[1]]);
+
+# Cause — purge + audit rows in ONE db.tx:
+# $ grep -n "await db.tx" server.js | awk -F: '$1>9200 && $1<9350'
+9284:    await db.tx(async () => {
+
+# Region reads confirming the tx body content (workspace_deleted + disposition audits + 200):
+# $ sed -n '9303p;9321p;9335p;9337p' server.js
+          'workspace_deleted',
+            p.type === 'reassign' ? 'member_reassigned' : 'member_released',
+    await logSecurity(operator.id, 'workspace_deleted');
+    return json(res, 200, { deleted: true });
+# → tx spans server.js:9284-9336, 200 at :9337.
+
+# Cause — rollback discipline pinned at the facade:
+# $ grep -n "sqliteTx\|pgTx" db-adapter.mjs | head
+36:   dedicated REPEATABLE READ READ ONLY client (db-adapter.mjs pgTx pattern,
+645:let sqliteTxTail = Promise.resolve();
+646:function sqliteTx(fn) {
+647:  const run = sqliteTxTail.then(async () => {
+658:  sqliteTxTail = run.then(
+667:async function pgTx(fn) {
+689:function sqliteTxScope(fn) {
+718:  if (backendKind === 'pg') return pgTx(fn);
+719:  return sqliteTx(() => sqliteTxScope(fn));
+
+# Result vs 125-RESEARCH table: test :211 ✓, member_released :269-270 ✓, members test :282 ✓,
+# operatorWsDeleteMatch :9218-9219 ✓, db.tx :9284 ✓, sqliteTx :646-658 ✓, pgTx :667-686 ✓.
+# NO MISMATCH — annotation appended as specified.
+
+# Annotation gate (after the header append):
+# $ grep -c "CLOSED (125, PARK-02/03/04)" test/governance.test.mjs
+1
+# $ npx prettier --check test/governance.test.mjs
+# All matched files use Prettier code style!
+# $ node --test test/governance.test.mjs  (tail)
+# ℹ tests 17 / pass 17 / fail 0 / skipped 0
+
+## PARK 1 — test/backup-routes.test.mjs (restore re-upload test)
+
+# Test coordinates:
+# $ grep -n "restore upload" test/backup-routes.test.mjs | head
+27:// "restore upload: a re-uploaded instance archive publishes as
+597:/* ---------- restore upload (UAT 2026-11-27, owner) ----------
+602:test('restore upload: a re-uploaded instance archive publishes as uploaded-<name>, previews like any run; invalid bytes and bad names refuse keyed; no restore role refuses', async () => {
+
+# Cause — route match + honest keyed catch:
+# $ grep -n "backup/restore/upload" server.js
+11322:     POST /api/backup/restore/upload?name=<archive.tar.gz> — a raw-body
+11335:  if (pathname === '/api/backup/restore/upload' && method === 'POST') {
+# $ grep -n "restoreUploadInvalid\|uploadTooLarge\|restoreUploadFailed" server.js
+11381:        return fail(res, 400, 'restoreUploadInvalid', `Not a valid projects-studio backup archive: ${err.message}`);
+11383:      if (err?.httpCode === 413 || err?.status === 413) return fail(res, 413, 'uploadTooLarge', 'Upload too large');
+11385:      return fail(res, 500, 'restoreUploadFailed', 'The archive upload failed');
+# $ grep -n "logWarn" server.js | awk -F: '$1>=11376 && $1<=11386'
+11384:      logWarn(`restore archive upload failed: ${err?.message || err}`);
+# → catch block spans server.js:11376-11386 with logWarn at :11384, keyed 500 at :11385. No silent swallow.
+
+# Result vs 125-RESEARCH table: comment :27 ✓, banner :597 ✓, test :602 ✓,
+# route :11335 ✓, keyed 400/413/500 :11381/:11383/:11385 ✓, logWarn :11384 ✓.
+# NO MISMATCH — annotation appended as specified.
+
+## PARK 3 — test/locale-registry-fixture.test.mjs (i18n scan gate)
+
+# Test coordinates:
+# $ grep -n "scan gate reports zero findings\|scan gate" test/locale-registry-fixture.test.mjs
+3:// test/backup-routes.test.mjs header comment: the i18n scan gate test here
+4:// (:165, "the i18n scan gate reports zero findings across the fixture
+21:   nothing else moved (en/fr intact, scan gate clean, build-locales suite still green).
+162:test('the i18n scan gate reports zero findings across the fixture lifecycle', async () => {
+165:  assert.ok(report === 0 || report === undefined || report === null, `the scan gate is clean with the fixture present and gone (main returned ${report})`);
+
+# Cause — deterministic main() return contract:
+# $ grep -n "function main\|main(" scripts/i18n-scan.mjs | head
+1638:export function main(argv = process.argv.slice(2), options = {}) {
+1711:  process.exit(main());
+# $ sed -n '1705,1707p' scripts/i18n-scan.mjs
+    return 1;
+  }
+  return 0;
+
+# Result vs 125-RESEARCH table: test :162 ✓, assertion :165 ✓, main :1638 ✓,
+# exit contract :1705-1707 (violations → 1, else 0) ✓. NO MISMATCH —
+# annotation appended as specified.
+
+## TASK 2 ANNOTATION GATES (both headers appended)
+
+# $ grep -c "CLOSED (125, PARK-02/03/04)" test/backup-routes.test.mjs
+1
+# $ grep -c "CLOSED (125, PARK-02/03/04)" test/locale-registry-fixture.test.mjs
+1
+# $ npx prettier --check test/backup-routes.test.mjs test/locale-registry-fixture.test.mjs
+# All matched files use Prettier code style!
+# $ node --test test/backup-routes.test.mjs test/governance.test.mjs test/locale-registry-fixture.test.mjs
+# ℹ tests 38 / pass 37 / fail 0 / skipped 1 / todo 0
+# (the 1 skipped is a pre-existing documented skip in backup-routes, unchanged by this phase;
+#  .skip( census still 3 — recorded below)
+
+## DEVIATION ANNOTATION (recorded, never rewritten)
+
+# Deviation (executor, equivalent-intent substitution per the 123/124 precedent): the plan's
+# verify commands use `node --test … | tail -1 | grep -q "fail 0"`. node's spec reporter ALWAYS
+# ends its output with `duration_ms` — `tail -1` can never match "fail 0" on this tree
+# (measured: `node --test test/governance.test.mjs 2>&1 | tail -1` → "ℹ duration_ms 9552.31072").
+# Substituted equivalent-intent check: `node --test … 2>&1 | grep -q "fail 0"` — the fail-count
+# line is present in the summary block and reads exactly `fail 0`. Same substitution applied to
+# Task 1's tracer verify and Task 2's three-file quick-run verify. Nothing else altered.
+

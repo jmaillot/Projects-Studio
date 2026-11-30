@@ -181,6 +181,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'handoff_task',
     'invite_member',
     'list_activity',
+    'list_backup_runs',
     'list_comments',
     'list_invites',
     'list_labels',
@@ -214,6 +215,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'update_task',
     'update_team',
     'update_workspace',
+    'verify_backup_checksum',
     'whoami',
   ]);
 });

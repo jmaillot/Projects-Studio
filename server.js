@@ -14297,6 +14297,18 @@ const MCP = createMcp({
   superAccess: SUPER_ACCESS,
   getRunState,
   membershipOf,
+  /* Phase 128 (OPS-03): MCP's checksum verify is LOCAL-ONLY — the same
+     sha256AndSize pass REST's verify route runs on the local file, persisting
+     checksum_ok/checksum_checked_at identically (server timestamp). The
+     S3/FTP/SMB ladder is REST-only and structurally unreachable from MCP. */
+  verifyChecksum: async runId => {
+    const row = await db.get('select id, sha256, filename from backup_runs where id = ?', [runId]);
+    if (!row || !row.filename || !fs.existsSync(path.join(backupsRoot(), row.filename))) return { ok: false, checkedAt: null };
+    const ok = (await sha256AndSize(path.join(backupsRoot(), row.filename))).sha256 === row.sha256;
+    const checkedAt = new Date().toISOString();
+    await db.run('update backup_runs set checksum_ok = ?, checksum_checked_at = ? where id = ?', [ok ? 1 : 0, checkedAt, runId]);
+    return { ok, checkedAt };
+  },
 });
 
 /* ------------------------------- server -------------------------------- */

@@ -177,7 +177,7 @@ export const validKeyScope = s => (API_KEY_SCOPES.includes(s) ? s : null);
    circular deps). server.js passes its primitives once at boot; everything
    doc-shaped is done here against the same stored-document discipline. */
 export function createMcp(deps) {
-  const { db, now, uid, clientIp, logInfo, logWarn, tooMany, maxBody, ROLE_RANK, superAccess, getRunState, membershipOf } = deps;
+  const { db, now, uid, clientIp, logInfo, logWarn, tooMany, maxBody, ROLE_RANK, superAccess, getRunState, membershipOf, verifyChecksum } = deps;
 
   /* Session registry: mcp-session-id → { ctx, scope }. The session is
      bound to the key that created it — a request presenting session X with a
@@ -2511,6 +2511,101 @@ export function createMcp(deps) {
         return out;
       },
     },
+    list_backup_runs: {
+      description:
+        'Last 50 backup runs, newest first (D-19 whitelisted rows: scope, trigger, status, timing, size, sha256, checksum state). Requires the backup_operator or restore_operator instance role.',
+      schema: {},
+      run: async ctx => {
+        /* D-128-1 byte-mirror of the REST history guard: BOTH operator roles
+           may read (D-33-7) — gating this on BACKUP_MANAGE alone would break
+           byte-parity exactly as much as gating status on the OR. */
+        if (!ctx.caps || (!ctx.caps.BACKUP_MANAGE && !ctx.caps.RESTORE_USE))
+          throw toolError('Backup role required (backup_operator or restore_operator) to read backup history');
+        const rows = await db.all(
+          'select id, task_id, scope, checksum_ok, checksum_checked_at, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, created_at from backup_runs order by created_at desc, id desc limit 50',
+        );
+        const superAccess = ctx.caps.isInstanceAdmin && ctx.caps.SUPER_ACCESS;
+        /* Per-run fail-closed visibility — D-128-5: verbatim replica of REST
+           history's visible() (server.js) through the deps-injected
+           membershipOf. A run the caller cannot see is DROPPED, never error'd. */
+        const visible = async scope => {
+          if (!scope?.kind) return false;
+          if (scope.kind === 'instance') return true; // covered by the operator gate above
+          if (scope.kind === 'workspace') return superAccess || !!(await membershipOf(scope.id, ctx.user.id));
+          if (scope.kind === 'project') {
+            if (superAccess) return true;
+            for (const ws of await db.all('select id, doc from workspaces')) {
+              let doc;
+              try {
+                doc = JSON.parse(ws.doc)?.data ?? {};
+              } catch {
+                continue;
+              }
+              if ((Array.isArray(doc.projects) ? doc.projects : []).some(p => p?.id === scope.id) && (await membershipOf(ws.id, ctx.user.id))) return true;
+            }
+            return false;
+          }
+          return false;
+        };
+        const runs = [];
+        for (const r of rows) {
+          let scope = null;
+          try {
+            scope = JSON.parse(r.scope);
+          } catch {
+            continue; // unparseable scope → dropped (fail-closed, like REST)
+          }
+          if (!(await visible(scope))) continue;
+          /* T-128-02 whitelist BY CONSTRUCTION: every field named, never a row
+             spread — the persisted error string, the per-destination mirror
+             flags, the remote-prune / bucket / quality columns and REST's
+             derived location/label stay server-internal. scope is stored
+             JSON text — parsed here, only { kind, id } crosses the boundary. */
+          runs.push({
+            id: r.id,
+            taskId: r.task_id ?? null,
+            scope: { kind: scope.kind, id: scope.id ?? null },
+            trigger: r.trigger,
+            status: r.status,
+            startedAt: new Date(r.started_at).toISOString(),
+            finishedAt: r.finished_at ? new Date(r.finished_at).toISOString() : null,
+            durationMs: r.duration_ms ?? null,
+            sizeBytes: r.size_bytes ?? null,
+            sha256: r.sha256 ?? null,
+            filename: r.filename ?? null,
+            createdAt: new Date(r.created_at).toISOString(),
+            checksumOk: r.checksum_ok === 1,
+            checksumCheckedAt: r.checksum_checked_at ? new Date(r.checksum_checked_at).toISOString() : null,
+          });
+        }
+        return { runs, count: runs.length };
+      },
+    },
+    verify_backup_checksum: {
+      description:
+        "Re-verify one backup run's sha256 against the local archive copy and persist the checksum state. A mismatch is a RESULT (ok: false), never an error. Requires the backup_operator or restore_operator instance role.",
+      schema: { runId: { t: 's', req: true, max: 64, re: /^[A-Za-z0-9_-]{1,64}$/ } },
+      auditTarget: (ctx, a) => (a?.runId ? `mcp:verify_backup_checksum:${a.runId}` : null),
+      run: async (ctx, a) => {
+        if (!ctx.caps || (!ctx.caps.BACKUP_MANAGE && !ctx.caps.RESTORE_USE))
+          throw toolError('Backup role required (backup_operator or restore_operator) to verify backup archives');
+        const row = await db.get('select id, sha256, filename from backup_runs where id = ?', [a.runId]);
+        if (!row || !row.filename) throw toolError('That backup archive is gone from both destinations');
+        /* Local-only verify (OPS-03): the deps-injected primitive reuses
+           sha256AndSize on the local file — the S3/FTP/SMB ladder is REST-only,
+           never reachable from MCP. ok:false is a RESULT (200-shape), never a
+           refusal (same semantics as REST's verify route). */
+        const res = await verifyChecksum(row.id);
+        return {
+          runId: row.id,
+          filename: row.filename,
+          sha256: row.sha256,
+          checksumOk: !!res.ok,
+          checksumCheckedAt: res.checkedAt,
+          ok: !!res.ok,
+        };
+      },
+    },
   };
 
   const toolDefs = () =>
@@ -2648,12 +2743,31 @@ export function createMcp(deps) {
       }
       try {
         const out = await tool.run(ctx, args);
-        await audit(ctx, ip, `mcp.${name}`, `mcp:${name}`);
+        /* T-128-04 (Phase 128): a tool may thread the queried resource into
+           the audit target (verify_backup_checksum's runId). Every other tool
+           keeps the historical mcp:<name> target. */
+        let target = null;
+        if (tool.auditTarget) {
+          try {
+            target = await tool.auditTarget(ctx, args, out);
+          } catch {
+            target = null;
+          }
+        }
+        await audit(ctx, ip, `mcp.${name}`, target || `mcp:${name}`);
         logInfo(`mcp ${name} user=${ctx.user.email} ws=${ctx.ws.slug}${tool.write ? ' [write]' : ''}`);
         return { status: 200, body: jsonRpcResult(id, { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] }) };
       } catch (err) {
         if (err?.mcpToolError) {
-          await audit(ctx, ip, `mcp.${name}.error`, `mcp:${name}`);
+          let target = null;
+          if (tool.auditTarget) {
+            try {
+              target = await tool.auditTarget(ctx, args, null, err);
+            } catch {
+              target = null;
+            }
+          }
+          await audit(ctx, ip, `mcp.${name}.error`, target || `mcp:${name}`);
           return { status: 200, body: jsonRpcResult(id, { content: [{ type: 'text', text: err.message }], isError: true }) };
         }
         logWarn(`mcp tool ${name}: ${err.message}`);

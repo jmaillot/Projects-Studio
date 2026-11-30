@@ -113,6 +113,44 @@ const assertFrozenPayload = payload => {
 
 const userIdOf = email => withDb(server.dbPath, db => db.prepare('select id, is_instance_admin from users where email = ?').get(email));
 
+/* Phase 87 DDL column set (server.js backup_runs): the fixture seeder. */
+const seedRun = r =>
+  withDb(server.dbPath, db =>
+    db
+      .prepare(
+        'insert into backup_runs (id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, uploaded, ftp_uploaded, smb_uploaded, remote_pruned, checksum_ok, checksum_checked_at, missing_blob_count, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(
+        r.id,
+        r.task_id ?? null,
+        r.scope,
+        r.trigger ?? 'manual',
+        r.status ?? 'succeeded',
+        r.started_at ?? 1700000000000,
+        r.finished_at ?? 1700000001000,
+        r.duration_ms ?? 1000,
+        r.size_bytes ?? 2048,
+        r.sha256 ?? null,
+        r.filename ?? null,
+        r.error ?? null,
+        r.uploaded ?? 0,
+        r.ftp_uploaded ?? 0,
+        r.smb_uploaded ?? 0,
+        r.remote_pruned ?? 0,
+        r.checksum_ok ?? null,
+        r.checksum_checked_at ?? null,
+        r.missing_blob_count ?? 0,
+        r.created_at ?? 1700000000000,
+      ),
+  );
+
+const grantRole = (userId, role) =>
+  withDb(server.dbPath, db =>
+    db
+      .prepare('insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?,?,?,?,?)')
+      .run(crypto.randomUUID(), userId, role, userIdOf('owner@test.local').id, Date.now()),
+  );
+
 before(async () => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-mcp-ops-'));
   server = await startServer({ dataDir: tempDir });
@@ -203,6 +241,125 @@ test('128-01 T-128-03: revoking the instance role applies on the VERY NEXT call 
   );
   const back = await callTool(opsKey, 'get_backup_status', {});
   assert.equal(back.isError, false, 're-grant applies next call too');
+});
+
+/* --------------------- 128-01 Task 2: backup trio completion --------------------- */
+
+test('128-01 T2: history gate matrix — BACKUP_MANAGE alone OK, RESTORE_USE alone OK, caps-less refused', async () => {
+  seedRun({ id: 'run_gate', scope: '{"kind":"instance"}' });
+  const opsCall = await callTool(opsKey, 'list_backup_runs', {});
+  assert.equal(opsCall.isError, false, opsCall.text);
+
+  /* A restore_operator-only holder: same workspace, RESTORE_USE role. */
+  const s = await signup(server.base, { name: 'Restorer', email: 'restorer@test.local' });
+  assert.equal(s.status, 201);
+  const rid = userIdOf('restorer@test.local').id;
+  withDb(server.dbPath, db => db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(wsId, rid, 'member'));
+  grantRole(rid, 'restore_operator');
+  const rk = (await s.client.post('/api/keys', { label: 'r', scope: 'read', workspaceId: wsId, days: 30 })).data.key;
+  const rSid = await handshake(rk);
+  const rCall = await callTool(rk, 'list_backup_runs', {}, rSid);
+  assert.equal(rCall.isError, false, `RESTORE_USE-only holder must read history: ${rCall.text}`);
+
+  const refused = await callTool(plainKey, 'list_backup_runs', {}, await handshake(plainKey));
+  assert.equal(refused.isError, true, 'caps-less member refused on history too');
+});
+
+test('128-01 T2: D-19 row whitelist by construction + visible() parity (D-128-5)', async () => {
+  seedRun({
+    id: 'run_leaky',
+    scope: '{"kind":"instance"}',
+    filename: 'archive-2026.tar.zst',
+    sha256: 'a'.repeat(64),
+    error: 's3://bucket/secret ftp://user:pass@host internal path /var/backups/x',
+    uploaded: 1,
+    ftp_uploaded: 1,
+    smb_uploaded: 1,
+    gfs_bucket: 'gs://secret-bucket',
+    remote_pruned: 1,
+    missing_blob_count: 3,
+  });
+  seedRun({ id: 'run_ws_ok', scope: `{"kind":"workspace","id":"${wsId}"}`, filename: 'ws-archive.tar.zst' });
+  seedRun({ id: 'run_ws_foreign', scope: '{"kind":"workspace","id":"ws_not_mine"}' });
+  seedRun({ id: 'run_broken_scope', scope: 'not-json' });
+
+  const res = await callTool(opsKey, 'list_backup_runs', {});
+  assert.equal(res.isError, false, res.text);
+  const runs = res.data.runs;
+  const ids = runs.map(r => r.id);
+  assert.ok(ids.includes('run_leaky'), 'instance-scope run visible');
+  assert.ok(ids.includes('run_ws_ok'), 'own-workspace run visible (membershipOf parity)');
+  assert.ok(!ids.includes('run_ws_foreign'), 'foreign workspace run DROPPED, never error’d (D-128-5)');
+  assert.ok(!ids.includes('run_broken_scope'), 'unparseable scope dropped fail-closed');
+
+  const leaky = runs.find(r => r.id === 'run_leaky');
+  for (const key of FORBIDDEN_KEYS) assert.ok(!Object.hasOwn(leaky, key), `forbidden key "${key}" leaked into a run row`);
+  assertFrozenPayload(leaky);
+  const text = JSON.stringify(res.data);
+  assert.ok(
+    !text.includes('s3://bucket/secret') && !text.includes('ftp://') && !text.includes('/var/backups'),
+    'persisted error string never crosses the boundary',
+  );
+  assert.deepEqual(leaky.scope, { kind: 'instance', id: null }, 'scope parsed server-side, {kind,id} only');
+  assert.ok(Object.hasOwn(leaky, 'checksumOk') && Object.hasOwn(leaky, 'filename'), 'whitelisted fields present');
+});
+
+test('128-01 T2: verify_checksum — ok:true persists checksum_ok=1; tamper → ok:false RESULT with checksum_ok=0', async () => {
+  const backupsDir = path.join(server.dataDir, 'backups');
+  fs.mkdirSync(backupsDir, { recursive: true });
+  const good = path.join(backupsDir, 'verify-good.tar.zst');
+  const digest = crypto.createHash('sha256').update('payload').digest('hex');
+  fs.writeFileSync(good, 'payload');
+  seedRun({ id: 'run_verify', scope: '{"kind":"instance"}', filename: 'verify-good.tar.zst', sha256: digest });
+
+  const okRes = await callTool(opsKey, 'verify_backup_checksum', { runId: 'run_verify' });
+  assert.equal(okRes.isError, false, okRes.text);
+  assert.equal(okRes.data.ok, true);
+  assert.equal(okRes.data.runId, 'run_verify');
+  assert.equal(okRes.data.sha256, digest);
+  assertFrozenPayload(okRes.data);
+  const st1 = withDb(server.dbPath, db => db.prepare('select checksum_ok, checksum_checked_at from backup_runs where id = ?').get('run_verify'));
+  assert.equal(st1.checksum_ok, 1, 'match persisted');
+  assert.ok(st1.checksum_checked_at, 'server ISO timestamp persisted');
+
+  fs.writeFileSync(good, 'tampered');
+  const badRes = await callTool(opsKey, 'verify_backup_checksum', { runId: 'run_verify' });
+  assert.equal(badRes.isError, false, 'a mismatch is a RESULT (ok:false), never a refusal');
+  assert.equal(badRes.data.ok, false);
+  const st2 = withDb(server.dbPath, db => db.prepare('select checksum_ok from backup_runs where id = ?').get('run_verify'));
+  assert.equal(st2.checksum_ok, 0, 'mismatch persisted identically to REST');
+});
+
+test('128-01 T2: checksum refusals — caps-less audit row with no persisted result; bad runId refused', async () => {
+  fs.mkdirSync(path.join(server.dataDir, 'backups'), { recursive: true });
+  fs.writeFileSync(path.join(server.dataDir, 'backups', 'verify-other.tar.zst'), 'other');
+  seedRun({ id: 'run_other', scope: '{"kind":"instance"}', filename: 'verify-other.tar.zst', sha256: 'b'.repeat(64) });
+
+  const before = withDb(server.dbPath, db => db.prepare('select checksum_ok, checksum_checked_at from backup_runs where id = ?').get('run_other'));
+  const refused = await callTool(plainKey, 'verify_backup_checksum', { runId: 'run_other' }, await handshake(plainKey));
+  assert.equal(refused.isError, true);
+  const after = withDb(server.dbPath, db => db.prepare('select checksum_ok, checksum_checked_at from backup_runs where id = ?').get('run_other'));
+  assert.deepEqual(after, before, 'a refusal persists NO verify result');
+
+  const badId = await callTool(opsKey, 'verify_backup_checksum', { runId: '../x' }, sid);
+  assert.equal(badId.isError, true, 'path traversal runId refused by the schema regex');
+
+  /* SC-5 target threading: the queried runId rides the audit target on both paths. */
+  const rows = withDb(server.dbPath, db =>
+    db.prepare("select target_name, action, actor_id from audit_log where action like 'mcp.verify_backup_checksum%' order by rowid").all(),
+  );
+  assert.ok(
+    rows.some(r => r.action === 'mcp.verify_backup_checksum.error' && r.target_name === 'mcp:verify_backup_checksum:run_other'),
+    'refusal target carries the queried runId',
+  );
+  assert.ok(
+    rows.some(r => r.action === 'mcp.verify_backup_checksum' && r.target_name === 'mcp:verify_backup_checksum:run_verify'),
+    'success target carries the queried runId',
+  );
+  assert.ok(
+    rows.some(r => r.action === 'mcp.verify_backup_checksum.error' && r.actor_id === userIdOf('plain@test.local').id),
+    'caps-less refusal audited (SC-5)',
+  );
 });
 
 test('128-01: SUPER_ACCESS=false boot never blocks the backup gate (plan-02 contrast pin)', async () => {

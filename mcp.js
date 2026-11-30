@@ -2558,9 +2558,10 @@ export function createMcp(deps) {
           if (!(await visible(scope))) continue;
           /* T-128-02 whitelist BY CONSTRUCTION: every field named, never a row
              spread — the persisted error string, the per-destination mirror
-             flags, the remote-prune / bucket / quality columns and REST's
-             derived location/label stay server-internal. scope is stored
-             JSON text — parsed here, only { kind, id } crosses the boundary. */
+             flags, the remote-prune / bucket / missing-blob-quality columns
+             and REST's derived location/label stay server-internal. scope is
+             stored JSON text — parsed here, only { kind, id } crosses the
+             boundary. */
           runs.push({
             id: r.id,
             taskId: r.task_id ?? null,

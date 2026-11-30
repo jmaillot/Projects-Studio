@@ -15,17 +15,20 @@
 
 ---
 
-## v3.15 MCP v2 — the Complete Agent Surface (Started: 2026-11-30)
+## v3.15 MCP v2 — the Complete Agent Surface (Shipped: 2026-11-30)
 
-**Charter:** turn the MCP server from a task surface (45 tools + 3 prompts) into the complete agent surface — workspace configuration reads, expressive search, operational health (read-only), and outbound change push — with the workspace-boundary discipline intact.
+**Phases completed:** 4 phases (126–129), 7 plans · gate 2887 tests / 2855 pass / 0 fail / 32 skip at `--test-concurrency=2` · 65 commits (`27d15e23..c1269a63`), 44 files +8306/−112 · zero new npm dependencies, zero DDL, zero pin moves (data-a 634 / data-v 95 / data-r 64 / verbs 86), `src/locales/` untouched · MCP registry 51 → **61 tools** · milestone audit INTEGRATED (5 cross-phase flows connected, 24/24 requirements WIRED, Tier C anti-coverage clean)
 
-**Phases planned:** 4 phases (126–129): 126 doc-surface tools (templates, saved views, label write, notification write, prefs read) · 127 rich search (FTS5 + in-JS cross-filters) · 128 ops read-only behind capability inheritance (backup + governance reads, SUPER_ACCESS parity as a hard anti-bypass requirement) · 129 outbound push (per-session SSE, emitter hook, the only transport-touching phase).
+**Key accomplishments:**
+- **The doc surface is complete (Phase 126).** Template instantiators through `landInstantiation` (one tx, one activity entry, create_project key derivation replicated exactly); saved views per-user-scoped with blob-verbatim `run_view` + `readableProjectIds` redaction (private projects never leak through a saved scope); admin-gated labels with same-tx rename re-point; notifications self-scope + honest attribution with the in-place refresh rule; `get_prefs` read-only. Ten tools, zero pin moves — LBL/NTF shaped so no activity verb was ever added.
+- **Expressive, honest search (Phase 127).** `search_tasks_advanced`: broad FTS → per-row visibility intersection (never cached) → composable filters → limit last; both-empty refusal; `search_tasks` untouched. Revoke-then-search pins mid-session ACL drift on the same session; a live-Postgres cell proves the dual-engine leg (accent Élodie round-trip, ts_rank ordering).
+- **Operational reads behind a hardened gate (Phase 128).** `ctx.caps` recomputed per call (sessions-Map revocation trap fixture-pinned); backup trio byte-mirroring REST with the frozen D-19 payload (whitelist by construction); governance pair behind the **D-128-1 deliberate divergence** — isInstanceAdmin AND superAccess where REST allows the admin alone — a documented hardening, kill-switch fixture-proven, "NEVER fix to match REST" pinned. Registry at 61.
+- **Outbound push — agents stop polling (Phase 129).** GET 405 → per-session SSE riding the SAME authenticate + rate-limit funnel (cross-key + same-bucket-429 fixtures); standard MCP resources/subscribe with the spec-corrected `resources: {subscribe: true}` capability; emit hooks post-commit on both sides of the no-import wall feeding ONE registry; hollow payloads `{uri, kind, ts}` (PUSH-04 by construction); per-delivery visibility filter — one role revocation cuts tools AND stream; fire-and-forget delivery (tx never blocks on a subscriber), 30-min sweep, bounded ring 32.
+- **Discipline held across the whole milestone.** Review→fix→verify per phase (128's WR-01 falsified then fixed; 129's WR-02 resolved fail-closed); integration audit INTEGRATED; OPS-02's anti-bypass intent satisfied by exceeding it (hardening ≥ parity, owner sign-off recorded).
 
-**Requirements:** 25 (TPL-01..03, VW-01..03, LBL-01..03, NTF-01..03, PREF-01 · SRCH-01..03 · OPS-01..05 · PUSH-01..04). Scope owner-confirmed: Tier A items 1–5 + Tier B items 6–9, items 7+8 READ-ONLY; operator writes, restore, OIDC settings, API-key self-management and `psk_ops_` keys excluded.
+**Carried debt / advisories:** promote the 126 WR-02/WR-03 regression cells permanently into `test/mcp.test.mjs` (documented verifier scratch tests, 126-VERIFICATION.md:85-89) · singleton contention flakes remain park-class (WINDOWS :207-209) · **next-milestone seed:** SEED-261130-oid (planned-next, owner-confirmed) — OIDC token endpoint auth modes (PKCE / client secret / client certificate).
 
-**Standing constraints:** zero new npm dependencies (SSE writer on Node built-ins) · `.prettierrc.json` byte-identical · pins data-a 634 / data-v 95 / data-r 64 / verbs 86 (sanctioned movers: LBL data-a/data-v, NTF verbs — FMT-08 reconciliation before any pin edit) · ×5 locales same commit · dual-engine SQLite+Postgres · baseline 2832/2801/31/0 at `--test-concurrency=2`, no skip, no retry · key ⊂ user-rights model.
-
-**Research:** `.planning/research/MCP-V2.md` (HIGH confidence) + `.planning/research/SUMMARY-V3.15.md`.
+**Full detail:** [milestones/v3.15-ROADMAP.md](milestones/v3.15-ROADMAP.md) · requirements archive: [milestones/v3.15-REQUIREMENTS.md](milestones/v3.15-REQUIREMENTS.md).
 
 ---
 

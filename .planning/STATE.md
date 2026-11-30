@@ -1,32 +1,31 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.15
+milestone: none (v3.15 shipped — next milestone not started)
 milestone_name: MCP v2 — the Complete Agent Surface
 current_phase: 129
-current_phase_name: MCP Outbound Push
 current_plan: Not started
-status: verifying
-stopped_at: Completed 129-02-PLAN.md
-last_updated: "2026-11-30T13:47:19.875Z"
+status: completed
+stopped_at: "v3.15 archived + tagged. Milestone closed — run /gsd-new-milestone to start the next cycle (SEED-261130-oid OIDC auth modes is the owner-confirmed seed candidate)"
+last_updated: "2026-11-30T14:25:40.326Z"
 last_activity: 2026-11-30
-last_activity_desc: Phase 128 complete, transitioned to Phase 129
-state_head: 2ee0e909f42f58762c728fee735ff9d83bd05342
+last_activity_desc: Phase 129 complete
+state_head: 1af339d015efea2a078697a604d2abec06dfc991
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 7
   completed_plans: 7
-  percent: 75
+  percent: 100
 ---
 
-# Project State: Projects Studio — v3.15 MCP v2 — the Complete Agent Surface
+# Project State: Projects Studio — between milestones (v3.15 shipped 2026-11-30)
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.15 milestone start)
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace.
-- **Current focus:** v3.15 MCP v2 — turn the MCP server (45 tools + 3 prompts) into the complete agent surface: workspace config reads, expressive search, ops health (read-only), outbound push.
+- **Current focus:** between milestones — v3.15 MCP v2 shipped (61-tool agent surface, SSE push). Next cycle starts with /gsd-new-milestone.
 - **Roadmap:** `.planning/ROADMAP.md` — 4 phases (126–129), 25/25 requirements mapped.
 - **Requirements:** `.planning/REQUIREMENTS.md` — TPL-01..03, VW-01..03, LBL-01..03, NTF-01..03,
   PREF-01, SRCH-01..03, OPS-01..05, PUSH-01..04 (25 total).
@@ -34,13 +33,13 @@ See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.15 milestone start)
 
 ## Current Position
 
-Phase: 129 — MCP Outbound Push
-Current Plan: 2
+Phase: 129
+Current Plan: Not started
 Total Plans in Phase: 2
-Status: Phase complete — ready for verification
-Last activity: 2026-11-30 — Phase 128 complete, transitioned to Phase 129
+Status: All phases complete
+Last activity: 2026-11-30 — Phase 129 complete
 
-Progress: [████████░░] 75%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -116,9 +115,9 @@ Progress: [████████░░] 75%
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T13:47:19.275Z
-**Stopped at:** Completed 129-02-PLAN.md
-**Resume file:** None
+**Last session:** 2026-11-30T14:25:40.270Z
+**Stopped at:** Phase 129 complete (2/2 plans, WR-01/WR-02 fixed, verifier 4/4 zero human items) — MILESTONE v3.15 COMPLETE (all 4 phases). Next: milestone audit then close
+**Resume file:** .planning/phases/129-mcp-outbound-push/129-02-SUMMARY.md
 
 - **Last action:** roadmap for phases 126–129 written; PROJECT.md Next Milestone Goals updated;
   MILESTONES.md v3.15 start recorded; STATE.md reset.

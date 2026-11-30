@@ -1,18 +1,16 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-30 at v3.14 milestone close (all 5 phases shipped, audit passed)*
+*Last updated: 2026-11-30 at v3.15 milestone close (all 4 phases shipped, audit INTEGRATED)*
 
 ## Current State
 
-**v3.14 Backlog Debt Clearance shipped 2026-11-30** (5 phases, 121–125, all verified; milestone audit passed — 27/27 requirements, 0 blockers, all integration chains re-verified live). The release record is true (CHANGELOG `## [3.13.0]`, package/lock at 3.13.0, `release-identity.test.mjs` guarding the chain); `.planning/phases/` holds only live milestone directories (18 archived/deleted with recorded dispositions); the 260-file prettier gap is closed — `npx prettier --check .` exits 0 repo-wide, zones landed bookkeeping→src→e2e→server.js-solo→rest→test-last; the dead e2e gate is alive (159 tests, 0 import aborts, missing-key failure isolation); the three R-16 parks are closed name-keyed as "documented, cause identified, unfixed" — full-suite contention on varying singleton victims (WINDOWS.md :207-209). Baseline 2832/2801/31/0; pins data-a 634 / data-v 95 / data-r 64. Zero new dependencies, zero skip, zero retry, zero product behaviour change.
+**v3.15 MCP v2 — the Complete Agent Surface shipped 2026-11-30** (4 phases, 126–129, 7 plans, all verified 4/4-PASS with zero human items; milestone audit INTEGRATED — 5 cross-phase flows connected, 24/24 requirements WIRED, Tier C anti-coverage clean). The MCP server became the complete agent surface: doc tools (template instantiators byte-parity with the UI path, per-user views with blob-verbatim run_view + private-project redaction, admin-gated labels with same-tx rename re-point, self-scope notifications with honest attribution, read-only prefs); rich search (`search_tasks_advanced` — FTS5 + composable filters, per-row visibility intersection, revoke-then-search pinned, live-Postgres dual-engine cell); ops read-only behind capability inheritance (`ctx.caps` recomputed per call, backup trio byte-mirroring REST with the frozen D-19 payload, governance pair behind the D-128-1 hardened gate — isInstanceAdmin AND superAccess, deliberately stricter than REST, kill-switch fixture-proven); outbound push (per-session SSE riding the unchanged authenticate+rate-limit funnel, standard resources/subscribe, post-commit emit hooks on both sides of the no-import wall feeding one registry, hollow `{uri, kind, ts}` payloads, per-delivery visibility filter, fire-and-forget delivery, 30-min sweep). Registry 51 → **61 tools**. Baseline 2887/2855/0/32; pins data-a 634 / data-v 95 / data-r 64 / verbs 86. Zero new dependencies, zero DDL, zero skip, `src/locales/` untouched.
 
 ## Next Milestone Goals
 
-**v3.15 MCP v2 — the Complete Agent Surface** (started 2026-11-30): turn the MCP server from a task surface (45 tools + 3 prompts) into the complete agent surface — workspace configuration reads, expressive search, operational health (read-only), and outbound change push — with the workspace-boundary discipline intact.
+<!-- Next Milestone Goals placeholder — filled by /gsd-new-milestone -->
 
-**Phase shape:** 126 doc-surface tools (templates instantiate, saved views list/run, label CRUD, notification write, prefs read — 13 reqs, zero schema) → 127 rich search (FTS5 + in-JS cross-filters, visibility parity — 3 reqs) → 128 ops read-only behind capability inheritance (backup + governance reads, SUPER_ACCESS parity as a hard anti-bypass requirement — 5 reqs) → 129 outbound push (per-session SSE change events replacing the GET 405, emitter hook on write paths — 4 reqs, the only transport-touching phase, strictly last).
-
-**Research:** `.planning/research/MCP-V2.md` (HIGH confidence) + `SUMMARY-V3.15.md`. Owner-confirmed scope: Tier A items 1–5 + Tier B items 6–9; items 7+8 READ-ONLY. Excluded: operator write actions, instance restore, OIDC/server settings, API-key self-management, `psk_ops_` keys. Standing constraints: zero new deps (SSE on Node built-ins), prettier byte-identical, pins 634/95/64/86 with sanctioned movers LBL (data-a/data-v) + NTF (verbs) only, ×5 locales, dual-engine, baseline 2832/2801/31/0, key ⊂ user-rights model.
+**Seed candidate:** SEED-261130-oid (planned-next, owner-confirmed) — OIDC token endpoint auth modes (PKCE secret-less default / client secret / client certificate, PKCE always sent as a constant layer).
 
 **v3.8 shipped 2026-11-29** (2 phases, 109–110, all verified; audit passed — 6/6 requirements, E2E verified). All Governance tabs unified on the v3.7 table design language (SA candidates fully converted, Backup/Restore tabs at parity); the webhook-events due.reminder flake is dead (baseline now exactly 2 documented failures: french-typography content, webhook-routes GET list `[v3.10: both since fixed — D-06 time-bomb + typography, baseline 0 documented failures (phases 114); webhook-routes was the D-06 time-bomb, not contention — R-21]`); planning-bookkeeping debt closed (6 bracketed annotations, 3 seeds marked). Post-phase owner change integrated: the settings audit-trail card removed (client surface only; D-12 pins annotated — verbs 86, data-a 635, data-v 94).
 
@@ -22,6 +20,18 @@ self-hosted, zero-dependency, multi-tenant project-management workspace: hand-ro
 local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **now with optional team
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
+
+## Milestone v3.15 MCP v2 — SHIPPED (2026-11-30)
+
+<details><summary>Archive of the v3.15 planning section (shipped — full detail in milestones/v3.15-ROADMAP.md)</summary>
+
+**Goal:** Turn the MCP server from a task surface (45 tools + 3 prompts) into the complete agent surface — workspace configuration reads, expressive search, operational health (read-only), and outbound change push — with the workspace-boundary discipline intact.
+
+**Phase shape:** 126 doc-surface tools (templates instantiate, saved views list/run, label CRUD, notification write, prefs read — 13 reqs, zero schema) → 127 rich search (FTS5 + in-JS cross-filters, visibility parity — 3 reqs) → 128 ops read-only behind capability inheritance (backup + governance reads, SUPER_ACCESS parity as a hard anti-bypass requirement — 5 reqs) → 129 outbound push (per-session SSE change events replacing the GET 405, emitter hook on write paths — 4 reqs, the only transport-touching phase, strictly last).
+
+**Research:** `.planning/research/MCP-V2.md` (HIGH confidence) + `SUMMARY-V3.15.md`. Owner-confirmed scope: Tier A items 1–5 + Tier B items 6–9; items 7+8 READ-ONLY. Excluded: operator write actions, instance restore, OIDC/server settings, API-key self-management, `psk_ops_` keys. Standing constraints: zero new deps (SSE on Node built-ins), prettier byte-identical, pins 634/95/64/86, ×5 locales, dual-engine, key ⊂ user-rights model.
+
+</details>
 
 ## Milestone v3.14 Backlog Debt Clearance — SHIPPED (2026-11-30)
 

@@ -237,8 +237,10 @@ export const api = {
     state.oidcEnabled = !!r.data?.oidcEnabled;
     state.oidcSsoOnly = !!r.data?.oidcSsoOnly; // the server already composes ssoOnly ⊆ enabled
     /* Phase 133 (D-133-3): strict-gate idiom (mirrors s3Enabled) — a
-       tampered/mis-typed value degrades to null; only the enum strings pass. */
-    state.oidcMode = typeof r.data?.oidcMode === 'string' ? r.data.oidcMode : null;
+       tampered/mis-typed value degrades to null; ONLY the enum strings
+       'pkce'|'secret'|'cert' pass (review WR-05: a bare typeof check
+       admitted arbitrary strings, contradicting the comment). */
+    state.oidcMode = ['pkce', 'secret', 'cert'].includes(r.data?.oidcMode) ? r.data.oidcMode : null;
     /* Phase 88: strict boolean gate value (V5 idiom) — the S3 toggle renders
        ONLY when the server says the destination exists (render-only doctrine). */
     state.s3Enabled = !!r.data?.s3Enabled;

@@ -55,7 +55,10 @@ const CRED = /(clientSecret|clientCert|clientKey|x5tS256|client_assertion|keyPem
 
 /* Whole-call-body sink extraction: walk every sink-call start, track paren
    depth until the call closes, and return the full call body. Handles
-   multi-line arguments that a per-line scan would miss. */
+   multi-line arguments that a per-line scan would miss. STRING-AWARE
+   (review WR-03): parens inside string/template literals and comments are
+   IGNORED while walking — an unbalanced ')' inside a string argument
+   previously truncated the scanned body and could hide a leak. */
 function sinkBodies(src, sinkRe) {
   const bodies = [];
   const re = new RegExp(sinkRe.source, 'g');
@@ -63,12 +66,36 @@ function sinkBodies(src, sinkRe) {
   while ((m = re.exec(src)) !== null) {
     let depth = 0;
     let i = m.index + m[0].length - 1; // at the opening paren
+    let state = 'code'; // code | squote | dquote | template | line | block
     for (; i < src.length; i++) {
       const c = src[i];
-      if (c === '(') depth++;
-      else if (c === ')') {
-        depth--;
-        if (depth === 0) break;
+      const next = src[i + 1];
+      if (state === 'code') {
+        if (c === '(') depth++;
+        else if (c === ')') {
+          depth--;
+          if (depth === 0) break;
+        } else if (c === "'" ) state = 'squote';
+        else if (c === '"') state = 'dquote';
+        else if (c === '`') state = 'template';
+        else if (c === '/' && next === '/') { state = 'line'; i++; }
+        else if (c === '/' && next === '*') { state = 'block'; i++; }
+      } else if (state === 'squote') {
+        if (c === '\\') i++;
+        else if (c === "'" || c === '\n') state = 'code'; // unterminated on EOL degrades safely
+      } else if (state === 'dquote') {
+        if (c === '\\') i++;
+        else if (c === '"' || c === '\n') state = 'code';
+      } else if (state === 'template') {
+        if (c === '\\') i++;
+        else if (c === '`') state = 'code';
+        /* ${...} interpolations inside templates: rare in log args; the
+           parens inside them are still counted — a conservative over-scan
+           (degrades toward scanning MORE, never less). */
+      } else if (state === 'line') {
+        if (c === '\n') state = 'code';
+      } else if (state === 'block') {
+        if (c === '*' && next === '/') { state = 'code'; i++; }
       }
     }
     bodies.push(src.slice(m.index, i + 1));
@@ -95,22 +122,71 @@ test('gate (a): no credential identifier inside any log sink in server.js or oid
   assert.match(oidc, /log\(`oidc: mode=\$\{config\.mode\}`\)/, 'the single fixed-format boot log over the mode enum must remain');
 });
 
-test('gate (b): no direct ===/!== on credential contents outside the whitelisted shapes', () => {
-  const ALLOW = /mode\s*===|===\s*mode/; // mode-enum comparison (ternary guards)
-  const NULLCHK = /[!=]==?\s*null|null\s*[!=]==?/; // null-presence check
-  for (const [file, src] of [['server.js', server], ['oidc.js', oidc]]) {
-    const lines = src.split('\n');
-    lines.forEach((line, idx) => {
-      if (!CRED.test(line) || !/[!=]==?/.test(line)) return;
-      assert.ok(
-        ALLOW.test(line) || NULLCHK.test(line),
-        `${file}:${idx + 1} compares (in)equal on a credential identifier without a timing-safe wrapper (D-133-5b). Direct content compares are banned — route through sha256-then-timingSafeEqual (server.js:7531-7540) or timingSafeEq (oidc.js:304); extend the gate whitelist by explicit pattern only.\n  line: ${line.trim()}`,
-      );
-    });
+/* Occurrence-level compare checker (review WR-01/WR-02 rewrite): the old
+   per-line "contains" whitelist let
+   `config.clientSecret === null || config.clientSecret === userInput`
+   pass (one null check whitelisted the WHOLE line), and multi-line
+   compares escaped the line split entirely. Now: every compare operator
+   directly adjacent to a credential identifier is extracted with its
+   non-CRED operand and whitelisted ONLY if that operand is `null`
+   (presence check). Bare `=` (assignment) is NOT a compare — the
+   operator alternation excludes it. Mode-enum compares never trigger
+   (mode is not a CRED identifier). Documented residual limit: an
+   alias-through-variable compare (`const cs = config.clientSecret; if
+   (cs === x)`) is not statically visible to this gate — the dynamic
+   rows and human review remain the truth for that shape (house
+   discipline comment in the header). */
+function credCompareViolations(src) {
+  const violations = [];
+  const OP = '(?:===|!==|==|!=)';
+  const patterns = [
+    [new RegExp(CRED.source + '\\s*' + OP, 'g'), 'after'], // CRED <op> …
+    [new RegExp(OP + '\\s*' + CRED.source, 'g'), 'before'], // … <op> CRED
+  ];
+  for (const [re, side] of patterns) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(src)) !== null) {
+      const op = (m[0].match(new RegExp(OP + '$')) || [''])[0];
+      let operand = null;
+      if (side === 'after') {
+        operand = src.slice(m.index + m[0].length).match(/^\s*([A-Za-z0-9_$.]+)/);
+      } else {
+        operand = src.slice(0, m.index).match(/([A-Za-z0-9_$.]+)\s*$/);
+      }
+      if (!operand || operand[1] !== 'null') {
+        violations.push(
+          `compare ${op} on a credential identifier with non-null operand "${operand ? operand[1] : '(none)'}" (D-133-5b). ` +
+            'Direct content compares are banned — route through sha256-then-timingSafeEqual (server.js:7531-7540) or timingSafeEq (oidc.js:304); extend the gate whitelist by explicit pattern only.',
+        );
+      }
+      re.lastIndex = m.index + m[0].length; // safe forward progress
+    }
   }
-  /* Whitelist is not vacuous: the verified-legitimate shapes exist today. */
+  return violations;
+}
+
+test('gate (b): no direct ===/!== on credential contents outside the whitelisted shapes', () => {
+  for (const [file, src] of [['server.js', server], ['oidc.js', oidc]]) {
+    const violations = credCompareViolations(src);
+    assert.deepEqual(
+      violations,
+      [],
+      `${file}: no direct (in)equality compare on credential contents without a timing-safe wrapper (D-133-5b):\n${violations.join('\n---\n')}`,
+    );
+  }
+  /* Whitelist is not vacuous: the verified-legitimate shapes exist today
+     AND pass the occurrence-level scan above. */
   assert.match(oidc, /config\.clientSecret != null/, 'oidc.js:460 null-presence check is the canonical whitelisted shape');
   assert.match(oidc, /mode === 'secret'/, 'mode-enum compare is the canonical whitelisted shape');
+  /* Review WR-01 regression tripwire: the compound shape that used to
+     sneak through the contains-whitelist IS flagged by the new scan. */
+  const poisoned = 'const x = config.clientSecret === null || config.clientSecret === userInput;';
+  assert.equal(credCompareViolations(poisoned).length, 1, 'WR-01 tripwire: the compound null-check||content-compare shape is flagged (bypass closed)');
+  /* Review WR-02 regression tripwire: a compare operator on the NEXT line
+     is still adjacent through \s* and flagged. */
+  const multiline = 'const y = config.clientKey\n  === expectedPem;';
+  assert.equal(credCompareViolations(multiline).length, 1, 'WR-02 tripwire: multi-line compares are flagged (bypass closed)');
 });
 /* ---------------------------------------------------------------------
    DYNAMIC-ROWS (referenced truth — do NOT duplicate here):

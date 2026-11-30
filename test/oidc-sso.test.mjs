@@ -1169,70 +1169,117 @@ function resetIdpCaptures() {
   return idp.tokenBodies.length;
 }
 
-test('Phase 132 secret-mode row: a login sends a FRESH 64-char S256 verifier, byte-proven against the IdP authorize capture (D-132-6/7)', async () => {
-  const srv = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer },
-  });
-  try {
-    /* --- login 1: full D-132-7 byte assertions --- */
-    const before1 = resetIdpCaptures();
-    const start1 = await nav(srv.base, '/api/auth/oidc/start');
-    assert.equal(start1.status, 302);
-    /* Pitfall 2: actually GET the authorize Location so the mock IdP
-       captures the query the server built. */
-    const az1 = await fetch(start1.location, { redirect: 'manual' });
-    assert.equal(az1.status, 200, 'the authorize endpoint served the drive-by GET');
-    assert.equal(idp.authorizeQueries.length, 1, 'the authorize query was captured');
-    const azQ1 = idp.authorizeQueries[0];
-    idp.tokenConfig = { code: 'fsv-code-1', claims: { nonce: azQ1.nonce, email_verified: true } };
-    const cb1 = await nav(
-      srv.base,
-      `/api/auth/oidc/callback?code=fsv-code-1&state=${encodeURIComponent(azQ1.state)}`,
-      flowCookieOf(start1.cookies),
-    );
-    assert.equal(cb1.status, 302);
-    if (cb1.location !== '/') console.log('SERVER OUT:', srv.output());
-    assert.equal(cb1.location, '/', 'the secret-mode login signed in');
-    assert.ok(sessionCookieOf(cb1.cookies), 'a session was minted');
-    assert.equal(idp.tokenBodies.length, before1 + 1, 'exactly one token POST since the snapshot');
-    const form1 = new URLSearchParams(idp.tokenBodies[idp.tokenBodies.length - 1]);
-    const verifier1 = form1.get('code_verifier');
-    assert.match(verifier1, VERIFIER_RE, 'a fresh 64-char base64url code_verifier rode the token POST');
-    /* PINNED RULING A2: the S256 literal lives on the AUTHORIZE query —
-       never on the token POST body. */
-    assert.equal(azQ1.code_challenge_method, 'S256', 'code_challenge_method=S256 pinned on the authorize query');
-    assert.ok(!form1.has('code_challenge_method'), 'the token POST carries no code_challenge_method');
-    /* T-132-05: IdP-side recompute — sha256(captured verifier) must equal
-       the captured authorize code_challenge. */
-    assert.equal(sha256b64u(verifier1), azQ1.code_challenge, 'sha256(code_verifier) recomputes the captured code_challenge');
-    /* PINNED RULING A3 (pkce/secret): redirect_uri is the byte-asserted
-       shared param — aud byte-assert is cert-row only (no assertion JWT
-       exists in these POSTs). */
-    assert.equal(form1.get('redirect_uri'), azQ1.redirect_uri, 'redirect_uri byte-equal between authorize query and token POST');
-    assert.equal(form1.get('client_id'), azQ1.client_id, 'client_id byte-equal across both legs');
+/* Shared base boot env — every fresh-verifier row overrides only its mode
+   credential vars (none in pkce, secret, cert fixtures). OIDC_ISSUER_OVERRIDE
+   is resolved at row-call time: startMockIdp runs in before(), so a
+   module-load-time constant would freeze idp.issuer as null. */
+const FSV_ENV = {
+  OIDC_ENABLED: 'true',
+  OIDC_TENANT_ID: 't-1',
+  OIDC_CLIENT_ID: 'cid',
+};
 
-    /* --- freshness (T-132-04): a second login in the SAME mode reuses
-       NO verifier — snapshot discipline per login (Pitfall 6). --- */
-    const before2 = resetIdpCaptures();
-    const start2 = await nav(srv.base, '/api/auth/oidc/start');
-    assert.equal(start2.status, 302);
-    const az2 = await fetch(start2.location, { redirect: 'manual' });
-    assert.equal(az2.status, 200);
-    const azQ2 = idp.authorizeQueries[0];
-    idp.tokenConfig = { code: 'fsv-code-2', claims: { nonce: azQ2.nonce, email_verified: true } };
-    const cb2 = await nav(
-      srv.base,
-      `/api/auth/oidc/callback?code=fsv-code-2&state=${encodeURIComponent(azQ2.state)}`,
-      flowCookieOf(start2.cookies),
-    );
-    assert.equal(cb2.location, '/', 'the second login also signed in');
-    assert.equal(idp.tokenBodies.length, before2 + 1, 'snapshot discipline: only the second login\'s body is new');
-    const form2 = new URLSearchParams(idp.tokenBodies[idp.tokenBodies.length - 1]);
-    const verifier2 = form2.get('code_verifier');
-    assert.match(verifier2, VERIFIER_RE);
-    assert.notEqual(verifier2, verifier1, 'two logins in the same mode NEVER reuse a verifier');
-    assert.equal(sha256b64u(verifier2), azQ2.code_challenge, 'the second challenge recomputes from the second verifier');
+/* ONE full login driven end-to-end against the mock IdP: start → drive-by
+   GET of the authorize Location (Pitfall 2) → callback. Returns the captured
+   authorize query, the raw token POST form, and the callback for the
+   caller's assertions. tokenConfigExtra carries the mode's IdP expectation
+   knobs. */
+async function freshVerifierLogin(srv, code, tokenConfigExtra = {}) {
+  const before = resetIdpCaptures();
+  const start = await nav(srv.base, '/api/auth/oidc/start');
+  if (start.status !== 302) console.log('SERVER OUT (start failed):', srv.output());
+  assert.equal(start.status, 302);
+  const az = await fetch(start.location, { redirect: 'manual' });
+  assert.equal(az.status, 200, 'the authorize endpoint served the drive-by GET');
+  assert.equal(idp.authorizeQueries.length, 1, 'the authorize query was captured');
+  const azQ = idp.authorizeQueries[0];
+  idp.tokenConfig = { code, claims: { nonce: azQ.nonce, email_verified: true }, ...tokenConfigExtra };
+  const cb = await nav(
+    srv.base,
+    `/api/auth/oidc/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(azQ.state)}`,
+    flowCookieOf(start.cookies),
+  );
+  assert.equal(idp.tokenBodies.length, before + 1, 'snapshot discipline: exactly one token POST since the snapshot');
+  const form = new URLSearchParams(idp.tokenBodies[idp.tokenBodies.length - 1]);
+  return { azQ, cb, form };
+}
+
+/* The shared freshness proof (T-132-04, D-132-7) used by ALL three mode
+   rows: login 1 gets the FULL byte-assertion set; login 2 in the SAME mode
+   must produce a DIFFERENT verifier whose challenge recomputes on the IdP.
+   Returns login-1 evidence for the mode's extra assertions. */
+async function assertFreshVerifierPerLogin(srv, { code1, code2, tokenConfigExtra = {} } = {}) {
+  /* --- login 1: full D-132-7 byte assertions --- */
+  const { azQ: azQ1, cb, form: form1 } = await freshVerifierLogin(srv, code1, tokenConfigExtra);
+  assert.equal(cb.status, 302);
+  if (cb.location !== '/') console.log('SERVER OUT:', srv.output());
+  assert.equal(cb.location, '/', 'the login signed in');
+  assert.ok(sessionCookieOf(cb.cookies), 'a session was minted');
+  const verifier1 = form1.get('code_verifier');
+  assert.match(verifier1, VERIFIER_RE, 'a fresh 64-char base64url code_verifier rode the token POST');
+  /* PINNED RULING A2: the S256 literal lives on the AUTHORIZE query —
+     never on the token POST body. */
+  assert.equal(azQ1.code_challenge_method, 'S256', 'code_challenge_method=S256 pinned on the authorize query');
+  assert.ok(!form1.has('code_challenge_method'), 'the token POST carries no code_challenge_method');
+  /* T-132-05: IdP-side recompute — sha256(captured verifier) must equal
+     the captured authorize code_challenge. */
+  assert.equal(sha256b64u(verifier1), azQ1.code_challenge, 'sha256(code_verifier) recomputes the captured code_challenge');
+  /* PINNED RULING A3 (pkce/secret): redirect_uri is the byte-asserted
+     shared param — aud byte-assert is cert-row only (no assertion JWT
+     exists in these POSTs). */
+  assert.equal(form1.get('redirect_uri'), azQ1.redirect_uri, 'redirect_uri byte-equal between authorize query and token POST');
+  assert.equal(form1.get('client_id'), azQ1.client_id, 'client_id byte-equal across both legs');
+
+  /* --- login 2 in the SAME mode: freshness proof --- */
+  const { azQ: azQ2, cb: cb2, form: form2 } = await freshVerifierLogin(srv, code2, tokenConfigExtra);
+  assert.equal(cb2.location, '/', 'the second login also signed in');
+  const verifier2 = form2.get('code_verifier');
+  assert.match(verifier2, VERIFIER_RE);
+  assert.notEqual(verifier2, verifier1, 'two logins in the same mode NEVER reuse a verifier');
+  assert.equal(sha256b64u(verifier2), azQ2.code_challenge, 'the second challenge recomputes from the second verifier');
+  return { verifier1, verifier2, form1, azQ1 };
+}
+
+/* Per-mode row driver: parameterized over the mode's boot env + the mock
+   IdP tokenConfig knobs (e.g. `secret: null` in pkce mode, ASSERTION_KNOBS
+   in cert mode). Each row boots a FRESH server (fresh throttle map — the
+   start route allows 10 attempts/IP/15min) and runs the shared freshness
+   proof, then hands the login-1 evidence to the mode's extraAssertions. */
+async function runFreshVerifierRow({ label, bootEnv = {}, tokenConfigExtra = {}, extraAssertions }) {
+  const srv = await startServer({ env: { ...FSV_ENV, OIDC_ISSUER_OVERRIDE: idp.issuer, ...bootEnv } });
+  try {
+    const evidence = await assertFreshVerifierPerLogin(srv, {
+      code1: `fsv-${label}-1`,
+      code2: `fsv-${label}-2`,
+      tokenConfigExtra,
+    });
+    await extraAssertions?.(srv, evidence);
   } finally {
     await srv.stop();
   }
+}
+
+test('Phase 132 pkce-mode row: a login sends a FRESH 64-char S256 verifier, byte-proven against the IdP authorize capture (D-132-6/7)', async () => {
+  await runFreshVerifierRow({ label: 'pkce', bootEnv: {}, tokenConfigExtra: { secret: null } });
+});
+
+test('Phase 132 secret-mode row: a login sends a FRESH 64-char S256 verifier, byte-proven against the IdP authorize capture (D-132-6/7)', async () => {
+  await runFreshVerifierRow({ label: 'secret', bootEnv: { OIDC_CLIENT_SECRET: 'sec' } });
+});
+
+test('Phase 132 cert-mode row: a login sends a FRESH 64-char S256 verifier, byte-proven against the IdP authorize capture (D-132-6/7)', async () => {
+  await runFreshVerifierRow({
+    label: 'cert',
+    bootEnv: { OIDC_CLIENT_CERT: FIXTURE_CERT, OIDC_CLIENT_KEY: FIXTURE_KEY },
+    tokenConfigExtra: ASSERTION_KNOBS,
+    extraAssertions: (_srv, { form1 }) => {
+      /* PINNED RULING A3 (cert mode): the byte-equal assertion target is
+         `aud`, decoded from segment 2 of the client_assertion the token
+         POST actually carried (oidc.js:287 pin). */
+      const assertion = form1.get('client_assertion');
+      const aud = JSON.parse(Buffer.from(assertion.split('.')[1], 'base64url').toString('utf8')).aud;
+      assert.equal(aud, ASSERTION_AUD, 'cert row: client_assertion aud byte-equals the derived token endpoint');
+      assert.ok(!form1.has('client_secret'), 'cert mode never sends client_secret');
+    },
+  });
 });

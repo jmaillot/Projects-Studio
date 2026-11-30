@@ -375,7 +375,11 @@ const ROLE_LABEL = { owner: 'Owner', admin: 'Admin', member: 'Member', viewer: '
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/;
 const RESERVED_SLUGS = new Set(['api', 'w', 'join', 'assets', 'static', 'health', 'login', 'signup', 'onboarding', 'settings', 'admin']);
 const MAILER = createMailer();
-const OIDC = createOidc();
+/* Phase 130 (D-130-9): server.js only WIRES its existing logInfo sink into
+   createOidc — the `oidc: mode=pkce|secret|cert` line itself is emitted from
+   oidc.js at resolver completion, only when OIDC is enabled, and never
+   carries credential content. The sso: line further below stays untouched. */
+const OIDC = createOidc(process.env, { log: logInfo });
 /* Phase 88 (D-88-11/13): the boot-frozen S3 capability, mirroring the
    MAILER `.enabled` pattern (optional-facility precedent). `.enabled` = the
    bucket + key pair present — S3_ENDPOINT alone is never sufficient, and

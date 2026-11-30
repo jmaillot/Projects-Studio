@@ -712,15 +712,18 @@ test('SSO-07/HARD-03: an invite whose workspace was deleted is consumed with no 
   });
 });
 
-/* SSO-02 / D-02: the env-gating matrix. Each row boots its own server —
-   partial config NEVER half-enables SSO, and every gate is the same
-   generic 404 notFound (no-oracle: the response never reveals which var
-   is missing). */
+/* SSO-02 / D-02 (as reworked by D-130-1): the env-gating matrix. Each row
+   boots its own server — partial config NEVER half-enables SSO, and every
+   gate is the same generic 404 notFound (no-oracle: the response never
+   reveals which var is missing). Rows 721/722/724/725 keep their pre-130
+   outcomes (D-130-2). The former row "tenant + client id, EMPTY secret"
+   flipped to pkce-mode ENABLED per D-130-1 and moved to the dedicated
+   pkce test below (D-130-11 sequencing satisfied: byte-pin green since
+   plan 130-01). */
 const GATING_ROWS = [
   ['fully unconfigured', {}],
   ['flag on but every var missing', { OIDC_ENABLED: 'true' }],
   ['flag on, tenant only', { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1' }],
-  ['flag on, tenant + client id, EMPTY secret', { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: '' }],
   ['flag on, empty-string tenant', { OIDC_ENABLED: 'true', OIDC_TENANT_ID: '' }],
   ['all vars present, flag OFF', { OIDC_ENABLED: 'false', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec' }],
 ];
@@ -748,6 +751,30 @@ for (const [label, env] of GATING_ROWS) {
     }
   });
 }
+
+/* D-130-1 / OIDC-01 e2e evidence: the former row 723 ("tenant + client id,
+   EMPTY secret" — previously disabled) is now pkce mode ENABLED. No
+   credential vars, no issuer override — the SSO gate completes and start
+   redirects to the IdP with a PKCE S256 challenge. The mode line itself
+   (`oidc: mode=pkce`) is emitted from oidc.js through the logInfo sink
+   server.js wires in (D-130-9). */
+test('gating: pkce mode (tenant + client id, NO credential vars) → SSO enabled, start redirects to the IdP (D-130-1)', async () => {
+  const pkce = await startServer({
+    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid' },
+  });
+  try {
+    const start = await nav(pkce.base, '/api/auth/oidc/start');
+    assert.equal(start.status, 302, 'the SSO gate is OPEN in pkce mode — secret-less config is the derived default');
+    assert.match(start.location, /^https:\/\/login\.microsoftonline\.com\//, 'redirect targets the tenant IdP');
+    assert.match(start.location, /code_challenge_method=S256/, 'PKCE S256 rides the authorize URL');
+
+    const config = await fetch(pkce.base + '/api/config').then(r => r.json());
+    assert.equal(config.oidcEnabled, true);
+    assert.equal(config.oidcSsoOnly, false);
+  } finally {
+    await pkce.stop();
+  }
+});
 
 /* ---------------- SSO-06 (Phase 30 plan 04): SSO-only mode — D-07/D-08 ----------------
    With OIDC_SSO_ONLY=true the password door is a bare 404 (no-oracle, never

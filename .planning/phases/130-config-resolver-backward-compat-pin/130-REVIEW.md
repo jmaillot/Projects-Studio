@@ -14,8 +14,9 @@ base: 9bb0d56e5627665cd02508ddc5c5873d9ffe8da8^
 reviewed: 2026-11-30
 findings:
   critical: 1
-  warnings: 2
+  warning: 2
   info: 3
+  total: 6
 ---
 
 # Phase 130 — Code Review

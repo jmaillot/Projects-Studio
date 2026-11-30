@@ -28,6 +28,7 @@
    ===================================================================== */
 import crypto from 'node:crypto';
 import { searchTasks, syncTaskFts } from './db-adapter.mjs';
+import { CAP, capabilitiesFor } from './roles.js'; // pure instance-roles funnel (D-09/D-12): capabilitiesFor + CAP constants, no deps of its own
 /* [127-01] The ONE query sanitization path (D-13/D-15, pinned by
    test/search-terms-drift.test.mjs): raw agent query → pre-folded
    [a-z0-9]+ tokens ≥2 chars. Never a fourth inline fold, never raw
@@ -176,7 +177,7 @@ export const validKeyScope = s => (API_KEY_SCOPES.includes(s) ? s : null);
    circular deps). server.js passes its primitives once at boot; everything
    doc-shaped is done here against the same stored-document discipline. */
 export function createMcp(deps) {
-  const { db, now, uid, clientIp, logInfo, logWarn, tooMany, maxBody, ROLE_RANK } = deps;
+  const { db, now, uid, clientIp, logInfo, logWarn, tooMany, maxBody, ROLE_RANK, superAccess, getRunState, membershipOf } = deps;
 
   /* Session registry: mcp-session-id → { ctx, scope }. The session is
      bound to the key that created it — a request presenting session X with a
@@ -184,6 +185,27 @@ export function createMcp(deps) {
   const sessions = new Map();
 
   /* ----------------------------- auth ---------------------------------- */
+  /* Instance-role capabilities (Phase 128, OPS-01): the SAME funnel REST
+     uses — exact server.js userCapabilities query shape — resolved through
+     roles.js capabilitiesFor (D-09/D-12). NEVER cached: computeCaps is
+     called on EVERY request, so an instance_roles revocation applies on
+     the very next call (T-128-03 — the sessions Map below must never
+     serve stale caps). SUPER_ACCESS rides deps (single sentinel, server.js
+     boot) — never re-read from process.env here. */
+  async function computeCaps(user) {
+    const rows = await db.all('select role from instance_roles where user_id = ?', [user.id]);
+    const caps = capabilitiesFor(
+      user?.is_instance_admin === 1,
+      rows.map(r => r.role),
+    );
+    return {
+      BACKUP_MANAGE: caps.includes(CAP.BACKUP_MANAGE),
+      RESTORE_USE: caps.includes(CAP.RESTORE_USE),
+      isInstanceAdmin: user?.is_instance_admin === 1,
+      SUPER_ACCESS: superAccess === true,
+    };
+  }
+
   async function authenticate(req) {
     const m = /^Bearer\s+(.+)$/i.exec(String(req.headers['authorization'] || ''));
     if (!m) return { status: 401, code: 'mcpUnauthorized', message: 'Missing bearer token' };
@@ -194,12 +216,13 @@ export function createMcp(deps) {
     const ws = await db.get('select * from workspaces where id = ?', [row.workspace_id]);
     const membership = await db.get('select * from memberships where workspace_id = ? and user_id = ?', [row.workspace_id, row.user_id]);
     if (!user || !ws || !membership) return { status: 401, code: 'mcpUnauthorized', message: 'API key no longer valid' };
+    const caps = await computeCaps(user);
     /* Throttled last-used stamp: one write per minute at most, never per
        request — the settings card shows "last used" without a write storm. */
     if (!row.last_used_at || row.last_used_at < now() - 60_000) {
       await db.run('update api_keys set last_used_at = ? where id = ?', [now(), row.id]);
     }
-    return { key: row, user, ws, membership, scope: validKeyScope(row.scope) || 'read' };
+    return { key: row, user, ws, membership, scope: validKeyScope(row.scope) || 'read', caps };
   }
 
   function fail(res, status, code, message) {
@@ -2459,6 +2482,35 @@ export function createMcp(deps) {
         return { task: t.id, total: rows.length, comments: rows };
       },
     },
+
+    /* ------------------ Phase 128 (OPS-01/OPS-03): instance ops reads ------------------
+       Gates ride ctx.caps (computed per call in authenticate + handle — never the
+       session cache); the composition mirrors REST byte-for-byte: status =
+       BACKUP_MANAGE alone (D-22), history/checksum = BACKUP_MANAGE || RESTORE_USE
+       (D-33-7). Payloads are D-19 frozen shapes built field-by-field — never a row
+       spread — so no path, destination flag, error string or label can leak. */
+    get_backup_status: {
+      description:
+        'Current backup run state for the instance (D-19 shape): scope, stage, progress; the archive filename and sha256 once done. Requires the backup_operator instance role.',
+      schema: {},
+      run: async ctx => {
+        /* D-128-1 byte-mirror: hasInstanceRole(CAP.BACKUP_MANAGE) alone — a
+           Restore Operator gets the same keyed refusal as REST (backupRoleRequired). */
+        if (!ctx.caps || !ctx.caps.BACKUP_MANAGE) throw toolError('Backup role required (backup_operator) to see backup status');
+        const rs = getRunState();
+        if (!rs) return { stage: 'idle' };
+        const out = { scope: { kind: rs.scope.kind, id: rs.scope.id ?? null }, stage: rs.stage, startedAt: new Date(rs.startedAt).toISOString() };
+        if (rs.stage === 'uploading') {
+          out.partsDone = Number.isInteger(rs.partsDone) ? rs.partsDone : 0;
+          out.partsTotal = Number.isInteger(rs.partsTotal) ? rs.partsTotal : null;
+        }
+        if (rs.stage === 'done') {
+          out.filename = rs.filename;
+          out.sha256 = rs.sha256;
+        }
+        return out;
+      },
+    },
   };
 
   const toolDefs = () =>
@@ -2632,6 +2684,10 @@ export function createMcp(deps) {
       sessions.delete(sid);
       return fail(res, 401, 'mcpSessionStale', 'API key scope changed; re-initialize the session');
     }
+    /* T-128-03 (Phase 128): caps are NEVER served from the cached session —
+       recompute per request so an instance_roles revocation applies on the
+       very next call of a live session. Cheap: one db.all + pure resolver. */
+    ctx.caps = await computeCaps(ctx.user);
 
     try {
       if (method === 'POST') {

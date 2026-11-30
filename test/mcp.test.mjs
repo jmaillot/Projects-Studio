@@ -174,6 +174,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'create_team',
     'delete_comment',
     'delete_team',
+    'get_backup_status',
     'get_prefs',
     'get_project',
     'get_task',

@@ -14284,7 +14284,20 @@ const mcpDb = {
     return db.tx(...args);
   },
 };
-const MCP = createMcp({ db: mcpDb, now, uid, clientIp, logInfo, logWarn, tooMany, maxBody: MAX_BODY, ROLE_RANK });
+const MCP = createMcp({
+  db: mcpDb,
+  now,
+  uid,
+  clientIp,
+  logInfo,
+  logWarn,
+  tooMany,
+  maxBody: MAX_BODY,
+  ROLE_RANK,
+  superAccess: SUPER_ACCESS,
+  getRunState,
+  membershipOf,
+});
 
 /* ------------------------------- server -------------------------------- */
 const server = http.createServer(async (req, res) => {

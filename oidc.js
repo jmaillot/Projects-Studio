@@ -9,28 +9,58 @@
    Contracts honored here (30-CONTEXT locked decisions):
    - D-01: confidential client — client_secret rides the token POST body,
      PKCE S256 on the authorization-code flow.
-   - D-02: activation requires OIDC_ENABLED=true AND all three of
-     OIDC_TENANT_ID / OIDC_CLIENT_ID / OIDC_CLIENT_SECRET present and
-     non-empty. Partial config NEVER half-enables SSO.
+   - D-02 (as reworked by D-130-1/D-130-2): OIDC_ENABLED=true plus a
+     non-empty tenant AND clientId activates SSO. Credential presence only
+     SELECTS the auth mode — never a declared flag, always derived:
+       * OIDC_CLIENT_SECRET set        → mode 'secret'
+       * OIDC_CLIENT_CERT (+ _KEY) set → mode 'cert'
+       * no credential vars            → mode 'pkce' (derived default)
+     Missing tenant or clientId still returns null — SSO disabled, never
+     half-enabled. Ambiguous configs (secret+cert, cert-without-key,
+     inline+_FILE for the same credential) THROW at boot with named-reason
+     errors — createOidc runs at server.js module scope, so the throw IS
+     the fail-closed boot exit before listen() (D-130-6, OIDC-05).
    - D-10: the server is the ground truth; clients read oidcEnabled from
      /api/config, never env.
 
    Env:
-     OIDC_ENABLED        true to enable SSO (still requires the three vars)
+     OIDC_ENABLED        true to enable SSO (tenant + clientId still required)
      OIDC_TENANT_ID      Entra directory (tenant) id
      OIDC_CLIENT_ID      app registration application (client) id
-     OIDC_CLIENT_SECRET  app registration client secret
+     OIDC_CLIENT_SECRET[_FILE]   app registration client secret — inline
+                         value or a file path (Docker/K8s secret mount);
+                         exactly ONE source per credential, never both
+     OIDC_CLIENT_CERT[_FILE]     certificate for cert-mode client assertion
+                         (crypto lands in Phase 131; presence only selects
+                         the mode here)
+     OIDC_CLIENT_KEY[_FILE]      private key paired with the cert — cert
+                         without key boot-refuses
      OIDC_SSO_ONLY       true = SSO becomes the only sign-in door
      OIDC_SCOPES         default "openid profile email"
      OIDC_ISSUER_OVERRIDE  TEST-ONLY issuer override for the mock IdP
                          (test/oidc-sso.test.mjs); never set in production.
 
+   Credential mechanics (D-130-4/7/8): trim-then-judge — an env var or
+   file counts as "set" only if non-empty after trim; *_FILE content is
+   read synchronously (UTF-8, whitespace-trimmed incl. the Docker trailing
+   newline) and boot-refuses if missing, unreadable, or empty. Unknown/
+   stale OIDC_* vars are invisible (D-130-5).
+
+   Boot log (D-130-9): at resolver completion, for an enabled config, one
+   fixed-format line `oidc: mode=pkce|secret|cert` goes through the log
+   sink injected via createOidc(env, { log }) — server.js passes its
+   logInfo. The line is a template over the mode enum only, NEVER
+   credential content. Disabled/incomplete configs emit nothing.
+
    Every outbound fetch carries AbortSignal.timeout(10_000) (house rule,
    mailer.js SMTP_TIMEOUT_MS precedent — Pitfall 7) and every expected
    failure returns a fail-closed { ok:false, reason } — never a throw the
-   callback could accidentally turn into a 500 (Pitfall 2).
+   callback could accidentally turn into a 500 (Pitfall 2). Boot-time
+   ambiguity throws are the sanctioned exception: they fire before
+   listen(), so they refuse boot rather than corrupt a request.
    ===================================================================== */
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -44,23 +74,55 @@ function flag(value, fallback = false) {
 
 const text = value => String(value ?? '').trim();
 
-/* D-02: null unless the flag is on AND the complete var set is present.
-   A missing/empty var is indistinguishable from "off" — the caller only
-   ever sees a disabled client, never which var was missing (no-oracle). */
+/* D-130 resolver (D-130-1…D-130-8, OQ-3 order): evaluation is pinned —
+   OIDC_ENABLED gate → null; missing/empty tenant or clientId → null (the
+   caller only ever sees a disabled client, never which var was missing —
+   no-oracle); ONLY THEN credentials are judged, ambiguity throws, and the
+   mode is derived. Fully synchronous: createOidc runs at server.js module
+   scope, so fs.readFileSync only — a throw here IS the boot exit. */
+function loadCredential(env, base) {
+  const inline = String(env[`OIDC_CLIENT_${base}`] ?? '').trim();        // D-130-4
+  const fileVar = `OIDC_CLIENT_${base}_FILE`;
+  const filePath = String(env[fileVar] ?? '').trim();
+  if (inline && filePath) {
+    throw new Error(`oidc: ambiguous config — OIDC_CLIENT_${base} and ${fileVar} both set; exactly one credential source allowed`);
+  }
+  if (!filePath) return inline || null;
+  let raw;
+  try {
+    raw = fs.readFileSync(filePath, 'utf8');                             // D-130-7, sync
+  } catch {
+    throw new Error(`oidc: ${fileVar} unreadable (${filePath})`);
+  }
+  const value = raw.trim();                                              // D-130-8
+  if (!value) throw new Error(`oidc: ${fileVar} resolves to empty content`);
+  return value;
+}
+
 function readConfig(env) {
   if (!flag(env.OIDC_ENABLED)) return null;
   const tenantId = text(env.OIDC_TENANT_ID);
   const clientId = text(env.OIDC_CLIENT_ID);
-  const clientSecret = String(env.OIDC_CLIENT_SECRET ?? '').trim();
-  if (!tenantId || !clientId || !clientSecret) return null;
+  if (!tenantId || !clientId) return null;                               // D-130-2: null before any credential check
+  const clientSecret = loadCredential(env, 'SECRET');
+  const clientCert = loadCredential(env, 'CERT');
+  const clientKey = loadCredential(env, 'KEY');
+  if (clientSecret && clientCert) {
+    throw new Error('oidc: ambiguous config — OIDC_CLIENT_SECRET and OIDC_CLIENT_CERT both set; exactly one credential mode allowed');
+  }
+  if (clientCert && !clientKey) {
+    throw new Error('oidc: ambiguous config — OIDC_CLIENT_CERT set without OIDC_CLIENT_KEY; the client-assertion pair is incomplete');
+  }
+  const mode = clientSecret ? 'secret' : clientCert ? 'cert' : 'pkce';
   const issuer = text(env.OIDC_ISSUER_OVERRIDE) || `https://login.microsoftonline.com/${tenantId}/v2.0`;
   return {
     tenantId,
     clientId,
-    clientSecret,
+    clientSecret: mode === 'secret' ? clientSecret : null,
     issuer,
     scopes: text(env.OIDC_SCOPES) || 'openid profile email',
     ssoOnly: flag(env.OIDC_SSO_ONLY),
+    mode,
   };
 }
 
@@ -129,7 +191,7 @@ async function fetchJson(url, init = {}) {
   return res.json();
 }
 
-export function createOidc(env = process.env) {
+export function createOidc(env = process.env, { log } = {}) {
   const config = readConfig(env);
 
   if (!config) {
@@ -150,6 +212,11 @@ export function createOidc(env = process.env) {
       },
     };
   }
+
+  /* D-130-9: exactly one fixed-format line at resolver completion, only
+     for an enabled (non-null) config. Template over the mode enum ONLY —
+     never credential content. Sink absent → emission is skipped. */
+  if (typeof log === 'function') log(`oidc: mode=${config.mode}`);
 
   /* Discovery + JWKS cache (Pitfall 3): fetched once at first use, issuer
      validated against the pinned value, plus exactly ONE refetch on unknown
@@ -181,7 +248,7 @@ export function createOidc(env = process.env) {
   return {
     enabled: true,
     ssoOnly: config.ssoOnly,
-    config: { tenantId: config.tenantId, clientId: config.clientId, issuer: config.issuer },
+    config: { tenantId: config.tenantId, clientId: config.clientId, issuer: config.issuer, mode: config.mode, clientSecret: config.clientSecret },
 
     /* The authorize URL carries the full D-01 shape: confidential-client id,
        PKCE S256, state, nonce. The redirect_uri is fixed server-side; the

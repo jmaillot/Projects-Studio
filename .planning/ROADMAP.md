@@ -15,6 +15,7 @@
 ## Phase Details
 
 ### Phase 130: Config Resolver & Backward-Compat Pin
+
 **Goal**: Self-hosters get a derived, fail-closed auth mode at boot — secret-less PKCE by default, secret mode preserved byte-identically, certificate material validated before first use
 **Depends on**: Nothing (first phase of milestone)
 **Requirements**: OIDC-01, OIDC-02, OIDC-04, OIDC-05, OIDC-06, OIDC-07
@@ -24,6 +25,7 @@
   3. A config with credentials provided via `*_FILE` paths (`OIDC_CLIENT_CERT_FILE`, `OIDC_CLIENT_KEY_FILE`, `OIDC_CLIENT_SECRET_FILE`) resolves the same as inline values
   4. Ambiguous configs (secret+cert both set, cert without key, both inline and `_FILE` for the same credential) are refused at boot with a clear named reason, and a previously-booting legacy config still boots identically after upgrade
   5. The boot log names the resolved mode (`oidc: mode=pkce|secret|cert`) and never contains any credential content
+
 **Plans**: 2 plans
 
 Plans:
@@ -31,6 +33,7 @@ Plans:
 - [x] 130-02-PLAN.md — Derived-mode resolver in oidc.js: pkce/secret/cert derivation, fail-closed ambiguity refusal, `*_FILE` variants, `oidc: mode=` boot log, gating matrix update (OIDC-01, OIDC-04, OIDC-05, OIDC-06, OIDC-07)
 
 ### Phase 131: Assertion Builder & Mode Dispatch
+
 **Goal**: Certificate-mode self-hosters authenticate with per-exchange signed JWT client assertions built on node:crypto, proven standalone before touching the token path
 **Depends on**: Phase 130
 **Requirements**: OIDC-03, OIDC-09, OIDC-10
@@ -39,14 +42,16 @@ Plans:
   2. The assertion builder passes golden-vector contract tests standalone (PS256 signature verified, `x5t#S256` = base64url(SHA-256(DER)), `aud` = exact tenant token endpoint, fresh `jti` per exchange, `exp` ≤ 10 min) before any wiring into `exchangeCode`
   3. Cert+key PEM pairs are parsed and pair-validated at boot — a mismatched or unparseable pair is refused at boot, never fails lazily at first token exchange
   4. Inline PEM works in both raw multi-line and `\n`-escaped forms (owner ruling), and the whole path uses node:crypto only with zero new npm dependencies
-**Plans:** 3 plans
+
+**Plans:** 1/3 plans executed
 
 Plans:
-- [ ] 131-01-PLAN.md — Fixtures + pure PS256 buildClientAssertion + standalone golden suite green on unchanged exchangeCode
+- [x] 131-01-PLAN.md — Fixtures + pure PS256 buildClientAssertion + standalone golden suite green on unchanged exchangeCode
 - [ ] 131-02-PLAN.md — Boot-time cert validation pipeline in readConfig + `\n`-escape PEM tolerance with parity tests
 - [ ] 131-03-PLAN.md — Cert-mode dispatch in exchangeCode + CERT_GOLDEN wire pin + mock-IdP assertion verify/jti replay + e2e rows
 
 ### Phase 132: Flow State Integrity & Mock-IdP E2E
+
 **Goal**: PKCE is a constant layer in every mode and the login flow state machine survives all three modes without regression — proven end-to-end against a mock IdP
 **Depends on**: Phase 131
 **Requirements**: OIDC-08, OIDC-11
@@ -55,9 +60,11 @@ Plans:
   2. Flow state is consume-once on every callback exit: a replayed callback, a second exchange, or an aborted login never re-uses a verifier or flow key (mock-IdP byte-level assertions)
   3. A server restart mid-login lands the user on a clean `sso=error` redirect (in-memory flow state kept per owner ruling; single-process limitation documented, no DDL)
   4. All three modes pass the mock-IdP e2e mode matrix — one test per mode, including the S256-literal and aud byte assertions
+
 **Plans**: TBD
 
 ### Phase 133: Docs, Settings Surface & Security Review
+
 **Goal**: Self-hosters and operators can pick, configure, diagnose and rotate each of the three modes without reading source — and the credential-leak and oracle invariants are review-gated
 **Depends on**: Phase 132
 **Requirements**: OIDC-12, OIDC-13
@@ -67,6 +74,7 @@ Plans:
   3. Credential rotation is a runbook: secret rotation and cert rotation each have a documented step-by-step procedure
   4. The SEED-261130-oidc-token-auth-modes post-implementation doc TODO is discharged item by item (three-mode docs, env-var matrix, fail-closed rules, Entra setup per mode, settings/validation messaging)
   5. Static review gates hold the invariants: no credential material in any log sink, no `===` comparison on credential contents, D-02 no-oracle refusal discipline intact
+
 **Plans**: TBD
 
 ## Progress
@@ -74,7 +82,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 130. Config Resolver & Backward-Compat Pin | 0/0 | Not started | - |
-| 131. Assertion Builder & Mode Dispatch | 0/0 | Not started | - |
+| 131. Assertion Builder & Mode Dispatch | 1/3 | In Progress|  |
 | 132. Flow State Integrity & Mock-IdP E2E | 0/0 | Not started | - |
 | 133. Docs, Settings Surface & Security Review | 0/0 | Not started | - |
 

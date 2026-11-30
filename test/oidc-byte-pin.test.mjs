@@ -122,12 +122,14 @@ const ASSERTION_TYPE_URLENC = 'client_assertion_type=urn%3Aietf%3Aparams%3Aoauth
 const CERT_GOLDEN_PREFIX = `${PKCE_GOLDEN}&${ASSERTION_TYPE_URLENC}&client_assertion=`;
 
 /* Wire-captured segment literals (Task 131-03 execution): fixed inputs —
-   committed fixtures, nowFn → 1700000000000 (iat=1700000000, exp=1700000600),
+   committed fixtures, nowFn → 2000000000000 (a 2033 epoch, future-dated so
+   the fixed iat=2000000000/exp=2000000600 stays inside the mock IdP's
+   real-clock exp window for the lifetime of this suite;
    jtiFn → 'fixed-jti-131-1', clientId 'cid', tenantId 't-1'. */
 const CERT_HEADER_B64 =
   'eyJhbGciOiJQUzI1NiIsInR5cCI6IkpXVCIsIng1dCNTMjU2IjoiWkhMTmpPMGhZUzFnMGFyM1NkNnJVRHJ1LS1pUzNaR3lic2c2QXg3SUROUSJ9';
 const CERT_PAYLOAD_B64 =
-  'eyJpc3MiOiJjaWQiLCJzdWIiOiJjaWQiLCJhdWQiOiJodHRwczovL2xvZ2luLm1pY3Jvc29mdG9ubGluZS5jb20vdC0xL29hdXRoMi92Mi4wL3Rva2VuIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDA2MDAsImp0aSI6ImZpeGVkLWp0aS0xMzEtMSJ9';
+  'eyJpc3MiOiJjaWQiLCJzdWIiOiJjaWQiLCJhdWQiOiJodHRwczovL2xvZ2luLm1pY3Jvc29mdG9ubGluZS5jb20vdC0xL29hdXRoMi92Mi4wL3Rva2VuIiwiaWF0IjoyMDAwMDAwMDAwLCJleHAiOjIwMDAwMDA2MDAsImp0aSI6ImZpeGVkLWp0aS0xMzEtMSJ9';
 
 function certModeOidc() {
   const cert = fs.readFileSync(new URL('./fixtures/oidc-client-test.crt', import.meta.url), 'utf8');
@@ -141,14 +143,26 @@ function certModeOidc() {
       OIDC_CLIENT_KEY: key,
       OIDC_ISSUER_OVERRIDE: idp.issuer,
     },
-    { nowFn: () => 1700000000000, jtiFn: () => 'fixed-jti-131-1' },
+    { nowFn: () => 2000000000000, jtiFn: () => 'fixed-jti-131-1' },
   );
 }
 
 test('the cert-mode token POST body matches the CERT_GOLDEN segment pin: byte-exact prefix + header/payload + strict-PSS signature (D-131-15)', async () => {
   const oidc = certModeOidc();
   assert.equal(oidc.config.mode, 'cert');
-  idp.tokenConfig = { code: FIXED_CODE, claims: {}, secret: null };
+  /* The mock IdP verifies the captured assertion with the SAME fixture
+     public key (one source of truth, D-131-28) — so CERT_GOLDEN capture
+     doubles as proof the wire assertion a real IdP would accept. */
+  const keyPem = fs.readFileSync(new URL('./fixtures/oidc-client-test.key', import.meta.url), 'utf8');
+  idp.tokenConfig = {
+    code: FIXED_CODE,
+    claims: {},
+    secret: null,
+    assertionPublicKey: crypto.createPublicKey(keyPem),
+    assertionAud: 'https://login.microsoftonline.com/t-1/oauth2/v2.0/token',
+    assertionIss: 'cid',
+  };
+  idp.seenJtis.clear();
   idp.tokenBodies.length = 0;
   await oidc.exchangeCode(FIXED_CODE, FIXED_VERIFIER, FIXED_REDIRECT);
   assert.equal(idp.tokenBodies.length, 1, 'exactly one token POST captured');
@@ -170,7 +184,6 @@ test('the cert-mode token POST body matches the CERT_GOLDEN segment pin: byte-ex
   assert.equal(p, CERT_PAYLOAD_B64, 'assertion payload segment matches the committed literal (claims, exp=now+600, fixed jti)');
 
   /* (c) strict-PSS signature verify against the fixture public key + PKCS1v1.5 negative control. */
-  const keyPem = fs.readFileSync(new URL('./fixtures/oidc-client-test.key', import.meta.url), 'utf8');
   const pub = crypto.createPublicKey(keyPem);
   const signed = Buffer.from(`${h}.${p}`);
   const sig = Buffer.from(s, 'base64url');

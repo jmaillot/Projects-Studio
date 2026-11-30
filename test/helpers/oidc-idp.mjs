@@ -16,6 +16,48 @@ const PUBLIC_JWK = { ...publicKey.export({ format: 'jwk' }), kid: KID, alg: 'RS2
 
 const b64u = buf => Buffer.from(buf).toString('base64url');
 
+/* Phase 131 (D-131-28/29): private_key_jwt client-assertion verification —
+   EXPECTATIONS-ONLY knobs on tokenConfig (assertionPublicKey, assertionAud,
+   assertionIss). Fail-closed: shape → alg → strict-PSS signature → aud →
+   iss → exp → jti replay. Accepting an assertion records its jti in
+   idp.seenJtis for the test run; a replayed jti 400s. */
+function verifyClientAssertion(assertion) {
+  const cfg = idp.tokenConfig;
+  const fail = () => false;
+  if (!cfg.assertionPublicKey) return fail();                       // knob unset → no assertion expected
+  const parts = String(assertion || '').split('.');
+  if (parts.length !== 3) return fail();
+  const [h, p, s] = parts;
+  let header;
+  let claims;
+  try {
+    header = JSON.parse(Buffer.from(h, 'base64url').toString('utf8'));
+    claims = JSON.parse(Buffer.from(p, 'base64url').toString('utf8'));
+  } catch {
+    return fail();
+  }
+  if (header.alg !== 'PS256') return fail();
+  let sig;
+  try {
+    sig = Buffer.from(s, 'base64url');
+  } catch {
+    return fail();
+  }
+  const okSig = crypto.verify('sha256', Buffer.from(`${h}.${p}`), {
+    key: cfg.assertionPublicKey,
+    padding: crypto.constants.RSA_PKCS1_PSS_PADDING,
+    saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST,
+  }, sig);
+  if (!okSig) return fail();
+  if (claims.aud !== cfg.assertionAud) return fail();
+  if (claims.iss !== cfg.assertionIss) return fail();
+  if (typeof claims.exp !== 'number' || claims.exp <= Math.floor(Date.now() / 1000)) return fail();
+  if (typeof claims.jti !== 'string' || !claims.jti) return fail();
+  if (idp.seenJtis.has(claims.jti)) return fail();                  // D-131-29: replay → 400
+  idp.seenJtis.add(claims.jti);
+  return true;
+}
+
 /* The per-test token behavior: the token endpoint mints exactly one id_token
    per call from this row (claims overrides, sign on/off). Later plans extend
    this row into the SSO-08 fail-closed matrix. */
@@ -23,6 +65,9 @@ export const idp = {
   base: null,
   issuer: null,
   tokenConfig: { code: 'auth-code-1', claims: {} },
+  /* Phase 131 (D-131-29): every accepted client_assertion jti lands here for
+     the whole test run — a replayed jti is rejected with 400. */
+  seenJtis: new Set(),
   /* Raw wire capture (Phase 130 byte-pin): the exact pre-parse token POST
      body string, pushed BEFORE URLSearchParams consumes it — never a
      re-serialization. Test-memory only, reset per test via
@@ -102,8 +147,26 @@ export function startMockIdp() {
           const secretOk = idp.tokenConfig.secret === null
             ? !form.has('client_secret')
             : form.get('client_secret') === 'sec';
+          /* Phase 131 (D-131-28/29): when the request carries a
+             client_assertion (private_key_jwt), the assertion IS the client
+             authentication — the secret check is skipped and the assertion
+             is verified fail-closed: exactly three JWT parts → alg PS256 →
+             strict-PSS signature (RSA_PKCS1_PSS_PADDING, saltLength digest)
+             against tokenConfig.assertionPublicKey (the SAME fixture public
+             key the server booted with — one source of truth, D-131-28) →
+             aud/iss/exp expectations → fresh jti (replay → 400). Any failure
+             → 400 invalid_grant, which surfaces to the server as a throw →
+             the existing generic error marker (D-131-17). Expectation knobs
+             are EXPECTATIONS ONLY, matching the `secret: null` knob pattern.
+             No assertion/thumbprint content is ever logged (D-131-30). */
+          let assertionOk = true;
+          if (form.has('client_assertion')) {
+            assertionOk = verifyClientAssertion(form.get('client_assertion'));
+          } else {
+            /* No assertion → pkce/secret modes: the seen-jti Set is untouched. */
+          }
           const ok =
-            form.get('grant_type') === 'authorization_code' && form.get('code') === idp.tokenConfig.code && verifierOk && secretOk;
+            form.get('grant_type') === 'authorization_code' && form.get('code') === idp.tokenConfig.code && verifierOk && secretOk && assertionOk;
           if (!ok) {
             res.writeHead(400, { 'content-type': 'application/json' });
             res.end(JSON.stringify({ error: 'invalid_grant' }));

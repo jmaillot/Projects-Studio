@@ -12,7 +12,7 @@
 
 **D-127-3 — search_tasks stays. Coexistence, not replacement.** The existing substring in-JS `search_tasks` remains untouched — zero breaking change for existing agents, additive discipline per ROADMAP ("`search_tasks_advanced` or equivalent"). Its description may note the advanced tool exists for expressive queries; no behavior change.
 
-**D-127-4 — Result shape: light summary rows (list_tasks shape), not full taskOut.** Each result carries the list_tasks row shape (id/key/title/status/assignee/labels/project + open counts as in list_tasks) — enough for the agent to decide which hits deserve a `get_task`. Token economy on a 20-hit result. No per-hit match metadata beyond the row (keep the envelope: `{ query, filters, total, tasks }` — query echoed as given, filters echoed as applied).
+**D-127-4 — Result shape: light summary rows (list_tasks shape), not full taskOut.** Each result carries the list_tasks row shape (id/key/title/status/assignee/labels/project + open counts as in list_tasks) — enough for the agent to decide which hits deserve a `get_task`. Token economy on a 20-hit result. No per-hit match metadata beyond the row (keep the envelope: `{ query, filters, total, tasks }` — query echoed as given, filters echoed as applied). **Clarification (added post-review, WR-01 resolution):** "light" = the `taskOut(ctx, t, doc)` projection (mcp.js:494) — which IS the list_tasks row shape — NOT the `get_task` extension (`{...taskOut, description, start, estimate, dependencies, subtasks, commentCount}`, mcp.js get_task run). Returning `taskOut` rows verbatim satisfies this decision; no further trimming is required.
 
 ## Non-goals (anti-goals stated up front)
 

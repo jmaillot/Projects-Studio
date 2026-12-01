@@ -229,7 +229,8 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
     '<link rel="stylesheet" href="/wiki/tokens.css">\n' +
     '<link rel="stylesheet" href="/wiki/wiki.css">\n' +
     '<script src="/wiki/boot.js" defer></script>\n' +
-    '</head>\n<body class="wiki">\n' +
+    '<script src="/wiki/search.js" type="module"></script>\n' +
+    '</head>\n<body class="wiki" data-lang="' + lang + '">\n' +
     '<header class="wiki-header">\n' +
     '<a class="wiki-home" href="/wiki/' + lang + '/">' + escapeHtml(labels.home) + '</a>\n' +
     '<span class="wiki-brand">' + escapeHtml(labels.byProject) + '</span>\n' +
@@ -237,6 +238,7 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
     '<div class="wiki-layout">\n' +
     '<aside class="wiki-sidebar">\n' +
     '<input class="wiki-search" id="wiki-search" type="search" placeholder="' + escapeHtml(labels.search) + '" aria-label="' + escapeHtml(labels.searchLabel) + '">\n' +
+    '<div class="wiki-search-results" id="wiki-search-results"></div>\n' +
     '<nav class="wiki-nav" aria-label="' + escapeHtml(labels.navAria) + '">' + navHtml + '</nav>\n' +
     '</aside>\n' +
     '<main class="wiki-main">\n' +

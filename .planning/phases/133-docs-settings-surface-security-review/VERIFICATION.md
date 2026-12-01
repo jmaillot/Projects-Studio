@@ -141,7 +141,7 @@ Milestone-end real-Entra UAT per D-133-9 (owner ruling — deferred alongside ph
 ### 1. Mode-aware sign-in hint rendering
 
 **Test:** Boot with pkce config; open /login, /join, /signup; repeat with secret or cert config.
-**Result (2026-12-01, milestone-end UAT, real deployment):** cert-mode half PASS — user observed exact cert-mode copy ("Signing in with Microsoft (certificate mode). Certificate rotation steps live in docs/DEPLOY.md.") on /login and /signup (real tenant, cert boot with `oidc: mode=cert`). /join N/A — no pending invite (same shared ssoModeHint() render hook, coverage by code-path identity). pkce-mode half: pending.
+**Result (2026-12-01, milestone-end UAT, real deployment):** PASS both halves. Cert-mode half: user observed exact cert-mode copy ("Signing in with Microsoft (certificate mode). Certificate rotation steps live in docs/DEPLOY.md.") on /login and /signup (cert boot, `oidc: mode=cert`). pkce-mode half: exact pkce copy ("Signing in with Microsoft (public client, PKCE) — no secret configured, nothing to rotate.") on /login and /signup after removing cert env + restart (`oidc: mode=pkce` at 09:00Z). /join N/A both halves — no pending invite (same shared ssoModeHint() render hook, coverage by code-path identity). Both mode derivations confirmed by boot logs; copy switches with boot-frozen mode as designed.
 **Expected:** PKCE hint ("no secret configured, nothing to rotate") under the Microsoft button on all three surfaces in pkce mode; DEPLOY.md-pointer hints in secret/cert mode.
 **Why human:** Rendered DOM + locale interpolation; automated tests cover only the /api/config payload.
 

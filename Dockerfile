@@ -38,6 +38,11 @@ COPY --from=build /app/webhook-retry.js ./webhook-retry.js
 COPY --from=build /app/webhook-formats.js ./webhook-formats.js
 COPY --from=build /app/seed.json ./seed.json
 COPY --from=build /app/dist ./dist
+# Phase 135: the wiki serves docs/wiki/{en,fr}/*.md from disk at request time —
+# the corpus is runtime data. .dockerignore excludes docs/ wholesale, so the
+# wiki subtree is re-included here (cannot be un-ignored in .dockerignore;
+# copying from the build stage bypasses the ignore for this path only).
+COPY --from=build /app/docs/wiki ./docs/wiki
 
 RUN apk add --no-cache su-exec \
   && mkdir -p /data \

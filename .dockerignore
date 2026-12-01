@@ -8,6 +8,11 @@ seed.json
 *.log
 docs
 README.md
+# Phase 135: the wiki serves docs/wiki/{en,fr}/*.md from disk at request time —
+# the wiki subtree is runtime data and must reach the build stage (re-included;
+# the runtime stage copies it explicitly from build via Dockerfile).
+!docs/wiki
+!docs/wiki/**
 
 # local secrets
 .env

@@ -5,6 +5,7 @@
    own output byte for byte. */
 import fs from 'node:fs';
 import path from 'node:path';
+import url from 'node:url';
 import { icons as lucide } from 'lucide';
 
 const pascal = n =>
@@ -16,8 +17,19 @@ const pascal = n =>
 const walk = dir =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
     const p = path.join(dir, e.name);
-    return e.isDirectory() ? walk(p) : /\.js$/.test(e.name) ? [p] : [];
+    if (e.isDirectory()) return walk(p);
+    if (/\.js$/.test(e.name) && EXCLUDED_FILES.has(path.relative(REPO_ROOT, p))) return [];
+    return /\.js$/.test(e.name) ? [p] : [];
   });
+
+/* Server-only wiki modules (Phase 135) that never reach the browser bundle
+   (imported only by server.js at the repo root and by tests). They carry
+   machine literals — front-matter schema keys — one of which ('section')
+   collides with a Lucide icon name and would otherwise silently grow the
+   shipped bundle. Same false-positive class as the i18n scanner's
+   EXCLUDED_FILES (scripts/i18n-scan.mjs). */
+const REPO_ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
+const EXCLUDED_FILES = new Set(['src/core/wiki-md.js', 'src/core/wiki-site.js']);
 
 /* The quoted lowercase kebab-case tokens of every .js file under srcDir, in sorted order. */
 export function lucideIconNames(srcDir = 'src') {

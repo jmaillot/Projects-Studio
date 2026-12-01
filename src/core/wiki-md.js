@@ -212,7 +212,7 @@ function blocks(src, lang, usedIds) {
       const level = h[1].length;
       const text = h[2].trim();
       let id = slugifyHeading(text);
-      if (!id) id = 'section';
+      if (!id) id = 's' + level + '-heading';
       if (usedIds.has(id)) {
         let n = 1;
         while (usedIds.has(id + '-' + n)) n++;

@@ -86,7 +86,15 @@
   1. Running the script in `scripts/` spins up a throwaway gr8r instance seeded with realistic demo data (projects, boards, tasks — no private info) and produces wiki screenshots via Playwright (WIKI-10).
   2. Re-running the script reproduces screenshots; annotations (red boxes, arrows, numbered callouts) are drawn from `locator.boundingBox()` on the described element — never eyeballed coordinates (WIKI-11).
   3. Every generated screenshot has been visually verified and iterated until annotations land on the intended element; vision-heavy verification may use DeepSeek V4.1 Flash Images, with GLM 5.3 Flash as the default for non-vision work (WIKI-12).
-**Plans**: TBD
+**Plans:** 6 plans
+
+Plans:
+- [ ] 136-01-PLAN.md — renderer: block + inline image rule, figure/figcaption styling, image test matrix (WIKI-11)
+- [ ] 136-02-PLAN.md — manifest of the 12 captures + static contract suite + `npm run wiki:screenshots` (WIKI-10, WIKI-11)
+- [ ] 136-03-PLAN.md — orchestrator: fail-closed preflight, throwaway seeded instance, login, fixtures, 12 raw PNGs (WIKI-10)
+- [ ] 136-04-PLAN.md — SVG overlay from `boundingBox()`, pixel-delta guard, publish 12 PNGs, retire the `.gitkeep` fence (WIKI-11, WIKI-12)
+- [ ] 136-05-PLAN.md — figures + numbered legends in 12 EN + 12 FR pages, corpus↔manifest↔assets contract (WIKI-11)
+- [ ] 136-06-PLAN.md — vision pass over the 12 PNGs + committed expected-vs-observed review record (WIKI-12)
 
 ### Phase 137: Integration & Quality
 **Goal**: The wiki is discoverable from the app and README, protected by automated tests, and the milestone record is complete.

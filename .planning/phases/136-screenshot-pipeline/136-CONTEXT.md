@@ -30,7 +30,7 @@ The phase therefore also owns the wiki markdown renderer's **image support** —
 - **D-03:** Exactly **one image per page** — no step sequences, no element crops. A page that walks through a flow gets a single annotated view of the screen that flow lives on.
 
 ### Annotation
-- **D-04:** Annotations are **baked into the PNG** by injecting an absolutely-positioned SVG overlay into the page before capture, with every box/arrow/badge coordinate derived from `locator.boundingBox()` on the target element. No post-processing and no image library — Node has none built in and new dependencies are off the table.
+- **D-04:** Annotations are **baked into the PNG** by injecting a **fixed-position** SVG overlay (viewport-sized, `inset: 0`) into the page before capture, with every box/arrow/badge coordinate derived from `locator.boundingBox()` on the target element. `fixed` is load-bearing, not stylistic: `boundingBox()` returns main-frame viewport coordinates, so an `absolute` layer would disagree with them the moment the page is scrolled. No post-processing and no image library — Node has none built in and new dependencies are off the table.
 - **D-05:** The PNG carries a **red box plus a numbered badge** per annotated control; the **numbered legend lives in the markdown caption** below the image. The legend is therefore translated, searchable, screen-reader accessible, and editable without re-running the pipeline. No legend text is rasterised.
 - **D-06:** Annotation targets are declared in a **manifest file next to the script**, mapping page slug → route, UI state to establish, and `{ selector, n, label }` entries. The corpus stays pure content; the pipeline is the single place to audit what each image claims to show.
 
@@ -132,6 +132,7 @@ The phase therefore also owns the wiki markdown renderer's **image support** —
 - **French-UI captures** — manifest is language-keyed so this is a data addition; deferred until the English pipeline is proven.
 - **Dark-mode captures** — light theme only this phase; dark screenshots would double the run and the visual-verification loop.
 - **Step sequences and element crops** — one hero shot per page now; multi-image flows are a later enhancement.
+- **Directional arrows** — WIKI-11 lists "red boxes, arrows, numbered callouts" among the annotation vocabulary; the owner's D-05 chose boxes plus numbered badges, which already disambiguate several controls on one screen. An arrow would need a second geometry input (a source point) per target, so it is deferred rather than silently dropped.
 - **In-page lightbox** — click-to-open-full-size covers zoom with zero JS; a lightbox module is a future nicety.
 - **A freshness e2e test** that fails when committed images drift from the manifest — useful guard, but it belongs with Phase 137's integration wave rather than the pipeline phase.
 </deferred>

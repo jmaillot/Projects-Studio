@@ -1,7 +1,8 @@
 # Developing Projects Studio
 
 How to run the app locally and work on the code. For self-hosting — one Node
-container behind Traefik — see [`DEPLOY.md`](DEPLOY.md).
+container behind Traefik — see [`DEPLOY.md`](DEPLOY.md); for the optional Postgres
+backend, see [`POSTGRES.md`](POSTGRES.md).
 
 ## Quick start
 
@@ -35,7 +36,9 @@ the client falls back to local demo mode.
 ## Tests
 
 ```sh
-npm test              # tenancy, membership, privacy and migration suites (real servers)
+node --test --test-concurrency=2 test/*.test.mjs   # what `npm test` runs
+npm test              # the whole suite: auth/tenancy, membership, privacy, backups,
+                      # OIDC docs pins, migration and more (real servers)
 npm run test:privacy  # phase 3 privacy matrix only
 ```
 
@@ -52,7 +55,7 @@ npm run e2e
 
 ## Continuous integration
 
-CI runs `npm test` in the build job and `npm run e2e` in a separate job that uploads Playwright
+CI runs lint, format check and `npm test` in the build job, and `npm run e2e` in a separate job that uploads Playwright
 traces when it fails (`.github/workflows/ci.yml`). A third job, `docker-build`, builds the
 image, boots a throwaway container from it, and asserts the French catalogue chunk is served
 with French content — so the shipped image is verified to carry the French catalogue.

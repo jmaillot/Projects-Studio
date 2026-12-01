@@ -2,8 +2,12 @@
 
 Fonctionnalités **non implémentées**, proposées lors de la revue du serveur MCP
 (branche `feat/mcp`). Classées par rapport effort/valeur, à reprendre plus tard
-si le besoin se confirme. Le serveur expose aujourd'hui 35 commandes
+si le besoin se confirme. Le serveur expose aujourd'hui 61 commandes
 (voir `MCP.md`) ; tout ce qui suit est un ajout, pas un chantier ouvert.
+
+> Mise à jour 2026-12-01 (revue WIKI-16) : les points 4 et 6 ci-dessous sont
+> **implémentés depuis la rédaction de ce doc** — voir la note dans chaque
+> section. Ils sont conservés pour l'historique de la revue.
 
 ---
 
@@ -48,7 +52,10 @@ exemple).
 
 ## 4. Webhook sortant
 
-**Hors MCP — effort moyen**
+**Hors MCP — effort moyen — implémenté depuis** (les webhooks sortants signés
+HMAC existent côté serveur avec leurs 8 types d'événements, retry et
+désactivation après échecs — voir `DEPLOY.md §17`) : cette idée est réalisée,
+indépendamment de sa rédaction ici.
 
 Un `POST` signé (HMAC) vers une URL déclarée par clé API à chaque mutation
 (`task.created`, `task.moved`, `comment.added`…). Permet de brancher des
@@ -70,7 +77,11 @@ un artefact (rapport de tests, capture…).
 
 ## 6. Gestion fine des invitations / rôles
 
-**App — effort moyen**
+**App — effort moyen — implémenté depuis** : `invite_member`, `update_member`
+(le « change_role » de l'époque), `remove_member` et `list_invites` sont des
+outils MCP (toujours gated admin/owner côté serveur, avec les garde-fous
+owner : dernier owner protégé). Le reste de l'analyse ci-dessous reste la
+trace de la délibération.
 
 `invite_member`, `change_role` — aujourd'hui réservées à l'UI d'admin.
 Délibérément écarté : donner à un agent le pouvoir de faire entrer des gens
@@ -85,6 +96,6 @@ Ne l'ouvrir que derrière un scope dédié (`admin`) distinct de `write`.
 2. **Webhook sortant (4)** si l'usage s'étend au-delà des agents.
 3. SSE (1) seulement en cas de multi-agents constaté.
 
-Le point de départ documenté reste `MCP.md` (manuel des 35 commandes) et
+Le point de départ documenté reste `MCP.md` (manuel des 61 commandes) et
 `mcp.js` (registre `TOOLS` — chaque ajout suit le même schéma : entrée
 déclarative + schéma d'arguments maison, contrainte zéro-dépendance D-12).

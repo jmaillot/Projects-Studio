@@ -4,7 +4,8 @@
 
 Guide complet du serveur MCP (Model Context Protocol) de Projects Studio :
 installation, connexion d'un agent (OpenCode, Claude Desktop, Cursor…), et
-**le manuel d'utilisation de chacune des 35 commandes**, avec paramètres et
+**le manuel d'utilisation de chacune des 61 commandes** (22 de lecture, 39
+d'écriture), avec paramètres et
 exemples d'appels/réponses.
 
 - Transport : streamable HTTP, endpoint `https://<domaine>/mcp`
@@ -22,13 +23,21 @@ exemples d'appels/réponses.
 3. [Lier un dossier local à un projet](#3-lier-un-dossier-local-à-un-projet)
 4. [Concepts](#4-concepts)
 5. [Manuel des commandes](#5-manuel-des-commandes)
-   - [Contexte](#contexte) — `whoami`, `list_projects`, `get_project`, `list_members`, `list_teams`, `list_labels`, `list_notifications`, `list_activity`
-   - [Tâches — lecture](#tâches--lecture) — `list_tasks`, `get_task`, `search_tasks`, `list_comments`
+   - [Contexte](#contexte) — `whoami`, `list_projects`, `get_project`, `list_members`, `list_teams`, `list_labels`, `list_notifications`, `list_activity`, `get_prefs`, `list_invites`
+   - [Tâches — lecture](#tâches--lecture) — `list_tasks`, `get_task`, `search_tasks`, `search_tasks_advanced`, `list_comments`
    - [Tâches — écriture](#tâches--écriture) — `create_task`, `create_tasks`, `update_task`, `move_task`, `reorder_task`, `handoff_task`, `archive_task`, `restore_task`
    - [Sous-tâches & dépendances](#sous-tâches--dépendances) — `add_subtask`, `toggle_subtask`, `rename_subtask`, `remove_subtask`, `set_dependencies`
    - [Commentaires](#commentaires) — `add_comment`, `delete_comment`
-   - [Projets — écriture](#projets--écriture) — `create_project`, `update_project`, `add_milestone`, `remove_milestone`, `add_project_member`, `remove_project_member`, `archive_project`, `restore_project`
    - [Prompts](#prompts) — `daily-standup`, `triage-backlog`, `prepare-review`
+   - [Projets — écriture](#projets--écriture) — `create_project`, `update_project`, `add_milestone`, `remove_milestone`, `add_project_member`, `remove_project_member`, `archive_project`, `restore_project`
+   - [Équipes](#équipes) — `create_team`, `update_team`, `delete_team`, `add_team_member`, `remove_team_member`
+   - [Membres & invitations](#membres--invitations) — `invite_member`, `update_member`, `remove_member`
+   - [Labels — écriture](#labels--écriture) — `create_label`, `update_label`
+   - [Templates](#templates) — `list_templates`, `create_task_from_template`, `create_project_from_template`
+   - [Notifications — écriture](#notifications--écriture) — `mark_notification_read`, `send_notification`
+   - [Vues enregistrées](#vues-enregistrées) — `list_views`, `run_view`
+   - [Espace de travail](#espace-de-travail) — `update_workspace`
+   - [Sauvegardes & gouvernance](#sauvegardes--gouvernance) — `get_backup_status`, `list_backup_runs`, `verify_backup_checksum`, `list_group_mappings`, `list_governance_findings`
 6. [Erreurs](#6-erreurs)
 7. [Notes d'implémentation](#7-notes-dimplémentation)
 
@@ -41,7 +50,7 @@ exemples d'appels/réponses.
 3. Renseignez :
    - **Libellé** — ex. « OpenCode — portable » (affiché dans la liste des clés) ;
    - **Espace de travail** — la clé n'accédera **qu'à celui-ci**, pour toujours ;
-   - **Permissions** — `Lecture seule` (les 12 outils de lecture) ou `Lecture + écriture` (les 35) ;
+   - **Permissions** — `Lecture seule` (les 22 outils de lecture) ou `Lecture + écriture` (les 61) ;
    - **Expiration** — 30, 90 ou 365 jours (obligatoire, pas de clé permanente).
 4. **Copiez la clé immédiatement** : elle n'est affichée qu'une seule fois. Le
    serveur ne stocke que son hash SHA-256 ; une clé perdue se remplace.
@@ -256,8 +265,8 @@ archivées. Les tâches ne stockent que ces ids dans `labels[]`.
 ```json
 {
   "labels": [
-    { "id": "design", "tasks": 4 },
-    { "id": "bug", "tasks": 9 }
+    { "id": "design", "name": "Design", "count": 4 },
+    { "id": "bug", "name": "Bug", "count": 9 }
   ],
   "other": 0
 }
@@ -339,6 +348,26 @@ du plus récent au plus ancien, avec les noms résolus.
 }
 ```
 
+#### `get_prefs`
+
+Les préférences effectives de l'espace pour cette clé (défauts du code
+fusionnés avec les prefs du workspace). Lecture seule — les préférences par
+utilisateur vivent côté client ; il n'existe pas d'outil d'écriture.
+Paramètres : aucun.
+
+```json
+{ "prefs": { "theme": "system", "weekStart": 1, "dateFmt": "MMM d" }, "scope": "workspace", "note": "per-user overrides live client-side; these are the workspace-effective values" }
+```
+
+#### `list_invites`
+
+Les invitations de join en attente de l'espace. Réservé **admin/owner**.
+Paramètres : aucun.
+
+```json
+{ "invites": [{ "email": "lea@example.com", "role": "member", "teams": [], "project": null, "createdAt": 1762400000000, "expiresAt": 1763000000000 }] }
+```
+
 ### Tâches — lecture
 
 #### `list_tasks`
@@ -397,7 +426,8 @@ servent à `toggle_subtask`), `projectName`, `commentsCount`.
 #### `search_tasks`
 
 Recherche plein-texte (titres, descriptions, clés), insensible à la casse et
-aux accents.
+aux accents. Pour des requêtes expressives — filtres et composition
+plein-texte — voir `search_tasks_advanced`.
 
 | Param     | Type        | Défaut | Notes                |
 | --------- | ----------- | ------ | -------------------- |
@@ -406,6 +436,32 @@ aux accents.
 
 ```json
 { "query": "kan-104" }
+```
+
+#### `search_tasks_advanced`
+
+Recherche avancée : plein-texte (insensible à la casse et aux accents)
+**composé** avec des filtres (status, assignee, labels, dueFrom/dueTo,
+project). L'intersection vide renvoie un résultat vide — jamais de repli non
+filtré. Classement par pertinence du match (pas par mise à jour). Au moins
+une requête **ou** un filtre est requis.
+
+| Param               | Type          | Défaut | Notes                              |
+| ------------------- | ------------- | ------ | ---------------------------------- |
+| `query`             | string        | —      | texte libre ; filtres seuls admis  |
+| `status`            | enum          | —      | un des 5 statuts                   |
+| `assignee`          | string        | —      | id, email ou nom exact             |
+| `labels`            | string[] ≤ 10 | —      | ids du catalogue                   |
+| `dueFrom` / `dueTo` | string        | —      | `YYYY-MM-DD` (bornes incluses)     |
+| `project`           | string        | —      | id ou préfixe de clé               |
+| `limit`             | entier 1–200  | 50     |                                    |
+
+```json
+{ "query": "migration", "status": "todo", "labels": ["email"] }
+```
+
+```json
+{ "query": "migration", "filters": { "status": "todo", "labels": ["email"] }, "total": 1, "tasks": [{ "id": "t42", "key": "KAN-107", … }] }
 ```
 
 #### `list_comments`
@@ -439,7 +495,10 @@ Toutes ces commandes exigent une clé `write` **et** un rôle au moins membre.
 | `assignee`    | string         | id, **email** ou **nom exact**                                                                            |
 | `priority`    | enum           | `urgent`/`high`/`medium`/`low`                                                                            |
 | `due`         | string         | `YYYY-MM-DD`                                                                                              |
+| `start`       | string         | `YYYY-MM-DD`                                                                                              |
 | `labels`      | string[] ≤ 10  | ids du catalogue (`list_labels`)                                                                          |
+| `subtasks`    | string[] ≤ 20  | titres — créées non cochées                                                                               |
+| `position`    | enum           | `top`/`bottom` — défaut `bottom` (rang dans la colonne)                                                   |
 | `recur`       | enum           | `Daily` / `Weekly` / `Every 2 weeks` / `Monthly` — à l'accomplissement, l'échéance glisse automatiquement |
 
 ```json
@@ -727,6 +786,11 @@ demandent explicitement une confirmation humaine avant toute écriture.
 | `description` | string ≤ 2000 |                                                                         |
 | `status`      | enum          | défaut `active`                                                         |
 | `private`     | booléen       | défaut `false` ; si privé, vous en êtes le membre initial et le lead    |
+| `start` / `due` | string \| null | `YYYY-MM-DD`                                                          |
+| `icon`        | string ≤ 30   | nom [Lucide](https://lucide.dev)                                        |
+| `color`       | enum          | `indigo`/`blue`/`violet`/`teal`/`rose`/`amber`/`green`/`slate`          |
+| `lead`        | string        | id, email ou nom exact — défaut : vous                                  |
+| `teams`       | string[] ≤ 25 | ids d'équipes (`list_teams`)                                            |
 
 ```json
 { "name": "Kanban", "description": "Le board produit", "status": "active" }
@@ -789,6 +853,380 @@ client web. `member` accepte id, email ou nom exact.
 { "project": "KAN" }
 ```
 
+### Équipes
+
+#### `create_team`
+
+Crée une équipe (définition seule — les membres s'ajoutent avec
+`add_team_member`).
+
+| Param         | Type          | Notes                                                          |
+| ------------- | ------------- | -------------------------------------------------------------- |
+| `name` ★      | string ≤ 60   | unique dans l'espace                                           |
+| `description` | string ≤ 2000 |                                                                |
+| `icon`        | string ≤ 30   | nom Lucide, défaut `users`                                     |
+| `color`       | enum          | `indigo`/`blue`/`violet`/`teal`/`rose`/`amber`/`green`/`slate` |
+
+```json
+{ "name": "Dév", "color": "blue" }
+```
+
+```json
+{ "created": true, "team": { "id": "tm_x1", "name": "Dév", "color": "blue" } }
+```
+
+#### `update_team`
+
+Met à jour une définition d'équipe. `team` accepte l'id ou le nom exact.
+
+| Param         | Type                  | Notes           |
+| ------------- | --------------------- | --------------- |
+| `team` ★      | string ≤ 60           | id ou nom exact |
+| `name`        | string ≤ 60           |                 |
+| `description` | string ≤ 2000 \| null |                 |
+| `icon`        | string ≤ 30 \| null   |                 |
+| `color`       | enum \| null          |                 |
+
+```json
+{ "team": "Dév", "name": "Équipe dév" }
+```
+
+```json
+{ "updated": true, "team": { "id": "tm_x1", "name": "Équipe dév" } }
+```
+
+#### `delete_team`
+
+Supprime une équipe : les membres gardent leurs comptes et projets, mais
+perdent cette équipe — et l'accès aux projets porté par elle.
+
+| Param    | Type   | Notes           |
+| -------- | ------ | --------------- |
+| `team` ★ | string | id ou nom exact |
+
+```json
+{ "team": "tm_x1" }
+```
+
+```json
+{ "deleted": true, "team": { "id": "tm_x1", "name": "Dév" } }
+```
+
+#### `add_team_member` / `remove_team_member`
+
+Gère l'appartenance à une équipe. `member` accepte l'id, l'email ou le nom
+exact.
+
+```json
+{ "team": "Dév", "member": "karim@example.com" }
+```
+
+```json
+{ "added": true, "team": "tm_x1", "member": "m2" }
+```
+
+### Membres & invitations
+
+#### `invite_member`
+
+Crée une invitation de join pour un email — renvoie l'URL à usage unique, à
+transmettre vous-même (le serveur n'envoie jamais d'email). Réservé aux
+**admin/owner**. Une invitation `viewer` (invité) exige un projet accessible
+avec les invitations invitées activées.
+
+| Param     | Type          | Notes                                        |
+| --------- | ------------- | -------------------------------------------- |
+| `email` ★ | string ≤ 200  | doit être dans les domaines autorisés        |
+| `role`    | enum          | `admin`/`member`/`viewer` — défaut `member`  |
+| `teams`   | string[] ≤ 25 | ids d'équipes                                |
+| `project` | string ≤ 64   | requis si `role: viewer` (id ou préfixe clé) |
+
+```json
+{ "email": "lea@example.com", "role": "member", "teams": ["tm_x1"] }
+```
+
+```json
+{ "invited": true, "email": "lea@example.com", "role": "member", "teams": ["tm_x1"], "project": null, "expiresAt": 1798761600000, "url": "https://…/join/tok", "joinPath": "/join/tok" }
+```
+
+#### `update_member`
+
+Change le rôle d'un membre (`owner`/`admin`/`member`/`viewer`) ou son titre.
+Règles owner : seul un owner gère les admins/owners, et le dernier owner ne
+peut être ni rétrogradé ni retiré.
+
+| Param      | Type                | Notes                  |
+| ---------- | ------------------- | ---------------------- |
+| `member` ★ | string ≤ 200        | id, email ou nom exact |
+| `role`     | enum                |                        |
+| `title`    | string ≤ 60 \| null |                        |
+
+```json
+{ "member": "karim@example.com", "role": "admin" }
+```
+
+```json
+{ "updated": true, "member": "m2", "role": "admin", "title": null }
+```
+
+#### `remove_member`
+
+Retire un membre de l'espace : appartenance, lignes d'équipe et profil
+partent ; ses tâches restent, non assignées. Garde-fous owner identiques.
+
+| Param      | Type         | Notes                  |
+| ---------- | ------------ | ---------------------- |
+| `member` ★ | string ≤ 200 | id, email ou nom exact |
+
+```json
+{ "member": "lea@example.com" }
+```
+
+```json
+{ "removed": true, "member": "m3", "email": "lea@example.com" }
+```
+
+### Labels — écriture
+
+`create_label` / `update_label` gèrent le catalogue des labels — réservés
+**admin/owner**, aucune entrée d'activité. `update_label` accepte `newId`
+pour re-pointer l'id : chaque `labels[]` de tâche est réécrit dans la même
+transaction. Le catalogue figé du code doit d'abord être matérialisé
+(`create_label` le fait au premier appel) ; `update_label` refuse les ids du
+catalogue constant tant qu'il n'est pas matérialisé.
+
+| Param   | Type         | Notes                                    |
+| ------- | ------------ | ---------------------------------------- |
+| `id` ★  | string ≤ 40  | unique ; `update_label` cible cet id     |
+| `name`  | string ≤ 100 | défaut : l'id                            |
+| `color` | string ≤ 9   | hex (`#C54B78`)                          |
+| `newId` | string ≤ 40  | `update_label` seul — réécrit les tâches |
+
+```json
+{ "id": "ops", "name": "Opérations", "color": "#23918A" }
+```
+
+```json
+{ "created": true, "label": { "id": "ops", "name": "Opérations", "color": "#23918A" } }
+```
+
+```json
+{ "id": "ops", "newId": "operations" }
+```
+
+```json
+{ "updated": true, "label": { "id": "operations", "name": "Opérations" }, "repointed": 5 }
+```
+
+### Templates
+
+#### `list_templates`
+
+Les templates de l'espace (kinds `task` et `project`) avec un résumé compact
+du corps — sous-tâches pour `task`, tâches/sous-tâches embarquées pour
+`project`. Paramètres : aucun.
+
+```json
+{ "total": 1, "templates": [{ "id": "tpl1", "kind": "task", "name": "Rapport hebdo", "summary": "Rapport hebdo · 3 subtasks" }] }
+```
+
+#### `create_task_from_template`
+
+Instancie un template de tâche dans un projet — une transaction, une entrée
+d'activité, identique au chemin UI. Les `dueOffsetDays` des sous-tâches se
+résolvent contre `due` (ou aujourd'hui).
+
+| Param        | Type   | Notes                             |
+| ------------ | ------ | --------------------------------- |
+| `template` ★ | string | id du template (`list_templates`) |
+| `project` ★  | string | id ou préfixe de clé              |
+| `due`        | string | `YYYY-MM-DD` — ancrage            |
+
+```json
+{ "template": "tpl1", "project": "KAN", "due": "2026-12-08" }
+```
+
+```json
+{ "created": true, "task": { "id": "t55", "key": "KAN-110", … } }
+```
+
+#### `create_project_from_template`
+
+Instancie un template de projet : le préfixe de clé dérive exactement comme
+`create_project` (ou est donné), les tâches embarquées atterrissent avec les
+clés `<KEY>-201+`, une transaction, une entrée `createdProject`.
+
+| Param        | Type          | Notes                       |
+| ------------ | ------------- | --------------------------- |
+| `template` ★ | string        | id du template              |
+| `name`       | string ≤ 120  | remplace le nom du template |
+| `key`        | string        | préfixe `A-Z0-9` (2–8 car.) |
+
+```json
+{ "template": "tpl2", "name": "Migration mail" }
+```
+
+```json
+{ "created": true, "project": { "id": "p8", "key": "MIGR", "name": "Migration mail", "status": "planning" } }
+```
+
+### Notifications — écriture
+
+#### `mark_notification_read`
+
+Marque une de **vos** notifications comme lue — périmètre strictement
+self-scope ; une notification adressée à un autre membre renvoie la même
+erreur « not found » (pas d'oracle d'existence).
+
+| Param  | Type   | Notes                     |
+| ------ | ------ | ------------------------- |
+| `id` ★ | string | id (`list_notifications`) |
+
+```json
+{ "id": "n7" }
+```
+
+```json
+{ "updated": true }
+```
+
+#### `send_notification`
+
+Envoie une note à un membre — livraison **in-app uniquement** (pas d'email,
+de push ni de webhook). L'expéditeur est toujours le propriétaire de la clé ;
+on ne peut pas se notifier soi-même. Une notif non-lue identique
+(destinataire, type, tâche, auteur) est rafraîchie en place plutôt que
+dupliquée.
+
+| Param       | Type          | Notes                  |
+| ----------- | ------------- | ---------------------- |
+| `to` ★      | string        | id, email ou nom exact |
+| `type`      | enum          | `note` seul (défaut)   |
+| `task`      | string        | id de tâche (contexte) |
+| `project`   | string        | id de projet (contexte)|
+| `snippet` ★ | string ≤ 500  | texte de la note       |
+
+```json
+{ "to": "m1", "task": "t42", "snippet": "PR prête pour la review." }
+```
+
+```json
+{ "sent": true, "refreshed": false, "to": "m1" }
+```
+
+### Vues enregistrées
+
+#### `list_views`
+
+Les vues enregistrées du **propriétaire de la clé** dans cet espace : lignes
+sentinelles live (nom vide) et vues nommées, en résumés. Le blob d'une vue
+est un état privé par utilisateur — seules les lignes de cette clé sont
+joignables. Paramètres : aucun.
+
+```json
+{ "total": 2, "views": [{ "key": "tasks", "name": "", "kind": "live", "schemaVersion": 1 }, { "key": "tasks", "name": "Sprint en cours", "kind": "named", "schemaVersion": 1 }] }
+```
+
+#### `run_view`
+
+Renvoie une vue du propriétaire de la clé, verbatim (clés whitelistées
+seulement) plus un descripteur du format. Les références de projet dans
+`filters[].v` sont re-purgées contre les projets lisibles à chaque appel —
+rien n'est exécuté côté serveur. Omettez `name` pour la vue live sentinelle ;
+les vues nommées n'existent que pour `tasks` et `mytasks`.
+
+| Param   | Type          | Notes                   |
+| ------- | ------------- | ----------------------- |
+| `key` ★ | string ≤ 40   | table de vue (`tasks`…) |
+| `name`  | string ≤ 100  | absent = vue live       |
+
+```json
+{ "key": "tasks", "name": "Sprint en cours" }
+```
+
+```json
+{ "view": { "key": "tasks", "name": "Sprint en cours", "blob": { "filters": […] }, "schemaVersion": 1 }, "describe": { "blobKeys": […], "filterFields": ["status", "assignee", "priority", "due", "project", "labels", "created", "updated"], "filterOps": ["is", "not"] } }
+```
+
+### Espace de travail
+
+#### `update_workspace`
+
+Met à jour les réglages de l'espace : nom, slug d'URL ou couleur (hex).
+Réservé **admin/owner**. Changer le slug change toutes les URLs de l'espace —
+les sessions ouvertes survivent par redirection, mais tout ce qui référence
+l'ancienne URL casse.
+
+| Param   | Type        | Notes                |
+| ------- | ----------- | -------------------- |
+| `name`  | string ≤ 60 |                      |
+| `slug`  | string ≤ 40 | `a-z0-9-` (2–40 car.)|
+| `color` | string ≤ 7  | hex (`#1D1C1A`)      |
+
+```json
+{ "name": "Acme Corp", "color": "#23918A" }
+```
+
+```json
+{ "updated": true, "workspace": { "id": "ws_default", "name": "Acme Corp", "slug": "acme", "color": "#23918A" } }
+```
+
+### Sauvegardes & gouvernance
+
+Lectures d'exploitation d'instance (Phase 128) — l'accès est gouverné par les
+**rôles d'instance**, pas par le scope de la clé.
+
+#### `get_backup_status` / `list_backup_runs`
+
+L'état de la sauvegarde en cours (scope, étape, progression ; nom d'archive et
+sha256 une fois terminée) et les 50 dernières exécutions, du plus récent au
+plus ancien. `get_backup_status` exige le rôle `backup_operator` ;
+`list_backup_runs` accepte `backup_operator` **ou** `restore_operator` — les
+runs que l'appelant ne peut pas voir sont retirés, jamais erronés.
+
+```json
+{ "stage": "idle" }
+```
+
+```json
+{ "runs": [{ "id": "r12", "trigger": "schedule", "status": "done", "sha256": "…", "checksumOk": true }], "count": 1 }
+```
+
+#### `verify_backup_checksum`
+
+Re-vérifie le sha256 d'une exécution contre la copie locale de l'archive et
+persiste l'état du checksum. Un mismatch est un **résultat** (`ok: false`),
+jamais une erreur ; un run sans copie locale est `unverifiable`. Rôles
+`backup_operator`/`restore_operator`.
+
+| Param     | Type        | Notes          |
+| --------- | ----------- | -------------- |
+| `runId` ★ | string ≤ 64 | id d'exécution |
+
+```json
+{ "runId": "r12" }
+```
+
+```json
+{ "runId": "r12", "filename": "projects-2026-12-01.tar", "sha256": "…", "checksumOk": true, "ok": true }
+```
+
+#### `list_group_mappings` / `list_governance_findings`
+
+Lectures de gouvernance : mappages groupe → espace de travail de l'instance
+(cap 200) et anomalies dérivées des mêmes lignes (mappages pendants ou
+orphelins, incohérences kind/équipe). Exigent l'admin d'instance **et** le
+flag boot `SUPER_ACCESS` — délibérément plus strict que le REST correspondant
+(divergence D-128-1 documentée).
+
+```json
+{ "mappings": [{ "id": "gm1", "workspaceId": "ws_default", "kind": "member", "role": "member", "liveMembers": 4 }], "count": 1 }
+```
+
+```json
+{ "findings": [], "count": 0 }
+```
+
 ---
 
 ## 6. Erreurs
@@ -829,7 +1267,8 @@ audité (`mcp.<outil>.error`).
 
 Complete guide to the Projects Studio MCP (Model Context Protocol) server:
 installation, connecting an agent (OpenCode, Claude Desktop, Cursor…), and
-**the usage manual for each of the 35 commands**, with parameters and
+**the usage manual for each of the 61 commands** (22 read, 39 write), with
+parameters and
 example calls/responses.
 
 - Transport: streamable HTTP, endpoint `https://<domain>/mcp`
@@ -847,13 +1286,21 @@ example calls/responses.
 3. [Link a local folder to a project](#3-link-a-local-folder-to-a-project)
 4. [Concepts](#4-concepts)
 5. [Command manual](#5-command-manual)
-   - [Context](#context) — `whoami`, `list_projects`, `get_project`, `list_members`, `list_teams`, `list_labels`, `list_notifications`, `list_activity`
-   - [Tasks — reading](#tasks--reading) — `list_tasks`, `get_task`, `search_tasks`, `list_comments`
+   - [Context](#context) — `whoami`, `list_projects`, `get_project`, `list_members`, `list_teams`, `list_labels`, `list_notifications`, `list_activity`, `get_prefs`, `list_invites`
+   - [Tasks — reading](#tasks--reading) — `list_tasks`, `get_task`, `search_tasks`, `search_tasks_advanced`, `list_comments`
    - [Tasks — writing](#tasks--writing) — `create_task`, `create_tasks`, `update_task`, `move_task`, `reorder_task`, `handoff_task`, `archive_task`, `restore_task`
    - [Subtasks & dependencies](#subtasks--dependencies) — `add_subtask`, `toggle_subtask`, `rename_subtask`, `remove_subtask`, `set_dependencies`
    - [Comments](#comments) — `add_comment`, `delete_comment`
-   - [Projects — writing](#projects--writing) — `create_project`, `update_project`, `add_milestone`, `remove_milestone`, `add_project_member`, `remove_project_member`, `archive_project`, `restore_project`
    - [Prompts](#prompts) — `daily-standup`, `triage-backlog`, `prepare-review`
+   - [Projects — writing](#projects--writing) — `create_project`, `update_project`, `add_milestone`, `remove_milestone`, `add_project_member`, `remove_project_member`, `archive_project`, `restore_project`
+   - [Teams](#teams) — `create_team`, `update_team`, `delete_team`, `add_team_member`, `remove_team_member`
+   - [Members & invitations](#members--invitations) — `invite_member`, `update_member`, `remove_member`
+   - [Labels — writing](#labels--writing) — `create_label`, `update_label`
+   - [Templates](#templates-1) — `list_templates`, `create_task_from_template`, `create_project_from_template`
+   - [Notifications — writing](#notifications--writing) — `mark_notification_read`, `send_notification`
+   - [Saved views](#saved-views) — `list_views`, `run_view`
+   - [Workspace](#workspace) — `update_workspace`
+   - [Backups & governance](#backups--governance) — `get_backup_status`, `list_backup_runs`, `verify_backup_checksum`, `list_group_mappings`, `list_governance_findings`
 6. [Errors](#6-errors)
 7. [Implementation notes](#7-implementation-notes)
 
@@ -866,7 +1313,7 @@ example calls/responses.
 3. Fill in:
    - **Label** — e.g. "OpenCode — laptop" (shown in the key list);
    - **Workspace** — the key will **only ever** access that one;
-   - **Permissions** — `Read-only` (the 12 read tools) or `Read + write` (all 35);
+   - **Permissions** — `Read-only` (the 22 read tools) or `Read + write` (all 61);
    - **Expiration** — 30, 90 or 365 days (mandatory, no permanent keys).
 4. **Copy the key immediately**: it is displayed only once. The server stores
    only its SHA-256 hash; a lost key must be replaced.
@@ -1080,8 +1527,8 @@ tasks. Tasks store only these ids in `labels[]`.
 ```json
 {
   "labels": [
-    { "id": "design", "tasks": 4 },
-    { "id": "bug", "tasks": 9 }
+    { "id": "design", "name": "Design", "count": 4 },
+    { "id": "bug", "name": "Bug", "count": 9 }
   ],
   "other": 0
 }
@@ -1162,6 +1609,24 @@ resolved names.
 }
 ```
 
+#### `get_prefs`
+
+The workspace-effective preferences for this API key (code defaults merged
+with the workspace doc prefs). Read-only — per-user overrides live
+client-side; there is no write-shaped prefs tool. Parameters: none.
+
+```json
+{ "prefs": { "theme": "system", "weekStart": 1, "dateFmt": "MMM d" }, "scope": "workspace", "note": "per-user overrides live client-side; these are the workspace-effective values" }
+```
+
+#### `list_invites`
+
+Pending join invites for the workspace. Admin/owner only. Parameters: none.
+
+```json
+{ "invites": [{ "email": "lea@example.com", "role": "member", "teams": [], "project": null, "createdAt": 1762400000000, "expiresAt": 1763000000000 }] }
+```
+
 ### Tasks — reading
 
 #### `list_tasks`
@@ -1220,6 +1685,8 @@ are used by `toggle_subtask`), `projectName`, `commentsCount`.
 #### `search_tasks`
 
 Full-text search (titles, descriptions, keys), case- and accent-insensitive.
+For expressive queries — filters and full-text composition — see
+`search_tasks_advanced`.
 
 | Param     | Type         | Default | Notes                  |
 | --------- | ------------ | ------- | ---------------------- |
@@ -1228,6 +1695,32 @@ Full-text search (titles, descriptions, keys), case- and accent-insensitive.
 
 ```json
 { "query": "kan-104" }
+```
+
+#### `search_tasks_advanced`
+
+Advanced search: accent-folded full-text match **composed** with filters
+(status, assignee, labels, dueFrom/dueTo, project). An empty intersection
+returns an empty result — never unfiltered matches. Results are ranked by
+text-match rank (not last-updated). A query **or** at least one filter is
+required.
+
+| Param               | Type          | Default | Notes                            |
+| ------------------- | ------------- | ------- | -------------------------------- |
+| `query`             | string        | —       | free text; filters alone allowed |
+| `status`            | enum          | —       | one of the 5 statuses            |
+| `assignee`          | string        | —       | id, email or exact name          |
+| `labels`            | string[] ≤ 10 | —       | ids from the catalogue           |
+| `dueFrom` / `dueTo` | string        | —       | `YYYY-MM-DD` (inclusive bounds)  |
+| `project`           | string        | —       | id or key prefix                 |
+| `limit`             | integer 1–200 | 50      |                                  |
+
+```json
+{ "query": "migration", "status": "todo", "labels": ["email"] }
+```
+
+```json
+{ "query": "migration", "filters": { "status": "todo", "labels": ["email"] }, "total": 1, "tasks": [{ "id": "t42", "key": "KAN-107", … }] }
 ```
 
 #### `list_comments`
@@ -1261,7 +1754,10 @@ All these commands require a `write` key **and** at least a member role.
 | `assignee`    | string         | id, **email** or **exact name**                                                                            |
 | `priority`    | enum           | `urgent`/`high`/`medium`/`low`                                                                             |
 | `due`         | string         | `YYYY-MM-DD`                                                                                               |
+| `start`       | string         | `YYYY-MM-DD`                                                                                               |
 | `labels`      | string[] ≤ 10  | ids from the catalogue (`list_labels`)                                                                     |
+| `subtasks`    | string[] ≤ 20  | titles — created unchecked                                                                                 |
+| `position`    | enum           | `top`/`bottom` — default `bottom` (rank within the column)                                                 |
 | `recur`       | enum           | `Daily` / `Weekly` / `Every 2 weeks` / `Monthly` — on completion, the due date rolls forward automatically |
 
 ```json
@@ -1549,6 +2045,11 @@ explicitly ask for human confirmation before any write.
 | `description` | string ≤ 2000 |                                                                                  |
 | `status`      | enum          | default `active`                                                                 |
 | `private`     | boolean       | default `false`; if private, you are the initial member and lead                 |
+| `start` / `due` | string \| null | `YYYY-MM-DD`                                                                   |
+| `icon`        | string ≤ 30   | a [Lucide](https://lucide.dev) name                                              |
+| `color`       | enum          | `indigo`/`blue`/`violet`/`teal`/`rose`/`amber`/`green`/`slate`                   |
+| `lead`        | string        | id, email or exact name — default: you                                           |
+| `teams`       | string[] ≤ 25 | team ids (`list_teams`)                                                          |
 
 ```json
 { "name": "Kanban", "description": "The product board", "status": "active" }
@@ -1609,6 +2110,374 @@ client. `member` accepts id, email or exact name.
 
 ```json
 { "project": "KAN" }
+```
+
+### Teams
+
+#### `create_team`
+
+Creates a team (definition only — add members with `add_team_member`).
+
+| Param         | Type          | Notes                                                          |
+| ------------- | ------------- | -------------------------------------------------------------- |
+| `name` ★      | string ≤ 60   | unique in the workspace                                        |
+| `description` | string ≤ 2000 |                                                                |
+| `icon`        | string ≤ 30   | Lucide name, default `users`                                   |
+| `color`       | enum          | `indigo`/`blue`/`violet`/`teal`/`rose`/`amber`/`green`/`slate` |
+
+```json
+{ "name": "Dev", "color": "blue" }
+```
+
+```json
+{ "created": true, "team": { "id": "tm_x1", "name": "Dev", "color": "blue" } }
+```
+
+#### `update_team`
+
+Updates a team definition. `team` accepts the id or the exact name.
+
+| Param         | Type                  | Notes                    |
+| ------------- | --------------------- | ------------------------ |
+| `team` ★      | string ≤ 60           | id or exact name         |
+| `name`        | string ≤ 60           |                          |
+| `description` | string ≤ 2000 \| null |                          |
+| `icon`        | string ≤ 30 \| null   |                          |
+| `color`       | enum \| null          |                          |
+
+```json
+{ "team": "Dev", "name": "Dev team" }
+```
+
+```json
+{ "updated": true, "team": { "id": "tm_x1", "name": "Dev team" } }
+```
+
+#### `delete_team`
+
+Deletes a team: members keep their accounts and projects, but lose this team
+— and the project access it carried.
+
+| Param    | Type   | Notes            |
+| -------- | ------ | ---------------- |
+| `team` ★ | string | id or exact name |
+
+```json
+{ "team": "tm_x1" }
+```
+
+```json
+{ "deleted": true, "team": { "id": "tm_x1", "name": "Dev" } }
+```
+
+#### `add_team_member` / `remove_team_member`
+
+Manages team membership. `member` accepts the id, email or exact name.
+
+```json
+{ "team": "Dev", "member": "karim@example.com" }
+```
+
+```json
+{ "added": true, "team": "tm_x1", "member": "m2" }
+```
+
+### Members & invitations
+
+#### `invite_member`
+
+Creates a join invite for an email address — returns the one-time URL, to
+deliver yourself (this server never sends email). Admin/owner only. A
+`viewer` (guest) invite requires an accessible project with guest invites
+enabled.
+
+| Param     | Type          | Notes                                        |
+| --------- | ------------- | -------------------------------------------- |
+| `email` ★ | string ≤ 200  | must be inside the allowed domains           |
+| `role`    | enum          | `admin`/`member`/`viewer` — default `member` |
+| `teams`   | string[] ≤ 25 | team ids                                     |
+| `project` | string ≤ 64   | required if `role: viewer` (id or key prefix)|
+
+```json
+{ "email": "lea@example.com", "role": "member", "teams": ["tm_x1"] }
+```
+
+```json
+{ "invited": true, "email": "lea@example.com", "role": "member", "teams": ["tm_x1"], "project": null, "expiresAt": 1798761600000, "url": "https://…/join/tok", "joinPath": "/join/tok" }
+```
+
+#### `update_member`
+
+Changes a member's role (`owner`/`admin`/`member`/`viewer`) or title.
+Owner-tier rules: only an owner manages admins/owners, and the last owner
+cannot be demoted or removed.
+
+| Param      | Type                | Notes                       |
+| ---------- | ------------------- | --------------------------- |
+| `member` ★ | string ≤ 200        | id, email or exact name     |
+| `role`     | enum                |                             |
+| `title`    | string ≤ 60 \| null |                             |
+
+```json
+{ "member": "karim@example.com", "role": "admin" }
+```
+
+```json
+{ "updated": true, "member": "m2", "role": "admin", "title": null }
+```
+
+#### `remove_member`
+
+Removes a member from the workspace: membership, team rows and profile go;
+their tasks keep existing unassigned. Owner-tier guards apply identically.
+
+| Param      | Type         | Notes                   |
+| ---------- | ------------ | ----------------------- |
+| `member` ★ | string ≤ 200 | id, email or exact name |
+
+```json
+{ "member": "lea@example.com" }
+```
+
+```json
+{ "removed": true, "member": "m3", "email": "lea@example.com" }
+```
+
+### Labels — writing
+
+`create_label` / `update_label` manage the label catalog — admin/owner only,
+no activity entries. `update_label` accepts `newId` to re-point the id: every
+task `labels[]` entry is rewritten in the same transaction. The code's frozen
+catalog must be materialized first (`create_label` does it on the first
+call); `update_label` refuses constant-catalog ids until then.
+
+| Param   | Type         | Notes                                      |
+| ------- | ------------ | ------------------------------------------ |
+| `id` ★  | string ≤ 40  | unique; `update_label` targets this id     |
+| `name`  | string ≤ 100 | default: the id                            |
+| `color` | string ≤ 9   | hex (`#C54B78`)                            |
+| `newId` | string ≤ 40  | `update_label` only — rewrites the tasks   |
+
+```json
+{ "id": "ops", "name": "Operations", "color": "#23918A" }
+```
+
+```json
+{ "created": true, "label": { "id": "ops", "name": "Operations", "color": "#23918A" } }
+```
+
+```json
+{ "id": "ops", "newId": "operations" }
+```
+
+```json
+{ "updated": true, "label": { "id": "operations", "name": "Operations" }, "repointed": 5 }
+```
+
+### Templates
+
+#### `list_templates`
+
+Workspace templates (`task` and `project` kinds) with a compact body summary
+— subtask counts for `task`, embedded task/subtask counts for `project`.
+Parameters: none.
+
+```json
+{ "total": 1, "templates": [{ "id": "tpl1", "kind": "task", "name": "Weekly report", "summary": "Weekly report · 3 subtasks" }] }
+```
+
+#### `create_task_from_template`
+
+Instantiates a task template into a project — one transaction, one activity
+entry, identical to the UI path. Subtask `dueOffsetDays` resolve against
+`due` (or today).
+
+| Param        | Type   | Notes                             |
+| ------------ | ------ | --------------------------------- |
+| `template` ★ | string | template id (`list_templates`)    |
+| `project` ★  | string | id or key prefix                  |
+| `due`        | string | `YYYY-MM-DD` — anchoring date     |
+
+```json
+{ "template": "tpl1", "project": "KAN", "due": "2026-12-08" }
+```
+
+```json
+{ "created": true, "task": { "id": "t55", "key": "KAN-110", … } }
+```
+
+#### `create_project_from_template`
+
+Instantiates a project template: the key prefix derives exactly like
+`create_project` (or is given), embedded tasks land with the `<KEY>-201+`
+keys, one transaction, one `createdProject` entry.
+
+| Param        | Type          | Notes                        |
+| ------------ | ------------- | ---------------------------- |
+| `template` ★ | string        | template id                  |
+| `name`       | string ≤ 120  | replaces the template name   |
+| `key`        | string        | prefix `A-Z0-9` (2–8 chars)  |
+
+```json
+{ "template": "tpl2", "name": "Mail migration" }
+```
+
+```json
+{ "created": true, "project": { "id": "p8", "key": "MIGR", "name": "Mail migration", "status": "planning" } }
+```
+
+### Notifications — writing
+
+#### `mark_notification_read`
+
+Marks one of **your own** notifications as read — strictly self-scope; a
+notification addressed to another member answers the same "not found" error
+(no existence oracle).
+
+| Param  | Type   | Notes                      |
+| ------ | ------ | -------------------------- |
+| `id` ★ | string | id (`list_notifications`)  |
+
+```json
+{ "id": "n7" }
+```
+
+```json
+{ "updated": true }
+```
+
+#### `send_notification`
+
+Sends a note notification to a member — delivered **in-app only** (no email,
+push or webhook). The sender is always the API key owner; you cannot notify
+yourself. An identical unread notification (recipient, type, task, author) is
+refreshed in place rather than duplicated.
+
+| Param       | Type          | Notes                |
+| ----------- | ------------- | -------------------- |
+| `to` ★      | string        | id, email or name    |
+| `type`      | enum          | `note` only (default)|
+| `task`      | string        | task id (context)    |
+| `project`   | string        | project id (context) |
+| `snippet` ★ | string ≤ 500  | the note text        |
+
+```json
+{ "to": "m1", "task": "t42", "snippet": "PR ready for review." }
+```
+
+```json
+{ "sent": true, "refreshed": false, "to": "m1" }
+```
+
+### Saved views
+
+#### `list_views`
+
+The API key owner's saved views in this workspace: live sentinel rows (empty
+name) and named views, as summaries. A view's blob is per-user private state
+— only this key's own rows are reachable. Parameters: none.
+
+```json
+{ "total": 2, "views": [{ "key": "tasks", "name": "", "kind": "live", "schemaVersion": 1 }, { "key": "tasks", "name": "Current sprint", "kind": "named", "schemaVersion": 1 }] }
+```
+
+#### `run_view`
+
+Returns one saved view of the API key owner, verbatim (whitelisted blob keys
+only) plus a describe of the shape. Project references inside `filters[].v`
+are re-redacted against readable projects on every call — nothing is executed
+server-side. Omit `name` for the live sentinel view; named views exist only
+for the `tasks` and `mytasks` tables.
+
+| Param   | Type          | Notes               |
+| ------- | ------------- | ------------------- |
+| `key` ★ | string ≤ 40   | view table (`tasks`…) |
+| `name`  | string ≤ 100  | absent = live view  |
+
+```json
+{ "key": "tasks", "name": "Current sprint" }
+```
+
+```json
+{ "view": { "key": "tasks", "name": "Current sprint", "blob": { "filters": […] }, "schemaVersion": 1 }, "describe": { "blobKeys": […], "filterFields": ["status", "assignee", "priority", "due", "project", "labels", "created", "updated"], "filterOps": ["is", "not"] } }
+```
+
+### Workspace
+
+#### `update_workspace`
+
+Updates this workspace's settings: name, URL slug or color (hex). Admin/owner
+only. Changing the slug changes every workspace URL — open sessions keep
+working through redirects, but anything referencing the old URL breaks.
+
+| Param   | Type        | Notes                    |
+| ------- | ----------- | ------------------------ |
+| `name`  | string ≤ 60 |                          |
+| `slug`  | string ≤ 40 | `a-z0-9-` (2–40 chars)   |
+| `color` | string ≤ 7  | hex (`#1D1C1A`)          |
+
+```json
+{ "name": "Acme Corp", "color": "#23918A" }
+```
+
+```json
+{ "updated": true, "workspace": { "id": "ws_default", "name": "Acme Corp", "slug": "acme", "color": "#23918A" } }
+```
+
+### Backups & governance
+
+Instance-ops reads (Phase 128) — access is governed by the **instance
+roles**, not by the key's scope.
+
+#### `get_backup_status` / `list_backup_runs`
+
+The current backup run state (scope, stage, progress; archive filename and
+sha256 once done) and the last 50 runs, newest first. `get_backup_status`
+requires the `backup_operator` role; `list_backup_runs` accepts
+`backup_operator` **or** `restore_operator` — runs the caller cannot see are
+dropped, never error'd.
+
+```json
+{ "stage": "idle" }
+```
+
+```json
+{ "runs": [{ "id": "r12", "trigger": "schedule", "status": "done", "sha256": "…", "checksumOk": true }], "count": 1 }
+```
+
+#### `verify_backup_checksum`
+
+Re-verifies one run's sha256 against the local archive copy and persists the
+checksum state. A mismatch is a **result** (`ok: false`), never an error; a
+run with no local copy is `unverifiable`. Roles
+`backup_operator`/`restore_operator`.
+
+| Param     | Type        | Notes    |
+| --------- | ----------- | -------- |
+| `runId` ★ | string ≤ 64 | run id   |
+
+```json
+{ "runId": "r12" }
+```
+
+```json
+{ "runId": "r12", "filename": "projects-2026-12-01.tar", "sha256": "…", "checksumOk": true, "ok": true }
+```
+
+#### `list_group_mappings` / `list_governance_findings`
+
+Governance reads: all group-to-workspace mappings of the instance (cap 200)
+and the anomalies derived from the same rows (dangling or orphaned mappings,
+kind/team inconsistencies). Require the instance admin **and** the
+`SUPER_ACCESS` boot flag — deliberately stricter than the matching REST guard
+(documented D-128-1 divergence).
+
+```json
+{ "mappings": [{ "id": "gm1", "workspaceId": "ws_default", "kind": "member", "role": "member", "liveMembers": 4 }], "count": 1 }
+```
+
+```json
+{ "findings": [], "count": 0 }
 ```
 
 ---

@@ -22,7 +22,7 @@ so this is only a reminder/check, not a switch]
 - Description: [1–2 lines — optional]
 - Icon: [globe | smartphone | megaphone | rocket | component | building-2 |
   layout-grid | palette | code | briefcase | target | layers | zap | heart |
-  folder | sparkles — default: folder]
+  folder | sparkles — default: none]
 - Color: [indigo | blue | violet | teal | rose | amber | green | slate —
   default: none]
 - Status: [planning | active | risk | hold | complete — default: active]
@@ -94,7 +94,7 @@ Example:
 | Name | `name` | 1–60 chars, required | — |
 | Key prefix | `key` | 2–8 chars `A-Z0-9`, derived from name if omitted | derived |
 | Description | `description` | ≤ 2000 chars | empty |
-| Icon | `icon` | PICONS ids (see list above) | `folder` |
+| Icon | `icon` | PICONS ids (see list above) | none (no icon) |
 | Color | `color` | indigo, blue, violet, teal, rose, amber, green, slate | none |
 | Status | `status` | planning, active, risk, hold, complete | `active` |
 | Lead | `lead` | member id, email or exact name | key owner |
@@ -140,7 +140,9 @@ Infrastructure/migration: `assessment`, `preparation`, `migration`,
 `validation`, `identity`, `email`, `licensing`, `network`, `security`,
 `backup`, `documentation`, `vendor`
 
-Unknown ids are refused — run `list_labels` for the live list with counts.
+The 20 ids above are the built-in catalog; a workspace can extend it through
+`create_label`. Run `list_labels` for the live list with task counts
+(uncatalogued ids land in `other` — they are stored, not refused).
 
 ---
 

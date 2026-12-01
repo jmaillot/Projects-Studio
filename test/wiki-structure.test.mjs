@@ -127,3 +127,64 @@ test('SSO fence: user-guide pages carry no OIDC operator content (D-08)', () => 
     }
   }
 });
+
+/* Coverage gate (T-134-05, plan 134-05 task 2): the outline's mandatory slug list is
+   enforced only once the phase gate is armed. Plans 134-06..134-10 write pages
+   against the outline in 134-OUTLINE.md; until plan 134-11 creates the sentinel,
+   this test must NOT fail — a partial corpus is expected mid-phase. With the
+   sentinel present (134-COVERAGE-GATE), every required slug must exist in BOTH
+   languages, or the suite hard-fails listing exactly what is missing. */
+const COVERAGE_GATE = path.join(
+  ROOT, '.planning', 'phases', '134-docs-triage-wiki-content-structure', '134-COVERAGE-GATE',
+);
+
+const REQUIRED_USER_SLUGS = [
+  'getting-started', 'workspace-navigation', 'projects-and-views', 'tasks',
+  'members-roles', 'teams', 'notifications-inbox', 'search-command-palette',
+  'favorites-my-tasks', 'templates', 'settings', 'keyboard-shortcuts', 'pwa-install',
+];
+
+const REQUIRED_DEV_SLUGS = [
+  'deploy-quickstart', 'deploy-proxy-dns', 'deploy-sso-oidc', 'deploy-first-run-accounts',
+  'deploy-backups-restore', 'deploy-backup-destinations', 'deploy-updates-rollback',
+  'deploy-troubleshooting-limits', 'deploy-key-custody-totp', 'postgres-backend',
+  'deploy-vapid-push', 'deploy-webhooks', 'deploy-pwa', 'mcp-connect-agent',
+  'mcp-concepts', 'mcp-command-manual', 'development',
+];
+
+function corpusSlugsBySection() {
+  const bySection = { 'user-guide': [], 'developer-guide': [] };
+  for (const lang of LANGS) {
+    for (const rel of listPages(lang)) {
+      const fm = parseFrontMatter(fs.readFileSync(path.join(WIKI, rel), 'utf8'), rel);
+      if (fm.section in bySection) bySection[fm.section].push(fm.slug);
+    }
+  }
+  return bySection;
+}
+
+test('outline coverage: every required slug exists in both languages (sentinel-gated)', (t) => {
+  if (!fs.existsSync(COVERAGE_GATE)) {
+    t.skip('coverage pending — phase gate not armed (134-COVERAGE-GATE sentinel absent)');
+    return;
+  }
+  const bySection = corpusSlugsBySection();
+  const missing = [];
+  for (const slug of REQUIRED_USER_SLUGS) {
+    if (!bySection['user-guide'].includes(slug)) missing.push(`user-guide/${slug}.md`);
+  }
+  for (const slug of REQUIRED_DEV_SLUGS) {
+    if (!bySection['developer-guide'].includes(slug)) missing.push(`developer-guide/${slug}.md`);
+  }
+  for (const lang of LANGS) {
+    const slugs = listPages(lang)
+      .map((rel) => parseFrontMatter(fs.readFileSync(path.join(WIKI, rel), 'utf8'), rel).slug);
+    for (const slug of [...REQUIRED_USER_SLUGS, ...REQUIRED_DEV_SLUGS]) {
+      if (!slugs.includes(slug)) missing.push(`${lang}/${slug}.md`);
+    }
+  }
+  assert.ok(
+    missing.length === 0,
+    `coverage gate armed but ${missing.length} page(s) missing: ${missing.join(', ')}`,
+  );
+});

@@ -126,3 +126,12 @@ test('purity: the manifest has no imports, so npm test never loads a browser', (
   assert.ok(!/\bimport\s*\(/.test(source), 'no dynamic import()');
   assert.ok(!/\brequire\s*\(/.test(source), 'no require() call');
 });
+
+test('npm run wiki:screenshots is wired, and npm test never runs it', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+
+  assert.equal(pkg.scripts['wiki:screenshots'], 'node scripts/wiki-screenshots.mjs', 'the capture script has its own entry point (D-08)');
+  assert.ok(!/screenshot/.test(pkg.scripts.test), 'the unit-test path must not reference screenshots (D-08)');
+  assert.ok(!/wiki-screenshots/.test(pkg.scripts.test), 'the unit-test path must not reference the capture script');
+  assert.ok(pkg.scripts.test.startsWith('node --test'), 'the harness itself was not swapped');
+});

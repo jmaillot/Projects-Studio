@@ -90,6 +90,7 @@ import {
   wikiEtag,
   isPathContained,
   changedWikiSlugs,
+  escapeHtml,
 } from './src/core/wiki-site.js';
 /* Phase 54 (54-01): the export funnel — one redacted-document read, one
    DOM-free model, one writer per format (T-54-01..T-54-06). 54-02 adds
@@ -14067,7 +14068,7 @@ function wikiNotFoundPage(req, res, lang) {
     .filter((p) => p.slug === 'index' || p.order === 1)
     .sort((a, b) => a.order - b.order);
   const links = entryPages
-    .map((p) => '<li><a href="/wiki/' + lang + '/' + p.slug + '">' + p.title + '</a></li>')
+    .map((p) => '<li><a href="/wiki/' + lang + '/' + p.slug + '">' + escapeHtml(p.title) + '</a></li>')
     .join('\n');
   const body404 =
     '<h1>' + (lang === 'fr' ? 'Page introuvable' : 'Page not found') + '</h1>\n' +

@@ -26,6 +26,7 @@ import {
   buildNav,
   buildSearchIndex,
   chromeLabels,
+  escapeHtml,
   isPathContained,
   prevNext,
   renderPage,
@@ -94,7 +95,7 @@ function renderWiki404(lang, pages) {
     .filter((p) => p.slug === 'index' || p.order === 1)
     .sort((a, b) => a.order - b.order);
   const links = entryPages
-    .map((p) => '<li><a href="/wiki/' + lang + '/' + p.slug + '">' + p.title + '</a></li>')
+    .map((p) => '<li><a href="/wiki/' + lang + '/' + p.slug + '">' + escapeHtml(p.title) + '</a></li>')
     .join('\n');
   const body404 =
     '<h1>' + (lang === 'fr' ? 'Page introuvable' : 'Page not found') + '</h1>\n' +
@@ -257,6 +258,11 @@ for (const lang of LANGS) {
     assert.ok(!/http-equiv=["']?refresh/i.test(html), 'no meta-refresh redirect');
     assert.ok(!/window\.location|location\.replace|location\.href/.test(html), 'no JS redirect');
     assert.ok(!/gr8r/i.test(html), 'no "gr8r" on the 404');
+    /* WR-01 regression guard: front-matter titles are corpus data, not trusted
+       HTML — a hostile title must render escaped, never as markup. */
+    const hostile = renderWiki404(lang, [{ slug: 'index', order: 0, title: '<img src=x onerror=alert(1)>', html: '', section: null }, ...CORPUS[lang].filter((p) => p.slug !== 'index')]);
+    assert.ok(hostile.includes('&lt;img src=x'), 'hostile title renders escaped (WR-01)');
+    assert.ok(!hostile.includes('<img src=x'), 'hostile title never reaches the DOM raw (WR-01)');
     /* resolveWikiPath keeps unknown slugs as-is — the URL IS the filename */
     assert.deepEqual(resolveWikiPath(`/wiki/${lang}/nope-no-such-page`), { lang, slug: 'nope-no-such-page' });
   });

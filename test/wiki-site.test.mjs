@@ -404,3 +404,21 @@ test('changedWikiSlugs: changed mtime → rebuild, unchanged → cached (empty d
   assert.deepEqual(changedWikiSlugs(before, { index: 1000, teams: 2000, 'two-word-slug': 3000, 'a-new': 1, 'b-new': 2 }), ['a-new', 'b-new'], 'multiple changes come back sorted');
 });
 
+test('renderMarkdown link scheme whitelist (WR-02)', () => {
+  const render = (md) => renderMarkdown(md, { lang: 'en' });
+  /* javascript:/data: and other non-http schemes must NOT become hrefs — the
+     link text survives as dead text inside a span, never as an anchor. */
+  const js = render('[click](javascript:alert(1))');
+  assert.ok(!js.includes('<a href="javascript:'), 'javascript: href never emitted');
+  assert.ok(js.includes('click'), 'link text preserved as dead text');
+  const data = render('[x](data:text/html;base64,PHNjcmlwdD4=)');
+  assert.ok(!data.includes('<a href="data:'), 'data: href never emitted');
+  const vbs = render('[x](vbscript:msgbox)');
+  assert.ok(!vbs.includes('vbscript:'), 'non-whitelisted scheme dropped entirely');
+  /* whitelisted schemes still work */
+  assert.ok(render('[ok](https://example.com)').includes('<a href="https://example.com"'), 'https: passes');
+  assert.ok(render('[ok](mailto:a@b.c)').includes('<a href="mailto:a@b.c"'), 'mailto: passes');
+  assert.ok(render('[ok](/relative)').includes('<a href="/relative"'), 'root-relative passes');
+  assert.ok(render('[ok](#anchor)').includes('<a href="#anchor"'), 'anchors pass');
+});
+

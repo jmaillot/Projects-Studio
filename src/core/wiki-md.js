@@ -89,6 +89,11 @@ function inlinePass(raw, lang) {
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, href) => {
     let url = href;
     if (/^[a-z0-9-]+\.md$/i.test(url)) url = '/wiki/' + lang + '/' + url.slice(0, -3).toLowerCase();
+    /* scheme whitelist: the URL field is untrusted even in a repo corpus —
+       javascript:/data: and other non-http schemes render as dead text. */
+    if (!/^(https?:\/\/|\/|#|mailto:)/i.test(url)) {
+      return keep('<span class="wiki-bad-link">' + text + '</span>');
+    }
     const external = /^https?:\/\//.test(url);
     const attrs = external ? ' target="_blank" rel="noopener noreferrer"' : '';
     return keep('<a href="' + url + '"' + attrs + '>' + text + '</a>');

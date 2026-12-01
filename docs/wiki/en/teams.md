@@ -19,6 +19,12 @@ the group level instead of person by person.
 - Teams can be edited and deleted from the same page; deleting a team does
   not remove its members from the workspace.
 
+![The Teams page, with three numbered callouts](assets/teams.png)
+
+1. **A team card** — open it to reach the team page.
+2. **New team** — name it, pick an icon, add members.
+3. **Counts** — how many people and how many projects the team holds.
+
 ## Teams in daily work
 
 - **Assign to a team** — pick a team in the task assignee picker; the task

@@ -17,6 +17,12 @@ Press `Ctrl/Cmd + K` anywhere. The palette opens in **command mode** — type
 to filter commands (create a task, toggle the theme, jump to a page…), move
 with `↑`/`↓`, run with `Enter`, dismiss with `Esc`.
 
+![The command palette open over the Projects page, with three numbered callouts](assets/search-command-palette.png)
+
+1. **The palette** — `Ctrl/Cmd + K` opens it from anywhere.
+2. **The query box** — the badge shows command mode or search mode; **Tab** switches.
+3. **The results** — arrow keys move, **Enter** runs, **Esc** dismisses.
+
 - **Tab** switches between command mode and **search mode** (the badge in
   the input shows which one you are in); `Backspace` on an empty query
   returns to command mode.

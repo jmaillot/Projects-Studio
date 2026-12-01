@@ -20,6 +20,12 @@ carry and how to work with one.
 
 ## What a task carries
 
+![The task drawer open over the Board view, with three numbered callouts](assets/tasks.png)
+
+1. **The task drawer** — the whole task in one panel: title, description, properties, subtasks, attachments and comments.
+2. **Done** — marks the task complete; a finished task offers **Reopen task** instead.
+3. **Task properties** — status, priority, assignee, dates, labels, estimate and blockers in one grid.
+
 - **Status** — Backlog, To Do, In Progress, Review, Done. In the status
   popover, keys `1`–`5` pick a status without the mouse.
 - **Priority** — Urgent, High, Medium, Low, or No priority.

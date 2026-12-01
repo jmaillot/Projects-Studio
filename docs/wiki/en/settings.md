@@ -28,6 +28,12 @@ tours all of them; the group heading of each section follows below.
   the full IANA zone list (offsets computed live, so they stay honest across
   daylight-saving changes) and your date and time formats.
 
+![The Settings page on General, with three numbered callouts in the left nav](assets/settings.png)
+
+1. **Workspace** — the name, the URL, the icon and the two workspace-wide toggles.
+2. **Appearance** — accent colour, density and this device's theme.
+3. **Language** — the interface language and the spellcheck toggle.
+
 ## Workspace
 
 - **Members** (`members`) — invitations by email or link, roles, and the

@@ -28,6 +28,12 @@ The **Inbox** is where notifications wait for action:
 The **Notifications** route is the broader activity stream — everything that
 happened around you, not only what needs a reply.
 
+![The Notifications page, with three numbered callouts](assets/notifications-inbox.png)
+
+1. **The filter** — all or unread.
+2. **Mark all as read** — clears the unread badge in one click.
+3. **A notification** — click it to jump to the task or page it concerns.
+
 ## Email notifications
 
 **Settings → Notifications → Email** chooses which emails you receive:

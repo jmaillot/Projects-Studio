@@ -26,6 +26,12 @@ visibility rules are described in [MCP — Concepts](mcp-concepts.md).
 
 ## Create an API key
 
+![The API keys section in Settings, with three numbered callouts](assets/mcp-connect-agent.png)
+
+1. **API keys** — under **Security** in Settings.
+2. **New API key** — label it, pick the workspace, the permissions and an expiry.
+3. **An existing key** — only its prefix is stored; the full key is shown once, at creation.
+
 1. Log in to Projects Studio in the browser (login + 2FA).
 2. **Settings → API keys** → "New API key".
 3. Fill in:

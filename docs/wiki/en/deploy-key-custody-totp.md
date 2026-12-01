@@ -15,6 +15,11 @@ Two-factor secrets are encrypted at rest with a key only you hold: `MASTER_KEY`
 2FA secret, and each user must re-enroll. This section covers the whole key
 lifecycle: generating, injecting, rotating, verifying and retiring keys.
 
+![The Two-step sign-in section in Settings, with two numbered callouts](assets/deploy-key-custody-totp.png)
+
+1. **Two-step sign-in** — under **Security** in Settings.
+2. **Add a second step** — the enrolment a member re-runs after a key rotation.
+
 ## Key generation & injection
 
 Generate a 256-bit key:

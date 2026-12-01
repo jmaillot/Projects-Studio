@@ -12,6 +12,12 @@ slug: deploy-backups-restore
 
 ## Backups
 
+![The Backup console, with three numbered callouts](assets/deploy-backups-restore.png)
+
+1. **Scope** — instance, workspace or project.
+2. **Run now** — start a backup of that scope immediately.
+3. **History** — past runs with their status, who started them and when.
+
 A Docker volume is **not** a backup. `docker compose down -v`, a disk failure or a bad
 release takes it with it.
 

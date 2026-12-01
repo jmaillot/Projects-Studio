@@ -23,6 +23,12 @@ Two ways to invite, both from the Members page:
 Pending invites are listed with their expiry; you can **Resend invite**,
 copy the link again, or remove the invite.
 
+![The Members page, with three numbered callouts](assets/members-roles.png)
+
+1. **The member list** — one row per person with access to this workspace.
+2. **Tabs** — Members, Teams and Roles split the page into three registers.
+3. **The role filter** — narrow the list to a single role.
+
 ## Roles
 
 Each member carries one of four roles:

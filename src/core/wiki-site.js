@@ -20,6 +20,8 @@
    ===================================================================== */
 
 import { escapeHtml } from './wiki-md.js';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
 
 export { escapeHtml, slugifyHeading, parseWikiDoc, renderMarkdown, renderDocument } from './wiki-md.js';
 
@@ -249,3 +251,37 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
 
 /* The shell, named as the plan's export list knows it. */
 export const shell = renderPage;
+
+/* --- server-glue helpers (135-02) ---------------------------------------
+   Pure, DOM-free, dependency-free helpers the /wiki branch in server.js
+   delegates to — exported here so node --test can pin them without any
+   server spin-up. */
+
+/* Weak ETag from a payload string (composed wiki HTML, search-index JSON).
+   Stable for identical input, differs for changed input. */
+export function wikiEtag(payload) {
+  const hex = createHash('sha1').update(String(payload ?? '')).digest('hex');
+  return 'W/"' + hex.slice(0, 20) + '"';
+}
+
+/* Containment guard mirroring serveStatic's (server.js:13925): the resolved
+   path must BE the root or start with root + separator — siblings that
+   merely share a string prefix are rejected (the classic startsWith bug). */
+export function isPathContained(rootDir, resolvedPath) {
+  const root = String(rootDir ?? '');
+  const p = String(resolvedPath ?? '');
+  if (!root || !p) return false;
+  return p === root || p.startsWith(root + path.sep);
+}
+
+/* mtime-cache invalidation: given the previous and current {slug: mtime}
+   maps for one language, return the slugs to rebuild (added, changed, or
+   removed), sorted. Empty array → every page unchanged → serve the cache. */
+export function changedWikiSlugs(prevMtimes, nextMtimes) {
+  const prev = prevMtimes || {};
+  const next = nextMtimes || {};
+  const out = [];
+  for (const slug of Object.keys(next)) if (prev[slug] !== next[slug]) out.push(slug);
+  for (const slug of Object.keys(prev)) if (!(slug in next)) out.push(slug);
+  return out.sort();
+}

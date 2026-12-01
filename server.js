@@ -75,6 +75,22 @@ import { formatPayload, truncateToCap } from './webhook-formats.js';
    same pure module mergeClientDoc and normalizeDoc run below (T-65-11
    discipline: one validator, several call sites). */
 import { normalizeTemplatesData } from './src/core/templates.js';
+/* Phase 135 (135-02): the wiki site at /wiki/ — the 135-01 engine wired
+   into the live server. Pure helpers live in wiki-site.js; the glue
+   (cache, routes) is the branch added below, before serveStatic. */
+import {
+  resolveWikiPath,
+  redirectTarget,
+  buildNav,
+  prevNext,
+  buildSearchIndex,
+  renderPage,
+  renderDocument,
+  chromeLabels,
+  wikiEtag,
+  isPathContained,
+  changedWikiSlugs,
+} from './src/core/wiki-site.js';
 /* Phase 54 (54-01): the export funnel — one redacted-document read, one
    DOM-free model, one writer per format (T-54-01..T-54-06). 54-02 adds
    the server-only xlsx writer at the repository root (never under src/). */
@@ -13844,6 +13860,10 @@ const MIME = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
+  /* 135-02 (Pitfall 8): markdown + gif MIME entries — cheap future-proofing
+     for raw wiki-source serving and corpus images. */
+  '.md': 'text/markdown; charset=utf-8',
+  '.gif': 'image/gif',
 };
 const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.map', '.svg', '.txt', '.webmanifest']);
 const gzipCache = new Map();
@@ -13945,7 +13965,266 @@ function serveStatic(req, res, url) {
   return notFound(res);
 }
 
-/* ---------------------------- file uploads ----------------------------- */
+/* -------------------------------- wiki ---------------------------------- */
+
+/* Phase 135 (135-02): the wiki site at /wiki/ — standalone server-rendered
+   HTML (NOT the SPA shell), auth-gated like the rest of the app. Corpus:
+   docs/wiki/{en,fr}/*.md (phase 134). Zero new runtime dependencies; the
+   routing/caching decisions below are the locked 135-CONTEXT ones:
+
+   - Auth gate FIRST (T-135-03): unauthenticated document navigations 302
+     to /login?next=<path-only> (same pattern as the file-GET route);
+     unauthenticated fetch-style requests get the JSON 401 signInRequired.
+     No wiki bytes ever leave the server pre-auth.
+   - Redirect order LOCKED: Accept-Language first, then users.locale, then
+     'en' (redirectTarget mirrors i18n.js negotiate()).
+   - mtime-keyed in-memory cache (dev-refresh decision): every request
+     stats the corpus, rebuilds only changed slugs, and rebuilds nav +
+     search index when any page rebuilt (Pitfall 5 — stale-nav guard).
+   - /wiki/assets/* maps to docs/wiki/assets/ with the same containment
+     guard as serveStatic (T-135-04); the immutable long-cache falls out
+     of cacheControl's existing /assets/ rule.
+   - Chrome files: any src/wiki/<name>.js/.css served under /wiki/ with a
+     containment guard — ext restricted to .js/.css, never outside
+     src/wiki/, never HTML (boot.js, wiki.css today; search.js tomorrow).
+     /wiki/tokens.css single-sources src/styles/tokens.css (plain CSS —
+     no copy). Chrome is served no-cache like index.html; do NOT place
+     chrome under docs/wiki/assets/ (immutable-cache trap, Pitfall 9).
+   - Composed HTML: its own content-hash ETag + Cache-Control: no-cache
+     (revalidation). NEVER routed through the shared gzip cache keyed on
+     file path (Pitfall 12 — that cache assumes on-disk files). */
+const WIKI_DOCS_DIR = path.join(HERE, 'docs', 'wiki');
+const WIKI_ASSETS_DIR = path.join(WIKI_DOCS_DIR, 'assets');
+const WIKI_CHROME_DIR = path.join(HERE, 'src', 'wiki');
+
+const wikiCache = { mtimes: {}, pages: {}, nav: {}, index: {} };
+
+function wikiCorpusMtimes(lang) {
+  const dir = path.join(WIKI_DOCS_DIR, lang);
+  const mtimes = {};
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith('.md')) continue;
+    mtimes[f.slice(0, -3)] = fs.statSync(path.join(dir, f)).mtimeMs;
+  }
+  return mtimes;
+}
+
+/* Stat the corpus, rebuild changed pages, and when anything changed rebuild
+   this language's nav + search index too (nav must never outlive its
+   pages). Returns the live page map {slug: {slug, lang, section, order,
+   title, html}}. */
+function loadWikiLang(lang) {
+  const mtimes = wikiCorpusMtimes(lang);
+  if (!wikiCache.mtimes[lang] || changedWikiSlugs(wikiCache.mtimes[lang], mtimes).length > 0) {
+    wikiCache.mtimes[lang] = mtimes;
+    wikiCache.pages[lang] = {};
+    const dir = path.join(WIKI_DOCS_DIR, lang);
+    for (const slug of Object.keys(mtimes)) {
+      const doc = renderDocument(fs.readFileSync(path.join(dir, slug + '.md'), 'utf8'), { lang });
+      if (doc) {
+        wikiCache.pages[lang][doc.meta.slug] = {
+          slug: doc.meta.slug,
+          lang,
+          section: doc.meta.section,
+          order: doc.meta.order,
+          title: doc.meta.title,
+          html: doc.html,
+        };
+      }
+    }
+    const list = Object.values(wikiCache.pages[lang]);
+    wikiCache.nav[lang] = buildNav(list, lang);
+    wikiCache.index[lang] = buildSearchIndex(list)[lang];
+  }
+  return wikiCache.pages[lang];
+}
+
+/* Composed HTML response: content-hash ETag + no-cache revalidation.
+   Deliberately NOT sendFile/gzipCache — the HTML is composed in memory,
+   not an on-disk file (Pitfall 12). */
+function sendWikiHtml(req, res, html) {
+  const etag = wikiEtag(html);
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+    return res.end();
+  }
+  const headers = securityHeaders(req);
+  headers['Content-Type'] = 'text/html; charset=utf-8';
+  headers['ETag'] = etag;
+  headers['Cache-Control'] = 'no-cache';
+  const body = Buffer.from(html);
+  headers['Content-Length'] = body.length;
+  res.writeHead(200, headers);
+  return res.end(req.method === 'HEAD' ? undefined : body);
+}
+
+/* Full-chrome styled 404: sidebar + search box + a "page not found" body
+   listing the section entry pages (locked 404 decision — never a bare
+   text 404, never a silent redirect). */
+function wikiNotFoundPage(req, res, lang) {
+  const labels = chromeLabels(lang);
+  const entryPages = Object.values(loadWikiLang(lang))
+    .filter((p) => p.slug === 'index' || p.order === 1)
+    .sort((a, b) => a.order - b.order);
+  const links = entryPages
+    .map((p) => '<li><a href="/wiki/' + lang + '/' + p.slug + '">' + p.title + '</a></li>')
+    .join('\n');
+  const body404 =
+    '<h1>' + (lang === 'fr' ? 'Page introuvable' : 'Page not found') + '</h1>\n' +
+    '<p>' +
+    (lang === 'fr'
+      ? 'Cette page n’existe pas (ou plus). Essayez l’une des pages d’entrée :'
+      : 'This page does not exist (or no longer does). Try one of the section entry pages:') +
+    '</p>\n<ul>\n' + links + '\n</ul>';
+  return sendWikiHtml(req, res, renderPage({ title: lang === 'fr' ? 'Page introuvable' : 'Page not found', section: null, html: body404 }, { lang, slug: '', nav: wikiCache.nav[lang] || buildNav(Object.values(loadWikiLang(lang)), lang) }));
+}
+
+async function handleWiki(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { Allow: 'GET, HEAD' });
+    return res.end();
+  }
+
+  /* T-135-03: auth gate FIRST. Same document-navigation pattern as the
+     /w/:slug/file/:id route: logged-out document navigations (or requests
+     with no Fetch Metadata at all) 302 to the login page; fetch-style
+     destinations keep the JSON 401 signInRequired. `next` is built ONLY
+     from url.pathname (leading-slash assertion as defense in depth) — an
+     open redirect is structurally impossible. */
+  const user = await currentUser(req);
+  if (!user) {
+    const dest = String(req.headers['sec-fetch-dest'] || '').toLowerCase();
+    if (dest === 'document' || dest === '') {
+      const next = `/login?next=${encodeURIComponent(url.pathname)}`;
+      if (next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && !next.includes('://')) {
+        res.writeHead(302, { Location: next });
+        return res.end();
+      }
+    }
+    return fail(res, 401, 'signInRequired', 'Sign in required');
+  }
+
+  const pathname = url.pathname;
+
+  /* Bare /wiki → language home. LOCKED ordering: Accept-Language header
+     first, then the signed-in user's stored locale, then 'en'. */
+  if (pathname === '/wiki' || pathname === '/wiki/') {
+    const lang = redirectTarget(req.headers['accept-language'], user.locale);
+    res.writeHead(302, { Location: `/wiki/${lang}/` });
+    return res.end();
+  }
+
+  /* /wiki/{lang} without the trailing slash normalizes to /wiki/{lang}/. */
+  const homeNoSlash = /^\/wiki\/(en|fr)$/.exec(pathname);
+  if (homeNoSlash) {
+    res.writeHead(302, { Location: `/wiki/${homeNoSlash[1]}/` });
+    return res.end();
+  }
+
+  /* /wiki/{lang}/search-index.json — cached per-language JSON with an ETag
+     (revalidation, same no-cache class as the HTML). */
+  const indexMatch = /^\/wiki\/(en|fr)\/search-index\.json$/.exec(pathname);
+  if (indexMatch) {
+    const lang = indexMatch[1];
+    loadWikiLang(lang);
+    const body = JSON.stringify(wikiCache.index[lang]);
+    const etag = wikiEtag(body);
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+      return res.end();
+    }
+    const headers = securityHeaders(req);
+    headers['Content-Type'] = 'application/json; charset=utf-8';
+    headers['ETag'] = etag;
+    headers['Cache-Control'] = 'no-cache';
+    const buf = Buffer.from(body);
+    headers['Content-Length'] = buf.length;
+    res.writeHead(200, headers);
+    return res.end(req.method === 'HEAD' ? undefined : buf);
+  }
+
+  /* /wiki/assets/* → docs/wiki/assets/, containment-guarded exactly like
+     serveStatic (T-135-04: decodeURIComponent + resolve + separator-aware
+     prefix check). sendFile routes it, so the immutable long-cache falls
+     out of cacheControl's existing /assets/ rule. */
+  if (pathname.startsWith('/wiki/assets/')) {
+    let rel;
+    try {
+      rel = decodeURIComponent(pathname.slice('/wiki/assets/'.length));
+    } catch {
+      return notFound(res);
+    }
+    if (rel.includes('/') || rel.includes('\\') || rel.includes('\0')) return notFound(res);
+    const file = path.resolve(WIKI_ASSETS_DIR, rel);
+    if (!isPathContained(WIKI_ASSETS_DIR, file)) return notFound(res);
+    let stat = null;
+    try {
+      stat = fs.statSync(file);
+    } catch {
+      /* fall through */
+    }
+    if (stat?.isFile()) return sendFile(req, res, file, stat);
+    return notFound(res);
+  }
+
+  /* Chrome: /wiki/<name>.js / .css → src/wiki/<name> (containment-guarded,
+     ext restricted to .js/.css — never outside the directory, never HTML),
+     plus /wiki/tokens.css single-sourcing src/styles/tokens.css. Served
+     no-cache like index.html — these are NOT under docs/wiki/assets/, so
+     cacheControl's immutable rule can never bite them (Pitfall 9). */
+  const chromeMatch = /^\/wiki\/([A-Za-z0-9_-]+\.(?:js|css))$/.exec(pathname);
+  if (chromeMatch) {
+    const name = chromeMatch[1];
+    const file = name === 'tokens.css' ? path.join(HERE, 'src', 'styles', 'tokens.css') : path.resolve(WIKI_CHROME_DIR, name);
+    if (name !== 'tokens.css' && !isPathContained(WIKI_CHROME_DIR, file)) return notFound(res);
+    let stat = null;
+    try {
+      stat = fs.statSync(file);
+    } catch {
+      return notFound(res);
+    }
+    if (!stat.isFile()) return notFound(res);
+    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+      return res.end();
+    }
+    const headers = securityHeaders(req);
+    headers['Content-Type'] = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+    headers['ETag'] = etag;
+    headers['Cache-Control'] = 'no-cache';
+    const body = fs.readFileSync(file);
+    headers['Content-Length'] = body.length;
+    res.writeHead(200, headers);
+    return res.end(req.method === 'HEAD' ? undefined : body);
+  }
+
+  /* Pages: /wiki/{lang}/ and /wiki/{lang}/{slug}. Unknown slug → the
+     full-chrome styled 404. */
+  const resolved = resolveWikiPath(pathname);
+  if (resolved) {
+    const lang = resolved.lang;
+    const pages = loadWikiLang(lang);
+    const otherLang = lang === 'fr' ? 'en' : 'fr';
+    const otherPages = loadWikiLang(otherLang);
+    const page = pages[resolved.slug];
+    if (!page) return wikiNotFoundPage(req, res, lang);
+    const list = Object.values(pages);
+    const { prev, next } = prevNext(resolved.slug, list);
+    const html = renderPage({ title: page.title, section: page.section, html: page.html }, {
+      lang,
+      slug: resolved.slug,
+      nav: wikiCache.nav[lang],
+      langSwitchTarget: otherPages[resolved.slug] ? resolved.slug : null,
+      prev,
+      next,
+    });
+    return sendWikiHtml(req, res, html);
+  }
+  return wikiNotFoundPage(req, res, redirectTarget(req.headers['accept-language'], user.locale));
+}
+
+/* --------------------------- file uploads ----------------------------- */
 
 /* Raw-body upload: stream the request body straight to disk (never buffered),
    size-capped mid-stream. On overflow we keep draining the socket (WR-05) so
@@ -14521,6 +14800,13 @@ const server = http.createServer(async (req, res) => {
       res.on('finish', () => {
         if (url.pathname !== '/api/health') logDebug(`${req.method} ${url.pathname} ${res.statusCode} ${now() - started}ms`);
       });
+    } else if (url.pathname === '/wiki' || url.pathname.startsWith('/wiki/')) {
+      /* Phase 135 (135-02): the wiki at /wiki/ is standalone server-rendered
+         HTML, not the SPA — intercepted BEFORE serveStatic (which would
+         SPA-fallback /wiki/en/index and any other wiki path). Auth-gated,
+         routed, cached and 404'd entirely inside the wiki branch; the wiki
+         is independent of dist/ and works with or without a built SPA. */
+      await handleWiki(req, res, url);
     } else {
       serveStatic(req, res, url);
     }

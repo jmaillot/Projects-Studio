@@ -15,7 +15,7 @@ slug: deploy-backups-restore
 ![La console Sauvegarde, avec trois annotations numérotées](assets/deploy-backups-restore.png)
 
 1. **Portée** — instance, espace de travail ou projet.
-2. **Lancer une sauvegarde** — démarre immédiatement une sauvegarde de cette portée.
+2. **Lancer la sauvegarde** — démarre immédiatement une sauvegarde de cette portée.
 3. **Historique** — les exécutions passées avec leur statut, qui les a lancées et quand.
 
 Un volume Docker n’**est pas** une sauvegarde. `docker compose down -v`, une panne de

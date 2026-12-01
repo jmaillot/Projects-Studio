@@ -100,7 +100,13 @@ export const SHOTS = Object.freeze([
     targets: Object.freeze([
       Object.freeze({ selector: '[data-sec="templates"]', n: 1, label: 'Templates section' }),
       Object.freeze({ selector: '[data-a="tplNew"]', n: 2, label: 'New template' }),
-      Object.freeze({ selector: '[data-a="tplEdit"]', n: 3, label: 'Edit this template' }),
+      /* The row, not its pencil: the legend's subject is "An existing
+         template" and its sentence covers the pencil, the star and the bin,
+         so boxing only the pencil left two of the three named affordances
+         outside the box (136-06). `:has()` keeps the target pinned to the
+         template row — the Templates section also renders an `.srow` for the
+         "hide built-in starters" switch, which has no edit button. */
+      Object.freeze({ selector: '.srow:has([data-a="tplEdit"])', n: 3, label: 'An existing template' }),
     ]),
   }),
   Object.freeze({
@@ -151,6 +157,12 @@ export const SHOTS = Object.freeze([
     steps: Object.freeze([
       Object.freeze({ click: '[data-a="editProject"]', waitFor: '[data-v="webhooks"]' }),
       Object.freeze({ click: '[data-v="webhooks"]', waitFor: '[data-in="whUrl"]' }),
+      /* Badge 2 is the endpoint-URL field and its legend says the field holds
+         an `https` webhook URL, so the form is filled before the shot: the
+         capture of an empty box illustrated nothing (136-06). `IN.whUrl`
+         stores the value without re-rendering, so the typed text survives to
+         the screenshot. */
+      Object.freeze({ fill: '[data-in="whUrl"]', value: 'https://hooks.example.com/projects-studio' }),
     ]),
     waitFor: '[data-in="whUrl"]',
     targets: Object.freeze([

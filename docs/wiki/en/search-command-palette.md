@@ -20,7 +20,7 @@ with `↑`/`↓`, run with `Enter`, dismiss with `Esc`.
 ![The command palette open over the Projects page, with three numbered callouts](assets/search-command-palette.png)
 
 1. **The palette** — `Ctrl/Cmd + K` opens it from anywhere.
-2. **The query box** — the badge shows command mode or search mode; **Tab** switches.
+2. **The query box** — type to filter; **Tab** switches to search mode, where a badge names the scope.
 3. **The results** — grouped by type: suggestions, recent tasks, navigation.
 
 - **Tab** switches between command mode and **search mode** (the badge in

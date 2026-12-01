@@ -21,7 +21,7 @@ thème, sauter vers une page…), déplacez-vous avec `↑`/`↓`, exécutez ave
 ![La palette de commandes ouverte sur la page Projets, avec trois annotations numérotées](assets/search-command-palette.png)
 
 1. **La palette** — `Ctrl/Cmd + K` l’ouvre de n’importe où.
-2. **Le champ de requête** — le badge indique le mode commande ou le mode recherche ; **Tab** bascule.
+2. **Le champ de requête** — tapez pour filtrer ; **Tab** passe en mode recherche, où un badge indique le périmètre.
 3. **Les résultats** — groupés par type : suggestions, tâches récentes, navigation.
 
 - **Tab** bascule entre le mode commande et le **mode recherche** (le badge

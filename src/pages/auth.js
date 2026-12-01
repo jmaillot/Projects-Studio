@@ -73,22 +73,10 @@ export const ssoBtn = () =>
   api.oidcEnabled
     ? `<div class="social"><a class="btn btn-secondary btn-lg" href="/api/auth/oidc/start"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect width="6.4" height="6.4" fill="#F25022"/><rect x="7.6" width="6.4" height="6.4" fill="#7FBA00"/><rect y="7.6" width="6.4" height="6.4" fill="#00A4EF"/><rect x="7.6" y="7.6" width="6.4" height="6.4" fill="#FFB900"/></svg>${t('page.auth.continueMicrosoft')}</a></div>`
     : '';
-/* Phase 133 (D-133-3): cheap mode-aware help copy — display only, driven by
-   the server's /api/config oidcMode enum; no admin config editing exists.
-   pkce names the nothing-to-rotate property; secret/cert point at the
-   docs/DEPLOY.md rotation section by name (never inlining the steps). */
-export const ssoModeHint = () => {
-  if (!api.oidcEnabled) return '';
-  const k =
-    api.oidcMode === 'pkce'
-      ? 'page.auth.ssoModeHintPkce'
-      : api.oidcMode === 'secret'
-        ? 'page.auth.ssoModeHintSecret'
-        : api.oidcMode === 'cert'
-          ? 'page.auth.ssoModeHintCert'
-          : null;
-  return k ? `<p class="hint" style="font-size:12px;margin:6px 0 0;text-align:center">${t(k)}</p>` : '';
-};
+/* Phase 133 (D-133-3) mode-aware sign-in hint was REMOVED from the UI at
+   owner request (milestone-end UAT, 2026-12-01): the operator-facing mode
+   disclosure lives in the boot log (`oidc: mode=...`) and docs/DEPLOY.md
+   only. The /api/config oidcMode field stays (boot-frozen enum, tested). */
 export function renderAuth() {
   const s = S.ui.auth;
   const e = S.ui.errors;
@@ -111,7 +99,7 @@ export function renderAuth() {
     <label class="row" style="font-size:13px;gap:8px;cursor:pointer"><input type="checkbox" class="check" id="l-rem" checked>${t('page.auth.rememberMe')}</label>
     <button class="btn btn-primary btn-lg btn-block" data-a="doLogin" id="login-btn">${t('page.auth.signIn')}</button>`
     }
-    ${api.oidcEnabled ? `${ssoOnly ? '' : `<div class="or">${t('page.auth.or')}</div>`}${ssoBtn()}${ssoModeHint()}` : ''}
+    ${api.oidcEnabled ? `${ssoOnly ? '' : `<div class="or">${t('page.auth.or')}</div>`}${ssoBtn()}` : ''}
     ${api.enabled ? (api.allowSignup ? `<p class="auth-foot">${t('page.auth.noAccount')} <button type="button" class="link" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button></p>` : `<p class="auth-foot">${t('page.auth.adminCreates')}</p>`) : `<p class="auth-foot">${t('page.auth.noAccount')} <button type="button" class="link" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button></p>`}</form>`,
       api.enabled ? '' : `<button class="btn btn-ghost btn-sm" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button>`,
     );
@@ -128,7 +116,7 @@ export function renderAuth() {
         `<div class="auth-card${S.ui.fx.auth ? ' fx-auth' : ''}"><div style="display:flex;justify-content:center">${brandLogo(96)}</div><h1>${t('page.auth.joinTitle', { name: esc(j.workspace?.name || D().ws.name) })}</h1><p class="sub">${t('page.auth.existingBody', { email: esc(j.email || t('page.auth.thisAddress')) })}</p>
     ${S.ui.errors.login ? `<div class="alert danger" role="alert">${ic('circle-alert', 15)}<span>${esc(S.ui.errors.login)}</span></div>` : ''}
     <button class="btn btn-primary btn-lg btn-block" data-a="auth" data-v="login">${ic('log-in', 15)}${t('page.auth.signInAndJoin')}</button>
-    ${api.oidcEnabled ? `<div class="or">${t('page.auth.or')}</div>${ssoBtn()}${ssoModeHint()}` : ''}
+    ${api.oidcEnabled ? `<div class="or">${t('page.auth.or')}</div>${ssoBtn()}` : ''}
     <p class="auth-foot">${t('page.auth.wrongAddress', { name: esc(j.workspace?.name || D().ws.name) })}</p></div>`,
       );
     const email = j.email || S.ui.af.email;
@@ -165,7 +153,7 @@ export function renderAuth() {
       <div class="field"><label class="label" for="s-pw">${t('common.password')}</label><input class="input input-lg ${icls('pw')}" id="s-pw" type="password" data-in="pwStrength" value="${esc(S.ui.pwNew || '')}" autocomplete="new-password">${strengthMeter(S.ui.pwNew || '')}${ferr('pw') || `<span class="hint">${t('common.pwHint')}</span>`}</div>
     </div>
     <button class="btn btn-primary btn-lg btn-block" data-a="doSignup" id="signup-btn">${t('page.auth.createAccount')}</button>
-    ${api.oidcEnabled ? `<div class="or">${t('page.auth.or')}</div>${ssoBtn()}${ssoModeHint()}` : ''}
+    ${api.oidcEnabled ? `<div class="or">${t('page.auth.or')}</div>${ssoBtn()}` : ''}
     <p class="hint auth-terms">${t('page.auth.termsNote')}</p>    <p class="auth-foot">${t('page.auth.haveAccount')} <button type="button" class="link" data-a="auth" data-v="login">${t('page.auth.signIn')}</button></p></form>`,
       `<button class="btn btn-ghost btn-sm" data-a="auth" data-v="login">${t('page.auth.logIn')}</button>`,
     );

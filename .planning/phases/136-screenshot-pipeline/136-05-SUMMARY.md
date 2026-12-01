@@ -17,11 +17,11 @@ provides:
 affects: [136-06, 137]
 
 actuals:
-  tokens: 12092
+  tokens: 12669
   tasks: 3
-  commits: 4
+  commits: 8
   plan_head_before: 972383dcc2a2d96ada4376a3ad855d68f20a5407
-  plan_head_after: 4d624db845034870293a2463fad4075d94967767
+  plan_head_after: 05260d9a8edfa2f9decf7b11f13866d5eb839bc2
 
 tech-stack:
   added: []
@@ -136,8 +136,9 @@ Each task was committed atomically:
 2. **Task 2: figures on the other eleven English pages** — `1fe11905` (feat)
 3. **Task 3: French legends + the full corpus contract** — `f815e596` (feat)
 4. **Legend accuracy pass** — `4d624db8` (fix)
+5. **Workspace legend restored to the plan's wording** — `05260d9a` (revert)
 
-**Plan metadata:** `d39b62eb` (docs: complete plan), `de2d759d` (state/roadmap), plus this SUMMARY update
+**Plan metadata:** `d39b62eb` (docs: complete plan), `de2d759d` (state/roadmap), `55820af8` (summary: accuracy pass), plus this SUMMARY update — 8 commits in total between `plan_head_before` and `plan_head_after`.
 
 ## Files Created/Modified
 
@@ -223,3 +224,4 @@ None — no external service configuration required.
 - FOUND: 1fe11905
 - FOUND: f815e596
 - FOUND: 4d624db8
+- FOUND: 05260d9a

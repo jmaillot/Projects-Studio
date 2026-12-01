@@ -5,16 +5,16 @@ milestone_name: Documentation Wiki
 current_phase: 136
 current_phase_name: Screenshot Pipeline
 status: executing
-stopped_at: Completed 136-04-PLAN.md
-last_updated: "2026-12-01T22:43:06.812Z"
+stopped_at: Completed 136-05-PLAN.md
+last_updated: "2026-12-01T23:09:44.318Z"
 last_activity: 2026-12-01
-last_activity_desc: 136-04 executed — annotated captures, twelve PNGs published, .gitkeep fence retired
-state_head: c8cf10d9e9be5beab80b6aa20c5d67fdf7e5be9b
+last_activity_desc: 136-05 executed — twelve figures with EN/FR legends in the corpus, corpus↔manifest↔assets contract pinned
+state_head: d39b62ebec4775703070ba6368d6ef822919aa66
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 24
-  completed_plans: 22
+  completed_plans: 23
   percent: 50
 ---
 
@@ -31,9 +31,9 @@ See: `.planning/PROJECT.md`
 
 ## Current Position
 
-Phase: 136 (Screenshot Pipeline) — 136-04 complete, next is 136-05 (figures + translated legends in the corpus)
+Phase: 136 (Screenshot Pipeline) — 136-05 complete, next is 136-06 (vision pass over the twelve PNGs + review record)
 Previous: 135 (Wiki Site at /wiki/) — COMPLETE 2026-12-01, UAT 4/4 passed
-Last activity: 2026-12-01 — 136-04 annotated captures executed (3 tasks, 3 commits, twelve PNGs committed)
+Last activity: 2026-12-01 — 136-05 figures and translated legends executed (3 tasks, 3 commits, 24 pages + 1 test)
 
 ## Performance Metrics
 
@@ -49,6 +49,7 @@ Last activity: 2026-12-01 — 136-04 annotated captures executed (3 tasks, 3 com
 | Phase 136 P02 | 17min | 3 tasks | 3 files |
 | Phase 136 P03 | 105m | 3 tasks | 1 files |
 | Phase 136 P04 | 40min | 3 tasks | 17 files |
+| Phase 136 P05 | 20min | 3 tasks | 25 files |
 
 ## Accumulated Context
 
@@ -70,7 +71,7 @@ Last activity: 2026-12-01 — 136-04 annotated captures executed (3 tasks, 3 com
 
 ### Todos
 
-- Phase 136 in progress: 136-01 (renderer image support), 136-02 (manifest + static contract suite), 136-03 (capture orchestrator) and 136-04 (annotated captures) done; 136-05..136-06 remain. 137 follows.
+- Phase 136 in progress: 136-01 (renderer image support), 136-02 (manifest + static contract suite), 136-03 (capture orchestrator), 136-04 (annotated captures) and 136-05 (figures + EN/FR legends) done; 136-06 remains. 137 follows.
 - Carried debt (documented, not this milestone): 126 WR-02/WR-03 regression-cell promotion; singleton-contention parks (WINDOWS :207-209).
 
 ### Blockers
@@ -79,8 +80,8 @@ Last activity: 2026-12-01 — 136-04 annotated captures executed (3 tasks, 3 com
 
 ## Session Continuity
 
-**Last session:** 2026-12-01T22:43:06.738Z
-**Stopped at:** Completed 136-04-PLAN.md
+**Last session:** 2026-12-01T23:09:44.245Z
+**Stopped at:** Completed 136-05-PLAN.md
 **Resume file:** None
 
 - **Last action:** executed 136-04 — the annotation overlay: `scripts/wiki-screenshot-overlay.mjs` (pure `overlayShapes` geometry + `page.evaluate` SVG mount + the Buffer-only `assertOverlayDrew` pixel-delta guard), a twelve-case geometry matrix with no browser, and the twelve annotated 2880×1800 PNGs committed to `docs/wiki/assets/` (3.9 MB) alongside the replacement manifest-completeness fence. Overlay suite 12/12; phase gate 21/21; full suite 3091 tests / 3059 pass / 0 fail / 32 skipped.
@@ -100,3 +101,6 @@ Last activity: 2026-12-01 — 136-04 annotated captures executed (3 tasks, 3 com
 - [Phase 136]: 136-04: the annotation overlay is a fixed viewport-sized SVG injected with page.evaluate (addScriptTag throws under the wiki CSP), and its geometry is pure and import-free so npm test proves the arithmetic without a browser
 - [Phase 136]: 136-04: overlayShapes throws on non-finite, zero-size and off-frame boxes instead of skipping them, and the pixel-delta guard requires BOTH the frame and the first target's crop to change — ink that landed elsewhere fails the run
 - [Phase 136]: 136-04: three manifest selectors were scoped to the panel they name (drawer, teams page) rather than nudged by coordinate — the sidebar renders [data-r=team] and [data-a=newTeam] too, and a hover-only .kcard button matched [data-a=toggleDone] first
+- [Phase 136]: Figure legends take the shipped PNG's manifest labels as ground truth, not the plan's draft prose — the three selectors re-scoped in 136-04 changed what the boxes actually show.
+- [Phase 136]: Every legend sentence was checked against app source: no Gantt tab (the timeline entry uses a chart-gantt icon only), the notification filter has exactly all/unread, and the backup history row has no size column.
+- [Phase 136]: deploy-key-custody-totp carries a two-item legend because its manifest declares two targets; the schema permits 2–4, so padding a third would invent a box the PNG does not draw.

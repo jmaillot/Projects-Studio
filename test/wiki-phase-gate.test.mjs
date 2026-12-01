@@ -378,3 +378,41 @@ for (const lang of LANGS) {
     assert.ok(hit, `${lang}: a language-unique probe word exists`);
   });
 }
+
+/* =====================================================================
+   SCOPE FENCES (135-06 Task 2) — the phase's out-of-scope boundaries,
+   asserted mechanically. Weakening a fence to pass is itself a failure
+   (T-135-08). server.js is read as TEXT (importing it boots HTTP).
+   ===================================================================== */
+import { execFileSync } from 'node:child_process';
+
+const SERVER_JS = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+
+test('FENCE: server.js dispatch chain has exactly one wiki branch (handleWiki ×2)', () => {
+  const count = (SERVER_JS.match(/handleWiki/g) || []).length;
+  assert.equal(count, 2, `handleWiki occurrences: definition + dispatch call site = 2, got ${count}`);
+});
+
+test('FENCE: src/shell/layout.js untouched — zero wiki additions (phase 137 owns it)', () => {
+  const layout = fs.readFileSync(path.join(ROOT, 'src', 'shell', 'layout.js'), 'utf8');
+  assert.equal((layout.match(/wiki/gi) || []).length, 0, 'layout.js must not reference the wiki');
+  /* and no uncommitted/committed diff is introduced by this phase */
+  const diff = execFileSync('git', ['diff', 'HEAD', '--', 'src/shell/layout.js'], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(diff, '', 'layout.js has no pending diff');
+});
+
+test('FENCE: docs/wiki/assets/ contains only .gitkeep (screenshots are phase 136)', () => {
+  const entries = fs.readdirSync(path.join(ROOT, 'docs', 'wiki', 'assets')).filter((f) => f !== '.gitkeep');
+  assert.deepEqual(entries, [], `assets dir must hold only .gitkeep, found: ${entries.join(', ')}`);
+});
+
+test('FENCE: README.md has no /wiki link (phase 137 integrates it)', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(!readme.includes('/wiki'), 'README.md must not link /wiki yet');
+});
+
+test('FENCE: zero new runtime npm dependencies — package.json dependencies unchanged vs HEAD', () => {
+  const head = JSON.parse(execFileSync('git', ['show', 'HEAD:package.json'], { cwd: ROOT, encoding: 'utf8' }));
+  const now = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.deepEqual(now.dependencies, head.dependencies, 'runtime dependencies byte-equal to HEAD');
+});

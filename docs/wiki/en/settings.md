@@ -1,0 +1,78 @@
+---
+title: Settings Walkthrough
+section: user-guide
+order: 11
+lang: en
+slug: settings
+---
+
+# Settings Walkthrough
+
+**Settings** is organized into four groups — General, Workspace, Personal,
+Notifications, Security — with nineteen sections in the left nav. This page
+tours all of them; the group heading of each section follows below.
+
+## General
+
+- **Workspace** (`workspace`) — the workspace name and its URL
+  (`…/w/your-workspace`, admins only; changing the URL breaks old links),
+  the workspace icon and logo, plus two workspace-wide toggles: who may
+  create projects and whether new projects default to private. A **danger
+  zone** holds **Leave workspace** and, for the owner, **Delete workspace**.
+- **Appearance** (`appearance`) — accent color and density, and how gr8r
+  looks on this device (dark mode toggle also lives on `Ctrl/Cmd + Shift + L`).
+- **Language** (`language`) — the interface language (the honest selector
+  offers only the languages gr8r ships) and a **spellcheck** toggle for
+  descriptions and comments.
+- **Date & time** (`datetime`) — your time zone from a searchable list over
+  the full IANA zone list (offsets computed live, so they stay honest across
+  daylight-saving changes) and your date and time formats.
+
+## Workspace
+
+- **Members** (`members`) — invitations by email or link, roles, and the
+  roles & permissions overview; see [Members & Roles](members-roles.md).
+- **Teams** (`teams`) — team creation, membership and team pages; see
+  [Teams](teams.md).
+- **Projects** (`projects`) — the project roster, including restoring
+  archived projects.
+- **Templates** (`templates`) — the template home: built-in starters,
+  your task and project templates, and **Import .md**; see
+  [Templates](templates.md).
+
+## Personal
+
+- **Profile** (`profile`) — your name, title and how teammates see you.
+- **Preferences** (`preferences`) — how tasks open (side panel or full
+  page) and whether deleting asks for confirmation.
+- **Keyboard shortcuts** (`shortcuts`) — the full shortcut list in one
+  scroll; mirrored by [Keyboard Shortcuts](keyboard-shortcuts.md).
+- **My access** (`my-access`) — your own reachable-projects list, read fresh
+  from the server each time you open the section; useful after a role
+  change.
+
+## Notifications
+
+- **Email** (`notif-email`) — which emails you receive: mentions,
+  assignments, comments, the 08:00 daily digest, due-day reminders and
+  overdue nudges; see [Notifications & Inbox](notifications-inbox.md).
+- **Push** (`notif-push`) — subscribe this device to web push, name it,
+  choose due-date pushes, send a test, and manage your subscribed devices.
+- **Mentions** (`notif-mentions`) — whether `@` mentions and `@team`
+  mentions reach you.
+
+## Security
+
+- **Password** (`password`) — change your password with a strength meter.
+- **Two-step sign-in** (`tfa`) — turn on two-factor authentication with an
+  authenticator app: confirm your password, scan the QR code (or copy the
+  secret), enter a 6-digit code, and store the one-time recovery codes.
+  Multiple factors are supported (add a factor, remove one with step-up),
+  and recovery codes can be regenerated.
+- **Sessions** (`sessions`) — every signed-in device with its last activity;
+  sign out individual sessions or use **Sign out others** to keep only this
+  device.
+- **API keys** (`apikeys`) — personal keys for external agents (MCP): each
+  key is scoped to one workspace, read-only or read+write, expires on a
+  fixed date, and is shown only once at creation. Creating one requires your
+  signed-in, 2FA-protected session.

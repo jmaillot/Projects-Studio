@@ -5,16 +5,16 @@ milestone_name: Documentation Wiki
 current_phase: 134
 current_phase_name: Docs Refresh, Triage & Wiki Content Structure
 status: executing
-stopped_at: Phase 133 executed + verified (human_needed); review hardening applied
-last_updated: "2026-12-01T11:26:40.832Z"
+stopped_at: Phase 135 context gathered
+last_updated: "2026-12-01T14:57:22.952Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 134 execution started
-state_head: 86f8d3afbcfd35cf051dfadf79a2cd6aa7e8c7cb
+state_head: 09943052b32841f86b246eaf434a26bb3ff881c2
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 12
-  completed_plans: 0
+  completed_plans: 12
   percent: 0
 ---
 
@@ -74,9 +74,9 @@ Last activity: 2026-12-01 — Phase 134 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-11-30T22:57:23.628Z
-**Stopped at:** Phase 133 executed + verified (human_needed); review hardening applied
-**Resume file:** .planning/phases/133-docs-settings-surface-security-review/VERIFICATION.md
+**Last session:** 2026-12-01T14:57:22.894Z
+**Stopped at:** Phase 135 context gathered
+**Resume file:** .planning/phases/135-wiki-site-at-wiki/135-CONTEXT.md
 
 - **Last action:** ROADMAP.md + STATE.md written; REQUIREMENTS.md traceability filled.
 - **Next:** `/gsd-plan-phase 130` — the resolver-first phase with the byte-pin pre-condition.

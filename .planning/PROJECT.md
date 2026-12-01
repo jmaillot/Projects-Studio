@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-01 at v3.16 milestone close (OIDC multi-mode token auth shipped)*
+*Last updated: 2026-12-01 at v3.17 milestone start (Documentation Wiki)*
 
 ## Current State
 
@@ -8,9 +8,7 @@
 
 ## Next Milestone Goals
 
-<!-- Next Milestone Goals placeholder — filled by /gsd-new-milestone -->
-
-**Seed candidate:** SEED-261130-oid (planned-next, owner-confirmed) — OIDC token endpoint auth modes (PKCE secret-less default / client secret / client certificate, PKCE always sent as a constant layer).
+**v3.17 Documentation Wiki (owner-confirmed 2026-12-01):** a bilingual (EN+FR) in-app wiki at `/wiki/*` serving a User Guide and a Developer/Admin Guide, built from README + docs/, with annotated Playwright screenshots, client-side search, and a Help-popover link. SSO milestone v3.16 shipped first — mode disclosure stays in DEPLOY.md + boot log, NOT UI (owner ruling); the wiki must not invent SSO UI hints. Vision fallback: DeepSeek V4.1 Flash Images (`inferhub/cb/deepseek-v4.1-flash-sg`) for screenshot verification subtasks.
 
 **v3.8 shipped 2026-11-29** (2 phases, 109–110, all verified; audit passed — 6/6 requirements, E2E verified). All Governance tabs unified on the v3.7 table design language (SA candidates fully converted, Backup/Restore tabs at parity); the webhook-events due.reminder flake is dead (baseline now exactly 2 documented failures: french-typography content, webhook-routes GET list `[v3.10: both since fixed — D-06 time-bomb + typography, baseline 0 documented failures (phases 114); webhook-routes was the D-06 time-bomb, not contention — R-21]`); planning-bookkeeping debt closed (6 bracketed annotations, 3 seeds marked). Post-phase owner change integrated: the settings audit-trail card removed (client surface only; D-12 pins annotated — verbs 86, data-a 635, data-v 94).
 
@@ -20,6 +18,17 @@ self-hosted, zero-dependency, multi-tenant project-management workspace: hand-ro
 local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **now with optional team
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
+
+## Current Milestone: v3.17 Documentation Wiki
+
+**Goal:** A bilingual in-app documentation wiki at `/wiki/*` — User Guide + Developer/Admin Guide built from README + docs/, with annotated screenshots, client-side search, and a Help-popover link.
+
+**Target features:**
+- Docs triage: classify wiki content vs internal docs, identify gaps (no end-user docs exist today)
+- Wiki content: User Guide (new writing from the app) + Developer/Admin Guide (DEPLOY, MCP, POSTGRES, DEVELOPMENT, incl. v3.16 three-mode OIDC operator surface)
+- Wiki site: `/wiki/*` served by gr8r, markdown-on-disk, gr8r design tokens, dark mode, sidebar nav, prev/next, breadcrumbs, client-side search, EN/FR switcher
+- Screenshot pipeline: re-runnable Playwright script, seeded demo instance, DOM-bounding-box annotations, visual verification
+- Integration: Wiki link in Help & Resources popover (src/shell/layout.js), README link, tests, CHANGELOG
 
 ## Milestone v3.16 OIDC Multi-Mode Token Auth — SHIPPED (2026-12-01)
 

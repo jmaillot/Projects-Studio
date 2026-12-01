@@ -10,7 +10,7 @@ import { test } from 'node:test';
 
 import { renderMarkdown } from '../src/core/wiki-md.js';
 
-const render = (body) => renderMarkdown(body, { lang: 'en' });
+const render = body => renderMarkdown(body, { lang: 'en' });
 
 test('image line plus ordered list renders one figure with a figcaption legend', () => {
   const body = ['![Board view](assets/board.png)', '', '1. Open the board', '2. Filter the tasks', '3. Save the view'].join('\n');

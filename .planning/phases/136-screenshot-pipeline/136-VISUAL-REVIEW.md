@@ -291,3 +291,29 @@ The four corrections, by kind:
 
 No page failed: every one of the twelve shots can show what its page describes.
 
+## Verification run
+
+Executed on the final tree, after the two re-shots and the four corrections:
+
+```
+$ node --test test/wiki-figures.test.mjs test/wiki-screenshots.test.mjs test/wiki-screenshot-overlay.test.mjs test/wiki-phase-gate.test.mjs
+ℹ tests 48
+ℹ pass 48
+ℹ fail 0
+ℹ skipped 0
+
+$ npm test
+ℹ tests 3098
+ℹ pass 3066
+ℹ fail 0
+ℹ skipped 32
+```
+
+The corpus↔manifest↔assets triangle, the manifest contract, the overlay geometry matrix and
+the phase gate all agree with the corrected manifest — including the widened `templates`
+selector, which `test/wiki-screenshots.test.mjs` accepts under the emitted-attribute whitelist
+(`.srow` class plus `[data-a="tplEdit"]`), and the `deploy-webhooks` fill step, which the same
+suite checks for carrying a non-empty value. The full suite sits at the plan's baseline
+(3098 / 3066 / 0 / 32): this plan added no tests and changed none.
+
+

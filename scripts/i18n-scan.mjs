@@ -39,8 +39,15 @@ const REPO_ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)),
    (D-15) — third-party library source, never interface copy.
    src/lib/timezones.js is GENERATED static data (scripts/gen-timezones.mjs,
    Phase 44 D-03): 418 machine city labels derived from IANA ids — same
-   family as seed.js, never interface copy. */
-export const EXCLUDED_FILES = new Set(['src/data/seed.js', 'src/lib/vendor/qrcode.js', 'src/lib/timezones.js']);
+   family as seed.js, never interface copy.
+   src/core/wiki-site.js (Phase 135): the wiki is server-rendered chrome
+   DECOUPLED from the SPA locale registry on purpose — its ~10 labels live
+   in an in-file {en, fr} dict (the wiki's catalogue, tested by
+   test/wiki-site.test.mjs) because importing src/locales would couple the
+   docs site to the SPA build (the no-French-byte gate). The scan's
+   catalogue question ("nobody put it in a catalogue?") is answered
+   in-file; the SPA catalogue mechanism does not apply. */
+export const EXCLUDED_FILES = new Set(['src/data/seed.js', 'src/lib/vendor/qrcode.js', 'src/lib/timezones.js', 'src/core/wiki-site.js']);
 
 /* ---------- the documented display helpers ----------
    A helper added to the interface must be added to this list: the argument

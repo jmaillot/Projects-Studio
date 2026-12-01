@@ -5,16 +5,16 @@ milestone_name: Documentation Wiki
 current_phase: 136
 current_phase_name: Screenshot Pipeline
 status: executing
-stopped_at: Completed 136-05-PLAN.md
-last_updated: "2026-12-01T23:09:44.318Z"
+stopped_at: Completed 136-06-PLAN.md
+last_updated: "2026-12-01T23:40:45.933Z"
 last_activity: 2026-12-01
-last_activity_desc: 136-05 executed — twelve figures with EN/FR legends in the corpus, corpus↔manifest↔assets contract pinned
-state_head: d39b62ebec4775703070ba6368d6ef822919aa66
+last_activity_desc: 136-06 executed — all twelve captures inspected badge by badge, four corrections landed with their re-shots, WIKI-12 discharged with a committed record
+state_head: 7ce52507c44e807dcf88bccd418606b3ece3107d
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 24
-  completed_plans: 23
+  completed_plans: 24
   percent: 50
 ---
 
@@ -31,9 +31,9 @@ See: `.planning/PROJECT.md`
 
 ## Current Position
 
-Phase: 136 (Screenshot Pipeline) — 136-05 complete, next is 136-06 (vision pass over the twelve PNGs + review record)
+Phase: 136 (Screenshot Pipeline) — 136-06 complete; all six plans executed. Next: `/gsd-verify-work 136`, then Phase 137 (integration: README + Help-popover links, milestone-end audit)
 Previous: 135 (Wiki Site at /wiki/) — COMPLETE 2026-12-01, UAT 4/4 passed
-Last activity: 2026-12-01 — 136-05 figures and translated legends executed (3 tasks, 3 commits, 24 pages + 1 test)
+Last activity: 2026-12-01 — 136-06 vision pass executed (3 tasks, 3 commits, 12 PNGs inspected, 4 corrections)
 
 ## Performance Metrics
 
@@ -50,6 +50,7 @@ Last activity: 2026-12-01 — 136-05 figures and translated legends executed (3 
 | Phase 136 P03 | 105m | 3 tasks | 1 files |
 | Phase 136 P04 | 40min | 3 tasks | 17 files |
 | Phase 136 P05 | 20min | 3 tasks | 25 files |
+| Phase 136 P06 | 17min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -71,7 +72,7 @@ Last activity: 2026-12-01 — 136-05 figures and translated legends executed (3 
 
 ### Todos
 
-- Phase 136 in progress: 136-01 (renderer image support), 136-02 (manifest + static contract suite), 136-03 (capture orchestrator), 136-04 (annotated captures) and 136-05 (figures + EN/FR legends) done; 136-06 remains. 137 follows.
+- Phase 136 COMPLETE: 136-01 (renderer image support), 136-02 (manifest + static contract suite), 136-03 (capture orchestrator), 136-04 (annotated captures), 136-05 (figures + EN/FR legends) and 136-06 (vision pass + review record) all executed. Next: `/gsd-verify-work 136`, then Phase 137.
 - Carried debt (documented, not this milestone): 126 WR-02/WR-03 regression-cell promotion; singleton-contention parks (WINDOWS :207-209).
 
 ### Blockers
@@ -80,13 +81,13 @@ Last activity: 2026-12-01 — 136-05 figures and translated legends executed (3 
 
 ## Session Continuity
 
-**Last session:** 2026-12-01T23:09:44.245Z
-**Stopped at:** Completed 136-05-PLAN.md
+**Last session:** 2026-12-01T23:40:45.857Z
+**Stopped at:** Completed 136-06-PLAN.md
 **Resume file:** None
 
-- **Last action:** executed 136-04 — the annotation overlay: `scripts/wiki-screenshot-overlay.mjs` (pure `overlayShapes` geometry + `page.evaluate` SVG mount + the Buffer-only `assertOverlayDrew` pixel-delta guard), a twelve-case geometry matrix with no browser, and the twelve annotated 2880×1800 PNGs committed to `docs/wiki/assets/` (3.9 MB) alongside the replacement manifest-completeness fence. Overlay suite 12/12; phase gate 21/21; full suite 3091 tests / 3059 pass / 0 fail / 32 skipped.
-- **Next:** `/gsd-execute-phase 136` continues with 136-05 — embed the twelve figures in `docs/wiki/{en,fr}` with translated numbered legends matching the manifest's `n` values. The `.gitkeep`-only fence at `test/wiki-phase-gate.test.mjs` is gone; the assets directory is now populated.
-- **Suite baseline:** 3091 tests, 3059 pass, 0 fail, 32 skipped (the +12 over 3079 is the new overlay geometry suite). One unrelated flake seen once in `test/backup-scheduler.test.mjs` under `--test-concurrency=2` (13/13 in isolation, green on the next full run).
+- **Last action:** executed 136-06 — the vision pass over all twelve captures. Every PNG was opened and read badge by badge against its legend sentence, recorded in `136-VISUAL-REVIEW.md` as expected vs observed. Four corrections: `templates` box 3 widened from the pencil to its row (`.srow:has([data-a="tplEdit"])`), `deploy-webhooks` box 2 given a `fill` step so the URL field is no longer empty (both re-shot), and two legends rewritten in EN+FR because they named things the app does not render (`search-command-palette` mode badge, `deploy-backups-restore` "Run now"). Eight pages clean. Wiki suites 48/48; full suite 3098 tests / 3066 pass / 0 fail / 32 skipped.
+- **Next:** `/gsd-verify-work 136` — all six plans of the phase are executed and the review record is committed. Phase 137 then takes the README and Help-popover links (fenced off in 135) plus the milestone-end audit.
+- **Suite baseline:** 3098 tests, 3066 pass, 0 fail, 32 skipped — unchanged by 136-06, which added no tests. One unrelated flake seen once in `test/backup-scheduler.test.mjs` under `--test-concurrency=2` (13/13 in isolation, green on the next full run).
 
 ## Decisions
 
@@ -104,3 +105,4 @@ Last activity: 2026-12-01 — 136-05 figures and translated legends executed (3 
 - [Phase 136]: Figure legends take the shipped PNG's manifest labels as ground truth, not the plan's draft prose — the three selectors re-scoped in 136-04 changed what the boxes actually show.
 - [Phase 136]: Every legend sentence was checked against app source: no Gantt tab (the timeline entry uses a chart-gantt icon only), the notification filter has exactly all/unread, and the backup history row has no size column.
 - [Phase 136]: deploy-key-custody-totp carries a two-item legend because its manifest declares two targets; the schema permits 2–4, so padding a third would invent a box the PNG does not draw.
+- [Phase 136]: 136-06: the vision pass splits corrections by kind — a box on the wrong control is a manifest change plus a re-shot (templates box 3 widened to .srow:has([data-a=tplEdit]); deploy-webhooks box 2 given a fill step so the URL field is not empty), while a sentence naming a control the app does not render is a corpus change in both languages (search-command-palette item 2: the mode badge exists only when mode !== 'cmd'; deploy-backups-restore item 2: the button reads Run backup, not the section heading Run now).

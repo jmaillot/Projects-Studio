@@ -31,6 +31,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { SHOTS, VIEWPORT } from './wiki-screenshots.manifest.mjs';
+import { mountOverlay, overlayShapes, removeOverlay, assertOverlayDrew } from './wiki-screenshot-overlay.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const HOST = '127.0.0.1';
@@ -352,10 +353,33 @@ async function capture(page, shot, slug) {
      globals; scripts do not). */
   await page.evaluate(() => globalThis.document.fonts.ready.then(() => true));
   /* The app scrolls `.content`, never the window, so this holds on every
-     route — and 136-04's fixed overlay depends on it (Pitfall 3). */
+     route — and the fixed overlay depends on it (Pitfall 3). */
   const scrollY = await page.evaluate(() => globalThis.scrollY);
   if (scrollY !== 0) throw new Error(`window.scrollY is ${scrollY}, expected 0`);
-  const png = await page.screenshot({ animations: 'disabled', caret: 'hide' });
+  if (!shot.targets?.length) throw new Error('the manifest entry declares no annotation targets — an unannotated shot is not a capture');
+  /* Measure EVERY target before mounting anything: `boundingBox()` scrolls the
+     element into view, which would invalidate an overlay built earlier. A
+     null box is a failure, never a skip (T-136-14). */
+  const boxes = [];
+  for (const target of shot.targets) {
+    const box = await page.locator(target.selector).first().boundingBox();
+    if (!box) throw new Error(`target ${target.selector} is not visible`);
+    boxes.push({ x: box.x, y: box.y, width: box.width, height: box.height, n: target.n });
+  }
+  const shapes = overlayShapes(boxes, VIEWPORT);
+  const clip = { x: boxes[0].x, y: boxes[0].y, width: boxes[0].width, height: boxes[0].height };
+  const before = await page.screenshot({ animations: 'disabled', caret: 'hide' });
+  const clipBefore = await page.screenshot({ animations: 'disabled', caret: 'hide', clip });
+  await mountOverlay(page, shapes);
+  let png;
+  let clipAfter;
+  try {
+    clipAfter = await page.screenshot({ animations: 'disabled', caret: 'hide', clip });
+    png = await page.screenshot({ animations: 'disabled', caret: 'hide' });
+  } finally {
+    await removeOverlay(page);
+  }
+  assertOverlayDrew({ before, after: png, clipBefore, clipAfter });
   const { width, height } = assertPng(png);
   fs.writeFileSync(path.join(OUT, `${shot.slug}.png`), png);
   console.log(`${shot.slug}.png  ${width}×${height}  ${(png.length / 1024).toFixed(0)} KB`);
@@ -523,8 +547,8 @@ async function main(shots) {
   await ctx.addCookies([{ name: 'projects_session', value: session, domain: HOST, path: '/' }]);
 
   /* One page, sequential shots: removing/adding pages per shot costs ~1.4 s
-     of re-hydration each (136-RESEARCH Pattern 2). A fresh page is not needed
-     until the annotation overlay exists (136-04). */
+     of re-hydration each (136-RESEARCH Pattern 2). The annotation overlay is
+     removed after every shot, so a reused page carries no state forward. */
   const page = await ctx.newPage();
   for (const shot of shots) {
     try {

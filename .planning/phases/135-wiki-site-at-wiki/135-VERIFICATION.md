@@ -6,7 +6,7 @@ score: 7/10 must-haves verified
 behavior_unverified: 3
 overrides_applied: 0
 covered_files: [server.js, src/core/wiki-md.js, src/core/wiki-site.js, src/wiki/boot.js, src/wiki/wiki.css, src/wiki/search.js, test/wiki-site.test.mjs, test/wiki-i18n.test.mjs, test/wiki-search.test.mjs, test/wiki-phase-gate.test.mjs, docs/wiki/en/templates.md, docs/wiki/en/development.md, docs/wiki/fr/templates.md, docs/wiki/fr/development.md, .planning/phases/135-wiki-site-at-wiki/135-01-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-02-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-03-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-04-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-05-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-06-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-01-SUMMARY.md, .planning/phases/135-wiki-site-at-wiki/135-02-SUMMARY.md, .planning/phases/135-wiki-site-at-wiki/135-03-SUMMARY.md, .planning/phases/135-wiki-site-at-wiki/135-04-SUMMARY.md, .planning/phases/135-wiki-site-at-wiki/135-05-SUMMARY.md, .planning/phases/135-wiki-site-at-wiki/135-06-SUMMARY.md]
-covered_digest: "v2:sha256:3d237d289cadd85916b5549f0d497eb28cc92ef430291b9ed42969903e396d68"
+covered_digest: "v2:sha256:57a66c0260ab416064238b3b6f9de4ffdacf156da97109f6320b8eecf7f28e9e"
 behavior_unverified_items:
   - truth: "A wiki page request renders and serves its complete HTML page behind auth (auth 302/401 sec-fetch-dest transition through the live server)"
     test: "Signed out, visit /wiki/en/index in a browser; then sign in and visit again"

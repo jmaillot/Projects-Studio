@@ -27,6 +27,9 @@ import {
   shell,
   textFromHtml,
   chromeLabels,
+  wikiEtag,
+  isPathContained,
+  changedWikiSlugs,
 } from '../src/core/wiki-site.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -361,5 +364,43 @@ test('full corpus: literal <placeholders> survive as escaped text everywhere', (
       }
     }
   }
+});
+
+/* --- 135-02: server-glue helpers (Task 3) --------------------------------
+   Pure unit tests for the helpers the /wiki branch in server.js delegates
+   to — no HTTP e2e, no server spin-up (locked test decision). */
+
+test('wikiEtag: stable for identical html, differs for changed html', () => {
+  const html = '<!doctype html><html><body>page</body></html>';
+  const etag1 = wikiEtag(html);
+  assert.equal(wikiEtag(html), etag1, 'identical payload must produce an identical etag');
+  assert.equal(wikiEtag(html + '\n'), wikiEtag(html + '\n'), 'repeat of the changed payload stays stable');
+  assert.notEqual(wikiEtag(html), wikiEtag(html + '\n'), 'changed payload must produce a different etag');
+  assert.match(etag1, /^W\/"[0-9a-f]+"$/, 'etag must be a weak validator');
+  assert.equal(wikiEtag(''), wikiEtag(null), 'empty and null normalize to the same etag');
+});
+
+const ASSETS_ROOT = path.join(path.sep, 'srv', 'gr8r-docs', 'wiki', 'assets');
+
+test('isPathContained: accepts paths under the assets root, rejects traversal', () => {
+  assert.ok(isPathContained(ASSETS_ROOT, path.join(ASSETS_ROOT, 'setup-wizard.png')), 'plain file inside the root is accepted');
+  assert.ok(isPathContained(ASSETS_ROOT, ASSETS_ROOT), 'the root itself is accepted (serveStatic parity)');
+  assert.ok(!isPathContained(ASSETS_ROOT, path.join(ASSETS_ROOT, '..', 'en', 'index.md')), 'simple ../ traversal is rejected');
+  assert.ok(!isPathContained(ASSETS_ROOT, path.resolve(ASSETS_ROOT, '..')), 'resolving to the parent directory is rejected');
+  /* The classic startsWith bug: a sibling directory sharing the root's
+     string prefix must NOT pass. */
+  const sibling = path.join(path.sep, 'srv', 'gr8r-docs', 'wiki', 'assets-backup');
+  assert.ok(!isPathContained(ASSETS_ROOT, path.join(sibling, 'x.png')), 'sibling with shared string prefix is rejected');
+  assert.ok(!isPathContained(ASSETS_ROOT, ''), 'empty path is rejected');
+  assert.ok(!isPathContained('', path.join(ASSETS_ROOT, 'x.png')), 'empty root is rejected');
+});
+
+test('changedWikiSlugs: changed mtime → rebuild, unchanged → cached (empty diff)', () => {
+  const before = { index: 1000, teams: 2000, 'two-word-slug': 3000 };
+  assert.deepEqual(changedWikiSlugs(before, { index: 1000, teams: 2000, 'two-word-slug': 3000 }), [], 'identical mtimes → nothing to rebuild (cache hit)');
+  assert.deepEqual(changedWikiSlugs(before, { index: 1000, teams: 2001, 'two-word-slug': 3000 }), ['teams'], 'changed mtime → that slug rebuilds');
+  assert.deepEqual(changedWikiSlugs(before, { index: 1000, teams: 2000, 'two-word-slug': 3000, 'new-page': 4000 }), ['new-page'], 'added slug → rebuilds');
+  assert.deepEqual(changedWikiSlugs(before, { index: 1000, teams: 2000 }), ['two-word-slug'], 'removed slug → listed for cleanup');
+  assert.deepEqual(changedWikiSlugs(before, { index: 1000, teams: 2000, 'two-word-slug': 3000, 'a-new': 1, 'b-new': 2 }), ['a-new', 'b-new'], 'multiple changes come back sorted');
 });
 

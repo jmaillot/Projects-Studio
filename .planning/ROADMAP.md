@@ -36,6 +36,7 @@
 ### Phase Details
 
 ### Phase 134: Docs Refresh, Triage & Wiki Content Structure
+
 **Goal**: The canonical docs (all of `docs/` + `README.md`) are refreshed against the current app, every doc has a recorded disposition, and the wiki has a complete, ordered page outline ready to be written and served.
 **Depends on**: Nothing (first phase)
 **Requirements**: WIKI-01, WIKI-02, WIKI-03, WIKI-04, WIKI-16
@@ -45,6 +46,7 @@
   3. The wiki outline shows a User Guide section covering the end-user surface (views, members, teams, notifications, settings, templates, command palette) — content written new from the running app, not copied (WIKI-02).
   4. The wiki outline shows a Developer/Admin Guide section reusing the refreshed DEPLOY, MCP, POSTGRES, DEVELOPMENT, including the v3.16 three-mode OIDC operator surface as content (checklists, env matrix, AADSTS table, rotation runbooks) — disclosed as documentation, never as UI (WIKI-03, WIKI-15).
   5. Wiki pages exist as Markdown files in the repo (e.g. `docs/wiki/`) with front-matter (title, order, section), editable by the owner without touching code (WIKI-04).
+
 **Plans**: 11 plans
 - [ ] 134-01-PLAN.md — Tracer: wiki scaffold + front-matter schema + structure test + DEVELOPMENT refresh → derived page pair (WIKI-04, WIKI-16)
 - [ ] 134-02-PLAN.md — README.md full rewrite against the current app (WIKI-16)
@@ -60,6 +62,7 @@
 - [ ] 134-12-PLAN.md — Developer Guide ops FR pass: 8 mirrors (WIKI-03, WIKI-04)
 
 ### Phase 135: Wiki Site at /wiki/
+
 **Goal**: A self-hosted, gr8r-styled bilingual wiki is browsable at `/wiki/*` with navigation, search, and language switching.
 **Depends on**: Phase 134 (content exists to serve)
 **Requirements**: WIKI-05, WIKI-06, WIKI-07, WIKI-08, WIKI-09
@@ -69,6 +72,7 @@
   3. A visitor can navigate the wiki via a left sidebar matching the User Guide / Developer Guide split, prev/next links, and breadcrumbs (WIKI-07).
   4. Full-text search finds pages by words in their content (client-side) (WIKI-08).
   5. Every page is available in EN and FR via a language switcher; FR follows `docs/i18n-fr-glossary.md` (WIKI-09).
+
 **Plans**: 6 plans
 - [ ] 135-01-PLAN.md — Tracer: pure wiki engine — markdown renderer + site logic + unit suite (WIKI-05)
 - [ ] 135-02-PLAN.md — server.js /wiki branch: auth, routing, chrome files, boot.js, wiki.css, assets (WIKI-05, WIKI-06)
@@ -76,9 +80,11 @@
 - [ ] 135-04-PLAN.md — Client-side search: ranked sidebar live search + per-language index wiring (WIKI-08)
 - [ ] 135-05-PLAN.md — Language switcher + FR chrome fidelity per glossary (WIKI-09)
 - [ ] 135-06-PLAN.md — Phase gate: rendered smoke both languages, scope fences, full suite (WIKI-05..09)
+
 **UI hint**: yes
 
 ### Phase 136: Screenshot Pipeline
+
 **Goal**: Re-runnable annotated screenshots of the real app illustrate the wiki, generated deterministically from DOM geometry.
 **Depends on**: Phase 135 (pages exist to embed screenshots; also benefits from 134's outline)
 **Requirements**: WIKI-10, WIKI-11, WIKI-12
@@ -86,10 +92,11 @@
   1. Running the script in `scripts/` spins up a throwaway gr8r instance seeded with realistic demo data (projects, boards, tasks — no private info) and produces wiki screenshots via Playwright (WIKI-10).
   2. Re-running the script reproduces screenshots; annotations (red boxes, arrows, numbered callouts) are drawn from `locator.boundingBox()` on the described element — never eyeballed coordinates (WIKI-11).
   3. Every generated screenshot has been visually verified and iterated until annotations land on the intended element; vision-heavy verification may use DeepSeek V4.1 Flash Images, with GLM 5.3 Flash as the default for non-vision work (WIKI-12).
-**Plans:** 6 plans
+
+**Plans:** 1/6 plans executed
 
 Plans:
-- [ ] 136-01-PLAN.md — renderer: block + inline image rule, figure/figcaption styling, image test matrix (WIKI-11)
+- [x] 136-01-PLAN.md — renderer: block + inline image rule, figure/figcaption styling, image test matrix (WIKI-11)
 - [ ] 136-02-PLAN.md — manifest of the 12 captures + static contract suite + `npm run wiki:screenshots` (WIKI-10, WIKI-11)
 - [ ] 136-03-PLAN.md — orchestrator: fail-closed preflight, throwaway seeded instance, login, fixtures, 12 raw PNGs (WIKI-10)
 - [ ] 136-04-PLAN.md — SVG overlay from `boundingBox()`, pixel-delta guard, publish 12 PNGs, retire the `.gitkeep` fence (WIKI-11, WIKI-12)
@@ -97,6 +104,7 @@ Plans:
 - [ ] 136-06-PLAN.md — vision pass over the 12 PNGs + committed expected-vs-observed review record (WIKI-12)
 
 ### Phase 137: Integration & Quality
+
 **Goal**: The wiki is discoverable from the app and README, protected by automated tests, and the milestone record is complete.
 **Depends on**: Phases 134–136
 **Requirements**: WIKI-13, WIKI-14, WIKI-15
@@ -104,6 +112,7 @@ Plans:
   1. A "Wiki" link in the Help & Resources popover (`src/shell/layout.js`) opens `/wiki/`; README links to the wiki too (WIKI-13).
   2. Wiki route + rendering are covered by automated tests; the full suite stays green at baseline 0 documented failures (WIKI-14).
   3. A milestone-end audit confirms the wiki contains no SSO mode UI hints (disclosure remains DEPLOY.md + boot log only), and CHANGELOG.md + project docs are updated (WIKI-15).
+
 **Plans**: TBD
 
 ### Traceability — v3.17
@@ -135,5 +144,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 134. Docs Triage & Wiki Content Structure | 12/12 | Complete | 2026-12-01 |
 | 135. Wiki Site at /wiki/ | 6/6 | Complete | 2026-12-01 |
-| 136. Screenshot Pipeline | 0/? | Not started | - |
+| 136. Screenshot Pipeline | 1/6 | Not started |  |
 | 137. Integration & Quality | 0/? | Not started | - |

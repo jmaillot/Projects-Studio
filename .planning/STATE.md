@@ -5,16 +5,16 @@ milestone_name: Documentation Wiki
 current_phase: 136
 current_phase_name: Screenshot Pipeline
 status: ready_to_plan
-stopped_at: Phase 136 context gathered
-last_updated: "2026-12-01T20:20:13.208Z"
+stopped_at: Completed 136-01-PLAN.md
+last_updated: "2026-12-01T21:48:35.802Z"
 last_activity: 2026-12-01
 last_activity_desc: Phase 136 context gathered — screenshot pipeline decisions locked
-state_head: 55758b05f5fa010b79d4b4f7c11d47b7d2df67c0
+state_head: 9d226f2b3e688cd3ed0dc6d108709a71d374c6f0
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 18
-  completed_plans: 18
+  total_plans: 24
+  completed_plans: 19
   percent: 50
 ---
 
@@ -41,6 +41,11 @@ Last activity: 2026-12-01 — Phase 136 context gathered
 | ----- | ----- | ----- | -------- | ------- | ---------- |
 | 134   | 12    | —     | —        | —       | 2026-12-01 |
 | 135   | 6     | —     | —        | —       | 2026-12-01 |
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 136 P01 | 7min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -71,9 +76,9 @@ Last activity: 2026-12-01 — Phase 136 context gathered
 
 ## Session Continuity
 
-**Last session:** 2026-12-01T20:20:13.143Z
-**Stopped at:** Phase 136 context gathered
-**Resume file:** .planning/phases/136-screenshot-pipeline/136-CONTEXT.md
+**Last session:** 2026-12-01T21:48:35.732Z
+**Stopped at:** Completed 136-01-PLAN.md
+**Resume file:** None
 
 - **Last action:** phase 136 context gathered — six implementation areas settled with the owner (inventory, annotation rendering, capture language, reproducibility, image presentation, verification loop); CONTEXT.md + DISCUSSION-LOG.md committed.
 - **Next:** `/gsd-plan-phase 136` — Screenshot Pipeline (WIKI-10/11/12). Note for the planner: `src/core/wiki-md.js` renders zero images today, so image support is part of this phase, and the `.gitkeep`-only fence at `test/wiki-phase-gate.test.mjs:410` must be retired.
@@ -83,3 +88,4 @@ Last activity: 2026-12-01 — Phase 136 context gathered
 
 - 2026-12-01 — Phase 136 screenshots are annotated at capture time, not post-processed: the overlay is injected into the live page from `locator.boundingBox()` before the shot, because Node ships no image library and the project forbids new runtime dependencies. The numbered legend stays in markdown so it is translatable and searchable.
 - 2026-12-01 — Phase 135 closed on executed evidence, not on assertion: the four `human_needed` items were run against a live loopback server rather than accepted from the verifier's read of the source. That pass found a real mobile defect the automated gates could not see.
+- [Phase 136]: Wiki images: the renderer rejects foreign schemes and .svg at render time (not via CSP) and only an ordered list becomes a legend — imageSrc() is the single whitelist gate for the block and inline rules.

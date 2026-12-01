@@ -22,7 +22,7 @@ générique Slack/n8n prise en charge).
 ![L’onglet Webhooks des paramètres du projet, avec trois annotations numérotées](assets/deploy-webhooks.png)
 
 1. **Webhooks** — l’onglet des paramètres du projet qui contient les hooks.
-2. **L’URL du webhook** — votre webhook Teams Workflows ; il est conservé comme un secret et n’est plus jamais affiché.
+2. **L’URL du point de terminaison** — votre webhook Teams Workflows ; `https` uniquement, et seul son hôte est ensuite listé.
 3. **Enregistrer** — choisissez les événements et le format de charge utile, puis enregistrez.
 
 ## Notes opérationnelles pour l’opérateur

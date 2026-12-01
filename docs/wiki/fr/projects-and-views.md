@@ -39,7 +39,7 @@ personne y a accès.
 
 1. **Onglets de vue** — Tableau, Liste, Table, Calendrier, Chronologie et Fichiers, tous lisant les mêmes tâches.
 2. **Paramètres du projet** — l’engrenage à côté du nom du projet ; **Webhooks** s’y trouve.
-3. **Une carte de tâche** — cliquez dessus pour ouvrir le tiroir de la tâche.
+3. **Une carte de tâche** — faites-la glisser entre les colonnes ; cliquez dessus pour ouvrir le tiroir de la tâche.
 
 Chaque page de projet porte des onglets pour les vues :
 

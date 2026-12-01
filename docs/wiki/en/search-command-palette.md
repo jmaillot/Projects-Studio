@@ -21,7 +21,7 @@ with `↑`/`↓`, run with `Enter`, dismiss with `Esc`.
 
 1. **The palette** — `Ctrl/Cmd + K` opens it from anywhere.
 2. **The query box** — the badge shows command mode or search mode; **Tab** switches.
-3. **The results** — arrow keys move, **Enter** runs, **Esc** dismisses.
+3. **The results** — grouped by type: suggestions, recent tasks, navigation.
 
 - **Tab** switches between command mode and **search mode** (the badge in
   the input shows which one you are in); `Backspace` on an empty query

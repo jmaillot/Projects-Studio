@@ -17,8 +17,8 @@ pour une tâche.
 ![La section Modèles des paramètres, avec trois annotations numérotées](assets/templates.png)
 
 1. **Modèles** — la section des paramètres qui contient tous les gabarits.
-2. **Nouveau modèle** — partez de zéro ; **Importer .md** reprend un fichier Markdown.
-3. **Un modèle existant** — modifiez-le, réordonnez-le ou supprimez-le.
+2. **Nouveau modèle** — ouvre l’éditeur sur un modèle vierge.
+3. **Un modèle existant** — le crayon le modifie ; l’étoile le met en favori, la corbeille le supprime.
 
 **Paramètres → Modèles** est le foyer des modèles. Il liste les modèles de
 **tâches** et de **projets** avec un aperçu de leurs tâches et sous-tâches,

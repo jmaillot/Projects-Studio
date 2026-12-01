@@ -30,7 +30,7 @@ tours all of them; the group heading of each section follows below.
 
 ![The Settings page on General, with three numbered callouts in the left nav](assets/settings.png)
 
-1. **Workspace** — the name, the URL, the icon and the two workspace-wide toggles.
+1. **Workspace** — the name, the URL and the icon.
 2. **Appearance** — accent colour, density and this device's theme.
 3. **Language** — the interface language and the spellcheck toggle.
 

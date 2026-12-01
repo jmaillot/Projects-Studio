@@ -21,7 +21,7 @@ Slack/n8n integration).
 ![The Webhooks tab of the project settings, with three numbered callouts](assets/deploy-webhooks.png)
 
 1. **Webhooks** — the project-settings tab that holds the hooks.
-2. **The hook URL** — your Teams Workflows webhook; it is stored as a secret and never shown again.
+2. **The endpoint URL** — your Teams Workflows webhook; `https` only, and only its host is listed afterwards.
 3. **Save** — pick the events and the payload format, then save.
 
 ## Operational notes for the operator

@@ -25,8 +25,8 @@ copy the link again, or remove the invite.
 
 ![The Members page, with three numbered callouts](assets/members-roles.png)
 
-1. **The member list** — one row per person with access to this workspace.
-2. **Tabs** — Members, Teams and Roles split the page into three registers.
+1. **A member row** — one row per person; your own row is marked **(you)**.
+2. **Tabs** — Members, Teams and Roles & permissions split the page into three registers.
 3. **The role filter** — narrow the list to a single role.
 
 ## Roles

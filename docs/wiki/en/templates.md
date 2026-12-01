@@ -16,8 +16,8 @@ new project, or a reusable checklist for a task.
 ![The Templates section in Settings, with three numbered callouts](assets/templates.png)
 
 1. **Templates** — the Settings section that holds every starter.
-2. **New template** — start from scratch; **Import .md** takes a Markdown file.
-3. **An existing template** — edit it, reorder it, or delete it.
+2. **New template** — opens the editor on a blank template.
+3. **An existing template** — the pencil edits it; the star favourites it, the bin deletes it.
 
 **Settings → Templates** is the template home. It lists **task** and
 **project** templates with a preview of their tasks and subtasks, a

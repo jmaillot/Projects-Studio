@@ -36,7 +36,7 @@ someone has access.
 
 1. **View tabs** — Board, List, Table, Calendar, Timeline and Files, all reading the same tasks.
 2. **Project settings** — the gear beside the project name; **Webhooks** lives inside it.
-3. **A task card** — click it to open the task drawer.
+3. **A task card** — drag it between columns; click it to open the task drawer.
 
 Each project page carries tabs for the views:
 

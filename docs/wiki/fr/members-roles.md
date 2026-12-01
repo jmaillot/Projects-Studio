@@ -27,7 +27,7 @@ Les invitations en attente sont listées avec leur expiration ; vous pouvez
 
 ![La page Membres, avec trois annotations numérotées](assets/members-roles.png)
 
-1. **La liste des membres** — une ligne par personne ayant accès à cet espace de travail.
+1. **Une ligne de membre** — une ligne par personne ; la vôtre porte la mention **(vous)**.
 2. **Onglets** — Membres, Équipes et Rôles et autorisations répartissent la page en trois registres.
 3. **Le filtre de rôle** — restreint la liste à un seul rôle.
 

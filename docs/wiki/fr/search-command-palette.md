@@ -22,7 +22,7 @@ thème, sauter vers une page…), déplacez-vous avec `↑`/`↓`, exécutez ave
 
 1. **La palette** — `Ctrl/Cmd + K` l’ouvre de n’importe où.
 2. **Le champ de requête** — le badge indique le mode commande ou le mode recherche ; **Tab** bascule.
-3. **Les résultats** — les flèches déplacent, **Entrée** exécute, **Échap** ferme.
+3. **Les résultats** — groupés par type : suggestions, tâches récentes, navigation.
 
 - **Tab** bascule entre le mode commande et le **mode recherche** (le badge
   dans le champ montre où vous en êtes) ; `Retour arrière` sur une requête

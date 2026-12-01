@@ -254,10 +254,10 @@ Phase 134 is a docs phase — verification is mechanical file/content checks, no
 | A2 | User Guide page count ~10–14, Developer Guide ~12–15 | Triage Inventory | Granularity preference — planner/owner may want fewer, longer pages |
 | A3 | Phase 136 screenshots land in `docs/wiki/assets/` | Directory Layout | If phase 135 prefers another asset path, rename is trivial (one dir) |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Canonical-vs-copy policy (A1)** — recommended: originals stay, wiki derives. Needs owner nod since it creates a (documented) dual source for DEPLOY content.
-2. **README disposition** — mixed classification (feature list → wiki; fork/structure/CI → internal). Recommend reflecting per-section in the triage record; planner confirms.
+1. **Canonical-vs-copy policy (A1)** — RESOLVED by owner ruling 9 (134-CONTEXT.md, 2026-12-01): originals stay canonical, wiki pages are derived copies; drift accepted and checked at phase 137.
+2. **README disposition** — RESOLVED by owner ruling 10 (134-CONTEXT.md, 2026-12-01): README per-section in the triage record (feature list → wiki; fork/structure/CI → internal); wiki Home page is fresh writing, not derived from README. Superseded further by ruling 11: README is fully rewritten first (WIKI-16).
 
 ## Sources
 

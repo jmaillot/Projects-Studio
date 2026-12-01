@@ -45,15 +45,18 @@
   3. The wiki outline shows a User Guide section covering the end-user surface (views, members, teams, notifications, settings, templates, command palette) — content written new from the running app, not copied (WIKI-02).
   4. The wiki outline shows a Developer/Admin Guide section reusing the refreshed DEPLOY, MCP, POSTGRES, DEVELOPMENT, including the v3.16 three-mode OIDC operator surface as content (checklists, env matrix, AADSTS table, rotation runbooks) — disclosed as documentation, never as UI (WIKI-03, WIKI-15).
   5. Wiki pages exist as Markdown files in the repo (e.g. `docs/wiki/`) with front-matter (title, order, section), editable by the owner without touching code (WIKI-04).
-**Plans**: 8 plans
+**Plans**: 11 plans
 - [ ] 134-01-PLAN.md — Tracer: wiki scaffold + front-matter schema + structure test + DEVELOPMENT refresh → derived page pair (WIKI-04, WIKI-16)
-- [ ] 134-02-PLAN.md — Full canonical docs refresh: README rewrite + all docs/ reviewed; DEPLOY pins green (WIKI-16)
-- [ ] 134-03-PLAN.md — Triage record + ordered bilingual wiki outline + coverage assertions (WIKI-01, WIKI-02, WIKI-03)
-- [ ] 134-04-PLAN.md — User Guide core: getting-started, home/nav, projects & views, tasks (EN+FR) (WIKI-02, WIKI-04)
-- [ ] 134-05-PLAN.md — User Guide remainder + fresh wiki Home (EN+FR) (WIKI-02, WIKI-04)
-- [ ] 134-06-PLAN.md — Developer Guide core: quickstart→backup destinations incl. three-mode OIDC (EN+FR) (WIKI-03, WIKI-04, WIKI-15)
-- [ ] 134-07-PLAN.md — Developer Guide ops: updates→contributing + merged postgres page (EN+FR) (WIKI-03, WIKI-04)
-- [ ] 134-08-PLAN.md — MCP wiki pages derived at the language seam (EN+FR) (WIKI-03, WIKI-04)
+- [ ] 134-02-PLAN.md — README.md full rewrite against the current app (WIKI-16)
+- [ ] 134-03-PLAN.md — DEPLOY.md refresh with pin discipline (WIKI-16)
+- [ ] 134-04-PLAN.md — MCP/POSTGRES/project-templates refresh + internal-docs review (WIKI-16)
+- [ ] 134-05-PLAN.md — Triage record + ordered bilingual wiki outline + sentinel-gated coverage assertions (WIKI-01, WIKI-02, WIKI-03)
+- [ ] 134-06-PLAN.md — User Guide EN pass: fresh Home + 13 slugs (WIKI-02, WIKI-04)
+- [ ] 134-07-PLAN.md — User Guide FR pass: 14 mirrors (WIKI-02, WIKI-04)
+- [ ] 134-08-PLAN.md — Developer Guide core: quickstart→backup destinations incl. three-mode OIDC (EN+FR) (WIKI-03, WIKI-04)
+- [ ] 134-09-PLAN.md — Developer Guide ops: updates→contributing + merged postgres page (EN+FR) (WIKI-03, WIKI-04)
+- [ ] 134-10-PLAN.md — MCP wiki pages derived at the language seam (EN+FR) (WIKI-03, WIKI-04)
+- [ ] 134-11-PLAN.md — Phase gate: coverage sentinel + full enforcement run (WIKI-04)
 
 ### Phase 135: Wiki Site at /wiki/
 **Goal**: A self-hosted, gr8r-styled bilingual wiki is browsable at `/wiki/*` with navigation, search, and language switching.

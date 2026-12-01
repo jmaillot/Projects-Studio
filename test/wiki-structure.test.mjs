@@ -1,0 +1,102 @@
+/* The wiki structure contract: every page under docs/wiki/{en,fr}/ carries the locked
+   front-matter schema, the two languages are 1:1 paired by slug, and ordering stays
+   unambiguous. This test REPORTS breaches; it never rewrites a page. It is tolerant of
+   a partial corpus — it validates whatever pages exist, so later plans can add pages
+   (and coverage assertions) without touching this file's core checks. */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const WIKI = path.join(ROOT, 'docs', 'wiki');
+const LANGS = ['en', 'fr'];
+const SECTIONS = ['user-guide', 'developer-guide'];
+const REQUIRED_KEYS = ['title', 'section', 'order', 'lang', 'slug'];
+
+/* Flat, `---`-delimited key-value block. No nested YAML, no arrays — the phase-135
+   server parses this with ~10 lines of dependency-free JS, so the format itself is
+   part of the contract: anything a naive parser could not read must fail here. */
+function parseFrontMatter(raw, file) {
+  assert.ok(raw.startsWith('---\n'), `${file}: page must start with a --- front-matter block`);
+  const end = raw.indexOf('\n---', 4);
+  assert.ok(end !== -1, `${file}: front-matter block is never closed`);
+  const block = raw.slice(4, end);
+  const fm = {};
+  for (const line of block.split('\n')) {
+    if (line.trim() === '') continue;
+    const m = /^([a-z]+):\s*(.*)$/.exec(line);
+    assert.ok(m, `${file}: front-matter line is not a flat "key: value" pair: ${JSON.stringify(line)}`);
+    assert.ok(!(m[1] in fm), `${file}: duplicate front-matter key ${m[1]}`);
+    fm[m[1]] = m[2].trim();
+  }
+  for (const key of REQUIRED_KEYS) {
+    assert.ok(fm[key] !== undefined && fm[key] !== '', `${file}: front-matter key missing or empty: ${key}`);
+  }
+  assert.ok(/^\d+$/.test(fm.order), `${file}: order must be an integer, got ${JSON.stringify(fm.order)}`);
+  return { ...fm, order: Number(fm.order), body: raw.slice(end + 4) };
+}
+
+function listPages(lang) {
+  const dir = path.join(WIKI, lang);
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const name of fs.readdirSync(dir)) {
+    if (name.endsWith('.md')) out.push(path.join(lang, name));
+  }
+  return out.sort();
+}
+
+test('wiki scaffold: en/, fr/ and assets/ directories exist', () => {
+  for (const dir of [...LANGS.map((l) => path.join(WIKI, l)), path.join(WIKI, 'assets')]) {
+    assert.ok(fs.existsSync(dir), `missing wiki directory: ${path.relative(ROOT, dir)}`);
+  }
+});
+
+test('every wiki page carries the full front-matter schema', () => {
+  for (const lang of LANGS) {
+    for (const rel of listPages(lang)) {
+      const raw = fs.readFileSync(path.join(WIKI, rel), 'utf8');
+      const fm = parseFrontMatter(raw, rel);
+      assert.ok(SECTIONS.includes(fm.section), `${rel}: section must be one of ${SECTIONS.join('|')}, got ${fm.section}`);
+      assert.equal(fm.lang, lang, `${rel}: lang (${fm.lang}) must match its directory (${lang})`);
+      assert.match(fm.slug, /^[a-z0-9-]+$/, `${rel}: slug must be kebab-case, got ${fm.slug}`);
+    }
+  }
+});
+
+test('EN and FR slug sets are 1:1 paired', () => {
+  const slugs = {};
+  for (const lang of LANGS) {
+    slugs[lang] = listPages(lang).map((rel) => parseFrontMatter(fs.readFileSync(path.join(WIKI, rel), 'utf8'), rel).slug).sort();
+  }
+  assert.deepEqual(slugs.fr, slugs.en, 'EN and FR must expose exactly the same slug set');
+  for (const lang of LANGS) {
+    const dup = slugs[lang].find((s, i) => i > 0 && s === slugs[lang][i - 1]);
+    assert.ok(!dup, `${lang}: duplicate slug ${dup}`);
+  }
+});
+
+test('order is unique within (section, lang)', () => {
+  for (const lang of LANGS) {
+    const seen = new Map();
+    for (const rel of listPages(lang)) {
+      const fm = parseFrontMatter(fs.readFileSync(path.join(WIKI, rel), 'utf8'), rel);
+      const key = `${fm.section}#${fm.order}`;
+      assert.ok(!seen.has(key), `${rel}: order ${fm.order} already used in ${fm.section} (${lang}) by ${seen.get(key)}`);
+      seen.set(key, rel);
+    }
+  }
+});
+
+/* D-01: the repo may move — nothing in the wiki corpus may hardcode the current
+   GitHub URL. Pages link to each other and to canonical docs/ files by path. */
+test('no page hardcodes a GitHub URL', () => {
+  for (const lang of LANGS) {
+    for (const rel of listPages(lang)) {
+      const raw = fs.readFileSync(path.join(WIKI, rel), 'utf8');
+      assert.ok(!/github\.com/i.test(raw), `${rel}: must not hardcode a GitHub URL (D-01)`);
+    }
+  }
+});

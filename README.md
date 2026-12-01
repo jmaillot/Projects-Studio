@@ -1,12 +1,13 @@
 # Projects Studio
 
-A calm, structured project management workspace: home dashboard, inbox, my tasks, projects with
-board / list / table / calendar / timeline / files views, members, teams, activity and settings.
-On screens 900px wide or narrower the tasks table collapses to a card stack (the desktop
-column show/hide control is hidden) and wraps long content instead of clipping it.
+A calm, structured project management workspace: home dashboard, inbox, my tasks, favorites,
+notifications, projects with board / list / table / calendar / timeline / files views,
+members, teams, saved views, templates, activity and settings. Multi-workspace, multi-user,
+self-hostable — and still a fully working browser-only demo.
 
-Built with plain JavaScript ES modules and CSS, bundled by [Vite](https://vite.dev). There is no
-UI framework and no runtime dependency.
+Built with plain JavaScript ES modules and CSS, bundled by [Vite](https://vite.dev). There is
+no UI framework and no runtime dependency beyond three well-scoped server libraries
+(`pg`, `web-push`, `@office-kit/xlsx`).
 
 ![Projects Studio home dashboard](docs/preview.png)
 
@@ -18,62 +19,119 @@ UI framework and no runtime dependency.
 
 **In the browser (demo mode)** — the original experience: open the app, explore a seeded demo
 workspace, everything stays in your browser (`localStorage`). No server, no accounts. That is
-what [gr8r-studio](https://gr8rstudio/gr8r-studio) ships, and it still works here.
+what [gr8r-studio](https://github.com/gr8rstudio/gr8r-studio) ships, and it still works here
+(`npm run dev`).
 
 **Self-hosted** — run one Node container and the same interface becomes a real multi-user tool:
 
-- **Accounts and roles.** Sign in with email and password (or Microsoft Entra SSO). Owners,
-  admins, members and guests each see and change only what their role allows. Admins manage
-  accounts, workspaces and password resets from a CLI or the settings pages.
-- **Several workspaces in one instance.** Each workspace has its own URL (`/w/<slug>`), its own
-  projects, members and settings. Switch from the sidebar or the command palette; the server
-  enforces membership on every call — a non-member gets `404`, never a leak.
-- **Private projects.** A project can be shared with everyone or restricted to an invited list.
-  Hidden projects are filtered out of every response — tasks, comments, files, activity,
+- **Accounts and roles.** Sign in with email and password (or Microsoft Entra SSO — OIDC with
+  `pkce`, `secret` or `cert` modes). Owners, admins, members and guests each see and change
+  only what their role allows. Admins manage accounts, workspaces and password resets from a
+  CLI or the settings pages.
+- **Several workspaces in one instance.** Each workspace has its own URL (`/w/<slug>`), its
+  own projects, members and settings. Switch from the sidebar or the command palette; the
+  server enforces membership on every call — a non-member gets `404`, never a leak.
+- **Private projects.** A project can be shared with everyone or restricted to an invited
+  list. Hidden projects are filtered out of every response — tasks, comments, files, activity,
   notifications and saved views included.
-- **Real file uploads.** Attach files to tasks; they are stored as real binaries on the server
-  (25 MB per file by default, configurable) with image and PDF previews in the browser.
-- **Invitations by email (optional).** Configure SMTP and invite teammates by link or email;
-  without SMTP the server still generates invite links to copy.
-- **AI agents via MCP.** A built-in Model Context Protocol server exposes 35 tools (tasks,
-  projects, comments, prompts…) over streamable HTTP, authenticated with per-agent API keys.
-  Ready-made integration guides for OpenCode, Claude Code and the DeepSeek harness live in
-  [`integrations/`](integrations/) — see [`docs/MCP.md`](docs/MCP.md) for the full manual.
-- **Bilingual interface.** English and French, chosen per account. A browser sweep and a
-  build-time scan guarantee no untranslated string ships.
+- **Projects with seven views.** Overview, board (drag & drop), list, table, calendar,
+  timeline and files — plus named saved views per project, shared with an access granularity
+  of your choice, and per-view column show/hide.
 - **Subtask trees.** Tasks take multi-level subtasks with completion cascades and leaf-based
   progress rollups — visible in the drawer, list/table subrows, board, timeline and exports.
-- **Task & project templates.** Manage reusable templates in Settings (with favourites), import
-  them from a Markdown file, or save any live task/project as one; hideable built-in starters.
-- **Automation webhooks — Microsoft Teams only for now.** Per-project outbound webhooks deliver
-  8 event types to Microsoft Teams (Workflows incoming webhooks; adaptive card, MessageCard or
-  raw-JSON payload formats) with exactly-once delivery, SSRF-guarded HMAC-signed requests and
-  retry/backoff. There is no generic third-party target yet — raw JSON is for advanced Teams
-  setups, not a supported Slack/n8n integration.
-- **Browser push & emails that get through.** Real browser push notifications, and notification,
-  reminder and digest emails delivered through a claim-then-deliver outbox with retry/backoff.
+- **Task & project templates.** Manage reusable templates in Settings (with favourites),
+  import them from a Markdown file, or save any live task/project as one; hideable built-in
+  starters.
+- **Real file uploads.** Attach files to tasks; they are stored as real binaries on the server
+  (25 MB per file by default, configurable) with image and PDF previews in the browser.
 - **Full-text search.** Fuzzy-friendly task search across both backends, merged into the
   Ctrl-K command palette.
-- **Saved views & column control.** Per-project column show/hide and named saved views shared
-  via an access granularity of your choice.
+- **Favorites, inbox & notifications.** A favorites page for pinned projects, an inbox of
+  what changed around you, per-type notification settings, real browser push and
+  notification / reminder / digest emails delivered through a claim-then-deliver outbox with
+  retry/backoff.
+- **Members & teams.** Invite teammates by email (optional SMTP — without it the server still
+  generates invite links to copy), organize them into teams with team-scoped project
+  grouping.
 - **Exports.** A project exports to Excel (six sheets with charts and Gantt), MS Project
   (ordered MSPDI XML, round-trip verified) and CSV; subtask trees are included.
-- **Admin oversight.** A power-admin dashboard over the raw stored document and a per-member
-  access self-view, plus a transparency view of exactly what any member can access.
+- **Automation webhooks — Microsoft Teams only for now.** Per-project outbound webhooks
+  deliver 8 event types to Microsoft Teams (Workflows incoming webhooks; adaptive card,
+  MessageCard or raw-JSON payload formats) with exactly-once delivery, SSRF-guarded
+  HMAC-signed requests and retry/backoff. There is no generic third-party target yet — raw
+  JSON is for advanced Teams setups, not a supported Slack/n8n integration.
+- **Bilingual interface.** English and French, chosen per account. A browser sweep and a
+  build-time scan guarantee no untranslated string ships.
+- **AI agents via MCP.** A built-in Model Context Protocol server exposes 35 tools (tasks,
+  projects, comments, prompts…) over streamable HTTP, authenticated with per-agent API keys.
+  Ready-made integration bundles for OpenCode, [CC] and the DeepSeek harness live in
+  [`integrations/`](integrations/) — see [`docs/MCP.md`](docs/MCP.md) for the full manual.
+- **Admin oversight.** A power-admin dashboard over the raw stored document, a per-member
+  access self-view, and a transparency view of exactly what any member can access — plus an
+  operator console for instance operators, `WORKSPACE_CREATION` / `SUPER_ACCESS` gates and
+  email-domain admission doors.
+- **Operations.** Backups (manual, scheduled tasks, off-site S3 / FTP / FTPS destinations),
+  restore, updates and rollback, PWA install, VAPID push-key custody and key-rotation
+  runbooks — all documented step by step.
 
-Run it in five minutes with the bundled compose file — see
+## Quickstart
+
+One VPS with Docker, two commands, a handful of env vars — the full runbook is
 [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
-## Deploy
+```sh
+git clone <your-repo-url> /opt/projects && cd /opt/projects
+cp .env.example .env && chmod 600 .env
+```
 
-`vercel.json` builds with Vite and serves `dist/` as a static, browser-local demo.
+Set at least these in `.env`:
 
-For a self-hosted instance — one Node container behind Traefik, accounts and server-side
-storage — see [`docs/DEPLOY.md`](docs/DEPLOY.md).
+```dotenv
+PRJSTUDIO_HOST=projects.example.com   # your DNS record → server IP
+ADMIN_EMAIL=you@example.com
+ADMIN_PASSWORD=<long unique password>
+WORKSPACE_NAME=Projects Studio
+WORKSPACE_SLUG=projects-studio
+ALLOW_SIGNUP=false                    # accounts are created by the admin CLI
+SEED_DATA=true                        # false = empty workspace, no demo data
+```
 
-By default the app runs on embedded SQLite. Setting `DB_URL` in `.env` switches it to Postgres
-(fail-closed boot, automatic schema and migrations). See
-[`docs/POSTGRES.md`](docs/POSTGRES.md) and [`docs/DEPLOY.md §14`](docs/DEPLOY.md).
+Start it (ports 80/443 open for Traefik + Let's Encrypt; the container publishes **no** host
+port — Traefik reaches it on the internal `:8080`):
+
+```sh
+docker compose up -d --build
+curl -fsS https://projects.example.com/api/health   # {"ok":true,...}
+```
+
+Then add teammates from the server CLI:
+
+```sh
+docker compose exec projects node server.js --add-user alice@example.com "Alice"
+```
+
+Requirements: Docker Engine 24+ with Compose v2, a DNS record for the hostname, and Traefik
+(entrypoints `web`/`websecure`, cert resolver `letsencrypt`, external network `traefik`) —
+a minimal Traefik setup is included as an appendix in DEPLOY.md.
+
+## Install
+
+- **Self-hosted (recommended):** follow [`docs/DEPLOY.md`](docs/DEPLOY.md) §0–§8 — DNS,
+  Docker, firewall, deploy key, `.env`, first start, first-run checks, accounts and
+  workspaces. The rest of the guide covers backups, updates, SSO, key rotation, Postgres,
+  MCP deployment, webhooks, PWA and backup destinations.
+- **Local development:** Node ≥ 24 (see `.nvmrc`), then `npm ci`, `npm run dev`, and open
+  the Vite URL. Tests: `npm test` (Node built-in runner). Details in
+  [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
+- **Demo mode:** `vercel.json` builds with Vite and serves `dist/` as a static,
+  browser-local demo — no backend, data stays in `localStorage`.
+
+## Data & backends
+
+By default the app runs on embedded SQLite (`node:sqlite`) on a Docker volume. Setting
+`DB_URL` in `.env` switches it to Postgres (fail-closed boot, automatic schema and
+migrations). See [`docs/POSTGRES.md`](docs/POSTGRES.md) and
+[`docs/DEPLOY.md §14`](docs/DEPLOY.md).
 
 ## What this fork adds
 
@@ -109,6 +167,7 @@ eslint.config.js        lint rules (ESLint flat config); formatting by Prettier 
 .github/workflows/      CI: lint, format check, build, server tests, browser UAT
 docs/                   deployment, development, MCP and i18n guides
 integrations/           ready-made MCP bundles (OpenCode, [CC], [DSH])
+scripts/                build-time and maintenance tooling (i18n scan, seed export, …)
 src/
   main.js               entry: imports styles and modules, then boots the app
   server.js             self-hosted server: JSON API, auth, storage (SQLite/Postgres)

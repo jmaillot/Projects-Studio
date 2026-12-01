@@ -35,6 +35,10 @@ Requirements for this milestone. Each maps to roadmap phases (traceability below
 - [ ] **WIKI-14**: Wiki route and rendering are covered by automated tests; the existing suite stays green (baseline 0 documented failures)
 - [ ] **WIKI-15**: Owner rulings respected: SSO mode disclosure stays in DEPLOY.md + boot log only — the wiki must not invent SSO UI hints (v3.16 owner ruling); CHANGELOG.md and project docs updated at milestone end
 
+### Canonical Docs Refresh (Phase 134)
+
+- [ ] **WIKI-16**: Canonical docs are refreshed against the current app before wiki content is derived — every file in `docs/` + `README.md` reviewed (v3.15 MCP v2 surface, v3.16 three-mode OIDC operator surface, current UI routes/settings); outdated statements, links, and feature lists corrected; README.md fully rewritten (feature list, quickstart, install); DEPLOY.md stays test-pinned (its doc tests stay green)
+
 ## Future Requirements
 
 - Additional locales beyond EN/FR

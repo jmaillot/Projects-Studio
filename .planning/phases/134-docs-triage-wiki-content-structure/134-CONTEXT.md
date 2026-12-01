@@ -40,3 +40,7 @@ Default model GLM 5.3 Flash (`inferhub/cb/glm-5.3-flash`). Vision-heavy subtasks
 
 9. **DEPLOY/MCP wiki treatment = derived copies.** `docs/DEPLOY.md` stays canonical and test-pinned (`test/oidc-docs.test.mjs`, `test/totp-rewrap.test.mjs`, `test/restore-created-by.test.mjs:117`, `src/pages/auth.js:78`, `.env.example` — never move or rephrase it). Wiki Developer Guide pages are derived, restructured copies; drift risk is accepted and checked at phase 137.
 10. **Wiki Home page is written fresh** — NOT derived from README.md (README stays repo-internal, unchanged).
+
+## Owner ruling added pre-planning (2026-12-01, supersedes scope fences below where they conflict)
+
+11. **Canonical docs get a full refresh FIRST, inside this phase (WIKI-16).** Every file in `docs/` + `README.md` is reviewed against the current app and brought up to date BEFORE the triage/outline/content work uses them. README.md is fully rewritten. DEPLOY.md content may be updated but its test pins must stay green (tests read specific anchors from it — see ruling 9). The original triage decision "fix outdated docs in context, no upfront pass" is superseded: the owner wants the refresh upfront.

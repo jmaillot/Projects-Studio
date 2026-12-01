@@ -28,22 +28,23 @@
 
 ### Phase Checklist
 
-- [ ] **Phase 134: Docs Triage & Wiki Content Structure** — classify every doc, define the wiki page inventory and outline
+- [ ] **Phase 134: Docs Refresh, Triage & Wiki Content Structure** — refresh all canonical docs + full README rewrite, classify every doc, define the wiki page inventory and outline
 - [ ] **Phase 135: Wiki Site at /wiki/** — serve + render markdown, gr8r-styled UI, nav, search, EN/FR switcher
 - [ ] **Phase 136: Screenshot Pipeline** — re-runnable Playwright script, seeded demo instance, DOM-box annotations, visual verification
 - [ ] **Phase 137: Integration & Quality** — Help-popover + README links, tests, owner rulings check, CHANGELOG
 
 ### Phase Details
 
-### Phase 134: Docs Triage & Wiki Content Structure
-**Goal**: Every doc has a recorded disposition and the wiki has a complete, ordered page outline ready to be written and served.
+### Phase 134: Docs Refresh, Triage & Wiki Content Structure
+**Goal**: The canonical docs (all of `docs/` + `README.md`) are refreshed against the current app, every doc has a recorded disposition, and the wiki has a complete, ordered page outline ready to be written and served.
 **Depends on**: Nothing (first phase)
-**Requirements**: WIKI-01, WIKI-02, WIKI-03, WIKI-04
+**Requirements**: WIKI-01, WIKI-02, WIKI-03, WIKI-04, WIKI-16
 **Success Criteria** (what must be TRUE):
   1. A triage record in `.planning/` classifies every file in `docs/` + `README.md` as wiki-content / internal / gap, with the classification reflected in the wiki outline (WIKI-01).
-  2. The wiki outline shows a User Guide section covering the end-user surface (views, members, teams, notifications, settings, templates, command palette) — content written new from the running app, not copied (WIKI-02).
-  3. The wiki outline shows a Developer/Admin Guide section reusing DEPLOY, MCP, POSTGRES, DEVELOPMENT, including the v3.16 three-mode OIDC operator surface as content (checklists, env matrix, AADSTS table, rotation runbooks) — disclosed as documentation, never as UI (WIKI-03, WIKI-15).
-  4. Wiki pages exist as Markdown files in the repo (e.g. `docs/wiki/`) with front-matter (title, order, section), editable by the owner without touching code (WIKI-04).
+  2. Every file in `docs/` + `README.md` is reviewed against the current app (v3.15 MCP v2 surface, v3.16 three-mode OIDC operator surface, current UI routes/settings) and outdated statements, links, and feature lists are corrected; README.md is fully rewritten (feature list, quickstart, install aligned with the current app); `docs/DEPLOY.md` stays test-pinned (test/oidc-docs.test.mjs, test/totp-rewrap.test.mjs, test/restore-created-by.test.mjs stay green after the refresh) (WIKI-16).
+  3. The wiki outline shows a User Guide section covering the end-user surface (views, members, teams, notifications, settings, templates, command palette) — content written new from the running app, not copied (WIKI-02).
+  4. The wiki outline shows a Developer/Admin Guide section reusing the refreshed DEPLOY, MCP, POSTGRES, DEVELOPMENT, including the v3.16 three-mode OIDC operator surface as content (checklists, env matrix, AADSTS table, rotation runbooks) — disclosed as documentation, never as UI (WIKI-03, WIKI-15).
+  5. Wiki pages exist as Markdown files in the repo (e.g. `docs/wiki/`) with front-matter (title, order, section), editable by the owner without touching code (WIKI-04).
 **Plans**: TBD
 
 ### Phase 135: Wiki Site at /wiki/
@@ -98,8 +99,9 @@
 | WIKI-13 | Phase 137 | Pending |
 | WIKI-14 | Phase 137 | Pending |
 | WIKI-15 | Phase 137 | Pending |
+| WIKI-16 | Phase 134 | Pending |
 
-**Coverage:** 15/15 requirements mapped (phases 134–137), no orphans.
+**Coverage:** 16/16 requirements mapped (phases 134–137), no orphans.
 
 ### Progress Table
 

@@ -1,0 +1,380 @@
+#!/usr/bin/env node
+/* =====================================================================
+   WIKI SCREENSHOTS — the phase-136 capture orchestrator (D-08).
+
+   One command owns its own throwaway instance: preflight, boot, health,
+   login, identity, navigate, settle, shoot, write, shut down. It never
+   touches a developer database, a running dev server or port 8080, and it
+   is never part of `npm test` (a browser download and a full app boot do
+   not belong in the unit-test path).
+
+   The inventory lives in ./wiki-screenshots.manifest.mjs (pure data). This
+   file owns every Playwright call.
+
+   Hard-won constraints (136-RESEARCH):
+   - `waitUntil: 'domcontentloaded'`, never `'load'` — index.html links
+     Google Fonts and the `load` event never fires offline (Pitfall 2).
+   - The font hosts are aborted at the context level BEFORE the first
+     navigation: deterministic, offline-safe, and it fixes the hang (D-14).
+   - Manifest routes use the project KEY (WEB); API fixture URLs use the
+     project id (p1). Swapping them fails silently (Pitfall 12).
+   - A single cold boot resolves the operator to `m_<uid8>`, not the seed's
+     `m1`, so the seeded notifications (all `to: 'm1'`) are invisible. The
+     instance is booted TWICE on the same DATA_DIR: boot 1 creates the
+     workspace, seed and membership row; boot 2's backfillMemberships()
+     matches the admin by email and rewrites the membership id to `m1`.
+   ===================================================================== */
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from '@playwright/test';
+import { SHOTS, VIEWPORT } from './wiki-screenshots.manifest.mjs';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const HOST = '127.0.0.1';
+const PORT = Number(process.env.WIKI_SHOTS_PORT || 4319);
+const BASE = `http://${HOST}:${PORT}`;
+const OUT = process.env.WIKI_SHOTS_OUT || path.join(ROOT, 'docs', 'wiki', 'assets');
+
+/* The operator IS the seeded owner (Pitfall 1 / A4): the corpus was written
+   around this persona, every project roster references `m1`, and the Members
+   page renders one clean row marked "(you)". A stranger would appear as a
+   ninth member and make the screenshots look like an unseeded instance. */
+const ADMIN_EMAIL = 'hello@projectsstudio.com';
+const ADMIN_NAME = 'Tanjim Islam';
+/* Per-run secrets, generated in-process: passed only through the child env,
+   never logged, never written outside the temp dir (T-136-08). */
+const ADMIN_PASSWORD = randomBytes(18).toString('base64url');
+const MASTER_KEY = randomBytes(32).toString('hex');
+
+const READY_TIMEOUT_MS = 60_000;
+const READY_INTERVAL_MS = 100;
+const SHOT_TIMEOUT_MS = 20_000;
+
+const runtime = { child: null, browser: null, dataDir: null, logs: [] };
+let cleanedUp = false;
+
+function die(message) {
+  console.error(`wiki-screenshots: ${message}`);
+  process.exit(1);
+}
+
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/* ---------------------------------------------------------------------------
+   1. Preflight — every check fails closed and names the exact fix.
+   ------------------------------------------------------------------------- */
+
+/* A missing or stale build is a setup error, not a capture failure. The shape
+   mirrors e2e/server.mjs:21-55, including the rule that mtime is never read
+   and the stamp is the only evidence. Never rebuild from here: `prebuild`
+   runs scripts/i18n-scan.mjs, which touches locale sources and dirties the
+   tree. */
+function assertFreshBuild() {
+  const indexPath = path.join(ROOT, 'dist', 'index.html');
+  const manifestPath = path.join(ROOT, 'dist', '.vite', 'manifest.json');
+  const stampPath = path.join(ROOT, 'dist', '.vite', 'build-stamp.json');
+  if (!fs.existsSync(indexPath) || !fs.existsSync(manifestPath)) die('dist/ stale — run `npm run build`.');
+  const recompute = createHash('sha256').update(fs.readFileSync(manifestPath)).digest('hex');
+  let stamp = null;
+  try {
+    stamp = JSON.parse(fs.readFileSync(stampPath, 'utf8'));
+  } catch {
+    /* a missing or corrupt stamp is stale evidence, not a crash */
+  }
+  if (!stamp || stamp.hash !== recompute) die('dist/ stale — run `npm run build`.');
+}
+
+/* Anything already listening on the port would receive the admin login POST
+   (T-136-07). Probe before spawning; never talk to a server this process did
+   not start. */
+async function assertPortFree() {
+  let answered = false;
+  try {
+    await fetch(`${BASE}/api/health`, { signal: AbortSignal.timeout(300) });
+    answered = true;
+  } catch {
+    /* connection refused / timed out — the port is ours */
+  }
+  if (answered) die(`port ${PORT} already in use — set WIKI_SHOTS_PORT`);
+}
+
+/* `SEED_DATA` makes the server read `seed.json` from the REPO ROOT, not
+   src/data/seed.js. That file is gitignored and generated by `npm run
+   seed:json`, so a fresh clone has none — and a cold instance without it
+   boots an EMPTY workspace, which would screenshot twelve empty screens
+   (T-136-09b). Never generate it from here: the command writes into the repo
+   root. */
+function assertSeedFile() {
+  if (!fs.existsSync(path.join(ROOT, 'seed.json'))) die('seed.json missing — run `npm run seed:json`');
+}
+
+/* ---------------------------------------------------------------------------
+   2. The throwaway instance.
+   ------------------------------------------------------------------------- */
+
+function spawnServer(dataDir) {
+  const logs = [];
+  const push = chunk => {
+    for (const line of String(chunk).split('\n')) {
+      if (!line.trim()) continue;
+      logs.push(line);
+      if (logs.length > 200) logs.shift();
+    }
+  };
+  const env = {
+    ...process.env,
+    PORT: String(PORT),
+    HOST,
+    DATA_DIR: dataDir,
+    /* DB_PATH wins over DATA_DIR in server.js; force it so an exported
+       DB_PATH in the operator's shell cannot pull in a real database
+       (T-136-09, e2e/server.mjs:62-63). */
+    DB_PATH: path.join(dataDir, 'projects.db'),
+    /* SEED_DATA is deliberately NOT set: the server treats anything but
+       'false' as on, and the seed only fires on a cold database — which the
+       fresh DATA_DIR guarantees. */
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    ADMIN_NAME,
+    MASTER_KEY,
+    TZ: 'UTC',
+  };
+  const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.on('data', push);
+  child.stderr.on('data', push);
+  child.on('error', err => {
+    logs.push(`spawn error: ${err.message}`);
+  });
+  return { child, logs };
+}
+
+async function waitForHealth(logs) {
+  const deadline = Date.now() + READY_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${BASE}/api/health`, { signal: AbortSignal.timeout(2000) });
+      if (res.ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await delay(READY_INTERVAL_MS);
+  }
+  console.error('wiki-screenshots: the instance did not answer /api/health within 60 s. Last log lines:');
+  for (const line of logs.slice(-20)) console.error(`  | ${line}`);
+  throw new Error('instance did not become ready');
+}
+
+async function stopServer(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = once(child, 'exit').catch(() => {});
+  child.kill('SIGTERM');
+  const killTimer = setTimeout(() => {
+    try {
+      child.kill('SIGKILL');
+    } catch {
+      /* already gone */
+    }
+  }, 5000);
+  killTimer.unref();
+  await exited;
+  clearTimeout(killTimer);
+}
+
+/* Boot 1 (bootstrap) creates the workspace, the demo seed and the admin's
+   membership row — at this point the membership id is `m_<uid8>`, so the
+   notifications addressed to `m1` are invisible. Boot 2 on the SAME dataDir
+   runs backfillMemberships() with the workspace doc present, matches the
+   admin by email and rewrites the membership id to `m1`. Both phases share
+   this helper, the readiness poll and the cleanup path. */
+async function bootPhase(dataDir) {
+  const boot = spawnServer(dataDir);
+  runtime.child = boot.child;
+  runtime.logs = boot.logs;
+  await waitForHealth(boot.logs);
+  return boot;
+}
+
+async function stopPhase() {
+  await stopServer(runtime.child);
+  runtime.child = null;
+}
+
+/* ---------------------------------------------------------------------------
+   3. Auth, identity and the seeded-state assertion.
+   ------------------------------------------------------------------------- */
+
+async function login() {
+  const res = await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
+  });
+  if (!res.ok) throw new Error(`login failed: ${res.status} ${await res.text()}`);
+  /* getSetCookie() returns the array form — never split a set-cookie header
+     on commas: `Expires=` contains one. Split the pair on the FIRST `=` only. */
+  const cookie = res.headers.getSetCookie().find(entry => entry.startsWith('projects_session='));
+  if (!cookie) throw new Error('login succeeded but no projects_session cookie was set');
+  const eq = cookie.indexOf('=');
+  const semi = cookie.indexOf(';');
+  return cookie.slice(eq + 1, semi === -1 ? cookie.length : semi);
+}
+
+async function apiGet(pathname, session) {
+  const res = await fetch(BASE + pathname, { headers: { cookie: `projects_session=${session}` } });
+  if (!res.ok) throw new Error(`GET ${pathname} → ${res.status} ${await res.text()}`);
+  return res.json();
+}
+
+async function identity(session) {
+  const me = await apiGet('/api/auth/me', session);
+  const ws = me?.user?.workspaces?.[0];
+  if (!ws?.slug) throw new Error('the operator has no workspace — the bootstrap did not complete');
+  return { slug: ws.slug, wsId: ws.id, memberId: ws.memberId };
+}
+
+/* Fail closed BEFORE the browser opens. On a cold boot without seed.json the
+   workspace is empty; on a single boot the visible-notification count is zero
+   — the exact failure the two-phase boot exists to prevent, so it is
+   asserted, not assumed. This is also what keeps the demo data fictional:
+   every seeded member is @projectsstudio.com. */
+async function assertSeededWorkspace(session, slug) {
+  const payload = await apiGet(`/api/workspaces/${encodeURIComponent(slug)}`, session);
+  const data = payload?.doc?.data ?? {};
+  const projects = Array.isArray(data.projects) ? data.projects.length : 0;
+  const members = Array.isArray(data.members) ? data.members.length : 0;
+  const notifs = Array.isArray(data.notifs) ? data.notifs : [];
+  const memberId = payload?.memberId ?? null;
+  const visible = notifs.filter(n => n.to === memberId || (Array.isArray(n.to) && n.to.includes(memberId))).length;
+  if (projects < 5 || members < 8) {
+    throw new Error(`workspace "${slug}" is not seeded (projects ${projects}, members ${members}) — run \`npm run seed:json\``);
+  }
+  if (visible === 0) {
+    throw new Error(`operator resolved to ${memberId} with 0 visible notifications — the bootstrap backfill did not run (expected m1)`);
+  }
+  return { projects, members, visible };
+}
+
+/* ---------------------------------------------------------------------------
+   4. Capture.
+   ------------------------------------------------------------------------- */
+
+/* IHDR width/height are bytes 16..24, big-endian (D-03/D-09: one full
+   viewport shot, never fullPage, never a locator crop). */
+function assertPng(buffer, slug) {
+  if (buffer.length < 24 || buffer.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error(`${slug}: screenshot is not a PNG`);
+  const width = buffer.readUInt32BE(16);
+  const height = buffer.readUInt32BE(20);
+  const expectedWidth = VIEWPORT.width * VIEWPORT.deviceScaleFactor;
+  const expectedHeight = VIEWPORT.height * VIEWPORT.deviceScaleFactor;
+  if (width !== expectedWidth || height !== expectedHeight) throw new Error(`${slug}: expected ${expectedWidth}×${expectedHeight}, got ${width}×${height}`);
+  return { width, height };
+}
+
+async function capture(page, shot, slug) {
+  const route = shot.route.replace('{slug}', slug);
+  /* Never `waitUntil: 'load'` — index.html links Google Fonts and the event
+     does not fire offline (Pitfall 2). */
+  await page.goto(BASE + route, { waitUntil: 'domcontentloaded', timeout: SHOT_TIMEOUT_MS });
+  await page.waitForSelector(shot.waitFor, { timeout: SHOT_TIMEOUT_MS });
+  /* `globalThis.document` rather than the bare identifier: scripts/** is linted
+     as Node, and this callback runs in the page (the e2e specs get browser
+     globals; scripts do not). */
+  await page.evaluate(() => globalThis.document.fonts.ready.then(() => true));
+  const png = await page.screenshot({ animations: 'disabled', caret: 'hide' });
+  const { width, height } = assertPng(png, shot.slug);
+  fs.writeFileSync(path.join(OUT, `${shot.slug}.png`), png);
+  console.log(`${shot.slug}.png  ${width}×${height}  ${(png.length / 1024).toFixed(0)} KB`);
+}
+
+/* ---------------------------------------------------------------------------
+   5. Cleanup — on success, on throw and on SIGINT.
+   ------------------------------------------------------------------------- */
+
+async function cleanup() {
+  if (cleanedUp) return;
+  cleanedUp = true;
+  if (runtime.browser) {
+    try {
+      await runtime.browser.close();
+    } catch {
+      /* nothing to close */
+    }
+    runtime.browser = null;
+  }
+  await stopPhase();
+  if (runtime.dataDir) {
+    fs.rmSync(runtime.dataDir, { recursive: true, force: true });
+    runtime.dataDir = null;
+  }
+}
+
+for (const [signal, code] of [
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+]) {
+  process.once(signal, () => {
+    cleanup().finally(() => process.exit(code));
+  });
+}
+
+/* ---------------------------------------------------------------------------
+   6. The run.
+   ------------------------------------------------------------------------- */
+
+async function main() {
+  assertFreshBuild();
+  await assertPortFree();
+  assertSeedFile();
+  fs.mkdirSync(OUT, { recursive: true });
+
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wiki-shots-'));
+  runtime.dataDir = dataDir;
+
+  /* Phase A — bootstrap: creates the workspace, the demo seed and the
+     membership row. */
+  await bootPhase(dataDir);
+  await stopPhase();
+  /* Phase B — capture: backfillMemberships() rewrites the membership id to
+     the seeded profile `m1`, so the seeded notifications become visible. */
+  await bootPhase(dataDir);
+
+  const session = await login();
+  const { slug } = await identity(session);
+  const seeded = await assertSeededWorkspace(session, slug);
+  console.log(`instance ready — workspace ${slug}, ${seeded.projects} projects, ${seeded.members} members, ${seeded.visible} notifications`);
+
+  const browser = await chromium.launch();
+  runtime.browser = browser;
+  const ctx = await browser.newContext({
+    viewport: { width: VIEWPORT.width, height: VIEWPORT.height },
+    deviceScaleFactor: VIEWPORT.deviceScaleFactor,
+    colorScheme: 'light',
+    locale: 'en-US',
+    timezoneId: 'UTC',
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+  });
+  /* Register the font abort BEFORE the first navigation (D-14). */
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+  await ctx.addCookies([{ name: 'projects_session', value: session, domain: HOST, path: '/' }]);
+
+  const page = await ctx.newPage();
+  await capture(page, SHOTS[0], slug);
+}
+
+try {
+  await main();
+} catch (err) {
+  console.error(`wiki-screenshots: ${err?.message ?? err}`);
+  if (runtime.logs.length) {
+    console.error('  instance log (last 20 lines):');
+    for (const line of runtime.logs.slice(-20)) console.error(`  | ${line}`);
+  }
+  process.exitCode = 1;
+} finally {
+  await cleanup();
+}

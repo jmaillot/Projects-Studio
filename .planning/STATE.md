@@ -1,19 +1,19 @@
 ---
-gsd_state_version: '1.0'
+gsd_state_version: "1.0"
 milestone: v3.17
 milestone_name: Documentation Wiki
 current_phase: 136
 current_phase_name: Screenshot Pipeline
 status: ready_to_plan
-stopped_at: Phase 135 complete (UAT passed, suite green)
-last_updated: '2026-12-01T20:20:00.000Z'
+stopped_at: Phase 136 context gathered
+last_updated: "2026-12-01T20:20:13.208Z"
 last_activity: 2026-12-01
-last_activity_desc: Phase 135 closed — UAT 4/4 passed, mobile defect fixed, suite green
-state_head: e7aace65e616e178e3627953787255708b9f72e0
+last_activity_desc: Phase 136 context gathered — screenshot pipeline decisions locked
+state_head: 55758b05f5fa010b79d4b4f7c11d47b7d2df67c0
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 24
+  total_plans: 18
   completed_plans: 18
   percent: 50
 ---
@@ -31,9 +31,9 @@ See: `.planning/PROJECT.md`
 
 ## Current Position
 
-Phase: 136 (Screenshot Pipeline) — NOT STARTED, ready to plan
+Phase: 136 (Screenshot Pipeline) — context gathered 2026-12-01, ready to plan
 Previous: 135 (Wiki Site at /wiki/) — COMPLETE 2026-12-01, UAT 4/4 passed
-Last activity: 2026-12-01 — Phase 135 closed out
+Last activity: 2026-12-01 — Phase 136 context gathered
 
 ## Performance Metrics
 
@@ -57,8 +57,7 @@ Last activity: 2026-12-01 — Phase 135 closed out
 
 ### Open questions (decide at phase discuss)
 
-- **Phase 136:** which app screens get screenshots (the wiki corpus currently has zero images and `docs/wiki/assets/` holds only `.gitkeep` — the fence asserted that through phase 135).
-- **Phase 136:** whether the annotation renderer should be an SVG overlay baked into the PNG or a separate sidecar — affects re-runnability.
+- **Phase 136:** decided 2026-12-01 — see `.planning/phases/136-screenshot-pipeline/136-CONTEXT.md` (D-01..D-12). Short form: UI-bearing pages only, one full-viewport 1440×900 DPR-2 light-theme shot each; annotations baked in from `boundingBox()` via an injected SVG overlay; numbered legend in the markdown caption; EN captures only with a language-keyed manifest; `scripts/wiki-screenshots.mjs` run by hand, never in `npm test`.
 - **Phase 137:** README + Help-popover links were fenced OFF in phase 135 (gate tests assert `README.md` has no `/wiki` link and `src/shell/layout.js` has zero wiki references); both fences come down in 137.
 
 ### Todos
@@ -72,14 +71,15 @@ Last activity: 2026-12-01 — Phase 135 closed out
 
 ## Session Continuity
 
-**Last session:** 2026-12-01
-**Stopped at:** Phase 135 closed
-**Resume file:** `.planning/phases/135-wiki-site-at-wiki/135-UAT.md`
+**Last session:** 2026-12-01T20:20:13.143Z
+**Stopped at:** Phase 136 context gathered
+**Resume file:** .planning/phases/136-screenshot-pipeline/136-CONTEXT.md
 
-- **Last action:** phase 135 UAT executed against a live server (4/4 passed); mobile cascade defect fixed (`e7aace65`); D-12 Dockerfile test realigned to the shipped `docs/wiki`; ROADMAP/STATE reconciled.
-- **Next:** `/gsd-plan-phase 136` — Screenshot Pipeline (WIKI-10/11/12).
+- **Last action:** phase 136 context gathered — six implementation areas settled with the owner (inventory, annotation rendering, capture language, reproducibility, image presentation, verification loop); CONTEXT.md + DISCUSSION-LOG.md committed.
+- **Next:** `/gsd-plan-phase 136` — Screenshot Pipeline (WIKI-10/11/12). Note for the planner: `src/core/wiki-md.js` renders zero images today, so image support is part of this phase, and the `.gitkeep`-only fence at `test/wiki-phase-gate.test.mjs:410` must be retired.
 - **Suite baseline:** 3061 tests, 3029 pass, 0 fail, 32 skipped.
 
 ## Decisions
 
+- 2026-12-01 — Phase 136 screenshots are annotated at capture time, not post-processed: the overlay is injected into the live page from `locator.boundingBox()` before the shot, because Node ships no image library and the project forbids new runtime dependencies. The numbered legend stays in markdown so it is translatable and searchable.
 - 2026-12-01 — Phase 135 closed on executed evidence, not on assertion: the four `human_needed` items were run against a live loopback server rather than accepted from the verifier's read of the source. That pass found a real mobile defect the automated gates could not see.

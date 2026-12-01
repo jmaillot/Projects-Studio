@@ -26,8 +26,8 @@ Requirements for this milestone. Each maps to roadmap phases (traceability below
 ### Screenshots
 
 - [x] **WIKI-10**: Re-runnable screenshot script (in `scripts/`) captures wiki screenshots via Playwright against a throwaway gr8r instance seeded with realistic demo data (projects, boards, tasks — no private info)
-- [ ] **WIKI-11**: Annotations are drawn programmatically from DOM bounding boxes (`locator.boundingBox()`) — red boxes, arrows, numbered callouts pointing at the exact UI element described; never eyeballed coordinates
-- [ ] **WIKI-12**: Every generated screenshot is visually verified and iterated until annotations land correctly; vision-heavy subtasks may be delegated to DeepSeek V4.1 Flash Images (`inferhub/cb/deepseek-v4.1-flash-sg`) — GLM 5.3 Flash stays the default for all non-vision work
+- [x] **WIKI-11**: Annotations are drawn programmatically from DOM bounding boxes (`locator.boundingBox()`) — red boxes, arrows, numbered callouts pointing at the exact UI element described; never eyeballed coordinates
+- [x] **WIKI-12**: Every generated screenshot is visually verified and iterated until annotations land correctly; vision-heavy subtasks may be delegated to DeepSeek V4.1 Flash Images (`inferhub/cb/deepseek-v4.1-flash-sg`) — GLM 5.3 Flash stays the default for all non-vision work
 
 ### Integration & Quality
 

@@ -5,16 +5,16 @@ milestone_name: Documentation Wiki
 current_phase: 136
 current_phase_name: Screenshot Pipeline
 status: executing
-stopped_at: Completed 136-03-PLAN.md
-last_updated: "2026-12-01T22:22:44.891Z"
+stopped_at: Completed 136-04-PLAN.md
+last_updated: "2026-12-01T22:43:06.812Z"
 last_activity: 2026-12-01
-last_activity_desc: 136-02 executed — screenshot manifest, static contract suite, npm entry point
-state_head: 52e51273b42a2a21532c26d7eaf923400cd02278
+last_activity_desc: 136-04 executed — annotated captures, twelve PNGs published, .gitkeep fence retired
+state_head: c8cf10d9e9be5beab80b6aa20c5d67fdf7e5be9b
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 24
-  completed_plans: 21
+  completed_plans: 22
   percent: 50
 ---
 
@@ -31,9 +31,9 @@ See: `.planning/PROJECT.md`
 
 ## Current Position
 
-Phase: 136 (Screenshot Pipeline) — 136-02 complete, next is 136-03 (capture orchestrator)
+Phase: 136 (Screenshot Pipeline) — 136-04 complete, next is 136-05 (figures + translated legends in the corpus)
 Previous: 135 (Wiki Site at /wiki/) — COMPLETE 2026-12-01, UAT 4/4 passed
-Last activity: 2026-12-01 — 136-02 screenshot manifest executed (3 tasks, 3 commits)
+Last activity: 2026-12-01 — 136-04 annotated captures executed (3 tasks, 3 commits, twelve PNGs committed)
 
 ## Performance Metrics
 
@@ -48,6 +48,7 @@ Last activity: 2026-12-01 — 136-02 screenshot manifest executed (3 tasks, 3 co
 | Phase 136 P01 | 7min | 3 tasks | 3 files |
 | Phase 136 P02 | 17min | 3 tasks | 3 files |
 | Phase 136 P03 | 105m | 3 tasks | 1 files |
+| Phase 136 P04 | 40min | 3 tasks | 17 files |
 
 ## Accumulated Context
 
@@ -69,7 +70,7 @@ Last activity: 2026-12-01 — 136-02 screenshot manifest executed (3 tasks, 3 co
 
 ### Todos
 
-- Phase 136 in progress: 136-01 (renderer image support) and 136-02 (manifest + static contract suite) done; 136-03..136-06 remain. 137 follows.
+- Phase 136 in progress: 136-01 (renderer image support), 136-02 (manifest + static contract suite), 136-03 (capture orchestrator) and 136-04 (annotated captures) done; 136-05..136-06 remain. 137 follows.
 - Carried debt (documented, not this milestone): 126 WR-02/WR-03 regression-cell promotion; singleton-contention parks (WINDOWS :207-209).
 
 ### Blockers
@@ -78,13 +79,13 @@ Last activity: 2026-12-01 — 136-02 screenshot manifest executed (3 tasks, 3 co
 
 ## Session Continuity
 
-**Last session:** 2026-12-01T22:22:44.818Z
-**Stopped at:** Completed 136-03-PLAN.md
+**Last session:** 2026-12-01T22:43:06.738Z
+**Stopped at:** Completed 136-04-PLAN.md
 **Resume file:** None
 
-- **Last action:** executed 136-02 — screenshot manifest: twelve captures as frozen, import-free data (VIEWPORT 1440×900 @2, WEB-keyed routes, declarative steps, numbered targets), an 8-test static contract suite, and `npm run wiki:screenshots` pinned outside `npm test`. Static suite 8/8; phase gate 21/21; full suite 3079 tests / 3047 pass / 0 fail / 32 skipped.
-- **Next:** `/gsd-execute-phase 136` continues with 136-03 (the capture orchestrator that imports `SHOTS`/`VIEWPORT`). The `.gitkeep`-only fence at `test/wiki-phase-gate.test.mjs:410` is still in place — 136-04 retires it.
-- **Suite baseline:** 3079 tests, 3047 pass, 0 fail, 32 skipped. One unrelated flake seen once in `test/backup-scheduler.test.mjs` under `--test-concurrency=2` (13/13 in isolation, green on the next full run).
+- **Last action:** executed 136-04 — the annotation overlay: `scripts/wiki-screenshot-overlay.mjs` (pure `overlayShapes` geometry + `page.evaluate` SVG mount + the Buffer-only `assertOverlayDrew` pixel-delta guard), a twelve-case geometry matrix with no browser, and the twelve annotated 2880×1800 PNGs committed to `docs/wiki/assets/` (3.9 MB) alongside the replacement manifest-completeness fence. Overlay suite 12/12; phase gate 21/21; full suite 3091 tests / 3059 pass / 0 fail / 32 skipped.
+- **Next:** `/gsd-execute-phase 136` continues with 136-05 — embed the twelve figures in `docs/wiki/{en,fr}` with translated numbered legends matching the manifest's `n` values. The `.gitkeep`-only fence at `test/wiki-phase-gate.test.mjs` is gone; the assets directory is now populated.
+- **Suite baseline:** 3091 tests, 3059 pass, 0 fail, 32 skipped (the +12 over 3079 is the new overlay geometry suite). One unrelated flake seen once in `test/backup-scheduler.test.mjs` under `--test-concurrency=2` (13/13 in isolation, green on the next full run).
 
 ## Decisions
 
@@ -96,3 +97,6 @@ Last activity: 2026-12-01 — 136-02 screenshot manifest executed (3 tasks, 3 co
 - [Phase 136]: Two-phase boot on one temp DATA_DIR: boot 2's backfillMemberships() rewrites the membership id to the seeded profile m1, which is what makes the 13 seeded notifications visible — asserted before the browser opens
 - [Phase 136]: Playwright launched with handleSIGINT/SIGTERM/SIGHUP off and cleanup memoised as a promise plus a process.on('exit') backstop: Playwright's own SIGINT handler exits the process the moment ours returns, which leaked the temp data directory
 - [Phase 136]: Fixture POSTs use project id p1, never the key WEB: the route regex accepts both but the lookup is by id and WEB answers 404 (Pitfall 6)
+- [Phase 136]: 136-04: the annotation overlay is a fixed viewport-sized SVG injected with page.evaluate (addScriptTag throws under the wiki CSP), and its geometry is pure and import-free so npm test proves the arithmetic without a browser
+- [Phase 136]: 136-04: overlayShapes throws on non-finite, zero-size and off-frame boxes instead of skipping them, and the pixel-delta guard requires BOTH the frame and the first target's crop to change — ink that landed elsewhere fails the run
+- [Phase 136]: 136-04: three manifest selectors were scoped to the panel they name (drawer, teams page) rather than nudged by coordinate — the sidebar renders [data-r=team] and [data-a=newTeam] too, and a hover-only .kcard button matched [data-a=toggleDone] first

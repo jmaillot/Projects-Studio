@@ -69,7 +69,13 @@
   3. A visitor can navigate the wiki via a left sidebar matching the User Guide / Developer Guide split, prev/next links, and breadcrumbs (WIKI-07).
   4. Full-text search finds pages by words in their content (client-side) (WIKI-08).
   5. Every page is available in EN and FR via a language switcher; FR follows `docs/i18n-fr-glossary.md` (WIKI-09).
-**Plans**: TBD
+**Plans**: 6 plans
+- [ ] 135-01-PLAN.md — Tracer: pure wiki engine — markdown renderer + site logic + unit suite (WIKI-05)
+- [ ] 135-02-PLAN.md — server.js /wiki branch: auth, routing, chrome files, boot.js, wiki.css, assets (WIKI-05, WIKI-06)
+- [ ] 135-03-PLAN.md — Corpus fix: rewrite 5 dead repo-relative links to wiki targets (WIKI-05, WIKI-09)
+- [ ] 135-04-PLAN.md — Client-side search: ranked sidebar live search + per-language index wiring (WIKI-08)
+- [ ] 135-05-PLAN.md — Language switcher + FR chrome fidelity per glossary (WIKI-09)
+- [ ] 135-06-PLAN.md — Phase gate: rendered smoke both languages, scope fences, full suite (WIKI-05..09)
 **UI hint**: yes
 
 ### Phase 136: Screenshot Pipeline

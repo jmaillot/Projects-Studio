@@ -54,9 +54,10 @@
 - [ ] 134-06-PLAN.md — User Guide EN pass: fresh Home + 13 slugs (WIKI-02, WIKI-04)
 - [ ] 134-07-PLAN.md — User Guide FR pass: 14 mirrors (WIKI-02, WIKI-04)
 - [ ] 134-08-PLAN.md — Developer Guide core: quickstart→backup destinations incl. three-mode OIDC (EN+FR) (WIKI-03, WIKI-04)
-- [ ] 134-09-PLAN.md — Developer Guide ops: updates→contributing + merged postgres page (EN+FR) (WIKI-03, WIKI-04)
+- [ ] 134-09-PLAN.md — Developer Guide ops (EN pass): updates→contributing + merged postgres page (WIKI-03, WIKI-04)
 - [ ] 134-10-PLAN.md — MCP wiki pages derived at the language seam (EN+FR) (WIKI-03, WIKI-04)
 - [ ] 134-11-PLAN.md — Phase gate: coverage sentinel + full enforcement run (WIKI-04)
+- [ ] 134-12-PLAN.md — Developer Guide ops FR pass: 8 mirrors (WIKI-03, WIKI-04)
 
 ### Phase 135: Wiki Site at /wiki/
 **Goal**: A self-hosted, gr8r-styled bilingual wiki is browsable at `/wiki/*` with navigation, search, and language switching.

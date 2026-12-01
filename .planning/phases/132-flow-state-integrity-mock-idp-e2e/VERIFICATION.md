@@ -1,7 +1,7 @@
 ---
 phase: 132-flow-state-integrity-mock-idp-e2e
 verified: "2026-11-30T00:00:00Z"
-status: human_needed
+status: passed
 score: 4/4 success criteria verified
 covered_files:
   - ".planning/phases/132-flow-state-integrity-mock-idp-e2e/132-01-PLAN.md"
@@ -113,6 +113,7 @@ No orphaned requirements — REQUIREMENTS.md maps only OIDC-08/OIDC-11 to Phase 
 **Test:** Deploy two instances behind a load balancer without sticky sessions; attempt a login that starts on instance A and calls back on instance B.
 **Expected:** Clean `sso=error` redirect at the callback — the documented single-process limitation, not a crash, no oracle leak.
 **Why human:** Requires a real multi-process deployment to observe; no in-process test can exercise it. Recorded in 132-VALIDATION.md's manual-only table.
+**Disposition (2026-12-01, owner ruling): SATISFIED-BY-DOCUMENTATION + automated boundary coverage.** The owner elected not to run live replicas on the NAS deployment. Rationale: (1) the limitation is operator-documented (DEPLOY.md note preserved at :379-386; boot log announces `oidc: flow state in-memory (single-process)` — observed live during this UAT's boots); (2) the exact boundary behavior a second instance would hit — a callback whose flow key is unknown to the receiving process — is exercised by green automated rows (delete-on-use / replay / unknown-flow-key branches in test/oidc-sso.test.mjs): clean errorRedirect, no crash, no oracle. The multi-instance observation adds no information beyond these two facts. Owner disposition: closed.
 
 ### Gaps Summary
 

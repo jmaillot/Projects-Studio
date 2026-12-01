@@ -50,8 +50,16 @@ export const SHOTS = Object.freeze([
     waitFor: '.drawer',
     targets: Object.freeze([
       Object.freeze({ selector: '.drawer', n: 1, label: 'The task drawer' }),
-      Object.freeze({ selector: '[data-a="toggleDone"]', n: 2, label: 'Mark the task complete' }),
-      Object.freeze({ selector: '[data-a="postComment"]', n: 3, label: 'Post a comment' }),
+      /* Scoped to `.drawer`: the board renders behind the drawer and every
+         `.kcard` carries a `[data-a="toggleDone"]` inside `.hacts`, which is
+         `display:none` until hover — an unscoped `.first()` matched that
+         hidden button and `boundingBox()` returned null (136-04). */
+      Object.freeze({ selector: '.drawer [data-a="toggleDone"]', n: 2, label: 'Mark the task complete' }),
+      /* The comment box sits ~56 px below the 900 px fold inside the drawer's
+         own scroll area, and an off-frame target is a hard failure (136-04).
+         The properties grid is what the page's "What a task carries" section
+         describes, and it is fully in frame. */
+      Object.freeze({ selector: '.drawer .kv', n: 3, label: 'Task properties — status, priority, assignee and dates' }),
     ]),
   }),
   Object.freeze({
@@ -114,9 +122,14 @@ export const SHOTS = Object.freeze([
     steps: Object.freeze([]),
     waitFor: '[data-r="team"]',
     targets: Object.freeze([
-      Object.freeze({ selector: '[data-r="team"]', n: 1, label: 'A team card' }),
-      Object.freeze({ selector: '[data-a="newTeam"]', n: 2, label: 'New team' }),
-      Object.freeze({ selector: '.pcard .foot', n: 3, label: 'Member and project counts' }),
+      /* Scoped to `.pcard`: the sidebar renders every team with
+         `data-r="team"` too (src/shell/layout.js:146 via sItem), so an
+         unscoped selector boxed a nav row at the bottom of the viewport
+         instead of the card the legend names (136-04). */
+      Object.freeze({ selector: '.pcard[data-r="team"]', n: 1, label: 'A team card' }),
+      /* The page header's button, not the sidebar's `+` (same data-a). */
+      Object.freeze({ selector: '.page .acts [data-a="newTeam"]', n: 2, label: 'New team' }),
+      Object.freeze({ selector: '.pcard[data-r="team"] .foot', n: 3, label: 'Member and project counts' }),
     ]),
   }),
   Object.freeze({

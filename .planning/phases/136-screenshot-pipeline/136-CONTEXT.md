@@ -46,9 +46,13 @@ The phase therefore also owns the wiki markdown renderer's **image support** —
 ### Verification
 - **D-12:** WIKI-12 is discharged by an **agent vision pass plus a committed review record**: after a run, every PNG is opened and each numbered box checked against the control its legend names; the manifest is corrected and the script re-run until clean; a per-image record of expected vs observed is committed. "Visually verified" therefore has evidence behind it, not an assertion.
 
+### Resolved at plan time (2026-12-01, after research)
+- **D-13:** Output stays **PNG**. Measured: 12 shots at 2880×1800, 218–424 KB each, **≈3.6 MB total**. WebP would roughly halve it, but PNG is lossless and D-11 already names it. — **Reversibility:** reversible — re-running the script in another format is a script change plus a re-link.
+- **D-14:** Google Fonts are **blocked during capture**. Screenshots render in the `ui-sans-serif` fallback so the run is deterministic and offline; the typeface differs from production, the layout does not. — **Reversibility:** reversible.
+- **D-15:** The operator set is **all three** UI-bearing pages — `deploy-webhooks`, `deploy-backups-restore`, and **both** `mcp-connect-agent` (API keys) and `deploy-key-custody-totp` (TFA) — **12 captures total**. — **Reversibility:** reversible — dropping a manifest entry drops a shot.
+- **D-16:** **One asset file per slug**, shared by the EN and FR page (`docs/wiki/assets/<slug>.png`). The `/wiki/assets/*` route is flat-only — the server rejects any subdirectory — so per-language files would need a `slug.fr.png` suffix later. — **Reversibility:** reversible — a rename plus two link updates per page.
+
 ### the agent's Discretion
-- The exact three operator pages, once the real screens are inspected.
-- Asset file naming and directory layout under `docs/wiki/assets/` (flat vs per-language subdirs).
 - The manifest file's format and schema shape.
 - Overlay visual details — stroke width, badge geometry, arrowheads, contrast handling on light backgrounds.
 - How `src/core/wiki-md.js` emits the figure (new block rule vs an extension of the existing link handling).

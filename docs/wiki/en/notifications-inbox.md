@@ -8,7 +8,7 @@ slug: notifications-inbox
 
 # Notifications & Inbox
 
-gr8r tells you when work needs you — in the app, by email, and as web push
+Projects Studio tells you when work needs you — in the app, by email, and as web push
 on your devices. This page covers all three and the settings that tune them.
 
 ## Inbox

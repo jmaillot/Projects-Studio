@@ -1,21 +1,21 @@
 ---
-title: gr8r Wiki
+title: Projects Studio Wiki
 section: user-guide
 order: 0
 lang: en
 slug: index
 ---
 
-# gr8r Wiki
+# Projects Studio Wiki
 
-Welcome to the documentation for **Projects Studio (gr8r)** — a calm,
+Welcome to the documentation for **Projects Studio** — a calm,
 structured project management workspace: projects hold tasks, tasks live on
 boards, lists, tables, calendars and timelines, and teams coordinate through
 assignments, teams and notifications.
 
 The wiki has two guides.
 
-## User Guide — for everyone using gr8r
+## User Guide — for everyone using Projects Studio
 
 Start here if you use the app:
 
@@ -33,7 +33,7 @@ Start here if you use the app:
 10. [Templates](templates.md) — starters, your templates, Markdown import.
 11. [Settings Walkthrough](settings.md) — all nineteen settings sections.
 12. [Keyboard Shortcuts](keyboard-shortcuts.md) — move without the mouse.
-13. [Install as an App (PWA)](pwa-install.md) — gr8r in its own window.
+13. [Install as an App (PWA)](pwa-install.md) — Projects Studio in its own window.
 
 ## Developer/Admin Guide — for self-hosters and operators
 
@@ -45,6 +45,6 @@ codebase.
 
 ## About this wiki
 
-These pages are served by gr8r itself and are written in Markdown — the same
+These pages are served by Projects Studio itself and are written in Markdown — the same
 corpus serves both languages, with a language switcher to move between the
 English and French guides. Use the sidebar navigation to move around.

@@ -8,7 +8,7 @@ slug: tasks
 
 # Tasks
 
-Tasks are the unit of work in gr8r. This page covers everything a task can
+Tasks are the unit of work in Projects Studio. This page covers everything a task can
 carry and how to work with one.
 
 ## Creating and editing tasks

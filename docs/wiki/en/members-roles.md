@@ -15,7 +15,7 @@ their role. Both live under **Settings → Members**.
 
 Two ways to invite, both from the Members page:
 
-- **Email invitations** — enter addresses; gr8r emails each person an invite.
+- **Email invitations** — enter addresses; Projects Studio emails each person an invite.
 - **Invite links** — create a shareable link (including **anyone with the
   link** invites); anyone opening it sees a Join screen for your workspace
   and creates their account there.

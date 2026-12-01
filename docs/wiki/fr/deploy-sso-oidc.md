@@ -41,7 +41,7 @@ mutuellement exclusifs, résolu une seule fois au boot depuis l’environnement 
   entièrement testées contre l’IdP mock, indépendamment.
 - **`secret`** — pour les déploiements confidential-client qui préfèrent un secret client.
 - **`cert`** — pour les déploiements dont la politique de sécurité impose des identifiants
-  par certificat (`private_key_jwt` : gr8r signe l’assertion client avec la clé privée).
+  par certificat (`private_key_jwt` : Projects Studio signe l’assertion client avec la clé privée).
 
 La variable d’environnement d’identifiant ne fait que **sélectionner** le mode — elle
 n’est jamais requise pour activer le SSO.
@@ -97,7 +97,7 @@ le secret ID) dans `OIDC_CLIENT_SECRET`.
 **Mode cert :** Certificates & secrets → Certificates → Upload certificate :
 téléversez la **partie publique** du certificat (.cer). La clé privée ne quitte jamais le
 serveur — elle voyage dans `OIDC_CLIENT_KEY` (ou `OIDC_CLIENT_KEY_FILE`, qui doit être
-owner-only 0600). gr8r envoie le thumbprint de l’assertion comme `x5t#S256` (le SHA-256
+owner-only 0600). Projects Studio envoie le thumbprint de l’assertion comme `x5t#S256` (le SHA-256
 du DER du certificat) et exige une clé RSA d’au moins 2048 bits dont le digest SPKI
 correspond au certificat — la validation au boot ci-dessus refuse tout le reste. Posez
 `OIDC_CLIENT_CERT` et `OIDC_CLIENT_KEY` dans `.env`.
@@ -122,13 +122,13 @@ tout changement exige un redémarrage du conteneur :
 
 ## Pourquoi PKCE toujours
 
-gr8r envoie le `code_verifier` PKCE à chaque échange de token dans les trois modes — ce
+Projects Studio envoie le `code_verifier` PKCE à chaque échange de token dans les trois modes — ce
 n’est pas un quatrième mode mais une couche constante : le mode `pkce` ne porte que le
 verifier, tandis que les modes `secret` et `cert` ajoutent leur identifiant par-dessus.
 Un verifier neuf est généré à chaque tentative de connexion (challenge S256), ce qui
 protège le code d’autorisation même s’il est intercepté — l’alignement est RFC 9700 et le
 brouillon OAuth 2.1, qui exigent PKCE pour les clients authorization-code. Microsoft
-recommande PKCE même quand un secret client est utilisé ; gr8r ne l’éteint tout
+recommande PKCE même quand un secret client est utilisé ; Projects Studio ne l’éteint tout
 simplement jamais.
 
 ## État de flux mono-processus (limitation multi-instance)
@@ -176,7 +176,7 @@ l’application.
 
 ## Diagnostiquer un échange en échec
 
-gr8r ne expose **aucun** détail d’erreur IdP nulle part — chaque échec converge vers le
+Projects Studio ne expose **aucun** détail d’erreur IdP nulle part — chaque échec converge vers le
 marqueur générique `/login?sso=error` et l’interface ne montre que
 « Sign-in with Microsoft failed ». Les codes AADSTS ci-dessous n’apparaissent donc que
 côté IdP / dans les logs serveur ; cherchez-en un (avec son trace/correlation ID) à
@@ -187,12 +187,12 @@ officielle des codes d’erreur de Microsoft Learn ; ordonnés par point d’éc
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | Boot refuses to start with `oidc: ambiguous config — …` | Two credential modes at once (`SECRET` + `CERT`), `CERT` without `KEY`, or an inline var + its `_FILE` both set | Keep exactly one credential mode in `.env`, restart |
-| AADSTS7000218 — request body must contain `client_assertion` or `client_secret`, in `pkce` mode | The Entra app registration is not a public client — Entra expects a credential gr8r deliberately does not send (mode mismatch) | Set **Allow public client flows** = Yes on the app registration |
+| AADSTS7000218 — request body must contain `client_assertion` or `client_secret`, in `pkce` mode | The Entra app registration is not a public client — Entra expects a credential Projects Studio deliberately does not send (mode mismatch) | Set **Allow public client flows** = Yes on the app registration |
 
-> **Note tenant réel (UAT 2026-12-01) :** 7000218 peut persister *après* l’activation du toggle quand l’URI de redirection est enregistrée sous la plateforme **Web** — Entra traite alors la redemption comme confidentielle indépendamment du toggle public-client, et sa branche interactive logue encore « success » pendant que le POST de token échoue. Si le toggle est déjà Yes et que vous voyez toujours 7000218 : vérifiez que le toggle a réellement été enregistré (rouvrez Authentication et confirmez), laissez quelques minutes de propagation, et s’il persiste le tenant impose la redemption confidentielle pour cette application — revenez au mode `secret` ou `cert`, qui envoient un identifiant et ne sont pas affectés. (Confirmé en direct : le callback de gr8r a loggé `AADSTS7000218 (invalid_client)` avec le toggle activé — côté environnement ; le format d’échange pkce de gr8r est lui-même épinglé octet par octet et vérifié contre l’IdP mock.)
+> **Note tenant réel (UAT 2026-12-01) :** 7000218 peut persister *après* l’activation du toggle quand l’URI de redirection est enregistrée sous la plateforme **Web** — Entra traite alors la redemption comme confidentielle indépendamment du toggle public-client, et sa branche interactive logue encore « success » pendant que le POST de token échoue. Si le toggle est déjà Yes et que vous voyez toujours 7000218 : vérifiez que le toggle a réellement été enregistré (rouvrez Authentication et confirmez), laissez quelques minutes de propagation, et s’il persiste le tenant impose la redemption confidentielle pour cette application — revenez au mode `secret` ou `cert`, qui envoient un identifiant et ne sont pas affectés. (Confirmé en direct : le callback de Projects Studio a loggé `AADSTS7000218 (invalid_client)` avec le toggle activé — côté environnement ; le format d’échange pkce de Projects Studio est lui-même épinglé octet par octet et vérifié contre l’IdP mock.)
 
 | AADSTS700025 — client is public, so neither `client_assertion` nor `client_secret` should be presented | A public client is presenting a credential: a stale `OIDC_CLIENT_SECRET` still set in `pkce` mode, or the wrong public-client setting in `secret` mode | Remove the stale credential from `.env` and restart, or fix the Entra public-client setting |
-| AADSTS50148 — `code_verifier` doesn’t match `code_challenge` (PKCE) | PKCE mismatch — this should never occur with gr8r’s freshly generated S256 pair | Treat as a bug symptom: file an issue with the trace ID |
+| AADSTS50148 — `code_verifier` doesn’t match `code_challenge` (PKCE) | PKCE mismatch — this should never occur with Projects Studio’s freshly generated S256 pair | Treat as a bug symptom: file an issue with the trace ID |
 | AADSTS7000215 — invalid client secret provided | The wrong secret **value** was copied (copying the Secret-ID instead of the value is the classic error) | Copy the secret’s **value** into `OIDC_CLIENT_SECRET`, restart |
 | AADSTS7000222 — the provided client secret keys are expired | The Entra client secret expired | Rotate the secret (runbook below) |
 | AADSTS700027 — client assertion failed signature validation | `cert` mode: the assertion signature is invalid — cert/key mismatch or the wrong certificate uploaded to Entra | Verify the uploaded Entra certificate is the pair of the key in `OIDC_CLIENT_KEY`, restart |
@@ -211,12 +211,12 @@ la fenêtre, si bien que la rotation est sans interruption de service dans cet o
   créez un nouveau secret et copiez sa **valeur**. 2) Mettez à jour `OIDC_CLIENT_SECRET`
   dans `.env` et redémarrez le conteneur. 3) Seulement après une vraie connexion
   réussie, supprimez l’ancien secret dans Entra (ou laissez-le expirer). Entra accepte les
-  deux secrets pendant la superposition et gr8r n’utilise que celui de `.env`, si bien
+  deux secrets pendant la superposition et Projects Studio n’utilise que celui de `.env`, si bien
   que les utilisateurs ne subissent aucune interruption.
 - **Rotation du certificat :** 1) Générez une nouvelle paire cert/key RSA ≥2048 et
   téléversez la partie publique du nouveau certificat dans Entra. 2) Mettez à jour
   `OIDC_CLIENT_CERT` / `OIDC_CLIENT_KEY` (ou leurs chemins `_FILE`) et redémarrez.
-  3) Après une vraie connexion réussie, supprimez l’ancien certificat dans Entra. gr8r
+  3) Après une vraie connexion réussie, supprimez l’ancien certificat dans Entra. Projects Studio
   valide la nouvelle paire au boot, si bien qu’une mauvaise paire refuse le boot plutôt
   que de causer une panne en journée.
 - **Mode pkce :** rien à faire tourner — c’est tout l’intérêt du défaut.

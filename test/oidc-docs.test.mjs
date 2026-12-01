@@ -173,7 +173,7 @@ test('DEPLOY.md merged AADSTS diagnosis table: verified rows, no-UI-disclosure, 
   assert.match(deploy, /\*\*Diagnosing a failed exchange\.\*\*/, 'the diagnosis section exists');
   assert.match(
     deploy,
-    /gr8r surfaces \*\*no\*\* IdP error detail anywhere[^]*generic `\/login\?sso=error`/,
+    /Projects Studio surfaces \*\*no\*\* IdP error detail anywhere[^]*generic `\/login\?sso=error`/,
     'the no-UI-disclosure statement (generic sso=error, D-02)',
   );
   assert.match(deploy, /look one up \(with its trace\/correlation ID\) at\s*\n`https:\/\/login\.microsoftonline\.com\/error\?code=<code>`/, 'the lookup pointer');
@@ -185,7 +185,7 @@ test('DEPLOY.md merged AADSTS diagnosis table: verified rows, no-UI-disclosure, 
   assert.doesNotMatch(deploy, /AADSTS9002327/, '9002327 was verified absent from Microsoft Learn — it must not appear');
   assert.match(deploy, /AADSTS7000218[^]*not a public client/, '7000218 → pkce mode mismatch mapping');
   assert.match(deploy, /AADSTS700025[^]*stale `OIDC_CLIENT_SECRET` still set in `pkce` mode/, '700025 → stale credential mapping');
-  assert.match(deploy, /AADSTS50148[^]*never occur with gr8r's freshly generated S256 pair/, '50148 → bug-symptom mapping (research correction)');
+  assert.match(deploy, /AADSTS50148[^]*never occur with Projects Studio's freshly generated S256 pair/, '50148 → bug-symptom mapping (research correction)');
   assert.match(deploy, /AADSTS7000215[^]*wrong secret \*\*value\*\* was copied/, '7000215 → wrong secret value mapping (research correction)');
   assert.match(deploy, /AADSTS7000222[^]*client secret expired/, '7000222 → expired secret mapping');
   assert.match(deploy, /AADSTS700027[^]*assertion signature is invalid/, '700027 → assertion signature mapping');

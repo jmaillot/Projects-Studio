@@ -8,7 +8,7 @@ slug: workspace-navigation
 
 # Workspace Home & Navigation
 
-Everything in gr8r is reachable from the left sidebar and the **Home** page.
+Everything in Projects Studio is reachable from the left sidebar and the **Home** page.
 This page maps the routes you will use every day.
 
 ## The sidebar

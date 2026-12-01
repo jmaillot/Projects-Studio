@@ -19,10 +19,10 @@ tours all of them; the group heading of each section follows below.
   the workspace icon and logo, plus two workspace-wide toggles: who may
   create projects and whether new projects default to private. A **danger
   zone** holds **Leave workspace** and, for the owner, **Delete workspace**.
-- **Appearance** (`appearance`) — accent color and density, and how gr8r
+- **Appearance** (`appearance`) — accent color and density, and how Projects Studio
   looks on this device (dark mode toggle also lives on `Ctrl/Cmd + Shift + L`).
 - **Language** (`language`) — the interface language (the honest selector
-  offers only the languages gr8r ships) and a **spellcheck** toggle for
+  offers only the languages Projects Studio ships) and a **spellcheck** toggle for
   descriptions and comments.
 - **Date & time** (`datetime`) — your time zone from a searchable list over
   the full IANA zone list (offsets computed live, so they stay honest across

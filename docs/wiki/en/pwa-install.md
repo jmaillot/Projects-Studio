@@ -8,7 +8,7 @@ slug: pwa-install
 
 # Install as an App (PWA)
 
-gr8r is an installable web app (PWA): once installed it opens in its own
+Projects Studio is an installable web app (PWA): once installed it opens in its own
 window, without browser chrome, and appears in your app launcher and task
 switcher like any native app.
 
@@ -26,7 +26,7 @@ dismissed on that device.
 ## iOS and Safari
 
 Safari does not show an install banner. Instead: open the Share menu and
-choose **Add to Home Screen** — the hint gr8r shows on iOS.
+choose **Add to Home Screen** — the hint Projects Studio shows on iOS.
 
 ## Other browsers
 
@@ -36,7 +36,7 @@ choose **Add to Home Screen** — the hint gr8r shows on iOS.
 
 ## After installing
 
-- Launch gr8r from the launcher/dock — it opens in its own window in
+- Launch Projects Studio from the launcher/dock — it opens in its own window in
   standalone display mode.
 - Web push notifications keep working in the installed app; manage them in
   **Settings → Notifications → Push**.

@@ -8,14 +8,14 @@ slug: getting-started
 
 # Getting Started
 
-Projects Studio (gr8r) is a project management workspace: projects hold tasks,
+Projects Studio is a project management workspace: projects hold tasks,
 tasks live on boards, lists, tables, calendars and timelines, and everything
 happens inside a workspace your team shares. This page walks you from a blank
 browser tab to your first task.
 
 ## Create your account
 
-1. Open your gr8r address in the browser and choose **Sign up**.
+1. Open your Projects Studio address in the browser and choose **Sign up**.
 2. Enter your **work email** and a password, then **Create account**.
 3. Click the verification link we email you to activate the account. The page
    waits for verification and offers a resend link if the email does not arrive.

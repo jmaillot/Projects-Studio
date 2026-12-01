@@ -19,7 +19,7 @@ no UI framework and no runtime dependency beyond three well-scoped server librar
 
 **In the browser (demo mode)** — the original experience: open the app, explore a seeded demo
 workspace, everything stays in your browser (`localStorage`). No server, no accounts. That is
-what [gr8r-studio](https://github.com/gr8rstudio/gr8r-studio) ships, and it still works here
+what the [browser-only demo](https://github.com/gr8rstudio/gr8r-studio) ships, and it still works here
 (`npm run dev`).
 
 **Self-hosted** — run one Node container and the same interface becomes a real multi-user tool:

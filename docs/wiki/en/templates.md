@@ -21,7 +21,7 @@ one): name, icon, color, and the task tree with optional due offsets.
 ## Built-in starters
 
 A new project can start from one of the **six themed starter projects**
-that ship with gr8r, or blank. If the starters get in the way, the toggle
+that ship with Projects Studio, or blank. If the starters get in the way, the toggle
 **Hide built-in starters** in Settings → Templates removes them from the
 create-project modal (Blank stays).
 

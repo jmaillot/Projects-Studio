@@ -50,6 +50,7 @@ const ADMIN_NAME = 'Tanjim Islam';
 const ADMIN_PASSWORD = randomBytes(18).toString('base64url');
 const MASTER_KEY = randomBytes(32).toString('hex');
 
+const STARTED_AT = Date.now();
 const READY_TIMEOUT_MS = 60_000;
 const READY_INTERVAL_MS = 100;
 const SHOT_TIMEOUT_MS = 20_000;
@@ -298,14 +299,24 @@ async function createFixtures(session, { slug, wsId }) {
 
 /* IHDR width/height are bytes 16..24, big-endian (D-03/D-09: one full
    viewport shot, never fullPage, never a locator crop). */
-function assertPng(buffer, slug) {
-  if (buffer.length < 24 || buffer.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error(`${slug}: screenshot is not a PNG`);
+function assertPng(buffer) {
+  if (buffer.length < 24 || buffer.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('screenshot is not a PNG');
   const width = buffer.readUInt32BE(16);
   const height = buffer.readUInt32BE(20);
   const expectedWidth = VIEWPORT.width * VIEWPORT.deviceScaleFactor;
   const expectedHeight = VIEWPORT.height * VIEWPORT.deviceScaleFactor;
-  if (width !== expectedWidth || height !== expectedHeight) throw new Error(`${slug}: expected ${expectedWidth}×${expectedHeight}, got ${width}×${height}`);
+  if (width !== expectedWidth || height !== expectedHeight) throw new Error(`expected ${expectedWidth}×${expectedHeight}, got ${width}×${height}`);
   return { width, height };
+}
+
+/* A selector that never appears is a failure, never a skip — and the message
+   names the selector, so a drifted manifest entry is obvious at a glance. */
+async function waitForSelector(page, selector, timeout) {
+  try {
+    await page.waitForSelector(selector, { timeout });
+  } catch (err) {
+    throw new Error(`selector "${selector}" did not appear within ${timeout / 1000} s`, { cause: err });
+  }
 }
 
 /* Declarative steps run after the `goto` and before the shot-level `waitFor`.
@@ -315,7 +326,7 @@ async function runSteps(page, shot) {
   for (const step of shot.steps ?? []) {
     if (step.click) await page.locator(step.click).first().click();
     if (step.fill) await page.locator(step.fill).first().fill(step.value);
-    if (step.waitFor) await page.waitForSelector(step.waitFor, { timeout: 15_000 });
+    if (step.waitFor) await waitForSelector(page, step.waitFor, 15_000);
   }
 }
 
@@ -325,27 +336,34 @@ async function capture(page, shot, slug) {
      does not fire offline (Pitfall 2). */
   await page.goto(BASE + route, { waitUntil: 'domcontentloaded', timeout: SHOT_TIMEOUT_MS });
   await runSteps(page, shot);
-  await page.waitForSelector(shot.waitFor, { timeout: SHOT_TIMEOUT_MS });
+  await waitForSelector(page, shot.waitFor, SHOT_TIMEOUT_MS);
   /* `globalThis.document` rather than the bare identifier: scripts/** is linted
      as Node, and this callback runs in the page (the e2e specs get browser
      globals; scripts do not). */
   await page.evaluate(() => globalThis.document.fonts.ready.then(() => true));
+  /* The app scrolls `.content`, never the window, so this holds on every
+     route — and 136-04's fixed overlay depends on it (Pitfall 3). */
+  const scrollY = await page.evaluate(() => globalThis.scrollY);
+  if (scrollY !== 0) throw new Error(`window.scrollY is ${scrollY}, expected 0`);
   const png = await page.screenshot({ animations: 'disabled', caret: 'hide' });
-  const { width, height } = assertPng(png, shot.slug);
+  const { width, height } = assertPng(png);
   fs.writeFileSync(path.join(OUT, `${shot.slug}.png`), png);
   console.log(`${shot.slug}.png  ${width}×${height}  ${(png.length / 1024).toFixed(0)} KB`);
 }
 
-/* Every declared capture, exactly once, and nothing else in the output
-   directory. `.gitkeep` is not a stray: the default OUT keeps it so a fresh
-   clone still satisfies test/wiki-structure.test.mjs. */
-function assertCompleteOutput() {
-  const expected = new Set(SHOTS.map(shot => `${shot.slug}.png`));
+/* Every selected capture, exactly once, and nothing in the output directory
+   that the manifest does not declare. `.gitkeep` is not a stray: the default
+   OUT keeps it so a fresh clone still satisfies test/wiki-structure.test.mjs.
+   A `--only` run checks the selection for completeness and the whole manifest
+   for strays, so re-shooting one page into the committed directory is clean. */
+function assertCompleteOutput(shots) {
+  const expected = new Set(shots.map(shot => `${shot.slug}.png`));
+  const declared = new Set(SHOTS.map(shot => `${shot.slug}.png`));
   const present = fs.readdirSync(OUT).filter(name => name.endsWith('.png'));
   const missing = [...expected].filter(name => !present.includes(name));
-  const strays = present.filter(name => !expected.has(name));
+  const strays = present.filter(name => !declared.has(name));
   if (missing.length || strays.length) {
-    throw new Error(`output is not exactly the manifest (missing: ${missing.join(', ') || 'none'}; strays: ${strays.join(', ') || 'none'})`);
+    throw new Error(`output does not match the manifest (missing: ${missing.join(', ') || 'none'}; strays: ${strays.join(', ') || 'none'})`);
   }
 }
 
@@ -381,10 +399,47 @@ for (const [signal, code] of [
 }
 
 /* ---------------------------------------------------------------------------
-   6. The run.
+   6. Command line.
    ------------------------------------------------------------------------- */
 
-async function main() {
+const USAGE = 'usage: node scripts/wiki-screenshots.mjs [--only=<slug>]... [--list]';
+
+/* `--only=<slug>` (repeatable) re-shoots a subset while iterating — 136-06
+   depends on it. `--list` prints the inventory and exits without touching a
+   server, a build or a browser. */
+function parseArgs(argv) {
+  const only = [];
+  let list = false;
+  for (const arg of argv) {
+    if (arg === '--list') {
+      list = true;
+      continue;
+    }
+    if (arg.startsWith('--only=')) {
+      const slug = arg.slice('--only='.length).trim();
+      if (!slug) die(`--only needs a slug — ${USAGE}`);
+      only.push(slug);
+      continue;
+    }
+    die(`unknown argument "${arg}" — ${USAGE}`);
+  }
+  return { only, list };
+}
+
+function selectShots(only) {
+  if (!only.length) return SHOTS;
+  const known = new Set(SHOTS.map(shot => shot.slug));
+  const unknown = only.filter(slug => !known.has(slug));
+  if (unknown.length) die(`unknown slug(s): ${unknown.join(', ')} — valid slugs: ${[...known].join(', ')}`);
+  const selected = new Set(only);
+  return SHOTS.filter(shot => selected.has(shot.slug));
+}
+
+/* ---------------------------------------------------------------------------
+   7. The run.
+   ------------------------------------------------------------------------- */
+
+async function main(shots) {
   assertFreshBuild();
   await assertPortFree();
   assertSeedFile();
@@ -426,19 +481,31 @@ async function main() {
      of re-hydration each (136-RESEARCH Pattern 2). A fresh page is not needed
      until the annotation overlay exists (136-04). */
   const page = await ctx.newPage();
-  for (const shot of SHOTS) {
+  for (const shot of shots) {
     try {
       await capture(page, shot, slug);
     } catch (err) {
       throw new Error(`${shot.slug}: ${err?.message ?? err}`, { cause: err });
     }
   }
-  assertCompleteOutput();
-  console.log(`captured ${SHOTS.length}/${SHOTS.length} → ${OUT}`);
+  assertCompleteOutput(shots);
+  const elapsed = ((Date.now() - STARTED_AT) / 1000).toFixed(1);
+  console.log(`captured ${shots.length}/${SHOTS.length} in ${elapsed}s → ${OUT}`);
+  /* Re-runs are NOT byte-identical and must not be asserted as such: the seed
+     builds relative timestamps at seed time and the header renders today's
+     date (Pitfall 9). Compare filenames and dimensions, never bytes. */
+  console.log("note: captures are not byte-stable across runs (seeded relative timestamps + today's date); compare filenames and dimensions.");
+}
+
+const { only, list } = parseArgs(process.argv.slice(2));
+
+if (list) {
+  for (const shot of SHOTS) console.log(`${shot.slug}  ${shot.route}`);
+  process.exit(0);
 }
 
 try {
-  await main();
+  await main(selectShots(only));
 } catch (err) {
   console.error(`wiki-screenshots: ${err?.message ?? err}`);
   if (runtime.logs.length) {

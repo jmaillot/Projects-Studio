@@ -354,6 +354,28 @@ a:hover {
   border-radius: var(--r);
 }
 
+/* screenshots: a linked full-resolution image with the numbered legend
+   (D-11) as real, translatable text in the figcaption — never rasterised. */
+
+.wiki-content figure {
+  margin: 0 0 var(--s-5);
+}
+
+.wiki-content figure a {
+  display: block;
+}
+
+.wiki-content figcaption {
+  margin-top: var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.wiki-content figcaption ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
 /* tables: borders + striped rows */
 
 .wiki-content table {

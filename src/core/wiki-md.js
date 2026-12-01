@@ -83,6 +83,14 @@ function inlinePass(raw, lang) {
   s = s.replace(/\*\*([^*]+)\*\*/g, (_, t) => keep('<strong>' + t + '</strong>'));
   s = s.replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=$|[\s).,;:!?])/g, (m, pre, t) => pre + keep('<em>' + t + '</em>'));
   s = s.replace(/(^|[^\w\\])_([^_\s][^_]*?)_(?![\w])/g, (m, pre, t) => pre + keep('<em>' + t + '</em>'));
+  /* images: ![alt](src) — the block rule owns standalone image lines, so
+     this only fires mid-sentence. Runs on already-escaped text, so the alt
+     is injected as-is (no second escaping). */
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, href) => {
+    const src = imageSrc(href);
+    if (!src) return keep('<span class="wiki-bad-link">' + alt + '</span>');
+    return keep('<img src="' + src + '" alt="' + alt + '">');
+  });
   /* links: [text](url) — anchors stay, sibling .md links rewrite into the
      wiki namespace, repo-relative links pass through untouched (D-01: no
      GitHub URLs are ever invented here), externals open in a new tab. */
@@ -146,6 +154,20 @@ const FENCE_RE = /^```(\S*)\s*$/;
 const HEADING_RE = /^(#{1,6})\s+(.*)$/;
 const HR_RE = /^\s*(?:-{3,}|\*{3,})\s*$/;
 const LIST_RE = /^(\s*)([-*+]|\d+\.)\s+(.*)$/;
+const IMG_RE = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
+const IMG_NAME_RE = /^[a-z0-9][a-z0-9-]*\.(png|webp|jpe?g|gif)$/i;
+
+/* Image href → served path, or null. Exactly two local forms are accepted
+   (D-11): `assets/<name>` and `/wiki/assets/<name>`, where <name> is a flat
+   kebab-case basename with a raster extension. `/`, `\`, `..`, `%`, query and
+   fragment are all rejected, as are foreign schemes (`https:`, `data:`, `//`)
+   and `.svg` (a same-origin script-capable surface under `img-src 'self'`).
+   The flat-only rule mirrors the server's own /wiki/assets route. */
+function imageSrc(href) {
+  const m = /^(?:assets\/|\/wiki\/assets\/)(.+)$/.exec(href);
+  if (!m || !IMG_NAME_RE.test(m[1])) return null;
+  return '/wiki/assets/' + m[1];
+}
 
 const isTableRow = (l) => /^\s*\|.*\|?\s*$/.test(l) && l.includes('|');
 function isSepRow(l) {
@@ -168,6 +190,42 @@ function renderList(items, lang) {
     return out + (ordered ? '</ol>\n' : '</ul>\n');
   };
   return build(items[0].level);
+}
+
+/* Collect a contiguous list block starting at `start`. Returns the raw items
+   (text not yet inlined) and the index of the first unconsumed line. Level
+   jumps from indentation slop are normalised so nested lists cannot open deep
+   holes. Shared by the list branch and the image-legend caption. */
+function collectListItems(lines, start) {
+  const items = [];
+  let i = start;
+  while (i < lines.length) {
+    const m = LIST_RE.exec(lines[i]);
+    if (m) {
+      items.push({
+        indent: m[1].length,
+        level: Math.floor(m[1].length / 2),
+        ordered: /\d/.test(m[2]),
+        text: m[3].trim(),
+      });
+      i++;
+      continue;
+    }
+    /* continuation: indented prose extends the innermost open item */
+    if (/\S/.test(lines[i]) && /^\s/.test(lines[i]) && items.length) {
+      items[items.length - 1].text += ' ' + lines[i].trim();
+      i++;
+      continue;
+    }
+    break;
+  }
+  /* normalize level jumps (indentation slop) to avoid deep holes */
+  let prev = 0;
+  for (const it of items) {
+    it.level = Math.min(it.level, prev + 1);
+    prev = it.level;
+  }
+  return { items, end: i };
 }
 
 function blocks(src, lang, usedIds) {
@@ -273,37 +331,41 @@ function blocks(src, lang, usedIds) {
       continue;
     }
 
+    /* image line → <figure>; an ordered list on the next line (one blank line
+       allowed) is the numbered legend. Flow content, so it must be a block
+       rule — emitting a <figure> from inlinePass would nest it inside <p>. */
+    const img = IMG_RE.exec(line);
+    if (img) {
+      flushPara();
+      const [, alt, href] = img;
+      const src = imageSrc(href);
+      if (!src) {
+        /* same dead-text failure mode as a bad link — visible, not silent */
+        html.push('<span class="wiki-bad-link">' + escapeHtml(alt) + '</span>');
+        continue;
+      }
+      let caption = '';
+      let j = i + 1;
+      if (j < lines.length && lines[j].trim() === '') j++;
+      const lm = j < lines.length ? LIST_RE.exec(lines[j]) : null;
+      /* only an ORDERED list is a legend — the legend is numbered by definition */
+      if (lm && /\d/.test(lm[2])) {
+        const { items, end } = collectListItems(lines, j);
+        if (items.length) {
+          for (const it of items) it.text = inlinePass(it.text, lang);
+          caption = '<figcaption>' + renderList(items, lang) + '</figcaption>';
+          i = end - 1;
+        }
+      }
+      html.push('<figure><a href="' + src + '"><img src="' + src + '" alt="' + escapeHtml(alt) + '" loading="lazy"></a>' + caption + '</figure>');
+      continue;
+    }
+
     const li = LIST_RE.exec(line);
     if (li) {
       flushPara();
-      const items = [];
-      while (i < lines.length) {
-        const m = LIST_RE.exec(lines[i]);
-        if (m) {
-          items.push({
-            indent: m[1].length,
-            level: Math.floor(m[1].length / 2),
-            ordered: /\d/.test(m[2]),
-            text: m[3].trim(),
-          });
-          i++;
-          continue;
-        }
-        /* continuation: indented prose extends the innermost open item */
-        if (/\S/.test(lines[i]) && /^\s/.test(lines[i]) && items.length) {
-          items[items.length - 1].text += ' ' + lines[i].trim();
-          i++;
-          continue;
-        }
-        break;
-      }
-      i--;
-      /* normalize level jumps (indentation slop) to avoid deep holes */
-      let prev = 0;
-      for (const it of items) {
-        it.level = Math.min(it.level, prev + 1);
-        prev = it.level;
-      }
+      const { items, end } = collectListItems(lines, i);
+      i = end - 1;
       if (items.length) {
         for (const it of items) it.text = inlinePass(it.text, lang);
         html.push(renderList(items, lang));

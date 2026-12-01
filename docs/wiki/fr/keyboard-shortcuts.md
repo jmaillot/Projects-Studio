@@ -8,6 +8,61 @@ slug: keyboard-shortcuts
 
 # Raccourcis clavier
 
-<!-- STUB (134-06) : page jumelle de la version EN, traduction complète
-     prévue par le plan 134-07. -->
-La version anglaise fait foi : [Keyboard Shortcuts](../en/keyboard-shortcuts.md).
+Tout ce qui suit est listé dans **Paramètres → Raccourcis clavier** (et
+affiché n’importe où avec `?`). Sur Mac, `Ctrl` signifie `⌘`.
+
+## Général
+
+| Raccourci | Action |
+| --------- | ------ |
+| `Ctrl + K` | Ouvrir / fermer la palette de commandes |
+| `/` | Ouvrir la recherche |
+| `?` | Afficher les raccourcis clavier |
+| `[` | Basculer la barre latérale |
+| `Ctrl + Shift + L` | Basculer le mode sombre |
+| `Échap` | Fermer le panneau ouvert |
+
+## Créer
+
+| Raccourci | Action |
+| --------- | ------ |
+| `N` | Nouvelle tâche |
+| `P` | Nouveau projet |
+| `Ctrl + Entrée` | Envoyer le formulaire ouvert (tâche, projet, commentaire) |
+
+## Naviguer — `G` puis une touche
+
+| Raccourci | Action |
+| --------- | ------ |
+| `G` puis `H` | Aller à Accueil |
+| `G` puis `T` | Aller à Mes tâches |
+| `G` puis `P` | Aller à Projets |
+| `G` puis `I` | Aller à Boîte de réception |
+| `G` puis `C` | Aller à Calendrier |
+| `G` puis `S` | Aller à Paramètres |
+
+Appuyez sur `G`, relâchez, puis la touche de destination sous une seconde
+environ.
+
+## Dans la palette de commandes
+
+| Raccourci | Action |
+| --------- | ------ |
+| `↑` / `↓` | Déplacer la sélection |
+| `Entrée` | Exécuter la commande en surbrillance |
+| `Tab` | Basculer entre les modes commande et recherche |
+| `Échap` | Fermer la palette |
+
+## Dans les fenêtres contextuelles et les dialogs
+
+| Raccourci | Action |
+| --------- | ------ |
+| `1`–`5` | Choisir un statut tant que la fenêtre de statut est ouverte |
+| `Entrée` / `Espace` | Activer l’élément en focus |
+| `Échap` | Fermer la fenêtre contextuelle, annuler le compositeur, fermer le tiroir ou la fenêtre modale |
+
+## Éditer des tâches
+
+| Raccourci | Action |
+| --------- | ------ |
+| `E` | Modifier la tâche ouverte dans le tiroir |

@@ -182,11 +182,11 @@ Each task was committed atomically:
 - **Verification:** `test/wiki-figures.test.mjs` arity check plus a visual read of `docs/wiki/assets/tasks.png`.
 - **Committed in:** `1fe11905` / `f815e596`
 
-**3. [Rule 1 - Bug] Six legends described a neighbouring control rather than the box**
+**3. [Rule 1 - Bug] Five legends described a neighbouring control rather than the box**
 - **Found during:** Post-commit verification — reading each committed PNG against the manifest selector that drew the box
-- **Issue:** `settings` called the two personal toggles "workspace-wide"; `members-roles` missed the "(you)" marker that is the point of box 1 and said "Roles" where the UI says "Roles & permissions"; `templates` credited box 2 with the neighbouring Import .md button and box 3 with reordering (the pencil only edits); `search-command-palette` put the footer's key hints inside the results box; `deploy-webhooks` conflated the endpoint URL with the one-time signing secret; `projects-and-views` omitted the drag affordance its manifest label names.
-- **Fix:** Rewrote all six in both languages to describe exactly what the box encloses, verified against `src/pages/settings.js`, `src/pages/members.js`, `src/overlays/webhooks-settings.js` and `src/views/board.js`.
-- **Files modified:** `docs/wiki/{en,fr}/{settings,members-roles,templates,search-command-palette,deploy-webhooks,projects-and-views}.md`
+- **Issue:** `members-roles` missed the "(you)" marker that is the point of box 1 and said "Roles" where the UI says "Roles & permissions"; `templates` credited box 2 with the neighbouring Import .md button and box 3 with reordering (the pencil only edits); `search-command-palette` put the footer's key hints inside the results box; `deploy-webhooks` conflated the endpoint URL with the one-time signing secret; `projects-and-views` omitted the drag affordance its manifest label names.
+- **Fix:** Rewrote all five in both languages to describe exactly what the box encloses, verified against `src/pages/members.js`, `src/features/template-ui.js`, `src/overlays/webhooks-settings.js` and `src/views/board.js`.
+- **Files modified:** `docs/wiki/{en,fr}/{members-roles,templates,search-command-palette,deploy-webhooks,projects-and-views}.md`
 - **Verification:** `node --test test/wiki-figures.test.mjs test/wiki-site.test.mjs test/wiki-phase-gate.test.mjs test/wiki-structure.test.mjs` — 59/59 pass; rendered figure text re-read in both languages.
 - **Committed in:** `4d624db8`
 

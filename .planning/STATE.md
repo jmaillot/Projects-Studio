@@ -4,11 +4,11 @@ milestone: v3.17
 milestone_name: Documentation Wiki
 current_phase: 136
 current_phase_name: Screenshot Pipeline
-status: ready_to_plan
+status: executing
 stopped_at: Completed 136-01-PLAN.md
 last_updated: "2026-12-01T21:48:35.802Z"
 last_activity: 2026-12-01
-last_activity_desc: Phase 136 context gathered — screenshot pipeline decisions locked
+last_activity_desc: 136-01 executed — wiki image rendering (figure + figcaption legend)
 state_head: 9d226f2b3e688cd3ed0dc6d108709a71d374c6f0
 progress:
   total_phases: 4
@@ -31,9 +31,9 @@ See: `.planning/PROJECT.md`
 
 ## Current Position
 
-Phase: 136 (Screenshot Pipeline) — context gathered 2026-12-01, ready to plan
+Phase: 136 (Screenshot Pipeline) — 136-01 complete, next is 136-02 (manifest + contract suite)
 Previous: 135 (Wiki Site at /wiki/) — COMPLETE 2026-12-01, UAT 4/4 passed
-Last activity: 2026-12-01 — Phase 136 context gathered
+Last activity: 2026-12-01 — 136-01 wiki image rendering executed (3 tasks, 3 commits)
 
 ## Performance Metrics
 
@@ -67,7 +67,7 @@ Last activity: 2026-12-01 — Phase 136 context gathered
 
 ### Todos
 
-- Phase 136 is ready to plan. 137 follows.
+- Phase 136 in progress: 136-01 done (renderer image support); 136-02..136-06 remain. 137 follows.
 - Carried debt (documented, not this milestone): 126 WR-02/WR-03 regression-cell promotion; singleton-contention parks (WINDOWS :207-209).
 
 ### Blockers
@@ -80,9 +80,9 @@ Last activity: 2026-12-01 — Phase 136 context gathered
 **Stopped at:** Completed 136-01-PLAN.md
 **Resume file:** None
 
-- **Last action:** phase 136 context gathered — six implementation areas settled with the owner (inventory, annotation rendering, capture language, reproducibility, image presentation, verification loop); CONTEXT.md + DISCUSSION-LOG.md committed.
-- **Next:** `/gsd-plan-phase 136` — Screenshot Pipeline (WIKI-10/11/12). Note for the planner: `src/core/wiki-md.js` renders zero images today, so image support is part of this phase, and the `.gitkeep`-only fence at `test/wiki-phase-gate.test.mjs:410` must be retired.
-- **Suite baseline:** 3061 tests, 3029 pass, 0 fail, 32 skipped.
+- **Last action:** executed 136-01 — wiki image rendering: block image rule → `<figure>` + `<figcaption>` ordered legend, inline rule, token-only CSS, 10-case renderer matrix. 62 wiki tests green; full suite 3071 tests / 3039 pass / 0 fail / 32 skipped.
+- **Next:** `/gsd-execute-phase 136` continues with 136-02 (capture manifest + static contract suite + `npm run wiki:screenshots`). The `.gitkeep`-only fence at `test/wiki-phase-gate.test.mjs:410` is still in place — 136-04 retires it.
+- **Suite baseline:** 3071 tests, 3039 pass, 0 fail, 32 skipped.
 
 ## Decisions
 

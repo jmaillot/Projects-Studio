@@ -37,6 +37,7 @@ import {
 } from '../src/core/wiki-site.js';
 import { rankResults } from '../src/wiki/search.js';
 import { renderDocument } from '../src/core/wiki-md.js';
+import { SHOTS, VIEWPORT } from '../scripts/wiki-screenshots.manifest.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WIKI = path.join(ROOT, 'docs', 'wiki');
@@ -407,9 +408,44 @@ test('FENCE: src/shell/layout.js untouched — zero wiki additions (phase 137 ow
   assert.equal(diff, '', 'layout.js has no pending diff');
 });
 
-test('FENCE: docs/wiki/assets/ contains only .gitkeep (screenshots are phase 136)', () => {
-  const entries = fs.readdirSync(path.join(ROOT, 'docs', 'wiki', 'assets')).filter((f) => f !== '.gitkeep');
-  assert.deepEqual(entries, [], `assets dir must hold only .gitkeep, found: ${entries.join(', ')}`);
+/* Replaces the phase-135 fence that asserted `docs/wiki/assets/` held only
+   `.gitkeep` (136-04, D-12/T-136-13). The old assertion was a deep-equal
+   against an empty list and failed the moment a PNG landed, so it is
+   REPLACED — never supplemented — in the same commit as the first capture.
+   Strictly stronger: signature, real dimensions, exact coverage in both
+   directions, a size ceiling, and `.gitkeep` retention (a fresh clone must
+   still satisfy test/wiki-structure.test.mjs:51-55).
+
+   `SHOTS` is import-free data, so this stays a pure-data load with no
+   Playwright anywhere near `npm test`. */
+test('FENCE: docs/wiki/assets/ holds exactly one real PNG per manifest shot', () => {
+  const ASSETS = path.join(ROOT, 'docs', 'wiki', 'assets');
+  const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const expectedWidth = VIEWPORT.width * VIEWPORT.deviceScaleFactor;
+  const expectedHeight = VIEWPORT.height * VIEWPORT.deviceScaleFactor;
+  let total = 0;
+
+  for (const shot of SHOTS) {
+    const file = path.join(ASSETS, `${shot.slug}.png`);
+    assert.ok(fs.existsSync(file), `missing asset for manifest shot "${shot.slug}" — run \`npm run wiki:screenshots\``);
+    const png = fs.readFileSync(file);
+    total += png.length;
+    assert.ok(png.length > 24, `${shot.slug}.png is truncated (${png.length} bytes)`);
+    assert.deepEqual(png.subarray(0, 8), PNG_SIGNATURE, `${shot.slug}.png must start with the PNG signature`);
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    assert.equal(width, expectedWidth, `${shot.slug}.png width (IHDR bytes 16..20)`);
+    assert.equal(height, expectedHeight, `${shot.slug}.png height (IHDR bytes 20..24)`);
+  }
+
+  const pngs = fs
+    .readdirSync(ASSETS)
+    .filter(f => f.endsWith('.png'))
+    .sort();
+  const slugs = SHOTS.map(shot => `${shot.slug}.png`).sort();
+  assert.deepEqual(pngs, slugs, 'the *.png set must be EXACTLY the manifest slugs — no orphans, none missing');
+  assert.ok(fs.existsSync(path.join(ASSETS, '.gitkeep')), '.gitkeep must survive: a fresh clone needs the directory to exist');
+  assert.ok(total < 8 * 1024 * 1024, `PNGs total ${(total / 1024 / 1024).toFixed(1)} MB — a runaway capture must not bloat the repo (ceiling 8 MB)`);
 });
 
 test('FENCE: README.md has no /wiki link (phase 137 integrates it)', () => {

@@ -17,11 +17,11 @@ provides:
 affects: [136-06, 137]
 
 actuals:
-  tokens: 7156
+  tokens: 12092
   tasks: 3
-  commits: 3
+  commits: 4
   plan_head_before: 972383dcc2a2d96ada4376a3ad855d68f20a5407
-  plan_head_after: f815e596628ff5484ce6053d10283254f402efbd
+  plan_head_after: 4d624db845034870293a2463fad4075d94967767
 
 tech-stack:
   added: []
@@ -135,8 +135,9 @@ Each task was committed atomically:
 1. **Task 1: first corpus figure (tracer)** — `0d0de275` (feat)
 2. **Task 2: figures on the other eleven English pages** — `1fe11905` (feat)
 3. **Task 3: French legends + the full corpus contract** — `f815e596` (feat)
+4. **Legend accuracy pass** — `4d624db8` (fix)
 
-**Plan metadata:** this SUMMARY + STATE/ROADMAP (docs: complete plan)
+**Plan metadata:** `d39b62eb` (docs: complete plan), `de2d759d` (state/roadmap), plus this SUMMARY update
 
 ## Files Created/Modified
 
@@ -173,10 +174,26 @@ Each task was committed atomically:
 - **Verification:** `node -e` against `src/locales/fr.json` confirms `settings.tfa.nav = "Connexion en deux étapes"`; the rendered figure text was re-read.
 - **Committed in:** `f815e596` (Task 3 commit)
 
+**2. [Rule 1 - Bug] tasks.md legend followed the plan's draft, which named a box the PNG does not draw**
+- **Found during:** Task 2
+- **Issue:** The plan's Task 2 text for `tasks.md` listed "the comment box" as item 3, but 136-04 re-scoped that selector to `.drawer .kv` — the properties grid — because the comment box sits below the 900 px fold and an off-frame target is a hard capture failure.
+- **Fix:** Wrote the legend against the shipped PNG: the drawer, **Done**, and the properties grid (status, priority, assignee, dates, labels, estimate, blockers).
+- **Files modified:** `docs/wiki/en/tasks.md`, `docs/wiki/fr/tasks.md`
+- **Verification:** `test/wiki-figures.test.mjs` arity check plus a visual read of `docs/wiki/assets/tasks.png`.
+- **Committed in:** `1fe11905` / `f815e596`
+
+**3. [Rule 1 - Bug] Six legends described a neighbouring control rather than the box**
+- **Found during:** Post-commit verification — reading each committed PNG against the manifest selector that drew the box
+- **Issue:** `settings` called the two personal toggles "workspace-wide"; `members-roles` missed the "(you)" marker that is the point of box 1 and said "Roles" where the UI says "Roles & permissions"; `templates` credited box 2 with the neighbouring Import .md button and box 3 with reordering (the pencil only edits); `search-command-palette` put the footer's key hints inside the results box; `deploy-webhooks` conflated the endpoint URL with the one-time signing secret; `projects-and-views` omitted the drag affordance its manifest label names.
+- **Fix:** Rewrote all six in both languages to describe exactly what the box encloses, verified against `src/pages/settings.js`, `src/pages/members.js`, `src/overlays/webhooks-settings.js` and `src/views/board.js`.
+- **Files modified:** `docs/wiki/{en,fr}/{settings,members-roles,templates,search-command-palette,deploy-webhooks,projects-and-views}.md`
+- **Verification:** `node --test test/wiki-figures.test.mjs test/wiki-site.test.mjs test/wiki-phase-gate.test.mjs test/wiki-structure.test.mjs` — 59/59 pass; rendered figure text re-read in both languages.
+- **Committed in:** `4d624db8`
+
 ---
 
-**Total deviations:** 1 auto-fixed (1 bug)
-**Impact on plan:** Correctness only — a legend that names a control the app does not display is exactly the failure this plan exists to prevent. No scope creep.
+**Total deviations:** 3 auto-fixed (3 bugs)
+**Impact on plan:** Correctness only — every fix makes a legend describe the pixels it is attached to, which is the whole contract this plan exists to establish. No scope creep.
 
 ## Issues Encountered
 
@@ -205,3 +222,4 @@ None — no external service configuration required.
 - FOUND: 0d0de275
 - FOUND: 1fe11905
 - FOUND: f815e596
+- FOUND: 4d624db8

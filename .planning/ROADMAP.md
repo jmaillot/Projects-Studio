@@ -2,15 +2,15 @@
 
 ## Milestones
 
-🚧 **v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default** (current — phases 130–133)
+🚧 **v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default** (current — phases 130–133, **all phases complete — ready to close**)
 - ✅ **v3.15 MCP v2 — the Complete Agent Surface** (shipped 2026-11-30, phases 126–129)
 
 ## Phases
 
 - [x] **Phase 130: Config Resolver & Backward-Compat Pin** — Derived mode contract (pkce/secret/cert), fail-closed ambiguity matrix, `*_FILE` variants, byte-pin secret preservation, named-mode boot log
-- [ ] **Phase 131: Assertion Builder & Mode Dispatch** — PS256 private_key_jwt builder proven by golden vectors, then wired into the token-body switch for cert mode
-- [ ] **Phase 132: Flow State Integrity & Mock-IdP E2E** — PKCE-always across all three modes, consume-once invariant, full mode-matrix e2e
-- [ ] **Phase 133: Docs, Settings Surface & Security Review** — Three Entra setup checklists, AADSTS symptom table, rotation runbook, seed TODO discharge, log-sink review gates
+- [x] **Phase 131: Assertion Builder & Mode Dispatch** — PS256 private_key_jwt builder proven by golden vectors, then wired into the token-body switch for cert mode
+- [x] **Phase 132: Flow State Integrity & Mock-IdP E2E** — PKCE-always across all three modes, consume-once invariant, full mode-matrix e2e
+- [x] **Phase 133: Docs, Settings Surface & Security Review** — Three Entra setup checklists, AADSTS symptom table, rotation runbook, seed TODO discharge, log-sink review gates
 
 ## Phase Details
 

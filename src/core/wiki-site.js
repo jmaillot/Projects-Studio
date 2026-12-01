@@ -40,6 +40,8 @@ const CHROME = {
     next: 'Next',
     home: 'Home',
     otherLang: 'Français',
+    menu: 'Menu',
+    menuAria: 'Show the wiki navigation',
     crumbsAria: 'Breadcrumb',
     navAria: 'Wiki navigation',
     byProject: 'Projects Studio',
@@ -53,6 +55,8 @@ const CHROME = {
     next: 'Suivant',
     home: 'Accueil',
     otherLang: 'English',
+    menu: 'Menu',
+    menuAria: 'Afficher la navigation du wiki',
     crumbsAria: 'Fil d’Ariane',
     navAria: 'Navigation du wiki',
     byProject: 'Projects Studio',
@@ -243,16 +247,22 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
     '<link rel="stylesheet" href="/wiki/wiki.css">\n' +
     '<script src="/wiki/boot.js" defer></script>\n' +
     '<script src="/wiki/search.js" type="module"></script>\n' +
+    '<script src="/wiki/nav.js" type="module"></script>\n' +
     '</head>\n<body class="wiki" data-lang="' + lang + '">\n' +
     '<header class="wiki-header">\n' +
+    '<button class="wiki-menu-toggle" type="button" aria-expanded="false" aria-controls="wiki-sidebar-panel" aria-label="' +
+    escapeHtml(labels.menuAria) + '" hidden><span class="wiki-menu-icon" aria-hidden="true"></span><span class="wiki-menu-label">' +
+    escapeHtml(labels.menu) + '</span></button>\n' +
     '<a class="wiki-home" href="/wiki/' + lang + '/">' + escapeHtml(labels.home) + '</a>\n' +
     '<span class="wiki-brand">' + escapeHtml(labels.byProject) + '</span>\n' +
     switcher + '\n</header>\n' +
     '<div class="wiki-layout">\n' +
     '<aside class="wiki-sidebar">\n' +
+    '<div class="wiki-sidebar-panel" id="wiki-sidebar-panel">\n' +
     '<input class="wiki-search" id="wiki-search" type="search" placeholder="' + escapeHtml(labels.search) + '" aria-label="' + escapeHtml(labels.searchLabel) + '">\n' +
     '<div class="wiki-search-results" id="wiki-search-results"></div>\n' +
     '<nav class="wiki-nav" aria-label="' + escapeHtml(labels.navAria) + '">' + navHtml + '</nav>\n' +
+    '</div>\n' +
     '</aside>\n' +
     '<main class="wiki-main">\n' +
     '<nav class="wiki-breadcrumbs" aria-label="' + escapeHtml(labels.crumbsAria) + '">' +

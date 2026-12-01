@@ -46,6 +46,9 @@ a:hover {
   align-items: center;
   gap: var(--s-4);
   padding: var(--s-3) var(--s-5);
+  /* viewport-fit=cover is set on the page: in standalone/PWA the header
+     must clear the notch and the status bar. 0 elsewhere. */
+  padding-top: calc(var(--s-3) + env(safe-area-inset-top, 0px));
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
@@ -88,23 +91,84 @@ a:hover {
   align-items: start;
 }
 
-@media (max-width: 900px) {
-  .wiki-layout {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 0 var(--s-4);
-  }
+/* The mobile override block lives at the END of this file — see
+   "responsive overrides" there. It used to sit here, BEFORE the
+   .wiki-sidebar/.wiki-main base rules; same specificity (0,1,0) meant
+   source order won and the base rules silently re-applied sticky +
+   max-height:100vh + overflow-y:auto + border-right on phones, so the nav
+   became a viewport-tall scroll trap that painted OVER the article. */
 
-  .wiki-sidebar {
-    position: static;
-    max-height: none;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-    padding: var(--s-4) 0;
-  }
+/* --- mobile menu toggle (see "responsive overrides" at the end) -------- */
 
-  .wiki-main {
-    padding: var(--s-4) 0 var(--s-10);
-  }
+.wiki-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm, 13px);
+  cursor: pointer;
+}
+
+.wiki-menu-toggle:hover {
+  color: var(--text);
+  border-color: var(--accent-line);
+}
+
+.wiki-menu-toggle:focus-visible {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.wiki-menu-icon {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transition: background-color 140ms ease;
+}
+
+.wiki-menu-icon::before,
+.wiki-menu-icon::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.wiki-menu-icon::before {
+  top: -6px;
+}
+
+.wiki-menu-icon::after {
+  top: 6px;
+}
+
+/* open: the three bars fold into a close (X) glyph */
+.wiki-menu-toggle[aria-expanded='true'] .wiki-menu-icon {
+  background: transparent;
+}
+
+.wiki-menu-toggle[aria-expanded='true'] .wiki-menu-icon::before {
+  transform: translateY(6px) rotate(45deg);
+}
+
+.wiki-menu-toggle[aria-expanded='true'] .wiki-menu-icon::after {
+  transform: translateY(-6px) rotate(-45deg);
 }
 
 /* --- sidebar ------------------------------------------------------------ */
@@ -405,4 +469,98 @@ a:hover {
 .wiki-pager-title {
   font-weight: 500;
   color: var(--text);
+}
+
+/* --- responsive overrides (WIKI-06) ------------------------------------
+   MUST stay last: these rules and the base rules above share specificity
+   (0,1,0), so only source order makes them win. Moving this block above
+   .wiki-sidebar/.wiki-main silently re-breaks mobile (the nav goes sticky,
+   viewport-tall and scrolls over the article). Overflow is reset explicitly
+   because max-height:none alone would leave overflow-y:auto in place. */
+
+@media (max-width: 900px) {
+  .wiki-layout {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 var(--s-4);
+  }
+
+  .wiki-sidebar {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: var(--s-4) 0;
+  }
+
+  .wiki-main {
+    padding: var(--s-4) 0 var(--s-10);
+  }
+
+  /* The burger is 44px tall; keep the header from eating a phone's
+     viewport (it was 69px, 18% of a landscape screen). */
+  .wiki-header {
+    padding-top: calc(var(--s-2) + env(safe-area-inset-top, 0px));
+    padding-bottom: var(--s-2);
+    padding-left: var(--s-4);
+    padding-right: var(--s-4);
+    gap: var(--s-3);
+  }
+
+  /* 16px is the floor that stops iOS Safari from zooming the page on
+     focus — anything smaller (the desktop fs-sm) triggers the zoom. */
+  .wiki-search {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  /* Touch targets: 44px minimum (Apple HIG / Material). The desktop
+     density is 26px per link, which is a miss-tap magnet on phones. */
+  .wiki-nav li a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: var(--s-2);
+  }
+
+  /* Burger menu: only when nav.js is running (:not([hidden]) keeps the
+     inert button invisible if the module never executed), and only while
+     reading — a fresh navigation starts collapsed, so the article is what
+     the reader sees, not a screenful of navigation. Icon-only on phones:
+     the header has to fit burger + Home + language switcher in 320px. */
+  .wiki-nav-js .wiki-menu-toggle:not([hidden]) {
+    display: inline-flex;
+    width: 44px;
+    padding: 0;
+  }
+
+  .wiki-menu-label,
+  .wiki-brand {
+    display: none;
+  }
+
+  .wiki-nav-js .wiki-sidebar:not(.wiki-sidebar--open) {
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .wiki-nav-js .wiki-sidebar:not(.wiki-sidebar--open) .wiki-sidebar-panel {
+    display: none;
+  }
+}
+
+/* The menu motion is decoration: honor the stored reduce choice (boot.js
+   sets data-motion) and the OS setting alike. */
+@media (prefers-reduced-motion: reduce) {
+  .wiki-menu-icon,
+  .wiki-menu-icon::before,
+  .wiki-menu-icon::after {
+    transition: none;
+  }
+}
+
+[data-motion='reduce'] .wiki-menu-icon,
+[data-motion='reduce'] .wiki-menu-icon::before,
+[data-motion='reduce'] .wiki-menu-icon::after {
+  transition: none;
 }

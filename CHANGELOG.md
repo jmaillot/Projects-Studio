@@ -5,6 +5,17 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Wiki mobile layout was unusable** — the `@media (max-width: 900px)` block in `src/wiki/wiki.css` sat _before_ the `.wiki-sidebar` / `.wiki-main` base rules. Same specificity (0,1,0), so source order let the base rules win: on every phone the sidebar stayed `position: sticky`, `max-height: 100vh`, `overflow-y: auto` with a desktop divider, turning the nav into a viewport-tall scroll trap that painted over the article (text on text). The block now lives at the end of the file with `overflow-y: visible` and `border-right: none` reset explicitly; a regression test pins the order contract.
+- Wiki mobile ergonomics: search box raised to 16px (iOS Safari zoomed the page on focus at 12.5px), nav links raised to 44px tap targets (were 26px), header respects `safe-area-inset-top` in standalone/PWA, mobile header slimmed to 61px.
+
+### Added
+
+- **Wiki mobile menu** — on phones the sidebar (search + full section nav) collapses behind a burger in the header, so a reader lands on the article instead of scrolling past ~1000px of navigation. Icon-only button, 44×44, morphs to a close glyph; Escape closes and restores focus; picking a page closes it; every navigation starts collapsed (no persisted state). Desktop is untouched (burger hidden, panel always open). Progressive enhancement: the stylesheet gates the collapse on a `wiki-nav-js` class set by `src/wiki/nav.js`, so a browser where the module never runs keeps the always-expanded nav rather than an inert button. Honors both the OS `prefers-reduced-motion` and the app's stored `data-motion` choice.
+
 ## [3.16.0] — 2026-12-01 — OIDC Multi-Mode Token Auth — Secret-less by Default
 
 4 phases (130–133), 11 plans, 102 commits (`1b5e831d..d52342cf`), 212 files +10496/−2096. Zero new npm dependencies (node:crypto / node:test only), zero DDL, zero pin moves. Self-hosters get a derived, fail-closed auth mode at boot — secret-less PKCE by default, secret and certificate modes preserved byte-identically — proven end-to-end against a mock IdP and validated against a live Entra tenant at milestone-end UAT.

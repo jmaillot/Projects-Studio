@@ -25,6 +25,12 @@ Deux façons d’inviter, toutes deux depuis la page Membres :
 Les invitations en attente sont listées avec leur expiration ; vous pouvez
 **Renvoyer l’invitation**, recopier le lien, ou retirer l’invitation.
 
+![La page Membres, avec trois annotations numérotées](assets/members-roles.png)
+
+1. **La liste des membres** — une ligne par personne ayant accès à cet espace de travail.
+2. **Onglets** — Membres, Équipes et Rôles et autorisations répartissent la page en trois registres.
+3. **Le filtre de rôle** — restreint la liste à un seul rôle.
+
 ## Les rôles
 
 Chaque membre porte l’un des quatre rôles :

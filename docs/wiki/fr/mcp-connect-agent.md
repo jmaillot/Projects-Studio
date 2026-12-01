@@ -27,6 +27,12 @@ les règles de visibilité sont décrits dans
 
 ## Créer une clé API
 
+![La section Clés API des paramètres, avec trois annotations numérotées](assets/mcp-connect-agent.png)
+
+1. **Clés API** — sous **Sécurité** dans les paramètres.
+2. **Nouvelle clé API** — nommez-la, choisissez l’espace de travail, les permissions et une expiration.
+3. **Une clé existante** — seul son préfixe est conservé ; la clé complète n’est affichée qu’une fois, à la création.
+
 1. Connectez-vous à Projects Studio dans le navigateur (login + 2FA).
 2. **Paramètres → Clés API** → « Nouvelle clé API ».
 3. Renseignez :

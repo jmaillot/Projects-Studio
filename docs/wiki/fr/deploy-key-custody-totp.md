@@ -16,6 +16,11 @@ dérrière — perdre la clé fait perdre chaque secret 2FA, et chaque utilisate
 réinscrire. Cette section couvre tout le cycle de vie des clés : génération, injection,
 rotation, vérification et retrait.
 
+![La section Connexion en deux étapes des paramètres, avec deux annotations numérotées](assets/deploy-key-custody-totp.png)
+
+1. **Connexion en deux étapes** — sous **Sécurité** dans les paramètres.
+2. **Ajouter une deuxième étape** — l’enrôlement qu’un membre refait après une rotation de clé.
+
 ## Génération et injection de clé
 
 Générez une clé de 256 bits :

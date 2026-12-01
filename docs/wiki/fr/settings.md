@@ -41,6 +41,12 @@ Votre fuseau horaire dans une liste recherchable couvrant l’ensemble des
 zones IANA (les décalages sont calculés en direct, et restent donc justes
 à travers les changements d’heure) et vos formats de date et d’heure.
 
+![La page Paramètres sur Général, avec trois annotations numérotées dans la navigation de gauche](assets/settings.png)
+
+1. **Espace de travail** — le nom, l’URL, l’icône et les deux réglages valables pour tout l’espace.
+2. **Apparence** — couleur d’accent, densité et le thème de cet appareil.
+3. **Langue** — la langue de l’interface et le réglage de vérification orthographique.
+
 ## Espace de travail
 
 ### Membres (`members`)

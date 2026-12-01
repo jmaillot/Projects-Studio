@@ -20,6 +20,12 @@ accès à des projets au niveau du groupe plutôt que personne par personne.
 - Les équipes peuvent être modifiées et supprimées depuis la même page ;
   supprimer une équipe ne retire pas ses membres de l’espace de travail.
 
+![La page Équipes, avec trois annotations numérotées](assets/teams.png)
+
+1. **Une carte d’équipe** — ouvrez-la pour atteindre la page de l’équipe.
+2. **Nouvelle équipe** — nommez-la, choisissez une icône, ajoutez des membres.
+3. **Les compteurs** — combien de personnes et combien de projets l’équipe réunit.
+
 ## Les équipes au quotidien
 
 - **Assigner à une équipe** — choisissez une équipe dans le sélecteur

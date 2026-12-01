@@ -18,6 +18,12 @@ commande** — tapez pour filtrer les commandes (créer une tâche, changer le
 thème, sauter vers une page…), déplacez-vous avec `↑`/`↓`, exécutez avec
 `Entrée`, fermez avec `Échap`.
 
+![La palette de commandes ouverte sur la page Projets, avec trois annotations numérotées](assets/search-command-palette.png)
+
+1. **La palette** — `Ctrl/Cmd + K` l’ouvre de n’importe où.
+2. **Le champ de requête** — le badge indique le mode commande ou le mode recherche ; **Tab** bascule.
+3. **Les résultats** — les flèches déplacent, **Entrée** exécute, **Échap** ferme.
+
 - **Tab** bascule entre le mode commande et le **mode recherche** (le badge
   dans le champ montre où vous en êtes) ; `Retour arrière` sur une requête
   vide ramène au mode commande.

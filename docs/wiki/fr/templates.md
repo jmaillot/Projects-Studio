@@ -14,6 +14,12 @@ pour une tâche.
 
 ## Où vivent les modèles
 
+![La section Modèles des paramètres, avec trois annotations numérotées](assets/templates.png)
+
+1. **Modèles** — la section des paramètres qui contient tous les gabarits.
+2. **Nouveau modèle** — partez de zéro ; **Importer .md** reprend un fichier Markdown.
+3. **Un modèle existant** — modifiez-le, réordonnez-le ou supprimez-le.
+
 **Paramètres → Modèles** est le foyer des modèles. Il liste les modèles de
 **tâches** et de **projets** avec un aperçu de leurs tâches et sous-tâches,
 une étoile **Favori**, et un éditeur complet (**Nouveau modèle**, ou

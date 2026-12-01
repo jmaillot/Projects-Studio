@@ -35,6 +35,12 @@ personne y a accès.
 
 ## Les six vues
 
+![La vue Tableau d’un projet, avec trois annotations numérotées](assets/projects-and-views.png)
+
+1. **Onglets de vue** — Tableau, Liste, Table, Calendrier, Chronologie et Fichiers, tous lisant les mêmes tâches.
+2. **Paramètres du projet** — l’engrenage à côté du nom du projet ; **Webhooks** s’y trouve.
+3. **Une carte de tâche** — cliquez dessus pour ouvrir le tiroir de la tâche.
+
 Chaque page de projet porte des onglets pour les vues :
 
 | Vue | Idéale pour |

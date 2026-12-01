@@ -30,6 +30,12 @@ action :
 La route **Notifications** est le flux d’activité plus large — tout ce qui
 s’est passé autour de vous, pas seulement ce qui attend une réponse.
 
+![La page Notifications, avec trois annotations numérotées](assets/notifications-inbox.png)
+
+1. **Le filtre** — tout ou non lues.
+2. **Tout marquer comme lu** — efface le badge des non lues en un clic.
+3. **Une notification** — cliquez dessus pour rejoindre la tâche ou la page concernée.
+
 ## Notifications par e-mail
 
 **Paramètres → Notifications → E-mail** choisit quels e-mails vous recevez :

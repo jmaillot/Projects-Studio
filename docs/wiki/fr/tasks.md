@@ -21,6 +21,12 @@ tout ce qu’une tâche peut porter et la façon de travailler avec.
 
 ## Ce que porte une tâche
 
+![Le tiroir de la tâche ouvert sur la vue Tableau, avec trois annotations numérotées](assets/tasks.png)
+
+1. **Le tiroir de la tâche** — toute la tâche dans un seul panneau : titre, description, propriétés, sous-tâches, pièces jointes et commentaires.
+2. **Terminé** — marque la tâche comme terminée ; une tâche achevée propose **Rouvrir la tâche** à la place.
+3. **Propriétés de la tâche** — statut, priorité, assignation, dates, étiquettes, estimation et blocages dans une même grille.
+
 - **Statut** — Backlog, À faire, En cours, À valider, Terminé. Dans la
   fenêtre de statut, les touches `1`–`5` choisissent un statut sans la
   souris.

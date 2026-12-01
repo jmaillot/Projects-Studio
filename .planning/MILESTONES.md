@@ -1,5 +1,20 @@
 # Milestones
 
+## v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default (Shipped: 2026-12-01)
+
+**Phases completed:** 4 phases (130–133), 11 plans, 102 commits (`1b5e831d..d52342cf`), 212 files +10496/−2096 · suite 2940 pass / 0 fail / 32 skip · zero new npm dependencies (node:crypto / node:test only), zero DDL, zero pin moves · milestone audit **PASSED** (13/13 requirements, 10/10 cross-phase chains wired, E2E SSO complete ×3 modes) · milestone-end human UAT on a live Entra tenant: **3 PASS + 1 owner disposition**.
+
+**Key accomplishments:**
+- **Boot-derived fail-closed mode contract (Phase 130).** `pkce`/`secret`/`cert` resolved once at boot and frozen; ambiguity (secret+cert, cert-without-key, inline+`_FILE` doubles) throws with named reasons before `server.listen`; `*_FILE` credential variants incl. `\n`-escaped inline PEM for cert/key; secret-mode token POST byte-pinned BEFORE any dispatch code changed (P12); boot log names the mode, never credential contents.
+- **Cert mode: PS256 private_key_jwt, proven before wiring (Phase 131).** node:crypto-only assertion builder — `x5t#S256` = base64url(SHA-256(DER)), exact tenant issuer audience, per-exchange `jti`, exp ≤ 10 min — golden-vector suite green on the UNCHANGED exchangeCode before the dispatch commit; CERT_GOLDEN wire pin; IdP-side jti-replay refusal row; live-Entra validated (real tenant accepted the assertion, user landed signed-in).
+- **PKCE is a constant layer; flow state is honest (Phase 132).** Fresh S256 verifier per attempt in ALL three modes (mock-IdP byte assertions); consume-once flow state (hashed-at-rest, delete-on-first-use, replay row = no second token POST); TTL expiry via the `oidcNow` clock seam; true process-restart mid-login row; IdP code-reuse 400. Single-process in-memory state kept per owner ruling, limitation documented; multi-instance observation disposed satisfied-by-documentation.
+- **Operator surface + permanent review gates (Phase 133).** DEPLOY.md six-part rework: per-mode Entra checklists, all-`OIDC_*` env matrix, AADSTS symptom table (7000215 live-matched in the UAT failure drill; 7000218 real-tenant caveat — pkce-only is NOT guaranteed on every tenant, secret/cert fallback prescribed), zero-downtime rotation runbooks (walk validated live); `.env.example` refreshed; SEED-261130 discharged 7/7; `test/oidc-gates.test.mjs` pins no-leak/no-compare/no-oracle permanently in `npm test` (review-hardened: occurrence-level compare scan with WR-01/02 tripwires, string-aware sink walker, enum-strict ingest).
+- **UAT findings shipped, not parked.** Token-fetch failures now surface a sanitized AADSTS code (digits + error slug only; `error_description` never read — no-oracle held, T-108-06 discipline), making the documented diagnosis flow executable; the mode-aware sign-in UI hint was removed at owner request (mode disclosure = boot log + DEPLOY.md; `/api/config oidcMode` kept, boot-frozen and tested).
+
+**Carried debt / advisories:** inert `api.oidcMode` getter (no UI consumer since hint removal — clean up or revive in a future milestone) · mock-IdP `rejectCodeReuse` knob is test-only infra · gates (a)/(b) whitelists intentionally pin current oidc.js compare shapes (future non-whitelisted credential compares trip the gates by design) · house-wide timing-safe fix for 5 pre-existing internal routes deferred as backlog (132 review) · pkce-on-strict-tenants is an environment-side limitation (documented fallback).
+
+**Full detail:** [milestones/v3.16-ROADMAP.md](milestones/v3.16-ROADMAP.md) · requirements archive: [milestones/v3.16-REQUIREMENTS.md](milestones/v3.16-REQUIREMENTS.md) · audit: [v3.16-MILESTONE-AUDIT.md](v3.16-MILESTONE-AUDIT.md).
+
 ## v3.14 Backlog Debt Clearance (Shipped: 2026-11-30)
 
 **Phases completed:** 5 phases (121–125), 7 plans · gate 2832 tests / 2801 pass / 31 skip / 0 documented failures at `--test-concurrency=2` · zero new dependencies, zero product behaviour change · milestone audit passed (27/27 requirements, 0 blockers)

@@ -1,10 +1,10 @@
 # Projects Studio — project context
 
-*Last updated: 2026-11-30 at v3.16 milestone start (OIDC multi-mode token auth)*
+*Last updated: 2026-12-01 at v3.16 milestone close (OIDC multi-mode token auth shipped)*
 
 ## Current State
 
-**v3.15 MCP v2 — the Complete Agent Surface shipped 2026-11-30** (4 phases, 126–129, 7 plans, all verified 4/4-PASS with zero human items; milestone audit INTEGRATED — 5 cross-phase flows connected, 24/24 requirements WIRED, Tier C anti-coverage clean). The MCP server became the complete agent surface: doc tools (template instantiators byte-parity with the UI path, per-user views with blob-verbatim run_view + private-project redaction, admin-gated labels with same-tx rename re-point, self-scope notifications with honest attribution, read-only prefs); rich search (`search_tasks_advanced` — FTS5 + composable filters, per-row visibility intersection, revoke-then-search pinned, live-Postgres dual-engine cell); ops read-only behind capability inheritance (`ctx.caps` recomputed per call, backup trio byte-mirroring REST with the frozen D-19 payload, governance pair behind the D-128-1 hardened gate — isInstanceAdmin AND superAccess, deliberately stricter than REST, kill-switch fixture-proven); outbound push (per-session SSE riding the unchanged authenticate+rate-limit funnel, standard resources/subscribe, post-commit emit hooks on both sides of the no-import wall feeding one registry, hollow `{uri, kind, ts}` payloads, per-delivery visibility filter, fire-and-forget delivery, 30-min sweep). Registry 51 → **61 tools**. Baseline 2887/2855/0/32; pins data-a 634 / data-v 95 / data-r 64 / verbs 86. Zero new dependencies, zero DDL, zero skip, `src/locales/` untouched.
+**v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default shipped 2026-12-01** (4 phases, 130–133, 11 plans, 102 commits `1b5e831d..d52342cf`, 212 files +10496/−2096; milestone audit PASSED — 13/13 requirements, all cross-phase chains wired, E2E SSO complete ×3 modes; milestone-end human UAT: 3 PASS + 1 owner disposition). Self-hosters get a boot-derived, fail-closed auth mode — secret-less PKCE by default, secret mode byte-identical (pinned before refactor), cert mode via PS256 private_key_jwt (golden-proven, live-Entra validated) — PKCE always sent as a constant layer, consume-once flow state proven e2e against the bundled mock IdP, and the operator surface completed (DEPLOY.md per-mode checklists + all-`OIDC_*` env matrix + live-validated AADSTS table + rotation runbooks; permanent credential grep-gates inside `npm test`; sanitized AADSTS code surfacing in the callback log). Live-tenant findings shipped as improvements: pkce-only is not guaranteed on every Entra tenant (7000218 caveat documented, secret/cert fallback prescribed); the mode-aware sign-in UI hint was removed at owner request (disclosure = boot log + DEPLOY.md; `/api/config oidcMode` kept, boot-frozen). Zero new dependencies (node:crypto/node:test only), zero DDL, zero pin moves. Suite 2940 pass / 0 fail / 32 skip. Inert remnant flagged for a future milestone: `api.oidcMode` getter has no UI consumer since the hint removal.
 
 ## Next Milestone Goals
 
@@ -21,17 +21,21 @@ local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
 
-## Current Milestone: v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default
+## Milestone v3.16 OIDC Multi-Mode Token Auth — SHIPPED (2026-12-01)
+
+<details><summary>Archive of the v3.16 planning section (shipped — full detail in milestones/v3.16-ROADMAP.md)</summary>
 
 **Goal:** Let self-hosters run Entra ID SSO with no secret or certificate, while keeping secret and certificate auth available — PKCE always on, in all modes.
 
 **Target features:**
-- PKCE-only mode (public client, no credential) as the documented default
-- Client secret mode (current confidential behavior, preserved)
-- Client certificate mode (private_key_jwt, `x5t` thumbprint; inline PEM or file path for cert + key)
-- Fail-closed config resolution — exactly one mode, ambiguous config refused (D-02 no-oracle pattern)
-- Docs + settings UX: three-mode documentation, Entra admin setup per mode, PKCE-always explained, validation messaging
-- Seed: SEED-261130-oidc-token-auth-modes (owner-confirmed). Group claims / app-roles discussion out of scope.
+- PKCE-only mode (public client, no credential) as the documented default — shipped, with live-tenant caveat documented (7000218; secret/cert fallback prescribed)
+- Client secret mode (current confidential behavior, preserved) — shipped, byte-identical (byte-pin written before any refactor)
+- Client certificate mode (private_key_jwt, `x5t` thumbprint; inline PEM or file path for cert + key) — shipped, live-Entra validated
+- Fail-closed config resolution — exactly one mode, ambiguous config refused (D-02 no-oracle pattern) — shipped
+- Docs + settings UX: three-mode documentation, Entra admin setup per mode, PKCE-always explained, validation messaging — shipped (mode-aware UI hint removed at owner request post-UAT; disclosure = boot log + DEPLOY.md)
+- Seed: SEED-261130-oidc-token-auth-modes (owner-confirmed) — discharged 7/7. Group claims / app-roles discussion out of scope.
+
+</details>
 
 ---
 

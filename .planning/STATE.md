@@ -2,22 +2,22 @@
 gsd_state_version: "1.0"
 milestone: v3.16
 milestone_name: OIDC Multi-Mode Token Auth — Secret-less by Default
-current_phase: 133
-current_phase_name: Docs, Settings Surface & Security Review
-status: executing
-stopped_at: Phase 133 executed + verified (human_needed); review hardening applied
-last_updated: "2026-11-30T22:57:23.671Z"
-last_activity: 2026-11-30
-last_activity_desc: Phase 133 execution started
-state_head: 4d3fc49728d4d40688eb92d9006553ad4ffbebd1
+current_phase: null
+current_phase_name: null
+status: shipped
+stopped_at: v3.16 SHIPPED 2026-12-01 — milestone closed (audit passed, UAT 3 PASS + 1 disposition, archived, tagged v3.16)
+last_updated: "2026-12-01T12:30:00.000Z"
+last_activity: 2026-12-01
+last_activity_desc: Milestone completion — archive + tag
+state_head: null
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 4
   total_plans: 11
   completed_plans: 11
 ---
 
-# Project State: Projects Studio — v3.16 in planning (phases 130–133 defined)
+# Project State: Projects Studio — v3.16 SHIPPED (2026-12-01) — next milestone not yet started
 
 ## Project Reference
 

@@ -91,10 +91,10 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 130. Config Resolver & Backward-Compat Pin | 0/0 | Not started | - |
-| 131. Assertion Builder & Mode Dispatch | 2/3 | In Progress|  |
-| 132. Flow State Integrity & Mock-IdP E2E | 0/0 | Not started | - |
-| 133. Docs, Settings Surface & Security Review | 0/3 | Planned | - |
+| 130. Config Resolver & Backward-Compat Pin | 2/2 | Complete | 2026-12-01 |
+| 131. Assertion Builder & Mode Dispatch | 3/3 | Complete | 2026-12-01 |
+| 132. Flow State Integrity & Mock-IdP E2E | 3/3 | Complete | 2026-12-01 |
+| 133. Docs, Settings Surface & Security Review | 3/3 | Complete | 2026-12-01 |
 
 ## Coverage
 

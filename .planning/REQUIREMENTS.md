@@ -10,26 +10,26 @@ Requirements for this milestone. Each maps to roadmap phases (traceability below
 
 ### Mode Resolution & Config
 
-- [ ] **OIDC-01**: Self-hoster can run OIDC SSO with no credential at all (PKCE-only, public client) — mode derived when no credential env vars are set (documented default)
-- [ ] **OIDC-02**: Self-hoster can configure client secret mode — existing confidential behavior preserved, token POST body byte-identical (byte-pin test written before any dispatch refactor, per P12)
-- [ ] **OIDC-03**: Self-hoster can configure client certificate mode (private_key_jwt: PS256, `x5t#S256` = base64url(SHA-256(DER)), `aud` = exact tenant token endpoint URL, `jti` per exchange, `exp` ≤ 10 min, RS256/SHA-1 `x5t` documented as fallback)
-- [ ] **OIDC-04**: Credentials can be provided inline PEM or via `*_FILE` path variants: `OIDC_CLIENT_CERT[_FILE]`, `OIDC_CLIENT_KEY[_FILE]`, `OIDC_CLIENT_SECRET[_FILE]`
-- [ ] **OIDC-05**: Ambiguous config fails closed — both secret and cert set, cert-without-key, or both inline and `_FILE` variants set → refused with clear log, never silently picked (D-02 no-oracle preserved)
-- [ ] **OIDC-06**: Legacy configs never boot-refuse — a previously-booting config keeps booting identically after upgrade (P12 owner ruling)
-- [ ] **OIDC-07**: Boot log affirms the resolved mode (`oidc: mode=pkce|secret|cert`), never credential contents (owner ruling: success-only logging)
+- [x] **OIDC-01**: Self-hoster can run OIDC SSO with no credential at all (PKCE-only, public client) — mode derived when no credential env vars are set (documented default)
+- [x] **OIDC-02**: Self-hoster can configure client secret mode — existing confidential behavior preserved, token POST body byte-identical (byte-pin test written before any dispatch refactor, per P12)
+- [x] **OIDC-03**: Self-hoster can configure client certificate mode (private_key_jwt: PS256, `x5t#S256` = base64url(SHA-256(DER)), `aud` = exact tenant token endpoint URL, `jti` per exchange, `exp` ≤ 10 min, RS256/SHA-1 `x5t` documented as fallback)
+- [x] **OIDC-04**: Credentials can be provided inline PEM or via `*_FILE` path variants: `OIDC_CLIENT_CERT[_FILE]`, `OIDC_CLIENT_KEY[_FILE]`, `OIDC_CLIENT_SECRET[_FILE]`
+- [x] **OIDC-05**: Ambiguous config fails closed — both secret and cert set, cert-without-key, or both inline and `_FILE` variants set → refused with clear log, never silently picked (D-02 no-oracle preserved)
+- [x] **OIDC-06**: Legacy configs never boot-refuse — a previously-booting config keeps booting identically after upgrade (P12 owner ruling)
+- [x] **OIDC-07**: Boot log affirms the resolved mode (`oidc: mode=pkce|secret|cert`), never credential contents (owner ruling: success-only logging)
 
 ### PKCE Layer
 
-- [ ] **OIDC-08**: PKCE (S256 verifier/challenge) is sent in ALL three modes — generated per login attempt (fresh verifier, never reused), stored with flow state, exchanged once (RFC 9700 / OAuth 2.1 mandate; never regress the secret-less path)
+- [x] **OIDC-08**: PKCE (S256 verifier/challenge) is sent in ALL three modes — generated per login attempt (fresh verifier, never reused), stored with flow state, exchanged once (RFC 9700 / OAuth 2.1 mandate; never regress the secret-less path)
 
 ### Crypto & Dispatch
 
-- [ ] **OIDC-09**: Client assertion builder produces per-exchange signed JWTs via node:crypto only (zero new dependencies), proven standalone with golden vectors before wiring into `exchangeCode`
-- [ ] **OIDC-10**: Inline PEM loader tolerates raw multi-line AND `\n`-escaped forms (owner ruling); cert+key pair parsed and validated at boot — no lazy failure at first token exchange (P5)
+- [x] **OIDC-09**: Client assertion builder produces per-exchange signed JWTs via node:crypto only (zero new dependencies), proven standalone with golden vectors before wiring into `exchangeCode`
+- [x] **OIDC-10**: Inline PEM loader tolerates raw multi-line AND `\n`-escaped forms (owner ruling); cert+key pair parsed and validated at boot — no lazy failure at first token exchange (P5)
 
 ### Verification
 
-- [ ] **OIDC-11**: All three modes pass mock-IdP e2e — consume-once flow invariant, fresh verifier per attempt, restart mid-login handled gracefully (in-memory flow state kept per owner ruling; multi-instance limitation documented, no DDL)
+- [x] **OIDC-11**: All three modes pass mock-IdP e2e — consume-once flow invariant, fresh verifier per attempt, restart mid-login handled gracefully (in-memory flow state kept per owner ruling; multi-instance limitation documented, no DDL)
 
 ### Docs & UX
 
@@ -61,16 +61,16 @@ Requirements for this milestone. Each maps to roadmap phases (traceability below
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| OIDC-01 | Phase 130 | Pending |
-| OIDC-02 | Phase 130 | Pending |
-| OIDC-03 | Phase 131 | Pending |
-| OIDC-04 | Phase 130 | Pending |
-| OIDC-05 | Phase 130 | Pending |
-| OIDC-06 | Phase 130 | Pending |
-| OIDC-07 | Phase 130 | Pending |
-| OIDC-08 | Phase 132 | Pending |
-| OIDC-09 | Phase 131 | Pending |
-| OIDC-10 | Phase 131 | Pending |
-| OIDC-11 | Phase 132 | Pending |
-| OIDC-12 | Phase 133 | Executed |
-| OIDC-13 | Phase 133 | Executed |
+| OIDC-01 | Phase 130 | Complete |
+| OIDC-02 | Phase 130 | Complete |
+| OIDC-03 | Phase 131 | Complete |
+| OIDC-04 | Phase 130 | Complete |
+| OIDC-05 | Phase 130 | Complete |
+| OIDC-06 | Phase 130 | Complete |
+| OIDC-07 | Phase 130 | Complete |
+| OIDC-08 | Phase 132 | Complete |
+| OIDC-09 | Phase 131 | Complete |
+| OIDC-10 | Phase 131 | Complete |
+| OIDC-11 | Phase 132 | Complete |
+| OIDC-12 | Phase 133 | Complete |
+| OIDC-13 | Phase 133 | Complete |

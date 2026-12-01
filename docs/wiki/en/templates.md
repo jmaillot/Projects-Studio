@@ -74,4 +74,4 @@ Notes or description text.
   in the import dialog as starting points.
 
 For the editor-facing format details, see the template import section of
-[`docs/project-templates.md`](../../project-templates.md) in the repository.
+the [Templates](templates.md) page.

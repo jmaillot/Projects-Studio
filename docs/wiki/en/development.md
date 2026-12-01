@@ -10,8 +10,8 @@ slug: development
 
 This page is a restructured guide for working on the Projects Studio codebase.
 For self-hosting — one Node container behind Traefik — read the deployment guide
-([`docs/DEPLOY.md`](../../DEPLOY.md)); for the optional Postgres backend, read
-[`docs/POSTGRES.md`](../../POSTGRES.md).
+([Self-Hosting Quick Start](deploy-quickstart.md)); for the optional Postgres backend, read
+the [Postgres Backend](postgres-backend.md) guide.
 
 ## Requirements
 

@@ -77,5 +77,4 @@ Texte de notes ou de description.
   sont proposés dans la fenêtre d’import comme points de départ.
 
 Pour les détails du format côté éditeur, voir la section d’import de modèles
-de [`docs/project-templates.md`](../../project-templates.md) dans le
-dépôt.
+de la page [Modèles](templates.md).

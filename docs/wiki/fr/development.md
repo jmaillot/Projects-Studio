@@ -10,8 +10,8 @@ slug: development
 
 Cette page est un guide remanié pour travailler sur le code de Projects Studio.
 Pour l'auto-hébergement — un conteneur Node derrière Traefik — lisez le guide de
-déploiement ([`docs/DEPLOY.md`](../../DEPLOY.md)) ; pour le backend Postgres
-optionnel, lisez [`docs/POSTGRES.md`](../../POSTGRES.md).
+déploiement ([Auto-hébergement : démarrage rapide](deploy-quickstart.md)) ; pour le backend Postgres
+optionnel, lisez le guide [Backend Postgres](postgres-backend.md).
 
 ## Prérequis
 

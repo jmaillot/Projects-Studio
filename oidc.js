@@ -352,8 +352,30 @@ export function verifyIdToken(idToken, jwkByKey, { issuer, audience, nonce, now 
 
 async function fetchJson(url, init = {}) {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`oidc fetch failed: ${res.status}`);
+  if (!res.ok) throw await oidcHttpError(res);
   return res.json();
+}
+
+/* Milestone-end UAT fix (2026-12-01): the token POST failure previously threw
+   only an HTTP status, so the operator-visible log carried NO AADSTS code —
+   DEPLOY.md's diagnosis flow ("read the code in container logs, match the
+   table row") was unexecutable. Enrichment is no-oracle-safe: we extract the
+   NUMERIC error code only (error_codes[0], digits) and the HTTP status. The
+   error_description is NEVER read — it can carry token fragments, request
+   echoes and tenant hints (T-108-06 discipline). A non-JSON body degrades to
+   the status-only form. Gate (a) note: this sink takes no credential
+   identifier, and the fixed strings here contain none. */
+async function oidcHttpError(res) {
+  let code = '';
+  try {
+    const body = await res.json();
+    const c = body?.error_codes?.[0];
+    if (typeof c === 'number' || typeof c === 'string') code = ` AADSTS${String(c).replace(/\D/g, '')}`;
+    if (body?.error) code += ` (${String(body.error).replace(/[^a-z_]/g, '')})`;
+  } catch {
+    /* non-JSON body — status-only error, still safe */
+  }
+  return new Error(`oidc fetch failed: ${res.status}${code}`);
 }
 
 export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {

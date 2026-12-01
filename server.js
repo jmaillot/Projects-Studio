@@ -7516,14 +7516,18 @@ async function handleApi(req, res, url) {
       await logSecurity(row.id, 'sso_login');
       res.writeHead(302, { Location: ssoRedirect });
       return res.end();
-    } catch {
+    } catch (err) {
       /* Pitfall 7: exchange/verification failures (timeout, HTTP error,
          malformed token) fail closed to the same generic redirect.
-         CARRY-03: ONE fixed non-interpolated line — the catch binds no
-         error variable and nothing rides exception text on this
-         un-scrubbed log site (an OIDC error body can carry token
-         fragments; T-108-06). */
-      logWarn('sso callback: token exchange or verification failed; redirecting to generic error');
+         CARRY-03: ONE fixed non-interpolated line — nothing rides exception
+         text on this un-scrubbed log site (an OIDC error body can carry
+         token fragments; T-108-06). Milestone-end UAT addition: the ONLY
+         exception text that may pass is the sanitized AADSTS numeric code
+         from oidcHttpError (digits + the safe error slug, description never
+         read) — extracted by whitelist regex so any other throw (network,
+         JS bug) still logs the fixed line verbatim with no interpolation. */
+      const aadsts = String(err?.message || '').match(/oidc fetch failed: \d+ AADSTS\d+( \([a-z_]+\))?/);
+      logWarn(`sso callback: token exchange or verification failed; redirecting to generic error${aadsts ? ` [${aadsts[0]}]` : ''}`);
       return errorRedirect();
     }
   }

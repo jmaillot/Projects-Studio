@@ -93,19 +93,24 @@ test('CARRY-02: the runs GET resolves the display name server-side via left join
   assert.match(slice, /u\.name as created_by_name/, 'the select aliases u.name as created_by_name (server-side resolution — no raw uid shipped for display)');
 });
 
-test('CARRY-03: the SSO callback outer catch logs ONE fixed non-interpolated line', () => {
+test('CARRY-03: the SSO callback outer catch logs the fixed line plus (optionally) ONLY the sanitized AADSTS code', () => {
   const s = serverSrc();
-  /* The locked CARRIED-ITEMS wording, verbatim, exactly once */
-  const hits = [...s.matchAll(/logWarn\('sso callback: token exchange or verification failed; redirecting to generic error'\)/g)];
+  /* The locked CARRIED-ITEMS wording, verbatim, exactly once — the fixed
+     prefix must remain non-interpolated. Milestone-end UAT amendment
+     (2026-12-01): the line may carry a bracketed suffix, but ONLY the
+     oidcHttpError-sanitized shape (status + AADSTS<digits> + optional
+     error slug) captured through a whitelist regex — the error
+     DESCRIPTION is never read at either site (T-108-06 holds). */
+  const hits = [...s.matchAll(/logWarn\(`sso callback: token exchange or verification failed; redirecting to generic error\$\{aadsts \? ` \[\$\{aadsts\[0\]\}\]` : ''\}`\)/g)];
   assert.equal(hits.length, 1, `the fixed logWarn appears exactly once (found ${hits.length})`);
   /* It sits in the callback outer catch, BEFORE the errorRedirect return */
-  const ctx = s.slice(hits[0].index - 200, hits[0].index + 200);
+  const ctx = s.slice(hits[0].index - 400, hits[0].index + 200);
   assert.ok(ctx.includes('return errorRedirect()'), 'the fixed line sits in the generic-error catch');
-  /* The catch stays unbound — NO e.message on this un-scrubbed log site */
-  const catchStart = s.lastIndexOf('catch {', hits[0].index);
-  assert.ok(catchStart > 0, 'the enclosing catch binds no error variable');
-  const catchBody = s.slice(catchStart, hits[0].index);
-  assert.ok(!/catch \(\w+\)/.test(catchBody.slice(catchBody.length - 20)), 'no error binding (Pitfall 7: nothing rides exception text)');
+  /* The ONLY interpolation is the whitelisted aadsts match — the sanitizer
+     regex must accept ONLY the oidcHttpError shape (digits + slug), so any
+     other throw logs the fixed prefix verbatim. */
+  assert.ok(s.includes('/oidc fetch failed: \\d+ AADSTS\\d+( \\([a-z_]+\\))?/'), 'the whitelist regex accepts only the sanitized oidcHttpError shape');
+  assert.ok(!/err\.message\s*\+|\$\{err\./.test(s.slice(hits[0].index, hits[0].index + 400)), 'no raw err.message interpolation anywhere near the log site');
 });
 
 test('CARRY-04: the DEPLOY.md symptom table carries the email-optional-claim row', () => {

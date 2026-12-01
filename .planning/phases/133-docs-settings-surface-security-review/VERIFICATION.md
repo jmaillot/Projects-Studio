@@ -1,7 +1,7 @@
 ---
 phase: 133-docs-settings-surface-security-review
 verified: 2026-11-30T23:59:00Z
-status: human_needed
+status: passed
 score: 5/5 must-haves verified
 covered_files:
   - .planning/phases/133-docs-settings-surface-security-review/133-01-PLAN.md
@@ -146,6 +146,11 @@ Milestone-end real-Entra UAT per D-133-9 (owner ruling — deferred alongside ph
 **Why human:** Rendered DOM + locale interpolation; automated tests cover only the /api/config payload.
 
 ### 2. AADSTS table + rotation runbook against a live tenant
+
+**Test:** Trigger one real failed exchange (e.g. wrong secret value) and confirm the table's symptom→cause→fix row matches; walk one secret-rotation cycle.
+**Result (2026-12-01, milestone-end UAT, real tenant):** PASS both parts.
+- **AADSTS walk:** corrupt secret value → UI generic error only (no-oracle held); container log carried `AADSTS7000215 (invalid_client)` — matching DEPLOY.md's "wrong secret value" row; the documented fix (copy the secret VALUE) restored sign-in. Bonus finding discharged first: the AADSTS code was only log-visible after `1caf1432` (sanitized code surfaced on fetch failure — the diagnosis flow DEPLOY.md presumes now actually works; committed as a phase follow-up). A second live finding: pkce mode on this tenant refuses redemption with AADSTS7000218 despite public-client toggle = Yes (Web-platform redirect forces confidential redemption) — environment-side, documented in DEPLOY.md (`298c952e`); pkce truth remains the mock-IdP e2e + byte pins.
+- **Rotation walk:** second secret created in Entra → swapped into `.env` → restart → sign-in OK → first secret expired → sign-in OK. Zero-downtime ordering as documented.
 
 **Test:** Trigger one real failed exchange (e.g. wrong secret value → expect 7000215 row) and walk one secret-rotation cycle per the runbook.
 **Expected:** Observed code matches the table's symptom→cause→fix and the fix resolves it; rotation is zero-downtime as documented.

@@ -284,7 +284,82 @@ test('renderDocument: front matter + body in one call', () => {
 });
 
 /* ------------------------------------------------------------------ *
- * Task 2 — the corpus is the fixture (rendered below, after the      *
- * unit-suite commit; appended by task 2 of plan 135-01).             *
+ * Task 2 — the corpus is the fixture: render every real page and
+ * verify anchors, non-empty output and the naming ruling.            *
  * ------------------------------------------------------------------ */
+
+function corpusFiles(lang) {
+  return fs
+    .readdirSync(path.join(WIKI, lang))
+    .filter((n) => n.endsWith('.md'))
+    .sort()
+    .map((n) => path.join(WIKI, lang, n));
+}
+
+function renderCorpusPage(file, lang) {
+  const raw = fs.readFileSync(file, 'utf8');
+  const doc = parseWikiDoc(raw);
+  assert.ok(doc, `${path.relative(ROOT, file)}: front-matter schema must pass`);
+  const html = renderMarkdown(doc.body, { lang });
+  assert.ok(html.trim().length > 0, `${file}: rendered HTML must be non-empty`);
+  return { doc, html };
+}
+
+test('full corpus: every page parses, renders non-empty HTML, anchors resolve, no "gr8r"', () => {
+  let count = 0;
+  for (const lang of ['en', 'fr']) {
+    for (const file of corpusFiles(lang)) {
+      count++;
+      const { html } = renderCorpusPage(file, lang);
+
+      /* every in-page anchor link must hit a generated heading id */
+      const ids = new Set([...html.matchAll(/<h[1-6] id="([^"]+)"/g)].map((m) => m[1]));
+      const anchors = [...html.matchAll(/<a href="#([^"]+)"/g)].map((m) => m[1]);
+      for (const anchor of anchors) {
+        assert.ok(ids.has(anchor), `${path.relative(ROOT, file)}: in-page anchor #${anchor} does not resolve to a heading id`);
+      }
+
+      /* owner ruling: the rendered page must never contain the old name */
+      assert.ok(!/gr8r/i.test(html), `${path.relative(ROOT, file)}: rendered output contains "gr8r"`);
+    }
+  }
+  assert.ok(count >= 62, `expected the 62-file corpus, found ${count}`);
+});
+
+test('full corpus: the verified construct set renders through the real pages', () => {
+  /* tables exist and render as tables (corpus: 26 table files) */
+  let tableFiles = 0;
+  let fenceFiles = 0;
+  let fenceLangs = new Set();
+  let unicodeAnchors = 0;
+  for (const lang of ['en', 'fr']) {
+    for (const file of corpusFiles(lang)) {
+      const { doc, html } = renderCorpusPage(file, lang);
+      if (/<table>/.test(html)) tableFiles++;
+      const langClass = [...html.matchAll(/<code class="lang-([\w-]+)">/g)].map((m) => m[1]);
+      if (/<pre><code/.test(html)) fenceFiles++;
+      fenceLangs = new Set([...fenceLangs, ...langClass]);
+      if (/<a href="#[^"]*[éèàçô][^"]*"/.test(html)) unicodeAnchors++;
+    }
+  }
+  assert.ok(tableFiles >= 26, `expected ≥26 table-bearing pages across both languages, got ${tableFiles}`);
+  assert.ok(fenceFiles >= 30, `expected ≥30 fenced pages across both languages, got ${fenceFiles}`);
+  for (const lang of ['json', 'sh', 'bash', 'dotenv', 'yaml', 'sql', 'markdown', 'cron']) {
+    assert.ok(fenceLangs.has(lang), `fence language missing from rendered corpus: ${lang}`);
+  }
+  assert.ok(unicodeAnchors > 0, 'unicode FR anchors must exist in the rendered corpus');
+});
+
+test('full corpus: literal <placeholders> survive as escaped text everywhere', () => {
+  for (const lang of ['en', 'fr']) {
+    for (const file of corpusFiles(lang)) {
+      const { html } = renderCorpusPage(file, lang);
+      const raw = fs.readFileSync(file, 'utf8');
+      for (const ph of [...raw.matchAll(/<([a-zA-Z][\w.-]*(?:-[\w.-]+)+)>/g)].map((m) => m[0])) {
+        assert.ok(html.includes(escapeHtml(ph)), `${path.relative(ROOT, file)}: placeholder ${ph} must render escaped`);
+        assert.ok(!new RegExp('<' + ph.slice(1, -1) + '[^a-zA-Z0-9.-]').test(html), `${path.relative(ROOT, file)}: placeholder ${ph} leaked as a tag`);
+      }
+    }
+  }
+});
 

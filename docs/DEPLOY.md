@@ -97,7 +97,7 @@ The repository is private, so use a read-only deploy key.
 ```sh
 ssh-keygen -t ed25519 -f ~/.ssh/projects_deploy -N '' -C 'projects server deploy'
 gh repo deploy-key add ~/.ssh/projects_deploy.pub \
-  --repo jmaillot/projects --title 'projects server' --allow-write=false
+  --repo jmaillot/gr8r --title 'projects server' --allow-write=false
 scp ~/.ssh/projects_deploy root@SERVER_IP:/root/.ssh/projects_deploy
 ```
 
@@ -121,7 +121,7 @@ chmod 600 /root/.ssh/config
 ssh -T projects-github     # expect "successfully authenticated" (no shell)
 
 mkdir -p /opt/projects
-git clone projects-github:jmaillot/projects.git /opt/projects
+git clone projects-github:jmaillot/gr8r.git /opt/projects
 cd /opt/projects
 ```
 
@@ -195,8 +195,9 @@ Each takes a comma-separated list of email domains and is tri-state: **unset** =
 reversible switch (remember to blank the value in `.env`, since a commented-out line means
 unset), a **list** = allowlist. Entries are canonicalized case-insensitively with trailing
 dots stripped, and matched by **exact membership**: `sub.example.com` is NOT admitted when
-`example.com` is listed — subdomains are never implicitly admitted, and no suffix or
-wildcard matching is performed. Malformed entries (empty or whitespace-only) are
+`example.com` is listed — subdomains are never implicitly admitted, and no suffix matching
+is performed. A lone `*` (the whole value) is the one exception: it is an explicit
+allow-every-domain wildcard. Malformed entries (empty or whitespace-only) are
 warn-and-clean: logged at boot, the entry is dropped, and the instance keeps running. Both
 vars are read once at boot, so tightening a list takes effect on restart; the boot log
 prints one summary line per var naming the resolved domains and their source
@@ -223,7 +224,8 @@ email address). Two properties matter to operators:
 `domains: door matrix` line listing every door with its resolved list — `signup:`,
 `invite-create:`, `invite-accept:`, `sso-jit:`, `sso-reconcile:` — so you can read from
 a single line exactly which door admits which domains (`off` = variable unset,
-`deny-all` = set-but-empty, otherwise the canonicalized list).
+`deny-all` = set-but-empty, `*` = the wildcard allow-all list, otherwise the canonicalized
+list).
 
 The code default is `TRUST_PROXY=false`: by default the app reads NO `X-Forwarded-*` header,
 so a directly exposed client cannot spoof its address and escape the per-IP throttles. Set
@@ -560,7 +562,7 @@ The first build takes a minute or two. Look for:
 
 ```
 bootstrap account: you@example.com
-projects studio listening on http://0.0.0.0:8080
+Projects Studio listening on http://0.0.0.0:8080
 ```
 
 If `ADMIN_PASSWORD` was empty, a generated password is printed **once** here. Save it.
@@ -1865,12 +1867,13 @@ Zero config = off-site copy disabled; the local-first behavior is unchanged.
 
 ### Enable the destination
 
-Two env variables turn the surface on; the per-task opt-in then lives in the
-backup UI (create/edit form, "Upload to S3"):
+Three env variables turn the surface on (`S3_BUCKET`, `S3_ACCESS_KEY_ID`,
+`S3_SECRET_KEY`); the per-task opt-in then lives in the backup UI (create/edit
+form, "Upload to S3"):
 
 | Variable | Meaning |
 |----------|---------|
-| `S3_ENDPOINT` | full endpoint URL, e.g. `https://s3.eu-west-1.amazonaws.com` or `http://minio.internal:9000`. **Plain `http://` triggers a probe warning** — payloads cross the network unencrypted; use TLS in production. |
+| `S3_ENDPOINT` | optional; full endpoint URL, e.g. `https://s3.eu-west-1.amazonaws.com` or `http://minio.internal:9000`. Leave it empty for AWS — the host is derived from `S3_REGION` (`https://s3.<region>.amazonaws.com`). **Plain `http://` triggers a probe warning** — payloads cross the network unencrypted; use TLS in production. |
 | `S3_BUCKET` | existing bucket name. **The server never creates the bucket** — probing reports `s3NoBucket` (NoSuchBucket) until you create it. |
 | `S3_ACCESS_KEY_ID` | access key id (secret-adjacent — it is logged nowhere) |
 | `S3_SECRET_KEY` | secret key — **secret**: never log it, never commit it |

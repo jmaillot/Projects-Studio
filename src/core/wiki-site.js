@@ -63,6 +63,19 @@ export function chromeLabels(lang) {
   return CHROME[lang] || CHROME.en;
 }
 
+/* Same-slug language switcher target: /wiki/{other}/{slug} when the slug
+   exists in the other language's page map, null when missing. The locked
+   missing-slug behavior is "disabled/greyed — never a silent redirect", so
+   a null target MUST render a disabled control, never a fallback link.
+   pagesOtherLang is the server's slug-keyed page map ({slug: page}) or any
+   object that has the slug as a key. */
+export function switcherTarget(slug, fromLang, pagesOtherLang) {
+  const other = fromLang === 'fr' ? 'en' : 'fr';
+  const pages = pagesOtherLang || {};
+  if (!(slug && Object.prototype.hasOwnProperty.call(pages, slug))) return null;
+  return '/wiki/' + other + '/' + slug;
+}
+
 /* /wiki, /wiki/, /wiki/{en,fr}, /wiki/{lang}/{slug} → {lang, slug} or null.
    Bare /wiki (no language) returns {lang:null, slug:null} — the redirect
    case; explicit /wiki/en/ normalizes to the index page. Anything beyond

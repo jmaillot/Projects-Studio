@@ -5,16 +5,16 @@ milestone_name: Documentation Wiki
 current_phase: 136
 current_phase_name: Screenshot Pipeline
 status: executing
-stopped_at: Completed 136-02-PLAN.md
-last_updated: "2026-12-01T22:09:49.974Z"
+stopped_at: Completed 136-03-PLAN.md
+last_updated: "2026-12-01T22:22:44.891Z"
 last_activity: 2026-12-01
 last_activity_desc: 136-02 executed — screenshot manifest, static contract suite, npm entry point
-state_head: e9eba9e3423e007b8a8d388564e7a770245d2b17
+state_head: 52e51273b42a2a21532c26d7eaf923400cd02278
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 24
-  completed_plans: 20
+  completed_plans: 21
   percent: 50
 ---
 
@@ -47,6 +47,7 @@ Last activity: 2026-12-01 — 136-02 screenshot manifest executed (3 tasks, 3 co
 |------|----------|-------|-------|
 | Phase 136 P01 | 7min | 3 tasks | 3 files |
 | Phase 136 P02 | 17min | 3 tasks | 3 files |
+| Phase 136 P03 | 105m | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -77,8 +78,8 @@ Last activity: 2026-12-01 — 136-02 screenshot manifest executed (3 tasks, 3 co
 
 ## Session Continuity
 
-**Last session:** 2026-12-01T22:09:49.905Z
-**Stopped at:** Completed 136-02-PLAN.md
+**Last session:** 2026-12-01T22:22:44.818Z
+**Stopped at:** Completed 136-03-PLAN.md
 **Resume file:** None
 
 - **Last action:** executed 136-02 — screenshot manifest: twelve captures as frozen, import-free data (VIEWPORT 1440×900 @2, WEB-keyed routes, declarative steps, numbered targets), an 8-test static contract suite, and `npm run wiki:screenshots` pinned outside `npm test`. Static suite 8/8; phase gate 21/21; full suite 3079 tests / 3047 pass / 0 fail / 32 skipped.
@@ -92,3 +93,6 @@ Last activity: 2026-12-01 — 136-02 screenshot manifest executed (3 tasks, 3 co
 - [Phase 136]: Wiki images: the renderer rejects foreign schemes and .svg at render time (not via CSP) and only an ordered list becomes a legend — imageSrc() is the single whitelist gate for the block and inline rules.
 - [Phase 136]: 136-02: the capture manifest is inert data — zero imports, frozen exports — so npm test can police all twelve captures without ever loading Playwright; selectors are validated by a positive attribute whitelist (data-a/data-in/data-r/data-sec/data-tab/data-v/data-k/data-id), not a test-id substring check.
 - [Phase 136]: 136-02: the twelve slugs are asserted as an explicit literal list, so a dropped or renamed capture fails loudly; 136-05 must translate the target labels recorded in the manifest rather than inventing new legend wording.
+- [Phase 136]: Two-phase boot on one temp DATA_DIR: boot 2's backfillMemberships() rewrites the membership id to the seeded profile m1, which is what makes the 13 seeded notifications visible — asserted before the browser opens
+- [Phase 136]: Playwright launched with handleSIGINT/SIGTERM/SIGHUP off and cleanup memoised as a promise plus a process.on('exit') backstop: Playwright's own SIGINT handler exits the process the moment ours returns, which leaked the temp data directory
+- [Phase 136]: Fixture POSTs use project id p1, never the key WEB: the route regex accepts both but the lookup is by id and WEB answers 404 (Pitfall 6)

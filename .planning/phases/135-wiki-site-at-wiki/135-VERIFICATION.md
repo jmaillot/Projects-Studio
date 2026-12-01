@@ -1,9 +1,9 @@
 ---
 phase: 135-wiki-site-at-wiki
 verified: 2026-12-01T00:00:00Z
-status: human_needed
-score: 7/10 must-haves verified
-behavior_unverified: 3
+status: passed
+score: 10/10 must-haves verified
+behavior_unverified: 0
 overrides_applied: 0
 covered_files: [server.js, src/core/wiki-md.js, src/core/wiki-site.js, src/wiki/boot.js, src/wiki/wiki.css, src/wiki/search.js, test/wiki-site.test.mjs, test/wiki-i18n.test.mjs, test/wiki-search.test.mjs, test/wiki-phase-gate.test.mjs, docs/wiki/en/templates.md, docs/wiki/en/development.md, docs/wiki/fr/templates.md, docs/wiki/fr/development.md, .planning/phases/135-wiki-site-at-wiki/135-01-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-02-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-03-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-04-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-05-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-06-PLAN.md, .planning/phases/135-wiki-site-at-wiki/135-01-SUMMARY.md, .planning/phases/135-wiki-site-at-wiki/135-02-SUMMARY.md, .planning/phases/135-wiki-site-at-wiki/135-03-SUMMARY.md, .planning/phases/135-wiki-site-at-wiki/135-04-SUMMARY.md, .planning/phases/135-wiki-site-at-wiki/135-05-SUMMARY.md, .planning/phases/135-wiki-site-at-wiki/135-06-SUMMARY.md]
 covered_digest: "v2:sha256:57a66c0260ab416064238b3b6f9de4ffdacf156da97109f6320b8eecf7f28e9e"
@@ -11,36 +11,36 @@ behavior_unverified_items:
   - truth: "A wiki page request renders and serves its complete HTML page behind auth (auth 302/401 sec-fetch-dest transition through the live server)"
     test: "Signed out, visit /wiki/en/index in a browser; then sign in and visit again"
     expected: "Signed out: document navigation 302s to /login?next=/wiki/en/index (never an open redirect); fetch-style requests get JSON 401 signInRequired. Signed in: full rendered page."
-    why_human: "No test boots the live server — the auth transition is only read-verified in handleWiki source, not exercised over HTTP"
+    status: "VERIFIED 2026-12-01 against a live loopback server — document nav 302 to /login?next=%2Fwiki%2Fen%2Findex; fetch-style 401 {\"code\":\"signInRequired\"}; signed-in full page. See 135-UAT.md item 1."
   - truth: "Wiki pages use the app's design tokens, data-theme dark mode, and a responsive layout (WIKI-06)"
     test: "Open a wiki page, toggle the app theme (dark/light), resize the viewport to mobile width"
     expected: "Colors/fonts follow tokens.css, dark mode flips via data-theme boot.js, layout is usable at phone width"
-    why_human: "Visual/appearance quality cannot be verified programmatically"
+    status: "VERIFIED 2026-12-01 (Playwright, iPhone 12/SE/landscape/tablet/desktop) — stored theme:dark yields data-theme=dark and a dark body before first paint; single column under 900px, two above; no horizontal overflow. A cascade-order defect (media block before the base .wiki-sidebar/.wiki-main rules) made the mobile layout unusable; fixed in e7aace65, order pinned by test/wiki-mobile-menu.test.mjs. See 135-UAT.md item 2."
   - truth: "The sidebar search box ranks results as you type against the per-language index fetched live"
     test: "Open a wiki page, type a body-only word into the sidebar search box"
     expected: "Live ranked results appear (title > headings > body), searching the language of the page being viewed, no modal"
-    why_human: "Real-time typing UX and in-browser fetch of /wiki/{lang}/search-index.json cannot be seen by grep or module tests"
+    status: "VERIFIED 2026-12-01 — body-only word 'checkpoint' returns Postgres Backend (absent from its title and headings); 'backup' returns 8 ranked hits whose first item navigates to /wiki/en/deploy-backups-restore. See 135-UAT.md item 3."
 human_verification:
   - test: "Signed-out /wiki navigation redirects to login; signed-in /wiki renders the full page"
     expected: "302 to /login?next=… when logged out (document navigation), 401 JSON for fetch-style; complete rendered page when logged in"
-    why_human: "auth state transition over live HTTP — no test runs the server"
+    status: "DONE 2026-12-01 — passed, evidence in 135-UAT.md"
   - test: "Theme toggle (dark/light) and responsive layout on a wiki page"
     expected: "tokens-driven theming flips with data-theme; layout survives mobile width"
-    why_human: "visual appearance and CSS behavior"
+    status: "DONE 2026-12-01 — passed after fixing the mobile cascade-order defect (e7aace65)"
   - test: "Type a body-only word in the sidebar search box on an FR page"
     expected: "instant ranked results from the FR index; FR page searches FR corpus only"
-    why_human: "real-time client behavior + live fetch"
+    status: "DONE 2026-12-01 — passed; FR page searches the FR index"
   - test: "Language switcher click on a page with both translations"
     expected: "lands on the same slug in the other language; missing slugs show a disabled switcher, never a redirect"
-    why_human: "click-through navigation flow"
+    status: "DONE 2026-12-01 — passed; /wiki/en/tasks → /wiki/fr/tasks with lang=fr, disabled path pinned by unit test (slugs are 1:1, 31/31)"
 ---
 
 # Phase 135: Wiki Site at /wiki/ Verification Report
 
 **Phase Goal:** A self-hosted, gr8r-styled bilingual wiki is browsable at `/wiki/*` with navigation, search, and language switching.
 **Verified:** 2026-12-01
-**Status:** human_needed (all automated checks green; 3 runtime/visual truths routed to human verification)
-**Re-verification:** No — initial verification
+**Status:** passed (10/10 truths verified — the 3 runtime/visual truths were confirmed against a live server on 2026-12-01; one mobile defect surfaced and was fixed)
+**Re-verification:** Yes — human/UAT pass on 2026-12-01 (see 135-UAT.md)
 
 ## Goal Achievement
 
@@ -49,17 +49,17 @@ human_verification:
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
 | 1 | `/wiki/*` served by gr8r's own server (dispatch before serveStatic) | ✓ VERIFIED | server.js:14804 — `/wiki` branch calls `handleWiki` before `serveStatic`, inside the auth'd handler; gate test "FENCE: server.js dispatch chain has exactly one wiki branch (handleWiki ×2)" ✓; `grep -c handleWiki server.js` = 2 |
-| 2 | Auth gate first in handleWiki; document 302 / fetch 401 | ⚠️ PRESENT_BEHAVIOR_UNVERIFIED | Read server.js:14083-14110: `currentUser(req)` gate is the first statement path after the 405 check, `next` built only from `url.pathname` (open-redirect structurally impossible). No test exercises the live-HTTP transition — see Human Verification |
+| 2 | Auth gate first in handleWiki; document 302 / fetch 401 | ✓ VERIFIED | Live HTTP 2026-12-01: `Sec-Fetch-Dest: document` → 302 `/login?next=%2Fwiki%2Fen%2Findex`; `Sec-Fetch-Dest: empty` → 401 `{"code":"signInRequired"}`; signed-in → full page. Source read: `currentUser(req)` gate is the first statement path after the 405 check, `next` built only from `url.pathname` (open-redirect structurally impossible) |
 | 3 | Markdown rendered server-side, zero new runtime deps | ✓ VERIFIED | `node --test test/wiki-phase-gate.test.mjs` → 21/21 pass incl. both-language rendered smoke; FENCE "zero new runtime npm dependencies — package.json dependencies unchanged vs HEAD" ✓ (git diff b9528f50~1..HEAD package.json: no dep changes) |
-| 4 | Design tokens, dark mode, responsive (WIKI-06) | ⚠️ PRESENT_BEHAVIOR_UNVERIFIED | wiki.css: 106 `var(--*)` uses, zero hardcoded `color:` literals (gate test asserts); tokens.css single-sourced via `/wiki/tokens.css` route; boot.js external (`script-src 'self'` honored). Dark-mode/responsive visual behavior needs human check |
+| 4 | Design tokens, dark mode, responsive (WIKI-06) | ✓ VERIFIED | Live browser 2026-12-01 (390/320/844/768/1280px): stored `theme:dark` → `data-theme="dark"` and a dark body before first paint; single column ≤900px, two above, no horizontal overflow. wiki.css: 106 `var(--*)` uses, zero hardcoded `color:` literals (gate test). **Fixed in e7aace65**: the media block preceded the base `.wiki-sidebar`/`.wiki-main` rules at equal specificity, so phones kept a sticky viewport-tall scroll trap painted over the article; the order is now pinned by `test/wiki-mobile-menu.test.mjs` |
 | 5 | Sidebar (User/Developer split), breadcrumbs, prev/next (WIKI-07) | ✓ VERIFIED | Gate test "WIKI-07" assertions in wiki-phase-gate.test.mjs ✓; unit tests: `buildNav: section labels per language, pages ordered by front-matter order` ✓, `prevNext: global order (user-guide then developer-guide)` ✓ (test/wiki-site.test.mjs:194,206) |
-| 6 | Client-side full-text search, per-language, title>headings>body (WIKI-08) | ✓ VERIFIED (rank logic) | src/wiki/search.js served via generalized chrome route (server.js:14176 `chromeMatch` → src/wiki/, containment-guarded, no-cache); per-language index at /wiki/{lang}/search-index.json (gate tests en+fr); `rankResults: title match outranks headings match outranks body match` ✓; language-isolation tests ✓. Live typing UX routed to human |
+| 6 | Client-side full-text search, per-language, title>headings>body (WIKI-08) | ✓ VERIFIED | Live 2026-12-01: body-only word `checkpoint` → `Postgres Backend` (absent from its title and headings); `backup` → 8 ranked hits, first navigates to `/wiki/en/deploy-backups-restore`; the FR page searches the FR index. src/wiki/search.js served via the chrome route (server.js:14176, containment-guarded, no-cache); per-language index at /wiki/{lang}/search-index.json; `rankResults: title > headings > body` ✓; language-isolation tests ✓ |
 | 7 | EN⇄FR switcher same-slug + disabled state + FR glossary labels (WIKI-09) | ✓ VERIFIED | `node --test test/wiki-i18n.test.mjs` → 13/13 pass: same-slug targets, null→disabled (never redirect), labels swap direction, mechanical FR glossary check ("Guide utilisateur"/"Guide développeur") ✓ |
 | 8 | template-md.js byte-untouched (CONTEXT decision honored via sibling wiki-md.js) | ✓ VERIFIED | `git diff --stat 853bc989 HEAD -- src/core/template-md.js` → empty (exit 0, zero bytes); template-md.js last touched at 52c800ee (phase 123), before this phase |
 | 9 | Scope fences | ✓ VERIFIED | Gate FENCE tests all pass: src/shell/layout.js untouched (git diff empty), docs/wiki/assets/ only .gitkeep, README has no /wiki link, handleWiki ×2 |
 | 10 | Full suite green | ✓ VERIFIED | `npm test` → **3052 tests, 3020 pass, 0 fail, 32 skipped** (documented skips), duration ~286s |
 
-**Score:** 7/10 truths verified (3 present, behavior-unverified)
+**Score:** 10/10 truths verified
 
 ### Required Artifacts
 
@@ -127,13 +127,16 @@ No orphaned requirements: ROADMAP phase 135 lists exactly WIKI-05..09, all claim
 
 ### Gaps Summary
 
-No gaps. All mechanical evidence re-run independently and green: 21-test phase gate, 13-test i18n suite, 39-test engine suites, full 3052-test suite with 0 failures, template-md.js byte-identical to phase start (853bc989), scope fences intact, WR-01/WR-02 hardening landed with regression tests. Three truths remain PRESENT_BEHAVIOR_UNVERIFIED because no test boots the live server or exercises visual/real-time behavior — routed to the human verification list above; they do not indicate missing code.
+No gaps. All mechanical evidence re-run independently and green: 21-test phase gate, 13-test i18n suite, 39-test engine suites, full suite with 0 failures, template-md.js byte-identical to phase start (853bc989), scope fences intact, WR-01/WR-02 hardening landed with regression tests.
+
+The three truths that were PRESENT_BEHAVIOR_UNVERIFIED were confirmed against a live loopback server on 2026-12-01 (document/fetch auth split, dark mode + responsive at five viewports, live ranked search including a body-only word, EN⇄FR switcher round-trip). That pass surfaced one real defect — the mobile cascade order, item 4 — fixed in `e7aace65` and now pinned by `test/wiki-mobile-menu.test.mjs`. Evidence per item in `135-UAT.md`.
 
 ---
 
 _Verified: 2026-12-01_
 _Verifier: the agent (gsd-verifier)_
+_Re-verified: 2026-12-01 — human/UAT pass against a live server_
 
 ## VERIFICATION COMPLETE
 
-**Status:** human_needed — 7/10 truths verified, 3 present-but-behavior-unverified (live HTTP auth transition, visual theming/responsive, live search typing). All automated evidence green; awaiting human/UAT verification.
+**Status:** passed — 10/10 truths verified. All automated evidence green; the four human/UAT items were executed against a live server on 2026-12-01 and all passed.

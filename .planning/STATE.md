@@ -1,72 +1,70 @@
 ---
-gsd_state_version: "1.0"
+gsd_state_version: '1.0'
 milestone: v3.17
 milestone_name: Documentation Wiki
-current_phase: 135
-current_phase_name: Wiki Site at /wiki/
-status: executing
-stopped_at: Phase 135 context gathered
-last_updated: "2026-12-01T15:21:11.567Z"
+current_phase: 136
+current_phase_name: Screenshot Pipeline
+status: ready_to_plan
+stopped_at: Phase 135 complete (UAT passed, suite green)
+last_updated: '2026-12-01T20:20:00.000Z'
 last_activity: 2026-12-01
-last_activity_desc: Phase 135 execution started
-state_head: 448790ae36e30f517beea41bcf65b5949eb6269b
+last_activity_desc: Phase 135 closed — UAT 4/4 passed, mobile defect fixed, suite green
+state_head: e7aace65e616e178e3627953787255708b9f72e0
 progress:
   total_phases: 4
-  completed_phases: 0
-  total_plans: 18
-  completed_plans: 12
-  percent: 0
+  completed_phases: 2
+  total_plans: 24
+  completed_plans: 18
+  percent: 50
 ---
 
-# Project State: Projects Studio — v3.16 SHIPPED (2026-12-01) — next milestone not yet started
+# Project State: Projects Studio — v3.17 Documentation Wiki (in progress)
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-11-30 at v3.16 milestone start)
+See: `.planning/PROJECT.md`
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace.
-- **Current focus:** v3.16 OIDC Multi-Mode Token Auth — PKCE-only default (secret-less), client secret preserved byte-identically, client certificate (private_key_jwt PS256 + x5t#S256).
-- **Roadmap:** `.planning/ROADMAP.md` — 4 phases (130–133), 13/13 requirements mapped.
-- **Requirements:** `.planning/REQUIREMENTS.md` — OIDC-01..OIDC-13.
-- **Research:** `.planning/research/SUMMARY.md` (HIGH) + STACK/FEATURES/ARCHITECTURE/PITFALLS streams.
-- **Seed:** SEED-261130-oidc-token-auth-modes (owner-confirmed).
+- **Current focus:** v3.17 Documentation Wiki — a bilingual EN/FR wiki served at `/wiki/*` by the app's own server, written from the running app.
+- **Roadmap:** `.planning/ROADMAP.md` — 4 phases (134–137), 16/16 requirements mapped.
+- **Requirements:** `.planning/REQUIREMENTS.md` — WIKI-01..WIKI-16.
 
 ## Current Position
 
-Phase: 135 (Wiki Site at /wiki/) — EXECUTING
-Plan: 1 of 6
-Status: Executing Phase 135
-Last activity: 2026-12-01 — Phase 135 execution started
+Phase: 136 (Screenshot Pipeline) — NOT STARTED, ready to plan
+Previous: 135 (Wiki Site at /wiki/) — COMPLETE 2026-12-01, UAT 4/4 passed
+Last activity: 2026-12-01 — Phase 135 closed out
 
 ## Performance Metrics
 
-| Phase | Plans | Tasks | Duration | Started | Completed |
-|-------|-------|-------|----------|---------|-----------|
-
-**Per-Plan Metrics:**
-
-| Plan | Duration | Tasks | Files |
-|------|----------|-------|-------|
+| Phase | Plans | Tasks | Duration | Started | Completed  |
+| ----- | ----- | ----- | -------- | ------- | ---------- |
+| 134   | 12    | —     | —        | —       | 2026-12-01 |
+| 135   | 6     | —     | —        | —       | 2026-12-01 |
 
 ## Accumulated Context
 
 ### Decisions (milestone-invariant)
 
-- **Ordering is load-bearing: 130 resolver+byte-pin → 131 assertion builder → 132 e2e mode matrix → 133 docs/review.** The resolver is the single fan-out point; the v3.15 secret-mode byte-pin test exists BEFORE any dispatch refactor; the builder is proven standalone by golden vectors before touching `exchangeCode`; e2e runs only when all three modes exist (one test per mode); docs land last but same-milestone.
-- **Owner rulings recorded 2026-11-30 (see REQUIREMENTS.md):** `OIDC_CLIENT_SECRET_FILE` yes (symmetry); boot log affirms resolved mode (success-only, never credential contents); flow state stays in-memory (single-process limitation documented, no DDL); legacy configs never boot-refuse; inline PEM accepts both raw and `\n`-escaped forms.
-- **Assertion spec pinned (owner-confirmed):** PS256, `x5t#S256` = base64url(SHA-256(DER)), `aud` = exact tenant token endpoint URL (from discovery, never a second constant), fresh `jti` per exchange, `exp` ≤ 10 min, `nbf` = now − 60s. RS256 + SHA-1 `x5t` documented fallback only.
-- **PKCE always sent in all three modes** — fresh verifier per login attempt, never reused, exchanged once (RFC 9700 / OAuth 2.1).
-- **Standing gates (milestone-invariant):** zero new npm dependencies (node:crypto only); no DDL; never boot-refuse legacy configs; D-02 no-oracle refusals (silent), success-only mode log; pins data-a 634 / data-v 95 / data-r 64 / verbs 86; ×5 locales same-commit for any UI/log key; dual-engine; prettier byte-identical; baseline 2887/2855/0/32 at `--test-concurrency=2`.
+- **Wiki content is runtime data.** `docs/wiki/{en,fr}/*.md` is read from disk per request, not bundled — so it ships in the Docker image (`COPY --from=build /app/docs/wiki ./docs/wiki`, commit `a9267e10`) and stays owner-editable without a code change (WIKI-04).
+- **`src/core/template-md.js` is byte-untouched.** The wiki renderer is a sibling, `src/core/wiki-md.js`; the template renderer's escaping contract was never widened for a second consumer.
+- **Wiki chrome labels live in a per-language dict in `src/core/wiki-site.js`**, never in `src/locales/` — the standalone pages must not couple to the SPA locale registry. FR terms follow `docs/i18n-fr-glossary.md`.
+- **CSP `script-src 'self'` is absolute on wiki pages.** No inline `<script>` ever; the theme boot, search and mobile menu are external modules (`/wiki/boot.js`, `/wiki/search.js`, `/wiki/nav.js`) served through the chrome route.
+- **CSS cascade order is load-bearing on the wiki stylesheet.** The `@media (max-width: 900px)` block must stay at the END of `src/wiki/wiki.css`: it and the base `.wiki-sidebar`/`.wiki-main` rules share specificity (0,1,0), so only source order makes the mobile rules win. Violating it silently re-breaks every phone (nav becomes a sticky viewport-tall scroll trap painted over the article). Pinned by `test/wiki-mobile-menu.test.mjs`.
+- **The wiki is auth-gated.** `/wiki/*` runs the same `currentUser` gate as the app: document navigations 302 to `/login?next=…` (built only from `url.pathname`), fetch-style requests get JSON 401 `signInRequired`.
+- **SSO mode disclosure stays in DEPLOY.md and the boot log only** — never a UI hint, never a wiki page. Checked at milestone end (WIKI-15).
+- **Standing gates:** zero new npm dependencies for the wiki (node: builtins only); no DDL; prettier byte-identical; full suite green at 0 documented failures.
 
 ### Open questions (decide at phase discuss)
 
-- **Phase 130:** exact refusal-vs-warn boundary for empty-string legacy env vars (P12 nuance — refuse must never break a previously-booting config).
-- **Phase 132:** mock-IdP aud derivation must ride the same config path as the real POST URL (`OIDC_ISSUER_OVERRIDE` variant pinned in e2e design).
-- **Phase 133:** DEPLOY.md ownership of the AADSTS9002327 public-client-flows semantics ambiguity (doc-read MEDIUM).
+- **Phase 136:** which app screens get screenshots (the wiki corpus currently has zero images and `docs/wiki/assets/` holds only `.gitkeep` — the fence asserted that through phase 135).
+- **Phase 136:** whether the annotation renderer should be an SVG overlay baked into the PNG or a separate sidecar — affects re-runnability.
+- **Phase 137:** README + Help-popover links were fenced OFF in phase 135 (gate tests assert `README.md` has no `/wiki` link and `src/shell/layout.js` has zero wiki references); both fences come down in 137.
 
 ### Todos
 
-- Phase 130 is ready to plan. 131 → 132 → 133 follow strictly in order.
+- Phase 136 is ready to plan. 137 follows.
+- Carried debt (documented, not this milestone): 126 WR-02/WR-03 regression-cell promotion; singleton-contention parks (WINDOWS :207-209).
 
 ### Blockers
 
@@ -74,14 +72,14 @@ Last activity: 2026-12-01 — Phase 135 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-12-01T14:57:22.894Z
-**Stopped at:** Phase 135 context gathered
-**Resume file:** .planning/phases/135-wiki-site-at-wiki/135-CONTEXT.md
+**Last session:** 2026-12-01
+**Stopped at:** Phase 135 closed
+**Resume file:** `.planning/phases/135-wiki-site-at-wiki/135-UAT.md`
 
-- **Last action:** ROADMAP.md + STATE.md written; REQUIREMENTS.md traceability filled.
-- **Next:** `/gsd-plan-phase 130` — the resolver-first phase with the byte-pin pre-condition.
-- **Carried debt (documented, not v3.16 scope):** 126 WR-02/WR-03 regression-cell promotion; singleton-contention parks (WINDOWS :207-209); settings read-only "resolved mode" display is IN scope this milestone (Phase 133, research P2 follow-up promoted).
+- **Last action:** phase 135 UAT executed against a live server (4/4 passed); mobile cascade defect fixed (`e7aace65`); D-12 Dockerfile test realigned to the shipped `docs/wiki`; ROADMAP/STATE reconciled.
+- **Next:** `/gsd-plan-phase 136` — Screenshot Pipeline (WIKI-10/11/12).
+- **Suite baseline:** 3061 tests, 3029 pass, 0 fail, 32 skipped.
 
 ## Decisions
 
-(none yet — phases not executed)
+- 2026-12-01 — Phase 135 closed on executed evidence, not on assertion: the four `human_needed` items were run against a live loopback server rather than accepted from the verifier's read of the source. That pass found a real mobile defect the automated gates could not see.

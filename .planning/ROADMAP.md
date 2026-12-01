@@ -125,7 +125,7 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 134. Docs Triage & Wiki Content Structure | 0/? | Not started | - |
-| 135. Wiki Site at /wiki/ | 0/? | Not started | - |
+| 134. Docs Triage & Wiki Content Structure | 12/12 | Complete | 2026-12-01 |
+| 135. Wiki Site at /wiki/ | 6/6 | Complete | 2026-12-01 |
 | 136. Screenshot Pipeline | 0/? | Not started | - |
 | 137. Integration & Quality | 0/? | Not started | - |

@@ -99,11 +99,15 @@ test('the Dockerfile runtime stage stays bare node + su-exec with exactly the pi
   // Phase 75 (UAT G-75-3): server.js and mcp.js import domains.js at runtime — ship it too (boot crash without it).
   // Phase 80 (GM-01): server.js imports groups.js at runtime (group-mapping save route) — ship it too (boot crash without it).
   // Phase 85 (85c2f06e): server.js imports roles.js at runtime (role guard chain) — ship it too (boot crash without it).
+  // Phase 135 (a9267e10): the wiki reads docs/wiki/{en,fr}/*.md from disk per request — the corpus is
+  // runtime data, and .dockerignore excludes docs/ wholesale, so the subtree is re-included from the
+  // build stage. Without it every /wiki/* route 500s with ENOENT in a container.
   assert.deepEqual(
     copyTargets.sort(),
     [
       'db-adapter.mjs',
       'dist',
+      'docs/wiki',
       'domains.js',
       'export',
       'groups.js',
@@ -122,6 +126,6 @@ test('the Dockerfile runtime stage stays bare node + su-exec with exactly the pi
       'webhook-retry.js',
       'webhook-ssrf.js',
     ],
-    `the runtime stage must copy exactly server.js, totp.js, oidc.js, mailer.js, tz.js, mcp.js, domains.js, groups.js, db-adapter.mjs, search-terms.mjs, webhook-ssrf.js, webhook-retry.js, webhook-formats.js, node_modules, seed.json, src, export and dist — found: ${copyTargets.join(' | ')} (D-12 as amended by Phase 45 D-03 + Phase 46 + Phase 54 + Phase 58 D-13 + Phase 67 G-67-1 + Phase 75 G-75-3 + Phase 80 GM-01)`,
+    `the runtime stage must copy exactly server.js, totp.js, oidc.js, mailer.js, tz.js, mcp.js, domains.js, groups.js, db-adapter.mjs, search-terms.mjs, webhook-ssrf.js, webhook-retry.js, webhook-formats.js, node_modules, seed.json, src, export, docs/wiki and dist — found: ${copyTargets.join(' | ')} (D-12 as amended by Phase 45 D-03 + Phase 46 + Phase 54 + Phase 58 D-13 + Phase 67 G-67-1 + Phase 75 G-75-3 + Phase 80 GM-01 + Phase 135 wiki corpus)`,
   );
 });

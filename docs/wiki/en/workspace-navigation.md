@@ -19,7 +19,7 @@ The sidebar lists your projects, then the shared destinations:
   what changed, what needs you.
 - **My Tasks** — every task assigned to you across all projects, for triage.
 - **Inbox** — notifications that need a reply or an action.
-- **Favorites** — projects and views you pinned.
+- **Favorites** — projects and tasks you pinned.
 - **Notifications** — the activity stream.
 - **Search** — find tasks, projects and people.
 - **Overview** and **Dashboard** — workspace-wide summaries.

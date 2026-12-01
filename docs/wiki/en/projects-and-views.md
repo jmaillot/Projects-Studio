@@ -52,5 +52,5 @@ Filter a project down to what matters — a label, a person, a status — then
 save that configuration as a **named saved view** from the view header
 (**Save current…**, or replace an existing one with **Replace**). Saved views
 appear in a popover in the project header; rename or delete them from the
-same menu. Combine saved views with **Favorites** to reach one-filter-away
-answers in a click.
+same menu, so a one-filter-away answer is a click away every time you open
+the project.

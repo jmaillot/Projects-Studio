@@ -15,8 +15,8 @@ things you return to; **My Tasks** holds the work assigned to you.
 
 - Add a project to favorites from its menu (**Add to favorites**); remove it
   the same way.
-- Saved views can be favorited too, so a filtered view you use daily is one
-  click away.
+- Add a task to favorites from its menu (**Add to favorites**); remove it
+  the same way.
 - Everything you pin appears under **Favorites** in the sidebar.
 
 ## My Tasks

@@ -53,7 +53,7 @@ description, jalons, progression et activité récente.
 
 Filtrez un projet sur ce qui compte — une étiquette, une personne, un statut —
 puis enregistrez cette configuration comme **vue enregistrée nommée** depuis
-l’en-tête de la vue (**Enregistrer la vue actuelle…**, ou remplacez une vue
+l'en-tête de la vue (**Enregistrer la vue actuelle**, ou remplacez une vue
 existante avec **Remplacer**). Les vues enregistrées apparaissent dans une
 fenêtre contextuelle de l’en-tête du projet ; renommez-les ou supprimez-les
 depuis le même menu, pour que la réponse « à un filtre d’écart » soit à un

@@ -26,7 +26,6 @@
    ===================================================================== */
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -56,7 +55,8 @@ const READY_INTERVAL_MS = 100;
 const SHOT_TIMEOUT_MS = 20_000;
 
 const runtime = { child: null, browser: null, dataDir: null, logs: [] };
-let cleanedUp = false;
+let cleanupPromise = null;
+let interrupted = false;
 
 function die(message) {
   console.error(`wiki-screenshots: ${message}`);
@@ -170,19 +170,29 @@ async function waitForHealth(logs) {
 }
 
 async function stopServer(child) {
-  if (!child || child.exitCode !== null || child.signalCode !== null) return;
-  const exited = once(child, 'exit').catch(() => {});
-  child.kill('SIGTERM');
-  const killTimer = setTimeout(() => {
-    try {
-      child.kill('SIGKILL');
-    } catch {
-      /* already gone */
-    }
-  }, 5000);
-  killTimer.unref();
-  await exited;
-  clearTimeout(killTimer);
+  if (!child) return;
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  /* Attach the listener before killing, and bound the wait: a promise that
+     never settles would let the event loop drain and the process exit with
+     the temp directory still on disk. The timer is deliberately NOT unref'd —
+     it must keep the process alive until the child is gone. */
+  await new Promise(resolve => {
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    child.once('exit', done);
+    child.once('error', done);
+    const timer = setTimeout(() => {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        /* already gone */
+      }
+      resolve();
+    }, 5000);
+    child.kill('SIGTERM');
+  });
 }
 
 /* Boot 1 (bootstrap) creates the workspace, the demo seed and the admin's
@@ -371,29 +381,61 @@ function assertCompleteOutput(shots) {
    5. Cleanup — on success, on throw and on SIGINT.
    ------------------------------------------------------------------------- */
 
+/* One cleanup for every exit path. The promise is memoised, not a boolean
+   guard: the signal handler starts the work and the `finally` in the main
+   path must AWAIT that same work — a boolean let the process exit while the
+   temp data directory was still on disk (#136-03 SIGINT probe). */
 async function cleanup() {
-  if (cleanedUp) return;
-  cleanedUp = true;
+  if (!cleanupPromise) cleanupPromise = runCleanup();
+  return cleanupPromise;
+}
+
+async function runCleanup() {
   if (runtime.browser) {
+    /* Bounded: closing a browser mid-screenshot can hang, and a hung await
+       with no handles left lets Node exit before the temp dir is removed. */
     try {
-      await runtime.browser.close();
+      await Promise.race([runtime.browser.close().catch(() => {}), delay(5000)]);
     } catch {
       /* nothing to close */
     }
     runtime.browser = null;
   }
-  await stopPhase();
+  try {
+    await stopPhase();
+  } catch {
+    /* the child is gone either way; the directory removal must still run */
+  }
   if (runtime.dataDir) {
-    fs.rmSync(runtime.dataDir, { recursive: true, force: true });
+    try {
+      fs.rmSync(runtime.dataDir, { recursive: true, force: true });
+    } catch {
+      /* best effort: the OS temp dir owns it if this fails */
+    }
     runtime.dataDir = null;
   }
 }
+
+/* Last-resort backstop: whatever path ends the process normally (including a
+   third-party process.exit), the temp data directory does not survive. */
+process.on('exit', () => {
+  if (!runtime.dataDir) return;
+  try {
+    fs.rmSync(runtime.dataDir, { recursive: true, force: true });
+  } catch {
+    /* best effort */
+  }
+  runtime.dataDir = null;
+});
 
 for (const [signal, code] of [
   ['SIGINT', 130],
   ['SIGTERM', 143],
 ]) {
   process.once(signal, () => {
+    /* An interrupted run is an expected abort: suppress the Playwright noise
+       that closing the browser provokes in the in-flight shot. */
+    interrupted = true;
     cleanup().finally(() => process.exit(code));
   });
 }
@@ -462,7 +504,10 @@ async function main(shots) {
   console.log(`instance ready — workspace ${slug}, ${seeded.projects} projects, ${seeded.members} members, ${seeded.visible} notifications`);
   await createFixtures(session, { slug, wsId });
 
-  const browser = await chromium.launch();
+  /* Playwright's own SIGINT handler calls process.exit(130) the moment ours
+     returns, which abandons an async cleanup mid-flight and leaves the temp
+     data directory behind. The handlers below own every exit path instead. */
+  const browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
   runtime.browser = browser;
   const ctx = await browser.newContext({
     viewport: { width: VIEWPORT.width, height: VIEWPORT.height },
@@ -507,10 +552,12 @@ if (list) {
 try {
   await main(selectShots(only));
 } catch (err) {
-  console.error(`wiki-screenshots: ${err?.message ?? err}`);
-  if (runtime.logs.length) {
-    console.error('  instance log (last 20 lines):');
-    for (const line of runtime.logs.slice(-20)) console.error(`  | ${line}`);
+  if (!interrupted) {
+    console.error(`wiki-screenshots: ${err?.message ?? err}`);
+    if (runtime.logs.length) {
+      console.error('  instance log (last 20 lines):');
+      for (const line of runtime.logs.slice(-20)) console.error(`  | ${line}`);
+    }
   }
   process.exitCode = 1;
 } finally {

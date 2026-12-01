@@ -93,11 +93,11 @@
   2. Re-running the script reproduces screenshots; annotations (red boxes, arrows, numbered callouts) are drawn from `locator.boundingBox()` on the described element — never eyeballed coordinates (WIKI-11).
   3. Every generated screenshot has been visually verified and iterated until annotations land on the intended element; vision-heavy verification may use DeepSeek V4.1 Flash Images, with GLM 5.3 Flash as the default for non-vision work (WIKI-12).
 
-**Plans:** 1/6 plans executed
+**Plans:** 2/6 plans executed
 
 Plans:
 - [x] 136-01-PLAN.md — renderer: block + inline image rule, figure/figcaption styling, image test matrix (WIKI-11)
-- [ ] 136-02-PLAN.md — manifest of the 12 captures + static contract suite + `npm run wiki:screenshots` (WIKI-10, WIKI-11)
+- [x] 136-02-PLAN.md — manifest of the 12 captures + static contract suite + `npm run wiki:screenshots` (WIKI-10, WIKI-11)
 - [ ] 136-03-PLAN.md — orchestrator: fail-closed preflight, throwaway seeded instance, login, fixtures, 12 raw PNGs (WIKI-10)
 - [ ] 136-04-PLAN.md — SVG overlay from `boundingBox()`, pixel-delta guard, publish 12 PNGs, retire the `.gitkeep` fence (WIKI-11, WIKI-12)
 - [ ] 136-05-PLAN.md — figures + numbered legends in 12 EN + 12 FR pages, corpus↔manifest↔assets contract (WIKI-11)
@@ -144,5 +144,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 134. Docs Triage & Wiki Content Structure | 12/12 | Complete | 2026-12-01 |
 | 135. Wiki Site at /wiki/ | 6/6 | Complete | 2026-12-01 |
-| 136. Screenshot Pipeline | 1/6 | Not started |  |
+| 136. Screenshot Pipeline | 2/6 | Not started |  |
 | 137. Integration & Quality | 0/? | Not started | - |

@@ -5,16 +5,16 @@ milestone_name: Documentation Wiki
 current_phase: 136
 current_phase_name: Screenshot Pipeline
 status: executing
-stopped_at: Completed 136-01-PLAN.md
-last_updated: "2026-12-01T21:48:35.802Z"
+stopped_at: Completed 136-02-PLAN.md
+last_updated: "2026-12-01T22:09:49.974Z"
 last_activity: 2026-12-01
-last_activity_desc: 136-01 executed — wiki image rendering (figure + figcaption legend)
-state_head: 9d226f2b3e688cd3ed0dc6d108709a71d374c6f0
+last_activity_desc: 136-02 executed — screenshot manifest, static contract suite, npm entry point
+state_head: e9eba9e3423e007b8a8d388564e7a770245d2b17
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 24
-  completed_plans: 19
+  completed_plans: 20
   percent: 50
 ---
 
@@ -31,9 +31,9 @@ See: `.planning/PROJECT.md`
 
 ## Current Position
 
-Phase: 136 (Screenshot Pipeline) — 136-01 complete, next is 136-02 (manifest + contract suite)
+Phase: 136 (Screenshot Pipeline) — 136-02 complete, next is 136-03 (capture orchestrator)
 Previous: 135 (Wiki Site at /wiki/) — COMPLETE 2026-12-01, UAT 4/4 passed
-Last activity: 2026-12-01 — 136-01 wiki image rendering executed (3 tasks, 3 commits)
+Last activity: 2026-12-01 — 136-02 screenshot manifest executed (3 tasks, 3 commits)
 
 ## Performance Metrics
 
@@ -46,6 +46,7 @@ Last activity: 2026-12-01 — 136-01 wiki image rendering executed (3 tasks, 3 c
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 136 P01 | 7min | 3 tasks | 3 files |
+| Phase 136 P02 | 17min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -67,7 +68,7 @@ Last activity: 2026-12-01 — 136-01 wiki image rendering executed (3 tasks, 3 c
 
 ### Todos
 
-- Phase 136 in progress: 136-01 done (renderer image support); 136-02..136-06 remain. 137 follows.
+- Phase 136 in progress: 136-01 (renderer image support) and 136-02 (manifest + static contract suite) done; 136-03..136-06 remain. 137 follows.
 - Carried debt (documented, not this milestone): 126 WR-02/WR-03 regression-cell promotion; singleton-contention parks (WINDOWS :207-209).
 
 ### Blockers
@@ -76,16 +77,18 @@ Last activity: 2026-12-01 — 136-01 wiki image rendering executed (3 tasks, 3 c
 
 ## Session Continuity
 
-**Last session:** 2026-12-01T21:48:35.732Z
-**Stopped at:** Completed 136-01-PLAN.md
+**Last session:** 2026-12-01T22:09:49.905Z
+**Stopped at:** Completed 136-02-PLAN.md
 **Resume file:** None
 
-- **Last action:** executed 136-01 — wiki image rendering: block image rule → `<figure>` + `<figcaption>` ordered legend, inline rule, token-only CSS, 10-case renderer matrix. 62 wiki tests green; full suite 3071 tests / 3039 pass / 0 fail / 32 skipped.
-- **Next:** `/gsd-execute-phase 136` continues with 136-02 (capture manifest + static contract suite + `npm run wiki:screenshots`). The `.gitkeep`-only fence at `test/wiki-phase-gate.test.mjs:410` is still in place — 136-04 retires it.
-- **Suite baseline:** 3071 tests, 3039 pass, 0 fail, 32 skipped.
+- **Last action:** executed 136-02 — screenshot manifest: twelve captures as frozen, import-free data (VIEWPORT 1440×900 @2, WEB-keyed routes, declarative steps, numbered targets), an 8-test static contract suite, and `npm run wiki:screenshots` pinned outside `npm test`. Static suite 8/8; phase gate 21/21; full suite 3079 tests / 3047 pass / 0 fail / 32 skipped.
+- **Next:** `/gsd-execute-phase 136` continues with 136-03 (the capture orchestrator that imports `SHOTS`/`VIEWPORT`). The `.gitkeep`-only fence at `test/wiki-phase-gate.test.mjs:410` is still in place — 136-04 retires it.
+- **Suite baseline:** 3079 tests, 3047 pass, 0 fail, 32 skipped. One unrelated flake seen once in `test/backup-scheduler.test.mjs` under `--test-concurrency=2` (13/13 in isolation, green on the next full run).
 
 ## Decisions
 
 - 2026-12-01 — Phase 136 screenshots are annotated at capture time, not post-processed: the overlay is injected into the live page from `locator.boundingBox()` before the shot, because Node ships no image library and the project forbids new runtime dependencies. The numbered legend stays in markdown so it is translatable and searchable.
 - 2026-12-01 — Phase 135 closed on executed evidence, not on assertion: the four `human_needed` items were run against a live loopback server rather than accepted from the verifier's read of the source. That pass found a real mobile defect the automated gates could not see.
 - [Phase 136]: Wiki images: the renderer rejects foreign schemes and .svg at render time (not via CSP) and only an ordered list becomes a legend — imageSrc() is the single whitelist gate for the block and inline rules.
+- [Phase 136]: 136-02: the capture manifest is inert data — zero imports, frozen exports — so npm test can police all twelve captures without ever loading Playwright; selectors are validated by a positive attribute whitelist (data-a/data-in/data-r/data-sec/data-tab/data-v/data-k/data-id), not a test-id substring check.
+- [Phase 136]: 136-02: the twelve slugs are asserted as an explicit literal list, so a dropped or renamed capture fails loudly; 136-05 must translate the target labels recorded in the manifest rather than inventing new legend wording.

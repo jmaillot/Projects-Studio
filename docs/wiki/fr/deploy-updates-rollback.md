@@ -6,6 +6,38 @@ lang: fr
 slug: deploy-updates-rollback
 ---
 
-<!-- STUB (134-09) : page jumelle de la version EN, traduction complète
-     prévue par le plan 134-12. -->
-La version anglaise fait foi : [Updates & Rollback](../en/deploy-updates-rollback.md).
+<!-- Dérivé de docs/DEPLOY.md §10 ; la version canonique s’y trouve, dérive vérifiée à la phase 137. -->
+
+# Mises à jour et retour arrière
+
+Mettre à jour une instance en cours d’exécution, c’est tirer, reconstruire, vérifier —
+avec une sauvegarde prise au préalable :
+
+```sh
+cd /opt/projects
+./backup.sh
+git pull
+docker compose up -d --build
+docker compose ps
+curl -fsS https://projects.example.com/api/health
+```
+
+Le point de terminaison de santé répond dès que le conteneur est démarré ; consultez le
+journal de démarrage pour une vision complète du lancement
+(`docker compose logs --tail=40 projects`).
+
+## Retour arrière vers un commit antérieur
+
+```sh
+git log --oneline -5
+git checkout <previous-sha>
+docker compose up -d --build
+```
+
+Cela laisse un HEAD détaché ; revenez avec `git switch main` une fois terminé.
+
+Les migrations de base de données sont additives, donc le volume survit aux
+reconstructions — mais prenez d’abord la sauvegarde. Voir
+[Sauvegardes et restauration](deploy-backups-restore.md) pour le répertoire d’archives
+et le manuel de restauration, ainsi que [Limites connues des mises à jour](deploy-troubleshooting-limits.md)
+sur la page de diagnostic pour les notes de versions historiques.

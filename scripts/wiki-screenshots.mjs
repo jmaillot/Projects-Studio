@@ -236,6 +236,19 @@ async function identity(session) {
   return { slug: ws.slug, wsId: ws.id, memberId: ws.memberId };
 }
 
+/* Node-side POST: no `Origin` header is sent, so the server's same-origin
+   check passes without a proxy. The body is read only to put it in the
+   failure message — never returned, never logged on success (T-136-08). */
+async function apiPost(pathname, session, body) {
+  const res = await fetch(BASE + pathname, {
+    method: 'POST',
+    headers: { cookie: `projects_session=${session}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`POST ${pathname} → ${res.status} ${await res.text()}`);
+  await res.arrayBuffer();
+}
+
 /* Fail closed BEFORE the browser opens. On a cold boot without seed.json the
    workspace is empty; on a single boot the visible-notification count is zero
    — the exact failure the two-phase boot exists to prevent, so it is
@@ -259,6 +272,27 @@ async function assertSeededWorkspace(session, slug) {
 }
 
 /* ---------------------------------------------------------------------------
+   3b. Fixtures — only where the seed lacks state (D-10).
+   ------------------------------------------------------------------------- */
+
+/* Two screens need state the demo seed does not carry, and both are
+   mandatory: two shots depend on them. The API-key response carries the
+   plaintext key ONCE and the webhook response carries a signing secret —
+   neither is read, logged or written anywhere (T-136-08). The API-keys screen
+   lists only the prefix, which is exactly what the shot needs. */
+async function createFixtures(session, { slug, wsId }) {
+  await apiPost('/api/keys', session, { label: 'OpenCode — laptop', scope: 'write', days: 90, workspaceId: wsId });
+  /* The project segment is the project ID `p1`, not the key `WEB`: the route
+     regex accepts both, but the lookup is by id and `WEB` answers 404
+     (Pitfall 6). `events` must be a non-empty subset of WEBHOOK_EVENTS. */
+  await apiPost(`/api/workspaces/${encodeURIComponent(slug)}/projects/p1/webhooks`, session, {
+    url: 'https://hooks.example.com/projects-studio',
+    format: 'teams-adaptive',
+    events: ['task.created', 'task.completed'],
+  });
+}
+
+/* ---------------------------------------------------------------------------
    4. Capture.
    ------------------------------------------------------------------------- */
 
@@ -274,11 +308,23 @@ function assertPng(buffer, slug) {
   return { width, height };
 }
 
+/* Declarative steps run after the `goto` and before the shot-level `waitFor`.
+   Wait on selectors, never on timers: `?tab=` in the URL is ignored by the
+   app, so tabs must be clicked (Pitfall 11). */
+async function runSteps(page, shot) {
+  for (const step of shot.steps ?? []) {
+    if (step.click) await page.locator(step.click).first().click();
+    if (step.fill) await page.locator(step.fill).first().fill(step.value);
+    if (step.waitFor) await page.waitForSelector(step.waitFor, { timeout: 15_000 });
+  }
+}
+
 async function capture(page, shot, slug) {
   const route = shot.route.replace('{slug}', slug);
   /* Never `waitUntil: 'load'` — index.html links Google Fonts and the event
      does not fire offline (Pitfall 2). */
   await page.goto(BASE + route, { waitUntil: 'domcontentloaded', timeout: SHOT_TIMEOUT_MS });
+  await runSteps(page, shot);
   await page.waitForSelector(shot.waitFor, { timeout: SHOT_TIMEOUT_MS });
   /* `globalThis.document` rather than the bare identifier: scripts/** is linted
      as Node, and this callback runs in the page (the e2e specs get browser
@@ -288,6 +334,19 @@ async function capture(page, shot, slug) {
   const { width, height } = assertPng(png, shot.slug);
   fs.writeFileSync(path.join(OUT, `${shot.slug}.png`), png);
   console.log(`${shot.slug}.png  ${width}×${height}  ${(png.length / 1024).toFixed(0)} KB`);
+}
+
+/* Every declared capture, exactly once, and nothing else in the output
+   directory. `.gitkeep` is not a stray: the default OUT keeps it so a fresh
+   clone still satisfies test/wiki-structure.test.mjs. */
+function assertCompleteOutput() {
+  const expected = new Set(SHOTS.map(shot => `${shot.slug}.png`));
+  const present = fs.readdirSync(OUT).filter(name => name.endsWith('.png'));
+  const missing = [...expected].filter(name => !present.includes(name));
+  const strays = present.filter(name => !expected.has(name));
+  if (missing.length || strays.length) {
+    throw new Error(`output is not exactly the manifest (missing: ${missing.join(', ') || 'none'}; strays: ${strays.join(', ') || 'none'})`);
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -343,9 +402,10 @@ async function main() {
   await bootPhase(dataDir);
 
   const session = await login();
-  const { slug } = await identity(session);
+  const { slug, wsId } = await identity(session);
   const seeded = await assertSeededWorkspace(session, slug);
   console.log(`instance ready — workspace ${slug}, ${seeded.projects} projects, ${seeded.members} members, ${seeded.visible} notifications`);
+  await createFixtures(session, { slug, wsId });
 
   const browser = await chromium.launch();
   runtime.browser = browser;
@@ -362,8 +422,19 @@ async function main() {
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
   await ctx.addCookies([{ name: 'projects_session', value: session, domain: HOST, path: '/' }]);
 
+  /* One page, sequential shots: removing/adding pages per shot costs ~1.4 s
+     of re-hydration each (136-RESEARCH Pattern 2). A fresh page is not needed
+     until the annotation overlay exists (136-04). */
   const page = await ctx.newPage();
-  await capture(page, SHOTS[0], slug);
+  for (const shot of SHOTS) {
+    try {
+      await capture(page, shot, slug);
+    } catch (err) {
+      throw new Error(`${shot.slug}: ${err?.message ?? err}`, { cause: err });
+    }
+  }
+  assertCompleteOutput();
+  console.log(`captured ${SHOTS.length}/${SHOTS.length} → ${OUT}`);
 }
 
 try {

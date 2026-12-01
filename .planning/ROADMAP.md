@@ -28,8 +28,8 @@
 
 ### Phase Checklist
 
-- [ ] **Phase 134: Docs Refresh, Triage & Wiki Content Structure** — refresh all canonical docs + full README rewrite, classify every doc, define the wiki page inventory and outline
-- [ ] **Phase 135: Wiki Site at /wiki/** — serve + render markdown, gr8r-styled UI, nav, search, EN/FR switcher
+- [x] **Phase 134: Docs Refresh, Triage & Wiki Content Structure** — refresh all canonical docs + full README rewrite, classify every doc, define the wiki page inventory and outline
+- [x] **Phase 135: Wiki Site at /wiki/** — serve + render markdown, Projects-Studio-styled UI, nav, search, EN/FR switcher
 - [ ] **Phase 136: Screenshot Pipeline** — re-runnable Playwright script, seeded demo instance, DOM-box annotations, visual verification
 - [ ] **Phase 137: Integration & Quality** — Help-popover + README links, tests, owner rulings check, CHANGELOG
 
@@ -102,22 +102,22 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| WIKI-01 | Phase 134 | Pending |
-| WIKI-02 | Phase 134 | Pending |
-| WIKI-03 | Phase 134 | Pending |
-| WIKI-04 | Phase 134 | Pending |
-| WIKI-05 | Phase 135 | Pending |
-| WIKI-06 | Phase 135 | Pending |
-| WIKI-07 | Phase 135 | Pending |
-| WIKI-08 | Phase 135 | Pending |
-| WIKI-09 | Phase 135 | Pending |
+| WIKI-01 | Phase 134 | Complete |
+| WIKI-02 | Phase 134 | Complete |
+| WIKI-03 | Phase 134 | Complete |
+| WIKI-04 | Phase 134 | Complete |
+| WIKI-05 | Phase 135 | Complete |
+| WIKI-06 | Phase 135 | Complete |
+| WIKI-07 | Phase 135 | Complete |
+| WIKI-08 | Phase 135 | Complete |
+| WIKI-09 | Phase 135 | Complete |
 | WIKI-10 | Phase 136 | Pending |
 | WIKI-11 | Phase 136 | Pending |
 | WIKI-12 | Phase 136 | Pending |
 | WIKI-13 | Phase 137 | Pending |
 | WIKI-14 | Phase 137 | Pending |
 | WIKI-15 | Phase 137 | Pending |
-| WIKI-16 | Phase 134 | Pending |
+| WIKI-16 | Phase 134 | Complete |
 
 **Coverage:** 16/16 requirements mapped (phases 134–137), no orphans.
 

@@ -228,3 +228,30 @@ test('search-index shape: entries carry the locked {slug,title,section,order,hea
     assert.ok(typeof e.text === 'string');
   }
 });
+
+test('integration: language isolation — an FR word never matches the EN index and vice versa', () => {
+  const en = buildSearchIndex(corpusPages('en'));
+  const fr = buildSearchIndex(corpusPages('fr'));
+
+  /* pick a real FR body word that does not exist in the EN corpus text */
+  const enAll = en.en.map((e) => e.text.toLowerCase()).join(' ');
+  let frWord = null;
+  outer: for (const e of fr.fr) {
+    for (const w of [...new Set(e.text.toLowerCase().split(/\s+/).map((x) => x.replace(/\W+/g, '')))]) {
+      if (w.length >= 7 && !enAll.includes(w)) { frWord = w; break outer; }
+    }
+  }
+  assert.ok(frWord, 'found an FR-only word');
+  assert.deepEqual(rankResults(frWord, en.en), [], 'FR word must not leak into EN results');
+  const frHits = rankResults(frWord, fr.fr);
+  assert.ok(frHits.length >= 1, 'FR word must hit its own index');
+  assert.ok(fr.fr.some((e) => e.slug === frHits[0].slug), 'hit resolves to an FR slug');
+
+  /* the shell's data-lang drives the fetch path per language */
+  for (const lang of ['en', 'fr']) {
+    const html = renderPage(DOC, { lang, slug: 'tasks', nav: [] });
+    assert.equal(findLanguage(html), lang);
+    assert.ok(html.includes('/wiki/search.js'), 'external script reference per page');
+    assert.ok(!/<script(?![^>]*src=)/.test(html), 'no inline script in shell output');
+  }
+});

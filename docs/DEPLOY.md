@@ -298,6 +298,16 @@ mutually exclusive modes, resolved once at boot from the environment (`oidc.js`
 - **`pkce` — the documented default for self-hosters.** No credential at all: no secret,
   no certificate, nothing to rotate or leak. The Entra app is registered as a public
   client and the redirect-URI allowlist becomes the primary security boundary.
+  ⚠️ **Real-tenant caveat (confirmed live, 2026-12-01):** pkce-only is **not guaranteed to
+  work on every Entra tenant**. Some tenants reject the credential-less token redemption
+  with `AADSTS7000218` even with *Allow public client flows* = Yes — e.g. when the redirect
+  URI is registered under the **Web** platform (which forces confidential redemption;
+  custom `https://` URIs cannot move to the Mobile/desktop platform), or where tenant
+  policy simply demands a credential. Entra's sign-in logs may still record the
+  interactive leg as success while the token POST fails. **If 7000218 persists after
+  verifying the toggle, fall back to `secret` or `cert` mode** — both send a credential
+  and are unaffected. pkce's invariant guarantees (no credential material, fresh
+  verifier per attempt) remain fully tested against the mock IdP regardless.
 - **`secret`** — for confidential-client deployments that prefer a client secret.
 - **`cert`** — for deployments whose security policy mandates certificate credentials
   (`private_key_jwt`: gr8r signs the client assertion with the private key).
@@ -330,7 +340,9 @@ New registration) — common to every mode:
 
 1. Name the app, select _Accounts in this organizational directory only_ (single tenant).
 2. Platform **Web**, redirect URI: `https://<your-host>/api/auth/oidc/callback` — this
-   exact path, HTTPS, no trailing slash.
+   exact path, HTTPS, no trailing slash. **Note:** the Web platform is the only one that
+   accepts a custom `https://` URI (Mobile/desktop rejects it) — see the pkce caveat
+   above for what that implies on strict tenants.
 3. Copy the Directory (tenant) ID and Application (client) ID from the overview page
    into `OIDC_TENANT_ID` / `OIDC_CLIENT_ID`.
 

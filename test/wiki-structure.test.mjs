@@ -100,3 +100,30 @@ test('no page hardcodes a GitHub URL', () => {
     }
   }
 });
+
+/* D-08 (v3.16 owner ruling): OIDC mode disclosure lives in DEPLOY.md + boot log
+   only, never in the UI — so it must never leak into a User Guide wiki page either.
+   A user-guide-section page carrying an operator-surface marker (a secret file env
+   var, a token-auth client-assertion method, an Entra error code, or a signing
+   cert thumbprint) would mean SSO operator content was invented in the end-user
+   corpus. This fence makes that mechanically impossible for every page later
+   plans write; the literal markers must appear here (in the test file) to be
+   greppable, which is the only sanctioned place for them outside DEPLOY.md. */
+const SSO_OPERATOR_MARKERS = [
+  'OIDC_CLIENT_SECRET_FILE',
+  'private_key_jwt',
+  'AADSTS',
+  'x5t#S256',
+];
+
+test('SSO fence: user-guide pages carry no OIDC operator content (D-08)', () => {
+  for (const lang of LANGS) {
+    for (const rel of listPages(lang)) {
+      const fm = parseFrontMatter(fs.readFileSync(path.join(WIKI, rel), 'utf8'), rel);
+      if (fm.section !== 'user-guide') continue;
+      for (const marker of SSO_OPERATOR_MARKERS) {
+        assert.ok(!fm.body.includes(marker), `${rel}: user-guide page must not contain SSO operator marker ${JSON.stringify(marker)} (D-08)`);
+      }
+    }
+  }
+});

@@ -69,6 +69,18 @@ docs — true, and meaningless to anyone installing the product. The sidebar's s
 titles are now bold and foldable (`<details>`, so no script under `script-src 'self'`),
 with the section holding the current page open by default.
 
+**Seven more pages illustrated (2026-12-02):** the read-through also found pages that
+described a screen and never showed it — navigation, keyboard shortcuts, My Tasks, the
+invite dialog, the S3 destination form, the Push settings and the SSO sign-in card. Each
+now carries a capture with a numbered legend in both languages, and three of them needed
+the capture instance to be configured (S3 credentials, an OIDC registration) or to be
+photographed signed out, so `npm run wiki:screenshots` now boots one throwaway instance
+per capability a screen declares. Vision review caught three wrong pictures — a box on
+half a key chord, a box on one retention input where the sentence names all four counts,
+and a "Browser blocked" badge that was the headless browser's own denial rather than the
+deployment's state — and each was fixed in the manifest and re-shot, never by nudging a
+coordinate.
+
 **Owner rulings respected (WIKI-15):** the OIDC mode disclosure stays in the boot log and the
 documentation. The wiki states the rule and never advertises the mode in the UI; a fence with a
 negative control enforces it, and the audit records the per-page verdict

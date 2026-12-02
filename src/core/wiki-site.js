@@ -208,10 +208,20 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
     : '<span class="wiki-lang-switch wiki-lang-switch--disabled" aria-disabled="true" title="' +
       escapeHtml(labels.otherLang) + '">' + escapeHtml(labels.otherLang) + '</span>';
 
+  /* WIKI-07: sidebar sections. A section is a native <details> disclosure —
+     no script needed (CSP forbids inline JS and the nav has no build step),
+     and it stays usable with scripting off. A section is expanded when it
+     holds the page being read; on pages that belong to no section (the
+     index, the 404) every section stays expanded so the whole map is
+     browsable. <h2> inside <summary> is the one heading element the spec
+     allows there, so the outline and the toggle are the same control. */
+  const anyActive = nav.some((section) => section.pages.some((p) => p.slug === slug));
   const navHtml = nav
-    .map(
-      (section) =>
-        '<section class="wiki-nav-section">\n<h2 class="wiki-nav-heading">' + escapeHtml(section.label) + '</h2>\n<ul>\n' +
+    .map((section) => {
+      const open = !anyActive || section.pages.some((p) => p.slug === slug);
+      return (
+        '<section class="wiki-nav-section">\n<details class="wiki-nav-group"' + (open ? ' open' : '') + '>\n' +
+        '<summary class="wiki-nav-heading"><h2>' + escapeHtml(section.label) + '</h2></summary>\n<ul>\n' +
         section.pages
           .map(
             (p) =>
@@ -220,8 +230,9 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
               '>' + escapeHtml(p.title) + '</a></li>',
           )
           .join('\n') +
-        '\n</ul>\n</section>',
-    )
+        '\n</ul>\n</details>\n</section>'
+      );
+    })
     .join('\n');
 
   const prevHtml = prev

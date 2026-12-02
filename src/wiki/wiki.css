@@ -259,13 +259,61 @@ a:hover {
   margin-top: var(--s-5);
 }
 
+/* Section title: bold, sentence case, full-width click target. The native
+   marker is suppressed in favour of the chevron below so the rotation is
+   ours to animate; both pseudo-elements are needed (Safari keeps the
+   webkit one alive after list-style:none). */
 .wiki-nav-heading {
-  margin: 0 0 var(--s-2);
-  font-size: var(--fs-xs, 12px);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-1);
+  padding: var(--s-1) 0;
+  font-size: var(--fs-sm, 13px);
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.wiki-nav-heading::-webkit-details-marker {
+  display: none;
+}
+
+.wiki-nav-heading h2 {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.wiki-nav-heading::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+  opacity: 0.5;
+}
+
+.wiki-nav-heading:hover::after {
+  opacity: 1;
+}
+
+.wiki-nav-group[open] > .wiki-nav-heading::after {
+  transform: rotate(45deg);
+}
+
+.wiki-nav-heading:focus-visible {
+  outline: none;
+  border-radius: var(--r-sm);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .wiki-nav ul {
@@ -600,13 +648,15 @@ a:hover {
 @media (prefers-reduced-motion: reduce) {
   .wiki-menu-icon,
   .wiki-menu-icon::before,
-  .wiki-menu-icon::after {
+  .wiki-menu-icon::after,
+  .wiki-nav-heading::after {
     transition: none;
   }
 }
 
 [data-motion='reduce'] .wiki-menu-icon,
 [data-motion='reduce'] .wiki-menu-icon::before,
-[data-motion='reduce'] .wiki-menu-icon::after {
+[data-motion='reduce'] .wiki-menu-icon::after,
+[data-motion='reduce'] .wiki-nav-heading::after {
   transition: none;
 }

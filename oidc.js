@@ -218,6 +218,30 @@ function validateCertPair(certPem, keyPem, { keyFilePath } = {}) {
    Path-bearing https issuers are accepted implicitly (no pathname
    check). `localhost` is NOT in the carve-out (A4).
    ===================================================================== */
+export function validateIssuerUrl(raw) {
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — not a parseable URL (missing https:// scheme?) (D-139-6)`);
+  }
+  const loopback = u.protocol === 'http:'
+    && (u.hostname === '127.0.0.1' || u.hostname === '[::1]');
+  if (u.protocol !== 'https:' && !loopback) {
+    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — scheme must be https:// (loopback 127.0.0.1/[::1] http carve-out excepted) (D-139-6)`);
+  }
+  if (u.search !== '') {
+    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — query strings are not allowed in an issuer (D-139-6)`);
+  }
+  if (u.hash !== '') {
+    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — fragments are not allowed in an issuer (D-139-6)`);
+  }
+  if (/\/{2,}$/.test(raw)) {
+    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — more than one trailing slash; exactly one is allowed on any issuer form (D-139-9)`);
+  }
+  return raw;
+}
+
 /* =====================================================================
    Email-trust policy (Phase 140, FLOW-03, COMPAT-02, D-140-4/5/7) —
    pure function, explicit deps only: no process.env, no config object,
@@ -250,30 +274,6 @@ export function resolveEmailTrust({ idp, issuer, tenantId, trustTenantEmail, cla
   const verifiedEmail =
     claims.email_verified === true || (trustTenantEmail && isPinnedTenant && !guestShape);
   return { isPinnedTenant, guestShape, canLink, verifiedEmail };
-}
-
-export function validateIssuerUrl(raw) {
-  let u;
-  try {
-    u = new URL(raw);
-  } catch {
-    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — not a parseable URL (missing https:// scheme?) (D-139-6)`);
-  }
-  const loopback = u.protocol === 'http:'
-    && (u.hostname === '127.0.0.1' || u.hostname === '[::1]');
-  if (u.protocol !== 'https:' && !loopback) {
-    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — scheme must be https:// (loopback 127.0.0.1/[::1] http carve-out excepted) (D-139-6)`);
-  }
-  if (u.search !== '') {
-    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — query strings are not allowed in an issuer (D-139-6)`);
-  }
-  if (u.hash !== '') {
-    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — fragments are not allowed in an issuer (D-139-6)`);
-  }
-  if (/\/{2,}$/.test(raw)) {
-    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — more than one trailing slash; exactly one is allowed on any issuer form (D-139-9)`);
-  }
-  return raw;
 }
 
 function readConfig(env) {

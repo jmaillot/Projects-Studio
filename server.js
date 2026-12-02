@@ -14043,7 +14043,7 @@ function loadWikiLang(lang) {
 /* Composed HTML response: content-hash ETag + no-cache revalidation.
    Deliberately NOT sendFile/gzipCache — the HTML is composed in memory,
    not an on-disk file (Pitfall 12). */
-function sendWikiHtml(req, res, html) {
+function sendWikiHtml(req, res, html, status = 200) {
   const etag = wikiEtag(html);
   if (req.headers['if-none-match'] === etag) {
     res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
@@ -14055,7 +14055,7 @@ function sendWikiHtml(req, res, html) {
   headers['Cache-Control'] = 'no-cache';
   const body = Buffer.from(html);
   headers['Content-Length'] = body.length;
-  res.writeHead(200, headers);
+  res.writeHead(status, headers);
   return res.end(req.method === 'HEAD' ? undefined : body);
 }
 
@@ -14077,7 +14077,12 @@ function wikiNotFoundPage(req, res, lang) {
       ? 'Cette page n’existe pas (ou plus). Essayez l’une des pages d’entrée :'
       : 'This page does not exist (or no longer does). Try one of the section entry pages:') +
     '</p>\n<ul>\n' + links + '\n</ul>';
-  return sendWikiHtml(req, res, renderPage({ title: lang === 'fr' ? 'Page introuvable' : 'Page not found', section: null, html: body404 }, { lang, slug: '', nav: wikiCache.nav[lang] || buildNav(Object.values(loadWikiLang(lang)), lang) }));
+  return sendWikiHtml(
+    req,
+    res,
+    renderPage({ title: lang === 'fr' ? 'Page introuvable' : 'Page not found', section: null, html: body404 }, { lang, slug: '', nav: wikiCache.nav[lang] || buildNav(Object.values(loadWikiLang(lang)), lang) }),
+    404,
+  );
 }
 
 async function handleWiki(req, res, url) {

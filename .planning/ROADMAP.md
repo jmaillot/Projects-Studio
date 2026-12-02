@@ -66,7 +66,7 @@ Plans:
   1. `.env.example` carries the dual-selector SSO block with the mutual-exclusion rule and ready-to-copy issuer examples (Google, Okta, Keycloak, Authentik, Auth0)
   2. DEPLOY.md's SSO section is titled "Optional: single sign-on (OIDC)" — Entra content preserved as a subsection, AADSTS table scoped Entra-only, generic section stating the `email_verified` "fix it at the IdP" rule and the groups-claim UNMAPPED limitation; setup recipes for Google, Keycloak, Okta and Authentik exist in DEPLOY.md + wiki EN/FR paired 1:1 (Auth0 = table row + trailing-slash note)
   3. `test/oidc-docs.test.mjs` asserts the new sections while every existing Entra assertion keeps passing; the generic cert mode "Entra-validated-only for v3.18" scoping (kid selection / 300s-cap / PS256 / Google-private_key_jwt gaps) is stated in docs and pinned by the doc-contract test
-  4. A real-IdP live smoke test (Google + Keycloak: happy path, discovery-issuer byte-compare, `email_verified` behavior) has been executed with findings recorded in a VERIFICATION artifact — ship gate, not optional
+  4. A real-IdP live smoke test (**Authentik + Google** — owner ruling 4; happy path, discovery-issuer byte-compare, `email_verified` behavior) has been executed with findings recorded in a VERIFICATION artifact — ship gate, not optional
 **Plans**: TBD
 
 ## Progress

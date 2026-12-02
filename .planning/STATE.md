@@ -2,9 +2,9 @@
 gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
-status: verified
-stopped_at: Phase 140 verified — ready for UAT
-last_updated: "2026-12-02T20:23:30.000Z"
+status: discussed
+stopped_at: Phase 141 discussed — ready for research/plan
+last_updated: "2026-12-02T20:52:00.000Z"
 state_head: dcdf0e27ea7d47862a1be35666a00579fd66641b
 progress:
   total_phases: 4
@@ -12,7 +12,7 @@ progress:
   total_plans: 3
   completed_plans: 3
   percent: 75
-current_phase_name: generic-flow-integration-override-deletion-atomic
+current_phase_name: operator-surface-recipes-real-idp-ship-gate
 ---
 
 # STATE.md — Projects Studio
@@ -20,14 +20,14 @@ current_phase_name: generic-flow-integration-override-deletion-atomic
 ## Project Reference
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
-- **Current milestone:** v3.18 — SSO Generic-IdP Extension (owner-locked design `docs/draft-sso-generic-idp.md` §9 + 3 owner rulings: issuer shape with one-trailing-slash acceptance, loopback carve-out for the mock, generic cert mode Entra-validated-only, real-IdP smoke test as ship gate)
-- **Current focus:** Phase 140 — Generic Flow Integration + Override Deletion (ATOMIC)
+- **Current milestone:** v3.18 — SSO Generic-IdP Extension (owner-locked design `docs/draft-sso-generic-idp.md` §9 + 4 owner rulings: issuer shape with one-trailing-slash acceptance and path-allowed loopback, generic cert mode Entra-validated-only, real-IdP smoke test as ship gate against **Authentik + Google**)
+- **Current focus:** Phase 141 — Operator Surface, Recipes & Real-IdP Ship Gate
 
 ## Current Position
 
-- **Phase:** 140 of 141 (v3.18); phases 138 and 139 complete and verified; Phase 140 executed and verified
-- **Plan:** 01 — `140-01-PLAN.md` (5 sequential tasks, wave 1, one atomic commit, D-140-13) — complete
-- **Status:** Phase 140 verified 2026-12-02 — 8/8 must-haves VERIFIED; awaiting UAT (`/gsd-verify-work 140`)
+- **Phase:** 141 of 141 (v3.18); phases 138–140 complete and verified; Phase 141 discussed
+- **Plan:** none yet — `141-CONTEXT.md` + `141-DISCUSSION-LOG.md` written; next research → plan
+- **Status:** Phase 141 discussed 2026-12-02 — owner rulings 4 recorded (Authentik + Google smoke; loopback path correction); docs-first, live smoke last
 - **Progress:** ▰▰▰▱ 3/4 phases verified
 
 ## Performance Metrics
@@ -54,25 +54,27 @@ current_phase_name: generic-flow-integration-override-deletion-atomic
 - D-140-1..13 (recorded in 140-CONTEXT.md): async `buildAuthUrl` from discovery `authorization_endpoint` (generic completeness only); generic cert `aud` = discovery `token_endpoint`; generic linking = verified email (`canLink=true`, claim-literal); `resolveEmailTrust` pure helper in oidc.js for the Entra tid/canLink/trust policy (unit vectors in `oidc-config.test.mjs`); mock issuer = origin + `authorization_endpoint`; 17 env sites migrate to `OIDC_ISSUER_URL` (e2e suites become generic, Entra policy covered by unit vectors); doc-contract flip removes the override row; one plan / one atomic commit
 - The atomic unit in Phase 140 is mandatory: override deletion (oidc.js:267/:46, server.js:45) + mock IdP reshape (`authorization_endpoint`, issuer origin) + 20 env sites across 4 test files (17 `OIDC_ISSUER_OVERRIDE` occurrences in oidc-sso alone) + doc-contract flip land together; never commit a red window
 
+- D-141-1..13 (recorded in 141-CONTEXT.md): VERIFY-02 amended by owner ruling 4 to **Authentik + Google** (both required, no downgrade); owner executes the live sign-ins, the agent ships the checklist + `141-SMOKE.md`; recipes canonical in DEPLOY.md (`#### Microsoft Entra` + `#### Generic OIDC providers` with per-provider `#####`), wiki = summary + links, EN/FR 1:1; the stale activation sentence (DEPLOY `:370`, `.env.example:160`) is rewritten to the 139 dual selector with its two pinned assertions updated; loopback + path issuer accepted (ruling 1's "(still no path/query)" corrected, no code change); Google = Web client in secret mode; no code file in this phase; smoke-finding escalation policy (a product defect stops the phase)
+
 ### Blockers
 
-- None. Owner decisions resolved pre-freeze (3 rulings recorded in REQUIREMENTS.md header).
+- None. Owner decisions resolved at discuss (4 rulings recorded in REQUIREMENTS.md header).
 
 ### Watch items
 
-- `prompt=select_account` hardcoded — confirm harmless on Keycloak in smoke test; 1-line generic-mode branch if problematic
-- Authentik `email_verified` default-mapping behavior MEDIUM — verify during docs/smoke
+- `prompt=select_account` hardcoded — documented as a generic quirk (D-141-9); harmless on Google/Authentik, kept for Entra byte-identity
+- Authentik `email_verified` default-mapping behavior MEDIUM — the generic recipe must carry the property-mapping step; the smoke test is where it gets proven
 - Generic cert mode: `aud` fix ships; kid-selection/300s-cap/PS256/Google gaps are documented-only (COMPAT-04)
 - Groups claim in generic mode resolves UNMAPPED (documented, not coded — v3.19 candidate)
 - Environment: `/tmp` fills with thousands of stale `projects-*` fixture dirs and can make the backup-scheduler suite fail spuriously; clear them (or use `TMPDIR=/dev/shm`) before a gate run
-- Pre-existing lint: `npx eslint oidc.js` reports two `preserve-caught-error` errors at oidc.js:177/:179 (from `84419a7a`, out of phase scope — not fixed)
-- UAT deferred by owner to the end of the milestone (after Phase 141), not per-phase; the available real IdP is **Authentik only**, while ROADMAP VERIFY-02 names Google + Keycloak — reconcile the smoke-test scope at the Phase 141 discuss, do not silently rewrite the criterion
+- Pre-existing lint: `npx eslint oidc.js` reports two `preserve-caught-error` errors at oidc.js:175/:177 (from `84419a7a`, out of phase scope — not fixed)
+- UAT deferred by owner to the end of the milestone (after Phase 141), not per-phase; VERIFY-02 scope is now settled as **Authentik + Google** by owner ruling 4
 
 ## Session Continuity
 
-**Last session:** 2026-12-02T20:23:30.000Z
-**Stopped at:** Phase 140 verified — ready for UAT
-**Resume file:** .planning/phases/140-generic-flow-integration-override-deletion-atomic/140-VERIFICATION.md
-- **Last action:** Phase 140 verified — 8/8 must-haves VERIFIED (FLOW-01/03, COMPAT-01/02/03); gates re-run independently; verifier's cosmetic JSDoc advisory fixed in `dcdf0e27`; ROADMAP ticked
-- **Next:** Phase 141 discuss (`/gsd-discuss-phase 141`) — owner defers UAT to the milestone end; Authentik is the only available real IdP (reconcile VERIFY-02 scope)
-- **Recent commits:** `48c52482` → `22032164` → `2fd6bb9d` → `161af405` → `6f408ec2` → `2593d1e8` → `dcdf0e27`
+**Last session:** 2026-12-02T20:52:00.000Z
+**Stopped at:** Phase 141 discussed — ready for research/plan
+**Resume file:** .planning/phases/141-operator-surface-recipes-real-idp-ship-gate/141-CONTEXT.md
+- **Last action:** Phase 141 discuss — 7 areas resolved (Authentik + Google smoke, owner-run checklist, DEPLOY-canonical recipes with wiki summary, `141-SMOKE.md`, `prompt=select_account` kept, loopback+path accepted, Google Web/secret); owner ruling 4 recorded in REQUIREMENTS + ROADMAP; CONTEXT + DISCUSSION-LOG written
+- **Next:** `/gsd-research-phase 141` (or plan directly) — docs surface + live smoke checklist; no code changes expected
+- **Recent commits:** `161af405` → `6f408ec2` → `2593d1e8` → `dcdf0e27` → `786f39e2` → `208fd202`

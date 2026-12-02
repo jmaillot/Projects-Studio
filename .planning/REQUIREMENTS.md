@@ -4,9 +4,10 @@
 
 ## Owner rulings amending the locked draft (2026-12-02, from research)
 
-1. **Issuer shape (amends §9 decision 3):** generic issuer = `https://` URL, **path allowed**, query/fragment refused, **exactly one trailing slash accepted** (Auth0's published issuer works verbatim); loopback `http://127.0.0.1[:port]` / `[::1]` explicitly allowed (mock-IdP carve-out, still no path/query). All other violations boot-throw with a named reason. Beyond the one trailing slash, nothing is normalized.
+1. **Issuer shape (amends §9 decision 3):** generic issuer = `https://` URL, **path allowed**, query/fragment refused, **exactly one trailing slash accepted** (Auth0's published issuer works verbatim); loopback `http://127.0.0.1[:port]` / `[::1]` explicitly allowed — the loopback carve-out relaxes the **scheme only**, so a path is allowed there as for any issuer, while query/fragment stay refused (mock-IdP carve-out; wording corrected 2026-12-02, see ruling 4, because the shipped `validateIssuerUrl` has always allowed paths). All other violations boot-throw with a named reason. Beyond the one trailing slash, nothing is normalized.
 2. **Generic cert mode is Entra-validated-only for v3.18** — the `aud` fix ships, but kid-selection, assertion-lifetime (Auth0 300s cap), PS256-alg and Google-private_key_jwt gaps are documented, not fixed.
 3. **Real-IdP smoke test is a ship requirement**, not nice-to-have (v3.16 live-tenant precedent).
+4. **VERIFY-02 provider list + loopback wording (2026-12-02, Phase 141 discuss):** the live smoke runs against **Authentik + Google** instead of Google + Keycloak — Authentik is the only IdP the owner operates, and Google is the only second provider that needs no new infrastructure. Both are required; neither may be downgraded to a unit test. The same ruling corrects ruling 1's parenthetical: loopback issuers may carry a path (the shipped validator relaxes the scheme only), which is what a local Authentik deployment needs. Keycloak remains a documented recipe, not a smoke target.
 
 ## Requirements
 
@@ -35,7 +36,7 @@
 
 ### Verification (VERIFY)
 - [ ] **VERIFY-01**: New config tests cover the full rule table (ambiguity throw, issuer shapes incl. trailing-slash acceptance + loopback carve-out, no-oracle off, generic-mode config echo) and cert-assertion vectors gain a generic-`aud` case
-- [ ] **VERIFY-02**: A real-IdP live smoke test (Google + Keycloak: happy path, discovery-issuer byte-compare, `email_verified` behavior) is executed before ship, findings recorded in a VERIFICATION artifact (v3.16 precedent) — this is a ship gate, not optional
+- [ ] **VERIFY-02**: A real-IdP live smoke test (**Authentik + Google** — owner ruling 4: happy path, discovery-issuer byte-compare, `email_verified` behavior) is executed before ship, findings recorded in a VERIFICATION artifact (v3.16 precedent) — this is a ship gate, not optional
 
 ## Future Requirements (deferred)
 

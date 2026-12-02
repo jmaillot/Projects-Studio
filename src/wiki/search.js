@@ -23,9 +23,26 @@
 export function matchEntry(entry, word) {
   const needle = String(word || '').toLowerCase();
   if (!needle) return -1;
-  if (String(entry.title || '').toLowerCase().includes(needle)) return 0;
-  if ((entry.headings || []).some((h) => String(h || '').toLowerCase().includes(needle))) return 1;
-  if (String(entry.text || '').toLowerCase().includes(needle)) return 2;
+  if (
+    String(entry.title || '')
+      .toLowerCase()
+      .includes(needle)
+  )
+    return 0;
+  if (
+    (entry.headings || []).some(h =>
+      String(h || '')
+        .toLowerCase()
+        .includes(needle),
+    )
+  )
+    return 1;
+  if (
+    String(entry.text || '')
+      .toLowerCase()
+      .includes(needle)
+  )
+    return 2;
   return -1;
 }
 
@@ -53,7 +70,11 @@ function snippetFor(text, word, radius = 60) {
    ranking stays honest for multi-word queries. Ties break on index
    order (front-matter `order`). Returns top-8 {slug,title,snippet}. */
 export function rankResults(query, index, limit = 8) {
-  const words = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const words = String(query || '')
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
   if (words.length === 0) return [];
   const scored = [];
   for (let i = 0; i < (index || []).length; i++) {
@@ -62,7 +83,10 @@ export function rankResults(query, index, limit = 8) {
     let ok = true;
     for (const w of words) {
       const t = matchEntry(entry, w);
-      if (t < 0) { ok = false; break; }
+      if (t < 0) {
+        ok = false;
+        break;
+      }
       if (t > tier) tier = t;
     }
     if (ok) scored.push({ entry, tier, pos: i });
@@ -71,7 +95,7 @@ export function rankResults(query, index, limit = 8) {
   return topN(scored, limit).map(({ entry, tier }) => ({
     slug: entry.slug,
     title: entry.title,
-    snippet: snippetFor(entry.text, words.find((w) => matchEntry(entry, w) === 2) || words[0]),
+    snippet: snippetFor(entry.text, words.find(w => matchEntry(entry, w) === 2) || words[0]),
     tier,
   }));
 }
@@ -84,7 +108,7 @@ export function findLanguage(root) {
   let raw = null;
   if (typeof root === 'string') {
     const m = /data-lang="(en|fr)"/.exec(root);
-    raw = m ? m[1] : (/lang="(en|fr)"/.exec(root) ? RegExp.$1 : null);
+    raw = m ? m[1] : /lang="(en|fr)"/.exec(root) ? RegExp.$1 : null;
   } else if (root && typeof root.querySelector === 'function') {
     const el = root.querySelector('[data-lang]') || (root.documentElement && root.documentElement.lang ? root.documentElement : null);
     raw = el ? el.getAttribute('data-lang') || el.getAttribute('lang') : null;
@@ -103,7 +127,7 @@ export function initSearch({ inputEl, resultsEl, lang } = {}) {
   let indexPromise = null;
   const getIndex = () => {
     if (!indexPromise) {
-      indexPromise = fetch('/wiki/' + language + '/search-index.json').then((r) => {
+      indexPromise = fetch('/wiki/' + language + '/search-index.json').then(r => {
         if (!r.ok) throw new Error('search index ' + r.status);
         return r.json();
       });
@@ -111,7 +135,7 @@ export function initSearch({ inputEl, resultsEl, lang } = {}) {
     return indexPromise;
   };
 
-  const render = (results) => {
+  const render = results => {
     /* T-135-06: createElement/textContent only — never innerHTML. */
     resultsEl.textContent = '';
     for (const r of results) {
@@ -131,13 +155,18 @@ export function initSearch({ inputEl, resultsEl, lang } = {}) {
 
   const onInput = () => {
     const q = inputEl.value;
-    if (!q.trim()) { resultsEl.textContent = ''; return; }
+    if (!q.trim()) {
+      resultsEl.textContent = '';
+      return;
+    }
     getIndex()
-      .then((index) => render(rankResults(q, index)))
-      .catch(() => { resultsEl.textContent = ''; });
+      .then(index => render(rankResults(q, index)))
+      .catch(() => {
+        resultsEl.textContent = '';
+      });
   };
 
-  const onDocDown = (e) => {
+  const onDocDown = e => {
     if (e.target !== inputEl && !resultsEl.contains(e.target)) resultsEl.textContent = '';
   };
 

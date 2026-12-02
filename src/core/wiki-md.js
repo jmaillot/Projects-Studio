@@ -26,7 +26,7 @@
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 export function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+  return String(s ?? '').replace(/[&<>"']/g, c => ESC[c]);
 }
 
 /* GitHub-compatible heading slug. Inline markup (code/bold/italic) is
@@ -80,7 +80,7 @@ const TOKEN_RE = /\u0000(\d+)\u0000/g;
 function inlinePass(raw, lang) {
   let s = escapeHtml(raw);
   const tokens = [];
-  const keep = (html) => {
+  const keep = html => {
     tokens.push(html);
     return '\u0000' + (tokens.length - 1) + '\u0000';
   };
@@ -94,7 +94,7 @@ function inlinePass(raw, lang) {
      `alt="Board view"`. The alt capture runs AFTER the code/bold/italic
      passes, so it can still hold a keep() sentinel; resolve each one to its
      tag-stripped text content, then drop any surviving marker. */
-  const plainAlt = (value) =>
+  const plainAlt = value =>
     value
       .replace(TOKEN_RE, (_, n) => String(tokens[Number(n)] ?? '').replace(/<[^>]*>/g, ''))
       .replace(/[`*_]/g, '')
@@ -208,16 +208,22 @@ function altText(raw) {
   );
 }
 
-const isTableRow = (l) => /^\s*\|.*\|?\s*$/.test(l) && l.includes('|');
+const isTableRow = l => /^\s*\|.*\|?\s*$/.test(l) && l.includes('|');
 function isSepRow(l) {
   const parts = l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|');
-  return parts.length > 0 && parts.every((p) => /^:?-+:?$/.test(p.trim()));
+  return parts.length > 0 && parts.every(p => /^:?-+:?$/.test(p.trim()));
 }
-const rowCells = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+const rowCells = l =>
+  l
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map(c => c.trim());
 
-function renderList(items, lang) {
+function renderList(items) {
   let idx = 0;
-  const build = (level) => {
+  const build = level => {
     const ordered = items[idx].ordered;
     let out = ordered ? '<ol>\n' : '<ul>\n';
     while (idx < items.length && items[idx].level === level) {
@@ -268,7 +274,11 @@ function collectListItems(lines, start) {
 }
 
 function blocks(src, lang, usedIds) {
-  const lines = stripComments(String(src ?? '').replace(/\r\n?/g, '\n').split('\n'));
+  const lines = stripComments(
+    String(src ?? '')
+      .replace(/\r\n?/g, '\n')
+      .split('\n'),
+  );
   const html = [];
   let para = [];
   const flushPara = () => {
@@ -284,11 +294,7 @@ function blocks(src, lang, usedIds) {
 
     if (fence) {
       if (FENCE_RE.test(line)) {
-        html.push(
-          '<pre><code' + (fence.lang ? ' class="lang-' + fence.lang + '"' : '') + '>' +
-          escapeHtml(fence.buf.join('\n')) +
-          '</code></pre>',
-        );
+        html.push('<pre><code' + (fence.lang ? ' class="lang-' + fence.lang + '"' : '') + '>' + escapeHtml(fence.buf.join('\n')) + '</code></pre>');
         fence = null;
       } else {
         fence.buf.push(line);
@@ -351,7 +357,7 @@ function blocks(src, lang, usedIds) {
 
     if (isTableRow(line) && i + 1 < lines.length && isSepRow(lines[i + 1])) {
       flushPara();
-      const aligns = rowCells(lines[i + 1]).map((p) =>
+      const aligns = rowCells(lines[i + 1]).map(p =>
         p.startsWith(':') && p.endsWith(':') ? 'center' : p.endsWith(':') ? 'right' : p.startsWith(':') ? 'left' : null,
       );
       const cell = (c, tag, ci) => {
@@ -371,7 +377,8 @@ function blocks(src, lang, usedIds) {
         i++;
       }
       i--;
-      t += '<tbody>\n' + bodyRows.map((r) => '<tr>' + head.map((_, ci) => cell(r[ci] || '', 'td', ci)).join('') + '</tr>\n').join('') + '</tbody>\n</table></div>';
+      t +=
+        '<tbody>\n' + bodyRows.map(r => '<tr>' + head.map((_, ci) => cell(r[ci] || '', 'td', ci)).join('') + '</tr>\n').join('') + '</tbody>\n</table></div>';
       html.push(t);
       continue;
     }
@@ -398,7 +405,7 @@ function blocks(src, lang, usedIds) {
         const { items, end } = collectListItems(lines, j);
         if (items.length) {
           for (const it of items) it.text = inlinePass(it.text, lang);
-          caption = '<figcaption>' + renderList(items, lang) + '</figcaption>';
+          caption = '<figcaption>' + renderList(items) + '</figcaption>';
           i = end - 1;
         }
       }
@@ -413,7 +420,7 @@ function blocks(src, lang, usedIds) {
       i = end - 1;
       if (items.length) {
         for (const it of items) it.text = inlinePass(it.text, lang);
-        html.push(renderList(items, lang));
+        html.push(renderList(items));
       }
       continue;
     }

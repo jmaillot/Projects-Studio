@@ -10,12 +10,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import {
-  parseWikiDoc,
-  renderMarkdown,
-  renderDocument,
-  escapeHtml,
-} from '../src/core/wiki-md.js';
+import { parseWikiDoc, renderMarkdown, renderDocument, escapeHtml } from '../src/core/wiki-md.js';
 import {
   slugifyHeading,
   resolveWikiPath,
@@ -26,7 +21,6 @@ import {
   renderPage,
   shell,
   textFromHtml,
-  chromeLabels,
   wikiEtag,
   isPathContained,
   changedWikiSlugs,
@@ -88,11 +82,11 @@ test('parseWikiDoc: locked schema enforced, naive parser discipline', () => {
   assert.ok(doc.body.replace(/^\n+/, '').startsWith('# Tasks'));
 
   for (const mutation of [
-    (d) => d.replace('title: Tasks\n', ''),
-    (d) => d.replace('order: 4', 'order: four'),
-    (d) => d.replace('slug: tasks', 'slug: Tasks!'),
-    (d) => d.replace('lang: en\nslug: tasks', 'lang: en\nslug: tasks\nlang: fr'),
-    (d) => d.replace('---\n', 'x\n'),
+    d => d.replace('title: Tasks\n', ''),
+    d => d.replace('order: 4', 'order: four'),
+    d => d.replace('slug: tasks', 'slug: Tasks!'),
+    d => d.replace('lang: en\nslug: tasks', 'lang: en\nslug: tasks\nlang: fr'),
+    d => d.replace('---\n', 'x\n'),
   ]) {
     assert.equal(parseWikiDoc(mutation(DOC)), null, 'schema breach must yield null');
   }
@@ -208,19 +202,31 @@ const PAGES = [
 ];
 
 test('buildNav: section labels per language, pages ordered by front-matter order', () => {
-  const en = buildNav(PAGES.filter((p) => p.lang === 'en'), 'en');
+  const en = buildNav(
+    PAGES.filter(p => p.lang === 'en'),
+    'en',
+  );
   assert.deepEqual(
-    en.map((s) => s.label),
+    en.map(s => s.label),
     ['User Guide', 'Developer Guide'],
   );
-  assert.deepEqual(en[0].pages.map((p) => p.slug), ['getting-started', 'tasks']);
+  assert.deepEqual(
+    en[0].pages.map(p => p.slug),
+    ['getting-started', 'tasks'],
+  );
 
-  const fr = buildNav(PAGES.filter((p) => p.lang === 'fr'), 'fr');
-  assert.deepEqual(fr.map((s) => s.label), ['Guide utilisateur']);
+  const fr = buildNav(
+    PAGES.filter(p => p.lang === 'fr'),
+    'fr',
+  );
+  assert.deepEqual(
+    fr.map(s => s.label),
+    ['Guide utilisateur'],
+  );
 });
 
 test('prevNext: global order (user-guide then developer-guide)', () => {
-  const en = PAGES.filter((p) => p.lang === 'en');
+  const en = PAGES.filter(p => p.lang === 'en');
   const { prev, next } = prevNext('getting-started', en);
   assert.equal(prev, null);
   assert.equal(next.slug, 'tasks');
@@ -230,13 +236,13 @@ test('prevNext: global order (user-guide then developer-guide)', () => {
 });
 
 test('buildSearchIndex: per-language entries with headings and stripped text', () => {
-  const pages = PAGES.map((p) => ({
+  const pages = PAGES.map(p => ({
     ...p,
     html: p.slug === 'tasks' ? '<h2 id="labels--writing">Labels — Writing</h2><p>Body &amp; <code>more</code></p>' : '<p>hello</p>',
   }));
   const idx = buildSearchIndex(pages);
   assert.deepEqual(Object.keys(idx).sort(), ['en', 'fr']);
-  const entry = idx.en.find((e) => e.slug === 'tasks');
+  const entry = idx.en.find(e => e.slug === 'tasks');
   assert.ok(entry);
   assert.deepEqual(
     { slug: entry.slug, title: entry.title, section: entry.section, order: entry.order },
@@ -274,10 +280,7 @@ test('renderPage: full shell — title, chrome, external boot script, no inline 
 });
 
 test('renderPage: language switcher links when the slug exists in the other language', () => {
-  const html = renderPage(
-    { title: 'Tasks', section: 'user-guide', html: '' },
-    { lang: 'en', slug: 'tasks', nav: [], langSwitchTarget: 'tasks' },
-  );
+  const html = renderPage({ title: 'Tasks', section: 'user-guide', html: '' }, { lang: 'en', slug: 'tasks', nav: [], langSwitchTarget: 'tasks' });
   assert.match(html, /<a class="wiki-lang-switch" href="\/wiki\/fr\/tasks" hreflang="fr">Français<\/a>/);
 });
 
@@ -310,9 +313,9 @@ test('renderDocument: front matter + body in one call', () => {
 function corpusFiles(lang) {
   return fs
     .readdirSync(path.join(WIKI, lang))
-    .filter((n) => n.endsWith('.md'))
+    .filter(n => n.endsWith('.md'))
     .sort()
-    .map((n) => path.join(WIKI, lang, n));
+    .map(n => path.join(WIKI, lang, n));
 }
 
 function renderCorpusPage(file, lang) {
@@ -332,8 +335,8 @@ test('full corpus: every page parses, renders non-empty HTML, anchors resolve, n
       const { html } = renderCorpusPage(file, lang);
 
       /* every in-page anchor link must hit a generated heading id */
-      const ids = new Set([...html.matchAll(/<h[1-6] id="([^"]+)"/g)].map((m) => m[1]));
-      const anchors = [...html.matchAll(/<a href="#([^"]+)"/g)].map((m) => m[1]);
+      const ids = new Set([...html.matchAll(/<h[1-6] id="([^"]+)"/g)].map(m => m[1]));
+      const anchors = [...html.matchAll(/<a href="#([^"]+)"/g)].map(m => m[1]);
       for (const anchor of anchors) {
         assert.ok(ids.has(anchor), `${path.relative(ROOT, file)}: in-page anchor #${anchor} does not resolve to a heading id`);
       }
@@ -353,9 +356,9 @@ test('full corpus: the verified construct set renders through the real pages', (
   let unicodeAnchors = 0;
   for (const lang of ['en', 'fr']) {
     for (const file of corpusFiles(lang)) {
-      const { doc, html } = renderCorpusPage(file, lang);
+      const { html } = renderCorpusPage(file, lang);
       if (/<table>/.test(html)) tableFiles++;
-      const langClass = [...html.matchAll(/<code class="lang-([\w-]+)">/g)].map((m) => m[1]);
+      const langClass = [...html.matchAll(/<code class="lang-([\w-]+)">/g)].map(m => m[1]);
       if (/<pre><code/.test(html)) fenceFiles++;
       fenceLangs = new Set([...fenceLangs, ...langClass]);
       if (/<a href="#[^"]*[éèàçô][^"]*"/.test(html)) unicodeAnchors++;
@@ -374,7 +377,7 @@ test('full corpus: literal <placeholders> survive as escaped text everywhere', (
     for (const file of corpusFiles(lang)) {
       const { html } = renderCorpusPage(file, lang);
       const raw = fs.readFileSync(file, 'utf8');
-      for (const ph of [...raw.matchAll(/<([a-zA-Z][\w.-]*(?:-[\w.-]+)+)>/g)].map((m) => m[0])) {
+      for (const ph of [...raw.matchAll(/<([a-zA-Z][\w.-]*(?:-[\w.-]+)+)>/g)].map(m => m[0])) {
         assert.ok(html.includes(escapeHtml(ph)), `${path.relative(ROOT, file)}: placeholder ${ph} must render escaped`);
         assert.ok(!new RegExp('<' + ph.slice(1, -1) + '[^a-zA-Z0-9.-]').test(html), `${path.relative(ROOT, file)}: placeholder ${ph} leaked as a tag`);
       }
@@ -417,11 +420,15 @@ test('changedWikiSlugs: changed mtime → rebuild, unchanged → cached (empty d
   assert.deepEqual(changedWikiSlugs(before, { index: 1000, teams: 2001, 'two-word-slug': 3000 }), ['teams'], 'changed mtime → that slug rebuilds');
   assert.deepEqual(changedWikiSlugs(before, { index: 1000, teams: 2000, 'two-word-slug': 3000, 'new-page': 4000 }), ['new-page'], 'added slug → rebuilds');
   assert.deepEqual(changedWikiSlugs(before, { index: 1000, teams: 2000 }), ['two-word-slug'], 'removed slug → listed for cleanup');
-  assert.deepEqual(changedWikiSlugs(before, { index: 1000, teams: 2000, 'two-word-slug': 3000, 'a-new': 1, 'b-new': 2 }), ['a-new', 'b-new'], 'multiple changes come back sorted');
+  assert.deepEqual(
+    changedWikiSlugs(before, { index: 1000, teams: 2000, 'two-word-slug': 3000, 'a-new': 1, 'b-new': 2 }),
+    ['a-new', 'b-new'],
+    'multiple changes come back sorted',
+  );
 });
 
 test('renderMarkdown link scheme whitelist (WR-02)', () => {
-  const render = (md) => renderMarkdown(md, { lang: 'en' });
+  const render = md => renderMarkdown(md, { lang: 'en' });
   /* javascript:/data: and other non-http schemes must NOT become hrefs — the
      link text survives as dead text inside a span, never as an anchor. */
   const js = render('[click](javascript:alert(1))');
@@ -443,24 +450,16 @@ test('mobile layout: wide tables and long inline code cannot push the page sidew
      <code> had no overflow handling while <pre> did. Tables now sit in a
      scroll wrapper and inline code breaks. The CSS declares both, and the
      token-only fence (no hex, no rgb()) still holds. */
-  const wide = renderMarkdown(
-    '| a | b | c | d |\n| --- | --- | --- | --- |\n| 1 | 2 | 3 | 4 |\n',
-    { lang: 'en' },
-  );
+  const wide = renderMarkdown('| a | b | c | d |\n| --- | --- | --- | --- |\n| 1 | 2 | 3 | 4 |\n', { lang: 'en' });
   assert.match(wide, /<div class="wiki-table-wrap"><table>/, 'tables are wrapped in a scroll container');
   assert.match(wide, /<\/table><\/div>/, 'the wrapper is closed');
   assert.match(wide, /<table>\s*<thead>/, 'the table itself is untouched inside the wrapper');
 
   const css = fs.readFileSync(path.join(ROOT, 'src', 'wiki', 'wiki.css'), 'utf8');
   assert.match(css, /\.wiki-table-wrap\s*\{[^}]*overflow-x:\s*auto/, 'the table wrapper scrolls');
-  assert.match(
-    css,
-    /\.wiki-content :not\(pre\) > code\s*\{[^}]*overflow-wrap:\s*anywhere/,
-    'inline code can break',
-  );
+  assert.match(css, /\.wiki-content :not\(pre\) > code\s*\{[^}]*overflow-wrap:\s*anywhere/, 'inline code can break');
   /* `pre code` must NOT break — it scrolls inside its own box */
   assert.ok(!/\.wiki-content pre code\s*\{[^}]*overflow-wrap/.test(css), 'fenced code is excluded from wrapping');
   /* content links carry a non-colour affordance (graphite accent is 1.2:1) */
   assert.match(css, /\.wiki-content a\s*\{[^}]*text-decoration:\s*underline/, 'content links are underlined at rest');
 });
-

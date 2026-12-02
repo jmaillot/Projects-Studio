@@ -103,7 +103,9 @@ export function redirectTarget(acceptLang, userLocale) {
     const sub = String(part).trim().split(';')[0].toLowerCase().split('-')[0];
     if (LANGS.includes(sub)) return sub;
   }
-  const user = String(userLocale ?? '').toLowerCase().split('-')[0];
+  const user = String(userLocale ?? '')
+    .toLowerCase()
+    .split('-')[0];
   if (LANGS.includes(user)) return user;
   return 'en';
 }
@@ -121,21 +123,21 @@ function globallySorted(pages) {
    sections that have pages, in locked section order. */
 export function buildNav(pages, lang) {
   const labels = chromeLabels(lang);
-  return SECTIONS.map((id) => ({
+  return SECTIONS.map(id => ({
     id,
     label: labels[id],
     pages: (pages || [])
-      .filter((p) => p.section === id && (!p.lang || p.lang === lang))
+      .filter(p => p.section === id && (!p.lang || p.lang === lang))
       .sort((a, b) => a.order - b.order)
-      .map((p) => ({ slug: p.slug, title: p.title, order: p.order })),
-  })).filter((s) => s.pages.length > 0);
+      .map(p => ({ slug: p.slug, title: p.title, order: p.order })),
+  })).filter(s => s.pages.length > 0);
 }
 
 /* Prev/next in the global order. */
 export function prevNext(slug, pages) {
   const sorted = globallySorted(pages);
-  const i = sorted.findIndex((p) => p.slug === slug);
-  const pick = (p) => (p ? { slug: p.slug, title: p.title } : null);
+  const i = sorted.findIndex(p => p.slug === slug);
+  const pick = p => (p ? { slug: p.slug, title: p.title } : null);
   return {
     prev: i > 0 ? pick(sorted[i - 1]) : null,
     next: i >= 0 && i < sorted.length - 1 ? pick(sorted[i + 1]) : null,
@@ -206,7 +208,10 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
   const switcher = langSwitchTarget
     ? '<a class="wiki-lang-switch" href="/wiki/' + other + '/' + langSwitchTarget + '" hreflang="' + other + '">' + escapeHtml(labels.otherLang) + '</a>'
     : '<span class="wiki-lang-switch wiki-lang-switch--disabled" aria-disabled="true" title="' +
-      escapeHtml(labels.otherLang) + '">' + escapeHtml(labels.otherLang) + '</span>';
+      escapeHtml(labels.otherLang) +
+      '">' +
+      escapeHtml(labels.otherLang) +
+      '</span>';
 
   /* WIKI-07: sidebar sections. A section is a native <details> disclosure —
      no script needed (CSP forbids inline JS and the nav has no build step),
@@ -215,19 +220,29 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
      index, the 404) every section stays expanded so the whole map is
      browsable. <h2> inside <summary> is the one heading element the spec
      allows there, so the outline and the toggle are the same control. */
-  const anyActive = nav.some((section) => section.pages.some((p) => p.slug === slug));
+  const anyActive = nav.some(section => section.pages.some(p => p.slug === slug));
   const navHtml = nav
-    .map((section) => {
-      const open = !anyActive || section.pages.some((p) => p.slug === slug);
+    .map(section => {
+      const open = !anyActive || section.pages.some(p => p.slug === slug);
       return (
-        '<section class="wiki-nav-section">\n<details class="wiki-nav-group"' + (open ? ' open' : '') + '>\n' +
-        '<summary class="wiki-nav-heading"><h2>' + escapeHtml(section.label) + '</h2></summary>\n<ul>\n' +
+        '<section class="wiki-nav-section">\n<details class="wiki-nav-group"' +
+        (open ? ' open' : '') +
+        '>\n' +
+        '<summary class="wiki-nav-heading"><h2>' +
+        escapeHtml(section.label) +
+        '</h2></summary>\n<ul>\n' +
         section.pages
           .map(
-            (p) =>
-              '<li><a href="/wiki/' + lang + '/' + p.slug + '"' +
+            p =>
+              '<li><a href="/wiki/' +
+              lang +
+              '/' +
+              p.slug +
+              '"' +
               (p.slug === slug ? ' class="active" aria-current="page"' : '') +
-              '>' + escapeHtml(p.title) + '</a></li>',
+              '>' +
+              escapeHtml(p.title) +
+              '</a></li>',
           )
           .join('\n') +
         '\n</ul>\n</details>\n</section>'
@@ -236,19 +251,37 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
     .join('\n');
 
   const prevHtml = prev
-    ? '<a class="wiki-pager-link wiki-pager-prev" href="/wiki/' + lang + '/' + prev.slug + '"><span class="wiki-pager-label">' +
-      escapeHtml(labels.prev) + '</span> <span class="wiki-pager-title">' + escapeHtml(prev.title) + '</span></a>'
+    ? '<a class="wiki-pager-link wiki-pager-prev" href="/wiki/' +
+      lang +
+      '/' +
+      prev.slug +
+      '"><span class="wiki-pager-label">' +
+      escapeHtml(labels.prev) +
+      '</span> <span class="wiki-pager-title">' +
+      escapeHtml(prev.title) +
+      '</span></a>'
     : '<span class="wiki-pager-link wiki-pager-prev wiki-pager-link--empty"></span>';
   const nextHtml = next
-    ? '<a class="wiki-pager-link wiki-pager-next" href="/wiki/' + lang + '/' + next.slug + '"><span class="wiki-pager-title">' +
-      escapeHtml(next.title) + '</span> <span class="wiki-pager-label">' + escapeHtml(labels.next) + '</span></a>'
+    ? '<a class="wiki-pager-link wiki-pager-next" href="/wiki/' +
+      lang +
+      '/' +
+      next.slug +
+      '"><span class="wiki-pager-title">' +
+      escapeHtml(next.title) +
+      '</span> <span class="wiki-pager-label">' +
+      escapeHtml(labels.next) +
+      '</span></a>'
     : '<span class="wiki-pager-link wiki-pager-next wiki-pager-link--empty"></span>';
 
   return (
-    '<!doctype html>\n<html lang="' + lang + '">\n<head>\n' +
+    '<!doctype html>\n<html lang="' +
+    lang +
+    '">\n<head>\n' +
     '<meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
-    '<title>' + escapeHtml(title) + ' — Projects Studio</title>\n' +
+    '<title>' +
+    escapeHtml(title) +
+    ' — Projects Studio</title>\n' +
     '<meta name="description" content="Projects Studio — documentation">\n' +
     '<link rel="icon" type="image/svg+xml" href="/favicon.svg">\n' +
     '<link rel="preconnect" href="https://fonts.googleapis.com">\n' +
@@ -259,27 +292,59 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
     '<script src="/wiki/boot.js" defer></script>\n' +
     '<script src="/wiki/search.js" type="module"></script>\n' +
     '<script src="/wiki/nav.js" type="module"></script>\n' +
-    '</head>\n<body class="wiki" data-lang="' + lang + '">\n' +
+    '</head>\n<body class="wiki" data-lang="' +
+    lang +
+    '">\n' +
     '<header class="wiki-header">\n' +
     '<button class="wiki-menu-toggle" type="button" aria-expanded="false" aria-controls="wiki-sidebar-panel" aria-label="' +
-    escapeHtml(labels.menuAria) + '" hidden><span class="wiki-menu-icon" aria-hidden="true"></span><span class="wiki-menu-label">' +
-    escapeHtml(labels.menu) + '</span></button>\n' +
-    '<a class="wiki-home" href="/wiki/' + lang + '/">' + escapeHtml(labels.home) + '</a>\n' +
-    '<span class="wiki-brand">' + escapeHtml(labels.byProject) + '</span>\n' +
-    switcher + '\n</header>\n' +
+    escapeHtml(labels.menuAria) +
+    '" hidden><span class="wiki-menu-icon" aria-hidden="true"></span><span class="wiki-menu-label">' +
+    escapeHtml(labels.menu) +
+    '</span></button>\n' +
+    '<a class="wiki-home" href="/wiki/' +
+    lang +
+    '/">' +
+    escapeHtml(labels.home) +
+    '</a>\n' +
+    '<span class="wiki-brand">' +
+    escapeHtml(labels.byProject) +
+    '</span>\n' +
+    switcher +
+    '\n</header>\n' +
     '<div class="wiki-layout">\n' +
     '<aside class="wiki-sidebar">\n' +
     '<div class="wiki-sidebar-panel" id="wiki-sidebar-panel">\n' +
-    '<input class="wiki-search" id="wiki-search" type="search" placeholder="' + escapeHtml(labels.search) + '" aria-label="' + escapeHtml(labels.searchLabel) + '">\n' +
+    '<input class="wiki-search" id="wiki-search" type="search" placeholder="' +
+    escapeHtml(labels.search) +
+    '" aria-label="' +
+    escapeHtml(labels.searchLabel) +
+    '">\n' +
     '<div class="wiki-search-results" id="wiki-search-results"></div>\n' +
-    '<nav class="wiki-nav" aria-label="' + escapeHtml(labels.navAria) + '">' + navHtml + '</nav>\n' +
+    '<nav class="wiki-nav" aria-label="' +
+    escapeHtml(labels.navAria) +
+    '">' +
+    navHtml +
+    '</nav>\n' +
     '</div>\n' +
     '</aside>\n' +
     '<main class="wiki-main">\n' +
-    '<nav class="wiki-breadcrumbs" aria-label="' + escapeHtml(labels.crumbsAria) + '">' +
-    '<a href="' + sectionHome + '">' + escapeHtml(sectionLabel) + '</a> <span aria-hidden="true">/</span> <span>' + escapeHtml(title) + '</span></nav>\n' +
-    '<article class="wiki-content">\n' + String(doc?.html ?? '') + '\n</article>\n' +
-    '<footer class="wiki-pager">' + prevHtml + nextHtml + '</footer>\n' +
+    '<nav class="wiki-breadcrumbs" aria-label="' +
+    escapeHtml(labels.crumbsAria) +
+    '">' +
+    '<a href="' +
+    sectionHome +
+    '">' +
+    escapeHtml(sectionLabel) +
+    '</a> <span aria-hidden="true">/</span> <span>' +
+    escapeHtml(title) +
+    '</span></nav>\n' +
+    '<article class="wiki-content">\n' +
+    String(doc?.html ?? '') +
+    '\n</article>\n' +
+    '<footer class="wiki-pager">' +
+    prevHtml +
+    nextHtml +
+    '</footer>\n' +
     '</main>\n' +
     '</div>\n</body>\n</html>\n'
   );
@@ -296,7 +361,9 @@ export const shell = renderPage;
 /* Weak ETag from a payload string (composed wiki HTML, search-index JSON).
    Stable for identical input, differs for changed input. */
 export function wikiEtag(payload) {
-  const hex = createHash('sha1').update(String(payload ?? '')).digest('hex');
+  const hex = createHash('sha1')
+    .update(String(payload ?? ''))
+    .digest('hex');
   return 'W/"' + hex.slice(0, 20) + '"';
 }
 

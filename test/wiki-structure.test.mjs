@@ -49,7 +49,7 @@ function listPages(lang) {
 }
 
 test('wiki scaffold: en/, fr/ and assets/ directories exist', () => {
-  for (const dir of [...LANGS.map((l) => path.join(WIKI, l)), path.join(WIKI, 'assets')]) {
+  for (const dir of [...LANGS.map(l => path.join(WIKI, l)), path.join(WIKI, 'assets')]) {
     assert.ok(fs.existsSync(dir), `missing wiki directory: ${path.relative(ROOT, dir)}`);
   }
 });
@@ -69,7 +69,9 @@ test('every wiki page carries the full front-matter schema', () => {
 test('EN and FR slug sets are 1:1 paired', () => {
   const slugs = {};
   for (const lang of LANGS) {
-    slugs[lang] = listPages(lang).map((rel) => parseFrontMatter(fs.readFileSync(path.join(WIKI, rel), 'utf8'), rel).slug).sort();
+    slugs[lang] = listPages(lang)
+      .map(rel => parseFrontMatter(fs.readFileSync(path.join(WIKI, rel), 'utf8'), rel).slug)
+      .sort();
   }
   assert.deepEqual(slugs.fr, slugs.en, 'EN and FR must expose exactly the same slug set');
   for (const lang of LANGS) {
@@ -109,12 +111,7 @@ test('no page hardcodes a GitHub URL', () => {
    corpus. This fence makes that mechanically impossible for every page later
    plans write; the literal markers must appear here (in the test file) to be
    greppable, which is the only sanctioned place for them outside DEPLOY.md. */
-const SSO_OPERATOR_MARKERS = [
-  'OIDC_CLIENT_SECRET_FILE',
-  'private_key_jwt',
-  'AADSTS',
-  'x5t#S256',
-];
+const SSO_OPERATOR_MARKERS = ['OIDC_CLIENT_SECRET_FILE', 'private_key_jwt', 'AADSTS', 'x5t#S256'];
 
 test('SSO fence: user-guide pages carry no OIDC operator content (D-08)', () => {
   for (const lang of LANGS) {
@@ -134,22 +131,42 @@ test('SSO fence: user-guide pages carry no OIDC operator content (D-08)', () => 
    this test must NOT fail — a partial corpus is expected mid-phase. With the
    sentinel present (134-COVERAGE-GATE), every required slug must exist in BOTH
    languages, or the suite hard-fails listing exactly what is missing. */
-const COVERAGE_GATE = path.join(
-  ROOT, '.planning', 'phases', '134-docs-triage-wiki-content-structure', '134-COVERAGE-GATE',
-);
+const COVERAGE_GATE = path.join(ROOT, '.planning', 'phases', '134-docs-triage-wiki-content-structure', '134-COVERAGE-GATE');
 
 const REQUIRED_USER_SLUGS = [
-  'getting-started', 'workspace-navigation', 'projects-and-views', 'tasks',
-  'members-roles', 'teams', 'notifications-inbox', 'search-command-palette',
-  'favorites-my-tasks', 'templates', 'settings', 'keyboard-shortcuts', 'pwa-install',
+  'getting-started',
+  'workspace-navigation',
+  'projects-and-views',
+  'tasks',
+  'members-roles',
+  'teams',
+  'notifications-inbox',
+  'search-command-palette',
+  'favorites-my-tasks',
+  'templates',
+  'settings',
+  'keyboard-shortcuts',
+  'pwa-install',
 ];
 
 const REQUIRED_DEV_SLUGS = [
-  'deploy-quickstart', 'deploy-proxy-dns', 'deploy-sso-oidc', 'deploy-first-run-accounts',
-  'deploy-backups-restore', 'deploy-backup-destinations', 'deploy-updates-rollback',
-  'deploy-troubleshooting-limits', 'deploy-key-custody-totp', 'postgres-backend',
-  'deploy-vapid-push', 'deploy-webhooks', 'deploy-pwa', 'mcp-connect-agent',
-  'mcp-concepts', 'mcp-command-manual', 'development',
+  'deploy-quickstart',
+  'deploy-proxy-dns',
+  'deploy-sso-oidc',
+  'deploy-first-run-accounts',
+  'deploy-backups-restore',
+  'deploy-backup-destinations',
+  'deploy-updates-rollback',
+  'deploy-troubleshooting-limits',
+  'deploy-key-custody-totp',
+  'postgres-backend',
+  'deploy-vapid-push',
+  'deploy-webhooks',
+  'deploy-pwa',
+  'mcp-connect-agent',
+  'mcp-concepts',
+  'mcp-command-manual',
+  'development',
 ];
 
 function corpusSlugsBySection() {
@@ -163,7 +180,7 @@ function corpusSlugsBySection() {
   return bySection;
 }
 
-test('outline coverage: every required slug exists in both languages (sentinel-gated)', (t) => {
+test('outline coverage: every required slug exists in both languages (sentinel-gated)', t => {
   if (!fs.existsSync(COVERAGE_GATE)) {
     t.skip('coverage pending — phase gate not armed (134-COVERAGE-GATE sentinel absent)');
     return;
@@ -177,14 +194,10 @@ test('outline coverage: every required slug exists in both languages (sentinel-g
     if (!bySection['developer-guide'].includes(slug)) missing.push(`developer-guide/${slug}.md`);
   }
   for (const lang of LANGS) {
-    const slugs = listPages(lang)
-      .map((rel) => parseFrontMatter(fs.readFileSync(path.join(WIKI, rel), 'utf8'), rel).slug);
+    const slugs = listPages(lang).map(rel => parseFrontMatter(fs.readFileSync(path.join(WIKI, rel), 'utf8'), rel).slug);
     for (const slug of [...REQUIRED_USER_SLUGS, ...REQUIRED_DEV_SLUGS]) {
       if (!slugs.includes(slug)) missing.push(`${lang}/${slug}.md`);
     }
   }
-  assert.ok(
-    missing.length === 0,
-    `coverage gate armed but ${missing.length} page(s) missing: ${missing.join(', ')}`,
-  );
+  assert.ok(missing.length === 0, `coverage gate armed but ${missing.length} page(s) missing: ${missing.join(', ')}`);
 });

@@ -70,10 +70,7 @@ function loadPages(lang) {
    (buildNav/prevNext contract — mirrored here for expectation building). */
 function globalOrder(pages) {
   const sections = ['user-guide', 'developer-guide'];
-  return [...pages].sort(
-    (a, b) =>
-      sections.indexOf(a.section) - sections.indexOf(b.section) || a.order - b.order,
-  );
+  return [...pages].sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section) || a.order - b.order);
 }
 
 /* Render one page exactly like server.js's page branch. */
@@ -81,31 +78,34 @@ function renderWikiPage(page, pages, otherPages) {
   const lang = page.lang;
   const nav = buildNav(pages, lang);
   const { prev, next } = prevNext(page.slug, pages);
-  return renderPage({ title: page.title, section: page.section, html: page.html }, {
-    lang,
-    slug: page.slug,
-    nav,
-    langSwitchTarget: otherPages[page.slug] ? page.slug : null,
-    prev,
-    next,
-  });
+  return renderPage(
+    { title: page.title, section: page.section, html: page.html },
+    {
+      lang,
+      slug: page.slug,
+      nav,
+      langSwitchTarget: otherPages[page.slug] ? page.slug : null,
+      prev,
+      next,
+    },
+  );
 }
 
 /* The styled 404, mirroring server.js wikiNotFoundPage's body. */
 function renderWiki404(lang, pages) {
-  const entryPages = [...pages]
-    .filter((p) => p.slug === 'index' || p.order === 1)
-    .sort((a, b) => a.order - b.order);
-  const links = entryPages
-    .map((p) => '<li><a href="/wiki/' + lang + '/' + p.slug + '">' + escapeHtml(p.title) + '</a></li>')
-    .join('\n');
+  const entryPages = [...pages].filter(p => p.slug === 'index' || p.order === 1).sort((a, b) => a.order - b.order);
+  const links = entryPages.map(p => '<li><a href="/wiki/' + lang + '/' + p.slug + '">' + escapeHtml(p.title) + '</a></li>').join('\n');
   const body404 =
-    '<h1>' + (lang === 'fr' ? 'Page introuvable' : 'Page not found') + '</h1>\n' +
+    '<h1>' +
+    (lang === 'fr' ? 'Page introuvable' : 'Page not found') +
+    '</h1>\n' +
     '<p>' +
     (lang === 'fr'
       ? 'Cette page n’existe pas (ou plus). Essayez l’une des pages d’entrée :'
       : 'This page does not exist (or no longer does). Try one of the section entry pages:') +
-    '</p>\n<ul>\n' + links + '\n</ul>';
+    '</p>\n<ul>\n' +
+    links +
+    '\n</ul>';
   return renderPage(
     { title: lang === 'fr' ? 'Page introuvable' : 'Page not found', section: null, html: body404 },
     { lang, slug: '', nav: buildNav(pages, lang) },
@@ -127,12 +127,12 @@ function decodeEntities(s) {
 }
 
 /* Load everything once; every test below runs against the real corpus. */
-const CORPUS = Object.fromEntries(LANGS.map((lang) => [lang, loadPages(lang)]));
+const CORPUS = Object.fromEntries(LANGS.map(lang => [lang, loadPages(lang)]));
 const RENDERED = {};
 for (const lang of LANGS) {
   const other = lang === 'fr' ? 'en' : 'fr';
   RENDERED[lang] = Object.fromEntries(
-    CORPUS[lang].map((p) => [p.slug, renderWikiPage(p, CORPUS[lang], Object.fromEntries(CORPUS[other].map((q) => [q.slug, q])))]),
+    CORPUS[lang].map(p => [p.slug, renderWikiPage(p, CORPUS[lang], Object.fromEntries(CORPUS[other].map(q => [q.slug, q])))]),
   );
 }
 
@@ -154,10 +154,7 @@ for (const lang of LANGS) {
       assert.ok(html.includes('<article class="wiki-content">'), `${slug}: article present`);
       const article = html.slice(html.indexOf('<article class="wiki-content">'));
       assert.ok(article.replace(/<[^>]+>/g, '').trim().length > 0, `${slug}: non-empty body`);
-      assert.ok(
-        html.includes(`<title>${page.title.replace(/&/g, '&amp;')} — Projects Studio</title>`),
-        `${slug}: front-matter title in <title>`,
-      );
+      assert.ok(html.includes(`<title>${page.title.replace(/&/g, '&amp;')} — Projects Studio</title>`), `${slug}: front-matter title in <title>`);
       const h1 = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(article);
       assert.ok(h1, `${slug}: content has an h1`);
       assert.equal(decodeEntities(h1[1].replace(/<[^>]+>/g, '')).trim(), page.title, `${slug}: h1 == front-matter title`);
@@ -180,16 +177,17 @@ for (const lang of LANGS) {
       for (const section of expected) {
         const secBlock = navBlock.slice(navBlock.indexOf(`>${section.label}<`));
         const secEnd = secBlock.indexOf('</section>');
-        const hrefs = [...secBlock.slice(0, secEnd).matchAll(/href="\/wiki\/[a-z]{2}\/([a-z0-9-]+)"/g)].map((m) => m[1]);
-        assert.deepEqual(hrefs, section.pages.map((p) => p.slug), `${slug}: sidebar ${section.label} pages in front-matter order`);
+        const hrefs = [...secBlock.slice(0, secEnd).matchAll(/href="\/wiki\/[a-z]{2}\/([a-z0-9-]+)"/g)].map(m => m[1]);
+        assert.deepEqual(
+          hrefs,
+          section.pages.map(p => p.slug),
+          `${slug}: sidebar ${section.label} pages in front-matter order`,
+        );
       }
       /* active page highlighted exactly once */
       const activeMatches = html.match(/class="active" aria-current="page"/g) || [];
       assert.equal(activeMatches.length, 1, `${slug}: exactly one active sidebar link`);
-      assert.ok(
-        navBlock.includes(`href="/wiki/${lang}/${slug}" class="active" aria-current="page"`),
-        `${slug}: the active link is THIS page`,
-      );
+      assert.ok(navBlock.includes(`href="/wiki/${lang}/${slug}" class="active" aria-current="page"`), `${slug}: the active link is THIS page`);
 
       /* WIKI-07: breadcrumbs (Section / Page) ABOVE the content */
       const crumbsIdx = html.indexOf('<nav class="wiki-breadcrumbs"');
@@ -219,7 +217,7 @@ for (const lang of LANGS) {
       }
 
       /* WIKI-09: switcher points at the SAME slug in the other language */
-      assert.equal(switcherTarget(slug, lang, Object.fromEntries(CORPUS[other].map((p) => [p.slug, p]))), `/wiki/${other}/${slug}`);
+      assert.equal(switcherTarget(slug, lang, Object.fromEntries(CORPUS[other].map(p => [p.slug, p]))), `/wiki/${other}/${slug}`);
       assert.ok(html.includes(`class="wiki-lang-switch" href="/wiki/${other}/${slug}"`), `${slug}: switcher → twin slug`);
 
       /* Naming: "Projects Studio" present, "gr8r" NEVER (case-insensitive) */
@@ -254,7 +252,7 @@ for (const lang of LANGS) {
     assert.ok(html.includes('wiki-search'), '404 keeps the search box');
     assert.ok(html.includes('<nav class="wiki-nav"'), '404 keeps nav');
     /* section entry links */
-    const entries = [...html.matchAll(/href="\/wiki\/[a-z]{2}\/([a-z0-9-]+)"/g)].map((m) => m[1]);
+    const entries = [...html.matchAll(/href="\/wiki\/[a-z]{2}\/([a-z0-9-]+)"/g)].map(m => m[1]);
     assert.ok(entries.includes('index'), '404 lists the index entry page');
     /* no redirect map: unknown slugs NEVER produce redirect markup */
     assert.ok(!/http-equiv=["']?refresh/i.test(html), 'no meta-refresh redirect');
@@ -262,7 +260,10 @@ for (const lang of LANGS) {
     assert.ok(!/gr8r/i.test(html), 'no "gr8r" on the 404');
     /* WR-01 regression guard: front-matter titles are corpus data, not trusted
        HTML — a hostile title must render escaped, never as markup. */
-    const hostile = renderWiki404(lang, [{ slug: 'index', order: 0, title: '<img src=x onerror=alert(1)>', html: '', section: null }, ...CORPUS[lang].filter((p) => p.slug !== 'index')]);
+    const hostile = renderWiki404(lang, [
+      { slug: 'index', order: 0, title: '<img src=x onerror=alert(1)>', html: '', section: null },
+      ...CORPUS[lang].filter(p => p.slug !== 'index'),
+    ]);
     assert.ok(hostile.includes('&lt;img src=x'), 'hostile title renders escaped (WR-01)');
     assert.ok(!hostile.includes('<img src=x'), 'hostile title never reaches the DOM raw (WR-01)');
     /* resolveWikiPath keeps unknown slugs as-is — the URL IS the filename */
@@ -275,7 +276,7 @@ test('WIKI-06: wiki.css contains no hardcoded colors — tokens only', () => {
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(css), 'no hex colors in wiki.css');
   assert.ok(!/rgba?\(/.test(css), 'no rgb()/rgba() in wiki.css');
   assert.ok(css.includes('var(--'), 'wiki.css uses design tokens');
-  assert.ok(css.includes("data-theme"), 'tokens.css keeps the data-theme dark-mode mechanism');
+  assert.ok(css.includes('data-theme'), 'tokens.css keeps the data-theme dark-mode mechanism');
 });
 
 /* =====================================================================
@@ -313,8 +314,12 @@ for (const lang of LANGS) {
   test(`WIKI-08 [${lang}]: search-index payload shape and tag-free text`, () => {
     const index = buildSearchIndex(CORPUS[lang])[lang];
     assert.equal(index.length, 31, `index has 31 ${lang} entries`);
-    /* global order == index order */
-    assert.deepEqual(index.map((e) => e.slug), globalOrder(CORPUS[lang]).map((p) => p.slug), 'index in global order');
+    /* entries are emitted in the same order as the global sort */
+    assert.deepEqual(
+      index.map(e => e.slug),
+      globalOrder(CORPUS[lang]).map(p => p.slug),
+      'index in global order',
+    );
     for (const entry of index) {
       assert.deepEqual(
         Object.keys(entry).sort(),
@@ -328,7 +333,7 @@ for (const lang of LANGS) {
          textFromHtml never appear escaped in the html. */
       for (const tag of entry.text.match(/<[^<>]*>/g) || []) {
         const escapedForm = tag.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const sourceHtml = CORPUS[lang].find((p) => p.slug === entry.slug).html;
+        const sourceHtml = CORPUS[lang].find(p => p.slug === entry.slug).html;
         assert.ok(
           sourceHtml.includes(escapedForm),
           `${entry.slug}: "<${tag.slice(1, -1)}>" must be a literal escaped placeholder in the source, not a rendered element`,
@@ -346,21 +351,16 @@ for (const lang of LANGS) {
     let found = null;
     for (const entry of index) {
       const forbidden = (entry.title + ' ' + entry.headings.join(' ')).toLowerCase();
-      const words = [...new Set(entry.text.toLowerCase().split(/[^'\p{L}\p{N}-]+/u))]
-        .filter((w) => w.length >= 5 && !forbidden.includes(w));
+      const words = [...new Set(entry.text.toLowerCase().split(/[^'\p{L}\p{N}-]+/u))].filter(w => w.length >= 5 && !forbidden.includes(w));
       if (words.length === 0) continue;
       const results = rankResults(words[0], index);
       assert.ok(results.length > 0, `${lang}: body-only word "${words[0]}" matches something`);
       assert.ok(
-        results.some((r) => r.slug === entry.slug),
+        results.some(r => r.slug === entry.slug),
         `${lang}: body-only word "${words[0]}" of ${entry.slug} finds it (ranked search)`,
       );
       for (const r of results) {
-        assert.deepEqual(
-          Object.keys(r).sort(),
-          ['slug', 'snippet', 'tier', 'title'],
-          'result shape {slug,title,snippet} (+ internal tier score)',
-        );
+        assert.deepEqual(Object.keys(r).sort(), ['slug', 'snippet', 'tier', 'title'], 'result shape {slug,title,snippet} (+ internal tier score)');
         assert.ok(!/[<>]/.test(r.snippet), 'snippet is plain text');
       }
       found = words[0];
@@ -374,10 +374,14 @@ for (const lang of LANGS) {
     const other = buildSearchIndex(CORPUS[lang === 'fr' ? 'en' : 'fr'])[lang === 'fr' ? 'en' : 'fr'];
     let hit = null;
     for (const entry of own) {
-      const otherText = other.map((e) => e.text + ' ' + e.title).join(' ').toLowerCase();
-      const word = entry.text.toLowerCase().split(/[^'\p{L}\p{N}-]+/u).find(
-        (w) => w.length >= 6 && !otherText.includes(w) && !entry.title.toLowerCase().includes(w) && !entry.headings.join(' ').toLowerCase().includes(w),
-      );
+      const otherText = other
+        .map(e => e.text + ' ' + e.title)
+        .join(' ')
+        .toLowerCase();
+      const word = entry.text
+        .toLowerCase()
+        .split(/[^'\p{L}\p{N}-]+/u)
+        .find(w => w.length >= 6 && !otherText.includes(w) && !entry.title.toLowerCase().includes(w) && !entry.headings.join(' ').toLowerCase().includes(w));
       if (!word) continue;
       hit = word;
       assert.deepEqual(rankResults(word, other), [], `${lang}-word "${word}" never matches the ${lang === 'fr' ? 'en' : 'fr'} index`);
@@ -446,10 +450,7 @@ test('FENCE: the Help popover renders a real wiki link (WIKI-13)', () => {
   const anchors = html.match(/<a class="mi" href="\/wiki\/"[^>]*>/g) || [];
   assert.equal(anchors.length, 1, 'exactly one wiki anchor in the Help menu');
   assert.ok(html.includes('>Wiki<'), 'the label comes from the catalogue (popover.wiki)');
-  assert.ok(
-    html.indexOf('href="/wiki/"') < html.indexOf('data-a="shortcuts"'),
-    'the wiki link is the first item, before Keyboard shortcuts (D-02)',
-  );
+  assert.ok(html.indexOf('href="/wiki/"') < html.indexOf('data-a="shortcuts"'), 'the wiki link is the first item, before Keyboard shortcuts (D-02)');
   /* The docs open in a new tab so reading them never discards the reader's
      place in the app. `rel="noopener noreferrer"` is not optional: without it
      the opened page gets `window.opener` and can navigate the app tab. */

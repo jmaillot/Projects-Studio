@@ -10,11 +10,11 @@
    prefers-color-scheme (locked "not OS-only" decision: an explicit stored
    choice is applied here; the media query is only the fallback). */
 (function () {
-  var prefs = null;
+  var prefs;
   try {
     var raw = localStorage.getItem('projects.v2');
     prefs = raw ? (JSON.parse(raw) || {}).prefs || null : null;
-  } catch (e) {
+  } catch {
     prefs = null;
   }
   if (!prefs) return;

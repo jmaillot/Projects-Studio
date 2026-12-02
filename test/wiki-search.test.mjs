@@ -25,17 +25,26 @@ const WIKI = path.join(ROOT, 'docs', 'wiki');
 
 const IDX = [
   {
-    slug: 'tasks', title: 'Tasks', section: 'user-guide', order: 4,
+    slug: 'tasks',
+    title: 'Tasks',
+    section: 'user-guide',
+    order: 4,
     headings: ['Statuses', 'Subtasks'],
     text: 'The tasks view lists everything. Sort and group the work.',
   },
   {
-    slug: 'filters', title: 'Filters and views', section: 'user-guide', order: 5,
+    slug: 'filters',
+    title: 'Filters and views',
+    section: 'user-guide',
+    order: 5,
     headings: ['Saved filters'],
     text: 'Filters narrow the tasks list to what matters.',
   },
   {
-    slug: 'api', title: 'REST API', section: 'developer-guide', order: 10,
+    slug: 'api',
+    title: 'REST API',
+    section: 'developer-guide',
+    order: 10,
     headings: ['Endpoints'],
     text: 'Everything is reachable over HTTP with a session cookie.',
   },
@@ -85,8 +94,12 @@ test('rankResults: multi-word queries use AND semantics — all words must match
 
 test('rankResults: results capped at 8, each carries {slug,title,snippet}', () => {
   const big = Array.from({ length: 20 }, (_, i) => ({
-    slug: 'p' + i, title: 'Page ' + i, section: 'user-guide', order: i,
-    headings: [], text: 'needle in page ' + i,
+    slug: 'p' + i,
+    title: 'Page ' + i,
+    section: 'user-guide',
+    order: i,
+    headings: [],
+    text: 'needle in page ' + i,
   }));
   const results = rankResults('needle', big);
   assert.equal(results.length, 8, 'top-8 cap');
@@ -96,12 +109,15 @@ test('rankResults: results capped at 8, each carries {slug,title,snippet}', () =
     assert.ok(typeof r.snippet === 'string', 'snippet must be present');
   }
   /* stable tiebreak: index order among equal-tier hits */
-  assert.deepEqual(results.map((r) => r.slug), big.slice(0, 8).map((p) => p.slug));
+  assert.deepEqual(
+    results.map(r => r.slug),
+    big.slice(0, 8).map(p => p.slug),
+  );
 });
 
 test('rankResults: snippet is extracted body text around the match, plain text', () => {
   const results = rankResults('reachable', IDX);
-  const hit = results.find((r) => r.slug === 'api');
+  const hit = results.find(r => r.slug === 'api');
   assert.ok(hit);
   assert.match(hit.snippet, /[Rr]eachable/);
   assert.ok(!hit.snippet.includes('<'), 'snippet must be plain text, no tags');
@@ -133,10 +149,9 @@ test('findLanguage: reads data-lang from an HTML string, defaults to en', () => 
  * Task 1 — shell wiring (search box slot + external script tag)       *
  * ------------------------------------------------------------------ */
 
-const DOC = parseWikiDoc([
-  '---', 'title: Tasks', 'section: user-guide', 'order: 4', 'lang: en', 'slug: tasks', '---', '',
-  '# Tasks', '', 'Body text.', '',
-].join('\n'));
+const DOC = parseWikiDoc(
+  ['---', 'title: Tasks', 'section: user-guide', 'order: 4', 'lang: en', 'slug: tasks', '---', '', '# Tasks', '', 'Body text.', ''].join('\n'),
+);
 
 test('shell: search box, results container, external /wiki/search.js and data-lang per language', () => {
   for (const lang of ['en', 'fr']) {
@@ -154,7 +169,7 @@ test('shell: search box, results container, external /wiki/search.js and data-la
 
 test('shell: no inline <script> — CSP script-src self discipline', () => {
   const html = renderPage(DOC, { lang: 'en', slug: 'tasks', nav: [] });
-  const inline = [...html.matchAll(/<script\b([^>]*)>/g)].filter((m) => !/\bsrc=/.test(m[1]));
+  const inline = [...html.matchAll(/<script\b([^>]*)>/g)].filter(m => !/\bsrc=/.test(m[1]));
   assert.deepEqual(inline, [], 'every script tag must carry src');
 });
 
@@ -165,15 +180,19 @@ test('shell: no inline <script> — CSP script-src self discipline', () => {
 function corpusPages(lang) {
   return fs
     .readdirSync(path.join(WIKI, lang))
-    .filter((n) => n.endsWith('.md'))
+    .filter(n => n.endsWith('.md'))
     .sort()
-    .map((n) => {
+    .map(n => {
       const raw = fs.readFileSync(path.join(WIKI, lang, n), 'utf8');
       const doc = parseWikiDoc(raw);
       assert.ok(doc, n + ': schema must pass');
       return {
-        slug: doc.slug, title: doc.title, section: doc.section,
-        order: doc.order, lang, html: renderMarkdown(doc.body, { lang }),
+        slug: doc.slug,
+        title: doc.title,
+        section: doc.section,
+        order: doc.order,
+        lang,
+        html: renderMarkdown(doc.body, { lang }),
       };
     });
 }
@@ -194,11 +213,21 @@ test('search-index over the real corpus: a body-only word finds the right page (
     let target = null;
     let bodyWord = null;
     for (const e of index[lang]) {
-      const words = [...new Set(e.text.toLowerCase().split(/\s+/).map((w) => w.replace(/\W+/g, '')))]
-        .filter((w) => w.length >= 6 && !titlesAndHeadings.has(w));
+      const words = [
+        ...new Set(
+          e.text
+            .toLowerCase()
+            .split(/\s+/)
+            .map(w => w.replace(/\W+/g, '')),
+        ),
+      ].filter(w => w.length >= 6 && !titlesAndHeadings.has(w));
       for (const w of words) {
-        const hits = index[lang].filter((x) => x.text.toLowerCase().includes(w));
-        if (hits.length === 1) { target = e; bodyWord = w; break; }
+        const hits = index[lang].filter(x => x.text.toLowerCase().includes(w));
+        if (hits.length === 1) {
+          target = e;
+          bodyWord = w;
+          break;
+        }
       }
       if (target) break;
     }
@@ -234,18 +263,31 @@ test('integration: language isolation — an FR word never matches the EN index 
   const fr = buildSearchIndex(corpusPages('fr'));
 
   /* pick a real FR body word that does not exist in the EN corpus text */
-  const enAll = en.en.map((e) => e.text.toLowerCase()).join(' ');
+  const enAll = en.en.map(e => e.text.toLowerCase()).join(' ');
   let frWord = null;
   outer: for (const e of fr.fr) {
-    for (const w of [...new Set(e.text.toLowerCase().split(/\s+/).map((x) => x.replace(/\W+/g, '')))]) {
-      if (w.length >= 7 && !enAll.includes(w)) { frWord = w; break outer; }
+    for (const w of [
+      ...new Set(
+        e.text
+          .toLowerCase()
+          .split(/\s+/)
+          .map(x => x.replace(/\W+/g, '')),
+      ),
+    ]) {
+      if (w.length >= 7 && !enAll.includes(w)) {
+        frWord = w;
+        break outer;
+      }
     }
   }
   assert.ok(frWord, 'found an FR-only word');
   assert.deepEqual(rankResults(frWord, en.en), [], 'FR word must not leak into EN results');
   const frHits = rankResults(frWord, fr.fr);
   assert.ok(frHits.length >= 1, 'FR word must hit its own index');
-  assert.ok(fr.fr.some((e) => e.slug === frHits[0].slug), 'hit resolves to an FR slug');
+  assert.ok(
+    fr.fr.some(e => e.slug === frHits[0].slug),
+    'hit resolves to an FR slug',
+  );
 
   /* the shell's data-lang drives the fetch path per language */
   for (const lang of ['en', 'fr']) {

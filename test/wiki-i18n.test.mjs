@@ -11,13 +11,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import {
-  chromeLabels,
-  renderPage,
-  shell,
-  buildNav,
-  switcherTarget,
-} from '../src/core/wiki-site.js';
+import { chromeLabels, renderPage, shell, buildNav, switcherTarget } from '../src/core/wiki-site.js';
 import { renderDocument } from '../src/core/wiki-md.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -59,19 +53,27 @@ test('switcherTarget is tolerant of corpus-shaped maps (slug-keyed page objects)
 });
 
 test('renderPage emits a link to the twin slug when the target exists', () => {
-  const html = renderPage({ title: 'T', section: 'user-guide', html: '<p>x</p>' }, {
-    lang: 'en',
-    slug: 'index',
-    nav: buildNav([{ slug: 'index', title: 'T', section: 'user-guide', order: 1, lang: 'en' }], 'en'),
-    langSwitchTarget: 'index',
-  });
+  const html = renderPage(
+    { title: 'T', section: 'user-guide', html: '<p>x</p>' },
+    {
+      lang: 'en',
+      slug: 'index',
+      nav: buildNav([{ slug: 'index', title: 'T', section: 'user-guide', order: 1, lang: 'en' }], 'en'),
+      langSwitchTarget: 'index',
+    },
+  );
   assert.match(html, /<a class="wiki-lang-switch" href="\/wiki\/fr\/index" hreflang="fr">Français<\/a>/);
 });
 
 test('renderPage emits a DISABLED control when the twin slug is missing — never a link', () => {
-  const html = renderPage({ title: 'T', section: 'user-guide', html: '<p>x</p>' }, {
-    lang: 'en', slug: 'index', langSwitchTarget: null,
-  });
+  const html = renderPage(
+    { title: 'T', section: 'user-guide', html: '<p>x</p>' },
+    {
+      lang: 'en',
+      slug: 'index',
+      langSwitchTarget: null,
+    },
+  );
   assert.match(html, /<span class="wiki-lang-switch wiki-lang-switch--disabled" aria-disabled="true"/);
   assert.ok(!/wiki-lang-switch" href/.test(html), 'no switcher <a> link when target is null');
 });
@@ -123,16 +125,29 @@ test('shell alias is renderPage', () => {
 /* --- Task 2: corpus-wide bilingual fidelity ---------------------------- */
 
 const EN_LEAKS = ['User Guide', 'Developer Guide', 'Search the wiki', 'Previous', 'Next', 'Home', 'Breadcrumb', 'Wiki navigation', 'Page not found'];
-const FR_LEAKS = ['Guide utilisateur', 'Guide développeur', 'Rechercher dans le wiki', 'Précédent', 'Suivant', 'Accueil', 'Fil d’Ariane', 'Navigation du wiki', 'Page introuvable'];
+const FR_LEAKS = [
+  'Guide utilisateur',
+  'Guide développeur',
+  'Rechercher dans le wiki',
+  'Précédent',
+  'Suivant',
+  'Accueil',
+  'Fil d’Ariane',
+  'Navigation du wiki',
+  'Page introuvable',
+];
 
 /* Note: 'Previous'/'Next'/'Home' are substring-safe FR-wise; French chrome
    uses 'Précédent'/'Suivant'/'Accueil', which share no EN strings above. */
 
 test('corpus: every FR page renders with fully FR chrome — zero EN label leaks', () => {
   const pages = loadCorpus('fr');
-  const otherMap = Object.fromEntries(loadCorpus('en').map((p) => [p.meta.slug, p]));
+  const otherMap = Object.fromEntries(loadCorpus('en').map(p => [p.meta.slug, p]));
   assert.ok(pages.length >= 31, `FR corpus has ${pages.length} pages (expected ≥31)`);
-  const nav = buildNav(pages.map((p) => ({ ...p.meta, html: p.html })), 'fr');
+  const nav = buildNav(
+    pages.map(p => ({ ...p.meta, html: p.html })),
+    'fr',
+  );
   for (const doc of pages) {
     const target = switcherTarget(doc.meta.slug, 'fr', otherMap);
     const html = renderPage(doc, {
@@ -155,9 +170,12 @@ test('corpus: every FR page renders with fully FR chrome — zero EN label leaks
 
 test('corpus: every EN page renders with fully EN chrome — zero FR label leaks', () => {
   const pages = loadCorpus('en');
-  const otherMap = Object.fromEntries(loadCorpus('fr').map((p) => [p.meta.slug, p]));
+  const otherMap = Object.fromEntries(loadCorpus('fr').map(p => [p.meta.slug, p]));
   assert.ok(pages.length >= 31, `EN corpus has ${pages.length} pages (expected ≥31)`);
-  const nav = buildNav(pages.map((p) => ({ ...p.meta, html: p.html })), 'en');
+  const nav = buildNav(
+    pages.map(p => ({ ...p.meta, html: p.html })),
+    'en',
+  );
   for (const doc of pages) {
     const target = switcherTarget(doc.meta.slug, 'en', otherMap);
     const html = renderPage(doc, {
@@ -180,23 +198,25 @@ test('corpus: every EN page renders with fully EN chrome — zero FR label leaks
 test('corpus: every paired page gets a live switcher target (no disabled states expected)', () => {
   for (const lang of LANGS) {
     const other = lang === 'fr' ? 'en' : 'fr';
-    const otherMap = Object.fromEntries(loadCorpus(other).map((p) => [p.meta.slug, p]));
+    const otherMap = Object.fromEntries(loadCorpus(other).map(p => [p.meta.slug, p]));
     for (const doc of loadCorpus(lang)) {
       const target = switcherTarget(doc.meta.slug, lang, otherMap);
-      assert.equal(target, `/wiki/${other}/${doc.meta.slug}`,
-        `${lang}/${doc.meta.slug}: twin slug must exist in ${other} (1:1 pairing)`);
+      assert.equal(target, `/wiki/${other}/${doc.meta.slug}`, `${lang}/${doc.meta.slug}: twin slug must exist in ${other} (1:1 pairing)`);
     }
   }
 });
 
 test('corpus: disabled-path smoke — an unpaired slug renders the greyed control', () => {
-  const otherMap = Object.fromEntries(loadCorpus('en').map((p) => [p.meta.slug, p]));
-  const html = renderPage({ title: 'Orpheline', section: 'user-guide', html: '<p>x</p>' }, {
-    lang: 'fr',
-    slug: 'page-sans-jumelle',
-    nav: buildNav([], 'fr'),
-    langSwitchTarget: switcherTarget('page-sans-jumelle', 'fr', otherMap),
-  });
+  const otherMap = Object.fromEntries(loadCorpus('en').map(p => [p.meta.slug, p]));
+  const html = renderPage(
+    { title: 'Orpheline', section: 'user-guide', html: '<p>x</p>' },
+    {
+      lang: 'fr',
+      slug: 'page-sans-jumelle',
+      nav: buildNav([], 'fr'),
+      langSwitchTarget: switcherTarget('page-sans-jumelle', 'fr', otherMap),
+    },
+  );
   assert.match(html, /wiki-lang-switch--disabled" aria-disabled="true"/);
   assert.ok(!/wiki-lang-switch" href/.test(html));
 });

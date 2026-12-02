@@ -86,7 +86,6 @@ import {
   buildSearchIndex,
   renderPage,
   renderDocument,
-  chromeLabels,
   wikiEtag,
   isPathContained,
   changedWikiSlugs,
@@ -14063,7 +14062,6 @@ function sendWikiHtml(req, res, html, status = 200) {
    listing the section entry pages (locked 404 decision — never a bare
    text 404, never a silent redirect). */
 function wikiNotFoundPage(req, res, lang) {
-  const labels = chromeLabels(lang);
   const entryPages = Object.values(loadWikiLang(lang))
     .filter((p) => p.slug === 'index' || p.order === 1)
     .sort((a, b) => a.order - b.order);
@@ -14173,7 +14171,7 @@ async function handleWiki(req, res, url) {
     const name = chromeMatch[1];
     const file = name === 'tokens.css' ? path.join(HERE, 'src', 'styles', 'tokens.css') : path.resolve(WIKI_CHROME_DIR, name);
     if (name !== 'tokens.css' && !isPathContained(WIKI_CHROME_DIR, file)) return notFound(res);
-    let stat = null;
+    let stat;
     try {
       stat = fs.statSync(file);
     } catch {

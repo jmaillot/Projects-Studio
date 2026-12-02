@@ -3,9 +3,9 @@ gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
 status: unknown
-stopped_at: Phase 138 executed and verified
-last_updated: "2026-12-02T13:56:05.450Z"
-state_head: 1aa07126bdc54f896d3e165533dee6c76919d6e1
+stopped_at: Phase 139 context gathered
+last_updated: "2026-12-02T14:06:26.872Z"
+state_head: 96d82875b23ecb8729be5a98a3e54c6691ecabc4
 progress:
   total_phases: 4
   completed_phases: 0
@@ -66,9 +66,9 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-02T13:56:05.422Z
-**Stopped at:** Phase 138 executed and verified
-**Resume file:** .planning/phases/138-cert-mode-aud-injection/138-SUMMARY.md
+**Last session:** 2026-12-02T14:06:26.843Z
+**Stopped at:** Phase 139 context gathered
+**Resume file:** .planning/phases/139-dual-selector-config-readconfig/139-CONTEXT.md
 - **Last action:** Roadmap created for v3.18 (phases 138–141)
 - **Next:** `/gsd-plan-phase 138`
 - **Recent commits:** v3.17 shipped at `d52342cf..HEAD` (168 commits)

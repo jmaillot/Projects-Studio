@@ -39,7 +39,10 @@ Plans:
   3. Setting both `OIDC_ISSUER_URL` and `OIDC_TENANT_ID` refuses boot with an ambiguity throw; neither set keeps SSO off (no-oracle)
   4. The boot log emits the enum-only `oidc: mode=<mode> idp=entra|generic` line — never credential or URL content
   5. New config tests cover the full rule table (ambiguity, issuer shapes incl. trailing-slash acceptance + loopback carve-out, no-oracle off, generic-mode config echo) — existing Entra tests pass unchanged
-**Plans**: TBD
+**Plans**: 1 plan
+
+Plans:
+- [ ] 139-01-PLAN.md — validateIssuerUrl rule table + readConfig dual selector + generic config assembly + cert guard + `idp=` boot log + phase gate regression
 
 ### Phase 140: Generic Flow Integration + Override Deletion (ATOMIC)
 **Goal**: Generic mode runs the full OIDC flow from discovery with no provider-specific branches, entra deployments are byte-identical, and the test-only `OIDC_ISSUER_OVERRIDE` is gone

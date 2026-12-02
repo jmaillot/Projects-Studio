@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
-status: researched
-stopped_at: Phase 141 researched — owner ruling 5 recorded, ready to plan
-last_updated: "2026-12-02T21:40:00.000Z"
-state_head: dcdf0e27ea7d47862a1be35666a00579fd66641b
+status: planned
+stopped_at: Phase 141 planned — 2 plans ready (141-01 autonomous, 141-02 owner smoke); next execute-phase
+last_updated: "2026-12-02T22:08:41.373Z"
+state_head: 30e4c041954c2e57daf3c0e227dbca2b23beb67c
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 3
+  total_plans: 5
   completed_plans: 3
-  percent: 75
-current_phase_name: operator-surface-recipes-real-idp-ship-gate
+  percent: 0
+current_phase_name: Operator Surface, Recipes & Real-IdP Ship Gate
 ---
 
 # STATE.md — Projects Studio
@@ -25,9 +25,9 @@ current_phase_name: operator-surface-recipes-real-idp-ship-gate
 
 ## Current Position
 
-- **Phase:** 141 of 141 (v3.18); phases 138–140 complete and verified; Phase 141 researched
-- **Plan:** none yet — `141-CONTEXT.md`, `141-RESEARCH.md` (`1d16534f`), `141-VALIDATION.md` written; next plan
-- **Status:** Phase 141 research found a shipped defect (trailing-slash discovery join → `//`); owner approved the fix inside 141 as ruling 5 / D-141-14 (strip the slash for the discovery URL only, exact issuer compares unchanged, one regression vector)
+- **Phase:** 141 of 141 (v3.18); phases 138–140 complete and verified; Phase 141 planned
+- **Plan:** 2 plans — `141-01` (wave 1, autonomous, 6 tasks: D-141-14 join fix + `.env.example` + DEPLOY §5 + recipes + wiki EN/FR + quickstart/README) and `141-02` (wave 2, blocking owner smoke → `141-SMOKE.md` → VERIFY-02)
+- **Status:** Ready to execute — plan checker verified both plans (0 blockers) after two revision rounds; orchestrator review added three accuracy fixes (client-ID in the activation rule, the `Continue with Microsoft` UI label, wiki pointers instead of unrenderable links)
 - **Progress:** ▰▰▰▱ 3/4 phases verified
 
 ## Performance Metrics
@@ -54,7 +54,7 @@ current_phase_name: operator-surface-recipes-real-idp-ship-gate
 - D-140-1..13 (recorded in 140-CONTEXT.md): async `buildAuthUrl` from discovery `authorization_endpoint` (generic completeness only); generic cert `aud` = discovery `token_endpoint`; generic linking = verified email (`canLink=true`, claim-literal); `resolveEmailTrust` pure helper in oidc.js for the Entra tid/canLink/trust policy (unit vectors in `oidc-config.test.mjs`); mock issuer = origin + `authorization_endpoint`; 17 env sites migrate to `OIDC_ISSUER_URL` (e2e suites become generic, Entra policy covered by unit vectors); doc-contract flip removes the override row; one plan / one atomic commit
 - The atomic unit in Phase 140 is mandatory: override deletion (oidc.js:267/:46, server.js:45) + mock IdP reshape (`authorization_endpoint`, issuer origin) + 20 env sites across 4 test files (17 `OIDC_ISSUER_OVERRIDE` occurrences in oidc-sso alone) + doc-contract flip land together; never commit a red window
 
-- D-141-1..13 (recorded in 141-CONTEXT.md): VERIFY-02 amended by owner ruling 4 to **Authentik + Google** (both required, no downgrade); owner executes the live sign-ins, the agent ships the checklist + `141-SMOKE.md`; recipes canonical in DEPLOY.md (`#### Microsoft Entra` + `#### Generic OIDC providers` with per-provider `#####`), wiki = summary + links, EN/FR 1:1; the stale activation sentence (DEPLOY `:370`, `.env.example:160`) is rewritten to the 139 dual selector with its two pinned assertions updated; loopback + path issuer accepted (ruling 1's "(still no path/query)" corrected, no code change); Google = Web client in secret mode; smoke-finding escalation policy (a product defect stops the phase)
+- D-141-1..13 (recorded in 141-CONTEXT.md): VERIFY-02 amended by owner ruling 4 to **Authentik + Google** (both required, no downgrade); owner executes the live sign-ins, the agent ships the checklist + `141-SMOKE.md`; recipes canonical in DEPLOY.md (`#### Microsoft Entra` + `#### Generic OIDC providers` with per-provider `#####`), wiki = summary + inline-code pointers (the renderer dead-texts hrefs outside `/wiki`), EN/FR 1:1; the stale activation sentence (DEPLOY `:370`, `.env.example:160`) is rewritten to the 139 dual selector with its two pinned assertions updated; loopback + path issuer accepted (ruling 1's "(still no path/query)" corrected, no code change); Google = Web client in secret mode; smoke-finding escalation policy (a product defect stops the phase)
 - D-141-14 (owner ruling 5, from research): the discovery join was wrong for trailing-slash issuers — `ensureDisco` built `${issuer}/.well-known/...` while the validator preserves one slash (`oidc.js:554` + `:239`); Auth0 404s today (observed), Authentik almost certainly. Fix: strip the slash for the discovery URL only, keep `doc.issuer === config.issuer` (`:555`) and `claims.iss === issuer` (`:464`) exact, add one regression vector; Entra is a no-op
 
 ### Blockers

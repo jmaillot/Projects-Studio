@@ -16,6 +16,7 @@
 ## Phase Details
 
 ### Phase 138: Cert-mode `aud` Injection
+
 **Goal**: The cert-mode client assertion builder is provider-agnostic by construction — entra behavior byte-identical, generic mode audiences the correct token endpoint
 **Depends on**: Nothing (first phase)
 **Requirements**: FLOW-02
@@ -24,12 +25,14 @@
   2. A generic-mode cert exchange produces an assertion whose `aud` is the discovery `token_endpoint`, proven by new test vectors (part of the VERIFY-01 cert-vector family)
   3. `buildClientAssertion` takes `aud` as an injected dependency like `now`/`jti` — grep-verified no hardcoded entra audience remains in the builder
   4. No config, server.js or test-harness code changed in this phase (smallest blast radius held — the refactor never splits from its goldens)
+
 **Plans:** 1 plan
 
 Plans:
 - [x] 138-01-PLAN.md — Inject `aud` as builder dep; computed `assertionAud` in readConfig; generic-aud vector; goldens byte-frozen
 
 ### Phase 139: Dual-Selector Config (`readConfig`)
+
 **Goal**: An operator configures generic-IdP SSO via `OIDC_ISSUER_URL` with fail-closed validation at boot, and every invalid/ambiguous combination refuses with a named reason
 **Depends on**: Phase 138 (same file, sequential is house-safe; no shared logic)
 **Requirements**: CONFIG-01, CONFIG-02, CONFIG-03, CONFIG-04, VERIFY-01
@@ -39,12 +42,14 @@ Plans:
   3. Setting both `OIDC_ISSUER_URL` and `OIDC_TENANT_ID` refuses boot with an ambiguity throw; neither set keeps SSO off (no-oracle)
   4. The boot log emits the enum-only `oidc: mode=<mode> idp=entra|generic` line — never credential or URL content
   5. New config tests cover the full rule table (ambiguity, issuer shapes incl. trailing-slash acceptance + loopback carve-out, no-oracle off, generic-mode config echo) — existing Entra tests pass unchanged
+
 **Plans**: 1 plan
 
 Plans:
 - [x] 139-01-PLAN.md — validateIssuerUrl rule table + readConfig dual selector + generic config assembly + cert guard + `idp=` boot log + phase gate regression
 
 ### Phase 140: Generic Flow Integration + Override Deletion (ATOMIC)
+
 **Goal**: Generic mode runs the full OIDC flow from discovery with no provider-specific branches, entra deployments are byte-identical, and the test-only `OIDC_ISSUER_OVERRIDE` is gone
 **Depends on**: Phases 138 + 139 (the only phase where the suite can go red mid-flight — override deletion, mock reshape and env migration land as one atomic unit)
 **Requirements**: FLOW-01, FLOW-03, COMPAT-01, COMPAT-02, COMPAT-03
@@ -54,11 +59,13 @@ Plans:
   3. An existing Entra deployment (no `OIDC_ISSUER_URL`) behaves byte-identically: all existing Entra tests pass unchanged, entra cert/secret/PKCE goldens intact
   4. `OIDC_TRUST_TENANT_EMAIL` is entra-only — ignored with a boot note in generic mode; the entra canLink/tid policy is extracted to an exported pure function so entra coverage survives the mock migration
   5. `OIDC_ISSUER_OVERRIDE` no longer exists anywhere (production + tests); the mock IdP and all suites configure via `OIDC_ISSUER_URL`; the generic flow suite runs green against the loopback mock
+
 **Plans:** 1 plan
 Plans:
 - [x] 140-01-PLAN.md — generic discovery flow + policy extraction, delete issuer override (one atomic commit)
 
 ### Phase 141: Operator Surface, Recipes & Real-IdP Ship Gate
+
 **Goal**: A self-hoster can enable SSO against Google, Okta, Keycloak, Authentik or Auth0 by following shipped recipes, and generic SSO is proven against a real IdP before ship
 **Depends on**: Phases 138 + 139 + 140 (docs describe shipped behavior; smoke test needs everything landed)
 **Requirements**: DOCS-01, DOCS-02, DOCS-03, DOCS-04, COMPAT-04, VERIFY-02
@@ -67,9 +74,13 @@ Plans:
   2. DEPLOY.md's SSO section is titled "Optional: single sign-on (OIDC)" — Entra content preserved as a subsection, AADSTS table scoped Entra-only, generic section stating the `email_verified` "fix it at the IdP" rule and the groups-claim UNMAPPED limitation; setup recipes for Google, Keycloak, Okta and Authentik exist in DEPLOY.md + wiki EN/FR paired 1:1 (Auth0 = table row + trailing-slash note)
   3. `test/oidc-docs.test.mjs` asserts the new sections while every existing Entra assertion keeps passing; the generic cert mode "Entra-validated-only for v3.18" scoping (kid selection / 300s-cap / PS256 / Google-private_key_jwt gaps) is stated in docs and pinned by the doc-contract test
   4. A real-IdP live smoke test (**Authentik + Google** — owner ruling 4; happy path, discovery-issuer byte-compare, `email_verified` behavior) has been executed with findings recorded in a VERIFICATION artifact — ship gate, not optional
+
 **Plans:** 2 plans
 Plans:
+**Wave 1**
 - [ ] 141-01-PLAN.md — discovery-join fix (D-141-14) + `.env.example` dual selector + DEPLOY §5 restructure, recipes and doc-contract pins + wiki EN/FR
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 141-02-PLAN.md — `141-SMOKE.md` checklist, owner-run Authentik + Google live smoke, VERIFY-02 verdict
 
 ## Progress

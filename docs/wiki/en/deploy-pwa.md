@@ -55,7 +55,7 @@ change is necessary.
 To check installability on a deployment, run Lighthouse (Chrome DevTools →
 Lighthouse → category "PWA") against the deployed root URL. If the
 installability audit fails, check in order: the manifest
-(`site.webmanifest`) is served with the `application/manifest+json` MIME type
+(`manifest.webmanifest`) is served with the `application/manifest+json` MIME type
 and no-cache headers; all manifest icons resolve over the network (200s, no
 404s); and the service worker registers successfully at root scope
 (`/sw.js`, no-cache). Fix whichever of those three is failing — the app code

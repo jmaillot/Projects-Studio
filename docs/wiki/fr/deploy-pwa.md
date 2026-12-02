@@ -55,7 +55,7 @@ documenté pourquoi le changement est nécessaire.
 
 Pour vérifier l’installabilité d’un déploiement, lancez Lighthouse (Chrome DevTools →
 Lighthouse → catégorie « PWA ») sur l’URL racine déployée. Si l’audit d’installabilité
-échoue, vérifiez dans l’ordre : le manifeste (`site.webmanifest`) est servi avec le
+échoue, vérifiez dans l’ordre : le manifeste (`manifest.webmanifest`) est servi avec le
 type MIME `application/manifest+json` et des en-têtes no-cache ; toutes les icônes du
 manifeste se résolvent sur le réseau (200, pas de 404) ; et le service worker
 s’enregistre avec succès à la portée racine (`/sw.js`, no-cache). Corrigez celui des

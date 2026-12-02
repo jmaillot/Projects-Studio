@@ -47,6 +47,7 @@ Phases 134–136 shipped the content, the site, and the screenshots. This phase 
 ### Process
 - **D-11:** The full suite is run once at the end and compared against the documented baseline (3105 tests / 3073 pass / 0 fail / 32 skipped before this phase). New tests may raise the totals; `fail` must stay 0.
 - **D-12:** `npm run lint` is checked **on changed files only**; pre-existing errors are reported, not fixed. Prettier is checked on changed files (printWidth 160, `arrowParens: "avoid"`); `src/core/wiki-md.js` and `test/wiki-phase-gate.test.mjs` carry pre-existing prettier drift and must not be reformatted wholesale.
+- **D-13 (owner, 2026-12-02):** An unknown wiki slug answered **HTTP 200** with a "Page not found" body — `wikiNotFoundPage()` composes the right page but `sendWikiHtml()` hardcodes `writeHead(200)`, and phase 135's fence only checked the rendered body, never the status. Verified live. Phase 137 **fixes it**: `sendWikiHtml(req, res, html, status = 200)` and `404` from the not-found call site, with the 304 branch kept first. The route suite asserts a real 404 in EN, FR and for an unsupported language segment. Owner rejected the alternative of pinning the observed 200. — **Reversibility:** reversible — one defaulted parameter.
 
 ### the agent's Discretion
 - Exact wording of the README bullet and the DEVELOPMENT wiki section.

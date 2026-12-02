@@ -6,7 +6,7 @@ lang: fr
 slug: deploy-sso-oidc
 ---
 
-<!-- Dérivé de docs/DEPLOY.md §5 (SSO, surface opérateur OIDC, mapping de groupes Entra) ; la version canonique s’y trouve, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/DEPLOY.md §5 (SSO, surface opérateur OIDC, mapping de groupes Entra) ; la version canonique s’y trouve, toute divergence est un défaut de cette page. -->
 
 # SSO / OIDC (guide opérateur trois modes)
 
@@ -188,9 +188,6 @@ officielle des codes d’erreur de Microsoft Learn ; ordonnés par point d’éc
 |---------|-------|-----|
 | Boot refuses to start with `oidc: ambiguous config — …` | Two credential modes at once (`SECRET` + `CERT`), `CERT` without `KEY`, or an inline var + its `_FILE` both set | Keep exactly one credential mode in `.env`, restart |
 | AADSTS7000218 — request body must contain `client_assertion` or `client_secret`, in `pkce` mode | The Entra app registration is not a public client — Entra expects a credential Projects Studio deliberately does not send (mode mismatch) | Set **Allow public client flows** = Yes on the app registration |
-
-> **Note tenant réel (UAT 2026-12-01) :** 7000218 peut persister *après* l’activation du toggle quand l’URI de redirection est enregistrée sous la plateforme **Web** — Entra traite alors la redemption comme confidentielle indépendamment du toggle public-client, et sa branche interactive logue encore « success » pendant que le POST de token échoue. Si le toggle est déjà Yes et que vous voyez toujours 7000218 : vérifiez que le toggle a réellement été enregistré (rouvrez Authentication et confirmez), laissez quelques minutes de propagation, et s’il persiste le tenant impose la redemption confidentielle pour cette application — revenez au mode `secret` ou `cert`, qui envoient un identifiant et ne sont pas affectés. (Confirmé en direct : le callback de Projects Studio a loggé `AADSTS7000218 (invalid_client)` avec le toggle activé — côté environnement ; le format d’échange pkce de Projects Studio est lui-même épinglé octet par octet et vérifié contre l’IdP mock.)
-
 | AADSTS700025 — client is public, so neither `client_assertion` nor `client_secret` should be presented | A public client is presenting a credential: a stale `OIDC_CLIENT_SECRET` still set in `pkce` mode, or the wrong public-client setting in `secret` mode | Remove the stale credential from `.env` and restart, or fix the Entra public-client setting |
 | AADSTS50148 — `code_verifier` doesn’t match `code_challenge` (PKCE) | PKCE mismatch — this should never occur with Projects Studio’s freshly generated S256 pair | Treat as a bug symptom: file an issue with the trace ID |
 | AADSTS7000215 — invalid client secret provided | The wrong secret **value** was copied (copying the Secret-ID instead of the value is the classic error) | Copy the secret’s **value** into `OIDC_CLIENT_SECRET`, restart |
@@ -201,25 +198,56 @@ officielle des codes d’erreur de Microsoft Learn ; ordonnés par point d’éc
 | Toujours en échec avec le flag activé | Épinglage issuer/tenant incohérent (`tid` ≠ `OIDC_TENANT_ID`, ou claim `idp` externe de forme invitée) | Vérifiez que `OIDC_TENANT_ID` correspond au `tid` du token ; assurez-vous qu’aucune claim `idp` ne rend l’identité de forme invitée |
 | Un utilisateur échoue là où un autre réussit | Azure AD omet la claim optionnelle `email` pour le token de cet utilisateur, la liaison `email_verified` échoue fail-closed | Portail Azure → App registration → Token configuration → Add optional claim → `email` |
 
+**AADSTS7000218 peut survivre au toggle.** La ligne ci-dessus dit de mettre **Allow
+public client flows** = Yes, et cela ne suffit parfois pas. Quand l’URI de redirection
+est enregistrée sous la plateforme **Web**, Entra traite la redemption comme
+confidentielle quel que soit le toggle, et sa branche interactive logue encore
+« success » pendant que le POST de token échoue. Constaté en direct le 2026-12-01 : le
+callback a loggé `AADSTS7000218 (invalid_client)` alors que le toggle était déjà activé.
+
+Si le toggle est déjà Yes et que vous voyez toujours 7000218 :
+
+1. Rouvrez Authentication et vérifiez que le toggle a bien été enregistré.
+2. Laissez quelques minutes à la propagation.
+3. S’il persiste, le tenant impose la redemption confidentielle pour cette application —
+   revenez au mode `secret` ou `cert`, qui envoient un identifiant et ne sont pas
+   affectés.
+
+Le format d’échange pkce est lui-même épinglé octet par octet et vérifié contre un IdP
+mock : l’échec est côté environnement, pas un bug de Projects Studio.
+
 ## Rotation des identifiants
 
-La configuration est figée au boot — chaque changement ci-dessous exige un redémarrage du
-conteneur (`docker compose up -d`), et Entra autorise les identifiants superposés pendant
-la fenêtre, si bien que la rotation est sans interruption de service dans cet ordre :
+La configuration est figée au boot — chaque changement ci-dessous exige un redémarrage
+du conteneur (`docker compose up -d`), et Entra autorise les identifiants superposés
+pendant la fenêtre, si bien que la rotation est sans interruption de service dans cet
+ordre.
 
-- **Rotation du secret :** 1) Dans Entra (Certificates & secrets → New client secret),
-  créez un nouveau secret et copiez sa **valeur**. 2) Mettez à jour `OIDC_CLIENT_SECRET`
-  dans `.env` et redémarrez le conteneur. 3) Seulement après une vraie connexion
-  réussie, supprimez l’ancien secret dans Entra (ou laissez-le expirer). Entra accepte les
-  deux secrets pendant la superposition et Projects Studio n’utilise que celui de `.env`, si bien
-  que les utilisateurs ne subissent aucune interruption.
-- **Rotation du certificat :** 1) Générez une nouvelle paire cert/key RSA ≥2048 et
-  téléversez la partie publique du nouveau certificat dans Entra. 2) Mettez à jour
-  `OIDC_CLIENT_CERT` / `OIDC_CLIENT_KEY` (ou leurs chemins `_FILE`) et redémarrez.
-  3) Après une vraie connexion réussie, supprimez l’ancien certificat dans Entra. Projects Studio
-  valide la nouvelle paire au boot, si bien qu’une mauvaise paire refuse le boot plutôt
-  que de causer une panne en journée.
-- **Mode pkce :** rien à faire tourner — c’est tout l’intérêt du défaut.
+### Rotation du secret
+
+1. Dans Entra (Certificates & secrets → New client secret), créez un nouveau secret et
+   copiez sa **valeur**.
+2. Mettez à jour `OIDC_CLIENT_SECRET` dans `.env` et redémarrez le conteneur.
+3. Seulement après une vraie connexion réussie, supprimez l’ancien secret dans Entra
+   (ou laissez-le expirer).
+
+Entra accepte les deux secrets pendant la superposition et Projects Studio n’utilise que
+celui de `.env`, si bien que les utilisateurs ne subissent aucune interruption.
+
+### Rotation du certificat
+
+1. Générez une nouvelle paire cert/key RSA ≥2048 et téléversez la partie publique du
+   nouveau certificat dans Entra.
+2. Mettez à jour `OIDC_CLIENT_CERT` / `OIDC_CLIENT_KEY` (ou leurs chemins `_FILE`) et
+   redémarrez.
+3. Après une vraie connexion réussie, supprimez l’ancien certificat dans Entra.
+
+Projects Studio valide la nouvelle paire au boot, si bien qu’une mauvaise paire refuse
+le boot plutôt que de causer une panne en journée.
+
+### Mode pkce
+
+Rien à faire tourner — c’est tout l’intérêt du défaut.
 
 ## Liste de contrôle smoke-test
 

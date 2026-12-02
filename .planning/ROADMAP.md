@@ -90,7 +90,7 @@
 **Requirements**: WIKI-10, WIKI-11, WIKI-12
 **Success Criteria** (what must be TRUE):
   1. Running the script in `scripts/` spins up a throwaway gr8r instance seeded with realistic demo data (projects, boards, tasks — no private info) and produces wiki screenshots via Playwright (WIKI-10).
-  2. Re-running the script reproduces screenshots; annotations (red boxes, arrows, numbered callouts) are drawn from `locator.boundingBox()` on the described element — never eyeballed coordinates (WIKI-11).
+  2. Re-running the script reproduces screenshots; annotations (red boxes and numbered callouts) are drawn from `locator.boundingBox()` on the described element — never eyeballed coordinates (WIKI-11; arrows deferred by D-05).
   3. Every generated screenshot has been visually verified and iterated until annotations land on the intended element; vision-heavy verification may use DeepSeek V4.1 Flash Images, with GLM 5.3 Flash as the default for non-vision work (WIKI-12).
 
 **Plans:** 6/6 plans complete

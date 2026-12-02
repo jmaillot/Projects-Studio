@@ -124,6 +124,23 @@ test('legend arity: item count equals the manifest target count, and FR equals E
   }
 });
 
+test('legend text tracks the manifest label, item by item (EN)', () => {
+  /* The label IS the legend's leading phrase. Without this assertion the
+     manifest's labels are dead data: swap two legend sentences in the corpus
+     and every other test here stays green, while the PNG shows box 3 on the
+     save button and the caption calls it history (WR-07). French legends are
+     translations, so this compares English only. */
+  for (const shot of SHOTS) {
+    const label = `en/${shot.slug}`;
+    const items = legendItems(figcaptionOf(onlyFigure(renderPageBody('en', shot.slug), label), label));
+    shot.targets.forEach((target, i) => {
+      const text = textFromHtml(items[i]).replace(/\s+/g, ' ').trim().toLowerCase();
+      const anchor = target.label.replace(/\s+/g, ' ').trim().toLowerCase();
+      assert.ok(text.startsWith(anchor), `${label} #${target.n}: legend says "${text.slice(0, 70)}" but the manifest label is "${anchor}"`);
+    });
+  }
+});
+
 test('assets both ways: every figure resolves to a file, and no PNG is an orphan', () => {
   for (const lang of LANGS) {
     for (const slug of SLUGS) {

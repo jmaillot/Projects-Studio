@@ -199,3 +199,20 @@ export function assertOverlayDrew({ before, after, clipBefore, clipAfter }) {
   if (after.equals(before)) throw new Error('overlay did not change a single pixel — nothing was drawn');
   if (clipAfter.equals(clipBefore)) throw new Error('overlay did not change a single pixel over the first target — nothing was drawn there');
 }
+
+/* A screenshot must be a PNG of exactly the manifest viewport at the
+   configured device-pixel ratio. IHDR width/height are bytes 16..24,
+   big-endian (D-03/D-09: one full viewport shot, never fullPage, never a
+   locator crop). Lives here, not in the orchestrator, because this module is
+   import-free and therefore testable — a wrong constant in an untested helper
+   is how a mis-sized capture ships (WR-08). */
+export function assertPng(buffer, viewport) {
+  if (!Buffer.isBuffer(buffer)) throw new TypeError('screenshot must be a Buffer');
+  if (buffer.length < 24 || buffer.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('screenshot is not a PNG');
+  const width = buffer.readUInt32BE(16);
+  const height = buffer.readUInt32BE(20);
+  const expectedWidth = viewport.width * viewport.deviceScaleFactor;
+  const expectedHeight = viewport.height * viewport.deviceScaleFactor;
+  if (width !== expectedWidth || height !== expectedHeight) throw new Error(`expected ${expectedWidth}×${expectedHeight}, got ${width}×${height}`);
+  return { width, height };
+}

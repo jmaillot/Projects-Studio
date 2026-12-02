@@ -367,7 +367,7 @@ a:hover {
 
 .wiki-content figcaption {
   margin-top: var(--s-2);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-sm, 12.5px);
   color: var(--text-2);
 }
 

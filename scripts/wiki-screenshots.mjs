@@ -27,11 +27,12 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { SHOTS, VIEWPORT } from './wiki-screenshots.manifest.mjs';
-import { mountOverlay, overlayShapes, removeOverlay, assertOverlayDrew } from './wiki-screenshot-overlay.mjs';
+import { mountOverlay, overlayShapes, removeOverlay, assertOverlayDrew, assertPng } from './wiki-screenshot-overlay.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const HOST = '127.0.0.1';
@@ -91,17 +92,17 @@ function assertFreshBuild() {
 }
 
 /* Anything already listening on the port would receive the admin login POST
-   (T-136-07). Probe before spawning; never talk to a server this process did
-   not start. */
+   (T-136-07). Probe by BINDING, not by asking: an HTTP probe with a 300 ms
+   budget classifies a slow squatter as free, and the run then logs in to a
+   server it did not start (WR-03). Binding is the only test that answers the
+   question actually being asked. The window between close and spawn is now
+   microseconds rather than a network round trip. */
 async function assertPortFree() {
-  let answered = false;
-  try {
-    await fetch(`${BASE}/api/health`, { signal: AbortSignal.timeout(300) });
-    answered = true;
-  } catch {
-    /* connection refused / timed out — the port is ours */
-  }
-  if (answered) die(`port ${PORT} already in use — set WIKI_SHOTS_PORT`);
+  await new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', err => reject(new Error(`port ${PORT} already in use (${err.code}) — set WIKI_SHOTS_PORT`)));
+    probe.listen({ host: HOST, port: PORT, exclusive: true }, () => probe.close(resolve));
+  });
 }
 
 /* `SEED_DATA` makes the server read `seed.json` from the REPO ROOT, not
@@ -118,6 +119,17 @@ function assertSeedFile() {
    2. The throwaway instance.
    ------------------------------------------------------------------------- */
 
+/* The child env is an ALLOWLIST, never `{ ...process.env }`. A spread made the
+   "throwaway" instance inherit whatever the operator's shell exported — and
+   `DB_URL` is the dangerous one: db-adapter.mjs gives it priority over
+   DB_PATH, so an exported `postgres://` URL routes the capture at a REAL
+   database, `createFixtures()` writes an API key and a webhook into it, and
+   the committed PNGs show production data (CR-01). Every app-level variable
+   (STATIC_DIR, OIDC_ENABLED, SUPER_ACCESS, WORKSPACE_CREATION, MAILER …) is
+   excluded for the same reason: a capture must not depend on the caller's
+   environment. Only what the process needs to run is passed through. */
+const CHILD_ENV_PASSTHROUGH = ['PATH', 'HOME', 'TMPDIR'];
+
 function spawnServer(dataDir) {
   const logs = [];
   const push = chunk => {
@@ -127,8 +139,11 @@ function spawnServer(dataDir) {
       if (logs.length > 200) logs.shift();
     }
   };
-  const env = {
-    ...process.env,
+  const env = {};
+  for (const key of CHILD_ENV_PASSTHROUGH) {
+    if (process.env[key] !== undefined) env[key] = process.env[key];
+  }
+  Object.assign(env, {
     PORT: String(PORT),
     HOST,
     DATA_DIR: dataDir,
@@ -136,6 +151,11 @@ function spawnServer(dataDir) {
        DB_PATH in the operator's shell cannot pull in a real database
        (T-136-09, e2e/server.mjs:62-63). */
     DB_PATH: path.join(dataDir, 'projects.db'),
+    /* DB_URL takes priority over DB_PATH in db-adapter.mjs:974 — an exported
+       postgres:// URL would route the "throwaway" instance at a real database
+       and createFixtures() would write two permanent rows into it. Empty
+       string is falsy at server.js:188, so the SQLite path wins (CR-01). */
+    DB_URL: '',
     /* SEED_DATA is deliberately NOT set: the server treats anything but
        'false' as on, and the seed only fires on a cold database — which the
        fresh DATA_DIR guarantees. */
@@ -144,7 +164,7 @@ function spawnServer(dataDir) {
     ADMIN_NAME,
     MASTER_KEY,
     TZ: 'UTC',
-  };
+  });
   const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   child.stdout.on('data', push);
   child.stderr.on('data', push);
@@ -157,6 +177,13 @@ function spawnServer(dataDir) {
 async function waitForHealth(logs) {
   const deadline = Date.now() + READY_TIMEOUT_MS;
   while (Date.now() < deadline) {
+    /* A dead child must fail fast and must NEVER be answered by whatever else
+       holds the port: without this check a crashed spawn is masked by a
+       foreign server's /api/health 200 and login() posts the admin credentials
+       to it (WR-03). */
+    if (runtime.child && runtime.child.exitCode !== null) {
+      throw new Error(`the instance exited with code ${runtime.child.exitCode} before answering /api/health`);
+    }
     try {
       const res = await fetch(`${BASE}/api/health`, { signal: AbortSignal.timeout(2000) });
       if (res.ok) return;
@@ -308,18 +335,6 @@ async function createFixtures(session, { slug, wsId }) {
    4. Capture.
    ------------------------------------------------------------------------- */
 
-/* IHDR width/height are bytes 16..24, big-endian (D-03/D-09: one full
-   viewport shot, never fullPage, never a locator crop). */
-function assertPng(buffer) {
-  if (buffer.length < 24 || buffer.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('screenshot is not a PNG');
-  const width = buffer.readUInt32BE(16);
-  const height = buffer.readUInt32BE(20);
-  const expectedWidth = VIEWPORT.width * VIEWPORT.deviceScaleFactor;
-  const expectedHeight = VIEWPORT.height * VIEWPORT.deviceScaleFactor;
-  if (width !== expectedWidth || height !== expectedHeight) throw new Error(`expected ${expectedWidth}×${expectedHeight}, got ${width}×${height}`);
-  return { width, height };
-}
-
 /* A selector that never appears is a failure, never a skip — and the message
    names the selector, so a drifted manifest entry is obvious at a glance. */
 async function waitForSelector(page, selector, timeout) {
@@ -367,7 +382,20 @@ async function capture(page, shot, slug) {
     boxes.push({ x: box.x, y: box.y, width: box.width, height: box.height, n: target.n });
   }
   const shapes = overlayShapes(boxes, VIEWPORT);
-  const clip = { x: boxes[0].x, y: boxes[0].y, width: boxes[0].width, height: boxes[0].height };
+  /* Clip to the PADDED rect, not the measured box. The box strokes are drawn
+     entirely OUTSIDE the unpadded box, so an unpadded clip only ever overlaps
+     one badge corner by 8 px — a guard whose sensitivity rests on a single
+     corner disappears the moment badge placement changes (WR-04). With the
+     padded rect the red line and its halo fill the clip's whole perimeter. */
+  const rect0 = shapes.rects[0];
+  const clipX = Math.max(0, rect0.x);
+  const clipY = Math.max(0, rect0.y);
+  const clip = {
+    x: clipX,
+    y: clipY,
+    width: Math.min(VIEWPORT.width, rect0.x + rect0.w) - clipX,
+    height: Math.min(VIEWPORT.height, rect0.y + rect0.h) - clipY,
+  };
   const before = await page.screenshot({ animations: 'disabled', caret: 'hide' });
   const clipBefore = await page.screenshot({ animations: 'disabled', caret: 'hide', clip });
   await mountOverlay(page, shapes);
@@ -380,7 +408,7 @@ async function capture(page, shot, slug) {
     await removeOverlay(page);
   }
   assertOverlayDrew({ before, after: png, clipBefore, clipAfter });
-  const { width, height } = assertPng(png);
+  const { width, height } = assertPng(png, VIEWPORT);
   fs.writeFileSync(path.join(OUT, `${shot.slug}.png`), png);
   console.log(`${shot.slug}.png  ${width}×${height}  ${(png.length / 1024).toFixed(0)} KB`);
 }
@@ -417,11 +445,22 @@ async function cleanup() {
 async function runCleanup() {
   if (runtime.browser) {
     /* Bounded: closing a browser mid-screenshot can hang, and a hung await
-       with no handles left lets Node exit before the temp dir is removed. */
+       with no handles left lets Node exit before the temp dir is removed.
+       The race's losing timer is CLEARED — left live it keeps the event loop
+       open and every successful run lingers five seconds (WR-02). */
+    const browser = runtime.browser;
+    let timer;
     try {
-      await Promise.race([runtime.browser.close().catch(() => {}), delay(5000)]);
+      await Promise.race([
+        browser.close().catch(() => {}),
+        new Promise(resolve => {
+          timer = setTimeout(resolve, 5000);
+        }),
+      ]);
     } catch {
       /* nothing to close */
+    } finally {
+      clearTimeout(timer);
     }
     runtime.browser = null;
   }

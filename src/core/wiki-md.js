@@ -70,6 +70,13 @@ export function parseWikiDoc(raw) {
 
 /* --- inline pass ---------------------------------------------------- */
 
+/* The keep() sentinel: \u0000<index>\u0000. ONE definition and one lint
+   exemption — the control characters are the mechanism, not an accident. A
+   shared /g literal is safe here because it is only ever used with
+   String.replace, which resets lastIndex. */
+// eslint-disable-next-line no-control-regex
+const TOKEN_RE = /\u0000(\d+)\u0000/g;
+
 function inlinePass(raw, lang) {
   let s = escapeHtml(raw);
   const tokens = [];
@@ -83,13 +90,25 @@ function inlinePass(raw, lang) {
   s = s.replace(/\*\*([^*]+)\*\*/g, (_, t) => keep('<strong>' + t + '</strong>'));
   s = s.replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=$|[\s).,;:!?])/g, (m, pre, t) => pre + keep('<em>' + t + '</em>'));
   s = s.replace(/(^|[^\w\\])_([^_\s][^_]*?)_(?![\w])/g, (m, pre, t) => pre + keep('<em>' + t + '</em>'));
+  /* Alt text is plain text, not markup: `![**Board** view](…)` must render
+     `alt="Board view"`. The alt capture runs AFTER the code/bold/italic
+     passes, so it can still hold a keep() sentinel; resolve each one to its
+     tag-stripped text content, then drop any surviving marker. */
+  const plainAlt = (value) =>
+    value
+      .replace(TOKEN_RE, (_, n) => String(tokens[Number(n)] ?? '').replace(/<[^>]*>/g, ''))
+      .replace(/[`*_]/g, '')
+      .trim();
   /* images: ![alt](src) — the block rule owns standalone image lines, so
      this only fires mid-sentence. Runs on already-escaped text, so the alt
-     is injected as-is (no second escaping). */
-  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, href) => {
+     is injected as-is (no second escaping). The alt group accepts one level
+     of nested brackets so `![a [b] c](…)` renders instead of publishing raw
+     markdown (IN-04). */
+  s = s.replace(/!\[((?:[^[\]]|\[[^\]]*\])*)\]\(([^)\s]+)\)/g, (m, alt, href) => {
     const src = imageSrc(href);
-    if (!src) return keep('<span class="wiki-bad-link">' + alt + '</span>');
-    return keep('<img src="' + src + '" alt="' + alt + '">');
+    const text = plainAlt(alt);
+    if (!src) return keep('<span class="wiki-bad-link">' + text + '</span>');
+    return keep('<img src="' + src + '" alt="' + text + '">');
   });
   /* links: [text](url) — anchors stay, sibling .md links rewrite into the
      wiki namespace, repo-relative links pass through untouched (D-01: no
@@ -106,7 +125,13 @@ function inlinePass(raw, lang) {
     const attrs = external ? ' target="_blank" rel="noopener noreferrer"' : '';
     return keep('<a href="' + url + '"' + attrs + '>' + text + '</a>');
   });
-  return s.replace(/\u0000(\d+)\u0000/g, (_, n) => tokens[Number(n)]);
+  /* Restore until stable: a token's own content can contain a token when the
+     alt/link-text capture reused an earlier tokenised string. Bounded, so a
+     literal sentinel in the source can never spin here. */
+  for (let pass = 0; pass < 10 && s.includes('\u0000'); pass++) {
+    s = s.replace(TOKEN_RE, (_, n) => tokens[Number(n)]);
+  }
+  return s;
 }
 
 /* --- block parsing --------------------------------------------------- */
@@ -154,19 +179,33 @@ const FENCE_RE = /^```(\S*)\s*$/;
 const HEADING_RE = /^(#{1,6})\s+(.*)$/;
 const HR_RE = /^\s*(?:-{3,}|\*{3,})\s*$/;
 const LIST_RE = /^(\s*)([-*+]|\d+\.)\s+(.*)$/;
-const IMG_RE = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
-const IMG_NAME_RE = /^[a-z0-9][a-z0-9-]*\.(png|webp|jpe?g|gif)$/i;
+const IMG_RE = /^!\[((?:[^[\]]|\[[^\]]*\])*)\]\(([^)\s]+)\)$/;
+const IMG_NAME_RE = /^[a-z0-9][a-z0-9-]*\.(png|webp|jpe?g|gif)$/;
 
 /* Image href → served path, or null. Exactly two local forms are accepted
    (D-11): `assets/<name>` and `/wiki/assets/<name>`, where <name> is a flat
    kebab-case basename with a raster extension. `/`, `\`, `..`, `%`, query and
    fragment are all rejected, as are foreign schemes (`https:`, `data:`, `//`)
    and `.svg` (a same-origin script-capable surface under `img-src 'self'`).
-   The flat-only rule mirrors the server's own /wiki/assets route. */
+   The flat-only rule mirrors the server's own /wiki/assets route. The name is
+   lower-case only, matching the kebab-case contract: the server route is
+   case-sensitive, so `Board.PNG` would 404 where a dead link is at least
+   visible text. */
 function imageSrc(href) {
   const m = /^(?:assets\/|\/wiki\/assets\/)(.+)$/.exec(href);
   if (!m || !IMG_NAME_RE.test(m[1])) return null;
   return '/wiki/assets/' + m[1];
+}
+
+/* Alt text for the block path, matching the inline path's plainAlt(): the same
+   source line must render the same alt wherever it sits (IN-02). Markdown
+   markers are dropped and the result is escaped exactly once. */
+function altText(raw) {
+  return escapeHtml(
+    String(raw ?? '')
+      .replace(/[`*_]/g, '')
+      .trim(),
+  );
 }
 
 const isTableRow = (l) => /^\s*\|.*\|?\s*$/.test(l) && l.includes('|');
@@ -341,7 +380,7 @@ function blocks(src, lang, usedIds) {
       const src = imageSrc(href);
       if (!src) {
         /* same dead-text failure mode as a bad link — visible, not silent */
-        html.push('<span class="wiki-bad-link">' + escapeHtml(alt) + '</span>');
+        html.push('<span class="wiki-bad-link">' + altText(alt) + '</span>');
         continue;
       }
       let caption = '';
@@ -357,7 +396,7 @@ function blocks(src, lang, usedIds) {
           i = end - 1;
         }
       }
-      html.push('<figure><a href="' + src + '"><img src="' + src + '" alt="' + escapeHtml(alt) + '" loading="lazy"></a>' + caption + '</figure>');
+      html.push('<figure><a href="' + src + '"><img src="' + src + '" alt="' + altText(alt) + '" loading="lazy"></a>' + caption + '</figure>');
       continue;
     }
 

@@ -412,9 +412,9 @@ test('FENCE: src/shell/layout.js untouched — zero wiki additions (phase 137 ow
    `.gitkeep` (136-04, D-12/T-136-13). The old assertion was a deep-equal
    against an empty list and failed the moment a PNG landed, so it is
    REPLACED — never supplemented — in the same commit as the first capture.
-   Strictly stronger: signature, real dimensions, exact coverage in both
-   directions, a size ceiling, and `.gitkeep` retention (a fresh clone must
-   still satisfy test/wiki-structure.test.mjs:51-55).
+   Strictly stronger: signature, real dimensions, a content floor, exact
+   coverage in both directions, a size ceiling, and `.gitkeep` retention (a
+   fresh clone must still satisfy test/wiki-structure.test.mjs:51-55).
 
    `SHOTS` is import-free data, so this stays a pure-data load with no
    Playwright anywhere near `npm test`. */
@@ -431,6 +431,16 @@ test('FENCE: docs/wiki/assets/ holds exactly one real PNG per manifest shot', ()
     const png = fs.readFileSync(file);
     total += png.length;
     assert.ok(png.length > 24, `${shot.slug}.png is truncated (${png.length} bytes)`);
+    /* A content floor, not just a header check: a blank 2880×1800 canvas —
+       the output of a capture that matched a skeleton or an empty page —
+       compresses to ~8 KB and would pass every other assertion here. The
+       committed captures are 224–430 KB, so 60 KB leaves two orders of
+       magnitude of headroom while still catching "it rendered nothing"
+       (WR-06). */
+    assert.ok(
+      png.length > 60 * 1024,
+      `${shot.slug}.png is only ${(png.length / 1024).toFixed(0)} KB — a 2880×1800 capture of a real screen is far larger; this looks blank or truncated`,
+    );
     assert.deepEqual(png.subarray(0, 8), PNG_SIGNATURE, `${shot.slug}.png must start with the PNG signature`);
     const width = png.readUInt32BE(16);
     const height = png.readUInt32BE(20);

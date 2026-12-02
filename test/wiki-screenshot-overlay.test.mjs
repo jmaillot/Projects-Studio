@@ -14,7 +14,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { assertOverlayDrew, BADGE_RADIUS, overlayShapes, OVERLAY_PAD } from '../scripts/wiki-screenshot-overlay.mjs';
+import { assertOverlayDrew, assertPng, BADGE_RADIUS, overlayShapes, OVERLAY_PAD } from '../scripts/wiki-screenshot-overlay.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VIEWPORT = { width: 1440, height: 900 };
@@ -35,20 +35,22 @@ test('overlay geometry: a badge on the viewport corner is clamped inside the fra
 
 test('overlay geometry: a badge past the right/bottom edge clamps to width-11 / height-11', () => {
   /* A 40×40 target in the bottom-right corner: the rect's top-left is at
-     (1400, 860), inside the frame, but the badge centred on it would be
-     clipped — it is pushed back in. */
-  const { badges } = overlayShapes([box(1400, 860, 40, 40)], VIEWPORT);
-  assert.deepEqual(badges, [{ cx: 1397, cy: 857, n: 1 }], 'clamped to width-11 / height-11');
+     (1400, 860), inside the frame, so the badge is used as-is — no clamp
+     engages on either axis. */
+  const inside = overlayShapes([box(1400, 860, 40, 40)], VIEWPORT);
+  assert.deepEqual(inside.badges, [{ cx: 1397, cy: 857, n: 1 }], 'no clamp while the corner is in frame');
 
-  /* And a target whose padded rect top-left is already past width-11: the
-     rect starts at 1427, so the clamp at 1429 never engages — the assertion
-     that matters is that the circle stays inside the frame. */
+  /* Force BOTH clamps: a rect top-left past width-11 / height-11. Reaching the
+     cy clamp needs box.y > 892, which the "inside" case above does not — so
+     without this assertion deleting the cy half of the clamp keeps the suite
+     green (WR-05). */
+  const forced = overlayShapes([box(1437, 893, 2, 2)], VIEWPORT);
+  assert.deepEqual(forced.badges, [{ cx: VIEWPORT.width - BADGE_RADIUS, cy: VIEWPORT.height - BADGE_RADIUS, n: 1 }], 'pushed back to width-11 / height-11');
+
+  /* A rect corner still in frame is used as-is rather than clamped. */
   const edge = overlayShapes([box(1430, 10, 5, 5)], VIEWPORT);
   assert.equal(edge.badges[0].cx, 1427, 'the badge sits on the rect corner while that is still in frame');
   assert.ok(edge.badges[0].cx <= VIEWPORT.width - BADGE_RADIUS);
-  /* Force the clamp: a rect whose top-left is past width-11. */
-  const forced = overlayShapes([box(1437, 10, 2, 2)], VIEWPORT);
-  assert.equal(forced.badges[0].cx, VIEWPORT.width - BADGE_RADIUS, 'pushed back to width - 11');
 });
 
 test('overlay geometry: a zero-size box throws RangeError', () => {
@@ -136,4 +138,40 @@ test('pixel-delta guard: both regions changing passes', () => {
   assert.doesNotThrow(() =>
     assertOverlayDrew({ before: Buffer.from('frame'), after: Buffer.from('frame+ink'), clipBefore: Buffer.from('crop'), clipAfter: Buffer.from('crop+ink') }),
   );
+});
+
+/* --- the capture's own guards (WR-08) ---------------------------------- */
+
+const DPR_VIEWPORT = { width: 1440, height: 900, deviceScaleFactor: 2 };
+
+const pngHeader = (width, height) => {
+  const buffer = Buffer.alloc(24);
+  Buffer.from('89504e470d0a1a0a', 'hex').copy(buffer, 0);
+  buffer.writeUInt32BE(13, 8);
+  buffer.write('IHDR', 12, 'ascii');
+  buffer.writeUInt32BE(width, 16);
+  buffer.writeUInt32BE(height, 20);
+  return buffer;
+};
+
+test('assertPng: a 2880×1800 capture of the manifest viewport passes', () => {
+  assert.deepEqual(assertPng(pngHeader(2880, 1800), DPR_VIEWPORT), { width: 2880, height: 1800 });
+});
+
+test('assertPng: a wrong-size, non-PNG or non-buffer input fails the run', () => {
+  assert.throws(() => assertPng(pngHeader(1440, 900), DPR_VIEWPORT), /expected 2880×1800, got 1440×900/);
+  assert.throws(() => assertPng(Buffer.from('definitely not a png file'), DPR_VIEWPORT), /not a PNG/);
+  assert.throws(() => assertPng('a string', DPR_VIEWPORT), TypeError);
+});
+
+test('the capture loop still calls every guard', () => {
+  /* The pure halves are covered above; these are the CALL SITES. Deleting one
+     disables the guard with the whole suite still green, so pin their
+     presence at the source level (WR-08). */
+  const src = fs.readFileSync(path.join(ROOT, 'scripts', 'wiki-screenshots.mjs'), 'utf8');
+  for (const call of ['overlayShapes(', 'mountOverlay(', 'removeOverlay(', 'assertOverlayDrew(', 'assertPng(']) {
+    assert.ok(src.includes(call), `capture() must still call ${call}`);
+  }
+  assert.ok(src.includes('globalThis.scrollY'), 'the fixed overlay depends on the window scroll offset');
+  assert.ok(src.includes('boundingBox()'), 'every box must come from locator.boundingBox(), never a typed coordinate');
 });

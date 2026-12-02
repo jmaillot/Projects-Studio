@@ -19,6 +19,12 @@
  *   waitFor selector proving the screen is settled before measuring.
  *   targets ordered { selector, n, label } entries. `n` is the badge drawn in
  *           the PNG and must match the legend number in the corpus (D-05).
+ *           `label` is the legend item's LEADING PHRASE, verbatim: the
+ *           English legend for target n must start with it. That is what
+ *           test/wiki-figures.test.mjs enforces, so a swapped legend sentence
+ *           fails the suite instead of shipping a picture whose caption
+ *           describes a different control (WR-07). Keep it short — the
+ *           sentence that follows lives in the corpus.
  *
  * Every selector below was read from the app source (136-RESEARCH §Selector
  * citations). This codebase emits data-a / data-in / data-r / data-sec /
@@ -39,7 +45,7 @@ export const SHOTS = Object.freeze([
     targets: Object.freeze([
       Object.freeze({ selector: '[data-tab="board"]', n: 1, label: 'View tabs' }),
       Object.freeze({ selector: '[data-a="editProject"]', n: 2, label: 'Project settings' }),
-      Object.freeze({ selector: '.kcard', n: 3, label: 'A task card — drag it between columns' }),
+      Object.freeze({ selector: '.kcard', n: 3, label: 'A task card' }),
     ]),
   }),
   Object.freeze({
@@ -54,12 +60,12 @@ export const SHOTS = Object.freeze([
          `.kcard` carries a `[data-a="toggleDone"]` inside `.hacts`, which is
          `display:none` until hover — an unscoped `.first()` matched that
          hidden button and `boundingBox()` returned null (136-04). */
-      Object.freeze({ selector: '.drawer [data-a="toggleDone"]', n: 2, label: 'Mark the task complete' }),
+      Object.freeze({ selector: '.drawer [data-a="toggleDone"]', n: 2, label: 'Done' }),
       /* The comment box sits ~56 px below the 900 px fold inside the drawer's
          own scroll area, and an off-frame target is a hard failure (136-04).
          The properties grid is what the page's "What a task carries" section
          describes, and it is fully in frame. */
-      Object.freeze({ selector: '.drawer .kv', n: 3, label: 'Task properties — status, priority, assignee and dates' }),
+      Object.freeze({ selector: '.drawer .kv', n: 3, label: 'Task properties' }),
     ]),
   }),
   Object.freeze({
@@ -69,7 +75,7 @@ export const SHOTS = Object.freeze([
     steps: Object.freeze([]),
     waitFor: '[data-sec="workspace"]',
     targets: Object.freeze([
-      Object.freeze({ selector: '[data-sec="workspace"]', n: 1, label: 'Workspace settings' }),
+      Object.freeze({ selector: '[data-sec="workspace"]', n: 1, label: 'Workspace' }),
       Object.freeze({ selector: '[data-sec="appearance"]', n: 2, label: 'Appearance' }),
       Object.freeze({ selector: '[data-sec="language"]', n: 3, label: 'Language' }),
     ]),
@@ -81,9 +87,9 @@ export const SHOTS = Object.freeze([
     steps: Object.freeze([Object.freeze({ click: '.topsearch', waitFor: '#pal-in' })]),
     waitFor: '#pal-in',
     targets: Object.freeze([
-      Object.freeze({ selector: '.palette', n: 1, label: 'The command palette' }),
-      Object.freeze({ selector: '#pal-in', n: 2, label: 'Search or type a command' }),
-      Object.freeze({ selector: '#pal-list', n: 3, label: 'Results, grouped by type' }),
+      Object.freeze({ selector: '.palette', n: 1, label: 'The palette' }),
+      Object.freeze({ selector: '#pal-in', n: 2, label: 'The query box' }),
+      Object.freeze({ selector: '#pal-list', n: 3, label: 'The results' }),
     ]),
   }),
   Object.freeze({
@@ -98,7 +104,7 @@ export const SHOTS = Object.freeze([
     ]),
     waitFor: '[data-a="tplEdit"]',
     targets: Object.freeze([
-      Object.freeze({ selector: '[data-sec="templates"]', n: 1, label: 'Templates section' }),
+      Object.freeze({ selector: '[data-sec="templates"]', n: 1, label: 'Templates' }),
       Object.freeze({ selector: '[data-a="tplNew"]', n: 2, label: 'New template' }),
       /* The row, not its pencil: the legend's subject is "An existing
          template" and its sentence covers the pencil, the star and the bin,
@@ -116,9 +122,9 @@ export const SHOTS = Object.freeze([
     steps: Object.freeze([]),
     waitFor: '.perm-t tbody tr',
     targets: Object.freeze([
-      Object.freeze({ selector: '.perm-t tbody tr', n: 1, label: 'A member row — you are marked "(you)"' }),
-      Object.freeze({ selector: '[data-a="set"][data-k="membersTab"]', n: 2, label: 'Members, teams and roles tabs' }),
-      Object.freeze({ selector: '[data-a="set"][data-k="memRole"]', n: 3, label: 'Filter by role' }),
+      Object.freeze({ selector: '.perm-t tbody tr', n: 1, label: 'A member row' }),
+      Object.freeze({ selector: '[data-a="set"][data-k="membersTab"]', n: 2, label: 'Tabs' }),
+      Object.freeze({ selector: '[data-a="set"][data-k="memRole"]', n: 3, label: 'The role filter' }),
     ]),
   }),
   Object.freeze({
@@ -135,7 +141,7 @@ export const SHOTS = Object.freeze([
       Object.freeze({ selector: '.pcard[data-r="team"]', n: 1, label: 'A team card' }),
       /* The page header's button, not the sidebar's `+` (same data-a). */
       Object.freeze({ selector: '.page .acts [data-a="newTeam"]', n: 2, label: 'New team' }),
-      Object.freeze({ selector: '.pcard[data-r="team"] .foot', n: 3, label: 'Member and project counts' }),
+      Object.freeze({ selector: '.pcard[data-r="team"] .foot', n: 3, label: 'Counts' }),
     ]),
   }),
   Object.freeze({
@@ -145,9 +151,9 @@ export const SHOTS = Object.freeze([
     steps: Object.freeze([]),
     waitFor: '.nrow',
     targets: Object.freeze([
-      Object.freeze({ selector: '[data-a="set"][data-k="notifFilter"]', n: 1, label: 'All and unread filters' }),
+      Object.freeze({ selector: '[data-a="set"][data-k="notifFilter"]', n: 1, label: 'The filter' }),
       Object.freeze({ selector: '[data-a="markAllRead"]', n: 2, label: 'Mark all as read' }),
-      Object.freeze({ selector: '.nrow', n: 3, label: 'A notification row' }),
+      Object.freeze({ selector: '.nrow', n: 3, label: 'A notification' }),
     ]),
   }),
   Object.freeze({
@@ -166,9 +172,9 @@ export const SHOTS = Object.freeze([
     ]),
     waitFor: '[data-in="whUrl"]',
     targets: Object.freeze([
-      Object.freeze({ selector: '[data-v="webhooks"]', n: 1, label: 'Webhooks tab' }),
+      Object.freeze({ selector: '[data-v="webhooks"]', n: 1, label: 'Webhooks' }),
       Object.freeze({ selector: '[data-in="whUrl"]', n: 2, label: 'The endpoint URL' }),
-      Object.freeze({ selector: '[data-a="whSave"]', n: 3, label: 'Save the hook' }),
+      Object.freeze({ selector: '[data-a="whSave"]', n: 3, label: 'Save' }),
     ]),
   }),
   Object.freeze({
@@ -178,9 +184,9 @@ export const SHOTS = Object.freeze([
     steps: Object.freeze([]),
     waitFor: '[data-a="backupRunNow"]',
     targets: Object.freeze([
-      Object.freeze({ selector: '[data-in="backupScopeKind"]', n: 1, label: 'The backup scope' }),
-      Object.freeze({ selector: '[data-a="backupRunNow"]', n: 2, label: 'Run a backup now' }),
-      Object.freeze({ selector: '#backupHistorySblock', n: 3, label: 'The run history' }),
+      Object.freeze({ selector: '[data-in="backupScopeKind"]', n: 1, label: 'Scope' }),
+      Object.freeze({ selector: '[data-a="backupRunNow"]', n: 2, label: 'Run backup' }),
+      Object.freeze({ selector: '#backupHistorySblock', n: 3, label: 'History' }),
     ]),
   }),
   Object.freeze({
@@ -190,9 +196,9 @@ export const SHOTS = Object.freeze([
     steps: Object.freeze([Object.freeze({ click: '[data-sec="apikeys"]', waitFor: '[data-a="apiKeyAskCreate"]' })]),
     waitFor: '[data-a="apiKeyAskCreate"]',
     targets: Object.freeze([
-      Object.freeze({ selector: '[data-sec="apikeys"]', n: 1, label: 'API keys section' }),
-      Object.freeze({ selector: '[data-a="apiKeyAskCreate"]', n: 2, label: 'Create a key' }),
-      Object.freeze({ selector: '.perm-t tbody tr', n: 3, label: 'An existing key — only its prefix is shown' }),
+      Object.freeze({ selector: '[data-sec="apikeys"]', n: 1, label: 'API keys' }),
+      Object.freeze({ selector: '[data-a="apiKeyAskCreate"]', n: 2, label: 'New API key' }),
+      Object.freeze({ selector: '.perm-t tbody tr', n: 3, label: 'An existing key' }),
     ]),
   }),
   Object.freeze({
@@ -202,8 +208,8 @@ export const SHOTS = Object.freeze([
     steps: Object.freeze([Object.freeze({ click: '[data-sec="tfa"]', waitFor: '[data-a="tfaStart"]' })]),
     waitFor: '[data-a="tfaStart"]',
     targets: Object.freeze([
-      Object.freeze({ selector: '[data-sec="tfa"]', n: 1, label: 'Two-factor section' }),
-      Object.freeze({ selector: '[data-a="tfaStart"]', n: 2, label: 'Turn on two-factor' }),
+      Object.freeze({ selector: '[data-sec="tfa"]', n: 1, label: 'Two-step sign-in' }),
+      Object.freeze({ selector: '[data-a="tfaStart"]', n: 2, label: 'Add a second step' }),
     ]),
   }),
 ]);

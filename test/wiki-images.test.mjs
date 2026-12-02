@@ -64,6 +64,37 @@ test('inline image mid-sentence renders an img and drops the literal !', () => {
   assert.equal(html, '<p>See <img src="/wiki/assets/i.png" alt="inline"> mid-sentence.</p>');
 });
 
+test('inline alt never leaks a keep() sentinel — markup in alt degrades to plain text', () => {
+  /* The inline image rule runs AFTER the code/bold/italic passes, so its alt
+     capture can hold a \u0000N\u0000 token. Published verbatim the browser
+     renders `alt="\uFFFD0\uFFFD alt"` (WR-01). Both paths must produce the
+     same plain alt text for the same source. */
+  const bold = render('See ![**bold** alt](assets/a.png) here.');
+  assert.equal(bold, '<p>See <img src="/wiki/assets/a.png" alt="bold alt"> here.</p>');
+  assert.ok(!bold.includes('\u0000'), 'no sentinel survives into the html');
+
+  const code = render('See ![`x` y](assets/a.png) here.');
+  assert.equal(code, '<p>See <img src="/wiki/assets/a.png" alt="x y"> here.</p>');
+
+  /* IN-02: the block path must agree with the inline path. */
+  assert.ok(render('![**bold** alt](assets/a.png)').includes('alt="bold alt"'), 'block and inline alt agree');
+});
+
+test('alt text containing brackets still renders a figure (IN-04)', () => {
+  const inline = render('See ![a [b] c](assets/a.png) here.');
+  assert.equal(inline, '<p>See <img src="/wiki/assets/a.png" alt="a [b] c"> here.</p>');
+
+  const block = render('![The [Beta] board](assets/beta.png)');
+  assert.ok(block.includes('<img src="/wiki/assets/beta.png" alt="The [Beta] board"'), 'one level of nested brackets is accepted');
+});
+
+test('image names are lower-case only, matching the kebab-case contract (IN-01)', () => {
+  /* The /wiki/assets route is case-sensitive, so `Board.PNG` would 404 where
+     the dead-link fallback is at least visible text. */
+  assert.ok(render('![x](assets/Board.PNG)').includes('wiki-bad-link'), 'uppercase extension is rejected');
+  assert.ok(render('![x](assets/board.PNG)').includes('wiki-bad-link'), 'uppercase extension is rejected');
+});
+
 test('a single blank line still joins the legend to the figure', () => {
   const html = render(['![Board view](assets/board.png)', '', '1. One', '2. Two'].join('\n'));
   assert.ok(html.includes('<figcaption>'), 'one blank line is tolerated');

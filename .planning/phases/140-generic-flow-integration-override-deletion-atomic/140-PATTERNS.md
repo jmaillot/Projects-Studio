@@ -650,10 +650,11 @@ test('DEPLOY.md env-var matrix: every operator OIDC_* var with mode/default/effe
 });
 ```
 
-→ drop `'OIDC_ISSUER_OVERRIDE'` from the list (`:149`) and replace the `TEST-ONLY` `assert.match` (`:157`) with the mirror-image negative, which is the file's own established idiom (`:158`, `:117`, `:185`):
+→ drop `'OIDC_ISSUER_OVERRIDE'` from the list (`:149`) and replace the `TEST-ONLY` `assert.match` (`:157`) with the mirror-image negative, assembling the needle so the COMPAT-03 grep gate (V1) never matches a tracked file. The file's own existing idiom is `doesNotMatch` (`:158`, `:117`, `:185`); the assembly is the one deliberate deviation, with a comment saying why:
 
 ```js
-assert.doesNotMatch(deploy, /OIDC_ISSUER_OVERRIDE/, 'the test-only override is deleted (COMPAT-03); OIDC_ISSUER_URL docs land in Phase 141');
+const overrideName = ['OIDC_ISSUER', 'OVERRIDE'].join('_');
+assert.ok(!deploy.includes(overrideName), 'the test-only override is deleted (COMPAT-03); OIDC_ISSUER_URL docs land in Phase 141');
 ```
 
 **Analog — the derivation contract that makes the doc edit non-optional** (`test/wiki-validation-134.test.mjs:209–229`):

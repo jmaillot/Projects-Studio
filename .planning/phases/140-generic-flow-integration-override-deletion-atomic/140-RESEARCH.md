@@ -326,7 +326,7 @@ Env sites, all read this session `[VERIFIED: test/oidc-sso.test.mjs]`: `:43`, `:
 | # | Location | Change |
 |---|----------|--------|
 | 7.1 | `:146-150` | Remove the `'OIDC_ISSUER_OVERRIDE'` entry at `[VERIFIED: test/oidc-docs.test.mjs:149]` from the required matrix list (the list spans `:146-150`). |
-| 7.2 | `:157` | Replace the `TEST-ONLY` `assert.match` with `assert.doesNotMatch(deploy, /OIDC_ISSUER_OVERRIDE/, 'the test-only override is deleted (COMPAT-03); OIDC_ISSUER_URL docs land in Phase 141')` `[VERIFIED: test/oidc-docs.test.mjs:157]`. |
+| 7.2 | `:157` | Replace the `TEST-ONLY` `assert.match` with an absence assertion whose needle is assembled so the COMPAT-03 grep gate (V1) stays clean: `const overrideName = ['OIDC_ISSUER', 'OVERRIDE'].join('_'); assert.ok(!deploy.includes(overrideName), '…')`. Never write the contiguous literal into a tracked `*.mjs`/`*.js`/`*.md` `[VERIFIED: test/oidc-docs.test.mjs:157]`. |
 | 7.3 | `:109-117` activation-rule pins | **Do not touch** in this phase — they pin the current Entra-framed sentence and belong to Phase 141 (Pitfall P6, Assumption A5). |
 
 ### 8. `test/groups-sso.test.mjs`, `test/domain-admission-sso.test.mjs`

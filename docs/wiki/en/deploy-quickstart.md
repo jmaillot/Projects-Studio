@@ -128,4 +128,4 @@ Then open `https://projects.example.com` and sign in.
    accounts and workspaces, SMTP.
 2. [Backups & Restore](deploy-backups-restore.md) — set up backups **before** you go
    live; a Docker volume is not a backup.
-3. [SSO / OIDC](deploy-sso-oidc.md) — optional single sign-on with Microsoft Entra.
+3. [SSO / OIDC](deploy-sso-oidc.md) — optional single sign-on (Microsoft Entra or any standard OIDC provider).

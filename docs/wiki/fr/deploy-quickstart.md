@@ -135,5 +135,5 @@ Ouvrez ensuite `https://projects.example.com` et connectez-vous.
    post-démarrage, création de comptes et d’espaces de travail, SMTP.
 2. [Sauvegardes et restauration](deploy-backups-restore.md) — configurez les sauvegardes
    **avant** la mise en production ; un volume Docker n’est pas une sauvegarde.
-3. [SSO / OIDC](deploy-sso-oidc.md) — authentification unique optionnelle avec Microsoft
-   Entra.
+3. [SSO / OIDC](deploy-sso-oidc.md) — authentification unique optionnelle (Microsoft
+   Entra ou tout fournisseur OIDC standard).

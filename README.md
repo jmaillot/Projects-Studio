@@ -24,8 +24,9 @@ what the [browser-only demo](https://github.com/gr8rstudio/gr8r-studio) ships, a
 
 **Self-hosted** — run one Node container and the same interface becomes a real multi-user tool:
 
-- **Accounts and roles.** Sign in with email and password (or Microsoft Entra SSO — OIDC with
-  `pkce`, `secret` or `cert` modes). Owners, admins, members and guests each see and change
+- **Accounts and roles.** Sign in with email and password (or SSO via
+  Microsoft Entra or any standard OIDC provider — OIDC with `pkce`, `secret` or
+  `cert` modes). Owners, admins, members and guests each see and change
   only what their role allows. Admins manage accounts, workspaces and password resets from a
   CLI or the settings pages.
 - **Several workspaces in one instance.** Each workspace has its own URL (`/w/<slug>`), its
@@ -148,7 +149,7 @@ self-hostable product:
 |---|---|---|
 | Backend | None — data lives in `localStorage` | Node 24 server (`server.js`), hand-rolled JSON API, accounts and sessions |
 | Persistence | Browser only | Server-side SQLite (default) or PostgreSQL, on a Docker volume |
-| Users | Single local user | Accounts, scrypt passwords, sessions, Microsoft Entra SSO, invitations (SMTP optional) |
+| Users | Single local user | Accounts, scrypt passwords, sessions, Microsoft Entra or any standard OIDC provider, invitations (SMTP optional) |
 | Tenancy | One local workspace | Multiple workspaces per instance, role-based access (owner/admin/member/guest) |
 | Privacy | Everything visible | Private projects filtered server-side from every response |
 | Files | Records only, no binary | Real uploads on disk with previews and workspace-scoped links |

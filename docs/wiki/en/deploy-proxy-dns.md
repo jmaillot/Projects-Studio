@@ -6,14 +6,14 @@ lang: en
 slug: deploy-proxy-dns
 ---
 
-<!-- Derived from docs/DEPLOY.md §1–§5 and the Appendix: minimal Traefik; canonical lives there, drift checked at phase 137. -->
+<!-- Derived from docs/DEPLOY.md §1–§5 and the Appendix: minimal Traefik; canonical lives there, any divergence is a defect in this page. -->
 
 # Reverse Proxy, DNS & Domains
 
-This page covers getting the code onto the server and putting it behind Traefik: DNS,
-Docker, firewall, deploy keys, and the environment variables that gate access. The SSO /
-OIDC configuration inside DEPLOY.md §5 has its own page:
-[SSO / OIDC (Three-Mode Operator Guide)](deploy-sso-oidc.md).
+This page covers getting the code onto the server and putting it behind a reverse proxy
+(Traefik, Caddy or Nginx): DNS, Docker, firewall, deploy keys, and the environment
+variables that gate access. The SSO / OIDC configuration inside DEPLOY.md §5 has its own
+page: [SSO / OIDC (Three-Mode Operator Guide)](deploy-sso-oidc.md).
 
 ## Point DNS at the server
 
@@ -50,6 +50,59 @@ docker compose version
 
 On Debian, replace `linux/ubuntu` with `linux/debian` in the repository URL.
 
+## Reverse proxy: Traefik, Caddy or Nginx
+
+The bundled `docker-compose.yml` targets Traefik: the container joins the external
+`traefik` network, publishes no host port, and carries Traefik labels. That is one
+working setup, not a requirement — the app is a plain HTTP server on port 8080, and any
+proxy that terminates TLS and forwards to it works, provided it:
+
+- reaches port 8080 inside the container (or a published loopback port);
+- sends `X-Forwarded-Proto` and `X-Forwarded-Host`, and you set `TRUST_PROXY=true` in
+  `.env`. Without them the session cookie loses `Secure` and the login throttle keys on
+  the proxy's address;
+- does not buffer `GET /mcp` when the client asks for `text/event-stream` — that stream
+  stays open to push MCP notifications, and a buffering proxy stalls it.
+
+| Proxy | What to change | Documentation |
+| ----- | -------------- | ------------- |
+| **Traefik** | nothing — use the bundled labels and network | <https://doc.traefik.io/traefik/> |
+| **Caddy** | drop the `labels:` and `networks:` blocks, publish `127.0.0.1:8080:8080`, add `flush_interval -1` | <https://caddyserver.com/docs/caddyfile/directives/reverse_proxy> |
+| **Nginx** | same, plus `proxy_set_header` for both forwarded headers and `proxy_buffering off` | <https://nginx.org/en/docs/http/ngx_http_proxy_module.html> |
+
+For Caddy or Nginx, replace the service's networking in `docker-compose.yml` with a
+loopback publish:
+
+```yaml
+services:
+  projects:
+    ports:
+      - '127.0.0.1:8080:8080'
+```
+
+Then point the proxy at `127.0.0.1:8080`. A minimal Caddyfile:
+
+```
+projects.example.com {
+  reverse_proxy 127.0.0.1:8080 {
+    flush_interval -1
+  }
+}
+```
+
+And the Nginx location, which needs all three directives:
+
+```nginx
+location / {
+  proxy_pass http://127.0.0.1:8080;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header X-Forwarded-Host  $host;
+  proxy_buffering off;
+}
+```
+
+### If you keep Traefik
+
 Check Traefik and its network:
 
 ```sh
@@ -74,13 +127,24 @@ sudo ufw allow 443/tcp
 sudo ufw enable
 ```
 
-Do **not** open 8080. The app publishes no host port; Traefik reaches it over the Docker
-network.
+Do **not** open 8080. The bundled compose publishes no host port; only the proxy
+reaches the container.
 
 ## Get the code onto the server
 
-The repository is private, so use a read-only deploy key — replace `YOUR_ORG/YOUR_REPO`
-with your fork.
+The repository is public, so a plain clone needs no credentials — use the clone URL
+your host shows on the repository page:
+
+```sh
+mkdir -p /opt/projects
+git clone https://YOUR_GIT_HOST/YOUR_ORG/YOUR_REPO.git /opt/projects
+cd /opt/projects
+```
+
+Replace `YOUR_GIT_HOST/YOUR_ORG/YOUR_REPO` with your fork.
+
+If you work from a **private** fork, use a read-only deploy key instead of your own
+account credentials.
 
 **On your laptop:**
 
@@ -94,7 +158,7 @@ scp ~/.ssh/projects_deploy root@SERVER_IP:/root/.ssh/projects_deploy
 Without the GitHub CLI, add the public key under
 **Repository → Settings → Deploy keys → Add deploy key** (leave "Allow write access" off).
 
-**On the server:** add `chmod 600 /root/.ssh/projects_deploy`, then create the SSH alias
+**On the server:** run `chmod 600 /root/.ssh/projects_deploy`, then create the SSH alias
 `projects-github` in `/root/.ssh/config` exactly as documented in the canonical guide
 (§4 — a `Host projects-github` block: GitHub's SSH hostname, `User git`,
 `IdentityFile /root/.ssh/projects_deploy`, `IdentitiesOnly yes`). Then:
@@ -102,7 +166,6 @@ Without the GitHub CLI, add the public key under
 ```sh
 ssh -T projects-github     # expect "successfully authenticated" (no shell)
 
-mkdir -p /opt/projects
 git clone projects-github:YOUR_ORG/YOUR_REPO.git /opt/projects
 cd /opt/projects
 ```

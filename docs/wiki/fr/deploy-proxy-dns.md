@@ -6,14 +6,15 @@ lang: fr
 slug: deploy-proxy-dns
 ---
 
-<!-- Dérivé de docs/DEPLOY.md §1–§5 et de l’annexe « minimal Traefik » ; la version canonique s’y trouve, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/DEPLOY.md §1–§5 et de l’annexe « minimal Traefik » ; la version canonique s’y trouve, toute divergence est un défaut de cette page. -->
 
 # Reverse proxy, DNS et domaines
 
-Cette page couvre la mise en place du code sur le serveur et son exposition derrière
-Traefik : DNS, Docker, pare-feu, clés de déploiement et les variables d’environnement qui
-contrôlent l’accès. La configuration SSO / OIDC de la section §5 du guide canonique a sa
-propre page : [SSO / OIDC (guide opérateur trois modes)](deploy-sso-oidc.md).
+Cette page couvre la mise en place du code sur le serveur et son exposition derrière un
+reverse proxy (Traefik, Caddy ou Nginx) : DNS, Docker, pare-feu, clés de déploiement et
+les variables d’environnement qui contrôlent l’accès. La configuration SSO / OIDC de la
+section §5 du guide canonique a sa propre page :
+[SSO / OIDC (guide opérateur trois modes)](deploy-sso-oidc.md).
 
 ## Pointer le DNS vers le serveur
 
@@ -50,6 +51,61 @@ docker compose version
 
 Sur Debian, remplacez `linux/ubuntu` par `linux/debian` dans l’URL du dépôt.
 
+## Reverse proxy : Traefik, Caddy ou Nginx
+
+Le `docker-compose.yml` fourni vise Traefik : le conteneur rejoint le réseau externe
+`traefik`, ne publie aucun port hôte et porte des labels Traefik. C’est une
+configuration qui fonctionne, pas une obligation — l’application est un simple serveur
+HTTP sur le port 8080, et n’importe quel proxy qui termine le TLS et relaie vers lui
+convient, à trois conditions :
+
+- il atteint le port 8080 à l’intérieur du conteneur (ou un port publié sur la boucle
+  locale) ;
+- il envoie `X-Forwarded-Proto` et `X-Forwarded-Host`, et vous posez `TRUST_PROXY=true`
+  dans `.env`. Sans eux, le cookie de session perd `Secure` et le limiteur de connexion
+  compte l’adresse du proxy ;
+- il ne tamponne pas `GET /mcp` quand le client demande `text/event-stream` — ce flux
+  reste ouvert pour pousser les notifications MCP, et un proxy qui tamponne le bloque.
+
+| Proxy | Ce qu’il faut changer | Documentation |
+| ----- | --------------------- | ------------- |
+| **Traefik** | rien — utilisez les labels et le réseau fournis | <https://doc.traefik.io/traefik/> |
+| **Caddy** | retirez les blocs `labels:` et `networks:`, publiez `127.0.0.1:8080:8080`, ajoutez `flush_interval -1` | <https://caddyserver.com/docs/caddyfile/directives/reverse_proxy> |
+| **Nginx** | idem, plus `proxy_set_header` pour les deux en-têtes transmis et `proxy_buffering off` | <https://nginx.org/en/docs/http/ngx_http_proxy_module.html> |
+
+Pour Caddy ou Nginx, remplacez le réseau du service dans `docker-compose.yml` par une
+publication sur la boucle locale :
+
+```yaml
+services:
+  projects:
+    ports:
+      - '127.0.0.1:8080:8080'
+```
+
+Pointez ensuite le proxy vers `127.0.0.1:8080`. Un Caddyfile minimal :
+
+```
+projects.example.com {
+  reverse_proxy 127.0.0.1:8080 {
+    flush_interval -1
+  }
+}
+```
+
+Et l’emplacement Nginx, qui a besoin des trois directives :
+
+```nginx
+location / {
+  proxy_pass http://127.0.0.1:8080;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header X-Forwarded-Host  $host;
+  proxy_buffering off;
+}
+```
+
+### Si vous gardez Traefik
+
 Vérifiez Traefik et son réseau :
 
 ```sh
@@ -74,13 +130,24 @@ sudo ufw allow 443/tcp
 sudo ufw enable
 ```
 
-N’ouvrez **pas** le 8080. L’application ne publie aucun port hôte ; Traefik la rejoint
-via le réseau Docker.
+N’ouvrez **pas** le 8080. Le compose fourni ne publie aucun port hôte ; seul le proxy
+atteint le conteneur.
 
 ## Récupérer le code sur le serveur
 
-Le dépôt est privé : utilisez une clé de déploiement en lecture seule — remplacez
-`YOUR_ORG/YOUR_REPO` par votre fork.
+Le dépôt est public : un simple clone ne demande aucun identifiant — utilisez l’URL de
+clone que votre hébergeur affiche sur la page du dépôt.
+
+```sh
+mkdir -p /opt/projects
+git clone https://YOUR_GIT_HOST/YOUR_ORG/YOUR_REPO.git /opt/projects
+cd /opt/projects
+```
+
+Remplacez `YOUR_GIT_HOST/YOUR_ORG/YOUR_REPO` par votre fork.
+
+Si vous partez d’un fork **privé**, utilisez plutôt une clé de déploiement en lecture
+seule, et non vos identifiants de compte.
 
 **Sur votre ordinateur :**
 
@@ -103,7 +170,6 @@ canonique (§4 — un bloc `Host projects-github` : hostname SSH de GitHub, `Use
 ```sh
 ssh -T projects-github     # attendu : "successfully authenticated" (pas de shell)
 
-mkdir -p /opt/projects
 git clone projects-github:YOUR_ORG/YOUR_REPO.git /opt/projects
 cd /opt/projects
 ```

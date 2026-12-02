@@ -9,7 +9,7 @@ stopped_at: Milestone v3.17 shipped 2026-12-02 — audit passed, archived, tagge
 last_updated: "2026-12-02T13:00:00.000Z"
 last_activity: 2026-12-02
 last_activity_desc: Milestone v3.17 audit passed (16/16 requirements, 12/12 connections, 4/4 flows), 18 lint/format violations cleared, archived and tagged
-state_head: d6da4c22f453c11b6b14c909165b23072bc1c6f6
+state_head: 06a60c801808e7791c0727b3502472bf1372d758
 progress:
   total_phases: 4
   completed_phases: 4

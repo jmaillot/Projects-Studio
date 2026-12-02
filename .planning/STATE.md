@@ -2,14 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v3.17
 milestone_name: Documentation Wiki
-current_phase: 136
-current_phase_name: Screenshot Pipeline
+current_phase: 137
+current_phase_name: Integration & Quality
 status: executing
-stopped_at: Completed 136-06-PLAN.md
-last_updated: "2026-12-01T23:40:45.933Z"
-last_activity: 2026-12-01
-last_activity_desc: 136-06 executed — all twelve captures inspected badge by badge, four corrections landed with their re-shots, WIKI-12 discharged with a committed record
-state_head: 7ce52507c44e807dcf88bccd418606b3ece3107d
+stopped_at: Phase 136 complete, ready to plan Phase 137
+last_updated: "2026-12-02T00:22:58.705Z"
+last_activity: 2026-12-02
+last_activity_desc: Phase 136 complete, transitioned to Phase 137
+state_head: 4eeca8acaf770c6db4c0ee53c912fd954d69ed50
 progress:
   total_phases: 4
   completed_phases: 2
@@ -31,9 +31,9 @@ See: `.planning/PROJECT.md`
 
 ## Current Position
 
-Phase: 136 (Screenshot Pipeline) — 136-06 complete; all six plans executed. Next: `/gsd-verify-work 136`, then Phase 137 (integration: README + Help-popover links, milestone-end audit)
+Phase: 137 — Integration & Quality
 Previous: 135 (Wiki Site at /wiki/) — COMPLETE 2026-12-01, UAT 4/4 passed
-Last activity: 2026-12-01 — 136-06 vision pass executed (3 tasks, 3 commits, 12 PNGs inspected, 4 corrections)
+Last activity: 2026-12-02 — Phase 136 complete, transitioned to Phase 137
 
 ## Performance Metrics
 
@@ -82,7 +82,7 @@ Last activity: 2026-12-01 — 136-06 vision pass executed (3 tasks, 3 commits, 1
 ## Session Continuity
 
 **Last session:** 2026-12-01T23:40:45.857Z
-**Stopped at:** Completed 136-06-PLAN.md
+**Stopped at:** Phase 136 complete, ready to plan Phase 137
 **Resume file:** None
 
 - **Last action:** executed 136-06 — the vision pass over all twelve captures. Every PNG was opened and read badge by badge against its legend sentence, recorded in `136-VISUAL-REVIEW.md` as expected vs observed. Four corrections: `templates` box 3 widened from the pencil to its row (`.srow:has([data-a="tplEdit"])`), `deploy-webhooks` box 2 given a `fill` step so the URL field is no longer empty (both re-shot), and two legends rewritten in EN+FR because they named things the app does not render (`search-command-palette` mode badge, `deploy-backups-restore` "Run now"). Eight pages clean. Wiki suites 48/48; full suite 3098 tests / 3066 pass / 0 fail / 32 skipped.

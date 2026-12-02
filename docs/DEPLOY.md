@@ -21,7 +21,9 @@ browser ──HTTPS──> Traefik ──> projects-studio container :8080
 4. [Firewall](#3-firewall)
 5. [Get the code onto the server](#4-get-the-code-onto-the-server)
 6. [Configure](#5-configure)
-   - [Optional: single sign-on with Microsoft Entra](#optional-single-sign-on-with-microsoft-entra)
+   - [Optional: single sign-on (OIDC)](#optional-single-sign-on-oidc)
+     - [Microsoft Entra](#microsoft-entra)
+     - [Generic OIDC providers](#generic-oidc-providers)
    - [Entra group mapping](#entra-group-mapping)
 7. [Start it](#6-start-it)
 8. [First-run checks](#7-first-run-checks)
@@ -336,12 +338,12 @@ openssl rand -base64 24
 The admin account is created **only when the database is empty**. Changing `ADMIN_*` after
 the first start has no effect; use `--set-password` instead (section 8).
 
-### Optional: single sign-on with Microsoft Entra
+### Optional: single sign-on (OIDC)
 
-The app can delegate sign-in to a Microsoft Entra (Azure AD) tenant via OpenID Connect.
-Users then click **Continue with Microsoft** on the sign-in page and any invitation
-surface; the button appears **only** when the server config below is complete — nothing
-is rendered from a client-side guess.
+The app can delegate sign-in to a Microsoft Entra (Azure AD) tenant **or any standard
+OIDC provider** via OpenID Connect. Users then click **Continue with Microsoft** on the
+sign-in page and any invitation surface; the button appears **only** when the server
+config below is complete — nothing is rendered from a client-side guess.
 
 **Choosing a mode.** The token-endpoint authentication runs in exactly one of three
 mutually exclusive modes, resolved once at boot from the environment (`oidc.js`
@@ -367,11 +369,14 @@ mutually exclusive modes, resolved once at boot from the environment (`oidc.js`
 The credential environment variable only **selects** the mode — it is never required to
 activate SSO.
 
-**Activation rule:** SSO turns on only when `OIDC_ENABLED=true` **and** the base set
-(`OIDC_TENANT_ID`, `OIDC_CLIENT_ID`) is present. `OIDC_CLIENT_SECRET` is NOT part of the
-activation set: with the base set alone the app runs in `pkce` mode. A partial base set
-(missing tenant or client ID) is treated exactly like a disabled one — the routes answer
-a plain 404 and reveal nothing (fail-closed, no-oracle).
+**Activation rule:** SSO turns on only when `OIDC_ENABLED=true` **and** exactly one
+identity selector is set — `OIDC_TENANT_ID` (Microsoft Entra) or
+`OIDC_ISSUER_URL` (any standard OIDC provider). Setting both stops the boot with a
+named `oidc:` refusal (fail-closed); setting neither leaves SSO off.
+`OIDC_CLIENT_SECRET` is NOT part of the activation set: with a valid selector alone
+the app runs in `pkce` mode. A partial selector is treated exactly like a disabled
+one — the routes answer a plain 404 and reveal nothing (fail-closed, no-oracle).
+`OIDC_CLIENT_ID` is required in every mode, so a selector without it also leaves SSO off.
 
 **Boot-time validation (fail-closed).** Ambiguous configuration stops the boot with a
 named `oidc:` error before any traffic is served — the boot log is the validation
@@ -386,6 +391,52 @@ surface:
 - a `_FILE` key file not owner-only (mode 0600), an unreadable or empty `_FILE` target,
   or an invalid cert/key pair (expired cert, non-RSA or <2048-bit key, cert/key
   mismatch) → refused with a named reason; the boot exits
+- `OIDC_TENANT_ID` and `OIDC_ISSUER_URL` both set → `oidc: ambiguous config — … exactly one IdP selector allowed`
+
+**Every operator `OIDC_*` variable** (defaults verified against `oidc.js` `readConfig()`;
+configuration is boot-frozen — every change requires a container restart):
+
+| Variable | Modes | Default | Effect |
+|----------|-------|---------|--------|
+| `OIDC_ENABLED` | all | `false` | Master switch: `false` → SSO off, routes answer 404 |
+| `OIDC_TENANT_ID` | Entra selector | — (one selector required) | Entra tenant GUID; the Entra selector. Exactly one of `OIDC_TENANT_ID` / `OIDC_ISSUER_URL` is required — both → boot refusal, neither → SSO off (no-oracle) |
+| `OIDC_ISSUER_URL` | generic selector | — (one selector required) | Generic issuer URL; the generic selector. Set **or** `OIDC_TENANT_ID`, never both (both → boot refusal) |
+| `OIDC_CLIENT_ID` | all | — (required) | Application (client) ID; missing → SSO off (no-oracle) |
+| `OIDC_CLIENT_SECRET` (+`_FILE`) | selects `secret` | — | Presence (trimmed non-empty) → mode `secret`; inline + `_FILE` both set → boot refusal |
+| `OIDC_CLIENT_CERT` (+`_FILE`) | selects `cert` | — | Presence → mode `cert`; requires `OIDC_CLIENT_KEY` or boot refusal. `\n` escapes in single-line values are un-escaped for PEM convenience |
+| `OIDC_CLIENT_KEY` (+`_FILE`) | `cert` only | — | RSA ≥2048 private key, must pair with the cert (SPKI digest); `_FILE` must be owner-only 0600; invisible (ignored) in `secret`/`pkce` modes |
+| `OIDC_SSO_ONLY` | all | `false` | `true` → password sign-in path closed (`/api/auth/login` answers 404); reversible |
+| `OIDC_SCOPES` | all | `openid profile email` | Overrides the requested scope string |
+| `OIDC_TRUST_TENANT_EMAIL` | Entra only | `false` | `true` → pinned-tenant members substitute for `email_verified` (see the Entra linking policy); ignored with a value-free boot note in generic mode |
+
+**Why PKCE always.** Projects Studio sends the PKCE `code_verifier` on every token exchange in all
+three modes — it is not a fourth mode but a constant layer: `pkce` mode carries only the
+verifier, while `secret` and `cert` modes add their credential on top of it. A fresh
+verifier is generated for every login attempt (S256 challenge), which protects the
+authorization code even if it is intercepted — the alignment is with RFC 9700 and the
+OAuth 2.1 draft, which require PKCE for authorization-code clients. Microsoft recommends
+PKCE even when a client secret is used; Projects Studio simply never turns it off.
+
+**Single-process flow state (multi-instance limitation):** the OIDC flow state is in-memory
+per process — the login flow state is in-memory and single-process by design (an operator
+can confirm this from the `oidc:` boot line). Multi-instance deployments (replicas behind a
+load balancer)
+must pin each user's login flow to a single instance — sticky sessions or a shared-state
+strategy — otherwise a callback that lands on a different instance than the one that
+issued the login (or a mid-login restart) fails with a generic error redirect to
+`/login?sso=error`.
+
+**SSO-only mode** (`OIDC_SSO_ONLY=true`): the password sign-in path is closed —
+`/api/auth/login` answers a plain 404 with no explanation, and the login page shows only
+the Microsoft button. The 2FA, logout and session endpoints keep working. The mode is
+fully **reversible**: clear `OIDC_SSO_ONLY` and restart; every account keeps its password
+credential intact and password sign-in resumes with no data loss.
+
+After restarting the container, run one real sign-in with an IdP account as a smoke
+test — the authorize → IdP → callback round-trip is the one check that cannot be
+verified without a real provider.
+
+#### Microsoft Entra
 
 **Azure Portal app registration** (Entra admin center → Applications → App registrations →
 New registration) — common to every mode:
@@ -415,48 +466,6 @@ the assertion thumbprint as `x5t#S256` (the SHA-256 of the certificate DER) and 
 an RSA key of at least 2048 bits whose SPKI digest matches the certificate — the boot
 validation above refuses anything else. Set `OIDC_CLIENT_CERT` and `OIDC_CLIENT_KEY` in
 `.env`.
-
-**Every operator `OIDC_*` variable** (defaults verified against `oidc.js` `readConfig()`;
-configuration is boot-frozen — every change requires a container restart):
-
-| Variable | Modes | Default | Effect |
-|----------|-------|---------|--------|
-| `OIDC_ENABLED` | all | `false` | Master switch: `false` → SSO off, routes answer 404 |
-| `OIDC_TENANT_ID` | all | — (required) | Entra tenant GUID; missing → SSO off (no-oracle) |
-| `OIDC_CLIENT_ID` | all | — (required) | Application (client) ID; missing → SSO off (no-oracle) |
-| `OIDC_CLIENT_SECRET` (+`_FILE`) | selects `secret` | — | Presence (trimmed non-empty) → mode `secret`; inline + `_FILE` both set → boot refusal |
-| `OIDC_CLIENT_CERT` (+`_FILE`) | selects `cert` | — | Presence → mode `cert`; requires `OIDC_CLIENT_KEY` or boot refusal. `\n` escapes in single-line values are un-escaped for PEM convenience |
-| `OIDC_CLIENT_KEY` (+`_FILE`) | `cert` only | — | RSA ≥2048 private key, must pair with the cert (SPKI digest); `_FILE` must be owner-only 0600; invisible (ignored) in `secret`/`pkce` modes |
-| `OIDC_SSO_ONLY` | all | `false` | `true` → password sign-in path closed (`/api/auth/login` answers 404); reversible |
-| `OIDC_SCOPES` | all | `openid profile email` | Overrides the requested scope string |
-| `OIDC_TRUST_TENANT_EMAIL` | all | `false` | `true` → pinned-tenant members substitute for `email_verified` (see linking policy below) |
-
-**Why PKCE always.** Projects Studio sends the PKCE `code_verifier` on every token exchange in all
-three modes — it is not a fourth mode but a constant layer: `pkce` mode carries only the
-verifier, while `secret` and `cert` modes add their credential on top of it. A fresh
-verifier is generated for every login attempt (S256 challenge), which protects the
-authorization code even if it is intercepted — the alignment is with RFC 9700 and the
-OAuth 2.1 draft, which require PKCE for authorization-code clients. Microsoft recommends
-PKCE even when a client secret is used; Projects Studio simply never turns it off.
-
-**Single-process flow state (multi-instance limitation):** the OIDC flow state is in-memory
-per process — the login flow state is in-memory and single-process by design (an operator
-can confirm this from the `oidc:` boot line). Multi-instance deployments (replicas behind a
-load balancer)
-must pin each user's login flow to a single instance — sticky sessions or a shared-state
-strategy — otherwise a callback that lands on a different instance than the one that
-issued the login (or a mid-login restart) fails with a generic error redirect to
-`/login?sso=error`.
-
-**SSO-only mode** (`OIDC_SSO_ONLY=true`): the password sign-in path is closed —
-`/api/auth/login` answers a plain 404 with no explanation, and the login page shows only
-the Microsoft button. The 2FA, logout and session endpoints keep working. The mode is
-fully **reversible**: clear `OIDC_SSO_ONLY` and restart; every account keeps its password
-credential intact and password sign-in resumes with no data loss.
-
-After restarting the container, run one real sign-in with a tenant account as a smoke
-test — the authorize → Microsoft → callback round-trip is the one check that cannot be
-verified without the real tenant.
 
 **Linking policy — verified email required**: SSO only links an existing account,
 JIT-provisions a new one, or auto-accepts a pending invitation when the IdP token carries
@@ -541,7 +550,7 @@ during the window, so rotation is zero-downtime when done in this order:
    blank), the button must disappear and `/api/auth/oidc/start` must answer 404 after a
    restart.
 
-#### Entra group mapping
+##### Entra group mapping
 
 Group-to-workspace mapping is configured **in the app**, not through environment
 variables: operators manage the mapping table on the **/governance** page. Each row ties
@@ -598,6 +607,34 @@ there is no redirect**. Users reach the renamed workspace via the new slug, whic
 operator can look up on the /governance page. Bookmarks and links to the old slug stay
 dead by design; nothing is rendered from a client-side guess about where the old slug
 "meant" to go.
+
+#### Generic OIDC providers
+
+Generic linking is claim-literal: the id_token must carry `email_verified` as the JSON
+boolean `true` — no substitution, no `tid` pin, no guest carve-out. Missing, `false`,
+the string `"true"` or `1` never link or provision. Fix it at the IdP.
+
+`OIDC_TRUST_TENANT_EMAIL` has no effect in generic mode — it is an Entra-only flag; a
+truthy value only emits a value-free boot note.
+
+A `groups` claim resolves **UNMAPPED** in generic mode: group-to-workspace mapping stays
+Entra-only in v3.18 (v3.19 candidate).
+
+The AADSTS table above applies to Microsoft Entra only; a generic provider surfaces no
+IdP detail (see the no-UI-disclosure rule).
+
+| Limitation | Detail |
+|------------|--------|
+| kid selection is Entra-only | The id_token signing key is chosen against the Entra JWKS shape; a provider that relies on a different `kid` convention may need `jwks_uri` to expose a single RSA key |
+| assertion lifetime may exceed a provider's 300 s cap | `cert` mode mints the client assertion with a fixed lifetime; a provider that enforces a shorter cap rejects the exchange — use `pkce` or `secret` there |
+| PS256 is the only assertion algorithm | The client assertion is signed with PS256 in `cert` mode; a provider that only accepts RS256 `private_key_jwt` is unsupported |
+| Google `private_key_jwt` is unsupported | Google offers no certificate credential, so `cert` mode cannot be used with Google — use `pkce` or `secret` |
+
+`prompt=select_account` is hardcoded in the authorize request for every mode — harmless
+on Google and Authentik, kept to preserve Entra byte-identity.
+
+**UI label.** The sign-in button is labelled **Continue with Microsoft** in v3.18 for
+every provider — the label is not yet provider-aware; the flow behind it is generic.
 
 ## 6. Start it
 

@@ -103,18 +103,30 @@ test('DEPLOY.md choosing-a-mode framing: three modes, pkce default, credential o
   assert.match(deploy, /The credential environment variable only \*\*selects\*\* the mode/, 'the credential only SELECTS the mode');
 });
 
-test('DEPLOY.md activation rule rewritten: ENABLED + tenant + clientId, secret NOT required', () => {
+test('DEPLOY.md activation rule rewritten: dual selector (Entra tenant OR generic issuer), secret NOT required', () => {
   assert.match(
     deploy,
-    /SSO turns on only when `OIDC_ENABLED=true` \*\*and\*\* the base set\s*\(`OIDC_TENANT_ID`, `OIDC_CLIENT_ID`\) is present/,
-    'activation = ENABLED + tenant + clientId (oidc.js readConfig ground truth)',
+    /SSO turns on only when `OIDC_ENABLED=true` \*\*and\*\* exactly one\s*\nidentity selector is set/,
+    'activation = ENABLED + exactly one identity selector (dual-selector rule)',
   );
   assert.match(
     deploy,
-    /`OIDC_CLIENT_SECRET` is NOT part of the\s*\nactivation set: with the base set alone the app runs in `pkce` mode/,
+    /`OIDC_TENANT_ID` \(Microsoft Entra\) or\s*\n`OIDC_ISSUER_URL` \(any standard OIDC provider\)/,
+    'both selectors named in the activation rule',
+  );
+  assert.match(
+    deploy,
+    /Setting both stops the boot with a\s*\nnamed `oidc:` refusal \(fail-closed\); setting neither leaves SSO off/,
+    'ambiguity stops the boot; absence leaves SSO off',
+  );
+  assert.match(
+    deploy,
+    /`OIDC_CLIENT_SECRET` is NOT part of the activation set: with a valid selector alone\s*\nthe app runs in `pkce` mode/,
     'the secret is explicitly excluded from the activation set',
   );
+  assert.match(deploy, /`OIDC_CLIENT_ID` is required in every mode/, 'client ID required in both families');
   assert.doesNotMatch(deploy, /complete variable\s*\nset \(`OIDC_TENANT_ID`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`\)/, 'the stale secret-required activation rule must be gone');
+  assert.doesNotMatch(deploy, /A partial base set/, 'the stale "partial base set" wording must be gone');
 });
 
 test('DEPLOY.md pins the boot-time ambiguity refusals as the validation surface', () => {
@@ -154,10 +166,14 @@ test('DEPLOY.md env-var matrix: every operator OIDC_* var with mode/default/effe
     assert.match(deploy, new RegExp(`\\\`${v}\\\` \\(\\+\\\`_FILE\\\`\\)`), `matrix must document ${v} (+_FILE variant)`);
   }
   assert.match(deploy, /`_FILE` must be owner-only 0600/, 'the key-file 0600 requirement in the matrix');
+  /* W1: the selector-aware rows cannot silently regress */
+  assert.match(deploy, /\| `OIDC_TENANT_ID` \| Entra selector \| — \(one selector required\) \|/, 'OIDC_TENANT_ID is the Entra selector (exactly one selector required)');
+  assert.match(deploy, /\| `OIDC_ISSUER_URL` \| generic selector \|/, 'OIDC_ISSUER_URL is the generic selector');
+  assert.match(deploy, /\| `OIDC_TRUST_TENANT_EMAIL` \| Entra only \|/, 'the trust flag is Entra-only');
   /* Assemble the deleted name so the COMPAT-03 grep gate (V1) has zero hits
      in tracked sources while this assertion still checks the FULL name. */
   const overrideName = ['OIDC_ISSUER', 'OVERRIDE'].join('_');
-  assert.ok(!deploy.includes(overrideName), 'the test-only override is deleted (COMPAT-03); OIDC_ISSUER_URL docs land in Phase 141');
+  assert.ok(!deploy.includes(overrideName), 'the test-only override is deleted (COMPAT-03); the generic selector is documented (Phase 141)');
   assert.doesNotMatch(deploy, /OIDC_TEST_CLOCK_TOKEN/, 'the test clock token is not an operator var — excluded from the matrix');
 });
 
@@ -239,4 +255,48 @@ test('.env.example OIDC block: dual-selector comment + _FILE variants, superset 
   ]) {
     assert.ok(envExample.includes(example), `.env.example must carry the issuer example ${example}`);
   }
+});
+
+/* =====================================================================
+   Phase 141 (plan 141-01, DOCS-02, COMPAT-04) — §5 becomes a two-family
+   operator surface: a neutral OIDC head, an intact Entra subsection
+   (byte-preserving move; the pins above keep it honest), and a generic
+   subsection with the claim-literal rule, the trust-flag no-effect rule,
+   the UNMAPPED groups rule, the cert-mode limits table and the
+   select_account quirk. T-141-02: nothing may suggest trusting the email.
+   ===================================================================== */
+
+test('DEPLOY.md §5 restructure: OIDC title, Entra subsection, generic subsection with rules/limits/quirk', () => {
+  assert.match(deploy, /^### Optional: single sign-on \(OIDC\)$/m, 'the §5 title is provider-neutral');
+  assert.match(deploy, /^#### Microsoft Entra$/m, 'the Entra subsection heading');
+  assert.match(deploy, /^#### Generic OIDC providers$/m, 'the generic subsection heading');
+  assert.match(deploy, /^##### Entra group mapping$/m, 'the group-mapping heading is demoted (slug preserved)');
+
+  /* the four generic rules */
+  assert.match(deploy, /Generic linking is claim-literal[^]*Fix it at the IdP\./, 'claim-literal email_verified rule');
+  assert.match(deploy, /`OIDC_TRUST_TENANT_EMAIL` has no effect in generic mode/, 'the trust flag is Entra-only');
+  assert.match(deploy, /resolves \*\*UNMAPPED\*\* in generic mode/, 'the groups claim is UNMAPPED in generic mode');
+  assert.match(deploy, /The AADSTS table above applies to Microsoft Entra only/, 'the AADSTS table is Entra-only');
+
+  /* the COMPAT-04 limits table + the quirk */
+  assert.match(deploy, /\| Limitation \| Detail \|/, 'the limits table exists');
+  for (const phrase of [
+    'kid selection is Entra-only',
+    "assertion lifetime may exceed a provider's 300 s cap",
+    'PS256 is the only assertion algorithm',
+    '`private_key_jwt` is unsupported',
+  ]) {
+    assert.ok(deploy.includes(phrase), `the limits table must carry: ${phrase}`);
+  }
+  assert.match(deploy, /`prompt=select_account` is hardcoded in the authorize request for every mode/, 'the select_account quirk');
+
+  /* the generic-section UI-label note, sliced to the next ## heading */
+  const start = deploy.indexOf('#### Generic OIDC providers');
+  assert.ok(start > 0, 'the generic section exists');
+  const nextH2 = deploy.indexOf('\n## ', start);
+  const generic = deploy.slice(start, nextH2 > 0 ? nextH2 : undefined);
+  assert.ok(generic.includes('Continue with Microsoft'), 'the generic section explains the UI label');
+
+  /* T-141-02: no sentence may advise trusting the email */
+  assert.doesNotMatch(deploy, /trust (the )?email/i, 'no "trust the email" guidance anywhere');
 });

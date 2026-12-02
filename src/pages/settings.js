@@ -53,7 +53,11 @@ function tfaQrFill(id) {
     if (!slot) return;
     renderQrSvg(S.ui.tfaOtpauth || '')
       .then(svg => {
-        if (document.getElementById(id) === slot) slot.innerHTML = svg;
+        if (document.getElementById(id) === slot) {
+          slot.innerHTML = svg;
+          slot.classList.remove('tfa-qr-spin'); // stop the spinner once the QR is in
+          slot.removeAttribute('aria-busy');
+        }
       })
       .catch(() => toast(t('toast.qrLoadFailed'), { kind: 'err' }));
   }, 0);

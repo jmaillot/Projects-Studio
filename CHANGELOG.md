@@ -9,7 +9,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [3.17.0] — 2026-12-02 — Documentation Wiki
 
-4 phases (134–137), 24 plans, 128 commits (`d52342cf..HEAD`), 252 files +27595/−293. Zero new
+4 phases (134–137), 27 plans, 128 commits (`d52342cf..HEAD`), 252 files +27595/−293. Zero new
 npm dependencies, zero DDL, zero pin moves. The product now documents itself: a bilingual
 (EN/FR) wiki at `/wiki/*`, written from the running app, served by the app's own server,
 illustrated with screenshots annotated from DOM geometry, and reachable from the sidebar and

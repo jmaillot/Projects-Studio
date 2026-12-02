@@ -73,6 +73,10 @@ what the [browser-only demo](https://github.com/gr8rstudio/gr8r-studio) ships, a
 - **Operations.** Backups (manual, scheduled tasks, off-site S3 / FTP / FTPS destinations),
   restore, updates and rollback, PWA install, VAPID push-key custody and key-rotation
   runbooks — all documented step by step.
+- **Built-in documentation wiki.** A bilingual (English/French) wiki served by the app itself
+  at `/wiki/` — 31 pages per language covering every feature and the whole deployment runbook.
+  It is readable without an account (the sign-in screen links to it), illustrated with
+  annotated screenshots, and every page is a Markdown file you can edit without touching code.
 
 ## Quickstart
 
@@ -164,15 +168,20 @@ index.html              HTML entry; loads src/main.js
 public/favicon.svg      brand mark
 vite.config.js          Vite config, including the Lucide icon-subset plugin
 eslint.config.js        lint rules (ESLint flat config); formatting by Prettier (.prettierrc.json)
+server.js               self-hosted server: JSON API, auth, storage (SQLite/Postgres), wiki
+mcp.js                  MCP server: the 61-tool surface over streamable HTTP
+oidc.js, mailer.js,     supporting server libraries: SSO, SMTP, roles, domains,
+totp.js, webhook-*.js   TOTP, Teams webhook formats, retry and SSRF guards, …
 .github/workflows/      CI: lint, format check, build, server tests, browser UAT
-docs/                   deployment, development, MCP and i18n guides
+docs/                   deployment, development, MCP, Postgres and i18n guides
+  wiki/                 the built-in wiki corpus: 31 pages per language (en/ fr/) + assets
 integrations/           ready-made MCP bundles (OpenCode, [CC], [DSH])
 scripts/                build-time and maintenance tooling (i18n scan, seed export, …)
 src/
   main.js               entry: imports styles and modules, then boots the app
-  server.js             self-hosted server: JSON API, auth, storage (SQLite/Postgres)
   styles/               tokens, base, components, views and pages stylesheets
-  core/                 utilities, constants, icons, store (state + lookups), theme
+  core/                 utilities, constants, icons, store (state + lookups), theme,
+                        wiki engine (wiki-md.js, wiki-site.js)
   locales/              en.json / fr.json catalogues
   data/seed.js          demo workspace data
   ui/ shell/ components/  render helpers, layout, router, view engine
@@ -195,7 +204,8 @@ with French content — so the shipped image is verified to carry the French cat
 
 ## Documentation
 
-- **Documentation wiki** — a bilingual in-app guide served at `/wiki/`; every page lives in
+- **Documentation wiki** — a bilingual guide served publicly by the app itself at `/wiki/`,
+  readable without an account and linked from the sign-in screen; every page lives in
   [`docs/wiki/`](docs/wiki/) and is editable without a code change
 - [`docs/DEPLOY.md`](docs/DEPLOY.md) — self-hosting runbook: Docker, Traefik, accounts,
   backups, updates, SSO, key rotation

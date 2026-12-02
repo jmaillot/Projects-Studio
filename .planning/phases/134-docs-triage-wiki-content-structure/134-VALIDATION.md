@@ -66,7 +66,7 @@ were correct all along, the docs were wrong.
 | 134-07-01 | 07 | 5 | WIKI-02, WIKI-04 | T-134-07 | FR mirrors: same slugs/orders, glossary chrome | integration (corpus) | `node --test test/wiki-i18n.test.mjs test/wiki-structure.test.mjs` | ✅ | ✅ green |
 | 134-07-02 | 07 | 5 | WIKI-02 | T-134-07 | FR settings walkthrough covers all 19 areas | integration (corpus) | `node --test test/wiki-validation-134.test.mjs` | ✅ | ✅ green |
 | 134-08-01 | 08 | 4 | WIKI-03 | T-134-08 / T-134-09 | three-mode OIDC surface, env matrix, AADSTS, rotation — EN + FR | integration (corpus) | `node --test test/wiki-validation-134.test.mjs` | ✅ | ✅ green |
-| 134-08-02 | 08 | 4 | WIKI-03 | T-134-08 | derived pages reproduce canonical rows/commands | integration (corpus) | `node --test test/wiki-validation-134.test.mjs` | ✅ | ❌ red (repo slug) |
+| 134-08-02 | 08 | 4 | WIKI-03 | T-134-08 | derived pages reproduce canonical rows/commands | integration (corpus) | `node --test test/wiki-validation-134.test.mjs` | ✅ | ✅ green (fixed 968d038c) |
 | 134-08-03 | 08 | 4 | WIKI-03 | T-134-08 | canonical DEPLOY.md untouched by derivation | integration (pins) | `node --test test/oidc-docs.test.mjs` | ✅ | ✅ green |
 | 134-09-01 | 09 | 4 | WIKI-03, WIKI-04 | T-134-10 / T-134-11 | §13 runbook byte-exact; single postgres page | integration (corpus) | `node --test test/wiki-structure.test.mjs` | ✅ | ✅ green |
 | 134-09-02 | 09 | 4 | WIKI-03 | T-134-10 | rotation commands survive derivation | integration (corpus) | `node --test test/wiki-validation-134.test.mjs` | ✅ | ✅ green |

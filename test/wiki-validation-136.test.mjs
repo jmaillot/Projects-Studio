@@ -30,7 +30,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPTS = path.join(ROOT, 'scripts');
 const ASSETS = path.join(ROOT, 'docs', 'wiki', 'assets');
 const WIKI = path.join(ROOT, 'docs', 'wiki');
-const PHASE = path.join(ROOT, '.planning', 'phases', '136-screenshot-pipeline');
+/* A phase artifact lives under `.planning/phases/` while the milestone is open and
+   moves to `.planning/milestones/<version>-phases/` when it is archived. Resolve
+   either, so this fence survives its own milestone's close. */
+const PHASE = [
+  path.join(ROOT, '.planning', 'phases', '136-screenshot-pipeline'),
+  path.join(ROOT, '.planning', 'milestones', 'v3.17-phases', '136-screenshot-pipeline'),
+].find(p => fs.existsSync(p));
 
 const ORCHESTRATOR = path.join(SCRIPTS, 'wiki-screenshots.mjs');
 const MANIFEST = path.join(SCRIPTS, 'wiki-screenshots.manifest.mjs');

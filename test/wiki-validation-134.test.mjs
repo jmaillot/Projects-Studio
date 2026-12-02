@@ -27,6 +27,16 @@ const WIKI = path.join(ROOT, 'docs', 'wiki');
 const LANGS = ['en', 'fr'];
 
 const read = (...parts) => fs.readFileSync(path.join(ROOT, ...parts), 'utf8');
+/* A phase artifact lives under `.planning/phases/` while the milestone is open
+   and moves to `.planning/milestones/<version>-phases/` when it is archived.
+   Resolve either, so this fence survives its own milestone's close. */
+const readPhase = (dir, file) => {
+  const found = [path.join(ROOT, '.planning', 'phases', dir, file), path.join(ROOT, '.planning', 'milestones', 'v3.17-phases', dir, file)].find(p =>
+    fs.existsSync(p),
+  );
+  assert.ok(found, `phase artifact present in either location: ${dir}/${file}`);
+  return fs.readFileSync(found, 'utf8');
+};
 const readWiki = (lang, slug) => read('docs', 'wiki', lang, `${slug}.md`);
 
 function frontMatter(raw) {
@@ -52,7 +62,7 @@ const corpusSlugs = lang =>
    ===================================================================== */
 
 test('WIKI-01: every live docs/ entry and README.md carries a recorded triage disposition', () => {
-  const triage = read('.planning', 'phases', '134-docs-triage-wiki-content-structure', '134-TRIAGE.md');
+  const triage = readPhase('134-docs-triage-wiki-content-structure', '134-TRIAGE.md');
   const live = fs.readdirSync(path.join(ROOT, 'docs'));
 
   /* The requirement is "every file in docs/ + README.md classified". A new
@@ -66,7 +76,7 @@ test('WIKI-01: every live docs/ entry and README.md carries a recorded triage di
 });
 
 test('WIKI-01: the triage reconciles project-templates.md into the User Guide templates page', () => {
-  const triage = read('.planning', 'phases', '134-docs-triage-wiki-content-structure', '134-TRIAGE.md');
+  const triage = readPhase('134-docs-triage-wiki-content-structure', '134-TRIAGE.md');
   const row = triage.split('\n').find(l => l.includes('project-templates.md'));
   assert.ok(row, 'the triage record must carry a project-templates.md row');
   assert.ok(/user guide/i.test(row), `the row must place the file in the User Guide, got: ${row.slice(0, 160)}`);
@@ -74,7 +84,7 @@ test('WIKI-01: the triage reconciles project-templates.md into the User Guide te
 });
 
 test('WIKI-01/WIKI-04: every page the outline declares exists in both languages with its declared section', () => {
-  const outline = read('.planning', 'phases', '134-docs-triage-wiki-content-structure', '134-OUTLINE.md');
+  const outline = readPhase('134-docs-triage-wiki-content-structure', '134-OUTLINE.md');
   const declared = [];
   let section = null;
   for (const line of outline.split('\n')) {

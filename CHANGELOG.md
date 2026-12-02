@@ -43,7 +43,7 @@ guide is what tells a developer how to get one. The auth gate is removed from `h
 `/wiki/*` (pages, assets, chrome and search index) answers anonymously. This is safe
 structurally rather than by policy: `renderPage()` takes no user parameter, so the document
 cannot vary by viewer, and the corpus carries no per-user data. Two residual exposures are
-accepted and written down in [`135-SECURITY.md`](.planning/phases/135-wiki-site-at-wiki/135-SECURITY.md)
+accepted and written down in [`135-SECURITY.md`](.planning/milestones/v3.17-phases/135-wiki-site-at-wiki/135-SECURITY.md)
 (R-135-01): the deploy/SSO/TOTP pages describe operator architecture, and the corpus is
 enumerable without a session. The sign-in card now links the wiki, so the docs are reachable
 before access is.
@@ -84,7 +84,7 @@ coordinate.
 **Owner rulings respected (WIKI-15):** the OIDC mode disclosure stays in the boot log and the
 documentation. The wiki states the rule and never advertises the mode in the UI; a fence with a
 negative control enforces it, and the audit records the per-page verdict
-([`137-SSO-AUDIT.md`](.planning/phases/137-integration-quality/137-SSO-AUDIT.md)).
+([`137-SSO-AUDIT.md`](.planning/milestones/v3.17-phases/137-integration-quality/137-SSO-AUDIT.md)).
 
 Requirements: WIKI-01..16, all discharged. **Full detail:**
 [milestones/v3.17-ROADMAP.md](.planning/milestones/v3.17-ROADMAP.md) · requirements archive:

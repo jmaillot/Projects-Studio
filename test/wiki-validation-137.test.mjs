@@ -34,6 +34,17 @@ import { ADMIN, login, startServer } from './helpers/server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+/* A phase artifact lives under `.planning/phases/` while the milestone is open
+   and moves to `.planning/milestones/<version>-phases/` when it is archived.
+   Resolve either, so this fence survives its own milestone's close. */
+const readPhase = (dir, file) => {
+  const found = [path.join(ROOT, '.planning', 'phases', dir, file), path.join(ROOT, '.planning', 'milestones', 'v3.17-phases', dir, file)].find(p =>
+    fs.existsSync(p),
+  );
+  assert.ok(found, `phase artifact present in either location: ${dir}/${file}`);
+  return fs.readFileSync(found, 'utf8');
+};
+
 register(new URL('./helpers/virtual-icons-loader.mjs', import.meta.url));
 
 globalThis.document = {
@@ -242,7 +253,7 @@ test('WIKI-15: the disclosure carriers exist — DEPLOY.md documents the modes, 
 
   /* D-08: the audit artifact and the fence must name the same probe families,
      otherwise the durable half drifts from the recorded evidence. */
-  const audit = fs.readFileSync(path.join(ROOT, '.planning', 'phases', '137-integration-quality', '137-SSO-AUDIT.md'), 'utf8');
+  const audit = readPhase('137-integration-quality', '137-SSO-AUDIT.md');
   const fence = fs.readFileSync(path.join(ROOT, 'test', 'wiki-phase-gate.test.mjs'), 'utf8');
   for (const probe of ['ui-display-mode', 'mode-badge', 'mode-visible-in-ui']) {
     assert.ok(audit.includes(probe), `the audit names the ${probe} probe family`);

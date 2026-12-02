@@ -131,7 +131,16 @@ test('SSO fence: user-guide pages carry no OIDC operator content (D-08)', () => 
    this test must NOT fail — a partial corpus is expected mid-phase. With the
    sentinel present (134-COVERAGE-GATE), every required slug must exist in BOTH
    languages, or the suite hard-fails listing exactly what is missing. */
-const COVERAGE_GATE = path.join(ROOT, '.planning', 'phases', '134-docs-triage-wiki-content-structure', '134-COVERAGE-GATE');
+/* A phase artifact lives under `.planning/phases/` while the milestone is open and
+   moves to `.planning/milestones/<version>-phases/` when it is archived. Resolve
+   either, so this fence survives its own milestone's close. */
+const PHASE_DIR = '134-docs-triage-wiki-content-structure';
+const phaseArtifact = file =>
+  [path.join(ROOT, '.planning', 'phases', PHASE_DIR, file), path.join(ROOT, '.planning', 'milestones', 'v3.17-phases', PHASE_DIR, file)].find(p =>
+    fs.existsSync(p),
+  );
+
+const COVERAGE_GATE = phaseArtifact('134-COVERAGE-GATE');
 
 const REQUIRED_USER_SLUGS = [
   'getting-started',

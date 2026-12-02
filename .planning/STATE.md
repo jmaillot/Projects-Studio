@@ -3,9 +3,9 @@ gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
 status: unknown
-stopped_at: Phase 139 executed and verified
-last_updated: "2026-12-02T16:57:17.000Z"
-state_head: 0f0d3dd4177d676e16f082420749ec6ba5fa5765
+stopped_at: Phase 140 context gathered
+last_updated: "2026-12-02T18:03:29.471Z"
+state_head: 6c5804687bef64325e7d84db82bc5da88675a8f9
 progress:
   total_phases: 4
   completed_phases: 2
@@ -50,8 +50,8 @@ progress:
 
 - D-138-1..6 (recorded in 138-SUMMARY.md): `aud` injected as a builder dep; entra goldens byte-frozen; generic `aud` = discovery `token_endpoint` (seam only)
 - D-139-1..10 (recorded in 139-01-SUMMARY.md): selector semantics (`OIDC_ISSUER_URL` vs `OIDC_TENANT_ID`, ambiguity refuses, neither = SSO off); raw-verbatim issuer validation with the §9-1 rule table; generic cert branch guarded on an undefined `assertionAud`; enum-only `idp=` boot log; no server.js change
-- Phase 140 plan-time design: pure-function extraction shape for the entra canLink/tid policy (signature + test vectors); audit tests asserting the exact `oidc: mode=` log line
-- The atomic unit in Phase 140 is mandatory: override deletion (oidc.js:232/:46, server.js:45) + mock IdP reshape (`authorization_endpoint`, issuer simplification) + 17 env sites across 4 test files + doc-contract flip land together or the suite goes red mid-flight
+- D-140-1..13 (recorded in 140-CONTEXT.md): async `buildAuthUrl` from discovery `authorization_endpoint` (generic completeness only); generic cert `aud` = discovery `token_endpoint`; generic linking = verified email (`canLink=true`, claim-literal); `resolveEmailTrust` pure helper in oidc.js for the Entra tid/canLink/trust policy (unit vectors in `oidc-config.test.mjs`); mock issuer = origin + `authorization_endpoint`; 17 env sites migrate to `OIDC_ISSUER_URL` (e2e suites become generic, Entra policy covered by unit vectors); doc-contract flip removes the override row; one plan / one atomic commit
+- The atomic unit in Phase 140 is mandatory: override deletion (oidc.js:267/:46, server.js:45) + mock IdP reshape (`authorization_endpoint`, issuer origin) + 17 env sites across 4 test files + doc-contract flip land together; never commit a red window
 
 ### Blockers
 
@@ -68,9 +68,9 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-02T16:57:17.000Z
-**Stopped at:** Phase 139 executed and verified
-**Resume file:** .planning/phases/139-dual-selector-config-readconfig/139-01-SUMMARY.md
-- **Last action:** Phase 139 gate closed — full suite 3182/3149/1 accepted red; lint fixes committed at `0f0d3dd4`
+**Last session:** 2026-12-02T18:03:29.440Z
+**Stopped at:** Phase 140 context gathered
+**Resume file:** .planning/phases/140-generic-flow-integration-override-deletion-atomic/140-CONTEXT.md
+- **Last action:** Phase 140 context gathered — 4 areas decided (generic linking, Entra policy extraction, mock reshape, atomic delivery); CONTEXT + DISCUSSION-LOG committed at `6c580468`
 - **Next:** `/gsd-plan-phase 140` (Generic Flow Integration + Override Deletion — atomic)
-- **Recent commits:** `b3a3cad5` → `363a5d51` → `5c70e487` → `a1adfed1` → `a10fe0c4` → `0f0d3dd4`
+- **Recent commits:** `b3a3cad5` → `363a5d51` → `5c70e487` → `a1adfed1` → `a10fe0c4` → `0f0d3dd4` → `6c580468`

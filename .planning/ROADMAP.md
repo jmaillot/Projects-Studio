@@ -8,7 +8,7 @@
 
 ## Phases
 
-- [ ] **Phase 138: Cert-mode `aud` Injection** - Inject `aud` as an explicit dep of `buildClientAssertion`; entra goldens byte-frozen, generic `aud` = discovery `token_endpoint`
+- [x] **Phase 138: Cert-mode `aud` Injection** - Inject `aud` as an explicit dep of `buildClientAssertion`; entra goldens byte-frozen, generic `aud` = discovery `token_endpoint`
 - [ ] **Phase 139: Dual-Selector Config (`readConfig`)** - `OIDC_ISSUER_URL` vs `OIDC_TENANT_ID` selector branch with fail-closed validation, boot log `idp=` suffix, full rule-table test coverage
 - [ ] **Phase 140: Generic Flow Integration + Override Deletion (ATOMIC)** - Discovery-driven generic mode end-to-end, entra-only callback policy, `OIDC_ISSUER_OVERRIDE` deleted atomically with mock migration
 - [ ] **Phase 141: Operator Surface, Recipes & Real-IdP Ship Gate** - Docs/recipes for generic providers + real-IdP live smoke test executed as the ship requirement
@@ -27,7 +27,7 @@
 **Plans:** 1 plan
 
 Plans:
-- [ ] 138-01-PLAN.md — Inject `aud` as builder dep; computed `assertionAud` in readConfig; generic-aud vector; goldens byte-frozen
+- [x] 138-01-PLAN.md — Inject `aud` as builder dep; computed `assertionAud` in readConfig; generic-aud vector; goldens byte-frozen
 
 ### Phase 139: Dual-Selector Config (`readConfig`)
 **Goal**: An operator configures generic-IdP SSO via `OIDC_ISSUER_URL` with fail-closed validation at boot, and every invalid/ambiguous combination refuses with a named reason
@@ -68,7 +68,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 138. Cert-mode `aud` Injection | 0/? | Not started | - |
+| 138. Cert-mode `aud` Injection | 1/1 | Complete ✓ | 2026-12-02 |
 | 139. Dual-Selector Config (`readConfig`) | 0/? | Not started | - |
 | 140. Generic Flow Integration + Override Deletion (ATOMIC) | 0/? | Not started | - |
 | 141. Operator Surface, Recipes & Real-IdP Ship Gate | 0/? | Not started | - |

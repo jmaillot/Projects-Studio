@@ -633,6 +633,114 @@ IdP detail (see the no-UI-disclosure rule).
 `prompt=select_account` is hardcoded in the authorize request for every mode — harmless
 on Google and Authentik, kept to preserve Entra byte-identity.
 
+Each recipe below follows the same six steps. The redirect URI is always the exact
+origin you type plus `/api/auth/oidc/callback`; `http://localhost:<port>` and
+`http://127.0.0.1:<port>` are **different** allowlist strings, and `APP_URL` overrides
+the request host (`appBase`) when set.
+
+##### Google
+
+**Client.** Web application OAuth client — Google Cloud console → APIs & Services →
+Credentials → Create credentials → OAuth client ID → **Web application**.
+
+**Redirect URI.** `https://<host>/api/auth/oidc/callback`; a loopback
+`http://localhost:<port>/api/auth/oidc/callback` is accepted for Web clients.
+
+**Issuer.** `https://accounts.google.com`
+
+**Mode.** `secret` — a Web client's token endpoint advertises
+`client_secret_post`/`client_secret_basic` and no `none`.
+
+**`email_verified`.** Present when the `email` scope is requested. Record its JSON
+**type** in the smoke — Google's sample shows a string, and only the boolean `true`
+links.
+
+**Run it.** Set `OIDC_ISSUER_URL=https://accounts.google.com`, `OIDC_CLIENT_ID` and
+`OIDC_CLIENT_SECRET` in `.env`, `OIDC_ENABLED=true`; restart, then sign in and confirm
+the button opens Google and lands back signed in.
+
+##### Okta
+
+**Client.** `OIDC - Web Application` integration (Applications → Create App Integration).
+
+**Redirect URI.** `https://<host>/api/auth/oidc/callback`.
+
+**Issuer.** `https://<org>.okta.com` for the org authorization server, or
+`https://<org>.okta.com/oauth2/<id>` for a custom authorization server.
+
+**Mode.** `secret`.
+
+**`email_verified`.** On the org authorization server the ID token may omit it — if it
+does, add an `email_verified` ID-token claim on a custom authorization server (absence is
+not a rule).
+
+**Run it.** Set `OIDC_ISSUER_URL` to the issuer you use, plus `OIDC_CLIENT_ID` /
+`OIDC_CLIENT_SECRET`; restart and sign in.
+
+##### Keycloak
+
+**Client.** Clients → Create client; **Client authentication** ON for `secret`/`cert`,
+OFF for `pkce` (public client + PKCE).
+
+**Redirect URI.** `https://<host>/api/auth/oidc/callback`.
+
+**Issuer.** `https://<host>/realms/<realm>` — the published form carries no trailing
+slash.
+
+**Mode.** `secret`, `cert` or `pkce` per the client-authentication toggle.
+
+**`email_verified`.** Mirrors the user's **Email verified** flag — set
+`Users → <user> → Details → Email verified = ON`.
+
+**Run it.** Set `OIDC_ISSUER_URL` to the realm issuer, plus `OIDC_CLIENT_ID` and the
+credential your mode needs; restart and sign in.
+
+##### Authentik
+
+**Client.** Application + OAuth2/OpenID provider. Leave **Issuer mode** on the default
+(per-provider): the "same identifier for all providers" mode publishes `https://<host>/`
+as `iss` while serving discovery under `/application/o/<slug>/…`, so generic mode cannot
+match it. Client type **Confidential** for `secret` (a client secret is generated) or
+**Public** for `pkce`.
+
+**Redirect URI.** `https://<host>/api/auth/oidc/callback`.
+
+**Issuer.** `http://127.0.0.1:<port>/application/o/<slug>/` for a local instance
+(loopback + path is accepted) or `https://<host>/application/o/<slug>/` in production.
+
+**Mode.** `secret` (Confidential) or `pkce` (Public).
+
+**`email_verified`.** Authentik ≥2025.10 defaults `email_verified` to false and generic
+linking requires the literal `true`, so add a mapping before running: Customization →
+Property Mappings → New Property Mapping → Scope Mapping. Name the mapping
+**gr8r email (verified)**, set the scope name to `email`, and use this expression body
+(keys `email` → `request.user.email`, `email_verified` → `True`):
+
+```python
+return {
+    "email": request.user.email,
+    "email_verified": True,
+}
+```
+
+An attribute-driven variant is `request.user.attributes.get("email_verified", False)` if
+you would rather not hard-code it. Then edit the provider's `email` scope mapping,
+remove the default mapping and add **gr8r email (verified)**.
+⚠️ This blanket mapping asserts every address is verified — only use it where that is
+true for the addresses your users sign in with.
+
+**Run it.** Set `OIDC_ISSUER_URL` to the issuer above, plus `OIDC_CLIENT_ID` and the
+credential your mode needs; restart and sign in.
+
+| Provider | Issuer | Client type | Mode | Notes |
+|----------|--------|-------------|------|-------|
+| Auth0 | `https://<tenant>.auth0.com/` | Regular Web Application | `secret` | Full recipe deferred to v3.19 |
+
+Exactly one trailing slash is accepted on any issuer form. The client strips it only
+when building the `/.well-known/openid-configuration` request (RFC 8414 §3.1); the
+configured value, the discovery `issuer` and the id_token `iss` must still match
+byte-for-byte, slash included.
+
 **UI label.** The sign-in button is labelled **Continue with Microsoft** in v3.18 for
 every provider — the label is not yet provider-aware; the flow behind it is generic.
 

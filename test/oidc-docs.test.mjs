@@ -300,3 +300,61 @@ test('DEPLOY.md §5 restructure: OIDC title, Entra subsection, generic subsectio
   /* T-141-02: no sentence may advise trusting the email */
   assert.doesNotMatch(deploy, /trust (the )?email/i, 'no "trust the email" guidance anywhere');
 });
+
+/* =====================================================================
+   Phase 141 (plan 141-01, DOCS-03, COMPAT-04) — four provider recipes
+   with a deterministic six-lead shape, the Authentik claim remedy before
+   its run step, Auth0 as a row, and the trailing-slash note.
+   ===================================================================== */
+
+const recipeOf = heading => {
+  const start = deploy.indexOf(heading);
+  assert.ok(start >= 0, `${heading} exists`);
+  const rest = deploy.slice(start + heading.length);
+  const next = rest.search(/\n#{1,5} /);
+  return rest.slice(0, next < 0 ? undefined : next);
+};
+
+test('DEPLOY.md generic recipes: four providers, in order', () => {
+  const iGoogle = deploy.indexOf('##### Google');
+  const iOkta = deploy.indexOf('##### Okta');
+  const iKeycloak = deploy.indexOf('##### Keycloak');
+  const iAuthentik = deploy.indexOf('##### Authentik');
+  assert.ok(iGoogle > 0, 'Google recipe exists');
+  assert.ok(iOkta > iGoogle, 'Okta follows Google');
+  assert.ok(iKeycloak > iOkta, 'Keycloak follows Okta');
+  assert.ok(iAuthentik > iKeycloak, 'Authentik follows Keycloak');
+});
+
+test('DEPLOY.md generic recipes: six bold leads in every recipe', () => {
+  for (const heading of ['##### Google', '##### Okta', '##### Keycloak', '##### Authentik']) {
+    const body = recipeOf(heading);
+    for (const lead of ['**Client.**', '**Redirect URI.**', '**Issuer.**', '**Mode.**', '**`email_verified`.**', '**Run it.**']) {
+      assert.ok(body.includes(lead), `${heading} must carry the ${lead} lead`);
+    }
+  }
+});
+
+test('DEPLOY.md Authentik recipe: property mapping precedes the run step', () => {
+  const a = deploy.indexOf('##### Authentik');
+  assert.ok(a > 0, 'Authentik recipe exists');
+  const mapping = deploy.indexOf('Property Mappings', a);
+  const run = deploy.indexOf('**Run it.**', a);
+  assert.ok(mapping > a && mapping < run, 'the property mapping must precede **Run it.**');
+});
+
+test('DEPLOY.md Authentik recipe: the exact mapping name is pinned', () => {
+  assert.ok(recipeOf('##### Authentik').includes('gr8r email (verified)'), 'the mapping name is gr8r email (verified)');
+});
+
+test('DEPLOY.md Auth0 row: trailing-slash issuer', () => {
+  assert.match(deploy, /\| Auth0 \| `https:\/\/<tenant>\.auth0\.com\/` \|/, 'the Auth0 row carries the trailing-slash issuer');
+});
+
+test('DEPLOY.md trailing-slash note: strip for discovery only, exact compares untouched', () => {
+  assert.match(
+    deploy,
+    /Exactly one trailing slash is accepted on any issuer form\. The client strips it only\s*\nwhen building the `\/\.well-known\/openid-configuration` request \(RFC 8414 §3\.1\); the\s*\nconfigured value, the discovery `issuer` and the id_token `iss` must still match\s*\nbyte-for-byte, slash included\./,
+    'the trailing-slash note is pinned',
+  );
+});

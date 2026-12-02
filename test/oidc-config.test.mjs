@@ -498,7 +498,7 @@ test('docs-style pin: EVERY issuer refusal message carries the fixed `oidc: issu
       validateIssuerUrl(issuer);
       assert.fail(`expected refusal for ${issuer}`);
     } catch (err) {
-      assert.match(err.message, /^oidc: issuer config — /, `prefix missing for: ${err.message}`);
+      assert.ok(err.message.startsWith(ISSUER_PREFIX), `prefix missing for: ${err.message}`);
     }
   }
 });

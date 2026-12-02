@@ -302,7 +302,6 @@ function readConfig(env) {
     ? validateCertPair(clientCert, clientKey, { keyFilePath: keySrc.filePath || null })
     : null;
   return {
-    tenantId,
     clientId,
     clientSecret: mode === 'secret' ? clientSecret : null,
     clientCert,                                            // D-131-19: cert material on config

@@ -528,6 +528,91 @@ test('FENCE: README.md links the wiki from its Documentation section', () => {
   assert.ok(slice.includes('](docs/wiki/)'), 'the link target is the repo directory, not a dead /wiki/ URL on GitHub');
 });
 
+/* =====================================================================
+   WIKI-15 (137-03): the SSO mode disclosure stays in the boot log and the
+   documentation. Two fences: the SSO pages must STATE the rule, and no page
+   may advertise the mode in the UI. The second one carries a negative
+   control, because a typo'd regex would otherwise pass forever.
+   ===================================================================== */
+
+const SSO_PAGE = { en: 'deploy-sso-oidc.md', fr: 'deploy-sso-oidc.md' };
+
+/* The corpus is hard-wrapped, so containment is asserted on whitespace-
+   normalised text: a re-wrap must not break the fence, a deletion must. */
+const flat = s => s.replace(/\s+/g, ' ');
+
+test('FENCE: the SSO pages state the disclosure rule (EN + FR)', () => {
+  const en = flat(fs.readFileSync(path.join(WIKI, 'en', SSO_PAGE.en), 'utf8'));
+  assert.ok(
+    en.includes('mode disclosure lives in the documentation and the boot log only'),
+    'EN states that the mode disclosure lives in the documentation and the boot log only',
+  );
+  assert.ok(en.includes('never in the UI'), 'EN states it is never in the UI');
+
+  const fr = flat(fs.readFileSync(path.join(WIKI, 'fr', SSO_PAGE.fr), 'utf8'));
+  assert.ok(fr.includes('divulgation de mode vit dans la documentation et le log de boot'), 'FR states the disclosure rule');
+  assert.ok(/jamais dans l[’']interface/.test(fr), 'FR states it is never in the interface');
+});
+
+/* The three probe families of 137-SSO-AUDIT.md. Each matches the shape of a
+   claim that the UI names the mode; none matches the legitimate disclosure. */
+const SSO_UI_PROBES = [
+  {
+    name: 'ui-display-mode',
+    re: /\b(?:ui|interface|screen|sign-in page|login page|page de connexion|écran)\b[^.!?]{0,90}\b(?:shows?|displays?|indicates?|renders?|exposes?|affiche|indique|montre|rend|expose)\b[^.!?]{0,50}\bmode\b/i,
+  },
+  {
+    name: 'mode-badge',
+    re: /\bmode\s+(?:badge|chip|pill|indicator)\b|\bbadge\s+(?:de\s+)?mode\b/i,
+  },
+  {
+    name: 'mode-visible-in-ui',
+    re: /\bmode\b[^.!?]{0,60}\b(?:visible|shown|displayed|affiché)\b[^.!?]{0,60}\b(?:ui|interface)\b/i,
+  },
+];
+
+test('FENCE: no wiki page advertises the SSO mode in the UI', () => {
+  /* Negative control first: prove the probes are alive before trusting a
+     zero-hit scan over the corpus. */
+  const violations = [
+    'The sign-in page shows the OIDC mode.',
+    'The UI displays the mode.',
+    'A mode badge in the header names it.',
+    'L’interface affiche le mode.',
+    'Un badge de mode apparaît.',
+    'The SSO mode is visible in the UI.',
+  ];
+  for (const sentence of violations) {
+    assert.ok(
+      SSO_UI_PROBES.some(p => p.re.test(sentence)),
+      `the probe list still catches a mode-in-the-UI claim: ${JSON.stringify(sentence)}`,
+    );
+  }
+  const legitimate = [
+    'This mode disclosure lives in the documentation and the boot log only — never in the UI.',
+    'l’interface ne montre que « Sign-in with Microsoft failed ».',
+  ];
+  for (const sentence of legitimate) {
+    const hit = SSO_UI_PROBES.find(p => p.re.test(sentence));
+    assert.equal(hit, undefined, `the probe list must not flag a legitimate disclosure (${hit?.name}): ${JSON.stringify(sentence)}`);
+  }
+
+  for (const lang of LANGS) {
+    const dir = path.join(WIKI, lang);
+    for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.md'))) {
+      const text = flat(fs.readFileSync(path.join(dir, file), 'utf8'));
+      for (const probe of SSO_UI_PROBES) {
+        const match = probe.re.exec(text);
+        assert.equal(
+          match,
+          null,
+          `${lang}/${file}: the wiki must not advertise the SSO mode in the UI (probe ${probe.name} matched ${JSON.stringify(match?.[0])}) — see 137-SSO-AUDIT.md`,
+        );
+      }
+    }
+  }
+});
+
 test('FENCE: zero new runtime npm dependencies — package.json dependencies unchanged vs HEAD', () => {
   const head = JSON.parse(execFileSync('git', ['show', 'HEAD:package.json'], { cwd: ROOT, encoding: 'utf8' }));
   const now = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));

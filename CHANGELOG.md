@@ -7,6 +7,50 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.17.0] — 2026-12-02 — Documentation Wiki
+
+4 phases (134–137), 24 plans, 128 commits (`d52342cf..HEAD`), 252 files +27595/−293. Zero new
+npm dependencies, zero DDL, zero pin moves. The product now documents itself: a bilingual
+(EN/FR) wiki at `/wiki/*`, written from the running app, served by the app's own server,
+illustrated with screenshots annotated from DOM geometry, and reachable from the sidebar and
+the README.
+
+- **Docs refresh and wiki content (Phase 134)**: all of `docs/` + `README.md` reviewed against
+  the current app (v3.15 MCP v2 surface, v3.16 three-mode OIDC operator surface) with a
+  recorded disposition per file; README fully rewritten; 31 pages per language under
+  `docs/wiki/{en,fr}` with front-matter, EN/FR paired 1:1 and owner-editable without a code
+  change.
+- **The wiki site (Phase 135)**: a zero-dependency markdown renderer (`src/core/wiki-md.js`)
+  and site logic (`src/core/wiki-site.js`) served from `server.js` at `/wiki/*` — design-token
+  styling with dark mode, sidebar + breadcrumbs + prev/next, client-side ranked search per
+  language, EN/FR switcher following the FR glossary, styled not-found page, auth gate and
+  ETag revalidation. CSP `script-src 'self'`: no inline script anywhere.
+- **Screenshots (Phase 136)**: `npm run wiki:screenshots` boots a throwaway seeded instance,
+  captures 12 UI-bearing screens at 1440×900 @2x, and bakes red boxes plus numbered badges
+  derived from `locator.boundingBox()` — never eyeballed coordinates. The numbered legend
+  stays in the markdown caption, so it is translated, searchable and screen-reader
+  accessible. Each capture was vision-verified against its legend, with the expected-vs-observed
+  record committed.
+- **Integration and quality (Phase 137)**: the Help & Resources popover links `/wiki/` (a real
+  anchor, so middle-click works) and the README links the corpus; a new route suite boots a
+  real server and pins the HTTP contract the renderer suites could not reach; the SSO
+  disclosure ruling is now a fence — no page may advertise the OIDC mode in the UI — with a
+  negative control proving the probes are alive.
+
+**Fixed at milestone close:** unknown wiki slugs answered **HTTP 200** with a "Page not found"
+body — `sendWikiHtml()` hardcoded `writeHead(200)`, so `curl -f` could not detect the miss and
+a shared cache could keep serving it. The not-found page now answers a real 404 while every
+other composed page keeps the 200 default.
+
+**Owner rulings respected (WIKI-15):** the OIDC mode disclosure stays in the boot log and the
+documentation. The wiki states the rule and never advertises the mode in the UI; a fence with a
+negative control enforces it, and the audit records the per-page verdict
+([`137-SSO-AUDIT.md`](.planning/phases/137-integration-quality/137-SSO-AUDIT.md)).
+
+Requirements: WIKI-01..16, all discharged. **Full detail:**
+[`.planning/ROADMAP.md`](.planning/ROADMAP.md) (milestone v3.17) ·
+[`.planning/REQUIREMENTS.md`](.planning/REQUIREMENTS.md).
+
 ### Fixed
 
 - **Wiki mobile layout was unusable** — the `@media (max-width: 900px)` block in `src/wiki/wiki.css` sat _before_ the `.wiki-sidebar` / `.wiki-main` base rules. Same specificity (0,1,0), so source order let the base rules win: on every phone the sidebar stayed `position: sticky`, `max-height: 100vh`, `overflow-y: auto` with a desktop divider, turning the nav into a viewport-tall scroll trap that painted over the article (text on text). The block now lives at the end of the file with `overflow-y: visible` and `border-right: none` reset explicitly; a regression test pins the order contract.

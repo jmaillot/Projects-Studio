@@ -53,6 +53,28 @@ npx playwright install chromium   # add --with-deps on a fresh Linux host
 npm run e2e
 ```
 
+## Documentation wiki
+
+The app serves its own documentation at `/wiki/` — bilingual (EN + FR), styled with the app's
+design tokens, with a sidebar, breadcrumbs, prev/next, client-side search and a language
+switcher. Pages are Markdown files read from disk on each request: no build step, no `dist/`
+dependency, so you can edit a page and reload.
+
+- **Pages:** `docs/wiki/en/*.md` and `docs/wiki/fr/*.md`, paired 1:1.
+- **Front-matter:** `title`, `slug`, `order`, `section` (`user-guide` | `developer-guide`).
+  `slug` must equal the filename stem; `order` sorts within the section.
+- **Adding a page:** create the EN file and its FR twin with the same slug. The sidebar,
+  prev/next and the language switcher pick it up with no code change;
+  `test/wiki-structure.test.mjs` enforces the pair and the front-matter.
+- **Screenshots:** `npm run wiki:screenshots` re-shoots the annotated captures listed in
+  `scripts/wiki-screenshots.manifest.mjs` (needs Playwright + Chromium; never runs inside
+  `npm test`).
+- **Code:** renderer `src/core/wiki-md.js`, chrome/nav/search-index `src/core/wiki-site.js`,
+  stylesheet `src/wiki/wiki.css`, route `handleWiki` in `server.js`.
+- **Tests:** `node --test test/wiki-*.test.mjs` for the wiki family — `test/wiki-phase-gate.test.mjs`
+  is the content/rendering gate, `test/wiki-route.test.mjs` pins the HTTP contract — and
+  `npm test` for everything.
+
 ## Continuous integration
 
 CI runs lint, format check and `npm test` in the build job, and `npm run e2e` in a separate job that uploads Playwright

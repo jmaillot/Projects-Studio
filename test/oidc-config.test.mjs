@@ -303,14 +303,14 @@ test('SECRET is NEVER un-escaped: an escaped SECRET stays byte-identical (D-131-
 
 /* ---- Mode log line (D-130-9, OIDC-07) ---- */
 
-test('an enabled config emits exactly one `oidc: mode=<derived>` line through the injected sink', () => {
+test('an enabled config emits exactly one `oidc: mode=<derived> idp=<selector>` line through the injected sink (T13, CONFIG-04)', () => {
   const { lines } = sinkLines({ OIDC_CLIENT_SECRET: 'sec' });
-  assert.deepEqual(lines, ['oidc: mode=secret']);
+  assert.deepEqual(lines, ['oidc: mode=secret idp=entra']);
 });
 
-test('the pkce config emits exactly `oidc: mode=pkce`', () => {
+test('the pkce config emits exactly `oidc: mode=pkce idp=entra` (T13 — BASE has OIDC_TENANT_ID, Pitfall 2)', () => {
   const { lines } = sinkLines({});
-  assert.deepEqual(lines, ['oidc: mode=pkce']);
+  assert.deepEqual(lines, ['oidc: mode=pkce idp=entra']);
 });
 
 test('a disabled config emits nothing (null path, D-130-2/D-130-9)', () => {
@@ -335,7 +335,7 @@ test('no createOidc log sink → emission is skipped, no crash', () => {
 test('the mode line never contains credential content (Pitfall 5)', () => {
   const { lines } = sinkLines({ OIDC_CLIENT_SECRET: 's3cr3t-CREDENTIAL-value' });
   for (const line of lines) {
-    assert.match(line, /^oidc: mode=(pkce|secret|cert)$/, `fixed-format line only, got: ${line}`);
+    assert.match(line, /^oidc: mode=(pkce|secret|cert) idp=(entra|generic)$/, `fixed-format line only, got: ${line}`);
     assert.ok(!line.includes('s3cr3t-CREDENTIAL-value'), 'no credential value substring in the mode line');
   }
 });
@@ -511,6 +511,77 @@ test('value-free: no issuer refusal message quotes the offending value (D-139-10
     } catch (err) {
       assert.ok(!err.message.includes(issuer), `value leaked in refusal: ${err.message}`);
     }
+  }
+});
+
+/* ---- Dual IdP selector (Phase 139, CONFIG-01/03/04, D-139-1/3/4/5/7/8) ---- */
+
+const GENERIC = { OIDC_TENANT_ID: undefined, OIDC_ISSUER_URL: 'https://keycloak.example.com/realms/gr8r' };
+
+test('T1: both selectors set → boot throw naming both vars, exactly one IdP selector allowed (D-139-5)', () => {
+  assert.throws(
+    () => createOidc({ ...BASE, OIDC_ISSUER_URL: 'https://keycloak.example.com/realms/gr8r' }),
+    err => err instanceof Error && /OIDC_ISSUER_URL and OIDC_TENANT_ID both set; exactly one IdP selector allowed/.test(err.message),
+  );
+});
+
+test('T10: neither selector → SSO off, enabled:false, zero log lines (no-oracle, D-139-5)', () => {
+  const lines = [];
+  const oidc = createOidc({ OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid' }, { log: msg => lines.push(msg) });
+  assert.equal(oidc.enabled, false);
+  assert.equal(oidc.config, null);
+  assert.deepEqual(lines, [], 'SSO off emits nothing (D-139-3)');
+});
+
+test('T11: generic boot echo — idp=generic, issuer verbatim, assertionAud undefined, trustTenantEmail forced false, tenantId null (D-139-4/6, Pitfalls 6/8)', () => {
+  const cfg = configOf({ ...GENERIC, OIDC_TRUST_TENANT_EMAIL: 'true' });
+  assert.equal(cfg.idp, 'generic');
+  assert.equal(cfg.issuer, 'https://keycloak.example.com/realms/gr8r', 'stored issuer = raw input VERBATIM (never u.href)');
+  assert.equal(cfg.assertionAud, undefined, 'generic assertionAud stays undefined in 139 (D-139-4)');
+  assert.equal(cfg.trustTenantEmail, false, 'force-false even with OIDC_TRUST_TENANT_EMAIL truthy (Pitfall 6)');
+  assert.equal(cfg.tenantId, null, 'explicit null echo, not text()\'s "" (Pitfall 8)');
+  assert.equal(cfg.mode, 'pkce', 'credential enum untouched');
+  assert.equal(cfg.clientId, 'cid');
+});
+
+test('T12: generic log lines are exactly `oidc: mode=<mode> idp=generic` for secret and pkce (CONFIG-04, D-139-3)', () => {
+  const { lines: secretLines } = sinkLines({ ...GENERIC, OIDC_CLIENT_SECRET: 'sec' });
+  assert.deepEqual(secretLines, ['oidc: mode=secret idp=generic']);
+  const { lines: pkceLines } = sinkLines(GENERIC);
+  assert.deepEqual(pkceLines, ['oidc: mode=pkce idp=generic']);
+});
+
+test('T12: generic cert boot emits `oidc: mode=cert idp=generic` (log is enum-only even for the future-refused combo)', () => {
+  const { lines } = sinkLines({ ...GENERIC, OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: TEST_KEY });
+  assert.deepEqual(lines, ['oidc: mode=cert idp=generic']);
+});
+
+test('T14: generic + cert credentials boots, then exchangeCode throws the named generic guard BEFORE buildClientAssertion (D-139-4)', async () => {
+  const oidc = createOidc({
+    ...BASE,
+    ...GENERIC,
+    OIDC_CLIENT_CERT: TEST_CERT,
+    OIDC_CLIENT_KEY: TEST_KEY,
+  });
+  assert.equal(oidc.config.mode, 'cert');
+  assert.equal(oidc.config.idp, 'generic');
+  /* Stub transport so ensureDisco succeeds — the guard must be reached and
+     fire BEFORE buildClientAssertion (a garbage `aud: undefined` JWT must
+     never be signed). Guard condition pins on config.idp, not assertionAud. */
+  const cfg = oidc.config;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ issuer: cfg.issuer, jwks_uri: `${cfg.issuer}/jwks`, token_endpoint: `${cfg.issuer}/token` }),
+  });
+  try {
+    await assert.rejects(
+      () => oidc.exchangeCode('code', 'verifier', 'https://app/cb'),
+      err => err instanceof Error && /cert exchange unavailable in generic idp mode/.test(err.message),
+    );
+  } finally {
+    globalThis.fetch = realFetch;
   }
 });
 

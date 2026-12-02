@@ -248,7 +248,23 @@ function readConfig(env) {
   if (!flag(env.OIDC_ENABLED)) return null;
   const tenantId = text(env.OIDC_TENANT_ID);
   const clientId = text(env.OIDC_CLIENT_ID);
-  if (!tenantId || !clientId) return null;                               // D-130-2: null before any credential check
+  /* Dual IdP selector (Phase 139, D-139-1/5; draft §3 order is load-bearing,
+     Pitfall 7): OIDC_ENABLED gate → clientId → selector ambiguity → issuer
+     shape. Generic mode has no tenantId, so the null gate widens to "no
+     selector at all". */
+  const issuerRaw = text(env.OIDC_ISSUER_URL);
+  if (!clientId || (!tenantId && !issuerRaw)) return null;               // D-130-2: null before any credential check
+  if (issuerRaw && tenantId) {
+    throw new Error('oidc: ambiguous config — OIDC_ISSUER_URL and OIDC_TENANT_ID both set; exactly one IdP selector allowed');
+  }
+  const idp = issuerRaw ? 'generic' : 'entra';
+  /* In generic mode OIDC_ISSUER_OVERRIDE is IGNORED, not deleted (plan-time
+     pick #5; deletion is Phase 140, D-139-8). Entra derivation stays
+     BYTE-IDENTICAL (D-139-7). Generic issuer = validateIssuerUrl's trimmed
+     raw verbatim — never a URL serialization (research Pattern 1). */
+  const issuer = idp === 'generic'
+    ? validateIssuerUrl(issuerRaw)
+    : text(env.OIDC_ISSUER_OVERRIDE) || `https://login.microsoftonline.com/${tenantId}/v2.0`;
   /* WR-01 fix (130 review): mode selection judges PRESENCE (trimmed
      non-empty inline or _FILE var), never file content — a stale or
      unreadable CERT/KEY var stays invisible (D-130-5) in modes that do
@@ -285,7 +301,6 @@ function readConfig(env) {
   const x5tS256 = mode === 'cert'
     ? validateCertPair(clientCert, clientKey, { keyFilePath: keySrc.filePath || null })
     : null;
-  const issuer = text(env.OIDC_ISSUER_OVERRIDE) || `https://login.microsoftonline.com/${tenantId}/v2.0`;
   return {
     tenantId,
     clientId,
@@ -294,16 +309,27 @@ function readConfig(env) {
     clientKey,                                             // D-131-19
     x5tS256,                                               // D-131-5/19
     issuer,
+    /* Phase 139 (D-139-1): the IdP selector enum — 'entra' | 'generic'.
+       NEVER named `mode`: that key is the credential enum below (Pitfall 3). */
+    idp,
     /* Phase 138 (D-138-1): the entra token endpoint as the assertion aud —
-       computed from tenantId like the issuer above. The generic-mode source
-       (cached discovery token_endpoint) wires in Phase 140. */
-    assertionAud: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
+       computed from tenantId like the issuer above. Generic stays UNDEFINED
+       in 139 (D-139-4): the discovery aud wiring lands in Phase 140, and a
+       cert exchange in generic mode is refused by the exchange-time guard. */
+    assertionAud: idp === 'entra'
+      ? `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`
+      : undefined,
     scopes: text(env.OIDC_SCOPES) || 'openid profile email',
     ssoOnly: flag(env.OIDC_SSO_ONLY),
     /* WR-02 fix (130 review): boot-frozen here once — the callback must
        never read process.env per request (server.js boot-frozen env
-       invariant) nor re-implement flag()'s truthy list. */
-    trustTenantEmail: flag(env.OIDC_TRUST_TENANT_EMAIL),
+       invariant) nor re-implement flag()'s truthy list. Phase 139
+       (Pitfall 6, T-139-03): force-FALSE in generic mode — the entra
+       tid-linking policy must not fire against foreign-IdP tokens. */
+    trustTenantEmail: idp === 'entra' ? flag(env.OIDC_TRUST_TENANT_EMAIL) : false,
+    /* Plan-time pick #2 (Pitfall 8): explicit null echo in generic mode —
+       text() yields '' never null, and explicit absence beats empty string. */
+    tenantId: idp === 'entra' ? tenantId : null,
     mode,
   };
 }
@@ -462,10 +488,13 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
     };
   }
 
-  /* D-130-9: exactly one fixed-format line at resolver completion, only
-     for an enabled (non-null) config. Template over the mode enum ONLY —
-     never credential content. Sink absent → emission is skipped. */
-  if (typeof log === 'function') log(`oidc: mode=${config.mode}`);
+  /* D-130-9 + Phase 139 (CONFIG-04, D-139-3): exactly one fixed-format line
+     at resolver completion, only for an enabled (non-null) config. Template
+     over enums ONLY — `mode=` keeps its credential meaning (pkce|secret|cert),
+     `idp=` is the new selector enum (entra|generic). Never credential or URL
+     content; failure paths throw before reaching this emit; null-config (SSO
+     off) paths return above and emit nothing. Sink absent → skipped. */
+  if (typeof log === 'function') log(`oidc: mode=${config.mode} idp=${config.idp}`);
 
   /* Phase 131 determinism seam (planner decision on research OQ-A2):
      injectable clock + jti sources consumed ONLY by the cert branch of
@@ -504,7 +533,11 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
   return {
     enabled: true,
     ssoOnly: config.ssoOnly,
-    config: { tenantId: config.tenantId, clientId: config.clientId, issuer: config.issuer, mode: config.mode, clientSecret: config.clientSecret, clientCert: config.clientCert, clientKey: config.clientKey, x5tS256: config.x5tS256, trustTenantEmail: config.trustTenantEmail },
+    /* Phase 139 (D-139-1/4): the public echo carries the selector enum and
+       the assertion aud. Generic-mode assertionAud stays undefined (D-139-4)
+       and idp === 'generic' — the cert-branch guard reads the INTERNAL
+       config, but the echo must expose both for the no-oracle contract. */
+    config: { tenantId: config.tenantId, clientId: config.clientId, issuer: config.issuer, idp: config.idp, assertionAud: config.assertionAud, mode: config.mode, clientSecret: config.clientSecret, clientCert: config.clientCert, clientKey: config.clientKey, x5tS256: config.x5tS256, trustTenantEmail: config.trustTenantEmail },
 
     /* The authorize URL carries the full D-01 shape: confidential-client id,
        PKCE S256, state, nonce. The redirect_uri is fixed server-side; the
@@ -556,6 +589,15 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
          (D-131-12/17). Transport unchanged below (form-urlencoded,
          AbortSignal timeout). */
       if (config.mode === 'cert') {
+        /* D-139-4 (T-139-04): fail-closed exchange-time guard — generic idp
+           has NO assertionAud in Phase 139, so signing here would produce a
+           garbage `aud: undefined` client assertion. Guard pins on the
+           `idp` enum, never on `assertionAud === undefined` (PATTERNS.md).
+           Exchange-time refusal per the locked wording — not a boot throw.
+           Discovery aud wiring lands in Phase 140. */
+        if (config.idp === 'generic') {
+          throw new Error('oidc: cert exchange unavailable in generic idp mode — discovery aud wiring lands in Phase 140 (D-139-4)');
+        }
         params.set('client_assertion_type', 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer');
         params.set(
           'client_assertion',

@@ -102,8 +102,6 @@ docker compose exec projects node -e \
   capped by `MAX_UPLOAD_MB`; deleting a file record removes the binary in the same
   mutation. They are regular files on disk, not rows in the workspace document — include
   `DATA_DIR/files/` in your backup strategy alongside the SQLite database.
-- **Plans are display-only.** `Free`/`Team`/`Business` are labels; nothing is billed, limited
-  or enforced.
 - **Email is optional.** Without `SMTP_HOST` the server still creates invite links for you to
   copy; there is no self-service password reset or email verification either way.
 - **No self-service account recovery.** Admins reset passwords with the CLI.

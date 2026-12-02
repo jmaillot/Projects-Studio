@@ -112,8 +112,6 @@ docker compose exec projects node -e \
   fiche de fichier retire le binaire dans la même mutation. Ce sont des fichiers
   ordinaires sur le disque, pas des lignes du document d’espace de travail — incluez
   `DATA_DIR/files/` dans votre stratégie de sauvegarde à côté de la base SQLite.
-- **Les offres ne sont qu’affichées.** `Free`/`Team`/`Business` sont des étiquettes ;
-  rien n’est facturé, limité ou appliqué.
 - **L’e-mail est optionnel.** Sans `SMTP_HOST`, le serveur crée quand même des liens
   d’invitation à copier ; il n’y a ni réinitialisation de mot de passe en
   libre-service ni vérification d’e-mail dans tous les cas.

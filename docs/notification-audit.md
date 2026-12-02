@@ -1,136 +1,136 @@
-# Audit des notifications — v2 (Phase 61)
+# Notification audit — v2 (Phase 61)
 
-> Reconstruit à partir du code réel post-Phase-60 (server.js + src/ + mailer.js, 2026-11-13).
-> Remplace le doc Phase 39 (supprimé par `b16010f`, récupérable à `85785a2`) — **input, not gospel** :
-> chaque ligne est re-dérivée et chaque citation re-vérifiée contre le code d'aujourd'hui. Une citation
-> qui ne correspond plus signale une dérive du code, pas du document.
+> Rebuilt from the real post-Phase-60 code (server.js + src/ + mailer.js, 2026-11-13).
+> Replaces the Phase 39 doc (removed by `b16010f`, retrievable at `85785a2`) — **input, not gospel**:
+> every line is re-derived and every quote re-verified against today's code. A quote
+> that no longer matches signals code drift, not document drift.
 
-## Changements majeurs depuis l'audit Phase 39
+## Major changes since the Phase 39 audit
 
-1. **Push est vivant** (Phase 59) : `sendPushFor` (server.js:1798) + `PUSH_NOTIF_KIND`
-   (server.js:1780-1785) consomment `push_mention` / `push_assign` / `push_comment` / `push_due`.   Les lignes push ne sont plus inertes — les recommandations de trim Phase 39 « trim push » sont
-   **obsolètes** : ces clés ont maintenant un lecteur et un défaut `true` délibéré.
-2. **`push_due` est restauré et vivant** (Phase 59 D-09) : les notifs `due_reminder`/`past_due`
-   pushent désormais (server.js:1784-1785), toggle présent dans Settings › Push (settings.js:610).
-   Le précédent de retrait Phase 37 est inversé.
-3. **Les toggles morts ne rendent plus** (cleanup propriétaire `projectsstudio#18`) :
-   `mention_ws`, `assign_status`, `assign_over` ont disparu de l'UI settings ;
-   `assign_self` n'a plus de toggle non plus. **D-04 appliqué (Phase 61, 2026-11-13)** :
-   les 4 clés sont **retirées des deux whitelist** (server.js:1585-1599 ;
-   src/core/notifPrefs.js:41-45) et `assign_self` ne porte plus de défaut — un PUT
-   portant une clé retirée reçoit `400 unknownPrefKey`, les rows legacy sont absorbées
-   au point de lecture (filtre whitelist `getStoredNotifPrefs` / `sanitize`), sans migration.
-4. **RFC 8058 implémenté** : `List-Unsubscribe` + `List-Unsubscribe-Post: One-Click` sur les
-   digests (mailer.js:754), tokens signés + endpoint de désabonnement qui re-merge
-   `email_digest=false` (server.js:7421-7468). Les deux rows Phase 39 sont **résolues** — sorties
-   du périmètre de ruling.
-5. **Fan-out push miroir de l'email** (Phase 59 D-11) : self-skip → pref → `memberCanReadProject`
-   au send ; jamais de suppression digest côté push (D-10).
+1. **Push is alive** (Phase 59): `sendPushFor` (server.js:1798) + `PUSH_NOTIF_KIND`
+   (server.js:1780-1785) consume `push_mention` / `push_assign` / `push_comment` / `push_due`.   The push rows are no longer inert — the Phase 39 "trim push" recommendations are
+   **obsolete**: these keys now have a reader and a deliberate `true` default.
+2. **`push_due` is restored and alive** (Phase 59 D-09): `due_reminder`/`past_due` notifs
+   now push (server.js:1784-1785), toggle present in Settings › Push (settings.js:610).
+   The Phase 37 removal precedent is reversed.
+3. **Dead toggles no longer render** (owner cleanup `projectsstudio#18`):
+   `mention_ws`, `assign_status`, `assign_over` have disappeared from the settings UI;
+   `assign_self` no longer has a toggle either. **D-04 applied (Phase 61, 2026-11-13)**:
+   the 4 keys are **removed from both whitelists** (server.js:1585-1599 ;
+   src/core/notifPrefs.js:41-45) and `assign_self` no longer carries a default — a PUT
+   carrying a removed key receives `400 unknownPrefKey`; legacy rows are absorbed
+   at read time (whitelist filter `getStoredNotifPrefs` / `sanitize`), without migration.
+4. **RFC 8058 implemented**: `List-Unsubscribe` + `List-Unsubscribe-Post: One-Click` on
+   digests (mailer.js:754), signed tokens + an unsubscribe endpoint that re-merges
+   `email_digest=false` (server.js:7421-7468). Both Phase 39 rows are **resolved** — out
+   of ruling scope.
+5. **Push fan-out mirrors email** (Phase 59 D-11): self-skip → pref → `memberCanReadProject`
+   at send time; never any digest suppression on the push side (D-10).
 
-## Convention de validation (porte propriétaire — D-05)
+## Validation convention (owner gate — D-05)
 
-Chaque ligne de recommandation porte une cellule **Status** :
+Each recommendation row carries a **Status** cell:
 
-- **`proposed`** — recommandation émise, aucune décision prise. **Rien n'est codeable dans cet état.**
-- **`validated`** — le propriétaire a tranché pour ; une ligne `validated-by: <owner>, <date>` est
-  ajoutée, et la décision est recopiée dans `.planning/STATE.md` → Recent Decisions.
-- **`rejected`** — le propriétaire refuse ; la recommandation ne doit jamais être codée.
+- **`proposed`** — recommendation issued, no decision made. **Nothing is codeable in this state.**
+- **`validated`** — the owner ruled in favor; a `validated-by: <owner>, <date>` line is
+  added, and the decision is copied into `.planning/STATE.md` → Recent Decisions.
+- **`rejected`** — the owner refuses; the recommendation must never be coded.
 
-À la livraison de ce doc (Phase 61, avant plan-phase), **toutes les lignes sont `proposed`** —
-les rulings sont collectés en session (D-02) et les cellules mises à jour avant `/gsd-plan-phase 61`.
+At the delivery of this doc (Phase 61, before plan-phase), **all rows are `proposed`** —
+rulings are collected in session (D-02) and cells updated before `/gsd-plan-phase 61`.
 
 ---
 
 ## Mentions
 
-Les mentions @membre et @équipe sont émises côté client par `emitMentions`
-(src/actions/actions.js:155-186) : `mention_all` gate le fan-out membres (actions.js:159),
-`mention_team` gate le fan-out équipes (actions.js:160). Les emails passent par `NOTIF_EMAIL_KIND`
-→ `email_mention` (server.js:1870-1876, gate :1919-1921), les pushs par `PUSH_NOTIF_KIND` →
+@member and @team mentions are emitted client-side by `emitMentions`
+(src/actions/actions.js:155-186): `mention_all` gates the member fan-out (actions.js:159),
+`mention_team` gates the team fan-out (actions.js:160). Emails go through `NOTIF_EMAIL_KIND`
+→ `email_mention` (server.js:1870-1876, gate :1919-1921), pushes through `PUSH_NOTIF_KIND` →
 `push_mention` (server.js:1780-1785).
 
 | Channel | Pref key | Current default | Live ? (consumed by) | Trim recommendation | Status | Source |
 |---------|----------|-----------------|----------------------|---------------------|--------|--------|
-| Email | `email_mention` | `true` (server.js:1625) | oui — emails de mention | **keep** (canal principal) | proposed | server.js:1870-1876, :1917 |
-| Push | `push_mention` | `true` (server.js:1631) | **oui depuis Phase 59** — push de mention | **keep** (défaut true délibéré, Phase 59) | proposed | server.js:1780-1785 ; src/core/push.js:29 |
-| Inbox | `mention_all` | `true` (server.js:1635) | oui — gate fan-out membres | **keep** | proposed | src/actions/actions.js:159 |
-| Inbox | `mention_team` | undefined-falsy = ON (server.js:1572-1584) | oui — gate fan-out @équipe | **keep** (gate lit `!== false`) | proposed | src/actions/actions.js:160 |
-| Inbox | `mention_ws` | ~~undefined-falsy~~ — **retirée 2026-11-13** | ~~non~~ — clé supprimée (D-04 appliqué ; PUT → 400 unknownPrefKey) | **ruling D-04** : suppression complète — **appliquée** · validated-by: owner, 2026-11-13 | **validated** — full removal (option A) · validated-by: owner, 2026-11-13 | ex server.js:1594 / notifPrefs.js:45 (retirées) ; grep 2026-11-13 |
+| Email | `email_mention` | `true` (server.js:1625) | yes — mention emails | **keep** (primary channel) | proposed | server.js:1870-1876, :1917 |
+| Push | `push_mention` | `true` (server.js:1631) | **yes since Phase 59** — mention push | **keep** (deliberate true default, Phase 59) | proposed | server.js:1780-1785 ; src/core/push.js:29 |
+| Inbox | `mention_all` | `true` (server.js:1635) | yes — gates member fan-out | **keep** | proposed | src/actions/actions.js:159 |
+| Inbox | `mention_team` | undefined-falsy = ON (server.js:1572-1584) | yes — gates @team fan-out | **keep** (gate reads `!== false`) | proposed | src/actions/actions.js:160 |
+| Inbox | `mention_ws` | ~~undefined-falsy~~ — **removed 2026-11-13** | ~~no~~ — key deleted (D-04 applied ; PUT → 400 unknownPrefKey) | **ruling D-04**: full removal — **applied** · validated-by: owner, 2026-11-13 | **validated** — full removal (option A) · validated-by: owner, 2026-11-13 | ex server.js:1594 / notifPrefs.js:45 (removed) ; grep 2026-11-13 |
 
 ## Assignments
 
-Les notifs d'assignation partent à la création d'une tâche déjà assignée (actions.js:114) et au
-changement d'assignée (actions.js:249). Emails via `email_assign`, pushs via `push_assign`.
+Assignment notifs are sent at creation of an already-assigned task (actions.js:114) and on
+assignee change (actions.js:249). Emails via `email_assign`, pushes via `push_assign`.
 
 | Channel | Pref key | Current default | Live ? | Trim recommendation | Status | Source |
 |---------|----------|-----------------|--------|---------------------|--------|--------|
-| Email | `email_assign` | `true` (server.js:1626) | oui | **keep** | proposed | server.js:1870-1876, :1917 |
-| Push | `push_assign` | `true` (server.js:1632) | **oui depuis Phase 59** | **keep** | proposed | server.js:1780-1785 |
-| Inbox | `assign_self` | ~~`true`~~ — **défaut retiré 2026-11-13** | ~~non~~ — clé supprimée (D-04 appliqué) | **ruling D-04** : suppression complète — **appliquée** (les 2 whitelist + défaut) · validated-by: owner, 2026-11-13 | **validated** — full removal (option A) · validated-by: owner, 2026-11-13 | ex server.js:1583-1601, :1635 / notifPrefs.js:35, :47 (retirées) ; grep 2026-11-13 |
-| Inbox | `assign_status` | ~~undefined-falsy~~ — **retirée 2026-11-13** | ~~non~~ — clé supprimée (D-04 appliqué) ; le type `update` (section ci-dessous) reste le vrai canal des changements de statut | **ruling D-04** : suppression complète — **appliquée** · validated-by: owner, 2026-11-13 | **validated** — full removal (option A) · validated-by: owner, 2026-11-13 | ex server.js:1596 / notifPrefs.js:46 (retirées) |
-| Inbox | `assign_over` | ~~undefined-falsy~~ — **retirée 2026-11-13** | ~~non~~ — clé supprimée (D-04 appliqué) ; les retards = `past_due`, qui lit `prefs.past_due` (server.js:2075) | **ruling D-04** : suppression complète — **appliquée** · validated-by: owner, 2026-11-13 | **validated** — full removal (option A) · validated-by: owner, 2026-11-13 | ex server.js:1597 / notifPrefs.js:47 (retirées) |
+| Email | `email_assign` | `true` (server.js:1626) | yes | **keep** | proposed | server.js:1870-1876, :1917 |
+| Push | `push_assign` | `true` (server.js:1632) | **yes since Phase 59** | **keep** | proposed | server.js:1780-1785 |
+| Inbox | `assign_self` | ~~`true`~~ — **default removed 2026-11-13** | ~~no~~ — key deleted (D-04 applied) | **ruling D-04**: full removal — **applied** (both whitelists + default) · validated-by: owner, 2026-11-13 | **validated** — full removal (option A) · validated-by: owner, 2026-11-13 | ex server.js:1583-1601, :1635 / notifPrefs.js:35, :47 (removed) ; grep 2026-11-13 |
+| Inbox | `assign_status` | ~~undefined-falsy~~ — **removed 2026-11-13** | ~~no~~ — key deleted (D-04 applied) ; the `update` type (section below) remains the real channel for status changes | **ruling D-04**: full removal — **applied** · validated-by: owner, 2026-11-13 | **validated** — full removal (option A) · validated-by: owner, 2026-11-13 | ex server.js:1596 / notifPrefs.js:46 (removed) |
+| Inbox | `assign_over` | ~~undefined-falsy~~ — **removed 2026-11-13** | ~~no~~ — key deleted (D-04 applied) ; overdue = `past_due`, which reads `prefs.past_due` (server.js:2075) | **ruling D-04**: full removal — **applied** · validated-by: owner, 2026-11-13 | **validated** — full removal (option A) · validated-by: owner, 2026-11-13 | ex server.js:1597 / notifPrefs.js:47 (removed) |
 
-## Commentaires
+## Comments
 
-Un commentaire notifie d'abord les @mentionnés (actions.js:1263), puis les watchers restants
-(actions.js:1265) — type `comment`, snippet 70 car.
-
-| Channel | Pref key | Current default | Live ? | Trim recommendation | Status | Source |
-|---------|----------|-----------------|--------|---------------------|--------|--------|
-| Email | `email_comment` | **`false`** (server.js:1627) — le SEUL défaut false | oui | **keep** (opt-in volontaire d'un canal bruyant) | proposed | server.js:1872, :1917 |
-| Push | `push_comment` | `true` (server.js:1633) | **oui depuis Phase 59** | **keep** | proposed | server.js:1782 ; src/core/push.js:29 |
-| Inbox | — (pas de clé) | — | oui — rows `comment` sans gate de pref | n/a (pas de clé) ; **candidat burst NOTIF-03** (voir section Burst) | proposed | src/actions/actions.js:1263-1265 |
-
-## Mises à jour (update) — recommandation de gating (D-06)
-
-Le type `update` notifie les watchers (assignée(s), créateur, commentateurs — actions.js:184-192)
-à **chaque** changement de statut (actions.js:213-220). **In-app uniquement**, **aucun pref key**
-ne le gate, absent de `NOTIF_EMAIL_KIND` (server.js:1870-1876 → `if (!prefKey) continue`) et de
-`PUSH_NOTIF_KIND` — jamais emailé ni pushé.
+A comment first notifies @mentioned people (actions.js:1263), then the remaining watchers
+(actions.js:1265) — type `comment`, 70-char snippet.
 
 | Channel | Pref key | Current default | Live ? | Trim recommendation | Status | Source |
 |---------|----------|-----------------|--------|---------------------|--------|--------|
-| Inbox | — (aucun pref key) | — | oui — émis à tout statut vers les watchers, sans gate | **ruling D-06** : (a) laisser tel quel, (b) **gater par un nouveau pref** (ex. `notify_updates`, défaut true — additive, recette Phase 34), (c) supprimer le type. NB : c'est aussi le **plus gros candidat burst** avec les commentaires | **validated** — (a) laisser tel quel ; le burst est traité par NOTIF-03 · validated-by: owner, 2026-11-13 | src/actions/actions.js:213-220 ; server.js:1870-1876, :1911-1912 |
+| Email | `email_comment` | **`false`** (server.js:1627) — the ONLY false default | yes | **keep** (deliberate opt-in for a noisy channel) | proposed | server.js:1872, :1917 |
+| Push | `push_comment` | `true` (server.js:1633) | **yes since Phase 59** | **keep** | proposed | server.js:1782 ; src/core/push.js:29 |
+| Inbox | — (no key) | — | yes — `comment` rows with no pref gate | n/a (no key) ; **burst candidate NOTIF-03** (see Burst section) | proposed | src/actions/actions.js:1263-1265 |
 
-## Rappels d'échéance (due_reminder / past_due)
+## Updates (update) — gating recommendation (D-06)
 
-Cadence deux offsets (Phase 37) : `morning_of` le jour J (server.js:2073) et `past_due` au-delà
-(server.js:2075), exactly-once via claim `reminders_sent` (server.js:2099). Chaque offset produit
-désormais **une row inbox + un email (`email_reminder`) + un push (`push_due`)** — soit jusqu'à
-6 émissions par tâche en retard (2 inbox + 2 emails + 2 pushs).
+The `update` type notifies watchers (assignee(s), creator, commenters — actions.js:184-192)
+on **every** status change (actions.js:213-220). **In-app only**, **no pref key**
+gates it, absent from `NOTIF_EMAIL_KIND` (server.js:1870-1876 → `if (!prefKey) continue`) and
+from `PUSH_NOTIF_KIND` — never emailed nor pushed.
 
 | Channel | Pref key | Current default | Live ? | Trim recommendation | Status | Source |
 |---------|----------|-----------------|--------|---------------------|--------|--------|
-| Inbox | `due_reminder` | `true` (server.js:1629) | oui — offset morning_of (gate `!== false`, server.js:2073) | **keep** | proposed | server.js:2073 |
-| Inbox | `past_due` | `true` (server.js:1630) | oui — offset past_due (server.js:2075) | **keep** | proposed | server.js:2075 |
-| Email | `email_reminder` | `true` (server.js:1628) | oui — les deux offsets mappent sur `email_reminder` ; **supprimé si digest opt-in** (stored `email_digest === true`, server.js:1929) | **keep** | proposed | server.js:1874-1875, :1917, :1929 |
-| Push | `push_due` | `true` (server.js:1634) | **oui depuis Phase 59** — les deux offsets (server.js:1784-1785) | **keep** (restauré Phase 59 D-09, toggle Settings › Push settings.js:610). NB : le push reminder n'a **pas** de branche de suppression digest (D-10 : push jamais supprimé) | proposed | server.js:1780-1785, :1784-1785 ; src/core/notifPrefs.js:12-14 |
+| Inbox | — (no pref key) | — | yes — emitted on every status change to watchers, ungated | **ruling D-06**: (a) leave as is, (b) **gate behind a new pref** (e.g. `notify_updates`, default true — additive, Phase 34 recipe), (c) remove the type. NB: it is also the **biggest burst candidate** alongside comments | **validated** — (a) leave as is ; burst handled by NOTIF-03 · validated-by: owner, 2026-11-13 | src/actions/actions.js:213-220 ; server.js:1870-1876, :1911-1912 |
+
+## Due-date reminders (due_reminder / past_due)
+
+Cadence of two offsets (Phase 37): `morning_of` on the due day (server.js:2073) and `past_due`
+beyond it (server.js:2075), exactly-once via the `reminders_sent` claim (server.js:2099). Each offset
+now produces **one inbox row + one email (`email_reminder`) + one push (`push_due`)** — up to
+6 emissions per overdue task (2 inbox + 2 emails + 2 pushes).
+
+| Channel | Pref key | Current default | Live ? | Trim recommendation | Status | Source |
+|---------|----------|-----------------|--------|---------------------|--------|--------|
+| Inbox | `due_reminder` | `true` (server.js:1629) | yes — morning_of offset (gate `!== false`, server.js:2073) | **keep** | proposed | server.js:2073 |
+| Inbox | `past_due` | `true` (server.js:1630) | yes — past_due offset (server.js:2075) | **keep** | proposed | server.js:2075 |
+| Email | `email_reminder` | `true` (server.js:1628) | yes — both offsets map to `email_reminder` ; **removed if digest opt-in** (stored `email_digest === true`, server.js:1929) | **keep** | proposed | server.js:1874-1875, :1917, :1929 |
+| Push | `push_due` | `true` (server.js:1634) | **yes since Phase 59** — both offsets (server.js:1784-1785) | **keep** (restored Phase 59 D-09, toggle Settings › Push settings.js:610). NB: the push reminder has **no** digest-suppression branch (D-10: push never suppressed) | proposed | server.js:1780-1785, :1784-1785 ; src/core/notifPrefs.js:12-14 |
 
 ## Digest
 
-Le digest n'écrit aucune row notif : email direct post-commit, opt-in **strict sur la valeur
-stockée** `email_digest === true` (server.js:2169), jamais les défauts fusionnés. Le digest
-gagne sur `email_reminder` quelle que soit sa valeur (server.js:1929). Unsubscribe one-click
-implémenté (mailer.js:754 ; endpoint server.js:7421-7468) — **résolu, hors ruling**.
+The digest writes no notif rows: direct email post-commit, opt-in **strictly on the stored
+value** `email_digest === true` (server.js:2169), never the merged defaults. The digest
+wins over `email_reminder` regardless of its value (server.js:1929). One-click unsubscribe
+implemented (mailer.js:754 ; endpoint server.js:7421-7468) — **resolved, out of ruling**.
 
 | Channel | Pref key | Current default | Live ? | Trim recommendation | Status | Source |
 |---------|----------|-----------------|--------|---------------------|--------|--------|
-| Email (direct) | `email_digest` | undefined-falsy = OFF (opt-in réel, Phase 38 D-14) | oui — gate digest + suppression reminder emails | **keep** | proposed | server.js:1929, :2169 ; mailer.js:754 |
+| Email (direct) | `email_digest` | undefined-falsy = OFF (real opt-in, Phase 38 D-14) | yes — gates digest + suppresses reminder emails | **keep** | proposed | server.js:1929, :2169 ; mailer.js:754 |
 
 ---
 
-## Candidats burst (D-05 — alimente NOTIF-03, coalescing inbox render-only)
+## Burst candidates (D-05 — feeds NOTIF-03, coalescing inbox render-only)
 
-Le trigger de grouping verrouillé en contexte : **même tâche + même type parmi les non-lues**
-(D-11 contexte), inbox uniquement, zéro changement serveur. Les classes burst-prones :
+The locked grouping trigger in context: **same task + same type among unread**
+(D-11 context), inbox only, zero server change. Burst-prone classes:
 
-| Classe | Mécanisme | Profil de burst | Recommandation de coalescing | Status | Source |
-|--------|-----------|-----------------|------------------------------|--------|--------|
-| Storm de commentaires | chaque commentaire → 1 row `comment` + 1 row `mention` par mentionné (actions.js:1263-1265) | N comments sur une tâche active = 2N rows pour un watcher mentionné | **coalescer** (résumé « N nouveaux commentaires — KEY Titre ») | **validated** — coalescer · validated-by: owner, 2026-11-13 | src/actions/actions.js:1263-1265 |
-| Rafale `update` | 1 row par changement de statut, sans gate (actions.js:213-220) | déplacement d'une tâche entre colonnes = 1 row par mouvement, watchers inclus | **coalescer** (même trigger que comments) | **validated** — coalescer · validated-by: owner, 2026-11-13 | src/actions/actions.js:213-220 |
-| Stack de rappels | 2 offsets × 3 canaux par tâche en retard (server.js:2073-2075, 1874-1875, 1784-1785) | max 2 rows inbox par tâche — burst modéré, borné par le claim exactly-once | recommandation : **ne pas coalescer** | **validated** — **coalescer quand même** (ruling propriétaire, override de la recommandation) · validated-by: owner, 2026-11-13 | server.js:2073-2075, :2099 |
-| Mentions en rafale | `emitMentions` par description/commentaire (actions.js:155-186, :961, :978, :1263) | import/collage d'un doc avec N mentions = N rows | **coalescer** (même trigger) — mention d'un doc entier rare mais réel | **validated** — coalescer · validated-by: owner, 2026-11-13 | src/actions/actions.js:961, :978 |
+| Class | Mechanism | Burst profile | Coalescing recommendation | Status | Source |
+|-------|-----------|---------------|---------------------------|--------|--------|
+| Comment storm | each comment → 1 `comment` row + 1 `mention` row per mentioned person (actions.js:1263-1265) | N comments on an active task = 2N rows for a watcher who is mentioned | **coalesce** (summary "N new comments — KEY Title") | **validated** — coalesce · validated-by: owner, 2026-11-13 | src/actions/actions.js:1263-1265 |
+| `update` burst | 1 row per status change, ungated (actions.js:213-220) | moving a task between columns = 1 row per move, watchers included | **coalesce** (same trigger as comments) | **validated** — coalesce · validated-by: owner, 2026-11-13 | src/actions/actions.js:213-220 |
+| Reminder stack | 2 offsets × 3 channels per overdue task (server.js:2073-2075, 1874-1875, 1784-1785) | max 2 inbox rows per task — moderate burst, bounded by the exactly-once claim | recommendation: **do not coalesce** | **validated** — **coalesce anyway** (owner ruling, overriding the recommendation) · validated-by: owner, 2026-11-13 | server.js:2073-2075, :2099 |
+| Mention burst | `emitMentions` per description/comment (actions.js:155-186, :961, :978, :1263) | importing/pasting a doc with N mentions = N rows | **coalesce** (same trigger) — whole-doc mention rare but real | **validated** — coalesce · validated-by: owner, 2026-11-13 | src/actions/actions.js:961, :978 |
 
 ---
 
-*Phase 61 — Notification Trim. Audit reconstruit 2026-11-13 ; rulings D-05 à collecter en session avant plan-phase (D-02).*
+*Phase 61 — Notification Trim. Audit rebuilt 2026-11-13 ; rulings D-05 to collect in session before plan-phase (D-02).*

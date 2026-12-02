@@ -1,101 +1,102 @@
-# Projects Studio — MCP : idées en attente
+# Projects Studio — MCP: pending ideas
 
-Fonctionnalités **non implémentées**, proposées lors de la revue du serveur MCP
-(branche `feat/mcp`). Classées par rapport effort/valeur, à reprendre plus tard
-si le besoin se confirme. Le serveur expose aujourd'hui 61 commandes
-(voir `MCP.md`) ; tout ce qui suit est un ajout, pas un chantier ouvert.
+Features **not implemented**, proposed during the MCP server review
+(branch `feat/mcp`). Ranked by effort/value ratio, to revisit later
+if the need is confirmed. The server currently exposes 61 commands
+(see `MCP.md`); everything below is an addition, not an open workstream.
 
-> Mise à jour 2026-12-01 (revue WIKI-16) : les points 4 et 6 ci-dessous sont
-> **implémentés depuis la rédaction de ce doc** — voir la note dans chaque
-> section. Ils sont conservés pour l'historique de la revue.
+> Update 2026-12-01 (WIKI-16 review): points 4 and 6 below have been
+> **implemented since this doc was written** — see the note in each
+> section. They are kept for the historical record of the review.
 
 ---
 
-## 1. Flux SSE serveur → client (`GET /mcp`)
+## 1. Server → client SSE stream (`GET /mcp`)
 
-**Protocole — effort moyen**
+**Protocol — medium effort**
 
-Aujourd'hui `GET /mcp` répond `405` : le serveur ne pousse jamais de message
-spontané. Ouvrir le flux SSE (le transport streamable HTTP du protocole MCP le
-prévoit) permettrait les notifications serveur → agent :
+Today `GET /mcp` answers `405`: the server never pushes a message
+spontaneously. Opening the SSE stream (provided for by the MCP protocol's
+streamable HTTP transport) would enable server → agent notifications:
 
-- « ta tâche a été déplacée », « un commentaire t'est adressé » ;
-- `notifications/tools/list_changed` si de nouveaux outils apparaissent.
+- "your task was moved", "a comment mentions you";
+- `notifications/tools/list_changed` if new tools appear.
 
-Utile surtout si **plusieurs agents** travaillent le même board en parallèle.
-Pour un usage mono-agent qui interroge, le polling `list_notifications`
-suffit — c'est pourquoi ce point est resté en attente.
+Mostly useful if **multiple agents** work the same board in parallel.
+For a single-agent, polling usage, `list_notifications` polling
+is enough — which is why this item stayed on hold.
 
 ## 2. MCP Resources
 
-**Protocole — effort faible à moyen**
+**Protocol — low to medium effort**
 
-Exposer des ressources lisibles (`resources/list`, `resources/read`) en plus
-des tools, que certains clients indexent différemment (contexte passif) :
+Expose readable resources (`resources/list`, `resources/read`) in addition
+to tools, which some clients index differently (passive context):
 
-- `projects-studio://workspace/labels` — le catalogue de labels ;
-- `projects-studio://project/{KEY}/summary` — résumé d'un projet (statuts,
-  compteurs, jalons, membres) ;
-- `projects-studio://project/{KEY}/board` — snapshot des colonnes.
+- `projects-studio://workspace/labels` — the label catalogue;
+- `projects-studio://project/{KEY}/summary` — project summary (statuses,
+  counters, milestones, members);
+- `projects-studio://project/{KEY}/board` — snapshot of the columns.
 
-Les résumés seraient générés à la volée depuis le document d'espace, sans
-nouvelle persistance.
+The summaries would be generated on the fly from the workspace document,
+with no new persistence.
 
-## 3. Favoris
+## 3. Favorites
 
-**App — effort trivial**
+**App — trivial effort**
 
-`toggle_fav` sur projets et tâches (le champ `fav` existe déjà dans les
-documents). Intérêt limité côté agent ; à ne faire que si l'UI de l'agent
-s'en sert (tri des réponses `list_projects` avec `fav` en premier, par
-exemple).
+`toggle_fav` on projects and tasks (the `fav` field already exists in the
+documents). Limited value agent-side; only worth doing if the agent UI
+makes use of it (e.g. sorting `list_projects` responses with `fav`
+items first).
 
-## 4. Webhook sortant
+## 4. Outbound webhook
 
-**Hors MCP — effort moyen — implémenté depuis** (les webhooks sortants signés
-HMAC existent côté serveur avec leurs 8 types d'événements, retry et
-désactivation après échecs — voir `DEPLOY.md §17`) : cette idée est réalisée,
-indépendamment de sa rédaction ici.
+**Outside MCP — medium effort — implemented since** (HMAC-signed outbound
+webhooks exist server-side with their 8 event types, retry and
+deactivation after failures — see `DEPLOY.md §17`): this idea is done,
+independently of its writing here.
 
-Un `POST` signé (HMAC) vers une URL déclarée par clé API à chaque mutation
-(`task.created`, `task.moved`, `comment.added`…). Permet de brancher des
-systèmes **non-agents** : CI, Slack, automations n8n/Zapier. Nécessite :
+A signed `POST` (HMAC) to a URL declared per API key on each mutation
+(`task.created`, `task.moved`, `comment.added`…). Enables plugging in
+**non-agent** systems: CI, Slack, n8n/Zapier automations. Requires:
 
-- une table `webhooks` (url, secret, clé, événements) ;
-- la config UI sur la carte Clés API ;
-- la livraison avec retry + désactivation après échecs répétés.
+- a `webhooks` table (url, secret, key, events);
+- UI configuration on the API keys card;
+- delivery with retry + deactivation after repeated failures.
 
-## 5. Pièces jointes
+## 5. Attachments
 
-**App — effort élevé (binaire)**
+**App — high effort (binary)**
 
-`attach_file` via MCP implique un upload binaire (multipart ou base64 dans
-`tools/call`), du stockage, et des limites de taille. Le champ
-`attachments` existe déjà sur les tâches mais le client web n'en fait
-qu'un usage léger. À ne considérer que si un agent doit réellement déposer
-un artefact (rapport de tests, capture…).
+`attach_file` via MCP implies binary upload (multipart or base64 in
+`tools/call`), storage, and size limits. The `attachments` field already
+exists on tasks but the web client only makes light use of it. Only
+consider it if an agent actually needs to drop an artifact (test report,
+screenshot…).
 
-## 6. Gestion fine des invitations / rôles
+## 6. Fine-grained invitation / role management
 
-**App — effort moyen — implémenté depuis** : `invite_member`, `update_member`
-(le « change_role » de l'époque), `remove_member` et `list_invites` sont des
-outils MCP (toujours gated admin/owner côté serveur, avec les garde-fous
-owner : dernier owner protégé). Le reste de l'analyse ci-dessous reste la
-trace de la délibération.
+**App — medium effort — implemented since**: `invite_member`, `update_member`
+(the former "change_role"), `remove_member` and `list_invites` are MCP tools
+(still gated admin/owner server-side, with the owner guardrails:
+last owner protected). The rest of the analysis below remains the
+record of the deliberation.
 
-`invite_member`, `change_role` — aujourd'hui réservées à l'UI d'admin.
-Délibérément écarté : donner à un agent le pouvoir de faire entrer des gens
-dans l'espace pose un problème de confiance disproportionné avec le gain.
-Ne l'ouvrir que derrière un scope dédié (`admin`) distinct de `write`.
+`invite_member`, `change_role` — today reserved to the admin UI.
+Deliberately rejected: giving an agent the power to bring people into
+the workspace is a trust problem disproportionate to the gain.
+Only open it behind a dedicated scope (`admin`) distinct from `write`.
 
 ---
 
-## Recommandation si on reprend le chantier
+## Recommendation if the workstream resumes
 
-1. **Resources (2)** d'abord — faible coût, complément naturel des tools.
-2. **Webhook sortant (4)** si l'usage s'étend au-delà des agents.
-3. SSE (1) seulement en cas de multi-agents constaté.
+1. **Resources (2)** first — low cost, natural complement to the tools.
+2. **Outbound webhook (4)** if usage extends beyond agents.
+3. SSE (1) only in case of observed multi-agent usage.
 
-Le point de départ documenté reste `MCP.md` (manuel des 61 commandes) et
-`mcp.js` (registre `TOOLS` — chaque ajout suit le même schéma : entrée
-déclarative + schéma d'arguments maison, contrainte zéro-dépendance D-12).
+The documented starting point remains `MCP.md` (the manual of the 61
+commands) and `mcp.js` (the `TOOLS` registry — each addition follows the
+same pattern: declarative entry + hand-rolled argument schema, honoring
+the zero-dependency constraint D-12).

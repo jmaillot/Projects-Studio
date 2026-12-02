@@ -1,71 +1,70 @@
 # Templates — guide
 
-Deux systèmes de templates coexistent :
+Two template systems coexist:
 
-1. **Les templates utilisateur** (Phase 66) — créés et gérés dans **Réglages → Modèles**,
-   stockés dans le document du workspace (`doc.templates[]`), instanciables depuis la
-   création de tâche ou de projet.
-2. **Le catalogue de démarrage intégré** (hérité) — sept templates figés dans le code,
-   proposés uniquement dans la modale « Nouveau projet » comme point de départ.
+1. **User templates** (Phase 66) — created and managed in **Settings → Templates**,
+   stored in the workspace document (`doc.templates[]`), instantiable from the
+   task or project creation flows.
+2. **The built-in starter catalogue** (legacy) — seven templates frozen in the code,
+   offered only in the "New project" modal as a starting point.
 
-## 1. Templates utilisateur (Phase 66)
+## 1. User templates (Phase 66)
 
-### Où ils vivent
+### Where they live
 
-Chaque record de `doc.templates[]` porte exactement :
+Each record in `doc.templates[]` carries exactly:
 
 ```
 { id, kind: 'task'|'project', name, icon, color, body, position,
   createdBy, createdAt, updatedAt }
 ```
 
-- `body` est **spécifique au kind** et whitelisté par construction (D-04) :
-  - `task` → `title`, `notes`, `priority`, `subtasks[]` (arbre `{ id, parentId, position, title, done, note, dueOffsetDays }`)
-  - `project` → `name`, `description`, `status`, `teams[]`, `tasks[]` (arbre de tâches
-    template avec `dueOffsetDays`/`startOffsetDays`)
-- Tout champ inconnu est **silencieusement supprimé** — jamais rejeté. Pas
-  d'assignees/lead/membres/milestones nulle part (D-14).
-- Les offsets (`dueOffsetDays`) sont **absolus** : chaque sous-tâche ancre au jour
-  d'instanciation, jamais en chaîne sur la date calculée du parent (D-07). Un offset
-  absent = pas de date à l'instanciation, jamais de défaut (D-08).
+- `body` is **kind-specific** and whitelisted by construction (D-04):
+  - `task` → `title`, `notes`, `priority`, `subtasks[]` (tree `{ id, parentId, position, title, done, note, dueOffsetDays }`)
+  - `project` → `name`, `description`, `status`, `teams[]`, `tasks[]` (template task
+    tree with `dueOffsetDays`/`startOffsetDays`)
+- Any unknown field is **silently dropped** — never rejected. No
+  assignees/lead/members/milestones anywhere (D-14).
+- Offsets (`dueOffsetDays`) are **absolute**: each subtask anchors to the
+  instantiation day, never chained to the parent's computed date (D-07). A missing offset
+  = no date at instantiation, never a default (D-08).
 
-### Le funnel
+### The funnel
 
-`src/core/templates.js` (zéro import DOM, même discipline que `subtree.js`) :
+`src/core/templates.js` (zero DOM imports, same discipline as `subtree.js`):
 
-- `normalizeTemplatesData(data, uid, { gate })` — le sink exécuté à **chaque** écriture
-  et lecture du doc (mergeClientDoc, normalizeDoc, mirror MCP writeDoc) : sanitisation,
-  rejet wholesale des arbres cyclés/trop profonds (`subtaskCycle`/`subtaskDepth`),
-  heal in place des sous-tâches, renumérotation rank-préservée des `position` (D-03).
-  Les records inchangés (corps byte-identique) sautent la validation wholesale.
-- `instantiateTemplate(tmpl, uid, today, keyFn)` — le builder pur : ids régénérés
-  (D-16), `parentId` des sous-tâches remappés old→new, dates = jour + offset.
-- `landInstantiation(data, kind, built, opts)` — l'atterrissage en un seul `mutate` :
-  projet (lead = créateur, `seq` 200+, clés `<KEY>-201…`, activity row) ou tâche.
-- `templateFromItem(kind, item, today, extra)` — l'inverse : « Enregistrer comme
-  modèle » depuis une tâche ou un projet vivant (offsets = date vivante − aujourd'hui).
+- `normalizeTemplatesData(data, uid, { gate })` — the sink run on **every** write
+  and read of the doc (mergeClientDoc, normalizeDoc, MCP mirror writeDoc): sanitization,
+  wholesale rejection of cycled/too-deep trees (`subtaskCycle`/`subtaskDepth`),
+  in-place healing of subtasks, rank-preserving renumbering of `position` (D-03).
+  Unchanged records (byte-identical body) skip wholesale validation.
+- `instantiateTemplate(tmpl, uid, today, keyFn)` — the pure builder: ids regenerated
+  (D-16), subtask `parentId` remapped old→new, dates = day + offset.
+- `landInstantiation(data, kind, built, opts)` — the landing in a single `mutate`:
+  project (lead = creator, `seq` 200+, keys `<KEY>-201…`, activity row) or task.
+- `templateFromItem(kind, item, today, extra)` — the inverse: "Save as template"
+  from a live task or project (offsets = live date − today).
 
-### Les surfaces
+### The surfaces
 
-- **Réglages → Modèles** : CRUD complet, deux onglets (Tâches / Projet). UI dans
-  `src/features/template-ui.js` (lazy chunk) + modales dans `src/overlays/modals.js`.
-- **Modale nouvelle tâche / nouveau projet** : bouton « Depuis un modèle »
-  (`openTemplatePicker`, `src/actions/templates.js`) → instanciation immédiate.
-- **Save-as** : `saveAsTemplate` sur une tâche/projet existant.
+- **Settings → Templates**: full CRUD, two tabs (Tasks / Project). UI in
+  `src/features/template-ui.js` (lazy chunk) + modals in `src/overlays/modals.js`.
+- **New task / new project modal**: "From a template" button
+  (`openTemplatePicker`, `src/actions/templates.js`) → immediate instantiation.
+- **Save-as**: `saveAsTemplate` on an existing task/project.
 
-### Modifier / ajouter via le code
+### Editing / adding via code
 
-Les templates utilisateur sont des **données**, pas du code : pour pré-remplir un
-workspace (seed, démo), injecter des records dans `doc.templates[]` — le funnel les
-sanitise et les renumérote. Voir `test/*.test.mjs` (templates) pour des records
-exemplaires conformes D-02/D-04.
+User templates are **data**, not code: to pre-fill a workspace (seed, demo),
+inject records into `doc.templates[]` — the funnel sanitizes and renumbers them. See
+`test/*.test.mjs` (templates) for exemplary D-02/D-04-compliant records.
 
-## 2. Catalogue de démarrage intégré (hérité)
+## 2. Built-in starter catalogue (legacy)
 
-Proposé uniquement dans la modale « Nouveau projet » (et l'onboarding) comme jeu de
-tâches de départ figé. Trois endroits :
+Offered only in the "New project" modal (and onboarding) as a frozen set of
+starting tasks. Three places:
 
-1. **Le catalogue** — `src/overlays/modals.js` (tableau `TEMPLATES`) :
+1. **The catalogue** — `src/overlays/modals.js` (`TEMPLATES` array):
 
    ```js
    export const TEMPLATES = [
@@ -75,21 +74,21 @@ tâches de départ figé. Trois endroits :
    ];
    ```
 
-   - `id` : valeur stable stockée ; **l'ordre du tableau = l'ordre d'affichage**.
-   - `icon` : un nom [Lucide](https://lucide.dev) existant (`ic()` dans `src/core/icons.js`).
-   - `tasks` : nombre de tâches de départ ; `0` affiche la description à la place.
+   - `id`: stable stored value; **the array order = the display order**.
+   - `icon`: an existing [Lucide](https://lucide.dev) name (`ic()` in `src/core/icons.js`).
+   - `tasks`: number of starting tasks; `0` displays the description instead.
 
-2. **Les textes** — `src/locales/en.json` et `src/locales/fr.json`, clés
+2. **The texts** — `src/locales/en.json` and `src/locales/fr.json`, keys
    `project.template.<id>.*` (`.name`, `.desc`, `.task.N`).
 
-3. **La création** — `createProject(f, tmplId)` (`src/actions/actions.js`) : tâche 1 en
-   `todo`/`high` assignée au créateur, les autres en `backlog`/`medium`, échéances
-   échelonnées (+5 jours chacune). Cas `blank` : le projet s'ouvre sur l'onglet
-   « overview ». Défaut onboarding : `tmpl: 'web'` dans `src/core/store.js`.
+3. **The creation** — `createProject(f, tmplId)` (`src/actions/actions.js`): task 1 in
+   `todo`/`high` assigned to the creator, the rest in `backlog`/`medium`, deadlines
+   staggered (+5 days each). `blank` case: the project opens on the
+   "overview" tab. Onboarding default: `tmpl: 'web'` in `src/core/store.js`.
 
-### Ajouter un template au catalogue
+### Adding a template to the catalogue
 
-Exemple « event » :
+Example "event":
 
 ```js
 // src/overlays/modals.js
@@ -97,7 +96,7 @@ Exemple « event » :
 ```
 
 ```json
-// src/locales/en.json (et l'équivalent fr.json)
+// src/locales/en.json (and the fr.json equivalent)
 "project.template.event.name": "Event Planning",
 "project.template.event.desc": "From concept to wrap-up",
 "project.template.event.task.1": "Define goals & budget",
@@ -107,77 +106,77 @@ Exemple « event » :
 "project.template.event.task.5": "Day-of checklist"
 ```
 
-## 3. Import depuis un fichier MD (67-06, étendu 67-07)
+## 3. Import from an MD file (67-06, extended 67-07)
 
-La toolbar Réglages → Modèles porte trois contrôles : **Importer .md** (input fichier,
-filtre `.md/.markdown/.txt`), **deux boutons Exemple** (tâche / projet — téléchargent un
-exemple complet par kind via Blob client, aucune route serveur), et le **toggle Masquer
-les gabarits intégrés** (voir §3.3). Le parseur (`src/core/template-md.js`, pur et sans
-DOM) transforme le fichier en **draft** qui s'ouvre dans l'éditeur ordinaire : rien n'est
-enregistré avant review + Save, et le funnel re-valide comme pour une saisie manuelle.
+The Settings → Templates toolbar carries three controls: **Import .md** (file input,
+filter `.md/.markdown/.txt`), **two Example buttons** (task / project — download a
+complete example per kind via client-side Blob, no server route), and the **Hide built-in
+starters toggle** (see §3.3). The parser (`src/core/template-md.js`, pure and DOM-free)
+turns the file into a **draft** that opens in the ordinary editor: nothing is
+saved before review + Save, and the funnel re-validates it like manual input.
 
 ### 3.1 Format
 
 ```markdown
 ---
-kind: task              ← ou `project` (défaut : task)
-name: Rapport hebdo
-icon: clipboard         ← nom Lucide, défaut : layers
-color: blue             ← clé de palette, optionnel
-priority: high          ← task seulement, optionnel
+kind: task              ← or `project` (default: task)
+name: Weekly report
+icon: clipboard         ← Lucide name, default: layers
+color: blue             ← palette key, optional
+priority: high          ← task only, optional
 ---
-Notes du gabarit.       ← task : notes de la tâche / project : description
+Template notes.         ← task: task notes / project: description
 
-## +2d Collecter les chiffres    ← task : sous-tâche racine ; project : tâche
-  Note de la sous-tâche.         ← ligne indentée sous le titre
-### +2d Pipeline commercial      ← ### = enfant du dernier ## (2 niveaux)
-## +3d Rédiger le résumé
-## Envoyer                       ← pas d'offset = pas de date (D-08)
+## +2d Collect the numbers    ← task: root subtask ; project: task
+  Subtask note.               ← indented line under the title
+### +2d Sales pipeline        ← ### = child of the last ## (2 levels)
+## +3d Write the summary
+## Send                        ← no offset = no date (D-08)
 ```
 
-**Imbrication (les deux kinds)** : `###` devient enfant du dernier `##`, `####` enfant
-du dernier `###` (3 niveaux pour le kind project : `##` = tâche, `###` = sous-tâche
-racine, `####` = enfant). Un `###`/`####` orphelin (aucun `##` au-dessus) est abandonné.
-Les `####` consécutifs sont **frères** (tous enfants du dernier `###`).
+**Nesting (both kinds)**: `###` becomes a child of the last `##`, `####` a child
+of the last `###` (3 levels for the project kind: `##` = task, `###` = root
+subtask, `####` = child). An orphan `###`/`####` (no `##` above) is dropped.
+Consecutive `####` are **siblings** (all children of the last `###`).
 
-### 3.2 Sémantique des offsets
+### 3.2 Offset semantics
 
-- `+3d` / `-1d` / `7` → `dueOffsetDays` relatif (ancrage absolu à l'instanciation,
-  D-05/D-07) ; le même préfixe marche sur `##`, `###` et `####`.
-- Offset absent → **aucune date** (D-08 — jamais de défaut inventé).
-- Titre `##` vide → la ligne est abandonnée (best-effort, jamais de nœud vide).
+- `+3d` / `-1d` / `7` → relative `dueOffsetDays` (absolutely anchored at
+  instantiation, D-05/D-07); the same prefix works on `##`, `###` and `####`.
+- Missing offset → **no date** (D-08 — never an invented default).
+- Empty `##` title → the line is dropped (best-effort, never an empty node).
 
-### 3.3 Le toggle « Masquer les gabarits intégrés »
+### 3.3 The "Hide built-in starters" toggle
 
-Les 6 gabarits projet thématiques du modal de création (Product, Website, Marketing,
-Design, Software, Personal — catalogue du code `TEMPLATES` dans `modals.js`, pas des
-records) peuvent être masqués : toggle dans Réglages → Modèles, pref workspace
-`prefs.hideStarters === true` (convention flag-stocké de `permCreate`). **Projet vierge**
-(blank) reste toujours visible. Ça masque l'affichage, pas les données — le catalogue
-intégré reste dans le code et l'onboarding (qui s'exécute avant l'existence du workspace).
+The 6 thematic project starters from the creation modal (Product, Website, Marketing,
+Design, Software, Personal — code catalogue `TEMPLATES` in `modals.js`, not
+records) can be hidden: toggle in Settings → Templates, workspace pref
+`prefs.hideStarters === true` (flag-stored convention of `permCreate`). **Blank project**
+stays always visible. This hides the display, not the data — the built-in
+catalogue remains in the code and onboarding (which runs before the workspace exists).
 
-### 3.4 Extension : ne pas casser la gate 500 kB
+### 3.4 Extension: don't break the 500 kB gate
 
-Les libellés d'import et du toggle sont EN dans la table lazy
-`src/features/template-md-labels.json` (consumée par le `mdt()` de `template-ui.js`) et FR
-sous les clés `templates.import*` / `templates.hide*` de `fr.json` — le split Rule-3 de
-67-04 (parité assertée par `test/build-locales.test.mjs`).
-⚠️ Deux pièges : le scanner d'icônes (`scripts/icons.mjs`) capture tout token quoted
-kebab-lowercase qui existe dans Lucide — la clé de label **ne doit pas** s'appeler
-`import` (nom d'icône Lucide → l'icône entière entre dans l'entry chunk). D'où
-`importBtn`. Et les exemples téléchargeables sont EN uniquement : un jumeau FR inlinerait
-des octets français dans le chunk template-ui (gate « aucun octet français » du build EN).
+The import and toggle labels are EN in the lazy table
+`src/features/template-md-labels.json` (consumed by `mdt()` in `template-ui.js`) and FR
+under the `templates.import*` / `templates.hide*` keys of `fr.json` — the Rule-3 split
+of 67-04 (parity asserted by `test/build-locales.test.mjs`).
+⚠️ Two pitfalls: the icon scanner (`scripts/icons.mjs`) captures every quoted
+kebab-lowercase token that exists in Lucide — the label key **must not** be named
+`import` (a Lucide icon name → the whole icon enters the entry chunk). Hence
+`importBtn`. And the downloadable examples are EN only: an FR twin would inline
+French bytes into the template-ui chunk (the "no French bytes" gate of the EN build).
 
-## Pièges à éviter
+## Pitfalls to avoid
 
-- **Oublier une locale** (catalogue intégré) : le nom s'affiche comme clé brute dans la
-  langue manquante. La gate i18n scan (`npm run i18n:scan`) le refuse.
-- **Désaligner `tasks` et les clés `task.N`** : titres cassés ou jamais utilisés.
-- **Reconstruire des objets sous-tâche dans un passage template** : la whitelist
-  Phase 65 mute **in place** — un `.map()` qui recrée les objets supprime
-  `{ id, parentId, position }` et aplatit l'arbre (piège documenté dans
+- **Forgetting a locale** (built-in catalogue): the name displays as a raw key in the
+  missing language. The i18n scan gate (`npm run i18n:scan`) rejects it.
+- **Misaligning `tasks` and the `task.N` keys**: broken or never-used titles.
+- **Rebuilding subtask objects in a template pass**: the Phase 65 whitelist mutates
+  **in place** — a `.map()` that recreates the objects drops
+  `{ id, parentId, position }` and flattens the tree (pitfall documented in
   `src/core/templates.js`).
-- **Titres figés à la création** (les deux systèmes) : une tâche instanciée stocke le
-  titre rendu ; changer la langue ensuite ne traduit pas rétroactivement.
-- **Arbres cyclés dans un body** : rejetés wholesale par le gate (jamais silencieusement
-  normalisés) — le heal ne s'exécute qu'après la validation.
+- **Titles frozen at creation** (both systems): an instantiated task stores the
+  rendered title; switching the language later doesn't translate retroactively.
+- **Cycled trees in a body**: rejected wholesale by the gate (never silently
+  normalized) — healing only runs after validation.

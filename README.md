@@ -195,6 +195,8 @@ with French content — so the shipped image is verified to carry the French cat
 
 ## Documentation
 
+- **Documentation wiki** — a bilingual in-app guide served at `/wiki/`; every page lives in
+  [`docs/wiki/`](docs/wiki/) and is editable without a code change
 - [`docs/DEPLOY.md`](docs/DEPLOY.md) — self-hosting runbook: Docker, Traefik, accounts,
   backups, updates, SSO, key rotation
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — local development and testing

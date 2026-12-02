@@ -18,6 +18,7 @@
    ===================================================================== */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { register } from 'node:module';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -400,12 +401,63 @@ test('FENCE: server.js dispatch chain has exactly one wiki branch (handleWiki ×
   assert.equal(count, 2, `handleWiki occurrences: definition + dispatch call site = 2, got ${count}`);
 });
 
-test('FENCE: src/shell/layout.js untouched — zero wiki additions (phase 137 owns it)', () => {
+/* Phase 137 (WIKI-13): the Help & Resources popover must offer a real wiki
+   link. This REPLACES the phase-135 fence that asserted layout.js contained
+   zero wiki references — that fence guarded a scope boundary ("phase 137 owns
+   it"), not a product invariant, and it is replaced by a strictly stronger,
+   BEHAVIOURAL assertion: render the popover the way the app renders it and
+   look for the anchor. The trigger still lives in layout.js, so that file is
+   asserted to keep it.
+
+   The client modules import `virtual:icons` (a Vite virtual module) and read
+   browser globals while they load, so the suite registers the resolver hook
+   and stubs the globals exactly like test/i18n-search.test.mjs does. */
+register(new URL('./helpers/virtual-icons-loader.mjs', import.meta.url));
+
+globalThis.document = {
+  querySelectorAll: () => [],
+  querySelector: () => null,
+  getElementById: () => null,
+  addEventListener: () => {},
+  body: {},
+  title: '',
+};
+Object.defineProperty(globalThis, 'navigator', {
+  value: { platform: 'Linux', userAgent: 'node' },
+  configurable: true,
+  writable: true,
+});
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+globalThis.addEventListener = () => {};
+
+/* Import order is load-bearing: src/overlays/modals.js reads RECUR from
+   popovers at module scope, so entering the graph directly at popovers.js
+   throws "Cannot access 'RECUR' before initialization". render.js imports
+   popovers as part of its natural graph, which resolves the cycle. */
+await import('../src/shell/render.js');
+const { popHtml } = await import('../src/overlays/popovers.js');
+
+test('FENCE: the Help popover renders a real wiki link (WIKI-13)', () => {
   const layout = fs.readFileSync(path.join(ROOT, 'src', 'shell', 'layout.js'), 'utf8');
-  assert.equal((layout.match(/wiki/gi) || []).length, 0, 'layout.js must not reference the wiki');
-  /* and no uncommitted/committed diff is introduced by this phase */
-  const diff = execFileSync('git', ['diff', 'HEAD', '--', 'src/shell/layout.js'], { cwd: ROOT, encoding: 'utf8' });
-  assert.equal(diff, '', 'layout.js has no pending diff');
+  assert.ok(layout.includes('data-a="pop" data-pop="help"'), 'the Help & Resources trigger still exists in the sidebar');
+
+  const html = popHtml({ type: 'help' });
+  const anchors = html.match(/<a class="mi" href="\/wiki\/">/g) || [];
+  assert.equal(anchors.length, 1, 'exactly one wiki anchor in the Help menu');
+  assert.ok(html.includes('>Wiki<'), 'the label comes from the catalogue (popover.wiki)');
+  assert.ok(
+    html.indexOf('href="/wiki/"') < html.indexOf('data-a="shortcuts"'),
+    'the wiki link is the first item, before Keyboard shortcuts (D-02)',
+  );
+  const anchor = html.slice(html.indexOf('<a class="mi" href="/wiki/">'), html.indexOf('</a>'));
+  assert.ok(!anchor.includes('data-a='), 'a real link, not a JS action — middle-click and open-in-new-tab must work');
+
+  /* The icon name is invisible in the markup: the Node loader stubs
+     `virtual:icons` with an empty map, so every ic() renders the same
+     placeholder <rect>. Pin the source token instead — this supports the
+     render assertions above, it does not replace them. */
+  assert.ok(fs.readFileSync(path.join(ROOT, 'src', 'overlays', 'popovers.js'), 'utf8').includes("ic('file-text'"), 'the wiki entry uses the file-text icon');
 });
 
 /* Replaces the phase-135 fence that asserted `docs/wiki/assets/` held only
@@ -458,9 +510,22 @@ test('FENCE: docs/wiki/assets/ holds exactly one real PNG per manifest shot', ()
   assert.ok(total < 8 * 1024 * 1024, `PNGs total ${(total / 1024 / 1024).toFixed(1)} MB — a runaway capture must not bloat the repo (ceiling 8 MB)`);
 });
 
-test('FENCE: README.md has no /wiki link (phase 137 integrates it)', () => {
+/* Replaces the phase-135 fence that asserted README.md contained no `/wiki`
+   link (137-01, WIKI-13). Strictly stronger: it asserts the bullet is in the
+   Documentation SECTION and that it links the corpus directory — a whole-file
+   `includes('/wiki')` would pass for the wrong reason (a changelog mention,
+   a screenshot path) and a bare `/wiki/` link would be dead on GitHub. */
+test('FENCE: README.md links the wiki from its Documentation section', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  assert.ok(!readme.includes('/wiki'), 'README.md must not link /wiki yet');
+  const start = readme.indexOf('\n## Documentation');
+  assert.ok(start !== -1, 'README has a Documentation section');
+  /* `## Documentation` is the LAST heading today, so the slice runs to EOF
+     when no later `## ` exists — a bare indexOf() would slice to ''. */
+  const end = readme.indexOf('\n## ', start + 1);
+  const slice = readme.slice(start, end === -1 ? readme.length : end);
+  assert.ok(slice.includes('/wiki/'), 'the section names the served wiki at /wiki/');
+  assert.ok(slice.includes('docs/wiki/'), 'the section names the corpus directory');
+  assert.ok(slice.includes('](docs/wiki/)'), 'the link target is the repo directory, not a dead /wiki/ URL on GitHub');
 });
 
 test('FENCE: zero new runtime npm dependencies — package.json dependencies unchanged vs HEAD', () => {

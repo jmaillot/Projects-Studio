@@ -735,6 +735,7 @@
   "common.select": "Auswählen…",
   "popover.filterBy": "Filtern nach",
   "popover.addFilter": "Filter hinzufügen:",
+  "popover.wiki": "Wiki",
   "a11y.blockedBy": "Blockiert von…",
   "a11y.filterField": "Feld",
   "a11y.filterOperator": "Operator",

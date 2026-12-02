@@ -1,21 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.17
-milestone_name: Documentation Wiki
-current_phase: 137
-current_phase_name: Integration & Quality
-status: shipped
-stopped_at: Milestone v3.17 shipped 2026-12-02 — audit passed, archived, tagged; no next milestone defined
-last_updated: "2026-12-02T13:00:00.000Z"
+milestone: v3.18
+milestone_name: SSO Generic-IdP Extension
+status: planning
+last_updated: "2026-12-02T12:48:01.252Z"
 last_activity: 2026-12-02
-last_activity_desc: Milestone v3.17 audit passed (16/16 requirements, 12/12 connections, 4/4 flows), 18 lint/format violations cleared, archived and tagged
-state_head: d4da1fbe897e2f6375e659cee2f8887ecd8e9984
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 27
-  completed_plans: 27
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State: Projects Studio — v3.17 Documentation Wiki (shipped 2026-12-02)
@@ -31,12 +26,10 @@ See: `.planning/PROJECT.md`
 
 ## Current Position
 
-**Milestone v3.17 SHIPPED 2026-12-02.** All four phases complete and verified, milestone audit
-passed, artifacts archived to `.planning/milestones/v3.17-*`, tagged `v3.17`.
-
-Phase: 137 — Integration & Quality (complete)
-Previous: 135 (Wiki Site at /wiki/) — COMPLETE 2026-12-01, UAT 4/4 passed
-Last activity: 2026-12-02 — milestone audit passed; 18 lint/format violations cleared; closed
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-12-02 — Milestone v3.18 started
 
 ## Performance Metrics
 

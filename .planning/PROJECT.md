@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-02 at v3.17 milestone close (Documentation Wiki)*
+*Last updated: 2026-12-02 at v3.18 milestone start (SSO Generic-IdP Extension)*
 
 ## Current State
 
@@ -8,9 +8,22 @@
 
 **v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default shipped 2026-12-01** (4 phases, 130–133, 11 plans, 102 commits `1b5e831d..d52342cf`, 212 files +10496/−2096; milestone audit PASSED — 13/13 requirements, all cross-phase chains wired, E2E SSO complete ×3 modes; milestone-end human UAT: 3 PASS + 1 owner disposition). Self-hosters get a boot-derived, fail-closed auth mode — secret-less PKCE by default, secret mode byte-identical (pinned before refactor), cert mode via PS256 private_key_jwt (golden-proven, live-Entra validated) — PKCE always sent as a constant layer, consume-once flow state proven e2e against the bundled mock IdP, and the operator surface completed (DEPLOY.md per-mode checklists + all-`OIDC_*` env matrix + live-validated AADSTS table + rotation runbooks; permanent credential grep-gates inside `npm test`; sanitized AADSTS code surfacing in the callback log). Live-tenant findings shipped as improvements: pkce-only is not guaranteed on every Entra tenant (7000218 caveat documented, secret/cert fallback prescribed); the mode-aware sign-in UI hint was removed at owner request (disclosure = boot log + DEPLOY.md; `/api/config oidcMode` kept, boot-frozen). Zero new dependencies (node:crypto/node:test only), zero DDL, zero pin moves. Suite 2940 pass / 0 fail / 32 skip. Inert remnant flagged for a future milestone: `api.oidcMode` getter has no UI consumer since the hint removal.
 
+## Current Milestone: v3.18 SSO Generic-IdP Extension
+
+**Goal:** Support any standard OIDC provider (Google, Okta, Keycloak, Authentik…) in addition to Microsoft Entra, with zero behavior change for existing Entra deployments — implementing the owner's locked design in `docs/draft-sso-generic-idp.md`.
+
+**Target features:**
+- Dual selector config: `OIDC_ISSUER_URL` (generic mode) vs `OIDC_TENANT_ID` (entra mode), mutual-exclusion boot throw, both-absent → SSO off
+- Generic mode: issuer verbatim (origin-only https, trailing slash refused), all endpoints from discovery (authorize URL + token endpoint), cert-assertion `aud` = discovery `token_endpoint`
+- `buildClientAssertion` takes `aud` as an injected dep — entra mode injects the current hardcode (byte-frozen goldens); `OIDC_ISSUER_OVERRIDE` (TEST-ONLY) deleted, mock IdP uses `OIDC_ISSUER_URL`
+- `OIDC_TRUST_TENANT_EMAIL` entra-only (ignored + boot note in generic mode); generic mode is claim-literal on `email_verified`
+- Docs: DEPLOY.md + wiki EN/FR section "Optional: single sign-on (OIDC)" with generic-provider recipes, `.env.example` examples block, doc-contract test updates
+
+**Key context:** design owner-locked (draft §9) — no re-litigating in discuss/plan. Suite baseline 3159 tests / 1 known accepted fail (`WIKI-01`, the untriaged-draft fence — do not "fix"). Real-IdP smoke test (Google or Keycloak) needed before ship.
+
 ## Next Milestone Goals
 
-**v3.18 — not yet defined.** Run `/gsd-new-milestone` to set the next milestone's requirements and roadmap. Standing candidates from carried debt and the owner's own notes: the SSO generic-IdP extension (the owner's `docs/draft-sso-generic-idp.md` design draft, decisions locked, not yet planned), the inert `api.oidcMode` getter from v3.16, and the wiki debt listed in the current state above.
+**v3.19 — not yet defined.** Standing candidates from carried debt: the inert `api.oidcMode` getter from v3.16, and the v3.17 wiki debt listed in the current state above (dead `switcherTarget`, no search empty state, empty 404 breadcrumb anchor, no Playwright fence for the wiki).
 
 **v3.17 Documentation Wiki shipped 2026-12-02:** a bilingual (EN+FR) in-app wiki at `/wiki/*` serving a User Guide and a Developer/Admin Guide, built from README + docs/, with annotated Playwright screenshots, client-side search, and a Help-popover link.
 

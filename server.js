@@ -14091,31 +14091,21 @@ async function handleWiki(req, res, url) {
     return res.end();
   }
 
-  /* T-135-03: auth gate FIRST. Same document-navigation pattern as the
-     /w/:slug/file/:id route: logged-out document navigations (or requests
-     with no Fetch Metadata at all) 302 to the login page; fetch-style
-     destinations keep the JSON 401 signInRequired. `next` is built ONLY
-     from url.pathname (leading-slash assertion as defense in depth) — an
-     open redirect is structurally impossible. */
-  const user = await currentUser(req);
-  if (!user) {
-    const dest = String(req.headers['sec-fetch-dest'] || '').toLowerCase();
-    if (dest === 'document' || dest === '') {
-      const next = `/login?next=${encodeURIComponent(url.pathname)}`;
-      if (next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && !next.includes('://')) {
-        res.writeHead(302, { Location: next });
-        return res.end();
-      }
-    }
-    return fail(res, 401, 'signInRequired', 'Sign in required');
-  }
-
+  /* Public surface (owner decision, 2026-12-02): the wiki is the product's
+     documentation and is readable before sign-in, so a developer can read the
+     hosting guide without an account. It renders from the repository corpus
+     and carries no per-user or per-tenant data — `renderPage` takes no user
+     parameter — so there is nothing to gate. The corpus is audited clean of
+     secrets, private hostnames and real addresses (see 135-SECURITY.md).
+     This retires T-135-03/T-137-05 as accepted risks rather than mitigations. */
   const pathname = url.pathname;
 
   /* Bare /wiki → language home. LOCKED ordering: Accept-Language header
-     first, then the signed-in user's stored locale, then 'en'. */
+     first, then the signed-in user's stored locale, then 'en'. The session is
+     resolved only here — the common page path stays free of a lookup. */
   if (pathname === '/wiki' || pathname === '/wiki/') {
-    const lang = redirectTarget(req.headers['accept-language'], user.locale);
+    const user = await currentUser(req).catch(() => null);
+    const lang = redirectTarget(req.headers['accept-language'], user?.locale);
     res.writeHead(302, { Location: `/wiki/${lang}/` });
     return res.end();
   }
@@ -14227,7 +14217,12 @@ async function handleWiki(req, res, url) {
     });
     return sendWikiHtml(req, res, html);
   }
-  return wikiNotFoundPage(req, res, redirectTarget(req.headers['accept-language'], user.locale));
+  /* The 404 path is rare, so the session is resolved here rather than at the
+     top: the common page path never pays for a lookup. A signed-in reader gets
+     their stored locale for the not-found chrome; an anonymous one falls
+     through to Accept-Language and then 'en'. */
+  const notFoundUser = await currentUser(req).catch(() => null);
+  return wikiNotFoundPage(req, res, redirectTarget(req.headers['accept-language'], notFoundUser?.locale));
 }
 
 /* --------------------------- file uploads ----------------------------- */

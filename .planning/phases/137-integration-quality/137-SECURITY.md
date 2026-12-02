@@ -24,7 +24,7 @@ an existence oracle.
 
 | Boundary | Description | Data Crossing |
 |----------|-------------|---------------|
-| anonymous client → `/wiki/*` | The gate must precede every route branch, in both navigation shapes | URL path, `Sec-Fetch-Dest` |
+| anonymous client → `/wiki/*` | **Public since 2026-12-02** (R-137-02): the document must not vary by viewer, which is the property the tests assert | URL path, `Accept-Language` |
 | request path → filesystem | `/wiki/assets/*` and the `/wiki/<name>` chrome route resolve a name to a file | decoded path segments |
 | catalogue value → popover markup | `popover.wiki` is interpolated into rendered HTML | translated string |
 | repository → release record | `package.json`, lockfile and CHANGELOG must agree | version strings |
@@ -39,8 +39,8 @@ an existence oracle.
 | T-137-02 | Spoofing | Help popover anchor href | low | mitigate | Same-origin relative href, zero `target=` in the file, no `javascript:`. The gate still runs first (`server.js:14100-14111`). Live: anonymous `/wiki/` → `302 Location: /login?next=%2Fwiki%2F`; `/wiki/en/?next=//evil.example` → `next=%2Fwiki%2Fen%2F` — a query can never become the redirect target. | closed |
 | T-137-03 | Information Disclosure | README bullet link target | low | accept | The bullet links the repository directory `docs/wiki/`, never a served URL, and carries no environment data. **Acceptance rationale:** a README is published with the source; naming the corpus directory discloses nothing an `ls` would not. Recorded in the Accepted Risks Log below. | closed (accepted) |
 | T-137-04 | Tampering | `/wiki/assets/*` and `/wiki/<name>` path resolution | **high** | mitigate | Assets: decode → reject `/`, `\`, NUL → `path.resolve` → `isPathContained` (`server.js:14156-14174`). Chrome: regex `^\/wiki\/([A-Za-z0-9_-]+\.(?:js\|css))$` plus a containment re-check, with `tokens.css` on a fixed path (`:14181-14206`). Page slugs are `[a-z0-9-]+` (`src/core/wiki-site.js:92`); containment is separator-aware (`:295-300`). Live probe, 31 adversarial requests: `..%2F..%2Fserver.js`, `..%5Cserver.js`, `sub/tasks.png`, double-encoded forms and absent files → 404; `/wiki/server.js`, `/wiki/..%2F..%2Fserver.js`, `/wiki/%2e%2e%2fserver.js`, `/wiki/..%2F..%2Fpackage.json.js` → 404 with no `function handleWiki` in the body. | closed |
-| T-137-05 | Spoofing | `/wiki/*` auth gate | **high** | mitigate | The gate precedes any resolution; `next` is built from `url.pathname` only, with leading-slash, `//`, `\` and `://` assertions. `test/wiki-route.test.mjs:55-74` asserts the exact `Location`. Live: anonymous page/document → 302 pathname-only; page and index fetch-style → 401 `signInRequired`; assets and chrome anon → 302 document, 401 fetch. | closed |
-| T-137-06 | Information Disclosure | `/wiki/<lang>/search-index.json` | medium | mitigate | Same gate. Anonymous fetch → 401 JSON. Authenticated: 200 with 31 entries and exactly the `headings/order/section/slug/text/title` shape (`test/wiki-route.test.mjs:145-158`). | closed |
+| T-137-05 | Spoofing | `/wiki/*` auth gate | **high** | accept | **Reversed by owner decision (2026-12-02)**, together with T-135-03: the wiki is public documentation. The route suite now asserts the opposite contract — anonymous page, assets, chrome and index all answer 200 with no session (`test/wiki-route.test.mjs`, "public access" cases), and two anonymous readers receive byte-identical documents. Accepted because `renderPage` takes no user parameter, so no viewer-dependent branch exists. See Accepted Risks Log R-137-02. | closed (accepted) |
+| T-137-06 | Information Disclosure | `/wiki/<lang>/search-index.json` | medium | accept | Public with the rest of the wiki — a search box that cannot read its index would be dead for an anonymous reader. The payload is derived from page text only (headings, stripped body, slugs) and carries exactly the `headings/order/section/slug/text/title` shape, so it discloses the corpus the reader can already open. Asserted at `test/wiki-route.test.mjs` ("public access" cases). See R-137-02. | closed (accepted) |
 | T-137-07 | Tampering | revalidation headers | low | mitigate | Weak content-hash ETag (`src/core/wiki-site.js:287-290`); 304 short-circuits on both the page and the index (`server.js:14046-14051`, `:14138-14141`). Live: 304 on a matching `If-None-Match` with the ETag echoed and `no-cache` retained. | closed |
 | T-137-08 | Information Disclosure | `137-SSO-AUDIT.md` evidence blocks | **high** | mitigate | The artifact records paths, line numbers and phrases only. A grep for GUIDs, `client_secret=`, `password=`, `BEGIN … PRIVATE`, JWT, `sk_live` and `api_key=` returns nothing, and there are no `=…{16,}` env-shaped values. Commands 1 and 2 were re-run and reproduce the recorded output exactly. | closed |
 | T-137-09 | Repudiation | CHANGELOG ↔ package.json ↔ lockfile | **high** | mitigate | All four surfaces at 3.17.0 (`package.json:3`, lock root, `lock.packages[""]`, `CHANGELOG.md:10`); `node --test test/release-identity.test.mjs` 1/1. The milestone diff on `package.json` is the version line plus the `wiki:screenshots` script — no dependency line. No runtime consumer of `pkg.version` exists, so no user-controlled path reaches a version surface. | closed |
@@ -55,6 +55,7 @@ an existence oracle.
 
 | Risk ID | Threat Ref | Rationale | Accepted By | Date |
 |---------|------------|-----------|-------------|------|
+| R-137-02 | T-137-05, T-137-06 | **The wiki is public by owner decision (2026-12-02).** Documentation that requires an account to read cannot serve the developer who needs it to obtain an account. The auth gate was removed from `handleWiki`; the session is now resolved only where it still has a use (the bare `/wiki` language negotiation, falling back to Accept-Language, and the 404 chrome). Safety rests on a structural property rather than a policy: `renderPage` takes no user parameter, so the document cannot vary by viewer — asserted by comparing two anonymous renders byte-for-byte. The search index follows the pages it indexes. Accepted knowingly: the corpus is enumerable without a session. | owner | 2026-12-02 |
 | R-137-01 | T-137-03 | The README bullet links `docs/wiki/` — a directory in the same repository. A README is published alongside the source, so naming a source directory discloses nothing that listing the repo would not. No served URL, no environment detail, no internal hostname. | owner | 2026-12-02 |
 
 ---
@@ -80,7 +81,7 @@ None. No `## Threat Flags` section exists in any of the three 137 summaries.
 
 ## Sign-Off
 
-- [x] All threats have a disposition (mitigate / accept / transfer)
+- [x] All threats have a disposition (mitigate / accept / transfer) — T-137-05/T-137-06 are `accept`
 - [x] Accepted risks documented in Accepted Risks Log
 - [x] `threats_open: 0` confirmed
 - [x] `status: verified` set in frontmatter

@@ -52,25 +52,56 @@ function anon(pathname, headers = {}) {
    Auth gate + one rendered page (the vertical slice)
    --------------------------------------------------------------------- */
 
-test('auth gate: signed-out document navigation 302s to /login with a pathname-only next', async () => {
-  for (const headers of [{}, { 'sec-fetch-dest': 'document' }]) {
-    const res = await anon('/wiki/', headers);
-    assert.equal(res.status, 302, `no cookie + ${JSON.stringify(headers)} → 302`);
-    const location = res.headers.get('location');
-    assert.equal(location, '/login?next=%2Fwiki%2F', 'next is built from the pathname only');
-    assert.ok(location.startsWith('/') && !location.startsWith('//'), 'a relative path, never an open redirect');
+/* ---------------------------------------------------------------------
+   Public surface (owner decision 2026-12-02) — the wiki is documentation
+   and is readable before sign-in, so a developer can follow the hosting
+   guide without an account. This replaces the phase-135 auth gate
+   (T-135-03 / T-137-05, now accepted risks): the corpus carries no
+   per-user data and `renderPage` takes no user parameter, so there is
+   nothing to gate. Both request shapes are covered because the old gate
+   branched on `Sec-Fetch-Dest`.
+   --------------------------------------------------------------------- */
+
+test('public access: signed-out requests read the wiki in both request shapes', async () => {
+  for (const headers of [{}, { 'sec-fetch-dest': 'document' }, { 'sec-fetch-dest': 'empty' }]) {
+    const res = await anon('/wiki/en/', headers);
+    assert.equal(res.status, 200, `no cookie + ${JSON.stringify(headers)} → 200, never a redirect to login`);
+    assert.ok(res.headers.get('content-type').startsWith('text/html'), 'the article is served');
+    const html = await res.text();
+    assert.ok(html.includes('<article class="wiki-content">'), 'a real article, not the SPA fallback');
+    assert.ok(html.includes('wiki-sidebar'), 'full chrome for an anonymous reader');
   }
+
+  /* The search index is public too — the search box would be dead otherwise. */
+  const index = await anon('/wiki/en/search-index.json', { 'sec-fetch-dest': 'empty' });
+  assert.equal(index.status, 200, 'the search index is public');
+  assert.ok(Array.isArray(await index.json()), 'and returns the index payload');
 });
 
-test('auth gate: fetch-style requests answer 401 JSON signInRequired, including the search index', async () => {
-  for (const pathname of ['/wiki/', '/wiki/en/search-index.json']) {
-    const res = await anon(pathname, { 'sec-fetch-dest': 'empty' });
-    assert.equal(res.status, 401, `${pathname} → 401 for a fetch-style request`);
-    assert.ok(res.headers.get('content-type').startsWith('application/json'), `${pathname}: JSON body`);
-    const body = await res.json();
-    assert.equal(body.code, 'signInRequired', `${pathname}: code`);
-    assert.equal(body.error, 'Sign in required', `${pathname}: message`);
-  }
+test('public access: bare /wiki negotiates language without a session', async () => {
+  /* Accept-Language still wins; with no session there is no stored locale to
+     fall back to, so 'en' is the terminal default. */
+  const fr = await anon('/wiki', { 'accept-language': 'fr-FR,fr;q=0.9' });
+  assert.equal(fr.status, 302, 'bare /wiki redirects');
+  assert.equal(fr.headers.get('location'), '/wiki/fr/', 'Accept-Language wins without a session');
+
+  const none = await anon('/wiki/');
+  assert.equal(none.status, 302, 'bare /wiki/ redirects');
+  assert.equal(none.headers.get('location'), '/wiki/en/', 'no session → en');
+
+  const de = await anon('/wiki', { 'accept-language': 'de-DE,de;q=0.9' });
+  assert.equal(de.headers.get('location'), '/wiki/en/', 'an unsupported language falls through to en');
+});
+
+test('public access: no per-user or per-tenant data reaches an anonymous reader', async () => {
+  /* The reason the gate could be removed safely: the page is a function of the
+     corpus, not of the viewer. Two anonymous requests must be byte-identical,
+     and the rendered page must not carry a session identity. */
+  const a = await (await anon('/wiki/en/')).text();
+  const b = await (await anon('/wiki/en/')).text();
+  assert.equal(a, b, 'the same corpus renders identically for two anonymous readers');
+  assert.ok(!/Tan[jj]im|hello@projectsstudio\.com/.test(a), 'no seeded operator identity in the page');
+  assert.ok(!/projects_session/.test(a), 'no session cookie echoed into the document');
 });
 
 test('signed-in page: /wiki/en/ is the rendered article with no-cache and a weak ETag', async () => {

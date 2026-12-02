@@ -977,6 +977,7 @@
   "common.plusEnter": "+Entrée",
   "a11y.auth.toggleTheme": "Changer de thème",
   "page.auth.legal": "© 2026 Projects Studio · Conditions · Confidentialité",
+  "page.auth.readDocs": "Consulter la documentation",
   "page.auth.continueMicrosoft": "Continuer avec Microsoft",
   "common.email": "E-mail",
   "common.password": "Mot de passe",

@@ -24,7 +24,7 @@ where possible, not by quoting a comment.
 
 | Boundary | Description | Data Crossing |
 |----------|-------------|---------------|
-| anonymous client → `/wiki/*` | Every wiki route, page, asset, chrome module and search index is behind a session gate | URL path, `Sec-Fetch-Dest`, `Accept-Language` |
+| anonymous client → `/wiki/*` | **Public since the owner decision of 2026-12-02** (T-135-03 accepted, R-135-01): every wiki route, page, asset, chrome module and search index is readable without a session. The boundary that matters is corpus → viewer, and it carries no viewer-dependent data | URL path, `Accept-Language` |
 | authenticated client → corpus on disk | Markdown read per request from `docs/wiki/`; no build step | page source, rendered HTML, ETag |
 | markdown corpus → rendered HTML | Repo-controlled content rendered by `wiki-md.js`; escape-then-tag discipline | inline HTML constructs, link targets, image srcs |
 | browser → `/wiki/<lang>/search-index.json` | Per-language search payload, built from page text | headings, stripped body text, slugs |
@@ -38,7 +38,7 @@ where possible, not by quoting a comment.
 |-----------|----------|-----------|----------|-------------|------------|--------|
 | T-135-01 | Tampering | `wiki-md.js` inline pass (XSS) | medium | mitigate | Escape-then-tag: `escapeHtml` at `src/core/wiki-md.js:28-30`, the whole run escaped at `:81` before only allow-listed tags are re-inserted; link scheme whitelist `:121` (WR-02); image src validated `:194-198`. Behaviour: `[x](javascript:alert(1))` and the entity-encoded variant both render a dead `wiki-bad-link` span; raw `<img …>` renders escaped. | closed |
 | T-135-02 | Information Disclosure | login `next` parameter | medium | mitigate | `next` built from `url.pathname` only (`server.js:14104`, `encodeURIComponent`); the consumer re-validates path-only (`src/actions/actions.js:4178-4180`: leading `/`, not `//`, no `\`, no `://`). Live: `/wiki/en/index?x=1` → `302 /login?next=%2Fwiki%2Fen%2Findex` — the query never enters `next`. | closed |
-| T-135-03 | Information Disclosure | `/wiki/*` without a session | **high** | mitigate | `server.js:14100-14111` — `await currentUser(req)` is the first statement after the 405 check, before any resolution. Document navigation 302s with a pathname-only `next`; fetch-style gets 401 `signInRequired`. Live probe: page, assets, chrome and index all answer 302 with **0 body bytes** or a 52-byte JSON error. No wiki byte before auth. | closed |
+| T-135-03 | Information Disclosure | `/wiki/*` without a session | **high** | accept | **Reversed by owner decision (2026-12-02).** The gate was removed: the wiki is documentation and must be readable before sign-in, so a developer can follow the hosting guide without an account. This is safe because the page is a function of the corpus, not of the viewer — `renderPage` takes no user parameter, no per-user or per-tenant data is rendered, and the corpus was audited clean of secrets, private hostnames and real addresses. See Accepted Risks Log R-135-01. | closed (accepted) |
 | T-135-04 | Elevation of Privilege | `/wiki/assets/*` file serving | **high** | mitigate | `server.js:14156-14173`: single `decodeURIComponent`, rejects `/`, `\` and NUL post-decode, then `path.resolve` + `isPathContained` (separator-aware `root + path.sep`, `src/core/wiki-site.js:295-300`). Probed live with 15 forms — `..%2F`, `%2e%2e%2f`, double-encoded `..%252F`, `..%5C`, `//etc/passwd`, `%2Fetc%2Fpasswd`, `%00`, `....//`, `..%2fserver.js`, `%c0%ae` overlong — all 404 with no source leak; control `tasks.png` → 200 `image/png`. | closed |
 | T-135-05 | Tampering | corpus link rewrites | low | mitigate | `grep -rEn '\]\(\.\./\.\./' docs/wiki/` → **0**; D-01 anchor-resolution fence plus the D-08 fence in `test/wiki-structure.test.mjs` (7/7). | closed |
 | T-135-06 | Tampering | `search.js` results rendering | medium | mitigate | Results built with `createElement` + `textContent` (`src/wiki/search.js:114-129`); the link href uses the server-validated `[a-z0-9-]+` slug. `grep innerHTML\|outerHTML\|insertAdjacentHTML\|document.write` over `src/wiki/` and the wiki modules → comments only. `test/wiki-search.test.mjs` 15/15 including the innerHTML-trap test. | closed |
@@ -50,7 +50,9 @@ where possible, not by quoting a comment.
 
 ## Accepted Risks Log
 
-No accepted risks.
+| Risk ID | Threat Ref | Rationale | Accepted By | Date |
+|---------|------------|-----------|-------------|------|
+| R-135-01 | T-135-03 | **The wiki is public by owner decision (2026-12-02).** It is the product's documentation; requiring an account to read the hosting guide is backwards, because the guide is what tells a developer how to get an account. The gate was the only thing between an anonymous reader and the corpus. Removing it is safe because the rendered page is a function of the repository corpus alone: `renderPage(doc, {lang, slug, nav, langSwitchTarget, prev, next})` takes no user parameter, so there is no per-user or per-tenant branch to leak. The corpus was swept for credential shapes, private hostnames, private IPs and real addresses (see 134-SECURITY.md) and carries none. Two residual exposures are accepted knowingly: the deploy/SSO/TOTP pages describe the operator architecture, and the corpus becomes enumerable without a session — both are documentation a self-hoster needs, and neither grants access to an instance. | owner | 2026-12-02 |
 
 ---
 
@@ -93,7 +95,7 @@ Two observations with no verdict impact:
 
 ## Sign-Off
 
-- [x] All threats have a disposition (mitigate / accept / transfer)
+- [x] All threats have a disposition (mitigate / accept / transfer) — T-135-03 is `accept`
 - [x] Accepted risks documented in Accepted Risks Log
 - [x] `threats_open: 0` confirmed
 - [x] `status: verified` set in frontmatter

@@ -249,3 +249,29 @@ test('WIKI-15: the disclosure carriers exist — DEPLOY.md documents the modes, 
     assert.ok(fence.includes(probe), `the fence implements the ${probe} probe family`);
   }
 });
+
+test('WIKI-13: the sign-in screen links the wiki, so the hosting guide is readable before having an account', async () => {
+  /* The Help popover link only exists after sign-in, which is the wrong place
+     for the docs a developer needs in order to get an account. The login card
+     is rendered client-side, so the served document cannot carry it — this
+     asserts the render contract (the anchor, its href, its label key) and that
+     the key resolves in both shipped languages. Public reachability of the
+     destination is asserted over HTTP below, anonymously. */
+  const src = fs.readFileSync(path.join(ROOT, 'src', 'pages', 'auth.js'), 'utf8');
+  const login = src.slice(src.indexOf("if (s === 'login')"), src.indexOf("if (s === 'join')"));
+  const anchor = /<a class="link" href="(\/wiki\/)"[^>]*>\$\{t\('([^']+)'\)\}<\/a>/.exec(login);
+  assert.ok(anchor, 'the login card renders a wiki anchor');
+  assert.equal(anchor[1], '/wiki/', 'it points at the wiki root, which negotiates language');
+
+  const key = anchor[2];
+  for (const lang of ['en', 'fr', 'de', 'es', 'nl']) {
+    const catalogue = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'locales', `${lang}.json`), 'utf8'));
+    assert.ok(catalogue[key] && catalogue[key].trim(), `${lang} carries a non-empty label for ${key}`);
+  }
+
+  /* And the destination is genuinely reachable with no session — the whole
+     point of putting the link there. */
+  const page = await fetch(server.base + '/wiki/en/');
+  assert.equal(page.status, 200, 'the wiki article renders with no session');
+  assert.ok((await page.text()).includes('<article class="wiki-content">'), 'a real article, not the SPA fallback');
+});

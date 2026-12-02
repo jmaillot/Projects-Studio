@@ -6,7 +6,7 @@ lang: en
 slug: deploy-webhooks
 ---
 
-<!-- Derived from docs/DEPLOY.md §17; canonical lives there, drift checked at phase 137. -->
+<!-- Derived from docs/DEPLOY.md §17; canonical lives there, any divergence is a defect in this page. -->
 
 # Webhooks
 

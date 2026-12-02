@@ -6,7 +6,7 @@ lang: en
 slug: mcp-concepts
 ---
 
-<!-- Derived from docs/MCP.md §3–§4; canonical lives there, drift checked at phase 137. -->
+<!-- Derived from docs/MCP.md §3–§4; canonical lives there, any divergence is a defect in this page. -->
 
 # MCP — Concepts
 

@@ -6,7 +6,7 @@ lang: fr
 slug: deploy-backup-destinations
 ---
 
-<!-- Dérivé de docs/DEPLOY.md §20–§22 (destinations S3, FTP/FTPS, SMB, durcissement FTPS) ; la version canonique s’y trouve, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/DEPLOY.md §20–§22 (destinations S3, FTP/FTPS, SMB, durcissement FTPS) ; la version canonique s’y trouve, toute divergence est un défaut de cette page. -->
 
 # Destinations de sauvegarde distantes (S3/FTP/FTPS/SMB)
 
@@ -267,6 +267,6 @@ avant de soupçonner les identifiants ou TLS.
   les CA système s’applique comme ci-dessus.
 - **TLS implicite** — TLS dès le premier octet, conventionnellement port 990. Il n’y a
   **pas encore de seam d’environnement pour le TLS implicite** : si votre serveur ne
-  parle que le TLS implicite, activez son écoute explicite ou attendez une phase
+  parle que le TLS implicite, activez son écoute explicite ou attendez une version
   ultérieure. Ne pointez pas `FTP_PORT` vers 990 avec `FTP_SECURE=true` — le client
   enverra un AUTH en clair sur un socket TLS uniquement et le handshake échouera.

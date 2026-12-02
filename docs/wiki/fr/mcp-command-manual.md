@@ -6,7 +6,7 @@ lang: fr
 slug: mcp-command-manual
 ---
 
-<!-- Dérivé de docs/MCP.md §5–§7 (moitié française) ; le canonique vit là-bas, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/MCP.md §5–§7 (moitié française) ; le canonique vit là-bas, toute divergence est un défaut de cette page. -->
 
 # MCP — Manuel des commandes (61 outils)
 
@@ -1052,7 +1052,7 @@ ce qui référence l'ancienne URL casse.
 
 ## Sauvegardes & gouvernance
 
-Lectures d'exploitation d'instance (Phase 128) — l'accès est gouverné
+Lectures d'exploitation d'instance — l'accès est gouverné
 par les **rôles d'instance**, pas par le scope de la clé.
 
 ### `get_backup_status` / `list_backup_runs`

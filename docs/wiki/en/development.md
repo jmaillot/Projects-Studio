@@ -54,7 +54,7 @@ The suite uses the Node built-in test runner — no test framework dependency:
 node --test --test-concurrency=2 test/*.test.mjs   # what `npm test` runs
 npm test              # the whole suite: auth/tenancy, membership, privacy,
                       # backups, OIDC docs pins, migration and more
-npm run test:privacy  # phase 3 privacy matrix only
+npm run test:privacy  # privacy matrix only
 ```
 
 The suites spawn `server.js` on an ephemeral loopback port with a temporary

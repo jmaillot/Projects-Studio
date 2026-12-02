@@ -6,7 +6,7 @@ lang: en
 slug: mcp-command-manual
 ---
 
-<!-- Derived from docs/MCP.md §5–§7; canonical lives there, drift checked at phase 137. -->
+<!-- Derived from docs/MCP.md §5–§7; canonical lives there, any divergence is a defect in this page. -->
 
 # MCP — Command Manual (61 Tools)
 
@@ -1039,7 +1039,7 @@ old URL breaks.
 
 ## Backups & governance
 
-Instance-ops reads (Phase 128) — access is governed by the **instance
+Instance-ops reads — access is governed by the **instance
 roles**, not by the key's scope.
 
 ### `get_backup_status` / `list_backup_runs`

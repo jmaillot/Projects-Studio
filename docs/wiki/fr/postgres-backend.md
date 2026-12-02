@@ -6,12 +6,12 @@ lang: fr
 slug: postgres-backend
 ---
 
-<!-- Dérivé de docs/DEPLOY.md §14 + docs/POSTGRES.md (page fusionnée unique — aucune page postgres dupliquée) ; les versions canoniques s’y trouvent, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/DEPLOY.md §14 + docs/POSTGRES.md (page fusionnée unique — aucune page postgres dupliquée) ; les versions canoniques s’y trouvent, toute divergence est un défaut de cette page. -->
 
 # Backend Postgres
 
-Par défaut, l’application stocke tout dans SQLite sur le volume `/data`. Depuis la
-phase 45, le serveur peut aussi tourner sur **Postgres** : quand la variable
+Par défaut, l’application stocke tout dans SQLite sur le volume `/data`. Le serveur peut
+aussi tourner sur **Postgres** : quand la variable
 d’environnement `DB_URL` contient une URL `postgres://`, le processus se connecte via
 le pilote `pg` au démarrage ; quand `DB_URL` est absente ou vide, le comportement est
 identique à l’octet près à l’avant — `node:sqlite` pur, zéro dépendance à l’exécution.

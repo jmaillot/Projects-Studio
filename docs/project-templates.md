@@ -2,13 +2,13 @@
 
 Two template systems coexist:
 
-1. **User templates** (Phase 66) — created and managed in **Settings → Templates**,
+1. **User templates** — created and managed in **Settings → Templates**,
    stored in the workspace document (`doc.templates[]`), instantiable from the
    task or project creation flows.
 2. **The built-in starter catalogue** (legacy) — seven templates frozen in the code,
    offered only in the "New project" modal as a starting point.
 
-## 1. User templates (Phase 66)
+## 1. User templates
 
 ### Where they live
 
@@ -172,7 +172,7 @@ French bytes into the template-ui chunk (the "no French bytes" gate of the EN bu
 - **Forgetting a locale** (built-in catalogue): the name displays as a raw key in the
   missing language. The i18n scan gate (`npm run i18n:scan`) rejects it.
 - **Misaligning `tasks` and the `task.N` keys**: broken or never-used titles.
-- **Rebuilding subtask objects in a template pass**: the Phase 65 whitelist mutates
+- **Rebuilding subtask objects in a template pass**: the subtask whitelist mutates
   **in place** — a `.map()` that recreates the objects drops
   `{ id, parentId, position }` and flattens the tree (pitfall documented in
   `src/core/templates.js`).

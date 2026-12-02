@@ -6,7 +6,7 @@ lang: en
 slug: deploy-first-run-accounts
 ---
 
-<!-- Derived from docs/DEPLOY.md §7 and §8 (first-run checks, accounts/workspaces, SMTP); canonical lives there, drift checked at phase 137. -->
+<!-- Derived from docs/DEPLOY.md §7 and §8 (first-run checks, accounts/workspaces, SMTP); canonical lives there, any divergence is a defect in this page. -->
 
 # First Run & Accounts
 

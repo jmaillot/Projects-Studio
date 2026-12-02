@@ -6,7 +6,7 @@ lang: en
 slug: deploy-key-custody-totp
 ---
 
-<!-- Derived from docs/DEPLOY.md §13 (byte-exact runbook copy); canonical lives there, drift checked at phase 137. -->
+<!-- Derived from docs/DEPLOY.md §13 (byte-exact runbook copy); canonical lives there, any divergence is a defect in this page. -->
 
 # Key Custody & TOTP Rotation
 
@@ -66,8 +66,8 @@ one-click links stop verifying and the email's footer link becomes the only
 working unsubscribe path for older digests. This is expected behavior, not
 data loss — unsubscribe tokens are stateless (no table, no migration), so
 there is nothing to re-wrap. Recipients who click a stale link should use the
-footer settings link instead. (The Phase 42 unsubscribe endpoint will answer
-one-click POSTs without redirecting, per RFC 8058 §3.1.)
+footer settings link instead. The unsubscribe endpoint answers one-click POSTs
+without redirecting, per RFC 8058 §3.1.
 
 The instance now serves `GET`/`POST /unsubscribe/:token`: mail clients'
 one-click POSTs are honored server-side whenever the List-Unsubscribe-Post
@@ -111,8 +111,8 @@ locked out of login (503 `masterKeyMissing`) — the failure mode this check
 exists to prevent. The envelope rows are untouched in that case; recovering is
 easy (see the recovery note below), but preventing it is easier.
 
-1. **Image currency.** Verify the deployed image actually contains the Phase 26
-   re-wrap pass — an image built from older code has no re-wrap pass at all,
+1. **Image currency.** Verify the deployed image actually contains the re-wrap
+   pass — an image built from older code has no re-wrap pass at all,
    and rotating onto it is the classic lock-out:
 
    ```sh

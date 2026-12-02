@@ -6,7 +6,7 @@ lang: en
 slug: deploy-backup-destinations
 ---
 
-<!-- Derived from docs/DEPLOY.md §20–§22 (S3, FTP/FTPS, SMB destinations, FTPS hardening); canonical lives there, drift checked at phase 137. -->
+<!-- Derived from docs/DEPLOY.md §20–§22 (S3, FTP/FTPS, SMB destinations, FTPS hardening); canonical lives there, any divergence is a defect in this page. -->
 
 # Off-Site Backup Destinations (S3/FTP/FTPS/SMB)
 
@@ -263,6 +263,6 @@ passive range before suspecting credentials or TLS.
 - **Implicit TLS** — TLS from the first byte, conventionally port 990.
   There is **no env seam for implicit TLS yet**: if your server only
   speaks implicit TLS, either enable its explicit-TLS listener or wait
-  for a future phase. Do not point `FTP_PORT` at 990 with
+  for a future release. Do not point `FTP_PORT` at 990 with
   `FTP_SECURE=true` — the client will send plaintext AUTH on a TLS-only
   socket and the handshake will fail.

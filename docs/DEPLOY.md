@@ -1,6 +1,55 @@
 # Deploying Projects Studio
 
-This guide takes a fresh Ubuntu/Debian server to a working HTTPS instance behind Traefik.
+> ## TL;DR
+>
+> **One container.** Traefik (HTTPS) → `projects-studio` container (:8080) → SQLite
+> (or Postgres) on a Docker volume. No external database, no runtime npm dependencies.
+>
+> **The short path to production:**
+>
+> 1. DNS record + ports 80/443 open, Traefik network present (§0–§3).
+> 2. Clone the repo to `/opt/projects` with a read-only deploy key (§4).
+> 3. `cp .env.example .env`, set `PRJSTUDIO_HOST`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`
+>    and a `MASTER_KEY` (2FA encryption — losing it locks out 2FA). `docker compose
+>    up -d --build` (§5–§6).
+> 4. Backups: the `--backup` CLI is the legacy escape hatch — the **in-app backup
+>    engine** (§9) builds tar.gz archives (DB + uploaded files) on a cron schedule
+>    with GFS retention, and can mirror off-site to S3 (§20), FTP/FTPS (§21/§22)
+>    or SMB (§21). Keep archives on a separate volume (§19).
+> 5. Updates: `./backup.sh && git pull && docker compose up -d --build` (§10).
+>
+> **Know before you go:**
+>
+> - `WORKSPACE_CREATION` (default **closed**) gates who may create workspaces —
+>   independent of `ALLOW_SIGNUP`. `SUPER_ACCESS` (default **open**) gates the
+>   instance admin's entry into foreign workspaces (§5, §8).
+> - SSO via Microsoft Entra OIDC: three mutually exclusive modes — `pkce`
+>   (default, credential-less), `secret`, `cert` — plus group mapping on
+>   /governance (§5).
+> - Optional surfaces, all off unless configured: SMTP invite email, MCP server
+>   at `/mcp` with API keys (§15), browser push with VAPID keys (§16), Teams
+>   webhooks (§17), installable PWA, root-domain only (§18), Postgres backend
+>   via `DB_URL` (§14).
+> - Secrets never leave `.env` (mode 600): `MASTER_KEY`, `DB_URL`, SMTP/S3/FTP/SMB
+>   credentials, VAPID private key.
+>
+> ## Section map
+>
+> | § | Topic |
+> |---|-------|
+> | 0–6 | Prerequisites, DNS, Docker, firewall, deploy key, `.env` (incl. SSO/OIDC), first start |
+> | 7–8 | First-run checks; accounts, workspaces, roles, invites, SMTP |
+> | 9 | Backups & restore (legacy CLI vs in-app engine), NTP posture |
+> | 10–12 | Updates & rollback, troubleshooting, operational limits |
+> | 13 | `MASTER_KEY` custody & rotation (2FA encryption) |
+> | 14 | Postgres backend (`DB_URL`) |
+> | Appendix | Minimal Traefik |
+> | 15–18 | MCP server, browser push (VAPID), Teams webhooks, PWA |
+> | 19–22 | Backup archive volume & naming, S3 / FTP-FTPS-SMB destinations, FTPS hardening |
+>
+> ---
+>
+> This guide takes a fresh Ubuntu/Debian server to a working HTTPS instance behind Traefik.
 For local development instead, see [`DEVELOPMENT.md`](DEVELOPMENT.md).
 The app runs as **one container**: a Node 24 process serves the built SPA and a JSON API,
 and stores everything in SQLite on a Docker volume. There is no external database and no
@@ -145,7 +194,7 @@ APP_URL=
 ADMIN_EMAIL=you@example.com
 ADMIN_PASSWORD=<long unique password>
 ADMIN_NAME=Your Name
-WORKSPACE_NAME=Projects Studio
+WORKSPACE_NAME=Project1
 WORKSPACE_SLUG=projects-studio
 PUID=1000
 PGID=1000
@@ -155,7 +204,7 @@ WORKSPACE_CREATION=true
 # Super-access gate: 'true' | 'false'. Unset = true (the instance admin may
 # enter any workspace owner-like; 'false' closes foreign entry).
 SUPER_ACCESS=
-# Optional admission doors (Phase 75). Comma-separated email-domain allowlists.
+# Optional admission doors. Comma-separated email-domain allowlists.
 ALLOW_SIGNUP_DOMAINS=
 ALLOW_INVITE_DOMAINS=
 SEED_DATA=true
@@ -188,7 +237,7 @@ entry (`404`), the workspace switcher lists only real memberships, and the gover
 console) stay intact. Changing it requires a restart. Exposed as the boolean `superAccess`
 field of `/api/config`.
 
-`ALLOW_SIGNUP_DOMAINS` and `ALLOW_INVITE_DOMAINS` are the two admission doors (Phase 75).
+`ALLOW_SIGNUP_DOMAINS` and `ALLOW_INVITE_DOMAINS` are the two admission doors.
 Each takes a comma-separated list of email domains and is tri-state: **unset** = door off
 (signup behaves as before, fail-open; `ALLOW_INVITE_DOMAINS` unset **inherits**
 `ALLOW_SIGNUP_DOMAINS`), **set-but-empty** = deny-all for that door — a deliberate,
@@ -1163,8 +1212,8 @@ one-click links stop verifying and the email's footer link becomes the only
 working unsubscribe path for older digests. This is expected behavior, not
 data loss — unsubscribe tokens are stateless (no table, no migration), so
 there is nothing to re-wrap. Recipients who click a stale link should use the
-footer settings link instead. (The Phase 42 unsubscribe endpoint will answer
-one-click POSTs without redirecting, per RFC 8058 §3.1.)
+footer settings link instead. The unsubscribe endpoint answers one-click POSTs
+without redirecting, per RFC 8058 §3.1.
 
 The instance now serves `GET`/`POST /unsubscribe/:token`: mail clients'
 one-click POSTs are honored server-side whenever the List-Unsubscribe-Post
@@ -1208,8 +1257,8 @@ locked out of login (503 `masterKeyMissing`) — the failure mode this check
 exists to prevent. The envelope rows are untouched in that case; recovering is
 easy (see the recovery note below), but preventing it is easier.
 
-1. **Image currency.** Verify the deployed image actually contains the Phase 26
-   re-wrap pass — an image built from older code has no re-wrap pass at all,
+1. **Image currency.** Verify the deployed image actually contains the re-wrap
+   pass — an image built from older code has no re-wrap pass at all,
    and rotating onto it is the classic lock-out:
 
    ```sh
@@ -1418,8 +1467,8 @@ incident response.
 
 ## 14. Postgres backend (optional)
 
-By default the app stores everything in SQLite on the `/data` volume. As of Phase 45 the
-server can also run on **Postgres**: when the `DB_URL` environment variable holds a
+By default the app stores everything in SQLite on the `/data` volume. The server can also
+run on **Postgres**: when the `DB_URL` environment variable holds a
 `postgres://` URL, the process connects through the `pg` driver at boot; when `DB_URL` is
 unset or empty, behavior is byte-identical to before — pure `node:sqlite`, zero runtime
 dependencies. `docker-compose.yml` already forwards `DB_URL` from `.env`, so switching is
@@ -1609,7 +1658,7 @@ Notes:
 - If another service already binds 80/443, stop it or integrate with that proxy instead.
 - `tlschallenge` needs port 443 reachable. Use `httpchallenge` if that is not possible.
 
-## 15. MCP server deployment (Phase 46)
+## 15. MCP server deployment
 
 The MCP endpoint lives at `/mcp` (streamable HTTP, JSON-RPC 2.0, hand-rolled on Node
 built-ins — no SDK, D-12 respected). Clients authenticate with a **personal API key**
@@ -1621,8 +1670,8 @@ Full tool manual: [`docs/MCP.md`](docs/MCP.md).
 
 `server.js` imports `mcp.js` at runtime, so the runtime stage of the Dockerfile ships it —
 this is pinned by `test/dependencies.test.mjs` (D-12). If the image boots with
-`ERR_MODULE_NOT_FOUND … /app/mcp.js`, the image predates Phase 46 or the COPY list was
-edited; rebuild from a commit ≥ `b5fb128`.
+`ERR_MODULE_NOT_FOUND … /app/mcp.js`, the image predates the MCP server or the COPY list
+was edited; rebuild from a commit ≥ `b5fb128`.
 
 ### Reverse-proxy requirement: exclude /mcp from forward-auth
 
@@ -1632,7 +1681,7 @@ a forward-auth chain answers the programmatic client with a 302 to the SSO login
 before the request ever reaches the app. Symptom: every `POST /mcp` returns `302` with a
 `location` header pointing at the provider's authorize endpoint.
 
-Fix (same shape as the Phase 43 logo exclusion G-43-4): give `/mcp` its own Traefik router
+Fix (same shape as the logo-exclusion fix): give `/mcp` its own Traefik router
 without the forward-auth middleware, e.g. on the app container's labels:
 
 ```yaml
@@ -1657,7 +1706,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://projects.example.com/mc
 When MCP is not configured (no API key issued) the endpoint still exists but rejects every
 request with 401 — there is no env flag to disable it; not issuing keys is the off switch.
 
-## 16. Browser push: VAPID key custody (Phase 59)
+## 16. Browser push: VAPID key custody
 
 Browser push is signed with a VAPID keypair (RFC 8292). The server owns the
 custody at boot — no CLI step is required to enable push.
@@ -1805,7 +1854,7 @@ and no-cache headers; all manifest icons resolve over the network (200s, no
 (`/sw.js`, no-cache). Fix whichever of those three is failing — the app code
 itself needs no changes.
 
-## 19. Backup task archives: location & separate volume (Phase 87)
+## 19. Backup task archives: location & separate volume
 
 Scheduled backup task archives (and manual Run-now archives) land in the
 **backup archive directory**. Default is `DATA_DIR/backups` — zero config for
@@ -1859,7 +1908,7 @@ $BACKUPS_DIR/
 The boot sweep also still collects legacy `DATA_DIR/tmp/backup-*` debris from
 pre-amendment runs, so upgrades self-clean.
 
-## 20. Off-site S3 destination for backup tasks (Phase 88)
+## 20. Off-site S3 destination for backup tasks
 
 Backup tasks can mirror every archive to an **S3-compatible object store**
 (AWS S3, MinIO, Cloudflare R2, Wasabi, …) after the local publish succeeds.
@@ -1888,7 +1937,7 @@ route is a no-op refusal — the feature is fully invisible to operators.
 1. Create the bucket and credentials with **s3:PutObject / s3:GetObject /
    s3:DeleteObject / s3:ListBucket / s3:AbortMultipartUpload** on the bucket:
    - `s3:GetObject` — read-back is used for the post-upload integrity verify
-     and Phase 89's restore path;
+     and the restore path;
    - `s3:DeleteObject` — the probe writes and deletes a marker object under
      `projects-studio-probe/*` (scope the permission to that prefix if you can — without
      it every probe ends in the `deleteFailed` warning);
@@ -1938,7 +1987,7 @@ and a 300-char sliced error (never a secret), and the regular backup failure
 email fires (with a recovery email when a later run uploads clean). The run
 history shows the multipart parts progress while an upload is in flight.
 
-## 21. FTP/FTPS destination for backup tasks (Phase 98)
+## 21. FTP/FTPS destination for backup tasks
 
 Backup tasks can mirror every archive to an **FTP/FTPS server** after the
 local publish succeeds. Zero config = off-site copy disabled; the
@@ -2016,7 +2065,7 @@ probe's warning posture, an FTP server that cannot delete the probe marker
 cannot be trusted for the write+delete lifecycle, so the probe reports the
 failure and probe-at-save refuses the save.
 
-### SMB destination (Phase 100)
+### SMB destination
 
 Backup tasks can also mirror every archive to an **SMB/CIFS server** after
 the local publish succeeds — same local-first posture as FTP (§21) and S3

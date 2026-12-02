@@ -6,7 +6,7 @@ lang: fr
 slug: mcp-connect-agent
 ---
 
-<!-- Dérivé de docs/MCP.md §1–§2 (moitié française) ; le canonique vit là-bas, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/MCP.md §1–§2 (moitié française) ; le canonique vit là-bas, toute divergence est un défaut de cette page. -->
 
 # MCP — Connecter un agent
 

@@ -58,7 +58,7 @@ node --test --test-concurrency=2 test/*.test.mjs   # ce que `npm test` exécute
 npm test              # toute la suite : authentification et isolation par espace
                       # de travail, membership, vie privée, sauvegardes, épingles de
                       # docs OIDC, migrations…
-npm run test:privacy  # matrice de vie privée (phase 3) seulement
+npm run test:privacy  # matrice de vie privée seulement
 ```
 
 Les suites démarrent `server.js` sur un port local éphémère avec un `DATA_DIR`

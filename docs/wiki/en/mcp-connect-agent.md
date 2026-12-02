@@ -6,7 +6,7 @@ lang: en
 slug: mcp-connect-agent
 ---
 
-<!-- Derived from docs/MCP.md §1–§2; canonical lives there, drift checked at phase 137. -->
+<!-- Derived from docs/MCP.md §1–§2; canonical lives there, any divergence is a defect in this page. -->
 
 # MCP — Connect an Agent
 

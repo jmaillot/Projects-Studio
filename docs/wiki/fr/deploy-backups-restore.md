@@ -6,7 +6,7 @@ lang: fr
 slug: deploy-backups-restore
 ---
 
-<!-- Dérivé de docs/DEPLOY.md §9 et §19 (sauvegardes, restauration, emplacement/volume des archives) ; la version canonique s’y trouve, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/DEPLOY.md §9 et §19 (sauvegardes, restauration, emplacement/volume des archives) ; la version canonique s’y trouve, toute divergence est un défaut de cette page. -->
 
 # Sauvegardes et restauration
 

@@ -6,7 +6,7 @@ lang: fr
 slug: deploy-first-run-accounts
 ---
 
-<!-- Dérivé de docs/DEPLOY.md §7 et §8 (vérifications de premier démarrage, comptes/espaces de travail, SMTP) ; la version canonique s’y trouve, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/DEPLOY.md §7 et §8 (vérifications de premier démarrage, comptes/espaces de travail, SMTP) ; la version canonique s’y trouve, toute divergence est un défaut de cette page. -->
 
 # Premier démarrage et comptes
 

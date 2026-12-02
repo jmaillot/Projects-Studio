@@ -6,7 +6,7 @@ lang: fr
 slug: deploy-quickstart
 ---
 
-<!-- Dérivé de docs/DEPLOY.md §0 et §6 ; la version canonique s’y trouve, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/DEPLOY.md §0 et §6 ; la version canonique s’y trouve, toute divergence est un défaut de cette page. -->
 
 # Auto-hébergement : démarrage rapide
 
@@ -70,12 +70,14 @@ WORKSPACE_SLUG=projects-studio
 PUID=1000
 PGID=1000
 ALLOW_SIGNUP=false
-# Workspace creation gate: 'true' | 'false'. Unset = false (operators only).
+# Garde de création d’espaces de travail : 'true' | 'false'. Absente = false
+# (opérateurs uniquement).
 WORKSPACE_CREATION=true
-# Super-access gate: 'true' | 'false'. Unset = true (the instance admin may
-# enter any workspace owner-like; 'false' closes foreign entry).
+# Garde de super-access : 'true' | 'false'. Absente = true (l’admin d’instance
+# peut entrer dans n’importe quel espace de travail avec les droits d’un
+# propriétaire ; 'false' ferme l’entrée étrangère).
 SUPER_ACCESS=
-# Optional admission doors (Phase 75). Comma-separated email-domain allowlists.
+# Portes d’admission optionnelles. Listes de domaines e-mail séparés par des virgules.
 ALLOW_SIGNUP_DOMAINS=
 ALLOW_INVITE_DOMAINS=
 SEED_DATA=true

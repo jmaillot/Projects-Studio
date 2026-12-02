@@ -6,12 +6,12 @@ lang: en
 slug: postgres-backend
 ---
 
-<!-- Derived from docs/DEPLOY.md §14 + docs/POSTGRES.md (single merged page — no duplicate postgres page exists); canonicals live there, drift checked at phase 137. -->
+<!-- Derived from docs/DEPLOY.md §14 + docs/POSTGRES.md (single merged page — no duplicate postgres page exists); canonicals live there, any divergence is a defect in this page. -->
 
 # Postgres Backend
 
-By default the app stores everything in SQLite on the `/data` volume. As of Phase 45 the
-server can also run on **Postgres**: when the `DB_URL` environment variable holds a
+By default the app stores everything in SQLite on the `/data` volume. The server can also
+run on **Postgres**: when the `DB_URL` environment variable holds a
 `postgres://` URL, the process connects through the `pg` driver at boot; when `DB_URL` is
 unset or empty, behavior is byte-identical to before — pure `node:sqlite`, zero runtime
 dependencies. `docker-compose.yml` already forwards `DB_URL` from `.env`, so switching is

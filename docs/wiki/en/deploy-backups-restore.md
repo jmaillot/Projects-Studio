@@ -6,7 +6,7 @@ lang: en
 slug: deploy-backups-restore
 ---
 
-<!-- Derived from docs/DEPLOY.md §9 and §19 (backups, restore, archive location/volume); canonical lives there, drift checked at phase 137. -->
+<!-- Derived from docs/DEPLOY.md §9 and §19 (backups, restore, archive location/volume); canonical lives there, any divergence is a defect in this page. -->
 
 # Backups & Restore
 

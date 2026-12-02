@@ -1160,7 +1160,7 @@ working through redirects, but anything referencing the old URL breaks.
 
 ### Backups & governance
 
-Instance-ops reads (Phase 128) — access is governed by the **instance
+Instance-ops reads — access is governed by the **instance
 roles**, not by the key's scope.
 
 #### `get_backup_status` / `list_backup_runs`

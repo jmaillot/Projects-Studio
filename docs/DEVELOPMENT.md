@@ -39,7 +39,7 @@ the client falls back to local demo mode.
 node --test --test-concurrency=2 test/*.test.mjs   # what `npm test` runs
 npm test              # the whole suite: auth/tenancy, membership, privacy, backups,
                       # OIDC docs pins, migration and more (real servers)
-npm run test:privacy  # phase 3 privacy matrix only
+npm run test:privacy  # privacy matrix only
 ```
 
 Both spawn `server.js` on an ephemeral loopback port with a temporary `DATA_DIR`; they need

@@ -6,7 +6,7 @@ lang: en
 slug: deploy-quickstart
 ---
 
-<!-- Derived from docs/DEPLOY.md §0 and §6; canonical lives there, drift checked at phase 137. -->
+<!-- Derived from docs/DEPLOY.md §0 and §6; canonical lives there, any divergence is a defect in this page. -->
 
 # Self-Hosting Quick Start
 
@@ -73,7 +73,7 @@ WORKSPACE_CREATION=true
 # Super-access gate: 'true' | 'false'. Unset = true (the instance admin may
 # enter any workspace owner-like; 'false' closes foreign entry).
 SUPER_ACCESS=
-# Optional admission doors (Phase 75). Comma-separated email-domain allowlists.
+# Optional admission doors. Comma-separated email-domain allowlists.
 ALLOW_SIGNUP_DOMAINS=
 ALLOW_INVITE_DOMAINS=
 SEED_DATA=true

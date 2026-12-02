@@ -6,7 +6,7 @@ lang: fr
 slug: mcp-concepts
 ---
 
-<!-- Dérivé de docs/MCP.md §3–§4 (moitié française) ; le canonique vit là-bas, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/MCP.md §3–§4 (moitié française) ; le canonique vit là-bas, toute divergence est un défaut de cette page. -->
 
 # MCP — Concepts
 

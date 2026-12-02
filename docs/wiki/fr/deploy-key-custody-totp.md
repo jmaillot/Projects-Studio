@@ -6,7 +6,7 @@ lang: fr
 slug: deploy-key-custody-totp
 ---
 
-<!-- Dérivé de docs/DEPLOY.md §13 (copie du manuel au octet près) ; la version canonique s’y trouve, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/DEPLOY.md §13 (copie du manuel au octet près) ; la version canonique s’y trouve, toute divergence est un défaut de cette page. -->
 
 # Garde des clés et rotation TOTP
 
@@ -70,8 +70,8 @@ page de l’e-mail devient le seul chemin de désinscription fonctionnel pour le
 anciens résumés. C’est un comportement attendu, pas une perte de données — les tokens
 de désinscription sont sans état (aucune table, aucune migration), donc il n’y a rien
 à ré-emballer. Les destinataires qui cliquent un lien périmé doivent utiliser le lien
-de réglages en pied de page. (Le point de terminaison de désinscription de la phase 42
-répondra aux POST en un clic sans redirection, conformément à la RFC 8058 §3.1.)
+de réglages en pied de page. Le point de terminaison de désinscription répond aux POST en
+un clic sans redirection, conformément à la RFC 8058 §3.1.
 
 L’instance sert désormais `GET`/`POST /unsubscribe/:token` : les POST en un clic des
 clients de messagerie sont honorés côté serveur chaque fois que l’en-tête
@@ -120,7 +120,7 @@ restent intactes dans ce cas ; la récupération est facile (voir la note de ré
 ci-dessous), mais l’éviter est plus simple.
 
 1. **Actualité de l’image.** Vérifiez que l’image déployée contient réellement le
-   passage de ré-emballage de la phase 26 — une image construite depuis un code plus
+   passage de ré-emballage — une image construite depuis un code plus
    ancien n’a aucun passage de ré-emballage, et tourner dessus est le blocage classique :
 
    ```sh

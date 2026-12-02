@@ -6,7 +6,7 @@ lang: fr
 slug: deploy-vapid-push
 ---
 
-<!-- Dérivé de docs/DEPLOY.md §16 ; la version canonique s’y trouve, dérive vérifiée à la phase 137. -->
+<!-- Dérivé de docs/DEPLOY.md §16 ; la version canonique s’y trouve, toute divergence est un défaut de cette page. -->
 
 # Clés Web Push (VAPID)
 

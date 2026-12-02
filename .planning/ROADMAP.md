@@ -31,7 +31,7 @@
 - [x] **Phase 134: Docs Refresh, Triage & Wiki Content Structure** — refresh all canonical docs + full README rewrite, classify every doc, define the wiki page inventory and outline
 - [x] **Phase 135: Wiki Site at /wiki/** — serve + render markdown, Projects-Studio-styled UI, nav, search, EN/FR switcher
 - [x] **Phase 136: Screenshot Pipeline** — re-runnable Playwright script, seeded demo instance, DOM-box annotations, visual verification (completed 2026-12-02)
-- [ ] **Phase 137: Integration & Quality** — Help-popover + README links, tests, owner rulings check, CHANGELOG
+- [x] **Phase 137: Integration & Quality** — Help-popover + README links, tests, owner rulings check, CHANGELOG (completed 2026-12-02)
 
 ### Phase Details
 
@@ -48,18 +48,18 @@
   5. Wiki pages exist as Markdown files in the repo (e.g. `docs/wiki/`) with front-matter (title, order, section), editable by the owner without touching code (WIKI-04).
 
 **Plans**: 11 plans
-- [ ] 134-01-PLAN.md — Tracer: wiki scaffold + front-matter schema + structure test + DEVELOPMENT refresh → derived page pair (WIKI-04, WIKI-16)
-- [ ] 134-02-PLAN.md — README.md full rewrite against the current app (WIKI-16)
-- [ ] 134-03-PLAN.md — DEPLOY.md refresh with pin discipline (WIKI-16)
-- [ ] 134-04-PLAN.md — MCP/POSTGRES/project-templates refresh + internal-docs review (WIKI-16)
-- [ ] 134-05-PLAN.md — Triage record + ordered bilingual wiki outline + sentinel-gated coverage assertions (WIKI-01, WIKI-02, WIKI-03)
-- [ ] 134-06-PLAN.md — User Guide EN pass: fresh Home + 13 slugs (WIKI-02, WIKI-04)
-- [ ] 134-07-PLAN.md — User Guide FR pass: 14 mirrors (WIKI-02, WIKI-04)
-- [ ] 134-08-PLAN.md — Developer Guide core: quickstart→backup destinations incl. three-mode OIDC (EN+FR) (WIKI-03, WIKI-04)
-- [ ] 134-09-PLAN.md — Developer Guide ops (EN pass): updates→contributing + merged postgres page (WIKI-03, WIKI-04)
-- [ ] 134-10-PLAN.md — MCP wiki pages derived at the language seam (EN+FR) (WIKI-03, WIKI-04)
-- [ ] 134-11-PLAN.md — Phase gate: coverage sentinel + full enforcement run (WIKI-04)
-- [ ] 134-12-PLAN.md — Developer Guide ops FR pass: 8 mirrors (WIKI-03, WIKI-04)
+- [x] 134-01-PLAN.md — Tracer: wiki scaffold + front-matter schema + structure test + DEVELOPMENT refresh → derived page pair (WIKI-04, WIKI-16)
+- [x] 134-02-PLAN.md — README.md full rewrite against the current app (WIKI-16)
+- [x] 134-03-PLAN.md — DEPLOY.md refresh with pin discipline (WIKI-16)
+- [x] 134-04-PLAN.md — MCP/POSTGRES/project-templates refresh + internal-docs review (WIKI-16)
+- [x] 134-05-PLAN.md — Triage record + ordered bilingual wiki outline + sentinel-gated coverage assertions (WIKI-01, WIKI-02, WIKI-03)
+- [x] 134-06-PLAN.md — User Guide EN pass: fresh Home + 13 slugs (WIKI-02, WIKI-04)
+- [x] 134-07-PLAN.md — User Guide FR pass: 14 mirrors (WIKI-02, WIKI-04)
+- [x] 134-08-PLAN.md — Developer Guide core: quickstart→backup destinations incl. three-mode OIDC (EN+FR) (WIKI-03, WIKI-04)
+- [x] 134-09-PLAN.md — Developer Guide ops (EN pass): updates→contributing + merged postgres page (WIKI-03, WIKI-04)
+- [x] 134-10-PLAN.md — MCP wiki pages derived at the language seam (EN+FR) (WIKI-03, WIKI-04)
+- [x] 134-11-PLAN.md — Phase gate: coverage sentinel + full enforcement run (WIKI-04)
+- [x] 134-12-PLAN.md — Developer Guide ops FR pass: 8 mirrors (WIKI-03, WIKI-04)
 
 ### Phase 135: Wiki Site at /wiki/
 
@@ -74,12 +74,12 @@
   5. Every page is available in EN and FR via a language switcher; FR follows `docs/i18n-fr-glossary.md` (WIKI-09).
 
 **Plans**: 6 plans
-- [ ] 135-01-PLAN.md — Tracer: pure wiki engine — markdown renderer + site logic + unit suite (WIKI-05)
-- [ ] 135-02-PLAN.md — server.js /wiki branch: auth, routing, chrome files, boot.js, wiki.css, assets (WIKI-05, WIKI-06)
-- [ ] 135-03-PLAN.md — Corpus fix: rewrite 6 dead repo-relative links to wiki targets (WIKI-05, WIKI-09)
-- [ ] 135-04-PLAN.md — Client-side search: ranked sidebar live search + per-language index wiring (WIKI-08)
-- [ ] 135-05-PLAN.md — Language switcher + FR chrome fidelity per glossary (WIKI-09)
-- [ ] 135-06-PLAN.md — Phase gate: rendered smoke both languages, scope fences, full suite (WIKI-05..09)
+- [x] 135-01-PLAN.md — Tracer: pure wiki engine — markdown renderer + site logic + unit suite (WIKI-05)
+- [x] 135-02-PLAN.md — server.js /wiki branch: auth, routing, chrome files, boot.js, wiki.css, assets (WIKI-05, WIKI-06)
+- [x] 135-03-PLAN.md — Corpus fix: rewrite 6 dead repo-relative links to wiki targets (WIKI-05, WIKI-09)
+- [x] 135-04-PLAN.md — Client-side search: ranked sidebar live search + per-language index wiring (WIKI-08)
+- [x] 135-05-PLAN.md — Language switcher + FR chrome fidelity per glossary (WIKI-09)
+- [x] 135-06-PLAN.md — Phase gate: rendered smoke both languages, scope fences, full suite (WIKI-05..09)
 
 **UI hint**: yes
 
@@ -116,9 +116,9 @@ Plans:
 **Plans:** 3 plans
 
 Plans:
-- [ ] 137-01-PLAN.md — WIKI-13 discovery: Help-popover wiki anchor + `popover.wiki` in 5 catalogues + README bullet; retires the two phase-135 fences (WIKI-13)
-- [ ] 137-02-PLAN.md — WIKI-14 route coverage: `test/wiki-route.test.mjs` over one real server (auth gate, redirects, cache, 404 page, index, assets, methods) (WIKI-14)
-- [ ] 137-03-PLAN.md — WIKI-15 milestone record: SSO audit artifact + fence, CHANGELOG [3.17.0] + version bump, DEVELOPMENT wiki section, full-suite sweep (WIKI-15, WIKI-14)
+- [x] 137-01-PLAN.md — WIKI-13 discovery: Help-popover wiki anchor + `popover.wiki` in 5 catalogues + README bullet; retires the two phase-135 fences (WIKI-13)
+- [x] 137-02-PLAN.md — WIKI-14 route coverage: `test/wiki-route.test.mjs` over one real server (public access, redirects, cache, 404 page, index, assets, methods) (WIKI-14)
+- [x] 137-03-PLAN.md — WIKI-15 milestone record: SSO audit artifact + fence, CHANGELOG [3.17.0] + version bump, DEVELOPMENT wiki section, full-suite sweep (WIKI-15, WIKI-14)
 
 ### Traceability — v3.17
 
@@ -136,9 +136,9 @@ Plans:
 | WIKI-10 | Phase 136 | Complete |
 | WIKI-11 | Phase 136 | Complete |
 | WIKI-12 | Phase 136 | Complete |
-| WIKI-13 | Phase 137 | Pending |
-| WIKI-14 | Phase 137 | Pending |
-| WIKI-15 | Phase 137 | Pending |
+| WIKI-13 | Phase 137 | Complete |
+| WIKI-14 | Phase 137 | Complete |
+| WIKI-15 | Phase 137 | Complete |
 | WIKI-16 | Phase 134 | Complete |
 
 **Coverage:** 16/16 requirements mapped (phases 134–137), no orphans.
@@ -149,5 +149,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 134. Docs Triage & Wiki Content Structure | 12/12 | Complete | 2026-12-01 |
 | 135. Wiki Site at /wiki/ | 6/6 | Complete | 2026-12-01 |
-| 136. Screenshot Pipeline | 6/6 | Not started | 2026-12-02 |
-| 137. Integration & Quality | 0/? | Not started | - |
+| 136. Screenshot Pipeline | 6/6 | Complete | 2026-12-02 |
+| 137. Integration & Quality | 3/3 | Complete | 2026-12-02 |

@@ -9,11 +9,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [3.17.0] — 2026-12-02 — Documentation Wiki
 
-4 phases (134–137), 27 plans, 128 commits (`d52342cf..HEAD`), 252 files +27595/−293. Zero new
+4 phases (134–137), 27 plans, 142 commits (`d52342cf..HEAD`), 271 files +31075/−297. Zero new
 npm dependencies, zero DDL, zero pin moves. The product now documents itself: a bilingual
 (EN/FR) wiki at `/wiki/*`, written from the running app, served by the app's own server,
-illustrated with screenshots annotated from DOM geometry, and reachable from the sidebar and
-the README.
+illustrated with screenshots annotated from DOM geometry, readable without an account, and
+reachable from the sign-in screen, the sidebar and the README.
 
 - **Docs refresh and wiki content (Phase 134)**: all of `docs/` + `README.md` reviewed against
   the current app (v3.15 MCP v2 surface, v3.16 three-mode OIDC operator surface) with a
@@ -23,8 +23,8 @@ the README.
 - **The wiki site (Phase 135)**: a zero-dependency markdown renderer (`src/core/wiki-md.js`)
   and site logic (`src/core/wiki-site.js`) served from `server.js` at `/wiki/*` — design-token
   styling with dark mode, sidebar + breadcrumbs + prev/next, client-side ranked search per
-  language, EN/FR switcher following the FR glossary, styled not-found page, auth gate and
-  ETag revalidation. CSP `script-src 'self'`: no inline script anywhere.
+  language, EN/FR switcher following the FR glossary, styled not-found page and ETag
+  revalidation. CSP `script-src 'self'`: no inline script anywhere.
 - **Screenshots (Phase 136)**: `npm run wiki:screenshots` boots a throwaway seeded instance,
   captures 12 UI-bearing screens at 1440×900 @2x, and bakes red boxes plus numbered badges
   derived from `locator.boundingBox()` — never eyeballed coordinates. The numbered legend
@@ -36,6 +36,17 @@ the README.
   real server and pins the HTTP contract the renderer suites could not reach; the SSO
   disclosure ruling is now a fence — no page may advertise the OIDC mode in the UI — with a
   negative control proving the probes are alive.
+
+**Public at milestone close (owner decision):** the wiki was gated behind a session, which made
+the hosting guide readable only by people who already had an account — backwards, since the
+guide is what tells a developer how to get one. The auth gate is removed from `handleWiki`, so
+`/wiki/*` (pages, assets, chrome and search index) answers anonymously. This is safe
+structurally rather than by policy: `renderPage()` takes no user parameter, so the document
+cannot vary by viewer, and the corpus carries no per-user data. Two residual exposures are
+accepted and written down in [`135-SECURITY.md`](.planning/phases/135-wiki-site-at-wiki/135-SECURITY.md)
+(R-135-01): the deploy/SSO/TOTP pages describe operator architecture, and the corpus is
+enumerable without a session. The sign-in card now links the wiki, so the docs are reachable
+before access is.
 
 **Fixed at milestone close:** unknown wiki slugs answered **HTTP 200** with a "Page not found"
 body — `sendWikiHtml()` hardcoded `writeHead(200)`, so `curl -f` could not detect the miss and
@@ -54,6 +65,9 @@ Requirements: WIKI-01..16, all discharged. **Full detail:**
 ### Fixed
 
 - **Wiki mobile layout was unusable** — the `@media (max-width: 900px)` block in `src/wiki/wiki.css` sat _before_ the `.wiki-sidebar` / `.wiki-main` base rules. Same specificity (0,1,0), so source order let the base rules win: on every phone the sidebar stayed `position: sticky`, `max-height: 100vh`, `overflow-y: auto` with a desktop divider, turning the nav into a viewport-tall scroll trap that painted over the article (text on text). The block now lives at the end of the file with `overflow-y: visible` and `border-right: none` reset explicitly; a regression test pins the order contract.
+- **Wiki content links were identifiable by colour alone** — `a { text-decoration: none }` left hue as the only affordance, and with the graphite accent a link measured **1.38:1** against body text in light and **1.20:1** in dark (the default dark accent was 2.14:1). WCAG 1.4.1 asks for 3:1 when colour is the only cue. Content links now underline at rest, scoped to `.wiki-content` so nav, pager and breadcrumb links — identified by position — are untouched.
+- **Wiki pages scrolled sideways on phones** — 8 of 62 pages overflowed at 390px (`scrollWidth` up to 928px) because `<pre>` had `overflow-x: auto` while tables and inline code had nothing: the SSO table was 492px wide in a 390px viewport, and the MCP manual carries an 88-character inline command. Tables now render inside a scrolling wrapper and inline code wraps; fenced blocks keep `white-space: pre` and scroll in their own box.
+- **The wiki renderer could break out of a class attribute** — the fence info string was the one token interpolated into markup unescaped, so a committed ` ```x><img/src=x/onerror=alert(1)> ` fence produced `<code class="lang-x><img/src=x/onerror=alert(1)>">`. CSP `script-src 'self'` blocked the handler and the construct was only reachable by committing a hostile file to the repository, so it was never remotely exploitable — but it broke the escape-then-tag invariant the renderer claims. The info string is now reduced to `[A-Za-z0-9_+-]`, which covers every fence the corpus uses.
 - Wiki mobile ergonomics: search box raised to 16px (iOS Safari zoomed the page on focus at 12.5px), nav links raised to 44px tap targets (were 26px), header respects `safe-area-inset-top` in standalone/PWA, mobile header slimmed to 61px.
 
 ### Added

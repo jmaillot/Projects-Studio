@@ -10,8 +10,8 @@ slug: deploy-sso-oidc
 
 # SSO / OIDC (guide opérateur trois modes)
 
-L’application peut déléguer la connexion à un tenant Microsoft Entra (Azure AD) via
-OpenID Connect. Les utilisateurs cliquent alors sur **Continue with Microsoft** sur la
+L’application peut déléguer la connexion à un tenant Microsoft Entra (Azure AD) **ou
+tout fournisseur OIDC standard** via OpenID Connect. Les utilisateurs cliquent alors sur **Continue with Microsoft** sur la
 page de connexion et toute surface d’invitation ; le bouton n’apparaît que lorsque la
 configuration serveur ci-dessous est complète — rien n’est rendu depuis une supposition
 côté client. Cette divulgation de mode vit dans la documentation et le log de boot
@@ -20,8 +20,8 @@ uniquement — jamais dans l’interface.
 ![La carte de connexion avec le bouton Microsoft, avec deux annotations numérotées](assets/deploy-sso-oidc.png)
 
 1. **Continuer avec Microsoft** — la porte SSO. Elle n’est rendue que lorsque
-   `OIDC_ENABLED` et l’ensemble de base sont présents ; une configuration
-   partielle laisse la page exactement telle qu’elle était.
+   `OIDC_ENABLED` et un sélecteur d’identité complet sont présents ; une
+   configuration partielle laisse la page exactement telle qu’elle était.
 2. **Se connecter** — la porte mot de passe. Sous `OIDC_SSO_ONLY=true` elle
    disparaît entièrement, avec les champs au-dessus, et le bouton Microsoft
    devient le seul moyen d’entrer.
@@ -57,12 +57,14 @@ n’est jamais requise pour activer le SSO.
 
 ## Règle d’activation
 
-Le SSO s’active uniquement quand `OIDC_ENABLED=true` **et** que l’ensemble de base
-(`OIDC_TENANT_ID`, `OIDC_CLIENT_ID`) est présent. `OIDC_CLIENT_SECRET` ne fait PAS partie
-de l’ensemble d’activation : avec l’ensemble de base seul, l’application tourne en mode
-`pkce`. Un ensemble de base partiel (tenant ou client ID manquant) est traité exactement
-comme un SSO désactivé — les routes répondent un 404 simple et ne révèlent rien
-(fail-closed, no-oracle).
+Le SSO s’active uniquement quand `OIDC_ENABLED=true` **et** qu’exactement un sélecteur
+d’identité est défini — `OIDC_TENANT_ID` (Microsoft Entra) ou `OIDC_ISSUER_URL` (tout
+fournisseur OIDC standard). Les deux définis → refus au boot avec une erreur nommée
+`oidc:` (fail-closed) ; aucun → SSO désactivé. `OIDC_CLIENT_SECRET` ne fait PAS partie de
+l’ensemble d’activation : avec un sélecteur valide seul, l’application tourne en mode
+`pkce`. Un sélecteur partiel est traité exactement comme un SSO désactivé — les routes
+répondent un 404 simple et ne révèlent rien (fail-closed, no-oracle). `OIDC_CLIENT_ID`
+est requis dans tous les modes.
 
 ## Validation au boot (fail-closed)
 
@@ -119,14 +121,37 @@ tout changement exige un redémarrage du conteneur :
 | Variable | Modes | Default | Effect |
 |----------|-------|---------|--------|
 | `OIDC_ENABLED` | all | `false` | Master switch: `false` → SSO off, routes answer 404 |
-| `OIDC_TENANT_ID` | all | — (required) | Entra tenant GUID; missing → SSO off (no-oracle) |
+| `OIDC_TENANT_ID` | Entra selector | — (one selector required) | Entra tenant GUID; the Entra selector. Exactly one of `OIDC_TENANT_ID` / `OIDC_ISSUER_URL` is required — both → boot refusal, neither → SSO off (no-oracle) |
+| `OIDC_ISSUER_URL` | generic selector | — (one selector required) | Generic issuer URL; the generic selector. Set **or** `OIDC_TENANT_ID`, never both (both → boot refusal) |
 | `OIDC_CLIENT_ID` | all | — (required) | Application (client) ID; missing → SSO off (no-oracle) |
 | `OIDC_CLIENT_SECRET` (+`_FILE`) | selects `secret` | — | Presence (trimmed non-empty) → mode `secret`; inline + `_FILE` both set → boot refusal |
 | `OIDC_CLIENT_CERT` (+`_FILE`) | selects `cert` | — | Presence → mode `cert`; requires `OIDC_CLIENT_KEY` or boot refusal. `\n` escapes in single-line values are un-escaped for PEM convenience |
 | `OIDC_CLIENT_KEY` (+`_FILE`) | `cert` only | — | RSA ≥2048 private key, must pair with the cert (SPKI digest); `_FILE` must be owner-only 0600; invisible (ignored) in `secret`/`pkce` modes |
 | `OIDC_SSO_ONLY` | all | `false` | `true` → password sign-in path closed (`/api/auth/login` answers 404); reversible |
 | `OIDC_SCOPES` | all | `openid profile email` | Overrides the requested scope string |
-| `OIDC_TRUST_TENANT_EMAIL` | all | `false` | `true` → pinned-tenant members substitute for `email_verified` (see linking policy below) |
+| `OIDC_TRUST_TENANT_EMAIL` | Entra only | `false` | `true` → pinned-tenant members substitute for `email_verified` (see the Entra linking policy); ignored in generic mode |
+
+## Fournisseurs OIDC génériques (Google, Okta, Keycloak, Authentik)
+
+Définissez exactement un sélecteur d’identité : `OIDC_ISSUER_URL` est le sélecteur de
+tout fournisseur non-Entra. Le bouton de connexion reste libellé **Continue with
+Microsoft** en v3.18 — l’image de marque de l’interface n’est pas encore adaptée au
+fournisseur, mais le flux derrière est générique.
+
+- **Liaison littérale de la claim.** L’id_token doit porter `email_verified` comme
+  booléen JSON `true` ; absent, `false`, la chaîne `"true"` ou `1` ne lient ni ne
+  provisionnent jamais. Réparez-le à l’IdP.
+- **`OIDC_TRUST_TENANT_EMAIL` n’a aucun effet** en mode générique — c’est un flag
+  Entra uniquement.
+- **Les groupes résolvent UNMAPPED :** le mapping groupe-à-espace de travail reste
+  Entra uniquement en v3.18.
+- **La table AADSTS est Entra uniquement ;** un fournisseur générique ne surface aucun
+  détail IdP.
+
+Les recettes canoniques par fournisseur (type de client, URI de redirection, issuer, mode
+et le mapping `email_verified` d’Authentik) vivent dans `docs/DEPLOY.md` → `Generic OIDC
+providers` → les titres `##### Google`, `##### Okta`, `##### Keycloak` et
+`##### Authentik`.
 
 ## Pourquoi PKCE toujours
 
@@ -157,9 +182,9 @@ sans explication, et la page de connexion ne montre que le bouton Microsoft. Les
 videz `OIDC_SSO_ONLY` et redémarrez ; chaque compte garde son identifiant de mot de passe
 intact et la connexion par mot de passe reprend sans perte de données.
 
-Après le redémarrage du conteneur, faites une vraie connexion avec un compte du tenant
-comme test de fumée — le aller-retour authorize → Microsoft → callback est la seule
-vérification impossible sans le tenant réel.
+Après le redémarrage du conteneur, faites une vraie connexion avec un compte d’IdP
+comme test de fumée — l’aller-retour authorize → IdP → callback est la seule
+vérification impossible sans le fournisseur réel.
 
 ## Politique de liaison — e-mail vérifié requis
 
@@ -261,15 +286,15 @@ Rien à faire tourner — c’est tout l’intérêt du défaut.
 
 D’une configuration vide à une connexion fonctionnelle :
 
-1. `cp .env.example .env` (ou éditez votre `.env` existant) et remplissez
-   `OIDC_TENANT_ID` et `OIDC_CLIENT_ID` ; posez `OIDC_ENABLED=true`. Ajoutez
+1. `cp .env.example .env` (ou éditez votre `.env` existant) et remplissez un sélecteur
+   d’identité (`OIDC_TENANT_ID` ou `OIDC_ISSUER_URL`) et `OIDC_CLIENT_ID` ; posez
+   `OIDC_ENABLED=true`. Ajoutez
    l’identifiant du mode choisi (`OIDC_CLIENT_SECRET`, ou `OIDC_CLIENT_CERT` +
    `OIDC_CLIENT_KEY`) — ou laissez toutes les variables d’identifiant non définies pour
    le mode `pkce`. Laissez `OIDC_SSO_ONLY=false` pour le premier test afin que la
    connexion par mot de passe reste un recours.
-2. Dans le portail Azure (Entra admin center → App registration, étape 3 ci-dessus),
-   assurez-vous que l’URI de redirection `https://<your-host>/api/auth/oidc/callback`
-   est enregistrée.
+2. Dans la console de votre fournisseur d’identité, assurez-vous que l’URI de
+   redirection `https://<your-host>/api/auth/oidc/callback` est enregistrée.
 3. Rebuild et redémarrage — l’image doit contenir le nouveau module `oidc.js` :
 
    ```sh
@@ -284,11 +309,12 @@ D’une configuration vide à une connexion fonctionnelle :
    - `curl -s https://<your-host>/api/config | grep oidc` — doit montrer
      `"oidcEnabled":true`.
 5. Ouvrez `https://<your-host>/login` — le bouton **Continue with Microsoft** doit être
-   visible. Cliquez-le : vous devriez être redirigé vers `login.microsoftonline.com`,
-   vous connecter avec un compte du tenant et revenir dans l’application connecté.
-6. Contrôle négatif : avec `OIDC_ENABLED=false` (ou l’ensemble de base — tenant et client
-   ID — vide), le bouton doit disparaître et `/api/auth/oidc/start` doit répondre 404
-   après un redémarrage.
+   visible. Cliquez-le : vous devriez être redirigé vers la page de connexion de votre
+   fournisseur d’identité, vous connecter avec un compte d’IdP et revenir dans
+   l’application connecté.
+6. Contrôle négatif : avec `OIDC_ENABLED=false` (ou le sélecteur d’identité vide —
+   `OIDC_TENANT_ID` pour Entra, `OIDC_ISSUER_URL` sinon), le bouton doit disparaître et
+   `/api/auth/oidc/start` doit répondre 404 après un redémarrage.
 
 ## Mapping de groupes Entra
 

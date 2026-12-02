@@ -10,7 +10,8 @@ slug: deploy-sso-oidc
 
 # SSO / OIDC (Three-Mode Operator Guide)
 
-The app can delegate sign-in to a Microsoft Entra (Azure AD) tenant via OpenID Connect.
+The app can delegate sign-in to a Microsoft Entra (Azure AD) tenant **or any standard
+OIDC provider** via OpenID Connect.
 Users then click **Continue with Microsoft** on the sign-in page and any invitation
 surface; the button appears **only** when the server config below is complete — nothing
 is rendered from a client-side guess. This mode disclosure lives in the documentation and
@@ -19,8 +20,8 @@ the boot log only — never in the UI.
 ![The sign-in card with the Microsoft button, with two numbered callouts](assets/deploy-sso-oidc.png)
 
 1. **Continue with Microsoft** — the SSO door. It renders only when
-   `OIDC_ENABLED` and the base set are present; a partial config leaves the
-   page exactly as it was.
+   `OIDC_ENABLED` and one complete identity selector are present; a partial
+   config leaves the page exactly as it was.
 2. **Sign in** — the password door. Under `OIDC_SSO_ONLY=true` it disappears
    entirely, along with the fields above it, and the Microsoft button is the
    only way in.
@@ -53,11 +54,13 @@ activate SSO.
 
 ## Activation rule
 
-SSO turns on only when `OIDC_ENABLED=true` **and** the base set
-(`OIDC_TENANT_ID`, `OIDC_CLIENT_ID`) is present. `OIDC_CLIENT_SECRET` is NOT part of the
-activation set: with the base set alone the app runs in `pkce` mode. A partial base set
-(missing tenant or client ID) is treated exactly like a disabled one — the routes answer
-a plain 404 and reveal nothing (fail-closed, no-oracle).
+SSO turns on only when `OIDC_ENABLED=true` **and** exactly one identity selector is set —
+`OIDC_TENANT_ID` (Microsoft Entra) or `OIDC_ISSUER_URL` (any standard OIDC provider).
+Setting both stops the boot with a named `oidc:` refusal (fail-closed); setting neither
+leaves SSO off. `OIDC_CLIENT_SECRET` is NOT part of the activation set: with a valid
+selector alone the app runs in `pkce` mode. A partial selector is treated exactly like a
+disabled one — the routes answer a plain 404 and reveal nothing (fail-closed, no-oracle).
+`OIDC_CLIENT_ID` is required in every mode.
 
 ## Boot-time validation (fail-closed)
 
@@ -112,14 +115,32 @@ change requires a container restart:
 | Variable | Modes | Default | Effect |
 |----------|-------|---------|--------|
 | `OIDC_ENABLED` | all | `false` | Master switch: `false` → SSO off, routes answer 404 |
-| `OIDC_TENANT_ID` | all | — (required) | Entra tenant GUID; missing → SSO off (no-oracle) |
+| `OIDC_TENANT_ID` | Entra selector | — (one selector required) | Entra tenant GUID; the Entra selector. Exactly one of `OIDC_TENANT_ID` / `OIDC_ISSUER_URL` is required — both → boot refusal, neither → SSO off (no-oracle) |
+| `OIDC_ISSUER_URL` | generic selector | — (one selector required) | Generic issuer URL; the generic selector. Set **or** `OIDC_TENANT_ID`, never both (both → boot refusal) |
 | `OIDC_CLIENT_ID` | all | — (required) | Application (client) ID; missing → SSO off (no-oracle) |
 | `OIDC_CLIENT_SECRET` (+`_FILE`) | selects `secret` | — | Presence (trimmed non-empty) → mode `secret`; inline + `_FILE` both set → boot refusal |
 | `OIDC_CLIENT_CERT` (+`_FILE`) | selects `cert` | — | Presence → mode `cert`; requires `OIDC_CLIENT_KEY` or boot refusal. `\n` escapes in single-line values are un-escaped for PEM convenience |
 | `OIDC_CLIENT_KEY` (+`_FILE`) | `cert` only | — | RSA ≥2048 private key, must pair with the cert (SPKI digest); `_FILE` must be owner-only 0600; invisible (ignored) in `secret`/`pkce` modes |
 | `OIDC_SSO_ONLY` | all | `false` | `true` → password sign-in path closed (`/api/auth/login` answers 404); reversible |
 | `OIDC_SCOPES` | all | `openid profile email` | Overrides the requested scope string |
-| `OIDC_TRUST_TENANT_EMAIL` | all | `false` | `true` → pinned-tenant members substitute for `email_verified` (see linking policy below) |
+| `OIDC_TRUST_TENANT_EMAIL` | Entra only | `false` | `true` → pinned-tenant members substitute for `email_verified` (see the Entra linking policy); ignored in generic mode |
+
+## Generic OIDC providers (Google, Okta, Keycloak, Authentik)
+
+Set exactly one identity selector: `OIDC_ISSUER_URL` is the selector for every
+non-Entra provider. The sign-in button remains labelled **Continue with Microsoft** in
+v3.18 — UI branding is not yet provider-aware, but the flow behind it is generic.
+
+- **Claim-literal linking.** The id_token must carry `email_verified` as the JSON boolean
+  `true`; missing, `false`, the string `"true"` or `1` never link or provision. Fix it at
+  the IdP.
+- **`OIDC_TRUST_TENANT_EMAIL` has no effect** in generic mode — it is an Entra-only flag.
+- **Groups resolve UNMAPPED:** group-to-workspace mapping stays Entra-only in v3.18.
+- **The AADSTS table is Entra-only;** a generic provider surfaces no IdP detail.
+
+The canonical per-provider recipes (client type, redirect URI, issuer, mode and the
+Authentik `email_verified` mapping) live in `docs/DEPLOY.md` → `Generic OIDC providers`
+→ the `##### Google`, `##### Okta`, `##### Keycloak` and `##### Authentik` headings.
 
 ## Why PKCE always
 
@@ -150,9 +171,9 @@ the Microsoft button. The 2FA, logout and session endpoints keep working. The mo
 fully **reversible**: clear `OIDC_SSO_ONLY` and restart; every account keeps its password
 credential intact and password sign-in resumes with no data loss.
 
-After restarting the container, run one real sign-in with a tenant account as a smoke
-test — the authorize → Microsoft → callback round-trip is the one check that cannot be
-verified without the real tenant.
+After restarting the container, run one real sign-in with an IdP account as a smoke
+test — the authorize → IdP → callback round-trip is the one check that cannot be
+verified without a real provider.
 
 ## Linking policy — verified email required
 
@@ -248,13 +269,14 @@ Nothing to rotate — that is the point of the default.
 
 From an empty config to a working sign-in:
 
-1. `cp .env.example .env` (or edit your existing `.env`) and fill `OIDC_TENANT_ID` and
-   `OIDC_CLIENT_ID`; set `OIDC_ENABLED=true`. Add the credential for the mode you chose
+1. `cp .env.example .env` (or edit your existing `.env`) and fill one identity selector
+   (`OIDC_TENANT_ID` or `OIDC_ISSUER_URL`) and `OIDC_CLIENT_ID`; set `OIDC_ENABLED=true`.
+   Add the credential for the mode you chose
    (`OIDC_CLIENT_SECRET`, or `OIDC_CLIENT_CERT` + `OIDC_CLIENT_KEY`) — or leave all
    credential vars unset for `pkce` mode. Leave `OIDC_SSO_ONLY=false` for the first test
    so password sign-in still works as a fallback.
-2. In the Azure portal (Entra admin center → App registration, step 3 above), make sure
-   the redirect URI `https://<your-host>/api/auth/oidc/callback` is registered.
+2. In your IdP console, make sure the redirect URI
+   `https://<your-host>/api/auth/oidc/callback` is registered.
 3. Rebuild and restart — the image must contain the new `oidc.js` module:
 
    ```sh
@@ -267,11 +289,11 @@ From an empty config to a working sign-in:
      is stale: `docker compose build --no-cache projects`).
    - `curl -s https://<your-host>/api/config | grep oidc` — must show `"oidcEnabled":true`.
 5. Open `https://<your-host>/login` — the **Continue with Microsoft** button must be
-   visible. Click it: you should be redirected to `login.microsoftonline.com`, sign in
-   with a tenant account, and land back in the app as a signed-in user.
-6. Negative check: with `OIDC_ENABLED=false` (or the base set — tenant and client ID —
-   blank), the button must disappear and `/api/auth/oidc/start` must answer 404 after a
-   restart.
+   visible. Click it: you should be redirected to your IdP's sign-in page, sign in
+   with an IdP account, and land back in the app as a signed-in user.
+6. Negative check: with `OIDC_ENABLED=false` (or the identity selector blank —
+   `OIDC_TENANT_ID` for Entra, `OIDC_ISSUER_URL` otherwise), the button must disappear and
+   `/api/auth/oidc/start` must answer 404 after a restart.
 
 ## Entra group mapping
 

@@ -116,10 +116,11 @@ test('gate (a): no credential identifier inside any log sink in server.js or oid
     const leaks = sinks.filter(body => CRED.test(body));
     assert.deepEqual(leaks, [], `credential identifiers must never appear in a ${file} log sink (D-133-5a); leaking sink(s):\n${leaks.join('\n---\n')}`);
   }
-  /* The sole oidc.js boot log is a template over the mode enum ONLY
-     (oidc.js:384, D-130-9) — pin that the legit line survives so the sink
-     scan above cannot be "fixed" by deleting the emission entirely. */
-  assert.match(oidc, /log\(`oidc: mode=\$\{config\.mode\}`\)/, 'the single fixed-format boot log over the mode enum must remain');
+  /* The sole oidc.js boot log is a template over the mode enum and the
+     IdP selector enum ONLY (CONFIG-04, D-139-3; was D-130-9's mode-only
+     form) — pin that the legit line survives so the sink scan above
+     cannot be "fixed" by deleting the emission entirely. */
+  assert.match(oidc, /log\(`oidc: mode=\$\{config\.mode\} idp=\$\{config\.idp\}`\)/, 'the single fixed-format boot log over the mode+idp enums must remain');
 });
 
 /* Occurrence-level compare checker (review WR-01/WR-02 rewrite): the old

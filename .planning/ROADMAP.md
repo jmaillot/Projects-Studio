@@ -24,7 +24,10 @@
   2. A generic-mode cert exchange produces an assertion whose `aud` is the discovery `token_endpoint`, proven by new test vectors (part of the VERIFY-01 cert-vector family)
   3. `buildClientAssertion` takes `aud` as an injected dependency like `now`/`jti` — grep-verified no hardcoded entra audience remains in the builder
   4. No config, server.js or test-harness code changed in this phase (smallest blast radius held — the refactor never splits from its goldens)
-**Plans**: TBD
+**Plans:** 1 plan
+
+Plans:
+- [ ] 138-01-PLAN.md — Inject `aud` as builder dep; computed `assertionAud` in readConfig; generic-aud vector; goldens byte-frozen
 
 ### Phase 139: Dual-Selector Config (`readConfig`)
 **Goal**: An operator configures generic-IdP SSO via `OIDC_ISSUER_URL` with fail-closed validation at boot, and every invalid/ambiguous combination refuses with a named reason

@@ -79,14 +79,15 @@ via le réseau Docker.
 
 ## Récupérer le code sur le serveur
 
-Le dépôt est privé : utilisez une clé de déploiement en lecture seule.
+Le dépôt est privé : utilisez une clé de déploiement en lecture seule — remplacez
+`YOUR_ORG/YOUR_REPO` par votre fork.
 
 **Sur votre ordinateur :**
 
 ```sh
 ssh-keygen -t ed25519 -f ~/.ssh/projects_deploy -N '' -C 'projects server deploy'
 gh repo deploy-key add ~/.ssh/projects_deploy.pub \
-  --repo jmaillot/Projects Studio --title 'projects server' --allow-write=false
+  --repo YOUR_ORG/YOUR_REPO --title 'projects server' --allow-write=false
 scp ~/.ssh/projects_deploy root@SERVER_IP:/root/.ssh/projects_deploy
 ```
 
@@ -103,7 +104,7 @@ canonique (§4 — un bloc `Host projects-github` : hostname SSH de GitHub, `Use
 ssh -T projects-github     # attendu : "successfully authenticated" (pas de shell)
 
 mkdir -p /opt/projects
-git clone projects-github:jmaillot/Projects Studio.git /opt/projects
+git clone projects-github:YOUR_ORG/YOUR_REPO.git /opt/projects
 cd /opt/projects
 ```
 

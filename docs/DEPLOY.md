@@ -97,7 +97,7 @@ The repository is private, so use a read-only deploy key.
 ```sh
 ssh-keygen -t ed25519 -f ~/.ssh/projects_deploy -N '' -C 'projects server deploy'
 gh repo deploy-key add ~/.ssh/projects_deploy.pub \
-  --repo jmaillot/Projects Studio --title 'projects server' --allow-write=false
+  --repo jmaillot/gr8r --title 'projects server' --allow-write=false
 scp ~/.ssh/projects_deploy root@SERVER_IP:/root/.ssh/projects_deploy
 ```
 
@@ -121,7 +121,7 @@ chmod 600 /root/.ssh/config
 ssh -T projects-github     # expect "successfully authenticated" (no shell)
 
 mkdir -p /opt/projects
-git clone projects-github:jmaillot/Projects Studio.git /opt/projects
+git clone projects-github:jmaillot/gr8r.git /opt/projects
 cd /opt/projects
 ```
 

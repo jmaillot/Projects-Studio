@@ -62,7 +62,7 @@ what the [browser-only demo](https://github.com/gr8rstudio/gr8r-studio) ships, a
   JSON is for advanced Teams setups, not a supported Slack/n8n integration.
 - **Bilingual interface.** English and French, chosen per account. A browser sweep and a
   build-time scan guarantee no untranslated string ships.
-- **AI agents via MCP.** A built-in Model Context Protocol server exposes 35 tools (tasks,
+- **AI agents via MCP.** A built-in Model Context Protocol server exposes 61 tools (tasks,
   projects, comments, prompts…) over streamable HTTP, authenticated with per-agent API keys.
   Ready-made integration bundles for OpenCode, [CC] and the DeepSeek harness live in
   [`integrations/`](integrations/) — see [`docs/MCP.md`](docs/MCP.md) for the full manual.
@@ -151,7 +151,7 @@ self-hostable product:
 | Automation | — | Multi-level subtask trees, task/project templates (with Markdown import), per-project webhooks — Microsoft Teams only for now |
 | Notifications | — | Per-type emails with an outbox retry, due-date reminders, digests and real browser push |
 | Search & views | Basic | Full-text search in the Ctrl-K palette, saved views and column show/hide |
-| AI | — | MCP server (35 tools), API keys per agent, integration bundles for OpenCode, [CC] and [DSH] |
+| AI | — | MCP server (61 tools), API keys per agent, integration bundles for OpenCode, [CC] and [DSH] |
 | CLI | — | Account/workspace management, backups, key rotation (`node server.js …`) |
 | Operations | Static hosting | Docker image, Traefik guide, backups and restore, updates and rollback runbook |
 | Languages | English only | English + French catalogues with a translation guarantee enforced in CI |
@@ -201,7 +201,7 @@ with French content — so the shipped image is verified to carry the French cat
   backups, updates, SSO, key rotation
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — local development and testing
 - [`docs/POSTGRES.md`](docs/POSTGRES.md) — the optional PostgreSQL backend
-- [`docs/MCP.md`](docs/MCP.md) — MCP server: API keys and the 35-tool manual
+- [`docs/MCP.md`](docs/MCP.md) — MCP server: API keys and the 61-tool manual
 - [`integrations/`](integrations/) — connect an agent (OpenCode, [CC], [DSH])
 - [`docs/i18n-fr-glossary.md`](docs/i18n-fr-glossary.md) — French terminology choices
 - [`docs/project-templates.md`](docs/project-templates.md) — templates: the two systems, the

@@ -79,14 +79,15 @@ network.
 
 ## Get the code onto the server
 
-The repository is private, so use a read-only deploy key.
+The repository is private, so use a read-only deploy key — replace `YOUR_ORG/YOUR_REPO`
+with your fork.
 
 **On your laptop:**
 
 ```sh
 ssh-keygen -t ed25519 -f ~/.ssh/projects_deploy -N '' -C 'projects server deploy'
 gh repo deploy-key add ~/.ssh/projects_deploy.pub \
-  --repo jmaillot/Projects Studio --title 'projects server' --allow-write=false
+  --repo YOUR_ORG/YOUR_REPO --title 'projects server' --allow-write=false
 scp ~/.ssh/projects_deploy root@SERVER_IP:/root/.ssh/projects_deploy
 ```
 
@@ -102,7 +103,7 @@ Without the GitHub CLI, add the public key under
 ssh -T projects-github     # expect "successfully authenticated" (no shell)
 
 mkdir -p /opt/projects
-git clone projects-github:jmaillot/Projects Studio.git /opt/projects
+git clone projects-github:YOUR_ORG/YOUR_REPO.git /opt/projects
 cd /opt/projects
 ```
 

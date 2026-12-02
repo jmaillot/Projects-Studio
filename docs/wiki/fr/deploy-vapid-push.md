@@ -63,6 +63,17 @@ push sont simplement **absentes** : le client reçoit un 404 de `/api/me/push-co
 et masque la surface de réglages Push. Pas d’échec de démarrage, pas de boucle
 d’erreur.
 
+![Paramètres › Notifications › Push, avec trois annotations numérotées](assets/deploy-vapid-push.png)
+
+1. **Notifications push** — l’onglet Notifications sous lequel vit la surface.
+   Il disparaît entièrement quand le push est absent.
+2. **Push sur cet appareil** — l’interrupteur principal pour *ce* navigateur :
+   il demande l’autorisation de notification et enregistre un abonnement
+   contre la clé publique du serveur.
+3. **Vos appareils** — une ligne par abonnement enregistré, avec un envoi de
+   test et une suppression par ligne. C’est la paire de clés qui rend ces
+   lignes joignables.
+
 ## Rotation
 
 Rotation = basculer vers une nouvelle paire de clés (nouveau fichier ou nouvel

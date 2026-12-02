@@ -17,6 +17,12 @@
  *           { fill, value, waitFor? }. No code, no callbacks; the orchestrator
  *           owns every Playwright call.
  *   waitFor selector proving the screen is settled before measuring.
+ *   features  optional capability names (e.g. ['s3']) the screen needs on the
+ *           server. NEVER an env var and never a secret: the orchestrator maps
+ *           a name to its own fixed values and boots a dedicated throwaway
+ *           instance for that signature (FEATURE_ENV in wiki-screenshots.mjs).
+ *   anonymous  optional; true when the screen only exists signed out. The
+ *           capture then runs in a cookie-less context.
  *   targets ordered { selector, n, label } entries. `n` is the badge drawn in
  *           the PNG and must match the legend number in the corpus (D-05).
  *           `label` is the legend item's LEADING PHRASE, verbatim: the
@@ -210,6 +216,117 @@ export const SHOTS = Object.freeze([
     targets: Object.freeze([
       Object.freeze({ selector: '[data-sec="tfa"]', n: 1, label: 'Two-step sign-in' }),
       Object.freeze({ selector: '[data-a="tfaStart"]', n: 2, label: 'Add a second step' }),
+    ]),
+  }),
+  /* ---- Round 2 (2026-12-02): the pages the read-through left unillustrated.
+     `features` is a capability name, never an env var — the values live in
+     scripts/wiki-screenshots.mjs (FEATURE_ENV) and each signature boots its
+     own throwaway instance, so a default screen is never photographed on a
+     maximally-configured server. ---- */
+  Object.freeze({
+    lang: 'en',
+    slug: 'workspace-navigation',
+    route: '/w/{slug}/home',
+    steps: Object.freeze([]),
+    /* Deliberately NOT the whole `.side-scroll` column: its box ends at the
+       viewport edge, and overlayShapes refuses a target that is not strictly
+       inside the frame. Small, unambiguous boxes only. */
+    waitFor: '.side-top',
+    targets: Object.freeze([
+      Object.freeze({ selector: '.side-top', n: 1, label: 'The workspace switcher' }),
+      Object.freeze({ selector: '.sgroup', n: 2, label: 'A sidebar group' }),
+      Object.freeze({ selector: '.topsearch', n: 3, label: 'Search' }),
+    ]),
+  }),
+  Object.freeze({
+    lang: 'en',
+    slug: 'keyboard-shortcuts',
+    route: '/w/{slug}/settings',
+    steps: Object.freeze([Object.freeze({ click: '[data-sec="shortcuts"]', waitFor: '.sblock kbd' })]),
+    waitFor: '.sblock kbd',
+    targets: Object.freeze([
+      Object.freeze({ selector: '[data-sec="shortcuts"]', n: 1, label: 'Keyboard shortcuts' }),
+      Object.freeze({ selector: '.sblock h2', n: 2, label: 'A shortcut group' }),
+      /* The row, not a single `<kbd>`: the first keycap of a two-key chord is
+         "MOD" and boxing it alone leaves the "K" it pairs with outside the
+         frame, so the picture showed half a shortcut. Row 5 of the General
+         group is "Toggle dark mode" — a three-key chord, and far enough down
+         the list that badge 3 does not sit on badge 2. */
+      Object.freeze({ selector: '.sblock .srow:nth-of-type(5)', n: 3, label: 'A shortcut row' }),
+    ]),
+  }),
+  Object.freeze({
+    lang: 'en',
+    slug: 'favorites-my-tasks',
+    route: '/w/{slug}/mytasks',
+    steps: Object.freeze([]),
+    waitFor: '.tlist .trow',
+    targets: Object.freeze([
+      Object.freeze({ selector: '[data-a="set"][data-k="myView"]', n: 1, label: 'List or calendar' }),
+      Object.freeze({ selector: '.grp', n: 2, label: 'A task group' }),
+      Object.freeze({ selector: '.tlist .trow', n: 3, label: 'A task' }),
+    ]),
+  }),
+  Object.freeze({
+    lang: 'en',
+    slug: 'deploy-first-run-accounts',
+    route: '/w/{slug}/members',
+    steps: Object.freeze([Object.freeze({ click: '[data-a="invite"]', waitFor: '#inv-emails' })]),
+    waitFor: '#inv-emails',
+    targets: Object.freeze([
+      Object.freeze({ selector: '#inv-emails', n: 1, label: 'Email addresses' }),
+      Object.freeze({ selector: '#inv-role', n: 2, label: 'The role' }),
+      /* The footer's reusable-link button, not the submit: with no SMTP the
+         submit reads "Create links" and this is the one control the page's
+         "you copy them yourself" sentence is about. */
+      Object.freeze({ selector: '[data-a="copyInviteLink"]', n: 3, label: 'Copy invite link' }),
+    ]),
+  }),
+  Object.freeze({
+    lang: 'en',
+    slug: 'deploy-backup-destinations',
+    route: '/w/{slug}/backup',
+    features: Object.freeze(['s3']),
+    steps: Object.freeze([Object.freeze({ click: '[data-a="backupTaskNew"]', waitFor: '[data-in="backupTaskS3"]' })]),
+    waitFor: '[data-in="backupTaskS3"]',
+    targets: Object.freeze([
+      Object.freeze({ selector: '[data-in="backupTaskName"]', n: 1, label: 'The task name' }),
+      /* The whole retention row, not one input: the legend's sentence is about
+         the four GFS counts together. `[data-in]` is the only attribute here
+         that is in the emitted vocabulary, and `:has()` keeps the box on the
+         row rather than on the panel. */
+      Object.freeze({ selector: '.row:has([data-in="backupTaskRetention"])', n: 2, label: 'Retention' }),
+      Object.freeze({ selector: '[data-in="backupTaskS3"]', n: 3, label: 'Upload archives to S3' }),
+    ]),
+  }),
+  Object.freeze({
+    lang: 'en',
+    slug: 'deploy-vapid-push',
+    route: '/w/{slug}/settings',
+    /* No feature gate: the server generates and persists a VAPID keypair on
+       the first boot, so push is configured on any writable DATA_DIR. */
+    steps: Object.freeze([Object.freeze({ click: '[data-sec="notif-push"]', waitFor: '[data-a="pushEnable"]' })]),
+    waitFor: '[data-a="pushEnable"]',
+    targets: Object.freeze([
+      Object.freeze({ selector: '[data-sec="notif-push"]', n: 1, label: 'Push' }),
+      Object.freeze({ selector: '[data-a="pushEnable"]', n: 2, label: 'Enable' }),
+      Object.freeze({ selector: '.sblock h2', n: 3, label: 'Your devices' }),
+    ]),
+  }),
+  Object.freeze({
+    lang: 'en',
+    slug: 'deploy-sso-oidc',
+    /* Signed out on purpose: the claim the page makes is about the sign-in
+       card. The deep link is rewritten to /login before the first paint, so
+       the {slug} route keeps every entry on the same route discipline. */
+    route: '/w/{slug}/home',
+    anonymous: true,
+    features: Object.freeze(['oidc']),
+    steps: Object.freeze([]),
+    waitFor: '.social',
+    targets: Object.freeze([
+      Object.freeze({ selector: '.social', n: 1, label: 'Continue with Microsoft' }),
+      Object.freeze({ selector: '#login-btn', n: 2, label: 'Sign in' }),
     ]),
   }),
 ]);

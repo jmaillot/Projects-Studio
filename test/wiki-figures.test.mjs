@@ -77,7 +77,7 @@ test('projects-and-views: one figure, one linked image, a three-item legend that
   assert.deepEqual(fs.readFileSync(asset).subarray(0, 8), PNG_SIGNATURE, 'the asset starts with the PNG signature');
 });
 
-test('coverage: exactly the twelve capture pages carry a figure, in both languages', () => {
+test('coverage: exactly the nineteen capture pages carry a figure, in both languages', () => {
   for (const lang of LANGS) {
     const withFigures = fs
       .readdirSync(path.join(WIKI, lang))

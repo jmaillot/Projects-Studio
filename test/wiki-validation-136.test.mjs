@@ -215,20 +215,33 @@ test('WIKI-11: every committed PNG carries the annotation red in its pixels', ()
 });
 
 test('WIKI-12: the committed visual record covers every manifest capture', () => {
-  const record = read(path.join(PHASE, '136-VISUAL-REVIEW.md'));
+  /* Two records, one contract. `136-VISUAL-REVIEW.md` covers the twelve
+     captures the milestone shipped; `…-ROUND2.md` covers the seven added after
+     the documentation read-through. They are kept apart because each is a
+     faithful account of the round that produced it, and joined here because
+     the manifest is one inventory: a capture recorded in NEITHER file is an
+     unverified image, and this assertion is what makes that true. */
+  const RECORDS = ['136-VISUAL-REVIEW.md', '136-VISUAL-REVIEW-ROUND2.md'].map(name => ({
+    name,
+    text: read(path.join(PHASE, name)),
+  }));
 
   /* The summary table is the machine-readable half of D-12: one row per slug,
      expected vs observed badge counts, a verdict. */
-  const rows = record
-    .split('\n')
-    .filter(line => /^\|\s*[a-z0-9-]+\s*\|\s*\d+\s*\|\s*\d+\s*\|/.test(line))
-    .map(line => line.split('|').map(cell => cell.trim()));
+  const rowOf = text =>
+    text
+      .split('\n')
+      .filter(line => /^\|\s*[a-z0-9-]+\s*\|\s*\d+\s*\|\s*\d+\s*\|/.test(line))
+      .map(line => line.split('|').map(cell => cell.trim()));
+
+  const rows = RECORDS.flatMap(record => rowOf(record.text));
 
   assert.deepEqual(
     rows.map(columns => columns[1]).sort(),
     SHOTS.map(shot => shot.slug).sort(),
     'exactly one record row per manifest capture — an unrecorded image is an unverified one',
   );
+  assert.equal(new Set(rows.map(columns => columns[1])).size, rows.length, 'no slug is recorded twice');
 
   for (const columns of rows) {
     const slug = columns[1];
@@ -239,21 +252,33 @@ test('WIKI-12: the committed visual record covers every manifest capture', () =>
     assert.ok(['OK', 'CORRECTED'].includes(columns[6]), `${slug}: verdict "${columns[6]}" is OK or CORRECTED (a FAIL means the page was not shipped)`);
   }
 
-  const inspected = Number((record.match(/^inspected:\s*(\d+)/m) || [])[1]);
-  const corrected = Number((record.match(/^corrected:\s*(\d+)/m) || [])[1]);
-  const failed = Number((record.match(/^fail:\s*(\d+)/m) || [])[1]);
-  assert.equal(inspected, SHOTS.length, 'the record claims to have inspected every capture');
-  assert.equal(failed, 0, 'no capture failed its vision pass');
+  for (const record of RECORDS) {
+    const count = key => Number((record.text.match(new RegExp(`^${key}:\\s*(\\d+)`, 'm')) || [])[1]);
+    const own = rowOf(record.text);
+    assert.equal(count('inspected'), own.length, `${record.name}: the record claims to have inspected every capture it lists`);
+    assert.equal(count('total'), own.length, `${record.name}: total and the summary table agree`);
+    assert.equal(count('fail'), 0, `${record.name}: no capture failed its vision pass`);
+    const correctedRows = own.filter(columns => columns[6] === 'CORRECTED').length;
+    assert.equal(correctedRows, count('corrected'), `${record.name}: the summary table and the frontmatter agree on how many rows were corrected`);
+    assert.ok(record.text.includes('## Privacy sweep'), `${record.name}: the record carries the per-slug privacy sweep`);
+  }
 
-  const correctedRows = rows.filter(columns => columns[6] === 'CORRECTED').length;
-  assert.equal(correctedRows, corrected, 'the summary table and the frontmatter agree on how many rows were corrected');
+  assert.equal(rows.length, SHOTS.length, 'the two records together are exactly the manifest');
 
+  /* The verdict lines are the human-readable half: each one states its own
+     count, so a capture added without a review cannot hide behind a stale
+     sentence. */
+  const [round1, round2] = RECORDS.map(record => record.text);
   assert.ok(
-    record.includes(`WIKI-12: satisfied — twelve images inspected, ${corrected} corrected, ${inspected - corrected} clean`),
-    'the verdict line agrees with the frontmatter counts',
+    round1.includes('WIKI-12: satisfied — twelve images inspected, 4 corrected, 8 clean'),
+    'the round-1 verdict line agrees with its frontmatter counts',
   );
-  assert.ok(record.includes('## Privacy sweep'), 'the record carries the per-slug privacy sweep');
-  assert.ok(record.includes('## Known non-determinism'), 'the record states what does and does not vary between runs');
+  assert.ok(
+    round2.includes('WIKI-12: satisfied — seven images inspected, 3 corrected, 4 clean'),
+    'the round-2 verdict line agrees with its frontmatter counts',
+  );
+  assert.ok(round1.includes('## Known non-determinism'), 'the round-1 record states what does and does not vary between runs');
+  assert.ok(round2.includes('## Known non-determinism'), 'the round-2 record states what does and does not vary between runs');
 });
 
 test('WIKI-11: the arrow deferral is recorded, and nothing claims arrows exist', () => {

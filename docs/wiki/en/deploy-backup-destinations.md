@@ -24,7 +24,15 @@ Backup tasks can mirror every archive to an **S3-compatible object store**
 
 Three env variables turn the surface on (`S3_BUCKET`, `S3_ACCESS_KEY_ID`,
 `S3_SECRET_KEY`); the per-task opt-in then lives in the backup UI (create/edit
-form, "Upload to S3"):
+form, "Upload archives to S3"):
+
+![The backup task form with the S3 toggle, with three numbered callouts](assets/deploy-backup-destinations.png)
+
+1. **The task name** — the label the task carries in the backup list.
+2. **Retention** — the four GFS counts (daily, weekly, monthly, yearly); they
+   govern the local rotation only, never the off-site copies.
+3. **Upload archives to S3** — the per-task opt-in. It only renders when the
+   three variables above are set.
 
 | Variable | Meaning |
 |----------|---------|

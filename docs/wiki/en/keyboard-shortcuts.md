@@ -13,6 +13,14 @@ are the ones listed in **Settings → Keyboard shortcuts** (and shown anywhere
 with `?`). The last two are context-specific and are not in that list. On Mac,
 `Ctrl` means `⌘`.
 
+![The Keyboard shortcuts section in Settings, with three numbered callouts](assets/keyboard-shortcuts.png)
+
+1. **Keyboard shortcuts** — the Settings menu entry that opens this list.
+2. **A shortcut group** — General, Create, Navigate: the same split as the
+   tables on this page.
+3. **A shortcut row** — the action on the left, its keys on the right; `MOD`
+   is `Ctrl` on Windows and Linux, `⌘` on a Mac.
+
 ## General
 
 | Shortcut | Action |

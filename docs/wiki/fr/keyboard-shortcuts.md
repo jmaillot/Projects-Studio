@@ -13,6 +13,14 @@ de commandes — sont ceux listés dans **Paramètres → Raccourcis clavier** (
 affichés n’importe où avec `?`). Les deux derniers dépendent du contexte et
 n’y figurent pas. Sur Mac, `Ctrl` signifie `⌘`.
 
+![La section Raccourcis clavier dans Paramètres, avec trois annotations numérotées](assets/keyboard-shortcuts.png)
+
+1. **Raccourcis clavier** — l’entrée du menu Paramètres qui ouvre cette liste.
+2. **Un groupe de raccourcis** — Général, Créer, Naviguer : le même découpage
+   que les tableaux de cette page.
+3. **Une ligne de raccourci** — l’action à gauche, ses touches à droite ; `MOD`
+   vaut `Ctrl` sous Windows et Linux, `⌘` sur Mac.
+
 ## Général
 
 | Raccourci | Action |

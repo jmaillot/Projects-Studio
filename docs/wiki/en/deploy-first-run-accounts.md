@@ -131,6 +131,14 @@ Admins and owners can invite people from **Members → Invite**. Set `SMTP_HOST`
 server email each address-bound invite automatically; without it, the server still creates
 the links and you copy them yourself.
 
+![The invite dialog, with three numbered callouts](assets/deploy-first-run-accounts.png)
+
+1. **Email addresses** — one address per person, comma-separated.
+2. **The role** — the role the person lands with; it can be changed afterwards
+   from the Members page.
+3. **Copy invite link** — creates the reusable link with the chosen role, for
+   you to copy and pass on yourself.
+
 - Links expire after `INVITE_DAYS` (default 7).
 - An invite created for a specific address is single-use, and only that address can accept it.
 - **Copy invite link** creates a reusable workspace link with the role selected in the dialog;

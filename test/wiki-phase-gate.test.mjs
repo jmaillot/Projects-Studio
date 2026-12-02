@@ -491,9 +491,9 @@ test('FENCE: docs/wiki/assets/ holds exactly one real PNG per manifest shot', ()
     /* A content floor, not just a header check: a blank 2880×1800 canvas —
        the output of a capture that matched a skeleton or an empty page —
        compresses to ~8 KB and would pass every other assertion here. The
-       committed captures are 224–430 KB, so 60 KB leaves two orders of
-       magnitude of headroom while still catching "it rendered nothing"
-       (WR-06). */
+       committed captures are 224–1133 KB (the sign-in card is the heavy one:
+       a full-bleed gradient), so 60 KB leaves two orders of magnitude of
+       headroom while still catching "it rendered nothing" (WR-06). */
     assert.ok(
       png.length > 60 * 1024,
       `${shot.slug}.png is only ${(png.length / 1024).toFixed(0)} KB — a 2880×1800 capture of a real screen is far larger; this looks blank or truncated`,

@@ -26,7 +26,16 @@ réussie.
 
 Trois variables d’environnement activent la surface (`S3_BUCKET`, `S3_ACCESS_KEY_ID`,
 `S3_SECRET_KEY`) ; l’opt-in par tâche vit ensuite dans l’interface de sauvegarde
-(formulaire create/edit, « Upload to S3 ») :
+(formulaire create/edit, « Envoyer les archives vers S3 ») :
+
+![Le formulaire de tâche de sauvegarde avec la bascule S3, avec trois annotations numérotées](assets/deploy-backup-destinations.png)
+
+1. **Nom de la tâche** — le libellé que la tâche porte dans la liste des
+   sauvegardes.
+2. **Conservation** — les quatre comptes GFS (daily, weekly, monthly, yearly) ;
+   ils régissent la rotation locale seulement, jamais les copies hors site.
+3. **Envoyer les archives vers S3** — l’opt-in par tâche. Il ne s’affiche que
+   lorsque les trois variables ci-dessus sont posées.
 
 | Variable | Meaning |
 |----------|---------|

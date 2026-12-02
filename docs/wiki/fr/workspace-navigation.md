@@ -30,8 +30,17 @@ Le bas de la barre latérale contient **Aide et ressources**, **Paramètres** et
 votre menu de profil.
 
 La recherche n’est pas une ligne de la barre latérale : c’est le champ en haut
-(« Rechercher ou sauter vers… »), qui mène directement à n’importe quel projet
+(« Rechercher ou accéder à… »), qui mène directement à n’importe quel projet
 ou page. Repliez la barre latérale avec `[`.
+
+![L’accueil de l’espace de travail, avec trois annotations numérotées](assets/workspace-navigation.png)
+
+1. **Le sélecteur d’espace de travail** — nom de l’espace courant et menu de
+   bascule ; le bouton voisin replie la barre latérale.
+2. **Un groupe de la barre latérale** — chaque titre en gras (Espace de
+   travail, Instance, Projets, Équipes) rassemble ses entrées.
+3. **Recherche** — le champ « Rechercher ou accéder à… » ouvre la palette de
+   commandes ; il n’a pas de ligne à lui dans la barre latérale.
 
 ## Accueil
 

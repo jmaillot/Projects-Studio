@@ -139,6 +139,14 @@ Les admins et owners peuvent inviter des personnes depuis **Members → Invite**
 `SMTP_HOST` pour que le serveur envoie automatiquement chaque invitation liée à une
 adresse ; sans lui, le serveur crée quand même les liens et vous les copiez vous-même.
 
+![La fenêtre d’invitation, avec trois annotations numérotées](assets/deploy-first-run-accounts.png)
+
+1. **Adresses e-mail** — une adresse par personne, séparées par des virgules.
+2. **Rôle** — le rôle attribué à l’arrivée ; il peut être changé ensuite
+   depuis la page Membres.
+3. **Copier le lien d’invitation** — crée le lien réutilisable avec le rôle
+   choisi, à copier et à transmettre vous-même.
+
 - Les liens expirent après `INVITE_DAYS` (défaut 7).
 - Une invitation créée pour une adresse spécifique est à usage unique, et seule cette
   adresse peut l’accepter.

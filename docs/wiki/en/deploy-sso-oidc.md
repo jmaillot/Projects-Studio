@@ -16,6 +16,15 @@ surface; the button appears **only** when the server config below is complete �
 is rendered from a client-side guess. This mode disclosure lives in the documentation and
 the boot log only — never in the UI.
 
+![The sign-in card with the Microsoft button, with two numbered callouts](assets/deploy-sso-oidc.png)
+
+1. **Continue with Microsoft** — the SSO door. It renders only when
+   `OIDC_ENABLED` and the base set are present; a partial config leaves the
+   page exactly as it was.
+2. **Sign in** — the password door. Under `OIDC_SSO_ONLY=true` it disappears
+   entirely, along with the fields above it, and the Microsoft button is the
+   only way in.
+
 ## Choosing a mode
 
 The token-endpoint authentication runs in exactly one of three

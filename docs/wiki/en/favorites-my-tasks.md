@@ -29,6 +29,15 @@ place to triage instead of visiting each board:
 - Completing a task here removes it from the list and updates the source
   project at the same time.
 
+![My Tasks, with three numbered callouts](assets/favorites-my-tasks.png)
+
+1. **List or calendar** — the toggle between the grouped list and the calendar
+   view; the list is the default.
+2. **A task group** — Overdue, Today, Upcoming and Completed; each heading
+   carries its count and collapses.
+3. **A task** — one row per assigned task, with its project, status, priority
+   and due date.
+
 ## A daily loop that works
 
 1. Morning: **Home** for the overview, then **My Tasks** to pick the day's

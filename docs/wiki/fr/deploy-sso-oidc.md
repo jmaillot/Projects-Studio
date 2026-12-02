@@ -17,6 +17,15 @@ configuration serveur ci-dessous est complète — rien n’est rendu depuis une
 côté client. Cette divulgation de mode vit dans la documentation et le log de boot
 uniquement — jamais dans l’interface.
 
+![La carte de connexion avec le bouton Microsoft, avec deux annotations numérotées](assets/deploy-sso-oidc.png)
+
+1. **Continuer avec Microsoft** — la porte SSO. Elle n’est rendue que lorsque
+   `OIDC_ENABLED` et l’ensemble de base sont présents ; une configuration
+   partielle laisse la page exactement telle qu’elle était.
+2. **Se connecter** — la porte mot de passe. Sous `OIDC_SSO_ONLY=true` elle
+   disparaît entièrement, avec les champs au-dessus, et le bouton Microsoft
+   devient le seul moyen d’entrer.
+
 ## Choisir un mode
 
 L’authentification au token endpoint s’exécute dans exactement un des trois modes

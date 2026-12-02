@@ -59,6 +59,16 @@ If neither env nor a persistable file is available (read-only or broken
 gets a 404 from `/api/me/push-config` and hides the Push settings surface.
 No boot failure, no error loop.
 
+![Settings › Notifications › Push, with three numbered callouts](assets/deploy-vapid-push.png)
+
+1. **Push** — the Notifications tab the surface lives under. It is hidden
+   entirely when push is absent.
+2. **Enable** — the master switch for *this* browser: it asks for the
+   notification permission and registers a subscription against the server's
+   public key.
+3. **Your devices** — one row per registered subscription, with a test send
+   and a delete per row. The keypair is what makes these rows deliverable.
+
 ## Rotation
 
 Rotation = switching to a new keypair (new file or new env). All existing

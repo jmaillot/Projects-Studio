@@ -14,12 +14,18 @@ import { SHOTS, VIEWPORT } from '../scripts/wiki-screenshots.manifest.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST = path.join(ROOT, 'scripts', 'wiki-screenshots.manifest.mjs');
 
-/* The twelve captures, sorted. An explicit literal so a dropped or renamed
+/* The nineteen captures, sorted. An explicit literal so a dropped or renamed
    capture fails loudly instead of shrinking the suite's scope silently. */
 const SLUGS = [
+  'deploy-backup-destinations',
   'deploy-backups-restore',
+  'deploy-first-run-accounts',
   'deploy-key-custody-totp',
+  'deploy-sso-oidc',
+  'deploy-vapid-push',
   'deploy-webhooks',
+  'favorites-my-tasks',
+  'keyboard-shortcuts',
   'mcp-connect-agent',
   'members-roles',
   'notifications-inbox',
@@ -29,7 +35,14 @@ const SLUGS = [
   'tasks',
   'teams',
   'templates',
+  'workspace-navigation',
 ];
+
+/* The capability names the orchestrator knows (FEATURE_ENV). Duplicated here
+   on purpose: a name added to the script without a decision here, or a typo
+   that only fails at capture time, must not reach `npm run wiki:screenshots`
+   green. */
+const FEATURES = new Set(['s3', 'oidc']);
 
 /* The attribute vocabulary this app actually emits (Pitfall 8). A positive
    whitelist, not a single negative substring check: `data-testid` does not
@@ -67,11 +80,33 @@ test('TRACER: projects-and-views is declared end to end', () => {
   }
 });
 
-test('completeness: exactly the twelve declared captures, each in English', () => {
-  assert.equal(SHOTS.length, 12, 'the manifest declares twelve captures (D-15)');
-  assert.deepEqual(SHOTS.map(s => s.slug).sort(), SLUGS, 'the slug list is exactly the twelve wiki pages — a dropped capture fails here');
-  assert.equal(new Set(SHOTS.map(s => s.slug)).size, 12, 'slugs are unique');
+test('completeness: exactly the nineteen declared captures, each in English', () => {
+  assert.equal(SHOTS.length, 19, 'the manifest declares nineteen captures');
+  assert.deepEqual(SHOTS.map(s => s.slug).sort(), SLUGS, 'the slug list is exactly the nineteen wiki pages — a dropped capture fails here');
+  assert.equal(new Set(SHOTS.map(s => s.slug)).size, 19, 'slugs are unique');
   for (const shot of SHOTS) assert.equal(shot.lang, 'en', `${shot.slug}: captures are English-only this phase (D-07)`);
+});
+
+test('feature gates: a capability name, never an env var, and the gated screens declare theirs', () => {
+  for (const shot of SHOTS) {
+    if (!('features' in shot)) continue;
+    assert.ok(Array.isArray(shot.features) && shot.features.length > 0, `${shot.slug}: features is a non-empty array`);
+    for (const feature of shot.features) {
+      assert.ok(FEATURES.has(feature), `${shot.slug}: "${feature}" is not a capability the orchestrator maps to env`);
+      assert.ok(!/=/.test(feature) && !/^[A-Z]/.test(feature), `${shot.slug}: "${feature}" is a capability name, not an env assignment`);
+    }
+  }
+  /* Positive assertions: the two screens that do not exist on a default
+     install must say so here, or the capture silently photographs an absent
+     control and fails at run time instead of at review time. */
+  const bySlug = new Map(SHOTS.map(s => [s.slug, s]));
+  assert.deepEqual([...(bySlug.get('deploy-backup-destinations').features ?? [])], ['s3'], 'the S3 destination toggle only renders when S3 is configured');
+  assert.deepEqual([...(bySlug.get('deploy-sso-oidc').features ?? [])], ['oidc'], 'the Microsoft button only renders when OIDC is configured');
+  assert.equal(bySlug.get('deploy-sso-oidc').anonymous, true, 'the sign-in card only exists signed out');
+  for (const shot of SHOTS) {
+    if (shot.slug === 'deploy-sso-oidc') continue;
+    assert.equal(shot.anonymous, undefined, `${shot.slug}: only the sign-in card is captured signed out`);
+  }
 });
 
 test('route discipline: workspace placeholder and project KEY, never an id', () => {

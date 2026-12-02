@@ -31,6 +31,15 @@ Search is not a sidebar row: it is the field at the top of the sidebar
 ("Search or jump to…"), which jumps straight to any project or page. Collapse
 the sidebar with `[`.
 
+![Workspace Home, with three numbered callouts](assets/workspace-navigation.png)
+
+1. **The workspace switcher** — the current workspace's name and its switch
+   menu; the neighbouring button collapses the sidebar.
+2. **A sidebar group** — each bold heading (Workspace, Instance, Projects,
+   Teams) gathers the entries beneath it.
+3. **Search** — the "Search or jump to…" field opens the command palette; it
+   has no sidebar row of its own.
+
 ## Home
 
 **Home** is a calm summary, not another to-do list: a greeting, tasks due

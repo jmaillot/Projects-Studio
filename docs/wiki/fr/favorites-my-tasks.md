@@ -32,6 +32,15 @@ confondus — un seul endroit pour trier au lieu de visiter chaque tableau :
 - Terminer une tâche ici la retire de la liste et met à jour le projet source
   en même temps.
 
+![Mes tâches, avec trois annotations numérotées](assets/favorites-my-tasks.png)
+
+1. **Liste ou calendrier** — la bascule entre la liste groupée et la vue
+   calendrier ; la liste est le mode par défaut.
+2. **Un groupe de tâches** — En retard, Aujourd’hui, À venir et Terminé ;
+   chaque en-tête affiche son compte et se replie.
+3. **Une tâche** — une ligne par tâche assignée, avec son projet, son statut,
+   sa priorité et son échéance.
+
 ## Une boucle quotidienne qui fonctionne
 
 1. Le matin : **Accueil** pour la vue d’ensemble, puis **Mes tâches** pour

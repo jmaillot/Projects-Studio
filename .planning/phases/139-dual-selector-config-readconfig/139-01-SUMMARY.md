@@ -1,4 +1,4 @@
-# Phase 139 Summary: Dual-Selector Config (`readConfig`)
+# Plan 139-01 Summary: Dual-Selector Config (`readConfig`)
 
 **Completed:** 2026-12-02
 **Requirements:** CONFIG-01, CONFIG-02, CONFIG-03, CONFIG-04, VERIFY-01

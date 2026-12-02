@@ -49,7 +49,7 @@ progress:
 ### Decisions
 
 - D-138-1..6 (recorded in 138-SUMMARY.md): `aud` injected as a builder dep; entra goldens byte-frozen; generic `aud` = discovery `token_endpoint` (seam only)
-- D-139-1..10 (recorded in 139-SUMMARY.md): selector semantics (`OIDC_ISSUER_URL` vs `OIDC_TENANT_ID`, ambiguity refuses, neither = SSO off); raw-verbatim issuer validation with the §9-1 rule table; generic cert branch guarded on an undefined `assertionAud`; enum-only `idp=` boot log; no server.js change
+- D-139-1..10 (recorded in 139-01-SUMMARY.md): selector semantics (`OIDC_ISSUER_URL` vs `OIDC_TENANT_ID`, ambiguity refuses, neither = SSO off); raw-verbatim issuer validation with the §9-1 rule table; generic cert branch guarded on an undefined `assertionAud`; enum-only `idp=` boot log; no server.js change
 - Phase 140 plan-time design: pure-function extraction shape for the entra canLink/tid policy (signature + test vectors); audit tests asserting the exact `oidc: mode=` log line
 - The atomic unit in Phase 140 is mandatory: override deletion (oidc.js:232/:46, server.js:45) + mock IdP reshape (`authorization_endpoint`, issuer simplification) + 17 env sites across 4 test files + doc-contract flip land together or the suite goes red mid-flight
 
@@ -70,7 +70,7 @@ progress:
 
 **Last session:** 2026-12-02T16:57:17.000Z
 **Stopped at:** Phase 139 executed and verified
-**Resume file:** .planning/phases/139-dual-selector-config-readconfig/139-SUMMARY.md
+**Resume file:** .planning/phases/139-dual-selector-config-readconfig/139-01-SUMMARY.md
 - **Last action:** Phase 139 gate closed — full suite 3182/3149/1 accepted red; lint fixes committed at `0f0d3dd4`
 - **Next:** `/gsd-plan-phase 140` (Generic Flow Integration + Override Deletion — atomic)
 - **Recent commits:** `b3a3cad5` → `363a5d51` → `5c70e487` → `a1adfed1` → `a10fe0c4` → `0f0d3dd4`

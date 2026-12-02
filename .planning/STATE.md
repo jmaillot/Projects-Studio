@@ -3,15 +3,16 @@ gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
 status: unknown
-stopped_at: Phase 140 context gathered
-last_updated: "2026-12-02T18:03:29.471Z"
-state_head: 6c5804687bef64325e7d84db82bc5da88675a8f9
+stopped_at: Phase 140 planned — ready to execute
+last_updated: "2026-12-02T19:34:39.218Z"
+state_head: 161af40501a05999e0c11c123df3ba85d1e21f98
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 2
+  total_plans: 3
   completed_plans: 2
   percent: 50
+current_phase_name: generic-flow-integration-override-deletion-atomic
 ---
 
 # STATE.md — Projects Studio
@@ -24,9 +25,9 @@ progress:
 
 ## Current Position
 
-- **Phase:** 140 of 141 (v3.18); phases 138 and 139 complete and verified
-- **Plan:** none yet — run `/gsd-plan-phase 140`
-- **Status:** Phase 139 executed and verified 2026-12-02
+- **Phase:** 140 of 141 (v3.18); phases 138 and 139 complete and verified; Phase 140 planned
+- **Plan:** 01 — `140-01-PLAN.md` (5 sequential tasks, wave 1, one atomic commit, D-140-13)
+- **Status:** Phase 140 planned 2026-12-02 — plan checker VERIFIED after 3 revision rounds
 - **Progress:** ▰▰▱▱ 2/4 phases complete
 
 ## Performance Metrics
@@ -51,7 +52,7 @@ progress:
 - D-138-1..6 (recorded in 138-SUMMARY.md): `aud` injected as a builder dep; entra goldens byte-frozen; generic `aud` = discovery `token_endpoint` (seam only)
 - D-139-1..10 (recorded in 139-01-SUMMARY.md): selector semantics (`OIDC_ISSUER_URL` vs `OIDC_TENANT_ID`, ambiguity refuses, neither = SSO off); raw-verbatim issuer validation with the §9-1 rule table; generic cert branch guarded on an undefined `assertionAud`; enum-only `idp=` boot log; no server.js change
 - D-140-1..13 (recorded in 140-CONTEXT.md): async `buildAuthUrl` from discovery `authorization_endpoint` (generic completeness only); generic cert `aud` = discovery `token_endpoint`; generic linking = verified email (`canLink=true`, claim-literal); `resolveEmailTrust` pure helper in oidc.js for the Entra tid/canLink/trust policy (unit vectors in `oidc-config.test.mjs`); mock issuer = origin + `authorization_endpoint`; 17 env sites migrate to `OIDC_ISSUER_URL` (e2e suites become generic, Entra policy covered by unit vectors); doc-contract flip removes the override row; one plan / one atomic commit
-- The atomic unit in Phase 140 is mandatory: override deletion (oidc.js:267/:46, server.js:45) + mock IdP reshape (`authorization_endpoint`, issuer origin) + 17 env sites across 4 test files + doc-contract flip land together; never commit a red window
+- The atomic unit in Phase 140 is mandatory: override deletion (oidc.js:267/:46, server.js:45) + mock IdP reshape (`authorization_endpoint`, issuer origin) + 20 env sites across 4 test files (17 `OIDC_ISSUER_OVERRIDE` occurrences in oidc-sso alone) + doc-contract flip land together; never commit a red window
 
 ### Blockers
 
@@ -68,9 +69,9 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-02T18:03:29.440Z
-**Stopped at:** Phase 140 context gathered
-**Resume file:** .planning/phases/140-generic-flow-integration-override-deletion-atomic/140-CONTEXT.md
-- **Last action:** Phase 140 context gathered — 4 areas decided (generic linking, Entra policy extraction, mock reshape, atomic delivery); CONTEXT + DISCUSSION-LOG committed at `6c580468`
-- **Next:** `/gsd-plan-phase 140` (Generic Flow Integration + Override Deletion — atomic)
-- **Recent commits:** `b3a3cad5` → `363a5d51` → `5c70e487` → `a1adfed1` → `a10fe0c4` → `0f0d3dd4` → `6c580468`
+**Last session:** 2026-12-02T19:35:52.000Z
+**Stopped at:** Phase 140 planned — ready to execute
+**Resume file:** .planning/phases/140-generic-flow-integration-override-deletion-atomic/140-01-PLAN.md
+- **Last action:** Phase 140 planned — research + validation strategy + pattern map + 5-task atomic plan; plan checker VERIFIED after 3 revision rounds (V1-safe doc needle, Entra cert-aud vector, lint baseline pinned)
+- **Next:** `/gsd-execute-phase 140` (single atomic commit, green gate V1–V7 except accepted `WIKI-01`)
+- **Recent commits:** `0f0d3dd4` → `6c580468` → `110f12bc` → `4ad0dd8c` → `69500b90` → `7fe5ac02` → `48c52482` → `22032164` → `2fd6bb9d` → `161af405`

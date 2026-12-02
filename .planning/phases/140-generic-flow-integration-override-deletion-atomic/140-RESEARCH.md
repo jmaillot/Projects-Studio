@@ -570,19 +570,19 @@ if (typeof log === 'function' && config.idp === 'generic' && flag(env.OIDC_TRUST
 | A8 | Boot-note string is discretionary and must be pinned in the same task as the implementation | §1.7, §6.5 | A mismatch between implementation and test reds the suite. |
 | A9 | Cert-key JWT signing (PS256, `x5t#S256`) is unchanged; no new crypto is introduced | Security Domain | If a generic provider requires `kid` instead of `x5t#S256`, that is COMPAT-04 / Phase 141, not this phase. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Should `/start` map a discovery failure to `/login?sso=error`?**
+1. **Should `/start` map a discovery failure to `/login?sso=error`?** — **RESOLVED:** no; defer to Phase 141. The plan keeps the existing dispatch JSON 500 (Task 2 §2.3, RESEARCH P1/A3).
    - What we know: today the handler lets the throw reach the dispatch (JSON 500); entra never fetches.
    - Unclear: whether a value-free 500 on a browser-initiated route is acceptable UX.
    - Recommendation: do not add the branch in 140; raise it in Phase 141 alongside the real-IdP failure-mode docs.
 
-2. **Should the mock drop its default `tid: 't-1'` claim?**
+2. **Should the mock drop its default `tid: 't-1'` claim?** — **RESOLVED:** keep it, commented as inert in generic mode (Task 3 §3.4).
    - What we know: `[VERIFIED: test/helpers/oidc-idp.mjs:104]` mints it on every token; generic mode ignores it.
    - Unclear: whether keeping it obscures the "generic ignores tid" intent.
    - Recommendation: keep it (fewer edited rows) and comment that it is inert.
 
-3. **Does the boot note need an entra counterpart when the var is unset?**
+3. **Does the boot note need an entra counterpart when the var is unset?** — **RESOLVED:** no; the boot-note vector pins generic-only emission (Task 4 §4.8e).
    - What we know: entra behaviour is unchanged and the enum line already reports `idp=entra`.
    - Recommendation: no extra note; silence is the existing contract (`SSO off emits nothing`).
 

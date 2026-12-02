@@ -149,3 +149,18 @@ test('building with an invalid PEM throws from the builder (D-131-12)', () => {
   assert.throws(() => build({ cert: 'not-a-cert' }));
 });
 
+/* Phase 138 (D-138-3, FLOW-02): generic-aud vector — the builder audiences
+   whatever token_endpoint is injected (Phase 140 wires the cached discovery
+   value through this seam). Header byte-identity with the entra golden
+   proves aud is payload-only and the header/signing path is untouched. */
+test('a generic injected aud flows through as claims.aud with strict PSS verify and an entra-identical header (D-138-3/5, VERIFY-01 cert-vector half)', () => {
+  const jwt = build({ aud: 'https://idp.example.com/token' }).split('.');
+  const claims = JSON.parse(Buffer.from(jwt[1], 'base64url').toString('utf8'));
+  assert.equal(claims.aud, 'https://idp.example.com/token',
+    'claims.aud is the injected generic token_endpoint');
+  assert.ok(pssVerify(`${jwt[0]}.${jwt[1]}`, jwt[2], fixturePub),
+    'the generic assertion verifies under strict PSS (PS256, salt=digest) — signing path intact');
+  assert.equal(jwt[0], GOLDEN_ASSERTION.split('.')[0],
+    'header byte-identical to the entra golden — aud did not leak into the header');
+});
+

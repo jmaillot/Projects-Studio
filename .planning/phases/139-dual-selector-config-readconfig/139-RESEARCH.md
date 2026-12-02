@@ -369,10 +369,12 @@ None — test infrastructure fully exists; this phase only appends vectors.
 | A3 | Draft §3 rule-4 example's value quoting in throws is a doc artifact; throws stay value-free | Pattern 2 | Cosmetic only; owner may prefer the draft's quoting style |
 | A4 | `http://localhost[:port]` is refused (carve-out is literally 127.0.0.1/[::1]) | Pitfall 5 | A dev using localhost gets a boot throw; trivially fixable by using 127.0.0.1 |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Trailing-slash boundary (A1)** — origin-only vs anywhere. Recommendation: roadmap's literal wording (≥2 refused); confirm with owner if ambiguous.
-2. **Value quoting in issuer throws (A3)** — recommendation: value-free; one-line user confirm if desired.
+Both resolved by owner amendments D-139-9/D-139-10 (139-CONTEXT.md:30–31), confirmed 2026-12-02 and implemented in 139-01-PLAN.md:
+
+1. **Trailing-slash boundary (A1)** — RESOLVED: any form, ≥2 refused (D-139-9).
+2. **Value quoting in issuer throws (A3)** — RESOLVED: value-free throws (D-139-10).
 
 ## Metadata
 

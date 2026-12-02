@@ -112,7 +112,7 @@ test('the pkce config emits exactly `oidc: mode=pkce`', () => {
   assert.deepEqual(lines, ['oidc: mode=pkce']);
 });
 ```
-→ These two `deepEqual` assertions MUST be updated to `['oidc: mode=secret idp=entra']` / `['oidc: mode=pkce idp=generic']` (BASE uses `OIDC_TENANT_ID: 't-1'`, so default idp is entra) **in the same commit** as the template change. D-139-7's "entra tests unchanged" covers `test/oidc-sso.test.mjs` + `test/oidc-byte-pin.test.mjs` goldens only — not these two assertions.
+→ These two `deepEqual` assertions MUST be updated (BASE uses `OIDC_TENANT_ID: 't-1'`, so default idp is **entra** for both): `['oidc: mode=secret idp=entra']` / `['oidc: mode=pkce idp=entra']` **in the same commit** as the template change. (An earlier revision of this line said `idp=generic` for the pkce assertion — that was stale; the plan's T13 `idp=entra` is correct.) D-139-7's "entra tests unchanged" covers `test/oidc-sso.test.mjs` + `test/oidc-byte-pin.test.mjs` goldens only — not these two assertions.
 
 ---
 

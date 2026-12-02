@@ -443,14 +443,19 @@ test('FENCE: the Help popover renders a real wiki link (WIKI-13)', () => {
   assert.ok(layout.includes('data-a="pop" data-pop="help"'), 'the Help & Resources trigger still exists in the sidebar');
 
   const html = popHtml({ type: 'help' });
-  const anchors = html.match(/<a class="mi" href="\/wiki\/">/g) || [];
+  const anchors = html.match(/<a class="mi" href="\/wiki\/"[^>]*>/g) || [];
   assert.equal(anchors.length, 1, 'exactly one wiki anchor in the Help menu');
   assert.ok(html.includes('>Wiki<'), 'the label comes from the catalogue (popover.wiki)');
   assert.ok(
     html.indexOf('href="/wiki/"') < html.indexOf('data-a="shortcuts"'),
     'the wiki link is the first item, before Keyboard shortcuts (D-02)',
   );
-  const anchor = html.slice(html.indexOf('<a class="mi" href="/wiki/">'), html.indexOf('</a>'));
+  /* The docs open in a new tab so reading them never discards the reader's
+     place in the app. `rel="noopener noreferrer"` is not optional: without it
+     the opened page gets `window.opener` and can navigate the app tab. */
+  assert.ok(anchors[0].includes('target="_blank"'), 'the wiki opens in a new tab');
+  assert.ok(anchors[0].includes('rel="noopener noreferrer"'), 'a new-tab link always severs window.opener');
+  const anchor = html.slice(html.indexOf('<a class="mi" href="/wiki/"'), html.indexOf('</a>'));
   assert.ok(!anchor.includes('data-a='), 'a real link, not a JS action — middle-click and open-in-new-tab must work');
 
   /* The icon name is invisible in the markup: the Node loader stubs

@@ -126,7 +126,7 @@ test('WIKI-13: the sidebar Help trigger opens the help popover and the drawer re
   /* The drawer is what the user sees (src/overlays/drawer.js:40). Asserting the
      anchor here closes the chain: trigger → action → state → rendered layer. */
   const layer = renderLayer();
-  assert.ok(layer.includes('<a class="mi" href="/wiki/">'), 'the drawer renders the wiki anchor for the help popover');
+  assert.ok(layer.includes('<a class="mi" href="/wiki/"'), 'the drawer renders the wiki anchor for the help popover');
   assert.ok(layer.indexOf('href="/wiki/"') < layer.indexOf('data-a="shortcuts"'), 'the wiki entry is the first item under the heading');
 
   S.ui.pop = null; // do not leak state into the following tests
@@ -137,7 +137,7 @@ test('WIKI-13: the anchor the drawer renders resolves to the wiki over HTTP for 
      real server for it. A string assertion plus a route test that happen to
      use the same path are not the same thing as resolving the rendered href. */
   const html = (await import('../src/overlays/popovers.js')).popHtml({ type: 'help' });
-  const anchor = /<a class="mi" href="([^"]+)">/.exec(html);
+  const anchor = /<a class="mi" href="([^"]+)"[^>]*>/.exec(html);
   assert.ok(anchor, 'the help popover renders the wiki anchor');
   const href = anchor[1];
 

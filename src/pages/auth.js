@@ -101,7 +101,7 @@ export function renderAuth() {
     }
     ${api.oidcEnabled ? `${ssoOnly ? '' : `<div class="or">${t('page.auth.or')}</div>`}${ssoBtn()}` : ''}
     ${api.enabled ? (api.allowSignup ? `<p class="auth-foot">${t('page.auth.noAccount')} <button type="button" class="link" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button></p>` : `<p class="auth-foot">${t('page.auth.adminCreates')}</p>`) : `<p class="auth-foot">${t('page.auth.noAccount')} <button type="button" class="link" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button></p>`}
-    <p class="auth-foot"><a class="link" href="/wiki/">${t('page.auth.readDocs')}</a></p></form>`,
+    <p class="auth-foot"><a class="link" href="/wiki/" target="_blank" rel="noopener noreferrer">${t('page.auth.readDocs')}</a></p></form>`,
       api.enabled ? '' : `<button class="btn btn-ghost btn-sm" data-a="auth" data-v="signup">${t('page.auth.signUp')}</button>`,
     );
   }

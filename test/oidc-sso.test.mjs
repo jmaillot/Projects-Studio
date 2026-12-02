@@ -1,8 +1,9 @@
 /* SSO-01/SSO-08 (Phase 30): the mock-Entra integration suite. A node:http IdP
    serves discovery, JWKS (test-generated RSA key) and a table-driven token
-   endpoint; the REAL server.js boots pointed at it via the test-only
-   OIDC_ISSUER_OVERRIDE knob and the full authorize → callback → session flow
-   runs end-to-end with no mocks inside server.js itself. */
+   endpoint; the REAL server.js boots generic idp mode pointed at it via
+   OIDC_ISSUER_URL (exactly as production configures generic mode) and the
+   full authorize → callback → session flow runs end-to-end with no mocks
+   inside server.js itself. */
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -37,10 +38,9 @@ before(async () => {
   server = await startServer({
     env: {
       OIDC_ENABLED: 'true',
-      OIDC_TENANT_ID: 't-1',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
-      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_ISSUER_URL: idp.issuer,
     },
   });
 });
@@ -132,7 +132,7 @@ let matrixServer = null;
 async function freshMatrixServer() {
   if (matrixServer) await matrixServer.stop();
   matrixServer = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer },
+    env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer },
   });
   return matrixServer;
 }
@@ -195,15 +195,15 @@ test('a pinned-tenant member token links to the existing account by email (SSO-0
   });
 });
 
-/* G-30-1 strict policy negatives: the same pinned-tenant non-guest shape
-   without a verified email NEVER links — no session, no identity row, no
-   users row change. Each row gets a fresh server instance (fresh throttle
-   map + fresh database), same isolation as the SSO-08 matrix. */
+/* G-30-1 strict policy negatives: a token shape WITHOUT a verified email
+   NEVER links — no session, no identity row, no users row change. Each row
+   gets a fresh server instance (fresh throttle map + fresh database), same
+   isolation as the SSO-08 matrix. */
 for (const [label, verifiedClaim] of [
   ['email_verified: false', false],
   ['email_verified absent', undefined],
 ]) {
-  test(`a pinned-tenant member token WITHOUT a verified email never links: ${label} (SSO-03/G-30-1)`, async () => {
+  test(`a token WITHOUT a verified email never links: ${label} (FLOW-03/G-30-1)`, async () => {
     const srv = await freshMatrixServer();
     const unverifiedEmail = `unverified.${Math.random().toString(36).slice(2, 8)}@example.com`;
     withDb(srv.dbPath, db => createExistingUser(db, unverifiedEmail));
@@ -225,37 +225,14 @@ for (const [label, verifiedClaim] of [
   });
 }
 
-for (const [label, guestClaims] of [
-  ['idp claim differing from iss (guest)', { idp: 'live.com' }],
-  ['acct === 1 (guest)', { acct: '1' }],
-  ['tid !== OIDC_TENANT_ID (foreign tenant)', { tid: 'other-tenant' }],
-]) {
-  test(`a guest-shaped token NEVER links: ${label} (SSO-03)`, async () => {
-    const victimEmail = `victim.${Math.random().toString(36).slice(2, 8)}@example.com`;
-    withDb(server.dbPath, db => createExistingUser(db, victimEmail));
+/* Guest/foreign-tenant coverage MOVED (RESEARCH P4, D-140-4): under the
+   generic policy `idp`/`acct`/`tid` are ignored and a verified email links,
+   so the former three-guest-row e2e loop cannot survive. The Entra-shaped
+   equivalence vectors for guestShape / isPinnedTenant / canLink now live in
+   test/oidc-config.test.mjs (resolveEmailTrust block, added in plan 140-01
+   Task 4 §4.8d). Coverage moved, never vanished. */
 
-    /* email_verified: true in every row — the failure is specifically the
-       guest/tenant shape, never an unverified-email side effect (G-30-1). */
-    const { callback } = await runFlow({
-      claims: { ...guestClaims, sub: `sub-guest-${guestClaims.idp ?? guestClaims.acct ?? guestClaims.tid}`, email: victimEmail, email_verified: true },
-    });
-    assert.equal(callback.status, 302);
-    assert.equal(callback.location, '/login?sso=error', 'the guest token fails closed to the generic error marker');
-    assert.equal(sessionCookieOf(callback.cookies), null, 'the existing account is never signed into');
-
-    withDb(server.dbPath, db => {
-      const victim = db.prepare('select id from users where email = ?').get(victimEmail);
-      assert.equal(db.prepare('select count(*) as n from sessions where user_id = ?').get(victim.id).n, 0, 'no session row for the existing account');
-      assert.equal(
-        db.prepare('select count(*) as n from oidc_identities where user_id = ?').get(victim.id).n,
-        0,
-        'no identity row ever links the guest to the existing account',
-      );
-    });
-  });
-}
-
-test('a guest token with a fresh email and NO verified email gets NO JIT account (G-30-1 fail closed)', async () => {
+test('a token with a fresh email and NO verified email gets NO JIT account (G-30-1 fail closed)', async () => {
   const srv = await freshMatrixServer();
   const freshGuest = 'fresh.guest.unverified@example.com';
   const usersBefore = withDb(srv.dbPath, db => db.prepare('select count(*) as n from users').get().n);
@@ -270,7 +247,7 @@ test('a guest token with a fresh email and NO verified email gets NO JIT account
   });
 });
 
-test('a guest token with a fresh email and a verified email still provisions a SEPARATE account, never a link (SSO-03/G-30-1)', async () => {
+test('a token with a fresh email and a verified email still provisions a SEPARATE account, never a link (SSO-03/G-30-1)', async () => {
   const freshGuest = 'fresh.guest@example.com';
   const { callback } = await runFlow({ claims: { sub: 'sub-guest-fresh', email: freshGuest, idp: 'live.com', email_verified: true } });
   assert.equal(callback.status, 302);
@@ -423,23 +400,26 @@ test('the matrix carries every required fail-closed row (no skips/todos)', () =>
 
 const FIXTURE_CERT = fs.readFileSync(new URL('./fixtures/oidc-client-test.crt', import.meta.url), 'utf8');
 const FIXTURE_KEY = fs.readFileSync(new URL('./fixtures/oidc-client-test.key', import.meta.url), 'utf8');
-const ASSERTION_AUD = 'https://login.microsoftonline.com/t-1/oauth2/v2.0/token';
-const ASSERTION_KNOBS = {
-  secret: null,                        // cert mode: the assertion IS the client auth — no client_secret on the wire
-  assertionPublicKey: crypto.createPublicKey(FIXTURE_KEY),
-  assertionAud: ASSERTION_AUD,
-  assertionIss: 'cid',
-};
+/* Call-time factory (RESEARCH P8): the mock base is null at module-load, so
+   assertionAud must be read after before() runs. Same four expectation fields
+   as before; aud is the mock's discovery token endpoint. */
+function assertionKnobs() {
+  return {
+    secret: null,                        // cert mode: the assertion IS the client auth — no client_secret on the wire
+    assertionPublicKey: crypto.createPublicKey(FIXTURE_KEY),
+    assertionAud: `${idp.base}/token`,
+    assertionIss: 'cid',
+  };
+}
 
 async function freshCertServer() {
   return startServer({
     env: {
       OIDC_ENABLED: 'true',
-      OIDC_TENANT_ID: 't-1',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_CERT: FIXTURE_CERT,
       OIDC_CLIENT_KEY: FIXTURE_KEY,
-      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_ISSUER_URL: idp.issuer,
     },
   });
 }
@@ -452,7 +432,7 @@ test('Phase 131 cert row: cert-mode SSO login completes end-to-end (start → au
       srv,
       code: 'cert-code-1',
       claims: { sub: 'sub-cert-1', email: 'cert.user@example.com', email_verified: true },
-      assertionKnobs: ASSERTION_KNOBS,
+      assertionKnobs: assertionKnobs(),
     });
     assert.equal(callback.status, 302);
     if (callback.location !== '/') console.log('SERVER OUT:', srv.output());
@@ -478,7 +458,7 @@ test('Phase 131 cert row: cert-mode SSO login completes end-to-end (start → au
     assert.equal(header.typ, 'JWT');
     assert.ok(header['x5t#S256'], 'the x5t#S256 header rides the wire assertion');
     const jwtClaims = JSON.parse(Buffer.from(assertion.split('.')[1], 'base64url').toString('utf8'));
-    assert.equal(jwtClaims.aud, ASSERTION_AUD, 'aud is the exact tenant token endpoint');
+    assert.equal(jwtClaims.aud, `${idp.base}/token`, 'aud is the mock discovery token endpoint');
     assert.equal(jwtClaims.iss, 'cid');
     assert.equal(jwtClaims.exp - jwtClaims.iat, 600, 'exp = now + 600 (D-131-10)');
 
@@ -500,7 +480,7 @@ test('Phase 131 cert row: a replayed assertion body is 400ed by the seen-jti Set
       srv,
       code: 'cert-code-replay-1',
       claims: { sub: 'sub-cert-replay', email: 'cert.replay@example.com', email_verified: true },
-      assertionKnobs: ASSERTION_KNOBS,
+      assertionKnobs: assertionKnobs(),
     });
     assert.equal(first.callback.location, '/', 'the first cert login signs in');
     const capturedBody = idp.tokenBodies[idp.tokenBodies.length - 1];
@@ -524,7 +504,7 @@ test('Phase 131 cert row: a replayed assertion body is 400ed by the seen-jti Set
       srv,
       code: 'cert-code-replay-2',
       claims: { sub: 'sub-cert-replay', email: 'cert.replay@example.com', email_verified: true },
-      assertionKnobs: ASSERTION_KNOBS,
+      assertionKnobs: assertionKnobs(),
     });
     assert.equal(second.callback.location, '/', 'a second normal cert login signs in (fresh jti accepted)');
     const secondBody = idp.tokenBodies[idp.tokenBodies.length - 1];
@@ -546,7 +526,7 @@ test('Phase 131 cert row: an assertion the IdP rejects lands on the EXISTING gen
       srv,
       code: 'cert-code-reject',
       claims: { sub: 'sub-cert-reject', email: 'cert.reject@example.com', email_verified: true },
-      assertionKnobs: { ...ASSERTION_KNOBS, assertionAud: 'https://login.microsoftonline.com/other-tenant/oauth2/v2.0/token' },
+      assertionKnobs: { ...assertionKnobs(), assertionAud: 'https://other.example/token' },
     });
     assert.equal(callback.status, 302);
     assert.equal(callback.location, '/login?sso=error', 'assertion rejection redirects to the EXISTING generic marker');
@@ -587,10 +567,9 @@ test('SSO-05: a TOTP-enrolled account authenticating via SSO gets the challenge,
   tfaServer = await startServer({
     env: {
       OIDC_ENABLED: 'true',
-      OIDC_TENANT_ID: 't-1',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
-      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_ISSUER_URL: idp.issuer,
       MASTER_KEY: 'projects-oidc-tfa-suite',
     },
   });
@@ -732,7 +711,7 @@ function seedInvite(db, email, role, { expired = false, teams = null, scope = nu
 
 test('SSO-07/D-06: a first-login SSO user with exactly one pending invite gets it auto-accepted', async () => {
   inviteServer = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer },
+    env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer },
   });
   withDb(inviteServer.dbPath, db => seedInvite(db, 'invite.one@example.com', 'viewer', { teams: '["t-1"]', scope: '{"projects":["p-1"]}' }));
 
@@ -969,10 +948,9 @@ test('SSO-06 config row: oidcSsoOnly tracks the env when SSO is enabled', async 
   const sso = await startServer({
     env: {
       OIDC_ENABLED: 'true',
-      OIDC_TENANT_ID: 't-1',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
-      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_ISSUER_URL: idp.issuer,
       OIDC_SSO_ONLY: 'true',
     },
   });
@@ -989,10 +967,9 @@ test('SSO-06/D-07: /api/auth/login under SSO-only answers a bare 404 notFound �
   const sso = await startServer({
     env: {
       OIDC_ENABLED: 'true',
-      OIDC_TENANT_ID: 't-1',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
-      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_ISSUER_URL: idp.issuer,
       OIDC_SSO_ONLY: 'true',
     },
   });
@@ -1023,10 +1000,9 @@ test('SSO-06/Pitfall-6 coherence: tfa/login, logout and me stay functional under
   const sso = await startServer({
     env: {
       OIDC_ENABLED: 'true',
-      OIDC_TENANT_ID: 't-1',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
-      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_ISSUER_URL: idp.issuer,
       OIDC_SSO_ONLY: 'true',
     },
   });
@@ -1056,10 +1032,9 @@ test('SSO-06: signup remains governed by the existing ALLOW_SIGNUP flag (no new 
   const sso = await startServer({
     env: {
       OIDC_ENABLED: 'true',
-      OIDC_TENANT_ID: 't-1',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
-      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_ISSUER_URL: idp.issuer,
       OIDC_SSO_ONLY: 'true',
     },
   });
@@ -1077,7 +1052,7 @@ test('SSO-06/D-08: SSO-only is REVERSIBLE — clearing the flag reopens password
   const boot = extra =>
     startServer({
       dataDir: dir,
-      env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer, ...extra },
+      env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer, ...extra },
     });
   const first = await boot({ OIDC_SSO_ONLY: 'true' });
   try {
@@ -1127,10 +1102,9 @@ test('a flow entry older than the TTL is rejected at the callback even though st
   const srv = await startServer({
     env: {
       OIDC_ENABLED: 'true',
-      OIDC_TENANT_ID: 't-1',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
-      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_ISSUER_URL: idp.issuer,
       OIDC_TEST_CLOCK_TOKEN: 'clock-token-132',
     },
   });
@@ -1207,12 +1181,11 @@ function resetIdpCaptures() {
 }
 
 /* Shared base boot env — every fresh-verifier row overrides only its mode
-   credential vars (none in pkce, secret, cert fixtures). OIDC_ISSUER_OVERRIDE
+   credential vars (none in pkce, secret, cert fixtures). OIDC_ISSUER_URL
    is resolved at row-call time: startMockIdp runs in before(), so a
    module-load-time constant would freeze idp.issuer as null. */
 const FSV_ENV = {
   OIDC_ENABLED: 'true',
-  OIDC_TENANT_ID: 't-1',
   OIDC_CLIENT_ID: 'cid',
 };
 
@@ -1278,12 +1251,12 @@ async function assertFreshVerifierPerLogin(srv, { code1, code2, tokenConfigExtra
 }
 
 /* Per-mode row driver: parameterized over the mode's boot env + the mock
-   IdP tokenConfig knobs (e.g. `secret: null` in pkce mode, ASSERTION_KNOBS
+   IdP tokenConfig knobs (e.g. `secret: null` in pkce mode, assertionKnobs()
    in cert mode). Each row boots a FRESH server (fresh throttle map — the
    start route allows 10 attempts/IP/15min) and runs the shared freshness
    proof, then hands the login-1 evidence to the mode's extraAssertions. */
 async function runFreshVerifierRow({ label, bootEnv = {}, tokenConfigExtra = {}, extraAssertions }) {
-  const srv = await startServer({ env: { ...FSV_ENV, OIDC_ISSUER_OVERRIDE: idp.issuer, ...bootEnv } });
+  const srv = await startServer({ env: { ...FSV_ENV, OIDC_ISSUER_URL: idp.issuer, ...bootEnv } });
   try {
     const evidence = await assertFreshVerifierPerLogin(srv, {
       code1: `fsv-${label}-1`,
@@ -1308,14 +1281,14 @@ test('Phase 132 cert-mode row: a login sends a FRESH 64-char S256 verifier, byte
   await runFreshVerifierRow({
     label: 'cert',
     bootEnv: { OIDC_CLIENT_CERT: FIXTURE_CERT, OIDC_CLIENT_KEY: FIXTURE_KEY },
-    tokenConfigExtra: ASSERTION_KNOBS,
+    tokenConfigExtra: assertionKnobs(),
     extraAssertions: (_srv, { form1 }) => {
       /* PINNED RULING A3 (cert mode): the byte-equal assertion target is
          `aud`, decoded from segment 2 of the client_assertion the token
          POST actually carried (oidc.js:287 pin). */
       const assertion = form1.get('client_assertion');
       const aud = JSON.parse(Buffer.from(assertion.split('.')[1], 'base64url').toString('utf8')).aud;
-      assert.equal(aud, ASSERTION_AUD, 'cert row: client_assertion aud byte-equals the derived token endpoint');
+      assert.equal(aud, `${idp.base}/token`, 'cert row: client_assertion aud byte-equals the discovery token endpoint');
       assert.ok(!form1.has('client_secret'), 'cert mode never sends client_secret');
     },
   });
@@ -1330,7 +1303,7 @@ test('Phase 132 cert-mode row: a login sends a FRESH 64-char S256 verifier, byte
    stateless oidc.js — and the flow cookie must be cleared on this error exit
    (every callback exit clears it, D-132-8). */
 test('Phase 132 replay row: a replayed callback lands on generic sso=error with NO new token POST and the flow cookie cleared (D-132-2/8)', async () => {
-  const srv = await startServer({ env: { ...FSV_ENV, OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer } });
+  const srv = await startServer({ env: { ...FSV_ENV, OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer } });
   try {
     const bodiesBefore = resetIdpCaptures();
     const start = await nav(srv.base, '/api/auth/oidc/start');
@@ -1374,7 +1347,7 @@ test('Phase 132 replay row: a replayed callback lands on generic sso=error with 
    server-driven exchange (200 via a successful login); the replay re-posts
    the EXACT captured wire body. seenCodes reset per the Plan 02 discipline. */
 test('Phase 132 IdP row: with rejectCodeReuse active, a second token POST with the same code+verifier pair is 400 invalid_grant (D-132-3)', async () => {
-  const srv = await startServer({ env: { ...FSV_ENV, OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer } });
+  const srv = await startServer({ env: { ...FSV_ENV, OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer } });
   try {
     idp.seenCodes.clear();
     const { cb } = await freshVerifierLogin(srv, 'reuse-132-code', { rejectCodeReuse: true });
@@ -1411,7 +1384,7 @@ test('Phase 132 IdP row: with rejectCodeReuse active, a second token POST with t
 test('Phase 132 restart row: a TRUE process restart mid-login lands the stale flow on a clean sso=error with no orphan token POST (D-132-5)', async () => {
   const os = await import('node:os');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-oidc-restart-'));
-  const boot = () => startServer({ dataDir: dir, env: { ...FSV_ENV, OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer } });
+  const boot = () => startServer({ dataDir: dir, env: { ...FSV_ENV, OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer } });
   /* CR-fix (132 review M-02): track every server this row boots so the
      finally stops them ALL — a mid-row assertion failure must not leak a
      live server holding the dataDir that rmSync then deletes. */

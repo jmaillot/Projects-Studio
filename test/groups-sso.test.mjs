@@ -34,7 +34,7 @@ after(async () => {
   await new Promise(resolve => mockIdp.close(resolve));
 });
 
-const oidcEnv = () => ({ OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer });
+const oidcEnv = () => ({ OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer });
 
 /* One full start → authorize → callback flow (twin of test/oidc-sso.test.mjs
    runFlow). `claims` spread over the default token payload. */

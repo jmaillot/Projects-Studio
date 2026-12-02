@@ -42,7 +42,6 @@
      OIDC_CLIENT_SECRET     app registration client secret
      OIDC_SSO_ONLY          true = SSO is the only sign-in door (Phase 30 plan 02)
      OIDC_SCOPES            default "openid profile email"
-     OIDC_ISSUER_OVERRIDE   TEST-ONLY issuer override for the mock IdP — never in production
 
    CLI:
      node server.js --add-user <email> [name] [workspace-slug]  (USER_PASSWORD env or generated)
@@ -59,7 +58,7 @@ import { pipeline } from 'node:stream/promises';
 /* Phase 45: the raw node:sqlite import moved out — db-adapter.mjs owns the
    handle. server.js only ever sees the adapter facade + transitional shims. */
 import { createMailer, unsubscribeUrlGlobal, verifyUnsubscribeToken, decodeUnsubscribePayload, buildUnsubscribePage } from './mailer.js';
-import { createOidc, pkcePair, verifyIdToken } from './oidc.js';
+import { createOidc, pkcePair, verifyIdToken, resolveEmailTrust } from './oidc.js';
 import { buildOtpauthUri, generateRecoveryCode, generateTotpSecret, normalizeRecoveryCode, recoveryHash, verifyTotpCode } from './totp.js';
 import { referencesHidden } from './src/lib/redaction.js';
 import { createMcp, generateApiKey, API_KEY_DAYS, validKeyDays, validKeyScope } from './mcp.js';
@@ -6913,7 +6912,7 @@ async function handleApi(req, res, url) {
 
     const secure = SECURE_COOKIE === 'true' || (SECURE_COOKIE === 'auto' && proto(req) === 'https');
     appendCookie(res, `${OIDC_FLOW_COOKIE}=${flowKey}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${OIDC_FLOW_TTL_MS / 1000}${secure ? '; Secure' : ''}`);
-    res.writeHead(302, { Location: OIDC.buildAuthUrl(redirectUri, { state, nonce, challenge }) });
+    res.writeHead(302, { Location: await OIDC.buildAuthUrl(redirectUri, { state, nonce, challenge }) });
     return res.end();
   }
 
@@ -6960,38 +6959,22 @@ async function handleApi(req, res, url) {
         .toLowerCase();
       if (!subject || !emailOk(email)) return errorRedirect();
 
-      /* Identity resolution — SSO-03 strict verified-email linking (T-30-06,
-         tightened by gap closure G-30-1). "Verified email" is the LITERAL
-         `email_verified: true` claim from the IdP — planner assumption A2
-         (pinned-tenant member vouching substitutes for verification) is
-         SUPERSEDED by operator decision and no longer substitutes for the
-         claim. Gating (fail closed, generic /login?sso=error):
-           - LINKING an existing account requires pinned-tenant tid match +
-             non-guest shape AND email_verified === true;
-           - JIT-PROVISIONING a fresh email (guest or member) requires
-             email_verified === true;
-           - invite reconciliation (SSO-07) flows through the same row
-             resolution, so it inherits both gates.
-         An ALREADY-LINKED (issuer, subject) identity row still resolves
-         without re-checking the claim — repeat logins must not break; the
-         fail-closed policy applies to linking/provisioning, not to an
-         established identity. preferred_username is never consulted — only
-         the email claim can link. */
-      const isPinnedTenant = claims.tid === OIDC.config.tenantId;
-      const guestShape = (typeof claims.idp === 'string' && claims.idp !== '' && claims.idp !== OIDC.config.issuer) || String(claims.acct ?? '') === '1';
-      const canLink = isPinnedTenant && !guestShape;
-      /* OIDC_TRUST_TENANT_EMAIL (opt-in, default off): Azure AD work/school
-         accounts routinely omit the MSA-style `email_verified` claim, which
-         fail-closed blocks linking AND JIT provisioning for genuine tenant
-         members. When the operator sets the flag, a PINNED-TENANT member
-         (tid matches, non-guest shape) substitutes for the claim — the IdP
-         vouches for its own members' mailboxes. Guests and cross-tenant
-         identities still require literal email_verified === true. */
-      /* WR-02 fix (130 review): trustTenantEmail is boot-frozen in the
-         resolver config (oidc.js readConfig) — never read from
-         process.env per request, and flag() lives in one place. */
-      const trustTenantEmail = OIDC.config.trustTenantEmail === true;
-      const verifiedEmail = claims.email_verified === true || (trustTenantEmail && isPinnedTenant && !guestShape);
+      /* Identity resolution — SSO-03 strict verified-email linking. The
+         linking/JIT trust policy is delegated to the exported pure
+         `resolveEmailTrust` (D-140-7) so Entra tid/canLink/trust coverage
+         survives the deletion of the only Entra-mode flow harness. Generic
+         mode is claim-literal on `email_verified === true` (D-140-4/5).
+         `issuer` is passed because the Entra guest-shape expression compares
+         the `idp` claim against the pinned issuer (Assumption A1). The gate,
+         JIT provisioning and already-linked immunity below are unchanged
+         (D-140-8). */
+      const { canLink, verifiedEmail } = resolveEmailTrust({
+        idp: OIDC.config.idp,
+        issuer: OIDC.config.issuer,
+        tenantId: OIDC.config.tenantId,
+        trustTenantEmail: OIDC.config.trustTenantEmail === true,
+        claims,
+      });
       let row = await db.get('select u.* from oidc_identities i join users u on u.id = i.user_id where i.issuer = ? and i.subject = ?', [
         OIDC.config.issuer,
         subject,

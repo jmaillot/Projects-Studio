@@ -50,7 +50,7 @@ async function runFlow(srv, claims = {}, code = 'auth-code-1') {
   return { start, callback, flowCookie, q };
 }
 
-const oidcEnv = () => ({ OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_OVERRIDE: idp.issuer });
+const oidcEnv = () => ({ OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer });
 
 /* A direct users-row insert for the "existing account" side of the link
    policy (same shape as test/oidc-sso.test.mjs createExistingUser). */

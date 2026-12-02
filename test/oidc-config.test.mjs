@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createOidc, validateIssuerUrl } from '../oidc.js';
+import { createOidc, resolveEmailTrust, validateIssuerUrl } from '../oidc.js';
 
 /* Phase 139 throw-prefix family (D-139-2), mirrored from CERT_PREFIX so
    the test file pins the same vocabulary the implementation uses. */
@@ -537,7 +537,7 @@ test('T11: generic boot echo — idp=generic, issuer verbatim, assertionAud unde
   const cfg = configOf({ ...GENERIC, OIDC_TRUST_TENANT_EMAIL: 'true' });
   assert.equal(cfg.idp, 'generic');
   assert.equal(cfg.issuer, 'https://keycloak.example.com/realms/gr8r', 'stored issuer = raw input VERBATIM (never u.href)');
-  assert.equal(cfg.assertionAud, undefined, 'generic assertionAud stays undefined in 139 (D-139-4)');
+  assert.equal(cfg.assertionAud, undefined, 'generic assertionAud stays undefined in the echo; filled from the discovery token_endpoint at exchange time (D-140-3)');
   assert.equal(cfg.trustTenantEmail, false, 'force-false even with OIDC_TRUST_TENANT_EMAIL truthy (Pitfall 6)');
   assert.equal(cfg.tenantId, null, 'explicit null echo, not text()\'s "" (Pitfall 8)');
   assert.equal(cfg.mode, 'pkce', 'credential enum untouched');
@@ -556,7 +556,9 @@ test('T12: generic cert boot emits `oidc: mode=cert idp=generic` (log is enum-on
   assert.deepEqual(lines, ['oidc: mode=cert idp=generic']);
 });
 
-test('T14: generic + cert credentials boots, then exchangeCode throws the named generic guard BEFORE buildClientAssertion (D-139-4)', async () => {
+/* ---- Phase 140: generic discovery flow + policy extraction ---- */
+
+test('T14: generic + cert signs the client assertion with aud = discovery token_endpoint (D-140-3)', async () => {
   const oidc = createOidc({
     ...BASE,
     ...GENERIC,
@@ -565,24 +567,184 @@ test('T14: generic + cert credentials boots, then exchangeCode throws the named 
   });
   assert.equal(oidc.config.mode, 'cert');
   assert.equal(oidc.config.idp, 'generic');
-  /* Stub transport so ensureDisco succeeds — the guard must be reached and
-     fire BEFORE buildClientAssertion (a garbage `aud: undefined` JWT must
-     never be signed). Guard condition pins on config.idp, not assertionAud. */
+  const cfg = oidc.config;
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  /* Accept (u, init) and capture EVERY call: discovery first, then token.
+     The discovery doc MUST carry authorization_endpoint or the generic
+     completeness guard throws before the exchange (RESEARCH P11). */
+  globalThis.fetch = async (u, init = {}) => {
+    calls.push({ url: String(u), init });
+    if (String(u).endsWith('/.well-known/openid-configuration')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          issuer: cfg.issuer,
+          jwks_uri: `${cfg.issuer}/jwks`,
+          token_endpoint: `${cfg.issuer}/token`,
+          authorization_endpoint: `${cfg.issuer}/authorize`,
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ id_token: 'x' }) };
+  };
+  try {
+    await oidc.exchangeCode('code', 'verifier', 'https://app/cb');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(calls.length, 2, 'exactly two fetches — discovery then token, no second discovery');
+  assert.ok(calls[0].url.endsWith('/.well-known/openid-configuration'), 'first fetch is discovery');
+  assert.equal(calls[1].url, `${cfg.issuer}/token`, 'the POST target is the discovery token_endpoint');
+  const form = calls[1].init.body instanceof URLSearchParams ? calls[1].init.body : new URLSearchParams(calls[1].init.body);
+  assert.ok(!form.has('client_secret'), 'cert mode never sends client_secret');
+  const payload = JSON.parse(Buffer.from(form.get('client_assertion').split('.')[1], 'base64url').toString('utf8'));
+  assert.equal(payload.aud, `${cfg.issuer}/token`, 'assertion aud = the SAME discovery token_endpoint the body POSTs to');
+});
+
+test('T14b: Entra cert exchange POSTs to the discovery token_endpoint but signs aud = config.assertionAud (D-140-3 / D-138-1 byte-frozen)', async () => {
+  const oidc = createOidc({ ...BASE, OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: TEST_KEY });
+  assert.equal(oidc.config.mode, 'cert');
+  assert.equal(oidc.config.idp, 'entra');
+  const cfg = oidc.config;
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, init = {}) => {
+    calls.push({ url: String(u), init });
+    if (String(u).endsWith('/.well-known/openid-configuration')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          issuer: cfg.issuer,
+          jwks_uri: `${cfg.issuer}/jwks`,
+          /* Deliberately DIFFERENT from config.assertionAud — proves the
+             Entra arm signs the frozen tenant endpoint, not the POST target. */
+          token_endpoint: 'https://login.microsoftonline.com/t-1/discovery-token',
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ id_token: 'x' }) };
+  };
+  try {
+    await oidc.exchangeCode('code', 'verifier', 'https://app/cb');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(calls[1].url, 'https://login.microsoftonline.com/t-1/discovery-token', 'POST target is the discovery token_endpoint');
+  const form = calls[1].init.body instanceof URLSearchParams ? calls[1].init.body : new URLSearchParams(calls[1].init.body);
+  const payload = JSON.parse(Buffer.from(form.get('client_assertion').split('.')[1], 'base64url').toString('utf8'));
+  assert.equal(payload.aud, 'https://login.microsoftonline.com/t-1/oauth2/v2.0/token', 'Entra keeps config.assertionAud (byte-frozen per D-138-1)');
+});
+
+/* The ten-param authorize order pinned by every buildAuthUrl vector. */
+const AUTH_PARAM_ORDER = [
+  'client_id', 'response_type', 'redirect_uri', 'response_mode', 'scope',
+  'state', 'nonce', 'code_challenge', 'code_challenge_method', 'prompt',
+];
+
+test('buildAuthUrl (i): generic discovery WITHOUT authorization_endpoint rejects (D-140-2)', async () => {
+  const oidc = createOidc({ ...BASE, ...GENERIC });
   const cfg = oidc.config;
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async () => ({
-    ok: true,
-    status: 200,
-    json: async () => ({ issuer: cfg.issuer, jwks_uri: `${cfg.issuer}/jwks`, token_endpoint: `${cfg.issuer}/token` }),
-  });
+  /* Missing authorization_endpoint — issuer+jwks+token present so the
+     exact-issuer guard passes and the generic completeness guard is what fires. */
+  globalThis.fetch = async u => {
+    if (String(u).endsWith('/.well-known/openid-configuration')) {
+      return { ok: true, status: 200, json: async () => ({ issuer: cfg.issuer, jwks_uri: `${cfg.issuer}/jwks`, token_endpoint: `${cfg.issuer}/token` }) };
+    }
+    throw new Error('unexpected fetch');
+  };
   try {
     await assert.rejects(
-      () => oidc.exchangeCode('code', 'verifier', 'https://app/cb'),
-      err => err instanceof Error && /cert exchange unavailable in generic idp mode/.test(err.message),
+      () => oidc.buildAuthUrl('https://app/cb', { state: 's', nonce: 'n', challenge: 'c' }),
+      /oidc discovery document incomplete/,
     );
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('buildAuthUrl (ii): Entra resolves WITHOUT a fetch, ten-param order (COMPAT-01)', async () => {
+  const oidc = createOidc(BASE);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('entra buildAuthUrl must never fetch'); };
+  try {
+    const loc = await oidc.buildAuthUrl('https://app/cb', { state: 's', nonce: 'n', challenge: 'c' });
+    assert.ok(loc.startsWith('https://login.microsoftonline.com/t-1/oauth2/v2.0/authorize?'), 'entra authorize base derived from issuer (no discovery)');
+    assert.deepEqual([...new URL(loc).searchParams.keys()], AUTH_PARAM_ORDER);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('buildAuthUrl (iii): generic derives the base from the discovery authorization_endpoint (vendor path honored, ten params) (FLOW-01)', async () => {
+  const oidc = createOidc({ ...BASE, ...GENERIC });
+  const cfg = oidc.config;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async u => {
+    if (String(u).endsWith('/.well-known/openid-configuration')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          issuer: cfg.issuer,
+          jwks_uri: `${cfg.issuer}/jwks`,
+          token_endpoint: `${cfg.issuer}/token`,
+          authorization_endpoint: 'https://idp.example.com/oauth2/v2.0/authorize',
+        }),
+      };
+    }
+    throw new Error('unexpected fetch');
+  };
+  try {
+    const loc = await oidc.buildAuthUrl('https://app/cb', { state: 's', nonce: 'n', challenge: 'c' });
+    assert.ok(loc.startsWith('https://idp.example.com/oauth2/v2.0/authorize?'), 'discovered vendor authorize path is the base');
+    assert.deepEqual([...new URL(loc).searchParams.keys()], AUTH_PARAM_ORDER);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+/* ---- resolveEmailTrust data table (D-140-4/5/7, COMPAT-02) ----
+   The Entra set reproduces the expressions extracted from server.js
+   character-for-character; the generic set proves tid/acct/idp are IGNORED
+   and that verifiedEmail is the literal `email_verified === true` (FLOW-03). */
+const ENTRA_TRUST = { idp: 'entra', issuer: 'https://login.microsoftonline.com/t-1/v2.0', tenantId: 't-1' };
+const GENERIC_TRUST = { idp: 'generic', issuer: 'https://idp.example/realms/x', tenantId: null };
+const TRUST_ROWS = [
+  ['entra pinned + email_verified:true → verified', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', email_verified: true } }, { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: true }],
+  ['entra pinned + omitted, trust OFF → not verified', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1' } }, { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: false }],
+  ['entra pinned + omitted, trust ON → verified', { ...ENTRA_TRUST, trustTenantEmail: true, claims: { tid: 't-1' } }, { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: true }],
+  ['entra idp claim ≠ issuer → guest, cannot link', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', idp: 'live.com', email_verified: true } }, { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: true }],
+  ['entra idp claim === "" → not guest', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', idp: '' } }, { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: false }],
+  ['entra acct === "1" (string) → guest', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', acct: '1' } }, { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: false }],
+  ['entra acct === 1 (number) → guest via String()', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', acct: 1 } }, { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: false }],
+  ['entra foreign tid → not pinned', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 'other' } }, { isPinnedTenant: false, guestShape: false, canLink: false, verifiedEmail: false }],
+  ['entra pinned guest + trust ON → still NOT verified', { ...ENTRA_TRUST, trustTenantEmail: true, claims: { tid: 't-1', acct: '1' } }, { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: false }],
+  ['generic email_verified:true → link+verify, tid/acct/idp ignored', { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: true, tid: 'other', acct: '1', idp: 'live.com' } }, { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: true }],
+  ['generic omitted → not verified', { ...GENERIC_TRUST, trustTenantEmail: false, claims: { tid: 'other', acct: '1', idp: 'live.com' } }, { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false }],
+  ['generic "true" string → not verified (literal ===)', { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: 'true', tid: 'other', acct: '1', idp: 'live.com' } }, { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false }],
+  ['generic 1 number → not verified', { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: 1, tid: 'other', acct: '1', idp: 'live.com' } }, { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false }],
+  ['generic false → not verified', { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: false, tid: 'other', acct: '1', idp: 'live.com' } }, { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false }],
+];
+for (const [label, args, expected] of TRUST_ROWS) {
+  test(`resolveEmailTrust: ${label}`, () => {
+    assert.deepEqual(resolveEmailTrust(args), expected);
+  });
+}
+
+test('D-140-6: generic + OIDC_TRUST_TENANT_EMAIL truthy emits the second literal inert-flag line; bare generic and entra do not (RESEARCH P10)', () => {
+  const { lines } = sinkLines({ ...GENERIC, OIDC_TRUST_TENANT_EMAIL: 'true' });
+  assert.deepEqual(lines, [
+    'oidc: mode=pkce idp=generic',
+    'oidc: OIDC_TRUST_TENANT_EMAIL is ignored in generic idp mode',
+  ]);
+  const { lines: bare } = sinkLines(GENERIC);
+  assert.deepEqual(bare, ['oidc: mode=pkce idp=generic'], 'bare generic emits only the mode line (T12)');
+  const { lines: entra } = sinkLines({ ...BASE, OIDC_TRUST_TENANT_EMAIL: 'true' });
+  assert.deepEqual(entra, ['oidc: mode=pkce idp=entra'], 'entra ignores the flag — no second line');
 });
 
 /* ---- Legacy parity (D-130-1, OIDC-06) ---- */

@@ -127,7 +127,6 @@ tout changement exige un redémarrage du conteneur :
 | `OIDC_SSO_ONLY` | all | `false` | `true` → password sign-in path closed (`/api/auth/login` answers 404); reversible |
 | `OIDC_SCOPES` | all | `openid profile email` | Overrides the requested scope string |
 | `OIDC_TRUST_TENANT_EMAIL` | all | `false` | `true` → pinned-tenant members substitute for `email_verified` (see linking policy below) |
-| `OIDC_ISSUER_OVERRIDE` | all | derived from tenant | **TEST-ONLY** (mock IdP in the test suite) — never set in production |
 
 ## Pourquoi PKCE toujours
 

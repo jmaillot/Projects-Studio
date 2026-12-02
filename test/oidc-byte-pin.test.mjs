@@ -37,10 +37,9 @@ after(async () => {
 function secretModeOidc() {
   return createOidc({
     OIDC_ENABLED: 'true',
-    OIDC_TENANT_ID: 't-1',
     OIDC_CLIENT_ID: 'cid',
     OIDC_CLIENT_SECRET: 'sec',
-    OIDC_ISSUER_OVERRIDE: idp.issuer,
+    OIDC_ISSUER_URL: idp.issuer,
   });
 }
 
@@ -82,9 +81,8 @@ const PKCE_GOLDEN =
 function pkceModeOidc() {
   return createOidc({
     OIDC_ENABLED: 'true',
-    OIDC_TENANT_ID: 't-1',
     OIDC_CLIENT_ID: 'cid',
-    OIDC_ISSUER_OVERRIDE: idp.issuer,
+    OIDC_ISSUER_URL: idp.issuer,
   });
 }
 
@@ -125,11 +123,24 @@ const CERT_GOLDEN_PREFIX = `${PKCE_GOLDEN}&${ASSERTION_TYPE_URLENC}&client_asser
    committed fixtures, nowFn → 2000000000000 (a 2033 epoch, future-dated so
    the fixed iat=2000000000/exp=2000000600 stays inside the mock IdP's
    real-clock exp window for the lifetime of this suite;
-   jtiFn → 'fixed-jti-131-1', clientId 'cid', tenantId 't-1'. */
+   jtiFn → 'fixed-jti-131-1', clientId 'cid', tenantId 't-1'. The GOLDEN
+   claim shape (key order iss, sub, aud, iat, exp, jti) carries the Entra
+   aud baked in; expectedCertPayload() rewrites only `aud` to the mock's
+   discovery token_endpoint (D-140-3) while preserving the pinned key
+   order, so this pin still proves serialization order (RESEARCH P9). */
 const CERT_HEADER_B64 =
   'eyJhbGciOiJQUzI1NiIsInR5cCI6IkpXVCIsIng1dCNTMjU2IjoiWkhMTmpPMGhZUzFnMGFyM1NkNnJVRHJ1LS1pUzNaR3lic2c2QXg3SUROUSJ9';
-const CERT_PAYLOAD_B64 =
+const CERT_PAYLOAD_GOLDEN =
   'eyJpc3MiOiJjaWQiLCJzdWIiOiJjaWQiLCJhdWQiOiJodHRwczovL2xvZ2luLm1pY3Jvc29mdG9ubGluZS5jb20vdC0xL29hdXRoMi92Mi4wL3Rva2VuIiwiaWF0IjoyMDAwMDAwMDAwLCJleHAiOjIwMDAwMDA2MDAsImp0aSI6ImZpeGVkLWp0aS0xMzEtMSJ9';
+
+/* Decode the golden, override ONLY `aud` with the live mock discovery
+   token_endpoint, re-serialize (JSON.parse/stringify preserve the literal's
+   key order) and base64url-encode. Never regenerates the golden literal. */
+function expectedCertPayload() {
+  const claims = JSON.parse(Buffer.from(CERT_PAYLOAD_GOLDEN, 'base64url').toString('utf8'));
+  claims.aud = `${idp.base}/token`;
+  return Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url');
+}
 
 function certModeOidc() {
   const cert = fs.readFileSync(new URL('./fixtures/oidc-client-test.crt', import.meta.url), 'utf8');
@@ -137,11 +148,10 @@ function certModeOidc() {
   return createOidc(
     {
       OIDC_ENABLED: 'true',
-      OIDC_TENANT_ID: 't-1',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_CERT: cert,
       OIDC_CLIENT_KEY: key,
-      OIDC_ISSUER_OVERRIDE: idp.issuer,
+      OIDC_ISSUER_URL: idp.issuer,
     },
     { nowFn: () => 2000000000000, jtiFn: () => 'fixed-jti-131-1' },
   );
@@ -159,7 +169,7 @@ test('the cert-mode token POST body matches the CERT_GOLDEN segment pin: byte-ex
     claims: {},
     secret: null,
     assertionPublicKey: crypto.createPublicKey(keyPem),
-    assertionAud: 'https://login.microsoftonline.com/t-1/oauth2/v2.0/token',
+    assertionAud: `${idp.base}/token`,
     assertionIss: 'cid',
   };
   idp.seenJtis.clear();
@@ -181,7 +191,9 @@ test('the cert-mode token POST body matches the CERT_GOLDEN segment pin: byte-ex
   const jwt = body.slice(CERT_GOLDEN_PREFIX.length);
   const [h, p, s] = jwt.split('.');
   assert.equal(h, CERT_HEADER_B64, 'assertion header segment matches the committed literal (alg/typ/x5t#S256, key order)');
-  assert.equal(p, CERT_PAYLOAD_B64, 'assertion payload segment matches the committed literal (claims, exp=now+600, fixed jti)');
+  assert.equal(p, expectedCertPayload(), 'assertion payload segment matches the golden claim shape with aud = the mock discovery token_endpoint');
+  const expectedClaims = JSON.parse(Buffer.from(expectedCertPayload(), 'base64url').toString('utf8'));
+  assert.deepEqual(JSON.parse(Buffer.from(p, 'base64url').toString('utf8')), expectedClaims, 'decoded claim object matches (key order iss, sub, aud, iat, exp, jti; aud = token_endpoint)');
 
   /* (c) strict-PSS signature verify against the fixture public key + PKCS1v1.5 negative control. */
   const pub = crypto.createPublicKey(keyPem);

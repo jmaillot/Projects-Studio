@@ -43,8 +43,6 @@
                          readConfig — never read per request.
      OIDC_SSO_ONLY       true = SSO becomes the only sign-in door
      OIDC_SCOPES         default "openid profile email"
-     OIDC_ISSUER_OVERRIDE  TEST-ONLY issuer override for the mock IdP
-                         (test/oidc-sso.test.mjs); never set in production.
 
    Credential mechanics (D-130-4/7/8): trim-then-judge — an env var or
    file counts as "set" only if non-empty after trim; *_FILE content is
@@ -220,6 +218,40 @@ function validateCertPair(certPem, keyPem, { keyFilePath } = {}) {
    Path-bearing https issuers are accepted implicitly (no pathname
    check). `localhost` is NOT in the carve-out (A4).
    ===================================================================== */
+/* =====================================================================
+   Email-trust policy (Phase 140, FLOW-03, COMPAT-02, D-140-4/5/7) —
+   pure function, explicit deps only: no process.env, no config object,
+   no clock. The Entra branch reproduces today's server.js:6980-6982 /
+   :6993-6994 expressions character-for-character; the generic branch is
+   claim-literal on `email_verified === true` (no tid pin, no guest
+   substitution — those are Entra/MSA concepts).
+
+   `issuer` is a REQUIRED input (Assumption A1 / research P1): the Entra
+   guestShape expression compares the `idp` claim against the pinned
+   config issuer, so the extraction cannot be byte-equivalent without it.
+   The locked D-140-7 shape omitted `issuer`; this is the deliberate
+   superset. Extracted so Entra tid/canLink/trust coverage survives the
+   deletion of the only Entra-mode flow harness (D-140-7 rationale).
+   ===================================================================== */
+export function resolveEmailTrust({ idp, issuer, tenantId, trustTenantEmail, claims }) {
+  if (idp === 'generic') {
+    return {
+      isPinnedTenant: false,
+      guestShape: false,
+      canLink: true,
+      verifiedEmail: claims.email_verified === true,
+    };
+  }
+  const isPinnedTenant = claims.tid === tenantId;
+  const guestShape =
+    (typeof claims.idp === 'string' && claims.idp !== '' && claims.idp !== issuer) ||
+    String(claims.acct ?? '') === '1';
+  const canLink = isPinnedTenant && !guestShape;
+  const verifiedEmail =
+    claims.email_verified === true || (trustTenantEmail && isPinnedTenant && !guestShape);
+  return { isPinnedTenant, guestShape, canLink, verifiedEmail };
+}
+
 export function validateIssuerUrl(raw) {
   let u;
   try {
@@ -258,13 +290,13 @@ function readConfig(env) {
     throw new Error('oidc: ambiguous config — OIDC_ISSUER_URL and OIDC_TENANT_ID both set; exactly one IdP selector allowed');
   }
   const idp = issuerRaw ? 'generic' : 'entra';
-  /* In generic mode OIDC_ISSUER_OVERRIDE is IGNORED, not deleted (plan-time
-     pick #5; deletion is Phase 140, D-139-8). Entra derivation stays
-     BYTE-IDENTICAL (D-139-7). Generic issuer = validateIssuerUrl's trimmed
-     raw verbatim — never a URL serialization (research Pattern 1). */
+  /* Generic issuer = validateIssuerUrl's trimmed raw verbatim (never a URL
+     serialization — research Pattern 1). The Entra issuer is always derived
+     from tenantId now; the test-only issuer override was deleted in Phase 140
+     (D-140-9). Entra derivation stays BYTE-IDENTICAL (D-139-7). */
   const issuer = idp === 'generic'
     ? validateIssuerUrl(issuerRaw)
-    : text(env.OIDC_ISSUER_OVERRIDE) || `https://login.microsoftonline.com/${tenantId}/v2.0`;
+    : `https://login.microsoftonline.com/${tenantId}/v2.0`;
   /* WR-01 fix (130 review): mode selection judges PRESENCE (trimmed
      non-empty inline or _FILE var), never file content — a stale or
      unreadable CERT/KEY var stays invisible (D-130-5) in modes that do
@@ -313,8 +345,8 @@ function readConfig(env) {
     idp,
     /* Phase 138 (D-138-1): the entra token endpoint as the assertion aud —
        computed from tenantId like the issuer above. Generic stays UNDEFINED
-       in 139 (D-139-4): the discovery aud wiring lands in Phase 140, and a
-       cert exchange in generic mode is refused by the exchange-time guard. */
+       in the echo (T11); the generic `aud` is supplied from the discovery
+       `token_endpoint` at exchange time (D-140-3). */
     assertionAud: idp === 'entra'
       ? `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`
       : undefined,
@@ -324,7 +356,9 @@ function readConfig(env) {
        never read process.env per request (server.js boot-frozen env
        invariant) nor re-implement flag()'s truthy list. Phase 139
        (Pitfall 6, T-139-03): force-FALSE in generic mode — the entra
-       tid-linking policy must not fire against foreign-IdP tokens. */
+       tid-linking policy must not fire against foreign-IdP tokens. In
+       generic mode the variable is inert; the boot note added in
+       createOidc (D-140-6) is the operator signal. */
     trustTenantEmail: idp === 'entra' ? flag(env.OIDC_TRUST_TENANT_EMAIL) : false,
     /* Plan-time pick #2 (Pitfall 8): explicit null echo in generic mode —
        text() yields '' never null, and explicit absence beats empty string. */
@@ -494,6 +528,13 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
      content; failure paths throw before reaching this emit; null-config (SSO
      off) paths return above and emit nothing. Sink absent → skipped. */
   if (typeof log === 'function') log(`oidc: mode=${config.mode} idp=${config.idp}`);
+  /* D-140-6: OIDC_TRUST_TENANT_EMAIL is Entra-only. A second, separate,
+     literal, value-free line is the operator signal that the variable is
+     inert in generic mode (an env-var NAME does not match the credential-
+     leak gate; the enum line above must survive textually, RESEARCH P10). */
+  if (typeof log === 'function' && config.idp === 'generic' && flag(env.OIDC_TRUST_TENANT_EMAIL)) {
+    log('oidc: OIDC_TRUST_TENANT_EMAIL is ignored in generic idp mode');
+  }
 
   /* Phase 131 determinism seam (planner decision on research OQ-A2):
      injectable clock + jti sources consumed ONLY by the cert branch of
@@ -513,6 +554,11 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
     const doc = await fetchJson(`${config.issuer}/.well-known/openid-configuration`);
     if (doc.issuer !== config.issuer) throw new Error('oidc discovery issuer mismatch');
     if (!doc.jwks_uri || !doc.token_endpoint) throw new Error('oidc discovery document incomplete');
+    /* D-140-2: generic mode derives the authorize URL from discovery, so an
+       omitted `authorization_endpoint` fails closed here (same value-free
+       literal). Entra keeps the jwks_uri/token_endpoint check set only —
+       COMPAT-01 (T-140-01). */
+    if (config.idp === 'generic' && !doc.authorization_endpoint) throw new Error('oidc discovery document incomplete');
     disco = doc;
     return disco;
   }
@@ -532,18 +578,26 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
   return {
     enabled: true,
     ssoOnly: config.ssoOnly,
-    /* Phase 139 (D-139-1/4): the public echo carries the selector enum and
-       the assertion aud. Generic-mode assertionAud stays undefined (D-139-4)
-       and idp === 'generic' — the cert-branch guard reads the INTERNAL
-       config, but the echo must expose both for the no-oracle contract. */
+    /* Phase 139 (D-139-1/4) + Phase 140 (D-140-3): the public echo carries
+       the selector enum and the assertion aud. Generic-mode assertionAud
+       stays undefined in the echo and is filled from discovery at exchange
+       time; `idp === 'generic'` drives the exchange branch. The echo exposes
+       both for the no-oracle contract. */
     config: { tenantId: config.tenantId, clientId: config.clientId, issuer: config.issuer, idp: config.idp, assertionAud: config.assertionAud, mode: config.mode, clientSecret: config.clientSecret, clientCert: config.clientCert, clientKey: config.clientKey, x5tS256: config.x5tS256, trustTenantEmail: config.trustTenantEmail },
 
     /* The authorize URL carries the full D-01 shape: confidential-client id,
        PKCE S256, state, nonce. The redirect_uri is fixed server-side; the
-       callback route never honors a redirect parameter coming back. */
-    buildAuthUrl(redirectUri, { state, nonce, challenge }) {
-      const base = config.issuer.replace(/\/v2\.0$/, '');
-      const url = new URL(`${base}/oauth2/v2.0/authorize`);
+       callback route never honors a redirect parameter coming back.
+       `async` unconditionally (D-140-1): generic derives the base from the
+       discovery `authorization_endpoint`; the Entra expression is textually
+       unchanged (COMPAT-01 / D-140-L1). The `url.search =` assignment
+       deliberately replaces any query on a discovered endpoint (accepted
+       this phase, RESEARCH P3 / A2). */
+    async buildAuthUrl(redirectUri, { state, nonce, challenge }) {
+      const base = config.idp === 'generic'
+        ? (await ensureDisco()).authorization_endpoint
+        : `${config.issuer.replace(/\/v2\.0$/, '')}/oauth2/v2.0/authorize`;
+      const url = new URL(base);
       url.search = new URLSearchParams({
         client_id: config.clientId,
         response_type: 'code',
@@ -588,15 +642,11 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
          (D-131-12/17). Transport unchanged below (form-urlencoded,
          AbortSignal timeout). */
       if (config.mode === 'cert') {
-        /* D-139-4 (T-139-04): fail-closed exchange-time guard — generic idp
-           has NO assertionAud in Phase 139, so signing here would produce a
-           garbage `aud: undefined` client assertion. Guard pins on the
-           `idp` enum, never on `assertionAud === undefined` (PATTERNS.md).
-           Exchange-time refusal per the locked wording — not a boot throw.
-           Discovery aud wiring lands in Phase 140. */
-        if (config.idp === 'generic') {
-          throw new Error('oidc: cert exchange unavailable in generic idp mode — discovery aud wiring lands in Phase 140 (D-139-4)');
-        }
+        /* D-140-3 (T-140-02): generic `aud` is the SAME discovery
+           `token_endpoint` this exchange POSTs to — structurally impossible
+           for audience and target to diverge (no second fetch, no
+           `${issuer}/token` re-derivation). Entra keeps config.assertionAud,
+           byte-frozen per D-138-1. */
         params.set('client_assertion_type', 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer');
         params.set(
           'client_assertion',
@@ -604,7 +654,7 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
             key: config.clientKey,
             cert: config.clientCert,
             clientId: config.clientId,
-            aud: config.assertionAud,
+            aud: config.idp === 'generic' ? token_endpoint : config.assertionAud,
             now: Math.floor(now() / 1000),
             jti: freshJti(),
           }),

@@ -146,7 +146,7 @@ test('DEPLOY.md env-var matrix: every operator OIDC_* var with mode/default/effe
   for (const v of [
     'OIDC_ENABLED', 'OIDC_TENANT_ID', 'OIDC_CLIENT_ID',
     'OIDC_CLIENT_SECRET', 'OIDC_CLIENT_CERT', 'OIDC_CLIENT_KEY',
-    'OIDC_SSO_ONLY', 'OIDC_SCOPES', 'OIDC_TRUST_TENANT_EMAIL', 'OIDC_ISSUER_OVERRIDE',
+    'OIDC_SSO_ONLY', 'OIDC_SCOPES', 'OIDC_TRUST_TENANT_EMAIL',
   ]) {
     assert.ok(deploy.includes(`\`${v}\``), `matrix must document ${v}`);
   }
@@ -154,7 +154,10 @@ test('DEPLOY.md env-var matrix: every operator OIDC_* var with mode/default/effe
     assert.match(deploy, new RegExp(`\\\`${v}\\\` \\(\\+\\\`_FILE\\\`\\)`), `matrix must document ${v} (+_FILE variant)`);
   }
   assert.match(deploy, /`_FILE` must be owner-only 0600/, 'the key-file 0600 requirement in the matrix');
-  assert.match(deploy, /\*\*TEST-ONLY\*\* \(mock IdP[^]*never set in production/, 'OIDC_ISSUER_OVERRIDE documented as TEST-ONLY');
+  /* Assemble the deleted name so the COMPAT-03 grep gate (V1) has zero hits
+     in tracked sources while this assertion still checks the FULL name. */
+  const overrideName = ['OIDC_ISSUER', 'OVERRIDE'].join('_');
+  assert.ok(!deploy.includes(overrideName), 'the test-only override is deleted (COMPAT-03); OIDC_ISSUER_URL docs land in Phase 141');
   assert.doesNotMatch(deploy, /OIDC_TEST_CLOCK_TOKEN/, 'the test clock token is not an operator var — excluded from the matrix');
 });
 

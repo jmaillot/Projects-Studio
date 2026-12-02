@@ -3,7 +3,8 @@
    A node:http IdP serves discovery, JWKS (a test-generated RSA key) and a
    token endpoint minting one id_token per call from `idp.tokenConfig`
    (claims overrides, alg/kid/signKey knobs). Suites point a REAL server.js
-   at it via the test-only OIDC_ISSUER_OVERRIDE knob. */
+   at it via OIDC_ISSUER_URL, exactly as production configures generic mode
+   (D-140-10). */
 import crypto from 'node:crypto';
 import http from 'node:http';
 
@@ -101,7 +102,8 @@ export const idp = {
         sub: 'sub-1',
         email: 'sso.user@example.com',
         name: 'SSO User',
-        tid: 't-1',
+        tid: 't-1', /* inert in generic mode (the generic policy ignores tid);
+                       deliberately kept so rows need no per-claim edits (A7) */
         /* G-30-1: `email_verified` is NOT in the default payload — the strict
            policy gates on the claim, so its omission is the failure mode the
            fixtures must model explicitly. Every test where the policy should
@@ -128,9 +130,9 @@ export function startMockIdp() {
   return new Promise(resolve => {
     const server = http.createServer((req, res) => {
       const url = new URL(req.url, `http://${req.headers.host}`);
-      if (url.pathname === '/v2.0/.well-known/openid-configuration') {
+      if (url.pathname === '/.well-known/openid-configuration') {
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ issuer: idp.issuer, jwks_uri: `${idp.base}/jwks`, token_endpoint: `${idp.base}/token` }));
+        res.end(JSON.stringify({ issuer: idp.issuer, jwks_uri: `${idp.base}/jwks`, token_endpoint: `${idp.base}/token`, authorization_endpoint: `${idp.base}/oauth2/v2.0/authorize` }));
         return;
       }
       if (url.pathname === '/oauth2/v2.0/authorize') {
@@ -226,7 +228,7 @@ export function startMockIdp() {
     server.listen(0, '127.0.0.1', () => {
       const port = server.address().port;
       idp.base = `http://127.0.0.1:${port}`;
-      idp.issuer = `${idp.base}/v2.0`;
+      idp.issuer = idp.base;
       resolve(server);
     });
   });

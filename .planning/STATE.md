@@ -66,6 +66,7 @@ current_phase_name: generic-flow-integration-override-deletion-atomic
 - Groups claim in generic mode resolves UNMAPPED (documented, not coded — v3.19 candidate)
 - Environment: `/tmp` fills with thousands of stale `projects-*` fixture dirs and can make the backup-scheduler suite fail spuriously; clear them (or use `TMPDIR=/dev/shm`) before a gate run
 - Pre-existing lint: `npx eslint oidc.js` reports two `preserve-caught-error` errors at oidc.js:177/:179 (from `84419a7a`, out of phase scope — not fixed)
+- UAT deferred by owner to the end of the milestone (after Phase 141), not per-phase; the available real IdP is **Authentik only**, while ROADMAP VERIFY-02 names Google + Keycloak — reconcile the smoke-test scope at the Phase 141 discuss, do not silently rewrite the criterion
 
 ## Session Continuity
 
@@ -73,5 +74,5 @@ current_phase_name: generic-flow-integration-override-deletion-atomic
 **Stopped at:** Phase 140 verified — ready for UAT
 **Resume file:** .planning/phases/140-generic-flow-integration-override-deletion-atomic/140-VERIFICATION.md
 - **Last action:** Phase 140 verified — 8/8 must-haves VERIFIED (FLOW-01/03, COMPAT-01/02/03); gates re-run independently; verifier's cosmetic JSDoc advisory fixed in `dcdf0e27`; ROADMAP ticked
-- **Next:** `/gsd-verify-work 140` (conversational UAT), then Phase 141 (`/gsd-plan-phase 141`)
+- **Next:** Phase 141 discuss (`/gsd-discuss-phase 141`) — owner defers UAT to the milestone end; Authentik is the only available real IdP (reconcile VERIFY-02 scope)
 - **Recent commits:** `48c52482` → `22032164` → `2fd6bb9d` → `161af405` → `6f408ec2` → `2593d1e8` → `dcdf0e27`

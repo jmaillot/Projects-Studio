@@ -99,7 +99,7 @@ carries a `manifest.json`, and integrity is checked with sha256 at three levels 
 entry on the pipe, the manifest, and the whole archive (recorded on the run row and in a
 `.sha256` sidecar next to the archive). Tasks are configured in the app by an instance
 admin: a 5-field cron plus an IANA timezone per task, per-task GFS retention
-(daily/weekly/monthly), an optional off-site S3 destination (every upload is verified by
+(daily/weekly/monthly/yearly), an optional off-site S3 destination (every upload is verified by
 streaming the object back and comparing digests before it is trusted), a run history with
 size/checksum/location per run, notification emails to backup operators when a run fails,
 and a disaster-recovery restore that replaces the instance's data tables from a chosen

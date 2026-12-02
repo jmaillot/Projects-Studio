@@ -103,7 +103,7 @@ seulement la base. Chaque archive porte un `manifest.json`, et l’intégrité e
 par sha256 à trois niveaux — chaque entrée sur le tuyau, le manifest, et l’archive entière
 (enregistré sur la ligne de run et dans un sidecar `.sha256` à côté de l’archive). Les
 tâches sont configurées dans l’application par un admin d’instance : un cron à 5 champs
-plus un fuseau IANA par tâche, une rétention GFS par tâche (daily/weekly/monthly), une
+plus un fuseau IANA par tâche, une rétention GFS par tâche (daily/weekly/monthly/yearly), une
 destination S3 distante optionnelle (chaque téléversement est vérifié en relisant l’objet
 et en comparant les digests avant d’être jugé fiable), un historique de runs avec
 taille/checksum/emplacement par run, des e-mails de notification aux opérateurs de
@@ -151,7 +151,7 @@ même transaction, si bien qu’un redémarrage en cours de tick ou un MAILER d�
 recollisionne sur la clé et ne peut jamais doubler l’envoi. Le registre
 `reminders_sent` par espace de travail garde ses clés de réclamation existantes, si bien
 que l’historique de digest par espace de travail est inchangé. La rotation GFS range
-chaque archive dans son bucket daily/weekly/monthly selon l’horodatage du run.
+chaque archive dans son bucket daily/weekly/monthly/yearly selon l’horodatage du run.
 
 Tout cela exige une horloge synchronisée. Lancez un client NTP — chrony est le choix
 habituel — **sur l’hôte** : les conteneurs partagent l’horloge noyau de l’hôte, donc

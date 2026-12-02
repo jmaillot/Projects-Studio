@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
-status: planned
-stopped_at: Phase 141 planned — 2 plans ready (141-01 autonomous, 141-02 owner smoke); next execute-phase
-last_updated: "2026-12-02T22:08:41.373Z"
-state_head: 30e4c041954c2e57daf3c0e227dbca2b23beb67c
+status: in_progress
+stopped_at: Plan 141-01 complete — 141-02 (owner-run Authentik + Google smoke) next
+last_updated: "2026-12-02T23:45:00.000Z"
+state_head: 546b2f0b5d296edcc8354aa212c74e1559da66a4
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 5
-  completed_plans: 3
-  percent: 0
+  completed_plans: 4
+  percent: 75
 current_phase_name: Operator Surface, Recipes & Real-IdP Ship Gate
 ---
 
@@ -25,14 +25,15 @@ current_phase_name: Operator Surface, Recipes & Real-IdP Ship Gate
 
 ## Current Position
 
-- **Phase:** 141 of 141 (v3.18); phases 138–140 complete and verified; Phase 141 planned
-- **Plan:** 2 plans — `141-01` (wave 1, autonomous, 6 tasks: D-141-14 join fix + `.env.example` + DEPLOY §5 + recipes + wiki EN/FR + quickstart/README) and `141-02` (wave 2, blocking owner smoke → `141-SMOKE.md` → VERIFY-02)
-- **Status:** Ready to execute — plan checker verified both plans (0 blockers) after two revision rounds; orchestrator review added three accuracy fixes (client-ID in the activation rule, the `Continue with Microsoft` UI label, wiki pointers instead of unrenderable links)
-- **Progress:** ▰▰▰▱ 3/4 phases verified
+- **Phase:** 141 of 141 (v3.18); phases 138–140 complete and verified; Plan 141-01 complete
+- **Plan:** 141-01 done (6/6 tasks; commits `966c7f23`, `11529781`, `fa2b5b4c`, `883cdd6c`, `6e093296`, `546b2f0b`); next is `141-02` (wave 2, blocking owner smoke → `141-SMOKE.md` → VERIFY-02)
+- **Status:** Ready to run 141-02 — the operator surface, recipes and doc-contract pins are shipped; only the owner-run Authentik + Google live sign-ins remain
+- **Progress:** ▰▰▰▱ 3/4 phases verified; 4/5 plans executed
 
 ## Performance Metrics
 
 - Suite baseline: 3182 tests / 1 accepted red (`WIKI-01` untriaged-draft fence — do NOT "fix"); post-Phase-140 full gate: 3198 tests / 3165 pass / 1 fail / 32 skipped (the single red is WIKI-01)
+- Post-141-01 full gate (serial, V8): 3206 tests / 3173 pass / 1 fail / 32 skipped — the single red is still WIKI-01 (`docs/draft-sso-generic-idp.md` absent from `134-TRIAGE.md`); one transient `backup-scheduler` flake observed once and green 3/3 in isolation + on re-run (documented in 141-01-SUMMARY.md)
 - Zero new runtime dependencies · zero DDL · zero pin moves (targets for this milestone)
 - Pins: data-a 634 / data-v 95 / data-r 64 / verbs 86
 
@@ -73,9 +74,9 @@ current_phase_name: Operator Surface, Recipes & Real-IdP Ship Gate
 
 ## Session Continuity
 
-**Last session:** 2026-12-02T20:52:00.000Z
-**Stopped at:** Phase 141 discussed — ready for research/plan
-**Resume file:** .planning/phases/141-operator-surface-recipes-real-idp-ship-gate/141-CONTEXT.md
-- **Last action:** Phase 141 discuss — 7 areas resolved (Authentik + Google smoke, owner-run checklist, DEPLOY-canonical recipes with wiki summary, `141-SMOKE.md`, `prompt=select_account` kept, loopback+path accepted, Google Web/secret); owner ruling 4 recorded in REQUIREMENTS + ROADMAP; CONTEXT + DISCUSSION-LOG written
-- **Next:** `/gsd-research-phase 141` (or plan directly) — docs surface + live smoke checklist; no code changes expected
+**Last session:** 2026-12-02T23:45:00.000Z
+**Stopped at:** Plan 141-01 complete — 141-02 (owner-run Authentik + Google smoke) next
+**Resume file:** .planning/phases/141-operator-surface-recipes-real-idp-ship-gate/141-01-SUMMARY.md
+- **Last action:** Executed Phase 141 Plan 01 — 6/6 tasks, 6 atomic commits (`966c7f23`…`546b2f0b`): D-141-14 trailing-slash discovery fix + T15 vector, `.env.example` dual selector, DEPLOY §5 restructure with four provider recipes, wiki EN/FR selector-aware surface + generic section, provider-neutral quickstart/README; full serial suite green apart from the accepted WIKI-01 red
+- **Next:** `/gsd-execute-phase 141` for plan 141-02 — ship `141-SMOKE.md`, owner runs the Authentik + Google live sign-ins, record the VERIFY-02 verdict
 - **Recent commits:** `161af405` → `6f408ec2` → `2593d1e8` → `dcdf0e27` → `786f39e2` → `208fd202`

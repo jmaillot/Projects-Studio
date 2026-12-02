@@ -75,10 +75,10 @@ Plans:
   3. `test/oidc-docs.test.mjs` asserts the new sections while every existing Entra assertion keeps passing; the generic cert mode "Entra-validated-only for v3.18" scoping (kid selection / 300s-cap / PS256 / Google-private_key_jwt gaps) is stated in docs and pinned by the doc-contract test
   4. A real-IdP live smoke test (**Authentik + Google** — owner ruling 4; happy path, discovery-issuer byte-compare, `email_verified` behavior) has been executed with findings recorded in a VERIFICATION artifact — ship gate, not optional
 
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 Plans:
 **Wave 1**
-- [ ] 141-01-PLAN.md — discovery-join fix (D-141-14) + `.env.example` dual selector + DEPLOY §5 restructure, recipes and doc-contract pins + wiki EN/FR
+- [x] 141-01-PLAN.md — discovery-join fix (D-141-14) + `.env.example` dual selector + DEPLOY §5 restructure, recipes and doc-contract pins + wiki EN/FR
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 141-02-PLAN.md — `141-SMOKE.md` checklist, owner-run Authentik + Google live smoke, VERIFY-02 verdict
@@ -90,4 +90,4 @@ Plans:
 | 138. Cert-mode `aud` Injection | 1/1 | Complete ✓ | 2026-12-02 |
 | 139. Dual-Selector Config (`readConfig`) | 1/1 | Complete ✓ | 2026-12-02 |
 | 140. Generic Flow Integration + Override Deletion (ATOMIC) | 1/1 | Complete ✓ | 2026-12-02 |
-| 141. Operator Surface, Recipes & Real-IdP Ship Gate | 0/2 | Planned | - |
+| 141. Operator Surface, Recipes & Real-IdP Ship Gate | 1/2 | In Progress|  |

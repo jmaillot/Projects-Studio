@@ -39,6 +39,17 @@ a:hover {
   text-decoration: underline;
 }
 
+/* Content links carry an underline at rest so hue is not the only affordance.
+   The graphite accent measures 1.38:1 light / 1.20:1 dark against body text,
+   and even the default dark accent is 2.14:1 — under the 3:1 WCAG 1.4.1 floor
+   for a non-colour cue. Chrome links (nav, pager, breadcrumbs) stay on the
+   bare `a` rule: their position identifies them. */
+.wiki-content a {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 2px;
+}
+
 /* --- header ------------------------------------------------------------ */
 
 .wiki-header {
@@ -376,12 +387,18 @@ a:hover {
   padding-left: 1.25rem;
 }
 
-/* tables: borders + striped rows */
+/* tables: borders + striped rows. The wrapper scrolls so a wide table cannot
+   push the page sideways on a 390px viewport; the table keeps its own layout
+   and grows past 100% only when its content requires it. */
+.wiki-table-wrap {
+  overflow-x: auto;
+  margin: 0 0 var(--s-5);
+}
 
 .wiki-content table {
   width: 100%;
   border-collapse: collapse;
-  margin: 0 0 var(--s-5);
+  margin: 0;
   font-size: var(--fs-sm, 13px);
 }
 
@@ -410,6 +427,13 @@ a:hover {
   background: var(--surface-3);
   border-radius: var(--r-xs);
   padding: 0.15em 0.4em;
+}
+
+/* Long inline code (an 88-char command in the MCP manual) must break rather
+   than push the page sideways at 390px. `pre code` keeps `white-space: pre`
+   and scrolls inside its own box, so it is excluded. */
+.wiki-content :not(pre) > code {
+  overflow-wrap: anywhere;
 }
 
 .wiki-content pre {

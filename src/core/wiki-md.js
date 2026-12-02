@@ -360,7 +360,7 @@ function blocks(src, lang, usedIds) {
         return '<' + tag + style + '>' + inlinePass(c, lang) + '</' + tag + '>';
       };
       const head = rowCells(line);
-      let t = '<table>\n<thead>\n<tr>' + head.map((c, ci) => cell(c, 'th', ci)).join('') + '</tr>\n</thead>\n';
+      let t = '<div class="wiki-table-wrap"><table>\n<thead>\n<tr>' + head.map((c, ci) => cell(c, 'th', ci)).join('') + '</tr>\n</thead>\n';
       if (head.length && aligns.length && head.length !== aligns.length) {
         /* misaligned separator — pad so body columns still map sanely */
       }
@@ -371,7 +371,7 @@ function blocks(src, lang, usedIds) {
         i++;
       }
       i--;
-      t += '<tbody>\n' + bodyRows.map((r) => '<tr>' + head.map((_, ci) => cell(r[ci] || '', 'td', ci)).join('') + '</tr>\n').join('') + '</tbody>\n</table>';
+      t += '<tbody>\n' + bodyRows.map((r) => '<tr>' + head.map((_, ci) => cell(r[ci] || '', 'td', ci)).join('') + '</tr>\n').join('') + '</tbody>\n</table></div>';
       html.push(t);
       continue;
     }

@@ -438,3 +438,29 @@ test('renderMarkdown link scheme whitelist (WR-02)', () => {
   assert.ok(render('[ok](#anchor)').includes('<a href="#anchor"'), 'anchors pass');
 });
 
+test('mobile layout: wide tables and long inline code cannot push the page sideways', () => {
+  /* 8 of 62 pages scrolled horizontally at 390px because <table> and inline
+     <code> had no overflow handling while <pre> did. Tables now sit in a
+     scroll wrapper and inline code breaks. The CSS declares both, and the
+     token-only fence (no hex, no rgb()) still holds. */
+  const wide = renderMarkdown(
+    '| a | b | c | d |\n| --- | --- | --- | --- |\n| 1 | 2 | 3 | 4 |\n',
+    { lang: 'en' },
+  );
+  assert.match(wide, /<div class="wiki-table-wrap"><table>/, 'tables are wrapped in a scroll container');
+  assert.match(wide, /<\/table><\/div>/, 'the wrapper is closed');
+  assert.match(wide, /<table>\s*<thead>/, 'the table itself is untouched inside the wrapper');
+
+  const css = fs.readFileSync(path.join(ROOT, 'src', 'wiki', 'wiki.css'), 'utf8');
+  assert.match(css, /\.wiki-table-wrap\s*\{[^}]*overflow-x:\s*auto/, 'the table wrapper scrolls');
+  assert.match(
+    css,
+    /\.wiki-content :not\(pre\) > code\s*\{[^}]*overflow-wrap:\s*anywhere/,
+    'inline code can break',
+  );
+  /* `pre code` must NOT break — it scrolls inside its own box */
+  assert.ok(!/\.wiki-content pre code\s*\{[^}]*overflow-wrap/.test(css), 'fenced code is excluded from wrapping');
+  /* content links carry a non-colour affordance (graphite accent is 1.2:1) */
+  assert.match(css, /\.wiki-content a\s*\{[^}]*text-decoration:\s*underline/, 'content links are underlined at rest');
+});
+

@@ -54,7 +54,9 @@ Plans:
   3. An existing Entra deployment (no `OIDC_ISSUER_URL`) behaves byte-identically: all existing Entra tests pass unchanged, entra cert/secret/PKCE goldens intact
   4. `OIDC_TRUST_TENANT_EMAIL` is entra-only — ignored with a boot note in generic mode; the entra canLink/tid policy is extracted to an exported pure function so entra coverage survives the mock migration
   5. `OIDC_ISSUER_OVERRIDE` no longer exists anywhere (production + tests); the mock IdP and all suites configure via `OIDC_ISSUER_URL`; the generic flow suite runs green against the loopback mock
-**Plans**: TBD
+**Plans:** 1 plan
+Plans:
+- [ ] 140-01-PLAN.md — generic discovery flow + policy extraction, delete issuer override (one atomic commit)
 
 ### Phase 141: Operator Surface, Recipes & Real-IdP Ship Gate
 **Goal**: A self-hoster can enable SSO against Google, Okta, Keycloak, Authentik or Auth0 by following shipped recipes, and generic SSO is proven against a real IdP before ship

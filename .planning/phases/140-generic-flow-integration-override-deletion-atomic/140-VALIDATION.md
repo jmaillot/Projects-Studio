@@ -50,6 +50,8 @@ created: "2026-12-02"
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
+> **Atomic-unit note (D-140-13):** rows 140-01-01..03 record *eventual* coverage — their commands name suites that stay red until 140-01-04 migrates the 20 env sites (the mock reshape in 03 breaks the not-yet-migrated suites by design). The executable per-task gates are the `<automated>` blocks in `140-01-PLAN.md`; rows 04–05 plus V1–V7 are the green boundary.
+
 ---
 
 ## Wave 0 Requirements

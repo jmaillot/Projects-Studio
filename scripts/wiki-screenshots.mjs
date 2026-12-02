@@ -130,7 +130,61 @@ function assertSeedFile() {
    environment. Only what the process needs to run is passed through. */
 const CHILD_ENV_PASSTHROUGH = ['PATH', 'HOME', 'TMPDIR'];
 
-function spawnServer(dataDir) {
+/* Feature gates a screen may declare. A manifest entry names a capability
+   (`features: ['s3']`), never an env var: the manifest stays pure data, the
+   values stay here, and a secret never lands in a file that `npm test` loads.
+   Each shot group boots its own instance, so a default screen is never
+   captured on a maximally-configured one. */
+const FEATURE_ENV = Object.freeze({
+  /* A backup task's S3 destination toggle only renders when S3.enabled, which
+     is bucket + key id + secret present (server.js:419). No boot probe: the
+     const is pure derivation, so a fictional endpoint never dials out. */
+  s3: () => ({
+    S3_ENDPOINT: 'https://s3.eu-west-1.amazonaws.com',
+    S3_BUCKET: 'projects-studio-backups',
+    S3_REGION: 'eu-west-1',
+    S3_ACCESS_KEY_ID: 'AKIAEXAMPLEKEYID',
+    S3_SECRET_KEY: 'example-secret-not-a-real-key',
+    S3_PATH_STYLE: 'true',
+  }),
+  /* OIDC in pkce mode: enabled needs a tenant + client id and NO credential,
+     so readConfig returns a config instead of throwing (oidc.js:191-220).
+     Nothing dials out at boot — discovery is lazy, at first use. */
+  oidc: () => ({
+    OIDC_ENABLED: 'true',
+    OIDC_TENANT_ID: '00000000-0000-0000-0000-000000000000',
+    OIDC_CLIENT_ID: '11111111-1111-1111-1111-111111111111',
+  }),
+});
+
+/* The merged env for a group of shots. Unknown feature names fail closed: a
+   typo would otherwise boot a default instance and screenshot a screen that
+   is not there. */
+function envForShots(shots) {
+  const env = {};
+  for (const shot of shots) {
+    for (const feature of shot.features ?? []) {
+      const build = FEATURE_ENV[feature];
+      if (!build) throw new Error(`${shot.slug}: unknown feature "${feature}" — known: ${Object.keys(FEATURE_ENV).join(', ')}`);
+      Object.assign(env, build());
+    }
+  }
+  return env;
+}
+
+/* One group per distinct feature signature, in first-seen order. Shots that
+   need nothing share a single instance, which is the common case. */
+function groupByFeatures(shots) {
+  const groups = new Map();
+  for (const shot of shots) {
+    const key = [...(shot.features ?? [])].sort().join(',');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(shot);
+  }
+  return [...groups.values()];
+}
+
+function spawnServer(dataDir, extraEnv = {}) {
   const logs = [];
   const push = chunk => {
     for (const line of String(chunk).split('\n')) {
@@ -139,7 +193,10 @@ function spawnServer(dataDir) {
       if (logs.length > 200) logs.shift();
     }
   };
-  const env = {};
+  /* A feature group adds its gate FIRST, so the isolation keys below always
+     win — a feature can never redirect the throwaway instance at a real
+     database or a real data directory. */
+  const env = { ...extraEnv };
   for (const key of CHILD_ENV_PASSTHROUGH) {
     if (process.env[key] !== undefined) env[key] = process.env[key];
   }
@@ -229,8 +286,8 @@ async function stopServer(child) {
    runs backfillMemberships() with the workspace doc present, matches the
    admin by email and rewrites the membership id to `m1`. Both phases share
    this helper, the readiness poll and the cleanup path. */
-async function bootPhase(dataDir) {
-  const boot = spawnServer(dataDir);
+async function bootPhase(dataDir, extraEnv) {
+  const boot = spawnServer(dataDir, extraEnv);
   runtime.child = boot.child;
   runtime.logs = boot.logs;
   await waitForHealth(boot.logs);
@@ -544,35 +601,11 @@ function selectShots(only) {
    7. The run.
    ------------------------------------------------------------------------- */
 
-async function main(shots) {
-  assertFreshBuild();
-  await assertPortFree();
-  assertSeedFile();
-  fs.mkdirSync(OUT, { recursive: true });
-
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wiki-shots-'));
-  runtime.dataDir = dataDir;
-
-  /* Phase A — bootstrap: creates the workspace, the demo seed and the
-     membership row. */
-  await bootPhase(dataDir);
-  await stopPhase();
-  /* Phase B — capture: backfillMemberships() rewrites the membership id to
-     the seeded profile `m1`, so the seeded notifications become visible. */
-  await bootPhase(dataDir);
-
-  const session = await login();
-  const { slug, wsId } = await identity(session);
-  const seeded = await assertSeededWorkspace(session, slug);
-  console.log(`instance ready — workspace ${slug}, ${seeded.projects} projects, ${seeded.members} members, ${seeded.visible} notifications`);
-  await createFixtures(session, { slug, wsId });
-
-  /* Playwright's own SIGINT handler calls process.exit(130) the moment ours
-     returns, which abandons an async cleanup mid-flight and leaves the temp
-     data directory behind. The handlers below own every exit path instead. */
-  const browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
-  runtime.browser = browser;
-  const ctx = await browser.newContext({
+/* The browser context every capture shares. `reducedMotion` keeps the app's
+   own entrance animations out of the frame, and `serviceWorkers: 'block'`
+   stops a stale worker from serving an older bundle. */
+function contextOptions() {
+  return {
     viewport: { width: VIEWPORT.width, height: VIEWPORT.height },
     deviceScaleFactor: VIEWPORT.deviceScaleFactor,
     colorScheme: 'light',
@@ -580,22 +613,125 @@ async function main(shots) {
     timezoneId: 'UTC',
     reducedMotion: 'reduce',
     serviceWorkers: 'block',
-  });
-  /* Register the font abort BEFORE the first navigation (D-14). */
-  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
-  await ctx.addCookies([{ name: 'projects_session', value: session, domain: HOST, path: '/' }]);
+  };
+}
 
-  /* One page, sequential shots: removing/adding pages per shot costs ~1.4 s
-     of re-hydration each (136-RESEARCH Pattern 2). The annotation overlay is
-     removed after every shot, so a reused page carries no state forward. */
-  const page = await ctx.newPage();
-  for (const shot of shots) {
+/* A fresh capture context, with the two normalisations every shot depends on.
+
+   The font abort is registered BEFORE the first navigation (D-14).
+
+   The notification override is the same class of harness normalisation as
+   `colorScheme` and `reducedMotion`: headless Chromium hard-reports
+   `Notification.permission === 'denied'` (measured on this machine, headed and
+   headless, with and without `grantPermissions`), so Settings › Notifications ›
+   Push painted a red "Browser blocked" badge on three rows — a fact about the
+   capture browser, not about the deployment the picture documents. Reporting
+   the browser default instead makes the PNG identical on every machine, which
+   is also what a legend can honestly describe. The app's own enable path is
+   untouched: it still calls `requestPermission` from the user gesture. */
+async function newCaptureContext(browser) {
+  const ctx = await browser.newContext(contextOptions());
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+  await ctx.addInitScript(() => {
     try {
-      await capture(page, shot, slug);
-    } catch (err) {
-      throw new Error(`${shot.slug}: ${err?.message ?? err}`, { cause: err });
+      Object.defineProperty(globalThis.Notification, 'permission', { configurable: true, get: () => 'default' });
+    } catch {
+      /* a browser without the Notification interface needs no override */
+    }
+  });
+  return ctx;
+}
+
+/* Boot one throwaway instance for a group of shots and return what the
+   captures need. Every group gets its own data directory: a screen that only
+   exists when a feature is configured must not leak that configuration into
+   the screenshots of a default install. */
+async function prepareInstance(extraEnv) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wiki-shots-'));
+  runtime.dataDir = dataDir;
+
+  /* Phase A — bootstrap: creates the workspace, the demo seed and the
+     membership row. */
+  await bootPhase(dataDir, extraEnv);
+  await stopPhase();
+  /* Phase B — capture: backfillMemberships() rewrites the membership id to
+     the seeded profile `m1`, so the seeded notifications become visible. */
+  await bootPhase(dataDir, extraEnv);
+
+  const session = await login();
+  const { slug, wsId } = await identity(session);
+  const seeded = await assertSeededWorkspace(session, slug);
+  console.log(`instance ready — workspace ${slug}, ${seeded.projects} projects, ${seeded.members} members, ${seeded.visible} notifications`);
+  await createFixtures(session, { slug, wsId });
+  return { slug, session, seeded };
+}
+
+/* Drop the instance and its data directory. Called after every group, so at
+   most one throwaway database exists at a time. */
+async function releaseInstance() {
+  try {
+    await stopPhase();
+  } catch {
+    /* the child is gone either way; the directory removal must still run */
+  }
+  if (!runtime.dataDir) return;
+  try {
+    fs.rmSync(runtime.dataDir, { recursive: true, force: true });
+  } catch {
+    /* best effort: the OS temp dir owns it if this fails */
+  }
+  runtime.dataDir = null;
+}
+
+async function main(shots) {
+  assertFreshBuild();
+  await assertPortFree();
+  assertSeedFile();
+  fs.mkdirSync(OUT, { recursive: true });
+
+  /* Playwright's own SIGINT handler calls process.exit(130) the moment ours
+     returns, which abandons an async cleanup mid-flight and leaves the temp
+     data directory behind. The handlers below own every exit path instead. */
+  const browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
+  runtime.browser = browser;
+
+  for (const group of groupByFeatures(shots)) {
+    const { slug, session } = await prepareInstance(envForShots(group));
+
+    /* One authed context for the group, one page reused across its shots:
+       removing/adding pages per shot costs ~1.4 s of re-hydration each
+       (136-RESEARCH Pattern 2). The annotation overlay is removed after every
+       shot, so a reused page carries no state forward. */
+    const ctx = await newCaptureContext(browser);
+    await ctx.addCookies([{ name: 'projects_session', value: session, domain: HOST, path: '/' }]);
+    const page = await ctx.newPage();
+
+    try {
+      for (const shot of group) {
+        try {
+          if (!shot.anonymous) {
+            await capture(page, shot, slug);
+            continue;
+          }
+          /* A screen that only exists signed out (the sign-in card) gets its
+             own cookie-less context. Reusing the authed page would redirect
+             to the workspace and photograph the wrong screen. */
+          const anon = await newCaptureContext(browser);
+          try {
+            await capture(await anon.newPage(), shot, slug);
+          } finally {
+            await anon.close();
+          }
+        } catch (err) {
+          throw new Error(`${shot.slug}: ${err?.message ?? err}`, { cause: err });
+        }
+      }
+    } finally {
+      await ctx.close();
+      await releaseInstance();
     }
   }
+
   assertCompleteOutput(shots);
   const elapsed = ((Date.now() - STARTED_AT) / 1000).toFixed(1);
   console.log(`captured ${shots.length}/${SHOTS.length} in ${elapsed}s → ${OUT}`);

@@ -214,11 +214,11 @@ test('DEPLOY.md credential rotation runbook: secret and cert procedures with zer
   assert.match(deploy, /- \*\*pkce mode:\*\* nothing to rotate/, 'pkce row: nothing to rotate');
 });
 
-test('.env.example OIDC block: mode-selection comment + _FILE variants, superset consistency with the matrix', () => {
+test('.env.example OIDC block: dual-selector comment + _FILE variants, superset consistency with the matrix', () => {
   assert.match(
     envExample,
-    /SSO turns on only when OIDC_ENABLED=true AND the base set \(OIDC_TENANT_ID,\s*\n# OIDC_CLIENT_ID\) is present/,
-    'the corrected activation comment (base set, no secret)',
+    /SSO turns on only when OIDC_ENABLED=true AND exactly one identity\s*\n# selector is set: OIDC_TENANT_ID \(Microsoft Entra\) or OIDC_ISSUER_URL\s*\n# \(any standard OIDC provider\)\. Both set -> boot refusal \(fail-closed\);\s*\n# neither -> SSO off\. A partial selector is treated exactly like a\s*\n# disabled one\./,
+    'the corrected activation comment mirrors the comment wrap (dual selector, no secret)',
   );
   assert.match(envExample, /The credential variable only SELECTS the token-endpoint auth\s*\n# mode/, 'the mode-selection comment');
   assert.match(envExample, /-> pkce \(documented default,/, 'pkce = documented default');
@@ -228,4 +228,15 @@ test('.env.example OIDC block: mode-selection comment + _FILE variants, superset
   assert.match(envExample, /the key file must be owner-only 0600/, 'the 0600 key-file note');
   assert.match(envExample, /boot refusal \(fail-closed\)/, 'the ambiguity boot-refusal note');
   assert.doesNotMatch(envExample, /complete set\s*\n# \(OIDC_TENANT_ID, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET\)/, 'the stale secret-required comment must be gone');
+  assert.match(envExample, /^OIDC_ISSUER_URL=$/m, 'the generic selector is present with no default value');
+  assert.match(envExample, /OIDC_CLIENT_ID is required in every mode/, 'the client-ID requirement is stated in the selector block');
+  for (const example of [
+    'https://accounts.google.com',
+    'https://<your-org>.okta.com',
+    'https://<host>/realms/<realm>',
+    'https://<host>/application/o/<slug>/',
+    'https://<tenant>.auth0.com/',
+  ]) {
+    assert.ok(envExample.includes(example), `.env.example must carry the issuer example ${example}`);
+  }
 });

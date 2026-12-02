@@ -113,7 +113,12 @@ Plans:
   2. Wiki route + rendering are covered by automated tests; the full suite stays green at baseline 0 documented failures (WIKI-14).
   3. A milestone-end audit confirms the wiki contains no SSO mode UI hints (disclosure remains DEPLOY.md + boot log only), and CHANGELOG.md + project docs are updated (WIKI-15).
 
-**Plans**: TBD
+**Plans:** 3 plans
+
+Plans:
+- [ ] 137-01-PLAN.md — WIKI-13 discovery: Help-popover wiki anchor + `popover.wiki` in 5 catalogues + README bullet; retires the two phase-135 fences (WIKI-13)
+- [ ] 137-02-PLAN.md — WIKI-14 route coverage: `test/wiki-route.test.mjs` over one real server (auth gate, redirects, cache, 404 page, index, assets, methods) (WIKI-14)
+- [ ] 137-03-PLAN.md — WIKI-15 milestone record: SSO audit artifact + fence, CHANGELOG [3.17.0] + version bump, DEVELOPMENT wiki section, full-suite sweep (WIKI-15, WIKI-14)
 
 ### Traceability — v3.17
 

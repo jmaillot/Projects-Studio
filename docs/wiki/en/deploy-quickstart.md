@@ -79,9 +79,15 @@ ALLOW_INVITE_DOMAINS=
 SEED_DATA=true
 SESSION_DAYS=30
 SECURE_COOKIE=auto
-TRUST_PROXY=false
+# Behind Traefik this must be true, or the app never sees X-Forwarded-Proto:
+# cookies lose Secure and every request looks like it came from the proxy.
+TRUST_PROXY=true
 MAX_BODY_BYTES=8388608
 MAX_UPLOAD_MB=25
+# 2FA and MCP API keys stay unavailable until this is set. Generate with
+# openssl rand -base64 32, and keep a copy: losing it makes enrolled 2FA
+# secrets undecryptable. See Key Custody & TOTP Rotation.
+MASTER_KEY=
 ```
 
 `PUID`/`PGID` are the user and group the app runs as — find yours with `id -u` and

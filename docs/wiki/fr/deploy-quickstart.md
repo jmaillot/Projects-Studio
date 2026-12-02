@@ -81,9 +81,17 @@ ALLOW_INVITE_DOMAINS=
 SEED_DATA=true
 SESSION_DAYS=30
 SECURE_COOKIE=auto
-TRUST_PROXY=false
+# Derrière Traefik, cette valeur doit être true, sinon l’application ne voit
+# jamais X-Forwarded-Proto : les cookies perdent Secure et chaque requête
+# semble venir du proxy.
+TRUST_PROXY=true
 MAX_BODY_BYTES=8388608
 MAX_UPLOAD_MB=25
+# La 2FA et les clés API MCP restent indisponibles tant que cette valeur est
+# vide. À générer avec openssl rand -base64 32, et à conserver : la perdre
+# rend indéchiffrables les secrets 2FA déjà enrôlés. Voir Garde des clés et
+# rotation TOTP.
+MASTER_KEY=
 ```
 
 `PUID`/`PGID` sont l’utilisateur et le groupe sous lesquels l’application tourne —

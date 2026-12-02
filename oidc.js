@@ -75,6 +75,12 @@ const FETCH_TIMEOUT_MS = 10_000;
    throw style: `oidc: ambiguous config — …`). */
 const CERT_PREFIX = 'oidc: cert config — ';
 
+/* Phase 139 (D-139-2): the issuer boot-refusal prefix family — the
+   validateIssuerUrl rule table throws with this fixed prefix, so the
+   throw-string vocabulary lives in one place (Phase 140 reuses the
+   helper for the discovery byte-compare). */
+const ISSUER_PREFIX = 'oidc: issuer config — ';
+
 function flag(value, fallback = false) {
   if (value === undefined || value === null || value === '') return fallback;
   const normalized = String(value).trim().toLowerCase();
@@ -186,6 +192,56 @@ function validateCertPair(certPem, keyPem, { keyFilePath } = {}) {
     throw new Error(`${CERT_PREFIX}certificate and private key are not a matching pair (SPKI digest mismatch) (D-131-1)`);
   }
   return crypto.createHash('sha256').update(cert.raw).digest('base64url');   // x5t#S256, D-131-5
+}
+
+/* =====================================================================
+   Issuer shape validation (Phase 139, CONFIG-02, D-139-2/6/9/10) —
+   pure helper, no I/O, above its consumer (mirrors validateCertPair).
+
+   Rule pipeline (ordered guard clauses; rule order is load-bearing —
+   query/fragment BEFORE trailing-slash so a count on `…x/?a=b` cannot
+   misfire, Pitfall 4):
+     1. parse (schemeless/garbage → named reason, never raw `Invalid URL`)
+     2. loopback detection on the parsed host (hostname retains [::1]
+        brackets and strips port — no port enumeration needed)
+     3. scheme: https required; loopback http carve-out relaxes scheme
+        ONLY (never query/fragment/trailing-slash, D-139-6)
+     4. query refused  5. fragment refused
+     6. trailing slash counted on the RAW trimmed string (node:URL
+        normalizes empty path to `/`, so counting on the parsed object
+        is unusable — D-139-9): ≥2 refused, exactly one accepted on ANY
+        form (origin or path-bearing)
+     7. return raw VERBATIM — never u.href/u.toString(): URL lowercases
+        host and re-encodes, which would break the Phase 140 discovery
+        byte-compare (research Pattern 1).
+
+   Every throw: ISSUER_PREFIX + var name + violated rule + decision id.
+   VALUE-FREE — the offending issuer value is never quoted (D-139-10).
+   Path-bearing https issuers are accepted implicitly (no pathname
+   check). `localhost` is NOT in the carve-out (A4).
+   ===================================================================== */
+export function validateIssuerUrl(raw) {
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — not a parseable URL (missing https:// scheme?) (D-139-6)`);
+  }
+  const loopback = u.protocol === 'http:'
+    && (u.hostname === '127.0.0.1' || u.hostname === '[::1]');
+  if (u.protocol !== 'https:' && !loopback) {
+    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — scheme must be https:// (loopback 127.0.0.1/[::1] http carve-out excepted) (D-139-6)`);
+  }
+  if (u.search !== '') {
+    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — query strings are not allowed in an issuer (D-139-6)`);
+  }
+  if (u.hash !== '') {
+    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — fragments are not allowed in an issuer (D-139-6)`);
+  }
+  if (/\/{2,}$/.test(raw)) {
+    throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — more than one trailing slash; exactly one is allowed on any issuer form (D-139-9)`);
+  }
+  return raw;
 }
 
 function readConfig(env) {

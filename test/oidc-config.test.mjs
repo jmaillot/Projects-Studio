@@ -17,7 +17,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createOidc } from '../oidc.js';
+import { createOidc, validateIssuerUrl } from '../oidc.js';
+
+/* Phase 139 throw-prefix family (D-139-2), mirrored from CERT_PREFIX so
+   the test file pins the same vocabulary the implementation uses. */
 
 /* Committed 131-01 fixtures (D-131-27) — the cert-mode test material. */
 const fixture = name => fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8').trim();
@@ -445,6 +448,70 @@ test('enabled but missing clientId returns null even with secret + cert both set
   });
   assert.equal(oidc.enabled, false);
   assert.equal(oidc.config, null);
+});
+
+/* ---- Phase 139 issuer rule table (CONFIG-02, D-139-2/6/9/10) — direct
+   unit vectors against the pure validateIssuerUrl export (Task 1 wires
+   it; Task 2 connects it to readConfig's generic selector). Order of
+   guard clauses is load-bearing (Pitfall 4): parse → scheme (loopback
+   carve-out) → query → fragment → trailing slash on the RAW string. ---- */
+
+const ISSUER_PREFIX = 'oidc: issuer config — ';
+
+const ISSUER_ACCEPTANCES = [
+  ['origin form, one trailing slash (D-139-9)', 'https://auth.example.com/'],
+  ['path-bearing form, one trailing slash (D-139-9)', 'https://idp.example.com/realms/x/'],
+  ['path-bearing form, no trailing slash', 'https://keycloak.example.com/realms/gr8r'],
+  ['loopback carve-out, ipv4 + port', 'http://127.0.0.1:8080'],
+  ['loopback carve-out, ipv6 + port (brackets kept)', 'http://[::1]:9000'],
+];
+
+const ISSUER_REFUSALS = [
+  ['two trailing slashes, origin form', 'https://x//', /more than one trailing slash/],
+  ['two trailing slashes after path', 'https://x/realms/y//', /more than one trailing slash/],
+  ['query string', 'https://x/?a=b', /query/],
+  ['fragment', 'https://x/#f', /fragment/],
+  ['non-loopback http', 'http://example.com', /scheme/],
+  ['localhost is NOT in the carve-out (A4)', 'http://localhost:8080', /scheme/],
+  ['schemeless input gets a NAMED reason, never raw `Invalid URL`', 'login.example.com', /not a parseable URL/],
+  ['loopback carve-out relaxes scheme ONLY — query still refused (D-139-6)', 'http://127.0.0.1:8080/foo?a=b', /query/],
+];
+
+for (const [label, issuer, reason] of ISSUER_REFUSALS) {
+  test(`issuer refusal: ${label} throws with a named reason (D-139-6)`, () => {
+    assert.throws(
+      () => validateIssuerUrl(issuer),
+      err => err instanceof Error && reason.test(err.message),
+    );
+  });
+}
+
+for (const [label, issuer] of ISSUER_ACCEPTANCES) {
+  test(`issuer acceptance: ${label} returns the raw input verbatim (Pattern 1)`, () => {
+    assert.equal(validateIssuerUrl(issuer), issuer, 'stored issuer = trimmed raw VERBATIM, never u.href');
+  });
+}
+
+test('docs-style pin: EVERY issuer refusal message carries the fixed `oidc: issuer config — ` prefix (D-139-2)', () => {
+  for (const [, issuer] of ISSUER_REFUSALS) {
+    try {
+      validateIssuerUrl(issuer);
+      assert.fail(`expected refusal for ${issuer}`);
+    } catch (err) {
+      assert.match(err.message, /^oidc: issuer config — /, `prefix missing for: ${err.message}`);
+    }
+  }
+});
+
+test('value-free: no issuer refusal message quotes the offending value (D-139-10)', () => {
+  for (const [, issuer] of ISSUER_REFUSALS) {
+    try {
+      validateIssuerUrl(issuer);
+      assert.fail(`expected refusal for ${issuer}`);
+    } catch (err) {
+      assert.ok(!err.message.includes(issuer), `value leaked in refusal: ${err.message}`);
+    }
+  }
 });
 
 /* ---- Legacy parity (D-130-1, OIDC-06) ---- */

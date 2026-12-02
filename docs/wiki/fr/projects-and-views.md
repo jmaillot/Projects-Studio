@@ -28,10 +28,10 @@ choisissez celle qui répond à la question que vous vous posez.
 
 ## Qui peut voir un projet
 
-La visibilité d’un projet dépend des règles de votre espace de travail :
-tout le monde, les responsables seulement, les membres seulement, ou une
-équipe précise — la liste des membres d’un projet explique pourquoi une
-personne y a accès.
+Un projet est soit ouvert à tout l’espace de travail, soit **privé**. Un projet
+privé est visible des personnes de sa liste d’accès — son responsable, ses
+membres et les équipes autorisées. La liste des membres d’un projet explique,
+personne par personne, pourquoi chacune y a accès.
 
 ## Les six vues
 
@@ -52,8 +52,9 @@ Chaque page de projet porte des onglets pour les vues :
 | **Chronologie** | Une chronologie façon Gantt pour voir dates de début et échéances sur plusieurs semaines. |
 | **Fichiers** | Chaque fichier joint aux tâches du projet, avec aperçus. |
 
-L’onglet **Vue d’ensemble** du projet reste toujours en premier :
-description, jalons, progression et activité récente.
+L’onglet **Vue d’ensemble** du projet reste toujours en premier :
+description, jalons, progression et activité récente. **Activité** se trouve
+tout à droite et retrace l’audit de ce seul projet.
 
 ## Vues enregistrées
 

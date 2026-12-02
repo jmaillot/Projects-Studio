@@ -14,24 +14,24 @@ chaque jour.
 
 ## La barre latérale
 
-La barre latérale liste vos projets, puis les destinations partagées :
+La barre latérale est organisée en groupes, de haut en bas :
 
-- **Accueil** — votre page d’atterrissage personnelle avec le tableau du
-  jour : ce qui est dû, ce qui a changé, ce qui demande votre attention.
-- **Mes tâches** — chaque tâche qui vous est assignée, tous projets
-  confondus, pour le tri.
-- **Boîte de réception** — les notifications qui attendent une réponse ou
-  une action.
-- **Favoris** — les projets et les tâches que vous avez épinglés.
-- **Notifications** — le flux d’activité.
-- **Recherche** — trouver des tâches, des projets et des personnes.
-- **Vue d’ensemble** et **Tableau de bord** — des synthèses à l’échelle de
-  l’espace de travail.
-- **Archives** — les projets et les tâches archivés.
+- **Accueil**, **Boîte de réception**, **Mes tâches**, **Favoris**,
+  **Notifications** — les cinq destinations personnelles, dans cet ordre.
+- **Espace de travail** — **Vue d’ensemble**, **Tableau de bord** (réservé aux
+  admins), **Projets**, **Tâches**, **Calendrier**, **Chronologie**,
+  **Membres**, **Activité**.
+- **Instance** — **Sauvegarde**, **Gouvernance**, **Correspondances**. Ces
+  entrées n’apparaissent que si votre compte peut les utiliser.
+- **Projets** — la liste des projets, puis **Archives** en bas du groupe.
+- **Équipes** — la liste des équipes.
 
-Repliez la barre latérale avec `[`. Le champ de recherche de la barre
-latérale (« Rechercher ou sauter vers… ») vous emmène directement vers
-n’importe quel projet ou page.
+Le bas de la barre latérale contient **Aide et ressources**, **Paramètres** et
+votre menu de profil.
+
+La recherche n’est pas une ligne de la barre latérale : c’est le champ en haut
+(« Rechercher ou sauter vers… »), qui mène directement à n’importe quel projet
+ou page. Repliez la barre latérale avec `[`.
 
 ## Accueil
 
@@ -49,9 +49,13 @@ où vous atterrissez chaque matin ; le tri se fait dans **Mes tâches** et la
 | **Boîte de réception** | Mentions, assignations et commentaires, avec une vue conversation intégrée. |
 | **Favoris** | Vos projets et tâches épinglés. |
 | **Notifications** | Le flux d’activité complet de votre espace de travail. |
-| **Recherche** | Recherche en texte intégral sur les tâches et les projets. |
 | **Vue d’ensemble** | Progression et jalons transverses aux projets. |
 | **Tableau de bord** | La vue des métriques en un coup d’œil. |
+| **Projets** | Tous les projets de l’espace de travail, archivés compris. |
+| **Tâches** | Toutes les tâches de l’espace de travail, filtrables. |
+| **Calendrier** | Les tâches de tous les projets, placées sur leurs dates. |
+| **Chronologie** | Les mêmes tâches en chronologie de type Gantt. |
+| **Membres** | L’annuaire de l’espace de travail et les rôles. |
 | **Activité** | La piste d’audit de qui a changé quoi. |
 | **Archives** | Restaurer ou supprimer définitivement les éléments archivés. |
 

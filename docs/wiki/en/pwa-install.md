@@ -19,9 +19,9 @@ app is installable, a banner slides in:
 
 > Install the app for one-tap access — **Install app**
 
-Click **Install app** and confirm the browser's prompt. The banner appears
-once per event and stays out of your way: dismissing it with the ✕ keeps it
-dismissed on that device.
+Click **Install app** and confirm the browser's prompt. The browser offers the
+install prompt once per page load, so the banner is not a nag: dismissing it
+with the ✕ keeps it away for 14 days on that device.
 
 ## iOS and Safari
 

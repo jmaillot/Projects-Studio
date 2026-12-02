@@ -8,8 +8,10 @@ slug: keyboard-shortcuts
 
 # Raccourcis clavier
 
-Tout ce qui suit est listé dans **Paramètres → Raccourcis clavier** (et
-affiché n’importe où avec `?`). Sur Mac, `Ctrl` signifie `⌘`.
+Les quatre tableaux ci-dessous — Général, Créer, Naviguer et Dans la palette
+de commandes — sont ceux listés dans **Paramètres → Raccourcis clavier** (et
+affichés n’importe où avec `?`). Les deux derniers dépendent du contexte et
+n’y figurent pas. Sur Mac, `Ctrl` signifie `⌘`.
 
 ## Général
 

@@ -13,20 +13,23 @@ This page maps the routes you will use every day.
 
 ## The sidebar
 
-The sidebar lists your projects, then the shared destinations:
+The sidebar is grouped, top to bottom:
 
-- **Home** — your personal landing page with today's picture: what is due,
-  what changed, what needs you.
-- **My Tasks** — every task assigned to you across all projects, for triage.
-- **Inbox** — notifications that need a reply or an action.
-- **Favorites** — projects and tasks you pinned.
-- **Notifications** — the activity stream.
-- **Search** — find tasks, projects and people.
-- **Overview** and **Dashboard** — workspace-wide summaries.
-- **Archive** — archived projects and tasks.
+- **Home**, **Inbox**, **My Tasks**, **Favorites**, **Notifications** — the five
+  personal destinations, in that order.
+- **Workspace** — **Overview**, **Dashboard** (admins only), **Projects**,
+  **Tasks**, **Calendar**, **Timeline**, **Members**, **Activity**.
+- **Instance** — **Backup**, **Governance**, **Mappings**. These appear only if
+  your account can use them.
+- **Projects** — the project list, then **Archive** at the bottom of the group.
+- **Teams** — the team list.
 
-Collapse the sidebar with `[`. The sidebar search field ("Search or jump to…")
-jumps straight to any project or page.
+The bottom of the sidebar holds **Help & resources**, **Settings** and your
+profile menu.
+
+Search is not a sidebar row: it is the field at the top of the sidebar
+("Search or jump to…"), which jumps straight to any project or page. Collapse
+the sidebar with `[`.
 
 ## Home
 
@@ -43,9 +46,13 @@ as the place you land each morning; triage happens in **My Tasks** and the
 | **Inbox** | Mentions, assignments and comments, with a built-in conversation view. |
 | **Favorites** | Your pinned projects and views. |
 | **Notifications** | The full activity stream of your workspace. |
-| **Search** | Full-text search over tasks and projects. |
 | **Overview** | Cross-project progress and milestones. |
 | **Dashboard** | The at-a-glance metrics view. |
+| **Projects** | Every project in the workspace, including archived ones. |
+| **Tasks** | Every task in the workspace, filterable. |
+| **Calendar** | Tasks across all projects, placed on their dates. |
+| **Timeline** | The same tasks as a Gantt-style timeline. |
+| **Members** | The workspace roster and their roles. |
 | **Activity** | The audit trail of who changed what. |
 | **Archive** | Restore or permanently remove archived items. |
 

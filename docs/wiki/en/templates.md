@@ -37,7 +37,8 @@ create-project modal (Blank stays).
   editor opens with everything pre-filled; adjust and save.
 - Tasks and projects already created from a template are not affected when
   you edit or delete the template later.
-- Favorite templates are pinned under **Favorites** in the template picker.
+- A template you star leads the list in the template picker, and starred
+  project templates get their own block in the create-project dialog.
 
 ## Due offsets
 
@@ -78,6 +79,3 @@ Notes or description text.
   a heading without an offset gets no due date.
 - Downloadable examples ("Example: task" and "Example: project") are offered
   in the import dialog as starting points.
-
-For the editor-facing format details, see the template import section of
-the [Templates](templates.md) page.

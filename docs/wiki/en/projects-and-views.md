@@ -26,9 +26,10 @@ the question you are asking.
 
 ## Who can see a project
 
-Project visibility depends on your workspace's rules: everyone, leads only,
-members only, or a specific team — the member list on a project explains why
-someone has access.
+A project is either open to the whole workspace or **private**. A private
+project is visible to the people on its access list — its lead, its members,
+and any teams granted access. The member list on a project explains, person by
+person, why someone has access.
 
 ## The six views
 
@@ -50,7 +51,8 @@ Each project page carries tabs for the views:
 | **Files** | Every file attached to the project's tasks, with previews. |
 
 The project **Overview** tab always sits first: description, milestones,
-progress and recent activity.
+progress and recent activity. **Activity** sits at the far right and is the
+audit trail for that one project.
 
 ## Saved views
 

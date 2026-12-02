@@ -39,8 +39,9 @@ du modal de création (Projet vierge reste visible).
   l’éditeur de modèle s’ouvre avec tout pré-rempli ; ajustez et enregistrez.
 - Les tâches et projets déjà créés depuis un modèle ne sont pas affectés
   quand vous modifiez ou supprimez le modèle plus tard.
-- Les modèles favoris sont épinglés sous **Favoris** dans le sélecteur de
-  modèles.
+- Un modèle marqué d’une étoile passe en tête du sélecteur de modèles, et les
+  modèles de projet étoilés ont leur propre bloc dans la fenêtre de création
+  de projet.
 
 ## Décalages d’échéance
 
@@ -79,8 +80,5 @@ Texte de notes ou de description.
   précédent ; les modèles de projet acceptent un troisième niveau avec `####`.
 - Les décalages du style `+3d` / `-2d` sont des jours relatifs, ancrés au
   moment de l’instanciation ; un titre sans décalage n’a pas d’échéance.
-- Des exemples téléchargeables (« Exemple : tâche » et « Exemple : projet »)
+- Des exemples téléchargeables (« Exemple : tâche » et « Exemple : projet »)
   sont proposés dans la fenêtre d’import comme points de départ.
-
-Pour les détails du format côté éditeur, voir la section d’import de modèles
-de la page [Modèles](templates.md).

@@ -60,11 +60,12 @@ travail à votre usage :
 
 - Appuyez sur `P` (ou utilisez **Nouveau projet**) pour ouvrir la fenêtre de
   création de projet.
-- Choisissez un nom ; partez d’un modèle si l’un d’eux convient, ou d’un
+- Choisissez un nom ; partez d’un modèle si l’un d’eux convient, ou d’un
   projet vierge.
-- Le nouveau projet s’ouvre sur sa vue **Tableau**. Appuyez sur `N` (ou
-  **Ajouter une tâche**) pour créer votre première tâche, donnez-lui un
-  statut et une échéance, et c’est fait.
+- Un projet créé depuis un modèle s’ouvre sur sa vue **Tableau** ; un projet
+  vierge s’ouvre sur sa **Vue d’ensemble**, puisqu’il n’y a encore rien à
+  montrer sur un tableau. Appuyez sur `N` (ou **Ajouter une tâche**) pour créer
+  votre première tâche, donnez-lui un statut et une échéance, et c’est fait.
 
 ## Inviter votre équipe
 

@@ -49,8 +49,10 @@ The first time you sign up, a short wizard tailors the workspace to you:
 
 - Press `P` (or use **New project**) to open the create-project dialog.
 - Choose a name; pick a template if one fits, or start blank.
-- The new project opens on its **Board** view. Press `N` (or **Add task**) to
-  create your first task, give it a status and a due date, and you are done.
+- A project started from a template opens on its **Board** view; a blank
+  project opens on its **Overview**, since there is nothing to show on a board
+  yet. Press `N` (or **Add task**) to create your first task, give it a status
+  and a due date, and you are done.
 
 ## Invite your team
 

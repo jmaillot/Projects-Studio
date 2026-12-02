@@ -22,8 +22,9 @@ l’application installable, une bannière glisse :
 > l’application**
 
 Cliquez sur **Installer l’application** et confirmez l’invite du navigateur.
-La bannière apparaît une fois par événement et reste discrète : la fermer
-avec le ✕ la maintient fermée sur cet appareil.
+Le navigateur ne propose l’installation qu’une fois par chargement de page :
+la bannière n’est donc pas insistante, et la fermer avec le ✕ la tient à
+l’écart pendant 14 jours sur cet appareil.
 
 ## iOS et Safari
 

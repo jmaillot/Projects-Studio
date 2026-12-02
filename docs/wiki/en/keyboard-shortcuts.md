@@ -8,8 +8,10 @@ slug: keyboard-shortcuts
 
 # Keyboard Shortcuts
 
-Everything below is listed in **Settings → Keyboard shortcuts** (and shown
-anywhere with `?`). On Mac, `Ctrl` means `⌘`.
+The four tables below — General, Create, Navigate and In the command palette —
+are the ones listed in **Settings → Keyboard shortcuts** (and shown anywhere
+with `?`). The last two are context-specific and are not in that list. On Mac,
+`Ctrl` means `⌘`.
 
 ## General
 

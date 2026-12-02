@@ -106,6 +106,35 @@ When the table is fully ticked (or the defects it found are fixed):
 - [ ] Pass A complete
 - [ ] Pass B complete
 - [ ] Defects found: `settings.md` said "four groups" then named five (fixed 2026-12-02, EN only — the FR page already said `cinq`)
+
+---
+
+## Run log
+
+### 2026-12-02 — Pass A read by the agent (EN), FR checked for parity
+
+All 14 user-guide pages were read against the source, not against the rendered
+page: every claim that names a label, a route, a count, a default or a
+shortcut was traced to the code that implements it. Six defects were found and
+fixed in both languages:
+
+| Page | Claim | Reality |
+| --- | --- | --- |
+| `settings.md` | "organized into four groups", then names five | five — `SET_NAV` has 5 groups, 19 sections |
+| `workspace-navigation.md` | sidebar lists My Tasks before Inbox; **Search** is a sidebar row; Archive is a top-level destination | Inbox comes before My Tasks; Search is the field at the top, not a row; Archive sits at the bottom of the Projects group. Tasks, Calendar, Timeline, Members, Activity, Settings were all missing |
+| `getting-started.md` | "The new project opens on its **Board** view" | a blank project opens on **Overview**; only templated projects land on Board |
+| `projects-and-views.md` | visibility is "everyone, leads only, members only, or a specific team" | the model is binary: workspace-wide, or private with an access list (lead + members + granted teams). There is no "leads only" mode |
+| `keyboard-shortcuts.md` | "Everything below is listed in Settings → Keyboard shortcuts" | `E`, `1`–`5` and `Enter`/`Space` are real but are not in `SHORTCUTS` |
+| `templates.md` | favourites are "pinned under **Favorites**"; the page links to itself for format details | starred templates lead the picker and get their own block in the create-project dialog; the self-link was removed |
+
+`pwa-install.md` also gained the fact that the dismiss is a 14-day cooldown,
+not permanent.
+
+FR was checked mechanically (slug parity, section/order parity, every quoted
+label against `fr.json` — 0 mismatches) and the six fixes were applied in
+French too. **The FR prose has not been read end to end**; that is the part
+still owed to a human.
+
 - [ ] `134-VERIFICATION.md` flipped from `human_needed` to `passed`, with the date and
       the name of who read it
 

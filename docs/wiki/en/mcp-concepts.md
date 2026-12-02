@@ -36,13 +36,13 @@ map — no internal ids or round-trips needed.
 
 ## Task statuses (board columns)
 
-| id         | Column      |
-| ---------- | ----------- |
-| `backlog`  | Backlog     |
-| `todo`     | To do       |
-| `progress` | In progress |
-| `review`   | To validate |
-| `done`     | Done        |
+| id         | Column     |
+| ---------- | ---------- |
+| `backlog`  | Backlog    |
+| `todo`     | To Do      |
+| `progress` | In Progress |
+| `review`   | Review     |
+| `done`     | Done       |
 
 **Priorities**: `urgent`, `high`, `medium`, `low`.
 **Project statuses**: `planning`, `active`, `risk`, `hold`, `complete`.

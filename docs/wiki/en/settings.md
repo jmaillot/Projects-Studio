@@ -8,7 +8,7 @@ slug: settings
 
 # Settings Walkthrough
 
-**Settings** is organized into four groups — General, Workspace, Personal,
+**Settings** is organized into five groups — General, Workspace, Personal,
 Notifications, Security — with nineteen sections in the left nav. This page
 tours all of them; the group heading of each section follows below.
 

@@ -210,7 +210,10 @@ ALLOW_INVITE_DOMAINS=
 SEED_DATA=true
 SESSION_DAYS=30
 SECURE_COOKIE=auto
-TRUST_PROXY=false
+# Behind a proxy, 'true' — otherwise the app never reads X-Forwarded-Proto, the
+# session cookie loses Secure, and every request looks like it comes from the
+# proxy (one shared login-throttle budget). See the note below the block.
+TRUST_PROXY=true
 MAX_BODY_BYTES=8388608
 MAX_UPLOAD_MB=25
 ```
@@ -281,8 +284,14 @@ so a directly exposed client cannot spoof its address and escape the per-IP thro
 `TRUST_PROXY=true` only when a proxy that overwrites these headers (e.g. Traefik) sits in
 front of the app. Behind a proxy without the opt-in, the login throttle keys on the proxy's
 address (a shared budget) and the `Secure` cookie flag is no longer detected from the
-request headers. The bundled docker-compose passes `TRUST_PROXY=true` explicitly for the
-Traefik deployment.
+request headers.
+
+The bundled `docker-compose.yml` interpolates `${TRUST_PROXY:-true}`, so it lands on `true`
+when the variable is unset **or empty** — but `.env.example` ships `TRUST_PROXY=false`,
+because the code default is false and an instance exposed directly must stay safe. A `.env`
+copied from `.env.example` therefore supplies `false` and the compose default never applies.
+The block above sets `true` because this section describes the Traefik deployment; set it to
+`false` only if you publish the container straight to the internet with no proxy.
 
 `MAX_BODY_BYTES=8388608` (8 MiB, the default) caps the size of a JSON request body — one whole
 workspace document is saved at a time. Raise it only if a workspace legitimately grows past
@@ -703,12 +712,12 @@ Writes are merged with the stored document, so a redacted copy cannot delete or 
 project it cannot see. The project lead, an admin or the owner can change who has access.
 Roles are enforced by the server:
 
-| Role     | Read | Write projects/tasks | Edit members | Edit workspace (name, slug, colour) | Invite people | Change the plan |
-| -------- | ---- | -------------------- | ------------ | ----------------------------------- | ------------- | --------------- |
-| `owner`  | yes  | yes                  | yes          | yes                                 | yes           | yes             |
-| `admin`  | yes  | yes                  | yes          | yes                                 | yes           | no              |
-| `member` | yes  | yes                  | no           | no                                  | no            | no              |
-| `viewer` | yes  | no                   | no           | no                                  | no            | no              |
+| Role     | Read | Write projects/tasks | Edit members | Edit workspace (name, slug, colour) | Invite people |
+| -------- | ---- | -------------------- | ------------ | ----------------------------------- | ------------- |
+| `owner`  | yes  | yes                  | yes          | yes                                 | yes           |
+| `admin`  | yes  | yes                  | yes          | yes                                 | yes           |
+| `member` | yes  | yes                  | no           | no                                  | no            |
+| `viewer` | yes  | no                   | no           | no                                  | no            |
 
 Switching workspaces is part of the workspace menu in the sidebar, or with the command palette
 (`Ctrl/Cmd+K`, then **Workspaces**).
@@ -729,7 +738,7 @@ Removing a member or leaving takes effect immediately: their membership is delet
 and subtasks are unassigned, they are removed from project membership and teams, and their
 profile disappears from the workspace. The next request from that account answers `404`.
 
-Owners can change the workspace name, URL and colour, change the plan, and delete the whole
+Owners can change the workspace name, URL and colour, and delete the whole
 workspace from **Settings → Workspace**. Deleting asks for the workspace URL as confirmation,
 removes every membership and returns the browser to its next workspace or the setup screen.
 Admins see **Leave workspace** but not **Delete workspace**.
@@ -819,7 +828,6 @@ starts cleanly on the previous image. Delete the backup only once the new releas
 
 ### Known limits
 
-- Plans (`Free`/`Team`/`Business`) are labels only; nothing is billed or limited yet.
 - Recent searches are workspace-wide rather than per user. A term that names a private project
   is redacted for members who cannot see it, and a non-member cannot erase or rewrite the stored
   history, but every workspace member shares one list. Per-user storage is planned for the next
@@ -1144,15 +1152,13 @@ docker compose exec projects node -e \
   runs as root; use it for the documented CLI commands, nothing else.
 - **`TRUST_PROXY`** defaults to `false` in the code and must be opted into explicitly:
   `true` makes the app trust `X-Forwarded-*`. Keep the container behind Traefik with
-  `TRUST_PROXY=true` (the bundled compose file sets it); direct exposure would let clients
+  `TRUST_PROXY=true`; direct exposure would let clients
   spoof their IP for throttling — with the default off, header rotation cannot.
 - **Rate limiting** is in memory and resets when the container restarts.
 - **File uploads are real.** Uploaded binaries are stored on disk under `DATA_DIR/files/`,
   capped by `MAX_UPLOAD_MB`; deleting a file record removes the binary in the same
   mutation. They are regular files on disk, not rows in the workspace document — include
   `DATA_DIR/files/` in your backup strategy alongside the SQLite database.
-- **Plans are display-only.** `Free`/`Team`/`Business` are labels; nothing is billed, limited
-  or enforced.
 - **Email is optional.** Without `SMTP_HOST` the server still creates invite links for you to
   copy; there is no self-service password reset or email verification either way.
 - **No self-service account recovery.** Admins reset passwords with the CLI.

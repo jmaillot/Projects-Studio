@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
-status: unknown
-stopped_at: Phase 140 planned — ready to execute
-last_updated: "2026-12-02T19:34:39.218Z"
-state_head: 161af40501a05999e0c11c123df3ba85d1e21f98
+status: executed
+stopped_at: Phase 140 executed — ready to verify
+last_updated: "2026-12-02T20:18:00.000Z"
+state_head: 6f408ec206a1491f4c7aa0c7af529eae43c089b3
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 3
-  completed_plans: 2
-  percent: 50
+  completed_plans: 3
+  percent: 75
 current_phase_name: generic-flow-integration-override-deletion-atomic
 ---
 
@@ -25,14 +25,14 @@ current_phase_name: generic-flow-integration-override-deletion-atomic
 
 ## Current Position
 
-- **Phase:** 140 of 141 (v3.18); phases 138 and 139 complete and verified; Phase 140 planned
+- **Phase:** 140 of 141 (v3.18); phases 138 and 139 complete and verified; Phase 140 executed (awaiting verify)
 - **Plan:** 01 — `140-01-PLAN.md` (5 sequential tasks, wave 1, one atomic commit, D-140-13)
-- **Status:** Phase 140 planned 2026-12-02 — plan checker VERIFIED after 3 revision rounds
-- **Progress:** ▰▰▱▱ 2/4 phases complete
+- **Status:** Phase 140 executed 2026-12-02 — gate V1–V7 green except accepted `WIKI-01`; ready for `/gsd-verify-work 140`
+- **Progress:** ▰▰▰▱ 3/4 plans complete (2/4 phases verified)
 
 ## Performance Metrics
 
-- Suite baseline: 3182 tests / 1 accepted red (`WIKI-01` untriaged-draft fence — do NOT "fix"); last clean gate: 3149 pass / 1 fail / 32 skipped
+- Suite baseline: 3182 tests / 1 accepted red (`WIKI-01` untriaged-draft fence — do NOT "fix"); post-Phase-140 full gate: 3198 tests / 3165 pass / 1 fail / 32 skipped (the single red is WIKI-01)
 - Zero new runtime dependencies · zero DDL · zero pin moves (targets for this milestone)
 - Pins: data-a 634 / data-v 95 / data-r 64 / verbs 86
 
@@ -69,9 +69,9 @@ current_phase_name: generic-flow-integration-override-deletion-atomic
 
 ## Session Continuity
 
-**Last session:** 2026-12-02T19:35:52.000Z
-**Stopped at:** Phase 140 planned — ready to execute
-**Resume file:** .planning/phases/140-generic-flow-integration-override-deletion-atomic/140-01-PLAN.md
-- **Last action:** Phase 140 planned — research + validation strategy + pattern map + 5-task atomic plan; plan checker VERIFIED after 3 revision rounds (V1-safe doc needle, Entra cert-aud vector, lint baseline pinned)
-- **Next:** `/gsd-execute-phase 140` (single atomic commit, green gate V1–V7 except accepted `WIKI-01`)
-- **Recent commits:** `0f0d3dd4` → `6c580468` → `110f12bc` → `4ad0dd8c` → `69500b90` → `7fe5ac02` → `48c52482` → `22032164` → `2fd6bb9d` → `161af405`
+**Last session:** 2026-12-02T20:18:00.000Z
+**Stopped at:** Phase 140 executed — ready to verify
+**Resume file:** .planning/phases/140-generic-flow-integration-override-deletion-atomic/140-01-SUMMARY.md
+- **Last action:** Phase 140 plan 01 executed — one atomic commit (`6f408ec2`, 12 files); V1–V7 gate green except accepted WIKI-01; SUMMARY written
+- **Next:** `/gsd-verify-work 140`
+- **Recent commits:** `7fe5ac02` → `48c52482` → `22032164` → `2fd6bb9d` → `161af405` → `6f408ec2`

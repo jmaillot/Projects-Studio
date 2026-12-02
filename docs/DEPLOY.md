@@ -1,76 +1,48 @@
 # Deploying Projects Studio
 
-> ## Summary
->
-> **One container.** Traefik (HTTPS) → `projects-studio` container (:8080) → SQLite
-> (or Postgres) on a Docker volume. No external database, no runtime npm dependencies.
->
-> **The short path to production:**
->
-> 1. DNS record + ports 80/443 open, Traefik network present —
->    [§0 What you need](#0-what-you-need) · [§1 DNS](#1-point-dns-at-the-server) ·
->    [§2 Docker](#2-install-docker) · [§3 Firewall](#3-firewall).
-> 2. Clone the repo to `/opt/projects` with a read-only deploy key —
->    [§4 Get the code onto the server](#4-get-the-code-onto-the-server).
-> 3. `cp .env.example .env`, set `PRJSTUDIO_HOST`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`
->    and a `MASTER_KEY` (2FA encryption — losing it locks out 2FA) —
->    [§5 Configure](#5-configure) — then `docker compose up -d --build` —
->    [§6 Start it](#6-start-it).
-> 4. [Check the first boot](#7-first-run-checks), then [create accounts and
->    workspaces](#8-create-accounts-and-workspaces).
-> 5. Set up backups: the `--backup` CLI is the legacy escape hatch — the
->    [in-app backup engine](#the-two-backup-engines-projects-studio-backup-v1-in-app-vs-the-legacy---backup-cli)
->    builds tar.gz archives (DB + uploaded files) on a cron schedule with GFS
->    retention, and can mirror off-site to [S3](#20-off-site-s3-destination-for-backup-tasks),
->    [FTP/FTPS](#21-ftpftps-destination-for-backup-tasks) or
->    [SMB](#smb-destination). Keep archives on a
->    [separate volume](#19-backup-task-archives-location--separate-volume).
->    Schedule the [backup script](#9-backups).
-> 6. Updates:
->    `./backup.sh && git pull && docker compose up -d --build` —
->    [§10 Updates and rollback](#10-updates-and-rollback).
->
-> **Know before you go:**
->
-> - `WORKSPACE_CREATION` (default **closed**) gates who may create workspaces —
->   independent of `ALLOW_SIGNUP`. `SUPER_ACCESS` (default **open**) gates the
->   instance admin's entry into foreign workspaces ([§5](#5-configure),
->   [§8](#8-create-accounts-and-workspaces)).
-> - [SSO via Microsoft Entra OIDC](#optional-single-sign-on-with-microsoft-entra):
->   three mutually exclusive modes — `pkce` (default, credential-less), `secret`,
->   `cert` — plus [group mapping](#entra-group-mapping) on /governance.
-> - Optional surfaces, all off unless configured: [SMTP invite email](#configure-smtp),
->   [MCP server at `/mcp` with API keys](#15-mcp-server-deployment),
->   [browser push with VAPID keys](#16-browser-push-vapid-key-custody),
->   [Teams webhooks](#17-outbound-webhooks-microsoft-teams),
->   [installable PWA](#18-installable-app-pwa),
->   [Postgres backend via `DB_URL`](#14-postgres-backend-optional).
-> - Secrets never leave `.env` (mode 600): `MASTER_KEY` ([custody & rotation](#13-key-custody--rotation)),
->   `DB_URL`, SMTP/S3/FTP/SMB credentials, VAPID private key.
->
-> **When things break:** [§11 Troubleshooting](#11-troubleshooting) ·
-> [`unable to open database file`](#fix-unable-to-open-database-file) ·
-> [§12 Operational limits](#12-operational-limits) ·
-> [compromised key](#if-a-key-is-compromised--rotation-alone-is-not-sufficient).
->
-> **Full section map:**
->
-> | § | Topic |
-> |---|-------|
-> | [0](#0-what-you-need)–[6](#6-start-it) | [Prerequisites](#0-what-you-need), [DNS](#1-point-dns-at-the-server), [Docker](#2-install-docker), [firewall](#3-firewall), [deploy key](#4-get-the-code-onto-the-server), [`.env` incl. SSO/OIDC](#5-configure), [first start](#6-start-it) |
-> | [7](#7-first-run-checks)–[8](#8-create-accounts-and-workspaces) | [First-run checks](#7-first-run-checks); [accounts, workspaces, roles, invites, SMTP](#8-create-accounts-and-workspaces) |
-> | [9](#9-backups) | [Backups & restore](#9-backups) ([restore](#restore), [two backup engines](#the-two-backup-engines-projects-studio-backup-v1-in-app-vs-the-legacy---backup-cli), [NTP posture](#timezone--clock-posture-ntp)) |
-> | [10](#10-updates-and-rollback)–[12](#12-operational-limits) | [Updates & rollback](#10-updates-and-rollback), [troubleshooting](#11-troubleshooting), [operational limits](#12-operational-limits) |
-> | [13](#13-key-custody--rotation) | [`MASTER_KEY` custody & rotation](#13-key-custody--rotation) (2FA encryption) |
-> | [14](#14-postgres-backend-optional) | [Postgres backend (`DB_URL`)](#14-postgres-backend-optional) |
-> | [Appendix](#appendix-minimal-traefik) | [Minimal Traefik](#appendix-minimal-traefik) |
-> | [15](#15-mcp-server-deployment)–[18](#18-installable-app-pwa) | [MCP server](#15-mcp-server-deployment), [browser push (VAPID)](#16-browser-push-vapid-key-custody), [Teams webhooks](#17-outbound-webhooks-microsoft-teams), [PWA](#18-installable-app-pwa) |
-> | [19](#19-backup-task-archives-location--separate-volume)–[22](#22-ftps-hardening-passive-ranges--certificate-trust) | [Archive volume & naming](#19-backup-task-archives-location--separate-volume), [S3](#20-off-site-s3-destination-for-backup-tasks), [FTP/FTPS](#21-ftpftps-destination-for-backup-tasks), [FTPS hardening](#22-ftps-hardening-passive-ranges--certificate-trust) |
->
-> ---
->
-> This guide takes a fresh Ubuntu/Debian server to a working HTTPS instance behind Traefik.
-> For local development instead, see [`DEVELOPMENT.md`](DEVELOPMENT.md).
+This guide takes a fresh Ubuntu/Debian server to a working HTTPS instance behind Traefik.
+For local development instead, see [`DEVELOPMENT.md`](DEVELOPMENT.md).
+The app runs as **one container**: a Node 24 process serves the built SPA and a JSON API,
+and stores everything in SQLite on a Docker volume. There is no external database and no
+runtime npm dependency.
+
+```
+browser ──HTTPS──> Traefik ──> projects-studio container :8080
+                                   ├── dist/          static SPA
+                                   └── /api/*         Node + node:sqlite
+                                                        └── /data/projects.db
+```
+
+## Table of contents
+
+1. [What you need](#0-what-you-need)
+2. [Point DNS at the server](#1-point-dns-at-the-server)
+3. [Install Docker](#2-install-docker)
+4. [Firewall](#3-firewall)
+5. [Get the code onto the server](#4-get-the-code-onto-the-server)
+6. [Configure](#5-configure)
+   - [Optional: single sign-on with Microsoft Entra](#optional-single-sign-on-with-microsoft-entra)
+   - [Entra group mapping](#entra-group-mapping)
+7. [Start it](#6-start-it)
+8. [First-run checks](#7-first-run-checks)
+9. [Create accounts and workspaces](#8-create-accounts-and-workspaces)
+   - [Workspaces](#workspaces) · [Members, roles and leaving](#members-roles-and-leaving) · [Invite links and email](#invite-links-and-email) · [Configure SMTP](#configure-smtp)
+10. [Backups](#9-backups)
+    - [Restore](#restore) · [The two backup engines](#the-two-backup-engines-projects-studio-backup-v1-in-app-vs-the-legacy---backup-cli) · [Timezone & clock posture (NTP)](#timezone--clock-posture-ntp)
+11. [Updates and rollback](#10-updates-and-rollback)
+12. [Troubleshooting](#11-troubleshooting)
+13. [Operational limits](#12-operational-limits)
+14. [Key custody & rotation](#13-key-custody--rotation) — `MASTER_KEY`, 2FA encryption, rotation runbook, compromised-key response
+15. [Postgres backend (optional)](#14-postgres-backend-optional)
+16. [Appendix: minimal Traefik](#appendix-minimal-traefik)
+17. [MCP server deployment](#15-mcp-server-deployment)
+18. [Browser push: VAPID key custody](#16-browser-push-vapid-key-custody)
+19. [Outbound webhooks (Microsoft Teams)](#17-outbound-webhooks-microsoft-teams)
+20. [Installable app (PWA)](#18-installable-app-pwa)
+21. [Backup task archives: location & separate volume](#19-backup-task-archives-location--separate-volume)
+22. [Off-site S3 destination for backup tasks](#20-off-site-s3-destination-for-backup-tasks)
+23. [FTP/FTPS destination for backup tasks](#21-ftpftps-destination-for-backup-tasks) — includes the [SMB destination](#smb-destination)
+24. [FTPS hardening (passive ranges + certificate trust)](#22-ftps-hardening-passive-ranges--certificate-trust)
 The app runs as **one container**: a Node 24 process serves the built SPA and a JSON API,
 and stores everything in SQLite on a Docker volume. There is no external database and no
 runtime npm dependency.

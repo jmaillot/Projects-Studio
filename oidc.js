@@ -551,7 +551,14 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
 
   async function ensureDisco() {
     if (disco) return disco;
-    const doc = await fetchJson(`${config.issuer}/.well-known/openid-configuration`);
+    /* Strip ONE terminating slash for the metadata request only — RFC 8414 §3.1
+       and OIDC Discovery 1.0 §4.1 require the terminating `/` to be removed
+       before appending `/.well-known/openid-configuration`. `config.issuer`
+       itself and the exact `===` compare below stay verbatim (Discovery §4.3 /
+       §7.2) — normalising the issuer would break the exact pin. D-141-14
+       (owner ruling 5). */
+    const discoBase = config.issuer.replace(/\/$/, '');
+    const doc = await fetchJson(`${discoBase}/.well-known/openid-configuration`);
     if (doc.issuer !== config.issuer) throw new Error('oidc discovery issuer mismatch');
     if (!doc.jwks_uri || !doc.token_endpoint) throw new Error('oidc discovery document incomplete');
     /* D-140-2: generic mode derives the authorize URL from discovery, so an

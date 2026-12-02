@@ -638,6 +638,85 @@ test('T14b: Entra cert exchange POSTs to the discovery token_endpoint but signs 
   assert.equal(payload.aud, 'https://login.microsoftonline.com/t-1/oauth2/v2.0/token', 'Entra keeps config.assertionAud (byte-frozen per D-138-1)');
 });
 
+test('T15: trailing-slash generic issuer — discovery strips ONE slash, config.issuer stays verbatim, mismatch still throws (D-141-14 / owner ruling 5)', async () => {
+  /* The validator preserves ONE trailing slash (Authentik/Auth0 publish one);
+     the metadata request must strip it (RFC 8414 §3.1 / OIDC Discovery §4.1)
+     while the exact `doc.issuer === config.issuer` compare stays on the raw
+     configured value (Discovery §4.3 / §7.2). First the happy path, then the
+     negative sibling proving the compare is NOT against the stripped URL. */
+  const slashedIssuer = 'http://127.0.0.1:9/application/o/slug/';
+
+  // --- happy path: slashed issuer completes discovery via the stripped URL ---
+  {
+    const oidc = createOidc({ ...BASE, OIDC_TENANT_ID: undefined, OIDC_ISSUER_URL: slashedIssuer });
+    const cfg = oidc.config;
+    assert.equal(cfg.issuer, slashedIssuer, 'configured issuer keeps its trailing slash verbatim');
+    const calls = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (u, init = {}) => {
+      calls.push({ url: String(u), init });
+      if (String(u).endsWith('/.well-known/openid-configuration')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            /* The provider publishes the SLASHED issuer (Authentik/Auth0 shape). */
+            issuer: cfg.issuer,
+            jwks_uri: `${cfg.issuer}jwks`,
+            token_endpoint: `${cfg.issuer}token`,
+            authorization_endpoint: `${cfg.issuer}authorize`,
+          }),
+        };
+      }
+      throw new Error('unexpected fetch');
+    };
+    try {
+      const loc = await oidc.buildAuthUrl('https://app/cb', { state: 's', nonce: 'n', challenge: 'c' });
+      assert.ok(loc.startsWith(`${cfg.issuer}authorize?`), 'authorize base comes from the discovery authorization_endpoint');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.equal(
+      calls[0].url,
+      'http://127.0.0.1:9/application/o/slug/.well-known/openid-configuration',
+      'exactly one trailing slash is stripped for the metadata request',
+    );
+    assert.ok(!new URL(calls[0].url).pathname.includes('//'), 'no doubled slash in the discovery path');
+  }
+
+  // --- negative sibling: discovery issuer with the slash REMOVED must throw ---
+  {
+    const oidc = createOidc({ ...BASE, OIDC_TENANT_ID: undefined, OIDC_ISSUER_URL: slashedIssuer });
+    const cfg = oidc.config;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async u => {
+      if (String(u).endsWith('/.well-known/openid-configuration')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            /* Slash REMOVED — proves the exact compare is against the raw configured value. */
+            issuer: cfg.issuer.replace(/\/$/, ''),
+            jwks_uri: `${cfg.issuer}jwks`,
+            token_endpoint: `${cfg.issuer}token`,
+            authorization_endpoint: `${cfg.issuer}authorize`,
+          }),
+        };
+      }
+      throw new Error('unexpected fetch');
+    };
+    try {
+      await assert.rejects(
+        () => oidc.buildAuthUrl('https://app/cb', { state: 's', nonce: 'n', challenge: 'c' }),
+        /oidc discovery issuer mismatch/,
+        'a slash-mismatched discovery issuer still throws (the exact compare is untouched)',
+      );
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+});
+
 /* The ten-param authorize order pinned by every buildAuthUrl vector. */
 const AUTH_PARAM_ORDER = [
   'client_id', 'response_type', 'redirect_uri', 'response_mode', 'scope',

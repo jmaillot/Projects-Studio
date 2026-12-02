@@ -9,7 +9,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [3.17.0] — 2026-12-02 — Documentation Wiki
 
-4 phases (134–137), 27 plans, 142 commits (`d52342cf..HEAD`), 271 files +31075/−297. Zero new
+4 phases (134–137), 27 plans, 168 commits (`d52342cf..HEAD`), 286 files +32715/−1391. Zero new
 npm dependencies, zero DDL, zero pin moves. The product now documents itself: a bilingual
 (EN/FR) wiki at `/wiki/*`, written from the running app, served by the app's own server,
 illustrated with screenshots annotated from DOM geometry, readable without an account, and
@@ -87,8 +87,10 @@ negative control enforces it, and the audit records the per-page verdict
 ([`137-SSO-AUDIT.md`](.planning/phases/137-integration-quality/137-SSO-AUDIT.md)).
 
 Requirements: WIKI-01..16, all discharged. **Full detail:**
-[`.planning/ROADMAP.md`](.planning/ROADMAP.md) (milestone v3.17) ·
-[`.planning/REQUIREMENTS.md`](.planning/REQUIREMENTS.md).
+[milestones/v3.17-ROADMAP.md](.planning/milestones/v3.17-ROADMAP.md) · requirements archive:
+[milestones/v3.17-REQUIREMENTS.md](.planning/milestones/v3.17-REQUIREMENTS.md) · milestone audit:
+[v3.17-MILESTONE-AUDIT.md](.planning/v3.17-MILESTONE-AUDIT.md) (passed — 16/16 requirements,
+12/12 cross-phase connections wired, 4/4 E2E flows, Nyquist compliant 4/4).
 
 ### Fixed
 

@@ -1,14 +1,18 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-01 at v3.17 milestone start (Documentation Wiki)*
+*Last updated: 2026-12-02 at v3.17 milestone close (Documentation Wiki)*
 
 ## Current State
+
+**v3.17 Documentation Wiki shipped 2026-12-02** (4 phases, 134–137, 27 plans; milestone audit PASSED — 16/16 requirements, 12/12 cross-phase connections wired, 4/4 E2E flows, Nyquist compliant 4/4; 1 owner disposition — the corpus read-through closed agent-verified, with the unread FR prose recorded as accepted residual risk). The product now documents itself: a bilingual (EN/FR) wiki at `/wiki/*`, written from the running app, rendered by a zero-dependency markdown engine the server owns, illustrated with 19 screenshots annotated from DOM geometry, searchable client-side, readable without an account, and reachable from the sign-in screen, the sidebar and the README. 31 pages per language, EN/FR paired 1:1 and owner-editable without a code change. **The wiki is public** (owner decision): the auth gate was removed from `handleWiki`, and safety rests on a structural property rather than a policy — `renderPage()` takes no user parameter, so the document cannot vary by viewer. Unknown slugs answer a real 404. Zero new runtime npm dependencies, zero DDL, zero pin moves. Carried debt: `switcherTarget` is dead code the server duplicates; search has no empty state; the 404 renders an empty breadcrumb anchor; no Playwright fence covers the wiki; and CI's lint/format gates were already red at v3.16 and remain so (this milestone removed the 18 violations it had added).
 
 **v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default shipped 2026-12-01** (4 phases, 130–133, 11 plans, 102 commits `1b5e831d..d52342cf`, 212 files +10496/−2096; milestone audit PASSED — 13/13 requirements, all cross-phase chains wired, E2E SSO complete ×3 modes; milestone-end human UAT: 3 PASS + 1 owner disposition). Self-hosters get a boot-derived, fail-closed auth mode — secret-less PKCE by default, secret mode byte-identical (pinned before refactor), cert mode via PS256 private_key_jwt (golden-proven, live-Entra validated) — PKCE always sent as a constant layer, consume-once flow state proven e2e against the bundled mock IdP, and the operator surface completed (DEPLOY.md per-mode checklists + all-`OIDC_*` env matrix + live-validated AADSTS table + rotation runbooks; permanent credential grep-gates inside `npm test`; sanitized AADSTS code surfacing in the callback log). Live-tenant findings shipped as improvements: pkce-only is not guaranteed on every Entra tenant (7000218 caveat documented, secret/cert fallback prescribed); the mode-aware sign-in UI hint was removed at owner request (disclosure = boot log + DEPLOY.md; `/api/config oidcMode` kept, boot-frozen). Zero new dependencies (node:crypto/node:test only), zero DDL, zero pin moves. Suite 2940 pass / 0 fail / 32 skip. Inert remnant flagged for a future milestone: `api.oidcMode` getter has no UI consumer since the hint removal.
 
 ## Next Milestone Goals
 
-**v3.17 Documentation Wiki (owner-confirmed 2026-12-01):** a bilingual (EN+FR) in-app wiki at `/wiki/*` serving a User Guide and a Developer/Admin Guide, built from README + docs/, with annotated Playwright screenshots, client-side search, and a Help-popover link. SSO milestone v3.16 shipped first — mode disclosure stays in DEPLOY.md + boot log, NOT UI (owner ruling); the wiki must not invent SSO UI hints. Vision fallback: DeepSeek V4.1 Flash Images (`inferhub/cb/deepseek-v4.1-flash-sg`) for screenshot verification subtasks.
+**v3.18 — not yet defined.** Run `/gsd-new-milestone` to set the next milestone's requirements and roadmap. Standing candidates from carried debt and the owner's own notes: the SSO generic-IdP extension (the owner's `docs/draft-sso-generic-idp.md` design draft, decisions locked, not yet planned), the inert `api.oidcMode` getter from v3.16, and the wiki debt listed in the current state above.
+
+**v3.17 Documentation Wiki shipped 2026-12-02:** a bilingual (EN+FR) in-app wiki at `/wiki/*` serving a User Guide and a Developer/Admin Guide, built from README + docs/, with annotated Playwright screenshots, client-side search, and a Help-popover link.
 
 **v3.8 shipped 2026-11-29** (2 phases, 109–110, all verified; audit passed — 6/6 requirements, E2E verified). All Governance tabs unified on the v3.7 table design language (SA candidates fully converted, Backup/Restore tabs at parity); the webhook-events due.reminder flake is dead (baseline now exactly 2 documented failures: french-typography content, webhook-routes GET list `[v3.10: both since fixed — D-06 time-bomb + typography, baseline 0 documented failures (phases 114); webhook-routes was the D-06 time-bomb, not contention — R-21]`); planning-bookkeeping debt closed (6 bracketed annotations, 3 seeds marked). Post-phase owner change integrated: the settings audit-trail card removed (client surface only; D-12 pins annotated — verbs 86, data-a 635, data-v 94).
 
@@ -19,16 +23,22 @@ local+S3+FTP+SMB destinations, OIDC SSO with Entra group→workspace mappings **
 targets and mapping edit**, per-source restore selection with availability probes **now with per-run
 archive presence stat** (stat-only, three-state badge). Test baseline: 2836 tests with exactly 2 documented pre-existing failures (french-typography content, webhook-routes GET list) [v3.10: both fixed — baseline 0 documented failures; webhook-routes was the D-06 time-bomb, not contention — R-21].
 
-## Current Milestone: v3.17 Documentation Wiki
+## Milestone v3.17 Documentation Wiki — SHIPPED (2026-12-02)
+
+<details><summary>Archive of the v3.17 planning section (shipped — full detail in milestones/v3.17-ROADMAP.md)</summary>
 
 **Goal:** A bilingual in-app documentation wiki at `/wiki/*` — User Guide + Developer/Admin Guide built from README + docs/, with annotated screenshots, client-side search, and a Help-popover link.
 
 **Target features:**
 - Docs triage: classify wiki content vs internal docs, identify gaps (no end-user docs exist today)
 - Wiki content: User Guide (new writing from the app) + Developer/Admin Guide (DEPLOY, MCP, POSTGRES, DEVELOPMENT, incl. v3.16 three-mode OIDC operator surface)
-- Wiki site: `/wiki/*` served by gr8r, markdown-on-disk, gr8r design tokens, dark mode, sidebar nav, prev/next, breadcrumbs, client-side search, EN/FR switcher
+- Wiki site: `/wiki/*` served by the app, markdown-on-disk, design tokens, dark mode, sidebar nav, prev/next, breadcrumbs, client-side search, EN/FR switcher
 - Screenshot pipeline: re-runnable Playwright script, seeded demo instance, DOM-bounding-box annotations, visual verification
-- Integration: Wiki link in Help & Resources popover (src/shell/layout.js), README link, tests, CHANGELOG
+- Integration: Wiki link in Help & Resources popover, README link, tests, CHANGELOG
+
+**Vision fallback (used):** DeepSeek V4.1 Flash Images for screenshot verification subtasks; GLM 5.3 Flash stayed the default for non-vision work.
+
+</details>
 
 ## Milestone v3.16 OIDC Multi-Mode Token Auth — SHIPPED (2026-12-01)
 

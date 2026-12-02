@@ -4,11 +4,11 @@ milestone: v3.17
 milestone_name: Documentation Wiki
 current_phase: 137
 current_phase_name: Integration & Quality
-status: verification
-stopped_at: Milestone v3.17 closed — wiki shipped, public, read-through closed agent-verified
-last_updated: "2026-12-02T12:00:00.000Z"
+status: shipped
+stopped_at: Milestone v3.17 shipped 2026-12-02 — audit passed, archived, tagged; no next milestone defined
+last_updated: "2026-12-02T13:00:00.000Z"
 last_activity: 2026-12-02
-last_activity_desc: Wiki read-through closed agent-verified; owner review fixes (proxy page, SSO formatting, phase numbers, collapsible sidebar)
+last_activity_desc: Milestone v3.17 audit passed (16/16 requirements, 12/12 connections, 4/4 flows), 18 lint/format violations cleared, archived and tagged
 state_head: d6da4c22f453c11b6b14c909165b23072bc1c6f6
 progress:
   total_phases: 4
@@ -18,7 +18,7 @@ progress:
   percent: 100
 ---
 
-# Project State: Projects Studio — v3.17 Documentation Wiki (in progress)
+# Project State: Projects Studio — v3.17 Documentation Wiki (shipped 2026-12-02)
 
 ## Project Reference
 
@@ -26,14 +26,17 @@ See: `.planning/PROJECT.md`
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace.
 - **Current focus:** v3.17 Documentation Wiki — a bilingual EN/FR wiki served at `/wiki/*` by the app's own server, written from the running app.
-- **Roadmap:** `.planning/ROADMAP.md` — 4 phases (134–137), 16/16 requirements mapped.
-- **Requirements:** `.planning/REQUIREMENTS.md` — WIKI-01..WIKI-16.
+- **Roadmap:** `.planning/ROADMAP.md` — collapsed to shipped entries; the next milestone is undefined.
+- **Requirements:** archived to `.planning/milestones/v3.17-REQUIREMENTS.md` (WIKI-01..WIKI-16, all satisfied). The live `.planning/REQUIREMENTS.md` is retired at close; the next milestone creates its own.
 
 ## Current Position
 
-Phase: 137 — Integration & Quality
+**Milestone v3.17 SHIPPED 2026-12-02.** All four phases complete and verified, milestone audit
+passed, artifacts archived to `.planning/milestones/v3.17-*`, tagged `v3.17`.
+
+Phase: 137 — Integration & Quality (complete)
 Previous: 135 (Wiki Site at /wiki/) — COMPLETE 2026-12-01, UAT 4/4 passed
-Last activity: 2026-12-02 — Phase 136 complete, transitioned to Phase 137
+Last activity: 2026-12-02 — milestone audit passed; 18 lint/format violations cleared; closed
 
 ## Performance Metrics
 
@@ -84,14 +87,22 @@ Last activity: 2026-12-02 — Phase 136 complete, transitioned to Phase 137
 
 ## Session Continuity
 
-**Last session:** 2026-12-02T12:00:00.000Z
-**Stopped at:** Milestone v3.17 closed — wiki shipped and public; read-through closed agent-verified
-**Resume file:** None
+**Last session:** 2026-12-02T13:00:00.000Z
+**Stopped at:** Milestone v3.17 shipped — audited, archived, tagged. No next milestone defined.
+**Resume file:** None — the next action is `/gsd-new-milestone`.
 
-- **Last action:** ran the three capability gates that were active by default but had never run for any phase, scoped to the whole milestone (owner's choice). **Nyquist** produced `134/135/136/137-VALIDATION.md` plus 37 new tests in `test/wiki-validation-13*.test.mjs`, and found two real documentation defects — README claimed 35 MCP tools while `mcp.js` exposes 61, and the 134 naming sweep had put a repository name with a space into the deploy commands (`jmaillot/Projects Studio`), so `gh repo deploy-key add` and `git clone` could not run. Both fixed in `968d038c`. **Security** verified 57/57 plan-time threats across four `SECURITY.md` files and surfaced one unregistered defect — the renderer's fence info string broke out of its class attribute — fixed in `87e8a153`. **UI review** scored the wiki 13/24 and found two blockers: content links were identifiable by colour alone (graphite accent 1.20:1 in dark) and 8 of 62 pages scrolled sideways at 390px. Both fixed in `49f2ac2e`.
+- **Last action:** ran `/gsd-audit-milestone` (owner's choice: audit before close rather than an
+  override closeout). The integration checker wired all 12 expected cross-phase connections and
+  found the one real defect the milestone had been carrying: **CI's lint and format gates**, which
+  run before `npm test`, had gained 10 lint errors and 8 prettier failures in files this milestone
+  wrote — invisible because both gates were already red at v3.16 (16 errors / 10 files), so the
+  extra violations changed nothing observable. `137-VERIFICATION.md:132` had recorded lint as
+  "✓ PASS" by scoping the command to four files. All 18 were removed at source (dead code deleted,
+  unused parameters dropped, eight files reformatted); both gates are now back to their v3.16
+  baseline and no longer worse. Audit report: `v3.17-MILESTONE-AUDIT.md`.
 - **Owner decision, 2026-12-02:** the wiki is now **public**. The auth gate was removed from `handleWiki` (`d6da4c22`) because gating the hosting guide behind an account made it readable only by people who already had one. Safe structurally — `renderPage()` takes no user parameter, so the document cannot vary by viewer. T-135-03/T-137-05/T-137-06 moved from `mitigate` to `accept` with the residual exposures written down (R-135-01, R-137-02). The sign-in card now links the wiki.
-- **Next:** nothing owed on v3.17. Open follow-ups, none blocking: the FR prose was never read by a human (accepted risk, recorded in `134-VERIFICATION.md`); `docs/DEPLOY.md` still carries the `Free`/`Team`/`Business` note the wiki dropped; `.env.example:233` still claims `FTP_SECURE=true` is implicit TLS where the code sets `explicit`; DEPLOY.md §5's sample `.env` still says `TRUST_PROXY=false` under a claim that compose passes `true`.
-- **Suite baseline:** 3158 tests, 3126 pass, 0 fail, 32 skipped. One unrelated flake has been seen in `test/backup-scheduler.test.mjs` under `--test-concurrency=2` (13/13 in isolation, green on the next full run), which is why the gates were run sequentially rather than in parallel.
+- **Next:** nothing owed on v3.17. Open follow-ups, none blocking: the FR prose was never read by a human (accepted risk, recorded in `134-VERIFICATION.md`); the SSO generic-IdP extension is drafted but unplanned (`docs/draft-sso-generic-idp.md`, owner's file, left untriaged on purpose); the v3.17 wiki debt is listed in `v3.17-MILESTONE-AUDIT.md` (dead `switcherTarget`, no search empty state, empty 404 breadcrumb anchor, no Playwright fence for the wiki). CI's lint/format gates were already red at v3.16 (16 errors / 10 files) and remain so — this milestone removed the 18 violations it had added and stopped there.
+- **Suite baseline:** 3159 tests, 3126 pass, **1 accepted red**, 32 skipped. The red is `WIKI-01` on the owner's untriaged draft (see the decision below). A second, intermittent failure has been seen in `test/workspace-logo.test.mjs` and `test/backup-scheduler.test.mjs` under `--test-concurrency=2` (each green in isolation and on the next full run) — a pre-existing contention park, `WINDOWS.md:207`. The milestone's own gates were run sequentially rather than in parallel for this reason.
 
 ## Decisions
 

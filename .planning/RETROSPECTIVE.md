@@ -716,6 +716,114 @@
 - Verification cost concentrated at close (2 reports written + 3 inherited items resolved
   with 3 real containers), which is the debt pattern this milestone is explicitly about
 
+## Milestone: v3.17 — Documentation Wiki
+
+**Shipped:** 2026-12-02
+**Phases:** 4 (134–137) | **Plans:** 27
+
+### What Was Built
+
+- **The corpus, written from the running app (Phase 134).** All of `docs/` + `README.md`
+  refreshed against the current product with a recorded disposition per file, then 31 EN +
+  31 FR wiki pages with a locked front-matter schema, paired 1:1 and owner-editable without a
+  code change. The User Guide was written new (no end-user docs existed); the Developer Guide
+  was derived from DEPLOY/MCP/POSTGRES/DEVELOPMENT at a language seam.
+- **The site (Phase 135).** A zero-dependency markdown renderer (`src/core/wiki-md.js`) and
+  site logic (`src/core/wiki-site.js`) served by the app's own server, styled from the
+  existing design tokens, with a collapsible sidebar, prev/next, breadcrumbs, client-side
+  search and an EN/FR switcher — under CSP `script-src 'self'` with no inline script.
+- **The pictures (Phase 136).** A re-runnable Playwright pipeline that boots a throwaway
+  seeded instance, measures elements with `boundingBox()`, draws the annotation layer as an
+  SVG overlay and publishes 19 PNGs. Nothing is eyeballed and nothing is hand-placed.
+- **The seams (Phase 137).** A Help-popover anchor and README link, a real-HTTP route suite,
+  an SSO-hint audit with a mutation-live fence, and the release record.
+
+### What Worked
+
+- **The renderer as a sibling, not an extension.** `template-md.js` stayed byte-untouched
+  because the wiki got its own module. The template renderer's escaping contract was never
+  widened for a second consumer, so no existing page could change behaviour.
+- **Structural safety instead of a policy for a public wiki.** Making `/wiki/*` public felt
+  risky until the argument was inverted: `renderPage()` takes no user parameter, so the
+  document *cannot* vary by viewer. That property is asserted by comparing two anonymous
+  renders byte-for-byte — stronger than any gate, because there is nothing to leak.
+- **Capability-declared capture instances.** Three screens do not exist on a default install.
+  Rather than boot one maximally-configured server (which would photograph every default
+  screen on a server nobody runs), each manifest entry declares a capability name and the
+  orchestrator boots one instance per signature. The manifest stays pure data, so `npm test`
+  never loads a browser and no credential lands in a file the suite reads.
+- **Reading the corpus as the test.** The read-through found 17 real defects — invented
+  labels, stale claims, English controls on French screens — that every mechanical gate had
+  passed. The prose test is the one that catches prose.
+- **Fixing the picture, never the coordinate.** Vision review found three wrong captures. Each
+  was fixed by changing the manifest selector or a step and re-shooting; no PNG was ever
+  edited and no badge position was ever nudged.
+
+### What Was Inefficient
+
+- **A milestone that wrote code without running the formatter.** Phase 135–137 files were
+  never checked against prettier, and ten new lint errors accumulated in them. Both gates run
+  in CI *before* `npm test`, so the build job was red the whole time and nobody looked —
+  because it had already been red at v3.16 (16 errors / 10 files), which made the extra
+  violations invisible. `137-VERIFICATION.md` recorded lint as "✓ PASS" by scoping the command
+  to four files. The integration checker found all 18; the close removed them.
+- **A verification digest that goes stale the moment you keep working.** All four phases read
+  `stale` at close because the read-through, the sidebar change and seven new captures landed
+  after their verifiers ran. The reports were still true; their fingerprints were not. Stale
+  is the correct signal, but it means "keep verifying" is the normal end state of a long
+  milestone, not an anomaly.
+- **A CHANGELOG stat line written at the wrong moment.** "142 commits, 271 files" was accurate
+  when written and 24 commits wrong by the time the milestone closed. Any figure that describes
+  `..HEAD` has to be written last, or not at all.
+- **Two UAT files that had been `passed` for weeks but were still counted as open.** The
+  scanner keys on a recorded acknowledgement, not on the file's own status, so a passed UAT
+  still blocked the close until it was acknowledged. Cheap to fix, easy to misread as a real gap.
+
+### Patterns Established
+
+- **Prose has no test, so read it.** 17 defects survived a green suite. A mechanical pre-audit
+  (links, parity, label grep) removes the half that can be automated; a human or agent reading
+  the other half is the only thing that finds invented UI labels.
+- **Normalise the harness, then document it.** Headless Chromium hard-denies
+  `Notification.permission`, which painted a "Browser blocked" badge on a settings screen. The
+  fix was to report the browser default in the capture context — the same class of
+  normalisation as `colorScheme` and `reducedMotion` — and to say so in the code, because a
+  screenshot that differs per machine is not documentation.
+- **A capability name in data, values in code.** Manifest entries say `features: ['s3']`; the
+  env values live in the orchestrator behind a frozen map that fails closed on an unknown name.
+  The data stays reviewable and the secrets stay out of the test path.
+- **Native `<details>` beats a scripted accordion when the CSP forbids scripts.** One markup
+  element, works with scripting off, zero JS, and the `<h2>` inside `<summary>` makes the
+  outline and the toggle the same control.
+
+### Key Lessons
+
+- **A pre-existing red gate hides every new violation of it.** CI had been failing on lint and
+  format since v3.16. Adding ten more lint errors changed nothing observable, so nobody saw
+  them. A gate that is already red is not a gate.
+- **Scoping a verification command is a way of passing it.** "`prettier --check` on the files
+  I touched" is honest per-file and false per-gate. State the scope or don't claim the gate.
+- **"Public by design" needs a structural argument, not a policy.** The reason the wiki can be
+  anonymous is that its renderer has no user parameter — not that the corpus happens to be
+  innocuous today.
+- **The last mile is bookkeeping, and it is where the record goes wrong.** Every number in
+  this milestone's planning docs that was wrong was wrong because it was written from
+  expectation or written too early.
+- **Archiving is a code change, and the validation plan said so.** `137-VALIDATION.md:118` lists
+  the mutation "remove `.planning/REQUIREMENTS.md` (a CHANGELOG link target) → 1 failure" — the
+  Nyquist pass predicted this exact break weeks before the close. It still happened, because the
+  close ran the suite *before* archiving and the archive then deleted the file. The fence was
+  right and caught it; the fix was to point the entry at the archive. A milestone close mutates
+  the repo, so the suite has to run *after* it, not only before.
+
+### Cost Observations
+
+- 2 working days (2026-12-01 → 2026-12-02); 4 phases, 27 plans
+- Zero new runtime dependencies, zero DDL, zero pin moves
+- Suite grew 3105 → 3159 tests (+54: 37 Nyquist, 10 route, 2 SSO fences, net of 2 retired)
+- Verification cost concentrated at close again: 4 Nyquist passes, 4 security passes, 1 UI
+  review, 1 milestone audit, 1 integration checker, and 18 lint/format violations to clear
+
 ## Cross-Milestone Trends
 
 ### Process Evolution

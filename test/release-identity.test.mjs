@@ -19,7 +19,7 @@
    ===================================================================== */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pkg from '../package.json' with { type: 'json' };
@@ -51,5 +51,44 @@ test('release identity: package.json, package-lock (root + packages[""]) and CHA
     firstHeading[1],
     pkg.version,
     'CHANGELOG.md first heading version must equal package.json version (REL-03, D-121-4): the shipped release record and the manifests must tell the same story',
+  );
+});
+
+/* ---------------------------------------------------------------------
+   CHANGELOG link integrity, EVERY section (not just the newest).
+
+   WHY this exists: the [3.16.0] entry wrote its three "Full detail" links
+   as `milestones/v3.16-ROADMAP.md`, `milestones/v3.16-REQUIREMENTS.md` and
+   `v3.16-MILESTONE-AUDIT.md` — paths that would be correct if CHANGELOG.md
+   sat inside `.planning/`, which it does not. All three resolved to nothing
+   for a day. The artifacts were present the whole time, one directory down.
+
+   It survived because WIKI-15's fence checks link resolution in the
+   `[3.17.0]` section ONLY, so a break in any older section is invisible.
+   A release record whose detail links 404 is the same defect class this
+   file was created for: the account of what shipped must be true, and a
+   link that opens nothing is a false statement about where the evidence is.
+
+   Every relative target must resolve from the repository root, because that
+   is where CHANGELOG.md lives. Anchors are stripped (the file, not the
+   fragment, is what can go missing). Failures are collected and reported
+   together, so a sweep reports every broken link rather than the first.
+   --------------------------------------------------------------------- */
+test('release identity: every relative link in every CHANGELOG section resolves from the repo root', () => {
+  /* `[text](target)`; skip absolute URLs, mailto and pure in-page anchors. */
+  const targets = [...changelog.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)]
+    .map(m => m[1].trim())
+    .filter(t => !/^(?:https?:|mailto:|#)/.test(t))
+    .map(t => t.split('#')[0])
+    .filter(Boolean);
+
+  /* A regex that stopped matching would otherwise make this test vacuous. */
+  assert.ok(targets.length > 0, 'the sweep found no relative links in CHANGELOG.md — the extractor is broken, not the file');
+
+  const missing = targets.filter(t => !existsSync(path.resolve(REPO_ROOT, t)));
+  assert.deepEqual(
+    missing,
+    [],
+    `CHANGELOG.md relative links must resolve from the repository root (it lives at the root, not in .planning/) — broken: ${missing.join(', ')}`,
   );
 });

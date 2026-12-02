@@ -1,51 +1,71 @@
 # Deploying Projects Studio
 
-> ## TL;DR
+> ## Summary
 >
 > **One container.** Traefik (HTTPS) → `projects-studio` container (:8080) → SQLite
 > (or Postgres) on a Docker volume. No external database, no runtime npm dependencies.
 >
 > **The short path to production:**
 >
-> 1. DNS record + ports 80/443 open, Traefik network present (§0–§3).
-> 2. Clone the repo to `/opt/projects` with a read-only deploy key (§4).
+> 1. DNS record + ports 80/443 open, Traefik network present —
+>    [§0 What you need](#0-what-you-need) · [§1 DNS](#1-point-dns-at-the-server) ·
+>    [§2 Docker](#2-install-docker) · [§3 Firewall](#3-firewall).
+> 2. Clone the repo to `/opt/projects` with a read-only deploy key —
+>    [§4 Get the code onto the server](#4-get-the-code-onto-the-server).
 > 3. `cp .env.example .env`, set `PRJSTUDIO_HOST`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`
->    and a `MASTER_KEY` (2FA encryption — losing it locks out 2FA). `docker compose
->    up -d --build` (§5–§6).
-> 4. Backups: the `--backup` CLI is the legacy escape hatch — the **in-app backup
->    engine** (§9) builds tar.gz archives (DB + uploaded files) on a cron schedule
->    with GFS retention, and can mirror off-site to S3 (§20), FTP/FTPS (§21/§22)
->    or SMB (§21). Keep archives on a separate volume (§19).
-> 5. Updates: `./backup.sh && git pull && docker compose up -d --build` (§10).
+>    and a `MASTER_KEY` (2FA encryption — losing it locks out 2FA) —
+>    [§5 Configure](#5-configure) — then `docker compose up -d --build` —
+>    [§6 Start it](#6-start-it).
+> 4. [Check the first boot](#7-first-run-checks), then [create accounts and
+>    workspaces](#8-create-accounts-and-workspaces).
+> 5. Set up backups: the `--backup` CLI is the legacy escape hatch — the
+>    [in-app backup engine](#the-two-backup-engines-projects-studio-backup-v1-in-app-vs-the-legacy---backup-cli)
+>    builds tar.gz archives (DB + uploaded files) on a cron schedule with GFS
+>    retention, and can mirror off-site to [S3](#20-off-site-s3-destination-for-backup-tasks),
+>    [FTP/FTPS](#21-ftpftps-destination-for-backup-tasks) or
+>    [SMB](#smb-destination). Keep archives on a
+>    [separate volume](#19-backup-task-archives-location--separate-volume).
+>    Schedule the [backup script](#9-backups).
+> 6. Updates:
+>    `./backup.sh && git pull && docker compose up -d --build` —
+>    [§10 Updates and rollback](#10-updates-and-rollback).
 >
 > **Know before you go:**
 >
 > - `WORKSPACE_CREATION` (default **closed**) gates who may create workspaces —
 >   independent of `ALLOW_SIGNUP`. `SUPER_ACCESS` (default **open**) gates the
->   instance admin's entry into foreign workspaces (§5, §8).
-> - SSO via Microsoft Entra OIDC: three mutually exclusive modes — `pkce`
->   (default, credential-less), `secret`, `cert` — plus group mapping on
->   /governance (§5).
-> - Optional surfaces, all off unless configured: SMTP invite email, MCP server
->   at `/mcp` with API keys (§15), browser push with VAPID keys (§16), Teams
->   webhooks (§17), installable PWA, root-domain only (§18), Postgres backend
->   via `DB_URL` (§14).
-> - Secrets never leave `.env` (mode 600): `MASTER_KEY`, `DB_URL`, SMTP/S3/FTP/SMB
->   credentials, VAPID private key.
+>   instance admin's entry into foreign workspaces ([§5](#5-configure),
+>   [§8](#8-create-accounts-and-workspaces)).
+> - [SSO via Microsoft Entra OIDC](#optional-single-sign-on-with-microsoft-entra):
+>   three mutually exclusive modes — `pkce` (default, credential-less), `secret`,
+>   `cert` — plus [group mapping](#entra-group-mapping) on /governance.
+> - Optional surfaces, all off unless configured: [SMTP invite email](#configure-smtp),
+>   [MCP server at `/mcp` with API keys](#15-mcp-server-deployment),
+>   [browser push with VAPID keys](#16-browser-push-vapid-key-custody),
+>   [Teams webhooks](#17-outbound-webhooks-microsoft-teams),
+>   [installable PWA](#18-installable-app-pwa),
+>   [Postgres backend via `DB_URL`](#14-postgres-backend-optional).
+> - Secrets never leave `.env` (mode 600): `MASTER_KEY` ([custody & rotation](#13-key-custody--rotation)),
+>   `DB_URL`, SMTP/S3/FTP/SMB credentials, VAPID private key.
 >
-> ## Section map
+> **When things break:** [§11 Troubleshooting](#11-troubleshooting) ·
+> [`unable to open database file`](#fix-unable-to-open-database-file) ·
+> [§12 Operational limits](#12-operational-limits) ·
+> [compromised key](#if-a-key-is-compromised--rotation-alone-is-not-sufficient).
+>
+> **Full section map:**
 >
 > | § | Topic |
 > |---|-------|
-> | 0–6 | Prerequisites, DNS, Docker, firewall, deploy key, `.env` (incl. SSO/OIDC), first start |
-> | 7–8 | First-run checks; accounts, workspaces, roles, invites, SMTP |
-> | 9 | Backups & restore (legacy CLI vs in-app engine), NTP posture |
-> | 10–12 | Updates & rollback, troubleshooting, operational limits |
-> | 13 | `MASTER_KEY` custody & rotation (2FA encryption) |
-> | 14 | Postgres backend (`DB_URL`) |
-> | Appendix | Minimal Traefik |
-> | 15–18 | MCP server, browser push (VAPID), Teams webhooks, PWA |
-> | 19–22 | Backup archive volume & naming, S3 / FTP-FTPS-SMB destinations, FTPS hardening |
+> | [0](#0-what-you-need)–[6](#6-start-it) | [Prerequisites](#0-what-you-need), [DNS](#1-point-dns-at-the-server), [Docker](#2-install-docker), [firewall](#3-firewall), [deploy key](#4-get-the-code-onto-the-server), [`.env` incl. SSO/OIDC](#5-configure), [first start](#6-start-it) |
+> | [7](#7-first-run-checks)–[8](#8-create-accounts-and-workspaces) | [First-run checks](#7-first-run-checks); [accounts, workspaces, roles, invites, SMTP](#8-create-accounts-and-workspaces) |
+> | [9](#9-backups) | [Backups & restore](#9-backups) ([restore](#restore), [two backup engines](#the-two-backup-engines-projects-studio-backup-v1-in-app-vs-the-legacy---backup-cli), [NTP posture](#timezone--clock-posture-ntp)) |
+> | [10](#10-updates-and-rollback)–[12](#12-operational-limits) | [Updates & rollback](#10-updates-and-rollback), [troubleshooting](#11-troubleshooting), [operational limits](#12-operational-limits) |
+> | [13](#13-key-custody--rotation) | [`MASTER_KEY` custody & rotation](#13-key-custody--rotation) (2FA encryption) |
+> | [14](#14-postgres-backend-optional) | [Postgres backend (`DB_URL`)](#14-postgres-backend-optional) |
+> | [Appendix](#appendix-minimal-traefik) | [Minimal Traefik](#appendix-minimal-traefik) |
+> | [15](#15-mcp-server-deployment)–[18](#18-installable-app-pwa) | [MCP server](#15-mcp-server-deployment), [browser push (VAPID)](#16-browser-push-vapid-key-custody), [Teams webhooks](#17-outbound-webhooks-microsoft-teams), [PWA](#18-installable-app-pwa) |
+> | [19](#19-backup-task-archives-location--separate-volume)–[22](#22-ftps-hardening-passive-ranges--certificate-trust) | [Archive volume & naming](#19-backup-task-archives-location--separate-volume), [S3](#20-off-site-s3-destination-for-backup-tasks), [FTP/FTPS](#21-ftpftps-destination-for-backup-tasks), [FTPS hardening](#22-ftps-hardening-passive-ranges--certificate-trust) |
 >
 > ---
 >

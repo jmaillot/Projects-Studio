@@ -10,7 +10,7 @@
 
 - [x] **Phase 138: Cert-mode `aud` Injection** - Inject `aud` as an explicit dep of `buildClientAssertion`; entra goldens byte-frozen, generic `aud` = discovery `token_endpoint`
 - [x] **Phase 139: Dual-Selector Config (`readConfig`)** - `OIDC_ISSUER_URL` vs `OIDC_TENANT_ID` selector branch with fail-closed validation, boot log `idp=` suffix, full rule-table test coverage
-- [ ] **Phase 140: Generic Flow Integration + Override Deletion (ATOMIC)** - Discovery-driven generic mode end-to-end, entra-only callback policy, `OIDC_ISSUER_OVERRIDE` deleted atomically with mock migration
+- [x] **Phase 140: Generic Flow Integration + Override Deletion (ATOMIC)** - Discovery-driven generic mode end-to-end, entra-only callback policy, `OIDC_ISSUER_OVERRIDE` deleted atomically with mock migration
 - [ ] **Phase 141: Operator Surface, Recipes & Real-IdP Ship Gate** - Docs/recipes for generic providers + real-IdP live smoke test executed as the ship requirement
 
 ## Phase Details
@@ -56,7 +56,7 @@ Plans:
   5. `OIDC_ISSUER_OVERRIDE` no longer exists anywhere (production + tests); the mock IdP and all suites configure via `OIDC_ISSUER_URL`; the generic flow suite runs green against the loopback mock
 **Plans:** 1 plan
 Plans:
-- [ ] 140-01-PLAN.md — generic discovery flow + policy extraction, delete issuer override (one atomic commit)
+- [x] 140-01-PLAN.md — generic discovery flow + policy extraction, delete issuer override (one atomic commit)
 
 ### Phase 141: Operator Surface, Recipes & Real-IdP Ship Gate
 **Goal**: A self-hoster can enable SSO against Google, Okta, Keycloak, Authentik or Auth0 by following shipped recipes, and generic SSO is proven against a real IdP before ship
@@ -75,5 +75,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 138. Cert-mode `aud` Injection | 1/1 | Complete ✓ | 2026-12-02 |
 | 139. Dual-Selector Config (`readConfig`) | 1/1 | Complete ✓ | 2026-12-02 |
-| 140. Generic Flow Integration + Override Deletion (ATOMIC) | 0/? | Not started | - |
+| 140. Generic Flow Integration + Override Deletion (ATOMIC) | 1/1 | Complete ✓ | 2026-12-02 |
 | 141. Operator Surface, Recipes & Real-IdP Ship Gate | 0/? | Not started | - |

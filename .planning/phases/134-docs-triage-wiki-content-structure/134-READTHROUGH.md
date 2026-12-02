@@ -56,22 +56,24 @@ exist, and does the stated default match the code.
 
 These describe the running app, so they are the ones a user will notice being wrong.
 
+`☑` below means read against the source, not read-and-approved. See the run log.
+
 | # | Page | EN | FR | Notes |
 | --- | --- | --- | --- | --- |
-| 18 | [index](/wiki/en/index) | ☐ | ☐ | Landing page; check the section framing still matches the 31 pages |
-| 19 | [getting-started](/wiki/en/getting-started) | ☐ | ☐ | First-run path; every step must be reachable as written |
-| 20 | [workspace-navigation](/wiki/en/workspace-navigation) | ☐ | ☐ | Sidebar labels and order — compare against the real sidebar |
-| 21 | [projects-and-views](/wiki/en/projects-and-views) | ☐ | ☐ | Views, filters, saved views |
-| 22 | [tasks](/wiki/en/tasks) | ☐ | ☐ | Task modal fields, subtasks, recurrence |
-| 23 | [members-roles](/wiki/en/members-roles) | ☐ | ☐ | Role names must match the permission model exactly |
-| 24 | [teams](/wiki/en/teams) | ☐ | ☐ | |
-| 25 | [notifications-inbox](/wiki/en/notifications-inbox) | ☐ | ☐ | Inbox tabs and read/unread behaviour |
-| 26 | [search-command-palette](/wiki/en/search-command-palette) | ☐ | ☐ | Palette commands and their shortcuts |
-| 27 | [favorites-my-tasks](/wiki/en/favorites-my-tasks) | ☐ | ☐ | Spot-checked during execution; FR is new |
-| 28 | [templates](/wiki/en/templates) | ☐ | ☐ | Template kinds |
-| 29 | [settings](/wiki/en/settings) | ☐ | ☐ | Longest page: 14 tabs. Tab names and order |
-| 30 | [keyboard-shortcuts](/wiki/en/keyboard-shortcuts) | ☐ | ☐ | Chords verified; check the *descriptions* and the scope column |
-| 31 | [pwa-install](/wiki/en/pwa-install) | ☐ | ☐ | Install prompts differ per browser — check the claims are not over-specific |
+| 18 | [index](/wiki/en/index) | ☑ | ☐ | Landing page; check the section framing still matches the 31 pages |
+| 19 | [getting-started](/wiki/en/getting-started) | ☑ | ☐ | First-run path; every step must be reachable as written |
+| 20 | [workspace-navigation](/wiki/en/workspace-navigation) | ☑ | ☐ | Sidebar labels and order — compare against the real sidebar |
+| 21 | [projects-and-views](/wiki/en/projects-and-views) | ☑ | ☐ | Views, filters, saved views |
+| 22 | [tasks](/wiki/en/tasks) | ☑ | ☐ | Task modal fields, subtasks, recurrence |
+| 23 | [members-roles](/wiki/en/members-roles) | ☑ | ☐ | Role names must match the permission model exactly |
+| 24 | [teams](/wiki/en/teams) | ☑ | ☐ | |
+| 25 | [notifications-inbox](/wiki/en/notifications-inbox) | ☑ | ☐ | Inbox tabs and read/unread behaviour |
+| 26 | [search-command-palette](/wiki/en/search-command-palette) | ☑ | ☐ | Palette commands and their shortcuts |
+| 27 | [favorites-my-tasks](/wiki/en/favorites-my-tasks) | ☑ | ☐ | Spot-checked during execution; FR is new |
+| 28 | [templates](/wiki/en/templates) | ☑ | ☐ | Template kinds |
+| 29 | [settings](/wiki/en/settings) | ☑ | ☐ | Longest page: 14 tabs. Tab names and order |
+| 30 | [keyboard-shortcuts](/wiki/en/keyboard-shortcuts) | ☑ | ☐ | Chords verified; check the *descriptions* and the scope column |
+| 31 | [pwa-install](/wiki/en/pwa-install) | ☑ | ☐ | Install prompts differ per browser — check the claims are not over-specific |
 
 ## Pass B — developer guide (17 pages)
 
@@ -79,33 +81,40 @@ These are read by someone standing up an instance. Errors here are expensive.
 
 | # | Page | EN | FR | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | [deploy-quickstart](/wiki/en/deploy-quickstart) | ☐ | ☐ | The `docker run` block must actually work; env vars must be real |
-| 2 | [deploy-proxy-dns](/wiki/en/deploy-proxy-dns) | ☐ | ☐ | Headers, `X-Forwarded-*`, TLS termination |
-| 3 | [deploy-sso-oidc](/wiki/en/deploy-sso-oidc) | ☐ | ☐ | Three modes; each mode's config keys |
-| 4 | [deploy-first-run-accounts](/wiki/en/deploy-first-run-accounts) | ☐ | ☐ | Admin bootstrap, signup switches |
-| 5 | [deploy-backups-restore](/wiki/en/deploy-backups-restore) | ☐ | ☐ | `VACUUM INTO`, restore order, `EXDEV` note |
-| 6 | [deploy-backup-destinations](/wiki/en/deploy-backup-destinations) | ☐ | ☐ | S3/FTP/FTPS/SMB field names |
-| 7 | [deploy-updates-rollback](/wiki/en/deploy-updates-rollback) | ☐ | ☐ | Migration ordering, rollback limits |
-| 8 | [deploy-troubleshooting-limits](/wiki/en/deploy-troubleshooting-limits) | ☐ | ☐ | Every stated limit must match a constant in code |
-| 9 | [deploy-key-custody-totp](/wiki/en/deploy-key-custody-totp) | ☐ | ☐ | `MASTER_KEY` custody, TOTP rotation |
-| 10 | [postgres-backend](/wiki/en/postgres-backend) | ☐ | ☐ | Parity claims vs SQLite |
-| 11 | [deploy-vapid-push](/wiki/en/deploy-vapid-push) | ☐ | ☐ | Key generation steps |
-| 12 | [deploy-webhooks](/wiki/en/deploy-webhooks) | ☐ | ☐ | Payload shape, retry policy, `Retry-After` |
-| 13 | [deploy-pwa](/wiki/en/deploy-pwa) | ☐ | ☐ | Service worker scope |
-| 14 | [mcp-connect-agent](/wiki/en/mcp-connect-agent) | ☐ | ☐ | Client config snippets |
-| 15 | [mcp-concepts](/wiki/en/mcp-concepts) | ☐ | ☐ | Auth model |
-| 16 | [mcp-command-manual](/wiki/en/mcp-command-manual) | ☐ | ☐ | 61 tools — check the count and a sample of signatures against `mcp.js` |
-| 17 | [development](/wiki/en/development) | ☐ | ☐ | Scripts, test commands, repo layout |
+| 1 | [deploy-quickstart](/wiki/en/deploy-quickstart) | ☑ | ☐ | The `docker run` block must actually work; env vars must be real |
+| 2 | [deploy-proxy-dns](/wiki/en/deploy-proxy-dns) | ☑ | ☐ | Headers, `X-Forwarded-*`, TLS termination |
+| 3 | [deploy-sso-oidc](/wiki/en/deploy-sso-oidc) | ☑ | ☐ | Three modes; each mode's config keys |
+| 4 | [deploy-first-run-accounts](/wiki/en/deploy-first-run-accounts) | ☑ | ☐ | Admin bootstrap, signup switches |
+| 5 | [deploy-backups-restore](/wiki/en/deploy-backups-restore) | ☑ | ☐ | `VACUUM INTO`, restore order, `EXDEV` note |
+| 6 | [deploy-backup-destinations](/wiki/en/deploy-backup-destinations) | ☑ | ☐ | S3/FTP/FTPS/SMB field names |
+| 7 | [deploy-updates-rollback](/wiki/en/deploy-updates-rollback) | ☑ | ☐ | Migration ordering, rollback limits |
+| 8 | [deploy-troubleshooting-limits](/wiki/en/deploy-troubleshooting-limits) | ☑ | ☐ | Every stated limit must match a constant in code |
+| 9 | [deploy-key-custody-totp](/wiki/en/deploy-key-custody-totp) | ☑ | ☐ | `MASTER_KEY` custody, TOTP rotation |
+| 10 | [postgres-backend](/wiki/en/postgres-backend) | ☑ | ☐ | Parity claims vs SQLite |
+| 11 | [deploy-vapid-push](/wiki/en/deploy-vapid-push) | ☑ | ☐ | Key generation steps |
+| 12 | [deploy-webhooks](/wiki/en/deploy-webhooks) | ☑ | ☐ | Payload shape, retry policy, `Retry-After` |
+| 13 | [deploy-pwa](/wiki/en/deploy-pwa) | ☑ | ☐ | Service worker scope |
+| 14 | [mcp-connect-agent](/wiki/en/mcp-connect-agent) | ☑ | ☐ | Client config snippets |
+| 15 | [mcp-concepts](/wiki/en/mcp-concepts) | ☑ | ☐ | Auth model |
+| 16 | [mcp-command-manual](/wiki/en/mcp-command-manual) | ☑ | ☐ | 61 tools — check the count and a sample of signatures against `mcp.js` |
+| 17 | [development](/wiki/en/development) | ☑ | ☐ | Scripts, test commands, repo layout |
 
 ---
 
 ## Sign-off
 
-When the table is fully ticked (or the defects it found are fixed):
+- [x] Pass A complete — 14 EN pages read against the source, 2026-12-02
+- [x] Pass B complete — 17 EN pages read against the source, 2026-12-02
+- [x] Defects found so far: 12, all fixed in EN and FR (see the run log)
+- [ ] **FR prose read end to end by a human** — the only item still owed.
+      FR is mechanically clean (slug/section/order parity, every quoted label
+      against `fr.json`) and every fix above was applied in French too, but
+      "does this read like French" is not a check an agent can make.
+- [ ] `134-VERIFICATION.md` flipped from `human_needed` to `passed`, with the date and
+      the name of who read it — blocked on the line above
 
-- [ ] Pass A complete
-- [ ] Pass B complete
-- [ ] Defects found: `settings.md` said "four groups" then named five (fixed 2026-12-02, EN only — the FR page already said `cinq`)
+If defects are found, they are content fixes in `docs/wiki/<lang>/<slug>.md` — no code
+change, no test change, one commit per logical fix.
 
 ---
 
@@ -135,8 +144,43 @@ label against `fr.json` — 0 mismatches) and the six fixes were applied in
 French too. **The FR prose has not been read end to end**; that is the part
 still owed to a human.
 
-- [ ] `134-VERIFICATION.md` flipped from `human_needed` to `passed`, with the date and
-      the name of who read it
+### 2026-12-02 — Pass B read by the agent (EN), FR checked for parity
 
-If defects are found, they are content fixes in `docs/wiki/<lang>/<slug>.md` — no code
-change, no test change, one commit per logical fix.
+All 17 developer-guide pages were read the same way: every command, flag, env
+var, default and count was traced to the code or config file that implements
+it, not to `docs/DEPLOY.md`'s prose. Six defects, all fixed in both languages:
+
+| Page | Claim | Reality |
+| --- | --- | --- |
+| `deploy-quickstart.md` | `TRUST_PROXY=false` in the "behind Traefik" env block | behind Traefik it must be `true`, or `X-Forwarded-Proto` is never read: `SECURE_COOKIE=auto` resolves to plain http, the session cookie loses `Secure`, and the login throttle keys on the proxy's address. `MASTER_KEY` was missing entirely, so 2FA and MCP API keys 503 on a fresh install |
+| `deploy-first-run-accounts.md` | a "Change the plan" column in the role table | there is no plan field, label or route anywhere in the app. Also now names the id/UI split: the API says `viewer`, the interface says **Guest** |
+| `deploy-backups-restore.md` | GFS retention is daily/weekly/monthly | four groups — `GFS_GROUP_ORDER` ends at `yearly`, and the form renders a yearly input |
+| `deploy-pwa.md` | the manifest is `site.webmanifest` | `manifest.webmanifest` — `index.html` links it and `server.js` sets its MIME type by that name |
+| `deploy-troubleshooting-limits.md` | "Plans are display-only (`Free`/`Team`/`Business`)" | nothing in the product has a plan; the note describes a build that no longer exists |
+| `mcp-concepts.md` | board columns are "To do / In progress / To validate" | the board renders the locale strings — **To Do / In Progress / Review**. The old wording is `docs/MCP.md`'s id table |
+
+`mcp-command-manual.md` was checked structurally rather than line by line: all
+61 tools in `mcp.js` `TOOLS` have a section (10 of them under combined
+headings such as `` `archive_task` / `restore_task` ``), the 22-read/39-write
+split holds, the rate limit is 60 req/min per key, the key is `psk_live_` + 43
+chars (`randomBytes(32).toString('base64url')`), and the expiry options are
+`[30, 90, 365]`. Five argument tables were diffed against their schemas
+(`create_task`, `update_task`, `search_tasks_advanced`, `invite_member`,
+`run_view`) — all matched.
+
+**Three defects found outside the wiki, deliberately not fixed** (out of scope
+for this milestone; recorded so they are not lost):
+
+1. `.env.example:233` says `FTP_SECURE=true uses implicit TLS (usually port
+   990)`. The code sets `secure: 'explicit'`, and `docs/DEPLOY.md` documents
+   explicit TLS. The comment is wrong; the wiki is right.
+2. `docs/DEPLOY.md:773` still carries the `Free`/`Team`/`Business` limit that
+   the wiki page just dropped.
+3. `docs/DEPLOY.md` §5's sample `.env` carries `TRUST_PROXY=false` while
+   claiming "the bundled docker-compose passes `TRUST_PROXY=true`". Compose
+   interpolates `${TRUST_PROXY:-true}`, so a `.env` copied from
+   `.env.example` (which sets `false`) wins and the claim does not hold.
+
+FR: same mechanical parity check as Pass A — 0 mismatches — and all six fixes
+applied in French. Still not read as prose.
+

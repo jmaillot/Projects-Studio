@@ -105,13 +105,16 @@ These are read by someone standing up an instance. Errors here are expensive.
 
 - [x] Pass A complete — 14 EN pages read against the source, 2026-12-02
 - [x] Pass B complete — 17 EN pages read against the source, 2026-12-02
-- [x] Defects found so far: 12, all fixed in EN and FR (see the run log)
-- [ ] **FR prose read end to end by a human** — the only item still owed.
-      FR is mechanically clean (slug/section/order parity, every quoted label
-      against `fr.json`) and every fix above was applied in French too, but
-      "does this read like French" is not a check an agent can make.
-- [ ] `134-VERIFICATION.md` flipped from `human_needed` to `passed`, with the date and
-      the name of who read it — blocked on the line above
+- [x] Defects found: 12 across the two read passes, plus 5 the owner found on
+      the shipped wiki — 17 in total, all fixed in EN and FR (see the run log)
+- [x] **FR prose — closed by owner decision, not by reading.** FR is mechanically
+      clean (slug/section/order parity, every quoted label against `fr.json`)
+      and every fix above was applied in French, but nobody read the French
+      prose as prose. The owner accepted that basis on 2026-12-02 rather than
+      spending the read; the gap is recorded, not hidden.
+- [x] `134-VERIFICATION.md` flipped from `human_needed` to `passed`, dated
+      2026-12-02 and marked **agent-verified** — no reader name is attributed,
+      because no human read it
 
 If defects are found, they are content fixes in `docs/wiki/<lang>/<slug>.md` — no code
 change, no test change, one commit per logical fix.
@@ -183,4 +186,27 @@ for this milestone; recorded so they are not lost):
 
 FR: same mechanical parity check as Pass A — 0 mismatches — and all six fixes
 applied in French. Still not read as prose.
+
+### 2026-12-02 — the owner read the shipped wiki and found five more
+
+The two passes above checked claims against the code. They did not check
+readability, and that is a different defect class — one the agent had no probe
+for. Five defects, all fixed in EN and FR:
+
+| Page | Defect | Fix |
+| --- | --- | --- |
+| `deploy-proxy-dns.md` | "The repository is private, so use a read-only deploy key" | it is public. The page now leads with a plain clone and keeps the deploy key as the private-fork variant |
+| `deploy-proxy-dns.md` | Traefik was presented as the only way to put the app online | it is one way. Added what a proxy has to do (forwarded headers + `TRUST_PROXY`, no buffering on the MCP event stream), a Traefik / Caddy / Nginx table, a Caddyfile and an Nginx location |
+| `deploy-sso-oidc.md` | the 7000218 real-tenant note was a single 900-character blockquote, sitting **inside** the AADSTS table — neither the table nor the note could be scanned | moved out as prose after the table, with a three-step fallback |
+| `deploy-sso-oidc.md` | the rotation runbook packed `1) … 2) … 3)` into bullet items | each rotation is its own `###` section with a real ordered list |
+| every page | GSD phase numbers ("Depuis la phase 45", "(Phase 46)", "attendez une phase ultérieure") | removed from all 62 wiki pages and from `DEPLOY.md`, `MCP.md`, `DEVELOPMENT.md`, `project-templates.md`. `notification-audit.md` keeps them — it is a historical audit whose subject *is* the phase sequence |
+
+The last one is the useful lesson: a claim can be true and still be noise. Phase
+numbers are true, and meaningless to anyone who installs the product.
+
+**A readability probe would not have caught these.** Three of the five are
+"the text is correct and the page is still bad" — a wall of numbers, a table
+split by a paragraph, a premise that excludes the reader's actual setup. That is
+why the read-through could not be closed by tooling, and why the close below
+records a decision rather than a proof.
 

@@ -5,10 +5,10 @@ milestone_name: Documentation Wiki
 current_phase: 137
 current_phase_name: Integration & Quality
 status: verification
-stopped_at: Phases 134-137 executed and verified; capability gates run; awaiting milestone close
+stopped_at: Milestone v3.17 closed — wiki shipped, public, read-through closed agent-verified
 last_updated: "2026-12-02T12:00:00.000Z"
 last_activity: 2026-12-02
-last_activity_desc: Capability gates (Nyquist, security, UI review) run across the milestone; wiki made public
+last_activity_desc: Wiki read-through closed agent-verified; owner review fixes (proxy page, SSO formatting, phase numbers, collapsible sidebar)
 state_head: d6da4c22f453c11b6b14c909165b23072bc1c6f6
 progress:
   total_phases: 4
@@ -73,7 +73,7 @@ Last activity: 2026-12-02 — Phase 136 complete, transitioned to Phase 137
 ### Todos
 
 - Phases 134-137 COMPLETE and verified. 27/27 plans executed; `137-VERIFICATION.md` is `passed` 20/20.
-- Milestone close: only phase 134's `human_needed` item remains — a full read-through of the 62 wiki pages (factual accuracy vs the running app, FR tone).
+- Milestone v3.17 CLOSED. Phase 134's `human_needed` item was closed 2026-12-02 on an **agent-verified** basis by owner decision: all 31 EN pages read against the code across two passes (12 defects), the owner's own review of the shipped wiki found 5 more, all 17 fixed in EN and FR; FR verified mechanically (parity, label grep, every fix mirrored), not read as prose. No human reader is attributed.
 - Non-blocking UI review warnings (recorded in `137-UI-REVIEW.md`, not fixed): pager overhangs the 46rem text column by 140px; `h3` and `h4` are byte-identical so `####` collapses into `###`; no skip link (35 tab stops before the article); search lacks combobox roles and an empty state; badges are illegible at 1× render; the header sits off the 1200px grid.
 - Deliberately left alone: the `|| true` tautology at `test/wiki-phase-gate.test.mjs:173` (pre-existing phase-135 defect; the gap it left is covered by `test/wiki-validation-135.test.mjs`).
 - Carried debt (documented, not this milestone): 126 WR-02/WR-03 regression-cell promotion; singleton-contention parks (WINDOWS :207-209).
@@ -85,12 +85,12 @@ Last activity: 2026-12-02 — Phase 136 complete, transitioned to Phase 137
 ## Session Continuity
 
 **Last session:** 2026-12-02T12:00:00.000Z
-**Stopped at:** Phases 134-137 executed and verified; capability gates run; awaiting milestone close
+**Stopped at:** Milestone v3.17 closed — wiki shipped and public; read-through closed agent-verified
 **Resume file:** None
 
 - **Last action:** ran the three capability gates that were active by default but had never run for any phase, scoped to the whole milestone (owner's choice). **Nyquist** produced `134/135/136/137-VALIDATION.md` plus 37 new tests in `test/wiki-validation-13*.test.mjs`, and found two real documentation defects — README claimed 35 MCP tools while `mcp.js` exposes 61, and the 134 naming sweep had put a repository name with a space into the deploy commands (`jmaillot/Projects Studio`), so `gh repo deploy-key add` and `git clone` could not run. Both fixed in `968d038c`. **Security** verified 57/57 plan-time threats across four `SECURITY.md` files and surfaced one unregistered defect — the renderer's fence info string broke out of its class attribute — fixed in `87e8a153`. **UI review** scored the wiki 13/24 and found two blockers: content links were identifiable by colour alone (graphite accent 1.20:1 in dark) and 8 of 62 pages scrolled sideways at 390px. Both fixed in `49f2ac2e`.
 - **Owner decision, 2026-12-02:** the wiki is now **public**. The auth gate was removed from `handleWiki` (`d6da4c22`) because gating the hosting guide behind an account made it readable only by people who already had one. Safe structurally — `renderPage()` takes no user parameter, so the document cannot vary by viewer. T-135-03/T-137-05/T-137-06 moved from `mitigate` to `accept` with the residual exposures written down (R-135-01, R-137-02). The sign-in card now links the wiki.
-- **Next:** milestone close. The one outstanding item is phase 134's `human_needed` verification — a full read-through of the 62 wiki pages for factual accuracy against the running app and native-quality FR, which only the owner can sign off.
+- **Next:** nothing owed on v3.17. Open follow-ups, none blocking: the FR prose was never read by a human (accepted risk, recorded in `134-VERIFICATION.md`); `docs/DEPLOY.md` still carries the `Free`/`Team`/`Business` note the wiki dropped; `.env.example:233` still claims `FTP_SECURE=true` is implicit TLS where the code sets `explicit`; DEPLOY.md §5's sample `.env` still says `TRUST_PROXY=false` under a claim that compose passes `true`.
 - **Suite baseline:** 3158 tests, 3126 pass, 0 fail, 32 skipped. One unrelated flake has been seen in `test/backup-scheduler.test.mjs` under `--test-concurrency=2` (13/13 in isolation, green on the next full run), which is why the gates were run sequentially rather than in parallel.
 
 ## Decisions
@@ -114,3 +114,5 @@ Last activity: 2026-12-02 — Phase 136 complete, transitioned to Phase 137
 - 2026-12-02 — **The capability gates were run sequentially, not in parallel.** The Nyquist auditors execute test suites, and three parallel suite runs invite the known `test/backup-scheduler.test.mjs` flake under `--test-concurrency=2`; the UI review ran last and alone because it needs Playwright and Chromium.
 - 2026-12-02 — **The repo slug in the wiki is a placeholder, the one in DEPLOY.md is literal.** The 134 naming sweep had replaced `jmaillot/gr8r` with `jmaillot/Projects Studio` — a repository name containing a space, which GitHub cannot host and the shell splits into two words. DEPLOY.md is the owner's own runbook and restores the literal slug; the wiki ships to self-hosters who fork, so it uses `YOUR_ORG/YOUR_REPO` alongside the existing `SERVER_IP` placeholder, and rendered wiki output must never contain "gr8r".
 - 2026-12-02 — **Gate artifacts are additive.** The Nyquist pass added `test/wiki-validation-13*.test.mjs` and did not modify any pre-existing test or implementation file, so the milestone's fences are strictly stronger than they were. The one exception is a deliberate fix: the phase-135 fence at `test/wiki-phase-gate.test.mjs:173` ends in `|| true` and can never fail — it was left in place (pre-existing, out of scope) but the behaviour it claims is now genuinely asserted in `test/wiki-validation-135.test.mjs`, which executes `boot.js` in a `vm`.
+- 2026-12-02 — **GSD phase numbers are gone from everything a product user or a self-hoster reads.** "Depuis la phase 45" is true and means nothing to someone installing the product; it also dates the page to a development cycle they cannot see. Removed from all 62 wiki pages and from `DEPLOY.md`, `MCP.md`, `DEVELOPMENT.md` and `project-templates.md`. `DEPLOY.md` keeps its 0–22 section numbering (tests pin it) and the wiki's provenance comments now say "any divergence is a defect in this page" instead of naming the phase that last checked them. `docs/notification-audit.md` keeps its phase numbers on purpose — it is a historical audit whose subject *is* the phase sequence.
+- 2026-12-02 — **The wiki sidebar sections are native `<details>`, not a scripted accordion.** The wiki ships under CSP `script-src 'self'` with no build step for the nav, so a disclosure widget had to be markup. `<details>`/`<summary>` is the only native one, it works with scripting off, and it costs zero JS. The section holding the current page is `open`; on the index and the 404 every section is open so the map stays browsable. The `<h2>` lives inside `<summary>` — the one heading element the spec permits there — so the document outline and the toggle are the same control.

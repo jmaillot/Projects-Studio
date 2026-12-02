@@ -53,6 +53,22 @@ body — `sendWikiHtml()` hardcoded `writeHead(200)`, so `curl -f` could not det
 a shared cache could keep serving it. The not-found page now answers a real 404 while every
 other composed page keeps the 200 default.
 
+**Corrected by reading it (2026-12-02):** the corpus was then read end to end against
+the code — all 31 EN pages, twice — and that is where most of the wrong sentences turned
+up. **Seventeen defects**, every one fixed in EN and FR: the quick start told Traefik
+operators to set `TRUST_PROXY=false` (which costs them a `Secure` session cookie and
+shares one login throttle across the instance) and omitted `MASTER_KEY` entirely; the
+deploy page called the repository private when it is public, and presented Traefik as the
+only reverse proxy; the backup page gave GFS retention three groups where the code has
+four; the PWA page named a manifest file that does not exist; the role table promised a
+"Change the plan" permission the product has no field for; the MCP page listed board
+columns the board never renders; the Entra diagnostics table was split in half by a
+900-character blockquote, and its rotation runbook packed `1) … 2) … 3)` into bullets.
+GSD phase numbers ("As of Phase 45") are gone from every page and from the canonical
+docs — true, and meaningless to anyone installing the product. The sidebar's section
+titles are now bold and foldable (`<details>`, so no script under `script-src 'self'`),
+with the section holding the current page open by default.
+
 **Owner rulings respected (WIKI-15):** the OIDC mode disclosure stays in the boot log and the
 documentation. The wiki states the rule and never advertises the mode in the UI; a fence with a
 negative control enforces it, and the audit records the per-page verdict

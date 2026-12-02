@@ -50,7 +50,7 @@
 > ---
 >
 > This guide takes a fresh Ubuntu/Debian server to a working HTTPS instance behind Traefik.
-For local development instead, see [`DEVELOPMENT.md`](DEVELOPMENT.md).
+> For local development instead, see [`DEVELOPMENT.md`](DEVELOPMENT.md).
 The app runs as **one container**: a Node 24 process serves the built SPA and a JSON API,
 and stores everything in SQLite on a Docker volume. There is no external database and no
 runtime npm dependency.
@@ -963,7 +963,7 @@ docker cp /var/backups/projects/backup-2026-10-21-0315.db projects-studio:/data/
 
 VOL=$(docker inspect projects-studio \
   --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}')
-docker run --rm --user root --entrypoint sh -v "$VOL":/data projects-studio:1.1.1 \
+docker run --rm --user root --entrypoint sh -v "$VOL":/data alpine:3.21 \
   -c 'rm -f /data/projects.db-wal /data/projects.db-shm'
 
 docker compose start projects

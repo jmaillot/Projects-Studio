@@ -26,6 +26,10 @@ Requirements: CONFIG-01, CONFIG-02, CONFIG-03, CONFIG-04, VERIFY-01 (config-rule
 ### 139↔140 seam
 - **D-139-4:** In generic mode, `assertionAud` stays **undefined in 139**, with a **named-reason guard** in the cert branch throwing if a cert exchange is attempted in generic mode before 140 wires the discovery fill. Chosen over a null placeholder (null-vs-undefined check, no information) and over discovery-at-boot (adds network I/O to config resolution — contradicts the locked §9-4 fetch-in-buildAuthUrl decision). Fail-closed. — **Reversibility:** reversible — 140 replaces the guard with the discovery fill.
 
+### Owner amendments (ruled post-research, 2026-12-02)
+- **D-139-9:** Trailing-slash rule applies to **any issuer form** — origin (`https://idp.example.com/`) and path-bearing (`https://idp.example.com/realms/x/`) both accept exactly one trailing slash; two or more refused anywhere. (Research recommendation confirmed.)
+- **D-139-10:** Issuer-validation throws are **value-free** — named reasons name variables and the violated rule only, never quote the offending issuer value (matches every existing oidc.js throw and the enum-only log rule; overrides draft §3's quoting example style). (Research recommendation confirmed.)
+
 ### Locked invariants (carried, pre-decided — not re-asked)
 - **D-139-5:** Selector semantics frozen by REQUIREMENTS CONFIG-01..03 + draft §9: `OIDC_ISSUER_URL` → generic, `OIDC_TENANT_ID` → entra, both → ambiguity throw, neither → SSO off. Generic mode requires `OIDC_CLIENT_ID` (roadmap criterion 1).
 - **D-139-6:** Issuer rules are the owner ruling verbatim (draft §9-1 as amended): `https://` required, path allowed (Keycloak `/realms/x`, Okta `/oauth2/x`), query/fragment refused, exactly one trailing slash accepted (Auth0 verbatim), loopback `http://127.0.0.1[:port]`/`[::1]` carve-out, no other normalization, violations boot-throw with named reason.

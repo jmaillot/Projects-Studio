@@ -25,12 +25,14 @@
 - entra suites (oidc-sso + oidc-byte-pin + oidc-gates): 67/67, zero golden edits
 - server.js diff: empty; blast radius = oidc.js, test/oidc-config.test.mjs, test/oidc-gates.test.mjs
 - Full suite at `5c70e487`: 3182 tests / 3148 pass / 2 reds — WIKI-01 (accepted) + backup-scheduler overlap test (environmental: `/tmp` usrquota ~88 MiB vs the test's 96 MB footprint; passes isolated with `TMPDIR=/dev/shm`; fails identically at base).
+- Final gate re-run at `0f0d3dd4` (after clearing ~5,400 stale `/tmp/projects-*` dirs): **3182 tests / 3149 pass / 1 red / 32 skipped** — WIKI-01 only; backup-scheduler passes 13/13 in isolation and in-suite.
 
 ## Commits
 
 - `b3a3cad5` — validateIssuerUrl + rule-table vectors
 - `363a5d51` — dual selector + generic assembly + cert guard + idp boot log
 - `5c70e487` — gate (a) pin update
+- `0f0d3dd4` — lint cleanup (duplicate `tenantId` key, issuer-prefix constant pin)
 
 ## Notes for next phase
 

@@ -36,12 +36,15 @@
 2. **Gate (a) pin** — test/oidc-gates.test.mjs:122 regex-pinned the mode-only boot-log template; updated to `mode=${config.mode} idp=${config.idp}` as a separate commit `5c70e487` (declared `files: []` in Task 3 — the pin update is part of the sanctioned template change, not a scope expansion).
 3. Duplicate `issuer` declaration removed when the selector block landed (same Task 2 commit).
 
-## Full-suite status — 2 reds, both accounted for
+## Full-suite status — 1 accepted red (final gate run)
+
+Final gate re-run at `0f0d3dd4`, after clearing ~5,400 stale `/tmp/projects-*` dirs: **3182 tests / 3149 pass / 1 red / 32 skipped**. The only red is the accepted WIKI-01.
 
 | Red | Class | Evidence |
 |---|---|---|
 | WIKI-01 (test/wiki-validation-134.test.mjs:64) | Accepted red (owner disposition) | Untriaged draft `docs/draft-sso-generic-idp.md` — do not fix |
-| backup-scheduler.test.mjs:171 "sweep fire during an active run" | **Environmental — /tmp per-user quota** | See below |
+
+Earlier full-suite runs also showed the backup-scheduler overlap test red; that was environmental (`/tmp` per-user quota, see below) and clears once stale fixture dirs are removed. It now passes 13/13 both isolated and in-suite.
 
 ### backup-scheduler root cause (new finding, not a code regression)
 

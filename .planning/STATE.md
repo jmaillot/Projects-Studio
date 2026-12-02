@@ -4,14 +4,14 @@ milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
 status: unknown
 stopped_at: Phase 139 executed and verified
-last_updated: "2026-12-02T16:35:47.469Z"
-state_head: a1adfed176684b7fdc501973dff7130713494c28
+last_updated: "2026-12-02T16:57:17.000Z"
+state_head: 0f0d3dd4177d676e16f082420749ec6ba5fa5765
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 2
   total_plans: 2
-  completed_plans: 0
-  percent: 0
+  completed_plans: 2
+  percent: 50
 ---
 
 # STATE.md — Projects Studio
@@ -20,18 +20,18 @@ progress:
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
 - **Current milestone:** v3.18 — SSO Generic-IdP Extension (owner-locked design `docs/draft-sso-generic-idp.md` §9 + 3 owner rulings: issuer shape with one-trailing-slash acceptance, loopback carve-out for the mock, generic cert mode Entra-validated-only, real-IdP smoke test as ship gate)
-- **Current focus:** Phase 138 — Cert-mode `aud` Injection (first phase; goldens discharged first)
+- **Current focus:** Phase 140 — Generic Flow Integration + Override Deletion (ATOMIC)
 
 ## Current Position
 
-- **Phase:** 138 of 141 (v3.18)
-- **Plan:** none yet — run `/gsd-plan-phase 138`
-- **Status:** Roadmap created 2026-12-02
-- **Progress:** ▱▱▱▱ 0/4 phases complete
+- **Phase:** 140 of 141 (v3.18); phases 138 and 139 complete and verified
+- **Plan:** none yet — run `/gsd-plan-phase 140`
+- **Status:** Phase 139 executed and verified 2026-12-02
+- **Progress:** ▰▰▱▱ 2/4 phases complete
 
 ## Performance Metrics
 
-- Suite baseline: 3159 tests / 1 accepted red (`WIKI-01` untriaged-draft fence — do NOT "fix")
+- Suite baseline: 3182 tests / 1 accepted red (`WIKI-01` untriaged-draft fence — do NOT "fix"); last clean gate: 3149 pass / 1 fail / 32 skipped
 - Zero new runtime dependencies · zero DDL · zero pin moves (targets for this milestone)
 - Pins: data-a 634 / data-v 95 / data-r 64 / verbs 86
 
@@ -48,8 +48,8 @@ progress:
 
 ### Decisions
 
-- D-138-* pending — golden discipline: goldens written/confirmed BEFORE the `aud` refactor; any golden diff is STOP-and-justify; refactor never split from goldens (D-130/131 precedent)
-- Phase 139 plan-time picks to pin: `trustTenantEmail` force-false vs refuse; `tenantId` null-or-absent config-echo semantics; rule-4 implementation edges
+- D-138-1..6 (recorded in 138-SUMMARY.md): `aud` injected as a builder dep; entra goldens byte-frozen; generic `aud` = discovery `token_endpoint` (seam only)
+- D-139-1..10 (recorded in 139-SUMMARY.md): selector semantics (`OIDC_ISSUER_URL` vs `OIDC_TENANT_ID`, ambiguity refuses, neither = SSO off); raw-verbatim issuer validation with the §9-1 rule table; generic cert branch guarded on an undefined `assertionAud`; enum-only `idp=` boot log; no server.js change
 - Phase 140 plan-time design: pure-function extraction shape for the entra canLink/tid policy (signature + test vectors); audit tests asserting the exact `oidc: mode=` log line
 - The atomic unit in Phase 140 is mandatory: override deletion (oidc.js:232/:46, server.js:45) + mock IdP reshape (`authorization_endpoint`, issuer simplification) + 17 env sites across 4 test files + doc-contract flip land together or the suite goes red mid-flight
 
@@ -63,12 +63,14 @@ progress:
 - Authentik `email_verified` default-mapping behavior MEDIUM — verify during docs/smoke
 - Generic cert mode: `aud` fix ships; kid-selection/300s-cap/PS256/Google gaps are documented-only (COMPAT-04)
 - Groups claim in generic mode resolves UNMAPPED (documented, not coded — v3.19 candidate)
+- Environment: `/tmp` fills with thousands of stale `projects-*` fixture dirs and can make the backup-scheduler suite fail spuriously; clear them (or use `TMPDIR=/dev/shm`) before a gate run
+- Pre-existing lint: `npx eslint oidc.js` reports two `preserve-caught-error` errors at oidc.js:177/:179 (from `84419a7a`, out of phase scope — not fixed)
 
 ## Session Continuity
 
-**Last session:** 2026-12-02T16:35:47.425Z
+**Last session:** 2026-12-02T16:57:17.000Z
 **Stopped at:** Phase 139 executed and verified
 **Resume file:** .planning/phases/139-dual-selector-config-readconfig/139-SUMMARY.md
-- **Last action:** Roadmap created for v3.18 (phases 138–141)
-- **Next:** `/gsd-plan-phase 138`
-- **Recent commits:** v3.17 shipped at `d52342cf..HEAD` (168 commits)
+- **Last action:** Phase 139 gate closed — full suite 3182/3149/1 accepted red; lint fixes committed at `0f0d3dd4`
+- **Next:** `/gsd-plan-phase 140` (Generic Flow Integration + Override Deletion — atomic)
+- **Recent commits:** `b3a3cad5` → `363a5d51` → `5c70e487` → `a1adfed1` → `a10fe0c4` → `0f0d3dd4`

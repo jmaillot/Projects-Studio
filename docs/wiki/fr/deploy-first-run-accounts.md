@@ -91,12 +91,15 @@ sont fusionnées avec le document stocké, si bien qu’une copie expurgée ne p
 supprimer ni réécrire un projet qu’elle ne voit pas. Le responsable du projet, un admin ou
 le propriétaire peut changer qui y a accès. Les rôles sont appliqués par le serveur :
 
-| Role     | Read | Write projects/tasks | Edit members | Edit workspace (name, slug, colour) | Invite people | Change the plan |
-| -------- | ---- | -------------------- | ------------ | ----------------------------------- | ------------- | --------------- |
-| `owner`  | yes  | yes                  | yes          | yes                                 | yes           | yes             |
-| `admin`  | yes  | yes                  | yes          | yes                                 | yes           | no              |
-| `member` | yes  | yes                  | no           | no                                  | no            | no              |
-| `viewer` | yes  | no                   | no           | no                                  | no            | no              |
+| Rôle     | Lire | Écrire projets/tâches | Modifier les membres | Modifier l’espace de travail (nom, slug, couleur) | Inviter des personnes |
+| -------- | ---- | --------------------- | -------------------- | ------------------------------------------------- | --------------------- |
+| `owner`  | oui  | oui                   | oui                  | oui                                               | oui                   |
+| `admin`  | oui  | oui                   | oui                  | oui                                               | oui                   |
+| `member` | oui  | oui                   | non                  | non                                               | non                   |
+| `viewer` | oui  | non                   | non                  | non                                               | non                   |
+
+`viewer` est l’identifiant de rôle utilisé par l’API et la base de données ;
+l’interface l’affiche comme **Invité**.
 
 Changer d’espace de travail se fait dans le menu d’espace de travail de la barre
 latérale, ou avec la palette de commandes (`Ctrl/Cmd+K`, puis **Workspaces**).
@@ -109,8 +112,8 @@ une page demandant de solliciter une invitation, selon la politique ci-dessus.
 
 **Members** liste tout le monde dans l’espace de travail avec le rôle conservé dans la
 table des adhésions, pas dans le document de l’espace de travail. Les propriétaires
-peuvent promouvoir qui que ce soit owner ou admin ; les admins peuvent modifier membres,
-viewers et invités mais ne peuvent pas toucher un autre admin ni un owner. Personne ne
+peuvent promouvoir qui que ce soit owner ou admin ; les admins peuvent modifier membres
+et invités mais ne peuvent pas toucher un autre admin ni un owner. Personne ne
 peut changer son propre rôle ni se retirer de la liste des membres — utilisez plutôt
 **Settings → Workspace → Leave workspace**. Le dernier owner ne peut être rétrogradé,
 retiré ni partir tant qu’un autre owner n’existe pas.
@@ -120,8 +123,8 @@ tâches et sous-tâches sont désassignées, il est retiré des adhésions aux p
 équipes, et son profil disparaît de l’espace de travail. La prochaine requête de ce compte
 répond `404`.
 
-Les owners peuvent changer le nom, l’URL et la couleur de l’espace de travail, changer le
-plan et supprimer l’espace de travail entier depuis **Settings → Workspace**. La
+Les owners peuvent changer le nom, l’URL et la couleur de l’espace de travail, et
+supprimer l’espace de travail entier depuis **Settings → Workspace**. La
 suppression demande l’URL de l’espace de travail comme confirmation, retire toutes les
 adhésions et ramène le navigateur vers son espace de travail suivant ou l’écran de
 configuration. Les admins voient **Leave workspace** mais pas **Delete workspace**.

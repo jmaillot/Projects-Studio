@@ -87,12 +87,15 @@ Writes are merged with the stored document, so a redacted copy cannot delete or 
 project it cannot see. The project lead, an admin or the owner can change who has access.
 Roles are enforced by the server:
 
-| Role     | Read | Write projects/tasks | Edit members | Edit workspace (name, slug, colour) | Invite people | Change the plan |
-| -------- | ---- | -------------------- | ------------ | ----------------------------------- | ------------- | --------------- |
-| `owner`  | yes  | yes                  | yes          | yes                                 | yes           | yes             |
-| `admin`  | yes  | yes                  | yes          | yes                                 | yes           | no              |
-| `member` | yes  | yes                  | no           | no                                  | no            | no              |
-| `viewer` | yes  | no                   | no           | no                                  | no            | no              |
+| Role     | Read | Write projects/tasks | Edit members | Edit workspace (name, slug, colour) | Invite people |
+| -------- | ---- | -------------------- | ------------ | ----------------------------------- | ------------- |
+| `owner`  | yes  | yes                  | yes          | yes                                 | yes           |
+| `admin`  | yes  | yes                  | yes          | yes                                 | yes           |
+| `member` | yes  | yes                  | no           | no                                  | no            |
+| `viewer` | yes  | no                   | no           | no                                  | no            |
+
+`viewer` is the role id the API and database use; the interface labels it
+**Guest**.
 
 Switching workspaces is part of the workspace menu in the sidebar, or with the command palette
 (`Ctrl/Cmd+K`, then **Workspaces**).
@@ -104,8 +107,8 @@ invitation, depending on the policy above.
 ### Members, roles and leaving
 
 **Members** lists everyone in the workspace with the role kept in the membership table, not in
-the workspace document. Owners can promote anyone to owner or admin; admins can change members,
-viewers and guests but cannot touch another admin or an owner. Nobody can change their own role
+the workspace document. Owners can promote anyone to owner or admin; admins can change members
+and guests but cannot touch another admin or an owner. Nobody can change their own role
 or remove themselves from the member list — use **Settings → Workspace → Leave workspace**
 instead. The last owner cannot be demoted, removed or leave until another owner exists.
 
@@ -113,7 +116,7 @@ Removing a member or leaving takes effect immediately: their membership is delet
 and subtasks are unassigned, they are removed from project membership and teams, and their
 profile disappears from the workspace. The next request from that account answers `404`.
 
-Owners can change the workspace name, URL and colour, change the plan, and delete the whole
+Owners can change the workspace name, URL and colour, and delete the whole
 workspace from **Settings → Workspace**. Deleting asks for the workspace URL as confirmation,
 removes every membership and returns the browser to its next workspace or the setup screen.
 Admins see **Leave workspace** but not **Delete workspace**.

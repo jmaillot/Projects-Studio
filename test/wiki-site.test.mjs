@@ -146,6 +146,22 @@ test('renderMarkdown: comments inside ```markdown fences survive', () => {
   assert.match(html, /<code class="lang-markdown">&lt;!-- AGENTS\.md at the repo root --&gt;<\/code>/);
 });
 
+test('renderMarkdown: a hostile fence info string cannot break out of the class attribute', () => {
+  /* The info string is the one token that reaches markup unescaped, so it is
+     reduced to [A-Za-z0-9_+-]. Without that, a committed ```x><img onerror=…
+     fence would break the attribute and inject an element — CSP would block the
+     handler, but the escape-then-tag invariant would be broken. */
+  const html = renderMarkdown('```x><img/src=x/onerror=alert(1)>\ncode\n```\n');
+  assert.ok(!html.includes('<img'), 'no element smuggled out of the info string');
+  assert.ok(!/class="[^"]*[<>]/.test(html), 'no angle bracket inside the class attribute');
+  assert.match(html, /<code class="lang-ximgsrcxonerroralert1">code<\/code>/, 'the info string is reduced to safe characters');
+  /* the vocabulary the corpus actually uses must survive unchanged */
+  assert.match(renderMarkdown('```bash\nls\n```\n'), /<code class="lang-bash">/);
+  assert.match(renderMarkdown('```c++\nint x;\n```\n'), /<code class="lang-c\+\+">/);
+  /* and an unclosed fence at EOF takes the same path */
+  assert.ok(!renderMarkdown('```x><img/src=x/onerror=alert(1)>\ncode').includes('<img'), 'unclosed fence at EOF is sanitised too');
+});
+
 test('slugifyHeading: GitHub algorithm against the corpus anchor set', () => {
   const cases = [
     ['Labels — Writing', 'labels--writing'],

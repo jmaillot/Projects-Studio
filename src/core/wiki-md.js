@@ -299,7 +299,13 @@ function blocks(src, lang, usedIds) {
     const fm = FENCE_RE.exec(line);
     if (fm) {
       flushPara();
-      fence = { lang: fm[1] || null, buf: [] };
+      /* The info string is interpolated into a class attribute, so it is
+         reduced to the vocabulary the corpus actually uses. A hostile fence
+         (```x><img onerror=…>) must never break out of the attribute: the
+         escape-then-tag invariant covers every other construct, and this is
+         the one place a raw token reaches markup. */
+      const lang = (fm[1] || '').replace(/[^A-Za-z0-9_+-]/g, '');
+      fence = { lang: lang || null, buf: [] };
       continue;
     }
 

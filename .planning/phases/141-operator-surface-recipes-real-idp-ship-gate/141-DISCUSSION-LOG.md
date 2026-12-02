@@ -113,3 +113,9 @@
 - Cert-mode gap fixes and live cert-mode validation.
 - `prompt=select_account` scoping.
 - Playwright fence for the wiki (v3.17 debt).
+
+---
+
+## Post-discussion amendment (research, 2026-12-02)
+
+Research found that the shipped discovery join produced `//` for trailing-slash issuers (Auth0 observed 404; Authentik almost certainly the same), so the "no runtime change" boundary was reopened with the owner and approved as **owner ruling 5 / D-141-14**: strip the trailing slash for the discovery URL only, keep the exact issuer compares, add one regression vector, Entra untouched. Recorded in `141-CONTEXT.md` and `REQUIREMENTS.md`; this log is unchanged otherwise.

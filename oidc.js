@@ -238,6 +238,10 @@ function readConfig(env) {
     clientKey,                                             // D-131-19
     x5tS256,                                               // D-131-5/19
     issuer,
+    /* Phase 138 (D-138-1): the entra token endpoint as the assertion aud —
+       computed from tenantId like the issuer above. The generic-mode source
+       (cached discovery token_endpoint) wires in Phase 140. */
+    assertionAud: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
     scopes: text(env.OIDC_SCOPES) || 'openid profile email',
     ssoOnly: flag(env.OIDC_SSO_ONLY),
     /* WR-02 fix (130 review): boot-frozen here once — the callback must
@@ -265,8 +269,10 @@ export function pkcePair() {
    Header/claims per D-131-5/D-131-11: alg=PS256, typ=JWT, x5t#S256 =
    base64url(SHA-256(DER of the leaf cert)) derived INSIDE the builder
    from `cert` so the locked caller surface stays exactly as D-131-8
-   states. aud is the EXACT Entra tenant token endpoint (Pitfall 7 —
-   not the issuer, which ends in /v2.0). exp = now + 600 pinned exactly
+   states. aud is an injected dependency (D-138-5) — entra mode passes
+   config.assertionAud (the exact tenant token endpoint, Pitfall 7 — not
+   the issuer, which ends in /v2.0); generic mode sources it from cached
+   discovery in Phase 140. exp = now + 600 pinned exactly
    (10-min assertion lifetime, D-131-10).
 
    PS256 = RSASSA-PSS over SHA-256 with saltLength = digest length.
@@ -275,7 +281,7 @@ export function pkcePair() {
    under a PS256-labeled header. Golden vectors in
    test/oidc-assertion.test.mjs catch any such drift byte-exactly.
    ===================================================================== */
-export function buildClientAssertion({ key, cert, clientId, tenantId, now, jti }) {
+export function buildClientAssertion({ key, cert, clientId, aud, now, jti }) {
   const x5tS256 = crypto
     .createHash('sha256')
     .update(new crypto.X509Certificate(cert).raw)
@@ -284,7 +290,7 @@ export function buildClientAssertion({ key, cert, clientId, tenantId, now, jti }
   const claims = {
     iss: clientId,
     sub: clientId,
-    aud: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
+    aud,                                                   // D-138-5: injected dep, no default
     iat: now,
     exp: now + 600,
     jti,
@@ -501,7 +507,7 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
             key: config.clientKey,
             cert: config.clientCert,
             clientId: config.clientId,
-            tenantId: config.tenantId,
+            aud: config.assertionAud,
             now: Math.floor(now() / 1000),
             jti: freshJti(),
           }),

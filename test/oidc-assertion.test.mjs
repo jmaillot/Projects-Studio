@@ -53,7 +53,7 @@ function build(overrides = {}) {
     key: TEST_KEY,
     cert: TEST_CERT,
     clientId: 'test-client-id',
-    tenantId: 'test-tenant-id',
+    aud: 'https://login.microsoftonline.com/test-tenant-id/oauth2/v2.0/token',
     now: FIXED_NOW,
     jti: FIXED_JTI,
     ...overrides,

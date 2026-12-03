@@ -824,6 +824,48 @@
 - Verification cost concentrated at close again: 4 Nyquist passes, 4 security passes, 1 UI
   review, 1 milestone audit, 1 integration checker, and 18 lint/format violations to clear
 
+## Milestone: v3.18 — SSO Generic-IdP Extension
+
+**Shipped:** 2026-12-03
+**Phases:** 5 (138–142) | **Plans:** 6 | **Tasks:** 11 | **Timeline:** 2026-10-22 → 2026-12-03
+
+### What Was Built
+
+- **Cert-mode `aud` injection (138).** The client-assertion audience derives from the discovery `token_endpoint` in generic mode; entra keeps its hardcode, golden byte-pins identical.
+- **Dual-selector config (139).** `readConfig` selects Entra vs generic by the `OIDC_ISSUER_URL`/`OIDC_TENANT_ID` mutual-exclusion rule — ambiguity boot-throws, no-oracle off, enum-only boot log.
+- **Generic flow integration, atomic (140).** Discovery-driven authorize URL + cert aud, `resolveEmailTrust` extracted to a pure export, claim-literal `email_verified`, and the test-only `OIDC_ISSUER_OVERRIDE` deleted everywhere in one atomic unit.
+- **Operator surface + ship gate (141).** Slash-tolerant discovery join, four provider recipes + Auth0 row, EN/FR wiki parity, all pinned by the doc-contract; VERIFY-02 executed live against Authentik + Google (both PASS, `141-SMOKE.md`).
+- **Tech-debt + Nyquist backfill (142).** Audit W1/W2/W3 closed; all five phases promoted to `nyquist_compliant: true`.
+
+### What Worked
+
+- **The owner-locked design eliminated mid-build churn.** Draft §9 froze the contract before planning; no discuss/plan round re-litigated issuer shape, selector semantics or trust policy.
+- **Byte-identical Entra goldens as a paranoia contract.** The cert golden and authorize-URL byte pins meant "generic mode never touches Entra" was proven continuously, not argued once.
+- **The real-IdP smoke test as a blocking ship gate worked.** Owner-run live sign-ins against Authentik + Google surfaced operator-setup friction (bootstrap password hash, Google consent testing mode) that no mock could ever reproduce — recorded in the artifact class (a), not the product.
+- **The deferred UAT was paid at close, on purpose.** Phases 140+141 ran their conversational UAT as a pre-close step (6/6 + 7/7, zero issues), and the stale verifiers were re-run in parallel before closing — the v1.7/v2.4 recipe held again.
+
+### What Was Inefficient
+
+- **Two SUMMARY files lacked a parseable one-liner**, so the milestone-close extraction emitted dates instead of accomplishments; MILESTONES.md needed a manual rewrite.
+- **Verification digests staled structurally again** (Phase 142 touched oidc.js/server.js covered by 138–141); both reports needed a parallel verifier re-run at close. The recurring lesson holds: with shared files, "stale" is the normal end state, not a defect signal.
+
+### Patterns Established
+
+- **Dual-selector env contract:** two mutually-exclusive env vars with a boot throw on ambiguity and SSO off when both absent — the same no-oracle pattern as v3.16's mode resolution.
+- **Injected `aud` dep instead of a mode branch:** `buildClientAssertion` takes its audience as a parameter; mode-specific behavior rides dependency injection, not `if (mode === ...)`.
+- **Redaction-safe smoke artifact:** `[[FILL:` cells with no pre-filled observed values, so the ship-gate record cannot leak credentials even when pasted raw.
+
+### Key Lessons
+
+1. **Coverage-blocked SUMMARYs pay off at UAT:** 4 of 6 phase-140 deliverables auto-passed on structured `coverage:` refs, shrinking the human pass to what actually needed judgment.
+2. **A ship gate named in REQUIREMENTS is what makes it run.** VERIFY-02 could have quietly become a mock test; writing "ship gate, not optional" into the traceability row is why a real browser and two real IdPs were used.
+
+### Cost Observations
+
+- Sessions: spread over ~6 weeks with a long execution tail; the close itself ran in one session (UAT ×2, verifier ×2 parallel, archive).
+- Zero new dependencies; suite grew 3159 → 3210 tests (3178 pass / 0 fail / 32 skip).
+- Carried debt at close: 2 pre-existing items (backup-scheduler concurrency-2 flake; 4 accepted eslint errors).
+
 ## Cross-Milestone Trends
 
 ### Process Evolution

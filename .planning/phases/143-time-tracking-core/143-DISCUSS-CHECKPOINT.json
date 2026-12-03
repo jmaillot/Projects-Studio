@@ -1,0 +1,50 @@
+{
+  "phase": 143,
+  "padded_phase": "143",
+  "slug": "time-tracking-core",
+  "updated": "2026-12-03",
+  "areas_completed": ["entry-edit-delete-policy", "logging-ui-surface", "rollup-display-contract", "time-page-shape"],
+  "decisions": {
+    "entry-edit-delete-policy": [
+      "D-01: Members edit/delete only their own entries; admin+ edits/deletes anyone's. Every change writes an activity entry.",
+      "D-02: Logging is member+ (ROLE_RANK >= member); viewers see rollups and the Time page read-only."
+    ],
+    "logging-ui-surface": [
+      "D-03: Logging lives ONLY in the task drawer — a 'Log time' field/pill opening a popover (Blocked-by pattern). Board cards and table display totals only in phase 1.",
+      "D-04: Popover = preset buttons (15m/30m/1h/2h) + custom minutes input + optional date picker (defaults today) + optional note. One popover, one submit.",
+      "D-05: Subtask rows in the drawer checklist get the same log affordance — same popover, same rules (subtree rollup needs leaf data)."
+    ],
+    "rollup-display-contract": [
+      "D-06: Table Time column shows subtree-inclusive minutes (the rollup). Own minutes visible in the drawer.",
+      "D-07: Drawer shows own entries list (editable per D-01) + one 'Total incl. subtasks' line computed by the SHARED effective-minutes helper — never re-derived per surface."
+    ],
+    "time-page-shape": [
+      "D-08: Time reporting is a PROJECT TAB (not a workspace page) — deviation from D1 noted deliberately; cross-project questions answered by visiting projects or export.",
+      "D-09: Tab content: entries list + per-member and per-label/status rollups for this project + date-range filter.",
+      "D-10: Per-project xlsx export (existing @office-kit/xlsx server export path), exporting the filtered entries."
+    ],
+    "duration-formatting": [
+      "D-11: Durations render as '1h 30m' / '45m' / '2h' (hours+minutes, no seconds) via ONE shared formatter used by column, drawer, tab — and later MCP output."
+    ],
+    "activity-notifications": [
+      "D-12: Log/edit/delete write activity entries ('logged 30m on X' — 'set repeat on' verb precedent) but send NO notifications. Calm-by-default.",
+      "D-13: Time entries stay OUT of the daily digest — digest remains due-dates + notifications only; the activity feed carries the record."
+    ],
+    "validation-rules": [
+      "D-14: Entry validation (server-enforced refusal keys + light client pre-checks per Phase 102 D-08): minutes integer > 0 and ≤ 1440 (24h) per entry; date = today-or-earlier; note ≤ 500 chars.",
+      "D-15: Logging allowed on tasks in ANY status (including done) — real hours land after completion; archived project refuses via existing archived semantics.",
+      "D-16: 'Today' resolves in the workspace timezone via tz.js (same engine as due dates) — date default and no-future rule both use it."
+    ],
+    "entry-list-interactions": [
+      "D-17: Correcting an own entry reopens the log popover pre-filled (same presets/custom/date/note); submit updates in place. Admins see others' entries read-only in the list; admin edit happens through the same popover.",
+      "D-18: Entry delete = two-click staged confirm on the row (D-90 governance-revoke pattern, honest copy). No modal, no undo toast."
+    ],
+    "card-list-display": [
+      "D-19: Board card + list row show a faint time chip ('2h 15m', shared formatter, house chip styling) only when subtree minutes > 0; zero shows nothing.",
+      "D-20: The time chip opens the task drawer focused on the time section.",
+      "D-21: Full i18n key inventory at write time (popover labels, presets, verbs, totals line, tab labels, rollup headers, refusal keys, empty states) ×5 locales same-commit (en/fr/es/de/nl) + a11y labels (house a11y.* pattern)."
+    ]
+  },
+  "areas_remaining": [],
+  "discussion_log_summary": "Edit/delete policy (2 q), logging UI (3 q), rollup contract (2 q), time page (3 q), duration formatting (1 q), activity (2 q), validation (3 q), entry interactions (2 q), card display (2 q), i18n (1 q)."
+}

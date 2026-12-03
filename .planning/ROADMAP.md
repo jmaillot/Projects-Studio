@@ -44,3 +44,13 @@ Full detail: [milestones/v3.18-ROADMAP.md](milestones/v3.18-ROADMAP.md)
 ## Next Milestone
 
 Not yet defined — run `/gsd-new-milestone`.
+
+### Phase 143: Time Tracking — Core
+
+**Goal:** Per-task minute logging (presets + custom) on tasks and subtasks, written through the server API; subtree rollup with ONE shared "effective minutes" definition (double-count discipline — sum leaves, never parent+children naively); log UI in the task drawer; Time page with entries list, per-project/per-member rollups, date filter, xlsx export. Primary user: capacity/insight-driven team leads (see .planning/notes/time-tracking-exploration.md, D1–D4). MCP tools and start/stop timer deliberately deferred (SEED-261203-09i, SEED-261203-7kp).
+**Requirements**: TBD
+**Depends on:** Phase 142
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 143 to break down)

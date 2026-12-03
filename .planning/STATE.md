@@ -96,6 +96,7 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 ### Roadmap Evolution
 
 - Phase 142 added: Tech-Debt Cleanup (W1–W3) — draft placement, generic SSO button branding, groups-claim pin (from v3.18-MILESTONE-AUDIT.md)
+- Phase 143 added: Time Tracking — Core — per-task minutes, subtree rollup, core rollups page (from /gsd-explore 2026-12-03; note: .planning/notes/time-tracking-exploration.md)
 
 ## Operator Next Steps
 

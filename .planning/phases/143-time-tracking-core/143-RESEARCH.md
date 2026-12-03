@@ -369,14 +369,12 @@ Known threat patterns: **mass-assignment** via the doc PUT (mitigated: whitelist
 
 No new external dependencies. `node`, `npm test`, and `@office-kit/xlsx` (already installed and server-imported) are the only requirements — all present.
 
-## Open Questions
+## Open Questions (RESOLVED — 2026-12-03; adopted in plans, do not re-litigate)
 
-1. **D-16 tz semantics** — "workspace timezone" vs the per-member tz reality (Pitfall 3).
-   - What we know: the shared workspace-tz model is deleted (server.js:2815); members carry `tz` (server.js:4817-4822); tz.js has no workspace concept.
-   - Recommendation: implement per-actor tz via `localParts`; note the reinterpretation in the plan (D-16's intent — "same engine as due dates" — is satisfied; due dates don't resolve a workspace tz either, they're plain strings). Low risk, but surface it in the plan.
-2. **Refusal shape for foreign-entry edits** — throw-keyed-400 vs hold-byte-identical (Pattern 2). Recommendation: hold + refusal log (funnel doctrine). Discretion area per CONTEXT.
-3. **Export locale** — en/fr-only channel (Pitfall 7). Recommendation: English-neutral headers v1.
-4. **Preset labels as keys vs fmtMinutes output** — "1h" from fmtMinutes equals the label; if presets render via fmtMinutes, the `popover.time.preset.*` keys may be unnecessary. Planner call.
+1. **D-16 tz semantics** — RESOLVED: **per-actor member tz**. User confirmed 2026-12-03 (workspace-tz model does not exist — deleted Phase 44, server.js:2813-2817). CONTEXT.md D-16 amended accordingly. Implemented in 01-T1 (`localParts(storedActorMember?.tz, now).date`) and 02-T1 (`me()?.tz` client default).
+2. **Refusal shape for foreign-entry edits** — RESOLVED: **hold byte-identical + refusal log** (permDeniedTasks funnel doctrine), scoped `timeEntryForbidden`; own-payload validation errors are keyed 400. Adopted in 01-T2.
+3. **Export locale** — RESOLVED: **English-neutral xlsx headers v1** (server export channel is en/fr only); tab UI keys remain ×5. Adopted in 01-T3 / 04-T2.
+4. **Preset labels** — RESOLVED: presets render via `fmtMinutes` (15/30/60/120); no `popover.time.preset.*` keys. Adopted in 02-T1.
 
 ## Sources
 

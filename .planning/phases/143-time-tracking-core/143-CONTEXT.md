@@ -43,7 +43,7 @@ NOT in this phase: start/stop timer (SEED-261203-7kp), MCP time tools (SEED-2612
 ### Validation rules
 - **D-14:** Entry validation (server-enforced refusal keys + light client pre-checks per Phase 102 D-08 precedent): minutes integer > 0 and ≤ 1440 (24h) per entry; date = today-or-earlier; note ≤ 500 chars.
 - **D-15:** Logging allowed on tasks in ANY status (including done) — real hours land after completion; archived project refuses via existing archived semantics.
-- **D-16:** "Today" resolves in the workspace timezone via tz.js (same engine as due dates) — date default and no-future rule both use it.
+- **D-16:** "Today" resolves per-actor in the member's own timezone (per-member `tz` via tz.js `localParts` — the same engine due dates use; the workspace-tz model was removed in Phase 44) — date default and no-future rule both use it.
 
 ### Entry list interactions
 - **D-17:** Correcting an own entry reopens the log popover pre-filled (same presets/custom/date/note); submit updates in place. Admins see others' entries read-only in the list; admin edit happens through the same popover.

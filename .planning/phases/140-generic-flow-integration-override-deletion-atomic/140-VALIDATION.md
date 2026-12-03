@@ -3,9 +3,9 @@ phase: "140"
 slug: "generic-flow-integration-override-deletion-atomic"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-02"
 ---
 
@@ -42,11 +42,11 @@ created: "2026-12-02"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 140-01-01 | 01 | 1 | FLOW-01, COMPAT-01, COMPAT-02 | T-140-01, T-140-02 | async `buildAuthUrl` reads `authorization_endpoint` only in generic; entra body byte-identical; `ensureDisco` completeness gated on `config.idp === 'generic'`; generic cert `aud` = POSTed `token_endpoint`; `resolveEmailTrust` exported pure function; generic boot note value-free; `OIDC_ISSUER_OVERRIDE` read deleted | unit | `node --test test/oidc-config.test.mjs` | ✅ (extend) | ⬜ pending |
-| 140-01-02 | 01 | 1 | COMPAT-02, FLOW-03 | T-140-03 | server callback delegates to `resolveEmailTrust`; gate `existing && !(canLink && verifiedEmail)` and already-linked immunity untouched; `await` added at `:6916` | unit + e2e | `node --test test/oidc-config.test.mjs test/oidc-sso.test.mjs` | ✅ (extend) | ⬜ pending |
-| 140-01-03 | 01 | 1 | COMPAT-03, FLOW-01 | — | mock IdP issuer = origin; discovery at `/.well-known/openid-configuration` advertising `authorization_endpoint`; authorize route/queries capture unchanged | e2e | `node --test test/oidc-sso.test.mjs test/oidc-byte-pin.test.mjs` | ✅ | ⬜ pending |
-| 140-01-04 | 01 | 1 | COMPAT-03, FLOW-03, FLOW-01 | T-140-02 | 20 env sites migrated to `OIDC_ISSUER_URL`; module-load constants (`ASSERTION_KNOBS`, `FSV_ENV`) made call-time; guest e2e rows ported to `resolveEmailTrust` vectors with generic claim-literal set; omitted-`email_verified` vector | unit + e2e | `node --test test/oidc-config.test.mjs test/oidc-byte-pin.test.mjs test/oidc-sso.test.mjs test/groups-sso.test.mjs test/domain-admission-sso.test.mjs` | ✅ (extend) | ⬜ pending |
-| 140-01-05 | 01 | 1 | COMPAT-03, FLOW-01 | T-140-04 | override row removed from DEPLOY + wiki EN/FR together; `oidc-docs` assertion flipped to absence; WIKI-03 census stays 10 | static | `node --test test/oidc-docs.test.mjs test/wiki-validation-134.test.mjs` | ✅ | ⬜ pending |
+| 140-01-01 | 01 | 1 | FLOW-01, COMPAT-01, COMPAT-02 | T-140-01, T-140-02 | async `buildAuthUrl` reads `authorization_endpoint` only in generic; entra body byte-identical; `ensureDisco` completeness gated on `config.idp === 'generic'`; generic cert `aud` = POSTed `token_endpoint`; `resolveEmailTrust` exported pure function; generic boot note value-free; `OIDC_ISSUER_OVERRIDE` read deleted | unit | `node --test test/oidc-config.test.mjs` | ✅ (extend) | ✅ green |
+| 140-01-02 | 01 | 1 | COMPAT-02, FLOW-03 | T-140-03 | server callback delegates to `resolveEmailTrust`; gate `existing && !(canLink && verifiedEmail)` and already-linked immunity untouched; `await` added at `:6916` | unit + e2e | `node --test test/oidc-config.test.mjs test/oidc-sso.test.mjs` | ✅ (extend) | ✅ green |
+| 140-01-03 | 01 | 1 | COMPAT-03, FLOW-01 | — | mock IdP issuer = origin; discovery at `/.well-known/openid-configuration` advertising `authorization_endpoint`; authorize route/queries capture unchanged | e2e | `node --test test/oidc-sso.test.mjs test/oidc-byte-pin.test.mjs` | ✅ | ✅ green |
+| 140-01-04 | 01 | 1 | COMPAT-03, FLOW-03, FLOW-01 | T-140-02 | 20 env sites migrated to `OIDC_ISSUER_URL`; module-load constants (`ASSERTION_KNOBS`, `FSV_ENV`) made call-time; guest e2e rows ported to `resolveEmailTrust` vectors with generic claim-literal set; omitted-`email_verified` vector | unit + e2e | `node --test test/oidc-config.test.mjs test/oidc-byte-pin.test.mjs test/oidc-sso.test.mjs test/groups-sso.test.mjs test/domain-admission-sso.test.mjs` | ✅ (extend) | ✅ green |
+| 140-01-05 | 01 | 1 | COMPAT-03, FLOW-01 | T-140-04 | override row removed from DEPLOY + wiki EN/FR together; `oidc-docs` assertion flipped to absence; WIKI-03 census stays 10 | static | `node --test test/oidc-docs.test.mjs test/wiki-validation-134.test.mjs` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -56,8 +56,8 @@ created: "2026-12-02"
 
 ## Wave 0 Requirements
 
-- [ ] Existing infrastructure covers all phase requirements — `test/oidc-config.test.mjs` owns readConfig/`ensureDisco`/boot-log coverage (env scaffolding + log sink exist); this phase appends `buildAuthUrl`, `resolveEmailTrust` and boot-note vectors.
-- [ ] No framework install, no new fixture, no config file.
+- [x] Existing infrastructure covers all phase requirements — `test/oidc-config.test.mjs` owns readConfig/`ensureDisco`/boot-log coverage (env scaffolding + log sink exist); this phase appends `buildAuthUrl`, `resolveEmailTrust` and boot-note vectors.
+- [x] No framework install, no new fixture, no config file.
 
 ---
 
@@ -71,11 +71,21 @@ created: "2026-12-02"
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 5s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 5s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-12-03 (Phase 142 Task 4 / D-12 Nyquist backfill — inline audit; nested subagent dispatch unavailable, workflow executed by the executor)
+
+## Validation Audit 2026-12-03 (Phase 142 Task 4 / D-12 backfill)
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+Evidence at promotion time: test/oidc-config.test.mjs 88/88, test/oidc-sso.test.mjs 56/56, test/oidc-byte-pin.test.mjs + test/oidc-gates.test.mjs 9/9, test/groups-sso.test.mjs 35/35, test/domain-admission-sso.test.mjs 18/18, test/oidc-docs.test.mjs 21/21, test/wiki-validation-134.test.mjs 14/14; full suite 3208/3176/0/32.

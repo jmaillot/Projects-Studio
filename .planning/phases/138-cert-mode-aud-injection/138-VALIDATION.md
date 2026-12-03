@@ -3,9 +3,9 @@ phase: "138"
 slug: "cert-mode-aud-injection"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-02"
 ---
 
@@ -40,8 +40,8 @@ created: "2026-12-02"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 138-01-01 | 01 | 1 | FLOW-02 | — | assertion `aud` correct per mode; no credential/URL leakage in throws | unit (golden byte-pin) | `node --test test/oidc-assertion.test.mjs` | ✅ | ⬜ pending |
-| 138-01-02 | 01 | 1 | FLOW-02 | — | CERT_GOLDEN wire body unchanged (entra mode) | unit (wire pin) | `node --test test/oidc-sso.test.mjs` | ✅ | ⬜ pending |
+| 138-01-01 | 01 | 1 | FLOW-02 | — | assertion `aud` correct per mode; no credential/URL leakage in throws | unit (golden byte-pin) | `node --test test/oidc-assertion.test.mjs` | ✅ | ✅ green |
+| 138-01-02 | 01 | 1 | FLOW-02 | — | CERT_GOLDEN wire body unchanged (entra mode) | unit (wire pin) | `node --test test/oidc-byte-pin.test.mjs` (the golden's actual home; originally listed as oidc-sso) | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -49,7 +49,7 @@ created: "2026-12-02"
 
 ## Wave 0 Requirements
 
-- [ ] Existing infrastructure covers all phase requirements — goldens and helpers already exist in test/oidc-assertion.test.mjs and test/oidc-sso.test.mjs; new vectors append to the existing files.
+- [x] Existing infrastructure covers all phase requirements — goldens and helpers already exist in test/oidc-assertion.test.mjs and test/oidc-sso.test.mjs; new vectors append to the existing files.
 
 ---
 
@@ -57,17 +57,29 @@ created: "2026-12-02"
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
-| grep-verify no hardcoded entra audience remains in builder body | FLOW-02 (criterion 3) | static-analysis assertion, one-liner | `grep -n "oauth2/v2.0/token" oidc.js` — the builder body (lines ~278–300) must not match; the string may live only in readConfig |
+| *(none — the grep gate below was automated by the Phase 142 Nyquist backfill)* | — | — | — |
+
+> The former manual row ("grep-verify no hardcoded entra audience remains in the builder body") is now automated: `test/oidc-assertion.test.mjs` closes with a grep-gate test pinning exactly one `oauth2/v2.0/token` occurrence in oidc.js — readConfig only, never the builder.
 
 ---
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 5s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 5s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-12-03 (Phase 142 Task 4 / D-12 Nyquist backfill — inline audit; nested subagent dispatch unavailable, workflow executed by the executor)
+
+## Validation Audit 2026-12-03 (Phase 142 Task 4 / D-12 backfill)
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+Evidence at promotion time: test/oidc-assertion.test.mjs 11/11; test/oidc-byte-pin.test.mjs 9/9 (CERT_GOLDEN); full suite 3208/3176/0/32.

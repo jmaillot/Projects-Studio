@@ -164,3 +164,14 @@ test('a generic injected aud flows through as claims.aud with strict PSS verify 
     'header byte-identical to the entra golden — aud did not leak into the header');
 });
 
+
+/* Phase 138 Nyquist backfill (FLOW-02 criterion 3, Phase 142 Task 4/D-12):
+   the Manual-Only grep gate is automated — the entra token-endpoint string
+   lives ONLY in readConfig (:351), never in the builder body. A regression
+   that re-hardcodes the entra audience into the builder flips this red. */
+test('grep gate: the entra token-endpoint string appears exactly once in oidc.js — readConfig only, never the builder (FLOW-02 criterion 3)', () => {
+  const src = readFileSync(new URL('../oidc.js', import.meta.url), 'utf8');
+  const hits = src.split('\n').filter(line => line.includes('oauth2/v2.0/token'));
+  assert.equal(hits.length, 1, `expected exactly one entra token-endpoint occurrence (readConfig), got ${hits.length}`);
+  assert.match(hits[0], /login\.microsoftonline\.com/, 'the single occurrence is the entra endpoint derivation in readConfig');
+});

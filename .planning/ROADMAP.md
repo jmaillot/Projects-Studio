@@ -48,9 +48,12 @@ Not yet defined — run `/gsd-new-milestone`.
 ### Phase 143: Time Tracking — Core
 
 **Goal:** Per-task minute logging (presets + custom) on tasks and subtasks, written through the server API; subtree rollup with ONE shared "effective minutes" definition (double-count discipline — sum leaves, never parent+children naively); log UI in the task drawer; Time page with entries list, per-project/per-member rollups, date filter, xlsx export. Primary user: capacity/insight-driven team leads (see .planning/notes/time-tracking-exploration.md, D1–D4). MCP tools and start/stop timer deliberately deferred (SEED-261203-09i, SEED-261203-7kp).
-**Requirements**: TBD
+**Requirements**: TT-01..TT-07 (assigned at planning; see PLAN frontmatter)
 **Depends on:** Phase 142
-**Plans:** 0 plans
+**Plans:** 4 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 143 to break down)
+- [ ] 143-01-PLAN.md — Tracer + shared helpers (effectiveMinutes/fmtMinutes) + server funnel normalize/validation/ownership (D-01, D-07, D-11, D-14, D-16)
+- [ ] 143-02-PLAN.md — Drawer logging UX: logtime popover, entries list, staged delete, subtask affordance, activity verbs (D-03..D-05, D-12, D-13, D-17, D-18)
+- [ ] 143-03-PLAN.md — Display surfaces: table Time column, board/list chips, drawer focus (D-06, D-19, D-20)
+- [ ] 143-04-PLAN.md — Project Time tab + xlsx export + ×5 i18n inventory sweep (D-08..D-10, D-21)

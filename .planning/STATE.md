@@ -10,8 +10,8 @@ progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 5
-  completed_plans: 4
-  percent: 75
+  completed_plans: 5
+  percent: 100
 current_phase_name: Operator Surface, Recipes & Real-IdP Ship Gate
 ---
 

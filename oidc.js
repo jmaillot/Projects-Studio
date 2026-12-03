@@ -172,9 +172,9 @@ function validateCertPair(certPem, keyPem, { keyFilePath } = {}) {
     const encrypted = err?.code === 'ERR_MISSING_PASSPHRASE'
       || /ENCRYPTED PRIVATE KEY|Proc-Type: 4,ENCRYPTED/.test(String(keyPem));
     if (encrypted) {
-      throw new Error(`${CERT_PREFIX}private key is encrypted (passphrase-protected PEM); gr8r has no passphrase plumbing — provide a plaintext key (D-131-2)`);
+      throw new Error(`${CERT_PREFIX}private key is encrypted (passphrase-protected PEM); Projects Studio has no passphrase plumbing — provide a plaintext key (D-131-2)`, { cause: err });
     }
-    throw new Error(`${CERT_PREFIX}private key PEM is not parseable (D-131-2)`);
+    throw new Error(`${CERT_PREFIX}private key PEM is not parseable (D-131-2)`, { cause: err });
   }
   if (key.asymmetricKeyType !== 'rsa') {
     throw new Error(`${CERT_PREFIX}private key type is '${key.asymmetricKeyType}' — only RSA is supported for PS256 client assertions (D-131-2)`);

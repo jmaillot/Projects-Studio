@@ -149,7 +149,7 @@ function credCompareViolations(src) {
     let m;
     while ((m = re.exec(src)) !== null) {
       const op = (m[0].match(new RegExp(OP + '$')) || [''])[0];
-      let operand = null;
+      let operand;
       if (side === 'after') {
         operand = src.slice(m.index + m[0].length).match(/^\s*([A-Za-z0-9_$.]+)/);
       } else {
@@ -199,7 +199,7 @@ test('gate (b): no direct ===/!== on credential contents outside the whitelisted
    Gate (c) below is the STATIC funnel pin that complements those rows.
    133-03 (wave 2) may extend this file's pins (e.g. DEPLOY.md error-
    diagnosis section must not teach operators to expect AADSTS codes in
-   the gr8r UI).
+   the Projects Studio UI).
    --------------------------------------------------------------------- */
 
 test('gate (c): /login?sso=error is the sole failure funnel and every callback Location is a whitelisted literal', () => {

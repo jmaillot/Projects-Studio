@@ -25,7 +25,6 @@ let plainKey;
 let sid; // mcp-session-id bound to opsKey
 
 const RPC_ID = { n: 0 };
-const INIT_PARAMS = { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'mcp-ops-test', version: '0.0.0' } };
 const mcpPost = async (key, body, session = sid, base = server.base) =>
   fetch(`${base}/mcp`, {
     method: 'POST',
@@ -765,7 +764,7 @@ const readFrames = async (res, count, timeoutMs = 5000) => {
      SAME stream — including the timed-out path (D-128-4 lock-step copy). */
   try {
     reader.releaseLock();
-  } catch {}
+  } catch { /* stream already cancelled — lock release is best-effort */ }
   return frames;
 };
 
@@ -774,6 +773,7 @@ const readClose = async res => {
   const { done } = await reader.read();
   return { done };
 };
+void readClose;
 
 /* The boot admin — used for the caps-cut trigger AFTER the revocation (the
    REST gate would rightly refuse the now-caps-less ops user; the EMIT fires
@@ -811,21 +811,21 @@ const assertHollowFrame = frame => {
 
 test('129-02: a workspace-scoped backup transition emits backup-state-changed on a BACKUP_MANAGE session stream (D-129-6 ws-scoped, SC-3)', async () => {
   const session = await handshake(opsKey);
-  await rpc(opsKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  await rpc(opsKey, 'resources/subscribe', { uri: `projects-studio://workspace/${wsId}` }, session);
   const stream = await openStream(opsKey, session);
   assert.equal(stream.status, 200);
   await runBackup({ kind: 'workspace', id: wsId });
   const frames = await readFrames(stream, 1);
   assert.equal(frames.length, 1);
   assertHollowFrame(frames[0]);
-  assert.equal(frames[0].params.uri, `gr8r://workspace/${wsId}`);
+  assert.equal(frames[0].params.uri, `projects-studio://workspace/${wsId}`);
   assert.ok(typeof frames[0].params.ts === 'number');
   await stream.body.cancel();
 });
 
 test('129-02: an instance-scoped backup transition reaches a caps holder regardless of ws binding — uri null, caps gate only (D-129-6 recorded rule)', async () => {
   const session = await handshake(opsKey);
-  await rpc(opsKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  await rpc(opsKey, 'resources/subscribe', { uri: `projects-studio://workspace/${wsId}` }, session);
   const stream = await openStream(opsKey, session);
   await runBackup({ kind: 'instance' });
   const frames = await readFrames(stream, 1);
@@ -837,7 +837,7 @@ test('129-02: an instance-scoped backup transition reaches a caps holder regardl
 
 test('129-02: caps-cut — revoking backup_operator stops the ops frames at delivery, the 128 revocation semantics extended to the stream (D-129-5)', async () => {
   const session = await handshake(opsKey);
-  await rpc(opsKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  await rpc(opsKey, 'resources/subscribe', { uri: `projects-studio://workspace/${wsId}` }, session);
   const stream = await openStream(opsKey, session);
   /* Pipe-proof: one ws-scoped run delivers BEFORE the revocation. */
   await runBackup({ kind: 'workspace', id: wsId });

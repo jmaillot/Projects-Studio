@@ -185,7 +185,7 @@ export function createMcp(deps) {
   const sessions = new Map();
 
   /* [129-01] Workspace resource URI (D-129-3): stable per-workspace form. */
-  const wsResourceUri = wsId => `gr8r://workspace/${wsId}`;
+  const wsResourceUri = wsId => `projects-studio://workspace/${wsId}`;
 
   /* [129-01] SSE frame writer (D-129-2): one data: frame, Node built-ins only
      (res.write of a JSON payload + blank line). Fire-and-forget — never
@@ -220,7 +220,8 @@ export function createMcp(deps) {
     /* WR-01 fix (review): validKeyScope already coerces (matching the
        funnel's :325 posture), so the separate null-guard is dead —
        collapse to the single coerced read-floor check. */
-    const scope = validKeyScope(keyRow.scope) || 'read'; // read-capable: read|write both fine, read is the floor
+    /* Coerced read-floor check (read-capable: read|write both fine, read is the floor). */
+    validKeyScope(keyRow.scope) || 'read';
     const frames = e.queue.splice(0);
     /* Ops frames gate on FRESH caps — computed once per delivery run, only
        when an ops frame is actually pending (never cached). */
@@ -278,7 +279,7 @@ export function createMcp(deps) {
       if (e.res) {
         try {
           e.res.end();
-        } catch {}
+        } catch { /* client already gone — nothing to flush */ }
         e.res = null;
       }
       sessions.delete(sid);
@@ -1518,8 +1519,6 @@ export function createMcp(deps) {
         /* Fold at the query boundary: only searchTerms output reaches the
            adapter — no raw string, no match-syntax injection (T-127-02). */
         const hits = hasQuery ? await searchTasks(ctx.ws.id, searchTerms(a.query), FTS_MATCH_CAP) : [];
-        /* Engine-agnostic join: take hit.task_id only, discard project_id/folded. */
-        const idSet = new Set(hits.map(h => h.task_id));
         /* Visibility re-derived per call from the live doc (SRCH-02). */
         const vis = await visibleTasks(ctx, doc);
         /* Trap 5: id-set membership FIRST (when a query ran), then per-filter
@@ -2722,7 +2721,7 @@ export function createMcp(deps) {
         };
         const runs = [];
         for (const r of rows) {
-          let scope = null;
+          let scope;
           try {
             scope = JSON.parse(r.scope);
           } catch {
@@ -3064,7 +3063,7 @@ export function createMcp(deps) {
       if (entry.res) {
         try {
           entry.res.end();
-        } catch {}
+        } catch { /* client already gone — nothing to flush */ }
         entry.res = null;
       }
       sessions.delete(sid);
@@ -3104,7 +3103,7 @@ export function createMcp(deps) {
           if (victim?.res) {
             try {
               victim.res.end();
-            } catch {}
+            } catch { /* client already gone — nothing to flush */ }
             victim.res = null;
           }
           sessions.delete(sid);

@@ -216,13 +216,13 @@ test('DEPLOY.md credential rotation runbook: secret and cert procedures with zer
   assert.match(deploy, /- \*\*Secret rotation:\*\*/, 'secret rotation runbook');
   assert.match(
     deploy,
-    /create a\s*\n  new secret[^]*Update `OIDC_CLIENT_SECRET` in `\.env` and restart\s*\n  the container[^]*remove the old secret in Entra/,
+    /create a\s*\n {2}new secret[^]*Update `OIDC_CLIENT_SECRET` in `\.env` and restart\s*\n {2}the container[^]*remove the old secret in Entra/,
     'secret rotation: Entra new secret → env swap → restart → old secret expiry (D-133-6)',
   );
   assert.match(deploy, /- \*\*Cert rotation:\*\*/, 'cert rotation runbook');
   assert.match(
     deploy,
-    /upload the new\s*\n  certificate's public part in Entra[^]*Update `OIDC_CLIENT_CERT` \/ `OIDC_CLIENT_KEY`[^]*remove the\s*\n  old certificate in Entra/,
+    /upload the new\s*\n {2}certificate's public part in Entra[^]*Update `OIDC_CLIENT_CERT` \/ `OIDC_CLIENT_KEY`[^]*remove the\s*\n {2}old certificate in Entra/,
     'cert rotation: upload new cert → env swap → restart → remove old cert (D-133-6)',
   );
   assert.match(deploy, /Entra allows overlapping credentials\s*\nduring the window, so rotation is zero-downtime/, 'the zero-downtime overlap note');
@@ -351,7 +351,7 @@ test('DEPLOY.md Authentik recipe: property mapping precedes the run step', () =>
 });
 
 test('DEPLOY.md Authentik recipe: the exact mapping name is pinned', () => {
-  assert.ok(recipeOf('##### Authentik').includes('gr8r email (verified)'), 'the mapping name is gr8r email (verified)');
+  assert.ok(recipeOf('##### Authentik').includes('projects-studio email (verified)'), 'the mapping name is projects-studio email (verified)');
 });
 
 test('DEPLOY.md Auth0 row: trailing-slash issuer', () => {

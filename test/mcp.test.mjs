@@ -111,7 +111,7 @@ const readFrames = async (res, count, timeoutMs = 5000) => {
      cancelled (and so killed) but the lock would otherwise stick. */
   try {
     reader.releaseLock();
-  } catch {}
+  } catch { /* stream already cancelled — lock release is best-effort */ }
   return frames;
 };
 
@@ -2322,14 +2322,14 @@ test('129-01: resources/list returns the workspace resource with a stable URI, n
   assert.equal(res.status, 200);
   assert.equal(res.data.result.resources.length, 1);
   const r = res.data.result.resources[0];
-  assert.equal(r.uri, `gr8r://workspace/${wsId}`);
+  assert.equal(r.uri, `projects-studio://workspace/${wsId}`);
   assert.ok(r.name && typeof r.name === 'string');
   assert.equal(res.data.result.nextCursor, undefined);
 });
 
 test('129-01: subscribe round-trip — a second tool call drives a workspace-changed notification over the open GET stream (SC-1)', async () => {
   const session = await handshake(pushKey);
-  const sub = await rpc(pushKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  const sub = await rpc(pushKey, 'resources/subscribe', { uri: `projects-studio://workspace/${wsId}` }, session);
   assert.deepEqual(sub.data.result, {}); // empty-object result = subscription confirmed
   const proj = (await callTool(pushKey, 'list_projects', {}, session)).data.projects[0];
   const stream = await openStream(pushKey, session);
@@ -2345,17 +2345,17 @@ test('129-01: subscribe round-trip — a second tool call drives a workspace-cha
   const frame = frames[0];
   assert.equal(frame.id, undefined); // a notification NEVER carries an id
   assert.equal(frame.method, 'notifications/resources/updated');
-  assert.deepEqual({ uri: frame.params.uri, kind: frame.params.kind }, { uri: `gr8r://workspace/${wsId}`, kind: 'workspace-changed' });
+  assert.deepEqual({ uri: frame.params.uri, kind: frame.params.kind }, { uri: `projects-studio://workspace/${wsId}`, kind: 'workspace-changed' });
   assert.ok(typeof frame.params.ts === 'number');
   await stream.body.cancel();
 });
 
 test('129-01: resources/subscribe with an unknown uri answers JSON-RPC error -32002; unsubscribe returns the empty result', async () => {
   const session = await handshake(pushKey);
-  const res = await rpc(pushKey, 'resources/subscribe', { uri: 'gr8r://workspace/ws_nope' }, session);
+  const res = await rpc(pushKey, 'resources/subscribe', { uri: 'projects-studio://workspace/ws_nope' }, session);
   assert.equal(res.data.error.code, -32002);
   assert.equal(res.data.error.message, 'Resource not found');
-  const unsub = await rpc(pushKey, 'resources/unsubscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  const unsub = await rpc(pushKey, 'resources/unsubscribe', { uri: `projects-studio://workspace/${wsId}` }, session);
   assert.deepEqual(unsub.data.result, {});
 });
 
@@ -2410,7 +2410,7 @@ test('129-01: DELETE closes the open stream — readClose resolves done (D-129-1
 
 test('129-01: the stream is silent between events — no heartbeat frames (D-129-1)', async () => {
   const session = await handshake(pushKey);
-  await rpc(pushKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  await rpc(pushKey, 'resources/subscribe', { uri: `projects-studio://workspace/${wsId}` }, session);
   const proj = (await callTool(pushKey, 'list_projects', {}, session)).data.projects[0];
   const stream = await openStream(pushKey, session);
   const trigger = callTool(pushKey, 'create_task', { project: proj.id, title: 'push silence task' }, session);
@@ -2458,7 +2458,7 @@ test('129-02 setup: keys and the second workspace for the filter fixtures', asyn
 
 test('129-02: hollow payload by construction — frame params carry ONLY {uri, kind, ts}; no paths, no backend substrings (SC-4, T-129-03, D-129-4)', async () => {
   const session = await handshake(pushKey);
-  await rpc(pushKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  await rpc(pushKey, 'resources/subscribe', { uri: `projects-studio://workspace/${wsId}` }, session);
   const proj = (await callTool(pushKey, 'list_projects', {}, session)).data.projects[0];
   const stream = await openStream(pushKey, session);
   const trigger = callTool(pushKey, 'create_task', { project: proj.id, title: 'hollow payload task' }, session);
@@ -2483,7 +2483,7 @@ test('129-02: hollow payload by construction — frame params carry ONLY {uri, k
 
 test('129-02: a REST write through the updateDoc funnel emits the same frame — one hook, not per call site (PUSH-03)', async () => {
   const session = await handshake(pushKey);
-  await rpc(pushKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  await rpc(pushKey, 'resources/subscribe', { uri: `projects-studio://workspace/${wsId}` }, session);
   /* A dedicated project via MCP first, so the REST PATCH below is
      deterministic (no reliance on seed state earlier suites may have bent). */
   const created = await callTool(pushKey, 'create_project', { key: 'PUSH2', name: 'Push Funnel' }, session);
@@ -2505,13 +2505,13 @@ test('129-02: a REST write through the updateDoc funnel emits the same frame —
   assert.equal(frames.length, 1);
   assert.equal(frames[0].method, 'notifications/resources/updated');
   assert.equal(frames[0].params.kind, 'workspace-changed');
-  assert.equal(frames[0].params.uri, `gr8r://workspace/${wsId}`);
+  assert.equal(frames[0].params.uri, `projects-studio://workspace/${wsId}`);
   await stream.body.cancel();
 });
 
 test('129-02: revocation cuts the stream at DELIVERY — a revoked key receives no further frames, filter never cached (D-129-5)', async () => {
   const session = await handshake(revokeKey);
-  await rpc(revokeKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  await rpc(revokeKey, 'resources/subscribe', { uri: `projects-studio://workspace/${wsId}` }, session);
   const proj = (await callTool(revokeKey, 'list_projects', {}, session)).data.projects[0];
   const stream = await openStream(revokeKey, session);
   /* Pipe-proof: the subscribed stream delivers BEFORE the revocation. */
@@ -2533,7 +2533,7 @@ test('129-02: revocation cuts the stream at DELIVERY — a revoked key receives 
 
 test('129-02: private-ws — a key scoped to workspace B never receives workspace A events (D-129-4 coarse rule)', async () => {
   const session = await handshake(wsBKey);
-  await rpc(wsBKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsBId}` }, session);
+  await rpc(wsBKey, 'resources/subscribe', { uri: `projects-studio://workspace/${wsBId}` }, session);
   const stream = await openStream(wsBKey, session);
   /* Writes on workspace A (the boot workspace) — the wsB session's queue
      never holds another workspace's event. */
@@ -2547,7 +2547,7 @@ test('129-02: private-ws — a key scoped to workspace B never receives workspac
 
 test('129-02: ring overflow — a subscribed session with no open stream holds at most 32 queued events, oldest dropped (D-129-5)', async () => {
   const session = await handshake(ringKey);
-  await rpc(ringKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  await rpc(ringKey, 'resources/subscribe', { uri: `projects-studio://workspace/${wsId}` }, session);
   const proj = (await callTool(ringKey, 'list_projects', {}, session)).data.projects[0];
   /* 40 committed writes queue against a session with NO open stream —
      delivery has nothing to write to, so the ring is the only bound. */
@@ -2569,7 +2569,7 @@ test('129-02: ring overflow — a subscribed session with no open stream holds a
 
 test('129-02: a dropped stream never resurrects — the close handler nulls the res handle, later emits are silently dropped, writes still succeed (D-129-2)', async () => {
   const session = await handshake(pushKey);
-  await rpc(pushKey, 'resources/subscribe', { uri: `gr8r://workspace/${wsId}` }, session);
+  await rpc(pushKey, 'resources/subscribe', { uri: `projects-studio://workspace/${wsId}` }, session);
   const stream = await openStream(pushKey, session);
   await stream.body.cancel(); // client disconnect — 'close' nulls entry.res
   const out = await callTool(pushKey, 'create_task', { project: 'PUSH2', title: 'post-disconnect task' }, session);

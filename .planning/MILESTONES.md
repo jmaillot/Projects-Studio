@@ -1,5 +1,22 @@
 # Milestones
 
+## v3.18 SSO Generic-IdP Extension (Shipped: 2026-12-03)
+
+**Phases completed:** 5 phases (138–142), 6 plans, 11 tasks · timeline 2026-10-22 → 2026-12-03 · milestone audit **FULLY VALIDATED** (17/17 requirements mapped Done, all 5 phases `validated` + `nyquist_compliant`, all seams WIRED) · suite 3210 tests / 3178 pass / 0 fail / 32 skipped · deferred conversational UAT for Phases 140+141 executed at close: 6/6 + 7/7 passed, 0 issues (owner-attested live smoke carried forward)
+
+**Key accomplishments:**
+- **Cert-mode `aud` injection (Phase 138).** The client-assertion audience in cert mode derives from the discovery `token_endpoint` in generic mode (entra keeps its hardcode; golden byte-pins identical).
+- **Dual-selector config (Phase 139).** `readConfig` selects Entra vs generic by the `OIDC_ISSUER_URL`/`OIDC_TENANT_ID` mutual-exclusion rule — ambiguity throws at boot, no-oracle keeps SSO off, boot log enum-only.
+- **Generic flow integration, atomic (Phase 140).** Generic OIDC now runs the full discovery-driven flow — authorize URL and cert audience from the pinned discovery document — with the callback email-trust policy extracted to a pure exported `resolveEmailTrust`, and the test-only `OIDC_ISSUER_OVERRIDE` deleted everywhere in one atomic unit.
+- **Operator surface + real-IdP ship gate (Phase 141).** Generic OIDC became a first-class documented surface: a slash-tolerant discovery join, a dual-selector operator contract, four provider recipes (Google/Okta/Keycloak/Authentik + Auth0 row) and EN/FR docs — all pinned by the doc-contract. The VERIFY-02 ship gate was executed live: both providers PASS, recorded in `141-SMOKE.md`.
+- **Tech-debt cleanup + Nyquist backfill (Phase 142).** Audit W1/W2/W3 closed (draft moved to `.planning/research/`, structural entra-only groups gate, idp-aware SSO button ×5 locales); all five phases promoted to `nyquist_compliant: true`.
+
+**Known gaps / carried debt (2 pre-existing, non-blocking):** backup-scheduler test flake under concurrency 2 (environmental, serial gate sanctioned) · 4 accepted eslint errors (`oidc.js:175/:177`, `test/oidc-docs.test.mjs:219/:225`) untouched by design.
+
+**Full detail:** [milestones/v3.18-ROADMAP.md](milestones/v3.18-ROADMAP.md) · requirements archive: [milestones/v3.18-REQUIREMENTS.md](milestones/v3.18-REQUIREMENTS.md) · audit: [milestones/v3.18-MILESTONE-AUDIT.md](milestones/v3.18-MILESTONE-AUDIT.md).
+
+---
+
 ## v3.17 Documentation Wiki (Shipped: 2026-12-02)
 
 **Phases completed:** 4 phases (134–137), 27 plans, 168 commits (`d52342cf..HEAD`), 286 files +32669/−1391 · suite 3159 tests / 3126 pass / **1 accepted red** / 32 skip · zero new npm dependencies, zero DDL, zero pin moves · milestone audit **PASSED** (16/16 requirements, 12/12 cross-phase connections wired, 4/4 E2E flows, Nyquist compliant 4/4) · human UAT: **1 owner disposition** — the full-corpus read-through was closed on an agent-verified basis, with the unread FR prose recorded as accepted residual risk.

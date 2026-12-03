@@ -2,16 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
-status: in_progress
+status: Awaiting next milestone
 stopped_at: Phase 142 complete — all phases complete
-last_updated: "2026-12-03T12:40:33.498Z"
-state_head: ecb08d9d715335512c852034287de80e92a27919
+last_updated: "2026-12-03T13:45:27.730Z"
+last_activity: 2026-12-03
+last_activity_desc: Milestone v3.18 completed and archived
+state_head: a76d2dff44436b05a2718a5958c479b4a18d60bb
 progress:
   total_phases: 5
   completed_phases: 5
   total_plans: 6
   completed_plans: 6
-  percent: 20
+  percent: 100
 ---
 
 # STATE.md — Projects Studio
@@ -24,10 +26,10 @@ progress:
 
 ## Current Position
 
-- **Phase:** 142 of 5 (v3.18 milestone capstone) — plan 142-01 executed 4/4 tasks
-- **Plan:** 142-01 done (4/4 tasks; commits `d5407cc8`, `6d4f259e`, `ad773058`, `b8ef7e39`); full suite 3210 tests / 3178 pass / 0 fail / 32 skipped; D-16 audit clean (oidc.js byte-identical across the plan)
-- **Status:** Phase 142 executed — awaiting /gsd-verify-work; v3.18 milestone ready for ship (zero known warnings; audit W1/W2/W3 closed, phases 138–141 validated)
-- **Progress:** ▰▰▰▰ 4/4 phases verified; 5/5 plans executed
+Phase: Milestone v3.18 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 
 ## Performance Metrics
 
@@ -94,3 +96,7 @@ progress:
 ### Roadmap Evolution
 
 - Phase 142 added: Tech-Debt Cleanup (W1–W3) — draft placement, generic SSO button branding, groups-claim pin (from v3.18-MILESTONE-AUDIT.md)
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone

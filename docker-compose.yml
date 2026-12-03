@@ -23,7 +23,9 @@ services:
 
   projects:
     build: .
-    image: projects-studio:1.1.1
+    # Local builds tag as projects-studio:<version>; releases publish the same
+    # version to GHCR (ghcr.io/jmaillot/projects-studio) via CI on v* tags.
+    image: ghcr.io/jmaillot/projects-studio:3.18
     container_name: projects-studio
     restart: unless-stopped
     stop_grace_period: 10s

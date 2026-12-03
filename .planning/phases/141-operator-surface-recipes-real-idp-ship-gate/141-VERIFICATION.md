@@ -1,6 +1,6 @@
 ---
 phase: 141-operator-surface-recipes-real-idp-ship-gate
-verified: 2026-12-03T10:55:21Z
+verified: 2026-12-03T14:40:00Z
 status: complete
 score: 4/4 must-haves verified
 covered_files:
@@ -9,6 +9,7 @@ covered_files:
   - .planning/phases/141-operator-surface-recipes-real-idp-ship-gate/141-01-SUMMARY.md
   - .planning/phases/141-operator-surface-recipes-real-idp-ship-gate/141-02-PLAN.md
   - .planning/phases/141-operator-surface-recipes-real-idp-ship-gate/141-02-SUMMARY.md
+  - .planning/phases/141-operator-surface-recipes-real-idp-ship-gate/141-SMOKE.md
   - README.md
   - docs/DEPLOY.md
   - docs/wiki/en/deploy-quickstart.md
@@ -18,12 +19,12 @@ covered_files:
   - oidc.js
   - test/oidc-config.test.mjs
   - test/oidc-docs.test.mjs
-covered_digest: "v2:sha256:2885959256b1f69f424b9470288ca303cd192e342ca7fea958ef9dbb196429ac"
+covered_digest: "v2:sha256:d3acb94bc9166c98575e52b85e38f12cdaabd75b38f48fa2dd6e071bb1fd2ac6"
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
-  previous_status: null
-  previous_score: null
+  previous_status: complete
+  previous_score: 4/4
   gaps_closed: []
   gaps_remaining: []
   regressions: []
@@ -42,9 +43,9 @@ human_verification:
 # Phase 141: Operator Surface, Recipes & Real-IdP Ship Gate Verification Report
 
 **Phase Goal:** A self-hoster can enable SSO against Google, Okta, Keycloak, Authentik or Auth0 by following shipped recipes, and generic SSO is proven against a real IdP before ship
-**Verified:** 2026-12-03T10:55:21Z
+**Verified:** 2026-12-03T14:40:00Z
 **Status:** human_needed (human items only; no gaps)
-**Re-verification:** No — initial verification
+**Re-verification:** Yes — after Phase 142 tech-debt cleanup (draft moved to `.planning/research/`, provider-aware SSO-button docs added)
 
 ## Goal Achievement
 
@@ -97,7 +98,9 @@ Docs phase — the only dynamic value is the smoke evidence, which flows from th
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
-| Doc-contract suite green | `node --test test/oidc-docs.test.mjs` | fail 0 | ✓ PASS |
+| Doc-contract suite green (re-verified) | `node --test test/oidc-docs.test.mjs` | tests 21 · pass 21 · fail 0 (post-142) | ✓ PASS |
+| Wiki census/WIKI-01 (re-verified) | `node --test test/wiki-validation-134.test.mjs` | tests 14 · pass 14 · fail 0 — WIKI-01 green by absence after the draft moved to `.planning/research/` | ✓ PASS |
+| Doc-contract suite green (original) | `node --test test/oidc-docs.test.mjs` | fail 0 | ✓ PASS |
 | Discovery-fix vector | `node --test test/oidc-config.test.mjs` (T15 named) | ✔ T15 pass | ✓ PASS |
 | Serial full suite at baseline | `flock /tmp/gr8r-test.lock -c 'node --test --test-concurrency=1 test/*.test.mjs'` | tests 3206 · pass 3173 · fail 1 · skipped 32 — the single fail is WIKI-01 (`draft-sso-generic-idp.md` untracked), the accepted red | ✓ PASS (baseline exact) |
 | eslint accepted sites unchanged | `npx eslint oidc.js test/oidc-docs.test.mjs` | `preserve-caught-error` oidc.js:175/:177; `no-regex-spaces` test/oidc-docs.test.mjs:219/:225 — exactly the accepted set | ✓ PASS |
@@ -123,7 +126,7 @@ No orphaned requirements: all Phase-141 IDs in REQUIREMENTS.md appear in the pla
 
 | File | Line | Pattern | Severity | Impact |
 |------|------|---------|----------|--------|
-| `docs/draft-sso-generic-idp.md` (untracked) | — | untracked docs file tripping WIKI-01 | ℹ️ Info | Accepted red per plan + orchestrator; causes the suite's single baseline fail. Do not track or delete. |
+| `docs/draft-sso-generic-idp.md` (untracked) | — | untracked docs file tripping WIKI-01 | ℹ️ Info | Accepted red per plan + orchestrator; causes the suite's single baseline fail. Do not track or delete. **Resolved by Phase 142 W1:** the draft moved to `.planning/research/draft-sso-generic-idp.md`; WIKI-01 is now green by absence (wiki-validation suite 14/14 pass). |
 | `oidc.js` | 175/:177 | pre-existing eslint `preserve-caught-error` | ℹ️ Info | Accepted, untouched per plan |
 | `test/oidc-docs.test.mjs` | 219/:225 | pre-existing eslint `no-regex-spaces` (shifted from :203/:209 by the A1 rewrite) | ℹ️ Info | Accepted, untouched per plan |
 
@@ -148,11 +151,24 @@ No (c) product defect; both identity-resolution branches (JIT + link) exercised.
 **Expected:** Tables complete and consistent; issuer triples byte-identical; `email_verified` boolean true; no secret leakage.
 **Why human:** The interactive IdP sign-ins, session cookie, SSO-button visibility and `prompt=select_account` harmlessness are browser-only attestations the agent cannot re-derive.
 
+### Re-Verification Notes (Phase 142 impact)
+
+Phase 142's tech-debt cleanup moved `docs/draft-sso-generic-idp.md` to `.planning/research/draft-sso-generic-idp.md` and its WR-01/WR-02 gap-closure (`1eb995c7`) edited `docs/DEPLOY.md`, both `deploy-sso-oidc.md` mirrors and `test/oidc-docs.test.mjs`. All Phase-141 surface checks re-verified against the current tree:
+
+- `.env.example` dual-selector block intact (`:160-168` rule, `:189` `OIDC_ISSUER_URL=`), doc-contract pin green.
+- DEPLOY §5 heading tree intact (`:341` title, `:440` Entra, `:612` Generic, four `#####` recipes at `:645/:666/:684/:702`, Auth0 row at `:741`); COMPAT-04 limits table (kid/PS256/prompt=select_account) still present.
+- Wiki EN/FR still name `OIDC_ISSUER_URL` with selector rows; wiki-validation suite 14/14 pass (WIKI-01 green by absence — the draft moved out of `docs/`).
+- Doc-contract suite 21/21 pass — the Phase-142 edits (provider-aware SSO-button wording) keep every 141-04 pin green.
+- `141-SMOKE.md` untouched: `status: complete`, both `VERIFY-02: PASS` verdicts at `:178-179`, zero `[[FILL:` survivors. Still linked (not duplicated) below.
+- `oidc.js`, `test/oidc-config.test.mjs`, `README.md`, quickstarts: no regressions (wiring evidence below unchanged).
+
+No gaps, no regressions. The owner attestation below remains ACCEPTED (2026-12-03).
+
 ## Gaps Summary
 
 No gaps. All four success criteria are delivered in the codebase: the discovery-join fix is wired and regression-tested, the dual-selector operator surface exists across `.env.example`/DEPLOY/wiki/quickstart/README with mirrored EN/FR ordinals, the doc-contract suite is green with Entra pins intact, and the VERIFY-02 evidence artifact is complete with both providers PASS. The only human items are the browser-only attestations inherent to an owner-run live smoke; status is human_needed per the decision tree (human items present, zero gaps).
 
 ---
 
-_Verified: 2026-12-03T10:55:21Z_
+_Verified: 2026-12-03T14:40:00Z (re-verified after Phase 142)_
 _Verifier: the agent (gsd-verifier)_

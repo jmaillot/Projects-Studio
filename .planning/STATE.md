@@ -20,7 +20,7 @@ current_phase_name: tech-debt-cleanup-draft-placement-generic-sso-button-brandin
 ## Project Reference
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
-- **Current milestone:** v3.18 — SSO Generic-IdP Extension (owner-locked design `docs/draft-sso-generic-idp.md` §9 + 4 owner rulings: issuer shape with one-trailing-slash acceptance and path-allowed loopback, generic cert mode Entra-validated-only, real-IdP smoke test as ship gate against **Authentik + Google**)
+- **Current milestone:** v3.18 — SSO Generic-IdP Extension (owner-locked design `.planning/research/draft-sso-generic-idp.md` §9 [moved from `docs/` by Phase 142 W1/D-01] + 4 owner rulings: issuer shape with one-trailing-slash acceptance and path-allowed loopback, generic cert mode Entra-validated-only, real-IdP smoke test as ship gate against **Authentik + Google**)
 - **Current focus:** Phase 141 — Operator Surface, Recipes & Real-IdP Ship Gate
 
 ## Current Position
@@ -32,8 +32,8 @@ current_phase_name: tech-debt-cleanup-draft-placement-generic-sso-button-brandin
 
 ## Performance Metrics
 
-- Suite baseline: 3182 tests / 1 accepted red (`WIKI-01` untriaged-draft fence — do NOT "fix"); post-Phase-140 full gate: 3198 tests / 3165 pass / 1 fail / 32 skipped (the single red is WIKI-01)
-- Post-141-01 full gate (serial, V8): 3206 tests / 3173 pass / 1 fail / 32 skipped — the single red is still WIKI-01 (`docs/draft-sso-generic-idp.md` absent from `134-TRIAGE.md`); one transient `backup-scheduler` flake observed once and green 3/3 in isolation + on re-run (documented in 141-01-SUMMARY.md)
+- Suite baseline: 3206 tests / 3174 pass / 0 fail / 32 skipped (Phase 142 W1/D-15 re-base — the WIKI-01 accepted red is closed; `WIKI-01` now green by absence, never weaken the gate); post-Phase-140 full gate was 3198 tests / 3165 pass / 1 fail / 32 skipped (the single red was WIKI-01)
+- Post-142-W1 full gate (serial, V8): 3206 tests / 3174 pass / 0 fail / 32 skipped — WIKI-01 green by absence (draft moved to `.planning/research/draft-sso-generic-idp.md`, Phase 142 D-01/D-02); post-141-01 full gate was 3206 tests / 3173 pass / 1 fail / 32 skipped (the single red was WIKI-01, with one transient `backup-scheduler` flake documented in 141-01-SUMMARY.md)
 - Zero new runtime dependencies · zero DDL · zero pin moves (targets for this milestone)
 - Pins: data-a 634 / data-v 95 / data-r 64 / verbs 86
 

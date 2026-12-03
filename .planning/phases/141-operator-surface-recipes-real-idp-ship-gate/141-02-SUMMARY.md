@@ -36,7 +36,7 @@ One redaction pass was needed **before** commit: the owner's initial paste conta
 
 ## Untouched by design
 
-`oidc.js` / `server.js` beyond the already-shipped D-141-14 fix · `docs/` byte-identical · `REQUIREMENTS.md` / `ROADMAP.md` not edited by this plan · `docs/draft-sso-generic-idp.md` still untracked-accepted.
+`oidc.js` / `server.js` beyond the already-shipped D-141-14 fix · `docs/` byte-identical · `REQUIREMENTS.md` / `ROADMAP.md` not edited by this plan · `docs/draft-sso-generic-idp.md` still untracked-accepted. [Phase 142 W1: the draft moved to `.planning/research/draft-sso-generic-idp.md`; WIKI-01 green by absence.]
 
 ## Next
 

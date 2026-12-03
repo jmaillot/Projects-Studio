@@ -178,7 +178,7 @@ Each task was committed atomically:
 - Stripped the slash on a local constant rather than normalising `config.issuer` — the latter would break discovery for slash-free providers and the id_token `iss` pin for slashed ones.
 - Kept the Entra block byte-preserving (position and heading depth only) and verified it by running `test/oidc-docs.test.mjs` immediately after the move, before writing new prose.
 - Rendered the wiki's pointer to the recipes as inline code (`docs/DEPLOY.md` → `Generic OIDC providers` → the `#####` headings), because the wiki renderer dead-texts escaping hrefs and D-01 forbids invented GitHub URLs.
-- Left the accepted reds alone: WIKI-01 (untracked `docs/draft-sso-generic-idp.md`) and the pre-existing eslint sites.
+- Left the accepted reds alone: WIKI-01 (untracked `docs/draft-sso-generic-idp.md`) and the pre-existing eslint sites. [Phase 142 W1: the draft moved to `.planning/research/draft-sso-generic-idp.md`; WIKI-01 green by absence.]
 
 ## Deviations from Plan
 

@@ -60,7 +60,7 @@ Requirements: DOCS-01, DOCS-02, DOCS-03, DOCS-04, COMPAT-04, VERIFY-02 (amended 
 ## Canonical References
 
 ### Owner-locked design
-- `docs/draft-sso-generic-idp.md` §10.1 (`.env.example` block), §10.2 (DEPLOY/wiki section + recipe skeletons), §10.3 (doc-contract expectations) — **untracked**, read-only, never edited (its presence causes the accepted `WIKI-01` red).
+- `.planning/research/draft-sso-generic-idp.md` §10.1 (`.env.example` block), §10.2 (DEPLOY/wiki section + recipe skeletons), §10.3 (doc-contract expectations) — **untracked**, read-only, never edited (its presence causes the accepted `WIKI-01` red). [Phase 142 W1: moved from `docs/draft-sso-generic-idp.md`; WIKI-01 green by absence.]
 - Its §10.2 says "two subsections"; D-141-6 refines that into `#### Microsoft Entra` + `#### Generic OIDC providers` with per-provider `#####` recipes.
 
 ### Milestone artifacts

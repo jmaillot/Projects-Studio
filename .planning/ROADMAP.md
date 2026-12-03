@@ -2,9 +2,9 @@
 
 ## Milestone v3.18 — SSO Generic-IdP Extension
 
-**Goal:** Support any standard OIDC provider (Google, Okta, Keycloak, Authentik, Auth0…) in addition to Microsoft Entra, with zero behavior change for existing Entra deployments — implementing the owner-locked design in `docs/draft-sso-generic-idp.md` (§9) as amended by the three owner rulings (issuer shape, loopback carve-out, generic cert mode Entra-validated-only, real-IdP smoke test as ship gate).
+**Goal:** Support any standard OIDC provider (Google, Okta, Keycloak, Authentik, Auth0…) in addition to Microsoft Entra, with zero behavior change for existing Entra deployments — implementing the owner-locked design in `.planning/research/draft-sso-generic-idp.md` (§9, moved from `docs/` by Phase 142 W1/D-01) as amended by the three owner rulings (issuer shape, loopback carve-out, generic cert mode Entra-validated-only, real-IdP smoke test as ship gate).
 
-**Suite baseline:** 3159 tests / 1 accepted red (`WIKI-01` untriaged-draft fence — do NOT plan work that "fixes" it). Zero new runtime dependencies, zero DDL, zero pin moves.
+**Suite baseline:** 3159 tests / 1 accepted red (`WIKI-01` untriaged-draft fence — do NOT plan work that "fixes" it). Zero new runtime dependencies, zero DDL, zero pin moves. [Phase 142 W1/D-15: W1 resolved the fence by moving the draft to `.planning/research/` — the accepted red is closed; baseline re-based to 3174 pass / 0 fail / 32 skipped, see STATE.md.]
 
 ## Phases
 
@@ -94,7 +94,7 @@ Plans:
 
 ### Phase 142: Tech-Debt Cleanup (W1–W3)
 
-**Goal:** Close the three non-blocking warnings from the v3.18 milestone audit: (W1) resolve the `docs/draft-sso-generic-idp.md` placement that trips the WIKI-01 triage gate (move to `.planning/` or commit deliberately); (W2) add a structural `idp === 'entra'` gate to the groups-claim pass plus a pin test proving generic-mode groups never match (removes the implicit GUID-shape-only scoping); (W3) make the login SSO button label/branding generic-IdP aware instead of hardcoded "Continue with Microsoft" (src/pages/auth.js:74, locale key `page.auth.continueMicrosoft`, 5 locales).
+**Goal:** Close the three non-blocking warnings from the v3.18 milestone audit: (W1) resolve the untracked SSO design draft's placement (`draft-sso-generic-idp.md` — resolved by Phase 142 W1/D-01: moved to `.planning/research/`, WIKI-01 green by absence); (W2) add a structural `idp === 'entra'` gate to the groups-claim pass plus a pin test proving generic-mode groups never match (removes the implicit GUID-shape-only scoping); (W3) make the login SSO button label/branding generic-IdP aware instead of hardcoded "Continue with Microsoft" (src/pages/auth.js:74, locale key `page.auth.continueMicrosoft`, 5 locales).
 **Requirements**: TBD
 **Depends on:** Phase 141
 **Plans:** 1 plan

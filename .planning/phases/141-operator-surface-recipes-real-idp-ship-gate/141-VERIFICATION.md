@@ -1,7 +1,7 @@
 ---
 phase: 141-operator-surface-recipes-real-idp-ship-gate
 verified: 2026-12-03T14:40:00Z
-status: complete
+status: passed
 score: 4/4 must-haves verified
 covered_files:
   - .env.example
@@ -19,6 +19,7 @@ covered_files:
   - oidc.js
   - test/oidc-config.test.mjs
   - test/oidc-docs.test.mjs
+
 covered_digest: "v2:sha256:d3acb94bc9166c98575e52b85e38f12cdaabd75b38f48fa2dd6e071bb1fd2ac6"
 behavior_unverified: 0
 overrides_applied: 0

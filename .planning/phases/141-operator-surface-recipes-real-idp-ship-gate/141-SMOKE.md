@@ -1,5 +1,5 @@
 ---
-status: evidence-complete
+status: complete
 phase: 141
 providers: [google, authentik]
 verdict: PASS
@@ -185,3 +185,12 @@ Per D-141-13, a **(c) product defect stops the phase**: the evidence stays in th
 phase escalates to the owner, and `oidc.js` / `server.js` are **not** patched inside this
 phase. A FAIL recorded as (a) or (b) is fixed at the operator/IdP level and re-run — the
 checklist is never rewritten to make a failure disappear.
+
+## Handoff to 141-VERIFICATION.md
+
+The phase verifier must add a `## Live smoke (VERIFY-02)` section to `141-VERIFICATION.md`
+that **links** `[141-SMOKE.md](./141-SMOKE.md)` — it must not duplicate the evidence tables.
+That section records: the run date (2026-12-03) and operator initials (JM), and repeats the
+per-provider one-liners verbatim from the `VERIFY-02:` lines above (both PASS). The tables
+in this file are the single source of truth; anything beyond the link and the two one-liners
+is duplication.

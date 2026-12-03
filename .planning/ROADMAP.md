@@ -11,7 +11,7 @@
 - [x] **Phase 138: Cert-mode `aud` Injection** - Inject `aud` as an explicit dep of `buildClientAssertion`; entra goldens byte-frozen, generic `aud` = discovery `token_endpoint`
 - [x] **Phase 139: Dual-Selector Config (`readConfig`)** - `OIDC_ISSUER_URL` vs `OIDC_TENANT_ID` selector branch with fail-closed validation, boot log `idp=` suffix, full rule-table test coverage
 - [x] **Phase 140: Generic Flow Integration + Override Deletion (ATOMIC)** - Discovery-driven generic mode end-to-end, entra-only callback policy, `OIDC_ISSUER_OVERRIDE` deleted atomically with mock migration
-- [ ] **Phase 141: Operator Surface, Recipes & Real-IdP Ship Gate** - Docs/recipes for generic providers + real-IdP live smoke test executed as the ship requirement
+- [x] **Phase 141: Operator Surface, Recipes & Real-IdP Ship Gate** - Docs/recipes for generic providers + real-IdP live smoke test executed as the ship requirement
 
 ## Phase Details
 
@@ -81,7 +81,7 @@ Plans:
 - [x] 141-01-PLAN.md — discovery-join fix (D-141-14) + `.env.example` dual selector + DEPLOY §5 restructure, recipes and doc-contract pins + wiki EN/FR
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 141-02-PLAN.md — `141-SMOKE.md` checklist, owner-run Authentik + Google live smoke, VERIFY-02 verdict
+- [x] 141-02-PLAN.md — `141-SMOKE.md` checklist, owner-run Authentik + Google live smoke, VERIFY-02 verdict
 
 ## Progress
 
@@ -90,4 +90,4 @@ Plans:
 | 138. Cert-mode `aud` Injection | 1/1 | Complete ✓ | 2026-12-02 |
 | 139. Dual-Selector Config (`readConfig`) | 1/1 | Complete ✓ | 2026-12-02 |
 | 140. Generic Flow Integration + Override Deletion (ATOMIC) | 1/1 | Complete ✓ | 2026-12-02 |
-| 141. Operator Surface, Recipes & Real-IdP Ship Gate | 1/2 | In Progress|  |
+| 141. Operator Surface, Recipes & Real-IdP Ship Gate | 2/2 | In Progress|  |

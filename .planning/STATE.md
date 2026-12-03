@@ -3,9 +3,9 @@ gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
 status: in_progress
-stopped_at: Plan 141-01 complete — 141-02 (owner-run Authentik + Google smoke) next
-last_updated: "2026-12-02T23:45:00.000Z"
-state_head: 546b2f0b5d296edcc8354aa212c74e1559da66a4
+stopped_at: 141-02 complete — both VERIFY-02 verdicts PASS; phase verifier (141-VERIFICATION.md) next
+last_updated: "2026-12-03T10:45:00.000Z"
+state_head: cefc8ac2e2b95bd2b3326a0e9d9cebd6e36a4a90
 progress:
   total_phases: 4
   completed_phases: 3
@@ -25,10 +25,10 @@ current_phase_name: Operator Surface, Recipes & Real-IdP Ship Gate
 
 ## Current Position
 
-- **Phase:** 141 of 141 (v3.18); phases 138–140 complete and verified; Plan 141-01 complete
-- **Plan:** 141-01 done (6/6 tasks; commits `966c7f23`, `11529781`, `fa2b5b4c`, `883cdd6c`, `6e093296`, `546b2f0b`); next is `141-02` (wave 2, blocking owner smoke → `141-SMOKE.md` → VERIFY-02)
-- **Status:** Ready to run 141-02 — the operator surface, recipes and doc-contract pins are shipped; only the owner-run Authentik + Google live sign-ins remain
-- **Progress:** ▰▰▰▱ 3/4 phases verified; 4/5 plans executed
+- **Phase:** 141 of 141 (v3.18); phases 138–140 complete and verified; Plans 141-01 + 141-02 executed
+- **Plan:** 141-02 done (3/3 tasks; commits `815a7abe`, `b254aae0`, `cefc8ac2`); VERIFY-02 recorded **PASS for both providers** in `141-SMOKE.md` (status `complete`, 0 `[[FILL` cells, gate B green)
+- **Status:** Phase 141 execution complete — only the phase verifier (`141-VERIFICATION.md`, goal-backward) remains before the phase can be marked verified and the milestone audited
+- **Progress:** ▰▰▰▱ 3/4 phases verified; 5/5 plans executed
 
 ## Performance Metrics
 

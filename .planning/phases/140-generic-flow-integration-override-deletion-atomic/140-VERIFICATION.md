@@ -1,6 +1,6 @@
 ---
 phase: 140-generic-flow-integration-override-deletion-atomic
-verified: 2026-12-02T20:21:47Z
+verified: 2026-12-03T00:00:00Z
 status: passed
 score: 8/8 must-haves verified
 covered_files:
@@ -14,27 +14,29 @@ covered_files:
   - test/domain-admission-sso.test.mjs
   - test/groups-sso.test.mjs
   - test/helpers/oidc-idp.mjs
+  - test/oidc-assertion.test.mjs
   - test/oidc-byte-pin.test.mjs
   - test/oidc-config.test.mjs
   - test/oidc-docs.test.mjs
   - test/oidc-sso.test.mjs
-covered_digest: "v2:sha256:6a9bf184ab1d4dcf4f6534236c3d50d2324ba1517e433068677f5644e0faffd6"
+covered_digest: "v2:sha256:527a4f030e70b0682c3ff3b8e6a76e6ba919a2f4f463de9557c6f208fdc3d6fa"
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
-  previous_status: none
-  previous_score: n/a
+  previous_status: passed
+  previous_score: 8/8
   gaps_closed: []
   gaps_remaining: []
   regressions: []
+  trigger: "Phase 142 commits (966c7f23, 6d4f259e, ad773058) touched oidc.js and server.js after this verification ran — digest refreshed, all truths re-verified against current source, all suites re-run green."
 ---
 
 # Phase 140: Generic Flow Integration + Override Deletion (ATOMIC) — Verification Report
 
 **Phase Goal:** Generic mode runs the full OIDC flow from discovery with no provider-specific branches; Entra deployments are byte-identical; the test-only `OIDC_ISSUER_OVERRIDE` is gone.
-**Verified:** 2026-12-02T20:21:47Z
+**Verified:** 2026-12-03T00:00:00Z
 **Status:** passed
-**Re-verification:** No — initial verification
+**Re-verification:** Yes — after Phase 142 (tech-debt cleanup, commits `966c7f23`/`6d4f259e`/`ad773058`) touched `oidc.js` and `server.js`; fresh `covered_files` digest, source re-checked against current tree, all suites re-executed green (config+assertion+byte-pin 105 pass, sso+groups+domain 109 pass, docs 21 pass; only the 2 pre-existing `preserve-caught-error` lint errors at `oidc.js:175/177` remain). No regressions: discovery derivation (`oidc.js:605`), generic completeness guard (`:568`), `email_verified === true` literal (`:266/275`), cert `aud` (`:664`), `await` buildAuthUrl (`server.js:6922`), `resolveEmailTrust` delegation (`server.js:6978`), override grep still 0 hits.
 **Commit verified:** `6f408ec2` (feat, 12 files, +359/−177) — tree unchanged since (`2593d1e8` touches only `.planning/`; working tree clean except the untracked draft).
 
 ## Goal Achievement
@@ -140,7 +142,18 @@ None. All must-have truths are exercised by passing unit/e2e vectors; no behavio
 
 None. All 8 must-have truths and all 5 roadmap success criteria are verified against source + executed gates. `OIDC_ISSUER_OVERRIDE` has zero occurrences outside `.planning/` and the untracked draft; the mock and all suites boot generic via `OIDC_ISSUER_URL` and run green; Entra behavior is byte-frozen (assertion test untouched, byte-pin green). Only the accepted WIKI-01 red remains.
 
+## Re-Verification (2026-12-03, after Phase 142)
+
+| Check | Command | Result | Status |
+|-------|---------|--------|--------|
+| Truth re-check | grep/read current `oidc.js` + `server.js` | `:605` discovery base, `:568` completeness guard, `:266/275` `=== true` literal, `:664` aud, `:621/670` token_endpoint; `server.js:6922` await, `:6978` delegation | ✓ 8/8 unchanged |
+| Override deletion | `grep OIDC_ISSUER_OVERRIDE` in prod + tests | 0 hits everywhere (only `.planning/` + untracked draft) | ✓ PASS |
+| V2-style | `node --test oidc-config oidc-assertion oidc-byte-pin` | 105 pass / 0 fail | ✓ PASS |
+| V3-style | `node --test oidc-sso groups-sso domain-admission-sso` (fresh `/tmp/projects-*`) | 109 pass / 0 fail | ✓ PASS |
+| Docs | `node --test oidc-docs` | 21 pass / 0 fail | ✓ PASS |
+| Lint | `npx eslint oidc.js server.js` | only the 2 pre-existing `preserve-caught-error` @ `oidc.js:175/177` | ✓ PASS |
+
 ---
 
-_Verified: 2026-12-02T20:21:47Z_
+_Verified: 2026-12-03T00:00:00Z (re-verified after Phase 142)_
 _Verifier: the agent (gsd-verifier)_

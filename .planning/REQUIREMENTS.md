@@ -57,22 +57,22 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FLOW-02 | Phase 138 | Pending |
-| CONFIG-01 | Phase 139 | Pending |
-| CONFIG-02 | Phase 139 | Pending |
-| CONFIG-03 | Phase 139 | Pending |
-| CONFIG-04 | Phase 139 | Pending |
-| VERIFY-01 | Phase 139 | Pending |
-| FLOW-01 | Phase 140 | Pending |
-| FLOW-03 | Phase 140 | Pending |
-| COMPAT-01 | Phase 140 | Pending |
-| COMPAT-02 | Phase 140 | Pending |
-| COMPAT-03 | Phase 140 | Pending |
-| DOCS-01 | Phase 141 | Pending |
-| DOCS-02 | Phase 141 | Pending |
-| DOCS-03 | Phase 141 | Pending |
-| DOCS-04 | Phase 141 | Pending |
-| COMPAT-04 | Phase 141 | Pending |
-| VERIFY-02 | Phase 141 | Pending |
+| FLOW-02 | Phase 138 | Done [x] |
+| CONFIG-01 | Phase 139 | Done [x] |
+| CONFIG-02 | Phase 139 | Done [x] |
+| CONFIG-03 | Phase 139 | Done [x] |
+| CONFIG-04 | Phase 139 | Done [x] |
+| VERIFY-01 | Phase 139 | Done [x] |
+| FLOW-01 | Phase 140 | Done [x] |
+| FLOW-03 | Phase 140 | Done [x] |
+| COMPAT-01 | Phase 140 | Done [x] |
+| COMPAT-02 | Phase 140 | Done [x] |
+| COMPAT-03 | Phase 140 | Done [x] |
+| DOCS-01 | Phase 141 | Done [x] |
+| DOCS-02 | Phase 141 | Done [x] |
+| DOCS-03 | Phase 141 | Done [x] |
+| DOCS-04 | Phase 141 | Done [x] |
+| COMPAT-04 | Phase 141 | Done [x] |
+| VERIFY-02 | Phase 141 | Done [x] |
 
 Coverage: 17/17 requirement rows mapped — 16 v1 requirements, each to exactly one phase (VERIFY-01 is owned by Phase 139 where the rule-table test file lives; Phase 138 delivers its generic-`aud` cert vectors as a contributing plan).

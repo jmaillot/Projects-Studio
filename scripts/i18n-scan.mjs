@@ -1313,6 +1313,22 @@ export const DEAD_KEY_ALLOWLIST = Object.freeze([
   'file.count', // the many-member (compact French) plural fixture
   'page.members.visReason.', // built from the visibility endpoint's coarse reason code (members.js, Phase 52)
   'kanban.section.', // the wave-4 board-section builder renders these from section type ids (board.js, Phase 55)
+  // Phase 143 (D-21): the frozen time-tracking catalogue committed AHEAD of its consumers — Wave 2 (plans 01–04) builds the literal call sites (the drawer time section + log-time popover, the board/table time column, the per-project time sheet). Entries expire as those plans land their t() sites.
+  'page.time.', // 02 drawer time section + 04 time sheet surfaces (Wave 2)
+  'popover.logtime.', // 02 the log-time popover (Wave 2)
+  'page.field.logTime', // 02 the drawer's Log time field label (Wave 2)
+  'page.columns.time', // 03 the board/table time column (Wave 2)
+  'page.project.tab.time', // 04 the project Time tab (Wave 2)
+  'a11y.logTime', // 02 the time-section opener accessible name (Wave 2)
+  'a11y.editTimeEntry', // 02 the entry edit control name (Wave 2)
+  'a11y.deleteTimeEntry', // 02 the entry delete control name (Wave 2)
+  'a11y.timeTotal', // 02 the section total aria (Wave 2)
+  'a11y.timeChip', // 03 the column chip aria (Wave 2)
+  'a11y.timeRange', // 04 the range-filter aria (Wave 2)
+  'act.verb.loggedTimeOn', // 02/03 activity verb — rendered from the server verb id lookup (Wave 2)
+  'act.verb.editedTimeOn', // 02/03 activity verb (Wave 2)
+  'act.verb.removedTimeOn', // 02/03 activity verb (Wave 2)
+  'act.extra.timeSet', // 02 activity extra, built from the row's extra.kind (Wave 2)
 ]);
 
 /* The t/tFor call sites of a source text are ONE input of the reference

@@ -1,7 +1,7 @@
 ---
 phase: 141-operator-surface-recipes-real-idp-ship-gate
 verified: 2026-12-03T10:55:21Z
-status: human_needed
+status: complete
 score: 4/4 must-haves verified
 covered_files:
   - .env.example
@@ -36,6 +36,7 @@ human_verification:
   - test: "Accept the recorded VERIFY-02 live-smoke evidence as the ship-gate attestation (or re-witness a sign-in)"
     expected: "Both provider blocks in 141-SMOKE.md are complete, internally consistent, and match the recipes; the owner (JM) confirms the runs happened as recorded"
     why_human: "The interactive IdP sign-ins were owner-executed in a real browser; the agent cannot re-derive browser-only attestations (session, SSO button visibility, prompt=select_account harmlessness)"
+    result: "ACCEPTED by owner (JM) on 2026-12-03 — no re-witness needed; the owner personally performed both sign-ins recorded in 141-SMOKE.md and confirms the tables match the runs"
 ---
 
 # Phase 141: Operator Surface, Recipes & Real-IdP Ship Gate Verification Report

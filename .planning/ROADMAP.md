@@ -90,4 +90,4 @@ Plans:
 | 138. Cert-mode `aud` Injection | 1/1 | Complete ✓ | 2026-12-02 |
 | 139. Dual-Selector Config (`readConfig`) | 1/1 | Complete ✓ | 2026-12-02 |
 | 140. Generic Flow Integration + Override Deletion (ATOMIC) | 1/1 | Complete ✓ | 2026-12-02 |
-| 141. Operator Surface, Recipes & Real-IdP Ship Gate | 2/2 | In Progress|  |
+| 141. Operator Surface, Recipes & Real-IdP Ship Gate | 2/2 | Complete ✓ | 2026-12-03 |

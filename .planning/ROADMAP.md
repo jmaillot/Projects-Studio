@@ -91,3 +91,13 @@ Plans:
 | 139. Dual-Selector Config (`readConfig`) | 1/1 | Complete ✓ | 2026-12-02 |
 | 140. Generic Flow Integration + Override Deletion (ATOMIC) | 1/1 | Complete ✓ | 2026-12-02 |
 | 141. Operator Surface, Recipes & Real-IdP Ship Gate | 2/2 | Complete ✓ | 2026-12-03 |
+
+### Phase 142: Tech-Debt Cleanup (W1–W3)
+
+**Goal:** Close the three non-blocking warnings from the v3.18 milestone audit: (W1) resolve the `docs/draft-sso-generic-idp.md` placement that trips the WIKI-01 triage gate (move to `.planning/` or commit deliberately); (W2) add a structural `idp === 'entra'` gate to the groups-claim pass plus a pin test proving generic-mode groups never match (removes the implicit GUID-shape-only scoping); (W3) make the login SSO button label/branding generic-IdP aware instead of hardcoded "Continue with Microsoft" (src/pages/auth.js:74, locale key `page.auth.continueMicrosoft`, 5 locales).
+**Requirements**: TBD
+**Depends on:** Phase 141
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 142 to break down)

@@ -12,6 +12,7 @@
 - [x] **Phase 139: Dual-Selector Config (`readConfig`)** - `OIDC_ISSUER_URL` vs `OIDC_TENANT_ID` selector branch with fail-closed validation, boot log `idp=` suffix, full rule-table test coverage
 - [x] **Phase 140: Generic Flow Integration + Override Deletion (ATOMIC)** - Discovery-driven generic mode end-to-end, entra-only callback policy, `OIDC_ISSUER_OVERRIDE` deleted atomically with mock migration
 - [x] **Phase 141: Operator Surface, Recipes & Real-IdP Ship Gate** - Docs/recipes for generic providers + real-IdP live smoke test executed as the ship requirement
+- [x] **Phase 142: Tech-Debt Cleanup (W1–W3)** - Draft placement (WIKI-01 closed), structural idp-enum groups gate + both-branch pins, oidcIdp config echo + generic-IdP-aware SSO button, Nyquist backfill 138–141
 
 ## Phase Details
 
@@ -91,13 +92,14 @@ Plans:
 | 139. Dual-Selector Config (`readConfig`) | 1/1 | Complete ✓ | 2026-12-02 |
 | 140. Generic Flow Integration + Override Deletion (ATOMIC) | 1/1 | Complete ✓ | 2026-12-02 |
 | 141. Operator Surface, Recipes & Real-IdP Ship Gate | 2/2 | Complete ✓ | 2026-12-03 |
+| 142. Tech-Debt Cleanup (W1–W3) | 1/1 | Executed (awaiting verify-work) | 2026-12-03 |
 
 ### Phase 142: Tech-Debt Cleanup (W1–W3)
 
 **Goal:** Close the three non-blocking warnings from the v3.18 milestone audit: (W1) resolve the untracked SSO design draft's placement (`draft-sso-generic-idp.md` — resolved by Phase 142 W1/D-01: moved to `.planning/research/`, WIKI-01 green by absence); (W2) add a structural `idp === 'entra'` gate to the groups-claim pass plus a pin test proving generic-mode groups never match (removes the implicit GUID-shape-only scoping); (W3) make the login SSO button label/branding generic-IdP aware instead of hardcoded "Continue with Microsoft" (src/pages/auth.js:74, locale key `page.auth.continueMicrosoft`, 5 locales).
 **Requirements**: TBD
 **Depends on:** Phase 141
-**Plans:** 1 plan
+**Plans:** 1/1 plans executed
 
 Plans:
-- [ ] 142-01-PLAN.md — W1 draft move + baseline re-base → W2 structural idp-enum groups gate + both-branch pins → W3 oidcIdp echo + generic SSO button → Nyquist backfill 138–141
+- [x] 142-01-PLAN.md — W1 draft move + baseline re-base → W2 structural idp-enum groups gate + both-branch pins → W3 oidcIdp echo + generic SSO button → Nyquist backfill 138–141

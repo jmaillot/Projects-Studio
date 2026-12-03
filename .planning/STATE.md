@@ -3,15 +3,15 @@ gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
 status: in_progress
-stopped_at: Phase 142 context gathered
-last_updated: "2026-12-03T11:37:57.579Z"
-state_head: 6325366ce8f2849c3ce4a394521ec34fd9d8452a
+stopped_at: Completed 142-01-PLAN.md
+last_updated: "2026-12-03T12:28:12.874Z"
+state_head: b8ef7e3979192a14500a947cd9edb3285a838e2f
 progress:
   total_phases: 5
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 6
-  completed_plans: 5
-  percent: 0
+  completed_plans: 6
+  percent: 100
 current_phase_name: tech-debt-cleanup-draft-placement-generic-sso-button-brandin
 ---
 
@@ -21,13 +21,13 @@ current_phase_name: tech-debt-cleanup-draft-placement-generic-sso-button-brandin
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
 - **Current milestone:** v3.18 — SSO Generic-IdP Extension (owner-locked design `.planning/research/draft-sso-generic-idp.md` §9 [moved from `docs/` by Phase 142 W1/D-01] + 4 owner rulings: issuer shape with one-trailing-slash acceptance and path-allowed loopback, generic cert mode Entra-validated-only, real-IdP smoke test as ship gate against **Authentik + Google**)
-- **Current focus:** Phase 141 — Operator Surface, Recipes & Real-IdP Ship Gate
+- **Current focus:** Phase 142 — Tech-Debt Cleanup (W1–W3 + Nyquist backfill) — executed
 
 ## Current Position
 
-- **Phase:** 141 of 141 (v3.18) — verified; phases 138–141 all complete and verified
-- **Plan:** 141-02 done (3/3 tasks; commits `815a7abe`, `b254aae0`, `cefc8ac2`); VERIFY-02 recorded **PASS for both providers** in `141-SMOKE.md` (status `complete`, 0 `[[FILL` cells, gate B green)
-- **Status:** Phase 141 verified 4/4 (owner accepted VERIFY-02 attestation 2026-12-03) — milestone ready for audit
+- **Phase:** 142 of 5 (v3.18 milestone capstone) — plan 142-01 executed 4/4 tasks
+- **Plan:** 142-01 done (4/4 tasks; commits `d5407cc8`, `6d4f259e`, `ad773058`, `b8ef7e39`); full suite 3210 tests / 3178 pass / 0 fail / 32 skipped; D-16 audit clean (oidc.js byte-identical across the plan)
+- **Status:** Phase 142 executed — awaiting /gsd-verify-work; v3.18 milestone ready for ship (zero known warnings; audit W1/W2/W3 closed, phases 138–141 validated)
 - **Progress:** ▰▰▰▰ 4/4 phases verified; 5/5 plans executed
 
 ## Performance Metrics
@@ -36,6 +36,12 @@ current_phase_name: tech-debt-cleanup-draft-placement-generic-sso-button-brandin
 - Post-142-W1 full gate (serial, V8): 3206 tests / 3174 pass / 0 fail / 32 skipped — WIKI-01 green by absence (draft moved to `.planning/research/draft-sso-generic-idp.md`, Phase 142 D-01/D-02); post-141-01 full gate was 3206 tests / 3173 pass / 1 fail / 32 skipped (the single red was WIKI-01, with one transient `backup-scheduler` flake documented in 141-01-SUMMARY.md)
 - Zero new runtime dependencies · zero DDL · zero pin moves (targets for this milestone)
 - Pins: data-a 634 / data-v 95 / data-r 64 / verbs 86
+
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 142 P01 | 2691s | 4 tasks | 27 files |
 
 ## Requirements Coverage (16/16 mapped)
 
@@ -57,6 +63,9 @@ current_phase_name: tech-debt-cleanup-draft-placement-generic-sso-button-brandin
 
 - D-141-1..13 (recorded in 141-CONTEXT.md): VERIFY-02 amended by owner ruling 4 to **Authentik + Google** (both required, no downgrade); owner executes the live sign-ins, the agent ships the checklist + `141-SMOKE.md`; recipes canonical in DEPLOY.md (`#### Microsoft Entra` + `#### Generic OIDC providers` with per-provider `#####`), wiki = summary + inline-code pointers (the renderer dead-texts hrefs outside `/wiki`), EN/FR 1:1; the stale activation sentence (DEPLOY `:370`, `.env.example:160`) is rewritten to the 139 dual selector with its two pinned assertions updated; loopback + path issuer accepted (ruling 1's "(still no path/query)" corrected, no code change); Google = Web client in secret mode; smoke-finding escalation policy (a product defect stops the phase)
 - D-141-14 (owner ruling 5, from research): the discovery join was wrong for trailing-slash issuers — `ensureDisco` built `${issuer}/.well-known/...` while the validator preserves one slash (`oidc.js:554` + `:239`); Auth0 404s today (observed), Authentik almost certainly. Fix: strip the slash for the discovery URL only, keep `doc.issuer === config.issuer` (`:555`) and `claims.iss === issuer` (`:464`) exact, add one regression vector; Entra is a no-op
+- [Phase 142]: D-08 realized as forced-unmapped guard form (no re-indent); entra test harness = env-gated NODE_OPTIONS --import preload in the server child (Rule 3: child-process interception)
+- [Phase 142]: W1 closed the accepted WIKI-01 red by absence; baseline re-based to 3174/0/32 then 3178/0/32 after W2/W3 pins
+- [Phase 142]: Nyquist backfill: 138-141 VALIDATION.md promoted (validated/true); 138 Manual-Only grep gate automated; auditor ran inline (subagent depth limit)
 
 ### Blockers
 
@@ -74,9 +83,9 @@ current_phase_name: tech-debt-cleanup-draft-placement-generic-sso-button-brandin
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T11:19:10.207Z
-**Stopped at:** Phase 142 context gathered
-**Resume file:** .planning/phases/142-tech-debt-cleanup-draft-placement-generic-sso-button-brandin/142-CONTEXT.md
+**Last session:** 2026-12-03T12:28:12.825Z
+**Stopped at:** Completed 142-01-PLAN.md
+**Resume file:** None
 - **Last action:** Executed Phase 141 Plan 01 — 6/6 tasks, 6 atomic commits (`966c7f23`…`546b2f0b`): D-141-14 trailing-slash discovery fix + T15 vector, `.env.example` dual selector, DEPLOY §5 restructure with four provider recipes, wiki EN/FR selector-aware surface + generic section, provider-neutral quickstart/README; full serial suite green apart from the accepted WIKI-01 red
 - **Next:** `/gsd-execute-phase 141` for plan 141-02 — ship `141-SMOKE.md`, owner runs the Authentik + Google live sign-ins, record the VERIFY-02 verdict
 - **Recent commits:** `161af405` → `6f408ec2` → `2593d1e8` → `dcdf0e27` → `786f39e2` → `208fd202`

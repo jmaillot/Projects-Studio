@@ -293,12 +293,16 @@ test('DEPLOY.md §5 restructure: OIDC title, Entra subsection, generic subsectio
   }
   assert.match(deploy, /`prompt=select_account` is hardcoded in the authorize request for every mode/, 'the select_account quirk');
 
-  /* the generic-section UI-label note, sliced to the next ## heading */
+  /* the generic-section UI-label note, sliced to the next ## heading — D-06:
+     the label is provider-aware (oidcIdp enum), generic shows "Continue with SSO" */
   const start = deploy.indexOf('#### Generic OIDC providers');
   assert.ok(start > 0, 'the generic section exists');
   const nextH2 = deploy.indexOf('\n## ', start);
   const generic = deploy.slice(start, nextH2 > 0 ? nextH2 : undefined);
-  assert.ok(generic.includes('Continue with Microsoft'), 'the generic section explains the UI label');
+  assert.ok(generic.includes('Continue with Microsoft'), 'the generic section still names the Entra label');
+  assert.ok(generic.includes('Continue with SSO'), 'the generic section names the generic-provider label');
+  assert.ok(generic.includes('oidcIdp'), 'the generic section cites the boot-frozen oidcIdp enum');
+  assert.doesNotMatch(generic, /not yet provider-aware/i, 'the stale "not yet provider-aware" claim is gone');
 
   /* T-141-02: no sentence may advise trusting the email */
   assert.doesNotMatch(deploy, /trust (the )?email/i, 'no "trust the email" guidance anywhere');

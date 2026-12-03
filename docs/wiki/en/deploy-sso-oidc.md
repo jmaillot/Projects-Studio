@@ -12,14 +12,15 @@ slug: deploy-sso-oidc
 
 The app can delegate sign-in to a Microsoft Entra (Azure AD) tenant **or any standard
 OIDC provider** via OpenID Connect.
-Users then click **Continue with Microsoft** on the sign-in page and any invitation
+Users then click **Continue with Microsoft** (Entra) or the localized neutral
+**Continue with SSO** (any generic provider) on the sign-in page and any invitation
 surface; the button appears **only** when the server config below is complete — nothing
 is rendered from a client-side guess. This mode disclosure lives in the documentation and
 the boot log only — never in the UI.
 
 ![The sign-in card with the Microsoft button, with two numbered callouts](assets/deploy-sso-oidc.png)
 
-1. **Continue with Microsoft** — the SSO door. It renders only when
+1. **Continue with Microsoft** (Entra) / **Continue with SSO** (generic providers) — the SSO door. It renders only when
    `OIDC_ENABLED` and one complete identity selector are present; a partial
    config leaves the page exactly as it was.
 2. **Sign in** — the password door. Under `OIDC_SSO_ONLY=true` it disappears
@@ -128,8 +129,10 @@ change requires a container restart:
 ## Generic OIDC providers (Google, Okta, Keycloak, Authentik)
 
 Set exactly one identity selector: `OIDC_ISSUER_URL` is the selector for every
-non-Entra provider. The sign-in button remains labelled **Continue with Microsoft** in
-v3.18 — UI branding is not yet provider-aware, but the flow behind it is generic.
+non-Entra provider. The button label is provider-aware: generic providers show the
+localized neutral **Continue with SSO** with a key icon (Entra keeps **Continue with
+Microsoft**) — driven by the boot-frozen `oidcIdp` enum from `/api/config`; mode
+disclosure itself stays documentation/boot-log-only.
 
 - **Claim-literal linking.** The id_token must carry `email_verified` as the JSON boolean
   `true`; missing, `false`, the string `"true"` or `1` never link or provision. Fix it at
@@ -290,8 +293,9 @@ From an empty config to a working sign-in:
      for `oidc.js` (that error means the runtime image predates the fix or the build cache
      is stale: `docker compose build --no-cache projects`).
    - `curl -s https://<your-host>/api/config | grep oidc` — must show `"oidcEnabled":true`.
-5. Open `https://<your-host>/login` — the **Continue with Microsoft** button must be
-   visible. Click it: you should be redirected to your IdP's sign-in page, sign in
+5. Open `https://<your-host>/login` — the **Continue with SSO** button must be
+   visible (generic provider: neutral key-icon label, not the Microsoft one).
+   Click it: you should be redirected to your IdP's sign-in page, sign in
    with an IdP account, and land back in the app as a signed-in user.
 6. Negative check: with `OIDC_ENABLED=false` (or the identity selector blank —
    `OIDC_TENANT_ID` for Entra, `OIDC_ISSUER_URL` otherwise), the button must disappear and

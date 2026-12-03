@@ -11,7 +11,7 @@ slug: deploy-sso-oidc
 # SSO / OIDC (guide opérateur trois modes)
 
 L’application peut déléguer la connexion à un tenant Microsoft Entra (Azure AD) **ou
-tout fournisseur OIDC standard** via OpenID Connect. Les utilisateurs cliquent alors sur **Continue with Microsoft** sur la
+tout fournisseur OIDC standard** via OpenID Connect. Les utilisateurs cliquent alors sur **Continue with Microsoft** (Entra) ou sur le **Continuer avec SSO** neutre et localisé (tout fournisseur générique) sur la
 page de connexion et toute surface d’invitation ; le bouton n’apparaît que lorsque la
 configuration serveur ci-dessous est complète — rien n’est rendu depuis une supposition
 côté client. Cette divulgation de mode vit dans la documentation et le log de boot
@@ -134,9 +134,11 @@ tout changement exige un redémarrage du conteneur :
 ## Fournisseurs OIDC génériques (Google, Okta, Keycloak, Authentik)
 
 Définissez exactement un sélecteur d’identité : `OIDC_ISSUER_URL` est le sélecteur de
-tout fournisseur non-Entra. Le bouton de connexion reste libellé **Continue with
-Microsoft** en v3.18 — l’image de marque de l’interface n’est pas encore adaptée au
-fournisseur, mais le flux derrière est générique.
+tout fournisseur non-Entra. Le libellé du bouton s’adapte au fournisseur : les
+fournisseurs génériques affichent le **Continuer avec SSO** neutre et localisé avec une
+icône de clé (Entra conserve **Continuer avec Microsoft**) — piloté par l’enum
+`oidcIdp` figé au boot depuis `/api/config` ; la divulgation de mode elle-même reste
+dans la documentation et le log de boot uniquement.
 
 - **Liaison littérale de la claim.** L’id_token doit porter `email_verified` comme
   booléen JSON `true` ; absent, `false`, la chaîne `"true"` ou `1` ne lient ni ne
@@ -310,7 +312,7 @@ D’une configuration vide à une connexion fonctionnelle :
      `docker compose build --no-cache projects`).
    - `curl -s https://<your-host>/api/config | grep oidc` — doit montrer
      `"oidcEnabled":true`.
-5. Ouvrez `https://<your-host>/login` — le bouton **Continue with Microsoft** doit être
+5. Ouvrez `https://<your-host>/login` — le bouton **Continuer avec SSO** doit être
    visible. Cliquez-le : vous devriez être redirigé vers la page de connexion de votre
    fournisseur d’identité, vous connecter avec un compte d’IdP et revenir dans
    l’application connecté.

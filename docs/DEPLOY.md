@@ -341,7 +341,8 @@ the first start has no effect; use `--set-password` instead (section 8).
 ### Optional: single sign-on (OIDC)
 
 The app can delegate sign-in to a Microsoft Entra (Azure AD) tenant **or any standard
-OIDC provider** via OpenID Connect. Users then click **Continue with Microsoft** on the
+OIDC provider** via OpenID Connect. Users then click **Continue with Microsoft**
+(Entra) or the localized neutral **Continue with SSO** (any generic provider) on the
 sign-in page and any invitation surface; the button appears **only** when the server
 config below is complete — nothing is rendered from a client-side guess.
 
@@ -744,8 +745,10 @@ when building the `/.well-known/openid-configuration` request (RFC 8414 §3.1); 
 configured value, the discovery `issuer` and the id_token `iss` must still match
 byte-for-byte, slash included.
 
-**UI label.** The sign-in button is labelled **Continue with Microsoft** in v3.18 for
-every provider — the label is not yet provider-aware; the flow behind it is generic.
+**UI label.** The button label is provider-aware via the boot-frozen `oidcIdp` enum:
+Entra keeps **Continue with Microsoft**; any generic provider shows the localized
+neutral **Continue with SSO** (a key icon, no vendor branding). Mode disclosure itself
+stays documentation/boot-log-only — only the label and icon reflect the selector enum.
 
 ## 6. Start it
 

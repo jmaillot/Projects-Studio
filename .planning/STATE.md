@@ -3,16 +3,15 @@ gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
 status: in_progress
-stopped_at: Completed 142-01-PLAN.md
-last_updated: "2026-12-03T12:28:12.874Z"
-state_head: b8ef7e3979192a14500a947cd9edb3285a838e2f
+stopped_at: Phase 142 complete — all phases complete
+last_updated: "2026-12-03T12:40:33.498Z"
+state_head: ecb08d9d715335512c852034287de80e92a27919
 progress:
   total_phases: 5
   completed_phases: 5
   total_plans: 6
   completed_plans: 6
-  percent: 100
-current_phase_name: tech-debt-cleanup-draft-placement-generic-sso-button-brandin
+  percent: 20
 ---
 
 # STATE.md — Projects Studio
@@ -45,7 +44,7 @@ current_phase_name: tech-debt-cleanup-draft-placement-generic-sso-button-brandin
 
 ## Requirements Coverage (16/16 mapped)
 
-| Phase | Requirements |
+| Phase | 142 |
 |-------|--------------|
 | 138 | FLOW-02 |
 | 139 | CONFIG-01..04, VERIFY-01 |
@@ -84,7 +83,7 @@ current_phase_name: tech-debt-cleanup-draft-placement-generic-sso-button-brandin
 ## Session Continuity
 
 **Last session:** 2026-12-03T12:28:12.825Z
-**Stopped at:** Completed 142-01-PLAN.md
+**Stopped at:** Phase 142 complete — all phases complete
 **Resume file:** None
 - **Last action:** Executed Phase 141 Plan 01 — 6/6 tasks, 6 atomic commits (`966c7f23`…`546b2f0b`): D-141-14 trailing-slash discovery fix + T15 vector, `.env.example` dual selector, DEPLOY §5 restructure with four provider recipes, wiki EN/FR selector-aware surface + generic section, provider-neutral quickstart/README; full serial suite green apart from the accepted WIKI-01 red
 - **Next:** `/gsd-execute-phase 141` for plan 141-02 — ship `141-SMOKE.md`, owner runs the Authentik + Google live sign-ins, record the VERIFY-02 verdict

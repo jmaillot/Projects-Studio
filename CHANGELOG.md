@@ -7,6 +7,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.18.5] — 2026-12-03 — CI build job timeout
+
+The `build` CI job ran with no `timeout-minutes` — whenever `npm test` hung in the CI
+environment (observed twice: the step stayed "in_progress" for 1h+ with no log blob, while
+lint/format/build/e2e/docker-publish all reported green) the job zombied forever. The job
+now caps at 15 minutes so a hang fails fast and uploads logs. (v3.18.4 shipped the repo-wide
+prettier pass + release-identity heal; v3.18.3 the GHCR publish + e2e heal.)
+
 ## [3.18.3] — 2026-12-03 — GHCR publish + E2E suite heal
 
 Docker image publishing to GHCR on `v*` tags (`docker-publish` job in CI, semver + latest

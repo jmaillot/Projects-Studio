@@ -1,6 +1,6 @@
 # Projects Studio MCP — bundle DeepSeek Harness
 
-Configuration-only bundle that connects the Projects Studio (gr8r) MCP server
+Configuration-only bundle that connects the Projects Studio MCP server
 (`mcp.js`, streamable HTTP) to a DeepSeek Harness deployment. It mounts the
 built-in `@deepseek-ai/dsh-mcp-client` plugin; no build step, no runtime
 dependency.

@@ -11,15 +11,16 @@ no UI framework and no runtime dependency beyond three well-scoped server librar
 
 ![Projects Studio home dashboard](docs/preview.png)
 
-> **Fork notice** — this project started as a fork of
-> [gr8rstudio/gr8r-studio](https://github.com/gr8rstudio/gr8r-studio), the browser-only demo.
+> **Fork notice** — this project started as a fork of gr8r-studio, the browser-only
+> demo (now run directly from this repository:
+> [jmaillot.github.io/Projects-Studio](https://jmaillot.github.io/Projects-Studio/)).
 > See [What this fork adds](#what-this-fork-adds) below.
 
 ## What you can do with it
 
 **In the browser (demo mode)** — the original experience: open the app, explore a seeded demo
 workspace, everything stays in your browser (`localStorage`). No server, no accounts. That is
-what the [browser-only demo](https://github.com/gr8rstudio/gr8r-studio) ships, and it still works here
+what the [browser-only demo](https://jmaillot.github.io/Projects-Studio/) ships, and it still works here
 (`npm run dev`).
 
 **Self-hosted** — run one Node container and the same interface becomes a real multi-user tool:
@@ -140,8 +141,7 @@ migrations). See [`docs/POSTGRES.md`](docs/POSTGRES.md) and
 
 ## What this fork adds
 
-Compared with the original
-[gr8rstudio/gr8r-studio](https://github.com/gr8rstudio/gr8r-studio) — a static,
+Compared with the original gr8r-studio — a static,
 browser-only demo with seeded data and no backend — this fork turns it into a
 self-hostable product:
 

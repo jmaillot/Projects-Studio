@@ -399,7 +399,7 @@ test('wikiEtag: stable for identical html, differs for changed html', () => {
   assert.equal(wikiEtag(''), wikiEtag(null), 'empty and null normalize to the same etag');
 });
 
-const ASSETS_ROOT = path.join(path.sep, 'srv', 'gr8r-docs', 'wiki', 'assets');
+const ASSETS_ROOT = path.join(path.sep, 'srv', 'projects-studio-docs', 'wiki', 'assets');
 
 test('isPathContained: accepts paths under the assets root, rejects traversal', () => {
   assert.ok(isPathContained(ASSETS_ROOT, path.join(ASSETS_ROOT, 'setup-wizard.png')), 'plain file inside the root is accepted');
@@ -408,7 +408,7 @@ test('isPathContained: accepts paths under the assets root, rejects traversal', 
   assert.ok(!isPathContained(ASSETS_ROOT, path.resolve(ASSETS_ROOT, '..')), 'resolving to the parent directory is rejected');
   /* The classic startsWith bug: a sibling directory sharing the root's
      string prefix must NOT pass. */
-  const sibling = path.join(path.sep, 'srv', 'gr8r-docs', 'wiki', 'assets-backup');
+  const sibling = path.join(path.sep, 'srv', 'projects-studio-docs', 'wiki', 'assets-backup');
   assert.ok(!isPathContained(ASSETS_ROOT, path.join(sibling, 'x.png')), 'sibling with shared string prefix is rejected');
   assert.ok(!isPathContained(ASSETS_ROOT, ''), 'empty path is rejected');
   assert.ok(!isPathContained('', path.join(ASSETS_ROOT, 'x.png')), 'empty root is rejected');

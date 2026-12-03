@@ -1,6 +1,6 @@
 # Projects Studio MCP — OpenCode (V2)
 
-Connect the Projects Studio (gr8r) MCP server to [OpenCode](https://opencode.ai).
+Connect the Projects Studio MCP server to [OpenCode](https://opencode.ai).
 No bundle, no install step: OpenCode reads the server from its own
 configuration file. Tools surface as `projects-studio_<tool>` in OpenCode
 (the server name is the key you choose).
@@ -64,13 +64,13 @@ Field notes:
 
 | Field | Why |
 |---|---|
-| `type: "remote"` | The gr8r server speaks Streamable HTTP on `/mcp`. |
+| `type: "remote"` | The Projects Studio server speaks Streamable HTTP on `/mcp`. |
 | `oauth: false` | The server authenticates with the bearer key only; without this, OpenCode would start an OAuth discovery flow and show `needs authentication`. |
 | `{env:…}` everywhere | Keeps the key and the instance URL out of the file, so `opencode.json` stays safe to commit. |
 
 ## Verify
 
-Open a session and ask the agent to call `whoami` (the gr8r docs recommend it
+Open a session and ask the agent to call `whoami` (the docs recommend it
 as the first call of every session):
 
 ```

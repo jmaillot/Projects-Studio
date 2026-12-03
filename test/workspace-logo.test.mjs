@@ -248,7 +248,17 @@ test('deleting the workspace unlinks its logo file — no orphan (D-09/A4)', asy
 
     const del = await admin.client.del('/api/workspaces/acme');
     assert.equal(del.status, 200);
-    assert.deepEqual(fs.readdirSync(path.join(server.dataDir, 'logos')), [], 'workspace delete leaves zero logo files behind');
+    /* The unlink is fire-and-forget (fs.unlink + callback, server.js D-09):
+       the delete response can beat the file's disappearance on a slow
+       runner. Poll for the empty dir instead of asserting synchronously. */
+    const logos = path.join(server.dataDir, 'logos');
+    const deadline = Date.now() + 5000;
+    let files = fs.readdirSync(logos);
+    while (files.length > 0 && Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 50));
+      files = fs.readdirSync(logos);
+    }
+    assert.deepEqual(files, [], 'workspace delete leaves zero logo files behind');
   } finally {
     await server.stop();
   }

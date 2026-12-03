@@ -7,6 +7,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.18.8] — 2026-12-03 — workspace-logo delete race
+
+One remaining CI `npm test` failure from v3.18.7: "deleting the workspace unlinks its logo
+file". The server's D-09 unlink is fire-and-forget (`fs.unlink` + callback), so the delete
+response can legitimately beat the file's disappearance on a slow runner; the test asserted
+the directory synchronously right after the response. The test now polls (5s cap) for the
+empty logos dir — the product behavior was always correct, only the assertion raced.
+
 ## [3.18.7] — 2026-12-03 — docs rename committed + DR-route poll headroom
 
 Two CI `npm test` failures from the v3.18.6 run, both diagnosed from the (now-uploadable)

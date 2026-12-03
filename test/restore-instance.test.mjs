@@ -570,10 +570,14 @@ test('89-05 DR route phrase matrix: missing / wrong / near-miss confirmPhrase â†
     /* Poll past the snapshot write â€” the row's pre_restore tag is the
        readiness predicate, not mere row existence (the start row lands
        first, the snapshot event updates it moments later). */
-    const row = await pollDb(ro2, db => {
-      const r = db.get("select * from restore_runs where id = ? and trigger = 'instance'", ok.data.runId) ?? null;
-      return r?.snapshot_tag === 'pre_restore' ? r : null;
-    });
+    const row = await pollDb(
+      ro2,
+      db => {
+        const r = db.get("select * from restore_runs where id = ? and trigger = 'instance'", ok.data.runId) ?? null;
+        return r?.snapshot_tag === 'pre_restore' ? r : null;
+      },
+      { timeoutMs: 60000 },
+    );
     assert.ok(row, 'the start row exists with trigger instance');
     assert.equal(row.snapshot_tag, 'pre_restore', 'flag 1: the pre_restore tag rides the restore_runs row');
     assert.ok(row.snapshot_run_id, 'the snapshot run link');
@@ -613,7 +617,7 @@ test('89-05 DR route E2E: the run lands done; every session INCLUDING the Super-
     const ok = await admin.post('/api/backup/restore/instance', { runId, confirmPhrase: 'RESTORE-INSTANCE' });
     assert.equal(ok.status, 200, `trigger: ${JSON.stringify(ok.data)}`);
 
-    const done = await pollDb(ro, db => db.get('select * from restore_runs where id = ? and status = ?', ok.data.runId, 'done') ?? null);
+    const done = await pollDb(ro, db => db.get('select * from restore_runs where id = ? and status = ?', ok.data.runId, 'done') ?? null, { timeoutMs: 60000 });
     assert.ok(done, 'the DR run lands done');
     const summary = JSON.parse(done.summary);
     /* Shape-level: the fresh route world carries NO operational rows
@@ -650,7 +654,9 @@ test('89-05 DR route CR regression: a rotated-away archive (local file gone) ref
     const res = await admin.post('/api/backup/restore/instance', { runId, confirmPhrase: 'RESTORE-INSTANCE' });
     assert.equal(res.status, 200, `trigger accepted (fire-and-forget): ${JSON.stringify(res.data)}`);
 
-    const failed = await pollDb(ro, db => db.get("select * from restore_runs where id = ? and status = 'failed'", res.data.runId) ?? null);
+    const failed = await pollDb(ro, db => db.get("select * from restore_runs where id = ? and status = 'failed'", res.data.runId) ?? null, {
+      timeoutMs: 60000,
+    });
     assert.ok(failed, 'the run row flips to failed');
     assert.match(String(failed.error ?? ''), /restoreArchiveMissing/, 'the refusal is keyed restoreArchiveMissing');
 

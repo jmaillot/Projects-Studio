@@ -140,7 +140,7 @@ The repository is private, so use a read-only deploy key.
 ```sh
 ssh-keygen -t ed25519 -f ~/.ssh/projects_deploy -N '' -C 'projects server deploy'
 gh repo deploy-key add ~/.ssh/projects_deploy.pub \
-  --repo jmaillot/gr8r --title 'projects server' --allow-write=false
+  --repo jmaillot/Projects-Studio --title 'projects server' --allow-write=false
 scp ~/.ssh/projects_deploy root@SERVER_IP:/root/.ssh/projects_deploy
 ```
 
@@ -164,7 +164,7 @@ chmod 600 /root/.ssh/config
 ssh -T projects-github     # expect "successfully authenticated" (no shell)
 
 mkdir -p /opt/projects
-git clone projects-github:jmaillot/gr8r.git /opt/projects
+git clone projects-github:jmaillot/Projects-Studio.git /opt/projects
 cd /opt/projects
 ```
 
@@ -717,7 +717,7 @@ match it. Client type **Confidential** for `secret` (a client secret is generate
 **`email_verified`.** Authentik ≥2025.10 defaults `email_verified` to false and generic
 linking requires the literal `true`, so add a mapping before running: Customization →
 Property Mappings → New Property Mapping → Scope Mapping. Name the mapping
-**gr8r email (verified)**, set the scope name to `email`, and use this expression body
+**projects-studio email (verified)**, set the scope name to `email`, and use this expression body
 (keys `email` → `request.user.email`, `email_verified` → `True`):
 
 ```python
@@ -729,7 +729,7 @@ return {
 
 An attribute-driven variant is `request.user.attributes.get("email_verified", False)` if
 you would rather not hard-code it. Then edit the provider's `email` scope mapping,
-remove the default mapping and add **gr8r email (verified)**.
+remove the default mapping and add **projects-studio email (verified)**.
 ⚠️ This blanket mapping asserts every address is verified — only use it where that is
 true for the addresses your users sign in with.
 

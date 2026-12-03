@@ -7,6 +7,17 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.18.7] — 2026-12-03 — docs rename committed + DR-route poll headroom
+
+Two CI `npm test` failures from the v3.18.6 run, both diagnosed from the (now-uploadable)
+logs: (1) the DEPLOY.md rename edits (`gr8r` → `Projects-Studio`, including the Authentik
+mapping name) were uncommitted locally while `test/oidc-docs.test.mjs` pins the exact
+string — the committed tree lagged and CI failed the pin; committed now. (2) The 89-05 DR
+route tests polled the restore_runs row with a 20s `pollDb` deadline, but the pre-restore
+snapshot runs the full export core (wal_checkpoint(truncate) + vacuum into) behind the
+reader's busy_timeout — on a slow CI runner under --test-concurrency=2 that stalls past
+20s; the three poll deadlines in the file raise to 60s, predicate unchanged.
+
 ## [3.18.6] — 2026-12-03 — CI npm test hang: root cause fixed
 
 The `build` job's `npm test` hung forever in CI twice (step in_progress 1h+). The v3.18.5

@@ -235,12 +235,9 @@ Not applicable — no library/framework version movement in this phase; all patt
 | A3 | Generic-mode test env derives `idp='generic'` purely from `issuerRaw` (OIDC_ISSUER_URL set), so the D-09 generic vector needs no new helper env plumbing beyond what oidc-sso suites already do | Pattern 4 | Low — if generic mode needs more env (e.g. discovery endpoints), the existing 140 generic-flow tests show the recipe |
 | A4 | `logWarn` on the generic-unmapped skip: D-08 says "records the documented unmapped outcome" — whether a log line is wanted (and its wording, fixed-message discipline per D-81-10) is planner-level detail | Pattern 3 / W2 sketch | Low — cosmetic log semantics |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **141 artifact reference sweep breadth (D-02)**
-   - What we know: old path appears in STATE.md:23/:36, audit, 140-* artifacts, ROADMAP.md:97, 141-PLAN-CHECK.md:163.
-   - What's unclear: whether ROADMAP.md and 140 phase artifacts count as "141 summaries/decisions that name the old path" (D-02 names STATE.md, audit, 141; ROADMAP's mention is the phase description itself).
-   - Recommendation: update STATE.md + audit in W1; update ROADMAP.md's W1 line only if it asserts the file lives in `docs/`; leave 140-* as history. Cheap to adjust at execute time.
+1. **141 artifact reference sweep breadth (D-02)** — RESOLVED by 142-01-PLAN.md Task 1 (2026-12-03): update STATE.md + audit in W1; update ROADMAP.md's W1 line only if it asserts the file lives in `docs/`; leave 140-* as history (the recommendation below was adopted verbatim).
 
 ## Environment Availability
 

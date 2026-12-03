@@ -3,9 +3,9 @@ phase: "142"
 slug: "tech-debt-cleanup-draft-placement-generic-sso-button-brandin"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-03"
 ---
 
@@ -40,10 +40,10 @@ created: "2026-12-03"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 142-01-01 | 01 | 1 | W1 (draft placement) | — | N/A | gate/unit | `node --test test/wiki-validation-134.test.mjs` | ✅ | ⬜ pending |
-| 142-01-02 | 01 | 1 | W2 (entra gate) | T-142-01 | Generic-mode groups never match entra-only claim pass | unit | `node --test test/groups-sso.test.mjs` + new pin test | ✅ / ❌ W0 | ⬜ pending |
-| 142-01-03 | 01 | 1 | W3 (SSO button) | — | N/A | i18n/unit | `node --test test/i18n-pages.test.mjs` | ✅ | ⬜ pending |
-| 142-01-04 | 01 | 1 | suite re-base (D-15) | — | N/A | full suite | `node --test test/` | ✅ | ⬜ pending |
+| 142-01-01 | 01 | 1 | W1 (draft placement) | — | N/A | gate/unit | `node --test test/wiki-validation-134.test.mjs` | ✅ | ✅ green |
+| 142-01-02 | 01 | 1 | W2 (entra gate) | T-142-01 | Generic-mode groups never match entra-only claim pass | unit | `node --test test/groups-sso.test.mjs` | ✅ / ✅ | ✅ green |
+| 142-01-03 | 01 | 1 | W3 (SSO button) | — | N/A | i18n/unit | `node --test test/oidc-sso.test.mjs test/i18n-pages.test.mjs` | ✅ | ✅ green |
+| 142-01-04 | 01 | 1 | suite re-base (D-15) | — | N/A | full suite | `flock /tmp/gr8r-test.lock npm test` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -51,10 +51,10 @@ created: "2026-12-03"
 
 ## Wave 0 Requirements
 
-- [ ] Pin test for W2 (generic-mode groups never match) — new test file following `test/groups-sso.test.mjs` idioms
-- [ ] `test/i18n-pages.test.mjs` oracle table update lands with the locale change (same commit)
+- [x] Pin test for W2 (generic-mode groups never match) — delivered as two D-09 pin vectors in `test/groups-sso.test.mjs` (generic-refusal / entra-control) + `test/helpers/entra-disco-shim.mjs`
+- [x] `test/i18n-pages.test.mjs` oracle table update (`continueGeneric` row) landed with the locale change in the same commit (`ad773058`)
 
-*Existing infrastructure (node:test, 3174/0/32 baseline) covers all other phase requirements.*
+*Existing infrastructure (node:test, 3210/3178/0/32 post-phase) covers all other phase requirements.*
 
 ---
 
@@ -68,11 +68,23 @@ created: "2026-12-03"
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 30s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 30s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-12-03
+
+---
+
+## Validation Audit 2026-12-03
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+Cross-reference (State A audit): W1 → `test/wiki-validation-134.test.mjs` green by absence (14/14); W2 → `test/groups-sso.test.mjs` 35/35 with both D-09 pins + entra shim (`test/helpers/entra-disco-shim.mjs`); W3 → `test/oidc-sso.test.mjs` (oidcIdp pin) + `test/i18n-pages.test.mjs` (continueGeneric oracle row) green; 5 locales verified; Task 4 backfill → phases 138–141 all `status: validated`. Targeted run: 154/154 across the six phase test files. Full serial suite: 3210 tests / 3178 pass / 0 fail / 32 skipped. One manual-only row remains (W3 live-page visual rendering) — legitimate per contract.

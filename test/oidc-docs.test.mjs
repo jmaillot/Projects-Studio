@@ -125,7 +125,11 @@ test('DEPLOY.md activation rule rewritten: dual selector (Entra tenant OR generi
     'the secret is explicitly excluded from the activation set',
   );
   assert.match(deploy, /`OIDC_CLIENT_ID` is required in every mode/, 'client ID required in both families');
-  assert.doesNotMatch(deploy, /complete variable\s*\nset \(`OIDC_TENANT_ID`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`\)/, 'the stale secret-required activation rule must be gone');
+  assert.doesNotMatch(
+    deploy,
+    /complete variable\s*\nset \(`OIDC_TENANT_ID`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`\)/,
+    'the stale secret-required activation rule must be gone',
+  );
   assert.doesNotMatch(deploy, /A partial base set/, 'the stale "partial base set" wording must be gone');
 });
 
@@ -139,12 +143,12 @@ test('DEPLOY.md pins the boot-time ambiguity refusals as the validation surface'
 });
 
 test('DEPLOY.md per-mode Entra setup checklists: pkce public-client flows, secret value, cert upload', () => {
-  assert.match(deploy, /\*\*pkce mode:\*\* App registration → Authentication → \*\*Allow public client flows\*\* = \*\*Yes\*\*/, 'pkce branch: the public-client flows toggle');
   assert.match(
     deploy,
-    /redirect-URI\s*\nallowlisting is the primary boundary/,
-    'pkce branch: redirect-URI allowlisting is the primary boundary',
+    /\*\*pkce mode:\*\* App registration → Authentication → \*\*Allow public client flows\*\* = \*\*Yes\*\*/,
+    'pkce branch: the public-client flows toggle',
   );
+  assert.match(deploy, /redirect-URI\s*\nallowlisting is the primary boundary/, 'pkce branch: redirect-URI allowlisting is the primary boundary');
   assert.match(deploy, /\*\*secret mode:\*\* Certificates & secrets → New client secret/, 'secret branch: the secret creation step');
   assert.match(deploy, /copy the \*\*value\*\* \(not the\s*\nsecret ID\)/, 'secret branch: value not Secret-ID');
   assert.match(deploy, /\*\*cert mode:\*\* Certificates & secrets → Certificates → Upload certificate/, 'cert branch: the cert-upload step');
@@ -156,9 +160,15 @@ test('DEPLOY.md per-mode Entra setup checklists: pkce public-client flows, secre
 test('DEPLOY.md env-var matrix: every operator OIDC_* var with mode/default/effect', () => {
   assert.match(deploy, /\| Variable \| Modes \| Default \| Effect \|/, 'the matrix table exists');
   for (const v of [
-    'OIDC_ENABLED', 'OIDC_TENANT_ID', 'OIDC_CLIENT_ID',
-    'OIDC_CLIENT_SECRET', 'OIDC_CLIENT_CERT', 'OIDC_CLIENT_KEY',
-    'OIDC_SSO_ONLY', 'OIDC_SCOPES', 'OIDC_TRUST_TENANT_EMAIL',
+    'OIDC_ENABLED',
+    'OIDC_TENANT_ID',
+    'OIDC_CLIENT_ID',
+    'OIDC_CLIENT_SECRET',
+    'OIDC_CLIENT_CERT',
+    'OIDC_CLIENT_KEY',
+    'OIDC_SSO_ONLY',
+    'OIDC_SCOPES',
+    'OIDC_TRUST_TENANT_EMAIL',
   ]) {
     assert.ok(deploy.includes(`\`${v}\``), `matrix must document ${v}`);
   }
@@ -167,7 +177,11 @@ test('DEPLOY.md env-var matrix: every operator OIDC_* var with mode/default/effe
   }
   assert.match(deploy, /`_FILE` must be owner-only 0600/, 'the key-file 0600 requirement in the matrix');
   /* W1: the selector-aware rows cannot silently regress */
-  assert.match(deploy, /\| `OIDC_TENANT_ID` \| Entra selector \| — \(one selector required\) \|/, 'OIDC_TENANT_ID is the Entra selector (exactly one selector required)');
+  assert.match(
+    deploy,
+    /\| `OIDC_TENANT_ID` \| Entra selector \| — \(one selector required\) \|/,
+    'OIDC_TENANT_ID is the Entra selector (exactly one selector required)',
+  );
   assert.match(deploy, /\| `OIDC_ISSUER_URL` \| generic selector \|/, 'OIDC_ISSUER_URL is the generic selector');
   assert.match(deploy, /\| `OIDC_TRUST_TENANT_EMAIL` \| Entra only \|/, 'the trust flag is Entra-only');
   /* Assemble the deleted name so the COMPAT-03 grep gate (V1) has zero hits
@@ -179,11 +193,7 @@ test('DEPLOY.md env-var matrix: every operator OIDC_* var with mode/default/effe
 
 test('DEPLOY.md "Why PKCE always" rationale: verifier in every mode, fresh per attempt, RFC 9700/OAuth 2.1', () => {
   assert.match(deploy, /\*\*Why PKCE always\.\*\*/, 'the rationale section exists');
-  assert.match(
-    deploy,
-    /`code_verifier` on every token exchange in all\s*\nthree modes/,
-    'verifier sent in every mode (oidc.js:464 unconditional)',
-  );
+  assert.match(deploy, /`code_verifier` on every token exchange in all\s*\nthree modes/, 'verifier sent in every mode (oidc.js:464 unconditional)');
   assert.match(deploy, /A fresh\s*\nverifier is generated for every login attempt/, 'fresh verifier per attempt');
   assert.match(deploy, /RFC 9700 and the\s*\nOAuth 2\.1 draft/, 'RFC 9700 / OAuth 2.1 alignment');
 });
@@ -195,7 +205,11 @@ test('DEPLOY.md merged AADSTS diagnosis table: verified rows, no-UI-disclosure, 
     /Projects Studio surfaces \*\*no\*\* IdP error detail anywhere[^]*generic `\/login\?sso=error`/,
     'the no-UI-disclosure statement (generic sso=error, D-02)',
   );
-  assert.match(deploy, /look one up \(with its trace\/correlation ID\) at\s*\n`https:\/\/login\.microsoftonline\.com\/error\?code=<code>`/, 'the lookup pointer');
+  assert.match(
+    deploy,
+    /look one up \(with its trace\/correlation ID\) at\s*\n`https:\/\/login\.microsoftonline\.com\/error\?code=<code>`/,
+    'the lookup pointer',
+  );
   // Verified code set — semantics per Microsoft Learn (research-corrected; the
   // ROADMAP's 50148/7000215 mapping was wrong and must not return).
   for (const code of ['7000215', '7000218', '7000222', '700025', '700027', '50148']) {
@@ -243,7 +257,11 @@ test('.env.example OIDC block: dual-selector comment + _FILE variants, superset 
   }
   assert.match(envExample, /the key file must be owner-only 0600/, 'the 0600 key-file note');
   assert.match(envExample, /boot refusal \(fail-closed\)/, 'the ambiguity boot-refusal note');
-  assert.doesNotMatch(envExample, /complete set\s*\n# \(OIDC_TENANT_ID, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET\)/, 'the stale secret-required comment must be gone');
+  assert.doesNotMatch(
+    envExample,
+    /complete set\s*\n# \(OIDC_TENANT_ID, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET\)/,
+    'the stale secret-required comment must be gone',
+  );
   assert.match(envExample, /^OIDC_ISSUER_URL=$/m, 'the generic selector is present with no default value');
   assert.match(envExample, /OIDC_CLIENT_ID is required in every mode/, 'the client-ID requirement is stated in the selector block');
   for (const example of [
@@ -277,8 +295,16 @@ test('DEPLOY.md §5 restructure: OIDC title, Entra subsection, generic subsectio
   assert.match(deploy, /`OIDC_TRUST_TENANT_EMAIL` has no effect in generic mode/, 'the trust flag is Entra-only');
   assert.match(deploy, /resolves \*\*UNMAPPED\*\* in generic mode/, 'the groups claim is UNMAPPED in generic mode');
   /* Phase 142 (D-10): the UNMAPPED rule names the structural idp-enum gate. */
-  assert.match(deploy, /structurally gated on the\s+configured IdP enum \(`idp === 'entra'`\), never on claim shape/, 'the groups gate is the idp enum, not claim shape (Phase 142/D-08)');
-  assert.match(deploy, /GUID-shaped group strings that match stored mappings can never grant/, 'the W2 exploit vector is documented as structurally impossible');
+  assert.match(
+    deploy,
+    /structurally gated on the\s+configured IdP enum \(`idp === 'entra'`\), never on claim shape/,
+    'the groups gate is the idp enum, not claim shape (Phase 142/D-08)',
+  );
+  assert.match(
+    deploy,
+    /GUID-shaped group strings that match stored mappings can never grant/,
+    'the W2 exploit vector is documented as structurally impossible',
+  );
   assert.match(deploy, /The AADSTS table above applies to Microsoft Entra only/, 'the AADSTS table is Entra-only');
 
   /* the COMPAT-04 limits table + the quirk */

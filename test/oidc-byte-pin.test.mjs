@@ -128,8 +128,7 @@ const CERT_GOLDEN_PREFIX = `${PKCE_GOLDEN}&${ASSERTION_TYPE_URLENC}&client_asser
    aud baked in; expectedCertPayload() rewrites only `aud` to the mock's
    discovery token_endpoint (D-140-3) while preserving the pinned key
    order, so this pin still proves serialization order (RESEARCH P9). */
-const CERT_HEADER_B64 =
-  'eyJhbGciOiJQUzI1NiIsInR5cCI6IkpXVCIsIng1dCNTMjU2IjoiWkhMTmpPMGhZUzFnMGFyM1NkNnJVRHJ1LS1pUzNaR3lic2c2QXg3SUROUSJ9';
+const CERT_HEADER_B64 = 'eyJhbGciOiJQUzI1NiIsInR5cCI6IkpXVCIsIng1dCNTMjU2IjoiWkhMTmpPMGhZUzFnMGFyM1NkNnJVRHJ1LS1pUzNaR3lic2c2QXg3SUROUSJ9';
 const CERT_PAYLOAD_GOLDEN =
   'eyJpc3MiOiJjaWQiLCJzdWIiOiJjaWQiLCJhdWQiOiJodHRwczovL2xvZ2luLm1pY3Jvc29mdG9ubGluZS5jb20vdC0xL29hdXRoMi92Mi4wL3Rva2VuIiwiaWF0IjoyMDAwMDAwMDAwLCJleHAiOjIwMDAwMDA2MDAsImp0aSI6ImZpeGVkLWp0aS0xMzEtMSJ9';
 
@@ -193,13 +192,22 @@ test('the cert-mode token POST body matches the CERT_GOLDEN segment pin: byte-ex
   assert.equal(h, CERT_HEADER_B64, 'assertion header segment matches the committed literal (alg/typ/x5t#S256, key order)');
   assert.equal(p, expectedCertPayload(), 'assertion payload segment matches the golden claim shape with aud = the mock discovery token_endpoint');
   const expectedClaims = JSON.parse(Buffer.from(expectedCertPayload(), 'base64url').toString('utf8'));
-  assert.deepEqual(JSON.parse(Buffer.from(p, 'base64url').toString('utf8')), expectedClaims, 'decoded claim object matches (key order iss, sub, aud, iat, exp, jti; aud = token_endpoint)');
+  assert.deepEqual(
+    JSON.parse(Buffer.from(p, 'base64url').toString('utf8')),
+    expectedClaims,
+    'decoded claim object matches (key order iss, sub, aud, iat, exp, jti; aud = token_endpoint)',
+  );
 
   /* (c) strict-PSS signature verify against the fixture public key + PKCS1v1.5 negative control. */
   const pub = crypto.createPublicKey(keyPem);
   const signed = Buffer.from(`${h}.${p}`);
   const sig = Buffer.from(s, 'base64url');
-  const okPss = crypto.verify('sha256', signed, { key: pub, padding: crypto.constants.RSA_PKCS1_PSS_PADDING, saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST }, sig);
+  const okPss = crypto.verify(
+    'sha256',
+    signed,
+    { key: pub, padding: crypto.constants.RSA_PKCS1_PSS_PADDING, saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST },
+    sig,
+  );
   assert.ok(okPss, 'the signature verifies under strict PSS (PS256, salt=digest) against the fixture public key');
   const okPkcs1 = crypto.verify('RSA-SHA256', signed, pub, sig);
   assert.equal(okPkcs1, false, 'PKCS1v1.5 negative control: the same signature must NOT verify as RS256');

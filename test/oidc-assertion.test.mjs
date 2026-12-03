@@ -39,11 +39,16 @@ const GOLDEN_ASSERTION =
   'eyJhbGciOiJQUzI1NiIsInR5cCI6IkpXVCIsIng1dCNTMjU2IjoiWkhMTmpPMGhZUzFnMGFyM1NkNnJVRHJ1LS1pUzNaR3lic2c2QXg3SUROUSJ9.eyJpc3MiOiJ0ZXN0LWNsaWVudC1pZCIsInN1YiI6InRlc3QtY2xpZW50LWlkIiwiYXVkIjoiaHR0cHM6Ly9sb2dpbi5taWNyb3NvZnRvbmxpbmUuY29tL3Rlc3QtdGVuYW50LWlkL29hdXRoMi92Mi4wL3Rva2VuIiwiaWF0IjoxNzY0NTIwMDAwLCJleHAiOjE3NjQ1MjA2MDAsImp0aSI6ImZpeGVkLWp0aS0wMDAxIn0.DkHdUnuBEujclG44F722psFYE0Rcow2NTWPEwBMORpzHo3rFYW_YE9N1P-alwwXzKmd7HM42HtkeR1l57P2fW2jw4l1XwZxvnObKhmnsvxJ12yef0y9EQvvRJJNSeT8QornB64i1xSHR1RVPEE6khwC7xaubFdGfBQXKiTIfntvtAWCAR0JeyCkeUvD5utnVCqzjkg4B4ISZ5ufPVBISS5GFqDAqkyHsCRUKaKsllGJ08cDE_NEhQmHikdptvIuvlARdD4EWOC3M-GwfDyUzBaPipaGTK5Fnk6XqXSzk3rxohEv3yym3R90anwJva2bQjZs2vQEpqbJc9DZzYXNpJA';
 
 function pssVerify(signedInputB64, sigB64, publicKeyPem) {
-  return crypto.verify('sha256', Buffer.from(signedInputB64), {
-    key: crypto.createPublicKey(publicKeyPem),
-    padding: crypto.constants.RSA_PKCS1_PSS_PADDING,
-    saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST,
-  }, Buffer.from(sigB64, 'base64url'));
+  return crypto.verify(
+    'sha256',
+    Buffer.from(signedInputB64),
+    {
+      key: crypto.createPublicKey(publicKeyPem),
+      padding: crypto.constants.RSA_PKCS1_PSS_PADDING,
+      saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST,
+    },
+    Buffer.from(sigB64, 'base64url'),
+  );
 }
 
 const fixturePub = crypto.createPublicKey(TEST_KEY).export({ format: 'pem', type: 'spki' });
@@ -68,8 +73,10 @@ test('header+payload segments match the committed golden literal byte-for-byte; 
   assert.equal(goldenParts.length, 3, 'golden literal is a full three-segment JWT');
   assert.equal(parts[0], goldenParts[0], 'header segment byte-exact vs committed golden');
   assert.equal(parts[1], goldenParts[1], 'payload segment byte-exact vs committed golden');
-  assert.ok(pssVerify(`${goldenParts[0]}.${goldenParts[1]}`, goldenParts[2], fixturePub),
-    'the COMMITTED golden signature verifies with PSS/salt=digest — openssl-corroborated vector (D-131-9)');
+  assert.ok(
+    pssVerify(`${goldenParts[0]}.${goldenParts[1]}`, goldenParts[2], fixturePub),
+    'the COMMITTED golden signature verifies with PSS/salt=digest — openssl-corroborated vector (D-131-9)',
+  );
 });
 
 test('every fresh builder signature verifies under strict PSS options with the fixture public key (PS256, not RS256 — Pitfall 2)', () => {
@@ -114,9 +121,7 @@ test('exp equals now + 600 exactly and iat equals now (D-131-10/11)', () => {
 
 test('x5t#S256 header equals base64url(SHA-256 of the cert DER) computed independently (D-131-5, OIDC-03)', () => {
   const header = JSON.parse(Buffer.from(build().split('.')[0], 'base64url').toString('utf8'));
-  const expected = crypto.createHash('sha256')
-    .update(new crypto.X509Certificate(TEST_CERT).raw)
-    .digest('base64url');
+  const expected = crypto.createHash('sha256').update(new crypto.X509Certificate(TEST_CERT).raw).digest('base64url');
   assert.equal(header['x5t#S256'], expected);
 });
 
@@ -130,8 +135,11 @@ test('minimal claims/headers: no nbf, aud is the exact token-endpoint string (no
   assert.deepEqual(Object.keys(header).sort(), ['alg', 'typ', 'x5t#S256']);
   assert.equal(claims.nbf, undefined, 'no nbf claim');
   assert.ok(!Array.isArray(claims.aud), 'aud is a string, not an array');
-  assert.equal(claims.aud, 'https://login.microsoftonline.com/test-tenant-id/oauth2/v2.0/token',
-    'aud is the exact Entra tenant token endpoint URL (Pitfall 7)');
+  assert.equal(
+    claims.aud,
+    'https://login.microsoftonline.com/test-tenant-id/oauth2/v2.0/token',
+    'aud is the exact Entra tenant token endpoint URL (Pitfall 7)',
+  );
   assert.equal(claims.iss, 'test-client-id');
   assert.equal(claims.sub, 'test-client-id');
 });
@@ -140,8 +148,10 @@ test('a mismatched (wrong) key against the matching cert still builds a syntacti
   const jwt = build({ key: WRONG_KEY });
   const parts = jwt.split('.');
   assert.equal(parts.length, 3);
-  assert.ok(pssVerify(`${parts[0]}.${parts[1]}`, parts[2], crypto.createPublicKey(WRONG_KEY).export({ format: 'pem', type: 'spki' })),
-    'the signature verifies against the WRONG key used to sign');
+  assert.ok(
+    pssVerify(`${parts[0]}.${parts[1]}`, parts[2], crypto.createPublicKey(WRONG_KEY).export({ format: 'pem', type: 'spki' })),
+    'the signature verifies against the WRONG key used to sign',
+  );
 });
 
 test('building with an invalid PEM throws from the builder (D-131-12)', () => {
@@ -156,14 +166,10 @@ test('building with an invalid PEM throws from the builder (D-131-12)', () => {
 test('a generic injected aud flows through as claims.aud with strict PSS verify and an entra-identical header (D-138-3/5, VERIFY-01 cert-vector half)', () => {
   const jwt = build({ aud: 'https://idp.example.com/token' }).split('.');
   const claims = JSON.parse(Buffer.from(jwt[1], 'base64url').toString('utf8'));
-  assert.equal(claims.aud, 'https://idp.example.com/token',
-    'claims.aud is the injected generic token_endpoint');
-  assert.ok(pssVerify(`${jwt[0]}.${jwt[1]}`, jwt[2], fixturePub),
-    'the generic assertion verifies under strict PSS (PS256, salt=digest) — signing path intact');
-  assert.equal(jwt[0], GOLDEN_ASSERTION.split('.')[0],
-    'header byte-identical to the entra golden — aud did not leak into the header');
+  assert.equal(claims.aud, 'https://idp.example.com/token', 'claims.aud is the injected generic token_endpoint');
+  assert.ok(pssVerify(`${jwt[0]}.${jwt[1]}`, jwt[2], fixturePub), 'the generic assertion verifies under strict PSS (PS256, salt=digest) — signing path intact');
+  assert.equal(jwt[0], GOLDEN_ASSERTION.split('.')[0], 'header byte-identical to the entra golden — aud did not leak into the header');
 });
-
 
 /* Phase 138 Nyquist backfill (FLOW-02 criterion 3, Phase 142 Task 4/D-12):
    the Manual-Only grep gate is automated — the entra token-endpoint string

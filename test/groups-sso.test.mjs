@@ -473,12 +473,12 @@ test('D-09 generic pin: GUID-shaped groups claim matching a stored mapping NEVER
     assert.ok(out.includes('sso groups pass skipped — group mapping is entra-only (non-entra idp)'), 'the ONE fixed D-08 skip line is present');
     withDb(server.dbPath, db => {
       const uid = db.prepare('select id from users where email = ?').get('d09g@example.com').id;
-      assert.equal(db.prepare('select count(*) as n from memberships where user_id = ?').get(uid).n, 0, 'ZERO membership writes — the exploit vector is structurally dead');
       assert.equal(
-        db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n,
+        db.prepare('select count(*) as n from memberships where user_id = ?').get(uid).n,
         0,
-        'ZERO group_% delta rows',
+        'ZERO membership writes — the exploit vector is structurally dead',
       );
+      assert.equal(db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n, 0, 'ZERO group_% delta rows');
     });
   } finally {
     await server.stop();

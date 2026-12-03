@@ -23,6 +23,7 @@ no image is published to `ghcr.io/jmaillot/projects-studio`.
      bump the minor level → `v3.19`.
    - Never reuse or move an existing tag. If the intended tag already exists,
      go to the next free number.
+
 3. Tag the commit that was pushed (not an older one):
 
    ```

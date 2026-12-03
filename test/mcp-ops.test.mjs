@@ -764,7 +764,9 @@ const readFrames = async (res, count, timeoutMs = 5000) => {
      SAME stream — including the timed-out path (D-128-4 lock-step copy). */
   try {
     reader.releaseLock();
-  } catch { /* stream already cancelled — lock release is best-effort */ }
+  } catch {
+    /* stream already cancelled — lock release is best-effort */
+  }
   return frames;
 };
 

@@ -101,7 +101,11 @@ test('CARRY-03: the SSO callback outer catch logs the fixed line plus (optionall
      oidcHttpError-sanitized shape (status + AADSTS<digits> + optional
      error slug) captured through a whitelist regex — the error
      DESCRIPTION is never read at either site (T-108-06 holds). */
-  const hits = [...s.matchAll(/logWarn\(`sso callback: token exchange or verification failed; redirecting to generic error\$\{aadsts \? ` \[\$\{aadsts\[0\]\}\]` : ''\}`\)/g)];
+  const hits = [
+    ...s.matchAll(
+      /logWarn\(`sso callback: token exchange or verification failed; redirecting to generic error\$\{aadsts \? ` \[\$\{aadsts\[0\]\}\]` : ''\}`\)/g,
+    ),
+  ];
   assert.equal(hits.length, 1, `the fixed logWarn appears exactly once (found ${hits.length})`);
   /* It sits in the callback outer catch, BEFORE the errorRedirect return */
   const ctx = s.slice(hits[0].index - 400, hits[0].index + 200);

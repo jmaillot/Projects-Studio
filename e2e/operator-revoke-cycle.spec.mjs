@@ -211,11 +211,7 @@ test.describe('phase 22 operator revoke cycle', () => {
       const ownerClient = apiClient(BASE_URL, { name: `${tag}-owner`, ip: clientIp(run, `${tag}-owner`) });
       must('owner sign-in', await ownerClient.post('/api/auth/login', { email: OWNER.email, password: OWNER.password }), [200]);
       const invite = (
-        await must(
-          'victim invite',
-          await ownerClient.post('/api/workspaces/acme/invites', { emails: [acct.account.email], role: 'member' }),
-          [201],
-        )
+        await must('victim invite', await ownerClient.post('/api/workspaces/acme/invites', { emails: [acct.account.email], role: 'member' }), [201])
       ).invites[0];
       must('victim accept', await acct.client.post(`/api/invites/${inviteToken(invite.url)}/accept`, {}), [200, 201]);
       acct.account.slug = 'acme';

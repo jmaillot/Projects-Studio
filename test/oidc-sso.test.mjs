@@ -405,7 +405,7 @@ const FIXTURE_KEY = fs.readFileSync(new URL('./fixtures/oidc-client-test.key', i
    as before; aud is the mock's discovery token endpoint. */
 function assertionKnobs() {
   return {
-    secret: null,                        // cert mode: the assertion IS the client auth — no client_secret on the wire
+    secret: null, // cert mode: the assertion IS the client auth — no client_secret on the wire
     assertionPublicKey: crypto.createPublicKey(FIXTURE_KEY),
     assertionAud: `${idp.base}/token`,
     assertionIss: 'cid',
@@ -446,11 +446,7 @@ test('Phase 131 cert row: cert-mode SSO login completes end-to-end (start → au
        assertion params appended last, NO client_secret, PS256 header. */
     const body = idp.tokenBodies[idp.tokenBodies.length - 1];
     const keys = [...new URLSearchParams(body).keys()];
-    assert.deepEqual(
-      keys.slice(-2),
-      ['client_assertion_type', 'client_assertion'],
-      'the assertion params ride last on the wire (D-131-14)',
-    );
+    assert.deepEqual(keys.slice(-2), ['client_assertion_type', 'client_assertion'], 'the assertion params ride last on the wire (D-131-14)');
     assert.ok(!body.includes('client_secret'), 'cert mode never sends client_secret (Pitfall 1)');
     const assertion = new URLSearchParams(body).get('client_assertion');
     const header = JSON.parse(Buffer.from(assertion.split('.')[0], 'base64url').toString('utf8'));
@@ -955,10 +951,7 @@ test('gating: anonymous /api/config carries the boot-derived oidcMode enum (null
       const body = await res.json();
       assert.ok('oidcMode' in body, 'oidcMode is present in the payload');
       assert.equal(body.oidcMode, expected);
-      assert.ok(
-        body.oidcMode === null || ['pkce', 'secret', 'cert'].includes(body.oidcMode),
-        'oidcMode is the enum or null',
-      );
+      assert.ok(body.oidcMode === null || ['pkce', 'secret', 'cert'].includes(body.oidcMode), 'oidcMode is the enum or null');
       const payloadStr = JSON.stringify(body);
       for (const cred of ['clientSecret', 'clientCert', 'clientKey', 'x5tS256', 'sec', 't-1']) {
         assert.ok(!payloadStr.includes(cred), `no credential-shaped content (${cred}) in the public payload`);
@@ -1170,11 +1163,7 @@ test('a flow entry older than the TTL is rejected at the callback even though st
 
     /* 3. callback with the old cookie + code/state → the expiry arm lands on
        the ONE generic failure surface before any token exchange. */
-    const callback = await nav(
-      srv.base,
-      `/api/auth/oidc/callback?code=ttl-code-1&state=${encodeURIComponent('any-state')}`,
-      flowCookie,
-    );
+    const callback = await nav(srv.base, `/api/auth/oidc/callback?code=ttl-code-1&state=${encodeURIComponent('any-state')}`, flowCookie);
     assert.equal(callback.status, 302);
     assert.equal(callback.location, '/login?sso=error', 'aged-but-present entry rejected with the generic sso=error redirect');
     const consumed = sessionCookieOf(callback.cookies);

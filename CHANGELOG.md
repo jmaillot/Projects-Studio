@@ -7,6 +7,17 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.18.3] — 2026-12-03 — GHCR publish + E2E suite heal
+
+Docker image publishing to GHCR on `v*` tags (`docker-publish` job in CI, semver + latest
+tags, public package), plus the e2e suite brought back to green after the 120-01 governance
+rework: the operator revoke cycle re-targeted to the members surface (`memberRevokeAsk`
+/`memberRevokeConfirm`), backup-console history filters targeted by `data-in` key and the
+ws-trigger retry loop removed (the T-86-08 throttle counts refused attempts), the dashboard
+strict-mode locator fixed, and a real i18n bug fixed — pending-invite rows on the members
+surface rendered the server's English `roleLabel` verbatim. Lockfile root version healed to
+match the manifest (REL-02).
+
 ## [3.17.0] — 2026-12-02 — Documentation Wiki
 
 4 phases (134–137), 27 plans, 168 commits (`d52342cf..HEAD`), 286 files +32715/−1391. Zero new

@@ -111,10 +111,7 @@ test('tracer: the committed matching pair boots to mode=cert with clientCert/cli
   assert.equal(cfg.mode, 'cert');
   assert.equal(cfg.clientCert, TEST_CERT, 'config exposes the cert PEM (D-131-19)');
   assert.equal(cfg.clientKey, TEST_KEY, 'config exposes the key PEM (D-131-19)');
-  const expected = crypto
-    .createHash('sha256')
-    .update(new crypto.X509Certificate(TEST_CERT).raw)
-    .digest('base64url');
+  const expected = crypto.createHash('sha256').update(new crypto.X509Certificate(TEST_CERT).raw).digest('base64url');
   assert.equal(cfg.x5tS256, expected, 'x5t#S256 = base64url(SHA-256(DER)) computed at boot (D-131-5)');
 });
 
@@ -125,10 +122,7 @@ test('the disabled/inert object keeps null cert fields (D-131-19)', () => {
 
 test('inline cert + key (fixtures) boots to mode=cert with the same x5tS256 as the _FILE form', () => {
   const cfg = createOidc({ ...BASE, OIDC_CLIENT_CERT: TEST_CERT, OIDC_CLIENT_KEY: TEST_KEY }).config;
-  const expected = crypto
-    .createHash('sha256')
-    .update(new crypto.X509Certificate(TEST_CERT).raw)
-    .digest('base64url');
+  const expected = crypto.createHash('sha256').update(new crypto.X509Certificate(TEST_CERT).raw).digest('base64url');
   assert.equal(cfg.x5tS256, expected);
 });
 
@@ -350,10 +344,7 @@ test('secret + cert both set → boot throw naming both vars', () => {
 });
 
 test('cert without key → boot throw naming the missing var', () => {
-  assert.throws(
-    () => createOidc({ ...BASE, OIDC_CLIENT_CERT: 'CERT-PEM' }),
-    /OIDC_CLIENT_CERT.*OIDC_CLIENT_KEY/s,
-  );
+  assert.throws(() => createOidc({ ...BASE, OIDC_CLIENT_CERT: 'CERT-PEM' }), /OIDC_CLIENT_CERT.*OIDC_CLIENT_KEY/s);
 });
 
 test('inline secret + secret _FILE → boot throw naming both vars', () => {
@@ -366,10 +357,7 @@ test('inline secret + secret _FILE → boot throw naming both vars', () => {
 
 test('inline cert + cert _FILE → boot throw naming both vars', () => {
   const certPath = credFile('cert2.pem', 'CERT-PEM\n');
-  assert.throws(
-    () => createOidc({ ...BASE, OIDC_CLIENT_CERT: 'CERT-PEM', OIDC_CLIENT_CERT_FILE: certPath }),
-    /OIDC_CLIENT_CERT and OIDC_CLIENT_CERT_FILE/,
-  );
+  assert.throws(() => createOidc({ ...BASE, OIDC_CLIENT_CERT: 'CERT-PEM', OIDC_CLIENT_CERT_FILE: certPath }), /OIDC_CLIENT_CERT and OIDC_CLIENT_CERT_FILE/);
 });
 
 test('inline key + key _FILE → boot throw naming both vars', () => {
@@ -400,18 +388,12 @@ test('Docker/K8s trailing newline in a secret file trims to the same value (D-13
 
 test('whitespace-only file content throws (empty after trim)', () => {
   const secretPath = credFile('secret-blank.txt', '   \n\t\n');
-  assert.throws(
-    () => createOidc({ ...BASE, OIDC_CLIENT_SECRET_FILE: secretPath }),
-    /OIDC_CLIENT_SECRET_FILE/,
-  );
+  assert.throws(() => createOidc({ ...BASE, OIDC_CLIENT_SECRET_FILE: secretPath }), /OIDC_CLIENT_SECRET_FILE/);
 });
 
 test('missing/unreadable *_FILE path throws naming the var (D-130-7)', () => {
   const missing = path.join(tmpDir, 'does-not-exist.txt');
-  assert.throws(
-    () => createOidc({ ...BASE, OIDC_CLIENT_SECRET_FILE: missing }),
-    /OIDC_CLIENT_SECRET_FILE/,
-  );
+  assert.throws(() => createOidc({ ...BASE, OIDC_CLIENT_SECRET_FILE: missing }), /OIDC_CLIENT_SECRET_FILE/);
 });
 
 /* ---- Null-first ordering (D-130-2, OQ-3) ---- */
@@ -537,7 +519,11 @@ test('T11: generic boot echo — idp=generic, issuer verbatim, assertionAud unde
   const cfg = configOf({ ...GENERIC, OIDC_TRUST_TENANT_EMAIL: 'true' });
   assert.equal(cfg.idp, 'generic');
   assert.equal(cfg.issuer, 'https://keycloak.example.com/realms/gr8r', 'stored issuer = raw input VERBATIM (never u.href)');
-  assert.equal(cfg.assertionAud, undefined, 'generic assertionAud stays undefined in the echo; filled from the discovery token_endpoint at exchange time (D-140-3)');
+  assert.equal(
+    cfg.assertionAud,
+    undefined,
+    'generic assertionAud stays undefined in the echo; filled from the discovery token_endpoint at exchange time (D-140-3)',
+  );
   assert.equal(cfg.trustTenantEmail, false, 'force-false even with OIDC_TRUST_TENANT_EMAIL truthy (Pitfall 6)');
   assert.equal(cfg.tenantId, null, 'explicit null echo, not text()\'s "" (Pitfall 8)');
   assert.equal(cfg.mode, 'pkce', 'credential enum untouched');
@@ -719,8 +705,16 @@ test('T15: trailing-slash generic issuer — discovery strips ONE slash, config.
 
 /* The ten-param authorize order pinned by every buildAuthUrl vector. */
 const AUTH_PARAM_ORDER = [
-  'client_id', 'response_type', 'redirect_uri', 'response_mode', 'scope',
-  'state', 'nonce', 'code_challenge', 'code_challenge_method', 'prompt',
+  'client_id',
+  'response_type',
+  'redirect_uri',
+  'response_mode',
+  'scope',
+  'state',
+  'nonce',
+  'code_challenge',
+  'code_challenge_method',
+  'prompt',
 ];
 
 test('buildAuthUrl (i): generic discovery WITHOUT authorization_endpoint rejects (D-140-2)', async () => {
@@ -736,10 +730,7 @@ test('buildAuthUrl (i): generic discovery WITHOUT authorization_endpoint rejects
     throw new Error('unexpected fetch');
   };
   try {
-    await assert.rejects(
-      () => oidc.buildAuthUrl('https://app/cb', { state: 's', nonce: 'n', challenge: 'c' }),
-      /oidc discovery document incomplete/,
-    );
+    await assert.rejects(() => oidc.buildAuthUrl('https://app/cb', { state: 's', nonce: 'n', challenge: 'c' }), /oidc discovery document incomplete/);
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -748,7 +739,9 @@ test('buildAuthUrl (i): generic discovery WITHOUT authorization_endpoint rejects
 test('buildAuthUrl (ii): Entra resolves WITHOUT a fetch, ten-param order (COMPAT-01)', async () => {
   const oidc = createOidc(BASE);
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async () => { throw new Error('entra buildAuthUrl must never fetch'); };
+  globalThis.fetch = async () => {
+    throw new Error('entra buildAuthUrl must never fetch');
+  };
   try {
     const loc = await oidc.buildAuthUrl('https://app/cb', { state: 's', nonce: 'n', challenge: 'c' });
     assert.ok(loc.startsWith('https://login.microsoftonline.com/t-1/oauth2/v2.0/authorize?'), 'entra authorize base derived from issuer (no discovery)');
@@ -793,20 +786,76 @@ test('buildAuthUrl (iii): generic derives the base from the discovery authorizat
 const ENTRA_TRUST = { idp: 'entra', issuer: 'https://login.microsoftonline.com/t-1/v2.0', tenantId: 't-1' };
 const GENERIC_TRUST = { idp: 'generic', issuer: 'https://idp.example/realms/x', tenantId: null };
 const TRUST_ROWS = [
-  ['entra pinned + email_verified:true → verified', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', email_verified: true } }, { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: true }],
-  ['entra pinned + omitted, trust OFF → not verified', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1' } }, { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: false }],
-  ['entra pinned + omitted, trust ON → verified', { ...ENTRA_TRUST, trustTenantEmail: true, claims: { tid: 't-1' } }, { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: true }],
-  ['entra idp claim ≠ issuer → guest, cannot link', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', idp: 'live.com', email_verified: true } }, { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: true }],
-  ['entra idp claim === "" → not guest', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', idp: '' } }, { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: false }],
-  ['entra acct === "1" (string) → guest', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', acct: '1' } }, { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: false }],
-  ['entra acct === 1 (number) → guest via String()', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', acct: 1 } }, { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: false }],
-  ['entra foreign tid → not pinned', { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 'other' } }, { isPinnedTenant: false, guestShape: false, canLink: false, verifiedEmail: false }],
-  ['entra pinned guest + trust ON → still NOT verified', { ...ENTRA_TRUST, trustTenantEmail: true, claims: { tid: 't-1', acct: '1' } }, { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: false }],
-  ['generic email_verified:true → link+verify, tid/acct/idp ignored', { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: true, tid: 'other', acct: '1', idp: 'live.com' } }, { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: true }],
-  ['generic omitted → not verified', { ...GENERIC_TRUST, trustTenantEmail: false, claims: { tid: 'other', acct: '1', idp: 'live.com' } }, { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false }],
-  ['generic "true" string → not verified (literal ===)', { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: 'true', tid: 'other', acct: '1', idp: 'live.com' } }, { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false }],
-  ['generic 1 number → not verified', { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: 1, tid: 'other', acct: '1', idp: 'live.com' } }, { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false }],
-  ['generic false → not verified', { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: false, tid: 'other', acct: '1', idp: 'live.com' } }, { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false }],
+  [
+    'entra pinned + email_verified:true → verified',
+    { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', email_verified: true } },
+    { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: true },
+  ],
+  [
+    'entra pinned + omitted, trust OFF → not verified',
+    { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1' } },
+    { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: false },
+  ],
+  [
+    'entra pinned + omitted, trust ON → verified',
+    { ...ENTRA_TRUST, trustTenantEmail: true, claims: { tid: 't-1' } },
+    { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: true },
+  ],
+  [
+    'entra idp claim ≠ issuer → guest, cannot link',
+    { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', idp: 'live.com', email_verified: true } },
+    { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: true },
+  ],
+  [
+    'entra idp claim === "" → not guest',
+    { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', idp: '' } },
+    { isPinnedTenant: true, guestShape: false, canLink: true, verifiedEmail: false },
+  ],
+  [
+    'entra acct === "1" (string) → guest',
+    { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', acct: '1' } },
+    { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: false },
+  ],
+  [
+    'entra acct === 1 (number) → guest via String()',
+    { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 't-1', acct: 1 } },
+    { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: false },
+  ],
+  [
+    'entra foreign tid → not pinned',
+    { ...ENTRA_TRUST, trustTenantEmail: false, claims: { tid: 'other' } },
+    { isPinnedTenant: false, guestShape: false, canLink: false, verifiedEmail: false },
+  ],
+  [
+    'entra pinned guest + trust ON → still NOT verified',
+    { ...ENTRA_TRUST, trustTenantEmail: true, claims: { tid: 't-1', acct: '1' } },
+    { isPinnedTenant: true, guestShape: true, canLink: false, verifiedEmail: false },
+  ],
+  [
+    'generic email_verified:true → link+verify, tid/acct/idp ignored',
+    { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: true, tid: 'other', acct: '1', idp: 'live.com' } },
+    { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: true },
+  ],
+  [
+    'generic omitted → not verified',
+    { ...GENERIC_TRUST, trustTenantEmail: false, claims: { tid: 'other', acct: '1', idp: 'live.com' } },
+    { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false },
+  ],
+  [
+    'generic "true" string → not verified (literal ===)',
+    { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: 'true', tid: 'other', acct: '1', idp: 'live.com' } },
+    { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false },
+  ],
+  [
+    'generic 1 number → not verified',
+    { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: 1, tid: 'other', acct: '1', idp: 'live.com' } },
+    { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false },
+  ],
+  [
+    'generic false → not verified',
+    { ...GENERIC_TRUST, trustTenantEmail: false, claims: { email_verified: false, tid: 'other', acct: '1', idp: 'live.com' } },
+    { isPinnedTenant: false, guestShape: false, canLink: true, verifiedEmail: false },
+  ],
 ];
 for (const [label, args, expected] of TRUST_ROWS) {
   test(`resolveEmailTrust: ${label}`, () => {
@@ -816,10 +865,7 @@ for (const [label, args, expected] of TRUST_ROWS) {
 
 test('D-140-6: generic + OIDC_TRUST_TENANT_EMAIL truthy emits the second literal inert-flag line; bare generic and entra do not (RESEARCH P10)', () => {
   const { lines } = sinkLines({ ...GENERIC, OIDC_TRUST_TENANT_EMAIL: 'true' });
-  assert.deepEqual(lines, [
-    'oidc: mode=pkce idp=generic',
-    'oidc: OIDC_TRUST_TENANT_EMAIL is ignored in generic idp mode',
-  ]);
+  assert.deepEqual(lines, ['oidc: mode=pkce idp=generic', 'oidc: OIDC_TRUST_TENANT_EMAIL is ignored in generic idp mode']);
   const { lines: bare } = sinkLines(GENERIC);
   assert.deepEqual(bare, ['oidc: mode=pkce idp=generic'], 'bare generic emits only the mode line (T12)');
   const { lines: entra } = sinkLines({ ...BASE, OIDC_TRUST_TENANT_EMAIL: 'true' });
@@ -882,22 +928,24 @@ test('WR-01: stale unreadable KEY_FILE alone does NOT boot-refuse a pkce config 
 
 test('WR-01: unreadable CERT_FILE+KEY_FILE in a cert-SELECTED config still throws (presence selected the mode; D-130-7 fires where it matters)', () => {
   assert.throws(
-    () => createOidc({
-      ...BASE,
-      OIDC_CLIENT_CERT_FILE: path.join(tmpDir, 'does-not-exist.pem'),
-      OIDC_CLIENT_KEY_FILE: path.join(tmpDir, 'also-missing.key'),
-    }),
+    () =>
+      createOidc({
+        ...BASE,
+        OIDC_CLIENT_CERT_FILE: path.join(tmpDir, 'does-not-exist.pem'),
+        OIDC_CLIENT_KEY_FILE: path.join(tmpDir, 'also-missing.key'),
+      }),
     /OIDC_CLIENT_CERT_FILE unreadable/,
   );
 });
 
 test('WR-01: unreadable CERT_FILE still throws in cert mode (D-130-7 preserved where it matters)', () => {
   assert.throws(
-    () => createOidc({
-      ...BASE,
-      OIDC_CLIENT_CERT_FILE: path.join(tmpDir, 'does-not-exist.pem'),
-      OIDC_CLIENT_KEY: 'KEY-PEM',
-    }),
+    () =>
+      createOidc({
+        ...BASE,
+        OIDC_CLIENT_CERT_FILE: path.join(tmpDir, 'does-not-exist.pem'),
+        OIDC_CLIENT_KEY: 'KEY-PEM',
+      }),
     /OIDC_CLIENT_CERT_FILE unreadable/,
   );
 });

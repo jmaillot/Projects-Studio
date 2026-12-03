@@ -7056,10 +7056,7 @@ async function handleApi(req, res, url) {
          mappings can structurally never grant (the W2 audit vector). ONE fixed
          logWarn on the skip — no claim content, GUIDs, or counts (D-81-10
          posture). Guard-branch form: the pass below is untouched (D-16). */
-      const claimState =
-        OIDC.config.idp !== 'entra'
-          ? { state: 'unmapped', reason: 'non-entra-idp' }
-          : resolveGroupsClaim(claims);
+      const claimState = OIDC.config.idp !== 'entra' ? { state: 'unmapped', reason: 'non-entra-idp' } : resolveGroupsClaim(claims);
       if (claimState.state === 'unmapped') {
         /* D-81-10: ONE fixed logWarn on overage — never claim content, GUIDs,
            or counts in the message. */
@@ -7565,7 +7562,10 @@ async function handleApi(req, res, url) {
     const clockToken = process.env.OIDC_TEST_CLOCK_TOKEN;
     let clockOk = false;
     if (clockToken) {
-      const a = crypto.createHash('sha256').update(String(req.headers['x-oidc-clock-token'] ?? '')).digest();
+      const a = crypto
+        .createHash('sha256')
+        .update(String(req.headers['x-oidc-clock-token'] ?? ''))
+        .digest();
       const b = crypto.createHash('sha256').update(String(clockToken)).digest();
       clockOk = crypto.timingSafeEqual(a, b);
     }
@@ -14066,22 +14066,27 @@ function sendWikiHtml(req, res, html, status = 200) {
    text 404, never a silent redirect). */
 function wikiNotFoundPage(req, res, lang) {
   const entryPages = Object.values(loadWikiLang(lang))
-    .filter((p) => p.slug === 'index' || p.order === 1)
+    .filter(p => p.slug === 'index' || p.order === 1)
     .sort((a, b) => a.order - b.order);
-  const links = entryPages
-    .map((p) => '<li><a href="/wiki/' + lang + '/' + p.slug + '">' + escapeHtml(p.title) + '</a></li>')
-    .join('\n');
+  const links = entryPages.map(p => '<li><a href="/wiki/' + lang + '/' + p.slug + '">' + escapeHtml(p.title) + '</a></li>').join('\n');
   const body404 =
-    '<h1>' + (lang === 'fr' ? 'Page introuvable' : 'Page not found') + '</h1>\n' +
+    '<h1>' +
+    (lang === 'fr' ? 'Page introuvable' : 'Page not found') +
+    '</h1>\n' +
     '<p>' +
     (lang === 'fr'
       ? 'Cette page n’existe pas (ou plus). Essayez l’une des pages d’entrée :'
       : 'This page does not exist (or no longer does). Try one of the section entry pages:') +
-    '</p>\n<ul>\n' + links + '\n</ul>';
+    '</p>\n<ul>\n' +
+    links +
+    '\n</ul>';
   return sendWikiHtml(
     req,
     res,
-    renderPage({ title: lang === 'fr' ? 'Page introuvable' : 'Page not found', section: null, html: body404 }, { lang, slug: '', nav: wikiCache.nav[lang] || buildNav(Object.values(loadWikiLang(lang)), lang) }),
+    renderPage(
+      { title: lang === 'fr' ? 'Page introuvable' : 'Page not found', section: null, html: body404 },
+      { lang, slug: '', nav: wikiCache.nav[lang] || buildNav(Object.values(loadWikiLang(lang)), lang) },
+    ),
     404,
   );
 }
@@ -14208,14 +14213,17 @@ async function handleWiki(req, res, url) {
     if (!page) return wikiNotFoundPage(req, res, lang);
     const list = Object.values(pages);
     const { prev, next } = prevNext(resolved.slug, list);
-    const html = renderPage({ title: page.title, section: page.section, html: page.html }, {
-      lang,
-      slug: resolved.slug,
-      nav: wikiCache.nav[lang],
-      langSwitchTarget: otherPages[resolved.slug] ? resolved.slug : null,
-      prev,
-      next,
-    });
+    const html = renderPage(
+      { title: page.title, section: page.section, html: page.html },
+      {
+        lang,
+        slug: resolved.slug,
+        nav: wikiCache.nav[lang],
+        langSwitchTarget: otherPages[resolved.slug] ? resolved.slug : null,
+        prev,
+        next,
+      },
+    );
     return sendWikiHtml(req, res, html);
   }
   /* The 404 path is rare, so the session is resolved here rather than at the

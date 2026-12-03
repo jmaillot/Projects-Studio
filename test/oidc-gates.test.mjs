@@ -75,11 +75,16 @@ function sinkBodies(src, sinkRe) {
         else if (c === ')') {
           depth--;
           if (depth === 0) break;
-        } else if (c === "'" ) state = 'squote';
+        } else if (c === "'") state = 'squote';
         else if (c === '"') state = 'dquote';
         else if (c === '`') state = 'template';
-        else if (c === '/' && next === '/') { state = 'line'; i++; }
-        else if (c === '/' && next === '*') { state = 'block'; i++; }
+        else if (c === '/' && next === '/') {
+          state = 'line';
+          i++;
+        } else if (c === '/' && next === '*') {
+          state = 'block';
+          i++;
+        }
       } else if (state === 'squote') {
         if (c === '\\') i++;
         else if (c === "'" || c === '\n') state = 'code'; // unterminated on EOL degrades safely
@@ -95,7 +100,10 @@ function sinkBodies(src, sinkRe) {
       } else if (state === 'line') {
         if (c === '\n') state = 'code';
       } else if (state === 'block') {
-        if (c === '*' && next === '/') { state = 'code'; i++; }
+        if (c === '*' && next === '/') {
+          state = 'code';
+          i++;
+        }
       }
     }
     bodies.push(src.slice(m.index, i + 1));
@@ -168,7 +176,10 @@ function credCompareViolations(src) {
 }
 
 test('gate (b): no direct ===/!== on credential contents outside the whitelisted shapes', () => {
-  for (const [file, src] of [['server.js', server], ['oidc.js', oidc]]) {
+  for (const [file, src] of [
+    ['server.js', server],
+    ['oidc.js', oidc],
+  ]) {
     const violations = credCompareViolations(src);
     assert.deepEqual(
       violations,

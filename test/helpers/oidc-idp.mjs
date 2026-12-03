@@ -25,7 +25,7 @@ const b64u = buf => Buffer.from(buf).toString('base64url');
 function verifyClientAssertion(assertion) {
   const cfg = idp.tokenConfig;
   const fail = () => false;
-  if (!cfg.assertionPublicKey) return fail();                       // knob unset → no assertion expected
+  if (!cfg.assertionPublicKey) return fail(); // knob unset → no assertion expected
   const parts = String(assertion || '').split('.');
   if (parts.length !== 3) return fail();
   const [h, p, s] = parts;
@@ -44,17 +44,22 @@ function verifyClientAssertion(assertion) {
   } catch {
     return fail();
   }
-  const okSig = crypto.verify('sha256', Buffer.from(`${h}.${p}`), {
-    key: cfg.assertionPublicKey,
-    padding: crypto.constants.RSA_PKCS1_PSS_PADDING,
-    saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST,
-  }, sig);
+  const okSig = crypto.verify(
+    'sha256',
+    Buffer.from(`${h}.${p}`),
+    {
+      key: cfg.assertionPublicKey,
+      padding: crypto.constants.RSA_PKCS1_PSS_PADDING,
+      saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST,
+    },
+    sig,
+  );
   if (!okSig) return fail();
   if (claims.aud !== cfg.assertionAud) return fail();
   if (claims.iss !== cfg.assertionIss) return fail();
   if (typeof claims.exp !== 'number' || claims.exp <= Math.floor(Date.now() / 1000)) return fail();
   if (typeof claims.jti !== 'string' || !claims.jti) return fail();
-  if (idp.seenJtis.has(claims.jti)) return fail();                  // D-131-29: replay → 400
+  if (idp.seenJtis.has(claims.jti)) return fail(); // D-131-29: replay → 400
   idp.seenJtis.add(claims.jti);
   return true;
 }
@@ -102,8 +107,8 @@ export const idp = {
         sub: 'sub-1',
         email: 'sso.user@example.com',
         name: 'SSO User',
-        tid: 't-1', /* inert in generic mode (the generic policy ignores tid);
-                       deliberately kept so rows need no per-claim edits (A7) */
+        tid: 't-1' /* inert in generic mode (the generic policy ignores tid);
+                       deliberately kept so rows need no per-claim edits (A7) */,
         /* G-30-1: `email_verified` is NOT in the default payload — the strict
            policy gates on the claim, so its omission is the failure mode the
            fixtures must model explicitly. Every test where the policy should
@@ -132,7 +137,14 @@ export function startMockIdp() {
       const url = new URL(req.url, `http://${req.headers.host}`);
       if (url.pathname === '/.well-known/openid-configuration') {
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ issuer: idp.issuer, jwks_uri: `${idp.base}/jwks`, token_endpoint: `${idp.base}/token`, authorization_endpoint: `${idp.base}/oauth2/v2.0/authorize` }));
+        res.end(
+          JSON.stringify({
+            issuer: idp.issuer,
+            jwks_uri: `${idp.base}/jwks`,
+            token_endpoint: `${idp.base}/token`,
+            authorization_endpoint: `${idp.base}/oauth2/v2.0/authorize`,
+          }),
+        );
         return;
       }
       if (url.pathname === '/oauth2/v2.0/authorize') {
@@ -175,9 +187,7 @@ export function startMockIdp() {
           /* Credential check: tokenConfig.secret === null accepts an ABSENT
              client_secret (pkce public-client form, CR-01 pin); otherwise
              the pinned HS256 secret 'sec' is required (secret mode golden). */
-          const secretOk = idp.tokenConfig.secret === null
-            ? !form.has('client_secret')
-            : form.get('client_secret') === 'sec';
+          const secretOk = idp.tokenConfig.secret === null ? !form.has('client_secret') : form.get('client_secret') === 'sec';
           /* Phase 131 (D-131-28/29): when the request carries a
              client_assertion (private_key_jwt), the assertion IS the client
              authentication — the secret check is skipped and the assertion
@@ -196,8 +206,7 @@ export function startMockIdp() {
           } else {
             /* No assertion → pkce/secret modes: the seen-jti Set is untouched. */
           }
-          const ok =
-            form.get('grant_type') === 'authorization_code' && form.get('code') === idp.tokenConfig.code && verifierOk && secretOk && assertionOk;
+          const ok = form.get('grant_type') === 'authorization_code' && form.get('code') === idp.tokenConfig.code && verifierOk && secretOk && assertionOk;
           /* Phase 132 (D-132-3): the code-reuse knob gates the seenCodes
              Set — ONLY accepted token POSTs record their code|verifier key,
              and a repeat key is the same 400 invalid_grant shape as the

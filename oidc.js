@@ -96,7 +96,7 @@ const text = value => String(value ?? '').trim();
    mode is derived. Fully synchronous: createOidc runs at server.js module
    scope, so fs.readFileSync only — a throw here IS the boot exit. */
 function loadCredential(env, base, { unescapeNewlines = false } = {}) {
-  const inlineRaw = String(env[`OIDC_CLIENT_${base}`] ?? '');            // raw, untrimmed (D-130-4 judge below)
+  const inlineRaw = String(env[`OIDC_CLIENT_${base}`] ?? ''); // raw, untrimmed (D-130-4 judge below)
   const fileVar = `OIDC_CLIENT_${base}_FILE`;
   const filePath = String(env[fileVar] ?? '').trim();
   if (inlineRaw.trim() && filePath) {
@@ -107,7 +107,7 @@ function loadCredential(env, base, { unescapeNewlines = false } = {}) {
     raw = inlineRaw;
   } else {
     try {
-      raw = fs.readFileSync(filePath, 'utf8');                           // D-130-7, sync
+      raw = fs.readFileSync(filePath, 'utf8'); // D-130-7, sync
     } catch {
       throw new Error(`oidc: ${fileVar} unreadable (${filePath})`);
     }
@@ -122,7 +122,7 @@ function loadCredential(env, base, { unescapeNewlines = false } = {}) {
   if (unescapeNewlines && probe && !probe.includes('\n')) {
     raw = probe.replaceAll('\\n', '\n');
   }
-  const value = raw.trim();                                              // D-130-8
+  const value = raw.trim(); // D-130-8
   if (!filePath) return value || null;
   if (!value) throw new Error(`oidc: ${fileVar} resolves to empty content`);
   return value;
@@ -147,9 +147,11 @@ function validateCertPair(certPem, keyPem, { keyFilePath } = {}) {
   /* T-131-04: a key delivered via *_FILE must be owner-only (D-131-6).
      Inline OIDC_CLIENT_KEY env is exempt — there is no file to stat. */
   if (keyFilePath) {
-    const st = fs.statSync(keyFilePath);            // readFileSync already proved it readable
+    const st = fs.statSync(keyFilePath); // readFileSync already proved it readable
     if ((st.mode & 0o077) !== 0) {
-      throw new Error(`${CERT_PREFIX}key file ${keyFilePath} is group/world-accessible (mode 0${((st.mode & 0o777).toString(8))}) — tighten to owner-only 0600 (D-131-6)`);
+      throw new Error(
+        `${CERT_PREFIX}key file ${keyFilePath} is group/world-accessible (mode 0${(st.mode & 0o777).toString(8)}) — tighten to owner-only 0600 (D-131-6)`,
+      );
     }
   }
   let cert;
@@ -169,10 +171,12 @@ function validateCertPair(certPem, keyPem, { keyFilePath } = {}) {
     /* Pitfall 3/4: encrypted PEMs get their OWN named reason — a raw
        ERR_MISSING_PASSPHRASE must not leak (D-131-2). The PEM scan is the
        fallback if the error code is not distinguishable. */
-    const encrypted = err?.code === 'ERR_MISSING_PASSPHRASE'
-      || /ENCRYPTED PRIVATE KEY|Proc-Type: 4,ENCRYPTED/.test(String(keyPem));
+    const encrypted = err?.code === 'ERR_MISSING_PASSPHRASE' || /ENCRYPTED PRIVATE KEY|Proc-Type: 4,ENCRYPTED/.test(String(keyPem));
     if (encrypted) {
-      throw new Error(`${CERT_PREFIX}private key is encrypted (passphrase-protected PEM); Projects Studio has no passphrase plumbing — provide a plaintext key (D-131-2)`, { cause: err });
+      throw new Error(
+        `${CERT_PREFIX}private key is encrypted (passphrase-protected PEM); Projects Studio has no passphrase plumbing — provide a plaintext key (D-131-2)`,
+        { cause: err },
+      );
     }
     throw new Error(`${CERT_PREFIX}private key PEM is not parseable (D-131-2)`, { cause: err });
   }
@@ -189,7 +193,7 @@ function validateCertPair(certPem, keyPem, { keyFilePath } = {}) {
   if (certSpki.length !== keySpki.length || !crypto.timingSafeEqual(certSpki, keySpki)) {
     throw new Error(`${CERT_PREFIX}certificate and private key are not a matching pair (SPKI digest mismatch) (D-131-1)`);
   }
-  return crypto.createHash('sha256').update(cert.raw).digest('base64url');   // x5t#S256, D-131-5
+  return crypto.createHash('sha256').update(cert.raw).digest('base64url'); // x5t#S256, D-131-5
 }
 
 /* =====================================================================
@@ -225,8 +229,7 @@ export function validateIssuerUrl(raw) {
   } catch {
     throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — not a parseable URL (missing https:// scheme?) (D-139-6)`);
   }
-  const loopback = u.protocol === 'http:'
-    && (u.hostname === '127.0.0.1' || u.hostname === '[::1]');
+  const loopback = u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === '[::1]');
   if (u.protocol !== 'https:' && !loopback) {
     throw new Error(`${ISSUER_PREFIX}OIDC_ISSUER_URL — scheme must be https:// (loopback 127.0.0.1/[::1] http carve-out excepted) (D-139-6)`);
   }
@@ -267,12 +270,9 @@ export function resolveEmailTrust({ idp, issuer, tenantId, trustTenantEmail, cla
     };
   }
   const isPinnedTenant = claims.tid === tenantId;
-  const guestShape =
-    (typeof claims.idp === 'string' && claims.idp !== '' && claims.idp !== issuer) ||
-    String(claims.acct ?? '') === '1';
+  const guestShape = (typeof claims.idp === 'string' && claims.idp !== '' && claims.idp !== issuer) || String(claims.acct ?? '') === '1';
   const canLink = isPinnedTenant && !guestShape;
-  const verifiedEmail =
-    claims.email_verified === true || (trustTenantEmail && isPinnedTenant && !guestShape);
+  const verifiedEmail = claims.email_verified === true || (trustTenantEmail && isPinnedTenant && !guestShape);
   return { isPinnedTenant, guestShape, canLink, verifiedEmail };
 }
 
@@ -285,7 +285,7 @@ function readConfig(env) {
      shape. Generic mode has no tenantId, so the null gate widens to "no
      selector at all". */
   const issuerRaw = text(env.OIDC_ISSUER_URL);
-  if (!clientId || (!tenantId && !issuerRaw)) return null;               // D-130-2: null before any credential check
+  if (!clientId || (!tenantId && !issuerRaw)) return null; // D-130-2: null before any credential check
   if (issuerRaw && tenantId) {
     throw new Error('oidc: ambiguous config — OIDC_ISSUER_URL and OIDC_TENANT_ID both set; exactly one IdP selector allowed');
   }
@@ -294,9 +294,7 @@ function readConfig(env) {
      serialization — research Pattern 1). The Entra issuer is always derived
      from tenantId now; the test-only issuer override was deleted in Phase 140
      (D-140-9). Entra derivation stays BYTE-IDENTICAL (D-139-7). */
-  const issuer = idp === 'generic'
-    ? validateIssuerUrl(issuerRaw)
-    : `https://login.microsoftonline.com/${tenantId}/v2.0`;
+  const issuer = idp === 'generic' ? validateIssuerUrl(issuerRaw) : `https://login.microsoftonline.com/${tenantId}/v2.0`;
   /* WR-01 fix (130 review): mode selection judges PRESENCE (trimmed
      non-empty inline or _FILE var), never file content — a stale or
      unreadable CERT/KEY var stays invisible (D-130-5) in modes that do
@@ -304,13 +302,17 @@ function readConfig(env) {
      content is loaded only for the credential the derived mode consumes
      (D-130-7/8 still fire — but only where it matters). */
   const credSources = base => ({
-    inline: String(env[`OIDC_CLIENT_${base}`] ?? '').trim(),            // D-130-4
+    inline: String(env[`OIDC_CLIENT_${base}`] ?? '').trim(), // D-130-4
     filePath: String(env[`OIDC_CLIENT_${base}_FILE`] ?? '').trim(),
   });
   const secretSrc = credSources('SECRET');
   const certSrc = credSources('CERT');
   const keySrc = credSources('KEY');
-  for (const [base, src] of [['SECRET', secretSrc], ['CERT', certSrc], ['KEY', keySrc]]) {
+  for (const [base, src] of [
+    ['SECRET', secretSrc],
+    ['CERT', certSrc],
+    ['KEY', keySrc],
+  ]) {
     if (src.inline && src.filePath) {
       throw new Error(`oidc: ambiguous config — OIDC_CLIENT_${base} and OIDC_CLIENT_${base}_FILE both set; exactly one credential source allowed`);
     }
@@ -330,15 +332,13 @@ function readConfig(env) {
   const clientKey = mode === 'cert' ? loadCredential(env, 'KEY', { unescapeNewlines: true }) : null;
   /* D-131-24: the load→parse→validate→x5t pipeline lives here — never
      lazily at first token exchange (OIDC-10). */
-  const x5tS256 = mode === 'cert'
-    ? validateCertPair(clientCert, clientKey, { keyFilePath: keySrc.filePath || null })
-    : null;
+  const x5tS256 = mode === 'cert' ? validateCertPair(clientCert, clientKey, { keyFilePath: keySrc.filePath || null }) : null;
   return {
     clientId,
     clientSecret: mode === 'secret' ? clientSecret : null,
-    clientCert,                                            // D-131-19: cert material on config
-    clientKey,                                             // D-131-19
-    x5tS256,                                               // D-131-5/19
+    clientCert, // D-131-19: cert material on config
+    clientKey, // D-131-19
+    x5tS256, // D-131-5/19
     issuer,
     /* Phase 139 (D-139-1): the IdP selector enum — 'entra' | 'generic'.
        NEVER named `mode`: that key is the credential enum below (Pitfall 3). */
@@ -347,9 +347,7 @@ function readConfig(env) {
        computed from tenantId like the issuer above. Generic stays UNDEFINED
        in the echo (T11); the generic `aud` is supplied from the discovery
        `token_endpoint` at exchange time (D-140-3). */
-    assertionAud: idp === 'entra'
-      ? `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`
-      : undefined,
+    assertionAud: idp === 'entra' ? `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token` : undefined,
     scopes: text(env.OIDC_SCOPES) || 'openid profile email',
     ssoOnly: flag(env.OIDC_SSO_ONLY),
     /* WR-02 fix (130 review): boot-frozen here once — the callback must
@@ -397,26 +395,25 @@ export function pkcePair() {
    test/oidc-assertion.test.mjs catch any such drift byte-exactly.
    ===================================================================== */
 export function buildClientAssertion({ key, cert, clientId, aud, now, jti }) {
-  const x5tS256 = crypto
-    .createHash('sha256')
-    .update(new crypto.X509Certificate(cert).raw)
-    .digest('base64url');
+  const x5tS256 = crypto.createHash('sha256').update(new crypto.X509Certificate(cert).raw).digest('base64url');
   const header = { alg: 'PS256', typ: 'JWT', 'x5t#S256': x5tS256 };
   const claims = {
     iss: clientId,
     sub: clientId,
-    aud,                                                   // D-138-5: injected dep, no default
+    aud, // D-138-5: injected dep, no default
     iat: now,
     exp: now + 600,
     jti,
   };
   const h = Buffer.from(JSON.stringify(header)).toString('base64url');
   const p = Buffer.from(JSON.stringify(claims)).toString('base64url');
-  const sig = crypto.sign('sha256', Buffer.from(`${h}.${p}`), {
-    key: crypto.createPrivateKey(key),
-    padding: crypto.constants.RSA_PKCS1_PSS_PADDING,
-    saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST,
-  }).toString('base64url');
+  const sig = crypto
+    .sign('sha256', Buffer.from(`${h}.${p}`), {
+      key: crypto.createPrivateKey(key),
+      padding: crypto.constants.RSA_PKCS1_PSS_PADDING,
+      saltLength: crypto.constants.RSA_PSS_SALTLEN_DIGEST,
+    })
+    .toString('base64url');
   return `${h}.${p}.${sig}`;
 }
 
@@ -590,7 +587,19 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
        stays undefined in the echo and is filled from discovery at exchange
        time; `idp === 'generic'` drives the exchange branch. The echo exposes
        both for the no-oracle contract. */
-    config: { tenantId: config.tenantId, clientId: config.clientId, issuer: config.issuer, idp: config.idp, assertionAud: config.assertionAud, mode: config.mode, clientSecret: config.clientSecret, clientCert: config.clientCert, clientKey: config.clientKey, x5tS256: config.x5tS256, trustTenantEmail: config.trustTenantEmail },
+    config: {
+      tenantId: config.tenantId,
+      clientId: config.clientId,
+      issuer: config.issuer,
+      idp: config.idp,
+      assertionAud: config.assertionAud,
+      mode: config.mode,
+      clientSecret: config.clientSecret,
+      clientCert: config.clientCert,
+      clientKey: config.clientKey,
+      x5tS256: config.x5tS256,
+      trustTenantEmail: config.trustTenantEmail,
+    },
 
     /* The authorize URL carries the full D-01 shape: confidential-client id,
        PKCE S256, state, nonce. The redirect_uri is fixed server-side; the
@@ -601,9 +610,7 @@ export function createOidc(env = process.env, { log, nowFn, jtiFn } = {}) {
        deliberately replaces any query on a discovered endpoint (accepted
        this phase, RESEARCH P3 / A2). */
     async buildAuthUrl(redirectUri, { state, nonce, challenge }) {
-      const base = config.idp === 'generic'
-        ? (await ensureDisco()).authorization_endpoint
-        : `${config.issuer.replace(/\/v2\.0$/, '')}/oauth2/v2.0/authorize`;
+      const base = config.idp === 'generic' ? (await ensureDisco()).authorization_endpoint : `${config.issuer.replace(/\/v2\.0$/, '')}/oauth2/v2.0/authorize`;
       const url = new URL(base);
       url.search = new URLSearchParams({
         client_id: config.clientId,

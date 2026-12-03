@@ -111,7 +111,9 @@ const readFrames = async (res, count, timeoutMs = 5000) => {
      cancelled (and so killed) but the lock would otherwise stick. */
   try {
     reader.releaseLock();
-  } catch { /* stream already cancelled — lock release is best-effort */ }
+  } catch {
+    /* stream already cancelled — lock release is best-effort */
+  }
   return frames;
 };
 

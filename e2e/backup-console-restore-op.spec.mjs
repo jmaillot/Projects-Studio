@@ -143,11 +143,7 @@ test.describe('phase 94 restore-operator unified history', () => {
        Fire the ws trigger ONCE — no retry loop: the per-user trigger throttle
        (T-86-08) counts EVERY attempt, refused or not, so a loop would spend
        the same 5-try budget the successful trigger needs. */
-    await must(
-      'ws manual run',
-      await fx.ownerClient.post('/api/backup/runs', { scope: { kind: 'workspace', id: outsiderWsId } }),
-      [201, 200],
-    );
+    await must('ws manual run', await fx.ownerClient.post('/api/backup/runs', { scope: { kind: 'workspace', id: outsiderWsId } }), [201, 200]);
     await waitSettled('ws run');
 
     /* The ROP opens the Backup page in Chromium. */

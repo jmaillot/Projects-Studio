@@ -279,7 +279,9 @@ export function createMcp(deps) {
       if (e.res) {
         try {
           e.res.end();
-        } catch { /* client already gone — nothing to flush */ }
+        } catch {
+          /* client already gone — nothing to flush */
+        }
         e.res = null;
       }
       sessions.delete(sid);
@@ -3063,7 +3065,9 @@ export function createMcp(deps) {
       if (entry.res) {
         try {
           entry.res.end();
-        } catch { /* client already gone — nothing to flush */ }
+        } catch {
+          /* client already gone — nothing to flush */
+        }
         entry.res = null;
       }
       sessions.delete(sid);
@@ -3103,7 +3107,9 @@ export function createMcp(deps) {
           if (victim?.res) {
             try {
               victim.res.end();
-            } catch { /* client already gone — nothing to flush */ }
+            } catch {
+              /* client already gone — nothing to flush */
+            }
             victim.res = null;
           }
           sessions.delete(sid);

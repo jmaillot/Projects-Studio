@@ -192,8 +192,11 @@ test('WIKI-15: the CHANGELOG 3.17.0 section records the milestone and every link
   assert.ok(headAt !== -1, 'CHANGELOG has a [3.17.0] section');
   assert.ok(unreleasedAt < headAt, '[3.17.0] sits below [Unreleased]');
 
-  /* [Unreleased] must be empty: nothing but whitespace before the next heading. */
-  const unreleasedBody = changelog.slice(unreleasedAt, headAt).replace(/^\s*## \[Unreleased\]/, '');
+  /* [Unreleased] must be empty: nothing but whitespace between it and the
+     next release heading (whichever release now leads the record). */
+  const nextReleaseAt = changelog.indexOf('\n## [', unreleasedAt + 1);
+  assert.ok(nextReleaseAt !== -1, 'a released section follows [Unreleased]');
+  const unreleasedBody = changelog.slice(unreleasedAt, nextReleaseAt).replace(/^\s*## \[Unreleased\]/, '');
   assert.equal(unreleasedBody.trim(), '', '[Unreleased] carries no leftover entries');
 
   const end = changelog.indexOf('\n## [', headAt + 1);

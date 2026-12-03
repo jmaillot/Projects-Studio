@@ -7,6 +7,14 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.19.0] — 2026-12-03 — browser-only demo published from this repo via GitHub Pages
+
+The demo previously lived in a separate repository (gr8r-studio); it now builds and ships
+from this one. New `pages` workflow: on every push to `main`, Vite builds `dist/` with
+`--base=/Projects-Studio/` (Pages serves under a subpath) and deploys it to GitHub Pages —
+live at <https://jmaillot.github.io/Projects-Studio/>. README demo links point there.
+Version bumped to 3.19.0 (tag `v3.19`).
+
 ## [3.18.9] — 2026-12-03 — restore-upload pre-body refusals drain the socket (WR-05 parity)
 
 One remaining CI `npm test` failure from v3.18.8: the restore-upload route's pre-body

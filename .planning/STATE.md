@@ -21,8 +21,8 @@ progress:
 ## Project Reference
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
-- **Current milestone:** v3.18 — SSO Generic-IdP Extension (owner-locked design `.planning/research/draft-sso-generic-idp.md` §9 [moved from `docs/` by Phase 142 W1/D-01] + 4 owner rulings: issuer shape with one-trailing-slash acceptance and path-allowed loopback, generic cert mode Entra-validated-only, real-IdP smoke test as ship gate against **Authentik + Google**)
-- **Current focus:** Phase 142 — Tech-Debt Cleanup (W1–W3 + Nyquist backfill) — executed
+- **Current milestone:** none — v3.18 shipped and archived 2026-12-03. Next milestone not yet defined; run `/gsd-new-milestone`.
+- **Current focus:** planning the next milestone (carried-debt candidates in PROJECT.md "Next Milestone Goals")
 
 ## Current Position
 

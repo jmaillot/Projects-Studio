@@ -7,6 +7,18 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.18.6] — 2026-12-03 — CI npm test hang: root cause fixed
+
+The `build` job's `npm test` hung forever in CI twice (step in_progress 1h+). The v3.18.5
+15-minute cap turned the zombie into a diagnosable failure, and the logs identified it:
+`test/backup-smb-client.test.mjs` built its staging dir under the hardcoded parent
+`/tmp/opencode/` — a path that exists only on the developer machine. On the CI runner
+`fs.mkdtempSync` threw ENOENT instantly, and because the throw happened BEFORE the try
+block, the `finally` never closed the in-process mock SMB server; its live listen handle
+kept the test-file child's event loop alive, so the node --test runner waited forever.
+The staging dir now uses `os.tmpdir()`, and `npm test` carries `--test-timeout=120000`
+so any future hung test fails with a name instead of hanging the job.
+
 ## [3.18.5] — 2026-12-03 — CI build job timeout
 
 The `build` CI job ran with no `timeout-minutes` — whenever `npm test` hung in the CI

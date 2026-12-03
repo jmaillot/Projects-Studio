@@ -15,6 +15,8 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { connectSmb, SMB_ECHO_INTERVAL_S, SMB2_COM } from '../export/smb.js';
 import { fakeSmb } from './helpers/smb-mock.mjs';
@@ -728,7 +730,12 @@ test('fetchSmbToStaged: matching sha256 → staging file with identical bytes; m
   const sha = crypto.createHash('sha256').update(payload).digest('hex');
   const server = fakeSmb();
   await server.listen();
-  const staging = fs.mkdtempSync('/tmp/opencode/smb-staging-');
+  /* os.tmpdir() — a hardcoded /tmp/opencode parent does not exist on the CI
+     runner: mkdtempSync threw ENOENT there, and because the throw happened
+     BEFORE the try, the finally never closed the mock server, whose live
+     listen handle kept the file's event loop alive — the node --test child
+     hung forever and zombied the whole CI build job (2026-12-03). */
+  const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'smb-staging-'));
   try {
     const smb = connectSmb(smbProbeConfig(server.port()));
     await smb.connect();

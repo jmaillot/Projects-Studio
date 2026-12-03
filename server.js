@@ -68,11 +68,11 @@ import { registerCatalogue, tFor } from './src/core/i18n.js';
 import { normalizeTaskSubtasks, validateSubtree } from './src/core/subtree.js';
 import {
   TIME_ERR,
-  canonicalTimeEntry,
+  diffTimeEntries,
   healTimeEntriesForRead,
-  safeTimeId,
+  nodeHasTime,
+  subtreeTimeEntries,
   timeToday,
-  validateTimeFields,
 } from './src/core/time-entry-policy.js';
 import { ssrfOk, pinnedFetch } from './webhook-ssrf.js';
 import { nextAttemptMs, isDead } from './webhook-retry.js';
@@ -2062,7 +2062,7 @@ function mergeIds(storedList, incomingList, reserved) {
   return out;
 }
 
-async function mergeClientDoc(incoming, stored, membership, wsId, refusals = []) {
+async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [], timeAck = { changes: [], refusals: [] }) {
   const next = incoming && typeof incoming === 'object' ? JSON.parse(JSON.stringify(incoming)) : {};
   next.data = next.data && typeof next.data === 'object' ? next.data : {};
   normalizeProjects(stored);
@@ -2119,6 +2119,27 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
         err.status = 400;
         err.code = verdict.code;
         throw err;
+      }
+    }
+  }
+  /* [Phase 143, 143-01 T2] Validate raw subtask ids BEFORE the lazy heal:
+     the heal mints uids for missing ids, so a raw duplicate or a raw id
+     that shadows another node's id must be rejected HERE — after the heal
+     the ambiguity is gone and a keyed 400 would be impossible. Authorized
+     time writes are keyed-400 on ambiguity; this is their anchor. */
+  {
+    const rawIds143 = new Map();
+    for (const t of next.data.tasks || []) {
+      if (!t || typeof t !== 'object' || !Array.isArray(t.subtasks)) continue;
+      for (const s of t.subtasks) {
+        if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !s.id) continue;
+        if (rawIds143.has(s.id)) {
+          const err = new Error('That time entry change is not valid');
+          err.status = 400;
+          err.code = 'timeEntryInvalid';
+          throw err;
+        }
+        rawIds143.set(s.id, t.id);
       }
     }
   }
@@ -2301,10 +2322,46 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
       p.teams = prev.teams;
       p.allowInviteGuests = prev.allowInviteGuests;
     }
+    /* ===================================================================
+     [Phase 143, 143-01 T2] Structural-deletion scan — BEFORE the project
+     merge (which discards absent stored projects wholesale). A stored
+     project that disappears from an incoming snapshot while its subtree
+     still carries time entries is held (scoped timeEntryProjectArchived
+     ack); projects WITHOUT time delete through the ordinary merge. The
+     scan runs here because D-15's time-hold needs to see the deletion
+     before the container is gone. */
     const wasPrivate = projectIsPrivate(prev);
     if (prev && projectIsPrivate(p) && !wasPrivate && memberId && !p.members.includes(memberId)) {
       // Whoever restricts an existing project keeps access to it, even if they were not listed.
       p.members.push(memberId);
+    }
+  }
+
+  /* ===================================================================
+     [Phase 143, 143-01 T2] Structural-deletion scan — AFTER the project
+     merge (which drops absent stored projects wholesale) and BEFORE the
+     task seam. A stored project that disappeared from an incoming
+     snapshot while its tasks still carry time entries is restored
+     verbatim (hold) with a scoped timeEntryProjectArchived refusal —
+     deleting a project is never a way to launder someone's logged time.
+     Projects WITHOUT time delete through the ordinary merge. */
+  {
+    const storedProjects143 = Array.isArray(storedData.projects) ? storedData.projects : [];
+    const incomingProjectIds143 = new Set((nextData.projects || []).map(p => p?.id).filter(Boolean));
+    const heldProjectDeletes143 = [];
+    for (const sp of storedProjects143) {
+      if (!sp?.id || incomingProjectIds143.has(sp.id)) continue;
+      const prevTask143 = (storedData.tasks || []).find(t => t?.project === sp.id);
+      if (prevTask143 && nodeHasTime(prevTask143)) heldProjectDeletes143.push(sp.id);
+    }
+    if (heldProjectDeletes143.length) {
+      const heldSet143 = new Set(heldProjectDeletes143);
+      const heldRows143 = storedProjects143.filter(p => heldSet143.has(p?.id));
+      /* Held deletes were dropped by mergeList (absent from incoming) —
+         re-append the stored rows and their projOrder entries. */
+      nextData.projects = [...(nextData.projects || []), ...heldRows143];
+      nextData.projOrder = mergeIds(storedData.projOrder, [...(nextData.projOrder || []), ...heldProjectDeletes143], hiddenProjects);
+      for (const pid of heldProjectDeletes143) timeAck.refusals.push({ code: TIME_ERR.archived, project: pid });
     }
   }
   nextData.projOrder = mergeIds(storedData.projOrder, nextData.projOrder, hiddenProjects);
@@ -2320,109 +2377,216 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
   }
 
   /* ===================================================================
-     [Phase 143, 143-01 T1] The time-entry seam (T-143-01/02).
-     Runs AFTER the project merge / refused-create filtering and BEFORE
-     the accepted-task mergeList, so the policy sees exactly the rows
-     that will be accepted — a row held by the reserved set dies with
-     the incoming row wholesale, and the stored row (its time included)
-     survives untouched. T1 slice: ROOT ADDITIONS ONLY, on stored,
-     editable, non-archived tasks. Every other incoming time mutation —
-     an edit of a stored row, a deletion request, a subtask-level
-     write, time on a brand-new node — is STRIPPED and the stored
-     entries ride along byte-identical (never let the ordinary task
-     merge persist them). Malformed AUTHORIZED input throws a keyed
-     error (mapped to a 400 in the PUT catch), never normalized away.
-     Task 2 replaces this slice with the full lifecycle, per-entry
-     foreign holds and server-generated audit (D-01/D-02/D-12..15).
+     [Phase 143, 143-01 T2] The time-entry seam (T-143-01/02) — the full
+     lifecycle. Same anchor as the T1 slice: AFTER the project merge /
+     refused-create filtering, BEFORE the accepted-task mergeList, so
+     the policy sees exactly the rows that will be accepted — a row
+     held by the reserved set dies with the incoming row wholesale, and
+     the stored row (its time included) survives untouched.
+
+     Split of authority (D-01/D-02/D-12..16):
+     - the PURE policy (diffTimeEntries) owns per-node ownership,
+       validation, no-ops and holds — one definition, unit-tested;
+     - THIS seam owns coordinates: it maps per-node verdicts onto
+       (project, task, subtask) for the ack/refusal channel, checks
+       the node-level gates (held merge rows, archived projects, the
+       compound project move), generates the audit activity (D-13:
+       from ACCEPTED diffs only, one row per change, never from the
+       incoming activity list) and runs the structural-deletion scans.
+     Malformed AUTHORIZED input throws a keyed error (mapped to a 400
+     in the PUT catch); foreign mutations below admin are per-entry
+     holds riding the scoped refusal channel — never a whole-PUT 403.
      =================================================================== */
+  const timeActRows143 = []; /* server-generated audit rows (D-12/D-13) */
+  const heldTaskDeletes143 = []; /* structural deletion holds */
   {
     const storedTasksT = new Map((storedData.tasks || []).map(t => [t?.id, t]).filter(([id]) => id));
     const storedProjectsT = new Map((storedData.projects || []).map(p => [p?.id, p]).filter(([id]) => id));
     const actorMemberRowT = (Array.isArray(storedData.members) ? storedData.members : []).find(m => m?.id === memberId) || null;
+    /* D-16: "today" reads the STORED member tz — a tz edit carried by this
+       same PUT cannot move the boundary the entries are validated against. */
     const todayT = timeToday(actorMemberRowT?.tz);
     const stampT = now();
-    /* D-02: logging is member+. (Viewers can never reach this funnel —
-       the PUT route requires 'member' — this ranks the same check for
-       the synthetic/no-membership edge.) */
-    const canWriteTime = ROLE_RANK[role] >= ROLE_RANK.member;
-    /* Stored subtask entries ride along with their row: subtasks merge
-       wholesale as part of the task object, so every incoming subtask
-       must re-carry its stored entries byte-identically (T1 holds all
-       subtask-level writes). */
-    const carryStoredSubtaskTime = (t, prev) => {
-      if (!Array.isArray(t.subtasks)) return;
-      const prevSubs = new Map(
-        (Array.isArray(prev?.subtasks) ? prev.subtasks : [])
-          .filter(s => s && typeof s === 'object' && s.id)
-          .map(s => [s.id, s]),
-      );
-      for (const s of t.subtasks) {
-        if (!s || typeof s !== 'object') continue;
-        const stored = prevSubs.get(s.id)?.timeEntries;
-        if (Array.isArray(stored) && stored.length) s.timeEntries = JSON.parse(JSON.stringify(stored));
-        else delete s.timeEntries;
+    const isAdminT = ROLE_RANK[role] >= ROLE_RANK.admin; /* D-02: admin+ touches any row */
+    const keyedTimeErrorT = code => {
+      const errT = new Error('That time entry change is not valid');
+      errT.status = 400;
+      errT.code = code;
+      return errT;
+    };
+    /* D-13: exactly one server-generated activity row per ACCEPTED diff.
+       Identity and timestamps are server-owned; `by` is the authenticated
+       member, never an incoming field. For a removal the extra carries the
+       STORED minutes (what was erased), not a client-claimed value. */
+    const TIME_VERBS_T = { logged: 'loggedTimeOn', edited: 'editedTimeOn', removed: 'removedTimeOn' };
+    const pushTimeAckT = (change, projectId, taskId, subtaskId) => {
+      const act = {
+        id: uid(),
+        by: memberId,
+        verb: TIME_VERBS_T[change.kind],
+        task: taskId,
+        project: projectId,
+        at: stampT,
+        extra: { kind: 'timeSet', minutes: change.minutes },
+      };
+      timeActRows143.push(act);
+      timeAck.changes.push({
+        task: taskId,
+        subtask: subtaskId || null,
+        id: change.id,
+        entry: change.entry ? JSON.parse(JSON.stringify(change.entry)) : null,
+        activity: JSON.parse(JSON.stringify(act)),
+      });
+    };
+    /* D-15: a node on an archived project — archived in the STORED doc, or
+       newly archived by this same PUT — holds every time mutation below
+       admin. Admins manage archived projects; members do not re-time them. */
+    const heldTimeNodeT = prev => {
+      const archivedT =
+        storedProjectsT.get(prev.project)?.archived === true ||
+        (nextData.projects || []).some(p => p?.id === prev.project && p?.archived === true);
+      return !isAdminT && archivedT;
+    };
+    /* Preserve / hold: the node's stored entries re-attach byte-identical;
+       a present-but-wrong incoming shape is never an implicit delete. */
+    const carryTimeT = (node, prevNode) => {
+      const storedT = Array.isArray(prevNode?.timeEntries) ? prevNode.timeEntries : [];
+      if (storedT.length) node.timeEntries = JSON.parse(JSON.stringify(storedT));
+      else delete node.timeEntries;
+    };
+    const runDiffT = (prevNode, incomingNode, projectId, taskId, subtaskId, holdCode = null) => {
+      const verdict = diffTimeEntries({
+        prev: prevNode.timeEntries,
+        incoming: incomingNode.timeEntries,
+        actorId: memberId,
+        isAdmin: isAdminT,
+        today: todayT,
+        stamp: stampT,
+        mint: uid,
+        requireActor: false,
+        holdCode,
+      });
+      if (verdict.ok === false) throw keyedTimeErrorT(verdict.code); /* db.tx rolls back — keyed 400 */
+      if (verdict.kind === 'absent' || verdict.kind === 'invalid-shape') {
+        carryTimeT(incomingNode, prevNode); /* missing never deletes; wrong shape never deletes */
+        return;
+      }
+      if (verdict.rows.length) incomingNode.timeEntries = verdict.rows;
+      else delete incomingNode.timeEntries;
+      for (const ch of verdict.changes) pushTimeAckT(ch, projectId, taskId, subtaskId);
+      for (const r of verdict.refusals) {
+        const scopedT = { code: r.code, project: projectId, task: taskId, id: r.id };
+        if (subtaskId) scopedT.subtask = subtaskId;
+        timeAck.refusals.push(scopedT);
       }
     };
+
     for (const t of nextData.tasks || []) {
       if (!t || typeof t !== 'object' || !t.id) continue;
       const prev = storedTasksT.get(t.id);
       if (!prev) {
-        delete t.timeEntries; /* a NEW node never carries time — ids would be transferred from another stored node */
+        /* A NEW node never carries time: ids would be transferred from
+           another stored node, silently re-attributing someone's logged
+           work. Strip at every level; a fresh id may only mint fresh time. */
+        delete t.timeEntries;
+        if (Array.isArray(t.subtasks)) for (const s of t.subtasks) if (s && typeof s === 'object') delete s.timeEntries;
         continue;
       }
       /* A held node (hidden/reserved/perm-denied) is discarded wholesale
          by the merge — its incoming time fields die with the row. */
       if (hiddenProjects.has(prev.project) || reservedTasks.has(t.id) || permDeniedTasks.has(t.id)) continue;
-      const storedEntries = Array.isArray(prev.timeEntries) ? prev.timeEntries : [];
-      /* D-15: archived refuses. A project archived in the STORED doc or
-         newly archived by this same PUT holds every time mutation. */
-      const projectArchived =
-        storedProjectsT.get(prev.project)?.archived === true ||
-        (nextData.projects || []).some(p => p?.id === prev.project && p?.archived === true);
-      if (!canWriteTime || projectArchived || !Array.isArray(t.timeEntries)) {
-        /* Preserve / hold: strip the incoming field, re-attach the stored
-           entries byte-identical (a present-but-wrong shape is never an
-           implicit delete). */
-        if (storedEntries.length) t.timeEntries = JSON.parse(JSON.stringify(storedEntries));
-        else delete t.timeEntries;
-        carryStoredSubtaskTime(t, prev);
-        continue;
+
+      /* D-14: a COMPOUND MOVE — the task changed projects in this same
+         PUT — holds every time mutation on the whole subtree, admin
+         included. The diff engine validates against stored coordinates;
+         letting edits ride a move would let a client re-time while
+         re-parenting beyond the gates it was validated against. */
+      const movedT = prev.project !== t.project;
+
+      if (movedT) {
+        /* D-14: a compound move holds silently — the relocation itself is
+           the acknowledged change, the stored time rides byte-identical. */
+        carryTimeT(t, prev);
+      } else if (heldTimeNodeT(prev)) {
+        /* D-15: the archived hold still REPORTS — every attempted mutation
+           is held byte-identical with a scoped timeEntryProjectArchived
+           refusal (never a silent swallow). */
+        runDiffT(prev, t, prev.project, t.id, null, TIME_ERR.archived);
+      } else {
+        runDiffT(prev, t, prev.project, t.id, null);
       }
-      /* Authorized write on an editable, non-archived stored task.
-         T1 accepts additions only; a row whose id matches a stored entry
-         is an edit — held for Task 2. */
-      const prevById = new Map(storedEntries.filter(e => e?.id).map(e => [e.id, e]));
-      const acceptedT = [];
-      const seenNewT = new Set();
-      for (const row of t.timeEntries) {
-        if (!row || typeof row !== 'object' || Array.isArray(row)) {
-          const errT = new Error('That time entry change is not valid');
-          errT.status = 400;
-          errT.code = TIME_ERR.invalid;
-          throw errT;
+
+      /* The flat subtask array — same diff, per node, scoped coordinates. */
+      if (Array.isArray(t.subtasks)) {
+        const prevSubsT = new Map((Array.isArray(prev.subtasks) ? prev.subtasks : []).filter(s => s && typeof s === 'object' && s.id).map(s => [s.id, s]));
+        for (const s of t.subtasks) {
+          if (!s || typeof s !== 'object' || !s.id) continue;
+          const prevSub = prevSubsT.get(s.id);
+          if (!prevSub) {
+            delete s.timeEntries; /* a NEW subtask never carries time */
+            continue;
+          }
+          if (movedT) {
+            carryTimeT(s, prevSub);
+          } else if (heldTimeNodeT(prev)) {
+            runDiffT(prevSub, s, prev.project, t.id, s.id, TIME_ERR.archived);
+          } else {
+            runDiffT(prevSub, s, prev.project, t.id, s.id);
+          }
         }
-        const rid = safeTimeId(row.id);
-        if (rid && prevById.has(rid)) continue; /* T1: an edit of a stored row is held */
-        if (rid && seenNewT.has(rid)) {
-          const errT = new Error('That time entry change is not valid');
-          errT.status = 400;
-          errT.code = TIME_ERR.invalid; /* ambiguous duplicate identity */
-          throw errT;
+        /* Subtask-granularity structural deletion: stored subtasks absent
+           from the incoming array. Below admin a time-bearing subtask is
+           held (rides back verbatim); admin/owner deletes erase its entries
+           WITH a removed audit row each (D-13). */
+        const offeredSubIdsT = new Set(t.subtasks.map(s => s?.id).filter(Boolean));
+        for (const [sidT, prevSubT] of prevSubsT) {
+          if (offeredSubIdsT.has(sidT)) continue;
+          const hasEntriesT = Array.isArray(prevSubT.timeEntries) && prevSubT.timeEntries.some(e => e && typeof e === 'object');
+          if (!hasEntriesT) continue;
+          if (isAdminT && !movedT && !heldTimeNodeT(prev)) {
+            for (const e of prevSubT.timeEntries) {
+              if (!e || typeof e !== 'object') continue;
+              pushTimeAckT({ kind: 'removed', id: e.id, minutes: e.minutes, entry: null }, prev.project, t.id, sidT);
+            }
+          } else if (!movedT && !heldTimeNodeT(prev)) {
+            t.subtasks.push(JSON.parse(JSON.stringify(prevSubT)));
+            timeAck.refusals.push({ code: TIME_ERR.archived, project: prev.project, task: t.id, subtask: sidT });
+          }
+          /* On a moved/held node every carried subtask survives wholesale —
+             nothing to scan. */
         }
-        if (rid) seenNewT.add(rid);
-        const badT = validateTimeFields(row, todayT);
-        if (badT) {
-          const errT = new Error('That time entry change is not valid');
-          errT.status = 400;
-          errT.code = badT;
-          throw errT;
-        }
-        const canon = canonicalTimeEntry(row, memberId, stampT); /* memberId STAMPED — never read from the payload (T-143-02) */
-        acceptedT.push(canon.id ? canon : { ...canon, id: uid() });
       }
-      t.timeEntries = [...JSON.parse(JSON.stringify(storedEntries)), ...acceptedT];
-      carryStoredSubtaskTime(t, prev);
     }
+
+    /* Structural deletion scan — stored TASKS absent from an incoming
+       snapshot. A task whose subtree carries entries is a container of
+       someone's logged work: below admin the deletion is HELD (the stored
+       task rides back verbatim); admin/owner deletes erase subordinate
+       time WITH a removed audit row per erased entry (D-13). Tasks the
+       merge already holds for other reasons (hidden/reserved/perm) are
+       skipped — their own gates cover them. */
+    const incomingTaskIdsT = new Set((nextData.tasks || []).map(t => t?.id).filter(Boolean));
+    for (const prevT of storedData.tasks || []) {
+      if (!prevT?.id || incomingTaskIdsT.has(prevT.id)) continue;
+      if (hiddenProjects.has(prevT.project) || reservedTasks.has(prevT.id) || permDeniedTasks.has(prevT.id)) continue;
+      if (!nodeHasTime(prevT)) continue;
+      if (isAdminT) {
+        for (const { subtaskId, entry } of subtreeTimeEntries(prevT)) {
+          pushTimeAckT({ kind: 'removed', id: entry.id, minutes: entry.minutes, entry: null }, prevT.project, prevT.id, subtaskId);
+        }
+      } else {
+        heldTaskDeletes143.push(prevT.id);
+        timeAck.refusals.push({ code: TIME_ERR.archived, project: prevT.project, task: prevT.id });
+      }
+    }
+  }
+  if (heldTaskDeletes143.length) {
+    const heldSetT = new Set(heldTaskDeletes143);
+    const heldRowsT = (storedData.tasks || []).filter(t => heldSetT.has(t?.id));
+    /* Held deletes were dropped by the incoming snapshot — ride them back
+       verbatim BEFORE the accepted-task mergeList (they are incoming rows
+       now, so mergeList keeps them). */
+    nextData.tasks = [...(nextData.tasks || []), ...heldRowsT];
   }
 
   const reservedDependants = (storedList, incomingList, isHidden) => {
@@ -2438,8 +2602,21 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
   nextData.comments = mergeList(storedData.comments, nextData.comments, reservedDependants(storedData.comments, nextData.comments, commentHidden));
   const fileHidden = f => hiddenProjects.has(f?.project) || reservedTasks.has(f?.task) || permDeniedFiles.has(f?.id);
   nextData.files = mergeList(storedData.files, nextData.files, reservedDependants(storedData.files, nextData.files, fileHidden));
-  const activityHidden = a => hiddenProjects.has(a?.project) || reservedTasks.has(a?.task);
+  /* [Phase 143, 143-01 T2, D-12] The time-audit reservation: an incoming
+     activity row can never collide with a server-generated time-activity
+     id, and it can never CLAIM a time verb — the audit trail for logged
+     time is server-generated from ACCEPTED diffs, one row per change. */
+  const TIME_ACT_VERBS_143 = new Set(['loggedTimeOn', 'editedTimeOn', 'removedTimeOn']);
+  const reservedActIds143 = new Set(timeActRows143.map(a => a.id));
+  const activityHidden = a => hiddenProjects.has(a?.project) || reservedTasks.has(a?.task) || reservedActIds143.has(a?.id) || TIME_ACT_VERBS_143.has(a?.verb);
   nextData.activity = mergeList(storedData.activity, nextData.activity, reservedDependants(storedData.activity, nextData.activity, activityHidden));
+  /* Server-generated rows prepend newest-first (the client's logAct
+     convention). Rows for held coordinates are dropped by the same
+     hidden predicate — the audit trail never leaks a fold boundary. */
+  for (const actT of timeActRows143) {
+    if (hiddenProjects.has(actT.project) || reservedTasks.has(actT.task)) continue;
+    nextData.activity.unshift(actT);
+  }
   const notifHidden = n => hiddenProjects.has(n?.project) || reservedTasks.has(n?.task);
   nextData.notifs = mergeList(storedData.notifs, nextData.notifs, reservedDependants(storedData.notifs, nextData.notifs, notifHidden));
   const eventHidden = e => hiddenProjects.has(e?.project);
@@ -4932,8 +5109,8 @@ function webhookValidateBody(body, { requireUrl } = {}) {
   return { fields };
 }
 
-async function docFromClient(incoming, stored, ws, role, membership, refusals = []) {
-  const next = await mergeClientDoc(incoming, stored, membership, ws.id, refusals);
+async function docFromClient(incoming, stored, ws, role, membership, refusals = [], timeAck = { changes: [], refusals: [] }) {
+  const next = await mergeClientDoc(incoming, stored, membership, ws.id, refusals, timeAck);
   /* [2026-11-08 D-51-15] V7 audit: one INFO line per refused operation, best-effort.
      [2026-11-09 53-01] The refusal code is logged (projectCreateForbidden rides the
      same channel as the 53-01 projectPermDenied content-write refusals). */
@@ -12783,6 +12960,9 @@ async function handleApi(req, res, url) {
        the 200 response — a whole-PUT 403 would break unrelated concurrent
        edits (Pitfall 1). */
     const createRefusals = [];
+    /* [Phase 143, 143-01 T2] The time-change ack: server-generated audit
+       rows + scoped refusals for held foreign/archived time mutations. */
+    const timeAck = { changes: [], refusals: [] };
     let outcome;
     try {
       outcome = await db.tx(async scope => {
@@ -12797,7 +12977,7 @@ async function handleApi(req, res, url) {
           return null;
         }
         const storedDoc = JSON.parse(row.doc);
-        const next = await docFromClient(doc, storedDoc, row, ctx.membership.role, ctx.membership, createRefusals);
+        const next = await docFromClient(doc, storedDoc, row, ctx.membership.role, ctx.membership, createRefusals, timeAck);
         /* D-04: the same server mutation that drops a file record unlinks its
          binary. Strict same-PUT diff only — no broader orphan sweep. */
         const storedFileIds = new Set((Array.isArray(storedDoc?.data?.files) ? storedDoc.data.files : []).map(f => f?.id).filter(Boolean));
@@ -12893,7 +13073,16 @@ async function handleApi(req, res, url) {
           if (err && err.code !== 'ENOENT') logWarn(`file unlink ${fileId}: ${err.message}`);
         });
       }
-      return json(res, 200, { revision: revision + 1, updatedAt: t, ...(createRefusals.length ? { refused: createRefusals } : {}) });
+      /* [Phase 143, 143-01 T2] The response contract: timeChanges carries
+         the server-acknowledged time mutations ({task, subtask, id, entry,
+         activity}); scoped time holds ride the refused channel. */
+      const allRefused143 = [...createRefusals, ...timeAck.refusals];
+      return json(res, 200, {
+        revision: revision + 1,
+        updatedAt: t,
+        ...(allRefused143.length ? { refused: allRefused143 } : {}),
+        ...(timeAck.changes.length ? { timeChanges: timeAck.changes } : {}),
+      });
     }
   }
 

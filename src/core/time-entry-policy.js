@@ -134,3 +134,173 @@ export function healTimeEntriesForRead(node) {
   }
   node.timeEntries = kept;
 }
+
+/* =====================================================================
+   Phase 143 (143-01 T2) — the canonical per-node entry diff.
+   =====================================================================
+   The ONE definition of "what did this PUT change" for one node's
+   timeEntries (a task root or a flat subtask). Clock, trusted actor id
+   and rank arrive as INPUTS (the server owns identity — T-143-02);
+   the policy owns only arithmetic and decisions. D-01/D-02 live here:
+   members touch their OWN rows; admin+ (isAdmin input) touches any;
+   foreign mutations below admin are HELD byte-identical at PER-ENTRY
+   granularity while valid own changes on the same node still land
+   (never a whole-PUT 403, the 53-01 funnel doctrine).
+
+   Rules (143-01 T2):
+   - incoming undefined           → preserve (missing never deletes);
+   - incoming not an array        → preserve (wrong shape is not an
+     implicit delete);
+   - a row whose safe id matches a stored row is an edit (or a no-op
+     when only metadata differs — the client echoes stored rows on
+     every PUT and must not churn audit);
+   - ownership is checked BEFORE validating a foreign mutation's
+     contents — held foreign junk is held, never a 400 for a row the
+     actor may not even read;
+   - an omitted stored row is a deletion request — held when foreign
+     below admin, removed otherwise;
+   - a row with a duplicated NEW safe id is ambiguous → keyed 400
+     (never a second entry under one identity);
+   - new logs without an attributed member are refused (scoped
+     timeEntryForbidden) — identity is never fabricated;
+   - metadata stamped on edits: created keeps the stored instant,
+     updated takes the stamp, memberId keeps the STORED author (an
+     admin correction never re-attributes the entry).
+
+   Returns:
+   - { kind: 'absent' } | { kind: 'invalid-shape' }   → preserve, no-op;
+   - { ok: false, code }                              → keyed 400;
+   - { ok: true, rows, changes, refusals }
+       rows     — the final canonical array (stored order + additions);
+       changes  — [{ kind: 'logged'|'edited'|'removed', id, minutes,
+                    entry }] (entry null for a removal; minutes is the
+                    stored value for a removal);
+       refusals — [{ code: 'timeEntryForbidden', id }] per held foreign
+                    change; the caller adds the project/task/subtask
+                    coordinates.
+   ===================================================================== */
+/* A row is a NO-OP when the authored triple (minutes, date, note) equals
+   the stored row — metadata (created/updated/memberId) never counts. */
+function timeEntryEqual(storedRow, incomingRow) {
+  return (
+    storedRow.minutes === incomingRow.minutes &&
+    storedRow.date === incomingRow.date &&
+    (storedRow.note ?? '') === (typeof incomingRow.note === 'string' ? incomingRow.note : '')
+  );
+}
+
+export function diffTimeEntries({ prev, incoming, actorId, isAdmin, today, stamp, mint, requireActor = true, holdCode = null }) {
+  if (incoming === undefined) return { kind: 'absent' };
+  if (!Array.isArray(incoming)) return { kind: 'invalid-shape' };
+  const prevRows = Array.isArray(prev) ? prev : [];
+  const rows = [];
+  const changes = [];
+  const refusals = [];
+  /* holdCode (Phase 143 D-15): when the caller pre-declares the node
+     held (archived project), EVERY mutation — own or foreign — is held
+     byte-identical and reported under the caller's scoped code instead
+     of timeEntryForbidden. */
+  const held = foreign => holdCode !== null || (foreign && !isAdmin);
+  const refusalCode = foreign => (holdCode !== null ? holdCode : TIME_ERR.forbidden);
+  const prevById = new Map(prevRows.filter(e => e && typeof e === 'object' && typeof e.id === 'string').map(e => [e.id, e]));
+  const keyed = code => ({ ok: false, code });
+  const seenNew = new Set();
+  const seenStored = new Set();
+  /* Pass 1: incoming rows — no-ops, edits, additions, holds, errors. */
+  for (const row of incoming) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return keyed(TIME_ERR.invalid);
+    const rid = safeTimeId(row.id);
+    const storedRow = rid ? prevById.get(rid) : undefined;
+    if (storedRow) {
+      if (seenStored.has(rid)) return keyed(TIME_ERR.invalid); /* ambiguous: one stored id offered twice */
+      seenStored.add(rid);
+      const foreign = storedRow.memberId !== actorId;
+      if (timeEntryEqual(storedRow, row)) {
+        rows.push({ ...storedRow }); /* metadata-only diff or exact echo — no-op */
+        continue;
+      }
+      if (held(foreign)) {
+        rows.push({ ...storedRow }); /* held byte-identical, per entry */
+        refusals.push({ code: refusalCode(foreign), id: storedRow.id });
+        continue;
+      }
+      const bad = validateTimeFields(row, today);
+      if (bad) return keyed(bad);
+      const edited = {
+        id: storedRow.id,
+        memberId: storedRow.memberId, /* attribution is stored — admin correction never re-authors */
+        minutes: row.minutes,
+        date: row.date,
+        note: row.note === undefined ? '' : row.note,
+        created: storedRow.created,
+        updated: stamp,
+      };
+      rows.push(edited);
+      changes.push({ kind: 'edited', id: edited.id, minutes: edited.minutes, entry: edited });
+      continue;
+    }
+    /* An addition (new safe id or no id). Duplicate new identities are
+       ambiguous — refuse, never mint two rows under one id. */
+    if (rid && seenNew.has(rid)) return keyed(TIME_ERR.invalid);
+    if (rid) seenNew.add(rid);
+    if (holdCode !== null) {
+      refusals.push({ code: holdCode, id: rid || null }); /* held additions are reported, never minted */
+      continue;
+    }
+    if (requireActor && !actorId) {
+      refusals.push({ code: TIME_ERR.forbidden, id: rid || null });
+      continue;
+    }
+    const bad = validateTimeFields(row, today);
+    if (bad) return keyed(bad);
+    const canon = canonicalTimeEntry(row, actorId, stamp);
+    canon.id = canon.id || (typeof mint === 'function' ? mint() : null);
+    if (!canon.id) return keyed(TIME_ERR.invalid);
+    rows.push(canon);
+    changes.push({ kind: 'logged', id: canon.id, minutes: canon.minutes, entry: canon });
+  }
+  /* Pass 2: omitted stored rows — deletion requests. */
+  const offered = new Set(rows.map(r => r.id));
+  for (const storedRow of prevRows) {
+    if (!storedRow || typeof storedRow !== 'object' || typeof storedRow.id !== 'string') continue;
+    if (offered.has(storedRow.id)) continue;
+    const foreign = storedRow.memberId !== actorId;
+    if (held(foreign)) {
+      rows.push({ ...storedRow }); /* held */
+      refusals.push({ code: refusalCode(foreign), id: storedRow.id });
+      continue;
+    }
+    changes.push({ kind: 'removed', id: storedRow.id, minutes: storedRow.minutes, entry: null });
+  }
+  return { ok: true, rows, changes, refusals };
+}
+
+/* Whether a stored node (task or subtask) carries any entries — the
+   structural-deletion guard's input. Tolerant: junk rows don't count. */
+export function nodeHasTime(node) {
+  if (!node || typeof node !== 'object') return false;
+  if (Array.isArray(node.timeEntries) && node.timeEntries.some(e => e && typeof e === 'object' && typeof e.id === 'string')) return true;
+  return (
+    Array.isArray(node.subtasks) &&
+    node.subtasks.some(s => Array.isArray(s?.timeEntries) && s.timeEntries.some(e => e && typeof e === 'object'))
+  );
+}
+
+/* The entries of a stored node's WHOLE subtree (root + flat subtasks) —
+   the structural-removal audit reads this. Each result carries the
+   subtask coordinate ({ subtaskId, entry }) so the ack channel can
+   point at where the erased time lived. */
+export function subtreeTimeEntries(node) {
+  const out = [];
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node.timeEntries)) {
+    for (const e of node.timeEntries) if (e && typeof e === 'object' && typeof e.id === 'string') out.push({ subtaskId: null, entry: e });
+  }
+  if (Array.isArray(node.subtasks)) {
+    for (const s of node.subtasks) {
+      if (!Array.isArray(s?.timeEntries)) continue;
+      for (const e of s.timeEntries) if (e && typeof e === 'object' && typeof e.id === 'string') out.push({ subtaskId: s.id || null, entry: e });
+    }
+  }
+  return out;
+}

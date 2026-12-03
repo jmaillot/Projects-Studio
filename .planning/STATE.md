@@ -3,15 +3,15 @@ gsd_state_version: "1.0"
 milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
 status: in_progress
-stopped_at: 141-02 complete — both VERIFY-02 verdicts PASS; phase verifier (141-VERIFICATION.md) next
-last_updated: "2026-12-03T10:45:00.000Z"
-state_head: cefc8ac2e2b95bd2b3326a0e9d9cebd6e36a4a90
+stopped_at: Phase 142 context gathered
+last_updated: "2026-12-03T11:19:10.256Z"
+state_head: 193e1803a9dd3a3b0dc619c6537b7050bc6afe50
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 4
   total_plans: 5
   completed_plans: 5
-  percent: 100
+  percent: 80
 current_phase_name: Operator Surface, Recipes & Real-IdP Ship Gate
 ---
 
@@ -74,9 +74,9 @@ current_phase_name: Operator Surface, Recipes & Real-IdP Ship Gate
 
 ## Session Continuity
 
-**Last session:** 2026-12-02T23:45:00.000Z
-**Stopped at:** Plan 141-01 complete — 141-02 (owner-run Authentik + Google smoke) next
-**Resume file:** .planning/phases/141-operator-surface-recipes-real-idp-ship-gate/141-01-SUMMARY.md
+**Last session:** 2026-12-03T11:19:10.207Z
+**Stopped at:** Phase 142 context gathered
+**Resume file:** .planning/phases/142-tech-debt-cleanup-draft-placement-generic-sso-button-brandin/142-CONTEXT.md
 - **Last action:** Executed Phase 141 Plan 01 — 6/6 tasks, 6 atomic commits (`966c7f23`…`546b2f0b`): D-141-14 trailing-slash discovery fix + T15 vector, `.env.example` dual selector, DEPLOY §5 restructure with four provider recipes, wiki EN/FR selector-aware surface + generic section, provider-neutral quickstart/README; full serial suite green apart from the accepted WIKI-01 red
 - **Next:** `/gsd-execute-phase 141` for plan 141-02 — ship `141-SMOKE.md`, owner runs the Authentik + Google live sign-ins, record the VERIFY-02 verdict
 - **Recent commits:** `161af405` → `6f408ec2` → `2593d1e8` → `dcdf0e27` → `786f39e2` → `208fd202`
@@ -84,4 +84,5 @@ current_phase_name: Operator Surface, Recipes & Real-IdP Ship Gate
 ## Accumulated Context
 
 ### Roadmap Evolution
+
 - Phase 142 added: Tech-Debt Cleanup (W1–W3) — draft placement, generic SSO button branding, groups-claim pin (from v3.18-MILESTONE-AUDIT.md)

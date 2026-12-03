@@ -6873,6 +6873,13 @@ async function handleApi(req, res, url) {
          read from OIDC.config resolved once at createOidc, never a fresh
          readConfig call at request time. Explicit null when disabled (OQ1). */
       oidcMode: OIDC.enabled ? OIDC.config.mode : null,
+      /* Phase 142 (D-03): the boot-resolved IdP enum — the SSO button renders
+         per-provider from this ground truth (src/pages/auth.js ssoBtn, D-04).
+         Enum string only ('entra'|'generic', oidc.js:345), never credential
+         or issuer content. Boot-frozen per D-130-9/D-03: read from OIDC.config
+         resolved once at createOidc, never a fresh readConfig at request time.
+         Explicit null when disabled (mirrors oidcMode, OQ1). */
+      oidcIdp: OIDC.enabled ? OIDC.config.idp : null,
       /* Phase 88 (D-88-11/T-88-05): the S3 boolean ground truth only — never
          the endpoint/bucket names. The client hides the toggle when false. */
       s3Enabled: S3.enabled,

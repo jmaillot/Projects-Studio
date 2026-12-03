@@ -903,6 +903,38 @@ test('gating: pkce mode (tenant + client id, NO credential vars) → SSO enabled
   }
 });
 
+/* Phase 142 (D-03/T-142): the /api/config payload also carries the boot-frozen
+   IdP enum — null when disabled, 'entra' for the tenant selector, 'generic'
+   for an issuer-bearing config. Enum string only, mirroring oidcMode (OQ1);
+   never credential or issuer content. */
+test('gating: /api/config carries the boot-derived oidcIdp enum (null disabled, entra tenant, generic issuer) (Phase 142/D-03)', async () => {
+  const disabled = await startServer({ env: {} });
+  const entra = await startServer({
+    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid' },
+  });
+  const generic = await startServer({
+    env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: 'https://idp.example.com' },
+  });
+  try {
+    for (const [srv, expected] of [
+      [disabled, null],
+      [entra, 'entra'],
+      [generic, 'generic'],
+    ]) {
+      const res = await fetch(srv.base + '/api/config');
+      assert.equal(res.status, 200, 'anonymous GET /api/config answers 200');
+      const body = await res.json();
+      assert.ok('oidcIdp' in body, 'oidcIdp is present in the payload');
+      assert.equal(body.oidcIdp, expected);
+      assert.ok(body.oidcIdp === null || ['entra', 'generic'].includes(body.oidcIdp), 'oidcIdp is the enum or null');
+    }
+  } finally {
+    await disabled.stop();
+    await entra.stop();
+    await generic.stop();
+  }
+});
+
 /* Phase 133 (D-133-3/D-133-4): the public /api/config payload carries the
    boot-resolved oidcMode — explicit null when disabled (OQ1), the enum
    string ('pkce'|'secret'|'cert') when enabled, and NEVER credential

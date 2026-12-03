@@ -41,6 +41,7 @@ const TABLES = [
     ['a11y.auth.toggleTheme', undefined, 'Toggle theme'],
     ['page.auth.legal', undefined, '© 2026 Projects Studio · Terms · Privacy'],
     ['page.auth.continueMicrosoft', undefined, 'Continue with Microsoft'],
+    ['page.auth.continueGeneric', undefined, 'Continue with SSO'],
     // sign in
     ['page.auth.forgotPassword', undefined, 'Forgot password?'],
     ['page.auth.hidePw', undefined, 'Hide password'],

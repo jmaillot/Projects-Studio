@@ -979,6 +979,7 @@
   "page.auth.legal": "© 2026 Projects Studio · Voorwaarden · Privacy",
   "page.auth.readDocs": "Documentatie lezen",
   "page.auth.continueMicrosoft": "Doorgaan met Microsoft",
+  "page.auth.continueGeneric": "Doorgaan met SSO",
   "common.email": "E-mail",
   "common.password": "Wachtwoord",
   "page.auth.forgotPassword": "Wachtwoord vergeten?",

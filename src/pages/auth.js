@@ -64,14 +64,27 @@ export function landingShell(inner, topRight = '') {
 }
 export const ferr = k => (S.ui.errors[k] ? `<span class="err" id="${k}-err">${ic('circle-alert', 12)}${S.ui.errors[k]}</span>` : '');
 export const icls = k => (S.ui.errors[k] ? 'is-error' : '');
-/* Phase 30 (D-09/D-10): the Microsoft SSO entry renders ONLY when the server's
+/* Phase 30 (D-09/D-10): the SSO entry renders ONLY when the server's
    /api/config ground truth says OIDC is enabled — never a client-side guess,
    and the false defaults keep it hidden until the config resolves. A real
    link (browser navigation) — the flow starts with a 302, not XHR. It is the
-   only third-party sign-in: there is no Google/Apple button. */
+   only third-party sign-in: there is no Google/Apple button.
+
+   Phase 142 (D-04): the label/branding is generic-IdP aware. `entra` keeps the
+   Microsoft four-square logo + "Continue with Microsoft" BYTE-IDENTICAL;
+   `generic` renders a neutral key icon (no vendor colors) + the new
+   `page.auth.continueGeneric` label — all three existing call sites (login,
+   join-existing, signup) render through this one shared ssoBtn(), so the
+   per-provider button is consistent everywhere (D-05 resolution: no NEW call
+   sites). The oidcIdp ground truth is the boot-frozen /api/config enum
+   (D-03); null (disabled/legacy payload) keeps the Microsoft default. */
 export const ssoBtn = () =>
   api.oidcEnabled
-    ? `<div class="social"><a class="btn btn-secondary btn-lg" href="/api/auth/oidc/start"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect width="6.4" height="6.4" fill="#F25022"/><rect x="7.6" width="6.4" height="6.4" fill="#7FBA00"/><rect y="7.6" width="6.4" height="6.4" fill="#00A4EF"/><rect x="7.6" y="7.6" width="6.4" height="6.4" fill="#FFB900"/></svg>${t('page.auth.continueMicrosoft')}</a></div>`
+    ? `<div class="social"><a class="btn btn-secondary btn-lg" href="/api/auth/oidc/start">${
+        api.oidcIdp === 'generic'
+          ? `${ic('key-round', 14)}${t('page.auth.continueGeneric')}`
+          : `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect width="6.4" height="6.4" fill="#F25022"/><rect x="7.6" width="6.4" height="6.4" fill="#7FBA00"/><rect y="7.6" width="6.4" height="6.4" fill="#00A4EF"/><rect x="7.6" y="7.6" width="6.4" height="6.4" fill="#FFB900"/></svg>${t('page.auth.continueMicrosoft')}`
+      }</a></div>`
     : '';
 /* Phase 133 (D-133-3) mode-aware sign-in hint was REMOVED from the UI at
    owner request (milestone-end UAT, 2026-12-01): the operator-facing mode

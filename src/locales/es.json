@@ -979,6 +979,7 @@
   "page.auth.legal": "© 2026 Projects Studio · Términos · Privacidad",
   "page.auth.readDocs": "Leer la documentación",
   "page.auth.continueMicrosoft": "Continuar con Microsoft",
+  "page.auth.continueGeneric": "Continuar con SSO",
   "common.email": "Correo",
   "common.password": "Contraseña",
   "page.auth.forgotPassword": "¿Olvidaste tu contraseña?",

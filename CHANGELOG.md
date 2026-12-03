@@ -7,6 +7,16 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.18.9] — 2026-12-03 — restore-upload pre-body refusals drain the socket (WR-05 parity)
+
+One remaining CI `npm test` failure from v3.18.8: the restore-upload route's pre-body
+refusals (429 throttle / 403 no restore role / 400 bad name) answered while the client was
+still streaming a multi-MB archive. Node destroys the socket when a response ends with the
+body unconsumed, so the client's fetch died with `write EPIPE` before it could read the
+error — a CI-only flake locally (socket buffers swallowed the body) and the same dead
+connection for any real non-operator client. The route now drains the request body before
+those refusals answer, matching the WR-05 posture `readJson`/`uploadBinary` already had.
+
 ## [3.18.8] — 2026-12-03 — workspace-logo delete race
 
 One remaining CI `npm test` failure from v3.18.7: "deleting the workspace unlinks its logo

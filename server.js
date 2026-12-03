@@ -11469,9 +11469,27 @@ async function handleApi(req, res, url) {
     if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
     const user = await requireUser(req, res);
     if (!user) return;
-    if (tooMany(`restoreupload|${user.id}`, 5, 15 * 60 * 1000)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
+    /* WR-05 parity with readJson/uploadBinary: every refusal BELOW this
+       point answers before the raw body is read. Node destroys the socket
+       when a response ends with the body unconsumed, so a client still
+       streaming a multi-MB archive dies with `write EPIPE` and never sees
+       the 403/400/429 (CI flake 2026-12-03, test backup-routes:670 — and
+       the same dead connection for a real non-operator client). Drain the
+       body first, THEN answer; uploadBinary keeps its own mid-stream
+       overflow drain. */
+    const drainBody = () =>
+      new Promise(resolve => {
+        if (req.readableEnded) return resolve();
+        req.on('close', resolve);
+        req.resume();
+      });
+    if (tooMany(`restoreupload|${user.id}`, 5, 15 * 60 * 1000)) {
+      await drainBody();
+      return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
+    }
     if (!(await hasInstanceRole(user.id, CAP.RESTORE_USE))) {
       await auditBackupTask(user, 'restore_refused:restoreRoleRequired');
+      await drainBody();
       return fail(res, 403, 'backupRoleRequired', 'Only a Restore Operator can upload backup archives');
     }
     const rawName = url.searchParams.get('name') || '';
@@ -11481,6 +11499,7 @@ async function handleApi(req, res, url) {
       .replace(/^\.+/, '_')
       .trim();
     if (!base.endsWith('.tar.gz') || base.length < 8 || base.length > 180) {
+      await drainBody();
       return fail(res, 400, 'restoreUploadName', 'Provide a .tar.gz archive filename');
     }
     const tmpPath = path.join(backupsRoot(), `.upload-${uid()}.tmp`);

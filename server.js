@@ -66,6 +66,14 @@ import { registerCatalogue, tFor } from './src/core/i18n.js';
 /* Phase 65 (65-01): the subtask-tree normalize/heal pass — one DOM-free
    definition shared with the client bundle (D-01/D-01a/D-03). */
 import { normalizeTaskSubtasks, validateSubtree } from './src/core/subtree.js';
+import {
+  TIME_ERR,
+  canonicalTimeEntry,
+  healTimeEntriesForRead,
+  safeTimeId,
+  timeToday,
+  validateTimeFields,
+} from './src/core/time-entry-policy.js';
 import { ssrfOk, pinnedFetch } from './webhook-ssrf.js';
 import { nextAttemptMs, isDead } from './webhook-retry.js';
 import { diffWebhookEvents, buildEnvelope, WEBHOOK_EVENTS } from './src/core/webhook-events.js';
@@ -1670,6 +1678,24 @@ function normalizeSubtasksData(data, uidFactory) {
   }
 }
 
+/* [Phase 143, 143-01 T1] The read-side time-entry projection — the mirror
+   of the write seam: every task's and every flat subtask's timeEntries
+   leaves as the canonical whitelisted shape (malformed rows dropped,
+   unknown fields stripped, historical dates never compared against the
+   reader's today, departed-member attribution kept). Runs in docForClient
+   AFTER the flat subtask normalization so a stored doc that slipped past
+   the write gate heals on read, never fails one (Phase 65 read-path
+   asymmetry). Mutates entry rows only — never rebuilds the containing
+   task/subtask objects (the whitelist trap). */
+function healTimeEntriesData(data) {
+  if (!data || !Array.isArray(data.tasks)) return;
+  for (const t of data.tasks) {
+    if (!t || typeof t !== 'object') continue;
+    healTimeEntriesForRead(t);
+    if (Array.isArray(t.subtasks)) for (const s of t.subtasks) healTimeEntriesForRead(s);
+  }
+}
+
 /* [2026-11-07 D-49-4] Visibility is the boolean `private` flag only. The
    legacy `access: 'private'` spelling is retired — the Phase 49 sweep
    strips it from every stored document, so honoring it here would let a
@@ -2291,6 +2317,112 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [])
     const mergedTaskIds = new Set(nextData.tasks.map(t => t?.id).filter(Boolean));
     nextData.comments = (nextData.comments || []).filter(c => !c?.task || mergedTaskIds.has(c.task));
     if (Array.isArray(nextData.projOrder)) nextData.projOrder = nextData.projOrder.filter(id => !refusedCreateIds.has(id));
+  }
+
+  /* ===================================================================
+     [Phase 143, 143-01 T1] The time-entry seam (T-143-01/02).
+     Runs AFTER the project merge / refused-create filtering and BEFORE
+     the accepted-task mergeList, so the policy sees exactly the rows
+     that will be accepted — a row held by the reserved set dies with
+     the incoming row wholesale, and the stored row (its time included)
+     survives untouched. T1 slice: ROOT ADDITIONS ONLY, on stored,
+     editable, non-archived tasks. Every other incoming time mutation —
+     an edit of a stored row, a deletion request, a subtask-level
+     write, time on a brand-new node — is STRIPPED and the stored
+     entries ride along byte-identical (never let the ordinary task
+     merge persist them). Malformed AUTHORIZED input throws a keyed
+     error (mapped to a 400 in the PUT catch), never normalized away.
+     Task 2 replaces this slice with the full lifecycle, per-entry
+     foreign holds and server-generated audit (D-01/D-02/D-12..15).
+     =================================================================== */
+  {
+    const storedTasksT = new Map((storedData.tasks || []).map(t => [t?.id, t]).filter(([id]) => id));
+    const storedProjectsT = new Map((storedData.projects || []).map(p => [p?.id, p]).filter(([id]) => id));
+    const actorMemberRowT = (Array.isArray(storedData.members) ? storedData.members : []).find(m => m?.id === memberId) || null;
+    const todayT = timeToday(actorMemberRowT?.tz);
+    const stampT = now();
+    /* D-02: logging is member+. (Viewers can never reach this funnel —
+       the PUT route requires 'member' — this ranks the same check for
+       the synthetic/no-membership edge.) */
+    const canWriteTime = ROLE_RANK[role] >= ROLE_RANK.member;
+    /* Stored subtask entries ride along with their row: subtasks merge
+       wholesale as part of the task object, so every incoming subtask
+       must re-carry its stored entries byte-identically (T1 holds all
+       subtask-level writes). */
+    const carryStoredSubtaskTime = (t, prev) => {
+      if (!Array.isArray(t.subtasks)) return;
+      const prevSubs = new Map(
+        (Array.isArray(prev?.subtasks) ? prev.subtasks : [])
+          .filter(s => s && typeof s === 'object' && s.id)
+          .map(s => [s.id, s]),
+      );
+      for (const s of t.subtasks) {
+        if (!s || typeof s !== 'object') continue;
+        const stored = prevSubs.get(s.id)?.timeEntries;
+        if (Array.isArray(stored) && stored.length) s.timeEntries = JSON.parse(JSON.stringify(stored));
+        else delete s.timeEntries;
+      }
+    };
+    for (const t of nextData.tasks || []) {
+      if (!t || typeof t !== 'object' || !t.id) continue;
+      const prev = storedTasksT.get(t.id);
+      if (!prev) {
+        delete t.timeEntries; /* a NEW node never carries time — ids would be transferred from another stored node */
+        continue;
+      }
+      /* A held node (hidden/reserved/perm-denied) is discarded wholesale
+         by the merge — its incoming time fields die with the row. */
+      if (hiddenProjects.has(prev.project) || reservedTasks.has(t.id) || permDeniedTasks.has(t.id)) continue;
+      const storedEntries = Array.isArray(prev.timeEntries) ? prev.timeEntries : [];
+      /* D-15: archived refuses. A project archived in the STORED doc or
+         newly archived by this same PUT holds every time mutation. */
+      const projectArchived =
+        storedProjectsT.get(prev.project)?.archived === true ||
+        (nextData.projects || []).some(p => p?.id === prev.project && p?.archived === true);
+      if (!canWriteTime || projectArchived || !Array.isArray(t.timeEntries)) {
+        /* Preserve / hold: strip the incoming field, re-attach the stored
+           entries byte-identical (a present-but-wrong shape is never an
+           implicit delete). */
+        if (storedEntries.length) t.timeEntries = JSON.parse(JSON.stringify(storedEntries));
+        else delete t.timeEntries;
+        carryStoredSubtaskTime(t, prev);
+        continue;
+      }
+      /* Authorized write on an editable, non-archived stored task.
+         T1 accepts additions only; a row whose id matches a stored entry
+         is an edit — held for Task 2. */
+      const prevById = new Map(storedEntries.filter(e => e?.id).map(e => [e.id, e]));
+      const acceptedT = [];
+      const seenNewT = new Set();
+      for (const row of t.timeEntries) {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) {
+          const errT = new Error('That time entry change is not valid');
+          errT.status = 400;
+          errT.code = TIME_ERR.invalid;
+          throw errT;
+        }
+        const rid = safeTimeId(row.id);
+        if (rid && prevById.has(rid)) continue; /* T1: an edit of a stored row is held */
+        if (rid && seenNewT.has(rid)) {
+          const errT = new Error('That time entry change is not valid');
+          errT.status = 400;
+          errT.code = TIME_ERR.invalid; /* ambiguous duplicate identity */
+          throw errT;
+        }
+        if (rid) seenNewT.add(rid);
+        const badT = validateTimeFields(row, todayT);
+        if (badT) {
+          const errT = new Error('That time entry change is not valid');
+          errT.status = 400;
+          errT.code = badT;
+          throw errT;
+        }
+        const canon = canonicalTimeEntry(row, memberId, stampT); /* memberId STAMPED — never read from the payload (T-143-02) */
+        acceptedT.push(canon.id ? canon : { ...canon, id: uid() });
+      }
+      t.timeEntries = [...JSON.parse(JSON.stringify(storedEntries)), ...acceptedT];
+      carryStoredSubtaskTime(t, prev);
+    }
   }
 
   const reservedDependants = (storedList, incomingList, isHidden) => {
@@ -3204,6 +3336,9 @@ async function runReminderPass({ now: at = new Date() } = {}) {
 async function docForClient(doc, ws, membership) {
   const out = normalizeDoc(JSON.parse(JSON.stringify(doc || {})), { name: ws.name, slug: ws.slug, color: ws.color || '#1D1C1A' });
   normalizeProjects(out);
+  /* [Phase 143, 143-01 T1] The tolerant time-entry read projection — runs
+     after normalizeDoc's flat subtask heal (see healTimeEntriesData). */
+  healTimeEntriesData(out.data);
   await syncProfiles(out, ws.id);
   /* [Phase 55, D-55-1] Re-run the assignee normalize AFTER syncProfiles: the
      roster completion above may add profiles for members the stored doc was
@@ -12721,6 +12856,12 @@ async function handleApi(req, res, url) {
       // inside this same tx) are untouched after either reject.
       if (err?.code === 'subtaskCycle') return fail(res, 400, 'subtaskCycle', 'That change would create a subtask cycle');
       if (err?.code === 'subtaskDepth') return fail(res, 400, 'subtaskDepth', 'Subtasks cannot nest deeper than five levels');
+      // [Phase 143, 143-01 T1] Keyed time-entry refusals — the same
+      // tx-rollback-then-400 shape; the stored doc is untouched.
+      if (err?.code === 'timeEntryMinutes') return fail(res, 400, 'timeEntryMinutes', 'Minutes must be a whole number between 1 and 1440');
+      if (err?.code === 'timeEntryDate') return fail(res, 400, 'timeEntryDate', 'Use a real date that is not in the future');
+      if (err?.code === 'timeEntryNote') return fail(res, 400, 'timeEntryNote', 'Notes are limited to 500 characters');
+      if (err?.code === 'timeEntryInvalid') return fail(res, 400, 'timeEntryInvalid', 'That time entry change is not valid');
       throw err;
     }
     if (refusal.code === 'workspaceNotFound') return fail(res, 404, 'workspaceNotFound', 'Workspace not found');

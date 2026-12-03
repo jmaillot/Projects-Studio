@@ -274,6 +274,43 @@ export function rollupProgress(t, statusProgress) {
 }
 
 /* =====================================================================
+   Phase 143 (143-01) — the time rollup (D-06/D-07). Still zero imports,
+   zero DOM: the same module discipline as above.
+   ===================================================================== */
+
+/* One node's OWN logged minutes (D-06): the sum of positive bounded
+   integer `minutes` over the node's own timeEntries. Tolerant by
+   construction — a missing/non-array field means empty, junk minute
+   values contribute nothing (the read projection drops them anyway).
+   Deliberately DIFFERENT from rollupProgress above: progress sums
+   LEAVES only, because a parent's done state implies its leaves'.
+   Logged minutes have no implication structure — a parent's entries
+   count even when it has children — so all actual entries count. Do
+   not "fix" one rule into the other. */
+export function ownMinutes(node) {
+  const list = Array.isArray(node?.timeEntries) ? node.timeEntries : [];
+  let total = 0;
+  for (const e of list) {
+    if (e && typeof e === 'object' && Number.isInteger(e.minutes) && e.minutes >= 1 && e.minutes <= 1440) total += e.minutes;
+  }
+  return total;
+}
+
+/* THE subtree-inclusive rollup (D-07): a node's own entries plus every
+   entry on every subtask of the flat array. Each entry belongs to
+   exactly one node (subtasks[] is one flat per-task array — depth is
+   parentId chaining only), so summing THIS way cannot double-count;
+   summing per-node subtree totals into an aggregate would. Aggregates
+   (Time tab, project totals, export) must iterate raw entries instead
+   — never compose effectiveMinutes across nodes. */
+export function effectiveMinutes(task) {
+  let total = ownMinutes(task);
+  const list = Array.isArray(task?.subtasks) ? task.subtasks : [];
+  for (const s of list) total += ownMinutes(s);
+  return total;
+}
+
+/* =====================================================================
     The D-01a/D-03 heal — the single place that owns subtask shape.
    Mutates IN PLACE (never rebuilds the objects — any pass that maps
    subtasks to fresh objects silently strips unknown fields; the

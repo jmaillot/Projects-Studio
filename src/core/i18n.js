@@ -543,6 +543,22 @@ export function fmtEstimate(est) {
   return `${m[1]} ${t(ESTIMATE_UNITS[m[2]])}`;
 }
 
+/* The logged-minutes duration (Phase 143, D-11): hours + minutes, no
+   seconds — "1h 30m" / "45m" / "2h". The ONE shared formatter for the
+   table column, the drawer total, the card chip and the Time tab (and
+   later MCP output). Unlike fmtEstimate this is not a display of a
+   stored string — it formats a number of minutes, and stays
+   locale-neutral ASCII: durations read the same in every catalogue
+   (the preset buttons render through it too). Junk/negative → '0m'. */
+export function fmtMinutes(min) {
+  const m = typeof min === 'number' && Number.isFinite(min) ? min : NaN;
+  if (!Number.isInteger(m) || m <= 0) return '0m';
+  const h = Math.floor(m / 60);
+  const r = Math.round(m % 60);
+  if (!h) return `${r}m`;
+  return r ? `${h}h ${r}m` : `${h}h`;
+}
+
 /* 94-03 (UAT-2b): the clock-cycle preference default — the Settings selector
    (auto/12/24) writes timeFmt, and this module-level default is what an
    options.cycle-less formatTime() call resolves through. 'auto' is the

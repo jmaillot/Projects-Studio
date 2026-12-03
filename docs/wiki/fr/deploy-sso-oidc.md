@@ -144,7 +144,9 @@ fournisseur, mais le flux derrière est générique.
 - **`OIDC_TRUST_TENANT_EMAIL` n’a aucun effet** en mode générique — c’est un flag
   Entra uniquement.
 - **Les groupes résolvent UNMAPPED :** le mapping groupe-à-espace de travail reste
-  Entra uniquement en v3.18.
+  Entra uniquement en v3.18. La passe de mapping est conditionnée à l’énumération de
+  l’IdP configuré (`idp === 'entra'`), jamais à la forme des claims — des claims
+  génériques en forme de GUID ne peuvent jamais accorder d’accès (Phase 142).
 - **La table AADSTS est Entra uniquement ;** un fournisseur générique ne surface aucun
   détail IdP.
 

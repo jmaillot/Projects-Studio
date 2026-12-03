@@ -618,7 +618,10 @@ the string `"true"` or `1` never link or provision. Fix it at the IdP.
 truthy value only emits a value-free boot note.
 
 A `groups` claim resolves **UNMAPPED** in generic mode: group-to-workspace mapping stays
-Entra-only in v3.18 (v3.19 candidate).
+Entra-only in v3.18 (v3.19 candidate). The mapping pass is structurally gated on the
+configured IdP enum (`idp === 'entra'`), never on claim shape — a generic provider
+emitting GUID-shaped group strings that match stored mappings can never grant (Phase 142,
+D-08).
 
 The AADSTS table above applies to Microsoft Entra only; a generic provider surfaces no
 IdP detail (see the no-UI-disclosure rule).

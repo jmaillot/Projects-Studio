@@ -1,7 +1,17 @@
 /* SSO groups-claim grant suite (Phase 81, GW-01/GW-03 tracer + D-81 pins). The
    REAL authorize → callback flow runs against the shared mock-Entra IdP with a
    `groups` claim injected per test; the callback grants workspace memberships
-   with provenance `group:<guid>` per D-81-6. */
+   with provenance `group:<guid>` per D-81-6.
+
+   Phase 142 (D-09) mode split: every vector that ASSERTS a grant / reconcile /
+   removal outcome runs ENTRA mode (`oidcEnv('entra')` wiring via
+   startOidcEntraServer()) — the server child's discovery fetch is intercepted
+   by the test-only shim (test/helpers/entra-disco-shim.mjs, loaded via
+   NODE_OPTIONS=--import) and the mock IdP's issuer is swapped to the entra
+   issuer for the duration of each flow (try/finally in runFlow). Vectors
+   asserting refusal/unmapped outcomes stay GENERIC mode (oidcEnv() → plain
+   startServer) — the D-08 structural gate makes their outcome unmapped
+   regardless of claim shape. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -36,16 +46,51 @@ after(async () => {
 
 const oidcEnv = () => ({ OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer });
 
+/* Phase 142 (D-09): entra-mode env — the entra selector (OIDC_TENANT_ID, no
+   OIDC_ISSUER_URL) plus the test-only discovery-shim wiring (env-gated
+   NODE_OPTIONS --import preload; see test/helpers/entra-disco-shim.mjs).
+   Credential mode stays secret (client_secret 'sec') exactly like generic. */
+const ENTRA_ISSUER = 'https://login.microsoftonline.com/t-1/v2.0';
+const SHIM_URL = new URL('./helpers/entra-disco-shim.mjs', import.meta.url).href;
+const oidcEntraEnv = () => ({
+  OIDC_ENABLED: 'true',
+  OIDC_CLIENT_ID: 'cid',
+  OIDC_CLIENT_SECRET: 'sec',
+  OIDC_TENANT_ID: 't-1',
+  GR8R_ENTRA_DISCO_SHIM: '1',
+  GR8R_MOCK_IDP_BASE: idp.base,
+  NODE_OPTIONS: `--import ${SHIM_URL}`,
+});
+
+/* Entra-mode server: startServer + WeakSet registration so runFlow knows to
+   swap the mock IdP's minted-token issuer to the entra issuer for the flow. */
+const entraServers = new WeakSet();
+async function startOidcEntraServer(extraEnv = {}) {
+  const srv = await startServer({ env: { ...oidcEntraEnv(), ...extraEnv } });
+  entraServers.add(srv);
+  return srv;
+}
+
 /* One full start → authorize → callback flow (twin of test/oidc-sso.test.mjs
-   runFlow). `claims` spread over the default token payload. */
+   runFlow). `claims` spread over the default token payload. Entra-mode servers
+   swap `idp.issuer` to the entra issuer for the duration (mintIdToken's token
+   `iss` must equal the server's entra config.issuer — D-141-14 compare) and
+   restore it in finally so sibling generic vectors are unaffected. */
 async function runFlow(srv, claims = {}, code = 'auth-code-1') {
-  const start = await nav(srv.base, '/api/auth/oidc/start');
-  assert.equal(start.status, 302);
-  const q = queryOf(start.location);
-  const flowCookie = flowCookieOf(start.cookies);
-  idp.tokenConfig = { code, claims: { nonce: q.get('nonce'), ...claims } };
-  const callback = await nav(srv.base, `/api/auth/oidc/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(q.get('state'))}`, flowCookie);
-  return { start, callback, flowCookie, q };
+  const entra = entraServers.has(srv);
+  const prevIssuer = idp.issuer;
+  if (entra) idp.issuer = ENTRA_ISSUER;
+  try {
+    const start = await nav(srv.base, '/api/auth/oidc/start');
+    assert.equal(start.status, 302);
+    const q = queryOf(start.location);
+    const flowCookie = flowCookieOf(start.cookies);
+    idp.tokenConfig = { code, claims: { nonce: q.get('nonce'), ...claims } };
+    const callback = await nav(srv.base, `/api/auth/oidc/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(q.get('state'))}`, flowCookie);
+    return { start, callback, flowCookie, q };
+  } finally {
+    if (entra) idp.issuer = prevIssuer;
+  }
 }
 
 /* Seed one active workspace row (direct insert — the fixture only needs the
@@ -120,7 +165,7 @@ test('unmapped user with a pending invite still auto-accepts with provenance inv
 });
 
 test('group-mapped user with a pending invite ALSO auto-accepts — provenance stays group:<guid> (Pin C, D-81-1/D-81-7)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     const slug = await ownerInvite(server.base, { email: 'pinc-user@example.com', role: 'member' });
     withDb(server.dbPath, db => {
@@ -189,7 +234,7 @@ test('empty/absent groups claim and zero mappings write nothing — login procee
    the granted user); already-operator re-login writes nothing; a demoted
    operator's next login re-grants with a fresh audit row (D-82-3). */
 test('operator-mapped login grants is_instance_admin atomically with an audit row; re-login no-op; re-grant after demotion (GO-01/GO-02/D-82-3)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => seedMapping(db, { guid: '81111111-2222-3333-4444-555555555555', workspaceId: 'ws-none', role: 'member', kind: 'operator' }));
     const claims = { sub: 'sub-op', email: 'operator@example.com', email_verified: true, groups: ['81111111-2222-3333-4444-555555555555'] };
@@ -235,7 +280,7 @@ test('operator-mapped login grants is_instance_admin atomically with an audit ro
 });
 
 test('already-operator with operator mapping logs in with zero writes (D-81-5 binding consequence)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => seedMapping(db, { guid: '81111111-2222-3333-4444-555555555555', workspaceId: 'ws-none', role: 'member', kind: 'operator' }));
     const claims = { sub: 'sub-op-pre', email: 'preop@example.com', email_verified: true, groups: ['81111111-2222-3333-4444-555555555555'] };
@@ -260,7 +305,7 @@ test('already-operator with operator mapping logs in with zero writes (D-81-5 bi
 /* Phase 81 Task 3 (D-81-10): overage claim → ONE fixed logWarn naming no GUID,
    count, or claim content — zero grant writes, login proceeds. */
 test('overage claim logs the fixed message and writes nothing (D-81-10)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-over', slug: 'overws', name: 'Over WS' });
@@ -292,7 +337,7 @@ test('overage claim logs the fixed message and writes nothing (D-81-10)', async 
 /* D-81-8: dead/archived target → skip + logWarn, never fatal; remaining
    grants still apply. */
 test('archived or missing workspace skips that grant with logWarn — other grants unaffected (D-81-8)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-live', slug: 'livews', name: 'Live WS' });
@@ -404,6 +449,74 @@ test('regression pin: mapped-shape claim with no matching mapping is byte-identi
   }
 });
 
+/* Phase 142 (D-09) pin pair — the W2 audit exploit vector, both branches.
+   (i) GENERIC-refusal: a generic IdP emitting a GUID-shaped groups claim that
+   MATCHES a stored mapping must land like unmapped — the D-08 structural gate
+   makes grant impossible regardless of claim shape. (ii) ENTRA-control: the
+   byte-identical claim and mapping in entra mode grants (proves the refusal is
+   the idp enum, not the claim). */
+test('D-09 generic pin: GUID-shaped groups claim matching a stored mapping NEVER grants in generic mode (D-08 structural gate)', async () => {
+  const server = await startServer({ env: oidcEnv() });
+  try {
+    withDb(server.dbPath, db => {
+      seedWorkspace(db, { id: 'ws-d09g', slug: 'd09gws', name: 'D09 Generic WS' });
+      seedMapping(db, { guid: 'e1111111-2222-3333-4444-555555555555', workspaceId: 'ws-d09g', role: 'member' });
+    });
+    const { callback } = await runFlow(
+      server,
+      { sub: 'sub-d09g', email: 'd09g@example.com', email_verified: true, groups: ['e1111111-2222-3333-4444-555555555555'] },
+      'code-d09g',
+    );
+    assert.equal(callback.location, '/', 'the login lands like unmapped');
+    assert.ok(sessionCookieOf(callback.cookies), 'a session is minted as usual');
+    const out = server.output();
+    assert.ok(out.includes('sso groups pass skipped — group mapping is entra-only (non-entra idp)'), 'the ONE fixed D-08 skip line is present');
+    withDb(server.dbPath, db => {
+      const uid = db.prepare('select id from users where email = ?').get('d09g@example.com').id;
+      assert.equal(db.prepare('select count(*) as n from memberships where user_id = ?').get(uid).n, 0, 'ZERO membership writes — the exploit vector is structurally dead');
+      assert.equal(
+        db.prepare("select count(*) as n from audit_log where actor_id = ? and action like 'group_%'").get(uid).n,
+        0,
+        'ZERO group_% delta rows',
+      );
+    });
+  } finally {
+    await server.stop();
+  }
+});
+
+test('D-09 entra control: the byte-identical claim + mapping GRANTS in entra mode (the refusal is the idp enum, not the claim)', async () => {
+  const server = await startOidcEntraServer();
+  try {
+    withDb(server.dbPath, db => {
+      seedWorkspace(db, { id: 'ws-d09e', slug: 'd09ews', name: 'D09 Entra WS' });
+      seedMapping(db, { guid: 'e1111111-2222-3333-4444-555555555555', workspaceId: 'ws-d09e', role: 'member' });
+    });
+    const { callback } = await runFlow(
+      server,
+      { sub: 'sub-d09e', email: 'd09e@example.com', email_verified: true, groups: ['e1111111-2222-3333-4444-555555555555'] },
+      'code-d09e',
+    );
+    assert.equal(callback.location, '/', 'the entra-mode login lands on /');
+    assert.ok(sessionCookieOf(callback.cookies), 'a session is minted');
+    withDb(server.dbPath, db => {
+      const uid = db.prepare('select id from users where email = ?').get('d09e@example.com').id;
+      const rows = db.prepare('select * from memberships where user_id = ?').all(uid);
+      assert.equal(rows.length, 1, 'the grant LANDED');
+      assert.equal(rows[0].workspace_id, 'ws-d09e');
+      assert.equal(rows[0].role, 'member');
+      assert.equal(rows[0].provenance, 'group:e1111111-2222-3333-4444-555555555555');
+      const audits = db
+        .prepare("select action from audit_log where actor_id = ? and action like 'group_%'")
+        .all(uid)
+        .map(r => r.action);
+      assert.deepEqual(audits, ['group_granted:group:e1111111-2222-3333-4444-555555555555'], 'the group_granted delta row is present');
+    });
+  } finally {
+    await server.stop();
+  }
+});
+
 /* D-81-11 fail-closed pin: a grant-path throw lands on the ONE generic
    /login?sso=error redirect — no session, no partial membership row, no new
    redirect params — and a healthy retry with the same mapping succeeds.
@@ -411,7 +524,7 @@ test('regression pin: mapped-shape claim with no matching mapping is byte-identi
    membership insert; the test drops it between attempts so the retry is
    clean. */
 test('grant-path throw lands on /login?sso=error with no session and no partial writes; retry succeeds (D-81-11)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-fault', slug: 'faultws', name: 'Fault WS' });
@@ -481,7 +594,7 @@ test('byte-identical gate: no group rows + no pending grants → zero writes, ze
    whose group row exactly matches the mapped role re-logs → zero writes,
    zero delta audit rows. */
 test('no-op re-login pin: group row exactly matching the mapped role writes nothing on re-login (D-81-5 extended)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-noop', slug: 'noopws', name: 'Noop WS' });
@@ -517,7 +630,7 @@ test('no-op re-login pin: group row exactly matching the mapped role writes noth
    a team-bearing mapping grants BOTH the workspace role AND a team_members
    row stamped provenance `group:<guid>` at sign-in. */
 test('team-bearing mapping grants the team row with group:<guid> provenance alongside the role (TEAM-02/03)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspaceWithTeams(db, { id: 'ws-team1', slug: 'team1ws', name: 'Team1 WS', teams: [{ id: 'team-a', name: 'A' }] });
@@ -554,7 +667,7 @@ test('team-bearing mapping grants the team row with group:<guid> provenance alon
    with UNCHANGED mappings performs ZERO additional writes — the changes-only
    WHERE guard on the sync-cell upsert is what keeps this green. */
 test('team-bearing re-login with unchanged mappings writes nothing (changes-only)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspaceWithTeams(db, { id: 'ws-team2', slug: 'team2ws', name: 'Team2 WS', teams: [{ id: 'team-a', name: 'A' }] });
@@ -592,7 +705,7 @@ test('team-bearing re-login with unchanged mappings writes nothing (changes-only
    NON-winner mapping's team is still granted — the sync cell keys off RAW
    mappings, not the resolve() winners. */
 test('non-winner mapping still grants its team (TEAM-05)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspaceWithTeams(db, {
@@ -642,7 +755,7 @@ test('non-winner mapping still grants its team (TEAM-05)', async () => {
    Part (b): identical admin row with provenance 'manual' + same remap →
    row UNCHANGED, zero delta rows. */
 test('mapped-lower downgrades a group-derived row with mapped-lower audit; identical manual row immune (GS-03)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-gs03', slug: 'gs03ws', name: 'GS03 WS' });
@@ -709,7 +822,7 @@ test('mapped-lower downgrades a group-derived row with mapped-lower audit; ident
    through the SAME guardRefuse funnel as deletion: row intact, login proceeds,
    loud PII-free warn, guard-refused audit row. */
 test('sole-owner downgrade refused: row intact, login proceeds, guard-refused audit row (GS-02 funnel arm)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-gs03o', slug: 'gs03ows', name: 'GS03 Owner WS' });
@@ -755,7 +868,7 @@ test('sole-owner downgrade refused: row intact, login proceeds, guard-refused au
    pre-seeded (claim-granted) group-derived row SURVIVES the overage login
    byte-identically, with the fixed overage warn and zero delta audit rows. */
 test('overage login removes nothing and grants nothing — group row survives (SC5/D-82-4)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-sc5', slug: 'sc5ws', name: 'SC5 WS' });
@@ -803,7 +916,7 @@ test('overage login removes nothing and grants nothing — group row survives (S
    mints a session (skip-and-audit), ONE loud fixed logWarn with no GUID/email
    leakage (D-81-10 PII posture), and exactly one guard-refused audit row. */
 test('sole-owner removal refused: row intact, login proceeds, loud PII-free warn, guard-refused audit row (GS-02)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-guard', slug: 'guardws', name: 'Guard WS' });
@@ -851,7 +964,7 @@ test('sole-owner removal refused: row intact, login proceeds, loud PII-free warn
    removed (route-shaped tx), while a separately seeded manual row in another
    workspace survives untouched — provenance is the selection key. */
 test('lost-claim login removes ONLY the group:<guid> row — manual rows immune (GS-01)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-loss', slug: 'lossws', name: 'Loss WS' });
@@ -907,7 +1020,7 @@ test('lost-claim login removes ONLY the group:<guid> row — manual rows immune 
    it sets, so provenance FLIPS to group:<guid> (D-82-7 amends D-81-7), and the
    verb is sso_group_role_change, not sso_group_grant. */
 test('viewer row is upgraded to the mapped role — group writer flips provenance to group:<guid> (D-81-2/D-81-3, D-82-7)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => seedWorkspace(db, { id: 'ws-viewer-up', slug: 'viewerup', name: 'Viewer Up WS' }));
     // Login 1 — unmapped JIT login (no invite pending; viewer invites are
@@ -954,7 +1067,7 @@ test('viewer row is upgraded to the mapped role — group writer flips provenanc
 /* D-81-2/D-81-5: a same-role mapped re-login is a NO-OP — no membership write,
    no new sso_group% security verb, no audit row. */
 test('same-role mapped re-login writes nothing — changes-only holds (D-81-2/D-81-5)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-same', slug: 'samews', name: 'Same WS' });
@@ -1003,7 +1116,7 @@ test('same-role mapped re-login writes nothing — changes-only holds (D-81-2/D-
 /* D-81-2: a LOWER mapped role never overwrites a higher existing row (owner
    + mapped member → untouched, no logs). */
 test('lower mapped role does not overwrite a higher existing row (D-81-2)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-owner', slug: 'ownerws', name: 'Owner WS' });
@@ -1048,7 +1161,7 @@ test('edge probes: two workspaces, highest-role-wins order-stable, no team write
     ['61111111-2222-3333-4444-555555555555', '51111111-2222-3333-4444-555555555555'],
     ['51111111-2222-3333-4444-555555555555', '61111111-2222-3333-4444-555555555555'],
   ]) {
-    const server = await startServer({ env: oidcEnv() });
+    const server = await startOidcEntraServer();
     try {
       withDb(server.dbPath, db => {
         seedWorkspace(db, { id: 'ws-hi', slug: 'hiws', name: 'Hi WS' });
@@ -1095,7 +1208,7 @@ test('edge probes: two workspaces, highest-role-wins order-stable, no team write
 });
 
 test('tracer: a mapped groups claim grants membership end-to-end with provenance group:<guid> (GW-01/GW-03, D-81-9)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspace(db, { id: 'ws-grant', slug: 'grantws', name: 'Grant WS' });
@@ -1142,7 +1255,7 @@ test('tracer: a mapped groups claim grants membership end-to-end with provenance
 /* (a) TEAM-ONLY sweep: a mapping is deleted → its team row is swept at the
    next sign-in while the membership SURVIVES via the other mapping. */
 test('deleted mapping sweeps only its team row — membership survives via the surviving mapping (team-only sweep)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspaceWithTeams(db, {
@@ -1196,7 +1309,7 @@ test('deleted mapping sweeps only its team row — membership survives via the s
 
 /* (b) Mapping's team_id edited away → the same sweep; membership survives. */
 test('team_id edited away sweeps the team row at next sign-in — membership survives', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspaceWithTeams(db, { id: 'ws-sw2', slug: 'sw2ws', name: 'SW2 WS', teams: [{ id: 'team-a', name: 'A' }] });
@@ -1226,7 +1339,7 @@ test('team_id edited away sweeps the team row at next sign-in — membership sur
    group-stamped row is swept, the ROLE still grants, a group_team_skipped
    audit row lands, and the logWarn carries no GUID/email (D-81-10). */
 test('doc-deleted team: row swept, role still granted, skip audit + PII-free warn (TEAM-07)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspaceWithTeams(db, { id: 'ws-sw3', slug: 'sw3ws', name: 'SW3 WS', teams: [{ id: 'team-a', name: 'A' }] });
@@ -1268,7 +1381,7 @@ test('doc-deleted team: row swept, role still granted, skip audit + PII-free war
 
 /* (d) Manual/invite team rows (provenance null) survive every sweep arm. */
 test('manual team rows survive the sweep arms', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspaceWithTeams(db, {
@@ -1311,7 +1424,7 @@ test('manual team rows survive the sweep arms', async () => {
 /* (e) Overage/unmapped login leaves team rows alone (SC5 — the cell lives
    inside the mapped else-branch). */
 test('overage login leaves team rows alone (SC5)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspaceWithTeams(db, { id: 'ws-sw5', slug: 'sw5ws', name: 'SW5 WS', teams: [{ id: 'team-a', name: 'A' }] });
@@ -1339,7 +1452,7 @@ test('overage login leaves team rows alone (SC5)', async () => {
 /* (f) GS-01 lost-claim removal still removes team rows via the blanket
    delete — rows the sync cell just wrote included. */
 test('lost-claim removal purges the granted team row via the GS-01 blanket delete', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspaceWithTeams(db, { id: 'ws-sw6', slug: 'sw6ws', name: 'SW6 WS', teams: [{ id: 'team-a', name: 'A' }] });
@@ -1369,7 +1482,7 @@ test('lost-claim removal purges the granted team row via the GS-01 blanket delet
 /* A manual teams PUT on a user holding group-stamped team rows preserves
    those rows and reinserts only the submitted manual set (TEAM-04, SC2). */
 test('manual teams PUT preserves group-stamped rows and reinserts only the manual set (TEAM-04)', async () => {
-  const server = await startServer({ env: oidcEnv() });
+  const server = await startOidcEntraServer();
   try {
     withDb(server.dbPath, db => {
       seedWorkspaceWithTeams(db, {

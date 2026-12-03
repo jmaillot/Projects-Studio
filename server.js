@@ -7041,11 +7041,24 @@ async function handleApi(req, res, url) {
          existing, group provenance ONLY — GS-03) / upgrade (mapped >
          existing, Phase 81 rule) / no-op. The encoded grant-trail conversion
          and the byte-identical gate land in Plan 02 Task 2/3. */
-      const claimState = resolveGroupsClaim(claims);
+      /* Phase 142 (D-08): structural idp-enum gate on the group reconcile
+         pass. Group→workspace mapping is an Entra-only capability; a non-entra
+         idp NEVER reaches the pass — the claim state is forced to the
+         documented unmapped semantics (SC5/D-82-4) regardless of claim shape,
+         so a generic IdP emitting GUID-shaped group strings that match stored
+         mappings can structurally never grant (the W2 audit vector). ONE fixed
+         logWarn on the skip — no claim content, GUIDs, or counts (D-81-10
+         posture). Guard-branch form: the pass below is untouched (D-16). */
+      const claimState =
+        OIDC.config.idp !== 'entra'
+          ? { state: 'unmapped', reason: 'non-entra-idp' }
+          : resolveGroupsClaim(claims);
       if (claimState.state === 'unmapped') {
         /* D-81-10: ONE fixed logWarn on overage — never claim content, GUIDs,
            or counts in the message. */
         if (claimState.reason === 'overage') logWarn('sso groups claim overage — treating as unmapped');
+        /* Phase 142 (D-08): the structural non-entra skip surfaces once. */
+        if (claimState.reason === 'non-entra-idp') logWarn('sso groups pass skipped — group mapping is entra-only (non-entra idp)');
       } else {
         const mappings = await db.all('select group_guid, workspace_id, role, kind, team_id from group_mappings');
         const { grants, operatorFlag } = resolve(claimState.groups, mappings);

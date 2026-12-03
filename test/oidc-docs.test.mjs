@@ -276,6 +276,9 @@ test('DEPLOY.md §5 restructure: OIDC title, Entra subsection, generic subsectio
   assert.match(deploy, /Generic linking is claim-literal[^]*Fix it at the IdP\./, 'claim-literal email_verified rule');
   assert.match(deploy, /`OIDC_TRUST_TENANT_EMAIL` has no effect in generic mode/, 'the trust flag is Entra-only');
   assert.match(deploy, /resolves \*\*UNMAPPED\*\* in generic mode/, 'the groups claim is UNMAPPED in generic mode');
+  /* Phase 142 (D-10): the UNMAPPED rule names the structural idp-enum gate. */
+  assert.match(deploy, /structurally gated on the\s+configured IdP enum \(`idp === 'entra'`\), never on claim shape/, 'the groups gate is the idp enum, not claim shape (Phase 142/D-08)');
+  assert.match(deploy, /GUID-shaped group strings that match stored mappings can never grant/, 'the W2 exploit vector is documented as structurally impossible');
   assert.match(deploy, /The AADSTS table above applies to Microsoft Entra only/, 'the AADSTS table is Entra-only');
 
   /* the COMPAT-04 limits table + the quirk */

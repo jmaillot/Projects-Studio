@@ -135,7 +135,9 @@ v3.18 — UI branding is not yet provider-aware, but the flow behind it is gener
   `true`; missing, `false`, the string `"true"` or `1` never link or provision. Fix it at
   the IdP.
 - **`OIDC_TRUST_TENANT_EMAIL` has no effect** in generic mode — it is an Entra-only flag.
-- **Groups resolve UNMAPPED:** group-to-workspace mapping stays Entra-only in v3.18.
+- **Groups resolve UNMAPPED:** group-to-workspace mapping stays Entra-only in v3.18. The
+  mapping pass is gated on the configured IdP enum (`idp === 'entra'`), never on claim
+  shape — GUID-shaped generic claims can never grant (Phase 142).
 - **The AADSTS table is Entra-only;** a generic provider surfaces no IdP detail.
 
 The canonical per-provider recipes (client type, redirect URI, issuer, mode and the

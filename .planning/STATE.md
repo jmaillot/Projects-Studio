@@ -4,15 +4,15 @@ milestone: v3.18
 milestone_name: SSO Generic-IdP Extension
 status: in_progress
 stopped_at: Phase 142 context gathered
-last_updated: "2026-12-03T11:19:10.256Z"
-state_head: 193e1803a9dd3a3b0dc619c6537b7050bc6afe50
+last_updated: "2026-12-03T11:37:57.579Z"
+state_head: 6325366ce8f2849c3ce4a394521ec34fd9d8452a
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 5
+  total_plans: 6
   completed_plans: 5
-  percent: 80
-current_phase_name: Operator Surface, Recipes & Real-IdP Ship Gate
+  percent: 0
+current_phase_name: tech-debt-cleanup-draft-placement-generic-sso-button-brandin
 ---
 
 # STATE.md — Projects Studio

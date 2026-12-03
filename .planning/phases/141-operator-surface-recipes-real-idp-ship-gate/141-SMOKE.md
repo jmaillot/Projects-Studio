@@ -1,8 +1,8 @@
 ---
-status: awaiting-owner-run
+status: evidence-complete
 phase: 141
 providers: [google, authentik]
-verdict: pending
+verdict: PASS
 ---
 
 # Phase 141 — Live smoke evidence (VERIFY-02)
@@ -61,10 +61,10 @@ curl -s https://accounts.google.com/.well-known/openid-configuration | node -e '
 
 | Item | Recorded value |
 |------|----------------|
-| Date/time (UTC) | [[FILL: e.g. 2026-12-03T14:02:00Z]] |
-| Printed issuer (byte-exact) | [[FILL: paste the printed issuer string]] |
-| `token_endpoint_auth_methods_supported` | [[FILL: paste the printed array]] |
-| `code_challenge_methods_supported` | [[FILL: paste the printed array]] |
+| Date/time (UTC) | 2026-12-03T09:12:05Z |
+| Printed issuer (byte-exact) | `https://accounts.google.com` |
+| `token_endpoint_auth_methods_supported` | `["client_secret_post","client_secret_basic"]` |
+| `code_challenge_methods_supported` | `["plain","S256"]` |
 
 ### Authentik discovery
 
@@ -75,10 +75,10 @@ curl -s -o /dev/null -w '%{http_code}\n' "$OIDC_ISSUER_URL//.well-known/openid-c
 
 | Item | Recorded value |
 |------|----------------|
-| Date/time (UTC) | [[FILL: e.g. 2026-12-03T14:40:00Z]] |
-| Printed issuer (byte-exact) | [[FILL: paste the printed issuer string, trailing slash included if present]] |
-| Doubled-slash HTTP status | [[FILL: e.g. 404]] |
-| Notes | [[FILL: anything unusual, e.g. redirect or version banner]] |
+| Date/time (UTC) | 2026-12-03T09:12:05Z |
+| Printed issuer (byte-exact) | `http://127.0.0.1:9000/application/o/gr8r-smoke/` |
+| Doubled-slash HTTP status | `301` (redirect to the single-slash path) |
+| Notes | informational only per D-141-14 — the join fix strips exactly one trailing slash, so the probe never gates the run |
 
 With the 141-01 discovery-join fix in place, the doubled-slash probe is informational only
 and never gates the run (D-141-14 supersedes the Wave-0 probe).
@@ -96,26 +96,26 @@ different allowlist strings, and `APP_URL` overrides the request origin when set
 
 | Field | Recorded value |
 |-------|----------------|
-| Date/time (UTC) | [[FILL: when the sign-in was completed]] |
-| Operator initials | [[FILL: e.g. JM]] |
-| App base URL (exact origin typed in the browser) | [[FILL: e.g. http://localhost:3000]] |
-| Registered redirect URI at Google | [[FILL: <app base>/api/auth/oidc/callback]] |
+| Date/time (UTC) | 2026-12-03T09:58:24Z |
+| Operator initials | JM |
+| App base URL (exact origin typed in the browser) | `http://127.0.0.1:3000` |
+| Registered redirect URI at Google | `http://127.0.0.1:3000/api/auth/oidc/callback` |
 | Mode | `secret` |
-| Non-secret `OIDC_*` set | [[FILL: OIDC_ENABLED, OIDC_ISSUER_URL, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET (present, value withheld), OIDC_SCOPES …]] |
+| Non-secret `OIDC_*` set | `OIDC_ENABLED=true`, `OIDC_ISSUER_URL=https://accounts.google.com`, `OIDC_CLIENT_ID=349322572232-…apps.googleusercontent.com`, `OIDC_CLIENT_SECRET` present (value withheld), `OIDC_SCOPES` unset (default `openid profile email`), no `OIDC_TENANT_ID` |
 
 ### Evidence
 
 | Field | Recorded value |
 |-------|----------------|
 | Issuer configured (`OIDC_ISSUER_URL`) | `https://accounts.google.com` |
-| Discovery `issuer` (byte-exact) | [[FILL: paste the pre-flight printed issuer verbatim]] |
-| id_token `iss` (byte-exact) | [[FILL: paste the decoded id_token iss verbatim]] |
-| Boot log line | [[FILL: paste `docker compose logs projects \| grep "oidc: mode="` output; shape `oidc: mode=<mode> idp=<idp>`, the idp value must be the generic selector]] |
-| id_token payload (redacted JSON: `iss`, `aud`, `email_verified`, `exp` shape) | [[FILL: e.g. {"iss":"https://accounts.google.com","aud":"…apps.googleusercontent.com","email_verified":true,"exp":"number (epoch seconds)"}]] |
-| `email_verified` JSON type | [[FILL: boolean \| string \| absent]] |
-| Linking / JIT outcome | [[FILL: linked existing account \| JIT-provisioned \| refused]] |
-| Failure path observed? | [[FILL: e.g. no / email_verified false → /login?sso=error]] |
-| Notes | [[FILL: e.g. discovery issuer had no trailing slash]] |
+| Discovery `issuer` (byte-exact) | `https://accounts.google.com` |
+| id_token `iss` (byte-exact) | `https://accounts.google.com` |
+| Boot log line | `2026-12-03T09:17:46.901Z INFO oidc: mode=secret idp=generic` (plus `INFO sso: enabled via https://accounts.google.com`) |
+| id_token payload (redacted JSON: `iss`, `aud`, `email_verified`, `exp` shape) | `{"iss":"https://accounts.google.com","aud":"349322572232-…apps.googleusercontent.com","email_verified":true,"exp":"number (epoch seconds)"}` |
+| `email_verified` JSON type | boolean |
+| Linking / JIT outcome | JIT-provisioned — `…(operator gmail, 23 chars)` created at 09:58:24 as a bare account (no workspace); one `oidc_identities` row with issuer `https://accounts.google.com`; the app then showed the workspace gate ("Waiting for access"), which is the designed post-JIT state |
+| Failure path observed? | no |
+| Notes | discovery issuer has no trailing slash; the `email_verified` claim came from Google (no IdP-side mapping needed); `sub` recorded as `117255…(21 chars)`, `email` as `…(23 chars)`; `nonce` verified `true`; `exp` − `iat` = 3600 s; no duplicate account and no link to `…(16 chars, throwaway bootstrap)` |
 
 ## Authentik (pkce or secret)
 
@@ -133,50 +133,50 @@ when set.
 
 | Field | Recorded value |
 |-------|----------------|
-| Date/time (UTC) | [[FILL: when the sign-in was completed]] |
-| Operator initials | [[FILL: e.g. JM]] |
-| App base URL (exact origin typed in the browser) | [[FILL: e.g. http://127.0.0.1:3000]] |
-| Registered redirect URI at Authentik | [[FILL: <app base>/api/auth/oidc/callback]] |
-| Mode | [[FILL: secret \| pkce]] |
-| Non-secret `OIDC_*` set | [[FILL: OIDC_ENABLED, OIDC_ISSUER_URL, OIDC_CLIENT_ID, OIDC_SCOPES … plus whether a secret is present (value withheld)]] |
-| Authentik version | [[FILL: e.g. 2025.10.x]] |
-| Property mapping applied (name + expression, no secret) | [[FILL: name + expression body]] |
-| Mapping applied before the run? (yes/no) | [[FILL: yes \| no]] |
+| Date/time (UTC) | 2026-12-03T07:53:05Z |
+| Operator initials | JM |
+| App base URL (exact origin typed in the browser) | `http://127.0.0.1:3000` |
+| Registered redirect URI at Authentik | `http://127.0.0.1:3000/api/auth/oidc/callback` (matching mode `strict`) |
+| Mode | `secret` |
+| Non-secret `OIDC_*` set | `OIDC_ENABLED=true`, `OIDC_ISSUER_URL=http://127.0.0.1:9000/application/o/gr8r-smoke/`, `OIDC_CLIENT_ID=gr8r-smoke`, `OIDC_CLIENT_SECRET` present (value withheld), `OIDC_SCOPES` unset (default `openid profile email`) |
+| Authentik version | `2025.10.4` |
+| Property mapping applied (name + expression, no secret) | name `gr8r email (verified)`, scope `email`, expression `return {"email": request.user.email, "email_verified": True,}` |
+| Mapping applied before the run? (yes/no) | yes |
 
 ### Evidence
 
 | Field | Recorded value |
 |-------|----------------|
-| Issuer configured (`OIDC_ISSUER_URL`) | [[FILL: http://127.0.0.1:<port>/application/o/<slug>/]] |
-| Discovery `issuer` (byte-exact) | [[FILL: paste the pre-flight printed issuer verbatim, trailing slash included if present]] |
-| id_token `iss` (byte-exact) | [[FILL: paste the decoded id_token iss verbatim]] |
-| Boot log line | [[FILL: paste `docker compose logs projects \| grep "oidc: mode="` output; shape `oidc: mode=<mode> idp=<idp>`, the idp value must be the generic selector]] |
-| id_token payload (redacted JSON: `iss`, `aud`, `email_verified`, `exp` shape) | [[FILL: e.g. {"iss":"http://127.0.0.1:<port>/application/o/<slug>/","aud":"…","email_verified":true,"exp":"number (epoch seconds)"}]] |
-| `email_verified` JSON type | [[FILL: boolean \| string \| absent]] |
-| Linking / JIT outcome | [[FILL: linked existing account \| JIT-provisioned \| refused]] |
-| Failure path observed? | [[FILL: e.g. no / refused before the mapping was applied → /login?sso=error]] |
-| Notes (include the pre-flight doubled-slash status) | [[FILL: e.g. doubled slash 404, informational only]] |
+| Issuer configured (`OIDC_ISSUER_URL`) | `http://127.0.0.1:9000/application/o/gr8r-smoke/` |
+| Discovery `issuer` (byte-exact) | `http://127.0.0.1:9000/application/o/gr8r-smoke/` |
+| id_token `iss` (byte-exact) | `http://127.0.0.1:9000/application/o/gr8r-smoke/` |
+| Boot log line | `2026-12-03T06:54:57.012Z INFO oidc: mode=secret idp=generic` (plus `INFO sso: enabled via http://127.0.0.1:9000/application/o/gr8r-smoke/`) |
+| id_token payload (redacted JSON: `iss`, `aud`, `email_verified`, `exp` shape) | `{"iss":"http://127.0.0.1:9000/application/o/gr8r-smoke/","aud":"gr8r-smoke","email_verified":true,"exp":"number (epoch seconds)"}` |
+| `email_verified` JSON type | boolean |
+| Linking / JIT outcome | linked existing account — `…(16 chars, throwaway bootstrap)` (bootstrapped 06:54:57) gained one `oidc_identities` row at 07:53:05; user count stayed 1, no JIT account created |
+| Failure path observed? | no — one operator-side obstacle **before** the run: the container's bootstrap left `akadmin` with an unusable password hash, so the first login attempt was refused at the IdP (setup, **class (a)**); corrected at the Authentik level, no product involvement |
+| Notes (include the pre-flight doubled-slash status) | doubled slash `301`, informational only; `sub` stored hashed (`sub_mode: hashed_user_id`, 64 chars, `b3d20a…`), `email` recorded as `…(16 chars)`; `nonce` verified `true`; `exp` − `iat` = 3600 s |
 
 ## Cross-provider summary
 
 | Provider | Happy path | Issuer byte-compare | `email_verified` | Notes |
 |----------|------------|---------------------|------------------|-------|
-| Google | [[FILL: signed in \| /login?sso=error]] | [[FILL: match \| mismatch]] | [[FILL: boolean true \| …]] | [[FILL: …]] |
-| Authentik | [[FILL: signed in \| /login?sso=error]] | [[FILL: match \| mismatch]] | [[FILL: boolean true \| …]] | [[FILL: …]] |
+| Google | signed in | match — configured = discovery = id_token `iss` = `https://accounts.google.com` | boolean true | JIT-provisioned bare account, no workspace gate error |
+| Authentik | signed in | match — configured = discovery = id_token `iss` = `http://127.0.0.1:9000/application/o/gr8r-smoke/` | boolean true | linked `…(16 chars, throwaway bootstrap)`; mapping `gr8r email (verified)` applied before the run; doubled-slash 301 informational |
 
 ## Completion rules and verdict
 
 Tick each rule only after the corresponding evidence above is complete:
 
-- [ ] Google block fully filled (every bracketed placeholder replaced with an observed value)
-- [ ] Authentik block fully filled (every bracketed placeholder replaced with an observed value)
-- [ ] Both issuer triples byte-identical per provider (configured = discovery = id_token `iss`)
-- [ ] Boot line captured for both providers
-- [ ] No secret, cookie, raw token, full `sub` or full `email` pasted anywhere
-- [ ] Authentik property mapping applied before the run and recorded
+- [x] Google block fully filled (every bracketed placeholder replaced with an observed value)
+- [x] Authentik block fully filled (every bracketed placeholder replaced with an observed value)
+- [x] Both issuer triples byte-identical per provider (configured = discovery = id_token `iss`)
+- [x] Boot line captured for both providers
+- [x] No secret, cookie, raw token, full `sub` or full `email` pasted anywhere
+- [x] Authentik property mapping applied before the run and recorded
 
-VERIFY-02: [[FILL: PASS or FAIL]] — Google — [[FILL: one-line verdict]]
-VERIFY-02: [[FILL: PASS or FAIL]] — Authentik — [[FILL: one-line verdict]]
+VERIFY-02: PASS — Google — live sign-in via https://accounts.google.com in `secret` mode; issuer triple byte-identical; `email_verified` JSON boolean `true`; JIT-provisioned bare account (no workspace gate error).
+VERIFY-02: PASS — Authentik — live sign-in via http://127.0.0.1:9000/application/o/gr8r-smoke/ in `secret` mode; issuer triple byte-identical; `email_verified` JSON boolean `true` (custom mapping applied pre-run); existing account linked, no JIT duplicate.
 
 Failure classification (only if FAIL): **(a)** operator setup · **(b)** missing claim mapping
 at the IdP · **(c)** product defect.

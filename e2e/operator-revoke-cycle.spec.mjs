@@ -1,14 +1,18 @@
 /* =====================================================================
-   PHASE 22 (OPREV-01/OPREV-02, D-120/D-121/D-123): the operator session
-   revocation lifecycle proven in Chromium, parametrically in EN + FR —
-   one spec covering the full v1.4 cycle: enroll 2FA → regenerate
-   recovery codes → disable → re-enroll → browser login with 2FA in the
-   soon-to-be-revoked victim context → the bootstrap operator (the
-   D-113 ADMIN_EMAIL-flagged account) opens the settings operator card
-   (D-120), sees the instance's users (D-121) and revokes the victim →
-   the victim context dies on its next requireUser surface through the
-   central honest 401 teardown (err.signedOutElsewhere — zero server
-   work in the assertion, D-106) while the operator's session survives.
+   PHASE 22 (OPREV-01/OPREV-02, D-120/D-121/D-123): the session revocation
+   lifecycle proven in Chromium, parametrically in EN + FR — one spec
+   covering the full v1.4 cycle: enroll 2FA → regenerate recovery codes →
+   disable → re-enroll → browser login with 2FA in the soon-to-be-revoked
+   victim context → the bootstrap operator (the D-113 ADMIN_EMAIL-flagged
+   account) opens the workspace Members surface (the revoke UI since the
+   93-01/120-01 governance rework folded the operator card into the roles
+   table), sees the victim's row and revokes their sessions → the victim
+   context dies on its next requireUser surface through the central honest
+   401 teardown (err.signedOutElsewhere — zero server work in the
+   assertion, D-106) while the operator's session survives. The victim
+   rides the seeded acme workspace (invited by the owner) because the
+   members-surface revoke is workspace-scoped (admin rank gate, D-119
+   strictly-below-admin).
 
    Conventions follow tfa-disable-cycle.spec.mjs / flows.spec.mjs:
    fixtures only through the real API (helpers/setup.mjs), TOTP codes
@@ -21,7 +25,7 @@
    imported out of flows.spec.mjs so that file stays untouched.
    ===================================================================== */
 import { test, expect } from '@playwright/test';
-import { BASE_URL, PASSWORD, OWNER, clientIp, createAccount, newRunId } from './helpers/setup.mjs';
+import { BASE_URL, PASSWORD, OWNER, apiClient, clientIp, createAccount, inviteToken, newRunId } from './helpers/setup.mjs';
 import { totpAt } from '../totp.js';
 import en from '../src/locales/en.json' with { type: 'json' };
 import fr from '../src/locales/fr.json' with { type: 'json' };
@@ -172,9 +176,10 @@ test.describe('phase 22 operator revoke cycle', () => {
     }) => {
       const tag = `oprev-${lang}`;
 
-      /* The victim account with its own workspace and locale. */
-      const acct = await createAccount(BASE_URL, run, tag, `OpRevoke ${lang}`, { locale: lang, workspace: `${tag}-${run}` });
-      const victimId = (await must('victim me', await acct.client.get('/api/auth/me'), [200])).user.id;
+      /* The victim account with the acme locale. Workspace comes from the
+         owner invite below — the members-surface revoke is workspace-scoped,
+         so the victim must be a member of a workspace the operator admins. */
+      const acct = await createAccount(BASE_URL, run, tag, `OpRevoke ${lang}`, { locale: lang });
 
       /* Full 2FA lifecycle through the real API: enroll → regenerate
          recovery codes → disable → re-enroll (D-123). Each step consumes
@@ -199,6 +204,22 @@ test.describe('phase 22 operator revoke cycle', () => {
       const second = await enrollAndEnableTfa(acct.client);
       expect(second.secret).toBeTruthy();
 
+      /* The owner invites the victim into the seeded acme workspace (role:
+         member — strictly below admin, the D-119 rank rule), and the
+         victim's already-authenticated client accepts. From here the
+         victim's browser surfaces live under /w/acme. */
+      const ownerClient = apiClient(BASE_URL, { name: `${tag}-owner`, ip: clientIp(run, `${tag}-owner`) });
+      must('owner sign-in', await ownerClient.post('/api/auth/login', { email: OWNER.email, password: OWNER.password }), [200]);
+      const invite = (
+        await must(
+          'victim invite',
+          await ownerClient.post('/api/workspaces/acme/invites', { emails: [acct.account.email], role: 'member' }),
+          [201],
+        )
+      ).invites[0];
+      must('victim accept', await acct.client.post(`/api/invites/${inviteToken(invite.url)}/accept`, {}), [200, 201]);
+      acct.account.slug = 'acme';
+
       /* The victim signs in with 2FA in a browser context — the device
          the operator is about to revoke. */
       const victimCtx = await newContext(browser, { ip: clientIp(run, `${tag}-victim`), lang: lang === 'fr' ? 'fr-FR' : 'en-US' });
@@ -215,27 +236,26 @@ test.describe('phase 22 operator revoke cycle', () => {
         await fillLogin(opPage, { email: OWNER.email, password: OWNER.password }, lang);
         await expect(opPage).toHaveURL(new RegExp('/w/acme$'));
 
-        /* The operator card (D-120) lives on the governance page since
-           Phase 79 moved it off the settings sessions tab; rendered only
-           for the flagged viewer, it lists the instance's users (D-121)
-           from the server. */
-        await opPage.locator(`[data-a='go'][data-r='governance']`).first().click();
-        await expect(opPage.getByText(fmt('settings.operator.title', {}, lang))).toBeVisible();
-        await expect(opPage.getByText(acct.account.email)).toBeVisible();
-        /* UI-side defense-in-depth (D-120/D-119): the operator's own
-           (owner) row carries no revoke action — the keep-current note
-           instead. */
-        await expect(opPage.getByText(fmt('settings.operator.selfNote', {}, lang))).toBeVisible();
-        await expect(opPage.locator(`button[data-a='operatorRevokeAsk']`).first()).toBeVisible();
+        /* The Members surface (the revoke UI since the 93-01/120-01
+           governance rework folded the operator card into the roles
+           table): the operator (acme workspace admin/owner) sees the
+           victim's row and its revoke action. */
+        await opPage.locator(`[data-a='go'][data-r='members']`).first().click();
+        await expect(opPage.getByRole('heading', { name: fmt('nav.route.members', {}, lang), exact: true })).toBeVisible();
+        const victimRow = opPage.locator(`tr[data-ctx='member']`, { hasText: acct.account.email });
+        await expect(victimRow).toBeVisible();
+        /* UI-side defense-in-depth (D-120/D-119): the operator's own row
+           carries no revoke action — the gate is isAdmin && not self. */
+        await expect(victimRow.locator(`button[data-a='memberRevokeAsk']`)).toBeVisible();
 
         /* Revoke the victim: the D-90 inline confirmation stage. */
-        await opPage.locator(`button[data-a='operatorRevokeAsk'][data-id='${victimId}']`).click();
-        await expect(opPage.locator(`button[data-a='operatorRevokeConfirm'][data-id='${victimId}']`)).toBeVisible();
-        await opPage.locator(`button[data-a='operatorRevokeConfirm'][data-id='${victimId}']`).click();
+        await victimRow.locator(`button[data-a='memberRevokeAsk']`).click();
+        await expect(victimRow.locator(`button[data-a='memberRevokeConfirm']`)).toBeVisible();
+        await victimRow.locator(`button[data-a='memberRevokeConfirm']`).click();
         /* Deterministic outcome: the D-90 stage closes and the re-fetched
-           list (refreshOperatorUsers) puts the victim's revoke button back. */
-        await expect(opPage.locator(`button[data-a='operatorRevokeConfirm'][data-id='${victimId}']`)).toHaveCount(0);
-        await expect(opPage.locator(`button[data-a='operatorRevokeAsk'][data-id='${victimId}']`)).toBeVisible();
+           roster (refreshMembers) puts the victim's revoke button back. */
+        await expect(victimRow.locator(`button[data-a='memberRevokeConfirm']`)).toHaveCount(0);
+        await expect(victimRow.locator(`button[data-a='memberRevokeAsk']`)).toBeVisible();
 
         /* The victim dies on its next requireUser surface through the
            central honest 401 teardown (D-106) — signed out, honest copy. */
@@ -244,10 +264,10 @@ test.describe('phase 22 operator revoke cycle', () => {
         await expect(victimPage.getByLabel(fmt('common.email', {}, lang), { exact: true })).toBeVisible();
 
         /* The operator's session survives (success criterion: the
-           operator can still load the governance page — the card
+           operator can still load the members surface — the roster
            answers again). */
-        await opPage.locator(`[data-a='go'][data-r='governance']`).first().click();
-        await expect(opPage.getByText(fmt('settings.operator.title', {}, lang))).toBeVisible();
+        await opPage.locator(`[data-a='go'][data-r='members']`).first().click();
+        await expect(opPage.getByRole('heading', { name: fmt('nav.route.members', {}, lang), exact: true })).toBeVisible();
       } finally {
         await victimCtx.close();
         await operatorCtx.close();

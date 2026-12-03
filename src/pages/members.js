@@ -127,7 +127,7 @@ export function pageMembers() {
         ? `<div class="panel" style="margin-top:14px"><div class="panel-h"><h2>${t('page.members.pendingInvites')}</h2><span class="faint">${pending.length}</span></div><div style="overflow-x:auto"><table class="perm-t" style="min-width:880px"><thead><tr><th style="padding-left:14px">${t('page.members.col.invite')}</th><th style="text-align:left">${t('page.members.col.role')}</th><th style="text-align:left">${t('page.members.col.expires')}</th><th></th></tr></thead><tbody>${pending
             .map(
               p =>
-                `<tr><td style="padding-left:14px">${esc(p.email || t('page.members.anyoneWithLink'))}</td><td style="text-align:left">${esc(p.roleLabel)}</td><td style="text-align:left" class="muted">${p.expiresAt == null ? '—' : fmtDate(p.expiresAt)}</td><td>${p.email ? `<button class="btn btn-secondary btn-sm" data-a="resendPendingInvite" data-id="${esc(p.id)}">${t('act.resend')}</button>` : ''}<button class="btn btn-secondary btn-sm" data-a="revokeInvite" data-id="${esc(p.id)}">${t('act.revoke')}</button></td></tr>`,
+                `<tr><td style="padding-left:14px">${esc(p.email || t('page.members.anyoneWithLink'))}</td><td style="text-align:left">${esc(roleLabel(p.role))}</td><td style="text-align:left" class="muted">${p.expiresAt == null ? '—' : fmtDate(p.expiresAt)}</td><td>${p.email ? `<button class="btn btn-secondary btn-sm" data-a="resendPendingInvite" data-id="${esc(p.id)}">${t('act.resend')}</button>` : ''}<button class="btn btn-secondary btn-sm" data-a="revokeInvite" data-id="${esc(p.id)}">${t('act.revoke')}</button></td></tr>`,
             )
             .join('')}</tbody></table></div></div>`
         : ''

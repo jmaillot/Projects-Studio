@@ -137,21 +137,17 @@ test.describe('phase 94 restore-operator unified history', () => {
       throw new Error(`${what} never settled`);
     };
     await waitSettled('instance run');
-    /* The single-run lock releases asynchronously after the run settles —
-       retry the ws trigger across the release window (409 is retried, all
-       other statuses must() as before). */
-    let wsRun = null;
-    const wsDeadline = Date.now() + 30_000;
-    while (Date.now() < wsDeadline) {
-      const res = await fx.ownerClient.post('/api/backup/runs', { scope: { kind: 'workspace', id: outsiderWsId } });
-      if (res.status === 201 || res.status === 200) {
-        wsRun = res;
-        break;
-      }
-      if (res.status !== 409) must('ws manual run', res, [201, 200]);
-      await new Promise(r => setTimeout(r, 1000));
-    }
-    if (!wsRun) throw new Error('ws manual run: the run lock never released');
+    /* The lock releases BEFORE the terminal row lands (completeRun flips the
+       in-memory stage to 'done' ahead of the 'complete' emit that writes the
+       row), so once waitSettled above returns, a fresh trigger cannot 409.
+       Fire the ws trigger ONCE — no retry loop: the per-user trigger throttle
+       (T-86-08) counts EVERY attempt, refused or not, so a loop would spend
+       the same 5-try budget the successful trigger needs. */
+    await must(
+      'ws manual run',
+      await fx.ownerClient.post('/api/backup/runs', { scope: { kind: 'workspace', id: outsiderWsId } }),
+      [201, 200],
+    );
     await waitSettled('ws run');
 
     /* The ROP opens the Backup page in Chromium. */
@@ -183,10 +179,11 @@ test.describe('phase 94 restore-operator unified history', () => {
       const sblock = page.locator('#backupHistorySblock');
       await expect(sblock).toBeVisible();
       /* The run-row vocabulary: the trigger word and the terminal status are
-         run-row spans (not the hidden filter <option>s). */
+         run-row cells — the Trigger column is a td.faint since the round-6
+         unified table (the hidden filter <option>s are NOT the vocabulary). */
       await expect(
         sblock
-          .locator('span.faint')
+          .locator('td.faint')
           .filter({ hasText: fmt('page.backup.triggerManual') })
           .first(),
       ).toBeVisible();
@@ -202,14 +199,16 @@ test.describe('phase 94 restore-operator unified history', () => {
          honest empty line, never an error and never a row. (The outsider
          task NAME still appears as a filter OPTION — the tasks list is not
          per-membership; only RUN rows are fail-closed.) */
-      await sblock.locator('select').first().selectOption(wsTask.task.id);
+      await sblock.locator(`select[data-in='backupHistoryTask']`).selectOption(wsTask.task.id);
       await expect(sblock.getByText(fmt('page.backup.historyEmpty'))).toBeVisible();
 
       /* The task filter drives the rows: the instance MANUAL run is
          task-less (task_id null, D-11), so filtering by the instance task
          id honestly yields the empty line too — the filter narrows, never
-         errors. */
-      const taskSel = sblock.locator('select').first();
+         errors. (Since the round-6 rework the block carries a Type filter
+         FIRST — filters are targeted by their data-in key, never by
+         ordinal.) */
+      const taskSel = sblock.locator(`select[data-in='backupHistoryTask']`);
       await taskSel.selectOption(fx.taskId);
       await expect(sblock.getByText(fmt('page.backup.historyEmpty'))).toBeVisible();
       await taskSel.selectOption('');

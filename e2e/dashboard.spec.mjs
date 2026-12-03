@@ -140,7 +140,11 @@ test('admin sees the four-panel dashboard, a task row opens the drawer; member i
   await memberPage.locator(`[data-a='go'][data-r='settings'][data-sec='my-access']`).click();
   await expect(memberPage.getByText('Projects you can reach, and why — computed by the server.')).toBeVisible();
   const block = memberPage.locator('.set-body .sblock');
-  await expect(block.locator('.row', { hasText: `Dash Fixture ${run}` })).toBeVisible();
-  await expect(block.locator(`.row:has-text("Dash Fixture ${run}") .badge`)).toHaveText('Everyone'); // public project → reason 'everyone' (the Phase 52 funnel)
+  /* The my-access markup nests one .row per project INSIDE the wrapping .row
+     of the workspace block — target the INNER card row, else the wrapper
+     matches hasText too and strict mode rejects the 2-element resolution. */
+  const accessRow = block.locator(`.row .row`, { hasText: `Dash Fixture ${run}` });
+  await expect(accessRow).toBeVisible();
+  await expect(accessRow.locator('.badge').last()).toHaveText('Everyone'); // public project → reason 'everyone' (the Phase 52 funnel)
   await memberCtx.close();
 });

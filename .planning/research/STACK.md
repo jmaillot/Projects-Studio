@@ -1,108 +1,97 @@
-# Technology Stack
+# Stack Research
 
-**Project:** gr8r v3.18 — SSO Generic-IdP Extension
-**Researched:** 2026-12-02
-**Mode:** Ecosystem / feasibility (stack addition question)
-**Overall confidence:** HIGH for the zero-dependency verdict and Google/Okta/Auth0 issuer forms (live metadata + official docs); MEDIUM for Authentik/Keycloak `email_verified` nuances (docs not fully fetchable this session — flag for the pre-ship live smoke test).
+**Domain:** Stabilization & debt-clearing tooling for an existing zero-dependency Node 24 app (Projects Studio v3.21)
+**Researched:** 2026-12-04
+**Confidence:** HIGH (versions verified locally via `npm outdated` + Context7; lint/format verified by execution)
 
-## Verdict: ZERO new dependencies — verified
+## Recommended Stack
 
-The existing `oidc.js` machinery is already IdP-agnostic for everything generic mode needs. Confirmed against the actual code (`oidc.js`, read 2026-12-02):
+**Headline finding: this milestone requires ZERO new packages.** Every item is reachable with tooling already in `package.json`, Node built-ins, or environment variables. The v3.20 release already shipped a "format fix v3.21.1", and verification on 2026-12-04 confirms `npm run lint` → exit 0 and `prettier --check .` → clean. The v3.18 "accepted eslint errors" debt appears already paid; the remaining work is confirming CI parity (the gates already exist in `.github/workflows/ci.yml:23-24`) and updating PROJECT.md records.
 
-| Generic-mode need | Existing capability | New dependency? |
-|---|---|---|
-| Discovery document fetch + issuer `===` validation | `ensureDisco()` (oidc.js:421-428) — already validates `doc.issuer !== config.issuer` fail-closed | None |
-| JWKS cache + rollover | `getJwks()` with exactly-one refetch on unknown `kid` (oidc.js:430-440) | None |
-| RS256 `id_token` verify (iss/aud/exp/nonce chain) | `verifyIdToken()` over `node:crypto` (oidc.js:315-351) | None |
-| Token exchange (PKCE / secret) | `exchangeCode()` — discovery `token_endpoint`, form-urlencoded, 10s AbortSignal | None |
-| Cert mode (private_key_jwt, PS256) | `buildClientAssertion()` — needs only the planned `aud` injected-dep change | None |
-| Endpoint completeness check extension | `ensureDisco()` — one added field check (`authorization_endpoint` in generic mode) | None |
-| Issuer URL validation (rule 4) | `new URL()` + string checks | None |
+### Core Technologies
 
-All 8 locked design decisions (draft §9) are implementable with `node:crypto` + `node:fs` + global `fetch` alone. **What NOT to add:** `openid-client`, `jose`, `jsonwebtoken`, `oauth4webapi`, `node-jwks-*` — all would violate the pinned invariant (`test/dependencies.test.mjs`) and re-implement behavior that is already byte-pinned by golden tests (`test/oidc-assertion.test.mjs`). The mock IdP in the test suite is already discovery-driven, so no test-harness dependency either.
+| Technology | Version (pinned in repo) | Latest available | Purpose | Why Recommended |
+|------------|--------------------------|------------------|---------|-----------------|
+| Node.js + `node:test` | v24.21.0 (`engines >=24`, `.nvmrc`) | built-in | Flake fixes (group-mappings PATCH ladder, tfa-multi-factor T2, backup-scheduler overlap) | Already the test engine (`npm test` = `node --test --test-concurrency=2 --test-timeout=120000`). Flags verified current: `--test-concurrency` (defaults to `os.availableParallelism() - 1`; the repo's explicit `=2` is the anti-flake lever) and `--test-timeout`. Zero-install — fixing flakes means fixing test code / waits / env, never adding a runner. |
+| `@playwright/test` | ^1.65.1 (installed 1.65.1) | 1.65.2 | Wiki Playwright fence | Already a devDependency powering `e2e/` (60+ specs, Chromium project, webServer with `/api/health` readiness) AND the v3.17 screenshot pipeline (`scripts/wiki-screenshots.mjs` imports `chromium` from it). A wiki fence is a **new config file, not a new dependency** — see integration below. |
+| eslint (flat config) | ^10.15.0 (installed 10.15.0) | 10.16.0 | Lint gate parity | Config is already flat-config (`eslint.config.js`, `@eslint/js` recommended + `globals`). Verified exit 0 locally on 2026-12-04. Per "zero pin moves", do **not** bump to 10.16.0 in this milestone — fix code, keep pins. |
+| prettier | ^3.10.1 (installed 3.10.1) | 3.10.2 | Format gate parity | Verified clean repo-wide on 2026-12-04. No action beyond keeping `format:check` green. |
+| `TMPDIR=/dev/shm` | — | — | backup-scheduler overlap flake | Environment-only fix candidate (already suspected in the v3.20 handoff): RAM-backed tmpfs eliminates `/tmp` usrquota/latency contention in scheduler temp-dir churn. Testable in one line: `TMPDIR=/dev/shm npm test`. No package, no config file, reversible. |
 
-## (b) Issuer forms per provider — VERIFIED, one critical conflict
+### Supporting Libraries
 
-Live-fetched and doc-verified issuer shapes:
+| Library | Version | Purpose | When to Use |
+|---------|---------|---------|-------------|
+| *(none)* | — | — | No supporting library is needed for any v3.21 item. `api.oidcMode` wiring (src/core/api.js:165 getter, state set at api.js:243, auth.js:92 comment documents it as intentional) and all wiki fixes (`src/core/wiki-site.js:76 switcherTarget`, search empty state, 404 breadcrumb) are plain ES modules + existing SPA primitives. |
 
-| Provider | Issuer form | Path? | Trailing slash? | Source / confidence |
-|---|---|---|---|---|
-| Google | `https://accounts.google.com` | No | No | **LIVE fetch** of `/.well-known/openid-configuration` — issuer verbatim, `id_token_signing_alg_values_supported: ["RS256"]`. HIGH |
-| Okta (org auth server) | `https://{org}.okta.com` | No | No | developer.okta.com auth-server docs + Okta dev forum. HIGH |
-| Okta (custom auth server) | `https://{org}.okta.com/oauth2/{id}` (incl. `default`) | **Yes** (`/oauth2/…`) | No | developer.okta.com — "issuer … is `https://{yourOktaDomain}/oauth2/{authorizationServerId}`". HIGH |
-| Keycloak (realm) | `https://host/realms/{realm}` (legacy `/auth/realms/{realm}`) | **Always** | No | keycloak.org hostname/reverseproxy docs; discovery at `realms/{realm}/.well-known/openid-configuration`. HIGH |
-| Authentik (application) | `https://host/application/o/{slug}` | **Yes** | Historically yes in some versions | Draft §10.1 examples + Authentik provider docs. MEDIUM (not live-verified this session) |
-| Auth0 | `https://{tenant-domain}/` | No | **YES — canonical form carries the trailing slash** | **LIVE fetch** of `https://samples.auth0.com/.well-known/openid-configuration` → `issuer: "https://samples.auth0.com/"`. HIGH |
-| Entra (existing) | `https://login.microsoftonline.com/{tid}/v2.0` | Yes | No | Existing code. HIGH |
+### Development Tools
 
-### ⚠ CRITICAL FINDING — the locked draft is internally inconsistent on issuer shape, and the landscape contradicts "origin-only"
-
-Draft §3 rule 4 as literally written refuses an issuer **with a path** ("not an origin-only `https://` URL (missing scheme, `http://`, path/query, or trailing slash)" → THROW). But:
-
-1. The draft itself (§2 example, §10.1 `.env.example` block) gives `https://idp.example.com/realms/main` (Keycloak) and `https://auth.example.com/application/o/<app-slug>` (Authentik) as the canonical examples — both carry paths.
-2. Verified live/docs: **Keycloak issuers always carry a path** (`/realms/{realm}`), **Okta custom-server issuers carry `/oauth2/{id}`**, **Authentik issuers carry `/application/o/{slug}`**. Refusing paths would make 3 of the 5 named target providers unconfigurable.
-3. **Auth0 publishes its issuer WITH a trailing slash** (live-verified). Refusing trailing slashes makes Auth0 unconfigurable as-is.
-
-**Interpretation for the roadmap (not re-litigating, resolving an inconsistency):** the owner's intent per §2/§10.1 is clearly "`https://` scheme mandatory; query/fragment refused; **trailing slash refused**; **path allowed**". The REQUIREMENTS definition must restate rule 4 that way ("path allowed" made explicit, the word "origin-only" dropped from §3's parenthetical). The **Auth0 trailing-slash conflict is a genuine owner decision** — options are (a) accept exactly one trailing slash, (b) document "configure Auth0 without the trailing slash" (some Auth0 deployments match either, but the `iss` in the token then disagrees with the discovery doc — the fail-closed `verifyIdToken` iss check and `ensureDisco`'s `doc.issuer !== config.issuer` check would both refuse), or (c) declare Auth0 out of scope for v3.18. This must go to the owner before REQUIREMENTS freeze — it changes §9 locked decision 3.
-
-### Secondary issuer findings
-
-- **Google trailing-slash vs OIDC Discovery spec:** Google's live metadata publishes `https://accounts.google.com` with no trailing slash (verified live). The trailing-slash requirement in OpenID Discovery (commonly cited as §8.3) is a well-known spec ambiguity; since gr8r compares issuer three ways with `===` (config, discovery `doc.issuer`, token `iss`), the only correct posture is pinned-verbatim — which is exactly what the locked design does. No change needed. MEDIUM for the spec-section attribution; HIGH for the live Google value.
-- **Keycloak reverse-proxy issuer mismatch:** Keycloak resolves `issuer`/`authorization_endpoint` from the *frontend* URL and `token_endpoint`/`jwks_uri` possibly from the *backchannel* URL. Misconfigured `--hostname` / proxy headers → tokens whose `iss` disagrees with discovery. gr8r correctly fails closed (`iss` !== pinned). This is a **docs/smoke-test item, not code**: the generic recipes must include "copy the issuer exactly from your realm's `.well-known`". HIGH (keycloak.org hostname docs + forum threads + keycloak#27660).
-
-## (c) `email_verified` claim quirks per provider
-
-Generic mode is claim-literal (`email_verified === true` required for linking/JIT). Per-provider reality:
-
-| Provider | `email_verified` behavior | Source / confidence |
-|---|---|---|
-| Google | Always present; `true` when Google verified the address (gmail always true; arbitrary domains usually true once domain-verified) | Google OIDC docs, `email` claim table. HIGH |
-| Entra work/school | Omits the claim (existing `OIDC_TRUST_TENANT_EMAIL` path handles this — entra-only) | Already live-validated in v3.16. HIGH |
-| Okta | Present when the `email` scope is requested; normally `true` for org-native users | Okta OIDC docs. MEDIUM |
-| Auth0 | Standard claim, present for database/social connections | Auth0 docs. MEDIUM |
-| Keycloak | Present but frequently `false`/absent — it mirrors the per-user "Email verified" flag, only set by SMTP verification or admin toggle | Keycloak docs/community. MEDIUM — **this is the #1 operator support case; the draft's docs row ("map/set the claim at the IdP") is essential** |
-| Authentik | Present in the default `email` scope mapping; deployments that customized mappings may omit it | Authentik provider docs. MEDIUM |
-| Generic self-hosted IdPs (Zitadel, Ory, etc.) | Not guaranteed — docs row covers all | By design. HIGH (spec: claim optional) |
-
-No code change needed: `verifyIdToken` already returns claims; the linking/JIT gate in `server.js` reads `email_verified === true` literal. The mitigation is the documented one (draft §5). The live smoke test (already planned) should exercise a Keycloak user with an unverified email to prove the fail-closed path.
-
-## (d) Node global `fetch` vs all providers' endpoints — verified, no special-casing
-
-- **Live evidence:** this session fetched Google's and Auth0's discovery documents with plain `fetch`/`res.json()` — the exact transport `oidc.js` already uses. Both returned HTTP 200 JSON. Okta/Keycloak/Authentik endpoints are the same class of endpoint (HTTPS, HTTP/1.1 or h2, JSON metadata; form-urlencoded token POST) — Okta forum responses explicitly describe discovery as "append `/.well-known/openid-configuration` to the issuer and parse the JSON". HIGH.
-- **Redirects:** undici (Node's fetch) follows 3xx by default; no provider in scope requires redirect interception for discovery/token. HIGH.
-- **HTTP/2 vs 1.1:** transparent to `fetch`; Google endpoints serve h2/1.1 both. No special-casing. HIGH.
-- **Error-body shapes:** providers return RFC 6749 §5.2 `{ error, error_description }`; Entra returns `{ error, error_codes[] }`. The existing `oidcHttpError()` (oidc.js:368-379) already handles both — it extracts the numeric `error_codes[0]` when present and sanitizes `body.error` for all providers, and degrades to status-only on non-JSON. The AADSTS prefix only materializes for Entra-shaped errors, which matches the docs plan (AADSTS table scoped to Entra). No change. HIGH.
-- **One quirk to note in planning:** `prompt=select_account` is currently hardcoded in `buildAuthUrl` (oidc.js:463). Google and Okta support it; **Keycloak supports `prompt=login|consent|none` — `select_account` is not a documented value** (Keycloak ignores unknown prompt values in practice, but this is exactly what the planned live smoke test should confirm). If it misbehaves, generic mode can drop the param — a 1-line branch. MEDIUM.
-
-## Auth0 signing-algorithm note
-
-Auth0's discovery advertises `["HS256","RS256","PS256"]`. gr8r pins RS256 and rejects others fail-closed (`verifyIdToken` alg check) — correct. Auth0 applications are RS256 by default when OIDC-conformant; the docs recipe should add "leave the signing algorithm at RS256" so an HS256-configured Auth0 app doesn't produce a confusing `oidc: alg` failure. HIGH (live metadata) / MEDIUM (default-alg claim).
-
-## Supporting libraries
-
-None required. Dev/test tooling unchanged (`node:test`, the existing mock IdP migrates `OIDC_ISSUER_OVERRIDE` → `OIDC_ISSUER_URL` per locked decision 7 — pure env rename, no harness code).
+| Tool | Purpose | Notes |
+|------|---------|-------|
+| `e2e/wiki.playwright.config.mjs` (new file) | The wiki Playwright fence | Reuse the existing `e2e/playwright.config.mjs` shape: same `@playwright/test` import, `webServer` with `/api/health` readiness + `ALLOW_SIGNUP_DOMAINS: 'e2e.local'` env contract, `gracefulShutdown` SIGTERM block (the comment at config line 52 warns why it is load-bearing for temp-dir cleanup). Use `testMatch` scoped to the wiki spec(s). **Do not** add a second project to the main config — Playwright projects share one webServer lifecycle; a separate config isolates wiki boot env (e.g. wiki-enabled fixtures) without touching the 60-spec suite. Wire as `npm run e2e:wiki` script; CI wiring optional. |
+| `.github/workflows/ci.yml` (existing) | Gate of record | Lint, format, build, unit tests, e2e, docker smoke are all present. The stabilization milestone's lint item reduces to "confirm green in CI" since CI already runs both gates on every push. |
 
 ## Installation
 
 ```bash
-# No new packages. package.json unchanged; test/dependencies.test.mjs pin holds.
+# Nothing to install. The only permitted dev-dep addition (@playwright/test) is already present.
+# Optional local experiment for the backup-scheduler overlap flake:
+TMPDIR=/dev/shm npm test
+
+# New script to add to package.json (no dependency):
+#   "e2e:wiki": "playwright test --config e2e/wiki.playwright.config.mjs"
 ```
 
 ## Alternatives Considered
 
-| Category | Recommended | Alternative | Why Not |
-|----------|-------------|-------------|---------|
-| OIDC client lib | Hand-rolled (existing) | `openid-client` v6 | Violates zero-dep invariant; duplicates discovery/JWKS/exchange already golden-pinned; would force rewriting byte-frozen tests |
-| JWT/JWKS lib | `node:crypto` (existing) | `jose` | Same invariant violation; `verifyIdToken` already handles RS256 + kid + rollover |
-| Token exchange | `URLSearchParams` POST (existing) | OAuth lib | Form-urlencoded + discovery endpoint works against every provider verified |
-| Issuer storage | Verbatim string, `===` compared (locked) | Normalized issuer object | Locked decision 3; verbatim is what makes the triple `===` check sound |
+| Recommended | Alternative | When to Use Alternative |
+|-------------|-------------|-------------------------|
+| Reuse `@playwright/test` config-per-suite | Add Vitest browser mode / Cypress for the wiki fence | Never for this repo: new dependency, breaks the zero-dep constraint, and the wiki renders server-side from `renderPage()` — Chromium-only Playwright matches the existing suite exactly. |
+| Fix flakes in test code + `TMPDIR` | Add `jest-retries`-style rerun wrappers or `node --test-retry` | Prefer code-level determinism (the repo's v3.12 discipline: bounded polls, fixed-now injection, semantic waits — never sleeps). If `--test-retry` is ever used, verify the flag against Node 24 docs at phase time; default to fixing, not retrying. |
+| Keep eslint at ^10.15.0, fix code | Bump eslint to 10.16.0 / add plugins (typescript-eslint, jsdoc, etc.) | Only if a future milestone needs a new rule class; explicitly barred here by "zero pin moves". |
+| Remove `api.oidcMode` getter if no consumer surfaces | Wire a UI consumer (e.g. settings card showing auth mode) | Owner decision at phase time: v3.16 recorded "mode-aware UI hint removed at owner request", which argues for **remove**; but the getter is cheap, boot-frozen, and tested — the phase research should grep for the v3.16 rationale before deciding. Either way, zero tooling. |
+
+## What NOT to Use
+
+| Avoid | Why | Use Instead |
+|-------|-----|-------------|
+| Any new runtime dependency (a "helpful" retry lib, a search-index lib for wiki search empty state, an OIDC UI lib) | Hard constraint "zero new runtime dependencies"; repo has exactly 3 runtime deps by design (xlsx, pg, web-push) | Node built-ins + existing src/core modules |
+| eslint/prettier/vite/playwright version bumps | Hard constraint "zero pin moves"; 1.65.1 → 1.65.2 patch bumps buy nothing for these items | Keep existing `^` ranges untouched |
+| Second test-runner (Vitest, Jest, Mocha) | `node:test` at 3368 tests is settled; a runner split multiplies flake surface, does not reduce it | Fix the 3 flaky tests in place |
+| `networkidle` waits / arbitrary sleeps in the wiki fence or flake fixes | Documented anti-pattern from v3.2/v3.3 de-flake work (role-based queries, arm-before-act, `waitForResponse`) | Semantic waits + the existing helpers (`openSettings`, etc.) |
+| CI flake-retry escalations (raising e2e `retries` beyond 1, unit-test reruns) | Masks the group-mappings / tfa-T2 / backup-scheduler instability the milestone exists to kill | Deterministic waits, `TMPDIR=/dev/shm` experiment, wait-deadline pattern from TS-01 (60s wall-clock with stage-in-error diagnostics) |
+| A "flaky test detector" tooling package | Overkill for 3 identified tests with known causes | Fix and record; the repo already has a park-with-evidence discipline |
+
+## Stack Patterns by Variant
+
+**If the wiki fence needs wiki-only boot env (e.g. wiki corpus fixtures):**
+- Use a separate `e2e/wiki.playwright.config.mjs` with its own `webServer.env`
+- Because Playwright merges `projects` into one webServer run; a separate config keeps the main 60-spec suite's env contract byte-identical (MAINT-02 / SUPER_ACCESS=false comments are load-bearing)
+
+**If `TMPDIR=/dev/shm` kills the backup-scheduler overlap flake locally:**
+- Encode it in the test file itself or in `npm test`, not in CI secrets — and document in the test header comment per repo convention
+- Because CI (ubuntu-latest) may not reproduce the usrquota condition; the fix must be honest, not environment-conditional luck
+
+**If the oidcMode decision lands on "remove":**
+- Delete the getter (api.js:165-166) + the state field only if no test pins it; the `/api/config` `oidcMode` field itself stays (auth.js:92 comment: "boot-frozen enum, tested")
+- Because the server payload is the contract; only the inert client accessor is in scope
+
+## Version Compatibility
+
+| Package A | Compatible With | Notes |
+|-----------|-----------------|-------|
+| node:test (Node 24.21.0) | `--test-concurrency`, `--test-timeout` flags | Verified current via Context7 (`/nodejs/node`); defaults: concurrency = `os.availableParallelism() - 1`, timeout = Infinity — repo pins both explicitly |
+| @playwright/test 1.65.x | Chromium project + `gracefulShutdown` option | `gracefulShutdown` and per-project `testMatch`/`retries` verified via Context7 (`/websites/playwright_dev`) |
+| eslint 10.x flat config | `@eslint/js` 10.0.1, `globals` 17.14.0 | Verified compatible (config runs clean today); no plugins in use |
 
 ## Sources
 
-- **Live (HIGH):** `https://accounts.google.com/.well-known/openid-configuration` — fetched 2026-12-02 (issuer, RS256-only, endpoints).
-- **Live (HIGH):** `https://samples.auth0.com/.well-known/openid-configuration` — fetched 2026-12-02 (issuer WITH trailing slash, HS256/RS256/PS256 list).
-- Okta authorization-server issuer forms — developer.okta.com/docs/concepts/auth-servers + Okta dev forum (org vs custom issuer, discovery paths). HIGH.
-- Keycloak issuer/hostname/reverse-proxy — keycloak.org/server/hostname, keycloak.org/server/reverseproxy, keycloak#27660. HIGH.
-- Google `email` claim semantics — developers.google.com/identity/openid-connect/openid-connect. HIGH.
-- Keycloak/Authentik/Okta `email_verified` nuances — provider docs, not all fetchable this session. MEDIUM — fold into the pre-ship live smoke test.
-- Local: `oidc.js` (code-level verification of all claims about existing machinery), `docs/draft-sso-generic-idp.md` (locked design).
+- Local verification (2026-12-04): `npm outdated`, `npm run lint` (exit 0), `prettier --check .` (clean), `node --version` — HIGH
+- Context7 `/nodejs/node` — `--test-concurrency`, `--test-timeout`, `--test-name-pattern` semantics — HIGH
+- Context7 `/websites/playwright_dev` — projects/testMatch/retries, `expect.toPass` — HIGH
+- Context7 `/eslint/eslint` — flat config, `js/recommended`, `no-unused-vars` caughtErrors default — HIGH
+- Repo files: `package.json`, `eslint.config.js`, `e2e/playwright.config.mjs`, `scripts/wiki-screenshots.mjs`, `.github/workflows/ci.yml`, `src/core/api.js`, `src/pages/auth.js`, `src/core/wiki-site.js` — HIGH
+
+---
+*Stack research for: v3.21 Stabilization & Debt Clearing*
+*Researched: 2026-12-04*

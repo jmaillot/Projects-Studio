@@ -1,220 +1,170 @@
-# Architecture Patterns — SSO Generic-IdP Extension (v3.18) Integration Map
+# Architecture Patterns — v3.21 Stabilization & Debt Clearing (Integration Map)
 
-**Domain:** Integration of the owner-locked generic-OIDC design (`docs/draft-sso-generic-idp.md`) into the existing hand-rolled OIDC stack
-**Researched:** 2026-12-02 (milestone-start research, code-read verified — all file:line from working tree)
-**Mode:** Architecture (integration focus — new vs modified explicit, build order respecting golden discipline)
-**Confidence:** HIGH for code mapping (every claim traced to a line); MEDIUM for two flagged integration gaps the locked design does not resolve (§E below)
-
----
-
-## Recommended Architecture (the integration, mapped precisely)
-
-The codebase is already ~90% IdP-agnostic. The generic mode lands as **five localized changes**: one selector branch in `readConfig` (oidc.js), one async + discovery change in `buildAuthUrl` (oidc.js), one injected dep on `buildClientAssertion` (oidc.js), one mode branch in the callback policy (server.js), and one test-harness migration (mock IdP + 4 test files + docs). Nothing else moves — `oidc_identities`, `verifyIdToken`, the credential pipeline, and all three credential modes are untouched (draft §7 verified true against the code).
-
-### Component Boundaries (current ground truth)
-
-| Component | Location | Role | Changes? |
-|---|---|---|---|
-| `readConfig` | oidc.js:191–249 | boot-frozen config resolution, fail-closed throws | **MODIFIED** — selector branch inserted |
-| `buildClientAssertion` | oidc.js:278–300 (exported, pure) | PS256 private_key_jwt assertion | **MODIFIED** — `aud` becomes an injected dep |
-| `buildAuthUrl` | oidc.js:450–466 (method on enabled client) | authorize URL from issuer shape | **MODIFIED** — async, discovery-driven in generic mode |
-| `ensureDisco` | oidc.js:421–428 | discovery fetch + issuer pin + completeness | **MODIFIED** — `authorization_endpoint` required in generic mode |
-| `exchangeCode` cert branch | oidc.js:496–509 | injects `now`/`jti`, calls `buildClientAssertion` | **MODIFIED** — injects `aud` |
-| Boot log | oidc.js:406 | `oidc: mode=${config.mode}` | **MODIFIED** — extended enum template `idp=entra\|generic` |
-| Callback policy | server.js:6956–7007 | tid pin, guestShape, trustTenantEmail, linking/JIT gates | **MODIFIED** — entra-only branch (a few lines) |
-| `/api/auth/oidc/start` route | server.js:6892–6918 (`buildAuthUrl` call at :6916) | flow state, 302 to authorize | **MODIFIED** — one token (`await`) |
-| OIDC env doc block | server.js:45 | `OIDC_ISSUER_OVERRIDE` TEST-ONLY note | **DELETED** (replaced by `OIDC_ISSUER_URL` note) |
-| Mock IdP harness | test/helpers/oidc-idp.mjs | discovery/JWKS/token/authorize node:http server | **MODIFIED** — issuer shape + `authorization_endpoint` |
-| Golden suites | test/oidc-assertion.test.mjs, test/oidc-byte-pin.test.mjs | byte-frozen wire contracts | **MODIFIED (assertion) / UNCHANGED (byte-pin bodies)** — see §C/§E |
-| Everything else | — | verifyIdToken, JWKS rotation, db-adapter.mjs `oidc_identities` (issuer+subject keyed), group claims, linking funnel | **UNCHANGED** (draft §7 confirmed) |
+**Domain:** Stabilization milestone — four carried-debt items wired against the existing architecture (no new features)
+**Researched:** 2026-12-04 (milestone-start research, code-read verified — every claim traced to the working tree at `099dadb4`)
+**Mode:** Architecture (integration focus: integration points, new vs modified components, data flow, build order)
+**Confidence:** HIGH for all code mappings (each verified by read/grep/run). One scope-changing finding verified live: **the lint/format gate debt is already discharged** — see §D.
 
 ---
 
-## (a) `readConfig` branching order — exactly where the selector inserts
+## Recommended Architecture (the milestone, mapped)
 
-**Current pinned order (oidc.js:191–249):**
+All four items are **localized, mutually disjoint fixes** — no new components, no DDL, no dependency changes, no data-flow changes outside the client bundle. The existing architecture absorbs each one as a modification to an already-existing seam:
 
-1. `:192` — `OIDC_ENABLED` gate → `null`
-2. `:193–195` — `tenantId`/`clientId` both read; either missing → `null` (D-130-2 no-oracle)
-3. `:202–222` — credential presence judging: inline+_FILE ambiguity throws → secret+cert throw → cert-without-key throw
-4. `:223` — mode derivation (`secret`/`cert`/`pkce`)
-5. `:224–231` — credential loading + cert `validateCertPair` pipeline → `x5tS256`
-6. `:232` — issuer: `text(env.OIDC_ISSUER_OVERRIDE) || https://login.microsoftonline.com/${tenantId}/v2.0`
-7. `:233–248` — config object return (incl. `trustTenantEmail` at `:246`, `mode` at `:247`)
-
-**Insertion point (locked §3):** the selector branch replaces step 2's *tenant half*. The base-set check becomes **clientId-only** (`OIDC_CLIENT_ID` missing → `null`), and immediately after it — **before** any credential judging (step 3) — the dual-selector decision table runs:
-
-| # | Condition | Result | Where |
-|---|---|---|---|
-| 3 | `OIDC_ISSUER_URL` **and** `OIDC_TENANT_ID` both set | THROW `oidc: ambiguous config — OIDC_ISSUER_URL and OIDC_TENANT_ID both set; exactly one IdP selector allowed` | new code after :195 |
-| 4 | `OIDC_ISSUER_URL` set but not origin-only `https://` | THROW with named reason (`oidc: issuer config — …`) | new code |
-| 5 | `OIDC_ISSUER_URL` valid | **generic mode** — issuer verbatim, `tenantId: null`, `idp: 'generic'` | new code |
-| 6 | only `OIDC_TENANT_ID` | **entra mode** — issuer derived byte-identical, `idp: 'entra'` | replaces :232's derivation |
-| 7 | neither | `null` — SSO off (unchanged) | same shape as :195 |
-
-Steps 3–5 (credential judging, mode derivation, cert pipeline) then run **identically in both modes — zero diff**. Step 6 (issuer) becomes selector-driven. Config object gains `idp` field; the public `config` echo at oidc.js:445 gains `idp` (and should NOT gain `tenantId: null` semantics surprises — entra keeps `tenantId`, generic omits or nulls it; pick one and pin it in oidc-config tests).
-
-**Boot log (oidc.js:406):** `oidc: mode=${config.mode}` → `oidc: mode=${config.mode} idp=${config.idp}`. ⚠ Any test asserting the exact log line (grep `oidc: mode=` in test/) needs the suffix added — audit at plan time.
-
-**`trustTenantEmail` (oidc.js:246):** in generic mode forced `false` (ignored + boot note) or refused (throw) — draft §5 leans refuse-for-symmetry; **plan-time decision**, do not re-litigate in discuss, just pick one there. Entra mode: `flag(env.OIDC_TRUST_TENANT_EMAIL)` unchanged.
-
-**New test surface:** `test/oidc-config.test.mjs` gains rules 3–7 cases (ambiguity throw, each rule-4 shape rejection — no scheme, `http://`, path, query, trailing slash —, no-oracle rule 7, generic-mode config echo incl. `idp: 'generic'` + `trustTenantEmail` disposition). Existing legacy-parity test at :452–467 (asserts derived Entra issuer :464) keeps passing untouched — backward compat is free because existing envs lack `OIDC_ISSUER_URL`.
+| # | Debt item | Component touched | New or Modified | Data-flow change |
+|---|-----------|-------------------|-----------------|------------------|
+| A | Wiki: dead `switcherTarget` | `src/core/wiki-site.js` export + `server.js:14641` call site + 3 test files | **Modified** (dedupe or delete) | None — render output byte-identical either way |
+| B | Wiki: search empty state + 404 breadcrumb anchor | `src/wiki/search.js` (client), `src/core/wiki-site.js:200–337` (server render), `src/wiki/wiki.css` | **Modified** | None (pure render) |
+| C | Wiki: Playwright fence | `e2e/wiki.spec.mjs` (**new file** only) | **NEW** (test-only) | None |
+| D | OIDC: inert `api.oidcMode` getter | `src/core/api.js:34/:165/:243` + the 137 grep-fence artifact | **Modified** (client-side removal recommended) | Removes one unused client ingest; server wire field stays |
+| E | CI flakes ×3 | `package.json` test script (one env var) or per-test waits | **Modified** (env/test-only) | None |
+| F | Lint/format gates | — | **VERIFY-ONLY** (already green — see §D) | None |
 
 ---
 
-## (b) `buildAuthUrl` — discovery authorization_endpoint with async `ensureDisco()`
+## §A — Wiki: dead `switcherTarget` (ground truth verified)
 
-**Current:** `buildAuthUrl` (oidc.js:450–466) is **synchronous**, builds `${issuer.replace(/\/v2\.0$/, '')}/oauth2/v2.0/authorize` + fixed param set. Single caller: server.js:6916 inside the `/api/auth/oidc/start` route body, which lives inside `async function handleApi` (server.js:6734, awaited from the server dispatch at :14798) — **the route is already async-capable; adding `await` at :6916 is a one-token change, no dispatch refactor.**
+**The two sources of truth, confirmed live:**
 
-**Locked decision (§4):** fetch-inside-`buildAuthUrl` in generic mode, no pre-warm. Concrete shape:
+1. **The dead export:** `src/core/wiki-site.js:76–81` — `export function switcherTarget(slug, fromLang, pagesOtherLang)`. Imported and unit-tested in `test/wiki-i18n.test.mjs` (13 tests, lines 14/36–52/152/180/203/217) and `test/wiki-phase-gate.test.mjs:35/:220`. **`server.js` does NOT import it** (grep: zero hits in server.js).
+2. **The live inline predicate:** `server.js:14641` — inside the wiki route's `renderPage` call:
+   ```js
+   langSwitchTarget: otherPages[resolved.slug] ? resolved.slug : null,
+   ```
+   This is the byte-equivalent of `switcherTarget(resolved.slug, lang, otherPages)` minus the `/wiki/{other}/` prefix `switcherTarget` builds (renderPage only wants the slug, see `wiki-site.js:208–209`).
 
-- `buildAuthUrl` becomes `async buildAuthUrl(redirectUri, { state, nonce, challenge })` in **both** modes (single surface; entra mode's body just doesn't fetch — it builds from the issuer shape exactly as today, so the entra wire contract is byte-untouched). Alternative (sync entra / async generic) was rejected: a mode-dependent return type (`string` vs `Promise<string>`) is a caller trap.
-- Generic-mode body: `const { authorization_endpoint } = await ensureDisco();` then `new URL(authorization_endpoint)` + the **same param set** (client_id, response_type, redirect_uri, response_mode=query, scope, state, nonce, code_challenge S256, prompt=select_account — all IdP-standard, unchanged). The `issuer.replace(/\/v2\.0$/, '')` rewrite is entra-only.
-- **`ensureDisco` completeness (oidc.js:425):** current check `!doc.jwks_uri || !doc.token_endpoint` extends to also require `authorization_endpoint` **when `config.idp === 'generic'`** (entra keeps its current check set — its authorize URL never reads discovery). Error message follows the existing `oidc discovery document incomplete` style.
-- `buildAuthUrl` is async but `exchangeCode` is untouched: it already awaits `ensureDisco()` at :473; discovery caching (Pitfall 3, one fetch) is shared, so the /start fetch warms the cache the callback reuses.
+**Integration options (plan-time pick, one line each):**
 
-**Returned-object surface + callers:**
-- Method return type `string` → `Promise<string>` on the enabled client object (oidc.js:442ff). The *disabled* client's throwing stub (oidc.js:391–393) can stay sync-throw or become async — keep it a throw, callers never reach it (routes gate on `OIDC.enabled`, server.js:6893).
-- **Exactly one caller in production code:** server.js:6916 → `Location: await OIDC.buildAuthUrl(...)`. Grep-verified: no other `buildAuthUrl` call site in server.js or src/.
-- **Test callers:** the mock IdP's authorize capture (`idp.authorizeQueries`, oidc-idp.mjs:76–148) observes the built URL via HTTP, so it survives unchanged mechanically — **but the mock must now advertise `authorization_endpoint` in its discovery doc** (oidc-idp.mjs:133 currently returns only `issuer`, `jwks_uri`, `token_endpoint`). Add `authorization_endpoint: ${idp.base}/authorize` (or keep the `/oauth2/v2.0/authorize` path — either works since generic mode takes it from discovery verbatim). This is a **required** mock change, not optional.
+- **Option 1 — dedupe (recommended):** have `server.js` import `switcherTarget` from wiki-site.js and change the call site to strip the prefix, OR change `switcherTarget`'s contract to return the slug-or-null (matching what renderPage actually consumes — the `/wiki/.../` prefix it builds today is dead weight; only the truthiness is used). Single source of truth for the locked "missing slug → disabled" rule; the 13 unit tests keep pinning behavior (retitle if the contract changes to slug-or-null). Zero render diff.
+- **Option 2 — delete:** remove the export + its tests, annotate the inline predicate as the sole owner. Smaller diff, but loses the corpus-wide pairing fence the tests provide (they run `switcherTarget` over the full EN↔FR corpus at wiki-i18n:152/180/203).
 
----
+**Recommendation: Option 1 with a slug-or-null contract** — it collapses the duplication AND keeps the corpus-wide fence, which is exactly the coverage the new Playwright fence (§C) will complement.
 
-## (c) `buildClientAssertion` aud injection — signature, callers, golden touchpoints
+**Tests touched:** `test/wiki-i18n.test.mjs` (contract retitle), `test/wiki-phase-gate.test.mjs:220` (corpus fence — keeps passing, it consumes the return truthily).
 
-**Signature change (oidc.js:278):** `buildClientAssertion({ key, cert, clientId, tenantId, now, jti })` → `buildClientAssertion({ key, cert, clientId, tenantId, aud, now, jti })`. Pure-function contract preserved (D-131-8): `aud` is an explicit dep exactly like `now`/`jti` — **no default, no module state, no env read** (a default that re-derives the Entra URL would silently re-hardcode; the locked decision is injection, full stop).
+## §B — Wiki: search empty state + 404 breadcrumb anchor
 
-- Claims assembly (oidc.js:284–291): `aud: \`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token\`` → `aud` (the injected value). `tenantId` may stay in the signature for now or go — if nothing else uses it, **drop it** (dead-param lint rule, R-19 precedent) and let entra callers compose the URL string.
-- **Entra injection site:** `exchangeCode` cert branch (oidc.js:496–509). Entra mode injects the current hardcode **verbatim as a string built here**: `` aud: `https://login.microsoftonline.com/${config.tenantId}/oauth2/v2.0/token` ``. Byte-frozen golden bodies in test/oidc-assertion.test.mjs stay identical because the produced bytes are unchanged.
-- **Generic injection site:** same branch — `aud` = the discovery `token_endpoint`. `exchangeCode` already awaits `ensureDisco()` at :473 and POSTs to `token_endpoint`; **reuse that exact value** for `aud` (RFC 7523 spec-correct, and the same-URL-as-POSTed pitfall P2 from PITFALLS.md is structurally impossible). Order: destructure `token_endpoint` first, pass it as both `fetchJson` URL and `aud`.
-- **No other production callers** — grep-verified: `buildClientAssertion` appears only at oidc.js:278 (def) and :500 (call), test/oidc-assertion.test.mjs:27/:52.
+**Search empty state (client, `src/wiki/search.js:134–160`):** `render()` (line ~137) clears `resultsEl.textContent` and appends one anchor per hit; a zero-hit query renders **nothing** — no feedback. `onInput` (~line 158) only special-cases the *empty query* (clears), not *no results*. Fix is entirely inside `render()`: append a `createElement/textContent` empty-state node (T-135-06 discipline — never innerHTML) when `results.length === 0` and the query is non-empty. Locale question: the wiki chrome is intentionally NOT on `src/locales` (hardcoded per-language dict in `wiki-site.js`, 135-05 "NOT src/locales imports" precedent) — the empty-state label belongs in the same per-language chrome dict (`labels` in wiki-site.js) passed through `initSearch`, **not** as a new locale key (would trip `i18n:scan` + the ×5 parity gate for a wiki-only string). New key budget: 2 (en + fr dicts).
 
-**Golden-test touchpoints (test/oidc-assertion.test.mjs):**
-- `GOLDEN_ASSERTION` literal (:38–39) — **UNCHANGED, byte-frozen.** Its payload encodes `aud: https://login.microsoftonline.com/test-tenant-id/oauth2/v2.0/token`; reproducing it requires the test's `build()` helper (:51–61) to pass `aud: 'https://login.microsoftonline.com/test-tenant-id/oauth2/v2.0/token'` explicitly. This is the ONLY edit to the golden test's existing assertions — and it proves byte-frozen discipline in the same run (if the refactor changed any other byte, test 1 at :63 fails).
-- All property tests (:75–120+) are aud-agnostic (jti diffing, exp pin, x5t, PSS negatives) — they inherit the helper's `aud` via `...overrides`; no change.
-- **New generic-`aud` vectors appended** (not replacing): a build with `aud: 'https://idp.example.com/token'` pins header/payload bytes for the generic shape + the usual PSS-verify. Do NOT touch the committed Entra golden.
-- **Mock IdP cert expectations:** `verifyClientAssertion` (oidc-idp.mjs:24–59) checks `claims.aud === cfg.assertionAud` (:52). In cert-mode flows through the mock (now generic mode post-migration), `idp.tokenConfig.assertionAud` must be set to the mock's `token_endpoint` (`${idp.base}/token`) — check the existing cert rows in oidc-sso.test.mjs and update the expectation value; the mechanism is unchanged.
-- **Byte-pin suite (test/oidc-byte-pin.test.mjs) — UNCHANGED assertions.** Its golden token POST bodies are pkce/secret-mode (no assertion param), and the body fields (client_id, client_secret, grant_type, code, redirect_uri, code_verifier) are mode-agnostic — the goldens reproduce identically whether the server boots entra (today, via override) or generic (post-migration, via `OIDC_ISSUER_URL`), because `token_endpoint` comes from discovery in both. Only the env lines (:43, :87, :144) migrate (see §E).
-
----
-
-## (d) `trustTenantEmail` forcing + the server.js:6980 tid pin in generic mode
-
-**Where forcing happens:** `readConfig`, oidc.js:246 — generic mode sets `trustTenantEmail: false` on the config (or throws, per the §5 plan-time pick). Boot-frozen invariant (WR-02, :243–245 comment) is preserved: server.js never reads env per request. The boot note/throw text follows the named-reason family (`oidc: issuer config — …` or a dedicated prefix).
-
-**server.js:6980–6994 ground truth (the pin):**
-
+**404 breadcrumb anchor (server render, `src/core/wiki-site.js:200–337`):** confirmed live at :205–206 —
+```js
+const sectionLabel = sectionId ? labels[sectionId] || sectionId : '';
+const sectionHome = sectionId ? '/wiki/' + lang + '/' : '/wiki/' + lang + '/';
 ```
-:6980  const isPinnedTenant = claims.tid === OIDC.config.tenantId;
-:6981  const guestShape = (claims.idp && claims.idp !== OIDC.config.issuer) || claims.acct === '1';
-:6982  const canLink = isPinnedTenant && !guestShape;
-:6993  const trustTenantEmail = OIDC.config.trustTenantEmail === true;
-:6994  const verifiedEmail = claims.email_verified === true || (trustTenantEmail && isPinnedTenant && !guestShape);
-```
+`sectionHome` is the same either way, but when `sectionId` is null (the 404 path — `wikiNotFoundPage` at server.js:14486 passes `slug: ''`, no section), `sectionLabel` is `''`, producing `<a href="/wiki/en/"></a>` — a focusable, empty, mislabeled anchor. Fix: when `sectionId` is absent render the anchor with the dict's home label (dicts already carry `labels.home` — "Accueil"/"Home" per the 135-05 glossary pin) or emit a plain `<span>`; pick one, pin it in `test/wiki-i18n.test.mjs` (the rendered-chrome assertions live there, e.g. :217's `langSwitchTarget` row).
 
-**Generic-mode behavior (the critical integration finding):** with `tenantId` absent in generic config, `isPinnedTenant` is trivially false — which would make `canLink` **permanently false** and kill account linking for every generic IdP. That is NOT the locked design: draft §5 says generic mode is claim-literal — *"linking/JIT requires `email_verified === true`, full stop."* So server.js needs an explicit mode branch, roughly:
+**`server.js` impact:** none — `wikiNotFoundPage` (:14486) already passes what renderPage needs; the fix is inside renderPage's markup assembly.
 
-- **generic:** `canLink = verifiedEmail` (the tid pin and guestShape are Entra concepts — `tid`/`acct`/`idp` claims are Entra-specific; the draft's "full stop" wording covers this). `trustTenantEmail` arm of :6994 is unreachable (config-frozen false), so :6994 collapses to the literal claim.
-- **entra:** lines :6980–6994 byte-unchanged.
+## §C — Wiki: Playwright fence (the only new file)
 
-Diff size: ~4–6 lines of conditional around :6980–6994. **Recommendation for discuss/plan:** extract the `canLink`/`verifiedEmail` decision into an exported pure function (oidc.js or a sibling), taking `{ idp, tenantId, trustTenantEmail }` config + claims — this keeps the callback thin AND makes entra-mode policy unit-testable, which matters because §E removes the only entra-mode flow harness (mock IdP). The existing comment block :6963–6979 documents the policy; add a generic-mode paragraph beside it (annotate-not-rewrite).
+**How existing Chromium tests boot the server (the pattern to follow — verified):**
 
-**Test impact:** trustTenantEmail / tid-pin / guestShape flow tests currently in test/oidc-sso.test.mjs run against the mock via the override; post-migration they run generic-mode (claim-literal path). Their entra-mode variants need the extracted pure function (unit vectors) — see §E gap 2.
+- `e2e/playwright.config.mjs`: one `webServer` = `node e2e/server.mjs`, readiness via `${BASE_URL}/api/health`, port 4317 (`E2E_PORT`), `workers: 1` in CI, `retries: 1` in CI, trace retain-on-failure, SIGTERM graceful shutdown so the wrapper's temp-dir cleanup runs.
+- `e2e/server.mjs`: `mkdtempSync(os.tmpdir(), 'projects-e2e-')` DATA_DIR, `SEED_DATA=false`, dist staleness guard (sha256 manifest stamp, fail-closed D-05), port 4317, cleanup on stop.
+- Specs live flat in `e2e/*.spec.mjs`; `demo-locale.spec.mjs` is excluded via `testIgnore` (config:19–23) — a new wiki spec needs **no config edit** unless it should also be excluded.
 
----
+**Why the wiki needs zero harness work:** `/wiki/*` is public (owner decision, server.js:14519 comment) — no auth, no fixture accounts, no signup needed. The corpus is the repo's own `docs/wiki/{en,fr}/*.md`, served from disk with mtime cache (`wikiCache`, server.js:14422) — a spec can assert real corpus content, not seeded content. One spec file (`e2e/wiki.spec.mjs`) covers the milestone's fence requirements:
 
-## (e) `OIDC_ISSUER_OVERRIDE` deletion — every consumer (grep-verified census)
+- home redirect by Accept-Language (server.js:14528–14534 ordering, LOCKED)
+- language switcher maps the same slug both directions — the HTTP-level observation WIKI-09's node:test fence could never make (`135-VALIDATION.md:74` marks exactly this gap: "the *live server's* switcher wiring was only mirrored in tests, never observed over HTTP")
+- search: type a real term → hits render; type a garbage term → **the new empty state renders** (asserts §B's fix live)
+- 404: unknown slug → the not-found page renders with a **non-empty, labeled** breadcrumb anchor (asserts §B's fix live)
+- breadcrumb anchor for a sectioned page names the section
 
-**Production code:**
-| Location | What | Action |
-|---|---|---|
-| oidc.js:232 | `text(env.OIDC_ISSUER_OVERRIDE) \|\| <entra derive>` | **DELETED** — replaced by the selector branch |
-| oidc.js:46–47 | env doc block line | **DELETED**, replaced by `OIDC_ISSUER_URL` doc lines |
-| server.js:45 | env doc comment | **DELETED**, replaced |
+**Do NOT:** spin a second server, add a second Playwright project, or touch the chunk gate (v2.3 D-04 discipline). The wiki is static server-rendered output — no locale patching, no `networkidle`, plain `goto` + text assertions fit the house style (no sleeps, semantic waits only).
 
-**Docs (doc-contract tests pin these):**
-| Location | Action |
-|---|---|
-| docs/DEPLOY.md:433 (env-matrix TEST-ONLY row) | replaced by `OIDC_ISSUER_URL` row + generic section (draft §6/§10.2) |
-| docs/wiki/en/deploy-sso-oidc.md:123 | same |
-| docs/wiki/fr/deploy-sso-oidc.md:130 | same (FR parity — i18n discipline) |
-| docs/draft-sso-generic-idp.md | the design source itself; reduced to pointer at ship |
+## §D — OIDC: inert `api.oidcMode` getter (verified ground truth)
 
-**Test consumers (mechanical env migration `OIDC_ISSUER_OVERRIDE: idp.issuer` → `OIDC_ISSUER_URL: idp.issuer`):**
-| File | Sites |
-|---|---|
-| test/oidc-sso.test.mjs | 16 sites: :43, :135, :442, :593, :735, :975, :995, :1029, :1062, :1080, :1133, :1210 (comment), :1286, :1333, :1377, :1414 |
-| test/oidc-byte-pin.test.mjs | :43, :87, :144 (assertions unchanged — see §C) |
-| test/groups-sso.test.mjs | :37 (`oidcEnv()` factory) |
-| test/domain-admission-sso.test.mjs | :53 (`oidcEnv()` factory) |
-| test/oidc-docs.test.mjs | :149 (env-var list) + :157 (TEST-ONLY regex) — flip to assert `OIDC_ISSUER_URL` present + OVERRIDE absent + new mutual-exclusion/email_verified doc sentences (draft §10.3) |
+**Definition census (grep-verified):**
+- `src/core/api.js:34` — `oidcMode: null` state default
+- `src/core/api.js:165–167` — `get oidcMode() { return state.oidcMode; }`
+- `src/core/api.js:243` — strict-gate ingest from `/api/config`
+- `server.js:7180` — emission: `oidcMode: OIDC.enabled ? OIDC.config.mode : null` (boot-frozen, D-130-9)
+- Consumers: **none.** `src/pages/auth.js:92` carries the standing owner-ruling comment ("mode disclosure lives in the boot log and DEPLOY.md only. The /api/config oidcMode field stays (boot-frozen enum, tested)").
+- Test pins: `test/oidc-sso.test.mjs:932–954` pins the **server** emission (present, enum-or-null, no credential field). The 137 SSO audit (`137-SSO-AUDIT.md:43–53`) records the 5 `src/` hits and asserts "no render path reads `api.oidcMode`".
 
-**Mock IdP harness changes (test/helpers/oidc-idp.mjs):**
-1. :6 comment — knob name updated.
-2. :133 discovery doc — **add `authorization_endpoint`** (required by §B above).
-3. :229 `idp.issuer = ${idp.base}/v2.0` — the `/v2.0` suffix existed solely so the entra issuer-derivation shape matched the override; under `OIDC_ISSUER_URL` it is unnecessary. The mock issuer becomes `${idp.base}` (no path), discovery moves to `/.well-known/openid-configuration` (path check at :131), and the authorize route can simplify. **BUT see Gap 1 below — the http:// scheme conflict.**
+**Decision guidance against the v3.16/v3.18 architecture:**
 
-### Integration gaps the locked design does not resolve (raise in discuss-phase, do NOT re-litigate — present as implementation questions with a recommended answer)
+- **The server wire field must stay.** It is boot-frozen, test-pinned (:932–954), doc-pinned (DEPLOY.md + wiki EN/FR via oidc-docs gates), and — critically — it is the *template* `oidcIdp` (v3.18, server.js:6882) was explicitly built to mirror. Removing it would orphan the pin family and break the doc-contract tests.
+- **The client-side getter should be removed, not wired.** The owner ruling (137-CONTEXT: "no UI consumer and none may be created") closes the wire-up path; v3.18 shipped the actual UI disclosure consumers wanted (`oidcIdp` driving `ssoBtn()`, which **is** read by auth.js). `api.oidcMode` is now strictly redundant with `api.oidcIdp` for any future client need (mode ≠ needed for markup; IdP is). Removal = delete the 3 api.js lines; the getter's removal *strengthens* the 137 fence rather than fighting it — but the 137-SSO-AUDIT artifact's hit-count evidence (`11/2/45/1/1` EN, grep output listing 5 hits) becomes stale and needs an annotate-not-rewrite bracket (house discipline), and `137-VERIFICATION.md` command-2 reproducibility note likewise.
+- **Zero locale, zero i18n-oracle risk** — removal only; no new keys anywhere.
 
-**Gap 1 — rule 4 vs the mock IdP's scheme.** The locked rule 4 refuses non-`https://` issuers; the mock IdP issuer is `http://127.0.0.1:<port>` (oidc-idp.mjs:228). A verbatim rule-4 implementation makes **every** flow test boot-throw. Recommended resolution: rule 4 gains an explicit, documented **loopback carve-out** (`http://127.0.0.1[:port]` / `[::1]` accepted, comment citing the test harness; still refuses path/query/trailing-slash even for loopback). Minimal, fail-closed for real misconfigurations, zero production exposure. Needs owner sign-off since §9 is locked — one-line question, not a redesign.
+**Anti-pattern to avoid:** "wire it up" via a mode-aware hint — that exact UI was removed at owner request in v3.16 (52a5c81b); re-adding it re-litigates a closed ruling.
 
-**Gap 2 — entra-mode flow coverage after override deletion.** Deleting the override removes the only way to drive an **entra-mode** full flow against the mock (entra issuer derivation pins discovery to login.microsoftonline.com — unreachable in tests). Behaviors that lose their flow harness: tid-pin linking, guestShape, `trustTenantEmail=true` substitution, AADSTS code surfacing (oidc-sso.test.mjs :1286–1414 region). Assessment: AADSTS surfacing is mode-agnostic (`oidcHttpError`, oidc.js:368–379 — generic-mode flow covers it). The entra-policy trio is best covered by the **pure-function extraction recommended in §(d)** + unit vectors, plus the existing config-level assertions (oidc-config.test.mjs :464 issuer-derivation pin). Byte-pin goldens survive in generic mode (§C). Recommended: accept the harness loss deliberately; pin the decision in the phase plan.
+## §E — CI flakes ×3 (mechanics verified)
+
+**Shared-server/tmpdir mechanics (the root cause channel):**
+- Every node:test suite spawns its own real `server.js` via `test/helpers/server.mjs:50` — `fs.mkdtempSync(path.join(os.tmpdir(), 'projects-test-'))` → each suite's SQLite DB + backups live under **`os.tmpdir()`**.
+- The runner is `node --test --test-concurrency=2` (package.json:20) → **two suites in parallel**, each with its own spawned server, all writing to the same tmpdir.
+- The e2e wrapper does the same (`e2e/server.mjs`: `mkdtemp(os.tmpdir(), 'projects-e2e-')`).
+- **Grep verified: zero occurrences of `TMPDIR` or `/dev/shm` anywhere in test/ or CI** — the `TMPDIR=/dev/shm` option has never been wired; it is pure env, and because both harnesses read `os.tmpdir()`, setting `TMPDIR=/dev/shm` on the `npm test` command (package.json script or CI step env) redirects **every** suite's DATA_DIR at once. No code change. Caveat to verify at plan time: /dev/shm capacity (CI runners give 64MB in docker; GitHub ubuntu-latest gives ~32GB free — fine for hundreds of small SQLite DBs; the docker smoke does not run tests so it is unaffected).
+
+**The three flake sites (verified):**
+1. **group-mappings PATCH ladder** — `test/group-mappings-api.test.mjs:416` (401/403 cross-origin/operator ladder) and `:440` (throttle-before-gate: 5×403 then the 6th must be 429, key `group-mapping-edit`). Both boot a fresh server per test (`startServer({})`); the 429 test depends on the throttle counter being fresh **for that suite's server** — cross-suite port/tmp contention is the suspected channel; also the throttle window's clock (server-side fixed-now?) vs test pacing.
+2. **tfa-multi-factor T2** — `test/tfa-multi-factor.test.mjs:101` — "the same code is refused on replay — the per-factor last_step guard (D-10)". Replay-guard semantics are step-window based; the flake signature (from `tfa-security-email.test.mjs:85` comment, which copied the pattern) suggests the TOTP `step` boundary: a code generated near a 30s window edge can land in the *next* step between the first auth and the replay, making the replay legitimately succeed. Fix direction: inject/pin the TOTP timestamp (time-machine pins exist — `test/helpers/time-machine-pins.mjs`) rather than widen the assertion.
+3. **backup-scheduler overlap** — `test/backup-scheduler.test.mjs:190–214` — already hardened twice (v3.12 TS-01 60s wall-clock deadline; v3.13 SF-03 accepts `failed|skipped_overlap`). The residual race is the manual-run reaching an active stage before the sweep polls it (25ms poll loop against real scheduler timing). Remaining options: /dev/shm removes disk-latency noise (cheapest first), or a deterministic scheduler seam (inject the pass trigger — larger, only if /dev/shm doesn't clear it).
+
+**Integration shape:** try the env fix first (`TMPDIR=/dev/shm` on `npm test` in package.json + a `.github/workflows/ci.yml` no-change — the workflow just runs `npm test`), re-run the three suites ×20 isolated (R-16/Phase-119 reproduction discipline), and only escalate to per-test determinism (time-machine pin for T2, scheduler seam for overlap) where the env fix doesn't clear the evidence. CI yml itself likely needs **no edit**.
+
+## §F — Lint/format gates: ALREADY GREEN (scope-changing finding, verified live)
+
+**Verified 2026-12-04 on `099dadb4`:**
+- `npx eslint .` → **exit 0**, zero output (error set is empty; `eslint.config.js` flat config untouched)
+- `npm run format:check` → **all files pass**
+- `npm run lint` → exit 0
+- CI: the two most recent `CI` runs (`47335805581` on 2026-12-04, and the v3.20-era run) are **`completed success`** — the workflow's `npm run lint` + `npm run format:check` steps passed in CI.
+
+**Explanation:** v3.20's executor fixed the last eslint error in-scope (`a562c8ce fix(144): lint — drop dead node binding…`) and the v3.21.1 format-fix release closed the prettier gap (`d25fc3fd style(144): prettier…`). The "16 errors / 10 files" census from v3.17's MILESTONES.md note is historical.
+
+**Integration consequence:** this milestone item collapses from "fix the error set" to a **verify-and-record task**: run both gates at milestone start (evidence in the phase artifact), correct the carried-debt wording in PROJECT.md/CHANGELOG (annotate-not-rewrite), and confirm the gates' CI history. No eslint.config.js change, no error-class work. **Budget impact: the lint phase likely shrinks to near-zero — do not plan a multi-plan phase for it.**
 
 ---
 
 ## Patterns to Follow
 
-### Pattern 1: Injected-dep pure function (locked §4, D-131-8 precedent)
-`aud` joins `now`/`jti` as an explicit dep on `buildClientAssertion`. No defaults, no state reads. Goldens reproduce by passing the exact current value.
+### Pattern 1: Annotate-not-rewrite for stale evidence
+The 137-SSO-AUDIT grep counts and PROJECT.md's carried-debt bullets become factually stale by this milestone's own fixes (oidcMode removal, lint green). House rule: bracketed `[v3.21: …]` annotations beside originals, never silent rewrites (v3.8/v3.13 precedent).
 
-### Pattern 2: Branch-don't-refactor (Pitfall 9, D-131-14/16 precedent)
-The selector branch *inserts* into `readConfig`; credential judging is untouched. `buildAuthUrl` gains a mode check inside the existing method; the entra body is byte-identical. No per-mode builder classes, no config-object factory split.
+### Pattern 2: Determinism before tolerance
+v3.12/v3.13 discipline: fix the *cause* (injected time, env) before widening assertions; when a behavior genuinely has two valid outcomes (skipped_overlap|failed), accept both but pin never-silent. T2 is a candidate for a time-machine pin, not an assertion loosening.
 
-### Pattern 3: Fail-closed named-reason throws at boot (D-130-6, D-131-31 precedent)
-Rules 3/4 throw with `oidc: ambiguous config — ` / `oidc: issuer config — ` prefixes. `createOidc` runs at server.js module scope → the throw IS the boot exit before `listen()`.
+### Pattern 3: Reproduce ×20 before declaring dead
+R-16/Phase-119 rule — each flake fix closes only with an isolated ×20 green reproduction (or documents the real cause in red).
 
-### Pattern 4: Byte-pin first (130/131 discipline)
-For `buildClientAssertion`: write/confirm the golden BEFORE the signature change lands; the first refactor commit must keep GOLDEN_ASSERTION green with only the `aud:` line added to the helper.
+### Pattern 4: The e2e suite extends, never forks
+One new spec file in the existing flat `e2e/` directory, sharing the single `webServer`; no second config, no second project, no harness edits (the public wiki needs none).
 
 ## Anti-Patterns to Avoid
 
-- **Normalizing the trailing slash** (locked §3 rule 4) — refuse, never trim.
-- **Re-deriving `aud` inside `buildClientAssertion`** from `tenantId` "for convenience" — re-hardcodes the Entra URL and breaks generic mode silently.
-- **Mode-dependent return types** on `buildAuthUrl` (sync entra / async generic) — caller trap; make it async unconditionally.
-- **Silent `tenantId` semantics in generic config echo** — pick null-or-absent and pin it in oidc-config tests.
-- **Deleting the override and the mock reshape in separate commits** — the suite is red in between; migrate env + harness + oidc.js:232 atomically.
+- **Deleting the `/api/config` `oidcMode` server field** — it is test-pinned, doc-pinned, and the structural template for `oidcIdp`; only the client getter dies.
+- **Adding the wiki search empty-state label to `src/locales`** — wiki chrome is deliberately off the locale registry (135-05); a new key trips `i18n:scan` and the ×5 parity gate for a wiki-only string.
+- **Wiring a mode-aware UI hint from `api.oidcMode`** — re-litigates the closed v3.16 owner ruling (52a5c81b).
+- **Widening T2's replay assertion to "either status"** — masks a real step-boundary determinism bug; pin time instead.
+- **Re-running `prettier --write` repo-wide "while we're here"** — the tree is clean; a reformat diff would violate zero-behavior-change review discipline for no gain.
 
 ## Scalability / risk notes
 
 | Concern | Assessment |
 |---|---|
-| Golden discipline | LOW risk — only one existing golden line (assertion helper `aud`) changes; byte-pin bodies are mode-agnostic and survive |
-| Entra zero-behavior-change | LOW — backward compat is env-absence (draft §3); verify with the legacy-parity test (:452) plus a fresh byte-pin run |
-| Biggest risk | Gap 1 + Gap 2 (test-harness reshape) — decide both in discuss-phase, then execution is mechanical |
-| Real-IdP smoke | Cannot be mock-covered (draft §8) — one live Google/Keycloak check before ship; schedule as a late verification plan |
+| Suite baseline (3368 / 0 fail / 32 skipped) | LOW risk — all items are removals, render-identical dedupes, or additive tests. Baseline count shifts only by deleted switcherTarget unit rows (contract-dependent) and added e2e specs (e2e counts are tracked separately). |
+| TMPDIR=/dev/shm | MEDIUM confidence it clears all three flakes — it is an *environment* hypothesis; must be proven by the ×20 protocol before being declared the fix. |
+| switcherTarget contract change | MEDIUM — touching a test-pinned export; wiki-i18n's 13 rows are the blast radius, all client-visible behavior unchanged. |
+| Lint item | Already done — verified. Risk is only stale documentation claiming otherwise. |
 
 ---
 
-## Suggested Build Order (safest first) and wave shape
+## Suggested Build Order (dependency-respecting)
 
-**Phase A — assertion `aud` injection (SMALLEST BLAST RADIUS, first).**
-`buildClientAssertion` signature + entra injection in `exchangeCode` + generic `token_endpoint` aud + `build()` helper `aud:` line in test/oidc-assertion.test.mjs + new generic-aud vectors appended. Pure-function change, no config, no server.js, no harness. Byte-frozen discipline provable in the same commit. **No dependencies.**
+All items are file-disjoint; the only true dependency is **§B before §C** (the Playwright fence should fence the *fixed* empty state and breadcrumb, not the buggy ones).
 
-**Phase B — `readConfig` selector branch.**
-Rules 3–7 (clientId-only null check → selector table → credential judging untouched), issuer/`idp`/`trustTenantEmail` config fields, boot-log suffix, loopback carve-out (Gap 1, owner-signed). New oidc-config.test.mjs rule vectors. Touches only oidc.js:191–249 + one test file. **No dependency on Phase A** (disjoint regions of oidc.js) — but both edit oidc.js, so **sequential is the house-safe default**; a parallel wave is justifiable only if the plan checker confirms disjoint hunks (130/131 precedent: same-file phases ran sequential).
+1. **Phase 1 — Wiki client/render debt (§A + §B together, same file cluster).**
+   `src/core/wiki-site.js` (switcher dedupe + breadcrumb), `src/wiki/search.js` + `src/wiki/wiki.css` (empty state), `server.js:14641` (one line), `test/wiki-i18n.test.mjs` / `test/wiki-phase-gate.test.mjs`. One phase because both render fixes and the dedupe land in the same render-pipeline tests; chrome-dict labels (en+fr) ride along.
+2. **Phase 2 — Playwright wiki fence (§C). Depends on Phase 1.**
+   New `e2e/wiki.spec.mjs` only. Fences: redirect ordering, switcher over HTTP, search + empty state, 404 breadcrumb. Run under the existing config; e2e baseline grows by the new spec.
+3. **Phase 3 — `api.oidcMode` client removal (§D). Independent of 1–2.**
+   `src/core/api.js` 3-line removal + 137-audit annotation. Could run parallel with Phase 1 (disjoint files) if the roadmap wants waves; sequential is house-safe.
+4. **Phase 4 — CI flake stabilization (§E). Independent of all; last for evidence reasons.**
+   Wire `TMPDIR=/dev/shm` on `npm test`, then ×20-reproduce each of the three suites; escalate to the T2 time-pin / scheduler seam only where /dev/shm doesn't clear the evidence. Last because its evidence run needs the suite otherwise undisturbed, and its conclusion (which flakes were environmental) is the milestone's closing record.
+5. **Verify-and-record: lint/format gates (§F).** Not a phase — one verification task folded into Phase 4 (or the milestone-close housekeeping): run both gates, capture evidence, annotate the stale debt wording in PROJECT.md/MILESTONES.md.
 
-**Phase C — flow integration + override deletion (depends on A+B).**
-`buildAuthUrl` async + ensureDisco completeness + server.js `await` at :6916 + callback entra-only branch (:6980–6994) + optional pure-function extraction (Gap 2) + **atomic** override deletion: oidc.js:232/:46, server.js:45, mock IdP reshape (issuer, discovery `authorization_endpoint`, comment), env migration across the 4 test files (17 sites), doc-contract test flip. This phase is the only one where the suite can go red mid-flight — hence the atomicity rule above.
-
-**Phase D — docs & operator surface (depends on B for env names, C for behavior).**
-DEPLOY.md generic section + wiki EN/FR + `.env.example` block (draft §10.1–10.2) + oidc-docs.test.mjs new assertions + CHANGELOG. Client-free, server-touch-free except none — parallelizable with C's tail only if docs don't reference not-yet-landed behavior; safest as the final wave.
-
-**Wave shape:** A → B → C → D strictly sequential is the safe default (shared file oidc.js across A/B/C). If the roadmap wants parallelism: A ∥ D-early-docs (drafting only, no doc-contract assertions) while B runs; C and D-contract-tests strictly after. The 4-phase split maps cleanly to the draft's ~2–3 session estimate with the riskiest item (goldens) discharged first.
-
----
-
-## Sources
-
-- Code-read (HIGH): oidc.js (full, 519 lines), server.js:6734/:6880–7068, test/oidc-assertion.test.mjs:1–120, test/helpers/oidc-idp.mjs (full), test/oidc-config.test.mjs:420–499, grep census of `OIDC_ISSUER_OVERRIDE` / `buildClientAssertion` / `buildAuthUrl` / `trustTenantEmail` / `tid` across repo (57 + 66 matches reviewed)
-- Design (owner-locked, MEDIUM→HIGH as constraint): docs/draft-sso-generic-idp.md §1–10, .planning/PROJECT.md v3.18 section
-- Historical precedent (contextual): .planning/milestones/v3.16-phases/130-*, 131 (golden discipline), 132-02-SUMMARY (mock-IdP issuer-null pitfall), 76-01-SUMMARY (override-missing suite failure)
+**Wave shape:** Phases 1 → 2 strictly sequential (fence fences fixes). Phase 3 parallel-safe with Phase 1 (disjoint: api.js vs wiki files) — checker-confirm disjointness. Phase 4 strictly last. Estimated 3 phases + one folded verification task; the milestone is small by design.

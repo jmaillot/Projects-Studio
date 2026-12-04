@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 13
+open_count: 14
 waived_count: 0
 fixed_count: 0
-total_count: 13
-last_updated: 2026-11-23T14:43:40.279Z
+total_count: 14
+last_updated: 2026-12-04T21:10:53.959Z
 ---
 
 # Broken Windows Ledger
@@ -28,6 +28,7 @@ last_updated: 2026-11-23T14:43:40.279Z
 | 11 | 87 | unrun-verify | test/webhook-events.test.mjs |  | pre-existing due.reminder claim failure (out of 87-03 scope), recorded in deferred-items.md | open |  | 2026-11-21T23:43:30.746Z |  |
 | 12 | 89 | deviation | .planning/phases/89-restore/89-05-SUMMARY.md |  | npm test baseline carries 4 pre-existing failures + scheduler load-flake (see deferred-items 89-05 section); no 89-05-introduced failures | open |  | 2026-11-23T06:11:33.501Z |  |
 | 13 | 90 | deviation | .planning/phases/90-polish-verification-sweep/deferred-items.md |  | 90-01: npm test carries 2 pre-existing failures (french-typography Phase-88 S3 keys; webhook-routes health test) — verified pre-existing at a7e59e51, out of scope, logged to deferred-items.md | open |  | 2026-11-23T14:43:40.279Z |  |
+| 14 | 146 | unmet-truth | test/backup-scheduler.test.mjs | 171 | Flaky full-suite failure (2/3 runs): sweep-during-active-run expects skipped_overlap row, got 0; passes in isolation — pre-existing, unrelated to Phase 146 changes | open |  | 2026-12-04T21:10:53.959Z |  |
 
 ````json
 [
@@ -199,10 +200,22 @@ last_updated: 2026-11-23T14:43:40.279Z
     "recorded_at": "2026-11-23T14:43:40.279Z",
     "resolved_at": null,
     "milestone": "v3.3"
+  },
+  {
+    "id": 14,
+    "kind": "unmet-truth",
+    "phase": "146",
+    "file": "test/backup-scheduler.test.mjs",
+    "line": 171,
+    "description": "Flaky full-suite failure (2/3 runs): sweep-during-active-run expects skipped_overlap row, got 0; passes in isolation — pre-existing, unrelated to Phase 146 changes",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-04T21:10:53.959Z",
+    "resolved_at": null,
+    "milestone": "v3.21"
   }
 ]
 ````
-
 | deviation | 118 | test/backup-scheduler.test.mjs | 197 | F1-sweep park: D-06 rows=0 transient is a sweep-side swallowed runExport throw (server.js:4147), pre-existing (5/20 A/B on original code); parked into EPIPE-class record — **CLOSED 2026-11-29 by 119-01 (SF-01/SF-02/SF-03):** the sweep catch now records the honest `failed` row (UPDATE-then-INSERT, guarded) and fires the 87-03 failure email; `:198` widened to `failed|skipped_overlap`; overlap test ×20 isolated green. Park record closed, not rewritten. |
 | deviation | 125 | test/backup-routes.test.mjs | 602 | Restore re-upload park: test keyed on its NAME ("restore upload: a re-uploaded instance archive publishes as uploaded-<name>…" — the name key landed in 125-01's headers), cause: **CLOSED 2026-11-29 by 125 (PARK-02/03/04):** the route's keyed honest catch (server.js:11376-11386, logWarn :11384, keyed 400/413/500 :11381/:11383/:11385 — no silent swallow), no deterministic code path (121's reads re-verified on the settled tree, cites: server.js 11376-11386 / 9284-9336 / db-adapter 646-686 / i18n-scan 1638, 1705-1707); failure mode: full-suite load contention on varying singleton victims; evidence tier: attempted Tier-1 ×3 window — 2 stops on 2 distinct singleton victims (workspace-logo D-09/A4 run 18e47a38; backup-ftp-client T10 run bd542015), isolated + contention probes green ×3 each; verdict: closed as documented, cause identified, unfixed. Park record closed, not rewritten. |
 | deviation | 125 | test/governance.test.mjs | 211 | Operator workspace delete park: test keyed on its NAME ("delete with full dispositions → 200; memberships moved/dropped…" — the name key landed in 125-01's headers), cause: **CLOSED 2026-11-29 by 125 (PARK-02/03/04):** purge + audit rows land in ONE db.tx (server.js:9284-9336, rollback pinned at the facade — db-adapter.mjs :646-686), no deterministic code path (121's reads re-verified on the settled tree, cites: server.js 11376-11386 / 9284-9336 / db-adapter 646-686 / i18n-scan 1638, 1705-1707); failure mode: full-suite load contention on varying singleton victims; evidence tier: attempted Tier-1 ×3 window — 2 stops on 2 distinct singleton victims (workspace-logo D-09/A4 run 18e47a38; backup-ftp-client T10 run bd542015), isolated + contention probes green ×3 each; verdict: closed as documented, cause identified, unfixed. Park record closed, not rewritten. |

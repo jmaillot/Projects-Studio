@@ -284,6 +284,15 @@ test('renderPage: language switcher links when the slug exists in the other lang
   assert.match(html, /<a class="wiki-lang-switch" href="\/wiki\/fr\/tasks" hreflang="fr">Français<\/a>/);
 });
 
+/* WR-02 (145 review): langSwitchTarget is the only caller-controlled href —
+   it must be HTML-escaped like every other dynamic attribute. Legitimate
+   /wiki/... paths pass through escapeHtml unchanged. */
+test('renderPage: language switcher href is HTML-escaped (WR-02)', () => {
+  const html = renderPage({ title: 'T', section: null, html: '' }, { lang: 'en', slug: 'tasks', nav: [], langSwitchTarget: '/wiki/fr/a"b<c>' });
+  assert.match(html, /href="\/wiki\/fr\/a&quot;b&lt;c&gt;"/);
+  assert.ok(!/href="\/wiki\/fr\/a"/.test(html), 'the raw caller value must never reach the attribute');
+});
+
 test('renderPage: French chrome labels per the FR glossary', () => {
   const html = renderPage(
     { title: 'Tâches', section: 'user-guide', html: '' },

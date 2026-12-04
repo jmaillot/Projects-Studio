@@ -173,6 +173,21 @@ test('unknown slug and unsupported language answer a real 404 with the styled pa
   assert.equal(badLang.status, 404, 'an unsupported language segment resolves to no page');
 });
 
+/* WR-01 (145 review): the route grammar [a-z0-9-]+ admits exactly one
+   Object.prototype member — 'constructor'. A plain bracket lookup made
+   /wiki/{lang}/constructor answer 200 with an empty page (truthy inherited
+   property, no .title/.html). The own-property check restores the styled
+   404 for both languages. */
+test('Object.prototype member slug (constructor) answers the styled 404, never a 200 empty page', async () => {
+  for (const lang of ['en', 'fr']) {
+    const res = await raw(`/wiki/${lang}/constructor`);
+    assert.equal(res.status, 404, `/wiki/${lang}/constructor → 404`);
+    const html = await res.text();
+    assert.ok(html.includes(lang === 'en' ? 'Page not found' : 'Page introuvable'), `${lang}: the styled not-found page`);
+    assert.ok(html.includes('wiki-sidebar'), `${lang}: full chrome, not an empty shell`);
+  }
+});
+
 test('search index: no-cache JSON with an ETag, 31 entries, and 304 revalidation', async () => {
   const res = await raw('/wiki/en/search-index.json');
   assert.equal(res.status, 200, 'index answers 200');

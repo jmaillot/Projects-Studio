@@ -14629,7 +14629,11 @@ async function handleWiki(req, res, url) {
     const pages = loadWikiLang(lang);
     const otherLang = lang === 'fr' ? 'en' : 'fr';
     const otherPages = loadWikiLang(otherLang);
-    const page = pages[resolved.slug];
+    /* WR-01 (145 review): plain bracket access would hit Object.prototype
+       members — the route grammar [a-z0-9-]+ admits exactly one
+       ('constructor'), which turned /wiki/{lang}/constructor into a 200
+       empty page instead of the styled 404. Own-property check only. */
+    const page = Object.prototype.hasOwnProperty.call(pages, resolved.slug) ? pages[resolved.slug] : undefined;
     if (!page) return wikiNotFoundPage(req, res, lang);
     const list = Object.values(pages);
     const { prev, next } = prevNext(resolved.slug, list);

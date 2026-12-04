@@ -199,7 +199,8 @@ export function buildSearchIndex(pages) {
    as a canonical root-relative URL (/wiki/{other}/{slug}, from the tested
    switcherTarget helper) or null: null renders the greyed/disabled
    control — never a silent redirect and never a fallback link. The href
-   is emitted verbatim — no parsing, prefixing or slug rewriting. */
+   is emitted verbatim by the caller contract — no parsing, prefixing or
+   slug rewriting — and HTML-escaped on output (145 review WR-02). */
 export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTarget = null, prev = null, next = null } = {}) {
   const labels = chromeLabels(lang);
   const other = lang === 'fr' ? 'en' : 'fr';
@@ -209,7 +210,7 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
   const sectionHome = sectionId ? '/wiki/' + lang + '/' : '/wiki/' + lang + '/';
 
   const switcher = langSwitchTarget
-    ? '<a class="wiki-lang-switch" href="' + langSwitchTarget + '" hreflang="' + other + '">' + escapeHtml(labels.otherLang) + '</a>'
+    ? '<a class="wiki-lang-switch" href="' + escapeHtml(langSwitchTarget) + '" hreflang="' + other + '">' + escapeHtml(labels.otherLang) + '</a>'
     : '<span class="wiki-lang-switch wiki-lang-switch--disabled" aria-disabled="true" title="' +
       escapeHtml(labels.otherLang) +
       '">' +

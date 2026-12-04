@@ -7,16 +7,20 @@
 ## v3.21 Requirements
 
 ### Wiki Debt
-- [ ] **WIKI-01**: The "missing slug → disabled switcher" rule is implemented in exactly one place — the tested `wiki-site.js` helper — with server.js calling it (dedupe; behavior byte-identical, corpus-wide test fence stays green)
+
+- [x] **WIKI-01**: The "missing slug → disabled switcher" rule is implemented in exactly one place — the tested `wiki-site.js` helper — with server.js calling it (dedupe; behavior byte-identical, corpus-wide test fence stays green)
 - [ ] **WIKI-02**: A Playwright E2E spec fences the wiki at the HTTP level: public reachability, EN/FR switcher behavior (incl. missing-slug case), and search rendering — closing the WIKI-09 audit gap, following the existing `e2e/` harness pattern with no flakes (no sleeps/networkidle)
 
 ### OIDC
+
 - [ ] **OIDC-01**: The inert `api.oidcMode` client getter (getter/state/ingest in `src/core/api.js`) is removed with no UI or behavioral change; the server `/api/config` field stays untouched (test/doc-pinned)
 
 ### CI Stability
+
 - [ ] **CI-01**: The group-mappings PATCH ladder test is root-caused and stabilized via the v3.12/v3.13 protocol (bounded waits, deterministic sequencing, ×20 isolated proof) without masking the race
 
 ### Hygiene
+
 - [ ] **HYG-01**: Lint/format gates are verified green on current main, with evidence captured and stale "accepted eslint errors" records in PROJECT.md/MILESTONES.md annotated as discharged
 
 ## Future Requirements (deferred)
@@ -39,7 +43,7 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| WIKI-01 | Phase 145 | Pending |
+| WIKI-01 | Phase 145 | Complete |
 | WIKI-02 | Phase 146 | Pending |
 | OIDC-01 | Phase 146 | Pending |
 | CI-01 | Phase 147 | Pending |

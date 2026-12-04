@@ -79,8 +79,8 @@ Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
   3. Public `/wiki/{en,fr}/` pages render byte-identically before/after the change (anonymous render comparison, per the v3.17 two-anonymous-renders pattern)
   4. The wiki corpus test fence (`wiki-i18n`, `wiki-phase-gate` and siblings) passes untouched — the baseline count moves only if new pins were added, never downward
 
-**Plans:** 1 plan
-- [ ] 145-01-PLAN.md — Wire the canonical `switcherTarget` helper and gate on corpus-wide anonymous HTML parity.
+**Plans:** 1/1 plans executed
+- [x] 145-01-PLAN.md — Wire the canonical `switcherTarget` helper and gate on corpus-wide anonymous HTML parity.
 
 **Research flag:** plan-time decision — adapt the call site to the helper's `/wiki/{lang}/`-prefixed contract, or retitle the contract to slug-or-null; wiki-i18n's 13 rows are the blast radius either way.
 
@@ -115,4 +115,3 @@ Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
 ## Next Milestone
 
 **Not yet defined.** Standing candidates: wiki search empty state + 404 breadcrumb fix (deferred this milestone by owner decision), tfa-multi-factor T2 flake, backup-scheduler overlap (check v3.13 fix regression first), start/stop timer (SEED-261203-7kp — trigger NOT met: needs logged-usage evidence; do not surface early). Run `/gsd-new-milestone` when v3.21 ships.
-

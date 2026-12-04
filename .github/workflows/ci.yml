@@ -45,6 +45,31 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  # WIKI-02 / D-03 / D-04 (146-01): independent stability gate for the public
+  # wiki fence — the same 10× consecutive repeats at retries=0 the local gate
+  # runs, in its own job so a fence flake neither blocks nor gets masked by
+  # the main e2e suite. No retry masking is possible: the gate script pins
+  # --repeat-each=10 --retries=0 itself.
+  wiki-fence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e:wiki
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: wiki-playwright-traces
+          path: e2e/test-results/
+          retention-days: 7
+
   docker-build:
     runs-on: ubuntu-latest
     timeout-minutes: 20

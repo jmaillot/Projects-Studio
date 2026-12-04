@@ -50,6 +50,34 @@ const ROOT_EXCLUDES = new Set(['eslint.config.js', 'vite.config.js']);
    never reaches the stage. */
 const ALLOWLIST = ['package.json', 'src', 'export', 'integrations', 'public', 'docs/wiki', 'e2e/server.mjs'];
 
+/* D-09: the unpaired-twin fixture. Written EXCLUSIVELY into the staged
+   writable English corpus (never the checkout); a collision with either
+   locale is refused — the fixture must stay one-sided for the disabled
+   switcher to mean "translation missing". */
+const FIXTURE_SLUG = 'phase-146-unpaired';
+const FIXTURE_MD = `---
+title: Unpaired fixture
+section: user-guide
+order: 99
+lang: en
+slug: ${FIXTURE_SLUG}
+---
+
+# Unpaired fixture
+
+A deliberately English-only document: its French twin does not exist, so the
+language switcher on this page must render disabled — never a silent redirect.
+This file lives only in the wiki fence's disposable staged corpus.
+`;
+
+function writeFixture() {
+  for (const lang of ['en', 'fr']) {
+    const p = path.join(stageRoot, 'docs', 'wiki', lang, `${FIXTURE_SLUG}.md`);
+    if (fs.existsSync(p)) fail(`fixture collision: ${p} already exists in the staged corpus.`);
+  }
+  fs.writeFileSync(path.join(stageRoot, 'docs', 'wiki', 'en', `${FIXTURE_SLUG}.md`), FIXTURE_MD);
+}
+
 function fail(msg) {
   console.error(`wiki e2e: ${msg}`);
   process.exit(2);
@@ -145,24 +173,36 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
     if (interrupted) return;
     interrupted = sig;
-    /* Forward the SAME signal: Playwright installs handlers for both and
-       shuts its webServer down gracefully. */
-    if (child && child.exitCode === null && child.signalCode === null) child.kill(sig);
+    /* Forward the graceful interrupt Playwright UNDERSTANDS. Playwright
+       1.65 installs a handler for SIGINT only — a forwarded SIGTERM would
+       kill it outright and orphan the webServer wrapper (its listener and
+       its throwaway data dir would outlive this runner). Either received
+       signal is therefore translated into SIGINT; the runner itself still
+       propagates the RECEIVED signal's nonzero status below. */
+    if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGINT');
   });
 }
 
 try {
   const { files } = await listInputs();
-  if (!files.includes('server.js') || !files.includes('e2e/server.mjs') || !files.includes('src/core/wiki-site.js') || !files.includes('docs/wiki/en/tasks.md')) {
-    fail('staging manifest is incomplete — the allowlist did not capture the server inputs.');
+  /* In-try checks THROW so the catch path runs the idempotent cleanup —
+     fail() would exit without removing the owned staging root. */
+  if (
+    !files.includes('server.js') ||
+    !files.includes('e2e/server.mjs') ||
+    !files.includes('src/core/wiki-site.js') ||
+    !files.includes('docs/wiki/en/tasks.md')
+  ) {
+    throw new Error('staging manifest is incomplete — the allowlist did not capture the server inputs.');
   }
   if (!fs.existsSync(path.join(CHECKOUT, 'dist', 'index.html'))) {
-    fail('dist/index.html is missing — run `npm run build` before `npm run e2e:wiki`.');
+    throw new Error('dist/index.html is missing — run `npm run build` before `npm run e2e:wiki`.');
   }
   if (!fs.existsSync(CLI)) {
-    fail('installed Playwright CLI not found — run `npm ci` first.');
+    throw new Error('installed Playwright CLI not found — run `npm ci` first.');
   }
   stageInputs(files);
+  writeFixture();
 } catch (err) {
   cleanup();
   fail(err.message);
@@ -172,7 +212,19 @@ try {
    and deployment vars are DROPPED by construction — only what Node and
    headless Chromium need passes through. */
 const childEnv = {};
-for (const key of ['PATH', 'HOME', 'LANG', 'CI', 'NODE_ENV', 'PLAYWRIGHT_BROWSERS_PATH', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'TERM', 'FORCE_COLOR']) {
+for (const key of [
+  'PATH',
+  'HOME',
+  'LANG',
+  'CI',
+  'NODE_ENV',
+  'PLAYWRIGHT_BROWSERS_PATH',
+  'XDG_CONFIG_HOME',
+  'XDG_CACHE_HOME',
+  'TERM',
+  'FORCE_COLOR',
+  'WIKI_E2E_PORT',
+]) {
   if (process.env[key] !== undefined) childEnv[key] = process.env[key];
 }
 childEnv.TMPDIR = tmpRoot;
@@ -217,5 +269,7 @@ if ((interrupted || verdict.signal) && verdict.code === null) {
 cleanup();
 
 const SIGNAL_STATUS = { SIGINT: 130, SIGTERM: 143 };
-if (verdict.signal) process.exit(SIGNAL_STATUS[verdict.signal] ?? 128 + 15); /* nonzero, never "pass" */
+/* An interrupted run is NEVER a pass: exit with the RECEIVED signal's status. */
+if (interrupted) process.exit(SIGNAL_STATUS[interrupted] ?? 128 + 15);
+if (verdict.signal) process.exit(SIGNAL_STATUS[verdict.signal] ?? 128 + 15);
 process.exit(verdict.code ?? 1);

@@ -1,19 +1,18 @@
 ---
 gsd_state_version: "1.0"
 milestone: v3.18
-milestone_name: SSO Generic-IdP Extension
 status: Awaiting next milestone
-stopped_at: Phase 142 complete — all phases complete
-last_updated: "2026-12-03T13:45:27.730Z"
+stopped_at: Completed 143-01-PLAN.md
+last_updated: "2026-12-04T00:10:38.103Z"
 last_activity: 2026-12-03
 last_activity_desc: Milestone v3.18 completed and archived
-state_head: a76d2dff44436b05a2718a5958c479b4a18d60bb
+state_head: 84202bae5e51c3e039f68f5f0853dc9c3f349d8a
 progress:
   total_phases: 5
   completed_phases: 5
   total_plans: 6
   completed_plans: 6
-  percent: 100
+milestone_name: SSO Generic-IdP Extension
 ---
 
 # STATE.md — Projects Studio
@@ -43,6 +42,7 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 142 P01 | 2691s | 4 tasks | 27 files |
+| Phase 143 P01 | ~3h | 3 tasks | 18 files |
 
 ## Requirements Coverage (16/16 mapped)
 
@@ -67,6 +67,8 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 - [Phase 142]: D-08 realized as forced-unmapped guard form (no re-indent); entra test harness = env-gated NODE_OPTIONS --import preload in the server child (Rule 3: child-process interception)
 - [Phase 142]: W1 closed the accepted WIKI-01 red by absence; baseline re-based to 3174/0/32 then 3178/0/32 after W2/W3 pins
 - [Phase 142]: Nyquist backfill: 138-141 VALIDATION.md promoted (validated/true); 138 Manual-Only grep gate automated; auditor ran inline (subagent depth limit)
+- [Phase 143]: Validation boundary uses the STORED member tz (D-16); holds are per-entry scoped refusals, never whole-PUT 403
+- [Phase 143]: D-21: five-locale time catalogue + frozen data-a id set committed ahead of Wave-2 consumers; scanner DEAD_KEY_ALLOWLIST carries the prefixes until consumed
 
 ### Blockers
 
@@ -84,8 +86,8 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 
 ## Session Continuity
 
-**Last session:** 2026-12-03T12:28:12.825Z
-**Stopped at:** Phase 142 complete — all phases complete
+**Last session:** 2026-12-04T00:10:38.075Z
+**Stopped at:** Completed 143-01-PLAN.md
 **Resume file:** None
 - **Last action:** Executed Phase 141 Plan 01 — 6/6 tasks, 6 atomic commits (`966c7f23`…`546b2f0b`): D-141-14 trailing-slash discovery fix + T15 vector, `.env.example` dual selector, DEPLOY §5 restructure with four provider recipes, wiki EN/FR selector-aware surface + generic section, provider-neutral quickstart/README; full serial suite green apart from the accepted WIKI-01 red
 - **Next:** `/gsd-execute-phase 141` for plan 141-02 — ship `141-SMOKE.md`, owner runs the Authentik + Google live sign-ins, record the VERIFY-02 verdict

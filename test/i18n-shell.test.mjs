@@ -400,7 +400,10 @@ test('the time-tracking catalogue lands in all five locales with matching interp
     for (const [name, cat] of Object.entries(TIME_LOCALES)) {
       const value = cat[key];
       assert.ok(typeof value === 'string' && value.length > 0, `${key} is missing from ${name}.json`);
-      const seen = [...value.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
+      const seen = [...value.matchAll(/\{(\w+)\}/g)]
+        .map(m => m[1])
+        .sort()
+        .join(',');
       assert.equal(seen, expected, `${key} interpolation drift in ${name}.json`);
     }
   }

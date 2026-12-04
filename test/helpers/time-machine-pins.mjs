@@ -17,13 +17,13 @@
    ===================================================================== */
 
 export const TIME_ACTIONS = new Set([
-  'timePop', /* the task-row/section time popover opener */
-  'timePreset', /* a preset-minutes chip inside the popover */
-  'timeDelete', /* the armed delete control on an entry row */
-  'timeDeleteCancel', /* the disarm escape beside the armed delete */
-  'timeOpenTask', /* the deep link from a time row to its task */
-  'timeRangeClear', /* the time-sheet date-range reset */
-  'timeExport', /* the time-sheet export CTA */
+  'timePop' /* the task-row/section time popover opener */,
+  'timePreset' /* a preset-minutes chip inside the popover */,
+  'timeDelete' /* the armed delete control on an entry row */,
+  'timeDeleteCancel' /* the disarm escape beside the armed delete */,
+  'timeOpenTask' /* the deep link from a time row to its task */,
+  'timeRangeClear' /* the time-sheet date-range reset */,
+  'timeExport' /* the time-sheet export CTA */,
 ]);
 
 /* Partition every data-a site in a source text into legacy ids and

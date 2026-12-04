@@ -67,7 +67,11 @@ test('the English oracle carries exactly the frozen key set for the time family'
      time slice — an extra key would be an unwritten-wave orphan.
      `timeline` is explicitly excluded: page.timeline.* predates this
      phase and merely shares the page.time prefix. */
-  const timeFamily = Object.keys(en).filter(k => /^(page\.time\.|popover\.logtime\.|a11y\.(logTime|editTimeEntry|deleteTimeEntry|timeChip|timeTotal|timeRange)|page\.field\.logTime|page\.project\.tab\.time(?!line)|page\.columns\.time|act\.verb\.(loggedTimeOn|editedTimeOn|removedTimeOn)|act\.extra\.timeSet|err\.timeEntry)/.test(k));
+  const timeFamily = Object.keys(en).filter(k =>
+    /^(page\.time\.|popover\.logtime\.|a11y\.(logTime|editTimeEntry|deleteTimeEntry|timeChip|timeTotal|timeRange)|page\.field\.logTime|page\.project\.tab\.time(?!line)|page\.columns\.time|act\.verb\.(loggedTimeOn|editedTimeOn|removedTimeOn)|act\.extra\.timeSet|err\.timeEntry)/.test(
+      k,
+    ),
+  );
   assert.deepEqual(timeFamily.sort(), Object.keys(TIME_KEYS).sort());
 });
 
@@ -119,7 +123,9 @@ const stripComments = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\
 
 test('04 renders its block: every sheet key the plan assigned appears at a call site', () => {
   const sources = ['src/views/project-time.js', 'src/actions/project-time.js', 'src/pages/project.js'].map(read).map(stripComments).join('\n');
-  const used = new Set([...sources.matchAll(/\b((?:page|a11y|err|popover|act)\.[A-Za-z][\w.]*time[\w.]*|\ba11y\.timeRange\b)/g)].map(m => m[1]).filter(k => k in TIME_KEYS));
+  const used = new Set(
+    [...sources.matchAll(/\b((?:page|a11y|err|popover|act)\.[A-Za-z][\w.]*time[\w.]*|\ba11y\.timeRange\b)/g)].map(m => m[1]).filter(k => k in TIME_KEYS),
+  );
   for (const key of FOUR_BLOCK) {
     assert.ok(used.has(key) || sources.includes(`'${key}'`), `04 call site uses ${key}`);
   }
@@ -184,7 +190,10 @@ if (process.env.TIME_PHASE_MERGED === '1') {
        popovers.js renders it for the 'logtime' case), so the keys are pinned
        there rather than textually inside the two overlay modules. */
     const features = read('src/features/time-drawer.js');
-    assert.ok(features.includes('page.time.section') && features.includes('popover.logtime.title'), 'the drawer time feature carries the section + popover vocabulary');
+    assert.ok(
+      features.includes('page.time.section') && features.includes('popover.logtime.title'),
+      'the drawer time feature carries the section + popover vocabulary',
+    );
     const drawer = read('src/overlays/drawer.js');
     assert.ok(drawer.includes('time-drawer.js'), 'the drawer imports the time feature');
     const board = read('src/views/board.js') + read('src/views/table.js');
@@ -202,7 +211,9 @@ if (process.env.TIME_PHASE_MERGED === '1') {
     const dynamicPrefixes = ['task.status.', 'task.label.', 'project.template.', 'kanban.section.', 'page.members.visReason.'];
     for (const file of walk(srcRoot)) {
       const src = fs.readFileSync(file, 'utf8');
-      for (const m of src.matchAll(/['"`]((?:page\.time(?!line)|popover\.logtime|a11y\.logTime|a11y\.editTimeEntry|a11y\.deleteTimeEntry|a11y\.timeChip|a11y\.timeTotal|a11y\.timeRange|page\.field\.logTime|page\.columns\.time|act\.verb\.loggedTimeOn|act\.verb\.editedTimeOn|act\.verb\.removedTimeOn|act\.extra\.timeSet|err\.timeEntry)[\w.]*)['"`]/g)) {
+      for (const m of src.matchAll(
+        /['"`]((?:page\.time(?!line)|popover\.logtime|a11y\.logTime|a11y\.editTimeEntry|a11y\.deleteTimeEntry|a11y\.timeChip|a11y\.timeTotal|a11y\.timeRange|page\.field\.logTime|page\.columns\.time|act\.verb\.loggedTimeOn|act\.verb\.editedTimeOn|act\.verb\.removedTimeOn|act\.extra\.timeSet|err\.timeEntry)[\w.]*)['"`]/g,
+      )) {
         const key = m[1];
         const dynamic = dynamicPrefixes.some(p => key.startsWith(p));
         if (dynamic) continue;

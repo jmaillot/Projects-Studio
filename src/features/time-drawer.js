@@ -215,12 +215,14 @@ export function logtimeHtml(p) {
   const today = timeTodayFor();
   const mins = String(d.minutes ?? '');
   const pressed = v => Number(mins) === v;
-  const field = (label, inner) => `<label style="display:flex;flex-direction:column;gap:3px;padding:5px 8px;font-size:12px"><span class="faint">${esc(label)}</span>${inner}</label>`;
+  const field = (label, inner) =>
+    `<label style="display:flex;flex-direction:column;gap:3px;padding:5px 8px;font-size:12px"><span class="faint">${esc(label)}</span>${inner}</label>`;
   return `<form data-submit="timeSubmit">
     <div class="mh">${esc(tMsg(edit ? 'popover.logtime.editTitle' : 'popover.logtime.title'))}</div>
     <div class="faint" style="font-size:11.5px;padding:0 8px 4px">${esc(tMsg('popover.logtime.presets'))}</div>
     <div class="row" style="gap:4px;padding:0 8px 4px;flex-wrap:wrap">${TIME_PRESETS.map(
-      v => `<button type="button" class="badge" data-a="timePreset" data-v="${v}" aria-pressed="${pressed(v)}" style="cursor:pointer">${esc(fmtMinutes(v))}</button>`,
+      v =>
+        `<button type="button" class="badge" data-a="timePreset" data-v="${v}" aria-pressed="${pressed(v)}" style="cursor:pointer">${esc(fmtMinutes(v))}</button>`,
     ).join('')}</div>
     <div class="msep"></div>
     ${field(

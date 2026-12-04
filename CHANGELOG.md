@@ -41,7 +41,7 @@ TT-01..TT-07).
   column; board cards and list rows show a faint time chip only when minutes > 0, and the
   chip opens the drawer focused on the time section.
 - **Project Time tab (D-08..D-09):** entries list + per-member and per-label/status rollups
-  + date-range filter, aggregating raw canonical entries.
+  - date-range filter, aggregating raw canonical entries.
 - **Per-project XLSX export (D-10):** `POST /api/workspaces/:slug/projects/:id/time-export`,
   gated workspace-viewer (redaction parity) → sameOrigin → member+ AND project lead
   (`canManageProject`); English-neutral headers; literal shared-string cells (formula

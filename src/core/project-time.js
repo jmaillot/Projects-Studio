@@ -43,14 +43,7 @@ export function parseTimeRange({ from, to } = {}) {
    The write seam stores only canonical rows; this re-check keeps the
    read side honest against hand-migrated docs. */
 function isCanonicalEntry(e) {
-  return (
-    !!e &&
-    typeof e === 'object' &&
-    Number.isInteger(e.minutes) &&
-    e.minutes >= TIME_MIN_MINUTES &&
-    e.minutes <= TIME_MAX_MINUTES &&
-    isTimeDate(e.date)
-  );
+  return !!e && typeof e === 'object' && Number.isInteger(e.minutes) && e.minutes >= TIME_MIN_MINUTES && e.minutes <= TIME_MAX_MINUTES && isTimeDate(e.date);
 }
 
 /* selectProjectTimeRows(data, projectId, range):
@@ -61,9 +54,7 @@ function isCanonicalEntry(e) {
 export function selectProjectTimeRows(data, projectId, range) {
   const r = range && typeof range === 'object' && 'ok' in range ? range : parseTimeRange(range);
   if (!r.ok) return [];
-  const tasks = (Array.isArray(data?.tasks) ? data.tasks : []).filter(
-    x => x && typeof x === 'object' && x.project === projectId && !x.archived,
-  );
+  const tasks = (Array.isArray(data?.tasks) ? data.tasks : []).filter(x => x && typeof x === 'object' && x.project === projectId && !x.archived);
   const rows = [];
   for (const task of tasks) {
     const labels = (Array.isArray(task.labels) ? task.labels : []).filter(l => typeof l === 'string');
@@ -127,8 +118,6 @@ export function rollupTimeRows(rows) {
     else unlabeled += row.minutes;
   }
   const toPairs = map =>
-    [...map.entries()]
-      .map(([key, minutes]) => ({ key, minutes }))
-      .sort((a, b) => b.minutes - a.minutes || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    [...map.entries()].map(([key, minutes]) => ({ key, minutes })).sort((a, b) => b.minutes - a.minutes || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   return { total, byMember: toPairs(byMember), byStatus: toPairs(byStatus), byLabel: toPairs(byLabel), unlabeled };
 }

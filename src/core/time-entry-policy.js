@@ -89,7 +89,7 @@ export function safeTimeId(v) {
    (T-143-02). Only minutes/date/note are accepted from the payload. */
 export function canonicalTimeEntry(row, actorId, stamp) {
   return {
-    id: safeTimeId(row?.id) || null, /* caller mints when null */
+    id: safeTimeId(row?.id) || null /* caller mints when null */,
     memberId: actorId,
     minutes: row.minutes,
     date: row.date,
@@ -201,7 +201,7 @@ export function diffTimeEntries({ prev, incoming, actorId, isAdmin, today, stamp
      byte-identical and reported under the caller's scoped code instead
      of timeEntryForbidden. */
   const held = foreign => holdCode !== null || (foreign && !isAdmin);
-  const refusalCode = foreign => (holdCode !== null ? holdCode : TIME_ERR.forbidden);
+  const refusalCode = () => (holdCode !== null ? holdCode : TIME_ERR.forbidden);
   const prevById = new Map(prevRows.filter(e => e && typeof e === 'object' && typeof e.id === 'string').map(e => [e.id, e]));
   const keyed = code => ({ ok: false, code });
   const seenNew = new Set();
@@ -221,14 +221,14 @@ export function diffTimeEntries({ prev, incoming, actorId, isAdmin, today, stamp
       }
       if (held(foreign)) {
         rows.push({ ...storedRow }); /* held byte-identical, per entry */
-        refusals.push({ code: refusalCode(foreign), id: storedRow.id });
+        refusals.push({ code: refusalCode(), id: storedRow.id });
         continue;
       }
       const bad = validateTimeFields(row, today);
       if (bad) return keyed(bad);
       const edited = {
         id: storedRow.id,
-        memberId: storedRow.memberId, /* attribution is stored — admin correction never re-authors */
+        memberId: storedRow.memberId /* attribution is stored — admin correction never re-authors */,
         minutes: row.minutes,
         date: row.date,
         note: row.note === undefined ? '' : row.note,
@@ -267,7 +267,7 @@ export function diffTimeEntries({ prev, incoming, actorId, isAdmin, today, stamp
     const foreign = storedRow.memberId !== actorId;
     if (held(foreign)) {
       rows.push({ ...storedRow }); /* held */
-      refusals.push({ code: refusalCode(foreign), id: storedRow.id });
+      refusals.push({ code: refusalCode(), id: storedRow.id });
       continue;
     }
     changes.push({ kind: 'removed', id: storedRow.id, minutes: storedRow.minutes, entry: null });
@@ -280,10 +280,7 @@ export function diffTimeEntries({ prev, incoming, actorId, isAdmin, today, stamp
 export function nodeHasTime(node) {
   if (!node || typeof node !== 'object') return false;
   if (Array.isArray(node.timeEntries) && node.timeEntries.some(e => e && typeof e === 'object' && typeof e.id === 'string')) return true;
-  return (
-    Array.isArray(node.subtasks) &&
-    node.subtasks.some(s => Array.isArray(s?.timeEntries) && s.timeEntries.some(e => e && typeof e === 'object'))
-  );
+  return Array.isArray(node.subtasks) && node.subtasks.some(s => Array.isArray(s?.timeEntries) && s.timeEntries.some(e => e && typeof e === 'object'));
 }
 
 /* The entries of a stored node's WHOLE subtree (root + flat subtasks) —

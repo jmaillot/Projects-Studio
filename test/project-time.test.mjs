@@ -83,15 +83,36 @@ function fixture() {
       },
       { id: 't2', project: 'pA', title: 'No time', status: 'done', labels: [], subtasks: [] },
       { id: 't3', project: 'pA', title: 'Archived', archived: true, labels: [], timeEntries: [{ id: 'e7', memberId: 'm1', minutes: 999, date: '2026-06-10' }] },
-      { id: 't5', project: 'pA', title: 'Junk only', status: 'todo', labels: [], timeEntries: [
-        { id: 'j1', memberId: 'm1', minutes: 0, date: '2026-06-02' },
-        { id: 'j2', memberId: 'm1', minutes: '90', date: '2026-06-02' },
-        { id: 'j3', memberId: 'm1', minutes: -5, date: '2026-06-02' },
-        { id: 'j4', memberId: 'm1', minutes: 1441, date: '2026-06-02' },
-        { id: 'j5', memberId: 'm1', minutes: 10, date: 'not-a-date' },
-      ] },
-      { id: 't6', project: 'pA', title: 'Unlabeled', status: 'todo', labels: [], timeEntries: [{ id: 'e9', memberId: 'm1', minutes: 40, date: '2026-06-05', note: '' }] },
-      { id: 't4', project: 'pB', title: 'Other project', status: 'todo', labels: [], timeEntries: [{ id: 'e8', memberId: 'm1', minutes: 500, date: '2026-06-10' }] },
+      {
+        id: 't5',
+        project: 'pA',
+        title: 'Junk only',
+        status: 'todo',
+        labels: [],
+        timeEntries: [
+          { id: 'j1', memberId: 'm1', minutes: 0, date: '2026-06-02' },
+          { id: 'j2', memberId: 'm1', minutes: '90', date: '2026-06-02' },
+          { id: 'j3', memberId: 'm1', minutes: -5, date: '2026-06-02' },
+          { id: 'j4', memberId: 'm1', minutes: 1441, date: '2026-06-02' },
+          { id: 'j5', memberId: 'm1', minutes: 10, date: 'not-a-date' },
+        ],
+      },
+      {
+        id: 't6',
+        project: 'pA',
+        title: 'Unlabeled',
+        status: 'todo',
+        labels: [],
+        timeEntries: [{ id: 'e9', memberId: 'm1', minutes: 40, date: '2026-06-05', note: '' }],
+      },
+      {
+        id: 't4',
+        project: 'pB',
+        title: 'Other project',
+        status: 'todo',
+        labels: [],
+        timeEntries: [{ id: 'e8', memberId: 'm1', minutes: 500, date: '2026-06-10' }],
+      },
     ],
   };
 }
@@ -140,9 +161,17 @@ test('all-time selection: every raw entry of the project, exactly once (D-08)', 
 
 test('inclusive range edges: from and to endpoints are included (D-09)', () => {
   const mid = selectProjectTimeRows(fixture(), 'pA', parseTimeRange({ from: '2026-06-01', to: '2026-06-10' }));
-  assert.deepEqual(mid.map(r => r.id), ['e1', 'e5', 'e9', 'e3'], '06-10 and 06-01 in, 06-11/06-12 out');
+  assert.deepEqual(
+    mid.map(r => r.id),
+    ['e1', 'e5', 'e9', 'e3'],
+    '06-10 and 06-01 in, 06-11/06-12 out',
+  );
   const day = selectProjectTimeRows(fixture(), 'pA', parseTimeRange({ from: '2026-06-10', to: '2026-06-10' }));
-  assert.deepEqual(day.map(r => r.id), ['e1', 'e5'], 'single-day bounds include both endpoints');
+  assert.deepEqual(
+    day.map(r => r.id),
+    ['e1', 'e5'],
+    'single-day bounds include both endpoints',
+  );
 });
 
 test('an invalid range selects nothing', () => {
@@ -180,7 +209,10 @@ test('a departed member entry survives with its stored memberId (T-143-02 read s
 
 test('a second project never leaks into the selection (T-143-10)', () => {
   const rowsB = selectProjectTimeRows(fixture(), 'pB', parseTimeRange(ALL));
-  assert.deepEqual(rowsB.map(r => r.id), ['e8']);
+  assert.deepEqual(
+    rowsB.map(r => r.id),
+    ['e8'],
+  );
   const idsA = new Set(selectProjectTimeRows(fixture(), 'pA', parseTimeRange(ALL)).map(r => r.id));
   assert.ok(!idsA.has('e8'));
   assert.deepEqual(selectProjectTimeRows(fixture(), 'pGhost', parseTimeRange(ALL)), []);
@@ -218,7 +250,11 @@ test('rollups reconcile: every bucket sums to the filtered total', () => {
      total and the unlabeled sum covers exactly the rows with no label */
   assert.equal(roll.unlabeled, 40);
   for (const b of roll.byLabel) assert.ok(b.minutes > 0 && b.minutes <= roll.total);
-  assert.equal(roll.byLabel.reduce((a, b) => a + b.minutes, 0), 350, '175 to each of the two distinct labels');
+  assert.equal(
+    roll.byLabel.reduce((a, b) => a + b.minutes, 0),
+    350,
+    '175 to each of the two distinct labels',
+  );
 });
 
 test('one contribution per DISTINCT label: a two-label row counts in both buckets', () => {
@@ -231,8 +267,16 @@ test('one contribution per DISTINCT label: a two-label row counts in both bucket
 
 test('rollups are deterministic: minutes desc, key asc tiebreak', () => {
   const roll = rollupTimeRows(selectProjectTimeRows(fixture(), 'pA', parseTimeRange(ALL)));
-  assert.deepEqual(roll.byMember.map(b => b.key), ['m1', 'm2', 'mX'], '120 / 65 / 30');
-  assert.deepEqual(roll.byStatus.map(b => b.key), ['progress', 'todo'], '175 / 40');
+  assert.deepEqual(
+    roll.byMember.map(b => b.key),
+    ['m1', 'm2', 'mX'],
+    '120 / 65 / 30',
+  );
+  assert.deepEqual(
+    roll.byStatus.map(b => b.key),
+    ['progress', 'todo'],
+    '175 / 40',
+  );
   const again = rollupTimeRows(selectProjectTimeRows(fixture(), 'pA', parseTimeRange(ALL)));
   assert.deepEqual(again, roll);
 });
@@ -370,7 +414,10 @@ test('the view module stays DOM-free at its edges: no writer imports, no data-a 
   const src = read('src/views/project-time.js');
   assert.ok(!/office-kit|buildWorkbook|Buffer/.test(src), 'no spreadsheet code under src/');
   const actions = [...src.matchAll(/data-a="([A-Za-z]+)"/g)].map(m => m[1]);
-  assert.ok(actions.every(a => ['timeRangeClear', 'timeExport'].includes(a)), `only the frozen clear/export actions may appear (got: ${actions.join(', ')})`);
+  assert.ok(
+    actions.every(a => ['timeRangeClear', 'timeExport'].includes(a)),
+    `only the frozen clear/export actions may appear (got: ${actions.join(', ')})`,
+  );
 });
 
 /* =====================================================================

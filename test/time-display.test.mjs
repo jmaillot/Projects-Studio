@@ -79,12 +79,52 @@ function seedDoc() {
             attachments: [],
             timeEntries: [],
             subtasks: [
-              { id: 's1', parentId: null, position: 0, title: 'child', done: false, timeEntries: [{ id: 'e1', memberId: 'u2', minutes: 60, date: '2026-12-01' }] },
-              { id: 's2', parentId: 's1', position: 1, title: 'grandchild', done: false, timeEntries: [{ id: 'e2', memberId: 'u2', minutes: 30, date: '2026-12-01' }] },
+              {
+                id: 's1',
+                parentId: null,
+                position: 0,
+                title: 'child',
+                done: false,
+                timeEntries: [{ id: 'e1', memberId: 'u2', minutes: 60, date: '2026-12-01' }],
+              },
+              {
+                id: 's2',
+                parentId: 's1',
+                position: 1,
+                title: 'grandchild',
+                done: false,
+                timeEntries: [{ id: 'e2', memberId: 'u2', minutes: 30, date: '2026-12-01' }],
+              },
             ],
           },
-          { id: 't2', key: 'WEB-2', title: 'No time', project: 'p1', status: 'todo', priority: 'none', order: 2, labels: [], assignees: [], attachments: [], timeEntries: [], subtasks: [] },
-          { id: 't3', key: 'WEB-3', title: 'Own time', project: 'p1', status: 'todo', priority: 'none', order: 3, labels: [], assignees: [], attachments: [], timeEntries: [{ id: 'e3', memberId: 'u1', minutes: 15, date: '2026-12-02' }], subtasks: [] },
+          {
+            id: 't2',
+            key: 'WEB-2',
+            title: 'No time',
+            project: 'p1',
+            status: 'todo',
+            priority: 'none',
+            order: 2,
+            labels: [],
+            assignees: [],
+            attachments: [],
+            timeEntries: [],
+            subtasks: [],
+          },
+          {
+            id: 't3',
+            key: 'WEB-3',
+            title: 'Own time',
+            project: 'p1',
+            status: 'todo',
+            priority: 'none',
+            order: 3,
+            labels: [],
+            assignees: [],
+            attachments: [],
+            timeEntries: [{ id: 'e3', memberId: 'u1', minutes: 15, date: '2026-12-02' }],
+            subtasks: [],
+          },
         ],
         comments: [],
       },
@@ -96,7 +136,6 @@ seedDoc();
 
 const T1 = S.data.tasks.find(x => x.id === 't1');
 const T2 = S.data.tasks.find(x => x.id === 't2');
-const T3 = S.data.tasks.find(x => x.id === 't3');
 
 const CHIP_RE = /<button type="button"[^>]*data-a="timeOpenTask"[^>]*>/;
 
@@ -127,7 +166,21 @@ test('a hostile task title is escaped at the chip interpolation point', () => {
         members: [{ id: 'u1', name: 'Ada', status: 'active' }],
         projOrder: ['p1'],
         projects: [{ id: 'p1', key: 'WEB', seq: 1, name: 'Web' }],
-        tasks: [{ id: 'tx"><script>', key: 'WEB-9', title: '"><script>evil</script>', project: 'p1', status: 'todo', order: 1, labels: [], assignees: [], attachments: [], timeEntries: [{ id: 'e1', memberId: 'u1', minutes: 5, date: '2026-12-01' }], subtasks: [] }],
+        tasks: [
+          {
+            id: 'tx"><script>',
+            key: 'WEB-9',
+            title: '"><script>evil</script>',
+            project: 'p1',
+            status: 'todo',
+            order: 1,
+            labels: [],
+            assignees: [],
+            attachments: [],
+            timeEntries: [{ id: 'e1', memberId: 'u1', minutes: 5, date: '2026-12-01' }],
+            subtasks: [],
+          },
+        ],
         comments: [],
       },
     },
@@ -148,7 +201,11 @@ test('a zero task renders NO chip — and the dash variant renders the house das
 /* ---------- 2. the table Time column ---------- */
 
 test('TCOLS carries the time column with its frozen catalogue key and width', () => {
-  assert.deepEqual(TCOLS.find(c => c[0] === 'time'), ['time', 'page.columns.time', 92], 'the time column def is missing or wrong');
+  assert.deepEqual(
+    TCOLS.find(c => c[0] === 'time'),
+    ['time', 'page.columns.time', 92],
+    'the time column def is missing or wrong',
+  );
   assert.ok(en['page.columns.time'], 'page.columns.time is not in the en catalogue');
   assert.ok(fr['page.columns.time'], 'page.columns.time is not in the fr catalogue');
 });
@@ -201,7 +258,11 @@ test('the board card shows exactly one faint chip for a positive task and none f
 test('the project list row shows the chip beside the inline title metadata — one for positive, none for zero', () => {
   const row = taskRow(T1, [], '18px 30px minmax(220px,1fr) 40px', { key: 'proj' });
   assert.equal((row.match(/data-a="timeOpenTask"/g) || []).length, 1, 'the project List row does not show exactly one time chip');
-  assert.equal((taskRow(T2, [], '18px 30px minmax(220px,1fr) 40px', { key: 'proj' }).match(/data-a="timeOpenTask"/g) || []).length, 0, 'a zero task got a chip in the list');
+  assert.equal(
+    (taskRow(T2, [], '18px 30px minmax(220px,1fr) 40px', { key: 'proj' }).match(/data-a="timeOpenTask"/g) || []).length,
+    0,
+    'a zero task got a chip in the list',
+  );
   assert.match(row, / class="meta-mini" data-a="timeOpenTask"/, 'the list chip does not use the inline title metadata styling');
   assert.match(row, / data-focus="time"/, 'the list chip lost the drawer focus contract');
   /* no grid track was added: the chip lives inside the title cell markup,

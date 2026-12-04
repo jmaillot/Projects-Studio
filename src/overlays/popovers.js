@@ -426,7 +426,8 @@ export function popHtml(p) {
     case 'logtime':
       inner = logtimeHtml(p);
       style = 'width:264px';
-      break;    case 'bulk-assignee':
+      break;
+    case 'bulk-assignee':
       /* Intentionally unfiltered (T-28-10 scope): bulk assignment spans a
          multi-selection of tasks that may cross projects, so a single
          per-project team intersection is undefined here. */

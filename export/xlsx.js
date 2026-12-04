@@ -622,7 +622,8 @@ export async function buildWorkbook(model) {
    ===================================================================== */
 const TIME_HEADERS = ['Key', 'Task', 'Date', 'Member', 'Minutes', 'Labels', 'Status', 'Note'];
 
-export async function buildTimeWorkbook(rows, { key = '', memberName, labelName, statusName } = {}) {  const wb = createWorkbook();
+export async function buildTimeWorkbook(rows, { key = '', memberName, labelName, statusName } = {}) {
+  const wb = createWorkbook();
   const ws = addWorksheet(wb, 'Time');
   initSheet(wb, ws, TIME_HEADERS, null);
   await yieldToLoop();

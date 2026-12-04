@@ -11,13 +11,12 @@
    must never be used) against T-143-09: every user text is a literal
    shared string, no formula elements, minutes numeric.
    ===================================================================== */
-import { after, before, test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
-import { ADMIN, inviteToken, login, signup, startServer, withDb } from './helpers/server.mjs';
+import { ADMIN, inviteToken, login, signup, startServer } from './helpers/server.mjs';
 import { textEntries } from './helpers/unzip.mjs';
 import { parseTimeRange, selectProjectTimeRows } from '../src/core/project-time.js';
 
@@ -102,7 +101,8 @@ test.before(async () => {
   member = (await signup(server.base, ACCOUNT(MEMBER_NAME, 'member@test.local'))).client;
   assert.ok([200, 201].includes((await member.post(`/api/invites/${inviteToken(invM.url)}/accept`)).status));
   memberMid = (await owner.get('/api/workspaces/acme/members')).data.members.find(m => m.email === 'member@test.local').memberId;
-  const [invV] = (await owner.post('/api/workspaces/acme/invites', { emails: ['viewer@test.local'], role: 'viewer', scope: { projects: ['p_m'] } })).data.invites;
+  const [invV] = (await owner.post('/api/workspaces/acme/invites', { emails: ['viewer@test.local'], role: 'viewer', scope: { projects: ['p_m'] } })).data
+    .invites;
   viewer = (await signup(server.base, ACCOUNT('Vera Viewer', 'viewer@test.local'))).client;
   assert.ok([200, 201].includes((await viewer.post(`/api/invites/${inviteToken(invV.url)}/accept`)).status));
   viewerMid = (await owner.get('/api/workspaces/acme/members')).data.members.find(m => m.email === 'viewer@test.local').memberId;
@@ -176,14 +176,19 @@ test('minutes are numeric cells; dates are ISO day strings (D-10)', async () => 
   const sheet1 = [...parts].find(([name]) => /^xl\/worksheets\/sheet1\.xml$/.test(name));
   assert.ok(sheet1, 'exactly the worksheets of a one-sheet workbook exist');
   /* the Minutes column is column E: every data cell there is numeric */
-  const minuteCells = [...sheet1[1].matchAll(/<c\s+([^>]*r="E([2-9]\d*|\d+)"[^>]*)(?:\/>|>\s*<v>([\s\S]*?)<\/v>\s*<\/c>)/g)].filter(([, attrs]) => !/r="E1"/.test(attrs));
+  const minuteCells = [...sheet1[1].matchAll(/<c\s+([^>]*r="E([2-9]\d*|\d+)"[^>]*)(?:\/>|>\s*<v>([\s\S]*?)<\/v>\s*<\/c>)/g)].filter(
+    ([, attrs]) => !/r="E1"/.test(attrs),
+  );
   assert.ok(minuteCells.length >= 4, `fixture sanity: four data rows carry minute cells (got ${minuteCells.length})`);
   for (const [, attrs] of minuteCells) {
     assert.ok(!/\bt="(?:s|str|inlineStr)"/.test(attrs), `minute cell is NOT a string cell (attrs: ${attrs})`);
   }
   const minutes = [60, 45, 30, 15];
   for (const m of minutes) {
-    assert.ok(minuteCells.some(([, , , v]) => v === String(m)), `minute value ${m} appears as a numeric cell`);
+    assert.ok(
+      minuteCells.some(([, , , v]) => v === String(m)),
+      `minute value ${m} appears as a numeric cell`,
+    );
   }
   assert.ok(shared.includes('2026-06-10'), 'dates are ISO day strings');
   /* the all-time export includes the unlabeled t_b row — the English-neutral fallback */
@@ -325,11 +330,7 @@ test('the time-export route reads the document through docForClient exactly once
   const refs = [...block.matchAll(/docForClient\(/g)].length;
   assert.equal(refs, 1, `exactly one docForClient CALL in the block (got ${refs})`);
   /* the raw stored document appears ONLY inside that one sanctioned read */
-  assert.equal(
-    [...block.matchAll(/JSON\.parse\(ctx\.ws\.doc\)/g)].length,
-    1,
-    'the stored document token appears exactly once — inside the docForClient read',
-  );
+  assert.equal([...block.matchAll(/JSON\.parse\(ctx\.ws\.doc\)/g)].length, 1, 'the stored document token appears exactly once — inside the docForClient read');
   assert.ok(!/ctx\.ws\.doc(?!\))/.test(block.replace(/JSON\.parse\(ctx\.ws\.doc\)/g, '')), 'no other raw-document access');
 });
 

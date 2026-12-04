@@ -61,15 +61,16 @@ const fakeEl = () => ({
   setAttribute() {},
   removeAttribute() {},
   getAttribute: () => null,
-  querySelector: () => null,
+  /* one querySelector, returning the child fake — covers toast()'s chained
+     .ta/.ibtn lookups (the pre-format file carried this key twice; the
+     second copy was the functional one, now deduped). */
+  querySelector: () => fakeEl(),
   querySelectorAll: () => [],
   scrollTop: 0,
   scrollLeft: 0,
   isConnected: true,
   getBoundingClientRect: () => ({ left: 10, top: 10, bottom: 30, right: 60, width: 50, height: 20 }),
   remove() {},
-  querySelector: () => fakeEl(),
-  querySelectorAll: () => [],
   classList: { add() {}, remove() {} },
   appendChild() {},
 });
@@ -108,7 +109,8 @@ function stubFetch() {
   globalThis.fetch = async (path, init) => {
     path = String(path);
     if (path.includes('/api/config')) return { ok: true, status: 200, text: async () => JSON.stringify({ app: 'projects', url: 'http://localhost' }) };
-    if (path.includes('/api/auth/me')) return { ok: true, status: 200, text: async () => JSON.stringify({ user: { id: 'u2', email: 'bob@acme.co', name: 'Bob', workspaces: [WS_ROW] } }) };
+    if (path.includes('/api/auth/me'))
+      return { ok: true, status: 200, text: async () => JSON.stringify({ user: { id: 'u2', email: 'bob@acme.co', name: 'Bob', workspaces: [WS_ROW] } }) };
     if (/\/api\/workspaces\/acme\/search/.test(path)) return { ok: true, status: 200, text: async () => '[]' };
     if (init?.method === 'PUT' && /\/api\/workspaces\/acme$/.test(path)) {
       putCalls.push({ path, body: JSON.parse(init.body) });
@@ -178,9 +180,8 @@ function seed() {
 }
 seed();
 
-const { timePillHtml, timeSectionHtml, timeDraftOpen, timeDraftError, subtaskEffectiveMinutes, timeArmKey, timeArmMatch, TIME_PRESETS } = await import(
-  '../src/features/time-drawer.js',
-);
+const { timePillHtml, timeSectionHtml, timeDraftOpen, timeDraftError, subtaskEffectiveMinutes, timeArmKey, timeArmMatch } =
+  await import('../src/features/time-drawer.js');
 const A = (await import('../src/actions/actions.js')).A;
 const IN = (await import('../src/actions/actions.js')).IN;
 const { applyPatch } = await import('../src/actions/actions.js');
@@ -371,7 +372,10 @@ test('submit PUTs the FULL entries array, adopts the acknowledged server row + a
   assert.ok(draftRow, 'the draft row rode the PUT');
   assert.equal(draftRow.memberId, 'm2', 'the actor identity is the doc member');
   const node = t1();
-  assert.ok(node.timeEntries.some(e => e.id === 'srv-1'), 'the acknowledged server row replaces the draft identity');
+  assert.ok(
+    node.timeEntries.some(e => e.id === 'srv-1'),
+    'the acknowledged server row replaces the draft identity',
+  );
   assert.ok(!node.timeEntries.some(e => e.id === draftRow?.id && e.id !== 'srv-1'), 'the draft id is gone');
   assert.equal(D().activity.length, 1, 'server activity merged');
   assert.equal(D().activity[0].id, 'act-1');
@@ -385,7 +389,23 @@ test('server activity is deduped by id across repeated acknowledgements', async 
   reset();
   S.ui.timeDraft = { ...timeDraftOpen('t1'), minutes: '20', date: TODAY, note: '' };
   const act = { id: 'act-dup', verb: 'loggedTimeOn', by: 'm2', task: 't1', at: 6 };
-  putQueue = [{ status: 200, data: { revision: 8, timeChanges: [{ task: 't1', subtask: null, id: 'srv-d', entry: { id: 'srv-d', memberId: 'm2', minutes: 20, date: TODAY, note: '', created: 6, updated: 6 }, activity: act }] } }];
+  putQueue = [
+    {
+      status: 200,
+      data: {
+        revision: 8,
+        timeChanges: [
+          {
+            task: 't1',
+            subtask: null,
+            id: 'srv-d',
+            entry: { id: 'srv-d', memberId: 'm2', minutes: 20, date: TODAY, note: '', created: 6, updated: 6 },
+            activity: act,
+          },
+        ],
+      },
+    },
+  ];
   await A.timeSubmit();
   putQueue = [{ status: 200, data: { revision: 9, timeChanges: [{ task: 't1', subtask: null, id: 'srv-e', entry: null, activity: act }] } }];
   S.ui.timeDraft = { ...timeDraftOpen('t1'), minutes: '25', date: TODAY, note: '' };
@@ -439,7 +459,10 @@ test('the staged delete (D-18): first click arms only, second click deletes, can
   A.timeDelete(coords(fakeEl()));
   assert.equal(putCalls.length, 0, 'the armed click writes NOTHING');
   assert.ok(timeArmMatch(S.ui.timeArm, timeArmKey('t1', null, 'e1')), 'the arm key carries ws+task+subtask+entry');
-  assert.ok(t1().timeEntries.some(e => e.id === 'e1'), 'the entry still exists');
+  assert.ok(
+    t1().timeEntries.some(e => e.id === 'e1'),
+    'the entry still exists',
+  );
   A.timeDeleteCancel(coords(fakeEl()));
   assert.equal(S.ui.timeArm, null, 'cancel disarms');
   A.timeDelete(coords(fakeEl()));
@@ -505,9 +528,15 @@ test('A.dupTask strips timeEntries from the clone — task AND subtasks — and 
   const dup = D().tasks[before];
   assert.ok(dup && dup.id !== 't1', 'the duplicate exists');
   assert.ok(!dup.timeEntries?.length, 'the clone carries NO task-level entries');
-  assert.ok(dup.subtasks.every(s => !s.timeEntries?.length), 'no clone subtask carries entries');
+  assert.ok(
+    dup.subtasks.every(s => !s.timeEntries?.length),
+    'no clone subtask carries entries',
+  );
   assert.equal(t1().timeEntries.length, 2, 'the ORIGINAL keeps its entries');
-  assert.ok(t1().subtasks.every(s => s.timeEntries?.length), 'the original subtasks keep theirs');
+  assert.ok(
+    t1().subtasks.every(s => s.timeEntries?.length),
+    'the original subtasks keep theirs',
+  );
 });
 
 test('A.dupProject strips timeEntries from every cloned task', () => {
@@ -517,8 +546,14 @@ test('A.dupProject strips timeEntries from every cloned task', () => {
   assert.ok(np, 'the project copy exists');
   const copies = D().tasks.filter(x => x.project === np.id);
   assert.equal(copies.length, 1, 'the tasks were cloned');
-  assert.ok(copies.every(x => !x.timeEntries?.length), 'no cloned task carries entries');
-  assert.ok(copies.every(x => x.subtasks.every(s => !s.timeEntries?.length)), 'no cloned subtask carries entries');
+  assert.ok(
+    copies.every(x => !x.timeEntries?.length),
+    'no cloned task carries entries',
+  );
+  assert.ok(
+    copies.every(x => x.subtasks.every(s => !s.timeEntries?.length)),
+    'no cloned subtask carries entries',
+  );
 });
 
 test('the recurrence clone (status → done on a recurring task) starts its next occurrence with an EMPTY history', () => {
@@ -531,7 +566,10 @@ test('the recurrence clone (status → done on a recurring task) starts its next
   assert.ok(next && next.id !== tk.id, 'the next occurrence was created');
   assert.equal(next.status, 'todo', 'reborn as todo');
   assert.ok(!next.timeEntries?.length, 'the next occurrence carries NO entries');
-  assert.ok(next.subtasks.every(s => !s.timeEntries?.length), 'no carried subtask entries either');
+  assert.ok(
+    next.subtasks.every(s => !s.timeEntries?.length),
+    'no carried subtask entries either',
+  );
   assert.equal(tk.timeEntries.length, 2, 'the completed occurrence keeps its history');
 });
 
@@ -546,14 +584,12 @@ test('the adopted revision is NOT published when the workspace switched mid-flig
       await api.loadWorkspace('beta');
       return { ok: true, status: 200, text: async () => JSON.stringify({ revision: 99 }) };
     }
-    if (path.endsWith('/api/workspaces/beta'))
-      return { ok: true, status: 200, text: async () => JSON.stringify({ ...WS_ROW, slug: 'beta', revision: 5 }) };
+    if (path.endsWith('/api/workspaces/beta')) return { ok: true, status: 200, text: async () => JSON.stringify({ ...WS_ROW, slug: 'beta', revision: 5 }) };
     if (/\/api\/workspaces\/acme$/.test(path)) return { ok: true, status: 200, text: async () => JSON.stringify(WS_ROW) };
     if (path.includes('/api/config')) return { ok: true, status: 200, text: async () => JSON.stringify({ app: 'projects', url: 'http://localhost' }) };
     if (path.includes('/api/auth/me')) return { ok: true, status: 200, text: async () => '{}' };
     return { ok: true, status: 200, text: async () => '{}' };
   };
-  const revBefore = api.revision;
   const r = await api.putWorkspace({ data: D() });
   assert.ok(r.ok, 'the PUT itself succeeded');
   assert.notEqual(api.revision, 99, 'a switched workspace must not adopt the stale revision');

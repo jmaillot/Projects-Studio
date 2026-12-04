@@ -67,14 +67,7 @@ import { registerCatalogue, tFor } from './src/core/i18n.js';
    definition shared with the client bundle (D-01/D-01a/D-03). */
 import { normalizeTaskSubtasks, validateSubtree } from './src/core/subtree.js';
 import { parseTimeRange, selectProjectTimeRows } from './src/core/project-time.js';
-import {
-  TIME_ERR,
-  diffTimeEntries,
-  healTimeEntriesForRead,
-  nodeHasTime,
-  subtreeTimeEntries,
-  timeToday,
-} from './src/core/time-entry-policy.js';
+import { TIME_ERR, diffTimeEntries, healTimeEntriesForRead, nodeHasTime, subtreeTimeEntries, timeToday } from './src/core/time-entry-policy.js';
 import { ssrfOk, pinnedFetch } from './webhook-ssrf.js';
 import { nextAttemptMs, isDead } from './webhook-retry.js';
 import { diffWebhookEvents, buildEnvelope, WEBHOOK_EVENTS } from './src/core/webhook-events.js';
@@ -2444,8 +2437,7 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
        admin. Admins manage archived projects; members do not re-time them. */
     const heldTimeNodeT = prev => {
       const archivedT =
-        storedProjectsT.get(prev.project)?.archived === true ||
-        (nextData.projects || []).some(p => p?.id === prev.project && p?.archived === true);
+        storedProjectsT.get(prev.project)?.archived === true || (nextData.projects || []).some(p => p?.id === prev.project && p?.archived === true);
       return !isAdminT && archivedT;
     };
     /* Preserve / hold: the node's stored entries re-attach byte-identical;

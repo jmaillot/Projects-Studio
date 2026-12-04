@@ -6683,7 +6683,12 @@ A.timePop = el => {
      id (D-17): a stable id makes a refused submit's retry an EDIT on the
      server, never a duplicate row. */
   const same =
-    prev && !prev.edit && !fresh.edit && prev.task === fresh.task && (prev.subtask || null) === (fresh.subtask || null) && (prev.entry || null) === (fresh.entry || null);
+    prev &&
+    !prev.edit &&
+    !fresh.edit &&
+    prev.task === fresh.task &&
+    (prev.subtask || null) === (fresh.subtask || null) &&
+    (prev.entry || null) === (fresh.entry || null);
   S.ui.timeDraft = same ? prev : fresh;
   openPop(el, { taskId: fresh.task, subtaskId: fresh.subtask || null, entryId: fresh.entry || null });
 };
@@ -6711,7 +6716,12 @@ A.timeSubmit = async () => {
   }
   /* The popover stays open through the await; a refusal keeps BOTH the
      draft and the form so the retry is an edit (D-17). */
-  const res = await commitTimeEntry({ taskId: d.task, subtaskId: d.subtask, entryId: d.entry, input: { id: d.id, minutes: Number(d.minutes), date: d.date, note: d.note || '' } });
+  const res = await commitTimeEntry({
+    taskId: d.task,
+    subtaskId: d.subtask,
+    entryId: d.entry,
+    input: { id: d.id, minutes: Number(d.minutes), date: d.date, note: d.note || '' },
+  });
   if (res.ok) {
     S.ui.timeDraft = null;
     S.ui.pop = null;

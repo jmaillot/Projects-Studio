@@ -53,7 +53,14 @@ before(async () => {
   doc.data.projects = [{ id: 'p_t', key: 'T', name: 'Time', private: false, members: [], lead: ownerMid, teams: [], allowInviteGuests: true }];
   doc.data.projOrder = ['p_t'];
   doc.data.tasks = [
-    { id: 't_done', project: 'p_t', title: 'Shipped work', status: 'done', labels: [], subtasks: [{ id: 's_a', parentId: null, position: 0, title: 'Part A', done: true }] },
+    {
+      id: 't_done',
+      project: 'p_t',
+      title: 'Shipped work',
+      status: 'done',
+      labels: [],
+      subtasks: [{ id: 's_a', parentId: null, position: 0, title: 'Part A', done: true }],
+    },
     { id: 't_open', project: 'p_t', title: 'Open work', status: 'todo', labels: [], subtasks: [] },
   ];
   assert.equal((await owner.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);
@@ -70,7 +77,8 @@ before(async () => {
   doc.data.projects[0].members = [memberMid];
   assert.equal((await owner.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);
 
-  const [invV] = (await owner.post('/api/workspaces/acme/invites', { emails: ['viewer@test.local'], role: 'viewer', scope: { projects: ['p_t'] } })).data.invites;
+  const [invV] = (await owner.post('/api/workspaces/acme/invites', { emails: ['viewer@test.local'], role: 'viewer', scope: { projects: ['p_t'] } })).data
+    .invites;
   viewer = (await signup(server.base, ACCOUNT('Viewer', 'viewer@test.local'))).client;
   assert.ok([200, 201].includes((await viewer.post(`/api/invites/${inviteToken(invV.url)}/accept`)).status));
 });
@@ -128,7 +136,14 @@ test('(d) malformed authorized input is a keyed 400 that rolls back', async () =
     { rows: [{ minutes: 30, date: todayParis(), note: 'x'.repeat(501) }], code: 'timeEntryNote' },
     { rows: [{ minutes: 30, date: todayParis(), note: 42 }], code: 'timeEntryNote' },
     { rows: ['junk'], code: 'timeEntryInvalid' },
-    { rows: [{ minutes: 30, id: 'dup_new_1', date: todayParis() }, { minutes: 45, id: 'dup_new_1', date: todayParis() }], code: 'timeEntryInvalid', why: 'duplicate incoming identity' },
+    {
+      rows: [
+        { minutes: 30, id: 'dup_new_1', date: todayParis() },
+        { minutes: 45, id: 'dup_new_1', date: todayParis() },
+      ],
+      code: 'timeEntryInvalid',
+      why: 'duplicate incoming identity',
+    },
   ];
   for (const { rows, code, why } of cases) {
     const live = (await member.get('/api/workspaces/acme')).data;
@@ -206,9 +221,17 @@ test('(g) a foreign row is held per-entry below admin; own changes on the same n
   withDb(server.dbPath, db => {
     const row = db.prepare('select doc from workspaces where slug = ?').get('acme');
     const doc = JSON.parse(row.doc);
-    doc.data.tasks.find(x => x.id === 't_open').timeEntries.push({
-      id: 'owner_row_1', memberId: ownerMid, minutes: 60, date: '2026-02-01', note: 'owner logged', created: 1, updated: 1,
-    });
+    doc.data.tasks
+      .find(x => x.id === 't_open')
+      .timeEntries.push({
+        id: 'owner_row_1',
+        memberId: ownerMid,
+        minutes: 60,
+        date: '2026-02-01',
+        note: 'owner logged',
+        created: 1,
+        updated: 1,
+      });
     db.prepare('update workspaces set doc = ? where slug = ?').run(JSON.stringify(doc), 'acme');
   });
 
@@ -229,8 +252,14 @@ test('(g) a foreign row is held per-entry below admin; own changes on the same n
     [{ code: 'timeEntryForbidden', project: 'p_t', task: 't_open', id: 'owner_row_1' }],
     'the scoped refusal carries coordinates',
   );
-  assert.ok(storedTask('t_open').timeEntries.some(e => e.id === 'member_row_1' && e.minutes === 20), 'own addition landed on the same node');
-  assert.ok((res.data.timeChanges || []).every(c => c.id !== 'owner_row_1'), 'no ack for a held row');
+  assert.ok(
+    storedTask('t_open').timeEntries.some(e => e.id === 'member_row_1' && e.minutes === 20),
+    'own addition landed on the same node',
+  );
+  assert.ok(
+    (res.data.timeChanges || []).every(c => c.id !== 'owner_row_1'),
+    'no ack for a held row',
+  );
 
   // A foreign DELETION attempt is held too.
   const live2 = (await member.get('/api/workspaces/acme')).data;
@@ -238,7 +267,10 @@ test('(g) a foreign row is held per-entry below admin; own changes on the same n
   doc2.data.tasks.find(x => x.id === 't_open').timeEntries = doc2.data.tasks.find(x => x.id === 't_open').timeEntries.filter(e => e.id !== 'owner_row_1');
   const res2 = await member.put('/api/workspaces/acme', { revision: live2.revision, doc: doc2 });
   assert.equal(res2.status, 200, `foreign-deletion hold: ${JSON.stringify(res2.data)}`);
-  assert.ok(storedTask('t_open').timeEntries.some(e => e.id === 'owner_row_1'), 'foreign deletion held');
+  assert.ok(
+    storedTask('t_open').timeEntries.some(e => e.id === 'owner_row_1'),
+    'foreign deletion held',
+  );
 
   // An ADMIN edits the foreign row: lands, keeps the stored author.
   const live3 = (await owner.get('/api/workspaces/acme')).data;
@@ -275,8 +307,14 @@ test('(h) structural deletions: a member cannot delete a time-bearing container;
   doc.data.tasks = doc.data.tasks.filter(t => t.id !== 't_hold');
   const res = await member.put('/api/workspaces/acme', { revision: live.revision, doc });
   assert.equal(res.status, 200);
-  assert.ok(storedDoc().data.tasks.some(t => t.id === 't_hold'), 'a time-bearing task survives a member deletion attempt');
-  assert.ok((res.data.refused || []).some(r => r.code === 'timeEntryProjectArchived' && r.task === 't_hold'), 'the deletion hold is scoped');
+  assert.ok(
+    storedDoc().data.tasks.some(t => t.id === 't_hold'),
+    'a time-bearing task survives a member deletion attempt',
+  );
+  assert.ok(
+    (res.data.refused || []).some(r => r.code === 'timeEntryProjectArchived' && r.task === 't_hold'),
+    'the deletion hold is scoped',
+  );
 
   // Same attempt on a task WITHOUT time deletes normally.
   live = (await member.get('/api/workspaces/acme')).data;
@@ -328,7 +366,10 @@ test('(i) archived projects hold member time mutations; admins still manage them
   doc.data.tasks.find(x => x.id === 't_done').timeEntries = [{ id: 'arch_1', minutes: 30, date: todayParis() }];
   const res = await member.put('/api/workspaces/acme', { revision: live.revision, doc });
   assert.equal(res.status, 200);
-  assert.ok((res.data.refused || []).some(r => r.code === 'timeEntryProjectArchived' && r.project === 'p_t'), 'scoped archived refusal');
+  assert.ok(
+    (res.data.refused || []).some(r => r.code === 'timeEntryProjectArchived' && r.project === 'p_t'),
+    'scoped archived refusal',
+  );
   assert.ok(!(storedTask('t_done').timeEntries || []).some(e => e.id === 'arch_1'), 'the archived-project mutation was held');
   assert.ok((res.data.timeChanges || []).length === 0, 'no ack for held rows');
 
@@ -338,7 +379,10 @@ test('(i) archived projects hold member time mutations; admins still manage them
   doc.data.tasks.find(x => x.id === 't_done').timeEntries = [{ id: 'admin_arch_1', minutes: 10, date: todayParis() }];
   const resA = await owner.put('/api/workspaces/acme', { revision: live.revision, doc });
   assert.equal(resA.status, 200);
-  assert.ok((storedTask('t_done').timeEntries || []).some(e => e.id === 'admin_arch_1'), 'admin time lands on archived projects');
+  assert.ok(
+    (storedTask('t_done').timeEntries || []).some(e => e.id === 'admin_arch_1'),
+    'admin time lands on archived projects',
+  );
 
   // Un-archive for the remaining tests.
   live = (await owner.get('/api/workspaces/acme')).data;
@@ -353,7 +397,9 @@ test('(j) a compound project move holds every time mutation on the subtree', asy
   let doc = structuredClone(live.doc);
   doc.data.projects.push({ id: 'p_u', key: 'U', name: 'Other', private: false, members: [memberMid, ownerMid], lead: ownerMid, teams: [] });
   doc.data.projOrder.push('p_u');
-  doc.data.tasks.find(x => x.id === 't_done').timeEntries = [{ id: 'keep_1', memberId: memberMid, minutes: 30, date: '2026-02-03', note: '', created: 1, updated: 1 }];
+  doc.data.tasks.find(x => x.id === 't_done').timeEntries = [
+    { id: 'keep_1', memberId: memberMid, minutes: 30, date: '2026-02-03', note: '', created: 1, updated: 1 },
+  ];
   assert.equal((await owner.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);
 
   // Member moves t_done to p_u AND edits time in the same PUT: the edit
@@ -386,7 +432,10 @@ test('(k) a member-tz edit in the same PUT does not move the validation boundary
   doc.data.tasks.find(x => x.id === 't_done').timeEntries = [{ id: 'tz_entry_1', minutes: 25, date: todayParis() }];
   const res = await member.put('/api/workspaces/acme', { revision: live.revision, doc });
   assert.equal(res.status, 200);
-  assert.ok(storedTask('t_done').timeEntries.some(e => e.id === 'tz_entry_1'), 'validated against the stored tz');
+  assert.ok(
+    storedTask('t_done').timeEntries.some(e => e.id === 'tz_entry_1'),
+    'validated against the stored tz',
+  );
 });
 
 test('(l) the server owns the time audit: claims and id collisions are ignored', async () => {
@@ -410,8 +459,24 @@ test('(l) the server owns the time audit: claims and id collisions are ignored',
   const live2 = (await member.get('/api/workspaces/acme')).data;
   const doc2 = structuredClone(live2.doc);
   const before2 = storedDoc().data.activity.length;
-  doc2.data.activity.unshift({ id: actId, by: memberMid, verb: 'loggedTimeOn', task: 't_done', project: 'p_t', at: Date.now(), extra: { kind: 'timeSet', minutes: 9999 } });
-  doc2.data.activity.unshift({ id: 'forge_1', by: memberMid, verb: 'removedTimeOn', task: 't_done', project: 'p_t', at: Date.now(), extra: { kind: 'timeSet', minutes: 1 } });
+  doc2.data.activity.unshift({
+    id: actId,
+    by: memberMid,
+    verb: 'loggedTimeOn',
+    task: 't_done',
+    project: 'p_t',
+    at: Date.now(),
+    extra: { kind: 'timeSet', minutes: 9999 },
+  });
+  doc2.data.activity.unshift({
+    id: 'forge_1',
+    by: memberMid,
+    verb: 'removedTimeOn',
+    task: 't_done',
+    project: 'p_t',
+    at: Date.now(),
+    extra: { kind: 'timeSet', minutes: 1 },
+  });
   const put2 = await member.put('/api/workspaces/acme', { revision: live2.revision, doc: doc2 });
   assert.equal(put2.status, 200, `forge PUT: ${JSON.stringify(put2.data)}`);
   const after2 = storedDoc().data.activity;
@@ -430,7 +495,15 @@ test('(m) reads are symmetric: a scoped viewer sees project time; fold boundarie
   const live = (await owner.get('/api/workspaces/acme')).data;
   const doc = structuredClone(live.doc);
   doc.data.projects.push({ id: 'p_priv', key: 'P', name: 'Secret', private: true, members: [ownerMid], lead: ownerMid, teams: [] });
-  doc.data.tasks.push({ id: 't_priv', project: 'p_priv', title: 'Hidden work', status: 'todo', labels: [], timeEntries: [{ id: 'priv_1', memberId: ownerMid, minutes: 500, date: '2026-02-04', note: '', created: 1, updated: 1 }], subtasks: [] });
+  doc.data.tasks.push({
+    id: 't_priv',
+    project: 'p_priv',
+    title: 'Hidden work',
+    status: 'todo',
+    labels: [],
+    timeEntries: [{ id: 'priv_1', memberId: ownerMid, minutes: 500, date: '2026-02-04', note: '', created: 1, updated: 1 }],
+    subtasks: [],
+  });
   assert.equal((await owner.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);
   const asMember = (await member.get('/api/workspaces/acme')).data.doc.data;
   assert.ok(!asMember.tasks.some(t => t.id === 't_priv'), 'hidden time never leaves the fold');
@@ -460,6 +533,10 @@ test('(f) the read projection heals a slipped-through stored doc without failing
   );
   assert.equal(fresh.timeEntries[0].date, '2026-01-15', 'a historical date is never compared against the reader’s today');
   assert.equal(fresh.timeEntries[0].memberId, memberMid, 'attribution survives');
-  assert.equal(JSON.stringify(fresh.timeEntries[1]), JSON.stringify({ id: 'extra', memberId: memberMid, minutes: 30, date: '2026-02-14', note: '', created: 1, updated: 1 }), 'unknown fields stripped, canonical shape');
+  assert.equal(
+    JSON.stringify(fresh.timeEntries[1]),
+    JSON.stringify({ id: 'extra', memberId: memberMid, minutes: 30, date: '2026-02-14', note: '', created: 1, updated: 1 }),
+    'unknown fields stripped, canonical shape',
+  );
   assert.ok(isTimeDate('2028-02-29') && !isTimeDate('2027-02-29'), 'the calendar predicate knows leap days');
 });

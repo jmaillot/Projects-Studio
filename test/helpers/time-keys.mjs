@@ -83,8 +83,4 @@ export const TIME_PRESET_MINUTES = [15, 30, 60, 120];
 
 /* 04's time sheet export reuses the existing export-error keys instead of
    new duplicates — listed here so the sweep asserts their presence. */
-export const TIME_EXPORT_REUSED_KEYS = [
-  'err.exportInvalidRequest',
-  'err.exportForbidden',
-  'err.exportFailed',
-];
+export const TIME_EXPORT_REUSED_KEYS = ['err.exportInvalidRequest', 'err.exportForbidden', 'err.exportFailed'];

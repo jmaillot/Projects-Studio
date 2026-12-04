@@ -148,7 +148,10 @@ test('an own edit keeps the stored author and the created instant', () => {
   const v = diff({ prev: [stored({ minutes: 30 })], incoming: [row({ id: 'e_1', minutes: 45 })] });
   assert.equal(v.ok, true);
   assert.deepEqual(v.rows[0], { ...stored({ minutes: 45 }), updated: 5000 });
-  assert.deepEqual(v.changes.map(c => [c.kind, c.id, c.minutes]), [['edited', 'e_1', 45]]);
+  assert.deepEqual(
+    v.changes.map(c => [c.kind, c.id, c.minutes]),
+    [['edited', 'e_1', 45]],
+  );
 });
 
 test('a foreign edit is held byte-identical below admin, with a scoped refusal', () => {
@@ -189,7 +192,10 @@ test('omitted stored rows are deletion requests with ownership rules', () => {
   const own = diff({ prev: [stored()], incoming: [] });
   assert.equal(own.ok, true);
   assert.deepEqual(own.rows, []);
-  assert.deepEqual(own.changes.map(c => c.kind), ['removed']);
+  assert.deepEqual(
+    own.changes.map(c => c.kind),
+    ['removed'],
+  );
   assert.equal(own.changes[0].minutes, 30, 'a removal audits the STORED minutes');
 
   const foreign = diff({ prev: [stored({ memberId: 'm_other' })], incoming: [] });
@@ -199,7 +205,10 @@ test('omitted stored rows are deletion requests with ownership rules', () => {
 
   const admin = diff({ prev: [stored({ memberId: 'm_other' })], incoming: [], isAdmin: true });
   assert.deepEqual(admin.rows, []);
-  assert.deepEqual(admin.changes.map(c => c.kind), ['removed']);
+  assert.deepEqual(
+    admin.changes.map(c => c.kind),
+    ['removed'],
+  );
 });
 
 test('mixed own and foreign rows on one node land independently', () => {
@@ -224,8 +233,8 @@ test('holdCode holds every mutation under the caller’s scoped code', () => {
   assert.deepEqual(v.rows, [stored()], 'stored time rides byte-identical');
   assert.deepEqual(v.changes, [], 'no audit rows from a held node');
   assert.deepEqual(v.refusals, [
-    { code: TIME_ERR.archived, id: 'e_1' }, /* the held edit */
-    { code: TIME_ERR.archived, id: null }, /* the held addition */
+    { code: TIME_ERR.archived, id: 'e_1' } /* the held edit */,
+    { code: TIME_ERR.archived, id: null } /* the held addition */,
   ]);
 });
 
@@ -244,10 +253,7 @@ test('nodeHasTime tolerates junk and reads the whole subtree', () => {
 test('subtreeTimeEntries carries the subtask coordinate', () => {
   const node = {
     timeEntries: [{ id: 'r1' }],
-    subtasks: [
-      { id: 's1', timeEntries: [{ id: 'a1' }, { junk: true }] },
-      { id: 's2' },
-    ],
+    subtasks: [{ id: 's1', timeEntries: [{ id: 'a1' }, { junk: true }] }, { id: 's2' }],
   };
   assert.deepEqual(subtreeTimeEntries(node), [
     { subtaskId: null, entry: { id: 'r1' } },
@@ -269,7 +275,10 @@ test('the read heal never fails a read and keeps departed attribution', () => {
     ],
   };
   healTimeEntriesForRead(node);
-  assert.deepEqual(node.timeEntries.map(e => e.id), ['ok', 'x']);
+  assert.deepEqual(
+    node.timeEntries.map(e => e.id),
+    ['ok', 'x'],
+  );
   assert.equal(node.timeEntries[0].memberId, 'm_gone');
   assert.equal('smuggled' in node.timeEntries[1], false);
 });

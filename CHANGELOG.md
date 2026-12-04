@@ -7,6 +7,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.21.4] — 2026-12-04 — Phase 146 planning docs (patch)
+
+- No code changes — planning-session release: captured Phase 146 context (`docs(146)`) and state update.
+
 ## [3.21.3] — 2026-12-04 — Wiki switcher dedupe + hardening (Phase 145, patch)
 
 - Deduplicated wiki language-switcher target selection through the tested `switcherTarget` helper — 66/66 public HTML responses byte-identical (Phase 145, WIKI-01)

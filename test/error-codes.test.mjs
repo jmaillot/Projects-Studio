@@ -282,6 +282,8 @@ const CLIENT_ONLY_ERR_CODES = [
   'smbSessionExpired', // 100-03: same client-only probe-class mapping
   'smbGeneric', // 100-03: same client-only probe-class mapping
   'smbDialectUnsupported', // 100-03: same client-only probe-class mapping (OQ-3 sentinel split)
+  'timeEntryForbidden', // 143-01: scoped per-entry hold refusal carried in the PUT refused[] array via the policy's TIME_ERR constant — never a fail() emission
+  'timeEntryProjectArchived', // 143-01: the D-15 archived-hold refusal in the PUT refused[] array (TIME_ERR.archived) — same class
 ];
 
 test('reverse parity: every catalogued err.* code is emitted by server.js or allowlisted as client-side', () => {

@@ -83,7 +83,7 @@ export function safeTimeId(v) {
   return typeof v === 'string' && TIME_ID_RE.test(v) ? v : null;
 }
 
-/* Canonicalize one accepted NEW entry. `actorId` and `stamp` are
+/* Canonicalize one accepted NEW entry. actorId and stamp are
    authoritative server inputs (authenticated membership + server
    clock) — the incoming row never carries identity or metadata
    (T-143-02). Only minutes/date/note are accepted from the payload. */

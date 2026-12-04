@@ -2541,7 +2541,7 @@
   "a11y.deleteTimeEntry": "Supprimer l’entrée de temps",
   "a11y.timeTotal": "Temps total {total}",
   "page.columns.time": "Temps",
-  "a11y.timeChip": "Temps saisi pour {name} : {total}",
+  "a11y.timeChip": "Temps saisi pour {name} : {total}",
   "act.verb.loggedTimeOn": "a saisi du temps sur",
   "act.verb.editedTimeOn": "a modifié le temps sur",
   "act.verb.removedTimeOn": "a supprimé du temps sur",

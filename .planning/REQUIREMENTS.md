@@ -9,11 +9,11 @@
 ### Wiki Debt
 
 - [x] **WIKI-01**: The "missing slug → disabled switcher" rule is implemented in exactly one place — the tested `wiki-site.js` helper — with server.js calling it (dedupe; behavior byte-identical, corpus-wide test fence stays green)
-- [ ] **WIKI-02**: A Playwright E2E spec fences the wiki at the HTTP level: public reachability, EN/FR switcher behavior (incl. missing-slug case), and search rendering — closing the WIKI-09 audit gap, following the existing `e2e/` harness pattern with no flakes (no sleeps/networkidle)
+- [x] **WIKI-02**: A Playwright E2E spec fences the wiki at the HTTP level: public reachability, EN/FR switcher behavior (incl. missing-slug case), and search rendering — closing the WIKI-09 audit gap, following the existing `e2e/` harness pattern with no flakes (no sleeps/networkidle)
 
 ### OIDC
 
-- [ ] **OIDC-01**: The inert `api.oidcMode` client getter (getter/state/ingest in `src/core/api.js`) is removed with no UI or behavioral change; the server `/api/config` field stays untouched (test/doc-pinned)
+- [x] **OIDC-01**: The inert `api.oidcMode` client getter (getter/state/ingest in `src/core/api.js`) is removed with no UI or behavioral change; the server `/api/config` field stays untouched (test/doc-pinned)
 
 ### CI Stability
 
@@ -44,8 +44,8 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | WIKI-01 | Phase 145 | Complete |
-| WIKI-02 | Phase 146 | Pending |
-| OIDC-01 | Phase 146 | Pending |
+| WIKI-02 | Phase 146 | Complete |
+| OIDC-01 | Phase 146 | Complete |
 | CI-01 | Phase 147 | Pending |
 | HYG-01 | Phase 147 | Pending |
 

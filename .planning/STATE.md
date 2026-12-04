@@ -4,17 +4,17 @@ milestone: v3.21
 milestone_name: Stabilization & Debt Clearing
 current_phase: 146
 current_phase_name: Playwright Wiki Fence + OIDC Getter Cleanup
-status: executing
-stopped_at: Phase 146 context gathered
-last_updated: "2026-12-04T20:26:12.822Z"
+status: verifying
+stopped_at: Completed 146-02-PLAN.md
+last_updated: "2026-12-04T21:11:27.649Z"
 last_activity: 2026-12-04
 last_activity_desc: Phase 146 execution started
-state_head: eddfb638dfd66c084779a0045e5b78813d7d3bf3
+state_head: 5bb863d1573fd4a59c2dfd3d8d00bdadeb52fddf
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 3
   percent: 33
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 Phase: 146 (Playwright Wiki Fence + OIDC Getter Cleanup) — EXECUTING
 Plan: 2 of 2
-Status: Executing Phase 146 — plan 01 complete
+Status: Phase complete — ready for verification
 Last activity: 2026-12-04 — 146-01 complete (wiki fence + CI gate, 2 commits)
 
 Progress: [███░░░░░░░] 33%
@@ -48,6 +48,7 @@ Progress: [███░░░░░░░] 33%
 |------|----------|-------|-------|
 | Phase 145 P01 | 6m39s | 3 tasks | 6 files |
 | Phase 146 P01 | ~40m | 2 tasks | 6 files |
+| Phase 146 P02 | ~35m | 2 tasks | 1 files |
 
 ## Requirements Coverage (5/5 mapped)
 
@@ -68,6 +69,8 @@ Progress: [███░░░░░░░] 33%
 - Wiki fence lands AFTER Phase 145 so it fences fixed behavior; 10× green at retries=0 required — must not become the 4th CI flake
 - CI-01 follows the v3.12/v3.13 protocol: root-cause with evidence first, bounded waits/deterministic sequencing, ×20 isolated proof; no retry masking
 - 146-01: Playwright 1.65 handles SIGINT only — the wiki runner translates every received interrupt into SIGINT for the CLI and propagates the received signal's own exit status (130/143); discovered live by the SIGTERM lifecycle probe
+- [Phase 146]: D-06/D-07: dead client oidcMode state/getter/ingest removed from src/core/api.js; /api/config field untouched; 137-SSO-AUDIT annotated-not-rewritten (5bb863d1)
+- [Phase 146]: npm test composition at phase-start anchor is 3370 tests (ROADMAP 3368 baseline stale); backup-scheduler:171 flaky under full-suite load — reported, not fixed, logged deferred + WINDOWS
 
 ### Blockers
 
@@ -82,7 +85,7 @@ Progress: [███░░░░░░░] 33%
 
 ## Session Continuity
 
-**Last session:** 2026-12-04T19:35:02.588Z
-**Stopped at:** 146-01 complete — wiki fence committed (326e5a17, 9e3232fb), SUMMARY written
-**Resume file:** .planning/phases/146-playwright-wiki-fence-oidc-getter-cleanup/146-01-SUMMARY.md
+**Last session:** 2026-12-04T21:11:27.613Z
+**Stopped at:** Completed 146-02-PLAN.md
+**Resume file:** None
 - **Next:** execute 146-02 (OIDC getter removal)

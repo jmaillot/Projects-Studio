@@ -37,4 +37,12 @@
 
 ## Traceability
 
-*Filled by roadmap: requirement → phase mapping.*
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| WIKI-01 | Phase 145 | Pending |
+| WIKI-02 | Phase 146 | Pending |
+| OIDC-01 | Phase 146 | Pending |
+| CI-01 | Phase 147 | Pending |
+| HYG-01 | Phase 147 | Pending |
+
+Coverage: 5/5 v1 requirements mapped ✓ (no orphans, no duplicates)

@@ -2,6 +2,7 @@
 
 ## Milestones
 
+- 🚧 **v3.21 Stabilization & Debt Clearing** — Phases 145-147 (in progress, started 2026-12-04)
 - ✅ **v3.20 Time-Tracking MCP Tools** — Phase 144 (shipped 2026-12-04)
 - ✅ **v3.19 Time Tracking — Core** — Phase 143 (shipped 2026-12-04)
 - ✅ **v3.18 SSO Generic-IdP Extension** — Phases 138-142 (shipped 2026-12-03)
@@ -61,19 +62,55 @@ Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
 
 </details>
 
+## Current Milestone: v3.21 Stabilization & Debt Clearing
+
+**Goal:** Clear all standing carried debt — the wiki `switcherTarget` dedupe, the wiki's missing Playwright fence, the inert `api.oidcMode` client getter, the group-mappings CI flake, and the (already-discharged) lint-gate record — returning the project to a fully green, documented baseline.
+
+**Constraints:** zero new runtime dependencies, zero DDL, zero pin moves (pin counts NET-ZERO); suite baseline 3368 tests / 0 fail / 32 skipped must hold or improve. Deferred by owner decision: wiki search empty state, 404 breadcrumb fix, tfa-multi-factor T2, backup-scheduler overlap, start/stop timer (SEED-261203-7kp — trigger not met). `switcherTarget` may only be deduped (wired), never deleted — it is the tested canonical form of a locked security rule.
+
+### Phase 145: Wiki Render Debt — `switcherTarget` Dedupe
+
+**Goal:** The "missing slug → disabled switcher" rule lives in exactly one place — the tested `wiki-site.js` helper — with server.js's renderPage call site wired to it; shipped wiki behavior is byte-identical.
+**Depends on:** Nothing (first phase of the milestone)
+**Requirements:** WIKI-01
+**Success Criteria** (what must be TRUE):
+  1. server.js's renderPage call site imports and calls the `switcherTarget` helper from `src/core/wiki-site.js` — no second inline copy of the predicate remains in server.js
+  2. The `wiki-site.js` helper is NOT deleted (dedupe, not removal); its unit tests pass with assertions byte-identical
+  3. Public `/wiki/{en,fr}/` pages render byte-identically before/after the change (anonymous render comparison, per the v3.17 two-anonymous-renders pattern)
+  4. The wiki corpus test fence (`wiki-i18n`, `wiki-phase-gate` and siblings) passes untouched — the baseline count moves only if new pins were added, never downward
+
+**Plans:** TBD
+**Research flag:** plan-time decision — adapt the call site to the helper's `/wiki/{lang}/`-prefixed contract, or retitle the contract to slug-or-null; wiki-i18n's 13 rows are the blast radius either way.
+
+### Phase 146: Playwright Wiki Fence + OIDC Getter Cleanup
+
+**Goal:** The wiki is fenced at the HTTP level by a new Playwright spec pinning fixed behavior (closing the WIKI-09 audit gap), and the inert `api.oidcMode` client getter is removed with zero UI or server change. The two items are file-disjoint (e2e/wiki files vs `src/core/api.js`) and ride the same phase; the fence lands after Phase 145 so it fences fixed behavior.
+**Depends on:** Phase 145 (fence must assert final wiki behavior)
+**Requirements:** WIKI-02, OIDC-01
+**Success Criteria** (what must be TRUE):
+  1. A new `e2e/wiki.spec.mjs` (existing `@playwright/test` devDep, existing `e2e/` harness pattern — no sleeps, no `networkidle`, no weakened assertions) covers: public reachability of `/wiki/*` without an account, the EN/FR switcher over real HTTP including the missing-slug disabled case, and search rendering
+  2. The wiki fence passes 10× consecutive at retries=0 — it does not become the 4th CI flake
+  3. `api.oidcMode` getter/state/ingest is removed from `src/core/api.js`; grep confirms no UI consumer or dangling reference; stale 137-SSO-AUDIT grep-count evidence annotated (annotate-not-rewrite)
+  4. The server `/api/config` oidc field is untouched — its byte-pins and doc-contract tests pass unchanged; any server.js OIDC diff is a STOP
+
+**Plans:** TBD
+**Research flag:** dedicated `e2e/wiki.playwright.config.mjs` vs the shared config is a plan-time decision (separate config only if wiki-specific boot env is needed).
+
+### Phase 147: CI Stabilization & Green-Baseline Close-out
+
+**Goal:** The group-mappings PATCH ladder flake is root-caused and stabilized (not masked), and the milestone closes on a trustworthy fully-green baseline: lint/format gates verified green with evidence, stale records annotated, and the final full-suite run doubling as the milestone close-out proof.
+**Depends on:** Phases 145-146 (evidence runs need the final code state)
+**Requirements:** CI-01, HYG-01
+**Success Criteria** (what must be TRUE):
+  1. The group-mappings PATCH ladder test is root-caused with evidence (trace/log, per the v3.12/v3.13 protocol) and stabilized via bounded waits / deterministic sequencing — no retry masking, no assertion weakening; green ×20 isolated
+  2. Full-suite gate at `--test-concurrency=2`: ≥3368 tests / 0 fail / 32 skipped, on an undisturbed run — none of the documented CI flakes fires
+  3. `npm run lint` exits 0 and `npx prettier --check .` is clean, with evidence captured in the phase artifact; the stale "accepted eslint errors" records in PROJECT.md/MILESTONES.md are annotated as discharged (annotate-not-rewrite)
+  4. CI is green end-to-end, including docker smoke
+
+**Plans:** TBD
+**Research flag:** flake root causes are hypotheses, not proven — the throttle-clock question needs server-side verification before the fix; `/dev/shm` capacity and tmp-path assumptions verified if an env lever is considered.
+
 ## Next Milestone
 
-**Not yet defined.** Standing candidates: start/stop timer (SEED-261203-7kp — trigger NOT yet met: needs logged-usage evidence that preset logging underperforms; do not surface early), wiki debts (dead `switcherTarget`, no search empty state, empty 404 breadcrumb anchor, no Playwright fence), inert `api.oidcMode` getter, batched CI-flake stabilization. Run `/gsd-new-milestone` when ready.
+**Not yet defined.** Standing candidates: wiki search empty state + 404 breadcrumb fix (deferred this milestone by owner decision), tfa-multi-factor T2 flake, backup-scheduler overlap (check v3.13 fix regression first), start/stop timer (SEED-261203-7kp — trigger NOT met: needs logged-usage evidence; do not surface early). Run `/gsd-new-milestone` when v3.21 ships.
 
-### Phase 143: Time Tracking — Core
-
-**Goal:** Per-task minute logging (presets + custom) on tasks and subtasks, written through the server API; subtree rollup with ONE shared "effective minutes" definition (double-count discipline — sum leaves, never parent+children naively); log UI in the task drawer; Time page with entries list, per-project/per-member rollups, date filter, xlsx export. Primary user: capacity/insight-driven team leads (see .planning/notes/time-tracking-exploration.md, D1–D4). MCP tools and start/stop timer deliberately deferred (SEED-261203-09i, SEED-261203-7kp).
-**Requirements**: TT-01..TT-07 (assigned at planning; see PLAN frontmatter)
-**Depends on:** Phase 142
-**Plans:** 4/4 plans executed
-
-Plans:
-- [x] 143-01-PLAN.md — Tracer + shared helpers (effectiveMinutes/fmtMinutes) + server funnel normalize/validation/ownership (D-01, D-07, D-11, D-14, D-16)
-- [x] 143-02-PLAN.md — Drawer logging UX: logtime popover, entries list, staged delete, subtask affordance, activity verbs (D-03..D-05, D-12, D-13, D-17, D-18)
-- [x] 143-03-PLAN.md — Display surfaces: table Time column, board/list chips, drawer focus (D-06, D-19, D-20)
-- [x] 143-04-PLAN.md — Project Time tab + xlsx export + ×5 i18n inventory sweep (D-08..D-10, D-21)

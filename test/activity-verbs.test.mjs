@@ -18,7 +18,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import en from '../src/locales/en.json' with { type: 'json' };
 import fr from '../src/locales/fr.json' with { type: 'json' };
-import { t } from '../src/core/i18n.js';
+import { t, fmtMinutes } from '../src/core/i18n.js';
 
 /* The modules that depend on the Vite-generated virtual:icons module are loaded
    dynamically after the stub loader is registered — under plain Node, the
@@ -38,7 +38,7 @@ globalThis.addEventListener = () => {};
 globalThis.removeEventListener = () => {};
 globalThis.matchMedia = () => ({ addEventListener: () => {} });
 register('./virtual-icons-loader.mjs', import.meta.url);
-const { VERB_KEYS, actCategory, actExtraHtml } = await import('../src/components/task-list.js');
+const { VERB_KEYS, actCategory, actExtraHtml, verbLabel } = await import('../src/components/task-list.js');
 const { esc } = await import('../src/core/utils.js');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -264,4 +264,45 @@ test('the structured extras the converted seed stores render translated', () => 
     `<span class="muted">${esc(t('act.extra.statusMoved', { from: t('task.status.todo'), to: t('task.status.review') }))}</span>`,
     'the converted seed extras must render through the catalogue, not just be suppressed',
   );
+});
+
+/* ---------- 4. the server-generated time verbs (Phase 143, D-12) ---------- */
+
+/* The time activity rows are SERVER-generated: Plan 01's audit writes
+   loggedTimeOn / editedTimeOn / removedTimeOn with { kind: 'timeSet',
+   minutes } extras (stored minutes on removal). The client merge
+   reserves their ids and DROPS incoming rows claiming the verbs — so
+   these fixtures never appear at a logAct( call site, and the writer
+   scanner above cannot see them. They are pinned here explicitly. */
+const TIME_VERBS = ['loggedTimeOn', 'editedTimeOn', 'removedTimeOn'];
+
+test('the three server time verbs resolve through VERB_KEYS — never a machine id in the feed', () => {
+  for (const verb of TIME_VERBS) {
+    assert.ok(VERB_KEYS[verb], `the server verb has no act.verb.* mapping: ${JSON.stringify(verb)}`);
+    assert.ok(en[VERB_KEYS[verb]], `the mapping key has no en entry: ${VERB_KEYS[verb]}`);
+    assert.ok(fr[VERB_KEYS[verb]], `the mapping key has no fr entry: ${VERB_KEYS[verb]}`);
+    assert.notEqual(verbLabel(verb), verb, `the time verb renders as its machine id: ${verb}`);
+  }
+});
+
+test('the time verbs stay outside the three filters — time remains in All only', () => {
+  for (const verb of TIME_VERBS) assert.equal(actCategory(verb), null, `a time verb leaked into a filter: ${verb}`);
+  assert.equal(actCategory('commented on'), 'comments', 'the pinned legacy selection changed');
+  assert.equal(actCategory('moved'), 'status', 'the pinned legacy selection changed');
+  assert.equal(actCategory('createdProject'), 'projects', 'the pinned legacy selection changed');
+});
+
+test('a timeSet extra renders the shared-formatter duration — never a raw number', () => {
+  assert.equal(
+    actExtraHtml({ kind: 'timeSet', minutes: 90 }),
+    `<span class="muted">${esc(t('act.extra.timeSet', { value: fmtMinutes(90) }))}</span>`,
+    'the timeSet extra does not compose through act.extra.timeSet with the shared formatter',
+  );
+  assert.equal(
+    actExtraHtml({ kind: 'timeSet', minutes: 30 }),
+    `<span class="muted">${esc(t('act.extra.timeSet', { value: fmtMinutes(30) }))}</span>`,
+    'the removal extra (stored minutes) diverges from the shared formatter',
+  );
+  assert.ok(en['act.extra.timeSet'].includes('{value}') && fr['act.extra.timeSet'].includes('{value}'), 'act.extra.timeSet lost its {value} placeholder');
+  assert.doesNotMatch(actExtraHtml({ kind: 'timeSet', minutes: 90 }), /90m?,?m/, 'a raw minute number leaked past the formatter');
 });

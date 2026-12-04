@@ -3,7 +3,7 @@
    ===================================================================== */
 import { ago, esc, relDate } from '../core/utils.js';
 /* The row and cell functions take a task parameter named t, so the catalogue lookup is imported under an alias. */
-import { t as tMsg, formatDate, fmtEstimate } from '../core/i18n.js';
+import { t as tMsg, formatDate, fmtEstimate, fmtMinutes } from '../core/i18n.js';
 import { ic } from '../core/icons.js';
 import { PR, ST } from '../core/constants.js';
 import { D, S, commentsOf, isOver, mem, pColor, proj, task, taskProg } from '../core/store.js';
@@ -194,6 +194,15 @@ export const VERB_KEYS = {
   completedSubtaskOn: 'act.verb.completedSubtaskOn',
   'reopened subtask on': 'act.verb.reopenedSubtaskOn',
   reopenedSubtaskOn: 'act.verb.reopenedSubtaskOn',
+  /* Phase 143 (D-12): the three SERVER-generated time verbs — Plan 01's
+     audit writes them and the client merge reserves their ids (incoming
+     rows claiming the verbs are dropped), so no logAct( site ever stores
+     them. They still must resolve, or a real time row renders its
+     machine id in the feed. Time stays OUTSIDE the three filters
+     (actCategory → null): the All feed is the only place it appears. */
+  loggedTimeOn: 'act.verb.loggedTimeOn',
+  editedTimeOn: 'act.verb.editedTimeOn',
+  removedTimeOn: 'act.verb.removedTimeOn',
   'changed status of project': 'act.verb.projectStatusChanged',
   projectStatusChanged: 'act.verb.projectStatusChanged',
 };
@@ -267,6 +276,10 @@ const EXTRA_VARS = {
   subtaskConverted: { key: 'act.extra.into', vars: e => ({ value: e.value }) },
   subtaskMoved: { key: 'act.extra.quoted', vars: e => ({ value: e.value }) },
   quoted: { key: 'act.extra.quoted', vars: e => ({ value: e.value }) },
+  /* Phase 143 (D-12/D-11): the server time extras. `minutes` is the STORED
+     minutes — on a removal it is the deleted entry's minutes — so the
+     duration must go through THE shared formatter, never a raw number. */
+  timeSet: { key: 'act.extra.timeSet', vars: e => ({ value: fmtMinutes(e.minutes) }) },
   movedToProject: { key: 'act.extra.to', vars: e => ({ value: proj(e.value)?.name || e.value }) },
   projStatusSet: { key: 'act.extra.to', vars: e => ({ value: tMsg('project.status.' + e.value) }) },
 };

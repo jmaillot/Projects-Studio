@@ -2510,7 +2510,7 @@
   "page.time.title": "Time tracking",
   "page.time.emptyTitle": "No time logged",
   "page.time.emptyBody": "Log time from any task to see it roll up here.",
-  "page.time.export": "Export CSV",
+  "page.time.export": "Export xlsx",
   "page.time.unlabeled": "No label",
   "page.time.col.task": "Task",
   "page.time.col.member": "Member",

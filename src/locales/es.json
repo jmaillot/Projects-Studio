@@ -2510,7 +2510,7 @@
   "page.time.title": "Seguimiento del tiempo",
   "page.time.emptyTitle": "Sin tiempo registrado",
   "page.time.emptyBody": "Registra tiempo desde cualquier tarea para verlo acumularse aquí.",
-  "page.time.export": "Exportar CSV",
+  "page.time.export": "Exportar xlsx",
   "page.time.unlabeled": "Sin etiqueta",
   "page.time.col.task": "Tarea",
   "page.time.col.member": "Miembro",

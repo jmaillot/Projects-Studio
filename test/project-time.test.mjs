@@ -466,7 +466,7 @@ test('the CTA renders only through the gate predicate', () => {
   withServerMode(true, () => {
     const html = projTime(p);
     assert.ok(html.includes('data-a="timeExport"'), 'the member+ lead sees the Download CTA');
-    assert.ok(html.includes('Export CSV'), 'the localized export label (page.time.export English oracle)');
+    assert.ok(html.includes('Export xlsx'), 'the localized export label (page.time.export English oracle)');
   });
   withServerMode(false, () => {
     const html = projTime(p);

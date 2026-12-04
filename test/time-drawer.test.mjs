@@ -213,7 +213,7 @@ test('the drawer renders the Time prop and section; the popover switch has the l
   assert.ok(drawer.includes('timePillHtml'), 'the kv props carry the time pill');
   assert.ok(drawer.includes('timeSectionHtml'), 'the drawer body carries the Time section');
   assert.ok(drawer.includes("from '../features/time-drawer.js'"), 'the drawer imports the shared module');
-  assert.ok(drawer.includes('logTime: true'), 'the drawer checklist opts into the log affordance');
+  assert.ok(drawer.includes('logTime: timeAccess(t).canLog'), 'the drawer checklist opts into the log affordance ONLY through the access gate (UAT F1)');
   const pops = source('src/overlays/popovers.js');
   assert.ok(pops.includes("case 'logtime':"), 'popHtml switches on the logtime case');
   const detail = source('src/features/subtask-detail.js');

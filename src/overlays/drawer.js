@@ -13,7 +13,7 @@ import { actExtraHtml, cellAssignee, cellDue, cellPrio, cellProject, cellStatus,
 import { modalHtml } from './modals.js';
 import { popHtml, RECUR } from './popovers.js';
 /* Phase 143 (143-02): the drawer-only Time surfaces — the shared module. */
-import { timePillHtml, timeSectionHtml } from '../features/time-drawer.js';
+import { timeAccess, timePillHtml, timeSectionHtml } from '../features/time-drawer.js';
 /* The stored recur value's catalogue key. */
 const RECUR_KEY = Object.fromEntries(RECUR.map(x => [x.stored, x.key]));
 import { paletteHtml } from './palette.js';
@@ -122,7 +122,7 @@ export function drawerHtml(t) {
       </div>
 
       <div class="dsec"><div class="dsec-h"><h3>${tMsg('modal.subtasks')}</h3><span class="cnt num">${lsd}/${leaves.length}</span>${t.subtasks.length ? `<span style="width:90px;display:flex">${progBar(taskProg(t), lsd === leaves.length ? 'green' : '')}</span>` : ''}</div>
-        ${t.subtasks.length ? (treeChecklist.fn ? treeChecklist.fn(t, { fxc, logTime: true }) : '') : ''}
+        ${t.subtasks.length ? (treeChecklist.fn ? treeChecklist.fn(t, { fxc, logTime: timeAccess(t).canLog }) : '') : ''}
         <div class="subt" style="color:var(--text-3)">${ic('plus', 15)}<input class="inline-in" id="d-sub" data-key-enter="addSub" data-id="${t.id}" placeholder="${tMsg('a11y.addSubtask')}" aria-label="${tMsg('a11y.addSubtask')}" style="font-size:13.5px"></div>
       </div>
 

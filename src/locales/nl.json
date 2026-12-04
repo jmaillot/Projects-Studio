@@ -2510,7 +2510,7 @@
   "page.time.title": "Tijdregistratie",
   "page.time.emptyTitle": "Geen tijd geregistreerd",
   "page.time.emptyBody": "Registreer tijd bij een taak om het hier terug te zien.",
-  "page.time.export": "CSV exporteren",
+  "page.time.export": "XLSX exporteren",
   "page.time.unlabeled": "Zonder label",
   "page.time.col.task": "Taak",
   "page.time.col.member": "Lid",

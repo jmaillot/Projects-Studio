@@ -2550,7 +2550,7 @@
   "page.time.title": "Suivi du temps",
   "page.time.emptyTitle": "Aucun temps saisi",
   "page.time.emptyBody": "Saisissez du temps depuis une tâche pour le voir s’accumuler ici.",
-  "page.time.export": "Exporter en CSV",
+  "page.time.export": "Exporter en xlsx",
   "page.time.unlabeled": "Sans étiquette",
   "page.time.col.task": "Tâche",
   "page.time.col.member": "Membre",

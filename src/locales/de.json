@@ -2510,7 +2510,7 @@
   "page.time.title": "Zeiterfassung",
   "page.time.emptyTitle": "Keine Zeit erfasst",
   "page.time.emptyBody": "Erfassen Sie Zeit in einer Aufgabe, um sie hier zusammengeführt zu sehen.",
-  "page.time.export": "CSV exportieren",
+  "page.time.export": "XLSX exportieren",
   "page.time.unlabeled": "Ohne Label",
   "page.time.col.task": "Aufgabe",
   "page.time.col.member": "Mitglied",

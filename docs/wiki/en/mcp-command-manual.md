@@ -1,5 +1,5 @@
 ---
-title: MCP — Command Manual (61 Tools)
+title: MCP — Command Manual (64 Tools)
 section: developer-guide
 order: 16
 lang: en
@@ -8,11 +8,11 @@ slug: mcp-command-manual
 
 <!-- Derived from docs/MCP.md §5–§7; canonical lives there, any divergence is a defect in this page. -->
 
-# MCP — Command Manual (61 Tools)
+# MCP — Command Manual (64 Tools)
 
 For each command: the parameters (★ = required), an example `arguments`
-payload as sent in `tools/call`, and the response. 61 tools in total —
-22 read, 39 write. Setup lives in
+payload as sent in `tools/call`, and the response. 64 tools in total —
+25 read, 39 write. Setup lives in
 [MCP — Connect an Agent](mcp-connect-agent.md); the data model in
 [MCP — Concepts](mcp-concepts.md).
 
@@ -20,6 +20,7 @@ payload as sent in `tools/call`, and the response. 61 tools in total —
 
 - [Context](#context) — `whoami`, `list_projects`, `get_project`, `list_members`, `list_teams`, `list_labels`, `list_notifications`, `list_activity`, `get_prefs`, `list_invites`
 - [Tasks — reading](#tasks--reading) — `list_tasks`, `get_task`, `search_tasks`, `search_tasks_advanced`, `list_comments`
+- [Time tracking](#time-tracking) — `task_time`, `workspace_time_report`, `log_time`
 - [Tasks — writing](#tasks--writing) — `create_task`, `create_tasks`, `update_task`, `move_task`, `reorder_task`, `handoff_task`, `archive_task`, `restore_task`
 - [Subtasks & dependencies](#subtasks--dependencies) — `add_subtask`, `toggle_subtask`, `rename_subtask`, `remove_subtask`, `set_dependencies`
 - [Comments](#comments) — `add_comment`, `delete_comment`
@@ -345,6 +346,102 @@ A task's comments, oldest to newest.
   "comments": [{ "id": "c1", "by": "m1", "authorName": "Marie", "at": 1762400000000, "text": "Reproduced on staging." }]
 }
 ```
+
+## Time tracking
+
+Three tools over the logged-time model (minutes are always **raw
+integers**, 0 is never a value). `task_time` and `workspace_time_report`
+are read tools; `log_time` is the only write of the three and requires a
+`write` key **and** the member role (viewers are refused). Visibility
+follows the workspace: reports include only the projects the key's member
+can see, and entry DETAILS follow roles — members see their own rows,
+admins/owners see every permitted row with resolved names, viewers get
+totals with **zero** rows. Totals never depend on entry visibility.
+
+### `task_time`
+
+One task's logged time: the subtree total (own entries + every subtask, at
+any depth), the visible entry rows, and a flat `{id, title, total}` map of
+subtasks. All-time — use `workspace_time_report` for date ranges.
+
+| Param  | Type   | Notes                                             |
+| ------ | ------ | ------------------------------------------------- |
+| `task` ★ | string | task id **or** full task key (e.g. `KAN-104`), exact match |
+
+```json
+{ "task": "KAN-104" }
+```
+
+```json
+{
+  "total": 860,
+  "entries": [{ "id": "te1", "memberId": "m1", "minutes": 90, "date": "2026-12-02", "note": "", "subtaskId": "s2", "memberName": "Marie" }],
+  "subtasks": [{ "id": "s1", "title": "Design", "total": 120 }, { "id": "s2", "title": "Build", "total": 45 }]
+}
+```
+
+### `workspace_time_report`
+
+A minutes rollup across projects for a date range — totals and
+per-project/per-member buckets only (never entry rows, notes or emails).
+
+| Param     | Type   | Notes                                                                 |
+| --------- | ------ | --------------------------------------------------------------------- |
+| `project` | string | optional — project id or case-insensitive key; defaults to every project you can see |
+| `from`    | string | optional `YYYY-MM-DD`, inclusive; omit or empty for an open bound      |
+| `to`      | string | optional `YYYY-MM-DD`, inclusive; omit or empty for an open bound      |
+
+```json
+{ "project": "KAN", "from": "2026-12-01", "to": "2026-12-07" }
+```
+
+```json
+{
+  "range": { "from": "2026-12-01", "to": "2026-12-07" },
+  "totalMinutes": 945,
+  "byProject": [{ "projectId": "p1", "key": "KAN", "name": "Kanban", "minutes": 945 }],
+  "byMember": [{ "memberId": "m1", "name": "Marie", "minutes": 600 }, { "memberId": "m2", "name": "Alex", "minutes": 345 }]
+}
+```
+
+A malformed or inverted range refuses with `timeRangeInvalid — from/to must
+each be a real date (YYYY-MM-DD), and "from" must not be after "to"`.
+
+### `log_time`
+
+Logs **one** entry attributed to the API key's workspace member — there is
+no member impersonation, no batch, no edit and no delete through MCP. The
+date defaults to **today in the actor's stored timezone**; a past
+`YYYY-MM-DD` may be given explicitly (never a future date). Notes accept an
+explicit empty string. Each success bumps the document revision once, is
+audited (`mcp.log_time`) and appends one activity row; time-only edits
+never touch task search.
+
+| Param     | Type    | Notes                                                              |
+| --------- | ------- | ------------------------------------------------------------------ |
+| `task` ★  | string  | task id **or** full task key (e.g. `KAN-104`), exact match          |
+| `subtask` | string  | optional subtask id within that task (exact — no global lookup)     |
+| `minutes` ★ | number | whole minutes, 1–1440 (no coercion: `"30"` or `true` is refused)   |
+| `date`    | string  | optional `YYYY-MM-DD`, today in the actor's timezone when omitted   |
+| `note`    | string  | optional, at most 500 characters                                    |
+
+```json
+{ "task": "KAN-104", "subtask": "s2", "minutes": 25, "note": "Trimmed the flaky test" }
+```
+
+```json
+{
+  "entry": { "id": "te9", "memberId": "m1", "minutes": 25, "date": "2026-12-04", "note": "Trimmed the flaky test", "created": 1791460000000, "updated": 1791460000000 },
+  "taskTotal": 885,
+  "projectId": "p1"
+}
+```
+
+Refusals carry frozen codes with the existing texts: `timeEntryMinutes`
+(1–1440 whole minutes), `timeEntryDate` (a real date, not in the future),
+`timeEntryNote` (500 characters), `timeEntryInvalid`, `timeEntryForbidden`
+(viewers, no member identity, or a project you cannot edit — the gate is
+≥ *Can edit*), `timeEntryProjectArchived` (archived projects are read-only).
 
 ## Tasks — writing
 

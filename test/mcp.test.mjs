@@ -262,6 +262,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'list_teams',
     'list_templates',
     'list_views',
+    'log_time', // Phase 144: the ONLY write among the three time tools (+3: 61 → 64, same-commit discipline)
     'mark_notification_read',
     'move_task',
     'remove_member',
@@ -278,6 +279,7 @@ test('handshake, tools/list exposes the full surface', async () => {
     'search_tasks_advanced',
     'send_notification',
     'set_dependencies',
+    'task_time',
     'toggle_subtask',
     'update_label',
     'update_member',
@@ -287,7 +289,16 @@ test('handshake, tools/list exposes the full surface', async () => {
     'update_workspace',
     'verify_backup_checksum',
     'whoami',
+    'workspace_time_report',
   ]);
+  /* [Phase 144] Write-scope advertising: toolDefs appends the read+write
+     key sentence to write:true descriptions — log_time is the only write
+     among the three time tools, the two reads must NOT advertise it. */
+  const desc144 = new Map(res.data.result.tools.map(t => [t.name, t.description]));
+  assert.match(desc144.get('log_time'), /Requires a read\+write API key/, 'log_time must advertise the write scope');
+  for (const read of ['task_time', 'workspace_time_report']) {
+    assert.doesNotMatch(desc144.get(read), /Requires a read\+write API key/, `${read} stays a read tool in its advertising`);
+  }
 });
 
 /* ---- 126-01 Task 1: get_prefs — the thin registry path (PREF-01, D-126-2) ---- */
@@ -2425,10 +2436,10 @@ test('129-01: the stream is silent between events — no heartbeat frames (D-129
   assert.deepEqual(more, []);
 });
 
-test('129-01: tools/list stays at 61 — resources/* are dispatch methods, not tools', async () => {
+test('129-01: tools/list stays at 64 — resources/* are dispatch methods, not tools', async () => {
   const session = await handshake(pushKey);
   const res = await rpc(pushKey, 'tools/list', {}, session);
-  assert.equal(res.data.result.tools.length, 61);
+  assert.equal(res.data.result.tools.length, 64);
 });
 
 /* ------------------- 129-02: emit + filter + lifecycle ------------------- */

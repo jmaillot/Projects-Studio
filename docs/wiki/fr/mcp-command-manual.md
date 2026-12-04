@@ -1,5 +1,5 @@
 ---
-title: MCP — Manuel des commandes (61 outils)
+title: MCP — Manuel des commandes (64 outils)
 section: developer-guide
 order: 16
 lang: fr
@@ -8,11 +8,11 @@ slug: mcp-command-manual
 
 <!-- Dérivé de docs/MCP.md §5–§7 (moitié française) ; le canonique vit là-bas, toute divergence est un défaut de cette page. -->
 
-# MCP — Manuel des commandes (61 outils)
+# MCP — Manuel des commandes (64 outils)
 
 Pour chaque commande : les paramètres (★ = obligatoire), un exemple
-d'`arguments` tel qu'envoyé dans `tools/call`, et la réponse. 61 outils
-au total — 22 de lecture, 39 d'écriture. L'installation vit dans
+d'`arguments` tel qu'envoyé dans `tools/call`, et la réponse. 64 outils
+au total — 25 de lecture, 39 d'écriture. L'installation vit dans
 [MCP — Connecter un agent](mcp-connect-agent.md) ; le modèle de données
 dans [MCP — Concepts](mcp-concepts.md).
 
@@ -20,6 +20,7 @@ dans [MCP — Concepts](mcp-concepts.md).
 
 - [Contexte](#contexte) — `whoami`, `list_projects`, `get_project`, `list_members`, `list_teams`, `list_labels`, `list_notifications`, `list_activity`, `get_prefs`, `list_invites`
 - [Tâches — lecture](#tâches--lecture) — `list_tasks`, `get_task`, `search_tasks`, `search_tasks_advanced`, `list_comments`
+- [Suivi du temps](#suivi-du-temps) — `task_time`, `workspace_time_report`, `log_time`
 - [Tâches — écriture](#tâches--écriture) — `create_task`, `create_tasks`, `update_task`, `move_task`, `reorder_task`, `handoff_task`, `archive_task`, `restore_task`
 - [Sous-tâches & dépendances](#sous-tâches--dépendances) — `add_subtask`, `toggle_subtask`, `rename_subtask`, `remove_subtask`, `set_dependencies`
 - [Commentaires](#commentaires) — `add_comment`, `delete_comment`
@@ -347,6 +348,110 @@ Les commentaires d'une tâche, du plus ancien au plus récent.
   "comments": [{ "id": "c1", "by": "m1", "authorName": "Marie", "at": 1762400000000, "text": "Reproduit sur staging." }]
 }
 ```
+
+## Suivi du temps
+
+Trois outils par-dessus le modèle du temps consigné (les minutes sont
+toujours des **entiers bruts**, 0 n'est jamais une valeur). `task_time` et
+`workspace_time_report` sont des outils de lecture ; `log_time` est le seul
+des trois à écrire et exige une clé `write` **et** le rôle membre (les
+lecteurs sont refusés). La visibilité suit l'espace : les rapports ne
+couvrent que les projets visibles par le membre de la clé, et le DÉTAIL des
+entrées suit les rôles — un membre voit ses propres lignes, un
+admin/propriétaire voit toutes les lignes autorisées avec les noms
+résolus, un lecteur obtient les totaux avec **zéro** ligne. Les totaux ne
+dépendent jamais de la visibilité des entrées.
+
+### `task_time`
+
+Le temps consigné d'une tâche : le total du sous-arbre (entrées propres +
+toutes les sous-tâches, à toute profondeur), les lignes visibles et une
+carte plate `{id, title, total}` des sous-tâches. Sans borne temporelle —
+utilisez `workspace_time_report` pour des plages de dates.
+
+| Param  | Type   | Notes                                                |
+| ------ | ------ | ---------------------------------------------------- |
+| `task` ★ | string | id de tâche **ou** clé complète (ex. `KAN-104`), correspondance exacte |
+
+```json
+{ "task": "KAN-104" }
+```
+
+```json
+{
+  "total": 860,
+  "entries": [{ "id": "te1", "memberId": "m1", "minutes": 90, "date": "2026-12-02", "note": "", "subtaskId": "s2", "memberName": "Marie" }],
+  "subtasks": [{ "id": "s1", "title": "Design", "total": 120 }, { "id": "s2", "title": "Build", "total": 45 }]
+}
+```
+
+### `workspace_time_report`
+
+Un cumul en minutes par projet pour une plage de dates — totaux et
+seaux par projet/membre uniquement (jamais les lignes d'entrées, les notes
+ni les e-mails).
+
+| Param     | Type   | Notes                                                                |
+| --------- | ------ | -------------------------------------------------------------------- |
+| `project` | string | optionnel — id de projet ou clé insensible à la casse ; par défaut, tous les projets visibles |
+| `from`    | string | optionnel `YYYY-MM-DD`, inclusif ; omis ou vide pour une borne ouverte |
+| `to`      | string | optionnel `YYYY-MM-DD`, inclusif ; omis ou vide pour une borne ouverte |
+
+```json
+{ "project": "KAN", "from": "2026-12-01", "to": "2026-12-07" }
+```
+
+```json
+{
+  "range": { "from": "2026-12-01", "to": "2026-12-07" },
+  "totalMinutes": 945,
+  "byProject": [{ "projectId": "p1", "key": "KAN", "name": "Kanban", "minutes": 945 }],
+  "byMember": [{ "memberId": "m1", "name": "Marie", "minutes": 600 }, { "memberId": "m2", "name": "Alex", "minutes": 345 }]
+}
+```
+
+Une plage mal formée ou inversée est refusée avec `timeRangeInvalid —
+from/to must each be a real date (YYYY-MM-DD), and "from" must not be after
+"to"`.
+
+### `log_time`
+
+Consigne **une** entrée attribuée au membre de l'espace porté par la clé —
+pas d'usurpation de membre, pas de lot, pas d'édition ni de suppression via
+MCP. La date par défaut vaut **aujourd'hui dans le fuseau stocké de
+l'acteur** ; un `YYYY-MM-DD` passé peut être donné explicitement (jamais
+une date future). Les notes acceptent une chaîne vide explicite. Chaque
+succès incrémente la révision du document une fois, est audité
+(`mcp.log_time`) et ajoute une ligne d'activité ; une écriture de temps
+seule ne touche jamais la recherche de tâches.
+
+| Param     | Type    | Notes                                                               |
+| --------- | ------- | ------------------------------------------------------------------- |
+| `task` ★  | string  | id de tâche **ou** clé complète (ex. `KAN-104`), correspondance exacte |
+| `subtask` | string  | optionnel — id de sous-tâche de cette tâche (exact — pas de recherche globale) |
+| `minutes` ★ | number | minutes entières, 1–1440 (aucune coercition : `"30"` ou `true` est refusé) |
+| `date`    | string  | optionnel `YYYY-MM-DD`, aujourd'hui dans le fuseau de l'acteur si omis |
+| `note`    | string  | optionnel, 500 caractères au maximum                                 |
+
+```json
+{ "task": "KAN-104", "subtask": "s2", "minutes": 25, "note": "Test flaky allégé" }
+```
+
+```json
+{
+  "entry": { "id": "te9", "memberId": "m1", "minutes": 25, "date": "2026-12-04", "note": "Test flaky allégé", "created": 1791460000000, "updated": 1791460000000 },
+  "taskTotal": 885,
+  "projectId": "p1"
+}
+```
+
+Les refus portent des codes figés avec les textes existants :
+`timeEntryMinutes` (minutes entières 1–1440), `timeEntryDate` (une vraie
+date, pas dans le futur), `timeEntryNote` (500 caractères),
+`timeEntryInvalid`, `timeEntryForbidden` (lecteurs, absence d'identité
+membre, ou projet que vous ne pouvez pas éditer — le seuil est ≥ *Can
+edit*), `timeEntryProjectArchived` (les projets archivés sont en lecture
+seule).
 
 ## Tâches — écriture
 

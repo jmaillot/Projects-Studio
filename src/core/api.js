@@ -800,10 +800,14 @@ export const api = {
     return call('POST', '/api/auth/tfa/login', { code });
   },
   async putWorkspace(doc, opts) {
+    /* Phase 143 (143-02): the slug AND the revision are scoped to the
+       workspace that was active when the write started — a mid-flight
+       workspace switch must never publish the old workspace's acked
+       revision onto the new one. */
     const slug = state.workspace?.slug;
     if (!slug) return { ok: false, status: 0, error: t('err.noWorkspaceLoaded') };
     const r = await call('PUT', `/api/workspaces/${encodeURIComponent(slug)}`, { revision: this.revision, doc }, opts);
-    if (r.ok) this.revision = r.data.revision;
+    if (r.ok && state.workspace?.slug === slug) this.revision = r.data.revision;
     return r;
   },
   async createInvites(emails, role, teams, scope = undefined) {

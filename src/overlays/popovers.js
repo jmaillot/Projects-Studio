@@ -26,6 +26,8 @@ import { focusKey, render } from '../shell/render.js';
 import { FIELDS, viewOf } from '../shell/view-engine.js';
 import { TCOLS } from '../views/table.js';
 import { startOfWeek } from '../views/calendar.js';
+/* Phase 143 (143-02): the log-time popover body (shared drawer module). */
+import { logtimeHtml } from '../features/time-drawer.js';
 import { ctxMenu } from './context-menu.js';
 /* 65-04 chunk-gate remedy (61-02/65-03 precedent): the two subtask popovers —
    the board-card checklist and the one-level re-parent picker — render through
@@ -418,7 +420,13 @@ export function popHtml(p) {
     case 'bulk-priority':
       inner = PRIOS.map(s => `<button class="mi" data-a="bulkSet" data-f="priority" data-v="${s.id}">${prIcon(s.id)}${s.name}</button>`).join('');
       break;
-    case 'bulk-assignee':
+    /* Phase 143 (143-02): the drawer-only log-time form — presets, custom
+       minutes, date and note in ONE native data-submit form (the shared
+       renderer lives in features/time-drawer.js). */
+    case 'logtime':
+      inner = logtimeHtml(p);
+      style = 'width:264px';
+      break;    case 'bulk-assignee':
       /* Intentionally unfiltered (T-28-10 scope): bulk assignment spans a
          multi-selection of tasks that may cross projects, so a single
          per-project team intersection is undefined here. */

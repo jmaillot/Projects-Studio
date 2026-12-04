@@ -12,6 +12,8 @@ import { fxc, render } from '../shell/render.js';
 import { actExtraHtml, cellAssignee, cellDue, cellPrio, cellProject, cellStatus, verbLabel } from '../components/task-list.js';
 import { modalHtml } from './modals.js';
 import { popHtml, RECUR } from './popovers.js';
+/* Phase 143 (143-02): the drawer-only Time surfaces — the shared module. */
+import { timePillHtml, timeSectionHtml } from '../features/time-drawer.js';
 /* The stored recur value's catalogue key. */
 const RECUR_KEY = Object.fromEntries(RECUR.map(x => [x.stored, x.key]));
 import { paletteHtml } from './palette.js';
@@ -101,6 +103,7 @@ export function drawerHtml(t) {
         ${prop('repeat', tMsg('page.field.repeat'), `<button class="pillbtn ${t.recur ? '' : 'empty'}" data-a="pop" data-pop="recur" data-id="${t.id}">${ic('repeat', 13)}${t.recur ? tMsg(RECUR_KEY[t.recur] || 'popover.recurNone') : tMsg('popover.recurNone')}</button>`)}
         ${prop('timer', tMsg('page.sort.estimate'), `<button class="pillbtn ${t.estimate ? '' : 'empty'}" data-a="pop" data-pop="estimate" data-id="${t.id}">${ic('timer', 13)}${t.estimate ? esc(fmtEstimate(t.estimate)) : tMsg('act.addEstimate')}</button>`)}
         ${prop('git-branch', tMsg('page.field.blockedBy'), `<button class="pillbtn ${t.deps.length ? '' : 'empty'}" data-a="pop" data-pop="deps" data-id="${t.id}" style="height:auto;min-height:26px;flex-wrap:wrap">${t.deps.length ? t.deps.map(d => (task(d) ? `<span class="depchip mono" style="font-size:11px;padding:1px 5px;border-radius:4px;background:var(--surface-3)">${task(d).key}</span><span class="trunc" style="max-width:160px">${esc(task(d).title)}</span>` : '')).join('') : ic('git-branch', 13) + tMsg('common.none')}</button>`)}
+        ${prop('clock', tMsg('page.field.logTime'), timePillHtml(t))}
       </dl>
 
       <div class="dsec"><div class="dsec-h"><h3 id="d-desc-l">${tMsg('modal.description')}</h3><div class="rte-tb" role="toolbar" aria-label="${tMsg('a11y.formatting')}" aria-controls="d-desc">
@@ -119,9 +122,11 @@ export function drawerHtml(t) {
       </div>
 
       <div class="dsec"><div class="dsec-h"><h3>${tMsg('modal.subtasks')}</h3><span class="cnt num">${lsd}/${leaves.length}</span>${t.subtasks.length ? `<span style="width:90px;display:flex">${progBar(taskProg(t), lsd === leaves.length ? 'green' : '')}</span>` : ''}</div>
-        ${t.subtasks.length ? (treeChecklist.fn ? treeChecklist.fn(t, { fxc }) : '') : ''}
+        ${t.subtasks.length ? (treeChecklist.fn ? treeChecklist.fn(t, { fxc, logTime: true }) : '') : ''}
         <div class="subt" style="color:var(--text-3)">${ic('plus', 15)}<input class="inline-in" id="d-sub" data-key-enter="addSub" data-id="${t.id}" placeholder="${tMsg('a11y.addSubtask')}" aria-label="${tMsg('a11y.addSubtask')}" style="font-size:13.5px"></div>
       </div>
+
+      <div style="margin-top:4px">${timeSectionHtml(t)}</div>
 
       <div class="dsec"><div class="dsec-h"><h3>${tMsg('modal.attachments')}</h3><span class="cnt">${t.attachments.length}</span><div class="acts"><label class="btn btn-sm btn-ghost" style="cursor:pointer">${ic('upload', 13)}${tMsg('act.upload')}<input type="file" multiple hidden data-in="uploadFiles" data-task="${t.id}" data-project="${t.project}"></label></div></div>
         ${ups.map(x => `<div class="upl" style="margin-bottom:6px"><span class="ftype" style="--c:${FT[fileType(x.name)].c}">${ic(FT[fileType(x.name)].i, 14)}</span><div class="grow"><div class="row"><span class="trunc">${esc(x.name)}</span><span class="sp"></span><span class="faint num" id="upct-${x.id}" style="font-size:11px">${x.pct}%</span></div><div class="prog" style="margin-top:5px"><i id="upbar-${x.id}" style="width:${x.pct}%"></i></div></div></div>`).join('')}

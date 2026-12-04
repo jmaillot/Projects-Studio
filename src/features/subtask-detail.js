@@ -10,6 +10,9 @@ import { t } from '../core/i18n.js';
 import { ic } from '../core/icons.js';
 import { mem } from '../core/store.js';
 import { av, avStack } from '../ui/helpers.js';
+/* Phase 143 (143-02): the drawer Time section for the subtask node —
+   same shared renderer the root uses, scoped to this node. */
+import { timeSectionHtml } from './time-drawer.js';
 
 export function subtaskHtml(task, s) {
   const i = task.subtasks.indexOf(s);
@@ -30,6 +33,7 @@ export function subtaskHtml(task, s) {
     </dl>
     <div class="dsec"><div class="dsec-h"><h3 id="s-note-l">${t('page.subtask.notes')}</h3></div>
       <textarea class="textarea" id="s-note" data-in="subNote" data-id="${task.id}" data-sid="${s.id}" rows="4" placeholder="${t('a11y.subtaskNotesPlaceholder')}" aria-labelledby="s-note-l">${esc(s.note || '')}</textarea></div>
+    <div style="margin-top:4px">${timeSectionHtml(task, { subtask: s })}</div>
     <div class="dsec row" style="gap:6px;flex-wrap:wrap">
       <button class="btn btn-secondary btn-sm" data-a="promoteSub" data-id="${task.id}" data-sid="${s.id}">${ic('arrow-up-right', 13)}${t('act.convertToTask')}</button>
       <span class="sp"></span>

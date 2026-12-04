@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import { PCOLORS, TEAMS_SEED } from './constants.js';
 import { getLocalNotifPrefs } from './notifPrefs.js';
 import { rollupProgress } from './subtree.js';
+import { validateTimeFields, timeToday } from './time-entry-policy.js';
 import { api } from './api.js';
 
 export const STORE_KEY = 'projects.v2';
@@ -155,6 +156,11 @@ export const S = {
     collapsedCols: {},
     errors: {},
     drafts: {},
+    /* Phase 143 (143-02): the log-time popover draft (S.ui.timeDraft) and
+       the staged delete arm (S.ui.timeArm, D-18) — session-only view state,
+       never on the document. */
+    timeDraft: null,
+    timeArm: null,
   },
 };
 export let _saveT;
@@ -243,6 +249,83 @@ export async function pushNow() {
   } finally {
     pushing = false;
   }
+}
+
+/* =====================================================================
+   Phase 143 (143-02) — the ONE time-entry commit seam. Optimistic local
+   row + the shared pushNow mutex; the response's timeChanges/refused
+   (server.js mergeClientDoc timeAck) reconcile the draft identity and
+   the server-generated activity (the client never logActs time — D-12).
+   Server-mode only: local/demo mode has no time authority, so the
+   write surfaces are hidden (timeAccess gates on api.enabled) and this
+   refuses honestly if ever reached.
+   ===================================================================== */
+export async function commitTimeEntry({ taskId, subtaskId = null, entryId = null, input = null } = {}) {
+  if (!api.enabled || !api.user) return { ok: false, code: null };
+  const tk = task(taskId);
+  const node = tk ? (subtaskId ? (tk.subtasks || []).find(s => s?.id === subtaskId) : tk) : null;
+  if (!node) return { ok: false, code: null };
+  const ws = currentSlug();
+  const before = Array.isArray(node.timeEntries) ? node.timeEntries.slice() : [];
+  const rows = before.slice();
+  if (input) {
+    const note = typeof input.note === 'string' ? input.note : '';
+    const err = validateTimeFields({ minutes: input.minutes, date: input.date, note }, timeToday(me()?.tz));
+    if (err) return { ok: false, code: err };
+    const now = Date.now();
+    const id = entryId || input.id;
+    const i = rows.findIndex(e => e?.id === id);
+    if (i >= 0) rows[i] = { ...rows[i], minutes: input.minutes, date: input.date, note, updated: now };
+    else rows.push({ id, memberId: D().me, minutes: input.minutes, date: input.date, note, created: now, updated: now });
+  } else {
+    if (!entryId || !rows.some(e => e?.id === entryId)) return { ok: false, code: null };
+    node.timeEntries = rows.filter(e => e?.id !== entryId);
+  }
+  if (input) node.timeEntries = rows;
+  const res = await pushNow();
+  if (currentSlug() !== ws) return { ok: false, code: null, switched: true };
+  if (!res.ok) {
+    node.timeEntries = before; /* revert the optimistic row */
+    const raw = res.data?.code || (typeof res.error === 'string' ? res.error : '') || '';
+    if (res.status === 400 && raw.startsWith('timeEntry')) return { ok: false, code: raw };
+    return { ok: false, code: res.status === 403 ? 'timeEntryForbidden' : null };
+  }
+  const data = res.data || {};
+  /* Scoped refusals: match by coordinates; a task-wide shape (no subtask)
+     refuses its children too (the archived-project refusal). */
+  const refusals = Array.isArray(data.refused) ? data.refused : [];
+  const refusal = refusals.find(f => f && f.task === taskId && ((f.subtask || null) === (subtaskId || null) || !f.subtask));
+  if (refusal) {
+    node.timeEntries = before;
+    return { ok: false, code: refusal.code };
+  }
+  /* Acknowledged changes: adopt only the rows matching THIS target — other
+     coordinates' changes belong to their own nodes. entry:null rows confirm
+     a deletion; rows with an entry replace the draft identity with the
+     server's (created/updated/minted-id authority). */
+  const changes = Array.isArray(data.timeChanges) ? data.timeChanges : [];
+  const newActs = [];
+  for (const ch of changes) {
+    if (!ch || ch.task !== taskId || (ch.subtask || null) !== (subtaskId || null)) continue;
+    if (Array.isArray(node.timeEntries)) {
+      const draftId = entryId || input?.id;
+      const i = draftId ? node.timeEntries.findIndex(e => e?.id === draftId) : -1;
+      if (ch.entry) {
+        if (ch.entry.id && i >= 0) node.timeEntries[i] = ch.entry;
+        else if (ch.entry.id) node.timeEntries.push(ch.entry);
+      } else if (i >= 0) node.timeEntries.splice(i, 1);
+    }
+    if (ch.activity?.id && !D().activity.some(a => a?.id === ch.activity.id)) newActs.push(ch.activity);
+  }
+  if (newActs.length) D().activity.unshift(...newActs.reverse()); /* server prepends newest-first */
+  /* Snapshot the reconciled state WITHOUT scheduling another push — the
+     merged doc is an echo of what the server already accepted. */
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(docSnapshot()));
+  } catch {
+    /* storage full or blocked: the server copy is authoritative */
+  }
+  return { ok: true };
 }
 
 export function save() {

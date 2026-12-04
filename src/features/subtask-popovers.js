@@ -55,11 +55,20 @@ export function subTreeChecklistHtml(task0, opt = {}) {
            pill (stPill), so clicking the chip toggles through the same
            delegated change with no new wiring. */
         const toggle = `<input type="checkbox" class="check" ${s.done ? 'checked' : ''} data-a="toggleSub" data-id="${tid}" data-sid="${sid}" aria-label="${s.done ? t('a11y.subtaskReopen', { title: et }) : t('a11y.subtaskComplete', { title: et })}">`;
+        /* Phase 143 (143-02, D-19): the log affordance is DRAWER-ONLY — the
+           drawer's checklist call opts in with opt.logTime; every other
+           surface (list subrows, board card popover, columns mode) renders
+           without it. It targets the subtask node through the root id +
+           flat sid coordinates, riding the frozen timePop action id. */
+        const logBtn =
+          opt.logTime && !opt.columns
+            ? `<button class="ibtn ibtn-xs" data-a="timePop" data-pop="logtime" data-id="${tid}" data-sid="${sid}" aria-label="${t('a11y.logTime', { name: et })}">${ic('timer', 12)}</button>`
+            : '';
         const head =
           `${caret}${opt.columns ? '' : toggle}<button class="s" data-a="openSub" data-id="${tid}" data-sid="${sid}">${et}</button>` +
           (opt.compact
             ? ''
-            : `${due ? `<span class="due ${!s.done && diffD(parse(due), TODAY) < 0 ? 'over' : ''}"${s.due ? '' : ` data-tip="${esc(t('page.subtask.inheritedDue'))}"`}>${ic('calendar', 12)}${relDate(due)}</span>` : ''}${st ? `<span class="due"${s.start ? '' : ` data-tip="${esc(t('page.subtask.inheritedStart'))}"`}>${ic('calendar-arrow-up', 12)}${relDate(st)}</span>` : ''}${(s.assignees || []).length ? avStack(s.assignees, 3, 'sm') : ''}<button class="ibtn ibtn-xs x" data-a="openSub" data-id="${tid}" data-sid="${sid}" aria-label="${t('a11y.openSubtaskDetails')}" tabindex="-1">${ic('chevron-right', 14)}</button>`);
+            : `${logBtn}${due ? `<span class="due ${!s.done && diffD(parse(due), TODAY) < 0 ? 'over' : ''}"${s.due ? '' : ` data-tip="${esc(t('page.subtask.inheritedDue'))}"`}>${ic('calendar', 12)}${relDate(due)}</span>` : ''}${st ? `<span class="due"${s.start ? '' : ` data-tip="${esc(t('page.subtask.inheritedStart'))}"`}>${ic('calendar-arrow-up', 12)}${relDate(st)}</span>` : ''}${(s.assignees || []).length ? avStack(s.assignees, 3, 'sm') : ''}<button class="ibtn ibtn-xs x" data-a="openSub" data-id="${tid}" data-sid="${sid}" aria-label="${t('a11y.openSubtaskDetails')}" tabindex="-1">${ic('chevron-right', 14)}</button>`);
         /* Phase 71 (D-71-6/ADR-1; CR-01 71-REVIEW): opt-in columns mode — the
            List view subrows join the parent's grid template (tpl forwarded by
            task-list onto --cols) and the row appends ONE display cell per

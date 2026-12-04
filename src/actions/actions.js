@@ -18,6 +18,7 @@ import {
   canSee,
   clearLocalCache,
   commentsOf,
+  commitTimeEntry,
   flushPending,
   hydrateFromServer,
   logAct,
@@ -38,6 +39,8 @@ import {
   tasksOf,
   visibleProjects,
 } from '../core/store.js';
+/* Phase 143 (143-02): the drawer-only time actions' shared helpers. */
+import { timeDraftOpen, timeDraftError, timeArmKey, timeArmMatch } from '../features/time-drawer.js';
 import { api, applyUser, registerAuthRevokedHandler } from '../core/api.js';
 import { burstUnreadIds } from '../core/inboxBursts.js';
 import { searchTasksServer } from '../core/search-server.js';
@@ -6621,4 +6624,91 @@ A.govOrphanSubmit = async () => {
   if (missing) return;
   const dispositions = o.members.map(m => ({ userId: m.userId, ...S.ui.govDispositions[m.userId] }));
   await govDelete(o.ws.id, dispositions);
+};
+
+/* =====================================================================
+   PHASE 143 (143-02) — the drawer-only time-machine actions. The action
+   ids are the frozen set (test/helpers/time-machine-pins.mjs); the
+   popover FORM never rides data-a — it is a native data-submit form
+   whose inputs stream through IN.timeDraft. All writes funnel through
+   the ONE store.commitTimeEntry seam (optimistic + pushNow mutex +
+   timeChanges/refused reconciliation); the client never logActs time
+   (D-12/D-13). The staged delete (D-18) writes nothing on its first
+   click — it only arms a workspace+task+subtask+entry-keyed confirm.
+   ===================================================================== */
+const timeCoords = el => ({ taskId: el.dataset.id, subtaskId: el.dataset.sid || null, entryId: el.dataset.e || null });
+
+A.timePop = el => {
+  const { taskId, subtaskId, entryId } = timeCoords(el);
+  const prev = S.ui.timeDraft;
+  const fresh = timeDraftOpen(taskId, subtaskId, entryId);
+  if (!fresh) return;
+  /* A rerender's re-open of the SAME target must not re-mint the draft
+     id (D-17): a stable id makes a refused submit's retry an EDIT on the
+     server, never a duplicate row. */
+  const same =
+    prev && !prev.edit && !fresh.edit && prev.task === fresh.task && (prev.subtask || null) === (fresh.subtask || null) && (prev.entry || null) === (fresh.entry || null);
+  S.ui.timeDraft = same ? prev : fresh;
+  openPop(el, { taskId: fresh.task, subtaskId: fresh.subtask || null, entryId: fresh.entry || null });
+};
+
+A.timePreset = el => {
+  const d = S.ui.timeDraft;
+  if (!d || !el.dataset.v) return;
+  d.minutes = el.dataset.v;
+  render();
+};
+
+IN.timeDraft = el => {
+  const d = S.ui.timeDraft;
+  if (!d || !el.dataset.k) return;
+  d[el.dataset.k] = el.value;
+};
+
+A.timeSubmit = async () => {
+  const d = S.ui.timeDraft;
+  if (!d) return;
+  const err = timeDraftError(d);
+  if (err) {
+    toast(tErr(err), { kind: 'err' });
+    return;
+  }
+  /* The popover stays open through the await; a refusal keeps BOTH the
+     draft and the form so the retry is an edit (D-17). */
+  const res = await commitTimeEntry({ taskId: d.task, subtaskId: d.subtask, entryId: d.entry, input: { id: d.id, minutes: Number(d.minutes), date: d.date, note: d.note || '' } });
+  if (res.ok) {
+    S.ui.timeDraft = null;
+    S.ui.pop = null;
+    render();
+    return res;
+  }
+  if (res.code) toast(tErr(res.code), { kind: 'err' });
+  render();
+  return res;
+};
+
+A.timeDelete = el => {
+  const { taskId, subtaskId, entryId } = timeCoords(el);
+  const key = timeArmKey(taskId, subtaskId, entryId);
+  if (!timeArmMatch(S.ui.timeArm, key)) {
+    S.ui.timeArm = key; /* the first click writes NOTHING (D-18) */
+    render();
+    return;
+  }
+  S.ui.timeArm = null;
+  commitTimeEntry({ taskId, subtaskId, entryId, input: null }).then(res => {
+    if (res.ok) {
+      S.ui.pop = null;
+      render();
+      return;
+    }
+    toast(res.code ? tErr(res.code) : t('err.timeEntryInvalid'), { kind: 'err' });
+    render();
+  });
+};
+
+A.timeDeleteCancel = el => {
+  const { taskId, subtaskId, entryId } = timeCoords(el);
+  if (timeArmMatch(S.ui.timeArm, timeArmKey(taskId, subtaskId, entryId))) S.ui.timeArm = null;
+  render();
 };

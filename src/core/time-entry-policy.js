@@ -166,6 +166,11 @@ export function healTimeEntriesForRead(node) {
    - metadata stamped on edits: created keeps the stored instant,
      updated takes the stamp, memberId keeps the STORED author (an
      admin correction never re-attributes the entry).
+   - appendOnly (Phase 144, D-144-3): the MCP log_time opt-in. Accepts
+     exactly ONE authored row with NO id, runs the same add/hold/actor
+     checks and canonicalization, and preserves every stored row
+     verbatim in original order — Pass 2's delete-on-omission never
+     applies. Default callers are unchanged.
 
    Returns:
    - { kind: 'absent' } | { kind: 'invalid-shape' }   → preserve, no-op;
@@ -178,8 +183,7 @@ export function healTimeEntriesForRead(node) {
        refusals — [{ code: 'timeEntryForbidden', id }] per held foreign
                     change; the caller adds the project/task/subtask
                     coordinates.
-   ===================================================================== */
-/* A row is a NO-OP when the authored triple (minutes, date, note) equals
+   ===================================================================== *//* A row is a NO-OP when the authored triple (minutes, date, note) equals
    the stored row — metadata (created/updated/memberId) never counts. */
 function timeEntryEqual(storedRow, incomingRow) {
   return (
@@ -189,9 +193,18 @@ function timeEntryEqual(storedRow, incomingRow) {
   );
 }
 
-export function diffTimeEntries({ prev, incoming, actorId, isAdmin, today, stamp, mint, requireActor = true, holdCode = null }) {
+export function diffTimeEntries({ prev, incoming, actorId, isAdmin, today, stamp, mint, requireActor = true, holdCode = null, appendOnly = false }) {
   if (incoming === undefined) return { kind: 'absent' };
   if (!Array.isArray(incoming)) return { kind: 'invalid-shape' };
+  /* [Phase 144, D-144-3] Append-only mode — the MCP log_time singleton:
+     exactly ONE authored row carrying NO id (an id here would be an edit
+     or a delete, which MCP must never do). The same add/hold/actor checks
+     and canonicalization run below; the difference is ONLY what happens
+     to the stored rows: originals are preserved verbatim, in original
+     order — Pass 2's "omitted row = delete request" never applies. */
+  if (appendOnly && (incoming.length !== 1 || !incoming[0] || typeof incoming[0] !== 'object' || Array.isArray(incoming[0]) || safeTimeId(incoming[0].id))) {
+    return { ok: false, code: TIME_ERR.invalid };
+  }
   const prevRows = Array.isArray(prev) ? prev : [];
   const rows = [];
   const changes = [];
@@ -259,7 +272,15 @@ export function diffTimeEntries({ prev, incoming, actorId, isAdmin, today, stamp
     rows.push(canon);
     changes.push({ kind: 'logged', id: canon.id, minutes: canon.minutes, entry: canon });
   }
-  /* Pass 2: omitted stored rows — deletion requests. */
+  /* Pass 2: omitted stored rows — deletion requests. Append-only mode
+     NEVER deletes: the originals ride verbatim (original order) ahead of
+     the minted addition, and a held/refused append changes nothing. */
+  if (appendOnly) {
+    const addition = changes.find(c => c.kind === 'logged');
+    const rowsOut = prevRows.map(r => (r && typeof r === 'object' ? { ...r } : r));
+    if (addition) rowsOut.push({ ...addition.entry });
+    return { ok: true, rows: rowsOut, changes, refusals };
+  }
   const offered = new Set(rows.map(r => r.id));
   for (const storedRow of prevRows) {
     if (!storedRow || typeof storedRow !== 'object' || typeof storedRow.id !== 'string') continue;

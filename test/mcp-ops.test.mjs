@@ -17,6 +17,7 @@ import { login, signup, startServer, withDb } from './helpers/server.mjs';
    tests re-run them over the SAME stored fixture, never a second arithmetic. */
 import { parseTimeRange, rollupTimeRows, selectProjectTimeRows } from '../src/core/project-time.js';
 import { effectiveMinutes, subtaskEffectiveMinutes } from '../src/core/subtree.js';
+import { timeToday } from '../src/core/time-entry-policy.js';
 
 let server;
 let tempDir;
@@ -236,6 +237,18 @@ before(async () => {
     return res.data.key;
   };
 
+  /* The no-actor member: a membership row with a NULL member_id. Time
+     rows attribute in member_id space, so log_time must refuse this
+     identity rather than fabricate one (D-144-2). Uses this file's LAST
+     signup slot (5/hour/process — the dedicated second server makes the
+     count exactly five). */
+  const sNoActor = await signup(server144.base, { name: 'Time NoActor', email: 'tm_noactor@test.local' });
+  assert.equal(sNoActor.status, 201, 'signup tm_noactor');
+  withDb(server144.dbPath, db =>
+    db.prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,NULL)').run(wsId144, userId144('tm_noactor@test.local').id, 'member'),
+  );
+  tmClient.tm_noactor = sNoActor;
+
   /* The stored document: two visible projects (+1 archived, +1 private), a
      task with root + nested subtask entries from several authors, an
      archived task, and in/out-of-range entries. */
@@ -265,10 +278,14 @@ before(async () => {
       { id: 'p_vis2', key: 'TIME2', name: 'Time Second', desc: '', status: 'active', private: false, members: ['tm_admin', 'tm_member', 'tm_peer'], teams: [], archived: false, lead: 'tm_admin' },
       { id: 'p_priv', key: 'TPRIV', name: 'Time Private', desc: '', status: 'active', private: true, members: ['tm_admin', 'tm_member'], teams: [], archived: false, lead: 'tm_admin' },
       { id: 'p_arch', key: 'TARCH', name: 'Time Archived', desc: '', status: 'active', private: false, members: ['tm_admin'], teams: [], archived: true, lead: 'tm_admin' },
+      /* The content-write gate target: PUBLIC (visible to everyone) but the
+         access list holds ONLY the admin and there is no team link — a
+         member who can SEE it holds the 'Can view' tier (see ≠ write). */
+      { id: 'p_open', key: 'TOPEN', name: 'Time Open', desc: '', status: 'active', private: false, members: ['tm_admin'], teams: [], archived: false, lead: 'tm_admin' },
     ];
     doc.data.members = [
       ...(doc.data.members || []),
-      ...tmDef.map(w => ({ id: w.mid, userId: userId144(w.email).id, name: w.name })),
+      ...tmDef.map(w => ({ id: w.mid, userId: userId144(w.email).id, name: w.name, ...(w.mid === 'tm_admin' ? { tz: 'Pacific/Auckland' } : {}) })),
     ];
     doc.data.tasks = [
       ...(doc.data.tasks || []),
@@ -313,6 +330,10 @@ before(async () => {
       { ...baseTask, id: 't_hidden', key: 'TPRIV-100', project: 'p_priv', title: 'Hidden project task', timeEntries: [
         { id: 'te_h1', memberId: 'tm_member', minutes: 20, date: '2026-12-01', note: '', created: 1700000007000, updated: 1700000007000 },
       ] },
+      /* The content-write gate's task: visible to everyone (public project),
+         but only the admin sits on the access list — a member's log_time
+         here must hit the ≥ Can edit refusal. */
+      { ...baseTask, id: 't_open', key: 'TOPEN-100', project: 'p_open', title: 'Open gate task', timeEntries: [] },
       { ...baseTask, id: 't_arch_task', key: 'TIME-102', project: 'p_vis', title: 'Archived task', archived: true, timeEntries: [
         { id: 'te_x1', memberId: 'tm_admin', minutes: 999, date: '2026-12-01', note: '', created: 1700000008000, updated: 1700000008000 },
       ] },
@@ -1026,6 +1047,7 @@ const call144 = async (key, name, args = {}, session) => callTool(key, name, arg
 const hand144 = key => handshake(key, server144.base);
 const auditRows144 = (predicate, wsId) =>
   withDb(server144.dbPath, db => db.prepare(`select action, target_name from audit_log where ${predicate} and workspace_id = ?`).all(wsId));
+const revision144 = () => withDb(server144.dbPath, db => db.prepare('select revision from workspaces where id = ?').get(tm144.wsId).revision);
 
 /* Direct shared oracle: roll up EVERY visible project of `mid` (the same
    visibleProjects term — non-archived + canRead mirror), combine member
@@ -1229,4 +1251,183 @@ test('144-01: report totals are composition of shared rollups — the grand orac
     grand += rollupTimeRows(selectProjectTimeRows(doc.data, p.id, parseTimeRange({}))).total;
   }
   assert.equal(ok.data.totalMinutes, grand, 'admin report equals the shared grand rollup across all visible projects');
+});
+
+/* =====================================================================
+   Phase 144 — log_time (D-144-2/D-144-3): the ONE mutation. Successes
+   append exactly one canonical row through writeDoc's edit callback and
+   the policy's append-only diff; every refusal leaves the document and
+   its revision untouched. Actor identity is ctx.membership.member_id
+   (whoami exposes the user, never a member id).
+   ===================================================================== */
+
+test('144-01: log_time — member write key appends one canonical row on a nested subtask addressed by task key', async () => {
+  const key = await tm144.key('tm_member', 'write');
+  const session = await hand144(key);
+  const docBefore = storedDoc144();
+  const taskBefore = docBefore.data.tasks.find(t => t.id === 't_time');
+  const leafBefore = taskBefore.subtasks.find(s => s.id === 's_leaf');
+  const revBefore = revision144();
+  const ftsBefore = withDb(server144.dbPath, db => db.prepare("select * from task_fts where ws_id = ? and task_id = 't_time'").all(tm144.wsId));
+  const searchBefore = await call144(key, 'search_tasks', { query: 'Time root task' }, session);
+
+  const ok = await call144(key, 'log_time', { task: 'TIME-101', subtask: 's_leaf', minutes: 25, note: 'from the agent' }, session);
+  assert.equal(ok.isError, false, `log_time must succeed: ${ok.text}`);
+  const entry = ok.data.entry;
+  assert.equal(ok.data.projectId, 'p_vis');
+  /* Canonical metadata/actor: membership identity (member_id space), one stamp. */
+  assert.equal(entry.memberId, 'tm_member');
+  assert.equal(entry.created, entry.updated, 'exactly one server stamp');
+  assert.equal(entry.note, 'from the agent');
+  assert.equal(entry.minutes, 25);
+  assert.equal(typeof entry.id, 'string');
+  /* Default date: the STORED member tz (unset here) — verified against the
+     server-stamped instant through the shared helper (no controlled clock). */
+  assert.equal(entry.date, timeToday(null, entry.created), 'default actor-today reads the stored member tz');
+
+  /* Exactly one new row; every stored row byte-identical, original order. */
+  const docAfter = storedDoc144();
+  const leafAfter = docAfter.data.tasks.find(t => t.id === 't_time').subtasks.find(s => s.id === 's_leaf');
+  assert.equal(leafAfter.timeEntries.length, leafBefore.timeEntries.length + 1);
+  assert.deepEqual(leafAfter.timeEntries.slice(0, leafBefore.timeEntries.length), leafBefore.timeEntries);
+  assert.deepEqual(leafAfter.timeEntries.at(-1), entry);
+
+  /* Shared subtree total. */
+  assert.equal(ok.data.taskTotal, effectiveMinutes(docAfter.data.tasks.find(t => t.id === 't_time')));
+  assert.equal(ok.data.taskTotal, 885); // 860 + 25
+
+  /* One revision bump; the root node untouched. */
+  assert.equal(revision144(), revBefore + 1);
+  assert.deepEqual(docAfter.data.tasks.find(t => t.id === 't_time').timeEntries, taskBefore.timeEntries);
+
+  /* FTS projection/searchability unchanged by a time-only edit. */
+  const ftsAfter = withDb(server144.dbPath, db => db.prepare("select * from task_fts where ws_id = ? and task_id = 't_time'").all(tm144.wsId));
+  assert.deepEqual(ftsAfter, ftsBefore);
+  const searchAfter = await call144(key, 'search_tasks', { query: 'Time root task' }, session);
+  assert.deepEqual(searchAfter.data, searchBefore.data);
+  assert.doesNotMatch(JSON.stringify(searchAfter.data), /from the agent/, 'time notes are never searchable');
+
+  /* Activity shape (D-13): one row, server identity, timeSet extra. */
+  const act = docAfter.data.activity[0];
+  assert.equal(act.verb, 'loggedTimeOn');
+  assert.equal(act.by, 'tm_member');
+  assert.equal(act.task, 't_time');
+  assert.deepEqual(act.extra, { kind: 'timeSet', minutes: 25 });
+
+  /* Audit success action + default target. */
+  const rows = auditRows144("action = 'mcp.log_time'", tm144.wsId);
+  assert.ok(rows.length >= 1, 'successful log_time audited');
+  assert.equal(rows[0].target_name, 'mcp:log_time');
+});
+
+test('144-01: log_time — admin on the root node: stored non-default tz drives actor-today; explicit date and empty note kept', async () => {
+  const key = await tm144.key('tm_admin', 'write'); // stored member row carries tz 'Pacific/Auckland'
+  const session = await hand144(key);
+  const defaulted = await call144(key, 'log_time', { task: 't_time', minutes: 15 }, session);
+  assert.equal(defaulted.isError, false, `admin default-date append must succeed: ${defaulted.text}`);
+  assert.equal(defaulted.data.entry.date, timeToday('Pacific/Auckland', defaulted.data.entry.created), 'a non-default stored tz is honored');
+
+  const explicit = await call144(key, 'log_time', { task: 't_time', minutes: 60, date: '2026-11-30', note: '' }, session);
+  assert.equal(explicit.isError, false, `explicit date + empty note must succeed: ${explicit.text}`);
+  assert.equal(explicit.data.entry.date, '2026-11-30', 'an explicit past date is kept verbatim');
+  assert.equal(explicit.data.entry.note, '', 'explicit empty note accepted like the policy does');
+  assert.equal(explicit.data.entry.memberId, 'tm_admin');
+});
+
+test('144-01: log_time — refusal matrix: doc and revision untouched, frozen codes, no-actor identity refused', async () => {
+  const docBefore = storedDoc144();
+  const revBefore = revision144();
+
+  /* read-only scope → the canWrite scope refusal */
+  const readKey = await tm144.key('tm_member', 'read');
+  const readOnly = await call144(readKey, 'log_time', { task: 't_time', minutes: 30 }, await hand144(readKey));
+  assert.equal(readOnly.isError, true);
+  assert.match(String(readOnly.text), /read-only/);
+
+  /* viewer with a write key → the frozen forbidden refusal BEFORE writeDoc */
+  const viewerKey = await tm144.key('tm_viewer', 'write');
+  const viewerOut = await call144(viewerKey, 'log_time', { task: 't_time', minutes: 30 }, await hand144(viewerKey));
+  assert.equal(viewerOut.isError, true);
+  assert.match(String(viewerOut.text), /timeEntryForbidden/);
+
+  /* membership without member_id → identity is never fabricated */
+  const noActorKey = await tm144.key('tm_noactor', 'write');
+  const noActor = await call144(noActorKey, 'log_time', { task: 't_time', minutes: 30 }, await hand144(noActorKey));
+  assert.equal(noActor.isError, true);
+  assert.match(String(noActor.text), /timeEntryForbidden/);
+
+  /* task refs: unknown / hidden / archived */
+  const peerKey = await tm144.key('tm_peer', 'write');
+  const peerSid = await hand144(peerKey);
+  for (const ref of ['t_nope', 't_hidden', 't_arch_task']) {
+    const out = await call144(peerKey, 'log_time', { task: ref, minutes: 30 }, peerSid);
+    assert.equal(out.isError, true, `${ref} refused`);
+    assert.match(String(out.text), /Task not found/);
+  }
+
+  /* subtask refs: unmatched id, cross-task id — no fuzzy match, no global lookup */
+  const memberKey = await tm144.key('tm_member', 'write');
+  const memberSid = await hand144(memberKey);
+  const noSub = await call144(memberKey, 'log_time', { task: 't_time', subtask: 's_nope', minutes: 30 }, memberSid);
+  assert.equal(noSub.isError, true);
+  assert.match(String(noSub.text), /Subtask not found/);
+  const crossTask = await call144(memberKey, 'log_time', { task: 't_two', subtask: 's_mid', minutes: 30 }, memberSid);
+  assert.equal(crossTask.isError, true, 'a subtask id from ANOTHER task never resolves');
+  assert.match(String(crossTask.text), /Subtask not found/);
+
+  /* insufficient project content permission: visible public project the
+     member cannot write (access list = admin only, no team link) */
+  const permDenied = await call144(memberKey, 'log_time', { task: 't_open', minutes: 30 }, memberSid);
+  assert.equal(permDenied.isError, true);
+  assert.match(String(permDenied.text), /timeEntryForbidden/);
+
+  /* bounds and types: no coercion — booleans, strings, fractions, out-of-range */
+  for (const minutes of [0, 1441, true, '30', 30.5, null, [30]]) {
+    const out = await call144(memberKey, 'log_time', { task: 't_time', minutes }, memberSid);
+    assert.equal(out.isError, true, `minutes ${JSON.stringify(minutes)} refused`);
+    assert.match(String(out.text), /timeEntryMinutes/);
+  }
+
+  /* malformed/future date → the keyed date refusal */
+  const badDate = await call144(memberKey, 'log_time', { task: 't_time', minutes: 30, date: '2026-13-40' }, memberSid);
+  assert.equal(badDate.isError, true);
+  assert.match(String(badDate.text), /timeEntryDate/);
+  const futureDate = await call144(memberKey, 'log_time', { task: 't_time', minutes: 30, date: '2030-01-01' }, memberSid);
+  assert.equal(futureDate.isError, true);
+  assert.match(String(futureDate.text), /timeEntryDate/);
+
+  /* oversized note → the keyed note refusal; wrong-type note keeps the generic envelope */
+  const bigNote = await call144(memberKey, 'log_time', { task: 't_time', minutes: 30, note: 'x'.repeat(501) }, memberSid);
+  assert.equal(bigNote.isError, true);
+  assert.match(String(bigNote.text), /timeEntryNote/);
+  const junkNote = await call144(memberKey, 'log_time', { task: 't_time', minutes: 30, note: 42 }, memberSid);
+  assert.equal(junkNote.isError, true);
+  assert.match(String(junkNote.text), /must be a non-empty string/);
+
+  /* extra mutation args are rejected wholesale (T-144-01) */
+  for (const extra of [{ memberId: 'tm_peer' }, { id: 'te_m1' }, { entries: [{ minutes: 30 }] }]) {
+    const out = await call144(memberKey, 'log_time', { task: 't_time', minutes: 30, ...extra }, memberSid);
+    assert.equal(out.isError, true, `extra arg ${JSON.stringify(Object.keys(extra))} refused`);
+    assert.match(String(out.text), /Unknown argument/);
+  }
+
+  /* NONE of the refusals changed the document or its revision. */
+  assert.deepEqual(storedDoc144(), docBefore);
+  assert.equal(revision144(), revBefore);
+});
+
+test('144-01: log_time — the per-key limiter answers 429 and persists nothing', async () => {
+  const limKey = await tm144.key('tm_peer', 'write');
+  const limSid = await hand144(limKey); // consumes 1 of 60
+  for (let i = 0; i < 59; i++) {
+    const r = await mcpPost(limKey, { jsonrpc: '2.0', id: 9000 + i, method: 'tools/list' }, limSid, server144.base);
+    assert.equal(r.status, 200);
+  }
+  const docBefore = storedDoc144();
+  const res = await mcpPost(limKey, { jsonrpc: '2.0', id: 9999, method: 'tools/call', params: { name: 'log_time', arguments: { task: 't_two', minutes: 10 } } }, limSid, server144.base);
+  assert.equal(res.status, 429, 'the 61st request inside the minute is limited');
+  const body = await res.json();
+  assert.equal(body?.code, 'mcpTooManyRequests');
+  assert.match(String(body?.error), /Rate limit/);
+  assert.deepEqual(storedDoc144(), docBefore, 'a 429 persists no entry');
 });

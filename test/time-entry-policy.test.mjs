@@ -291,3 +291,82 @@ test('the read heal drops a wrong-shape field entirely', () => {
   healTimeEntriesForRead(absent);
   assert.equal('timeEntries' in absent, false, 'missing is left absent, never materialized');
 });
+
+/* =====================================================================
+   Phase 144 (144-01 T2) — the opt-in APPEND-ONLY mode (D-144-3): the
+   MCP log_time singleton. Exactly one authored row with NO id, the same
+   add/hold/actor checks and canonicalization, and the stored rows
+   preserved verbatim in original order — Pass 2's delete-on-omission
+   never applies. Default (replace-mode) callers are unchanged above.
+   ===================================================================== */
+
+test('append mode: one no-id singleton is minted and every stored row rides verbatim, in original order', () => {
+  const prev = [stored({ id: 'e_own', memberId: 'm_me' }), stored({ id: 'e_foreign', memberId: 'm_other', minutes: 10 })];
+  const v = diff({ prev, incoming: [row({ note: 'fresh' })], appendOnly: true, mint: () => 'minted_1' });
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.refusals, []);
+  assert.equal(v.changes.length, 1);
+  assert.equal(v.changes[0].kind, 'logged');
+  assert.equal(v.changes[0].entry.id, 'minted_1');
+  /* Canonical metadata/actor on the minted row only. */
+  assert.deepEqual(v.changes[0].entry, { id: 'minted_1', memberId: 'm_me', minutes: 30, date: '2026-03-05', note: 'fresh', created: 5000, updated: 5000 });
+  /* Preservation: byte-identical own AND foreign rows, original order, addition last. */
+  assert.equal(v.rows.length, 3);
+  assert.deepEqual(v.rows[0], prev[0]);
+  assert.deepEqual(v.rows[1], prev[1]);
+  assert.equal(v.rows[2].id, 'minted_1');
+  assert.deepEqual(v.rows[0], { id: 'e_own', memberId: 'm_me', minutes: 30, date: '2026-03-05', note: '', created: 1000, updated: 1000 });
+});
+
+test('append mode: an incoming id is refused even when it matches a stored row — no edit path', () => {
+  const prev = [stored()];
+  const v = diff({ prev, incoming: [row({ id: 'e_1' })], appendOnly: true });
+  assert.deepEqual(v, { ok: false, code: TIME_ERR.invalid });
+});
+
+test('append mode: more than one row is refused', () => {
+  const v = diff({ prev: [], incoming: [row(), row({ minutes: 15 })], appendOnly: true });
+  assert.deepEqual(v, { ok: false, code: TIME_ERR.invalid });
+});
+
+test('append mode: no actor id holds the append — originals preserved, nothing minted', () => {
+  const prev = [stored({ id: 'e_own', memberId: 'm_me' })];
+  const v = diff({ prev, incoming: [row()], actorId: null, requireActor: true, appendOnly: true });
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.changes, []);
+  assert.deepEqual(v.refusals, [{ code: TIME_ERR.forbidden, id: null }]);
+  assert.deepEqual(v.rows, prev);
+});
+
+test('append mode: a held node (holdCode) reports the refusal and never mints', () => {
+  const prev = [stored({ id: 'e_own', memberId: 'm_me' })];
+  const v = diff({ prev, incoming: [row()], appendOnly: true, holdCode: TIME_ERR.archived, requireActor: false });
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.changes, []);
+  assert.deepEqual(v.refusals, [{ code: TIME_ERR.archived, id: null }]);
+  assert.deepEqual(v.rows, prev);
+});
+
+test('append mode: field validation still runs — bad minutes refuse keyed', () => {
+  const v = diff({ prev: [], incoming: [row({ minutes: 2000 })], appendOnly: true, requireActor: false });
+  assert.deepEqual(v, { ok: false, code: TIME_ERR.minutes });
+});
+
+test('append mode: an empty prev array is a legitimate fresh append (caller passes the REAL prev)', () => {
+  const v = diff({ prev: [], incoming: [row({ note: '' })], appendOnly: true });
+  assert.equal(v.ok, true);
+  assert.equal(v.changes.length, 1);
+  assert.equal(v.rows.length, 1);
+  assert.equal(v.rows[0].note, '', 'explicit empty note accepted, like the policy does');
+});
+
+test('replace mode is UNCHANGED: omission still means deletion/hold for REST', () => {
+  const prev = [stored({ id: 'e_own', memberId: 'm_me' }), stored({ id: 'e_foreign', memberId: 'm_other' })];
+  /* admin removes both offered rows' omission → foreign held, own removed */
+  const v = diff({ prev, incoming: [row({ id: 'e_own', minutes: 45 })] });
+  assert.equal(v.ok, true);
+  assert.equal(v.changes.some(c => c.kind === 'edited'), true, 'own id edit still works in replace mode');
+  assert.equal(v.changes.some(c => c.kind === 'removed' && c.id === 'e_own'), false, 'e_own was offered, not omitted');
+  assert.equal(v.changes.some(c => c.kind === 'removed' && c.id === 'e_foreign'), false, 'foreign omission is HELD below admin, not removed');
+  assert.deepEqual(v.refusals, [{ code: TIME_ERR.forbidden, id: 'e_foreign' }]);
+});

@@ -15119,6 +15119,11 @@ const MCP = createMcp({
   superAccess: SUPER_ACCESS,
   getRunState,
   membershipOf,
+  /* [Phase 144, D-144-3] The content-write gate resolvers: log_time enforces
+     the Phase 143 ≥ Can edit gate through the SAME two functions the REST
+     funnel runs (no new permission machinery in mcp.js). */
+  projectPermFor,
+  teamsOfMember,
   /* [129-02] D-129-1 sweep knobs — production defaults live in mcp.js (60 s
      tick / 30-min TTL); the env override exists ONLY so the lifecycle
      fixtures can shorten the timing. Unset in production. */

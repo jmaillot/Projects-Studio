@@ -41,7 +41,10 @@ import { searchTerms } from './search-terms.mjs';
 import { effectiveMinutes, normalizeTaskSubtasks, subtaskEffectiveMinutes, validateSubtree } from './src/core/subtree.js';
 /* [Phase 144, D-144-1] Row coordinates for task_time: the policy's own
    inventory (root + flat subtasks), never a hand traversal. */
-import { subtreeTimeEntries } from './src/core/time-entry-policy.js';
+/* [Phase 144, D-144-3] The write seam composes the SAME policy the REST
+   funnel runs: field validation, the actor-tz "today" and the singleton
+   append diff. Codes are TIME_ERR's frozen inventory. */
+import { TIME_ERR, diffTimeEntries, subtreeTimeEntries, timeToday, validateTimeFields } from './src/core/time-entry-policy.js';
 /* [Phase 144, D-144-8] The project time model — selection and rollup are
    the shared modules; mcp.js only composes their returned buckets. */
 import { parseTimeRange, rollupTimeRows, selectProjectTimeRows } from './src/core/project-time.js';
@@ -185,7 +188,7 @@ export const validKeyScope = s => (API_KEY_SCOPES.includes(s) ? s : null);
    circular deps). server.js passes its primitives once at boot; everything
    doc-shaped is done here against the same stored-document discipline. */
 export function createMcp(deps) {
-  const { db, now, uid, clientIp, logInfo, logWarn, tooMany, maxBody, ROLE_RANK, superAccess, getRunState, membershipOf, verifyChecksum } = deps;
+  const { db, now, uid, clientIp, logInfo, logWarn, tooMany, maxBody, ROLE_RANK, superAccess, getRunState, membershipOf, verifyChecksum, projectPermFor, teamsOfMember } = deps;
 
   /* Session registry: mcp-session-id → { ctx, scope }. The session is
      bound to the key that created it — a request presenting session X with a
@@ -460,6 +463,19 @@ export function createMcp(deps) {
     err.mcpToolError = true;
     return err;
   }
+
+  /* [Phase 144, D-144-2] The frozen TIME_ERR codes with their existing
+     English refusal text (byte-mirror of src/locales/en.json err.* — the
+     house constant-mirror discipline; MCP carries no locale loader). */
+  const TIME_ERR_TEXT_144 = {
+    timeEntryMinutes: 'Minutes must be a whole number between 1 and 1440',
+    timeEntryDate: 'Use a real date that is not in the future',
+    timeEntryNote: 'Notes are limited to 500 characters',
+    timeEntryInvalid: 'That time entry change is not valid',
+    timeEntryForbidden: 'You can only change your own time entries',
+    timeEntryProjectArchived: 'This project is archived — its time entries are read-only',
+  };
+  const keyedTimeToolError = code => toolError(`${code} — ${TIME_ERR_TEXT_144[code] || TIME_ERR_TEXT_144.timeEntryInvalid}`);
 
   /* [Phase 128] Hand mirror of the REST team-name resolver (server.js:4843) —
      the house constant-mirror discipline (cf. MCP_DEFAULT_PREFS above): the
@@ -2777,6 +2793,100 @@ export function createMcp(deps) {
       },
     },
 
+    /* ------------------ Phase 144 (D-144-2/D-144-3): the write ------------------
+       log_time is the ONLY mutation: one canonical entry attributed to the
+       authenticated membership (ctx.membership.member_id — whoami exposes the
+       user, never a member id), validated and diffed INSIDE writeDoc's edit
+       callback against the live document (never the pre-loaded snapshot), in
+       the policy's opt-in append-only mode. Every refusal carries a frozen
+       TIME_ERR code with the existing English text. */
+    log_time: {
+      write: true,
+      description:
+        'Log time (one entry, 1–1440 whole minutes) on a task — or on one of its subtasks by exact id — attributed to you, dated today (actor timezone) unless a past YYYY-MM-DD is given. Optional note up to 500 characters. Edits/deletes/batch are refused by design.',
+      schema: {
+        task: { t: 's', req: true },
+        subtask: { t: 's' },
+        minutes: { t: 'raw', req: true, nullable: true },
+        date: { t: 's', emptyOk: true },
+        note: { t: 's', emptyOk: true },
+      },
+      run: async (ctx, a) => {
+        /* Read-key scope error rides canWrite (its scope branch fires first);
+           a viewer holding a write key gets the frozen forbidden refusal
+           BEFORE writeDoc (D-144-2 ordering). */
+        if (ctx.scope !== 'write') canWrite(ctx);
+        if ((ROLE_RANK[ctx.membership.role] || 0) < ROLE_RANK.member) throw keyedTimeToolError(TIME_ERR.forbidden);
+        /* minutes are NEVER coerced: only a whole number 1..1440 passes
+           (booleans, numeric strings, fractions → the keyed refusal). */
+        if (typeof a.minutes !== 'number' || !Number.isInteger(a.minutes) || a.minutes < 1 || a.minutes > 1440) throw keyedTimeToolError(TIME_ERR.minutes);
+        /* date/note keep the generic schema envelope for WRONG TYPES; the
+           keyed messages below cover malformed/oversized VALUES via the
+           shared validateTimeFields. */
+        if (a.date !== undefined && (typeof a.date !== 'string' || a.date === '')) throw keyedTimeToolError(TIME_ERR.date);
+        if (a.note !== undefined && typeof a.note !== 'string') throw toolError('Argument "note" must be a non-empty string');
+        const doc = await loadDoc(ctx.ws);
+        const t = await findVisibleTaskRef(ctx, a.task, doc); // exact opaque id, then exact case-folded full key
+        let node = t;
+        if (a.subtask !== undefined) {
+          node = (Array.isArray(t.subtasks) ? t.subtasks : []).find(s => s && typeof s === 'object' && s.id === a.subtask);
+          if (!node) throw toolError(`Subtask not found: ${a.subtask}`); // no fuzzy match, no global lookup
+        }
+        const actorId = ctx.membership.member_id || null;
+        if (!actorId) throw keyedTimeToolError(TIME_ERR.forbidden); // identity is never fabricated
+        let outcome = null; // writeDoc returns the doc itself — the edit's payload rides a closure
+        await writeDoc(ctx.ws, async d => {
+          /* The LIVE recheck: task/subtask must exist on the fresh doc the
+             tx just read — never mutate the initially loaded snapshot. */
+          const live = tasksOf(d).find(x => x.id === t.id);
+          if (!live || live.archived) throw toolError(`Task not found: ${a.task}`);
+          let liveNode = live;
+          if (a.subtask !== undefined) {
+            liveNode = (Array.isArray(live.subtasks) ? live.subtasks : []).find(s => s && typeof s === 'object' && s.id === a.subtask);
+            if (!liveNode) throw toolError(`Subtask not found: ${a.subtask}`);
+          }
+          const proj = projectsOf(d).find(p => p.id === live.project);
+          if (!proj || proj.archived) throw keyedTimeToolError(TIME_ERR.archived);
+          /* The Phase 143 content-write gate (≥ Can edit) through the
+             server's own resolvers — no new permission machinery. */
+          const memberTeams = await teamsOfMember(ctx.ws.id, actorId, ctx.membership);
+          const perm = projectPermFor(proj, actorId, memberTeams, ctx.membership.role);
+          if (perm !== 'Can edit' && perm !== 'Full access') throw keyedTimeToolError(TIME_ERR.forbidden);
+          /* D-16: "today" reads the STORED member tz; ONE server stamp for
+             the whole append (created === updated). */
+          const storedTz = (Array.isArray(d.data.members) ? d.data.members : []).find(m => m?.id === actorId)?.tz || null;
+          const stamp = now();
+          const today = timeToday(storedTz, stamp);
+          const date = a.date === undefined || a.date === '' ? today : a.date;
+          const bad = validateTimeFields({ minutes: a.minutes, date, note: a.note }, today);
+          if (bad) throw keyedTimeToolError(bad);
+          /* The singleton append through the ONE diff definition — full
+             prev array (never an empty one), authored fields only, actor
+             identity injected, no admin bypass, server uid mint. */
+          const verdict = diffTimeEntries({
+            prev: Array.isArray(liveNode.timeEntries) ? liveNode.timeEntries : [],
+            incoming: [{ minutes: a.minutes, date, note: a.note }],
+            actorId,
+            isAdmin: false,
+            today,
+            stamp,
+            mint: uid,
+            requireActor: true,
+            appendOnly: true,
+          });
+          if (!verdict.ok || verdict.refusals.length) throw keyedTimeToolError(verdict.refusals[0]?.code || verdict.code || TIME_ERR.invalid);
+          const logged = verdict.changes.filter(c => c.kind === 'logged');
+          if (logged.length !== 1) throw keyedTimeToolError(TIME_ERR.invalid);
+          liveNode.timeEntries = verdict.rows;
+          /* The existing activity shape (D-13): one row, server-owned
+             identity/timestamps, `by` = the authenticated member. */
+          logActivity(d, ctx, 'loggedTimeOn', live, { kind: 'timeSet', minutes: logged[0].minutes }, proj.id);
+          outcome = { entry: logged[0].entry, taskTotal: effectiveMinutes(live), projectId: proj.id };
+        });
+        return outcome;
+      },
+    },
+
     /* ------------------ Phase 128 (OPS-01/OPS-03): instance ops reads ------------------
        Gates ride ctx.caps (computed per call in authenticate + handle — never the
        session cache); the composition mirrors REST byte-for-byte: status =
@@ -3004,6 +3114,12 @@ export function createMcp(deps) {
           throw toolError(`Argument "${key}" must be an integer${rule.min != null ? ` between ${rule.min} and ${rule.max}` : ''}`);
         }
         out[key] = n;
+      } else if (rule.t === 'raw') {
+        /* [Phase 144, D-144-2] Opt-in passthrough: log_time's minutes must
+           NOT be coerced (Number(true) → 1, Number('30') → 30 would launder
+           junk); the tool's own strict numeric check produces the keyed
+           refusal instead. No legacy rule changes. */
+        out[key] = v;
       } else if (rule.t === 'enum') {
         if (!rule.values.includes(v)) throw toolError(`Argument "${key}" must be one of: ${rule.values.join(', ')}`);
         out[key] = v;

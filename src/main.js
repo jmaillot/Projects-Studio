@@ -32,6 +32,7 @@ import './views/table.js';
 import './views/calendar.js';
 import './views/timeline.js';
 import './views/files.js';
+import './views/project-time.js';
 import './overlays/drawer.js';
 import './overlays/modals.js';
 import './overlays/popovers.js';
@@ -61,6 +62,7 @@ import('./actions/subtasks.js').catch(() => {});
    65-03 subtask-move remedy; the entry chunk carries only this import. */
 import('./actions/templates.js').catch(() => {});
 import './actions/archive.js';
+import './actions/project-time.js';
 import { S, D, hydrateFromServer, resetDirty, consumeLegacyLang, hasPendingChanges, myNotifs, proj, canSee, ensureSeedData, saved } from './core/store.js';
 import { api } from './core/api.js';
 import { A, hydrateNotifPrefs, hydrateViews, refreshMembers } from './actions/actions.js';

@@ -17,6 +17,7 @@ import { tableHtml } from '../views/table.js';
 import { calendarHtml } from '../views/calendar.js';
 import { timelineHtml, tlControls } from '../views/timeline.js';
 import { filesHtml } from '../views/files.js';
+import { projTime } from '../views/project-time.js';
 
 /* The project tab list. The labels read the catalogue at CALL time: a module-level
    array would freeze the import-time locale into its strings, so switching to
@@ -30,6 +31,7 @@ export const ptabs = () => [
   ['calendar', t('nav.route.calendar'), 'calendar'],
   ['timeline', t('page.project.tab.timeline'), 'chart-gantt'],
   ['files', t('page.project.tab.files'), 'paperclip'],
+  ['time', t('page.project.tab.time'), 'timer'],
   ['activity', t('nav.route.activity'), 'activity'],
 ];
 
@@ -60,6 +62,7 @@ export function pageProject() {
   } else if (tab === 'overview') body = projOverview(p);
   else if (tab === 'files') body = filesHtml(p.id);
   else if (tab === 'activity') body = projActivity(p);
+  else if (tab === 'time') body = projTime(p);
   else body = taskViewBody(tab, applyView(ts, viewOf(key)), key, p);
 
   return `<div class="page flush">

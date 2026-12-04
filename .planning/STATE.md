@@ -2,9 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v3.21
 milestone_name: Stabilization & Debt Clearing
+current_phase: 145
+current_phase_name: Wiki Render Debt — `switcherTarget` Dedupe
 status: planning
-last_updated: "2026-12-04T14:00:00.000Z"
+stopped_at: Phase 145 context gathered
+last_updated: "2026-12-04T14:04:48.939Z"
 last_activity: 2026-12-04
+last_activity_desc: Roadmap created for milestone v3.21 (5/5 requirements mapped)
+state_head: fd9bc1a3d68c51daa2acb91fbd269e2de6523bb3
 progress:
   total_phases: 3
   completed_phases: 0
@@ -69,7 +74,7 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-12-04
-**Stopped at:** Roadmap created (Phases 145-147), requirements traceability updated; awaiting approval
-**Resume file:** None
+**Last session:** 2026-12-04T14:04:48.915Z
+**Stopped at:** Phase 145 context gathered
+**Resume file:** .planning/phases/145-wiki-render-debt-switchertarget-dedupe/145-CONTEXT.md
 - **Next:** `/gsd-plan-phase 145` after approval

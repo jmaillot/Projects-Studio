@@ -1,0 +1,40 @@
+# Requirements — Milestone v3.21: Stabilization & Debt Clearing
+
+*Milestone goal: Clear the standing carried debt — wiki loose ends, the inert OIDC getter, a CI flake family, and lint-gate record hygiene — returning the project to a fully green, documented baseline.*
+
+**Constraints (milestone-wide):** zero new runtime dependencies, zero DDL, zero pin moves (pin counts NET-ZERO); suite baseline 3368 tests / 0 fail / 32 skipped must hold or improve. Deferred from the candidate list by owner decision: wiki search empty state, 404 breadcrumb fix, tfa-multi-factor T2, backup-scheduler overlap, start/stop timer (SEED-261203-7kp — trigger not met).
+
+## v3.21 Requirements
+
+### Wiki Debt
+- [ ] **WIKI-01**: The "missing slug → disabled switcher" rule is implemented in exactly one place — the tested `wiki-site.js` helper — with server.js calling it (dedupe; behavior byte-identical, corpus-wide test fence stays green)
+- [ ] **WIKI-02**: A Playwright E2E spec fences the wiki at the HTTP level: public reachability, EN/FR switcher behavior (incl. missing-slug case), and search rendering — closing the WIKI-09 audit gap, following the existing `e2e/` harness pattern with no flakes (no sleeps/networkidle)
+
+### OIDC
+- [ ] **OIDC-01**: The inert `api.oidcMode` client getter (getter/state/ingest in `src/core/api.js`) is removed with no UI or behavioral change; the server `/api/config` field stays untouched (test/doc-pinned)
+
+### CI Stability
+- [ ] **CI-01**: The group-mappings PATCH ladder test is root-caused and stabilized via the v3.12/v3.13 protocol (bounded waits, deterministic sequencing, ×20 isolated proof) without masking the race
+
+### Hygiene
+- [ ] **HYG-01**: Lint/format gates are verified green on current main, with evidence captured and stale "accepted eslint errors" records in PROJECT.md/MILESTONES.md annotated as discharged
+
+## Future Requirements (deferred)
+
+- Wiki search empty state (deferred this milestone by owner decision)
+- Wiki 404 breadcrumb empty-anchor fix (deferred this milestone by owner decision)
+- tfa-multi-factor T2 flake stabilization — likely TOTP 30s step-boundary race (deferred by owner decision)
+- backup-scheduler overlap — check v3.13 fix regression first; TMPDIR=/dev/shm env decision (deferred by owner decision)
+- Start/stop timer (SEED-261203-7kp) — trigger NOT met; do not surface early
+
+## Out of Scope
+
+- **Wiring `api.oidcMode` to a UI consumer** — re-litigates the v3.16 owner ruling that removed the mode-aware UI hint post-UAT
+- **Any change to the server `/api/config` oidc field or boot-derived auth contract** — byte-pinned, fail-closed, test/doc-pinned
+- **Deleting `switcherTarget` outright** — it is the tested canonical form of a locked security rule; only dedupe is allowed
+- **New runtime dependencies** — Playwright fence must use the existing `@playwright/test` devDep
+- **TMPDIR=/dev/shm wiring in ci.yml** — the backup-scheduler family it targets is deferred
+
+## Traceability
+
+*Filled by roadmap: requirement → phase mapping.*

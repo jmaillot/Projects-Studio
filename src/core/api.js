@@ -28,10 +28,6 @@ const state = {
      both default false so the SSO button stays hidden until the config lands. */
   oidcEnabled: false,
   oidcSsoOnly: false, // D-07 client side: hides the password form when SSO is the only door
-  /* Phase 133 (D-133-3): server ground truth — the boot-resolved OIDC mode
-     enum ('pkce'|'secret'|'cert') or null when disabled. Drives mode-aware
-     sign-in help copy only; never a client-side guess. */
-  oidcMode: null,
   /* Phase 88 (D-88-12): S3 toggle visibility is SERVER ground truth from
      /api/config — the boolean only (D-88-11: never endpoint/bucket names).
      Default false fail-closed: the toggle stays hidden until the config lands. */
@@ -161,10 +157,6 @@ export const api = {
   get oidcSsoOnly() {
     return state.oidcSsoOnly;
   },
-  /* Phase 133 (D-133-3): mode enum only — the mode-aware help copy reads this. */
-  get oidcMode() {
-    return state.oidcMode;
-  },
   get s3Enabled() {
     return state.s3Enabled;
   },
@@ -236,11 +228,13 @@ export const api = {
     state.maxUploadMb = Number(r.data?.maxUploadMb) || 25;
     state.oidcEnabled = !!r.data?.oidcEnabled;
     state.oidcSsoOnly = !!r.data?.oidcSsoOnly; // the server already composes ssoOnly ⊆ enabled
-    /* Phase 133 (D-133-3): strict-gate idiom (mirrors s3Enabled) — a
-       tampered/mis-typed value degrades to null; ONLY the enum strings
-       'pkce'|'secret'|'cert' pass (review WR-05: a bare typeof check
-       admitted arbitrary strings, contradicting the comment). */
-    state.oidcMode = ['pkce', 'secret', 'cert'].includes(r.data?.oidcMode) ? r.data.oidcMode : null;
+    /* Phase 146 (D-06/D-07): the unused client `oidcMode` state, getter and
+       ingest were removed — no UI consumer remained (the mode-aware hint was
+       already dropped from the UI at owner request; see src/pages/auth.js).
+       The 137-SSO-AUDIT grep counts are historical and no longer apply to the
+       client; the boot-frozen /api/config `oidcMode` field (enum or null,
+       no credentials) is UNCHANGED server-side and stays byte/doc-pinned in
+       test/oidc-sso.test.mjs, test/oidc-byte-pin.test.mjs. */
     /* Phase 88: strict boolean gate value (V5 idiom) — the S3 toggle renders
        ONLY when the server says the destination exists (render-only doctrine). */
     state.s3Enabled = !!r.data?.s3Enabled;

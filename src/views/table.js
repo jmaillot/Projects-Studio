@@ -4,6 +4,7 @@ import { t as tk, fmtEstimate } from '../core/i18n.js';
 import { ic } from '../core/icons.js';
 import { S, isOver, mem, pColor, proj, task, taskProg } from '../core/store.js';
 import { avStack, dueHtml, empty, lbl, prPill, progBar, stIcon, stPill } from '../ui/helpers.js';
+import { timeChip } from '../components/time-chip.js';
 import { groupTasks, viewOf } from '../shell/view-engine.js';
 
 /* The column table: element 1 is a CATALOGUE KEY, not display text — the header
@@ -20,6 +21,7 @@ export const TCOLS = [
   ['labels', 'page.field.labels', 180],
   ['deps', 'page.columns.dependencies', 150],
   ['estimate', 'sort.estimate', 92],
+  ['time', 'page.columns.time', 92],
   ['created', 'sort.created', 112],
   ['project', 'page.field.project', 156],
 ];
@@ -57,6 +59,12 @@ export function tcell(t, c) {
       return ed
         ? `<td class="editing"><input id="edit-cell" data-blur="commitCell" data-key-enter="commitCell" data-id="${t.id}" data-f="estimate" value="${esc(t.estimate || '')}" placeholder="e.g. 2d" aria-label="${tk('sort.estimate')}"></td>`
         : `<td class="cellbtn num" data-dbl="editCell" data-id="${t.id}" data-f="estimate" data-a="editCell" title="${tk('a11y.clickToEdit')}">${t.estimate ? esc(fmtEstimate(t.estimate)) : '<span class="faint">—</span>'}</td>`;
+    case 'time':
+      /* Phase 143 (D-06/D-11): the subtree-inclusive total through the ONE
+         shared chip — a plain read-only cell (D-02: viewers see it too).
+         Zero renders the house dash and NEVER a control; a positive cell
+         carries the D-20 drawer trigger with the frozen focus contract. */
+      return `<td class="num">${timeChip(t, { dash: true, cls: 'faint' })}</td>`;
     case 'created':
       return `<td class="num muted">${fmtDate(iso(new Date(t.created)))}</td>`;
     case 'project':
@@ -82,7 +90,7 @@ export function tableHtml(ts, key, p) {
     );
   return `<div class="tbl-wrap hide-m" data-keep="tbl:${key}" aria-label="${tk('a11y.tasksTable')}"><table class="tbl" style="width:${totalW}px">
     <colgroup>${cols.map(c => `<col data-col="${c[0]}" style="width:${w(c)}px">`).join('')}</colgroup>
-    <thead><tr>${cols.map(c => `<th class="${c[0] === 'title' ? 'sticky' : ''}" style="position:sticky" scope="col"><div class="thi" data-a="sortBy" data-key="${key}" data-f="${['labels', 'deps'].includes(c[0]) ? 'manual' : c[0]}">${tk(c[1])}${v.sort.f === c[0] ? ic(v.sort.dir > 0 ? 'arrow-up' : 'arrow-down', 11) : ''}</div><span class="rsz" data-rsz="${c[0]}" data-key="${key}" aria-hidden="true"></span></th>`).join('')}</tr></thead>
+    <thead><tr>${cols.map(c => `<th class="${c[0] === 'title' ? 'sticky' : ''}" style="position:sticky" scope="col"><div class="thi" ${c[0] === 'time' ? '' : `data-a="sortBy" data-key="${key}" data-f="${['labels', 'deps'].includes(c[0]) ? 'manual' : c[0]}"`}>${tk(c[1])}${v.sort.f === c[0] ? ic(v.sort.dir > 0 ? 'arrow-up' : 'arrow-down', 11) : ''}</div><span class="rsz" data-rsz="${c[0]}" data-key="${key}" aria-hidden="true"></span></th>`).join('')}</tr></thead>
     <tbody>${groups
       .map(
         g => `${v.group !== 'none' ? `<tr class="grow-row"><td class="sticky" colspan="${cols.length}"><span class="row" style="gap:6px">${g.html || ''}${esc(g.name)}<span class="faint" style="font-weight:500">${g.tasks.length}</span></span></td></tr>` : ''}
@@ -91,5 +99,5 @@ export function tableHtml(ts, key, p) {
       .join('')}
       <tr><td class="sticky cellbtn" data-a="newTask" ${p ? `data-project="${p.id}"` : ''} colspan="${cols.length}" style="color:var(--text-3)"><span class="row" style="gap:6px">${ic('plus', 14)}${tk('act.newTask')}</span></td></tr>
     </tbody></table></div>
-    <div class="only-m" style="padding:8px 16px 90px">${ts.map(t => `<div class="panel mcard" data-a="openTask" data-id="${t.id}"><div class="row mch">${stIcon(t.status)}<b class="grow">${esc(t.title)}</b><span class="mono faint" style="font-size:11px">${t.key}</span></div><div class="row muted mcm">${v.hidden.includes('priority') ? '' : prPill(t.priority)}${avStack(t.assignees || [], 3, 'sm', false)}<span class="muted">${esc((t.assignees || []).length ? `${mem(t.assignees[0])?.name || ''}${t.assignees.length > 1 ? ` +${t.assignees.length - 1}` : ''}` : tk('common.unassigned'))}</span>${v.hidden.includes('due') ? '' : dueHtml(t)}${!v.hidden.includes('estimate') && t.estimate ? `<span class="faint">${ic('timer', 12)} ${esc(fmtEstimate(t.estimate))}</span>` : ''}${v.hidden.includes('progress') ? '' : `<span style="width:64px;display:inline-flex" data-tip="${tk('page.columns.progress')}">${progBar(taskProg(t), t.status === 'done' ? 'green' : '')}</span>`}</div></div>`).join('')}</div>`;
+    <div class="only-m" style="padding:8px 16px 90px">${ts.map(t => `<div class="panel mcard" data-a="openTask" data-id="${t.id}"><div class="row mch">${stIcon(t.status)}<b class="grow">${esc(t.title)}</b><span class="mono faint" style="font-size:11px">${t.key}</span></div><div class="row muted mcm">${v.hidden.includes('priority') ? '' : prPill(t.priority)}${avStack(t.assignees || [], 3, 'sm', false)}<span class="muted">${esc((t.assignees || []).length ? `${mem(t.assignees[0])?.name || ''}${t.assignees.length > 1 ? ` +${t.assignees.length - 1}` : ''}` : tk('common.unassigned'))}</span>${v.hidden.includes('due') ? '' : dueHtml(t)}${!v.hidden.includes('estimate') && t.estimate ? `<span class="faint">${ic('timer', 12)} ${esc(fmtEstimate(t.estimate))}</span>` : ''}${v.hidden.includes('time') ? '' : timeChip(t, { cls: 'faint' })}${v.hidden.includes('progress') ? '' : `<span style="width:64px;display:inline-flex" data-tip="${tk('page.columns.progress')}">${progBar(taskProg(t), t.status === 'done' ? 'green' : '')}</span>`}</div></div>`).join('')}</div>`;
 }

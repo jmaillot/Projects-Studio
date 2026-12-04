@@ -97,6 +97,8 @@ globalThis.window = globalThis;
 globalThis.innerWidth = 1280;
 globalThis.innerHeight = 800;
 globalThis.CSS = { escape: s => String(s).replace(/[^a-zA-Z0-9_-]/g, '\\$&') };
+/* go()'s URL write (LINK-04) — inert here; the suite asserts store state. */
+globalThis.history = { state: null, length: 0, pushState() {}, replaceState() {} };
 
 /* ---------- the fetch stub: /api/config enables server mode ---------- */
 const WS_ROW = { id: 'w1', slug: 'acme', name: 'Acme', color: '#123456', role: 'member', memberId: 'm2', revision: 1 };
@@ -455,6 +457,43 @@ test('an armed confirmation never leaks across contexts (different entry stays u
   assert.equal(timeArmMatch(S.ui.timeArm, timeArmKey('t2', null, 'e1')), false, 'task coordinate differs');
   assert.equal(timeArmMatch(S.ui.timeArm, timeArmKey('t1', null, 'e2')), false, 'entry coordinate differs');
   assert.equal(timeArmMatch(S.ui.timeArm, timeArmKey('t1', null, 'e1')), true, 'exact match only');
+});
+
+/* ---------- the chip deep-link (143-02 D-20) ---------- */
+
+test('A.timeOpenTask opens the drawer and hands focus to the Time section when data-focus="time" rides the chip', () => {
+  reset();
+  const calls = { drawerFocus: 0, secFocus: 0, scroll: 0 };
+  const drEl = fakeEl();
+  drEl.focus = () => calls.drawerFocus++;
+  drEl.contains = () => false;
+  const sec = fakeEl();
+  sec.focus = () => calls.secFocus++;
+  sec.scrollIntoView = () => calls.scroll++;
+  const realQ = document.querySelector;
+  document.querySelector = sel => {
+    if (sel === '.drawer') return drEl;
+    if (String(sel).includes('data-drawer-section')) return sec;
+    if (sel === '#app' || sel === '#layer') return fakeEl(); /* render()'s paint targets */
+    return null;
+  };
+  try {
+    const chip = fakeEl();
+    chip.dataset = { a: 'timeOpenTask', id: 't1', focus: 'time' };
+    A.timeOpenTask(chip);
+    assert.equal(S.ui.drawer, 't1', 'the drawer opened for the task');
+    assert.equal(calls.secFocus, 1, 'the Time section received focus');
+    assert.ok(calls.scroll >= 1, 'the section scrolled into view');
+    assert.equal(S.ui.pop, null, 'no popover is involved');
+    /* the one-shot is NOT sticky: a plain open (no data-focus) never
+       re-targets the section */
+    const plain = fakeEl();
+    plain.dataset = { a: 'openTask', id: 't1' };
+    A.openTask(plain);
+    assert.equal(calls.secFocus, 1, 'the section focus was consumed one-shot');
+  } finally {
+    document.querySelector = realQ;
+  }
 });
 
 /* ---------- copies never carry the original's time history ---------- */

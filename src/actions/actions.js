@@ -716,7 +716,25 @@ A.openTask = el => {
   go(S.ui.route, S.ui.params, { keepDrawer: true, noHistory: true });
   const dr = $('.drawer');
   if (dr && !dr.contains(document.activeElement)) dr.focus({ preventScroll: true });
+  /* 143-02 (D-20): the time chip's one-shot deep link — a requesting
+     element carrying data-focus="time" hands focus to the drawer's Time
+     section (data-drawer-section="time", tabindex="-1") instead of
+     leaving it on the drawer shell. Consumed on THIS open only: the
+     attribute rides the clicked element and is never persisted, so a
+     plain openTask never re-targets the section. */
+  if (el.dataset.focus === 'time') {
+    const sec = $('.drawer [data-drawer-section="time"]');
+    if (sec) {
+      sec.focus({ preventScroll: false });
+      sec.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    }
+  }
 };
+/* 143-02 (D-20): the frozen chip action — an alias, not a copy (the
+   removeLogo precedent): one openTask code path, a reachable name under A
+   for the plan-03 time chips' data-a="timeOpenTask" data-focus="time"
+   markup. */
+A.timeOpenTask = el => A.openTask(el);
 A.closeDrawer = () => {
   S.ui.drawer = null;
   S.ui.drawerFull = false;

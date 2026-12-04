@@ -1,12 +1,14 @@
 ---
 gsd_state_version: "1.0"
 milestone: v3.20
-status: Milestone defined — phase 144 not yet started
-stopped_at: v3.20 milestone seeded (requirements + roadmap written); next /gsd-discuss-phase 144
-last_updated: "2026-12-04T11:00:00.000Z"
+current_phase: 144
+current_plan: 1
+status: Phase 144 executed (plan 1/1) — ready for verification
+stopped_at: Completed 144-01-PLAN.md (3 commits; gate 3368/3336/0/32)
+last_updated: "2026-12-04T10:51:22.799Z"
 last_activity: 2026-12-04
-last_activity_desc: v3.19 archived; v3.20 Time-Tracking MCP Tools milestone defined from seed SEED-261203-09i
-state_head: 01884ee5
+last_activity_desc: Phase 144 P01 executed — 3 time MCP tools landed (7ffbdd25, 0a417052, a2fdfbff); full gate green
+state_head: a2fdfbff3fd566149b97512f9544d3632de3e55f
 progress:
   total_phases: 1
   completed_phases: 0
@@ -21,14 +23,15 @@ milestone_name: Time-Tracking MCP Tools
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
 - **Current milestone:** **v3.20 Time-Tracking MCP Tools** — requirements MT-01..MT-07 (milestones/v3.20-REQUIREMENTS.md), roadmap with Phase 144 (milestones/v3.20-ROADMAP.md)
-- **Current focus:** `/gsd-discuss-phase 144` next
+- **Current focus:** `/gsd-verify-work` for Phase 144 (plan 144-01 executed — SUMMARY at phases/144-time-tracking-mcp-tools/144-01-SUMMARY.md)
 
 ## Current Position
 
-Phase: 144 (not yet discussed/planned)
-Plan: —
-Status: Milestone defined
-Last activity: 2026-12-03 — Milestone v3.18 completed and archived
+Phase: 144
+Current Plan: 1
+Total Plans in Phase: 1
+Status: Phase 144 plan 01 executed — SUMMARY written
+Last activity: 2026-12-04 — Phase 144 P01 executed (3 task commits; full gate 3368 tests / 3336 pass / 0 fail / 32 skipped)
 
 ## Performance Metrics
 
@@ -45,6 +48,7 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 | Phase 143 P01 | ~3h | 3 tasks | 18 files |
 | Phase 143 P02 | 110m | 3 tasks | 10 files |
 | Phase 143 P04 | 23m | 3 tasks | 10 files |
+| Phase 144 P01 | ~40min | 3 tasks | 12 files |
 
 ## Requirements Coverage (16/16 mapped)
 
@@ -74,6 +78,12 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 - [Phase 143]: 143-02: commitTimeEntry is server-mode-only; optimistic row + full-entries echo PUT; drafts survive refusals (stable id, D-17); staged delete keyed ws+task+subtask+entry (D-18)
 - [Phase 143]: 143-02: copy paths (dupTask/dupProject/recurrence) strip time history at the clone; i18n-shell data-v pin 95→96 (preset buttons)
 - [Phase 143]: 143-04: one shared selection model (selectProjectTimeRows) backs tab AND export; export gate = member rank AND canManageProject (viewer-lead read-only); XLSX text all literal shared strings; export headers English-neutral literals (D-21)
+- [Phase 144]: D-144-1/4/5: task_time wire {total,entries,subtasks} with canonical fields + roster-resolved names; member sees own rows, admin/owner all, viewer totals-only
+- [Phase 144]: D-144-8: workspace_time_report composes rollupTimeRows(selectProjectTimeRows(...)) outputs only — zero entry arithmetic in mcp.js
+- [Phase 144]: D-144-2/3: log_time validates and diffs INSIDE writeDoc's edit callback on the live doc; viewer refusal precedes writeDoc; actor identity is ctx.membership.member_id
+- [Phase 144]: Append-only is an opt-in flag on the ONE diffTimeEntries (appendOnly:true) — REST replace-mode behavior byte-identical
+- [Phase 144]: findVisibleTaskRef is a time-only resolver (exact opaque id then case-folded full key); findVisibleTask untouched
+- [Phase 144]: 144 RPC fixtures boot a dedicated second server child in mcp-ops.test.mjs — signup limiter is 5/hour per process and 128 already spends two
 
 ### Blockers
 
@@ -92,8 +102,8 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 
 ## Session Continuity
 
-**Last session:** 2026-12-04
-**Stopped at:** Milestone v3.19 archived; seed SEED-261203-09i surfaced
+**Last session:** 2026-12-04T10:50:48.961Z
+**Stopped at:** Completed 144-01-PLAN.md (3 commits; gate 3368/3336/0/32)
 **Resume file:** None
 - **Last action:** Closed out milestone v3.19 (Time Tracking — Core): UAT report (10/11 clean), F1/F2 fixes shipped in v3.20.2 (CI + Pages green), ROADMAP/STATE/MILESTONES updated, phase dir archived to milestones/v3.19-phases/
 - **Next:** `/gsd-new-milestone` — Time-Tracking MCP Tools (seed SEED-261203-09i): `log_time`, `task_time`, `workspace_time_report` consuming the shared effectiveMinutes helper; contract tests per test/mcp.test.mjs precedents; no UI

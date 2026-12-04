@@ -95,8 +95,9 @@ Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
   3. `api.oidcMode` getter/state/ingest is removed from `src/core/api.js`; grep confirms no UI consumer or dangling reference; stale 137-SSO-AUDIT grep-count evidence annotated (annotate-not-rewrite)
   4. The server `/api/config` oidc field is untouched — its byte-pins and doc-contract tests pass unchanged; any server.js OIDC diff is a STOP
 
-**Plans:** TBD
-**Research flag:** dedicated `e2e/wiki.playwright.config.mjs` vs the shared config is a plan-time decision (separate config only if wiki-specific boot env is needed).
+**Plans:** 2 plans
+- [ ] 146-01-PLAN.md — Trace anonymous bilingual navigation, add the wiki HTTP/browser regression cases and wire the separate zero-retry CI gate.
+- [ ] 146-02-PLAN.md — Remove the dead client OIDC mode handling, preserve the server contract, and verify the combined baseline.
 
 ### Phase 147: CI Stabilization & Green-Baseline Close-out
 

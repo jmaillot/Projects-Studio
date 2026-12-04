@@ -20,19 +20,19 @@ created: "2026-12-04"
 | Property | Value |
 |----------|-------|
 | **Framework** | node:test (unit/contract) + @playwright/test (e2e fence) |
-| **Config file** | `playwright.config.*` (shared — plan-time decision whether an `e2e/wiki.playwright.config.mjs` is needed) |
-| **Quick run command** | `node --test test/api-config-doc-contract.test.mjs test/oidc-docs.test.mjs` |
-| **Full suite command** | `npm test` (includes 10× zero-retry wiki fence loop) |
-| **Estimated runtime** | ~90 seconds (dominated by the Playwright fence) |
+| **Config file** | `e2e/wiki.playwright.config.mjs` (dedicated; shared suite excludes the wiki spec) |
+| **Quick wiki command** | `npm run e2e:wiki -- --smoke` (fresh build required) |
+| **Quick OIDC command** | `node --test --test-name-pattern='anonymous /api/config carries the boot-derived oidcMode' test/oidc-sso.test.mjs` |
+| **Full checks** | `npm run build`, `npm run e2e:wiki` (10× at retries=0), and `npm test` (separate unit suite) |
+| **Estimated runtime** | Smoke and wire checks provide quick feedback; full gates measured during execution. |
 
 ---
 
 ## Sampling Rate
 
-- **After every task commit:** Run quick run command (OIDC doc-contract byte-pins must stay green)
-- **After every plan wave:** Run full suite command
-- **Before `/gsd-verify-work`:** Full suite must be green
-- **Max feedback latency:** 90 seconds
+- **Per task:** Run the matching plan's checks before proceeding; verify tracer before adding cases.
+- **Wave 1:** Run wiki stability, lifecycle probes, and unchanged wiki corpus tests.
+- **Before `/gsd-verify-work`:** Run fresh build, wiki stability and unit baseline on combined committed source.
 
 ---
 
@@ -40,9 +40,10 @@ created: "2026-12-04"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 146-01-01 | 01 | 1 | WIKI-02 | — | N/A | e2e | Playwright wiki fence spec run | ❌ W0 | ⬜ pending |
-| 146-01-02 | 01 | 1 | WIKI-02 | — | N/A | e2e stability | 10× consecutive fence run at retries=0 | ❌ W0 | ⬜ pending |
-| 146-01-03 | 01 | 1 | OIDC-01 | — | N/A | grep + contract | grep for `oidcMode` consumers; `node --test test/api-config-doc-contract.test.mjs` | ✅ | ⬜ pending |
+| 146-01-01 | 01 | 1 | WIKI-02 | T-146-01, T-146-02 | Anonymous real HTTP and isolated boot | e2e | `npm run build && npm run e2e:wiki -- --smoke`; suite collection checks | ❌ W0 | ⬜ pending |
+| 146-01-02 | 01 | 1 | WIKI-02 | T-146-01 through T-146-03 | Public contract and disposable fixture lifecycle | e2e stability | `npm run e2e:wiki`; lifecycle probes as defined in Plan 01; `node --test test/wiki-*.test.mjs` | ❌ W0 | ⬜ pending |
+| 146-02-01 | 02 | 2 | OIDC-01 | T-146-04, T-146-05 | Unchanged anonymous config and sign-in UI | census + contract | Client census and no-diff guard; quick OIDC command; `node --test test/oidc-byte-pin.test.mjs test/oidc-docs.test.mjs test/oidc-gates.test.mjs` | ✅ | ⬜ pending |
+| 146-02-02 | 02 | 2 | OIDC-01, WIKI-02 | T-146-04, T-146-05 | Rebuilt source with unchanged contracts and suite baseline | integrated gate | `npm run build && npm run e2e:wiki`; `npm test`; scoped diff/lint/format as defined in Plan 02 | ✅ after Wave 1 | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -50,7 +51,7 @@ created: "2026-12-04"
 
 ## Wave 0 Requirements
 
-- [ ] `e2e/wiki.spec.mjs` — Playwright fence spec (created by the phase itself; stubs first if fixture scaffolding lags)
+- [ ] `e2e/wiki.spec.mjs` and dedicated config/runner — created and run against the real server in Plan 01's tracer task
 - [ ] Disposable EN-only fixture source root (cleaned up on success, failure, AND interruption — researcher noted this must be an explicit success criterion)
 
 *If none: "Existing infrastructure covers all phase requirements."*
@@ -73,7 +74,7 @@ created: "2026-12-04"
 - [ ] Sampling continuity: no 3 consecutive tasks without automated verify
 - [ ] Wave 0 covers all MISSING references
 - [ ] No watch-mode flags
-- [ ] Feedback latency < 90s
+- [ ] Smoke and gate times recorded; slow full gates do not replace tracer verification
 - [ ] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** pending

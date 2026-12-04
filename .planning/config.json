@@ -1,5 +1,18 @@
 {
   "model_profile": "inherit",
+  "model_overrides": {
+    "gsd-planner": "inferhub/combo/gpt-sol",
+    "gsd-phase-researcher": "inferhub/combo/gpt-sol",
+    "gsd-project-researcher": "inferhub/combo/gpt-sol",
+    "gsd-research-synthesizer": "inferhub/combo/gpt-sol",
+    "gsd-executor": "inferhub/combo/glm-5-3-flash",
+    "gsd-debugger": "inferhub/combo/glm-5-3-flash",
+    "gsd-code-fixer": "inferhub/combo/glm-5-3-flash",
+    "gsd-plan-checker": "inferhub/combo/qwen3-8-max",
+    "gsd-code-reviewer": "inferhub/combo/qwen3-8-max",
+    "gsd-verifier": "inferhub/combo/qwen3-8-max",
+    "gsd-integration-checker": "inferhub/combo/qwen3-8-max"
+  },
   "workflow": {
     "use_worktrees": false,
     "_auto_chain_active": false,

@@ -22,7 +22,7 @@ import { t as tMsg, fmtMinutes } from '../core/i18n.js';
 import { ic } from '../core/icons.js';
 import { S, D, me, mem, proj, projTeams, memberTeams, currentSlug, task } from '../core/store.js';
 import { api } from '../core/api.js';
-import { ownMinutes, effectiveMinutes, descendantsOf } from '../core/subtree.js';
+import { effectiveMinutes, subtaskEffectiveMinutes } from '../core/subtree.js';
 import { isTimeDate } from '../core/time-entry-policy.js';
 import { localParts } from '../../tz.js';
 
@@ -90,15 +90,11 @@ export function timeAccess(t) {
 /* The actor's member id — the doc mirror wins when the api seam has none. */
 const myMemberId = () => api.memberId || D().me;
 
-/* A subtask node's subtree-inclusive total: its own entries plus every
-   child chaining to it in the same flat array — the SAME ownMinutes
-   arithmetic effectiveMinutes uses for the root, never a second
-   definition (D-07 double-count discipline: entries of ONE node set). */
-export function subtaskEffectiveMinutes(t, s) {
-  let total = ownMinutes(s);
-  for (const d of descendantsOf(Array.isArray(t?.subtasks) ? t.subtasks : [], s?.id)) total += ownMinutes(d);
-  return total;
-}
+/* A subtask node's subtree-inclusive total — Phase 144 moved the definition
+   into the DOM-free subtree module so the MCP task_time tool shares the SAME
+   arithmetic (D-144-5); the drawer keeps the historical export as a
+   re-export so its consumers stay untouched. */
+export { subtaskEffectiveMinutes };
 
 /* The staged delete key (D-18): workspace + task + subtask + entry, so
    an armed confirm can never leak across contexts. */

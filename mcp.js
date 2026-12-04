@@ -36,7 +36,15 @@ import { CAP, capabilitiesFor } from './roles.js'; // pure instance-roles funnel
 import { searchTerms } from './search-terms.mjs';
 /* [65-05, T-65-11] The ONE tree validator/normalizer (the same module the
    mergeClientDoc funnel uses) — MCP writes are not a trusted bypass. */
-import { normalizeTaskSubtasks, validateSubtree } from './src/core/subtree.js';
+/* [Phase 144, D-144-5] The subtree arithmetic — effectiveMinutes and the
+   moved subtaskEffectiveMinutes are the ONLY totals mcp.js may use. */
+import { effectiveMinutes, normalizeTaskSubtasks, subtaskEffectiveMinutes, validateSubtree } from './src/core/subtree.js';
+/* [Phase 144, D-144-1] Row coordinates for task_time: the policy's own
+   inventory (root + flat subtasks), never a hand traversal. */
+import { subtreeTimeEntries } from './src/core/time-entry-policy.js';
+/* [Phase 144, D-144-8] The project time model — selection and rollup are
+   the shared modules; mcp.js only composes their returned buckets. */
+import { parseTimeRange, rollupTimeRows, selectProjectTimeRows } from './src/core/project-time.js';
 /* [66-01] The ONE template sanitizer/funnel sink — the same module
    mergeClientDoc/normalizeDoc run; MCP-authored docs are not a trusted
    bypass for doc.templates[] either (T-66-02). */
@@ -575,6 +583,21 @@ export function createMcp(deps) {
     const ok = await readableProjectIds(ctx, doc);
     const t = tasksOf(doc).find(t => t.id === id);
     if (!t || t.archived || !ok.has(t.project)) throw toolError(`Task not found: ${id}`);
+    return t;
+  }
+
+  /* [Phase 144] Time-tool task refs: the exact opaque id first (existing
+     findVisibleTask behavior — untouched), then an exact case-folded stored
+     full task key (e.g. KAN-104) so an agent can address work the way the
+     UI prints it. No fuzzy match, no global lookup. Same visibility and
+     archived refusals as the id path. */
+  async function findVisibleTaskRef(ctx, ref, doc) {
+    const ok = await readableProjectIds(ctx, doc);
+    const fold = s => String(s || '').toUpperCase();
+    const byId = tasksOf(doc).find(t => t.id === ref);
+    const byKey = byId ? null : tasksOf(doc).find(t => t.key && fold(t.key) === fold(ref));
+    const t = byId || byKey;
+    if (!t || t.archived || !ok.has(t.project)) throw toolError(`Task not found: ${ref}`);
     return t;
   }
 
@@ -2657,6 +2680,103 @@ export function createMcp(deps) {
       },
     },
 
+    /* ------------------ Phase 144 (D-144-1..8): time tracking reads ------------------
+       All totals come from the shared modules — effectiveMinutes /
+       subtaskEffectiveMinutes (subtree.js) for one task's subtree,
+       parseTimeRange / selectProjectTimeRows / rollupTimeRows (project-time.js)
+       for workspace composition. mcp.js NEVER sums raw timeEntries itself: the
+       report is a composition of returned rollup buckets only. Entry DETAILS
+       follow workspace roles (D-144-5): members see their own rows,
+       admin/owner see all permitted rows with roster names, viewers get the
+       total with zero rows — the total itself never depends on visibility. */
+    task_time: {
+      description:
+        'Logged time on ONE task: the subtree total in minutes, the entry rows you may see (own rows for members, all rows with names for admins/owners, none for viewers), and a flat {id,title,total} map of subtasks. All-time — use workspace_time_report for date ranges.',
+      schema: { task: { t: 's', req: true } },
+      run: async (ctx, a) => {
+        const doc = await loadDoc(ctx.ws);
+        const t = await findVisibleTaskRef(ctx, a.task, doc);
+        /* Roles in member_id space (D-144-5): the caller's membership row is
+           the authority; admin/owner read everything they can read. */
+        const isAdminish = (ROLE_RANK[ctx.membership.role] || 0) >= ROLE_RANK.admin;
+        const meId = ctx.membership.member_id || null;
+        /* Row coordinates from the policy's own inventory (root + flat
+           subtasks — no hand traversal). */
+        const nodes = subtreeTimeEntries(t);
+        const rosterOnce = await roster(ctx);
+        const names = new Map(rosterOnce.map(m => [m.id, m.name || null]));
+        let entries = [];
+        if (isAdminish) {
+          entries = nodes;
+        } else if (meId && (ROLE_RANK[ctx.membership.role] || 0) >= ROLE_RANK.member) {
+          entries = nodes.filter(({ entry }) => entry.memberId === meId);
+        } /* viewers (and member rows without a member_id) get NO details */
+        const out = {
+          total: effectiveMinutes(t),
+          entries: entries.map(({ subtaskId, entry }) => ({
+            id: typeof entry.id === 'string' ? entry.id : null,
+            memberId: typeof entry.memberId === 'string' ? entry.memberId : null,
+            minutes: entry.minutes,
+            date: entry.date,
+            note: typeof entry.note === 'string' ? entry.note : '',
+            subtaskId: subtaskId || null,
+            memberName: entry.memberId ? names.get(entry.memberId) || null : null,
+          })),
+          subtasks: (Array.isArray(t.subtasks) ? t.subtasks : [])
+            .filter(s => s && typeof s === 'object')
+            .map(s => ({ id: s.id, title: typeof s.title === 'string' ? s.title : '', total: subtaskEffectiveMinutes(t, s) })),
+        };
+        return out;
+      },
+    },
+    workspace_time_report: {
+      description:
+        'Logged-time rollup across projects in minutes for an inclusive [from,to] date range (YYYY-MM-DD; open bounds allowed, empty means open). Defaults to every project you can see; pass project (id or key) to narrow it. Returns totals and per-project/per-member buckets — never entry rows or notes.',
+      schema: {
+        project: { t: 's' },
+        from: { t: 's', nullable: true, emptyOk: true },
+        to: { t: 's', nullable: true, emptyOk: true },
+      },
+      run: async (ctx, a) => {
+        const doc = await loadDoc(ctx.ws);
+        /* Empty/omitted bounds reach the shared parser, which canonicalizes
+           them to null (open); malformed or inverted bounds surface the
+           frozen keyed code (D-144-8) — never a generic schema refusal. */
+        const parsed = parseTimeRange({ from: a.from, to: a.to });
+        if (!parsed.ok) {
+          throw toolError('timeRangeInvalid — from/to must each be a real date (YYYY-MM-DD), and "from" must not be after "to"');
+        }
+        /* Default set = the caller's visible projects (the exact
+           visibleProjects term); an explicit ref (id or case-insensitive
+           key) can only narrow that set. */
+        let selected;
+        if (a.project !== undefined) {
+          const one = await findVisibleProjectRef(ctx, a.project, doc);
+          selected = [one];
+        } else {
+          selected = await visibleProjects(ctx, doc);
+        }
+        const rosterOnce = await roster(ctx);
+        const names = new Map(rosterOnce.map(m => [m.id, m.name || null]));
+        const memberBucket = new Map();
+        let total = 0;
+        const byProject = [];
+        for (const p of selected) {
+          /* The shared selector + rollup — composition of RETURNED totals
+             and member buckets only (D-144-8: no entry arithmetic here). */
+          const roll = rollupTimeRows(selectProjectTimeRows(doc.data, p.id, parsed));
+          total += roll.total;
+          byProject.push({ projectId: p.id, key: p.key || null, name: p.name || '', minutes: roll.total });
+          for (const b of roll.byMember) memberBucket.set(b.key, (memberBucket.get(b.key) || 0) + b.minutes);
+        }
+        byProject.sort((x, y) => (x.projectId < y.projectId ? -1 : x.projectId > y.projectId ? 1 : 0));
+        const byMember = [...memberBucket.entries()]
+          .map(([memberId, minutes]) => ({ memberId, name: names.get(memberId) || null, minutes }))
+          .sort((x, y) => y.minutes - x.minutes || (x.memberId < y.memberId ? -1 : x.memberId > y.memberId ? 1 : 0));
+        return { range: { from: parsed.from, to: parsed.to }, totalMinutes: total, byProject, byMember };
+      },
+    },
+
     /* ------------------ Phase 128 (OPS-01/OPS-03): instance ops reads ------------------
        Gates ride ctx.caps (computed per call in authenticate + handle — never the
        session cache); the composition mirrors REST byte-for-byte: status =
@@ -2865,6 +2985,15 @@ export function createMcp(deps) {
         throw toolError(`Argument "${key}" cannot be null`);
       }
       if (rule.t === 's') {
+        /* [Phase 144, D-144-7] Opt-in ONLY: emptyOk lets an explicitly empty
+           string through so the tool's own (keyed) validation or a shared
+           parser sees it — parseTimeRange canonicalizes '' to an open bound.
+           No legacy rule changes: the flag defaults to the existing
+           non-empty-string refusal everywhere else. */
+        if (rule.emptyOk && typeof v === 'string' && !v.trim()) {
+          out[key] = '';
+          continue;
+        }
         if (typeof v !== 'string' || !v.trim()) throw toolError(`Argument "${key}" must be a non-empty string`);
         if (rule.max && v.length > rule.max) throw toolError(`Argument "${key}" exceeds ${rule.max} characters`);
         if (rule.re && !rule.re.test(v)) throw toolError(`Argument "${key}" must match ${rule.re}`);

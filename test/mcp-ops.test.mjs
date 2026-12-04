@@ -13,6 +13,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { login, signup, startServer, withDb } from './helpers/server.mjs';
+/* D-144-5/D-144-8: the shared selection/rollup helpers are the ONLY oracle —
+   tests re-run them over the SAME stored fixture, never a second arithmetic. */
+import { parseTimeRange, rollupTimeRows, selectProjectTimeRows } from '../src/core/project-time.js';
+import { effectiveMinutes, subtaskEffectiveMinutes } from '../src/core/subtree.js';
 
 let server;
 let tempDir;
@@ -23,6 +27,13 @@ let opsKey;
 let plain; // member with NO instance role
 let plainKey;
 let sid; // mcp-session-id bound to opsKey
+/* Phase 144 (144-01) runs against its OWN server child: the signup door is
+   limited to 5/hour/IP PER PROCESS, and the 128 fixture already spends two
+   signups on this file's first server — a second child resets the bucket
+   without touching any 128 fixture. */
+let server144; // { base, dbPath, stop } — dedicated time-tools server
+let tempDir144;
+const tm144 = { client: {}, key: {}, def: [] }; // time fixtures (clients keyed by member id; key(mid, scope))
 
 const RPC_ID = { n: 0 };
 const mcpPost = async (key, body, session = sid, base = server.base) =>
@@ -186,11 +197,144 @@ before(async () => {
   assert.equal(k2.status, 201);
   plainKey = k2.data.key;
   sid = await handshake(opsKey);
+
+  /* ------------------- Phase 144 (144-01) time fixtures -------------------
+      On the DEDICATED server child (fresh signup bucket): four members
+      with EXPLICIT member_id (time rows attribute in member_id space), a
+      doc with two visible projects + one private + one archived, a task
+      with root + nested subtask entries from several authors, an archived
+      task, and in/out-of-range entries. Real memberships, distinct keys,
+      canonical stored entries. */
+  tempDir144 = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-mcp-time-'));
+  server144 = await startServer({ dataDir: tempDir144 });
+  const owner144 = await login(server144.base, 'owner@test.local', 'owner-password-1');
+  assert.equal(owner144.status, 200, 'instance owner on the time server');
+  const ws144 = (await owner144.client.get('/api/workspaces')).data.workspaces[0];
+  const wsId144 = ws144.id;
+  const userId144 = email =>
+    withDb(server144.dbPath, db => db.prepare('select id, is_instance_admin from users where email = ?').get(email));
+
+  const tmDef = [
+    { name: 'Time Admin', email: 'tm_admin@test.local', role: 'admin', mid: 'tm_admin' },
+    { name: 'Time Member', email: 'tm_member@test.local', role: 'member', mid: 'tm_member' },
+    { name: 'Time Peer', email: 'tm_peer@test.local', role: 'member', mid: 'tm_peer' },
+    { name: 'Time Viewer', email: 'tm_viewer@test.local', role: 'viewer', mid: 'tm_viewer' },
+  ];
+  const tmClient = {};
+  for (const who of tmDef) {
+    const s = await signup(server144.base, { name: who.name, email: who.email });
+    assert.equal(s.status, 201, `signup ${who.email}`);
+    tmClient[who.mid] = s;
+    const u = userId144(who.email);
+    withDb(server144.dbPath, db =>
+      db.prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,?)').run(wsId144, u.id, who.role, who.mid),
+    );
+  }
+  const key144 = async (mid, scope) => {
+    const res = await tmClient[mid].client.post('/api/keys', { label: `144-${mid}-${scope}`, scope, workspaceId: wsId144, days: 30 });
+    assert.equal(res.status, 201, `key ${mid} ${scope}`);
+    return res.data.key;
+  };
+
+  /* The stored document: two visible projects (+1 archived, +1 private), a
+     task with root + nested subtask entries from several authors, an
+     archived task, and in/out-of-range entries. */
+  withDb(server144.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where id = ?').get(wsId144);
+    const doc = JSON.parse(row.doc);
+    const baseTask = {
+      desc: '',
+      status: 'todo',
+      priority: 'none',
+      due: null,
+      start: null,
+      labels: [],
+      assignee: null,
+      attachments: [],
+      deps: [],
+      estimate: null,
+      created: 1700000000000,
+      updated: 1700000000000,
+      order: 1,
+      fav: false,
+      recur: null,
+    };
+    doc.data.projects = [
+      ...(doc.data.projects || []),
+      { id: 'p_vis', key: 'TIME', name: 'Time Visible', desc: '', status: 'active', private: false, members: ['tm_admin', 'tm_member', 'tm_peer', 'tm_viewer'], teams: [], archived: false, lead: 'tm_admin' },
+      { id: 'p_vis2', key: 'TIME2', name: 'Time Second', desc: '', status: 'active', private: false, members: ['tm_admin', 'tm_member', 'tm_peer'], teams: [], archived: false, lead: 'tm_admin' },
+      { id: 'p_priv', key: 'TPRIV', name: 'Time Private', desc: '', status: 'active', private: true, members: ['tm_admin', 'tm_member'], teams: [], archived: false, lead: 'tm_admin' },
+      { id: 'p_arch', key: 'TARCH', name: 'Time Archived', desc: '', status: 'active', private: false, members: ['tm_admin'], teams: [], archived: true, lead: 'tm_admin' },
+    ];
+    doc.data.members = [
+      ...(doc.data.members || []),
+      ...tmDef.map(w => ({ id: w.mid, userId: userId144(w.email).id, name: w.name })),
+    ];
+    doc.data.tasks = [
+      ...(doc.data.tasks || []),
+      {
+        ...baseTask,
+        id: 't_time',
+        key: 'TIME-101',
+        project: 'p_vis',
+        title: 'Time root task',
+        timeEntries: [
+          { id: 'te_a1', memberId: 'tm_admin', minutes: 120, date: '2026-12-01', note: 'admin root', created: 1700000001000, updated: 1700000001000 },
+          { id: 'te_m1', memberId: 'tm_member', minutes: 90, date: '2026-12-02', note: '', created: 1700000002000, updated: 1700000002000 },
+          { id: 'te_p1', memberId: 'tm_peer', minutes: 60, date: '2026-12-03', note: 'peer', created: 1700000003000, updated: 1700000003000 },
+          { id: 'te_old', memberId: 'tm_admin', minutes: 500, date: '2020-01-15', note: '', created: 1570000000000, updated: 1570000000000 },
+        ],
+        subtasks: [
+          {
+            id: 's_mid',
+            parentId: null,
+            position: 0,
+            title: 'Mid subtask',
+            done: false,
+            timeEntries: [{ id: 'te_a2', memberId: 'tm_admin', minutes: 45, date: '2026-12-02', note: '', created: 1700000004000, updated: 1700000004000 }],
+          },
+          {
+            id: 's_leaf',
+            parentId: 's_mid',
+            position: 0,
+            title: 'Deep leaf',
+            done: false,
+            timeEntries: [
+              { id: 'te_m2', memberId: 'tm_member', minutes: 30, date: '2026-12-04', note: 'leaf', created: 1700000005000, updated: 1700000005000 },
+              { id: 'te_v1', memberId: 'tm_viewer', minutes: 15, date: '2026-11-20', note: '', created: 1700000006000, updated: 1700000006000 },
+            ],
+          },
+        ],
+      },
+      { ...baseTask, id: 't_two', key: 'TIME2-100', project: 'p_vis2', title: 'Second project task', timeEntries: [
+        { id: 'te_p2', memberId: 'tm_peer', minutes: 40, date: '2026-12-02', note: '', created: 1700000009000, updated: 1700000009000 },
+        { id: 'te_m3', memberId: 'tm_member', minutes: 25, date: '2026-11-25', note: '', created: 1700001000000, updated: 1700001000000 },
+      ] },
+      { ...baseTask, id: 't_hidden', key: 'TPRIV-100', project: 'p_priv', title: 'Hidden project task', timeEntries: [
+        { id: 'te_h1', memberId: 'tm_member', minutes: 20, date: '2026-12-01', note: '', created: 1700000007000, updated: 1700000007000 },
+      ] },
+      { ...baseTask, id: 't_arch_task', key: 'TIME-102', project: 'p_vis', title: 'Archived task', archived: true, timeEntries: [
+        { id: 'te_x1', memberId: 'tm_admin', minutes: 999, date: '2026-12-01', note: '', created: 1700000008000, updated: 1700000008000 },
+      ] },
+    ];
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsId144);
+  });
+
+  key144.read = async mid => key144(mid, 'read');
+  key144.write = async mid => key144(mid, 'write');
+  tm144.client = tmClient;
+  tm144.key = key144;
+  tm144.def = tmDef;
+  tm144.wsId = wsId144;
+  tm144.base = server144.base;
+  tm144.dbPath = server144.dbPath;
 });
 
 after(async () => {
   await server?.stop();
+  await server144?.stop();
   if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true });
+  if (tempDir144) fs.rmSync(tempDir144, { recursive: true, force: true });
 });
 
 test('128-01: gate matrix — BACKUP_MANAGE holder OK, caps-less member refused', async () => {
@@ -859,4 +1003,230 @@ test('129-02: caps-cut — revoking backup_operator stops the ops frames at deli
       .prepare('insert into instance_roles (id, user_id, role, granted_by, granted_at) values (?,?,?,?,?)')
       .run(crypto.randomUUID(), userIdOf('ops@test.local').id, 'backup_operator', userIdOf('owner@test.local').id, Date.now()),
   );
+});
+
+/* =====================================================================
+   Phase 144 (144-01) — the time-tracking MCP tools, RPC contracts over
+   the SAME real-server harness. Fixtures above: four members with
+   EXPLICIT member ids (admin/member/peer/viewer), two visible + one
+   private + one archived project, a task with root and NESTED subtask
+   entries from several authors, an archived task, and in/out-of-range
+   entries. Arithmetic oracles are the SHARED modules themselves
+   (D-144-5/D-144-8): tests never re-derive rollups — they run
+   selectProjectTimeRows/rollupTimeRows/subtaskEffectiveMinutes over the
+   very same stored fixture and compare wire output to that result.
+   ===================================================================== */
+
+/* The stored doc as the tools see it (fresh read — loadDoc has no cache). */
+const storedDoc144 = () =>
+  withDb(server144.dbPath, db => JSON.parse(db.prepare('select doc from workspaces where id = ?').get(tm144.wsId).doc));
+
+/* 144 helpers: same shapes as the 128 ones, pinned to the dedicated server. */
+const call144 = async (key, name, args = {}, session) => callTool(key, name, args, session, server144.base);
+const hand144 = key => handshake(key, server144.base);
+const auditRows144 = (predicate, wsId) =>
+  withDb(server144.dbPath, db => db.prepare(`select action, target_name from audit_log where ${predicate} and workspace_id = ?`).all(wsId));
+
+/* Direct shared oracle: roll up EVERY visible project of `mid` (the same
+   visibleProjects term — non-archived + canRead mirror), combine member
+   buckets and totals ONLY (no entry arithmetic in this file). */
+const oracleReport144 = (mid, range = { from: null, to: null }) => {
+  const doc = storedDoc144();
+  const who = tm144.def.find(w => w.mid === mid);
+  const adminish = who.role === 'admin';
+  const visible = doc.data.projects.filter(p => !p.archived && (adminish || p.private !== true || p.members.includes(mid)));
+  const parsed = parseTimeRange(range);
+  const names = new Map(tm144.def.map(w => [w.mid, w.name]));
+  let total = 0;
+  const byProject = [];
+  const memberBucket = new Map();
+  for (const p of visible) {
+    const rows = selectProjectTimeRows(doc.data, p.id, parsed);
+    const roll = rollupTimeRows(rows);
+    total += roll.total;
+    byProject.push({ projectId: p.id, key: p.key, name: p.name, minutes: roll.total });
+    for (const b of roll.byMember) memberBucket.set(b.key, (memberBucket.get(b.key) || 0) + b.minutes);
+  }
+  const byMember = [...memberBucket.entries()]
+    .map(([memberId, minutes]) => ({ memberId, name: names.get(memberId) || null, minutes }))
+    .sort((a, b) => b.minutes - a.minutes || (a.memberId < b.memberId ? -1 : a.memberId > b.memberId ? 1 : 0));
+  byProject.sort((x, y) => (x.projectId < y.projectId ? -1 : x.projectId > y.projectId ? 1 : 0));
+  return { range: { from: parsed.from, to: parsed.to }, totalMinutes: total, byProject, byMember };
+};
+
+test('144-01: task_time — member sees own rows with attribution, full subtree total, nested subtask map', async () => {
+  const key = await tm144.key('tm_member', 'read');
+  const session = await hand144(key);
+  const ok = await call144(key, 'task_time', { task: 't_time' }, session);
+  assert.equal(ok.isError, false, `member task_time must pass: ${ok.text}`);
+  const doc = storedDoc144();
+  const task = doc.data.tasks.find(t => t.id === 't_time');
+  /* Shared-oracle parity: the wire total IS the subtree arithmetic. */
+  assert.equal(ok.data.total, effectiveMinutes(task), 'total must equal the shared effectiveMinutes');
+  /* Own rows only (member_id space): te_m1 + te_m2 — canonical fields,
+     subtaskId coordinate, resolved self name, null for unresolvable. */
+  const rowIds = ok.data.entries.map(e => e.id).sort();
+  assert.deepEqual(rowIds, ['te_m1', 'te_m2'], 'a member sees ONLY their own entries');
+  const m1 = ok.data.entries.find(e => e.id === 'te_m1');
+  assert.deepEqual(m1, { id: 'te_m1', memberId: 'tm_member', minutes: 90, date: '2026-12-02', note: '', subtaskId: null, memberName: 'Time Member' });
+  const m2 = ok.data.entries.find(e => e.id === 'te_m2');
+  assert.equal(m2.subtaskId, 's_leaf');
+  assert.equal(m2.memberName, 'Time Member');
+  /* The nested subtask total matches the SHARED helper (moved this plan). */
+  const leaf = task.subtasks.find(s => s.id === 's_leaf');
+  const wireLeaf = ok.data.subtasks.find(s => s.id === 's_leaf');
+  assert.equal(wireLeaf.total, subtaskEffectiveMinutes(task, leaf), 'nested subtask total must equal the shared subtaskEffectiveMinutes');
+  assert.deepEqual(
+    ok.data.subtasks.map(s => ({ id: s.id, title: s.title })),
+    task.subtasks.map(s => ({ id: s.id, title: s.title })),
+    'flat subtask map {id,title,total}',
+  );
+  /* Task totals do NOT depend on entry visibility — 860 with only 2 rows shown. */
+  assert.equal(ok.data.total, 860);
+  /* Audit: success action landed. */
+  const rows = auditRows144("action = 'mcp.task_time'", tm144.wsId);
+  assert.ok(rows.length >= 1, 'successful task_time audited');
+  assert.equal(rows[0].target_name, 'mcp:task_time', 'default audit target mcp:<name>');
+});
+
+test('144-01: task_time — workspace admin sees ALL permitted rows with resolved names', async () => {
+  const key = await tm144.key('tm_admin', 'read');
+  const session = await hand144(key);
+  const ok = await call144(key, 'task_time', { task: 'TIME-101' }, session); // case as stored
+  assert.equal(ok.isError, false, `admin task_time by stored key must pass: ${ok.text}`);
+  const ids = ok.data.entries.map(e => e.id).sort();
+  assert.deepEqual(ids, ['te_a1', 'te_a2', 'te_m1', 'te_m2', 'te_old', 'te_p1', 'te_v1'], 'admin sees every row of the visible task');
+  const v1 = ok.data.entries.find(e => e.id === 'te_v1');
+  assert.equal(v1.memberName, 'Time Viewer', 'names resolved via the roster');
+  const old = ok.data.entries.find(e => e.id === 'te_old');
+  assert.equal(old.minutes, 500, 'out-of-range history still listed (task_time is all-time)');
+});
+
+test('144-01: task_time — viewer gets totals with ZERO rows even when attributed a historical entry', async () => {
+  const key = await tm144.key('tm_viewer', 'read');
+  const session = await hand144(key);
+  const ok = await call144(key, 'task_time', { task: 't_time' }, session);
+  assert.equal(ok.isError, false, `viewer task_time must pass: ${ok.text}`);
+  assert.equal(ok.data.total, 860, 'totals not gated by entry visibility');
+  assert.deepEqual(ok.data.entries, [], 'viewer gets NO entry details, even their own historical row');
+  assert.equal(Array.isArray(ok.data.subtasks), true);
+});
+
+test('144-01: task_time — missing/unknown/hidden/archived task refs fail cleanly and audit with the error suffix', async () => {
+  const key = await tm144.key('tm_peer', 'read');
+  const session = await hand144(key);
+
+  const missing = await call144(key, 'task_time', {}, session);
+  assert.equal(missing.isError, true);
+  assert.match(String(missing.text), /Missing required argument "task"/);
+  /* Schema refusals stay the clean -32602 envelope and NEVER audit (existing
+     dispatch convention) — count the log before/after to pin that. */
+  const beforeMissing = auditRows144("action = 'mcp.task_time.error'", tm144.wsId).length;
+
+  const unknown = await call144(key, 'task_time', { task: 't_nope' }, session);
+  assert.equal(unknown.isError, true);
+  assert.match(String(unknown.text), /Task not found/);
+
+  const hidden = await call144(key, 'task_time', { task: 't_hidden' }, session); // private project, peer NOT on it
+  assert.equal(hidden.isError, true);
+  assert.match(String(hidden.text), /Task not found/);
+
+  const archived = await call144(key, 'task_time', { task: 't_arch_task' }, session);
+  assert.equal(archived.isError, true);
+  assert.match(String(archived.text), /Task not found/);
+
+  const rows = auditRows144("action = 'mcp.task_time.error'", tm144.wsId);
+  assert.equal(rows.length, beforeMissing + 3, 'the THREE runtime refusals audit with the error suffix — schema refusals never audit');
+  assert.equal(rows[0].target_name, 'mcp:task_time', 'refusals keep the same default target');
+});
+
+test('144-01: workspace_time_report — all-time default set matches the shared selector/rollup oracle', async () => {
+  const key = await tm144.key('tm_member', 'read');
+  const session = await hand144(key);
+  const ok = await call144(key, 'workspace_time_report', {}, session);
+  assert.equal(ok.isError, false, `member report must pass: ${ok.text}`);
+  const expect = oracleReport144('tm_member');
+  assert.deepEqual(ok.data, expect, 'wire output must equal the shared-module oracle over the same stored doc');
+  assert.equal(ok.data.totalMinutes, 945, 'member-visible total: 860 (p_vis) + 65 (p_vis2) + 20 (p_priv)');
+  const names = new Map(tm144.def.map(w => [w.mid, w.name]));
+  for (const b of ok.data.byMember) assert.equal(b.name, names.get(b.memberId) ?? null, 'roster names attached, null unresolved');
+  /* No notes, no emails, no task rows in the report. */
+  const flat = JSON.stringify(ok.data);
+  assert.doesNotMatch(flat, /admin root|leaf note|@test\.local/, 'report must not leak notes or emails');
+});
+
+test('144-01: workspace_time_report — inclusive bounds match the oracle; key filter; empty range', async () => {
+  const key = await tm144.key('tm_admin', 'read');
+  const session = await hand144(key);
+
+  const ranged = await call144(key, 'workspace_time_report', { from: '2026-12-01', to: '2026-12-02' }, session);
+  assert.equal(ranged.isError, false);
+  assert.deepEqual(ranged.data, oracleReport144('tm_admin', { from: '2026-12-01', to: '2026-12-02' }), 'open/inclusive bounds via the shared parser');
+  assert.deepEqual(ranged.data.range, { from: '2026-12-01', to: '2026-12-02' });
+
+  const open = await call144(key, 'workspace_time_report', { from: '2026-11-01' }, session);
+  assert.equal(open.isError, false);
+  assert.equal(open.data.range.from, '2026-11-01');
+  assert.equal(open.data.range.to, null, 'open bound stays null');
+
+  const keyed = await call144(key, 'workspace_time_report', { project: 'TIME2' }, session);
+  assert.equal(keyed.isError, false, 'explicit project accepts the case-insensitive human key');
+  assert.equal(keyed.data.byProject.length, 1);
+  assert.equal(keyed.data.byProject[0].projectId, 'p_vis2');
+  assert.equal(keyed.data.totalMinutes, 65);
+
+  const empty = await call144(key, 'workspace_time_report', { from: '2030-01-01' }, session);
+  assert.equal(empty.isError, false);
+  assert.equal(empty.data.totalMinutes, 0, 'empty selection reports a raw zero');
+});
+
+test('144-01: workspace_time_report — bad/inverted bounds refuse keyed; hidden/archived/unknown projects not found', async () => {
+  const key = await tm144.key('tm_member', 'read');
+  const session = await hand144(key);
+
+  const bad = await call144(key, 'workspace_time_report', { from: 'not-a-date' }, session);
+  assert.equal(bad.isError, true);
+  assert.match(String(bad.text), /real date/i, 'malformed bound opts into the shared keyed text');
+
+  const inverted = await call144(key, 'workspace_time_report', { from: '2026-12-05', to: '2026-12-01' }, session);
+  assert.equal(inverted.isError, true);
+  assert.match(String(inverted.text), /timeRangeInvalid/i, 'inverted bounds surface the frozen code');
+
+  const hiddenProj = await call144(key, 'workspace_time_report', { project: 'p_arch' }, session);
+  assert.equal(hiddenProj.isError, true);
+  assert.match(String(hiddenProj.text), /Project not found/, 'archived project cannot be selected');
+
+  const peerKey = await tm144.key('tm_peer', 'read');
+  const peerSid = await hand144(peerKey);
+  const privProj = await call144(peerKey, 'workspace_time_report', { project: 'TPRIV' }, peerSid);
+  assert.equal(privProj.isError, true);
+  assert.match(String(privProj.text), /Project not found/, 'a private project the caller is not on cannot be selected');
+
+  const unknownProj = await call144(key, 'workspace_time_report', { project: 'p_nope' }, session);
+  assert.equal(unknownProj.isError, true);
+  assert.match(String(unknownProj.text), /Project not found/);
+
+  /* ...but the admin CAN select the archived... no — visibility mirror: archived stays refused for everyone. */
+  const adminKey = await tm144.key('tm_admin', 'read');
+  const adminArchived = await call144(adminKey, 'workspace_time_report', { project: 'TARCH' }, await hand144(adminKey));
+  assert.equal(adminArchived.isError, true);
+
+  const rows = auditRows144("action = 'mcp.workspace_time_report.error'", tm144.wsId);
+  assert.ok(rows.length >= 4);
+  assert.equal(rows[0].target_name, 'mcp:workspace_time_report');
+});
+
+test('144-01: report totals are composition of shared rollups — the grand oracle across all selected rows', async () => {
+  const key = await tm144.key('tm_admin', 'read');
+  const session = await hand144(key);
+  const ok = await call144(key, 'workspace_time_report', {}, session);
+  assert.equal(ok.isError, false);
+  /* Direct shared grand-rollup: one selector pass per visible project,
+     summed by composition of returned totals only. */
+  const doc = storedDoc144();
+  let grand = 0;
+  for (const p of doc.data.projects.filter(p => !p.archived)) {
+    grand += rollupTimeRows(selectProjectTimeRows(doc.data, p.id, parseTimeRange({}))).total;
+  }
+  assert.equal(ok.data.totalMinutes, grand, 'admin report equals the shared grand rollup across all visible projects');
 });

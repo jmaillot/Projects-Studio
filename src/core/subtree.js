@@ -310,6 +310,18 @@ export function effectiveMinutes(task) {
   return total;
 }
 
+/* One subtask node's subtree-inclusive total (moved here in Phase 144 from
+   the SPA drawer so the MCP task_time tool shares the SAME arithmetic —
+   D-144-5: never a second definition): its own entries plus every child
+   chaining to it in the same flat array — the SAME ownMinutes arithmetic
+   effectiveMinutes uses for the root, never a second definition (D-07
+   double-count discipline: entries of ONE node set). */
+export function subtaskEffectiveMinutes(t, s) {
+  let total = ownMinutes(s);
+  for (const d of descendantsOf(Array.isArray(t?.subtasks) ? t.subtasks : [], s?.id)) total += ownMinutes(d);
+  return total;
+}
+
 /* =====================================================================
     The D-01a/D-03 heal — the single place that owns subtask shape.
    Mutates IN PLACE (never rebuilds the objects — any pass that maps

@@ -212,8 +212,7 @@ before(async () => {
   assert.equal(owner144.status, 200, 'instance owner on the time server');
   const ws144 = (await owner144.client.get('/api/workspaces')).data.workspaces[0];
   const wsId144 = ws144.id;
-  const userId144 = email =>
-    withDb(server144.dbPath, db => db.prepare('select id, is_instance_admin from users where email = ?').get(email));
+  const userId144 = email => withDb(server144.dbPath, db => db.prepare('select id, is_instance_admin from users where email = ?').get(email));
 
   const tmDef = [
     { name: 'Time Admin', email: 'tm_admin@test.local', role: 'admin', mid: 'tm_admin' },
@@ -245,7 +244,9 @@ before(async () => {
   const sNoActor = await signup(server144.base, { name: 'Time NoActor', email: 'tm_noactor@test.local' });
   assert.equal(sNoActor.status, 201, 'signup tm_noactor');
   withDb(server144.dbPath, db =>
-    db.prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,NULL)').run(wsId144, userId144('tm_noactor@test.local').id, 'member'),
+    db
+      .prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,NULL)')
+      .run(wsId144, userId144('tm_noactor@test.local').id, 'member'),
   );
   tmClient.tm_noactor = sNoActor;
 
@@ -274,14 +275,69 @@ before(async () => {
     };
     doc.data.projects = [
       ...(doc.data.projects || []),
-      { id: 'p_vis', key: 'TIME', name: 'Time Visible', desc: '', status: 'active', private: false, members: ['tm_admin', 'tm_member', 'tm_peer', 'tm_viewer'], teams: [], archived: false, lead: 'tm_admin' },
-      { id: 'p_vis2', key: 'TIME2', name: 'Time Second', desc: '', status: 'active', private: false, members: ['tm_admin', 'tm_member', 'tm_peer'], teams: [], archived: false, lead: 'tm_admin' },
-      { id: 'p_priv', key: 'TPRIV', name: 'Time Private', desc: '', status: 'active', private: true, members: ['tm_admin', 'tm_member'], teams: [], archived: false, lead: 'tm_admin' },
-      { id: 'p_arch', key: 'TARCH', name: 'Time Archived', desc: '', status: 'active', private: false, members: ['tm_admin'], teams: [], archived: true, lead: 'tm_admin' },
+      {
+        id: 'p_vis',
+        key: 'TIME',
+        name: 'Time Visible',
+        desc: '',
+        status: 'active',
+        private: false,
+        members: ['tm_admin', 'tm_member', 'tm_peer', 'tm_viewer'],
+        teams: [],
+        archived: false,
+        lead: 'tm_admin',
+      },
+      {
+        id: 'p_vis2',
+        key: 'TIME2',
+        name: 'Time Second',
+        desc: '',
+        status: 'active',
+        private: false,
+        members: ['tm_admin', 'tm_member', 'tm_peer'],
+        teams: [],
+        archived: false,
+        lead: 'tm_admin',
+      },
+      {
+        id: 'p_priv',
+        key: 'TPRIV',
+        name: 'Time Private',
+        desc: '',
+        status: 'active',
+        private: true,
+        members: ['tm_admin', 'tm_member'],
+        teams: [],
+        archived: false,
+        lead: 'tm_admin',
+      },
+      {
+        id: 'p_arch',
+        key: 'TARCH',
+        name: 'Time Archived',
+        desc: '',
+        status: 'active',
+        private: false,
+        members: ['tm_admin'],
+        teams: [],
+        archived: true,
+        lead: 'tm_admin',
+      },
       /* The content-write gate target: PUBLIC (visible to everyone) but the
          access list holds ONLY the admin and there is no team link — a
          member who can SEE it holds the 'Can view' tier (see ≠ write). */
-      { id: 'p_open', key: 'TOPEN', name: 'Time Open', desc: '', status: 'active', private: false, members: ['tm_admin'], teams: [], archived: false, lead: 'tm_admin' },
+      {
+        id: 'p_open',
+        key: 'TOPEN',
+        name: 'Time Open',
+        desc: '',
+        status: 'active',
+        private: false,
+        members: ['tm_admin'],
+        teams: [],
+        archived: false,
+        lead: 'tm_admin',
+      },
     ];
     doc.data.members = [
       ...(doc.data.members || []),
@@ -323,20 +379,38 @@ before(async () => {
           },
         ],
       },
-      { ...baseTask, id: 't_two', key: 'TIME2-100', project: 'p_vis2', title: 'Second project task', timeEntries: [
-        { id: 'te_p2', memberId: 'tm_peer', minutes: 40, date: '2026-12-02', note: '', created: 1700000009000, updated: 1700000009000 },
-        { id: 'te_m3', memberId: 'tm_member', minutes: 25, date: '2026-11-25', note: '', created: 1700001000000, updated: 1700001000000 },
-      ] },
-      { ...baseTask, id: 't_hidden', key: 'TPRIV-100', project: 'p_priv', title: 'Hidden project task', timeEntries: [
-        { id: 'te_h1', memberId: 'tm_member', minutes: 20, date: '2026-12-01', note: '', created: 1700000007000, updated: 1700000007000 },
-      ] },
+      {
+        ...baseTask,
+        id: 't_two',
+        key: 'TIME2-100',
+        project: 'p_vis2',
+        title: 'Second project task',
+        timeEntries: [
+          { id: 'te_p2', memberId: 'tm_peer', minutes: 40, date: '2026-12-02', note: '', created: 1700000009000, updated: 1700000009000 },
+          { id: 'te_m3', memberId: 'tm_member', minutes: 25, date: '2026-11-25', note: '', created: 1700001000000, updated: 1700001000000 },
+        ],
+      },
+      {
+        ...baseTask,
+        id: 't_hidden',
+        key: 'TPRIV-100',
+        project: 'p_priv',
+        title: 'Hidden project task',
+        timeEntries: [{ id: 'te_h1', memberId: 'tm_member', minutes: 20, date: '2026-12-01', note: '', created: 1700000007000, updated: 1700000007000 }],
+      },
       /* The content-write gate's task: visible to everyone (public project),
          but only the admin sits on the access list — a member's log_time
          here must hit the ≥ Can edit refusal. */
       { ...baseTask, id: 't_open', key: 'TOPEN-100', project: 'p_open', title: 'Open gate task', timeEntries: [] },
-      { ...baseTask, id: 't_arch_task', key: 'TIME-102', project: 'p_vis', title: 'Archived task', archived: true, timeEntries: [
-        { id: 'te_x1', memberId: 'tm_admin', minutes: 999, date: '2026-12-01', note: '', created: 1700000008000, updated: 1700000008000 },
-      ] },
+      {
+        ...baseTask,
+        id: 't_arch_task',
+        key: 'TIME-102',
+        project: 'p_vis',
+        title: 'Archived task',
+        archived: true,
+        timeEntries: [{ id: 'te_x1', memberId: 'tm_admin', minutes: 999, date: '2026-12-01', note: '', created: 1700000008000, updated: 1700000008000 }],
+      },
     ];
     db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsId144);
   });
@@ -1039,8 +1113,7 @@ test('129-02: caps-cut — revoking backup_operator stops the ops frames at deli
    ===================================================================== */
 
 /* The stored doc as the tools see it (fresh read — loadDoc has no cache). */
-const storedDoc144 = () =>
-  withDb(server144.dbPath, db => JSON.parse(db.prepare('select doc from workspaces where id = ?').get(tm144.wsId).doc));
+const storedDoc144 = () => withDb(server144.dbPath, db => JSON.parse(db.prepare('select doc from workspaces where id = ?').get(tm144.wsId).doc));
 
 /* 144 helpers: same shapes as the 128 ones, pinned to the dedicated server. */
 const call144 = async (key, name, args = {}, session) => callTool(key, name, args, session, server144.base);
@@ -1424,7 +1497,12 @@ test('144-01: log_time — the per-key limiter answers 429 and persists nothing'
     assert.equal(r.status, 200);
   }
   const docBefore = storedDoc144();
-  const res = await mcpPost(limKey, { jsonrpc: '2.0', id: 9999, method: 'tools/call', params: { name: 'log_time', arguments: { task: 't_two', minutes: 10 } } }, limSid, server144.base);
+  const res = await mcpPost(
+    limKey,
+    { jsonrpc: '2.0', id: 9999, method: 'tools/call', params: { name: 'log_time', arguments: { task: 't_two', minutes: 10 } } },
+    limSid,
+    server144.base,
+  );
   assert.equal(res.status, 429, 'the 61st request inside the minute is limited');
   const body = await res.json();
   assert.equal(body?.code, 'mcpTooManyRequests');

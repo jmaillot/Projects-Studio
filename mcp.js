@@ -188,7 +188,23 @@ export const validKeyScope = s => (API_KEY_SCOPES.includes(s) ? s : null);
    circular deps). server.js passes its primitives once at boot; everything
    doc-shaped is done here against the same stored-document discipline. */
 export function createMcp(deps) {
-  const { db, now, uid, clientIp, logInfo, logWarn, tooMany, maxBody, ROLE_RANK, superAccess, getRunState, membershipOf, verifyChecksum, projectPermFor, teamsOfMember } = deps;
+  const {
+    db,
+    now,
+    uid,
+    clientIp,
+    logInfo,
+    logWarn,
+    tooMany,
+    maxBody,
+    ROLE_RANK,
+    superAccess,
+    getRunState,
+    membershipOf,
+    verifyChecksum,
+    projectPermFor,
+    teamsOfMember,
+  } = deps;
 
   /* Session registry: mcp-session-id → { ctx, scope }. The session is
      bound to the key that created it — a request presenting session X with a

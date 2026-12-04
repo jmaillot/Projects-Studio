@@ -365,8 +365,20 @@ test('replace mode is UNCHANGED: omission still means deletion/hold for REST', (
   /* admin removes both offered rows' omission → foreign held, own removed */
   const v = diff({ prev, incoming: [row({ id: 'e_own', minutes: 45 })] });
   assert.equal(v.ok, true);
-  assert.equal(v.changes.some(c => c.kind === 'edited'), true, 'own id edit still works in replace mode');
-  assert.equal(v.changes.some(c => c.kind === 'removed' && c.id === 'e_own'), false, 'e_own was offered, not omitted');
-  assert.equal(v.changes.some(c => c.kind === 'removed' && c.id === 'e_foreign'), false, 'foreign omission is HELD below admin, not removed');
+  assert.equal(
+    v.changes.some(c => c.kind === 'edited'),
+    true,
+    'own id edit still works in replace mode',
+  );
+  assert.equal(
+    v.changes.some(c => c.kind === 'removed' && c.id === 'e_own'),
+    false,
+    'e_own was offered, not omitted',
+  );
+  assert.equal(
+    v.changes.some(c => c.kind === 'removed' && c.id === 'e_foreign'),
+    false,
+    'foreign omission is HELD below admin, not removed',
+  );
   assert.deepEqual(v.refusals, [{ code: TIME_ERR.forbidden, id: 'e_foreign' }]);
 });

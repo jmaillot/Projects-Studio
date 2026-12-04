@@ -183,7 +183,7 @@ export function healTimeEntriesForRead(node) {
        refusals — [{ code: 'timeEntryForbidden', id }] per held foreign
                     change; the caller adds the project/task/subtask
                     coordinates.
-   ===================================================================== *//* A row is a NO-OP when the authored triple (minutes, date, note) equals
+   ===================================================================== */ /* A row is a NO-OP when the authored triple (minutes, date, note) equals
    the stored row — metadata (created/updated/memberId) never counts. */
 function timeEntryEqual(storedRow, incomingRow) {
   return (

@@ -237,12 +237,16 @@ test('the machine identifiers of the action module are byte-identical to what th
   const src = fs.readFileSync(path.join(ROOT, 'src/actions/actions.js'), 'utf8');
   /* Measured before the wave: the file writes two data-a sites (the confirm
      dialog's OK button) and no data-r / data-v / data-k — those identifiers
-     are written by the pages and the settings row, not here. */
+     are written by the pages and the settings row, not here.
+     +1 (143-02 T3, D-20): A.timeOpenTask — the frozen chip-deep-link alias
+     (one openTask code path, removeLogo precedent); its markup occurrences
+     live in src/components/time-chip.js under the frozen TIME_ACTIONS set,
+     so this file-level pin tracks the alias registration only. */
   const a = [...src.matchAll(/data-a="([^"]*)"/g)].map(m => m[1]);
   const r = [...src.matchAll(/data-r="([^"]*)"/g)].map(m => m[1]);
   const v = [...src.matchAll(/data-v="([^"]*)"/g)].map(m => m[1]);
   const k = [...src.matchAll(/data-k="([^"]*)"/g)].map(m => m[1]);
-  assert.deepEqual(a, ['confirmOk', 'confirmOk'], 'data-a');
+  assert.deepEqual(a, ['timeOpenTask', 'confirmOk', 'confirmOk'], 'data-a');
   assert.deepEqual(r, [], 'data-r');
   assert.deepEqual(v, [], 'data-v');
   assert.deepEqual(k, [], 'data-k');

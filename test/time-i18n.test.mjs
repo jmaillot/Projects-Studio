@@ -179,10 +179,14 @@ if (process.env.TIME_PHASE_MERGED === '1') {
   });
 
   test('merged: the sibling modules carry their agreed catalogue keys', () => {
+    /* 143 merged audit: the drawer/popover time markup lives in
+       src/features/time-drawer.js (drawer.js imports logtimeHtml from it and
+       popovers.js renders it for the 'logtime' case), so the keys are pinned
+       there rather than textually inside the two overlay modules. */
+    const features = read('src/features/time-drawer.js');
+    assert.ok(features.includes('page.time.section') && features.includes('popover.logtime.title'), 'the drawer time feature carries the section + popover vocabulary');
     const drawer = read('src/overlays/drawer.js');
-    assert.ok(drawer.includes('page.time.section'), 'the drawer carries the time section');
-    const popover = read('src/overlays/popovers.js');
-    assert.ok(popover.includes('popover.logtime.title'), 'the log-time popover carries its vocabulary');
+    assert.ok(drawer.includes('time-drawer.js'), 'the drawer imports the time feature');
     const board = read('src/views/board.js') + read('src/views/table.js');
     assert.ok(/page\.columns\.time|a11y\.timeChip/.test(board), 'the board/table carries the time column');
     const view = read('src/views/project-time.js');

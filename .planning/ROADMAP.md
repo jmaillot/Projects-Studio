@@ -2,6 +2,7 @@
 
 ## Milestones
 
+- ✅ **v3.20 Time-Tracking MCP Tools** — Phase 144 (shipped 2026-12-04)
 - ✅ **v3.19 Time Tracking — Core** — Phase 143 (shipped 2026-12-04)
 - ✅ **v3.18 SSO Generic-IdP Extension** — Phases 138-142 (shipped 2026-12-03)
 - ✅ **v3.17 Documentation Wiki** — Phases 134-137 (shipped 2026-12-02)
@@ -43,6 +44,15 @@ Full detail: [milestones/v3.18-ROADMAP.md](milestones/v3.18-ROADMAP.md)
 </details>
 
 <details>
+<summary>✅ v3.20 Time-Tracking MCP Tools (Phase 144) — SHIPPED 2026-12-04</summary>
+
+- [x] Phase 144: Time-Tracking MCP Tools (1/1 plan) — completed 2026-12-04; release v3.21.0, CI green, +20 contract tests
+
+Full detail: [milestones/v3.20-ROADMAP.md](milestones/v3.20-ROADMAP.md)
+
+</details>
+
+<details>
 <summary>✅ v3.19 Time Tracking — Core (Phase 143) — SHIPPED 2026-12-04</summary>
 
 - [x] Phase 143: Time Tracking — Core (4/4 plans) — completed 2026-12-04; UAT 10/11 clean, findings fixed in v3.20.2
@@ -53,7 +63,7 @@ Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
 
 ## Next Milestone
 
-**v3.20 Time-Tracking MCP Tools** (Phase 144) — seeded from SEED-261203-09i; requirements + roadmap at [milestones/v3.20-REQUIREMENTS.md](milestones/v3.20-REQUIREMENTS.md) / [milestones/v3.20-ROADMAP.md](milestones/v3.20-ROADMAP.md). Workflow: `/gsd-discuss-phase 144` → `/gsd-plan-phase 144` → `/gsd-execute-phase 144`. Related deferred seed: SEED-261203-7kp (start/stop timer).
+**Not yet defined.** Standing candidates: start/stop timer (SEED-261203-7kp — trigger NOT yet met: needs logged-usage evidence that preset logging underperforms; do not surface early), wiki debts (dead `switcherTarget`, no search empty state, empty 404 breadcrumb anchor, no Playwright fence), inert `api.oidcMode` getter, batched CI-flake stabilization. Run `/gsd-new-milestone` when ready.
 
 ### Phase 143: Time Tracking — Core
 

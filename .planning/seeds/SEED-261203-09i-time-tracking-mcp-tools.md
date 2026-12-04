@@ -1,6 +1,6 @@
 ---
 id: SEED-261203-09i
-status: surfaced (trigger met 2026-12-04 — Phase 143 shipped; selected as milestone v3.20)
+status: shipped (milestone v3.20, Phase 144 — release v3.21.0, 2026-12-04)
 planted: 2026-12-03
 planted_during: v3.18 (post-ship; next milestone not yet defined)
 trigger_when: when the time-tracking core phase (see ROADMAP, Phase 143) ships

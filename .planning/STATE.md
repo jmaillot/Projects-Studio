@@ -1,19 +1,17 @@
 ---
 gsd_state_version: "1.0"
 milestone: v3.20
-current_phase: 144
-current_plan: 1
-status: Phase 144 executed (plan 1/1) — ready for verification
-stopped_at: Completed 144-01-PLAN.md (3 commits; gate 3368/3336/0/32)
-last_updated: "2026-12-04T10:51:22.799Z"
+status: Awaiting next milestone
+stopped_at: Milestone v3.20 shipped (v3.21.0/v3.21.1) and archived; seed 7kp trigger NOT met
+last_updated: "2026-12-04T12:00:00.000Z"
 last_activity: 2026-12-04
-last_activity_desc: Phase 144 P01 executed — 3 time MCP tools landed (7ffbdd25, 0a417052, a2fdfbff); full gate green
-state_head: a2fdfbff3fd566149b97512f9544d3632de3e55f
+last_activity_desc: Milestone v3.20 (Time-Tracking MCP Tools) shipped and archived; no next milestone defined
+state_head: d25fc3fd
 progress:
   total_phases: 1
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  completed_phases: 1
+  total_plans: 1
+  completed_plans: 1
 milestone_name: Time-Tracking MCP Tools
 ---
 
@@ -22,20 +20,19 @@ milestone_name: Time-Tracking MCP Tools
 ## Project Reference
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
-- **Current milestone:** **v3.20 Time-Tracking MCP Tools** — requirements MT-01..MT-07 (milestones/v3.20-REQUIREMENTS.md), roadmap with Phase 144 (milestones/v3.20-ROADMAP.md)
-- **Current focus:** `/gsd-verify-work` for Phase 144 (plan 144-01 executed — SUMMARY at phases/144-time-tracking-mcp-tools/144-01-SUMMARY.md)
+- **Current milestone:** none — v3.20 shipped and archived 2026-12-04. Next milestone not yet defined; run `/gsd-new-milestone`.
+- **Current focus:** none standing — seed SEED-261203-7kp (start/stop timer) trigger NOT met (needs logged-usage evidence); wiki debts and CI-flake stabilization are standing candidates
 
 ## Current Position
 
-Phase: 144
-Current Plan: 1
-Total Plans in Phase: 1
-Status: Phase 144 plan 01 executed — SUMMARY written
-Last activity: 2026-12-04 — Phase 144 P01 executed (3 task commits; full gate 3368 tests / 3336 pass / 0 fail / 32 skipped)
+Phase: Milestone v3.20 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-04 — v3.20 shipped (v3.21.0 + v3.21.1 format fix), CI green, archived
 
 ## Performance Metrics
 
-- Suite baseline: 3206 tests / 3174 pass / 0 fail / 32 skipped (Phase 142 W1/D-15 re-base — the WIKI-01 accepted red is closed; `WIKI-01` now green by absence, never weaken the gate); post-Phase-140 full gate was 3198 tests / 3165 pass / 1 fail / 32 skipped (the single red was WIKI-01)
+- Suite baseline: 3368 tests / 3336 pass / 0 fail / 32 skipped (v3.20 close — +20 Phase-144 contract tests, zero new failures/skips; the 3 documented CI flakes are pre-existing and did not fire at the gate)
 - Post-142-W1 full gate (serial, V8): 3206 tests / 3174 pass / 0 fail / 32 skipped — WIKI-01 green by absence (draft moved to `.planning/research/draft-sso-generic-idp.md`, Phase 142 D-01/D-02); post-141-01 full gate was 3206 tests / 3173 pass / 1 fail / 32 skipped (the single red was WIKI-01, with one transient `backup-scheduler` flake documented in 141-01-SUMMARY.md)
 - Zero new runtime dependencies · zero DDL · zero pin moves (targets for this milestone)
 - Pins: data-a 634 / data-v 95 / data-r 64 / verbs 86
@@ -102,12 +99,12 @@ Last activity: 2026-12-04 — Phase 144 P01 executed (3 task commits; full gate 
 
 ## Session Continuity
 
-**Last session:** 2026-12-04T10:50:48.961Z
-**Stopped at:** Completed 144-01-PLAN.md (3 commits; gate 3368/3336/0/32)
+**Last session:** 2026-12-04T12:00:00.000Z
+**Stopped at:** Milestone v3.20 shipped + archived; no next milestone defined
 **Resume file:** None
-- **Last action:** Closed out milestone v3.19 (Time Tracking — Core): UAT report (10/11 clean), F1/F2 fixes shipped in v3.20.2 (CI + Pages green), ROADMAP/STATE/MILESTONES updated, phase dir archived to milestones/v3.19-phases/
-- **Next:** `/gsd-new-milestone` — Time-Tracking MCP Tools (seed SEED-261203-09i): `log_time`, `task_time`, `workspace_time_report` consuming the shared effectiveMinutes helper; contract tests per test/mcp.test.mjs precedents; no UI
-- **Recent commits:** `899d343e` (UAT report) → `51faea79` (F1+F2 fixes) → `2aeabdbe` (v3.20.2)
+- **Last action:** Shipped and archived milestone v3.20 (Time-Tracking MCP Tools): discuss → plan (checker-verified) → execute (4 commits) → release v3.21.0/v3.21.1 (CI green) → archive to milestones/v3.20-phases/
+- **Next:** `/gsd-new-milestone` when ready — standing candidates: wiki debts, api.oidcMode getter, CI-flake stabilization; seed 7kp (timer) trigger NOT met
+- **Recent commits:** `1ffb2c74` (plan) → `7ffbdd25`/`0a417052`/`a2fdfbff`/`28baabe6` (execution) → `f663a572` (v3.21.0) → `d25fc3fd` (v3.21.1)
 
 ## Accumulated Context
 
@@ -118,4 +115,4 @@ Last activity: 2026-12-04 — Phase 144 P01 executed (3 task commits; full gate 
 
 ## Operator Next Steps
 
-- `/gsd-discuss-phase 144` — kick off Phase 144 (Time-Tracking MCP Tools)
+- Run `/gsd-new-milestone` when ready (standing candidates in ROADMAP "Next Milestone")

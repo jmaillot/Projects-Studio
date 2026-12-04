@@ -1,5 +1,21 @@
 # Milestones
 
+## v3.20 Time-Tracking MCP Tools (Shipped: 2026-12-04)
+
+**Phases completed:** 1 phase (144), 1 plan, 3 tasks + gate · timeline 2026-12-04 (single day) · release v3.21.0 (format fix v3.21.1) · plan-checker goal-backward PASS (1 warning fixed pre-execution: Task 1 verify covers time-drawer tests; README wording) · executor full-suite gate 3368 tests / 3336 pass / 0 fail / 32 skipped (+20 contract tests, zero new failures, none of the 3 documented CI flakes fired) · CI green incl. docker-publish + container smoke · no separate milestone audit (owner-directed single-phase close-out)
+
+**Key accomplishments:**
+- **Read tools (`task_time`, `workspace_time_report`).** `task_time` returns the subtree total, visible entry rows (drawer-visibility: own rows for members, all with names for admins/owners, none for viewers) and a flat per-subtask map; `workspace_time_report` gives per-project/per-member rollups over an optional date range, computed strictly via `selectProjectTimeRows` + `rollupTimeRows` — pinned by contract tests against the shared helpers (no independent oracle). Minutes are raw integers; agents format for humans in chat.
+- **Write tool (`log_time`).** Composes `validateTimeFields` + an append-only mode added to `diffTimeEntries` (default callers unchanged — replacement-mode regression tests stayed green) INSIDE `writeDoc`'s edit callback with a live tx recheck; viewer-role gate fires before any write; frozen keyed refusal codes (`timeEntryMinutes/Date/Note/Forbidden/Archived`) surface as MCP tool errors; actor = the API key's workspace member, no impersonation field.
+- **Shared-math discipline.** `subtaskEffectiveMinutes` moved to subtree.js (drawer keeps a re-export); mcp.js never sums raw timeEntries (grep-verified); zero data-a/v/r ids, zero locale keys, zero DDL, zero deps.
+- **Docs + pins.** docs/MCP.md Time-tracking section, EN/FR wiki command manuals 1:1, README 61→64 ×4; only the two inventory pins moved (sorted name list, 129-01 count + write-scope advertising check).
+
+**Known gaps / carried debt:** none new — suite baseline re-based to 3368/3336/32; the 3 documented CI flakes are pre-existing.
+
+**Full detail:** [milestones/v3.20-ROADMAP.md](milestones/v3.20-ROADMAP.md) · requirements archive: [milestones/v3.20-REQUIREMENTS.md](milestones/v3.20-REQUIREMENTS.md).
+
+---
+
 ## v3.19 Time Tracking — Core (Shipped: 2026-12-04)
 
 **Phases completed:** 1 phase (143), 4 plans, 12 tasks · timeline 2026-12-03 → 2026-12-04 · releases v3.20.0 → v3.20.2 · conversational UAT executed at close: 11/11 tests, 10 clean pass, findings F1 (viewer subtask log-button gating) + F2 (xlsx export label) fixed and live-verified in v3.20.2 · suite 3348 tests / 3315 pass / 0 fail / 32 skipped + 2 pre-existing CI flakes · no milestone audit run at close (owner-directed, single-phase milestone; phase validated via UAT + full-suite gate)

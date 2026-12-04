@@ -7,6 +7,58 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.20.0] — 2026-12-04 — Time Tracking — Core (Phase 143)
+
+Per-task minute logging on tasks and subtasks, with subtree rollups, a drawer logging UI,
+and a project-scoped Time tab with per-project XLSX export (GSD Phase 143, requirements
+TT-01..TT-07).
+
+### Added
+
+- **Server-side time entries** (`timeEntries` on the task doc, riding the subtasks
+  embedded-array pattern — no migration): create/edit/delete through the revisioned
+  workspace PUT funnel. Entries are `{id, memberId, minutes, date, note, created, updated}`;
+  only `minutes`/`date`/`note` are client-writable — `memberId` is stamped server-side from
+  the authenticated session (mass-assignment safe). Validation: integer minutes 1–1440,
+  date today-or-earlier resolved in the **actor's own timezone** (per-member `tz` — the
+  workspace-tz model was removed in Phase 44), note ≤ 500 chars; keyed 400s
+  (`timeEntryMinutes/Date/Note/Invalid`). Logging is member+; viewers read-only. Logging on
+  done tasks is allowed; archived projects refuse (`timeEntryProjectArchived`).
+- **Ownership policy (D-01):** members edit/delete only their own entries; admins+ edit or
+  delete anyone's. Foreign entries in an otherwise-valid PUT are held byte-identical and
+  reported via `refused: [{code: 'timeEntryForbidden', …}]` — never a whole-PUT 403.
+- **One shared rollup definition:** `effectiveMinutes(t)` in `src/core/subtree.js` (own
+  entries + flat subtask entries — double-counting impossible by construction) and
+  `fmtMinutes` in `src/core/i18n.js` ("1h 30m"). Every surface consumes these; aggregates on
+  the Time tab sum raw entries once, never rollups-of-rollups.
+- **Drawer logging UI (D-03..D-05):** a Log-time pill in the task drawer opening a popover —
+  preset buttons (15m/30m/1h/2h via `fmtMinutes`) + custom minutes + date (defaults to
+  today in the member's tz) + optional note. Subtask rows get the same affordance. Own
+  entries edit by reopening the popover pre-filled (D-17); delete is a two-click staged
+  confirm (D-18). The drawer shows the own-entries list plus one "Total incl. subtasks"
+  line (D-07).
+- **Read surfaces (D-06, D-19, D-20):** the table view gains a subtree-inclusive Time
+  column; board cards and list rows show a faint time chip only when minutes > 0, and the
+  chip opens the drawer focused on the time section.
+- **Project Time tab (D-08..D-09):** entries list + per-member and per-label/status rollups
+  + date-range filter, aggregating raw canonical entries.
+- **Per-project XLSX export (D-10):** `POST /api/workspaces/:slug/projects/:id/time-export`,
+  gated workspace-viewer (redaction parity) → sameOrigin → member+ AND project lead
+  (`canManageProject`); English-neutral headers; literal shared-string cells (formula
+  injection safe); exports the date-filtered rows exactly as the tab shows them.
+- **Activity (D-12, D-13):** log/edit/delete write activity entries
+  (`loggedTimeOn`/`editedTimeOn`/`removedTimeOn`, server-generated — client verb claims are
+  dropped). No notifications; the daily digest is untouched.
+- **i18n (D-21):** the full time-tracking key inventory lands in all five locales
+  (en/fr/es/de/nl) in one commit, with a11y labels; frozen data-a contract
+  (`timePop timePreset timeDelete timeDeleteCancel timeOpenTask timeRangeClear timeExport`)
+  guarded by tree-wide pin suites.
+
+### Upgrade notes
+
+- No migration, no new npm dependencies. The feature is live immediately after deploy;
+  entries live inside workspace documents (revisioned PUT semantics unchanged).
+
 ## [3.19.0] — 2026-12-03 — browser-only demo published from this repo via GitHub Pages
 
 The demo previously lived in a separate repository (gr8r-studio); it now builds and ships

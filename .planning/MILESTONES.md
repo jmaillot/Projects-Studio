@@ -1,5 +1,21 @@
 # Milestones
 
+## v3.19 Time Tracking — Core (Shipped: 2026-12-04)
+
+**Phases completed:** 1 phase (143), 4 plans, 12 tasks · timeline 2026-12-03 → 2026-12-04 · releases v3.20.0 → v3.20.2 · conversational UAT executed at close: 11/11 tests, 10 clean pass, findings F1 (viewer subtask log-button gating) + F2 (xlsx export label) fixed and live-verified in v3.20.2 · suite 3348 tests / 3315 pass / 0 fail / 32 skipped + 2 pre-existing CI flakes · no milestone audit run at close (owner-directed, single-phase milestone; phase validated via UAT + full-suite gate)
+
+**Key accomplishments:**
+- **Core logging funnel (Phase 143-01).** `timeEntries` on task docs with server-side normalize/validation/ownership; one shared `effectiveMinutes` subtree rollup (sum leaves, never parent+children); `fmtMinutes` ("1h 30m") in i18n; leap-aware date validation with per-member-tz "today" (D-16).
+- **Drawer logging UX (143-02).** Logtime popover (presets 15m/30m/1h/2h + custom + date + note), draft survives refusals (D-17), staged two-click delete (D-18), subtask affordance drawer-only (D-19), activity verbs loggedTimeOn/editedTimeOn/removedTimeOn (D-12), foreign-entry byte-identical holds with scoped `timeEntryForbidden` refusals.
+- **Display surfaces (143-03).** Board/list chips (>0 only, open drawer focused on the Time section), table Time column showing the subtree total.
+- **Time tab + export (143-04).** Project-scoped Time page: entries list, per-member/per-label/per-status rollups, date filter, gated xlsx export (member+ AND canManageProject) with English-neutral headers; ×5 locale catalogue (53 keys) in one atomic commit with frozen data-a set + machine pins.
+
+**Known gaps / carried debt:** viewer sees subtask Log-time buttons — fixed in v3.20.2 (UAT F1) · export label CSV→xlsx — fixed in v3.20.2 (UAT F2) · F3 (info): activity attributes subtask entries to the task name (accepted) · CI flakes: `group-mappings` PATCH ladder, `tfa-multi-factor` T2, `backup-scheduler` overlap (pre-existing family, documented).
+
+**Full detail:** [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md).
+
+---
+
 ## v3.18 SSO Generic-IdP Extension (Shipped: 2026-12-03)
 
 **Phases completed:** 5 phases (138–142), 6 plans, 11 tasks · timeline 2026-10-22 → 2026-12-03 · milestone audit **FULLY VALIDATED** (17/17 requirements mapped Done, all 5 phases `validated` + `nyquist_compliant`, all seams WIRED) · suite 3210 tests / 3178 pass / 0 fail / 32 skipped · deferred conversational UAT for Phases 140+141 executed at close: 6/6 + 7/7 passed, 0 issues (owner-attested live smoke carried forward)

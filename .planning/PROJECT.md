@@ -1,10 +1,10 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-03 after v3.18 milestone*
+*Last updated: 2026-12-04 after v3.19 milestone*
 
 ## Current State
 
-**v3.18 SSO Generic-IdP Extension shipped 2026-12-03** (5 phases, 138–142, 6 plans, 11 tasks; timeline 2026-10-22 → 2026-12-03; milestone audit FULLY VALIDATED — 17/17 requirements mapped Done, all 5 phases `validated` + `nyquist_compliant`, all seams WIRED; suite 3210 tests / 3178 pass / 0 fail / 32 skipped). The product now speaks OIDC generically: any standard provider (Google, Okta, Keycloak, Authentik, Auth0…) works beside Microsoft Entra with zero behavior change for existing Entra deployments (byte-identical goldens). A dual-selector operator contract (`OIDC_ISSUER_URL` vs `OIDC_TENANT_ID`, mutual-exclusion boot throw, no-oracle off), discovery-driven endpoints with fail-closed completeness, claim-literal `email_verified` trust, the test-only `OIDC_ISSUER_OVERRIDE` deleted atomically, four provider recipes + Auth0 row in DEPLOY.md and the EN/FR wiki, and the VERIFY-02 ship gate executed live against Authentik + Google (both PASS, `141-SMOKE.md`). Carried debt (2 pre-existing, non-blocking): backup-scheduler concurrency-2 flake (environmental, serial gate sanctioned); 4 accepted eslint errors (`oidc.js:175/:177`, `test/oidc-docs.test.mjs:219/:225`).
+**v3.19 Time Tracking — Core shipped 2026-12-04** (1 phase, 143, 4 plans, 12 tasks; timeline 2026-12-03 → 2026-12-04; releases v3.20.0 → v3.20.2; conversational UAT 11/11 executed, 10 clean pass, findings F1/F2 fixed + live-verified in v3.20.2; suite 3348 tests / 3315 pass / 0 fail / 32 skipped). The product tracks work: per-task minute logging through the server funnel (presets + custom + date + note), one shared `effectiveMinutes` subtree rollup (sum leaves, never parent+children), `fmtMinutes` display, drawer logtime popover with draft-survives-refusal and staged two-click delete, board/list/table Time surfaces with drawer focus, a project Time tab (entries, member/label/status rollups, date filter) and gated xlsx export; 53 locale keys ×5 in one atomic commit with a frozen data-a set. Deferred by design: MCP tools (SEED-261203-09i — next milestone) and start/stop timer (SEED-261203-7kp). Carried: F3 (info — activity attributes subtask entries to the task name, accepted).
 
 **v3.17 Documentation Wiki shipped 2026-12-02** (4 phases, 134–137, 27 plans; milestone audit PASSED — 16/16 requirements, 12/12 cross-phase connections wired, 4/4 E2E flows, Nyquist compliant 4/4; 1 owner disposition — the corpus read-through closed agent-verified, with the unread FR prose recorded as accepted residual risk). The product now documents itself: a bilingual (EN/FR) wiki at `/wiki/*`, written from the running app, rendered by a zero-dependency markdown engine the server owns, illustrated with 19 screenshots annotated from DOM geometry, searchable client-side, readable without an account, and reachable from the sign-in screen, the sidebar and the README. **The wiki is public** (owner decision): safety rests on a structural property — `renderPage()` takes no user parameter, so the document cannot vary by viewer. Carried debt: dead `switcherTarget`, no search empty state, empty 404 breadcrumb anchor, no Playwright fence for the wiki; CI's lint/format gates were already red at v3.16 and remain so.
 
@@ -12,11 +12,11 @@
 
 ## Current Milestone
 
-None — v3.18 closed. The next milestone is undefined; start with `/gsd-new-milestone`.
+None — v3.19 closed. Next milestone seeded: **Time-Tracking MCP Tools** (SEED-261203-09i, trigger met when Phase 143 shipped) — start with `/gsd-new-milestone`.
 
 ## Next Milestone Goals
 
-**v3.19 — not yet defined.** Standing candidates from carried debt: the inert `api.oidcMode` getter from v3.16; the v3.17 wiki debt (dead `switcherTarget`, no search empty state, empty 404 breadcrumb anchor, no Playwright fence for the wiki); v3.18's accepted eslint errors and the backup-scheduler concurrency-2 flake (owner may raise `/tmp` usrquota or use `TMPDIR=/dev/shm`).
+**v3.19 — shipped 2026-12-04 (Time Tracking — Core, phase 143).** Next milestone: **Time-Tracking MCP Tools** (seed SEED-261203-09i): `log_time`, `task_time`, `workspace_time_report` agent tools consuming the shared effectiveMinutes helper, contract tests per test/mcp.test.mjs precedents, no UI. Standing candidates from carried debt: the inert `api.oidcMode` getter from v3.16; the v3.17 wiki debt (dead `switcherTarget`, no search empty state, empty 404 breadcrumb anchor, no Playwright fence for the wiki); v3.18's accepted eslint errors and the backup-scheduler concurrency-2 flake (owner may raise `/tmp` usrquota or use `TMPDIR=/dev/shm`); start/stop timer (SEED-261203-7kp) after the MCP tools.
 
 **v3.18 SSO Generic-IdP Extension shipped 2026-12-03:** generic OIDC beside Entra — see the v3.18 record in Current State above.
 

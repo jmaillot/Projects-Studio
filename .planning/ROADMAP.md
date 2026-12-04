@@ -2,6 +2,7 @@
 
 ## Milestones
 
+- ✅ **v3.19 Time Tracking — Core** — Phase 143 (shipped 2026-12-04)
 - ✅ **v3.18 SSO Generic-IdP Extension** — Phases 138-142 (shipped 2026-12-03)
 - ✅ **v3.17 Documentation Wiki** — Phases 134-137 (shipped 2026-12-02)
 - ✅ **v3.16 OIDC Multi-Mode Token Auth** — Phases 130-133 (shipped 2026-12-01)
@@ -41,9 +42,18 @@ Full detail: [milestones/v3.18-ROADMAP.md](milestones/v3.18-ROADMAP.md)
 
 </details>
 
+<details>
+<summary>✅ v3.19 Time Tracking — Core (Phase 143) — SHIPPED 2026-12-04</summary>
+
+- [x] Phase 143: Time Tracking — Core (4/4 plans) — completed 2026-12-04; UAT 10/11 clean, findings fixed in v3.20.2
+
+Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
+
+</details>
+
 ## Next Milestone
 
-Not yet defined — run `/gsd-new-milestone`.
+**v3.20 Time-Tracking MCP Tools** — from seed SEED-261203-09i (trigger met: Phase 143 shipped). Agent-facing `log_time`, `task_time`, `workspace_time_report` consuming the shared effectiveMinutes helper. Related deferred seed: SEED-261203-7kp (start/stop timer).
 
 ### Phase 143: Time Tracking — Core
 

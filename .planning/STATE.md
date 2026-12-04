@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.18
+milestone: v3.19
 status: Awaiting next milestone
-stopped_at: Completed 143-04-PLAN.md
-last_updated: "2026-12-04T00:41:35.836Z"
-last_activity: 2026-12-03
-last_activity_desc: Milestone v3.18 completed and archived
-state_head: 31ef5c19864ccada1f1cc607fbdaf579250b78d5
+stopped_at: Phase 143 shipped + UAT closed; milestone v3.19 archived
+last_updated: "2026-12-04T10:30:00.000Z"
+last_activity: 2026-12-04
+last_activity_desc: Milestone v3.19 (Time Tracking — Core) completed and archived; next milestone seeded from SEED-261203-09i
+state_head: 2aeabdbe
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 6
-  completed_plans: 6
-milestone_name: SSO Generic-IdP Extension
+  total_phases: 1
+  completed_phases: 1
+  total_plans: 4
+  completed_plans: 4
+milestone_name: Time Tracking — Core
 ---
 
 # STATE.md — Projects Studio
@@ -20,12 +20,12 @@ milestone_name: SSO Generic-IdP Extension
 ## Project Reference
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
-- **Current milestone:** none — v3.18 shipped and archived 2026-12-03. Next milestone not yet defined; run `/gsd-new-milestone`.
-- **Current focus:** planning the next milestone (carried-debt candidates in PROJECT.md "Next Milestone Goals")
+- **Current milestone:** none — v3.19 shipped and archived 2026-12-04. Next milestone seeded: **Time-Tracking MCP Tools** (SEED-261203-09i, trigger met).
+- **Current focus:** planning the next milestone (`log_time`, `task_time`, `workspace_time_report` MCP tools + contract tests)
 
 ## Current Position
 
-Phase: Milestone v3.18 complete
+Phase: Milestone v3.19 complete
 Plan: —
 Status: Awaiting next milestone
 Last activity: 2026-12-03 — Milestone v3.18 completed and archived
@@ -84,19 +84,20 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 - `prompt=select_account` hardcoded — documented as a generic quirk (D-141-9); harmless on Google/Authentik, kept for Entra byte-identity
 - Authentik `email_verified` default-mapping behavior MEDIUM — the generic recipe must carry the property-mapping step; the smoke test is where it gets proven
 - Generic cert mode: `aud` fix ships; kid-selection/300s-cap/PS256/Google gaps are documented-only (COMPAT-04)
-- Groups claim in generic mode resolves UNMAPPED (documented, not coded — v3.19 candidate)
+- Groups claim in generic mode resolves UNMAPPED (documented, not coded — future candidate)
+- [Phase 143]: activity attributes subtask entries to the task name (D-12 verbs are task-scoped — accepted at UAT, F3)
 - Environment: `/tmp` fills with thousands of stale `projects-*` fixture dirs and can make the backup-scheduler suite fail spuriously; clear them (or use `TMPDIR=/dev/shm`) before a gate run
 - Pre-existing lint: `npx eslint oidc.js` reports two `preserve-caught-error` errors at oidc.js:175/:177 (from `84419a7a`, out of phase scope — not fixed)
 - UAT deferred by owner to the end of the milestone (after Phase 141), not per-phase; VERIFY-02 scope is now settled as **Authentik + Google** by owner ruling 4
 
 ## Session Continuity
 
-**Last session:** 2026-12-04T00:41:35.805Z
-**Stopped at:** Completed 143-04-PLAN.md
+**Last session:** 2026-12-04
+**Stopped at:** Milestone v3.19 archived; seed SEED-261203-09i surfaced
 **Resume file:** None
-- **Last action:** Executed Phase 141 Plan 01 — 6/6 tasks, 6 atomic commits (`966c7f23`…`546b2f0b`): D-141-14 trailing-slash discovery fix + T15 vector, `.env.example` dual selector, DEPLOY §5 restructure with four provider recipes, wiki EN/FR selector-aware surface + generic section, provider-neutral quickstart/README; full serial suite green apart from the accepted WIKI-01 red
-- **Next:** `/gsd-execute-phase 141` for plan 141-02 — ship `141-SMOKE.md`, owner runs the Authentik + Google live sign-ins, record the VERIFY-02 verdict
-- **Recent commits:** `161af405` → `6f408ec2` → `2593d1e8` → `dcdf0e27` → `786f39e2` → `208fd202`
+- **Last action:** Closed out milestone v3.19 (Time Tracking — Core): UAT report (10/11 clean), F1/F2 fixes shipped in v3.20.2 (CI + Pages green), ROADMAP/STATE/MILESTONES updated, phase dir archived to milestones/v3.19-phases/
+- **Next:** `/gsd-new-milestone` — Time-Tracking MCP Tools (seed SEED-261203-09i): `log_time`, `task_time`, `workspace_time_report` consuming the shared effectiveMinutes helper; contract tests per test/mcp.test.mjs precedents; no UI
+- **Recent commits:** `899d343e` (UAT report) → `51faea79` (F1+F2 fixes) → `2aeabdbe` (v3.20.2)
 
 ## Accumulated Context
 
@@ -107,4 +108,4 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone
+- Start the next milestone with /gsd-new-milestone (Time-Tracking MCP Tools, seed SEED-261203-09i)

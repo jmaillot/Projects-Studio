@@ -84,7 +84,7 @@ test('shell: the toggle label is per-language and FR uses U+2019', () => {
   for (const [k, v] of Object.entries(fr)) {
     assert.ok(!v.includes("'"), `fr.${k} must use U+2019, not U+0027: ${v}`);
   }
-  const frHtml = page({ lang: 'fr', langSwitchTarget: 'tasks' });
+  const frHtml = page({ lang: 'fr', langSwitchTarget: '/wiki/en/tasks' });
   assert.ok(frHtml.includes('aria-label="Afficher la navigation du wiki"'), 'FR toggle aria-label');
 });
 

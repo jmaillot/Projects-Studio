@@ -2827,10 +2827,9 @@ export function createMcp(deps) {
         if (a.note !== undefined && typeof a.note !== 'string') throw toolError('Argument "note" must be a non-empty string');
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTaskRef(ctx, a.task, doc); // exact opaque id, then exact case-folded full key
-        let node = t;
         if (a.subtask !== undefined) {
-          node = (Array.isArray(t.subtasks) ? t.subtasks : []).find(s => s && typeof s === 'object' && s.id === a.subtask);
-          if (!node) throw toolError(`Subtask not found: ${a.subtask}`); // no fuzzy match, no global lookup
+          const sub = (Array.isArray(t.subtasks) ? t.subtasks : []).find(s => s && typeof s === 'object' && s.id === a.subtask);
+          if (!sub) throw toolError(`Subtask not found: ${a.subtask}`); // no fuzzy match, no global lookup
         }
         const actorId = ctx.membership.member_id || null;
         if (!actorId) throw keyedTimeToolError(TIME_ERR.forbidden); // identity is never fabricated

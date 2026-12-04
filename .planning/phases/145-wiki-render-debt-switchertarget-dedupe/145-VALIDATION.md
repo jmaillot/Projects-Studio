@@ -3,8 +3,8 @@ phase: "145"
 slug: "wiki-render-debt-switchertarget-dedupe"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
+status: validated
+nyquist_compliant: true
 wave_0_complete: false
 created: "2026-12-04"
 ---
@@ -42,9 +42,9 @@ created: "2026-12-04"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 145-01-01 | 01 | 1 | WIKI-01 | T-145-01 / T-145-03 | URL source confined to switcherTarget helper; anonymous render deterministic | integration + render-gate | `run_gate before` (pre-edit) → `run_gate tracer` + `node --test test/wiki-i18n.test.mjs test/wiki-phase-gate.test.mjs test/wiki-site.test.mjs` | ✅ | ⬜ pending |
-| 145-01-02 | 01 | 1 | WIKI-01 | T-145-01 / T-145-02 / T-145-03 | Raw byte parity over all 66 public HTML routes; statuses unchanged | corpus render-gate + regression | `run_gate compare` + `node --test test/wiki-*.test.mjs` + `git diff --check d25fc3fd4a274fd907c421c5518914bf60f5a74a` | ✅ | ⬜ pending |
-| 145-01-03 | 01 | 1 | WIKI-01 | T-145-02 / T-145-03 | No out-of-scope diff; baseline held; evidence recorded for phase verification | full-suite + diff audit + lint | `run_gate compare` + `npm test` + `git status --porcelain -- . ':!.planning'` (empty) + `git diff --name-only d25fc3fd4a274fd907c421c5518914bf60f5a74a HEAD -- ':!.planning'` + `./node_modules/.bin/eslint` / `./node_modules/.bin/prettier --check` on the 6 touched files | ✅ | ⬜ pending |
+| 145-01-01 | 01 | 1 | WIKI-01 | T-145-01 / T-145-03 | URL source confined to switcherTarget helper; anonymous render deterministic | integration + render-gate | `run_gate before` (pre-edit) → `run_gate tracer` + `node --test test/wiki-i18n.test.mjs test/wiki-phase-gate.test.mjs test/wiki-site.test.mjs` | ✅ | ✅ green |
+| 145-01-02 | 01 | 1 | WIKI-01 | T-145-01 / T-145-02 / T-145-03 | Raw byte parity over all 66 public HTML routes; statuses unchanged | corpus render-gate + regression | `run_gate compare` + `node --test test/wiki-*.test.mjs` + `git diff --check d25fc3fd4a274fd907c421c5518914bf60f5a74a` | ✅ | ✅ green |
+| 145-01-03 | 01 | 1 | WIKI-01 | T-145-02 / T-145-03 | No out-of-scope diff; baseline held; evidence recorded for phase verification | full-suite + diff audit + lint | `run_gate compare` + `npm test` + `git status --porcelain -- . ':!.planning'` (empty) + `git diff --name-only d25fc3fd4a274fd907c421c5518914bf60f5a74a HEAD -- ':!.planning'` + `./node_modules/.bin/eslint` / `./node_modules/.bin/prettier --check` on the 6 touched files | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -64,13 +64,23 @@ None. All phase behaviors have automated verification (render byte gate, wiki fe
 
 ---
 
+## Validation Audit 2026-12-04
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+Audited post-execution during /gsd-audit-milestone: all 3 tasks had automated verification commands that ran green during phase verification (66/66 byte-parity replay, wiki fence 187/187, full suite 3368/3336/0/32 exit 0). No Wave 0 needed, no manual-only items. Promoted draft → validated.
+
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 90s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references (none)
+- [x] No watch-mode flags
+- [x] Feedback latency < 90s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-12-04 (gsd-validate-phase audit)

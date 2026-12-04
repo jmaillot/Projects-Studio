@@ -8,6 +8,7 @@ import { ic } from '../core/icons.js';
 import { PR, ST } from '../core/constants.js';
 import { D, S, commentsOf, isOver, mem, pColor, proj, task, taskProg } from '../core/store.js';
 import { leafEntries } from '../core/subtree.js';
+import { timeChip } from './time-chip.js';
 import { treeChecklist } from '../features/subtasks.js';
 import { av, avStack, dueHtml, empty, lbl, prIcon, prPill, progBar, stIcon, stPill } from '../ui/helpers.js';
 import { fxc } from '../shell/render.js';
@@ -76,6 +77,7 @@ export function taskRow(t, cols, tpl, opt = {}) {
       ${t.recur ? `<span class="meta-mini" data-tip="${tMsg('a11y.repeats', { freq: esc(t.recur.toLowerCase()) })}">${ic('repeat', 11)}</span>` : ''}
       ${t.subtasks.length ? `<span class="meta-mini">${ic('list-checks', 11)}${lsd}/${leaves.length}<span style="width:52px;display:inline-flex" data-tip="${tMsg('page.columns.progress')}">${progBar(taskProg(t), lsd === leaves.length ? 'green' : '')}</span></span>` : ''}
       ${cc ? `<span class="meta-mini">${ic('message-square', 11)}${cc}</span>` : ''}
+      ${/* Phase 143 (D-19/D-20): the faint subtree total beside the inline metadata — positive only, no new grid track; the shared trigger opens the drawer Time section. */ timeChip(t, { cls: 'meta-mini' })}
     </div>
     ${cols.map(c => `<div class="c-meta c-${c === 'labels' ? 'lbl' : c}">${CELL[c](t)}</div>`).join('')}
     <div class="c-more"><button class="ibtn ibtn-sm" data-a="ctxBtn" data-ctx="task" data-id="${t.id}" aria-label="${tMsg('a11y.moreActions')}">${ic('ellipsis', 15)}</button></div>
@@ -307,6 +309,7 @@ export function miniRow(t, opt = {}) {
     ${opt.noProj ? '' : `<span class="pj hide-m"><span class="pdot" style="--c:${pColor(p)}"></span><span class="trunc">${esc(p.name)}</span></span>`}
     <span data-tip="${tMsg('a11y.priorityTip', { priority: PR[t.priority].name })}">${prIcon(t.priority)}</span>
     <span style="width:74px;text-align:right" class="hide-m">${dueHtml(t, false)}</span>
+    ${/* Phase 143 (D-19/D-20): the faint subtree total beside the due metadata — the shared D-20 trigger. */ timeChip(t, { cls: 'meta-mini' })}
     ${opt.av === false ? '' : avStack(t.assignees || [], 3, 'sm')}
   </div>`;
 }

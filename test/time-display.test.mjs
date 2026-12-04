@@ -72,6 +72,7 @@ function seedDoc() {
             title: 'Deep work',
             project: 'p1',
             status: 'todo',
+            priority: 'none',
             order: 1,
             labels: [],
             assignees: [],
@@ -82,8 +83,8 @@ function seedDoc() {
               { id: 's2', parentId: 's1', position: 1, title: 'grandchild', done: false, timeEntries: [{ id: 'e2', memberId: 'u2', minutes: 30, date: '2026-12-01' }] },
             ],
           },
-          { id: 't2', key: 'WEB-2', title: 'No time', project: 'p1', status: 'todo', order: 2, labels: [], assignees: [], attachments: [], timeEntries: [], subtasks: [] },
-          { id: 't3', key: 'WEB-3', title: 'Own time', project: 'p1', status: 'todo', order: 3, labels: [], assignees: [], attachments: [], timeEntries: [{ id: 'e3', memberId: 'u1', minutes: 15, date: '2026-12-02' }], subtasks: [] },
+          { id: 't2', key: 'WEB-2', title: 'No time', project: 'p1', status: 'todo', priority: 'none', order: 2, labels: [], assignees: [], attachments: [], timeEntries: [], subtasks: [] },
+          { id: 't3', key: 'WEB-3', title: 'Own time', project: 'p1', status: 'todo', priority: 'none', order: 3, labels: [], assignees: [], attachments: [], timeEntries: [{ id: 'e3', memberId: 'u1', minutes: 15, date: '2026-12-02' }], subtasks: [] },
         ],
         comments: [],
       },
@@ -178,4 +179,49 @@ test('the table renders the Time column for real fixtures and the picker can hid
   assert.ok(!hidden.includes('data-rsz="time"'), 'the hidden time header still renders');
   assert.ok(!hidden.includes('1h 30m'), 'the hidden time value still renders on desktop or mobile');
   v.hidden.splice(v.hidden.indexOf('time'), 1);
+});
+
+/* ---------- 3. the board card and list chips (D-19/D-20) ---------- */
+
+const { kcard } = await import('../src/views/board.js');
+const { taskRow, miniRow } = await import('../src/components/task-list.js');
+
+test('the board card shows exactly one faint chip for a positive task and none for zero', () => {
+  const card = kcard(T1);
+  assert.equal((card.match(/data-a="timeOpenTask"/g) || []).length, 1, 'the board card does not show exactly one time chip');
+  assert.equal((kcard(T2).match(/data-a="timeOpenTask"/g) || []).length, 0, 'a zero task got a chip on the board');
+  assert.match(card, / class="m" data-a="timeOpenTask"/, 'the board chip does not use the card meta chip styling');
+  assert.match(card, / data-focus="time"/, 'the board chip lost the drawer focus contract');
+  /* normal card dragging is preserved — the chip must not break the
+     draggable card surface */
+  assert.match(card, / draggable="true" data-drag-card="t1"/, 'the board card lost its drag surface');
+  assert.equal((card.match(/data-a="openTask"/g) || []).length, 1, 'the card root lost its openTask action');
+});
+
+test('the project list row shows the chip beside the inline title metadata — one for positive, none for zero', () => {
+  const row = taskRow(T1, [], '18px 30px minmax(220px,1fr) 40px', { key: 'proj' });
+  assert.equal((row.match(/data-a="timeOpenTask"/g) || []).length, 1, 'the project List row does not show exactly one time chip');
+  assert.equal((taskRow(T2, [], '18px 30px minmax(220px,1fr) 40px', { key: 'proj' }).match(/data-a="timeOpenTask"/g) || []).length, 0, 'a zero task got a chip in the list');
+  assert.match(row, / class="meta-mini" data-a="timeOpenTask"/, 'the list chip does not use the inline title metadata styling');
+  assert.match(row, / data-focus="time"/, 'the list chip lost the drawer focus contract');
+  /* no grid track was added: the chip lives inside the title cell markup,
+     before the column cells */
+  const ttl = row.slice(row.indexOf('class="ttl"'), row.indexOf('class="c-more"'));
+  assert.ok(ttl.includes('data-a="timeOpenTask"'), 'the list chip left the inline title metadata');
+});
+
+test('the compact mini row shows the chip beside the due metadata', () => {
+  const row = miniRow(T1, { noProj: true });
+  assert.equal((row.match(/data-a="timeOpenTask"/g) || []).length, 1, 'the compact mini row does not show exactly one time chip');
+  assert.equal((miniRow(T2, { noProj: true }).match(/data-a="timeOpenTask"/g) || []).length, 0, 'a zero task got a chip in the mini row');
+  const dueIdx = row.indexOf('width:74px');
+  const chipIdx = row.indexOf('data-a="timeOpenTask"');
+  assert.ok(dueIdx > -1 && chipIdx > dueIdx, 'the mini chip is not beside the due metadata');
+});
+
+test('every surface emits the exact same trigger contract — one frozen shape everywhere', () => {
+  for (const html of [tcell(T1, 'time'), kcard(T1), taskRow(T1, [], '18px 30px minmax(220px,1fr) 40px', {}), miniRow(T1, {})]) {
+    const chip = html.match(/<button type="button"[^>]*data-a="timeOpenTask"[^>]*>/)[0];
+    assert.ok(chip.includes('data-id="t1"') && chip.includes('data-focus="time"') && chip.includes('aria-label='), `the trigger contract diverged: ${chip}`);
+  }
 });

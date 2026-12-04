@@ -10,7 +10,11 @@ export default defineConfig({
   /* demo-locale.spec.mjs runs only under e2e/demo.playwright.config.mjs: it proves
      the server-less demo (`vite preview`, no /api), which the main suite's
      API-backed server would contradict (D-11, UAT-10 criterion 3). */
-  testIgnore: '**/demo-locale.spec.mjs',
+  /* wiki.spec.mjs runs only under e2e/wiki.playwright.config.mjs (146-01): it
+     proves the public wiki against a staged disposable source root via the
+     e2e/run-wiki.mjs runner, which the main API-backed server would contradict
+     (WIKI-02). Same carve-out mechanism as demo-locale.spec.mjs above. */
+  testIgnore: ['**/demo-locale.spec.mjs', '**/wiki.spec.mjs'],
   outputDir: path.join(ROOT, 'test-results'),
   fullyParallel: false,
   workers: process.env.CI ? 1 : undefined,

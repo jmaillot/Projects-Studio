@@ -7,6 +7,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.21.0] — 2026-12-04 — Time-Tracking MCP Tools (Phase 144, milestone v3.20)
+
+- Added: three MCP tools for time data — `log_time` (write, through the shared time-entry policy with keyed refusals), `task_time` (subtree total + visible entry rows + per-subtask totals), `workspace_time_report` (per-project/per-member rollups over a date range, computed by the shared rollup helpers). Tool inventory 61 → 64; docs/MCP.md + EN/FR wiki manuals + README updated. No UI change, no DDL, no new dependencies.
+
 ## [3.20.2] — 2026-12-04 — Phase 143 UAT fixes
 
 - Fixed: viewers no longer see the subtask Log-time buttons in the task drawer (server already refused; UI now matches).

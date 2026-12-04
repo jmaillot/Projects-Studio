@@ -112,6 +112,7 @@ export function projTime(p) {
       <button class="ibtn ibtn-sm" data-a="timeRangeClear" data-id="${p.id}" data-tip="${esc(t('page.time.range.all'))}" aria-label="${esc(t('a11y.timeRange'))}">${ic('x', 14)}</button>
       <span id="time-range-tip" class="sr">${esc(t('a11y.timeRange'))}</span>
       ${st.from || st.to ? '' : `<span class="badge">${esc(t('page.time.range.all'))}</span>`}
+      ${canDownloadTime(p) ? `<button class="btn btn-secondary btn-sm" data-a="timeExport" data-id="${p.id}">${ic('download', 13)}${esc(t('page.time.export'))}</button>` : ''}
     </div>`;
 
   const head = `<div class="row" style="justify-content:space-between;align-items:baseline;gap:10px">

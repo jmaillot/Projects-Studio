@@ -370,5 +370,74 @@ test('the view module stays DOM-free at its edges: no writer imports, no data-a 
   const src = read('src/views/project-time.js');
   assert.ok(!/office-kit|buildWorkbook|Buffer/.test(src), 'no spreadsheet code under src/');
   const actions = [...src.matchAll(/data-a="([A-Za-z]+)"/g)].map(m => m[1]);
-  assert.ok(actions.every(a => ['timeRangeClear'].includes(a)), `only the frozen clear action may appear (got: ${actions.join(', ')})`);
+  assert.ok(actions.every(a => ['timeRangeClear', 'timeExport'].includes(a)), `only the frozen clear/export actions may appear (got: ${actions.join(', ')})`);
+});
+
+/* =====================================================================
+   143-04 Task 2: the client export slice — the CTA is rendered only
+   for server-mode member+ leads, and the transport carries only the
+   committed range through the one download helper.
+   ===================================================================== */
+const { api } = await import('../src/core/api.js');
+const { canDownloadTime } = await import('../src/views/project-time.js');
+
+/* api.enabled is a read-only getter; tests shadow it per case. */
+function withServerMode(on, fn) {
+  const saved = Object.getOwnPropertyDescriptor(api, 'enabled');
+  Object.defineProperty(api, 'enabled', { value: on, configurable: true });
+  try {
+    fn();
+  } finally {
+    Object.defineProperty(api, 'enabled', saved);
+  }
+}
+
+test('canDownloadTime: member+ who manages the project, server mode only (T-143-08)', () => {
+  const p = { id: 'pX', lead: 'm1' };
+  /* local demo mode: never, whatever the role */
+  seedDoc();
+  withServerMode(false, () => assert.equal(canDownloadTime(p), false, 'local mode is read-only'));
+
+  withServerMode(true, () => {
+    D().me = 'm1';
+    D().members[0].role = 'Owner';
+    assert.equal(canDownloadTime(p), true, 'owner manages any project');
+    D().members[0].role = 'Member';
+    assert.equal(canDownloadTime(p), true, 'member-rank lead manages');
+    D().members[0].role = 'Guest';
+    assert.equal(canDownloadTime(p), false, 'a viewer-lead is still read-only');
+    D().members[0].role = 'Member';
+    D().me = 'm2';
+    assert.equal(canDownloadTime(p), false, 'a non-lead member cannot export');
+  });
+});
+
+test('the CTA renders only through the gate predicate', () => {
+  const p = seedDoc();
+  D().me = 'm1';
+  D().members[0].role = 'Owner';
+  withServerMode(true, () => {
+    const html = projTime(p);
+    assert.ok(html.includes('data-a="timeExport"'), 'the member+ lead sees the Download CTA');
+    assert.ok(html.includes('Export CSV'), 'the localized export label (page.time.export English oracle)');
+  });
+  withServerMode(false, () => {
+    const html = projTime(p);
+    assert.ok(!html.includes('data-a="timeExport"'), 'local mode never renders the CTA');
+  });
+  D().members[0].role = 'Guest';
+  withServerMode(true, () => {
+    const html = projTime(p);
+    assert.ok(!html.includes('data-a="timeExport"'), 'a viewer never sees the CTA');
+  });
+});
+
+test('the export transport is pinned: one download helper, committed range only', () => {
+  const src = read('src/actions/project-time.js');
+  assert.ok(/A\.timeExport\s*=/.test(src), 'A.timeExport exists');
+  assert.ok(/import \{ download, saveBlob \} from '\.\.\/core\/download\.js';/.test(src), 'the ONE download helper');
+  assert.ok(/time-export/.test(src), 'the dedicated route path');
+  assert.ok(/canDownloadTime\(p\)/.test(src), 'the gate re-runs at click time');
+  assert.ok(!/body\.(ids|format|scope|task|data)\b/.test(src), 'the body never carries ids/format/scope');
+  assert.ok(/body\.from/.test(src) && /body\.to/.test(src), 'the body carries the committed range');
 });

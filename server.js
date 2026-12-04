@@ -66,6 +66,7 @@ import { registerCatalogue, tFor } from './src/core/i18n.js';
 /* Phase 65 (65-01): the subtask-tree normalize/heal pass — one DOM-free
    definition shared with the client bundle (D-01/D-01a/D-03). */
 import { normalizeTaskSubtasks, validateSubtree } from './src/core/subtree.js';
+import { parseTimeRange, selectProjectTimeRows } from './src/core/project-time.js';
 import {
   TIME_ERR,
   diffTimeEntries,
@@ -103,7 +104,7 @@ import {
    the server-only xlsx writer at the repository root (never under src/). */
 import { buildExportModel } from './src/export/model.js';
 import { toCsv } from './src/export/csv.js';
-import { buildWorkbook } from './export/xlsx.js';
+import { buildWorkbook, buildTimeWorkbook } from './export/xlsx.js';
 import { buildMspdi } from './export/mspdi.js';
 /* Phase 86 (86-02, D-16): the /api/backup/runs surface — trigger + status
    routes wire the 86-01 pipeline; run-state/sweep/claim all come from it. */
@@ -13569,6 +13570,83 @@ async function handleApi(req, res, url) {
     }
   }
   /* EXPORT-ROUTE-END */
+
+  /* =====================================================================
+     TIME-EXPORT-ROUTE-BEGIN — Phase 143 (143-04, D-10): POST project
+     time-export. The time sheet's funnel order IS the security property
+     (T-143-08): workspace viewer (redaction/not-found parity) →
+     sameOrigin → strict body (only optional from/to STRINGS — no ids,
+     no data, no format) → docForClient (the sole document read in this
+     block) → project lookup/404 parity →
+     workspace member rank AND canManageProject (a viewer who is also
+     the lead is still read-only) → generation → binary headers. Every
+     failure exits through fail() as JSON before a byte is generated or
+     a header written. The rows are the EXACT model the Time tab
+     selects (src/core/project-time.js), so tab and workbook cannot
+     drift.
+     ===================================================================== */
+  const timeExportMatch = pathname.match(/^\/api\/workspaces\/([a-z0-9-]{2,40})\/projects\/([A-Za-z0-9_-]{1,64})\/time-export$/);
+  if (timeExportMatch && method === 'POST') {
+    const ctx = await requireWorkspace(req, res, timeExportMatch[1], 'viewer');
+    if (!ctx) return;
+    if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
+    const body = await readJson(req);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return fail(res, 400, 'exportInvalidRequest', 'Provide a JSON object with optional from/to');
+    }
+    for (const k of Object.keys(body)) {
+      if (k !== 'from' && k !== 'to') return fail(res, 400, 'exportInvalidRequest', `Unknown field: ${k}`);
+    }
+    if (body.from !== undefined && typeof body.from !== 'string') return fail(res, 400, 'exportInvalidRequest', 'from must be an ISO date string');
+    if (body.to !== undefined && typeof body.to !== 'string') return fail(res, 400, 'exportInvalidRequest', 'to must be an ISO date string');
+    const range = parseTimeRange({ from: body.from, to: body.to });
+    if (!range.ok) return fail(res, 400, 'exportInvalidRequest', 'from/to must be real ISO dates with from before to');
+    /* T-54-05 discipline carried over: the ONLY document read this route
+       may make — the redacted docForClient-shaped projection below, never
+       the raw stored document. */
+    const doc = await docForClient(JSON.parse(ctx.ws.doc), ctx.ws, ctx.membership);
+    const project = (Array.isArray(doc?.data?.projects) ? doc.data.projects : []).find(p => p?.id === timeExportMatch[2]);
+    if (!project) return fail(res, 404, 'projectNotFound', 'Project not found');
+    if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.member || !canManageProject(project, ctx.membership.member_id, ctx.membership.role)) {
+      return fail(res, 403, 'exportForbidden', 'You do not have permission to export this project');
+    }
+    try {
+      const rows = selectProjectTimeRows(doc.data, timeExportMatch[2], range);
+      const memberById = new Map((Array.isArray(doc?.data?.members) ? doc.data.members : []).filter(m => m?.id).map(m => [m.id, m]));
+      const STATUS_IDS = ['backlog', 'todo', 'progress', 'review', 'done'];
+      /* Stable ENGLISH names server-side (D-10): the workbook is the
+         data artifact, not a localized report. */
+      const labelName = id => {
+        const v = tFor('en', 'task.label.' + id);
+        return v === 'task.label.' + id ? String(id) : v;
+      };
+      const statusName = id => tFor('en', 'task.status.' + (STATUS_IDS.includes(id) ? id : 'backlog'));
+      const buffer = await buildTimeWorkbook(rows, {
+        key: project.key || '',
+        memberName: id => memberById.get(id)?.name || 'Former member',
+        labelName,
+        statusName,
+      });
+      const safeStem = value =>
+        String(value || '')
+          .replace(/[^A-Za-z0-9._-]+/g, '-')
+          .replace(/-{2,}/g, '-')
+          .replace(/^-+|-+$/g, '') || 'project';
+      const name = `${safeStem(project.key)}-time.xlsx`;
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': fileDisposition(name, false),
+        'Cache-Control': 'no-store',
+        'Content-Length': Buffer.byteLength(buffer),
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.end(buffer);
+    } catch (err) {
+      logWarn(`time export failed for ${timeExportMatch[2]} in "${ctx.ws.slug}": ${err?.message || err}`);
+      return fail(res, 500, 'exportFailed', 'The export could not be generated — try again');
+    }
+  }
+  /* TIME-EXPORT-ROUTE-END */
 
   /* VIS-04 (D-50-7): the per-project "members may invite guests" toggle.
      Admin/owner-only by workspace rank (a project lead who is a plain member

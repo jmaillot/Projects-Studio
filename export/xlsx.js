@@ -604,3 +604,66 @@ export async function buildWorkbook(model) {
      and writes headers only after it resolves. */
   return workbookToBuffer(wb);
 }
+
+/* =====================================================================
+   TIME WORKBOOK — Phase 143 (143-04, D-10): the per-project time sheet.
+   =====================================================================
+   A ONE-sheet sibling of buildWorkbook — same writer primitives
+   (initSheet/setCell/yieldToLoop/workbookToBuffer), none of the
+   five-sheet task model. Every cell is one of two kinds:
+     - literal text through setCell (typed shared strings + OOXML
+       escaping — '=1+1' stays text, T-143-09);
+     - raw numbers for minutes.
+   Dates are ISO day strings, NOT serial dates: the time sheet reads as
+   data, and the model's 'YYYY-MM-DD' survives byte-identical. All
+   names arrive RESOLVED from the caller via deps (the model.js deps
+   discipline) — this writer holds no display literals beyond the
+   English-neutral headers.
+   ===================================================================== */
+const TIME_HEADERS = ['Key', 'Task', 'Date', 'Member', 'Minutes', 'Labels', 'Status', 'Note'];
+
+export async function buildTimeWorkbook(rows, { key = '', memberName, labelName, statusName } = {}) {  const wb = createWorkbook();
+  const ws = addWorksheet(wb, 'Time');
+  initSheet(wb, ws, TIME_HEADERS, null);
+  await yieldToLoop();
+
+  const name = fn => (typeof fn === 'function' ? fn : v => String(v ?? ''));
+  const member = name(memberName);
+  const label = name(labelName);
+  const status = name(statusName);
+
+  let row = 2;
+  let written = 0;
+  for (const r of rows) {
+    const cells = [
+      String(key ?? ''),
+      r.isSubtask ? `${r.taskTitle} / ${r.nodeTitle}` : r.taskTitle,
+      r.date,
+      member(r.memberId),
+      r.minutes,
+      r.labels.length ? r.labels.map(label).join(', ') : 'No label',
+      status(r.status),
+      r.note,
+    ];
+    for (const [i, value] of cells.entries()) {
+      if (i === 4) {
+        /* minutes: a NUMBER cell — never a string, never a formula */
+        setCell(ws, row, i + 1, Number(value) || 0);
+      } else if (value !== '' && value !== undefined && value !== null) {
+        /* every user-originated cell goes through setCell as a STRING */
+        setCell(ws, row, i + 1, String(value));
+      }
+      /* empty stays an EMPTY CELL — never the word undefined */
+    }
+    row += 1;
+    written += 1;
+    if (written % 200 === 0) await yieldToLoop();
+  }
+
+  /* Same bookViews discipline as buildWorkbook: setActiveSheet ALONE
+     emits no bookViews — set both. One sheet, so activeTab 0. */
+  setActiveSheet(wb, 'Time');
+  wb.bookViews = [makeWorkbookView({ activeTab: wb.activeSheetIndex })];
+
+  return workbookToBuffer(wb);
+}

@@ -24,8 +24,8 @@ recorded: 2026-12-04T15:23:53.309Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
+| WR-01 | warning | fixed | adac5aca |
+| WR-02 | warning | fixed | adac5aca |
 | IN-01 | info | open | - |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.

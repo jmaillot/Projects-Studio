@@ -5,11 +5,11 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Dedupe leaves `constructor` slug divergent — unguarded page lookup + ungated behavior change"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`renderPage` emits the switcher href verbatim, unescaped and without a prefix guard"
   - id: IN-01
     severity: info

@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.19
-status: Awaiting next milestone
-stopped_at: Phase 143 shipped + UAT closed; milestone v3.19 archived
-last_updated: "2026-12-04T10:30:00.000Z"
+milestone: v3.20
+status: Milestone defined — phase 144 not yet started
+stopped_at: v3.20 milestone seeded (requirements + roadmap written); next /gsd-discuss-phase 144
+last_updated: "2026-12-04T11:00:00.000Z"
 last_activity: 2026-12-04
-last_activity_desc: Milestone v3.19 (Time Tracking — Core) completed and archived; next milestone seeded from SEED-261203-09i
-state_head: 2aeabdbe
+last_activity_desc: v3.19 archived; v3.20 Time-Tracking MCP Tools milestone defined from seed SEED-261203-09i
+state_head: 01884ee5
 progress:
   total_phases: 1
-  completed_phases: 1
-  total_plans: 4
-  completed_plans: 4
-milestone_name: Time Tracking — Core
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+milestone_name: Time-Tracking MCP Tools
 ---
 
 # STATE.md — Projects Studio
@@ -20,14 +20,14 @@ milestone_name: Time Tracking — Core
 ## Project Reference
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
-- **Current milestone:** none — v3.19 shipped and archived 2026-12-04. Next milestone seeded: **Time-Tracking MCP Tools** (SEED-261203-09i, trigger met).
-- **Current focus:** planning the next milestone (`log_time`, `task_time`, `workspace_time_report` MCP tools + contract tests)
+- **Current milestone:** **v3.20 Time-Tracking MCP Tools** — requirements MT-01..MT-07 (milestones/v3.20-REQUIREMENTS.md), roadmap with Phase 144 (milestones/v3.20-ROADMAP.md)
+- **Current focus:** `/gsd-discuss-phase 144` next
 
 ## Current Position
 
-Phase: Milestone v3.19 complete
+Phase: 144 (not yet discussed/planned)
 Plan: —
-Status: Awaiting next milestone
+Status: Milestone defined
 Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 
 ## Performance Metrics
@@ -108,4 +108,4 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone (Time-Tracking MCP Tools, seed SEED-261203-09i)
+- `/gsd-discuss-phase 144` — kick off Phase 144 (Time-Tracking MCP Tools)

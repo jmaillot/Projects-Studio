@@ -12,7 +12,7 @@
 
 ## Current Milestone
 
-None — v3.19 closed. Next milestone seeded: **Time-Tracking MCP Tools** (SEED-261203-09i, trigger met when Phase 143 shipped) — start with `/gsd-new-milestone`.
+**v3.20 Time-Tracking MCP Tools** — Phase 144, seeded from SEED-261203-09i. Next: `/gsd-discuss-phase 144`.
 
 ## Next Milestone Goals
 

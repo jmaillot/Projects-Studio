@@ -53,7 +53,7 @@ Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
 
 ## Next Milestone
 
-**v3.20 Time-Tracking MCP Tools** — from seed SEED-261203-09i (trigger met: Phase 143 shipped). Agent-facing `log_time`, `task_time`, `workspace_time_report` consuming the shared effectiveMinutes helper. Related deferred seed: SEED-261203-7kp (start/stop timer).
+**v3.20 Time-Tracking MCP Tools** (Phase 144) — seeded from SEED-261203-09i; requirements + roadmap at [milestones/v3.20-REQUIREMENTS.md](milestones/v3.20-REQUIREMENTS.md) / [milestones/v3.20-ROADMAP.md](milestones/v3.20-ROADMAP.md). Workflow: `/gsd-discuss-phase 144` → `/gsd-plan-phase 144` → `/gsd-execute-phase 144`. Related deferred seed: SEED-261203-7kp (start/stop timer).
 
 ### Phase 143: Time Tracking — Core
 

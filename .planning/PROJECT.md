@@ -12,9 +12,21 @@
 
 ## Current Milestone
 
-None — v3.20 closed. Next milestone undefined; run `/gsd-new-milestone` when ready.
+**v3.21 — Stabilization & Debt Clearing** (started 2026-12-04)
+
+**Goal:** Clear all standing carried debt — wiki loose ends, the inert OIDC getter, CI flakes, and the red lint gates — to return the project to a fully green, zero-debt baseline.
+
+**Target features:**
+- Wiki debt (v3.17): remove dead `switcherTarget`, add search empty state, fix empty 404 breadcrumb anchor, add a Playwright fence for the wiki
+- OIDC (v3.16): wire up or remove the inert `api.oidcMode` getter
+- CI flakes: stabilize group-mappings PATCH ladder, tfa-multi-factor T2, backup-scheduler overlap (possibly via `TMPDIR=/dev/shm`)
+- Lint: resolve v3.18's accepted eslint errors so lint/format gates go green
+
+**Constraints:** zero new runtime dependencies, zero DDL, zero pin moves; suite baseline 3368 tests / 0 fail / 32 skipped must hold or improve. Start/stop timer (SEED-261203-7kp) explicitly out of scope — trigger not met.
 
 ## Next Milestone Goals
+
+**v3.21 — Stabilization & Debt Clearing (in progress).** Carried candidates all moved into this milestone. Nothing deferred: seed SEED-261203-7kp (start/stop timer) remains NOT a candidate — trigger (logged-usage evidence that preset logging underperforms) not met; do not surface early.
 
 **v3.20 — shipped 2026-12-04 (Time-Tracking MCP Tools, phase 144).** Standing candidates for the next milestone: the v3.17 wiki debt (dead `switcherTarget`, no search empty state, empty 404 breadcrumb anchor, no Playwright fence for the wiki); the inert `api.oidcMode` getter from v3.16; batched CI-flake stabilization (group-mappings PATCH ladder, tfa-multi-factor T2, backup-scheduler overlap — owner may raise `/tmp` usrquota or use `TMPDIR=/dev/shm`); v3.18's accepted eslint errors. **Not a candidate yet:** start/stop timer (SEED-261203-7kp) — its trigger (logged-usage evidence that preset logging underperforms) is NOT met; do not surface early.
 

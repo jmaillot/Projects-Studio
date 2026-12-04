@@ -1,18 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.20
-status: Awaiting next milestone
-stopped_at: Milestone v3.20 shipped (v3.21.0/v3.21.1) and archived; seed 7kp trigger NOT met
-last_updated: "2026-12-04T12:00:00.000Z"
+milestone: v3.21
+milestone_name: Stabilization & Debt Clearing
+status: planning
+last_updated: "2026-12-04T13:16:13.254Z"
 last_activity: 2026-12-04
-last_activity_desc: Milestone v3.20 (Time-Tracking MCP Tools) shipped and archived; no next milestone defined
-state_head: d25fc3fd
 progress:
-  total_phases: 1
-  completed_phases: 1
-  total_plans: 1
-  completed_plans: 1
-milestone_name: Time-Tracking MCP Tools
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # STATE.md — Projects Studio
@@ -25,10 +23,10 @@ milestone_name: Time-Tracking MCP Tools
 
 ## Current Position
 
-Phase: Milestone v3.20 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-04 — v3.20 shipped (v3.21.0 + v3.21.1 format fix), CI green, archived
+Status: Defining requirements
+Last activity: 2026-12-04 — Milestone v3.21 started
 
 ## Performance Metrics
 

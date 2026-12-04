@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 milestone: v3.18
 status: Awaiting next milestone
-stopped_at: Completed 143-02-PLAN.md
-last_updated: "2026-12-04T00:37:22.107Z"
+stopped_at: Completed 143-04-PLAN.md
+last_updated: "2026-12-04T00:41:35.836Z"
 last_activity: 2026-12-03
 last_activity_desc: Milestone v3.18 completed and archived
-state_head: 1b7cf777acd285bed6ef2af4a971c3d1a2ad146d
+state_head: 31ef5c19864ccada1f1cc607fbdaf579250b78d5
 progress:
   total_phases: 5
   completed_phases: 5
@@ -44,6 +44,7 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 | Phase 142 P01 | 2691s | 4 tasks | 27 files |
 | Phase 143 P01 | ~3h | 3 tasks | 18 files |
 | Phase 143 P02 | 110m | 3 tasks | 10 files |
+| Phase 143 P04 | 23m | 3 tasks | 10 files |
 
 ## Requirements Coverage (16/16 mapped)
 
@@ -72,6 +73,7 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 - [Phase 143]: D-21: five-locale time catalogue + frozen data-a id set committed ahead of Wave-2 consumers; scanner DEAD_KEY_ALLOWLIST carries the prefixes until consumed
 - [Phase 143]: 143-02: commitTimeEntry is server-mode-only; optimistic row + full-entries echo PUT; drafts survive refusals (stable id, D-17); staged delete keyed ws+task+subtask+entry (D-18)
 - [Phase 143]: 143-02: copy paths (dupTask/dupProject/recurrence) strip time history at the clone; i18n-shell data-v pin 95→96 (preset buttons)
+- [Phase 143]: 143-04: one shared selection model (selectProjectTimeRows) backs tab AND export; export gate = member rank AND canManageProject (viewer-lead read-only); XLSX text all literal shared strings; export headers English-neutral literals (D-21)
 
 ### Blockers
 
@@ -89,8 +91,8 @@ Last activity: 2026-12-03 — Milestone v3.18 completed and archived
 
 ## Session Continuity
 
-**Last session:** 2026-12-04T00:37:16.171Z
-**Stopped at:** Completed 143-02-PLAN.md
+**Last session:** 2026-12-04T00:41:35.805Z
+**Stopped at:** Completed 143-04-PLAN.md
 **Resume file:** None
 - **Last action:** Executed Phase 141 Plan 01 — 6/6 tasks, 6 atomic commits (`966c7f23`…`546b2f0b`): D-141-14 trailing-slash discovery fix + T15 vector, `.env.example` dual selector, DEPLOY §5 restructure with four provider recipes, wiki EN/FR selector-aware surface + generic section, provider-neutral quickstart/README; full serial suite green apart from the accepted WIKI-01 red
 - **Next:** `/gsd-execute-phase 141` for plan 141-02 — ship `141-SMOKE.md`, owner runs the Authentik + Google live sign-ins, record the VERIFY-02 verdict

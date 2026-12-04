@@ -251,9 +251,12 @@ export function applyPatch(t, patch) {
           status: 'todo',
           due: nd,
           start: nd,
-          subtasks: t.subtasks.map(s => ({ ...s, done: false })),
+          subtasks: t.subtasks.map(s => ({ ...s, done: false, timeEntries: [] })),
           completedAt: null,
           attachments: [],
+          /* 143-02: a recurring occurrence's next life starts with an EMPTY
+             time history — the completed occurrence keeps its own rows. */
+          timeEntries: [],
         });
         delete n.prevStatus;
         msgs.push(tMsg('toast.recurringNext', { title: t.title, date: fmtDate(nd) }));
@@ -817,6 +820,10 @@ A.dupTask = el => {
       title: `${tk.title} ${t('act.copySuffix')}`,
       created: Date.now(),
       fav: false,
+      /* 143-02: a duplicate is a fresh task — the original's time history
+         never rides the copy (the rows belong to the source task). */
+      subtasks: (tk.subtasks || []).map(s => ({ ...s, timeEntries: [] })),
+      timeEntries: [],
     });
     n.key = nextKey(proj(n.project));
   });
@@ -1853,7 +1860,18 @@ A.dupProject = el => {
   let n;
   mutate(() => {
     n = createProject({ ...p, name: p.name + ' copy' }, 'blank');
-    tasksOf(p.id).forEach(t => createTask({ ...JSON.parse(JSON.stringify(t)), id: uid('t'), key: undefined, project: n.id, status: 'todo' }));
+    tasksOf(p.id).forEach(ts =>
+      createTask({
+        ...JSON.parse(JSON.stringify(ts)),
+        id: uid('t'),
+        key: undefined,
+        project: n.id,
+        status: 'todo',
+        /* 143-02: cloned tasks start with an empty time history. */
+        subtasks: (ts.subtasks || []).map(s => ({ ...s, timeEntries: [] })),
+        timeEntries: [],
+      }),
+    );
   });
   toast(t('toast.duplicated', { name: p.name }), { action: t('toast.open'), onAction: () => go('project', { id: n.id }) });
 };

@@ -181,6 +181,7 @@ const { timePillHtml, timeSectionHtml, timeDraftOpen, timeDraftError, subtaskEff
 );
 const A = (await import('../src/actions/actions.js')).A;
 const IN = (await import('../src/actions/actions.js')).IN;
+const { applyPatch } = await import('../src/actions/actions.js');
 const { popHtml } = await import('../src/overlays/popovers.js');
 const t1 = () => D().tasks[0];
 
@@ -454,6 +455,45 @@ test('an armed confirmation never leaks across contexts (different entry stays u
   assert.equal(timeArmMatch(S.ui.timeArm, timeArmKey('t2', null, 'e1')), false, 'task coordinate differs');
   assert.equal(timeArmMatch(S.ui.timeArm, timeArmKey('t1', null, 'e2')), false, 'entry coordinate differs');
   assert.equal(timeArmMatch(S.ui.timeArm, timeArmKey('t1', null, 'e1')), true, 'exact match only');
+});
+
+/* ---------- copies never carry the original's time history ---------- */
+
+test('A.dupTask strips timeEntries from the clone — task AND subtasks — and leaves the original intact', () => {
+  reset();
+  const before = D().tasks.length;
+  A.dupTask({ dataset: { id: 't1' } });
+  const dup = D().tasks[before];
+  assert.ok(dup && dup.id !== 't1', 'the duplicate exists');
+  assert.ok(!dup.timeEntries?.length, 'the clone carries NO task-level entries');
+  assert.ok(dup.subtasks.every(s => !s.timeEntries?.length), 'no clone subtask carries entries');
+  assert.equal(t1().timeEntries.length, 2, 'the ORIGINAL keeps its entries');
+  assert.ok(t1().subtasks.every(s => s.timeEntries?.length), 'the original subtasks keep theirs');
+});
+
+test('A.dupProject strips timeEntries from every cloned task', () => {
+  reset();
+  A.dupProject({ dataset: { id: 'p1' } });
+  const np = D().projects.find(p => p.id !== 'p1');
+  assert.ok(np, 'the project copy exists');
+  const copies = D().tasks.filter(x => x.project === np.id);
+  assert.equal(copies.length, 1, 'the tasks were cloned');
+  assert.ok(copies.every(x => !x.timeEntries?.length), 'no cloned task carries entries');
+  assert.ok(copies.every(x => x.subtasks.every(s => !s.timeEntries?.length)), 'no cloned subtask carries entries');
+});
+
+test('the recurrence clone (status → done on a recurring task) starts its next occurrence with an EMPTY history', () => {
+  reset();
+  const tk = t1();
+  tk.recur = 'Weekly';
+  tk.due = '2026-12-10';
+  applyPatch(tk, { status: 'done' });
+  const next = D().tasks[D().tasks.length - 1];
+  assert.ok(next && next.id !== tk.id, 'the next occurrence was created');
+  assert.equal(next.status, 'todo', 'reborn as todo');
+  assert.ok(!next.timeEntries?.length, 'the next occurrence carries NO entries');
+  assert.ok(next.subtasks.every(s => !s.timeEntries?.length), 'no carried subtask entries either');
+  assert.equal(tk.timeEntries.length, 2, 'the completed occurrence keeps its history');
 });
 
 test('the adopted revision is NOT published when the workspace switched mid-flight', async () => {

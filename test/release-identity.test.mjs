@@ -33,8 +33,8 @@ const firstHeading = changelog.match(/^## \[(\d+\.\d+\.\d+)\]/m);
 test('release identity: package.json, package-lock (root + packages[""]) and CHANGELOG first heading agree', () => {
   assert.equal(
     pkg.version,
-    '3.20.0',
-    'package.json version must be 3.20.0 (REL-01, D-121-5): every shipped milestone bumps the manifest in the same session (v3.13 shipped at 3.12.0 — healed in Phase 121; v3.14 left the tag/version gap, healed at v3.15 close)',
+    '3.20.2',
+    'package.json version must be 3.20.2 (REL-01, D-121-5): every shipped milestone bumps the manifest in the same session (v3.13 shipped at 3.12.0 — healed in Phase 121; v3.14 left the tag/version gap, healed at v3.15 close)',
   );
   assert.equal(
     lock.version,

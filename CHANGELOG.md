@@ -7,6 +7,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.20.2] — 2026-12-04 — Phase 143 UAT fixes
+
+- Fixed: viewers no longer see the subtask Log-time buttons in the task drawer (server already refused; UI now matches).
+- Fixed: project Time-tab export button label now reads "Export xlsx" (was "Export CSV") in all 5 locales.
+
 ## [3.20.0] — 2026-12-04 — Time Tracking — Core (Phase 143)
 
 Per-task minute logging on tasks and subtasks, with subtree rollups, a drawer logging UI,

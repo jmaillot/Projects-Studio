@@ -4,16 +4,16 @@ milestone: v3.21
 milestone_name: Stabilization & Debt Clearing
 current_phase: 146
 current_phase_name: Playwright Wiki Fence + OIDC Getter Cleanup
-status: planning
+status: executing
 stopped_at: Phase 146 context gathered
-last_updated: "2026-12-04T19:35:02.620Z"
+last_updated: "2026-12-04T20:26:12.822Z"
 last_activity: 2026-12-04
-last_activity_desc: Phase 145 complete, transitioned to Phase 146
-state_head: a95253fa40e64199321f151bae2dcbcd62f6261f
+last_activity_desc: Phase 146 execution started
+state_head: eddfb638dfd66c084779a0045e5b78813d7d3bf3
 progress:
   total_phases: 3
   completed_phases: 1
-  total_plans: 1
+  total_plans: 3
   completed_plans: 1
   percent: 33
 ---
@@ -28,10 +28,10 @@ progress:
 
 ## Current Position
 
-Phase: 146 — Playwright Wiki Fence + OIDC Getter Cleanup
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-04 — Phase 145 complete, transitioned to Phase 146
+Phase: 146 (Playwright Wiki Fence + OIDC Getter Cleanup) — EXECUTING
+Plan: 2 of 2
+Status: Executing Phase 146 — plan 01 complete
+Last activity: 2026-12-04 — 146-01 complete (wiki fence + CI gate, 2 commits)
 
 Progress: [███░░░░░░░] 33%
 
@@ -47,6 +47,7 @@ Progress: [███░░░░░░░] 33%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 145 P01 | 6m39s | 3 tasks | 6 files |
+| Phase 146 P01 | ~40m | 2 tasks | 6 files |
 
 ## Requirements Coverage (5/5 mapped)
 
@@ -66,6 +67,7 @@ Progress: [███░░░░░░░] 33%
 - HYG-01 is verify-and-record: lint debt already discharged (v3.20 executor + v3.21.1 format fix); deliverable is evidence + annotate-not-rewrite on stale PROJECT.md/MILESTONES.md records
 - Wiki fence lands AFTER Phase 145 so it fences fixed behavior; 10× green at retries=0 required — must not become the 4th CI flake
 - CI-01 follows the v3.12/v3.13 protocol: root-cause with evidence first, bounded waits/deterministic sequencing, ×20 isolated proof; no retry masking
+- 146-01: Playwright 1.65 handles SIGINT only — the wiki runner translates every received interrupt into SIGINT for the CLI and propagates the received signal's own exit status (130/143); discovered live by the SIGTERM lifecycle probe
 
 ### Blockers
 
@@ -81,6 +83,6 @@ Progress: [███░░░░░░░] 33%
 ## Session Continuity
 
 **Last session:** 2026-12-04T19:35:02.588Z
-**Stopped at:** Phase 146 context gathered
-**Resume file:** .planning/phases/146-playwright-wiki-fence-oidc-getter-cleanup/146-CONTEXT.md
-- **Next:** `/gsd-plan-phase 145` after approval
+**Stopped at:** 146-01 complete — wiki fence committed (326e5a17, 9e3232fb), SUMMARY written
+**Resume file:** .planning/phases/146-playwright-wiki-fence-oidc-getter-cleanup/146-01-SUMMARY.md
+- **Next:** execute 146-02 (OIDC getter removal)

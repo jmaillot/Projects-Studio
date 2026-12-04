@@ -7,7 +7,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [3.21.2] — 2026-12-04 — Wiki switcher dedupe + hardening (Phase 145, patch)
+## [3.21.3] — 2026-12-04 — Wiki switcher dedupe + hardening (Phase 145, patch)
 
 - Deduplicated wiki language-switcher target selection through the tested `switcherTarget` helper — 66/66 public HTML responses byte-identical (Phase 145, WIKI-01)
 - WR-01 fix: `/wiki/{lang}/constructor` now answers the styled 404 instead of a 200 empty page (own-property page lookup)

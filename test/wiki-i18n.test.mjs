@@ -59,7 +59,7 @@ test('renderPage emits a link to the twin slug when the target exists', () => {
       lang: 'en',
       slug: 'index',
       nav: buildNav([{ slug: 'index', title: 'T', section: 'user-guide', order: 1, lang: 'en' }], 'en'),
-      langSwitchTarget: 'index',
+      langSwitchTarget: '/wiki/fr/index',
     },
   );
   assert.match(html, /<a class="wiki-lang-switch" href="\/wiki\/fr\/index" hreflang="fr">Français<\/a>/);
@@ -79,9 +79,9 @@ test('renderPage emits a DISABLED control when the twin slug is missing — neve
 });
 
 test('switcher labels swap direction: EN page offers Français, FR page offers English', () => {
-  const en = renderPage({ title: 'T', section: null, html: '' }, { lang: 'en', slug: 'index', langSwitchTarget: 'index' });
+  const en = renderPage({ title: 'T', section: null, html: '' }, { lang: 'en', slug: 'index', langSwitchTarget: '/wiki/fr/index' });
   assert.ok(en.includes('>Français<'), 'EN page switcher says Français');
-  const fr = renderPage({ title: 'T', section: null, html: '' }, { lang: 'fr', slug: 'index', langSwitchTarget: 'index' });
+  const fr = renderPage({ title: 'T', section: null, html: '' }, { lang: 'fr', slug: 'index', langSwitchTarget: '/wiki/en/index' });
   assert.ok(fr.includes('>English<'), 'FR page switcher says English');
 });
 

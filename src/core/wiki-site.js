@@ -195,8 +195,11 @@ export function buildSearchIndex(pages) {
    Geist fonts (same hosts the app uses — already CSP-whitelisted), the
    EXTERNAL theme-boot script (never inline — CSP script-src 'self'),
    sidebar nav + search box, breadcrumbs, content, prev/next footer and
-   the language switcher (rendered disabled when the slug does not exist
-   in the other language — never a silent redirect). */
+   the language switcher. `langSwitchTarget` is the switcher's destination
+   as a canonical root-relative URL (/wiki/{other}/{slug}, from the tested
+   switcherTarget helper) or null: null renders the greyed/disabled
+   control — never a silent redirect and never a fallback link. The href
+   is emitted verbatim — no parsing, prefixing or slug rewriting. */
 export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTarget = null, prev = null, next = null } = {}) {
   const labels = chromeLabels(lang);
   const other = lang === 'fr' ? 'en' : 'fr';
@@ -206,7 +209,7 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
   const sectionHome = sectionId ? '/wiki/' + lang + '/' : '/wiki/' + lang + '/';
 
   const switcher = langSwitchTarget
-    ? '<a class="wiki-lang-switch" href="/wiki/' + other + '/' + langSwitchTarget + '" hreflang="' + other + '">' + escapeHtml(labels.otherLang) + '</a>'
+    ? '<a class="wiki-lang-switch" href="' + langSwitchTarget + '" hreflang="' + other + '">' + escapeHtml(labels.otherLang) + '</a>'
     : '<span class="wiki-lang-switch wiki-lang-switch--disabled" aria-disabled="true" title="' +
       escapeHtml(labels.otherLang) +
       '">' +

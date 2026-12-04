@@ -84,7 +84,7 @@ function renderWikiPage(page, pages, otherPages) {
       lang,
       slug: page.slug,
       nav,
-      langSwitchTarget: otherPages[page.slug] ? page.slug : null,
+      langSwitchTarget: switcherTarget(page.slug, lang, otherPages),
       prev,
       next,
     },

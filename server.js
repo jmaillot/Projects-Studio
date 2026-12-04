@@ -82,6 +82,7 @@ import { normalizeTemplatesData } from './src/core/templates.js';
 import {
   resolveWikiPath,
   redirectTarget,
+  switcherTarget,
   buildNav,
   prevNext,
   buildSearchIndex,
@@ -14638,7 +14639,7 @@ async function handleWiki(req, res, url) {
         lang,
         slug: resolved.slug,
         nav: wikiCache.nav[lang],
-        langSwitchTarget: otherPages[resolved.slug] ? resolved.slug : null,
+        langSwitchTarget: switcherTarget(resolved.slug, lang, otherPages),
         prev,
         next,
       },

@@ -280,7 +280,7 @@ test('renderPage: full shell — title, chrome, external boot script, no inline 
 });
 
 test('renderPage: language switcher links when the slug exists in the other language', () => {
-  const html = renderPage({ title: 'Tasks', section: 'user-guide', html: '' }, { lang: 'en', slug: 'tasks', nav: [], langSwitchTarget: 'tasks' });
+  const html = renderPage({ title: 'Tasks', section: 'user-guide', html: '' }, { lang: 'en', slug: 'tasks', nav: [], langSwitchTarget: '/wiki/fr/tasks' });
   assert.match(html, /<a class="wiki-lang-switch" href="\/wiki\/fr\/tasks" hreflang="fr">Français<\/a>/);
 });
 

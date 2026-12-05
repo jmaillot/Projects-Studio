@@ -39,3 +39,14 @@ ruling. The instrumentation from 150-01 makes the NEXT occurrence self-diagnosin
 
 - pollDb helper unification into test/helpers/ — rejected for this phase (D-04);
   revisit as hygiene if a third copy ever appears.
+
+## Out-of-scope observation (logged, not acted on — scope boundary)
+
+- **Transient load-class flake, test/restore-overwrite.test.mjs:882** — under full-suite
+  concurrency (first `npm test` run, 2026-12-05, this phase), `restore_lock.claimed_by`
+  was still set right after a done overwrite run; green on immediate isolated rerun
+  (24/24) and green on full-suite rerun (3383/3351/0 fail/32 skipped). Same timing/
+  contention class as the previously logged EADDRINUSE :35055 flake; the file is
+  untouched by Phase 150's diff, so no causal link to the instrumentation. Deferred to
+  the existing suite-stabilization track.
+

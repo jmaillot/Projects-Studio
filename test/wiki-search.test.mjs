@@ -13,7 +13,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { rankResults, matchEntry, topN, findLanguage } from '../src/wiki/search.js';
+import { rankResults, matchEntry, topN, findLanguage, initSearch } from '../src/wiki/search.js';
 import { buildSearchIndex, renderPage, parseWikiDoc, renderMarkdown } from '../src/core/wiki-site.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -157,7 +157,7 @@ test('shell: search box, results container, external /wiki/search.js and data-la
   for (const lang of ['en', 'fr']) {
     const html = renderPage(DOC, { lang, slug: 'tasks', nav: [] });
     assert.match(html, /<input class="wiki-search" id="wiki-search"/, 'search input present');
-    assert.match(html, /id="wiki-search-results"/, 'results container present');
+    assert.match(html, /id="wiki-search-results" aria-live="polite"/, 'results container present and a polite live region from first paint (D-09)');
     assert.match(html, /<script src="\/wiki\/search\.js" type="module"><\/script>/, 'external search script');
     assert.match(html, new RegExp('data-lang="' + lang + '"'), 'per-language data-lang');
     /* per-language labels from the chrome dict */
@@ -171,6 +171,119 @@ test('shell: no inline <script> — CSP script-src self discipline', () => {
   const html = renderPage(DOC, { lang: 'en', slug: 'tasks', nav: [] });
   const inline = [...html.matchAll(/<script\b([^>]*)>/g)].filter(m => !/\bsrc=/.test(m[1]));
   assert.deepEqual(inline, [], 'every script tag must carry src');
+});
+
+/* ------------------------------------------------------------------ *
+ * 148 Task 1 — zero-hit empty state (WUX-01, D-01/D-02/D-10)          *
+ * ------------------------------------------------------------------ */
+
+function fakeEl(tag) {
+  return {
+    tagName: tag,
+    className: '',
+    href: '',
+    children: [],
+    _text: '',
+    get textContent() {
+      return this._text;
+    },
+    set textContent(value) {
+      this._text = String(value);
+      if (this._text === '') this.children = [];
+    },
+    append(...nodes) {
+      this.children.push(...nodes);
+    },
+    appendChild(node) {
+      this.children.push(node);
+      return node;
+    },
+    contains() {
+      return false;
+    },
+    get innerHTML() {
+      throw new Error('innerHTML must never be used — results are textContent-only');
+    },
+    set innerHTML(_value) {
+      throw new Error('innerHTML must never be used — results are textContent-only');
+    },
+  };
+}
+
+function installEmptyStateDom({ lang = 'en', fetchResponse } = {}) {
+  const savedDocument = globalThis.document;
+  const savedFetch = globalThis.fetch;
+  const state = { fetched: [], inputHandler: null };
+  const input = fakeEl('input');
+  input.addEventListener = (type, handler) => {
+    if (type === 'input') state.inputHandler = handler;
+  };
+  input.removeEventListener = () => {};
+  const results = fakeEl('div');
+  globalThis.document = {
+    createElement: fakeEl,
+    addEventListener() {},
+    removeEventListener() {},
+    getElementById: () => null,
+    querySelector: selector => (selector === '[data-lang]' ? { getAttribute: name => (name === 'data-lang' ? lang : null) } : null),
+  };
+  globalThis.fetch = async url => {
+    state.fetched.push(String(url));
+    return fetchResponse || { ok: true, json: async () => [] };
+  };
+  return {
+    state,
+    input,
+    results,
+    restore() {
+      if (savedDocument === undefined) delete globalThis.document;
+      else globalThis.document = savedDocument;
+      if (savedFetch === undefined) delete globalThis.fetch;
+      else globalThis.fetch = savedFetch;
+    },
+  };
+}
+
+test('zero-hit query renders the localized empty state with a browse-all link (WUX-01)', async () => {
+  const dom = installEmptyStateDom({ lang: 'en' });
+  try {
+    const handle = initSearch({ inputEl: dom.input, resultsEl: dom.results, lang: 'en' });
+    dom.input.value = 'zzzznope';
+    dom.state.inputHandler();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.deepEqual(dom.state.fetched, ['/wiki/en/search-index.json'], 'the empty index is fetched once');
+
+    assert.equal(dom.results.children.length, 2, 'message paragraph + browse-all anchor');
+    const [msg, browse] = dom.results.children;
+    assert.equal(msg.className, 'wiki-search-empty');
+    assert.ok(msg.textContent.includes('zzzznope'), 'the message echoes the query as plain text');
+    assert.ok(!/[<>]/.test(msg.textContent), 'the echoed query never carries markup');
+    assert.equal(browse.tagName, 'a');
+    assert.equal(browse.className, 'wiki-search-empty-browse');
+    assert.equal(browse.href, '/wiki/en/', 'browse-all targets the language root (D-10: a real link)');
+    assert.equal(browse.textContent, 'Browse all wiki pages');
+
+    /* a hit query afterwards replaces the empty state with real hits */
+    handle.destroy();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('zero-hit query in FR renders the FR browse-all anchor targeting /wiki/fr/', async () => {
+  const dom = installEmptyStateDom({ lang: 'fr' });
+  try {
+    const handle = initSearch({ inputEl: dom.input, resultsEl: dom.results, lang: 'fr' });
+    dom.input.value = 'aucun-sens';
+    dom.state.inputHandler();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(dom.results.children[0].className, 'wiki-search-empty');
+    assert.equal(dom.results.children[1].href, '/wiki/fr/');
+    assert.equal(dom.results.children[1].textContent, 'Parcourir toutes les pages du wiki');
+    handle.destroy();
+  } finally {
+    dom.restore();
+  }
 });
 
 /* ------------------------------------------------------------------ *

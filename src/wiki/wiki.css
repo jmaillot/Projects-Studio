@@ -255,6 +255,23 @@ a:hover {
   color: var(--text-3);
 }
 
+/* Zero-hit / fetch-error states (148): siblings of the hit family, muted
+   and non-interactive — same padding tokens, no :hover, no background, so
+   they read as status text inside the container's bordered box, never as
+   clickable hits. An element child is required: `.wiki-search-results:empty`
+   hides the container, so a bare text node would be invisible. */
+.wiki-search-empty {
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  color: var(--text-3);
+}
+
+.wiki-search-empty-browse {
+  display: block;
+  padding: var(--s-2) var(--s-3);
+  color: var(--accent);
+}
+
 .wiki-nav-section {
   margin-top: var(--s-5);
 }

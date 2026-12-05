@@ -323,7 +323,7 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
     '" aria-label="' +
     escapeHtml(labels.searchLabel) +
     '">\n' +
-    '<div class="wiki-search-results" id="wiki-search-results"></div>\n' +
+    '<div class="wiki-search-results" id="wiki-search-results" aria-live="polite"></div>\n' +
     '<nav class="wiki-nav" aria-label="' +
     escapeHtml(labels.navAria) +
     '">' +

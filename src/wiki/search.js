@@ -153,6 +153,26 @@ export function initSearch({ inputEl, resultsEl, lang } = {}) {
     }
   };
 
+  /* Zero-hit state (148, D-01/D-02): the localized "no results" message
+     echoing the query, plus a real browse-all link — no fake suggestions.
+     Element children are mandatory: `.wiki-search-results:empty` hides the
+     container, so a bare text node would be invisible. The query rides
+     textContent only (T-135-06). */
+  const renderEmpty = q => {
+    const p = document.createElement('p');
+    p.className = 'wiki-search-empty';
+    p.textContent =
+      language === 'fr'
+        ? 'Aucun résultat pour « ' + q + ' »'
+        : 'No results for \u201C' + q + '\u201D';
+    const browse = document.createElement('a');
+    browse.className = 'wiki-search-empty-browse';
+    browse.href = '/wiki/' + language + '/';
+    browse.textContent = language === 'fr' ? 'Parcourir toutes les pages du wiki' : 'Browse all wiki pages';
+    resultsEl.textContent = '';
+    resultsEl.append(p, browse);
+  };
+
   const onInput = () => {
     const q = inputEl.value;
     if (!q.trim()) {
@@ -160,7 +180,11 @@ export function initSearch({ inputEl, resultsEl, lang } = {}) {
       return;
     }
     getIndex()
-      .then(index => render(rankResults(q, index)))
+      .then(index => {
+        const results = rankResults(q, index);
+        if (results.length) render(results);
+        else renderEmpty(q);
+      })
       .catch(() => {
         resultsEl.textContent = '';
       });

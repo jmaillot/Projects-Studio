@@ -25,6 +25,7 @@
    ===================================================================== */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { test } from 'node:test';
 import os from 'node:os';
@@ -169,60 +170,147 @@ test('the scheduler-pass route 404s without the test token (fail-closed like the
 /* ---------- semantics matrix (87-02 semantics task, D-05/D-06/D-07/T-87-04) ---------- */
 
 test('a sweep fire during an active run records skipped_overlap and never starts a second export (D-06, 86-D-10)', async () => {
-  const server = await startServer({ env: { BACKUP_TEST_TOKEN: BACKUP_TOKEN } });
+  /* 147-02 determinism: a loopback S3-shaped sink HOLDS the manual run's
+     upload PUT open, pinning the overlap window exactly — the sweep fires
+     while the manual run is PROVABLY in-progress (stage 'uploading'; D-88-4:
+     a manual Run-now archives upload whenever S3 is configured). No more
+     blob-size timing race for the active window. Sink pattern:
+     test/backup-s3-upload.test.mjs in-process HTTP sink. */
+  let releaseUpload;
+  const uploadHeld = new Promise(resolve => { releaseUpload = () => resolve(); });
+  /* D-88-8 stream-back verify: the upload stage GETs the object back and
+     checks sha256 — the sink stores PUT bodies and serves them on GET. */
+  const blobs = new Map();
+  const sink = http.createServer((req, res) => {
+    if (req.method === 'PUT') {
+      /* Drain the upload body (no data consumer → TCP backpressure stalls
+         the client mid-write and 'end' never fires) and hold the response
+         until released. */
+      const chunks = [];
+      req.on('data', c => chunks.push(c));
+      req.on('end', () => {
+        blobs.set(req.url, Buffer.concat(chunks));
+        uploadHeld.then(() => {
+          res.setHeader('etag', '"held-upload"');
+          res.statusCode = 200;
+          res.end();
+        });
+      });
+      return;
+    }
+    if (req.method === 'GET') {
+      const body = blobs.get(req.url);
+      if (body === undefined) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      res.setHeader('content-length', String(body.length));
+      res.end(body);
+      return;
+    }
+    req.resume();
+    res.statusCode = 200;
+    res.end();
+  });
+  await new Promise(resolve => sink.listen(0, '127.0.0.1', resolve));
+  const sinkPort = sink.address().port;
+
+  const server = await startServer({ env: {
+    BACKUP_TEST_TOKEN: BACKUP_TOKEN,
+    S3_BUCKET: 'overlap-hold-bucket',
+    S3_ACCESS_KEY_ID: 'overlap-key',
+    S3_SECRET_KEY: 'overlap-secret',
+    S3_ENDPOINT: `http://127.0.0.1:${sinkPort}`,
+    S3_PATH_STYLE: 'true',
+  } });
   try {
     const op = await makeBackupOp(server, 'op-overlap@test.local');
-    /* A large incompressible blob holds the manual export open long enough
-       to observe the overlap deterministically (no sleeps-as-logic). */
+    /* 147-02 ordering fix: the task EXISTS before the manual run starts —
+       a slow/failed create can no longer race the sweep's due-selection
+       (the old post-run create could throw on a refused response). */
+    const created = await op.post('/api/backup/tasks', { name: 'Overlapped', scope: { kind: 'instance' }, cron: '0 3 * * *' });
+    assert.equal(created.status, 200, `create: ${JSON.stringify(created.data)}`);
+    const id = created.data.task.id;
+
+    /* A large incompressible blob keeps the export busy through verify so
+       it reliably reaches the held upload stage (no sleeps-as-logic). */
     fs.writeFileSync(path.join(server.dataDir, 'blob.bin'), (await import('node:crypto')).randomBytes(48 * 1024 * 1024));
 
     const started = await op.post('/api/backup/runs', { scope: { kind: 'instance' } });
     assert.equal(started.status, 200, `run now: ${JSON.stringify(started.data)}`);
 
-    /* Wait until the run reaches an active stage, then trigger the sweep.
-       Time bound (wall clock), not an iteration bound — under full-suite
-       load each HTTP roundtrip inflates, so an iteration cap could exhaust
-       before the stage is observed. Same Date.now() deadline idiom as
-       waitRunFinished above; early-exit on done/failed unchanged. */
-    let active = false;
+    /* Wait until the run reaches the held upload stage. Time bound (wall
+       clock), not an iteration bound — under full-suite load each HTTP
+       roundtrip inflates; early-exit on done/failed unchanged. */
+    let held = false;
     let lastStage = null;
     const deadline = Date.now() + 60_000;
-    while (!active && Date.now() <= deadline) {
+    while (!held && Date.now() <= deadline) {
       const cur = await op.get('/api/backup/runs/current');
       lastStage = cur.data.stage;
-      if (['collecting', 'archiving', 'verifying'].includes(lastStage)) active = true;
+      if (lastStage === 'uploading') held = true;
       else if (lastStage === 'done' || lastStage === 'failed') break;
       else await sleep(25);
     }
-    if (!active) throw new Error(`manual run never reached an active stage within 60s (stage=${lastStage})`);
-    assert.ok(active, 'manual run reached an active stage before the sweep fired');
+    if (!held) throw new Error(`manual run never reached the held upload stage within 60s (stage=${lastStage})`);
+    assert.ok(held, 'manual run is provably active (held at uploading) before the sweep fires');
 
-    const created = await op.post('/api/backup/tasks', { name: 'Overlapped', scope: { kind: 'instance' }, cron: '0 3 * * *' });
-    const id = created.data.task.id;
-    const nowMs = Date.now();
-    withDb(server.dbPath, db => db.prepare('update backup_tasks set next_run_at = ? where id = ?').run(nowMs - 60_000, id));
+    /* 147-02 window fix: next_run_at sits in the FUTURE relative to the real
+       wall clock — neither the boot catch-up pass nor the real 60s tick can
+       steal the fire (a real-clock sweep selects next_run_at <= now) — while
+       the injected pass looks further ahead, so exactly the injected pass
+       selects the task. */
+    const nowMs = Date.now() + 5 * 60_000;
+    withDb(server.dbPath, db => db.prepare('update backup_tasks set next_run_at = ? where id = ?').run(Date.now() + 30_000, id));
 
-    await schedulerPass(server, nowMs);
+    const pass = await schedulerPass(server, nowMs);
+    assert.equal(pass.fired, 1, `the injected pass fired exactly the one due task (got ${pass.fired})`);
 
-    const rows = runRows(server, id);
+    /* 147-02: the refusal row is read through the server's OWN history
+       surface (GET /api/backup/runs?taskId=). A cross-process withDb read
+       issued inside the held-upload window can lag the server connection's
+       WAL view — the row is committed, but invisible to a second connection
+       until the server's next checkpoint (deterministic 5/5 with the hold,
+       traced in 147-BACKUP-EVIDENCE.md; the same divergence is the Phase 146
+       0 !== 1 flake mechanism under full-suite load). The API serves the
+       operator-visible truth through the same connection that wrote the row.
+       The late next_run_at read below stays withDb — it rides seconds of
+       subsequent commits after release and has never flaked there. */
+    const history = await op.get(`/api/backup/runs?taskId=${id}`);
+    assert.equal(history.status, 200, `history: ${JSON.stringify(history.data)}`);
+    const rows = history.data.runs;
     assert.equal(rows.length, 1, 'exactly one row for the refused fire');
     /* v3.13 Phase 119 (SF-01/SF-03): the throw path now records an honest
-       `failed` row (server.js sweep catch, UPDATE-then-INSERT). Both outcomes
-       satisfy D-06 never-silent, so accept either — pinning only
-       skipped_overlap would just relocate the ~9% race one assertion down. */
+       `failed` row (server.js sweep catch, UPDATE-then-INSERT). The hold
+       makes the refusal deterministic, but an environment-level write
+       failure (147-BACKUP-EVIDENCE.md: the only zero-row path is a
+       double history-write failure) still lands honest-and-loud — accept
+       either; never silent (D-06). */
     assert.ok(['skipped_overlap', 'failed'].includes(rows[0].status), `refusal or honest failure recorded — never silent (D-06); got ${rows[0].status}`);
     if (rows[0].status === 'failed') assert.ok(rows[0].error, 'the throw-path failed row carries its error text');
     assert.equal(rows[0].trigger, 'scheduled');
-    /* The in-memory single-run invariant held: only the manual run produced
-       an archive (no second export started). */
+
+    /* Release the held upload — the manual run completes; the in-memory
+       single-run invariant held (no second export was ever started). */
+    releaseUpload();
     const current = await waitRunFinished(server, op);
     assert.equal(current.stage, 'done');
 
-    /* D-06: next_run_at is STILL recomputed despite the skip. */
-    const after = taskRow(server, id);
+    /* D-06: next_run_at is STILL recomputed despite the skip (from the
+       injected now — never iterates missed windows, D-05). Read through the
+       server's own tasks surface for the same WAL-visibility reason as the
+       history read above. */
+    const tasks = await op.get('/api/backup/tasks');
+    assert.equal(tasks.status, 200, `tasks: ${JSON.stringify(tasks.data)}`);
+    const after = tasks.data.tasks.find(t => t.id === id);
+    assert.ok(after, 'the overlapped task still exists');
     assert.ok(Number.isInteger(after.next_run_at) && after.next_run_at > nowMs, 'next_run_at recomputed past now');
   } finally {
+    releaseUpload?.(); // never leak a held socket into teardown
     await server.stop();
+    sink.closeAllConnections?.();
+    await new Promise(resolve => sink.close(resolve));
   }
 });
 

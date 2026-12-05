@@ -41,11 +41,11 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| WUX-01 | — | Pending |
-| WUX-02 | — | Pending |
-| FLK-01 | — | Pending |
-| FLK-02 | — | Pending |
-| STO-01 | — | Pending |
-| STO-02 | — | Pending |
+| WUX-01 | 148 | Pending |
+| WUX-02 | 148 | Pending |
+| FLK-01 | 149 | Pending |
+| FLK-02 | 150 (diagnostic) + 152 (fix) | Pending |
+| STO-01 | 151 | Pending |
+| STO-02 | 152 (conditional — collapses to evidence-recording if STO-01 refutes) | Pending |
 
 Coverage: 6/6 v1 requirements mapped ✓ (no orphans, no duplicates)

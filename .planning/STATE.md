@@ -23,7 +23,7 @@ progress:
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
 - **Current milestone:** v3.21 Stabilization & Debt Clearing (started 2026-12-04) — Phases 145-147
-- **Current focus:** Milestone v3.21 complete — ready for milestone close-out
+- **Current focus:** Milestone v3.21 archived (SHIPPED 2026-12-05, tag v3.21.5) — awaiting next milestone definition
 
 ## Current Position
 
@@ -91,6 +91,18 @@ Progress: [████████████████████] 7/7 pla
 
 ## Session Continuity
 
-**Last session:** 2026-12-05T15:45:00Z
-**Stopped at:** Phase 147 complete (verified PASSED, UAT 13/13, security SECURED, v3.21.5 published) — milestone v3.21 ready to close
-**Resume file:** None — Phase 147 all plans executed; publication done (main `680cb4c7`, tag `v3.21.5`→`f326fde1`, GHCR published). Open item: retained main-tip CI red (D-89 pollDb timeout flake on docs-only commit, identical bytes green at tag run) awaits owner adjudication.
+**Last session:** 2026-12-05T17:55:00Z
+**Stopped at:** Milestone v3.21 closed — verified_closeout (all phases re-verified passed at HEAD), requirements archived, roadmap collapsed; run /gsd-new-milestone next
+**Resume file:** None
+
+## Deferred Items
+
+Items acknowledged and deferred at milestone close, most recent first:
+
+| Category | Item | Status | Deferred At | Milestone |
+|----------|------|--------|-------------|-----------|
+| deferred_items | 146/deferred-items.md: backup-scheduler:171 flake + stale baseline — RESOLVED by Phase 147 (root-caused WAL-visibility lag, ×20 proof; baseline synced 3371/0/32); superseded note added to entry | resolved-by-147 | 2026-12-05 | v3.21 |
+| deferred_items | 147/deferred-items.md: D-89 restore-instance pollDb timeout flake — owner decision: chase next milestone | acknowledged | 2026-12-05 | v3.21 |
+| deferred_items | 147/deferred-items.md: db-adapter node:sqlite WAL-visibility quirk (architectural, owner decision) | acknowledged | 2026-12-05 | v3.21 |
+| seeds | SEED-261203-7kp (start/stop timer) | dormant | 2026-12-05 | v3.21 |
+| uat_gaps | 143/143-UAT.md (archived v3.19) | passed-with-findings | 2026-12-05 | v3.21 |

@@ -1,6 +1,10 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-05 after Phase 147*
+*Last updated: 2026-12-05 after milestone v3.21 close*
+
+## Current State
+
+**Shipped:** v3.21 Stabilization & Debt Clearing (2026-12-05, tag v3.21.5 → f326fde1, GHCR published). Phases 145-147: wiki switcherTarget dedupe (byte-identical, WR-01/WR-02 hardened), wiki Playwright HTTP fence (10× at retries=0, independent CI job), inert OIDC client getter removed, PATCH-ladder + backup-overlap flakes root-caused and stabilized (×20 proofs, no masking), lint/format discharge recorded. Suite baseline 3371 tests / 3339 pass / 0 fail / 32 skipped, exit 0. Next milestone not yet defined — standing candidates in ROADMAP.md (Next Milestone section).
 
 ## Current State
 

@@ -1,5 +1,21 @@
 # Milestones
 
+## v3.21 Stabilization & Debt Clearing (Shipped: 2026-12-05)
+
+**Phases completed:** 3 phases (145-147), 7 plans · timeline 2026-12-04 → 2026-12-05 (86 commits, 135 files, +6998/−1122; code 20 files +847/−86) · release v3.21.5 (tag → f326fde1, GHCR published, tag CI 5/5 green) · milestone audit run mid-milestone (`gaps_found`, expected — Phase 147 pending), gaps closed by Phase 147 execution + Phase 146 verification completion · closeout type: verified_closeout (all phases re-verified PASSED at HEAD — 145 8/8 fresh digest incl. WR-01/WR-02 guard evidence; 146 4/4 incl. 10× fence at retries=0; 147 14/14) · requirements 5/5 validated
+
+**Key accomplishments:**
+- **Wiki dedupe shipped byte-identical.** `switcherTarget` helper is the single tested home for the missing-slug→disabled rule; 66/66 anonymous-HTML corpus parity at HEAD; hardened post-review with prototype-pollution guard + href escaping (WR-01/WR-02, named regression tests).
+- **Wiki fenced at HTTP level.** `e2e/wiki.spec.mjs` pins public reachability, EN/FR switcher (incl. missing-slug disabled case) and search over real HTTP; 10× consecutive green at retries=0; independent CI `wiki-fence` job closes the WIKI-09 audit gap.
+- **Two CI flakes root-caused, not masked.** PATCH ladder (wrong-child readiness adoption → owned-listen-output gate) and backup overlap (SQLite WAL-visibility lag → deterministic hold/release), both test-only; ×20/×20 isolated proofs, joint run 43/43 — D-09 bar met; zero retry masking, zero assertion weakening.
+- **Trustworthy green close-out.** Lint/format gates green with dated discharge notes, stale records annotated not rewritten, undisturbed suite baseline improved 3368→3371 tests / 3339 pass / 0 fail / 32 skipped, release v3.21.5 published with independent exact-SHA CI + FR-catalogue smoke proof.
+
+**Known gaps / carried debt:** D-89 restore-instance pollDb timeout flake (owner: chase next milestone); db-adapter WAL-visibility quirk (architectural, owner decision); wiki search empty state + 404 breadcrumb (owner-deferred); tfa-multi-factor T2 (never fired this milestone); SEED-261203-7kp dormant. Zero new deps, zero DDL, zero pin moves.
+
+**Full detail:** [milestones/v3.21-ROADMAP.md](milestones/v3.21-ROADMAP.md) · requirements archive: [milestones/v3.21-REQUIREMENTS.md](milestones/v3.21-REQUIREMENTS.md).
+
+---
+
 ## v3.20 Time-Tracking MCP Tools (Shipped: 2026-12-04)
 
 **Phases completed:** 1 phase (144), 1 plan, 3 tasks + gate · timeline 2026-12-04 (single day) · release v3.21.0 (format fix v3.21.1) · plan-checker goal-backward PASS (1 warning fixed pre-execution: Task 1 verify covers time-drawer tests; README wording) · executor full-suite gate 3368 tests / 3336 pass / 0 fail / 32 skipped (+20 contract tests, zero new failures, none of the 3 documented CI flakes fired) · CI green incl. docker-publish + container smoke · no separate milestone audit (owner-directed single-phase close-out)

@@ -210,9 +210,9 @@ Wave 0 gaps: none — all frameworks/configs exist. (If planner adds the error-p
 
 Everything else in this document is `[VERIFIED: <file:lines>]` from reads this session — no external docs were consulted and none were needed (no third-party APIs involved).
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Crumb-label mechanism** — explicit `renderPage` opt (recommended) vs. changing the `sectionLabel` default; decision needs the front-matter `section` census (A2). Recommendation: explicit opt; planner adds the grep as task-0 verification.
+1. **Crumb-label mechanism** — RESOLVED as an explicit `renderPage` opt (`crumbHomeLabel`), decided in Plan 148-02 Task 1, which also performs the front-matter `section` census (assumption A2) as its step-1 verification. No open questions remain.
 
 ## Sources
 

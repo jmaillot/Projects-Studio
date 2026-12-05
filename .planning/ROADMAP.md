@@ -98,6 +98,7 @@ Full detail: [milestones/v3.21-ROADMAP.md](milestones/v3.21-ROADMAP.md)
   1. A zero-hit search in EN and FR renders a polite live-region empty state naming the query with an actionable recovery path (browse all pages), focus stays in the searchbox, and idle/pending/error states are never mistaken for misses; hit → miss → hit and clear/dismiss invalidate stale async results
   2. A real HTTP 404 wiki page renders a breadcrumb whose home link is a named same-language anchor (Home / Accueil) — never an empty anchor — followed by the non-link current page
   3. All 64 successful wiki page bodies remain byte-identical (66-route corpus comparison shows exactly two audited 404-breadcrumb deltas); HTTP 404 status, indexing, ranking and SPA localization are unchanged
+     - Sanctioned third delta (recorded 2026-12-05, per plan-checker W1): the Phase 148 shell adds `aria-live="polite"` to `#wiki-search-results` (D-09), an attribute-only delta on every rendered page body — attribute-only and corpus-invariant-substring-safe (research Q1), so the corpus comparison shows 66 one-attribute deltas (shell attribute) + the two audited 404 breadcrumb/body deltas. Byte-content identity is preserved. The Phase 153 gate must read this carve-out rather than false-failing on the attribute drift.
   4. The existing Playwright wiki fence (extended for both locales, real 404 + recovery navigation, settled/stale search) passes 10× consecutive at retries=0
 **Plans**: 2 plans
 

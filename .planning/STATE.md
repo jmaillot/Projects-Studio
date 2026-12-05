@@ -5,10 +5,10 @@ milestone_name: Stabilization & Debt Clearing
 current_phase: 147
 current_phase_name: CI Stabilization & Green-Baseline Close-out
 status: executing
-stopped_at: Completed 147-03-PLAN.md
-last_updated: "2026-12-05T13:05:00.000Z"
+stopped_at: Completed 147-04-PLAN.md
+last_updated: "2026-12-05T13:55:00.000Z"
 last_activity: 2026-12-05
-last_activity_desc: Phase 147 plan 03 executed (×20 integrated proof for both stabilized tests, release candidate 3.21.5 staged, gates green + discharge notes; CI-01/HYG-01 closed)
+last_activity_desc: Phase 147 plan 04 executed (approved publication — main 680cb4c7 + tag v3.21.5→f326fde1; exact-SHA tag CI 5/5 green incl. GHCR docker-publish + French catalogue smoke; red docs-only main-tip run retained un-rerun per D-10 for owner adjudication)
 state_head: b60c7f9e
 progress:
   total_phases: 3
@@ -93,5 +93,5 @@ Progress: [█████▍░░░░] 57%
 ## Session Continuity
 
 **Last session:** 2026-12-05T13:05:00.000Z
-**Stopped at:** Completed 147-03-PLAN.md
-**Resume file:** None — next: 147-04-PLAN.md (undisturbed full-suite close-out run, D-07 baseline sync, exact-SHA CI/Docker proof + blocking-human publication)
+**Stopped at:** Completed 147-04-PLAN.md
+**Resume file:** None — Phase 147 all plans executed; publication done (main `680cb4c7`, tag `v3.21.5`→`f326fde1`, GHCR published). Open item: retained main-tip CI red (D-89 pollDb timeout flake on docs-only commit, identical bytes green at tag run) awaits owner adjudication.

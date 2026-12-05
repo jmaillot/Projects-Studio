@@ -5,11 +5,11 @@ milestone_name: Wiki UX Gaps & Flake Chase
 current_phase: 148
 current_phase_name: not started — roadmap created
 status: planning
-stopped_at: Phase 148 context gathered
-last_updated: "2026-12-05T17:22:51.034Z"
+stopped_at: Phase 149 context gathered
+last_updated: "2026-12-05T17:27:07.097Z"
 last_activity: 2026-12-05
 last_activity_desc: v3.22 ROADMAP.md created (Phases 148-153)
-state_head: 1dc2db97047ad8d276ce50a42d7f8d3a8170a42c
+state_head: c48d476a1859647796e1bd486db1d1590623a875
 progress:
   total_phases: 6
   completed_phases: 0
@@ -93,9 +93,9 @@ Last activity: 2026-12-05 — v3.22 ROADMAP.md created (Phases 148-153)
 
 ## Session Continuity
 
-**Last session:** 2026-12-05T17:22:51.009Z
-**Stopped at:** Phase 148 context gathered
-**Resume file:** .planning/phases/148-wiki-ux-search-empty-state-404-breadcrumb/148-CONTEXT.md
+**Last session:** 2026-12-05T17:27:07.071Z
+**Stopped at:** Phase 149 context gathered
+**Resume file:** .planning/phases/149-t2-deterministic-replay-stabilization/149-CONTEXT.md
 
 ## Deferred Items
 

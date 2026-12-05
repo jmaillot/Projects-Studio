@@ -202,7 +202,7 @@ export function buildSearchIndex(pages) {
    is emitted verbatim by the caller contract — no parsing, prefixing or
    slug rewriting — and HTML-escaped on output (145 review WR-02). */
 export function renderPage(doc, opts = {}) {
-  const { lang = 'en', slug = '', nav = [], langSwitchTarget = null, prev = null, next = null, crumbHomeLabel = '' } = opts;
+  const { lang = 'en', slug = '', nav = [], langSwitchTarget = null, prev = null, next = null } = opts;
   const labels = chromeLabels(lang);
   const other = lang === 'fr' ? 'en' : 'fr';
   const title = String(doc?.title ?? '');

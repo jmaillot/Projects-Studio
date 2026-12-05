@@ -504,7 +504,7 @@ const pollDb = (ro, read, { timeoutMs = 20000, predicate = 'caller-supplied pred
            caller's persistent handle (never closed here — WAL-removal-on-close
            hazard); the writer leg opens/closes its own connection above. */
         const fork = ro?.dbPath ? forkProbeLeg(ro.dbPath, probeRow, read) : { row: null, error: { message: 'no dbPath on reader handle', code: null }, t: Date.now() };
-        let reader = { row: null, error: { message: 'no raw handle on reader', code: null }, t: Date.now() };
+        let reader;
         try {
           reader = {
             row: (probeRow ? probeRow(ro.raw) : read(ro.raw)) ?? null,

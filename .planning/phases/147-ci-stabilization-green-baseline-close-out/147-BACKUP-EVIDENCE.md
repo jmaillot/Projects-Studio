@@ -87,4 +87,36 @@ All `147TRACE` instrumentation and the `147TRACE_FAULT` fault points were remove
 T2 did not fire in any round of this plan (no occurrence to record) — carried debt unchanged, not silently fixed.
 
 ---
+
+## Task 2 addendum — deterministic mechanism DISCOVERED (supersedes the disk-full hypothesis)
+
+**2026-12-05, post-tracer.** The Task 2 hold/release barrier (loopback S3 sink holding the manual run's upload PUT, sweep fired while the run is provably at stage `uploading`) turned the flake **deterministic: 5/5 isolated reds with the exact Phase 146 signature** (`AssertionError: exactly one row for the refused fire`, `0 !== 1`) — no disk-full fault needed. The induced SQLITE_FULL control of the tracer phase reproduced the *signature*, but the natural mechanism is different and was only observable once the overlap window was pinned.
+
+### Traced causal chain (throwaway diagnostics, removed after capture)
+
+1. Manual run reaches `uploading`; the sink holds the archive PUT response open.
+2. Injected pass selects the task (`fired=1`), `runExport` claim refused (`backupRunInProgress`).
+3. The sweep's `skipped_overlap` INSERT executes cleanly on the server connection — no throw, no `logWarn` — and an immediate same-connection `select count(*)` returns **2**.
+4. A **cross-process** reader (`withDb`, fresh `DatabaseSync`) sees only **1** row — for the rest of the held window.
+5. `pragma wal_checkpoint(PASSIVE)` from the reader: `log: 0` — the reader's WAL-index shows **zero frames**; the server's own `wal_checkpoint(FULL)` moments later: `log: 4, checkpointed: 4` — after which **every reader sees the row** (`rows=1` immediately, no server restart).
+
+**Mechanism:** the INSERT *is* committed, but the second connection's WAL-index view diverges from the writer's until the writer performs a checkpoint. Two connections to the same file report different WAL frame counts for the same instant. This is an adapter-level SQLite visibility defect (db-adapter.mjs / node:sqlite WAL interplay) — **not** a scheduler-behavior regression and **not** a missing recorder (the Phase 119 writer is intact; the row lands).
+
+This is exactly the Phase 146 profile: full-suite concurrency changes the WAL/shm interleaving, the immediate `runRows` read lags, `0 !== 1`, fast fail, isolated passes. Under the old test's `collecting`-window timing the lag rarely materialized (13/13 green during the tracer series); under held-upload timing it was 5/5.
+
+### Scope decision (D-02/D-08 discipline)
+
+- `server.js`, `db-adapter.mjs`, `export/backup.js` are byte-identical to HEAD (`git diff --exit-code` verified) — the adapter visibility quirk is a **potential production cross-process read-lag defect, flagged and DEFERRED** (fixing it is an architectural adapter change → owner decision, out of this plan's test-only scope). Recorded in the phase deferred items for 147-03+ follow-up.
+- The fix is TEST-ONLY: (a) task created BEFORE the manual run; (b) window placed in the future relative to wall clock so no real-clock pass can steal the fire; explicit `fired === 1`; (c) loopback S3 sink (with D-88-8 stream-back verify support — PUT bodies stored and served on GET) pins the overlap window exactly; (d) the refusal-row assertions read through the server's **own** history surface (`GET /api/backup/runs?taskId=`) — the operator-visible truth through the same connection that wrote the row — immune to the cross-connection lag; (e) `next_run_at` likewise via `GET /api/backup/tasks`; the sink releases in `finally`, bounded waits unchanged.
+
+### Final verification (2026-12-05, throwaway diagnostics removed)
+
+- Targeted selector: **5/5 pass** isolated (tests 1 / pass 1 / fail 0 / skipped 0 / cancelled 0 / todo 0).
+- Full `node --test test/backup-scheduler.test.mjs`: **13/13 pass, 0 skipped**.
+- Concurrent two-file load (`--test-concurrency=2`, scheduler + group-mappings): **43/43 pass ×2**.
+- Residue grep `147TRACE|147DBG|uploadHeldResolved` → 0 matches in `server.js`, `db-adapter.mjs`, `export/backup.js`, `test/backup-scheduler.test.mjs`.
+
+*Phase 147 plan 02, Task 2 addendum · 2026-12-05 · sanitized (no tokens, no raw fixture data)*
+
+---
 *Phase 147 plan 02, Task 1 (tracer) · 2026-12-05 · evidence per D-01/D-08, sanitized (no tokens, no raw fixture data)*

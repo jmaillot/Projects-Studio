@@ -210,7 +210,7 @@ function fakeEl(tag) {
   };
 }
 
-function installEmptyStateDom({ lang = 'en', fetchResponse } = {}) {
+function installEmptyStateDom({ lang = 'en', fetchResponse, fetchOverride } = {}) {
   const savedDocument = globalThis.document;
   const savedFetch = globalThis.fetch;
   const state = { fetched: [], inputHandler: null };
@@ -229,6 +229,7 @@ function installEmptyStateDom({ lang = 'en', fetchResponse } = {}) {
   };
   globalThis.fetch = async url => {
     state.fetched.push(String(url));
+    if (fetchOverride) return fetchOverride(url);
     return fetchResponse || { ok: true, json: async () => [] };
   };
   return {
@@ -280,6 +281,137 @@ test('zero-hit query in FR renders the FR browse-all anchor targeting /wiki/fr/'
     assert.equal(dom.results.children[0].className, 'wiki-search-empty');
     assert.equal(dom.results.children[1].href, '/wiki/fr/');
     assert.equal(dom.results.children[1].textContent, 'Parcourir toutes les pages du wiki');
+    handle.destroy();
+  } finally {
+    dom.restore();
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * 148 Task 2 — fetch-error state + retry + stale guard (D-04/D-05)    *
+ * ------------------------------------------------------------------ */
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test('fetch rejection renders the distinct error state, not the empty state (D-04)', async () => {
+  const dom = installEmptyStateDom({ lang: 'en', fetchOverride: () => Promise.reject(new TypeError('Failed to fetch')) });
+  try {
+    const handle = initSearch({ inputEl: dom.input, resultsEl: dom.results, lang: 'en' });
+    dom.input.value = 'anything';
+    dom.state.inputHandler();
+    await tick();
+    await tick();
+    assert.equal(dom.results.children.length, 1, 'a child node is present (never :empty — the CSS trap)');
+    const err = dom.results.children[0];
+    assert.equal(err.className, 'wiki-search-error', 'the error class, NOT wiki-search-empty');
+    assert.ok(err.textContent.includes('temporarily unavailable'), 'localized "search unavailable" copy');
+    handle.destroy();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('non-OK index response (r.ok false) routes through the same error state (D-04)', async () => {
+  const dom = installEmptyStateDom({ lang: 'en', fetchResponse: { ok: false, status: 404, json: async () => [] } });
+  try {
+    const handle = initSearch({ inputEl: dom.input, resultsEl: dom.results, lang: 'en' });
+    dom.input.value = 'anything';
+    dom.state.inputHandler();
+    await tick();
+    await tick();
+    assert.equal(dom.results.children.length, 1);
+    assert.equal(dom.results.children[0].className, 'wiki-search-error');
+    handle.destroy();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('after an error the NEXT input event issues a NEW fetch — indexPromise reset (D-05)', async () => {
+  let calls = 0;
+  const dom = installEmptyStateDom({
+    lang: 'en',
+    fetchOverride: () => {
+      calls++;
+      return Promise.reject(new TypeError('down'));
+    },
+  });
+  try {
+    const handle = initSearch({ inputEl: dom.input, resultsEl: dom.results, lang: 'en' });
+    dom.input.value = 'first';
+    dom.state.inputHandler();
+    await tick();
+    await tick();
+    assert.equal(dom.results.children[0].className, 'wiki-search-error');
+    assert.equal(calls, 1);
+
+    dom.input.value = 'second';
+    dom.state.inputHandler();
+    await tick();
+    await tick();
+    assert.equal(calls, 2, 'the next keystroke refetches — no cached rejected promise');
+    assert.equal(dom.results.children[0].className, 'wiki-search-error', 'still the error state (index still down)');
+    handle.destroy();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('a stale in-flight render never overwrites a newer query output (hit → miss → hit stays honest)', async () => {
+  let resolveIndex;
+  const dom = installEmptyStateDom({
+    lang: 'en',
+    fetchOverride: () =>
+      new Promise(res => {
+        resolveIndex = res;
+      }),
+  });
+  try {
+    const handle = initSearch({ inputEl: dom.input, resultsEl: dom.results, lang: 'en' });
+    /* first dispatch: slow index fetch in flight for query "alpha" */
+    dom.input.value = 'alpha';
+    dom.state.inputHandler();
+    await tick();
+    assert.equal(dom.state.fetched.length, 1);
+
+    /* newer query typed while the older dispatch is still pending */
+    dom.input.value = 'beta';
+    dom.state.inputHandler();
+    await tick();
+
+    /* the index resolves once; BOTH dispatches see it — only the newest
+       may render */
+    resolveIndex({
+      ok: true,
+      json: async () => [
+        { slug: 'alpha-page', title: 'Alpha page', headings: [], text: 'alpha alpha alpha', order: 1 },
+        { slug: 'beta-page', title: 'Beta page', headings: [], text: 'beta beta beta', order: 2 },
+      ],
+    });
+    await tick();
+    await tick();
+
+    const slugs = dom.results.children.map(c => c.href);
+    assert.ok(slugs.some(h => h.endsWith('/beta-page')), "the newest query's hits are rendered");
+    assert.ok(!slugs.some(h => h.endsWith('/alpha-page')), 'the older dispatch never overwrites the newer render');
+    handle.destroy();
+  } finally {
+    dom.restore();
+  }
+});
+
+test('clearing the input clears resultsEl including any error/empty state', async () => {
+  const dom = installEmptyStateDom({ lang: 'en', fetchResponse: { ok: false, status: 500, json: async () => [] } });
+  try {
+    const handle = initSearch({ inputEl: dom.input, resultsEl: dom.results, lang: 'en' });
+    dom.input.value = 'boom';
+    dom.state.inputHandler();
+    await tick();
+    await tick();
+    assert.equal(dom.results.children.length, 1, 'error state rendered');
+    dom.input.value = '';
+    dom.state.inputHandler();
+    assert.equal(dom.results.children.length, 0, 'empty query clears everything');
     handle.destroy();
   } finally {
     dom.restore();

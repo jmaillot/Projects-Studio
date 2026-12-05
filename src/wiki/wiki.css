@@ -272,6 +272,16 @@ a:hover {
   color: var(--accent);
 }
 
+/* Fetch-error state (148, D-04): same muted family as the empty state but
+   italicised, so "no results" and "search is down" are never confusable.
+   No :hover, no background, no inline styles. */
+.wiki-search-error {
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  color: var(--text-3);
+  font-style: italic;
+}
+
 .wiki-nav-section {
   margin-top: var(--s-5);
 }

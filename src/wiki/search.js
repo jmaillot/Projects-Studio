@@ -173,20 +173,47 @@ export function initSearch({ inputEl, resultsEl, lang } = {}) {
     resultsEl.append(p, browse);
   };
 
+  /* Fetch-error state (148, D-04): distinct copy and class from the
+     zero-hit state — a failed index fetch is not a "no results". Element
+     child again (:empty trap). No retry link, no auto-retry (D-05): the
+     recovery IS the next keystroke, because the catch resets indexPromise
+     so the next input refetches instead of re-awaiting the cached
+     rejection. */
+  const renderError = () => {
+    const p = document.createElement('p');
+    p.className = 'wiki-search-error';
+    p.textContent =
+      language === 'fr'
+        ? 'La recherche est momentanément indisponible. Retapez pour réessayer.'
+        : 'Search is temporarily unavailable. Try typing again.';
+    resultsEl.textContent = '';
+    resultsEl.appendChild(p);
+  };
+
+  /* Monotonic token per dispatch: only the most recent onInput may render.
+     A late-resolving promise (hit, zero-hit or error) whose token is no
+     longer current discards its output, so an older fetch can never
+     overwrite a newer query's state. */
+  let seq = 0;
+
   const onInput = () => {
     const q = inputEl.value;
+    const token = ++seq;
     if (!q.trim()) {
       resultsEl.textContent = '';
       return;
     }
     getIndex()
       .then(index => {
+        if (token !== seq) return;
         const results = rankResults(q, index);
         if (results.length) render(results);
         else renderEmpty(q);
       })
       .catch(() => {
-        resultsEl.textContent = '';
+        if (token !== seq) return;
+        indexPromise = null; /* D-05: retry on the next keystroke */
+        renderError();
       });
   };
 

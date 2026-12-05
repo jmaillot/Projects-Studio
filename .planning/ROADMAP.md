@@ -3,6 +3,7 @@
 ## Milestones
 
 - 🚧 **v3.22 Wiki UX Gaps & Flake Chase** — Phases 148-153 (in progress, started 2026-12-05)
+- 🚧 **v3.22 Wiki UX Gaps & Flake Chase** — Phases 148-153 (in progress, started 2026-12-05)
 - ✅ **v3.21 Stabilization & Debt Clearing** — Phases 145-147 (shipped 2026-12-05, tag v3.21.5)
 - ✅ **v3.20 Time-Tracking MCP Tools** — Phase 144 (shipped 2026-12-04)
 - ✅ **v3.19 Time Tracking — Core** — Phase 143 (shipped 2026-12-04)

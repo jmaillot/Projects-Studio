@@ -124,8 +124,47 @@ $ echo $?
 are byte-identical to the pre-fix HEAD `bc6dbfdf`; the only delta in this
 commit is this evidence file.
 
-## Green proof (targeted, pre-147-03)
+## Green proof (Task 2 — targeted, trace-free)
 
-Deferred to Task 2 / 147-03 per plan (trace-free ladder green footers and the
-×20 isolated proof are recorded after the fix lands and at the merged-tree
-proof respectively).
+**Fix commits (test-only; `server.js` untouched, D-02):**
+
+- `8db6d45d` — `test(147-01): add wrong-child boot-ownership regression (RED vs old readiness)` — the
+  regression test + an inert test-only `startServer` `port` seam.
+- `3789ff34` — `fix(147-01): require owned listen output in startServer readiness gate` — the fix:
+  readiness needs the spawned child's own successful listen output in addition to the config
+  answer; per-poll fetch bounded (`AbortSignal.timeout(1000)`); explicit failure naming child
+  exit / spawn error / readiness timeout; bounded `stop()` (SIGTERM → 5 s → SIGKILL). Helper diff:
+  `test/helpers/server.mjs | 32 ++++++++++++++++++++++++++++++--`. `git diff --exit-code HEAD --
+  server.js` → clean (guard bytes/order at 10097–10102 — sameOrigin → requireUser → tooMany →
+  operatorOnly — preserved by inaction).
+
+**Same selector red before / green after (regression):**
+
+| State | Command | Result |
+|---|---|---|
+| RED (vs pre-fix readiness) | `node --test --test-name-pattern='startServer boot ownership' test/group-mappings-api.test.mjs` | `AssertionError: Missing expected rejection: a foreign 200 on the probed port must NOT satisfy readiness` — old gate adopted the decoy (tests 1 / pass 0 / fail 1) |
+| GREEN (post-fix `3789ff34`) | same command | `✔ startServer boot ownership: a foreign responder cannot satisfy readiness; owned boot succeeds (T-147-01)` — decoy boot rejected explicitly, owned boot serves its own child (tests 1 / pass 1 / fail 0 / skipped 0 / cancelled 0 / todo 0, 891 ms) |
+
+**Targeted footers (all on `3789ff34`, 2026-12-05, trace-free):**
+
+```
+node --test --test-name-pattern='^PATCH ladder:' test/group-mappings-api.test.mjs
+  ✔ PATCH ladder: 401 without a user; 403 crossOriginRejected with origin; 403 operatorOnly consumes nothing extra (574.967351ms)
+  tests 1 · pass 1 · fail 0 · cancelled 0 · skipped 0 · todo 0   (exit 0)
+
+node --test --test-name-pattern='^PATCH throttle-before-gate:' test/group-mappings-api.test.mjs
+  ✔ PATCH throttle-before-gate: each 403 consumes a try → the 6th attempt is 429 (T-85-04, key group-mapping-edit) (534.362837ms)
+  tests 1 · pass 1 · fail 0 · cancelled 0 · skipped 0 · todo 0   (exit 0)
+
+node --test test/group-mappings-api.test.mjs
+  tests 30 · pass 30 · fail 0 · cancelled 0 · skipped 0 · todo 0   (exit 0; includes the new boot-ownership regression)
+
+node --test --test-concurrency=2 test/creation-gate.test.mjs test/groups-sso.test.mjs   (shared-helper consumers)
+  tests 62 · pass 62 · fail 0 · cancelled 0 · skipped 0 · todo 0   (exit 0; no new skips)
+```
+
+Assertion strength preserved: the ladder keeps `201 / 401 / 403 crossOriginRejected / 403
+operatorOnly`; the throttle sibling keeps five `operatorOnly` refusals and the sixth `429
+tooManyAttempts` — zero assertion edits in either case. The ×20 isolated ladder proof and the
+merged-tree sanity check belong to 147-03 per D-09.
+

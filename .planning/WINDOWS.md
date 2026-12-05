@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 14
+open_count: 15
 waived_count: 0
 fixed_count: 0
-total_count: 14
-last_updated: 2026-12-04T21:10:53.959Z
+total_count: 15
+last_updated: 2026-12-05T21:10:27.185Z
 ---
 
 # Broken Windows Ledger
@@ -29,6 +29,7 @@ last_updated: 2026-12-04T21:10:53.959Z
 | 12 | 89 | deviation | .planning/phases/89-restore/89-05-SUMMARY.md |  | npm test baseline carries 4 pre-existing failures + scheduler load-flake (see deferred-items 89-05 section); no 89-05-introduced failures | open |  | 2026-11-23T06:11:33.501Z |  |
 | 13 | 90 | deviation | .planning/phases/90-polish-verification-sweep/deferred-items.md |  | 90-01: npm test carries 2 pre-existing failures (french-typography Phase-88 S3 keys; webhook-routes health test) — verified pre-existing at a7e59e51, out of scope, logged to deferred-items.md | open |  | 2026-11-23T14:43:40.279Z |  |
 | 14 | 146 | unmet-truth | test/backup-scheduler.test.mjs | 171 | Flaky full-suite failure (2/3 runs): sweep-during-active-run expects skipped_overlap row, got 0; passes in isolation — pre-existing, unrelated to Phase 146 changes | open |  | 2026-12-04T21:10:53.959Z |  |
+| 15 | 151 | deviation | .planning/phases/151-wal-visibility-reproduction-or-refutation/deferred-items.md |  | Out-of-scope transient flake logged: test/restore-overwrite.test.mjs:1003 outbox claims 0!==2, passes 3/3 isolated | open |  | 2026-12-05T21:10:27.185Z |  |
 
 ````json
 [
@@ -213,6 +214,19 @@ last_updated: 2026-12-04T21:10:53.959Z
     "recorded_at": "2026-12-04T21:10:53.959Z",
     "resolved_at": null,
     "milestone": "v3.21"
+  },
+  {
+    "id": 15,
+    "kind": "deviation",
+    "phase": "151",
+    "file": ".planning/phases/151-wal-visibility-reproduction-or-refutation/deferred-items.md",
+    "line": null,
+    "description": "Out-of-scope transient flake logged: test/restore-overwrite.test.mjs:1003 outbox claims 0!==2, passes 3/3 isolated",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-05T21:10:27.185Z",
+    "resolved_at": null,
+    "milestone": "v3.22"
   }
 ]
 ````

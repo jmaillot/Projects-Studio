@@ -111,9 +111,14 @@ Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
   4. CI is green end-to-end, including docker smoke
 
 **Plans:** 4 plans
+**Wave 1**
 - [ ] 147-01-PLAN.md — Trace and stabilize the PATCH ladder while preserving guard and throttle contracts.
 - [ ] 147-02-PLAN.md — Trace and stabilize the backup scheduler's manual-overlap case.
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 147-03-PLAN.md — Verify the merged candidate with forty isolated outcomes and record lint/format discharge.
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 147-04-PLAN.md — Run the undisturbed suite, sync its baseline, and capture independent exact-SHA CI and Docker proof.
 
 **Research flag:** flake root causes are hypotheses, not proven — the throttle-clock question needs server-side verification before the fix; `/dev/shm` capacity and tmp-path assumptions verified if an env lever is considered.

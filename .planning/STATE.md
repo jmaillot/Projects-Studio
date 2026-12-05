@@ -4,11 +4,11 @@ milestone: v3.22
 milestone_name: Wiki UX Gaps & Flake Chase
 current_phase: 148
 status: verifying
-stopped_at: Completed 151-02-PLAN.md
-last_updated: "2026-12-05T21:10:26.945Z"
+stopped_at: Phase 152 context gathered
+last_updated: "2026-12-05T22:26:11.393Z"
 last_activity: 2026-12-05
 last_activity_desc: v3.22 ROADMAP.md created (Phases 148-153)
-state_head: 8bb9ebdadc4aa395762c41639dddb26c8d5ba785
+state_head: 53a64894290c0a59c01a1b11540d380be60e18b4
 progress:
   total_phases: 6
   completed_phases: 0
@@ -108,9 +108,9 @@ Last activity: 2026-12-05 — 149-01 executed (T2 rewrite + T2b, D-08 proof 20/2
 
 ## Session Continuity
 
-**Last session:** 2026-12-05T21:10:21.146Z
-**Stopped at:** Completed 151-02-PLAN.md
-**Resume file:** None
+**Last session:** 2026-12-05T22:26:11.358Z
+**Stopped at:** Phase 152 context gathered
+**Resume file:** .planning/phases/152-evidence-backed-remediation-conditional/152-CONTEXT.md
 
 ## Deferred Items
 

@@ -3,19 +3,18 @@ gsd_state_version: "1.0"
 milestone: v3.21
 milestone_name: Stabilization & Debt Clearing
 current_phase: 147
-current_phase_name: CI Stabilization & Green-Baseline Close-out
-status: executing
-stopped_at: Completed 147-04-PLAN.md
-last_updated: "2026-12-05T13:55:00.000Z"
+status: completed
+stopped_at: Phase 147 complete — all phases complete
+last_updated: "2026-12-05T16:37:23.486Z"
 last_activity: 2026-12-05
-last_activity_desc: Phase 147 plan 04 executed (approved publication — main 680cb4c7 + tag v3.21.5→f326fde1; exact-SHA tag CI 5/5 green incl. GHCR docker-publish + French catalogue smoke; red docs-only main-tip run retained un-rerun per D-10 for owner adjudication)
-state_head: b60c7f9e
+last_activity_desc: Phase 147 complete
+state_head: d562ae916dc406a501394e08c79f14351438f69a
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 7
-  completed_plans: 4
-  percent: 57
+  completed_plans: 7
+  percent: 33
 ---
 
 # STATE.md — Projects Studio
@@ -24,20 +23,20 @@ progress:
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
 - **Current milestone:** v3.21 Stabilization & Debt Clearing (started 2026-12-04) — Phases 145-147
-- **Current focus:** Phase 145 — Wiki Render Debt (`switcherTarget` dedupe), ready to plan
+- **Current focus:** Milestone v3.21 complete — ready for milestone close-out
 
 ## Current Position
 
-Phase: 147 (CI Stabilization & Green-Baseline Close-out) — COMPLETE (verified PASSED, published)
-Plan: 4 of 4
-Status: Phase 147 complete — owner adjudication resolved (D-89 red → chase next milestone), v3.21.5 published, awaiting UAT / milestone close
-Last activity: 2026-12-05 — phase verified PASSED (14/14 must-haves, CI-01+HYG-01 satisfied); publication approved: main pushed to 680cb4c7, tag v3.21.5→f326fde1, GHCR docker-publish green with FR-catalogue smoke; D-89 poll-family red adjudicated to deferred-items
+Phase: 147
+Plan: Not started
+Status: All phases complete
+Last activity: 2026-12-05 — Phase 147 complete
 
-Progress: [██████████] 100%
+Progress: [████████████████████] 7/7 plans (100%)
 
 ## Performance Metrics
 
-- Suite baseline: 3368 tests / 3336 pass / 0 fail / 32 skipped (must hold or improve; the 3 documented CI flakes are pre-existing)
+- Suite baseline: 3371 tests / 3339 pass / 0 fail / 32 skipped (improved-only sync at Phase 147 close-out, `f326fde1`; prior record 3368/0/32 retained in history)
 - Zero new runtime dependencies · zero DDL · zero pin moves (milestone-wide constraints)
 - Pins: data-a 634 / data-v 95 / data-r 64 / verbs 86
 - Lint/format: already verified green on current tree (research, 2026-12-04) — HYG-01 is verify-and-record, not fix work
@@ -92,6 +91,6 @@ Progress: [██████████] 100%
 
 ## Session Continuity
 
-**Last session:** 2026-12-05T13:05:00.000Z
-**Stopped at:** Completed 147-04-PLAN.md
+**Last session:** 2026-12-05T15:45:00Z
+**Stopped at:** Phase 147 complete (verified PASSED, UAT 13/13, security SECURED, v3.21.5 published) — milestone v3.21 ready to close
 **Resume file:** None — Phase 147 all plans executed; publication done (main `680cb4c7`, tag `v3.21.5`→`f326fde1`, GHCR published). Open item: retained main-tip CI red (D-89 pollDb timeout flake on docs-only commit, identical bytes green at tag run) awaits owner adjudication.

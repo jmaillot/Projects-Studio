@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-05 after Phase 146*
+*Last updated: 2026-12-05 after Phase 147*
 
 ## Current State
 
@@ -1044,6 +1044,15 @@ No milestone is currently planned — scope v1.3 with `/gsd-new-milestone`.
 
 ### Validated
 
+- ✓ CI-01 — Group-mappings PATCH ladder CI flake root-caused (wrong-child readiness adoption:
+  a harness accepts a sibling child's `/api/config` answer during the freePort probe-release →
+  child-bind window) and stabilized test-only via an owned-readiness gate in `startServer`
+  (child's own listen output required); ×20 isolated proof 20/20; joint two-file sanity 43/43;
+  close-out baseline 3371/0/32 exit 0 — Phase 147 (verification 14/14, UAT 13/13)
+- ✓ HYG-01 — Lint/format gates verified green with recorded evidence at close-out SHA
+  (`npm run lint` + `npx prettier --check .` exit 0); stale deferral records annotated
+  not rewritten (dated discharge notes adjacent to intact originals in PROJECT.md and
+  MILESTONES.md, awk adjacency gate exit 0) — Phase 147
 - ✓ WIKI-02 — Wiki HTTP fence: `e2e/wiki.spec.mjs` pins public reachability, EN/FR switcher
   (incl. disabled missing-slug case via `aria-disabled` + no-href) and live search rendering
   over real HTTP; 10× consecutive at retries=0 green (40/40), independent CI `wiki-fence` job

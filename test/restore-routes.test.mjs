@@ -411,8 +411,7 @@ const pollDb = (dbPath, read, { timeoutMs = 20000, predicate = 'caller-supplied 
     const errors = [];
     const noteError = e => {
       const key = `${e?.code}|${e?.message}`;
-      if (errors.length < 10 && !errors.some(x => `${x.code}|${x.message}` === key))
-        errors.push({ t: Date.now(), message: e?.message, code: e?.code });
+      if (errors.length < 10 && !errors.some(x => `${x.code}|${x.message}` === key)) errors.push({ t: Date.now(), message: e?.message, code: e?.code });
     };
     let ticks = 0;
     const tick = async () => {
@@ -431,7 +430,10 @@ const pollDb = (dbPath, read, { timeoutMs = 20000, predicate = 'caller-supplied 
            evidence bundle rides the rejection (D-02). */
         const fork = dbPath
           ? { writer: forkProbeLeg(dbPath, probeRow, read), reader: forkProbeLeg(dbPath, probeRow, read) }
-          : { writer: { row: null, error: { message: 'no dbPath', code: null }, t: Date.now() }, reader: { row: null, error: { message: 'no dbPath', code: null }, t: Date.now() } };
+          : {
+              writer: { row: null, error: { message: 'no dbPath', code: null }, t: Date.now() },
+              reader: { row: null, error: { message: 'no dbPath', code: null }, t: Date.now() },
+            };
         return reject(
           new Error(
             'pollDb timeout — ' +

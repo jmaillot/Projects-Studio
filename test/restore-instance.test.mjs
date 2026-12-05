@@ -483,8 +483,7 @@ const pollDb = (ro, read, { timeoutMs = 20000, predicate = 'caller-supplied pred
     const errors = [];
     const noteError = e => {
       const key = `${e?.code}|${e?.message}`;
-      if (errors.length < 10 && !errors.some(x => `${x.code}|${x.message}` === key))
-        errors.push({ t: Date.now(), message: e?.message, code: e?.code });
+      if (errors.length < 10 && !errors.some(x => `${x.code}|${x.message}` === key)) errors.push({ t: Date.now(), message: e?.message, code: e?.code });
     };
     let ticks = 0;
     const tick = async () => {
@@ -503,7 +502,9 @@ const pollDb = (ro, read, { timeoutMs = 20000, predicate = 'caller-supplied pred
            evidence bundle rides the rejection (D-02). The reader leg uses the
            caller's persistent handle (never closed here — WAL-removal-on-close
            hazard); the writer leg opens/closes its own connection above. */
-        const fork = ro?.dbPath ? forkProbeLeg(ro.dbPath, probeRow, read) : { row: null, error: { message: 'no dbPath on reader handle', code: null }, t: Date.now() };
+        const fork = ro?.dbPath
+          ? forkProbeLeg(ro.dbPath, probeRow, read)
+          : { row: null, error: { message: 'no dbPath on reader handle', code: null }, t: Date.now() };
         let reader;
         try {
           reader = {
@@ -697,11 +698,11 @@ test('89-05 DR route E2E: the run lands done; every session INCLUDING the Super-
     const ok = await admin.post('/api/backup/restore/instance', { runId, confirmPhrase: 'RESTORE-INSTANCE' });
     assert.equal(ok.status, 200, `trigger: ${JSON.stringify(ok.data)}`);
 
-    const done = await pollDb(
-      ro,
-      db => db.get('select * from restore_runs where id = ? and status = ?', ok.data.runId, 'done') ?? null,
-      { timeoutMs: 60000, predicate: "restore_runs row with status 'done'", probeRow: db => db.get('select * from restore_runs where id = ?', ok.data.runId) },
-    );
+    const done = await pollDb(ro, db => db.get('select * from restore_runs where id = ? and status = ?', ok.data.runId, 'done') ?? null, {
+      timeoutMs: 60000,
+      predicate: "restore_runs row with status 'done'",
+      probeRow: db => db.get('select * from restore_runs where id = ?', ok.data.runId),
+    });
     assert.ok(done, 'the DR run lands done');
     const summary = JSON.parse(done.summary);
     /* Shape-level: the fresh route world carries NO operational rows
@@ -738,15 +739,11 @@ test('89-05 DR route CR regression: a rotated-away archive (local file gone) ref
     const res = await admin.post('/api/backup/restore/instance', { runId, confirmPhrase: 'RESTORE-INSTANCE' });
     assert.equal(res.status, 200, `trigger accepted (fire-and-forget): ${JSON.stringify(res.data)}`);
 
-    const failed = await pollDb(
-      ro,
-      db => db.get("select * from restore_runs where id = ? and status = 'failed'", res.data.runId) ?? null,
-      {
-        timeoutMs: 60000,
-        predicate: "restore_runs row with status 'failed'",
-        probeRow: db => db.get('select * from restore_runs where id = ?', res.data.runId),
-      },
-    );
+    const failed = await pollDb(ro, db => db.get("select * from restore_runs where id = ? and status = 'failed'", res.data.runId) ?? null, {
+      timeoutMs: 60000,
+      predicate: "restore_runs row with status 'failed'",
+      probeRow: db => db.get('select * from restore_runs where id = ?', res.data.runId),
+    });
     assert.ok(failed, 'the run row flips to failed');
     assert.match(String(failed.error ?? ''), /restoreArchiveMissing/, 'the refusal is keyed restoreArchiveMissing');
 

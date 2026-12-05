@@ -318,10 +318,7 @@ test('renderPage: 404 breadcrumb names the home anchor (D-12, EN + FR)', () => {
     ['fr', 'Accueil', 'Page introuvable'],
   ]) {
     const html = renderPage({ title: tail, section: null, html: '<h1>' + tail + '</h1>' }, { lang, slug: '', nav: [], crumbHomeLabel: home });
-    assert.ok(
-      html.includes('<a href="/wiki/' + lang + '/">' + home + '</a>'),
-      lang + ': the crumb home anchor is named and targets the language root',
-    );
+    assert.ok(html.includes('<a href="/wiki/' + lang + '/">' + home + '</a>'), lang + ': the crumb home anchor is named and targets the language root');
     assert.ok(html.includes('<span>' + tail + '</span>'), lang + ': the localized not-found tail is a non-link span');
     assert.ok(!html.includes('<h1>' + home + '</h1>'), lang + ': the home label never becomes the page title');
   }

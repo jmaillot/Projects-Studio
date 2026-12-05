@@ -87,8 +87,7 @@ const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..'
 const BACKUP_TOKEN = 'wal-trace-token';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-const ARTIFACT = process.env.GSD_WAL_TRACE_OUT
-  || path.join(ROOT, '.planning/phases/151-wal-visibility-reproduction-or-refutation/wal-trace-runs.jsonl');
+const ARTIFACT = process.env.GSD_WAL_TRACE_OUT || path.join(ROOT, '.planning/phases/151-wal-visibility-reproduction-or-refutation/wal-trace-runs.jsonl');
 const N = Number(process.env.GSD_WAL_TRACE_RUNS || 20); // D-02 discretion: default 20 = the ≥20 bar
 const EXTRA_HOLD_MS = Number(process.env.GSD_WAL_TRACE_HOLD_MS || 0);
 const HELD_MODE = process.env.GSD_WAL_TRACE_HELD_MODE === 'conn' ? 'conn' : 'tx';
@@ -158,11 +157,12 @@ function heldReaderScript(dbPath, mode) {
      snapshot) → print READY → wait for "go" on stdin → re-read while
      holding → (tx mode: commit) → final read → print FINAL json.
      Separate process, separate lifecycle from the fresh reader (Pitfall 3). */
-  const pinPart = mode === 'tx'
-    ? `db.exec('begin');
+  const pinPart =
+    mode === 'tx'
+      ? `db.exec('begin');
 const pinned = db.prepare("select count(*) as n from backup_runs where status = 'skipped_overlap'").get().n;
 process.stdout.write('READY ' + JSON.stringify({ baseline, pinned }) + '\\n');`
-    : `process.stdout.write('READY ' + JSON.stringify({ baseline }) + '\\n');`;
+      : `process.stdout.write('READY ' + JSON.stringify({ baseline }) + '\\n');`;
   const endTxPart = mode === 'tx' ? `db.exec('commit');` : `/* connection-hold: no open tx to end */`;
   return `import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
@@ -222,11 +222,16 @@ async function runOnce(run) {
   const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wal-trace-run-'));
   const childDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wal-trace-child-'));
   const record = {
-    run, ts: new Date().toISOString(), node: process.version,
-    GSD_WAL_TRACE_HOLD_MS: EXTRA_HOLD_MS, heldMode: HELD_MODE,
+    run,
+    ts: new Date().toISOString(),
+    node: process.version,
+    GSD_WAL_TRACE_HOLD_MS: EXTRA_HOLD_MS,
+    heldMode: HELD_MODE,
   };
   let releaseUpload;
-  const uploadHeld = new Promise(resolve => { releaseUpload = () => resolve(); });
+  const uploadHeld = new Promise(resolve => {
+    releaseUpload = () => resolve();
+  });
   const blobs = new Map();
 
   /* Element 1 — held loopback S3 sink (backup-scheduler.test.mjs:179-218). */
@@ -246,7 +251,11 @@ async function runOnce(run) {
     }
     if (req.method === 'GET') {
       const body = blobs.get(req.url);
-      if (body === undefined) { res.statusCode = 404; res.end(); return; }
+      if (body === undefined) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
       res.setHeader('content-length', String(body.length));
       res.end(body);
       return;
@@ -309,7 +318,9 @@ async function runOnce(run) {
        (Plan 01 Step D lifecycle note). Spawned async; signals readiness
        with a READY line; completes only after the parent sends "go". */
     heldChild = spawn(process.execPath, [writeChild(childDir, 'held-reader.mjs', heldReaderScript(dbPath, HELD_MODE))], {
-      cwd: ROOT, env: { ...process.env }, stdio: ['pipe', 'pipe', 'pipe'],
+      cwd: ROOT,
+      env: { ...process.env },
+      stdio: ['pipe', 'pipe', 'pipe'],
     });
     let heldOut = '';
     let heldErr = '';
@@ -356,7 +367,9 @@ async function runOnce(run) {
     try {
       ctrl.exec('pragma busy_timeout = 5000');
       ctrl.exec('begin immediate');
-      ctrl.prepare("insert into backup_runs (id, task_id, trigger, status, started_at, created_at) values ('wal-trace-marker', null, 'manual', 'running', ?, ?)").run(Date.now(), Date.now());
+      ctrl
+        .prepare("insert into backup_runs (id, task_id, trigger, status, started_at, created_at) values ('wal-trace-marker', null, 'manual', 'running', ?, ?)")
+        .run(Date.now(), Date.now());
       ctrl.exec('rollback');
       record.rollbackControl = { writerInserted: true };
     } finally {
@@ -369,7 +382,10 @@ async function runOnce(run) {
 
     /* Step C — fresh-reader child process (spawnSync, Pattern 2). */
     const freshRes = spawnSync(process.execPath, [writeChild(childDir, 'fresh-reader.mjs', freshReaderScript(dbPath))], {
-      cwd: ROOT, env: { ...process.env }, encoding: 'utf8', timeout: 20000,
+      cwd: ROOT,
+      env: { ...process.env },
+      encoding: 'utf8',
+      timeout: 20000,
     });
     if (freshRes.status !== 0 || !freshRes.stdout) throw new Error(`fresh reader failed (status=${freshRes.status}): ${freshRes.stderr}`);
     record.freshReader = JSON.parse(freshRes.stdout);
@@ -392,7 +408,10 @@ async function runOnce(run) {
 
     /* Step E — POST-HOC checkpoint probe (TERMINAL evidence only). */
     const cpRes = spawnSync(process.execPath, [writeChild(childDir, 'checkpoint-probe.mjs', checkpointProbeScript(dbPath))], {
-      cwd: ROOT, env: { ...process.env }, encoding: 'utf8', timeout: 20000,
+      cwd: ROOT,
+      env: { ...process.env },
+      encoding: 'utf8',
+      timeout: 20000,
     });
     if (cpRes.status !== 0 || !cpRes.stdout) throw new Error(`checkpoint probe failed (status=${cpRes.status}): ${cpRes.stderr}`);
     record.postHocCheckpoint = JSON.parse(cpRes.stdout);
@@ -402,10 +421,7 @@ async function runOnce(run) {
        Held-reader fields NEVER enter this verdict (Pitfall 3). */
     record.rollbackControl.freshReaderCount = record.freshReader.markerCount;
     record.rollbackControlClean = record.freshReader.markerCount === 0;
-    record.outcome
-      = record.writerApiConfirmedRow && record.rollbackControlClean && !record.freshReaderSawCommittedRow
-        ? 'reproduced'
-        : 'normal';
+    record.outcome = record.writerApiConfirmedRow && record.rollbackControlClean && !record.freshReaderSawCommittedRow ? 'reproduced' : 'normal';
     record.timings = { ...timings, totalMs: Date.now() - t0 };
     return record;
   } finally {
@@ -440,17 +456,28 @@ walMaybe(`WAL visibility trace: 147 held-upload replay, fresh-vs-held two-proces
        else can fail; never accumulate all N runs in memory. */
     fs.appendFileSync(ARTIFACT, JSON.stringify(record) + '\n');
     if (!record.freshReaderSawCommittedRow) reproductions.push(run);
-    console.log(`[wal-trace] run ${run}/${N}: outcome=${record.outcome} freshCount=${record.freshReader?.count} writerConfirmed=${record.writerApiConfirmedCount} heldReRead=${record.heldReader?.heldReRead} afterTxEnd=${record.heldReader?.afterTxEnd} totalMs=${record.timings?.totalMs}`);
+    console.log(
+      `[wal-trace] run ${run}/${N}: outcome=${record.outcome} freshCount=${record.freshReader?.count} writerConfirmed=${record.writerApiConfirmedCount} heldReRead=${record.heldReader?.heldReRead} afterTxEnd=${record.heldReader?.afterTxEnd} totalMs=${record.timings?.totalMs}`,
+    );
   }
 
   /* Artifact integrity: exactly N new JSON lines, each valid JSON. */
   const lines = fs.readFileSync(ARTIFACT, 'utf8').trim().split('\n');
-  const parsed = lines.map(l => { const r = JSON.parse(l); assert.ok(r.writerApiConfirmedRow !== undefined && r.freshReader && r.heldReader && r.rollbackControl && r.postHocCheckpoint, `record missing required fields: ${l.slice(0, 120)}`); return r; });
+  const parsed = lines.map(l => {
+    const r = JSON.parse(l);
+    assert.ok(
+      r.writerApiConfirmedRow !== undefined && r.freshReader && r.heldReader && r.rollbackControl && r.postHocCheckpoint,
+      `record missing required fields: ${l.slice(0, 120)}`,
+    );
+    return r;
+  });
   assert.ok(parsed.length >= N, `artifact has ${parsed.length} records, expected >= ${N}`);
 
   /* One-line summary (D-02 environment pinning at runtime). */
   const last = parsed[parsed.length - 1];
-  console.log(`[wal-trace] summary: runs=${N} reproduced=${reproductions.length} normal=${N - reproductions.length} node=${process.version} sqlite=${last.freshReader?.sqlite ?? 'n/a'} fsType=${JSON.stringify(last.freshReader?.fs ?? null)} artifact=${ARTIFACT}`);
+  console.log(
+    `[wal-trace] summary: runs=${N} reproduced=${reproductions.length} normal=${N - reproductions.length} node=${process.version} sqlite=${last.freshReader?.sqlite ?? 'n/a'} fsType=${JSON.stringify(last.freshReader?.fs ?? null)} artifact=${ARTIFACT}`,
+  );
 
   /* Refutation contract (D-02): the faithful replay's fresh-reader control
      must show immediate committed-row visibility on EVERY run. Any miss

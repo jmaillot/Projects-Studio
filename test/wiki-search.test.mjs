@@ -392,7 +392,10 @@ test('a stale in-flight render never overwrites a newer query output (hit → mi
     await tick();
 
     const slugs = dom.results.children.map(c => c.href);
-    assert.ok(slugs.some(h => h.endsWith('/beta-page')), "the newest query's hits are rendered");
+    assert.ok(
+      slugs.some(h => h.endsWith('/beta-page')),
+      "the newest query's hits are rendered",
+    );
     assert.ok(!slugs.some(h => h.endsWith('/alpha-page')), 'the older dispatch never overwrites the newer render');
     handle.destroy();
   } finally {

@@ -117,7 +117,13 @@ test('the scanner exports its contract and imports nothing but node:fs, node:pat
   assert.equal(typeof scanSource, 'function');
   assert.equal(typeof main, 'function');
   assert.ok(EXCLUDED_FILES instanceof Set);
-  assert.deepEqual([...EXCLUDED_FILES].sort(), ['src/core/wiki-site.js', 'src/data/seed.js', 'src/lib/timezones.js', 'src/lib/vendor/qrcode.js', 'src/wiki/search.js']);
+  assert.deepEqual([...EXCLUDED_FILES].sort(), [
+    'src/core/wiki-site.js',
+    'src/data/seed.js',
+    'src/lib/timezones.js',
+    'src/lib/vendor/qrcode.js',
+    'src/wiki/search.js',
+  ]);
   const source = fs.readFileSync(path.join(REPO_ROOT, 'scripts/i18n-scan.mjs'), 'utf8');
   const imports = [...source.matchAll(/^import\s+(?:.*?from\s+)?'([^']+)'/gm)].map(m => m[1]);
   /* './locales.mjs' is the shared locale scan: the scanner's LOCALE_NAMES are derived

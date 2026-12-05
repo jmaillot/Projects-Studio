@@ -99,7 +99,11 @@ Full detail: [milestones/v3.21-ROADMAP.md](milestones/v3.21-ROADMAP.md)
   2. A real HTTP 404 wiki page renders a breadcrumb whose home link is a named same-language anchor (Home / Accueil) — never an empty anchor — followed by the non-link current page
   3. All 64 successful wiki page bodies remain byte-identical (66-route corpus comparison shows exactly two audited 404-breadcrumb deltas); HTTP 404 status, indexing, ranking and SPA localization are unchanged
   4. The existing Playwright wiki fence (extended for both locales, real 404 + recovery navigation, settled/stale search) passes 10× consecutive at retries=0
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+- [ ] 148-01-PLAN.md — WUX-01: search empty state + error state + aria-live + stale-async guard (client, CSS, shell attribute, unit fence)
+- [ ] 148-02-PLAN.md — WUX-02: named 404 breadcrumb + escaped slug body copy, D-12/D-13 fences (server, unit pins, e2e)
 **UI hint**: yes
 
 ### Phase 149: T2 Deterministic Replay Stabilization
@@ -124,7 +128,10 @@ Plans:
   2. The diagnosis explicitly rules in/out each hypothesis: producer failed/delayed, observer error, wrong run/DB identity, true WAL-visibility failure — with file:line evidence
   3. The poll still waits on the specific run's persisted snapshot milestone with its existing bounded deadline and actionable diagnostics — no timeout extension, no retries, no observer switch
   4. If evidence stays inconclusive, the red is retained as a named item and escalated — never declared fixed from green reruns
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 150-01-PLAN.md — Instrument both pollDb copies: error ring, fork probe, evidence-in-rejection bundle (D-01..D-04, D-06)
+- [ ] 150-02-PLAN.md — Occurrence hunt (natural → bounded stress) + hypothesis disposition table / retain-and-escalate (D-05, D-07)
 
 ### Phase 151: WAL-Visibility Reproduction or Refutation
 **Goal**: The Phase 147 WAL-visibility divergence is either reproduced at the application level with a two-process controlled trace, or honestly refuted — the finding is documented with file:line evidence either way, with no checkpoint used as a diagnosis shortcut.
@@ -133,7 +140,12 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. A two-process controlled trace (separate from the D-89 track unless tracing connects them) captures effective journal modes, checkpoint result rows, reader-snapshot state, DB/WAL/SHM file identities and handle-close ordering under the Phase 147 held-upload interleaving
   2. Fresh-transaction visibility vs held-snapshot staleness are measured as separate comparisons; uncommitted and rolled-back writes stay invisible; no test-triggered checkpoint, no writer-shutdown-ordering proof
-  3. The finding is documented with file:line evidence as either reproduced-defect or refuted — a non-reproduction is labeled honestly and escalated, not papered over
+   3. The finding is documented with file:line evidence as either reproduced-defect or refuted — a non-reproduction is labeled honestly and escalated, not papered over
+**Plans:** 2 plans
+
+Plans:
+- [ ] 151-01-PLAN.md — Gated two-process WAL-visibility trace harness (faithful 147 replay + N-run driver)
+- [ ] 151-02-PLAN.md — Refutation protocol execution + 151-WAL-TRACE-FINDING.md verdict (reproduced/refuted + 152 routing)
 **Plans**: TBD
 
 ### Phase 152: Evidence-Backed Remediation (Conditional)

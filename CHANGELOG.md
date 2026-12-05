@@ -7,6 +7,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.21.5] — 2026-12-05 — CI flake stabilization close-out (Phase 147, patch)
+
+- Test-harness owned-readiness gate: `startServer` now requires the spawned child's own successful listen output before declaring readiness — a foreign responder on the probed port can no longer satisfy a boot. Root cause of the group-mappings PATCH ladder CI flake (wrong-child DB adoption, CI run 47284043410).
+- Deterministic backup manual-overlap test: hold/release S3 sink pins the sweep-during-active-run window exactly; refusal-row assertions read through the server's own API surfaces. Root cause: cross-connection SQLite WAL-visibility lag, not a scheduler defect.
+- No runtime changes — `server.js`, `db-adapter.mjs`, `export/backup.js` byte-identical; test-only fix surfaces; zero new dependencies.
+
 ## [3.21.4] — 2026-12-04 — Phase 146 planning docs (patch)
 
 - No code changes — planning-session release: captured Phase 146 context (`docs(146)`) and state update.

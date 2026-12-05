@@ -14,7 +14,7 @@
 ### Flake Stabilization
 
 - [x] **FLK-01**: The tfa-multi-factor T2 case is stabilized test-only by deterministically replaying the exact TOTP code that T1 accepted while it is still within the verifier window (server-side clock control reaching the verifier process), proving the existing replay rejection fires — no code generation variance, no retry masking
-- [ ] **FLK-02**: The D-89 restore-instance pollDb timeout red is diagnosed with captured failure evidence on the unchanged storage baseline: the poll waits on the specific run's persisted snapshot milestone with a bounded deadline and actionable diagnostics (restore-stage failure vs observer failure vs stale read distinguished) — the fix is the smallest demonstrated correction, never an extended timeout; if evidence stays inconclusive, the red is retained as a named item and escalated, not declared fixed from green reruns
+- [x] **FLK-02**: The D-89 restore-instance pollDb timeout red is diagnosed with captured failure evidence on the unchanged storage baseline: the poll waits on the specific run's persisted snapshot milestone with a bounded deadline and actionable diagnostics (restore-stage failure vs observer failure vs stale read distinguished) — the fix is the smallest demonstrated correction, never an extended timeout; if evidence stays inconclusive, the red is retained as a named item and escalated, not declared fixed from green reruns
 
 ### Storage Adapter
 
@@ -44,7 +44,7 @@
 | WUX-01 | 148 | Complete |
 | WUX-02 | 148 | Complete |
 | FLK-01 | 149 | Complete |
-| FLK-02 | 150 (diagnostic) + 152 (fix) | Pending |
+| FLK-02 | 150 (diagnostic) + 152 (fix) | Complete |
 | STO-01 | 151 | Pending |
 | STO-02 | 152 (conditional — collapses to evidence-recording if STO-01 refutes) | Pending |
 

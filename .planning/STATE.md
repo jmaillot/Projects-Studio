@@ -4,16 +4,16 @@ milestone: v3.22
 milestone_name: Wiki UX Gaps & Flake Chase
 current_phase: 148
 status: verifying
-stopped_at: Completed 149-01-PLAN.md
-last_updated: "2026-12-05T20:21:16.964Z"
+stopped_at: Completed 150-01 and 150-02 plans (FLK-02 diagnostic half)
+last_updated: "2026-12-05T20:49:47.344Z"
 last_activity: 2026-12-05
 last_activity_desc: v3.22 ROADMAP.md created (Phases 148-153)
-state_head: 1dcf7261ff034f038dca0a4620e92fa5e9c39d79
+state_head: 7343cd75cd970b464f7f25cd1142697edb8f23bf
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 7
-  completed_plans: 3
+  completed_plans: 5
   percent: 0
 current_phase_name: not started — roadmap created
 ---
@@ -53,6 +53,8 @@ Last activity: 2026-12-05 — 149-01 executed (T2 rewrite + T2b, D-08 proof 20/2
 | Phase 148 P01 | 35m | 3 tasks | 6 files |
 | Phase 148 P02 | 25m | 2 tasks | 4 files |
 | Phase 149 P01 | 13 min | 3 tasks | 2 files |
+| Phase 150 P01 | 25m | 3 tasks | 2 files |
+| Phase 150 P02 | 20m | 2 tasks | 2 files |
 
 ## Requirements Coverage (6/6 mapped)
 
@@ -85,6 +87,8 @@ Last activity: 2026-12-05 — 149-01 executed (T2 rewrite + T2b, D-08 proof 20/2
 - [Phase 148]: Search copy lives in SEARCH_COPY {en,fr} in-file catalogue; src/wiki/search.js added to i18n-scan EXCLUDED_FILES (wiki decoupled-catalogue discipline)
 - [Phase 148]: 404 crumbHomeLabel is an explicit renderPage opt threaded only from wikiNotFoundPage (no || fallback); wikiNotFoundPage slug param defaulted
 - [Phase 149]: T2 determinism via capture-then-replay with exact step-identity assert; T2b N+1 contrast; x20 harness selector '^T2:|^T2b:' (regex '^T2:' alone misses T2b)
+- [Phase 150]: D-89: probeRow optional config captures raw run rows in fork bundles (predicate-filtered read alone hides status/stage)
+- [Phase 150]: D-89 diagnosis: honest non-reproduction under D-07 protocol (1 natural + 10 isolated + 3 concurrency-2, all green); red retained, not fixed
 
 ### Blockers
 
@@ -99,8 +103,8 @@ Last activity: 2026-12-05 — 149-01 executed (T2 rewrite + T2b, D-08 proof 20/2
 
 ## Session Continuity
 
-**Last session:** 2026-12-05T20:21:05.402Z
-**Stopped at:** Completed 149-01-PLAN.md
+**Last session:** 2026-12-05T20:49:41.657Z
+**Stopped at:** Completed 150-01 and 150-02 plans (FLK-02 diagnostic half)
 **Resume file:** None
 
 ## Deferred Items

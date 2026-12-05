@@ -136,10 +136,10 @@ Plans:
   3. The poll still waits on the specific run's persisted snapshot milestone with its existing bounded deadline and actionable diagnostics — no timeout extension, no retries, no observer switch
   4. If evidence stays inconclusive, the red is retained as a named item and escalated — never declared fixed from green reruns
 
-**Plans:** 2 plans
+**Plans:** 2/2 plans executed
 Plans:
-- [ ] 150-01-PLAN.md — Instrument both pollDb copies: error ring, fork probe, evidence-in-rejection bundle (D-01..D-04, D-06)
-- [ ] 150-02-PLAN.md — Occurrence hunt (natural → bounded stress) + hypothesis disposition table / retain-and-escalate (D-05, D-07)
+- [x] 150-01-PLAN.md — Instrument both pollDb copies: error ring, fork probe, evidence-in-rejection bundle (D-01..D-04, D-06)
+- [x] 150-02-PLAN.md — Occurrence hunt (natural → bounded stress) + hypothesis disposition table / retain-and-escalate (D-05, D-07)
 
 ### Phase 151: WAL-Visibility Reproduction or Refutation
 

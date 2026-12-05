@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v3.22
 milestone_name: Wiki UX Gaps & Flake Chase
 status: planning
-last_updated: "2026-12-05T17:07:45.495Z"
+last_updated: "2026-12-05T18:00:00.000Z"
 last_activity: 2026-12-05
 progress:
-  total_phases: 0
+  total_phases: 6
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -18,15 +18,15 @@ progress:
 ## Project Reference
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
-- **Current milestone:** v3.21 Stabilization & Debt Clearing (started 2026-12-04) — Phases 145-147
-- **Current focus:** Milestone v3.21 archived (SHIPPED 2026-12-05, tag v3.21.5) — awaiting next milestone definition
+- **Current milestone:** v3.22 Wiki UX Gaps & Flake Chase (started 2026-12-05) — Phases 148-153
+- **Current focus:** v3.22 roadmap created (6 phases, 6/6 requirements mapped) — next step `/gsd-plan-phase 148`; phases 148-151 are parallel-safe (disjoint file sets), 152 gates on both diagnoses, 153 is the close-out gate
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 148 (not started — roadmap created)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-12-05 — Milestone v3.22 started
+Status: Roadmap created, awaiting phase planning
+Last activity: 2026-12-05 — v3.22 ROADMAP.md created (Phases 148-153)
 
 ## Performance Metrics
 
@@ -46,13 +46,16 @@ Last activity: 2026-12-05 — Milestone v3.22 started
 | Phase 147 P02 | 36m | 2 tasks | 4 files |
 | Phase 147 P03 | 42m | 3 tasks | 7 files |
 
-## Requirements Coverage (5/5 mapped)
+## Requirements Coverage (6/6 mapped)
 
 | Phase | Requirements |
 |-------|--------------|
-| 145 | WIKI-01 |
-| 146 | WIKI-02, OIDC-01 |
-| 147 | CI-01, HYG-01 |
+| 148 | WUX-01, WUX-02 |
+| 149 | FLK-01 |
+| 150 | FLK-02 (diagnostic half) |
+| 151 | STO-01 |
+| 152 | STO-02, FLK-02 (fix half) |
+| 153 | (integration gate — validates all six) |
 
 ## Accumulated Context
 

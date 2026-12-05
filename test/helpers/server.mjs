@@ -82,7 +82,9 @@ export async function startServer({ dataDir = null, env = {}, port = null } = {}
      requires THIS child's own successful listen output in addition to the
      config answer, bounds each fetch, and fails explicitly on exit/error. */
   let spawnError = null;
-  child.once('error', err => { spawnError = err; });
+  child.once('error', err => {
+    spawnError = err;
+  });
   const deadline = Date.now() + 12_000;
   let ready = false;
   while (!ready && Date.now() < deadline && child.exitCode === null) {
@@ -105,11 +107,12 @@ export async function startServer({ dataDir = null, env = {}, port = null } = {}
   if (!ready) {
     child.kill('SIGKILL');
     if (owned) fs.rmSync(dir, { recursive: true, force: true });
-    const why = child.exitCode !== null
-      ? `child exited with code ${child.exitCode} (bind failure or boot error)`
-      : spawnError
-        ? `spawn error: ${spawnError.message}`
-        : `readiness timeout after ${12_000 - (deadline - Date.now())}ms — no owned listen output`;
+    const why =
+      child.exitCode !== null
+        ? `child exited with code ${child.exitCode} (bind failure or boot error)`
+        : spawnError
+          ? `spawn error: ${spawnError.message}`
+          : `readiness timeout after ${12_000 - (deadline - Date.now())}ms — no owned listen output`;
     throw new Error(`server did not start on ${base} — ${why}\n${output}`);
   }
 

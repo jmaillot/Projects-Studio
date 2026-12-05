@@ -431,13 +431,13 @@ test('startServer boot ownership: a foreign responder cannot satisfy readiness; 
      pre-fix RED state and the post-fix GREEN state). */
   const boot = startServer({ port: decoyPort });
   let adopted = null;
-  boot.then(s => { adopted = s; }).catch(() => {});
+  boot
+    .then(s => {
+      adopted = s;
+    })
+    .catch(() => {});
   try {
-    await assert.rejects(
-      boot,
-      /did not start/,
-      'a foreign 200 on the probed port must NOT satisfy readiness (wrong-child guard, T-147-01)',
-    );
+    await assert.rejects(boot, /did not start/, 'a foreign 200 on the probed port must NOT satisfy readiness (wrong-child guard, T-147-01)');
   } finally {
     if (adopted) await adopted.stop();
     await new Promise(resolve => decoy.close(resolve));

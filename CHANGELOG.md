@@ -5,7 +5,7 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.21.8] — 2026-12-05 — v3.22 wave A: wiki UX + flake stabilization (Phases 148–151)
+## [3.21.9] — 2026-12-05 — v3.22 wave A: wiki UX + flake stabilization (Phases 148–151)
 
 ## [Unreleased]
 

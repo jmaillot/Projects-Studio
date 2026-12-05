@@ -96,3 +96,20 @@ record as deferred; the deferral itself is unchanged carried debt (ROADMAP §Con
 - Root-cause trace (PATCH ladder): [147-PATCH-EVIDENCE.md](147-PATCH-EVIDENCE.md)
 - Root-cause trace (backup overlap): [147-BACKUP-EVIDENCE.md](147-BACKUP-EVIDENCE.md)
 - Raw logs of all 40 isolated rounds: `/tmp/opencode/147-03-patch-x20.log`, `/tmp/opencode/147-03-backup-x20.log` (session-scoped; the tables above are the durable record)
+
+## Current lint and format (D-03/D-04 — current-state evidence only)
+
+**Date:** 2026-12-05 · **Tested SHA:** `8d0778585c1c7f2754ef463e1f23d8070deebb32` (recorded via `git rev-parse HEAD` immediately before measurement)
+**Versions (actual, from local binaries):** ESLint `v10.15.0` (`./node_modules/.bin/eslint --version`, exit 0) · Prettier `3.10.1` (`./node_modules/.bin/prettier --version`, exit 0)
+
+| Gate | Exact command | Exit | Verbatim output |
+|---|---|---|---|
+| Lint | `npm run lint` | 0 | `> projects-studio@3.21.5 lint` / `> eslint .` — no findings, no output beyond the script banner |
+| Format | `npx prettier --check .` | 0 | `Checking formatting...` / `All matched files use Prettier code style!` |
+
+Per D-04 this records current state only — no rule-history audit, no archaeology, no code
+edited to discharge remembered debt. The gates were run twice: the first pass caught
+format drift on `test/backup-scheduler.test.mjs` left by 147-02's fix (fixed format-only,
+commit `8d077858`, semantics re-verified 13/13); the recorded exits above are the final
+run on the committed candidate at the tested SHA. No gate waived.
+

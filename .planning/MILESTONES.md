@@ -45,6 +45,8 @@
 
 **Known gaps / carried debt (2 pre-existing, non-blocking):** backup-scheduler test flake under concurrency 2 (environmental, serial gate sanctioned) · 4 accepted eslint errors (`oidc.js:175/:177`, `test/oidc-docs.test.mjs:219/:225`) untouched by design.
 
+2026-12-05: discharged — gates verified green on HEAD `8d0778585c1c7f2754ef463e1f23d8070deebb32`, lint+prettier exit 0, evidence in [147 phase artifact](phases/147-ci-stabilization-green-baseline-close-out/147-GATES-EVIDENCE.md).
+
 **Full detail:** [milestones/v3.18-ROADMAP.md](milestones/v3.18-ROADMAP.md) · requirements archive: [milestones/v3.18-REQUIREMENTS.md](milestones/v3.18-REQUIREMENTS.md) · audit: [milestones/v3.18-MILESTONE-AUDIT.md](milestones/v3.18-MILESTONE-AUDIT.md).
 
 ---

@@ -427,12 +427,16 @@ test('90-review WR-01: the staged S3-fallback temp never outlives the response o
    lifetime keeps the WAL alive and every read honest. */
 import { DatabaseSync } from 'node:sqlite';
 const openReader = srv => {
-  const ro = new DatabaseSync(srv.dbPath);
-  ro.exec('pragma busy_timeout = 5000');
+  const db = new DatabaseSync(srv.dbPath);
+  db.exec('pragma busy_timeout = 5000');
   return {
-    get: (sql, ...params) => ro.prepare(sql).get(...params),
-    all: (sql, ...params) => ro.prepare(sql).all(...params),
-    close: () => ro.close(),
+    /* Phase 150 D-03: the fork probe's reader leg rides this persistent
+       handle (raw + dbPath exposed for the timeout-branch probe only). */
+    raw: db,
+    dbPath: srv.dbPath,
+    get: (sql, ...params) => db.prepare(sql).get(...params),
+    all: (sql, ...params) => db.prepare(sql).all(...params),
+    close: () => db.close(),
   };
 };
 
@@ -442,18 +446,90 @@ const userIdByEmail = (ro, email) => {
   const row = ro.get('select id from users where email = ?', email);
   return row?.id;
 };
-const pollDb = (ro, read, { timeoutMs = 20000 } = {}) =>
+/* ---------- Phase 150 D-89 failure-path diagnostics (D-01/D-02/D-03, permanent per D-06) ----------
+   Everything below lives on the TIMEOUT path only: green runs pay zero cost and open no
+   extra handles. Probe legs set busy_timeout = 5000 FIRST (T-45) and close in finally
+   BEFORE the rejection propagates (WAL-removal-on-close hazard). The probe is strictly
+   observation-only — its results never influence polling, resolution, or retry, and a
+   checkpoint is never applied as a remedy. */
+const forkProbeLeg = (dbPath, probeRow, read) => {
+  let conn;
+  try {
+    conn = new DatabaseSync(dbPath);
+    conn.exec('pragma busy_timeout = 5000');
+    const row = (probeRow ? probeRow(conn) : read(conn)) ?? null;
+    return {
+      row,
+      checkpoint: conn.prepare('pragma wal_checkpoint(PASSIVE)').get() ?? null,
+      journal_mode: conn.prepare('pragma journal_mode').get() ?? null,
+      t: Date.now(),
+    };
+  } catch (e) {
+    return { row: null, error: { message: e?.message, code: e?.code }, t: Date.now() };
+  } finally {
+    try {
+      conn?.close();
+    } catch {
+      /* already closed */
+    }
+  }
+};
+const pollDb = (ro, read, { timeoutMs = 20000, predicate = 'caller-supplied predicate', probeRow = null } = {}) =>
   new Promise((resolve, reject) => {
     const deadline = Date.now() + timeoutMs;
-    const tick = () => {
+    /* D-01 ring: sanitized read-error capture (message + code only — no SQL text,
+       no query params, no fixture data). Deduped on code|message, capped at 10
+       distinct entries. Replaces the silently-swallowing bare catch. */
+    const errors = [];
+    const noteError = e => {
+      const key = `${e?.code}|${e?.message}`;
+      if (errors.length < 10 && !errors.some(x => `${x.code}|${x.message}` === key))
+        errors.push({ t: Date.now(), message: e?.message, code: e?.code });
+    };
+    let ticks = 0;
+    const tick = async () => {
+      ticks++;
       let v = null;
       try {
         v = read(ro);
-      } catch {
-        /* transient read trouble — keep polling */
+      } catch (e) {
+        /* transient read trouble — keep polling, but capture it for the timeout evidence */
+        noteError(e);
       }
       if (v) return resolve(v);
-      if (Date.now() > deadline) return reject(new Error('pollDb timeout'));
+      if (Date.now() > deadline) {
+        /* Single terminal deadline branch — the ONLY async work in the tick path
+           (unhandled-rejection discipline). Awaited fork probe (D-03), then the
+           evidence bundle rides the rejection (D-02). The reader leg uses the
+           caller's persistent handle (never closed here — WAL-removal-on-close
+           hazard); the writer leg opens/closes its own connection above. */
+        const fork = ro?.dbPath ? forkProbeLeg(ro.dbPath, probeRow, read) : { row: null, error: { message: 'no dbPath on reader handle', code: null }, t: Date.now() };
+        let reader = { row: null, error: { message: 'no raw handle on reader', code: null }, t: Date.now() };
+        try {
+          reader = {
+            row: (probeRow ? probeRow(ro.raw) : read(ro.raw)) ?? null,
+            checkpoint: ro.raw.prepare('pragma wal_checkpoint(PASSIVE)').get() ?? null,
+            journal_mode: ro.raw.prepare('pragma journal_mode').get() ?? null,
+            t: Date.now(),
+          };
+        } catch (e) {
+          reader = { row: null, error: { message: e?.message, code: e?.code }, t: Date.now() };
+        }
+        return reject(
+          new Error(
+            'pollDb timeout — ' +
+              JSON.stringify({
+                predicate,
+                errors,
+                writer: fork,
+                reader,
+                dbPath: ro?.dbPath ?? null,
+                deadlineMs: timeoutMs,
+                ticks,
+              }),
+          ),
+        );
+      }
       setTimeout(tick, 40);
     };
     tick();
@@ -576,7 +652,11 @@ test('89-05 DR route phrase matrix: missing / wrong / near-miss confirmPhrase �
         const r = db.get("select * from restore_runs where id = ? and trigger = 'instance'", ok.data.runId) ?? null;
         return r?.snapshot_tag === 'pre_restore' ? r : null;
       },
-      { timeoutMs: 60000 },
+      {
+        timeoutMs: 60000,
+        predicate: "restore_runs row (trigger 'instance') with snapshot_tag === 'pre_restore'",
+        probeRow: db => db.get('select * from restore_runs where id = ?', ok.data.runId),
+      },
     );
     assert.ok(row, 'the start row exists with trigger instance');
     assert.equal(row.snapshot_tag, 'pre_restore', 'flag 1: the pre_restore tag rides the restore_runs row');
@@ -617,7 +697,11 @@ test('89-05 DR route E2E: the run lands done; every session INCLUDING the Super-
     const ok = await admin.post('/api/backup/restore/instance', { runId, confirmPhrase: 'RESTORE-INSTANCE' });
     assert.equal(ok.status, 200, `trigger: ${JSON.stringify(ok.data)}`);
 
-    const done = await pollDb(ro, db => db.get('select * from restore_runs where id = ? and status = ?', ok.data.runId, 'done') ?? null, { timeoutMs: 60000 });
+    const done = await pollDb(
+      ro,
+      db => db.get('select * from restore_runs where id = ? and status = ?', ok.data.runId, 'done') ?? null,
+      { timeoutMs: 60000, predicate: "restore_runs row with status 'done'", probeRow: db => db.get('select * from restore_runs where id = ?', ok.data.runId) },
+    );
     assert.ok(done, 'the DR run lands done');
     const summary = JSON.parse(done.summary);
     /* Shape-level: the fresh route world carries NO operational rows
@@ -654,9 +738,15 @@ test('89-05 DR route CR regression: a rotated-away archive (local file gone) ref
     const res = await admin.post('/api/backup/restore/instance', { runId, confirmPhrase: 'RESTORE-INSTANCE' });
     assert.equal(res.status, 200, `trigger accepted (fire-and-forget): ${JSON.stringify(res.data)}`);
 
-    const failed = await pollDb(ro, db => db.get("select * from restore_runs where id = ? and status = 'failed'", res.data.runId) ?? null, {
-      timeoutMs: 60000,
-    });
+    const failed = await pollDb(
+      ro,
+      db => db.get("select * from restore_runs where id = ? and status = 'failed'", res.data.runId) ?? null,
+      {
+        timeoutMs: 60000,
+        predicate: "restore_runs row with status 'failed'",
+        probeRow: db => db.get('select * from restore_runs where id = ?', res.data.runId),
+      },
+    );
     assert.ok(failed, 'the run row flips to failed');
     assert.match(String(failed.error ?? ''), /restoreArchiveMissing/, 'the refusal is keyed restoreArchiveMissing');
 

@@ -331,10 +331,10 @@ Threat patterns: none new; the trace must not weaken the suite's existing fences
 | A3 | 147's "same-connection count = 2" diagnostic was not provably inside a committed window (basis of H-A) | Hypothesis table | If the removed 147 trace provably read post-commit state, H-A weakens — the replay measures it regardless, so the verdict is unaffected; only the narrative shifts |
 | A4 | JSONL artifact location under `.planning/phases/151-.../` is committable (no secrets in records) | Pattern 4 | Move artifact to /tmp if oversized; records contain paths/inodes only |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Exact held-reader mechanism (Connection hold vs read-transaction hold).** What we know: Comparison 2 wants a pinned snapshot; a bare open connection does not pin. Recommendation: hold via explicit `begin` + one read; if `pragma data_version` deltas are ambiguous (A1), both connection-hold and tx-hold variants run in the shrink phase — D-03 covers this as a factor.
-2. **Whether the concurrency-2 variant belongs inside the driver or as a separate invocation.** What we know: `node --test` concurrency is per-file, not per-test. Recommendation: driver = sequential N runs in one process (deterministic); concurrency-2 = separate documented invocation recorded in the artifact index. Planner should keep them as two tasks.
+1. **Exact held-reader mechanism (Connection hold vs read-transaction hold).** RESOLVED — both variants were adopted into the D-03 factor list ("held-tx vs connection-hold for the held reader") exercised by 151-02 Task 2, and Plan 01 Step D implements the pinned snapshot as `begin` + one read before the sweep fires (begin+read pin).
+2. **Whether the concurrency-2 variant belongs inside the driver or as a separate invocation.** RESOLVED — adopted as a separate documented invocation outside the sequential driver per Plan 01 Task 2's separate-invocation shape (the 147-BACKUP-EVIDENCE.md:34 invocation shape documented as a comment; the driver stays sequential inside one process, as recommended).
 
 ## Sources
 

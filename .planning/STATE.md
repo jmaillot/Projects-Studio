@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.21
-milestone_name: Stabilization & Debt Clearing
-current_phase: 147
-status: completed
-stopped_at: Phase 147 complete — all phases complete
-last_updated: "2026-12-05T16:37:23.486Z"
+milestone: v3.22
+milestone_name: Wiki UX Gaps & Flake Chase
+status: planning
+last_updated: "2026-12-05T17:07:45.495Z"
 last_activity: 2026-12-05
-last_activity_desc: Phase 147 complete
-state_head: d562ae916dc406a501394e08c79f14351438f69a
 progress:
-  total_phases: 3
-  completed_phases: 1
-  total_plans: 7
-  completed_plans: 7
-  percent: 33
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # STATE.md — Projects Studio
@@ -27,12 +23,10 @@ progress:
 
 ## Current Position
 
-Phase: 147
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-12-05 — Phase 147 complete
-
-Progress: [████████████████████] 7/7 plans (100%)
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-12-05 — Milestone v3.22 started
 
 ## Performance Metrics
 

@@ -4,7 +4,7 @@
 
 ## Current State
 
-**Shipped:** v3.21 Stabilization & Debt Clearing (2026-12-05, tag v3.21.5 → f326fde1, GHCR published). Phases 145-147: wiki switcherTarget dedupe (byte-identical, WR-01/WR-02 hardened), wiki Playwright HTTP fence (10× at retries=0, independent CI job), inert OIDC client getter removed, PATCH-ladder + backup-overlap flakes root-caused and stabilized (×20 proofs, no masking), lint/format discharge recorded. Suite baseline 3371 tests / 3339 pass / 0 fail / 32 skipped, exit 0. Next milestone not yet defined — standing candidates in ROADMAP.md (Next Milestone section).
+**Shipped:** v3.21 Stabilization & Debt Clearing (2026-12-05, tag v3.21.5 → f326fde1, GHCR published). Phases 145-147: wiki switcherTarget dedupe (byte-identical, WR-01/WR-02 hardened), wiki Playwright HTTP fence (10× at retries=0, independent CI job), inert OIDC client getter removed, PATCH-ladder + backup-overlap flakes root-caused and stabilized (×20 proofs, no masking), lint/format discharge recorded. Suite baseline 3371 tests / 3339 pass / 0 fail / 32 skipped, exit 0. **v3.22 Wiki UX Gaps & Flake Chase started 2026-12-05** — all standing candidates moved in (see Current Milestone).
 
 ## Current State
 
@@ -16,25 +16,20 @@
 
 ## Current Milestone
 
-**v3.21 — Stabilization & Debt Clearing** (started 2026-12-04)
+**v3.22 — Wiki UX Gaps & Flake Chase** (started 2026-12-05)
 
-**Goal:** Clear all standing carried debt — wiki loose ends, the inert OIDC getter, CI flakes, and the red lint gates — to return the project to a fully green, zero-debt baseline.
+**Goal:** Close the two deferred wiki UX gaps, stabilize the two remaining known flake families (tfa-multi-factor T2, D-89 restore-instance pollDb), and resolve the WAL-visibility adapter finding — on top of the green 3371/0/32 baseline v3.21 established.
 
 **Target features:**
-- Wiki debt (v3.17): remove dead `switcherTarget`, add search empty state, fix empty 404 breadcrumb anchor, add a Playwright fence for the wiki
-- OIDC (v3.16): wire up or remove the inert `api.oidcMode` getter
-- CI flakes: stabilize group-mappings PATCH ladder, tfa-multi-factor T2, backup-scheduler overlap (possibly via `TMPDIR=/dev/shm`)
-- Lint: resolve v3.18's accepted eslint errors so lint/format gates go green
+- Wiki UX (deferred from v3.21): search empty state when a query matches nothing; 404 breadcrumb empty-anchor fix
+- CI flakes: tfa-multi-factor T2 (TOTP 30s step-boundary race) and D-89 restore-instance pollDb timeout (retained main-tip red from the v3.21 close-out) — root-cause per the v3.12/v3.13 protocol, no masking
+- db-adapter WAL-visibility quirk (Phase 147 architectural finding): committed rows invisible to other node:sqlite connections until the writer checkpoints — adapter-level fix with a careful blast-radius check against the sweep/export surfaces
 
-2026-12-05: discharged — gates verified green on HEAD `8d0778585c1c7f2754ef463e1f23d8070deebb32`, lint+prettier exit 0, evidence in [147 phase artifact](phases/147-ci-stabilization-green-baseline-close-out/147-GATES-EVIDENCE.md).
-
-**Constraints:** zero new runtime dependencies, zero DDL, zero pin moves; suite baseline 3371 tests / 0 fail / 32 skipped must hold or improve. Start/stop timer (SEED-261203-7kp) explicitly out of scope — trigger not met.
-
-2026-12-05: baseline triple synced to the observed Phase 147 close-out run — 3371 tests / 3339 pass / 0 fail / 32 skipped, exit 0, undisturbed `npm test` at concurrency 2 on `f326fde1` (evidence: [147-EVIDENCE.md](phases/147-ci-stabilization-green-baseline-close-out/147-EVIDENCE.md)); prior record 3368/0/32 retained in this history.
+**Constraints:** zero new runtime dependencies, zero DDL, zero pin moves; suite baseline 3371 tests / 3339 pass / 0 fail / 32 skipped must hold or improve; wiki UX work must respect the byte-pin/doc-contract fences and the Playwright wiki fence; flake work is root-cause-or-document, never retry masking.
 
 ## Next Milestone Goals
 
-**v3.21 — Stabilization & Debt Clearing (in progress).** Carried candidates all moved into this milestone. Nothing deferred: seed SEED-261203-7kp (start/stop timer) remains NOT a candidate — trigger (logged-usage evidence that preset logging underperforms) not met; do not surface early.
+**v3.22 — Wiki UX Gaps & Flake Chase (in progress).** All standing candidates from v3.21's close moved into this milestone: wiki search empty state, 404 breadcrumb anchor, tfa-multi-factor T2, D-89 pollDb, WAL-visibility adapter quirk. Nothing left deferred except by design: SEED-261203-7kp (start/stop timer) stays dormant — trigger (logged-usage evidence) unmet; do not surface early. SEED-261119-f3w (domain admission rules) trigger not met — needs access-control/invite/SSO milestone.
 
 **v3.20 — shipped 2026-12-04 (Time-Tracking MCP Tools, phase 144).** Standing candidates for the next milestone: the v3.17 wiki debt (dead `switcherTarget`, no search empty state, empty 404 breadcrumb anchor, no Playwright fence for the wiki); the inert `api.oidcMode` getter from v3.16; batched CI-flake stabilization (group-mappings PATCH ladder, tfa-multi-factor T2, backup-scheduler overlap — owner may raise `/tmp` usrquota or use `TMPDIR=/dev/shm`); v3.18's accepted eslint errors. **Not a candidate yet:** start/stop timer (SEED-261203-7kp) — its trigger (logged-usage evidence that preset logging underperforms) is NOT met; do not surface early.
 

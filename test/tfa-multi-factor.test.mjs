@@ -122,6 +122,20 @@ test('T2: the same code is refused on replay — the per-factor last_step guard 
   assert.equal(res.data?.code, 'invalidTfaCode', 'the no-oracle error shape (D-65)');
 });
 
+test('T2b: a code from the NEXT step after a step-N login is genuinely fresh — the guard rejects consumed steps, not codes (D-04)', async () => {
+  /* D-05 test-only seam: production always runs with a real last_step. */
+  zeroFactorSteps();
+  const t = Date.now() / 1000;
+  const ok = await loginTfa(server.base, EMAIL, PASSWORD, totpAt(plainSecret, t));
+  assert.equal(ok.status, 200, `baseline login: ${JSON.stringify(ok.data)}`);
+  assert.equal(factors().filter(f => f.user_id === userIdOf(EMAIL))[0].last_step, Math.floor(t / 30), 'the guard holds the consumed step');
+  /* N+1 direction: the ±1 window admits step+1 (totp.fixture.test.mjs:73-78);
+     the guard passes it because N+1 > last_step N. Two back-to-back HTTP
+     calls — well inside the one-step tolerance (research Pitfall 4). */
+  const res = await loginTfa(server.base, EMAIL, PASSWORD, totpAt(plainSecret, t + 30));
+  assert.equal(res.status, 200, `next-step code authenticates: ${JSON.stringify(res.data)}`);
+});
+
 test('T3: the shared helper decrypts only through requireTotpSecret — never decryptTotpSecret (D-77/D-12)', () => {
   const src = fs.readFileSync(path.join(import.meta.dirname, '..', 'server.js'), 'utf8');
   const at = src.indexOf('function verifyTotpAgainstFactors(');

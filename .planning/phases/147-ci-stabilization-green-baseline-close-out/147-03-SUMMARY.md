@@ -164,3 +164,9 @@ None - no external service configuration required. The release candidate is LOCA
 ---
 *Phase: 147-ci-stabilization-green-baseline-close-out*
 *Completed: 2026-12-05*
+
+## Self-Check: PASSED
+
+- All created/modified files exist on disk (SUMMARY, GATES-EVIDENCE, version surfaces, discharge-note files).
+- All 5 commits verified in `git log` (cad92698, e6830570, 8d077858, b60c7f9e, 1723e5c2); measured `git rev-list --count f85ed8f6..HEAD` = 5 (4 pre-metadata + 1 metadata).
+- Working tree clean; no stubs, no skipped tests, no unrun verifies left behind.

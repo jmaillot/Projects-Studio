@@ -99,3 +99,9 @@ None — changes are test-harness-only; `server.js` byte-identical, so no new ne
 ## Worktree Note
 
 The plan's "separate worktree from 147-02" instruction was superseded by orchestrator dispatch (`use_worktrees: false`): executed on the main working tree, per-task commits on `main` (permitted by `git.allow_default_branch_commits: true`).
+
+## Self-Check: PASSED
+
+- All created/modified files exist on disk (SUMMARY, EVIDENCE, PATTERNS, helper, test file).
+- All 7 commits verified in `git log` (1ffae853, 8db6d45d, 3789ff34, 907fdc5a, 874ce701, b67fa9a2, 22dc363b).
+- Working tree clean; zero `147-TRACE` residue in `test/` and `server.js`.

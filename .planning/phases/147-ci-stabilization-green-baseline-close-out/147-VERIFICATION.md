@@ -177,6 +177,10 @@ Step 7c: N/A — no `scripts/*/tests/probe-*.sh` convention exists in this repos
 
 No gaps. Every must-have truth is verified with codebase and independently re-executed behavioral evidence; both requirements are satisfied; all locked decisions D-01…D-10 were honored; milestone constraints (zero new deps, zero DDL, zero pin moves, improve-only baseline) hold byte-for-byte. The phase goal — a trustworthy fully-green baseline — is met under the candidate-green framing and is now additionally corroborated by a green main-tip run at identical code bytes. The only open item is the owner's formal adjudication of the honestly retained D-89 red (Human Verification §1); per the status decision tree, its existence makes the overall status `human_needed` rather than `passed`.
 
+### Owner adjudication — RESOLVED (2026-12-05)
+
+The owner adjudicated the retained D-89 red as **"chase next milestone"**: the red is accepted as a pre-existing flake of the D-89 restore-instance pollDb family (outside Phase 147's chartered scope), the close-out stands on the proven-green candidate baseline, and the D-89 family stabilization is queued for a future milestone (recorded in this phase's deferred-items.md). With this decision, the single `human_needed` item is closed and the phase verdict is **PASSED**.
+
 ---
 
 _Verified: 2026-12-05T14:10:00Z_

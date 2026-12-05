@@ -28,12 +28,12 @@ progress:
 
 ## Current Position
 
-Phase: 147 (CI Stabilization & Green-Baseline Close-out) — EXECUTING
+Phase: 147 (CI Stabilization & Green-Baseline Close-out) — COMPLETE (verified PASSED, published)
 Plan: 4 of 4
-Status: Executing Phase 147
-Last activity: 2026-12-05 — 147-03 complete: ×20/×20 isolated proof green (40/40), joint run 43/43; release candidate 3.21.5 staged locally; gates green + discharge notes; CI-01/HYG-01 closed
+Status: Phase 147 complete — owner adjudication resolved (D-89 red → chase next milestone), v3.21.5 published, awaiting UAT / milestone close
+Last activity: 2026-12-05 — phase verified PASSED (14/14 must-haves, CI-01+HYG-01 satisfied); publication approved: main pushed to 680cb4c7, tag v3.21.5→f326fde1, GHCR docker-publish green with FR-catalogue smoke; D-89 poll-family red adjudicated to deferred-items
 
-Progress: [█████▍░░░░] 57%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 

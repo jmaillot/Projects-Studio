@@ -110,7 +110,10 @@ Full detail: [milestones/v3.21-ROADMAP.md](milestones/v3.21-ROADMAP.md)
   1. The T2 case replays the exact TOTP code accepted by T1 through a fresh normal challenge, with server-side clock control reaching the owned verifier process proving the code is still within the window at rejection time
   2. The existing replay rejection fires (400 / invalidTfaCode) and a controlled adjacent-step contrast distinguishes replay-of-a-consumed-valid-code from recomputation/genuine-fresh-code coverage
   3. The named case passes 20/20 at retries=0 in isolation and stays green under representative suite concurrency — no retry masking, no assertion weakening, no production clock override
-**Plans**: TBD
+**Plans**: 1 plan
+
+Plans:
+- [ ] 149-01-PLAN.md — Deterministic T2 capture-then-replay rewrite + T2b N+1 contrast + D-08 proof protocol (×20 isolated + joint tfa-family run)
 
 ### Phase 150: D-89 Diagnosis on the Unchanged Storage Baseline
 **Goal**: The D-89 restore-instance pollDb timeout red has captured failure evidence on the UNCHANGED storage baseline — the diagnosis distinguishes restore-stage failure vs observer failure vs committed-but-invisible data before anything is "fixed".

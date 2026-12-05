@@ -201,7 +201,8 @@ export function buildSearchIndex(pages) {
    control — never a silent redirect and never a fallback link. The href
    is emitted verbatim by the caller contract — no parsing, prefixing or
    slug rewriting — and HTML-escaped on output (145 review WR-02). */
-export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTarget = null, prev = null, next = null } = {}) {
+export function renderPage(doc, opts = {}) {
+  const { lang = 'en', slug = '', nav = [], langSwitchTarget = null, prev = null, next = null, crumbHomeLabel = '' } = opts;
   const labels = chromeLabels(lang);
   const other = lang === 'fr' ? 'en' : 'fr';
   const title = String(doc?.title ?? '');
@@ -338,7 +339,11 @@ export function renderPage(doc, { lang = 'en', slug = '', nav = [], langSwitchTa
     '<a href="' +
     sectionHome +
     '">' +
-    escapeHtml(sectionLabel) +
+    /* crumbHomeLabel (148, WUX-02): an EXPLICIT opt — never an || fallback to
+       a label — so a section-less live page's crumb keeps its empty anchor
+       and only the 404 render names "Home"/"Accueil". sectionHome is already
+       the language root /wiki/{lang}/ (D-08). */
+    escapeHtml(sectionLabel || opts.crumbHomeLabel || '') +
     '</a> <span aria-hidden="true">/</span> <span>' +
     escapeHtml(title) +
     '</span></nav>\n' +

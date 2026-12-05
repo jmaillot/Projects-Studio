@@ -308,6 +308,40 @@ test('shell is the same function as renderPage', () => {
   assert.equal(shell, renderPage);
 });
 
+/* WUX-02 (D-12): the 404 crumb is a named same-language home anchor plus a
+   localized non-link tail — pinned as literal substrings, both languages.
+   crumbHomeLabel is an EXPLICIT opt: the leak-contrast pin below proves a
+   section-less renderPage call WITHOUT the opt keeps the old empty anchor. */
+test('renderPage: 404 breadcrumb names the home anchor (D-12, EN + FR)', () => {
+  for (const [lang, home, tail] of [
+    ['en', 'Home', 'Page not found'],
+    ['fr', 'Accueil', 'Page introuvable'],
+  ]) {
+    const html = renderPage({ title: tail, section: null, html: '<h1>' + tail + '</h1>' }, { lang, slug: '', nav: [], crumbHomeLabel: home });
+    assert.ok(
+      html.includes('<a href="/wiki/' + lang + '/">' + home + '</a>'),
+      lang + ': the crumb home anchor is named and targets the language root',
+    );
+    assert.ok(html.includes('<span>' + tail + '</span>'), lang + ': the localized not-found tail is a non-link span');
+    assert.ok(!html.includes('<h1>' + home + '</h1>'), lang + ': the home label never becomes the page title');
+  }
+});
+
+test('renderPage: WITHOUT crumbHomeLabel a section-less page keeps the empty-anchor crumb (leak contrast)', () => {
+  const html = renderPage({ title: 'Page not found', section: null, html: '' }, { lang: 'en', slug: '', nav: [] });
+  assert.ok(html.includes('<a href="/wiki/en/"></a>'), 'the default chain stays \u201C\u201D — no Home leaks onto other callers');
+});
+
+/* T-148-03 seam (unit side): renderPage itself must never see the slug as
+   the crumb — the caller passes section:null + title 'Page not found', so
+   the tail span is static. The escapeHtml of the slug is covered by the
+   server contract tests; here we pin that escapeHtml is applied to the
+   tail text (a title carrying markup renders escaped). */
+test('renderPage: the crumb tail is HTML-escaped', () => {
+  const html = renderPage({ title: 'a"b<c>', section: null, html: '' }, { lang: 'en', slug: '', nav: [], crumbHomeLabel: 'Home' });
+  assert.ok(html.includes('<span>a&quot;b&lt;c&gt;</span>'), 'the tail passes escapeHtml');
+});
+
 test('renderDocument: front matter + body in one call', () => {
   const doc = renderDocument(DOC, { lang: 'en' });
   assert.equal(doc.meta.slug, 'tasks');

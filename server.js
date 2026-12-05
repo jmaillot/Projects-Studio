@@ -14483,16 +14483,30 @@ function sendWikiHtml(req, res, html, status = 200) {
 
 /* Full-chrome styled 404: sidebar + search box + a "page not found" body
    listing the section entry pages (locked 404 decision — never a bare
-   text 404, never a silent redirect). */
-function wikiNotFoundPage(req, res, lang) {
+   text 404, never a silent redirect). The 4th slug param DEFAULTS to ''
+   (load-bearing): the grammar-miss branch below has no slug, and a naive
+   required param would crash it. The slug surfaces ONLY in the body copy
+   (D-07, escaped) — never in the breadcrumb (D-06 keeps the crumb static). */
+function wikiNotFoundPage(req, res, lang, slug = '') {
   const entryPages = Object.values(loadWikiLang(lang))
     .filter(p => p.slug === 'index' || p.order === 1)
     .sort((a, b) => a.order - b.order);
   const links = entryPages.map(p => '<li><a href="/wiki/' + lang + '/' + p.slug + '">' + escapeHtml(p.title) + '</a></li>').join('\n');
+  /* D-07: the slug sentence only for slug-bearing 404s; every interpolated
+     value passes escapeHtml (T-148-03 — the slug is attacker-controlled
+     reflected input). U+2019 apostrophes per the CHROME precedent. */
+  const slugSentence = slug
+    ? '<p>' +
+      (lang === 'fr'
+        ? 'La page /wiki/' + escapeHtml(lang) + '/' + escapeHtml(slug) + ' n’existe pas.'
+        : 'The page /wiki/' + escapeHtml(lang) + '/' + escapeHtml(slug) + ' does not exist.') +
+      '</p>\n'
+    : '';
   const body404 =
     '<h1>' +
     (lang === 'fr' ? 'Page introuvable' : 'Page not found') +
     '</h1>\n' +
+    slugSentence +
     '<p>' +
     (lang === 'fr'
       ? 'Cette page n’existe pas (ou plus). Essayez l’une des pages d’entrée :'
@@ -14505,7 +14519,14 @@ function wikiNotFoundPage(req, res, lang) {
     res,
     renderPage(
       { title: lang === 'fr' ? 'Page introuvable' : 'Page not found', section: null, html: body404 },
-      { lang, slug: '', nav: wikiCache.nav[lang] || buildNav(Object.values(loadWikiLang(lang)), lang) },
+      {
+        lang,
+        slug: '',
+        nav: wikiCache.nav[lang] || buildNav(Object.values(loadWikiLang(lang)), lang),
+        /* WUX-02 (D-08): the ONLY call site passing crumbHomeLabel — an
+           explicit opt, so no section-less live page gains a Home crumb. */
+        crumbHomeLabel: lang === 'fr' ? 'Accueil' : 'Home',
+      },
     ),
     404,
   );
@@ -14634,7 +14655,7 @@ async function handleWiki(req, res, url) {
        ('constructor'), which turned /wiki/{lang}/constructor into a 200
        empty page instead of the styled 404. Own-property check only. */
     const page = Object.prototype.hasOwnProperty.call(pages, resolved.slug) ? pages[resolved.slug] : undefined;
-    if (!page) return wikiNotFoundPage(req, res, lang);
+    if (!page) return wikiNotFoundPage(req, res, lang, resolved.slug);
     const list = Object.values(pages);
     const { prev, next } = prevNext(resolved.slug, list);
     const html = renderPage(

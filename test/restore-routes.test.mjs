@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
 import { ADMIN, login, signup, startServer, withDb } from './helpers/server.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -370,18 +371,82 @@ const makeDualOp = async (srv, email) => {
   return op;
 };
 
-const pollDb = (dbPath, read, { timeoutMs = 20000 } = {}) =>
+/* ---------- Phase 150 D-89 failure-path diagnostics (D-01/D-02/D-03, permanent per D-06) ----------
+   Same failure-path additions as restore-instance's connection-based copy (D-04), adapted to
+   this file's open-per-tick shape: the fork probe opens BOTH legs explicitly in the terminal
+   timeout branch (neither is persistent here) with busy_timeout = 5000 FIRST (T-45), both
+   closed in finally BEFORE the rejection propagates. The probe is strictly observation-only
+   — its results never influence polling, resolution, or retry; a checkpoint is never applied
+   as a remedy. Green runs pay zero cost and open no extra handles. */
+const forkProbeLeg = (dbPath, probeRow, read) => {
+  let conn;
+  try {
+    conn = new DatabaseSync(dbPath);
+    conn.exec('pragma busy_timeout = 5000');
+    const row = (probeRow ? probeRow(conn) : read(conn)) ?? null;
+    return {
+      row,
+      checkpoint: conn.prepare('pragma wal_checkpoint(PASSIVE)').get() ?? null,
+      journal_mode: conn.prepare('pragma journal_mode').get() ?? null,
+      t: Date.now(),
+    };
+  } catch (e) {
+    return { row: null, error: { message: e?.message, code: e?.code }, t: Date.now() };
+  } finally {
+    try {
+      conn?.close();
+    } catch {
+      /* already closed */
+    }
+  }
+};
+const pollDb = (dbPath, read, { timeoutMs = 20000, predicate = 'caller-supplied predicate', probeRow = null } = {}) =>
   new Promise((resolve, reject) => {
     const deadline = Date.now() + timeoutMs;
-    const tick = () => {
+    /* D-01 ring: sanitized read-error capture (message + code only — no SQL text,
+       no query params, no fixture data). The code|message dedupe key keeps the
+       ring honest about whether the SAME error repeated all poll ('database is
+       locked' forever) or new error classes appeared over the poll's lifetime.
+       Bounded at 10 distinct entries. */
+    const errors = [];
+    const noteError = e => {
+      const key = `${e?.code}|${e?.message}`;
+      if (errors.length < 10 && !errors.some(x => `${x.code}|${x.message}` === key))
+        errors.push({ t: Date.now(), message: e?.message, code: e?.code });
+    };
+    let ticks = 0;
+    const tick = async () => {
+      ticks++;
       let v = null;
       try {
         v = withDb(dbPath, read);
-      } catch {
-        /* transient read trouble — keep polling */
+      } catch (e) {
+        /* transient read trouble — keep polling, but capture it for the timeout evidence */
+        noteError(e);
       }
       if (v) return resolve(v);
-      if (Date.now() > deadline) return reject(new Error('pollDb timeout'));
+      if (Date.now() > deadline) {
+        /* Single terminal deadline branch — the ONLY async work in the tick path
+           (unhandled-rejection discipline). Awaited fork probe (D-03), then the
+           evidence bundle rides the rejection (D-02). */
+        const fork = dbPath
+          ? { writer: forkProbeLeg(dbPath, probeRow, read), reader: forkProbeLeg(dbPath, probeRow, read) }
+          : { writer: { row: null, error: { message: 'no dbPath', code: null }, t: Date.now() }, reader: { row: null, error: { message: 'no dbPath', code: null }, t: Date.now() } };
+        return reject(
+          new Error(
+            'pollDb timeout — ' +
+              JSON.stringify({
+                predicate,
+                errors,
+                writer: fork.writer,
+                reader: fork.reader,
+                dbPath,
+                deadlineMs: timeoutMs,
+                ticks,
+              }),
+          ),
+        );
+      }
       setTimeout(tick, 40);
     };
     tick();

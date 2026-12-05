@@ -99,7 +99,25 @@ test('T1: a fresh code from the migrated factor authenticates at the login secon
 });
 
 test('T2: the same code is refused on replay — the per-factor last_step guard (D-10)', async () => {
-  const res = await loginTfa(server.base, EMAIL, PASSWORD, totpAt(plainSecret, Date.now() / 1000));
+  /* D-05 test-only seam: production always runs with a real last_step; zeroing
+     here isolates the replay variable under test. */
+  zeroFactorSteps();
+  /* D-01: capture the exact timestamp that computed the accepted code — never
+     call Date.now()/1000 again inside this case (a second capture would
+     reintroduce the 30s boundary race). */
+  const t = Date.now() / 1000;
+  const code = totpAt(plainSecret, t);
+  const ok = await loginTfa(server.base, EMAIL, PASSWORD, code);
+  assert.equal(ok.status, 200, `baseline login: ${JSON.stringify(ok.data)}`);
+  /* D-02: the guard is armed at the captured step — the server stores the
+     matched counter (server.js:8888), which is uniquely floor(t/30) for this
+     code (one HOTP code = one counter). Exact equality, never >=. */
+  const factor = factors().filter(f => f.user_id === userIdOf(EMAIL))[0];
+  assert.equal(factor.last_step, Math.floor(t / 30), 'the guard holds the consumed step');
+  /* Replay the SAME code through a fresh challenge: it can only match the same
+     counter again (one code = one counter; no expiry concept exists in the
+     verifier) → N <= last_step(N) → replay, deterministically. */
+  const res = await loginTfa(server.base, EMAIL, PASSWORD, code);
   assert.equal(res.status, 400, 'a replayed code is rejected');
   assert.equal(res.data?.code, 'invalidTfaCode', 'the no-oracle error shape (D-65)');
 });

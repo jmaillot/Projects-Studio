@@ -2,7 +2,9 @@
 
 *Milestone goal: Clear the standing carried debt — wiki loose ends, the inert OIDC getter, a CI flake family, and lint-gate record hygiene — returning the project to a fully green, documented baseline.*
 
-**Constraints (milestone-wide):** zero new runtime dependencies, zero DDL, zero pin moves (pin counts NET-ZERO); suite baseline 3368 tests / 0 fail / 32 skipped must hold or improve. Deferred from the candidate list by owner decision: wiki search empty state, 404 breadcrumb fix, tfa-multi-factor T2, backup-scheduler overlap, start/stop timer (SEED-261203-7kp — trigger not met).
+**Constraints (milestone-wide):** zero new runtime dependencies, zero DDL, zero pin moves (pin counts NET-ZERO); suite baseline 3371 tests / 0 fail / 32 skipped must hold or improve. Deferred from the candidate list by owner decision: wiki search empty state, 404 breadcrumb fix, tfa-multi-factor T2, backup-scheduler overlap, start/stop timer (SEED-261203-7kp — trigger not met).
+
+2026-12-05: baseline synced to the Phase 147 close-out run (3371/0/32 observed, exit 0 — evidence in [147-EVIDENCE.md](phases/147-ci-stabilization-green-baseline-close-out/147-EVIDENCE.md)). Note on the backup-scheduler deferral below: its overlap flake WAS fixed in Phase 147 per D-08 — see the dated note under Future Requirements; `TMPDIR=/dev/shm` and tfa-multi-factor T2 remain deferred.
 
 ## v3.21 Requirements
 
@@ -29,6 +31,8 @@
 - Wiki 404 breadcrumb empty-anchor fix (deferred this milestone by owner decision)
 - tfa-multi-factor T2 flake stabilization — likely TOTP 30s step-boundary race (deferred by owner decision)
 - backup-scheduler overlap — check v3.13 fix regression first; TMPDIR=/dev/shm env decision (deferred by owner decision)
+
+2026-12-05: Phase 147 stabilized `test/backup-scheduler.test.mjs:171` per D-08 — root cause (cross-connection SQLite WAL-visibility lag) proven and the case made deterministic, ×20 isolated green (see [147-BACKUP-EVIDENCE.md](phases/147-ci-stabilization-green-baseline-close-out/147-BACKUP-EVIDENCE.md)). `TMPDIR=/dev/shm` and its CI wiring remain deferred. The original bullet above is retained unchanged.
 - Start/stop timer (SEED-261203-7kp) — trigger NOT met; do not surface early
 
 ## Out of Scope

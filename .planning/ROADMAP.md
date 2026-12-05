@@ -66,7 +66,10 @@ Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
 
 **Goal:** Clear all standing carried debt — the wiki `switcherTarget` dedupe, the wiki's missing Playwright fence, the inert `api.oidcMode` client getter, the group-mappings CI flake, and the (already-discharged) lint-gate record — returning the project to a fully green, documented baseline.
 
-**Constraints:** zero new runtime dependencies, zero DDL, zero pin moves (pin counts NET-ZERO); suite baseline 3368 tests / 0 fail / 32 skipped must hold or improve. Deferred by owner decision: wiki search empty state, 404 breadcrumb fix, tfa-multi-factor T2, backup-scheduler overlap, start/stop timer (SEED-261203-7kp — trigger not met). `switcherTarget` may only be deduped (wired), never deleted — it is the tested canonical form of a locked security rule.
+**Constraints:** zero new runtime dependencies, zero DDL, zero pin moves (pin counts NET-ZERO); suite baseline 3371 tests / 0 fail / 32 skipped must hold or improve. Deferred by owner decision: wiki search empty state, 404 breadcrumb fix, tfa-multi-factor T2, backup-scheduler overlap, start/stop timer (SEED-261203-7kp — trigger not met). `switcherTarget` may only be deduped (wired), never deleted — it is the tested canonical form of a locked security rule.
+
+2026-12-05: baseline triple synced to the observed Phase 147 close-out run — 3371 tests / 3339 pass / 0 fail / 32 skipped, exit 0, undisturbed `npm test` at concurrency 2 on `f326fde1` (evidence: [147-EVIDENCE.md](phases/147-ci-stabilization-green-baseline-close-out/147-EVIDENCE.md)); prior record 3368/0/32 retained in history.
+2026-12-05: scope note — D-08 superseded ONLY the backup-scheduler-overlap deferral: `test/backup-scheduler.test.mjs:171` was root-caused (cross-connection SQLite WAL-visibility lag) and stabilized with a ×20 isolated proof in this phase, standing candidate [147-BACKUP-EVIDENCE.md](phases/147-ci-stabilization-green-baseline-close-out/147-BACKUP-EVIDENCE.md). The `TMPDIR=/dev/shm` env decision and the tfa-multi-factor T2 deferral remain deferred as originally recorded.
 
 ### Phase 145: Wiki Render Debt — `switcherTarget` Dedupe
 

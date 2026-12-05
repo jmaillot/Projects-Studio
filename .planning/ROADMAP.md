@@ -120,10 +120,10 @@ Plans:
   2. The existing replay rejection fires (400 / invalidTfaCode) and a controlled adjacent-step contrast distinguishes replay-of-a-consumed-valid-code from recomputation/genuine-fresh-code coverage
   3. The named case passes 20/20 at retries=0 in isolation and stays green under representative suite concurrency — no retry masking, no assertion weakening, no production clock override
 
-**Plans**: 1 plan
+**Plans**: 1/1 plans executed
 
 Plans:
-- [ ] 149-01-PLAN.md — Deterministic T2 capture-then-replay rewrite + T2b N+1 contrast + D-08 proof protocol (×20 isolated + joint tfa-family run)
+- [x] 149-01-PLAN.md — Deterministic T2 capture-then-replay rewrite + T2b N+1 contrast + D-08 proof protocol (×20 isolated + joint tfa-family run)
 
 ### Phase 150: D-89 Diagnosis on the Unchanged Storage Baseline
 

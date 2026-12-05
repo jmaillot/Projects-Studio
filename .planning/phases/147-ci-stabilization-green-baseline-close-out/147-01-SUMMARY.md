@@ -33,8 +33,8 @@ decisions:
   - Evidence-by-control: 21 natural two-file rounds stayed green locally; the labeled startup-order control reproduced the exact CI assertion (409 accountExists at signup) with a fully traced causal chain, anchored by historical CI run 47284043410 (+ 47410020295 for the `no such table` signature)
   - The regression tracks the adopted handle so it terminates in both RED and GREEN states (no orphaned child holding the decoy port)
 metrics:
-  duration: 22m
-  completed: 2026-12-05T11:36:02Z
+  duration: 28m
+  completed: 2026-12-05T11:42:29Z
   tasks: 2
 actuals:
   tokens: 4550         # chars/4 over the realized diff (18202 chars: 2 test files + evidence artifact, bc6dbfdf..907fdc5a)

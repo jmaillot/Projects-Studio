@@ -116,6 +116,25 @@ export function findLanguage(root) {
   return SUPPORTED.includes(raw) ? raw : 'en';
 }
 
+/* The wiki's client-side search copy — an in-file {en, fr} catalogue, the
+   same discipline as wiki-site.js's chromeLabels: the wiki is decoupled
+   from the SPA locale registry on purpose (the no-French-byte gate), so
+   the catalogue lives in-file and is pinned by test/wiki-search.test.mjs.
+   {q} is replaced with the query via .replace — the query itself rides
+   textContent only (T-135-06), never innerHTML. */
+const SEARCH_COPY = {
+  en: {
+    emptyFor: 'No results for \u201C{q}\u201D',
+    browseAll: 'Browse all wiki pages',
+    unavailable: 'Search is temporarily unavailable. Try typing again.',
+  },
+  fr: {
+    emptyFor: 'Aucun résultat pour « {q} »',
+    browseAll: 'Parcourir toutes les pages du wiki',
+    unavailable: 'La recherche est momentanément indisponible. Retapez pour réessayer.',
+  },
+};
+
 /* DOM wiring. Fetches /wiki/{lang}/search-index.json ONCE (lazily, on
    the first non-empty query), listens to `input`, renders ranked results
    as links, clears on empty query or a pointer-down outside the results
@@ -124,6 +143,7 @@ export function findLanguage(root) {
 export function initSearch({ inputEl, resultsEl, lang } = {}) {
   if (!inputEl || !resultsEl) return null;
   const language = lang || findLanguage(document);
+  const copy = SEARCH_COPY[language] || SEARCH_COPY.en;
   let indexPromise = null;
   const getIndex = () => {
     if (!indexPromise) {
@@ -161,14 +181,11 @@ export function initSearch({ inputEl, resultsEl, lang } = {}) {
   const renderEmpty = q => {
     const p = document.createElement('p');
     p.className = 'wiki-search-empty';
-    p.textContent =
-      language === 'fr'
-        ? 'Aucun résultat pour « ' + q + ' »'
-        : 'No results for \u201C' + q + '\u201D';
+    p.textContent = copy.emptyFor.replace('{q}', q);
     const browse = document.createElement('a');
     browse.className = 'wiki-search-empty-browse';
     browse.href = '/wiki/' + language + '/';
-    browse.textContent = language === 'fr' ? 'Parcourir toutes les pages du wiki' : 'Browse all wiki pages';
+    browse.textContent = copy.browseAll;
     resultsEl.textContent = '';
     resultsEl.append(p, browse);
   };
@@ -182,10 +199,7 @@ export function initSearch({ inputEl, resultsEl, lang } = {}) {
   const renderError = () => {
     const p = document.createElement('p');
     p.className = 'wiki-search-error';
-    p.textContent =
-      language === 'fr'
-        ? 'La recherche est momentanément indisponible. Retapez pour réessayer.'
-        : 'Search is temporarily unavailable. Try typing again.';
+    p.textContent = copy.unavailable;
     resultsEl.textContent = '';
     resultsEl.appendChild(p);
   };

@@ -419,6 +419,40 @@ test('clearing the input clears resultsEl including any error/empty state', asyn
 });
 
 /* ------------------------------------------------------------------ *
+ * 148 — SEARCH_COPY catalogue (wiki in-file {en,fr} discipline)       *
+ * ------------------------------------------------------------------ */
+
+test('SEARCH_COPY catalogue: both languages carry the full copy set, mutually distinct', async () => {
+  /* The copy lives in src/wiki/search.js — verify by importing with the
+     DOM shim absent (the module tail is guarded) and rendering both
+     states per language through a shimmed initSearch. */
+  for (const lang of ['en', 'fr']) {
+    let failing = true;
+    const dom = installEmptyStateDom({
+      lang,
+      fetchOverride: () => (failing ? { ok: false, status: 503, json: async () => [] } : { ok: true, json: async () => [] }),
+    });
+    try {
+      const handle = initSearch({ inputEl: dom.input, resultsEl: dom.results, lang });
+      dom.input.value = 'qqq';
+      dom.state.inputHandler();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const errText = dom.results.children[0].textContent;
+      assert.ok(errText.length > 10, `${lang}: error copy is real prose, not a key`);
+      failing = false; /* the next keystroke refetches (D-05) and now hits an empty index */
+      dom.state.inputHandler();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      assert.equal(dom.results.children.length, 2, `${lang}: empty state has message + browse link`);
+      assert.notEqual(dom.results.children[0].textContent, errText, `${lang}: empty and error copy differ (D-04)`);
+      handle.destroy();
+    } finally {
+      dom.restore();
+    }
+  }
+});
+
+/* ------------------------------------------------------------------ *
  * Task 2 — index-shape integration (real corpus, no server)           *
  * ------------------------------------------------------------------ */
 

@@ -46,8 +46,12 @@ const REPO_ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)),
    test/wiki-site.test.mjs) because importing src/locales would couple the
    docs site to the SPA build (the no-French-byte gate). The scan's
    catalogue question ("nobody put it in a catalogue?") is answered
-   in-file; the SPA catalogue mechanism does not apply. */
-export const EXCLUDED_FILES = new Set(['src/data/seed.js', 'src/lib/vendor/qrcode.js', 'src/lib/timezones.js', 'src/core/wiki-site.js']);
+   in-file; the SPA catalogue mechanism does not apply.
+   src/wiki/search.js (Phase 148): same wiki discipline on the client
+   side — its user-visible copy lives in the in-file SEARCH_COPY {en, fr}
+   dict (pinned by test/wiki-search.test.mjs) for the identical reason:
+   importing src/locales would couple /wiki/search.js to the SPA build. */
+export const EXCLUDED_FILES = new Set(['src/data/seed.js', 'src/lib/vendor/qrcode.js', 'src/lib/timezones.js', 'src/core/wiki-site.js', 'src/wiki/search.js']);
 
 /* ---------- the documented display helpers ----------
    A helper added to the interface must be added to this list: the argument

@@ -91,6 +91,7 @@ Full detail: [milestones/v3.21-ROADMAP.md](milestones/v3.21-ROADMAP.md)
 - [ ] **Phase 153: Close-Out Gate & Release Publication** (integration, no new requirements)
 
 ### Phase 148: Wiki UX — Search Empty State & 404 Breadcrumb
+
 **Goal**: A wiki user who searches for something that doesn't exist gets honest, localized, accessible feedback instead of silence; a user who hits a 404 gets a usable same-language breadcrumb back home.
 **Depends on**: Nothing (first phase — parallel-safe with 149/150/151; disjoint file sets)
 **Requirements**: WUX-01, WUX-02
@@ -100,14 +101,17 @@ Full detail: [milestones/v3.21-ROADMAP.md](milestones/v3.21-ROADMAP.md)
   3. All 64 successful wiki page bodies remain byte-identical (66-route corpus comparison shows exactly two audited 404-breadcrumb deltas); HTTP 404 status, indexing, ranking and SPA localization are unchanged
      - Sanctioned third delta (recorded 2026-12-05, per plan-checker W1): the Phase 148 shell adds `aria-live="polite"` to `#wiki-search-results` (D-09), an attribute-only delta on every rendered page body — attribute-only and corpus-invariant-substring-safe (research Q1), so the corpus comparison shows 66 one-attribute deltas (shell attribute) + the two audited 404 breadcrumb/body deltas. Byte-content identity is preserved. The Phase 153 gate must read this carve-out rather than false-failing on the attribute drift.
   4. The existing Playwright wiki fence (extended for both locales, real 404 + recovery navigation, settled/stale search) passes 10× consecutive at retries=0
-**Plans**: 2 plans
+
+**Plans**: 2/2 plans executed
 
 Plans:
-- [ ] 148-01-PLAN.md — WUX-01: search empty state + error state + aria-live + stale-async guard (client, CSS, shell attribute, unit fence)
-- [ ] 148-02-PLAN.md — WUX-02: named 404 breadcrumb + escaped slug body copy, D-12/D-13 fences (server, unit pins, e2e)
+- [x] 148-01-PLAN.md — WUX-01: search empty state + error state + aria-live + stale-async guard (client, CSS, shell attribute, unit fence)
+- [x] 148-02-PLAN.md — WUX-02: named 404 breadcrumb + escaped slug body copy, D-12/D-13 fences (server, unit pins, e2e)
+
 **UI hint**: yes
 
 ### Phase 149: T2 Deterministic Replay Stabilization
+
 **Goal**: The tfa-multi-factor T2 flake is dead because the replay proof is deterministic — the exact code T1 accepted is replayed while provably still within the verifier window, so the existing replay rejection is proven, never expiry-green.
 **Depends on**: Nothing (parallel-safe with 148/150/151 — test file disjoint from wiki and storage work)
 **Requirements**: FLK-01
@@ -115,12 +119,14 @@ Plans:
   1. The T2 case replays the exact TOTP code accepted by T1 through a fresh normal challenge, with server-side clock control reaching the owned verifier process proving the code is still within the window at rejection time
   2. The existing replay rejection fires (400 / invalidTfaCode) and a controlled adjacent-step contrast distinguishes replay-of-a-consumed-valid-code from recomputation/genuine-fresh-code coverage
   3. The named case passes 20/20 at retries=0 in isolation and stays green under representative suite concurrency — no retry masking, no assertion weakening, no production clock override
+
 **Plans**: 1 plan
 
 Plans:
 - [ ] 149-01-PLAN.md — Deterministic T2 capture-then-replay rewrite + T2b N+1 contrast + D-08 proof protocol (×20 isolated + joint tfa-family run)
 
 ### Phase 150: D-89 Diagnosis on the Unchanged Storage Baseline
+
 **Goal**: The D-89 restore-instance pollDb timeout red has captured failure evidence on the UNCHANGED storage baseline — the diagnosis distinguishes restore-stage failure vs observer failure vs committed-but-invisible data before anything is "fixed".
 **Depends on**: Nothing (parallel-safe with 148/149/151 — diagnosis only, zero product change; must complete before 152 selects any remedy)
 **Requirements**: FLK-02 (diagnostic half)
@@ -129,12 +135,14 @@ Plans:
   2. The diagnosis explicitly rules in/out each hypothesis: producer failed/delayed, observer error, wrong run/DB identity, true WAL-visibility failure — with file:line evidence
   3. The poll still waits on the specific run's persisted snapshot milestone with its existing bounded deadline and actionable diagnostics — no timeout extension, no retries, no observer switch
   4. If evidence stays inconclusive, the red is retained as a named item and escalated — never declared fixed from green reruns
+
 **Plans:** 2 plans
 Plans:
 - [ ] 150-01-PLAN.md — Instrument both pollDb copies: error ring, fork probe, evidence-in-rejection bundle (D-01..D-04, D-06)
 - [ ] 150-02-PLAN.md — Occurrence hunt (natural → bounded stress) + hypothesis disposition table / retain-and-escalate (D-05, D-07)
 
 ### Phase 151: WAL-Visibility Reproduction or Refutation
+
 **Goal**: The Phase 147 WAL-visibility divergence is either reproduced at the application level with a two-process controlled trace, or honestly refuted — the finding is documented with file:line evidence either way, with no checkpoint used as a diagnosis shortcut.
 **Depends on**: Nothing (parallel-safe with 148/149/150 — separate investigation track; must complete before 152 selects any adapter remedy)
 **Requirements**: STO-01
@@ -142,14 +150,17 @@ Plans:
   1. A two-process controlled trace (separate from the D-89 track unless tracing connects them) captures effective journal modes, checkpoint result rows, reader-snapshot state, DB/WAL/SHM file identities and handle-close ordering under the Phase 147 held-upload interleaving
   2. Fresh-transaction visibility vs held-snapshot staleness are measured as separate comparisons; uncommitted and rolled-back writes stay invisible; no test-triggered checkpoint, no writer-shutdown-ordering proof
    3. The finding is documented with file:line evidence as either reproduced-defect or refuted — a non-reproduction is labeled honestly and escalated, not papered over
+
 **Plans:** 2 plans
 
 Plans:
 - [ ] 151-01-PLAN.md — Gated two-process WAL-visibility trace harness (faithful 147 replay + N-run driver)
 - [ ] 151-02-PLAN.md — Refutation protocol execution + 151-WAL-TRACE-FINDING.md verdict (reproduced/refuted + 152 routing)
+
 **Plans**: TBD
 
 ### Phase 152: Evidence-Backed Remediation (Conditional)
+
 **Goal**: Every shipped storage correction is the smallest demonstrated fix for a mechanism proven in Phase 150 or 151 — or, where evidence refuted the defect, the deliverable collapses to recorded evidence and a documented "no change required" disposition.
 **Depends on**: Phases 150 + 151 (remedy selection is gated on both diagnoses; if tracing connects D-89 and WAL, a single linked remedy may be A/B'd — otherwise they are fixed at their own proven seams separately)
 **Requirements**: STO-02, FLK-02 (fix half)
@@ -158,9 +169,11 @@ Plans:
   2. If STO-01 refuted the defect: "no adapter change required" is recorded with the Phase 151 evidence — zero product diff
   3. The D-89 correction (if Phase 150 proved a fixable mechanism) is the smallest demonstrated correction at the proven seam, verified by running the named case 20/20 at retries=0; if D-89 evidence was inconclusive, the red stays retained and escalated — never masked
   4. Fail-first proof exists for every shipped correction (red against the unfixed tree, green after)
+
 **Plans**: TBD
 
 ### Phase 153: Close-Out Gate & Release Publication
+
 **Goal**: The milestone closes on integrated release evidence — the combined tree holds-or-improves the baseline under normal concurrency, the wiki fences hold, and the release is published through the checkpointed publication protocol.
 **Depends on**: Phases 148, 149, 152 (all functional work landed; re-runs D-89 and storage regressions on the combined candidate)
 **Requirements**: (integration — validates all six)
@@ -169,6 +182,7 @@ Plans:
   2. The wiki byte-parity fence passes: 64/64 successful page bodies byte-identical and the Playwright wiki fence green (10× at retries=0) on the combined tree
   3. Lint/format/i18n/doc-contract gates green; zero new runtime dependencies, zero DDL, zero pin moves audited and recorded
   4. The release is versioned, tagged and published (GHCR) via the blocking-human publication checkpoint, with exact-SHA CI green and any unresolved findings documented as retained — never relabeled fixed
+
 **Plans**: TBD
 
 ## Next Milestone

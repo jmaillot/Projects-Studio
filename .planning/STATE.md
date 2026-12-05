@@ -5,16 +5,16 @@ milestone_name: Wiki UX Gaps & Flake Chase
 current_phase: 148
 current_phase_name: not started — roadmap created
 status: planning
-stopped_at: Phase 151 context gathered
-last_updated: "2026-12-05T17:55:52.546Z"
+stopped_at: Completed 148-01 and 148-02 plans
+last_updated: "2026-12-05T20:06:05.242Z"
 last_activity: 2026-12-05
 last_activity_desc: v3.22 ROADMAP.md created (Phases 148-153)
-state_head: e1dcc2347e5a90e9cca440ad139c06cd67d18f43
+state_head: 4513a5369e2380f8727bfb399afafc99f452e9ec
 progress:
   total_phases: 6
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 7
+  completed_plans: 2
   percent: 0
 ---
 
@@ -50,6 +50,8 @@ Last activity: 2026-12-05 — v3.22 ROADMAP.md created (Phases 148-153)
 | Phase 147 P01 | 22m | 2 tasks | 3 files |
 | Phase 147 P02 | 36m | 2 tasks | 4 files |
 | Phase 147 P03 | 42m | 3 tasks | 7 files |
+| Phase 148 P01 | 35m | 3 tasks | 6 files |
+| Phase 148 P02 | 25m | 2 tasks | 4 files |
 
 ## Requirements Coverage (6/6 mapped)
 
@@ -79,6 +81,8 @@ Last activity: 2026-12-05 — v3.22 ROADMAP.md created (Phases 148-153)
 - [Phase 147]: backup overlap flake root cause PROVEN (147-BACKUP-EVIDENCE.md, Task 2 addendum): NOT disk-full, NOT a missing recorder (Phase 119 writer intact) — a committed skipped_overlap INSERT stays invisible to OTHER processes' sqlite connections until the writer connection checkpoints (reader PASSIVE log:0 vs writer FULL log:4, same instant). Overlap now deterministic (hold/release S3 sink, task-before-run ordering, future-window clock); row + next_run_at asserted via server API surfaces. server.js/db-adapter/export byte-identical to HEAD (D-02/D-08 held) (85428fa9)
 - [Phase 147]: D-09 bar MET (147-GATES-EVIDENCE.md, SHA cad92698): PATCH ladder selector 20/20 green AND backup manual-overlap selector 20/20 green (40 named outcomes, zero flakes, zero retries), joint two-file run at concurrency 2 = 43/43 exit 0; D-10: tfa-multi-factor T2 never fired — deferral unchanged (e6830570)
 - [Phase 147]: release candidate 3.21.5 staged LOCALLY (cad92698) — coordinated version-only bump across package.json, both package-lock fields, CHANGELOG heading, release-identity test; no tag, no push; publication is 147-04's blocking-human checkpoint. v3.21.5 confirmed unused locally and on origin before selection
+- [Phase 148]: Search copy lives in SEARCH_COPY {en,fr} in-file catalogue; src/wiki/search.js added to i18n-scan EXCLUDED_FILES (wiki decoupled-catalogue discipline)
+- [Phase 148]: 404 crumbHomeLabel is an explicit renderPage opt threaded only from wikiNotFoundPage (no || fallback); wikiNotFoundPage slug param defaulted
 
 ### Blockers
 
@@ -93,9 +97,9 @@ Last activity: 2026-12-05 — v3.22 ROADMAP.md created (Phases 148-153)
 
 ## Session Continuity
 
-**Last session:** 2026-12-05T17:55:52.517Z
-**Stopped at:** Phase 151 context gathered
-**Resume file:** .planning/phases/151-wal-visibility-reproduction-or-refutation/151-CONTEXT.md
+**Last session:** 2026-12-05T20:06:05.209Z
+**Stopped at:** Completed 148-01 and 148-02 plans
+**Resume file:** None
 
 ## Deferred Items
 

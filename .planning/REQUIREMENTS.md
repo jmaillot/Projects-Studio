@@ -8,8 +8,8 @@
 
 ### Wiki UX
 
-- [ ] **WUX-01**: A wiki search that matches zero pages renders a localized (EN/FR) empty state in the search client: a polite live-region announcement that does not steal focus, a "no results for {query}" message naming the query, and an actionable recovery path (browse all pages); indexing, ranking and SPA localization are unchanged
-- [ ] **WUX-02**: A wiki 404 page (real HTTP 404, status unchanged) renders a breadcrumb whose home link is a named, same-language anchor (Home / Accueil) — never an empty anchor; all 64 successful page bodies stay byte-identical (only the two localized 404 breadcrumbs may change)
+- [x] **WUX-01**: A wiki search that matches zero pages renders a localized (EN/FR) empty state in the search client: a polite live-region announcement that does not steal focus, a "no results for {query}" message naming the query, and an actionable recovery path (browse all pages); indexing, ranking and SPA localization are unchanged
+- [x] **WUX-02**: A wiki 404 page (real HTTP 404, status unchanged) renders a breadcrumb whose home link is a named, same-language anchor (Home / Accueil) — never an empty anchor; all 64 successful page bodies stay byte-identical (only the two localized 404 breadcrumbs may change)
 
 ### Flake Stabilization
 
@@ -41,8 +41,8 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| WUX-01 | 148 | Pending |
-| WUX-02 | 148 | Pending |
+| WUX-01 | 148 | Complete |
+| WUX-02 | 148 | Complete |
 | FLK-01 | 149 | Pending |
 | FLK-02 | 150 (diagnostic) + 152 (fix) | Pending |
 | STO-01 | 151 | Pending |

@@ -1,117 +1,102 @@
-# Feature Research — v3.21 "Stabilization & Debt Clearing"
+# Feature Research — Projects Studio v3.22
 
-**Domain:** Stabilization milestone on an existing self-hosted, zero-dependency PM workspace (Projects Studio)
-**Researched:** 2026-12-04
-**Confidence:** HIGH (grounded in codebase evidence + project's own established precedents v3.10/v3.12/v3.14)
+**Domain:** Public bilingual documentation UX and targeted reliability work in an existing self-hosted app
+**Researched:** 2026-12-05
+**Confidence:** MEDIUM overall: wiki behaviors and current test shapes are directly observable; the D-89 CI mechanism and adapter-level WAL cause/remedy are not established by this research.
 
-## Critical Pre-Flight Finding
-
-**The lint/format gates may already be green.** On the current working tree:
-- `npm run lint` (eslint 10, `eslint .`) exits **0 with zero output**
-- `npx prettier --check .` reports **"All matched files use Prettier code style!"**
-- CI (`.github/workflows/ci.yml:23-24`) runs exactly `npm run lint` then `npm run format:check` — the same commands.
-
-The "16 errors / 10 files" record comes from the v3.17 milestone audit (red *at v3.16*). Either a later commit already fixed them silently, or CI fails for a different reason (node version, cache, a different working tree). **Phase 1 of the lint work must be: reproduce the CI failure or declare the debt already cleared.** Do not plan a "fix 16 eslint errors" phase sight-unseen.
+Scope: two wiki gaps, TOTP T2, D-89 `pollDb`, and the WAL visibility finding. No new runtime dependencies, DDL, or pin moves. Preserve or improve the 3371 tests / 3339 pass / 0 fail / 32 skipped baseline; retain the independent wiki fence. Do not reopen task FTS5, wiki indexing/ranking, authentication policy, or restore UI scope.
 
 ## Feature Landscape
 
-### Table Stakes (Expected of a Stabilization Milestone)
+### Table Stakes (Users Expect These)
 
-These are the minimum bar. A stabilization milestone that leaves any of them half-done has failed its own contract.
+| Feature | Why Expected | Complexity | Notes |
+|---|---|---|---|
+| Explicit wiki search miss | A blank list looks broken; the reader should know what was searched and how to continue. | LOW–MEDIUM | Show only when a current, non-whitespace query has successfully searched its locale's index and found zero hits. Keep the query editable and focus in the searchbox. Suggested copy: “No results for ‘{query}’. Try a shorter or different term.” / “Aucun résultat pour « {query} ». Essayez un terme plus court ou différent.” Use wiki chrome copy, not SPA account locale. Display the query as text, never markup; keep existing accent/case-folding and ranking. |
+| Accessible live feedback | Sighted and screen-reader readers must get the same outcome without losing their place. | MEDIUM | Put the concise outcome in a pre-existing `role="status"` (implicitly polite; use explicit `aria-atomic="true"` for the full phrase), or equivalent `aria-live="polite"` text region. Keep result links and recovery actions outside the announcing region. Announce settled/current state, not each intermediate keystroke or stale async callback; if announcing hit counts, localize them. Keep idle, a pending index fetch, a failed fetch, and zero matches distinct; on clear/dismiss, revoke pending updates as well as clearing visible feedback. Do not hide/recreate the live-region node for each update. |
+| Honest wiki 404 recovery | Broken docs links should explain what happened and offer real navigation. A blank tab stop is unusable. | LOW | `wikiNotFoundPage` already sends real HTTP 404 with localized heading and entry links. Fix the existing trail: a named Home/Accueil link to the canonical same-language wiki home, then non-link Page not found/Page introuvable. Keep localized breadcrumb landmark, decorative separator and existing language-switcher behavior. A non-link terminal may carry `aria-current="page"` but APG does not require it. Do not guess a guide from a nonexistent slug. `renderPage` currently has an empty section label for sectionless docs, so check the index too: no self-link/duplicate home crumb; deliberately scope any shared change against byte contracts. |
+| Deterministic T2 replay coverage | A test named “same code” should actually verify reuse of a consumed code, not hope two wall-clock reads share a step. | MEDIUM | Prefer an independently runnable test: fixture prepares a known per-factor baseline, observes one successful redemption and then replay denial for the exact same submitted value, using a fresh normal challenge. Run both within a known valid verifier window so expiration alone cannot satisfy the denial. Keep existing rejection status/code and session/replay assertions. Use a scoped test clock only if both client and spawned verifier participate through a safe fixture mechanism; otherwise design a single captured-step flow with adequate measured headroom and an explicit timing diagnostic, not auth retries. |
+| D-89 waits for the real restore milestone | A request accepted is not proof the pre-restore snapshot was created. Operators rely on that distinction. | MEDIUM–HIGH | Preserve the exact run ID/instance trigger and `pre_restore` plus snapshot-run link assertions; 200 is acceptance only. Prefer bounded observation of a committed lifecycle event or authorized history for route behavior if it exposes all required evidence. Keep persistence/visibility proven separately; do not substitute a less discriminating UI or API assertion. Preserve the refusal, zero-state-change and throttle cases. |
+| Committed WAL writes visible to an independent fresh reader | SQLite consumers should see committed data without a test or another request forcing a checkpoint first. | HIGH | Prove under the Phase 147 held-upload interleaving and in a minimal adapter control. While the writer remains live, a separate process opening the same WAL DB should see committed rows with no explicit checkpoint and must not see uncommitted/rolled-back rows. Existing snapshots may intentionally remain old. Preserve scheduler/export behavior, runtime compatibility and the Postgres path. |
 
-| Feature | Why Expected | Complexity | Notes / Dependencies |
-|---------|--------------|------------|----------------------|
-| Dead `switcherTarget` resolved (wire OR remove) | Two sources of truth for the locked "missing slug → disabled" rule is a live divergence risk; dead exported+tested code is textbook debt | **LOW** | **Decision needed, then one of two paths:** (a) *Wire* — have `server.js:14214` call `switcherTarget` from `src/core/wiki-site.js:76-81` instead of re-implementing the predicate inline (behavior byte-identical; the helper is already unit-tested 13/13 in `test/wiki-i18n.test.mjs`, including the null-when-missing path). (b) *Remove* — delete the export + its unit tests. **Recommend (a):** it is the cheaper, test-preserving fix and the audit's own wording ("two sources of truth") points at unification, not deletion. Constraint from v3.17 was "server.js deliberately untouched" — that constraint belonged to phase 135, not the product. |
-| Wiki search empty state | A zero-hit query currently renders *nothing* — universal search UX requires visible feedback ("No results for 'X'") | **LOW** | Client-side render in the wiki search path (`src/core/wiki-site.js` search index/renderer). Standard pattern: message + the query echoed back + a hint ("check spelling / try another term"), optionally a clear-query affordance. **Dependencies:** new UI strings must follow the project's keyed-locale pattern if user-visible — but note the wiki chrome uses its own hardcoded EN/FR dicts in `wiki-site.js` (v3.17 D: NOT `src/locales` imports), so new strings go in the chrome dicts ×2, not ×5. Keep the FR terms glossary-checked (`docs/i18n-fr-glossary.md`). |
-| 404 breadcrumb anchor fix | Empty anchor (`section: null` renders `<a>` with nothing) is both an a11y smell and a visible chrome defect on the styled 404 page | **LOW** | In `renderPage`/breadcrumb builder: when `section` is null, render plain text (or omit the breadcrumb node entirely) — never an empty `<a>`. Dependency: only `wiki-site.js`; the 404 page is fully renderer-owned. |
-| Playwright fence for the wiki | Every other surface has a browser-level fence; WIKI-14 currently rests on node:test + one manual Chromium pass. A stabilization milestone closing wiki debt without a fence would recreate the gap | **MEDIUM** | New `e2e/wiki.spec.mjs` + config wiring. Cover the *served* behavior the node tests only mirror: public access without an account, nav/breadcrumbs, prev/next, language switcher both directions (EN↔FR same slug), search (incl. the new empty state), styled 404, dark mode. **Dependencies:** e2e/playwright.config.mjs + `e2e/helpers/`; must run against the wiki corpus fixture. **Ordering: lands AFTER the three wiki fixes** — the fence should pin final behavior, not mid-refactor behavior. |
-| Inert `api.oidcMode` getter resolved | Dead API surface since v3.16; PROJECT.md carries it explicitly | **LOW** | **Decision needed.** Options: (a) *Remove* — delete `get oidcMode()` at `src/core/api.js:165-166` plus the `state.oidcMode` field at `:34` and the boot assignment at `:243`; `/api/config` keeps serving the field (boot-frozen enum, server-tested). (b) *Wire* — a small mode display somewhere in Settings. **Recommend (a):** the owner already *removed* the mode-aware UI hint post-UAT in v3.16 (PROJECT.md:72) — wiring UI to it now reverses an owner ruling. Also: `src/pages/auth.js:92` has a comment referencing the field; update the comment in the same commit. |
-| Three CI flakes stabilized | Flaky CI erodes trust in every green run; the project's own standard (v3.12, v3.13) is "fix the cause, prove it ×20 isolated" | **MEDIUM each** | See patterns below. Files: `test/group-mappings-api.test.mjs`, `test/tfa-multi-factor.test.mjs` (T2), `test/backup-scheduler.test.mjs` (overlap). |
-| Lint/format gates green | A red gate for 3 milestones means the gate is ignored noise; "green means green" must be restored | **LOW** (pending pre-flight finding) | v3.10 R-19 precedent: fix all errors in allowed classes (unused bindings, dead assignments, empty catch bodies, quantifier/escape lint), never disable rules wholesale, zero behavior change. If already green (see above), the work is *verification + a CI-log diagnosis note*. |
-
-### Differentiators (Worth More Than the Minimum)
+### Differentiators (Competitive Advantage)
 
 | Feature | Value Proposition | Complexity | Notes |
-|---------|-------------------|------------|-------|
-| `TMPDIR=/dev/shm` for the backup-scheduler overlap test as a *documented CI-env change*, not a hack | Removes the `/tmp` usrquota pressure class entirely — protects all future disk-touching tests, not just this one | LOW | Set in the CI workflow env, not in the test file. Must be documented (comment in `ci.yml` + PROJECT.md annotation) so it reads as a deliberate environment decision, mirroring the owner's "may raise /tmp usrquota **or** use TMPDIR=/dev/shm" framing. **Caution:** verify the backup scheduler test doesn't assume anything about the tmpfs path string; run the suite with `TMPDIR=/dev/shm` locally first. |
-| Flake proof protocol (×20 isolated per fixed test) | Converts "it passes now" into evidence — the v3.13 Phase 119 discipline (SF-04, ×20 isolated green closed the park) | LOW | Apply per flake: green ×20 in isolation + ×3 full-suite runs. This is what distinguishes "stabilized" from "got lucky". |
-| Wiki fence includes HTTP-level switcher verification | Closes the WIKI-09 PARTIAL gap noted in 135-VALIDATION.md ("live server's switcher wiring... never observed over HTTP") | LOW | Fold into the Playwright spec: navigate `/wiki/en/tasks` → click switcher → assert landed on `/wiki/fr/tasks`. One test, closes an audit residue for free. |
+|---|---|---|---|
+| Same-language browse fallback | Readers can still find docs when their wording differs from the corpus. | LOW | One “Browse all wiki pages” / “Parcourir le wiki” link to the existing localized index/sidebar entry point if it actually supports browsing. Do not call it “See all results” for a query with zero hits. On the index, prefer “try a different term” and/or a control that clears search and reveals the existing navigation rather than reloading the same page. P2; the basic actionable hint is P1. |
+| Curated bilingual suggestions | A few actual same-language docs entry points can help new readers with unfamiliar terms. | MEDIUM | Add only if observed misses justify curation. Label as browse suggestions, not matches; derive from existing public navigation and verify links in EN/FR. No auto-switch, ranking refactor, or second corpus. |
 
-### Anti-Features (Do NOT Build)
+### Anti-Features (Commonly Requested, Often Problematic)
 
-| Anti-Feature | Why Tempting | Why Problematic | Alternative |
-|--------------|--------------|-----------------|-------------|
-| Blanket Playwright/test retries to "fix" flakes | One config change, everything green | Retries mask real bugs (the project's own history: webhook-routes was a time-bomb, not contention — R-21); flaky-under-retry = debt compounding | Fix each root cause (v3.12 TS-01/TS-02 pattern: explicit deadline waits, bounded polls, fixed-now injection) |
-| Disabling eslint rules to force the gate green | Fast | A red gate hidden by `eslint-disable` is worse than a red gate; the project's R-19 precedent explicitly fixed errors in allowed classes | Fix the errors; if a rule is genuinely wrong for the codebase, change the rule *deliberately* with a one-line rationale |
-| Sleep/timeout-based waits in the new wiki spec | Quickest to write | The project's own v2.3 standard: "no sleeps, no networkidle, no weakened assertions" | Auto-retrying waits + `waitForResponse` arm-before-act |
-| Wiring a new OIDC-mode UI panel | "The getter exists, use it" | Reverses the owner's explicit v3.16 post-UAT removal of the mode-aware hint; adds UI surface for zero user value | Remove the getter |
-| Rewriting `switcherTarget` to do more (redirects, fallbacks) | The helper is right there | The locked behavior is "missing slug → disabled span, **never a silent redirect**" (T-135-07, security-pinned) | Wire it as-is; behavior byte-identical |
-| Broad search/wiki analytics or search-backend work while touching search | "While we're in there" | Scope creep in a stabilization milestone; zero-dep constraint | Empty state only; anything more is a new seed |
+| Feature | Why Requested | Why Problematic | Alternative |
+|---|---|---|---|
+| Auto-language fallback, synthetic hits, new full search route or hosted index | Seems to solve every miss | Changes locale, scope, dependencies or privacy; misleading results for a genuinely empty query | Keep locale-specific index and honest miss copy; browse the locale's actual wiki. A true “See all results” belongs only to a future capped-preview flow with more matches and a real destination. |
+| Auto-focus status, assertive announcements, visual-only notice, or live region on whole results panel | Makes the status more noticeable | Disrupts typing, triggers noisy repeated speech, or misses assistive users | Separate passive polite announcement; retain native keyboard navigation and visible text. |
+| Soft 404, forced home redirect, or dummy breadcrumb | Simplifies the template | Hides the broken URL or creates useless focus targets | Keep status 404 and real localized recovery links. |
+| Sleeps, blanket catch/retry, larger timeout as the only fix, serialization, wider TOTP acceptance or skipped assertions | Quieter CI | Conceals missing writes, observer errors or a broken replay assertion; can change production behavior | Fix or document the causal condition; retry only bounded read-only observation of a known transient, not the action under test. |
+| Unconditional checkpoint per write or test checkpoint to make WAL proof pass | Quick recovery of visibility | Confounds diagnosis; can introduce lock waits, write amplification or latency in scheduler/export | Diagnose the adapter/runtime/path/shm condition and prove normal fresh-reader visibility without an explicit checkpoint in the test. If a checkpoint policy is proposed, independently measure contention and explain why. |
 
 ## Feature Dependencies
 
-```
-[switcherTarget wiring]        (independent; do first — smallest)
-[search empty state]           (independent; adds new chrome strings)
-[404 breadcrumb fix]           (independent)
-        └──all three──> [Playwright wiki fence]  (fence pins FINAL behavior)
-[oidcMode removal]             (independent; touches api.js + auth.js comment)
-[group-mappings flake]         (independent)
-[tfa-multi-factor T2 flake]    (independent)
-[backup-scheduler overlap] ──enhanced-by──> [TMPDIR=/dev/shm in CI] (env-level, helps the test but is orthogonal)
-[lint gates green]             (independent; PRE-FLIGHT: verify CI failure still reproduces)
+```text
+Wiki miss → CHROME/renderPage (locale copy, stable markup) + src/wiki/search.js (async state)
+Wiki 404 → wikiNotFoundPage + renderPage (sectionless breadcrumb, same-language home)
+Both wiki changes → existing wiki unit/HTTP/doc-contract fences + e2e/wiki.spec.mjs
+T2 → test/tfa-multi-factor fixture + real verifier and per-factor replay guard
+D-89 → trace producer and observer → deterministic wait or producer/adapter fix, as evidence warrants
+WAL → Phase 147 held-upload reproduction + minimal adapter test → scheduler/export/restore regressions
 ```
 
 ### Dependency Notes
 
-- **Playwright wiki fence requires the three wiki fixes:** the fence's job is to make the debt non-recurring; written first, it would assert the buggy behavior and then need rewriting.
-- **TMPDIR change is orthogonal to the flake fixes:** it's an environment lever; even with it, the scheduler test should still get the v3.12-style deadline-with-diagnostics treatment so it fails *readably* under any environment.
-- **oidcMode removal touches two files + tests:** `api.js` (getter, state field, boot assignment), `auth.js:92` comment, and any test asserting `api.oidcMode` — grep before removing.
-- **switcherTarget wiring touches server.js:** a ~14k-line hand-rolled file — keep the diff to the one call site at server.js:14214; no reformatting (prettier zone discipline from v3.14 applies).
+- **Wiki:** `src/core/wiki-site.js` owns the labels and shell; `src/wiki/search.js` already lazily fetches `/wiki/{lang}/search-index.json` and uses text nodes. Its promise currently may render after clear or outside dismissal. Verify latest-query ownership and clear/dismiss behavior when the first fetch is in flight. Use the existing external same-origin script and public viewer-independent render; no inline JS, private data, or index change. Confirm which bytes are actually pinned before deciding how to expose copy/status markup; keep unaffected byte pins and doc contracts unchanged. Extend the real-HTTP Playwright fence with role/name locators and arm-before-input index observation. Cover both locales, hit → miss → hit/clear, whitespace idle, failed/pending index not called a miss, keyboard focus and link recovery, and a real 404 with a nonempty breadcrumb link that resolves. A DOM assertion checks semantics, not actual screen-reader output; do one manual announcement smoke check if available.
+- **T2:** Source shows T1 and T2 each call `totpAt` on a separate `Date.now()` and T2 relies on prior state. That supports the boundary hypothesis, not a claim of a newly reproduced CI red. Trace generated step, matched step and safe status/phase only; never log codes or secrets. A fail-first controlled contrast separates two freshly generated steps from the captured consumed step; preserve coverage of a genuinely fresh code. Fake time in only the parent process or allowing a previously consumed test OTP to expire before replay can still yield false confidence. Keep test fixture setup local and independently selectable.
+- **D-89:** The named red was `test/restore-instance.test.mjs:540` on CI run 47521563470. `pollDb` currently catches all reader errors, samples every 40 ms and at the failing call allows 60 s. Trace one trigger, its ID, child identity/exit, snapshot stages, authoritative write/commit, and independent read state or sanitized error identity. Distinguish never written, terminal failure, wrong run/DB, delayed but observable completion, and committed-but-not-visible. Use one monotonic total deadline, bounded probes with no overlapping reads, last observed row/status/stage/error in the failure, immediate rejection of unexpected errors and terminal-impossible states, and teardown on all paths. An existing authorized `/api/backup/restore/runs` read exposes snapshot fields and is a reasonable candidate for route semantics **if** cross-connection visibility is separately tested; no new operator endpoint or product UI change to green this test. Establish evidence before assuming D-89 shares the WAL mechanism.
+- **WAL:** Phase 147 observed writer/reader divergence (reader `log:0`, writer `log:4`, visible after writer checkpoint) during an intentional upload hold. SQLite's documented distinction is commit vs checkpoint vs an old read transaction; checkpoint dependence is an observed anomaly, not normal SQLite behavior. Verify actual file identity, read transaction/statement lifetime, connection flags, `-wal`/`-shm` accessibility and overlap with backup/snapshot operations on the supported runtime; no mechanism is selected yet. Gate against the manual overlap oracle (one refusal history row, schedule advancement), scheduled success/failure, export capture/integrity and restore snapshot/refusal behavior plus adapter transaction and Postgres parity. Include bounded contention/latency evidence if changing locking/checkpoint policy.
 
-## Expected Behavior Patterns (How Comparable Projects Do It)
+## MVP Definition
 
-- **Search empty state:** industry table stakes = query echo ("No results for 'xyz'") + one actionable next step + persistent visible input. Never a blank region; never an error styling for a normal condition.
-- **E2E fence for docs surfaces:** thin but real — a handful of navigation + render assertions on the live server, not content snapshots. Cover: public reachability, one canonical page renders, one 404 renders, search happy + empty path, language switch. 5–10 tests, not 50.
-- **Flake mitigation ladder (in order):** (1) root-cause via trace/timeout evidence; (2) deterministic wait or fixed-clock injection; (3) isolation (no shared state, per-file worker); (4) environment fix (TMPDIR/tmpfs) for resource-pressure classes; (5) targeted retry *only* with a tracking annotation — the project has never needed (5) and shouldn't start.
-- **Lint error clearing:** census → classify into allowed fix classes → mechanical fixes → zero-behavior-change proof (full suite) → gate green. v3.10 did exactly this for 88 errors; the pattern is proven in-repo.
+### Launch With (v3.22)
 
-## MVP Definition (this milestone)
+- [ ] Localized, actionable, accessible zero-hit state; no new query engine or route.
+- [ ] Localized, functional 404 breadcrumb preserving real status and the existing recovery chrome.
+- [ ] T2 and D-89: bounded red tracing or a labeled deterministic control matching the actual mechanism; fixes preserve assertion intent and test independence. Record SHA, selectors, timings, and all outcomes; per Phase 147 precedent aim for 20 fresh targeted runs per case (no retries, verify the named case ran), then existing concurrency and an undisturbed full-suite run. If no causal reproduction within budget, retain evidence and escalate/document as unresolved; don't relabel incidental greens as fixed.
+- [ ] Adapter regression and smallest supported fix with sweep/export/restore blast-radius evidence; verify visibility independently rather than grandfathering Phase 147's server-view workaround as proof.
 
-### Launch With
+### Add After Validation (v3.22.x)
 
-- [ ] switcherTarget wired at server.js:14214 — removes the two-sources-of-truth divergence
-- [ ] Search empty state + 404 breadcrumb fix — the two visible chrome defects
-- [ ] Playwright wiki fence (incl. HTTP switcher check) — debt becomes non-recurring
-- [ ] oidcMode getter removed (+ auth.js comment updated) — decision: remove, not wire
-- [ ] Three flakes root-caused and proven ×20 isolated; TMPDIR=/dev/shm documented in ci.yml if adopted
-- [ ] Lint/format gates verified green in CI (or errors fixed per R-19 classes if CI still red)
+- [ ] Consider the existing-index browse link if the copy-only recovery still feels like a dead end, or include it now if it is genuinely one low-cost existing route with no contract change.
 
-### Explicitly Out
+### Future Consideration
 
-- [ ] Start/stop timer (SEED-261203-7kp) — trigger not met, do not surface early
-- [ ] Any wiki content, search-index, or screenshot-pipeline changes beyond the empty state
+- [ ] Revisit curated terms or typo assistance only after recurring query friction is demonstrated; defer cross-language or full search expansion to a separately scoped milestone.
 
 ## Feature Prioritization Matrix
 
-| Feature | User/Project Value | Implementation Cost | Priority |
-|---------|--------------------|---------------------|----------|
-| Lint gate verification/fix | HIGH (restores gate trust) | LOW | P1 |
-| switcherTarget wiring | HIGH (single source of truth) | LOW | P1 |
-| Search empty state | MEDIUM (visible UX defect) | LOW | P1 |
-| 404 breadcrumb fix | MEDIUM (visible chrome defect) | LOW | P1 |
-| oidcMode removal | MEDIUM (dead surface) | LOW | P1 |
-| Playwright wiki fence | HIGH (prevents recurrence) | MEDIUM | P2 (after wiki fixes) |
-| Flake stabilization ×3 | HIGH (CI trust) | MEDIUM | P1–P2 |
-| TMPDIR=/dev/shm | MEDIUM (env-class fix) | LOW | P2 |
+| Feature | User Value | Implementation Cost | Priority |
+|---|---|---|---|
+| Wiki zero-hit + polite feedback | HIGH | MEDIUM | P1 |
+| Functional localized 404 breadcrumb | MEDIUM | LOW | P1 |
+| T2 deterministic replay assertion | HIGH (release confidence) | MEDIUM | P1 |
+| D-89 snapshot observation | HIGH (release confidence) | MEDIUM–HIGH | P1 |
+| WAL adapter visibility | HIGH (correct data observation) | HIGH | P1 |
+| Existing-index browse fallback / curated suggestions | MEDIUM | LOW / MEDIUM | P2 / P3 |
+
+## Competitor Feature Analysis
+
+| Feature | Documentation/design-system precedent | Accessibility precedent | Our Approach |
+|---|---|---|---|
+| Search miss and localization | Algolia DocSearch separates translated start/error/no-results screens; IBM Carbon treats a search miss as action feedback with guidance. | W3C WCAG 2.2 SC 4.1.3 distinguishes live status text from result links. | Localized query echo, one next step, stable polite status; reuse the current locale's index. |
+| 404 trail | GOV.UK Design System recommends no breadcrumb on a generic 404 and clear recovery guidance; breadcrumbs are not universal on error pages. | WAI APG specifies a labeled breadcrumb landmark with real hierarchical links and optional current marker for non-links. | Retain the existing full-chrome wiki contract, with a meaningful same-language Home/Accueil parent, not fictional hierarchy. |
 
 ## Sources
 
-- Codebase evidence: `src/core/wiki-site.js:76-81`, `server.js:14214`, `src/core/api.js:34,165-166,243`, `src/pages/auth.js:92`, `test/wiki-i18n.test.mjs`, `e2e/` (no wiki spec), `.github/workflows/ci.yml:23-24`
-- Project precedents: v3.10 R-19 (88 lint errors, 6 allowed classes), v3.12 TS-01/TS-02 (deadline waits, bounded polls), v3.13 SF-04 (×20 isolated proof protocol), v3.14 prettier zone discipline
-- v3.17 audit: `.planning/v3.17-MILESTONE-AUDIT.md` (W1, WIKI-09 PARTIAL gap), `.planning/milestones/v3.17-phases/135-*/`
-- Local verification run 2026-12-04: `npm run lint` exit 0; `npx prettier --check .` clean
+- [Algolia DocSearch v5 — translation states](https://docsearch.algolia.com/docs/packages/react/api-reference#translations); [IBM Carbon Design System — user action empty states](https://carbondesignsystem.com/building-blocks/core/patterns/empty-states#user-action-empty-states).
+- [W3C WCAG 2.2 — Understanding Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html); [WAI APG Breadcrumb Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/); [GOV.UK Page not found pages](https://design-system.service.gov.uk/patterns/page-not-found-pages/).
+- [RFC 6238 §§4–5](https://www.rfc-editor.org/rfc/rfc6238.html#section-5.2); [SQLite isolation](https://www.sqlite.org/isolation.html); [Playwright assertions](https://playwright.dev/docs/test-assertions).
+- Project evidence: `PROJECT.md` v3.22, v3.12/v3.13 and Phase 146; [Phase 147 backup trace](../milestones/v3.21-phases/147-ci-stabilization-green-baseline-close-out/147-BACKUP-EVIDENCE.md) and [retained red CI evidence](../milestones/v3.21-phases/147-ci-stabilization-green-baseline-close-out/147-EVIDENCE.md); checked against `src/core/wiki-site.js`, `src/wiki/search.js`, `server.js`, `e2e/wiki.spec.mjs`, `test/tfa-multi-factor.test.mjs`, and `test/restore-instance.test.mjs`. Provider cache grades for direct web fetch are LOW; external guidance here is cross-checked against named primary publications and locally observed contracts. No product or test changes, and no new test runs performed in this research pass.
 
 ---
-*Feature research for: v3.21 Stabilization & Debt Clearing*
-*Researched: 2026-12-04*
+*Feature research for: Projects Studio v3.22 Wiki UX Gaps & Flake Chase*
+
+*Researched: 2026-12-05*

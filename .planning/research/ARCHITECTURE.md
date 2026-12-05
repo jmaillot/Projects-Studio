@@ -1,170 +1,97 @@
-# Architecture Patterns — v3.21 Stabilization & Debt Clearing (Integration Map)
+# Architecture Research — Projects Studio v3.22
 
-**Domain:** Stabilization milestone — four carried-debt items wired against the existing architecture (no new features)
-**Researched:** 2026-12-04 (milestone-start research, code-read verified — every claim traced to the working tree at `099dadb4`)
-**Mode:** Architecture (integration focus: integration points, new vs modified components, data flow, build order)
-**Confidence:** HIGH for all code mappings (each verified by read/grep/run). One scope-changing finding verified live: **the lint/format gate debt is already discharged** — see §D.
+**Domain:** SQLite write visibility, public wiki UX, and test stabilization in the existing monolith
 
----
+**Researched:** 2026-12-05
 
-## Recommended Architecture (the milestone, mapped)
+**Confidence:** HIGH for repository integration points and the Phase 147 observation; MEDIUM for a checkpoint mitigation pending replay; D-89's cause is unconfirmed.
 
-All four items are **localized, mutually disjoint fixes** — no new components, no DDL, no dependency changes, no data-flow changes outside the client bundle. The existing architecture absorbs each one as a modification to an already-existing seam:
+## Standard Architecture
 
-| # | Debt item | Component touched | New or Modified | Data-flow change |
-|---|-----------|-------------------|-----------------|------------------|
-| A | Wiki: dead `switcherTarget` | `src/core/wiki-site.js` export + `server.js:14641` call site + 3 test files | **Modified** (dedupe or delete) | None — render output byte-identical either way |
-| B | Wiki: search empty state + 404 breadcrumb anchor | `src/wiki/search.js` (client), `src/core/wiki-site.js:200–337` (server render), `src/wiki/wiki.css` | **Modified** | None (pure render) |
-| C | Wiki: Playwright fence | `e2e/wiki.spec.mjs` (**new file** only) | **NEW** (test-only) | None |
-| D | OIDC: inert `api.oidcMode` getter | `src/core/api.js:34/:165/:243` + the 137 grep-fence artifact | **Modified** (client-side removal recommended) | Removes one unused client ingest; server wire field stays |
-| E | CI flakes ×3 | `package.json` test script (one env var) or per-test waits | **Modified** (env/test-only) | None |
-| F | Lint/format gates | — | **VERIFY-ONLY** (already green — see §D) | None |
+### System Overview
 
----
-
-## §A — Wiki: dead `switcherTarget` (ground truth verified)
-
-**The two sources of truth, confirmed live:**
-
-1. **The dead export:** `src/core/wiki-site.js:76–81` — `export function switcherTarget(slug, fromLang, pagesOtherLang)`. Imported and unit-tested in `test/wiki-i18n.test.mjs` (13 tests, lines 14/36–52/152/180/203/217) and `test/wiki-phase-gate.test.mjs:35/:220`. **`server.js` does NOT import it** (grep: zero hits in server.js).
-2. **The live inline predicate:** `server.js:14641` — inside the wiki route's `renderPage` call:
-   ```js
-   langSwitchTarget: otherPages[resolved.slug] ? resolved.slug : null,
-   ```
-   This is the byte-equivalent of `switcherTarget(resolved.slug, lang, otherPages)` minus the `/wiki/{other}/` prefix `switcherTarget` builds (renderPage only wants the slug, see `wiki-site.js:208–209`).
-
-**Integration options (plan-time pick, one line each):**
-
-- **Option 1 — dedupe (recommended):** have `server.js` import `switcherTarget` from wiki-site.js and change the call site to strip the prefix, OR change `switcherTarget`'s contract to return the slug-or-null (matching what renderPage actually consumes — the `/wiki/.../` prefix it builds today is dead weight; only the truthiness is used). Single source of truth for the locked "missing slug → disabled" rule; the 13 unit tests keep pinning behavior (retitle if the contract changes to slug-or-null). Zero render diff.
-- **Option 2 — delete:** remove the export + its tests, annotate the inline predicate as the sole owner. Smaller diff, but loses the corpus-wide pairing fence the tests provide (they run `switcherTarget` over the full EN↔FR corpus at wiki-i18n:152/180/203).
-
-**Recommendation: Option 1 with a slug-or-null contract** — it collapses the duplication AND keeps the corpus-wide fence, which is exactly the coverage the new Playwright fence (§C) will complement.
-
-**Tests touched:** `test/wiki-i18n.test.mjs` (contract retitle), `test/wiki-phase-gate.test.mjs:220` (corpus fence — keeps passing, it consumes the return truthily).
-
-## §B — Wiki: search empty state + 404 breadcrumb anchor
-
-**Search empty state (client, `src/wiki/search.js:134–160`):** `render()` (line ~137) clears `resultsEl.textContent` and appends one anchor per hit; a zero-hit query renders **nothing** — no feedback. `onInput` (~line 158) only special-cases the *empty query* (clears), not *no results*. Fix is entirely inside `render()`: append a `createElement/textContent` empty-state node (T-135-06 discipline — never innerHTML) when `results.length === 0` and the query is non-empty. Locale question: the wiki chrome is intentionally NOT on `src/locales` (hardcoded per-language dict in `wiki-site.js`, 135-05 "NOT src/locales imports" precedent) — the empty-state label belongs in the same per-language chrome dict (`labels` in wiki-site.js) passed through `initSearch`, **not** as a new locale key (would trip `i18n:scan` + the ×5 parity gate for a wiki-only string). New key budget: 2 (en + fr dicts).
-
-**404 breadcrumb anchor (server render, `src/core/wiki-site.js:200–337`):** confirmed live at :205–206 —
-```js
-const sectionLabel = sectionId ? labels[sectionId] || sectionId : '';
-const sectionHome = sectionId ? '/wiki/' + lang + '/' : '/wiki/' + lang + '/';
+```text
+Scheduler pass / export-emitter / restore-emitter ──> db-adapter.mjs
+                                                      ├─ SQLite: one process-owned writer/reader handle (WAL)
+                                                      │           └─ independent test/operator connections
+                                                      └─ Postgres: existing pool; transaction-local client
+Wiki HTTP route ──> renderPage (public shell and breadcrumbs)
+                └─> per-language index ──> search.js (ranking and result states)
+T2 test ──> password challenge ──> TFA login ──> totp.js + per-factor replay guard
+D-89 test ──> instance-restore trigger ──> pre-restore export / restore history ──> pollDb
 ```
-`sectionHome` is the same either way, but when `sectionId` is null (the 404 path — `wikiNotFoundPage` at server.js:14486 passes `slug: ''`, no section), `sectionLabel` is `''`, producing `<a href="/wiki/en/"></a>` — a focusable, empty, mislabeled anchor. Fix: when `sectionId` is absent render the anchor with the dict's home label (dicts already carry `labels.home` — "Accueil"/"Home" per the 135-05 glossary pin) or emit a plain `<span>`; pick one, pin it in `test/wiki-i18n.test.mjs` (the rendered-chrome assertions live there, e.g. :217's `langSwitchTarget` row).
 
-**`server.js` impact:** none — `wikiNotFoundPage` (:14486) already passes what renderPage needs; the fix is inside renderPage's markup assembly.
+### Component Responsibilities
 
-## §C — Wiki: Playwright fence (the only new file)
+| Item | Modified component | New elements (if any) | Boundary retained |
+|---|---|---|---|
+| WAL visibility | `db-adapter.mjs` SQLite connection/commit policy **if reproduced**; `test/db-adapter.test.mjs` and/or dedicated integration test | Independent-process regression; private checkpoint helper only if proved necessary | Adapter API (`get/all/run/tx`, `{changes}`), PostgreSQL pool, snapshot and transport contracts |
+| Search empty state | `src/wiki/search.js`, optional `src/wiki/wiki.css`; extend `test/wiki-search.test.mjs` / `e2e/wiki.spec.mjs` | Localized DOM status for a successful zero-hit search | Existing HTML shell, `data-lang`, CSP, lazy per-language fetch, ranked index and JSON format |
+| 404 breadcrumb | `src/core/wiki-site.js::renderPage`; extend `test/wiki-site.test.mjs`, `test/wiki-route.test.mjs` / `e2e/wiki.spec.mjs` | Narrow server-rendered branch for the sectionless synthetic page | `server.js::wikiNotFoundPage` still passes `section: null, slug: ''`; status, routing, EN/FR, and switcher behavior unchanged |
+| T2 | `test/tfa-multi-factor.test.mjs`; optional test-harness clock for child server if needed | Deterministic accepted-code replay and boundary control | `totp.js`, factor lookup/decryption/replay guard, errors, and OIDC untouched |
+| D-89 | `test/restore-instance.test.mjs::openReader/pollDb` and phrase-matrix workflow | Trace/control comparing same-handle route history with raw SQLite | Exact confirmation, throttle/lock, pre-restore snapshot link and post-commit revocation remain enforced |
 
-**How existing Chromium tests boot the server (the pattern to follow — verified):**
+## Recommended Project Structure
 
-- `e2e/playwright.config.mjs`: one `webServer` = `node e2e/server.mjs`, readiness via `${BASE_URL}/api/health`, port 4317 (`E2E_PORT`), `workers: 1` in CI, `retries: 1` in CI, trace retain-on-failure, SIGTERM graceful shutdown so the wrapper's temp-dir cleanup runs.
-- `e2e/server.mjs`: `mkdtempSync(os.tmpdir(), 'projects-e2e-')` DATA_DIR, `SEED_DATA=false`, dist staleness guard (sha256 manifest stamp, fail-closed D-05), port 4317, cleanup on stop.
-- Specs live flat in `e2e/*.spec.mjs`; `demo-locale.spec.mjs` is excluded via `testIgnore` (config:19–23) — a new wiki spec needs **no config edit** unless it should also be excluded.
+```text
+db-adapter.mjs                SQLite boot / actual commit boundary; no new DB layer
+server.js                     existing wiki routing, auth, and backup/restore orchestration
+export/{backup,restore}.js    existing snapshot/staging/transport flow, regression targets
+src/core/wiki-site.js          pure server shell; only synthetic 404 crumbs change
+src/wiki/{search.js,wiki.css} browser-side feedback; no new endpoint
+test/                         cross-process visibility + existing unit/route fences
+e2e/wiki.spec.mjs              extend existing dedicated HTTP/browser fence
+```
 
-**Why the wiki needs zero harness work:** `/wiki/*` is public (owner decision, server.js:14519 comment) — no auth, no fixture accounts, no signup needed. The corpus is the repo's own `docs/wiki/{en,fr}/*.md`, served from disk with mtime cache (`wikiCache`, server.js:14422) — a spec can assert real corpus content, not seeded content. One spec file (`e2e/wiki.spec.mjs`) covers the milestone's fence requirements:
+**Structure rationale:** Keep SQLite mechanics with the owning handle, preserve server-driven wiki markup where it must work without JS, and keep test synchronization at the exercised boundary rather than spreading changes across production routes. No new runtime component, dependency, DDL, CLI/public option, API, or pin move is recommended.
 
-- home redirect by Accept-Language (server.js:14528–14534 ordering, LOCKED)
-- language switcher maps the same slug both directions — the HTTP-level observation WIKI-09's node:test fence could never make (`135-VALIDATION.md:74` marks exactly this gap: "the *live server's* switcher wiring was only mirrored in tests, never observed over HTTP")
-- search: type a real term → hits render; type a garbage term → **the new empty state renders** (asserts §B's fix live)
-- 404: unknown slug → the not-found page renders with a **non-empty, labeled** breadcrumb anchor (asserts §B's fix live)
-- breadcrumb anchor for a sectioned page names the section
+## Architectural Patterns
 
-**Do NOT:** spin a second server, add a second Playwright project, or touch the chunk gate (v2.3 D-04 discipline). The wiki is static server-rendered output — no locale patching, no `networkidle`, plain `goto` + text assertions fit the house style (no sleeps, semantic waits only).
+### 1. Prove fresh-reader visibility first; pick the smallest writer-side change that passes
 
-## §D — OIDC: inert `api.oidcMode` getter (verified ground truth)
+Phase 147's Task 2 **supersedes the induced `SQLITE_FULL` hypothesis**. With a held loopback S3 PUT, the scheduled overlap INSERT succeeded and was visible on the writer; an external reader saw no new history row (`PASSIVE log=0`), while writer `FULL` saw and checkpointed four frames before fresh readers saw the row. This proves an observed divergence and a recovery, not that checkpointing is required for ordinary WAL visibility, nor that `FULL` specifically is required. SQLite readers normally see committed WAL frames before backfill when a new read transaction starts; an already-open read transaction should keep its old snapshot.
 
-**Definition census (grep-verified):**
-- `src/core/api.js:34` — `oidcMode: null` state default
-- `src/core/api.js:165–167` — `get oidcMode() { return state.oidcMode; }`
-- `src/core/api.js:243` — strict-gate ingest from `/api/config`
-- `server.js:7180` — emission: `oidcMode: OIDC.enabled ? OIDC.config.mode : null` (boot-frozen, D-130-9)
-- Consumers: **none.** `src/pages/auth.js:92` carries the standing owner-ruling comment ("mode disclosure lives in the boot log and DEPLOY.md only. The /api/config oidcMode field stays (boot-frozen enum, tested)").
-- Test pins: `test/oidc-sso.test.mjs:932–954` pins the **server** emission (present, enum-or-null, no credential field). The 137 SSO audit (`137-SSO-AUDIT.md:43–53`) records the 5 `src/` hits and asserts "no render path reads `api.oidcMode`".
+1. **Recreate before changing policy.** Replay the held-upload case plus a minimal two-process adapter fixture using explicit synchronization and unique row markers. Assert writer visibility and independently verify autocommit `run`, outer `tx` commit, rollback/nonpublication, and fresh versus deliberately held read snapshots. Capture Node/SQLite versions, path/device/inode for DB/WAL/SHM, journal/locking modes, `-wal`/`-shm` lifetime, process/handle close order, reader type and explicit transaction state. Compare fresh-per-probe, independently opened persistent and separately launched readers; compare matched local filesystem and CI fixture mount. A diagnostic checkpoint may alter the outcome: sample files/reader state first and use separate control runs. The restore test's comment about transient close unlinking a WAL is a useful lead, not proof that this is the Phase 147 or D-89 root cause. Investigate split sidecars/path aliasing, incompatible locking, reader lifetime, and runtime/version before selecting a checkpoint policy. Fix a proven file/handle-lifecycle fault at its source rather than hiding it with backfill.
+2. **Keep the existing connection topology.** `connectDb` selects SQLite and sets WAL, foreign-key, busy timeout and synchronous pragmas; `sqliteTx` serializes outer `BEGIN IMMEDIATE` transactions via a promise tail. A pool or connection per HTTP request cannot repair cross-process WAL coordination, and extra open/close can amplify the observed failure mode. The Postgres branch must never receive SQLite pragmas.
+3. **Prefer an empirically verified connection policy over per-write SQL interception.** `wal_autocheckpoint=N` belongs at SQLite `connectDb`, not after every transaction. Its threshold is per connection (normally 1000 pages); the automatic checkpoint is PASSIVE and runs on commits, including implicit writes. Compare a temporarily lowered threshold (including `1` as a diagnostic) against unchanged defaults and explicit writer PASSIVE versus FULL in the failing case. A threshold above the reproduced frame count cannot address the four-frame case by itself; PASSIVE may be incomplete. Only adopt a lower threshold if it reliably repairs this anomaly and latency, throughput, and competing readers hold up. Do not claim it guarantees arbitrary external-reader visibility.
+4. **If only explicit checkpointing works, use a private, SQLite-only writer hook with an evidence-backed scope.** Place it after successful real commit, not in `sqliteRun` or transaction-scoped `run` (both can execute inside an open transaction), a read path, or a failed/rolled-back transaction. Cover autocommit writes (Phase 147 used `db.run`), the queued `sqliteTx` commit, and audit raw transaction sequences such as `ftsSweep`'s `BEGIN/COMMIT` through `run`, plus boot/direct SQLite writes. Do not infer an autocommit boundary merely from the public `run` call or `changes`. Keep a hook outside rollback/error handling for the committed transaction; never turn post-commit checkpoint trouble into a retriable failed write. Use the checkpoint result (`busy/log/checkpointed`) and bounded diagnostics; start with PASSIVE. FULL can block writer/reader coordination and the synchronous SQLite handle shares the server event loop (`busy_timeout=5000`); TRUNCATE stays with existing snapshot/maintenance paths. If the only reliable workaround is blocking checkpointing under contention or depends on repairing a split WAL, escalate the scope/latency trade-off rather than silently shipping it globally. An opt-in operations boundary, if ultimately approved, must be narrow and is not a general adapter visibility fix.
 
-**Decision guidance against the v3.16/v3.18 architecture:**
+### 2. Render the wiki at the right boundary
 
-- **The server wire field must stay.** It is boot-frozen, test-pinned (:932–954), doc-pinned (DEPLOY.md + wiki EN/FR via oidc-docs gates), and — critically — it is the *template* `oidcIdp` (v3.18, server.js:6882) was explicitly built to mirror. Removing it would orphan the pin family and break the doc-contract tests.
-- **The client-side getter should be removed, not wired.** The owner ruling (137-CONTEXT: "no UI consumer and none may be created") closes the wire-up path; v3.18 shipped the actual UI disclosure consumers wanted (`oidcIdp` driving `ssoBtn()`, which **is** read by auth.js). `api.oidcMode` is now strictly redundant with `api.oidcIdp` for any future client need (mode ≠ needed for markup; IdP is). Removal = delete the 3 api.js lines; the getter's removal *strengthens* the 137 fence rather than fighting it — but the 137-SSO-AUDIT artifact's hit-count evidence (`11/2/45/1/1` EN, grep output listing 5 hits) becomes stale and needs an annotate-not-rewrite bracket (house discipline), and `137-VERIFICATION.md` command-2 reproducibility note likewise.
-- **Zero locale, zero i18n-oracle risk** — removal only; no new keys anywhere.
+- **Empty search:** `initSearch` already owns `{input, results, lang}`, caches the index promise and uses `createElement/textContent`. On successful, nonblank, current queries only, render a bilingual non-link status (e.g. an accessible polite status region managed client-side). Blank input, loading/error, outside dismissal and teardown must not announce zero hits. Guard promise completion with a request/invalidation token (including clear, outside dismissal and destroy) so a late fetch cannot repopulate the dismissed panel. Keep query text unreflected unless inserted via `textContent`; prefer wiki-local EN/FR strings in the search module rather than adding attributes to every page or coupling to SPA locales. Preserve the ranker and fetch path.
+- **404 crumb:** `renderPage` unconditionally emits a section anchor around `sectionLabel`; `wikiNotFoundPage` supplies no section by design. Render localized Home (`labels.home`, `/wiki/{lang}/`) plus escaped current title for that synthetic path, or render just the current title without a dangling separator if that is the accepted UX. Prefer a narrow `section: null`/empty-slug branch, preserving all successful route bytes; do not assign fake section metadata or use client JS to hide the anchor. Public, viewer-independent HTML, same status/ETag semantics, entry links, nav/pager, language-switch disabling and response headers survive. An ETag derived from changed 404 bytes should change, without moving any stored pin.
+- **Fence precision:** Phase 145's historical 66-route replay required equality for a refactor (64 successes + two styled 404s), not perpetual equality with the known-bad breadcrumb. Keep the original baseline and require 64/64 success equality plus a scoped breadcrumb-only delta on both real 404 responses, retaining status/cache invariants. If a later gate really pins exact bad 404 bytes, explicitly adjudicate that conflict; no silent rebaseline. Keep EN/FR corpus, `buildSearchIndex` entry shape, screenshots, route/auth/CSP contracts, existing inventory pins, and Phase 146 OIDC byte-pin/doc-contract suites unchanged. Extend the dedicated Playwright fence: exact index-response wait armed before input, hit→miss→clear and localized status, both localized 404s with no empty focusable crumb; run retries=0.
 
-**Anti-pattern to avoid:** "wire it up" via a mode-aware hint — that exact UI was removed at owner request in v3.16 (52a5c81b); re-adding it re-litigates a closed ruling.
+### 3. Keep the flake proof at the existing seam
 
-## §E — CI flakes ×3 (mechanics verified)
+- **T2:** It currently calls `totpAt(plainSecret, Date.now()/1000)` again after T1. At a 30-second step crossing that can submit a fresh code, so the server is correct to accept it. Capture the code T1 actually authenticated with and submit exactly that string in T2 (or prove acceptance then replay in one scenario with an isolated baseline). `test/helpers/server.mjs::loginTfa` performs a fresh password challenge before the second factor; keep that end-to-end path and its `400`/`invalidTfaCode` assertions. For causal proof, compare a controlled adjacent-step red (old recompute) with the replay of the accepted, still-in-window code across the same boundary. Keep the control clock scoped to the fixture/child where needed; a parent-only `Date` mock cannot control the spawned server. Also verify the guard via fixed-time `verifyTotpCode`/factor state as needed so expiry alone cannot turn the replay test green. This is `totp.js` plus `server.js::verifyTotpAgainstFactors`, not `oidc.js`; do not widen the window, tweak replay counters between acceptance and replay, or add a production auth bypass.
+- **D-89:** The retained main CI red is the **exact-phrase Boot B** case, not the throttle test. It waits for `restore_runs.snapshot_tag === 'pre_restore'` for the returned run ID; HTTP 200 only acknowledges the trigger. `openReader` already keeps one persistent handle per test, so swapping open/close for persistence is not a fix for this red. `pollDb` swallows all read exceptions and throws a bare timeout. Keep the bound; make the predicate's run ID, last status/stage/tag/link/error, last SQLite error code and elapsed time visible, fail on unexpected reads, and distinguish terminal failure before the desired state. Compare that raw view with server-owned history (`GET /api/backup/restore/runs`, exact returned ID) and sanitized writer traces through pre-snapshot export, snapshot emit, terminal emit, and lock release. Account for session revocation after successful commit: a late 401 is not a missing run, and `/current` only sees running rows. Use history as a dual-observer diagnostic first, not as blanket replacement for raw lock and database assertions. If only product-observable readiness moves to history after proving a visibility issue, keep independent storage assertions where the test's intent is storage and keep separate cross-process regression coverage. If the writer never publishes, investigate actual export/fixture/restore failure instead of patching the poll. If neither reproduces, retain the CI evidence and document the unresolved cause; no larger deadlines, retries, serialization or skip.
 
-**Shared-server/tmpdir mechanics (the root cause channel):**
-- Every node:test suite spawns its own real `server.js` via `test/helpers/server.mjs:50` — `fs.mkdtempSync(path.join(os.tmpdir(), 'projects-test-'))` → each suite's SQLite DB + backups live under **`os.tmpdir()`**.
-- The runner is `node --test --test-concurrency=2` (package.json:20) → **two suites in parallel**, each with its own spawned server, all writing to the same tmpdir.
-- The e2e wrapper does the same (`e2e/server.mjs`: `mkdtemp(os.tmpdir(), 'projects-e2e-')`).
-- **Grep verified: zero occurrences of `TMPDIR` or `/dev/shm` anywhere in test/ or CI** — the `TMPDIR=/dev/shm` option has never been wired; it is pure env, and because both harnesses read `os.tmpdir()`, setting `TMPDIR=/dev/shm` on the `npm test` command (package.json script or CI step env) redirects **every** suite's DATA_DIR at once. No code change. Caveat to verify at plan time: /dev/shm capacity (CI runners give 64MB in docker; GitHub ubuntu-latest gives ~32GB free — fine for hundreds of small SQLite DBs; the docker smoke does not run tests so it is unaffected).
+## Data Flow and Blast Radius
 
-**The three flake sites (verified):**
-1. **group-mappings PATCH ladder** — `test/group-mappings-api.test.mjs:416` (401/403 cross-origin/operator ladder) and `:440` (throttle-before-gate: 5×403 then the 6th must be 429, key `group-mapping-edit`). Both boot a fresh server per test (`startServer({})`); the 429 test depends on the throttle counter being fresh **for that suite's server** — cross-suite port/tmp contention is the suspected channel; also the throttle window's clock (server-side fixed-now?) vs test pacing.
-2. **tfa-multi-factor T2** — `test/tfa-multi-factor.test.mjs:101` — "the same code is refused on replay — the per-factor last_step guard (D-10)". Replay-guard semantics are step-window based; the flake signature (from `tfa-security-email.test.mjs:85` comment, which copied the pattern) suggests the TOTP `step` boundary: a code generated near a 30s window edge can land in the *next* step between the first auth and the replay, making the replay legitimately succeed. Fix direction: inject/pin the TOTP timestamp (time-machine pins exist — `test/helpers/time-machine-pins.mjs`) rather than widen the assertion.
-3. **backup-scheduler overlap** — `test/backup-scheduler.test.mjs:190–214` — already hardened twice (v3.12 TS-01 60s wall-clock deadline; v3.13 SF-03 accepts `failed|skipped_overlap`). The residual race is the manual-run reaching an active stage before the sweep polls it (25ms poll loop against real scheduler timing). Remaining options: /dev/shm removes disk-latency noise (cheapest first), or a deterministic scheduler seam (inject the pass trigger — larger, only if /dev/shm doesn't clear it).
+| Surface | Flow and risk | Verification target |
+|---|---|---|
+| Sweep & run history | `runBackupSchedulerPass` advances schedule and writes standalone `skipped_overlap`; export emitter writes start/stage/finish and fallback failed recorder is load-bearing. Timing/false errors after commit can affect one-row-per-fire and notification behavior. | Preserve Phase 147 API assertions and held-upload barrier; add separate raw reader proof while the upload is held. Test both active export overlap and distinct restore-lock refusal, scheduler failure recorder and next-run advance. |
+| Export snapshots / sinks | `export/backup.js` already distinguishes SQLite `wal_checkpoint(TRUNCATE)` → `VACUUM INTO` → read-only **different snapshot file** from PG collection. Local/S3/FTP/SMB archive delivery follows collection; S3 held PUT exposes the timing, not a transport defect. | Exercise SQLite snapshot/CLI maintenance and backup-export, then success/failure/checksum/read-back and recorded upload truth for existing enabled sinks, plus PG parity. Do not touch transport, archive, retention, or checksum rules. |
+| Restore, including D-89 | `POST /api/backup/restore/instance` claims persisted lock, awaits start row, then runs asynchronously. `restoreInstanceUnit` exports `pre_restore` and persists the snapshot link before bulk `db.tx`; commit precedes session revocation, terminal status and release/cleanup. | Preserve mid-restore live reads, no precommit revocation, exact phrase/three-attempt throttle, stage/link, failed-source and lock-release checks. A post-commit diagnostic must not send restore into a false rollback/repair path. |
+| General writer hot paths | Lower thresholds or synchronous per-commit checkpoints affect all SQLite writes (sessions, documents/FTS, audit, boot/CLI), not just backups. | Compare mixed writer latency, event-loop responsiveness, WAL growth and busy/incomplete counts with active readers and after release. No new PG logging or queries. |
 
-**Integration shape:** try the env fix first (`TMPDIR=/dev/shm` on `npm test` in package.json + a `.github/workflows/ci.yml` no-change — the workflow just runs `npm test`), re-run the three suites ×20 isolated (R-16/Phase-119 reproduction discipline), and only escalate to per-test determinism (time-machine pin for T2, scheduler seam for overlap) where the env fix doesn't clear the evidence. CI yml itself likely needs **no edit**.
+## Scaling Considerations and Anti-Patterns
 
-## §F — Lint/format gates: ALREADY GREEN (scope-changing finding, verified live)
+The relevant scale is commits per second, size of restore/export transactions, and oldest active snapshot—not number of users. Avoid a full checkpoint per statement, reader-side polling checkpoints, retrying already committed writes, and reopening raw readers on every tick. Avoid putting dynamic search state in the HTTP cache or fixing server HTML with CSS. Keep Phase 147 and D-89 evidence separate until an A/B ties them together.
 
-**Verified 2026-12-04 on `099dadb4`:**
-- `npx eslint .` → **exit 0**, zero output (error set is empty; `eslint.config.js` flat config untouched)
-- `npm run format:check` → **all files pass**
-- `npm run lint` → exit 0
-- CI: the two most recent `CI` runs (`47335805581` on 2026-12-04, and the v3.20-era run) are **`completed success`** — the workflow's `npm run lint` + `npm run format:check` steps passed in CI.
+## Integration Points and Build Order
 
-**Explanation:** v3.20's executor fixed the last eslint error in-scope (`a562c8ce fix(144): lint — drop dead node binding…`) and the v3.21.1 format-fix release closed the prettier gap (`d25fc3fd style(144): prettier…`). The "16 errors / 10 files" census from v3.17's MILESTONES.md note is historical.
+1. **WAL + D-89 diagnosis first:** add a deterministic, independent-observer WAL fixture and run D-89's named Boot B trace in parallel as a baseline. Capture platform/runtime and contention controls.
+2. **Land the evidence-backed adapter/lifecycle fix before or in the same phase as D-89.** Verify sweep/export/restore and PG parity, then rerun D-89 under the same pressure and apply only the remaining test or production correction the trace proves. Record red/green and repeated isolated plus representative concurrent runs without masking; keep instrumentation out of shipping code.
+3. **Wiki UX and T2 can proceed in parallel.** Both wiki changes share route/browser coverage, so co-plan their fences. T2 is test-local; if trace work needs temporary `server.js` edits, isolate them from other work. Preserve Phase 145/146 gates and remove any temporary clock/trace plumbing not approved as test infrastructure.
+4. **Close the combined gate:** zero new runtime dependencies, zero DDL and pin moves; full baseline 3371 tests / 3339 pass / 0 fail / 32 skipped or better (new tests additive), plus existing lint/format and dedicated wiki/CI gates. A passing suite alone is not causal proof for either flake.
 
-**Integration consequence:** this milestone item collapses from "fix the error set" to a **verify-and-record task**: run both gates at milestone start (evidence in the phase artifact), correct the carried-debt wording in PROJECT.md/CHANGELOG (annotate-not-rewrite), and confirm the gates' CI history. No eslint.config.js change, no error-class work. **Budget impact: the lint phase likely shrinks to near-zero — do not plan a multi-plan phase for it.**
+## Sources
 
----
-
-## Patterns to Follow
-
-### Pattern 1: Annotate-not-rewrite for stale evidence
-The 137-SSO-AUDIT grep counts and PROJECT.md's carried-debt bullets become factually stale by this milestone's own fixes (oidcMode removal, lint green). House rule: bracketed `[v3.21: …]` annotations beside originals, never silent rewrites (v3.8/v3.13 precedent).
-
-### Pattern 2: Determinism before tolerance
-v3.12/v3.13 discipline: fix the *cause* (injected time, env) before widening assertions; when a behavior genuinely has two valid outcomes (skipped_overlap|failed), accept both but pin never-silent. T2 is a candidate for a time-machine pin, not an assertion loosening.
-
-### Pattern 3: Reproduce ×20 before declaring dead
-R-16/Phase-119 rule — each flake fix closes only with an isolated ×20 green reproduction (or documents the real cause in red).
-
-### Pattern 4: The e2e suite extends, never forks
-One new spec file in the existing flat `e2e/` directory, sharing the single `webServer`; no second config, no second project, no harness edits (the public wiki needs none).
-
-## Anti-Patterns to Avoid
-
-- **Deleting the `/api/config` `oidcMode` server field** — it is test-pinned, doc-pinned, and the structural template for `oidcIdp`; only the client getter dies.
-- **Adding the wiki search empty-state label to `src/locales`** — wiki chrome is deliberately off the locale registry (135-05); a new key trips `i18n:scan` and the ×5 parity gate for a wiki-only string.
-- **Wiring a mode-aware UI hint from `api.oidcMode`** — re-litigates the closed v3.16 owner ruling (52a5c81b).
-- **Widening T2's replay assertion to "either status"** — masks a real step-boundary determinism bug; pin time instead.
-- **Re-running `prettier --write` repo-wide "while we're here"** — the tree is clean; a reformat diff would violate zero-behavior-change review discipline for no gain.
-
-## Scalability / risk notes
-
-| Concern | Assessment |
-|---|---|
-| Suite baseline (3368 / 0 fail / 32 skipped) | LOW risk — all items are removals, render-identical dedupes, or additive tests. Baseline count shifts only by deleted switcherTarget unit rows (contract-dependent) and added e2e specs (e2e counts are tracked separately). |
-| TMPDIR=/dev/shm | MEDIUM confidence it clears all three flakes — it is an *environment* hypothesis; must be proven by the ×20 protocol before being declared the fix. |
-| switcherTarget contract change | MEDIUM — touching a test-pinned export; wiki-i18n's 13 rows are the blast radius, all client-visible behavior unchanged. |
-| Lint item | Already done — verified. Risk is only stale documentation claiming otherwise. |
+- `.planning/PROJECT.md`; Phase 147 `147-BACKUP-EVIDENCE.md` Task 2 addendum and `147-EVIDENCE.md` retained CI failure; Phase 145 `145-VERIFICATION.md` 66-route replay; Phase 146 verification and OIDC fences.
+- `db-adapter.mjs` (`sqliteRun`, `sqliteTx`, `ftsSweep`, `sqliteOnly`, `connectDb`), `server.js` (`runBackupSchedulerPass`, restore trigger/history, `wikiNotFoundPage`, `verifyTotpAgainstFactors`), `export/backup.js`, `export/restore.js`, `src/core/wiki-site.js`, `src/wiki/search.js`, and the test files above (repository inspection; no new runtime replay performed in this research).
+- SQLite official references (via Context7): [WAL and concurrency](https://www.sqlite.org/wal.html), [auto-checkpoint](https://www.sqlite.org/c3ref/wal_autocheckpoint.html), [checkpoint modes](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html), [PRAGMA reference](https://www.sqlite.org/pragma.html#pragma_wal_checkpoint).
 
 ---
-
-## Suggested Build Order (dependency-respecting)
-
-All items are file-disjoint; the only true dependency is **§B before §C** (the Playwright fence should fence the *fixed* empty state and breadcrumb, not the buggy ones).
-
-1. **Phase 1 — Wiki client/render debt (§A + §B together, same file cluster).**
-   `src/core/wiki-site.js` (switcher dedupe + breadcrumb), `src/wiki/search.js` + `src/wiki/wiki.css` (empty state), `server.js:14641` (one line), `test/wiki-i18n.test.mjs` / `test/wiki-phase-gate.test.mjs`. One phase because both render fixes and the dedupe land in the same render-pipeline tests; chrome-dict labels (en+fr) ride along.
-2. **Phase 2 — Playwright wiki fence (§C). Depends on Phase 1.**
-   New `e2e/wiki.spec.mjs` only. Fences: redirect ordering, switcher over HTTP, search + empty state, 404 breadcrumb. Run under the existing config; e2e baseline grows by the new spec.
-3. **Phase 3 — `api.oidcMode` client removal (§D). Independent of 1–2.**
-   `src/core/api.js` 3-line removal + 137-audit annotation. Could run parallel with Phase 1 (disjoint files) if the roadmap wants waves; sequential is house-safe.
-4. **Phase 4 — CI flake stabilization (§E). Independent of all; last for evidence reasons.**
-   Wire `TMPDIR=/dev/shm` on `npm test`, then ×20-reproduce each of the three suites; escalate to the T2 time-pin / scheduler seam only where /dev/shm doesn't clear the evidence. Last because its evidence run needs the suite otherwise undisturbed, and its conclusion (which flakes were environmental) is the milestone's closing record.
-5. **Verify-and-record: lint/format gates (§F).** Not a phase — one verification task folded into Phase 4 (or the milestone-close housekeeping): run both gates, capture evidence, annotate the stale debt wording in PROJECT.md/MILESTONES.md.
-
-**Wave shape:** Phases 1 → 2 strictly sequential (fence fences fixes). Phase 3 parallel-safe with Phase 1 (disjoint: api.js vs wiki files) — checker-confirm disjointness. Phase 4 strictly last. Estimated 3 phases + one folded verification task; the milestone is small by design.
+*Architecture research for Projects Studio v3.22 • 2026-12-05*

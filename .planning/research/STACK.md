@@ -1,97 +1,88 @@
 # Stack Research
 
-**Domain:** Stabilization & debt-clearing tooling for an existing zero-dependency Node 24 app (Projects Studio v3.21)
-**Researched:** 2026-12-04
-**Confidence:** HIGH (versions verified locally via `npm outdated` + Context7; lint/format verified by execution)
+**Domain:** Projects Studio v3.22 — two wiki UX gaps, TOTP T2 and D-89 flake stabilization, SQLite WAL visibility
+**Researched:** 2026-12-05
+**Confidence:** HIGH for stack fit and normal WAL semantics (official docs and local control); MEDIUM for the app's eventual WAL/D-89 fix until reproduced and isolated.
 
 ## Recommended Stack
 
-**Headline finding: this milestone requires ZERO new packages.** Every item is reachable with tooling already in `package.json`, Node built-ins, or environment variables. The v3.20 release already shipped a "format fix v3.21.1", and verification on 2026-12-04 confirms `npm run lint` → exit 0 and `prettier --check .` → clean. The v3.18 "accepted eslint errors" debt appears already paid; the remaining work is confirming CI parity (the gates already exist in `.github/workflows/ci.yml:23-24`) and updating PROJECT.md records.
+**No new runtime or dev dependencies, DDL, or pin changes.** Node 24 exposes the SQLite controls needed via SQL; it does not expose a special switch that makes a stale reader see a new commit. Normal WAL readers do not need such a switch. Diagnose the anomalous connection behavior before choosing the adapter fix.
 
 ### Core Technologies
 
-| Technology | Version (pinned in repo) | Latest available | Purpose | Why Recommended |
-|------------|--------------------------|------------------|---------|-----------------|
-| Node.js + `node:test` | v24.21.0 (`engines >=24`, `.nvmrc`) | built-in | Flake fixes (group-mappings PATCH ladder, tfa-multi-factor T2, backup-scheduler overlap) | Already the test engine (`npm test` = `node --test --test-concurrency=2 --test-timeout=120000`). Flags verified current: `--test-concurrency` (defaults to `os.availableParallelism() - 1`; the repo's explicit `=2` is the anti-flake lever) and `--test-timeout`. Zero-install — fixing flakes means fixing test code / waits / env, never adding a runner. |
-| `@playwright/test` | ^1.65.1 (installed 1.65.1) | 1.65.2 | Wiki Playwright fence | Already a devDependency powering `e2e/` (60+ specs, Chromium project, webServer with `/api/health` readiness) AND the v3.17 screenshot pipeline (`scripts/wiki-screenshots.mjs` imports `chromium` from it). A wiki fence is a **new config file, not a new dependency** — see integration below. |
-| eslint (flat config) | ^10.15.0 (installed 10.15.0) | 10.16.0 | Lint gate parity | Config is already flat-config (`eslint.config.js`, `@eslint/js` recommended + `globals`). Verified exit 0 locally on 2026-12-04. Per "zero pin moves", do **not** bump to 10.16.0 in this milestone — fix code, keep pins. |
-| prettier | ^3.10.1 (installed 3.10.1) | 3.10.2 | Format gate parity | Verified clean repo-wide on 2026-12-04. No action beyond keeping `format:check` green. |
-| `TMPDIR=/dev/shm` | — | — | backup-scheduler overlap flake | Environment-only fix candidate (already suspected in the v3.20 handoff): RAM-backed tmpfs eliminates `/tmp` usrquota/latency contention in scheduler temp-dir churn. Testable in one line: `TMPDIR=/dev/shm npm test`. No package, no config file, reversible. |
+| Technology | Version | Purpose | Why Recommended |
+|---|---|---|---|
+| Node `node:sqlite` / `DatabaseSync` | Node 24.x (`.nvmrc`, CI; Docker `24-alpine`); verified locally on **24.21.0** / SQLite **3.53.4** | SQLite adapter configuration and WAL diagnostics | `exec()` runs PRAGMAs; `prepare(...).get()` captures results. Enough without native addons. CI/container patch levels may differ; capture `process.version` and `SELECT sqlite_version()` in red/green evidence. |
+| Existing wiki shell, browser DOM and wiki CSS | In-repo | Localized no-results status and valid 404 breadcrumb | Plain HTML, DOM text nodes and existing CSS are sufficient. No SPA integration or index changes needed. |
+| Node `node:test`, `node:child_process`, Node timers / monotonic clock | Node 24.x | Deterministic T2 setup, D-89 observations, multiprocess WAL control | Existing test runner and child-server harness support controlled inputs and process boundaries; scoped timing avoids another package or CI serialization. |
 
 ### Supporting Libraries
 
 | Library | Version | Purpose | When to Use |
-|---------|---------|---------|-------------|
-| *(none)* | — | — | No supporting library is needed for any v3.21 item. `api.oidcMode` wiring (src/core/api.js:165 getter, state set at api.js:243, auth.js:92 comment documents it as intentional) and all wiki fixes (`src/core/wiki-site.js:76 switcherTarget`, search empty state, 404 breadcrumb) are plain ES modules + existing SPA primitives. |
+|---|---|---|---|
+| Existing `totpAt(secret, timeSec)` (`totp.js`) | In-repo | Reuse accepted code or generate at an explicit timestamp | Generate once for the replay pair; use explicit times for boundary tests. Do not change verifier windows or replay policy. |
+| Existing `@playwright/test` | **1.65.1** locked | Wiki HTTP/DOM regression coverage | Extend the existing wiki fence only; no new browser harness. |
 
 ### Development Tools
 
 | Tool | Purpose | Notes |
-|------|---------|-------|
-| `e2e/wiki.playwright.config.mjs` (new file) | The wiki Playwright fence | Reuse the existing `e2e/playwright.config.mjs` shape: same `@playwright/test` import, `webServer` with `/api/health` readiness + `ALLOW_SIGNUP_DOMAINS: 'e2e.local'` env contract, `gracefulShutdown` SIGTERM block (the comment at config line 52 warns why it is load-bearing for temp-dir cleanup). Use `testMatch` scoped to the wiki spec(s). **Do not** add a second project to the main config — Playwright projects share one webServer lifecycle; a separate config isolates wiki boot env (e.g. wiki-enabled fixtures) without touching the 60-spec suite. Wire as `npm run e2e:wiki` script; CI wiring optional. |
-| `.github/workflows/ci.yml` (existing) | Gate of record | Lint, format, build, unit tests, e2e, docker smoke are all present. The stabilization milestone's lint item reduces to "confirm green in CI" since CI already runs both gates on every push. |
+|---|---|---|
+| Existing Node test runner and `test/helpers/server.mjs` | Fail-first evidence and isolated repeats | Run targeted ×20 and integrated under normal concurrency; keep assertions and no-retry discipline. |
+| Node filesystem metadata + two `DatabaseSync` processes | Establish whether reader and writer are actually sharing WAL state | Log realpaths and DB/`-wal`/`-shm` file identities (device/inode on Linux), mode, transaction state, and version; capture before and after handle lifecycle/snapshot events, with no checkpoint in the primary visibility assertion. |
 
 ## Installation
 
-```bash
-# Nothing to install. The only permitted dev-dep addition (@playwright/test) is already present.
-# Optional local experiment for the backup-scheduler overlap flake:
-TMPDIR=/dev/shm npm test
-
-# New script to add to package.json (no dependency):
-#   "e2e:wiki": "playwright test --config e2e/wiki.playwright.config.mjs"
-```
+None. Keep manifests, lockfile, CI runtime policy and production auth policy unchanged.
 
 ## Alternatives Considered
 
 | Recommended | Alternative | When to Use Alternative |
-|-------------|-------------|-------------------------|
-| Reuse `@playwright/test` config-per-suite | Add Vitest browser mode / Cypress for the wiki fence | Never for this repo: new dependency, breaks the zero-dep constraint, and the wiki renders server-side from `renderPage()` — Chromium-only Playwright matches the existing suite exactly. |
-| Fix flakes in test code + `TMPDIR` | Add `jest-retries`-style rerun wrappers or `node --test-retry` | Prefer code-level determinism (the repo's v3.12 discipline: bounded polls, fixed-now injection, semantic waits — never sleeps). If `--test-retry` is ever used, verify the flag against Node 24 docs at phase time; default to fixing, not retrying. |
-| Keep eslint at ^10.15.0, fix code | Bump eslint to 10.16.0 / add plugins (typescript-eslint, jsdoc, etc.) | Only if a future milestone needs a new rule class; explicitly barred here by "zero pin moves". |
-| Remove `api.oidcMode` getter if no consumer surfaces | Wire a UI consumer (e.g. settings card showing auth mode) | Owner decision at phase time: v3.16 recorded "mode-aware UI hint removed at owner request", which argues for **remove**; but the getter is cheap, boot-frozen, and tested — the phase research should grep for the v3.16 rationale before deciding. Either way, zero tooling. |
+|---|---|---|
+| SQL PRAGMAs through `DatabaseSync` | `better-sqlite3` (registry `latest` checked: **13.2.0**); `db.pragma(...)` and constructor `timeout` (5,000 ms default) | Not in this milestone. Its PRAGMA helper is ergonomics over the same SQLite mechanism; changing bindings also changes the native build/deployment surface and may confound diagnosis by changing SQLite versions. |
+| Keep WAL and fix the demonstrated adapter/lifecycle issue | `PRAGMA journal_mode=DELETE` | Useful as a control on a fresh/disposable DB, not a drop-in production fix. Changes reader/writer lock behavior and invalidates WAL-specific assumptions; adopting it requires explicit architecture approval and concurrency/backup evidence. |
+| Exact TOTP code reuse and explicit test clock where needed | External fake timers or OTP SDK | No capability gap for this work. A fake clock still has to run in the process where verification happens. |
 
 ## What NOT to Use
 
 | Avoid | Why | Use Instead |
-|-------|-----|-------------|
-| Any new runtime dependency (a "helpful" retry lib, a search-index lib for wiki search empty state, an OIDC UI lib) | Hard constraint "zero new runtime dependencies"; repo has exactly 3 runtime deps by design (xlsx, pg, web-push) | Node built-ins + existing src/core modules |
-| eslint/prettier/vite/playwright version bumps | Hard constraint "zero pin moves"; 1.65.1 → 1.65.2 patch bumps buy nothing for these items | Keep existing `^` ranges untouched |
-| Second test-runner (Vitest, Jest, Mocha) | `node:test` at 3368 tests is settled; a runner split multiplies flake surface, does not reduce it | Fix the 3 flaky tests in place |
-| `networkidle` waits / arbitrary sleeps in the wiki fence or flake fixes | Documented anti-pattern from v3.2/v3.3 de-flake work (role-based queries, arm-before-act, `waitForResponse`) | Semantic waits + the existing helpers (`openSettings`, etc.) |
-| CI flake-retry escalations (raising e2e `retries` beyond 1, unit-test reruns) | Masks the group-mappings / tfa-T2 / backup-scheduler instability the milestone exists to kill | Deterministic waits, `TMPDIR=/dev/shm` experiment, wait-deadline pattern from TS-01 (60s wall-clock with stage-in-error diagnostics) |
-| A "flaky test detector" tooling package | Overkill for 3 identified tests with known causes | Fix and record; the repo already has a park-with-evidence discipline |
+|---|---|---|
+| Blanket `wal_checkpoint(FULL/TRUNCATE)` on every write/commit, lower `wal_autocheckpoint` as a visibility fix, or a longer `busy_timeout` | Checkpoint and busy handling address backfill and contention, not normal read visibility. Synchronous waits delay the Node event loop; a failed checkpoint after commit cannot undo that commit. | Prove pathology and correct the offending connection/sidecar lifecycle; retain existing snapshot fences until independently verified. |
+| Immutable readers, manual unlink/copy of live sidecars, disabling locks, or network filesystems for shared WAL | They can defeat the live DB/WAL identity or SQLite's interprocess coordination. | Same local DB and sidecars, supported VFS/locks, managed handle lifetime. Use existing snapshot mechanism for copies. |
+| Timeout bumps/retries for D-89 or sleeps/acceptance changes for T2 | They hide the cause or weaken the contract. | Observe the actual terminal/readiness condition and preserve replay, snapshot, and session-revocation assertions. |
+| Frontend library, index/schema changes, or introducing app-wide localization for two wiki strings | This is localized wiki behavior and shell markup, not a new search system. | Use current wiki EN/FR copy paths, existing CSS tokens and renderer. |
 
 ## Stack Patterns by Variant
 
-**If the wiki fence needs wiki-only boot env (e.g. wiki corpus fixtures):**
-- Use a separate `e2e/wiki.playwright.config.mjs` with its own `webServer.env`
-- Because Playwright merges `projects` into one webServer run; a separate config keeps the main 60-spec suite's env contract byte-identical (MAINT-02 / SUPER_ACCESS=false comments are load-bearing)
+**SQLite: keep commit visibility separate from checkpointing.** A fresh read transaction on the same properly shared WAL sees committed rows without waiting for backfill to the main DB. An active read snapshot stays old until ended, regardless of checkpoint requests. A local two-process control on Node 24.21.0 / SQLite 3.53.4 with `wal_autocheckpoint=0` confirmed this: held reader remained at 1, a newly spawned reader saw 2, and the original handle saw 2 after ending its read transaction, all before the first explicit checkpoint (`busy=0, log=4, checkpointed=4` afterwards). This establishes normal behavior, not a reproduction of Phase 147. Phase 147 observed a fresh external reader missing a server-visible row and disparate WAL frame counts until writer-side FULL; the READ/WRITE `withDb` helper opens and closes each time, while D-89 already holds a reader open. The observations do **not** yet prove the binding is defective, that the readers reached the same DB/sidecar inodes, or that D-89 has the same cause. Compare fresh versus held **connection** and fresh versus held **transaction** independently; verify autocommit/commit boundaries and statement/cursor completion as well as sidecar identity and checkpoint/close ordering. Repeat with the app's export overlap barrier; instrument before applying a fix. A reader-side PASSIVE probe can mutate checkpoint state and sequential probes can report different frames; don't use either as sole causal proof.
 
-**If `TMPDIR=/dev/shm` kills the backup-scheduler overlap flake locally:**
-- Encode it in the test file itself or in `npm test`, not in CI secrets — and document in the test header comment per repo convention
-- Because CI (ubuntu-latest) may not reproduce the usrquota condition; the fix must be honest, not environment-conditional luck
+**SQLite controls in Node 24:**
 
-**If the oidcMode decision lands on "remove":**
-- Delete the getter (api.js:165-166) + the state field only if no test pins it; the `/api/config` `oidcMode` field itself stays (auth.js:92 comment: "boot-frozen enum, tested")
-- Because the server payload is the contract; only the inert client accessor is in scope
+- `PRAGMA journal_mode=WAL` returns the effective mode. `connectDb()` presently discards it with `exec()`; use `prepare(...).get()` if the mode must be verified, and decide explicitly how to handle a mismatch. Set only at SQLite writer initialization, not during request reads. Keep `synchronous=NORMAL`/foreign-key behavior unless the evidence warrants change.
+- `PRAGMA busy_timeout=5000` is per connection and replaces its busy handler. `new DatabaseSync(path, { timeout: 5000 })` is the constructor equivalent (Node defaults to 0); do not assume writer settings carry over to readers. Current adapter sets the PRAGMA after setting journal mode; only move it earlier if startup contention is demonstrated. Waiting on an eligible lock is different from reading a stale or wrong snapshot.
+- `prepare('PRAGMA main.wal_checkpoint(PASSIVE)').get()` exposes `{ busy, log, checkpointed }`; `exec()` or adapter `run()` does not expose these result columns. `PASSIVE` does not invoke the busy handler and may leave frames pending; `FULL` can wait for writers/readers, `RESTART` also waits for readers to stop using the WAL, and `TRUNCATE` additionally truncates it. Contention on the checkpoint lock itself can return immediately. Inspect `busy` **and** frame counts; successful execution alone is not proof of a completed checkpoint. Node has no separate `DatabaseSync.checkpoint()` or public WAL hook in the verified v24 API. `readOnly: true` is not an immutable snapshot; on live WAL, SQLite still needs usable sidecars/shared-memory access under the documented access conditions.
+- Scope a proven fix to the SQLite branch of `db-adapter.mjs` (`connectDb`, transaction/statement or handle lifecycle as evidence warrants). Start with an adapter fail-first test reading across processes immediately post-commit on the same file, without a forced checkpoint, plus held-snapshot control. Recheck sweep outcome recording, manual/scheduled overlap, restore state and lock cleanup, and the SQLite snapshot path in `export/backup.js` (`wal_checkpoint(TRUNCATE)` → `VACUUM INTO` → read-only snapshot) and `server.js` CLI/local backup analogues. Preserve the `sqliteOnly`/`DB_URL` gate and PG repeatable-read export path. If the issue only reproduces on one SQLite patch/VFS, document it and seek runtime or deployment policy approval rather than shipping blind synchronous checkpointing.
+
+**T2 replay test (`test/tfa-multi-factor.test.mjs`):** T1 and T2 currently calculate from separate `Date.now()` readings. Crossing the 30 s boundary can produce a new, legitimately accepted code, not a replay. Prefer an explicit pair: retain the exact accepted T1 payload or make T2 own successful first use followed by replay of that payload. For a deterministic boundary proof, use explicit times for code/verifier inputs; if verifying through HTTP, align test-side generation and the spawned server's clock using a **test-only** scoped seam (existing harness supports env and has a `NODE_OPTIONS=--import` shim precedent). `t.mock.timers.enable({ apis: ['Date'], now })` / `setTime(ms)` only affect their own process; applying them just in the parent does not freeze the HTTP server. Avoid freezing unrelated timers/auth lifecycle globally. Ensure a replay control is still within the permitted step window or otherwise proves the replay branch, not merely expiration; keep the original `400` / `invalidTfaCode` and accepted-first-use checks.
+
+**D-89 restore poll:** The retained red in `test/restore-instance.test.mjs` was the phrase matrix polling `snapshot_tag === 'pre_restore'` for the returned run ID, already with a 60 s budget and held connection. `pollDb` currently catches all read errors. Keep the readiness predicate, trace the latest row/status and snapshot stage, last DB error (`code`/`errcode`) and child diagnostics; distinguish missing/failed restore work from committed-but-invisible data using writer-owned observation alongside the external reader. Use `performance.now()` and bounded timers if improving poll diagnostics; don't let a synchronous busy wait silently redefine the budget. Don't replace the external observation with a same-handle query and call it an adapter fix. Don't assume an authenticated polling route stays reachable after instance DR revokes sessions.
+
+**Wiki:** In `src/wiki/search.js`, render localized, non-focusable no-results text only for the current nonblank query after successful index load and zero ranked hits. Guard pending results against newer input, clear/dismiss and teardown; blank, loading and fetch failure are not no-results. Use `createElement`/`textContent` and a polite status announcement if added, not `innerHTML` or a fake result link. In `src/core/wiki-site.js`, conditionally render a meaningful section breadcrumb and its separator only when the section is valid; keep the localized current 404 crumb, real HTTP 404, and the existing valid-page output/byte and document-contract fences. Extend `test/wiki-search.test.mjs`, `test/wiki-route.test.mjs` and the existing `e2e/wiki.spec.mjs` coverage as appropriate.
 
 ## Version Compatibility
 
 | Package A | Compatible With | Notes |
-|-----------|-----------------|-------|
-| node:test (Node 24.21.0) | `--test-concurrency`, `--test-timeout` flags | Verified current via Context7 (`/nodejs/node`); defaults: concurrency = `os.availableParallelism() - 1`, timeout = Infinity — repo pins both explicitly |
-| @playwright/test 1.65.x | Chromium project + `gracefulShutdown` option | `gracefulShutdown` and per-project `testMatch`/`retries` verified via Context7 (`/websites/playwright_dev`) |
-| eslint 10.x flat config | `@eslint/js` 10.0.1, `globals` 17.14.0 | Verified compatible (config runs clean today); no plugins in use |
+|---|---|---|
+| `DatabaseSync` | Node ≥24 project floor | Class added 22.5.0; `timeout` and `isTransaction` added 24.0.0. Avoid assuming newer point-release APIs: `StatementSync.close()` is documented as added 24.22.0 and absent on the tested 24.21.0. Use completed `get/all`, exhaust/close iterators, and end transactions. |
+| SQLite PRAGMAs | Node-bundled SQLite | Check `sqlite_version()` in each target environment. No need for newer optional checkpoint modes or separate `sqlite3` CLI. |
+| `node:test` MockTimers | Node 24.x | MockTimers stable since 23.1.0; Date-only mocks are sufficient for controlled in-process verifier coverage. |
 
 ## Sources
 
-- Local verification (2026-12-04): `npm outdated`, `npm run lint` (exit 0), `prettier --check .` (clean), `node --version` — HIGH
-- Context7 `/nodejs/node` — `--test-concurrency`, `--test-timeout`, `--test-name-pattern` semantics — HIGH
-- Context7 `/websites/playwright_dev` — projects/testMatch/retries, `expect.toPass` — HIGH
-- Context7 `/eslint/eslint` — flat config, `js/recommended`, `no-unused-vars` caughtErrors default — HIGH
-- Repo files: `package.json`, `eslint.config.js`, `e2e/playwright.config.mjs`, `scripts/wiki-screenshots.mjs`, `.github/workflows/ci.yml`, `src/core/api.js`, `src/pages/auth.js`, `src/core/wiki-site.js` — HIGH
+- Context7 `/websites/nodejs_latest-v24_x_api` (v24 docs index; separate `24` version parameter fell back to current docs in that index), cross-checked against [official v24 SQLite docs](https://nodejs.org/docs/latest-v24.x/api/sqlite.html) (served v24.23.0), [v24 test runner](https://nodejs.org/docs/latest-v24.x/api/test.html) and local runtime.
+- Context7 `/websites/sqlite_docs`, [SQLite isolation](https://sqlite.org/isolation.html), [WAL / sidecar constraints](https://sqlite.org/wal.html), [PRAGMAs](https://sqlite.org/pragma.html), [checkpoint mode semantics](https://sqlite.org/c3ref/wal_checkpoint_v2.html).
+- Context7 `/wiselibs/better-sqlite3`, [upstream API](https://github.com/wiselibs/better-sqlite3/blob/master/docs/api.md), [npm latest metadata](https://registry.npmjs.org/better-sqlite3/latest).
+- Local: `db-adapter.mjs`, `export/backup.js`, `test/helpers/server.mjs`, `test/restore-instance.test.mjs`, `test/tfa-multi-factor.test.mjs`, and [Phase 147 backup tracer](../milestones/v3.21-phases/147-ci-stabilization-green-baseline-close-out/147-BACKUP-EVIDENCE.md) / [retained D-89 red](../milestones/v3.21-phases/147-ci-stabilization-green-baseline-close-out/147-EVIDENCE.md).
 
 ---
-*Stack research for: v3.21 Stabilization & Debt Clearing*
-*Researched: 2026-12-04*
+*Stack research for: Projects Studio v3.22*
+*Researched: 2026-12-05*

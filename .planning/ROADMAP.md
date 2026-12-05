@@ -110,10 +110,10 @@ Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
   3. `npm run lint` exits 0 and `npx prettier --check .` is clean, with evidence captured in the phase artifact; the stale "accepted eslint errors" records in PROJECT.md/MILESTONES.md are annotated as discharged (annotate-not-rewrite)
   4. CI is green end-to-end, including docker smoke
 
-**Plans:** 4 plans
+**Plans:** 2/4 plans complete (Wave 1 done)
 **Wave 1**
 - [x] 147-01-PLAN.md — Trace and stabilize the PATCH ladder while preserving guard and throttle contracts. *(root cause: wrong-child readiness; test-only owned-listen-output fix; ×20 integrated proof in 147-03 per D-09)*
-- [ ] 147-02-PLAN.md — Trace and stabilize the backup scheduler's manual-overlap case.
+- [x] 147-02-PLAN.md — Trace and stabilize the backup scheduler's manual-overlap case. *(root cause: cross-connection SQLite WAL-visibility lag — row committed but invisible to other processes until the writer checkpoints; deterministic hold/release S3 sink + server-view assertions, test-only; adapter-level finding deferred to owner decision; see 147-BACKUP-EVIDENCE.md)*
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 147-03-PLAN.md — Verify the merged candidate with forty isolated outcomes and record lint/format discharge.

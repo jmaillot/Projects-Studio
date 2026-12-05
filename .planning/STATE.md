@@ -5,11 +5,11 @@ milestone_name: Stabilization & Debt Clearing
 current_phase: 147
 current_phase_name: CI Stabilization & Green-Baseline Close-out
 status: executing
-stopped_at: Completed 147-01-PLAN.md
-last_updated: "2026-12-05T11:38:00.000Z"
+stopped_at: Completed 147-02-PLAN.md
+last_updated: "2026-12-05T12:20:35.000Z"
 last_activity: 2026-12-05
-last_activity_desc: Phase 147 plan 01 executed (PATCH ladder root cause + boot-ownership fix)
-state_head: 907fdc5a368c3f989af861e210de3d7aba1c55f6
+last_activity_desc: Phase 147 plan 02 executed (backup overlap root cause + deterministic test-only fix)
+state_head: 6bddb4d8
 progress:
   total_phases: 3
   completed_phases: 1
@@ -29,11 +29,11 @@ progress:
 ## Current Position
 
 Phase: 147 (CI Stabilization & Green-Baseline Close-out) — EXECUTING
-Plan: 2 of 4
+Plan: 3 of 4
 Status: Executing Phase 147
-Last activity: 2026-12-05 — 147-01 complete: PATCH ladder root-caused (wrong-child readiness), test-only owned-readiness fix landed
+Last activity: 2026-12-05 — 147-02 complete: backup overlap root-caused (WAL-visibility lag), deterministic test-only fix landed
 
-Progress: [███░░░░░░░] 33%
+Progress: [████░░░░░░] 43%
 
 ## Performance Metrics
 
@@ -50,6 +50,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 146 P01 | ~40m | 2 tasks | 6 files |
 | Phase 146 P02 | ~35m | 2 tasks | 1 files |
 | Phase 147 P01 | 22m | 2 tasks | 3 files |
+| Phase 147 P02 | 36m | 2 tasks | 4 files |
 
 ## Requirements Coverage (5/5 mapped)
 
@@ -73,6 +74,7 @@ Progress: [███░░░░░░░] 33%
 - [Phase 146]: D-06/D-07: dead client oidcMode state/getter/ingest removed from src/core/api.js; /api/config field untouched; 137-SSO-AUDIT annotated-not-rewritten (5bb863d1)
 - [Phase 146]: npm test composition at phase-start anchor is 3370 tests (ROADMAP 3368 baseline stale); backup-scheduler:171 flaky under full-suite load — reported, not fixed, logged deferred + WINDOWS
 - [Phase 147]: PATCH ladder flake root cause PROVEN (147-PATCH-EVIDENCE.md): harness adopts a foreign child's /api/config answer (freePort probe-release window, adoption at elapsed=4ms with no owned listen output) → 409 accountExists at signup + `no such table` on the fixture DB — two failure points, one mechanism. Throttle Map is process-local; NO throttle defect (D-02 held, server.js byte-identical). Fix is test-only: readiness requires the spawned child's own successful listen output (3789ff34)
+- [Phase 147]: backup overlap flake root cause PROVEN (147-BACKUP-EVIDENCE.md, Task 2 addendum): NOT disk-full, NOT a missing recorder (Phase 119 writer intact) — a committed skipped_overlap INSERT stays invisible to OTHER processes' sqlite connections until the writer connection checkpoints (reader PASSIVE log:0 vs writer FULL log:4, same instant). Overlap now deterministic (hold/release S3 sink, task-before-run ordering, future-window clock); row + next_run_at asserted via server API surfaces. server.js/db-adapter/export byte-identical to HEAD (D-02/D-08 held) (85428fa9)
 
 ### Blockers
 
@@ -80,13 +82,13 @@ Progress: [███░░░░░░░] 33%
 
 ### Watch items
 
-- Flake root causes: group-mappings throttle-clock hypothesis RESOLVED in 147-01 (throttle innocent — wrong-child readiness proven; see 147-PATCH-EVIDENCE.md); backup-scheduler overlap cause still hypothesis (147-02)
+- Flake root causes: group-mappings throttle-clock hypothesis RESOLVED in 147-01 (throttle innocent — wrong-child readiness proven; see 147-PATCH-EVIDENCE.md); backup-scheduler overlap cause PROVEN in 147-02 (cross-connection WAL-visibility lag — see 147-BACKUP-EVIDENCE.md; adapter-level fix DEFERRED, owner decision)
 - `switcherTarget` contract choice (prefixed vs slug-or-null) is a Phase 145 plan-time decision — wiki-i18n's 13 rows are the blast radius
 - Environment: `/tmp` fills with stale `projects-*` fixture dirs and can make backup-scheduler fail spuriously; note for any gate run
 - Phase 146 runs two file-disjoint items (e2e/wiki vs src/core/api.js) in one phase — checker should confirm disjointness at planning
 
 ## Session Continuity
 
-**Last session:** 2026-12-05T11:38:00.000Z
-**Stopped at:** Completed 147-01-PLAN.md
-**Resume file:** None — next: 147-02-PLAN.md (Wave 1; 147-03 ×20 proof follows Wave 1 per D-09)
+**Last session:** 2026-12-05T12:20:35.000Z
+**Stopped at:** Completed 147-02-PLAN.md
+**Resume file:** None — next: 147-03-PLAN.md (×20 integrated proof per D-09; CI-01 closes there)

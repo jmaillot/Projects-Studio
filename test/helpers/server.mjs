@@ -73,11 +73,30 @@ export async function startServer({ dataDir = null, env = {}, port = null } = {}
   child.stdout.on('data', chunk => (output += chunk));
   child.stderr.on('data', chunk => (output += chunk));
 
+  /* T-147-01 (Phase 147): readiness is OWNED, not "any 200 on the port". The
+     freePort probe releases the port before the child binds, so a concurrent
+     harness (or any foreign responder) can answer the probe port in between —
+     the red trace captured a harness adopting a foreign child's /api/config
+     at elapsed=4ms with no listen output of its own (CI run 47284043410: the
+     signup then hit the foreign child's DB → 409 !== 201). The gate therefore
+     requires THIS child's own successful listen output in addition to the
+     config answer, bounds each fetch, and fails explicitly on exit/error. */
+  let spawnError = null;
+  child.once('error', err => { spawnError = err; });
   const deadline = Date.now() + 12_000;
   let ready = false;
   while (!ready && Date.now() < deadline && child.exitCode === null) {
     try {
-      ready = (await fetch(`${base}/api/config`, { headers: { connection: 'close' } })).ok;
+      const res = await fetch(`${base}/api/config`, {
+        headers: { connection: 'close' },
+        signal: AbortSignal.timeout(1000), // one poll must never eat the whole budget
+      });
+      // The listen log interpolates the configured PORT, so match the line
+      // itself — not a port value. Combined with the config answer on the
+      // probed port and a live child, this proves the responder is our child:
+      // only a child that bound OUR configured port prints it, and a bound
+      // child owns the port the fetches target.
+      ready = res.ok && /Projects Studio listening/.test(output);
     } catch {
       ready = false;
     }
@@ -86,7 +105,12 @@ export async function startServer({ dataDir = null, env = {}, port = null } = {}
   if (!ready) {
     child.kill('SIGKILL');
     if (owned) fs.rmSync(dir, { recursive: true, force: true });
-    throw new Error(`server did not start on ${base}\n${output}`);
+    const why = child.exitCode !== null
+      ? `child exited with code ${child.exitCode} (bind failure or boot error)`
+      : spawnError
+        ? `spawn error: ${spawnError.message}`
+        : `readiness timeout after ${12_000 - (deadline - Date.now())}ms — no owned listen output`;
+    throw new Error(`server did not start on ${base} — ${why}\n${output}`);
   }
 
   return {
@@ -99,6 +123,10 @@ export async function startServer({ dataDir = null, env = {}, port = null } = {}
       if (child.exitCode === null) {
         const exited = new Promise(resolve => child.once('exit', resolve));
         child.kill('SIGTERM');
+        // Bounded shutdown: SIGTERM, then a SIGKILL backstop so a wedged child
+        // cannot hang the suite's finally block.
+        await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 5_000))]);
+        if (child.exitCode === null) child.kill('SIGKILL');
         await exited;
       }
       if (owned) fs.rmSync(dir, { recursive: true, force: true });

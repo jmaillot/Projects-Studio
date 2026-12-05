@@ -177,7 +177,9 @@ test('a sweep fire during an active run records skipped_overlap and never starts
      blob-size timing race for the active window. Sink pattern:
      test/backup-s3-upload.test.mjs in-process HTTP sink. */
   let releaseUpload;
-  const uploadHeld = new Promise(resolve => { releaseUpload = () => resolve(); });
+  const uploadHeld = new Promise(resolve => {
+    releaseUpload = () => resolve();
+  });
   /* D-88-8 stream-back verify: the upload stage GETs the object back and
      checks sha256 — the sink stores PUT bodies and serves them on GET. */
   const blobs = new Map();
@@ -216,14 +218,16 @@ test('a sweep fire during an active run records skipped_overlap and never starts
   await new Promise(resolve => sink.listen(0, '127.0.0.1', resolve));
   const sinkPort = sink.address().port;
 
-  const server = await startServer({ env: {
-    BACKUP_TEST_TOKEN: BACKUP_TOKEN,
-    S3_BUCKET: 'overlap-hold-bucket',
-    S3_ACCESS_KEY_ID: 'overlap-key',
-    S3_SECRET_KEY: 'overlap-secret',
-    S3_ENDPOINT: `http://127.0.0.1:${sinkPort}`,
-    S3_PATH_STYLE: 'true',
-  } });
+  const server = await startServer({
+    env: {
+      BACKUP_TEST_TOKEN: BACKUP_TOKEN,
+      S3_BUCKET: 'overlap-hold-bucket',
+      S3_ACCESS_KEY_ID: 'overlap-key',
+      S3_SECRET_KEY: 'overlap-secret',
+      S3_ENDPOINT: `http://127.0.0.1:${sinkPort}`,
+      S3_PATH_STYLE: 'true',
+    },
+  });
   try {
     const op = await makeBackupOp(server, 'op-overlap@test.local');
     /* 147-02 ordering fix: the task EXISTS before the manual run starts —

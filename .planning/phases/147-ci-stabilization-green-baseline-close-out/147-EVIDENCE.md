@@ -57,4 +57,22 @@ Post-approval outcome recorded below when the gate resolves.
 
 ## Post-approval publication outcome (Task 3)
 
-_Pending owner approval — nothing published yet._
+Owner decision received: **approve** (coordinated executor publication). Pre-push re-checks on 2026-12-05: `git ls-remote --tags origin v3.21.5` empty (tag free); `origin/main` = `3d541368` is an ancestor of local HEAD (fast-forward only); non-planning diff `f326fde1`→HEAD empty; `package.json` version `3.21.5`.
+
+- **Main push:** `3d541368` → `680cb4c7e018df6cd76449ae32362b8380a8c87c` (fast-forward, atomic with tag). `final_sha` = `680cb4c7` (pushed main tip); `local_code_sha` = `f326fde1faa547926ad5969b0964067ca6ff9b2f` (measured source); `git diff --exit-code f326fde1 680cb4c7 -- . ':!.planning'` exit 0 — non-planning bytes identical.
+- **Tag:** annotated `v3.21.5` → `f326fde1faa547926ad5969b0964067ca6ff9b2f`, created once, never moved/deleted.
+
+### CI evidence
+
+| Run | Workflow/jobs | SHA / ref | Attempt | Conclusion | URL |
+|---|---|---|---|---|---|
+| 47521561058 | CI: build, e2e, wiki-fence, docker-build, docker-publish — **all 5 jobs success** | `f326fde1` / `v3.21.5` | 1 | **success** | https://github.com/jmaillot/Projects-Studio/actions/runs/47521561058 |
+| 47521563470 | CI: build **failure** (npm test 3371/1/32), e2e ✔, wiki-fence ✔, docker-build ✔, docker-publish skipped | `680cb4c7` / main | 1 | **failure** | https://github.com/jmaillot/Projects-Studio/actions/runs/47521563470 |
+
+**docker smoke (tag run, docker-build job):** health poll `curl http://127.0.0.1:8080/api/health` + log line `ok: served /assets/fr-CRmj4mnn.js contains the French catalogue marker` — marker present.
+
+**docker-publish (tag run):** job success — GHCR image published for `v3.21.5` per AGENTS.md rule 5.
+
+### Red main-run record (D-10-style retention — NOT rerun-masked)
+
+The main push run at `680cb4c7` failed in the `build` job's `npm test`: 3371 tests / 3338 pass / **1 fail** / 32 skipped — `test/restore-instance.test.mjs:540` D-89 DR route phrase matrix, `Error: pollDb timeout` at `test/restore-instance.test.mjs:456` (60 s poll timeout, duration 60907 ms). This is a timeout-class poll flake, not a code red: the identical non-planning bytes at `f326fde1` (tag run 47521561058, attempt 1) passed build/npm test, e2e, wiki-fence, docker-build and docker-publish green. Per plan Task 3 ("don't use reruns to mask a red CI test"), **no rerun was attempted**; the failure log is retained in the run record above. The phase's local-undisturbed green (3371/0/32 at the same bytes) and the exact-SHA tag green are both preserved; the main-tip red is recorded as open evidence for the owner to adjudicate (defer/requalify on a future docs-or-code push) — the phase does not claim a green main-tip run.

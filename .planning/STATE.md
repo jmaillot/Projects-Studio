@@ -2,14 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v3.21
 milestone_name: Stabilization & Debt Clearing
-current_phase: 146
-current_phase_name: Playwright Wiki Fence + OIDC Getter Cleanup
-status: verifying
-stopped_at: Completed 146-02-PLAN.md
-last_updated: "2026-12-04T21:11:27.649Z"
-last_activity: 2026-12-04
-last_activity_desc: Phase 146 execution started
-state_head: 5bb863d1573fd4a59c2dfd3d8d00bdadeb52fddf
+current_phase: 147
+current_phase_name: CI Stabilization & Green-Baseline Close-out
+status: planning
+stopped_at: Phase 146 complete, ready to plan Phase 147
+last_updated: "2026-12-05T09:11:15.863Z"
+last_activity: 2026-12-05
+last_activity_desc: Phase 146 complete, transitioned to Phase 147
+state_head: baa13ce8af05c4778bc1d2ba0b284a2ec923bdea
 progress:
   total_phases: 3
   completed_phases: 1
@@ -28,10 +28,10 @@ progress:
 
 ## Current Position
 
-Phase: 146 (Playwright Wiki Fence + OIDC Getter Cleanup) — EXECUTING
-Plan: 2 of 2
-Status: Phase complete — ready for verification
-Last activity: 2026-12-04 — 146-01 complete (wiki fence + CI gate, 2 commits)
+Phase: 147 — CI Stabilization & Green-Baseline Close-out
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-05 — Phase 146 complete, transitioned to Phase 147
 
 Progress: [███░░░░░░░] 33%
 
@@ -86,6 +86,6 @@ Progress: [███░░░░░░░] 33%
 ## Session Continuity
 
 **Last session:** 2026-12-04T21:11:27.613Z
-**Stopped at:** Completed 146-02-PLAN.md
+**Stopped at:** Phase 146 complete, ready to plan Phase 147
 **Resume file:** None
 - **Next:** execute 146-02 (OIDC getter removal)

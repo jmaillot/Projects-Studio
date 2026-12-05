@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-04 after v3.20 milestone*
+*Last updated: 2026-12-05 after Phase 146*
 
 ## Current State
 
@@ -1039,6 +1039,16 @@ No milestone is currently planned — scope v1.3 with `/gsd-new-milestone`.
 ## Requirements
 
 ### Validated
+
+- ✓ WIKI-02 — Wiki HTTP fence: `e2e/wiki.spec.mjs` pins public reachability, EN/FR switcher
+  (incl. disabled missing-slug case via `aria-disabled` + no-href) and live search rendering
+  over real HTTP; 10× consecutive at retries=0 green (40/40), independent CI `wiki-fence` job
+  — Phase 146 (verification 4/4, UAT 8/8)
+- ✓ OIDC-01 — Inert `api.oidcMode` client getter/state/ingest removed from `src/core/api.js`
+  with the annotate-not-rewrite evidence comment; server `/api/config` field untouched
+  (byte-pin/doc/gate tests 30/30, zero server-side diff) — Phase 146
+
+### Active
 
 - ✓ SF-01..04, PK-01..03 — **v3.13 Sweep Fix & Picker Design** (Phases 119–120; both
   reports `passed`, audit clear, 2829 / 0): the sweep throw path records an honest

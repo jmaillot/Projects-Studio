@@ -110,7 +110,12 @@ Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
   3. `npm run lint` exits 0 and `npx prettier --check .` is clean, with evidence captured in the phase artifact; the stale "accepted eslint errors" records in PROJECT.md/MILESTONES.md are annotated as discharged (annotate-not-rewrite)
   4. CI is green end-to-end, including docker smoke
 
-**Plans:** TBD
+**Plans:** 4 plans
+- [ ] 147-01-PLAN.md — Trace and stabilize the PATCH ladder while preserving guard and throttle contracts.
+- [ ] 147-02-PLAN.md — Trace and stabilize the backup scheduler's manual-overlap case.
+- [ ] 147-03-PLAN.md — Verify the merged candidate with forty isolated outcomes and record lint/format discharge.
+- [ ] 147-04-PLAN.md — Run the undisturbed suite, sync its baseline, and capture independent exact-SHA CI and Docker proof.
+
 **Research flag:** flake root causes are hypotheses, not proven — the throttle-clock question needs server-side verification before the fix; `/dev/shm` capacity and tmp-path assumptions verified if an env lever is considered.
 
 ## Next Milestone

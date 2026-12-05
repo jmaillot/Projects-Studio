@@ -3,13 +3,13 @@ gsd_state_version: "1.0"
 milestone: v3.21
 milestone_name: Stabilization & Debt Clearing
 current_phase: 147
-current_phase_name: ci-stabilization-green-baseline-close-out
+current_phase_name: CI Stabilization & Green-Baseline Close-out
 status: executing
-stopped_at: Phase 147 context gathered
-last_updated: "2026-12-05T10:58:11.036Z"
+stopped_at: Completed 147-01-PLAN.md
+last_updated: "2026-12-05T11:38:00.000Z"
 last_activity: 2026-12-05
-last_activity_desc: Phase 146 complete, transitioned to Phase 147
-state_head: c1063443582e94e44038effe74f66ae951af0c27
+last_activity_desc: Phase 147 plan 01 executed (PATCH ladder root cause + boot-ownership fix)
+state_head: 907fdc5a368c3f989af861e210de3d7aba1c55f6
 progress:
   total_phases: 3
   completed_phases: 1
@@ -28,10 +28,10 @@ progress:
 
 ## Current Position
 
-Phase: 147 (ci-stabilization-green-baseline-close-out) — READY TO EXECUTE
-Plan: Not started
-Status: Ready to execute
-Last activity: 2026-12-05 — Phase 146 complete, transitioned to Phase 147
+Phase: 147 (CI Stabilization & Green-Baseline Close-out) — EXECUTING
+Plan: 2 of 4
+Status: Executing Phase 147
+Last activity: 2026-12-05 — 147-01 complete: PATCH ladder root-caused (wrong-child readiness), test-only owned-readiness fix landed
 
 Progress: [███░░░░░░░] 33%
 
@@ -49,6 +49,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 145 P01 | 6m39s | 3 tasks | 6 files |
 | Phase 146 P01 | ~40m | 2 tasks | 6 files |
 | Phase 146 P02 | ~35m | 2 tasks | 1 files |
+| Phase 147 P01 | 22m | 2 tasks | 3 files |
 
 ## Requirements Coverage (5/5 mapped)
 
@@ -71,6 +72,7 @@ Progress: [███░░░░░░░] 33%
 - 146-01: Playwright 1.65 handles SIGINT only — the wiki runner translates every received interrupt into SIGINT for the CLI and propagates the received signal's own exit status (130/143); discovered live by the SIGTERM lifecycle probe
 - [Phase 146]: D-06/D-07: dead client oidcMode state/getter/ingest removed from src/core/api.js; /api/config field untouched; 137-SSO-AUDIT annotated-not-rewritten (5bb863d1)
 - [Phase 146]: npm test composition at phase-start anchor is 3370 tests (ROADMAP 3368 baseline stale); backup-scheduler:171 flaky under full-suite load — reported, not fixed, logged deferred + WINDOWS
+- [Phase 147]: PATCH ladder flake root cause PROVEN (147-PATCH-EVIDENCE.md): harness adopts a foreign child's /api/config answer (freePort probe-release window, adoption at elapsed=4ms with no owned listen output) → 409 accountExists at signup + `no such table` on the fixture DB — two failure points, one mechanism. Throttle Map is process-local; NO throttle defect (D-02 held, server.js byte-identical). Fix is test-only: readiness requires the spawned child's own successful listen output (3789ff34)
 
 ### Blockers
 
@@ -78,14 +80,13 @@ Progress: [███░░░░░░░] 33%
 
 ### Watch items
 
-- Flake root causes are hypotheses: the group-mappings throttle-clock question needs server-side verification before fixing (Phase 147 research flag)
+- Flake root causes: group-mappings throttle-clock hypothesis RESOLVED in 147-01 (throttle innocent — wrong-child readiness proven; see 147-PATCH-EVIDENCE.md); backup-scheduler overlap cause still hypothesis (147-02)
 - `switcherTarget` contract choice (prefixed vs slug-or-null) is a Phase 145 plan-time decision — wiki-i18n's 13 rows are the blast radius
 - Environment: `/tmp` fills with stale `projects-*` fixture dirs and can make backup-scheduler fail spuriously; note for any gate run
 - Phase 146 runs two file-disjoint items (e2e/wiki vs src/core/api.js) in one phase — checker should confirm disjointness at planning
 
 ## Session Continuity
 
-**Last session:** 2026-12-05T09:30:54.149Z
-**Stopped at:** Phase 147 context gathered
-**Resume file:** .planning/phases/147-ci-stabilization-green-baseline-close-out/147-CONTEXT.md
-- **Next:** execute 146-02 (OIDC getter removal)
+**Last session:** 2026-12-05T11:38:00.000Z
+**Stopped at:** Completed 147-01-PLAN.md
+**Resume file:** None — next: 147-02-PLAN.md (Wave 1; 147-03 ×20 proof follows Wave 1 per D-09)

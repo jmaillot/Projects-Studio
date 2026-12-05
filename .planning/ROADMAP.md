@@ -112,7 +112,7 @@ Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
 
 **Plans:** 4 plans
 **Wave 1**
-- [ ] 147-01-PLAN.md — Trace and stabilize the PATCH ladder while preserving guard and throttle contracts.
+- [x] 147-01-PLAN.md — Trace and stabilize the PATCH ladder while preserving guard and throttle contracts. *(root cause: wrong-child readiness; test-only owned-listen-output fix; ×20 integrated proof in 147-03 per D-09)*
 - [ ] 147-02-PLAN.md — Trace and stabilize the backup scheduler's manual-overlap case.
 
 **Wave 2** *(blocked on Wave 1 completion)*

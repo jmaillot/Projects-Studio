@@ -5,17 +5,17 @@ milestone_name: Stabilization & Debt Clearing
 current_phase: 147
 current_phase_name: CI Stabilization & Green-Baseline Close-out
 status: executing
-stopped_at: Completed 147-02-PLAN.md
-last_updated: "2026-12-05T12:20:35.000Z"
+stopped_at: Completed 147-03-PLAN.md
+last_updated: "2026-12-05T13:05:00.000Z"
 last_activity: 2026-12-05
-last_activity_desc: Phase 147 plan 02 executed (backup overlap root cause + deterministic test-only fix)
-state_head: 6bddb4d8
+last_activity_desc: Phase 147 plan 03 executed (×20 integrated proof for both stabilized tests, release candidate 3.21.5 staged, gates green + discharge notes; CI-01/HYG-01 closed)
+state_head: b60c7f9e
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 7
-  completed_plans: 3
-  percent: 33
+  completed_plans: 4
+  percent: 57
 ---
 
 # STATE.md — Projects Studio
@@ -29,11 +29,11 @@ progress:
 ## Current Position
 
 Phase: 147 (CI Stabilization & Green-Baseline Close-out) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Executing Phase 147
-Last activity: 2026-12-05 — 147-02 complete: backup overlap root-caused (WAL-visibility lag), deterministic test-only fix landed
+Last activity: 2026-12-05 — 147-03 complete: ×20/×20 isolated proof green (40/40), joint run 43/43; release candidate 3.21.5 staged locally; gates green + discharge notes; CI-01/HYG-01 closed
 
-Progress: [████░░░░░░] 43%
+Progress: [█████▍░░░░] 57%
 
 ## Performance Metrics
 
@@ -51,6 +51,7 @@ Progress: [████░░░░░░] 43%
 | Phase 146 P02 | ~35m | 2 tasks | 1 files |
 | Phase 147 P01 | 22m | 2 tasks | 3 files |
 | Phase 147 P02 | 36m | 2 tasks | 4 files |
+| Phase 147 P03 | 42m | 3 tasks | 7 files |
 
 ## Requirements Coverage (5/5 mapped)
 
@@ -75,6 +76,8 @@ Progress: [████░░░░░░] 43%
 - [Phase 146]: npm test composition at phase-start anchor is 3370 tests (ROADMAP 3368 baseline stale); backup-scheduler:171 flaky under full-suite load — reported, not fixed, logged deferred + WINDOWS
 - [Phase 147]: PATCH ladder flake root cause PROVEN (147-PATCH-EVIDENCE.md): harness adopts a foreign child's /api/config answer (freePort probe-release window, adoption at elapsed=4ms with no owned listen output) → 409 accountExists at signup + `no such table` on the fixture DB — two failure points, one mechanism. Throttle Map is process-local; NO throttle defect (D-02 held, server.js byte-identical). Fix is test-only: readiness requires the spawned child's own successful listen output (3789ff34)
 - [Phase 147]: backup overlap flake root cause PROVEN (147-BACKUP-EVIDENCE.md, Task 2 addendum): NOT disk-full, NOT a missing recorder (Phase 119 writer intact) — a committed skipped_overlap INSERT stays invisible to OTHER processes' sqlite connections until the writer connection checkpoints (reader PASSIVE log:0 vs writer FULL log:4, same instant). Overlap now deterministic (hold/release S3 sink, task-before-run ordering, future-window clock); row + next_run_at asserted via server API surfaces. server.js/db-adapter/export byte-identical to HEAD (D-02/D-08 held) (85428fa9)
+- [Phase 147]: D-09 bar MET (147-GATES-EVIDENCE.md, SHA cad92698): PATCH ladder selector 20/20 green AND backup manual-overlap selector 20/20 green (40 named outcomes, zero flakes, zero retries), joint two-file run at concurrency 2 = 43/43 exit 0; D-10: tfa-multi-factor T2 never fired — deferral unchanged (e6830570)
+- [Phase 147]: release candidate 3.21.5 staged LOCALLY (cad92698) — coordinated version-only bump across package.json, both package-lock fields, CHANGELOG heading, release-identity test; no tag, no push; publication is 147-04's blocking-human checkpoint. v3.21.5 confirmed unused locally and on origin before selection
 
 ### Blockers
 
@@ -82,13 +85,13 @@ Progress: [████░░░░░░] 43%
 
 ### Watch items
 
-- Flake root causes: group-mappings throttle-clock hypothesis RESOLVED in 147-01 (throttle innocent — wrong-child readiness proven; see 147-PATCH-EVIDENCE.md); backup-scheduler overlap cause PROVEN in 147-02 (cross-connection WAL-visibility lag — see 147-BACKUP-EVIDENCE.md; adapter-level fix DEFERRED, owner decision)
+- Flake root causes: group-mappings throttle-clock hypothesis RESOLVED in 147-01 (throttle innocent — wrong-child readiness proven; see 147-PATCH-EVIDENCE.md); backup-scheduler overlap cause PROVEN in 147-02 (cross-connection WAL-visibility lag — see 147-BACKUP-EVIDENCE.md; adapter-level fix DEFERRED, owner decision). Both fixes ×20-isolated-proven green in 147-03 (147-GATES-EVIDENCE.md)
 - `switcherTarget` contract choice (prefixed vs slug-or-null) is a Phase 145 plan-time decision — wiki-i18n's 13 rows are the blast radius
 - Environment: `/tmp` fills with stale `projects-*` fixture dirs and can make backup-scheduler fail spuriously; note for any gate run
 - Phase 146 runs two file-disjoint items (e2e/wiki vs src/core/api.js) in one phase — checker should confirm disjointness at planning
 
 ## Session Continuity
 
-**Last session:** 2026-12-05T12:20:35.000Z
-**Stopped at:** Completed 147-02-PLAN.md
-**Resume file:** None — next: 147-03-PLAN.md (×20 integrated proof per D-09; CI-01 closes there)
+**Last session:** 2026-12-05T13:05:00.000Z
+**Stopped at:** Completed 147-03-PLAN.md
+**Resume file:** None — next: 147-04-PLAN.md (undisturbed full-suite close-out run, D-07 baseline sync, exact-SHA CI/Docker proof + blocking-human publication)

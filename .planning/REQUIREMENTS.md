@@ -17,11 +17,11 @@
 
 ### CI Stability
 
-- [ ] **CI-01**: The group-mappings PATCH ladder test is root-caused and stabilized via the v3.12/v3.13 protocol (bounded waits, deterministic sequencing, ×20 isolated proof) without masking the race
+- [x] **CI-01**: The group-mappings PATCH ladder test is root-caused and stabilized via the v3.12/v3.13 protocol (bounded waits, deterministic sequencing, ×20 isolated proof) without masking the race
 
 ### Hygiene
 
-- [ ] **HYG-01**: Lint/format gates are verified green on current main, with evidence captured and stale "accepted eslint errors" records in PROJECT.md/MILESTONES.md annotated as discharged
+- [x] **HYG-01**: Lint/format gates are verified green on current main, with evidence captured and stale "accepted eslint errors" records in PROJECT.md/MILESTONES.md annotated as discharged
 
 ## Future Requirements (deferred)
 
@@ -46,7 +46,7 @@
 | WIKI-01 | Phase 145 | Complete |
 | WIKI-02 | Phase 146 | Complete |
 | OIDC-01 | Phase 146 | Complete |
-| CI-01 | Phase 147 | Pending |
-| HYG-01 | Phase 147 | Pending |
+| CI-01 | Phase 147 | Done (147-03: ×20 isolated proof, 40/40 green; joint 43/43) |
+| HYG-01 | Phase 147 | Done (147-03: gates green at 8d077858, records annotated) |
 
 Coverage: 5/5 v1 requirements mapped ✓ (no orphans, no duplicates)

@@ -24,6 +24,7 @@
    ===================================================================== */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import { test } from 'node:test';
 import { ADMIN, login, signup, startServer, withDb } from './helpers/server.mjs';
 import { isUniqueViolation } from '../db-adapter.mjs';
@@ -408,6 +409,44 @@ test('PATCH happy path: role + label partially updated, EXACTLY one group_mappin
     assert.match(audits[0].target_email || '', new RegExp(GUID_OK.toLowerCase()), 'audit carries the GUID (D-10)');
     assert.match(audits[0].target_email || '', /admin→member/, 'audit carries the role before→after');
     assert.ok((audits[0].target_email || '').includes('label "Old Label"→"New Label"'), 'audit carries the label before→after');
+  } finally {
+    await server.stop();
+  }
+});
+
+test('startServer boot ownership: a foreign responder cannot satisfy readiness; owned boot succeeds (T-147-01)', async () => {
+  /* A decoy 200-responder holding the probed port is what a freePort()
+     double-assignment looks like to the harness (Phase 147 red trace): the old
+     readiness gate adopted any ok /api/config answer and the test drove a
+     foreign child's DB — CI run 47284043410 (409 !== 201 at signup). The gate
+     must reject that boot instead. */
+  const decoy = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{"decoy":true}');
+  });
+  await new Promise(resolve => decoy.listen(0, '127.0.0.1', resolve));
+  const decoyPort = decoy.address().port;
+  /* Track the boot promise so an old harness that ADOPTS the decoy leaves no
+     orphaned child holding the port (the regression must terminate in both the
+     pre-fix RED state and the post-fix GREEN state). */
+  const boot = startServer({ port: decoyPort });
+  let adopted = null;
+  boot.then(s => { adopted = s; }).catch(() => {});
+  try {
+    await assert.rejects(
+      boot,
+      /did not start/,
+      'a foreign 200 on the probed port must NOT satisfy readiness (wrong-child guard, T-147-01)',
+    );
+  } finally {
+    if (adopted) await adopted.stop();
+    await new Promise(resolve => decoy.close(resolve));
+  }
+  // and the owned path is unchanged: a fresh probe boots the harness's own child
+  const server = await startServer({});
+  try {
+    const cfg = await fetch(`${server.base}/api/config`);
+    assert.ok(cfg.ok, 'owned boot serves /api/config from its own child');
   } finally {
     await server.stop();
   }

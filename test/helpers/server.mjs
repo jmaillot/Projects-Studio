@@ -45,14 +45,18 @@ export function freePort() {
  * harness owns and deletes on stop; pass one explicitly when a test needs to
  * reboot against the same database (migration tests).
  */
-export async function startServer({ dataDir = null, env = {} } = {}) {
+export async function startServer({ dataDir = null, env = {}, port = null } = {}) {
   const owned = !dataDir;
   const dir = dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'projects-test-'));
   fs.mkdirSync(dir, { recursive: true });
-  const port = await freePort();
-  const base = `http://127.0.0.1:${port}`;
+  /* Test-only seam (T-147-01): an explicit `port` replaces the freePort probe so
+     a regression can point the harness at an already-occupied port and prove the
+     readiness gate refuses a foreign responder. Callers that omit it are
+     unaffected. */
+  const boundPort = port || (await freePort());
+  const base = `http://127.0.0.1:${boundPort}`;
   let output = '';
-  const finalEnv = { ...process.env, ...BASE_ENV, PORT: String(port), DATA_DIR: dir, ...env, DB_PATH: path.join(dir, 'projects.db') };
+  const finalEnv = { ...process.env, ...BASE_ENV, PORT: String(boundPort), DATA_DIR: dir, ...env, DB_PATH: path.join(dir, 'projects.db') };
   // Phase 45 (D-08): a test overriding DB_URL selects the pg backend — DB_PATH
   // must be ABSENT so the adapter's SQLite default never shadows it. The
   // undefined-stripping pass below removes the key cleanly.
@@ -87,7 +91,7 @@ export async function startServer({ dataDir = null, env = {} } = {}) {
 
   return {
     base,
-    port,
+    port: boundPort,
     dataDir: dir,
     dbPath: path.join(dir, 'projects.db'),
     output: () => output,

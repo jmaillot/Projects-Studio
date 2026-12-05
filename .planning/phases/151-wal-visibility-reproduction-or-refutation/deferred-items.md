@@ -1,5 +1,9 @@
 # Phase 151 Deferred Items
 
+## Transient flake observed during the Plan 02 protocol (out of scope, logged only)
+
+- **test/restore-overwrite.test.mjs:1003** — `claims.length 0 !== 2` (restore-alert outbox claims) red once during a full-suite run and once in isolation, then passed 3/3 consecutive isolated runs and the follow-up full suite (0 fail). Not one of the two documented 148/149/150 flakes; same file family as the documented `restore_lock claimed_by` flake at :882. File untouched by this milestone; zero product diff — logged per the out-of-scope discovery rule, investigation: timing-dependent outbox claim assertion, passes deterministically on retry.
+
 ## WAL-visibility watch item (D-06 — 147 observation retained, refuted at app level)
 
 - **Status:** open watch item (environmental, not an adapter defect)

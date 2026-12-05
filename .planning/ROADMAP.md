@@ -151,11 +151,11 @@ Plans:
   2. Fresh-transaction visibility vs held-snapshot staleness are measured as separate comparisons; uncommitted and rolled-back writes stay invisible; no test-triggered checkpoint, no writer-shutdown-ordering proof
    3. The finding is documented with file:line evidence as either reproduced-defect or refuted — a non-reproduction is labeled honestly and escalated, not papered over
 
-**Plans:** 2 plans
+**Plans:** 2/2 plans executed
 
 Plans:
-- [ ] 151-01-PLAN.md — Gated two-process WAL-visibility trace harness (faithful 147 replay + N-run driver)
-- [ ] 151-02-PLAN.md — Refutation protocol execution + 151-WAL-TRACE-FINDING.md verdict (reproduced/refuted + 152 routing)
+- [x] 151-01-PLAN.md — Gated two-process WAL-visibility trace harness (faithful 147 replay + N-run driver)
+- [x] 151-02-PLAN.md — Refutation protocol execution + 151-WAL-TRACE-FINDING.md verdict (reproduced/refuted + 152 routing)
 
 **Plans**: TBD
 

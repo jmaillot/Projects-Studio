@@ -18,7 +18,7 @@
 
 ### Storage Adapter
 
-- [ ] **STO-01**: The Phase 147 WAL-visibility divergence is reproduced at the application level (or refuted) with a two-process controlled trace capturing effective journal modes, checkpoint result rows, and reader-snapshot state; the finding is documented with file:line evidence either way
+- [x] **STO-01**: The Phase 147 WAL-visibility divergence is reproduced at the application level (or refuted) with a two-process controlled trace capturing effective journal modes, checkpoint result rows, and reader-snapshot state; the finding is documented with file:line evidence either way
 - [ ] **STO-02**: If (and only if) STO-01 reproduces a visibility defect attributable to the adapter, the smallest demonstrated adapter-level correction ships — writer-side post-commit checkpoint hook or equivalent proven SQLite connection policy, keeping the existing handle topology — with an independent fresh-reader test from a separate process (no test-triggered checkpoint, no writer-shutdown ordering), PostgreSQL behavior verified without porting SQLite checkpoint mechanics; if STO-01 refutes the defect, STO-02 resolves to "no adapter change required" with the evidence recorded
 
 ## Future Requirements (deferred)
@@ -45,7 +45,7 @@
 | WUX-02 | 148 | Complete |
 | FLK-01 | 149 | Complete |
 | FLK-02 | 150 (diagnostic) + 152 (fix) | Complete |
-| STO-01 | 151 | Pending |
+| STO-01 | 151 | Complete |
 | STO-02 | 152 (conditional — collapses to evidence-recording if STO-01 refutes) | Pending |
 
 Coverage: 6/6 v1 requirements mapped ✓ (no orphans, no duplicates)

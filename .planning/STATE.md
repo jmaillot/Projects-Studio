@@ -4,16 +4,16 @@ milestone: v3.22
 milestone_name: Wiki UX Gaps & Flake Chase
 current_phase: 148
 status: verifying
-stopped_at: Completed 150-01 and 150-02 plans (FLK-02 diagnostic half)
-last_updated: "2026-12-05T20:49:47.344Z"
+stopped_at: Completed 151-02-PLAN.md
+last_updated: "2026-12-05T21:10:21.184Z"
 last_activity: 2026-12-05
 last_activity_desc: v3.22 ROADMAP.md created (Phases 148-153)
-state_head: 7343cd75cd970b464f7f25cd1142697edb8f23bf
+state_head: a4bdb9f57ccc3dce8d85c17d74efa3cb078ba993
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 7
-  completed_plans: 5
+  completed_plans: 7
   percent: 0
 current_phase_name: not started — roadmap created
 ---
@@ -55,6 +55,8 @@ Last activity: 2026-12-05 — 149-01 executed (T2 rewrite + T2b, D-08 proof 20/2
 | Phase 149 P01 | 13 min | 3 tasks | 2 files |
 | Phase 150 P01 | 25m | 3 tasks | 2 files |
 | Phase 150 P02 | 20m | 2 tasks | 2 files |
+| Phase 151 P01 | 25min | 2 tasks | 1 files |
+| Phase 151 P02 | 40min | 3 tasks | 4 files |
 
 ## Requirements Coverage (6/6 mapped)
 
@@ -89,6 +91,8 @@ Last activity: 2026-12-05 — 149-01 executed (T2 rewrite + T2b, D-08 proof 20/2
 - [Phase 149]: T2 determinism via capture-then-replay with exact step-identity assert; T2b N+1 contrast; x20 harness selector '^T2:|^T2b:' (regex '^T2:' alone misses T2b)
 - [Phase 150]: D-89: probeRow optional config captures raw run rows in fork bundles (predicate-filtered read alone hides status/stage)
 - [Phase 150]: D-89 diagnosis: honest non-reproduction under D-07 protocol (1 natural + 10 isolated + 3 concurrency-2, all green); red retained, not fixed
+- [Phase 151]: 151-01: harness written as one file; tracer+driver share commit d7f2dc1b
+- [Phase 151]: STO-01 VERDICT REFUTED: 40 faithful-replay attempts non-reproducing; STO-02 collapses to no-adapter-change; 147 watch item in deferred-items
 
 ### Blockers
 
@@ -103,8 +107,8 @@ Last activity: 2026-12-05 — 149-01 executed (T2 rewrite + T2b, D-08 proof 20/2
 
 ## Session Continuity
 
-**Last session:** 2026-12-05T20:49:41.657Z
-**Stopped at:** Completed 150-01 and 150-02 plans (FLK-02 diagnostic half)
+**Last session:** 2026-12-05T21:10:21.146Z
+**Stopped at:** Completed 151-02-PLAN.md
 **Resume file:** None
 
 ## Deferred Items

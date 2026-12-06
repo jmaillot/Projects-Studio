@@ -4308,29 +4308,64 @@ const writeRestoreRunRow = async event => {
       [event.stage ?? null, event.snapshotRunId ?? null, event.snapshotTag ?? null, event.summary ?? null, event.finalName ?? null, event.runId],
     );
   } else if (event.kind === 'fail') {
-    /* The `and status = 'running'` guard IS the D-89-28 transition gate —
-       the same compare-in-UPDATE atomicity as backup_tasks.last_notified_state
-       (87-03): a duplicate terminal event for a finished run changes zero
-       rows, and the outcome hook below claims nothing. */
-    const res = await db.run(
-      'update restore_runs set status = ?, stage = ?, error = ?, summary = coalesce(?, summary), final_name = coalesce(?, final_name), finished_at = ? where id = ? and status = ?',
-      ['failed', 'failed', String(event.error ?? '').slice(0, 300), event.summary ?? null, event.finalName ?? null, event.finishedAt, event.runId, 'running'],
-    );
-    if (res.changes)
-      await handleRestoreRunOutcome(event.runId, 'failed', { error: String(event.error ?? '').slice(0, 300), finalName: event.finalName ?? null });
+    /* [156-03 · FLK-05 correction] The terminal transition and its eligible
+       claim writes commit TOGETHER (settleRestoreRunTerminal → db.tx) so a
+       poller can never observe `failed`/`done` before the outbox claims are
+       visible — the exact ordering the 156-02 diagnosis proved broken
+       (done-poll-precedes-enqueue-completion, product-bug, high). */
+    await settleRestoreRunTerminal(event, {
+      outcome: 'failed',
+      terminalSql:
+        'update restore_runs set status = ?, stage = ?, error = ?, summary = coalesce(?, summary), final_name = coalesce(?, final_name), finished_at = ? where id = ? and status = ?',
+      terminalParams: ['failed', 'failed', String(event.error ?? '').slice(0, 300), event.summary ?? null, event.finalName ?? null, event.finishedAt, event.runId, 'running'],
+      error: String(event.error ?? '').slice(0, 300),
+      finalName: event.finalName ?? null,
+    });
   } else if (event.kind === 'finish') {
-    const res = await db.run(
-      'update restore_runs set status = ?, stage = ?, summary = coalesce(?, summary), final_name = coalesce(?, final_name), finished_at = ? where id = ? and status = ?',
-      ['done', 'done', event.summary ?? null, event.finalName ?? null, event.finishedAt, event.runId, 'running'],
-    );
-    if (res.changes)
-      await handleRestoreRunOutcome(event.runId, 'done', {
-        finalName: event.finalName ?? null,
-        scopeKind: event.scopeKind ?? null,
-        projectName: event.projectName ?? null,
-      });
+    await settleRestoreRunTerminal(event, {
+      outcome: 'done',
+      terminalSql:
+        'update restore_runs set status = ?, stage = ?, summary = coalesce(?, summary), final_name = coalesce(?, final_name), finished_at = ? where id = ? and status = ?',
+      terminalParams: ['done', 'done', event.summary ?? null, event.finalName ?? null, event.finishedAt, event.runId, 'running'],
+      error: '',
+      finalName: event.finalName ?? null,
+    });
   }
 };
+
+/* [156-03 · FLK-05 correction] Terminal CAS ↔ claim-write join. The 156-02
+   diagnosis (done-poll-precedes-enqueue-completion, product-bug, high,
+   red diag-c1-FLK-05-iso-26-2649779) proved the terminal done CAS and the
+   actual :1002 claims read could both precede the per-recipient enqueue
+   inserts — a poller saw `done` while the claims were still uncommitted.
+   The correction joins the terminal transition and its eligible claim
+   writes in ONE db.tx using SCOPED tx operations (scope.get/all/run — never
+   global writer calls inside the transaction: on pg those would land
+   outside the checked-out client), so `done` becomes visible to any reader
+   only together with its claims. Preserved unchanged: the D-89-28 terminal
+   guard (`where id = ? and status = 'running'` — a duplicate terminal event
+   changes zero rows and claims nothing), the MAILER.enabled gate, the DR
+   (trigger 'instance') skip, the recipient union, the dedup key and ctx
+   shapes, and the post-commit un-awaited runEmailDeliveryPass kick
+   (scheduled AFTER commit, never awaited). On an enqueue error the tx rolls
+   back and the terminal history re-lands best-effort under the SAME
+   transition guard with an explicit warning — a successful restore is never
+   silently left `running`, and the outcome stays explicitly reviewed. */
+async function settleRestoreRunTerminal(event, { outcome, terminalSql, terminalParams, error, finalName }) {
+  let claimsEligible = false;
+  try {
+    claimsEligible = await db.tx(async scope => {
+      const res = await scope.run(terminalSql, terminalParams);
+      if (!res.changes) return false; // terminal transition already consumed (D-89-28)
+      return handleRestoreRunOutcome(scope, event.runId, outcome, { error, finalName, scopeKind: event.scopeKind ?? null, projectName: event.projectName ?? null });
+    });
+  } catch (err) {
+    logWarn(`restore run ${outcome} claim enqueue failed; terminal history re-landed best-effort under the transition guard: ${err.message}`);
+    await db.run(terminalSql, terminalParams).catch(() => {});
+    claimsEligible = false;
+  }
+  if (claimsEligible) runEmailDeliveryPass().catch(err => logWarn(`restore alert post-commit pass: ${err.message}`));
+}
 setRestoreRunWriter(writeRestoreRunRow);
 
 /* 89-04 outcome emails (D-89-28): a REAL terminal transition (the guarded
@@ -4347,15 +4382,20 @@ setRestoreRunWriter(writeRestoreRunRow);
    the 87-03 handoff precedent) — the builder's key-shaped-fallback detector
    renders the English literals in the meantime. DR (trigger 'instance')
    skips this gate — the re-login wall is its notification (D-89-28,
-   enforced by the trigger check below). */
-async function handleRestoreRunOutcome(runId, outcome, { error = '', finalName = null, scopeKind = null, projectName = null } = {}) {
-  if (!MAILER.enabled) return;
+   enforced by the trigger check below).
+   [156-03 · FLK-05 correction] this function now runs on the CALLER's tx
+   scope (settleRestoreRunTerminal): every read/write below is a scoped tx
+   operation so the claims commit together with the terminal transition;
+   the return value reports claim eligibility so the delivery pass still
+   kicks only post-commit. */
+async function handleRestoreRunOutcome(scope, runId, outcome, { error = '', finalName = null, scopeKind = null, projectName = null } = {}) {
+  if (!MAILER.enabled) return false;
   /* D-89-28: DR (trigger 'instance') skips the outcome email — the
      post-commit global session revocation (D-89-25) IS its notification:
      every recipient is force-logged-out before any claim could matter. */
-  const run = await db.get('select trigger from restore_runs where id = ?', [runId]);
-  if (run?.trigger === 'instance') return;
-  const recipients = await db.all(
+  const run = await scope.get('select trigger from restore_runs where id = ?', [runId]);
+  if (run?.trigger === 'instance') return false;
+  const recipients = await scope.all(
     `select distinct u.email, u.locale from instance_roles ir
        join users u on u.id = ir.user_id
       where ir.role = 'backup_operator'
@@ -4364,7 +4404,7 @@ async function handleRestoreRunOutcome(runId, outcome, { error = '', finalName =
   );
   for (const r of recipients) {
     const locale = r.locale && r.locale !== 'en' ? r.locale : null; // null → base EN at send time
-    await db.run('insert or ignore into email_outbox (id, workspace_id, dedup_key, kind, recipient, ctx, created_at) values (?,?,?,?,?,?,?)', [
+    await scope.run('insert or ignore into email_outbox (id, workspace_id, dedup_key, kind, recipient, ctx, created_at) values (?,?,?,?,?,?,?)', [
       uid(),
       '',
       `restore-alert:${runId}:${r.email}`,
@@ -4387,7 +4427,7 @@ async function handleRestoreRunOutcome(runId, outcome, { error = '', finalName =
       now(),
     ]);
   }
-  runEmailDeliveryPass().catch(err => logWarn(`restore alert post-commit pass: ${err.message}`));
+  return true; // claims enqueued in the caller's tx — the pass kicks post-commit
 }
 
 /* 89-04: the engine-level seam install — export/restore.js's stage events

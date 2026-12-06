@@ -4,15 +4,15 @@ milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 status: in-progress
 stopped_at: Phase 158 context gathered
-last_updated: "2026-12-06T22:22:19.034Z"
-state_head: 22d5e27a220e5c895758364905c5435172deac84
+last_updated: "2026-12-06T22:52:48.855Z"
+state_head: 6b6a1e9839398d3ce3940e80a55200ab46936853
 progress:
   total_phases: 6
   completed_phases: 3
-  total_plans: 10
+  total_plans: 14
   completed_plans: 10
-current_phase: 158
 current_phase_name: D-89 & WAL Dispositions
+current_phase: 158
 current_plan: Not started
 ---
 

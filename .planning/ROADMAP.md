@@ -87,7 +87,7 @@ Full detail: [milestones/v3.21-ROADMAP.md](milestones/v3.21-ROADMAP.md)
 - [ ] **Phase 149: T2 Deterministic Replay Stabilization** (FLK-01)
 - [ ] **Phase 150: D-89 Diagnosis on the Unchanged Storage Baseline** (FLK-02 — diagnostic half)
 - [ ] **Phase 151: WAL-Visibility Reproduction or Refutation** (STO-01)
-- [ ] **Phase 152: Evidence-Backed Remediation (Conditional)** (FLK-02 — fix half, STO-02)
+- [x] **Phase 152: Evidence-Backed Remediation (Conditional)** (FLK-02 — fix half, STO-02)
 - [ ] **Phase 153: Close-Out Gate & Release Publication** (integration, no new requirements)
 
 ### Phase 148: Wiki UX — Search Empty State & 404 Breadcrumb

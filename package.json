@@ -1,6 +1,6 @@
 {
   "name": "projects-studio",
-  "version": "3.21.9",
+  "version": "3.22.0",
   "private": true,
   "description": "Projects Studio: a calm, structured project management workspace.",
   "type": "module",

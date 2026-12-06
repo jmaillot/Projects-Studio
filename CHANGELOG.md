@@ -5,7 +5,13 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.21.9] — 2026-12-05 — v3.22 wave A: wiki UX + flake stabilization (Phases 148–151)
+## [3.22.0] — 2026-12-06 — v3.22: wiki UX + flake stabilization + evidence-backed close-out (Phases 148–153)
+
+- Wiki UX: bilingual, accessible search empty state with recovery (WUX-01) and named localized HTTP 404 breadcrumbs with the success corpus unchanged apart from the sanctioned shell attribute (WUX-02); full 66-route public HTML byte-parity evidence.
+- Flake stabilization: deterministic harness-owned server readiness and pinned scheduling windows removed the groups-config port-race and backup overlap flake classes; replay/contrast evidence on the named T2 seams.
+- Storage (STO-01/STO-02): application-level WAL invisibility was not reproduced — 40 faithful-replay attempts across sequential and concurrency-2 blocks (44 rows including four controls) plus five separate fresh-tree two-process witnesses all showed immediate committed-row visibility with clean rollback negative controls. Verdict: **no adapter change required**; the storage adapter, schema and poll contract are unchanged.
+- D-89 pollDb timeout (`89-05 DR route phrase matrix`): **diagnosed with captured evidence on the unchanged storage baseline; all four hypotheses unresolved; red retained + escalated — never declared fixed.** The original CI red and the diagnostic capture/instrumentation added in response are distinct from a natural terminal bundle — no natural terminal bundle was captured; the retained red stays live and the poll-contract ceiling is untouched.
+- Close-out gate: the integrated standard suite and an independently gated default-off WAL witness run on the exact versioned release candidate; the intentional `GSD_WAL_TRACE` harness skip (default-off, zero suite cost) is named and reconciled against the historical skip inventory.
 
 ## [Unreleased]
 

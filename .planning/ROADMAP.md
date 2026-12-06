@@ -170,10 +170,10 @@ Plans:
   3. The D-89 correction (if Phase 150 proved a fixable mechanism) is the smallest demonstrated correction at the proven seam, verified by running the named case 20/20 at retries=0; if D-89 evidence was inconclusive, the red stays retained and escalated — never masked
   4. Fail-first proof exists for every shipped correction (red against the unfixed tree, green after)
 
-**Plans:** 1 plan
+**Plans:** 1/1 plans executed
 
 Plans:
-- [ ] 152-01-PLAN.md — WAL control, no-change disposition, D-89 retention, and Phase 153 handoff
+- [x] 152-01-PLAN.md — WAL control, no-change disposition, D-89 retention, and Phase 153 handoff
 
 ### Phase 153: Close-Out Gate & Release Publication
 

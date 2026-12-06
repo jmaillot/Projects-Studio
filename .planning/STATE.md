@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.22
 milestone_name: Wiki UX Gaps & Flake Chase
-current_phase: 148
-status: verifying
-stopped_at: Phase 152 context gathered
-last_updated: "2026-12-05T22:26:11.393Z"
-last_activity: 2026-12-05
-last_activity_desc: v3.22 ROADMAP.md created (Phases 148-153)
-state_head: 53a64894290c0a59c01a1b11540d380be60e18b4
+current_phase: 153
+current_phase_name: Close-Out Gate & Release Publication
+status: phase_complete
+stopped_at: Phase 152 complete — 152-01-SUMMARY.md written; next: /gsd-plan-phase 153
+last_updated: "2026-12-06T07:20:00.000Z"
+last_activity: 2026-12-06
+last_activity_desc: Phase 152 plan 01 executed (docs-only disposition, zero product diff)
+state_head: 4ca6e8747ac33c49a9614915e404c818b26c0854
 progress:
   total_phases: 6
   completed_phases: 0
-  total_plans: 7
-  completed_plans: 7
+  total_plans: 8
+  completed_plans: 8
   percent: 0
-current_phase_name: not started — roadmap created
 ---
 
 # STATE.md — Projects Studio
@@ -28,10 +28,10 @@ current_phase_name: not started — roadmap created
 
 ## Current Position
 
-Phase: 149-t2-deterministic-replay-stabilization
-Plan: 1 of 1 (149-01-SUMMARY.md written)
-Status: Phase complete — ready for verification
-Last activity: 2026-12-05 — 149-01 executed (T2 rewrite + T2b, D-08 proof 20/20 + family 114/114)
+Phase: 153 (Close-Out Gate & Release Publication) — READY TO PLAN
+Plan: Phase 152 complete (1/1 plans)
+Status: Phase 152 complete — ready for verification
+Last activity: 2026-12-06 — Phase 152 plan 01 executed (docs-only disposition, zero product diff)
 
 ## Performance Metrics
 
@@ -58,6 +58,7 @@ Last activity: 2026-12-05 — 149-01 executed (T2 rewrite + T2b, D-08 proof 20/2
 | Phase 151 P01 | 25min | 2 tasks | 1 files |
 | Phase 151 P02 | 40min | 3 tasks | 4 files |
 | Phase 151 P01 | 25min | 2 tasks | 1 files |
+| Phase 152 P01 | 21min | 2 tasks | 2 files |
 
 ## Requirements Coverage (6/6 mapped)
 
@@ -94,6 +95,9 @@ Last activity: 2026-12-05 — 149-01 executed (T2 rewrite + T2b, D-08 proof 20/2
 - [Phase 150]: D-89 diagnosis: honest non-reproduction under D-07 protocol (1 natural + 10 isolated + 3 concurrency-2, all green); red retained, not fixed
 - [Phase 151]: 151-01: harness written as one file; tracer+driver share commit d7f2dc1b
 - [Phase 151]: STO-01 VERDICT REFUTED: 40 faithful-replay attempts non-reproducing; STO-02 collapses to no-adapter-change; 147 watch item in deferred-items
+- [Phase 152]: STO-02 recorded "no adapter change required" (152-DISPOSITION.md): D-05 fresh-tree control 5/5 immediate visibility on 4ca6e874; historical accounting 44 rows / 40 faithful attempts / zero reproductions (4 earlier controls) — conflicting totals not propagated
+- [Phase 152]: FLK-02 diagnosed-and-retained: four hypotheses UNRESOLVED (no capture in Phase 150), poll contract 3/0 + 1/2 intact, D-89 item live, next terminal bundle escalates to @jmaillot; upload-transient isolation gap explicitly undocumented, handed to Phase 153
+- [Phase 152]: Phase 153 handoff: intentional default-off WAL skip is the 33rd suite skip — reconcile ≤32 gate against actual npm test enumeration before sign-off
 
 ### Blockers
 
@@ -108,9 +112,9 @@ Last activity: 2026-12-05 — 149-01 executed (T2 rewrite + T2b, D-08 proof 20/2
 
 ## Session Continuity
 
-**Last session:** 2026-12-05T22:26:11.358Z
-**Stopped at:** Phase 152 context gathered
-**Resume file:** .planning/phases/152-evidence-backed-remediation-conditional/152-CONTEXT.md
+**Last session:** 2026-12-06T07:20:00.000Z
+**Stopped at:** Phase 152 complete — 152-01-SUMMARY.md written
+**Resume file:** .planning/phases/152-evidence-backed-remediation-conditional/152-01-SUMMARY.md
 
 ## Deferred Items
 

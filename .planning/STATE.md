@@ -3,8 +3,8 @@ gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 status: unknown
-stopped_at: Phase 155 context gathered
-last_updated: "2026-12-06T14:57:49.246Z"
+stopped_at: Phase 155 wave 2 complete — keep-open; Wave 3 blocked
+last_updated: "2026-12-06T17:30:00.000Z"
 state_head: df35986f97adb2f7e35a81f7fd10157111e3a10b
 progress:
   total_phases: 6
@@ -25,17 +25,17 @@ current_phase: 155
 
 ## Current Position
 
-- **Phase:** 154 (Evidence Intake & Proof Protocol) — first of 6 (154–159)
-- **Plan:** 154-01 complete (SUMMARY: `.planning/phases/154-evidence-intake-proof-protocol/154-01-SUMMARY.md`)
-- **Status:** Phase 154 executed — evidence substrate + PROTOCOL.md delivered
-- **Progress:** ▱▱▱▱▱▱ 0/6 phases
+- **Phase:** 155 (Port Ownership Chase) — second of 6 (154–159)
+- **Plan:** 155-01 ✅, 155-02 ✅ (keep-open decision), 155-03 ⛔ blocked by route gate
+- **Status:** Phase 155 **BLOCKED (keep-open)** — 0 leakage / 722 boots; FLK-03 stays open
+- **Progress:** ▰▱▱▱▱▱ 1/6 phases complete; 2/3 Phase 155 plans done
 
 ## Performance Metrics
 
 | Phase | Plans | Done | Notes |
 |-------|-------|------|-------|
 | 154 Evidence Intake & Proof Protocol | - | - | FLK-07 |
-| 155 Port Ownership Chase | - | - | FLK-03 |
+| 155 Port Ownership Chase | 3 | 2/3 | FLK-03 — blocked keep-open |
 | 156 Restore Lock & Outbox Chase | - | - | FLK-04, FLK-05 |
 | 157 Upload 413 Chase & Isolation Verdict | - | - | FLK-06, UPL-01 |
 | 158 D-89 & WAL Dispositions | - | - | D89-01, WAL-02 |
@@ -56,7 +56,7 @@ current_phase: 155
 
 ### Blockers
 
-- None.
+- **FLK-03 chase keep-open** (@jmaillot, 2026-12-06): diagnosis stopped at 2 completed cycles / 15 of 30 isolated attempts — **0 leakage in 722 boots**, but the historical red carries no owner/stage/boot identity (`155-HISTORICAL.md` indeterminate). Phase 155 Wave 3 (155-03) blocked by `audit-diagnosis --require-route` (ROUTE_BLOCKED, by design). Reopen via: (a) original Phase 149 raw logs with independently verifiable provenance, or (b) a traced same-signature red at anchor-equivalent bytes. Route decision recorded in `155-ROUTE.md`; reopening trigger proposed there.
 
 ### Key context carried
 
@@ -68,10 +68,10 @@ current_phase: 155
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T14:32:11.808Z
-**Stopped at:** Phase 155 context gathered
-**Resume file:** .planning/phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-CONTEXT.md
+**Last session:** 2026-12-06 (Phase 155 execution waves 1–2)
+**Stopped at:** Phase 155 wave 2 complete — owner decision **keep-open**; Wave 3 blocked
+**Resume file:** .planning/phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-ROUTE.md
 
-- **Last action:** Executed 154-01 (commits 04ecaaca, a9990530): FLK-03/04/05/06/UPL-01 records opened + PROTOCOL.md written; anchor 91f0fc8f frozen; Phase 153 gate at feefd23b attributed separately; Phase 159 archive-collision handoff documented.
-- **Next step:** `/gsd-execute-phase 154` remaining plans, then `/gsd-verify-work`; Phase 155 chase must cite PROTOCOL.md in canonical_refs.
-- **Resume from:** 154-01-SUMMARY.md and evidence/PROTOCOL.md.
+- **Last action:** Executed 155-01 (tracer + controls calibrated, TRACER_OK/CONTROLS_OK, commits 489c4cbf→82fc57da) and 155-02 (bounded diagnosis: 2 loaded cycles, 15/30 isolated, 0 leakage / 722 boots, DIAGNOSIS_AUDIT_OK; route owner-review → owner keep-open appended, commits 39ae2c03→49dde351). Helper bytes unchanged (anchor 91f0fc8f clean throughout) → no Phase 156 coordination flag needed.
+- **Next step:** Phase 155 stays open pending evidence (Phase 149 raw logs or traced same-signature red — see Blockers). Proceed to **Phase 156 (Restore Lock & Outbox Chase)** via `/gsd-discuss-phase 156`; no helper-semantic handoff to carry.
+- **Resume from:** 155-02-SUMMARY.md, 155-ROUTE.md (owner decision + reopening trigger), evidence/attempts.jsonl.

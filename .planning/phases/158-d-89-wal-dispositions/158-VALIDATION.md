@@ -40,10 +40,17 @@ created: "2026-12-06"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 158-01-01 | 01 | 0 | D89-01+02 | T-158-01..03 | Owned private temp tree; fixtures as data, never eval | controls | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs controls` | ❌ W0 | ⬜ pending |
-| 158-0?-01 | — | 1 | D89-01 | T-158-01 | No false owner assent from timed expiry; no provider impersonation | controls | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-d89` | ❌ W0 | ⬜ pending |
-| 158-0?-01 | — | 1 | WAL-02 | T-158-01 | Raw JSONL validated independently; immutable source diff checks | controls | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-wal` | ❌ W0 | ⬜ pending |
-| 158-0?-01 | — | 2 | Both | T-158-02 | Protected paths; no proof reuse across lanes; exact canonical citations | closure | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-closure` | ❌ W0 | ⬜ pending |
+| 158-01-01 | 01 | 0 | D89-01, WAL-02 | T-158-01..03 | Owned private temp tree; fixtures as data, never eval | controls | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs controls` | ❌ W0 | ⬜ pending |
+| 158-01-02 | 01 | 0 | Both | T-158-02 | Recipes and history sealed before launches | preflight | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-preflight` | ❌ W0 | ⬜ pending |
+| 158-01-03 | 01 | 0 | D89-01 | T-158-01 | Real timed expiry and resume, not owner consent | manual + preflight | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-preflight --require-checkpoint` | ❌ W0 | ⬜ pending |
+| 158-02-01 | 02 | 1 | D89-01 | T-158-04 | First natural attempt or eligible CI intake immutable | slot | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-d89 --stage slot` | ❌ W0 | ⬜ pending |
+| 158-02-02 | 02 | 1 | D89-01 | T-158-04, T-158-06 | Provenance, exhaustion or natural stop, and exact raw links | capture | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-d89 --stage capture` | ❌ W0 | ⬜ pending |
+| 158-02-03 | 02 | 1 | D89-01 | T-158-05 | No false owner assent; no controller impersonation | decision | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-d89` | ❌ W0 | ⬜ pending |
+| 158-03-01 | 03 | 2 | WAL-02 | T-158-07, T-158-08 | Exact sequential launch and raw operands linked | batch | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-wal --stage batch` | ❌ W0 | ⬜ pending |
+| 158-03-02 | 03 | 2 | WAL-02 | T-158-07 | Raw JSONL validated independently across both shapes | replay | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-wal` | ❌ W0 | ⬜ pending |
+| 158-04-01 | 04 | 3 | D89-01 | T-158-09, T-158-10 | No induced or borrowed proof; scope unchanged | terminal | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-d89 --stage terminal` | ❌ W0 | ⬜ pending |
+| 158-04-02 | 04 | 3 | WAL-02 | T-158-09, T-158-10 | Exact candidate or 40 qualifying new normals, not TAP alone | terminal | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-wal --stage terminal` | ❌ W0 | ⬜ pending |
+| 158-04-03 | 04 | 3 | Both | T-158-09..11 | Protected paths, isolated cohorts, exact handoff and canonical citations | closure | `node .planning/phases/158-d-89-wal-dispositions/diagnostics/driver.mjs audit-closure` and plan's named skip canary | ❌ W0 (driver); canary exists | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky — task IDs finalized by the planner; table re-anchored at plan creation.*
 
@@ -63,7 +70,7 @@ created: "2026-12-06"
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
 | Actual interactive timed owner decision (D-89 adjudication, 60 s deadline) | D89-01 | Not replaceable by automated controls; owner is the only valid adjudicator | Route terminal bundle via repaired `asReaderApi` seam; run the practice checkpoint first to verify expiry-and-resume; an expired deadline must NOT be recorded as owner assent |
-| On fix: red-before/green-after + ×20 proof, matched contrast | D89-01, WAL-02 | Real reproduction required, not synthetic | Run bounded watch + conditional one full 60 s induction (D-89) / both 20-run recipes (WAL); require matched contrast and scoped guards |
+| On fix: red-before/green-after + ×20 proof, matched contrast | D89-01, WAL-02 | Real reproduction or protocol-eligible mapped discriminator required | D-89 forced timeout is route evidence only; require a comparable natural red or mapped P1 discriminator. WAL requires a validated fresh-reader miss. Require independent matched contrast, isolated proof and scoped guards for either fix. |
 | Named default-off WAL test skip stays untouched | WAL-02 | Must be tested without enabling the harness | Use immutable source diff checks against the skip's declaration |
 
 ---

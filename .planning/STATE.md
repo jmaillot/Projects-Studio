@@ -3,16 +3,17 @@ gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 status: in-progress
-stopped_at: Completed 156-02-PLAN.md
-last_updated: "2026-12-06T18:55:00.000Z"
-state_head: 41f98697
+stopped_at: Phase 156 complete, ready to plan Phase 155
+last_updated: "2026-12-06T19:41:59.600Z"
+state_head: 688f0df2a2f4f734be3910136eadbf9333cae7b6
 progress:
   total_phases: 6
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 7
-  completed_plans: 5
-current_phase: 156
-current_phase_name: restore-lock-outbox-chase-two-independent-proofs
+  completed_plans: 6
+  percent: 33
+current_phase: 155
+current_phase_name: Port Ownership Chase (groups-config-api EADDRINUSE)
 ---
 
 # STATE.md — Projects Studio
@@ -82,9 +83,13 @@ current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T18:55:00.000Z
-**Stopped at:** Completed 156-02-PLAN.md
+**Last session:** 2026-12-06T20:10:00.000Z
+**Stopped at:** Phase 156 complete (UAT 5/5 pass, verification passed, security verified), ready to plan Phase 155
 **Resume file:** None
+
+- **Last action:** Completed Phase 156 verification: UAT 5/5 pass (agent-executed inspection for tests 1–4, owner pass on acknowledgment), WR-01 deferral verified and accepted (routes via Phase 159 — candidate 67670df1 frozen), SECURITY.md written (7/7 threats closed, threats_open: 0, ASVS L1), verification canonicalized to passed, phase marked complete in ROADMAP/STATE (commits 59ef81af, 3a8adfa4, 688f0df2).
+- **Next step:** Phase 155 — Port Ownership Chase (groups-config-api EADDRINUSE).
+- **Deferred follow-ups:** FLK-04 fix attempt (reopened budget, subsequent session-cycle per 2026-12-06 ruling — NOT Phase 159's gate); WR-01 logging-honesty fix via Phase 159; ROADMAP goal-wording reconciliation ("root-caused and fixed" vs FLK-04 not-fixed) — owner chose to defer explicit "phase goal not met" sentence decision to phase close [acknowledged in 156-UAT.md test 5].
 
 - **Last action:** Executed 156-02 (bounded diagnosis: 2 loaded replays green, FLK-04 30/30 traced clean → owner-review; FLK-05 fresh natural red `diag-c1-FLK-05-iso-26-2649779` → fix route product-bug/high, frozen recipe; owner checkpoint answered — provide-historical-trace validated against the FLK-04 Baseline Signature, retained raw log evidence/150-full-suite.log sha256 f88368d6…, SHA honestly unrecorded, reopen ruling recorded; DECISIONS_AUDIT_OK; commits 50f6ce83→41f98697).
 - **Next step:** `/gsd-execute-phase 156` remaining plan → 156-03 (contrast/proof): FLK-05 authorized fix per FIX_ROUTE_OK; FLK-04 Wave-3 entry = reopened budget per owner ruling (see 156-ROUTE.md 'Recorded — FLK-04, 2026-12-06').

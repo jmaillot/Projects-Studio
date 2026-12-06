@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-06 — milestone v3.23 Leftovers Sweep started (transient chase + retained items)*
+*Last updated: 2026-12-06 after Phase 156 — milestone v3.23 Leftovers Sweep (transient chase + retained items)*
 
 ## Current State
 

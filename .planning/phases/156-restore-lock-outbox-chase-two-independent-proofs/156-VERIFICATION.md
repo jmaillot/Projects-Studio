@@ -1,7 +1,7 @@
 ---
 phase: 156-restore-lock-outbox-chase-two-independent-proofs
 verified: 2026-12-06T19:26:17Z
-status: human_needed
+status: passed
 score: 13/13 must-haves verified
 covered_files:
   - .planning/phases/156-restore-lock-outbox-chase-two-independent-proofs/156-01-PLAN.md
@@ -21,6 +21,7 @@ covered_files:
   - .planning/phases/156-restore-lock-outbox-chase-two-independent-proofs/evidence/contrast.jsonl
   - .planning/phases/156-restore-lock-outbox-chase-two-independent-proofs/evidence/proof.jsonl
   - server.js
+
 covered_digest: "v2:sha256:efb558698ec5057f09448169485513aa517c9dd624d184d3a47d618c04d00ef4"
 behavior_unverified: 0
 overrides_applied: 0

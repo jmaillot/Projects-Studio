@@ -514,3 +514,92 @@ Note per plan/research: the directly-read candidate pins are authoritative — S
 **Task 153-02-02 verdict: GREEN** — every explicit hygiene check green, exact four-file release diff, zero runtime dependency additions, zero DDL, zero invariant pin moves on the candidate.
 
 **Plan 153-02 verdict: both tasks GREEN at the frozen candidate `feefd23bc89e2b1f714a3b557de7074cfdb407f3`. No red, no hold, no ref published. 153-03 (publication checkpoint) is locally authorized by this ledger.**
+
+## 5. Publication approval bundle (task 153-03-01, checkpoint:decision gate="blocking-human")
+
+Recorded 2026-12-06. All checks re-run live at checkpoint time; ordered ledger (§0–§4) fully green for exactly one SHA. Nothing pushed yet.
+
+### 5a. Ref state (refreshed `origin/main`)
+
+| Check | Observed |
+|---|---|
+| `git fetch origin` | clean, no errors |
+| Refreshed `origin/main` | `b96da02d8a269be0b53c1b2661741b6ac4f5bb1b` (unchanged from §0 pre-work fetch) |
+| Ancestry | `git merge-base --is-ancestor origin/main feefd23b…` → exit 0 — origin/main is a **strict ancestor** of the candidate (fast-forward push, candidate NOT already on main) |
+| Local tag `v3.22` | absent (`git tag -l v3.22*` → no match) |
+| Remote tags | `git ls-remote origin refs/tags/v3.22 'refs/tags/v3.22^{}'` → **no tag lines returned** (exit 0, ref query OK — `v3.22` free both sides) |
+
+### 5b. Release identity
+
+| Item | Value |
+|---|---|
+| **Candidate SHA (the one and only publish scope)** | `feefd23bc89e2b1f714a3b557de7074cfdb407f3` |
+| package.json version | **3.22.0** (lockfile both fields 3.22.0, release-identity test pin 3.22.0, CHANGELOG `## [3.22.0] — 2026-12-06`) |
+| Tag | annotated **`v3.22`** (minor, D-02 convention), created locally only at approval: `git tag -a v3.22 -m "$release_summary" feefd23b…` |
+| Intended annotation | `v3.22 — Projects Studio 3.22.0: wiki UX + flake stabilization + evidence-backed close-out (Phases 148–153). Tagged at the exact measured candidate after close-out gate approval per D-05/D-06.` |
+
+### 5c. Commits in the atomic push (`git log --format='%H %s' origin/main..candidate`, no path filter — 20 commits)
+
+```
+feefd23bc89e2b1f714a3b557de7074cfdb407f3 feat(153-01): freeze v3.22.0 release candidate — synchronized four-surface identity
+48553e45b064016701a66587beadebac41822aa4 docs(phase-153): advisory fixes — pin WAL byte-guard to candidate, sync VALIDATION map
+7f98d4f66168fed556a952034d63fce3ad83be17 docs(phase-153): apply plan-checker fixes — retype 153-01-01 auto, WAL guard both artifacts, resolve research open questions
+7fab693107e81aeded2adfd781a66915eb2dbfcb docs(phase-153): add phase plans (3 waves)
+1e54f522647797540fce361ddb8705876c364f6e docs(phase-153): add pattern map
+65fe5107645f8f2ce4e28d5b276f6831ccd8ef4f docs(phase-153): add validation strategy
+9755dbbf0f82aa22302f74af4887985c2b2c2900 docs(153): research close-out and release publication
+a352e6db757c2c1a6a0b8f73b6782593875995c0 docs(state): record phase 153 context session
+7370404904f3574a09d13dac3ead2b0666a2b8f7 docs(153): capture phase context
+8c199239a5124ee99fde31acfe4f78d38fa1d8a9 docs(phase-152): mark Phase 152 complete in roadmap checklist
+1016086b3b97fcf763b677d76f58042a9538d95f docs(phase-152): verification passed — 4/4 must-haves, zero product diff confirmed
+57d9b2e02212521a789e3dedd8aec0a0996a49a7 docs(phase-152-01): complete evidence-backed remediation plan
+b788688c2c623df24b839284544e9a055e5de6d5 docs(phase-152-01): record D-89 diagnosed-and-retained, watch ledger, Phase 153 handoff; sync traceability
+1bc78f3cd061b00d8fc0eae47ad935415c8ac5ec docs(phase-152-01): record STO-02 no-adapter-change disposition with fresh-tree WAL witness
+4ca6e8747ac33c49a9614915e404c818b26c0854 docs(phase-152): address plan checker feedback
+f2706d7c5e72c17dc1aa9eb0235c242d95a87a3a docs(phase-152): reconcile validation sampling with docs-only plan override
+e3eea1fcf79e6b73f72a0d239a9341cfa354dbc1 docs(phase-152): track pattern map (audit allowlist prerequisite)
+2fd5de8cf58f57f245bc88b821f7e1230c84c1ee docs(152): create phase plan
+d74279861d9fc6aba744661546d35dead4e0184c docs(phase-152): add validation strategy
+b8e774844ef603b418b08c333b623695a5653eaa docs(152): research evidence-backed remediation
+```
+
+### 5d. Non-planning diff summaries (both ranges — identical, the four-file release bump set)
+
+`git diff --stat|--name-status <base> candidate -- . ':!.planning'`:
+
+| Range | Files |
+|---|---|
+| Phase-entry `48553e45` → candidate | `CHANGELOG.md` (+8/−1), `package-lock.json` (2 version fields), `package.json` (1 version field), `test/release-identity.test.mjs` (pin + message) — 4 files, 12 insertions, 6 deletions. Nothing else. |
+| Refreshed `origin/main` → candidate | identical four files, identical stat (product content of the 19-commit range is exactly the sanctioned release bump set; all other commits are `.planning`-only) |
+
+### 5e. Tested-source equality + excluded evidence commits
+
+- **Local-tested source → candidate equality:** `git diff --exit-code feefd23b -- . ':!.planning'` → **exit 0** — the tree the §1–§4 gates measured is byte-identical to the candidate for all product files. Working tree clean.
+- **Later local-only evidence commits EXCLUDED from the push** (candidate..HEAD, 6 commits, `.planning`-only):
+  `31e579ef` `c90d4714` `68ece826` (153-01 evidence), `5523c451` `245f3dfc` `c9111bef` (153-02 evidence + SUMMARY) — plus this §5 ledger commit. Per D-02/D-05, **none of these docs tips are pushed**; main lands exactly at the candidate.
+
+### 5f. Expected CI requirements per run (both must independently pass at the exact SHA, D-08)
+
+`.github/workflows/ci.yml` triggers: `push` → `branches: [main]` + `tags: ['v*']`. The one atomic push creates **two** runs at `headSha = feefd23b…`:
+
+| Job | main-push run | tag-push run |
+|---|---|---|
+| `build` (lint, format, build, `npm test`) | required green | required green |
+| `e2e` | required green | required green |
+| `wiki-fence` (10× retries=0) | required green | required green |
+| `docker-build` (incl. deployed `/api/health` wait + **served French catalogue chunk assert** → `contains the French catalogue marker`) | required green | required green |
+| `docker-publish` | **skipped by design** (`if: startsWith(github.ref, 'refs/tags/v')`) | required green (`needs: docker-build`) |
+
+First attempts only; no rerun substitution (D-08). Immutable run URLs/IDs/attempt/job/step conclusions recorded in the ledger after push.
+
+### 5g. GHCR disclosure
+
+- The tag push triggers `docker-publish` → GHCR `ghcr.io/jmaillot/projects-studio`. The workflow's metadata step requests semver `{{version}}`/`{{major}}.{{minor}}` aliases plus `type=raw,value=latest` on v* tags, **but prior `v3.21` tag metadata emitted no semver aliases in practice — the registry may expose ONLY `latest`**. Provenance will be proven via the **published manifest/index digest** and its OCI `org.opencontainers.image.revision == feefd23b…`, not via alias names. Absence of unpromised semver aliases is not failure; if a version-named alias is required, the answer is **hold** (no tag/workflow change).
+- **Side-effect disclosure (D-02/D-05/D-07):** `docker-publish` needs only `docker-build`. The image may publish to GHCR before any other CI job or the main-push run completes; a post-push red **holds closure but does not automatically undo publication side effects**. Publication is one-way; the annotated tag is immutable under project policy and will never be moved, reused, or deleted.
+
+### 5h. Scope of the decision + authorization record
+
+**Decision put to the owner:** *May the executor publish this frozen SHA as main and annotated v3.22 in one atomic update, with the stated GHCR effects?* Approval is scoped to **exactly** the displayed SHA `feefd23bc89e2b1f714a3b557de7074cfdb407f3`, ref `refs/heads/main` from `b96da02d`, and tag `refs/tags/v3.22` — any changed assumption (moved origin/main, occupied tag, auth ambiguity) aborts and requires new approval. **No auto-approval exists for this gate, even in auto-advance mode.**
+
+- **Owner's exact authorization:** ⟨PENDING — recorded verbatim at resolution⟩
+- **Outcome:** ⟨approve → tasks 153-03-02/-03 execute; hold → no remote effects, phase stays open⟩

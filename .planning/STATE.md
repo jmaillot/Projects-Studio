@@ -4,11 +4,11 @@ milestone: v3.22
 milestone_name: Wiki UX Gaps & Flake Chase
 current_phase: 153
 current_phase_name: Close-Out Gate & Release Publication
-status: phase_complete
-stopped_at: Phase 153 plan 02 executed (wiki fences + hygiene green; awaiting 153-03 publication checkpoint)
-last_updated: "2026-12-06T09:30:00.000Z"
+status: held_publication_red
+stopped_at: Phase 153 plan 03 executed the approved atomic push (feefd23b main + annotated v3.22) — tag run green, main run RED on D-89 CI recurrence; CLOSURE HELD
+last_updated: "2026-12-06T10:20:00.000Z"
 last_activity: 2026-12-06
-last_activity_desc: Phase 153 plan 02 executed — wiki carve-out parity + 10× browser fence + hygiene/invariant audit all green at feefd23b
+last_activity_desc: Phase 153 plan 03 — one atomic push executed at feefd23b (provenance proven: digest sha256:4b1e1a45…, OCI revision == candidate); main-push run red on D-89 recurrence; closure held per D-07
 state_head: 7370404904f3574a09d13dac3ead2b0666a2b8f7
 progress:
   total_phases: 6
@@ -28,10 +28,10 @@ progress:
 
 ## Current Position
 
-Phase: 153 (Close-Out Gate & Release Publication) — EXECUTING
-Plan: 153-02 complete (2/3 plans)
-Status: 153-02 green — wiki carve-out parity (66 routes, 66 attr + 2 audited 404 deltas), 80/80 10× zero-retry fence, hygiene + milestone audits green; next 153-03 publication checkpoint
-Last activity: 2026-12-06 — Phase 153 plan 02 executed: all local gates green on candidate feefd23b; no ref published
+Phase: 153 (Close-Out Gate & Release Publication) — PUBLICATION EXECUTED, CLOSURE HELD
+Plan: 153-03 push executed (release refs live at feefd23b); main-run CI red blocks close-out (2/3 plans done, 03 held open)
+Status: HELD — tag run 47635835715 fully green (incl. docker-publish, digest sha256:4b1e1a45…, OCI revision == candidate); main run 47635835842 build FAILED on D-89 site under CI load (1 fail, footer 3384/3350/1/0/33); no rerun/retag/force; PROJECT/ROADMAP baseline sync + audit routing deferred until both runs green
+Last activity: 2026-12-06 — Phase 153 plan 03: atomic push 09:57:22Z exit 0; publication side effects disclosed and preserved; phase open pending owner decision on D-89 CI recurrence
 
 ## Performance Metrics
 
@@ -105,7 +105,7 @@ Last activity: 2026-12-06 — Phase 153 plan 02 executed: all local gates green 
 
 ### Blockers
 
-- None.
+- **Phase 153 closure HELD (2026-12-06, 153-03):** release refs + image published at candidate `feefd23b` (annotated `v3.22`, GHCR `sha256:4b1e1a45…`, OCI revision == candidate), but the main-push CI run 47635835842 attempt 1 is red — `build`/`npm test` 1 fail = retained D-89 site recurring under CI load (`pollDb` 60 s timeout, `test/restore-instance.test.mjs:617`; footer 3384/3350/1/0/33). D-07 hard-holds on red: no rerun/retag/force/cleanup; 153-03-03 baseline sync + audit routing deferred until a publication attempt achieves both green runs. Owner decision required on the D-89 CI recurrence (next terminal bundle → @jmaillot).
 
 ### Watch items
 
@@ -117,8 +117,8 @@ Last activity: 2026-12-06 — Phase 153 plan 02 executed: all local gates green 
 ## Session Continuity
 
 **Last session:** 2026-12-06T09:28:00.000Z
-**Stopped at:** Phase 153 plan 02 executed — ledger §3–§4 green; 153-03 publication checkpoint is next
-**Resume file:** .planning/phases/153-close-out-gate-release-publication/153-02-SUMMARY.md
+**Stopped at:** Phase 153 plan 03 — approved atomic push executed at feefd23b; tag run green, main run RED (D-89 CI recurrence); closure held per D-07/D-08
+**Resume file:** .planning/phases/153-close-out-gate-release-publication/153-03-SUMMARY.md
 
 ## Deferred Items
 

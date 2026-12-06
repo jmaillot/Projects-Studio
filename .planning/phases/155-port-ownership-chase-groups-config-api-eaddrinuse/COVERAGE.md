@@ -1,0 +1,1 @@
+No external API integration: the phase modifies the internal test harness (`test/helpers/server.mjs`) and test files only — "Helper API" in CONTEXT.md refers to the local helper's internal seam, not an external API/SDK/service integration.

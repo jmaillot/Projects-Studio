@@ -73,5 +73,5 @@ current_phase_name: Port Ownership Chase (groups-config-api EADDRINUSE)
 **Resume file:** .planning/phases/156-restore-lock-outbox-chase-two-independent-proofs/156-CONTEXT.md
 
 - **Last action:** Executed 155-01 (tracer + controls calibrated, TRACER_OK/CONTROLS_OK, commits 489c4cbf→82fc57da) and 155-02 (bounded diagnosis: 2 loaded cycles, 15/30 isolated, 0 leakage / 722 boots, DIAGNOSIS_AUDIT_OK; route owner-review → owner keep-open appended, commits 39ae2c03→49dde351). Helper bytes unchanged (anchor 91f0fc8f clean throughout) → no Phase 156 coordination flag needed.
-- **Next step:** Phase 155 stays open pending evidence (Phase 149 raw logs or traced same-signature red — see Blockers). Proceed to **Phase 156 (Restore Lock & Outbox Chase)** via `/gsd-discuss-phase 156`; no helper-semantic handoff to carry.
+- **Next step:** `/gsd-plan-phase 156`; Phase 155 stays open pending evidence (Phase 149 raw logs or traced same-signature red — see Blockers).
 - **Resume from:** 155-02-SUMMARY.md, 155-ROUTE.md (owner decision + reopening trigger), evidence/attempts.jsonl.

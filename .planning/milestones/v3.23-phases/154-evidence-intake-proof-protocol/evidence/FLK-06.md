@@ -1,6 +1,6 @@
 # FLK-06 — upload `uploadTooLarge 413` same-SHA CI divergence (root cause record)
 
-Status: open
+Status: open — owner-reviewed **keep-open** (DEC-157-02-FLK-06, @jmaillot, 2026-12-06T21:21:29Z; reopening trigger recorded; NOT-FIXED, zero proof credit; canonical intake text preserved byte-unchanged)
 
 Requirement: FLK-06 · Chase phase: 157 (Upload 413 Chase & Isolation Verdict) · Rules: [PROTOCOL.md](PROTOCOL.md)
 
@@ -44,3 +44,15 @@ Requirement: FLK-06 · Chase phase: 157 (Upload 413 Chase & Isolation Verdict) �
 ## Disposition
 
 - **Open.** No diagnosis, fix, qualification or adjudication has occurred in Phase 154. Phase 157 owns the root-cause chase under [PROTOCOL.md](PROTOCOL.md): fail-first matched proof, 20/20 fresh isolated no-retry green after any correction, append-only first-attempt retention (the run `47573795758` red is preserved as-is regardless of any same-SHA green anywhere), zero assertion weakening, exactly one cause class declared before closure. The separate isolation verdict is tracked in [UPL-01.md](UPL-01.md) and does not close this record.
+
+## Disposition — Phase 157 update (2026-12-06, appended; intake text above preserved byte-unchanged)
+
+**Phase 157 bounded diagnosis (budget exhausted, zero reds):** all 31 predeclared slots completed serially ([157-ROUTE.md](../../../phases/157-upload-413-chase-isolation-verdict/157-ROUTE.md); `C1-I01`…`C1-I15` isolated + `C2-L01` loaded replay + `C2-I01`…`C2-I15` isolated) at anchor `91f0fc8f…` with the hashed passive overlay, node v24.21.0 — **30/30 isolated eligible passes + 1 loaded eligible pass (3384/3351/0/33, exit 0), zero reds captured, zero proof credit.** Consequences per D-04: the **fix route is unavailable** (no comparable captured cleanup red and no determinate joined mechanism exists) and the **exception route is unavailable** (its D-04 bar requires the historical lifecycle discriminator to have actually run — it never did; the CI excerpt yields stage classification only, 157-HISTORICAL §6). Cause class stays **not-yet-declared**.
+
+**Owner decision (P6 immediate checkpoint): DEC-157-02-FLK-06 — KEEP OPEN** (@jmaillot, 2026-12-06T21:21:29Z, recorded with evidence links in [157-ROUTE.md](../../../phases/157-upload-413-chase-isolation-verdict/157-ROUTE.md) §"Owner decisions"):
+
+- **Reopening trigger (verbatim):** "Verifiable historical lifecycle data (e.g., CI log level exposing server-side unlink/writer chronology) or a comparable stage-identified anchor red in a separately authorized reopened cycle."
+- **Not-fixed recorded explicitly, with zero proof credit** — executable bytes unchanged; nothing in this update authorizes a fix or an exception.
+- No slots reopened; the budget stays closed at `budget-exhaustion`; the run `47573795758` red remains the first-attempt outcome (P4).
+- The sibling isolation verdict [UPL-01.md](UPL-01.md) closed separately as `not reproduced in 30 isolated attempts` (D-15) and does not close this record.
+- Sealed audit after the decision: `driver.mjs audit-diagnosis --decisions` → `DECISIONS_AUDIT_OK`.

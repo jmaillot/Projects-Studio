@@ -188,3 +188,10 @@ teardown attestation all clean) and no red occurred to classify.
 route-state flk-06: owner-review
 route-state upl-01: not-reproduced-in-30-isolated-attempts
 [PLAN-157-02-ROUTE-STATES:END]
+
+### Owner decisions (task 157-02-02 — dated, attributed, append-only; earlier entries preserved)
+
+decision: DEC-157-02-FLK-06 | 2026-12-06T21:21:29Z | owner: @jmaillot | record: FLK-06 | choice: keep-open | reopening-trigger: Verifiable historical lifecycle data (e.g., CI log level exposing server-side unlink/writer chronology) or a comparable stage-identified anchor red in a separately authorized reopened cycle. | status: NOT-FIXED with zero proof credit; fix route unavailable (no comparable captured cleanup red + determinate mechanism in 31 bounded attempts); exception route unavailable (D-04 bar unmet — the historical lifecycle discriminator never ran); cause class not-yet-declared (record stays open; P7 class declared only at close, owner-driven)
+
+- **DEC-157-02-FLK-06 (keep-open, 2026-12-06T21:21:29Z, @jmaillot):** FLK-06 stays open with the reopening trigger recorded verbatim above. Explicit **not-fixed** — executable bytes unchanged, zero proof credit claimed. No slots are reopened by this decision; the 31-slot budget remains closed at `budget-exhaustion`. UPL-01 required no decision (its supported D-15 negative verdict was recorded with task 157-02-01 — supported routes are never re-asked).
+- Decisions audit: `driver.mjs audit-diagnosis --decisions` → `DECISIONS_AUDIT_OK` (run after this entry; see 157-02-SUMMARY.md for the recorded output).

@@ -115,3 +115,10 @@ never a mechanism.
 4. The environment delta (runner vs local, node 24.22.3 vs 24.21.0, CI load shape) is a
    fidelity limit — identical seam bytes do not imply identical schedules.
 5. The real CI red is retained unchanged (P4): nothing in this comparison reclassifies it.
+
+## 9. Plan 157-02 outcome + owner decision pointer (appended 2026-12-06, task 157-02-02)
+
+- The bounded 31-slot diagnosis budget ran to `budget-exhaustion` with **zero reds captured** (30/30 isolated eligible passes; C2-L01 loaded replay eligible pass 3384/3351/0/33, exit 0; companion overlap witnessed). Full accounting and derived routes: [157-ROUTE.md](157-ROUTE.md) §"Plan 157-02". Attempts ledger: `evidence/attempts.jsonl` (100 rows) + per-slot `evidence/diagnosis-*.json`.
+- **UPL-01 closed separately** as `not reproduced in 30 isolated attempts` (D-15 negative path) — does not affect this record.
+- **FLK-06 owner decision DEC-157-02-FLK-06 — keep-open** (@jmaillot, 2026-12-06T21:21:29Z): NOT-FIXED, zero proof credit, fix and exception routes both unavailable (D-04 bars unmet), cause class not-yet-declared; reopening trigger recorded verbatim in 157-ROUTE.md §"Owner decisions" and on [FLK-06.md](../../milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/FLK-06.md).
+- The historical stage classification (§6) and its stage bounds are unchanged; the same-SHA tag green (run 47573795731) remains provenance only.

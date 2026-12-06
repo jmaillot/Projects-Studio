@@ -24,7 +24,8 @@
   1. Each of the four routed flake signatures has an opened per-signature evidence record carrying provenance (SHA/ref/event, run/attempt/job, exact test/assertion/stage) linked back to the archived reds
   2. The proof protocol (red-before/green-after matching, ×20 isolated no-retry, first-attempt CI reds preserved, zero assertion weakening) is written down once and referenced by every subsequent chase
   3. Cause classes (`test-bug` / `product-bug` / `environment-class` / `unresolved`) and budget/stop rules are predeclared so a bounded chase without a discriminator can only end as an explicit owner-reviewed exception
-**Plans**: TBD
+**Plans**: 1 plan
+- [ ] [154-01-PLAN.md](phases/154-evidence-intake-proof-protocol/154-01-PLAN.md) — Freeze baseline provenance, open the five evidence records, and lock the proof protocol.
 
 ### Phase 155: Port Ownership Chase (groups-config-api EADDRINUSE)
 **Goal**: The groups-config-api :35055 EADDRINUSE transient is root-caused and fixed — bind ownership is proven, not assumed.

@@ -43,16 +43,28 @@ Derived from [155-RESEARCH.md](./155-RESEARCH.md) §Validation Architecture. Cha
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 155-01-01 | 01 | 1 | FLK-03 | T-155-01 / — | Loopback-only bind in test mode; allowlisted metadata logging | Diagnostic artifact checks | identity trace + attribution controls validation | ❌ W0 | ⬜ pending |
-| 155-01-02 | 01 | 1 | FLK-03 | T-155-02 / — | Signal only the exact owned child; no machine-wide cleanup | Matched red/green replay (conditional on proved mechanism) | replay command on fix SHA vs red SHA | ❌ W0 | ⬜ pending |
-| 155-01-03 | 01 | 2 | FLK-03 | T-155-02 / — | Preserve explicit-port seam + reboot behavior | ×20 isolated proof batch | exact-name single-slot command ×20, fresh process each | ✅ | ⬜ pending |
-| 155-01-04 | 01 | 2 | FLK-03 | — | Shared-helper behavior preserved for consumers | Scoped consumer gate | scoped gate (8 suites) | ✅ | ⬜ pending |
+| 155-01-01 | 01 | 1 | FLK-03 | T-155-01 | Real child owns the independently sampled tuple; loopback-only and allowlisted logs | End-to-end trace | `node diagnostics/driver.mjs tracer` | Created by task | Pending |
+| 155-01-02 | 01 | 1 | FLK-03 | T-155-01, T-155-02 | Owned/sibling/absent/inaccessible attribution; no missing or duplicate slot credit | Trace and controls | `node diagnostics/driver.mjs tracer`; `node diagnostics/driver.mjs controls` | Created by Wave 1 | Pending |
+| 155-02-01 | 02 | 2 | FLK-03 | T-155-03 | Predeclared budgets; first results, identities and unknowns retained | Loaded/isolated diagnosis and ledger audit | `node diagnostics/driver.mjs audit-diagnosis` | Created by Wave 1 | Pending |
+| 155-02-02 | 02 | 2 | FLK-03 | T-155-03 | No inferred exception signoff or acceptance without evidence | Immediate human checkpoint and route audit | `node diagnostics/driver.mjs audit-diagnosis --require-route` | Created by Wave 1 | Pending |
+| 155-03-01 | 03 | 3 | FLK-03 | T-155-04 | Signal only owned child; keep existing readiness and fixture contracts | Matched contrast on fix; unchanged bytes on exception | `node diagnostics/driver.mjs audit-contrast` | Created by Wave 1 | Pending |
+| 155-03-02 | 03 | 3 | FLK-03 | T-155-04, T-155-05 | Preserve explicit-port and reboot; count genuine fresh slots only | ×20 and 8-suite gate on fix; conditional e2e guard; zero proof on exception | `node diagnostics/driver.mjs proof` (fix only, once); scoped gate above; `node --test --test-concurrency=2 --test-timeout=120000 test/e2e-server-guard.test.mjs` if freePort internals change; `node diagnostics/driver.mjs audit-proof` | Suites tracked; runner from Wave 1 | Pending |
+| 155-03-03 | 03 | 3 | FLK-03 | T-155-05 | Historical red and SHA roles retained; no false proof | Closure audit | `node diagnostics/driver.mjs audit-closure` | Created by Wave 1 | Pending |
 
-*Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+Driver paths are abbreviated relative to the phase directory in this map; use the repo-root commands in each PLAN. Verification audits retain evidence rather than rerun a spent slot.
+
+## Planning Source Audit
+
+| Source | Item | Plan | Coverage |
+|--------|------|------|----------|
+| GOAL | Roadmap criteria 1–3: attribution, correction/exception, requalification | 01–03 | Covered by tracer/diagnosis, explicit branch gates, and exact qualification checks |
+| REQ | FLK-03 | 01–03 | Covered; the exception branch is not a fixed result |
+| RESEARCH | Archive bridge, independent live identity, replay bounds, recorded contrast, ×20 driver and scoped gate | 01–03 | Covered, including partial-visibility controls and conditional freePort guard |
+| CONTEXT | Evidence first; backward-compatible seam; exception bar; scoped requalification and downstream semantics | 01–03 | Covered; any missing historical evidence blocks unsupported closure |
 
 ---
 
-## Wave 0 Requirements
+## Wave 1 Prerequisites for Diagnosis
 
 - [ ] Diagnostic event writer, owner sampler and positive/no-owner/inaccessible attribution controls — before spending the diagnosis budget
 - [ ] Append-only attempt manifest with selector-result validation and immutable proof-slot paths; no new runner/framework
@@ -72,9 +84,9 @@ Derived from [155-RESEARCH.md](./155-RESEARCH.md) §Validation Architecture. Cha
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
+- [ ] All tasks have `<automated>` verify with an immediate `<fails_when>`
 - [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
+- [ ] Wave 1 creates and calibrates diagnostics before any replay or commitment to a correction
 - [ ] No watch-mode flags
 - [ ] Feedback latency < 120s (single-slot), minutes (scoped gate)
 - [ ] `nyquist_compliant: true` set in frontmatter

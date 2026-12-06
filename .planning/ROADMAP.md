@@ -39,7 +39,10 @@
   2. If a handoff gap is proved, the teardown/ownership correction ships with matching red-before/green-after evidence; if leakage is disproved, the bounded chase closes as an explicit owner-reviewed exception with evidence
   3. The shipped correction (or any shared-helper change) passes ×20 isolated attempts with zero retries and requalifies explicit-port and reboot behavior for all helper consumers
 
-**Plans**: TBD
+**Plans**: 3 plans
+- [ ] [155-01-PLAN.md](phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-01-PLAN.md) — Calibrate the ownership tracer and immutable attempt runner.
+- [ ] [155-02-PLAN.md](phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-02-PLAN.md) — Run bounded diagnosis and route to correction or immediate owner review.
+- [ ] [155-03-PLAN.md](phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-03-PLAN.md) — Qualify the correction or record the eligible signed exception.
 
 ### Phase 156: Restore Lock & Outbox Chase (two independent proofs)
 
@@ -94,7 +97,7 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 154. Evidence Intake & Proof Protocol | 1/1 | Complete    | 2026-12-06 |
-| 155. Port Ownership Chase | 0/? | Not started | - |
+| 155. Port Ownership Chase | 0/3 | Not started | - |
 | 156. Restore Lock & Outbox Chase | 0/? | Not started | - |
 | 157. Upload 413 Chase & Isolation Verdict | 0/? | Not started | - |
 | 158. D-89 & WAL Dispositions | 0/? | Not started | - |

@@ -21,7 +21,7 @@ created: "2026-12-06"
 |----------|-------|
 | **Framework** | node:test (Node built-in test runner) |
 | **Config file** | none — CLI flags only |
-| **Quick run command** | `node --test --test-concurrency=2 --test-timeout=120000 test/restore-overwrite.test.mjs` |
+| **Quick run command** | `node .planning/phases/156-restore-lock-outbox-chase-two-independent-proofs/diagnostics/driver.mjs controls` (no launches; available after Wave 1 implementation) |
 | **Full suite command** | `node --test --test-concurrency=2 --test-timeout=120000 test/{restore-overwrite,restore-instance,restore-routes,email-outbox,backup-scheduler,pg-matrix,backup-ftp-restore-gates,backup-smb-restore-gates}.test.mjs` |
 | **Estimated runtime** | ~120–300 seconds (scoped gate with live pg-matrix) |
 
@@ -31,7 +31,7 @@ created: "2026-12-06"
 
 ## Sampling Rate
 
-- **After every task commit:** Run the no-launch contract/negative controls for diagnostic tooling (`node .planning/phases/156-*/diagnostics/driver.mjs controls` pattern per plan)
+- **After tooling task commits:** Run the no-launch contract/negative controls (`controls`, once implemented in 156-01-02).
 - **After every plan wave:** Audit calibration/diagnosis ledger rows per wave contract (Wave 1 → calibration rows; Wave 2 → independent routes)
 - **Before `/gsd-verify-work`:** Wave 3 predeclared contrast, isolated ×20 proof batches, and the scoped eight-suite gate
 - **Max feedback latency:** ~300 seconds
@@ -42,13 +42,15 @@ created: "2026-12-06"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 156-01-01 | 01 | 1 | FLK-04 | — | N/A | diagnostic calibration | exact-case FLK-04 discriminator via driver | ❌ W0 | ⬜ pending |
-| 156-01-02 | 01 | 1 | FLK-05 | — | N/A | diagnostic calibration | exact-case FLK-05 discriminator via driver | ❌ W0 | ⬜ pending |
-| 156-02-xx | 02 | 2 | FLK-04 | — | N/A | red-before/green-after | matched contrast per correction route | ❌ W0 | ⬜ pending |
-| 156-02-xx | 02 | 2 | FLK-05 | — | N/A | red-before/green-after | matched contrast per correction route | ❌ W0 | ⬜ pending |
-| 156-03-xx | 03 | 3 | FLK-04 | — | N/A | ×20 isolated no-retry | 20 fresh FLK-04 invocations on FLK-04-only correction | ✅ | ⬜ pending |
-| 156-03-xx | 03 | 3 | FLK-05 | — | N/A | ×20 isolated no-retry | 20 fresh FLK-05 invocations on FLK-05-only correction | ✅ | ⬜ pending |
-| 156-03-xx | 03 | 3 | Joint | — | N/A | scoped gate | eight-suite combined gate on integrated candidate | ✅ | ⬜ pending |
+| 156-01-01 | 01 | 1 | FLK-04 | T-156-01/02 | Read-only, joined fixture capture | diagnostic calibration | `audit-calibration --boundary FLK-04` | ❌ W1 | ⬜ pending |
+| 156-01-02 | 01 | 1 | FLK-04/05 | T-156-01/02 | Redaction and noninterference | diagnostic calibration | `controls`; `audit-calibration` | ❌ W1 | ⬜ pending |
+| 156-02-01 | 02 | 2 | FLK-04/05 | T-156-03 | Only bounded, attributable outcomes | diagnosis | `audit-diagnosis` | ❌ W2 | ⬜ pending |
+| 156-02-02 | 02 | 2 | FLK-04/05 | T-156-03 | Real owner decisions for unresolved routes | routing | `audit-diagnosis --decisions` | ❌ W2 | ⬜ pending |
+| 156-03-01 | 03 | 3 | First authorized FLK | T-156-04/06 | Preserve restore and alert gates | contrast + ×20 | `audit-fix-step --step 1` | ❌ W3 | ⬜ pending |
+| 156-03-02 | 03 | 3 | Remaining authorized FLK | T-156-04/06 | No cross-borrowed proof | contrast + ×20 | `audit-fix-step --step 2` | ❌ W3 | ⬜ pending |
+| 156-03-03 | 03 | 3 | Joint | T-156-05/06 | Owned scratch PG and tested SHA | scoped gate | `audit-closure` | ❌ W3 | ⬜ pending |
+
+Driver verbs in the table run through the repository-root command path in the corresponding PLAN. Launches are single-use and happen only as predeclared in the task actions; audits are repeatable and do not launch fixtures. `NO_AUTHORIZED_FIX` is auditable but not proof credit.
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 

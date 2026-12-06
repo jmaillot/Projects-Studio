@@ -52,6 +52,37 @@ Primary routing archive: [Phase 150 deferred-items, out-of-scope observation](..
   is NOT the FLK-04 identity** — a nearby different case label. FLK-04 uses `:867`/`:882`
   exclusively; the DR label is not provenance.
 
+### Owner-provided historical trace (2026-12-06) — validation findings (append-only)
+
+Owner @jmaillot located the original Phase-150 red log in response to the task 156-02-02
+checkpoint (decision `provide-historical-trace`). Retained copy:
+[evidence/150-full-suite.log](evidence/150-full-suite.log) — sha256
+`f88368d6f3e138e022549c18e0d018478801155dceddeb2528cc4f712bf002ae` (original
+`/tmp/opencode/150-full-suite.log` untouched, mtime 2026-12-05 21:40).
+
+- **Case identity: VALIDATED.** The failing case at `test/restore-overwrite.test.mjs:867:1`
+  (`89-05 overwrite route (BKRST-03): Backup Operator + exact CURRENT target name → 200
+  {runId}; …`) is an exact-name match against the Baseline Signature above (log line 2559).
+- **Assertion/stage: VALIDATED.** Failure block at log lines 3573–3595:
+  `AssertionError [ERR_ASSERTION]: the lock released` at `:882:12`, actual
+  `'49136560-323f-4acc-b206-37422c90f734'` (claimed_by still set) vs expected `null`,
+  operator strictEqual — exactly the archived assertion, stage and symptom.
+- **Run shape: VALIDATED.** `npm test` = `node --test --test-concurrency=2
+  --test-timeout=120000 test/*.test.mjs`; totals 3383 tests / 3350 pass / 1 fail /
+  32 skipped — the first-run red shape (the archived later rerun, 3351 pass / 0 fail,
+  stays a distinct later observation; never merged, P4).
+- **SHA/ref: partially verifiable — honestly recorded, not invented.** The log carries no
+  commit SHA; the originating commit SHA therefore **remains not recorded in cited
+  archive**. Verifiable provenance from the trace itself: `projects-studio` package
+  **version 3.21.5** in the log header + file mtime 2026-12-05 21:40, corroborated by the
+  git window `cad92698` (3.21.5 bump, 13:23) → `89d66604` (3.21.6 bump, 22:11), which
+  contains the Phase-150 working-state commits `fd73aee2` (21:27) / `8faaddd8` (21:30).
+  The strict pinning-SHA element of the reopening trigger stays unmet on the trace alone.
+- **Provenance fences unchanged:** the D-89 red is still NOT this red's provenance; the
+  Phase 153 DR label is still NOT the FLK-04 identity. This validation changes no prior
+  line above and no canonical FLK-04.md field; the archived "first full-suite red"
+  attribution is now corroborated by a retained raw log instead of phase context only.
+
 ### Discriminator carried into Phase 156 (D-19, SQLite only)
 
 Late release vs leaked lock vs wrong identity vs visibility-indeterminate — frozen

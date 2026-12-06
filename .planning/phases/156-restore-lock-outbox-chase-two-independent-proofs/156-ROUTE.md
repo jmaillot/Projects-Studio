@@ -129,3 +129,38 @@ originating SHA/ref, exact assertion, case/stage identity — validated independ
 against the archive) or a fresh traced same-signature red at anchor-equivalent bytes
 (`:882` for FLK-04, `:1003 claims.length 0 !== 2` for FLK-05). On such evidence the
 branch reopens with its original budget rules; prior indeterminates are never rewritten.
+
+### Recorded — FLK-04, 2026-12-06 (@jmaillot)
+
+- **Decision 1 — `provide-historical-trace`** (checkpoint response): the owner located the
+  original Phase-150 red log. Retained at
+  [evidence/150-full-suite.log](evidence/150-full-suite.log), sha256
+  `f88368d6f3e138e022549c18e0d018478801155dceddeb2528cc4f712bf002ae`.
+- **Independent validation** (156-02 task 02 rules; findings appended to
+  [156-HISTORICAL.md](156-HISTORICAL.md) without rewriting prior indeterminates):
+  case identity `:867:1` — **exact match**; assertion `:882:12` "the lock released"
+  (claimed_by `'49136560-323f-4acc-b206-37422c90f734'` vs `null`, strictEqual) — **exact
+  match**; run shape and totals 3383/3350/1/32 — **match the archived first-run red**.
+  Originating SHA: **still not recorded** — the log carries no commit SHA; verifiable
+  provenance = package version 3.21.5 (log header) + mtime 2026-12-05 21:40 + corroborated
+  git window `cad92698..89d66604` (contains `fd73aee2`, `8faaddd8`). The strict
+  pinning-SHA element of the reopening trigger is therefore unmet on the trace alone —
+  recorded honestly, never invented.
+- **Owner ruling:** the branch **re-opens under its original budget rules** (P6/P7) — a
+  fresh bounded diagnosis budget per this file's predeclaration (2 session-cycles, ≤30
+  isolated exact-name launches, alternating, traced), routed to the next wave (Plan 03 /
+  Wave 3 entry); the frozen driver grants no new slots mid-plan, so the reopened budget
+  executes in the subsequent session-cycle. Prior indeterminates (30/30 clean attempts,
+  zero fresh reds at the anchor) are never rewritten — the reopen targets the historical
+  red's unresolved provenance, not a relabeling of those attempts.
+- **Ledger terminal within this plan — `keep-open`** (decision row 2, append-only; the
+  driver's truthful-decision audit requires a terminal kind and this plan's frozen
+  vocabulary has no "reopened" route state): FLK-04 remains **not fixed**, zero proof
+  credit, cause class still undeclared (P7 closure happens only after the reopened budget
+  produces a named mechanism or a qualified negative). Reopening evidence on record: the
+  validated historical trace above (identity-complete, SHA-incomplete) and the owner's
+  dated reopen ruling; advancement within the reopened budget per the trigger rules
+  above. This keep-open returns `ROUTE_BLOCKED` for its own `--require-route` check only
+  and never blocks FLK-05's supported fix.
+
+FLK-05 needed no owner decision (terminal `fix` route, P1/P7 bar met by its own evidence).

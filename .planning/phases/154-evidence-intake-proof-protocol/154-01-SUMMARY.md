@@ -2,7 +2,7 @@
 phase: 154-evidence-intake-proof-protocol
 plan: "01"
 subsystem: planning/evidence
-tags: [FLK-07, evidence-intake, proof-protocol, transient-chase, documentation-only]
+tags: [req-FLK-07, evidence-intake, proof-protocol, transient-chase, documentation-only]
 requires:
   - 91f0fc8f17d33a61ff33d4a0232fbc09da882537 (frozen milestone anchor, parent of milestone-open 7da3673a, peeled v3.22.1)
   - ".planning/milestones/v3.22-phases/149-t2-deterministic-replay-stabilization/deferred-items.md"

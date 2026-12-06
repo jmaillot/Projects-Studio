@@ -26,7 +26,7 @@ Requirement: FLK-05 · Chase phase: 156 (Restore Lock & Outbox Chase) · Rules: 
 ## Archived-red Links
 
 - Primary routing record: [Phase 151 deferred-items, transient flake observed during the Plan 02 protocol](../../../v3.22-phases/151-wal-visibility-reproduction-or-refutation/deferred-items.md) — the canonical archive entry for both reds.
-- Corroborating summary: [151-02-SUMMARY.md, Deviations §2](../../../v3.22-phases/151-wal-visibility-reproduction-or-refutation/151-02-SUMMARY.md) — the fuller in-phase description of the two reds and the later passes.
+- Corroborating summary: [151-02-SUMMARY.md, Deviations](../../../v3.22-phases/151-wal-visibility-reproduction-or-refutation/151-02-SUMMARY.md) — the fuller in-phase description of the two reds and the later passes.
 - Transient-watch ledger inputs carried into the chase: [152-RESEARCH.md](../../../v3.22-phases/152-evidence-backed-remediation-conditional/152-RESEARCH.md) and [152-DISPOSITION.md §4](../../../v3.22-phases/152-evidence-backed-remediation-conditional/152-DISPOSITION.md) (ledger row 3 — which itself insists both reds be preserved, not truncated to "failed once"). Archives stay canonical — no raw output, secrets or row dumps copied here.
 - Imported gate source: [153-EVIDENCE.md §1](../../../v3.22-phases/153-close-out-gate-release-publication/153-EVIDENCE.md) — see Provenance.
 

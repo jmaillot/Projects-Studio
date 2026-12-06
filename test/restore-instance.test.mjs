@@ -439,6 +439,18 @@ const openReader = srv => {
     close: () => db.close(),
   };
 };
+/* v3.22 audit BLOCKER-1 fix: the timeout-branch probe legs receive RAW
+   DatabaseSync handles (forkProbeLeg's own connection, openReader's .raw),
+   but the callables at the 60s pollDb sites are written against the
+   openReader WRAPPER API (db.get / db.all). Field-proven dead by the first
+   live capture (CI run 47635835842: both legs "db.get is not a function").
+   This shim is transparent for BOTH callable styles (get/all AND
+   prepare().get()) so wrapper-API callables work on raw handles. */
+const asReaderApi = conn => ({
+  prepare: (sql, ...params) => conn.prepare(sql, ...params),
+  get: (sql, ...params) => conn.prepare(sql).get(...params),
+  all: (sql, ...params) => conn.prepare(sql).all(...params),
+});
 
 const { ADMIN, login, signup, startServer } = await import('./helpers/server.mjs');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -457,7 +469,8 @@ const forkProbeLeg = (dbPath, probeRow, read) => {
   try {
     conn = new DatabaseSync(dbPath);
     conn.exec('pragma busy_timeout = 5000');
-    const row = (probeRow ? probeRow(conn) : read(conn)) ?? null;
+    const api = asReaderApi(conn);
+    const row = (probeRow ? probeRow(api) : read(api)) ?? null;
     return {
       row,
       checkpoint: conn.prepare('pragma wal_checkpoint(PASSIVE)').get() ?? null,
@@ -507,8 +520,9 @@ const pollDb = (ro, read, { timeoutMs = 20000, predicate = 'caller-supplied pred
           : { row: null, error: { message: 'no dbPath on reader handle', code: null }, t: Date.now() };
         let reader;
         try {
+          const rawApi = asReaderApi(ro.raw);
           reader = {
-            row: (probeRow ? probeRow(ro.raw) : read(ro.raw)) ?? null,
+            row: (probeRow ? probeRow(rawApi) : read(rawApi)) ?? null,
             checkpoint: ro.raw.prepare('pragma wal_checkpoint(PASSIVE)').get() ?? null,
             journal_mode: ro.raw.prepare('pragma journal_mode').get() ?? null,
             t: Date.now(),

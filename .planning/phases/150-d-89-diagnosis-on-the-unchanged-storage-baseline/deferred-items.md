@@ -2,6 +2,27 @@
 
 ## D-89 Hypothesis Disposition Table (D-05 / ROADMAP criterion 2)
 
+> **v3.22 audit update (2026-12-06, post-verification).** Two captures now exist and this
+> table's "no capture" basis is amended accordingly:
+>
+> 1. **CI main run 47635835842** (2026-12-06, the milestone publication window) — the
+>    instrumentation's first live firing. The bundle DID arrive but both probe legs were
+>    degraded: `"error":{"message":"db.get is not a function"}` (raw `DatabaseSync` handles
+>    passed to wrapper-API callables — v3.22 milestone-audit BLOCKER-1). Its still-valid
+>    signal: `errors: []` across `ticks: 1492` — zero read failures for the poll's full 60s
+>    lifetime, which **contradicts a persistent observer-error** hypothesis during polling
+>    (row 2 below: downgraded from UNRESOLVED to *unlikely-during-poll*; a read that never
+>    errored cannot have misread all poll). The other three hypotheses remain UNRESOLVED —
+>    the leg rows (the discriminator) were lost in that capture.
+> 2. **Local induced smoke 2026-12-06** (post-repair, against the committed 60s call site
+>    with a temporarily unsatisfiable predicate): both legs carried full run rows + diverging
+>    checkpoint counts (writer `log:19/checkpointed:19` vs reader `log:0`) + `journal_mode:
+>    wal` — the D-03 discrimination capability is restored and field-proven.
+>
+> Repair shipped same-day: `asReaderApi` shim in test/restore-instance.test.mjs
+> (transparent for both callable styles), file green 10/10. The NEXT terminal bundle is
+> fully discriminating.
+
 Evidence basis: **no D-89 capture occurred** (honest non-reproduction, see
 [D89-EVIDENCE.md](./D89-EVIDENCE.md) — 1 natural watch + 10 isolated + 3 concurrency-2
 rounds, all green, SHA `fd73aee2`, 2026-12-05). Per D-05 and the plan's Task 2
@@ -18,7 +39,7 @@ ruling. The instrumentation from 150-01 makes the NEXT occurrence self-diagnosin
 
 ## Retained item (D-05, inconclusive-evidence escalation)
 
-**D-89 pollDb timeout — evidence-instrumented, awaiting next occurrence.**
+**D-89 pollDb timeout — evidence-instrumented; first occurrence captured 2026-12-06 (degraded); seam repaired same-day.**
 
 - Original red: test/restore-instance.test.mjs:620 (`timeoutMs: 60000` — ceiling
   untouched, ROADMAP criterion 3 grep-gated: counts 3/0 and 1/2 held throughout), from
@@ -26,21 +47,32 @@ ruling. The instrumentation from 150-01 makes the NEXT occurrence self-diagnosin
   timing/environment-class, not code-class).
 - Status: **RETAINED, NOT FIXED.** All reproduction attempts this phase were green
   (provenance in D89-EVIDENCE.md); green reruns are never read as resolution.
-- Evidence seam now live: any future occurrence rejects with
+- **First live occurrence (CI main run 47635835842, 2026-12-06):** bundle arrived but
+  both probe legs errored (`db.get is not a function` — v3.22 audit BLOCKER-1);
+  quoted verbatim in 153-EVIDENCE.md §6d; owner adjudicated the recurrence
+  environment-class ("Accept & close out"). See the amended hypothesis table above.
+- **Seam repair (2026-12-06, post-audit):** `asReaderApi` shim in
+  test/restore-instance.test.mjs — timeout-branch legs now pass raw handles through a
+  transparent wrapper-API shim; induced-timeout smoke against the committed 60s call
+  site proves the bundle carries `row` + `checkpoint` + `journal_mode` on both legs
+  (writer log:19/checkpointed:19 vs reader log:0). File 10/10 green.
+- Evidence seam live: any future occurrence rejects with
   `pollDb timeout — {predicate, errors[], writer{row,checkpoint,journal_mode,t},
-  reader{...}, dbPath, deadlineMs, ticks}` (shape proven by the 150-01 Task-3 induced
-  smoke, recorded in 150-01-SUMMARY.md).
+  reader{...}, dbPath, deadlineMs, ticks}` — now fully discriminating.
 - Owner: @jmaillot — ping: the next CI or local red in either restore family now
-  self-reports its writer/reader fork evidence; feed the bundle to Phase 152's remedy
-  selection (adapter-level WAL remedy is Phase 152's job, gated on this phase's and
-  Phase 151's evidence).
+  self-reports its writer/reader fork evidence; feed the bundle to the next
+  milestone's remedy selection.
 
 ## Carried from 150-CONTEXT.md
 
 - pollDb helper unification into test/helpers/ — rejected for this phase (D-04);
-  revisit as hygiene if a third copy ever appears.
+  revisit as hygiene if a third copy ever appears. **DECIDED 2026-12-06 (v3.22
+  close): still two copies (restore-instance, restore-routes); no third copy appeared
+  — decision stands, no action. Note: the two copies' probe contract intentionally
+  diverges (wrapper-API callables vs prepare()-style callables); the v3.22 shim fix
+  applies only to the restore-instance copy, which is the only one that needed it.**
 
-## Out-of-scope observation (logged, not acted on — scope boundary)
+## Out-of-scope observation (logged, not acted on — scope boundary) — ROUTED to next milestone 2026-12-06
 
 - **Transient load-class flake, test/restore-overwrite.test.mjs:882** — under full-suite
   concurrency (first `npm test` run, 2026-12-05, this phase), `restore_lock.claimed_by`

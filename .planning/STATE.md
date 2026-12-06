@@ -2,19 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
-current_plan: Not started
 status: in-progress
-stopped_at: Phase 157 complete, ready to plan Phase 158
-last_updated: "2026-12-06T22:11:53.168Z"
-state_head: ab7d5781a27ff958397e908cd8981686d502e3b7
+stopped_at: Phase 158 context gathered
+last_updated: "2026-12-06T22:22:19.034Z"
+state_head: 22d5e27a220e5c895758364905c5435172deac84
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 10
   completed_plans: 10
-  percent: 50
 current_phase: 158
 current_phase_name: D-89 & WAL Dispositions
+current_plan: Not started
 ---
 
 # STATE.md — Projects Studio
@@ -98,9 +97,9 @@ current_phase_name: D-89 & WAL Dispositions
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T21:36:33.630Z
-**Stopped at:** Phase 157 complete, ready to plan Phase 158
-**Resume file:** None
+**Last session:** 2026-12-06T22:22:18.966Z
+**Stopped at:** Phase 158 context gathered
+**Resume file:** .planning/phases/158-d-89-wal-dispositions/158-CONTEXT.md
 
 - **Last action:** Closed Phase 155 as blocked: 155-03 closed not-applicable under the signed keep-open route (owner decision @jmaillot 2026-12-06, reaffirmed at this session's checkpoint); FLK-03.md received an append-only "Phase 155 Chase Outcome" section (not fixed, unresolved class P7, zero proof credit, helper bytes unchanged, standing reopening trigger); 155-03-SUMMARY.md written; ROADMAP/STATE updated. Verified: `155-VERIFICATION.md` verdict **passed-with-deferrals** (SC1 MET; SC2/SC3 not met — blocked close is the honest outcome; commit e6f0cb27).
 - **Next step:** Phase 157 — Upload 413 Chase & Isolation Verdict (FLK-06, UPL-01).

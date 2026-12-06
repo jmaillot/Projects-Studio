@@ -23,8 +23,8 @@ current_phase_name: Wiki UX — Search Empty State & 404 Breadcrumb
 ## Project Reference
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server ~14k lines, Vite SPA, dual-engine SQLite/Postgres)
-- **Current milestone:** v3.22 Wiki UX Gaps & Flake Chase (started 2026-12-05) — Phases 148-153
-- **Current focus:** v3.22 roadmap created (6 phases, 6/6 requirements mapped) — next step `/gsd-plan-phase 148`; phases 148-151 are parallel-safe (disjoint file sets), 152 gates on both diagnoses, 153 is the close-out gate
+- **Current milestone:** None — v3.22 shipped 2026-12-06 (tag v3.22 → feefd23b); see .planning/PROJECT.md (updated 2026-12-06)
+- **Current focus:** Planning next milestone via `/gsd-new-milestone` — standing candidates: four routed transient flakes (suite-stabilization chase), D-89 retained item (probe seam repaired post-audit, commit 40d7655a; awaiting next occurrence), upload isolation `isolated-result-unknown`, Phase 147 WAL watch; seeds dormant
 
 ## Current Position
 

@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
-status: unknown
-stopped_at: Completed 156-01-PLAN.md
-last_updated: "2026-12-06T17:38:08.172Z"
-state_head: 8962077fd12c2d336825f1b80226f40a7a49ac91
+status: in-progress
+stopped_at: Completed 156-02-PLAN.md
+last_updated: "2026-12-06T18:55:00.000Z"
+state_head: 41f98697
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 7
-  completed_plans: 4
-current_phase: 155
+  completed_plans: 5
+current_phase: 156
 current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 ---
 
@@ -25,10 +25,10 @@ current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 
 ## Current Position
 
-- **Phase:** 155 (Port Ownership Chase) — second of 6 (154–159)
-- **Plan:** 155-01 ✅, 155-02 ✅ (keep-open decision), 155-03 ⛔ blocked by route gate
-- **Status:** Phase 155 **BLOCKED (keep-open)** — 0 leakage / 722 boots; FLK-03 stays open
-- **Progress:** ▰▱▱▱▱▱ 1/6 phases complete; 2/3 Phase 155 plans done
+- **Phase:** 156 (Restore Lock & Outbox Chase) — third of 6 (154–159)
+- **Plan:** 156-01 ✅, 156-02 ✅ (FLK-05 fix route; FLK-04 owner keep-open + reopen routed to Wave 3), 156-03 next
+- **Status:** Phase 156 **in progress** — FLK-05 FIX_ROUTE_OK (product-bug, high); FLK-04 reopened with a fresh bounded budget per owner ruling
+- **Progress:** ▰▱▱▱▱▱ 1/6 phases complete; 2/3 Phase 156 plans done
 
 ## Performance Metrics
 
@@ -36,7 +36,7 @@ current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 |-------|-------|------|-------|
 | 154 Evidence Intake & Proof Protocol | - | - | FLK-07 |
 | 155 Port Ownership Chase | 3 | 2/3 | FLK-03 — blocked keep-open |
-| 156 Restore Lock & Outbox Chase | - | - | FLK-04, FLK-05 |
+| 156 Restore Lock & Outbox Chase | 3 | 2/3 | FLK-04, FLK-05 |
 | 157 Upload 413 Chase & Isolation Verdict | - | - | FLK-06, UPL-01 |
 | 158 D-89 & WAL Dispositions | - | - | D89-01, WAL-02 |
 | 159 Disposition Ledger & Integrated Qualification | - | - | QLG-01, QLG-02 |
@@ -45,6 +45,7 @@ current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 156 P01 | 78m | 2 tasks | 6 files |
+| Phase 156 P02 | 77m | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -55,6 +56,8 @@ current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 - STO-02 closed (no db-adapter change required) — WAL-02 closure must not re-litigate it.
 - [Phase 156]: 156-01: reader-witness rule — the actual assertion read is an independent connection; seeing expected null/claims IS committed visibility when the writer event precedes it (40ms sidecar cannot win sub-ms races)
 - [Phase 156]: 156-01: controls never launch fixtures or write ledger rows (zero proof credit); refused attempts persisted durably to evidence/calibration-refused.jsonl (P4)
+- [Phase 156]: 156-02: FLK-05 cause class = product-bug, done-poll-precedes-enqueue-completion (high) — fix route authorized, matched recipe frozen; fix lands in 156-03
+- [Phase 156]: 156-02: FLK-04 owner adjudication — trace validated identity-complete/SHA-incomplete (package ref 3.21.5 window cad92698..89d66604); reopen with original budget rules routed to Wave 3; ledger terminal keep-open, not fixed, zero proof credit
 
 ### Todos
 
@@ -75,10 +78,10 @@ current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T17:38:08.135Z
-**Stopped at:** Completed 156-01-PLAN.md
+**Last session:** 2026-12-06T18:55:00.000Z
+**Stopped at:** Completed 156-02-PLAN.md
 **Resume file:** None
 
-- **Last action:** Executed 155-01 (tracer + controls calibrated, TRACER_OK/CONTROLS_OK, commits 489c4cbf→82fc57da) and 155-02 (bounded diagnosis: 2 loaded cycles, 15/30 isolated, 0 leakage / 722 boots, DIAGNOSIS_AUDIT_OK; route owner-review → owner keep-open appended, commits 39ae2c03→49dde351). Helper bytes unchanged (anchor 91f0fc8f clean throughout) → no Phase 156 coordination flag needed.
-- **Next step:** `/gsd-plan-phase 156`; Phase 155 stays open pending evidence (Phase 149 raw logs or traced same-signature red — see Blockers).
-- **Resume from:** 155-02-SUMMARY.md, 155-ROUTE.md (owner decision + reopening trigger), evidence/attempts.jsonl.
+- **Last action:** Executed 156-02 (bounded diagnosis: 2 loaded replays green, FLK-04 30/30 traced clean → owner-review; FLK-05 fresh natural red `diag-c1-FLK-05-iso-26-2649779` → fix route product-bug/high, frozen recipe; owner checkpoint answered — provide-historical-trace validated against the FLK-04 Baseline Signature, retained raw log evidence/150-full-suite.log sha256 f88368d6…, SHA honestly unrecorded, reopen ruling recorded; DECISIONS_AUDIT_OK; commits 50f6ce83→41f98697).
+- **Next step:** `/gsd-execute-phase 156` remaining plan → 156-03 (contrast/proof): FLK-05 authorized fix per FIX_ROUTE_OK; FLK-04 Wave-3 entry = reopened budget per owner ruling (see 156-ROUTE.md 'Recorded — FLK-04, 2026-12-06').
+- **Resume from:** 156-02-SUMMARY.md, 156-ROUTE.md (owner decision + reopen routing), evidence/attempts.jsonl.

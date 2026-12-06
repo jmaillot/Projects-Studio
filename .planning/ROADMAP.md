@@ -56,10 +56,10 @@
 
 **Plans**: 1/3 plans executed
 - [x] 156-01-PLAN.md
-- [ ] 156-02-PLAN.md
+- [x] 156-02-PLAN.md
 - [ ] 156-03-PLAN.md
-- [ ] [156-01-PLAN.md](phases/156-restore-lock-outbox-chase-two-independent-proofs/156-01-PLAN.md) — Calibrate the lock and outbox discriminators on unchanged fixtures.
-- [ ] [156-02-PLAN.md](phases/156-restore-lock-outbox-chase-two-independent-proofs/156-02-PLAN.md) — Run bounded diagnosis and route each signature independently.
+- [x] [156-01-PLAN.md](phases/156-restore-lock-outbox-chase-two-independent-proofs/156-01-PLAN.md) — Calibrate the lock and outbox discriminators on unchanged fixtures.
+- [x] [156-02-PLAN.md](phases/156-restore-lock-outbox-chase-two-independent-proofs/156-02-PLAN.md) — Run bounded diagnosis and route each signature independently.
 - [ ] [156-03-PLAN.md](phases/156-restore-lock-outbox-chase-two-independent-proofs/156-03-PLAN.md) — Prove authorized corrections separately and qualify the exact composition.
 
 ### Phase 157: Upload 413 Chase & Isolation Verdict
@@ -104,7 +104,7 @@
 |-------|----------------|--------|-----------|
 | 154. Evidence Intake & Proof Protocol | 1/1 | Complete    | 2026-12-06 |
 | 155. Port Ownership Chase | 0/3 | Not started | - |
-| 156. Restore Lock & Outbox Chase | 1/3 | In Progress|  |
+| 156. Restore Lock & Outbox Chase | 2/3 | In Progress| FLK-05 fix route (product-bug/high); FLK-04 keep-open + reopen routed to Wave 3 |
 | 157. Upload 413 Chase & Isolation Verdict | 0/? | Not started | - |
 | 158. D-89 & WAL Dispositions | 0/? | Not started | - |
 | 159. Disposition Ledger & Integrated Qualification | 0/? | Not started | - |

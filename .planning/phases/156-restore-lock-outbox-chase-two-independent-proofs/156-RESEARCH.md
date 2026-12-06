@@ -210,11 +210,11 @@ Supply `POSTGRES_TEST_URL` privately for the combined gate only; `pg-matrix` dro
 
 Threat checks: avoid disclosure from raw DSNs, SMTP config, outbox ctx, full DB snapshots and test output; use private scratch and only redacted allowlisted traces in git. Avoid scope tampering: validate test/fixture/process joins and base/overlay hashes, protect append-only evidence, and never run diagnostics against operator data. Keep loopback-only fixtures. [VERIFIED: Phase 155 diagnostics/driver.mjs:17–26; test/pg-matrix.test.mjs:18–20; test/restore-overwrite.test.mjs:960–968]
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-- Which exact mechanisms caused the historical reds? **Unproven**; no research invocations of either case. Start each history section indeterminate and use Wave 2 routing only after Wave 1 calibration.
-- Can passive observations meet actual-reader, gate and pass start/finish completeness at acceptable observer cost? **Unverified implementation question**, a mandatory calibration gate. Record missing coverage and use only D-02's narrow fallback; don't claim that snapshots alone can resolve code branches.
-- Exact settlement/observation horizon, cycle 2 load and tooling schema are proposed design decisions, not inferred historical facts. Predeclare and freeze in the plan. No assumed package compatibility or dependency is required.
+- RESOLVED: Which exact mechanisms caused the historical reds — **Unproven** at research time by design; no research invocations of either case were run. Start each history section indeterminate and use Wave 2 routing only after Wave 1 calibration (implemented by Plans 02-01/02-02).
+- RESOLVED: Can passive observations meet actual-reader, gate and pass start/finish completeness at acceptable observer cost — **Unverified implementation question**; it is a mandatory calibration gate (Plan 01, D-02). Record missing coverage and use only D-02's narrow fallback; never claim that snapshots alone can resolve code branches.
+- RESOLVED: Exact settlement/observation horizon, cycle 2 load and tooling schema — proposed design decisions, not inferred historical facts. Predeclare and freeze in the plan (Plan 01 `<interfaces>` freeze + Plan 02's predeclared cycles). No assumed package compatibility or dependency is required.
 
 ## Assumptions Log
 

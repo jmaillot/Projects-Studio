@@ -1,0 +1,28 @@
+{
+  "kind": "checkpoint-preflight",
+  "practiceOnly": true,
+  "controllerId": "aut_24dc3bee50019lZD572742Z2A6",
+  "controllerKind": "opencode-automation-at-trigger",
+  "eventId": "158-01-03-practice-001",
+  "channel": "opencode interactive question (session ses of phase 158 execution orchestrator)",
+  "presentedAtUtc": "2026-12-06T23:49:58Z",
+  "cutoffAtUtc": "2026-12-06T23:50:58Z",
+  "expiredAtUtc": "2026-12-06T23:51:08Z",
+  "resumedAtUtc": "2026-12-07T00:57:30+01:00",
+  "controllerVerified": true,
+  "controllerVerification": "The controller's PRACTICE_EXPIRED resume prompt was actually observed arriving in the execution session after the cutoff (delivered from automation aut_24dc3bee50019lZD572742Z2A6, scheduled 2026-12-07T00:51:08.746+01:00); expiry was not asserted post hoc but triggered by the controller firing on schedule.",
+  "eventLink": ".planning/phases/158-d-89-wal-dispositions/evidence/checkpoint-preflight-notes.md",
+  "ownerInteraction": {
+    "occurred": true,
+    "beforeCutoff": true,
+    "detail": "Owner selected the explicit '(leave unanswered)' option in the practice question before cutoff — an attributable on-time interaction carrying no substantive answer content. Demonstrates the channel's attributable on-time answer support. Expiry with fully absent interaction was NOT demonstrated in this practice; controller-driven expiry and resume were.",
+    "attributableAnswerSupport": true
+  },
+  "demonstrated": {
+    "attributableOnTimeAnswerSupport": true,
+    "controllerDrivenExpiryAtCutoff": true,
+    "sameWorkflowResumeWithoutOwnerVerdict": true,
+    "expiryWithNoInteractionAtAll": false
+  },
+  "notes": "Controller (automation aut_24dc3bee50019lZD572742Z2A6, trigger at-in-65-seconds from 2026-12-06T23:49:53Z) fired its PRACTICE_EXPIRED resume prompt; delivery timestamp per trigger schedule 2026-12-07T00:51:08.746+01:00 (= 2026-12-06T23:51:08Z), ~10 s after cutoff due to trigger granularity. No production adjudication or proof credit in this receipt. Practice only — zero real slots spent."
+}

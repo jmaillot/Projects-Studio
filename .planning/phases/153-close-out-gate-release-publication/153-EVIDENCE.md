@@ -693,3 +693,27 @@ Recorded 2026-12-06. Resolves the §6f closure-held escalation routed to @jmaill
   - SHA equality chain complete (§6f): candidate = remote main = peeled `v3.22` = both run headShas = OCI revision.
   - The main-push red (`47635835842`, one D-89 site under runner load) is documented above as retained environment-class evidence — not concealed, not rerun, not masked.
 - **No remote effects:** this decision authorizes **no** retag, force, rerun, or cleanup. All remote refs (`main` = `feefd23b…`, annotated `v3.22` object `4ae56f19…`, GHCR `sha256:4b1e1a45…`) are final.
+
+## 8. Local close-out + audit handoff (task 153-03-03)
+
+Executed 2026-12-06, after §7 released the hold. All edits planning-only; released candidate untouched.
+
+| Item | Recorded |
+|---|---|
+| PROJECT.md Current State | v3.22 shipped record: tag `v3.22` → `feefd23b…`, digest `sha256:4b1e1a45…`, OCI revision == candidate; D-89 diagnosed-and-retained with the environment-class recurrence; STO-02 "no adapter change required"; measured baseline **3384 / 3351 / 0 / 33** with the D-01 named-skip rule (32 + `GSD_WAL_TRACE`) |
+| STATE.md | Status closed_accepted; suite baseline synced (3384/3351/0/33, CI-load recurrence documented as non-baseline); pins line corrected data-v 95 → 96 (candidate-read pin authoritative, §4c); held blocker resolved with the owner decision; FLK-02 retained + STO-02 no-change preserved without reopening any requirement; four hypotheses remain unresolved; poll contract 3/0 + 1/2 preserved; next terminal bundle → @jmaillot; Phase 147 WAL watch carried separately |
+| ROADMAP.md | **Not modified** — orchestrator-owned per execution dispatch (the GSD_WAL_TRACE D-01 skip rule was already present and verified `grep -c` = 1) |
+| Whitespace/source guards | `git diff --check candidate HEAD -- .planning` clean; `git diff --check HEAD -- .planning` clean; `git diff --exit-code candidate -- . ':!.planning'` clean — no evidence-only remote write, no source drift |
+| Remote state recheck | `origin/main` = `feefd23b…`, peeled `v3.22` = `feefd23b…` — unchanged and final at close-out time |
+
+### Audit handoff (D-14)
+
+The execution orchestrator must run **`/gsd-audit-milestone v3.22`** now — publication is verified (tag-run green + digest/OCI provenance, §6/§7) and Phase 153 close-out is recorded. The audit is a **post-publication workflow, not a second release**: it signs its own real outcome and does not treat release approval or the owner's close-out acceptance as audit proof. Supply the audit with:
+
+- **Single evidence ledger:** `.planning/phases/153-close-out-gate-release-publication/153-EVIDENCE.md` (§0–§8)
+- **Immutable run URLs:** tag run [`47635835715`](https://github.com/jmaillot/Projects-Studio/actions/runs/47635835715/attempts/1) (success) · main run [`47635835842`](https://github.com/jmaillot/Projects-Studio/actions/runs/47635835842/attempts/1) (failure — retained environment-class D-89, owner-accepted, §6d/§7)
+- **Registry digest:** `sha256:4b1e1a45ac0692d26fde3f333242862e686f3b2633c59cfe30ba5640f23f4f68` (OCI revision == `feefd23bc89e2b1f714a3b557de7074cfdb407f3`)
+- **Released refs:** `main` = `feefd23bc89e2b1f714a3b557de7074cfdb407f3`; annotated `v3.22` object `4ae56f19c483620d213bf707dc9c0ab0b599ff50` (peeled == candidate) — immutable, never moved
+- **Carried findings:** FLK-02/D-89 diagnosed-and-retained (environment-class recurrence accepted, never relabeled fixed); STO-02 "no adapter change required"; upload isolation `isolated-result-unknown` → next milestone; Phase 147 WAL watch carried separately
+
+No audit artifacts are archived or pushed by this plan.

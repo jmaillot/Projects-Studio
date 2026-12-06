@@ -4,11 +4,11 @@ milestone: v3.22
 milestone_name: Wiki UX Gaps & Flake Chase
 current_phase: 153
 current_phase_name: Close-Out Gate & Release Publication
-status: held_publication_red
-stopped_at: Phase 153 plan 03 executed the approved atomic push (feefd23b main + annotated v3.22) — tag run green, main run RED on D-89 CI recurrence; CLOSURE HELD
-last_updated: "2026-12-06T10:20:00.000Z"
+status: closed_accepted
+stopped_at: Phase 153 plan 03 CLOSED — owner accepted the D-89 CI-load recurrence as environment-class ("Accept & close out"); v3.22 published at feefd23b/v3.22 (tag run green, digest provenance proven); close-out synced; audit handoff released
+last_updated: "2026-12-06T11:05:00.000Z"
 last_activity: 2026-12-06
-last_activity_desc: Phase 153 plan 03 — one atomic push executed at feefd23b (provenance proven: digest sha256:4b1e1a45…, OCI revision == candidate); main-push run red on D-89 recurrence; closure held per D-07
+last_activity_desc: Phase 153 plan 03 close-out — owner decision recorded in 153-EVIDENCE.md §7 (environment-class, retained); PROJECT/STATE shipped-baseline synced at 3384/3351/0/33; audit handoff for /gsd-audit-milestone v3.22 released per D-14
 state_head: 7370404904f3574a09d13dac3ead2b0666a2b8f7
 progress:
   total_phases: 6
@@ -28,17 +28,17 @@ progress:
 
 ## Current Position
 
-Phase: 153 (Close-Out Gate & Release Publication) — PUBLICATION EXECUTED, CLOSURE HELD
-Plan: 153-03 push executed (release refs live at feefd23b); main-run CI red blocks close-out (2/3 plans done, 03 held open)
-Status: HELD — tag run 47635835715 fully green (incl. docker-publish, digest sha256:4b1e1a45…, OCI revision == candidate); main run 47635835842 build FAILED on D-89 site under CI load (1 fail, footer 3384/3350/1/0/33); no rerun/retag/force; PROJECT/ROADMAP baseline sync + audit routing deferred until both runs green
-Last activity: 2026-12-06 — Phase 153 plan 03: atomic push 09:57:22Z exit 0; publication side effects disclosed and preserved; phase open pending owner decision on D-89 CI recurrence
+Phase: 153 (Close-Out Gate & Release Publication) — **CLOSED** (owner accepted the D-89 CI-load recurrence as environment-class; local close-out executed)
+Plan: 153-03 complete (3/3 plans done) — publication final at main `feefd23bc89e2b1f714a3b557de7074cfdb407f3` + annotated `v3.22` (`4ae56f19`); GHCR `sha256:4b1e1a45…`, OCI revision == candidate; remote refs final (no retag/force/rerun/cleanup)
+Status: CLOSED-ACCEPTED — tag run 47635835715 fully green; main run 47635835842's single red (D-89 site under CI load, `test/restore-instance.test.mjs:617`) recorded as retained environment-class evidence; publication stands on the tag-run green + digest/OCI provenance; D-89 stays diagnosed-and-retained (four hypotheses unresolved, poll contract 3/0 + 1/2), upload isolation stays `isolated-result-unknown`
+Last activity: 2026-12-06 — 153-03 close-out: PROJECT/STATE shipped-baseline synced (3384 tests / 3351 pass / 0 fail / 33 skipped, D-01 named-skip rule); **audit handoff released: orchestrator routes `/gsd-audit-milestone v3.22`** with the ledger, both run URLs and the digest (D-14 — audit follows verified publication; it signs its own outcome and is not a second release)
 
 ## Performance Metrics
 
-- Suite baseline: 3371 tests / 3339 pass / 0 fail / 32 skipped (improved-only sync at Phase 147 close-out, `f326fde1`; prior record 3368/0/32 retained in history)
+- Suite baseline: **3384 tests / 3351 pass / 0 fail / 33 skipped** (local qualifying run at the v3.22 candidate `feefd23b`, exit 0; 33 = 32 + the named intentional default-off `GSD_WAL_TRACE` harness skip per D-01; prior record 3371/3339/0/32 at v3.21 close, `f326fde1`) — CI main-push run footer 3384/3350/**1**/0/33 is the owner-accepted environment-class D-89 recurrence, documented retained, not a baseline change
 - Zero new runtime dependencies · zero DDL · zero pin moves (milestone-wide constraints)
-- Pins: data-a 634 / data-v 95 / data-r 64 / verbs 86
-- Lint/format: already verified green on current tree (research, 2026-12-04) — HYG-01 is verify-and-record, not fix work
+- Pins: data-a 634 / data-v 96 / data-r 64 / verbs 86 [v3.22 close-out: data-v corrected 95 → 96 — the candidate-read pin is authoritative (153-EVIDENCE §4c: `assert.equal(v, 96, 'data-v sites')`); no pin/test expectation moved in the milestone diff]
+- Lint/format: already verified green on current tree (research, 2026-12-04) — HYG-01 is verify-and-record, not fix work; re-verified green at the v3.22 candidate (153-EVIDENCE §4a, exit 0)
 
 **Per-Plan Metrics:**
 
@@ -61,6 +61,7 @@ Last activity: 2026-12-06 — Phase 153 plan 03: atomic push 09:57:22Z exit 0; p
 | Phase 152 P01 | 21min | 2 tasks | 2 files |
 | Phase 153 P01 | ~16min | 2 tasks | 6 files |
 | Phase 153 P02 | ~6min | 2 tasks | 1 files |
+| Phase 153 P03 | ~80min | 3 tasks | 4 files |
 
 ## Requirements Coverage (6/6 mapped)
 
@@ -102,10 +103,11 @@ Last activity: 2026-12-06 — Phase 153 plan 03: atomic push 09:57:22Z exit 0; p
 - [Phase 152]: Phase 153 handoff: intentional default-off WAL skip is the 33rd suite skip — reconcile ≤32 gate against actual npm test enumeration before sign-off
 - [Phase 153]: wiki parity baseline = peeled v3.21.5 f326fde1 (not the pre-145 pin); semantic version-exempt lock gate replaced 145's raw cmp; first compare FAIL diagnosed as comparator crumb-splice omission (not a candidate delta) — comparator fixed, baseline capture immutable, re-run green
 - [Phase 153]: candidate pins are authoritative — data-a 634 / data-v 96 / data-r 64 / verbs 86 (STATE's data-v 95 prose stale); zero DDL/adapter/storage paths in the milestone diff; dependency maps + version-exempt lock deep-equal f326fde1
+- [Phase 153]: owner accepted the D-89 CI-load recurrence at publication as environment-class evidence ("Accept & close out", verbatim) — finding stays diagnosed-and-retained (four hypotheses unresolved, poll contract 3/0 + 1/2, terminal bundle → @jmaillot), upload isolation stays `isolated-result-unknown`; publication closure rests on the tag-run green (47635835715) + digest/OCI provenance; remote refs final
 
 ### Blockers
 
-- **Phase 153 closure HELD (2026-12-06, 153-03):** release refs + image published at candidate `feefd23b` (annotated `v3.22`, GHCR `sha256:4b1e1a45…`, OCI revision == candidate), but the main-push CI run 47635835842 attempt 1 is red — `build`/`npm test` 1 fail = retained D-89 site recurring under CI load (`pollDb` 60 s timeout, `test/restore-instance.test.mjs:617`; footer 3384/3350/1/0/33). D-07 hard-holds on red: no rerun/retag/force/cleanup; 153-03-03 baseline sync + audit routing deferred until a publication attempt achieves both green runs. Owner decision required on the D-89 CI recurrence (next terminal bundle → @jmaillot).
+None. [v3.22 153-03 hold RESOLVED 2026-12-06: owner accepted the D-89 CI-load recurrence (main run 47635835842 attempt 1, `pollDb` 60 s timeout at `test/restore-instance.test.mjs:617`) as environment-class evidence — closure released, close-out executed. The finding stays RETAINED (never relabeled fixed); next terminal bundle still routes to @jmaillot; original record: release refs + image published at candidate `feefd23b` (annotated `v3.22` `4ae56f19`, GHCR `sha256:4b1e1a45…`, OCI revision == candidate); no rerun/retag/force/cleanup was performed at any point.]
 
 ### Watch items
 
@@ -116,9 +118,9 @@ Last activity: 2026-12-06 — Phase 153 plan 03: atomic push 09:57:22Z exit 0; p
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T09:28:00.000Z
-**Stopped at:** Phase 153 plan 03 — approved atomic push executed at feefd23b; tag run green, main run RED (D-89 CI recurrence); closure held per D-07/D-08
-**Resume file:** .planning/phases/153-close-out-gate-release-publication/153-03-SUMMARY.md
+**Last session:** 2026-12-06T11:05:00.000Z
+**Stopped at:** Phase 153 plan 03 CLOSED — owner decision recorded (D-89 CI-load recurrence = environment-class, retained); shipped-baseline synced in PROJECT/STATE; v3.22 final at `feefd23b`/`v3.22`/`sha256:4b1e1a45…`
+**Resume file:** None — next step for the orchestrator: `/gsd-audit-milestone v3.22` (post-publication audit per D-14; supply `153-EVIDENCE.md`, run URLs 47635835715 / 47635835842, digest `sha256:4b1e1a45…`)
 
 ## Deferred Items
 

@@ -1,6 +1,6 @@
 # UPL-01 — upload failure isolation verdict (unchanged-byte isolation question)
 
-Status: open
+Status: closed — **not reproduced in 30 isolated attempts** (Phase 157, 2026-12-06, D-15 negative-result path; see the Evidence Log supplement below; canonical intake text preserved byte-unchanged)
 
 Requirement: UPL-01 · Chase phase: 157 (Upload 413 Chase & Isolation Verdict) · Rules: [PROTOCOL.md](PROTOCOL.md)
 
@@ -42,3 +42,20 @@ Requirement: UPL-01 · Chase phase: 157 (Upload 413 Chase & Isolation Verdict) �
 ## Disposition
 
 - **Open** — question state `isolated-result-unknown`. No verdict, no attempt count, no mechanism claim. Phase 157 performs the isolated attempts and records: N, per-attempt conditions, selector confirmation, outcomes/exits and evidence per [PROTOCOL.md](PROTOCOL.md), then closes this record via the D-15 negative-result path or the reproduced-in-isolation path, independently of (and without closing) the [FLK-06.md](FLK-06.md) root-cause record.
+
+## Disposition — Phase 157 update (2026-12-06, appended; intake text above preserved byte-unchanged)
+
+**Verdict: `not reproduced in 30 isolated attempts`** — D-15 negative-result path (a bounded, reproducible non-reproduction closes without escalation; [PROTOCOL.md](PROTOCOL.md) P7). Zero proof credit (P5/P6): these are diagnosis-budget slots, not green-proof slots. This verdict does not relabel the historical CI red (P4) and does not close the sibling root-cause record [FLK-06.md](FLK-06.md), which remains open on its own evidence.
+
+**N and per-attempt conditions (P5, exact):**
+
+- **Budget:** all 31 predeclared slots completed serially with no replacement ([157-ROUTE.md](../../../phases/157-upload-413-chase-isolation-verdict/157-ROUTE.md) frozen manifest): `C1-I01`…`C1-I15` + the one loaded replay `C2-L01` + `C2-I01`…`C2-I15` — 30 isolated attempts and 1 loaded observation.
+- **Bytes/identity:** private detached checkout at the frozen milestone baseline `91f0fc8f17d33a61ff33d4a0232fbc09da882537`, pre/post attested (HEAD == anchor, diff clean, no untracked files); passive semantics-preserving capture overlay `diagnostics/capture.patch` (SHA-256 `450ffd57…`) applied, byte-attested, removed; teardown re-attested clean on every attempt.
+- **Command/selector:** the frozen exact argv (`node --test --test-concurrency=2 --test-timeout=120000 --test-reporter=tap --test-name-pattern='^uploadTooLarge 413: oversize upload rejected mid-stream with its stable code, partial file unlinked, server alive$' test/upload.test.mjs`); **selector confirmed on all 30 isolated attempts** — the exact named-case TAP line present, unskipped, `# tests 1`, exit 0.
+- **Conditions:** node `v24.21.0` (frozen local condition of record; CI ran node `v24.22.3` — fidelity limit unchanged), linux, per-attempt env fingerprints in the ledger.
+- **Loaded slot:** `C2-L01` validly completed — full tracked 227-file test set, no name filter: 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0; named case green under full-suite load; actual companion work proven overlapping the named-case interval (2 companion server-child boots inside the 542 ms window; witness recorded with raw digest in 157-ROUTE.md).
+- **Outcome:** 30/30 isolated passes + 1 loaded pass; **zero reds captured**; per-attempt `no-leftover` with full unlink witnesses; no early stop; every attempt ELIGIBLE.
+
+**Evidence links (append-only, intent → raw → interpretation):** `evidence/attempts.jsonl` (100 rows, one frozen reservation + per-slot intent/raw/outcome), per-slot `evidence/diagnosis-*.json` markers, derived routes in [157-ROUTE.md](../../../phases/157-upload-413-chase-isolation-verdict/157-ROUTE.md) §"Plan 157-02", sealed audit `driver.mjs audit-diagnosis` → `DIAGNOSIS_AUDIT_OK`.
+
+**Independence:** this closure is a verdict-record closure only — no cause class is claimed here (not a fix record), the same-SHA tag CI green remains provenance only, and the FLK-06 root-cause record proceeds to its own immediate owner-review checkpoint (P6) because its fix and exception bars are unmet on this evidence.

@@ -1404,12 +1404,282 @@ async function cmdCompareHistorical() {
 }
 
 /* ------------------------------------------------------------------ */
+/* audit-diagnosis — read-only sealed audit of the bounded diagnosis   */
+/* budget (Plan 157-02, D-02/D-03/D-04/D-05, T-157-04/T-157-05).       */
+/*                                                                     */
+/* Derives BOTH route states independently from the joined ledger      */
+/* evidence, then cross-checks the declared states in 157-ROUTE.md.    */
+/* Adversarial controls: rejects an early negative (a `not             */
+/* reproduced` claim without the full accounted budget), loaded/       */
+/* foreign/other-stage reds misattributed as isolation reds, overlap   */
+/* gaps (a loaded replay without a recorded companion-overlap          */
+/* witness), post-stop ledger rows, partial proof and unapproved       */
+/* exceptions. Conclusions are based ONLY on ledger records (including */
+/* explicit open states) — never on a cached green token.              */
+/* NEVER launches a fixture, NEVER writes any ledger row.              */
+/*                                                                     */
+/* With --decisions: additionally audits owner decision lines recorded */
+/* in 157-ROUTE.md (attribution, date, reopening trigger, D-04         */
+/* exception bars, UPL-01 independence). DECISIONS_AUDIT_OK is printed */
+/* only for consistent independently derived route states WITH their   */
+/* required decisions; a pending review without its decision prints    */
+/* DECISIONS_AUDIT_PENDING and exits non-zero.                         */
+/* ------------------------------------------------------------------ */
+
+function rawTeardownClean(rows, outcomeRow) {
+  const raw = rows.filter(r => r.kind.endsWith('-outcome-raw') && r.slot === outcomeRow.slot && r.wall <= outcomeRow.wall).at(-1);
+  return !!raw && String(raw.teardownAttestation ?? '').startsWith('clean');
+}
+
+function deriveDiagnosisState(rows) {
+  const { consumed, refused } = slotAccounting(rows);
+  const outcomes = rows.filter(r => r.kind === 'diagnosis-isolated-outcome' || r.kind === 'diagnosis-loaded-outcome');
+  const eligible = outcomes.filter(r => r.eligibility?.eligibleObservation === true);
+  const isolated = eligible.filter(r => r.kind === 'diagnosis-isolated-outcome');
+  const loaded = eligible.filter(r => r.kind === 'diagnosis-loaded-outcome');
+  const manifestIsolated = SLOT_MANIFEST.filter(s => s.kind === 'isolated').map(s => s.id);
+  const consumedIsolatedIds = isolated.map(r => r.slot);
+  const allIsolatedConsumed = manifestIsolated.every(id => consumedIsolatedIds.includes(id));
+  const loadedValid = loaded.some(r => r.slot === 'C2-L01');
+  const budgetExhausted = manifestIsolated.every(id => consumed.has(id)) && consumed.has('C2-L01');
+
+  /* Comparable captured cleanup red (P1 comparability + D-07 anchor
+     identity): isolated, red at the historical stage, coherent stage
+     marks, untouched anchor source, active frozen passive overlay,
+     clean teardown. Loaded and other-stage reds NEVER qualify. */
+  const matchedRed = isolated.find(r =>
+    r.stage?.outcome === 'red'
+    && r.stage?.failedStage === 'cleanup-assert'
+    && r.stage?.consistent !== false
+    && r.treeHead === ANCHOR
+    && r.overlayHashes?.patch === PATCH_SHA256
+    && rawTeardownClean(rows, r),
+  ) ?? null;
+
+  const disc = matchedRed?.lifecycleDiscriminator ?? null;
+  const mechanismClaimed = !!matchedRed
+    && disc?.determinateClaim === true
+    && ['unlink-pending-at-read', 'unlink-failed', 'unlink-callback-before-read-leftover'].includes(disc.classification)
+    && disc.childJoined === true;
+
+  /* Contradictory evidence: a cleanup-stage red whose directory read
+     actually saw an EMPTY listing (contradicts the leftover operand). */
+  const dirRead = (matchedRed?.durableExcerpts?.workerMarks ?? []).find(m => m.event === 'dir-read');
+  const contradictoryListing = !!matchedRed && Array.isArray(dirRead?.listing) && dirRead.listing.length === 0;
+
+  /* Stop predicate (157-ROUTE.md freeze): mechanism proved (a coherent
+     matched cleanup red proves the failed-stage mechanism), discriminator
+     disproved, or budget exhaustion. Everything else is open. */
+  const stopState = contradictoryListing ? 'discriminator-disproved'
+    : matchedRed ? 'mechanism-proved'
+      : budgetExhausted ? 'budget-exhausted'
+        : 'open';
+
+  /* FLK-06 route (D-04). The historical lifecycle discriminator NEVER
+     ran: the CI excerpt carries no server-side chronology (frozen in
+     157-HISTORICAL §6; controls C28/C29) — so the D-04 exception bar is
+     unmet this wave regardless of the isolated outcome. */
+  const HISTORICAL_DISCRIMINATOR_RAN = false;
+  const fixAuthorized = !!matchedRed && mechanismClaimed && !contradictoryListing;
+  const exceptionEligible = HISTORICAL_DISCRIMINATOR_RAN === true && budgetExhausted && !matchedRed;
+  const flk06Route = fixAuthorized ? 'fix-authorized' : exceptionEligible ? 'exception-eligible-pending-owner' : 'owner-review';
+
+  /* UPL-01 verdict (D-03): isolated reds only — a loaded red never
+     counts as an isolated red; a partial budget never closes. */
+  const reproducedInIsolation = !!matchedRed;
+  const fullNegative = !reproducedInIsolation
+    && allIsolatedConsumed
+    && isolated.length === manifestIsolated.length
+    && loadedValid
+    && stopState === 'budget-exhausted';
+  const upl01Verdict = reproducedInIsolation ? 'reproduced-in-isolation'
+    : fullNegative ? 'not-reproduced-in-30-isolated-attempts'
+      : 'open-evidence-owner-review';
+
+  return {
+    consumedCount: consumed.size,
+    refusedCount: refused.length,
+    isolatedEligibleCount: isolated.length,
+    loadedEligibleCount: loaded.length,
+    allIsolatedConsumed, loadedValid, budgetExhausted,
+    matchedRedSlot: matchedRed?.slot ?? null,
+    mechanismClaimed, contradictoryListing,
+    stopState, fixAuthorized, exceptionEligible, flk06Route, upl01Verdict,
+    isolatedPassCount: isolated.filter(r => r.stage?.outcome === 'pass').length,
+    isolatedOtherStageRedCount: isolated.filter(r => r.stage?.outcome === 'red' && r.stage?.failedStage !== 'cleanup-assert').length,
+    loadedRedCount: loaded.filter(r => r.stage?.outcome === 'red').length,
+  };
+}
+
+function cmdAuditDiagnosis(args = []) {
+  const decisionsMode = args.includes('--decisions');
+  const problems = [];
+  const rows = readManifest(ATTEMPTS).rows;
+  if (rows.length === 0) { console.error('DIAGNOSIS_AUDIT_FAILED: attempts.jsonl is empty'); process.exit(1); }
+
+  /* Reservation immutability (T-157-04). */
+  const reservations = rows.filter(r => r.kind === 'slot-reservation');
+  if (reservations.length !== 1 || reservations[0].manifestDigest !== MANIFEST_DIGEST) {
+    problems.push(`slot reservation manifest changed or duplicated (found ${reservations.length})`);
+  }
+
+  const st = deriveDiagnosisState(rows);
+
+  /* Per-outcome identity + honesty checks (T-157-04/T-157-05). */
+  const outcomes = rows.filter(r => r.kind === 'diagnosis-isolated-outcome' || r.kind === 'diagnosis-loaded-outcome');
+  for (const o of outcomes) {
+    if (o.treeHead !== ANCHOR) problems.push(`${o.slot}: outcome treeHead != anchor`);
+    if (o.overlayHashes?.patch !== PATCH_SHA256) problems.push(`${o.slot}: overlay patch hash != frozen hash`);
+    if (o.countsToward !== 'diagnosis-budget(P6)' || o.proofCredit !== 'none') problems.push(`${o.slot}: not a zero-proof-credit diagnosis row`);
+    if (o.kind === 'diagnosis-loaded-outcome' && o.slot === 'C2-L01' && o.stage?.outcome === 'red' && st.upl01Verdict === 'reproduced-in-isolation') {
+      problems.push(`${o.slot}: a LOADED red was misattributed as the isolation reproduction`);
+    }
+    if (o.stage?.outcome === 'red' && o.stage?.failedStage !== 'cleanup-assert' && o.slot === st.matchedRedSlot) {
+      problems.push(`${o.slot}: a wrong-stage red was misattributed as the matched isolation red`);
+    }
+  }
+
+  /* An unjoined-child red must never carry a determinate mechanism claim. */
+  if (st.mechanismClaimed) {
+    const mr = outcomes.find(r => r.slot === st.matchedRedSlot);
+    if (mr && mr.lifecycleDiscriminator?.childJoined !== true) {
+      problems.push(`${st.matchedRedSlot}: determinate mechanism claimed with an unjoined child chronology`);
+    }
+  }
+
+  /* Post-stop rows (T-157-04): after the stop-triggering outcome row no
+     new launch may have been prepared. */
+  const lastOutcomeIdx = rows.map((r, i) => ((r.kind === 'diagnosis-isolated-outcome' || r.kind === 'diagnosis-loaded-outcome') ? i : -1)).filter(i => i >= 0).at(-1) ?? -1;
+  const postStop = rows.map((r, i) => [r, i]).filter(([r, i]) => i > lastOutcomeIdx && r.kind.endsWith('-intent'));
+  if (postStop.length > 0) problems.push(`post-stop intent row(s) present after the final outcome (slots: ${postStop.map(([r]) => r.slot).join(',')})`);
+
+  /* Refusals must be in-manifest and preserved (never deleted). */
+  for (const r of rows.filter(r => r.kind === 'launch-refused')) {
+    if (!SLOT_MANIFEST.some(m => m.id === r.slot)) problems.push(`refusal row for unknown slot ${r.slot}`);
+  }
+
+  /* Route declarations in 157-ROUTE.md must match the independently
+     derived states (machine block is append-only below its frozen header). */
+  const routeMd = fs.existsSync(ROUTE_MD) ? fs.readFileSync(ROUTE_MD, 'utf8') : null;
+  if (!routeMd) problems.push('157-ROUTE.md missing — route states cannot be cross-checked');
+  const declaredLine = re => { const m = routeMd ? routeMd.match(re) : null; return m ? m[1].trim() : null; };
+  const declFlk = declaredLine(/^route-state flk-06:\s*(.+)$/m);
+  const declUpl = declaredLine(/^route-state upl-01:\s*(.+)$/m);
+  if (routeMd && !/\[PLAN-157-02-ROUTE-STATES:BEGIN\]/.test(routeMd)) {
+    problems.push('157-ROUTE.md lacks the [PLAN-157-02-ROUTE-STATES:BEGIN] machine block — routes not yet derived from evidence');
+  }
+  if (declFlk !== null && declFlk !== st.flk06Route) problems.push(`declared flk-06 route "${declFlk}" != independently derived "${st.flk06Route}"`);
+  if (declUpl !== null && declUpl !== st.upl01Verdict) problems.push(`declared upl-01 verdict "${declUpl}" != independently derived "${st.upl01Verdict}"`);
+
+  /* Early negative (D-03): a terminal negative on a partial budget. */
+  if (declUpl === 'not-reproduced-in-30-isolated-attempts' && !st.allIsolatedConsumed) {
+    problems.push(`early negative: negative verdict declared with only ${st.isolatedEligibleCount}/30 isolated reservations completed`);
+  }
+  if (declUpl === 'not-reproduced-in-30-isolated-attempts' && !st.loadedValid) {
+    problems.push('early negative: negative verdict declared without the predeclared loaded slot validly completed');
+  }
+
+  /* The loaded replay must carry a companion-overlap witness (computed
+     from the raw scratch of the actual C2-L01 run; the audit verifies it
+     against the ledger's raw stdout digest). */
+  if (st.loadedValid) {
+    const owLine = declaredLine(/^loaded-overlap-witness:\s*(.+)$/m);
+    if (!owLine) problems.push('overlap gap: the loaded replay has no recorded companion-overlap witness');
+    else {
+      const rawL = rows.filter(r => r.kind === 'diagnosis-loaded-outcome-raw' && r.slot === 'C2-L01').at(-1);
+      const m = owLine.match(/stdoutSha256=([0-9a-f]{64})/);
+      if (!m) problems.push('overlap gap: overlap witness does not cite stdoutSha256=<digest>');
+      else if (rawL && m[1] !== rawL.stdoutSha256) problems.push('overlap gap: overlap witness digest does not match the C2-L01 raw stdout digest in the ledger');
+      if (!/overlap=witnessed/.test(owLine)) problems.push('overlap gap: overlap witness does not record overlap=witnessed');
+    }
+    /* Unrelated loaded-suite failures must be recorded independently. */
+    const loadedOutcome = outcomes.find(r => r.slot === 'C2-L01');
+    const unrelated = loadedOutcome?.tap?.summary?.fail ?? 0;
+    const ufLine = declaredLine(/^loaded-unrelated-failures:\s*(.+)$/m);
+    if (unrelated > 0 && (!ufLine || !ufLine.startsWith(String(unrelated)))) {
+      problems.push(`loaded replay had ${unrelated} failing TAP line(s) outside the named case without an independent recorded accounting`);
+    }
+    /* CI/local difference must be recorded (runtime fidelity limit). */
+    if (!/loaded-ci-local-difference:/.test(routeMd ?? '')) {
+      problems.push('loaded replay lacks a recorded CI/local difference statement');
+    }
+  }
+
+  /* Unapproved exception / unsupported correction route (D-04, T-157-05). */
+  if (declFlk === 'exception-eligible-pending-owner' && !st.exceptionEligible) {
+    problems.push('unapproved exception: exception-eligible declared while the D-04 bar (historical lifecycle discriminator ran) is unmet');
+  }
+  if (declFlk === 'fix-authorized' && !st.fixAuthorized) {
+    problems.push('correction route declared without a frozen comparable cleanup red + determinate joined mechanism');
+  }
+  if (declUpl === 'reproduced-in-isolation' && !st.matchedRedSlot) {
+    problems.push('reproduced-in-isolation declared without an attributed matching isolated cleanup-stage red');
+  }
+  if ((declUpl === 'reproduced-in-isolation' || declUpl === 'not-reproduced-in-30-isolated-attempts') && st.stopState === 'open') {
+    problems.push('terminal UPL-01 verdict declared while the budget stop state is "open"');
+  }
+
+  if (problems.length > 0) {
+    console.error('DIAGNOSIS_AUDIT_FAILED');
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+
+  const counters = `consumed=${st.consumedCount}/31 refusals=${st.refusedCount} isolatedEligible=${st.isolatedEligibleCount}/30 loadedEligible=${st.loadedValid ? 'yes' : 'no'} isolatedPasses=${st.isolatedPassCount} isolatedOtherStageReds=${st.isolatedOtherStageRedCount} loadedReds=${st.loadedRedCount} stop=${st.stopState} matchedRed=${st.matchedRedSlot ?? 'none'} mechanismClaimed=${st.mechanismClaimed}`;
+
+  if (decisionsMode) {
+    /* Decision lines: `decision: <id> | <ISO date> | owner: @jmaillot |
+       record: FLK-06|UPL-01 | choice: keep-open|provide-original-evidence|
+       accept-eligible-exception|noted | reopening-trigger: <text|none>` */
+    const decisions = [];
+    for (const m of (routeMd ?? '').matchAll(/^decision:\s*(.+)$/gm)) decisions.push(m[1].trim());
+    const dProblems = [];
+    const needsFlkDecision = st.flk06Route !== 'fix-authorized';
+    const needsUplDecision = st.upl01Verdict === 'open-evidence-owner-review';
+    const forRecord = rec => decisions.filter(d => new RegExp(`record:\\s*${rec}`, 'i').test(d));
+    if (needsFlkDecision && forRecord('FLK-06').length === 0) dProblems.push('pending review: FLK-06 route is not fix-authorized and has no recorded owner decision');
+    if (needsUplDecision && forRecord('UPL-01').length === 0) dProblems.push('pending review: UPL-01 verdict is open-evidence-owner-review and has no recorded owner decision');
+    for (const d of decisions) {
+      const parts = d.split('|').map(s => s.trim());
+      const id = parts[0] ?? d;
+      if (!/@jmaillot/.test(d)) dProblems.push(`decision "${id}" is not attributed to the actual owner handle (@jmaillot)`);
+      if (!parts[1] || Number.isNaN(Date.parse(parts[1]))) dProblems.push(`decision "${id}" lacks a parseable ISO date`);
+      if (/choice:\s*keep-open/i.test(d) && !/reopening-trigger:\s*(?!\bnone\b)\S+/i.test(d)) dProblems.push(`decision "${id}" is keep-open without a recorded reopening trigger`);
+      if (/choice:\s*accept-eligible-exception/i.test(d)) {
+        if (!/record:\s*FLK-06/i.test(d)) dProblems.push(`decision "${id}": an exception acceptance exists only for FLK-06, never for UPL-01`);
+        if (!st.exceptionEligible) dProblems.push(`decision "${id}": exception accepted while the D-04 bar is unmet (unsupported exception)`);
+        if (!/not-fixed/i.test(d)) dProblems.push(`decision "${id}": exception acceptance must record explicit not-fixed with zero proof credit`);
+      }
+      if (/record:\s*UPL-01/i.test(d) && st.upl01Verdict !== 'reproduced-in-isolation' && st.upl01Verdict !== 'not-reproduced-in-30-isolated-attempts' && /(clos\w+)|verdict:\s*(reproduced|not-reproduced)/i.test(d)) {
+        dProblems.push(`decision "${id}": an owner signature cannot turn a partial UPL-01 result into an isolation verdict`);
+      }
+    }
+    if (dProblems.length > 0) {
+      console.error('DECISIONS_AUDIT_FAILED');
+      for (const p of dProblems) console.error(`  - ${p}`);
+      console.error(`DIAGNOSIS_AUDIT_CONTEXT ${counters}`);
+      process.exit(1);
+    }
+    if ((needsFlkDecision || needsUplDecision) && decisions.length === 0) {
+      console.error(`DECISIONS_AUDIT_PENDING ${counters} flk-06-route=${st.flk06Route} upl-01-verdict=${st.upl01Verdict} — owner review pending, no decision recorded yet`);
+      process.exit(1);
+    }
+    console.log(`DECISIONS_AUDIT_OK ${counters} flk-06-route=${st.flk06Route} upl-01-verdict=${st.upl01Verdict} decisions=${decisions.length} zero-proof-credit=true`);
+    process.exit(0);
+  }
+
+  console.log(`DIAGNOSIS_AUDIT_OK ${counters} flk-06-route=${st.flk06Route} upl-01-verdict=${st.upl01Verdict} declarations-joined=true zero-proof-credit=true`);
+  process.exit(0);
+}
+
+/* ------------------------------------------------------------------ */
 /* dispatch                                                            */
 /* ------------------------------------------------------------------ */
 
 const COMMANDS = {
   diagnose: cmdDiagnose,
   'audit-calibration': cmdAuditCalibration,
+  'audit-diagnosis': cmdAuditDiagnosis,
   controls: cmdControls,
   history: cmdHistory,
   'compare-historical': cmdCompareHistorical,
@@ -1421,10 +1691,11 @@ if (!handler) {
   console.error(`usage: node driver.mjs <subcommand>
   diagnose --slot C1-I01     one real predeclared exact-case observation (private anchor tree + hashed overlay)
   audit-calibration [--boundary FLK-06]   sealed read-only audit of the real attempt
+  audit-diagnosis [--decisions]           sealed read-only audit of the bounded diagnosis budget — derives both route states from the joined ledger evidence and joins the declared states in 157-ROUTE.md (--decisions additionally audits owner decision lines; DECISIONS_AUDIT_PENDING while a required owner decision has not been recorded)
   controls                   CONTROLS_OK — synthetic acceptance/rejection controls (never spawns, never writes attempt rows)
   history                    HISTORY_STAGE_ONLY — read-only unqualified historical stage output
   compare-historical         HISTORICAL_COMPARISON_OK — read-only offline comparison of the linked historical record vs the first eligible captured outcome (no fixture, no ledger writes)
-  (Wave 2/3 verbs — audit-diagnosis, audit-fix-step, audit-closure — are sealed for Plans 157-02/03, mirroring the Phase 155 pattern.)`);
+  (Wave 3 verbs — audit-fix-step, audit-closure — are sealed for Plan 157-03, mirroring the Phase 155 pattern.)`);
   process.exit(2);
 }
 handler(process.argv.slice(3)).catch(err => {

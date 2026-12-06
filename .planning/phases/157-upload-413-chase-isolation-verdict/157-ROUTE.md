@@ -110,3 +110,81 @@ manifest, exactly one consumed slot = `C1-I01`, exactly one invocation outcome,
 intent → raw → interpretation ordering, byte-exact overlay attestation, clean
 teardown, one eligible observation (attributed pass or stage-identified red),
 zero proof credit.
+
+---
+
+## Plan 157-02 budget execution + derived route states (appended 2026-12-06T21:00Z, AFTER the budget; the predeclaration above is untouched)
+
+### Execution (frozen recipe, zero deviation)
+
+All 31 slots consumed serially, exactly as predeclared: `C1-I01` (Plan 157-01,
+first-in-line eligible observation) → `C1-I02`…`C1-I15` → `C2-L01` (loaded
+replay, frozen tracked expansion of 227 `test/*.test.mjs` files, no name
+filter) → `C2-I01`…`C2-I15`. **No refusals, no replacements, no re-runs, no
+post-stop rows.** Every attempt: private detached anchor tree at
+`91f0fc8f17d33a61ff33d4a0232fbc09da882537` (pre/post attested, diff clean, no
+untracked), passive overlay `450ffd57…` applied and byte-attested then removed,
+teardown clean, `node v24.21.0` local linux (frozen condition of record), zero
+proof credit. Ledger: 100 append-only rows in `evidence/attempts.jsonl`; 31
+slot files `evidence/diagnosis-*.json`.
+
+### Results
+
+- **Cycle 1 isolated (`C1-I01`…`C1-I15`):** 15/15 ELIGIBLE passes — exact
+  unskipped named-case TAP line, `# tests 1`, exit 0, ~5.68 s each,
+  `no-leftover` with full unlink witnesses (unlink invoked + clean callback +
+  writer-open) and child joined; basis `ties-present` per attempt.
+- **`C2-L01` loaded replay:** ELIGIBLE pass — 3384 tests / 3351 pass /
+  **0 fail** / 33 skipped, exit 0, 534.96 s; the named case green under
+  full-suite load. (Coincides numerically with the Phase 153 comparison
+  reference at feefd23b — a different coordinate; recorded as this anchor's
+  own measurement only.)
+- **Cycle 2 isolated (`C2-I01`…`C2-I15`):** 15/15 ELIGIBLE passes (same shape
+  as cycle 1).
+
+**Zero reds captured anywhere in the ledger.** Stop state:
+`budget-exhaustion` (no mechanism proved — there is no captured red; no
+discriminator disproof — passes never disprove).
+
+loaded-overlap-witness: slot=C2-L01 overlap=witnessed companionWorkersInWindow=0 companionChildBootsInWindow=2 workerBootsTotal=243 windowMs=542 stdoutSha256=8a1e34d858ad9786bd200c521b1e849b7a9b548bf0c1f6465c67644d2fd8c962 computed=2026-12-06T20:59:42.905Z
+
+Companion work over the named-case interval is proven from the raw scratch of
+the actual C2-L01 run: during the named case's 542 ms in-flight window, 2
+server children of companion test files booted (of 243 recorded worker boots
+across the 227-file replay) — the loaded shape carried real concurrent
+companion work over the named case, never a bare upload file.
+
+loaded-unrelated-failures: 0 (TAP fail=0 at C2-L01 — no unrelated suite failures to attribute independently)
+
+loaded-ci-local-difference: historical CI = ubuntu-26.04 GH runner (image 20261111.635), node v24.22.3, npm 11.19.1, CI runner load; this loaded replay = local linux-7.0.0-44-generic, node v24.21.0, npm 11.19.0, `--test-concurrency=2` (same command shape, different scheduler and machine) — identical seam bytes ≠ identical schedules; fidelity limit unchanged (157-HISTORICAL §4).
+
+Loaded timestamp-basis honesty note: the C2-L01 joined cross-process basis is
+**invalid** (47 inversions) — under full-suite concurrency, companion children
+boot and send responses after the named case's `boot-ok`/`fetch-resolved`, so
+the naive causal pairing cannot attribute chronology under load. Per the
+freeze this suppresses determinate lifecycle claims (`determinate=false`) and
+is recorded as-is. It does not affect eligibility (TAP, stage marks and
+teardown attestation all clean) and no red occurred to classify.
+
+### Derived routes (D-03/D-04 — independently derived from the joined ledger by `driver.mjs audit-diagnosis`)
+
+- **UPL-01 → `not reproduced in 30 isolated attempts`** (D-15 negative-result
+  path; the D-03 bar is met in full: all 30 isolated reservations completed
+  with selector-confirmed clean evidence, the predeclared loaded slot validly
+  completed, no early stop, no replacement, exact conditions and links
+  recorded). Zero proof credit; this verdict does NOT relabel the historical
+  CI red (P4) and does NOT close FLK-06. The separate record is appended to
+  [UPL-01.md](../../milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/UPL-01.md).
+- **FLK-06 → `owner-review`** — no fix route: the D-04 fail-first bar requires
+  a comparable captured cleanup red plus a determinate joined mechanism, and
+  zero reds exist in 31 bounded attempts. `exception-eligible` is ALSO
+  unavailable: its D-04 bar requires the historical lifecycle discriminator to
+  have actually run — it never did (the CI excerpt yields stage
+  classification only; 157-HISTORICAL §6, controls C28/C29). Cause class
+  stays not-yet-declared (record open). Per P6, an immediate owner-review
+  checkpoint to @jmaillot follows — never batched.
+
+[PLAN-157-02-ROUTE-STATES:BEGIN]
+route-state flk-06: owner-review
+route-state upl-01: not-reproduced-in-30-isolated-attempts
+[PLAN-157-02-ROUTE-STATES:END]

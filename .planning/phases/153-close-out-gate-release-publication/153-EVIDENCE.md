@@ -601,5 +601,79 @@ First attempts only; no rerun substitution (D-08). Immutable run URLs/IDs/attemp
 
 **Decision put to the owner:** *May the executor publish this frozen SHA as main and annotated v3.22 in one atomic update, with the stated GHCR effects?* Approval is scoped to **exactly** the displayed SHA `feefd23bc89e2b1f714a3b557de7074cfdb407f3`, ref `refs/heads/main` from `b96da02d`, and tag `refs/tags/v3.22` — any changed assumption (moved origin/main, occupied tag, auth ambiguity) aborts and requires new approval. **No auto-approval exists for this gate, even in auto-advance mode.**
 
-- **Owner's exact authorization:** ⟨PENDING — recorded verbatim at resolution⟩
-- **Outcome:** ⟨approve → tasks 153-03-02/-03 execute; hold → no remote effects, phase stays open⟩
+- **Owner's exact authorization:** `approve feefd23b… v3.22` (verbatim owner response at checkpoint resolution, 2026-12-06 — explicit approval of publishing frozen SHA `feefd23bc89e2b1f714a3b557de7074cfdb407f3` as main + annotated `v3.22`, one atomic push, GHCR publish triggered, provenance via immutable digest + OCI revision)
+- **Outcome:** approve → task 153-03-02 executed; post-push verdict recorded in §6 (**CLOSURE HELD** — D-89 CI recurrence on the main-push run).
+
+## 6. Publication record + post-push hold (task 153-03-02)
+
+### 6a. Pre-push recheck (all approval-scope assumptions re-verified live, 2026-12-06 ~09:56 UTC)
+
+| Assumption | Observed | Verdict |
+|---|---|---|
+| `git fetch origin` | exit 0 | ✅ |
+| Exact remote main | `b96da02d8a269be0b53c1b2661741b6ac4f5bb1b` (unchanged from §5a) | ✅ |
+| Strict fast-forward | `git merge-base --is-ancestor origin/main feefd23b…` → exit 0 | ✅ |
+| Local tag absence | `git tag -l 'v3.22*'` → no match | ✅ |
+| Remote tag absence | `git ls-remote --exit-code origin refs/tags/v3.22 'refs/tags/v3.22^{}'` → **exit 2** (confirmed absence, not auth/transport failure) | ✅ |
+| Tree clean | `git status --short` empty | ✅ |
+| Tested checkout equality | `git diff --exit-code feefd23b -- . ':!.planning'` → exit 0 | ✅ |
+| Version sync | package.json 3.22.0; lockfile root + packages[''] both 3.22.0 | ✅ |
+
+All assumptions identical → push authorized scope unchanged; no new approval required.
+
+### 6b. Tag creation + the one atomic push
+
+| Item | Value |
+|---|---|
+| Tag created (UTC) | 2026-12-06T09:57:19Z — `git tag -a v3.22 -m "$release_summary" feefd23b…` → exit 0 |
+| Local tag object type / SHA | `tag` (annotated) / `4ae56f19c483620d213bf707dc9c0ab0b599ff50` |
+| Peeled commit | `feefd23bc89e2b1f714a3b557de7074cfdb407f3` == candidate |
+| Annotation | exact §5b intended text, verified via `git tag -l v3.22 --format='%(contents)'` |
+| **The atomic push (UTC)** | **2026-12-06T09:57:22Z → 09:57:25Z, exit 0** — exactly one `git push --atomic origin feefd23b…:refs/heads/main refs/tags/v3.22:refs/tags/v3.22`. Output: `b96da02d..feefd23b … -> main` + `* [new tag] v3.22 -> v3.22`. No force, no fallback, no later docs tip pushed. |
+| Remote equality after push | remote main `feefd23b…` == local tag object `4ae56f19…` == remote peeled `feefd23b…` == candidate ✅ (`git ls-remote origin refs/heads/main refs/tags/v3.22 'refs/tags/v3.22^{}'`) |
+
+### 6c. Both original first-attempt CI runs (distinct IDs, coordinated push time, exact SHA)
+
+Both runs: `ci.yml`, event `push`, `headSha feefd23bc89e2b1f714a3b557de7074cfdb407f3`, attempt **1**, createdAt 2026-12-06T09:57:27Z.
+
+| Property | Main-push run | Tag-push run |
+|---|---|---|
+| Immutable run URL (attempt 1) | https://github.com/jmaillot/Projects-Studio/actions/runs/47635835842/attempts/1 | https://github.com/jmaillot/Projects-Studio/actions/runs/47635835715/attempts/1 |
+| Run ID / headBranch | `47635835842` / `main` | `47635835715` / `v3.22` |
+| `build` (lint/format/build/npm test) | **FAILURE** — `Run npm test` step failed (§6d) | success — all four steps success |
+| `e2e` | success | success (all steps success) |
+| `wiki-fence` | success | success (all steps success incl. `npm run e2e:wiki`) |
+| `docker-build` | success — health-wait step success; log **contains the French catalogue marker** | success — health-wait step success; log **contains the French catalogue marker** |
+| `docker-publish` | skipped (**by design**, main push) | **success** (`needs: docker-build` satisfied) |
+| Run conclusion | **failure** | **success** |
+
+No reruns were triggered or substituted (D-08). First-attempt logs preserved: main-run `build` job (`146038681600`) full log at owned scratch `/tmp/opencode/phase153-ci-evidence/main-run-build-job.log` (3856 lines; scratch is non-durable — failure excerpts recorded verbatim in §6d); tag-run `docker-publish` job (`146038894018`) log at `/tmp/opencode/phase153-ci-evidence/tag-run-publish-job.log` (945 lines; digest evidence recorded in §6e).
+
+### 6d. Main-run `build` failure — D-89 recurrence under CI load (first-attempt log evidence)
+
+- Failing test (verbatim): `✖ 89-05 DR route phrase matrix: missing / wrong / near-miss confirmPhrase → keyed confirmPhraseMismatch, ZERO state change (D-89-27/P8); exact RESTORE-INSTANCE triggers — on a fresh boot, refused attempts consume throttle tries (D-89-22) (60879.650951ms)` at `test/restore-instance.test.mjs:617:1`.
+- Error (verbatim from log): `Error: pollDb timeout — {"predicate":"restore_runs row (trigger 'instance') with snapshot_tag === 'pre_restore'","errors":[],"writer":{"row":null,"error":{"message":"db.get is not a function"},…},"reader":{…same…},"dbPath":"/tmp/projects-studio-dr-route-88v1Sy/projects.db","deadlineMs":60000,"ticks":1492}` — the 60 s poll deadline exhausted (1492 ticks), the historical D-89 load/timing signature on the unchanged storage baseline.
+- Footer (main run npm test): tests **3384** / pass **3350** / fail **1** / cancelled **0** / skipped **33** (33 == the reconciled D-01 skip inventory; the single fail is the D-89 site, nothing else).
+- **This is the exact retained D-89 red recurring under CI load** — the local qualifying run (§1) had this site quiet; the recurrence is environment/load-class, consistent with the historical evidence that it does not reproduce locally under normal load.
+
+### 6e. GHCR publication (side effects occurred and are preserved — disclosure per D-07)
+
+| Item | Value |
+|---|---|
+| `DOCKER_METADATA_OUTPUT_TAGS` (actual, publish job log) | `ghcr.io/jmaillot/projects-studio:latest` — **only `latest`**, no semver aliases (exactly the §5g disclosure; prior releases' alias tags visible in registry listing are historical, none added for v3.22) |
+| Pushed manifest/index digest (publish job log, verbatim) | `#36 pushing manifest for ghcr.io/jmaillot/projects-studio:latest@sha256:4b1e1a45ac0692d26fde3f333242862e686f3b2633c59cfe30ba5640f23f4f68 … done` |
+| Registry-reported digest (`buildx imagetools inspect` by digest) | `sha256:4b1e1a45ac0692d26fde3f333242862e686f3b2633c59cfe30ba5640f23f4f68` — **exact match**, OCI index (`application/vnd.oci.image.index.v1+json`, size 856) |
+| Runnable platform manifest | `linux/amd64` → manifest `sha256:2b4e4cbc618a13b6178db351f3cde072367d67e88e69317d4c1f4f1aa7b2332f` (size 5608); plus `attestation-manifest` descriptor `sha256:fc5b896b…` (`architecture/os unknown` — not a runnable image, excluded from revision proof) |
+| OCI revision on the runnable image config (linux/amd64) | `org.opencontainers.image.revision` = **`feefd23bc89e2b1f714a3b557de7074cfdb407f3`** == candidate ✅ (single runnable platform; inspected the actual config, not attestation descriptors) |
+| `latest` resolution at publication time | resolves to **`sha256:4b1e1a45…`** — the same immutable index ✅ |
+| Observed registry tags | listing includes historical `3.18.x`–`3.21.9` alias tags; **no `3.22`/`3.22.0` alias added** — absence of unpromised aliases is not failure per §5g; digest proof is authoritative |
+
+### 6f. Verdict: CLOSURE HELD (D-07/D-08)
+
+- **SHA equality chain achieved:** measured candidate = remote main = peeled annotated `v3.22` = tag-push run headSha = main-push run headSha = OCI image revision. Ref and provenance proof complete.
+- **CI proof NOT complete:** the main-push run's first attempt is red (`build`/`npm test`, D-89 recurrence). D-08 requires both runs green; D-07 hard-holds on any red, including the retained D-89 red. **Closure is held; the phase stays open.**
+- **No remediation actions taken:** no rerun, no retag, no force, no ref move, no cleanup, no workflow change. The already-published state (main at candidate, annotated `v3.22`, GHCR image at `sha256:4b1e1a45…` with revision = candidate) is disclosed and preserved exactly as §5g anticipated.
+- **Escalation routing (per D-11/D-13 watch contract):** D-89 recurrence under CI load is escalated to the next terminal bundle routed to @jmaillot, carrying the full §6d first-attempt evidence. The four historical watch hypotheses remain unresolved — **never relabeled fixed**. Upload-failure isolation remains `isolated-result-unknown` (D-13), routed to the next milestone.
+- **Task 153-03-03 baseline sync NOT executed:** its precondition ("only with completed remote proof") is unmet — PROJECT/ROADMAP/STATE shipped-baseline updates are deferred until a future publication attempt achieves both green runs. The milestone audit (`/gsd-audit-milestone v3.22`, D-14) is **not** routed yet — audit follows *verified* publication, and verification is held.
+
+**Plan 153-03 verdict: push executed exactly once and ref/provenance proof complete; closure HELD on the main-push D-89 CI recurrence. First-attempt evidence preserved; already-published state disclosed; phase open pending owner decision on the recurrence.**

@@ -64,6 +64,7 @@ const FROZEN_HELPER_SHA256 = 'f9f8bf7d9218cbb6faa40a9f2bd7161d360361c37bd78103e3
 const { CASE_LOCK, FIXTURE_DIR_PREFIX, hashId, assertRedacted, joinLock } = await import(
   pathToFileURL(CAPTURE_LOCK_PATH)
 );
+const { CASE_OUTBOX, joinOutbox } = await import(pathToFileURL(CAPTURE_OUTBOX_PATH));
 
 const BOUNDARIES = {
   'FLK-04': {
@@ -73,8 +74,7 @@ const BOUNDARIES = {
     adapterPath: CAPTURE_LOCK_PATH,
   },
   'FLK-05': {
-    caseName:
-      '89-05 overwrite route outbox gate: a done overwrite claims one restore_alert per recipient (Super Admins + Backup Operators — D-89-28 via the 89-04 Task 3 machinery)',
+    caseName: CASE_OUTBOX,
     dirPrefix: 'projects-studio-ow-outbox-',
     assertionSig: 'outbox-claims-read',
     adapterPath: CAPTURE_OUTBOX_PATH,
@@ -460,7 +460,7 @@ async function cmdCalibrate(args = []) {
     console.error(`capture adapter for ${boundary} is not implemented yet (${path.basename(spec.adapterPath)} missing)`);
     process.exit(1);
   }
-  const joinFn = boundary === 'FLK-04' ? joinLock : adapterMod.joinOutbox;
+  const joinFn = boundary === 'FLK-04' ? joinLock : joinOutbox;
   if (typeof joinFn !== 'function') {
     console.error(`capture adapter for ${boundary} does not export a join function`);
     process.exit(1);
@@ -485,6 +485,24 @@ async function cmdCalibrate(args = []) {
   const argv = exactArgv(spec.caseName);
   const calibrationId = `cal-${boundary}-${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}`;
   const rawDir = fs.mkdtempSync(path.join(os.tmpdir(), 'phase156-raw-'));
+  /* Owned stale-debris cleanup: fixture dirs leaked by earlier FAILED runs of
+     these same diagnostics (unique prefix, strictly older than this process)
+     would otherwise block every attempt at the debris check. Only our own
+     prefix, only pre-existing dirs — never a live sibling's fixture. */
+  const procStartMs = Date.now();
+  let staleCleaned = 0;
+  for (const name of fs.readdirSync(os.tmpdir())) {
+    if (!name.startsWith(spec.dirPrefix)) continue;
+    try {
+      const st = fs.statSync(path.join(os.tmpdir(), name));
+      if (st.mtimeMs < procStartMs - 1000) {
+        fs.rmSync(path.join(os.tmpdir(), name), { recursive: true, force: true });
+        staleCleaned += 1;
+      }
+    } catch {
+      /* leave anything we cannot stat — the debris check will refuse */
+    }
+  }
   const attest = {
     anchor: ANCHOR,
     anchorDiffClean: true,
@@ -499,6 +517,7 @@ async function cmdCalibrate(args = []) {
       ci: process.env.CI ?? null,
       nodeEnv: process.env.NODE_ENV ?? null,
     },
+    staleDebrisCleanedAtStart: staleCleaned,
   };
 
   const attempt = `calibrate-${boundary}`;
@@ -511,7 +530,24 @@ async function cmdCalibrate(args = []) {
   samplerA.stop('attempt-complete');
   const tapA = parseNamedTap(fs.readFileSync(exitA.stdoutFile, 'utf8'), { code: exitA.code, signal: exitA.signal }, spec.caseName);
   if (!tapA.matched) {
+    /* P4: first-attempt failures are durable evidence of the transient this
+       phase chases — persisted to a dedicated refusal file (the audited
+       ledger only ever carries fully-joined passing series). */
+    const refusal = {
+      kind: 'calibration-refused',
+      boundary,
+      phase: 'A-uninstrumented-reference',
+      wall: new Date().toISOString(),
+      calibrationId,
+      tap: { matched: tapA.matched, summary: tapA.summary, reasons: tapA.reasons },
+      exit: { code: exitA.code, signal: exitA.signal, durationMs: exitA.durationMs },
+      stdoutSha256: exitA.stdoutSha,
+      note: 'fixture test failed BEFORE instrumentation — the boundary transient is live, not an observer artifact (raw scratch retained: ' + rawDir + ')',
+    };
+    assertRedacted(refusal);
+    appendRow(path.join(EVIDENCE_DIR, 'calibration-refused.jsonl'), refusal);
     console.error(`FATAL: uninstrumented reference did not produce a valid passing named result: ${tapA.reasons.join('; ')}`);
+    console.error(`  refusal row appended to evidence/calibration-refused.jsonl (attempt ${calibrationId})`);
     process.exit(1);
   }
   const reference = {
@@ -541,7 +577,21 @@ async function cmdCalibrate(args = []) {
   samplerB.stop('attempt-complete');
   const tapB = parseNamedTap(fs.readFileSync(exitB.stdoutFile, 'utf8'), { code: exitB.code, signal: exitB.signal }, spec.caseName);
   if (!tapB.matched) {
+    const refusal = {
+      kind: 'calibration-refused',
+      boundary,
+      phase: 'B-preload-fallback',
+      wall: new Date().toISOString(),
+      calibrationId,
+      tap: { matched: tapB.matched, summary: tapB.summary, reasons: tapB.reasons },
+      exit: { code: exitB.code, signal: exitB.signal, durationMs: exitB.durationMs },
+      stdoutSha256: exitB.stdoutSha,
+      note: 'fixture test failed UNDER instrumentation — either the live transient raced the capture run or the observer perturbed it; overhead vs reference recorded in raw scratch (' + rawDir + ')',
+    };
+    assertRedacted(refusal);
+    appendRow(path.join(EVIDENCE_DIR, 'calibration-refused.jsonl'), refusal);
     console.error(`FATAL: fallback run did not produce a valid passing named result: ${tapB.reasons.join('; ')}`);
+    console.error(`  refusal row appended to evidence/calibration-refused.jsonl (attempt ${calibrationId})`);
     process.exit(1);
   }
 
@@ -570,6 +620,7 @@ async function cmdCalibrate(args = []) {
     samples,
     dbIdentity,
     procIdentity,
+    writerBoot,
   });
 
   const problems = [...problemsAttest, ...joined.problems];
@@ -637,8 +688,10 @@ async function cmdCalibrate(args = []) {
   assertRedacted(row);
 
   if (problems.length > 0) {
-    appendRow(path.join(rawDir, 'calibration-refused.jsonl'), row);
-    console.error(`CALIBRATION_REFUSED boundary=${boundary} attempt=${attempt}`);
+    row.note = 'join/coverage refusal — see problems; raw scratch retained at ' + rawDir;
+    assertRedacted(row);
+    appendRow(path.join(EVIDENCE_DIR, 'calibration-refused.jsonl'), row);
+    console.error(`CALIBRATION_REFUSED boundary=${boundary} attempt=${attempt} (refusal row appended to evidence/calibration-refused.jsonl)`);
     for (const p of problems) console.error(`  - ${p}`);
     process.exit(1);
   }
@@ -661,6 +714,246 @@ function readJsonl(file) {
     }
   }
   return rows;
+}
+
+/* ------------------------------- controls -------------------------------
+   Synthetic classifier controls: crafted event sets fed through the real
+   join functions, asserting the frozen classification vocabulary both ways.
+   NEVER launches a fixture, NEVER touches a live DB, NEVER writes the
+   ledger — control rows earn zero proof credit by construction (they never
+   leave this process). Any unexpected classification exits nonzero. */
+function ev(sig, { role = 'writer', op = 'run', wall, seq, params = {}, changes = 1, result = undefined, error = undefined } = {}) {
+  return { kind: 'trace', role, event: 'stmt', sig, op, wall, seq, params, changes, ...(result !== undefined ? { result } : {}), ...(error !== undefined ? { error } : {}) };
+}
+
+const CTRL_IDENTITY = {
+  dbIdentity: { dev: 1, ino: 2, canonicalPath: '/synthetic/projects.db' },
+  procIdentity: { writer: { pid: 101, start: 1 }, reader: { pid: 202, start: 2 }, exitWall: 900 },
+};
+
+function lockScenario({ readClaim = null, readWall, releaseWall, releaseChanges = 1, sidecarNulls = [], actorA = 'actor-a', actorB = 'actor-b', claimedAt = 1000, withRelease = true }) {
+  /* readClaim: what the actual :882 read saw — null | 'same' (own
+     generation still held) | 'other' (a different holder). */
+  const writer = [
+    ev('lock-claim-cas', { wall: 100, seq: 1, params: { actor: actorA, claimedAt }, changes: 1 }),
+    ev('restore-run-start', { wall: 110, seq: 2, params: { runId: 'run-1', trigger: 'overwrite', createdBy: actorA }, changes: 1, lastInsertRowid: 7 }),
+    ev('restore-run-terminal', { wall: 200, seq: 3, params: { outcome: 'done' }, changes: 1 }),
+  ];
+  if (withRelease) writer.push(ev('lock-release-cas', { wall: releaseWall, seq: 4, params: { actor: actorA }, changes: releaseChanges }));
+  const readResult =
+    readClaim === null
+      ? { present: true, claimedBy: null, claimedAt: null }
+      : readClaim === 'same'
+        ? { present: true, claimedBy: actorA, claimedAt }
+        : { present: true, claimedBy: actorB, claimedAt };
+  const reader = [
+    ev('restore-run-done-poll', { role: 'reader', op: 'get', wall: 210, seq: 1, params: { runId: 'run-1' }, result: { present: true, row: { id: 'run-1', status: 'done', createdBy: 'actor-a' } } }),
+    ev('lock-read-882', { role: 'reader', op: 'get', wall: readWall, seq: 2, params: null, result: readResult }),
+  ];
+  const samples = sidecarNulls.map(w => ({ wall: w, lock: null }));
+  return { writer, reader, samples, ...CTRL_IDENTITY };
+}
+
+function outboxScenario({ inserts = 'ok', claimsCount = 2, recipients = 2, committedWalls = [], matchingAfterWall = null, gateClosed = false, wrongRunKey = false, disappearance = null, errorInsert = false, passComplete = true }) {  const writerBoot = { event: 'proc-boot', gate: { smtpHostPresent: !gateClosed, mailFromPresent: true } };
+  const writer = [
+    ev('restore-run-start', { wall: 100, seq: 1, params: { runId: 'run-1', trigger: 'overwrite', createdBy: 'actor-a' }, changes: 1, lastInsertRowid: 7 }),
+    ev('restore-run-terminal', { wall: 200, seq: 2, params: { outcome: 'done' }, changes: 1 }),
+    ev('restore-run-trigger-read', { op: 'get', wall: 210, seq: 3, params: { runId: 'run-1' }, result: { present: true, trigger: 'workspace' } }),
+    ev('restore-outcome-recipients', { op: 'all', wall: 215, seq: 4, result: { rowCount: recipients } }),
+  ];
+  const insertShape = i =>
+    inserts === 'ok'
+      ? { changes: 1, lastInsertRowid: 100 + i }
+      : inserts === 'conflict'
+        ? { changes: 0 }
+        : { changes: 1 };
+  const dedup = i => (wrongRunKey ? { runId: 'FOREIGN', rcpt: 'rcpt-' + i } : { runId: 'run-1', rcpt: 'rcpt-' + i });
+  if (inserts !== 'none') {
+    for (let i = 0; i < recipients; i++) {
+      writer.push(
+        ev('outbox-insert', {
+          wall: 220 + i,
+          seq: 5 + i,
+          params: { id: 'ob-' + i, dedup: dedup(i), kind: 'restore_alert', rcpt: 'rcpt-' + i, outcome: 'done', runId: wrongRunKey ? 'FOREIGN' : 'run-1' },
+          ...(errorInsert ? { error: true, changes: undefined } : insertShape(i)),
+        }),
+      );
+    }
+  }
+  const reader = [
+    ev('restore-run-done-poll', { role: 'reader', op: 'get', wall: 230, seq: 1, params: { runId: 'run-1' }, result: { present: true, row: { id: 'run-1', status: 'done' } } }),
+    ev('outbox-claims-read', {
+      role: 'reader',
+      op: 'all',
+      wall: 400,
+      seq: 2,
+      params: { likeRunId: 'run-1' },
+      result: {
+        rows: Array.from({ length: claimsCount }, (_, i) => ({
+          id: 'ob-' + i,
+          dedup: wrongRunKey ? { runId: 'FOREIGN', rcpt: 'rcpt-' + i } : { runId: 'run-1', rcpt: 'rcpt-' + i },
+          kind: 'restore_alert',
+          status: 'pending',
+          attempt: 0,
+          rcpt: 'rcpt-' + i,
+          outcome: 'done',
+        })),
+      },
+    }),
+  ];
+  const samples = [
+    ...committedWalls.map(w => ({ wall: w, lock: null, outbox: { count: recipients, byStatus: { pending: recipients }, rows: Array.from({ length: recipients }, (_, i) => ({ id: 'ob-' + i, dedup: dedup(i), status: 'pending', attempt: 0, rcpt: 'rcpt-' + i })) } })),
+    ...(disappearance
+      ? [
+          { wall: disappearance.from, lock: null, outbox: { count: recipients, byStatus: { pending: recipients }, rows: Array.from({ length: recipients }, (_, i) => ({ id: 'ob-' + i, dedup: dedup(i), status: 'pending', attempt: 0, rcpt: 'rcpt-' + i })) } },
+          { wall: disappearance.to, lock: null, outbox: { count: 0, byStatus: {}, rows: [] } },
+        ]
+      : []),
+    ...(matchingAfterWall
+      ? [{ wall: matchingAfterWall, lock: null, outbox: { count: recipients, byStatus: { pending: recipients }, rows: Array.from({ length: recipients }, (_, i) => ({ id: 'ob-' + i, dedup: dedup(i), status: 'pending', attempt: 0, rcpt: 'rcpt-' + i })) } }]
+      : []),
+  ];
+  if (passComplete) {
+    for (let i = 0; i < recipients; i++) {
+      writer.push(ev('outbox-due-select', { op: 'all', wall: 250, seq: 20 + i, result: { rows: [{ id: 'ob-' + i, status: 'pending', attempt: 0 }] } }));
+      writer.push(ev('outbox-attempt-cas', { wall: 255 + i * 2, seq: 30 + i * 2, params: { id: 'ob-' + i, prevAttempt: 0 }, changes: 1 }));
+      writer.push(ev('outbox-failed', { wall: 256 + i * 2, seq: 31 + i * 2, params: { id: 'ob-' + i }, changes: 1 }));
+    }
+  } else {
+    writer.push(ev('outbox-due-select', { op: 'all', wall: 250, seq: 20, result: { rows: [{ id: 'ob-0', status: 'pending', attempt: 0 }] } }));
+    writer.push(ev('outbox-attempt-cas', { wall: 255, seq: 21, params: { id: 'ob-0', prevAttempt: 0 }, changes: 1 }));
+    /* no terminal update for ob-0 → unconfirmed finish → must be right-censored */
+  }
+  return { writer, reader, samples, ...CTRL_IDENTITY, writerBoot };
+}
+
+async function cmdControls() {
+  const cases = [];
+  /* ---- FLK-04 classifier controls (joinLock) ---- */
+  cases.push({
+    name: 'lock/clean-release (sidecar witness)',
+    expect: 'clean-release',
+    run: () => joinLock(lockScenario({ read882Claimed: false, readWall: 300, releaseWall: 250, sidecarNulls: [260] })),
+  });
+  cases.push({
+    name: 'lock/late (own generation cleared after the actual read)',
+    expect: 'late',
+    run: () => joinLock(lockScenario({ readClaim: 'same', readWall: 300, releaseWall: 250, sidecarNulls: [500] })),
+  });
+  cases.push({
+    name: 'lock/leak (done observed, no release CAS)',
+    expect: 'leak',
+    run: () => joinLock(lockScenario({ readClaim: 'same', readWall: 300, releaseWall: 0, withRelease: false })),
+  });
+  cases.push({
+    name: 'lock/distinct (different holder at the actual read)',
+    expect: 'distinct',
+    run: () => joinLock(lockScenario({ readClaim: 'other', readWall: 300, releaseWall: 0, withRelease: false })),
+  });
+  cases.push({
+    name: 'lock/visibility-indeterminate (committed before the read, read still saw a claim)',
+    expect: 'visibility-indeterminate',
+    run: () => joinLock(lockScenario({ readClaim: 'same', readWall: 300, releaseWall: 200, sidecarNulls: [250] })),
+  });
+  cases.push({
+    name: 'lock/negative — empty event set must be refused (unclassified + problems)',
+    expect: 'REFUSED',
+    run: () => joinLock({ writer: [], reader: [], samples: [], ...CTRL_IDENTITY }),
+  });
+
+  /* ---- FLK-05 classifier controls (joinOutbox) ---- */
+  cases.push({
+    name: 'outbox/clean (2 claims committed before the actual read, identities exact, pass finished)',
+    expect: 'clean',
+    run: () => joinOutbox(outboxScenario({ committedWalls: [350] })),
+  });
+  cases.push({
+    name: 'outbox/clean — witness = the actual read itself (sidecar sampling lag, real-world shape)',
+    expect: 'clean',
+    run: () => joinOutbox(outboxScenario({})),
+  });
+  cases.push({
+    name: 'outbox/lag (read saw ZERO, matching committed rows only afterwards)',
+    expect: 'lag',
+    run: () => joinOutbox(outboxScenario({ claimsCount: 0, matchingAfterWall: 450 })),
+  });
+  cases.push({
+    name: 'outbox/disabled-gate (SMTP env absent, zero enqueues, zero claims)',
+    expect: 'disabled-gate',
+    run: () => joinOutbox(outboxScenario({ gateClosed: true, inserts: 'none', claimsCount: 0 })),
+  });
+  cases.push({
+    name: 'outbox/failed-enqueue (dedup conflict, changes=0, nothing committed)',
+    expect: 'failed-enqueue',
+    run: () => joinOutbox(outboxScenario({ inserts: 'conflict' })),
+  });
+  cases.push({
+    name: 'outbox/failed-enqueue (producer statement error, nothing committed)',
+    expect: 'failed-enqueue',
+    run: () => joinOutbox(outboxScenario({ errorInsert: true })),
+  });
+  cases.push({
+    name: 'outbox/wrong-identity (foreign run id on inserts and claim rows)',
+    expect: 'wrong-identity',
+    run: () => joinOutbox(outboxScenario({ wrongRunKey: true })),
+  });
+  cases.push({
+    name: 'outbox/competing-consumer (matching rows positively removed before the read)',
+    expect: 'competing-consumer',
+    run: () => joinOutbox(outboxScenario({ disappearance: { from: 360, to: 380 }, claimsCount: 0 })),
+  });
+  cases.push({
+    name: 'outbox/visibility-indeterminate (committed before the read, read saw fewer — stale view)',
+    expect: 'visibility-indeterminate',
+    run: () => joinOutbox(outboxScenario({ claimsCount: 0, committedWalls: [350] })),
+  });
+  cases.push({
+    name: 'outbox/pass-right-censoring (due select without terminal updates → not confirmed)',
+    expect: 'clean',
+    mustAlso: j => !j.pass.confirmedFinish && j.pass.rightCensored.length > 0,
+    run: () => joinOutbox(outboxScenario({ committedWalls: [350], passComplete: false })),
+  });
+  cases.push({
+    name: 'outbox/negative — no events must be refused (missing decisive events)',
+    expect: 'REFUSED',
+    run: () => joinOutbox({ writer: [], reader: [], samples: [], ...CTRL_IDENTITY }),
+  });
+
+  /* ---- redaction guard control (T-156-01): raw email in a row must throw ---- */
+  cases.push({
+    name: 'redaction/negative — raw recipient email in a persisted row must be rejected',
+    expect: 'THROWS',
+    run: () => {
+      assertRedacted({ note: 'claim for ow-outbox-op@test.local' });
+      return 'did-not-throw';
+    },
+  });
+
+  let failures = 0;
+  for (const c of cases) {
+    let out;
+    try {
+      out = c.run();
+    } catch (e) {
+      out = { threw: true, message: e.message };
+    }
+    let ok;
+    let detail = '';
+    if (c.expect === 'THROWS') ok = out?.threw === true;
+    else if (c.expect === 'REFUSED') ok = out?.threw !== true && Array.isArray(out?.problems) && out.problems.length > 0 && out?.classification?.class === 'unclassified';
+    else {
+      ok = out?.threw !== true && out?.classification?.class === c.expect;
+      if (ok && c.mustAlso) ok = c.mustAlso(out.join);
+    }
+    if (!ok) failures += 1;
+    detail = out?.threw ? `threw: ${out.message}` : `class=${out?.classification?.class ?? 'n/a'}`;
+    console.error(`  ${ok ? 'PASS' : 'FAIL'} ${c.name}${c.expect !== 'REFUSED' && c.expect !== 'THROWS' ? ` → expected ${c.expect}` : ''} [${detail}]`);
+  }
+  if (failures > 0) {
+    console.error(`CONTROLS_FAILED ${failures}/${cases.length} control(s) misbehaved — classifiers or redaction guards are untrustworthy`);
+    process.exit(1);
+  }
+  console.log(`CONTROLS_OK (${cases.length}/${cases.length} synthetic classifier + redaction controls passed; no fixtures launched, no ledger rows written — zero proof credit by construction)`);
 }
 
 /* --------------------------- audit-calibration -------------------------
@@ -827,10 +1120,7 @@ async function main() {
   }
   if (verb === 'calibrate') return cmdCalibrate(args);
   if (verb === 'audit-calibration') return cmdAuditCalibration(args);
-  if (verb === 'controls') {
-    console.error('controls verb is sealed for task 156-01-02 — not available yet');
-    process.exit(2);
-  }
+  if (verb === 'controls') return cmdControls();
   if (STUB_VERBS.has(verb)) {
     console.error(`${verb}: frozen interface only — implemented when its vertical slice lands (PLAN <interfaces>)`);
     process.exit(2);

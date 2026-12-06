@@ -60,13 +60,27 @@ function setup() {
   const seq0 = { n: 0 };
   const counters = { recorded: 0, dropped: 0, suppressedRows: 0, errors: 0 };
 
+  /* Buffered emission — per-statement appendFileSync on the writer's insert
+     path measurably perturbs the exact commit race this boundary observes
+     (observed live: a fallback run lost the race and the fixture test failed
+     under instrumentation). Rows are buffered and flushed in batches + at
+     exit; a SIGKILL loses the tail and the calibration refuses on the missing
+     exit-flush rows, so honesty is preserved (P4). */
+  const buf = [];
+  const flush = () => {
+    if (buf.length === 0) return;
+    try {
+      fs.appendFileSync(OUT, buf.join(''));
+      buf.length = 0;
+    } catch {
+      counters.dropped += buf.length;
+      buf.length = 0;
+    }
+  };
   const emit = row => {
     counters.recorded += 1;
-    try {
-      fs.appendFileSync(OUT, `${JSON.stringify(row)}\n`);
-    } catch {
-      counters.dropped += 1;
-    }
+    buf.push(`${JSON.stringify(row)}\n`);
+    if (buf.length >= 64) flush();
   };
   const nowUs = () => Number(process.hrtime.bigint() / 1000n);
   const base = () => ({
@@ -95,6 +109,7 @@ function setup() {
 
   process.on('exit', () => {
     try {
+      flush();
       fs.appendFileSync(
         OUT,
         `${JSON.stringify({ ...base(), event: 'proc-exit', counters })}\n`,
@@ -151,7 +166,7 @@ function setup() {
     // ---- reader: the actual assertion reads ----
     {
       sig: 'restore-run-done-poll',
-      re: /^select \* from restore_runs where id = \? and status = 'done'/,
+      re: /^select .* from restore_runs where id = \? and status = 'done'$/,
       ops: ['get'],
       params: p => ({ runId: dOf(p[0]) }),
       result: (r, op) =>
@@ -265,7 +280,7 @@ function setup() {
       sig: 'outbox-failed',
       re: /^update email_outbox set status = 'failed'/,
       ops: ['run'],
-      params: p => ({ id: dOf(p[3]) }),
+      params: p => ({ id: dOf(p[2]) ?? dOf(p[3]) }), // (next, lastError, id, attempt) — id is p[2]
     },
   ];
 

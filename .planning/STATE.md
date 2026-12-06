@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 status: unknown
-stopped_at: Phase 156 context gathered
-last_updated: "2026-12-06T16:31:30.273Z"
-state_head: 42d3e693461c10527e988b33e62430db20b412ae
+stopped_at: Completed 156-01-PLAN.md
+last_updated: "2026-12-06T17:38:08.172Z"
+state_head: 8962077fd12c2d336825f1b80226f40a7a49ac91
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 7
-  completed_plans: 3
-current_phase_name: restore-lock-outbox-chase-two-independent-proofs
+  completed_plans: 4
 current_phase: 155
+current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 ---
 
 # STATE.md — Projects Studio
@@ -40,6 +40,11 @@ current_phase: 155
 | 157 Upload 413 Chase & Isolation Verdict | - | - | FLK-06, UPL-01 |
 | 158 D-89 & WAL Dispositions | - | - | D89-01, WAL-02 |
 | 159 Disposition Ledger & Integrated Qualification | - | - | QLG-01, QLG-02 |
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 156 P01 | 78m | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -48,6 +53,8 @@ current_phase: 155
 - Phase numbering continues from v3.22 (ended at Phase 153) — v3.23 starts at Phase 154, no reset.
 - Research-recommended ordering adopted: baseline/evidence first → port → restore (two independent proofs) → upload 413 + isolation → D-89/WAL → integrated qualification. D-89/WAL run independently of the four chases; all lanes converge at the exact candidate SHA.
 - STO-02 closed (no db-adapter change required) — WAL-02 closure must not re-litigate it.
+- [Phase 156]: 156-01: reader-witness rule — the actual assertion read is an independent connection; seeing expected null/claims IS committed visibility when the writer event precedes it (40ms sidecar cannot win sub-ms races)
+- [Phase 156]: 156-01: controls never launch fixtures or write ledger rows (zero proof credit); refused attempts persisted durably to evidence/calibration-refused.jsonl (P4)
 
 ### Todos
 
@@ -68,9 +75,9 @@ current_phase: 155
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T16:02:50.599Z
-**Stopped at:** Phase 156 context gathered
-**Resume file:** .planning/phases/156-restore-lock-outbox-chase-two-independent-proofs/156-CONTEXT.md
+**Last session:** 2026-12-06T17:38:08.135Z
+**Stopped at:** Completed 156-01-PLAN.md
+**Resume file:** None
 
 - **Last action:** Executed 155-01 (tracer + controls calibrated, TRACER_OK/CONTROLS_OK, commits 489c4cbf→82fc57da) and 155-02 (bounded diagnosis: 2 loaded cycles, 15/30 isolated, 0 leakage / 722 boots, DIAGNOSIS_AUDIT_OK; route owner-review → owner keep-open appended, commits 39ae2c03→49dde351). Helper bytes unchanged (anchor 91f0fc8f clean throughout) → no Phase 156 coordination flag needed.
 - **Next step:** `/gsd-plan-phase 156`; Phase 155 stays open pending evidence (Phase 149 raw logs or traced same-signature red — see Blockers).

@@ -88,7 +88,7 @@ Full detail: [milestones/v3.21-ROADMAP.md](milestones/v3.21-ROADMAP.md)
 - [ ] **Phase 150: D-89 Diagnosis on the Unchanged Storage Baseline** (FLK-02 — diagnostic half)
 - [ ] **Phase 151: WAL-Visibility Reproduction or Refutation** (STO-01)
 - [x] **Phase 152: Evidence-Backed Remediation (Conditional)** (FLK-02 — fix half, STO-02)
-- [ ] **Phase 153: Close-Out Gate & Release Publication** (integration, no new requirements)
+- [x] **Phase 153: Close-Out Gate & Release Publication** (integration, no new requirements) (completed 2026-12-06)
 
 ### Phase 148: Wiki UX — Search Empty State & 404 Breadcrumb
 
@@ -186,11 +186,11 @@ Plans:
   3. Lint/format/i18n/doc-contract gates green; zero new runtime dependencies, zero DDL, zero pin moves audited and recorded
   4. The release is versioned, tagged and published (GHCR) via the blocking-human publication checkpoint, with exact-SHA CI green and any unresolved findings documented as retained — never relabeled fixed
 
-**Plans:** 3 plans
+**Plans:** 3/3 plans complete
 
-- [ ] 153-01-PLAN.md — Freeze versioned candidate, qualify the standard suite and reconcile named skips; verify WAL control
-- [ ] 153-02-PLAN.md — Wiki byte/browser fences, hygiene checks and dependency/DDL/pin audit
-- [ ] 153-03-PLAN.md — Blocking owner approval, atomic main/tag publication, exact-SHA CI/GHCR proof and close-out handoff
+- [x] 153-01-PLAN.md — Freeze versioned candidate, qualify the standard suite and reconcile named skips; verify WAL control
+- [x] 153-02-PLAN.md — Wiki byte/browser fences, hygiene checks and dependency/DDL/pin audit
+- [x] 153-03-PLAN.md — Blocking owner approval, atomic main/tag publication, exact-SHA CI/GHCR proof and close-out handoff
 
 ## Next Milestone
 

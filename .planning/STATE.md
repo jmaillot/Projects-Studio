@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.22
 milestone_name: Wiki UX Gaps & Flake Chase
-current_phase: 153
-current_phase_name: Close-Out Gate & Release Publication
-status: closed_accepted
-stopped_at: Phase 153 plan 03 CLOSED — owner accepted the D-89 CI-load recurrence as environment-class ("Accept & close out"); v3.22 published at feefd23b/v3.22 (tag run green, digest provenance proven); close-out synced; audit handoff released
-last_updated: "2026-12-06T11:05:00.000Z"
+current_phase: 148
+current_phase_name: Wiki UX — Search Empty State & 404 Breadcrumb
+status: planning
+stopped_at: Phase 153 complete, ready to plan Phase 148
+last_updated: "2026-12-06T10:38:35.573Z"
 last_activity: 2026-12-06
-last_activity_desc: Phase 153 plan 03 close-out — owner decision recorded in 153-EVIDENCE.md §7 (environment-class, retained); PROJECT/STATE shipped-baseline synced at 3384/3351/0/33; audit handoff for /gsd-audit-milestone v3.22 released per D-14
-state_head: 7370404904f3574a09d13dac3ead2b0666a2b8f7
+last_activity_desc: Phase 153 complete, transitioned to Phase 148
+state_head: ad87e77b35759ae9bacdc5bdc319522c1b7f08af
 progress:
   total_phases: 6
-  completed_phases: 0
-  total_plans: 8
-  completed_plans: 8
-  percent: 0
+  completed_phases: 1
+  total_plans: 11
+  completed_plans: 11
+  percent: 17
 ---
 
 # STATE.md — Projects Studio
@@ -28,10 +28,10 @@ progress:
 
 ## Current Position
 
-Phase: 153 (Close-Out Gate & Release Publication) — **CLOSED** (owner accepted the D-89 CI-load recurrence as environment-class; local close-out executed)
-Plan: 153-03 complete (3/3 plans done) — publication final at main `feefd23bc89e2b1f714a3b557de7074cfdb407f3` + annotated `v3.22` (`4ae56f19`); GHCR `sha256:4b1e1a45…`, OCI revision == candidate; remote refs final (no retag/force/rerun/cleanup)
-Status: CLOSED-ACCEPTED — tag run 47635835715 fully green; main run 47635835842's single red (D-89 site under CI load, `test/restore-instance.test.mjs:617`) recorded as retained environment-class evidence; publication stands on the tag-run green + digest/OCI provenance; D-89 stays diagnosed-and-retained (four hypotheses unresolved, poll contract 3/0 + 1/2), upload isolation stays `isolated-result-unknown`
-Last activity: 2026-12-06 — 153-03 close-out: PROJECT/STATE shipped-baseline synced (3384 tests / 3351 pass / 0 fail / 33 skipped, D-01 named-skip rule); **audit handoff released: orchestrator routes `/gsd-audit-milestone v3.22`** with the ledger, both run URLs and the digest (D-14 — audit follows verified publication; it signs its own outcome and is not a second release)
+Phase: 148 — Wiki UX — Search Empty State & 404 Breadcrumb
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-06 — Phase 153 complete, transitioned to Phase 148
 
 ## Performance Metrics
 
@@ -119,7 +119,7 @@ None. [v3.22 153-03 hold RESOLVED 2026-12-06: owner accepted the D-89 CI-load re
 ## Session Continuity
 
 **Last session:** 2026-12-06T11:05:00.000Z
-**Stopped at:** Phase 153 plan 03 CLOSED — owner decision recorded (D-89 CI-load recurrence = environment-class, retained); shipped-baseline synced in PROJECT/STATE; v3.22 final at `feefd23b`/`v3.22`/`sha256:4b1e1a45…`
+**Stopped at:** Phase 153 complete, ready to plan Phase 148
 **Resume file:** None — next step for the orchestrator: `/gsd-audit-milestone v3.22` (post-publication audit per D-14; supply `153-EVIDENCE.md`, run URLs 47635835715 / 47635835842, digest `sha256:4b1e1a45…`)
 
 ## Deferred Items

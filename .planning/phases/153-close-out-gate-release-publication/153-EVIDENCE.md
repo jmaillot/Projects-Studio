@@ -99,3 +99,370 @@ Immediately following the standard suite, as a separate bounded subgate (D-12), 
 **Plan 01 verdict: both subgates green at the frozen candidate `feefd23bc89e2b1f714a3b557de7074cfdb407f3`. No red, no hold, no ref published. Handoff to 153-02 (wiki fences) proceeds on this ledger.**
 
 
+
+
+## 3. Wiki byte parity on the real HTTP surface + 10× browser fence (WUX-01/WUX-02, task 153-02-01)
+
+Executed serially after §1/§2, per D-12. Baseline = peeled `v3.21.5` `f326fde1faa547926ad5969b0964067ca6ff9b2f` (last shipped pre-148 renderer, the milestone anchor — per 153-01, NOT the pre-145 pin). Candidate = frozen `feefd23bc89e2b1f714a3b557de7074cfdb407f3`. Everything ran in owned scratch `/tmp/opencode/phase153-wikigate.9d1B2B`; separate detached baseline/candidate worktrees created and removed per invocation (no tracked script, no repo edits).
+
+### 3a. Collector provenance
+
+- Adapted from the Phase 145 embedded collector (`145-01-PLAN.md:126–274`), saved at `$SCRATCH/render-gate.sh` — final source embedded verbatim in §3e below. Script SHA-256 (final, the one that produced the PASS): `1e61eb5d2167d388f9d39d91e937f82e55aeae094c512dd6587734946d79638e`. Intermediate buggy revision `6721a7cb8d0e47eba4dd1e43f84744a5e89e27a5af67e81eb7ec5d3b2d03aa09` (see 3c).
+- Semantic lock gate (replaces 145's raw `cmp`): strips ONLY root `version` + `packages[''].version` from anchor/candidate/active-tree locks, then requires full equality → matched, so existing locked `node_modules` were symlinked into both detached checkouts (zero installs, T-153-SC).
+- `REPLAY=1` used on the `before` call only (bypasses the pre-edit active-tree check only; product bytes at execution HEAD were separately verified equal to candidate: `git diff --exit-code feefd23b -- . ':!.planning'` clean).
+
+### 3b. Route manifest + HTTP collection
+
+| Check | Observed |
+|---|---|
+| Manifest derivation | 31 explicit slugs per locale (incl. `index`) from each committed tree (`git ls-tree` vs worktree corpus asserted equal), + 2 slash aliases, + 2 `/nope-no-such-page` probes |
+| Manifest equality | before/candidate inventories `deepEqual` ✅ (66 unique routes) |
+| Statuses | **64 × HTTP 200, 2 × HTTP 404** on both trees; `redirect: 'manual'` (no following — any 3xx would have failed the exact-status assert) |
+| Content type | `text/html` on all 66 responses ✅ |
+| Chrome | `<article class="wiki-content">` + `wiki-sidebar` on all 66 ✅ |
+| 404 pages | localized `<h1>Page introuvable</h1>` / `<h1>Page not found</h1>` + `wiki-lang-switch--disabled … aria-disabled="true"` on both ✅ |
+| Collection window (UTC) | before capture complete 09:23:30Z; green compare 09:23:55Z (anonymous loopback, `accept-encoding: identity`, ephemeral ports) |
+
+### 3c. Carve-out comparison (Phase 148 sanctioned deltas only)
+
+- Fragment provenance asserted from the two Git trees before comparing: baseline `wiki-site.js` carries the plain `#wiki-search-results` div exactly once and never the `aria-live` literal; candidate carries the ` aria-live="polite"` literal exactly once; baseline `server.js` has no `crumbHomeLabel`/slug-sentence construction; candidate has both (148 audit).
+- Per-body occurrence counts asserted on BOTH sides (baseline: plain shell 1×, aria-live 0×; candidate: aria-live 1×; 404s additionally: empty crumb 1× baseline / named crumb 1× candidate, slug paragraph exactly once and only directly after the 404 `<h1>`).
+- Literal byte splices only — no whitespace/DOM/global attribute normalization.
+- **Verdict: PASS** — 66/66 normalized bodies byte-equal (`attributeDeltas: 66, audited404Deltas: 2, mismatches: []`), rejecting every other byte. Raw per-route SHA-256 maps: §3d (both sides).
+
+**Harness deviation (recorded, not masked):** the FIRST compare run (09:23:32Z, script `6721a7cb…`) returned FAIL with two residual mismatches — `/wiki/en/nope-no-such-page` (cand 5117 vs base 5113 bytes, first diff 4456) and `/wiki/fr/nope-no-such-page` (5260 vs 5253, first diff 4587). Root cause: a comparator bug in my adapted collector — the crumb fragment counts were asserted but the crumb byte splice was never applied (shell + slug-paragraph splices were). The diffs showed exactly the sanctioned 148 crumb fragments, proving the CANDIDATE bytes were correct and the COMPARATOR incomplete. First result preserved and diagnosed before any re-run; comparator fixed (final SHA above); baseline `before` capture immutable throughout; compare re-run → green. No candidate byte was ever altered, no scope changed. (Rule 1 auto-fix, documented in 153-02-SUMMARY.)
+
+Concrete route deltas (the only two non-attribute deltas allowed):
+
+| Route | Candidate fragment (reversed) | Baseline fragment (restored) |
+|---|---|---|
+| `/wiki/en/nope-no-such-page` | `<a href="/wiki/en/">Home</a>` + `<p>The page /wiki/en/nope-no-such-page does not exist.</p>\n` | `<a href="/wiki/en/"></a>` (no paragraph) |
+| `/wiki/fr/nope-no-such-page` | `<a href="/wiki/fr/">Accueil</a>` + `<p>La page /wiki/fr/nope-no-such-page n’existe pas.</p>\n` (U+2019) | `<a href="/wiki/fr/"></a>` (no paragraph) |
+
+Plus the shell attribute on ALL 66 bodies: ` …id="wiki-search-results" aria-live="polite"></div>` → ` …id="wiki-search-results"></div>`.
+
+### 3d. Raw SHA-256 per route (baseline f326fde1 / candidate feefd23b)
+
+| Route | St | Baseline SHA-256 | Candidate SHA-256 |
+|---|---|---|---|
+| `/wiki/en/` | 200 | `1112fc29f58860b66c1ccc75c58ce17b779379b0ced186ef6395b9fa842edece` | `57669147edfc0f77cd7d292d79afe5b9289b8970774edfd96a4fccd544db17ae` |
+| `/wiki/en/deploy-backup-destinations` | 200 | `6a4ffdabbfd79cebd051b539be3826991008a847cecdce134ac116b126b63023` | `7e6e48a102929ad3cc54c0d937fb96fee7dfd69548480dba145a803319392bd2` |
+| `/wiki/en/deploy-backups-restore` | 200 | `676503823dc17e18a62b7478cd1994356756d27860a7ed6af60633ee8b7fe23d` | `a3c9a6ac6f971cd95c51169830512970bfb645383e7d51cc0b8a69bc86c00790` |
+| `/wiki/en/deploy-first-run-accounts` | 200 | `c8e2ed2889e318cd04cb54c5f5cbac5f6411b9d61af4555c258cb4d86618b610` | `9463d108e19b1cb62a0826ee76034d4f8124f5e187f421c97c18e68a2858f9c3` |
+| `/wiki/en/deploy-key-custody-totp` | 200 | `787ded8b46f203b6bc25faddb09b9d73378cb1cbaeea5321ec955cd540f9af03` | `4f60d2fc75631c7e1452cf5a70f16eb5dc7481e470e0f7c95ca352a62a5d1fda` |
+| `/wiki/en/deploy-proxy-dns` | 200 | `b2189356b4f01b33f0f55ab6775641e28c3e76cb016b62c751fb0289ab8e8075` | `c1fc8acfcf7926b4067c711d5bdeb4699f4720c89c108d88f60bcc08325ff7c3` |
+| `/wiki/en/deploy-pwa` | 200 | `fdfdf7e52662dbd0508a4123651404b9d9553e50e5f74805e7786ed8dcf0f7c4` | `6128a92ee84dc03a3c431506fc1db3edb339eec5607405053e5836bbe52b30f8` |
+| `/wiki/en/deploy-quickstart` | 200 | `a97e3d2b5e2ad23eaff00966c9ae2a951c142e207f0cdad35cf16f2a2c04db44` | `d3eb47c2e9fee5be0a6d871df345d366136d61802dae7124d6b8e05df1ab277d` |
+| `/wiki/en/deploy-sso-oidc` | 200 | `69bba6584dbf43ae166ed3296f1778ca8c70e04baf8b51a29ebc103b3a01f1aa` | `8c4f6b0454566b6d6efecf21795059ddde817a0f9ae4b7af85ab453ccea004c9` |
+| `/wiki/en/deploy-troubleshooting-limits` | 200 | `b6db1610a18d95c2081edb9979e6ff19ff6a3f77504c9f50e2f42c098af43b18` | `218441fb6b85a21978315032fc2db2a6138f7799a5f8491918e7c9526621a983` |
+| `/wiki/en/deploy-updates-rollback` | 200 | `8d24a9994c79e9f53414a637f4508cab769e83df7f613096291ffc49c69c0c3b` | `4bd9264e0eb04c3eedea4d5e4e821ca25fb6985047230c2b63286b73de6b0170` |
+| `/wiki/en/deploy-vapid-push` | 200 | `657df558ef881a5b40a15531f379d5950c735329eaefbf72d1612dd66dda9c03` | `be9d4cc0712bfd75a0600f34c7a310abb67bc851f6789c46ebd9f24065d30a52` |
+| `/wiki/en/deploy-webhooks` | 200 | `cb6e348cc05b04a33d596e5bad58f12da7f42585b9d1de7f04a9ac1cf680d52a` | `81e218b4fe245abecadd564714fe4e8501a58fc8f6c54b2be9837dd824a01397` |
+| `/wiki/en/development` | 200 | `68e035c0592664c81ce9ce92a62443b1207564bd2f824d5384262cc339eddfd6` | `24633bef94c92769f796348297da6a599876130ca9f7704c3d83b927523edf84` |
+| `/wiki/en/favorites-my-tasks` | 200 | `dd27789eeb24959cc1bc5cf3f673f46fcb7b8de5673a66760df3c53c9e236a1c` | `aba11441eac7b6f386476e8d842c6cb83dfd9f843cde51adb0480c4f7970192f` |
+| `/wiki/en/getting-started` | 200 | `21d0fc867865ba9376843b57f0ab074f3246208e72848e8c0caac4d3ef2b12d7` | `9d45f5c33a55f98822940113e302b15752f014ad4154a9096c7ae27ae49caaf8` |
+| `/wiki/en/index` | 200 | `1112fc29f58860b66c1ccc75c58ce17b779379b0ced186ef6395b9fa842edece` | `57669147edfc0f77cd7d292d79afe5b9289b8970774edfd96a4fccd544db17ae` |
+| `/wiki/en/keyboard-shortcuts` | 200 | `8495e744b4cad74c508f363c7ba0cde4748d342a9aabb0fd11588e2bc0ce15a6` | `5f3417bbd8a0ebf4cb98a7aa1bda35891a5bf40cd78efef449b2eec6624b6332` |
+| `/wiki/en/mcp-command-manual` | 200 | `d005548b5cca6f4f0fdda11750d504d1a65f810453f6d749cceb034a4d155e00` | `0c7034228334f2993bc7f1c43c4a3387d2bd3b3ecd5f0708cc040dce62fba1c5` |
+| `/wiki/en/mcp-concepts` | 200 | `724f41d02aa0265c405f9cef9e1431a2f727ca5310aab0fdaaa4123b05a977b6` | `e6a04771dbcfdc05c680eaf5af9166a3c7ec1ac92daf9045b365283f9929c3fb` |
+| `/wiki/en/mcp-connect-agent` | 200 | `6831a3f467a8dc93e2d21d434b4ecbae45a77c0776c240f6a924d63e375b99cb` | `ec2fbb69e22b5671228eab5fee35ad7ffa16d57b3c89198627839d4db4daa109` |
+| `/wiki/en/members-roles` | 200 | `df1e648340407e8728fb7ce0f6046ee0da7581e45292570fe113312793298051` | `fa92fc442f91bdb63b6211097ec9b67eeec74e189f2ea976afdd6e215b4955d5` |
+| `/wiki/en/nope-no-such-page` | 404 | `ed7a990a56dcd62512fe6a77622f4d309c7b42c43d03d9d70934c43d1fa95a9a` | `0daeca28f4233b561e4b812653be4355b0a5f21e8f5cecc5d75c4e9fac6135fe` |
+| `/wiki/en/notifications-inbox` | 200 | `af2feabb49b0e62ebd3e016078eceb1dde9a8f0ea40d8dfa96bfb75acf74fa99` | `5f90e80bb05e239c49ab12d128d7e6069c1397c9e772877110b49da046950616` |
+| `/wiki/en/postgres-backend` | 200 | `a7dfa87bc706e78c5bb37e47aa667473c1c918b8a3530a9892fabd4c49db16a9` | `4c184682cc3c085ac3ba877bd2c3f55c01618f132cedca168083e6e71c6c0647` |
+| `/wiki/en/projects-and-views` | 200 | `8599e4642a8409a2a83cf1ee604e5bdbccb4c51292a05f860cdb4487352ea4f1` | `880bb644e024754e8d34a0da934bc072a75d386984a82d0133b1c953bf62a55c` |
+| `/wiki/en/pwa-install` | 200 | `d043a59a0f1f703b89d71edfd224a8679d17f72ef89fe203f8e77a8b20abbb68` | `a8b31d2f16608de13959abcac749bfb07cb5d5c3bc4d3d57938fec822dc2a3d7` |
+| `/wiki/en/search-command-palette` | 200 | `1e65af4f33cc7fd114b52b9c3f2667536803548bfa8b336575ee1e2a830cb417` | `a7c555817da7c490e1bae66291dd9fa6731fd6385d67b27ef445ef4607900a83` |
+| `/wiki/en/settings` | 200 | `8e5a68718260aadff73fa92f965e4e8b96f8a7fe1a30add7da73957702852b50` | `7f096e9e71a8c48a52fc961d9fa8791b724a1be9aebf61073f522729601d17f1` |
+| `/wiki/en/tasks` | 200 | `042d51aae5bacc0d45c159781a6f5d33ab2a7247534d36ba3b98706b717b9fb6` | `6ce132b19932fbb0c94e8f1e16fb841412ffb5c2073e334bce22ce1fca14ee63` |
+| `/wiki/en/teams` | 200 | `7ea5f47014d6a055217522bea14b8dbc0e1d67812053b33e20bae68d14613deb` | `547d7034502b539b37baab8357db73f2cf185997608a63a09c8f843eb595983a` |
+| `/wiki/en/templates` | 200 | `527f4d2f44ef342339dd6eab2be7e8005ae5e8d3d3063a323be1da3c57195a2b` | `3d1f0347b71c1f86a505a629493a832872ccb47ba72d31c94277ba7bdeb2d503` |
+| `/wiki/en/workspace-navigation` | 200 | `eed2f8d3ea8debfad637576f0e02157ae1160103f13c304f57328fc17b4ac32f` | `9d89aff47503ffd79785245906a5d2f9e5079602602e7594fc9115c319bf6588` |
+| `/wiki/fr/` | 200 | `386fcc0231c94cee43f34ff250688d61aa2d3420678d5089701c3a350319ca67` | `92cba0ccb4d5a31d4b7f39f7f82f7e48b4c77bbe2953d4bd34c18a9c7e4dd42e` |
+| `/wiki/fr/deploy-backup-destinations` | 200 | `ab53b403353b43c38ce13693766644970d40f3f10ade8f21b5478ce40f568cb1` | `731dd4874917c7229be155d94e7f3cc4e8b75088934d23d16c34dcb6cf85671e` |
+| `/wiki/fr/deploy-backups-restore` | 200 | `b796ce1f9f59ebe895ed1ea1c570a987290379eb0ce849f290d8e9bf6141bd40` | `828d85cde676a131ecc716de8f73c1d221ee3b261e0a9c52eced952b36c73a93` |
+| `/wiki/fr/deploy-first-run-accounts` | 200 | `fb3a09c38180fe54dec9521bd461383c4f2830ed8c8cd1890d5ef879ae84db6b` | `aeb352879b44f0d3826ad55ede79c1e14e4da24980ca13ae0bb5cc1af17de0f9` |
+| `/wiki/fr/deploy-key-custody-totp` | 200 | `fdf9d2319bf53b2f3ea61559212c9cc742abcee5abebd8422a0ebcb8551e5d1c` | `b609e014dd89e98860e897707e95af8a40eeae594a00903feaae286dbdc966f8` |
+| `/wiki/fr/deploy-proxy-dns` | 200 | `b0e5b843637bc87ccd3016162e799c308fb0e35f27297981b404e2da76fff05d` | `8a556b1b2f86ac9cf4937c811717db320e3fa155f3d4d6a411127ada768d44a4` |
+| `/wiki/fr/deploy-pwa` | 200 | `baf377d8c7198c170a4ccfcea14128d425e93e043d935b400ffaf32e0c21399d` | `8c50f40ea946e1a07771d5398b0e78dbdcc391b6a0c0f60568c31d284558c5eb` |
+| `/wiki/fr/deploy-quickstart` | 200 | `29a0e452f288d70852df8c55dd2c591ae7c23fa3be7f46e81cfe8b395c7d9010` | `8cd826b3585a02f56748058efc081fb14cdbafef7c2bae257802ff8c2da06ff0` |
+| `/wiki/fr/deploy-sso-oidc` | 200 | `7a069a3e3960163d149f8d2116e97a5bc41cbd10f1b7277ec7639606308e3f7e` | `f8f3d71ae567a6cddb3734d9ad8543211443f2138e17bc16d3b7dd4161e3f74a` |
+| `/wiki/fr/deploy-troubleshooting-limits` | 200 | `c49c75554fe110d0adea0d4bdd25a2934db61f04335f077d5077800874e05882` | `10ee833d009d2c2a9ac901a1cfe150e9be68d31446627df96e54cc136c0b5f4e` |
+| `/wiki/fr/deploy-updates-rollback` | 200 | `a074eed71b2207ef98b1d7733940838ed261c5511685808afd75168b4f1f8305` | `a9f480225116f1a72ccb09985d1ff25c18040f058d51b9b1f424a8eac01338a7` |
+| `/wiki/fr/deploy-vapid-push` | 200 | `effec02c36a42c7dce6bf0a4b9a562f52b031eaf090f8420a2fcf72e1945c997` | `f6eb385fdc5986fd738e7e40aa763ac24108c1e3f206141e5183967315a9d11a` |
+| `/wiki/fr/deploy-webhooks` | 200 | `d635058fcb0f77035a48bc8084880f342639e356602e028119aa5623b620138c` | `1e0a105d22384c63c469119af8c2b752495ff9e7c75aaa864b0122a955ea909d` |
+| `/wiki/fr/development` | 200 | `f8046a337f0c955c357b5670af8b700c68e841e759667d7b7cc63aae72dbc05b` | `936a0ed0591a28f14c0d24e6ff3ffc2634f978fc9bdd93583bb614b3806d03a1` |
+| `/wiki/fr/favorites-my-tasks` | 200 | `582962f7556db4c009895cb12783eda1a6202112ba7f11c72d8a3d249b1a8969` | `7b44b4e2a8a8f16d13bc47bd2b616a8b9f041fa0794d9a1b6d4d68223e2f11d1` |
+| `/wiki/fr/getting-started` | 200 | `55363b7cf8d24c74d1b50ec823eeb3931b40b775e587ecdce51c7c2a216dbc21` | `13c8b34cd5743276967a513bfb7f090c128706a2553b1d3c93101f85f43b4b73` |
+| `/wiki/fr/index` | 200 | `386fcc0231c94cee43f34ff250688d61aa2d3420678d5089701c3a350319ca67` | `92cba0ccb4d5a31d4b7f39f7f82f7e48b4c77bbe2953d4bd34c18a9c7e4dd42e` |
+| `/wiki/fr/keyboard-shortcuts` | 200 | `e322ebf24e257ca93914534bea440459446e176c967d7da966fa973033e917c3` | `b9b4111f25c778b2c70c4e358c384c3c4c0d4046e409c6ac139954b35d6da805` |
+| `/wiki/fr/mcp-command-manual` | 200 | `969bb79d18adb8d8b4389812d8018960b086c5bf38bf2b4184b91194e7843232` | `9419d015a69ac0db3db9cd95750f8304adbb6f97222841ef44a8d6482646fcbc` |
+| `/wiki/fr/mcp-concepts` | 200 | `c776cdcbdf636f052552f0036d4966094f35f4e5ce84cb2c8bc55134ea4b482f` | `7272bab24d9a36ef7cd11364c72f9d2eaa150d13dcf2fb4942d469620c39f051` |
+| `/wiki/fr/mcp-connect-agent` | 200 | `a323bde69e02560ae07f182e72c5780b3485e0d811ddcb4a3b60cf05beafc185` | `7bac16b4b651418c28110815825ac90bfd33bbb867f9b4e57dd0cb53349ef040` |
+| `/wiki/fr/members-roles` | 200 | `f0cb8ba9fc77c455beea8b796ce2b55465e67af8a85ebb9a22d9e3c2d26a6d74` | `cadcfe8381fe54ecd487ac53801117cce975c2253d292e60f6cf488bae1584b7` |
+| `/wiki/fr/nope-no-such-page` | 404 | `7362625128c14369a0851e1b10cbbc7b09ee2480e68b6f731675e21c98feeca3` | `d6be3b1a685d1a92e071b5858ba868c0677fccd676e6df9ec74fed74a3d8b85c` |
+| `/wiki/fr/notifications-inbox` | 200 | `524fcacc189083ab421a3c625e1b5e44b3d87d64b51fc6c3f91073228e5e4bee` | `e68197e02ac3160579ad7e326a1287895bab795ac823efbd630780a20ff27734` |
+| `/wiki/fr/postgres-backend` | 200 | `6c4b3994e9752da76e95eb47f5a2ffbf365543f0a8babfae925b2f418f92a270` | `a0b99e1d894445d49766c0b89f4d8627ae7a0e0d813ca7eb1701886a52d86544` |
+| `/wiki/fr/projects-and-views` | 200 | `8b9d8dcbe42827fbcc2228639f02054a501b52e0563b84454633af6c4bb17f17` | `54bfc3ddd46e8f0d8840a0cea4864b5963f701133c295d4a494943a93be33336` |
+| `/wiki/fr/pwa-install` | 200 | `a8444cdf70da9aa120eb9ca74dee80a32c423563a61a661d7ba4f3db858a755a` | `be07a3e036ced2d7a8460656673c265aa9c97d30828d9a1aed31a0ac06523425` |
+| `/wiki/fr/search-command-palette` | 200 | `bf998417ff6140bb00aa01aa31b381401013099f41f66920795a5cce45a05747` | `4e6fa9d0fa6d7bcfcb6aca080618447d1d8382facf969b2e443a0213b7bc231b` |
+| `/wiki/fr/settings` | 200 | `a8eded5fa741dcce1623f565191ff64ee1e0d6441a1738ace247f23ccdd28e3b` | `aab69cbc3cea9796a35849a852079f323a6c04ac058d094d9441f1c526b2b898` |
+| `/wiki/fr/tasks` | 200 | `5477eb6fb1caf5b411d02d799263228fee820a737bbae0731300f68a0dc95c0a` | `46aa154722e34336515061b8131ec0490efda1ac1c278dc1b56cb2912bbf76c7` |
+| `/wiki/fr/teams` | 200 | `466f32a1f690b4df35b8d29ad0247a50986582a47bdfb82127d1aac5d578b139` | `588d6070aea472bbe593863be9cdb3990ee15b2407e01f307f5be426db5c8f2f` |
+| `/wiki/fr/templates` | 200 | `bb07959b1cc563e2731d2800b04b599c3c0d43d98693f465770e0b4568b60ba3` | `9a9dfc4054e8917e6e2e5e239f4ef71c59c8ba8b16a31df14026d83852f50e19` |
+| `/wiki/fr/workspace-navigation` | 200 | `d4bec5584b503d4b0f4c88364108d2aa2f1b1405469c5d07d8cb197b124f5e64` | `ad5bfd541f5b878ab89b99d7c05bdae0ccdbc7c1f0cd31932b519efcb72fbfa0` |
+
+### 3e. Browser fence (fresh build + default gate, same candidate tree)
+
+- Fresh detached candidate checkout at `feefd23b` (clean, `node_modules` symlinked, no inherited build artifacts); `npm run build` 09:24:06Z→09:24:11Z exit 0 (fresh `dist/` built in that tree).
+- `npm run e2e:wiki` (default gate — no `--smoke`/`--list`) 09:24:14Z→09:24:44Z, **exit 0**, runner banner: `wiki e2e: mode=gate --repeat-each=10 --retries=0 --workers=1 (staged root: /tmp/wiki-e2e-zrGHWw)`.
+- **80/80 passed (29.2s)** — 8 cases × 10 repeats at retries=0, workers=1; zero ✘, zero skipped, zero retries/flakes in the log. Covers both locales, zero-hit empty state + recovery, abort/error recovery, settled/stale search, disabled-switcher unpaired twin, and real 404 breadcrumbs (D-12 browser fence).
+
+**Task 153-02-01 verdict: GREEN** — exact carve-out accounting proven on all 66 real routes, exact candidate identity, 10× zero-retry wiki browser success at `feefd23bc89e2b1f714a3b557de7074cfdb407f3`.
+
+### 3f. Render gate source (verbatim, reproducibility)
+
+```bash
+# BEGIN PHASE 153 RENDER GATE (153-02-01 — adapted from the Phase 145 embedded collector)
+# Baseline: peeled v3.21.5 f326fde1faa547926ad5969b0964067ca6ff9b2f (last shipped pre-148 renderer,
+# the v3.22 milestone anchor). Candidate: frozen feefd23bc89e2b1f714a3b557de7074cfdb407f3.
+# Modes: before (capture baseline bodies) | compare (candidate bodies, exact carve-out normalization).
+# REPLAY=1 bypasses ONLY the pre-edit active-tree check; never lock, manifest, status or byte checks.
+set -euo pipefail
+mode=${1:?expected before or compare}
+capture=$(realpath "${2:?expected an owned temporary capture directory}")
+repo=$(git rev-parse --show-toplevel)
+cd "$repo"
+anchor=f326fde1faa547926ad5969b0964067ca6ff9b2f
+candidate=feefd23bc89e2b1f714a3b557de7074cfdb407f3
+work=''
+cleanup() {
+  if [[ -n "$work" ]]; then
+    if [[ -L "$work/tree/node_modules" ]]; then unlink "$work/tree/node_modules"; fi
+    if [[ -e "$work/tree/.git" ]]; then
+      git worktree remove --force "$work/tree"
+    fi
+    rmdir "$work"
+  fi
+}
+trap cleanup EXIT
+[[ -d "$capture" && -d "$repo/node_modules" ]]
+git cat-file -e "$anchor^{commit}"
+git cat-file -e "$candidate^{commit}"
+
+# Strict SEMANTIC lock comparison: strip ONLY root `version` and `packages[''].version`
+# from both sides, then require full equality before linking the existing locked modules.
+# A raw cmp would reject the sanctioned release bump; anything else must NOT share modules.
+lock_semantic_eq() {
+  node -e '
+  const { execFileSync } = require("node:child_process");
+  const fs = require("node:fs");
+  const read = (src) => {
+    const l = JSON.parse(src.startsWith("refs/") || /^[0-9a-f]{40}$/.test(src)
+      ? execFileSync("git", ["show", src.replace(/^refs\//, "") + ":package-lock.json"], { encoding: "utf8" })
+      : fs.readFileSync(src, "utf8"));
+    delete l.version; delete l.packages[""].version;
+    return JSON.stringify(l);
+  };
+  process.stdout.write(read(process.argv[1]) === read(process.argv[2]) ? "1" : "0");
+  ' "$1" "$2"
+}
+[[ "$(lock_semantic_eq "$anchor" "$candidate")" == "1" ]] || { echo "FATAL: version-exempt package-lock mismatch baseline↔candidate — refusing to share node_modules" >&2; exit 3; }
+[[ "$(lock_semantic_eq "$candidate" "$repo/package-lock.json")" == "1" ]] || { echo "FATAL: version-exempt package-lock mismatch candidate↔active tree — refusing to share node_modules" >&2; exit 3; }
+
+if [[ "$mode" == before ]]; then
+  [[ ! -e "$capture/manifest.json" ]]
+  if [[ "${REPLAY:-0}" != 1 ]]; then
+    git diff --exit-code "$candidate" -- . ':!.planning'
+    [[ -z $(git ls-files --others --exclude-standard -- . ':!.planning') ]]
+  fi
+  work=$(mktemp -d /tmp/opencode/phase153-tree.XXXXXX)
+  git worktree add --quiet --detach "$work/tree" "$anchor"
+  ln -s "$repo/node_modules" "$work/tree/node_modules"
+  source=$work/tree
+  sha=$anchor
+else
+  [[ "$mode" == compare ]]
+  [[ -f "$capture/manifest.json" ]]
+  work=$(mktemp -d /tmp/opencode/phase153-tree.XXXXXX)
+  git worktree add --quiet --detach "$work/tree" "$candidate"
+  ln -s "$repo/node_modules" "$work/tree/node_modules"
+  source=$work/tree
+  sha=$candidate
+fi
+
+env -i PATH="$PATH" HOME="$HOME" TMPDIR=/tmp/opencode TZ=UTC \
+  node --input-type=module - "$source" "$capture" "$mode" "$sha" "$anchor" "$candidate" <<'NODE'
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const [root, capture, mode, sha, anchor, candidate] = process.argv.slice(2);
+const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' });
+const show = (t, p) => execFileSync('git', ['-C', root, 'show', `${t}:${p}`], { encoding: 'utf8' });
+const count = (h, n) => (n ? h.split(n).length - 1 : 0);
+const manifest = join(capture, 'manifest.json');
+const routes = [];
+
+/* --- 66-route manifest, derived independently from each committed tree --- */
+git('diff', '--exit-code', 'HEAD', '--', 'docs/wiki');
+for (const lang of ['en', 'fr']) {
+  const dir = 'docs/wiki/' + lang;
+  const names = git('ls-tree', '-r', '--name-only', 'HEAD', '--', dir)
+    .trim().split('\n').filter(name => name.endsWith('.md')).sort();
+  const actual = readdirSync(join(root, dir)).filter(name => name.endsWith('.md'))
+    .map(name => dir + '/' + name).sort();
+  assert.deepEqual(actual, names, lang + ' working corpus differs from Git');
+  assert.equal(names.length, 31, lang + ' slug count');
+  for (const name of names) {
+    const slug = name.slice(dir.length + 1, -3);
+    assert.match(slug, /^[a-z0-9-]+$/);
+    routes.push({ route: '/wiki/' + lang + '/' + slug, status: 200 });
+  }
+  assert.ok(names.includes(dir + '/index.md'));
+  routes.push({ route: '/wiki/' + lang + '/', status: 200 });
+  routes.push({ route: '/wiki/' + lang + '/nope-no-such-page', status: 404 });
+}
+routes.sort((a, b) => (a.route < b.route ? -1 : a.route > b.route ? 1 : 0));
+assert.equal(routes.length, 66);
+assert.equal(new Set(routes.map(({ route }) => route)).size, 66);
+assert.equal(routes.filter(({ status }) => status === 200).length, 64);
+assert.equal(routes.filter(({ status }) => status === 404).length, 2);
+
+if (mode === 'before') {
+  assert.equal(sha, anchor, 'before capture must come from the peeled v3.21.5 anchor');
+  writeFileSync(manifest, JSON.stringify({ sha, routes }, null, 2) + '\n', { flag: 'wx' });
+} else {
+  const stored = JSON.parse(readFileSync(manifest, 'utf8'));
+  assert.equal(stored.sha, anchor, 'before capture is not from the peeled v3.21.5 anchor');
+  assert.deepEqual(routes, stored.routes, 'before and candidate route inventories differ');
+}
+
+/* --- exact carve-out fragments, sourced from the two Git trees (148 audit) --- */
+const SHELL_CAND = '<div class="wiki-search-results" id="wiki-search-results" aria-live="polite"></div>';
+const SHELL_BASE = '<div class="wiki-search-results" id="wiki-search-results"></div>';
+const CRUMB_FULL = lang => `<a href="/wiki/${lang}/">${lang === 'fr' ? 'Accueil' : 'Home'}</a>`;
+const CRUMB_EMPTY = lang => `<a href="/wiki/${lang}/"></a>`;
+const SLUG_P = (lang, slug) =>
+  lang === 'fr'
+    ? `<p>La page /wiki/${lang}/${slug} n’existe pas.</p>\n`
+    : `<p>The page /wiki/${lang}/${slug} does not exist.</p>\n`;
+const H1 = lang => `<h1>${lang === 'fr' ? 'Page introuvable' : 'Page not found'}</h1>\n`;
+
+const siteA = show(anchor, 'src/core/wiki-site.js');
+const siteC = show(candidate, 'src/core/wiki-site.js');
+assert.equal(count(siteA, SHELL_BASE), 1, 'baseline tree: plain shell literal must appear exactly once');
+assert.equal(count(siteA, SHELL_CAND), 0, 'baseline tree must not carry the aria-live shell literal');
+assert.equal(count(siteC, SHELL_CAND), 1, 'candidate tree: aria-live shell literal must appear exactly once');
+assert.equal(count(siteC, SHELL_BASE), 0, 'candidate tree plain shell literal must be absent');
+const serverA = show(anchor, 'server.js');
+const serverC = show(candidate, 'server.js');
+assert.ok(!serverA.includes('crumbHomeLabel'), 'baseline server must not pass crumbHomeLabel');
+assert.ok(serverC.includes("crumbHomeLabel: lang === 'fr' ? 'Accueil' : 'Home'"), 'candidate server crumb opt (148 audit)');
+assert.ok(!serverA.includes("'The page /wiki/'") && !serverA.includes("'La page /wiki/'"), 'baseline server has no slug-sentence construction');
+assert.ok(serverC.includes("'The page /wiki/'") && serverC.includes("'La page /wiki/'"), 'candidate server slug-sentence construction (148 audit)');
+
+/* --- anonymous owned loopback collection --- */
+const { startServer } = await import(pathToFileURL(join(root, 'test/helpers/server.mjs')).href);
+const server = await startServer();
+const hashes = {};
+let compared = 0;
+let attrDeltas = 0;
+let audited404 = 0;
+const mismatches = [];
+const normDir = join(capture, 'normalized');
+if (mode === 'compare') mkdirSync(normDir, { recursive: true });
+try {
+  for (const [i, { route, status }] of routes.entries()) {
+    const res = await fetch(server.base + route, {
+      method: 'GET', credentials: 'omit', redirect: 'manual',
+      headers: { 'accept-language': 'en', 'accept-encoding': 'identity' },
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(res.status, status, route + ' status');
+    assert.match(res.headers.get('content-type') || '', /^text\/html(?:;|$)/i, route + ' content-type');
+    const body = Buffer.from(await res.arrayBuffer());
+    const html = body.toString('utf8');
+    assert.ok(body.includes('<article class="wiki-content">'), route + ' wiki article');
+    assert.ok(body.includes('wiki-sidebar'), route + ' wiki chrome');
+    const lang = route.startsWith('/wiki/fr/') ? 'fr' : 'en';
+    const slug404 = route.split('/').pop();
+    if (status === 404) {
+      assert.ok(html.includes(lang === 'fr' ? '<h1>Page introuvable</h1>' : '<h1>Page not found</h1>'), route + ' localized headline');
+      assert.ok(html.includes('class="wiki-lang-switch wiki-lang-switch--disabled" aria-disabled="true"'), route + ' disabled switch');
+    }
+    const sha256 = createHash('sha256').update(body).digest('hex');
+    hashes[route] = sha256;
+    const hashFile = mode === 'before' ? join(capture, 'hashes.before.json') : join(capture, 'hashes.candidate.json');
+    writeFileSync(hashFile, JSON.stringify(hashes, null, 2) + '\n');
+
+    if (mode === 'before') {
+      /* occurrence counts on the BASELINE side */
+      assert.equal(count(html, SHELL_BASE), 1, route + ' baseline shell literal count');
+      assert.equal(count(html, SHELL_CAND), 0, route + ' baseline must not carry the aria-live tag');
+      writeFileSync(join(capture, i + '.body'), body);
+      continue;
+    }
+
+    /* --- candidate side: occurrence counts, then exact literal byte splices --- */
+    assert.equal(count(html, SHELL_CAND), 1, route + ' candidate aria-live tag count');
+    let norm = html.split(SHELL_CAND).join(SHELL_BASE);
+    attrDeltas += 1;
+    if (status === 404) {
+      const crumbFull = CRUMB_FULL(lang);
+      const crumbEmpty = CRUMB_EMPTY(lang);
+      const slugP = SLUG_P(lang, slug404);
+      const h1 = H1(lang);
+      const base = readFileSync(join(capture, i + '.body')).toString('utf8');
+      /* baseline side counts for the audited 404 fragments */
+      assert.equal(count(base, crumbEmpty), 1, route + ' baseline empty crumb count');
+      assert.equal(count(base, crumbFull), 0, route + ' baseline named crumb must be absent');
+      assert.equal(count(base, slugP), 0, route + ' baseline must not contain the slug paragraph');
+      /* candidate side counts + location (slug paragraph sits directly after the h1) */
+      assert.equal(count(norm, crumbFull), 1, route + ' candidate named crumb count');
+      assert.equal(count(norm, crumbEmpty), 0, route + ' candidate empty crumb must be absent');
+      assert.equal(count(norm, h1 + slugP), 1, route + ' slug paragraph not directly after the 404 heading');
+      norm = norm.split(crumbFull).join(crumbEmpty);
+      norm = norm.split(h1 + slugP).join(h1);
+      audited404 += 1;
+    }
+    writeFileSync(join(normDir, i + '.body'), Buffer.from(norm, 'utf8'));
+    compared += 1;
+    const baseBuf = readFileSync(join(capture, i + '.body'));
+    if (!Buffer.from(norm, 'utf8').equals(baseBuf)) {
+      const a = Buffer.from(norm, 'utf8');
+      let off = -1;
+      for (let k = 0; k < Math.min(a.length, baseBuf.length); k++) {
+        if (a[k] !== baseBuf[k]) { off = k; break; }
+      }
+      mismatches.push({ route, candLen: a.length, baseLen: baseBuf.length, firstDiff: off });
+    }
+  }
+} finally {
+  await server.stop();
+}
+
+if (mode === 'before') {
+  console.log(JSON.stringify({ mode, sha, routes: routes.length, http200: 64, http404: 2 }));
+  console.log('Before captured: 66 anonymous HTML bodies (64 HTTP 200, 2 HTTP 404) + SHA-256 map');
+} else {
+  const verdict = {
+    mode, baseline: anchor, candidateHead: sha, routes: routes.length,
+    http200: 64, http404: 2, attributeDeltas: attrDeltas,
+    audited404Deltas: audited404, normalizedCompared: compared,
+    mismatches, verdict: mismatches.length === 0 ? 'PASS' : 'FAIL',
+  };
+  writeFileSync(join(capture, 'verdict.json'), JSON.stringify(verdict, null, 2) + '\n');
+  console.log(JSON.stringify(verdict));
+  assert.equal(compared, 66);
+  assert.equal(attrDeltas, 66, 'expected exactly one shell attribute delta per body');
+  assert.equal(audited404, 2, 'expected exactly the two audited 404 route deltas');
+  assert.equal(mismatches.length, 0, 'residual byte mismatch after sanctioned carve-out: ' + JSON.stringify(mismatches));
+  console.log('Carve-out parity PASS: 64/64 successful + 2/2 404 bodies byte-equal after 66 attribute reversals + 2 audited 404 reversals');
+}
+NODE
+# END PHASE 153 RENDER GATE
+```

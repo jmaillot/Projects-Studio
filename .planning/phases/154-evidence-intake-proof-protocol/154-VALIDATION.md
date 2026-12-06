@@ -3,9 +3,9 @@ phase: "154"
 slug: "evidence-intake-proof-protocol"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-06"
 ---
 
@@ -42,8 +42,8 @@ Derived from [154-RESEARCH.md](./154-RESEARCH.md) §Validation Architecture. Doc
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 154-01-01 | 01 | 1 | FLK-07 | T-154-* | Evidence integrity: provenance from archives, unknowns labeled, no raw CI dumps | artifact | FLK-03 record + PROTOCOL.md assertions in plan `<automated>` | ✅ | ⬜ pending |
-| 154-01-02 | 01 | 1 | FLK-07 | T-154-* | Evidence integrity: link-not-copy provenance for all five records | artifact | Record inventory/shape + archive-link assertions in plan `<automated>` | ✅ | ⬜ pending |
+| 154-01-01 | 01 | 1 | FLK-07 | T-154-* | Evidence integrity: provenance from archives, unknowns labeled, no raw CI dumps | artifact | FLK-03 record + PROTOCOL.md assertions in plan `<automated>` | ✅ | ✅ green |
+| 154-01-02 | 01 | 1 | FLK-07 | T-154-* | Evidence integrity: link-not-copy provenance for all five records | artifact | Record inventory/shape + archive-link assertions in plan `<automated>` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -75,11 +75,27 @@ Existing infrastructure covers all phase requirements — no Wave 0 tests or fix
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references — N/A (no Wave 0)
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 1s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references — N/A (no Wave 0)
+- [x] No watch-mode flags
+- [x] Feedback latency < 1s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-12-06
+
+## Validation Audit 2026-12-06
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | 2 |
+| Resolved | 2 |
+| Escalated | 0 |
+
+Audit method (docs-only phase, D-08 — artifact/Git checks only, no runtime tests):
+
+- **154-01-01 (FLK-07, Task 1):** Plan's Task 1 `<automated>` block executed verbatim from repo root — PASS on all assertions: anchor preflight `git diff --exit-code 91f0fc8f -- . ':!.planning'` clean; `Status: open` exact match; `](PROTOCOL.md)` link; `EADDRINUSE 127.0.0.1:35055` signature present; both SHAs (`91f0fc8f…` anchor, `feefd23b…` gate measurement) in both FLK-03.md and PROTOCOL.md; live archive links to 149 deferred-items and 153-EVIDENCE resolve relative to the evidence file; protocol tokens `20/20`, `@jmaillot`, `canonical_refs` and all four closure classes (`test-bug`, `product-bug`, `environment-class`, `unresolved`) present.
+- **154-01-02 (FLK-07, Task 2):** Plan's Task 2 `<automated>` block executed verbatim — PASS: exact six-file directory listing; per-record `Status: open`; exact ordered six-H2 skeleton for all five records; both SHAs in each record; PROTOCOL link in each; per-record archive link resolves (`test -f` + link grep, all five); FLK-06 run IDs `47573795758`/`47573795731`; UPL-01 `isolated-result-unknown` + `](FLK-06.md)` link.
+- **Scope audit (plan verification §2):** PASS — `git diff --name-status 2d1f5475…` shows exactly the six allowlisted evidence files plus expected GSD metadata (154-01-SUMMARY.md, 154-SECURITY.md, STATE.md); `.planning/.gsd-allow-shrink` pre-existing untracked, untouched; `git diff --check` clean; non-planning diff empty; anchor diff clean.
+- **Manual-verify behaviors spot-checked:** FLK-05 keeps `claims.length` red identity (both reds distinct); FLK-06 explicitly separates the expected 413 contract from the archived red's unknown failing stage/error; unknowns labeled `not recorded in cited archive`/`CI not applicable`; no record claims a fix, closure or new attempt. Both findings confirm the Manual-Only rows below as judgment checks (not automatable), not gaps.
+

@@ -12,7 +12,7 @@
 - [ ] **FLK-04**: restore-overwrite :882 restore_lock transient is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 150)
 - [ ] **FLK-05**: restore-overwrite :1003 outbox-claims transient is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 151)
 - [ ] **FLK-06**: uploadTooLarge 413 same-SHA CI divergence is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 151)
-- [ ] **FLK-07**: every fix carries a per-signature evidence file (experiment matrix, cause class, confidence, evidence links); zero retry masking, zero assertion weakening; first-attempt CI reds preserved, never relabeled
+- [x] **FLK-07**: every fix carries a per-signature evidence file (experiment matrix, cause class, confidence, evidence links); zero retry masking, zero assertion weakening; first-attempt CI reds preserved, never relabeled
 
 ### Retained-Item Dispositions
 
@@ -47,7 +47,7 @@
 | FLK-04 | Phase 156 | Pending |
 | FLK-05 | Phase 156 | Pending |
 | FLK-06 | Phase 157 | Pending |
-| FLK-07 | Phase 154 | Pending |
+| FLK-07 | Phase 154 | Complete |
 | D89-01 | Phase 158 | Pending |
 | WAL-02 | Phase 158 | Pending |
 | UPL-01 | Phase 157 | Pending |

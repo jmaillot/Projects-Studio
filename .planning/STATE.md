@@ -3,14 +3,17 @@ gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 status: unknown
-stopped_at: Phase 154 context gathered
-last_updated: "2026-12-06T13:43:21.830Z"
-state_head: bbac1339abcf704070fe6e114f1b52303c3fb5cb
+stopped_at: Phase 154 complete, ready to plan Phase 155
+last_updated: "2026-12-06T14:27:33.288Z"
+state_head: de74bbf2f402c6a13b2fe4976452d688f5130632
 progress:
   total_phases: 6
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  completed_phases: 1
+  total_plans: 1
+  completed_plans: 1
+  percent: 17
+current_phase: 155
+current_phase_name: Port Ownership Chase (groups-config-api EADDRINUSE)
 ---
 
 # STATE.md — Projects Studio
@@ -67,7 +70,7 @@ progress:
 ## Session Continuity
 
 **Last session:** 2026-12-06 (154-01 execution)
-**Stopped at:** Phase 154 Plan 01 complete — six evidence deliverables + PROTOCOL.md at `.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/`
+**Stopped at:** Phase 154 complete, ready to plan Phase 155
 **Resume file:** .planning/phases/154-evidence-intake-proof-protocol/154-01-SUMMARY.md
 
 - **Last action:** Executed 154-01 (commits 04ecaaca, a9990530): FLK-03/04/05/06/UPL-01 records opened + PROTOCOL.md written; anchor 91f0fc8f frozen; Phase 153 gate at feefd23b attributed separately; Phase 159 archive-collision handoff documented.

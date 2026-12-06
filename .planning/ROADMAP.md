@@ -10,7 +10,7 @@
 - [x] **Phase 154: Evidence Intake & Proof Protocol** - Freeze baseline signatures, open the four evidence records, and lock the red-before/green-after + ×20 proof discipline (completed 2026-12-06)
 - [x] **Phase 155: Port Ownership Chase (groups-config-api EADDRINUSE)** - Root-cause and fix the :35055 EADDRINUSE transient with an owned bind/teardown discriminator (completed 2026-12-06 — **closed as blocked**: chase keep-open, FLK-03 not fixed, no mechanism captured in 722 boots; reopening trigger recorded in 155-ROUTE.md)
 - [x] **Phase 156: Restore Lock & Outbox Chase (two independent proofs)** - Root-cause and fix the restore-overwrite :882 restore_lock and :1003 outbox-claims transients as two distinct effect boundaries (completed 2026-12-06)
-- [ ] **Phase 157: Upload 413 Chase & Isolation Verdict** - Root-cause the uploadTooLarge 413 same-SHA divergence and take `isolated-result-unknown` to a definite verdict
+- [x] **Phase 157: Upload 413 Chase & Isolation Verdict** - Root-cause the uploadTooLarge 413 same-SHA divergence and take `isolated-result-unknown` to a definite verdict (completed 2026-12-06)
 - [ ] **Phase 158: D-89 & WAL Dispositions** - Route the D-89 terminal bundle via the repaired `asReaderApi` seam for owner adjudication and close the Phase 147 WAL watch with a scoped replay
 - [ ] **Phase 159: Disposition Ledger & Integrated Qualification** - Assemble the owner-reviewed ledger and qualify the candidate SHA on the unchanged ordinary gate
 
@@ -72,7 +72,7 @@
   2. UPL-01 verdict is published as `reproduced in isolation` with the isolation mechanism identified, or `not reproduced in N isolated attempts` with conditions and evidence — never `unknown`
   3. Any shipped 413 correction carries matching red-before/green-after evidence and ×20 isolated no-retry proof; the same-SHA main/tag divergence at `55e62896` is used as provenance only, never as proof
 
-**Plans**: 3/3 plans executed
+**Plans**: 3/3 plans complete
 - [x] 157-01-PLAN.md
 - [x] 157-02-PLAN.md
 - [x] 157-03-PLAN.md
@@ -111,6 +111,6 @@
 | 154. Evidence Intake & Proof Protocol | 1/1 | Complete    | 2026-12-06 |
 | 155. Port Ownership Chase | 3/3 | Complete (blocked close — FLK-03 keep-open) | 2026-12-06 |
 | 156. Restore Lock & Outbox Chase | 3/3 | Complete    | 2026-12-06 |
-| 157. Upload 413 Chase & Isolation Verdict | 3/3 | In Progress|  |
+| 157. Upload 413 Chase & Isolation Verdict | 3/3 | Complete    | 2026-12-06 |
 | 158. D-89 & WAL Dispositions | 0/? | Not started | - |
 | 159. Disposition Ledger & Integrated Qualification | 0/? | Not started | - |

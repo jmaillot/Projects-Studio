@@ -2,18 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
-current_plan: 3 of 3
+current_plan: Not started
 status: in-progress
-stopped_at: Completed 157-03-PLAN.md
-last_updated: "2026-12-06T21:36:33.688Z"
-state_head: 887aeced8339545482bc6c97995297294a26ea2c
+stopped_at: Phase 157 complete, ready to plan Phase 158
+last_updated: "2026-12-06T22:11:53.168Z"
+state_head: ab7d5781a27ff958397e908cd8981686d502e3b7
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 10
   completed_plans: 10
-current_phase: 157
-current_phase_name: Upload 413 Chase & Isolation Verdict
+  percent: 50
+current_phase: 158
+current_phase_name: D-89 & WAL Dispositions
 ---
 
 # STATE.md — Projects Studio
@@ -26,11 +27,10 @@ current_phase_name: Upload 413 Chase & Isolation Verdict
 
 ## Current Position
 
-Current Plan: 3 of 3
-Total Plans in Phase: 3
-- **Phase plan (157-upload-413-chase-isolation-verdict):** position inserted at 157-02 close so the state machine can read it (157-01 ✅, 157-02 ✅, 157-03 pending)
-- **Phase:** 155 (Port Ownership Chase) — second of 6 (154–159) — **COMPLETE (blocked close)**
-- **Plan:** 155-01 ✅, 155-02 ✅, 155-03 ✅ closed as blocked (keep-open route; FLK-03 not fixed, zero proof credit, helper bytes unchanged)
+- **Phase:** 157 (Upload 413 Chase & Isolation Verdict) — 4th of 6 (154–159) — **COMPLETE (2026-12-06)**
+- **Plan:** 157-01 ✅, 157-02 ✅ (owner decision DEC-157-02-FLK-06), 157-03 ✅ — all closed
+- **Outcome:** UPL-01 closed (not reproduced in 30 isolated attempts, D-15); FLK-06 keep-open per DEC-157-02-FLK-06 with reopening trigger; zero reds in 31/31 slots; zero proof credit; live product tree untouched
+- **Next:** Phase 158 (D-89 & WAL Dispositions)
 - **Status:** Phase 155 **complete as a blocked close** — discriminator ran (0 leakage in 722 boots, no mechanism), route owner-review/keep-open signed by owner 2026-12-06; reopening trigger standing; Phase 159 owns the ledger entry
 - **Progress:** ▰▰▰▱▱▱ 3/6 phases complete; 3/3 Phase 155 plans closed
 
@@ -99,7 +99,7 @@ Total Plans in Phase: 3
 ## Session Continuity
 
 **Last session:** 2026-12-06T21:36:33.630Z
-**Stopped at:** Completed 157-03-PLAN.md
+**Stopped at:** Phase 157 complete, ready to plan Phase 158
 **Resume file:** None
 
 - **Last action:** Closed Phase 155 as blocked: 155-03 closed not-applicable under the signed keep-open route (owner decision @jmaillot 2026-12-06, reaffirmed at this session's checkpoint); FLK-03.md received an append-only "Phase 155 Chase Outcome" section (not fixed, unresolved class P7, zero proof credit, helper bytes unchanged, standing reopening trigger); 155-03-SUMMARY.md written; ROADMAP/STATE updated. Verified: `155-VERIFICATION.md` verdict **passed-with-deferrals** (SC1 MET; SC2/SC3 not met — blocked close is the honest outcome; commit e6f0cb27).

@@ -373,7 +373,12 @@ function sourceIdentity() {
 /* D-89: bundle parsing, provenance and receipt classification        */
 /* ------------------------------------------------------------------ */
 
-/* TAP outcome for the named D-89 case (or a whole-suite shape). */
+/* TAP or spec-reporter outcome for the named D-89 case (or a whole-suite
+   shape). Node ≥20 `node --test` emits the SPEC reporter for piped stdout
+   (✔/✖ outcome lines plus `ℹ tests/pass/fail` tallies — the trailing
+   "failing tests:" detail block repeats names and is never re-counted);
+   TAP13 (`ok`/`not ok`) remains supported for explicit --test-reporter=tap
+   and synthetic controls. */
 function parseTapForCase(stdout, { caseSubstr = null } = {}) {
   const lines = stdout.split('\n');
   let executed = 0;
@@ -382,7 +387,26 @@ function parseTapForCase(stdout, { caseSubstr = null } = {}) {
   const failures = [];
   let namedSeen = false;
   let namedFailed = false;
+  let specSummary = { tests: null, pass: null, fail: null };
   for (const line of lines) {
+    const sm = line.match(/^\u2139 (tests|pass|fail) (\d+)$/);
+    if (sm) {
+      specSummary[sm[1]] = Number(sm[2]);
+      continue;
+    }
+    const spec = line.match(/^[\u2714\u2716] (.+)$/);
+    if (spec && spec[1].replace(/\s+/g, ' ').trim().replace(/:$/, '') !== 'failing tests') {
+      executed += 1;
+      const isFail = line.startsWith('\u2716');
+      if (isFail) fail += 1;
+      const name = spec[1].replace(/\s*\([\d.]+(?:ms|s)\)\s*$/, '').replace(/\s*#\s*(SKIP|TODO).*$/, '').trim();
+      if (isFail) failures.push(name);
+      if (caseSubstr && name.includes(caseSubstr)) {
+        namedSeen = true;
+        if (isFail) namedFailed = true;
+      }
+      continue;
+    }
     const m = line.match(/^(not ok|ok) (\d+)(?:\/\d+)? (.+)$/);
     if (!m) continue;
     executed += 1;
@@ -394,6 +418,13 @@ function parseTapForCase(stdout, { caseSubstr = null } = {}) {
       namedSeen = true;
       if (isFail) namedFailed = true;
     }
+  }
+  /* Spec-reporter tallies are authoritative when present (outcome lines in
+     the failing detail block would otherwise double-count). */
+  if (specSummary.tests !== null) {
+    executed = specSummary.tests;
+    pass = specSummary.pass ?? 0;
+    fail = specSummary.fail ?? 0;
   }
   const skipCount = (stdout.match(/# SKIP/g) || []).length;
   return { executed, pass, fail, failures, namedSeen, namedFailed, skipCount };
@@ -1193,6 +1224,30 @@ async function controls() {
   check('P02 selector no-match -> notExecuted (never a clean negative)', noMatch.namedSeen === false && noMatch.executed === 0, `executed=${noMatch.executed}`);
   const skipped = parseTapForCase('TAP version 13\nok 1 - 89-05 DR route phrase matrix # SKIP\n', { caseSubstr: D89_CASE_SUBSTR });
   check('P03 skipped named case detected as executed-but-skipped (not a pass)', skipped.namedSeen === true && skipped.skipCount === 1, `skip=${skipped.skipCount}`);
+  /* Node ≥20 piped default = spec reporter: ✔/✖ outcome lines + ℹ tallies.
+     Measured at execution start (Task 158-02-01): piped `node --test` emits
+     spec format; the parser must see the named case or no slot classifies. */
+  const specGreen = parseTapForCase(
+    '\u2714 89-05 DR route phrase matrix: missing / wrong / near-miss confirmPhrase (1188.72099ms)\n\u2139 tests 1\n\u2139 pass 1\n\u2139 fail 0\n',
+    { caseSubstr: D89_CASE_SUBSTR },
+  );
+  check('P05 spec-reporter green named case -> executed+seen+not failed, tallies from ℹ summary',
+    specGreen.executed === 1 && specGreen.pass === 1 && specGreen.fail === 0 && specGreen.namedSeen === true && specGreen.namedFailed === false,
+    `executed=${specGreen.executed} pass=${specGreen.pass}`);
+  const specRed = parseTapForCase(
+    `\u2716 89-05 DR route phrase matrix: case (2.1ms)\n  Error: pollDb timeout \u2014 {"k":1}\n\u2716 failing tests:\n\n\u2716 89-05 DR route phrase matrix: case (2.1ms)\n\u2139 tests 1\n\u2139 pass 0\n\u2139 fail 1\n`,
+    { caseSubstr: D89_CASE_SUBSTR },
+  );
+  check('P06 spec-reporter red named case -> namedFailed; failing detail block never re-counted',
+    specRed.namedSeen === true && specRed.namedFailed === true && specRed.executed === 1 && specRed.fail === 1,
+    `executed=${specRed.executed} fail=${specRed.fail}`);
+  const specBundle = parseD89Bundle(
+    `\u2716 89-05 DR route phrase matrix: case (2.1ms)\n  Error: pollDb timeout \u2014 ${JSON.stringify(syntheticD89Bundle({}))}\n`,
+    { caseSubstr: D89_CASE_SUBSTR },
+  );
+  check('P07 spec-reporter failing block still yields the exact verbatim bundle payload',
+    specBundle.ok === true && specBundle.bundle.deadlineMs === 60000 && specBundle.bundle.predicate === D89_PREDICATE,
+    specBundle.reason || 'parsed');
   const secrets = scanForSecrets('token: ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234\nBEGIN RSA PRIVATE KEY');
   check('P04 secret-exposure gate fires on synthetic credential text', secrets.length >= 2, secrets.map(s => s.name).join(','));
 

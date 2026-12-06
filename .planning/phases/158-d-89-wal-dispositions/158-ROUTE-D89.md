@@ -85,3 +85,8 @@ invocation; raw outcome before interpretation). Human-readable summary rows are 
 below the marker as they close.
 
 <!-- observed-outcomes: append-only below this line -->
+
+### Observed — C1-I01 (2026-12-06T23:55:18Z, Task 158-02-01, tracer)
+
+- Slot `C1-I01` (cycle 1, `C1-ISOLATED-INSTANCE`, isolated, retries=0): exit 0 — **eligible natural green**. The named case `89-05 DR route phrase matrix` executed and passed (1188.7 ms); no bundle emitted, no D-89 observation, zero credit. Raw: `evidence/d89/raw/C1-I01/` (stdout sha256 `ce5a8525…e7e5237`, stderr empty). Ledger chain: intent → raw outcome → original outcome row + append-only corrective classification row (parser fix, below). The slot was NOT re-run — no retries, raw evidence retained.
+- Deviation [Rule 1/3 — tracer-discovered blocker, fixed in Task 158-02-01]: piped `node --test` on Node ≥20 emits the **spec reporter** (`✔`/`✖` + `ℹ` tallies), not TAP13; the Wave 0 parser recognized no outcome lines, so every slot would misclassify as `no-bundle` and a matching natural red would go undetected. Fix: `parseTapForCase` now parses spec + TAP (spec ℹ tallies authoritative; "failing tests:" detail block never re-counted); synthetic controls P05–P07 added (60/60 green, `CONTROLS_OK spawns=0 campaignRows=0`); `driverSha256` resealed in `diagnostics/manifest.json`. No protected path, recipe, argv, budget, route prefix, or poll contract touched (verified `PREFLIGHT_OK checkpoint=verified` after reseal). Spec-format skip markers were not empirically exercised (the named case has no skip path here).

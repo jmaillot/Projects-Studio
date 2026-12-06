@@ -5,7 +5,7 @@
   "nodeMinMajor": 24,
   "frozenAtUtc": "2026-12-06T23:27:39.988Z",
   "sealedByPlan": "158-01",
-  "driverSha256": "467cc635b4fca0cc0b2c3d59f8ff4d2213f133fff1aae30634fa25eb710b78d9",
+  "driverSha256": "bdd3b0f600d43018d860383b7a3721e5ef403414a0732ca63d7ccb19bc62de19",
   "overlay": {
     "file": "test/restore-instance.test.mjs",
     "scope": "one hunk — the Boot B readiness callback in the named D-89 poll site only; probeRow/predicate/helpers/timers untouched",

@@ -677,6 +677,7 @@ async function runAttempt({ manifestPath, slotPath, attemptKind, argv, traced = 
     exitCode: exit.code, signal: exit.signal,
     matched: tap.matched, tapSummary: tap.summary, reasons: tap.reasons,
     qualified: tap.matched && exit.code === 0 && !exit.signal,
+    traceLinks: [rawDir], rawStorage: `${rawDir} (private, non-durable scratch)`,
   });
   fs.writeFileSync(slot, `${JSON.stringify({ kind: attemptKind, slot: path.basename(slot), qualified: tap.matched && exit.code === 0 && !exit.signal, tap: tap.summary, exit: { code: exit.code, signal: exit.signal }, argv, treeHead: tree.treeHead, wall: new Date().toISOString() })}\n`);
   return { exit, tap, qualified: tap.matched && exit.code === 0 && !exit.signal, slot };
@@ -1097,6 +1098,11 @@ async function cmdAuditDiagnosis(args = []) {
   }
   const problems = [];
   const rows = manifest.rows;
+  /* Evidence links live on the paired -outcome-raw row's rawStorage (written
+     before interpretation); join by attempt id — never rewrite existing rows. */
+  const rawStorageByAttempt = new Map(
+    rows.filter(r => r.kind.endsWith('-outcome-raw') && r.rawStorage).map(r => [r.attempt, r.rawStorage]),
+  );
   const seenIntents = new Set();
   const isolatedTotal = rows.filter(r => r.kind === 'diagnosis-isolated-outcome').length;
   const isolatedRows = [];
@@ -1106,7 +1112,10 @@ async function cmdAuditDiagnosis(args = []) {
     if (r.kind.endsWith('-intent')) seenIntents.add(r.attempt);
     if (r.kind.endsWith('-outcome')) {
       if (!seenIntents.has(r.attempt)) problems.push(`outcome ${r.attempt} has no preceding intent (append intent before invocation)`);
-      if (!r.traceLinks || r.traceLinks.length === 0) problems.push(`outcome ${r.attempt} has no trace link`);
+      const traceLinks = Array.isArray(r.traceLinks) && r.traceLinks.length > 0
+        ? r.traceLinks
+        : rawStorageByAttempt.has(r.attempt) ? [rawStorageByAttempt.get(r.attempt)] : null;
+      if (!traceLinks) problems.push(`outcome ${r.attempt} has no trace link`);
       if (!r.coverage) problems.push(`outcome ${r.attempt} has no coverage record`);
     }
     if (r.kind === 'diagnosis-isolated-outcome') isolatedRows.push(r);

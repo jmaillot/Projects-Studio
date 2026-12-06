@@ -3,9 +3,9 @@ gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 status: in-progress
-stopped_at: Phase 158 context gathered
-last_updated: "2026-12-06T22:52:48.855Z"
-state_head: 6b6a1e9839398d3ce3940e80a55200ab46936853
+stopped_at: Phase 158 plan 01 Wave 0 — tasks 01-02 complete; 158-01-03 human-action checkpoint pending (timed interactive channel)
+last_updated: "2026-12-07T00:00:00.000Z"
+state_head: 8b6dca9075e29a4cd5dbcd9618a3e263a4c70f83
 progress:
   total_phases: 6
   completed_phases: 3
@@ -13,7 +13,7 @@ progress:
   completed_plans: 10
 current_phase_name: D-89 & WAL Dispositions
 current_phase: 158
-current_plan: Not started
+current_plan: "01 — Wave 0 tasks 01-02 complete; task 03 checkpoint pending"
 ---
 
 # STATE.md — Projects Studio
@@ -53,7 +53,7 @@ current_plan: Not started
 | Phase 157 P01 | ~20min | 2 tasks | 7 files |
 | Phase 157 P02 | ~36min wall (incl. checkpoint pause) | 2 tasks | 38 files |
 | Phase 157 P03 | ~5min | 2 tasks | 6 files |
-| Phase 157 P03 | ~5min | 2 tasks | 6 files |
+| Phase 158 P01 | ~40min (tasks 01-02; 03 = human checkpoint) | 2 of 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -78,6 +78,12 @@ current_plan: Not started
 - [Phase 157]: 157-03: negative path — route-blocked NOT-FIXED zero proof credit per DEC-157-02-FLK-06; zero executable edits, zero qualification slots; audit-fix-step ROUTE_BLOCKED + audit-closure CLOSURE_AUDIT_OK; Phase 159 exact-SHA handoff recorded (no 157 candidate to compose; P9 preflight owed)
 - [Phase 157]: 157-03: negative path — route-blocked NOT-FIXED zero proof credit per DEC-157-02-FLK-06; zero executable edits, zero qualification slots; audit-fix-step ROUTE_BLOCKED + audit-closure CLOSURE_AUDIT_OK; Phase 159 exact-SHA handoff recorded (no 157 candidate to compose; P9 preflight owed)
 
+### Phase 158 decisions (Wave 0)
+
+- [Phase 158]: 158-01: dual-lane driver calibrated — 57/57 synthetic controls green (CONTROLS_OK spawns=0 campaignRows=0), PREFLIGHT_OK watchSlots=30 walHistorical=40+4; protected sources anchor-identical except the sealed 8429-byte pre-existing server.js FLK-05 delta (never attested anchor-equivalent)
+- [Phase 158]: 158-01: both route predeclaration prefixes + manifest sealed by hash (recipes frozen, D-05 wordings + triggers verbatim, overlay spec + specSha256 private-only); historical 40 qualifying + 4 controls indexed by file/line/invocation, never new denominators
+- [Phase 158]: 158-01: Wave 1 BLOCKED at 158-01-03 (checkpoint:human-action) — timed 60 s interactive expiry-and-resume channel must be demonstrated with @jmaillot before any real D-89 slot; receipt schema in 158-01-SUMMARY.md; verify via `driver.mjs audit-preflight --require-checkpoint` → `PREFLIGHT_OK checkpoint=verified`
+
 ### Todos
 
 - Fill `**Plans**` in ROADMAP.md phase details as phases are planned.
@@ -97,9 +103,13 @@ current_plan: Not started
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T22:22:18.966Z
-**Stopped at:** Phase 158 context gathered
-**Resume file:** .planning/phases/158-d-89-wal-dispositions/158-CONTEXT.md
+**Last session:** 2026-12-07T00:00:00.000Z
+**Stopped at:** Phase 158 plan 01 Wave 0 — tasks 01-02 complete; 158-01-03 human-action checkpoint pending
+**Resume file:** .planning/phases/158-d-89-wal-dispositions/158-01-SUMMARY.md
+
+- **Last action:** Executed 158-01 tasks 01-02: driver.mjs (dual-lane validators, 57 green controls, spawns=0/campaignRows=0) committed 590ec25f; manifest + both route prefixes + historical index sealed, PREFLIGHT_OK watchSlots=30 walHistorical=40+4, AUDIT_D89_OK/AUDIT_WAL_OK, committed 8b6dca90. SUMMARY written; zero real slots.
+- **Next step:** Task 158-01-03 (checkpoint:human-action): @jmaillot + orchestrator demonstrate the timed 60 s practice expiry-and-resume in the real channel, record `evidence/checkpoint-preflight.json`, verify `driver.mjs audit-preflight --require-checkpoint` → `PREFLIGHT_OK checkpoint=verified`; then Wave 1 = 158-02 (D-89 watch).
+- **Blocked on:** timed interactive channel (D-04) — no simulated silence or post-hoc timestamps allowed.
 
 - **Last action:** Closed Phase 155 as blocked: 155-03 closed not-applicable under the signed keep-open route (owner decision @jmaillot 2026-12-06, reaffirmed at this session's checkpoint); FLK-03.md received an append-only "Phase 155 Chase Outcome" section (not fixed, unresolved class P7, zero proof credit, helper bytes unchanged, standing reopening trigger); 155-03-SUMMARY.md written; ROADMAP/STATE updated. Verified: `155-VERIFICATION.md` verdict **passed-with-deferrals** (SC1 MET; SC2/SC3 not met — blocked close is the honest outcome; commit e6f0cb27).
 - **Next step:** Phase 157 — Upload 413 Chase & Isolation Verdict (FLK-06, UPL-01).

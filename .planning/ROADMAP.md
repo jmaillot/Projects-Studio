@@ -91,7 +91,7 @@
   3. Neither disposition touches the db-adapter, pg/schema, or the named default-off WAL test skip; the 40 historical qualifying replays are reported separately from new results and controls
 
 **Plans**: 4 plans
-- [ ] [158-01-PLAN.md](phases/158-d-89-wal-dispositions/158-01-PLAN.md) — Calibrate the driver and predeclare both routes; prove timed checkpoint expiry and resume.
+- [ ] [158-01-PLAN.md](phases/158-d-89-wal-dispositions/158-01-PLAN.md) — Calibrate the driver and predeclare both routes; prove timed checkpoint expiry and resume. *(Wave 0 tasks 01-02 complete: driver controls 57/57 green + preflight sealed, commits 590ec25f/8b6dca90; task 03 = checkpoint:human-action pending — timed channel with @jmaillot)*
 - [ ] [158-02-PLAN.md](phases/158-d-89-wal-dispositions/158-02-PLAN.md) — Run the bounded natural-first D-89 watch and route immediately to the owner.
 - [ ] [158-03-PLAN.md](phases/158-d-89-wal-dispositions/158-03-PLAN.md) — Replay both WAL shapes locally and decide from validated JSONL.
 - [ ] [158-04-PLAN.md](phases/158-d-89-wal-dispositions/158-04-PLAN.md) — Finalize both dispositions, qualify any supported fix, and hand off to Phase 159.

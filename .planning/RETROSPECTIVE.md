@@ -866,12 +866,56 @@
 - Zero new dependencies; suite grew 3159 → 3210 tests (3178 pass / 0 fail / 32 skip).
 - Carried debt at close: 2 pre-existing items (backup-scheduler concurrency-2 flake; 4 accepted eslint errors).
 
+## Milestone: v3.22 — Wiki UX Gaps & Flake Chase
+
+**Shipped:** 2026-12-06
+**Phases:** 6 (148-153) | **Plans:** 11
+
+### What Was Built
+
+- Localized (EN/FR) wiki search empty state (browse-all recovery, polite live region, stale-async guard) and the named 404 breadcrumb (Home/Accueil + escaped slug), pinned unit- and e2e-side with the sanctioned aria-live byte-parity carve-out enforced by the Phase 153 corpus gate.
+- tfa-multi-factor T2 made deterministic (capture-then-replay, step-identity assert, T2b contrast) — no retry masking, no production clock override.
+- D-89 diagnosed on the unchanged baseline: permanent failure-path instrumentation (error ring, evidence bundle, fork probe) + honest non-reproduction, retained-and-escalated.
+- WAL-visibility refuted at app level: gated two-process trace harness, 44-row immutable evidence, STO-02 collapsed to no-adapter-change with zero product diff.
+- v3.22.0 published through the checkpointed protocol (single atomic push, digest/OCI provenance, main-run D-89 red owner-adjudicated environment-class, never relabeled fixed).
+
+### What Worked
+
+- Freeze-before-measure: the single-SHA candidate made every later claim (suite, fences, CI, GHCR) verifiable against one immutable tree.
+- The close-out gate phase (153) absorbing integration duty meant the audit could sign the release live instead of re-deriving it.
+- Parallel retroactive verifiers for 148-151 at close were cheap because 153's ledger carried the expensive evidence (suite run, corpus comparison, 80/80 fence).
+
+### What Was Inefficient
+
+- **The D-89 probe silo (audit BLOCKER-1):** 150-01's shape-proof ran as a scratch reimplementation and never exercised the committed callables, so the instrumentation's first live firing (CI run 47635835842) errored out (`db.get is not a function`) and nobody read the capture as a capture. Three verification layers all passed over a dead test-only seam. Lesson: any induced smoke must run against the committed call sites, not a replica — and a quoted error bundle is evidence to adjudicate, not decoration.
+- Phase 151's own docs misstated artifact totals (44+20 vs 24+20=44); reconciled downstream but left self-inconsistent upstream.
+- Four transient CI flakes were logged out-of-scope during the wave and stacked into the next milestone's chase — a standing suite-stabilization phase would have caught them closer to their observations.
+
+### Patterns Established
+
+- `asReaderApi` shim: transparent wrapper-API adapter for raw handles — probe callables stay caller-style regardless of the connection they're handed.
+- Byte-parity carve-outs are now first-class: the gate enforces an exact delta multiset (66 attribute + 2 audited 404) with per-route SHA-256 accounting rather than a loose "may change".
+- Owner adjudication as a recorded override (`accepted_by`/`accepted_at` in VERIFICATION frontmatter) instead of silently absorbing a red.
+
+### Key Lessons
+
+1. Green runs never enter failure paths — test-only diagnostics need their own induced smoke at the committed site, or they rot invisibly.
+2. The first live capture of new instrumentation is itself a verification event: read the bundle, update the hypothesis table, then write the prose.
+3. Verification carried by a close-out gate is real verification — but per-phase VERIFICATION.md still matters to init.manager; retroactive verification at close is the fallback, not the plan.
+
+### Cost Observations
+
+- Sessions: compressed — phases 148-151 executed in parallel-safe waves 2026-12-05, close-out + publication + audit + completion 2026-12-06 (two days total).
+- Zero new dependencies, zero DDL, zero pin moves; suite baseline 3371 → 3384 tests (3351 pass / 0 fail / 33 skipped — the 33rd is the named default-off WAL harness).
+- Carried debt at close: D-89 retained (seam repaired, awaiting next occurrence), upload isolation `isolated-result-unknown`, Phase 147 WAL watch, four routed transient flakes.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
 
 | Milestone | Sessions | Phases | Key Change |
 |-----------|----------|--------|------------|
+| v3.22 Wiki UX Gaps & Flake Chase | 2 days | 6 | Verified closeout — the four verification-carried phases (148-151) were retroactively verified by parallel verifiers at close after the owner chose verify-first over override; all six passed with tool-computed digests. Audit found one real test-only defect (the D-89 fork-probe silo) — repaired, smoke-proven against committed call sites, and recorded verdict-preservingly in three VERIFICATION files. First milestone with an owner adjudication recorded as a structured VERIFICATION override (the main-run D-89 red). |
 | v3.13 Sweep Fix & Picker Design | 1 day | 2 | Verified closeout after the fact — both phases shipped green with no VERIFICATION.md, so the close wrote them from transcript evidence. Two of the three audit items were inherited `human_needed` reports from v3.5, resolved with real vsftpd/samba containers rather than another acknowledgment. First milestone where the fingerprint pair (`covered_files` + `covered_digest`) was computed with `verification.fingerprint` at write time — a lone `covered_files` reads `stale` forever. |
 | v3.1 Workspace Governance | 1 day | 2 | Verified closeout — both phases re-verified at HEAD after shared-catalogue edits staled digests twice; a verifier-fabricated `v4:` digest was caught at close and replaced with the tool-computed `v2:` value (fingerprint tool remains the only digest authority). Fail-closed orphan-disposition modal shipped with no rework. |
 | v2.7 Installable App (PWA) | 1 day | 3 | Verified closeout — all 3 phases passed at close after mechanical `verification.fingerprint` refresh (digests staled twice: once pre-UAT, once from post-ship owner polish). Verification-only phase design (hash + call-site pins) proved installability at zero risk. Recurring lesson: refresh digests immediately before close, not before ship. |

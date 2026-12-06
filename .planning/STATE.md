@@ -1,3 +1,18 @@
+---
+gsd_state_version: "1.0"
+milestone: v3.23
+milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
+status: unknown
+stopped_at: Phase 154 context gathered
+last_updated: "2026-12-06T13:43:21.830Z"
+state_head: bbac1339abcf704070fe6e114f1b52303c3fb5cb
+progress:
+  total_phases: 6
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+---
+
 # STATE.md — Projects Studio
 
 ## Project Reference
@@ -27,18 +42,22 @@
 ## Accumulated Context
 
 ### Decisions
+
 - Phase numbering continues from v3.22 (ended at Phase 153) — v3.23 starts at Phase 154, no reset.
 - Research-recommended ordering adopted: baseline/evidence first → port → restore (two independent proofs) → upload 413 + isolation → D-89/WAL → integrated qualification. D-89/WAL run independently of the four chases; all lanes converge at the exact candidate SHA.
 - STO-02 closed (no db-adapter change required) — WAL-02 closure must not re-litigate it.
 
 ### Todos
+
 - Fill `**Plans**` in ROADMAP.md phase details as phases are planned.
 - Phase 155/156 may share a coordinated restore/helper edit lane if Phase 155 changes the shared helper — checker must verify.
 
 ### Blockers
+
 - None.
 
 ### Key context carried
+
 - Baseline: 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0 (33 = 32 + named intentional `GSD_WAL_TRACE` default-off harness skip per D-01).
 - D-89 evidence seam repaired: `asReaderApi` shim (commit 40d7655a, smoke-proven); next terminal bundle routes to @jmaillot.
 - Upload isolation carried as `isolated-result-unknown` from 152-DISPOSITION.
@@ -46,6 +65,10 @@
 - v3.22 shipped tag `v3.22` → feefd23b (GHCR published, OCI revision == candidate).
 
 ## Session Continuity
+
+**Last session:** 2026-12-06T13:43:21.814Z
+**Stopped at:** Phase 154 context gathered
+**Resume file:** .planning/phases/154-evidence-intake-proof-protocol/154-CONTEXT.md
 
 - **Last action:** Roadmap created for v3.23 (6 phases, 10/10 requirements mapped).
 - **Next step:** `/gsd-plan-phase 154`.

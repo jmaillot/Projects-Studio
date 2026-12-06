@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 status: in-progress
-stopped_at: Phase 158 plan 01 Wave 0 — tasks 01-02 complete; 158-01-03 human-action checkpoint pending (timed interactive channel)
+stopped_at: Phase 158 plan 01 COMPLETE (checkpoint cleared) — resuming Wave 1 plan 158-02
 last_updated: "2026-12-07T00:00:00.000Z"
 state_head: 8b6dca9075e29a4cd5dbcd9618a3e263a4c70f83
 progress:
@@ -82,7 +82,7 @@ current_plan: "01 — Wave 0 tasks 01-02 complete; task 03 checkpoint pending"
 
 - [Phase 158]: 158-01: dual-lane driver calibrated — 57/57 synthetic controls green (CONTROLS_OK spawns=0 campaignRows=0), PREFLIGHT_OK watchSlots=30 walHistorical=40+4; protected sources anchor-identical except the sealed 8429-byte pre-existing server.js FLK-05 delta (never attested anchor-equivalent)
 - [Phase 158]: 158-01: both route predeclaration prefixes + manifest sealed by hash (recipes frozen, D-05 wordings + triggers verbatim, overlay spec + specSha256 private-only); historical 40 qualifying + 4 controls indexed by file/line/invocation, never new denominators
-- [Phase 158]: 158-01: Wave 1 BLOCKED at 158-01-03 (checkpoint:human-action) — timed 60 s interactive expiry-and-resume channel must be demonstrated with @jmaillot before any real D-89 slot; receipt schema in 158-01-SUMMARY.md; verify via `driver.mjs audit-preflight --require-checkpoint` → `PREFLIGHT_OK checkpoint=verified`
+- [Phase 158]: 158-01: Wave 1 BLOCKED at 158-01-03 (checkpoint:human-action) — timed 60 s interactive expiry-and-resume channel must be demonstrated with @jmaillot before any real D-89 slot; receipt schema in 158-01-SUMMARY.md; verify via `driver.mjs audit-preflight --require-checkpoint` → `PREFLIGHT_OK checkpoint=verified` — **CLEARED 2026-12-07**: practice drill executed with controller `aut_24dc3bee50019lZD572742Z2A6`; attributable on-time answer support + controller-driven expiry + resume demonstrated; receipt `evidence/checkpoint-preflight.json` (practiceOnly=true, controllerVerified=true), `PREFLIGHT_OK checkpoint=verified` (exit 0)
 
 ### Todos
 
@@ -104,7 +104,7 @@ current_plan: "01 — Wave 0 tasks 01-02 complete; task 03 checkpoint pending"
 ## Session Continuity
 
 **Last session:** 2026-12-07T00:00:00.000Z
-**Stopped at:** Phase 158 plan 01 Wave 0 — tasks 01-02 complete; 158-01-03 human-action checkpoint pending
+**Stopped at:** Phase 158 plan 01 COMPLETE (checkpoint cleared 2026-12-07)
 **Resume file:** .planning/phases/158-d-89-wal-dispositions/158-01-SUMMARY.md
 
 - **Last action:** Executed 158-01 tasks 01-02: driver.mjs (dual-lane validators, 57 green controls, spawns=0/campaignRows=0) committed 590ec25f; manifest + both route prefixes + historical index sealed, PREFLIGHT_OK watchSlots=30 walHistorical=40+4, AUDIT_D89_OK/AUDIT_WAL_OK, committed 8b6dca90. SUMMARY written; zero real slots.

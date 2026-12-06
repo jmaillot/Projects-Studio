@@ -90,7 +90,11 @@
   2. The WAL watch runs the standing `GSD_WAL_TRACE=1` harness with validated JSONL (writer-API-confirmed commit, fresh independent reader, held-snapshot and rollback controls, checkpoints only after observations) and yields an explicit final decision: a fix if the replay reproduces the visibility defect, or a permanent disposition with reopening trigger
   3. Neither disposition touches the db-adapter, pg/schema, or the named default-off WAL test skip; the 40 historical qualifying replays are reported separately from new results and controls
 
-**Plans**: 4 plans
+**Plans**: 1/4 plans executed
+- [x] 158-01-PLAN.md
+- [ ] 158-02-PLAN.md
+- [ ] 158-03-PLAN.md
+- [ ] 158-04-PLAN.md
 - [ ] [158-01-PLAN.md](phases/158-d-89-wal-dispositions/158-01-PLAN.md) — Calibrate the driver and predeclare both routes; prove timed checkpoint expiry and resume. *(Wave 0 tasks 01-02 complete: driver controls 57/57 green + preflight sealed, commits 590ec25f/8b6dca90; task 03 = checkpoint:human-action pending — timed channel with @jmaillot)*
 - [ ] [158-02-PLAN.md](phases/158-d-89-wal-dispositions/158-02-PLAN.md) — Run the bounded natural-first D-89 watch and route immediately to the owner.
 - [ ] [158-03-PLAN.md](phases/158-d-89-wal-dispositions/158-03-PLAN.md) — Replay both WAL shapes locally and decide from validated JSONL.
@@ -116,5 +120,5 @@
 | 155. Port Ownership Chase | 3/3 | Complete (blocked close — FLK-03 keep-open) | 2026-12-06 |
 | 156. Restore Lock & Outbox Chase | 3/3 | Complete    | 2026-12-06 |
 | 157. Upload 413 Chase & Isolation Verdict | 3/3 | Complete    | 2026-12-06 |
-| 158. D-89 & WAL Dispositions | 0/4 | Planned | - |
+| 158. D-89 & WAL Dispositions | 1/4 | In Progress | - |
 | 159. Disposition Ledger & Integrated Qualification | 0/? | Not started | - |

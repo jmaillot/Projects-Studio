@@ -221,7 +221,10 @@ function parseSsRows(stdout) {
       const at = local.lastIndexOf(':');
       host = local.slice(0, at);
       port = Number(local.slice(at + 1));
-      family = netid === 'tcp6' ? 'IPv6' : 'IPv4';
+      /* iproute2 6.x with -H omits the Netid column: a v6 wildcard renders as
+         `*:PORT` with a `v6only:` ext token, so infer from those signals —
+         defaulting bracket-less rows to IPv4 alone misclassifies v6. */
+      family = netid === 'tcp6' || ext.includes('v6only') || host === '*' ? 'IPv6' : 'IPv4';
     }
     rows.push({
       netid: netid ?? (family === 'IPv6' ? 'tcp6' : 'tcp'),

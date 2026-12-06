@@ -72,7 +72,10 @@
   2. UPL-01 verdict is published as `reproduced in isolation` with the isolation mechanism identified, or `not reproduced in N isolated attempts` with conditions and evidence — never `unknown`
   3. Any shipped 413 correction carries matching red-before/green-after evidence and ×20 isolated no-retry proof; the same-SHA main/tag divergence at `55e62896` is used as provenance only, never as proof
 
-**Plans**: 3 plans
+**Plans**: 1/3 plans executed
+- [x] 157-01-PLAN.md
+- [ ] 157-02-PLAN.md
+- [ ] 157-03-PLAN.md
 - [ ] [157-01-PLAN.md](phases/157-upload-413-chase-isolation-verdict/157-01-PLAN.md) — Retain primary CI evidence and trace the first reserved unchanged-byte attempt end to end.
 - [ ] [157-02-PLAN.md](phases/157-upload-413-chase-isolation-verdict/157-02-PLAN.md) — Execute the bounded chase and route FLK-06 and UPL-01 independently.
 - [ ] [157-03-PLAN.md](phases/157-upload-413-chase-isolation-verdict/157-03-PLAN.md) — Qualify an authorized correction or record the reviewed non-fix and handoff.
@@ -108,6 +111,6 @@
 | 154. Evidence Intake & Proof Protocol | 1/1 | Complete    | 2026-12-06 |
 | 155. Port Ownership Chase | 3/3 | Complete (blocked close — FLK-03 keep-open) | 2026-12-06 |
 | 156. Restore Lock & Outbox Chase | 3/3 | Complete    | 2026-12-06 |
-| 157. Upload 413 Chase & Isolation Verdict | 0/3 | Planned | - |
+| 157. Upload 413 Chase & Isolation Verdict | 1/3 | In Progress|  |
 | 158. D-89 & WAL Dispositions | 0/? | Not started | - |
 | 159. Disposition Ledger & Integrated Qualification | 0/? | Not started | - |

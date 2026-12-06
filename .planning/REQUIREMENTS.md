@@ -11,7 +11,7 @@
 - [ ] **FLK-03**: groups-config-api EADDRINUSE :35055 transient is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 149)
 - [ ] **FLK-04**: restore-overwrite :882 restore_lock transient is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 150) *(156-03: not fixed — route owner-review, keep-open; reopened budget routed to a subsequent session-cycle)*
 - [x] **FLK-05**: restore-overwrite :1003 outbox-claims transient is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 151) *(156-03: qualified at 67670df1 — red diag-c1-FLK-05-iso-26-2649779, green clean, 20/20 no-retry, gate 116/116 live-matrix; CLOSURE_AUDIT_OK)*
-- [ ] **FLK-06**: uploadTooLarge 413 same-SHA CI divergence is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 151)
+- [x] **FLK-06**: uploadTooLarge 413 same-SHA CI divergence is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 151)
 - [x] **FLK-07**: every fix carries a per-signature evidence file (experiment matrix, cause class, confidence, evidence links); zero retry masking, zero assertion weakening; first-attempt CI reds preserved, never relabeled
 
 ### Retained-Item Dispositions
@@ -21,7 +21,7 @@
 
 ### Upload Isolation Verdict
 
-- [ ] **UPL-01**: `isolated-result-unknown` reaches a definite verdict — reproduced & isolated with the isolation mechanism identified and addressed, or honestly non-reproducing with evidence — recorded separately from FLK-06 root cause
+- [x] **UPL-01**: `isolated-result-unknown` reaches a definite verdict — reproduced & isolated with the isolation mechanism identified and addressed, or honestly non-reproducing with evidence — recorded separately from FLK-06 root cause
 
 ### Qualification & Ledger
 
@@ -46,10 +46,10 @@
 | FLK-03 | Phase 155 | Pending |
 | FLK-04 | Phase 156 | Keep-open (owner-review — not fixed, reopened budget routed to a later cycle) |
 | FLK-05 | Phase 156 | Complete (qualified at 67670df1; Phase 159 re-qualifies the exact SHA) |
-| FLK-06 | Phase 157 | Pending |
+| FLK-06 | Phase 157 | Complete |
 | FLK-07 | Phase 154 | Complete |
 | D89-01 | Phase 158 | Pending |
 | WAL-02 | Phase 158 | Pending |
-| UPL-01 | Phase 157 | Pending |
+| UPL-01 | Phase 157 | Complete |
 | QLG-01 | Phase 159 | Pending |
 | QLG-02 | Phase 159 | Pending |

@@ -59,3 +59,12 @@ Requirement: UPL-01 · Chase phase: 157 (Upload 413 Chase & Isolation Verdict) �
 **Evidence links (append-only, intent → raw → interpretation):** `evidence/attempts.jsonl` (100 rows, one frozen reservation + per-slot intent/raw/outcome), per-slot `evidence/diagnosis-*.json` markers, derived routes in [157-ROUTE.md](../../../phases/157-upload-413-chase-isolation-verdict/157-ROUTE.md) §"Plan 157-02", sealed audit `driver.mjs audit-diagnosis` → `DIAGNOSIS_AUDIT_OK`.
 
 **Independence:** this closure is a verdict-record closure only — no cause class is claimed here (not a fix record), the same-SHA tag CI green remains provenance only, and the FLK-06 root-cause record proceeds to its own immediate owner-review checkpoint (P6) because its fix and exception bars are unmet on this evidence.
+
+## Disposition — Phase 157 close (2026-12-06, Plan 157-03; appended; all text above preserved byte-unchanged)
+
+**Plan 157-03 outcome: closure preserved — the verdict stands unchanged.** The full-budget isolated negative (`not reproduced in 30 isolated attempts`, D-15) is preserved independent of the FLK-06 root-cause track. On the valid non-fix branch Plan 157-03 ran nothing for this record (no slots, no suite, executable bytes attested unchanged), so the N=30 isolated attempts + the validly completed loaded slot, the per-attempt conditions, selector confirmations and evidence links recorded above remain the complete and final basis of this verdict.
+
+- **No rewriting:** the verdict, its conditions and its evidence links are untouched; no cause class is claimed here (verdict record, not a fix record); zero proof credit (diagnosis-budget slots, never green-proof).
+- **Independence (P7):** this closure does **not** close [FLK-06.md](FLK-06.md), which remains open under its own owner keep-open decision (DEC-157-02-FLK-06) with its verbatim reopening trigger; conversely, FLK-06's keep-open does not alter this verdict. Neither requirement closed because the other closed.
+- **Phase 159 handoff:** this record passes to the Phase 159 disposition ledger as a closed, separately attributed negative verdict (no mechanism addressed, none claimed); the imported Phase 153 baseline stays separately attributed.
+- **Sealed audits (Plan 157-03):** `driver.mjs audit-closure` → `CLOSURE_AUDIT_OK` (branch=not-fixed, UPL-01 independence derived from the joined ledger itself); qualification index [157-QUALIFICATION.md](../../../phases/157-upload-413-chase-isolation-verdict/157-QUALIFICATION.md).

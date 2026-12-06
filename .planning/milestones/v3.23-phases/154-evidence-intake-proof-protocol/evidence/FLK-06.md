@@ -56,3 +56,14 @@ Requirement: FLK-06 · Chase phase: 157 (Upload 413 Chase & Isolation Verdict) �
 - No slots reopened; the budget stays closed at `budget-exhaustion`; the run `47573795758` red remains the first-attempt outcome (P4).
 - The sibling isolation verdict [UPL-01.md](UPL-01.md) closed separately as `not reproduced in 30 isolated attempts` (D-15) and does not close this record.
 - Sealed audit after the decision: `driver.mjs audit-diagnosis --decisions` → `DECISIONS_AUDIT_OK`.
+
+## Disposition — Phase 157 close (2026-12-06, Plan 157-03; appended; all text above preserved byte-unchanged)
+
+**Plan 157-03 outcome: route-blocked — NOT FIXED, zero proof credit.** No evidence-authorized correction exists to qualify, so nothing was corrected, nothing was launched, and the executable bytes (including Phase 156 bytes) are attested unchanged this plan. Cited protocol: [PROTOCOL.md](PROTOCOL.md) (P1/P2/P3/P7/P8).
+
+- **Why no correction was shipped:** the fix route requires, per P1/D-04, a comparable captured cleanup red plus a determinate joined mechanism — the 31/31-slot bounded diagnosis captured **zero reds**, so there is no red-before to contrast against and no determinate mechanism to correct. The exception route's D-04 bar is also unmet (the historical lifecycle discriminator never ran). With no sealed fix route there is no candidate SHA, no matched contrast, no 20/20 proof batch and no scoped shared-caller suite — all of those remain at zero by design, and any manufactured record fails the sealed audits.
+- **Cause class (P7): not-yet-declared** — the record stays open; no mechanism was captured this chase, so none is claimed now. Confidence: not assessable on current evidence.
+- **Phase disposition:** FLK-06 remains **open** under the owner keep-open decision **DEC-157-02-FLK-06** (@jmaillot, 2026-12-06T21:21:29Z); carried to the Phase 159 disposition ledger as **not fixed with zero proof credit**. Fix SHA: none. Retained refs: none (no correction-only commit exists).
+- **Reopening trigger (verbatim, unchanged):** "Verifiable historical lifecycle data (e.g., CI log level exposing server-side unlink/writer chronology) or a comparable stage-identified anchor red in a separately authorized reopened cycle."
+- **Independence:** the sibling isolation record [UPL-01.md](UPL-01.md) stays closed on its own D-15 negative and does **not** close this record; this record's keep-open does not alter that verdict. Neither requirement closed because the other closed.
+- **Sealed audits (Plan 157-03):** `driver.mjs audit-fix-step --step 1` → `ROUTE_BLOCKED` (valid signed non-fix; executable bytes unchanged, base `4d8eff67…`, server.js sha256 `d2c19158…`); `driver.mjs audit-closure` → `CLOSURE_AUDIT_OK`; qualification index [157-QUALIFICATION.md](../../../phases/157-upload-413-chase-isolation-verdict/157-QUALIFICATION.md).

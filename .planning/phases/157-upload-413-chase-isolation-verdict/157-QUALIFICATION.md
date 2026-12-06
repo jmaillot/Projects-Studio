@@ -72,3 +72,54 @@ and fails the audits.
   written=0) — including the Wave 3 evidence-bar controls C30/C31.
 - Prior-wave audits unchanged: `audit-diagnosis` → `DIAGNOSIS_AUDIT_OK`;
   `audit-diagnosis --decisions` → `DECISIONS_AUDIT_OK`.
+
+## Task 157-03-02 — shared-caller check, closure records, Phase 159 handoff
+
+On the valid non-fix branch the scoped shared-caller suite **does not run**
+(nothing is executed and executable bytes are preserved; the four suite files
+`test/upload.test.mjs`, `test/workspace-logo.test.mjs`,
+`test/backup-routes.test.mjs`, `test/error-codes.test.mjs` are byte-unchanged
+vs the plan-start base, verified by the audit's git diff). The scoped-suite
+record exists only after a valid `FIX_STEP_OK`, which this route cannot
+produce. The closure is substantiated by `audit-closure` from the immutable
+route record, the sealed ledgers, the git diffs and the linked evidence
+files — never from a summary token.
+
+**Reviewed diff and scope:** none — zero executable edits in Plan 157-03.
+Base SHA `4d8eff6752637f5ea98b4185e1f2472b1de0adb8`; candidate/base retained
+ref: none (no correction-only commit exists to retain). Attempts: 0;
+skips: 0. Proof distinctions preserved: the 31 diagnosis slots (zero credit)
+were never mixed with green-proof (0 slots) or scoped runs (0).
+
+## Phase 159 exact-SHA handoff (P8/P9)
+
+- **Integrated candidate from Phase 157: none.** No qualified correction
+  delta exists to compose — Phase 159 composes from what the evidence
+  authorizes (Phase 156's FLK-05 fix, below) and runs the unchanged ordinary gate
+  at the exact integrated SHA it composes, then separately
+  qualifies that exact SHA (P8: the candidate is evidenced at itself, never
+  inferred from green on a different commit). The imported Phase 153 baseline
+  (`feefd23bc89e2b1f714a3b557de7074cfdb407f3` — 3384/3351/0/33, exit 0)
+  stays **separately attributed** as the pre-chase comparison reference,
+  never a fresh measurement of the integrated candidate.
+- **Phase 156's independent correction preserved:** FLK-05 qualified fix
+  (tx-join) at candidate `67670df1`, pending exact-SHA re-qualification in
+  Phase 159. It is carried as an independent correction; any conflict with
+  Phase 157's (empty) delta, or any helper difference, must be flagged by
+  Phase 159 rather than inferred as integrated equivalence. FLK-04's
+  keep-open budget routes to a subsequent session-cycle, never to Phase
+  159's gate (156-03 ruling).
+- **FLK-06 handoff:** stays open (keep-open, `DEC-157-02-FLK-06`) with the
+  verbatim reopening trigger — Phase 159 records it in the disposition
+  ledger as not fixed with zero proof credit; it does not reopen, re-run or
+  relabel anything. UPL-01 hands off as a closed, separately attributed
+  negative verdict (D-15). Neither record closes because the other closed.
+- **P9 archive-collision preflight obligation (owed by the Phase 159
+  close-out owner):** preflight the installed whole-directory archive move
+  against the nonempty `v3.23-phases` destination, then use non-overwriting
+  reconciliation — or skip automated phase archiving for that invocation and
+  reconcile separately. Preserve the stable evidence path; never move or
+  duplicate the active phase directory as part of the chase.
+- **Commits stay local:** no push, no release, no tag, no pin changes from
+  this plan (release tagging is a push-triggered process; this plan does not
+  push).

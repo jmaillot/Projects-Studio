@@ -466,3 +466,51 @@ if (mode === 'before') {
 NODE
 # END PHASE 153 RENDER GATE
 ```
+
+## 4. Hygiene gates + milestone invariant audit (STO-02/SC-3, task 153-02-02)
+
+Executed serially per D-12, immediately after §3, on the same clean candidate `feefd23bc89e2b1f714a3b557de7074cfdb407f3` — product bytes at execution HEAD re-verified equal to candidate immediately before the gates (`git diff --exit-code feefd23b -- . ':!.planning'` clean). The prebuild i18n call inside `npm run build` (§3e) did NOT substitute for the explicit scan below.
+
+### 4a. Explicit hygiene / doc-contract gates (serial, no fix-ups)
+
+| Gate | Command | Exit | Observed |
+|---|---|---|---|
+| Lint | `npm run lint` | **0** | eslint . — no findings |
+| Format | `npm run format:check` | **0** | "All matched files use Prettier code style!" |
+| i18n scan | `npm run i18n:scan` | **0** | "0 literals, 0 pending, 0 unlisted, 0 stale, 0 unresolved, 0 placeholder-mismatch, 0 dead" |
+| Doc contracts | `node --test test/release-identity.test.mjs test/wiki-validation-137.test.mjs test/oidc-docs.test.mjs` | **0** | tests 30 / pass 30 / fail 0 — zero skipped, zero failure marks (release identity 3.22.0, WIKI-15 changelog contract, OIDC docs contract) |
+
+Window start 2026-12-06T09:26:06Z UTC; raw outputs in owned scratch `/tmp/opencode/phase153-wikigate.9d1B2B/{lint,format,i18n,doctest}.log` (non-durable; summaries above).
+
+### 4b. Whitespace hygiene (`git diff --check`, separate from Prettier)
+
+| Range | Exit |
+|---|---|
+| `git diff --check $phase_entry $candidate` | 0 (clean) |
+| `git diff --check $candidate HEAD -- .planning` | 0 (clean) |
+| `git diff --check HEAD -- .planning` | 0 (clean) |
+
+(`$phase_entry` = `48553e45`, `$candidate` = `feefd23b`. Planning Markdown audited independently of Prettier, which ignores `.planning`.)
+
+### 4c. Phase-entry → candidate release diff audit
+
+- `git diff --name-status $phase_entry $candidate -- . ':!.planning'` → **exactly** `CHANGELOG.md`, `package-lock.json`, `package.json`, `test/release-identity.test.mjs` ✅ (the four-file release bump set, nothing else).
+- Hunk review outside CHANGELOG: every changed line is a `3.21.9` → `3.22.0` version literal (package.json `version`, both lock version fields, release-identity test pin + its failure message). CHANGELOG: single hunk replacing the `## [3.21.9]` wave-A heading with the consolidated `## [3.22.0]` entry (D-03/D-09/D-10). No other content. ✅
+
+### 4d. Milestone anchor → candidate constraint audit (zero new runtime deps / zero DDL / zero pin moves)
+
+Full non-planning changed-path list (17 files, reviewed in full): `CHANGELOG.md`, `e2e/wiki.spec.mjs`, `package-lock.json`, `package.json`, `scripts/i18n-scan.mjs`, `server.js`, `src/core/wiki-site.js`, `src/wiki/search.js`, `src/wiki/wiki.css`, `test/i18n-scan.test.mjs`, `test/release-identity.test.mjs`, `test/restore-instance.test.mjs`, `test/restore-routes.test.mjs`, `test/tfa-multi-factor.test.mjs`, `test/wal-visibility-trace.test.mjs` (added — test-only harness, D-01), `test/wiki-search.test.mjs`, `test/wiki-site.test.mjs`. All wave-A (Phases 148–152) surfaces — wiki UX, flake test pins, WAL harness. **No adapter/SQL/migration/schema/storage path appears** (explicit filter run → empty).
+
+| Constraint | Evidence | Verdict |
+|---|---|---|
+| Zero new runtime dependencies | manifest `dependencies`/`devDependencies`/`optionalDependencies`/`peerDependencies` deep-equal to milestone anchor `f326fde1`; version-exempt full-lock comparison (both root version fields removed) deep-equal → "dependency maps and version-exempt lock match", exit 0 | ✅ |
+| Runtime dep contract intact | `test/dependencies.test.mjs` byte-identical to anchor; pins confirmed at candidate: dependencies exactly `{@office-kit/xlsx: 0.27.0` exact, `pg: ^8.x`, `web-push: 4.0.0` exact} | ✅ |
+| Zero DDL | server.js milestone hunks inspected in full: exactly the wiki 404 surface (defaulted `slug` param, escaped slug sentence, `crumbHomeLabel` opt, call-site slug pass) — no schema/SQL/migration hunks anywhere in the 17-file list | ✅ |
+| Unchanged storage adapters | no `db-adapter`/`pg`-adapter/storage entry-point path changed; STO-02 "no adapter change required" holds | ✅ |
+| Invariant pins unmoved | `test/i18n-toast.test.mjs`, `test/i18n-core-features.test.mjs`, `test/dependencies.test.mjs` `git diff --exit-code` vs anchor → clean. Observed assertions at candidate: `assert.equal(a, 634, 'data-a sites')`, `assert.equal(v, 96, 'data-v sites')`, `assert.equal(r, 64, 'data-r sites')`, `assert.equal(verbs.length, 86, 'a call site moved')` | ✅ |
+
+Note per plan/research: the directly-read candidate pins are authoritative — STATE.md's `data-v 95` prose line is stale and is NOT the source of truth (research §4 flagged this; no pin/test expectation moved anywhere; the only release-identity movement is the sanctioned 3.21.9→3.22.0 synchronization).
+
+**Task 153-02-02 verdict: GREEN** — every explicit hygiene check green, exact four-file release diff, zero runtime dependency additions, zero DDL, zero invariant pin moves on the candidate.
+
+**Plan 153-02 verdict: both tasks GREEN at the frozen candidate `feefd23bc89e2b1f714a3b557de7074cfdb407f3`. No red, no hold, no ref published. 153-03 (publication checkpoint) is locally authorized by this ledger.**

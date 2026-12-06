@@ -1,0 +1,209 @@
+Phase 155 FLK-03 replay-only diagnostic overlay — RECORDED ARTIFACT, NEVER APPLIED
+TO THE WORKING TREE.
+
+The diagnostics driver (driver.mjs) instruments replay/tracer runs WITHOUT
+touching shipped bytes: it injects diagnostics/capture.mjs into the traced
+process tree via NODE_OPTIONS="--import <capture.mjs>" and GSD_FLK03_TRACE=1.
+This patch is the recorded in-place equivalent of those hooks, kept so an
+ANCHOR-EQUIVALENT PRIVATE DISPOSABLE CHECKOUT (PROTOCOL.md anchor
+91f0fc8f17d33a61ff33d4a0232fbc09da882537) can reproduce identical observation
+with in-place bytes when required (155-02 attestation). It must never be
+applied to the execution branch or any shipped/runtime/helper file; the
+execution branch diff outside .planning stays empty against the anchor.
+
+Observation-only contract: every hook is a fire-and-forget allowlisted JSONL
+append gated on GSD_FLK03_TRACE=1 with its sink in the driver's private raw
+directory; no lifecycle, assertion, signature, timing or error behavior
+changes. Bind errno uses NON-CONSUMING errorMonitor (never a normal 'error'
+handler — that would swallow unhandled-error behavior). Fixture directories
+appear only as SHA-256 token prefixes; no env dumps, output bodies or DB rows.
+Overlay provenance digest is recorded in evidence rows as sha256(capture.patch).
+
+Apply manually ONLY inside the disposable checkout:
+  git apply --whitespace=nowarn <repo-root>/capture.patch
+---
+--- a/test/helpers/server.mjs
++++ b/test/helpers/server.mjs
+@@ -8,6 +8,40 @@
+ import path from 'node:path';
+ import { DatabaseSync } from 'node:sqlite';
+ 
++/* ── Phase 155 FLK-03 replay-only diagnostic hooks (capture.patch artifact) ──
++   NEVER applied to the working tree — see the patch header in
++   .planning/phases/155-port-ownership-chase-groups-config-api-eaddrinuse/diagnostics/capture.patch.
++   Observation only: fire-and-forget allowlisted JSONL appends gated on
++   GSD_FLK03_TRACE=1; the sink lives in the driver's private raw directory;
++   fixture paths appear only as SHA-256 token prefixes. */
++import { createHash } from 'node:crypto';
++const GSD_FLK03 = process.env.GSD_FLK03_TRACE === '1';
++const GSD_FLK03_SEQ = { n: 0 };
++const GSD_FLK03_ALLOWED = ['boot', 'fixtureToken', 'callSite', 'probe', 'port', 'host', 'family', 'errno', 'code', 'signal', 'childPid', 'childStart', 'latencyMs', 'note'];
++function gsdFlk03Write(event, fields = {}) {
++  if (!GSD_FLK03 || !process.env.GSD_FLK03_TRACE_JSONL) return;
++  try {
++    const record = {
++      kind: 'event', event, role: 'worker-overlay', producer: 'helper',
++      pid: process.pid, ppid: process.ppid, seq: ++GSD_FLK03_SEQ.n,
++      wall: new Date().toISOString(), wallMs: Date.now(),
++      monoNs: process.hrtime.bigint().toString(),
++    };
++    for (const k of GSD_FLK03_ALLOWED) {
++      if (fields[k] !== undefined && fields[k] !== null) record[k] = fields[k];
++    }
++    fs.appendFileSync(`${process.env.GSD_FLK03_TRACE_JSONL}/events-overlay-${process.pid}.jsonl`, `${JSON.stringify(record)}\n`);
++  } catch { /* observation must never break the observed run */ }
++}
++const gsdFlk03Token = v => (v ? createHash('sha256').update(String(v)).digest('hex').slice(0, 12) : null);
++function gsdFlk03Start(pid) {
++  try {
++    const s = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
++    return Number(s.slice(s.lastIndexOf(')') + 2).split(' ')[19]); // field 22: starttime
++  } catch { return null; }
++}
++let GSD_FLK03_BOOT = 0;
++
+ export const ROOT = path.resolve(import.meta.dirname, '..', '..');
+ 
+ export const ADMIN = Object.freeze({ email: 'owner@test.local', password: 'owner-password-1', name: 'Owner' });
+@@ -32,10 +66,19 @@
+ export function freePort() {
+   return new Promise((resolve, reject) => {
+     const probe = net.createServer();
++    if (GSD_FLK03) {
++      probe.once('listening', () => {
++        const addr = probe.address();
++        gsdFlk03Write('probe-assigned', { port: addr.port, host: addr.address, family: addr.family, probe: true });
++      });
++    }
+     probe.once('error', reject);
+     probe.listen(0, '127.0.0.1', () => {
+       const { port } = probe.address();
+-      probe.close(() => resolve(port));
++      probe.close(() => {
++        if (GSD_FLK03) gsdFlk03Write('probe-close', { port, host: '127.0.0.1', family: 'IPv4', probe: true });
++        resolve(port);
++      });
+     });
+   });
+ }
+@@ -72,6 +115,13 @@
+   });
+   child.stdout.on('data', chunk => (output += chunk));
+   child.stderr.on('data', chunk => (output += chunk));
++  const boot = ++GSD_FLK03_BOOT;
++  if (GSD_FLK03) {
++    gsdFlk03Write('spawn-request', { boot, fixtureToken: gsdFlk03Token(dir), callSite: 'startServer' });
++    gsdFlk03Write('child-identity', { boot, fixtureToken: gsdFlk03Token(dir), childPid: child.pid, childStart: gsdFlk03Start(child.pid) });
++    child.once('exit', (code, signal) => gsdFlk03Write('child-exit', { boot, fixtureToken: gsdFlk03Token(dir), childPid: child.pid, code: code ?? null, signal: signal ?? null }));
++    child.once('error', err => gsdFlk03Write('spawn-error', { boot, errno: String(err?.code ?? 'unknown') }));
++  }
+ 
+   /* T-147-01 (Phase 147): readiness is OWNED, not "any 200 on the port". The
+      freePort probe releases the port before the child binds, so a concurrent
+@@ -99,12 +149,14 @@
+       // only a child that bound OUR configured port prints it, and a bound
+       // child owns the port the fetches target.
+       ready = res.ok && /Projects Studio listening/.test(output);
++      if (GSD_FLK03 && ready) gsdFlk03Write('owned-readiness', { boot, port: boundPort, fixtureToken: gsdFlk03Token(dir) });
+     } catch {
+       ready = false;
+     }
+     if (!ready) await new Promise(resolve => setTimeout(resolve, 100));
+   }
+   if (!ready) {
++    if (GSD_FLK03) gsdFlk03Write('failed-start-kill', { boot, fixtureToken: gsdFlk03Token(dir), childPid: child.pid, note: 'readiness-failed' });
+     child.kill('SIGKILL');
+     if (owned) fs.rmSync(dir, { recursive: true, force: true });
+     const why =
+@@ -123,16 +175,21 @@
+     dbPath: path.join(dir, 'projects.db'),
+     output: () => output,
+     async stop() {
++      if (GSD_FLK03) gsdFlk03Write('stop-request', { boot, fixtureToken: gsdFlk03Token(dir), childPid: child.pid, note: child.exitCode === null ? 'live' : 'already-exited' });
+       if (child.exitCode === null) {
+         const exited = new Promise(resolve => child.once('exit', resolve));
++        if (GSD_FLK03) gsdFlk03Write('stop-signal', { boot, signal: 'SIGTERM', childPid: child.pid });
+         child.kill('SIGTERM');
+         // Bounded shutdown: SIGTERM, then a SIGKILL backstop so a wedged child
+         // cannot hang the suite's finally block.
+         await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 5_000))]);
++        if (GSD_FLK03 && child.exitCode === null) gsdFlk03Write('stop-signal', { boot, signal: 'SIGKILL', childPid: child.pid });
+         if (child.exitCode === null) child.kill('SIGKILL');
+         await exited;
+       }
++      if (GSD_FLK03) gsdFlk03Write('stop-return', { boot, fixtureToken: gsdFlk03Token(dir), childPid: child.pid, code: child.exitCode, signal: child.signalCode });
+       if (owned) fs.rmSync(dir, { recursive: true, force: true });
++      if (GSD_FLK03 && owned) gsdFlk03Write('fixture-cleanup', { boot, fixtureToken: gsdFlk03Token(dir) });
+     },
+   };
+ }
+--- a/server.js
++++ b/server.js
+@@ -55,6 +55,7 @@
+ import zlib from 'node:zlib';
+ import { fileURLToPath } from 'node:url';
+ import { pipeline } from 'node:stream/promises';
++import { errorMonitor } from 'node:events';
+ /* Phase 45: the raw node:sqlite import moved out — db-adapter.mjs owns the
+    handle. server.js only ever sees the adapter facade + transitional shims. */
+ import { createMailer, unsubscribeUrlGlobal, verifyUnsubscribeToken, decodeUnsubscribePayload, buildUnsubscribePage } from './mailer.js';
+@@ -196,6 +197,27 @@
+   : '';
+ const PORT = Number(process.env.PORT || 8080);
+ const HOST = process.env.HOST || '0.0.0.0';
++
++/* ── Phase 155 FLK-03 replay-only diagnostic hooks (capture.patch artifact) ──
++   NEVER applied to the working tree — see the patch header. Child-side
++   observation of the listen/close seam only; errorMonitor is non-consuming. */
++const GSD_FLK03 = process.env.GSD_FLK03_TRACE === '1';
++const GSD_FLK03_SEQ = { n: 0 };
++function gsdFlk03Write(event, fields = {}) {
++  if (!GSD_FLK03 || !process.env.GSD_FLK03_TRACE_JSONL) return;
++  try {
++    const record = {
++      kind: 'event', event, role: 'child-overlay', producer: 'server.js',
++      pid: process.pid, ppid: process.ppid, seq: ++GSD_FLK03_SEQ.n,
++      wall: new Date().toISOString(), wallMs: Date.now(),
++      monoNs: process.hrtime.bigint().toString(),
++    };
++    for (const k of ['port', 'host', 'family', 'errno', 'code', 'signal', 'note']) {
++      if (fields[k] !== undefined && fields[k] !== null) record[k] = fields[k];
++    }
++    fs.appendFileSync(`${process.env.GSD_FLK03_TRACE_JSONL}/events-overlay-${process.pid}.jsonl`, `${JSON.stringify(record)}\n`);
++  } catch { /* observation must never break the observed run */ }
++}
+ const ALLOW_SIGNUP = process.env.ALLOW_SIGNUP === 'true';
+ /* Phase 78 (WSG-01, D-78-1): the creation gate. Boolean tokens ONLY — exactly
+    'true' or 'false'; unset defaults to false (fail-closed); ANY other token
+@@ -15478,7 +15500,15 @@
+     }
+   }, 30_000).unref();
+ 
++  if (GSD_FLK03) {
++    gsdFlk03Write('pre-bind', { port: PORT, host: HOST });
++    server.on(errorMonitor, err => gsdFlk03Write('bind-error', { errno: String(err?.code ?? err?.errno ?? 'unknown'), port: PORT, host: HOST }));
++  }
+   server.listen(PORT, HOST, async () => {
++    if (GSD_FLK03) {
++      const addr = server.address();
++      gsdFlk03Write('listen', { port: addr?.port, host: addr?.address, family: addr?.family });
++    }
+     logInfo(`Projects Studio listening on http://${HOST}:${PORT}`);
+     logInfo(backendKind === 'pg' ? 'database: Postgres (DB_URL set — path log shows the SQLite rollback file only)' : `database: ${DB_PATH}`);
+     if (MAILER.enabled) logInfo(`invite email: enabled via ${MAILER.host}:${MAILER.port} as ${MAILER.from}`);
+@@ -15541,6 +15571,7 @@
+ 
+   const shutdown = signal => {
+     logInfo(`${signal} received, shutting down`);
++    if (GSD_FLK03) gsdFlk03Write('close-request', { port: PORT, host: HOST, signal });
+     /* D-13 (86-02) + WR-03 + Phase 88 MIN-04: an active export run is
+        CANCELLED via the token — including an `uploading` run, whose
+        cancellation lands at the next multipart part boundary (the
+@@ -15558,6 +15589,7 @@
+       cancelRun();
+     }
+     server.close(async () => {
++      if (GSD_FLK03) gsdFlk03Write('listener-close', { port: PORT, host: HOST });
+       await db.close(); // Phase 45: adapter close (pool.end on pg)
+       process.exit(0);
+     });

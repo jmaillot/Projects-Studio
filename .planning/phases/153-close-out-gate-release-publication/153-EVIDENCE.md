@@ -75,5 +75,27 @@ Single serial evidence file per D-12. Every gate's result recorded here before m
 - **Verdict: PASS** — base count 32 (unchanged multiset) + that one named skip = 33. Criterion 1 amendment per D-01 recorded in task 153-01-02 below.
 - CI run `47576888671` is retained as a retrospective cross-check reference only; it is **not** candidate proof.
 
-*(WAL witness subgate appended in §2.)*
+## 2. Independent WAL witness subgate (STO-01, task 153-01-02)
+
+Immediately following the standard suite, as a separate bounded subgate (D-12), at the same candidate.
+
+- **Provenance guard:** historical trace intact — `wal-trace-runs.jsonl` = 24 rows, `wal-trace-runs-concurrency2.jsonl` = 20 rows (44 rows incl. four controls; 40 faithful-replay attempts preserved), and `git diff --exit-code feefd23b -- W1 W2` clean (guard exit 0). The Phase 151 trace and the Phase 152 five witnesses remain untouched history. Product bytes at execution HEAD verified equal to candidate (`git diff --exit-code candidate -- . ':!.planning'` clean — the only local commits since the freeze are `.planning` evidence/roadmap docs).
+- **Exact command (run once, no rerun):** `GSD_WAL_TRACE=1 GSD_WAL_TRACE_RUNS=5 GSD_WAL_TRACE_OUT="$SCRATCH/runs.jsonl" GSD_WAL_TRACE_HOLD_MS=0 GSD_WAL_TRACE_HELD_MODE=tx node --test test/wal-visibility-trace.test.mjs >"$SCRATCH/tap.log" 2>&1` — `$SCRATCH` = fresh owned out-of-tree `/tmp/opencode/phase153-wal-witness.kMLhTg` (never pointing at the historical JSONL).
+- **Process exit:** `0` (2026-12-06T09:18:02Z UTC)
+- **Independent JSONL validation (strict, not driver-exit-dependent):** 5 rows parsed; sequential `run` 1–5; `writerApiConfirmedRow === true`, `writerApiConfirmedCount === 1`; `freshReaderSawCommittedRow === true`, `freshReader.count === 1`, `freshReader.journal_mode === 'wal'`; `rollbackControlClean === true`, `rollbackControl.freshReaderCount === 0`; `heldReader.heldReRead === 0`, `heldReader.afterTxEnd === 1`; `outcome === 'normal'`; `postHocCheckpoint` present. **Result: 5/5 controls validated** (inline `node:assert/strict` validator, exit 0).
+
+| Run | Writer API confirmed | Fresh reader count | Journal mode | Rollback control (fresh count) | Held snapshot 0→1 after tx end | Outcome | Post-hoc checkpoint |
+|---|---|---|---|---|---|---|---|
+| 1 | 1 | 1 | wal | 0 | 0 / 1 | normal | `{busy:0, log:0, checkpointed:0, wal}` |
+| 2 | 1 | 1 | wal | 0 | 0 / 1 | normal | `{busy:0, log:0, checkpointed:0, wal}` |
+| 3 | 1 | 1 | wal | 0 | 0 / 1 | normal | `{busy:0, log:0, checkpointed:0, wal}` |
+| 4 | 1 | 1 | wal | 0 | 0 / 1 | normal | `{busy:0, log:0, checkpointed:0, wal}` |
+| 5 | 1 | 1 | wal | 0 | 0 / 1 | normal | `{busy:0, log:0, checkpointed:0, wal}` |
+
+- **Timing/order proof (all five runs):** `writerConfirmedAt ≤ freshProbedAt ≤ heldProbedAt ≤ totalMs` asserted and observed (e.g. run 1: 3270 ≤ 3317 ≤ 3342 ≤ 3823). The committed row was visible to the fresh reader **before** any checkpoint; the only harness checkpoint is post-hoc, after both observations, while the writer remains alive — no checkpoint was introduced as a remedy and none is attributed visibility.
+- **Verdict: PASS** — zero reproductions of application-level WAL invisibility on the release candidate; STO-01's evidence-backed refutation holds on the combined versioned tree; STO-02 remains **no adapter change required** (no adapter/pg/schema change made or revisited; the conditional correction branch stays N/A).
+- **D-13 carry:** upload-failure isolation status remains **`isolated-result-unknown`** — recorded as a named watch routed to the next milestone; no new upload isolation was attempted in this plan. The suite's passing `uploadTooLarge 413` case is an observation under normal load, not isolation proof.
+
+**Plan 01 verdict: both subgates green at the frozen candidate `feefd23bc89e2b1f714a3b557de7074cfdb407f3`. No red, no hold, no ref published. Handoff to 153-02 (wiki fences) proceeds on this ledger.**
+
 

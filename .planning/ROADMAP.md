@@ -181,7 +181,7 @@ Plans:
 **Depends on**: Phases 148, 149, 152 (all functional work landed; re-runs D-89 and storage regressions on the combined candidate)
 **Requirements**: (integration — validates all six)
 **Success Criteria** (what must be TRUE):
-  1. The full standard suite under existing concurrency reports ≥3371 tests, ≥3339 passes, 0 failures/cancellations, ≤32 skips with no silent skip-identity changes, exit 0 — baseline held or improved
+  1. The full standard suite under existing concurrency reports ≥3371 tests, ≥3339 passes, 0 failures/cancellations, ≤32 skips + named intentional skips (WAL trace harness, `GSD_WAL_TRACE` default-off), with no silent skip-identity changes, exit 0 — baseline held or improved (amended 2026-12-06 per D-01 after actual inventory measurement: the 33rd skip is the named default-off WAL trace harness, zero suite cost; no generic slack added)
   2. The wiki byte-parity fence passes: 64/64 successful page bodies byte-identical and the Playwright wiki fence green (10× at retries=0) on the combined tree
   3. Lint/format/i18n/doc-contract gates green; zero new runtime dependencies, zero DDL, zero pin moves audited and recorded
   4. The release is versioned, tagged and published (GHCR) via the blocking-human publication checkpoint, with exact-SHA CI green and any unresolved findings documented as retained — never relabeled fixed

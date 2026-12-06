@@ -128,6 +128,14 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
+| deferred_items | 150/deferred-items.md: D-89 hypothesis table (4 rows: producer/observer/identity/WAL-invisibility) — UNRESOLVED by design pending a discriminating capture; 2026-12-06 captures recorded (CI 47635835842 degraded legs, induced smoke post-repair fully discriminating); observer-error downgraded unlikely-during-poll | acknowledged-resolved-by-decision (stays live until capture) | 2026-12-06 | v3.22 |
+| deferred_items | 150/deferred-items.md: D-89 retained item — first live occurrence captured (degraded probe legs); `asReaderApi` seam repair shipped + smoke-proven same-day; RETAINED, NOT FIXED — next occurrence's bundle routes to @jmaillot | acknowledged-resolved (repair shipped, retained) | 2026-12-06 | v3.22 |
+| deferred_items | 150/deferred-items.md: pollDb helper unification — DECIDED: still two copies, no third appeared, decision stands | acknowledged-resolved-by-decision | 2026-12-06 | v3.22 |
+| deferred_items | 150/deferred-items.md: restore-overwrite:882 restore_lock transient — ROUTED to next milestone's suite-stabilization chase (v3.12/147 protocol) | acknowledged-routed | 2026-12-06 | v3.22 |
+| deferred_items | 149/deferred-items.md: groups-config-api EADDRINUSE :35055 transient — ROUTED to next milestone's suite-stabilization chase | acknowledged-routed | 2026-12-06 | v3.22 |
+| deferred_items | 151/deferred-items.md: restore-overwrite:1003 outbox-claims transient — ROUTED to next milestone's suite-stabilization chase | acknowledged-routed | 2026-12-06 | v3.22 |
+| deferred_items | 151/deferred-items.md: WAL-visibility watch item — DECIDED: standing gated harness + watch condition is the final disposition | acknowledged-resolved-by-decision | 2026-12-06 | v3.22 |
+| deferred_items | 151/deferred-items.md: uploadTooLarge 413 same-SHA CI transient — ROUTED to next milestone's suite-stabilization chase | acknowledged-routed | 2026-12-06 | v3.22 |
 | deferred_items | 146/deferred-items.md: backup-scheduler:171 flake + stale baseline — RESOLVED by Phase 147 (root-caused WAL-visibility lag, ×20 proof; baseline synced 3371/0/32); superseded note added to entry | resolved-by-147 | 2026-12-05 | v3.21 |
 | deferred_items | 147/deferred-items.md: D-89 restore-instance pollDb timeout flake — owner decision: chase next milestone | acknowledged | 2026-12-05 | v3.21 |
 | deferred_items | 147/deferred-items.md: db-adapter node:sqlite WAL-visibility quirk (architectural, owner decision) | acknowledged | 2026-12-05 | v3.21 |

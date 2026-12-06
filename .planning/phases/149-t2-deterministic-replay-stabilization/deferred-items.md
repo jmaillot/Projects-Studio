@@ -13,3 +13,4 @@
    once with `EADDRINUSE 127.0.0.1:35055`. The file passes in isolation (8/8, exit 0); it is
    untouched by this phase (scope fence: only test/tfa-multi-factor.test.mjs). Not fixed here;
    candidate for a future CI-stabilization phase.
+  status: acknowledged

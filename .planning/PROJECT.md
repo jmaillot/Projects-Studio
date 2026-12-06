@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-06 after v3.22 milestone completion (archive + audit; 6/6 requirements, all six phases verification-passed)*
+*Last updated: 2026-12-06 — milestone v3.23 Leftovers Sweep started (transient chase + retained items)*
 
 ## Current State
 
@@ -14,9 +14,17 @@
 
 **v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default shipped 2026-12-01** (4 phases, 130–133; audit PASSED — 13/13 requirements, E2E SSO complete ×3 modes; human UAT 3 PASS + 1 owner disposition). Boot-derived, fail-closed auth mode — secret-less PKCE by default, secret mode byte-identical, cert mode via PS256 private_key_jwt. Carried: inert `api.oidcMode` getter has no UI consumer.
 
-## Current Milestone
+## Current Milestone: v3.23 Leftovers Sweep — Transient Chase & Retained Items
 
-**None** — v3.22 shipped 2026-12-06 (see Current State above). Next milestone starts with `/gsd-new-milestone`.
+**Goal:** Root-cause and disposition every carried item from v3.21/v3.22 — no masking, per the v3.12/v3.13 protocol — and close out the retained findings.
+
+**Target features:**
+- **FLK chase** — root-cause the four routed transient CI flakes: groups-config-api EADDRINUSE :35055 (149), restore-overwrite :882 restore_lock (150), restore-overwrite :1003 outbox claims (151), uploadTooLarge 413 same-SHA divergence (151); starting evidence in each phase's deferred-items.md
+- **D-89 disposition** — next terminal bundle via the repaired `asReaderApi` probe seam (commit 40d7655a), routed to @jmaillot; either a discriminating capture resolves a hypothesis or the environment-class disposition stands finalized
+- **Upload-failure isolation** — take `isolated-result-unknown` (carried from 152-DISPOSITION) to a definite state: reproduced & isolated, or honestly non-reproducing with evidence
+- **WAL watch closure** — run the standing gated harness (`GSD_WAL_TRACE=1`), evaluate the watch condition, give the Phase 147 watch item a final disposition
+
+**Key context:** stabilization-only milestone (no new product features); protocol locked (root-cause with evidence first, bounded waits/deterministic sequencing, ×20 isolated proof, zero retry masking, zero assertion weakening); constraints carried: zero new runtime dependencies, zero DDL, zero pin moves; dormant seeds stay dormant (SEED-261203-7kp trigger not met, SEED-261119-f3w needs an access-control milestone).
 
 ## Next Milestone Goals
 
@@ -1039,6 +1047,19 @@ No milestone is currently planned — scope v1.3 with `/gsd-new-milestone`.
 
 ### Validated
 
+- ✓ WUX-01, WUX-02 — Wiki search empty state (localized EN/FR zero-hit with browse-all
+  recovery, distinct fetch-error state with retry, stale-async guard, `aria-live="polite"`
+  shell) and 404 breadcrumb fix (named same-language home anchor, escaped slug in body copy,
+  HTTP 404 unchanged, 64 page bodies byte-identical) — Phase 148
+- ✓ FLK-01 — tfa-multi-factor T2 determinism (capture-then-replay step-identity assert +
+  T2b N+1 contrast, x20 harness) — Phase 149
+- ✓ FLK-02 — D-89 diagnosed-and-retained: four hypotheses UNRESOLVED by design pending a
+  discriminating capture; poll contract bounded (3/0 + 1/2); CI-load recurrence at
+  publication accepted by owner as environment-class evidence — Phases 150, 152
+- ✓ STO-01 — WAL-visibility STO-01 REFUTED at app level (40 faithful-replay attempts, zero
+  reproductions) — Phase 151
+- ✓ STO-02 — no db-adapter change required (152-DISPOSITION: fresh-tree control 5/5,
+  historical accounting 44 rows / 40 faithful attempts) — Phase 152
 - ✓ CI-01 — Group-mappings PATCH ladder CI flake root-caused (wrong-child readiness adoption:
   a harness accepts a sibling child's `/api/config` answer during the freePort probe-release →
   child-bind window) and stabilized test-only via an owned-readiness gate in `startServer`

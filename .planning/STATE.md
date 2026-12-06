@@ -1,21 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.22
-milestone_name: Wiki UX Gaps & Flake Chase
-status: Awaiting next milestone
-stopped_at: Phase 153 complete, ready to plan Phase 148
-last_updated: "2026-12-06T12:46:46.662Z"
+milestone: v3.23
+milestone_name: Leftovers Sweep — Transient Chase & Retained Items
+status: planning
+last_updated: "2026-12-06T13:25:36.580Z"
 last_activity: 2026-12-06
-last_activity_desc: Milestone v3.22 completed and archived
-state_head: 777496e81a34c62661e0a2128d229e314a574a46
 progress:
-  total_phases: 6
-  completed_phases: 6
-  total_plans: 11
-  completed_plans: 11
-  percent: 100
-current_phase: 148
-current_phase_name: Wiki UX — Search Empty State & 404 Breadcrumb
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # STATE.md — Projects Studio
@@ -28,10 +23,10 @@ current_phase_name: Wiki UX — Search Empty State & 404 Breadcrumb
 
 ## Current Position
 
-Phase: Milestone v3.22 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-06 — Milestone v3.22 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-06 — Milestone v3.23 started
 
 ## Performance Metrics
 

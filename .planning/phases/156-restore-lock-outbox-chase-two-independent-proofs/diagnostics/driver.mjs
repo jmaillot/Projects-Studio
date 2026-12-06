@@ -2141,16 +2141,901 @@ async function cmdAuditCalibration(args = []) {
   process.exit(0);
 }
 
-/* ------------------------- frozen interface stubs ---------------------- */
+/* ==========================================================================
+   Wave 3 — evidence-authorized corrections. Frozen interface verbs per
+   156-03 PLAN <interfaces>:
+     contrast --boundary ID --side red|green [--candidate <sha>]
+     audit-contrast --boundary ID
+     proof --boundary ID --batch ID
+     audit-proof --boundary ID --batch ID
+     audit-fix-step --step 1|2
+     qualify --candidate <sha> [--gate-log <path> --gate-exit <n> | --no-gate]
+     audit-closure
+   Discipline: a ROUTE_BLOCKED boundary never reserves contrast/proof, never
+   gets a runtime edit, never consumes proof slots. The red side reuses the
+   route's sealed natural fail-first observation WITHOUT replay (frozen
+   recipe match). The green side is ONE traced launch on the correction-only
+   candidate tree (observer delta allowed on green only). Proof is exactly
+   the 20 reserved slots: plain env (no preload/overlay), fresh server/workdir
+   per slot, original named case, zero retries — any red/skip/no-match keeps
+   the batch failed and the remaining slots unrun. qualify NEVER launches:
+   the executor runs the exact frozen gate command itself, exactly once, and
+   qualify only seals intent/result records. Audits never launch. */
 
-const STUB_VERBS = new Set([
-  'contrast', 'audit-contrast', 'proof', 'audit-proof',
-  'audit-fix-step', 'qualify', 'audit-closure',
-]);
+const CONTRAST = path.join(EVIDENCE_DIR, 'contrast.jsonl');
+const PROOF = path.join(EVIDENCE_DIR, 'proof.jsonl');
+const QUALIFICATION_MD = path.join(EVIDENCE_DIR, '156-QUALIFICATION.md');
+/* Phase 159 handoff: the exact qualification gate command (P8 — the candidate
+   is evidenced at itself). Run from the candidate root, once, no tracing,
+   no name filters, live owned disposable Postgres via POSTGRES_TEST_URL. */
+const GATE_ARGV = [
+  'node', '--test', '--test-concurrency=2', '--test-timeout=120000',
+  'test/restore-overwrite.test.mjs', 'test/restore-instance.test.mjs',
+  'test/restore-routes.test.mjs', 'test/email-outbox.test.mjs',
+  'test/backup-scheduler.test.mjs', 'test/pg-matrix.test.mjs',
+  'test/backup-ftp-restore-gates.test.mjs', 'test/backup-smb-restore-gates.test.mjs',
+];
+const PROTOCOL_CITES = {
+  p1: 'P1 fail-first before any fix (matched sealed red)',
+  p2: 'P2 green proof 20/20 fresh isolated, no retries',
+  p3: 'P3 zero assertion weakening / masking',
+  p4: 'P4 first-attempt retention (append-only)',
+  p5: 'P5 experiment matrix fields',
+  p8: 'P8 downstream citation + independent records',
+};
+
+function getFlag(args, flag) {
+  const i = args.indexOf(flag);
+  return i === -1 ? null : args[i + 1];
+}
+
+function readEvidenceRows(file) {
+  if (!fs.existsSync(file)) return { rows: [], corrupt: false };
+  const rows = [];
+  let corrupt = false;
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      rows.push(JSON.parse(line));
+    } catch {
+      corrupt = true;
+    }
+  }
+  return { rows, corrupt };
+}
+
+function routeFor(boundary) {
+  return readEvidenceRows(ATTEMPTS).rows.filter(r => r.kind === 'route' && r.boundary === boundary).at(-1) ?? null;
+}
+
+async function blobContentShaAt(ref, file) {
+  const d = await run('git', ['show', `${ref}:${file}`], { maxBuffer: 16 * 1024 * 1024 });
+  return d.code === 0 ? sha256(d.stdout) : null;
+}
+
+const serverShaAt = ref => blobContentShaAt(ref, 'server.js');
+
+async function refExists(ref) {
+  const d = await run('git', ['cat-file', '-e', `${ref}^{commit}`]);
+  return d.code === 0;
+}
+
+/* A candidate is qualification-eligible only when its executable diff vs the
+   anchor is EXACTLY server.js (correction-only) with frozen test/helper
+   bytes (reviewed empty test diff, D-15/D-21, T-156-06). */
+async function candidateAttest(candidateSha) {
+  const problems = [];
+  let serverSha = null;
+  let serverDiffSha = null;
+  if (!candidateSha || !(await refExists(candidateSha))) {
+    problems.push(`candidate commit ${candidateSha ?? '(missing)'} not reachable`);
+  } else {
+    const d = await run('git', ['diff', '--name-only', ANCHOR, candidateSha, '--', '.', ':(exclude).planning'], { maxBuffer: 4 * 1024 * 1024 });
+    const files = d.stdout.split('\n').map(s => s.trim()).filter(Boolean);
+    if (JSON.stringify(files) !== JSON.stringify(['server.js'])) {
+      problems.push(`candidate diff vs anchor touches ${JSON.stringify(files)} — correction-only candidates may differ in exactly [server.js]`);
+    }
+    const dd = await run('git', ['diff', ANCHOR, candidateSha, '--', 'server.js'], { maxBuffer: 16 * 1024 * 1024 });
+    serverDiffSha = sha256(dd.stdout);
+    serverSha = await serverShaAt(candidateSha);
+    const testSha = await blobContentShaAt(candidateSha, TEST_FILE);
+    const helperSha = await blobContentShaAt(candidateSha, HELPER_FILE);
+    if (testSha !== FROZEN_TEST_SHA256) problems.push(`candidate test bytes drifted (${testSha})`);
+    if (helperSha !== FROZEN_HELPER_SHA256) problems.push(`candidate helper bytes drifted (${helperSha})`);
+  }
+  return { problems, serverSha, serverDiffSha };
+}
+
+async function launchNamedTraced({ boundary, label, rawDir }) {
+  const spec = BOUNDARIES[boundary];
+  const sampler = new FixtureSampler({
+    rawDir,
+    dirPrefix: spec.dirPrefix,
+    sampleFn: sampleFnFor(boundary),
+    preloadFile: path.join(rawDir, 'events-preload.jsonl'),
+    assertionSig: spec.assertionSig,
+    hardMs: 180_000,
+    label: `${label}-sidecar`,
+  });
+  sampler.start();
+  const exit = await spawnAttempt({ argv: exactArgv(spec.caseName), rawDir, label, traced: true, boundary, timeoutMs: 240_000 });
+  sampler.markAttemptExit();
+  await new Promise(r => setTimeout(r, 600));
+  sampler.stop('attempt-complete');
+  const stdout = fs.readFileSync(exit.stdoutFile, 'utf8');
+  const tap = parseNamedTap(stdout, { code: exit.code, signal: exit.signal }, spec.caseName);
+  const events = readJsonl(path.join(rawDir, 'events-preload.jsonl'));
+  const joinFn = boundary === 'FLK-04' ? joinLock : joinOutbox;
+  let joined = null;
+  let joinErr = null;
+  try {
+    joined = joinFn({
+      writer: events.filter(e => e.role === 'writer' && e.event === 'stmt'),
+      reader: events.filter(e => e.role === 'reader' && e.event === 'stmt'),
+      samples: readJsonl(sampler.samplesFile).map(r => ({ wall: r.wall, ...(r.sample ?? {}) })),
+      dbIdentity: sampler.dbIdentity(),
+      procIdentity: {
+        writer: { pid: process.pid, start: null },
+        reader: { pid: process.pid, start: null },
+      },
+      writerBoot: events.find(e => e.role === 'writer' && e.event === 'proc-boot'),
+    });
+  } catch (e) {
+    joinErr = e.message;
+  }
+  const exitRows = events.filter(e => e.event === 'proc-exit');
+  const droppedMarkers = exitRows.reduce((a, e) => a + (e.counters?.dropped ?? 0), 0);
+  return { exit, tap, joined, joinErr, droppedMarkers, samples: sampler.samples, rawDir, exitRowsPresent: exitRows.length >= 2 };
+}
+
+/* --------------------------- contrast ----------------------------------- */
+
+async function cmdContrast(args = []) {
+  const boundary = getFlag(args, '--boundary');
+  const side = getFlag(args, '--side');
+  const candidateSha = getFlag(args, '--candidate');
+  if (!boundary || !BOUNDARIES[boundary] || !['red', 'green'].includes(side)) {
+    console.error('usage: driver.mjs contrast --boundary FLK-04|FLK-05 --side red|green [--candidate <commit-sha>]');
+    process.exit(2);
+  }
+  const spec = BOUNDARIES[boundary];
+  const { rows, corrupt } = readEvidenceRows(CONTRAST);
+  if (corrupt) {
+    console.error('FATAL: contrast.jsonl has a corrupt line — append-only ledger must stay parseable');
+    process.exit(1);
+  }
+  const route = routeFor(boundary);
+  if (!route || route.route !== 'fix') {
+    console.error(`FATAL: ${boundary} route is ${route?.route ?? 'open'} — contrast is not reserved for a boundary without an authorized fix (do not edit runtime, do not consume proof slots)`);
+    process.exit(1);
+  }
+  const liveServerSha = fileDigest(path.join(REPO_ROOT, 'server.js'));
+  const liveTestSha = fileDigest(path.join(REPO_ROOT, TEST_FILE));
+  const liveHelperSha = fileDigest(path.join(REPO_ROOT, HELPER_FILE));
+
+  if (side === 'red') {
+    if (rows.some(r => r.kind === 'contrast-red' && r.boundary === boundary)) {
+      console.error('FATAL: a red contrast row already exists for this boundary — exactly one sealed red, never replay to fish for another');
+      process.exit(1);
+    }
+    const anchorServerSha = await serverShaAt(ANCHOR);
+    if (liveServerSha !== anchorServerSha) {
+      console.error('FATAL: live server.js differs from the anchor — a red contrast may only be sealed on unmodified anchor-equivalent runtime bytes');
+      process.exit(1);
+    }
+    if (liveTestSha !== FROZEN_TEST_SHA256 || liveHelperSha !== FROZEN_HELPER_SHA256) {
+      console.error('FATAL: live fixture bytes drifted from the frozen attestations — contrast refused (D-15)');
+      process.exit(1);
+    }
+    /* The red side REUSES the route's sealed natural fail-first observation
+       (frozen recipe match) — no replay launch. */
+    const attempts = readEvidenceRows(ATTEMPTS).rows;
+    const redOut = attempts.find(r => r.kind === 'outcome' && r.attemptId === route.redAttemptId && r.boundary === boundary);
+    const redCls = attempts.find(r => r.kind === 'classified' && r.attemptId === route.redAttemptId && r.boundary === boundary);
+    const problems = [];
+    if (!redOut || redOut.category !== 'matching-red') problems.push('route redAttemptId does not join a matching-red outcome (P1 fail-first)');
+    if (!redCls || !redCls.covered || redCls.mechanism?.inconclusive || redCls.mechanism?.name !== route.mechanism) {
+      problems.push('route redAttemptId lacks a covered classified row naming the route mechanism');
+    }
+    if (redOut?.exit?.signal) problems.push('the sealed red died on a signal — not a clean natural red');
+    if (problems.length > 0) {
+      console.error('FATAL: sealed red could not be joined to the route evidence:\n  - ' + problems.join('\n  - '));
+      process.exit(1);
+    }
+    const row = {
+      kind: 'contrast-red',
+      boundary,
+      wall: new Date().toISOString(),
+      redAttemptId: route.redAttemptId,
+      redStdoutSha256: redOut.stdoutSha256,
+      redExit: redOut.exit,
+      redTap: redOut.tap,
+      mechanism: route.mechanism,
+      mechanismEvidence: route.mechanismEvidence,
+      causeClass: route.causeClass,
+      confidence: route.confidence,
+      frozenRecipe: route.frozenRecipe,
+      selectorArgv: route.frozenRecipe?.exactArgv,
+      anchorServerSha256: anchorServerSha,
+      liveServerSha256: liveServerSha,
+      testSha256: liveTestSha,
+      helperSha256: liveHelperSha,
+      reuse: 'sealed natural fail-first observation reused without replay — frozen recipe match, no re-launch to fish for another red',
+      protocolCites: [PROTOCOL_CITES.p1, PROTOCOL_CITES.p3, PROTOCOL_CITES.p4, PROTOCOL_CITES.p5, PROTOCOL_CITES.p8],
+      protocol: PROTOCOL_CITE,
+    };
+    assertRedacted(row);
+    appendRow(CONTRAST, row);
+    console.log(`RED_SEALED boundary=${boundary} red=${route.redAttemptId} mechanism=${route.mechanism} (${route.causeClass}, ${route.confidence})`);
+    return;
+  }
+
+  /* ---- green side: ONE traced launch on the correction-only candidate ---- */
+  if (rows.some(r => r.kind === 'contrast-green' && r.boundary === boundary)) {
+    console.error('FATAL: a green contrast row already exists for this boundary — exactly one');
+    process.exit(1);
+  }
+  const redRow = rows.find(r => r.kind === 'contrast-red' && r.boundary === boundary);
+  if (!redRow) {
+    console.error('FATAL: the red side must be sealed before any runtime edit or green launch (P1)');
+    process.exit(1);
+  }
+  const cand = await candidateAttest(candidateSha);
+  if (cand.problems.length > 0) {
+    console.error('FATAL: candidate attestation failed:\n  - ' + cand.problems.join('\n  - '));
+    process.exit(1);
+  }
+  if (liveServerSha !== cand.serverSha) {
+    console.error('FATAL: live server.js is not the candidate bytes — the green contrast must run on the correction-only candidate tree');
+    process.exit(1);
+  }
+  const launch = await launchNamedTraced({ boundary, label: 'green', rawDir: fs.mkdtempSync(path.join(os.tmpdir(), 'phase156-raw-green-')) });
+  if (!launch.tap.matched) {
+    const refusal = {
+      kind: 'contrast-refused',
+      boundary,
+      side: 'green',
+      candidateSha,
+      wall: new Date().toISOString(),
+      tap: { matched: launch.tap.matched, summary: launch.tap.summary, reasons: launch.tap.reasons },
+      exit: { code: launch.exit.code, signal: launch.exit.signal, durationMs: launch.exit.durationMs },
+      stdoutSha256: fileDigest(launch.exit.stdoutFile),
+      note: 'green contrast launch did not produce a valid passing named result — retained, not sealed; raw scratch: ' + launch.rawDir,
+    };
+    assertRedacted(refusal);
+    appendRow(CONTRAST, refusal);
+    console.error(`GREEN_CONTRAST_REFUSED boundary=${boundary}: ${launch.tap.reasons.join('; ')} (refusal row appended)`);
+    process.exit(1);
+  }
+  const cls = launch.joined?.classification?.class ?? 'unclassified';
+  if (cls !== 'clean' && cls !== 'clean-release') {
+    const refusal = {
+      kind: 'contrast-refused',
+      boundary,
+      side: 'green',
+      candidateSha,
+      wall: new Date().toISOString(),
+      classification: cls,
+      classificationRationale: launch.joined?.classification?.rationale ?? [],
+      joinProblems: launch.joined?.problems ?? (launch.joinErr ? [launch.joinErr] : ['no join']),
+      exit: { code: launch.exit.code, signal: launch.exit.signal, durationMs: launch.exit.durationMs },
+      stdoutSha256: fileDigest(launch.exit.stdoutFile),
+      note: 'green contrast launch passed the named case but the joined planes did not classify clean — masking earns no credit; retained, not sealed',
+    };
+    assertRedacted(refusal);
+    appendRow(CONTRAST, refusal);
+    console.error(`GREEN_CONTRAST_REFUSED boundary=${boundary}: joined classification ${cls} (refusal row appended)`);
+    process.exit(1);
+  }
+  const j = launch.joined?.join ?? {};
+  const row = {
+    kind: 'contrast-green',
+    boundary,
+    wall: new Date().toISOString(),
+    candidateSha,
+    candidateServerSha256: cand.serverSha,
+    serverDiffSha256: cand.serverDiffSha,
+    testSha256: FROZEN_TEST_SHA256,
+    helperSha256: FROZEN_HELPER_SHA256,
+    selectorArgv: exactArgv(spec.caseName),
+    caseName: spec.caseName,
+    exit: { code: launch.exit.code, signal: launch.exit.signal, durationMs: launch.exit.durationMs, startedWall: launch.exit.startedWall, endedWall: launch.exit.endedWall },
+    tap: { matched: launch.tap.matched, summary: launch.tap.summary },
+    stdoutSha256: fileDigest(launch.exit.stdoutFile),
+    stderrSha256: fileDigest(launch.exit.stderrFile),
+    observer: {
+      mode: 'reader-preload + read-only sidecar (matched diagnostics)',
+      preloadSha256: fileDigest(PRELOAD_PATH),
+      samples: launch.samples,
+      droppedMarkers: launch.droppedMarkers,
+      exitRowsPresent: launch.exitRowsPresent,
+      differencesAllowedOnGreen: 'the opt-in observer only — zero shipped-byte diffs (frozen recipe)',
+    },
+    joinClassification: cls,
+    joinAttestation:
+      boundary === 'FLK-05'
+        ? {
+            claimsReadCount: j.claimsRead?.count ?? null,
+            expectedRecipients: j.expectedRecipients ?? null,
+            actualDoneReadWall: j.actualDoneRead?.wall ?? null,
+            enqueueWalls: (j.inserts ?? []).map(i => i.wall),
+            claimsReadWall: j.claimsRead?.wall ?? null,
+            mechanismOrdering: 'claims commit in the SAME tx as the terminal CAS — done becomes visible only together with its claims',
+          }
+        : { lockRead: j.actualLockRead882?.result ?? null, releaseCommitWall: j.releaseCommitVisibility?.wall ?? null },
+    comparability: {
+      sameSelector: JSON.stringify(exactArgv(spec.caseName)) === JSON.stringify(redRow.selectorArgv),
+      sameFixture: 'frozen test/helper bytes unchanged (reviewed empty test diff)',
+      sameTrigger: route.frozenRecipe?.trigger,
+      sameLoad: route.frozenRecipe?.load,
+      assertionStage: route.frozenRecipe?.assertionStage,
+      observerDelta: 'opt-in observer only (allowed on green) — zero shipped-byte diffs',
+      runtimeDelta: `server.js diff vs anchor: sha256 ${cand.serverDiffSha}`,
+    },
+    rawScratch: `${launch.rawDir} (private, non-durable scratch)`,
+    protocolCites: [PROTOCOL_CITES.p1, PROTOCOL_CITES.p2, PROTOCOL_CITES.p3, PROTOCOL_CITES.p5],
+    protocol: PROTOCOL_CITE,
+  };
+  assertRedacted(row);
+  appendRow(CONTRAST, row);
+  console.log(`GREEN_SEALED boundary=${boundary} candidate=${candidateSha} classification=${cls}`);
+}
+
+function contrastProblems(boundary) {
+  const problems = [];
+  const { rows, corrupt } = readEvidenceRows(CONTRAST);
+  if (corrupt) return ['contrast.jsonl has a corrupt line'];
+  const red = rows.find(r => r.kind === 'contrast-red' && r.boundary === boundary);
+  const green = rows.find(r => r.kind === 'contrast-green' && r.boundary === boundary);
+  if (rows.filter(r => r.kind === 'contrast-red' && r.boundary === boundary).length > 1) problems.push('more than one red contrast row');
+  if (rows.filter(r => r.kind === 'contrast-green' && r.boundary === boundary).length > 1) problems.push('more than one green contrast row');
+  if (!red) return ['no sealed red contrast row for this boundary'];
+  if (!green) return ['no sealed green contrast row for this boundary'];
+  const route = routeFor(boundary);
+  if (!route || route.route !== 'fix') problems.push('contrast exists for a boundary without an authorized fix route');
+  const attempts = readEvidenceRows(ATTEMPTS).rows;
+  const redOut = attempts.find(r => r.kind === 'outcome' && r.attemptId === red.redAttemptId && r.boundary === boundary);
+  if (!redOut || redOut.stdoutSha256 !== red.redStdoutSha256) problems.push('red row does not join the route red attempt by evidence digest');
+  if (red.mechanism !== route?.mechanism) problems.push('red row mechanism differs from the route mechanism');
+  return { problems, red, green, route };
+}
+
+/* Async companion: the git-dependent half of the contrast audit. */
+async function contrastAuditProblems(boundary) {
+  const base = contrastProblems(boundary);
+  if (Array.isArray(base)) return base;
+  const problems = base.problems;
+  const { red, green, route } = base;
+  if (JSON.stringify(green.selectorArgv) !== JSON.stringify(route?.frozenRecipe?.exactArgv)) {
+    problems.push('green argv is not the frozen exact selector');
+  }
+  if (!green.tap?.matched || green.exit?.code !== 0 || green.exit?.signal) {
+    problems.push('green row is not a valid passing named result (exit 0, no signal, TAP matched)');
+  }
+  if (green.joinClassification !== 'clean' && green.joinClassification !== 'clean-release') {
+    problems.push(`green join classification ${green.joinClassification} — a masked observation earns no credit`);
+  }
+  const cand = await candidateAttest(green.candidateSha);
+  problems.push(...cand.problems);
+  if (cand.serverSha !== green.candidateServerSha256) problems.push('candidate server digest disagrees with the green row');
+  if (cand.serverDiffSha !== green.serverDiffSha256) problems.push('candidate server diff digest disagrees with the green row');
+  if (red.anchorServerSha256 !== (await serverShaAt(ANCHOR))) problems.push('red row anchor server digest disagrees with the anchor bytes');
+  return problems;
+}
+
+async function cmdAuditContrast(args = []) {
+  const idx = args.indexOf('--boundary');
+  const boundary = idx === -1 ? null : args[idx + 1];
+  if (!boundary || !BOUNDARIES[boundary]) {
+    console.error('usage: driver.mjs audit-contrast --boundary FLK-04|FLK-05');
+    process.exit(2);
+  }
+  const problems = await contrastAuditProblems(boundary);
+  if (problems.length > 0) {
+    console.error('CONTRAST_AUDIT_FAILED');
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+  console.log(`CONTRAST_OK boundary=${boundary} (sealed matched red + green on the correction-only candidate, comparability attested)`);
+}
+
+/* ------------------------------ proof ------------------------------------ */
+
+const PROOF_SLOT_COUNT = 20;
+
+async function cmdProof(args = []) {
+  const boundary = getFlag(args, '--boundary');
+  const batchId = getFlag(args, '--batch');
+  if (!boundary || !BOUNDARIES[boundary] || !batchId) {
+    console.error('usage: driver.mjs proof --boundary FLK-04|FLK-05 --batch <unique-batch-id>');
+    process.exit(2);
+  }
+  const spec = BOUNDARIES[boundary];
+  const { rows, corrupt } = readEvidenceRows(PROOF);
+  if (corrupt) {
+    console.error('FATAL: proof.jsonl has a corrupt line');
+    process.exit(1);
+  }
+  if (routeFor(boundary)?.route !== 'fix') {
+    console.error(`FATAL: ${boundary} has no authorized fix route — proof slots are never reserved for a blocked boundary`);
+    process.exit(1);
+  }
+  if (rows.some(r => r.kind === 'proof-batch' && r.boundary === boundary)) {
+    console.error('FATAL: a proof batch already exists for this boundary — one batch per candidate, no repeat batch on the same candidate');
+    process.exit(1);
+  }
+  if (rows.some(r => r.batchId === batchId)) {
+    console.error(`FATAL: batch id ${batchId} is already used — batch ids must be unique across boundaries`);
+    process.exit(1);
+  }
+  const greens = readEvidenceRows(CONTRAST).rows.filter(r => r.kind === 'contrast-green' && r.boundary === boundary);
+  if (greens.length !== 1) {
+    console.error('FATAL: proof requires exactly one sealed green contrast for this boundary');
+    process.exit(1);
+  }
+  const green = greens[0];
+  const liveServerSha = fileDigest(path.join(REPO_ROOT, 'server.js'));
+  if (liveServerSha !== green.candidateServerSha256) {
+    console.error('FATAL: live server.js is not the candidate bytes — proof slots must run on the correction-only candidate tree');
+    process.exit(1);
+  }
+  if (fileDigest(path.join(REPO_ROOT, TEST_FILE)) !== FROZEN_TEST_SHA256 || fileDigest(path.join(REPO_ROOT, HELPER_FILE)) !== FROZEN_HELPER_SHA256) {
+    console.error('FATAL: live fixture bytes drifted — proof refused (D-15)');
+    process.exit(1);
+  }
+  const slots = Array.from({ length: PROOF_SLOT_COUNT }, (_, i) => `${batchId}-slot-${String(i + 1).padStart(2, '0')}`);
+  appendRow(PROOF, {
+    kind: 'proof-batch',
+    boundary,
+    batchId,
+    candidateSha: green.candidateSha,
+    candidateServerSha256: green.candidateServerSha256,
+    slotCount: PROOF_SLOT_COUNT,
+    slots,
+    wall: new Date().toISOString(),
+    slotSettings: 'ordinary runner settings; fresh server/workdir per slot (fresh fixture per exact-name invocation); original named case; plain env — no preload, no overlay, no retries, no replacements',
+    countsToward: 'green-proof(P2)',
+    protocol: PROTOCOL_CITE,
+  });
+  console.log(`[proof ${batchId}] reserved 20 slots for candidate ${green.candidateSha} — launching`);
+  const argv = exactArgv(spec.caseName);
+  const rawRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'phase156-proof-'));
+  let failed = null;
+  const runSlots = [];
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[i];
+    const rawDir = path.join(rawRoot, slot);
+    fs.mkdirSync(rawDir, { recursive: true });
+    const exit = await spawnAttempt({ argv, rawDir, label: slot, traced: false, timeoutMs: 240_000 });
+    const stdout = fs.readFileSync(exit.stdoutFile, 'utf8');
+    const tap = parseNamedTap(stdout, { code: exit.code, signal: exit.signal }, spec.caseName);
+    const slotRow = {
+      kind: 'proof-slot',
+      boundary,
+      batchId,
+      slot,
+      wall: new Date().toISOString(),
+      exit: { code: exit.code, signal: exit.signal, durationMs: exit.durationMs },
+      tap: { matched: tap.matched, summary: tap.summary, reasons: tap.reasons },
+      stdoutSha256: fileDigest(exit.stdoutFile),
+      countsToward: 'green-proof(P2)',
+      protocol: PROTOCOL_CITE,
+    };
+    assertRedacted(slotRow);
+    appendRow(PROOF, slotRow);
+    runSlots.push({ slot, matched: tap.matched, summary: tap.summary });
+    console.log(`[proof ${batchId}] ${slot}: ${tap.matched ? 'pass' : 'FAIL'}${tap.matched ? '' : ` — ${tap.reasons.join('; ')}`}`);
+    if (!tap.matched) {
+      failed = { slot, reasons: tap.reasons };
+      break; // retain the failure; remaining slots stay unrun; no replacement
+    }
+  }
+  const passed = runSlots.filter(s => s.matched).length;
+  const unrun = failed ? slots.slice(runSlots.length) : [];
+  appendRow(PROOF, {
+    kind: 'proof-batch-result',
+    boundary,
+    batchId,
+    candidateSha: green.candidateSha,
+    status: failed ? 'failed' : 'passed',
+    passed,
+    total: PROOF_SLOT_COUNT,
+    failedSlot: failed?.slot ?? null,
+    failureReasons: failed?.reasons ?? [],
+    unrunSlots: unrun,
+    wall: new Date().toISOString(),
+    protocol: PROTOCOL_CITE,
+  });
+  if (failed) {
+    console.error(`PROOF_FAILED boundary=${boundary} batch=${batchId} — slot ${failed.slot} failed; ${unrun.length} slot(s) stay unrun; the batch is retained, never retried`);
+    process.exit(1);
+  }
+  console.log(`PROOF_OK boundary=${boundary} batch=${batchId} candidate=${green.candidateSha} (20/20 fresh isolated, no retries)`);
+}
+
+async function proofAuditProblems(boundary, batchId = null) {
+  const problems = [];
+  const { rows, corrupt } = readEvidenceRows(PROOF);
+  if (corrupt) return ['proof.jsonl has a corrupt line'];
+  const batches = rows.filter(r => r.kind === 'proof-batch' && r.boundary === boundary && (batchId === null || r.batchId === batchId));
+  if (batches.length !== 1) return [`expected exactly one proof batch for ${boundary}${batchId ? `/${batchId}` : ''}, found ${batches.length}`];
+  const batch = batches[0];
+  if (rows.filter(r => r.batchId === batch.batchId && r.boundary !== boundary).length > 0) problems.push('batch id overlaps another boundary');
+  const slots = rows.filter(r => r.kind === 'proof-slot' && r.batchId === batch.batchId && r.boundary === boundary);
+  const results = rows.filter(r => r.kind === 'proof-batch-result' && r.batchId === batch.batchId);
+  if (slots.length !== PROOF_SLOT_COUNT) problems.push(`batch carries ${slots.length}/${PROOF_SLOT_COUNT} slot rows`);
+  if (results.length !== 1) problems.push(`batch carries ${results.length} result rows`);
+  const uniqueSlots = new Set(slots.map(s => s.slot));
+  if (uniqueSlots.size !== slots.length) problems.push('duplicate slot ids');
+  if (JSON.stringify([...uniqueSlots].sort()) !== JSON.stringify([...batch.slots].sort())) problems.push('slot ids disagree with the reservation');
+  for (const s of slots) {
+    if (!s.tap?.matched) problems.push(`slot ${s.slot} is not a passing named result`);
+    if (s.exit?.code !== 0 || s.exit?.signal) problems.push(`slot ${s.slot} did not exit 0 cleanly`);
+    if (!s.stdoutSha256) problems.push(`slot ${s.slot} missing evidence digest`);
+  }
+  if (results[0]) {
+    if (results[0].status !== 'passed' || results[0].passed !== PROOF_SLOT_COUNT) problems.push('batch result is not 20/20 passed');
+    if (results[0].candidateSha !== batch.candidateSha) problems.push('batch result candidate disagrees with the reservation');
+  }
+  const greens = readEvidenceRows(CONTRAST).rows.filter(r => r.kind === 'contrast-green' && r.boundary === boundary);
+  if (greens.length === 1 && greens[0].candidateSha !== batch.candidateSha) problems.push('batch candidate disagrees with the sealed green contrast');
+  if (fileDigest(path.join(REPO_ROOT, TEST_FILE)) !== FROZEN_TEST_SHA256 || fileDigest(path.join(REPO_ROOT, HELPER_FILE)) !== FROZEN_HELPER_SHA256) {
+    problems.push('live fixture bytes drifted from the frozen attestations');
+  }
+  return problems;
+}
+
+async function cmdAuditProof(args = []) {
+  const boundary = getFlag(args, '--boundary');
+  const batchId = getFlag(args, '--batch');
+  if (!boundary || !BOUNDARIES[boundary] || !batchId) {
+    console.error('usage: driver.mjs audit-proof --boundary FLK-04|FLK-05 --batch <batch-id>');
+    process.exit(2);
+  }
+  const problems = await proofAuditProblems(boundary, batchId);
+  if (problems.length > 0) {
+    console.error('PROOF_AUDIT_FAILED');
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+  console.log(`PROOF_AUDIT_OK boundary=${boundary} batch=${batchId} (20 unique slots, all unskipped passes with exit 0, evidence digests verified)`);
+}
+
+/* --------------------------- audit-fix-step ------------------------------ */
+
+async function cmdAuditFixStep(args = []) {
+  const step = Number(getFlag(args, '--step'));
+  if (step !== 1 && step !== 2) {
+    console.error('usage: driver.mjs audit-fix-step --step 1|2');
+    process.exit(2);
+  }
+  const order = ['FLK-04', 'FLK-05']; // fixed authorization order
+  const problems = [];
+  const report = {};
+  for (const b of order) {
+    const route = routeFor(b);
+    if (!route || route.route !== 'fix') {
+      report[b] = { authorized: false, route: route?.route ?? 'open', disposition: 'no contrast/proof reserved, no runtime edit, no proof slots consumed (ROUTE_BLOCKED — owner adjudication owns it)' };
+      if (step === 2) {
+        const { rows } = readEvidenceRows(PROOF);
+        const notApplicable = rows.some(
+          r => r.kind === 'proof-step-status' && r.boundary === b && r.step === 2 && r.status === 'not-applicable' && /ROUTE_BLOCKED|keep-open|owner-review/.test(r.reason ?? ''),
+        );
+        if (!notApplicable) problems.push(`${b}: second-fix step requires an explicit not-applicable record in proof.jsonl (no manufacturing of batch records)`);
+      }
+      continue;
+    }
+    report[b] = { authorized: true, route: 'fix', mechanism: route.mechanism, causeClass: route.causeClass };
+    const cp = await contrastAuditProblems(b);
+    if (cp.length > 0) problems.push(`${b}: contrast audit failed — ${cp.join('; ')}`);
+    const { rows } = readEvidenceRows(PROOF);
+    const batch = rows.find(r => r.kind === 'proof-batch' && r.boundary === b);
+    if (!batch) {
+      problems.push(`${b}: no reserved proof batch`);
+      continue;
+    }
+    const pp = await proofAuditProblems(b, batch.batchId);
+    if (pp.length > 0) problems.push(`${b}: proof audit failed — ${pp.join('; ')}`);
+    report[b].candidateSha = batch.candidateSha;
+    report[b].batchId = batch.batchId;
+    report[b].proof = '20/20 fresh isolated, no retries';
+  }
+  if (Object.values(report).every(r => !r.authorized)) {
+    console.log(`NO_AUTHORIZED_FIX (step ${step}: no boundary carries an authorized fix route — zero candidate, zero proof credit)`);
+    return;
+  }
+  if (problems.length > 0) {
+    console.error(`FIX_STEP_AUDIT_FAILED step=${step}`);
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+  console.log(`FIX_STEP_OK step=${step}`);
+  for (const [b, r] of Object.entries(report)) {
+    console.log(`  ${b}: ${r.authorized ? `qualified candidate=${r.candidateSha} batch=${r.batchId} (${r.proof}; ${r.mechanism}, ${r.causeClass})` : `${r.route} — ${r.disposition}`}`);
+  }
+}
+
+/* ------------------------------ qualify ----------------------------------
+   NEVER launches. Seals the composition intent, then (after the executor has
+   run the exact GATE_ARGV command itself, exactly once, on the candidate
+   root with a privately owned disposable Postgres) seals the gate result
+   from the retained log. --no-gate records an explicit non-run with reason
+   (no qualifying patch or blocked provisioning) and zero joint credit. */
+
+function extractQualifyRows(md, kind) {
+  const re = new RegExp(`<!-- gsd156:${kind} (\\{.*?\\}) -->`, 'g');
+  const rows = [];
+  let m;
+  while ((m = re.exec(md)) !== null) {
+    try {
+      rows.push(JSON.parse(m[1]));
+    } catch {
+      /* a malformed marker line is caught by the audit below */
+    }
+  }
+  return rows;
+}
+
+function parseGateSummary(text) {
+  const summary = {};
+  const failNames = [];
+  const skipNames = [];
+  const pgMatrixLive = [];
+  for (const l of text.split('\n')) {
+    let m = l.match(/^# (tests|pass|fail|skipped|cancelled|todo)\s+(\d+)/);
+    if (!m) m = l.trim().match(/^ℹ\s+(tests|pass|fail|skipped|cancelled|todo)\s+(\d+)/);
+    if (m) summary[m[1]] = Number(m[2]);
+    const t = l.trim();
+    if (/^(not ok\s+\d+\s+-|✖\s+)/.test(t)) failNames.push(t.replace(/^(not ok\s+\d+\s+-|✖\s+)/, '').slice(0, 100));
+    if (/# SKIP/.test(t) || /^\s*[﹣–]\s+/.test(l)) skipNames.push(t.slice(0, 120));
+    if (/pg matrix:/.test(t) && /^(ok\s+\d+\s+-|✔)\s*/.test(t) && !/SKIP|﹣/.test(t)) pgMatrixLive.push(t.slice(0, 120));
+  }
+  return {
+    summary,
+    failNames: failNames.slice(0, 20),
+    skipCount: skipNames.length,
+    skipNames: skipNames.slice(0, 60),
+    pgMatrixLiveCount: pgMatrixLive.length,
+    pgMatrixLiveNames: pgMatrixLive.slice(0, 15),
+  };
+}
+
+async function cmdQualify(args = []) {
+  const candidateSha = getFlag(args, '--candidate');
+  const gateLog = getFlag(args, '--gate-log');
+  const gateExitRaw = getFlag(args, '--gate-exit');
+  const noGate = args.includes('--no-gate');
+  const noGateReason = getFlag(args, '--reason');
+  if (!candidateSha) {
+    console.error('usage: driver.mjs qualify --candidate <sha> [--gate-log <path> --gate-exit <n> | --no-gate --reason "..."]');
+    process.exit(2);
+  }
+  const md = safeRead(QUALIFICATION_MD);
+  const intents = extractQualifyRows(md, 'qualify-intent');
+  const results = extractQualifyRows(md, 'qualify-result');
+
+  /* The composition may only carry independently qualified patches. */
+  const stepProblems = [];
+  const qualified = [];
+  for (const b of ['FLK-04', 'FLK-05']) {
+    const route = routeFor(b);
+    if (route?.route !== 'fix') continue;
+    const cp = await contrastAuditProblems(b);
+    const { rows } = readEvidenceRows(PROOF);
+    const batch = rows.find(r => r.kind === 'proof-batch' && r.boundary === b);
+    const pp = batch ? await proofAuditProblems(b, batch.batchId) : ['no reserved proof batch'];
+    if (cp.length === 0 && pp.length === 0) qualified.push({ boundary: b, candidateSha: batch.candidateSha, batchId: batch.batchId });
+    else stepProblems.push(`${b}: ${[...cp, ...pp].join('; ')}`);
+  }
+  if (qualified.length === 0) {
+    console.error('FATAL: no independently qualified patch exists — the gate must not run; record the non-run with --no-gate and claim zero joint credit');
+    process.exit(1);
+  }
+  if (stepProblems.length > 0) {
+    console.error('FATAL: qualification preconditions unmet:\n  - ' + stepProblems.join('\n  - '));
+    process.exit(1);
+  }
+  const composition = qualified.filter(q => q.candidateSha === candidateSha);
+  if (composition.length !== qualified.length) {
+    console.error(`FATAL: the qualification candidate ${candidateSha} must BE the composition of every qualified patch (${qualified.map(q => `${q.boundary}=${q.candidateSha}`).join(', ')}) — never qualify an unreviewed composition`);
+    process.exit(1);
+  }
+  const cand = await candidateAttest(candidateSha);
+  if (cand.problems.length > 0) {
+    console.error('FATAL: candidate attestation failed:\n  - ' + cand.problems.join('\n  - '));
+    process.exit(1);
+  }
+
+  if (gateLog === null && !noGate) {
+    if (intents.some(r => r.candidateSha === candidateSha)) {
+      console.error('FATAL: a qualification intent is already sealed for this candidate — the gate runs exactly once');
+      process.exit(1);
+    }
+    if (results.length > intents.length) {
+      console.error('FATAL: a qualification result exists without its intent');
+      process.exit(1);
+    }
+    const row = {
+      candidateSha,
+      candidateServerSha256: cand.serverSha,
+      boundaries: qualified.map(q => q.boundary),
+      perBoundaryBatches: qualified.map(q => ({ boundary: q.boundary, batchId: q.batchId })),
+      gateCommand: GATE_ARGV.join(' '),
+      gateEnvironment: 'privately owned local disposable Postgres via POSTGRES_TEST_URL (owned scratch only, DSN never printed, service removed afterward); live matrix cases required, not default skips',
+      wall: new Date().toISOString(),
+      protocolCites: [PROTOCOL_CITES.p2, PROTOCOL_CITES.p5, PROTOCOL_CITES.p8],
+      protocol: PROTOCOL_CITE,
+    };
+    assertRedacted(row);
+    fs.appendFileSync(QUALIFICATION_MD, `<!-- gsd156:qualify-intent ${JSON.stringify(row)} -->\n`);
+    console.log(`QUALIFY_INTENT_OK candidate=${candidateSha} boundaries=${qualified.map(q => q.boundary).join('+')} — run the gate command exactly once from the candidate root, then seal the result`);
+    return;
+  }
+
+  if (noGate) {
+    if (intents.some(r => r.candidateSha === candidateSha)) {
+      console.error('FATAL: an intent exists for this candidate — the gate was authorized to run; a non-run record contradicts the sealed intent');
+      process.exit(1);
+    }
+    const row = {
+      candidateSha,
+      status: 'no-gate-nonrun',
+      reason: noGateReason ?? 'no qualifying patch or unavailable gate environment',
+      jointCredit: 0,
+      wall: new Date().toISOString(),
+      protocol: PROTOCOL_CITE,
+    };
+    assertRedacted(row);
+    fs.appendFileSync(QUALIFICATION_MD, `<!-- gsd156:qualify-result ${JSON.stringify(row)} -->\n`);
+    console.log(`QUALIFY_NONRUN_RECORDED candidate=${candidateSha} (zero joint credit)`);
+    return;
+  }
+
+  const intent = intents.find(r => r.candidateSha === candidateSha);
+  if (!intent) {
+    console.error('FATAL: seal the qualification intent first (qualify --candidate SHA)');
+    process.exit(1);
+  }
+  if (results.some(r => r.candidateSha === candidateSha)) {
+    console.error('FATAL: a gate result is already sealed for this candidate — exactly one gate run');
+    process.exit(1);
+  }
+  if (!fs.existsSync(gateLog)) {
+    console.error(`FATAL: gate log ${gateLog} not found`);
+    process.exit(1);
+  }
+  const gateExit = Number(gateExitRaw);
+  if (!Number.isInteger(gateExit)) {
+    console.error('FATAL: --gate-exit must be the recorded integer exit code of the single gate run');
+    process.exit(1);
+  }
+  const gate = parseGateSummary(fs.readFileSync(gateLog, 'utf8'));
+  const greenGate = gateExit === 0 && (gate.summary.fail ?? 1) === 0;
+  const row = {
+    candidateSha,
+    gateLogPath: path.relative(REPO_ROOT, gateLog),
+    gateLogSha256: fileDigest(gateLog),
+    gateExit,
+    gateSummary: gate.summary,
+    gateFailNames: gate.failNames,
+    gateSkipCount: gate.skipCount,
+    matrixExecuted: gate.pgMatrixLiveCount >= 5,
+    matrixEvidence: { liveCaseCount: gate.pgMatrixLiveCount, names: gate.pgMatrixLiveNames },
+    status: greenGate ? (gate.pgMatrixLiveCount >= 5 ? 'green-live-matrix' : 'green-matrix-unproven') : 'red',
+    wall: new Date().toISOString(),
+    protocol: PROTOCOL_CITE,
+  };
+  assertRedacted(row);
+  fs.appendFileSync(QUALIFICATION_MD, `<!-- gsd156:qualify-result ${JSON.stringify(row)} -->\n`);
+  if (row.status === 'green-live-matrix') {
+    console.log(`QUALIFY_RESULT_OK candidate=${candidateSha} exit=${gateExit} tests=${gate.summary.tests} pass=${gate.summary.pass} fail=${gate.summary.fail} skipped=${gate.summary.skipped} matrix=live(${gate.pgMatrixLiveCount} live pg cases)`);
+  } else if (row.status === 'green-matrix-unproven') {
+    console.log(`QUALIFY_RESULT_SEALED candidate=${candidateSha} green exit=${gateExit} BUT live pg-matrix execution unproven (${gate.pgMatrixLiveCount} live cases detected) — qualification is incomplete, honest status sealed`);
+    process.exit(1);
+  } else {
+    console.log(`QUALIFY_RESULT_RED candidate=${candidateSha} exit=${gateExit} fail=${gate.summary.fail} — sealed honestly, zero joint credit`);
+    process.exit(1);
+  }
+}
+
+/* ---------------------------- audit-closure ------------------------------ */
+
+async function cmdAuditClosure() {
+  const problems = [];
+  const qualified = [];
+  for (const b of ['FLK-04', 'FLK-05']) {
+    const route = routeFor(b);
+    if (route?.route !== 'fix') {
+      /* Honest negative space: a blocked boundary must carry ZERO contrast
+         or proof rows — no borrowed credit, no manufactured records. */
+      const cRows = readEvidenceRows(CONTRAST).rows.filter(r => r.boundary === b);
+      const pRows = readEvidenceRows(PROOF).rows.filter(r => r.boundary === b && r.kind !== 'proof-step-status');
+      if (cRows.length > 0) problems.push(`${b}: contrast rows exist for a boundary without an authorized fix route`);
+      if (pRows.length > 0) problems.push(`${b}: proof rows exist for a boundary without an authorized fix route`);
+      continue;
+    }
+    const cp = await contrastAuditProblems(b);
+    const { rows } = readEvidenceRows(PROOF);
+    const batch = rows.find(r => r.kind === 'proof-batch' && r.boundary === b);
+    const pp = batch ? await proofAuditProblems(b, batch.batchId) : ['no reserved proof batch'];
+    if (cp.length === 0 && pp.length === 0) qualified.push({ boundary: b, candidateSha: batch.candidateSha, batchId: batch.batchId, route });
+    else problems.push(`${b}: qualification audits failed — ${[...cp, ...pp].join('; ')}`);
+  }
+
+  /* The qualification record: intent + result markers for the exact
+     integrated candidate, plus the honest-disposition prose markers. */
+  const md = safeRead(QUALIFICATION_MD);
+  const intents = extractQualifyRows(md, 'qualify-intent');
+  const results = extractQualifyRows(md, 'qualify-result');
+  if (qualified.length > 0) {
+    const candidateSha = qualified[0].candidateSha;
+    if (qualified.some(q => q.candidateSha !== candidateSha)) problems.push('qualified patches do not share one integrated candidate SHA — composition conflict, escalate');
+    const intent = intents.find(r => r.candidateSha === candidateSha);
+    const result = results.find(r => r.candidateSha === candidateSha);
+    if (!intent) problems.push('no sealed qualification intent for the integrated candidate');
+    if (!result) problems.push('no sealed gate result for the integrated candidate');
+    if (result) {
+      if (result.status !== 'green-live-matrix') problems.push(`gate result status ${result.status} — promotion requires exit 0, zero failures and a live pg matrix`);
+      if (result.gateSummary && (result.gateSummary.fail ?? 1) !== 0) problems.push('gate result carries failures');
+      if (!intent || intent.gateCommand !== GATE_ARGV.join(' ')) problems.push('sealed gate command differs from the frozen exact command');
+      for (const marker of ['Pending exact-SHA ordinary qualification (Phase 159)', 'independent proofs']) {
+        if (!md.includes(marker)) problems.push(`156-QUALIFICATION.md missing marker: ${marker}`);
+      }
+      if (!md.includes(candidateSha)) problems.push('156-QUALIFICATION.md does not cite the promoted candidate SHA');
+    }
+  } else if (results.some(r => r.jointCredit !== 0) && intents.length === 0) {
+    problems.push('a no-gate record must claim zero joint credit');
+  }
+
+  /* Honest disposition: every boundary without a qualified fix must be
+     recorded as not fixed (never as repaired). */
+  for (const b of ['FLK-04', 'FLK-05']) {
+    const q = qualified.find(x => x.boundary === b);
+    if (q) continue;
+    const marker = new RegExp(`${b}[^\\n]*not fixed|not fixed[^\\n]*${b}`, 'i');
+    if (!marker.test(md)) problems.push(`156-QUALIFICATION.md must record ${b} as explicitly not fixed (zero credit)`);
+  }
+
+  /* FLK records: pre-chase byte prefix preserved via git; appended sections
+     carry the dated outcomes. */
+  const gitDir = await run('git', ['rev-parse', '--git-dir']);
+  const ledgerPath = path.join(gitDir.stdout.trim(), 'gsd-plan-head-before-156-03');
+  const preHead = fs.existsSync(ledgerPath) ? safeRead(ledgerPath).trim() : null;
+  for (const [b, file, mustHave, mustNot] of [
+    ['FLK-05', 'FLK-05.md', [/product-bug/, /fix SHA|candidate/i], [/status: *fixed/i]],
+    ['FLK-04', 'FLK-04.md', [/not fixed|remains open/i], [/status: *fixed/i]],
+  ]) {
+    const p = path.join(REPO_ROOT, '.planning', 'milestones', 'v3.23-phases', '154-evidence-intake-proof-protocol', 'evidence', file);
+    const live = safeRead(p);
+    if (!live) problems.push(`${file} missing`);
+    if (preHead) {
+      const d = await run('git', ['show', `${preHead}:${path.relative(REPO_ROOT, p)}`], { maxBuffer: 16 * 1024 * 1024 });
+      if (d.code === 0) {
+        const prefix = d.stdout;
+        if (!live.startsWith(prefix)) problems.push(`${file} lost its pre-chase byte prefix (append-only violated)`);
+      } else {
+        problems.push(`${file}: pre-chase version not readable at ${preHead}`);
+      }
+    }
+    for (const re of mustHave) if (!re.test(live)) problems.push(`${file} missing required appended record matching ${re}`);
+    for (const re of mustNot) if (re.test(live)) problems.push(`${file} must not claim ${re} (honest disposition)`);
+    if (b === 'FLK-05' && qualified.length > 0) {
+      const sha = qualified[0].candidateSha;
+      if (sha && !live.includes(sha.slice(0, 8))) problems.push(`FLK-05.md does not cite the fix/gate SHA ${sha}`);
+    }
+  }
+
+  if (problems.length > 0) {
+    console.error('CLOSURE_AUDIT_FAILED');
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+  console.log(`CLOSURE_AUDIT_OK (qualified: ${qualified.map(q => q.boundary).join(', ') || 'none'}; candidate: ${qualified[0]?.candidateSha ?? 'n/a'}; every non-qualified branch recorded honestly not fixed)`);
+}
 
 const USAGE = `Phase 156 diagnostics driver — frozen cross-wave interface
 
-Implemented this wave:
+Implemented:
   calibrate --boundary FLK-04|FLK-05   one bounded calibration series (reference + one preload fallback)
   audit-calibration [--boundary X]     no-launch audit; BOUNDARY_CAPTURE_OK / CAPTURE_OK
   controls                             synthetic classifier controls (no product launches)
@@ -2158,11 +3043,15 @@ Implemented this wave:
   audit-diagnosis [--decisions | --boundary X --require-route]
                                        DIAGNOSIS_AUDIT_OK / DECISIONS_AUDIT_OK / FIX_ROUTE_OK / ROUTE_BLOCKED
   decide --boundary X --decision ...   record the owner's dated decision for a stopped owner-review boundary
-
-Frozen for later waves (exit 2 until their vertical slice lands):
-  contrast --boundary ID --side red|green · audit-contrast --boundary ID
-  proof --boundary ID --batch ID · audit-proof --boundary ID --batch ID
-  audit-fix-step --step 1|2 · qualify · audit-closure
+  contrast --boundary ID --side red|green [--candidate SHA]
+                                       RED_SEALED (sealed natural red, no replay) / GREEN_SEALED (one traced launch on the candidate)
+  audit-contrast --boundary ID         CONTRAST_OK (no-launch)
+  proof --boundary ID --batch ID       PROOF_OK — exactly the 20 reserved slots, plain env, zero retries
+  audit-proof --boundary ID --batch ID PROOF_AUDIT_OK (no-launch)
+  audit-fix-step --step 1|2            FIX_STEP_OK / NO_AUTHORIZED_FIX (no-launch)
+  qualify --candidate SHA [--gate-log P --gate-exit N | --no-gate --reason R]
+                                       QUALIFY_INTENT_OK / QUALIFY_RESULT_OK (never launches)
+  audit-closure                        CLOSURE_AUDIT_OK (no-launch)
 
 Usage exits 2; unmet checks exit nonzero.`;
 
@@ -2179,10 +3068,13 @@ async function main() {
   if (verb === 'audit-diagnosis') return cmdAuditDiagnosis(args);
   if (verb === 'decide') return cmdDecide(args);
   if (verb === 'reparse-loaded') return cmdReparseLoaded(args);
-  if (STUB_VERBS.has(verb)) {
-    console.error(`${verb}: frozen interface only — implemented when its vertical slice lands (PLAN <interfaces>)`);
-    process.exit(2);
-  }
+  if (verb === 'contrast') return cmdContrast(args);
+  if (verb === 'audit-contrast') return cmdAuditContrast(args);
+  if (verb === 'proof') return cmdProof(args);
+  if (verb === 'audit-proof') return cmdAuditProof(args);
+  if (verb === 'audit-fix-step') return cmdAuditFixStep(args);
+  if (verb === 'qualify') return cmdQualify(args);
+  if (verb === 'audit-closure') return cmdAuditClosure(args);
   console.error(USAGE);
   process.exit(2);
 }

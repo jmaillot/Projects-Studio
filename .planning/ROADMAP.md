@@ -54,13 +54,13 @@
   2. For :1003, the discriminator distinguishes lag from failed enqueue, wrong identity, or competing consumer — following eligible enqueue and committed claims for the exact restore
   3. Each shipped correction carries its own red-before/green-after evidence and ×20 isolated no-retry proof, verified separately and together, with original assertions (null lock, overwrite checks, exactly-two claims, duplicate detection) preserved byte-for-byte
 
-**Plans**: 1/3 plans executed
+**Plans**: 3/3 plans executed
 - [x] 156-01-PLAN.md
 - [x] 156-02-PLAN.md
-- [ ] 156-03-PLAN.md
+- [x] 156-03-PLAN.md
 - [x] [156-01-PLAN.md](phases/156-restore-lock-outbox-chase-two-independent-proofs/156-01-PLAN.md) — Calibrate the lock and outbox discriminators on unchanged fixtures.
 - [x] [156-02-PLAN.md](phases/156-restore-lock-outbox-chase-two-independent-proofs/156-02-PLAN.md) — Run bounded diagnosis and route each signature independently.
-- [ ] [156-03-PLAN.md](phases/156-restore-lock-outbox-chase-two-independent-proofs/156-03-PLAN.md) — Prove authorized corrections separately and qualify the exact composition.
+- [x] [156-03-PLAN.md](phases/156-restore-lock-outbox-chase-two-independent-proofs/156-03-PLAN.md) — Prove authorized corrections separately and qualify the exact composition. *(FLK-05 qualified at 67670df1; FLK-04 keep-open)*
 
 ### Phase 157: Upload 413 Chase & Isolation Verdict
 

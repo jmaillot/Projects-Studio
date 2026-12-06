@@ -25,10 +25,10 @@ current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 
 ## Current Position
 
-- **Phase:** 156 (Restore Lock & Outbox Chase) — third of 6 (154–159)
-- **Plan:** 156-01 ✅, 156-02 ✅ (FLK-05 fix route; FLK-04 owner keep-open + reopen routed to Wave 3), 156-03 next
-- **Status:** Phase 156 **in progress** — FLK-05 FIX_ROUTE_OK (product-bug, high); FLK-04 reopened with a fresh bounded budget per owner ruling
-- **Progress:** ▰▱▱▱▱▱ 1/6 phases complete; 2/3 Phase 156 plans done
+- **Phase:** 156 (Restore Lock & Outbox Chase) — third of 6 (154–159) — **COMPLETE**
+- **Plan:** 156-01 ✅, 156-02 ✅, 156-03 ✅ (FLK-05 qualified at `67670df1`; FLK-04 keep-open routed to a later session-cycle)
+- **Status:** Phase 156 **complete** — FLK-05 fixed+qualified (CLOSURE_AUDIT_OK); FLK-04 honestly not fixed (owner-review); Phase 159 owns the integrated qualification
+- **Progress:** ▰▰▱▱▱▱ 2/6 phases complete; 3/3 Phase 156 plans done
 
 ## Performance Metrics
 
@@ -36,7 +36,7 @@ current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 |-------|-------|------|-------|
 | 154 Evidence Intake & Proof Protocol | - | - | FLK-07 |
 | 155 Port Ownership Chase | 3 | 2/3 | FLK-03 — blocked keep-open |
-| 156 Restore Lock & Outbox Chase | 3 | 2/3 | FLK-04, FLK-05 |
+| 156 Restore Lock & Outbox Chase | 3 | 3/3 | FLK-05 qualified at 67670df1; FLK-04 keep-open |
 | 157 Upload 413 Chase & Isolation Verdict | - | - | FLK-06, UPL-01 |
 | 158 D-89 & WAL Dispositions | - | - | D89-01, WAL-02 |
 | 159 Disposition Ledger & Integrated Qualification | - | - | QLG-01, QLG-02 |
@@ -46,6 +46,7 @@ current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 |------|----------|-------|-------|
 | Phase 156 P01 | 78m | 2 tasks | 6 files |
 | Phase 156 P02 | 77m | 2 tasks | 5 files |
+| Phase 156 P03 | 34m | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -58,6 +59,9 @@ current_phase_name: restore-lock-outbox-chase-two-independent-proofs
 - [Phase 156]: 156-01: controls never launch fixtures or write ledger rows (zero proof credit); refused attempts persisted durably to evidence/calibration-refused.jsonl (P4)
 - [Phase 156]: 156-02: FLK-05 cause class = product-bug, done-poll-precedes-enqueue-completion (high) — fix route authorized, matched recipe frozen; fix lands in 156-03
 - [Phase 156]: 156-02: FLK-04 owner adjudication — trace validated identity-complete/SHA-incomplete (package ref 3.21.5 window cad92698..89d66604); reopen with original budget rules routed to Wave 3; ledger terminal keep-open, not fixed, zero proof credit
+- [Phase 156]: 156-03: FLK-05 fix = tx-join (terminal CAS + claim writes in ONE db.tx via scoped tx ops); qualified red→green(clean)→20/20 proof→gate 116/116 live-matrix at candidate 67670df1 — pending exact-SHA re-qualification in Phase 159
+- [Phase 156]: 156-03: adapter tx scopes do not default params=[] (unlike the global facade) — paramless scoped queries must pass [] explicitly
+- [Phase 156]: 156-03: FLK-04 second-fix step recorded not-applicable (ROUTE_BLOCKED) — keep-open budget routes to a subsequent session-cycle, never to Phase 159's gate
 
 ### Todos
 

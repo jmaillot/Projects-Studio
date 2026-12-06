@@ -1,0 +1,91 @@
+diff --git a/test/upload.test.mjs b/test/upload.test.mjs
+index 48cdb984..edb077a5 100644
+--- a/test/upload.test.mjs
++++ b/test/upload.test.mjs
+@@ -34,30 +34,83 @@ function uploadFetch(server, cookie, body, { slug = 'acme', name = 'hello.txt' }
+ }
+ 
+ test('uploadTooLarge 413: oversize upload rejected mid-stream with its stable code, partial file unlinked, server alive', async () => {
+-  const server = await startServer({ env: { MAX_UPLOAD_MB: '1' } });
++  /* --- Phase 157 passive capture overlay (begin) ---
++     Active only when the Phase 157 diagnostics driver sets GSD_157_TRACE_JSONL
++     on a PRIVATE anchor checkout; unset in ordinary runs, where every mark()
++     is a no-op. Each mark() is a synchronous, bounded append of an observation
++     to a private scratch file. The original statements, their order, their
++     single boot/login and their assertion semantics are unchanged: no added
++     awaits, no extra reads or health calls, no forced delays, no request-flow
++     listeners, no change to any error semantic. On failure the ORIGINAL error
++     object is rethrown untouched after its failing stage is recorded. --- */
++  const gsdTraceFile = process.env.GSD_157_TRACE_JSONL;
++  let gsdPending = 'boot';
++  const mark = (event, data = {}) => {
++    if (!gsdTraceFile) return;
++    try {
++      fs.appendFileSync(gsdTraceFile, `${JSON.stringify({ role: 'worker', event, wallMs: Date.now(), monoNs: process.hrtime.bigint().toString(), ...data })}\n`);
++    } catch { /* observation must never alter test semantics */ }
++  };
++  mark('test-start', {});
++  let server;
+   try {
++    server = await startServer({ env: { MAX_UPLOAD_MB: '1' } });
++    mark('boot-ok', { base: server.base });
++    gsdPending = 'login';
+     const admin = await login(server.base, ADMIN.email, ADMIN.password);
++    mark('login-resolved', { status: admin.status });
+     assert.equal(admin.status, 200);
++    mark('login-ok', {});
+ 
+     /* 2 MB against a 1 MB cap — only MAX_UPLOAD_MB matters here, the default
+        8 MB MAX_BODY limit is irrelevant to this path. */
+     const big = Buffer.alloc(2 * 1024 * 1024, 7);
++    gsdPending = 'fetch';
+     const res = await uploadFetch(server, admin.client.cookie(), big, { name: 'big.bin' });
++    mark('fetch-resolved', { status: res.status, bodyBytes: big.length });
++    gsdPending = 'status-assert';
+     assert.equal(res.status, 413);
++    mark('status-ok', {});
++    gsdPending = 'json-parse';
+     const data = await res.json();
++    mark('json-ok', { consumed: 'client-consumed', code: data == null ? null : data.code, error: data == null ? null : data.error });
++    gsdPending = 'code-assert';
+     assert.equal(data.code, 'uploadTooLarge');
++    mark('code-ok', {});
++    gsdPending = 'error-assert';
+     assert.equal(data.error, 'Upload too large');
++    mark('error-ok', {});
+ 
+     /* the half-written file must be gone — no partial entry under files/ */
+     const filesDir = path.join(server.dataDir, 'files');
+-    assert.deepEqual(fs.readdirSync(filesDir), []);
++    gsdPending = 'cleanup-assert';
++    const gsdListing = fs.readdirSync(filesDir);
++    mark('dir-read', { listing: gsdListing });
++    assert.deepEqual(gsdListing, []);
++    mark('cleanup-ok', {});
+ 
+     /* WR-05 drain contract: fetch resolved above with the full response, and
+        the server still answers on the same port. */
++    gsdPending = 'health';
+     const alive = await fetch(`${server.base}/api/health`);
++    mark('health-resolved', { status: alive.status });
+     assert.ok(alive.ok);
++    mark('health-ok', {});
++  } catch (err) {
++    mark('test-failed', {
++      failedStage: gsdPending,
++      errName: err && err.name,
++      errMessage: err && String(err.message).slice(0, 300),
++      actual: err && err.actual !== undefined ? JSON.stringify(err.actual).slice(0, 300) : null,
++      expected: err && err.expected !== undefined ? JSON.stringify(err.expected).slice(0, 300) : null,
++    });
++    throw err;
+   } finally {
+-    await server.stop();
++    if (server) {
++      mark('stop-start', {});
++      await server.stop();
++      mark('stop-ok', {});
++    }
+   }
+ });
+ 

@@ -46,3 +46,9 @@ Requirement: FLK-04 · Chase phase: 156 (Restore Lock & Outbox Chase) · Rules: 
 ## Disposition
 
 - **Open.** No diagnosis, fix, qualification or adjudication has occurred in Phase 154. Phase 156 owns the chase under [PROTOCOL.md](PROTOCOL.md): its FLK-04 proof is an independent record plus joint verification with FLK-05, with fail-first matched proof, 20/20 fresh isolated no-retry green after any correction, append-only first-attempt retention, zero assertion weakening, and exactly one cause class declared before closure.
+
+## Phase 156 Chase Outcome (2026-12-06, plan 156-03)
+
+- **Not fixed.** FLK-04's route is `owner-review` (ROUTE_BLOCKED): no authorized fix existed for this boundary during the chase, so no contrast was reserved, no proof slots were consumed, no runtime edit was made, and no batch records were manufactured (P8 independence — the FLK-05 chase left every FLK-04 record untouched).
+- The 156-02 loaded-replay diagnosis produced the historical trace (30 complete capture series, 0 matching red — the wedge did not reproduce under the frozen recipe; 2 unknown) and the owner decision dated 2026-12-06: **keep-open** — the reopened diagnostic budget routes to a subsequent session-cycle per the frozen driver (no new slots mid-plan).
+- **Disposition: remains open, owned by owner adjudication.** Nothing in plan 156-03 changes FLK-04's evidence chain; a future cycle owns any fix attempt under [PROTOCOL.md](PROTOCOL.md).

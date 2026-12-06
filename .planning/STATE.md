@@ -4,15 +4,15 @@ milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 status: unknown
 stopped_at: Phase 155 context gathered
-last_updated: "2026-12-06T14:32:11.839Z"
-state_head: abbca01c302a239f1d34e2958b216d1a8d74d4ec
+last_updated: "2026-12-06T14:57:49.246Z"
+state_head: df35986f97adb2f7e35a81f7fd10157111e3a10b
 progress:
   total_phases: 6
   completed_phases: 1
-  total_plans: 1
+  total_plans: 4
   completed_plans: 1
-current_phase: 155
 current_phase_name: Port Ownership Chase (groups-config-api EADDRINUSE)
+current_phase: 155
 ---
 
 # STATE.md — Projects Studio

@@ -5,10 +5,10 @@ milestone_name: Wiki UX Gaps & Flake Chase
 current_phase: 153
 current_phase_name: Close-Out Gate & Release Publication
 status: phase_complete
-stopped_at: Phase 153 context gathered
-last_updated: "2026-12-06T07:21:03.215Z"
+stopped_at: Phase 153 plan 01 executed (candidate feefd23b qualified; awaiting 153-02)
+last_updated: "2026-12-06T09:30:00.000Z"
 last_activity: 2026-12-06
-last_activity_desc: Phase 152 plan 01 executed (docs-only disposition, zero product diff)
+last_activity_desc: Phase 153 plan 01 executed — v3.22.0 candidate frozen (feefd23b), suite + WAL witness green
 state_head: 7370404904f3574a09d13dac3ead2b0666a2b8f7
 progress:
   total_phases: 6
@@ -28,10 +28,10 @@ progress:
 
 ## Current Position
 
-Phase: 153 (Close-Out Gate & Release Publication) — READY TO PLAN
-Plan: Phase 152 complete (1/1 plans)
-Status: Phase 152 complete — ready for verification
-Last activity: 2026-12-06 — Phase 152 plan 01 executed (docs-only disposition, zero product diff)
+Phase: 153 (Close-Out Gate & Release Publication) — EXECUTING
+Plan: 153-01 complete (1/3 plans)
+Status: 153-01 green — candidate feefd23b qualified (suite 3384/3351/0/33 + WAL witness 5/5); next 153-02 wiki fences
+Last activity: 2026-12-06 — Phase 153 plan 01 executed: v3.22.0 candidate frozen and qualified locally; no ref published
 
 ## Performance Metrics
 
@@ -59,6 +59,7 @@ Last activity: 2026-12-06 — Phase 152 plan 01 executed (docs-only disposition,
 | Phase 151 P02 | 40min | 3 tasks | 4 files |
 | Phase 151 P01 | 25min | 2 tasks | 1 files |
 | Phase 152 P01 | 21min | 2 tasks | 2 files |
+| Phase 153 P01 | ~16min | 2 tasks | 6 files |
 
 ## Requirements Coverage (6/6 mapped)
 

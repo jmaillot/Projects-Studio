@@ -1453,7 +1453,7 @@ if (!handler) {
   audit-closure                 CLOSURE_OK`);
   process.exit(2);
 }
-handler(...process.argv.slice(3)).catch(err => {
+handler(process.argv.slice(3)).catch(err => {
   console.error(`driver error: ${err.stack || err.message}`);
   process.exit(1);
 });

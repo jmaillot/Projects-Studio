@@ -41,4 +41,15 @@
 
 ## Traceability
 
-*Filled by roadmap — requirement → phase mapping.*
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| FLK-03 | Phase 155 | Pending |
+| FLK-04 | Phase 156 | Pending |
+| FLK-05 | Phase 156 | Pending |
+| FLK-06 | Phase 157 | Pending |
+| FLK-07 | Phase 154 | Pending |
+| D89-01 | Phase 158 | Pending |
+| WAL-02 | Phase 158 | Pending |
+| UPL-01 | Phase 157 | Pending |
+| QLG-01 | Phase 159 | Pending |
+| QLG-02 | Phase 159 | Pending |

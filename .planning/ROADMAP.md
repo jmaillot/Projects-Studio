@@ -2,88 +2,87 @@
 
 ## Milestones
 
-- ✅ **v3.22 Wiki UX Gaps & Flake Chase** — Phases 148-153 (shipped 2026-12-06, tag v3.22)
-- ✅ **v3.21 Stabilization & Debt Clearing** — Phases 145-147 (shipped 2026-12-05, tag v3.21.5)
-- ✅ **v3.20 Time-Tracking MCP Tools** — Phase 144 (shipped 2026-12-04)
-- ✅ **v3.19 Time Tracking — Core** — Phase 143 (shipped 2026-12-04)
-- ✅ **v3.18 SSO Generic-IdP Extension** — Phases 138-142 (shipped 2026-12-03)
-- ✅ **v3.17 Documentation Wiki** — Phases 134-137 (shipped 2026-12-02)
-- ✅ **v3.16 OIDC Multi-Mode Token Auth** — Phases 130-133 (shipped 2026-12-01)
-- ✅ **v3.15 MCP v2** — Phases 126-129 (shipped 2026-11-30)
-- ✅ **v3.14 Backlog Debt Clearance** — Phases 121-125 (shipped 2026-11-30)
-- ✅ **v3.13 Sweep Fix & Picker Design** — Phases 119-120 (shipped 2026-11-29)
-- ✅ **v3.12 Test Stability & Polish** — Phase 118 (shipped 2026-11-29)
-- ✅ **v3.11 Design-Language Sweep** — Phase 117 (shipped 2026-11-29)
-- ✅ **v3.10 Housekeeping Debts** — Phase 116 (shipped 2026-11-29)
-- ✅ **v3.9 Backup & Settings UI Refresh** — Phases 111-115 (shipped 2026-11-29)
-- ✅ **v3.8 Governance UI Refresh** — Phases 109-110 (shipped 2026-11-29)
-- ✅ **v3.7 Mappings UX & Team Mapping** — Phases 106-108 (shipped 2026-11-29)
-- ✅ **v3.6 Entra ID Mappings & Restore Sources** — Phases 101-105 (shipped 2026-11-28)
-- ✅ **v3.5 Backup Destinations — SMB & FTP** — Phases 96-100 (shipped 2026-11-27)
-- ✅ **v3.4 UX Polish & Backup Console Refinement** — Phases 91-95 (shipped 2026-11-24)
-- ✅ **v3.3 Instance Operations** — Phases 85-90 (shipped 2026-11-23)
-- ✅ **v3.2 Entra Group Mapping & Governance Backlog** — Phases 80-84 (shipped 2026-11-21)
-- ✅ **v3.1 Workspace Governance** — Phases 75-79 (shipped 2026-11-20)
-- ✅ **v3.0 Access Control & Hardening** — Phases 65-74 (shipped 2026-11-19)
-- ✅ **v2.7 Installable App (PWA)** — Phases 72-74 (shipped 2026-11-19)
-- ✅ **v2.3 Consolidation & Hardening** — Phases 62-64 (shipped 2026-11-15)
-- ✅ **v2.2 Notifications, Search & Delivery** — Phases 56-61 (shipped 2026-11-14)
-- ✅ **v2.1 Member & Project Experience** — Phases 53-55 (shipped 2026-11-11)
+- ✅ **v3.22 [Wiki UX Gaps & Flake Chase]** — shipped 2026-12-06 (phases 148–153)
+- 🚧 **v3.23 [Leftovers Sweep — Transient Chase & Retained Items]** — current milestone
 
 ## Phases
 
-<details>
-<summary>✅ v3.22 Wiki UX Gaps & Flake Chase (Phases 148-153) — SHIPPED 2026-12-06</summary>
+- [ ] **Phase 154: Evidence Intake & Proof Protocol** - Freeze baseline signatures, open the four evidence records, and lock the red-before/green-after + ×20 proof discipline
+- [ ] **Phase 155: Port Ownership Chase (groups-config-api EADDRINUSE)** - Root-cause and fix the :35055 EADDRINUSE transient with an owned bind/teardown discriminator
+- [ ] **Phase 156: Restore Lock & Outbox Chase (two independent proofs)** - Root-cause and fix the restore-overwrite :882 restore_lock and :1003 outbox-claims transients as two distinct effect boundaries
+- [ ] **Phase 157: Upload 413 Chase & Isolation Verdict** - Root-cause the uploadTooLarge 413 same-SHA divergence and take `isolated-result-unknown` to a definite verdict
+- [ ] **Phase 158: D-89 & WAL Dispositions** - Route the D-89 terminal bundle via the repaired `asReaderApi` seam for owner adjudication and close the Phase 147 WAL watch with a scoped replay
+- [ ] **Phase 159: Disposition Ledger & Integrated Qualification** - Assemble the owner-reviewed ledger and qualify the candidate SHA on the unchanged ordinary gate
 
-- [x] Phase 148: Wiki UX — Search Empty State & 404 Breadcrumb (2/2 plans) — completed 2026-12-06; localized zero-hit empty state + named 404 breadcrumb, unit + e2e fences
-- [x] Phase 149: T2 Deterministic Replay Stabilization (1/1 plan) — completed 2026-12-05; deterministic T2 capture-then-replay + T2b contrast, ×20 proof
-- [x] Phase 150: D-89 Diagnosis on the Unchanged Storage Baseline (2/2 plans) — completed 2026-12-05; pollDb instrumentation + honest non-reproduction, retain-and-escalate
-- [x] Phase 151: WAL-Visibility Reproduction or Refutation (2/2 plans) — completed 2026-12-05; gated two-process trace harness, verdict REFUTED (44-row evidence)
-- [x] Phase 152: Evidence-Backed Remediation (Conditional) (1/1 plan) — completed 2026-12-06; STO-02 no-adapter-change disposition, D-89 retention carried
-- [x] Phase 153: Close-Out Gate & Release Publication (3/3 plans) — completed 2026-12-06; v3.22.0 published (tag v3.22, GHCR sha256:4b1e1a45…), baseline 3384/3351/0/33
+## Phase Details
 
-Full detail: [milestones/v3.22-ROADMAP.md](milestones/v3.22-ROADMAP.md)
+### Phase 154: Evidence Intake & Proof Protocol
+**Goal**: Every chase in this milestone is comparable and honest from the first attempt — baseline signatures preserved, proof rules fixed, first-attempt reds never lost.
+**Depends on**: Nothing (first phase)
+**Requirements**: FLK-07
+**Success Criteria** (what must be TRUE):
+  1. Each of the four routed flake signatures has an opened per-signature evidence record carrying provenance (SHA/ref/event, run/attempt/job, exact test/assertion/stage) linked back to the archived reds
+  2. The proof protocol (red-before/green-after matching, ×20 isolated no-retry, first-attempt CI reds preserved, zero assertion weakening) is written down once and referenced by every subsequent chase
+  3. Cause classes (`test-bug` / `product-bug` / `environment-class` / `unresolved`) and budget/stop rules are predeclared so a bounded chase without a discriminator can only end as an explicit owner-reviewed exception
+**Plans**: TBD
 
-</details>
+### Phase 155: Port Ownership Chase (groups-config-api EADDRINUSE)
+**Goal**: The groups-config-api :35055 EADDRINUSE transient is root-caused and fixed — bind ownership is proven, not assumed.
+**Depends on**: Phase 154
+**Requirements**: FLK-03
+**Success Criteria** (what must be TRUE):
+  1. A discriminator distinguishes stale-child bind leakage from teardown handoff gap (listener/child identity captured for the historical and replayed failures)
+  2. If a handoff gap is proved, the teardown/ownership correction ships with matching red-before/green-after evidence; if leakage is disproved, the bounded chase closes as an explicit owner-reviewed exception with evidence
+  3. The shipped correction (or any shared-helper change) passes ×20 isolated attempts with zero retries and requalifies explicit-port and reboot behavior for all helper consumers
+**Plans**: TBD
 
-<details>
-<summary>✅ v3.21 Stabilization & Debt Clearing (Phases 145-147) — SHIPPED 2026-12-05</summary>
+### Phase 156: Restore Lock & Outbox Chase (two independent proofs)
+**Goal**: Both restore-overwrite transients (:882 restore_lock, :1003 outbox claims) are root-caused and fixed — two distinct effect boundaries, two independent proofs, one coordinated file lane.
+**Depends on**: Phase 154 (and coordinated edits with Phase 155's helper outcome if the shared helper changed)
+**Requirements**: FLK-04, FLK-05
+**Success Criteria** (what must be TRUE):
+  1. For :882, the discriminator distinguishes late lock release from a leaked lock or wrong identity — comparing exact-run `done`, actual lock release, and reader observation
+  2. For :1003, the discriminator distinguishes lag from failed enqueue, wrong identity, or competing consumer — following eligible enqueue and committed claims for the exact restore
+  3. Each shipped correction carries its own red-before/green-after evidence and ×20 isolated no-retry proof, verified separately and together, with original assertions (null lock, overwrite checks, exactly-two claims, duplicate detection) preserved byte-for-byte
+**Plans**: TBD
 
-- [x] Phase 145: Wiki Render Debt — `switcherTarget` Dedupe (1/1 plan) — completed 2026-12-05; 66/66 corpus parity, WR-01/WR-02 hardening
-- [x] Phase 146: Playwright Wiki Fence + OIDC Getter Cleanup (2/2 plans) — completed 2026-12-05; 10× fence at retries=0, CI wiki-fence job, inert getter removed
-- [x] Phase 147: CI Stabilization & Green-Baseline Close-out (4/4 plans) — completed 2026-12-05; both flakes root-caused ×20 proofs, lint discharge, baseline 3371/0/32, release v3.21.5
+### Phase 157: Upload 413 Chase & Isolation Verdict
+**Goal**: The uploadTooLarge 413 same-SHA divergence is root-caused, and the carried `isolated-result-unknown` upload-failure isolation reaches a definite verdict — recorded separately from the root cause.
+**Depends on**: Phase 154
+**Requirements**: FLK-06, UPL-01
+**Success Criteria** (what must be TRUE):
+  1. The named case is isolated on unchanged bytes (same real 2 MiB request vs 1 MiB cap, exact 413 error contract, cleanup, same-child health) with the failing stage recorded — fetch/transport, status, error body, partial-file cleanup, or health
+  2. UPL-01 verdict is published as `reproduced in isolation` with the isolation mechanism identified, or `not reproduced in N isolated attempts` with conditions and evidence — never `unknown`
+  3. Any shipped 413 correction carries matching red-before/green-after evidence and ×20 isolated no-retry proof; the same-SHA main/tag divergence at `55e62896` is used as provenance only, never as proof
+**Plans**: TBD
 
-Full detail: [milestones/v3.21-ROADMAP.md](milestones/v3.21-ROADMAP.md)
+### Phase 158: D-89 & WAL Dispositions
+**Goal**: Both retained items reach terminal, honest dispositions — D-89 via owner adjudication on the repaired probe seam, WAL watch closed with a scoped replay — without re-litigating the closed STO-02 no-adapter-change ruling.
+**Depends on**: Phase 154
+**Requirements**: D89-01, WAL-02
+**Success Criteria** (what must be TRUE):
+  1. A D-89 terminal bundle captured via the repaired `asReaderApi` seam (commit 40d7655a) is routed to @jmaillot with the 60 s deadline and `3/0 + 1/2` poll contract unchanged — either a discriminating capture names the failing mechanism and a fix ships with red-before/green-after + ×20 proof, or the environment-class disposition stands finalized (NOT fixed) with a documented reopening trigger
+  2. The WAL watch runs the standing `GSD_WAL_TRACE=1` harness with validated JSONL (writer-API-confirmed commit, fresh independent reader, held-snapshot and rollback controls, checkpoints only after observations) and yields an explicit final decision: a fix if the replay reproduces the visibility defect, or a permanent disposition with reopening trigger
+  3. Neither disposition touches the db-adapter, pg/schema, or the named default-off WAL test skip; the 40 historical qualifying replays are reported separately from new results and controls
+**Plans**: TBD
 
-</details>
+### Phase 159: Disposition Ledger & Integrated Qualification
+**Goal**: Every item from v3.21/v3.22 ends this milestone in a reviewed terminal state, and the combined tree qualifies on the unchanged ordinary gate.
+**Depends on**: Phases 155, 156, 157, 158
+**Requirements**: QLG-01, QLG-02
+**Success Criteria** (what must be TRUE):
+  1. The disposition ledger carries every cause class, confidence, evidence link, fix SHA, owner, and reopening trigger — and is owner-reviewed at close, with any unresolved flake recorded as an explicit exception (never laundered into a green)
+  2. Integrated qualification passes on the unchanged ordinary gate (baseline 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0) with reconciled totals and skip identities, plus lint/format/build and relevant engine parity
+  3. Every shipped correction shows a 20/20 fresh no-retry attempt record plus matched fail-first/post-fix contrast at the exact candidate SHA, and first-attempt CI reds are preserved in the record — zero new flakes introduced, zero assertion weakening, zero rebaselining
+**Plans**: TBD
 
-<details>
-<summary>✅ v3.20 Time-Tracking MCP Tools (Phase 144) — SHIPPED 2026-12-04</summary>
+## Progress
 
-- [x] Phase 144: Time-Tracking MCP Tools (1/1 plan) — completed 2026-12-04; release v3.21.0, CI green, +20 contract tests
-
-Full detail: [milestones/v3.20-ROADMAP.md](milestones/v3.20-ROADMAP.md)
-
-</details>
-
-<details>
-<summary>✅ v3.19 Time Tracking — Core (Phase 143) — SHIPPED 2026-12-04</summary>
-
-- [x] Phase 143: Time Tracking — Core (4/4 plans) — completed 2026-12-04; UAT 10/11 clean, findings fixed in v3.20.2
-
-Full detail: [milestones/v3.19-ROADMAP.md](milestones/v3.19-ROADMAP.md)
-
-</details>
-
-<details>
-<summary>✅ v3.18 SSO Generic-IdP Extension (Phases 138-142) — SHIPPED 2026-12-03</summary>
-
-- [x] Phase 138: Cert-mode `aud` Injection (1/1 plan) — completed 2026-12-02
-- [x] Phase 139: Dual-Selector Config (`readConfig`) (1/1 plan) — completed 2026-12-02
-- [x] Phase 140: Generic Flow Integration + Override Deletion (ATOMIC) (1/1 plan) — completed 2026-12-02
-- [x] Phase 141: Operator Surface, Recipes & Real-IdP Ship Gate (2/2 plans) — completed 2026-12-02
-- [x] Phase 142: Tech-Debt Cleanup (W1–W3) (1/1 plan) — completed 2026-12-03
-
-Full detail: [milestones/v3.18-ROADMAP.md](milestones/v3.18-ROADMAP.md)
-
-</details>
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 154. Evidence Intake & Proof Protocol | 0/? | Not started | - |
+| 155. Port Ownership Chase | 0/? | Not started | - |
+| 156. Restore Lock & Outbox Chase | 0/? | Not started | - |
+| 157. Upload 413 Chase & Isolation Verdict | 0/? | Not started | - |
+| 158. D-89 & WAL Dispositions | 0/? | Not started | - |
+| 159. Disposition Ledger & Integrated Qualification | 0/? | Not started | - |

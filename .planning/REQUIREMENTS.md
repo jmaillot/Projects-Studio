@@ -1,0 +1,44 @@
+# Requirements — Milestone v3.23 Leftovers Sweep — Transient Chase & Retained Items
+
+**Goal:** Fix every carried item from v3.21/v3.22 — nothing left at milestone close. Every item ends in a fix with evidence, not a deferral.
+
+**Constraints (carried):** zero new runtime dependencies · zero DDL · zero pin moves · zero retry masking · zero assertion weakening · protocol locked per v3.12/v3.13/v3.22 discipline.
+
+## v3.23 Requirements
+
+### Flake Root-Cause Chase
+
+- [ ] **FLK-03**: groups-config-api EADDRINUSE :35055 transient is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 149)
+- [ ] **FLK-04**: restore-overwrite :882 restore_lock transient is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 150)
+- [ ] **FLK-05**: restore-overwrite :1003 outbox-claims transient is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 151)
+- [ ] **FLK-06**: uploadTooLarge 413 same-SHA CI divergence is root-caused and fixed — correction shipped with matching red-before/green-after evidence and ×20 isolated no-retry proof (routed from 151)
+- [ ] **FLK-07**: every fix carries a per-signature evidence file (experiment matrix, cause class, confidence, evidence links); zero retry masking, zero assertion weakening; first-attempt CI reds preserved, never relabeled
+
+### Retained-Item Dispositions
+
+- [ ] **D89-01**: D-89 (restore-instance pollDb 60s timeout) is resolved via the repaired `asReaderApi` terminal probe (commit 40d7655a): a discriminating capture identifies the failing mechanism and a fix ships with red-before/green-after + ×20 proof — the retained disposition ends this milestone with the item fixed or owner-adjudicated closed with a documented reopening trigger
+- [ ] **WAL-02**: Phase 147 WAL watch item is closed with a scoped replay under `GSD_WAL_TRACE=1`, an explicit final decision, and either a fix (if the replay reproduces the visibility defect) or a documented permanent disposition with reopening trigger
+
+### Upload Isolation Verdict
+
+- [ ] **UPL-01**: `isolated-result-unknown` reaches a definite verdict — reproduced & isolated with the isolation mechanism identified and addressed, or honestly non-reproducing with evidence — recorded separately from FLK-06 root cause
+
+### Qualification & Ledger
+
+- [ ] **QLG-01**: disposition ledger with all cause classes, confidence, evidence links, fix SHAs, owners, and reopening triggers; owner-reviewed at close
+- [ ] **QLG-02**: integrated qualification on the unchanged ordinary gate (baseline 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0); zero new flakes introduced by the fixes; first-attempt CI reds preserved
+
+## Future Requirements (deferred)
+
+- Targeted repeat-run CI job (only if runner fidelity blocks diagnosis)
+- CI flake dashboard / quarantine automation
+
+## Out of Scope
+
+- Any new product features; dormant seeds (SEED-261203-7kp, SEED-261119-f3w)
+- db-adapter WAL architectural changes (STO-02 closed: no adapter change required — WAL-02 closure must not re-litigate this)
+- New runtime dependencies, DDL, or pin moves
+
+## Traceability
+
+*Filled by roadmap — requirement → phase mapping.*

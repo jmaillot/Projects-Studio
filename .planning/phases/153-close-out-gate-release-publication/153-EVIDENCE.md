@@ -677,3 +677,19 @@ No reruns were triggered or substituted (D-08). First-attempt logs preserved: ma
 - **Task 153-03-03 baseline sync NOT executed:** its precondition ("only with completed remote proof") is unmet — PROJECT/ROADMAP/STATE shipped-baseline updates are deferred until a future publication attempt achieves both green runs. The milestone audit (`/gsd-audit-milestone v3.22`, D-14) is **not** routed yet — audit follows *verified* publication, and verification is held.
 
 **Plan 153-03 verdict: push executed exactly once and ref/provenance proof complete; closure HELD on the main-push D-89 CI recurrence. First-attempt evidence preserved; already-published state disclosed; phase open pending owner decision on the recurrence.**
+
+## 7. Owner decision record: D-89 CI-load recurrence accepted as environment-class — closure RELEASED (checkpoint resolution)
+
+Recorded 2026-12-06. Resolves the §6f closure-held escalation routed to @jmaillot per the D-11/D-13 watch contract.
+
+- **Owner response (verbatim):** `Accept & close out` (2026-12-06, resolving the blocking-human checkpoint on the D-89 main-run CI recurrence).
+- **Decision semantics:** the owner accepts the main-run recurrence (§6d) as **environment-class evidence** — the retained D-89 site reproduces under CI runner load while quiet under normal local load (§1), matching the load/timing signature retained since Phase 150. It is recorded as **evidence supporting the retained disposition**, not as a closure:
+  - **D-89 (FLK-02) stays diagnosed-and-retained** — the finding is RETAINED, never relabeled fixed (D-10 wording unchanged). The four hypotheses remain UNRESOLVED (no capture in Phase 150); the bounded D-89 poll contract (3/0 + 1/2) is preserved; the next terminal bundle still routes to @jmaillot.
+  - **Upload-failure isolation remains `isolated-result-unknown`** (D-13), routed to the next milestone unchanged. The environment-class recurrence is consistent with (and strengthens) that isolation-unknown posture; it closes neither finding.
+  - The Phase 147 WAL watch stays carried separately, unchanged.
+- **Closure release:** with the recurrence accepted as environment-class, the owner releases the hold and authorizes local close-out. **Publication stands on the tag-run green + immutable provenance**, per D-08's division of proof:
+  - Tag-push run [`47635835715`](https://github.com/jmaillot/Projects-Studio/actions/runs/47635835715/attempts/1) — **fully green** (build incl. lint/format/build/npm test, e2e, wiki-fence, docker-build with French catalogue marker, docker-publish success).
+  - GHCR digest proof **`sha256:4b1e1a45ac0692d26fde3f333242862e686f3b2633c59cfe30ba5640f23f4f68`** with registry-reported exact match and OCI `revision == feefd23b…` on the runnable linux/amd64 config (§6e).
+  - SHA equality chain complete (§6f): candidate = remote main = peeled `v3.22` = both run headShas = OCI revision.
+  - The main-push red (`47635835842`, one D-89 site under runner load) is documented above as retained environment-class evidence — not concealed, not rerun, not masked.
+- **No remote effects:** this decision authorizes **no** retag, force, rerun, or cleanup. All remote refs (`main` = `feefd23b…`, annotated `v3.22` object `4ae56f19…`, GHCR `sha256:4b1e1a45…`) are final.

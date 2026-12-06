@@ -195,10 +195,10 @@ git ls-remote origin refs/heads/main refs/tags/v3.22 'refs/tags/v3.22^{}'
 
 No training-only claim needed. The prospective release SHA, exact local result, CI and registry evidence are intentionally pending, not inferred from historical checks. [VERIFIED: `153-CONTEXT.md:19-36`]
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Does an immutable GHCR digest satisfy publication without a version-named alias?** D-02 locks `v3.22`, Phase 153 forbids workflow/product changes beyond the bump set, and the existing workflow published only `latest` for historical `v3.21`. Present “Git tag + GHCR digest, likely `latest` only” in the owner checkpoint. If a version-named image alias is independently required, hold and escalate scope **before** push; don't change tag or workflow silently. [VERIFIED: `153-CONTEXT.md:9,19-28`; `.github/workflows/ci.yml:141-160`; run `47320635049` publish log]
-2. **Where does post-proof documentation land?** Put measured baseline, CI links and disposition updates in local planning commits/evidence and carry them forward. A remote evidence-only update would require its own release tag and would no longer be the published candidate. Don't let automation push or retag to synchronize phase status. [VERIFIED: `AGENTS.md:3-12,27-39`; `153-CONTEXT.md:20-40`; archived `147-04-PLAN.md:82,104-118`]
+1. **(RESOLVED) Does an immutable GHCR digest satisfy publication without a version-named alias?** D-02 locks `v3.22`, Phase 153 forbids workflow/product changes beyond the bump set, and the existing workflow published only `latest` for historical `v3.21`. Present “Git tag + GHCR digest, likely `latest` only” in the owner checkpoint. If a version-named image alias is independently required, hold and escalate scope **before** push; don't change tag or workflow silently. [VERIFIED: `153-CONTEXT.md:9,19-28`; `.github/workflows/ci.yml:141-160`; run `47320635049` publish log]
+2. **(RESOLVED) Where does post-proof documentation land?** Put measured baseline, CI links and disposition updates in local planning commits/evidence and carry them forward. A remote evidence-only update would require its own release tag and would no longer be the published candidate. Don't let automation push or retag to synchronize phase status. [VERIFIED: `AGENTS.md:3-12,27-39`; `153-CONTEXT.md:20-40`; archived `147-04-PLAN.md:82,104-118`]
 
 ## Environment Availability
 

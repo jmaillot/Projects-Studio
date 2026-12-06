@@ -24,8 +24,8 @@ progress:
 ## Current Position
 
 - **Phase:** 154 (Evidence Intake & Proof Protocol) — first of 6 (154–159)
-- **Plan:** none yet — awaiting `/gsd-plan-phase 154`
-- **Status:** Not started
+- **Plan:** 154-01 complete (SUMMARY: `.planning/phases/154-evidence-intake-proof-protocol/154-01-SUMMARY.md`)
+- **Status:** Phase 154 executed — evidence substrate + PROTOCOL.md delivered
 - **Progress:** ▱▱▱▱▱▱ 0/6 phases
 
 ## Performance Metrics
@@ -66,10 +66,10 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T13:43:21.814Z
-**Stopped at:** Phase 154 context gathered
-**Resume file:** .planning/phases/154-evidence-intake-proof-protocol/154-CONTEXT.md
+**Last session:** 2026-12-06 (154-01 execution)
+**Stopped at:** Phase 154 Plan 01 complete — six evidence deliverables + PROTOCOL.md at `.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/`
+**Resume file:** .planning/phases/154-evidence-intake-proof-protocol/154-01-SUMMARY.md
 
-- **Last action:** Roadmap created for v3.23 (6 phases, 10/10 requirements mapped).
-- **Next step:** `/gsd-plan-phase 154`.
-- **Resume from:** ROADMAP.md Phase 154 details.
+- **Last action:** Executed 154-01 (commits 04ecaaca, a9990530): FLK-03/04/05/06/UPL-01 records opened + PROTOCOL.md written; anchor 91f0fc8f frozen; Phase 153 gate at feefd23b attributed separately; Phase 159 archive-collision handoff documented.
+- **Next step:** `/gsd-execute-phase 154` remaining plans, then `/gsd-verify-work`; Phase 155 chase must cite PROTOCOL.md in canonical_refs.
+- **Resume from:** 154-01-SUMMARY.md and evidence/PROTOCOL.md.

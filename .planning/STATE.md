@@ -2,15 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
+current_plan: 3 of 3
 status: in-progress
-stopped_at: Completed 157-01-PLAN.md
-last_updated: "2026-12-06T20:43:39.628Z"
-state_head: 360d0c4629f023b828ae81b22d49d861bacbf958
+stopped_at: Completed 157-02-PLAN.md
+last_updated: "2026-12-06T21:25:15.343Z"
+state_head: 78fbe73f5f3694171f6ba463624197d0c4756eb3
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 10
-  completed_plans: 8
+  completed_plans: 9
 current_phase: 157
 current_phase_name: Upload 413 Chase & Isolation Verdict
 ---
@@ -25,6 +26,9 @@ current_phase_name: Upload 413 Chase & Isolation Verdict
 
 ## Current Position
 
+Current Plan: 3 of 3
+Total Plans in Phase: 3
+- **Phase plan (157-upload-413-chase-isolation-verdict):** position inserted at 157-02 close so the state machine can read it (157-01 ✅, 157-02 ✅, 157-03 pending)
 - **Phase:** 155 (Port Ownership Chase) — second of 6 (154–159) — **COMPLETE (blocked close)**
 - **Plan:** 155-01 ✅, 155-02 ✅, 155-03 ✅ closed as blocked (keep-open route; FLK-03 not fixed, zero proof credit, helper bytes unchanged)
 - **Status:** Phase 155 **complete as a blocked close** — discriminator ran (0 leakage in 722 boots, no mechanism), route owner-review/keep-open signed by owner 2026-12-06; reopening trigger standing; Phase 159 owns the ledger entry
@@ -48,6 +52,7 @@ current_phase_name: Upload 413 Chase & Isolation Verdict
 | Phase 156 P02 | 77m | 2 tasks | 5 files |
 | Phase 156 P03 | 34m | 3 tasks | 7 files |
 | Phase 157 P01 | ~20min | 2 tasks | 7 files |
+| Phase 157 P02 | ~36min wall (incl. checkpoint pause) | 2 tasks | 38 files |
 
 ## Accumulated Context
 
@@ -68,6 +73,7 @@ current_phase_name: Upload 413 Chase & Isolation Verdict
 - [Phase 155]: 155-03: closed as blocked/not-applicable under the signed keep-open route (owner approved closing the phase as blocked at this session's checkpoint) — zero proof slots, zero helper edits, cause class unresolved (P7); FLK-03 remains open, owned by owner adjudication
 - [Phase 157]: C1-I01 verdict input: one eligible observation — named 413 case PASS at anchor bytes; zero proof credit; greens never disprove (frozen)
 - [Phase 157]: Non-observing launches (infrastructure/capture-invalid) preserved but never consume slots; C1-I01 stays first-in-line
+- [Phase 157]: 157-02: budget exhausted 31/31 slots, zero reds captured — UPL-01 closed not-reproduced-in-30-isolated-attempts (D-15); FLK-06 owner keep-open DEC-157-02-FLK-06 (@jmaillot, 2026-12-06) with verbatim reopening trigger; NOT-FIXED, zero proof credit
 
 ### Todos
 
@@ -88,8 +94,8 @@ current_phase_name: Upload 413 Chase & Isolation Verdict
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T20:43:39.571Z
-**Stopped at:** Completed 157-01-PLAN.md
+**Last session:** 2026-12-06T21:24:15.553Z
+**Stopped at:** Completed 157-02-PLAN.md
 **Resume file:** None
 
 - **Last action:** Closed Phase 155 as blocked: 155-03 closed not-applicable under the signed keep-open route (owner decision @jmaillot 2026-12-06, reaffirmed at this session's checkpoint); FLK-03.md received an append-only "Phase 155 Chase Outcome" section (not fixed, unresolved class P7, zero proof credit, helper bytes unchanged, standing reopening trigger); 155-03-SUMMARY.md written; ROADMAP/STATE updated. Verified: `155-VERIFICATION.md` verdict **passed-with-deferrals** (SC1 MET; SC2/SC3 not met — blocked close is the honest outcome; commit e6f0cb27).

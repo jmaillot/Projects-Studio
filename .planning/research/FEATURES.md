@@ -1,10 +1,10 @@
-# Feature Research — Projects Studio v3.22
+# Feature Research — Projects Studio v3.23
 
-**Domain:** Public bilingual documentation UX and targeted reliability work in an existing self-hosted app
-**Researched:** 2026-12-05
-**Confidence:** MEDIUM overall: wiki behaviors and current test shapes are directly observable; the D-89 CI mechanism and adapter-level WAL cause/remedy are not established by this research.
+**Domain:** Test-suite stabilization for an existing Node/SQLite/Postgres app on GitHub Actions
+**Researched:** 2026-12-06
+**Confidence:** HIGH on project scope and recorded observations; MEDIUM on practice recommendations; routed mechanisms remain unproven.
 
-Scope: two wiki gaps, TOTP T2, D-89 `pollDb`, and the WAL visibility finding. No new runtime dependencies, DDL, or pin moves. Preserve or improve the 3371 tests / 3339 pass / 0 fail / 32 skipped baseline; retain the independent wiki fence. Do not reopen task FTS5, wiki indexing/ranking, authentication policy, or restore UI scope.
+**Recommendation:** Run this as a bounded evidence-and-disposition milestone, not as a new CI platform. The unit of completion is an auditable finding per signature, not a green rerun. Reuse the shipped proof harness and diagnostics. Baseline: 3384 tests / 3351 pass / 0 fail / 33 skips, including the named default-off WAL trace. No new runtime dependencies, DDL, pin moves, retry masking, or assertion weakening.
 
 ## Feature Landscape
 
@@ -12,91 +12,93 @@ Scope: two wiki gaps, TOTP T2, D-89 `pollDb`, and the WAL visibility finding. No
 
 | Feature | Why Expected | Complexity | Notes |
 |---|---|---|---|
-| Explicit wiki search miss | A blank list looks broken; the reader should know what was searched and how to continue. | LOW–MEDIUM | Show only when a current, non-whitespace query has successfully searched its locale's index and found zero hits. Keep the query editable and focus in the searchbox. Suggested copy: “No results for ‘{query}’. Try a shorter or different term.” / “Aucun résultat pour « {query} ». Essayez un terme plus court ou différent.” Use wiki chrome copy, not SPA account locale. Display the query as text, never markup; keep existing accent/case-folding and ranking. |
-| Accessible live feedback | Sighted and screen-reader readers must get the same outcome without losing their place. | MEDIUM | Put the concise outcome in a pre-existing `role="status"` (implicitly polite; use explicit `aria-atomic="true"` for the full phrase), or equivalent `aria-live="polite"` text region. Keep result links and recovery actions outside the announcing region. Announce settled/current state, not each intermediate keystroke or stale async callback; if announcing hit counts, localize them. Keep idle, a pending index fetch, a failed fetch, and zero matches distinct; on clear/dismiss, revoke pending updates as well as clearing visible feedback. Do not hide/recreate the live-region node for each update. |
-| Honest wiki 404 recovery | Broken docs links should explain what happened and offer real navigation. A blank tab stop is unusable. | LOW | `wikiNotFoundPage` already sends real HTTP 404 with localized heading and entry links. Fix the existing trail: a named Home/Accueil link to the canonical same-language wiki home, then non-link Page not found/Page introuvable. Keep localized breadcrumb landmark, decorative separator and existing language-switcher behavior. A non-link terminal may carry `aria-current="page"` but APG does not require it. Do not guess a guide from a nonexistent slug. `renderPage` currently has an empty section label for sectionless docs, so check the index too: no self-link/duplicate home crumb; deliberately scope any shared change against byte contracts. |
-| Deterministic T2 replay coverage | A test named “same code” should actually verify reuse of a consumed code, not hope two wall-clock reads share a step. | MEDIUM | Prefer an independently runnable test: fixture prepares a known per-factor baseline, observes one successful redemption and then replay denial for the exact same submitted value, using a fresh normal challenge. Run both within a known valid verifier window so expiration alone cannot satisfy the denial. Keep existing rejection status/code and session/replay assertions. Use a scoped test clock only if both client and spawned verifier participate through a safe fixture mechanism; otherwise design a single captured-step flow with adequate measured headroom and an explicit timing diagnostic, not auth retries. |
-| D-89 waits for the real restore milestone | A request accepted is not proof the pre-restore snapshot was created. Operators rely on that distinction. | MEDIUM–HIGH | Preserve the exact run ID/instance trigger and `pre_restore` plus snapshot-run link assertions; 200 is acceptance only. Prefer bounded observation of a committed lifecycle event or authorized history for route behavior if it exposes all required evidence. Keep persistence/visibility proven separately; do not substitute a less discriminating UI or API assertion. Preserve the refusal, zero-state-change and throttle cases. |
-| Committed WAL writes visible to an independent fresh reader | SQLite consumers should see committed data without a test or another request forcing a checkpoint first. | HIGH | Prove under the Phase 147 held-upload interleaving and in a minimal adapter control. While the writer remains live, a separate process opening the same WAL DB should see committed rows with no explicit checkpoint and must not see uncommitted/rolled-back rows. Existing snapshots may intentionally remain old. Preserve scheduler/export behavior, runtime compatibility and the Postgres path. |
+| Per-signature `<ID>-EVIDENCE.md` | The reviewer must be able to reconstruct the first red and distinguish it from later failures. | LOW | Start from the original deferred item; preserve SHA, run/attempt/job and ref, file + exact test name, observed vs expected, runtime/engine/runner/concurrency, and a durable sanitized excerpt. Record evidence gaps rather than filling them by inference. |
+| Reproduction and isolation matrix | A controlled contrast distinguishes cause from correlation. | MEDIUM–HIGH | Begin at failing SHA/context where possible. Compare a fresh selected case/file against the relevant paired or full-suite load; change one factor at a time. Budget attempts in advance; log selector, executed count, duration/exit and all outcomes, including setup failures. A controlled induced failure must match the signature/mechanism to count as causal evidence; a probe smoke only validates the instrumentation. |
+| Evidence-based cause classification | “Flaky” describes an outcome, not whether to change the fixture, app, or runner. | MEDIUM | **Test-bug:** fixture/synchronization/observer violates its assumptions while the app contract holds. **Product-bug:** legal inputs/interleaving violate the app contract, even if CI load triggers it. **Environment-class:** evidence points to runner/resource/runtime conditions or supports an explicitly owner-adjudicated environment-class disposition with precise cause unproven. **Unresolved** is a valid interim class; timeout, same-SHA divergence, or a green rerun alone does not establish cause. |
+| Minimal correction and unchanged-oracle proof | A fix must remove the demonstrated trigger without hiding the failure. | MEDIUM–HIGH | Prefer owned resources and explicit causal handshakes or bounded waits on the exact observed state; do not repeat side-effecting actions. Preserve contract assertions. Show a red pre-fix contrast and green post-fix on equivalent conditions; verify target actually executed, then ×20 independent isolated attempts via the existing harness, targeted concurrent proof as relevant, and an ordinary full suite at candidate SHA. Exercise existing Postgres parity if shared product code changes. ×20 is a regression budget, not a statistical guarantee. |
+| One disposition ledger and owner routing | A retained red is not a fix, and a closed investigation can still have a reopening condition. | LOW–MEDIUM | Track ID, evidence link, cause class/confidence, effect, owner, disposition/date, fix SHA or accepted residual risk, and exact recurrence trigger. Distinguish `fixed`, `retained` / `not reproduced under stated conditions`, and `watch closed, reopen on signature`. For unresolved routed work, explicitly escalate for owner adjudication; it does not meet a root-cause claim. Annotate original records without rewriting history. |
+| First-attempt CI classification and monitoring | The next recurrence should arrive with evidence without changing gate semantics. | LOW–MEDIUM | Keep the existing test exit status authoritative. Preserve red logs and bounded diagnostics in an artifact or job output; summarize signature, SHA/ref/event, run/attempt, engine/runner and owner. Use a stable file + test name + symptom signature rather than line number alone. Match known cases for routing only; use `unknown` for unmatched reds and distinguish runner abort/cancel from a test failure. Manual ledger + native run summary is enough initially. |
 
 ### Differentiators (Competitive Advantage)
 
 | Feature | Value Proposition | Complexity | Notes |
 |---|---|---|---|
-| Same-language browse fallback | Readers can still find docs when their wording differs from the corpus. | LOW | One “Browse all wiki pages” / “Parcourir le wiki” link to the existing localized index/sidebar entry point if it actually supports browsing. Do not call it “See all results” for a query with zero hits. On the index, prefer “try a different term” and/or a control that clears search and reveals the existing navigation rather than reloading the same page. P2; the basic actionable hint is P1. |
-| Curated bilingual suggestions | A few actual same-language docs entry points can help new readers with unfamiliar terms. | MEDIUM | Add only if observed misses justify curation. Label as browse suggestions, not matches; derive from existing public navigation and verify links in EN/FR. No auto-switch, ranking refactor, or second corpus. |
+| On-demand targeted repeat-run CI job | Tests runner fidelity at the exact SHA while retaining every attempt. | MEDIUM | Best optional follow-up if local/load contrast cannot capture a known CI-only signature. Reuse ×20 and existing gates with a bounded case/load matrix, independent fixtures, all-attempt artifact, and result visible separately from required CI; never “pass if any attempt passes.” A permanent schedule needs recurring demand and runner budget. |
+| First-failure bundles and signature trend dashboard | Shortens diagnosis and shows whether the same signature returns across runners/refs. | MEDIUM for lightweight automation; HIGH for a maintained dashboard | Prefer existing gated/terminal bundles; automate dedupe only after signature schema is stable. Report first-attempt failures / eligible executions per test and runner context; distinguish repeats and skips, track last seen and owner. Build a dashboard only if recurring manual triage warrants ingestion, retention, and maintenance. |
+| Governed quarantine policy (future exception only) | At larger scale an explicit policy can contain chronic CI outages without quietly dropping coverage. | MEDIUM–HIGH | Not active for v3.23. If ever approved separately: exact selector, user risk, owner/ticket, expiry, visible execution outside the gate, review cadence and explicit exit proof. A diagnosed-and-retained item in this milestone still runs in the normal gate. |
 
 ### Anti-Features (Commonly Requested, Often Problematic)
 
 | Feature | Why Requested | Why Problematic | Alternative |
 |---|---|---|---|
-| Auto-language fallback, synthetic hits, new full search route or hosted index | Seems to solve every miss | Changes locale, scope, dependencies or privacy; misleading results for a genuinely empty query | Keep locale-specific index and honest miss copy; browse the locale's actual wiki. A true “See all results” belongs only to a future capped-preview flow with more matches and a real destination. |
-| Auto-focus status, assertive announcements, visual-only notice, or live region on whole results panel | Makes the status more noticeable | Disrupts typing, triggers noisy repeated speech, or misses assistive users | Separate passive polite announcement; retain native keyboard navigation and visible text. |
-| Soft 404, forced home redirect, or dummy breadcrumb | Simplifies the template | Hides the broken URL or creates useless focus targets | Keep status 404 and real localized recovery links. |
-| Sleeps, blanket catch/retry, larger timeout as the only fix, serialization, wider TOTP acceptance or skipped assertions | Quieter CI | Conceals missing writes, observer errors or a broken replay assertion; can change production behavior | Fix or document the causal condition; retry only bounded read-only observation of a known transient, not the action under test. |
-| Unconditional checkpoint per write or test checkpoint to make WAL proof pass | Quick recovery of visibility | Confounds diagnosis; can introduce lock waits, write amplification or latency in scheduler/export | Diagnose the adapter/runtime/path/shm condition and prove normal fresh-reader visibility without an explicit checkpoint in the test. If a checkpoint policy is proposed, independently measure contention and explain why. |
+| Retry-until-green, expected-fail/skip, relaxed assertions or exit swallowing | Speeds up merging | Loses original failure signal and may mask a real product defect | Keep first failure red; use independent repeat runs strictly for evidence. |
+| Blanket serialization, larger timeouts, arbitrary sleep, or global port retries | Makes contention reds less frequent | Changes the tested schedule or hides resource ownership and lifecycle bugs | Preserve normal concurrency; use scoped owned resources, exact predicates, and bounded observation after demonstrated cause. |
+| Treat all timeouts as a shared SQLite/WAL mechanism or force checkpoints | One apparent fix for several cases | Different producers and observers can fail; checkpoints can perturb the proof | Separate signatures and prove commit/identity/fresh-reader behavior before selecting a remedy. |
+| Full-suite soak per PR, external flake platform, or always-on noisy tracing | More data with less manual effort | Extra latency, storage and maintenance before there is a useful signal contract | Native summaries/artifacts and quiet-by-default, bounded, sanitized capture. |
 
 ## Feature Dependencies
 
 ```text
-Wiki miss → CHROME/renderPage (locale copy, stable markup) + src/wiki/search.js (async state)
-Wiki 404 → wikiNotFoundPage + renderPage (sectionless breadcrumb, same-language home)
-Both wiki changes → existing wiki unit/HTTP/doc-contract fences + e2e/wiki.spec.mjs
-T2 → test/tfa-multi-factor fixture + real verifier and per-factor replay guard
-D-89 → trace producer and observer → deterministic wait or producer/adapter fix, as evidence warrants
-WAL → Phase 147 held-upload reproduction + minimal adapter test → scheduler/export/restore regressions
+Original deferred items + first-attempt CI evidence → signature record → controlled reproduction → cause selection
+Cause selection → narrow remedy (if warranted) → existing ×20 harness + concurrent control → normal full suite
+Existing terminal/gated probes + stable signature records → disposition ledger + CI recurrence routing
+Structured attempt history → optional repeat-run CI and trend aggregation (not release dependencies)
 ```
 
 ### Dependency Notes
 
-- **Wiki:** `src/core/wiki-site.js` owns the labels and shell; `src/wiki/search.js` already lazily fetches `/wiki/{lang}/search-index.json` and uses text nodes. Its promise currently may render after clear or outside dismissal. Verify latest-query ownership and clear/dismiss behavior when the first fetch is in flight. Use the existing external same-origin script and public viewer-independent render; no inline JS, private data, or index change. Confirm which bytes are actually pinned before deciding how to expose copy/status markup; keep unaffected byte pins and doc contracts unchanged. Extend the real-HTTP Playwright fence with role/name locators and arm-before-input index observation. Cover both locales, hit → miss → hit/clear, whitespace idle, failed/pending index not called a miss, keyboard focus and link recovery, and a real 404 with a nonempty breadcrumb link that resolves. A DOM assertion checks semantics, not actual screen-reader output; do one manual announcement smoke check if available.
-- **T2:** Source shows T1 and T2 each call `totpAt` on a separate `Date.now()` and T2 relies on prior state. That supports the boundary hypothesis, not a claim of a newly reproduced CI red. Trace generated step, matched step and safe status/phase only; never log codes or secrets. A fail-first controlled contrast separates two freshly generated steps from the captured consumed step; preserve coverage of a genuinely fresh code. Fake time in only the parent process or allowing a previously consumed test OTP to expire before replay can still yield false confidence. Keep test fixture setup local and independently selectable.
-- **D-89:** The named red was `test/restore-instance.test.mjs:540` on CI run 47521563470. `pollDb` currently catches all reader errors, samples every 40 ms and at the failing call allows 60 s. Trace one trigger, its ID, child identity/exit, snapshot stages, authoritative write/commit, and independent read state or sanitized error identity. Distinguish never written, terminal failure, wrong run/DB, delayed but observable completion, and committed-but-not-visible. Use one monotonic total deadline, bounded probes with no overlapping reads, last observed row/status/stage/error in the failure, immediate rejection of unexpected errors and terminal-impossible states, and teardown on all paths. An existing authorized `/api/backup/restore/runs` read exposes snapshot fields and is a reasonable candidate for route semantics **if** cross-connection visibility is separately tested; no new operator endpoint or product UI change to green this test. Establish evidence before assuming D-89 shares the WAL mechanism.
-- **WAL:** Phase 147 observed writer/reader divergence (reader `log:0`, writer `log:4`, visible after writer checkpoint) during an intentional upload hold. SQLite's documented distinction is commit vs checkpoint vs an old read transaction; checkpoint dependence is an observed anomaly, not normal SQLite behavior. Verify actual file identity, read transaction/statement lifetime, connection flags, `-wal`/`-shm` accessibility and overlap with backup/snapshot operations on the supported runtime; no mechanism is selected yet. Gate against the manual overlap oracle (one refusal history row, schedule advancement), scheduled success/failure, export capture/integrity and restore snapshot/refusal behavior plus adapter transaction and Postgres parity. Include bounded contention/latency evidence if changing locking/checkpoint policy.
+| Work item | New evidence target and existing dependency | Complexity |
+|---|---|---|
+| Port bind — `groups-config-api.test.mjs:195`, `EADDRINUSE :35055` | Phase 149 recorded a concurrency-2 red and one isolated green. Reuse owned-listen-output readiness as a control and capture process/socket ownership through allocation → child bind → teardown. Wrong-child readiness and actual bind collision are distinct; identify collision source before picking a fixture remedy. | MEDIUM |
+| Restore lock — `restore-overwrite.test.mjs:882` | Phase 150 recorded `claimed_by` still set after `done`, not proof of a leaked lock. Observe exact run identity, committed terminal state, lock release, and observer order within one budget. Distinguish a legal release-after-terminal window from a product violation or reader mismatch; preserve the lock-release oracle. | MEDIUM–HIGH |
+| Outbox claims — `restore-overwrite.test.mjs:1003` | Phase 151 recorded `0 !== 2` both under suite and in isolation. Trace the exact restore to eligible alert enqueue and the two claims/observer; distinguish early observation, missing/failed enqueue, or competing consumer. Share capture infrastructure with lock work if useful, not its presumed cause. Preserve the exact two-claim assertion. | HIGH |
+| Upload 413 root cause **and** explicit isolation verdict — `test/upload.test.mjs:36` | Phase 151/152 same-SHA main red/tag green (`55e62896`) is nondeterminism evidence, not proof of runner cause or isolation. Record the isolated named case and file outcomes separately from concurrency/load. Trace request-body progression, response status/stable code, partial-file cleanup and same-child liveness, distinguishing transport/client results from server refusal. Reuse owned readiness and the proof loop; borrow the S3 hold/release sequencing pattern only if it preserves the real upload path, not by substituting the unrelated S3 sink. End the `isolated-result-unknown` gap with `reproduced in isolation` or bounded `not reproduced in isolation`; keep causal status separate. | MEDIUM–HIGH |
+| D-89 terminal disposition | Keep the 60 s poll and contract (3/0 + 1/2). Reuse repaired `asReaderApi` seam (`40d7655a`); route a terminal writer/reader bundle to @jmaillot to discriminate producer delayed/failed, observer error, wrong run/DB, and visibility. `errors: []` on the original degraded CI capture argues against persistent polling read errors, not for a specific alternate cause. If no discriminating recurrence in budget, finalize owner-accepted environment-class retention, **not fixed**, and keep the gate and escalation live. | MEDIUM (capture depends on recurrence) |
+| Phase 147 WAL watch closure | Execute existing `GSD_WAL_TRACE=1` harness with faithful held-upload sequencing (existing hold/release seam). Validate rows, not just TAP: writer-confirmed commit before fresh independent reader, no checkpoint before the verdict, rollback negative and held-reader snapshot control. Cite 40 prior faithful replay attempts separately from controls and this run. With no matching divergence, close the milestone watch without adapter change; state the reopening condition (fresh cross-process reader misses writer-confirmed commit; rerun on same runner if possible). A matching divergence calls for escalation, not speculative DDL/adapter work. Keep default-off named skip. | LOW–MEDIUM to execute; HIGH if faithfully reproduced |
+
+The shipped capture-then-replay pattern is a precedent for retaining identity between observations, not new TOTP work. Validate scope, fixture independence, and success controls before interpreting repeats. The two restore-overwrite cases touch one file; coordinate changes rather than planning them as independent edits.
 
 ## MVP Definition
 
-### Launch With (v3.22)
+### Launch With (v3.23)
 
-- [ ] Localized, actionable, accessible zero-hit state; no new query engine or route.
-- [ ] Localized, functional 404 breadcrumb preserving real status and the existing recovery chrome.
-- [ ] T2 and D-89: bounded red tracing or a labeled deterministic control matching the actual mechanism; fixes preserve assertion intent and test independence. Record SHA, selectors, timings, and all outcomes; per Phase 147 precedent aim for 20 fresh targeted runs per case (no retries, verify the named case ran), then existing concurrency and an undisturbed full-suite run. If no causal reproduction within budget, retain evidence and escalate/document as unresolved; don't relabel incidental greens as fixed.
-- [ ] Adapter regression and smallest supported fix with sweep/export/restore blast-radius evidence; verify visibility independently rather than grandfathering Phase 147's server-view workaround as proof.
+- [ ] Four evidence files with discriminating experiments, explicit classifications, and reviewed dispositions; only causally justified fixes, with ×20 proof and relevant load checks. Unresolved evidence is a surfaced closure exception, not a retroactive fix.
+- [ ] An explicit upload-isolation outcome (may live in the 413 evidence file), D-89 final owner disposition, and WAL watch close/reopen record.
+- [ ] Candidate full-suite and normal CI first-attempt evidence, with counts and named skip reconciliation. Verify known/unknown red routing and that reporting cannot turn red green. Evaluate the existing green gate separately from any owner-accepted retained red.
 
-### Add After Validation (v3.22.x)
+### Add After Validation (v3.23.x)
 
-- [ ] Consider the existing-index browse link if the copy-only recovery still feels like a dead end, or include it now if it is genuinely one low-cost existing route with no contract change.
+- [ ] Dispatchable targeted repeat-run job if same-runner reproduction or evidence collection remains a bottleneck; start with the relevant case plus one controlled load shape.
 
 ### Future Consideration
 
-- [ ] Revisit curated terms or typo assistance only after recurring query friction is demonstrated; defer cross-language or full search expansion to a separately scoped milestone.
+- [ ] Trend dashboard only after enough repeat occurrences and reliable denominators to support decisions. Consider quarantine policy only in a separately approved scope, never as this milestone's closure path.
 
 ## Feature Prioritization Matrix
 
 | Feature | User Value | Implementation Cost | Priority |
 |---|---|---|---|
-| Wiki zero-hit + polite feedback | HIGH | MEDIUM | P1 |
-| Functional localized 404 breadcrumb | MEDIUM | LOW | P1 |
-| T2 deterministic replay assertion | HIGH (release confidence) | MEDIUM | P1 |
-| D-89 snapshot observation | HIGH (release confidence) | MEDIUM–HIGH | P1 |
-| WAL adapter visibility | HIGH (correct data observation) | HIGH | P1 |
-| Existing-index browse fallback / curated suggestions | MEDIUM | LOW / MEDIUM | P2 / P3 |
+| Evidence/owner/disposition ledger and first-attempt reporting | HIGH | LOW–MEDIUM | P1 |
+| Four causal hunts, upload isolation, and post-fix proof | HIGH | MEDIUM–HIGH | P1 |
+| D-89 decision and WAL watch closure | HIGH | LOW–MEDIUM absent recurrence | P1 |
+| Repeat-run CI dispatch | MEDIUM | MEDIUM | P2 |
+| Persistent dashboard or quarantine automation | LOW at present | HIGH | P3 / separately approved |
 
 ## Competitor Feature Analysis
 
-| Feature | Documentation/design-system precedent | Accessibility precedent | Our Approach |
+| Feature | Industry precedent | Workflow/tool precedent | Our Approach |
 |---|---|---|---|
-| Search miss and localization | Algolia DocSearch separates translated start/error/no-results screens; IBM Carbon treats a search miss as action feedback with guidance. | W3C WCAG 2.2 SC 4.1.3 distinguishes live status text from result links. | Localized query echo, one next step, stable polite status; reuse the current locale's index. |
-| 404 trail | GOV.UK Design System recommends no breadcrumb on a generic 404 and clear recovery guidance; breadcrumbs are not universal on error pages. | WAI APG specifies a labeled breadcrumb landmark with real hierarchical links and optional current marker for non-links. | Retain the existing full-chrome wiki contract, with a meaningful same-language Home/Accueil parent, not fictional hierarchy. |
+| Trustworthy test signal | Google Testing Blog describes retry and quarantine as mitigations, with a risk of masking underlying problems. | pytest guidance highlights uncontrolled state, ordering and cleanup as common causes and warns against permanent quarantine. | Remove demonstrated triggers; preserve first-attempt gate. |
+| Reproducible triage | Isolation and controlling system state are standard troubleshooting practices. | GitHub Actions job summaries and artifacts can preserve and surface failure breadcrumbs after the test step. | Start with versioned case evidence plus native CI output; avoid a new data plane. |
 
 ## Sources
 
-- [Algolia DocSearch v5 — translation states](https://docsearch.algolia.com/docs/packages/react/api-reference#translations); [IBM Carbon Design System — user action empty states](https://carbondesignsystem.com/building-blocks/core/patterns/empty-states#user-action-empty-states).
-- [W3C WCAG 2.2 — Understanding Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html); [WAI APG Breadcrumb Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/); [GOV.UK Page not found pages](https://design-system.service.gov.uk/patterns/page-not-found-pages/).
-- [RFC 6238 §§4–5](https://www.rfc-editor.org/rfc/rfc6238.html#section-5.2); [SQLite isolation](https://www.sqlite.org/isolation.html); [Playwright assertions](https://playwright.dev/docs/test-assertions).
-- Project evidence: `PROJECT.md` v3.22, v3.12/v3.13 and Phase 146; [Phase 147 backup trace](../milestones/v3.21-phases/147-ci-stabilization-green-baseline-close-out/147-BACKUP-EVIDENCE.md) and [retained red CI evidence](../milestones/v3.21-phases/147-ci-stabilization-green-baseline-close-out/147-EVIDENCE.md); checked against `src/core/wiki-site.js`, `src/wiki/search.js`, `server.js`, `e2e/wiki.spec.mjs`, `test/tfa-multi-factor.test.mjs`, and `test/restore-instance.test.mjs`. Provider cache grades for direct web fetch are LOW; external guidance here is cross-checked against named primary publications and locally observed contracts. No product or test changes, and no new test runs performed in this research pass.
+- [Project context and locked protocol](../PROJECT.md); [Phase 149 deferred items](../milestones/v3.22-phases/149-t2-deterministic-replay-stabilization/deferred-items.md), [Phase 150 deferred items](../milestones/v3.22-phases/150-d-89-diagnosis-on-the-unchanged-storage-baseline/deferred-items.md), [Phase 151 deferred items](../milestones/v3.22-phases/151-wal-visibility-reproduction-or-refutation/deferred-items.md).
+- [152-DISPOSITION](../milestones/v3.22-phases/152-evidence-backed-remediation-conditional/152-DISPOSITION.md), [153-EVIDENCE](../milestones/v3.22-phases/153-close-out-gate-release-publication/153-EVIDENCE.md), [CI workflow](../../.github/workflows/ci.yml) and [test command](../../package.json).
+- [Google Testing Blog: Flaky Tests at Google and How We Mitigate Them](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html) (historical case study, not a mandate); [pytest: Flaky tests](https://docs.pytest.org/en/stable/explanation/flaky.html) (isolation/state and mitigation guidance, not a dependency proposal).
+- GitHub Actions official docs via Context7: [Adding a job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary), [Store workflow data as artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data).
 
 ---
-*Feature research for: Projects Studio v3.22 Wiki UX Gaps & Flake Chase*
+*Feature research for: Projects Studio v3.23 suite stabilization*
 
-*Researched: 2026-12-05*
+*Researched: 2026-12-06*

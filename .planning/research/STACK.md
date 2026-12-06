@@ -1,88 +1,89 @@
 # Stack Research
 
-**Domain:** Projects Studio v3.22 — two wiki UX gaps, TOTP T2 and D-89 flake stabilization, SQLite WAL visibility
-**Researched:** 2026-12-05
-**Confidence:** HIGH for stack fit and normal WAL semantics (official docs and local control); MEDIUM for the app's eventual WAL/D-89 fix until reproduced and isolated.
+**Domain:** Projects Studio v3.23 — transient CI flake diagnosis and retained evidence closure
+
+**Researched:** 2026-12-06
+
+**Confidence:** MEDIUM — tool compatibility checked against current docs and repository configuration; the failure mechanisms remain hypotheses until a matching capture or controlled reproduction.
 
 ## Recommended Stack
 
-**No new runtime or dev dependencies, DDL, or pin changes.** Node 24 exposes the SQLite controls needed via SQL; it does not expose a special switch that makes a stale reader see a new commit. Normal WAL readers do not need such a switch. Diagnose the anomalous connection behavior before choosing the adapter fix.
+**No new packages, devDependencies, DDL, or pin moves.** Add targeted test/CI capture only where the existing failure output cannot distinguish causes. Reuse the existing x20 and capture-then-replay patterns, the repaired `asReaderApi` seam, and the default-off WAL harness. Keep the normal suite's isolation, concurrency, deadlines, and assertions unchanged during diagnosis.
 
 ### Core Technologies
 
 | Technology | Version | Purpose | Why Recommended |
-|---|---|---|---|
-| Node `node:sqlite` / `DatabaseSync` | Node 24.x (`.nvmrc`, CI; Docker `24-alpine`); verified locally on **24.21.0** / SQLite **3.53.4** | SQLite adapter configuration and WAL diagnostics | `exec()` runs PRAGMAs; `prepare(...).get()` captures results. Enough without native addons. CI/container patch levels may differ; capture `process.version` and `SELECT sqlite_version()` in red/green evidence. |
-| Existing wiki shell, browser DOM and wiki CSS | In-repo | Localized no-results status and valid 404 breadcrumb | Plain HTML, DOM text nodes and existing CSS are sufficient. No SPA integration or index changes needed. |
-| Node `node:test`, `node:child_process`, Node timers / monotonic clock | Node 24.x | Deterministic T2 setup, D-89 observations, multiprocess WAL control | Existing test runner and child-server harness support controlled inputs and process boundaries; scoped timing avoids another package or CI serialization. |
+|------------|---------|---------|-----------------|
+| `node:test` CLI | Node 24 (`.nvmrc`); local `v24.21.0` | File-level isolation, filtered contrasts, existing concurrency-2 replay | Same runner as CI; process isolation preserves separate child PID/DB ownership. Use `--test-name-pattern` for a narrow contrast (include ancestor names for nested tests), not as a substitute for reproducing a whole-file or suite interaction. |
+| `node:net`, `node:child_process`, `node:fs` | Bundled with Node 24 | Capture bind/readiness/exit and flush bounded per-attempt evidence | The shared test helper already owns child spawn and output. Record actual bind attempts and errors there; if a probe-to-bind race is demonstrated, bind `0` in the **real** listener and report `server.address().port` after `listening` via a child-specific handshake, preserving explicit-port tests and ownership checks. |
+| `node:perf_hooks` | Bundled with Node 24 | Timestamp transitions; optionally measure event-loop delay | `performance.now()` gives process-local elapsed ms. Use `monitorEventLoopDelay()` only when scheduling delay is a live alternative: enable per relevant process, disable on cleanup, and convert histogram ns to ms. Delay corroborates load, not causation. |
 
 ### Supporting Libraries
 
 | Library | Version | Purpose | When to Use |
-|---|---|---|---|
-| Existing `totpAt(secret, timeSec)` (`totp.js`) | In-repo | Reuse accepted code or generate at an explicit timestamp | Generate once for the replay pair; use explicit times for boundary tests. Do not change verifier windows or replay policy. |
-| Existing `@playwright/test` | **1.65.1** locked | Wiki HTTP/DOM regression coverage | Extend the existing wiki fence only; no new browser harness. |
+|---------|---------|---------|-------------|
+| `node:diagnostics_channel` | Bundled with Node 24; stable base API | Optional routing of named lifecycle events to a local subscriber | Prefer direct test-side capture first. If several verified producer seams need a common gated subscriber, use custom channels, check `hasSubscribers` before constructing payloads, and subscribe in the emitting process. Subscribers run synchronously; keep them small, non-throwing, and free of I/O or awaits. A parent subscription does not capture its child. |
+| `@playwright/test` | Existing lockfile `1.65.1` | Browser-only evidence | The named 413 case uses Node `fetch`, not a browser. Use existing `retain-on-failure` only if a browser symptom also needs investigating; explicitly set `--retries=0` for that diagnostic run, since the main config otherwise retries once in CI. No global e2e config change needed. |
 
 ### Development Tools
 
 | Tool | Purpose | Notes |
-|---|---|---|
-| Existing Node test runner and `test/helpers/server.mjs` | Fail-first evidence and isolated repeats | Run targeted ×20 and integrated under normal concurrency; keep assertions and no-retry discipline. |
-| Node filesystem metadata + two `DatabaseSync` processes | Establish whether reader and writer are actually sharing WAL state | Log realpaths and DB/`-wal`/`-shm` file identities (device/inode on Linux), mode, transaction state, and version; capture before and after handle lifecycle/snapshot events, with no checkpoint in the primary visibility assertion. |
+|------|---------|-------|
+| Existing test helper + bounded JSONL | Capture the failing attempt before cleanup, without per-tick I/O | Capture `schemaVersion`, attempt ID, scenario, actor/PID, sequence number, elapsed ms, key state transitions and scoped errors. Attach UTC anchors and explicit handshake events for cross-process comparison rather than comparing raw `performance.now()` values. Cap records and mark truncation; have an explicit terminal reason. |
+| GitHub Actions logs + `actions/upload-artifact@v7` | Preserve the red run and its evidence | Build job currently runs `npm test` without artifact collection. Start with the terminal log and add a step using the **same existing action ref** if logs are insufficient. Give the test step an ID, attach on `failure()` scoped to that step; explicitly selected WAL/evaluation runs also need pass-side bundles. Use distinct names with run ID/attempt/job, short retention (existing precedent: 7 days), and only an allowlisted, non-hidden artifact directory. Never turn the test step green just to upload. If piping through `tee`, preserve test exit via `pipefail`. Flush before the job timeout; cancellation may prevent upload. |
+| Linux `ss` (if present) | Optional listener-owner evidence on EADDRINUSE | Sample for the reported local endpoint immediately on failure and capture own child PID/stderr. An empty/permission-limited snapshot is inconclusive. No OS package install needed. |
+
+Capture process and runner provenance with each attempt: SHA, workflow/ref/event, run ID/attempt, runner image/OS, exact Node version, relevant bundled SQLite/HTTP client versions if available, DB engine, scope, concurrency, and trace toggles. Capture only contributed stage facts, safe error codes and synthetic fixture identities; omit credentials, cookies, environment dumps, request bodies, and raw DB files. Distinguish natural, induced, and replay evidence. An induced positive control checks that capture can discriminate; it is not a natural recurrence.
 
 ## Installation
 
-None. Keep manifests, lockfile, CI runtime policy and production auth policy unchanged.
+None. Run existing tooling from the lockfile as CI already does (`npm ci`); no edits to `.nvmrc`, manifests, lockfiles, browser revisions, existing workflow refs, schema, or contract pins.
 
 ## Alternatives Considered
 
 | Recommended | Alternative | When to Use Alternative |
-|---|---|---|
-| SQL PRAGMAs through `DatabaseSync` | `better-sqlite3` (registry `latest` checked: **13.2.0**); `db.pragma(...)` and constructor `timeout` (5,000 ms default) | Not in this milestone. Its PRAGMA helper is ergonomics over the same SQLite mechanism; changing bindings also changes the native build/deployment surface and may confound diagnosis by changing SQLite versions. |
-| Keep WAL and fix the demonstrated adapter/lifecycle issue | `PRAGMA journal_mode=DELETE` | Useful as a control on a fresh/disposable DB, not a drop-in production fix. Changes reader/writer lock behavior and invalidates WAL-specific assumptions; adopting it requires explicit architecture approval and concurrency/backup evidence. |
-| Exact TOTP code reuse and explicit test clock where needed | External fake timers or OTP SDK | No capability gap for this work. A fake clock still has to run in the process where verification happens. |
+|-------------|-------------|-------------------------|
+| Explicit app/test events around a suspected boundary | Node diagnostic report, raw `async_hooks`, or process-wide tracing | A one-off local escalation only if the bounded evidence cannot explain an actual hang or native/resource issue. Broader tracing adds overhead and lacks app state; never upload unreviewed output. |
+| Unchanged Node `fetch` request first | Separate `node:http` client with controlled writes and response/close ordering | Only as a labeled second experiment if the captured evidence implicates transport/drain order; changing the client or framing in the baseline could remove the failure. |
+| Focused run + same-shape contention + captured-order replay | Global serialization or broad stress | Concurrency 1 is useful as a diagnostic control, never as the new suite configuration. A load experiment without a captured matching signature does not establish a cause. |
 
 ## What NOT to Use
 
 | Avoid | Why | Use Instead |
-|---|---|---|
-| Blanket `wal_checkpoint(FULL/TRUNCATE)` on every write/commit, lower `wal_autocheckpoint` as a visibility fix, or a longer `busy_timeout` | Checkpoint and busy handling address backfill and contention, not normal read visibility. Synchronous waits delay the Node event loop; a failed checkpoint after commit cannot undo that commit. | Prove pathology and correct the offending connection/sidecar lifecycle; retain existing snapshot fences until independently verified. |
-| Immutable readers, manual unlink/copy of live sidecars, disabling locks, or network filesystems for shared WAL | They can defeat the live DB/WAL identity or SQLite's interprocess coordination. | Same local DB and sidecars, supported VFS/locks, managed handle lifetime. Use existing snapshot mechanism for copies. |
-| Timeout bumps/retries for D-89 or sleeps/acceptance changes for T2 | They hide the cause or weaken the contract. | Observe the actual terminal/readiness condition and preserve replay, snapshot, and session-revocation assertions. |
-| Frontend library, index/schema changes, or introducing app-wide localization for two wiki strings | This is localized wiki behavior and shell markup, not a new search system. | Use current wiki EN/FR copy paths, existing CSS tokens and renderer. |
+|-------|-----|-------------|
+| Retry packages, sleep padding, expanded deadlines, relaxed assertions, Playwright `on-first-retry` | Hides the first failure, or captures nothing at zero retries | Preserve the verdict; replay the evidenced sequence and prove an evidence-backed change with existing x20 and unchanged-suite gates. |
+| Port-finder packages, bind retries, or parent `listen(0)` followed by close/rebind | None closes the known handoff window when the real server binds later | Prove bind ownership first; use listener-owned allocation if warranted. |
+| New DB driver, DDL, checkpoint-as-fix, fixed busy timeout changes | Alters the storage baseline and can destroy the distinguishing evidence | Existing fork and gated trace; actual commit visibility, read context, and post-observation checkpoint data. |
+| Added telemetry SDKs/APM, HTTP proxy/mock libraries, CI plugins | Unnecessary dependencies, altered scheduling or transport, wider artifact exposure | Built-ins, stable existing action ref, local test fixtures, bounded scrubbed outputs. |
 
 ## Stack Patterns by Variant
 
-**SQLite: keep commit visibility separate from checkpointing.** A fresh read transaction on the same properly shared WAL sees committed rows without waiting for backfill to the main DB. An active read snapshot stays old until ended, regardless of checkpoint requests. A local two-process control on Node 24.21.0 / SQLite 3.53.4 with `wal_autocheckpoint=0` confirmed this: held reader remained at 1, a newly spawned reader saw 2, and the original handle saw 2 after ending its read transaction, all before the first explicit checkpoint (`busy=0, log=4, checkpointed=4` afterwards). This establishes normal behavior, not a reproduction of Phase 147. Phase 147 observed a fresh external reader missing a server-visible row and disparate WAL frame counts until writer-side FULL; the READ/WRITE `withDb` helper opens and closes each time, while D-89 already holds a reader open. The observations do **not** yet prove the binding is defective, that the readers reached the same DB/sidecar inodes, or that D-89 has the same cause. Compare fresh versus held **connection** and fresh versus held **transaction** independently; verify autocommit/commit boundaries and statement/cursor completion as well as sidecar identity and checkpoint/close ordering. Repeat with the app's export overlap barrier; instrument before applying a fix. A reader-side PASSIVE probe can mutate checkpoint state and sequential probes can report different frames; don't use either as sole causal proof.
-
-**SQLite controls in Node 24:**
-
-- `PRAGMA journal_mode=WAL` returns the effective mode. `connectDb()` presently discards it with `exec()`; use `prepare(...).get()` if the mode must be verified, and decide explicitly how to handle a mismatch. Set only at SQLite writer initialization, not during request reads. Keep `synchronous=NORMAL`/foreign-key behavior unless the evidence warrants change.
-- `PRAGMA busy_timeout=5000` is per connection and replaces its busy handler. `new DatabaseSync(path, { timeout: 5000 })` is the constructor equivalent (Node defaults to 0); do not assume writer settings carry over to readers. Current adapter sets the PRAGMA after setting journal mode; only move it earlier if startup contention is demonstrated. Waiting on an eligible lock is different from reading a stale or wrong snapshot.
-- `prepare('PRAGMA main.wal_checkpoint(PASSIVE)').get()` exposes `{ busy, log, checkpointed }`; `exec()` or adapter `run()` does not expose these result columns. `PASSIVE` does not invoke the busy handler and may leave frames pending; `FULL` can wait for writers/readers, `RESTART` also waits for readers to stop using the WAL, and `TRUNCATE` additionally truncates it. Contention on the checkpoint lock itself can return immediately. Inspect `busy` **and** frame counts; successful execution alone is not proof of a completed checkpoint. Node has no separate `DatabaseSync.checkpoint()` or public WAL hook in the verified v24 API. `readOnly: true` is not an immutable snapshot; on live WAL, SQLite still needs usable sidecars/shared-memory access under the documented access conditions.
-- Scope a proven fix to the SQLite branch of `db-adapter.mjs` (`connectDb`, transaction/statement or handle lifecycle as evidence warrants). Start with an adapter fail-first test reading across processes immediately post-commit on the same file, without a forced checkpoint, plus held-snapshot control. Recheck sweep outcome recording, manual/scheduled overlap, restore state and lock cleanup, and the SQLite snapshot path in `export/backup.js` (`wal_checkpoint(TRUNCATE)` → `VACUUM INTO` → read-only snapshot) and `server.js` CLI/local backup analogues. Preserve the `sqliteOnly`/`DB_URL` gate and PG repeatable-read export path. If the issue only reproduces on one SQLite patch/VFS, document it and seek runtime or deployment policy approval rather than shipping blind synchronous checkpointing.
-
-**T2 replay test (`test/tfa-multi-factor.test.mjs`):** T1 and T2 currently calculate from separate `Date.now()` readings. Crossing the 30 s boundary can produce a new, legitimately accepted code, not a replay. Prefer an explicit pair: retain the exact accepted T1 payload or make T2 own successful first use followed by replay of that payload. For a deterministic boundary proof, use explicit times for code/verifier inputs; if verifying through HTTP, align test-side generation and the spawned server's clock using a **test-only** scoped seam (existing harness supports env and has a `NODE_OPTIONS=--import` shim precedent). `t.mock.timers.enable({ apis: ['Date'], now })` / `setTime(ms)` only affect their own process; applying them just in the parent does not freeze the HTTP server. Avoid freezing unrelated timers/auth lifecycle globally. Ensure a replay control is still within the permitted step window or otherwise proves the replay branch, not merely expiration; keep the original `400` / `invalidTfaCode` and accepted-first-use checks.
-
-**D-89 restore poll:** The retained red in `test/restore-instance.test.mjs` was the phrase matrix polling `snapshot_tag === 'pre_restore'` for the returned run ID, already with a 60 s budget and held connection. `pollDb` currently catches all read errors. Keep the readiness predicate, trace the latest row/status and snapshot stage, last DB error (`code`/`errcode`) and child diagnostics; distinguish missing/failed restore work from committed-but-invisible data using writer-owned observation alongside the external reader. Use `performance.now()` and bounded timers if improving poll diagnostics; don't let a synchronous busy wait silently redefine the budget. Don't replace the external observation with a same-handle query and call it an adapter fix. Don't assume an authenticated polling route stays reachable after instance DR revokes sessions.
-
-**Wiki:** In `src/wiki/search.js`, render localized, non-focusable no-results text only for the current nonblank query after successful index load and zero ranked hits. Guard pending results against newer input, clear/dismiss and teardown; blank, loading and fetch failure are not no-results. Use `createElement`/`textContent` and a polite status announcement if added, not `innerHTML` or a fake result link. In `src/core/wiki-site.js`, conditionally render a meaningful section breadcrumb and its separator only when the section is valid; keep the localized current 404 crumb, real HTTP 404, and the existing valid-page output/byte and document-contract fences. Extend `test/wiki-search.test.mjs`, `test/wiki-route.test.mjs` and the existing `e2e/wiki.spec.mjs` coverage as appropriate.
+| Target | Capture and decision |
+|--------|----------------------|
+| **groups-config-api `:195`, EADDRINUSE `:35055`** | `test/helpers/server.mjs` documents that `freePort()` closes the probe before the child binds; readiness already checks for the child's own listening message. Record probe close, spawned PID, requested/bound address, child stderr/exit and independent listener ownership if available. Distinguish unrelated owner, overlapping helper boots, or incomplete teardown. An owned fixed-port contender validates that bind failure cannot become false readiness; it alone does not identify the historical listener. |
+| **restore-overwrite `:882`, lock** | At `pollRoute` completion and the existing `restore_lock` assertion, correlate run status with the actual lock owner. If needed, record producer attempt/outcome for terminal-row update and lock release, then compare what fresh readers see. Distinguish `done` before release from no release, wrong identity, or delayed observer. No fixed delay or change to the expected null lock. |
+| **restore-overwrite `:1003`, outbox** | Correlate the exact restore run with notify enqueue, claim/commit outcome and reader observation, with counts and synthetic recipient slots rather than addresses. Separate a read-before-claim window from producer error or wrong recipients/dedup key. A zero-count-only trace is not discriminating; preserve exact-two and identity/context assertions. |
+| **Upload 413 + isolated result** | Run the exact named case first, then the whole `test/upload.test.mjs` file, and compare to the CI shape using the same bytes, limit and client. Record failure stage: fetch rejection with cause/syscall vs status vs response JSON vs partial-file cleanup vs health. If transport remains live, capture bounded server-side threshold/drain/unlink/response `finish`/`close` markers and client-side outcome. Keep the 2 MiB body, 1 MiB cap and original assertions. Branch/tag same-SHA divergence is provenance, not the causal mechanism. Report `reproduced in isolation` only for the same failure signature, or `not reproduced in N isolated attempts` with coverage and raw evidence; do not erase a separate full-suite red. |
+| **D-89** | Let the repaired `asReaderApi` terminal seam fire on its unchanged 60 s deadline. Preserve predicate, read-error ring, ticks, dbPath/runId, timing, and both legs' row, journal mode and checkpoint outcome. Evaluate producer delayed/failed, observer error, wrong identity, or true visibility against the same run/DB. A writer-only row plus reader miss demands verified same identity and a fresh observation; checkpoint counts alone are not proof. Route the real bundle to `@jmaillot`; with no discriminating capture, finalize the existing environment-class disposition, not a fix. |
+| **Phase 147 WAL watch** | Run `GSD_WAL_TRACE=1 GSD_WAL_TRACE_RUNS=20 node --test test/wal-visibility-trace.test.mjs`; repeat with `--test-concurrency=2` and `test/group-mappings-api.test.mjs` added for the archived load contrast. Retain the writer API commit evidence, rollback control, fresh and held readers, and post-observation checkpoint results. A held snapshot is normal; the trigger is a fresh cross-process reader missing a writer-API-confirmed committed row. If seen in CI, run the gated harness on that same runner before considering any adapter change. If quiet, close with scoped non-reproduction evidence, not proof of global absence; leave the default-off harness intact. |
 
 ## Version Compatibility
 
 | Package A | Compatible With | Notes |
-|---|---|---|
-| `DatabaseSync` | Node ≥24 project floor | Class added 22.5.0; `timeout` and `isTransaction` added 24.0.0. Avoid assuming newer point-release APIs: `StatementSync.close()` is documented as added 24.22.0 and absent on the tested 24.21.0. Use completed `get/all`, exhaust/close iterators, and end transactions. |
-| SQLite PRAGMAs | Node-bundled SQLite | Check `sqlite_version()` in each target environment. No need for newer optional checkpoint modes or separate `sqlite3` CLI. |
-| `node:test` MockTimers | Node 24.x | MockTimers stable since 23.1.0; Date-only mocks are sufficient for controlled in-process verifier coverage. |
+|-----------|-----------------|-------|
+| `node:test`, `node:net`, `node:perf_hooks`, `node:diagnostics_channel` | Existing Node `24` line | Local `v24.21.0` is an observation, not the CI patch pin; record `node --version` in a capture rather than assuming both patches match. Use the CI command shape from `package.json`: concurrency 2 and 120 s per-test timeout. |
+| Playwright Test `1.65.1` | CI Chromium installation already in use | Verified mode in upstream release type declarations; Context7 returned current docs, not a `1.65.1` snapshot. `retain-on-failure` records the first run; `on-first-retry` does not. |
+| `actions/upload-artifact@v7` | Existing GitHub Actions runner and workflow | Context7 returned upstream `v7.0.1` documentation; keep the repository's `@v7` ref. Artifact upload is diagnostic delivery, not the app's upload failure. |
 
 ## Sources
 
-- Context7 `/websites/nodejs_latest-v24_x_api` (v24 docs index; separate `24` version parameter fell back to current docs in that index), cross-checked against [official v24 SQLite docs](https://nodejs.org/docs/latest-v24.x/api/sqlite.html) (served v24.23.0), [v24 test runner](https://nodejs.org/docs/latest-v24.x/api/test.html) and local runtime.
-- Context7 `/websites/sqlite_docs`, [SQLite isolation](https://sqlite.org/isolation.html), [WAL / sidecar constraints](https://sqlite.org/wal.html), [PRAGMAs](https://sqlite.org/pragma.html), [checkpoint mode semantics](https://sqlite.org/c3ref/wal_checkpoint_v2.html).
-- Context7 `/wiselibs/better-sqlite3`, [upstream API](https://github.com/wiselibs/better-sqlite3/blob/master/docs/api.md), [npm latest metadata](https://registry.npmjs.org/better-sqlite3/latest).
-- Local: `db-adapter.mjs`, `export/backup.js`, `test/helpers/server.mjs`, `test/restore-instance.test.mjs`, `test/tfa-multi-factor.test.mjs`, and [Phase 147 backup tracer](../milestones/v3.21-phases/147-ci-stabilization-green-baseline-close-out/147-BACKUP-EVIDENCE.md) / [retained D-89 red](../milestones/v3.21-phases/147-ci-stabilization-green-baseline-close-out/147-EVIDENCE.md).
+- Repository: `.planning/PROJECT.md`; v3.22 archived Phase 149/150/151 `deferred-items.md`, Phase 152 `152-DISPOSITION.md`, and Phase 153 `153-EVIDENCE.md`; `.nvmrc`, `package.json`, `package-lock.json`, `.github/workflows/ci.yml`, and the named test and helper files.
+- Context7 `/websites/nodejs_latest-v24_x_api` (v24 branch of current documentation); official Node 24 [`node:test`](https://nodejs.org/docs/latest-v24.x/api/test.html), [`net`](https://nodejs.org/docs/latest-v24.x/api/net.html), [`perf_hooks`](https://nodejs.org/docs/latest-v24.x/api/perf_hooks.html), and [`diagnostics_channel`](https://nodejs.org/docs/latest-v24.x/api/diagnostics_channel.html).
+- Context7 `/microsoft/playwright` — trace mode behavior; corroborated by the [v1.65.1 tagged declarations](https://github.com/microsoft/playwright/blob/v1.65.1/packages/playwright/types/test.d.ts) and existing repo config.
+- Context7 `/actions/upload-artifact` — [v7.0.1 inputs](https://github.com/actions/upload-artifact/blob/v7.0.1/README.md); [GitHub `failure()` expression](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions#failure).
+- [SQLite WAL documentation](https://www.sqlite.org/wal.html) — read transaction end marks and checkpoint semantics, corroborating the archived held-reader control.
 
 ---
-*Stack research for: Projects Studio v3.22*
-*Researched: 2026-12-05*
+*Stack research for: Projects Studio v3.23 Leftovers Sweep*
+
+*Researched: 2026-12-06*

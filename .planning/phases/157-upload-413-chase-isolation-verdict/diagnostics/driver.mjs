@@ -48,6 +48,8 @@ const PHASE_DIR = path.resolve(DIAG_DIR, '..');
 const EVIDENCE_DIR = path.join(PHASE_DIR, 'evidence');
 const ATTEMPTS = path.join(EVIDENCE_DIR, 'attempts.jsonl');
 const CALIBRATION = path.join(EVIDENCE_DIR, 'calibration.jsonl');
+const QUALIFICATION = path.join(EVIDENCE_DIR, 'qualification.jsonl');
+const QUALIFICATION_MD = path.join(PHASE_DIR, '157-QUALIFICATION.md');
 const PATCH_PATH = path.join(DIAG_DIR, 'capture.patch');
 const ROUTE_MD = path.join(PHASE_DIR, '157-ROUTE.md');
 const HISTORICAL_MD = path.join(PHASE_DIR, '157-HISTORICAL.md');
@@ -107,6 +109,18 @@ const STAGE_ABSENT_ON_FAIL = {
 /* Frozen digests (recorded at freeze time; audits refuse tampering). */
 const PATCH_SHA256 = '450ffd572863ba0ee9f10b57881e85f653c455b9b3e795669dd6ece54ea47c4a';
 
+/* Wave 3 (Plan 157-03) — qualification ledger + scoped-suite freeze.
+   The scoped suite runs ONLY after a valid FIX_STEP_OK on an authorized
+   correction-only candidate; on a non-fix route the ledger may carry no
+   contrast/proof/scoped rows at all (no manufactured evidence, zero credit). */
+const PROOF_SLOT_COUNT = 20;
+const SCOPED_ARGV = [
+  'node', '--test', '--test-concurrency=2', '--test-timeout=120000',
+  'test/upload.test.mjs', 'test/workspace-logo.test.mjs',
+  'test/backup-routes.test.mjs', 'test/error-codes.test.mjs',
+];
+const OWNER_DECISION_ID = 'DEC-157-02-FLK-06';
+
 /* ------------------------------------------------------------------ */
 /* small helpers                                                       */
 /* ------------------------------------------------------------------ */
@@ -153,9 +167,15 @@ const ATTEMPT_KINDS = new Set([
   'diagnosis-loaded-intent', 'diagnosis-loaded-outcome-raw', 'diagnosis-loaded-outcome',
 ]);
 const CALIBRATION_KINDS = new Set(['control']);
+const QUALIFICATION_KINDS = new Set([
+  'route-blocked', 'candidate-contrast', 'proof-slot',
+  'proof-batch-result', 'scoped-suite', 'closure-record',
+]);
 
 function assertKnownKind(manifestPath, kind) {
-  const allowed = manifestPath === ATTEMPTS ? ATTEMPT_KINDS : CALIBRATION_KINDS;
+  const allowed = manifestPath === ATTEMPTS ? ATTEMPT_KINDS
+    : manifestPath === QUALIFICATION ? QUALIFICATION_KINDS
+      : CALIBRATION_KINDS;
   if (!allowed.has(kind)) {
     throw new Error(`row kind ${JSON.stringify(kind)} is not allowlisted for ${path.basename(manifestPath)}`);
   }
@@ -387,6 +407,97 @@ export function creditClass(row) {
   if (row.source === 'historical' || row.source === 'ci' || row.source === 'tag-green') return 'none';
   if (row.countsToward === 'green-proof(P2)' && row.kind !== 'proof-slot-outcome') return 'none';
   return row.countsToward ?? 'none';
+}
+
+/* ------------------------------------------------------------------ */
+/* Wave 3 evidence bars (Plan 157-03) — pure validators used by        */
+/* audit-fix-step and exercised synthetically by `controls`.           */
+/*                                                                     */
+/* P1 comparability bar (contrast): a sealed green contrast may only   */
+/* exist against the preserved comparable red — same mode, same        */
+/* selector, red captured at the anchor with the frozen diagnosis      */
+/* overlay and a clean teardown, failing at the archived stage. A      */
+/* green with instrumentation (overlay/trace), a green whose record    */
+/* does not attest the original assertions unchanged (a 413 must       */
+/* never assume an unsuccessful cleanup succeeded), or a green at a    */
+/* non-candidate SHA is rejected.                                      */
+/* P2 proof bar (batch): exactly 20 fresh isolated uninstrumented      */
+/* slots at the EXACT contrast candidate SHA, selector-confirmed,      */
+/* exit 0, no retries, no replacements; a red fails the batch;         */
+/* diagnosis-budget rows can never count as proof (P5/P6).             */
+/* ------------------------------------------------------------------ */
+
+export function validateCandidateContrast(c) {
+  if (!c || c.kind !== 'candidate-contrast') return ['not a candidate-contrast row'];
+  const reasons = [];
+  const red = c.redBefore ?? {};
+  const green = c.green ?? {};
+  if (red.present !== true) {
+    reasons.push('contrast green without a preserved comparable red-before (P1 fail-first bar unmet)');
+  } else {
+    if (red.failedStage !== 'cleanup-assert') reasons.push(`red-before is not a cleanup-stage red (${red.failedStage ?? 'none'}) — not comparable to the archived failure stage`);
+    if (red.treeHead !== ANCHOR) reasons.push('red-before treeHead != anchor (not the frozen comparable red coordinate)');
+    if (red.patchSha256 !== PATCH_SHA256) reasons.push('red-before overlay hash != frozen capture.patch hash (diagnosis overlay identity required)');
+    if (red.teardownClean !== true) reasons.push('red-before teardown not attested clean');
+    if (red.namedPresent !== true || red.skipped === true) reasons.push('red-before is not an unskipped exact named-case observation');
+  }
+  if (!/^[0-9a-f]{40}$/.test(green.candidateSha ?? '')) reasons.push('green candidateSha is not a full 40-hex SHA');
+  if (green.candidateSha === ANCHOR) reasons.push('green candidate SHA equals the anchor — a correction-only candidate must be a new commit derived from the anchor');
+  if (green.mode !== red.mode) reasons.push(`contrast mode mismatch (red=${red.mode ?? 'none'} green=${green.mode ?? 'none'}) — matched-mode contrast required (P1)`);
+  if (green.selector !== red.selector) reasons.push('contrast selector mismatch — matched selector required (P1)');
+  if (green.overlay) reasons.push('green carries an overlay/instrumentation hash — qualification candidates must be uninstrumented');
+  if (green.traced === true) reasons.push('green is traced — traced proof can never qualify (P2)');
+  if (green.assertionsUnchanged !== true) reasons.push('green does not attest the original assertions unchanged (P3: the immediate directory assertion is retained — a 413 must never assume an unsuccessful cleanup succeeded)');
+  if (green.teardownClean !== true) reasons.push('green teardown not attested clean');
+  if (green.passed !== true || green.exitCode !== 0) reasons.push('green is not a clean pass — a non-comparable or non-green contrast blocks further qualification');
+  return reasons;
+}
+
+export function validateProofBatch(batch, slots) {
+  if (!batch || batch.kind !== 'proof-batch-result') return ['not a proof-batch-result row'];
+  const reasons = [];
+  if (batch.total !== PROOF_SLOT_COUNT) reasons.push(`batch total != ${PROOF_SLOT_COUNT} fresh slots (P2)`);
+  if (batch.status !== 'passed' || batch.passed !== PROOF_SLOT_COUNT) reasons.push('batch is not 20/20 passed — a red fails the batch and the batch is never retried (P2)');
+  const ids = slots.map(s => s.slot);
+  if (new Set(ids).size !== ids.length) reasons.push('duplicate slot ids — replacement/retry attempt rejected (P2)');
+  if (slots.length !== PROOF_SLOT_COUNT) reasons.push(`expected ${PROOF_SLOT_COUNT} slot rows, found ${slots.length} — fewer than 20 fresh passes never qualifies`);
+  for (const s of slots) {
+    if (s.candidateSha !== batch.candidateSha) reasons.push(`slot ${s.slot} candidateSha != batch candidate — wrong-candidate proof rejected`);
+    if (s.batchId !== batch.batchId) reasons.push(`slot ${s.slot} batchId != batch reservation id`);
+    if (s.passed !== true || s.exitCode !== 0 || s.signal) reasons.push(`slot ${s.slot} is not a clean exit-0 pass`);
+    if (s.traced === true || s.overlay) reasons.push(`slot ${s.slot} carries instrumentation — proof must be uninstrumented (trace/overlay rejected)`);
+    if (!s.stdoutSha256) reasons.push(`slot ${s.slot} missing raw stdout digest (per-slot evidence required, P2)`);
+    if (s.selectorConfirmed !== true) reasons.push(`slot ${s.slot} selector not confirmed to execute the named case — skipped/no-match slots count as nothing (P2)`);
+    if (s.freshIsolatedProcess !== true) reasons.push(`slot ${s.slot} is not a fresh owned isolated process (fresh child/temp per slot)`);
+    if (s.countsToward !== 'green-proof(P2)') reasons.push(`slot ${s.slot} does not count toward green-proof(P2) — borrowed diagnosis rows can never qualify (P5/P6)`);
+    if (s.replacementOf) reasons.push(`slot ${s.slot} declares a replacement — red-slot replacement is forbidden (P2)`);
+  }
+  return reasons;
+}
+
+/* Plan-start HEAD (per-plan commit ledger, written before the first plan
+   commit): the base the executable-tree attestation is measured against. */
+async function planHeadBefore() {
+  try {
+    const gitDir = await run('git', ['rev-parse', '--git-dir']);
+    const p = path.join(gitDir.stdout.trim(), 'gsd-plan-head-before-157-03');
+    return fs.existsSync(p) ? fs.readFileSync(p, 'utf8').trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function executableTreeUnchanged(problems, base) {
+  if (!base) {
+    problems.push('plan-start HEAD ledger (gsd-plan-head-before-157-03) missing — the executable-tree attestation is impossible');
+    return;
+  }
+  const committed = await run('git', ['diff', '--name-only', base, 'HEAD', '--', 'server.js', 'test/']);
+  if (committed.stdout.trim() !== '') {
+    problems.push(`executable bytes changed since plan start (${base.slice(0, 8)}): ${committed.stdout.trim().split('\n').join(', ')}`);
+  }
+  const worktree = await run('git', ['status', '--porcelain', '--', 'server.js', 'test/']);
+  if (worktree.stdout.trim() !== '') problems.push(`uncommitted executable-tree changes present: ${worktree.stdout.trim().split('\n').join(' | ')}`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1282,6 +1393,51 @@ async function cmdControls() {
     check(creditClass({ kind: 'diagnosis-isolated-outcome', source: 'ci', countsToward: 'diagnosis-budget(P6)' }) === 'none', 'C29: a CI-sourced row is credit none (provenance-only green/red never consume budget)');
   }
 
+  /* C30 — candidate contrast validation (audit-fix-step evidence bar, P1/P3). */
+  {
+    const red = { present: true, mode: 'isolated', failedStage: 'cleanup-assert', treeHead: ANCHOR, patchSha256: PATCH_SHA256, teardownClean: true, namedPresent: true, skipped: false, selector: NAME_PATTERN };
+    const green = { candidateSha: 'a'.repeat(40), mode: 'isolated', selector: NAME_PATTERN, overlay: null, traced: false, assertionsUnchanged: true, teardownClean: true, passed: true, exitCode: 0 };
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: red, green }).length === 0, 'C30: a matched red-before + matched uninstrumented green passes the contrast bar');
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: { ...red, present: false }, green }).some(r => /fail-first/.test(r)), 'C30: a green without a preserved comparable red-before is rejected (P1 fail-first bar)');
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: { ...red, failedStage: 'health' }, green }).some(r => /cleanup-stage/.test(r)), 'C30: a non-cleanup-stage red is not comparable to the archived failure stage');
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: { ...red, patchSha256: 'deadbeef' }, green }).some(r => /overlay hash/.test(r)), 'C30: a red-before with a wrong overlay hash is rejected (diagnosis overlay identity)');
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: { ...red, treeHead: 'b'.repeat(40) }, green }).some(r => /anchor/.test(r)), 'C30: a red-before captured off the anchor coordinate is rejected');
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: red, green: { ...green, candidateSha: ANCHOR } }).some(r => /equals the anchor/.test(r)), 'C30: a green candidate at the anchor SHA is rejected (correction-only candidate required)');
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: { ...red, mode: 'isolated' }, green: { ...green, mode: 'loaded' } }).some(r => /mode mismatch/.test(r)), 'C30: a mode mismatch between red and green is rejected (matched-mode contrast)');
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: { ...red, selector: 'other-selector' }, green }).some(r => /selector/.test(r)), 'C30: a selector mismatch is rejected (matched selector, P1)');
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: red, green: { ...green, overlay: 'traced-hash' } }).some(r => /instrumentation/.test(r)), 'C30: an instrumented green is rejected (qualification candidates are uninstrumented)');
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: red, green: { ...green, traced: true } }).some(r => /traced/.test(r)), 'C30: a traced green can never qualify (P2)');
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: red, green: { ...green, assertionsUnchanged: false } }).some(r => /P3/.test(r)), 'C30: a green that does not attest unchanged assertions is rejected (P3 — a 413 must never assume an unsuccessful cleanup succeeded)');
+    check(validateCandidateContrast({ kind: 'candidate-contrast', redBefore: red, green: { ...green, passed: false, exitCode: 1 } }).some(r => /not a clean pass/.test(r)), 'C30: a non-green contrast blocks further qualification');
+    check(validateCandidateContrast({ kind: 'diagnosis-isolated-outcome', redBefore: red, green }).length === 1, 'C30: a non-contrast row is rejected outright');
+  }
+
+  /* C31 — 20-slot proof batch validation (audit-fix-step evidence bar, P2/P5). */
+  {
+    const CAND = 'a'.repeat(40);
+    const mk = i => ({ kind: 'proof-slot', slot: `P-${String(i + 1).padStart(2, '0')}`, batchId: 'B1', candidateSha: CAND, passed: true, exitCode: 0, signal: null, traced: false, overlay: null, stdoutSha256: 'd'.repeat(64), selectorConfirmed: true, freshIsolatedProcess: true, countsToward: 'green-proof(P2)', replacementOf: null });
+    const good = Array.from({ length: 20 }, (_, i) => mk(i));
+    const batch = { kind: 'proof-batch-result', batchId: 'B1', candidateSha: CAND, status: 'passed', passed: 20, total: 20 };
+    check(validateProofBatch(batch, good).length === 0, 'C31: a 20/20 fresh isolated uninstrumented batch at the exact candidate passes');
+    check(validateProofBatch({ ...batch, candidateSha: 'b'.repeat(40) }, good).some(r => /wrong-candidate/.test(r)), 'C31: proof slots at a different SHA than the batch candidate are rejected (wrong-candidate proof)');
+    check(validateProofBatch(batch, [good[0], good[0], ...good.slice(2)]).some(r => /duplicate slot/.test(r)), 'C31: duplicate slot ids are rejected (retry/replacement attempt)');
+    check(validateProofBatch({ ...batch, passed: 19 }, good).some(r => /20\/20/.test(r)), 'C31: 19/20 is a failed batch — a red fails the batch, never retried');
+    check(validateProofBatch(batch, good.slice(0, 19)).some(r => /slot rows/.test(r)), 'C31: fewer than 20 fresh passes never qualifies');
+    const traced = good.map((s, i) => (i === 3 ? { ...s, traced: true } : s));
+    check(validateProofBatch(batch, traced).some(r => /instrumentation/.test(r)), 'C31: a traced proof slot is rejected (uninstrumented proof only)');
+    const overlaid = good.map((s, i) => (i === 3 ? { ...s, overlay: 'capture-hash' } : s));
+    check(validateProofBatch(batch, overlaid).some(r => /instrumentation/.test(r)), 'C31: a proof slot carrying an overlay is rejected');
+    const borrowed = good.map((s, i) => (i === 3 ? { ...s, countsToward: 'diagnosis-budget(P6)' } : s));
+    check(validateProofBatch(batch, borrowed).some(r => /borrowed diagnosis/.test(r)), 'C31: a diagnosis-budget slot can never count as proof (P5/P6)');
+    const replaced = good.map((s, i) => (i === 3 ? { ...s, replacementOf: 'P-03' } : s));
+    check(validateProofBatch(batch, replaced).some(r => /replacement/.test(r)), 'C31: a declared red-slot replacement is rejected (P2)');
+    const noSel = good.map((s, i) => (i === 3 ? { ...s, selectorConfirmed: false } : s));
+    check(validateProofBatch(batch, noSel).some(r => /selector/.test(r)), 'C31: an unconfirmed selector slot counts as nothing (skipped/no-match)');
+    const notFresh = good.map((s, i) => (i === 3 ? { ...s, freshIsolatedProcess: false } : s));
+    check(validateProofBatch(batch, notFresh).some(r => /fresh owned isolated/.test(r)), 'C31: a slot that is not a fresh owned isolated process is rejected');
+    check(validateProofBatch({ kind: 'route-blocked' }, good).length === 1, 'C31: a non-batch row is rejected outright');
+  }
+
   /* C26 — controls purity: no fixture spawn, zero attempt rows written. */
   check(SPAWNS_THIS_RUN === 0, 'C26: controls spawned zero processes (synthetic only, no fixture boot)');
   const attemptsAfter = fs.existsSync(ATTEMPTS) ? fs.readFileSync(ATTEMPTS, 'utf8') : '';
@@ -1673,6 +1829,260 @@ function cmdAuditDiagnosis(args = []) {
 }
 
 /* ------------------------------------------------------------------ */
+/* audit-fix-step (Plan 157-03, task 157-03-01) — read-only sealed     */
+/* audit of the fix step. NEVER launches, NEVER writes a ledger row.   */
+/*                                                                     */
+/* Three distinct outputs:                                             */
+/*   FIX_STEP_OK    — only on an authorized fix route with a validated */
+/*                    matched contrast and an exact-candidate 20/20    */
+/*                    uninstrumented proof batch in the sealed         */
+/*                    qualification ledger (and, for --step 2, exactly */
+/*                    one clean scoped-suite record at that candidate).*/
+/*   ROUTE_BLOCKED  — only for a VALID SIGNED non-fix route: the owner */
+/*                    keep-open decision (attributed, dated, reopening */
+/*                    trigger, explicit not-fixed) recorded in the      */
+/*                    immutable 157-ROUTE.md, with ZERO manufactured   */
+/*                    contrast/proof/scoped rows and an attested       */
+/*                    unchanged executable tree. A pending review is   */
+/*                    NOT a valid route to proceed.                    */
+/*   failure        — missing or invalid proof; retains evidence,      */
+/*                    prevents promotion, escalates to owner review.   */
+/*                    Never silently rerun.                            */
+/* ------------------------------------------------------------------ */
+
+function flk06KeepOpenDecision(routeMd) {
+  const decisions = [...(routeMd ?? '').matchAll(/^decision:\s*(.+)$/gm)].map(m => m[1].trim());
+  return decisions.find(d => /record:\s*FLK-06/i.test(d)) ?? null;
+}
+
+function validateSignedKeepOpen(dec) {
+  const problems = [];
+  if (!dec.includes(OWNER_DECISION_ID)) problems.push(`decision line lacks the recorded decision id ${OWNER_DECISION_ID}`);
+  if (!/@jmaillot/.test(dec)) problems.push('decision is not attributed to the actual owner handle (@jmaillot)');
+  const parts = dec.split('|').map(s => s.trim());
+  if (!parts[1] || Number.isNaN(Date.parse(parts[1]))) problems.push('decision lacks a parseable ISO date');
+  if (!/choice:\s*keep-open/i.test(dec)) problems.push('non-fix route requires a keep-open owner decision');
+  if (!/reopening-trigger:\s*(?!\bnone\b)\S+/i.test(dec)) problems.push('keep-open decision lacks a recorded reopening trigger');
+  if (!/NOT-FIXED|not-fixed/i.test(dec)) problems.push('decision does not record explicit not-fixed with zero proof credit');
+  return problems;
+}
+
+async function cmdAuditFixStep(args = []) {
+  const step = args.includes('--step') ? Number(args[args.indexOf('--step') + 1]) : NaN;
+  if (step !== 1 && step !== 2) {
+    console.error('usage: driver.mjs audit-fix-step --step 1|2');
+    process.exit(2);
+  }
+  const problems = [];
+  const rows = readManifest(ATTEMPTS).rows;
+  if (rows.length === 0) { console.error('FIX_STEP_AUDIT_FAILED: attempts.jsonl is empty'); process.exit(1); }
+  const st = deriveDiagnosisState(rows);
+  const routeMd = fs.existsSync(ROUTE_MD) ? fs.readFileSync(ROUTE_MD, 'utf8') : '';
+  const qual = readManifest(QUALIFICATION).rows;
+
+  if (st.fixAuthorized) {
+    /* Fix route: the evidence bar is exact and non-negotiable. */
+    const contrasts = qual.filter(r => r.kind === 'candidate-contrast');
+    if (contrasts.length !== 1) problems.push(`expected exactly one sealed candidate contrast (found ${contrasts.length})`);
+    else problems.push(...validateCandidateContrast(contrasts[0]).map(r => `contrast: ${r}`));
+    const batch = qual.find(r => r.kind === 'proof-batch-result');
+    const slots = qual.filter(r => r.kind === 'proof-slot');
+    if (!batch) problems.push('no sealed 20-slot proof batch result');
+    else problems.push(...validateProofBatch(batch, slots).map(r => `proof: ${r}`));
+    if (batch && contrasts[0] && batch.candidateSha !== contrasts[0].green?.candidateSha) {
+      problems.push('proof batch candidate != contrast green candidate — a scoped-suite result must be attributed to the exact qualified candidate, not to diagnosis, the proof batch or the future gate');
+    }
+    if (contrasts[0] && contrasts[0].green?.candidateSha === (rows.find(r => r.kind === 'slot-reservation') ? ANCHOR : null)) {
+      problems.push('contrast candidate equals the anchor — the diagnosis anchor can never be the correction-only candidate');
+    }
+    if (step === 2) {
+      const scoped = qual.filter(r => r.kind === 'scoped-suite');
+      if (scoped.length !== 1) problems.push(`step 2 requires exactly one scoped-suite record attributed to the exact candidate (found ${scoped.length})`);
+      for (const s of scoped) {
+        if (s.exitCode !== 0) problems.push(`scoped suite did not exit clean (exit ${s.exitCode})`);
+        if (s.argv && JSON.stringify(s.argv) !== JSON.stringify(SCOPED_ARGV)) problems.push('scoped-suite argv != frozen scoped command');
+        if (s.candidateSha !== contrasts[0]?.green?.candidateSha) problems.push('scoped suite attributed to a different SHA than the qualified candidate');
+        if ((s.expectedFiles ?? []).length !== 4) problems.push('scoped suite does not record the four expected test files');
+        if (s.unexplainedSkips) problems.push('scoped suite carries unexplained skips');
+      }
+    }
+    if (problems.length > 0) {
+      console.error(`FIX_STEP_AUDIT_FAILED step=${step}`);
+      for (const p of problems) console.error(`  - ${p}`);
+      process.exit(1);
+    }
+    console.log(`FIX_STEP_OK step=${step} candidate=${batch.candidateSha} contrast=matched-red@cleanup-assert→matched-green(uninstrumented) proof=${PROOF_SLOT_COUNT}/${PROOF_SLOT_COUNT}-fresh-isolated-no-retries retries=0 overlay-in-proof=none`);
+    process.exit(0);
+  }
+
+  /* Non-fix branch: ROUTE_BLOCKED is valid ONLY for a signed non-fix
+     decision. A pending review is never a valid route to proceed. */
+  const dec = flk06KeepOpenDecision(routeMd);
+  if (!dec) {
+    console.error('FIX_STEP_AUDIT_FAILED step=' + step + ': FLK-06 is not fix-authorized and carries no signed owner decision — a pending review is NOT a valid route to proceed');
+    process.exit(1);
+  }
+  problems.push(...validateSignedKeepOpen(dec).map(r => `owner decision: ${r}`));
+
+  /* Zero manufactured qualification evidence on a non-fix route. */
+  const manufactured = qual.filter(r => ['candidate-contrast', 'proof-slot', 'proof-batch-result', 'scoped-suite'].includes(r.kind));
+  if (manufactured.length > 0) {
+    problems.push(`qualification ledger carries ${manufactured.length} contrast/proof/scoped row(s) on a non-fix route — no ledger may be manufactured (zero credit)`);
+  }
+  const blockedRows = qual.filter(r => r.kind === 'route-blocked');
+  if (blockedRows.length !== 1) problems.push(`expected exactly one route-blocked disposition row in the qualification ledger (found ${blockedRows.length})`);
+  else {
+    const b = blockedRows[0];
+    if (b.decisionId !== OWNER_DECISION_ID) problems.push('route-blocked row cites a different owner decision id');
+    if (b.proofCredit !== 'none') problems.push('route-blocked row must claim zero proof credit');
+    if (!b.executableAttestation) problems.push('route-blocked row lacks the executable-tree attestation');
+    if (b.qualificationSlotsLaunched !== 0) problems.push('route-blocked row records launched qualification slots — none may exist on a non-fix route');
+    if (b.serverJsSha256 && b.serverJsSha256 !== fileDigest(path.join(REPO_ROOT, 'server.js'))) {
+      problems.push('live server.js digest drifted from the attested task-start digest');
+    }
+  }
+
+  /* The blocked route must not conceal executable edits. */
+  const base = await planHeadBefore();
+  await executableTreeUnchanged(problems, base);
+
+  if (problems.length > 0) {
+    console.error(`FIX_STEP_AUDIT_FAILED step=${step} (ROUTE_BLOCKED would be invalid: concealed edits, proof claims, or absent owner adjudication are rejected)`);
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+  console.log(`ROUTE_BLOCKED step=${step} boundary=FLK-06 route=keep-open decision=${OWNER_DECISION_ID} cause-class=not-yet-declared proof-credit=none qualification-slots-launched=0 contrast=none proof-batch=none scoped-suite=none executable-bytes=unchanged(base=${base.slice(0, 8)} server-js-sha256=${(blockedRows[0]?.serverJsSha256 ?? '').slice(0, 8)}…) reason="no fix route authorized (no comparable captured cleanup red + determinate joined mechanism in 31/31 bounded slots) and no exception route (D-04 bar unmet — the historical lifecycle discriminator never ran); the verbatim reopening trigger governs any future cycle; pending review is never a route"`);
+  process.exit(0);
+}
+
+/* ------------------------------------------------------------------ */
+/* audit-closure (Plan 157-03, task 157-03-02) — read-only final       */
+/* closure audit. Substantiates the branch from the immutable route    */
+/* record, the sealed ledgers, the git diffs and the linked evidence   */
+/* records — never from a summary token. NEVER launches, NEVER writes. */
+/* ------------------------------------------------------------------ */
+
+async function cmdAuditClosure() {
+  const problems = [];
+  const rows = readManifest(ATTEMPTS).rows;
+  if (rows.length === 0) { console.error('CLOSURE_AUDIT_FAILED: attempts.jsonl is empty'); process.exit(1); }
+  const st = deriveDiagnosisState(rows);
+  const routeMd = fs.existsSync(ROUTE_MD) ? fs.readFileSync(ROUTE_MD, 'utf8') : '';
+  const qual = readManifest(QUALIFICATION).rows;
+  const qualMd = fs.existsSync(QUALIFICATION_MD) ? fs.readFileSync(QUALIFICATION_MD, 'utf8') : '';
+  const dec = flk06KeepOpenDecision(routeMd);
+  const base = await planHeadBefore();
+  const EV_DIR_REL = path.join('.planning', 'phases', '157-upload-413-chase-isolation-verdict');
+
+  if (st.fixAuthorized) {
+    /* Qualified branch (unexercised this phase, audited honestly anyway). */
+    const contrasts = qual.filter(r => r.kind === 'candidate-contrast');
+    const batch = qual.find(r => r.kind === 'proof-batch-result');
+    if (contrasts.length !== 1) problems.push(`expected exactly one candidate contrast (found ${contrasts.length})`);
+    else problems.push(...validateCandidateContrast(contrasts[0]).map(r => `contrast: ${r}`));
+    if (!batch) problems.push('no sealed proof batch result');
+    else problems.push(...validateProofBatch(batch, qual.filter(r => r.kind === 'proof-slot')).map(r => `proof: ${r}`));
+    const scoped = qual.filter(r => r.kind === 'scoped-suite');
+    if (scoped.length !== 1) problems.push(`the scoped shared-caller suite must run exactly once at the exact candidate (found ${scoped.length})`);
+    for (const s of scoped) if (s.exitCode !== 0) problems.push('scoped suite did not exit clean');
+    const candidate = batch?.candidateSha;
+    if (candidate && !qualMd.includes(candidate)) problems.push('157-QUALIFICATION.md does not cite the qualified candidate SHA');
+    for (const marker of ['Phase 159', 'unchanged ordinary gate', 'Phase 156', 'P9']) {
+      if (!qualMd.toLowerCase().includes(marker.toLowerCase())) problems.push(`157-QUALIFICATION.md missing handoff marker: ${marker}`);
+    }
+    if (problems.length > 0) {
+      console.error('CLOSURE_AUDIT_FAILED');
+      for (const p of problems) console.error(`  - ${p}`);
+      process.exit(1);
+    }
+    console.log(`CLOSURE_AUDIT_OK branch=qualified candidate=${candidate} scoped-suite=1 clean handoff=phase-159-exact-SHA (FLK-06/UPL-01 independence preserved)`);
+    process.exit(0);
+  }
+
+  /* Non-fix closure — the signed keep-open branch. */
+  if (!dec) problems.push('non-fix closure requires the signed FLK-06 owner decision in 157-ROUTE.md');
+  else problems.push(...validateSignedKeepOpen(dec).map(r => `owner decision: ${r}`));
+
+  /* Zero manufactured qualification evidence; exactly one blocked row +
+     the closure record. */
+  const manufactured = qual.filter(r => ['candidate-contrast', 'proof-slot', 'proof-batch-result', 'scoped-suite'].includes(r.kind));
+  if (manufactured.length > 0) problems.push(`qualification ledger carries ${manufactured.length} contrast/proof/scoped row(s) on a non-fix route — no ledger may be manufactured`);
+  const blockedRows = qual.filter(r => r.kind === 'route-blocked');
+  if (blockedRows.length !== 1) problems.push(`expected exactly one route-blocked row (found ${blockedRows.length})`);
+  else {
+    const b = blockedRows[0];
+    if (b.proofCredit !== 'none') problems.push('route-blocked row must claim zero proof credit');
+    if (b.qualificationSlotsLaunched !== 0) problems.push('route-blocked row records launched qualification slots — none may exist');
+    if (b.serverJsSha256 && b.serverJsSha256 !== fileDigest(path.join(REPO_ROOT, 'server.js'))) problems.push('server.js digest drifted from the attested task-start digest');
+  }
+  const closures = qual.filter(r => r.kind === 'closure-record');
+  if (closures.length < 1) problems.push('qualification ledger lacks the closure-record row');
+  for (const c of closures) {
+    if (c.disposition !== 'not-fixed') problems.push('closure-record disposition must be not-fixed');
+    if (c.proofCredit !== 'none') problems.push('closure-record must claim zero proof credit');
+  }
+
+  /* The non-fix route must not conceal executable drift. */
+  await executableTreeUnchanged(problems, base);
+
+  /* Honest handoff markers in the qualification index. */
+  const lower = qualMd.toLowerCase();
+  for (const marker of ['not fixed', 'flk-06', 'zero proof credit', OWNER_DECISION_ID.toLowerCase(), 'phase 159', 'unchanged ordinary gate', 'phase 156', 'p9']) {
+    if (!lower.includes(marker)) problems.push(`157-QUALIFICATION.md missing marker: ${marker}`);
+  }
+  if (!/does not close|remains open|stays open|independent/i.test(qualMd)) {
+    problems.push('157-QUALIFICATION.md does not record the FLK-06/UPL-01 independence (neither requirement closes because the other closed)');
+  }
+
+  /* Evidence records: append-only prefix preserved from plan start,
+     honest dispositions, no fabricated fix claims. */
+  const recordChecks = [
+    ['FLK-06.md',
+      [/DEC-157-02-FLK-06/, /not-fixed|NOT-FIXED/, /reopening-trigger|Reopening trigger/i, /not-yet-declared|not yet declared/i],
+      [/status:\s*fixed/i],
+      'FLK-06 must carry the owner keep-open decision, the explicit not-fixed, the reopening trigger and the honest not-yet-declared cause class'],
+    ['UPL-01.md',
+      [/not reproduced in 30 isolated attempts/, /does not close|not close/i],
+      [/status:\s*fixed/i, /[Vv]erdict:?\s*`?reproduced in isolation/],
+      'UPL-01 must preserve the full-budget isolated negative and its independence from FLK-06'],
+  ];
+  for (const [file, mustHave, mustNot, why] of recordChecks) {
+    const rel = path.join('.planning', 'milestones', 'v3.23-phases', '154-evidence-intake-proof-protocol', 'evidence', file);
+    const p = path.join(REPO_ROOT, rel);
+    const live = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
+    if (!live) { problems.push(`${file} missing`); continue; }
+    if (base) {
+      const d = await run('git', ['show', `${base}:${rel}`], { maxBuffer: 16 * 1024 * 1024 });
+      if (d.code === 0) {
+        if (!live.startsWith(d.stdout)) problems.push(`${file} lost its pre-plan byte prefix (append-only violated)`);
+      } else {
+        problems.push(`${file}: pre-plan version not readable at ${base.slice(0, 8)}`);
+      }
+    }
+    for (const re of mustHave) if (!re.test(live)) problems.push(`${file} missing a required record (${why})`);
+    for (const re of mustNot) if (re.test(live)) problems.push(`${file} makes a claim it must not (${re})`);
+  }
+
+  /* Route independence derived from the ledger itself: the UPL-01 verdict
+     is its own D-15 negative, FLK-06 stays owner-adjudicated open — neither
+     state may be borrowed from the other. */
+  if (st.upl01Verdict !== 'not-reproduced-in-30-isolated-attempts') {
+    problems.push(`derived UPL-01 verdict "${st.upl01Verdict}" is not the recorded full-budget negative — the isolation outcome must not be rewritten`);
+  }
+  if (st.flk06Route !== 'owner-review') {
+    problems.push(`derived FLK-06 route "${st.flk06Route}" is not owner-review — the isolation outcome must not be rewritten into a fix`);
+  }
+
+  if (problems.length > 0) {
+    console.error('CLOSURE_AUDIT_FAILED');
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+  console.log(`CLOSURE_AUDIT_OK branch=not-fixed qualified=none flk-06=keep-open(${OWNER_DECISION_ID},cause-class-not-yet-declared) upl-01=not-reproduced-in-30-isolated-attempts(independent,D-15) zero-proof-credit=true qualification-slots=0 executable-bytes=unchanged(base=${base.slice(0, 8)}) handoff=phase-159-exact-SHA(p9-archive-preflight-owed)`);
+  process.exit(0);
+}
+
+/* ------------------------------------------------------------------ */
 /* dispatch                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -1680,6 +2090,8 @@ const COMMANDS = {
   diagnose: cmdDiagnose,
   'audit-calibration': cmdAuditCalibration,
   'audit-diagnosis': cmdAuditDiagnosis,
+  'audit-fix-step': cmdAuditFixStep,
+  'audit-closure': cmdAuditClosure,
   controls: cmdControls,
   history: cmdHistory,
   'compare-historical': cmdCompareHistorical,
@@ -1692,10 +2104,12 @@ if (!handler) {
   diagnose --slot C1-I01     one real predeclared exact-case observation (private anchor tree + hashed overlay)
   audit-calibration [--boundary FLK-06]   sealed read-only audit of the real attempt
   audit-diagnosis [--decisions]           sealed read-only audit of the bounded diagnosis budget — derives both route states from the joined ledger evidence and joins the declared states in 157-ROUTE.md (--decisions additionally audits owner decision lines; DECISIONS_AUDIT_PENDING while a required owner decision has not been recorded)
+  audit-fix-step --step 1|2  FIX_STEP_OK (authorized fix: validated matched contrast + exact-candidate 20/20 uninstrumented proof, step 2 adds the clean scoped-suite record) | ROUTE_BLOCKED (valid signed non-fix only: owner keep-open decision + zero manufactured evidence + attested unchanged executable bytes) | failure (missing/invalid proof — retains evidence, prevents promotion, escalates to owner review, never silently rerun)
+  audit-closure              CLOSURE_AUDIT_OK — final closure audit substantiating the qualified or honest not-fixed branch from the immutable route, the sealed ledgers, the git diffs and the linked evidence records (never from a summary token)
   controls                   CONTROLS_OK — synthetic acceptance/rejection controls (never spawns, never writes attempt rows)
   history                    HISTORY_STAGE_ONLY — read-only unqualified historical stage output
   compare-historical         HISTORICAL_COMPARISON_OK — read-only offline comparison of the linked historical record vs the first eligible captured outcome (no fixture, no ledger writes)
-  (Wave 3 verbs — audit-fix-step, audit-closure — are sealed for Plan 157-03, mirroring the Phase 155 pattern.)`);
+`);
   process.exit(2);
 }
 handler(process.argv.slice(3)).catch(err => {

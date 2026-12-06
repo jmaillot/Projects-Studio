@@ -29,9 +29,11 @@ created: "2026-12-06"
 
 ## Sampling Rate
 
-- **After every task commit:** Run `node --test test/db-adapter.test.mjs`
-- **After every plan wave:** Run `node --test test/`
-- **Before `/gsd-verify-work`:** Full suite must be green
+> **Phase 152 override (per 152-01-PLAN execution_context):** This is a docs-only, zero-product-diff phase. Integrated suite validation is explicitly deferred to Phase 153 (ROADMAP 153-criterion-1); the `npm test` full-suite enumeration is not assumable identical. The per-task map below carries the phase's actual runtime checks.
+
+- **After every task commit:** Run the task's own `<automated>` verify (see Per-Task Verification Map) — not `node --test test/db-adapter.test.mjs`
+- **After every plan wave:** Task-level verifies only; no integrated suite run in Phase 152
+- **Before `/gsd-verify-work`:** Task-level verifies green; integrated suite green is a Phase 153 gate, not a Phase 152 gate
 - **Max feedback latency:** 60 seconds
 
 ---

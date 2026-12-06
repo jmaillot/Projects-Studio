@@ -1,5 +1,16 @@
 # Milestones
 
+## v3.22 Wiki UX Gaps & Flake Chase (Shipped: 2026-12-06)
+
+**Phases completed:** 6 phases, 11 plans, 10 tasks
+
+**Key accomplishments:**
+- Localized (EN/FR) zero-hit empty state with browse-all recovery link, distinct fetch-error state with retry-on-next-input, stale-async guard, and the sanctioned `aria-live="polite"` shell attribute on `#wiki-search-results` — all pinned unit-side.
+- Named same-language breadcrumb home anchors (Home/Accueil → /wiki/{lang}/) on wiki 404s with the escaped slug in body copy only, pinned unit-side (D-12) and e2e-side (D-13) with zero-hit/error/stale browser fences — HTTP 404 status unchanged, 64 successful page bodies byte-identical.
+- Approved atomic push of candidate `feefd23bc89e2b1f714a3b557de7074cfdb407f3` executed exactly once (main + annotated v3.22, exit 0); provenance proven by immutable digest + OCI revision; the main-push CI run's single red (retained D-89 site under CI load) was escalated, adjudicated by the owner as environment-class evidence ("Accept & close out"), and the closure was released — close-out executed with the red documented as RETAINED, never relabeled fixed.
+
+---
+
 ## v3.21 Stabilization & Debt Clearing (Shipped: 2026-12-05)
 
 **Phases completed:** 3 phases (145-147), 7 plans · timeline 2026-12-04 → 2026-12-05 (86 commits, 135 files, +6998/−1122; code 20 files +847/−86) · release v3.21.5 (tag → f326fde1, GHCR published, tag CI 5/5 green) · milestone audit run mid-milestone (`gaps_found`, expected — Phase 147 pending), gaps closed by Phase 147 execution + Phase 146 verification completion · closeout type: verified_closeout (all phases re-verified PASSED at HEAD — 145 8/8 fresh digest incl. WR-01/WR-02 guard evidence; 146 4/4 incl. 10× fence at retries=0; 147 14/14) · requirements 5/5 validated

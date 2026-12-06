@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.22
 milestone_name: Wiki UX Gaps & Flake Chase
-current_phase: 148
-current_phase_name: Wiki UX — Search Empty State & 404 Breadcrumb
-status: planning
+status: Awaiting next milestone
 stopped_at: Phase 153 complete, ready to plan Phase 148
-last_updated: "2026-12-06T10:38:35.573Z"
+last_updated: "2026-12-06T12:46:46.662Z"
 last_activity: 2026-12-06
-last_activity_desc: Phase 153 complete, transitioned to Phase 148
-state_head: ad87e77b35759ae9bacdc5bdc319522c1b7f08af
+last_activity_desc: Milestone v3.22 completed and archived
+state_head: 777496e81a34c62661e0a2128d229e314a574a46
 progress:
   total_phases: 6
-  completed_phases: 1
+  completed_phases: 6
   total_plans: 11
   completed_plans: 11
-  percent: 17
+  percent: 100
+current_phase: 148
+current_phase_name: Wiki UX — Search Empty State & 404 Breadcrumb
 ---
 
 # STATE.md — Projects Studio
@@ -28,10 +28,10 @@ progress:
 
 ## Current Position
 
-Phase: 148 — Wiki UX — Search Empty State & 404 Breadcrumb
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-06 — Phase 153 complete, transitioned to Phase 148
+Phase: Milestone v3.22 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-06 — Milestone v3.22 completed and archived
 
 ## Performance Metrics
 
@@ -141,3 +141,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 | deferred_items | 147/deferred-items.md: db-adapter node:sqlite WAL-visibility quirk (architectural, owner decision) | acknowledged | 2026-12-05 | v3.21 |
 | seeds | SEED-261203-7kp (start/stop timer) | dormant | 2026-12-05 | v3.21 |
 | uat_gaps | 143/143-UAT.md (archived v3.19) | passed-with-findings | 2026-12-05 | v3.21 |
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone

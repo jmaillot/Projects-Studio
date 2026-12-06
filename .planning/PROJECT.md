@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-06 after milestone v3.22 publication (plan 153-03 close-out)*
+*Last updated: 2026-12-06 after v3.22 milestone completion (archive + audit; 6/6 requirements, all six phases verification-passed)*
 
 ## Current State
 
@@ -16,20 +16,16 @@
 
 ## Current Milestone
 
-**v3.22 — Wiki UX Gaps & Flake Chase** (started 2026-12-05)
-
-**Goal:** Close the two deferred wiki UX gaps, stabilize the two remaining known flake families (tfa-multi-factor T2, D-89 restore-instance pollDb), and resolve the WAL-visibility adapter finding — on top of the green 3371/0/32 baseline v3.21 established.
-
-**Target features:**
-- Wiki UX (deferred from v3.21): search empty state when a query matches nothing; 404 breadcrumb empty-anchor fix
-- CI flakes: tfa-multi-factor T2 (TOTP 30s step-boundary race) and D-89 restore-instance pollDb timeout (retained main-tip red from the v3.21 close-out) — root-cause per the v3.12/v3.13 protocol, no masking
-- db-adapter WAL-visibility quirk (Phase 147 architectural finding): committed rows invisible to other node:sqlite connections until the writer checkpoints — adapter-level fix with a careful blast-radius check against the sweep/export surfaces
-
-**Constraints:** zero new runtime dependencies, zero DDL, zero pin moves; suite baseline 3371 tests / 3339 pass / 0 fail / 32 skipped must hold or improve; wiki UX work must respect the byte-pin/doc-contract fences and the Playwright wiki fence; flake work is root-cause-or-document, never retry masking.
+**None** — v3.22 shipped 2026-12-06 (see Current State above). Next milestone starts with `/gsd-new-milestone`.
 
 ## Next Milestone Goals
 
-**v3.22 — Wiki UX Gaps & Flake Chase (in progress).** All standing candidates from v3.21's close moved into this milestone: wiki search empty state, 404 breadcrumb anchor, tfa-multi-factor T2, D-89 pollDb, WAL-visibility adapter quirk. Nothing left deferred except by design: SEED-261203-7kp (start/stop timer) stays dormant — trigger (logged-usage evidence) unmet; do not surface early. SEED-261119-f3w (domain admission rules) trigger not met — needs access-control/invite/SSO milestone.
+**Standing candidates after v3.22 (owner-selected routing at close, 2026-12-06):**
+- **Suite-stabilization chase** — four documented transient CI flakes, routed to the next milestone per the v3.12/v3.13 root-cause-not-mask protocol: groups-config-api EADDRINUSE :35055 (149), restore-overwrite :882 restore_lock (150), restore-overwrite :1003 outbox claims (151), uploadTooLarge 413 same-SHA divergence (151). Starting evidence retained in each phase's deferred-items.md.
+- **D-89 retained item** — diagnosed-and-retained, four hypotheses UNRESOLVED (observer-error downgraded unlikely-during-poll by the 2026-12-06 CI capture's `errors: []` × 1492 ticks). The fork-probe evidence seam was REPAIRED post-audit (`asReaderApi` shim, commit 40d7655a, smoke-proven against the committed 60s call site); the next terminal bundle is fully discriminating and routes to @jmaillot.
+- **Upload-failure isolation** — stays `isolated-result-unknown` (carried from 152-DISPOSITION).
+- **Phase 147 WAL watch** — standing gated harness (`GSD_WAL_TRACE=1`) + watch condition active; STO-01 refuted at app level.
+- Seeds dormant: SEED-261203-7kp (start/stop timer — trigger NOT met: needs logged-usage evidence; do not surface early); SEED-261119-f3w (domain admission rules — needs an access-control/invite/SSO milestone).
 
 **v3.20 — shipped 2026-12-04 (Time-Tracking MCP Tools, phase 144).** Standing candidates for the next milestone: the v3.17 wiki debt (dead `switcherTarget`, no search empty state, empty 404 breadcrumb anchor, no Playwright fence for the wiki); the inert `api.oidcMode` getter from v3.16; batched CI-flake stabilization (group-mappings PATCH ladder, tfa-multi-factor T2, backup-scheduler overlap — owner may raise `/tmp` usrquota or use `TMPDIR=/dev/shm`); v3.18's accepted eslint errors. **Not a candidate yet:** start/stop timer (SEED-261203-7kp) — its trigger (logged-usage evidence that preset logging underperforms) is NOT met; do not surface early.
 

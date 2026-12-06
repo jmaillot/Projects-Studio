@@ -8,8 +8,8 @@
 ## Phases
 
 - [x] **Phase 154: Evidence Intake & Proof Protocol** - Freeze baseline signatures, open the four evidence records, and lock the red-before/green-after + ×20 proof discipline (completed 2026-12-06)
-- [ ] **Phase 155: Port Ownership Chase (groups-config-api EADDRINUSE)** - Root-cause and fix the :35055 EADDRINUSE transient with an owned bind/teardown discriminator
-- [ ] **Phase 156: Restore Lock & Outbox Chase (two independent proofs)** - Root-cause and fix the restore-overwrite :882 restore_lock and :1003 outbox-claims transients as two distinct effect boundaries
+- [x] **Phase 155: Port Ownership Chase (groups-config-api EADDRINUSE)** - Root-cause and fix the :35055 EADDRINUSE transient with an owned bind/teardown discriminator (completed 2026-12-06 — **closed as blocked**: chase keep-open, FLK-03 not fixed, no mechanism captured in 722 boots; reopening trigger recorded in 155-ROUTE.md)
+- [x] **Phase 156: Restore Lock & Outbox Chase (two independent proofs)** - Root-cause and fix the restore-overwrite :882 restore_lock and :1003 outbox-claims transients as two distinct effect boundaries (completed 2026-12-06)
 - [ ] **Phase 157: Upload 413 Chase & Isolation Verdict** - Root-cause the uploadTooLarge 413 same-SHA divergence and take `isolated-result-unknown` to a definite verdict
 - [ ] **Phase 158: D-89 & WAL Dispositions** - Route the D-89 terminal bundle via the repaired `asReaderApi` seam for owner adjudication and close the Phase 147 WAL watch with a scoped replay
 - [ ] **Phase 159: Disposition Ledger & Integrated Qualification** - Assemble the owner-reviewed ledger and qualify the candidate SHA on the unchanged ordinary gate
@@ -40,9 +40,9 @@
   3. The shipped correction (or any shared-helper change) passes ×20 isolated attempts with zero retries and requalifies explicit-port and reboot behavior for all helper consumers
 
 **Plans**: 3 plans
-- [ ] [155-01-PLAN.md](phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-01-PLAN.md) — Calibrate the ownership tracer and immutable attempt runner.
-- [ ] [155-02-PLAN.md](phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-02-PLAN.md) — Run bounded diagnosis and route to correction or immediate owner review.
-- [ ] [155-03-PLAN.md](phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-03-PLAN.md) — Qualify the correction or record the eligible signed exception.
+- [x] [155-01-PLAN.md](phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-01-PLAN.md) — Calibrate the ownership tracer and immutable attempt runner.
+- [x] [155-02-PLAN.md](phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-02-PLAN.md) — Run bounded diagnosis and route to correction or immediate owner review.
+- [x] [155-03-PLAN.md](phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-03-PLAN.md) — Qualify the correction or record the eligible signed exception. *(closed as blocked — keep-open route; FLK-03 not fixed, zero proof credit)*
 
 ### Phase 156: Restore Lock & Outbox Chase (two independent proofs)
 
@@ -54,7 +54,7 @@
   2. For :1003, the discriminator distinguishes lag from failed enqueue, wrong identity, or competing consumer — following eligible enqueue and committed claims for the exact restore
   3. Each shipped correction carries its own red-before/green-after evidence and ×20 isolated no-retry proof, verified separately and together, with original assertions (null lock, overwrite checks, exactly-two claims, duplicate detection) preserved byte-for-byte
 
-**Plans**: 3/3 plans executed
+**Plans**: 3/3 plans complete
 - [x] 156-01-PLAN.md
 - [x] 156-02-PLAN.md
 - [x] 156-03-PLAN.md
@@ -103,8 +103,8 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 154. Evidence Intake & Proof Protocol | 1/1 | Complete    | 2026-12-06 |
-| 155. Port Ownership Chase | 0/3 | Not started | - |
-| 156. Restore Lock & Outbox Chase | 2/3 | In Progress| FLK-05 fix route (product-bug/high); FLK-04 keep-open + reopen routed to Wave 3 |
+| 155. Port Ownership Chase | 3/3 | Complete (blocked close — FLK-03 keep-open) | 2026-12-06 |
+| 156. Restore Lock & Outbox Chase | 3/3 | Complete    | 2026-12-06 |
 | 157. Upload 413 Chase & Isolation Verdict | 0/? | Not started | - |
 | 158. D-89 & WAL Dispositions | 0/? | Not started | - |
 | 159. Disposition Ledger & Integrated Qualification | 0/? | Not started | - |

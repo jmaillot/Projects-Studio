@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 status: in-progress
-stopped_at: Phase 156 complete, ready to plan Phase 155
-last_updated: "2026-12-06T19:41:59.600Z"
-state_head: 688f0df2a2f4f734be3910136eadbf9333cae7b6
+stopped_at: Phase 155 complete (blocked close — FLK-03 keep-open), ready to plan Phase 157
+last_updated: "2026-12-06T21:30:00.000Z"
+state_head: e708d7f215b6aa4c56230ac62bc373cd53d20c6d
 progress:
   total_phases: 6
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 7
-  completed_plans: 6
-  percent: 33
-current_phase: 155
-current_phase_name: Port Ownership Chase (groups-config-api EADDRINUSE)
+  completed_plans: 7
+  percent: 50
+current_phase: 157
+current_phase_name: Upload 413 Chase & Isolation Verdict
 ---
 
 # STATE.md — Projects Studio
@@ -26,17 +26,17 @@ current_phase_name: Port Ownership Chase (groups-config-api EADDRINUSE)
 
 ## Current Position
 
-- **Phase:** 156 (Restore Lock & Outbox Chase) — third of 6 (154–159) — **COMPLETE**
-- **Plan:** 156-01 ✅, 156-02 ✅, 156-03 ✅ (FLK-05 qualified at `67670df1`; FLK-04 keep-open routed to a later session-cycle)
-- **Status:** Phase 156 **complete** — FLK-05 fixed+qualified (CLOSURE_AUDIT_OK); FLK-04 honestly not fixed (owner-review); Phase 159 owns the integrated qualification
-- **Progress:** ▰▰▱▱▱▱ 2/6 phases complete; 3/3 Phase 156 plans done
+- **Phase:** 155 (Port Ownership Chase) — second of 6 (154–159) — **COMPLETE (blocked close)**
+- **Plan:** 155-01 ✅, 155-02 ✅, 155-03 ✅ closed as blocked (keep-open route; FLK-03 not fixed, zero proof credit, helper bytes unchanged)
+- **Status:** Phase 155 **complete as a blocked close** — discriminator ran (0 leakage in 722 boots, no mechanism), route owner-review/keep-open signed by owner 2026-12-06; reopening trigger standing; Phase 159 owns the ledger entry
+- **Progress:** ▰▰▰▱▱▱ 3/6 phases complete; 3/3 Phase 155 plans closed
 
 ## Performance Metrics
 
 | Phase | Plans | Done | Notes |
 |-------|-------|------|-------|
 | 154 Evidence Intake & Proof Protocol | - | - | FLK-07 |
-| 155 Port Ownership Chase | 3 | 2/3 | FLK-03 — blocked keep-open |
+| 155 Port Ownership Chase | 3 | 3/3 | FLK-03 keep-open (blocked close, 2026-12-06); 0 leakage in 722 boots |
 | 156 Restore Lock & Outbox Chase | 3 | 3/3 | FLK-05 qualified at 67670df1; FLK-04 keep-open |
 | 157 Upload 413 Chase & Isolation Verdict | - | - | FLK-06, UPL-01 |
 | 158 D-89 & WAL Dispositions | - | - | D89-01, WAL-02 |
@@ -63,6 +63,9 @@ current_phase_name: Port Ownership Chase (groups-config-api EADDRINUSE)
 - [Phase 156]: 156-03: FLK-05 fix = tx-join (terminal CAS + claim writes in ONE db.tx via scoped tx ops); qualified red→green(clean)→20/20 proof→gate 116/116 live-matrix at candidate 67670df1 — pending exact-SHA re-qualification in Phase 159
 - [Phase 156]: 156-03: adapter tx scopes do not default params=[] (unlike the global facade) — paramless scoped queries must pass [] explicitly
 - [Phase 156]: 156-03: FLK-04 second-fix step recorded not-applicable (ROUTE_BLOCKED) — keep-open budget routes to a subsequent session-cycle, never to Phase 159's gate
+- [Phase 155]: 155-02: FLK-03 diagnosis bounded stop — 0 leakage in 722 boots at anchor bytes, no named mechanism; the two replay EADDRINUSE events are the designed T-147-01 decoy refusal, never a red
+- [Phase 155]: 155-02: FLK-03 owner adjudication — keep-open (option 3, @jmaillot, 2026-12-06); fix and exception routes both unavailable (no comparable red; historical red identity indeterminate); reopening trigger: traced same-signature red or verifiable Phase 149 raw logs
+- [Phase 155]: 155-03: closed as blocked/not-applicable under the signed keep-open route (owner approved closing the phase as blocked at this session's checkpoint) — zero proof slots, zero helper edits, cause class unresolved (P7); FLK-03 remains open, owned by owner adjudication
 
 ### Todos
 
@@ -71,7 +74,7 @@ current_phase_name: Port Ownership Chase (groups-config-api EADDRINUSE)
 
 ### Blockers
 
-- **FLK-03 chase keep-open** (@jmaillot, 2026-12-06): diagnosis stopped at 2 completed cycles / 15 of 30 isolated attempts — **0 leakage in 722 boots**, but the historical red carries no owner/stage/boot identity (`155-HISTORICAL.md` indeterminate). Phase 155 Wave 3 (155-03) blocked by `audit-diagnosis --require-route` (ROUTE_BLOCKED, by design). Reopen via: (a) original Phase 149 raw logs with independently verifiable provenance, or (b) a traced same-signature red at anchor-equivalent bytes. Route decision recorded in `155-ROUTE.md`; reopening trigger proposed there.
+- **FLK-03 chase keep-open** (@jmaillot, 2026-12-06): diagnosis stopped at 2 completed cycles / 15 of 30 isolated attempts — **0 leakage in 722 boots**, but the historical red carries no owner/stage/boot identity (`155-HISTORICAL.md` indeterminate). Phase 155 closed as blocked (155-03 not-applicable under the keep-open route; owner approved). Reopen via: (a) original Phase 149 raw logs with independently verifiable provenance, or (b) a traced same-signature red at anchor-equivalent bytes. Route decision in `155-ROUTE.md`; terminal record appended to FLK-03.md.
 
 ### Key context carried
 
@@ -83,13 +86,13 @@ current_phase_name: Port Ownership Chase (groups-config-api EADDRINUSE)
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T20:10:00.000Z
-**Stopped at:** Phase 156 complete (UAT 5/5 pass, verification passed, security verified), ready to plan Phase 155
+**Last session:** 2026-12-06T21:30:00.000Z
+**Stopped at:** Phase 155 complete (blocked close — FLK-03 keep-open, owner-approved), ready to plan Phase 157
 **Resume file:** None
 
-- **Last action:** Completed Phase 156 verification: UAT 5/5 pass (agent-executed inspection for tests 1–4, owner pass on acknowledgment), WR-01 deferral verified and accepted (routes via Phase 159 — candidate 67670df1 frozen), SECURITY.md written (7/7 threats closed, threats_open: 0, ASVS L1), verification canonicalized to passed, phase marked complete in ROADMAP/STATE (commits 59ef81af, 3a8adfa4, 688f0df2).
-- **Next step:** Phase 155 — Port Ownership Chase (groups-config-api EADDRINUSE).
-- **Deferred follow-ups:** FLK-04 fix attempt (reopened budget, subsequent session-cycle per 2026-12-06 ruling — NOT Phase 159's gate); WR-01 logging-honesty fix via Phase 159; ROADMAP goal-wording reconciliation ("root-caused and fixed" vs FLK-04 not-fixed) — owner chose to defer explicit "phase goal not met" sentence decision to phase close [acknowledged in 156-UAT.md test 5].
+- **Last action:** Closed Phase 155 as blocked: 155-03 closed not-applicable under the signed keep-open route (owner decision @jmaillot 2026-12-06, reaffirmed at this session's checkpoint); FLK-03.md received an append-only "Phase 155 Chase Outcome" section (not fixed, unresolved class P7, zero proof credit, helper bytes unchanged, standing reopening trigger); 155-03-SUMMARY.md written; ROADMAP/STATE updated.
+- **Next step:** Phase 157 — Upload 413 Chase & Isolation Verdict (FLK-06, UPL-01).
+- **Deferred follow-ups:** FLK-03 fix attempt (reopens only via the recorded trigger: traced same-signature red or verifiable Phase 149 raw logs); FLK-04 fix attempt (reopened budget, subsequent session-cycle per 2026-12-06 ruling — NOT Phase 159's gate); WR-01 logging-honesty fix via Phase 159; ROADMAP goal-wording reconciliation for Phase 156 ("root-caused and fixed" vs FLK-04 not-fixed) — owner chose to defer explicit "phase goal not met" sentence decision to phase close [acknowledged in 156-UAT.md test 5].
 
 - **Last action:** Executed 156-02 (bounded diagnosis: 2 loaded replays green, FLK-04 30/30 traced clean → owner-review; FLK-05 fresh natural red `diag-c1-FLK-05-iso-26-2649779` → fix route product-bug/high, frozen recipe; owner checkpoint answered — provide-historical-trace validated against the FLK-04 Baseline Signature, retained raw log evidence/150-full-suite.log sha256 f88368d6…, SHA honestly unrecorded, reopen ruling recorded; DECISIONS_AUDIT_OK; commits 50f6ce83→41f98697).
 - **Next step:** `/gsd-execute-phase 156` remaining plan → 156-03 (contrast/proof): FLK-05 authorized fix per FIX_ROUTE_OK; FLK-04 Wave-3 entry = reopened budget per owner ruling (see 156-ROUTE.md 'Recorded — FLK-04, 2026-12-06').

@@ -186,7 +186,11 @@ Plans:
   3. Lint/format/i18n/doc-contract gates green; zero new runtime dependencies, zero DDL, zero pin moves audited and recorded
   4. The release is versioned, tagged and published (GHCR) via the blocking-human publication checkpoint, with exact-SHA CI green and any unresolved findings documented as retained — never relabeled fixed
 
-**Plans**: TBD
+**Plans:** 3 plans
+
+- [ ] 153-01-PLAN.md — Freeze versioned candidate, qualify the standard suite and reconcile named skips; verify WAL control
+- [ ] 153-02-PLAN.md — Wiki byte/browser fences, hygiene checks and dependency/DDL/pin audit
+- [ ] 153-03-PLAN.md — Blocking owner approval, atomic main/tag publication, exact-SHA CI/GHCR proof and close-out handoff
 
 ## Next Milestone
 

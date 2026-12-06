@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 status: unknown
-stopped_at: Phase 155 wave 2 complete — keep-open; Wave 3 blocked
-last_updated: "2026-12-06T17:30:00.000Z"
-state_head: df35986f97adb2f7e35a81f7fd10157111e3a10b
+stopped_at: Phase 156 context gathered
+last_updated: "2026-12-06T16:02:50.642Z"
+state_head: 3dc2fe01cd028e4e9af1085464b34c15e40408c9
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 4
-  completed_plans: 1
-current_phase_name: Port Ownership Chase (groups-config-api EADDRINUSE)
+  completed_plans: 3
 current_phase: 155
+current_phase_name: Port Ownership Chase (groups-config-api EADDRINUSE)
 ---
 
 # STATE.md — Projects Studio
@@ -68,9 +68,9 @@ current_phase: 155
 
 ## Session Continuity
 
-**Last session:** 2026-12-06 (Phase 155 execution waves 1–2)
-**Stopped at:** Phase 155 wave 2 complete — owner decision **keep-open**; Wave 3 blocked
-**Resume file:** .planning/phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-ROUTE.md
+**Last session:** 2026-12-06T16:02:50.599Z
+**Stopped at:** Phase 156 context gathered
+**Resume file:** .planning/phases/156-restore-lock-outbox-chase-two-independent-proofs/156-CONTEXT.md
 
 - **Last action:** Executed 155-01 (tracer + controls calibrated, TRACER_OK/CONTROLS_OK, commits 489c4cbf→82fc57da) and 155-02 (bounded diagnosis: 2 loaded cycles, 15/30 isolated, 0 leakage / 722 boots, DIAGNOSIS_AUDIT_OK; route owner-review → owner keep-open appended, commits 39ae2c03→49dde351). Helper bytes unchanged (anchor 91f0fc8f clean throughout) → no Phase 156 coordination flag needed.
 - **Next step:** Phase 155 stays open pending evidence (Phase 149 raw logs or traced same-signature red — see Blockers). Proceed to **Phase 156 (Restore Lock & Outbox Chase)** via `/gsd-discuss-phase 156`; no helper-semantic handoff to carry.

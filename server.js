@@ -4401,6 +4401,7 @@ async function handleRestoreRunOutcome(scope, runId, outcome, { error = '', fina
       where ir.role = 'backup_operator'
       union
       select u.email, u.locale from users u where u.is_instance_admin = 1`,
+    [], // tx scopes do not default params (unlike the global facade) — pass explicitly
   );
   for (const r of recipients) {
     const locale = r.locale && r.locale !== 'en' ? r.locale : null; // null → base EN at send time

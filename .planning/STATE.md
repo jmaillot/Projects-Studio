@@ -5,10 +5,10 @@ milestone_name: Wiki UX Gaps & Flake Chase
 current_phase: 153
 current_phase_name: Close-Out Gate & Release Publication
 status: phase_complete
-stopped_at: Phase 153 plan 01 executed (candidate feefd23b qualified; awaiting 153-02)
+stopped_at: Phase 153 plan 02 executed (wiki fences + hygiene green; awaiting 153-03 publication checkpoint)
 last_updated: "2026-12-06T09:30:00.000Z"
 last_activity: 2026-12-06
-last_activity_desc: Phase 153 plan 01 executed — v3.22.0 candidate frozen (feefd23b), suite + WAL witness green
+last_activity_desc: Phase 153 plan 02 executed — wiki carve-out parity + 10× browser fence + hygiene/invariant audit all green at feefd23b
 state_head: 7370404904f3574a09d13dac3ead2b0666a2b8f7
 progress:
   total_phases: 6
@@ -29,9 +29,9 @@ progress:
 ## Current Position
 
 Phase: 153 (Close-Out Gate & Release Publication) — EXECUTING
-Plan: 153-01 complete (1/3 plans)
-Status: 153-01 green — candidate feefd23b qualified (suite 3384/3351/0/33 + WAL witness 5/5); next 153-02 wiki fences
-Last activity: 2026-12-06 — Phase 153 plan 01 executed: v3.22.0 candidate frozen and qualified locally; no ref published
+Plan: 153-02 complete (2/3 plans)
+Status: 153-02 green — wiki carve-out parity (66 routes, 66 attr + 2 audited 404 deltas), 80/80 10× zero-retry fence, hygiene + milestone audits green; next 153-03 publication checkpoint
+Last activity: 2026-12-06 — Phase 153 plan 02 executed: all local gates green on candidate feefd23b; no ref published
 
 ## Performance Metrics
 
@@ -60,6 +60,7 @@ Last activity: 2026-12-06 — Phase 153 plan 01 executed: v3.22.0 candidate froz
 | Phase 151 P01 | 25min | 2 tasks | 1 files |
 | Phase 152 P01 | 21min | 2 tasks | 2 files |
 | Phase 153 P01 | ~16min | 2 tasks | 6 files |
+| Phase 153 P02 | ~6min | 2 tasks | 1 files |
 
 ## Requirements Coverage (6/6 mapped)
 
@@ -99,6 +100,8 @@ Last activity: 2026-12-06 — Phase 153 plan 01 executed: v3.22.0 candidate froz
 - [Phase 152]: STO-02 recorded "no adapter change required" (152-DISPOSITION.md): D-05 fresh-tree control 5/5 immediate visibility on 4ca6e874; historical accounting 44 rows / 40 faithful attempts / zero reproductions (4 earlier controls) — conflicting totals not propagated
 - [Phase 152]: FLK-02 diagnosed-and-retained: four hypotheses UNRESOLVED (no capture in Phase 150), poll contract 3/0 + 1/2 intact, D-89 item live, next terminal bundle escalates to @jmaillot; upload-transient isolation gap explicitly undocumented, handed to Phase 153
 - [Phase 152]: Phase 153 handoff: intentional default-off WAL skip is the 33rd suite skip — reconcile ≤32 gate against actual npm test enumeration before sign-off
+- [Phase 153]: wiki parity baseline = peeled v3.21.5 f326fde1 (not the pre-145 pin); semantic version-exempt lock gate replaced 145's raw cmp; first compare FAIL diagnosed as comparator crumb-splice omission (not a candidate delta) — comparator fixed, baseline capture immutable, re-run green
+- [Phase 153]: candidate pins are authoritative — data-a 634 / data-v 96 / data-r 64 / verbs 86 (STATE's data-v 95 prose stale); zero DDL/adapter/storage paths in the milestone diff; dependency maps + version-exempt lock deep-equal f326fde1
 
 ### Blockers
 
@@ -113,9 +116,9 @@ Last activity: 2026-12-06 — Phase 153 plan 01 executed: v3.22.0 candidate froz
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T07:21:03.175Z
-**Stopped at:** Phase 153 context gathered
-**Resume file:** .planning/phases/153-close-out-gate-release-publication/153-CONTEXT.md
+**Last session:** 2026-12-06T09:28:00.000Z
+**Stopped at:** Phase 153 plan 02 executed — ledger §3–§4 green; 153-03 publication checkpoint is next
+**Resume file:** .planning/phases/153-close-out-gate-release-publication/153-02-SUMMARY.md
 
 ## Deferred Items
 

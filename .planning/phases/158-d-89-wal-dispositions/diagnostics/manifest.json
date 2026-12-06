@@ -1,0 +1,299 @@
+{
+  "protocol": ".planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md",
+  "anchorSha": "91f0fc8f17d33a61ff33d4a0232fbc09da882537",
+  "ancestorSha": "40d7655a",
+  "nodeMinMajor": 24,
+  "frozenAtUtc": "2026-12-06T23:27:39.988Z",
+  "sealedByPlan": "158-01",
+  "driverSha256": "467cc635b4fca0cc0b2c3d59f8ff4d2213f133fff1aae30634fa25eb710b78d9",
+  "overlay": {
+    "file": "test/restore-instance.test.mjs",
+    "scope": "one hunk — the Boot B readiness callback in the named D-89 poll site only; probeRow/predicate/helpers/timers untouched",
+    "before": "      db => {\n        const r = db.get(\"select * from restore_runs where id = ? and trigger = 'instance'\", ok.data.runId) ?? null;\n        return r?.snapshot_tag === 'pre_restore' ? r : null;\n      },",
+    "after": "      db => {\n        const r = db.get(\"select * from restore_runs where id = ? and trigger = 'instance'\", ok.data.runId) ?? null;\n        void r; /* D89-INDUCE: real read retained (evidence only) */\n        return null; /* D89-INDUCE: readiness never resolves — the committed 60000 ms budget is untouched */\n      },",
+    "specSha256": "ebb4d485512f51684bb2f59fad65afb8d9ddf986ddde02b3b94489a7c5e35252",
+    "policy": "private detached anchor tree only; never committed; reversed + re-attested in teardown"
+  },
+  "overlaySha256": "ebb4d485512f51684bb2f59fad65afb8d9ddf986ddde02b3b94489a7c5e35252",
+  "recipes": {
+    "isolatedInstance": {
+      "id": "C1-ISOLATED-INSTANCE",
+      "argv": [
+        "node",
+        "--test",
+        "--test-name-pattern=89-05 DR route phrase matrix",
+        "test/restore-instance.test.mjs"
+      ],
+      "watchdogMs": 600000,
+      "env": {},
+      "requireNamedCase": true
+    },
+    "wholeRoutes": {
+      "id": "C1-WHOLE-ROUTES",
+      "argv": [
+        "node",
+        "--test",
+        "test/restore-routes.test.mjs"
+      ],
+      "watchdogMs": 600000,
+      "env": {},
+      "requireNamedCase": false
+    },
+    "paired": {
+      "id": "C2-PAIRED",
+      "argv": [
+        "node",
+        "--test",
+        "--test-concurrency=2",
+        "--test-timeout=120000",
+        "test/restore-instance.test.mjs",
+        "test/restore-routes.test.mjs"
+      ],
+      "watchdogMs": 600000,
+      "env": {},
+      "requireNamedCase": false
+    },
+    "induce": {
+      "id": "D89-INDUCE-01",
+      "argv": [
+        "node",
+        "--test",
+        "--test-name-pattern=89-05 DR route phrase matrix",
+        "test/restore-instance.test.mjs"
+      ],
+      "watchdogMs": 180000,
+      "env": {},
+      "requireNamedCase": true,
+      "grantCondition": "exactly one induced slot, granted only after 30 eligible natural greens and no matching natural red"
+    },
+    "walSequential": {
+      "id": "WAL-SEQ",
+      "argv": [
+        "node",
+        "--test",
+        "test/wal-visibility-trace.test.mjs"
+      ],
+      "watchdogMs": 600000,
+      "env": {
+        "GSD_WAL_TRACE": "1",
+        "GSD_WAL_TRACE_RUNS": "20",
+        "GSD_WAL_TRACE_HELD_MODE": "tx",
+        "GSD_WAL_TRACE_HOLD_MS": "0"
+      },
+      "expectedRuns": 20
+    },
+    "walPaired": {
+      "id": "WAL-PAIR",
+      "argv": [
+        "node",
+        "--test",
+        "--test-concurrency=2",
+        "test/wal-visibility-trace.test.mjs",
+        "test/group-mappings-api.test.mjs"
+      ],
+      "watchdogMs": 600000,
+      "env": {
+        "GSD_WAL_TRACE": "1",
+        "GSD_WAL_TRACE_RUNS": "20",
+        "GSD_WAL_TRACE_HELD_MODE": "tx",
+        "GSD_WAL_TRACE_HOLD_MS": "0"
+      },
+      "expectedRuns": 20
+    }
+  },
+  "watchSlots": [
+    {
+      "id": "C1-I01",
+      "cycle": 1,
+      "recipe": "isolatedInstance"
+    },
+    {
+      "id": "C1-I02",
+      "cycle": 1,
+      "recipe": "isolatedInstance"
+    },
+    {
+      "id": "C1-I03",
+      "cycle": 1,
+      "recipe": "isolatedInstance"
+    },
+    {
+      "id": "C1-I04",
+      "cycle": 1,
+      "recipe": "isolatedInstance"
+    },
+    {
+      "id": "C1-I05",
+      "cycle": 1,
+      "recipe": "isolatedInstance"
+    },
+    {
+      "id": "C1-I06",
+      "cycle": 1,
+      "recipe": "isolatedInstance"
+    },
+    {
+      "id": "C1-I07",
+      "cycle": 1,
+      "recipe": "isolatedInstance"
+    },
+    {
+      "id": "C1-I08",
+      "cycle": 1,
+      "recipe": "isolatedInstance"
+    },
+    {
+      "id": "C1-I09",
+      "cycle": 1,
+      "recipe": "isolatedInstance"
+    },
+    {
+      "id": "C1-I10",
+      "cycle": 1,
+      "recipe": "isolatedInstance"
+    },
+    {
+      "id": "C1-R01",
+      "cycle": 1,
+      "recipe": "wholeRoutes"
+    },
+    {
+      "id": "C1-R02",
+      "cycle": 1,
+      "recipe": "wholeRoutes"
+    },
+    {
+      "id": "C1-R03",
+      "cycle": 1,
+      "recipe": "wholeRoutes"
+    },
+    {
+      "id": "C1-R04",
+      "cycle": 1,
+      "recipe": "wholeRoutes"
+    },
+    {
+      "id": "C1-R05",
+      "cycle": 1,
+      "recipe": "wholeRoutes"
+    },
+    {
+      "id": "C2-P01",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P02",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P03",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P04",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P05",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P06",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P07",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P08",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P09",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P10",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P11",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P12",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P13",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P14",
+      "cycle": 2,
+      "recipe": "paired"
+    },
+    {
+      "id": "C2-P15",
+      "cycle": 2,
+      "recipe": "paired"
+    }
+  ],
+  "budgets": {
+    "watchSlots": 30,
+    "cycles": 2,
+    "induceSlots": 1,
+    "walSequentialRuns": 20,
+    "walPairedRuns": 20
+  },
+  "routePrefixSha256": {
+    "d89": "feae39f80bb52c4d0514a33826ac123478a647c1c3a301d4a7d2c4281c08bfa4",
+    "wal": "bff80f03dedc5071aebec76526d4138dad4f0d1b8be5c60a70427e85681c74c4"
+  },
+  "historicalSha256": "48a6141777d2745b764b01ab4cbbbecd216d54c095a7660e8342d4c66a999a70",
+  "walHistorical": {
+    "qualifying": 40,
+    "controls": 4,
+    "archives": [
+      ".planning/milestones/v3.22-phases/151-wal-visibility-reproduction-or-refutation/wal-trace-runs.jsonl",
+      ".planning/milestones/v3.22-phases/151-wal-visibility-reproduction-or-refutation/wal-trace-runs-concurrency2.jsonl"
+    ]
+  },
+  "reopenTriggerD89": "the next discriminating bundle from either restore family reopens the record",
+  "reopenTriggerWAL": "if any future CI run shows a fresh cross-process reader missing a writer-API-confirmed committed row, run the standing harness on the same machine/CI runner before any adapter change; never label such a finding \"probably fixed\"",
+  "fixedBar": "'fixed' requires a named mechanism + red-before/green-after + ×20 proof on the poll seam",
+  "notFixedBar": "otherwise environment-class NOT-fixed with reopening trigger",
+  "protectedSourceIdentities": {
+    "db-adapter.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "server.js": "56edd8b3a868437579300f79636566699d930824fcc7caa7bfe6b6621ac2ddd9",
+    "test/restore-instance.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/restore-routes.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/wal-visibility-trace.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/group-mappings-api.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/helpers/server.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/backup-scheduler.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/backup-routes.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "package.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "package-lock.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "laneLedgers": {
+    "d89": "evidence/d89-attempts.jsonl",
+    "wal": "evidence/wal-attempts.jsonl",
+    "d89Raw": "evidence/d89/raw/<id>/",
+    "walRaw": "evidence/wal/raw/<id>/"
+  }
+}

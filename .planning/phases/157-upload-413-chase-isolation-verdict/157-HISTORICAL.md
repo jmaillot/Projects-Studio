@@ -72,3 +72,46 @@ The red failure is an `ERR_ASSERTION` **at `test/upload.test.mjs:53:12`** — th
 - The red at run `47573795758` remains the first-attempt outcome regardless of any green anywhere; nothing in this file relabels it.
 - The frozen Phase 154 intake rows in FLK-06.md/UPL-01.md (including their "not recorded in cited archive" statements) are unchanged; this file is an **append-only provenance supplement** (retrieved coordinates, hashes, reviewed excerpt, runtime, limits).
 - Zero diagnosis/proof credit is claimed by this record: hashes, downloads and diffs are read-only observations, not attempts.
+
+## 8. Offline comparison vs the first captured outcome (appended 2026-12-06, task 157-01-02 — D-07)
+
+Produced by `driver.mjs compare-historical` (read-only, no second fixture invocation, zero
+attempt credit) and verified by `driver.mjs controls` (49 controls) + `driver.mjs
+audit-calibration` / `--boundary FLK-06` (both `CALIBRATION_AUDIT_OK`).
+
+**Coordinate separation (no conflation):**
+
+| | Historical CI coordinate | Captured anchor coordinate |
+|---|---|---|
+| Identity | SHA `55e62896…` — runs 47573795758 (red) / 47573795731 (green, provenance only) | anchor `91f0fc8f…`, slot C1-I01, source `captured-attempt` |
+| Runtime | ubuntu-26.04 GH runner, node v24.22.3, CI load | local linux, node v24.21.0 (frozen condition of record) |
+| Upload seam bytes | identical | identical (attested in §5) |
+
+**Stage mapping (classification only, no mechanism claim):**
+
+- Historical red: `red@cleanup-assert` — `AssertionError [ERR_ASSERTION] deepStrictEqual` at
+  `test/upload.test.mjs:53:12`, operand = one leftover uuid-named file, health **not reached**;
+  boot/login/fetch/status/json/code/error proven passed before it on that invocation.
+- Captured C1-I01: `pass@health-ok` — files/ empty at the read (`no-leftover`, with witnesses:
+  unlink invoked + clean callback + writer-open), health reached, exact unskipped TAP line,
+  one test.
+
+**Separation enforced (D-07):** the excerpt yields STAGE classification only. The lifecycle
+discriminator — `unlink-pending-at-read` vs `unlink-failed` vs
+`unlink-callback-before-read-leftover` — is **not testable** on it; each alternative requires a
+*different* joined server-side observation (chronology + callback result + writer witnesses).
+Controls C28/C29 lock this: the excerpt shape alone classifies `indeterminate-child-not-joined`,
+never a mechanism.
+
+**Evidence limits (frozen honesty rules):**
+
+1. The captured **pass does NOT disprove** the historical mechanism (frozen criteria: greens
+   never disprove). It establishes only non-manifestation under the frozen local conditions of
+   that single invocation.
+2. The same-SHA tag green is provenance only (P4/D-04): it never relabels the red and never
+   qualifies an attempt.
+3. Ambiguous joins stay indeterminate even when captured: timestamp ties (< 5 ms), absent
+   callbacks with sub-5 ms gaps, unjoined children, invalid bases.
+4. The environment delta (runner vs local, node 24.22.3 vs 24.21.0, CI load shape) is a
+   fidelity limit — identical seam bytes do not imply identical schedules.
+5. The real CI red is retained unchanged (P4): nothing in this comparison reclassifies it.

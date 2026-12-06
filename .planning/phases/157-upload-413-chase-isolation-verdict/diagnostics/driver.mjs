@@ -390,6 +390,67 @@ export function creditClass(row) {
 }
 
 /* ------------------------------------------------------------------ */
+/* offline historical comparison (D-07) — pure, no fixture, no ledger  */
+/*                                                                     */
+/* Separates STAGE classification (what the excerpt proves: which      */
+/* client-observed stage failed and which passed before it) from the   */
+/* LIFECYCLE discriminator (which the excerpt CANNOT run: pending      */
+/* unlink vs unlink failure vs callback-before-read require different  */
+/* joined server-side observations the excerpt does not contain).      */
+/* ------------------------------------------------------------------ */
+
+export function compareHistoricalToCaptured(histCoords, captured) {
+  const conflations = [];
+  /* Coordinate separation: the CI red SHA and the anchor treeHead are
+     different execution coordinates and must never be equated, even though
+     the upload seam bytes are identical at both. */
+  if (captured.treeHead === histCoords.redSha) {
+    conflations.push('anchor treeHead equals the CI red SHA — the CI coordinate was conflated with the anchor coordinate');
+  }
+  if (histCoords.redSha === histCoords.greenSha && captured.treeHead === histCoords.redSha) {
+    conflations.push('the captured treeHead equals the shared CI SHA — the CI coordinate was conflated with the anchor coordinate');
+  }
+  if (captured.source !== 'captured-attempt') {
+    conflations.push(`captured outcome source ${JSON.stringify(captured.source)} is not a captured attempt (historical/CI credit)`);
+  }
+  const stageCompare = {
+    historical: {
+      failingStage: histCoords.failingStage,
+      assertionShape: histCoords.assertionShape,
+      operandShape: histCoords.operandShape,
+      health: histCoords.healthReached ? 'reached' : 'not reached (no health request exists on the failing path)',
+      stagesProvenPassedBefore: histCoords.stagesProvenPassedBefore,
+    },
+    captured: {
+      stage: captured.stageOutcome === 'pass' ? `pass@${captured.reachedStage}` : `red@${captured.failedStage}`,
+      operandShape: captured.leftoverCount === 0 ? 'no leftover file (files/ empty at the read)' : `${captured.leftoverCount} leftover file(s)`,
+      health: captured.healthReached ? 'reached' : 'not reached',
+      treeHead: captured.treeHead,
+    },
+  };
+  /* The three lifecycle alternatives need DIFFERENT joined observations;
+     the client-side excerpt distinguishes none of them (freeze). */
+  const lifecycleAlternatives = [
+    'unlink-pending-at-read (fire-and-forget unlink still in flight at the read)',
+    'unlink-failed (callback delivered an error)',
+    'unlink-callback-before-read-leftover (writer/stream ordering)',
+  ];
+  return {
+    conflations,
+    stageCompare,
+    lifecycleFromExcerptAllowed: false,
+    lifecycleAlternativesRequiredEvidence: lifecycleAlternatives,
+    limits: [
+      'the historical excerpt classifies the failing STAGE only; no lifecycle mechanism is claimable from it',
+      'the CI red coordinate (55e62896, GH runners, node v24.22.3, CI load) and the anchor coordinate (91f0fc8f, local, node v24.21.0) differ in environment even where seam bytes are identical',
+      'a captured PASS at the anchor does NOT disprove the historical mechanism (frozen criteria: greens never disprove); it establishes only that the mechanism did not manifest under the frozen local conditions of that invocation',
+      'the same-SHA tag green is provenance only (P4/D-04): it never relabels the red and never qualifies an attempt',
+      'ambiguous joins (timestamp ties, absent callbacks, unjoined child) stay indeterminate even when captured',
+    ],
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* capture preload (embedded; written to PRIVATE scratch per run,      */
 /* loaded via NODE_OPTIONS --import by the test process AND the        */
 /* server child it spawns — the helper inherits process.env).          */
@@ -1176,6 +1237,51 @@ async function cmdControls() {
     check(creditClass({ kind: 'diagnosis-isolated-outcome', countsToward: 'diagnosis-budget(P6)', source: 'captured-attempt' }) === 'diagnosis-budget(P6)', 'C25: a captured attempt counts toward the diagnosis budget only');
   }
 
+  /* C27 — offline coordinate comparison: CI vs anchor separation. */
+  {
+    const histCoords = { redSha: '55e6289637e8cf9129666294767f69ce5e0696c5', greenSha: '55e6289637e8cf9129666294767f69ce5e0696c5', failingStage: 'cleanup-assert', assertionShape: 'deepStrictEqual', operandShape: 'one leftover', healthReached: false, stagesProvenPassedBefore: ['boot'] };
+    const good = compareHistoricalToCaptured(histCoords, { treeHead: '91f0fc8f17d33a61ff33d4a0232fbc09da882537', source: 'captured-attempt', stageOutcome: 'pass', reachedStage: 'health-ok', leftoverCount: 0, healthReached: true });
+    check(good.conflations.length === 0, 'C27: a properly separated CI-vs-anchor comparison reports zero conflations');
+    check(good.stageCompare.historical.failingStage === 'cleanup-assert' && good.stageCompare.captured.stage === 'pass@health-ok', 'C27: stage mapping records both coordinates faithfully');
+    const conflated = compareHistoricalToCaptured(histCoords, { treeHead: '55e6289637e8cf9129666294767f69ce5e0696c5', source: 'captured-attempt', stageOutcome: 'pass', reachedStage: 'health-ok', leftoverCount: 0, healthReached: true });
+    check(conflated.conflations.some(c => c.includes('conflated')), 'C27: equating the anchor treeHead with the CI red SHA is flagged as coordinate conflation (rejected)');
+    const historicalCredit = compareHistoricalToCaptured(histCoords, { treeHead: '91f0fc8f17d33a61ff33d4a0232fbc09da882537', source: 'tag-green', stageOutcome: 'pass', reachedStage: 'health-ok', leftoverCount: 0, healthReached: true });
+    check(historicalCredit.conflations.some(c => c.includes('not a captured attempt')), 'C27: a same-SHA tag-green row admitted as the captured coordinate is rejected (provenance only)');
+    check(good.lifecycleFromExcerptAllowed === false, 'C27: the comparison never allows a lifecycle claim from the excerpt');
+  }
+
+  /* C28 — stage-vs-lifecycle separation on the historical shape. */
+  {
+    /* The exact historical excerpt shape, as client-side marks. */
+    const historicalShape = [
+      mkMark('boot-ok', { base: 'http://127.0.0.1:40001' }, 1_700_000_000_000),
+      mkMark('login-ok', {}, 1_700_000_000_050),
+      mkMark('fetch-resolved', { status: 413 }, 1_700_000_000_400),
+      mkMark('status-ok', {}, 1_700_000_000_405),
+      mkMark('json-ok', { code: 'uploadTooLarge' }, 1_700_000_000_410),
+      mkMark('code-ok', {}, 1_700_000_000_412),
+      mkMark('error-ok', {}, 1_700_000_000_414),
+      mkMark('dir-read', { listing: ['841c0f94-b580-4af1-86d3-3f5b440527be'] }, 1_700_000_000_500),
+      mkMark('test-failed', { failedStage: 'cleanup-assert', errName: 'AssertionError', errMessage: 'Expected values to be strictly deep-equal', actual: JSON.stringify(['841c0f94-b580-4af1-86d3-3f5b440527be']), expected: '[]' }, 1_700_000_000_501),
+    ];
+    const s = classifyStage(historicalShape);
+    check(s.outcome === 'red' && s.failedStage === 'cleanup-assert' && s.health.reached === false, 'C28: the historical excerpt shape classifies to red@cleanup-assert with health NOT reached (stage-level only)');
+    const discFromExcerpt = classifyDiscriminator(historicalShape, [], { status: 'unavailable' });
+    check(discFromExcerpt.classification === 'indeterminate-child-not-joined', 'C28: running the lifecycle discriminator on the excerpt alone (no child chronology) is indeterminate — never a mechanism claim');
+    const alternatives = ['unlink-pending-at-read', 'unlink-failed', 'unlink-callback-before-read-leftover'];
+    check(!alternatives.includes(discFromExcerpt.classification), 'C28: none of the three lifecycle alternatives is claimable from the excerpt alone');
+  }
+
+  /* C29 — ambiguous joins recorded honestly (absent callback, provenance-only green). */
+  {
+    const base = { failure: 'cleanup-assert', leftover: ['cccc3333-4444-4555-9666-777788889999'] };
+    const absentCb = classifyDiscriminator(synthChronology({ ...base, unlinkAt: 383 }).marks, synthChronology({ ...base, unlinkAt: 383 }).child, { status: 'validated' });
+    check(absentCb.perFile?.[0]?.class === 'unlink-pending-at-read' && absentCb.perFile?.[0]?.unlinkGapMs >= 5, 'C29: absent callback with a >= 5ms gap records pending-at-read (honest, bounded claim)');
+    const nearTie = classifyDiscriminator(synthChronology({ ...base, unlinkAt: 497 }).marks, synthChronology({ ...base, unlinkAt: 497 }).child, { status: 'validated' });
+    check(nearTie.perFile?.[0]?.class === 'indeterminate-tie', 'C29: absent callback with a sub-5ms gap records a tie, NOT pending-at-read');
+    check(creditClass({ kind: 'diagnosis-isolated-outcome', source: 'ci', countsToward: 'diagnosis-budget(P6)' }) === 'none', 'C29: a CI-sourced row is credit none (provenance-only green/red never consume budget)');
+  }
+
   /* C26 — controls purity: no fixture spawn, zero attempt rows written. */
   check(SPAWNS_THIS_RUN === 0, 'C26: controls spawned zero processes (synthetic only, no fixture boot)');
   const attemptsAfter = fs.existsSync(ATTEMPTS) ? fs.readFileSync(ATTEMPTS, 'utf8') : '';
@@ -1216,12 +1322,84 @@ async function cmdHistory() {
     console.error('HISTORY_UNQUALIFIED: retained raw-source hashes incomplete — historical stage output is not attributable');
     process.exit(1);
   }
+  /* Both immutable attempt coordinates must be retained verbatim (D-07). */
+  const coords = [
+    ['red run', '47573795758'], ['red job', '145842410868'], ['red SHA', '55e6289637e8cf9129666294767f69ce5e0696c5'],
+    ['green run', '47573795731'], ['green job', '145842410680'],
+  ];
+  const missingCoords = coords.filter(([k, v]) => !hist.includes(v)).map(([k]) => k);
+  if (missingCoords.length > 0) {
+    console.error(`HISTORY_UNQUALIFIED: attempt coordinates not retained (${missingCoords.join(', ')})`);
+    process.exit(1);
+  }
   console.log('HISTORY_STAGE_ONLY (unqualified — offline classification of a client-side excerpt; zero attempt credit)');
-  console.log('  red run 47573795758/job 145842410868 @ 55e62896…: failure stage = cleanup assertion (test/upload.test.mjs:53:12), actual operand = one leftover file.');
+  console.log('  coordinate RED:   run 47573795758 / job 145842410868 / attempt 1 @ SHA 55e6289637e8cf9129666294767f69ce5e0696c5 (push -> main) — verified retained.');
+  console.log('  coordinate GREEN: run 47573795731 / job 145842410680 / attempt 1 @ SAME SHA (push -> v3.21.9) — verified retained; PROVENANCE ONLY (same bytes, different run: divergence provenance, never identity evidence, never attempt credit).');
+  console.log('  raw-source hashes retained: 3/3 (red failed-log, red full-log, tag full-log).');
+  console.log('  red failure stage = cleanup assertion (test/upload.test.mjs:53:12), actual operand = one leftover file, health NOT reached.');
   console.log('  stages proven PASSED on that invocation: boot, login, upload fetch resolved, status 413, JSON parse, code/error assertions.');
-  console.log('  health: NOT reached (no health request exists on the failing path).');
-  console.log('  NOT determinable from the excerpt: pending-unlink-at-read vs unlink-failed vs callback-before-read-with-leftover (no server-side chronology);');
-  console.log('  any lifecycle mechanism claimed from this excerpt alone is invalid — the discriminator runs on captured attempts only.');
+  console.log('  the excerpt CANNOT distinguish: pending-unlink-at-read vs unlink-failed vs callback-before-read-with-leftover — those need different joined server-side observations; any lifecycle mechanism claimed from this excerpt alone is invalid.');
+  process.exit(0);
+}
+
+/* ------------------------------------------------------------------ */
+/* compare-historical — read-only offline comparison of the linked     */
+/* historical record against the first eligible captured outcome       */
+/* (D-07). NEVER spawns a fixture, NEVER writes a ledger row, NEVER    */
+/* reclassifies the real red.                                          */
+/* ------------------------------------------------------------------ */
+
+async function cmdCompareHistorical() {
+  if (!fs.existsSync(HISTORICAL_MD)) {
+    console.error('COMPARE_UNAVAILABLE: 157-HISTORICAL.md missing');
+    process.exit(1);
+  }
+  const rows = readManifest(ATTEMPTS).rows;
+  const eligibleOutcome = rows.find(r => (r.kind === 'diagnosis-isolated-outcome' || r.kind === 'diagnosis-loaded-outcome') && r.eligibility?.eligibleObservation === true);
+  if (!eligibleOutcome) {
+    console.error('COMPARE_UNAVAILABLE: no eligible captured outcome in attempts.jsonl yet');
+    process.exit(1);
+  }
+  /* Historical coordinates as frozen in 157-HISTORICAL.md (verified there by
+     `history`; this verb hard-codes the frozen values and cross-checks the
+     file retains them). */
+  const histCoords = {
+    redSha: '55e6289637e8cf9129666294767f69ce5e0696c5',
+    greenSha: '55e6289637e8cf9129666294767f69ce5e0696c5',
+    failingStage: 'cleanup-assert',
+    assertionShape: 'AssertionError [ERR_ASSERTION] deepStrictEqual at test/upload.test.mjs:53:12',
+    operandShape: 'one leftover file (uuid name) — actual [file], expected []',
+    healthReached: false,
+    stagesProvenPassedBefore: ['boot', 'login', 'upload fetch resolved', 'status 413 assertion', 'response JSON parse', "code === 'uploadTooLarge'", "error === 'Upload too large'"],
+  };
+  const hist = fs.readFileSync(HISTORICAL_MD, 'utf8');
+  for (const v of [histCoords.redSha, '47573795758', '145842410868', '47573795731', '145842410680']) {
+    if (!hist.includes(v)) {
+      console.error(`COMPARE_UNQUALIFIED: 157-HISTORICAL.md does not retain coordinate/value ${v.slice(0, 12)}…`);
+      process.exit(1);
+    }
+  }
+  const captured = {
+    treeHead: eligibleOutcome.treeHead,
+    slot: eligibleOutcome.slot,
+    source: eligibleOutcome.source,
+    stageOutcome: eligibleOutcome.stage?.outcome,
+    failedStage: eligibleOutcome.stage?.failedStage,
+    reachedStage: eligibleOutcome.stage?.reachedStage,
+    leftoverCount: Array.isArray(eligibleOutcome.lifecycleDiscriminator?.leftover) ? eligibleOutcome.lifecycleDiscriminator.leftover.length : null,
+    healthReached: eligibleOutcome.stage?.health?.reached === true,
+  };
+  const cmp = compareHistoricalToCaptured(histCoords, captured);
+  if (cmp.conflations.length > 0) {
+    console.error('COMPARE_FAILED — coordinate conflation detected:');
+    for (const c of cmp.conflations) console.error(`  - ${c}`);
+    process.exit(1);
+  }
+  console.log('HISTORICAL_COMPARISON_OK (offline, read-only, no second fixture invocation, zero attempt credit)');
+  console.log(`  coordinates: CI red/green @ 55e62896… (GH runners, node v24.22.3) vs captured attempt @ ${captured.treeHead.slice(0, 8)}… slot ${captured.slot} (local, node ${process.version}) — separated, not conflated.`);
+  console.log(`  stage mapping: historical red@cleanup-assert (one leftover, health not reached) vs captured ${cmp.stageCompare.captured.stage} (${cmp.stageCompare.captured.operandShape}, health ${cmp.stageCompare.captured.health}).`);
+  console.log('  stage-vs-lifecycle separation: the excerpt yields STAGE classification only; the lifecycle discriminator (pending-unlink | unlink-failure | callback-before-read) is NOT testable on it — different joined observations are required for each.');
+  console.log('  evidence limits (frozen): a captured pass does NOT disprove the historical mechanism; ambiguous joins (ties, absent callbacks) stay indeterminate; the same-SHA tag green is provenance only.');
   process.exit(0);
 }
 
@@ -1234,6 +1412,7 @@ const COMMANDS = {
   'audit-calibration': cmdAuditCalibration,
   controls: cmdControls,
   history: cmdHistory,
+  'compare-historical': cmdCompareHistorical,
 };
 
 const requested = process.argv[2];
@@ -1244,6 +1423,7 @@ if (!handler) {
   audit-calibration [--boundary FLK-06]   sealed read-only audit of the real attempt
   controls                   CONTROLS_OK — synthetic acceptance/rejection controls (never spawns, never writes attempt rows)
   history                    HISTORY_STAGE_ONLY — read-only unqualified historical stage output
+  compare-historical         HISTORICAL_COMPARISON_OK — read-only offline comparison of the linked historical record vs the first eligible captured outcome (no fixture, no ledger writes)
   (Wave 2/3 verbs — audit-diagnosis, audit-fix-step, audit-closure — are sealed for Plans 157-02/03, mirroring the Phase 155 pattern.)`);
   process.exit(2);
 }

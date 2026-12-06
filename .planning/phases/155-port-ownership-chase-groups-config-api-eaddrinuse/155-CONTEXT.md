@@ -21,20 +21,13 @@ Root-cause the groups-config-api :35055 EADDRINUSE transient with an owned bind/
 
 <decisions>
 
-### Bind-ownership mechanism
-- **Evidence first**: build the listener/child-identity discriminator before choosing any mechanism. No pre-commitment to parent-held lease, atomic child-side bind, or bounded retry.
-- Retry-masking approaches are presumptively excluded — they violate PROTOCOL.md's zero-retry/zero-masking rule.
+- **D-01:** Evidence first — build the listener/child-identity discriminator before choosing any mechanism; no pre-commitment to parent-held lease, atomic child-side bind, or bounded retry. Retry-masking approaches are presumptively excluded (PROTOCOL.md zero-masking rule).
+- **D-02:** Backward-compatible seam — internals of `test/helpers/server.mjs` may change freely, but `startServer`/`freePort`/`stop` keep their exact current signatures and observable behavior; all 107 consumer call sites remain untouched.
+- **D-03:** Exception-path bar — the chase may close as owner-reviewed exception only when the discriminator ran on the historical red AND isolated reproductions show zero leakage instances, with the bounded attempt log (~30 attempts cap per PROTOCOL.md D-14), presented via the immediate `@jmaillot` checkpoint before closure; never batch the review to Phase 159.
+- **D-04:** Requalification scope — scoped consumer subset (groups-config-api historical red, migration/reboot double-boot suites, explicit-port seam tests, boot-heavy sample); NOT all 107 files individually; full ordinary gate deferred to Phase 159.
 
-### Helper API compatibility
-- **Backward-compatible seam**: internals of `test/helpers/server.mjs` may change freely, but `startServer`/`freePort`/`stop` keep their exact current signatures and observable behavior. All 107 consumer call sites remain untouched.
-
-### Exception-path bar
-- **Protocol cap + identity evidence**: the chase may close as owner-reviewed exception only when the discriminator has run on the historical red AND isolated reproductions show zero leakage instances, with the bounded attempt log (~30 attempts cap per PROTOCOL.md D-14), presented via the immediate `@jmaillot` checkpoint before closure. Never batch the review to Phase 159.
-
-### Requalification scope
-- **Scoped consumer subset**: groups-config-api (historical red), migration/reboot double-boot suites, explicit-port seam tests, plus a representative sample of boot-heavy suites. NOT all 107 files individually.
-- Full ordinary gate (3384 tests) stays deferred to Phase 159 integrated qualification on the candidate SHA.
-
+### the agent's Discretion
+- Concrete discriminator design, driver subcommands, proof-driver implementation details, and suite sampling order within the scoped subset.
 </decisions>
 
 <specifics>

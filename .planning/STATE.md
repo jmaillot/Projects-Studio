@@ -4,14 +4,14 @@ milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 current_plan: 3 of 3
 status: in-progress
-stopped_at: Completed 157-02-PLAN.md
-last_updated: "2026-12-06T21:25:15.343Z"
-state_head: 78fbe73f5f3694171f6ba463624197d0c4756eb3
+stopped_at: Completed 157-03-PLAN.md
+last_updated: "2026-12-06T21:36:33.688Z"
+state_head: 887aeced8339545482bc6c97995297294a26ea2c
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 10
-  completed_plans: 9
+  completed_plans: 10
 current_phase: 157
 current_phase_name: Upload 413 Chase & Isolation Verdict
 ---
@@ -53,6 +53,8 @@ Total Plans in Phase: 3
 | Phase 156 P03 | 34m | 3 tasks | 7 files |
 | Phase 157 P01 | ~20min | 2 tasks | 7 files |
 | Phase 157 P02 | ~36min wall (incl. checkpoint pause) | 2 tasks | 38 files |
+| Phase 157 P03 | ~5min | 2 tasks | 6 files |
+| Phase 157 P03 | ~5min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -74,6 +76,8 @@ Total Plans in Phase: 3
 - [Phase 157]: C1-I01 verdict input: one eligible observation — named 413 case PASS at anchor bytes; zero proof credit; greens never disprove (frozen)
 - [Phase 157]: Non-observing launches (infrastructure/capture-invalid) preserved but never consume slots; C1-I01 stays first-in-line
 - [Phase 157]: 157-02: budget exhausted 31/31 slots, zero reds captured — UPL-01 closed not-reproduced-in-30-isolated-attempts (D-15); FLK-06 owner keep-open DEC-157-02-FLK-06 (@jmaillot, 2026-12-06) with verbatim reopening trigger; NOT-FIXED, zero proof credit
+- [Phase 157]: 157-03: negative path — route-blocked NOT-FIXED zero proof credit per DEC-157-02-FLK-06; zero executable edits, zero qualification slots; audit-fix-step ROUTE_BLOCKED + audit-closure CLOSURE_AUDIT_OK; Phase 159 exact-SHA handoff recorded (no 157 candidate to compose; P9 preflight owed)
+- [Phase 157]: 157-03: negative path — route-blocked NOT-FIXED zero proof credit per DEC-157-02-FLK-06; zero executable edits, zero qualification slots; audit-fix-step ROUTE_BLOCKED + audit-closure CLOSURE_AUDIT_OK; Phase 159 exact-SHA handoff recorded (no 157 candidate to compose; P9 preflight owed)
 
 ### Todos
 
@@ -94,8 +98,8 @@ Total Plans in Phase: 3
 
 ## Session Continuity
 
-**Last session:** 2026-12-06T21:24:15.553Z
-**Stopped at:** Completed 157-02-PLAN.md
+**Last session:** 2026-12-06T21:36:33.630Z
+**Stopped at:** Completed 157-03-PLAN.md
 **Resume file:** None
 
 - **Last action:** Closed Phase 155 as blocked: 155-03 closed not-applicable under the signed keep-open route (owner decision @jmaillot 2026-12-06, reaffirmed at this session's checkpoint); FLK-03.md received an append-only "Phase 155 Chase Outcome" section (not fixed, unresolved class P7, zero proof credit, helper bytes unchanged, standing reopening trigger); 155-03-SUMMARY.md written; ROADMAP/STATE updated. Verified: `155-VERIFICATION.md` verdict **passed-with-deferrals** (SC1 MET; SC2/SC3 not met — blocked close is the honest outcome; commit e6f0cb27).

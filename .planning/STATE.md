@@ -90,7 +90,7 @@ current_phase_name: Upload 413 Chase & Isolation Verdict
 **Stopped at:** Phase 155 complete (blocked close — FLK-03 keep-open, owner-approved), ready to plan Phase 157
 **Resume file:** None
 
-- **Last action:** Closed Phase 155 as blocked: 155-03 closed not-applicable under the signed keep-open route (owner decision @jmaillot 2026-12-06, reaffirmed at this session's checkpoint); FLK-03.md received an append-only "Phase 155 Chase Outcome" section (not fixed, unresolved class P7, zero proof credit, helper bytes unchanged, standing reopening trigger); 155-03-SUMMARY.md written; ROADMAP/STATE updated.
+- **Last action:** Closed Phase 155 as blocked: 155-03 closed not-applicable under the signed keep-open route (owner decision @jmaillot 2026-12-06, reaffirmed at this session's checkpoint); FLK-03.md received an append-only "Phase 155 Chase Outcome" section (not fixed, unresolved class P7, zero proof credit, helper bytes unchanged, standing reopening trigger); 155-03-SUMMARY.md written; ROADMAP/STATE updated. Verified: `155-VERIFICATION.md` verdict **passed-with-deferrals** (SC1 MET; SC2/SC3 not met — blocked close is the honest outcome; commit e6f0cb27).
 - **Next step:** Phase 157 — Upload 413 Chase & Isolation Verdict (FLK-06, UPL-01).
 - **Deferred follow-ups:** FLK-03 fix attempt (reopens only via the recorded trigger: traced same-signature red or verifiable Phase 149 raw logs); FLK-04 fix attempt (reopened budget, subsequent session-cycle per 2026-12-06 ruling — NOT Phase 159's gate); WR-01 logging-honesty fix via Phase 159; ROADMAP goal-wording reconciliation for Phase 156 ("root-caused and fixed" vs FLK-04 not-fixed) — owner chose to defer explicit "phase goal not met" sentence decision to phase close [acknowledged in 156-UAT.md test 5].
 

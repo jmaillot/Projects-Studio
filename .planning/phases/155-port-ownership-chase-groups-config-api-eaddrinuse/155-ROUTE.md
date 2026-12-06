@@ -124,7 +124,7 @@ original Phase 149 raw logs with independently verifiable provenance (checkpoint
 option `provide-historical-trace`). Either reopens the chase without waiving
 the protocol.
 
-## Owner decision (task 155-02-02) — PENDING
+## Owner decision (task 155-02-02) — RECORDED
 
 Options presented to @jmaillot at the immediate blocking checkpoint:
 `accept-exception` (only if the historical-identity gap is explicitly
@@ -136,6 +136,23 @@ appended here, then route re-evaluated without spending more attempts), or
 it). Owner response with reference/date to be appended below. Never proceed on
 silence or inferred approval.
 
+> **Owner decision: keep-open (option 3).** Decided by @jmaillot,
+> 2026-12-06, via the task 155-02-02 blocking-human checkpoint response.
+> The chase stays **open**; no exception is granted, no fix is credited,
+> helper bytes remain unchanged. Outstanding evidence condition (standing,
+> as recorded above): the missing historical identity (original Phase 149
+> raw logs, `provide-historical-trace`) and the insufficient-coverage
+> blocker. Reopening trigger: as proposed above — a traced same-signature
+> red (`EADDRINUSE` refusing a `server.js` bind in a
+> `groups-config-api`/`group-mappings-api` boot under suite load, captured
+> with pid+starttime+inode+fd+netns identity at anchor-equivalent bytes),
+> or independently verifiable Phase 149 raw logs. Phase 155 Wave 3 (155-03)
+> remains **blocked** until evidence or an explicit replan resolves the
+> chase. No further diagnosis attempts were spent after the bounded stop;
+> no immutable evidence row was rewritten.
+
 `audit-diagnosis --require-route` is intentionally NOT satisfied at this stop
-(owner-review exits nonzero and blocks Wave 3 until an evidence-qualified fix
-route or a signed exception route exists).
+(owner-review/keep-open exits nonzero and blocks Wave 3 until an
+evidence-qualified fix route or a signed exception route exists). The
+intended-failure output of the post-decision route audit is recorded in
+[155-02-SUMMARY.md](155-02-SUMMARY.md) — it is the gate working as designed.

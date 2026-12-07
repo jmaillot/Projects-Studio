@@ -280,6 +280,19 @@ Qualification verdict: not qualified
 ---
 *Owner decision receipt: 159-02 Task 3 (`flag-items` — hold). Milestone v3.23 close HELD.*
 
+## Owner decision receipt (UAT joint review of the revised packet — close decision, D-18 / D-19)
+
+- **Owner:** @jmaillot — attributable interactive response to the UAT blocking-human checkpoint (159-UAT.md test 1).
+- **Receipt recorded UTC:** 2026-12-07T10:54:14Z (`date -u`).
+- **Decision:** `confirm-close` — technical qualification at candidate `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046` accepted, with the retained exceptions.
+- **Reviewed ledger revision:** `05ab0be6` — `docs(159-03): append integrated requalification receipts and reconcile tracking — verdict qualified at 7a6eb2a4`.
+- **Evidence recheck at receipt time:** `git diff --exit-code 7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046 HEAD -- . ':!.planning'` → exit 0 (integrated non-planning tree equals the candidate); verdict line unchanged (`Current qualification verdict: qualified`). This section appends the receipt only — no reviewed content was revised.
+- **Retained exceptions (carried, never laundered):** D89-01 SC1 explicitly UNMET (reopened only by the sealed trigger); WAL-02 standing watch ACTIVE (never retired); FLK-03/04/06 keep-open with declared triggers.
+- **Consequence (binding):** the v3.23 close hold is lifted on the strength of this receipt; milestone completion, when executed, must use the verified P9 `--no-archive-phases` route with evidence paths preserved in place; D-22 handoff (`/gsd-audit-milestone` v3.23) follows a supported close; release v3.24 remains a separate authorization (no push, tag, or release write performed by this receipt).
+
+---
+*Owner decision receipt: UAT joint review (`confirm-close`). Technical qualification at 7a6eb2a4; retained exceptions recorded; close hold lifted.*
+
 ## Integrated requalification (159-03) — repaired-candidate gate and proof at the committed SHA
 
 Gap-closure plan 159-03 (owner flags #1–#3). The historical prefix of this ledger — including A1, freezes, D-06 history and the owner receipt above — remains byte-for-byte intact (append verified against `fe2d153c`).

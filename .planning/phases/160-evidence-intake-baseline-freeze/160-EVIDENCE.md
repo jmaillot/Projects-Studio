@@ -147,3 +147,10 @@ Reconciled at 2026-12-07T14:24:18Z.
 - Working tree: clean (all planning artifacts committed).
 - Zero-execution final attestation (D-04): no `npm test`, no driver.mjs, no audit driver, no server boot ran at any point in Phase 160. Probes in Plan 160-04 were facts-only environment reads.
 - Contract hash integrity: live sha256 of 160-CONTRACTS.md = `ce91255fddbe0a524b7d6c1a689911f4c62d0a6e0198ba2151f0b9540dbddf56` = Amendment 1 recorded hash — MATCH; no drift.
+
+## Owner receipt reference (D-19)
+
+- Receipt: `160-SIGNOFF.json` — decision `confirm-freeze`, owner @jmaillot (attributable interactive response), recorded 2026-12-07T14:26:12Z, reviewed revision `e7f571ede978c5cee10bdd2cd4437c13c8507d85`.
+- Receipt-time evidence recheck: correspondence diff exit 0 (re-run immediately before the receipt write).
+- Retained exceptions: D89-01 availability `UNCONFIRMED — escalation: owner-gated` (carried per D-16).
+- Binding consequence: the freeze counts only on this receipt — RECEIVED. Phase 160 freeze is complete.

@@ -1,0 +1,23 @@
+{
+  "decision": "confirm-freeze",
+  "owner": "@jmaillot (attributable interactive response, joint owner review per D-19 / 159-02 pattern)",
+  "receiptRecordedUtc": "2026-12-07T14:26:12Z",
+  "reviewedRevision": "e7f571ede978c5cee10bdd2cd4437c13c8507d85",
+  "candidatePin": "7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046",
+  "evidenceRecheckAtReceiptTime": {
+    "correspondenceDiff": "git diff --exit-code 7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046 HEAD -- . ':!.planning' -> exit 0 (re-run immediately before writing this receipt)",
+    "manifest": "160-EVIDENCE.md — 18 MATCH rows, zero BLOCKING; skip multiset d5dc5eeeede9767b38bfde37e38c913e986f2018075e1af67bc4d4ce10ddeda7 verified; witness index 5/5 digests re-verified",
+    "contracts": "160-CONTRACTS.md — seal 8c4c3eea00a925f26f72522c64a2d76fbe8532b4f9246d9f85118aefefa06d54; Amendment 1 ce91255fddbe0a524b7d6c1a689911f4c62d0a6e0198ba2151f0b9540dbddf56 (live hash matches)",
+    "scReconciliation": "SC1-SC4 all SATISFIED (160-EVIDENCE.md phase reconciliation section)"
+  },
+  "retainedExceptions": [
+    {
+      "lane": "D89-01",
+      "exception": "availability UNCONFIRMED — escalation: owner-gated",
+      "basis": "real (non-matrix) PostgreSQL unreachable at inventory time (TCP 5432/5433/5434 closed, no containers/processes); probe stayed probe-only per Assumption A1; container acquisition is the owner's decision before Phase 165 campaigns",
+      "carriedPer": "D-16 — named, honest, non-blocking; never laundered into a campaigns-started claim"
+    }
+  ],
+  "bindingConsequence": "freeze counts only on this receipt; no owner receipt -> freeze incomplete",
+  "zeroExecutionAttestation": "no npm test, no driver.mjs, no audit driver, no server boot across the entire phase; zero product-byte change (correspondence exit 0)"
+}

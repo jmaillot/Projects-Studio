@@ -655,6 +655,7 @@ function sqliteTx(fn) {
   const run = sqliteTxTail.then(async () => {
     sqlite.exec('begin immediate');
     let committed = false;
+    let rolledBack = false; // each failure mode must roll back exactly once
     try {
       const out = await fn();
       try {
@@ -663,6 +664,7 @@ function sqliteTx(fn) {
         logLine('error', `[db] sqlite tx commit failed (code=${commitErr.code ?? 'NOSQLSTATE'}): ${commitErr.message}`);
         try {
           sqlite.exec('rollback');
+          rolledBack = true;
         } catch (rbErr) {
           logLine('error', `[db] sqlite tx rollback after failed commit also failed (code=${rbErr.code ?? 'NOSQLSTATE'}): ${rbErr.message}`);
         }
@@ -680,7 +682,7 @@ function sqliteTx(fn) {
       logLine('debug', '[db] sqlite tx commit verified (transaction closed before resolve)');
       return out;
     } catch (err) {
-      if (!committed) {
+      if (!committed && !rolledBack) {
         try {
           sqlite.exec('rollback');
         } catch (rbErr) {

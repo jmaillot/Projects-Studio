@@ -4317,7 +4317,16 @@ const writeRestoreRunRow = async event => {
       outcome: 'failed',
       terminalSql:
         'update restore_runs set status = ?, stage = ?, error = ?, summary = coalesce(?, summary), final_name = coalesce(?, final_name), finished_at = ? where id = ? and status = ?',
-      terminalParams: ['failed', 'failed', String(event.error ?? '').slice(0, 300), event.summary ?? null, event.finalName ?? null, event.finishedAt, event.runId, 'running'],
+      terminalParams: [
+        'failed',
+        'failed',
+        String(event.error ?? '').slice(0, 300),
+        event.summary ?? null,
+        event.finalName ?? null,
+        event.finishedAt,
+        event.runId,
+        'running',
+      ],
       error: String(event.error ?? '').slice(0, 300),
       finalName: event.finalName ?? null,
     });
@@ -4352,12 +4361,17 @@ const writeRestoreRunRow = async event => {
    transition guard with an explicit warning — a successful restore is never
    silently left `running`, and the outcome stays explicitly reviewed. */
 async function settleRestoreRunTerminal(event, { outcome, terminalSql, terminalParams, error, finalName }) {
-  let claimsEligible = false;
+  let claimsEligible;
   try {
     claimsEligible = await db.tx(async scope => {
       const res = await scope.run(terminalSql, terminalParams);
       if (!res.changes) return false; // terminal transition already consumed (D-89-28)
-      return handleRestoreRunOutcome(scope, event.runId, outcome, { error, finalName, scopeKind: event.scopeKind ?? null, projectName: event.projectName ?? null });
+      return handleRestoreRunOutcome(scope, event.runId, outcome, {
+        error,
+        finalName,
+        scopeKind: event.scopeKind ?? null,
+        projectName: event.projectName ?? null,
+      });
     });
   } catch (err) {
     logWarn(`restore run ${outcome} claim enqueue failed; terminal history re-landed best-effort under the transition guard: ${err.message}`);

@@ -43,6 +43,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import Buffer from 'node:buffer';
+import console from 'node:console';
+import process from 'node:process';
+import { clearTimeout, setTimeout } from 'node:timers';
 
 const DRIVER_PATH = fileURLToPath(import.meta.url);
 const DIAG_DIR = path.dirname(DRIVER_PATH);
@@ -102,6 +106,11 @@ const GAPS_PASSIVE = [
    markers, generate the scratch copy, attest digest+offsets, apply to a
    PRIVATE checkout only, and record overhead against the uninstrumented
    reference. */
+/* Historical provenance retained verbatim at its Git coordinate: this template
+   documents the marker-overlay design that was superseded by the strict D-15/D21
+   no-shipped-byte posture (the strings below are recorded referents only — the
+   overlay was never applied to shipped bytes). Referenced by name below so the
+   historical bytes remain present without re-enabling instrumentation. */
 const SERVER_PATCH_TEMPLATE = [
   '--- a/server.js',
   '+++ b/server.js (SCRATCH COPY ONLY — never the shipped tree)',
@@ -308,7 +317,7 @@ class FixtureSampler {
     if (this.assertionReadAt && nowMs > this.assertionReadAt + 1000) return this.stop('assertion-read+1s-horizon');
     if (this.attemptExitAt && nowMs > this.attemptExitAt + 400) return this.stop('process-exit-grace');
     if (nowMs > this.hardDeadline) return this.stop('hard-deadline');
-    let names = [];
+    let names;
     try {
       names = fs.readdirSync(os.tmpdir());
     } catch {
@@ -336,7 +345,7 @@ class FixtureSampler {
     if (this.preloadFile && this.assertionReadAt === null) this.tailPreload();
     for (const info of this.seen.values()) {
       const t0 = Date.now();
-      let sample = null;
+      let sample;
       try {
         sample = this.sampleFn(info.dbPath);
       } catch {
@@ -910,6 +919,8 @@ const PREDECLARATION_MARKERS = [
   ['`keep-open`', 'route state keep-open'],
   [PROTOCOL_REL, 'protocol citation (P8)'],
 ];
+
+void SERVER_PATCH_TEMPLATE; /* historical referent only — never executed, never applied */
 const HISTORICAL_MARKERS = [
   ['not recorded in cited archive', 'explicitly unknown historical coordinates (FLK-04 SHA, FLK-05 SHA, FLK-05 isolated selector)'],
   ['91f0fc8f17d33a61ff33d4a0232fbc09da882537', 'milestone baseline anchor'],
@@ -1406,8 +1417,6 @@ async function cmdAuditDiagnosis(args = []) {
   /* Anchor equivalence, live. */
   const liveAnchor = await gitAnchorDiff();
   if (!liveAnchor.clean) problems.push(`anchor drift: ${liveAnchor.err}`);
-  const liveTest = fileDigest(path.join(REPO_ROOT, TEST_FILE));
-  const liveHelper = fileDigest(path.join(REPO_ROOT, HELPER_FILE));
 
   /* Intent/outcome/classified joins; duplicate + spent-intent accounting. */
   const intents = new Map();
@@ -1989,7 +1998,7 @@ async function cmdControls() {
       out = { threw: true, message: e.message };
     }
     let ok;
-    let detail = '';
+    let detail;
     if (c.expect === 'THROWS') ok = out?.threw === true;
     else if (c.expect === 'REFUSED') ok = out?.threw !== true && Array.isArray(out?.problems) && out.problems.length > 0 && out?.classification?.class === 'unclassified';
     else {

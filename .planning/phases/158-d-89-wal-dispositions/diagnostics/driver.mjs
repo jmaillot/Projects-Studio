@@ -59,6 +59,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import console from 'node:console';
+import process from 'node:process';
+import { clearTimeout, setTimeout } from 'node:timers';
 
 /* ------------------------------------------------------------------ */
 /* paths                                                              */
@@ -81,14 +84,12 @@ const ROUTE_WAL_MD = path.join(PHASE_DIR, '158-ROUTE-WAL.md');
 const HISTORICAL_MD = path.join(PHASE_DIR, '158-HISTORICAL.md');
 const REPO_ROOT = path.resolve(PHASE_DIR, '..', '..', '..');
 const PROTOCOL_REL = '.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md';
-const PROTOCOL_MD = path.join(REPO_ROOT, PROTOCOL_REL);
 const HIST151_DIR = path.join(REPO_ROOT, '.planning/milestones/v3.22-phases/151-wal-visibility-reproduction-or-refutation');
 const WAL_SEQ_151 = path.join(HIST151_DIR, 'wal-trace-runs.jsonl');
 const WAL_PAIR_151 = path.join(HIST151_DIR, 'wal-trace-runs-concurrency2.jsonl');
 const INSTANCE_TEST = path.join(REPO_ROOT, 'test/restore-instance.test.mjs');
 const ROUTES_TEST = path.join(REPO_ROOT, 'test/restore-routes.test.mjs');
 const WAL_TEST = path.join(REPO_ROOT, 'test/wal-visibility-trace.test.mjs');
-const GROUP_MAPPINGS_TEST = path.join(REPO_ROOT, 'test/group-mappings-api.test.mjs');
 
 /* ------------------------------------------------------------------ */
 /* frozen identity, budgets and contracts                             */
@@ -1357,7 +1358,7 @@ async function auditPreflight({ requireCheckpoint = false } = {}) {
     if (!fs.existsSync(PREFLIGHT_PATH)) {
       problems.push('checkpoint-preflight-missing');
     } else {
-      let receipt = null;
+      let receipt;
       try { receipt = JSON.parse(fs.readFileSync(PREFLIGHT_PATH, 'utf8')); } catch { receipt = null; }
       if (!receipt) problems.push('checkpoint-preflight-unparseable');
       else {
@@ -1557,7 +1558,7 @@ async function d89Induce() {
     fs.writeFileSync(target, reversed);
     const revDiff = await run('git', ['-C', wt, 'diff', '--exit-code', '--', 'test/restore-instance.test.mjs']);
     const overlayReverted = revDiff.code === 0;
-    const remove = await run('git', ['worktree', 'remove', '--force', wt]);
+    await run('git', ['worktree', 'remove', '--force', wt]);
     fs.rmSync(wtBase, { recursive: true, force: true });
 
     const stdout = fs.readFileSync(exit.stdoutPath, 'utf8');

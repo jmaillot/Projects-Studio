@@ -19,6 +19,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import process from 'node:process';
 
 const TRACE = process.env.GSD_156_TRACE === '1';
 const OUT = process.env.GSD_156_TRACE_JSONL || null;

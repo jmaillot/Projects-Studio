@@ -37,10 +37,12 @@
 import { execFile, spawn as _spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { URL, fileURLToPath } from 'node:url';
+import console from 'node:console';
+import process from 'node:process';
+import { clearTimeout, setTimeout } from 'node:timers';
 
 const DRIVER_PATH = fileURLToPath(import.meta.url);
 const DIAG_DIR = path.dirname(DRIVER_PATH);
@@ -54,7 +56,6 @@ const PATCH_PATH = path.join(DIAG_DIR, 'capture.patch');
 const ROUTE_MD = path.join(PHASE_DIR, '157-ROUTE.md');
 const HISTORICAL_MD = path.join(PHASE_DIR, '157-HISTORICAL.md');
 const REPO_ROOT = path.resolve(PHASE_DIR, '..', '..', '..');
-const PROTOCOL_MD = path.join(REPO_ROOT, '.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md');
 
 const ANCHOR = '91f0fc8f17d33a61ff33d4a0232fbc09da882537';
 const CASE_NAME =
@@ -72,7 +73,6 @@ const LOADED_OPTS = ['node', '--test', '--test-concurrency=2', '--test-timeout=1
 
 /* Budget (D-02/D-05, frozen in 157-ROUTE.md before the first invocation). */
 const ISOLATED_CAP_PER_CYCLE = 15;
-const ISOLATED_CAP_TOTAL = 30;
 const SLOT_MANIFEST = [
   ...Array.from({ length: ISOLATED_CAP_PER_CYCLE }, (_, i) => ({ id: `C1-I${String(i + 1).padStart(2, '0')}`, kind: 'isolated', cycle: 1 })),
   { id: 'C2-L01', kind: 'loaded', cycle: 2 },
@@ -857,7 +857,6 @@ async function cmdDiagnose(args = []) {
       GSD_157_TRACE_DIR: rawDir,
       GSD_157_TRACE_JSONL: marksFile,
     };
-    const startedWall = new Date().toISOString();
     const startedMs = Date.now();
     const exit = await new Promise(resolve => {
       const child = spawnTracked(process.execPath, argv.slice(1), {
@@ -1483,7 +1482,7 @@ async function cmdHistory() {
     ['red run', '47573795758'], ['red job', '145842410868'], ['red SHA', '55e6289637e8cf9129666294767f69ce5e0696c5'],
     ['green run', '47573795731'], ['green job', '145842410680'],
   ];
-  const missingCoords = coords.filter(([k, v]) => !hist.includes(v)).map(([k]) => k);
+  const missingCoords = coords.filter(([, v]) => !hist.includes(v)).map(([k]) => k);
   if (missingCoords.length > 0) {
     console.error(`HISTORY_UNQUALIFIED: attempt coordinates not retained (${missingCoords.join(', ')})`);
     process.exit(1);
@@ -1972,7 +1971,6 @@ async function cmdAuditClosure() {
   const qualMd = fs.existsSync(QUALIFICATION_MD) ? fs.readFileSync(QUALIFICATION_MD, 'utf8') : '';
   const dec = flk06KeepOpenDecision(routeMd);
   const base = await planHeadBefore();
-  const EV_DIR_REL = path.join('.planning', 'phases', '157-upload-413-chase-isolation-verdict');
 
   if (st.fixAuthorized) {
     /* Qualified branch (unexercised this phase, audited honestly anyway). */

@@ -2,69 +2,105 @@
 phase: 162
 plan: 01
 subsystem: evidence-contract-preflight
-tags: [flk-03, contract-seal, evidence-manifest, owner-gates, release-identity, preflight]
+tags: [flk-03, contract-seal, evidence-manifest, owner-gates, release-identity, preflight, observer-calibration]
 requires:
   - 160-CONTRACTS.md sealed FLK-03 lane
   - Phase 154 PROTOCOL.md (P1–P9, adopted by reference)
   - 155-ROUTE.md matrix/stop bars; 159-LEDGER.md FLK-03 reopening trigger
+  - Owner heal commit 878c85cdcb0b7e81ea4e4638b55ba46afbae9f88 (tag v3.24.4)
 provides:
   - 162-CONTRACT-ADDENDUM.md (sealed, sha256 7da6b177782ab00033411d6d00ca2f3ce713166cb9b4a32046670fd2196d0bb9)
-  - evidence/162-EVIDENCE-MANIFEST.jsonl (append-only; row 1 = seal)
-  - 162-PREFLIGHT.md (actual release coordinates + diff evidence + owner gate)
+  - evidence/162-EVIDENCE-MANIFEST.jsonl (append-only: seal + source-pin decision + observer-freeze attestation)
+  - 162-PREFLIGHT.md (release coordinates, heal byte-audit, owner decision, baseline binding)
+  - diagnostics/{driver,capture,audit}.mjs (sealed single-invocation launcher, env-gated preload, read-only stage auditor)
+  - evidence/calibration.jsonl + evidence/frozen-digests.json (Wave 2 prerequisites locked)
 affects: [162-02, 162-03, 162-04, 162-05]
 tech-stack:
   added: []
-  patterns: [append-only-jsonl-manifest, sha256-seal, zero-execution-seal, four-source-coordinate-discipline]
+  patterns: [append-only-jsonl-manifest, sha256-seal, four-source-coordinate-discipline, env-gated-observational-preload, pinned-source-launch-gate, owned-process-groups]
 key-files:
   created:
     - .planning/phases/162-flk-03-owned-listener-boot/162-CONTRACT-ADDENDUM.md
     - .planning/phases/162-flk-03-owned-listener-boot/162-PREFLIGHT.md
-    - .planning/phases/162-flk-03-owned-listener-boot/evidence/162-EVIDENCE-MANIFEST.jsonl
     - .planning/phases/162-flk-03-owned-listener-boot/162-01-SUMMARY.md
+    - .planning/phases/162-flk-03-owned-listener-boot/evidence/162-EVIDENCE-MANIFEST.jsonl
+    - .planning/phases/162-flk-03-owned-listener-boot/evidence/calibration.jsonl
+    - .planning/phases/162-flk-03-owned-listener-boot/evidence/frozen-digests.json
+    - .planning/phases/162-flk-03-owned-listener-boot/diagnostics/driver.mjs
+    - .planning/phases/162-flk-03-owned-listener-boot/diagnostics/capture.mjs
+    - .planning/phases/162-flk-03-owned-listener-boot/diagnostics/audit.mjs
   modified: []
 decisions:
-  - "Campaign sealed zero-execution: frozen serial matrix C1-L→C1-I01–10 (then C2-L→C2-I11–15), exact argv + watchdogs 900/180/120 s, verbatim D-12 signature, barred control and reopening trigger quoted from 160"
-  - "Release-identity blocker surfaced with measured evidence: pkg 3.24.2 (04e00e9b) vs pin+heading 3.22.2 (f00a317b) vs committed lock 3.22.1 (91f0fc8f) vs dirty lock 3.22.2 — release-identity test FAILS at HEAD; ordinary gate blocked outside the FLK-03 seam"
-  - "Owner signaled approval of the source-pin route but the concrete 40-hex clean upstream SHA has NOT been provided; NO decision row recorded; Task 2 remains open (silence/ambiguity is not assent)"
+  - "Campaign sealed zero-execution: frozen serial matrix C1-L→C1-I01–10 (then C2-L→C2-I11–15), exact argv + watchdogs 900/180/120 s, verbatim D-12 signature/barred control/reopening trigger quoted from 160"
+  - "Owner resolved the release-identity blocker upstream: heal commit 878c85cd (v3.24.4) syncs pin+lock+CHANGELOG to 3.24.2, metadata-only (byte-audited); release-identity test GREEN at heal (2/0, exit 0)"
+  - "Baseline bound: source pin 878c85cd is the actual unfixed executable for every hunt/calibration/proof launch; seam byte-identical to candidate 7a6eb2a4 (exit 0 re-verified at the heal)"
+  - "Observer calibrated: both sealed controls ok with full identity joins; driver/capture/audit digests + pinned source frozen as Wave 2 prerequisites"
 metrics:
-  duration: ~45 min wall clock
-  completed: "2026-12-07T23:05:00Z"
-status: blocked-at-checkpoint
-commits: 2
+  duration: ~85 min wall clock
+  completed: "2026-12-07T22:00:00Z"
+status: complete
+commits: 9
 plan_head_before: c554a42182dc5fbfb53741925f15b1fd63680a5d
-plan_head_after: 1b3872bb
+plan_head_after: 4410a3ba
 actuals:
-  tokens: 45000
-  tasks: 1.5
-  commits: 2
+  tokens: 78000
+  tasks: 3
+  commits: 9
 ---
 
-# Phase 162 Plan 01: FLK-03 Seal & Preflight Summary
+# Phase 162 Plan 01: FLK-03 Seal, Preflight & Observer Calibration Summary
 
-Sealed the Phase 162 FLK-03 campaign addendum into an append-only hash-anchored evidence manifest, surfaced the independent upstream release-identity blocker with measured four-surface evidence, and stopped at the blocking owner gate: the clean upstream SHA has not yet been provided.
+Sealed the FLK-03 campaign addendum into a hash-anchored append-only evidence manifest, resolved the independent upstream release-identity blocker via an owner-authored metadata-only heal (byte-audited, baseline bound to `878c85cd`), and calibrated the phase-local observer through both sealed controls with digests frozen for Wave 2.
 
 ## What Was Done
 
-- **Task 1 (tracer, commit `cf5e083b`):** Verified all provenance read-only before writing: PROTOCOL.md live sha256 matches 155's frozen `PROTOCOL_SHA256`; 160-CONTRACTS.md seal-time hash intact with its only delta being authorized append-only Amendment 1; candidate `7a6eb2a4…` and 160 seal HEAD `5dc6e7e2…` confirmed by commit subject; Phase 149 routed-red record located. Sealed `162-CONTRACT-ADDENDUM.md` containing: four separate source coordinates (candidate / 160 seal HEAD / actual unfixed SHA **to be bound** / future corrected SHA); frozen serial hunt matrix (C1-L then 10 isolates; C2-L + 5 only if unresolved) with exact argv and 900/180/120 s watchdogs; D-12 signature, barred occupied-port control and reopening trigger quoted verbatim from 160; separate calibration seal (positive owned bind/release + expected refusal, observer-effect only); post-route dev cohorts including Plan 03's overlap/explicit-success/repeated-stop/T-147-01/exact-name single-invocation checks; D-09 frozen as 40 RUNS=1 invocations; D-08 comparison frozen to 161's measured `3389/3356/0/33` digest `d5dc5eee…` at `eec55ca2…` with historical `3384/3351/0/33` kept separate; zero FLK-03 ordinary count delta predeclared; exactly one plain gate reserved; D-02 local-only with CI CONFIRMED-but-unused; full evidence schema (intent-before/outcome-after, runId+stage keys, hash-linked raws, separate cohorts). Created `evidence/162-EVIDENCE-MANIFEST.jsonl` with the seal row; **verify PASS** (`jq` predicate: row 1 `kind=seal`, sha256 == live addendum hash). Zero execution — no hunt spent.
-- **Task 2 (checkpoint, commit `1b3872bb`):** Built `162-PREFLIGHT.md` with measured evidence: the four release surfaces and their setting commits; live `node --test test/release-identity.test.mjs` FAILURE at HEAD (3.24.2 vs 3.22.2); seam diff vs candidate exit 0; the six differing non-planning files enumerated with attribution; retention/privacy conditions. Presented the blocking owner gate interactively. **Outcome: the owner twice signaled approval of the route ("SHA provided + approved", then "Type SHA + approval") but the concrete 40-hex SHA never arrived in the answer.** No healing commit exists on main (verified after each answer). Per the plan's "not guessed" rule and the house rule that silence/ambiguity is not assent, **no decision row was appended and Task 3 was not started**.
+- **Task 1 (tracer, `cf5e083b`):** Provenance verified read-only (PROTOCOL.md sha matches 155's frozen digest; 160 seal-time hash intact with only authorized Amendment 1 appended; candidate + 160 seal HEAD confirmed; Phase 149 routed red located). Sealed `162-CONTRACT-ADDENDUM.md`: four separate source coordinates; frozen serial hunt matrix with exact argv and 900/180/120 s watchdogs; D-12 signature, barred control, reopening trigger quoted verbatim; calibration + Plan-03 dev cohorts + D-09 (40 RUNS=1) + D-08 (161's measured `3389/3356/0/33`, digest `d5dc5eee…` at `eec55ca2…`; historical `3384/3351/0/33` separate) freezes; zero ordinary-count delta predeclared; one plain gate reserved; D-02 local-only. **Verify PASS.**
+- **Task 2 (checkpoint, `1b3872bb` + `cc9aac50`):** `162-PREFLIGHT.md` built with measured evidence: four release surfaces split (pkg 3.24.2 / pin 3.22.2 / heading 3.22.2 / lock 3.22.1 + dirty 3.22.2), release-identity test failing at HEAD, seam diff exit 0, six non-planning differing files attributed. Owner gate presented interactively twice (approval intent preceded the concrete SHA); **owner authored heal `878c85cd` (v3.24.4)** and the gate resolved. Executor byte-audit: four surfaces agree at 3.24.2; heal diff vs parent = exactly 3 metadata files (lock: 2 version lines only; pin: literal+message only, assertion semantics unchanged; CHANGELOG: new section); seam vs candidate **exit 0 re-verified at the heal**; release-identity test measured GREEN (2/0, exit 0); CI `47924476301` noted in-progress, non-blocking. `source-pin` decision row appended (`approved: true`), **Verify PASS**.
+- **Task 3 (auto, `19573d6e`/`859ea750`/`30a21968`/`2b65e4fd` + evidence `4410a3ba`):** Phase-local diagnostics built per the copy/adapt discipline:
+  - `capture.mjs` — env-gated preload (`GSD162_TRACE=1` via `NODE_OPTIONS --import`): non-consuming `errorMonitor` bind-error capture; pre-bind attempted-port + near-refusal incumbent identity; probe-vs-child-bind distinction with actual endpoint from `server.address()` (155 staleness adapted); pid + /proc starttime (field 22) + socket inode + fd join + netns identity; scoped single-port `ss` sampling, allowlisted fields only; spawn monkey-patch explicitly NOT attempted (ESM link-time binding — 155's observer limit adopted verbatim).
+  - `driver.mjs` — sealed single-invocation launcher: pinned-source gate (validates pin ancestry + seam-clean + tree-clean before ANY launch, T-162-01); frozen recipes + watchdogs; arg vectors + explicit env + owned process groups; exclusive per-run paths; intent-before/outcome-after; no shell, no retries, no forced 35055; `audit` dispatches to the read-only module.
+  - `audit.mjs` — read-only stage auditor: `calibration` fully implemented (digest re-computation, intent→outcome ordering per runId, raw-hash re-verification, join completeness, unknown coverage); hunt/route/ownership/contrast/proof/gate/closure scaffolded as honest NOT_RUN.
+  - **Calibration executed (two sealed controls, both verdict ok):** positive owned bind/release — kernel LISTEN row joined to the child preload record (same pid), full identity (pid + start + inode + fdInodeMatch + netns), actual endpoint derived from listen (not env PORT), release observed after stop(); expected local refusal — incumbent (holder) joined with complete identity at pre-bind, refusal preserved (`/did not start/`), errno `EADDRINUSE` from child bind-error event, refused child exit code 1, refused child never owned the listener, holder released after group teardown. Observer-effect preserved; barred as substitute diagnosis.
+  - **Freeze:** `frozen-digests.json` (driver `d23f4eecaa97`, capture `fbb1ec7554bf`, audit `b9633d229176`) + source pin `878c85cd…` (ancestor, seam-clean, tree-clean) — Wave 2 launch prerequisites. Attestation row appended to the main manifest. **Verify PASS: `AUDIT_CALIBRATION_OK`, exit 0.**
 
 ## Verification
 
-- Task 1 automated verify: **PASS** — `jq -es '.[0].kind=="seal" and .[0].sha256==$h'` over the live addendum hash → true.
-- Task 2 automated verify: **NOT RUN / WOULD FAIL BY DESIGN** — requires a `kind=decision, subject=source-pin, approved:true, sha:<40-hex>` row; recording one without the owner's stated SHA would falsify evidence.
-- Task 3: not started — its verify additionally requires frozen driver/capture digests against the pinned clean source, which cannot exist before the source-pin decision.
+- Task 1: **PASS** (`jq` seal predicate round-trips the live addendum hash).
+- Task 2: **PASS** (`decision` / `source-pin` / `approved:true` / 40-hex sha row present; preflight non-empty).
+- Task 3: **PASS** (`driver.mjs audit calibration` → `AUDIT_CALIBRATION_OK`, exit 0).
+- Overall: no product/test bytes touched (seam files byte-identical to pin); no hunt, proof or gate cell launched; the pre-existing dirty `package-lock.json` was settled by the OWNER's heal commit (2 version lines only) — this plan never staged/stashed/reverted it; working tree clean at completion.
 
 ## Deviations from Plan
 
-**1. [Checkpoint handling — owner gate incomplete]** Task 2's checkpoint was presented interactively (twice, per anti-loop limits); the owner's approval intent is recorded in this SUMMARY and in the conversation, but the required concrete clean upstream SHA was not delivered. Task 2 remains open; the checkpoint question is re-presented in the executor's return. No auto-approval was applied (gate is `blocking-human`).
+**1. [Rule 1 - Bug, 2 attempts] capture.mjs child-side preload crash**
+- **Found during:** Task 3 calibration attempts 1–2
+- **Issue:** missing/broken `node:child_process` namespace import (`cp` undefined, then frozen Module namespace assignment) crashed every traced child at preload load — both controls failed with 0 checks.
+- **Fix:** adopted 155's documented discipline verbatim — spawn-side observation is behavioral (child-side preload events + helper boot outcome); observer limit recorded in the preload header. Failed runs preserved as their own artifacts in the ledger (6 rows), never rewritten.
+- **Files:** `diagnostics/capture.mjs` · **Commits:** `859ea750`, `30a21968`
 
-No other deviations — Tasks executed exactly as written; no product/test bytes touched (working tree still carries only the pre-existing dirty `package-lock.json`, untouched).
+**2. [Rule 1 - Bug] calibrate exit aggregated historical failures**
+- **Found during:** Task 3 calibration attempt 3 (controls passed but exit 1)
+- **Issue:** exit verdict required EVERY historical outcome row to be ok, including the 4 preserved broken-observer failures.
+- **Fix:** verdict = latest outcome per control (Map overwrite); history preserved. **Commit:** `2b65e4fd`
+
+**3. [Formatting, self-caught] manifest JSONL shape**
+- **Found during:** Task 2 completion
+- **Issue:** the Task-1 seal row had been written pretty-printed (multi-line), violating one-object-per-line JSONL.
+- **Fix:** normalized to compact JSONL at Task 2 completion (content identical; both verifies re-passed). Noted honestly; the seal hash covers the addendum, not the manifest.
 
 ## Known Stubs
 
-None — no code produced in this plan (seal/preflight only).
+None. Audit stages other than `calibration` are honest NOT_RUN scaffolding by design (the plan states only `audit.mjs` expands in later waves; absence is reported, never a false OK).
 
-## Checkpoint State (for continuation)
+## Wave 2 Launch Readiness
 
-- **Blocked by:** missing owner input — the 40-hex clean upstream SHA (healing commit on main, owner-authored, outside FLK-03 scope) + explicit anchor-equivalence approval tied to it; or `hold`.
-- **Next actions on answer:** append `kind=decision, subject=source-pin` row → run Task 2 verify → byte-audit the approved checkout (full non-planning diff vs `7a6eb2a4…`) → execute Task 3 (copy/adapt 155 diagnostics, run the two sealed calibration controls, freeze digests, `driver.mjs audit calibration` must exit 0) → final SUMMARY/state updates.
+YES — the success criterion holds: Wave 2 can launch the first sealed cell on unchanged, proven source coordinates with calibrated capture. Prerequisites locked: pin `878c85cd…` bound as the unfixed executable; frozen digests + pinned-source gate re-validated before every launch; both controls audited `AUDIT_CALIBRATION_OK`. The owner gate for the post-hunt route (Branch A/B or contrast) remains a later checkpoint per D-01.
+
+## Self-Check: PASSED
+
+- FOUND: 162-CONTRACT-ADDENDUM.md (sha256 re-verified = seal row)
+- FOUND: 162-PREFLIGHT.md (heal audit + decision record)
+- FOUND: evidence/162-EVIDENCE-MANIFEST.jsonl (3 rows: seal, decision source-pin, attestation observer-freeze)
+- FOUND: evidence/calibration.jsonl + evidence/frozen-digests.json
+- FOUND: diagnostics/{driver,capture,audit}.mjs (syntax-checked, executed)
+- FOUND commits: cf5e083b, 1b3872bb, cc9aac50, 19573d6e, 859ea750, 30a21968, 2b65e4fd, 4410a3ba

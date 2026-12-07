@@ -1,5 +1,38 @@
 # Milestones
 
+## v3.23 Leftovers Sweep — Transient Chase & Retained Items (Shipped: 2026-12-07)
+
+**Phases completed:** 6 phases, 17 plans, 9 tasks
+
+**Key accomplishments:**
+- Plan closed as **not-applicable under the signed keep-open route** — no fix was authorized and no exception was granted, so no correction, contrast, proof batch or qualification was run; FLK-03 records an append-only not-fixed terminal outcome with zero proof credit.
+- Two boundary capture instruments (FLK-04 restore-lock, FLK-05 outbox claims) calibrated against the unmodified fixture with real joined lifecycles — FLK-04 classified `clean-release`, FLK-05 `clean`, plus a durable record of the FLK-05 transient firing live at ~25% flake rate.
+- Two predeclared loaded cycles + 43 traced isolated launches routed the signatures independently — FLK-05 earned a `fix` route (done-poll races the enqueue loop), FLK-04 exhausted its budget 30/30 clean and was owner-adjudicated with a validated historical trace and a reopen ruling routed to Wave 3.
+- FLK-05 outbox race fixed via tx-join (terminal CAS + claim writes in one `db.tx`), qualified red→green→20/20-proof→live-matrix gate 116/116; FLK-04 honestly recorded not fixed (owner-review keep-open) — zero evidence conflation.
+- Preserved the historical CI red/green provenance with byte-verified hashes, sealed a 31-slot diagnosis predeclaration, and executed exactly one real unchanged-source invocation (C1-I01) at anchor `91f0fc8f…` — the named 413 case **passed** locally (eligible observation, zero proof credit), which does **not** disprove the historical cleanup-stage red.
+- Executed the frozen 31-slot diagnosis budget to exhaustion with **zero reds captured** (30/30 isolated eligible passes + a CI-load-shaped loaded replay pass at 3384/3351/0/33), closing **UPL-01 as `not reproduced in 30 isolated attempts`** (D-15) while **FLK-06 went to immediate owner review and was kept open by @jmaillot** (DEC-157-02-FLK-06) with a verbatim reopening trigger — NOT-FIXED, zero proof credit.
+- With no evidence-authorized correction (zero reds in 31/31 bounded slots; FLK-06 owner keep-open per DEC-157-02-FLK-06), Plan 157-03 took the negative path: **NOT FIXED with zero proof credit** — executable bytes attested unchanged, zero qualification slots launched, sealed `ROUTE_BLOCKED` / `CLOSURE_AUDIT_OK` audits shipped, and the exact-SHA Phase 159 handoff (P9 preflight obligation included) recorded.
+- Dual-lane Phase 158 evidence driver with 57 green synthetic controls and a sealed preflight (`PREFLIGHT_OK watchSlots=30 walHistorical=40+4`), both route prefixes frozen — stopped at the planned human-action checkpoint for the timed interactive channel, with zero real slots spent.
+- D-89 natural watch ran the full frozen 30-slot budget to 30/30 eligible greens with zero reds; the one permitted induction was consumed on a setup defect (never re-run); DEC-158-D89 was adjudicated owner-deadline-applied on a controller-verified 60 s expiry — environment-class NOT fixed with the sealed reopening trigger — and SC1 remains explicitly unmet with phase acceptance blocked on the repaired-seam criterion.
+- Both sealed WAL recipes replayed once each on unchanged bytes — WAL-SEQ 20/20 and WAL-PAIR 20/20 qualifying normals (0 reproductions, 0 invalid) — supporting the predeclared permanent bounded non-fix: the full 147 signature is NOT REPRODUCED under these exact conditions, NOT fixed, zero proof credit, P7 environment-class (high), with the Phase 151 standing trigger preserved verbatim and the watch explicitly never retired.
+- Both records sealed independently on their admissible negative branches — D-89 environment-class NOT fixed (owner-deadline-applied, SC1-unmet retained) and WAL permanent bounded non-fix (40/40 valid new normals) — with zero qualification slots, zero product bytes touched, `CLOSURE_AUDIT_OK`, and an exact-SHA Phase 159 handoff that contains no candidates to compose.
+- Built the eight-row disposition ledger `159-LEDGER.md` as pure sealed-evidence ingest — FLK-05 the sole fixed row (exact-SHA proof, 20/20 no-retry), five keep-open/closed rows with verbatim triggers, D89-01 SC1 explicitly UNMET, WAL-02 watch ACTIVE — plus the append-only red index, the EMPTY D-06 section, and the frozen 33-name skip reference with the bounded qualification budget.
+- Integrated gate measured at `2a755699462024fe42159f036d65c4f19a1fbee0` returned `not qualified` (suite green/reconciled, lint+format unmet); owner @jmaillot responded `flag-items` — milestone v3.23 close HELD, no audit handoff.
+- Lint/format repaired source-only (625→0 errors, config untouched) and the committed candidate `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046` requalified on the unchanged gate: A2 full clean exit 0 (3384/3351/0/33, 530 s), skip multiset exact, proof batch 20/20, lint/format/build green, ledger verdict `qualified` — technical qualification only. **Owner @jmaillot returned `confirm-close` at the UAT joint review (2026-12-07T10:54:14Z; receipt appended to 159-LEDGER.md, append-only) accepting technical qualification with the retained exceptions below; close hold lifted.**
+
+### Known Gaps (override closeout — requirements 7/10)
+
+Recorded at close with owner consent (2026-12-07, per the `confirm-close` receipt's retained exceptions):
+
+- **FLK-03** (groups-config-api EADDRINUSE :35055): keep-open — 0 leakage in 722 boots, no mechanism captured, historical red identity indeterminate; reopen via traced same-signature red or verifiable Phase 149 raw logs.
+- **FLK-04** (restore-overwrite :882 restore_lock): keep-open — owner-adjudicated with validated historical trace; reopened budget routed to a subsequent session-cycle per the 2026-12-06 ruling.
+- **FLK-06** (upload 413 same-SHA divergence): keep-open — DEC-157-02-FLK-06, zero reds in 31/31 bounded slots, zero proof credit; verbatim reopening trigger recorded. UPL-01 closed not-reproduced (D-15).
+- **D89-01 SC1** remains explicitly UNMET (environment-class NOT fixed, owner-deadline-applied); reopens only via the sealed trigger. **WAL-02** standing watch stays ACTIVE after close (never retired). DEF-158-01 (sibling heuristic false negative) was resolved at close: driver fixed and re-sealed (manifest reseal v2, anchor `7a6eb2a4`), `PREFLIGHT_OK` green.
+
+Known verification overrides: 1 newly acknowledged (DEF-158-01 resolved before close — now a closed item, no carried suppressions), 48 carried forward from prior closes.
+
+---
+
 ## v3.22 Wiki UX Gaps & Flake Chase (Shipped: 2026-12-06)
 
 **Phases completed:** 6 phases, 11 plans, 10 tasks

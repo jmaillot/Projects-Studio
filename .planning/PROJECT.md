@@ -1,10 +1,10 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-06 after Phase 156 — milestone v3.23 Leftovers Sweep (transient chase + retained items)*
+*Last updated: 2026-12-07 after v3.23 milestone — Leftovers Sweep complete*
 
 ## Current State
 
-**Shipped:** v3.22 Wiki UX Gaps & Flake Chase (2026-12-06, annotated tag `v3.22` → `feefd23bc89e2b1f714a3b557de7074cfdb407f3` on main, GHCR published at index digest `sha256:4b1e1a45ac0692d26fde3f333242862e686f3b2633c59cfe30ba5640f23f4f68`, OCI revision == candidate; tag immutable). Phases 148–153: wiki search empty state (`aria-live` shell, 66/66 byte-parity carve-out vs the v3.21.5 anchor) and 404 breadcrumb fix (named crumb + localized slug sentence, audited deltas); tfa-multi-factor T2 deterministic (capture-then-replay step-identity assert + T2b contrast, x20 harness); WAL-visibility **STO-01 refuted** (40 faithful-replay attempts, zero reproductions — **STO-02: no adapter change required**, no adapter/pg/schema touched); D-89 **diagnosed-and-retained** — four hypotheses UNRESOLVED, poll contract bounded (3/0 + 1/2), and the CI-load recurrence at publication (main-push run 47635835842, one red at `test/restore-instance.test.mjs:617`, 60 s pollDb timeout) accepted by the owner as **environment-class evidence** supporting the retained disposition — never relabeled fixed; upload-failure isolation stays `isolated-result-unknown`, routed to the next milestone. Single evidence ledger: `.planning/phases/153-close-out-gate-release-publication/153-EVIDENCE.md` (runs: tag `47635835715` fully green incl. docker-publish; main `47635835842` retained D-89 red). Suite baseline **3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0** (local qualifying run at the candidate; 33 = 32 + the named intentional `GSD_WAL_TRACE` default-off harness skip per D-01). [v3.21 shipped 2026-12-05, tag v3.21.5 → f326fde1: phases 145-147 — switcherTarget dedupe, wiki Playwright HTTP fence 10× retries=0, inert OIDC client getter removed, PATCH-ladder + backup-overlap flakes root-caused (×20 proofs), lint/format discharge; baseline then 3371/3339/0/32.]
+**Shipped:** v3.23 Leftovers Sweep — Transient Chase & Retained Items (2026-12-07; archive complete, phases preserved in place per the P9 `--no-archive-phases` route — release tag/ship pending separate authorization, intended next minor per AGENTS.md tagging rules). Phases 154–159 (17 plans): the four routed transients and both retained items reached terminal honest dispositions in one eight-row ledger — **FLK-05 fixed and qualified** (tx-join, red→green→20/20→gate 116/116 at `67670df1`, requalified at candidate `7a6eb2a4` after source-only hygiene repair of 625 lint errors); **FLK-03/04/06 keep-open** by owner adjudication with verbatim reopening triggers; **UPL-01 closed** `not reproduced in 30 isolated attempts` (D-15); **D89-01 environment-class NOT fixed** (owner-deadline-applied, SC1 explicitly UNMET by design, sealed reopening trigger); **WAL-02 permanent bounded non-fix** (WAL-SEQ 20/20 + WAL-PAIR 20/20 zero reproductions, standing watch ACTIVE, never retired). Final integrated qualification at candidate `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046`: ordinary gate full clean exit 0 **3384 tests / 3351 pass / 0 fail / 33 skipped** (skip multiset exact vs frozen 33-name reference), proof batch 20/20, lint/format/build green, D-06 attestation EMPTY (zero new flake signatures across the milestone). Owner @jmaillot `confirm-close` receipted at the UAT joint review (append-only receipt in `159-LEDGER.md`); DEF-158-01 (sibling-heuristic false negative) resolved at close with driver re-seal v2. Suite baseline unchanged: 3384/3351/0/33, exit 0. [v3.22 shipped 2026-12-06, tag `v3.22` → `feefd23b`: wiki search empty state + 404 breadcrumb, tfa T2 determinism, STO-01 refuted, D-89 diagnosed-and-retained; v3.21 shipped 2026-12-05, tag v3.21.5 → f326fde1: PATCH-ladder + backup-overlap flakes root-caused, lint/format discharge.]
 
 ## Current State
 
@@ -14,25 +14,17 @@
 
 **v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default shipped 2026-12-01** (4 phases, 130–133; audit PASSED — 13/13 requirements, E2E SSO complete ×3 modes; human UAT 3 PASS + 1 owner disposition). Boot-derived, fail-closed auth mode — secret-less PKCE by default, secret mode byte-identical, cert mode via PS256 private_key_jwt. Carried: inert `api.oidcMode` getter has no UI consumer.
 
-## Current Milestone: v3.23 Leftovers Sweep — Transient Chase & Retained Items
+## Current Milestone: (none — v3.23 shipped 2026-12-07, next milestone not yet planned)
 
-**Goal:** Root-cause and disposition every carried item from v3.21/v3.22 — no masking, per the v3.12/v3.13 protocol — and close out the retained findings.
-
-**Target features:**
-- **FLK chase** — root-cause the four routed transient CI flakes: groups-config-api EADDRINUSE :35055 (149), restore-overwrite :882 restore_lock (150), restore-overwrite :1003 outbox claims (151), uploadTooLarge 413 same-SHA divergence (151); starting evidence in each phase's deferred-items.md
-- **D-89 disposition** — next terminal bundle via the repaired `asReaderApi` probe seam (commit 40d7655a), routed to @jmaillot; either a discriminating capture resolves a hypothesis or the environment-class disposition stands finalized
-- **Upload-failure isolation** — take `isolated-result-unknown` (carried from 152-DISPOSITION) to a definite state: reproduced & isolated, or honestly non-reproducing with evidence
-- **WAL watch closure** — run the standing gated harness (`GSD_WAL_TRACE=1`), evaluate the watch condition, give the Phase 147 watch item a final disposition
-
-**Key context:** stabilization-only milestone (no new product features); protocol locked (root-cause with evidence first, bounded waits/deterministic sequencing, ×20 isolated proof, zero retry masking, zero assertion weakening); constraints carried: zero new runtime dependencies, zero DDL, zero pin moves; dormant seeds stay dormant (SEED-261203-7kp trigger not met, SEED-261119-f3w needs an access-control milestone).
+**v3.23 outcome:** all 10 requirements dispositioned — FLK-05/FLK-07/D89-01/WAL-02/UPL-01/QLG-01/QLG-02 complete; FLK-03/04/06 keep-open by owner adjudication (Known Gaps in MILESTONES.md). Carried forward to the next milestone: FLK-03 (reopens via traced same-signature red or verifiable Phase 149 raw logs), FLK-04 (reopened budget, subsequent session-cycle), FLK-06 (DEC-157-02-FLK-06 trigger); WAL-02 standing watch ACTIVE (any full local recurrence actionable); seeds dormant (SEED-261203-7kp trigger NOT met; SEED-261119-f3w needs an access-control milestone); 159 review findings IN-01/IN-02 advisory (`void SERVER_PATCH_TEMPLATE` suppress-pattern; `let claimsEligible` uninitialized-read hardening candidate).
 
 ## Next Milestone Goals
 
-**Standing candidates after v3.22 (owner-selected routing at close, 2026-12-06):**
-- **Suite-stabilization chase** — four documented transient CI flakes, routed to the next milestone per the v3.12/v3.13 root-cause-not-mask protocol: groups-config-api EADDRINUSE :35055 (149), restore-overwrite :882 restore_lock (150), restore-overwrite :1003 outbox claims (151), uploadTooLarge 413 same-SHA divergence (151). Starting evidence retained in each phase's deferred-items.md.
-- **D-89 retained item** — diagnosed-and-retained, four hypotheses UNRESOLVED (observer-error downgraded unlikely-during-poll by the 2026-12-06 CI capture's `errors: []` × 1492 ticks). The fork-probe evidence seam was REPAIRED post-audit (`asReaderApi` shim, commit 40d7655a, smoke-proven against the committed 60s call site); the next terminal bundle is fully discriminating and routes to @jmaillot.
-- **Upload-failure isolation** — stays `isolated-result-unknown` (carried from 152-DISPOSITION).
-- **Phase 147 WAL watch** — standing gated harness (`GSD_WAL_TRACE=1`) + watch condition active; STO-01 refuted at app level.
+**Standing candidates after v3.23 (owner routing at next milestone start):**
+- **Keep-open flakes** — FLK-03 (EADDRINUSE :35055, reopen via traced same-signature red or verifiable Phase 149 raw logs), FLK-04 (restore_lock :882, reopened budget per the 2026-12-06 ruling), FLK-06 (upload 413, DEC-157-02-FLK-06 trigger). Full evidence in the v3.23 disposition ledger (phases/159 evidence, preserved in place).
+- **WAL-02 standing watch** — ACTIVE after close; any full local recurrence is actionable; 40 historical + 40 new qualifying normals reported separately.
+- **Deferred follow-ups** — v3.23 UAT had none deferred; FLK-04 reopened budget routing is per-owner-ruling, not a UAT deferral.
+- **Advisory hardening candidates** — IN-01 (`void SERVER_PATCH_TEMPLATE` suppress-pattern, 156 driver), IN-02 (`let claimsEligible` uninitialized-read hardening, server.js).
 - Seeds dormant: SEED-261203-7kp (start/stop timer — trigger NOT met: needs logged-usage evidence; do not surface early); SEED-261119-f3w (domain admission rules — needs an access-control/invite/SSO milestone).
 
 **v3.20 — shipped 2026-12-04 (Time-Tracking MCP Tools, phase 144).** Standing candidates for the next milestone: the v3.17 wiki debt (dead `switcherTarget`, no search empty state, empty 404 breadcrumb anchor, no Playwright fence for the wiki); the inert `api.oidcMode` getter from v3.16; batched CI-flake stabilization (group-mappings PATCH ladder, tfa-multi-factor T2, backup-scheduler overlap — owner may raise `/tmp` usrquota or use `TMPDIR=/dev/shm`); v3.18's accepted eslint errors. **Not a candidate yet:** start/stop timer (SEED-261203-7kp) — its trigger (logged-usage evidence that preset logging underperforms) is NOT met; do not surface early.
@@ -1046,6 +1038,8 @@ No milestone is currently planned — scope v1.3 with `/gsd-new-milestone`.
 ## Requirements
 
 ### Validated
+
+- ✓ FLK-05, FLK-07, D89-01, WAL-02, UPL-01, QLG-01, QLG-02 — v3.23: FLK-05 root-caused (done-poll races enqueue; tx-join fix) qualified at 67670df1 and requalified at 7a6eb2a4; FLK-07 evidence discipline held across all six phases (zero retry masking, D-06 attestation EMPTY); D89-01 terminal environment-class disposition (owner-deadline-applied, SC1 UNMET by design, sealed trigger); WAL-02 permanent bounded non-fix with standing watch ACTIVE; UPL-01 closed not-reproduced in 30 isolated attempts; QLG-01 eight-row ledger owner-reviewed; QLG-02 qualified at 7a6eb2a4 (A2 clean 3384/3351/0/33) — owner `confirm-close` receipted — Phases 154–159
 
 - ✓ WUX-01, WUX-02 — Wiki search empty state (localized EN/FR zero-hit with browse-all
   recovery, distinct fetch-error state with retry, stale-async guard, `aria-live="polite"`

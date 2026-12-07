@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
-current_plan: Not started
-status: in-progress
+status: Awaiting next milestone
 stopped_at: Phase 158 complete — all phases complete
-last_updated: "2026-12-07T11:53:58.487Z"
-state_head: 3222475458dbb0ad0d6f0b22a766f62af02bda28
+last_updated: "2026-12-07T12:05:01.346Z"
+last_activity: 2026-12-07
+last_activity_desc: Milestone v3.23 completed and archived
+state_head: ebe984eb0f1194279e3f3300a69e59bb7293ae21
 progress:
   total_phases: 6
   completed_phases: 6
   total_plans: 17
   completed_plans: 17
-  percent: 83
 current_phase: 159
 current_phase_name: Disposition Ledger & Integrated Qualification
 ---
@@ -27,18 +27,10 @@ current_phase_name: Disposition Ledger & Integrated Qualification
 
 ## Current Position
 
-Current Plan: Not started
-Total Plans in Phase: 3
-
-- **Phase:** 159 (Disposition Ledger & Integrated Qualification) — 6th of 6 (154–159) — **COMPLETE (2026-12-07); milestone v3.23 ready to close**
-- **Plan:** 159-01 ✅ (sealed-evidence ingest), 159-02 ✅ closed with held checkpoint, 159-03 ✅ gap closure (2026-12-07)
-- **Outcome (159-03):** hygiene repaired source-only (625 → 0 eslint errors across the eight Phase 155–158 diagnostic modules + server.js `claimsEligible` initializer; exactly two Prettier hunks; config untouched) — candidate committed and measured at full SHA `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046`. Frozen reds first (`eslint server.js` exit 1 no-useless-assignment@4355, `prettier --check` exit 1); 158 controls + three audit-d89 stages green on repaired drivers before the server edit. **A2 ordinary gate: full clean exit 0 (3384/3351/0/33, 530 s)** — budget stop fired, cycle 2 never launched; skip multiset exact vs frozen reference (`d5dc5eee…`); proof batch `proof-159-03-server-hygiene` **20/20** (H01–H20, zero retries); lint/format/build green; D-15 34/33/0/1; D-06 reconciled EMPTY; ledger appendix append-only (prefix byte-identical to `fe2d153c`). **Current qualification verdict: qualified** — QLG-02 Complete (technical qualification only)
-- **Outcome (159-02):** integrated ordinary gate measured at `2a755699462024fe42159f036d65c4f19a1fbee0` — A1 first attempt full clean **exit 0 (3384/3351/0/33, 530 s)**, budget stop fired, zero reds, D-06 attestation EMPTY, skip multiset exact (33 = 32 carried + the named WAL harness skip), build PASS, SQLite D-15 PASS (34/33/0/1); `npm run lint` **FAIL 625** (624 Phase 155–158 driver errors + `server.js:4355` no-useless-assignment) and `format:check` **FAIL** (server.js) — pre-existing committed-tree properties, preserved unfixed; **Qualification verdict: not qualified** (QLG-02 unsupported on the hygiene component)
-- **Owner decision (D-18/D-19):** @jmaillot selected **`flag-items` → v3.23 close HELD** — four flags verbatim (1. lint/format not qualified; 2. 624 driver eslint errors under `.planning/phases/{155,156,157,158}/*/diagnostics/*.mjs`; 3. server.js hygiene, bytes identical to FLK-05 fix SHA `67670df1`; 4. D89-01 SC1 UNMET); receipt-only append at `fe2d153c` against reviewed revision `7acf1dd9` (26 insertions, 0 deletions)
-- **No D-22 audit handoff** (per plan: only on a supported close); **no release writes, pushes, tags, or archive moves**; P9 read-only preflight: 154 same-slug archive collision confirmed, `--no-archive-phases` route verified (`would_archive.phases: []` from receipt)
-- **Status:** D-89 decision actor (owner-deadline-applied) and SC1 (UNMET) unchanged by the receipt; WAL-02 standing watch ACTIVE; FLK-03/04/06 keep-open standing
-- **Next:** milestone v3.23 close — owner @jmaillot returned **`confirm-close`** (2026-12-07T10:54:14Z, UAT joint review of the revised packet; receipt appended to 159-LEDGER.md, append-only 13+/0− vs `05ab0be6`). Technical qualification at candidate `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046` accepted with retained exceptions: D89-01 SC1 UNMET (reopens only via sealed trigger), WAL-02 standing watch ACTIVE (never retired), FLK-03/04/06 keep-open. Close-out uses the verified P9 `--no-archive-phases` route with evidence paths preserved in place, then `/gsd-audit-milestone` v3.23 (D-22). Release v3.24 is a separate authorization.
-- **Progress:** ▰▰▰▰▰▰ 6/6 phases complete; 17/17 milestone plans closed; **owner `confirm-close` receipted — milestone v3.23 ready to complete** (D89-01 SC1 UNMET by design; WAL-02 watch ACTIVE; FLK-03/04/06 keep-open)
+Phase: Milestone v3.23 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-07 — Milestone v3.23 completed and archived
 
 ## Performance Metrics
 
@@ -153,3 +145,7 @@ Total Plans in Phase: 3
 - **Last action:** Executed 156-02 (bounded diagnosis: 2 loaded replays green, FLK-04 30/30 traced clean → owner-review; FLK-05 fresh natural red `diag-c1-FLK-05-iso-26-2649779` → fix route product-bug/high, frozen recipe; owner checkpoint answered — provide-historical-trace validated against the FLK-04 Baseline Signature, retained raw log evidence/150-full-suite.log sha256 f88368d6…, SHA honestly unrecorded, reopen ruling recorded; DECISIONS_AUDIT_OK; commits 50f6ce83→41f98697).
 - **Next step:** `/gsd-execute-phase 156` remaining plan → 156-03 (contrast/proof): FLK-05 authorized fix per FIX_ROUTE_OK; FLK-04 Wave-3 entry = reopened budget per owner ruling (see 156-ROUTE.md 'Recorded — FLK-04, 2026-12-06').
 - **Resume from:** 156-02-SUMMARY.md, 156-ROUTE.md (owner decision + reopen routing), evidence/attempts.jsonl.
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone

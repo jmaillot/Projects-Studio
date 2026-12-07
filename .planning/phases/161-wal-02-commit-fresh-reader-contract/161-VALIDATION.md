@@ -42,13 +42,13 @@ created: "2026-12-07"
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
 | 161-01-01 | 01 | 1 | ENV-02 SC1 | T-161-01 / — | Fail-first miss captured; operand audit predeclared | integration | `GSD_WAL_TRACE=1 GSD_WAL_TRACE_RUNS=1 GSD_WAL_TRACE_HELD_MODE=tx GSD_WAL_TRACE_HOLD_MS=0 GSD_WAL_TRACE_OUT=<fresh abs path> node --test test/wal-visibility-trace.test.mjs` | ✅ (harness exists; strict audit pending) | ⬜ pending |
-| 161-0x-0x | 0x | x | ENV-02 SC2 | — | Four separate facet verdicts per engine (SQLite + PG) | integration | Opt-in single-case fresh subprocess, per-engine backend mode | ❌ W0 | ⬜ pending |
-| 161-0x-0x | 0x | x | ENV-02 SC3 | T-161-02 / — | No checkpoint-as-barrier; reviewed allowable diff; owner gate for pragma/DDL | audit | Reviewed diff + post-hoc Step E trace command only | ✅ | ⬜ pending |
-| 161-0x-0x | 0x | x | ENV-02 SC4 | — | 20/20 first-attempt WAL-SEQ and WAL-PAIR; ledger recorded | integration | WAL-SEQ recipe; WAL-PAIR adds `--test-concurrency=2` and `test/group-mappings-api.test.mjs`; exact-SHA auditor | ✅ (ready to plan, not run) | ⬜ pending |
+| 161-04-01 / 161-04-02 | 04 | 4 | ENV-02 SC2 | T-161-10 / T-161-11 | Four separate facet verdicts per engine (SQLite + PG); pg-mode dev run (labeled tracer, not proof credit) + verdict-parity tests | integration | Opt-in single-case fresh subprocess, per-engine backend mode (`GSD_WAL_TRACE_BACKEND=pg`); scoring slots bound to 161-05-01 | ❌ W0 → created by 161-04-01 | ⬜ pending |
+| 161-03-01 / 161-03-03 | 03 | 3 | ENV-02 SC3 | T-161-02 / T-161-07 | No checkpoint-as-barrier; reviewed allowable diff; owner gate for pragma/DDL | audit | Reviewed diff + post-hoc Step E trace command only | ✅ | ⬜ pending |
+| 161-05-01 / 161-05-02 / 161-05-03 | 05 | 5 | ENV-02 SC4 | T-161-14 / T-161-15 | 20/20 first-attempt WAL-SEQ and WAL-PAIR; ledger recorded | integration | WAL-SEQ recipe; WAL-PAIR adds `--test-concurrency=2` and `test/group-mappings-api.test.mjs`; exact-SHA auditor | ✅ (ready to plan, not run) | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
-*(Task IDs are placeholders — the planner finalizes this map when PLAN.md files exist.)*
+*(Task IDs finalized by planner revision — plans 161-01 through 161-05 exist.)*
 
 ---
 
@@ -74,11 +74,11 @@ created: "2026-12-07"
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 30 s (harness tasks)
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references (SC2 pg harness created by 161-04-01 labeled dev run before any proof slot)
+- [x] No watch-mode flags
+- [x] Feedback latency < 30 s (harness tasks)
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** planner-revised — pending owner confirmation at Phase 161 execution checkpoints (Plan 01 Task 3 / Plan 05 Task 3)

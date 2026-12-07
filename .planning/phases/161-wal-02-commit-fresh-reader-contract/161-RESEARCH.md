@@ -231,16 +231,18 @@ SELECT count(*) FROM wal_fixture WHERE id = $1; -- new snapshot, 1
 | Fixture cleanup on the wrong database; wrong file joined as evidence | Tampering | Verify unique owned DB/schema and per-run identity before destructive commands; keep engine/machine cohorts separate. |
 | SQL interpolation or forced reused run output | Tampering / repudiation | Bound values, only generated/validated fixture identifiers, exclusive new output path and hash-linked immutable rows. |
 
-## Open Questions and Assumptions Log
+## Open Questions and Assumptions Log (RESOLVED)
 
-1. **Real PG acquisition:** owner authorization/endpoint is needed now; no version recorded. Full server replay feasibility on the selected disposable PG is untested. If parity cannot execute, retain UNMET rather than changing the claim.
-2. **CI exact recipe:** existing workflow and logs establish runner class, not an approved, pinned recipe on a particular runner. Confirm how to launch non-publishing first-attempt jobs and how to return to equivalent runner identity for a CI-only miss. Do not push/tag as a workaround.
-3. **Release identity:** owner/orchestrator must resolve separate release mismatch and choose exact qualification coordinates. A dirty lockfile is not a candidate.
-4. **Root cause:** no Phase 161 run was launched in this research; shared-handle transaction ownership and WAL timing are investigation hypotheses only. Keep pragma/DDL freeze; only measured evidence can justify amendment. No route note should claim a fix, retirement or joint consent yet.
+Each question below records its resolution ROUTE assigned at plan-phase. Resolutions name *where* the answer is decided, not the answer itself — the diagnosis (Q4/D-04) is deliberately not preanswered.
+
+1. **Real PG acquisition:** owner authorization/endpoint is needed now; no version recorded. Full server replay feasibility on the selected disposable PG is untested. If parity cannot execute, retain UNMET rather than changing the claim. — **RESOLVED (route): owner gate** — Plan 01 Task 3 re-checks availability at plan-phase and records the decision/escalation row; if unreachable, the D-29/D-31 SQLite-only route is predeclared with the pg facet of SC2 honestly UNMET.
+2. **CI exact recipe:** existing workflow and logs establish runner class, not an approved, pinned recipe on a particular runner. Confirm how to launch non-publishing first-attempt jobs and how to return to equivalent runner identity for a CI-only miss. Do not push/tag as a workaround. — **RESOLVED (route): owner gate** — Plan 01 Task 3 confirms the authorized launch path (or records a denial/deviation row); Plan 02 Task 2 executes the CI cycle only through that authorized path.
+3. **Release identity:** owner/orchestrator must resolve separate release mismatch and choose exact qualification coordinates. A dirty lockfile is not a candidate. — **RESOLVED (route): owner gate** — Plan 01 Task 3 gate 3 decides between upstream resolution and a separately qualified allowlisted-only candidate; no post-fix proof slot is reserved before this decision is recorded.
+4. **Root cause:** no Phase 161 run was launched in this research; shared-handle transaction ownership and WAL timing are investigation hypotheses only. Keep pragma/DDL freeze; only measured evidence can justify amendment. No route note should claim a fix, retirement or joint consent yet. — **RESOLVED (route): diagnosis deliverable** — Plan 02 Task 1-2 execute the sealed hunt; a qualifying miss produces `161-DIAGNOSIS.md` (Plan 02 Task 3, Branch A) which is the sole credit basis for the fix (D-04). The cause is NOT predetermined; green negatives stop-and-escalate (Branch B).
 
 | ID | Assumption to verify | Risk if wrong |
 |---|---|---|
-| A1 | `[ASSUMED]` The full existing held-upload server fixture can run on the selected dedicated PG target with test-harness-only changes. Confirm with the authorized tracer; do not assume production topology is equivalent. | PG proof may need a separately disclosed fixture recipe and owner disposition before slots. |
+| A1 | `[ASSUMED]` The full existing held-upload server fixture can run on the selected dedicated PG target with test-harness-only changes. Confirm with the authorized tracer; do not assume production topology is equivalent. — **RESOLVED (route): labeled tracer** — Plan 04 Task 1 runs ONE pg-mode development run end-to-end as a labeled dev run (never spent as proof credit), confirming A1 before Plan 05 proof slots; failure surfaces an owner disposition before slots. | PG proof may need a separately disclosed fixture recipe and owner disposition before slots. |
 
 ## Sources and Metadata
 

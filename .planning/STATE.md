@@ -4,9 +4,9 @@ milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 current_plan: 4
 status: in-progress
-stopped_at: Completed 158-03-PLAN.md
-last_updated: "2026-12-07T00:52:00.000Z"
-state_head: 7f4b1490291cd4ced476afecc7031426cd3d5965
+stopped_at: Completed 158-04-PLAN.md
+last_updated: "2026-12-07T01:05:00.000Z"
+state_head: 40c1fb56ea1759bba75ac409b3f595cd64ea3298
 progress:
   total_phases: 6
   completed_phases: 3
@@ -30,10 +30,10 @@ Current Plan: 4
 Total Plans in Phase: 4
 
 - **Phase:** 157 (Upload 413 Chase & Isolation Verdict) — 4th of 6 (154–159) — **COMPLETE (2026-12-06)**
-- **Plan:** 157-01 ✅, 157-02 ✅ (owner decision DEC-157-02-FLK-06), 157-03 ✅ — all closed; **158-01 ✅, 158-02 ✅, 158-03 ✅** — 158-04 pending
-- **Outcome (158-03):** WAL-02 closed — 40/40 fresh qualifying normals (WAL-SEQ 20/20 + WAL-PAIR 20/20), DEC-158-WAL permanent bounded non-fix (P7 environment-class, high), Phase 151 standing trigger verbatim preserved, watch NOT retired; zero product source edits; STO-02 untouched
+- **Plan:** 157-01 ✅, 157-02 ✅ (owner decision DEC-157-02-FLK-06), 157-03 ✅ — all closed; **158-01 ✅, 158-02 ✅, 158-03 ✅, 158-04 ✅** — Phase 158 plans complete (phase gate pending)
+- **Outcome (158-04):** both lanes sealed independently on admissible negative branches — D-89 closure-record (environment-class NOT fixed, DEC-158-D89 owner-deadline-applied, candidateSha=null, zero qualification slots, SC1-unmet retained) + WAL closure-record (DEC-158-WAL permanent bounded non-fix, candidateSha=null, 40/40 valid new normals, trigger verbatim, watch not retired); `CLOSURE_AUDIT_OK`; zero product bytes touched; exact-SHA Phase 159 handoff contains NO candidates to compose
 - **Outcome:** UPL-01 closed (not reproduced in 30 isolated attempts, D-15); FLK-06 keep-open per DEC-157-02-FLK-06 with reopening trigger; zero reds in 31/31 slots; zero proof credit; live product tree untouched
-- **Next:** Phase 158 (D-89 & WAL Dispositions)
+- **Next:** Phase 159 (Disposition Ledger & Integrated Qualification) — ingest the two sealed 158 records; owns integration, ordinary `npm test`, P9 non-overwriting archive preflight
 - **Status:** Phase 155 **complete as a blocked close** — discriminator ran (0 leakage in 722 boots, no mechanism), route owner-review/keep-open signed by owner 2026-12-06; reopening trigger standing; Phase 159 owns the ledger entry
 - **Progress:** ▰▰▰▱▱▱ 3/6 phases complete; 3/3 Phase 155 plans closed
 
@@ -60,6 +60,7 @@ Total Plans in Phase: 4
 | Phase 158 P01 | ~40min (tasks 01-02; 03 = human checkpoint) | 2 of 3 tasks | 6 files |
 | Phase 158 P02 | ~45min | 3 tasks | 68 files |
 | Phase 158 P03 | ~27min | 2 tasks | 9 files |
+| Phase 158 P04 | ~12min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -90,6 +91,9 @@ Total Plans in Phase: 4
 - [Phase 158]: 158-03: DEC-158-WAL — both sealed WAL recipes replayed once on unchanged bytes (600 s watchdogs never fired); WAL-SEQ 20/20 + WAL-PAIR 20/20 operand-validated qualifying normals (0 reproductions, 0 invalid), reported separately from the historical 40+4
 - [Phase 158]: 158-03: WAL-02 disposition = permanent bounded non-fix, NOT REPRODUCED under these exact conditions, NOT fixed, no candidate, zero proof credit; P7 cause class environment-class (confidence high); full local recurrence actionable; standing Phase 151 trigger verbatim; watch NOT retired; STO-02 untouched
 - [Phase 158]: 158-03: WAL-PAIR sibling completion independently proven from raw tap (31/31 pass = 30 sibling tests + WAL harness N=20 at 75.9 s); ledger heuristic false negative (spec reporter prints no file names) logged dormant as DEF-158-01 — driver stays sealed, evidence immutable
+- [Phase 158]: 158-04: D-89 closure-record sealed — environment-class NOT fixed (DEC-158-D89 owner-deadline-applied), candidateSha=null, zero qualification invocations/proof credit, trigger verbatim; SC1 stays explicitly UNMET and phase acceptance on the repaired-seam criterion stays blocked (reconcile-gap semantics carried to Phase 159)
+- [Phase 158]: 158-04: WAL closure-record sealed independently — DEC-158-WAL permanent bounded non-fix on 40 separately accounted valid new normals (never blended with the historical 40+4), candidateSha=null, zero qualification slots, Phase 151 trigger verbatim, local recurrence actionable, standing watch NOT retired
+- [Phase 158]: 158-04: closure audit green (CLOSURE_AUDIT_OK) — both records joined read-only; skip canary green with all GSD_WAL_TRACE* scrubbed (exactly one named # SKIP, N=20); protected sources byte-identical task-start vs live (poll contract 3/0 + 1/2 unchanged); Phase 159 handoff contains NO candidates to compose from either lane
 
 ### Phase 158 decisions (Wave 0)
 
@@ -117,13 +121,13 @@ Total Plans in Phase: 4
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T00:52:00.000Z
-**Stopped at:** Completed 158-03-PLAN.md
-**Resume file:** .planning/phases/158-d-89-wal-dispositions/158-03-SUMMARY.md
+**Last session:** 2026-12-07T01:05:00.000Z
+**Stopped at:** Completed 158-04-PLAN.md
+**Resume file:** .planning/phases/158-d-89-wal-dispositions/158-04-SUMMARY.md
 
-- **Last action:** Executed 158-03: WAL-SEQ replay (commit 8aeeaff1, 20/20 qualifying normals, AUDIT_WAL_OK batch) and WAL-PAIR replay (commit 7f4b1490, 20/20 qualifying normals, sibling completion independently proven); DEC-158-WAL appended below the sealed route marker — permanent bounded non-fix, P7 environment-class (high), Phase 151 trigger verbatim, watch not retired; audit-wal route/batch green after append, controls 60/60; 158-03-SUMMARY.md written; ROADMAP/REQUIREMENTS/STATE updated.
-- **Next step:** Plan 158-04 (closure) — reconcile phase acceptance: D-89 SC1-unmet retention + WAL-02 DEC-158-WAL disposition + Phase 159 handoff (trace artifact locations, triggers verbatim).
-- **Blocked on:** none for the WAL lane; D-89 SC1 gap remains a live block on phase acceptance per 158-02 (158-04 owns reconciliation).
+- **Last action:** Executed 158-04 (closure): D-89 closure-record sealed (commit 25727c57, `AUDIT_D89_OK stage=terminal`) and WAL closure-record sealed independently (commit 40c1fb56, `AUDIT_WAL_OK stage=terminal`); skip canary green (one named # SKIP with GSD_WAL_TRACE* scrubbed); `audit-closure` → `CLOSURE_AUDIT_OK`; protected sources byte-attested task-start vs live; 158-04-SUMMARY.md written with the exact-SHA Phase 159 handoff (`candidateSha=null` both lanes, no composition); ROADMAP (4/4 summaries), REQUIREMENTS (D89-01 ✅) and STATE updated.
+- **Next step:** Phase 159 (Disposition Ledger & Integrated Qualification) — ingest the two sealed 158 records (route files + qualification ledgers + hash-linked raw + verbatim triggers), integrate into the disposition ledger, run the unchanged ordinary `npm test` gate, and perform the P9 non-overwriting archive preflight. Phase 158's phase gate itself remains pending (SC1 retention documented).
+- **Blocked on:** nothing for Phase 159 entry; D-89 SC1 gap remains the standing block on phase acceptance per the sealed reopening trigger (next discriminating bundle from either restore family reopens the record).
 
 - **Last action:** Executed 158-01 tasks 01-02: driver.mjs (dual-lane validators, 57 green controls, spawns=0/campaignRows=0) committed 590ec25f; manifest + both route prefixes + historical index sealed, PREFLIGHT_OK watchSlots=30 walHistorical=40+4, AUDIT_D89_OK/AUDIT_WAL_OK, committed 8b6dca90. SUMMARY written; zero real slots.
 - **Next step:** Task 158-01-03 (checkpoint:human-action): @jmaillot + orchestrator demonstrate the timed 60 s practice expiry-and-resume in the real channel, record `evidence/checkpoint-preflight.json`, verify `driver.mjs audit-preflight --require-checkpoint` → `PREFLIGHT_OK checkpoint=verified`; then Wave 1 = 158-02 (D-89 watch).

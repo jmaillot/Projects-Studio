@@ -1,11 +1,30 @@
 {
   "protocol": ".planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md",
-  "anchorSha": "91f0fc8f17d33a61ff33d4a0232fbc09da882537",
+  "anchorSha": "7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046",
   "ancestorSha": "40d7655a",
   "nodeMinMajor": 24,
   "frozenAtUtc": "2026-12-06T23:27:39.988Z",
   "sealedByPlan": "158-01",
-  "driverSha256": "16b1de35079b46e86abadda1cba2517afe88b4ee3b6175e6b3f94ba504d482c9",
+  "driverSha256": "1d077fc586b0824c3a8ff6459782c914ab76edfd411732b7300162962dc214f2",
+  "reseal": {
+    "version": 2,
+    "atUtc": "2026-12-07T11:47:20Z",
+    "reason": "DEF-158-01 fix + post-159-03 rebase of the identity seal. (a) wal-replay sibling heuristic replaced: the /group-mappings-api/ file-path match never fires under Node >=20 spec reporter (names, not paths) — the recorded WAL-PAIR sibling-tests-NOT-visible-in-tap row stays in the immutable ledger per the DEF-158-01 disposition; the fixed heuristic detects the sibling suite by its stable leading test name ('unauthenticated GET → 401 before any data read') or by the ℹ tests tally >= 31 (30 sibling + 1 WAL harness). (b) anchorSha moved from 91f0fc8f to the owner-qualified candidate 7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046 (159-03 hygiene repair, verdict qualified, owner confirm-close 2026-12-07): all protected paths are byte-identical to the worktree at the new anchor (identity values recomputed, server.js diff-empty). Prior seal preserved below; historical ledger rows, receipts and raw evidence are untouched and remain attributed to their launch-time driver identity 16b1de35.",
+    "priorSeal": {
+      "frozenAtUtc": "2026-12-06T23:27:39.988Z",
+      "sealedByPlan": "158-01",
+      "anchorSha": "91f0fc8f17d33a61ff33d4a0232fbc09da882537",
+      "driverSha256": "16b1de35079b46e86abadda1cba2517afe88b4ee3b6175e6b3f94ba504d482c9",
+      "serverJsIdentityAtPriorAnchor": "56edd8b3a868437579300f79636566699d930824fcc7caa7bfe6b6621ac2ddd9"
+    },
+    "postResealChecks": {
+      "controls": "CONTROLS_OK spawns=0 campaignRows=0 (60/60)",
+      "auditD89Route": "AUDIT_D89_OK stage=route rows=94",
+      "auditWalRoute": "AUDIT_WAL_OK stage=route rows=6",
+      "eslint": "exit 0",
+      "prettier": "exit 0"
+    }
+  },
   "overlay": {
     "file": "test/restore-instance.test.mjs",
     "scope": "one hunk — the Boot B readiness callback in the named D-89 poll site only; probeRow/predicate/helpers/timers untouched",
@@ -279,7 +298,7 @@
   "notFixedBar": "otherwise environment-class NOT-fixed with reopening trigger",
   "protectedSourceIdentities": {
     "db-adapter.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "server.js": "56edd8b3a868437579300f79636566699d930824fcc7caa7bfe6b6621ac2ddd9",
+    "server.js": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "test/restore-instance.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "test/restore-routes.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "test/wal-visibility-trace.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

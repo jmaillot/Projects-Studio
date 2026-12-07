@@ -95,7 +95,7 @@ const WAL_TEST = path.join(REPO_ROOT, 'test/wal-visibility-trace.test.mjs');
 /* frozen identity, budgets and contracts                             */
 /* ------------------------------------------------------------------ */
 
-const ANCHOR = '91f0fc8f17d33a61ff33d4a0232fbc09da882537';
+const ANCHOR = '7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046';
 const ANCESTOR = '40d7655a'; // asReaderApi seam repair; must be an ancestor of ANCHOR
 const NODE_MIN_MAJOR = 24;
 const POLL_DEADLINE_MS = 60000;
@@ -1616,7 +1616,21 @@ async function walReplay({ shape }) {
       provenance: `wal-${shape}`,
     });
     const siblingRan = shape === 'paired'
-      ? /group-mappings-api/.test(fs.readFileSync(exit.stdoutPath, 'utf8'))
+      ? (() => {
+          /* DEF-158-01 fix: the old heuristic (/group-mappings-api/ file-path
+             match) never fires under Node >=20's spec reporter, which prints
+             test names, not file paths — producing the recorded
+             sibling-tests-NOT-visible-in-tap false negative on WAL-PAIR
+             (raw tap: tests 31 / pass 31). Detect the sibling suite by its
+             stable leading test name, or by the ℹ tally covering the 30
+             sibling tests + 1 WAL harness test. The historical
+             sibling-tests-NOT-visible-in-tap rows stay in the immutable
+             ledger as recorded (DEF-158-01 disposition, 158-ROUTE-WAL.md). */
+          const tap = fs.readFileSync(exit.stdoutPath, 'utf8');
+          if (tap.includes('unauthenticated GET → 401 before any data read')) return true;
+          const tally = /ℹ tests (\d+)/.exec(tap);
+          return tally !== null && Number(tally[1]) >= 31;
+        })()
       : null;
     appendLedger(ledger, {
       kind: 'wal-outcome-raw', lane: 'wal', slotId: launchId, cohort: shape,

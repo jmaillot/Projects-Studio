@@ -2,6 +2,19 @@
 
 ## DEF-158-01: `walReplay` sibling-completion heuristic false negative (driver.mjs, not fixed)
 
+> **RESOLVED 2026-12-07** (milestone close, owner-directed): the heuristic was fixed and the
+> driver re-sealed under manifest reseal v2 (see `diagnostics/manifest.json` → `reseal`). The
+> fix detects the sibling suite by its stable leading test name
+> (`unauthenticated GET → 401 before any data read`) or by the `ℹ tests` tally ≥ 31
+> (30 sibling + 1 WAL harness) — never by file path. Anchor seal moved to the owner-qualified
+> candidate `7a6eb2a4` (159-03 hygiene repair; prior seal `91f0fc8f`/driver `16b1de35` preserved
+> in `priorSeal`). Post-reseal checks green: `PREFLIGHT_OK watchSlots=30 walHistorical=40+4`,
+> `CONTROLS_OK` 60/60, `AUDIT_D89_OK`/`AUDIT_WAL_OK` routes, eslint/prettier exit 0.
+> The historical WAL-PAIR `sibling-tests-NOT-visible-in-tap` ledger row is untouched and remains
+> attributed to its launch-time driver identity, per the original disposition below.
+
+## DEF-158-01 (original): `walReplay` sibling-completion heuristic false negative (driver.mjs, not fixed)
+
 - **Found during:** Task 158-03-02 (WAL-PAIR replay, 2026-12-07).
 - **Observation:** The sealed driver's sibling-detection heuristic
   (`/group-mappings-api/.test(stdout)`) recorded

@@ -253,3 +253,29 @@ Qualification verdict: not qualified
 - **Single decision surface:** this committed ledger revision is the complete review packet — the eight disposition rows with explicit unresolved entries, the append-only red index (R1–R5) with controls (C1–C6) kept apart, the D-06 final attestation (EMPTY, attested above), the qualification receipts (measured SHA, exact command, native exit and footer, 33-skip reconciliation), the hygiene results with read-only failure attribution, the engine attribution (SQLite local green; live PG cited from Phase 156 at the exact fix SHA only), the D89-01 SC1-UNMET exception and the WAL-02 ACTIVE standing watch, and the P9 outcome above. One owner decision covers all rows, proof, exceptions, and the verdict — no per-row requests, no deadline (D-18/D-19). An explicit acknowledgment of the not-qualified verdict does **not** satisfy QLG-02 or license completion; only a `confirm-close` with the retained exceptions, or `flag-items` with the items to address, advances (or holds) the milestone.
 - **D-22 handoff (recorded, not executed):** after a supported Phase 159 close, `/gsd-audit-milestone` for v3.23 — honest audit gaps preserved (FLK-03/04/06 not fixed; the Phase 158 D-89 SC1 gap). If the milestone is later completed: the verified `--no-archive-phases` route above, evidence paths retained.
 - **Release is a separate authorization before any push — Phase 159 performs zero version writes, pushes, or tags.** Any later release must synchronize the package manifest, both lock versions, CHANGELOG, and the release-identity version pin in a separately authorized release scope, without weakening the gate (the current release-identity test pins 3.22.1 — a package-only bump fails the unchanged ordinary gate), and must actually qualify the changed release bytes. Tag discipline per repo AGENTS.md: inspect existing tags, take the next available minor (intended `v3.24`), annotate the pushed SHA, never reuse or move a tag, confirm `docker-publish` via `gh run list --repo jmaillot/Projects-Studio --limit 1`, and report failures without deleting or retagging.
+
+## Owner decision receipt (159-02 Task 3 — joint milestone-close decision, D-18 / D-19)
+
+- **Owner:** @jmaillot — attributable interactive response to the blocking-human checkpoint (plan 159-02, Task 3).
+- **Receipt recorded UTC:** 2026-12-07T07:51:19Z (continuation executor, `date -u`).
+- **Decision:** `flag-items` — **flag items and hold** (plan option `flag-items`). Per D-18/D-19, a flag means hold.
+- **Measured SHA under review:** `2a755699462024fe42159f036d65c4f19a1fbee0`.
+- **Reviewed ledger revision:** `7acf1dd9` — `docs(159-02): owner-review ledger revision — P9 preflight recorded, safe no-archive route verified`.
+- **Evidence recheck at receipt time:** `git diff --exit-code 67670df1e8ef7be04671be58cd891f18aacab057 HEAD -- . ':!.planning'` → exit 0 (integrated non-planning tree still equals the FLK-05 fix tree); verdict line unchanged (`Qualification verdict: not qualified`). This section appends the receipt only — no reviewed content (rows, verdict, P9 outcome, review mechanics) was revised.
+
+### Flagged entries (owner's selection, verbatim, with reasons)
+
+1. **"Lint/format not qualified"** — the qualification verdict line itself; hygiene must be repaired before close can be reconsidered.
+2. **"Driver lint debt"** — the 624 eslint errors in the Phase 155–158 diagnostic drivers under `.planning/phases/{155,156,157,158}/*/diagnostics/*.mjs`.
+3. **"server.js hygiene"** — pre-existing `no-useless-assignment` + Prettier flags in `server.js` (bytes identical to the FLK-05 fix SHA `67670df1`).
+4. **"D89-01 SC1 UNMET"** — environment-class not fixed, owner-deadline-applied.
+
+### Consequence (binding)
+
+- **Milestone v3.23 close: HELD.** Close-out cannot advance until the flagged items are addressed under owner direction.
+- **No D-22 audit handoff** — per plan: "Hand off to the D-22 audit only on a supported close." There is no supported close here.
+- The qualification verdict `not qualified` stands unchanged (QLG-02 unsupported on the hygiene component); the historic D-89 decision actor (owner-deadline-applied) and SC1 status (UNMET) are unchanged by this receipt; the WAL-02 standing watch stays ACTIVE.
+- No release writes, pushes, tags, archive moves, or milestone completion were executed. The P9 `--no-archive-phases` route (verified read-only in the review packet above) remains the only binding completion route for any later supported close.
+
+---
+*Owner decision receipt: 159-02 Task 3 (`flag-items` — hold). Milestone v3.23 close HELD.*

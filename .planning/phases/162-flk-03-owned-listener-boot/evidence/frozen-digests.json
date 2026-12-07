@@ -1,0 +1,16 @@
+{
+  "frozenAt": "2026-12-07T21:41:56.748Z",
+  "driverSha256": "d23f4eecaa9788ca05b247f8653d420119399b41aea9d6e15a6f7e91598d6605",
+  "captureSha256": "fbb1ec7554bfbe1beb23f860a6c100dd3692aef9476150922955bd90038dacfb",
+  "auditSha256": "b9633d229176497c351687475d927dfdc897952a8a27a0d5631e9b8a33a70cbb",
+  "sourcePin": "878c85cdcb0b7e81ea4e4638b55ba46afbae9f88",
+  "pinIsAncestorOfHead": true,
+  "seamCleanVsPin": true,
+  "nonPlanningTreeClean": true,
+  "treeHeadAtFreeze": "2b65e4fda2f79a22c029502a403fc276092a3556",
+  "calibrationRunIds": [
+    "cal-pos-2026-12-07T21-41-54-537Z-3168104",
+    "cal-ref-2026-12-07T21-41-55-268Z-3168104"
+  ],
+  "note": "Wave 2 prerequisite: launch validates this file + re-derives digests before every sealed cell (T-162-01)"
+}

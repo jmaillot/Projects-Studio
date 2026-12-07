@@ -67,3 +67,17 @@ is an append-only logged amendment, never an in-place rewrite.
 - **Predeclared precondition row (D-15):** availability `UNCONFIRMED (pending Plan 160-04 inventory)`.
 - **Protocol:** adopted by reference — `.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md` (P1–P9, D-01–D-08).
 - **Reopening trigger (verbatim, sealed, via [159-LEDGER.md:86](../../milestones/v3.23-phases/159-disposition-ledger-integrated-qualification/159-LEDGER.md)):** "the next discriminating bundle from either restore family reopens the record"
+
+---
+
+## Amendment 1 (2026-12-07) — D-15 precondition resolution (Plan 160-04, append-only per D-11)
+
+Resolves the `UNCONFIRMED (pending Plan 160-04 inventory)` placeholder rows above. Sealed lane text untouched.
+
+| Lane | D-15 precondition (resolved) | Evidence |
+|---|---|---|
+| FLK-03 | `CONFIRMED` (CI runner class) | availability inventory row 5 (gh auth + healthy CI) |
+| FLK-04 | `CONFIRMED` (CI runner class) | availability inventory row 5 |
+| FLK-06 | `CONFIRMED` (CI runner class) | availability inventory row 5 |
+| WAL-02 | `CONFIRMED` (local machine + CI runner class; node v24.21.0 parity) | inventory rows 1, 2, 5 |
+| D89-01 | `UNCONFIRMED — escalation: owner-gated` (storage CONFIRMED 4.1G /tmp free; real non-matrix PostgreSQL unreachable — probe-only per Assumption A1; acquisition is an owner decision per D-16) | inventory row 6 |

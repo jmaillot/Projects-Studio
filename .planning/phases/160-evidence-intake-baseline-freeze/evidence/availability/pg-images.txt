@@ -1,0 +1,5 @@
+postgres:16-alpine
+postgres:18-alpine
+postgres:17-alpine
+supabase/postgres:17.6.1.136
+postgrest/postgrest:v14.17

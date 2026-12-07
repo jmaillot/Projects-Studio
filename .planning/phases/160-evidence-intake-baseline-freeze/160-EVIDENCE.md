@@ -106,3 +106,28 @@ Capture-only baseline witnesses (zero live runs, D-04) — per-item hash-linked 
 - Digest sweep: all 5/5 stdout files re-hashed at 2026-12-07T14:22:03Z — every recomputed digest equals the recorded one (sha256sum -c over the full checklist, zero sample-skip). Zero mismatches.
 - Identity bar (D-08): unknown fields preserved as unknown with their sealed-source citations (flk-03 identity trace fields, flk-04 originating SHA, flk-06 job/stage coordinates) — never invented.
 - Zero-execution attestation maintained (D-04): witnesses captured from sealed records only.
+
+## Availability inventory (Plan 160-04, append-only)
+
+Facts-only probes (D-13); no server boots, no test runs, no restore-state touches (Pitfall 4). Raw outputs in `evidence/availability/`, one jsonl row per probe.
+
+| Probe | Result | D-14 verdict |
+|---|---|---|
+| node --version | v24.21.0 | CONFIRMED — sealed-toolchain parity |
+| docker server | 29.9.3; postgres:16/17/18-alpine images local | CONFIRMED — PG probe vehicle usable |
+| df /tmp | tmpfs 7.5G, 4.1G free (matches earlier observation) | CONFIRMED for D89-01 needs (158 campaigns ran in this env) |
+| df / | 132G free | CONFIRMED |
+| gh auth + CI | jmaillot authenticated; CI workflow healthy (recent 12m success) | CONFIRMED — CI-class runner exists |
+| real PostgreSQL | no containers, no processes, TCP 5432/5433/5434 closed | UNCONFIRMED — **escalation: owner-gated** (A1 probe-only; spin-up = acquisition decision, D-16) |
+
+**D89-01 storage comparison:** D89-01 instance-seam diagnostics require disposable restore instances + slot stdout capture — the 158 campaign slots ran in this exact environment within /tmp; 4.1G free is adequate. Real-PostgreSQL reachability remains the open item for its campaigns (escalation above).
+
+### D-15 precondition resolutions (append-only amendments, D-11/D-16)
+
+Applied 2026-12-07T2026-12-07T14:23:40Z as logged amendments to 160-CONTRACTS.md — new content hash below; sealed text never rewritten in place.
+
+- **WAL-02:** `CONFIRMED` — local machine + CI runner class available; standing-harness conditions (same machine/runner, node parity v24.21.0) present. Evidence: inventory rows 1, 2, 5.
+- **D89-01:** `UNCONFIRMED — escalation: owner-gated` — storage CONFIRMED, but real (non-matrix) PostgreSQL unreachable (probe-only per A1); owner decides acquisition before Phase 165 campaigns. Phase 160 closes honestly with this lane unconfirmed (D-16 — does not block phase close).
+- **FLK-03 / FLK-04 / FLK-06:** `CONFIRMED` (CI runner class) — CI workflow healthy + authenticated gh; evidence: inventory row 5.
+
+**Amendment 1 content hash (D-11):** `ce91255fddbe0a524b7d6c1a689911f4c62d0a6e0198ba2151f0b9540dbddf56` (sha256 of 160-CONTRACTS.md after Amendment 1)

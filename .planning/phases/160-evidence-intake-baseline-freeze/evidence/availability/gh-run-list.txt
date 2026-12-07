@@ -1,0 +1,3 @@
+completed	success	chore(release): 3.22.1 — D-89 evidence-seam repair + v3.22 close-out …	pages	main	push	47653286477	35s	2026-12-06T13:09:12Z
+completed	success	chore(release): 3.22.1 — D-89 evidence-seam repair + v3.22 close-out …	CI	main	push	47653286376	12m1s	2026-12-06T13:09:12Z
+completed	success	chore(release): 3.22.1 — D-89 evidence-seam repair + v3.22 close-out …	CI	v3.22.1	push	47653285550	12m31s	2026-12-06T13:09:12Z

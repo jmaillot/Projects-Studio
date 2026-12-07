@@ -50,7 +50,7 @@ Plans:
   3. No checkpoint-as-barrier is used; checkpointing exists only at a physical file publication boundary if evidence demands it (any zero-DDL relaxation flagged at plan-phase and owner-approved)
   4. WAL-SEQ and WAL-PAIR proof slots run 20/20 first-attempt with no retries, and the standing watch retirement is recorded for the Phase 167 ledger
 
-**Plans**: 4/5 plans executed
+**Plans**: 5/5 plans executed
 
 Plans:
 **Wave 1**
@@ -66,7 +66,7 @@ Plans:
 - [x] 161-04-PLAN.md — Harness pg backend mode (engine-parameterized Step A–E, 4-facet parity, baseline-drift guard)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 161-05-PLAN.md — Proof slots 20/20 ×4 batches, ordinary qualification gate, watch-retirement record + owner receipt
+- [x] 161-05-PLAN.md — Proof slots 20/20 ×4 batches, ordinary qualification gate, watch-retirement record + owner receipt
 
 ### Phase 162: FLK-03 Owned Listener & Boot
 
@@ -152,7 +152,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 160. Evidence Intake & Baseline Freeze | 0/0 | Not started | - |
-| 161. WAL-02 Commit & Fresh-Reader Contract | 4/5 | In Progress|  |
+| 161. WAL-02 Commit & Fresh-Reader Contract | 5/5 | In Progress|  |
 | 162. FLK-03 Owned Listener & Boot | 0/0 | Not started | - |
 | 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
 | 164. FLK-06 Upload Completion & Cleanup | 0/0 | Not started | - |

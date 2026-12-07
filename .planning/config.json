@@ -20,5 +20,16 @@
   },
   "git": {
     "allow_default_branch_commits": true
-  }
+  },
+  "gsd-planner": "inferhub/combo/deepseek-v4-1",
+  "gsd-phase-researcher": "inferhub/combo/deepseek-v4-1",
+  "gsd-project-researcher": "inferhub/combo/deepseek-v4-1",
+  "gsd-research-synthesizer": "inferhub/combo/deepseek-v4-1",
+  "gsd-plan-checker": "inferhub/combo/deepseek-v4-1",
+  "gsd-code-reviewer": "inferhub/combo/deepseek-v4-1",
+  "gsd-verifier": "inferhub/combo/deepseek-v4-1",
+  "gsd-integration-checker": "inferhub/combo/deepseek-v4-1",
+  "gsd-executor": "inferhub/combo/glm-5-3-flash",
+  "gsd-debugger": "inferhub/combo/glm-5-3-flash",
+  "gsd-code-fixer": "inferhub/combo/glm-5-3-flash"
 }

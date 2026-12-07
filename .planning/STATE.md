@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
+current_plan: 4
 status: in-progress
-stopped_at: Phase 158 plan 01 COMPLETE (checkpoint cleared) — resuming Wave 1 plan 158-02
-last_updated: "2026-12-07T00:00:00.000Z"
-state_head: 8b6dca9075e29a4cd5dbcd9618a3e263a4c70f83
+stopped_at: Completed 158-02-PLAN.md
+last_updated: "2026-12-07T00:39:29.918Z"
+state_head: f6b81861ad87530bd30024d8060b26d6ea757dab
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 14
-  completed_plans: 10
-current_phase_name: D-89 & WAL Dispositions
+  completed_plans: 12
 current_phase: 158
-current_plan: "01 — Wave 0 tasks 01-02 complete; task 03 checkpoint pending"
+current_phase_name: D-89 & WAL Dispositions
 ---
 
 # STATE.md — Projects Studio
@@ -25,6 +25,9 @@ current_plan: "01 — Wave 0 tasks 01-02 complete; task 03 checkpoint pending"
 - **Constraints:** zero new runtime dependencies · zero DDL · zero pin moves · zero retry masking · zero assertion weakening · root-cause-not-mask per v3.12/v3.13/v3.22 · dormant seeds stay dormant (SEED-261203-7kp, SEED-261119-f3w).
 
 ## Current Position
+
+Current Plan: 4
+Total Plans in Phase: 4
 
 - **Phase:** 157 (Upload 413 Chase & Isolation Verdict) — 4th of 6 (154–159) — **COMPLETE (2026-12-06)**
 - **Plan:** 157-01 ✅, 157-02 ✅ (owner decision DEC-157-02-FLK-06), 157-03 ✅ — all closed
@@ -54,6 +57,7 @@ current_plan: "01 — Wave 0 tasks 01-02 complete; task 03 checkpoint pending"
 | Phase 157 P02 | ~36min wall (incl. checkpoint pause) | 2 tasks | 38 files |
 | Phase 157 P03 | ~5min | 2 tasks | 6 files |
 | Phase 158 P01 | ~40min (tasks 01-02; 03 = human checkpoint) | 2 of 3 tasks | 6 files |
+| Phase 158 P02 | ~45min | 3 tasks | 68 files |
 
 ## Accumulated Context
 
@@ -77,6 +81,10 @@ current_plan: "01 — Wave 0 tasks 01-02 complete; task 03 checkpoint pending"
 - [Phase 157]: 157-02: budget exhausted 31/31 slots, zero reds captured — UPL-01 closed not-reproduced-in-30-isolated-attempts (D-15); FLK-06 owner keep-open DEC-157-02-FLK-06 (@jmaillot, 2026-12-06) with verbatim reopening trigger; NOT-FIXED, zero proof credit
 - [Phase 157]: 157-03: negative path — route-blocked NOT-FIXED zero proof credit per DEC-157-02-FLK-06; zero executable edits, zero qualification slots; audit-fix-step ROUTE_BLOCKED + audit-closure CLOSURE_AUDIT_OK; Phase 159 exact-SHA handoff recorded (no 157 candidate to compose; P9 preflight owed)
 - [Phase 157]: 157-03: negative path — route-blocked NOT-FIXED zero proof credit per DEC-157-02-FLK-06; zero executable edits, zero qualification slots; audit-fix-step ROUTE_BLOCKED + audit-closure CLOSURE_AUDIT_OK; Phase 159 exact-SHA handoff recorded (no 157 candidate to compose; P9 preflight owed)
+- [Phase 158]: 158-02: D-89 watch exhausted 30/30 frozen slots — 30 eligible natural greens, zero reds; the one conditional induction consumed on a Boot A setup defect (never re-run, auditable gap)
+- [Phase 158]: 158-02: driver fixes resealed — spec-reporter parser (+P05-P07 controls 60/60), induce dependency-reuse symlink (dormant), ledger-backed preflight route check, audit-receipt verb
+- [Phase 158]: DEC-158-D89: owner-deadline-applied on VERIFIED controller expiry (aut_24dd786a00016wLiceGsKqZ6ls) — environment-class NOT fixed, confidence low, exact sealed reopening trigger; owner free-text reply retained verbatim as a non-decision, never assent
+- [Phase 158]: 158-02: SC1 (repaired-seam terminal capture) explicitly UNMET on the route — phase acceptance on the repaired-seam criterion stays blocked; no bundle exists, no extra measurement authorized
 
 ### Phase 158 decisions (Wave 0)
 
@@ -92,6 +100,7 @@ current_plan: "01 — Wave 0 tasks 01-02 complete; task 03 checkpoint pending"
 ### Blockers
 
 - **FLK-03 chase keep-open** (@jmaillot, 2026-12-06): diagnosis stopped at 2 completed cycles / 15 of 30 isolated attempts — **0 leakage in 722 boots**, but the historical red carries no owner/stage/boot identity (`155-HISTORICAL.md` indeterminate). Phase 155 closed as blocked (155-03 not-applicable under the keep-open route; owner approved). Reopen via: (a) original Phase 149 raw logs with independently verifiable provenance, or (b) a traced same-signature red at anchor-equivalent bytes. Route decision in `155-ROUTE.md`; terminal record appended to FLK-03.md.
+- SC1 gap: D-89 record closed environment-class NOT fixed (DEC-158-D89 deadline-applied 2026-12-07) without a repaired-seam bundle — reopens via the sealed trigger (next discriminating bundle from either restore family); 158-04 owns phase reconciliation
 
 ### Key context carried
 
@@ -103,9 +112,9 @@ current_plan: "01 — Wave 0 tasks 01-02 complete; task 03 checkpoint pending"
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T00:00:00.000Z
-**Stopped at:** Phase 158 plan 01 COMPLETE (checkpoint cleared 2026-12-07)
-**Resume file:** .planning/phases/158-d-89-wal-dispositions/158-01-SUMMARY.md
+**Last session:** 2026-12-07T00:39:12.445Z
+**Stopped at:** Completed 158-02-PLAN.md
+**Resume file:** .planning/phases/158-d-89-wal-dispositions/158-02-SUMMARY.md
 
 - **Last action:** Executed 158-01 tasks 01-02: driver.mjs (dual-lane validators, 57 green controls, spawns=0/campaignRows=0) committed 590ec25f; manifest + both route prefixes + historical index sealed, PREFLIGHT_OK watchSlots=30 walHistorical=40+4, AUDIT_D89_OK/AUDIT_WAL_OK, committed 8b6dca90. SUMMARY written; zero real slots.
 - **Next step:** Task 158-01-03 (checkpoint:human-action): @jmaillot + orchestrator demonstrate the timed 60 s practice expiry-and-resume in the real channel, record `evidence/checkpoint-preflight.json`, verify `driver.mjs audit-preflight --require-checkpoint` → `PREFLIGHT_OK checkpoint=verified`; then Wave 1 = 158-02 (D-89 watch).

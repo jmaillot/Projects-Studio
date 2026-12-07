@@ -129,4 +129,4 @@
 | 156. Restore Lock & Outbox Chase | 3/3 | Complete    | 2026-12-06 |
 | 157. Upload 413 Chase & Isolation Verdict | 3/3 | Complete    | 2026-12-06 |
 | 158. D-89 & WAL Dispositions | 4/4 | Complete    | 2026-12-07 |
-| 159. Disposition Ledger & Integrated Qualification | 3/3 | Technically qualified (7a6eb2a4); milestone close HELD pending joint owner review of the revised packet | |
+| 159. Disposition Ledger & Integrated Qualification | 3/3 | In Progress|  |

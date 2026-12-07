@@ -14,7 +14,7 @@
     "gsd-integration-checker": "inferhub/combo/qwen3-8-max"
   },
   "workflow": {
-    "use_worktrees": false,
+    "use_worktrees": true,
     "_auto_chain_active": false,
     "code_review": true
   },

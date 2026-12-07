@@ -17,7 +17,7 @@
 ### Retained-Item Dispositions
 
 - [ ] **D89-01**: D-89 (restore-instance pollDb 60s timeout) is resolved via the repaired `asReaderApi` terminal probe (commit 40d7655a): a discriminating capture identifies the failing mechanism and a fix ships with red-before/green-after + ×20 proof — the retained disposition ends this milestone with the item fixed or owner-adjudicated closed with a documented reopening trigger
-- [ ] **WAL-02**: Phase 147 WAL watch item is closed with a scoped replay under `GSD_WAL_TRACE=1`, an explicit final decision, and either a fix (if the replay reproduces the visibility defect) or a documented permanent disposition with reopening trigger
+- [x] **WAL-02**: Phase 147 WAL watch item is closed with a scoped replay under `GSD_WAL_TRACE=1`, an explicit final decision, and either a fix (if the replay reproduces the visibility defect) or a documented permanent disposition with reopening trigger
 
 ### Upload Isolation Verdict
 
@@ -49,7 +49,7 @@
 | FLK-06 | Phase 157 | Keep-open (owner-review — not fixed, DEC-157-02-FLK-06; zero proof credit; reopening trigger recorded) |
 | FLK-07 | Phase 154 | Complete |
 | D89-01 | Phase 158 | Pending |
-| WAL-02 | Phase 158 | Pending |
+| WAL-02 | Phase 158 | Complete |
 | UPL-01 | Phase 157 | Complete (not reproduced in 30 isolated attempts — D-15 negative path; independent of FLK-06) |
 | QLG-01 | Phase 159 | Pending |
 | QLG-02 | Phase 159 | Pending |

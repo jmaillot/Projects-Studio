@@ -1,188 +1,210 @@
-# Pitfalls Research — v3.23 Leftovers Sweep
+# Pitfalls Research — v3.24 Close Everything by Fixing
 
-**Domain:** Evidence-led stabilization of Projects Studio's existing Node suite (SQLite/Postgres, GitHub Actions).
-**Researched:** 2026-12-06
-**Confidence:** HIGH for the locked protocol, checked test contracts and recorded history; MEDIUM for candidate failure mechanisms, not diagnoses. No new reproduction or qualification runs were performed for this research.
+**Domain:** Root-cause stabilization and architectural hardening of Projects Studio's zero-dependency Node app (SQLite and PostgreSQL).
+**Researched:** 2026-12-07
+**Confidence:** HIGH for recorded v3.23 outcomes and invariants; MEDIUM for documented API behavior as retrieved and proposed mitigations. The precise mechanisms of the retained failures still need phase-level proof. No reproduction or qualification runs were performed for this research.
 
-**Anchor:** v3.22 candidate `feefd23bc89e2b1f714a3b557de7074cfdb407f3`: **3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0** in the qualifying local suite, including the named default-off WAL harness skip. This is not a claim that every publication run was green. Phase names below are proposed work packages, not assigned roadmap IDs.
+**Decision boundary:** The owner reopened work; that authorizes investigation, not a cause attribution, proof credit, or watch retirement. v3.23's only fixed flake row was FLK-05; the ordinary gate at `7a6eb2a4` was 3384 tests / 3351 pass / 0 fail / 33 skipped with an exact skip-name multiset. That is a historical reference, not a requirement to hide legitimate new regression tests to hold the count. Phase names below are proposed roadmap work packages, not assigned IDs.
 
 ## Critical Pitfalls
 
-### Pitfall 1: Counting the wrong evidence as reproduction or proof
+### Flakes — 1. Redefining the bug or counting green runs as proof
 
-**What goes wrong:** A green retry, same-SHA tag pass, induced diagnostic timeout or unrelated stress failure becomes a claimed reproduction or fix. A selector can even match zero target cases while the process exits green.
+**What goes wrong:** A retry, longer sleep, larger deadline, looser status/value assertion, skipped case, or nearby failure makes the milestone look green without eliminating the original fault. A forced timeout or selector matching no tests gets counted as reproduction or verification.
 
-**Why it happens:** A rerun answers whether a failure happened again under that run's conditions; it does not say why the original run failed. A harness smoke answers whether the recorder works, not whether the historical fault happened.
+**Why it happens:** Closure pressure makes non-reproduction feel equivalent to repair. The diagnosis, controlled challenge, and release qualification are answering different questions.
 
-**How to avoid:** On unchanged bytes, preserve the original red and define a signature (named case, failing assertion/error, lifecycle stage and identity). Record SHA/tree, exact invocation/selector and executed-case count, CI run/attempt/event/job or local environment, Node/engine, concurrency, temp-storage/load conditions, duration, exit status and artifact. Separate natural red, controlled replay of the *same* mechanism/signature, diagnostic smoke, non-reproduction and post-fix proof. Predeclare a bounded attempt/time budget; retain every outcome. To ship a correction, show matching red on the unfixed tree and green under the same discriminator on the corrected tree, then **20/20 independent isolated attempts at retries=0**, fresh state, no replacement of failed attempts. Also check the original load/topology shape when isolation removes the trigger. A capped green batch is non-reproduction within scope, not an estimate of zero flake probability.
+**How to avoid:** Freeze each historical signature, selector, expected executed cases, contract, baseline SHA/path digests, topology and proof budget before running. Keep raw stdout/stderr, outcome, command, hashes, actual case selection, and allowlisted environment/run identity for every attempt; no substitutions or refunds. Distinguish natural red, causally faithful controlled red, recorder-control failure, and valid non-reproduction. Require a causal discriminator that fails on unfixed bytes and passes on corrected bytes without changing the assertion or operation; then use independent clean attempts at retries=0 (v3.23 precedent: 20/20), plus the relevant loaded/topology gate. Single-shot mutation; await an evidenced completion signal if the contract is asynchronous, not repeated action or assertion. No defensible discriminator means proof is blocked, not “probably fixed.”
 
-**Warning signs:** Only final CI conclusion or exit code is retained; test skipped/not selected; passing attempts are pooled across SHAs; forced failure changes the asserted behavior; 20 runs used as retries until green.
+**Warning signs:** Different red stage or fixture, pass-only counters, changing budget mid-run, arbitrary delays, broader accepted statuses, relaxed counts, `catch` filtering real failures, or checking TAP exit alone.
 
-**Phase to address:** Evidence intake and all corrective lanes; audit at close-out.
+**Phase to address:** Evidence intake before any fix; enforce again in each corrective phase and integrated qualification.
 
-### Pitfall 2: Making a timing symptom disappear without preserving the contract
+### Flakes — 2. FLK-03: probing an available port is not owning it
 
-**What goes wrong:** Adding sleep, retries, unbounded polling, larger timeouts, serial CI or looser assertions produces green without a mechanism. Polling “until assertion passes” can conceal duplicates, wrong identities or permanent writer failure.
+**What goes wrong:** A random replacement for `:35055`, a probe-bind-close-then-spawn helper, GET-only readiness, or retry-on-bind-failure can still race or talk to the wrong process. Killing whichever process owns a port is not teardown ownership.
 
-**Why it happens:** An asynchronous trigger acknowledgment or `done` state is easy to mistake for proof of all downstream side effects. Conversely, some effects really are required at that boundary; extra waiting would hide a product regression.
+**Why it happens:** Port selection, bind completion, app readiness, and child identity are treated as one event. The prior Phase 155 chase is not proof of the contested listener's owner.
 
-**How to avoid:** Establish the intended happens-before contract from the code and trace first. Prefer a deterministic event/barrier, with listeners armed before the action; only for an evidenced asynchronous effect, observe the correct run-scoped completion condition with a hard deadline and bounded individual operations. Keep mutation single-shot; never reissue POST/restore/upload to obtain a pass. On expiry fail with stage, elapsed time, last state and bounded error context. Preserve assertions and their semantic boundary; inspect assertion diffs and negative controls, not just counts. In particular, do not change D-89's 60-second ceiling or its recorded `3/0 + 1/2` poll contract. If the trace shows a lost effect or a violated synchronous contract, fix the evidenced producer/lifecycle seam rather than shifting the test later.
+**How to avoid:** Trace requested/bound endpoint, address family, bind outcome, process/worker identity and teardown to distinguish competing ownership, stale child and bad target. If fixed test-fixture ownership is the proven defect, have the actual listener bind OS-assigned port `0` and publish the bound endpoint after `listening` through an owned channel if the existing seam supports it; separately prove app readiness and await teardown of that child. Don't silently alter production port defaults or add an app-only test hook to call this test-only. Keep the original HTTP assertions; exercise overlapping fixture launches on the original failure plane, not just a synthetic listener smoke.
 
-**Warning signs:** `setTimeout` added as sequencing; an accepted status set expands; an equality becomes “at least”; catch-and-continue drops terminal errors; serial-only run offered as the CI gate.
+**Warning signs:** `findFreePort` releases the socket before use, a URL still embeds a fixed port, readiness is accepted with no child correlation, or concurrency is reduced to get a pass.
 
-**Phase to address:** Each chase lane before implementation; close-out diff audit.
+**Phase to address:** Port-ownership / FLK-03 repair.
 
-### Pitfall 3: Treating an owned-readiness gate as atomic port ownership
+### Flakes — 3. FLK-04: lock assertion outwaited instead of fixed
 
-**What goes wrong:** `groups-config-api` at historical `:195` fails with `EADDRINUSE 127.0.0.1:35055`; a new fixed port, bind retries, foreign `/api/config` acceptance, or an attribution to the prior group-mappings defect is proposed without discriminating evidence.
+**What goes wrong:** Polling until `restore_lock` vanishes, changing the read to a new snapshot without explanation, increasing lock TTL/busy timeout, or copying FLK-05's tx-join fix makes `:882` green while a late release, wrong owner, lost update, or stale reader survives. Unconditional release may also remove another owner's lock.
 
-**Why it happens:** Current `freePort()` discovers a port with a probe, closes it, then `startServer()` spawns a child that must bind it again. Phase 147's owned-readiness gate rejects a foreign responder; it cannot reserve the released port. A stale child, sibling boot, or unrelated listener are different hypotheses. `:35055` is the observed endpoint, not proof of a hardcoded setting.
+**Why it happens:** The response, release CAS, commit, and actual assertion read are conflated. Outbox-claims evidence (`:1003`) is not evidence for the lock-release assertion (`:882`).
 
-**How to avoid:** Capture requested/bound endpoint, owning child PID and bind stdout/stderr/exit plus concurrent boot/stop ordering; use a controlled owned fixture to contrast collision with foreign responder and orderly teardown on unfixed code. If the release-to-bind gap is proven, prefer actual bind ownership without a handoff gap where existing seams permit it; if leakage is proven, fix and await teardown. Preserve explicit occupied-port refusal and fail-fast child errors; verify helper consumers, including same-data-dir reboot and backend env selection. Never kill an unidentified listener.
+**How to avoid:** Correlate run/owner and DB identity; capture response/terminal boundary, release CAS predicate and affected rows, commit result, and the exact assertion reader's connection/snapshot. Distinguish release after assertion, no effective release, and committed release not seen. Preserve the contract's observable lock-release boundary and the competing-owner/rollback behavior. Only change the implicated lifecycle or fixture seam. Use an independently admitted red/green proof for FLK-04 and guard FLK-05 against regression.
 
-**Warning signs:** Only changing the chosen number; waiting longer for a child that already exited; recording unrelated ownership or counting isolated 8/8 as proof.
+**Warning signs:** Relying on a later diagnostic read rather than `:882`; `sleep` before read; only checking happy path; removal of ownership predicates; sharing proof between signatures.
 
-**Phase to address:** Port/fixture FLK chase; verify shared helper before other server-backed proof batches.
+**Phase to address:** Restore-lock / FLK-04 repair; coordinate with WAL and D89 if shared code must change.
 
-### Pitfall 4: Collapsing both overwrite reds into one `done` race
+### Environment class — 4. FLK-06: every 413 is treated as the same failure
 
-**What goes wrong:** Historical `:882` observes a non-null `restore_lock.claimed_by` after `done`; `:1003` observes `0 !== 2` claims. Their shared file and preceding status make a single fix tempting. Lock release and outbox enqueue may have separate boundaries, or one could fail permanently.
+**What goes wrong:** Raising upload limits, shrinking the fixture, bypassing a proxy, or accepting 413 on a path that must succeed makes one environment green. It may change legitimate size enforcement and still miss the same-SHA CI divergence.
 
-**Why it happens:** A restore-run row, global lock, and per-recipient alert claims are independent observations. A later green read cannot distinguish delayed writes from a wrong observer or a missing write.
+**Why it happens:** HTTP status is easier to compare than the rejecting layer, actual encoded bytes, and lifecycle stage. UPL-01's bounded non-reproduction is easy to mistake for FLK-06 closure.
 
-**How to avoid:** Track two signatures and traces by tested run ID/workspace/DB. For `:882`, record actual release (including failure paths), `done` publication and writer/reader observations; preserve lock exclusion, null-after-required-boundary and overwrite replacement checks. For `:1003`, record completion, enqueue/claim commits or errors and recipients for `restore-alert:<runId>:%`; preserve exact two claims, exact identities, kind, outcome and run ID. Contrast wrong identity or lost effect with a lag at a documented async boundary. Only after proof, use the smallest valid seam for each; preserve the global lock and claim-once behavior. Check both selectors independently (×20 for each shipped correction), then together on the same integrated tree.
+**How to avoid:** Reconstruct the historical request and cleanup-stage signature (named test, status/response and stage), fixed fixture/route bytes, effective app and upstream limits, content-length/framing, payload vs encoded request size, and boot/readiness/teardown. Correlate the specific client request and receiver by IDs; avoid ordering unrelated processes' log lines by timestamps alone. Compare CI and local at the same SHA and meaningful overlapping load; vary one supported factor to locate the rejecting layer before editing. Preserve existing positive success/cleanup behavior and intentional boundary rejection, including side-effect/cleanup assertions. Keep FLK-06 evidence separate from UPL-01.
 
-**Warning signs:** Polls target all outbox rows; `>= 2` or SMTP delivery substitutes for claim identity; test force-unlocks or removes the competing request; two ledger rows cite only one proof.
+**Warning signs:** Status alone is the discriminator; proxy bypass only after the patch; no observed overlap; response correlated to the wrong child; a changed payload is used for green; more generous limits are offered as a test-only fix.
 
-**Phase to address:** Restore-overwrite FLK chase, in one coordinated file lane with separate dispositions.
+**Phase to address:** Upload environment / FLK-06 repair (may share runner instrumentation with D89, never proof).
 
-### Pitfall 5: Conflating upload same-SHA divergence with isolated reproduction
+### Environment class — 5. D89-01: CI tuning hides poll starvation or storage failure
 
-**What goes wrong:** Main red + identical-byte `v3.21.9` tag green at `55e62896` is logged as an isolated pass or a proven network/load mechanism. Simplifying to a header-only rejection, accepting disconnect, or omitting cleanup converts the test into a different contract.
+**What goes wrong:** Larger `pollDb` deadlines, serializing CI, or moving `/tmp` to tmpfs turns a red into a green without separating quota exhaustion, scheduler delay, stuck DB I/O, or a missing producer transition. A forced timeout before the affected boot/overlay seam exercises the recorder, not SC1.
 
-**Why it happens:** Matching SHA does not match workflow event, runtime/load or client/server I/O scheduling. `isolated-result-unknown` is an evidence gap, not another root-cause claim.
+**Why it happens:** The last symptom is “timed out”; low-confidence historical `environment-class` disposition under deadline routing is not a diagnosis of a particular resource.
 
-**How to avoid:** Run the named `test/upload.test.mjs` oversize selector on unchanged bytes in a bounded isolated batch, with fresh server/data dir and explicit executed-case count. Use the same evidence record for the FLK chase and isolation disposition, but publish two verdicts: whether isolation reproduced the historical signature and whether a mechanism is proven/fixed. Preserve 2 MiB against 1 MiB in the real upload path, exact 413/body code/message, empty files directory and live same-child health. Record which stage failed (login, response/socket, body, unlink, health); correlate status/body completion, bytes/limit crossing, stream error/drain and file cleanup with the same child. Contrast isolated vs original-shaped load only after validating the baseline selector. If no matching isolated red arrives, record exact conditions, counts and stopping reason as non-reproducing; do not relabel the routed flake fixed.
+**How to avoid:** Preserve the historical comparator (60 s ceiling, 40 ms tick and recorded `3/0 + 1/2` poll contract) while tracing boot/setup progression, writer completion, poll scheduling versus individual query duration/results, and actual tmp mount/quota/usage, contention and process exits. Match the restore family and topology; trace real competition during the target window. Prove the discriminating bundle through the actual instance seam before and after the repair, not a boot/setup failure or only a sibling result. If measured quota or provisioning is the root cause, an explicit, durable CI provisioning contract with an early check and equivalent-load verification can be a real repair; an undocumented runner-only override or a weaker workload cannot. Escalate infra/DDL scope at planning, not after collecting incomparable greens.
 
-**Warning signs:** Tag jobs are the sole “isolation” evidence; test numbers include other upload cases; any 413 or socket reset is accepted; partial files are deleted by test before assertion.
+**Warning signs:** Local `/dev/shm` pass cited as CI proof; timer adjustments without per-stage trace; a generic “CI is slow” conclusion; SC1 marked met with no repaired-seam bundle. Observed human interaction/expiry is not assent.
 
-**Phase to address:** Upload FLK chase and isolation disposition (shared capture, separate closure criteria).
+**Phase to address:** CI environment / D89-01 repair; require runner/resource access and scope ruling at plan time.
 
-### Pitfall 6: Closing D-89 because the diagnostic probe was repaired
+### WAL seam — 6. Checkpointing to make a reader “catch up”
 
-**What goes wrong:** A fixed recorder or accepted environment-class recurrence is called a fix for the 60 s Boot B `pre_restore` timeout. Smoke with an unsatisfiable predicate or checkpoint metrics is taken as the missing live evidence.
+**What goes wrong:** In WAL mode a normal new read transaction can read committed frames without copying them into the database file. A checkpoint cannot commit a writer or advance an already-held reader snapshot. A fresh read missing a committed row calls for checking transaction lifetime, database identity and open mode, not inserting checkpoints. A checkpoint may make a main-file-only copy look correct while the caller still opens the wrong artifact.
 
-**Why it happens:** CI `47635835842` did capture a natural timeout, but both legs miscalled raw handles (`db.get is not a function`). `errors: []` across 1492 ticks only makes persistent observer errors unlikely *during that poll*. The later `asReaderApi` repair (`40d7655a`) made the legs work in an induced smoke, not in a newly captured natural red.
+**Why it happens:** Commit visibility, snapshot refresh, backup/copy correctness and WAL maintenance are mistaken for the same contract.
 
-**How to avoid:** Keep producer failed/delayed, observer error, wrong run/DB identity and fresh-reader invisibility distinct. Smoke the terminal path against the real callable shape; do not unify the connection-based and dbPath-based helpers by assumption. On the next natural terminal bundle, retain predicate, run/DB identity, error ring, deadline/ticks, and timestamped writer/reader rows and journal/checkpoint diagnostics; route to **@jmaillot**. Absent writer row prompts producer/identity checks, read errors prompt observer checks, and a confirmed committed writer row missing from a fresh same-identity reader prompts WAL diagnosis; counts alone do not decide. In the absence of discriminating evidence within the watch budget, finalize **environment-class, diagnosed-and-retained / not fixed** with owner record and next-bundle route. Keep first red; do not lengthen the poll or normalize failure.
+**How to avoid:** Capture writer API confirmation, actual commit acknowledgment, transaction/connection scope, reader start order, resolved DB and sidecar identity (path/device/inode where relevant), reader open flags, version and journal mode. On a disposable fixture verify the writer API positively confirms the commit; fresh independent reader sees it before any manual checkpoint; an already-established SQLite read transaction does not see it until that transaction ends; rollback stays invisible to outsiders. Include both sequential and historically relevant paired load. A checkpoint can be a post-observation diagnostic only, labeled as such; require independent storage/maintenance justification for any production checkpoint and do not claim it as the visibility fix. `PASSIVE` can be partial and can contend for the checkpoint lock; `FULL`/`RESTART`/`TRUNCATE` can block writers, wait on readers and return `BUSY`. No hot-path checkpoint or hidden wait/retry loop.
 
-**Warning signs:** Smoke treated as fail-first; an empty ring rules out every observer issue; no follow-up owner/trigger; 20 green D-89 reruns cited as resolution.
+**Warning signs:** Fix is `PRAGMA wal_checkpoint(...)` after every commit/read; only asserting after a checkpoint; closing and reopening the DB before observation; ignoring returned progress/busy state; rising writer p95/p99, busy counts, or WAL backlog under a held reader.
 
-**Phase to address:** D-89 retained disposition; verify routing at close-out.
+**Phase to address:** WAL adapter-seam design/repair; review any maintenance change separately at plan time.
 
-### Pitfall 7: Diagnosing WAL visibility with a stale transaction or a checkpoint
+### WAL seam — 7. A “fresh” read fixes one check but breaks read-your-writes and PG parity
 
-**What goes wrong:** Uncommitted writer state, a held reader, wrong DB identity, divergent frame counts, or visibility after writer shutdown is reported as a fresh cross-process visibility failure. A checkpoint can then make the harness “pass” by changing what it is measuring.
+**What goes wrong:** Routing every read to a new connection loses access to uncommitted writes of the current transaction; routing every read to the writer hides a cross-process problem or exposes state before commit. Releasing a PG pooled client between transaction steps, globally changing isolation, or moving the read outside a transaction changes application semantics even if the SQLite test passes.
 
-**Why it happens:** SQLite WAL read transactions retain their starting snapshot; a fresh reader after commit should see committed WAL data without a checkpoint. Even `PASSIVE` can checkpoint frames. Phase 147's observation was retained, but Phase 151 refuted the app-level replay (20 sequential + 20 concurrency-2; four additional artifact rows were controls). H-A commit-boundary race was best supported, not a proved reconstruction. D-89 is not linked by evidence.
+**Why it happens:** “Read after write” conflates same-transaction visibility with fresh post-commit readers. PostgreSQL's Read Committed snapshots are statement-scoped; its Repeatable Read snapshots and SQLite WAL held snapshots have different expectations from the fresh-read case.
 
-**How to avoid:** Run the standing `GSD_WAL_TRACE=1` harness with the recorded sequential and Phase 147 concurrency-2 replay shapes; validate actual per-attempt JSONL rows, writer-API commit acknowledgment before the fresh child read, same run/DB identity, rollback negative control, held-reader staleness then visibility after ending its own transaction. Observe before any diagnostic checkpoint or writer shutdown; capture checkpoint data post hoc only. Close against the stated watch trigger: if a *fresh* independent reader misses a writer-API-confirmed committed row, preserve the trace and rerun the gated harness on the same runner before considering an adapter change; otherwise record scoped non-reproduction/no adapter change, not “WAL fixed.” Do not switch journal mode, force checkpoints, or apply SQLite mechanics to pg.
+**How to avoid:** Pin transaction-bound calls to their proper transaction context on both engines; explicitly distinguish in-transaction read-your-writes from outside-transaction fresh read. Test same-transaction own writes before commit, outside reader pre-commit isolation, fresh independent post-commit visibility, rollback/no leak, and held snapshot behavior at each engine's actual isolation level. Use real PostgreSQL for parity, not a SQLite stand-in or an assumed global isolation setting. Check that no auth/tenant or audit atomicity moves outside the transaction. Stop and ask at plan phase if a proven repair needs DDL or infrastructure changes.
 
-**Warning signs:** Only green TAP or frame counts; same-process reader is called independent; test opens reader after shutdown; historical 44 physical rows counted as 44 qualifying replays.
+**Warning signs:** Same-process test substitutes for the historical cross-process discriminator; PG is an unverified no-op branch; all reads move to the writer; tests only see the last state after commit.
 
-**Phase to address:** WAL watch closure; independent from D-89 diagnosis.
+**Phase to address:** WAL adapter-seam repair and dual-engine validation, before integrated gate. Retire the watch only with independently admitted v3.24 proof and an explicit new receipt, never by altering the v3.23 watch entry.
 
-### Pitfall 8: Introducing a flaky diagnostic or quietly resetting the suite baseline
+### Hardening — 8. A timing-safe primitive wrapped in a variable-work auth path
 
-**What goes wrong:** The chase adds cross-test files/processes, always-on trace I/O, hanging probes, new skips or shifted workflow/test thresholds. A “green” close-out has different coverage or the harness supplies its own evidence.
+**What goes wrong:** `timingSafeEqual` on raw buffers of unequal byte length throws; exception vs rejection (or two observably different rejection paths) can disclose that the guess length differs from the expected secret length. A string equality/prefix check before the safe compare, or a second raw comparison after digest equality, defeats the point. Padding/truncation or permissive decoding can change which credentials are accepted.
 
-**Why it happens:** Diagnostics can perturb ordering or compete for ports, CPU, temp space and inodes. File ownership, artifact completeness and wrapper exit status are easy to lose under parallel runs.
+**Why it happens:** Review looks only for `timingSafeEqual`; byte length is confused with JS string length, or an old compare remains as a guard/fallback. A legitimate fixed public token length is not the same as the length of an operator-configured secret.
 
-**How to avoid:** Keep stress tooling opt-in and outside default discovery unless already explicitly gated. Use private scratch per attempt, bound subprocesses and stream capture, await teardown of owned resources on success/failure, keep errors visible and distinguish harness/infra aborts from an observed non-reproduction. Write traces to per-run files; validate complete counts, unique identities and expected controls independently of TAP. Test the recorder with a known control and a missing/invalid-output negative control. At combined candidate, compare full-suite totals, skip identities and exit status with the v3.22 anchor; do not silently rebaseline any count. Audit preserved assertions and workflow behavior, zero new runtime deps, zero DDL, zero pin moves and no unrelated features. Check existing lint/format/build and relevant parity gates; never exchange first-attempt red for a green rerun.
+**How to avoid:** Inventory all five active route guards, credential type/encoding, configured/unconfigured behavior and rejection bytes before changing them. For variable-length exact secret inputs, use a per-guard helper that compares fixed-size byte digests exactly once (prefer keyed HMAC with a stable process-private key, or keep an already-fixed-length authenticated digest protocol); prepare the expected digest from trusted configuration and preserve the existing byte interpretation. Public format/bounds can be checked independently of the secret; don't branch on its length or prefix, rely on a catch path, add a second comparison, or treat a sentinel as a valid unset secret. Fail closed and preserve status/body/headers, log hygiene and no downstream mutation on rejection. Verify valid, missing/unconfigured, same-length wrong, shorter/longer wrong, malformed/Unicode where applicable, and unchanged route side effects with dummy credentials. Source-review compare count and branches; noisy CI timing thresholds cannot prove constant-time request handling.
 
-**Warning signs:** Same output file across parallel attempts; permanent `only`/skip/filter; log streams retained without cap; runner concurrency or package pins change; “green” with no test-count explanation.
+**Warning signs:** `provided.length === expected.length` for a variable secret, `try/catch` around raw unequal-length buffers, `===` plus safe compare, observable alternate rejection, digest logging, or valid requests normalized differently than before.
 
-**Phase to address:** Harness/evidence setup and all investigations; combined candidate close-out.
+**Phase to address:** Internal route hardening, with independent defensive review.
+
+### Hardening — 9. IN-01/IN-02 and env cleanup fix the spelling but not the contract
+
+**What goes wrong:** IN-01 is replaced with another suppression or deletes a template still referenced by a historical diagnostic contract. IN-02 is merely initialized to `false`: future missing assignments now silently suppress a needed post-commit kick. `MAIL_REPLY_TO` is documented without actual mail use, silently removed from a still-copied deployment example, or “tested” against an older image. Removing `api.oidcMode` can accidentally change server OIDC mode selection instead of removing only the inert client surface.
+
+**Why it happens:** These are presented as cleanup, so branch coverage, evidence custody, and deploy parity are overlooked. IN-02 is a latent risk, not a demonstrated current uninitialized read: the prior review found all current reaching `try`/`catch` paths assign the value.
+
+**How to avoid:** For IN-01 identify template consumers and hash dependencies first; preserve the sealed driver and historical template at their original ref, and remove the suppression in a new active version with controls and explicit manifest lineage. For IN-02 prefer a visibly total result at the narrow transaction boundary and assert post-commit kick only for the intended eligible committed outcome; cover eligible, naturally ineligible, and error/rollback paths without swallowing errors or moving effects before commit. For `MAIL_REPLY_TO`, make one implement-or-drop decision; reconcile runtime/mail paths, env examples, deployment docs, Compose and intended release image. If implemented, test configured/unset/invalid values and message header correctness without leaking configuration; if removed, document that it was inert and remove active references, not historical ones. For the getter, check live call sites and keep boot-derived OIDC modes stable. Mark the OIDC seed shipped with links to existing shipped proof, not new feature credit.
+
+**Warning signs:** Renamed `void` trick; historical manifest edited in place; false initializer is the only control-flow review; docs disagree with Compose interpolation; deprecated key is advertised but ignored; restarting with a stale tag used as release validation.
+
+**Phase to address:** Evidence-tool and control-flow hardening (IN-01/02); deployment/contract cleanup for env/getter/seed; integrated smoke on the candidate image.
+
+### Cross-cutting — 10. Sealed evidence breaks or a test-only fix changes product bytes
+
+**What goes wrong:** Formatters, phase moves, log pruning, in-place corrections, or widened allowlists change a hash/path and break v3.23 evidence. Diagnostic overlays, shared fixture helpers, generated files, default runner flags, or server edits bleed into a “test-only” candidate. An ordinary gate run on a differently instrumented or older tree is presented as final qualification.
+
+**Why it happens:** A Git rename may preserve a blob but break manifest-relative links. A proof is about exact code, fixture, tool version and execution conditions, not a passing summary. The v3.23 DEF-158-01 correction is a versioned driver re-seal precedent, not blanket authority to rehash historical evidence.
+
+**How to avoid:** Before each phase, pin baseline and executed tree, seal inventory, selectors, allowed paths and frozen skip multiset; verify historical hashes and link resolution at the original ref, plus any archive mapping being proposed. Append new ledgers, correction rows and receipts with predecessor refs/digests; a new driver/schema gets a distinct version and controls. Never rewrite old rows or regenerate raw results. Diagnose in disposable scratch; separate instrumented reenactment from ordinary qualification. Compare exact path bytes and consumed helper/config graph before/after every claimed test-only fix; include untracked/overlay/generated inputs, reject product/DDL/runtime drift and inspect diff for changed assertion strength. Explicitly approve product changes as product fixes. Qualify the final combined SHA with normal command/concurrency, no overlays/retries, named gates and skip multiset, raw red index and honest D-06 check; requalify if executed inputs change after proof.
+
+**Warning signs:** Hashes checked only after regeneration, same count but different skipped names, stale/missing archived refs, parser trusts its own verdict instead of raw operands, or “test-only” branch touches server/adapter/default config. The recorded preserve-in-place policy versus staged archive moves in the research checkout is a preflight discrepancy to adjudicate, not permission to clean up or declare breakage without checking refs and hashes.
+
+**Phase to address:** Evidence intake gate first; each phase's diff/identity gate; final integrated qualification and owner closure.
 
 ## Technical Debt Patterns
 
-| Shortcut | Immediate benefit | Long-term cost | When acceptable |
+| Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
 |---|---|---|---|
-| Retry/restart the test, request or CI until green | Green report | Hides signal; may duplicate side effects | Never as proof or qualification. Separate diagnostic attempts retain every outcome. |
-| Skip flaky cases or force suite-wide serialization | Lower contention | Reduced coverage or changed CI conditions | Never as milestone correction; serial evidence is a labeled control only. |
-| Merge `pollDb` variants or add a general harness library | Fewer duplicated lines | Changes tested calling contracts and blast radius | Not here; use the existing minimal seam and built-ins. |
-| Apply a checkpoint, change a pin or widen an assertion | Symptom disappears | Changes storage/runtime or acceptance contract without proof | Never as a substitute for a proven correction. |
+| Retry, sleep, change assertion, or serialize to pass | Quieter CI | Failure hidden and proof invalidated | Never as correction or qualification. Independent predeclared attempts are measurement, not retries. |
+| Bigger resource budget / tmp relocation | Faster or less noisy run | Nonportable green; mechanism still unknown | Diagnostic A/B, or a proven and codified provisioning fix under equivalent workload. |
+| Manual checkpoint on commit or assertion | May change observed timing | Locking, latency and mistaken snapshot contract | Post-observation diagnosis or independently justified maintenance, never a visibility barrier. |
+| Rewrite a route decision or re-seal all old files | Tidy ledger | Invalid historical provenance | Never. Append correction/supersession with lineage. |
 
 ## Integration Gotchas
 
-| Integration | Common mistake | Correct approach |
+| Integration | Common Mistake | Correct Approach |
 |---|---|---|
-| Node runner → HTTP child | Readiness from any responding process or teardown assumed complete after signal | Verify bound endpoint and owned-child identity; check early exit; await owned-child exit and teardown, including failure paths. |
-| HTTP restore → persistent run/lock/outbox | Treat trigger response or history row as a universal completion barrier | Check exact contract for each effect, with run-scoped traces and invariant checks. If a shared producer changes, verify adjacent restore, scheduler/backup and applicable pg behavior. |
-| Real upload client → HTTP stream → filesystem | Convert oversize streaming into a different parser path or blame runner I/O without a matching red | Track client outcome and server limit/drain/unlink phases independently; fresh fixture and same-child health. |
-| SQLite/pg adapter → observer | Reuse a held snapshot or assume the default engine proves parity | Verify engine/DB identity and transaction freshness. Keep WAL tooling SQLite-only; exercise the existing pg parity gate where shared behavior changes, record whether actually exercised or skipped. |
-| GitHub Actions main/tag/attempt → qualification ledger | Compare dashboards rather than run attempts, or replace first red with later green | Record event/job/runtime/profile and separate raw outcomes; qualify the exact candidate and log any owner-adjudicated exception without recasting it as fixed. |
-| Parallel investigations → merged candidate | Two restore changes touch the same file or share helper deltas; unrelated stress batches contaminate one another | Single owner or serialize shared-file edits; run claimed isolation without other chase load, then qualify targeted together and full suite after merge. |
+| v3.23 evidence / v3.24 worktree | Current checkout paths and original sealed paths assumed interchangeable | Pin original SHA and blob/digest, verify old manifest at that ref, and validate archive mapping / resolvable references without changing historical evidence. |
+| CI vs local | Same SHA treated as same input, runtime and workload | Record runtime/image/version, fixtures, effective config, load overlap and resource limits. Separate causal replay from ordinary qualification. |
+| SQLite vs PostgreSQL | Engine-specific work changes shared transaction lifetime | Explicit caller contract and real dual-engine controls for own writes, outside reads, rollback and snapshot cases. |
+| Compose / deployment / docs | Changed env default or stale image misrepresented as repaired runtime | Verify resolved configuration using safe fixture values and image tied to the candidate; coordinate version/tag only in separately authorized ship flow. |
 
 ## Performance Traps
 
-| Trap | Symptoms | Prevention | When it breaks |
+| Trap | Symptoms | Prevention | When It Breaks |
 |---|---|---|---|
-| Aggressive traces on each poll tick | Observer changes scheduling, log flood or terminal bundle loss | Bounded ring, terminal-only summary, separate gated artifacts | In a 60 s D-89 poll (historically 1492 ticks), compounded at suite concurrency. |
-| Concurrent ×20 loops sharing `/tmp` or CPU | Quota/ENOSPC, cleanup races, false “isolated” results | One isolated batch at a time per resource set; check bytes/inodes and teardown; separate explicit load trials | Under 3384-test suite load or multiple concurrent diagnostic batches. |
-| Checkpoint per write to keep a read green | I/O growth and writer delay | No storage-policy change on a non-reproduction; record post-hoc diagnostics only | Most visible with held reads and active backup/restore. |
+| Checkpoint per request/commit | Writer tail latency, busy errors, I/O amplification | Compare baseline and candidate under representative writes plus held reader; track p95/p99, busy outcomes and frame/backlog growth. | Overlapping writers, old reader snapshot, or constrained storage; no fixed threshold established. |
+| Busy wait/poll in test or adapter | Overlapping queries, event-loop lag, timeout with little context | Single-shot actions, event-based sequencing, bounded observation only where contract permits, distinct scheduling and query timing. | Loaded CI when DB/IO contention coincides with the affected case. |
 
 ## Security Mistakes
 
 | Mistake | Risk | Prevention |
 |---|---|---|
-| Dump full headers, env, restore rows or archive payloads into CI | High: credential/tenant data in retained artifacts | Use synthetic fixtures, allowlist diagnostic fields, redact secrets and bound artifact access/retention. |
-| Alter upload cap, auth/drain path or global restore lock to make tests green | High: weakens production admission or exclusion contract | Preserve upload auth/size enforcement and lock refusal/claim-once checks; change only the demonstrated seam. |
+| Unequal-length exception, raw precheck, or fallback comparison | Observable rejection differences (potential secret-length/byte disclosure) or unintended authorization | One fixed-size comparison, uniform outward denial, no secret-dependent branching, inspect surrounding validation/authorization. |
+| Capture whole env or auth headers in sealed records | Credentials become durable evidence | Record only allowlisted safe config dimensions, use dummy credentials and preserve raw test outcomes without secret values. |
 
 ## UX Pitfalls
 
-| Pitfall | User impact | Better approach |
+| Pitfall | User Impact | Better Approach |
 |---|---|---|
-| Opportunistic status/copy changes during stabilization | Caller-facing contracts change without a feature requirement | Keep the exact upload response and existing restore contracts; make diagnostics test-side, not product-facing. |
-| Calling an owner-accepted red “fixed” | Release readers underestimate residual risk | In close-out, label fixed, non-reproducing, retained and infrastructure-invalid distinctly. |
+| Lift body caps or change 413 semantics to repair a test | Uploads accepted or refused differently in production | Keep upload policy and refusal/success contract unless a separate approved product fix is proven. |
+| Leave `MAIL_REPLY_TO` as apparently supported but inert | Operators believe replies are routed when they are not | Implement end-to-end or visibly retire with synchronized deployment docs. |
 
 ## “Looks Done But Isn't” Checklist
 
-- [ ] Every routed FLK has its own original signature, evidence bound, disposition and owner/trigger if retained. A correction has matched fail-first/green evidence plus ×20 no-retry proof; no correction means ×20 *fix proof* is N/A, not silently passed.
-- [ ] Upload isolation has its own actual run record; no tag/dashboard result substituted for isolation.
-- [ ] D-89 terminal contract, owner and next-bundle route are recorded; live evidence is distinguished from induced smoke.
-- [ ] WAL has validated per-attempt artifacts, a watch decision and the historical observation intact; default-off skip identity remains unchanged.
-- [ ] Combined SHA has candidate suite/skip census, first-attempt CI outcomes, scoped diff and standing gates; no pin, DDL, dependency, retry or assertion drift.
+- [ ] Reopening receipt is distinct from matching red, causal correction and proof; zero retries and no unaccounted attempts.
+- [ ] Test-only fixes change no product/runtime inputs, and the original assertion strength and observation boundary survive independent review.
+- [ ] FLK-03 proves actual listener ownership; FLK-04 proves actual assertion-time release/visibility; FLK-06 proves reject layer and unchanged upload boundary; D89 proves SC1 at the real instance seam.
+- [ ] WAL checks run before any manual checkpoint; own writes, fresh read, held snapshot, rollback and loaded concurrency are separately classified; PG parity validated.
+- [ ] Five route guards verified, IN-01 has seal lineage, IN-02 protects post-commit side effects, and deployment uses the intended candidate.
+- [ ] Historical seals and links verify; final SHA runs normal lint/format/build and full suite with the frozen skip-name multiset or an explicitly authorized, itemized change. No status or watch is closed by rewriting v3.23.
 
 ## Recovery Strategies
 
-| Pitfall | Recovery cost | Recovery steps |
+| Pitfall | Recovery Cost | Recovery Steps |
 |---|---|---|
-| Proof used wrong selector, mixed SHA/workload or lost output | Medium | Mark batch invalid without deleting it, repair verifier, recapture the prespecified window. |
-| Green via retry, sleep, assertion weakening or changed gate | Medium | Revert the masking diff; restore original contracts; restart at the unfixed-tree discriminator. |
-| Probe changed observer/DB state | Medium | Replace with passive observation where possible; repeat matched writer/fresh/held controls before any terminal checkpoint. |
-| Environment-class red relabeled fixed | Low if artifacts survive | Add an adjacent dated correction, attach the original run and unresolved hypotheses, record owner and next trigger; don't rewrite history. |
+| Masking or wrong discriminator detected after candidate | MEDIUM | Revert the masking change, preserve and append invalidation of affected slots, re-freeze the correct discriminator and qualify a new SHA. |
+| Broken historical seal or path | HIGH | Stop proof ingestion, use the immutable original ref to recover and hash-check originals; append an incident and versioned mapping/correction; do not re-seal away loss. |
+| Checkpoint/parity regression | HIGH | Remove the new checkpoint or transaction routing change, re-run the original visibility and latency matrix, and pursue the actual transaction/identity cause. |
+| Secret compare or deploy contract changed | MEDIUM | Restore rejection/config contracts, invalidate candidate proof that depended on them, add missing route/config controls and requalify. |
 
 ## Pitfall-to-Phase Mapping
 
-| Pitfall | Prevention phase | Verification |
+| Pitfall | Prevention Phase | Verification |
 |---|---|---|
-| False reproduction, harness pollution (1, 8) | Evidence intake, before corrective edits | Classify original red, smoke and controls; predeclare budget and reject missing/duplicate target outcomes. |
-| Symptom masking / broken bind ownership (2, 3) | Port FLK lane | Verified child/bind/teardown trace, occupied-port negative control, isolated proof and representative concurrency on shared helper. |
-| Collapsed overwrite mechanisms / weakened contracts (2, 4) | Restore-overwrite FLK lane | Two separate discriminators and disposition rows; paired rerun after merge, exact lock/outbox and neighboring restore checks. |
-| Tag pass substituting for isolation (1, 5) | Upload FLK + isolation lane | Named trial count/exit and stage evidence; separate isolated-result and correction verdicts. |
-| Recorder fix confused with D-89 resolution (6) | Retained D-89 disposition | Boundary/poll contract intact; actual natural bundle routed, or bounded environment-class retention adjudicated. |
-| Snapshot/checkpoint misdiagnosis (7) | WAL watch closure | Unchanged gated harness exercised with fresh/held/rollback controls and watch trigger verdict; no adapter change on non-reproduction. |
-| Integrated baseline and reporting drift (1, 2, 8) | Close-out after all lanes | Candidate SHA and full gate parity; assertion/source/CI/pin diff, named skips and first-attempt records; unresolved items not laundered. |
+| 1, 10 — false evidence, seal drift, product byte leak | Evidence intake → all repair phases → Integrated close | Read-only seal preflight; independent raw-operand audit; exact tree/path, assertion and skip diff checks; uninstrumented integrated gate. |
+| 2 — fixed-port/probe race | FLK-03 Port ownership | Actual-listener identity, overlapping launches and owned teardown; unchanged HTTP contract. |
+| 3 — delayed or invisible lock release | FLK-04 Restore lock | Owner-matched CAS/commit/read ordering at original assertion boundary; no FLK-05 regression. |
+| 4 — wrong 413 layer or fixture | FLK-06 Upload environment | Correlated same-signature lifecycle; matching loaded shape plus policy boundary controls. |
+| 5 — D89 CI masking | D89 CI environment | SC1 discriminating instance bundle; predeclared loaded qualification preserving the deadline and cases. |
+| 6, 7 — checkpoint or parity drift | WAL adapter seam | Pre-checkpoint read matrix on both engines, independent rollback and snapshot controls, load/busy/latency guards. |
+| 8, 9 — unsafe comparison, suppress-pattern, latent branch, stale deploy config | Hardening → Deployment cleanup | Five-route reject/success/no-side-effect checks, tool lineage and branch audit, candidate-image config smoke. |
 
 ## Sources
 
-- [Project context](../PROJECT.md), current milestone, v3.12 R-25 assertion discipline, v3.13 wait-independent F1 precedent, v3.22 candidate baseline.
-- v3.22 archived [Phase 149 routing](../milestones/v3.22-phases/149-t2-deterministic-replay-stabilization/deferred-items.md), [Phase 150 routing and D-89 amendments](../milestones/v3.22-phases/150-d-89-diagnosis-on-the-unchanged-storage-baseline/deferred-items.md), [Phase 151 routing and WAL watch](../milestones/v3.22-phases/151-wal-visibility-reproduction-or-refutation/deferred-items.md), [Phase 152 disposition](../milestones/v3.22-phases/152-evidence-backed-remediation-conditional/152-DISPOSITION.md), and [Phase 153 evidence ledger](../milestones/v3.22-phases/153-close-out-gate-release-publication/153-EVIDENCE.md).
-- [Phase 147 backup trace](../milestones/v3.21-phases/147-ci-stabilization-green-baseline-close-out/147-BACKUP-EVIDENCE.md); checked caller/test contracts in `test/helpers/server.mjs`, `test/groups-config-api.test.mjs`, `test/restore-overwrite.test.mjs`, and `test/upload.test.mjs`.
-- SQLite official documentation, looked up through Context7 and cross-checked against the project’s WAL trace controls: [Isolation](https://www.sqlite.org/isolation.html), [WAL reader/checkpoint algorithms](https://www.sqlite.org/fileformat.html), [checkpoint operation modes](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html).
+- [Project context](../PROJECT.md) and [v3.23 Known Gaps](../MILESTONES.md): dispositions, reopening authority, ordinary gate and no-masking precedent. Phase 155/156/157 `*-ROUTE.md`, Phase 158 `158-ROUTE-D89.md` / `158-ROUTE-WAL.md`, and Phase 159 `159-LEDGER.md` / `159-REVIEW.md` are the corresponding sealing and review records; resolve the original paths at the historical commit rather than assuming the current archive layout.
+- Node.js: [`net.Server.listen` lifecycle](https://nodejs.org/api/net.html#serverlistenport-host-backlog-callback), [`crypto.timingSafeEqual`](https://nodejs.org/api/crypto.html#cryptotimingsafeequala-b), and [native implementation](https://github.com/nodejs/node/blob/main/src/crypto/crypto_timing.cc).
+- SQLite: [Isolation](https://www.sqlite.org/isolation.html), [WAL overview](https://www.sqlite.org/wal.html), and [checkpoint modes and return values](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html).
+- PostgreSQL: [Transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html) and [`SET TRANSACTION`](https://www.postgresql.org/docs/current/sql-set-transaction.html).
 
 ---
-*Pitfalls research for: Projects Studio v3.23 suite stabilization*
+*Pitfalls research for: Projects Studio v3.24 — Close Everything by Fixing*
 
-*Researched: 2026-12-06*
+*Researched: 2026-12-07*

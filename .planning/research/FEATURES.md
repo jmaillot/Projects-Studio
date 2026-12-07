@@ -1,104 +1,116 @@
-# Feature Research — Projects Studio v3.23
+# Feature Research — Projects Studio v3.24
 
-**Domain:** Test-suite stabilization for an existing Node/SQLite/Postgres app on GitHub Actions
-**Researched:** 2026-12-06
-**Confidence:** HIGH on project scope and recorded observations; MEDIUM on practice recommendations; routed mechanisms remain unproven.
-
-**Recommendation:** Run this as a bounded evidence-and-disposition milestone, not as a new CI platform. The unit of completion is an auditable finding per signature, not a green rerun. Reuse the shipped proof harness and diagnostics. Baseline: 3384 tests / 3351 pass / 0 fail / 33 skips, including the named default-off WAL trace. No new runtime dependencies, DDL, pin moves, retry masking, or assertion weakening.
+- **Domain:** Flake elimination, defensive hardening, and debt closeout in an existing self-hosted Node/SQLite/Postgres app
+- **Researched:** 2026-12-07
+- **Confidence:** HIGH on house rules and historical dispositions; MEDIUM on proposed verification design; the reopened failure mechanisms are not yet established.
 
 ## Feature Landscape
 
 ### Table Stakes (Users Expect These)
 
-| Feature | Why Expected | Complexity | Notes |
-|---|---|---|---|
-| Per-signature `<ID>-EVIDENCE.md` | The reviewer must be able to reconstruct the first red and distinguish it from later failures. | LOW | Start from the original deferred item; preserve SHA, run/attempt/job and ref, file + exact test name, observed vs expected, runtime/engine/runner/concurrency, and a durable sanitized excerpt. Record evidence gaps rather than filling them by inference. |
-| Reproduction and isolation matrix | A controlled contrast distinguishes cause from correlation. | MEDIUM–HIGH | Begin at failing SHA/context where possible. Compare a fresh selected case/file against the relevant paired or full-suite load; change one factor at a time. Budget attempts in advance; log selector, executed count, duration/exit and all outcomes, including setup failures. A controlled induced failure must match the signature/mechanism to count as causal evidence; a probe smoke only validates the instrumentation. |
-| Evidence-based cause classification | “Flaky” describes an outcome, not whether to change the fixture, app, or runner. | MEDIUM | **Test-bug:** fixture/synchronization/observer violates its assumptions while the app contract holds. **Product-bug:** legal inputs/interleaving violate the app contract, even if CI load triggers it. **Environment-class:** evidence points to runner/resource/runtime conditions or supports an explicitly owner-adjudicated environment-class disposition with precise cause unproven. **Unresolved** is a valid interim class; timeout, same-SHA divergence, or a green rerun alone does not establish cause. |
-| Minimal correction and unchanged-oracle proof | A fix must remove the demonstrated trigger without hiding the failure. | MEDIUM–HIGH | Prefer owned resources and explicit causal handshakes or bounded waits on the exact observed state; do not repeat side-effecting actions. Preserve contract assertions. Show a red pre-fix contrast and green post-fix on equivalent conditions; verify target actually executed, then ×20 independent isolated attempts via the existing harness, targeted concurrent proof as relevant, and an ordinary full suite at candidate SHA. Exercise existing Postgres parity if shared product code changes. ×20 is a regression budget, not a statistical guarantee. |
-| One disposition ledger and owner routing | A retained red is not a fix, and a closed investigation can still have a reopening condition. | LOW–MEDIUM | Track ID, evidence link, cause class/confidence, effect, owner, disposition/date, fix SHA or accepted residual risk, and exact recurrence trigger. Distinguish `fixed`, `retained` / `not reproduced under stated conditions`, and `watch closed, reopen on signature`. For unresolved routed work, explicitly escalate for owner adjudication; it does not meet a root-cause claim. Annotate original records without rewriting history. |
-| First-attempt CI classification and monitoring | The next recurrence should arrive with evidence without changing gate semantics. | LOW–MEDIUM | Keep the existing test exit status authoritative. Preserve red logs and bounded diagnostics in an artifact or job output; summarize signature, SHA/ref/event, run/attempt, engine/runner and owner. Use a stable file + test name + symptom signature rather than line number alone. Match known cases for routing only; use `unknown` for unmatched reds and distinguish runner abort/cancel from a test failure. Manual ledger + native run summary is enough initially. |
+A mature closeout separates **mitigated**, **not reproduced**, and **fixed**. To claim fixed, keep the first failure, connect it to a discriminating observation, name the broken invariant, and show that the smallest appropriate correction restores that invariant without narrowing coverage. A timeout, resource limit, or dependency fault can be the cause; labeling something “environment” without identifying the failed resource or contract is not a diagnosis. The owner’s routing decision consumes the old triggers but does not supply new evidence.
+
+| Feature | Why Expected | Complexity | Notes / minimum acceptance |
+|---------|--------------|------------|----------------------------|
+| **FLK-03 — listener ownership (`EADDRINUSE :35055`)** | Tests must talk to their own ready process at ordinary suite concurrency | MEDIUM | Match Phase 155’s bind signature and identify the conflicting owner or lifecycle gap; distinguish bind collision from adopting another child’s readiness. If the fault is test port ownership, prefer the final listener binding loopback port `0` and reporting its assigned address after `listening` via a child-owned channel; await teardown on success and error. Prove the same API assertions against the correct child, including overlapping boots, while leaving production port semantics unchanged unless evidence warrants changing them. |
+| **FLK-04 — restore lock at `:882`** | Real contention must still enforce restore exclusivity; test residue must not be mistaken for a lock bug | MEDIUM–HIGH | Trace lock owner, DB/fixture identity, and ordered acquisition/release/transaction completion for the exact case. If the fixture races, use owned state and explicit lifecycle barriers; if the app leaks the lock, correct the ownership/release seam. Verify in disposable state that the holder excludes the contender with the intended refusal and a later operation succeeds once release is effective; cover release on failure where applicable. Neither parallel test isolation nor expected contention tests alone prove both contracts. Do not borrow FLK-05 evidence. |
+| **FLK-06 — upload 413 divergence** | A size limit must be enforced and exposed as the documented contract, not inferred from whatever the client happens to see | MEDIUM–HIGH | Attribute the outcome to the emitting layer (app vs configured ingress vs client observation); capture declared and actual content bytes/framing, effective cap, and selected failure branch without secrets. Pin a successful below-limit upload, the exact boundary according to policy, and the above-limit refusal with no persisted/partial upload or leaked temp artifact. Verify the affected transport in both isolated and representative loaded/deployed-equivalent conditions; if direct app and proxy intentionally differ, assert the documented behavior of each separately. RFC 9110 permits request termination/connection closure, but that is not license to replace a route-specific required 413 with any socket error. Keep the UPL-01 bounded-negative verdict separate. |
+| **D89-01 — poll timeout under CI load** | The same restore state transition must complete within the supported runner envelope | HIGH | Meet Phase 158’s missing SC1: instrument the actual timed-out stage, correlate writer progress/commit and reader observations with runner load and scratch-space/quota evidence, and discriminate resource exhaustion, scheduling delay, and wrong state/visibility. Repair the measured cause: e.g. owned, adequately provisioned scratch storage enforced in the actual CI workflow **if proven**, or a real completion/visibility defect at its owner seam. Show matched red/green, ×20 clean named poll-seam proofs, and first-attempt CI evidence at representative load. Observe the real committed terminal predicate with a bounded diagnostic deadline; preserve failure when the predicate never becomes true. |
+| **WAL-02 — adapter reader visibility** | A fresh reader must observe the committed row; already-held snapshots must retain normal isolation | HIGH | Reuse Phase 158 D-07: writer API confirms committed row/count `1`; fresh cross-process adapter reader after commit formerly sees `0` and must now see `1`; held snapshot remains at baseline and rollback stays invisible. Verify DB/WAL/SHM identity and event ordering; measure the visibility read before any diagnostic checkpoint. Prove the identified adapter/runtime failure path, with ordinary committed and rollback behavior preserved; cover PostgreSQL adapter parity for shared code without requiring identical engine internals. Retire the watch only after this passes, not after more qualifying normals. |
+| **IN-01 — remove `void SERVER_PATCH_TEMPLATE`** | The live driver must contain neither dummy use nor dead executable template | LOW | Remove the unused template and dummy expression from the live driver once references and behavior are verified; preserve historical reference in non-executable documentation or sealed history. Keep existing driver checks/lint green. If the executable file is itself a sealed artifact, preserve and link the original version and explicitly re-seal the successor plus manifest; do not silently edit history or treat a new digest as proof of old bytes. |
+| **IN-02 — initialized claims eligibility** | Every actual read should consume an explicit eligibility decision; errors must not relax policy | LOW | Assign on every read path by construction (e.g. scoped explicit result, or an explicit ineligible default only if it matches current fallback). Test existing eligible, ineligible, and exception outcomes and resulting side effects. Phase 159 described a hardening candidate, not an observed production failure; prove the invariant without inventing a historical red. |
+| **Five internal routes — timing-safe verification** | Preserve route authorization while removing secret-dependent equality at the decision point | MEDIUM | Inventory all five route decision sites and review each path, not just helper presence. Use Node’s built-in `crypto.timingSafeEqual` with equal-length byte inputs (fixed-format credential or fixed-length digest representation when secret length is not public); document length/encoding semantics and review surrounding branches, parsing and rejection paths. Functional tests with dummy credentials cover valid, invalid, missing, malformed and mismatched-length inputs as applicable; preserve refusal/status and side-effect contracts, avoid accidental 500s and secret logging. Do not claim the entire HTTP route is constant-time. |
+| **Carried config/API debt — `MAIL_REPLY_TO`, `api.oidcMode`** | Advertised settings work, and dead surfaces are either removed or actually used | LOW–MEDIUM | For mail, implement through the real outbound header seam and verify set/unset/invalid behavior, or retire the variable from shipped config/sample/docs with upgrade guidance; sync `DEPLOY.md` either way. For OIDC, confirm live/source-scrape consumers before removal and verify SSO contracts unchanged, or identify and exercise a real consumer if revived. Reopening a broad OIDC UI project is not needed to clear the getter. |
+| **Housekeeping — seed status and Compose image tag** | Status links to shipped evidence; example deployments pull the intended artifact | LOW | Mark the specific stale `SEED-261130` OIDC seed shipped with v3.16 evidence; do not move unrelated dormant seeds. Check rendered Compose image reference against the intended immutable release tag and deploy docs; distinguish verified **published** image/smoke from a tag prepared but not yet authorized for publication. |
+
+#### Evidence contract: the house standard is stricter than a green rerun
+
+1. **Freeze provenance and acceptance first.** Record signature, stage/selector, baseline/archived trace coordinates, runtime/DB/fixture and load, discriminator and controls, diagnosis budget and separate proof reservations. A same-signature natural red is strongest; a bounded deterministic contract-failure on the old seam can substitute only when the applicable protocol permits it and the link to the original signature is explicit. An off-signature setup failure, an induced arbitrary timeout, or historical evidence without provenance does not qualify.
+2. **Prove causality before repeatability.** Record cause class, confidence and basis; compare red/green under the same meaningful stimulus with only the intended seam changed. Freeze unrelated test/helper behavior where possible. If the harness is the bug, explicitly review which mechanics had to change and show the behavioral assertions remain exact or stronger. A supported resource-envelope change belongs in the shipped CI configuration and needs a measured cause, not a quiet migration to a cleaner runner.
+3. **Use 20/20 fresh named-case proof slots (Phase 154 P2), not “passed after rerun.”** On corrected bytes, preassign IDs and conditions, use a fresh process/fixture per invocation, prove selector execution, and retain first exits and raw logs; no skips, retry substitution, or replacement slots. Preserve failed/invalid batches; qualify a new correction under its own candidate, not by repeating identical bytes until green. Run a separate mechanism-relevant loaded gate for load-only failures. Twenty greens are a house qualification floor, not a proof of zero future flake probability. Static cleanup and defensive hardening need the relevant source/contract checks rather than twenty copies of a deterministic assertion.
+4. **Qualify the integrated candidate as well as each fix.** Run the ordinary suite unchanged in its normal configuration on the final SHA; compare with **3384 / 3351 pass / 0 fail / 33 skipped**, including exact skip-name multiset. Explain intentional test-count additions; no undisclosed skips. Require lint/format/build, affected DB/CI/container guards, and zero new unexplained signatures (D-06 attestation). Keep raw first attempts, not just the latest dashboard. Do not transfer proof to changed bytes: requalify affected seams and take a fresh integrated gate. Owner sign-off receipts accept the evidence; they do not replace it.
+5. **Append one disposition per scoped item.** Link predecessor, exact signature or debt contract, evidence IDs, root cause or pre-existing hardening rationale, fix SHA, final candidate gate and owner decision. Retire the WAL watch and remove keep-open entries from the active view only after the evidence qualifies; preserve archived verdicts and receipt history. If an item cannot qualify, report the milestone incomplete and escalate the blocker rather than calling it fixed or opening a new watch under another name.
 
 ### Differentiators (Competitive Advantage)
 
+These improve the reliability of the evidence without substituting for any minimum above.
+
 | Feature | Value Proposition | Complexity | Notes |
-|---|---|---|---|
-| On-demand targeted repeat-run CI job | Tests runner fidelity at the exact SHA while retaining every attempt. | MEDIUM | Best optional follow-up if local/load contrast cannot capture a known CI-only signature. Reuse ×20 and existing gates with a bounded case/load matrix, independent fixtures, all-attempt artifact, and result visible separately from required CI; never “pass if any attempt passes.” A permanent schedule needs recurring demand and runner budget. |
-| First-failure bundles and signature trend dashboard | Shortens diagnosis and shows whether the same signature returns across runners/refs. | MEDIUM for lightweight automation; HIGH for a maintained dashboard | Prefer existing gated/terminal bundles; automate dedupe only after signature schema is stable. Report first-attempt failures / eligible executions per test and runner context; distinguish repeats and skips, track last seen and owner. Build a dashboard only if recurring manual triage warrants ingestion, retention, and maintenance. |
-| Governed quarantine policy (future exception only) | At larger scale an explicit policy can contain chronic CI outages without quietly dropping coverage. | MEDIUM–HIGH | Not active for v3.23. If ever approved separately: exact selector, user risk, owner/ticket, expiry, visible execution outside the gate, review cadence and explicit exit proof. A diagnosed-and-retained item in this milestone still runs in the normal gate. |
+|---------|-------------------|------------|-------|
+| Port and lock replay controls | Show the ownership/barrier check fails for the right reason | MEDIUM | Port: wrong-child readiness control plus independent launch/teardown verifier. Lock: deterministic holder/contender schedule with negative control on fixture identity and independently observed release. |
+| Upload and D89 environment fingerprints | Make “works for me” less likely to become an accepted explanation | MEDIUM–HIGH | Upload: compare direct/ingress result and acceptance boundary under identical bytes in every supported affected topology; D89: record same-job capacity/headroom and stage timelines, plus a bounded resource-failure control that fails visibly and specifically. |
+| WAL machine-checked operands | Catch silent visibility errors when TAP is otherwise green | MEDIUM | Keep raw ordered operands, independent verdict recomputation, and sequential/paired lanes with observed overlap where claimed. Turn the deterministic adapter invariant into a normal regression, not a perpetual incident watch. |
+| Hardening review witnesses | Separate behavior proof from cosmetic source changes | LOW–MEDIUM | IN-01: sealed version/manifest verification; IN-02: control-flow review against exception cases; timing-safe routes: a route-by-route reviewer checklist plus a narrowly scoped regression guard against bypassing the reviewed helper. |
+| Independent evidence spot-check | Prevent “green on paper” | MEDIUM | Have a verifier join raw manifests, SHA, exact selector and outcomes independently; verify parsers reject zero-test, incomplete and contradictory logs. Keep archive links resolvable after moves. |
 
 ### Anti-Features (Commonly Requested, Often Problematic)
 
 | Feature | Why Requested | Why Problematic | Alternative |
-|---|---|---|---|
-| Retry-until-green, expected-fail/skip, relaxed assertions or exit swallowing | Speeds up merging | Loses original failure signal and may mask a real product defect | Keep first failure red; use independent repeat runs strictly for evidence. |
-| Blanket serialization, larger timeouts, arbitrary sleep, or global port retries | Makes contention reds less frequent | Changes the tested schedule or hides resource ownership and lifecycle bugs | Preserve normal concurrency; use scoped owned resources, exact predicates, and bounded observation after demonstrated cause. |
-| Treat all timeouts as a shared SQLite/WAL mechanism or force checkpoints | One apparent fix for several cases | Different producers and observers can fail; checkpoints can perturb the proof | Separate signatures and prove commit/identity/fresh-reader behavior before selecting a remedy. |
-| Full-suite soak per PR, external flake platform, or always-on noisy tracing | More data with less manual effort | Extra latency, storage and maintenance before there is a useful signal contract | Native summaries/artifacts and quiet-by-default, bounded, sanitized capture. |
+|---------|---------------|-----------------|-------------|
+| Retry-on-red, quarantine, skip, weaker assertions, global serialization | Fastest path to a green gate | Deletes evidence or removes the failure conditions | First-attempt retention, matched cause/fix, exact assertions and normal concurrency |
+| New fixed/random port or probe-close-rebind | Small diff | Moves the collision or recreates a check/use gap | Kernel allocation by the final listener and authoritative readiness |
+| Lock-bypass, blind lock delete, fixed delay | Lets the second restore proceed | Can admit overlap, hide ownership leaks, or invalidate the contention test | Owned fixture lifecycle and positive/negative contention contracts |
+| Accept any 413/reset/error; raise caps on only the green machine | Avoids the divergence | Obscures the rejecting layer and loosens the size contract | Attribute response, pin boundaries and assert side-effect absence |
+| Poll longer/faster, add sleeps, move to a runner with no proof | Easier than tracing the delayed predicate | Masks missing commits, exhausted scratch, or stale reads | Named cause, enforced supported envelope, monotonic bounded observation with stage diagnostics |
+| Force checkpoints, disable WAL, or count held stale reads as failures | Makes an apparent reader miss disappear | Changes concurrency/isolation or mislabels valid behavior | Prove commit→fresh-reader visibility at the adapter boundary with held and rollback controls |
+| Move dummy references, lint-disable, or set a default that changes claims policy | Smallest apparent cleanup | Leaves debt or introduces a behavior regression | Delete dead executable code and make assignment paths explicit without changing policy |
+| Hand-rolled crypto equality, dummy delays, CI timing thresholds as sole proof | Looks like side-channel assurance | Runtime noise and surrounding code defeat the claim | Built-in primitive, source path review, functional route matrix and narrow guarantee |
+| Mark config/Compose/seed fixed from text edits alone | Ledger looks complete | Operators may still rely on dead settings or an unavailable image | Runtime/config contract checks, release provenance, linked shipped evidence |
 
 ## Feature Dependencies
 
 ```text
-Original deferred items + first-attempt CI evidence → signature record → controlled reproduction → cause selection
-Cause selection → narrow remedy (if warranted) → existing ×20 harness + concurrent control → normal full suite
-Existing terminal/gated probes + stable signature records → disposition ledger + CI recurrence routing
-Structured attempt history → optional repeat-run CI and trend aggregation (not release dependencies)
+Phase 159 ledger + owner reopen decision + Phase 154 proof protocol
+    → lane-specific sealed diagnosis and matched fail-first contrast
+    → correction + 20/20 independent proof slots + relevant loaded/parity checks
+    → final integrated ordinary qualification → append-only closure and owner receipt
+Hardening/config/housekeeping → focused contract evidence ──────────────┘
 ```
 
-### Dependency Notes
-
-| Work item | New evidence target and existing dependency | Complexity |
-|---|---|---|
-| Port bind — `groups-config-api.test.mjs:195`, `EADDRINUSE :35055` | Phase 149 recorded a concurrency-2 red and one isolated green. Reuse owned-listen-output readiness as a control and capture process/socket ownership through allocation → child bind → teardown. Wrong-child readiness and actual bind collision are distinct; identify collision source before picking a fixture remedy. | MEDIUM |
-| Restore lock — `restore-overwrite.test.mjs:882` | Phase 150 recorded `claimed_by` still set after `done`, not proof of a leaked lock. Observe exact run identity, committed terminal state, lock release, and observer order within one budget. Distinguish a legal release-after-terminal window from a product violation or reader mismatch; preserve the lock-release oracle. | MEDIUM–HIGH |
-| Outbox claims — `restore-overwrite.test.mjs:1003` | Phase 151 recorded `0 !== 2` both under suite and in isolation. Trace the exact restore to eligible alert enqueue and the two claims/observer; distinguish early observation, missing/failed enqueue, or competing consumer. Share capture infrastructure with lock work if useful, not its presumed cause. Preserve the exact two-claim assertion. | HIGH |
-| Upload 413 root cause **and** explicit isolation verdict — `test/upload.test.mjs:36` | Phase 151/152 same-SHA main red/tag green (`55e62896`) is nondeterminism evidence, not proof of runner cause or isolation. Record the isolated named case and file outcomes separately from concurrency/load. Trace request-body progression, response status/stable code, partial-file cleanup and same-child liveness, distinguishing transport/client results from server refusal. Reuse owned readiness and the proof loop; borrow the S3 hold/release sequencing pattern only if it preserves the real upload path, not by substituting the unrelated S3 sink. End the `isolated-result-unknown` gap with `reproduced in isolation` or bounded `not reproduced in isolation`; keep causal status separate. | MEDIUM–HIGH |
-| D-89 terminal disposition | Keep the 60 s poll and contract (3/0 + 1/2). Reuse repaired `asReaderApi` seam (`40d7655a`); route a terminal writer/reader bundle to @jmaillot to discriminate producer delayed/failed, observer error, wrong run/DB, and visibility. `errors: []` on the original degraded CI capture argues against persistent polling read errors, not for a specific alternate cause. If no discriminating recurrence in budget, finalize owner-accepted environment-class retention, **not fixed**, and keep the gate and escalation live. | MEDIUM (capture depends on recurrence) |
-| Phase 147 WAL watch closure | Execute existing `GSD_WAL_TRACE=1` harness with faithful held-upload sequencing (existing hold/release seam). Validate rows, not just TAP: writer-confirmed commit before fresh independent reader, no checkpoint before the verdict, rollback negative and held-reader snapshot control. Cite 40 prior faithful replay attempts separately from controls and this run. With no matching divergence, close the milestone watch without adapter change; state the reopening condition (fresh cross-process reader misses writer-confirmed commit; rerun on same runner if possible). A matching divergence calls for escalation, not speculative DDL/adapter work. Keep default-off named skip. | LOW–MEDIUM to execute; HIGH if faithfully reproduced |
-
-The shipped capture-then-replay pattern is a precedent for retaining identity between observations, not new TOTP work. Validate scope, fixture independence, and success controls before interpreting repeats. The two restore-overwrite cases touch one file; coordinate changes rather than planning them as independent edits.
+- **Reuse the intake, not the verdict.** Phase 155/156/157 route records own distinct signatures and evidence budgets. Phase 158 owns the D89 missing SC1 and the WAL comparator; Phase 159 is the authoritative predecessor disposition and integrated reference. Link by artifact and SHA rather than reconstructing raw evidence from summary prose. v3.21 Phase 147’s wrong-child mechanism is precedent, not automatic attribution for FLK-03.
+- **Start D89 and WAL discovery early, keep them independent.** D89 needs access to the affected CI envelope and same-job resource observations. WAL needs an owned real database across processes, application adapter witnesses, and PostgreSQL guards where applicable. A shared root cause is possible only if both signatures are independently demonstrated. Surface any infra or DDL exception at plan time; do not relax zero retry masking or add dependencies.
+- **Do not parallelize changes that touch the same boot, server, or DB-adapter seam.** Read-only evidence intake can run independently. Sequence overlapping edits and keep fix SHA tests isolated from integrated qualification. Reserve owner/release coordination separately, particularly if the Compose tag is not yet published.
 
 ## MVP Definition
 
-### Launch With (v3.23)
+### Launch With (v3.24)
 
-- [ ] Four evidence files with discriminating experiments, explicit classifications, and reviewed dispositions; only causally justified fixes, with ×20 proof and relevant load checks. Unresolved evidence is a surfaced closure exception, not a retroactive fix.
-- [ ] An explicit upload-isolation outcome (may live in the 413 evidence file), D-89 final owner disposition, and WAL watch close/reopen record.
-- [ ] Candidate full-suite and normal CI first-attempt evidence, with counts and named skip reconciliation. Verify known/unknown red routing and that reporting cannot turn red green. Evaluate the existing green gate separately from any owner-accepted retained red.
+- [ ] Every scoped flake and visibility item has a named mechanism, mechanism-sensitive regression, and exact-candidate proof; no unresolved rows or standing watches masquerading as closed.
+- [ ] Both hardening advisories, five routes, and carried deploy/API/seed debts have focused verification, and the final candidate passes the ordinary gate and linked owner review.
 
-### Add After Validation (v3.23.x)
+### Add After Validation
 
-- [ ] Dispatchable targeted repeat-run job if same-runner reproduction or evidence collection remains a bottleneck; start with the relevant case plus one controlled load shape.
+- [ ] Extend cross-topology or multi-runner replay beyond the affected supported profiles if maintenance cost justifies it. Representative affected load remains required now.
 
 ### Future Consideration
 
-- [ ] Trend dashboard only after enough repeat occurrences and reliable denominators to support decisions. Consider quarantine policy only in a separately approved scope, never as this milestone's closure path.
+- [ ] General flake dashboards or CI orchestration; no need to replace the working ledger and proof-slot infrastructure for this milestone.
 
 ## Feature Prioritization Matrix
 
 | Feature | User Value | Implementation Cost | Priority |
-|---|---|---|---|
-| Evidence/owner/disposition ledger and first-attempt reporting | HIGH | LOW–MEDIUM | P1 |
-| Four causal hunts, upload isolation, and post-fix proof | HIGH | MEDIUM–HIGH | P1 |
-| D-89 decision and WAL watch closure | HIGH | LOW–MEDIUM absent recurrence | P1 |
-| Repeat-run CI dispatch | MEDIUM | MEDIUM | P2 |
-| Persistent dashboard or quarantine automation | LOW at present | HIGH | P3 / separately approved |
+|---------|------------|---------------------|----------|
+| D89-01, WAL-02 | HIGH | HIGH | P1 — start diagnosis first |
+| FLK-03, FLK-04, FLK-06 | HIGH | MEDIUM–HIGH | P1 |
+| Five internal routes, IN-01 and IN-02 | HIGH for auth; MEDIUM for cleanup | LOW–MEDIUM | P1 |
+| Mail/OIDC and housekeeping | MEDIUM | LOW–MEDIUM | P1 |
+| Integrated qualification and honest ledger closure | HIGH | MEDIUM | P1 — last gate |
+| Additional independent replay and expanded environment coverage | MEDIUM | MEDIUM–HIGH | P2 where not needed for minimum proof |
 
-## Competitor Feature Analysis
+## Competitor Feature Analysis (Engineering Practice)
 
-| Feature | Industry precedent | Workflow/tool precedent | Our Approach |
-|---|---|---|---|
-| Trustworthy test signal | Google Testing Blog describes retry and quarantine as mitigations, with a risk of masking underlying problems. | pytest guidance highlights uncontrolled state, ordering and cleanup as common causes and warns against permanent quarantine. | Remove demonstrated triggers; preserve first-attempt gate. |
-| Reproducible triage | Isolation and controlling system state are standard troubleshooting practices. | GitHub Actions job summaries and artifacts can preserve and surface failure breadcrumbs after the test step. | Start with versioned case evidence plus native CI output; avoid a new data plane. |
+| Feature | Industry example | Projects Studio approach |
+|---------|------------------|--------------------------|
+| Detect and contain flakes | Google Testing Blog describes retries and quarantine as operational mitigations and warns they can conceal actual defects | Keep failure history and diagnosis budget; neither containment strategy earns closure or gate credit |
+| Restore trust in the signal | The same report describes tracking changes in flakiness to isolate contributing changes | Use the local v3.21 fail-first and v3.23 Phase 154/159 exact-SHA, no-retry standard. The house’s 20/20 floor is not an industry-wide rule |
 
 ## Sources
 
-- [Project context and locked protocol](../PROJECT.md); [Phase 149 deferred items](../milestones/v3.22-phases/149-t2-deterministic-replay-stabilization/deferred-items.md), [Phase 150 deferred items](../milestones/v3.22-phases/150-d-89-diagnosis-on-the-unchanged-storage-baseline/deferred-items.md), [Phase 151 deferred items](../milestones/v3.22-phases/151-wal-visibility-reproduction-or-refutation/deferred-items.md).
-- [152-DISPOSITION](../milestones/v3.22-phases/152-evidence-backed-remediation-conditional/152-DISPOSITION.md), [153-EVIDENCE](../milestones/v3.22-phases/153-close-out-gate-release-publication/153-EVIDENCE.md), [CI workflow](../../.github/workflows/ci.yml) and [test command](../../package.json).
-- [Google Testing Blog: Flaky Tests at Google and How We Mitigate Them](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html) (historical case study, not a mandate); [pytest: Flaky tests](https://docs.pytest.org/en/stable/explanation/flaky.html) (isolation/state and mitigation guidance, not a dependency proposal).
-- GitHub Actions official docs via Context7: [Adding a job summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary), [Store workflow data as artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data).
+- Project primary records: [PROJECT.md](../PROJECT.md), [v3.21 Phase 147 verification](../milestones/v3.21-phases/147-ci-stabilization-green-baseline-close-out/147-VERIFICATION.md), [Phase 154 protocol](../milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md), [Phase 159 ledger](../milestones/v3.23-phases/159-disposition-ledger-integrated-qualification/159-LEDGER.md) and [review](../milestones/v3.23-phases/159-disposition-ledger-integrated-qualification/159-REVIEW.md). Lane gates: [155 port](../milestones/v3.23-phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-ROUTE.md), [156 restore](../milestones/v3.23-phases/156-restore-lock-outbox-chase-two-independent-proofs/156-ROUTE.md), [157 upload](../milestones/v3.23-phases/157-upload-413-chase-isolation-verdict/157-ROUTE.md), [158 D89](../milestones/v3.23-phases/158-d-89-wal-dispositions/158-ROUTE-D89.md) and [158 WAL](../milestones/v3.23-phases/158-d-89-wal-dispositions/158-ROUTE-WAL.md).
+- Node.js official [`net.Server`](https://nodejs.org/api/net.html#serverlistenport-host-backlog-callback) and [`crypto.timingSafeEqual`](https://nodejs.org/api/crypto.html#cryptotimingsafeequala-b) documentation; Context7 retrieved the corresponding official source. SQLite official [isolation](https://www.sqlite.org/isolation.html) and [WAL](https://www.sqlite.org/wal.html) documentation.
+- [RFC 9110 §15.5.14](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.14) (June 2022), HTTP semantics for 413; does not prescribe the app’s domain contract. [Flaky Tests at Google and How We Mitigate Them](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html) (May 2016), historical industry case study, not a normative closure policy.
 
 ---
-*Feature research for: Projects Studio v3.23 suite stabilization*
+*Feature research for Projects Studio v3.24 — Close Everything by Fixing*
 
-*Researched: 2026-12-06*
+*Researched: 2026-12-07*

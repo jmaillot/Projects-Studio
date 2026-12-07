@@ -5,15 +5,15 @@ milestone_name: Close Everything by Fixing
 current_phase: 160
 current_phase_name: Evidence Intake & Baseline Freeze
 status: phase_complete
-stopped_at: Phase 160 complete — freeze signed & verified; next: Phase 161
-last_updated: "2026-12-07T14:12:18.847Z"
-state_head: 5dc6e7e2a947fb67e366d47814dac0fac999de5e
+stopped_at: Phase 161 context gathered
+last_updated: "2026-12-07T16:21:10.967Z"
+state_head: dcb027bfee927a012caf95d6b14c2ce88a967dd6
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 5
   completed_plans: 5
-  percent: 3
+  percent: 13
 ---
 
 # Project State — Projects Studio
@@ -33,7 +33,7 @@ progress:
 **Plan:** all 5 complete — VERIFICATION PASSED
 **Status:** Executing Phase 160
 
-**Progress:**[░░░░░░░░░░] 0%
+**Progress:**[█░░░░░░░░░] 13%
 
 ```
 [----------] 0/8 phases (v3.24)
@@ -86,9 +86,9 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T13:28:14.897Z
-**Stopped at:** Phase 160 context gathered
-**Resume file:** .planning/phases/160-evidence-intake-baseline-freeze/160-CONTEXT.md
+**Last session:** 2026-12-07T16:21:10.929Z
+**Stopped at:** Phase 161 context gathered
+**Resume file:** .planning/phases/161-wal-02-commit-fresh-reader-contract/161-CONTEXT.md
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).
 **Next action:** Owner approval, then `/gsd-plan-phase 160`.

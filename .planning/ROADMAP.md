@@ -10,7 +10,7 @@
 
 - [x] **Phase 160: Evidence Intake & Baseline Freeze** - Pin baseline SHA, sealed v3.23 evidence, skip multiset and predeclared signatures/proof slots; capture baseline witnesses for WAL-02, D89-01 and all three flakes before any overlapping edits; start WAL-02 and D89-01 diagnosis campaigns early
 - [x] **Phase 161: WAL-02 Commit & Fresh-Reader Contract** - Fix the db-adapter WAL-visibility quirk at the adapter seam, proven on SQLite AND PostgreSQL
-- [ ] **Phase 162: FLK-03 Owned Listener & Boot** - Fix the groups-config-api EADDRINUSE :35055 flake root-cause via owned test-listener lifecycle
+- [x] **Phase 162: FLK-03 Owned Listener & Boot** - Fix the groups-config-api EADDRINUSE :35055 flake root-cause via owned test-listener lifecycle — **CLOSED Branch B (bounded-negative, owner 2026-12-07)**: sealed hunt 17/17 cells, 741 boots, 0 FLK-03 reds (designed controls only), cause unresolved, SC1 unmet, no fail-first credit; plans 03–05 not launched; FLAKE-01 keep-open with verbatim reopening trigger ([162-DISPOSITION.md](.planning/phases/162-flk-03-owned-listener-boot/162-DISPOSITION.md))
 - [ ] **Phase 163: FLK-04 Restore Lock Lifecycle** - Fix the restore-overwrite :882 restore_lock flake with one durable lock owner per restore attempt
 - [ ] **Phase 164: FLK-06 Upload Completion & Cleanup** - Fix the upload 413 same-SHA divergence at the uploadBinary seam (pending-cleanup vs failed-cleanup vs writer ordering)
 - [ ] **Phase 165: D89-01 CI Restore Readiness** - Fix the restore-instance pollDb timeout under CI load at the identified cause
@@ -83,18 +83,18 @@ Plans:
 
 Plans:
 **Wave 1**
-- [ ] 162-01-PLAN.md — Seal the local matrix, approve upstream release/source provenance, and calibrate evidence capture
+- [x] 162-01-PLAN.md — Seal the local matrix, approve upstream release/source provenance, and calibrate evidence capture ✅ (source pin 878c85cd, calibration OK)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 162-02-PLAN.md — Run bounded fail-first hunt; record diagnosis and blocking owner route
+- [x] 162-02-PLAN.md — Run bounded fail-first hunt; record diagnosis and blocking owner route ✅ (green-negative 17/17; Branch B stop)
 
-**Wave 3** *(blocked on Wave 2 and authorized diagnosis)*
+**Wave 3** *(blocked on Wave 2 and authorized diagnosis)* — **NOT LAUNCHED: Branch B stop**
 - [ ] 162-03-PLAN.md — Land the scoped child-owned listener and verify overlapping boots, refusal and teardown
 
-**Wave 4** *(blocked on Wave 3 and authorized diagnosis)*
+**Wave 4** *(blocked on Wave 3 and authorized diagnosis)* — **NOT LAUNCHED: Branch B stop**
 - [ ] 162-04-PLAN.md — Marker/readiness parity and matched local contrast at the corrected SHA
 
-**Wave 5** *(blocked on Wave 4 and authorized diagnosis)*
+**Wave 5** *(blocked on Wave 4 and authorized diagnosis)* — **NOT LAUNCHED: Branch B stop**
 - [ ] 162-05-PLAN.md — Two 20/20 proof batches, one ordinary reattestation, and joint owner receipt
 
 Cross-cutting constraints: local-only; append-only first-attempt evidence; no correction or qualification after Branch B; no causal credit without the sealed matched identity.
@@ -171,7 +171,7 @@ Cross-cutting constraints: local-only; append-only first-attempt evidence; no co
 |-------|----------------|--------|-----------|
 | 160. Evidence Intake & Baseline Freeze | 0/0 | Not started | - |
 | 161. WAL-02 Commit & Fresh-Reader Contract | 5/5 | Complete    | 2026-12-07 |
-| 162. FLK-03 Owned Listener & Boot | 0/5 | Planned | - |
+| 162. FLK-03 Owned Listener & Boot | 2/5 | Stopped (Branch B) | 2026-12-07 |
 | 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
 | 164. FLK-06 Upload Completion & Cleanup | 0/0 | Not started | - |
 | 165. D89-01 CI Restore Readiness | 0/0 | Not started | - |

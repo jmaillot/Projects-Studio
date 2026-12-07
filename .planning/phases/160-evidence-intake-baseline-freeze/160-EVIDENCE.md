@@ -80,3 +80,13 @@ Phase 160 adopts the Phase 154 proof protocol by reference: `.planning/milestone
 
 - Pending planning-only renames (Phase 154 dir → `.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol.1/`): already committed prior to intake (`git ls-files` confirms the `.1` paths are tracked). No rename backlog remained at intake time — no product-drift conflation (T-160-02).
 - Tree state at intake: `.planning/STATE.md` modified (orchestrator phase-state write) + untracked `.planning/.gsd-allow-shrink` (GSD guard allowlist) — both planning-only, committed with the intake commit below.
+
+## Contract-seal row (D-11)
+
+| Sealed artifact | sha256 at seal time |
+|---|---|
+| 160-CONTRACTS.md | `8c4c3eea00a925f26f72522c64a2d76fbe8532b4f9246d9f85118aefefa06d54` |
+
+- Sealed at: 2026-12-07T14:19:23Z (UTC)
+- Reviewed HEAD pin at seal time: `abd4fb706b613f1621647979708aad3a63d8a5e1`
+- Owner confirmation: contract outlines confirmed by @jmaillot at the blocking decision checkpoint (`confirm-contract-outlines`) before sealing. From this point any contract change is an append-only amendment row with a new hash — never an in-place edit.

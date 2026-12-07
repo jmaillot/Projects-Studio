@@ -110,7 +110,7 @@
   2. Integrated qualification passes on the unchanged ordinary gate (baseline 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0) with reconciled totals and skip identities, plus lint/format/build and relevant engine parity
   3. Every shipped correction shows a 20/20 fresh no-retry attempt record plus matched fail-first/post-fix contrast at the exact candidate SHA, and first-attempt CI reds are preserved in the record — zero new flakes introduced, zero assertion weakening, zero rebaselining
 
-**Plans**: 2/3 plans executed — integrated qualification not qualified; gap closure planned
+**Plans**: 3/3 plans executed — 159-01/159-02 sealed under D-21; 159-03 gap closure executed. Technical qualification: **qualified** at `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046` (2026-12-07, ledger verdict `qualified`). **Milestone v3.23 close: HELD** — owner receipt from 159-02 still binds; only a fresh attributable joint owner review of the revised packet can reconsider closure.
 **Wave 1**
 - [x] 159-01-PLAN.md — Ingest the eight sealed dispositions, preserve first reds and proof, and freeze the historical skip reference and gate budget.
 
@@ -118,7 +118,7 @@
 - [x] 159-02-PLAN.md — Measure the unchanged local gate, record parity and P9 preflight, and obtain one joint owner decision.
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 159-03-PLAN.md — Repair lint/format, prove and requalify the exact candidate, and reconcile qualification tracking.
+- [x] 159-03-PLAN.md — Repair lint/format, prove and requalify the exact candidate, and reconcile qualification tracking. *(159-03: qualified at 7a6eb2a4 — hygiene green, A2 clean gate, proof 20/20; close HELD pending owner review)*
 
 ## Progress
 
@@ -129,4 +129,4 @@
 | 156. Restore Lock & Outbox Chase | 3/3 | Complete    | 2026-12-06 |
 | 157. Upload 413 Chase & Isolation Verdict | 3/3 | Complete    | 2026-12-06 |
 | 158. D-89 & WAL Dispositions | 4/4 | Complete    | 2026-12-07 |
-| 159. Disposition Ledger & Integrated Qualification | 2/3 | Not qualified (lint/format); gap closure planned; milestone close HELD | |
+| 159. Disposition Ledger & Integrated Qualification | 3/3 | Technically qualified (7a6eb2a4); milestone close HELD pending joint owner review of the revised packet | |

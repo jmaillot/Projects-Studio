@@ -279,3 +279,79 @@ Qualification verdict: not qualified
 
 ---
 *Owner decision receipt: 159-02 Task 3 (`flag-items` — hold). Milestone v3.23 close HELD.*
+
+## Integrated requalification (159-03) — repaired-candidate gate and proof at the committed SHA
+
+Gap-closure plan 159-03 (owner flags #1–#3). The historical prefix of this ledger — including A1, freezes, D-06 history and the owner receipt above — remains byte-for-byte intact (append verified against `fe2d153c`).
+
+### Preflight conditions (D-12/D-14/D-17)
+
+- **Candidate (committed before any measurement):** full SHA `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046` — `git rev-parse HEAD` identical before the gate, between commands, and after all checks. Journal: private scratch `/tmp/opencode/phase159-03/` (intent before, outcome after, per command).
+- **Toolchain reused as installed:** Node v24.21.0, npm 11.19.0, git 2.53.0, eslint v10.15.0, prettier 3.10.1 — no installs, no pin moves, no runtime overrides. No concurrent `node --test` processes; single serial execution.
+- **Service opt-ins off:** `POSTGRES_TEST_URL`, `MINIO_TEST_URL`, `VSFTPD_TEST_URL`, `SAMBATEST_URL`, `SAMBATEST_SMB3_URL`, `GOLDEN_CAPTURE` all unset (presence-checked, values never recorded); every launch made with all `GSD_WAL_TRACE*` explicitly unset.
+- **Administrative working-tree exceptions (recorded, identity unchanged, never hidden/staged/removed):** `?? .planning/.gsd-allow-shrink` (pre-existing documented sentinel, untouched) and ` M .planning/STATE.md` (orchestrator-owned session bookkeeping, planning-only, unchanged across every measurement).
+- Repair provenance: pre-fix coordinate `370b2e095567ffb2b4f15f36bea86dfe8950719f` (Task-1 commit); Task-1 slice `370b2e09`, full repair commit = the candidate itself. Non-planning tracked diff of the repair = exactly `server.js` + the eight named diagnostic modules.
+
+### Pre-repair receipts (before any Task-2 source or server edit — coordinate `370b2e09`)
+
+| Receipt | Command | Exit | Result |
+|---|---|---|---|
+| Sealed preflight (pre-fix evidence ONLY — seals driver bytes + server.js diff at that coordinate, not a repaired-candidate check) | `node …/158-…/driver.mjs audit-preflight` | 0 | `PREFLIGHT_OK watchSlots=30 walHistorical=40+4` |
+| Frozen red — eslint | `./node_modules/.bin/eslint server.js` | **1** | `4355:7 error no-useless-assignment` on `claimsEligible` (genuine fail-first hygiene observation, not a recreated FLK-05 runtime red; no outbox failure synthesized) |
+| Frozen red — prettier | `./node_modules/.bin/prettier --check server.js` | **1** | `[warn] server.js` formatting warning |
+| Repaired-driver observer controls | `node …/158-…/driver.mjs controls` | 0 | `CONTROLS_OK spawns=0 campaignRows=0` (summary total=60 failed=0) |
+| D-89 audit slot | `node …/158-…/driver.mjs audit-d89 --stage slot` | 0 | `AUDIT_D89_OK stage=slot rows=94` |
+| D-89 audit capture | `node …/158-…/driver.mjs audit-d89 --stage capture` | 0 | `AUDIT_D89_OK stage=capture rows=94` |
+| D-89 audit route (read-only route integrity: required text + prefix hash vs existing manifest) | `node …/158-…/driver.mjs audit-d89 --stage route` | 0 | `AUDIT_D89_OK stage=route rows=94` |
+
+Red-log sha256 (private scratch): `red-eslint-server.log` `514d4d10b2a8d1a31ee76a140b6766ebe7df7dbde3bc1e00d2f98c9ceb8553cd` · `red-prettier-server.log` `8c42e801a8c3c7f7c9cddf2e67b95155f5c01af609bee9bd068bd427b73ace1a`. server.js at the pre-fix coordinate verified byte-identical to `67670df1` (digest `d2c19158…76144`, the Phase 158 protected digest).
+
+### SC3 — matched hygiene correction contrast and per-slot proof at the candidate
+
+- **Identity:** `git diff 67670df1… HEAD -- server.js` = exactly the reviewed hygiene delta (42 diff lines: the `claimsEligible` initializer removal + the two Prettier reflow hunks at `terminalParams` and `handleRestoreRunOutcome` options); protected siblings unchanged (`db-adapter.mjs` `ab088cad…64ae4f`, `test/restore-overwrite.test.mjs` `13e30bac…ee361`, `test/helpers/server.mjs` `f9f8bf7d…5daf9` — the latter two matching the sealed FLK-05 contrast digests).
+- **Post-fix green (same commands, once, at the candidate):** `eslint server.js` → exit 0; `prettier --check server.js` → exit 0 (`All matched files use Prettier code style!`). Same rule/file/tool-version/conditions as the frozen reds. Log sha256: green-eslint `ba6342dbf00a485fc05f96cef9c96f7bda7a758d6974e323a0f772125b4d603b` (`sc3-eslint-server.log`), green-prettier `06a943ea05cb209230a07cbf8e852a367edd7a88a022ecc9708736ef49ee6fc5` (`sc3-prettier-server.log`); historical FLK-05 proof and its runtime contrast stay at their original coordinates (not replayed, not transferred).
+- **Per-slot proof — batch `proof-159-03-server-hygiene`, slots `H01`–`H20` predeclared:** each a fresh serial process/fixture at the candidate with the frozen Phase 156 plain named-case argv (`node --test --test-concurrency=2 --test-timeout=120000 --test-reporter=tap '--test-name-pattern=^89-05 overwrite route outbox gate: …D-89-28 via the 89-04 Task 3 machinery\)$' test/restore-overwrite.test.mjs`), not its historical writing driver. **Result: 20/20 valid** — window `2026-12-07T09:40:04Z → 09:42:03Z` (5–6 s per slot); every slot exit 0 with the exact named-case `ok` line unskipped and footer exactly `tests 1 / pass 1 / fail 0 / skipped 0 / cancelled 0 / todo 0`; unchanged test/helper hashes; the two claims/recipient assertions are evidenced by the case pass (`assert.equal(claims.length, 2)` inside the unchanged test bytes). Per-slot stdout hashes: `proof/slot-hashes.txt` (20 rows, e.g. H01 `2f46ba75…fcb59`). Zero retries, zero replacements; the batch did not stop early (no red, skip, no-match or invalid slot). Proof slots do not count toward the ordinary gate.
+
+### Ordinary gate attempt receipt (frozen budget: cycle 1 max 3; pause/recheck; cycle 2 max 2 — stop at first full clean exit 0)
+
+| Attempt | Cycle/slot | Command (exact) | UTC window | Duration | Exit | Tests/Pass/Fail/Skipped | Cancelled/Todo | Raw log sha256 |
+|---|---|---|---|---|---|---|---|---|
+| A2 | 1 / 1 | `env -u GSD_WAL_TRACE -u GSD_WAL_TRACE_RUNS -u GSD_WAL_TRACE_OUT -u GSD_WAL_TRACE_HELD_MODE -u GSD_WAL_TRACE_HOLD_MS -u POSTGRES_TEST_URL -u MINIO_TEST_URL -u VSFTPD_TEST_URL -u SAMBATEST_URL -u SAMBATEST_SMB3_URL -u GOLDEN_CAPTURE npm test` | 2026-12-07T09:42:19Z → 09:51:09Z | 530 s (native `duration_ms` 529616) | **0** | **3384 / 3351 / 0 / 33** | 0 / 0 | `98d9ac75e462f9e6ff036ad3b268227e83e061615406c7430df9156bef23774b` |
+
+- First attempt was a full clean exit-0 → the budget stop rule fired immediately; slots 2–3 of cycle 1 and all of cycle 2 were never launched. No attempt overwritten, rerun, replaced or interrupted. A1 remains sealed historical evidence; A2 is the first new-series launch (IDs continue the A-series as A2; no ID repeated).
+- Zero failure marks (`✖`) in the A2 log: no keep-open recurrence (FLK-03/04/06/D89 family quiet), no FLK-05 regression, no unmatched exception, no provenance/capture error, no bad-counter exit-0.
+
+### Skip multiset reconciliation (no rebaselining)
+
+- Observed skip names extracted from the native reporter (33 `# SKIP` lines), stripping only the reporter mark, terminal timing decoration and skip marker; `LC_ALL=C` sort with multiplicities.
+- Observed sorted multiset sha256 = **`d5dc5eeeede9767b38bfde37e38c913e986f2018075e1af67bc4d4ce10ddeda7`** — exactly the candidate multiset frozen in 159-01. Ledger reference reconstructed from the committed `## Historical skip reference` section (strip bullet + ` | file — reason` suffix) hashes to the identical value; `diff -u` clean. Exactly 33 = 32 carried + the single named default-off WAL harness skip; zero additions, removals, renames or reason drift. Never derived from new output.
+
+### Hygiene and D-15 receipts (same undisturbed candidate, one run each)
+
+| Command | Exit | Result | Raw log sha256 |
+|---|---|---|---|
+| `npm run lint` | **0** | PASS (0 problems — all 625 baseline errors absent, unchanged config, no new ignored-file or suppression warning) | `aa53ea9f9235614c8f57263d2008384ab5897dbcae2ba1a2e1b1f09c235acb96` |
+| `npm run format:check` | **0** | PASS (`All matched files use Prettier code style!`) | `c694ab8c2aff951d2a532f6c57d4ffca2e8d2db4836bef13aeeec414b72a73a4` |
+| `npm run build` | **0** | PASS (including the `prebuild` i18n-scan) | `2ced0c230bea0577050c47b0530c6d845117fb2c8a36dbf22c832c0ce62b94f7` |
+| `node --test test/db-adapter.test.mjs` (D-15, `POSTGRES_TEST_URL` unset) | **0** | **34 / 33 / 0 / 1**, cancelled 0, todo 0 — real SQLite cases executed; the sole skip is the historical `POSTGRES_TEST_URL`-gated PG opt-in | `ec9b4b56f6d326a5ca612605d0a8676c15074d0d4eac5de35836353dae2c8502` |
+
+### Engine parity attribution (no conflation)
+
+- Phase 153 adapter/SQL parity (manifest deep-equal, version-exempt lock deep-equal) and the Phase 151 contract-only WAL parity are cited from their own coordinates as **historical** references.
+- Phase 156's live 116/116 PG matrix is cited **only** at `67670df1` — never attributed to this candidate.
+- Relevant parity on the candidate is justified by the **reviewed nonbehavioral server diff** (one dead initializer + two formatter reflows — no behavioral statement changed: the same `scope.run` CAS and changes guard, the same transaction-scoped claim call, caught-false/fallback await, eligible-only unawaited post-commit kick) plus the unchanged adapter (`ab088cad…64ae4f`), PG/schema bytes, protected tests and sibling digests — NOT by byte equality of server.js. CI green is provenance only.
+
+### D-06 addendum (carried recurrences separate from unmatched exceptions)
+
+- **Carried recurrences in A2: none** — zero `✖` marks; FLK-03, FLK-04, FLK-06 and the D89 family were quiet across the full suite.
+- **Unmatched exceptions: none.**
+- **D-06 new-flake-signatures section: EMPTY — reconciled** after checking both the upstream 155–158 attempt outcomes and this plan's A2 outcome. The earlier 159-02 attestation stands; this addendum adds the 159-03 reconciliation only.
+
+### Current qualification verdict
+
+Current qualification verdict: qualified
+
+- **Measured candidate SHA:** `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046` (identical before/between/after every measurement).
+- **Qualifying ordinary attempt:** A2 (cycle 1 slot 1, full clean exit 0, 3384/3351/0/33, raw log sha256 `98d9ac75e462f9e6ff036ad3b268227e83e061615406c7430df9156bef23774b`).
+- **Supporting bars:** matched hygiene red→green contrast at the exact candidate; proof batch `proof-159-03-server-hygiene` 20/20 fresh isolated no-retry; frozen 33-name skip multiset exact; lint/format/build green; D-15 34/33/0/1; D-06 reconciled EMPTY; engine parity justified by reviewed nonbehavioral diff + unchanged protected digests.
+- **Scope fences (unchanged):** D89-01 SC1 stays explicitly UNMET; WAL-02 standing watch stays ACTIVE; FLK-03/04/06 stay keep-open; the prior owner receipt still binds. This verdict is **technical qualification only** — it does not imply owner assent, lift the v3.23 close hold, or authorize any D-22 audit handoff, archive, push, tag or release write. Only a later fresh attributable joint owner decision on the revised packet can reconsider closure.

@@ -26,7 +26,7 @@
 ### Qualification & Ledger
 
 - [x] **QLG-01**: disposition ledger with all cause classes, confidence, evidence links, fix SHAs, owners, and reopening triggers; owner-reviewed at close
-- [ ] **QLG-02**: integrated qualification on the unchanged ordinary gate (baseline 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0); zero new flakes introduced by the fixes; first-attempt CI reds preserved *(159-02: verdict not qualified — lint 625 errors, format:check server.js; owner flag-items hold. Pending — not qualified (lint/format))*
+- [x] **QLG-02**: integrated qualification on the unchanged ordinary gate (baseline 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0); zero new flakes introduced by the fixes; first-attempt CI reds preserved *(159-03: qualified at 7a6eb2a4 — hygiene repaired, A2 full clean exit 0 3384/3351/0/33, skips exact, proof 20/20, lint/format/build green; technical qualification only — v3.23 close HELD pending joint owner review)*
 
 ## Future Requirements (deferred)
 
@@ -52,4 +52,4 @@
 | WAL-02 | Phase 158 | Complete |
 | UPL-01 | Phase 157 | Complete (not reproduced in 30 isolated attempts — D-15 negative path; independent of FLK-06) |
 | QLG-01 | Phase 159 | Complete |
-| QLG-02 | Phase 159 | Pending — not qualified (lint/format) |
+| QLG-02 | Phase 159 | Complete (159-03: qualified at 7a6eb2a4 — technical qualification; milestone close HELD pending joint owner review) |

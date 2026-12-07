@@ -1,6 +1,6 @@
 ---
 phase: 161-wal-02-commit-fresh-reader-contract
-verified: 2026-12-07T20:26:00Z
+verified: 2026-12-07T21:55:00Z
 status: passed
 score: 5/6 must-haves verified
 covered_files:
@@ -20,7 +20,7 @@ covered_files:
   - .planning/phases/161-wal-02-commit-fresh-reader-contract/evidence/161-EVIDENCE-MANIFEST.jsonl
   - db-adapter.mjs
   - test/wal-visibility-trace.test.mjs
-covered_digest: "v2:sha256:5b78e8838c216c42053956585f48ec3ff8ace298733b26ee37b7f10192f5cd14"
+covered_digest: "v2:sha256:59413d75e87667bfbe95d46e597f7ee79f811e6cf359988abdcaf87f37fa9f7a"
 behavior_unverified: 1
 overrides_applied: 2
 overrides:
@@ -33,14 +33,12 @@ overrides:
     accepted_by: "owner @jmaillot (manifest decision rows, D-22 receipt covers addendum + evidence)"
     accepted_at: "2026-12-07"
 re_verification:
-  previous_status: human_needed
-  previous_score: 4/6
-  gaps_closed:
-    - "Human item 1 — D-22 receipt attribution: owner confirmed genuine and current ('signed — retirement accepted as recorded'), 2026-12-07 via orchestrator interactive question"
-    - "Human item 2 — SC1 override acceptance: owner confirmed (fail-first miss never captured; fix qualifies via the standing-watch contract), 2026-12-07 via orchestrator interactive question"
-    - "Human item 3 — Fresh-visibility behavior re-demo: WAIVED by owner (recorded 80/20-per-batch proof evidence accepted as-is), 2026-12-07 via orchestrator interactive question"
+  previous_status: passed
+  previous_score: 5/6
+  gaps_closed: []
   gaps_remaining: []
   regressions: []
+  note: "WR-01 fix d4f7b835 re-verified — digest regenerated; no verified truth regressed (see Post-Fix Re-Verification section)"
 behavior_unverified_items:
   - truth: "A post-commit write is always visible to a new independent reader on the same database (SC2 fresh visibility) — the 80 proof invocations ran on the owner's local machine and are recorded evidence; this verifier re-verified artifact hashes and manifest accounting but cannot re-execute the campaign (requires local Docker PG + machine state)"
     test: "Re-run any one proof cell: GSD_WAL_TRACE=1 GSD_WAL_TRACE_RUNS=1 GSD_WAL_TRACE_BACKEND=pg GSD_WAL_TRACE_PG_URL=<dsn> node --test test/wal-visibility-trace.test.mjs (and sqlite variant without the backend knob)"
@@ -65,9 +63,9 @@ resolved_human_verification:
 # Phase 161: WAL-02 Commit & Fresh-Reader Contract — Verification Report
 
 **Phase Goal:** The db-adapter owns commit completion and fresh-reader visibility — a post-commit write is always visible to a new independent reader on the same database, on both engines, retiring the WAL-02 standing watch by fix.
-**Verified:** 2026-12-07T20:26:00Z
+**Verified:** 2026-12-07T21:55:00Z
 **Status:** passed (owner confirmed all human-verification items 2026-12-07 — "All confirmed")
-**Re-verification:** Yes — after owner confirmation of the 3 human-verification items (previous status: human_needed)
+**Re-verification:** Yes — after post-verification source fix d4f7b835 (WR-01 closure); digest regenerated, no regressions (previous status: passed)
 
 ## Goal Achievement
 
@@ -109,6 +107,7 @@ resolved_human_verification:
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
 | Verdict-parity unit tests (Plan 04's 5, incl. sealed-bar polarity) | `node --test test/wal-visibility-trace.test.mjs` | tests 6, pass 5, fail 0, skip 1 (named default-off), exit 0 | ✓ PASS |
+| Adapter unit tests (post-fix d4f7b835) | `node --test test/db-adapter.test.mjs` | tests 34 (incl. 1 suite), pass 33, fail 0, skip 1, exit 0 | ✓ PASS |
 | Gated harness default-off skip shape (159-LEDGER rule) | same run | skip is the named suite with default-off gate | ✓ PASS |
 | Artifact hash integrity (proof PG/WAL-PAIR-20) | sha256sum vs manifest row | exact match | ✓ PASS |
 | Contract seal integrity | sha256sum vs manifest seal row | exact match | ✓ PASS |
@@ -124,7 +123,7 @@ resolved_human_verification:
 
 | File | Line | Pattern | Severity | Impact |
 |------|------|---------|----------|--------|
-| db-adapter.mjs | ~675-685 (commitErr path) | WR-01: rollback attempted twice on commit failure (inner handler + outer catch both run since `committed` stays false) — contradicts the documented "exactly once per failure mode" contract | ⚠️ Warning | Dispositioned open in 161-REVIEW-DISPOSITION.md (advisory ledger, "never blocks"); no goal impact — the second rollback is a no-op on an already-rolled-back tx, but the contract text in the comment overstates the behavior |
+| db-adapter.mjs | ~675-685 (commitErr path) | WR-01: rollback attempted twice on commit failure (inner handler + outer catch both run since `committed` stays false) — contradicts the documented "exactly once per failure mode" contract | ✅ FIXED (d4f7b835) | Was a ⚠️ Warning dispositioned open in 161-REVIEW-DISPOSITION.md; fixed post-verification by commit d4f7b835 (`rolledBack` flag, 3+/1−) — see Post-Fix Re-Verification below. All frozen constraints preserved. |
 | 161-REVIEW-DISPOSITION.md | 4 info findings IN-01..IN-04 | open advisories | ℹ️ Info | Dispositioned open, advisory only |
 
 No TBD/FIXME/XXX debt markers found in phase-modified product files.
@@ -148,9 +147,23 @@ No TBD/FIXME/XXX debt markers found in phase-modified product files.
 
 ### Gaps Summary
 
-No gaps. The phase's structural contract is fully delivered and honestly documented: sealed predeclared hunt (12/12 green negatives, zero stop-bar hits), owner-authorized Branch A diagnosis (honest "undetermined" cause class), evidence-bounded adapter hardening (verified in source, hash-attested), matched 12-cell contrast, 4×20/20 proof batches on both engines with hash-linked artifacts, ordinary gate green with exact skip-multiset digest, and a complete append-only retirement record with owner receipt. The single substantive caveat — SC1's fail-first miss was never captured, so the retirement is retired-with-open-causal-gap rather than a proven causal fix — is honestly recorded everywhere it matters (DIAGNOSIS, retirement note §2/§6, summaries) and is carried here as a behavior-unverified truth (owner-waived re-demo) plus resolved owner-verification items, not as a gap. All three human-verification items were resolved on 2026-12-07 by the owner's "All confirmed" response via the orchestrator interactive question: D-22 receipt CONFIRMED, SC1 override CONFIRMED, fresh-visibility re-demo WAIVED — status upgraded from human_needed to passed with no regressions. The review warning WR-01 (double-rollback on commit failure) is real in source but advisory per the disposition ledger; recommended follow-up: either fix the outer catch to skip rollback after the commit-failure path, or amend the code comment to stop claiming "exactly once."
+No gaps. The phase's structural contract is fully delivered and honestly documented: sealed predeclared hunt (12/12 green negatives, zero stop-bar hits), owner-authorized Branch A diagnosis (honest "undetermined" cause class), evidence-bounded adapter hardening (verified in source, hash-attested), matched 12-cell contrast, 4×20/20 proof batches on both engines with hash-linked artifacts, ordinary gate green with exact skip-multiset digest, and a complete append-only retirement record with owner receipt. The single substantive caveat — SC1's fail-first miss was never captured, so the retirement is retired-with-open-causal-gap rather than a proven causal fix — is honestly recorded everywhere it matters (DIAGNOSIS, retirement note §2/§6, summaries) and is carried here as a behavior-unverified truth (owner-waived re-demo) plus resolved owner-verification items, not as a gap. All three human-verification items were resolved on 2026-12-07 by the owner's "All confirmed" response via the orchestrator interactive question: D-22 receipt CONFIRMED, SC1 override CONFIRMED, fresh-visibility re-demo WAIVED — status upgraded from human_needed to passed with no regressions. The review warning WR-01 (double-rollback on commit failure) is real in source but advisory per the disposition ledger; recommended follow-up: either fix the outer catch to skip rollback after the commit-failure path, or amend the code comment to stop claiming "exactly once." [RESOLVED post-verification: commit d4f7b835 fixed the outer-catch guard via the `rolledBack` flag — see Post-Fix Re-Verification.]
+
+### Post-Fix Re-Verification (source delta since last verification: commit d4f7b835 only)
+
+The single source change since the passed verification is `d4f7b835` ("fix(161): WR-01 track rolledBack so commit failure rolls back exactly once") — 3 insertions / 1 deletion, entirely inside `sqliteTx` in `db-adapter.mjs`. `git diff d4f7b835..HEAD -- db-adapter.mjs` is EMPTY — no further source drift. Verified from source:
+
+1. **Four connect-time pragmas byte-identical (D-03 freeze):** intact at db-adapter.mjs:1056–1059 (`journal_mode = wal`, `foreign_keys = on`, `busy_timeout = 5000`, `synchronous = normal`) — only line numbers shifted by the 2 inserted lines; content unchanged.
+2. **run/get/all semantics unchanged, no broad tx wrapping:** the diff touches nothing outside `sqliteTx`; no facade, queue, or wrapping changes.
+3. **Fail-closed ambiguous-completion path preserved:** `committed = true` → `sqlite.isTransaction` check → ambiguous-completion error thrown WITHOUT rollback — byte-identical to the previously attested state.
+4. **Original commit error never masked:** `throw commitErr` unchanged; error log line unchanged.
+5. **Exactly-once rollback now true:** inner commit-failure catch sets `rolledBack = true` only after a successful rollback; outer catch guard is `if (!committed && !rolledBack)`. Failure modes: commit-fail+ok-rollback → 1 rollback; commit-fail+failed-rollback → outer retry still attempted (same as before); body-fail → 1 rollback; ambiguous → 0 rollbacks. The sealed comment (line 651) now matches behavior.
+
+Fix report 161-REVIEW-FIX.md frontmatter and narrative match the observed source state. No verified truth regressed: truths 1/3/4/5 evidence untouched (fix confined to sqliteTx internals; the WR-01 finding was previously an advisory Warning, now resolved — strictly improving truth 2's implementation), truth 6 (behavior-unverified, owner-waived) unchanged in status.
+
+**New covered digest:** `v2:sha256:59413d75e87667bfbe95d46e597f7ee79f811e6cf359988abdcaf87f37fa9f7a` (recomputed via `computeCoveredDigest(projectRoot, coveredFiles, 2, {phaseDir})` over the unchanged covered_files list; prior digest `5b78e883…` stale by design).
 
 ---
 
-_Verified: 2026-12-07T20:26:00Z (updated 2026-12-07 — owner confirmation, status human_needed → passed)_
+_Verified: 2026-12-07T21:55:00Z (updated 2026-12-07 — post-fix re-verification of d4f7b835; owner confirmation history preserved above)_
 _Verifier: the agent (gsd-verifier)_

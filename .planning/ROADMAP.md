@@ -110,10 +110,10 @@
   2. Integrated qualification passes on the unchanged ordinary gate (baseline 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0) with reconciled totals and skip identities, plus lint/format/build and relevant engine parity
   3. Every shipped correction shows a 20/20 fresh no-retry attempt record plus matched fail-first/post-fix contrast at the exact candidate SHA, and first-attempt CI reds are preserved in the record — zero new flakes introduced, zero assertion weakening, zero rebaselining
 
-**Plans**: 2 plans
+**Plans**: 2/2 plans executed
 
-- [ ] 159-01-PLAN.md — Ingest the eight sealed dispositions, preserve first reds and proof, and freeze the historical skip reference and gate budget.
-- [ ] 159-02-PLAN.md — Measure the unchanged local gate, record parity and P9 preflight, and obtain one joint owner decision.
+- [x] 159-01-PLAN.md — Ingest the eight sealed dispositions, preserve first reds and proof, and freeze the historical skip reference and gate budget.
+- [x] 159-02-PLAN.md — Measure the unchanged local gate, record parity and P9 preflight, and obtain one joint owner decision.
 
 ## Progress
 
@@ -124,4 +124,4 @@
 | 156. Restore Lock & Outbox Chase | 3/3 | Complete    | 2026-12-06 |
 | 157. Upload 413 Chase & Isolation Verdict | 3/3 | Complete    | 2026-12-06 |
 | 158. D-89 & WAL Dispositions | 4/4 | Complete    | 2026-12-07 |
-| 159. Disposition Ledger & Integrated Qualification | 0/? | Not started | - |
+| 159. Disposition Ledger & Integrated Qualification | 2/2 | In Progress|  |

@@ -125,5 +125,49 @@ Every non-FLK-05 row above that is a first red stays a first red: no lost or rel
 - Source review of the recorded 155–158 attempt outcomes found **no unexplained nonmatching red**: every recorded red is carried above (R1–R5), and every other non-green outcome is a classified control (C2 decoy refusal, C3 candidate-development refusal, C4 setup defect) — each already separately visible.
 - **The final attestation of this emptiness is deferred to 159-02**, which reviews it against the qualification gate's own outcomes before any close decision. No attestation is claimed here.
 
+## Qualification input freeze (provenance + budget — kept outside the skip section)
+
+- **Source (historical baseline reference):** Phase 153 v3.22 close-out gate, archived [153-EVIDENCE.md §1](../../milestones/v3.22-phases/153-close-out-gate-release-publication/153-EVIDENCE.md) — plain `npm test`, single undisturbed run at full SHA `feefd23bc89e2b1f714a3b557de7074cfdb407f3`: **3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0**. Skip identity: 32 carried skips + the one WAL visibility trace case (Phase 148 test-only harness, D-01).
+- **Skip multisets (independent capture, private scratch `/tmp/opencode/phase153-wal.1115Dz/`):** `baseline-skips.txt` — 32 names, sha256 `641f1bacd5bb3a5ac5a848e81800d98c26eb038edb0c5a7598caef035193ce50` (LC_ALL=C sort); `candidate-skips.txt` — 33 names, sha256 `d5dc5eeeede9767b38bfde37e38c913e986f2018075e1af67bc4d4ce10ddeda7` (LC_ALL=C sort). Single delta = the WAL trace case, verified below. Per-name reasons match the source env-guards in `test/*.mjs` (checked against the committed guards, not invented).
+- **Engine parity at the candidate ([153-EVIDENCE.md §4d](../../milestones/v3.22-phases/153-close-out-gate-release-publication/153-EVIDENCE.md)):** zero new runtime dependencies / zero DDL / zero pin moves — manifest maps deep-equal to milestone anchor, version-exempt lock deep-equal.
+Skip reference readiness: ready
+Qualification budget: cycle 1 max 3; pause/recheck; cycle 2 max 2; stop at first full clean exit 0, exhaustion, or hard hold
+
 ---
 *Ingest: 159-01 (Phase 159 — Disposition Ledger & Integrated Qualification). Sealed sources untouched.*
+
+## Historical skip reference
+
+- 90-02 e2e: S3-located archive downloads through downloadToStaged — 200 with the uploaded bytes, staged temp cleaned (D-89-16) | test/backup-download.test.mjs — MINIO_TEST_URL unset (opt-in S3 e2e leg, D-88-18 gate idiom)
+- 90-02 e2e: S3-located archive verifies through downloadToStaged — 200 { ok: true } with the row persisted | test/backup-checksum.test.mjs — MINIO_TEST_URL unset (opt-in S3 e2e leg, D-88-18 gate idiom)
+- FTS byte parity: identical folded text SQLite vs pg on a two-level subtask fixture (65-05, D-06) | test/copy-sqlite-to-pg.test.mjs — POSTGRES_TEST_URL unset (pg-gated opt-in, D-08 idiom)
+- FTS parity on pg: same scenario, same results as SQLite (SEARCH-03/04, D-12 folded projection) | test/db-adapter.test.mjs — POSTGRES_TEST_URL unset (pg-matrix D-08 idiom)
+- WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=20) | test/wal-visibility-trace.test.mjs — GSD_WAL_TRACE unset (permanent skipped-by-default diagnostic, D-04)
+- e2e 88-03: multipart upload crosses the threshold → stream-back verify → sidecar (SC-2, T-88-11, D-88-8) | test/backup-s3-e2e.test.mjs — MINIO_TEST_URL unset (opt-in MinIO S3 e2e)
+- e2e 88-03: single-PUT mode below the threshold still lands the sidecar (SC-2 small path) | test/backup-s3-e2e.test.mjs — MINIO_TEST_URL unset (opt-in MinIO S3 e2e)
+- e2e 89-03: S3-located archive — list badge s3 → preview via downloadToStaged → sha256 verified → staged temp cleaned (D-89-14/16/18) | test/restore-s3-e2e.test.mjs — MINIO_TEST_URL unset (opt-in MinIO S3 e2e)
+- e2e 90-04 full cycle on PG: task → run → S3 upload → local delete → s3 badge → preview via downloadToStaged → DR restore on PG → run report + zero sessions (D-90-17) | test/backup-restore-fullcycle-e2e.test.mjs — POSTGRES_TEST_URL and MINIO_TEST_URL both unset (D-90-19 manual pre-ship run, no CI wiring)
+- e2e SMB3-min refusal (A1-A4 falsification point): NEGOTIATE refuses KEYED with smbDialectUnsupported | test/backup-smb-e2e.test.mjs — SAMBATEST_SMB3_URL unset (opt-in SMB3-min container)
+- e2e guest pin (A1/A2 falsification): an unknown user maps to the guest session — probe carries the informational guest flag | test/backup-smb-e2e.test.mjs — SAMBATEST_URL unset (opt-in samba container)
+- e2e: backup analog → SMB → restore full loop (SC-5 — archive-analog under the task prefix, fetchSmbToStaged read-back) | test/backup-smb-e2e.test.mjs — SAMBATEST_URL unset (opt-in samba container)
+- e2e: backup → FTP → restore full loop (SC-3/SC-5 — archive + sidecar under the task prefix, fetchToStaged read-back) | test/backup-ftp-e2e.test.mjs — VSFTPD_TEST_URL unset (opt-in vsftpd container)
+- e2e: probe lands the write+delete marker (keyed success, D-02 posture vs real vsftpd) | test/backup-ftp-e2e.test.mjs — VSFTPD_TEST_URL unset (opt-in vsftpd container)
+- e2e: probe lands the write+delete marker (keyed success, no TLS-warning field, vs real samba) | test/backup-smb-e2e.test.mjs — SAMBATEST_URL unset (opt-in samba container)
+- e2e: probe returns success + download seam roundtrips from MinIO (D-88-15, SC-5) | test/backup-s3-e2e.test.mjs — MINIO_TEST_URL unset (opt-in MinIO S3 e2e)
+- e2e: signed PUT → GET roundtrip is byte-identical (SC-2 tracer) | test/backup-s3-e2e.test.mjs — MINIO_TEST_URL unset (opt-in MinIO S3 e2e)
+- golden capture cell (GOLDEN_CAPTURE=1): writes the legacy snapshot fixture for inspection | test/backup-routes.test.mjs — GOLDEN_CAPTURE !== '1' (opt-in legacy fixture writer)
+- happy path: full transfer with per-table count parity, doc verbatim, exit 0 | test/copy-sqlite-to-pg.test.mjs — POSTGRES_TEST_URL unset (pg-gated opt-in, D-08 idiom)
+- no-secret-leak: child output never contains the connection string (T-45-09) | test/copy-sqlite-to-pg.test.mjs — POSTGRES_TEST_URL unset (pg-gated opt-in, D-08 idiom)
+- pg matrix: backup export parity — identical manifest row counts + per-table sha256 across engines | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
+- pg matrix: bigint epoch columns decode as NUMBERS at the API boundary (Pitfall 1) | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
+- pg matrix: boot + auth on live Postgres; second boot is a row-identical no-op (tracer) | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
+- pg matrix: case-variant email login — collate nocase rewrite end-to-end (Pitfall 4) | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
+- pg matrix: fail-closed boot — unreachable Postgres refuses startup, DSN never printed (D-04) | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
+- pg matrix: login_challenges round-trip — facade-level insert/read, no external IdP | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
+- pg matrix: reminders_sent exactly-once — the {changes: 0} branch suppresses the duplicate (REM-03) | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
+- pg matrix: restore_lock CAS claim/release behaves identically to sqlite under live pg (89-02) | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
+- pg matrix: restore_runs + restore_lock exist on pg; stale sweep interrupts running rows and releases the lock (89-02) | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
+- pg matrix: searchTasks accent round-trip + rank-before-limit on the pg branch (127-01 SC-1) | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
+- pg matrix: user_notif_prefs upsert keeps ONE row with the last write (Pitfall 3) | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
+- refuse-non-empty: populated target aborts exit 1 with the D-13 string | test/copy-sqlite-to-pg.test.mjs — POSTGRES_TEST_URL unset (pg-gated opt-in, D-08 idiom)
+- source immutability: source file hash is byte-identical after runs (D-14) | test/copy-sqlite-to-pg.test.mjs — POSTGRES_TEST_URL unset (pg-gated opt-in, D-08 idiom)

@@ -5,6 +5,12 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.24.2] — 2026-12-07 — Phase 161 WAL-02 commit & fresh-reader contract shipped (v3.24.2, v3.24.3)
+
+- Phase 161 shipped at tag `v3.24.2` (commit `a1f3f511`): WAL-02 SQLite tx commit-boundary hardening, harness engine-parameterization, dual-engine proof, WAL-02 retired-with-open-causal-gap (owner-signed).
+- Post-phase review fix shipped at tag `v3.24.3` (commit `d4f7b835`): WR-01 double-rollback guard (`rolledBack` flag in `sqliteTx`), re-verified.
+- Release-identity heal (this entry): package.json was bumped to 3.24.2 at tag time but the CHANGELOG heading, lockfile and test pin lagged at 3.22.2 — the split the REL-01/REL-03 assertions exist to catch. Metadata-only sync; no product bytes changed.
+
 ## [3.22.2] — 2026-12-07 — Phase 160 baseline freeze shipped (v3.24.1)
 
 - Release-identity bookkeeping for the Phase 160 baseline-freeze ship (commit `5ac80a28`, tag `v3.24.1`): the manifest/lockfile bump to 3.22.2 shipped without its CHANGELOG section and with this test still pinning the previous version — the split the REL-01/REL-03 assertions exist to catch. This entry and the test-pin sync complete the four-surface agreement (package.json, package-lock root + packages[""], CHANGELOG first heading, test pin) after the fact; no product bytes changed.

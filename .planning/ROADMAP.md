@@ -50,14 +50,14 @@ Plans:
   3. No checkpoint-as-barrier is used; checkpointing exists only at a physical file publication boundary if evidence demands it (any zero-DDL relaxation flagged at plan-phase and owner-approved)
   4. WAL-SEQ and WAL-PAIR proof slots run 20/20 first-attempt with no retries, and the standing watch retirement is recorded for the Phase 167 ledger
 
-**Plans**: 1/5 plans executed
+**Plans**: 2/5 plans executed
 
 Plans:
 **Wave 1**
 - [x] 161-01-PLAN.md — Preflight & seal: contract addendum (hunt budget/bars), evidence scaffold + manifest, owner gates (PG/CI/release-identity, D-30)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 161-02-PLAN.md — Fail-first parameter-space hunt on local+CI within the sealed budget; diagnosis note gating the fix (D-04) or honest stop
+- [x] 161-02-PLAN.md — Fail-first parameter-space hunt on local+CI within the sealed budget; diagnosis note gating the fix (D-04) or honest stop
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 161-03-PLAN.md — Diagnosis-gated adapter-seam correction + matched same-machine load contrast + exact-SHA attestation
@@ -152,7 +152,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 160. Evidence Intake & Baseline Freeze | 0/0 | Not started | - |
-| 161. WAL-02 Commit & Fresh-Reader Contract | 1/5 | In Progress|  |
+| 161. WAL-02 Commit & Fresh-Reader Contract | 2/5 | In Progress|  |
 | 162. FLK-03 Owned Listener & Boot | 0/0 | Not started | - |
 | 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
 | 164. FLK-06 Upload Completion & Cleanup | 0/0 | Not started | - |

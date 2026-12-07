@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 161
 current_phase_name: WAL-02 Commit & Fresh-Reader Contract
 status: executing
-stopped_at: Completed 161-01-PLAN.md
-last_updated: "2026-12-07T18:25:34.418Z"
-state_head: 531abe9bcc66b900f69cf6fbb947b2ba6081835b
+stopped_at: Completed 161-02-PLAN.md
+last_updated: "2026-12-07T18:39:27.373Z"
+state_head: 60f81e78c0a4f7606d8e02eb8b84f3f27e0b5f59
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 10
-  completed_plans: 6
+  completed_plans: 7
   percent: 13
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 161 (WAL-02 Commit & Fresh-Reader Contract) — EXECUTING
-**Plan:** 2 of 5
+**Plan:** 3 of 5
 **Status:** Ready to execute
 
 **Progress:**[█░░░░░░░░░] 13%
@@ -54,6 +54,7 @@ progress:
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 161 P01 | 5m | 3 tasks | 6 files |
+| Phase 161 P02 | 11m | 3 tasks | 39 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -79,6 +80,8 @@ progress:
 - Verify-don't-reimplement for DEBT-01/DEBT-02 (independently corroborated by two researchers).
 - v3.23 evidence is append-only: verify seals at original refs; new dispositions appended, never rewritten.
 - [Phase 161]: 161-01 owner gates: local Docker postgres approved as non-matrix real-PG vehicle; CI lane unavailable (local-only campaign); release identity resolved via route (a) upstream with byte correspondence vs 7a6eb2a4…
+- [Phase 161]: Plan 02 hunt outcome: 12/12 green negatives, NO qualifying miss (12/30 budget, reserve 0/6, zero stop-bar hits); executor recommended Branch B stop-and-escalate; OWNER OVERRIDE: Branch A 'diagnosis accepted — proceed to fix'; 161-DIAGNOSIS.md written honestly (cause class undetermined), Plan 03 bounded to SQLite tx commit-boundary hardening candidate, fix qualification may not rest on green negatives, standing watch ACTIVE
+- [Phase 161]: D-10 CI cycle owner-resolved LOCAL-ONLY executed as planned: manifest deviation row recorded, CI attempts 13-24 not executed, never silently skipped
 
 ### Todos
 
@@ -92,8 +95,8 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T18:25:34.375Z
-**Stopped at:** Completed 161-01-PLAN.md
+**Last session:** 2026-12-07T18:39:27.328Z
+**Stopped at:** Completed 161-02-PLAN.md
 **Resume file:** None
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).

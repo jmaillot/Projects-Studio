@@ -52,6 +52,18 @@
    - GSD_WAL_TRACE_HELD_MODE  'tx' (default: begin+read snapshot pin) or
                               'conn' (connection-hold, no open tx) for
                               the held reader
+   - GSD_WAL_TRACE_BACKEND    'sqlite' (default) or 'pg' — engine
+                              parameterization (D-12/D-13, Plan 04): the pg
+                              branch carries the identical Step A-E discipline
+                              against a disposable real PostgreSQL database.
+                              The pg DSN reaches the server child and the
+                              probe children ONLY as env secrets
+                              (GSD_WAL_TRACE_PG_URL parent-side, forwarded as
+                              WAL_TRACE_PG_DSN child-side) — never argv,
+                              never script text, never committed artifacts
+                              (D-25). Step E on pg records notApplicable with
+                              no command — never SQL CHECKPOINT, never a fake
+                              SQLite row.
 
    H-D concurrency invocation (the exact 147 full-suite concurrent-load
    shape, 147-BACKUP-EVIDENCE.md:34) — run as a SEPARATE invocation, the
@@ -92,14 +104,31 @@ const N = Number(process.env.GSD_WAL_TRACE_RUNS || 20); // D-02 discretion: defa
 const EXTRA_HOLD_MS = Number(process.env.GSD_WAL_TRACE_HOLD_MS || 0);
 const HELD_MODE = process.env.GSD_WAL_TRACE_HELD_MODE === 'conn' ? 'conn' : 'tx';
 
+/* D-12/D-13 (Plan 04): engine parameterization — one harness, two backends.
+   The branch is selected INSIDE runOnce (the JSONL driver stays
+   engine-agnostic); the unset default keeps SQLite Step A-E behavior
+   byte-identical to the pin. DSN hygiene (D-25): the DSN is read from env
+   here and forwarded ONLY as a child env secret — never argv, never script
+   text, never committed artifacts. */
+const BACKEND = process.env.GSD_WAL_TRACE_BACKEND === 'pg' ? 'pg' : 'sqlite';
+const PG_DSN = process.env.GSD_WAL_TRACE_PG_URL || '';
+const PG_DSN_ENV_NAME = 'WAL_TRACE_PG_DSN';
+
 /* ---------- replay-half helpers (copied in shape from test/backup-scheduler.test.mjs) ---------- */
 
-async function makeBackupOp(server, email) {
+async function makeBackupOp(server, email, { resolveUserId = null, grantBackupOperator = null } = {}) {
   const joined = await signup(server.base, { name: 'WAL Trace Op', email });
   assert.equal(joined.status, 201, `signup ${email}: ${JSON.stringify(joined.data)}`);
   const operator = (await login(server.base, ADMIN.email, ADMIN.password)).client;
-  const userId = withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
-  const grant = await operator.post('/api/auth/operator/instance-roles', { userId, role: 'backup_operator' });
+  /* Backend-parameterized identity lookup: SQLite keeps the raw withDb
+     fixture; pg resolves through the parent admin client (Plan 04 — the
+     SQLite path is unchanged). */
+  const userId = resolveUserId
+    ? await resolveUserId(email)
+    : withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
+  const grant = grantBackupOperator
+    ? { status: 200, fixture: await grantBackupOperator(userId) }
+    : await operator.post('/api/auth/operator/instance-roles', { userId, role: 'backup_operator' });
   assert.equal(grant.status, 200, `grant: ${JSON.stringify(grant.data)}`);
   return (await login(server.base, email, 'password-1234')).client;
 }
@@ -214,6 +243,92 @@ function writeChild(dir, name, content) {
   return p;
 }
 
+/* ---------- pg-backend branch (D-12/D-13, Plan 04) ----------
+   Same Step A-E discipline, engine-parameterized: SQLite-specific raw
+   fixture helpers (withDb / DatabaseSync child scripts / SQLite marker SQL
+   / checkpoint pragma) are replaced ONLY here. Children resolve the bare
+   `pg` module anchored in the repository (createRequire(ROOT + '/')) —
+   their script files live in temp dirs, so upward node_modules resolution
+   would otherwise miss the repo dependency. Distinct backend PIDs
+   (select pg_backend_pid()) are recorded per reader role; engine
+   identifiers in evidence are redacted (version strings only — never the
+   DSN, D-25). */
+
+/* Shared child preamble: repo-anchored `pg` resolution + int8 epoch-ms
+   coercion mirror (db-adapter.mjs Pitfall 1 / helpers/server.mjs withPg). */
+function pgChildPreamble() {
+  return `import { createRequire } from 'node:module';
+import os from 'node:os';
+const require = createRequire(${JSON.stringify(ROOT + '/')});
+const { Client, types } = require('pg');
+types.setTypeParser(20, v => (v === null || v === undefined ? v : Number(v)));
+const client = new Client({ connectionString: process.env.${PG_DSN_ENV_NAME} });
+await client.connect();`;
+}
+
+function pgFreshReaderScript() {
+  /* Step C on pg — fresh reader in a SEPARATE process: a new independent
+     pg Client (default Read Committed, autocommit) reads the committed-row
+     count immediately, plus the rollback-control marker count and its own
+     distinct backend PID (identity bar, D-25). */
+  return `${pgChildPreamble()}
+const count = (await client.query("select count(*)::int as n from backup_runs where status = 'skipped_overlap'")).rows[0].n;
+const marker = (await client.query("select count(*)::int as n from backup_runs where id = 'wal-trace-marker'")).rows[0].n;
+const backendPid = (await client.query('select pg_backend_pid() as p')).rows[0].p;
+const serverVersion = (await client.query("select current_setting('server_version') as v")).rows[0].v;
+process.stdout.write(JSON.stringify({ count, markerCount: marker, backendPid, serverVersion, ru: process.resourceUsage(), freemem: os.freemem() }));
+await client.end();`;
+}
+
+function pgHeldReaderScript(mode) {
+  /* Step D on pg — held reader in a SEPARATE process, separate lifecycle.
+     Lifecycle: connect → baseline read → (tx mode: BEGIN ISOLATION LEVEL
+     REPEATABLE READ READ ONLY + one SELECT pins the snapshot BEFORE READY;
+     default Read Committed would refresh between statements) → READY →
+     wait "go" on stdin → re-read while holding → (tx mode: COMMIT) → final
+     read → FINAL json. The held backend PID stays constant through the
+     end/read (research held-PID rule). Results land in their own record
+     fields, never in the fresh-visibility verdict (Pitfall 3). */
+  const pinPart =
+    mode === 'tx'
+      ? `await client.query('begin isolation level repeatable read read only');
+const pinned = (await client.query("select count(*)::int as n from backup_runs where status = 'skipped_overlap'")).rows[0].n;
+process.stdout.write('READY ' + JSON.stringify({ baseline, pinned, backendPid }) + '\\n');`
+      : `process.stdout.write('READY ' + JSON.stringify({ baseline, backendPid }) + '\\n');`;
+  const endTxPart = mode === 'tx' ? `await client.query('commit');` : `/* connection-hold: no open tx to end */`;
+  return `${pgChildPreamble()}
+const backendPid = (await client.query('select pg_backend_pid() as p')).rows[0].p;
+const serverVersion = (await client.query("select current_setting('server_version') as v")).rows[0].v;
+const baseline = (await client.query("select count(*)::int as n from backup_runs where status = 'skipped_overlap'")).rows[0].n;
+${pinPart}
+await new Promise(resolve => {
+  let buf = '';
+  process.stdin.on('data', c => {
+    buf += c;
+    if (buf.includes('go')) resolve();
+  });
+});
+const heldReRead = (await client.query("select count(*)::int as n from backup_runs where status = 'skipped_overlap'")).rows[0].n;
+${endTxPart}
+const afterTxEnd = (await client.query("select count(*)::int as n from backup_runs where status = 'skipped_overlap'")).rows[0].n;
+process.stdout.write('FINAL ' + JSON.stringify({
+  baseline, heldReRead, afterTxEnd, heldMode: ${JSON.stringify(mode)}, backendPid, serverVersion,
+  ru: process.resourceUsage(), freemem: os.freemem(),
+}) + '\\n');
+await client.end();`;
+}
+
+/* Parent-side pg admin client (pg branch only): withDb-equivalent raw
+   queries and the Step B writer-class control connection. open → fn →
+   always-end discipline (withPg pattern, helpers/server.mjs:225-239). */
+async function pgParentClient() {
+  const { Client, types } = await import('pg');
+  types.setTypeParser(20, v => (v === null || v === undefined ? v : Number(v)));
+  const client = new Client({ connectionString: PG_DSN });
+  await client.connect();
+  return client;
+}
+
 /* ---------- one full trace run (the tracer slice, replayed N times) ---------- */
 
 async function runOnce(run) {
@@ -269,8 +384,19 @@ async function runOnce(run) {
 
   let server = null;
   let heldChild = null;
+  let pgClient = null; // parent admin client (pg branch only)
+  const pgClients = []; // every parent-side pg client — all ended in finally (T-161-13)
   try {
-    /* Element 6 — boot topology (backup-scheduler.test.mjs:221-230). */
+    /* D-25 pg precondition: the DSN arrives as env secret only. */
+    if (BACKEND === 'pg') {
+      if (!PG_DSN) throw new Error('GSD_WAL_TRACE_BACKEND=pg requires GSD_WAL_TRACE_PG_URL (DSN via child env secret only — D-25)');
+      pgClient = await pgParentClient();
+      pgClients.push(pgClient);
+    }
+
+    /* Element 6 — boot topology (backup-scheduler.test.mjs:221-230). On pg
+       the server routes through the adapter's postgres branch (DB_URL as
+       child env secret — never argv, D-25). */
     timings.bootStart = Date.now() - t0;
     server = await startServer({
       dataDir: path.join(runDir, 'data'),
@@ -281,12 +407,48 @@ async function runOnce(run) {
         S3_SECRET_KEY: 'wal-trace-secret',
         S3_ENDPOINT: `http://127.0.0.1:${sinkPort}`,
         S3_PATH_STYLE: 'true',
+        ...(BACKEND === 'pg' ? { DB_URL: PG_DSN } : {}),
       },
     });
     const dbPath = server.dbPath;
-    record.dbPath = dbPath;
+    record.backend = BACKEND;
+    if (BACKEND === 'sqlite') record.dbPath = dbPath;
+    else record.dbTarget = 'redacted: disposable pg database (DSN via child env secret only, D-25)';
 
-    const op = await makeBackupOp(server, `op-wal-trace-${run}@test.local`);
+    const op = await makeBackupOp(server, `op-wal-trace-${run}@test.local`, {
+      resolveUserId:
+        BACKEND === 'pg'
+          ? async mail => {
+              const r = await pgClient.query('select id from users where email = $1', [mail]);
+              return r.rows[0].id;
+            }
+          : null,
+      grantBackupOperator:
+        BACKEND === 'pg'
+          ? async targetUserId => {
+              /* pg fixture-only grant: the instance-roles grant API writes
+                 epoch-ms into the int4 granted_at column (server.js:865
+                 schema) and fails 22003 on pg — a PRE-EXISTING pg product
+                 bug outside the D-27 allowlist (server.js untouchable), so
+                 the pg branch inserts the role row directly (fixture setup
+                 in the disposable database only). Disclosed per-run in
+                 record.pgFixtureDeviations; never scored as proof credit. */
+              const opId = (await pgClient.query('select id from users where email = $1', [ADMIN.email])).rows[0].id;
+              const roleId = `wal-trace-role-${run}`;
+              await pgClient.query('insert into instance_roles (id, user_id, role, granted_by, granted_at) values ($1, $2, $3, $4, $5)', [
+                roleId,
+                targetUserId,
+                'backup_operator',
+                opId,
+                0,
+              ]);
+              record.pgFixtureDeviations = [
+                'backup_operator granted via direct fixture insert — instance-roles grant API fails 22003 on pg (epoch-ms into int4 granted_at, server.js:865); server.js outside D-27 allowlist, pre-existing pg product bug',
+              ];
+              return { roleId };
+            }
+          : null,
+    });
 
     /* Element 3 — task created BEFORE the manual run (236-238). */
     const created = await op.post('/api/backup/tasks', { name: 'WAL Trace Overlapped', scope: { kind: 'instance' }, cron: '0 3 * * *' });
@@ -317,11 +479,21 @@ async function runOnce(run) {
     /* Held-reader child FIRST — pins its snapshot BEFORE the sweep fires
        (Plan 01 Step D lifecycle note). Spawned async; signals readiness
        with a READY line; completes only after the parent sends "go". */
-    heldChild = spawn(process.execPath, [writeChild(childDir, 'held-reader.mjs', heldReaderScript(dbPath, HELD_MODE))], {
-      cwd: ROOT,
-      env: { ...process.env },
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
+    heldChild = spawn(
+      process.execPath,
+      [
+        writeChild(
+          childDir,
+          BACKEND === 'pg' ? 'pg-held-reader.mjs' : 'held-reader.mjs',
+          BACKEND === 'pg' ? pgHeldReaderScript(HELD_MODE) : heldReaderScript(dbPath, HELD_MODE),
+        ),
+      ],
+      {
+        cwd: ROOT,
+        env: BACKEND === 'pg' ? { ...process.env, [PG_DSN_ENV_NAME]: PG_DSN } : { ...process.env },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      },
+    );
     let heldOut = '';
     let heldErr = '';
     heldChild.stdout.on('data', c => (heldOut += c));
@@ -332,7 +504,8 @@ async function runOnce(run) {
 
     /* Element 4 — future-window clock (263-271). */
     const nowMs = Date.now() + 5 * 60_000;
-    withDb(server.dbPath, db => db.prepare('update backup_tasks set next_run_at = ? where id = ?').run(Date.now() + 30_000, id));
+    if (BACKEND === 'pg') await pgClient.query('update backup_tasks set next_run_at = $1 where id = $2', [Date.now() + 30_000, id]);
+    else withDb(server.dbPath, db => db.prepare('update backup_tasks set next_run_at = ? where id = ?').run(Date.now() + 30_000, id));
 
     const pass = await schedulerPass(server, nowMs);
     assert.equal(pass.fired, 1, `the injected pass fired exactly the one due task (got ${pass.fired})`);
@@ -362,31 +535,65 @@ async function runOnce(run) {
     }
     timings.writerConfirmedAt = Date.now() - t0;
 
-    /* Step B — rollback negative control via a writer-class connection. */
-    const ctrl = new (await import('node:sqlite')).DatabaseSync(dbPath);
-    try {
-      ctrl.exec('pragma busy_timeout = 5000');
-      ctrl.exec('begin immediate');
-      ctrl
-        .prepare("insert into backup_runs (id, task_id, trigger, status, started_at, created_at) values ('wal-trace-marker', null, 'manual', 'running', ?, ?)")
-        .run(Date.now(), Date.now());
-      ctrl.exec('rollback');
-      record.rollbackControl = { writerInserted: true };
-    } finally {
-      ctrl.close();
+    /* Step B — rollback negative control via a writer-class connection.
+       pg (Plan 04): a dedicated writer-role Client opens a tx, inserts the
+       marker, verifies the transaction-local read-your-writes sentinel
+       (writer own-read count 1 inside the tx), then rolls back EXPLICITLY —
+       the sentinel is that specific own-read count, never "any error".
+       The legacy raw SQLite control is preserved unchanged. */
+    if (BACKEND === 'pg') {
+      const ctrl = await pgParentClient();
+      pgClients.push(ctrl);
+      record.stepBBackendPid = (await ctrl.query('select pg_backend_pid() as p')).rows[0].p;
+      try {
+        await ctrl.query('begin');
+        await ctrl.query(
+          "insert into backup_runs (id, task_id, trigger, status, started_at, created_at) values ('wal-trace-marker', null, 'manual', 'running', $1, $1)",
+          [Date.now()],
+        );
+        const ownRead = (await ctrl.query("select count(*)::int as n from backup_runs where id = 'wal-trace-marker'")).rows[0].n;
+        if (ownRead !== 1) throw new Error(`pg rollback control sentinel unmet: writer own-read inside tx expected 1, got ${ownRead}`);
+        await ctrl.query('rollback');
+        record.rollbackControl = { writerInserted: true, ownReadBeforeRollback: ownRead, rollbackSentinel: 'writer-own-read-count-1-before-explicit-rollback' };
+      } catch (err) {
+        await ctrl.query('rollback').catch(() => {}); // never leak an open tx (T-161-13)
+        throw err;
+      } finally {
+        await ctrl.end();
+        pgClients.splice(pgClients.indexOf(ctrl), 1);
+      }
+    } else {
+      const ctrl = new (await import('node:sqlite')).DatabaseSync(dbPath);
+      try {
+        ctrl.exec('pragma busy_timeout = 5000');
+        ctrl.exec('begin immediate');
+        ctrl
+          .prepare("insert into backup_runs (id, task_id, trigger, status, started_at, created_at) values ('wal-trace-marker', null, 'manual', 'running', ?, ?)")
+          .run(Date.now(), Date.now());
+        ctrl.exec('rollback');
+        record.rollbackControl = { writerInserted: true };
+      } finally {
+        ctrl.close();
+      }
     }
 
     /* D-03 held-window-duration knob: optional extra delay before the
        fresh probe (0 by default — the faithful-replay shape). */
     if (EXTRA_HOLD_MS > 0) await sleep(EXTRA_HOLD_MS);
 
-    /* Step C — fresh-reader child process (spawnSync, Pattern 2). */
-    const freshRes = spawnSync(process.execPath, [writeChild(childDir, 'fresh-reader.mjs', freshReaderScript(dbPath))], {
-      cwd: ROOT,
-      env: { ...process.env },
-      encoding: 'utf8',
-      timeout: 20000,
-    });
+    /* Step C — fresh-reader child process (spawnSync, Pattern 2). pg:
+       separate spawned process, repo-anchored pg resolution, DSN via child
+       env secret only (D-25). */
+    const freshRes = spawnSync(
+      process.execPath,
+      [writeChild(childDir, BACKEND === 'pg' ? 'pg-fresh-reader.mjs' : 'fresh-reader.mjs', BACKEND === 'pg' ? pgFreshReaderScript() : freshReaderScript(dbPath))],
+      {
+        cwd: ROOT,
+        env: BACKEND === 'pg' ? { ...process.env, [PG_DSN_ENV_NAME]: PG_DSN } : { ...process.env },
+        encoding: 'utf8',
+        timeout: 20000,
+      },
+    );
     if (freshRes.status !== 0 || !freshRes.stdout) throw new Error(`fresh reader failed (status=${freshRes.status}): ${freshRes.stderr}`);
     record.freshReader = JSON.parse(freshRes.stdout);
     timings.freshProbedAt = Date.now() - t0;
@@ -406,15 +613,22 @@ async function runOnce(run) {
     releaseUpload();
     await waitRunFinished(server, op);
 
-    /* Step E — POST-HOC checkpoint probe (TERMINAL evidence only). */
-    const cpRes = spawnSync(process.execPath, [writeChild(childDir, 'checkpoint-probe.mjs', checkpointProbeScript(dbPath))], {
-      cwd: ROOT,
-      env: { ...process.env },
-      encoding: 'utf8',
-      timeout: 20000,
-    });
-    if (cpRes.status !== 0 || !cpRes.stdout) throw new Error(`checkpoint probe failed (status=${cpRes.status}): ${cpRes.stderr}`);
-    record.postHocCheckpoint = JSON.parse(cpRes.stdout);
+    /* Step E — POST-HOC checkpoint probe (TERMINAL evidence only). pg:
+       records notApplicable with NO command — never SQL CHECKPOINT, never
+       a fake SQLite row (D-12 Step E rule; sqliteOnly pattern, db-adapter
+       capability gate). */
+    if (BACKEND === 'pg') {
+      record.postHocCheckpoint = { notApplicable: true, engine: 'pg' };
+    } else {
+      const cpRes = spawnSync(process.execPath, [writeChild(childDir, 'checkpoint-probe.mjs', checkpointProbeScript(dbPath))], {
+        cwd: ROOT,
+        env: { ...process.env },
+        encoding: 'utf8',
+        timeout: 20000,
+      });
+      if (cpRes.status !== 0 || !cpRes.stdout) throw new Error(`checkpoint probe failed (status=${cpRes.status}): ${cpRes.stderr}`);
+      record.postHocCheckpoint = JSON.parse(cpRes.stdout);
+    }
 
     /* Outcome: REPRODUCED iff the fresh cross-process reader misses the
        writer-API-confirmed committed row, with the rollback control clean.
@@ -422,10 +636,42 @@ async function runOnce(run) {
     record.rollbackControl.freshReaderCount = record.freshReader.markerCount;
     record.rollbackControlClean = record.freshReader.markerCount === 0;
     record.outcome = record.writerApiConfirmedRow && record.rollbackControlClean && !record.freshReaderSawCommittedRow ? 'reproduced' : 'normal';
+
+    /* pg identity + per-facet verdicts (D-13: four SEPARATE facet verdicts
+       per engine; D-25 identity-complete strict bar). Held-snapshot fields
+       never enter the fresh-visibility verdict above (Pitfall 3). */
+    if (BACKEND === 'pg') {
+      record.pgIdentity = {
+        serverVersion: record.freshReader.serverVersion,
+        stepBBackendPid: record.stepBBackendPid,
+        freshReaderBackendPid: record.freshReader.backendPid,
+        heldReaderBackendPid: record.heldReader.backendPid,
+      };
+      record.pgFacetVerdicts = {
+        transactionLocalReadYourWrites:
+          record.rollbackControl.writerInserted === true && record.rollbackControl.ownReadBeforeRollback === 1 ? 'confirmed' : 'unconfirmed',
+        freshVisibility: record.freshReaderSawCommittedRow ? 'visible' : 'stale',
+        heldSnapshot:
+          record.heldReader.heldMode === 'tx' && record.heldReader.baseline === 0 && record.heldReader.heldReRead === 0 && record.heldReader.afterTxEnd === 1
+            ? 'pinned'
+            : 'drifted',
+        rollback: record.freshReader.markerCount === 0 ? 'clean' : 'dirty',
+      };
+    }
     record.timings = { ...timings, totalMs: Date.now() - t0 };
     return record;
   } finally {
     releaseUpload?.(); // never leak a held socket into teardown (313-318)
+    /* pg teardown discipline (T-161-13): end every parent-side client —
+       never leak a held tx. */
+    while (pgClients.length) {
+      const c = pgClients.pop();
+      try {
+        await c.end();
+      } catch {
+        /* already ended */
+      }
+    }
     await server?.stop();
     sink.closeAllConnections?.();
     await new Promise(resolve => sink.close(resolve));

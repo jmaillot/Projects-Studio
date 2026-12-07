@@ -1,0 +1,18 @@
+TAP version 13
+# [wal-trace] run 1/1: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=4340
+# [wal-trace] summary: runs=1 reproduced=0 normal=1 node=v24.21.0 sqlite=n/a fsType=null artifact=/home/jmaillot/Projects/Projects-Studio/.planning/phases/161-wal-02-commit-fresh-reader-contract/evidence/pg/dev-run-01/run.jsonl
+# Subtest: WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1)
+ok 1 - WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1)
+  ---
+  duration_ms: 4373.677454
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9455.708989

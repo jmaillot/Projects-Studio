@@ -171,3 +171,67 @@ Qualification budget: cycle 1 max 3; pause/recheck; cycle 2 max 2; stop at first
 - pg matrix: user_notif_prefs upsert keeps ONE row with the last write (Pitfall 3) | test/pg-matrix.test.mjs — POSTGRES_TEST_URL unset (opt-in live-Postgres matrix, no CI service by default)
 - refuse-non-empty: populated target aborts exit 1 with the D-13 string | test/copy-sqlite-to-pg.test.mjs — POSTGRES_TEST_URL unset (pg-gated opt-in, D-08 idiom)
 - source immutability: source file hash is byte-identical after runs (D-14) | test/copy-sqlite-to-pg.test.mjs — POSTGRES_TEST_URL unset (pg-gated opt-in, D-08 idiom)
+
+## Integrated qualification (159-02) — unchanged ordinary gate at the measured HEAD
+
+Measured at full SHA `2a755699462024fe42159f036d65c4f19a1fbee0` — `git rev-parse HEAD` identical before the gate, between commands, and after all checks; non-planning tracked diff vs HEAD empty at every checkpoint. Consumed the committed 159-01 inputs (eight rows, `Skip reference readiness: ready`, frozen budget, 33-name reference) — all verified present at HEAD before launch.
+
+### Preflight conditions (D-17/D-16)
+
+- Toolchain reused as installed: Node v24.21.0, npm 11.19.0, SQLite 3.53.4, git 2.53.0 — no installs, no pin moves. No concurrent `node --test` processes; single serial gate; no diagnostics, chases or canaries.
+- Service opt-ins off (`POSTGRES_TEST_URL`, `MINIO_TEST_URL`, `VSFTPD_TEST_URL`, `SAMBATEST_URL`, `SAMBATEST_SMB3_URL`, `GOLDEN_CAPTURE` absent); all `GSD_WAL_TRACE*` explicitly unset at every launch.
+- Correspondence: `git diff --exit-code 67670df1e8ef7be04671be58cd891f18aacab057 HEAD -- . ':!.planning'` → exit 0, checked pre- and post-gate — integrated non-planning tree equals the FLK-05 fix tree. Protected digests (Phase 158 handoff): `server.js` `d2c19158…76144` ✓ · `test/restore-instance.test.mjs` `1694708e…610d` ✓ · `test/restore-routes.test.mjs` `443e9abf…f2f3d` ✓ · `db-adapter.mjs` `ab088cad…64ae4f` ✓ · `test/wal-visibility-trace.test.mjs` `626605b1…c4e320` ✓ — all match.
+- Administrative working-tree exceptions (recorded, identity-verified before/after, never hidden/staged/removed):
+  1. `?? .planning/.gsd-allow-shrink` — pre-existing documented sentinel (sha256 `008a421020ffbcfe98eb0e4bcd7632196e0bd43dff979a642cc3133ee784d48a`, 19 bytes, mtime 2026-12-06); byte-identical after the gate.
+  2. ` M .planning/ROADMAP.md` — tracked, planning-only: the orchestrator-owned central ROADMAP progress update following 159-01 completion (uncommitted; outside this executor's scope); content-verified and unchanged across the entire gate; cannot affect the measured non-planning tree or any gate command.
+- Raw gate logs retained privately out of tree (scratch `/tmp/opencode/phase159-gate.Nadf5Z`, journal + per-command raw files + hashes); no raw log or credential committed.
+
+### Attempt receipt (frozen budget: cycle 1 max 3; pause/recheck; cycle 2 max 2 — stop at first full clean exit 0)
+
+| Attempt | Cycle/slot | Command (exact) | UTC window | Duration | Exit | Tests/Pass/Fail/Skipped | Cancelled/Todo | Raw log sha256 |
+|---|---|---|---|---|---|---|---|---|
+| A1 | 1 / 1 | `env -u GSD_WAL_TRACE -u GSD_WAL_TRACE_RUNS -u GSD_WAL_TRACE_OUT -u GSD_WAL_TRACE_HELD_MODE -u GSD_WAL_TRACE_HOLD_MS npm test` | 2026-12-07T07:34:17Z → 07:43:07Z | 530 s | **0** | **3384 / 3351 / 0 / 33** | 0 / 0 | `1fccc70fd9b6b57e1fe94bfdeb13212c128512105ee86bbc39d2f181f6c95d2c` |
+
+- First attempt was a full clean exit-0 → the budget stop rule fired immediately; slots 2–3 of cycle 1 and all of cycle 2 were never launched. No attempt was overwritten or rerun; none interrupted.
+- Zero failure marks (`✖`) anywhere in the A1 log: no red of any signature, no keep-open recurrence (FLK-03/04/06/D89 family quiet), no unmatched exception. First reds R1–R5 remain preserved upstream; none recurred in this gate.
+
+### Skip multiset reconciliation (no rebaselining)
+
+- Native spec footer read directly (not a TAP-only parse). Skip lines extracted from the native reporter, stripping only the reporter prefix, terminal timing decoration and skip marker; full names and multiplicity retained (all identities multiplicity 1).
+- Observed 33-name `LC_ALL=C`-sorted multiset vs the precommitted ledger reference: `diff -u` clean (exit 0). Reconstruction of the reference from the committed ledger section hashes to `d5dc5eeeede9767b38bfde37e38c913e986f2018075e1af67bc4d4ce10ddeda7` — exactly the sha256-pinned candidate multiset frozen in 159-01: 32 carried skips + the single named default-off WAL harness skip. Zero additions, removals, renames, or reason drift.
+
+### Hygiene gates (D-16 — same undisturbed HEAD, one run each)
+
+| Command | UTC window | Exit | Result |
+|---|---|---|---|
+| `npm run lint` | 07:43:53Z → 07:44:02Z | **1** | **FAIL — 625 errors.** 624 in the Phase 155–158 diagnostic drivers under `.planning/phases/{155,156,157,158}/…/diagnostics/*.mjs` (committed by those phases, which never ran `eslint .`); 1 in `server.js:4355` — `no-useless-assignment` on `claimsEligible`. |
+| `npm run format:check` | 07:44:02Z → 07:44:14Z | **1** | **FAIL — `server.js` flagged by `prettier --check .`** |
+| `npm run build` | 07:44:14Z → 07:44:19Z | 0 | PASS (including the `prebuild` i18n-scan) |
+
+- **Failure attribution (read-only probes on committed bytes; no repair attempted):** `server.js` at the measured HEAD is byte-identical to `server.js` at the FLK-05 fix SHA `67670df1` (correspondence exit 0), and `prettier --check --stdin-filepath server.js` on those committed fix-SHA bytes exits 1 — **the FLK-05 correction bytes themselves carry the server.js lint finding and the prettier drift; Phase 156 qualified the fix through the 8-suite gate only, which never included lint/format.** The 624 `.planning` driver errors accrued across Phases 155–158 for the same structural reason (no phase since 153 ran `eslint .` over the repo root).
+- These are pre-existing committed-tree properties — NOT introduced by Phase 159 (zero product/test/driver bytes touched). Preserved verbatim per plan discipline: hygiene reds are never repaired ad hoc, weakened, or spent away with reruns.
+
+### D-15 engine check — SQLite local (separate; never subtotaled into the gate)
+
+| Command | UTC window | Exit | Footer |
+|---|---|---|---|
+| `node --test test/db-adapter.test.mjs` (default env, `POSTGRES_TEST_URL` unset) | 07:45:19Z → 07:45:25Z | 0 | 34 tests / 33 pass / 0 fail / 1 skipped, cancelled 0, todo 0 |
+
+SQLite cases actually executed and passed; the single skip is the source-expected `POSTGRES_TEST_URL`-gated PG opt-in (`FTS parity on pg: same scenario, same results as SQLite (SEARCH-03/04, D-12 folded projection)`).
+
+### Engine parity attribution (no conflation)
+
+- **Phase 153** (`feefd23b`): historical adapter/SQL scope + §4d zero-deps/zero-DDL/zero-pin parity — historical scope only.
+- **Phase 151** WAL finding §8: contract-only parity — explicitly not a live PG observation.
+- **Live PG: Phase 156 only** — `green-live-matrix`, 116/116 pass incl. 11 live pg-matrix cases, at the exact FLK-05 fix SHA `67670df1`, carried via the non-planning byte correspondence re-verified exit 0 in this gate plus the five protected digests. Phase 156 did change `server.js`; no "zero product bytes across 155–158" claim is made.
+- No new live PG run; no Phase 153 live-PG attribution; no Phase 158 integrated-green attribution (158 handoff: no candidates to compose). CI outcomes during the window, if any, are provenance only — never the qualifying result.
+
+### D-06 final attestation (new flake signatures observed during v3.23)
+
+**EMPTY — attested.** The 159-01 source review of all recorded 155–158 attempt outcomes, reconciled here with the Phase 159 gate outcome (A1: zero failure marks, zero recurrences, zero unmatched reds), found no unexplained red that does not match a carried signature. R1–R5 stay preserved with their classifications; C1–C6 controls stay separately classified; D-89 SC1 stays explicitly UNMET; the WAL-02 standing watch stays ACTIVE (unchanged by this gate). SC3 holds on this evidence with FLK-05 as its sole worked example at its own exact SHA — the fix-SHA proof record is not transferred to the integrated HEAD.
+
+### Qualification verdict
+
+The suite component is fully green and reconciled (3384/3351/0/33, exit 0, skip multiset exact, build PASS, SQLite local PASS) — but the required separate `lint` and `format:check` obligations fail on the measured tree (pre-existing, attributed above, preserved unfixed). SC2's hygiene component is unmet and QLG-02 is unsupported on this evidence; per plan, the honest verdict is recorded and no repair or assertion change was made.
+
+Qualification verdict: not qualified

@@ -12,8 +12,8 @@ progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 5
-  completed_plans: 0
-  percent: 0
+  completed_plans: 1
+  percent: 3
 ---
 
 # Project State — Projects Studio
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 160 (Evidence Intake & Baseline Freeze) — EXECUTING
-**Plan:** 1 of 5
+**Plan:** 2 of 5 (160-01 complete)
 **Status:** Executing Phase 160
 
 **Progress:**[░░░░░░░░░░] 0%

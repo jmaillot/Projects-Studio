@@ -1,0 +1,33 @@
+90-02 e2e: S3-located archive downloads through downloadToStaged — 200 with the uploaded bytes, staged temp cleaned (D-89-16)
+90-02 e2e: S3-located archive verifies through downloadToStaged — 200 { ok: true } with the row persisted
+FTS byte parity: identical folded text SQLite vs pg on a two-level subtask fixture (65-05, D-06)
+FTS parity on pg: same scenario, same results as SQLite (SEARCH-03/04, D-12 folded projection)
+WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=20)
+e2e 88-03: multipart upload crosses the threshold → stream-back verify → sidecar (SC-2, T-88-11, D-88-8)
+e2e 88-03: single-PUT mode below the threshold still lands the sidecar (SC-2 small path)
+e2e 89-03: S3-located archive — list badge s3 → preview via downloadToStaged → sha256 verified → staged temp cleaned (D-89-14/16/18)
+e2e 90-04 full cycle on PG: task → run → S3 upload → local delete → s3 badge → preview via downloadToStaged → DR restore on PG → run report + zero sessions (D-90-17)
+e2e SMB3-min refusal (A1-A4 falsification point): NEGOTIATE refuses KEYED with smbDialectUnsupported
+e2e guest pin (A1/A2 falsification): an unknown user maps to the guest session — probe carries the informational guest flag
+e2e: backup analog → SMB → restore full loop (SC-5 — archive-analog under the task prefix, fetchSmbToStaged read-back)
+e2e: backup → FTP → restore full loop (SC-3/SC-5 — archive + sidecar under the task prefix, fetchToStaged read-back)
+e2e: probe lands the write+delete marker (keyed success, D-02 posture vs real vsftpd)
+e2e: probe lands the write+delete marker (keyed success, no TLS-warning field, vs real samba)
+e2e: probe returns success + download seam roundtrips from MinIO (D-88-15, SC-5)
+e2e: signed PUT → GET roundtrip is byte-identical (SC-2 tracer)
+golden capture cell (GOLDEN_CAPTURE=1): writes the legacy snapshot fixture for inspection
+happy path: full transfer with per-table count parity, doc verbatim, exit 0
+no-secret-leak: child output never contains the connection string (T-45-09)
+pg matrix: backup export parity — identical manifest row counts + per-table sha256 across engines
+pg matrix: bigint epoch columns decode as NUMBERS at the API boundary (Pitfall 1)
+pg matrix: boot + auth on live Postgres; second boot is a row-identical no-op (tracer)
+pg matrix: case-variant email login — collate nocase rewrite end-to-end (Pitfall 4)
+pg matrix: fail-closed boot — unreachable Postgres refuses startup, DSN never printed (D-04)
+pg matrix: login_challenges round-trip — facade-level insert/read, no external IdP
+pg matrix: reminders_sent exactly-once — the {changes: 0} branch suppresses the duplicate (REM-03)
+pg matrix: restore_lock CAS claim/release behaves identically to sqlite under live pg (89-02)
+pg matrix: restore_runs + restore_lock exist on pg; stale sweep interrupts running rows and releases the lock (89-02)
+pg matrix: searchTasks accent round-trip + rank-before-limit on the pg branch (127-01 SC-1)
+pg matrix: user_notif_prefs upsert keeps ONE row with the last write (Pitfall 3)
+refuse-non-empty: populated target aborts exit 1 with the D-13 string
+source immutability: source file hash is byte-identical after runs (D-14)

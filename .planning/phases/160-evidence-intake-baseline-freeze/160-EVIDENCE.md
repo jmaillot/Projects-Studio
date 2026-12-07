@@ -1,0 +1,82 @@
+# Phase 160 — Evidence Intake Manifest (append-only, D-03)
+
+Measured at HEAD: `5dc6e7e2a947fb67e366d47814dac0fac999de5e`
+Frozen candidate pin: `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046`
+
+## Header identity facts
+
+| Row | Value | Result |
+|-----|-------|--------|
+| Candidate→HEAD correspondence (D-05) | `git diff --exit-code 7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046 HEAD -- . ':!.planning'` | exit 0 — MATCH (integrated non-planning tree equals frozen candidate) |
+| Toolchain: node | v24.21.0 | recorded |
+| Toolchain: git | 2.53.0 | recorded |
+| POSTGRES_TEST_URL | unset | recorded (service opt-in absent) |
+| MINIO_TEST_URL | unset | recorded |
+| VSFTPD_TEST_URL | unset | recorded |
+| SAMBATEST_URL | unset | recorded |
+| SAMBATEST_SMB3_URL | unset | recorded |
+| GOLDEN_CAPTURE | unset | recorded |
+| GSD_WAL_TRACE* | 0 matching env vars — all unset | recorded |
+| Zero-execution attestation (D-04) | No `npm test`, no test driver, no audit driver invoked during intake. Digest recomputation used `sha256sum` and `git show | sha256sum` only. | ATTESTED |
+
+## Assumption delta decision (orchestrator assessment, verbatim)
+
+```
+noun: n/a (no identity-model change in phase 160)
+decision: no-change
+rationale: detector fired on the word "another" describing parallel fix lanes in the goal prose; no core assumption loses a monopoly — lane independence is process isolation, not a second platform/tenant/source-of-truth.
+```
+
+## D-18 mapping table — 159-LEDGER sealed items
+
+Format: Source link | Resolved path | Recomputed sha256 | Result
+
+| Source link | Resolved path | Recomputed sha256 | Result |
+|-------------|---------------|-------------------|--------|
+| 159-LEDGER §D89 d89-attempts.jsonl `b9d08214…` | `.planning/milestones/v3.23-phases/158-d-89-wal-dispositions/evidence/d89-attempts.jsonl` | `b9d08214ef7951b5022e192b052ca651f10796b17de9b6ae109e9b6d8f54cdf2` | MATCH |
+| 159-LEDGER §WAL wal-qualification.jsonl | `.planning/milestones/v3.23-phases/158-d-89-wal-dispositions/evidence/wal-qualification.jsonl` | `360382565c131afb49caad5ead7b182edfff5869cc5d243bcd57e3882c08e566` (full value; ledger cites by link only) | MATCH (hash-linked, no sealed digest to contradict) |
+| 159-LEDGER §D89 d89-qualification.jsonl | `.planning/milestones/v3.23-phases/158-d-89-wal-dispositions/evidence/d89-qualification.jsonl` | `f1412877a70b4359a064298ac8e7b012d436a4241b73a2b922c259fc3468d8c3` (full value; ledger cites by link only) | MATCH (hash-linked) |
+| 159-LEDGER §WAL wal-attempts.jsonl `3c3800d1…` | `.planning/milestones/v3.23-phases/158-d-89-wal-dispositions/evidence/wal-attempts.jsonl` | `3c3800d1e868b02be1629edb698e3144cd744e98e7fc6399417af97b706d4770` | MATCH |
+| 159-LEDGER §WAL WAL-SEQ stdout `cb662416…` | `.planning/milestones/v3.23-phases/158-d-89-wal-dispositions/evidence/wal/raw/WAL-SEQ/stdout.tap` | `cb6624164d74dc6f5be0e3d4a208ba9d5a39eef5bb8a299d720c119cb0ae3c60` | MATCH |
+| 159-LEDGER §WAL WAL-SEQ jsonl `e4cdbe97…` | `.planning/milestones/v3.23-phases/158-d-89-wal-dispositions/evidence/wal/raw/WAL-SEQ/wal-trace-runs.jsonl` | `e4cdbe97e690bfe447ddb4cdd01d04f9cbd6ca20ec9e94caedc8bf149cff942d` | MATCH |
+| 159-LEDGER §WAL WAL-PAIR stdout `4f44e471…` | `.planning/milestones/v3.23-phases/158-d-89-wal-dispositions/evidence/wal/raw/WAL-PAIR/stdout.tap` | `4f44e47123941d8ec9b40cb2837b72914f0fd12fee0fe787e7bc9cd8c5462c50` | MATCH |
+| 159-LEDGER §WAL WAL-PAIR jsonl `e924dcb0…` | `.planning/milestones/v3.23-phases/158-d-89-wal-dispositions/evidence/wal/raw/WAL-PAIR/wal-trace-runs.jsonl` | `e924dcb07f173b4babd10189aaed943d3e7369e0051802d12b9dddb2809f1260` | MATCH |
+| 159-LEDGER §D89 receipt `6471a6e8…b851` | `.planning/milestones/v3.23-phases/158-d-89-wal-dispositions/evidence/d89-checkpoint-DEC-158-D89.json` | `6471a6e86e66938e0a5405b5e3718d5fe77391e15eda968fed143bbfd1a1b851` | MATCH |
+| 159-LEDGER §D89 `evidence/d89/raw/` 31 hash-linked slot dirs (per-slot stdout+stderr sha256 recorded in `d89-attempts.jsonl` `rawRefs`) | `.planning/milestones/v3.23-phases/158-d-89-wal-dispositions/evidence/d89/raw/<slotId>/{stdout.tap,stderr.txt}` | 31 slots × 2 files = 64/64 recomputed digests equal the per-slot recorded values (scripted comparison, zero mismatch, zero missing) | MATCH |
+| Phase 158 handoff: server.js `d2c19158…76144` (prefix in 158-04-SUMMARY.md; full value derived from 157-QUALIFICATION.md:46 / 156-QUALIFICATION.md qualify-intent — Assumption A3) | `server.js` at the original ref `67670df1e8ef7be04671be58cd891f18aacab057` (FLK-05 fix SHA tree, where the handoff digest was sealed) | `d2c191585ade830467c94e4b90186f273cee6876af13cb199d85150b72a76144` (`git show 67670df1:server.js \| sha256sum`) | MATCH at original ref |
+| Phase 158 handoff: test/restore-instance.test.mjs `1694708e…` | `test/restore-instance.test.mjs` at HEAD | `1694708e47903893c76b9cc18c48f1e26f18539a865c62ed6acf11281af7610d` | MATCH |
+| Phase 158 handoff: test/restore-routes.test.mjs `443e9abf…` | `test/restore-routes.test.mjs` at HEAD | `443e9abf9f6ec934a242c414601c39a5a47f2d1a4cca9888f02a0622df2f2f3d` | MATCH |
+| Phase 158 handoff: db-adapter.mjs `ab088cad…` | `db-adapter.mjs` at HEAD | `ab088cad18f6eee3ac799b4b99a8f0a1d800192fdc4ff2e7789675a34a64ae4f` | MATCH |
+| Phase 158 handoff: test/wal-visibility-trace.test.mjs `626605b1…` | `test/wal-visibility-trace.test.mjs` at HEAD | `626605b127789b519423ea45c580fcd010aaba7cfa2b8c35801ffe4cc2c4e320` | MATCH |
+
+### server.js HEAD delta annotation (honest D-18 record, no repair)
+
+The server.js handoff digest (`d2c19158…76144`) is sealed against the FLK-05 fix SHA tree
+(`67670df1`), not against the frozen candidate. At the measured HEAD, `server.js` recomputes to
+`c565b348df8451a2b2e4bc2ba49f3de6205a62ac5e6469b9732c92bf179773c4`. The delta is **documented and
+sealed**, not a mismatch of evidence: commit `7a6eb2a4` ("fix(159-03): complete hygiene repair —
+remaining diagnostics + server.js claimsEligible and prettier hunks") — recorded at
+159-LEDGER.md:207-211 and accepted by the `confirm-close` owner decision (§Integrated
+qualification, candidate `7a6eb2a4` accepted with retained exceptions) — is the very commit the
+D-05 candidate pin points at. The handoff digest itself verifies byte-exact at its original ref
+(row above). No evidence was repaired, re-hashed-until-match, or altered (D-02 respected).
+
+## Skip-multiset reconciliation (159-02 idiom)
+
+| Row | Value | Result |
+|-----|-------|--------|
+| Frozen reference file | `.planning/phases/160-evidence-intake-baseline-freeze/evidence/skip-reference/skip-multiset-33.txt` | created |
+| Verification method | **Reconstructed** from the committed 159-LEDGER §Historical skip reference (33 bullet lines; strip bullet and the ` \| file — reason` suffix per the documented 159-03 recipe; `LC_ALL=C` sort). No committed in-tree reference existed (locate step: `find .planning -name "*skip*"` → none). | recorded |
+| Reference sha256 | `d5dc5eeeede9767b38bfde37e38c913e986f2018075e1af67bc4d4ce10ddeda7` | MATCH (exact sealed value) |
+| Name count | 33 (32 carried skips + the single named default-off WAL visibility trace diagnostic) | MATCH |
+| Byte-compare vs sealed suite record | reconstruction is derived from the committed ledger bytes only; never from new output (D-04) | ATTESTED |
+| Zero-suite-execution restatement (D-04) | No `npm test` / audit driver was run to regenerate skips during intake | ATTESTED |
+
+## Intake addendum (D-06 / P8)
+
+Phase 160 adopts the Phase 154 proof protocol by reference: `.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md` — all downstream v3.24 lane evidence (contracts, witnesses, proof slots) is captured under that protocol's rules.
+
+## Index hygiene record
+
+- Pending planning-only renames (Phase 154 dir → `.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol.1/`): already committed prior to intake (`git ls-files` confirms the `.1` paths are tracked). No rename backlog remained at intake time — no product-drift conflation (T-160-02).
+- Tree state at intake: `.planning/STATE.md` modified (orchestrator phase-state write) + untracked `.planning/.gsd-allow-shrink` (GSD guard allowlist) — both planning-only, committed with the intake commit below.

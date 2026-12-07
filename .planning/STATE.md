@@ -4,15 +4,16 @@ milestone: v3.24
 milestone_name: Close Everything by Fixing
 current_phase: 160
 current_phase_name: Evidence Intake & Baseline Freeze
-status: Roadmap created; awaiting owner approval → `/gsd-plan-phase 160`
+status: executing
 stopped_at: Phase 160 context gathered
-last_updated: "2026-12-07T13:28:14.918Z"
-state_head: e1452b0a29e4a4d7515490b861a404494e205fec
+last_updated: "2026-12-07T14:12:18.847Z"
+state_head: 5dc6e7e2a947fb67e366d47814dac0fac999de5e
 progress:
   total_phases: 8
   completed_phases: 0
-  total_plans: 0
+  total_plans: 5
   completed_plans: 0
+  percent: 0
 ---
 
 # Project State — Projects Studio
@@ -23,16 +24,16 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server (server.js ~14k lines), Vite SPA under src/, dual-engine SQLite/Postgres, backup/restore (local+S3+FTP+SMB), OIDC SSO, bilingual wiki, MCP agent surface (64 tools).
 
-**Current focus:** Milestone **v3.24 Close Everything by Fixing** — eliminate every outstanding ledger item by actually fixing it (no keep-open routes, no standing watches left). Owner decision 2026-12-07 consumes the sealed reopening triggers on FLK-03/FLK-06/D89-01/WAL-02.
+**Current focus:** Phase 160 — Evidence Intake & Baseline Freeze
 
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 160 — Evidence Intake & Baseline Freeze (not started)
-**Plan:** none yet
-**Status:** Roadmap created; awaiting owner approval → `/gsd-plan-phase 160`
+**Phase:** 160 (Evidence Intake & Baseline Freeze) — EXECUTING
+**Plan:** 1 of 5
+**Status:** Executing Phase 160
 
-**Progress:**
+**Progress:**[░░░░░░░░░░] 0%
 
 ```
 [----------] 0/8 phases (v3.24)

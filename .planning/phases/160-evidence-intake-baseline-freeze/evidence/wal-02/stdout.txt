@@ -1,0 +1,30 @@
+[wal-trace] run 1/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3797
+[wal-trace] run 2/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3853
+[wal-trace] run 3/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3811
+[wal-trace] run 4/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3794
+[wal-trace] run 5/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3822
+[wal-trace] run 6/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3710
+[wal-trace] run 7/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3793
+[wal-trace] run 8/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3951
+[wal-trace] run 9/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3813
+[wal-trace] run 10/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3755
+[wal-trace] run 11/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3803
+[wal-trace] run 12/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3769
+[wal-trace] run 13/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3790
+[wal-trace] run 14/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3745
+[wal-trace] run 15/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3745
+[wal-trace] run 16/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3767
+[wal-trace] run 17/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3774
+[wal-trace] run 18/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3795
+[wal-trace] run 19/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3772
+[wal-trace] run 20/20: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3759
+[wal-trace] summary: runs=20 reproduced=0 normal=20 node=v24.21.0 sqlite=3.53.4 fsType={"type":16914836,"bsize":4096,"freeBytes":4249972736} artifact=/home/jmaillot/Projects/Projects-Studio/.planning/phases/158-d-89-wal-dispositions/evidence/wal/raw/WAL-SEQ/wal-trace-runs.jsonl
+✔ WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=20) (76351.386807ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 81434.856661

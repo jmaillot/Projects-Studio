@@ -90,3 +90,19 @@ Phase 160 adopts the Phase 154 proof protocol by reference: `.planning/milestone
 - Sealed at: 2026-12-07T14:19:23Z (UTC)
 - Reviewed HEAD pin at seal time: `abd4fb706b613f1621647979708aad3a63d8a5e1`
 - Owner confirmation: contract outlines confirmed by @jmaillot at the blocking decision checkpoint (`confirm-contract-outlines`) before sealing. From this point any contract change is an append-only amendment row with a new hash — never an in-place edit.
+
+## Witness index (Plan 160-03, append-only)
+
+Capture-only baseline witnesses (zero live runs, D-04) — per-item hash-linked dirs under `evidence/`, 158 jsonl row shape.
+
+| Lane | Witness path | stdout sha256 | HEAD pin at capture | Digest re-verified |
+|---|---|---|---|---|
+| wal-02 | `evidence/wal-02/witness.jsonl` (+ stdout.txt) | `cb6624164d74dc6f5be0e3d4a208ba9d5a39eef5bb8a299d720c119cb0ae3c60` | `671aebccc475178856223f4741bc3056464803ea` | MATCH |
+| d89-01 | `evidence/d89-01/witness.jsonl` (+ stdout.txt) | `ce5a85255e1ea9f8a97009bca657334d196be41767edcc14713da4d07e7e5237` | `671aebccc475178856223f4741bc3056464803ea` | MATCH |
+| flk-03 | `evidence/flk-03/witness.jsonl` (+ stdout.txt) | `5083e932dd6d82b71b8bcb0c63476a7f93f5d9c4b8eaeedd549c7b71befab301` | `671aebccc475178856223f4741bc3056464803ea` | MATCH |
+| flk-04 | `evidence/flk-04/witness.jsonl` (+ stdout.txt) | `f88368d6f3e138e022549c18e0d018478801155dceddeb2528cc4f712bf002ae` | `671aebccc475178856223f4741bc3056464803ea` | MATCH |
+| flk-06 | `evidence/flk-06/witness.jsonl` (+ stdout.txt) | `bb34cddc2d1c1c27eac15f134495109f195cf5b96e27a67a21f55e38fbf39e0b` | `671aebccc475178856223f4741bc3056464803ea` | MATCH |
+
+- Digest sweep: all 5/5 stdout files re-hashed at 2026-12-07T14:22:03Z — every recomputed digest equals the recorded one (sha256sum -c over the full checklist, zero sample-skip). Zero mismatches.
+- Identity bar (D-08): unknown fields preserved as unknown with their sealed-source citations (flk-03 identity trace fields, flk-04 originating SHA, flk-06 job/stage coordinates) — never invented.
+- Zero-execution attestation maintained (D-04): witnesses captured from sealed records only.

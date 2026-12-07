@@ -12,7 +12,7 @@ progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 5
-  completed_plans: 2
+  completed_plans: 3
   percent: 3
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 160 (Evidence Intake & Baseline Freeze) — EXECUTING
-**Plan:** 3 of 5 (160-01, 160-02 complete)
+**Plan:** 4 of 5 (160-01..03 complete)
 **Status:** Executing Phase 160
 
 **Progress:**[░░░░░░░░░░] 0%

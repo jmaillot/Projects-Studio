@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-07 after v3.23 milestone — Leftovers Sweep complete*
+*Last updated: 2026-12-07 — v3.24 milestone started (Close Everything by Fixing)*
 
 ## Current State
 
@@ -14,7 +14,17 @@
 
 **v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default shipped 2026-12-01** (4 phases, 130–133; audit PASSED — 13/13 requirements, E2E SSO complete ×3 modes; human UAT 3 PASS + 1 owner disposition). Boot-derived, fail-closed auth mode — secret-less PKCE by default, secret mode byte-identical, cert mode via PS256 private_key_jwt. Carried: inert `api.oidcMode` getter has no UI consumer.
 
-## Current Milestone: (none — v3.23 shipped 2026-12-07, next milestone not yet planned)
+## Current Milestone: v3.24 Close Everything by Fixing
+
+**Goal:** Eliminate every outstanding item in the ledger by actually fixing it — no keep-open routes, no standing watches left; owner decision (2026-12-07) consumes the sealed reopening triggers on FLK-03/FLK-06/D89-01/WAL-02.
+
+**Target features:**
+- FLK-03 (EADDRINUSE :35055), FLK-04 (restore_lock :882, reopened budget routed here), FLK-06 (upload 413) — reopened chases fixed root-cause
+- D89-01 environment-class fix (CI load / tmp quota / pollDb) and WAL-02 architectural fix at the db-adapter WAL-visibility seam
+- Hardening: IN-01 (`void SERVER_PATCH_TEMPLATE` suppress-pattern removal), IN-02 (`let claimsEligible` uninitialized-read), timing-safe compares for 5 pre-existing internal routes
+- Carried debt: MAIL_REPLY_TO env var implemented or dropped (+ DEPLOY.md sync, docker-compose image tag), inert `api.oidcMode` getter removed or revived, SEED-261130 status marked shipped
+
+**Constraints note:** WAL-02/D89-01 honest fixes may cross the zero-DDL / infra constraints — flagged at plan-phase if so; zero retry masking and root-cause-not-mask remain absolute.
 
 **v3.23 outcome:** all 10 requirements dispositioned — FLK-05/FLK-07/D89-01/WAL-02/UPL-01/QLG-01/QLG-02 complete; FLK-03/04/06 keep-open by owner adjudication (Known Gaps in MILESTONES.md). Carried forward to the next milestone: FLK-03 (reopens via traced same-signature red or verifiable Phase 149 raw logs), FLK-04 (reopened budget, subsequent session-cycle), FLK-06 (DEC-157-02-FLK-06 trigger); WAL-02 standing watch ACTIVE (any full local recurrence actionable); seeds dormant (SEED-261203-7kp trigger NOT met; SEED-261119-f3w needs an access-control milestone); 159 review findings IN-01/IN-02 advisory (`void SERVER_PATCH_TEMPLATE` suppress-pattern; `let claimsEligible` uninitialized-read hardening candidate).
 

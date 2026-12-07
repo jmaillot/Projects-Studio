@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.23
-milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
-status: Awaiting next milestone
-stopped_at: Phase 158 complete — all phases complete
-last_updated: "2026-12-07T12:05:01.346Z"
+milestone: v3.24
+milestone_name: Close Everything by Fixing
+status: planning
+last_updated: "2026-12-07T12:14:42.816Z"
 last_activity: 2026-12-07
-last_activity_desc: Milestone v3.23 completed and archived
-state_head: ebe984eb0f1194279e3f3300a69e59bb7293ae21
 progress:
-  total_phases: 6
-  completed_phases: 6
-  total_plans: 17
-  completed_plans: 17
-current_phase: 159
-current_phase_name: Disposition Ledger & Integrated Qualification
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # STATE.md — Projects Studio
@@ -27,10 +23,10 @@ current_phase_name: Disposition Ledger & Integrated Qualification
 
 ## Current Position
 
-Phase: Milestone v3.23 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-07 — Milestone v3.23 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-07 — Milestone v3.24 started
 
 ## Performance Metrics
 

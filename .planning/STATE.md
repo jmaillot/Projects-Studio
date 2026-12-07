@@ -22,7 +22,7 @@ current_phase_name: Disposition Ledger & Integrated Qualification
 ## Project Reference
 
 - **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace (hand-rolled Node server, Vite SPA, dual-engine SQLite/Postgres, backup/restore, OIDC SSO, MCP agent surface, bilingual wiki).
-- **Current focus:** Milestone **v3.23 Leftovers Sweep — Transient Chase & Retained Items** — root-cause and disposition every carried item from v3.21/v3.22 (FLK-03..07, D89-01, WAL-02, UPL-01, QLG-01, QLG-02); stabilization-only, protocol locked.
+- **Current focus:** Planning next milestone (v3.23 archived 2026-12-07; keep-open items FLK-03/04/06, WAL-02 standing watch, and dormant seeds are the standing candidates).
 - **Constraints:** zero new runtime dependencies · zero DDL · zero pin moves · zero retry masking · zero assertion weakening · root-cause-not-mask per v3.12/v3.13/v3.22 · dormant seeds stay dormant (SEED-261203-7kp, SEED-261119-f3w).
 
 ## Current Position

@@ -4,13 +4,13 @@ milestone: v3.24
 milestone_name: Close Everything by Fixing
 current_phase: 160
 current_phase_name: Evidence Intake & Baseline Freeze
-status: executing
-stopped_at: Phase 160 context gathered
+status: phase_complete
+stopped_at: Phase 160 complete — freeze signed & verified; next: Phase 161
 last_updated: "2026-12-07T14:12:18.847Z"
 state_head: 5dc6e7e2a947fb67e366d47814dac0fac999de5e
 progress:
   total_phases: 8
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 5
   completed_plans: 5
   percent: 3
@@ -29,8 +29,8 @@ progress:
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 160 (Evidence Intake & Baseline Freeze) — EXECUTING
-**Plan:** all 5 complete — phase pending verification
+**Phase:** 160 (Evidence Intake & Baseline Freeze) — COMPLETE (verified, owner-signed)
+**Plan:** all 5 complete — VERIFICATION PASSED
 **Status:** Executing Phase 160
 
 **Progress:**[░░░░░░░░░░] 0%

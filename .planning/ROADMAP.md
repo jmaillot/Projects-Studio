@@ -8,7 +8,7 @@
 
 ## Phases
 
-- [ ] **Phase 160: Evidence Intake & Baseline Freeze** - Pin baseline SHA, sealed v3.23 evidence, skip multiset and predeclared signatures/proof slots; capture baseline witnesses for WAL-02, D89-01 and all three flakes before any overlapping edits; start WAL-02 and D89-01 diagnosis campaigns early
+- [x] **Phase 160: Evidence Intake & Baseline Freeze** - Pin baseline SHA, sealed v3.23 evidence, skip multiset and predeclared signatures/proof slots; capture baseline witnesses for WAL-02, D89-01 and all three flakes before any overlapping edits; start WAL-02 and D89-01 diagnosis campaigns early
 - [ ] **Phase 161: WAL-02 Commit & Fresh-Reader Contract** - Fix the db-adapter WAL-visibility quirk at the adapter seam, proven on SQLite AND PostgreSQL
 - [ ] **Phase 162: FLK-03 Owned Listener & Boot** - Fix the groups-config-api EADDRINUSE :35055 flake root-cause via owned test-listener lifecycle
 - [ ] **Phase 163: FLK-04 Restore Lock Lifecycle** - Fix the restore-overwrite :882 restore_lock flake with one durable lock owner per restore attempt
@@ -31,11 +31,11 @@
 **Plans:** 5 plans
 
 Plans:
-- [ ] 160-01-PLAN.md — Verification intake & path mappings (D-18 mapping table, skip-reference locate/reconstruct, index hygiene)
-- [ ] 160-02-PLAN.md — Lane contracts write & hash-seal (160-CONTRACTS.md, five sealed lane sections)
-- [ ] 160-03-PLAN.md — Identity-complete baseline witnesses at HEAD (five lanes, evidence/ dirs)
-- [ ] 160-04-PLAN.md — Availability inventory & precondition resolution (runner/PG/storage, D-15 rows)
-- [ ] 160-05-PLAN.md — SC1–SC4 reconciliation & joint owner freeze sign-off (D-19)
+- [x] 160-01-PLAN.md — Verification intake & path mappings (D-18 mapping table, skip-reference locate/reconstruct, index hygiene)
+- [x] 160-02-PLAN.md — Lane contracts write & hash-seal (160-CONTRACTS.md, five sealed lane sections)
+- [x] 160-03-PLAN.md — Identity-complete baseline witnesses at HEAD (five lanes, evidence/ dirs)
+- [x] 160-04-PLAN.md — Availability inventory & precondition resolution (runner/PG/storage, D-15 rows)
+- [x] 160-05-PLAN.md — SC1–SC4 reconciliation & joint owner freeze sign-off (D-19)
 
 ### Phase 161: WAL-02 Commit & Fresh-Reader Contract
 **Goal**: The db-adapter owns commit completion and fresh-reader visibility — a post-commit write is always visible to a new independent reader on the same database, on both engines, retiring the WAL-02 standing watch by fix.

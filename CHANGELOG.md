@@ -5,6 +5,10 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.22.2] — 2026-12-07 — Phase 160 baseline freeze shipped (v3.24.1)
+
+- Release-identity bookkeeping for the Phase 160 baseline-freeze ship (commit `5ac80a28`, tag `v3.24.1`): the manifest/lockfile bump to 3.22.2 shipped without its CHANGELOG section and with this test still pinning the previous version — the split the REL-01/REL-03 assertions exist to catch. This entry and the test-pin sync complete the four-surface agreement (package.json, package-lock root + packages[""], CHANGELOG first heading, test pin) after the fact; no product bytes changed.
+
 ## [3.22.1] — 2026-12-06 — v3.22.1: D-89 evidence-seam repair (post-audit close-out)
 
 - Test-only repair (milestone-audit BLOCKER-1): the restore-instance fork-probe legs threw `TypeError: db.get is not a function` at every real D-89 timeout (raw `node:sqlite` handles passed to wrapper-API callables) — field-proven by the first live capture (CI main run 47635835842, quoted in the v3.22 close-out ledger §6d). The new `asReaderApi` shim makes the timeout-branch probe legs transparent for both callable styles; an induced-timeout smoke against the committed 60s call site proves the evidence bundle now carries the full run row + checkpoint + `journal_mode` on both legs (writer `log:19/checkpointed:19` vs reader `log:0`). The D-89 finding itself remains **diagnosed-and-retained** (four hypotheses unresolved, poll ceiling untouched) — this ships the seam its next capture depends on, never a fix claim.

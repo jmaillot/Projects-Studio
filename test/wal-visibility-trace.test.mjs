@@ -123,9 +123,7 @@ async function makeBackupOp(server, email, { resolveUserId = null, grantBackupOp
   /* Backend-parameterized identity lookup: SQLite keeps the raw withDb
      fixture; pg resolves through the parent admin client (Plan 04 — the
      SQLite path is unchanged). */
-  const userId = resolveUserId
-    ? await resolveUserId(email)
-    : withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
+  const userId = resolveUserId ? await resolveUserId(email) : withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
   const grant = grantBackupOperator
     ? { status: 200, fixture: await grantBackupOperator(userId) }
     : await operator.post('/api/auth/operator/instance-roles', { userId, role: 'backup_operator' });
@@ -348,9 +346,7 @@ function classifyTraceOutcome({ writerApiConfirmedRow, rollbackControlClean, fre
 function isTraceIdentityComplete(record, backend) {
   if (backend === 'pg') {
     const id = record.pgIdentity ?? {};
-    return [id.serverVersion, id.stepBBackendPid, id.freshReaderBackendPid, id.heldReaderBackendPid].every(
-      v => v !== undefined && v !== null && v !== '',
-    );
+    return [id.serverVersion, id.stepBBackendPid, id.freshReaderBackendPid, id.heldReaderBackendPid].every(v => v !== undefined && v !== null && v !== '');
   }
   return Boolean(record.dbPath && record.freshReader?.files?.db);
 }
@@ -381,8 +377,15 @@ function validatePgFacets(record, expectations = pgFacetExpectations()) {
   const ctrl = record.rollbackControl ?? {};
   const fresh = record.freshReader ?? {};
   const heldSnapshot =
-    held.heldMode === expectations.held.mode && held.baseline === expectations.held.sequence[0] && held.heldReRead === expectations.held.sequence[1] && held.afterTxEnd === expectations.held.sequence[2];
-  const rollback = ctrl.writerInserted === true && ctrl.ownReadBeforeRollback === 1 && ctrl.rollbackSentinel === expectations.rollback.rollbackSentinel && fresh.markerCount === expectations.rollback.freshReaderMarkerCount;
+    held.heldMode === expectations.held.mode &&
+    held.baseline === expectations.held.sequence[0] &&
+    held.heldReRead === expectations.held.sequence[1] &&
+    held.afterTxEnd === expectations.held.sequence[2];
+  const rollback =
+    ctrl.writerInserted === true &&
+    ctrl.ownReadBeforeRollback === 1 &&
+    ctrl.rollbackSentinel === expectations.rollback.rollbackSentinel &&
+    fresh.markerCount === expectations.rollback.freshReaderMarkerCount;
   return { heldSnapshot, rollback };
 }
 
@@ -625,7 +628,9 @@ async function runOnce(run) {
         ctrl.exec('pragma busy_timeout = 5000');
         ctrl.exec('begin immediate');
         ctrl
-          .prepare("insert into backup_runs (id, task_id, trigger, status, started_at, created_at) values ('wal-trace-marker', null, 'manual', 'running', ?, ?)")
+          .prepare(
+            "insert into backup_runs (id, task_id, trigger, status, started_at, created_at) values ('wal-trace-marker', null, 'manual', 'running', ?, ?)",
+          )
           .run(Date.now(), Date.now());
         ctrl.exec('rollback');
         record.rollbackControl = { writerInserted: true };
@@ -643,7 +648,13 @@ async function runOnce(run) {
        env secret only (D-25). */
     const freshRes = spawnSync(
       process.execPath,
-      [writeChild(childDir, BACKEND === 'pg' ? 'pg-fresh-reader.mjs' : 'fresh-reader.mjs', BACKEND === 'pg' ? pgFreshReaderScript() : freshReaderScript(dbPath))],
+      [
+        writeChild(
+          childDir,
+          BACKEND === 'pg' ? 'pg-fresh-reader.mjs' : 'fresh-reader.mjs',
+          BACKEND === 'pg' ? pgFreshReaderScript() : freshReaderScript(dbPath),
+        ),
+      ],
       {
         cwd: ROOT,
         env: BACKEND === 'pg' ? { ...process.env, [PG_DSN_ENV_NAME]: PG_DSN } : { ...process.env },
@@ -796,10 +807,7 @@ describe('WAL trace verdict parity (Plan 04 Task 2, D-13)', () => {
     };
     assert.deepEqual(validatePgFacets(good, exp), { heldSnapshot: true, rollback: true });
     /* A drifted held sequence (snapshot NOT pinned pre-READY) fails the facet. */
-    assert.deepEqual(
-      validatePgFacets({ ...good, heldReader: { heldMode: 'tx', baseline: 0, heldReRead: 1, afterTxEnd: 1 } }, exp).heldSnapshot,
-      false,
-    );
+    assert.deepEqual(validatePgFacets({ ...good, heldReader: { heldMode: 'tx', baseline: 0, heldReRead: 1, afterTxEnd: 1 } }, exp).heldSnapshot, false);
     /* Any-error rollback (no specific sentinel) fails the rollback facet. */
     assert.deepEqual(validatePgFacets({ ...good, rollbackControl: { writerInserted: true } }, exp).rollback, false);
     /* Dirty fresh reader fails the rollback facet. */

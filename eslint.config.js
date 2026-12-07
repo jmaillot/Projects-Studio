@@ -36,6 +36,12 @@ export default [
        source-scraping regexes over browser modules) on top of Node. */
     files: ['test/**/*.mjs'],
     languageOptions: { globals: { ...globals.browser } },
+    rules: {
+      /* Diagnostic/evidence helpers keep `_`-prefixed parameters for
+         signature parity (e.g. classifyTraceOutcome(record, _backend)) —
+         deliberately unused, documented in-file. */
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    },
   },
   {
     /* Vendored third-party dist source (D-15): linted as Node but its

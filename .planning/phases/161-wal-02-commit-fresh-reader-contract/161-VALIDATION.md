@@ -79,6 +79,6 @@ created: "2026-12-07"
 - [x] Wave 0 covers all MISSING references (SC2 pg harness created by 161-04-01 labeled dev run before any proof slot)
 - [x] No watch-mode flags
 - [x] Feedback latency < 30 s (harness tasks)
-- [x] `nyquist_compliant: true` set in frontmatter
+- [ ] `nyquist_compliant: true` set in frontmatter — OWNED BY validate-phase Step 6, not by plan execution; stays unchecked until the validate-phase lifecycle flips it (frontmatter currently `nyquist_compliant: false`, per audit-milestone §5.5 #2117 distinction)
 
 **Approval:** planner-revised — pending owner confirmation at Phase 161 execution checkpoints (Plan 01 Task 3 / Plan 05 Task 3)

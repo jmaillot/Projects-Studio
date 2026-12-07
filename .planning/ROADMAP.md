@@ -111,9 +111,13 @@
   3. Every shipped correction shows a 20/20 fresh no-retry attempt record plus matched fail-first/post-fix contrast at the exact candidate SHA, and first-attempt CI reds are preserved in the record — zero new flakes introduced, zero assertion weakening, zero rebaselining
 
 **Plans**: 2/3 plans executed — integrated qualification not qualified; gap closure planned
-
+**Wave 1**
 - [x] 159-01-PLAN.md — Ingest the eight sealed dispositions, preserve first reds and proof, and freeze the historical skip reference and gate budget.
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [x] 159-02-PLAN.md — Measure the unchanged local gate, record parity and P9 preflight, and obtain one joint owner decision.
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 159-03-PLAN.md — Repair lint/format, prove and requalify the exact candidate, and reconcile qualification tracking.
 
 ## Progress

@@ -5,15 +5,15 @@ milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 current_plan: 2
 status: in-progress
 stopped_at: Completed 159-02-PLAN.md — plan closed with held checkpoint (owner flag-items; v3.23 close HELD)
-last_updated: "2026-12-07T07:56:52.487Z"
-state_head: fe2d153c1b7ae25a19712674abcaee1e8b2bbd02
+last_updated: "2026-12-07T09:30:16.742Z"
+state_head: 614f75121c3b6a66a2ae4fdc021f261903239ae7
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 16
+  total_plans: 17
   completed_plans: 16
+current_phase_name: disposition-ledger-integrated-qualification
 current_phase: 159
-current_phase_name: Disposition Ledger & Integrated Qualification
 ---
 
 # STATE.md — Projects Studio
@@ -27,7 +27,7 @@ current_phase_name: Disposition Ledger & Integrated Qualification
 ## Current Position
 
 Current Plan: 2
-Total Plans in Phase: 2
+Total Plans in Phase: 3
 
 - **Phase:** 159 (Disposition Ledger & Integrated Qualification) — 6th of 6 (154–159) — **PLANS COMPLETE (2026-12-07); milestone v3.23 close HELD**
 - **Plan:** 159-01 ✅ (sealed-evidence ingest), 159-02 ✅ closed with held checkpoint (tracer gate → P9 preflight → owner decision receipt)

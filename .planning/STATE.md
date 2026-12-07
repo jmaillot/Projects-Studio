@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v3.24
 milestone_name: Close Everything by Fixing
-current_phase: 160
-current_phase_name: Evidence Intake & Baseline Freeze
-status: phase_complete
+current_phase: 161
+current_phase_name: WAL-02 Commit & Fresh-Reader Contract
+status: executing
 stopped_at: Phase 161 context gathered
-last_updated: "2026-12-07T16:21:10.967Z"
-state_head: dcb027bfee927a012caf95d6b14c2ce88a967dd6
+last_updated: "2026-12-07T18:10:02.088Z"
+state_head: 3cbe4e5e0012cba65ecd24276823bef43a7e0c5d
 progress:
   total_phases: 8
   completed_phases: 1
-  total_plans: 5
+  total_plans: 10
   completed_plans: 5
   percent: 13
 ---
@@ -29,9 +29,9 @@ progress:
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 160 (Evidence Intake & Baseline Freeze) — COMPLETE (verified, owner-signed)
+**Phase:** 161 (WAL-02 Commit & Fresh-Reader Contract) — READY TO EXECUTE
 **Plan:** all 5 complete — VERIFICATION PASSED
-**Status:** Executing Phase 160
+**Status:** Ready to execute
 
 **Progress:**[█░░░░░░░░░] 13%
 

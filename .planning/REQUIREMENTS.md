@@ -1,0 +1,50 @@
+# Milestone v3.24 Requirements — Close Everything by Fixing
+
+*Defined: 2026-12-07 · Source: ledger inventory + `.planning/research/` (SUMMARY.md et al.) · Owner decision 2026-12-07 consumes the sealed keep-open/reopening triggers on FLK-03/FLK-06/D89-01/WAL-02.*
+
+**House standard (applies to every fix requirement):** matched fail-first evidence → correction at the identified cause → 20/20 first-attempt proof slots (no retries, no masking) → clean ordinary gate on the integrated candidate. Sealed v3.23 evidence is verified at its original ref; new dispositions are appended, never rewritten. Test-only fixes are gated on unchanged product bytes (exact-SHA attestation).
+
+## Flake Fixes
+
+- [ ] **FLAKE-01**: FLK-03 (groups-config-api EADDRINUSE :35055) is fixed root-cause — port-ownership mechanism corrected with matched fail-first evidence, 20/20 no-retry proof slots, and the fix credited only on the same-signature failure identity (traced Phase 149 raw logs admissible as historical evidence)
+- [ ] **FLAKE-02**: FLK-04 (restore-overwrite :882 restore_lock) is fixed — the reopened budget routed here by the 2026-12-06 ruling is executed to a root-cause fix with one durable lock owner per restore attempt, fail-first evidence, and 20/20 proof; NOT another keep-open adjudication
+- [ ] **FLAKE-03**: FLK-06 (upload 413 same-SHA divergence) is fixed root-cause — the local-vs-CI divergence mechanism is captured and corrected (pending-cleanup vs failed-cleanup vs writer ordering distinguished), with fail-first evidence and 20/20 proof
+
+## Environment & Architecture
+
+- [ ] **ENV-01**: D89-01 (restore-instance pollDb timeout under CI load) is fixed — diagnosis against the unchanged baseline first (v3.23 obtained no mechanism), measuring temp storage/quota conditions, then a correction at the identified cause (may touch CI infra or TMPDIR policy; `pollDb` deadlines and predicates are preserved, not relaxed)
+- [ ] **ENV-02**: WAL-02 (db-adapter WAL-visibility quirk) is fixed at the adapter seam — fresh independent post-commit reads proven on SQLite AND PostgreSQL (transaction-local read-your-writes, fresh visibility, held snapshots, rollback verified separately per engine); no checkpoint-as-barrier; checkpointing only at a physical file publication boundary if evidence demands it; zero-DDL relaxation only if honestly required and flagged at plan-phase
+
+## Hardening
+
+- [ ] **HARD-01**: IN-01 — the `void SERVER_PATCH_TEMPLATE` suppress-pattern is removed from the Phase 156 evidence driver, with any behavior it suppressed now handled explicitly
+- [ ] **HARD-02**: IN-02 — `let claimsEligible` uninitialized-read in server.js is hardened (definite assignment or explicit initialization), with the claims-eligibility behavior unchanged
+- [ ] **HARD-03**: Timing-safe compares are applied to the 5 pre-existing internal routes identified in the Phase 132 review — one fixed-size comparison pattern (no secret-dependent prechecks, no length-leaking fallback), preserving each route's rejection behavior
+
+## Carried Debt
+
+- [ ] **DEBT-01**: MAIL_REPLY_TO verified as implemented in mailer.js (Reply-To header actually read) — DEPLOY.md §mailer documents it accurately, and the docker-compose.yml image tag is corrected (stale `1.1.1`)
+- [ ] **DEBT-02**: The inert `api.oidcMode` client getter removal is verified at the release candidate (researchers report it already removed — verify, do not reimplement)
+- [ ] **DEBT-03**: SEED-261130-oidc-token-auth-modes frontmatter status is corrected from `planned-next` to shipped (v3.16), and any other stale seed statuses are reconciled
+
+## Integrated Qualification
+
+- [ ] **QUAL-01**: The full ordinary gate is clean on the final integrated candidate — suite baseline held or improved (3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0), lint/format/build green, D-06 attestation EMPTY (zero new flake signatures)
+- [ ] **QUAL-02**: The disposition ledger closes with every scoped item marked `fixed` with exact-SHA proof — no keep-open rows remain from the v3.23 Known Gaps list; the WAL-02 standing watch and D89-01 sealed trigger are retired by owner decision recorded in the ledger
+
+## Future Requirements (deferred)
+
+- SEED-261203-7kp start/stop timer — trigger NOT met (needs logged-usage evidence); stays dormant
+- SEED-261119-f3w domain admission rules — already implemented in v3.0; no further work
+- `restore-probe` timing-safe scoping (Stack research flagged a separate owner decision) — candidate for a later milestone
+
+## Out of Scope
+
+- Reintroducing retry masking, assertion weakening, or sleep-based waits under any circumstance
+- Rewriting or re-sealing v3.23 historical evidence (append-only dispositions only)
+- New product features (this milestone is closure-only)
+- Schema/DDL changes unless ENV-02 evidence honestly requires them (must be flagged at plan-phase and owner-approved)
+
+## Traceability
+
+*Filled by roadmap after phase mapping.*

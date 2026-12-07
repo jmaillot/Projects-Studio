@@ -4,15 +4,14 @@ milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
 current_plan: Not started
 status: in-progress
-stopped_at: Phase 158 complete, ready to plan Phase 159
-last_updated: "2026-12-07T01:25:25.695Z"
-state_head: 7ca1e7cfdb510944134f2bd93c9d6dedf96616ce
+stopped_at: Phase 159 context gathered
+last_updated: "2026-12-07T06:38:40.434Z"
+state_head: 676611e0a6e6c890ed88e074ef521c4b32de9715
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 14
   completed_plans: 14
-  percent: 83
 current_phase: 159
 current_phase_name: Disposition Ledger & Integrated Qualification
 ---
@@ -122,9 +121,9 @@ Total Plans in Phase: 4
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T01:05:00.000Z
-**Stopped at:** Phase 158 complete, ready to plan Phase 159
-**Resume file:** .planning/phases/158-d-89-wal-dispositions/158-04-SUMMARY.md
+**Last session:** 2026-12-07T06:38:40.350Z
+**Stopped at:** Phase 159 context gathered
+**Resume file:** .planning/phases/159-disposition-ledger-integrated-qualification/159-CONTEXT.md
 
 - **Last action:** Executed 158-04 (closure): D-89 closure-record sealed (commit 25727c57, `AUDIT_D89_OK stage=terminal`) and WAL closure-record sealed independently (commit 40c1fb56, `AUDIT_WAL_OK stage=terminal`); skip canary green (one named # SKIP with GSD_WAL_TRACE* scrubbed); `audit-closure` → `CLOSURE_AUDIT_OK`; protected sources byte-attested task-start vs live; 158-04-SUMMARY.md written with the exact-SHA Phase 159 handoff (`candidateSha=null` both lanes, no composition); ROADMAP (4/4 summaries), REQUIREMENTS (D89-01 ✅) and STATE updated.
 - **Next step:** Phase 159 (Disposition Ledger & Integrated Qualification) — ingest the two sealed 158 records (route files + qualification ledgers + hash-linked raw + verbatim triggers), integrate into the disposition ledger, run the unchanged ordinary `npm test` gate, and perform the P9 non-overwriting archive preflight. Phase 158's phase gate itself remains pending (SC1 retention documented).

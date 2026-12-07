@@ -15,6 +15,8 @@
 
 ## DEF-158-01 (original): `walReplay` sibling-completion heuristic false negative (driver.mjs, not fixed)
 
+- **Status:** resolved
+
 - **Found during:** Task 158-03-02 (WAL-PAIR replay, 2026-12-07).
 - **Observation:** The sealed driver's sibling-detection heuristic
   (`/group-mappings-api/.test(stdout)`) recorded

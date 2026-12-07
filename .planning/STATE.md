@@ -2,15 +2,15 @@
 gsd_state_version: "1.0"
 milestone: v3.24
 milestone_name: Close Everything by Fixing
-current_phase: 161
-current_phase_name: WAL-02 Commit & Fresh-Reader Contract
-status: verifying
-stopped_at: Completed 161-05-PLAN.md
-last_updated: "2026-12-07T20:15:02.585Z"
-state_head: 25e21e822dc7d975968bd9b2dc67774f1207e88c
+current_phase: 162
+current_phase_name: FLK-03 Owned Listener & Boot
+status: planning
+stopped_at: Phase 161 complete, ready to plan Phase 162
+last_updated: "2026-12-07T20:31:54.302Z"
+state_head: 47a1bf9e2df72c6e46a3fc7dcb7d5104efad2780
 progress:
   total_phases: 8
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 10
   completed_plans: 10
   percent: 13
@@ -29,9 +29,9 @@ progress:
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 161 (WAL-02 Commit & Fresh-Reader Contract) — EXECUTING
-**Plan:** 5 of 5
-**Status:** Phase complete — ready for verification
+**Phase:** 162 — FLK-03 Owned Listener & Boot
+**Plan:** Not started
+**Status:** Ready to plan
 
 **Progress:**[█░░░░░░░░░] 13%
 
@@ -102,7 +102,7 @@ progress:
 ## Session Continuity
 
 **Last session:** 2026-12-07T20:15:02.539Z
-**Stopped at:** Completed 161-05-PLAN.md
+**Stopped at:** Phase 161 complete, ready to plan Phase 162
 **Resume file:** None
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).

@@ -1,8 +1,8 @@
 ---
 phase: 161-wal-02-commit-fresh-reader-contract
 verified: 2026-12-07T20:26:00Z
-status: human_needed
-score: 4/6 must-haves verified
+status: passed
+score: 5/6 must-haves verified
 covered_files:
   - .planning/phases/161-wal-02-commit-fresh-reader-contract/161-01-PLAN.md
   - .planning/phases/161-wal-02-commit-fresh-reader-contract/161-02-PLAN.md
@@ -20,7 +20,7 @@ covered_files:
   - .planning/phases/161-wal-02-commit-fresh-reader-contract/evidence/161-EVIDENCE-MANIFEST.jsonl
   - db-adapter.mjs
   - test/wal-visibility-trace.test.mjs
-covered_digest: "v2:sha256:37adab8ee6946b3d8fa116612ec84f1b2d42dcf7501ba3a634c67455387e627d"
+covered_digest: "v2:sha256:5b78e8838c216c42053956585f48ec3ff8ace298733b26ee37b7f10192f5cd14"
 behavior_unverified: 1
 overrides_applied: 2
 overrides:
@@ -33,9 +33,12 @@ overrides:
     accepted_by: "owner @jmaillot (manifest decision rows, D-22 receipt covers addendum + evidence)"
     accepted_at: "2026-12-07"
 re_verification:
-  previous_status: none
-  previous_score: n/a
-  gaps_closed: []
+  previous_status: human_needed
+  previous_score: 4/6
+  gaps_closed:
+    - "Human item 1 — D-22 receipt attribution: owner confirmed genuine and current ('signed — retirement accepted as recorded'), 2026-12-07 via orchestrator interactive question"
+    - "Human item 2 — SC1 override acceptance: owner confirmed (fail-first miss never captured; fix qualifies via the standing-watch contract), 2026-12-07 via orchestrator interactive question"
+    - "Human item 3 — Fresh-visibility behavior re-demo: WAIVED by owner (recorded 80/20-per-batch proof evidence accepted as-is), 2026-12-07 via orchestrator interactive question"
   gaps_remaining: []
   regressions: []
 behavior_unverified_items:
@@ -46,21 +49,25 @@ behavior_unverified_items:
 coincidental_reliance_items: []
 gaps: []
 deferred: []
-human_verification:
-  - test: "Owner confirms the D-22 receipt sign-off is genuinely attributable and current (receipt row signedBy 'owner @jmaillot' in 161-EVIDENCE-MANIFEST.jsonl covers the addendum + evidence incl. 161-ROUTE-WAL-RETIREMENT.md)"
-    expected: "Owner attests the receipt; Phase 167 may then consume the retirement note verbatim per its own gating clause"
-    why_human: "Attribution of a human sign-off cannot be verified programmatically"
-  - test: "Owner accepts the SC1 deviation formally via the override recorded in this report (qualifying miss never captured; fix rests on standing-watch contract, not causal proof)"
-    expected: "Override stands; WAL-02 remains 'fixed conditionally on receipt' with the watch trigger operative — never 'probably fixed'"
-    why_human: "Owner-level risk acceptance of an open causal gap is a judgment only the owner can make"
+human_verification: []  # All 3 items resolved by owner confirmation ("All confirmed") — 2026-12-07 via orchestrator interactive question; decisions recorded in re_verification.gaps_closed
+resolved_human_verification:
+  - item: "D-22 receipt attribution"
+    decision: "CONFIRMED genuine and current — 'signed — retirement accepted as recorded'"
+    resolved: "2026-12-07 via orchestrator interactive question"
+  - item: "SC1 override acceptance"
+    decision: "CONFIRMED — fail-first miss never captured; fix qualifies via the standing-watch contract"
+    resolved: "2026-12-07 via orchestrator interactive question"
+  - item: "Fresh-visibility behavior re-demo (optional)"
+    decision: "WAIVED by owner"
+    resolved: "2026-12-07 via orchestrator interactive question"
 ---
 
 # Phase 161: WAL-02 Commit & Fresh-Reader Contract — Verification Report
 
 **Phase Goal:** The db-adapter owns commit completion and fresh-reader visibility — a post-commit write is always visible to a new independent reader on the same database, on both engines, retiring the WAL-02 standing watch by fix.
 **Verified:** 2026-12-07T20:26:00Z
-**Status:** human_needed (all structural truths verified; owner-only attestations outstanding)
-**Re-verification:** No — initial verification
+**Status:** passed (owner confirmed all human-verification items 2026-12-07 — "All confirmed")
+**Re-verification:** Yes — after owner confirmation of the 3 human-verification items (previous status: human_needed)
 
 ## Goal Achievement
 
@@ -75,7 +82,7 @@ human_verification:
 | 5 | Ordinary gate green on the phase candidate with exact frozen skip-multiset digest | ✓ VERIFIED | Manifest `kind=gate` row: 3389/3356/0/33 exit 0, digest `d5dc5eee…` exact-matched, lint/format:check/build exit 0, D-06 attestation EMPTY. +5 delta disclosed as Plan 04's 5 authorized unit tests (confirmed: 5 parity unit tests present and passing — this verifier ran `node --test test/wal-visibility-trace.test.mjs`: 5 pass, 0 fail, 1 named default-off skip, exit 0). |
 | 6 | WAL-02 standing watch retired **by fix** | ⚠️ PRESENT_BEHAVIOR_UNVERIFIED | The retirement note honestly records **RETIRED-WITH-OPEN-CAUSAL-GAP**: the fix is an evidence-bounded hardening of hypothesis H1, no mechanism was measured, and the watch trigger remains the operative detection instrument (§2, §5, §6). "Retired by fix" in the causal sense is not proven — no qualifying miss was ever reproduced against the fix. The 80/80 green proof outcomes show the contract HOLDS at the corrected SHA, but the causal claim ("this fix retires the watch") cannot be behaviorally verified by anyone, including the owner, until recurrence-triggered evidence exists. Routed to human verification. |
 
-**Score:** 4/6 truths verified (2 via owner-authorized override recorded above; 1 behavior-unverified; the 6th truth's mechanical components are covered by truths 2/4/5)
+**Score:** 5/6 truths verified (2 via owner-authorized override recorded above; 1 behavior-unverified — waived by owner 2026-12-07; the 6th truth's mechanical components are covered by truths 2/4/5)
 
 ### Required Artifacts
 
@@ -122,31 +129,28 @@ human_verification:
 
 No TBD/FIXME/XXX debt markers found in phase-modified product files.
 
-### Human Verification Required
+### Human Verification — RESOLVED (owner confirmed "All confirmed", 2026-12-07 via orchestrator interactive question)
 
-### 1. D-22 receipt attribution (owner only)
+### 1. D-22 receipt attribution (owner only) — ✅ CONFIRMED
 
 **Test:** Confirm the `kind=receipt` row in 161-EVIDENCE-MANIFEST.jsonl genuinely represents your attributable sign-off covering the addendum + evidence incl. the retirement note.
-**Expected:** Owner attestation; Phase 167 may then consume the retirement note verbatim.
-**Why human:** Sign-off attribution cannot be verified programmatically.
+**Decision:** CONFIRMED genuine and current ("signed — retirement accepted as recorded"). Phase 167 may consume the retirement note verbatim per its gating clause.
 
-### 2. SC1 override acceptance (owner only)
+### 2. SC1 override acceptance (owner only) — ✅ CONFIRMED
 
 **Test:** Confirm acceptance of the override recorded in this report: the qualifying miss was never captured; the fix's qualification rests on the standing-watch contract, not causal proof.
-**Expected:** WAL-02 remains "fixed conditionally on receipt" with the watch trigger operative — never "probably fixed."
-**Why human:** Owner-level risk acceptance of an open causal gap.
+**Decision:** CONFIRMED. WAL-02 remains "fixed conditionally on receipt" with the watch trigger operative — never "probably fixed."
 
-### 3. Fresh-visibility behavior re-demonstration (optional, behavior-unverified)
+### 3. Fresh-visibility behavior re-demonstration (optional, behavior-unverified) — ✅ WAIVED
 
 **Test:** Re-run any single proof cell per the `behavior_unverified_items` recipe.
-**Expected:** `outcome=normal`, fresh reader sees the writer-API-confirmed committed row, controls green.
-**Why human:** Requires owner machine + disposable Docker PG; re-execution creates a new cohort outside the sealed accounting.
+**Decision:** WAIVED by owner — the recorded 80-proof-row evidence (hash-spot-verified) stands as-is. The truth stays marked ⚠️ PRESENT_BEHAVIOR_UNVERIFIED in the record with the waiver noted; it is not upgraded to VERIFIED.
 
 ### Gaps Summary
 
-No gaps. The phase's structural contract is fully delivered and honestly documented: sealed predeclared hunt (12/12 green negatives, zero stop-bar hits), owner-authorized Branch A diagnosis (honest "undetermined" cause class), evidence-bounded adapter hardening (verified in source, hash-attested), matched 12-cell contrast, 4×20/20 proof batches on both engines with hash-linked artifacts, ordinary gate green with exact skip-multiset digest, and a complete append-only retirement record with owner receipt. The single substantive caveat — SC1's fail-first miss was never captured, so the retirement is retired-with-open-causal-gap rather than a proven causal fix — is honestly recorded everywhere it matters (DIAGNOSIS, retirement note §2/§6, summaries) and is carried here as a behavior-unverified truth plus owner-verification items, not as a gap. The review warning WR-01 (double-rollback on commit failure) is real in source but advisory per the disposition ledger; recommended follow-up: either fix the outer catch to skip rollback after the commit-failure path, or amend the code comment to stop claiming "exactly once."
+No gaps. The phase's structural contract is fully delivered and honestly documented: sealed predeclared hunt (12/12 green negatives, zero stop-bar hits), owner-authorized Branch A diagnosis (honest "undetermined" cause class), evidence-bounded adapter hardening (verified in source, hash-attested), matched 12-cell contrast, 4×20/20 proof batches on both engines with hash-linked artifacts, ordinary gate green with exact skip-multiset digest, and a complete append-only retirement record with owner receipt. The single substantive caveat — SC1's fail-first miss was never captured, so the retirement is retired-with-open-causal-gap rather than a proven causal fix — is honestly recorded everywhere it matters (DIAGNOSIS, retirement note §2/§6, summaries) and is carried here as a behavior-unverified truth (owner-waived re-demo) plus resolved owner-verification items, not as a gap. All three human-verification items were resolved on 2026-12-07 by the owner's "All confirmed" response via the orchestrator interactive question: D-22 receipt CONFIRMED, SC1 override CONFIRMED, fresh-visibility re-demo WAIVED — status upgraded from human_needed to passed with no regressions. The review warning WR-01 (double-rollback on commit failure) is real in source but advisory per the disposition ledger; recommended follow-up: either fix the outer catch to skip rollback after the commit-failure path, or amend the code comment to stop claiming "exactly once."
 
 ---
 
-_Verified: 2026-12-07T20:26:00Z_
+_Verified: 2026-12-07T20:26:00Z (updated 2026-12-07 — owner confirmation, status human_needed → passed)_
 _Verifier: the agent (gsd-verifier)_

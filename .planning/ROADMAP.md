@@ -9,7 +9,7 @@
 ## Phases
 
 - [x] **Phase 160: Evidence Intake & Baseline Freeze** - Pin baseline SHA, sealed v3.23 evidence, skip multiset and predeclared signatures/proof slots; capture baseline witnesses for WAL-02, D89-01 and all three flakes before any overlapping edits; start WAL-02 and D89-01 diagnosis campaigns early
-- [ ] **Phase 161: WAL-02 Commit & Fresh-Reader Contract** - Fix the db-adapter WAL-visibility quirk at the adapter seam, proven on SQLite AND PostgreSQL
+- [x] **Phase 161: WAL-02 Commit & Fresh-Reader Contract** - Fix the db-adapter WAL-visibility quirk at the adapter seam, proven on SQLite AND PostgreSQL
 - [ ] **Phase 162: FLK-03 Owned Listener & Boot** - Fix the groups-config-api EADDRINUSE :35055 flake root-cause via owned test-listener lifecycle
 - [ ] **Phase 163: FLK-04 Restore Lock Lifecycle** - Fix the restore-overwrite :882 restore_lock flake with one durable lock owner per restore attempt
 - [ ] **Phase 164: FLK-06 Upload Completion & Cleanup** - Fix the upload 413 same-SHA divergence at the uploadBinary seam (pending-cleanup vs failed-cleanup vs writer ordering)
@@ -50,7 +50,7 @@ Plans:
   3. No checkpoint-as-barrier is used; checkpointing exists only at a physical file publication boundary if evidence demands it (any zero-DDL relaxation flagged at plan-phase and owner-approved)
   4. WAL-SEQ and WAL-PAIR proof slots run 20/20 first-attempt with no retries, and the standing watch retirement is recorded for the Phase 167 ledger
 
-**Plans**: 5/5 plans executed
+**Plans**: 5/5 plans complete
 
 Plans:
 **Wave 1**
@@ -152,7 +152,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 160. Evidence Intake & Baseline Freeze | 0/0 | Not started | - |
-| 161. WAL-02 Commit & Fresh-Reader Contract | 5/5 | In Progress|  |
+| 161. WAL-02 Commit & Fresh-Reader Contract | 5/5 | Complete    | 2026-12-07 |
 | 162. FLK-03 Owned Listener & Boot | 0/0 | Not started | - |
 | 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
 | 164. FLK-06 Upload Completion & Cleanup | 0/0 | Not started | - |

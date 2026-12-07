@@ -46,7 +46,14 @@ Plans:
   2. After the adapter-seam fix, fresh independent post-commit reads are proven on SQLite AND PostgreSQL — transaction-local read-your-writes, fresh visibility, held snapshots and rollback each verified separately per engine
   3. No checkpoint-as-barrier is used; checkpointing exists only at a physical file publication boundary if evidence demands it (any zero-DDL relaxation flagged at plan-phase and owner-approved)
   4. WAL-SEQ and WAL-PAIR proof slots run 20/20 first-attempt with no retries, and the standing watch retirement is recorded for the Phase 167 ledger
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+- [ ] 161-01-PLAN.md — Preflight & seal: contract addendum (hunt budget/bars), evidence scaffold + manifest, owner gates (PG/CI/release-identity, D-30)
+- [ ] 161-02-PLAN.md — Fail-first parameter-space hunt on local+CI within the sealed budget; diagnosis note gating the fix (D-04) or honest stop
+- [ ] 161-03-PLAN.md — Diagnosis-gated adapter-seam correction + matched same-machine load contrast + exact-SHA attestation
+- [ ] 161-04-PLAN.md — Harness pg backend mode (engine-parameterized Step A–E, 4-facet parity, baseline-drift guard)
+- [ ] 161-05-PLAN.md — Proof slots 20/20 ×4 batches, ordinary qualification gate, watch-retirement record + owner receipt
 
 ### Phase 162: FLK-03 Owned Listener & Boot
 **Goal**: The groups-config-api EADDRINUSE :35055 flake is fixed root-cause — the test child owns its listener lifecycle end to end, and the same-signature failure identity is honored.

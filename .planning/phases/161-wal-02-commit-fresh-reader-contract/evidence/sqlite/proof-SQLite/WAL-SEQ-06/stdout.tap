@@ -1,0 +1,55 @@
+TAP version 13
+# Subtest: WAL trace verdict parity (Plan 04 Task 2, D-13)
+    # Subtest: Test 1: writer-confirmed row + clean controls + fresh reader MISSING the row classifies reproduced on BOTH backends (sealed bar: !saw => reproduced)
+    ok 1 - Test 1: writer-confirmed row + clean controls + fresh reader MISSING the row classifies reproduced on BOTH backends (sealed bar: !saw => reproduced)
+      ---
+      duration_ms: 0.961375
+      type: 'test'
+      ...
+    # Subtest: Test 2: fresh reader SEEING the committed row with the same controls classifies normal on BOTH backends (sealed bar)
+    ok 2 - Test 2: fresh reader SEEING the committed row with the same controls classifies normal on BOTH backends (sealed bar)
+      ---
+      duration_ms: 0.204393
+      type: 'test'
+      ...
+    # Subtest: Test 3: writerApiConfirmedRow=false or rollbackControlClean=false never yields reproduced on EITHER backend
+    ok 3 - Test 3: writerApiConfirmedRow=false or rollbackControlClean=false never yields reproduced on EITHER backend
+      ---
+      duration_ms: 0.211114
+      type: 'test'
+      ...
+    # Subtest: Test 4: pg held facet expects 0 -> 0 -> 1 with the snapshot pinned pre-READY; pg rollback facet expects fresh reader count 0 after the specific sentinel
+    ok 4 - Test 4: pg held facet expects 0 -> 0 -> 1 with the snapshot pinned pre-READY; pg rollback facet expects fresh reader count 0 after the specific sentinel
+      ---
+      duration_ms: 1.039701
+      type: 'test'
+      ...
+    # Subtest: Test 5: identity-incomplete records (missing backendPid or engine version) classify invalid, not accepted (D-25)
+    ok 5 - Test 5: identity-incomplete records (missing backendPid or engine version) classify invalid, not accepted (D-25)
+      ---
+      duration_ms: 0.33331
+      type: 'test'
+      ...
+    1..5
+ok 1 - WAL trace verdict parity (Plan 04 Task 2, D-13)
+  ---
+  duration_ms: 4.364885
+  type: 'suite'
+  ...
+# [wal-trace] run 1/1: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3936
+# [wal-trace] summary: runs=1 reproduced=0 normal=1 node=v24.21.0 sqlite=3.53.4 fsType={"type":16914836,"bsize":4096,"freeBytes":4205064192} artifact=/home/jmaillot/Projects/Projects-Studio/.planning/phases/161-wal-02-commit-fresh-reader-contract/evidence/sqlite/proof-SQLite/WAL-SEQ-06/run.jsonl
+# Subtest: WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1)
+ok 2 - WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1)
+  ---
+  duration_ms: 3963.777336
+  type: 'test'
+  ...
+1..2
+# tests 6
+# suites 1
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9053.442677

@@ -1,0 +1,235 @@
+TAP version 13
+# Subtest: unauthenticated GET → 401 before any data read
+ok 1 - unauthenticated GET → 401 before any data read
+  ---
+  duration_ms: 475.662729
+  type: 'test'
+  ...
+# Subtest: cross-origin GET with a valid session → 403 crossOriginRejected (sameOrigin runs FIRST)
+ok 2 - cross-origin GET with a valid session → 403 crossOriginRejected (sameOrigin runs FIRST)
+  ---
+  duration_ms: 499.473202
+  type: 'test'
+  ...
+# Subtest: non-operator authenticated GET → EXACT 403 operatorOnly regardless of DB state (no oracle)
+ok 3 - non-operator authenticated GET → EXACT 403 operatorOnly regardless of DB state (no oracle)
+  ---
+  duration_ms: 496.531399
+  type: 'test'
+  ...
+# Subtest: operator GET → flat rows with canonical GUID, server-resolved workspace name/slug, created_at DESC ordering
+ok 4 - operator GET → flat rows with canonical GUID, server-resolved workspace name/slug, created_at DESC ordering
+  ---
+  duration_ms: 490.699763
+  type: 'test'
+  ...
+# Subtest: hints: archived workspace → dead:true workspace-archived; missing workspace → dead:true workspace-deleted with null name/slug
+ok 5 - hints: archived workspace → dead:true workspace-archived; missing workspace → dead:true workspace-deleted with null name/slug
+  ---
+  duration_ms: 541.015619
+  type: 'test'
+  ...
+# Subtest: liveMembers counts by EXACT provenance equality — two groups in one workspace never cross-count (Pitfall 3)
+ok 6 - liveMembers counts by EXACT provenance equality — two groups in one workspace never cross-count (Pitfall 3)
+  ---
+  duration_ms: 617.097781
+  type: 'test'
+  ...
+# Subtest: non-operator DELETE: each 403 consumes a throttle try → the 6th attempt is 429 (throttle-before-gate)
+ok 7 - non-operator DELETE: each 403 consumes a throttle try → the 6th attempt is 429 (throttle-before-gate)
+  ---
+  duration_ms: 495.297992
+  type: 'test'
+  ...
+# Subtest: unknown mapping id DELETE → uniform generic 404 notFound for the operator (D-01: no existence oracle)
+ok 8 - unknown mapping id DELETE → uniform generic 404 notFound for the operator (D-01: no existence oracle)
+  ---
+  duration_ms: 486.078061
+  type: 'test'
+  ...
+# Subtest: operator DELETE success: row gone, EXACTLY one group_mapping_deleted audit row, memberships + team_members byte-identical (R-3)
+ok 9 - operator DELETE success: row gone, EXACTLY one group_mapping_deleted audit row, memberships + team_members byte-identical (R-3)
+  ---
+  duration_ms: 568.729708
+  type: 'test'
+  ...
+# Subtest: dead-mappings trail returns ONLY encoded guard rows — group_mapping_saved/deleted never leak into the trail (WR-83-03 SAFE pin)
+ok 10 - dead-mappings trail returns ONLY encoded guard rows — group_mapping_saved/deleted never leak into the trail (WR-83-03 SAFE pin)
+  ---
+  duration_ms: 484.64297
+  type: 'test'
+  ...
+# Subtest: isUniqueViolation: true for SQLite and pg unique-violation shapes, false for anything else
+ok 11 - isUniqueViolation: true for SQLite and pg unique-violation shapes, false for anything else
+  ---
+  duration_ms: 0.567856
+  type: 'test'
+  ...
+# Subtest: dead-mappings route: a mapping whose team vanished from the doc is an orphan with deadReason team-deleted; workspace reasons still render
+ok 12 - dead-mappings route: a mapping whose team vanished from the doc is an orphan with deadReason team-deleted; workspace reasons still render
+  ---
+  duration_ms: 484.534146
+  type: 'test'
+  ...
+# Subtest: PATCH happy path: role + label partially updated, EXACTLY one group_mapping_updated audit row, memberships/team_members byte-identical
+ok 13 - PATCH happy path: role + label partially updated, EXACTLY one group_mapping_updated audit row, memberships/team_members byte-identical
+  ---
+  duration_ms: 530.415157
+  type: 'test'
+  ...
+# Subtest: startServer boot ownership: a foreign responder cannot satisfy readiness; owned boot succeeds (T-147-01)
+ok 14 - startServer boot ownership: a foreign responder cannot satisfy readiness; owned boot succeeds (T-147-01)
+  ---
+  duration_ms: 853.597321
+  type: 'test'
+  ...
+# Subtest: PATCH ladder: 401 without a user; 403 crossOriginRejected with origin; 403 operatorOnly consumes nothing extra
+ok 15 - PATCH ladder: 401 without a user; 403 crossOriginRejected with origin; 403 operatorOnly consumes nothing extra
+  ---
+  duration_ms: 526.732679
+  type: 'test'
+  ...
+# Subtest: PATCH throttle-before-gate: each 403 consumes a try → the 6th attempt is 429 (T-85-04, key group-mapping-edit)
+ok 16 - PATCH throttle-before-gate: each 403 consumes a try → the 6th attempt is 429 (T-85-04, key group-mapping-edit)
+  ---
+  duration_ms: 493.883718
+  type: 'test'
+  ...
+# Subtest: PATCH unknown id → uniform generic 404 notFound (D-01)
+ok 17 - PATCH unknown id → uniform generic 404 notFound (D-01)
+  ---
+  duration_ms: 485.69494
+  type: 'test'
+  ...
+# Subtest: PATCH body carrying groupGuid → 400 groupMappingImmutable, row untouched (R-8, no silent ignore)
+ok 18 - PATCH body carrying groupGuid → 400 groupMappingImmutable, row untouched (R-8, no silent ignore)
+  ---
+  duration_ms: 483.719146
+  type: 'test'
+  ...
+# Subtest: PATCH bad role → 400 groupMappingBadRole via the POST funnel; empty-string label normalizes to null
+ok 19 - PATCH bad role → 400 groupMappingBadRole via the POST funnel; empty-string label normalizes to null
+  ---
+  duration_ms: 487.720593
+  type: 'test'
+  ...
+# Subtest: PATCH workspaceId to a live workspace moves the row; audit detail shows the ws change (no dup)
+ok 20 - PATCH workspaceId to a live workspace moves the row; audit detail shows the ws change (no dup)
+  ---
+  duration_ms: 530.208429
+  type: 'test'
+  ...
+# Subtest: PATCH retarget onto a workspace already holding the same group → 400 groupMappingDuplicate pre-check
+ok 21 - PATCH retarget onto a workspace already holding the same group → 400 groupMappingDuplicate pre-check
+  ---
+  duration_ms: 528.711901
+  type: 'test'
+  ...
+# Subtest: PATCH retarget to an ARCHIVED workspace → 400 (live-only, no manufactured dead rows)
+ok 22 - PATCH retarget to an ARCHIVED workspace → 400 (live-only, no manufactured dead rows)
+  ---
+  duration_ms: 528.536916
+  type: 'test'
+  ...
+# Subtest: PATCH teamId: valid team on the CURRENT workspace lands; unknown team → groupMappingTeamUnknown; null clears (nullable TEAM-01)
+ok 23 - PATCH teamId: valid team on the CURRENT workspace lands; unknown team → groupMappingTeamUnknown; null clears (nullable TEAM-01)
+  ---
+  duration_ms: 491.762138
+  type: 'test'
+  ...
+# Subtest: PATCH team validated against the EFFECTIVE workspace when retargeting in the same PATCH
+ok 24 - PATCH team validated against the EFFECTIVE workspace when retargeting in the same PATCH
+  ---
+  duration_ms: 536.017648
+  type: 'test'
+  ...
+# Subtest: dead rows refuse edit → 400 groupMappingDead; retargeting the SAME dead row to a live workspace is the sanctioned repair
+ok 25 - dead rows refuse edit → 400 groupMappingDead; retargeting the SAME dead row to a live workspace is the sanctioned repair
+  ---
+  duration_ms: 533.698677
+  type: 'test'
+  ...
+# Subtest: POST teamId: valid team lands; unknown team → groupMappingTeamUnknown; team on an ARCHIVED workspace → same key; no team keeps v3.6 behavior
+ok 26 - POST teamId: valid team lands; unknown team → groupMappingTeamUnknown; team on an ARCHIVED workspace → same key; no team keeps v3.6 behavior
+  ---
+  duration_ms: 536.127111
+  type: 'test'
+  ...
+# Subtest: GET payload carries teamId/teamName/teamMissing: live-team row resolves the name, dead-team row flags missing, unset team stays null
+ok 27 - GET payload carries teamId/teamName/teamMissing: live-team row resolves the name, dead-team row flags missing, unset team stays null
+  ---
+  duration_ms: 485.718425
+  type: 'test'
+  ...
+# Subtest: GET /api/auth/operator/workspaces carries teams per workspace from the doc (SPA-05 feed)
+ok 28 - GET /api/auth/operator/workspaces carries teams per workspace from the doc (SPA-05 feed)
+  ---
+  duration_ms: 529.791973
+  type: 'test'
+  ...
+# Subtest: dead-mappings GET returns {orphans, trail, usage}: usage rows camelCase with targetName, team verbs included, group_mapping_saved excluded (WR-83-03)
+ok 29 - dead-mappings GET returns {orphans, trail, usage}: usage rows camelCase with targetName, team verbs included, group_mapping_saved excluded (WR-83-03)
+  ---
+  duration_ms: 484.876562
+  type: 'test'
+  ...
+# Subtest: locale parity: the three Phase 106 refusal keys exist in ALL 5 catalogues (GD-7 same-commit rule)
+ok 30 - locale parity: the three Phase 106 refusal keys exist in ALL 5 catalogues (GD-7 same-commit rule)
+  ---
+  duration_ms: 8.655373
+  type: 'test'
+  ...
+# Subtest: WAL trace verdict parity (Plan 04 Task 2, D-13)
+    # Subtest: Test 1: writer-confirmed row + clean controls + fresh reader MISSING the row classifies reproduced on BOTH backends (sealed bar: !saw => reproduced)
+    ok 1 - Test 1: writer-confirmed row + clean controls + fresh reader MISSING the row classifies reproduced on BOTH backends (sealed bar: !saw => reproduced)
+      ---
+      duration_ms: 0.959663
+      type: 'test'
+      ...
+    # Subtest: Test 2: fresh reader SEEING the committed row with the same controls classifies normal on BOTH backends (sealed bar)
+    ok 2 - Test 2: fresh reader SEEING the committed row with the same controls classifies normal on BOTH backends (sealed bar)
+      ---
+      duration_ms: 0.193888
+      type: 'test'
+      ...
+    # Subtest: Test 3: writerApiConfirmedRow=false or rollbackControlClean=false never yields reproduced on EITHER backend
+    ok 3 - Test 3: writerApiConfirmedRow=false or rollbackControlClean=false never yields reproduced on EITHER backend
+      ---
+      duration_ms: 0.208396
+      type: 'test'
+      ...
+    # Subtest: Test 4: pg held facet expects 0 -> 0 -> 1 with the snapshot pinned pre-READY; pg rollback facet expects fresh reader count 0 after the specific sentinel
+    ok 4 - Test 4: pg held facet expects 0 -> 0 -> 1 with the snapshot pinned pre-READY; pg rollback facet expects fresh reader count 0 after the specific sentinel
+      ---
+      duration_ms: 1.051141
+      type: 'test'
+      ...
+    # Subtest: Test 5: identity-incomplete records (missing backendPid or engine version) classify invalid, not accepted (D-25)
+    ok 5 - Test 5: identity-incomplete records (missing backendPid or engine version) classify invalid, not accepted (D-25)
+      ---
+      duration_ms: 0.339923
+      type: 'test'
+      ...
+    1..5
+ok 31 - WAL trace verdict parity (Plan 04 Task 2, D-13)
+  ---
+  duration_ms: 4.357152
+  type: 'suite'
+  ...
+# [wal-trace] run 1/1: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=4142
+# [wal-trace] summary: runs=1 reproduced=0 normal=1 node=v24.21.0 sqlite=3.53.4 fsType={"type":16914836,"bsize":4096,"freeBytes":4205064192} artifact=/home/jmaillot/Projects/Projects-Studio/.planning/phases/161-wal-02-commit-fresh-reader-contract/evidence/sqlite/proof-SQLite/WAL-PAIR-01/run.jsonl
+# Subtest: WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1)
+ok 32 - WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1)
+  ---
+  duration_ms: 4171.03837
+  type: 'test'
+  ...
+1..32
+# tests 36
+# suites 1
+# pass 36
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 19788.325973

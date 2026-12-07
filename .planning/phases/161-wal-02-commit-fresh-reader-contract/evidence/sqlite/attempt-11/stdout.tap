@@ -1,0 +1,11 @@
+[wal-trace] run 1/1: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=1 afterTxEnd=1 totalMs=3846
+[wal-trace] summary: runs=1 reproduced=0 normal=1 node=v24.21.0 sqlite=3.53.4 fsType={"type":16914836,"bsize":4096,"freeBytes":4205096960} artifact=/home/jmaillot/Projects/Projects-Studio/.planning/phases/161-wal-02-commit-fresh-reader-contract/evidence/sqlite/attempt-11/run.jsonl
+✔ WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1) (3875.382512ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8960.132884

@@ -110,7 +110,13 @@ Cross-cutting constraints: local-only; append-only first-attempt evidence; no co
   3. Proof slots run 20/20 first-attempt with no retries; FLK-05 remains a separate guard (no evidence conflation)
   4. Zero retry masking and zero assertion weakening — the ordinary gate stays clean on the lane's candidate
 
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+- [ ] 163-01-PLAN.md — Fail-first evidence rig: 156 harness extended with token-identity fields, qualifying :882 red captured on unchanged bytes, sealed diagnosis note (D-07/D-08/D-09)
+- [ ] 163-02-PLAN.md — Token-identity correction in server.js: attempt-token CAS seam, claim-after-token ordering at three route funnels, identity-bearing 409s, dead-run-only sweep (D-01/D-02/D-03/D-05)
+- [ ] 163-03-PLAN.md — Release lifecycle in export/restore.js: exit-gate release on success/fail/throw, loud CAS loss (D-04/D-06)
+- [ ] 163-04-PLAN.md — 20/20 first-attempt SQLite proof slots, ordinary gate clean, SC4 assert-strength audit, sealed proof record
 
 ### Phase 164: FLK-06 Upload Completion & Cleanup
 

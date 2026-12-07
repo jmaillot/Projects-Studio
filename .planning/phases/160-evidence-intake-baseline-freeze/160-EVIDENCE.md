@@ -131,3 +131,19 @@ Applied 2026-12-07T2026-12-07T14:23:40Z as logged amendments to 160-CONTRACTS.md
 - **FLK-03 / FLK-04 / FLK-06:** `CONFIRMED` (CI runner class) — CI workflow healthy + authenticated gh; evidence: inventory row 5.
 
 **Amendment 1 content hash (D-11):** `ce91255fddbe0a524b7d6c1a689911f4c62d0a6e0198ba2151f0b9540dbddf56` (sha256 of 160-CONTRACTS.md after Amendment 1)
+
+## Phase reconciliation (Plan 160-05, append-only)
+
+Reconciled at 2026-12-07T14:24:18Z.
+
+| SC | Criterion | Satisfying artifacts | Result |
+|---|---|---|---|
+| SC1 | Baseline SHA/ledger/digests/skip multiset verified at original refs, mappings resolved | 160-EVIDENCE.md D-18 mapping table (18 MATCH rows, zero BLOCKING) + skip-reference reconstruction verified at `d5dc5eee…deda7` | SATISFIED |
+| SC2 | Signatures, controls, stop bars, safe capture fields, path allowlists, 20/20 budgets predeclared per lane before any code change, sealed | 160-CONTRACTS.md — five sealed lane sections; seal row `8c4c3eea…` + Amendment 1 hash `ce91255f…` recorded in this manifest (D-11) | SATISFIED |
+| SC3 | Identity-complete witnesses for WAL-02, D89-01 and the three flakes captured at HEAD before overlapping edits | evidence/{wal-02,d89-01,flk-03,flk-04,flk-06}/ — 5/5 jq identity gates green, 5/5 digests re-verified | SATISFIED |
+| SC4 | Runner access, real PostgreSQL availability and storage/quota confirmed or escalated per lane (inventory only — campaigns launch in Phases 161/165 per D-13) | Availability inventory section + Amendment 1 resolved rows: WAL-02 + three flakes `CONFIRMED`; D89-01 `UNCONFIRMED — escalation: owner-gated` — carried as a named, honest exception per D-16 (escalation recorded, non-blocking); never laundered into a "campaigns started" claim | SATISFIED (with named exception) |
+
+- Correspondence re-check at reconciliation time: `git diff --exit-code 7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046 HEAD -- . ':!.planning'` → exit 0 (zero product-byte change across the whole phase).
+- Working tree: clean (all planning artifacts committed).
+- Zero-execution final attestation (D-04): no `npm test`, no driver.mjs, no audit driver, no server boot ran at any point in Phase 160. Probes in Plan 160-04 were facts-only environment reads.
+- Contract hash integrity: live sha256 of 160-CONTRACTS.md = `ce91255fddbe0a524b7d6c1a689911f4c62d0a6e0198ba2151f0b9540dbddf56` = Amendment 1 recorded hash — MATCH; no drift.

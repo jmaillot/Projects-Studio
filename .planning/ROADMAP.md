@@ -27,7 +27,7 @@
   3. Cause classes (`test-bug` / `product-bug` / `environment-class` / `unresolved`) and budget/stop rules are predeclared so a bounded chase without a discriminator can only end as an explicit owner-reviewed exception
 
 **Plans**: 1/1 plans complete
-- [ ] [154-01-PLAN.md](phases/154-evidence-intake-proof-protocol/154-01-PLAN.md) — Freeze baseline provenance, open the five evidence records, and lock the proof protocol.
+- [x] [154-01-PLAN.md](phases/154-evidence-intake-proof-protocol/154-01-PLAN.md) — Freeze baseline provenance, open the five evidence records, and lock the proof protocol.
 
 ### Phase 155: Port Ownership Chase (groups-config-api EADDRINUSE)
 
@@ -76,9 +76,9 @@
 - [x] 157-01-PLAN.md
 - [x] 157-02-PLAN.md
 - [x] 157-03-PLAN.md
-- [ ] [157-01-PLAN.md](phases/157-upload-413-chase-isolation-verdict/157-01-PLAN.md) — Retain primary CI evidence and trace the first reserved unchanged-byte attempt end to end.
-- [ ] [157-02-PLAN.md](phases/157-upload-413-chase-isolation-verdict/157-02-PLAN.md) — Execute the bounded chase and route FLK-06 and UPL-01 independently.
-- [ ] [157-03-PLAN.md](phases/157-upload-413-chase-isolation-verdict/157-03-PLAN.md) — Qualify an authorized correction or record the reviewed non-fix and handoff.
+- [x] [157-01-PLAN.md](phases/157-upload-413-chase-isolation-verdict/157-01-PLAN.md) — Retain primary CI evidence and trace the first reserved unchanged-byte attempt end to end.
+- [x] [157-02-PLAN.md](phases/157-upload-413-chase-isolation-verdict/157-02-PLAN.md) — Execute the bounded chase and route FLK-06 and UPL-01 independently.
+- [x] [157-03-PLAN.md](phases/157-upload-413-chase-isolation-verdict/157-03-PLAN.md) — Qualify an authorized correction or record the reviewed non-fix and handoff. *(negative path: FLK-06 keep-open DEC-157-02-FLK-06; UPL-01 closed not-reproduced per D-15)*
 
 ### Phase 158: D-89 & WAL Dispositions
 
@@ -95,10 +95,10 @@
 - [x] 158-02-PLAN.md
 - [x] 158-03-PLAN.md
 - [x] 158-04-PLAN.md
-- [ ] [158-01-PLAN.md](phases/158-d-89-wal-dispositions/158-01-PLAN.md) — Calibrate the driver and predeclare both routes; prove timed checkpoint expiry and resume. *(Wave 0 tasks 01-02 complete: driver controls 57/57 green + preflight sealed, commits 590ec25f/8b6dca90; task 03 = checkpoint:human-action pending — timed channel with @jmaillot)*
-- [ ] [158-02-PLAN.md](phases/158-d-89-wal-dispositions/158-02-PLAN.md) — Run the bounded natural-first D-89 watch and route immediately to the owner.
-- [ ] [158-03-PLAN.md](phases/158-d-89-wal-dispositions/158-03-PLAN.md) — Replay both WAL shapes locally and decide from validated JSONL. *(Complete 2026-12-07: WAL-SEQ 20/20 + WAL-PAIR 20/20 qualifying normals, 0 reproductions/invalid; DEC-158-WAL = permanent bounded non-fix, P7 environment-class high, standing trigger verbatim, watch not retired; commits 8aeeaff1/7f4b1490)*
-- [ ] [158-04-PLAN.md](phases/158-d-89-wal-dispositions/158-04-PLAN.md) — Finalize both dispositions, qualify any supported fix, and hand off to Phase 159.
+- [x] [158-01-PLAN.md](phases/158-d-89-wal-dispositions/158-01-PLAN.md) — Calibrate the driver and predeclare both routes; prove timed checkpoint expiry and resume. *(Wave 0 complete: driver controls 57/57 green + preflight sealed, commits 590ec25f/8b6dca90; checkpoint drill CLEARED 2026-12-07 — controller-verified expiry/resume)*
+- [x] [158-02-PLAN.md](phases/158-d-89-wal-dispositions/158-02-PLAN.md) — Run the bounded natural-first D-89 watch and route immediately to the owner. *(DEC-158-D89 owner-deadline-applied; SC1 explicitly UNMET carried)*
+- [x] [158-03-PLAN.md](phases/158-d-89-wal-dispositions/158-03-PLAN.md) — Replay both WAL shapes locally and decide from validated JSONL. *(Complete 2026-12-07: WAL-SEQ 20/20 + WAL-PAIR 20/20 qualifying normals, 0 reproductions/invalid; DEC-158-WAL = permanent bounded non-fix, P7 environment-class high, standing trigger verbatim, watch not retired; commits 8aeeaff1/7f4b1490)*
+- [x] [158-04-PLAN.md](phases/158-d-89-wal-dispositions/158-04-PLAN.md) — Finalize both dispositions, qualify any supported fix, and hand off to Phase 159.
 
 ### Phase 159: Disposition Ledger & Integrated Qualification
 

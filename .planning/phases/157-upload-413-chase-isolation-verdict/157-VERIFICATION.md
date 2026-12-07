@@ -1,6 +1,6 @@
 ---
 phase: 157-upload-413-chase-isolation-verdict
-verified: 2026-12-06T22:04:23Z
+verified: 2026-12-07T11:49:32Z
 status: passed
 score: 11/12 must-haves verified (1 goal clause deferred — owner-adjudicated keep-open, Step 9b)
 covered_files: [
@@ -54,9 +54,15 @@ covered_files: [
   ".planning/phases/157-upload-413-chase-isolation-verdict/evidence/diagnosis-C2-L01.json",
   ".planning/phases/157-upload-413-chase-isolation-verdict/evidence/qualification.jsonl"
 ]
-covered_digest: "v2:sha256:50e71dad4a52d0b8ec0f498673f25c810c8cedab7bb14aee82d4f6701bb540d5"
+covered_digest: "v2:sha256:1926c05021e9dd55e98cddbf8d485ec152ad3b069b080fe3d8cb0f77173487fc"
 behavior_unverified: 0
 overrides_applied: 0
+re_verification:  # Digest-refresh re-run — covered files changed after the 2026-12-06 verification; per-criterion verdicts re-checked artifact-only against current files on disk (sealed evidence NOT re-measured)
+  previous_status: passed
+  previous_score: 11/12
+  gaps_closed: []
+  gaps_remaining: []
+  regressions: []
 deferred:  # Not an actionable Phase-157 gap — owner-adjudicated disposition sanctioned by PROTOCOL.md P6/P7 (154-CONTEXT D-13/D-14/D-15), mirroring the accepted 155 (FLK-03) and 156 (FLK-04) precedents
   - truth: "The uploadTooLarge 413 same-SHA divergence is root-caused (ROADMAP Phase 157 goal clause A; FLK-06 requirement text 'root-caused and fixed')"
     addressed_in: "Separately authorized reopened cycle per the standing reopening trigger (owner-gated, unscheduled); Phase 159 disposition ledger consumes the record as an explicit not-fixed exception with owner + trigger (QLG-01 SC1: 'any unresolved flake recorded as an explicit exception (never laundered into a green)')"
@@ -66,9 +72,9 @@ deferred:  # Not an actionable Phase-157 gap — owner-adjudicated disposition s
 # Phase 157: Upload 413 Chase & Isolation Verdict — Verification Report
 
 **Phase Goal (ROADMAP, as written):** "The uploadTooLarge 413 same-SHA divergence is root-caused, and the carried `isolated-result-unknown` upload-failure isolation reaches a definite verdict — recorded separately from the root cause."
-**Verified:** 2026-12-06T22:04:23Z
+**Verified:** 2026-12-07T11:49:32Z
 **Status:** passed
-**Re-verification:** No — initial verification
+**Re-verification:** Yes — digest refresh after covered files changed; per-criterion verdicts re-checked against current artifacts on disk (sealed evidence NOT re-measured). Prior verdicts reproduced unchanged — FLK-06 owner keep-open DEC-157-02-FLK-06 (NOT fixed), UPL-01 closed not-reproduced (D-15); no regressions. Live-audit cells below reflect the 2026-12-06 verifier runs, preserved verbatim as historical evidence; this re-run was artifact-only and added no ledger rows (`attempts.jsonl` re-confirmed at 100 rows).
 
 ## Goal Achievement
 
@@ -198,5 +204,5 @@ None. The single blocking-human question this phase posed (disposition of the re
 
 ---
 
-_Verified: 2026-12-06T22:04:23Z_
+_Verified: 2026-12-07T11:49:32Z_
 _Verifier: the agent (gsd-verifier)_

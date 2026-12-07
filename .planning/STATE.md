@@ -1,3 +1,20 @@
+---
+gsd_state_version: "1.0"
+milestone: v3.24
+milestone_name: Close Everything by Fixing
+current_phase: 160
+current_phase_name: Evidence Intake & Baseline Freeze
+status: Roadmap created; awaiting owner approval → `/gsd-plan-phase 160`
+stopped_at: Phase 160 context gathered
+last_updated: "2026-12-07T13:28:14.918Z"
+state_head: e1452b0a29e4a4d7515490b861a404494e205fec
+progress:
+  total_phases: 8
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+---
+
 # Project State — Projects Studio
 
 *Last updated: 2026-12-07 — v3.24 roadmap created*
@@ -16,6 +33,7 @@
 **Status:** Roadmap created; awaiting owner approval → `/gsd-plan-phase 160`
 
 **Progress:**
+
 ```
 [----------] 0/8 phases (v3.24)
 ```
@@ -47,6 +65,7 @@
 ## Accumulated Context
 
 ### Decisions
+
 - Owner decision 2026-12-07: consume sealed reopening triggers — FLK-03/FLK-06/D89-01/WAL-02 reopen for FIX, not re-adjudication.
 - FLK-04 reopened budget routed here per the 2026-12-06 ruling.
 - House standard for every fix: matched fail-first evidence → correction at identified cause → 20/20 first-attempt proof slots (no retries, no masking) → clean ordinary gate on integrated candidate. Zero retry masking and root-cause-not-mask remain absolute.
@@ -55,14 +74,20 @@
 - v3.23 evidence is append-only: verify seals at original refs; new dispositions appended, never rewritten.
 
 ### Todos
+
 - (from research) Acquire matching CI runner and real PostgreSQL access before Phase 161/165 planning.
 - Resolve `restore-probe` timing-safe scope with owner before Phase 166 execution (owner-gated, not in named scope).
 - docker-compose image tag: distinguish validated Compose config from authorized image publication (Phase 166).
 
 ### Blockers
+
 - None currently.
 
 ## Session Continuity
+
+**Last session:** 2026-12-07T13:28:14.897Z
+**Stopped at:** Phase 160 context gathered
+**Resume file:** .planning/phases/160-evidence-intake-baseline-freeze/160-CONTEXT.md
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).
 **Next action:** Owner approval, then `/gsd-plan-phase 160`.

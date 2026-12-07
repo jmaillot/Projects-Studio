@@ -329,6 +329,63 @@ async function pgParentClient() {
   return client;
 }
 
+/* ---------- verdict/identity classification (Plan 04 Task 2, D-13/D-25) ----------
+   Factored OUT of the runOnce verdict site for unit testing. The sealed-bar
+   operands and the ternary shape are byte-identical to the runOnce verdict —
+   parameterized by backend, NEVER by behavior: classifyTraceOutcome does not
+   branch on backend at all (parity by construction, proven by Task 2 tests). */
+
+/* The sealed bar verbatim — outcome operands only. backend is accepted and
+   deliberately unused: the same operands MUST classify identically on both
+   engines (D-13). */
+function classifyTraceOutcome({ writerApiConfirmedRow, rollbackControlClean, freshReaderSawCommittedRow }, _backend) {
+  return writerApiConfirmedRow && rollbackControlClean && !freshReaderSawCommittedRow ? 'reproduced' : 'normal';
+}
+
+/* D-25 identity-complete strict bar per backend: pg rows need the engine
+   version AND distinct backend PIDs for every reader role; sqlite rows need
+   the database path identity with file stat identity. */
+function isTraceIdentityComplete(record, backend) {
+  if (backend === 'pg') {
+    const id = record.pgIdentity ?? {};
+    return [id.serverVersion, id.stepBBackendPid, id.freshReaderBackendPid, id.heldReaderBackendPid].every(
+      v => v !== undefined && v !== null && v !== '',
+    );
+  }
+  return Boolean(record.dbPath && record.freshReader?.files?.db);
+}
+
+/* Full record classification: identity-incomplete => 'invalid', never
+   accepted (D-25); otherwise the sealed-bar outcome. */
+function classifyTraceRecord(record, backend) {
+  if (!isTraceIdentityComplete(record, backend)) return 'invalid';
+  return classifyTraceOutcome(record, backend);
+}
+
+/* The pg facet contracts the harness encodes (Plan 04 Task 2, D-13): held
+   snapshot pinned pre-READY with count sequence 0 -> 0 -> 1; rollback facet
+   clean only with fresh reader marker count 0 after the SPECIFIC
+   writer-own-read sentinel (never "any error"). */
+function pgFacetExpectations() {
+  return {
+    held: { mode: 'tx', pinBeforeReady: true, sequence: [0, 0, 1] },
+    rollback: { freshReaderMarkerCount: 0, rollbackSentinel: 'writer-own-read-count-1-before-explicit-rollback' },
+  };
+}
+
+/* Validate a pg record's held/rollback facets against the encoded
+   expectations. Returns { heldSnapshot, rollback } booleans — per-facet
+   separate verdicts (SC2), never folded into the fresh-visibility bar. */
+function validatePgFacets(record, expectations = pgFacetExpectations()) {
+  const held = record.heldReader ?? {};
+  const ctrl = record.rollbackControl ?? {};
+  const fresh = record.freshReader ?? {};
+  const heldSnapshot =
+    held.heldMode === expectations.held.mode && held.baseline === expectations.held.sequence[0] && held.heldReRead === expectations.held.sequence[1] && held.afterTxEnd === expectations.held.sequence[2];
+  const rollback = ctrl.writerInserted === true && ctrl.ownReadBeforeRollback === 1 && ctrl.rollbackSentinel === expectations.rollback.rollbackSentinel && fresh.markerCount === expectations.rollback.freshReaderMarkerCount;
+  return { heldSnapshot, rollback };
+}
+
 /* ---------- one full trace run (the tracer slice, replayed N times) ---------- */
 
 async function runOnce(run) {
@@ -635,7 +692,7 @@ async function runOnce(run) {
        Held-reader fields NEVER enter this verdict (Pitfall 3). */
     record.rollbackControl.freshReaderCount = record.freshReader.markerCount;
     record.rollbackControlClean = record.freshReader.markerCount === 0;
-    record.outcome = record.writerApiConfirmedRow && record.rollbackControlClean && !record.freshReaderSawCommittedRow ? 'reproduced' : 'normal';
+    record.outcome = classifyTraceOutcome(record, BACKEND);
 
     /* pg identity + per-facet verdicts (D-13: four SEPARATE facet verdicts
        per engine; D-25 identity-complete strict bar). Held-snapshot fields
@@ -647,15 +704,13 @@ async function runOnce(run) {
         freshReaderBackendPid: record.freshReader.backendPid,
         heldReaderBackendPid: record.heldReader.backendPid,
       };
+      const facets = validatePgFacets(record);
       record.pgFacetVerdicts = {
         transactionLocalReadYourWrites:
           record.rollbackControl.writerInserted === true && record.rollbackControl.ownReadBeforeRollback === 1 ? 'confirmed' : 'unconfirmed',
         freshVisibility: record.freshReaderSawCommittedRow ? 'visible' : 'stale',
-        heldSnapshot:
-          record.heldReader.heldMode === 'tx' && record.heldReader.baseline === 0 && record.heldReader.heldReRead === 0 && record.heldReader.afterTxEnd === 1
-            ? 'pinned'
-            : 'drifted',
-        rollback: record.freshReader.markerCount === 0 ? 'clean' : 'dirty',
+        heldSnapshot: facets.heldSnapshot ? 'pinned' : 'drifted',
+        rollback: facets.rollback ? 'clean' : 'dirty',
       };
     }
     record.timings = { ...timings, totalMs: Date.now() - t0 };
@@ -699,21 +754,21 @@ async function runOnce(run) {
 describe('WAL trace verdict parity (Plan 04 Task 2, D-13)', () => {
   const BACKENDS = ['sqlite', 'pg'];
 
-  it('Test 1: confirmed-row + clean controls + fresh reader missing the row classifies normal on BOTH backends', () => {
+  it('Test 1: writer-confirmed row + clean controls + fresh reader MISSING the row classifies reproduced on BOTH backends (sealed bar: !saw => reproduced)', () => {
     for (const backend of BACKENDS) {
       assert.equal(
         classifyTraceOutcome({ writerApiConfirmedRow: true, rollbackControlClean: true, freshReaderSawCommittedRow: false }, backend),
-        'normal',
+        'reproduced',
         `backend=${backend}`,
       );
     }
   });
 
-  it('Test 2: fresh reader seeing the committed row with the same controls classifies reproduced on BOTH backends', () => {
+  it('Test 2: fresh reader SEEING the committed row with the same controls classifies normal on BOTH backends (sealed bar)', () => {
     for (const backend of BACKENDS) {
       assert.equal(
         classifyTraceOutcome({ writerApiConfirmedRow: true, rollbackControlClean: true, freshReaderSawCommittedRow: true }, backend),
-        'reproduced',
+        'normal',
         `backend=${backend}`,
       );
     }
@@ -798,6 +853,9 @@ walMaybe(`WAL visibility trace: 147 held-upload replay, fresh-vs-held two-proces
       r.writerApiConfirmedRow !== undefined && r.freshReader && r.heldReader && r.rollbackControl && r.postHocCheckpoint,
       `record missing required fields: ${l.slice(0, 120)}`,
     );
+    /* D-25 identity-complete strict bar enforced at artifact level: an
+       identity-incomplete record is invalid, never accepted. */
+    assert.notEqual(classifyTraceRecord(r, r.backend ?? BACKEND), 'invalid', `identity-incomplete record rejected (D-25): ${l.slice(0, 120)}`);
     return r;
   });
   assert.ok(parsed.length >= N, `artifact has ${parsed.length} records, expected >= ${N}`);

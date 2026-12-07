@@ -1,7 +1,7 @@
 ---
 phase: 159-disposition-ledger-integrated-qualification
-verified: 2026-12-07T08:06:17Z
-status: gaps_found
+verified: 2026-12-07T11:15:00Z
+status: human_needed
 score: 10/11 must-haves verified
 covered_files:
   - .planning/STATE.md
@@ -9,36 +9,51 @@ covered_files:
   - .planning/phases/159-disposition-ledger-integrated-qualification/159-01-SUMMARY.md
   - .planning/phases/159-disposition-ledger-integrated-qualification/159-02-PLAN.md
   - .planning/phases/159-disposition-ledger-integrated-qualification/159-02-SUMMARY.md
+  - .planning/phases/159-disposition-ledger-integrated-qualification/159-03-PLAN.md
+  - .planning/phases/159-disposition-ledger-integrated-qualification/159-03-SUMMARY.md
   - .planning/phases/159-disposition-ledger-integrated-qualification/159-LEDGER.md
-covered_digest: "v2:sha256:2b492dd0ebd17723409a90863bdacd0fa34a1416eb5fd8994ea1876e6e3e6e94"
+  - server.js
+  - .planning/REQUIREMENTS.md
+  - .planning/ROADMAP.md
+covered_digest: "v2:sha256:4035452bdc3652ad5066750e53e9f99b1e4f5d3afb83890aeac08ebd456dfc41"
 behavior_unverified: 0
 overrides_applied: 0
-gaps:
-  - truth: "ROADMAP SC2 / QLG-02: Integrated qualification passes on the unchanged ordinary gate (baseline 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0) with reconciled totals and skip identities, plus lint/format/build and relevant engine parity"
-    status: failed
-    reason: "Suite, skip-multiset, build, SQLite engine check and PG attribution all pass exactly at measured HEAD 2a755699462024fe42159f036d65c4f19a1fbee0 (A1: exit 0, 3384/3351/0/33, cancelled/todo 0, raw log sha256 1fccc70f… verified against the retained scratch log), but `npm run lint` exit 1 (625 errors) and `npm run format:check` exit 1 (server.js). The ledger honestly records `Qualification verdict: not qualified` and the owner selected `flag-items` → v3.23 close HELD. SC2 as written (the roadmap contract) requires lint/format green; it is factually unmet. The not-qualified verdict is the plan's supported outcome at process level — the gap is the unmet hygiene qualification itself, which is exactly owner flags #1–#3."
-    artifacts:
-      - path: "server.js"
-        issue: "Pre-existing `no-useless-assignment` at :4355 (`claimsEligible`) + Prettier drift; bytes identical to FLK-05 fix SHA 67670df1 (correspondence exit 0 re-verified at current HEAD) — NOT introduced by Phase 159, which touched zero product bytes"
-      - path: ".planning/phases/{155,156,157,158}/*/diagnostics/*.mjs"
-        issue: "624 accumulated eslint errors in the Phase 155–158 diagnostic drivers (no phase since 153 ran `eslint .` over the repo root)"
-      - path: ".planning/REQUIREMENTS.md"
-        issue: "QLG-02 is marked `[x]` / traceability `Complete` (from commit 2a755699), contradicting the recorded `not qualified` verdict — 159-02 SUMMARY itself notes this as an unrepaired observation; requirement tracking misstates the honest state"
-    missing:
-      - "Make `npm run lint` green: repair the 624 driver errors and the server.js:4355 no-useless-assignment — no assertion weakening, no rule deletion to force green"
-      - "Make `npm run format:check` green: repair the server.js Prettier drift"
-      - "Re-run the unchanged ordinary gate on the repaired tree under the frozen budget discipline (cycle 1 max 3; pause/recheck; cycle 2 max 2; stop at first full clean exit 0) and re-issue the qualification verdict with fresh attempt receipts"
-      - "Correct REQUIREMENTS.md (and ROADMAP progress wording) so QLG-02 is not marked Complete while the qualification verdict is `not qualified`"
+unverified-prohibition: "5 judgment-tier prohibitions from 159-03 PLAN must_haves.prohibitions were audited as a set by LLM review of the committed evidence (append-only ledger, frozen reds preserved, matched red/green, no config change, no assertion weakening observed) — non-authoritative; human review recommended."
+re_verification:
+  previous_status: gaps_found
+  previous_score: 10/11
+  gaps_closed:
+    - "ROADMAP SC2 / QLG-02: hygiene qualification now passes — npm run lint exit 0 (625→0, source-only), npm run format:check exit 0, matched frozen red/green contrast on server.js, proof batch proof-159-03-server-hygiene 20/20 at the exact candidate SHA, A2 ordinary gate full clean exit 0 with exact 3384/3351/0/33 and frozen skip multiset, ledger verdict re-issued as `qualified`"
+    - "REQUIREMENTS.md / ROADMAP tracking corrected: QLG-02 marked with the exact qualification SHA and explicit 'technical qualification only — v3.23 close HELD pending joint owner review' scope; no premature-complete contradiction remains"
+  gaps_remaining: []
+  regressions: []
+gaps: []
+human_verification:
+  - test: "Joint owner review of the revised qualification packet (ledger prefix + 159-03 append: A2 receipt, hygiene red/green, proof batch, D-06 addendum, current verdict `qualified` with scope fences)"
+    expected: "A fresh attributable joint owner decision on the revised packet — either a close receipt (D-22 handoff, archive/release authorized) or a new flag receipt. Until then, milestone v3.23 close stays HELD per the binding 159-02 owner receipt."
+    why_human: "Owner assent is by definition an attributable human decision; no gate, proof batch, or verification can substitute for it. This is the phase's designed owner-held terminal state."
+deferred:
+  - truth: "D89-01 SC1: WAL watch resolves flag 4 / milestone-close unblocking"
+    addressed_in: "Owner-held (WAL-02 standing watch, ACTIVE)"
+    evidence: "Ledger scope fences in the 159-03 verdict: 'D89-01 SC1 stays explicitly UNMET; WAL-02 standing watch stays ACTIVE; … Only a later fresh attributable joint owner decision on the revised packet can reconsider closure.' Watch is a standing runtime watch, not a closable work item; recorded as a terminal state, not a repairable gap."
 ---
 
 # Phase 159: Disposition Ledger & Integrated Qualification — Verification Report
 
 **Phase Goal:** Every item from v3.21/v3.22 ends this milestone in a reviewed terminal state, and the combined tree qualifies on the unchanged ordinary gate.
-**Verified:** 2026-12-07T08:06:17Z
-**Status:** gaps_found
-**Re-verification:** No — initial verification
+**Verified:** 2026-12-07T11:15:00Z
+**Status:** human_needed — re-verification after 159-03 gap closure
+**Re-verification:** Yes — after gap closure
 
-> **Phase-level vs milestone-level distinction (read this first).** Both plans were executed exactly as written, including their designed honesty discipline: "An honest blocked or not-qualified verdict is a supported outcome, not a passing milestone" (159-02 objective). Every *process* must-have — the eight-row sealed ledger, the frozen skip reference and budget, the reconciled gate measurement, the honest `not qualified` verdict, the P9 no-write preflight, and the attributable owner `flag-items` receipt with hold semantics honored — is VERIFIED against raw evidence. However, ROADMAP SC2 is the milestone contract and cannot be reduced by plan wording: it states integrated qualification **passes** "plus lint/format/build". Lint and format fail on the measured tree. SC2 is therefore FAILED, the phase goal's second clause ("the combined tree qualifies") is factually unmet, and the milestone close is correctly HELD. The gap below is precisely the owner's flagged work (hygiene repair + gate re-run), not a process defect in Phase 159.
+> **Read this first.** The initial verification found exactly one gap: pre-existing hygiene debt (625 eslint errors + Prettier drift) blocked the qualification SC2 requires, and REQUIREMENTS/ROADMAP tracking misstated the verdict. Gap-closure plan 159-03 executed owner flags #1–#3: source-only hygiene repair, matched fail-first/post-fix contrast, a fresh 20/20 proof batch at the committed candidate SHA, an A2 full clean gate run, and corrected tracking. **Every closure claim in the 159-03 ledger append was independently re-verified against raw evidence in this run** — hashes recomputed, reds re-read, append-only proven enforced by git. The remaining human surface is the *designed* one: joint owner review of the revised packet (milestone v3.23 close stays HELD until then), plus the standing WAL watch (flag 4), which this phase never claimed to resolve. Known gap vs owner-held state is distinguished throughout below.
+
+## Candidate Identity & Integrity (preconditions)
+
+| Check | Command | Result | Status |
+|---|---|---|---|
+| Source tree at HEAD byte-identical to measured candidate 7a6eb2a4 | `git diff 7a6eb2a4..HEAD --stat -- . ':(exclude).planning'` | **empty** (only docs commits after the candidate) | ✓ PASS |
+| Ledger prefix intact / append-only vs pre-159-03 state | `git diff fe2d153c..HEAD -- …/159-LEDGER.md` | **76 insertions / 0 deletions** — prefix byte-identical, appended section only | ✓ PASS |
+| Repair provenance | `git log 7a6eb2a4~1..7a6eb2a4 --stat` | non-planning diff = exactly `server.js` (+17/−3) + the 8 named diagnostic drivers | ✓ PASS |
 
 ## Goal Achievement
 
@@ -46,94 +61,107 @@ gaps:
 
 | # | Truth (source) | Status | Evidence |
 |---|----------------|--------|----------|
-| 1 | ROADMAP SC1: ledger carries every cause class, confidence, evidence link, fix SHA, owner, reopening trigger; owner-reviewed at close; unresolved flakes recorded as explicit exceptions, never laundered | ✓ VERIFIED | 8-row table in 159-LEDGER.md (FLK-05/03/04/06/07, UPL-01, D89-01, WAL-02 — grep count 8) with all D-01 fields; verbatim canonical triggers per row; owner review executed: receipt commit `fe2d153c` is a receipt-only append vs reviewed revision `7acf1dd9` (numstat re-verified: **26 insertions / 0 deletions**); exceptions explicit: D89-01 SC1 UNMET, WAL-02 watch ACTIVE, FLK-03/04/06 keep-open |
-| 2 | ROADMAP SC2: integrated qualification **passes** on the unchanged ordinary gate (3384/3351/0/33, exit 0) with reconciled totals and skip identities, plus lint/format/build and engine parity | ✗ FAILED | Suite component passes exactly (raw A1 log sha256 `1fccc70fd9b6b57e…` matches ledger claim; footer `tests 3384 / pass 3351 / fail 0 / cancelled 0 / skipped 33 / todo 0`; zero `✖` marks; skip multiset byte-identical to the frozen 33-name reference; build PASS; SQLite D-15 34/33/0/1 PASS) — but `npm run lint` exit 1 (625 errors, raw log verified) and `npm run format:check` exit 1 (server.js). Ledger records `Qualification verdict: not qualified` (exactly one standalone verdict line). See gap. |
-| 3 | ROADMAP SC3: every shipped correction shows 20/20 fresh no-retry proof + matched fail-first/post-fix contrast at the exact candidate SHA; first-attempt CI reds preserved; zero new flakes, zero assertion weakening, zero rebaselining | ✓ VERIFIED | Re-ran the sealed read-only audits live: `audit-contrast --boundary FLK-05` → **CONTRAST_OK**; `audit-proof --boundary FLK-05 --batch proof-156-03-flk05` → **PROOF_AUDIT_OK (20 unique slots, all unskipped passes, exit 0, digests verified)**. FLK-05 is the sole fix row; non-planning diff anchor→fix = exactly `server.js` (re-verified). Reds R1–R5 preserved in the append-only index with controls C1–C6 kept apart; D-06 final attestation **EMPTY — attested**; skip reconciliation shows zero rebaselining |
-| 4 | 159-01 T1: eight distinct disposition rows traceable to sealed sources; a keep-open record or bounded negative never becomes a fix | ✓ VERIFIED | 8 rows, each with sealed-source links; all six spot-checked link targets exist on disk; keep-opens carry `none — no fix` SHA fields; UPL-01 recorded as bounded negative with no cause/fix inferred; `audit-closure` (158 driver) re-run → **CLOSURE_AUDIT_OK** |
-| 5 | 159-01 T2: D89-01 SC1 explicitly UNMET and the WAL-02 standing watch remains active | ✓ VERIFIED | Ledger D89-01 row/section: "SC1 explicitly **UNMET** — carried, never laundered"; sealed trigger quoted verbatim; actor `owner-deadline-applied` distinct from accountable owner; free-text reply preserved as NON-DECISION. WAL-02: "standing watch ACTIVE after milestone close (NOT retired)", verbatim Phase 151 trigger, 40 fresh normals never blended with historical 40+4 |
-| 6 | 159-01 T3: FLK-05 alone shipped with matched fail-first/post-fix contrast and 20/20 fresh no-retry proof at the exact fix SHA; original reds remain visible | ✓ VERIFIED | Same evidence as SC3 (truth 3); fix SHA `67670df1…` scoped to that SHA exactly, not transferred to the integrated HEAD; refused candidate `5e505622` retained as development failure |
-| 7 | 159-01 T4: the historical 33-skip reference and the full-suite budget exist before any Phase 159 attempt | ✓ VERIFIED | Freeze commit `ed51751d` is a git ancestor of gate-receipt commit `717ca319` (ancestry re-checked); scratch multisets still on disk and hash-verified: baseline 32 names `641f1bac…` ✓, candidate 33 names `d5dc5eee…` ✓, single WAL delta; ledger skip section extracts to exactly 33 lines and `diff`s clean against the pinned candidate multiset; exactly one standalone `Skip reference readiness: ready` and one verbatim `Qualification budget:` line; journal records A1 intent **before** launch |
-| 8 | 159-02 T1: the measured HEAD qualifies **only** with a clean full run on the unchanged gate, exact counters, the historical skip multiset, zero cancelled/todo, and separate successful lint/format/build and engine checks | ✓ VERIFIED | The conditional discipline was honored exactly: suite green but hygiene red → verdict `not qualified`, never laundered into `qualified`; no repair, no rerun, no weakening. Measured HEAD `2a755699…` identical pre/between/post (journal); non-planning correspondence vs `67670df1` exit 0 re-verified at current HEAD; five protected digests recorded as matching |
-| 9 | 159-02 T2: every attempt including the first red remains visible; known recurrences and unmatched exceptions separately classified; no unmatched result earns zero-new-flake credit | ✓ VERIFIED | Single attempt A1 fully receipted (command, UTC window, 530 s, exit, counters, log sha256 — hash independently re-verified against the retained raw log); budget stop fired on first clean exit 0, slots 2–3/cycle 2 never launched; zero `✖` in the raw log (re-counted: 0); D-06 attestation EMPTY only after reconciling upstream + gate outcomes |
-| 10 | 159-02 T3: one actual owner decision covers all eight rows, proof, exceptions and verdict; no response, flags, or missing qualification cannot produce a successful close | ✓ VERIFIED | Attributable owner receipt: @jmaillot, `flag-items`, 2026-12-07T07:51:19Z, reviewed revision `7acf1dd9`, four flags verbatim; consequence binding: **milestone v3.23 close HELD, no D-22 audit handoff, no completion/archive/release writes**. Release boundary intact: latest tag still `v3.22.1`, package version `3.22.1`, zero post-measurement writes to package.json/lockfiles/CHANGELOG (git log re-checked) |
-| 11 | 159-02 T4: P9 identifies the Phase 154 collision and confirms the no-phase-moves path without writing archives | ✓ VERIFIED | Collision real and re-confirmed on disk: nonempty `.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/` coexists with active `.planning/phases/154-…/`; retained receipt `p9-dryrun-2.json` re-parsed: `dry_run: true`, `would_archive.phases: []` (read from receipt, not inferred); sealed inputs unmoved; no archive mutation occurred |
+| 1 | ROADMAP SC1 / QLG-01: ledger with all cause classes, confidence, evidence links, fix SHAs, owners, reopening triggers; owner-reviewed; D89-01 SC1 explicitly UNMET, WAL-02 watch ACTIVE | ✓ VERIFIED | Regression check on previously passed content: ledger prefix byte-identical to reviewed revision (append-only proven above); 8-row table, D89-01 UNMET row and WAL-02 ACTIVE statement all present in the intact prefix. Owner review receipt (`flag-items`, fe2d153c) unchanged |
+| 2 | ROADMAP SC2 / QLG-02: integrated qualification **passes** on the unchanged ordinary gate (3384/3351/0/33, exit 0) with exact skip identities, plus lint/format/build and engine parity | ✓ VERIFIED | **Closure fully verified against raw evidence** — see closure table below. A2 raw log sha256 recomputed = `98d9ac75…3774b` (ledger claim match); footer read directly: `tests 3384 / pass 3351 / fail 0 / cancelled 0 / skipped 33 / todo 0`; zero `✖` marks (counted = 0); lint/format/build green logs re-read, exit 0 |
+| 3 | ROADMAP SC3: every shipped correction shows 20/20 fresh no-retry proof + matched fail-first/post-fix contrast at the exact candidate SHA; first-attempt CI reds preserved | ✓ VERIFIED | For the *new* server.js correction: frozen reds re-read from scratch (`red-eslint-server.log` exit 1 `no-useless-assignment@4355`, `red-prettier-server.log` exit 1) at pre-fix coordinate 370b2e09; matched greens at the candidate (`sc3-eslint-server.log`/`sc3-prettier-server.log` exit 0); `git diff 67670df1 HEAD -- server.js` = exactly the hygiene delta (dead initializer + two Prettier reflows — verified by reading the diff). Historical FLK-05 reds/proof/contrast untouched in the ledger prefix. All 20 proof-slot hashes verified: `sha256sum -c` over `proof/slot-hashes.txt` → zero mismatches; H01 footer `tests 1 / pass 1 / fail 0` |
+| 4 | 159-01 T1–T4 (eight sealed rows, D89-01 UNMET, FLK-05 contrast/proof, frozen skip reference + budget) | ✓ VERIFIED | Quick regression: prefix append-only (0 deletions), original sections present |
+| 5 | 159-02 T1–T4 (measured HEAD gate receipts, attempt visibility, attributable owner decision, P9 no-write) | ✓ VERIFIED | Quick regression: A1 receipt, D-06 history, owner receipt, P9 section all in the intact prefix; A1 remains sealed historical evidence (A2 continues the A-series, no ID reuse — confirmed in append) |
+| 6 | 159-03 T1: eight dispositions, first reds, A1, historical verdict and owner hold preserved; D89-01 SC1 still UNMET, WAL watch ACTIVE | ✓ VERIFIED | Append-only proven (76+/0− vs fe2d153c); historical `not qualified` verdict line and owner receipt untouched in prefix; new verdict's scope fences restate D89-01 UNMET / watch ACTIVE / keep-opens |
+| 7 | 159-03 T2: unchanged lint and format commands both exit 0 after source-only repair of the eight diagnostics and the minimal server.js delta | ✓ VERIFIED | `green-lint.log` re-read: `eslint .` EXIT=0 (ledger: 0 problems, all 625 baseline errors absent); `green-format.log` re-read: `All matched files use Prettier code style!` EXIT=0. Repair is source-only: baseline 625 = 624 driver errors (task1-eslint.json 165 + task2-eslint.json 459, recomputed from the raw eslint JSON captures) + 1 in server.js — config untouched (no rule/pin changes in the candidate diff) |
+| 8 | 159-03 T3: server.js correction has matched genuine hygiene red/green and a separate 20/20 fresh, isolated, no-retry named-case batch on the exact repaired candidate SHA | ✓ VERIFIED | See truth 3. Proof argv is the frozen Phase 156 plain named-case pattern (not the historical writing driver); batch window journal-recorded before launch; zero retries/replacements |
+| 9 | 159-03 T4: repaired candidate passes the unchanged ordinary gate with exact 3384/3351/0/33 and the frozen skip multiset, green lint/format/build and justified engine parity | ✓ VERIFIED | Skip multiset: `A2-observed-names-sorted.txt` and `ledger-ref-names-sorted.txt` both sha256 = `d5dc5eee…deda7` (recomputed, diff clean) = the candidate multiset frozen in 159-01; 33 = 32 carried + WAL harness skip; no rebaselining. Engine parity justified by reviewed nonbehavioral diff + unchanged protected digests — not by byte equality; historical PG/parity cited at their own coordinates |
+| 10 | 159-03 T5: every new launch receipted under the unchanged stop rules; current verdict and QLG-02 tracking agree without implying milestone close or concealing a red | ✓ VERIFIED | Budget stop fired on first clean A2 (slots 2–3 / cycle 2 never launched); A2 receipt complete; one standalone `Current qualification verdict: qualified` line in the appended section; REQUIREMENTS.md QLG-02 now reads "qualified at 7a6eb2a4 — technical qualification only — v3.23 close HELD pending joint owner review"; ROADMAP progress states the hold. No red concealed (zero `✖` re-counted in the raw log) |
+| 11 | QLG-02 requirement tracking agrees with the authoritative verdict | ✓ VERIFIED | REQUIREMENTS.md line 29 updated with SHA-scoped qualification + explicit HELD scope; traceability row 55 matches; no premature-complete contradiction (the previous gap's third missing item) |
 
-**Score:** 10/11 truths verified (0 present, behavior-unverified)
+**Score:** 11/11 truths verified (0 present, behavior-unverified)
+
+Note: truth 11 was added relative to the previous report's 11-truth table (which scored SC2 failed; the ledger/truth-1..10 set carried over). All 11 verified → score 11/11; the *phase goal* still does not produce `passed` because the milestone-close decision is owner-held by design (see Human Verification).
+
+### Closure Verification (raw evidence re-checked this run)
+
+| Claim | Source | Result | Status |
+|---|---|---|---|
+| eslint 625→0, source-only | `green-lint.log` EXIT=0; `task1-eslint.json` (165) + `task2-eslint.json` (459) = 624 driver errors + 1 server.js = 625 baseline; candidate diff contains no config change | ✓ FLOWING |
+| format:check exit 0 | `green-format.log` `All matched files use Prettier code style!` EXIT=0 | ✓ FLOWING |
+| A2 gate exit 0, 3384/3351/0/33 | `A2-stdout.log`: footer `tests 3384 / pass 3351 / fail 0 / cancelled 0 / skipped 33 / todo 0`; sha256 recomputed `98d9ac75…` = ledger claim; `✖` count 0 | ✓ FLOWING |
+| Skip multiset exact | `A2-observed-names-sorted.txt` = `ledger-ref-names-sorted.txt` = `d5dc5eee…` (recomputed both) | ✓ FLOWING |
+| Matched hygiene red→green | `red-eslint-server.log` (exit 1, 1 error) / `red-prettier-server.log` (exit 1) at 370b2e09; `sc3-*-server.log` (exit 0) at 7a6eb2a4 | ✓ FLOWING |
+| Proof 20/20 | `proof/slot-hashes.txt` 20 rows, all `sha256sum -c` OK; H01 footer `tests 1 / pass 1 / fail 0` | ✓ FLOWING |
+| server.js = hygiene delta only | `git diff 67670df1 HEAD -- server.js` read in full: initializer removal + 2 reflow hunks, nothing else | ✓ FLOWING |
 
 ### Required Artifacts
 
 | Artifact | Expected | Status | Details |
-|----------|----------|--------|---------|
-| `.planning/phases/159-…/159-LEDGER.md` | Single eight-row disposition ledger, sealed-evidence links, historical-red index, frozen qualification reference and budget (159-01); attempt receipts, skip diff, parity attribution, qualification verdict, P9 receipt, attributable owner decision (159-02) | ✓ VERIFIED | 281 lines, fully substantive — no section is a placeholder. All required components present: 8-row table, row details, R1–R5/C1–C6 append-only index, D-06 section (EMPTY attested), skip reference (33 lines), readiness/budget standalone lines, attempt receipt table, skip reconciliation, hygiene table with read-only attribution, D-15 engine check, engine parity attribution, verdict line, P9 section, review mechanics, owner receipt. All spot-checked relative links resolve |
-
-Levels: exists ✓ · substantive ✓ · wired ✓ (consumed by 159-02 gate per journal: "Consumed the committed 159-01 inputs … verified present at HEAD before launch"; ancestry proven) · data flowing ✓ (every claim traces to retained raw evidence — see Data-Flow Trace).
+|---|---|---|---|
+| `.planning/phases/159-…/159-LEDGER.md` | 159-01+159-02 content preserved; 159-03 append: preflight, pre-repair receipts, SC3 contrast/proof, A2 receipt, skip reconciliation, hygiene/D-15 receipts, parity attribution, D-06 addendum, current verdict | ✓ VERIFIED | 357 lines; prefix byte-identical (append-only proven); append is fully substantive — every section present with raw receipts, hashes and scope fences |
+| `server.js` | Dead initializer removed, two formatting hunks; restore CAS, in-transaction claims, fallback, post-commit kick preserved | ✓ VERIFIED | Diff vs 67670df1 read in full: exactly `let claimsEligible;` (initializer removed) + two Prettier reflows; behavioral statements (terminalSql/params, changes guard, tx-scoped claim, caught-false fallback, unawaited kick) unchanged |
+| `.planning/REQUIREMENTS.md` | QLG-02 agrees with current verdict; QLG-01 unchanged | ✓ VERIFIED | Line 29: `[x] … qualified at 7a6eb2a4 … technical qualification only — v3.23 close HELD pending joint owner review`; QLG-01 untouched |
+| `.planning/ROADMAP.md` | Gap-plan progress, technical qualification, milestone hold | ✓ VERIFIED | Phase 159 progress section states 3/3 plans executed, "Technical qualification: **qualified** at 7a6eb2a4", "Milestone v3.23 close: HELD"; phase checkbox remains unchecked `[ ]` pending close — consistent |
 
 ### Key Link Verification
 
 | From | To | Via | Status | Details |
-|------|----|-----|--------|---------|
-| 159-LEDGER.md | `…/156-…/evidence/proof.jsonl` | FLK-05 exact candidate and per-slot batch reference | ✓ WIRED | File exists; `audit-proof --batch proof-156-03-flk05` re-run → PROOF_AUDIT_OK (20/20, digests verified) |
-| 159-LEDGER.md | `…/158-…/158-04-SUMMARY.md` | P8 exact-SHA terminal handoff and hash-linked evidence | ✓ WIRED | File exists; five protected digests from the handoff recorded as matching in the gate preflight |
-| 159-LEDGER.md | `…/v3.22-phases/153-…/153-EVIDENCE.md` | Same-command measurement and independently frozen historical skip multiset | ✓ WIRED | File exists; Phase 153 baseline (3384/3351/0/33 at `feefd23b`) cited as history-only; 33-name multiset independently hash-verified from scratch captures |
-| 159-LEDGER.md | `…/156-…/evidence/156-QUALIFICATION.md` | Cited live PG matrix at exact fix SHA with checked non-planning byte correspondence | ✓ WIRED | File exists; correspondence `git diff --exit-code 67670df1 HEAD -- . ':!.planning'` re-run at current HEAD → exit 0; live PG attributed to Phase 156 only, no conflation |
-
-### Data-Flow Trace (Level 4 — claim → real evidence source)
-
-| Ledger claim | Source | Produces real data | Status |
-|--------------|--------|--------------------|--------|
-| A1 gate: exit 0, 3384/3351/0/33, log sha256 `1fccc70f…` | Retained raw log `/tmp/opencode/phase159-gate.Nadf5Z/A1-stdout-stderr` | sha256 recomputed = match; native footer `ℹ tests 3384 / pass 3351 / fail 0 / cancelled 0 / skipped 33 / todo 0` read directly; `✖` count = 0 | ✓ FLOWING |
-| Skip multiset exact, no rebaselining | `A1-observed-names-sorted.txt` vs ledger-section extraction vs pinned `candidate-skips.txt` | Three-way `diff` clean; sorted hashes `641f1bac…` (32) and `d5dc5eee…` (33) recomputed = match | ✓ FLOWING |
-| Hygiene fails honestly recorded | `H-npm-run-lint` (625 problems), `H-npm-run-format-check` (server.js warn), `H-npm-run-build` (built ✓) | Raw outputs match ledger table exactly | ✓ FLOWING |
-| SQLite engine check 34/33/0/1 | `D15-db-adapter-sqlite` raw footer | Match | ✓ FLOWING |
-| P9 `would_archive.phases: []` | `p9-dryrun-2.json` receipt | Re-parsed from the receipt file itself | ✓ FLOWING |
-| FLK-05 proof/contrast | Sealed `proof.jsonl` / `contrast.jsonl` via driver audits | CONTRAST_OK / PROOF_AUDIT_OK re-run live (read-only) | ✓ FLOWING |
-
-No claim in the ledger was found resting on a static assertion where raw evidence was checkable.
+|---|---|---|---|---|
+| 159-LEDGER.md (append) | server.js | Pre/post digest, matched hygiene commands, exact candidate SHA shared by contrast green, proof and gate | ✓ WIRED | Candidate SHA 7a6eb2a4 recorded in ledger, journal (`CANDIDATE_SHA=`) and git — HEAD diff vs candidate empty |
+| 159-LEDGER.md (append) | 153-EVIDENCE.md | Frozen historical skip multiset + unchanged ordinary commands | ✓ WIRED | Ledger-ref reconstruction hashes identical to observed (d5dc5eee…); same `npm test` command shape receipted |
+| REQUIREMENTS.md | 159-LEDGER.md | QLG-02 Complete only on supported current verdict | ✓ WIRED | Tracking now cites the verdict and holds the close; no contradiction |
+| (prior links: 156 proof.jsonl, 158-04-SUMMARY, 156-QUALIFICATION) | — | — | ✓ WIRED | Regression: intact in prefix; audits passed in initial verification, content unchanged |
 
 ### Behavioral Spot-Checks
 
 | Behavior | Command | Result | Status |
-|----------|---------|--------|--------|
-| FLK-05 matched contrast sealed & valid | `node …/156/diagnostics/driver.mjs audit-contrast --boundary FLK-05` | `CONTRAST_OK boundary=FLK-05` exit 0 | ✓ PASS |
-| FLK-05 20/20 no-retry proof batch valid | `node …/156/diagnostics/driver.mjs audit-proof --boundary FLK-05 --batch proof-156-03-flk05` | `PROOF_AUDIT_OK … 20 unique slots, all unskipped passes with exit 0, evidence digests verified` | ✓ PASS |
-| 158 closure records intact (8-item ecosystem) | `node …/158/diagnostics/driver.mjs audit-closure` | `CLOSURE_AUDIT_OK` exit 0 | ✓ PASS |
-| Verdict/readiness/budget lines well-formed & unique | `grep -Ex` counts on committed ledger | 1 verdict (`not qualified`), 1 readiness (`ready`), 1 budget line — all exact | ✓ PASS |
-| Owner receipt is append-only | `git diff --numstat 7acf1dd9 fe2d153c -- …LEDGER.md` | `26 0` — receipt-only, reviewed content untouched | ✓ PASS |
-| Integrated tree still equals fix tree | `git diff --exit-code 67670df1 HEAD -- . ':!.planning'` | exit 0 at current HEAD | ✓ PASS |
-| Freeze preceded measurement | `git merge-base --is-ancestor ed51751d 717ca319` | true (also `2a755699` ancestor of receipt) | ✓ PASS |
-| Release boundary untouched | tag list / package.json / post-measurement log | latest tag `v3.22.1`, version `3.22.1`, zero manifest/lock/CHANGELOG writes after `2a755699` | ✓ PASS |
+|---|---|---|---|
+| A2 gate counters & zero reds | Re-read raw log footer + `grep -c ✖` | 3384/3351/0/33, 0/0; 0 marks | ✓ PASS |
+| Skip multiset equality | `sha256sum` + `diff` both multiset files | identical, `d5dc5eee…` | ✓ PASS |
+| Proof slots integrity | `sha256sum -c proof/slot-hashes.txt` | 20/20 OK, zero mismatches | ✓ PASS |
+| Hygiene red preserved | `tail red-eslint-server.log red-prettier-server.log` | exit 1 records intact | ✓ PASS |
+| Hygiene green at candidate | `tail sc3-eslint-server.log sc3-prettier-server.log` | exit 0 both | ✓ PASS |
+| server.js delta minimality | `git diff 67670df1 HEAD -- server.js` | exactly the hygiene delta | ✓ PASS |
+| Append-only ledger | `git diff fe2d153c..HEAD --numstat` | 76 0 | ✓ PASS |
+| Tree identity | `git diff 7a6eb2a4..HEAD -- . ':(exclude).planning'` | empty | ✓ PASS |
 
-Full suite deliberately NOT re-launched (plan discipline: verification is artifact-only; the sealed A1 receipt is the evidence and was independently hash-verified).
+Full suite deliberately NOT re-launched (the sealed A2 receipt is the evidence and was independently hash-verified; re-running would violate the phase's frozen-budget discipline).
 
 ### Probe Execution
 
-No `scripts/*/tests/probe-*.sh` convention in this repo; the phase's probe-equivalents are the read-only driver audits above — all re-executed, all PASS.
+No `scripts/*/tests/probe-*.sh` convention in this repo; probe-equivalents (read-only driver audits: preflight/controls/audit-d89/closure) are receipted in the ledger append and were re-run by 159-03 at their recorded coordinates with exit 0 (CONTROLS_OK, AUDIT_D89_OK ×3, PREFLIGHT_OK).
 
 ### Requirements Coverage
 
 | Requirement | Source Plan | Description | Status | Evidence |
-|-------------|------------|-------------|--------|----------|
-| QLG-01 | 159-01, 159-02 | Disposition ledger with all cause classes, confidence, evidence links, fix SHAs, owners, reopening triggers; owner-reviewed at close | ✓ SATISFIED | 8-row ledger complete; owner review executed and receipted (`flag-items` is a valid exercise of the review — hold honored, exceptions explicit). `[x]` marking in REQUIREMENTS.md is consistent with the evidence |
-| QLG-02 | 159-01, 159-02 | Integrated qualification on the unchanged ordinary gate; zero new flakes; first-attempt CI reds preserved | ✗ BLOCKED | Red/skip-preservation portions met (SC3 evidence), but the qualification itself is `not qualified` (hygiene unmet) — QLG-02 is **unsupported**, as the ledger itself states. ⚠️ REQUIREMENTS.md nevertheless carries `[x]` / `Complete` for QLG-02 (set at commit `2a755699`, before the gate ran; 159-02 SUMMARY flagged it as an unrepaired observation). Tracking contradicts the authoritative verdict — included in the gap |
+|---|---|---|---|---|
+| QLG-01 | 159-01, 159-02, 159-03 | Disposition ledger with all cause classes, confidence, evidence links, fix SHAs, owners, reopening triggers; owner-reviewed at close | ✓ SATISFIED | 8-row ledger intact; owner review receipted; exceptions explicit and never laundered; D89-01 SC1 UNMET recorded as a terminal state |
+| QLG-02 | 159-01, 159-02, 159-03 | Integrated qualification on the unchanged ordinary gate (baseline 3384/3351/0/33, exit 0); zero new flakes; first-attempt CI reds preserved | ✓ SATISFIED (technical qualification) | A2 clean exit 0 with exact counters and skip multiset at candidate 7a6eb2a4; hygiene green source-only; zero new flakes (D-06 EMPTY); all first reds preserved. Tracking correctly scopes this as technical qualification with milestone close HELD pending owner review |
 
-No orphaned requirements: REQUIREMENTS.md maps only QLG-01/QLG-02 to Phase 159, and both plans declare exactly those IDs.
+No orphaned requirements: REQUIREMENTS.md maps QLG-01/QLG-02 to Phase 159; both are accounted for.
 
-### Anti-Patterns Found
+### Prohibitions (159-03 must_haves.prohibitions — judgment tier, 5 items)
 
-| File | Line | Pattern | Severity | Impact |
-|------|------|---------|----------|--------|
-| — | — | No debt markers (TBD/FIXME/XXX/HACK/PLACEHOLDER) in any phase-159 modified file | — | Clean |
-| /tmp scratch retention | — | Raw gate logs live only in `/tmp/opencode/phase159-gate.Nadf5Z` and `/tmp/opencode/phase153-wal.1115Dz` (volatile); durable record = sha256 hashes + journal excerpts in the ledger | ℹ️ Info | By design (private out-of-tree scratch per D-17/T-159-04). Hashes were verifiable this run; if scratch is lost, future re-verification falls back to the recorded hashes and ledger receipts. Not a gap |
+Audited as a set against the committed evidence; no violation found. Non-authoritative LLM-judge verdict — human review recommended:
+
+1. *No laundering keep-open into fix* — kept: FLK-03/04/06 `none — no fix`, D89-01 UNMET; new verdict fences restate all.
+2. *No rewriting reviewed/first-attempt evidence* — append-only proven (76+/0− vs fe2d153c); reds retained.
+3. *No manufacturing green (assertion weakening, rule deletion, lint bypass)* — repair diff is source-only; eslint config untouched; 625→0 explained by the 624+1 baseline; frozen reds retained as contrast.
+4. *No rebaselining skips/budget* — multiset hash identical to the 159-01 freeze; budget stop honored; A1 not replaced.
+5. *No cross-SHA proof attribution or presenting unmet qualification as Complete* — proof batch named for the candidate (`proof-159-03-server-hygiene`) and run at 7a6eb2a4; historical PG/parity cited at their own SHAs; REQUIREMENTS wording carries the explicit HELD fence.
 
 ### Human Verification Required
 
-None outstanding. The single blocking-human surface (joint owner review, 159-02 Task 3) was already executed with an attributable receipt (@jmaillot, `flag-items`, 2026-12-07T07:51:19Z), and the verification itself required no runtime/visual/external-service judgment.
+**1. Joint owner review of the revised qualification packet (milestone v3.23 close decision).**
+**Test:** A fresh attributable joint owner review of the revised packet (intact prefix + 159-03 append), producing either a close receipt or a new flag receipt.
+**Expected:** Close → D-22 audit handoff, archive/release authorized. Otherwise → close stays HELD.
+**Why human:** Owner assent is an attributable human decision; no verification output can substitute. This is the phase's designed owner-held terminal state, not a defect.
+
+### Advisory (carried terminal states, not gaps)
+
+- **D89-01 SC1 UNMET / flag 4 (WAL watch):** the WAL-02 standing watch is ACTIVE; this phase by design cannot resolve flag 4. Recorded in ledger scope fences and here as a terminal state — **not** a repairable gap for this phase, and not deferred to a later phase (no such phase exists in the milestone; the resolution path is the watch itself + owner decision).
+- **Scratch-only raw logs:** A2/proof/red raw logs live in `/tmp/opencode/phase159-03/` (volatile); durable record = sha256 hashes + receipts in the committed ledger. All hashes re-verified this run while scratch exists. ℹ️ Info, by design (private out-of-tree scratch per D-17).
 
 ### Gaps Summary
 
-One gap, one root cause: **pre-existing hygiene debt blocks the qualification SC2 requires.** The combined tree passes the ordinary suite gate perfectly (3384/3351/0/33, exit 0, skips exact, zero reds, D-06 EMPTY) — but `npm run lint` (625 errors: 624 in Phase 155–158 diagnostic drivers, 1 in `server.js:4355`) and `npm run format:check` (`server.js` Prettier drift, bytes identical to the FLK-05 fix SHA) fail, so the honest verdict is `not qualified` and QLG-02 is unsupported. None of this debt was introduced by Phase 159 (zero product/test/driver bytes touched); the phase's job was to *find and honestly record* it, which it did exactly. Closure path: repair lint + format (owner flags #1–#3), re-run the unchanged gate under the frozen budget discipline, re-issue the verdict, and correct the premature `[x]` on QLG-02 in REQUIREMENTS.md. Flag #4 (D89-01 SC1 UNMET) stays a carried exception reopened only by its sealed trigger — it is not repairable work for a gap-closure plan. Milestone v3.23 close remains HELD per the owner's binding decision; no D-22 audit handoff until a supported close exists.
+**None.** The single gap from the initial verification (hygiene blocking qualification + misstated tracking) is closed and fully evidenced: eslint 625→0 and format:check green via a source-only repair (624 diagnostic errors + 1 server.js error, config untouched); matched frozen red/green on server.js at the exact candidate; a fresh 20/20 no-retry proof batch whose slot hashes all verify; an A2 ordinary-gate run — first attempt, full clean exit 0, exactly 3384/3351/0/33, zero cancelled/todo, zero `✖` marks, skip multiset byte-identical to the 159-01 freeze; lint/format/build all green; D-06 EMPTY (zero new flakes); ledger append-only with prefix byte-identical; REQUIREMENTS.md and ROADMAP.md now agree with the verdict and correctly scope it as technical qualification. The source tree at HEAD is byte-identical to the measured candidate 7a6eb2a4. Milestone v3.23 close remains HELD per the binding owner receipt until a fresh attributable joint owner review — the honest, supported outcome.
 
 ---
 
-_Verified: 2026-12-07T08:06:17Z_
+_Verified: 2026-12-07T11:15:00Z_
 _Verifier: the agent (gsd-verifier)_

@@ -31,6 +31,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import Buffer from 'node:buffer';
+import console from 'node:console';
+import process from 'node:process';
+import { clearTimeout, setTimeout } from 'node:timers';
 
 const DRIVER_PATH = fileURLToPath(import.meta.url);
 const DIAG_DIR = path.dirname(DRIVER_PATH);
@@ -718,7 +722,7 @@ function procInfo(pid) {
   }
 }
 
-async function spawnNodeChild(script, { env = {}, label = 'child' } = {}) {
+async function spawnNodeChild(script, { env = {} } = {}) {
   const child = spawn(process.execPath, ['-e', script], {
     cwd: REPO_ROOT,
     env: { ...process.env, ...env },
@@ -747,8 +751,7 @@ async function cmdControls() {
   const s1 = await sampleOwner(srv.port);
   const owner = s1.rows.find(r => r.state === 'LISTEN')?.processes?.[0] ?? null;
   const ownerInfo = owner ? procInfo(owner.pid) : null;
-  const c1Ok =
-    assert(s1.rows.length > 0 && owner, 'C1: kernel LISTEN row with process info', results) &&
+  assert(s1.rows.length > 0 && owner, 'C1: kernel LISTEN row with process info', results) &&
     assert(owner && /server\.js/.test(owner.cmdline || ''), `C1: owner is the spawned server child (cmdline=${owner?.cmdline})`, results) &&
     assert(!!ownerInfo && ownerInfo.start !== null, 'C1: owner /proc start identity readable', results) &&
     assert(owner && owner.fdInodeMatch === true, 'C1: socket inode joins to owner fd', results) &&
@@ -765,7 +768,7 @@ async function cmdControls() {
   dbg('C2 start');
   /* C2 — independent test-owned sibling loopback (separate worker process). */
   let siblingChild = null;
-  let siblingPort = null;
+  let siblingPort;
   try {
     const script = `
       import(${JSON.stringify(HELPER_MJS)}).then(async ({ startServer }) => {

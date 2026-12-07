@@ -23,7 +23,6 @@
  *   visibility-indeterminate — committed before the read but the actual read
  *                         still missed it (stale view, never inferred as leak)
  */
-import { parseDedupShape } from './capture-lock.mjs';
 
 export const CASE_OUTBOX =
   '89-05 overwrite route outbox gate: a done overwrite claims one restore_alert per recipient (Super Admins + Backup Operators — D-89-28 via the 89-04 Task 3 machinery)';

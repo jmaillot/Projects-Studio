@@ -44,15 +44,15 @@ import fs from 'node:fs';
 import net from 'node:net';
 import { errorMonitor } from 'node:events';
 import cp from 'node:child_process';
+import { performance } from 'node:perf_hooks';
+import process from 'node:process';
 
 const TRACE_ENV = 'GSD_FLK03_TRACE';
 const TRACE_DIR_ENV = 'GSD_FLK03_TRACE_JSONL';
 
 let seq = 0;
-let bootCounter = 0;
 let overlayInstalled = false;
 let eventFd = null;
-const trackedChildren = new Map(); // pid -> { boot, fixtureToken, childStart }
 
 function shaToken(value) {
   if (value === undefined || value === null || value === '') return null;
@@ -536,7 +536,7 @@ function installOverlay() {
          exports object; the helper's `fs.rmSync(...)` property lookup sees
          this patch) --- */
   const origRmSync = fs.rmSync;
-  fs.rmSync = function (p, opts) {
+  fs.rmSync = function (p) {
     writeEvent('fixture-cleanup', { fixtureToken: shaToken(p) });
     return origRmSync.apply(this, arguments);
   };

@@ -76,7 +76,6 @@ export function joinLock({ writer = [], reader = [], samples = [], dbIdentity = 
   const probe = pick(writer, 'lock-held-probe').at(-1) ?? null;
   const startRun = pick(writer, 'restore-run-start').at(-1) ?? null;
   const done = pick(writer, 'restore-run-terminal').find(r => r.params?.outcome === 'done') ?? null;
-  const failed = pick(writer, 'restore-run-terminal').find(r => r.params?.outcome === 'failed') ?? null;
   const release = pick(writer, 'lock-release-cas').at(-1) ?? null;
   const doneRead = pick(reader, 'restore-run-done-poll').find(r => r.result?.present) ?? null;
   const reads882 = pick(reader, 'lock-read-882');

@@ -30,6 +30,8 @@
  *                                     — one real harness invocation at the frozen
  *                                       recipe; unique initially-nonexistent output.
  *   audit-d89 [--stage slot|capture|route|terminal]
+ *   audit-receipt <path>              — read-only classifyCheckpointReceipt
+ *                                       validation of a real timed receipt
  *   audit-wal [--stage batch|replay|terminal]
  *                                     — read-only sealed audits (default route/replay);
  *                                       also read-only on rejection.
@@ -1844,6 +1846,28 @@ async function auditClosure() {
   console.log('CLOSURE_AUDIT_OK');
 }
 
+/* Read-only owner-receipt validation: loads a receipt JSON produced by a REAL
+   timed controller presentation and classifies it through the sealed D-04
+   classifier (assent only for attributable on-time answers; owner-deadline-
+   applied only for controller-verified expiry + verified same-session resume;
+   dismissal/transport-error/late/ambiguous-tie are never assent). */
+function auditReceipt({ receiptPath }) {
+  if (!receiptPath) fail('usage: audit-receipt <path-to-receipt.json>');
+  const abs = path.resolve(receiptPath);
+  if (!fs.existsSync(abs)) fail(`receipt not found: ${abs}`);
+  let receipt;
+  try { receipt = JSON.parse(fs.readFileSync(abs, 'utf8')); } catch { fail('receipt is not valid JSON'); }
+  const cls = classifyCheckpointReceipt(receipt, {
+    expectedControllerId: receipt.controllerId,
+    expectedEventId: receipt.eventId,
+    controllerVerified: receipt.controllerVerified === true,
+    orderingVerified: receipt.orderingVerified === true,
+    controllerOrderSaysAnswerFirst: receipt.controllerOrderSaysAnswerFirst === true,
+  });
+  console.log(`RECEIPT ${path.basename(abs)}: verdict=${cls.verdict} assent=${cls.assent === true} ownerDeadlineApplied=${cls.ownerDeadlineApplied === true}${cls.reason ? ` reason=${cls.reason}` : ''}`);
+  if (cls.verdict === 'invalid' || cls.verdict === 'ambiguous-tie') process.exit(1);
+}
+
 /* ------------------------------------------------------------------ */
 /* main dispatch                                                      */
 /* ------------------------------------------------------------------ */
@@ -1888,6 +1912,8 @@ async function main() {
       return qualify({ lane: args.lane, stage: args.stage });
     case 'audit-closure':
       return auditClosure();
+    case 'audit-receipt':
+      return auditReceipt({ receiptPath: args._[1] });
     default:
       fail(`unknown verb: ${verb || '(none)'} — see the header comment for the CLI surface`);
   }

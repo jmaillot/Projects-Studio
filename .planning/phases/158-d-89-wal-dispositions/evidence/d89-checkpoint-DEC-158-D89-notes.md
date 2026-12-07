@@ -1,0 +1,11 @@
+# DEC-158-D89 checkpoint event notes (controller-verified timed expiry)
+
+- **Event chain (all times UTC):**
+  1. `00:11:28Z` — executor verified no concurrent campaign processes; receipt-verb `audit-receipt` added to the driver, sealed, and self-tested against the Wave-0 practice receipt (`owner-deadline-applied`, practice-only).
+  2. `00:11:29Z` — automation controller `aut_24dd786a00016wLiceGsKqZ6ls` armed (at-trigger, `nextDueAt=2026-12-07T01:12:46.064+01:00` = `00:12:46Z`); **presentation clock started** — `presentedAtUtc=00:11:29Z`, `cutoffAtUtc=00:12:29Z` (+60000 ms exactly).
+  3. `00:11:29Z..00:12:29Z` — blocking interactive question `DEC-158-D89` presented to @jmaillot with the full gap presentation (30/30 eligible natural greens by cycle; zero reds; D89-INDUCE-01 consumed on a Boot A setup defect, never re-run; SC1 unmet; no legs/error ring exist to quote; all seals intact). Predeclared options: qualify (not eligible), environment-not-fixed (D-04 auto-close), reconcile-gap (preserve SC1 honesty).
+  4. In-window — the channel returned a free-text reply, verbatim: **"I dont understand, do whats best"**. No option selected; no channel timestamp exposed ⇒ timing vs cutoff **unverifiable**. Recorded verbatim as a NON-DECISION interaction (never assent; the deadline event is not rewritten by it). `ownerInteraction.beforeCutoff: "unverifiable"`.
+  5. `00:12:46Z` — controller fired its `DEC-158-D89-EXPIRED` resume prompt on schedule (controller-driven expiry, ~17 s after cutoff due to at-trigger granularity, mirroring the practice drill). **`expiredAtUtc=00:12:46Z`.**
+  6. `00:36:45Z` — executor session resumed processing the controller prompt. **`resumedAtUtc=00:36:45Z`** (gap = queued-delivery/turn processing; delivery itself scheduled at 00:12:46Z).
+- **Classification (driver `audit-receipt`, `classifyCheckpointReceipt`):** `owner-deadline-applied`, `assent=false` — verified controller expiry + verified same-session resume; the untimestamped free-text reply is carried in `ownerInteraction` (practice-receipt pattern) and never upgraded to a decision.
+- **No simulation:** the timer was a real scheduled automation; no sleep behind the blocking question; no post-hoc timestamps; no measurement re-run.

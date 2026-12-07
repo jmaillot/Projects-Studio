@@ -1,0 +1,24 @@
+{
+  "kind": "checkpoint-receipt",
+  "decisionId": "DEC-158-D89",
+  "controllerId": "aut_24dd786a00016wLiceGsKqZ6ls",
+  "controllerKind": "opencode-automation-at-trigger",
+  "channel": "opencode interactive question (executor session ses_db238f6f2ffeudF8wAshYh3pn8 of plan 158-02) + timed automation controller — the same channel pattern verified by the Wave-0 practice receipt",
+  "eventId": "DEC-158-D89",
+  "presentedAtUtc": "2026-12-07T00:11:29Z",
+  "cutoffAtUtc": "2026-12-07T00:12:29Z",
+  "expiredAtUtc": "2026-12-07T00:12:46Z",
+  "resumedAtUtc": "2026-12-07T00:36:45Z",
+  "controllerVerified": true,
+  "controllerVerification": "Automation aut_24dd786a00016wLiceGsKqZ6ls armed before presentation with at-trigger nextDueAt=2026-12-07T01:12:46.064+01:00 (= 2026-12-07T00:12:46Z, cutoff + ~17 s trigger granularity); its DEC-158-D89-EXPIRED resume prompt was actually delivered into the executor session and resumed the waiting workflow — expiry was controller-driven, not asserted post hoc.",
+  "eventLink": ".planning/phases/158-d-89-wal-dispositions/evidence/d89-checkpoint-DEC-158-D89-notes.md",
+  "answeredAtUtc": null,
+  "ownerInteraction": {
+    "occurred": true,
+    "beforeCutoff": "unverifiable",
+    "detail": "The interactive channel returned a free-text owner reply, verbatim: \"I dont understand, do whats best\". No predeclared option was selected and the channel exposes no answer timestamp, so the reply's timing relative to cutoffAtUtc (00:12:29Z) cannot be established — it precedes the controller resume prompt in the session transcript but the controller fired ~17 s after cutoff. Under classifyCheckpointReceipt and the D-04/D-05 contract this is a NON-DECISION: no attributable on-time selection, never assent, never an owner authorization of any option. It is retained verbatim here and in the route record; the deadline event is not rewritten by it.",
+    "attributableAnswerSupport": false
+  },
+  "decision": null,
+  "notes": "owner-deadline-applied per D-04 on verified controller expiry + verified same-session resume; recorded as deadline semantics, NEVER as owner assent or affirmation. The owner's delegation wording is retained but carries no option selection and no informed decision content. SC1 remains explicitly unmet: no repaired-seam bundle exists (30/30 natural greens, zero reds, the single induced fallback D89-INDUCE-01 consumed on a Boot A setup defect and never re-run). Practice-free receipt — this was the real DEC-158-D89 presentation."
+}

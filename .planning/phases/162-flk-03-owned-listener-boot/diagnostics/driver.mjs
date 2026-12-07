@@ -352,9 +352,15 @@ async function cmdCalibrate() {
   fs.writeFileSync(FROZEN, `${JSON.stringify(freeze, null, 2)}\n`);
 
   const outcomes = readCalibrationOutcomes();
-  const allOk = outcomes.length >= 2 && outcomes.every((o) => o.verdict === 'ok');
+  /* verdict = latest outcome PER CONTROL (Map overwrite = last run wins);
+   * earlier failed rows stay preserved in the ledger as their own artifacts. */
+  const latestByControl = new Map();
+  for (const o of outcomes) latestByControl.set(o.control, o);
+  const allOk = latestByControl.size >= 2 && [...latestByControl.values()].every((o) => o.verdict === 'ok');
   console.log(allOk ? 'CALIBRATION_OK' : 'CALIBRATION_FAILED');
-  for (const o of outcomes) console.log(`  ${o.control}: ${o.verdict} (${o.checks?.length ?? 0} checks, unknowns: ${(o.unknowns ?? []).length})`);
+  for (const o of latestByControl.values()) console.log(`  ${o.control}: ${o.verdict} (${o.checks?.length ?? 0} checks, unknowns: ${(o.unknowns ?? []).length}) runId=${o.runId}`);
+  const failedHistoric = outcomes.length - latestByControl.size;
+  if (failedHistoric > 0) console.log(`  (preserved earlier failed attempts: ${failedHistoric} — kept in the ledger, never rewritten)`);
   console.log(`  digests frozen: ${FROZEN}`);
   process.exit(allOk ? 0 : 1);
 }

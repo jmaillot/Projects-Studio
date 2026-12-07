@@ -88,7 +88,7 @@ import os from 'node:os';
 import path from 'node:path';
 import url from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
-import { test } from 'node:test';
+import { describe, it, test } from 'node:test';
 
 import { ADMIN, login, signup, startServer, withDb } from './helpers/server.mjs';
 
@@ -684,6 +684,89 @@ async function runOnce(run) {
     fs.rmSync(childDir, { recursive: true, force: true });
   }
 }
+
+/* ---------- verdict-parity unit tests (Plan 04 Task 2, D-13/D-15/D-25) ----------
+   Plain describe block: runs WITHOUT opt-ins, performs NO I/O, always active.
+   These tests pin the verdict/operand-classification logic BEFORE any proof
+   slot runs: the sealed-bar operands (writerApiConfirmedRow /
+   rollbackControlClean / freshReaderSawCommittedRow — byte-identical to the
+   runOnce verdict site) classify identically for BOTH backends
+   (parameterized by backend, never by behavior), the pg held/rollback facet
+   contracts are fixed (snapshot pinned pre-READY: 0 -> 0 -> 1; rollback:
+   fresh reader count 0 after a specific sentinel), and identity-incomplete
+   records classify invalid, not accepted (D-25). */
+
+describe('WAL trace verdict parity (Plan 04 Task 2, D-13)', () => {
+  const BACKENDS = ['sqlite', 'pg'];
+
+  it('Test 1: confirmed-row + clean controls + fresh reader missing the row classifies normal on BOTH backends', () => {
+    for (const backend of BACKENDS) {
+      assert.equal(
+        classifyTraceOutcome({ writerApiConfirmedRow: true, rollbackControlClean: true, freshReaderSawCommittedRow: false }, backend),
+        'normal',
+        `backend=${backend}`,
+      );
+    }
+  });
+
+  it('Test 2: fresh reader seeing the committed row with the same controls classifies reproduced on BOTH backends', () => {
+    for (const backend of BACKENDS) {
+      assert.equal(
+        classifyTraceOutcome({ writerApiConfirmedRow: true, rollbackControlClean: true, freshReaderSawCommittedRow: true }, backend),
+        'reproduced',
+        `backend=${backend}`,
+      );
+    }
+  });
+
+  it('Test 3: writerApiConfirmedRow=false or rollbackControlClean=false never yields reproduced on EITHER backend', () => {
+    for (const backend of BACKENDS) {
+      assert.equal(classifyTraceOutcome({ writerApiConfirmedRow: false, rollbackControlClean: true, freshReaderSawCommittedRow: false }, backend), 'normal');
+      assert.equal(classifyTraceOutcome({ writerApiConfirmedRow: false, rollbackControlClean: false, freshReaderSawCommittedRow: false }, backend), 'normal');
+      assert.equal(classifyTraceOutcome({ writerApiConfirmedRow: true, rollbackControlClean: false, freshReaderSawCommittedRow: false }, backend), 'normal');
+      assert.equal(classifyTraceOutcome({ writerApiConfirmedRow: true, rollbackControlClean: false, freshReaderSawCommittedRow: true }, backend), 'normal');
+    }
+  });
+
+  it('Test 4: pg held facet expects 0 -> 0 -> 1 with the snapshot pinned pre-READY; pg rollback facet expects fresh reader count 0 after the specific sentinel', () => {
+    const exp = pgFacetExpectations();
+    assert.deepEqual(exp.held, { mode: 'tx', pinBeforeReady: true, sequence: [0, 0, 1] });
+    assert.equal(exp.rollback.freshReaderMarkerCount, 0);
+    assert.equal(exp.rollback.rollbackSentinel, 'writer-own-read-count-1-before-explicit-rollback');
+    /* Compliant pg record validates true on both facets. */
+    const good = {
+      heldReader: { heldMode: 'tx', baseline: 0, heldReRead: 0, afterTxEnd: 1 },
+      rollbackControl: { writerInserted: true, ownReadBeforeRollback: 1, rollbackSentinel: 'writer-own-read-count-1-before-explicit-rollback' },
+      freshReader: { markerCount: 0 },
+    };
+    assert.deepEqual(validatePgFacets(good, exp), { heldSnapshot: true, rollback: true });
+    /* A drifted held sequence (snapshot NOT pinned pre-READY) fails the facet. */
+    assert.deepEqual(
+      validatePgFacets({ ...good, heldReader: { heldMode: 'tx', baseline: 0, heldReRead: 1, afterTxEnd: 1 } }, exp).heldSnapshot,
+      false,
+    );
+    /* Any-error rollback (no specific sentinel) fails the rollback facet. */
+    assert.deepEqual(validatePgFacets({ ...good, rollbackControl: { writerInserted: true } }, exp).rollback, false);
+    /* Dirty fresh reader fails the rollback facet. */
+    assert.deepEqual(validatePgFacets({ ...good, freshReader: { markerCount: 1 } }, exp).rollback, false);
+  });
+
+  it('Test 5: identity-incomplete records (missing backendPid or engine version) classify invalid, not accepted (D-25)', () => {
+    const complete = {
+      pgIdentity: { serverVersion: '17.11', stepBBackendPid: 91, freshReaderBackendPid: 92, heldReaderBackendPid: 90 },
+      freshReader: { files: { db: { ino: 1, dev: 2 } } },
+      dbPath: '/tmp/x/projects.db',
+    };
+    assert.equal(classifyTraceRecord(complete, 'pg'), 'normal');
+    assert.equal(classifyTraceRecord(complete, 'sqlite'), 'normal');
+    for (const missing of ['serverVersion', 'stepBBackendPid', 'freshReaderBackendPid', 'heldReaderBackendPid']) {
+      const broken = { pgIdentity: { ...complete.pgIdentity, [missing]: undefined } };
+      assert.equal(classifyTraceRecord(broken, 'pg'), 'invalid', `pg record missing ${missing} must be invalid`);
+    }
+    assert.equal(classifyTraceRecord({ pgIdentity: complete.pgIdentity }, 'sqlite'), 'invalid', 'sqlite record without dbPath/files must be invalid');
+    assert.equal(classifyTraceRecord(complete, 'pg'), 'normal'); // identity complete survives re-check
+  });
+});
 
 /* ---------- the gated trace: faithful replay + N-run refutation driver ---------- */
 

@@ -195,9 +195,9 @@ Scope is local runtime and evidence, not authentication/session/authorization or
 
 ## Open Questions and Assumptions
 
-1. **Execution coordinates:** Which clean, owner-approved baseline route meets the sealed equivalence bar, and which upstream commit fixes the independently observed release-identity inconsistency? Preflight checkpoint; do not alter locked D-01–D-10.
-2. **Trace coverage:** Can local calibrated sampling join a short-lived foreign or sibling socket at the actual refusal? [ASSUMED] Not yet measured; don't spend hunt budget on uncalibrated capture or report an incomplete red as qualifying.
-3. **Schedule/denominator:** Confirm actual clean launch wall-clock and untouched skip multiset against the frozen reference; the 105 figure is the user's witness description, not authority to invent missing import matches. The gate remains the only SC4 artifact required by D-08.
+1. **Execution coordinates — OPEN (owner gate, 162-01 Task 2):** Which clean, owner-approved baseline route meets the sealed equivalence bar, and which upstream commit fixes the independently observed release-identity inconsistency? This remains the blocking preflight checkpoint of Plan 162-01 Task 2; do not alter locked D-01–D-10, and do not start the hunt before the `source-pin` decision row exists.
+2. **Trace coverage — RESOLVED (planned, not yet measured):** join feasibility is a calibration gate, not a hunt question — 162-01 Task 3 must demonstrate positive ownership/release and an incumbent join on real controls and freeze the observer digests before Wave 2, and 162-02 Task 1 admits only identity-complete joins (missing/ambiguous coverage recorded as unknown, never a qualifying red). Residual measurement risk stays disclosed; a control pass still does not guarantee a complete fleeting-incumbent join at a real refusal.
+3. **Schedule/denominator — RESOLVED:** the gate reference is frozen to the Phase 161 measured row `3389 / 3356 / 0 / 33`, exit 0, digest `d5dc5eeeede9767b38bfde37e38c913e986f2018075e1af67bc4d4ce10ddeda7` at `eec55ca218a38c632517ba6cd5588aa9f00eb26f` (historical `3384/3351/0/33` kept separate, not re-measured); the 105 figure remains a scope description, never an import-scan derivative; one plain full gate is the only SC4 artifact (D-08).
 
 ## Sources and Confidence
 

@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 161
 current_phase_name: WAL-02 Commit & Fresh-Reader Contract
 status: executing
-stopped_at: Completed 161-03-PLAN.md
-last_updated: "2026-12-07T18:52:51.365Z"
-state_head: 87c1e98b25fc4a0db619403be4d19ead6735ffc5
+stopped_at: Completed 161-04-PLAN.md
+last_updated: "2026-12-07T19:04:07.166Z"
+state_head: b451f18391c961c6f2df9f29c9f46aaafa175330
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 10
-  completed_plans: 8
+  completed_plans: 9
   percent: 13
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 161 (WAL-02 Commit & Fresh-Reader Contract) — EXECUTING
-**Plan:** 4 of 5
+**Plan:** 5 of 5
 **Status:** Ready to execute
 
 **Progress:**[█░░░░░░░░░] 13%
@@ -56,6 +56,7 @@ progress:
 | Phase 161 P01 | 5m | 3 tasks | 6 files |
 | Phase 161 P02 | 11m | 3 tasks | 39 files |
 | Phase 161 P03 | ~22m | 3 tasks | 38 files |
+| Phase 161 P04 | ~35m | 3 tasks | 5 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -84,6 +85,7 @@ progress:
 - [Phase 161]: Plan 02 hunt outcome: 12/12 green negatives, NO qualifying miss (12/30 budget, reserve 0/6, zero stop-bar hits); executor recommended Branch B stop-and-escalate; OWNER OVERRIDE: Branch A 'diagnosis accepted — proceed to fix'; 161-DIAGNOSIS.md written honestly (cause class undetermined), Plan 03 bounded to SQLite tx commit-boundary hardening candidate, fix qualification may not rest on green negatives, standing watch ACTIVE
 - [Phase 161]: D-10 CI cycle owner-resolved LOCAL-ONLY executed as planned: manifest deviation row recorded, CI attempts 13-24 not executed, never silently skipped
 - [Phase 161]: Plan 03 landed SQLite tx commit-boundary hardening (commit 826488bc, diagnosis-gated per DIAGNOSIS §7): commit verified before sqliteTx resolves, fail-closed on ambiguous completion, original commit error never masked; pragmas byte-identical (D-03 upheld); matched 12-cell contrast at corrected SHA all green — no red, diagnosis not reopened; WAL-02 NOT claimed fixed/retired, standing watch ACTIVE; attestation row (allowlist clean) feeds Plan 05 gate
+- [Phase 161]: Plan 04: harness engine-parameterized (GSD_WAL_TRACE_BACKEND sqlite|pg), pg dev run green with 4-facet verdicts; disclosed fixture deviation (pg grant API 22003, int4 granted_at, server.js outside allowlist) + Rule 1 test-polarity correction to sealed bar; guard attestation sha 180be22b ready for Plan 05
 
 ### Todos
 
@@ -97,8 +99,8 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T18:52:51.323Z
-**Stopped at:** Completed 161-03-PLAN.md
+**Last session:** 2026-12-07T19:04:07.120Z
+**Stopped at:** Completed 161-04-PLAN.md
 **Resume file:** None
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).

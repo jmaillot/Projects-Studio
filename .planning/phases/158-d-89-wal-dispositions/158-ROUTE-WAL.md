@@ -145,3 +145,29 @@ operands); green TAP alone never decides (D-07).
 - Scope: STO-02 stays closed (no adapter change re-litigated); no db-adapter, pg/schema,
   standing-harness or default-off skip-flag change; zero product source edits in this
   decision.
+
+### Observed — WAL TERMINAL closure (2026-12-07T00:54:30Z, Task 158-04-02)
+
+- **Independent terminal record sealed** (never inferred from D-89 or exit codes): the
+  predeclared bounded-negative branch is admitted — **40 separately accounted valid new
+  normals** (WAL-SEQ 20/20 + WAL-PAIR 20/20, zero reproductions, zero invalid, zero
+  retries, verdicts operand-recomputed from `wal-trace-runs.jsonl` rows) — so
+  **DEC-158-WAL closes as a permanent bounded non-fix**: `candidateSha=null`,
+  `proofCredit=none`, **zero qualification invocations** (`qualify` never invoked on
+  lane wal — no red/green/proof/guards slots exist), **no runtime edit** (db-adapter.mjs,
+  pg/schema, server.js runtime paths, the standing harness and the named default-off
+  skip all untouched; STO-02 stays closed).
+- Cause class (exactly one, P7): `environment-class`, confidence **high** — basis = the
+  two complete-qualifying negative batches (raw hash-linked: WAL-SEQ stdout
+  `cb662416…3c60` / jsonl `e4cdbe97…942d`; WAL-PAIR stdout `4f44e471…2c50` / jsonl
+  `e924dcb0…f1260`; attempts ledger `3c3800d1…d4770`).
+- Standing Phase 151 watch trigger, verbatim (canonical unquoted form; punctuation
+  preserved; also sealed in the closure-record `trigger` field): if any future CI run
+  shows a fresh cross-process reader missing a writer-API-confirmed committed row, run
+  the standing harness on the same machine/CI runner before any adapter change; never
+  label such a finding "probably fixed"
+- **Full local recurrence of the same signature remains actionable; the standing watch
+  is NOT retired.** This decision never claims "probably fixed" and never applies a
+  checkpoint as a remedy.
+- Audit: `driver.mjs audit-wal --stage terminal` → `AUDIT_WAL_OK stage=terminal rows=6`
+  (exit 0; protected-source identities revalidated in the same gate).

@@ -47,4 +47,20 @@
 
 ## Traceability
 
-*Filled by roadmap after phase mapping.*
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| FLAKE-01 | Phase 162 | Pending |
+| FLAKE-02 | Phase 163 | Pending |
+| FLAKE-03 | Phase 164 | Pending |
+| ENV-01 | Phase 165 | Pending |
+| ENV-02 | Phase 161 | Pending |
+| HARD-01 | Phase 166 | Pending |
+| HARD-02 | Phase 166 | Pending |
+| HARD-03 | Phase 166 | Pending |
+| DEBT-01 | Phase 166 | Pending |
+| DEBT-02 | Phase 166 | Pending |
+| DEBT-03 | Phase 166 | Pending |
+| QUAL-01 | Phase 167 | Pending |
+| QUAL-02 | Phase 167 | Pending |
+
+*Coverage: 13/13 v1 requirements mapped — no orphans, no duplicates. Phase 160 (Evidence Intake & Baseline Freeze) carries no dedicated requirement; it serves all fix lanes and starts the ENV-01/ENV-02 diagnosis early per research.*

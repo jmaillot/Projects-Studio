@@ -1,22 +1,142 @@
 # Roadmap: Projects Studio
 
-## Milestones
+## v3.24 — Close Everything by Fixing
 
-- ✅ **v3.23 Leftovers Sweep — Transient Chase & Retained Items** — Phases 154–159 (shipped 2026-12-07) — [archive](milestones/v3.23-ROADMAP.md)
-- ✅ **v3.22 Wiki UX Gaps & Flake Chase** — Phases 148–153 (shipped 2026-12-06)
+**Milestone goal:** Eliminate every outstanding item in the ledger by actually fixing it — no keep-open routes, no standing watches left. Owner decision (2026-12-07) consumes the sealed reopening triggers on FLK-03/FLK-06/D89-01/WAL-02.
+
+**Coverage:** 13/13 v1 requirements mapped ✓ (FLAKE-01..03, ENV-01..02, HARD-01..03, DEBT-01..03, QUAL-01..02)
 
 ## Phases
 
-<details>
-<summary>✅ v3.23 Leftovers Sweep (Phases 154–159) — SHIPPED 2026-12-07</summary>
+- [ ] **Phase 160: Evidence Intake & Baseline Freeze** - Pin baseline SHA, sealed v3.23 evidence, skip multiset and predeclared signatures/proof slots; capture baseline witnesses for WAL-02, D89-01 and all three flakes before any overlapping edits; start WAL-02 and D89-01 diagnosis campaigns early
+- [ ] **Phase 161: WAL-02 Commit & Fresh-Reader Contract** - Fix the db-adapter WAL-visibility quirk at the adapter seam, proven on SQLite AND PostgreSQL
+- [ ] **Phase 162: FLK-03 Owned Listener & Boot** - Fix the groups-config-api EADDRINUSE :35055 flake root-cause via owned test-listener lifecycle
+- [ ] **Phase 163: FLK-04 Restore Lock Lifecycle** - Fix the restore-overwrite :882 restore_lock flake with one durable lock owner per restore attempt
+- [ ] **Phase 164: FLK-06 Upload Completion & Cleanup** - Fix the upload 413 same-SHA divergence at the uploadBinary seam (pending-cleanup vs failed-cleanup vs writer ordering)
+- [ ] **Phase 165: D89-01 CI Restore Readiness** - Fix the restore-instance pollDb timeout under CI load at the identified cause
+- [ ] **Phase 166: Hardening & Carried Debt** - IN-01/IN-02, timing-safe compares, MAIL_REPLY_TO/docs/compose, oidcMode getter verification, seed status reconciliation
+- [ ] **Phase 167: Integrated Qualification & Ledger Closure** - Clean ordinary gate on the final candidate; append-only ledger closure with every scoped item `fixed`
 
-- [x] Phase 154: Evidence Intake & Proof Protocol (1/1 plan) — completed 2026-12-06
-- [x] Phase 155: Port Ownership Chase (3/3 plans) — completed 2026-12-06 (closed as blocked; FLK-03 keep-open)
-- [x] Phase 156: Restore Lock & Outbox Chase (3/3 plans) — completed 2026-12-06 (FLK-05 qualified at 67670df1; FLK-04 keep-open)
-- [x] Phase 157: Upload 413 Chase & Isolation Verdict (3/3 plans) — completed 2026-12-06 (FLK-06 keep-open; UPL-01 closed via D-15)
-- [x] Phase 158: D-89 & WAL Dispositions (4/4 plans) — completed 2026-12-07 (both terminal dispositions; DEF-158-01 resolved at close)
-- [x] Phase 159: Disposition Ledger & Integrated Qualification (3/3 plans) — completed 2026-12-07 (qualified at 7a6eb2a4; owner `confirm-close` receipted)
+## Phase Details
 
-Full details: [milestones/v3.23-ROADMAP.md](milestones/v3.23-ROADMAP.md) · Summary: [MILESTONES.md](MILESTONES.md)
+### Phase 160: Evidence Intake & Baseline Freeze
+**Goal**: All subsequent fix work replays against a frozen, verified evidence baseline — no diagnosis or correction perturbs another lane's replay conditions, and WAL-02/D89-01 diagnosis campaigns start here with evidence v3.23 never obtained.
+**Depends on**: Nothing (first phase)
+**Requirements**: none directly (serves all — baseline freeze for FLAKE-01..03, ENV-01, ENV-02)
+**Success Criteria** (what must be TRUE):
+  1. The baseline SHA, Phase 159 ledger records, sealed evidence digests and the frozen 33-name skip multiset are verified at their original refs, with archive path mappings resolved
+  2. Signatures, controls, stop bars, safe capture fields, path allowlists and 20/20 proof-slot budgets are predeclared in writing for each fix lane before any code changes
+  3. Baseline witnesses for WAL-02 (fresh-reader probes), D89-01 (restore-instance seam) and all three flakes are captured against the unchanged tree before overlapping edits begin
+  4. WAL-02 and D89-01 diagnosis campaigns have started independently (runner access, real PG availability, storage/quota inventory confirmed or escalated)
+**Plans**: TBD
 
-</details>
+### Phase 161: WAL-02 Commit & Fresh-Reader Contract
+**Goal**: The db-adapter owns commit completion and fresh-reader visibility — a post-commit write is always visible to a new independent reader on the same database, on both engines, retiring the WAL-02 standing watch by fix.
+**Depends on**: Phase 160
+**Requirements**: ENV-02
+**Success Criteria** (what must be TRUE):
+  1. A qualifying old miss (independent same-DB read sees stale data after commit) is captured as matched fail-first evidence before any correction
+  2. After the adapter-seam fix, fresh independent post-commit reads are proven on SQLite AND PostgreSQL — transaction-local read-your-writes, fresh visibility, held snapshots and rollback each verified separately per engine
+  3. No checkpoint-as-barrier is used; checkpointing exists only at a physical file publication boundary if evidence demands it (any zero-DDL relaxation flagged at plan-phase and owner-approved)
+  4. WAL-SEQ and WAL-PAIR proof slots run 20/20 first-attempt with no retries, and the standing watch retirement is recorded for the Phase 167 ledger
+**Plans**: TBD
+
+### Phase 162: FLK-03 Owned Listener & Boot
+**Goal**: The groups-config-api EADDRINUSE :35055 flake is fixed root-cause — the test child owns its listener lifecycle end to end, and the same-signature failure identity is honored.
+**Depends on**: Phase 160
+**Requirements**: FLAKE-01
+**Success Criteria** (what must be TRUE):
+  1. Matched fail-first evidence reproduces the EADDRINUSE :35055 signature (traced Phase 149 raw logs admissible as historical evidence, verified at their original ref) before any correction
+  2. The actual test listener holds the OS-assigned endpoint with proven readiness and owned teardown — overlapping boots and the occupied explicit-port refusal both behave correctly
+  3. The fix is credited only on the same-signature failure identity; proof slots run 20/20 first-attempt with no retries
+  4. Any loaded witness that uses the changed boot helper is reattested
+**Plans**: TBD
+
+### Phase 163: FLK-04 Restore Lock Lifecycle
+**Goal**: The restore-overwrite :882 restore_lock flake is fixed root-cause — exactly one durable lock owner per restore attempt, with the reopened budget executed to completion (NOT another keep-open adjudication).
+**Depends on**: Phase 160 (and Phase 161 if DB ownership is implicated)
+**Requirements**: FLAKE-02
+**Success Criteria** (what must be TRUE):
+  1. The :882 assertion is joined to the exact run, claimant, release CAS and commit scope; late, ineffective, foreign or invisible release are discriminated with matched fail-first evidence
+  2. The narrow correction lands without weakening global exclusion — holder/contender refusal, original release boundary, subsequent success and failure cleanup all verified
+  3. Proof slots run 20/20 first-attempt with no retries; FLK-05 remains a separate guard (no evidence conflation)
+  4. Zero retry masking and zero assertion weakening — the ordinary gate stays clean on the lane's candidate
+**Plans**: TBD
+
+### Phase 164: FLK-06 Upload Completion & Cleanup
+**Goal**: The upload 413 same-SHA divergence is fixed root-cause — uploadBinary owns the response and the partial-file lifetime, with pending-cleanup vs failed-cleanup vs writer-open ordering distinguished.
+**Depends on**: Phase 160
+**Requirements**: FLAKE-03
+**Success Criteria** (what must be TRUE):
+  1. The historical leftover-file signature is matched with the effective limit, rejecting layer and writer/cleanup chronology captured as fail-first evidence
+  2. Where proven, writer close and cleanup are joined to overflow completion — successful and boundary uploads keep the keyed 413 and immediate artifact absence
+  3. The local-vs-CI divergence mechanism is documented and corrected; UPL-01's disposition is not borrowed as proof
+  4. Proof slots run 20/20 first-attempt with no retries, and liveness under affected load holds
+**Plans**: TBD
+
+### Phase 165: D89-01 CI Restore Readiness
+**Goal**: The restore-instance pollDb timeout under CI load is fixed at the identified cause — SC1 finally met at the real restore-instance seam under representative CI load, retiring the sealed reopening trigger by fix.
+**Depends on**: Phase 160 (diagnosis started there; qualification after Phases 161–163 stabilize restore/read boundaries)
+**Requirements**: ENV-01
+**Success Criteria** (what must be TRUE):
+  1. Diagnosis against the unchanged baseline first — temp storage, quota, scratch bytes/inodes and runner capacity conditions measured, with the discriminating timeout joined to the actual restore-instance seam (not the sibling, not an early boot failure)
+  2. The correction lands at the identified cause (CI infra or TMPDIR policy where evidence demands); `pollDb` deadlines and predicates are preserved, not relaxed
+  3. If provisioning is causal, it is codified in the actual CI job with a demonstrated matched A/B; D89 is not conflated with WAL
+  4. SC1 is met under representative CI load with proof slots run 20/20 first-attempt — no new watch replaces the fix
+**Plans**: TBD
+
+### Phase 166: Hardening & Carried Debt
+**Goal**: The advisory hardening candidates and carried debt rows are closed with verified contracts — suppress-pattern removed, uninitialized read hardened, timing-safe compares applied, deploy/seed records reconciled to reality.
+**Depends on**: Phase 163 (IN-02 lands after restore lock work; FLK-05 recheck)
+**Requirements**: HARD-01, HARD-02, HARD-03, DEBT-01, DEBT-02, DEBT-03
+**Success Criteria** (what must be TRUE):
+  1. The `void SERVER_PATCH_TEMPLATE` suppress-pattern is removed from the Phase 156 evidence driver with any suppressed behavior now handled explicitly (archived driver preserved)
+  2. `let claimsEligible` in server.js has definite assignment or explicit initialization with claims-eligibility behavior unchanged
+  3. All 5 named internal routes (`reminder-pass`, `webhook-pass`, `email-pass`, `backup-scheduler-pass`, `backup-rotation-pass`) use one fixed-size timing-safe comparison — no secret-dependent prechecks, no length-leaking fallback, rejection behavior preserved (`oidc-clock` unchanged; `restore-probe` scope owner-gated)
+  4. MAIL_REPLY_TO is verified as actually read in mailer.js (configured/unset/invalid behaviors), DEPLOY.md §mailer documents it accurately, and the docker-compose.yml stale image tag is corrected
+  5. The inert `api.oidcMode` getter removal is verified at the release candidate (verify, not reimplement) and SEED-261130 plus any other stale seed statuses are reconciled
+**Plans**: TBD
+
+### Phase 167: Integrated Qualification & Ledger Closure
+**Goal**: The combined tree qualifies clean on the ordinary gate and the disposition ledger closes with every scoped item `fixed` — no keep-open rows, no standing watches, sealed triggers retired by owner decision.
+**Depends on**: Phases 161–166
+**Requirements**: QUAL-01, QUAL-02
+**Success Criteria** (what must be TRUE):
+  1. Red→green causality and 20/20 reserved proof slots audited across all lanes — selector execution, first exits and raw logs checked; changed executed inputs requalified
+  2. The uninstrumented ordinary gate at normal concurrency on the final SHA is clean: suite baseline held or improved (3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0, exact skip-name multiset), lint/format/build green, D-06 attestation EMPTY (zero new flake signatures)
+  3. The disposition ledger closes append-only with every scoped item marked `fixed` with exact-SHA proof — no keep-open rows remain from the v3.23 Known Gaps list
+  4. The WAL-02 standing watch and D89-01 sealed trigger are retired by an owner decision recorded in the ledger
+**Plans**: TBD
+
+## Progress
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 160. Evidence Intake & Baseline Freeze | 0/0 | Not started | - |
+| 161. WAL-02 Commit & Fresh-Reader Contract | 0/0 | Not started | - |
+| 162. FLK-03 Owned Listener & Boot | 0/0 | Not started | - |
+| 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
+| 164. FLK-06 Upload Completion & Cleanup | 0/0 | Not started | - |
+| 165. D89-01 CI Restore Readiness | 0/0 | Not started | - |
+| 166. Hardening & Carried Debt | 0/0 | Not started | - |
+| 167. Integrated Qualification & Ledger Closure | 0/0 | Not started | - |
+
+## Coverage
+
+| Requirement | Phase |
+|-------------|-------|
+| FLAKE-01 | Phase 162 |
+| FLAKE-02 | Phase 163 |
+| FLAKE-03 | Phase 164 |
+| ENV-01 | Phase 165 |
+| ENV-02 | Phase 161 |
+| HARD-01 | Phase 166 |
+| HARD-02 | Phase 166 |
+| HARD-03 | Phase 166 |
+| DEBT-01 | Phase 166 |
+| DEBT-02 | Phase 166 |
+| DEBT-03 | Phase 166 |
+| QUAL-01 | Phase 167 |
+| QUAL-02 | Phase 167 |
+
+Mapped: 13/13 v1 requirements ✓ — no orphans, no duplicates (FLAKE-01..03, ENV-01..02, HARD-01..03, DEBT-01..03, QUAL-01..02)

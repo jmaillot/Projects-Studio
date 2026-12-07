@@ -534,8 +534,16 @@ async function cmdCapture(args) {
   const argv = exactArgv(CASE_LOCK);
   const maxRuns = single ? 1 : Math.min(chaseCap, SLOT_CAP - budget.slots);
   let qualifyingFound = null;
+  let consecutiveRefusals = 0;
   for (let i = 0; i < maxRuns; i++) {
-    const res = await tracedAttempt({ argv, rawDir, attest, ledger, requireIdentity });
+    /* Fresh ledger + fresh private scratch per attempt: the budget counter is
+       re-read from the append-only ledger every iteration (a refusal consumes
+       its slot — first-attempt outcomes retained, P4), and each traced run
+       gets its own rawDir so no events/samples file is ever shared across
+       attempts (shared scratch contaminated joins with mixed-generation
+       events — observed live 2026-12-08, fixed; per-attempt scratch since). */
+    const attemptRawDir = fs.mkdtempSync(path.join(os.tmpdir(), 'phase163-raw-'));
+    const res = await tracedAttempt({ argv, rawDir: attemptRawDir, attest, requireIdentity });
     if (res.qualifying) {
       qualifyingFound = res;
       break;
@@ -543,6 +551,19 @@ async function cmdCapture(args) {
     if (res.hardFail) {
       console.error(`FATAL: ${res.why}`);
       process.exit(1);
+    }
+    /* Observer-fault circuit breaker: three consecutive capture refusals are
+       a broken observer, not a product signal — stop instead of burning the
+       remaining budget under a faulty observer. */
+    consecutiveRefusals = res.why ? consecutiveRefusals + 1 : 0;
+    if (consecutiveRefusals >= 3) {
+      console.error(`FATAL: 3 consecutive capture refusals — observer fault, chase stopped: ${res.why}`);
+      process.exit(1);
+    }
+    const nowBudget = budgetState(readAttempts().rows);
+    if (nowBudget.slots >= SLOT_CAP) {
+      console.error(`budget cap reached mid-chase (${nowBudget.slots}/${SLOT_CAP}) — stopping the loop`);
+      break;
     }
   }
   if (qualifyingFound) {
@@ -559,9 +580,9 @@ async function cmdCapture(args) {
   process.exit(3);
 }
 
-async function tracedAttempt({ argv, rawDir, attest, ledger, requireIdentity }) {
-  const budget = budgetState(ledger.rows);
-  const sessionId = ledger.rows.filter(r => r.kind === 'session').at(-1)?.sessionId ?? '163-flk04-s1-legacy';
+async function tracedAttempt({ argv, rawDir, attest, requireIdentity }) {
+  const budget = budgetState(readAttempts().rows);
+  const sessionId = readAttempts().rows.filter(r => r.kind === 'session').at(-1)?.sessionId ?? '163-flk04-s1-legacy';
   const attemptId = `163-flk04-slot${budget.slots + 1}-${Date.now()}`;
   const slot = budget.slots + 1;
 

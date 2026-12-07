@@ -28,7 +28,14 @@
   2. Signatures, controls, stop bars, safe capture fields, path allowlists and 20/20 proof-slot budgets are predeclared in writing for each fix lane before any code changes
   3. Baseline witnesses for WAL-02 (fresh-reader probes), D89-01 (restore-instance seam) and all three flakes are captured against the unchanged tree before overlapping edits begin
   4. WAL-02 and D89-01 diagnosis campaigns have started independently (runner access, real PG availability, storage/quota inventory confirmed or escalated)
-**Plans**: TBD
+**Plans:** 5 plans
+
+Plans:
+- [ ] 160-01-PLAN.md — Verification intake & path mappings (D-18 mapping table, skip-reference locate/reconstruct, index hygiene)
+- [ ] 160-02-PLAN.md — Lane contracts write & hash-seal (160-CONTRACTS.md, five sealed lane sections)
+- [ ] 160-03-PLAN.md — Identity-complete baseline witnesses at HEAD (five lanes, evidence/ dirs)
+- [ ] 160-04-PLAN.md — Availability inventory & precondition resolution (runner/PG/storage, D-15 rows)
+- [ ] 160-05-PLAN.md — SC1–SC4 reconciliation & joint owner freeze sign-off (D-19)
 
 ### Phase 161: WAL-02 Commit & Fresh-Reader Contract
 **Goal**: The db-adapter owns commit completion and fresh-reader visibility — a post-commit write is always visible to a new independent reader on the same database, on both engines, retiring the WAL-02 standing watch by fix.

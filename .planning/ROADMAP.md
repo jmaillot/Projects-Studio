@@ -12,7 +12,7 @@
 - [x] **Phase 156: Restore Lock & Outbox Chase (two independent proofs)** - Root-cause and fix the restore-overwrite :882 restore_lock and :1003 outbox-claims transients as two distinct effect boundaries (completed 2026-12-06)
 - [x] **Phase 157: Upload 413 Chase & Isolation Verdict** - Root-cause the uploadTooLarge 413 same-SHA divergence and take `isolated-result-unknown` to a definite verdict (completed 2026-12-06)
 - [x] **Phase 158: D-89 & WAL Dispositions** - Route the D-89 terminal bundle via the repaired `asReaderApi` seam for owner adjudication and close the Phase 147 WAL watch with a scoped replay (completed 2026-12-07)
-- [ ] **Phase 159: Disposition Ledger & Integrated Qualification** - Assemble the owner-reviewed ledger and qualify the candidate SHA on the unchanged ordinary gate
+- [x] **Phase 159: Disposition Ledger & Integrated Qualification** - Assemble the owner-reviewed ledger and qualify the candidate SHA on the unchanged ordinary gate (completed 2026-12-07)
 
 ## Phase Details
 
@@ -110,7 +110,7 @@
   2. Integrated qualification passes on the unchanged ordinary gate (baseline 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0) with reconciled totals and skip identities, plus lint/format/build and relevant engine parity
   3. Every shipped correction shows a 20/20 fresh no-retry attempt record plus matched fail-first/post-fix contrast at the exact candidate SHA, and first-attempt CI reds are preserved in the record — zero new flakes introduced, zero assertion weakening, zero rebaselining
 
-**Plans**: 3/3 plans executed — 159-01/159-02 sealed under D-21; 159-03 gap closure executed. Technical qualification: **qualified** at `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046` (2026-12-07, ledger verdict `qualified`). **Milestone v3.23 close: HELD** — owner receipt from 159-02 still binds; only a fresh attributable joint owner review of the revised packet can reconsider closure.
+**Plans**: 3/3 plans complete — 159-01/159-02 sealed under D-21; 159-03 gap closure executed. Technical qualification: **qualified** at `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046` (2026-12-07, ledger verdict `qualified`). **Milestone v3.23 close: HELD** — owner receipt from 159-02 still binds; only a fresh attributable joint owner review of the revised packet can reconsider closure.
 **Wave 1**
 - [x] 159-01-PLAN.md — Ingest the eight sealed dispositions, preserve first reds and proof, and freeze the historical skip reference and gate budget.
 
@@ -129,4 +129,4 @@
 | 156. Restore Lock & Outbox Chase | 3/3 | Complete    | 2026-12-06 |
 | 157. Upload 413 Chase & Isolation Verdict | 3/3 | Complete    | 2026-12-06 |
 | 158. D-89 & WAL Dispositions | 4/4 | Complete    | 2026-12-07 |
-| 159. Disposition Ledger & Integrated Qualification | 3/3 | In Progress|  |
+| 159. Disposition Ledger & Integrated Qualification | 3/3 | Complete    | 2026-12-07 |

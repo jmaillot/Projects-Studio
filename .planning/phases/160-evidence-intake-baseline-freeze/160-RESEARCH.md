@@ -266,16 +266,16 @@ df -h /tmp                          # quota inventory (observed: tmpfs 7.5G, ~4.
 | A2 | The `158-04-SUMMARY.md` and `*-HISTORICAL.md` files referenced by the ledger resolve at their cited paths | Code Examples / intake | Low — directory listing confirmed the evidence dir; individual sibling files not all opened this session |
 | A3 | Full (non-prefixed) values of the five protected handoff digests are recoverable from the upstream 158 records during intake | Code Examples | If only prefixes exist anywhere, the mapping table records prefix-level verification plus recomputed full hashes of the live files — acceptable per D-18 as long as honesty is preserved |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Where does the "frozen 33-name skip multiset reference file" physically live?**
+1. **Where does the "frozen 33-name skip multiset reference file" physically live?** (RESOLVED — Plan 160-01, Task 3)
    - What we know: the 159-LEDGER quotes its sha256 (`d5dc5eee…`) and states it was "precommitted" as the 159-01 frozen reference; scratch copies live in private `/tmp` dirs.
    - What's unclear: whether a committed reference file exists in-tree or whether the manifest must reconstruct it from the committed ledger §Historical skip reference (159-02 proved reconstruction reproduces the hash — 159-LEDGER.md:201).
-   - Recommendation: planner should include a Wave-0 task "locate or reconstruct the 33-name reference and verify sha256 == d5dc5eee…"; reconstruction from the committed ledger section is the documented fallback [VERIFIED: 159-LEDGER.md:201].
+   - Resolution: 160-01 Task 3 implements locate-or-reconstruct with sha256 verification (`d5dc5eee…`), reconstruction from the committed ledger section as the documented fallback [VERIFIED: 159-LEDGER.md:201].
 
-2. **Is a CI-class runner availability check in scope as an actual probe (gh workflow view) or only a documented confirmation?**
+2. **Is a CI-class runner availability check in scope as an actual probe (gh workflow view) or only a documented confirmation?** (RESOLVED — Plan 160-04, Task 1 + D-14 escalation row)
    - What we know: D-14 requires "a matching CI-class runner confirmed usable"; `gh` is installed and authenticated state unknown.
-   - Recommendation: record `gh` auth status as part of the inventory; if unauthenticated, escalation row.
+   - Resolution: 160-04 Task 1 records `gh auth status` as part of the facts-only inventory; if unauthenticated, the D-14 escalation row is recorded (owner-gated, non-blocking per D-16).
 
 ## Environment Availability
 

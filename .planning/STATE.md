@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 161
 current_phase_name: WAL-02 Commit & Fresh-Reader Contract
 status: executing
-stopped_at: Phase 161 context gathered
-last_updated: "2026-12-07T18:10:02.088Z"
-state_head: 3cbe4e5e0012cba65ecd24276823bef43a7e0c5d
+stopped_at: Completed 161-01-PLAN.md
+last_updated: "2026-12-07T18:25:34.418Z"
+state_head: 531abe9bcc66b900f69cf6fbb947b2ba6081835b
 progress:
   total_phases: 8
   completed_phases: 1
   total_plans: 10
-  completed_plans: 5
+  completed_plans: 6
   percent: 13
 ---
 
@@ -24,13 +24,13 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server (server.js ~14k lines), Vite SPA under src/, dual-engine SQLite/Postgres, backup/restore (local+S3+FTP+SMB), OIDC SSO, bilingual wiki, MCP agent surface (64 tools).
 
-**Current focus:** Phase 160 — Evidence Intake & Baseline Freeze
+**Current focus:** Phase 161 — WAL-02 Commit & Fresh-Reader Contract
 
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 161 (WAL-02 Commit & Fresh-Reader Contract) — READY TO EXECUTE
-**Plan:** all 5 complete — VERIFICATION PASSED
+**Phase:** 161 (WAL-02 Commit & Fresh-Reader Contract) — EXECUTING
+**Plan:** 2 of 5
 **Status:** Ready to execute
 
 **Progress:**[█░░░░░░░░░] 13%
@@ -49,6 +49,11 @@ progress:
 | Requirements mapped | 13/13 |
 | Plans executed | 0 |
 | Gate status | green (v3.23 close) |
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 161 P01 | 5m | 3 tasks | 6 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -73,6 +78,7 @@ progress:
 - WAL-02/D89-01 honest fixes may cross zero-DDL / infra constraints — flag at plan-phase if so.
 - Verify-don't-reimplement for DEBT-01/DEBT-02 (independently corroborated by two researchers).
 - v3.23 evidence is append-only: verify seals at original refs; new dispositions appended, never rewritten.
+- [Phase 161]: 161-01 owner gates: local Docker postgres approved as non-matrix real-PG vehicle; CI lane unavailable (local-only campaign); release identity resolved via route (a) upstream with byte correspondence vs 7a6eb2a4…
 
 ### Todos
 
@@ -86,9 +92,9 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T16:21:10.929Z
-**Stopped at:** Phase 161 context gathered
-**Resume file:** .planning/phases/161-wal-02-commit-fresh-reader-contract/161-CONTEXT.md
+**Last session:** 2026-12-07T18:25:34.375Z
+**Stopped at:** Completed 161-01-PLAN.md
+**Resume file:** None
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).
 **Next action:** Owner approval, then `/gsd-plan-phase 160`.

@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
-current_plan: Not started
+current_plan: 2
 status: in-progress
-stopped_at: Phase 159 context gathered
-last_updated: "2026-12-07T06:38:40.434Z"
-state_head: 676611e0a6e6c890ed88e074ef521c4b32de9715
+stopped_at: Completed 159-01-PLAN.md
+last_updated: "2026-12-07T07:29:28.176Z"
+state_head: ed51751dbcd7642c60982382672c4349211a715d
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 14
-  completed_plans: 14
+  total_plans: 16
+  completed_plans: 15
 current_phase: 159
 current_phase_name: Disposition Ledger & Integrated Qualification
 ---
@@ -26,8 +26,8 @@ current_phase_name: Disposition Ledger & Integrated Qualification
 
 ## Current Position
 
-Current Plan: Not started
-Total Plans in Phase: 4
+Current Plan: 2
+Total Plans in Phase: 2
 
 - **Phase:** 157 (Upload 413 Chase & Isolation Verdict) — 4th of 6 (154–159) — **COMPLETE (2026-12-06)**
 - **Plan:** 157-01 ✅, 157-02 ✅ (owner decision DEC-157-02-FLK-06), 157-03 ✅ — all closed; **158-01 ✅, 158-02 ✅, 158-03 ✅, 158-04 ✅** — Phase 158 plans complete (phase gate pending)
@@ -61,6 +61,7 @@ Total Plans in Phase: 4
 | Phase 158 P02 | ~45min | 3 tasks | 68 files |
 | Phase 158 P03 | ~27min | 2 tasks | 9 files |
 | Phase 158 P04 | ~12min | 3 tasks | 5 files |
+| Phase 159 P01 | 8m16s | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -94,6 +95,7 @@ Total Plans in Phase: 4
 - [Phase 158]: 158-04: D-89 closure-record sealed — environment-class NOT fixed (DEC-158-D89 owner-deadline-applied), candidateSha=null, zero qualification invocations/proof credit, trigger verbatim; SC1 stays explicitly UNMET and phase acceptance on the repaired-seam criterion stays blocked (reconcile-gap semantics carried to Phase 159)
 - [Phase 158]: 158-04: WAL closure-record sealed independently — DEC-158-WAL permanent bounded non-fix on 40 separately accounted valid new normals (never blended with the historical 40+4), candidateSha=null, zero qualification slots, Phase 151 trigger verbatim, local recurrence actionable, standing watch NOT retired
 - [Phase 158]: 158-04: closure audit green (CLOSURE_AUDIT_OK) — both records joined read-only; skip canary green with all GSD_WAL_TRACE* scrubbed (exactly one named # SKIP, N=20); protected sources byte-identical task-start vs live (poll contract 3/0 + 1/2 unchanged); Phase 159 handoff contains NO candidates to compose from either lane
+- [Phase 159]: Ledger 159-01 built as pure sealed-evidence ingest (D-21): 8 rows, FLK-05 sole fixed row at exact SHA 67670df1, D89-01 SC1 UNMET, WAL-02 watch ACTIVE; skip reference ready (33 names, sha256-pinned), budget line frozen
 
 ### Phase 158 decisions (Wave 0)
 
@@ -121,9 +123,9 @@ Total Plans in Phase: 4
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T06:38:40.350Z
-**Stopped at:** Phase 159 context gathered
-**Resume file:** .planning/phases/159-disposition-ledger-integrated-qualification/159-CONTEXT.md
+**Last session:** 2026-12-07T07:29:28.092Z
+**Stopped at:** Completed 159-01-PLAN.md
+**Resume file:** None
 
 - **Last action:** Executed 158-04 (closure): D-89 closure-record sealed (commit 25727c57, `AUDIT_D89_OK stage=terminal`) and WAL closure-record sealed independently (commit 40c1fb56, `AUDIT_WAL_OK stage=terminal`); skip canary green (one named # SKIP with GSD_WAL_TRACE* scrubbed); `audit-closure` → `CLOSURE_AUDIT_OK`; protected sources byte-attested task-start vs live; 158-04-SUMMARY.md written with the exact-SHA Phase 159 handoff (`candidateSha=null` both lanes, no composition); ROADMAP (4/4 summaries), REQUIREMENTS (D89-01 ✅) and STATE updated.
 - **Next step:** Phase 159 (Disposition Ledger & Integrated Qualification) — ingest the two sealed 158 records (route files + qualification ledgers + hash-linked raw + verbatim triggers), integrate into the disposition ledger, run the unchanged ordinary `npm test` gate, and perform the P9 non-overwriting archive preflight. Phase 158's phase gate itself remains pending (SC1 retention documented).

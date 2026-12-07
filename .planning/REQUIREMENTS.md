@@ -25,8 +25,8 @@
 
 ### Qualification & Ledger
 
-- [ ] **QLG-01**: disposition ledger with all cause classes, confidence, evidence links, fix SHAs, owners, and reopening triggers; owner-reviewed at close
-- [ ] **QLG-02**: integrated qualification on the unchanged ordinary gate (baseline 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0); zero new flakes introduced by the fixes; first-attempt CI reds preserved
+- [x] **QLG-01**: disposition ledger with all cause classes, confidence, evidence links, fix SHAs, owners, and reopening triggers; owner-reviewed at close
+- [x] **QLG-02**: integrated qualification on the unchanged ordinary gate (baseline 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0); zero new flakes introduced by the fixes; first-attempt CI reds preserved
 
 ## Future Requirements (deferred)
 
@@ -51,5 +51,5 @@
 | D89-01 | Phase 158 | Complete |
 | WAL-02 | Phase 158 | Complete |
 | UPL-01 | Phase 157 | Complete (not reproduced in 30 isolated attempts — D-15 negative path; independent of FLK-06) |
-| QLG-01 | Phase 159 | Pending |
-| QLG-02 | Phase 159 | Pending |
+| QLG-01 | Phase 159 | Complete |
+| QLG-02 | Phase 159 | Complete |

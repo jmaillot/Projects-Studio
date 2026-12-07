@@ -642,16 +642,51 @@ function sqliteRun(sql, params) {
    interleave awaits, so concurrent SQLite tx calls serialize on a
    promise-queue mutex — one tx at a time, exactly the begin-immediate
    discipline server.js transaction() had (server.js:1964–1974). */
+/* WAL-02 hardening (161-DIAGNOSIS.md §7, owner Branch A authorization): make
+   the commit boundary explicit and observable — commit success is verified
+   before sqliteTx resolves and an ambiguous completion (exec('commit')
+   returned without error but the connection still reports an open
+   transaction) fails closed. Commit failure is distinguished from body
+   failure so the original error is never masked and rollback is attempted
+   exactly once per failure mode. No pragma change (D-03 freeze), no
+   checkpoint, wait, retry or replay credit (sealed contract). */
 let sqliteTxTail = Promise.resolve();
 function sqliteTx(fn) {
   const run = sqliteTxTail.then(async () => {
     sqlite.exec('begin immediate');
+    let committed = false;
     try {
       const out = await fn();
-      sqlite.exec('commit');
+      try {
+        sqlite.exec('commit');
+      } catch (commitErr) {
+        logLine('error', `[db] sqlite tx commit failed (code=${commitErr.code ?? 'NOSQLSTATE'}): ${commitErr.message}`);
+        try {
+          sqlite.exec('rollback');
+        } catch (rbErr) {
+          logLine('error', `[db] sqlite tx rollback after failed commit also failed (code=${rbErr.code ?? 'NOSQLSTATE'}): ${rbErr.message}`);
+        }
+        throw commitErr; // the ORIGINAL commit error propagates, never masked
+      }
+      committed = true;
+      if (sqlite.isTransaction) {
+        // Ambiguous completion: commit reported success but the transaction
+        // is still open. Fail closed — do NOT roll back (the commit may have
+        // landed); surface loudly so callers see the ambiguity.
+        const ambErr = new Error('[db] sqlite tx commit returned without error but transaction is still open (ambiguous commit completion) — failing closed');
+        logLine('error', ambErr.message);
+        throw ambErr;
+      }
+      logLine('debug', '[db] sqlite tx commit verified (transaction closed before resolve)');
       return out;
     } catch (err) {
-      sqlite.exec('rollback');
+      if (!committed) {
+        try {
+          sqlite.exec('rollback');
+        } catch (rbErr) {
+          logLine('error', `[db] sqlite tx rollback failed (code=${rbErr.code ?? 'NOSQLSTATE'}): ${rbErr.message}`);
+        }
+      }
       throw err;
     }
   });

@@ -1,21 +1,2 @@
-{
-  "kind": "seal",
-  "sealedAt": "2026-12-07T21:35:00Z",
-  "artifact": "162-CONTRACT-ADDENDUM.md",
-  "sha256": "7da6b177782ab00033411d6d00ca2f3ce713166cb9b4a32046670fd2196d0bb9",
-  "plan": "162-01",
-  "task": 1,
-  "adoptedByReference": [
-    ".planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md",
-    ".planning/phases/160-evidence-intake-baseline-freeze/160-CONTRACTS.md FLK-03",
-    ".planning/milestones/v3.23-phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-ROUTE.md",
-    ".planning/milestones/v3.23-phases/159-disposition-ledger-integrated-qualification/159-LEDGER.md"
-  ],
-  "coordinates": {
-    "sealedCandidate": "7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046",
-    "sealTimeHead": "5dc6e7e2a947fb67e366d47814dac0fac999de5e",
-    "actualUnfixedExecutableSha": "TO_BE_BOUND_AT_SOURCE_PIN_DECISION",
-    "correctedSha": "NOT_YET_EXISTING"
-  },
-  "zeroExecution": true
-}
+{"kind":"seal","sealedAt":"2026-12-07T21:35:00Z","artifact":"162-CONTRACT-ADDENDUM.md","sha256":"7da6b177782ab00033411d6d00ca2f3ce713166cb9b4a32046670fd2196d0bb9","plan":"162-01","task":1,"adoptedByReference":[".planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md",".planning/phases/160-evidence-intake-baseline-freeze/160-CONTRACTS.md FLK-03",".planning/milestones/v3.23-phases/155-port-ownership-chase-groups-config-api-eaddrinuse/155-ROUTE.md",".planning/milestones/v3.23-phases/159-disposition-ledger-integrated-qualification/159-LEDGER.md"],"coordinates":{"sealedCandidate":"7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046","sealTimeHead":"5dc6e7e2a947fb67e366d47814dac0fac999de5e","actualUnfixedExecutableSha":"TO_BE_BOUND_AT_SOURCE_PIN_DECISION","correctedSha":"NOT_YET_EXISTING"},"zeroExecution":true}
+{"kind":"decision","subject":"source-pin","approved":true,"sha":"878c85cdcb0b7e81ea4e4638b55ba46afbae9f88","tag":"v3.24.4","decidedBy":"@jmaillot","decidedAt":"2026-12-07T21:45:00Z","plan":"162-01","task":2,"route":"D-10 route (a) upstream only — owner-selected create-heal route; healing commit authored by owner on main, metadata-only scope byte-audited by executor before this row","audit":{"fourSurfacesAgree":true,"healDiffVsParentFiles":["CHANGELOG.md","package-lock.json","test/release-identity.test.mjs"],"healLockChangedLines":2,"assertionSemanticsChanged":false,"seamDiffVsCandidate7a6eb2a4":"exit 0","e2eServerGuardUnchanged":true,"releaseIdentityTestAtHeal":{"tests":2,"pass":2,"fail":0,"exit":0},"nonPlanningDeltaVsCandidate":["CHANGELOG.md","db-adapter.mjs","eslint.config.js","package-lock.json","package.json","test/release-identity.test.mjs","test/wal-visibility-trace.test.mjs"]},"ciRun":"47924476301 in_progress at decision time (non-blocking)","priorAttempts":"gate presented interactively twice; owner approval intent recorded before concrete SHA arrived; decision row appended only after SHA verified"}

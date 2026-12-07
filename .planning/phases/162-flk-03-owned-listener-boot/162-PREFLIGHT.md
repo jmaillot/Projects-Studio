@@ -70,7 +70,34 @@ The sealed candidate `7a6eb2a4…` cannot serve as the executable baseline direc
 
 Durable restricted raw logs (per-run stdout/stderr/trace JSONL) will live outside the run checkout in `/tmp/opencode/phase162-raw-<runid>/` (private, non-durable scratch, owner-machine only), with sha256 + byte counts recorded in manifest rows; only reviewed, allowlisted rows and hashes enter `evidence/`. Published views carry no env dumps, credentials, response bodies or raw fixture paths.
 
-## 6. Decision record
+## 6. Decision record — RESOLVED (2026-12-07, owner answer in conversation)
 
-Owner decision: **PENDING — awaiting explicit answer in conversation.**
-On answer, append `kind=decision, subject=source-pin, approved=<bool>, sha=<40-hex or null>, decidedBy=@jmaillot, scope=release-identity upstream route (a)` to the evidence manifest, then run the Task 2 verify.
+**Owner selected the create-heal route and supplied the clean upstream SHA.** Healing commit `878c85cdcb0b7e81ea4e4638b55ba46afbae9f88` (tag `v3.24.4`, on main, parent `3c635ec1`). Decision row appended to the evidence manifest with `approved: true` AFTER the executor byte-audit below. (Provenance note: the gate was presented interactively twice; owner approval intent preceded the concrete SHA; the row was written only after the SHA was supplied and independently verified.)
+
+## 7. Heal-commit byte audit (executor, read-only, at the heal checkout)
+
+**Four surfaces agree at `878c85cd` (all 3.24.2):**
+
+| Surface | Value at heal |
+|---|---|
+| package.json `version` | 3.24.2 |
+| test pin literal | `'3.24.2'` |
+| CHANGELOG first heading | `## [3.24.2] — 2026-12-07 — Phase 161 WAL-02 commit & fresh-reader contract shipped (v3.24.2, v3.24.3)` |
+| package-lock root + `packages[""]` | 3.24.2 / 3.24.2 |
+
+**Heal diff vs parent `3c635ec1`:** exactly 3 files, metadata only —
+- `package-lock.json`: exactly 2 changed lines (root + `packages[""]` version 3.22.1→3.24.2); no other lines; this settles the pre-existing dirty-lock delta (working tree now clean, nothing dirty).
+- `test/release-identity.test.mjs`: pin literal `'3.22.2'`→`'3.24.2'` + message text update only; **assertion semantics unchanged** (same five checks/surfaces; diff filter for non-version-literal changed lines = the 2 replaced literal/message lines, nothing structural).
+- `CHANGELOG.md`: new `## [3.24.2]` first section (Phase 161 ship + v3.24.3 post-fix + heal record); prior sections untouched.
+
+**Correspondence vs sealed candidate `7a6eb2a4…` at the heal checkout:**
+- Seam (`server.js`, `test/helpers/server.mjs`, `test/groups-config-api.test.mjs`, `test/group-mappings-api.test.mjs`): `git diff --exit-code` → **exit 0** (re-verified at the heal).
+- `test/e2e-server-guard.test.mjs`: unchanged (freePort consumer intact).
+- Non-planning delta (full list, 7 files): `CHANGELOG.md`, `db-adapter.mjs`, `eslint.config.js`, `package-lock.json`, `package.json`, `test/release-identity.test.mjs`, `test/wal-visibility-trace.test.mjs` — the six previously attributed files plus `package-lock.json` (now 3.24.2 vs the candidate-era 3.22.1: release metadata only, no dependency graph change — dependency stanzas byte-identical except the two version lines).
+- Inherited Phase 161 deltas (`db-adapter.mjs`, `test/wal-visibility-trace.test.mjs`, `eslint.config.js`): gate-attested at `eec55ca2…` (161-05, skip-multiset digest exact match); no boot/listen-path changes — no relevance to the FLK-03 failing stage; disclosed for contrast comparability.
+
+**Measured green:** `node --test test/release-identity.test.mjs` at the heal bytes → 2 pass / 0 fail, exit 0. CI run `47924476301` on the tag: **in_progress** at decision time (non-blocking; status to be noted, never awaited as a gate).
+
+## 8. Baseline binding (consequence of the decision)
+
+The **actual unfixed executable SHA** for every hunt/calibration/proof launch is bound to `878c85cdcb0b7e81ea4e4638b55ba46afbae9f88`. Later drivers validate this pin before every launch (T-162-01). Machine/conditions for runs: local workstation, Linux 7.0.0-44-generic, Node v24.21.0, npm 11.19.0, iproute2 ss 6.19.0, no service opt-ins, no sensitive env vars present. Raw-log retention per §5. The corrected (fix) SHA remains a future fourth coordinate. No intervening upstream drift between hunt and correction is permitted on this binding; any drift reopens the gate.

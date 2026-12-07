@@ -1,0 +1,136 @@
+# 163-DIAGNOSIS.md — FLK-04 restore-lock `:882` release lifecycle diagnosis
+
+```
+Sealed diagnosis note (163-01 Task 3, D-08 / 161-CONTEXT D-04 pattern).
+This note GATES plans 163-02 and 163-03: no product-byte edit for FLK-04
+may land while this note exists in its sealed form — the seal (manifest
+line 1, evidence/163-EVIDENCE-MANIFEST.jsonl) carries the sha256 of these
+exact bytes; any later edit invalidates the seal and is an append-only
+amendment, never an in-place rewrite.
+Written on diagnosis-side files ONLY; zero product bytes touched.
+```
+
+## GATE status: CLOSED — the fix is NOT yet authorized
+
+**This note is the GATE over plans 163-02 and 163-03.** Per D-08 (strict fail-first
+gating), the qualifying `:882` red — fresh traced, identity-complete (D-09), anchor-
+equivalent bytes per the sealed 160 CONTRACTS §FLK-04 — must be captured BEFORE any
+token-model change lands.
+
+**The qualifying red was NOT captured.** The reopened budget (2026-12-06 owner ruling,
+routed to this phase: 2 session-cycles, ≤30 isolated traced exact-name launches, never
+extended mid-plan) was executed to honest exhaustion: **30/30 slots consumed, 1 of 2
+session-cycles used, zero `:882` reds observed**. Capture conditions were never relaxed,
+no retry was masked, the budget was never extended (D-07).
+
+**Consequence:** the gate stays CLOSED. Plans 163-02/163-03 must NOT edit `server.js`
+or `export/restore.js` on the strength of this evidence. The owner must either (a)
+authorize a fresh diagnosis budget / an alternative predeclared capture shape (e.g. a
+traced full-suite-load replay — the historical red originated under suite load, see
+below), or (b) accept a revised gate per an append-only amendment to this note.
+
+## Fail-first campaign record (slots consumed / cap 30)
+
+| Item | Value |
+|---|---|
+| Budget cap (D-07 / 156-ROUTE reopened ruling) | ≤30 isolated traced exact-name launches, 2 session-cycles |
+| Slots consumed | **30 / 30** (1 harness-fault + 2 + 27, all recorded first-attempt, P4) |
+| Session-cycles used | **1 / 2** |
+| Qualifying `:882` reds | **0** |
+| TAP outcomes | 29/29 completed runs green at the exact named case (`1 tests / 1 pass / 0 fail`); 1 run unparsed (harness crash, pre-fix) |
+| Observer classifications (valid rows) | `clean-release` ×3 (identity-complete manifest rows) |
+| Refusals | 27 observer-fault refusals (harness defect, disclosed below) |
+| Baseline integrity (T-163-01) | every run asserted `git status --porcelain` empty on `server.js` / `export/restore.js` / `test/restore-overwrite.test.mjs` AND byte-identity with the sealed candidate pin `7a6eb2a4` on all three files (D-08 anchor-equivalence) — verified before every launch |
+
+### Harness-fault disclosure (honest record, never papered over)
+
+- **Slot 1** — the identity join crashed pre-fix (`routeRunIdDigest` ReferenceError)
+  after a completed launch; outcome row retained as `harness-fault`, slot consumed.
+- **Chase slots 4–30 (27 runs)** — a driver defect shared one raw scratch directory
+  across attempts, so every post-first join saw mixed-generation events and was
+  refused on identity-mismatch problems. The observer fault affected ONLY the
+  identity-join plane: red detection is TAP-level and was recorded per-run at capture
+  time — **all 27 were green, zero reds masked**. The defect is fixed (per-attempt
+  private scratch, budget re-read per iteration, 3-refusal circuit breaker, commit
+  `e151d756`); the budget was still consumed honestly (a faulty-observer launch is a
+  spent slot per P4) and no rerun was manufactured.
+
+## Observed evidence join (identity-complete rows, D-09)
+
+Three identity-complete capture rows sealed in `evidence/163-EVIDENCE-MANIFEST.jsonl`
+(all at candidate-pin-equivalent bytes; run coordinates per sealed 160 contract —
+candidate `7a6eb2a4…` + HEAD pins `f61ca76a`/`0cce8338` + stage `isolated-traced` +
+attempt ids):
+
+| Slot | Attempt | Run/token (sha16) | Claim CAS | Committed release (witness) | Actual `:882` read | In-process completion | Class |
+|---|---|---|---|---|---|---|---|
+| 2 | `163-flk04-slot2-1796684457115` | `f5573775f74d7cd5` | changes=1 @wall …458018, claimant digest `6d69f77c00a6f327` | @…458102, `actual-882-read-independent-connection` | present, claimed_by **null** @…458102 | observed (done …458064 ≤ release …458064) | `clean-release` |
+| 3 | `163-flk04-slot3-1796684476143` | `3b5dc6f730550e2d` | changes=1 @wall …477039, claimant digest `6bbd019258607aeb` | @…477086, `sidecar-readOnly-sample` | present, claimed_by **null** @…477125 | observed (done = release …477086) | `clean-release` |
+| 4 | `163-flk04-slot4-1796684494485` | `3b776397bac49486` | changes=1 @wall …495387, claimant digest `10ce5c0bd033887e` | @…495472, `actual-882-read-independent-connection` | present, claimed_by **null** @…495472 | observed (done …495433 < release …495434) | `clean-release` |
+
+Every observed lifecycle classified `clean-release` — the release CAS committed by its
+own holder before the actual `:882` read, which saw null. Notably, in-process
+completion ordering shows `done` and `release` landing within the same millisecond or
+release one tick after done (slot 4: release strictly AFTER done in-process, yet still
+committed before the reader's `:882` read reached the lock) — the finish-then-release
+window is real but closed before the isolated reader arrives.
+
+## SC1 discrimination framework — mapped to the frozen 156 vocabulary
+
+The four release-failure classes the correction must discriminate (CONTEXT.md SC1),
+each mapped to the byte-identical 156 classification vocabulary term it will be
+observed as:
+
+| SC1 class | 156 vocabulary term | Discriminator at the `:882` join |
+|---|---|---|
+| **late** release | `late` | same generation (claimant + claimed_at) still held AT the actual `:882` read, then cleared by its own committed CAS (release CAS wall > read wall) |
+| **ineffective** release | `leak` | same generation still held through observed in-process completion, with an explained absent/failed release CAS (or `changes=0` — the D-06 loud-loss signature) |
+| **foreign** release | `distinct` | the claim present at the actual read differs from the joined claim generation (actor or claimed_at) — a different holder freed or replaced it |
+| **invisible** release | `visibility-indeterminate` | a committed release already preceded the actual read, yet the read saw a claim — stale reader view, never a leak by itself |
+
+(The fifth 156 term, `clean-release`, is the passing shape — release committed by its
+own holder before the actual read, which saw null. Terms are byte-identical to the
+frozen 156-01 header and were never rewritten.)
+
+## Root-cause surfaces (statically verified at the cited coordinates, bytes identical to candidate pin `7a6eb2a4`)
+
+1. **Identity surface** — `server.js:6940-6947` (read verbatim this session): the CAS
+   trio keys the lock on `userId`. `releaseRestoreLock(userId)` matches
+   `claimed_by = userId`, so two attempts by the same user store the same claimant and
+   either attempt's release can free the other's lock — a **foreign**-release shape
+   structurally possible, invisible, and unattributable today.
+2. **Ordering surface** — `export/restore.js:1879-1892` (read verbatim): the success
+   path awaits the terminal run-row commit (`emitRestoreEvent {kind:'finish'}`) and
+   only then releases; identical pattern at `export/restore.js:2122` (project branch).
+   A reader resolving the done poll inside that window sees `done` while the lock is
+   still claimed — the **late** shape of the `:882` assert
+   (`test/restore-overwrite.test.mjs:882`, "the lock released").
+3. **Silent-loss surface** — `export/restore.js:1917-1923` (read verbatim): the unit's
+   `release()` swallows release errors (`catch { /* best-effort */ }`) and callers
+   ignore the `releaseRestoreLock` boolean — an **ineffective** release is currently
+   invisible to evidence (D-06 will make CAS loss loud).
+
+**Honest caveat:** these surfaces are code-verified, but the `late` mechanism is NOT
+confirmed by a captured red — the isolated traced shape closed the window 30/30 times.
+The historical red (Phase 150 full-suite log, sha256 `f88368d6…bf002ae`, independently
+validated in 156-02 against `:867:1` / `:882:12`) originated under full-suite load;
+the isolated traced shape may be structurally unable to reproduce it, which is itself
+diagnostic signal (the window closes within one scheduler tick without suite load).
+
+## Budget consumed
+
+**Slots: 30 used / cap 30. Session-cycles: 1 used / cap 2.** The budget is exhausted;
+no further capture launches are authorized under D-07 ("never extended mid-plan").
+Any further chase requires an owner ruling (fresh budget or predeclared alternative
+shape) recorded as an append-only amendment to this note or its successor.
+
+## What 163-02/163-03 may do while the gate is CLOSED
+
+Nothing on product bytes. Permitted: further diagnosis-side work, planning, and this
+note's append-only amendments. The moment a qualifying red exists (identity-complete,
+sealed in the manifest), an amendment recording it re-opens the gate and the sealed
+correction plans may proceed against it.
+
+---
+
+*Phase: 163-FLK-04 Restore Lock Lifecycle · Plan: 163-01 Task 3 · Sealed: 2026-12-08*

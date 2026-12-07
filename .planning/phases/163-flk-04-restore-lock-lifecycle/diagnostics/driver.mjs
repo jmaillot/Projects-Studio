@@ -715,7 +715,7 @@ function cmdSealDiagnosis() {
     process.exit(1);
   }
   const rows = readJsonl(MANIFEST);
-  if (Array.isArray(rows)) {
+  if (!Array.isArray(rows)) {
     console.error('FATAL: manifest has a corrupt line — append/seal discipline requires a parseable ledger');
     process.exit(1);
   }
@@ -783,7 +783,7 @@ function cmdAudit(args) {
 
   const digest = fileDigest(DIAGNOSIS);
   const rows = readJsonl(MANIFEST);
-  if (Array.isArray(rows)) problems.push('manifest has a corrupt line');
+  if (!Array.isArray(rows)) problems.push('manifest has a corrupt line');
   else {
     const seal = rows.find(r => r.kind === 'seal');
     if (!seal) problems.push('manifest carries no seal row for the diagnosis note');
@@ -796,7 +796,8 @@ function cmdAudit(args) {
     console.error('DIAGNOSIS_AUDIT_REFUSED:\n  - ' + problems.join('\n  - '));
     process.exit(1);
   }
-  console.log(`DIAGNOSIS_AUDIT_OK seal=${digest} gates=163-02,163-03 budget=${budgetState(Array.isArray(readAttempts()) ? readAttempts() : readAttempts().rows).slots}/${SLOT_CAP} slots`);
+  const attempts = readAttempts();
+  console.log(`DIAGNOSIS_AUDIT_OK seal=${digest} gates=163-02,163-03 budget=${budgetState(Array.isArray(attempts) ? attempts : attempts.rows).slots}/${SLOT_CAP} slots`);
   process.exit(0);
 }
 

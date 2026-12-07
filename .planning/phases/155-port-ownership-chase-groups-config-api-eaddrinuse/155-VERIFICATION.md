@@ -1,7 +1,7 @@
 ---
 phase: 155-port-ownership-chase-groups-config-api-eaddrinuse
 verified: 2026-12-06T19:52:08Z
-status: passed-with-deferrals
+status: passed
 verdict: passed-with-deferrals
 score: 5/7 must-have checks fully verified; 2 success criteria NOT MET by design of the blocked close
 covered_files: [

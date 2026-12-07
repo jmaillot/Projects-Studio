@@ -2,18 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v3.23
 milestone_name: "[Leftovers Sweep — Transient Chase & Retained Items]"
-current_plan: 4
+current_plan: Not started
 status: in-progress
-stopped_at: Completed 158-04-PLAN.md
-last_updated: "2026-12-07T01:05:00.000Z"
-state_head: 40c1fb56ea1759bba75ac409b3f595cd64ea3298
+stopped_at: Phase 158 complete, ready to plan Phase 159
+last_updated: "2026-12-07T01:25:25.695Z"
+state_head: 7ca1e7cfdb510944134f2bd93c9d6dedf96616ce
 progress:
   total_phases: 6
-  completed_phases: 3
+  completed_phases: 5
   total_plans: 14
-  completed_plans: 12
-current_phase: 158
-current_phase_name: D-89 & WAL Dispositions
+  completed_plans: 14
+  percent: 83
+current_phase: 159
+current_phase_name: Disposition Ledger & Integrated Qualification
 ---
 
 # STATE.md — Projects Studio
@@ -26,7 +27,7 @@ current_phase_name: D-89 & WAL Dispositions
 
 ## Current Position
 
-Current Plan: 4
+Current Plan: Not started
 Total Plans in Phase: 4
 
 - **Phase:** 157 (Upload 413 Chase & Isolation Verdict) — 4th of 6 (154–159) — **COMPLETE (2026-12-06)**
@@ -122,7 +123,7 @@ Total Plans in Phase: 4
 ## Session Continuity
 
 **Last session:** 2026-12-07T01:05:00.000Z
-**Stopped at:** Completed 158-04-PLAN.md
+**Stopped at:** Phase 158 complete, ready to plan Phase 159
 **Resume file:** .planning/phases/158-d-89-wal-dispositions/158-04-SUMMARY.md
 
 - **Last action:** Executed 158-04 (closure): D-89 closure-record sealed (commit 25727c57, `AUDIT_D89_OK stage=terminal`) and WAL closure-record sealed independently (commit 40c1fb56, `AUDIT_WAL_OK stage=terminal`); skip canary green (one named # SKIP with GSD_WAL_TRACE* scrubbed); `audit-closure` → `CLOSURE_AUDIT_OK`; protected sources byte-attested task-start vs live; 158-04-SUMMARY.md written with the exact-SHA Phase 159 handoff (`candidateSha=null` both lanes, no composition); ROADMAP (4/4 summaries), REQUIREMENTS (D89-01 ✅) and STATE updated.

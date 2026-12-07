@@ -11,7 +11,7 @@
 - [x] **Phase 155: Port Ownership Chase (groups-config-api EADDRINUSE)** - Root-cause and fix the :35055 EADDRINUSE transient with an owned bind/teardown discriminator (completed 2026-12-06 — **closed as blocked**: chase keep-open, FLK-03 not fixed, no mechanism captured in 722 boots; reopening trigger recorded in 155-ROUTE.md)
 - [x] **Phase 156: Restore Lock & Outbox Chase (two independent proofs)** - Root-cause and fix the restore-overwrite :882 restore_lock and :1003 outbox-claims transients as two distinct effect boundaries (completed 2026-12-06)
 - [x] **Phase 157: Upload 413 Chase & Isolation Verdict** - Root-cause the uploadTooLarge 413 same-SHA divergence and take `isolated-result-unknown` to a definite verdict (completed 2026-12-06)
-- [ ] **Phase 158: D-89 & WAL Dispositions** - Route the D-89 terminal bundle via the repaired `asReaderApi` seam for owner adjudication and close the Phase 147 WAL watch with a scoped replay
+- [x] **Phase 158: D-89 & WAL Dispositions** - Route the D-89 terminal bundle via the repaired `asReaderApi` seam for owner adjudication and close the Phase 147 WAL watch with a scoped replay (completed 2026-12-07)
 - [ ] **Phase 159: Disposition Ledger & Integrated Qualification** - Assemble the owner-reviewed ledger and qualify the candidate SHA on the unchanged ordinary gate
 
 ## Phase Details
@@ -90,7 +90,7 @@
   2. The WAL watch runs the standing `GSD_WAL_TRACE=1` harness with validated JSONL (writer-API-confirmed commit, fresh independent reader, held-snapshot and rollback controls, checkpoints only after observations) and yields an explicit final decision: a fix if the replay reproduces the visibility defect, or a permanent disposition with reopening trigger
   3. Neither disposition touches the db-adapter, pg/schema, or the named default-off WAL test skip; the 40 historical qualifying replays are reported separately from new results and controls
 
-**Plans**: 4/4 plans executed
+**Plans**: 4/4 plans complete
 - [x] 158-01-PLAN.md
 - [x] 158-02-PLAN.md
 - [x] 158-03-PLAN.md
@@ -120,5 +120,5 @@
 | 155. Port Ownership Chase | 3/3 | Complete (blocked close — FLK-03 keep-open) | 2026-12-06 |
 | 156. Restore Lock & Outbox Chase | 3/3 | Complete    | 2026-12-06 |
 | 157. Upload 413 Chase & Isolation Verdict | 3/3 | Complete    | 2026-12-06 |
-| 158. D-89 & WAL Dispositions | 4/4 | In Progress|  |
+| 158. D-89 & WAL Dispositions | 4/4 | Complete    | 2026-12-07 |
 | 159. Disposition Ledger & Integrated Qualification | 0/? | Not started | - |

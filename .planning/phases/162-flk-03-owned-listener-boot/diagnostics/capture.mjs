@@ -26,7 +26,6 @@
  *     raw fixture paths — fixtures reduced to opaque tokens upstream).
  */
 import { execFile } from 'node:child_process';
-import * as cp from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -186,29 +185,11 @@ if (TRACE_ON && TRACE_DIR) {
     return origClose.apply(this, args);
   };
 
-  const origSpawn = cp.spawn;
-  cp.spawn = function tracedSpawn(cmd, argv, opts) {
-    const cmdBasename = path.basename(String(cmd));
-    const targetBasename = Array.isArray(argv) && argv[0] ? path.basename(String(argv[0])) : null;
-    const child = origSpawn.apply(this, [cmd, argv, opts]);
-    const childPid = child.pid ?? null;
-    emit({
-      event: 'spawn-request',
-      cmdBasename,
-      targetBasename,
-      childPid,
-      spawnStart: childPid ? (procStat(childPid)?.start ?? null) : null,
-      cwdBasename: opts && opts.cwd ? path.basename(String(opts.cwd)) : null,
-      detached: !!(opts && opts.detached),
-    });
-    if (childPid) {
-      child.once('exit', (code, signal) => {
-        /* worker-side observation of the child terminal state (never consuming) */
-        emit({ event: 'child-exit', childPid, code: code ?? null, signal: signal ?? null });
-      });
-    }
-    return child;
-  };
+  /* OBSERVER LIMIT (verbatim 155 discipline): ESM named imports of builtins bind
+   * at link time, so child_process.spawn cannot be monkey-patched without byte
+   * changes. Spawn-side observation is behavioral instead: child-side preload
+   * events (pre-bind / bind-error / listen / child-self-exit) plus the helper's
+   * own boot outcome — never an in-process spawn hook. */
 
   process.once('exit', (code) => {
     emit({ event: 'child-self-exit', code: code ?? null, exitCode: process.exitCode, signalCode: process.signalCode });

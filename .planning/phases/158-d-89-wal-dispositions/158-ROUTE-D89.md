@@ -86,6 +86,16 @@ below the marker as they close.
 
 <!-- observed-outcomes: append-only below this line -->
 
+### Observed — Cycle 1 isolated + whole-routes, Cycle 2 paired, induction gap (2026-12-07, Task 158-02-02)
+
+- **Watch complete: 30/30 slots consumed, 30/30 eligible natural greens, zero matching natural reds, zero invalids, zero non-observing outcomes.** Per cycle:
+  - Cycle 1 isolated (`C1-I02`…`C1-I10`, 9 slots): exit 0, named case executed+passed (`named=true/false`), isolated fresh process, retries=0 — 9 eligible greens.
+  - Cycle 1 whole-routes (`C1-R01`…`C1-R05`, 5 slots): exit 0, complete whole-suite shape (22/22 pass, 0 fail, 0 skipped, 0 cancelled) — 5 eligible greens.
+  - Cycle 2 paired (`C2-P01`…`C2-P15`, 15 slots): exit 0, complete paired shape (32/32 pass, `--test-concurrency=2 --test-timeout=120000`), 21.9–22.1 s each — 15 eligible greens.
+- **Grant condition met** (exactly 30 eligible natural greens, no matching red) → `d89-induce` run **exactly once** (`D89-INDUCE-01`, private detached anchor `91f0fc8f`, hashed one-hunk overlay, 180 s watchdog).
+- **Failed induction — auditable gap, NOT a second induction.** The induced invocation failed in **Boot A setup** (server did not start; `ERR_MODULE_NOT_FOUND: @office-kit/xlsx` — the private anchor tree had no dependency link): the overlay and the poll seam were **never exercised**, no bundle exists, classification `no-bundle`, exit 1. Overlay reverted + re-attested (`overlayReverted=true`), private tree removed, no lingering process, zero installs performed. Per the sealed contract ("run d89-induce exactly once; a failed induction stays an auditable gap, not a second induction") the slot stays consumed and was NOT re-run. Deviation fix (dormant): `d89Induce` now derives a `node_modules` symlink to the installed tree after re-proving manifests anchor-identical (157 precedent; T-158-SC — zero installs); the fix is inert unless an owner explicitly authorizes any future induction.
+- **Net terminal-evidence state: explicit SC1 gap.** No full instance-seam terminal bundle exists (natural red never occurred in the frozen window; the one permitted induced capture is consumed on a setup defect). Protected sources, poll contract (`timeoutMs: 60000` = 3/0, `setTimeout(tick, 40)` = 1/2), and all route/recipe/budget seals unchanged throughout; gates after fix: `CONTROLS_OK spawns=0 campaignRows=0` (60/60), `PREFLIGHT_OK checkpoint=verified`, `AUDIT_D89_OK stage=slot`, `AUDIT_D89_OK stage=capture` (rows=94). The gap routes to the immediate owner checkpoint (DEC-158-D89) — no extra measurement authorized.
+
 ### Observed — C1-I01 (2026-12-06T23:55:18Z, Task 158-02-01, tracer)
 
 - Slot `C1-I01` (cycle 1, `C1-ISOLATED-INSTANCE`, isolated, retries=0): exit 0 — **eligible natural green**. The named case `89-05 DR route phrase matrix` executed and passed (1188.7 ms); no bundle emitted, no D-89 observation, zero credit. Raw: `evidence/d89/raw/C1-I01/` (stdout sha256 `ce5a8525…e7e5237`, stderr empty). Ledger chain: intent → raw outcome → original outcome row + append-only corrective classification row (parser fix, below). The slot was NOT re-run — no retries, raw evidence retained.

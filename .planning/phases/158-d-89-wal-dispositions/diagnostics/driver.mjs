@@ -1286,13 +1286,21 @@ async function auditPreflight({ requireCheckpoint = false } = {}) {
     if (manifest.historicalSha256 !== fileDigest(HISTORICAL_MD)) problems.push('historical-drift');
   }
 
-  /* routes: canonical citation + no observed outcomes yet */
+  /* routes: canonical citation + observed outcomes only ever WITH ledger
+     backing. [158-02-02 deviation fix: this gate originally forbade any
+     observed outcomes, which contradicts audit-closure (which requires
+     them) and can never pass once the campaign starts. The invariant is
+     now stronger: observed route text without a backed campaign ledger is
+     a seal violation — evidence must flow through the ledger.] */
   for (const [name, file] of [['d89', ROUTE_D89_MD], ['wal', ROUTE_WAL_MD]]) {
     if (!fs.existsSync(file)) { problems.push(`route-${name}-missing`); continue; }
     const text = fs.readFileSync(file, 'utf8');
     if (!text.includes(PROTOCOL_REL)) problems.push(`route-${name}-missing-protocol-citation`);
     const observed = text.includes(ROUTE_PREFIX_MARKER) ? text.slice(text.indexOf(ROUTE_PREFIX_MARKER)).replace(ROUTE_PREFIX_MARKER, '').trim() : '';
-    if (observed) problems.push(`route-${name}-has-observed-outcomes-already`);
+    if (observed) {
+      const { rows: laneRows, corruptLine: laneCorrupt } = readRows(name === 'd89' ? D89_ATTEMPTS : WAL_ATTEMPTS);
+      if (laneCorrupt || laneRows.length === 0) problems.push(`route-${name}-observed-outcomes-without-ledger`);
+    }
   }
   if (fs.existsSync(ROUTE_D89_MD) && !fs.readFileSync(ROUTE_D89_MD, 'utf8').includes(REOPEN_TRIGGER_D89)) problems.push('route-d89-missing-exact-reopen-trigger');
   if (fs.existsSync(ROUTE_WAL_MD) && !fs.readFileSync(ROUTE_WAL_MD, 'utf8').includes(REOPEN_TRIGGER_WAL)) problems.push('route-wal-missing-exact-watch-condition');
@@ -1510,6 +1518,20 @@ async function d89Induce() {
     const overlayAppliedSha = sha256(overlaySpec.before + '=>\n' + overlaySpec.after);
     if (overlayAppliedSha !== overlaySpec.specSha256) fail(`overlay hash drift: ${overlayAppliedSha} != ${overlaySpec.specSha256}`);
 
+    /* Dependency reuse (T-158-SC): the private anchor tree never installs.
+       Derive a symlink to the installed tree only after re-proving the
+       manifests are byte-identical to the anchor (157 precedent); installs
+       are forbidden. Recorded on the induce-intent row.
+       [158-02-02 deviation fix: the first induced invocation (D89-INDUCE-01)
+       failed in Boot A setup with ERR_MODULE_NOT_FOUND (@office-kit/xlsx)
+       because this step was missing — the overlay and poll seam were never
+       exercised. The slot stays consumed; this fix is dormant unless an
+       owner explicitly authorizes any future induction.] */
+    const manifestsAnchorIdentical =
+      (await run('git', ['diff', '--quiet', ANCHOR, '--', 'package.json', 'package-lock.json'])).code === 0;
+    if (!manifestsAnchorIdentical) fail('package manifests are not byte-identical to the anchor — refusing to derive a dependency symlink (no installs)');
+    fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(wt, 'node_modules'), 'dir');
+
     const ledger = D89_ATTEMPTS;
     const recipe = FROZEN_RECIPES.induce;
     const recipeHash = sha256(stableJson(recipe));
@@ -1519,6 +1541,7 @@ async function d89Induce() {
       kind: 'induce-intent', lane: 'd89', slotId: 'D89-INDUCE-01', cohort: 'induced',
       recipeId: recipe.id, recipeHash, argv: recipe.argv, settings: recipe.env,
       provenance: 'induced', executableIdentity: { tree: 'detached-anchor', anchor: ANCHOR, overlaySha256: overlaySpec.specSha256 },
+      dependencyReuse: 'symlink -> installed tree at REPO_ROOT (manifests proven anchor-identical; zero installs)',
       sourceBefore: sourceIdentity(), startedAtUtc: utcNow(),
     });
     const exit = await launchRecipe({

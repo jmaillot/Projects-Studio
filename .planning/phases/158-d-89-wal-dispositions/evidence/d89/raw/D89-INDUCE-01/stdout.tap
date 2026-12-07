@@ -1,0 +1,40 @@
+✖ 89-05 DR route phrase matrix: missing / wrong / near-miss confirmPhrase → keyed confirmPhraseMismatch, ZERO state change (D-89-27/P8); exact RESTORE-INSTANCE triggers — on a fresh boot, refused attempts consume throttle tries (D-89-22) (125.70563ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 249.087596
+
+✖ failing tests:
+
+test at test/restore-instance.test.mjs:631:1
+✖ 89-05 DR route phrase matrix: missing / wrong / near-miss confirmPhrase → keyed confirmPhraseMismatch, ZERO state change (D-89-27/P8); exact RESTORE-INSTANCE triggers — on a fresh boot, refused attempts consume throttle tries (D-89-22) (125.70563ms)
+  Error: server did not start on http://127.0.0.1:43937 — child exited with code 1 (bind failure or boot error)
+  node:internal/modules/package_json_reader:331
+    throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+          ^
+  
+  Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@office-kit/xlsx' imported from /tmp/phase158-induce-VkGwnB/anchor-tree/export/xlsx.js
+      at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+      at packageResolve (node:internal/modules/esm/resolve:784:25)
+      at moduleResolve (node:internal/modules/esm/resolve:873:18)
+      at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+      at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+      at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+      at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+      at #resolve (node:internal/modules/esm/loader:687:17)
+      at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+      at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
+    code: 'ERR_MODULE_NOT_FOUND'
+  }
+  
+  Node.js v24.21.0
+  
+      at startServer (file:///tmp/phase158-induce-VkGwnB/anchor-tree/test/helpers/server.mjs:116:11)
+      at async bootWithInstanceArchive (file:///tmp/phase158-induce-VkGwnB/anchor-tree/test/restore-instance.test.mjs:591:15)
+      at async TestContext.<anonymous> (file:///tmp/phase158-induce-VkGwnB/anchor-tree/test/restore-instance.test.mjs:634:42)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)

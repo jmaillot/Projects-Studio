@@ -1,0 +1,30 @@
+✔ 89-02 boot (tracer): restore_runs + restore_lock exist with the D-89-2/D-89-31 columns; the lock is seeded once (395.687928ms)
+✔ 89-02 boot: a second boot on the same db path is a no-op (no duplicate seed, no schema error) (775.944566ms)
+✔ 89-02 boot sweep: planted running restore_runs rows become interrupted/failed with error; done/failed rows untouched (773.796717ms)
+✔ 89-02 boot sweep: a planted claimed restore_lock is released (770.885515ms)
+✔ 89-02 CAS: claim succeeds on a free lock; a second claim for another user fails leaving the row unchanged (448.904606ms)
+✔ 89-02 CAS: release is holder-checked — a non-holder release leaves the claim intact (451.91944ms)
+✔ 89-02 writer: start/update/fail persist the D-89-29 stage vocabulary verbatim with the 300-char error slice (442.551996ms)
+✔ 89-02 writer: finish lands status/stage done and persists summary; every trigger value round-trips (450.900853ms)
+✔ 89-02 writer: a planted writer exception (CHECK violation) never fails the caller — best-effort discipline (440.82188ms)
+✔ 89-02 mutual exclusion: a held restore lock refuses the manual backup trigger keyed + audited, no backup_runs row (D-89-1) (578.536395ms)
+✔ 89-04 trigger+poll: POST returns a fresh uuid immediately; the pipeline walks to done; current serves the stage verbatim then idle; the D-89-13 counter chain lands -restored then -restored-2 (773.507143ms)
+✔ 89-04 D-89-1 restore-side half: an active export refuses the restore trigger 409 backupRestoreInProgress + audited; a held lock refuses the same way (1934.272577ms)
+✔ 89-04 D-89-1: a held restore_lock refusal is audited on a quiet system (lock untouched by the refusal) (1032.382115ms)
+✔ 89-04 gates: a plain member gets 403 backupRoleRequired + audited; five refused tries are consumed, the sixth is 429 (661.15065ms)
+✔ 89-04 D-89-23 targeting matrix: project archive without a target / with a non-member target / operator with zero memberships all refuse restoreNoWorkspace BEFORE the lock claim; a live-member target restores (733.826443ms)
+✔ 89-04 D-89-33 at run level: an entry-gate-violating archive fails the run at validating with restoreEntryRejected persisted, zero rows, lock released (697.902451ms)
+✔ 89-04 stage CHECK enforcement: an invalid stage through the writer is refused by the schema — the row keeps its prior stage (443.919458ms)
+✔ 89-04 history: GET /api/backup/restore/runs is capped at 50 rows, newest-first (571.694585ms)
+✔ 89-05 mutual exclusion, overwrite direction: an active export refuses POST /api/backup/restore/overwrite 409 backupRestoreInProgress + audited; a held lock refuses the same way (2190.201264ms)
+✔ 95-04 overwrite route accepts project scope: Backup-Op member + exact live PROJECT name → 200; the run lands done; the target project is replaced verbatim with the other project untouched; audit token project (723.791015ms)
+✔ 95-04 overwrite route project scope: confirmName is validated against the LIVE PROJECT name server-side, BEFORE archive resolution — near-misses refuse keyed confirmPhraseMismatch; an unknown targetProjectId refuses 404 restoreTargetMissing (644.469513ms)
+✔ 95-04 overwrite route project-scope role matrix: a Backup Operator WITHOUT membership refuses restoreNoWorkspace; a Super Admin bypasses without membership; the guard chain order is unchanged (Restore-Op still 403 backupManageRequired) (893.85292ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21911.402236

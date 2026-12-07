@@ -909,7 +909,40 @@
 - Zero new dependencies, zero DDL, zero pin moves; suite baseline 3371 → 3384 tests (3351 pass / 0 fail / 33 skipped — the 33rd is the named default-off WAL harness).
 - Carried debt at close: D-89 retained (seam repaired, awaiting next occurrence), upload isolation `isolated-result-unknown`, Phase 147 WAL watch, four routed transient flakes.
 
+## Milestone: v3.23 — Leftovers Sweep — Transient Chase & Retained Items
+
+**Shipped:** 2026-12-07
+**Phases:** 6 (154–159) | **Plans:** 17
+
+### What Was Built
+- Eight-row disposition ledger (`159-LEDGER.md`) as pure sealed-evidence ingest: FLK-05 the sole fixed row (tx-join, red→green→20/20→gate 116/116 at `67670df1`), FLK-03/04/06 owner keep-open with verbatim triggers, D89-01 environment-class NOT fixed (SC1 explicitly UNMET by design), WAL-02 permanent bounded non-fix with standing watch ACTIVE.
+- Owner-directed hygiene repair (159-03): 625 lint errors → 0 source-only; candidate `7a6eb2a4` requalified on the unchanged gate (A2 full clean 3384/3351/0/33, 530 s, skip multiset exact, proof 20/20).
+- One attributable owner decision per gate: `flag-items` (159-02) → repairs → `confirm-close` (UAT joint review), receipts append-only in the ledger.
+- UPL-01 closed via D-15 negative path (30/30 isolated, zero reds); D-06 attestation EMPTY — zero new flake signatures across the milestone.
+
+### What Worked
+- Sealed-evidence discipline (D-21 ingest): the ledger was built read-only from sealed upstream records, so the close had a single review packet instead of six scattered evidence sets.
+- Receipt-only appends: every owner decision mutated the ledger by insertion only (verifiable via numstat), keeping reviewed revisions byte-intact.
+- Parallel verifier re-runs at close refreshed all four stale digests honestly (CLI fingerprint verb), matching the v3.22/v1.7 recipe.
+
+### What Was Inefficient
+- The P9 archive-collision preflight (154 same-slug destination) blocked the default archive route — caught read-only before any damage, but the collision existed because phase slugs collide between active and archived trees; a naming convention would avoid the special route.
+- Verifier subagents still cannot be trusted with digest computation — one stored a wrong digest (caught by recomputing with `verification.fingerprint`); the CLI verb remains the only authority.
+
+### Patterns Established
+- Manifest reseal protocol: driver fixes land under a versioned `reseal` block preserving the prior seal identity; historical ledger rows stay attributed to their launch-time driver.
+- Deferred-item resolution requires an explicit `status: resolved` field for the audit scanner — narrative resolution alone stays "open".
+
+### Key Lessons
+- Keep-open is a legitimate terminal state: three of ten requirements closed as owner keep-open with recorded triggers, and that is the honest verdict — not a gap to force.
+- Budget stop-rules (first full clean exit-0 ends the series) kept the gate cheap: both integrated qualifications ran exactly one attempt.
+
+### Cost Observations
+- Sessions: 2 days (2026-12-06 → 2026-12-07)
+- Notable: 138 commits in the milestone window, nearly all `.planning` evidence; product diff was server.js + 8 diagnostic modules (hygiene-only).
+
 ## Cross-Milestone Trends
+
 
 ### Process Evolution
 

@@ -1,6 +1,6 @@
 # Phase 159: Disposition Ledger & Integrated Qualification — Research
 
-**Researched:** 2026-12-07 · **Domain:** evidence integration and regression qualification · **Confidence:** HIGH for local source facts; unresolved owner/release questions are identified below.
+**Researched:** 2026-12-07 · **Domain:** evidence integration and regression qualification · **Confidence:** HIGH for local source facts; planning resolutions and execution-time decisions are identified below.
 
 <user_constraints>
 ## User Constraints (from CONTEXT.md)
@@ -193,9 +193,9 @@ No application-facing auth/session/crypto surface is planned. Apply input valida
 
 ## Assumptions Log and Open Questions
 
-- **Release metadata scope:** Release cannot satisfy both the unchanged Phase 159 tree and the later manifest/tag synchronization on the same exact SHA without explicit staging. Resolve post-phase release authorization, including how to synchronize all four surfaces under D-05, before pushing. Do not block ledger research or invent a release exemption. [VERIFIED: 159-CONTEXT.md:20,31,45; AGENTS.md:27-39; `test/release-identity.test.mjs`:29-55]
-- **159 execution identity and clean sentinel:** Exact measured HEAD will be determined at execution. Ask how to handle the known sentinel if zero untracked paths is interpreted literally; no silent cleanup. [VERIFIED: 159-CONTEXT.md:36; `154-01-SUMMARY.md`:63-66; local Git probe]
-- **D-15 wording and SQLite scope:** The most relevant measured PG evidence is 156 rather than ordinary 153 (which skipped PG), and the SQLite adapter suite is the recommended explicit D-15 measurement. If the owner meant a different historical PG artifact or a named broader SQLite suite, confirm it without changing the locked ordinary command. [VERIFIED: archived `153-EVIDENCE.md`:68-75 and actual candidate skip list; `156-QUALIFICATION.md`:25-37; 159-CONTEXT.md:34-35]
+- **RESOLVED — Release metadata scope:** `159-02-02` hands off a separately authorized post-phase release before any push, including synchronized version metadata and qualification of the changed release tree. Phase 159 makes zero version writes, pushes, or tags; the joint review does not authorize publication. [VERIFIED: 159-CONTEXT.md:20,31,45; AGENTS.md:27-39; `test/release-identity.test.mjs`:29-55]
+- **RESOLVED — Execution identity and `.gsd-allow-shrink`:** `159-02-01` records the measured HEAD at execution. If the untouched sentinel is the sole porcelain entry, record and recheck it as an administrative exception, not empty status. If literal-empty porcelain is required, pause before launching for owner-authorized handling; never hide, stage, or remove the sentinel unilaterally. [VERIFIED: 159-CONTEXT.md:36; `154-01-SUMMARY.md`:63-66; local Git probe]
+- **RESOLVED — D-15 wording and SQLite scope:** `159-02-01` separately measures SQLite via `node --test test/db-adapter.test.mjs`, outside the unchanged ordinary gate totals. Attribute Phase 153 to historical adapter/SQL scope, Phase 151 to contract-only parity, and the live PG matrix to Phase 156 at the exact FLK-05 fix SHA, citing checked byte correspondence without asserting a new PG run or zero product edits across 155–158. [VERIFIED: archived `153-EVIDENCE.md`:500-510; archived `151-WAL-TRACE-FINDING.md`:104-106; `156-QUALIFICATION.md`:25-37; 159-CONTEXT.md:34-35]
 
 ## Sources and Metadata
 

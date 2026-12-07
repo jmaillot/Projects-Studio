@@ -6,13 +6,13 @@ current_phase: 162
 current_phase_name: FLK-03 Owned Listener & Boot
 status: executing
 stopped_at: Phase 162 execution started (wave 1/5)
-last_updated: "2026-12-07T21:28:19.228Z"
-state_head: c923ac17fd9df223e655482ea70d26ad4235a65e
+last_updated: "2026-12-07T21:35:29.202Z"
+state_head: 878c85cdcb0b7e81ea4e4638b55ba46afbae9f88
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 15
-  completed_plans: 10
+  completed_plans: 11
   percent: 25
 ---
 
@@ -88,6 +88,7 @@ progress:
 - [Phase 161]: Plan 03 landed SQLite tx commit-boundary hardening (commit 826488bc, diagnosis-gated per DIAGNOSIS §7): commit verified before sqliteTx resolves, fail-closed on ambiguous completion, original commit error never masked; pragmas byte-identical (D-03 upheld); matched 12-cell contrast at corrected SHA all green — no red, diagnosis not reopened; WAL-02 NOT claimed fixed/retired, standing watch ACTIVE; attestation row (allowlist clean) feeds Plan 05 gate
 - [Phase 161]: Plan 04: harness engine-parameterized (GSD_WAL_TRACE_BACKEND sqlite|pg), pg dev run green with 4-facet verdicts; disclosed fixture deviation (pg grant API 22003, int4 granted_at, server.js outside allowlist) + Rule 1 test-polarity correction to sealed bar; guard attestation sha 180be22b ready for Plan 05
 - [Phase 161]: Plan 05: all four proof batches 20/20 first-attempt on BOTH engines (no D-29/D-31 escalation — PG via approved disposable Docker 17.11); gate 3389/3356/0/33 with exact frozen skip digest (+5 delta = Plan 04's authorized unit tests); WAL-02 retired-with-open-causal-gap, owner-signed
+- [Phase 162]: Release-identity healed at 878c85cdcb0b7e81ea4e4638b55ba46afbae9f88 (v3.24.4): pin 3.22.2->3.24.2, lock 3.22.1->3.24.2 (settles pre-existing dirty delta), CHANGELOG heading added - metadata only, no assertion semantics change; release-identity.test green at heal SHA. Owner approved create-heal route for 162-01 Task 2 source-pin gate.
 
 ### Todos
 

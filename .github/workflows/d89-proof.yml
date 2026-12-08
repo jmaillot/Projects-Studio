@@ -1,0 +1,74 @@
+# 165-02 Task 2: dispatch-only D89 proof matrix — 20 slots on shipped bytes.
+# Zero other triggers (inert by construction): a proof dispatch never
+# re-runs build + e2e + wiki-fence + docker-build + flk06-diagnosis, and
+# never silently re-runs the 164 campaign. Observer-free by audit (D-08
+# analogue): no observation env, no preload module anywhere — the driver
+# enforces this at runtime (capture --proof refuses a trace env).
+name: d89-proof
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  slot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        slot:
+          - 1
+          - 2
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+          - 10
+          - 11
+          - 12
+          - 13
+          - 14
+          - 15
+          - 16
+          - 17
+          - 18
+          - 19
+          - 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Capacity pre-sample
+        run: node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs conditions --out .planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl --phase pre
+      - name: Observer-free proof slot (shipped bytes, D-08)
+        run: |
+          set -o pipefail
+          RUN_DIR=.planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${GITHUB_RUN_ID}-proof-${{ matrix.slot }}
+          mkdir -p "$RUN_DIR"
+          node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs capture --proof --slot ${{ matrix.slot }} --shape full-suite --out "$RUN_DIR/report.json" 2>&1 | tee "$RUN_DIR/driver-stdout.log"
+      - name: Capacity post-sample
+        if: always()
+        run: node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs conditions --out .planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl --phase post
+      - name: Upload proof report + capacity + driver stdout
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: d89-proof-${{ matrix.slot }}
+          path: |
+            .planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${{ github.run_id }}-proof-${{ matrix.slot }}/report.json
+            .planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl
+            .planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${{ github.run_id }}-proof-${{ matrix.slot }}/driver-stdout.log
+          retention-days: 7
+          if-no-files-found: warn

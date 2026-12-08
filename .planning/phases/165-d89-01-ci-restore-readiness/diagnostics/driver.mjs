@@ -15,7 +15,8 @@
  *   reseal-manifest | conditions | watch | audit capture | audit anchor
  *   (Task 2 adds: selftest classify|preload, controls, audit controls,
  *    audit contract; Task 3 adds: audit preflight, audit budget;
- *    165-02 Task 1 adds: capture ci, audit ci, record)
+ *    165-02 Task 1 adds: capture ci, audit ci, record;
+ *    165-02 Task 2 adds: capture --proof)
  */
 import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -1545,7 +1546,7 @@ function cmdAuditCI(args) {
         if (/^[A-Za-z]/.test(lines[i])) { end = i; break; }
       }
       const onBlock = lines.slice(onIdx, end).join('\n');
-      if (!/^\s*workflow_dispatch:/.test(onBlock)) problems.push('proof-workflow-dispatch-trigger-missing');
+      if (!/^\s*workflow_dispatch:/m.test(onBlock)) problems.push('proof-workflow-dispatch-trigger-missing');
       for (const trig of ['pull_request', 'push:', 'schedule:', 'release:', 'watch_']) {
         if (onBlock.includes(trig)) problems.push(`proof-extra-trigger:${trig}`);
       }
@@ -1588,6 +1589,106 @@ function cmdRecord(args) {
   console.log(`RECORD_OK kind=${kind}`);
 }
 
+/* VERB: capture --proof — one observer-free proof slot (D-08 analogue,
+ * Task 2). Proof slots run on shipped bytes: no NODE_OPTIONS, no GSD_165_*
+ * env, no preload — the driver enforces this rather than trusting YAML.
+ * Requires preflight + contract + a sealed candidate record (fix-green with
+ * candidateSha) BEFORE the first slot. A skip, a no-match or a partial
+ * suite is recorded as its own class (named-case-absent) and never as a
+ * clean negative (T-165-09). */
+async function cmdCaptureProof(args) {
+  if (process.env.GSD_165_TRACE) {
+    console.error('FATAL: capture --proof refuses a preload/trace env — proof slots run on shipped bytes with NO observer attached (D-08)');
+    process.exit(2);
+  }
+  const slotIdx = args.indexOf('--slot');
+  const shapeIdx = args.indexOf('--shape');
+  const outIdx = args.indexOf('--out');
+  const slot = slotIdx !== -1 ? Number(args[slotIdx + 1]) : null;
+  const shape = shapeIdx !== -1 ? args[shapeIdx + 1] : null;
+  const outPath = outIdx !== -1 ? path.resolve(REPO_ROOT, args[outIdx + 1]) : null;
+  if (!Number.isInteger(slot) || slot < 1 || slot > FROZEN_BUDGETS.proofSlots || !shape || !outPath) {
+    console.error(`usage: capture --proof --slot <1..${FROZEN_BUDGETS.proofSlots}> --shape full-suite --out <report.json>`);
+    process.exit(2);
+  }
+  const problems = await ciCapturePreflightProblems();
+  const q = readJsonl(QUALIFICATION);
+  if (q.corruptLine) problems.push('qualification-ledger-corrupt');
+  const candidate = q.rows.find(r => r.kind === 'fix-green' && typeof r.candidateSha === 'string' && r.candidateSha);
+  if (!candidate) problems.push('no-sealed-candidate-record (proof requires a fix-green candidateSha before the first slot)');
+  if (problems.length) {
+    for (const p of problems) console.error(`PROOF_PREFLIGHT_PROBLEM: ${p}`);
+    process.exit(1);
+  }
+  if (q.rows.some(r => r.kind === 'proof-slot' && r.slot === slot)) {
+    fail(`proof slot ${slot} already consumed (20/20 first-attempt; no retries, no red-slot replacement, P2)`);
+  }
+  const spec = { recipe: 'fullSuite', shape: 'full-suite' };
+  if (spec.shape !== shape) fail(`shape ${shape} does not match the sealed proof shape ${spec.shape}`);
+  const recipe = FROZEN_RECIPES[spec.recipe];
+  const runDir = path.dirname(outPath);
+  fs.mkdirSync(runDir, { recursive: true });
+
+  if (!acquireLaneLock()) fail('another campaign holds the execution lock');
+  let exit;
+  let tap;
+  try {
+    const rawDir = path.join(RAW_DIR, `proof-${slot}`);
+    if (fs.existsSync(rawDir)) fail(`raw dir ${rawDir} already exists (raw evidence is never overwritten)`);
+    /* observer-free launch: baseEnv only — no NODE_OPTIONS, no GSD_165_* */
+    exit = await launchRecipe({ recipe, slotId: `proof-${slot}`, rawDir, provenance: 'proof', extraEnv: {} });
+    const stdout = fs.readFileSync(exit.stdoutPath, 'utf8');
+    tap = parseTapForCase(stdout, { caseSubstr: D89_CASE_SUBSTR });
+    const row = {
+      kind: 'proof-slot', lane: 'd89', slot,
+      shape: spec.shape, venue: 'ci-dispatch',
+      candidateSha: candidate.candidateSha,
+      exitCode: exit.exitCode, signal: exit.signal,
+      executed: tap.executed, pass: tap.pass, fail: tap.fail,
+      named: tap.namedSeen,
+      runId: process.env.GITHUB_RUN_ID ? Number(process.env.GITHUB_RUN_ID) : null,
+      attempt: process.env.GITHUB_RUN_ATTEMPT ? Number(process.env.GITHUB_RUN_ATTEMPT) : null,
+      headSha: process.env.GITHUB_SHA ?? fsGitHead(),
+      capacityStartLine: jsonlLineCount(CAPACITY),
+      rawRefs: {
+        stdout: path.relative(REPO_ROOT, exit.stdoutPath),
+        stdoutSha256: fileDigest(exit.stdoutPath),
+        stderr: path.relative(REPO_ROOT, exit.stderrPath),
+        stderrSha256: fileDigest(exit.stderrPath),
+      },
+      startedAtUtc: exit.startedAtUtc, endedAtUtc: exit.endedAtUtc,
+    };
+    if (!tap.namedSeen) row.class = 'named-case-absent'; // a skip / no-match is its own class, never a clean negative
+    appendLedger(QUALIFICATION, row);
+    try { fs.copyFileSync(exit.stdoutPath, path.join(runDir, 'stdout.tap')); } catch { /* report carries the join */ }
+  } finally {
+    releaseLaneLock();
+  }
+  const report = {
+    lane: 'd89', verb: 'capture --proof', slot,
+    shape: spec.shape, venue: 'ci-dispatch',
+    candidateSha: candidate.candidateSha,
+    exitCode: exit.exitCode, executed: tap.executed, pass: tap.pass, fail: tap.fail,
+    named: tap.namedSeen,
+    class: tap.namedSeen ? 'proof-slot' : 'named-case-absent',
+    runId: process.env.GITHUB_RUN_ID ? Number(process.env.GITHUB_RUN_ID) : null,
+    attempt: process.env.GITHUB_RUN_ATTEMPT ? Number(process.env.GITHUB_RUN_ATTEMPT) : null,
+    headSha: process.env.GITHUB_SHA ?? fsGitHead(),
+    provenance: 'proof',
+    startedAtUtc: exit.startedAtUtc, endedAtUtc: exit.endedAtUtc,
+  };
+  try { assertRedacted(report); } catch (err) {
+    console.error(`FATAL: proof capture redaction violation: ${err.message}`);
+    process.exit(1);
+  }
+  fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
+  if (!tap.namedSeen) {
+    console.error(`PROOF_SLOT_INVALID slot=${slot} class=named-case-absent — the named D-89 case did not execute; this slot is its own class and is never a clean negative`);
+    process.exit(1);
+  }
+  console.log(`PROOF_SLOT_OK slot=${slot} exit=${exit.exitCode} executed=${tap.executed} fail=${tap.fail} named=true`);
+}
+
 /* ------------------------------------------------------------------ */
 /* fixed argv dispatch (V5: ad-hoc argv refused)                      */
 /* ------------------------------------------------------------------ */
@@ -1599,6 +1700,7 @@ async function main() {
   if (cmd === 'conditions') return cmdConditions(args.slice(1));
   if (cmd === 'watch') return cmdWatch(args.slice(1));
   if (cmd === 'capture' && args[1] === 'ci') return cmdCaptureCI(args.slice(2));
+  if (cmd === 'capture' && args.includes('--proof')) return cmdCaptureProof(args.slice(1));
   if (cmd === 'audit' && args[1] === 'capture') return cmdAuditCapture(args.slice(2));
   if (cmd === 'audit' && args[1] === 'ci') return cmdAuditCI(args.slice(2));
   if (cmd === 'audit' && args[1] === 'anchor') return cmdAuditAnchor();

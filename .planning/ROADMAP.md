@@ -156,7 +156,7 @@ Plans:
 - [ ] 165-01-PLAN.md — Diagnostics rig: tracer slot end-to-end, carried classifier + fixtures, spawn-free controls, sealed budget/anchor
 
 **Wave 2** *(blocked on Wave 1)*
-- [ ] 165-02-PLAN.md — CI venue: `d89-diagnosis` dispatch job, inert `d89-proof.yml`, disclosure row, bounded watch campaign
+- [ ] 165-02-PLAN.md — CI venue: `d89-diagnosis` dispatch job, inert `d89-proof.yml`, disclosure row, bounded watch campaign + parallel local hunt
 
 **Wave 3** *(blocked on Wave 2)*
 - [ ] 165-03-PLAN.md — Seal `165-DIAGNOSIS.md` (the gate), land the diagnosis-gated correction, matched A/B in the real CI job

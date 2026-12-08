@@ -674,6 +674,617 @@ async function cmdCapture(args) {
   process.exit(0);
 }
 
+/* --------------------------- multi-slot capture ----------------------------
+ * Plan 164-02 shapes: capture N slots of one predeclared shape against
+ * unchanged product bytes. Every slot is ONE launch — no retry — recorded as
+ * an intent row before the launch and an outcome row after it, both
+ * slotConsumed:true with the slot id so the cap is enforceable from rows
+ * (T-164-05). Two presence readings are recorded as SEPARATE fields, never
+ * conflated:
+ *   rejectInstantReading — server-observed artifact state at the reject
+ *     instant (sidecar samples vs the reject-emitted stamp wall clock);
+ *   clientReadReading — client-observed artifact state read by the driver
+ *     immediately after the client sees the response (or, on abort, at
+ *     settlement).
+ * The abandoned-client shape (abort) opens a raw socket, sends headers plus
+ * a partial body, destroys it, records the fire-and-forget cleanup, the
+ * settlement (never a hang) and a /api/health liveness probe on the same
+ * port. A liveness failure is recorded as its own finding and stops the
+ * shape (never widened into the shared dispatcher catch).
+ */
+
+const CAPTURE_SHAPES = {
+  'minimal-drain': {
+    bodyBytes: 1024 * 1024 + 64,
+    bodyNote: 'single-write body barely over the 1 MiB cap — almost no residual drain remains after the cap is crossed',
+  },
+  'named-case': {
+    bodyBytes: 2 * 1024 * 1024,
+    bodyNote: 'the archived parameters: 2 MiB body against MAX_UPLOAD_MB=1 (research 0/180 client-read reds locally)',
+  },
+  abort: {
+    bodyBytes: 2 * 1024 * 1024,
+    abort: true,
+    bodyNote: 'raw socket: headers + a partial body (1 MiB + 64) crossing the cap, then socket destroy',
+  },
+};
+
+function cmdCaptureSlots(args) {
+  const shapeIdx = args.indexOf('--shape');
+  const shape = shapeIdx !== -1 ? args[shapeIdx + 1] : null;
+  const slotsIdx = args.indexOf('--slots');
+  const slots = slotsIdx !== -1 ? Number(args[slotsIdx + 1]) : null;
+  if (!shape || !Number.isInteger(slots) || slots < 1) {
+    console.error('usage: driver.mjs capture --shape <s> --slots <n>');
+    process.exit(2);
+  }
+  const spec = CAPTURE_SHAPES[shape];
+  if (!spec) {
+    console.error(`FATAL: unknown shape '${shape}' — predeclared shapes: ${Object.keys(CAPTURE_SHAPES).join(', ')}`);
+    process.exit(2);
+  }
+  runSlots(shape, spec, slots).catch(err => {
+    console.error(`FATAL: ${err?.stack ?? err}`);
+    process.exit(1);
+  });
+}
+
+async function runSlots(shape, spec, slots) {
+  /* Integrity gates FIRST — refusals, not warnings; nothing spawns on failure. */
+  const clean = await cleanProductBytes();
+  if (!clean.ok) {
+    console.error(`FATAL: ${clean.why}`);
+    process.exit(1);
+  }
+  const loaded = await loadPins();
+  if (!loaded.ok) {
+    console.error(`FATAL: ${loaded.why}`);
+    process.exit(1);
+  }
+  const pinOk = await pinsCheck(loaded.pins);
+  if (!pinOk.ok) {
+    console.error(`FATAL: ${pinOk.why}`);
+    process.exit(1);
+  }
+  const anchor = await anchorCheck();
+  if (!anchor.ok) {
+    console.error(`FATAL: ${anchor.why}`);
+    process.exit(1);
+  }
+  const attest = {
+    head: loaded.pins.head,
+    candidateAnchor: CANDIDATE_ANCHOR,
+    serverJsSha256: loaded.pins.files['server.js'],
+    uploadBinaryRegionSha256: anchor.regionSha256,
+    uploadTestSha256: loaded.pins.files[TEST_FILE],
+    node: process.version,
+    platform: `${process.platform}/${process.arch}`,
+  };
+
+  /* Sealed stop bar. */
+  const { rows, corruptLine } = readAttempts();
+  if (corruptLine) {
+    console.error('FATAL: capture-attempts.jsonl has a corrupt line');
+    process.exit(1);
+  }
+  const controlsIdx = rows.findIndex(r => r.kind === 'controls');
+  if (controlsIdx === -1) {
+    console.error('FATAL: no controls row in the ledger — capture refuses to launch before controls run (sealed stop bar)');
+    process.exit(1);
+  }
+  const controlsRow = rows[controlsIdx];
+  const firstAttemptIdx = rows.findIndex(r => r.kind === 'intent' || r.kind === 'outcome');
+  if (controlsRow.controlsOK !== true || (firstAttemptIdx !== -1 && controlsIdx > firstAttemptIdx)) {
+    console.error('FATAL: controls row is not OK, or an attempt row precedes it — sealed stop bar refuses the launch');
+    process.exit(1);
+  }
+
+  ensureBudgetDeclaration();
+  const fresh = readAttempts();
+  if (fresh.corruptLine) {
+    console.error('FATAL: capture-attempts.jsonl corrupt after declaration');
+    process.exit(1);
+  }
+  const budget = budgetState(fresh.rows);
+  if (budget.slots + slots > SLOT_CAP) {
+    console.error(`BUDGET_EXHAUSTED slots=${budget.slots} + requested ${slots} > ${SLOT_CAP} — no new launches (never extended mid-plan)`);
+    process.exit(3);
+  }
+
+  /* Predeclared shape cap (T-164-05): the per-shape launch count is fixed by
+     the budget-declaration table BEFORE the first launch of the shape, and
+     enforced from rows — a shape may never exceed its declared launches, and
+     a re-run may never silently re-launch a shape whose declared slots are
+     already consumed. */
+  const tableRow = fresh.rows
+    .find(r => r.kind === 'budget-declaration')
+    ?.table?.find(t => t.plan === '164-02' && (t.row === shape || t.row === `${shape} (model)`));
+  if (!tableRow) {
+    console.error(`FATAL: shape '${shape}' has no predeclared cap in the budget-declaration table — record the cap before the first launch (T-164-05)`);
+    process.exit(1);
+  }
+  const alreadyLaunched = fresh.rows.filter(r => r.kind === 'outcome' && r.slotConsumed === true && r.shape === shape).length;
+  if (alreadyLaunched + slots > tableRow.launches) {
+    console.error(`SHAPE_CAP_EXCEEDED shape=${shape}: ${alreadyLaunched} launched + requested ${slots} > predeclared ${tableRow.launches} — no mid-run slot raise, no retries`);
+    process.exit(3);
+  }
+  if (alreadyLaunched === 0) {
+    /* Record the shape cap in the ledger BEFORE the first launch of the shape. */
+    appendRow(ATTEMPTS, {
+      kind: 'shape-cap',
+      boundary: BOUNDARY,
+      wall: new Date().toISOString(),
+      shape,
+      predeclaredSlots: tableRow.launches,
+      thisRun: slots,
+      capFrom: 'budget-declaration table row (164-02), written before the first launch',
+      slotConsumed: false,
+      basis: 'cap declaration — bookkeeping, never a launch',
+    });
+  }
+
+  const sessionId = fresh.rows.filter(r => r.kind === 'session').at(-1)?.sessionId
+    ?? `164-flk06-s1-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  if (!fresh.rows.some(r => r.kind === 'session')) {
+    appendRow(ATTEMPTS, {
+      kind: 'session',
+      sessionId,
+      boundary: BOUNDARY,
+      wall: new Date().toISOString(),
+      slotConsumed: false,
+      basis: 'session-cycle bookkeeping marker — never a launch, never a slot',
+      note: 'session-cycle opened (budget: ≤30 traced slots, ≤2 session-cycles; owner decision 2026-12-07)',
+    });
+  }
+
+  for (let i = 0; i < slots; i += 1) {
+    const res = await runOneSlot({ shape, spec, sessionId, attest });
+    if (res.failed) {
+      console.error(`CAPTURE_REFUSED slot=${res.slot} shape=${shape}: ${res.failed} (raw scratch: ${res.scratch})`);
+      process.exit(1);
+    }
+    console.log(`CAPTURE_ROW_OK slot=${res.slot} shape=${shape} class=${res.classification.class} clientRead.status=${res.clientRead?.status} clientReadReading.present=${res.clientReadReading?.present}`);
+    console.log(`  chronology: ${res.chronology.map(s => s.stage).join(' → ')}`);
+    if (res.livenessFailure) {
+      console.error(`LIVENESS_FAILURE recorded as its own finding (shape=${shape}, slot=${res.slot}) — stopping the shape, never widened into the shared dispatcher catch`);
+      process.exit(1);
+    }
+  }
+  const after = budgetState(readAttempts().rows);
+  console.log(`SHAPE_DONE shape=${shape} slots=${slots} consumed=${after.slots}/${SLOT_CAP}`);
+  process.exit(0);
+}
+
+async function runOneSlot({ shape, spec, sessionId, attest }) {
+  const current = readAttempts();
+  const budget = budgetState(current.rows);
+  const slot = budget.slots + 1;
+  const attemptId = `164-flk06-slot${slot}-${Date.now()}`;
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'phase164-raw-'));
+  const model = spec.model === true;
+  const common = { shape, spec, sessionId, attest, attemptId, slot, scratch, model };
+
+  appendRow(ATTEMPTS, {
+    kind: 'intent',
+    attemptId,
+    sessionId,
+    slot,
+    boundary: BOUNDARY,
+    slotKind: shape,
+    slotConsumed: true,
+    traced: true,
+    shape,
+    ...(model ? { model: true, modelName: spec.modelName, modelProvenance: 'model-of-ci-runner — never an observed CI measurement' } : {}),
+    wall: new Date().toISOString(),
+    attest,
+    hypothesis:
+      shape === 'minimal-drain'
+        ? 'a barely-over-cap single write leaves almost no residual drain, so the fire-and-forget unlink is most often still in flight at the reject instant (reject-time presence) — and may still be present when the client reads after the response (client-observed)'
+        : shape === 'named-case'
+          ? 'the archived named case holds a wide local margin — recorded as an honest negative when no client-read red appears; the negative IS the evidence the divergence mechanism is a margin, not an ordering-independent property'
+          : shape === 'abort'
+            ? 'an abandoned client mid-body triggers the fire-and-forget cleanup path with no hang; the chronology answers whether a survivor remains'
+            : shape === 'injected-latency'
+              ? 'a modelled 5 ms unlink-callback delay reproduces the CI-runner latency class at the client-read boundary — a MODEL, never a measured CI observation'
+              : shape === 'writer-open'
+                ? 'a modelled 5 ms fs-open delay lands the writer open after the unlink: the unlink runs first and the re-created artifact is a permanent survivor the current code cannot see'
+                : 'shape hypothesis not declared',
+    discriminator: '164 frozen vocabulary: clean-ordered / pending-cleanup / failed-cleanup / writer-open / right-censored',
+    countsToward: `diagnosis-budget(P6) slot ${slot}/${SLOT_CAP}`,
+  });
+
+  const attempt = await launchAttempt(common);
+  const outcome = buildOutcomeRow(common, attempt);
+  try {
+    assertRedacted(outcome, attempt.dataDir);
+  } catch (err) {
+    outcome.failed = `redaction violation: ${err.message}`;
+    return { ...outcome, scratch, slot };
+  }
+  appendRow(ATTEMPTS, outcome);
+  return { ...outcome, scratch, slot, livenessFailure: attempt.livenessFailure === true, dataDir: attempt.dataDir };
+}
+
+async function launchAttempt({ shape, spec, attemptId, scratch, model }) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-test-'));
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const preloadOut = path.join(scratch, 'events-preload.jsonl');
+  const childEnv = {
+    HOST: '127.0.0.1',
+    PORT: String(port),
+    DATA_DIR: dataDir,
+    DB_PATH: path.join(dataDir, 'projects.db'),
+    SEED_DATA: 'false',
+    ALLOW_SIGNUP: 'true',
+    WORKSPACE_CREATION: 'true',
+    ADMIN_EMAIL: 'owner@test.local',
+    ADMIN_PASSWORD: 'owner-password-1',
+    ADMIN_NAME: 'Owner',
+    WORKSPACE_NAME: 'Acme',
+    WORKSPACE_SLUG: 'acme',
+    MAX_UPLOAD_MB: '1',
+    PATH: process.env.PATH ?? '/usr/bin:/bin',
+    NODE_OPTIONS: `--import ${PRELOAD_PATH}`,
+    GSD_164_TRACE: '1',
+    GSD_164_TRACE_JSONL: preloadOut,
+    GSD_164_SHAPE: shape,
+    ...(spec.inject ?? {}),
+  };
+  const child = spawn(process.execPath, ['server.js'], { cwd: REPO_ROOT, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  child.stdout.on('data', c => (output += c));
+  child.stderr.on('data', c => (output += c));
+
+  const samplesFile = path.join(scratch, 'samples-files.jsonl');
+  const sampleTimer = setInterval(() => {
+    try {
+      const files = fs.readdirSync(path.join(dataDir, 'files')).map(f => hashId(f));
+      appendRow(samplesFile, { wall: Date.now(), files });
+    } catch {
+      /* dir may not exist yet — sampling is best-effort */
+    }
+  }, 25);
+  sampleTimer.unref();
+
+  const result = {
+    dataDir,
+    port,
+    clientRead: null,
+    clientReadReading: null,
+    abortInfo: null,
+    health: null,
+    livenessFailure: false,
+    spawnError: null,
+  };
+  const exited = new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })));
+  try {
+    let ready = false;
+    const deadline = Date.now() + 12_000;
+    while (!ready && Date.now() < deadline && child.exitCode === null) {
+      try {
+        const res = await fetch(`${base}/api/config`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(1000) });
+        ready = res.ok && /Projects Studio listening/.test(output);
+      } catch {
+        ready = false;
+      }
+      if (!ready) await sleep(100);
+    }
+    if (!ready) throw new Error(`server child did not become ready on ${base}\n${output.slice(-2000)}`);
+
+    const loginRes = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', connection: 'close' },
+      body: JSON.stringify({ email: 'owner@test.local', password: 'owner-password-1' }),
+    });
+    const setCookies = loginRes.headers.getSetCookie?.() ?? [];
+    const cookie = setCookies.map(l => l.split(';')[0]).join('; ');
+    if (!cookie) throw new Error(`login produced no session cookie (status ${loginRes.status})`);
+
+    if (spec.abort) {
+      /* Raw socket: headers + partial body crossing the cap, then destroy. */
+      const abortStart = Date.now();
+      const requestEvents = await new Promise(resolve => {
+        const sock = net.connect(port, '127.0.0.1', () => {
+          const head =
+            `POST /w/acme/files?name=big.bin HTTP/1.1\r\n` +
+            `Host: 127.0.0.1:${port}\r\n` +
+            `Cookie: ${cookie}\r\n` +
+            `Content-Type: application/octet-stream\r\n` +
+            `Content-Length: ${spec.bodyBytes}\r\n` +
+            `Connection: close\r\n\r\n`;
+          sock.write(head);
+          sock.write(Buffer.alloc(1024 * 1024 + 64, 7), () => {
+            sock.destroy();
+            resolve(['headers-sent', `partial-body-sent(${1024 * 1024 + 64}B crossing the cap)`, 'socket-destroyed']);
+          });
+        });
+        sock.on('error', err => resolve(['headers-sent', 'partial-body-sent', `socket-error:${err.code ?? err.message}`]));
+      });
+      await sleep(800); // settle grace: fire-and-forget cleanup + error path
+      result.abortInfo = {
+        requestEvents,
+        settled: true,
+        settledWithinMs: Date.now() - abortStart,
+        note: 'the abandoned-client path settled (no hang) — fire-and-forget cleanup issued on the req-error path',
+      };
+    } else {
+      const up = await fetch(`${base}/w/acme/files?name=big.bin`, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/octet-stream', connection: 'close' },
+        body: Buffer.alloc(spec.bodyBytes, 7),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const data = await up.json().catch(() => null);
+      result.clientRead = { source: 'client-side-read', status: up.status, code: data?.code ?? null, error: data?.error ?? null };
+    }
+
+    /* CLIENT-OBSERVED boundary reading — taken immediately after the client
+       sees the response (or, on abort, after settlement). Server-side dir,
+       path-free digests (redaction plane). */
+    const readFiles = () => {
+      try {
+        const files = fs.readdirSync(path.join(dataDir, 'files'));
+        return { present: files.length > 0, count: files.length, wall: Date.now(), source: 'client-observed-readdir' };
+      } catch {
+        return { present: null, count: null, wall: Date.now(), source: 'client-observed-readdir', note: 'files dir unreadable' };
+      }
+    };
+    result.clientReadReading = readFiles();
+
+    if (spec.abort) {
+      /* Liveness probe on the SAME port — a failure is its own finding. */
+      try {
+        const h = await fetch(`${base}/api/health`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(5000) });
+        result.health = { status: h.status, survived: h.ok };
+        if (!h.ok) result.livenessFailure = true;
+      } catch (err) {
+        result.health = { status: null, survived: false, error: String(err?.message ?? err) };
+        result.livenessFailure = true;
+      }
+    }
+  } catch (err) {
+    result.spawnError = String(err?.message ?? err);
+  } finally {
+    clearInterval(sampleTimer);
+    if (child.exitCode === null) {
+      child.kill('SIGTERM');
+      await Promise.race([exited, sleep(5000).then(() => null)]);
+      if (child.exitCode === null) child.kill('SIGKILL');
+    }
+  }
+  result.exit = await exited;
+  await sleep(400); // exit-flush grace (buffered preload rows flush at exit)
+  result.samples = (readJsonl(samplesFile) || []).map(r => ({ wall: r.wall, files: r.files }));
+  const parsedEvents = readJsonl(preloadOut);
+  if (!Array.isArray(parsedEvents)) {
+    throw new Error(`preload JSONL corrupt (${parsedEvents?.corruptLine ? 'parse error' : 'unknown'}) — raw scratch: ${scratch}`);
+  }
+  result.events = parsedEvents.filter(r => r.kind === 'trace');
+  result.dropped = result.events.find(r => r.stage === 'proc-exit')?.counters?.dropped ?? 0;
+  return result;
+}
+
+function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, model }, attempt) {
+  const procExitRow = attempt.events.find(r => r.stage === 'proc-exit');
+  const joined = joinUpload({
+    rows: attempt.events,
+    samples: attempt.samples,
+    originatingSha: attest.head,
+    ref: 'server.js uploadBinary seam (sealed candidate 7a6eb2a4, D-08 anchor-equivalent)',
+    stage: 'upload-binary-seam',
+    attemptId,
+    effectiveLimitMb: 1,
+  });
+  const missingIdentity = requireIdentityComplete(joined.identity);
+  const isAbort = spec.abort === true;
+
+  /* Server-observed artifact state at the reject instant — separate field,
+     never conflated with the client-observed reading. On the abandoned-client
+     path no keyed 413 reaches the seam, so the reject instant does not exist;
+     the field records that honestly instead of borrowing a boundary. */
+  let rejectInstantReading;
+  if (joined.join.rejectEmittedStamp) {
+    const before = attempt.samples.filter(s => s.wall <= joined.join.rejectEmittedStamp.wall);
+    const s = before.at(-1);
+    rejectInstantReading = s
+      ? { present: (s.files ?? []).length > 0, count: (s.files ?? []).length, wall: s.wall, source: 'server-observed-samples-at-reject-instant' }
+      : { present: null, count: null, wall: null, source: 'server-observed-samples-at-reject-instant', note: 'no sidecar sample precedes the reject instant' };
+  } else {
+    rejectInstantReading = {
+      present: null, count: null, wall: null, source: 'server-observed-samples-at-reject-instant',
+      note: 'no keyed 413 on the abandoned-client path — the reject instant never existed; nothing borrowed',
+    };
+  }
+
+  /* Expected censoring on the abort shape only — anything else is rig failure. */
+  const expectedAbortProblems = new Set(['reject-emitted stamp missing — refuse to classify a row carrying only one boundary', 'response-written stamp missing — refuse to classify a row carrying only one boundary', 'reject-emitted stamp missing', 'response-written stamp missing', 'unlink-complete not observed — cleanup tail unobserved']);
+  const unexpectedProblems = isAbort ? joined.problems.filter(p => !expectedAbortProblems.has(p)) : joined.problems;
+  const identityExpectation = isAbort
+    ? missingIdentity.every(m => m === 'rejectEmittedStamp' || m === 'responseWrittenStamp')
+    : missingIdentity.length === 0;
+
+  let failed = null;
+  if (attempt.spawnError) failed = `attempt error: ${attempt.spawnError}`;
+  else if (attempt.dropped > 0) failed = `observer dropped ${attempt.dropped} rows`;
+  else if (unexpectedProblems.length > 0) failed = `join problems: ${unexpectedProblems.join('; ')}`;
+  else if (!identityExpectation) failed = `identity-incomplete: missing ${missingIdentity.join(', ')}`;
+
+  const rejectingLayer = isAbort
+    ? 'no 413 constructed on the abandoned-client path — the fire-and-forget cleanup was issued by the req-error path (server.js:14912-14916: out.destroy + fs.unlink(dest, () => {}))'
+    : "uploadBinary server.js:14901 httpError(413,'Upload too large','uploadTooLarge') — the construction site that produced the keyed 413 (caller-side dispatcher mapping e.g. server.js:12032 is a different seam)";
+  const responseEmission = isAbort
+    ? 'no response written — the client socket was destroyed mid-body; ServerResponse.writeHead/end never reached the 413 seam'
+    : 'http.ServerResponse.prototype.end via the fail() caller mapping — reject-emitted stamped at writeHead(413), response-written stamped at end() of the same response object';
+
+  return {
+    kind: 'outcome',
+    attemptId,
+    sessionId,
+    slot,
+    boundary: BOUNDARY,
+    slotKind: shape,
+    shape,
+    slotConsumed: true,
+    wall: new Date().toISOString(),
+    ...(model ? { model: true, modelName: spec.modelName, modelProvenance: 'model-of-ci-runner — never an observed CI measurement' } : { model: false }),
+    exit: { code: attempt.exit?.code ?? null, signal: attempt.exit?.signal ?? null },
+    clientRead: attempt.clientRead,
+    rejectInstantReading,
+    clientReadReading: attempt.clientReadReading,
+    abortInfo: attempt.abortInfo ?? null,
+    health: attempt.health ?? null,
+    rejectingLayer,
+    responseEmission,
+    chronology: joined.join.chronology,
+    classification: joined.classification,
+    identity: joined.identity,
+    identityMissing: missingIdentity,
+    ...(isAbort && missingIdentity.length > 0
+      ? { identityCensored: { missing: missingIdentity, basis: 'abandoned-client: no keyed 413 reaches the seam — the client destroyed the socket mid-body; boundary stamps are right-censored, never invented' } }
+      : {}),
+    coverage: joined.coverage,
+    problems: joined.problems,
+    droppedObserverRows: attempt.dropped,
+    countsToward: `diagnosis-budget(P6) slot ${slot}/${SLOT_CAP}`,
+    ...(failed ? { failed } : {}),
+  };
+}
+
+/* ------------------------------ audit capture ------------------------------
+ * Read-only audit over the campaign ledger — never launches anything.
+ * Semantics of the flags (honest bars, no borrowed evidence):
+ *   --require-shape S           ≥1 outcome row of shape S (repeatable).
+ *   --require-boundaries r,r2   every outcome row carries BOTH presence
+ *                               readings as separate fields (rejectInstant
+ *                               + clientRead) — abort rows carry the
+ *                               reject-instant field with its no-413 note.
+ *   --require-identity          non-abort rows strictly identity-complete;
+ *                               abort rows may only miss the two boundary
+ *                               stamps WITH the identityCensored basis.
+ *   --require-rejecting-layer   every outcome row carries non-empty
+ *                               rejectingLayer / responseEmission strings.
+ *   --require-slot-consumed     every outcome row slotConsumed:true.
+ *   --require-declaration       budget-declaration + a shape-cap row for
+ *                               every launched shape.
+ *   --budget-max N              consumed slots ≤ N (from rows).
+ *   --require-red-at response   ≥1 client-read red (413 + artifact present
+ *                               at the client-observed boundary); with
+ *                               --require-shape, the red must exist among
+ *                               the LAST given shape's rows.
+ *   --require-class C           ≥1 row classified C (repeatable).
+ *   --require-model-label       every model row carries modelName and never
+ *                               claims observed-ci provenance (T-164-04);
+ *                               non-model rows never carry model:true.
+ */
+
+function cmdAuditCapture(args) {
+  const { rows, corruptLine } = readAttempts();
+  if (corruptLine) {
+    console.error('FATAL: capture-attempts.jsonl has a corrupt line');
+    process.exit(1);
+  }
+  const problems = [];
+  const shapes = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--require-shape') shapes.push(args[i + 1]);
+  }
+  const classes = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--require-class') classes.push(args[i + 1]);
+  }
+  const outcomes = rows.filter(r => r.kind === 'outcome' && r.slotConsumed === true);
+  /* Campaign rows are this plan's multi-slot rows (explicit shape field).
+     The 164-01 legacy tracer row (slotKind minimal-drain-tracer, append-only,
+     never rewritten) predates these fields and stays under its own bars
+     (audit trace / audit budget); the field-level bars below scope to the
+     campaign — scoping is stated in the audit, never silently widened. */
+  const campaign = outcomes.filter(r => r.shape);
+  const legacy = outcomes.filter(r => !r.shape);
+  if (outcomes.length === 0) problems.push('no consumed outcome rows in the ledger');
+  if (legacy.length > 1) problems.push(`unexpected ${legacy.length} legacy (shape-less) outcome rows`);
+
+  if (args.includes('--require-declaration')) {
+    if (!rows.some(r => r.kind === 'budget-declaration')) problems.push('no budget-declaration row');
+    for (const s of new Set(campaign.map(r => r.shape))) {
+      if (!rows.some(r => r.kind === 'shape-cap' && r.shape === s)) problems.push(`shape '${s}' launched without a predeclared shape-cap row (T-164-05)`);
+    }
+  }
+  if (args.includes('--require-boundaries')) {
+    for (const r of campaign) {
+      if (!r.rejectInstantReading) problems.push(`${r.attemptId}: rejectInstantReading field missing`);
+      if (!r.clientReadReading) problems.push(`${r.attemptId}: clientReadReading field missing`);
+    }
+  }
+  if (args.includes('--require-identity')) {
+    for (const r of campaign) {
+      const abort = r.shape === 'abort';
+      if (abort) {
+        if (r.identityMissing.length > 0 && !r.identityCensored) {
+          problems.push(`${r.attemptId}: abort row missing boundary stamps without the identityCensored basis`);
+        }
+      } else if (r.identityMissing.length > 0) {
+        problems.push(`${r.attemptId}: identity-incomplete (${r.identityMissing.join(', ')})`);
+      }
+    }
+  }
+  if (args.includes('--require-rejecting-layer')) {
+    for (const r of campaign) {
+      if (typeof r.rejectingLayer !== 'string' || r.rejectingLayer.length === 0) problems.push(`${r.attemptId}: rejectingLayer coordinate missing`);
+      if (typeof r.responseEmission !== 'string' || r.responseEmission.length === 0) problems.push(`${r.attemptId}: responseEmission coordinate missing`);
+    }
+  }
+  if (args.includes('--require-slot-consumed')) {
+    for (const r of campaign) if (r.slotConsumed !== true || !Number.isInteger(r.slot)) problems.push(`${r.attemptId}: slotConsumed/slot missing`);
+  }
+  for (const s of shapes) {
+    if (!outcomes.some(r => (r.shape ?? (r.slotKind === 'minimal-drain-tracer' ? 'minimal-drain' : null)) === s)) problems.push(`no outcome row of shape '${s}'`);
+  }
+  for (const c of classes) {
+    if (!campaign.some(r => r.classification?.class === c)) problems.push(`no outcome row classified '${c}'`);
+  }
+  const redIdx = args.indexOf('--require-red-at');
+  if (redIdx !== -1) {
+    const boundary = args[redIdx + 1];
+    if (boundary !== 'response') problems.push(`--require-red-at '${boundary}' unsupported (only 'response' = the client-observed boundary)`);
+    else {
+      const pool = shapes.length > 0 ? campaign.filter(r => r.shape === shapes.at(-1)) : campaign;
+      if (!pool.some(r => r.clientReadReading?.present === true && r.clientRead?.status === 413)) {
+        problems.push(`no client-read red (413 + artifact present at the client-observed boundary)${shapes.length ? ` among shape '${shapes.at(-1)}' rows` : ''}`);
+      }
+    }
+  }
+  if (args.includes('--require-model-label')) {
+    for (const r of campaign) {
+      if (r.model === true) {
+        if (typeof r.modelName !== 'string' || r.modelName.length === 0) problems.push(`${r.attemptId}: model row lacks modelName`);
+        if (typeof r.modelProvenance !== 'string' || /observed\s*ci/i.test(r.modelProvenance)) {
+          problems.push(`${r.attemptId}: model row provenance must name the model, never claim observed-ci (T-164-04)`);
+        }
+      } else if (r.model !== false) {
+        problems.push(`${r.attemptId}: outcome row lacks an explicit model flag`);
+      }
+    }
+  }
+  const { slots } = budgetState(rows);
+  const maxIdx = args.indexOf('--budget-max');
+  const max = maxIdx !== -1 ? Number(args[maxIdx + 1]) : SLOT_CAP;
+  if (slots > max) problems.push(`consumed slots ${slots} exceed the budget cap ${max}`);
+  if (problems.length) {
+    console.error(`AUDIT_CAPTURE_REFUSED:\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+  const byShape = {};
+  for (const r of campaign) {
+    byShape[r.shape] = byShape[r.shape] ?? { rows: 0, classes: {}, clientReadReds: 0 };
+    byShape[r.shape].rows += 1;
+    byShape[r.shape].classes[r.classification?.class ?? 'unclassified'] = (byShape[r.shape].classes[r.classification?.class ?? 'unclassified'] ?? 0) + 1;
+    if (r.clientReadReading?.present === true && r.clientRead?.status === 413) byShape[r.shape].clientReadReds += 1;
+  }
+  console.log(`AUDIT_CAPTURE_OK consumed=${slots}/${max} shapes=${JSON.stringify(byShape)} (ledger re-read only — nothing launched)`);
+  process.exit(0);
+}
+
 /* ------------------------------ selftest preload --------------------------
    (a) inertness: gate closed → exit 0, no JSONL anywhere;
    (b) fixture child: fs write/unlink taps + a bare 413 response end — fs and
@@ -1260,11 +1871,14 @@ async function main() {
   const cmd = args[0];
   if (cmd === 'pin' && args.includes('--baseline')) return cmdPin();
   if (cmd === 'controls') return cmdControls();
+  if (cmd === 'capture' && args.includes('--slots')) return cmdCaptureSlots(args.slice(1));
   if (cmd === 'capture') return cmdCapture(args.slice(1));
+  if (cmd === 'capture-slots') return cmdCaptureSlots(args.slice(1));
   if (cmd === 'selftest' && args[1] === 'preload') return cmdSelftestPreload();
   if (cmd === 'selftest' && args[1] === 'classify') return cmdSelftestClassify();
   if (cmd === 'selftest' && args[1] === 'identity') return cmdSelftestIdentity(args.slice(1));
   if (cmd === 'match' && args[1] === 'historical') return cmdMatchHistorical(args.slice(2));
+  if (cmd === 'audit' && args[1] === 'capture') return cmdAuditCapture(args.slice(2));
   if (cmd === 'audit' && args[1] === 'controls') return cmdAuditControls(args.slice(2));
   if (cmd === 'audit' && args[1] === 'baseline') return cmdAuditBaseline();
   if (cmd === 'audit' && args[1] === 'anchor') return cmdAuditAnchor();

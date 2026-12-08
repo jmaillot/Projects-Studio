@@ -142,12 +142,14 @@ function readAttempts() {
 }
 
 function budgetState(rows) {
-  /* Count only OUTCOME rows marked slotConsumed:true — the intent row and its
-     outcome share the slotConsumed flag for one launch, so counting every
-     flagged row would double-count (observed live 2026-12-08: slots=2 for one
-     launch, fixed to the 163 outcome-row discipline). */
+  /* Count only OUTCOME and CI rows marked slotConsumed:true — the intent row
+     and its outcome share the slotConsumed flag for one launch, so counting
+     every flagged row would double-count (observed live 2026-12-08: slots=2
+     for one launch, fixed to the 163 outcome-row discipline). The 164-03 CI
+     diagnosis registration is ONE launched attempt recorded as a single `ci`
+     row (plan-specified shape), so it joins the same counting discipline. */
   let slots = 0;
-  for (const r of rows) if (r.kind === 'outcome' && r.slotConsumed === true) slots += 1;
+  for (const r of rows) if ((r.kind === 'outcome' || r.kind === 'ci') && r.slotConsumed === true) slots += 1;
   return { slots };
 }
 
@@ -1245,6 +1247,136 @@ function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, mode
   };
 }
 
+/* ------------------------------ capture ci ---------------------------------
+ * 164-03 / D-09: the CI-side launch. Runs ON A GITHUB ACTIONS RUNNER (never
+ * locally as a CI substitute): the SAME integrity gates, the SAME preload
+ * injected through NODE_OPTIONS with the GSD_164_ env gate open, the archived
+ * named-case parameters (2 MiB body vs MAX_UPLOAD_MB=1 → effective limit
+ * 1 MiB). ONE traced attempt; the chronology row is written to a report file
+ * (--out) plus stdout for the run artefact upload — it NEVER touches the
+ * ledger (the runner's ledger is a throwaway checkout; the canonical ci row
+ * is registered from the downloaded artefact in the home repo, provenance
+ * observed-ci). Never a proof slot (D-08): this is diagnosis only.
+ */
+
+const CI_SHAPE = 'ci-diagnosis';
+const CI_SPEC = {
+  bodyBytes: 2 * 1024 * 1024,
+  bodyNote: 'the archived named-case parameters: single 2 MiB body against MAX_UPLOAD_MB=1 (effective limit 1 MiB)',
+  model: false,
+  pacedBody: null,
+  clientReadSettleMs: 0,
+  postReadSettleMs: 30,
+};
+
+async function cmdCaptureCI(args) {
+  const outIdx = args.indexOf('--out');
+  const outPath = outIdx !== -1 ? path.resolve(REPO_ROOT, args[outIdx + 1]) : path.join(EVIDENCE_DIR, 'ci-run-report.json');
+  if (!process.env.CI) {
+    console.error('FATAL: capture ci refuses outside a CI runner — the D-09 chronology must be observed where the divergence occurs, never simulated locally and presented as CI');
+    process.exit(2);
+  }
+
+  /* Integrity gates FIRST — the same refusals the local rig runs. */
+  const clean = await cleanProductBytes();
+  if (!clean.ok) {
+    console.error(`FATAL: ${clean.why}`);
+    process.exit(1);
+  }
+  const loaded = await loadPins();
+  if (!loaded.ok) {
+    console.error(`FATAL: ${loaded.why}`);
+    process.exit(1);
+  }
+  const pinOk = await pinsCheck(loaded.pins);
+  if (!pinOk.ok) {
+    console.error(`FATAL: ${pinOk.why}`);
+    process.exit(1);
+  }
+  const anchor = await anchorCheck();
+  if (!anchor.ok) {
+    console.error(`FATAL: ${anchor.why}`);
+    process.exit(1);
+  }
+  const attest = {
+    head: loaded.pins.head,
+    candidateAnchor: CANDIDATE_ANCHOR,
+    serverJsSha256: loaded.pins.files['server.js'],
+    uploadBinaryRegionSha256: anchor.regionSha256,
+    uploadTestSha256: loaded.pins.files[TEST_FILE],
+    node: process.version,
+    platform: `${process.platform}/${process.arch}`,
+    runner: process.env.RUNNER_NAME ?? 'unknown-runner',
+    runnerImage: process.env.ImageOS ? `${process.env.ImageOS}-${process.env.ImageVersion ?? '?'}` : 'unknown-image',
+    githubRunId: process.env.GITHUB_RUN_ID ?? null,
+    githubRunAttempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
+    githubJob: process.env.GITHUB_JOB ?? null,
+    githubEventName: process.env.GITHUB_EVENT_NAME ?? null,
+    githubSha: process.env.GITHUB_SHA ?? null,
+    githubRef: process.env.GITHUB_REF ?? null,
+  };
+
+  const scratch = fs.mkdtempSync(path.join(EVIDENCE_DIR, 'ci-raw-'));
+  const attemptId = `164-flk06-ci-${Date.now()}`;
+  const attempt = await launchAttempt({
+    shape: CI_SHAPE,
+    spec: CI_SPEC,
+    attemptId,
+    scratch,
+    model: false,
+    sessionId: `164-flk06-ci-${process.env.GITHUB_RUN_ID ?? 'run'}`,
+    attest,
+  });
+  const outcome = buildOutcomeRow(
+    { shape: CI_SHAPE, spec: CI_SPEC, sessionId: attempt.sessionId, attest, attemptId, slot: null, model: false },
+    attempt,
+  );
+  try {
+    assertRedacted(outcome, attempt.dataDir);
+  } catch (err) {
+    console.error(`FATAL: ci capture redaction violation: ${err.message}`);
+    process.exit(1);
+  }
+
+  /* Redaction plane: ship the report + the raw preload JSONL (basenames and
+     digests only) — never a DATA_DIR tree listing (T-164-07). */
+  const preloadSrc = path.join(scratch, 'events-preload.jsonl');
+  const preloadDst = path.join(EVIDENCE_DIR, 'ci-preload.jsonl');
+  try { fs.copyFileSync(preloadSrc, preloadDst); } catch { /* report carries the joined chronology */ }
+
+  const report = {
+    kind: 'ci-capture-report',
+    attemptId,
+    attest,
+    outcome,
+  };
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
+  try { fs.rmSync(scratch, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+  process.stdout.write(`CI_CAPTURE_OK attempt=${attemptId} class=${outcome.classification?.class}\n`);
+  process.stdout.write(`  chronology: ${(outcome.chronology ?? []).map(s => s.stage).join(' → ')}\n`);
+  process.stdout.write(`REPORT ${outPath}\n${JSON.stringify(report)}\n`);
+  process.exit(0);
+}
+
+/* ------------------------------ audit ci ----------------------------------
+ * Read-only audit over the 164-03 CI diagnosis registration rows — never
+ * launches anything. Flags:
+ *   --require-one-of v1,v2        ≥1 `ci` row whose provenance ∈ values, or
+ *                                 ≥1 `ci-deferral` row with sc3Status:'OPEN'
+ *                                 (the recorded-refusal branch — SC3 stays
+ *                                 open, never softened).
+ *   --require-chronology          the ci row carries a non-empty chronology
+ *                                 (stage/monoUs/wall objects) and both
+ *                                 boundary stamps in identity.
+ *   --require-same-stages-as-local every stage name in the ci chronology is
+ *                                 a stage the local ledger rows already use —
+ *                                 the join is by the SAME stage vocabulary;
+ *                                 a difference in the chronology IS the
+ *                                 mechanism, a difference in vocabulary is
+ *                                 an audit refusal.
+ */
+
 /* ------------------------------ audit capture ------------------------------
  * Read-only audit over the campaign ledger — never launches anything.
  * Semantics of the flags (honest bars, no borrowed evidence):
@@ -1379,6 +1511,81 @@ function cmdAuditCapture(args) {
     if (r.clientReadReading?.present === true && r.clientRead?.status === 413) byShape[r.shape].clientReadReds += 1;
   }
   console.log(`AUDIT_CAPTURE_OK consumed=${slots}/${max} shapes=${JSON.stringify(byShape)} (ledger re-read only — nothing launched)`);
+  process.exit(0);
+}
+
+function cmdAuditCi(args) {
+  const { rows, corruptLine } = readAttempts();
+  if (corruptLine) {
+    console.error('FATAL: capture-attempts.jsonl has a corrupt line');
+    process.exit(1);
+  }
+  const problems = [];
+  const ciRows = rows.filter(r => r.kind === 'ci');
+  const deferralRows = rows.filter(r => r.kind === 'ci-deferral');
+  const localStages = new Set(
+    rows.filter(r => r.kind === 'outcome' && Array.isArray(r.chronology))
+      .flatMap(r => r.chronology.map(s => s.stage)),
+  );
+
+  if (args.includes('--require-one-of')) {
+    const oneIdx = args.indexOf('--require-one-of');
+    const allowed = args[oneIdx + 1].split(',').map(v => v.trim()).filter(Boolean);
+    const observed = ciRows.filter(r => allowed.includes(r.provenance));
+    const recordedDeferral = deferralRows.some(r => r.sc3Status === 'OPEN');
+    if (observed.length === 0 && !recordedDeferral) {
+      problems.push(`no ci row with provenance ∈ [${allowed.join(', ')}] and no recorded ci-deferral with sc3Status OPEN`);
+    }
+  }
+  if (ciRows.length > 0) {
+    const ci = ciRows.at(-1);
+    if (ci.slotConsumed !== true || !Number.isInteger(ci.slot)) {
+      problems.push(`ci row ${ci.attemptId} lacks slotConsumed:true / slot`);
+    }
+    if (!ci.mechanismVerdict) {
+      problems.push(`ci row ${ci.attemptId} lacks mechanismVerdict (the D-10 verdict must be explicit: ordering-sufficient or ordering-insufficient)`);
+    }
+    if (!ci.runIdentity || typeof ci.runIdentity !== 'object') {
+      problems.push(`ci row ${ci.attemptId} lacks runIdentity (run id, attempt, job, sha/ref/event)`);
+    }
+    if (!ci.runnerClass) problems.push(`ci row ${ci.attemptId} lacks runnerClass`);
+    if (!ci.effectiveLimit) problems.push(`ci row ${ci.attemptId} lacks the effective limit`);
+    if (!ci.rejectingLayer || !ci.responseEmission) {
+      problems.push(`ci row ${ci.attemptId} lacks the SC1 discriminator coordinates (rejectingLayer, responseEmission)`);
+    }
+    if (args.includes('--require-chronology')) {
+      if (!Array.isArray(ci.chronology) || ci.chronology.length === 0) {
+        problems.push(`ci row ${ci.attemptId} chronology empty`);
+      } else {
+        for (const s of ci.chronology) {
+          if (!s.stage || typeof s.monoUs !== 'number' || typeof s.wall !== 'number') {
+            problems.push(`ci chronology stage malformed: ${JSON.stringify(s).slice(0, 120)}`);
+          }
+        }
+        const stamps = ci.identity?.rejectEmittedStamp ? ci.identity?.responseWrittenStamp : null;
+        if (!stamps) problems.push(`ci row ${ci.attemptId} lacks both boundary stamps in identity`);
+      }
+    }
+    if (args.includes('--require-same-stages-as-local') && Array.isArray(ci.chronology)) {
+      const foreign = ci.chronology.map(s => s.stage).filter(st => !localStages.has(st));
+      if (foreign.length > 0) {
+        problems.push(`ci chronology uses stage names absent from the local vocabulary: ${foreign.join(', ')} — the join is by the SAME stage vocabulary`);
+      }
+    }
+  }
+  const { slots } = budgetState(rows);
+  const maxIdx = args.indexOf('--budget-max');
+  const max = maxIdx !== -1 ? Number(args[maxIdx + 1]) : SLOT_CAP;
+  if (slots > max) problems.push(`consumed slots ${slots} exceed the budget cap ${max}`);
+  if (problems.length) {
+    console.error(`AUDIT_CI_REFUSED:\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+  const ci = ciRows.at(-1);
+  const summary = ci
+    ? `attempt=${ci.attemptId} provenance=${ci.provenance} slot=${ci.slot} verdict=${ci.mechanismVerdict} stages=[${(ci.chronology ?? []).map(s => s.stage).join(' → ')}]`
+    : 'no ci row — a recorded deferral holds SC3 OPEN';
+  console.log(`AUDIT_CI_OK consumed=${slots}/${max} ${summary} (ledger re-read only — nothing launched)`);
   process.exit(0);
 }
 
@@ -1968,6 +2175,7 @@ async function main() {
   const cmd = args[0];
   if (cmd === 'pin' && args.includes('--baseline')) return cmdPin();
   if (cmd === 'controls') return cmdControls();
+  if (cmd === 'capture' && args[1] === 'ci') return cmdCaptureCI(args.slice(2));
   if (cmd === 'capture' && args.includes('--slots')) return cmdCaptureSlots(args.slice(1));
   if (cmd === 'capture') return cmdCapture(args.slice(1));
   if (cmd === 'capture-slots') return cmdCaptureSlots(args.slice(1));
@@ -1976,6 +2184,7 @@ async function main() {
   if (cmd === 'selftest' && args[1] === 'identity') return cmdSelftestIdentity(args.slice(1));
   if (cmd === 'match' && args[1] === 'historical') return cmdMatchHistorical(args.slice(2));
   if (cmd === 'audit' && args[1] === 'capture') return cmdAuditCapture(args.slice(2));
+  if (cmd === 'audit' && args[1] === 'ci') return cmdAuditCi(args.slice(2));
   if (cmd === 'audit' && args[1] === 'controls') return cmdAuditControls(args.slice(2));
   if (cmd === 'audit' && args[1] === 'baseline') return cmdAuditBaseline();
   if (cmd === 'audit' && args[1] === 'anchor') return cmdAuditAnchor();

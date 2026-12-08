@@ -5,6 +5,10 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  # 164-03 / D-09: manual dispatch host for the identically instrumented
+  # FLK-06 diagnosis job below. Inert unless explicitly dispatched; never a
+  # proof slot (D-08).
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -158,3 +162,37 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # 164-03 / D-09: identically instrumented FLK-06 diagnosis run — the SAME
+  # preload (NODE_OPTIONS --import) with the GSD_164_ env gate open, the SAME
+  # integrity gates, the archived named-case parameters (2 MiB body vs
+  # MAX_UPLOAD_MB=1 → effective limit 1 MiB). Dispatch-only: inert on every
+  # push/PR/tag trigger. Diagnosis only — never a proof slot (D-08). The
+  # preload redaction guard runs here too: only basenames and sha digests
+  # leave the runner; the artefact ships the preload JSONL + driver report,
+  # never a DATA_DIR tree listing (T-164-07).
+  flk06-diagnosis:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Traced FLK-06 diagnosis capture (D-09)
+        run: node .planning/phases/164-flk-06-upload-completion-cleanup/diagnostics/driver.mjs capture ci --out .planning/phases/164-flk-06-upload-completion-cleanup/evidence/ci-run-report.json
+      - name: Upload diagnosis report + raw preload JSONL
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flk06-diagnosis-report
+          path: |
+            .planning/phases/164-flk-06-upload-completion-cleanup/evidence/ci-run-report.json
+            .planning/phases/164-flk-06-upload-completion-cleanup/evidence/ci-preload.jsonl
+          retention-days: 7
+          if-no-files-found: warn

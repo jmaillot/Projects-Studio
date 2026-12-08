@@ -1,0 +1,43 @@
+{
+  "lane": "d89",
+  "verb": "capture ci",
+  "slotId": "D89W-03",
+  "shape": "full-suite",
+  "venue": "ci-dispatch",
+  "recipeId": "D89-165-FULL-SUITE",
+  "attest": {
+    "head": "247fabe4a73416895fb08837dd424d3d25442ee4",
+    "candidateAnchor": "0ecb200716621ca72698dd8b6bd5cbdcc291f21b",
+    "node": "v24.22.3",
+    "platform": "linux/x64",
+    "runner": "GitHub Actions 1000003425",
+    "runnerImage": "ubuntu26-20261129.15.1",
+    "githubRunId": 48141218490,
+    "githubRunAttempt": 1,
+    "githubJob": "d89-diagnosis",
+    "githubEventName": "workflow_dispatch",
+    "githubSha": "247fabe4a73416895fb08837dd424d3d25442ee4",
+    "githubRef": "refs/heads/main"
+  },
+  "exitCode": 1,
+  "signal": null,
+  "watchdogFired": false,
+  "durationMs": 480726,
+  "tap": {
+    "executed": 3413,
+    "pass": 3378,
+    "fail": 1,
+    "namedSeen": true,
+    "namedFailed": false,
+    "skipCount": 34
+  },
+  "classification": {
+    "grade": "no-bundle",
+    "reason": "named-case-not-failing"
+  },
+  "capacityStartLine": 3,
+  "capacityFile": ".planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl",
+  "provenance": "imported-ci",
+  "startedAtUtc": "2026-12-08T19:22:22.028Z",
+  "endedAtUtc": "2026-12-08T19:30:22.754Z"
+}

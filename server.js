@@ -6959,13 +6959,70 @@ async function hasInstanceRole(userId, capability) {
    each restore attempt claims and releases by its restore_runs id, so two
    attempts by the same user can never free each other's lock. Only the
    stored VALUE changed; the WHERE clauses below are byte-identical to the
-   89-02 CAS (the WHERE clause IS the compare-and-set — no DDL, D-89-31). */
-async function claimRestoreLock(token) {
-  const res = await db.run('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1 and claimed_by is null', [token, now()]);
+   89-02 CAS (the WHERE clause IS the compare-and-set — no DDL, D-89-31).
+
+   Phase 163-05 (CR-01/WR-03): claimed_at is the claim stamp REFRESHED as a
+   heartbeat for as long as the claim is held — startRestoreHeartbeat keeps
+   the owning process's liveness stamped on the row it holds (holder-checked
+   refreshRestoreClaim CAS), so the refusal payload's claimedAt means "last
+   seen from the owner". Liveness is attributed to a PROCESS refreshing
+   claimed_at — never to a restore_runs status (a status proxy cannot tell
+   a crashed run from a live one). */
+const RESTORE_HEARTBEAT_MS = Number(process.env.RESTORE_HEARTBEAT_MS) || 20_000;
+const RESTORE_CLAIM_STALE_MS = Number(process.env.RESTORE_CLAIM_STALE_MS) || 120_000;
+/* The sweep must never outrun the refresher: the stale bound is asserted at
+   module load to stay comfortably above the heartbeat interval (the shipped
+   defaults sit at 6x). */
+if (RESTORE_CLAIM_STALE_MS < 3 * RESTORE_HEARTBEAT_MS) {
+  throw new Error(`RESTORE_CLAIM_STALE_MS (${RESTORE_CLAIM_STALE_MS}) must be at least 3x RESTORE_HEARTBEAT_MS (${RESTORE_HEARTBEAT_MS})`);
+}
+/* One row, one claim — a single { token, timer } slot is the whole state. */
+let restoreHeartbeat = null;
+
+/* 163-05: holder-checked heartbeat CAS — refresh claimed_at ONLY while this
+   exact token still owns the row. A foreign/lost claim can never be revived
+   or mutated (changes === 0), and the boolean IS the loss signal (D-06). */
+async function refreshRestoreClaim(token, atMs = now()) {
+  const res = await db.run('update restore_lock set claimed_at = ? where id = 1 and claimed_by = ?', [atMs, token]);
   return res.changes === 1;
 }
 
+function startRestoreHeartbeat(token) {
+  if (restoreHeartbeat) clearInterval(restoreHeartbeat.timer); // clear any existing timer — one row, one claim
+  const timer = setInterval(() => {
+    refreshRestoreClaim(token)
+      .then(refreshed => {
+        /* A changes === 0 tick means our claim was reaped or taken over:
+           liveness stops and the loss goes LOUD (D-06 — never swallowed). */
+        if (!refreshed) {
+          stopRestoreHeartbeat(token);
+          logWarn(`restore heartbeat: claim ${token} no longer owner — liveness stopped`);
+        }
+      })
+      .catch(err => logWarn(`restore heartbeat: refresh failed for claim ${token}: ${err?.message || err}`));
+  }, RESTORE_HEARTBEAT_MS);
+  timer.unref();
+  restoreHeartbeat = { token, timer };
+}
+
+function stopRestoreHeartbeat(token) {
+  if (restoreHeartbeat && restoreHeartbeat.token === token) {
+    clearInterval(restoreHeartbeat.timer);
+    restoreHeartbeat = null;
+  }
+}
+
+async function claimRestoreLock(token) {
+  const res = await db.run('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1 and claimed_by is null', [token, now()]);
+  const claimed = res.changes === 1;
+  if (claimed) startRestoreHeartbeat(token); // liveness begins with the claim
+  return claimed;
+}
+
 async function releaseRestoreLock(claimant) {
+  /* The release attempt ends our liveness claim — stop regardless of the CAS
+     outcome; a lost CAS then goes loud per D-06 (163-03's release funnel). */
+  stopRestoreHeartbeat(claimant);
   const res = await db.run('update restore_lock set claimed_by = null, claimed_at = null where id = 1 and claimed_by = ?', [claimant]);
   return res.changes === 1;
 }
@@ -6981,7 +7038,10 @@ async function restoreLockHeld() {
    only, read from the same single-row read the probe's lockRow action uses
    (server.js:7219 shape). The refusal gates keep reading restoreLockHeld()
    above — never claim-to-test (Pitfall 6). Undefined when no claim is held,
-   so the payload is purely additive (e.g. the exportActive-only refusal). */
+   so the payload is purely additive (e.g. the exportActive-only refusal).
+   163-05: claimedAt is the heartbeat-refreshed stamp — "last seen from the
+   owning process" — NOT a restore_runs status (liveness is attributable to
+   a process refreshing claimed_at, CR-01/WR-03). */
 async function restoreLockClaimIdentity() {
   const row = await db.get('select id, claimed_by, claimed_at from restore_lock where id = 1');
   return row?.claimed_by != null ? { token: row.claimed_by, claimedAt: row.claimed_at } : undefined;
@@ -7243,6 +7303,14 @@ async function handleApi(req, res, url) {
        userId-keyed release path survives anywhere. */
     if (body?.action === 'claim') return json(res, 200, { claimed: await claimRestoreLock(String(body.token ?? '')) });
     if (body?.action === 'release') return json(res, 200, { released: await releaseRestoreLock(String(body.token ?? '')) });
+    /* 163-05: the heartbeat is observable through the same shim — a
+       non-string/empty token is refused so the probe can never stamp or
+       refresh '' (T-163-17). The explicit `at` keeps test cells
+       deterministic; production ticks use now(). */
+    if (body?.action === 'heartbeat') {
+      if (typeof body.token !== 'string' || !body.token) return fail(res, 400, 'tokenRequired', 'A non-empty restore claim token is required');
+      return json(res, 200, { refreshed: await refreshRestoreClaim(body.token, Number.isFinite(body.at) ? body.at : now()) });
+    }
     if (body?.action === 'lockRow') return json(res, 200, { lock: await db.get('select id, claimed_by, claimed_at from restore_lock where id = 1') });
     if (body?.action === 'emit') {
       const event = body.event && typeof body.event === 'object' ? body.event : {};

@@ -1,0 +1,9 @@
+# Phase 163 — Deferred Items (executor-discovered, out of scope)
+
+## Deferred during 163-03 (2026-12-08, executor 163-03)
+
+**1. `runRestore`'s release funnel ignores the release boolean** — `export/restore.js:2576-2583` (the import_new/DR fire-and-forget pipeline's `finally`): logs closure throws (loud) but discards the boolean, so a `changes=0` CAS loss there stays silent. Same anti-pattern shape the overwrite funnel had before 163-03 Task 1 — but that funnel is NOT one of the sealed 163-DIAGNOSIS root surfaces (`export/restore.js:1879-1892`, `:2122`, `:1917-1923` are overwrite-unit-only), and Amendment 4 bar (iv) forbids widening the blast radius. If the owner wants the D-06 loudness contract extended to `runRestore`/`restoreInstanceUnit`, it needs a scoped follow-up (same funnel shape, same test idiom — the 163-03 cells port directly).
+
+**2. `emitRestoreEvent`'s best-effort swallow** — `export/restore.js:637-644`: emitter throws never fail a restore (documented history-write discipline, "best-effort"). Not a lock-lifecycle concern (it cannot hold the lock — it runs after the gate released on success/fail paths); noted so a future reader does not mistake it for the D-06 anti-pattern. Untouched by design.
+
+**3. Pre-try stretch of `restoreOverwriteUnit`** — `:1982-2010` (`resolveRestoreSource` call and the pre-snapshot refusals): `resolveRestoreSource` is resolve-by-design (returns `{ok, reason}` envelopes; seam errors are folded into reasons), so every real exit passes through `failWith` → the exit gate. A hypothetical bug-level throw there would escape the gate (the unit's claim then rides the boot sweep as the D-04-documented crash-recovery backstop). No wrapper was added: re-indenting/wrapping the ~500-line body would violate bar (iv); the boot sweep remains the D-04-specified backstop for crash-class escapes.

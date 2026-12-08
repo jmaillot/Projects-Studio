@@ -128,7 +128,15 @@ Cross-cutting constraints: local-only; append-only first-attempt evidence; no co
   3. The local-vs-CI divergence mechanism is documented and corrected; UPL-01's disposition is not borrowed as proof
   4. Proof slots run 20/20 first-attempt with no retries, and liveness under affected load holds
 
-**Plans**: TBD
+**Plans:** 6 plans
+
+Plans:
+- [ ] 164-01-PLAN.md — Upload chronology rig: observer preload + join/classify adapter + slot driver with baseline/anchor pins (D-05/D-06)
+- [ ] 164-02-PLAN.md — Fail-first campaign: historical signature match, natural reject-time rate, model-labelled injected-latency red, writer-open and abort classes
+- [ ] 164-03-PLAN.md — Identically instrumented real-CI diagnosis run (D-09) + sealed 164-DIAGNOSIS.md gating the fix (D-11)
+- [ ] 164-04-PLAN.md — Ordered close→unlink→reject funnel inside `uploadBinary`, loud failed-cleanup, red→green contrast, sealed candidate
+- [ ] 164-05-PLAN.md — Per-caller ordered-cleanup + boundary + abandoned-upload cells in `test/upload.test.mjs` (D-13)
+- [ ] 164-06-PLAN.md — 20/20 first-attempt proof slots, liveness under load, ordinary gate, sealed 164-PROOF.md
 
 ### Phase 165: D89-01 CI Restore Readiness
 
@@ -178,7 +186,7 @@ Cross-cutting constraints: local-only; append-only first-attempt evidence; no co
 | 161. WAL-02 Commit & Fresh-Reader Contract | 5/5 | Complete    | 2026-12-07 |
 | 162. FLK-03 Owned Listener & Boot | 2/5 | Stopped (Branch B) | 2026-12-07 |
 | 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
-| 164. FLK-06 Upload Completion & Cleanup | 0/0 | Not started | - |
+| 164. FLK-06 Upload Completion & Cleanup | 0/6 | Planned | - |
 | 165. D89-01 CI Restore Readiness | 0/0 | Not started | - |
 | 166. Hardening & Carried Debt | 0/0 | Not started | - |
 | 167. Integrated Qualification & Ledger Closure | 0/0 | Not started | - |

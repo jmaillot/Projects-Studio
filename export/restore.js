@@ -1910,17 +1910,27 @@ export async function restoreOverwriteUnit(opts = {}) {
   const operatorId = operator?.id ?? (typeof opts.operatorId === 'string' ? opts.operatorId : null);
   const targetWorkspaceId = typeof opts.targetWorkspaceId === 'string' ? opts.targetWorkspaceId : null;
   const hooks = opts._hooks && typeof opts._hooks === 'object' ? opts._hooks : {};
-  /* D-89-32: the route ALWAYS claims the restore_lock before firing this
-     unit — the unit owns releasing it on EVERY exit (the finally
-     discipline via the failWith funnel + the success path). */
+  /* D-89-32 + 163-03 (D-06): the route ALWAYS claims the restore_lock
+     before firing this unit — the unit owns releasing it on EVERY exit
+     through the ONE `release` gate below (failWith funnel + the success
+     path + the project branch's backstop). The funnel is LOUD per D-06:
+     CAS loss (changes=0 — the token is no longer owner) and closure
+     throws are logged via the logRestoreWarn idiom; a release failure
+     NEVER masks the attempt's own outcome. The `released` flag makes the
+     gate once-per-attempt — failWith and the explicit exit-path calls
+     funnel through the same gate, so a second call is a no-op. */
   const releaseLock = typeof opts.releaseLock === 'function' ? opts.releaseLock : null;
+  let released = false;
   const release = async () => {
-    if (releaseLock) {
-      try {
-        await releaseLock();
-      } catch {
-        /* best-effort */
+    if (released || !releaseLock) return;
+    released = true;
+    try {
+      const freed = await releaseLock();
+      if (freed === false) {
+        logRestoreWarn(`overwrite ${runId}: release CAS lost — token no longer owner (restore_lock changes=0)`);
       }
+    } catch (err) {
+      logRestoreWarn(`overwrite ${runId}: release closure threw — release not confirmed: ${err?.message ?? err}`);
     }
   };
 

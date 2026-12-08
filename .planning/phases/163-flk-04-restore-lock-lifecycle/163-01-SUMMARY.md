@@ -9,8 +9,8 @@ requires:
   - "Reopened FLK-04 budget ruling (2026-12-06, via 159-LEDGER)"
 provides:
   - "Phase 163 diagnostics harness (capture-lock.mjs + driver.mjs + reader-preload.mjs) with D-09 token-identity capture schema"
-  - "Sealed 163-EVIDENCE-MANIFEST.jsonl (3 identity-complete clean-release rows + honest-negative budget-exhausted row + diagnosis seal)"
-  - "163-DIAGNOSIS.md — sealed gate note over 163-02/163-03 (gate CLOSED)"
+  - "Sealed 163-EVIDENCE-MANIFEST.jsonl (original 3 + Amendment-1 30 identity-complete clean-release rows + honest-negative budget-exhausted rows + diagnosis seal chain depth 3)"
+  - "163-DIAGNOSIS.md — sealed gate note over 163-02/163-03 (gate CLOSED, closing Amendment 2 sealed)"
 affects:
   - "163-02 / 163-03 (gated: no product-byte edit authorized by this evidence)"
 tech-stack:
@@ -37,10 +37,10 @@ status: complete
 actuals:
   tokens: 17000
   tasks: 3
-  commits: 3
-commits: 3
+  commits: 9
+commits: 9
 plan_head_before: f61ca76a3aa7bc16812e6b657ccea849975c9146
-plan_head_after: 0138d6e7cd1d2f9a81e1c7138106f211c5719db0
+plan_head_after: d78c1fd6bfe721787e502f6d1a5d98cb504921de
 estimate:
   tokens: 70000
   tasks: 3
@@ -113,9 +113,33 @@ None — diagnosis-side only; no product bytes touched (verified: `git status --
 
 **30/30 slots · 1/2 session-cycles · exhausted — never extended mid-plan.** Any further chase requires an owner ruling (fresh budget or a predeclared alternative capture shape) recorded as an append-only amendment to 163-DIAGNOSIS.md.
 
+## Amendment 1 (owner ruling 2026-12-08): traced full-suite-load replay — also exhausted honestly
+
+- **Ruling:** owner authorized (option 1) a PREDECLARED ALTERNATIVE CAPTURE SHAPE — the historical red's actual shape: traced full-suite replay (`npm test`, 227 test files, reader-preload active), fresh append-only ledger (`capture-attempts-amended.jsonl`), same D-07 caps mirrored (≤30 slots, ≤2 session-cycles, never extended), D-08/D-09 bars unchanged, frozen 156 vocabulary unchanged, scoping algorithm predeclared before any launch (writer child pid / reader done-poll run-digest join / fixture-dir digest match).
+- **Execution:** 1 session-cycle, **30/30 slots**, ~267 min of instrumented full-suite runtime. Suite itself stayed green under instrumentation (3389/3356 pass, 0 fail at slot 1). Every lifecycle classified `clean-release`; **zero named-case (`:882`) reds, zero qualifying rows, zero refusals, zero dropped decisive markers**, every sealed manifest row identity-complete under D-09. Baseline integrity (product bytes clean AND candidate-pin `7a6eb2a4…` byte-identity) re-asserted before each of the 30 launches.
+- **Recorded coverage limitation (per the predeclared scoping, not a refusal):** the 40 ms sidecar sampler can miss the ~1 ms claim window under suite load, so the scoped-dir join fails on some rows — recorded per row. A genuine `late` red would still qualify (TAP named-case failure + frozen-vocabulary classification do not depend on the sidecar join), so the negative is sound.
+- **Closing Amendment 2 (sealed, chain depth 3 — `ed4afdfbf72e…69a42`):** gate over 163-02/163-03 **REMAINS CLOSED**. Two independent shapes (isolated traced 30/30, traced full-suite load 30/30) closed the done↔release window every time in this candidate; the historical red stays attributed to the pre-fix build; both budgets exhausted, no extension (D-07). Any future reopening requires a new owner ruling with a fresh budget and a new mechanism hypothesis — rerunning these shapes is precluded.
+
+### Amendment deviations (auto-fixed)
+
+**6. [Rule 1 - Bug] budgetState slot-count filter (Amendment 1 chase)**
+- **Found during:** amended chase bookkeeping audit (post-interruption)
+- **Issue:** `budgetState()` counted only `slotKind === 'isolated-traced'` outcomes → every amended row wrote `slot=1`, the 30-slot cap never tripped mid-loop; background loop also interrupted after ordinal 28 (machine sleep; ordinal landed)
+- **Fix:** count any `slotConsumed` outcome regardless of shape; interruption + mislabeling recorded honestly as annotation row 1 in the amended ledger; slots re-established by outcome-row ordinal; resumed launches carried correct slots 29–30. Bookkeeping labels only — every evidence byte (identity/classification/red) independent of the slot label
+- **Files:** diagnostics/driver.mjs · **Commit:** 01761b05 (annotation + fix), 0c6c8b58 (backfilled 28 manifest capture rows), d78c1fd6 (closing seal + slots 29–30)
+
+### Amendment commits
+
+- `ba011173` — Amendment 1 ruling recorded append-only in 163-DIAGNOSIS.md; `capture --loaded-shape` subcommand
+- `62c276fe` — Amendment 1 seal (chain depth 2, `ac3dbac7…65a9`)
+- `01761b05` — budgetState fix + interruption annotation row
+- `0c6c8b58` — 28 amended-shape manifest capture rows
+- `d78c1fd6` — slots 29–30 + closing Amendment 2 + seal chain depth 3
+
 ## Self-Check: PASSED
 
 - All 6 created files present on disk (checked).
 - All 3 task commits present (`0cce8338`, `e151d756`, `0138d6e7`).
 - Manifest seal sha256 matches the on-disk diagnosis note exactly (`1b53abed…4af8`).
 - Commit count measured from the persisted ledger: 3 (`f61ca76a..0138d6e7`).
+- **Post-amendment re-check (2026-12-08): PASSED.** All 5 amendment commits present (`ba011173`, `62c276fe`, `01761b05`, `0c6c8b58`, `d78c1fd6`); seal chain depth 3, latest seal `ed4afdfbf72e…69a42` matches on-disk diagnosis bytes (`DIAGNOSIS_AUDIT_OK … budget=30/30 slots`); amended ledger parses, 30/30 identity-complete outcomes, zero reds; commit count re-measured from the persisted ledger: 9 (`f61ca76a..d78c1fd6`).

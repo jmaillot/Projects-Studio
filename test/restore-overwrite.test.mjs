@@ -1031,6 +1031,120 @@ test('163-02 (D-05): crash-recovery contract — a claim held over a row marked 
   }
 });
 
+/* =====================================================================
+   Phase 163-03 (D-06): LOUD release funnel — unit-level cells on the
+   in-process world. The route-supplied releaseLock closure here is a
+   REAL CAS on the planted restore_lock claim (changes=0 is a genuine
+   compare-and-set loss, never a stub). console.warn is the observable
+   failure surface — the logRestoreWarn idiom (export/restore.js:564).
+   The unit's release funnel must honor the closure's boolean (D-06:
+   changes=0 is LOUD) and must never let a release failure mask the
+   attempt's own outcome. ================================================================== */
+const plantUnitClaim = async token =>
+  db.run('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1', [token, Date.now()]);
+const clearUnitClaim = async () => db.run('update restore_lock set claimed_by = null, claimed_at = null where id = 1');
+/* A REAL release CAS closing over a chosen token — changes=1 iff that
+   token is the current claimant. */
+const realReleaseFor = token => async () => {
+  const res = await db.run('update restore_lock set claimed_by = null, claimed_at = null where id = 1 and claimed_by = ?', [token]);
+  return res.changes === 1;
+};
+const captureWarn = async fn => {
+  const lines = [];
+  const orig = console.warn;
+  console.warn = msg => lines.push(String(msg));
+  try {
+    return { result: await fn(), lines };
+  } finally {
+    console.warn = orig;
+  }
+};
+
+test('163-03 (D-06): a lost release CAS (changes=0 — the token is no longer owner) is LOUD — logRestoreWarn names the run and the loss fact, and the attempt outcome is never masked', async () => {
+  await resetWorld();
+  const token = '163-03-loss-token';
+  await plantUnitClaim(token);
+  try {
+    /* The claim belongs to `token`; the unit's closure frees a DIFFERENT
+       token — a genuine changes=0 CAS loss, honestly produced. */
+    const { result, lines } = await captureWarn(() => overwriteUnit({ runId: token, releaseLock: realReleaseFor('a-different-token') }));
+    assert.equal(result.ok, true, 'the attempt still lands its own success (release loss never masks the outcome)');
+    const loss = lines.filter(l => l.includes('release CAS lost'));
+    assert.equal(loss.length, 1, 'exactly one loud loss line');
+    assert.ok(loss[0].includes(token), 'the loss line names the run id');
+    assert.ok(loss[0].includes('token no longer owner'), 'the loss line carries the honest loss fact (the 2482 idiom)');
+  } finally {
+    await clearUnitClaim();
+  }
+});
+
+test('163-03 (D-06): a release closure that THROWS is logged and the attempt still terminates with its own result — release failure never masks the outcome', async () => {
+  await resetWorld();
+  const token = '163-03-throw-token';
+  await plantUnitClaim(token);
+  try {
+    const { result, lines } = await captureWarn(() =>
+      overwriteUnit({
+        runId: token,
+        releaseLock: async () => {
+          throw new Error('seam exploded');
+        },
+      }),
+    );
+    assert.equal(result.ok, true, 'the success attempt is not masked by the release failure');
+    const err = lines.filter(l => l.includes('release closure threw'));
+    assert.equal(err.length, 1, 'exactly one loud throw line');
+    assert.ok(err[0].includes(token) && err[0].includes('seam exploded'), 'the line names the run and the closure error');
+  } finally {
+    await clearUnitClaim();
+  }
+});
+
+test('163-03 (D-06): release loss inside the FAILURE funnel is loud too — the fail event still lands with the ATTEMPT error, not the release failure', async () => {
+  await resetWorld();
+  const token = '163-03-failloss-token';
+  await plantUnitClaim(token);
+  try {
+    const { result, lines } = await captureWarn(() =>
+      overwriteUnit({
+        runId: token,
+        releaseLock: realReleaseFor('a-different-token'),
+        _hooks: {
+          midTx: async () => {
+            throw new Error('tx sabotaged');
+          },
+        },
+      }),
+    );
+    assert.equal(result.ok, false, 'the attempt still fails on its own error');
+    assert.equal(result.error, 'tx sabotaged', 'the keyed outcome carries the attempt error');
+    const loss = lines.filter(l => l.includes('release CAS lost'));
+    assert.equal(loss.length, 1, 'the loss is loud from the failure funnel as well');
+    assert.ok(loss[0].includes(token), 'the loss line names the run id');
+    const fail = events.find(e => e.kind === 'fail');
+    assert.ok(fail, 'the fail event fired');
+    assert.equal(fail.runId, token, 'the fail event belongs to this attempt');
+    assert.equal(fail.error, 'tx sabotaged', 'the fail event carries the ATTEMPT error — never the release failure');
+  } finally {
+    await clearUnitClaim();
+  }
+});
+
+test('163-03 (D-06): the happy-path release (changes=1) logs NOTHING at warn level and the real CAS clears the claim', async () => {
+  await resetWorld();
+  const token = '163-03-quiet-token';
+  await plantUnitClaim(token);
+  try {
+    const { result, lines } = await captureWarn(() => overwriteUnit({ runId: token, releaseLock: realReleaseFor(token) }));
+    assert.equal(result.ok, true, 'the happy-path attempt succeeds');
+    assert.equal(lines.length, 0, 'zero warn lines on the clean release path');
+    const lock = await db.get('select claimed_by from restore_lock where id = 1');
+    assert.equal(lock.claimed_by, null, 'the real CAS cleared the claim');
+  } finally {
+    await clearUnitClaim();
+  }
+});
+
 test('89-05 overwrite route: near-miss confirmName (case / trailing space / substring) → keyed confirmPhraseMismatch + audited, ZERO state change (D-89-27 server-side re-validation)', async () => {
   const w = await bootOverwriteWorld();
   try {

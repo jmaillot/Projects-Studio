@@ -205,11 +205,23 @@ async function cleanProductBytes() {
   return { ok: true };
 }
 
+/* Post-fix pin protocol (164-04): after the ordered-funnel fix lands, the
+ * baseline pins (head dfcd440c…, region b6772873…) legitimately stop matching
+ * the tree. `seal-candidate` writes a ONE-TIME `candidate` block into
+ * pins.json — the identity every post-fix launch is judged against — and the
+ * integrity gates below prefer it when present. The baseline fields are never
+ * overwritten and the candidate block is never silently rewritten. */
+function candidateOf(pins) {
+  return pins?.candidate ?? null;
+}
+
 async function pinsCheck(pins) {
+  const cand = candidateOf(pins);
+  const expected = cand?.files ?? pins.files;
   for (const f of PRODUCT_FILES) {
     const actual = fileDigest(path.join(REPO_ROOT, f));
-    if (actual !== pins.files?.[f]) {
-      return { ok: false, why: `${f} sha256 mismatch against pins.json — integrity gate refuses (T-164-01)` };
+    if (actual !== expected?.[f]) {
+      return { ok: false, why: `${f} sha256 mismatch against ${cand ? 'the sealed candidate block' : 'pins.json'} — integrity gate refuses (T-164-01)` };
     }
   }
   return { ok: true };
@@ -224,20 +236,31 @@ async function loadPins() {
 }
 
 async function anchorCheck() {
+  const working = fs.readFileSync(path.join(REPO_ROOT, 'server.js'), 'utf8');
+  const workingRegion = extractUploadBinary(working);
+  if (!workingRegion) {
+    return { ok: false, why: 'uploadBinary region not found — anchor gate refuses' };
+  }
+  const cand = candidateOf(JSON.parse(fs.readFileSync(PINS_PATH, 'utf8')));
+  if (cand) {
+    /* Post-fix mode: the sealed candidate block is the anchor. */
+    if (sha256(workingRegion) !== cand.uploadBinaryRegionSha256) {
+      return { ok: false, why: `uploadBinary at HEAD does not match the sealed post-fix candidate region (${cand.uploadBinaryRegionSha256}) — re-run seal-candidate is FORBIDDEN (the block is written once); investigate the drift instead` };
+    }
+    return { ok: true, regionSha256: sha256(workingRegion), mode: 'post-fix-candidate' };
+  }
   const sealed = await run('git', ['show', `${CANDIDATE_ANCHOR}:server.js`]);
   if (sealed.code !== 0) {
     return { ok: false, why: `cannot read server.js at sealed candidate ${CANDIDATE_ANCHOR} — anchor gate refuses` };
   }
-  const working = fs.readFileSync(path.join(REPO_ROOT, 'server.js'), 'utf8');
   const sealedRegion = extractUploadBinary(sealed.stdout);
-  const workingRegion = extractUploadBinary(working);
-  if (!sealedRegion || !workingRegion) {
-    return { ok: false, why: 'uploadBinary region not found — anchor gate refuses' };
+  if (!sealedRegion) {
+    return { ok: false, why: 'uploadBinary region not found in the sealed candidate — anchor gate refuses' };
   }
   if (workingRegion !== sealedRegion) {
     return { ok: false, why: `uploadBinary at HEAD is not byte-identical to the sealed candidate ${CANDIDATE_ANCHOR} — anchor-equivalence refused (D-08)` };
   }
-  return { ok: true, regionSha256: sha256(workingRegion) };
+  return { ok: true, regionSha256: sha256(workingRegion), mode: 'baseline-anchor' };
 }
 
 /* ------------------------------ pin --baseline --------------------------- */
@@ -271,6 +294,165 @@ async function cmdPin() {
   };
   fs.writeFileSync(PINS_PATH, `${JSON.stringify(pins, null, 2)}\n`);
   console.log(`PINS_OK head=${pins.head} serverJs=${pins.files['server.js'].slice(0, 12)} uploadBinaryRegion=${pins.uploadBinaryRegionSha256.slice(0, 12)}`);
+  process.exit(0);
+}
+
+/* ---------------------------- seal-candidate -------------------------------
+ * 164-04 / Task 2: write the post-fix candidate block into pins.json — HEAD
+ * at fix time, sha256 of server.js, sha256 of the extracted uploadBinary
+ * region, sha256 of test/upload.test.mjs, the preload sha256, node version
+ * and platform. Written ONCE: the candidate block is the identity every
+ * later proof slot is judged against and is never silently rewritten — an
+ * identical re-run is an idempotent no-op, a differing re-run is a FATAL.
+ * The baseline fields of pins.json are preserved untouched.
+ */
+
+async function cmdSealCandidate() {
+  const clean = await cleanProductBytes();
+  if (!clean.ok) {
+    console.error(`FATAL: ${clean.why}`);
+    process.exit(1);
+  }
+  const pins = JSON.parse(fs.readFileSync(PINS_PATH, 'utf8'));
+  const serverText = fs.readFileSync(path.join(REPO_ROOT, 'server.js'), 'utf8');
+  const region = extractUploadBinary(serverText);
+  if (!region) {
+    console.error('FATAL: uploadBinary region not found in server.js');
+    process.exit(1);
+  }
+  const head = (await run('git', ['rev-parse', 'HEAD'])).stdout.trim();
+  const candidate = {
+    sealedBy: 'driver.mjs seal-candidate (post-fix pin protocol, 164-04) — written once, never silently rewritten',
+    head,
+    files: {
+      'server.js': fileDigest(path.join(REPO_ROOT, 'server.js')),
+      [TEST_FILE]: fileDigest(path.join(REPO_ROOT, TEST_FILE)),
+    },
+    uploadBinaryRegionSha256: sha256(region),
+    preloadSha256: fileDigest(PRELOAD_PATH),
+    node: process.version,
+    platform: `${process.platform}/${process.arch}`,
+  };
+  if (pins.candidate) {
+    const { wall: _w, sealedBy: _sb, ...existing } = pins.candidate;
+    const { sealedBy: _s, ...next } = candidate;
+    if (JSON.stringify(existing) === JSON.stringify(next)) {
+      console.log(`SEAL_CANDIDATE_OK already sealed (idempotent no-op) head=${candidate.head.slice(0, 12)} region=${candidate.uploadBinaryRegionSha256.slice(0, 12)}`);
+      process.exit(0);
+    }
+    console.error('FATAL: a differing candidate block already exists in pins.json — the candidate identity is written once and is never rewritten');
+    process.exit(1);
+  }
+  pins.candidate = { ...candidate, wall: new Date().toISOString() };
+  fs.writeFileSync(PINS_PATH, `${JSON.stringify(pins, null, 2)}\n`);
+  console.log(`SEAL_CANDIDATE_OK head=${candidate.head.slice(0, 12)} serverJs=${candidate.files['server.js'].slice(0, 12)} uploadBinaryRegion=${candidate.uploadBinaryRegionSha256.slice(0, 12)} preload=${candidate.preloadSha256.slice(0, 12)}`);
+  process.exit(0);
+}
+
+/* ------------------------------- contrast ----------------------------------
+ * 164-04 / Task 2: join the ledger's PRE-FIX red rows (attested by the
+ * baseline pins) with the POST-FIX green rows (attested by the candidate
+ * block) shape by shape. Read-only — never launches anything.
+ *   --require-zero-survivors  every green row shows zero survivors at the
+ *                             client-observed boundary; any survivor fails.
+ *   --require-same-shapes     every joined shape has BOTH a red leg (≥1
+ *                             client-read red at 413) and a green leg.
+ *   --require-keyed-413       every green leg kept the same keyed rejection
+ *                             (413 + uploadTooLarge).
+ *   --require-honest-negative <shape>
+ *                             a shape whose pre-fix leg never reds is
+ *                             reported as an honest negative — zero post-fix
+ *                             launches, never presented as contrast.
+ */
+
+function cmdContrast(args) {
+  const { rows, corruptLine } = readAttempts();
+  if (corruptLine) {
+    console.error('FATAL: capture-attempts.jsonl has a corrupt line');
+    process.exit(1);
+  }
+  const problems = [];
+  const outcomes = rows.filter(r => r.kind === 'outcome' && r.slotConsumed === true && r.shape && !r.failed);
+  const green = outcomes.filter(r => r.role === 'contrast');
+  const red = outcomes.filter(r => r.role !== 'contrast');
+
+  const redShapes = [...new Set(red.map(r => r.shape))];
+  const greenShapes = [...new Set(green.map(r => r.shape))];
+  const joined = [...new Set([...redShapes, ...greenShapes])];
+
+  const honestNegIdx = args.indexOf('--require-honest-negative');
+  const honestNegShape = honestNegIdx !== -1 ? args[honestNegIdx + 1] : null;
+
+  /* The predeclared contrast set — from the budget-declaration table rows
+     with role 'contrast' (contrast injected-latency, contrast writer-open).
+     --require-same-shapes holds the launch set to exactly this allocation:
+     every allocated shape joins a red leg to a green leg, and no shape
+     outside the allocation may carry a post-fix launch. */
+  const decl = rows.find(r => r.kind === 'budget-declaration');
+  const allocated = (decl?.table ?? [])
+    .filter(t => t.plan === '164-04' && t.role === 'contrast')
+    .map(t => t.row.replace(/^contrast /, ''));
+  if (args.includes('--require-same-shapes')) {
+    if (allocated.length === 0) problems.push('no predeclared contrast rows in the budget-declaration table');
+    for (const shape of allocated) {
+      if (!greenShapes.includes(shape)) problems.push(`allocated contrast shape '${shape}' has no post-fix green leg — the join is incomplete`);
+      if (!redShapes.includes(shape)) problems.push(`allocated contrast shape '${shape}' has no pre-fix red leg in the ledger`);
+    }
+    for (const shape of greenShapes) {
+      if (!allocated.includes(shape)) problems.push(`shape '${shape}' carries post-fix contrast launches outside the predeclared allocation`);
+    }
+  }
+
+  for (const shape of joined) {
+    const redLeg = red.filter(r => r.shape === shape);
+    const greenLeg = green.filter(r => r.shape === shape);
+    const redHasClientReadRed = redLeg.some(r => r.clientReadReading?.present === true && r.clientRead?.status === 413);
+    if (shape === honestNegShape) {
+      /* Honest negative: the pre-fix leg never reds (0/30) — no launch
+         restates it; the shape must never be presented as contrast. */
+      if (redHasClientReadRed) problems.push(`honest-negative shape '${shape}' unexpectedly shows a pre-fix client-read red — the honest-negative classification is wrong`);
+      if (greenLeg.length > 0) problems.push(`honest-negative shape '${shape}' carries ${greenLeg.length} post-fix launch(es) — a shape with no pre-fix red leg is never launched as contrast`);
+      continue;
+    }
+    if (!allocated.includes(shape)) continue; // outside the contrast allocation — judged only by the same-shapes bar above
+    if (!redHasClientReadRed) problems.push(`shape '${shape}' pre-fix leg shows no client-read red — a shape with no red leg is never claimed as contrast`);
+    if (greenLeg.length === 0) continue;
+    if (args.includes('--require-zero-survivors')) {
+      for (const r of greenLeg) {
+        if (r.clientReadReading?.present !== false) problems.push(`${r.attemptId}: green leg shows a survivor at the client-observed boundary (present=${r.clientReadReading?.present})`);
+      }
+    }
+    if (args.includes('--require-keyed-413')) {
+      for (const r of greenLeg) {
+        if (r.clientRead?.status !== 413 || r.clientRead?.code !== 'uploadTooLarge') {
+          problems.push(`${r.attemptId}: green leg rejection is not the same keyed 413 (${r.clientRead?.status}/${r.clientRead?.code})`);
+        }
+      }
+    }
+    for (const r of greenLeg) {
+      if (!r.attest?.uploadBinaryRegionSha256) problems.push(`${r.attemptId}: green row omits the candidate hashes it was produced against`);
+    }
+  }
+  if (green.length === 0) problems.push('no post-fix contrast rows in the ledger');
+
+  const { slots } = budgetState(rows);
+  const maxIdx = args.indexOf('--budget-max');
+  const max = maxIdx !== -1 ? Number(args[maxIdx + 1]) : SLOT_CAP;
+  if (slots > max) problems.push(`consumed slots ${slots} exceed the budget cap ${max}`);
+
+  if (problems.length) {
+    console.error(`CONTRAST_REFUSED:\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+  const summary = joined.map(shape => {
+    const redLeg = red.filter(r => r.shape === shape);
+    const greenLeg = green.filter(r => r.shape === shape);
+    if (shape === honestNegShape) return `${shape}: honestNegative=true launches=0 (pre-fix ${redLeg.length} rows, 0 reds — never contrast)`;
+    const reds = redLeg.filter(r => r.clientReadReading?.present === true && r.clientRead?.status === 413).length;
+    const survivors = greenLeg.filter(r => r.clientReadReading?.present !== false).length;
+    return `${shape}: red ${reds}/${redLeg.length} → green survivors ${survivors}/${greenLeg.length}`;
+  }).join('; ');
+  console.log(`CONTRAST_OK consumed=${slots}/${max} joinedShapes=[${joined.join(', ')}] — ${summary}`);
   process.exit(0);
 }
 
@@ -440,7 +622,7 @@ async function cmdCapture(args) {
     process.exit(1);
   }
   const attest = {
-    head: loaded.pins.head,
+    head: candidateOf(loaded.pins)?.head ?? loaded.pins.head,
     candidateAnchor: CANDIDATE_ANCHOR,
     serverJsSha256: loaded.pins.files['server.js'],
     uploadBinaryRegionSha256: anchor.regionSha256,
@@ -740,8 +922,12 @@ function cmdCaptureSlots(args) {
   const shape = shapeIdx !== -1 ? args[shapeIdx + 1] : null;
   const slotsIdx = args.indexOf('--slots');
   const slots = slotsIdx !== -1 ? Number(args[slotsIdx + 1]) : null;
+  const roleIdx = args.indexOf('--role');
+  const role = roleIdx !== -1 ? args[roleIdx + 1] : null;
+  const expectIdx = args.indexOf('--expect');
+  const expect = expectIdx !== -1 ? args[expectIdx + 1] : null;
   if (!shape || !Number.isInteger(slots) || slots < 1) {
-    console.error('usage: driver.mjs capture --shape <s> --slots <n>');
+    console.error('usage: driver.mjs capture --shape <s> --slots <n> [--role contrast] [--expect <class>]');
     process.exit(2);
   }
   const spec = CAPTURE_SHAPES[shape];
@@ -749,13 +935,13 @@ function cmdCaptureSlots(args) {
     console.error(`FATAL: unknown shape '${shape}' — predeclared shapes: ${Object.keys(CAPTURE_SHAPES).join(', ')}`);
     process.exit(2);
   }
-  runSlots(shape, spec, slots).catch(err => {
+  runSlots(shape, spec, slots, { role, expect }).catch(err => {
     console.error(`FATAL: ${err?.stack ?? err}`);
     process.exit(1);
   });
 }
 
-async function runSlots(shape, spec, slots) {
+async function runSlots(shape, spec, slots, { role = null, expect = null } = {}) {
   /* Integrity gates FIRST — refusals, not warnings; nothing spawns on failure. */
   const clean = await cleanProductBytes();
   if (!clean.ok) {
@@ -778,7 +964,7 @@ async function runSlots(shape, spec, slots) {
     process.exit(1);
   }
   const attest = {
-    head: loaded.pins.head,
+    head: candidateOf(loaded.pins)?.head ?? loaded.pins.head,
     candidateAnchor: CANDIDATE_ANCHOR,
     serverJsSha256: loaded.pins.files['server.js'],
     uploadBinaryRegionSha256: anchor.regionSha256,
@@ -822,9 +1008,12 @@ async function runSlots(shape, spec, slots) {
      enforced from rows — a shape may never exceed its declared launches, and
      a re-run may never silently re-launch a shape whose declared slots are
      already consumed. */
-  const tableRow = fresh.rows
-    .find(r => r.kind === 'budget-declaration')
-    ?.table?.find(t => t.plan === '164-02' && (t.row === shape || t.row === `${shape} (model)`));
+  /* Post-fix rows (164-04) carry a role; their caps live on the plan's own
+     table rows ('contrast <shape>' / '<shape>'). */
+  const decl = fresh.rows.find(r => r.kind === 'budget-declaration');
+  const tableRow = role === 'contrast'
+    ? decl?.table?.find(t => t.plan === '164-04' && t.role === 'contrast' && t.row === `contrast ${shape}`)
+    : decl?.table?.find(t => (t.plan === '164-02' && (t.row === shape || t.row === `${shape} (model)`)) || (t.plan === '164-04' && t.row === shape));
   if (!tableRow) {
     console.error(`FATAL: shape '${shape}' has no predeclared cap in the budget-declaration table — record the cap before the first launch (T-164-05)`);
     process.exit(1);
@@ -834,7 +1023,7 @@ async function runSlots(shape, spec, slots) {
      not a shape ATTEMPT: the predeclared shape cap counts attempts that
      produced a valid classified reading. This is stated here and in the
      SUMMARY — never silently widened. */
-  const alreadyLaunched = fresh.rows.filter(r => r.kind === 'outcome' && r.slotConsumed === true && r.shape === shape && !r.failed).length;
+  const alreadyLaunched = fresh.rows.filter(r => r.kind === 'outcome' && r.slotConsumed === true && r.shape === shape && (r.role ?? null) === role && !r.failed).length;
   if (alreadyLaunched + slots > tableRow.launches) {
     console.error(`SHAPE_CAP_EXCEEDED shape=${shape}: ${alreadyLaunched} launched + requested ${slots} > predeclared ${tableRow.launches} — no mid-run slot raise, no retries`);
     process.exit(3);
@@ -846,9 +1035,10 @@ async function runSlots(shape, spec, slots) {
       boundary: BOUNDARY,
       wall: new Date().toISOString(),
       shape,
+      ...(role ? { role } : {}),
       predeclaredSlots: tableRow.launches,
       thisRun: slots,
-      capFrom: 'budget-declaration table row (164-02), written before the first launch',
+      capFrom: `budget-declaration table row (${role === 'contrast' ? '164-04 contrast allocation' : '164-02'}), written before the first launch`,
       slotConsumed: false,
       basis: 'cap declaration — bookkeeping, never a launch',
     });
@@ -869,13 +1059,17 @@ async function runSlots(shape, spec, slots) {
   }
 
   for (let i = 0; i < slots; i += 1) {
-    const res = await runOneSlot({ shape, spec, sessionId, attest });
+    const res = await runOneSlot({ shape, spec, sessionId, attest, role });
     if (res.failed) {
       console.error(`CAPTURE_REFUSED slot=${res.slot} shape=${shape}: ${res.failed} (raw scratch: ${res.scratch})`);
       process.exit(1);
     }
-    console.log(`CAPTURE_ROW_OK slot=${res.slot} shape=${shape} class=${res.classification.class} clientRead.status=${res.clientRead?.status} clientReadReading.present=${res.clientReadReading?.present}`);
+    console.log(`CAPTURE_ROW_OK slot=${res.slot} shape=${shape}${role ? ` role=${role}` : ''} class=${res.classification.class} clientRead.status=${res.clientRead?.status} clientReadReading.present=${res.clientReadReading?.present}`);
     console.log(`  chronology: ${res.chronology.map(s => s.stage).join(' → ')}`);
+    if (expect && res.classification.class !== expect) {
+      console.error(`EXPECT_REFUSED slot=${res.slot} shape=${shape}: classified '${res.classification.class}' but expected '${expect}' — the row is recorded (append-only); the run refuses`);
+      process.exit(1);
+    }
     if (res.livenessFailure) {
       console.error(`LIVENESS_FAILURE recorded as its own finding (shape=${shape}, slot=${res.slot}) — stopping the shape, never widened into the shared dispatcher catch`);
       process.exit(1);
@@ -886,14 +1080,14 @@ async function runSlots(shape, spec, slots) {
   process.exit(0);
 }
 
-async function runOneSlot({ shape, spec, sessionId, attest }) {
+async function runOneSlot({ shape, spec, sessionId, attest, role = null }) {
   const current = readAttempts();
   const budget = budgetState(current.rows);
   const slot = budget.slots + 1;
   const attemptId = `164-flk06-slot${slot}-${Date.now()}`;
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'phase164-raw-'));
   const model = spec.model === true;
-  const common = { shape, spec, sessionId, attest, attemptId, slot, scratch, model };
+  const common = { shape, spec, sessionId, attest, attemptId, slot, scratch, model, role };
 
   appendRow(ATTEMPTS, {
     kind: 'intent',
@@ -905,6 +1099,7 @@ async function runOneSlot({ shape, spec, sessionId, attest }) {
     slotConsumed: true,
     traced: true,
     shape,
+    ...(role ? { role } : {}),
     ...(model ? { model: true, modelName: spec.modelName, modelProvenance: 'model-of-ci-runner — never an observed CI measurement' } : {}),
     wall: new Date().toISOString(),
     attest,
@@ -919,8 +1114,16 @@ async function runOneSlot({ shape, spec, sessionId, attest }) {
               ? 'a modelled 5 ms unlink-callback delay reproduces the CI-runner latency class at the client-read boundary — a MODEL, never a measured CI observation'
               : shape === 'writer-open'
                 ? 'a modelled 5 ms fs-open delay lands the writer open after the unlink: the unlink runs first and the re-created artifact is a permanent survivor the current code cannot see'
-                : 'shape hypothesis not declared',
+                : shape === 'unlink-failure'
+                  ? 'the destination unlink completes with a non-ENOENT error at the corrected seam: the client still receives the same keyed 413, exactly one loud path-safe warning line (basename + code only) is emitted, and the row classifies failed-cleanup'
+                  : 'shape hypothesis not declared',
     discriminator: '164 frozen vocabulary: clean-ordered / pending-cleanup / failed-cleanup / writer-open / right-censored',
+    ...(role === 'contrast'
+      ? {
+          contrastBasis:
+            'post-fix contrast against the pre-fix red leg of the SAME shape, on identical effective-limit parameters — counted against the 30-slot diagnosis cap (slotConsumed:true), never against the 20/20 proof budget',
+        }
+      : {}),
     countsToward: `diagnosis-budget(P6) slot ${slot}/${SLOT_CAP}`,
   });
 
@@ -1133,13 +1336,15 @@ async function launchAttempt({ shape, spec, attemptId, scratch, model }) {
   return result;
 }
 
-function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, model }, attempt) {
+function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, model, role = null }, attempt) {
   const procExitRow = attempt.events.find(r => r.stage === 'proc-exit');
   const joined = joinUpload({
     rows: attempt.events,
     samples: attempt.samples,
     originatingSha: attest.head,
-    ref: 'server.js uploadBinary seam (sealed candidate 7a6eb2a4, D-08 anchor-equivalent)',
+    ref: role === 'contrast'
+      ? 'server.js uploadBinary seam (post-fix candidate, sealed by seal-candidate — corrected bytes)'
+      : 'server.js uploadBinary seam (sealed candidate 7a6eb2a4, D-08 anchor-equivalent)',
     stage: 'upload-binary-seam',
     attemptId,
     effectiveLimitMb: 1,
@@ -1218,7 +1423,9 @@ function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, mode
     boundary: BOUNDARY,
     slotKind: shape,
     shape,
+    ...(role ? { role } : {}),
     slotConsumed: true,
+    attest,
     wall: new Date().toISOString(),
     ...(model ? { model: true, modelName: spec.modelName, modelProvenance: 'model-of-ci-runner — never an observed CI measurement' } : { model: false }),
     exit: { code: attempt.exit?.code ?? null, signal: attempt.exit?.signal ?? null },
@@ -1299,7 +1506,7 @@ async function cmdCaptureCI(args) {
     process.exit(1);
   }
   const attest = {
-    head: loaded.pins.head,
+    head: candidateOf(loaded.pins)?.head ?? loaded.pins.head,
     candidateAnchor: CANDIDATE_ANCHOR,
     serverJsSha256: loaded.pins.files['server.js'],
     uploadBinaryRegionSha256: anchor.regionSha256,
@@ -2415,6 +2622,8 @@ async function main() {
   if (cmd === 'audit' && args[1] === 'capture') return cmdAuditCapture(args.slice(2));
   if (cmd === 'audit' && args[1] === 'seam') return cmdAuditSeam(args.slice(2));
   if (cmd === 'seal-diagnosis') return cmdSealDiagnosis();
+  if (cmd === 'seal-candidate') return cmdSealCandidate();
+  if (cmd === 'contrast') return cmdContrast(args.slice(1));
   if (cmd === 'audit' && args[1] === 'diagnosis') return cmdAuditDiagnosis(args.slice(2));
   if (cmd === 'audit' && args[1] === 'ci') return cmdAuditCi(args.slice(2));
   if (cmd === 'audit' && args[1] === 'controls') return cmdAuditControls(args.slice(2));

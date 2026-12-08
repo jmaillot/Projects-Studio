@@ -10,5 +10,18 @@
   },
   "uploadBinaryRegionSha256": "b6772873f234894e1ee1013917222778253672ac209ae2a2b6308db905ba2c37",
   "node": "v24.21.0",
-  "platform": "linux/x64"
+  "platform": "linux/x64",
+  "candidate": {
+    "sealedBy": "driver.mjs seal-candidate (post-fix pin protocol, 164-04) — written once, never silently rewritten",
+    "head": "07b7797b3717890b2d4400b0b5a583df70e9b7e3",
+    "files": {
+      "server.js": "b910472284b0c97d84945b8d8cd7a64496b31ca1c29c718346fd9869ebe01afb",
+      "test/upload.test.mjs": "47abea186655e232de32e3f5697af263503a388d5efc613eb7aaf024e3f89997"
+    },
+    "uploadBinaryRegionSha256": "10f5406e0df1c2233a8d9ea96452593c7946a17faedde6f199cc17b44e7b7815",
+    "preloadSha256": "4e075e46ba0a5ec69438ef25e53026f19b5ee80250bd5ec5518dbeb6eb1f1c0d",
+    "node": "v24.21.0",
+    "platform": "linux/x64",
+    "wall": "2026-12-08T15:05:02.664Z"
+  }
 }

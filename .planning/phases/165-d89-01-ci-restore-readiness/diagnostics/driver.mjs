@@ -1690,8 +1690,297 @@ async function cmdCaptureProof(args) {
 }
 
 /* ------------------------------------------------------------------ */
-/* fixed argv dispatch (V5: ad-hoc argv refused)                      */
+/* Task 3 (165-02): campaign verbs — hunt, import-ci, qualify          */
 /* ------------------------------------------------------------------ */
+
+async function capacitySample(phase, tmpdirOverride = null) {
+  const { sample } = await import(pathToFileURL(path.join(DIAG_DIR, 'capacity.mjs')));
+  const prev = process.env.TMPDIR;
+  if (tmpdirOverride) process.env.TMPDIR = tmpdirOverride;
+  try {
+    const row = { lane: 'd89', phase, ...sample() };
+    if (typeof row.fsType !== 'string' || typeof row.f_ffree !== 'number' || typeof row.bavail !== 'number') {
+      fail('capacity sample incomplete (fsType/f_ffree/bavail required) — measurement refused, never asserted');
+    }
+    return row;
+  } finally {
+    if (tmpdirOverride) {
+      if (prev === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = prev;
+    }
+  }
+}
+
+const availableBytes = cap => (cap.bavail ?? 0) * (cap.bsize ?? 4096);
+
+/* Docker PG attach (D-01): container from an ALREADY-PRESENT
+ * postgres:16-alpine image (zero installs), random host port, trust auth
+ * bound to localhost. The DSN exists ONLY in the child env (never echoed,
+ * never written to a file); teardown is the caller's finally. */
+async function attachPg(slotId) {
+  const name = `d89-hunt-${slotId.toLowerCase()}-${process.pid}`;
+  const up = await run('docker', ['run', '-d', '--rm', '--name', name,
+    '-e', 'POSTGRES_HOST_AUTH_METHOD=trust',
+    '-p', '127.0.0.1::5432', 'postgres:16-alpine'], { timeout: 60_000 });
+  if (up.code !== 0) fail(`pg attach failed (DSN never emitted): ${up.stderr.split('\n')[0] ?? 'unknown'}`);
+  let dsn = null;
+  for (let i = 0; i < 30 && !dsn; i++) {
+    const ready = await run('docker', ['exec', name, 'pg_isready', '-U', 'postgres']);
+    if (ready.code === 0) {
+      const port = await run('docker', ['port', name, '5432/tcp']);
+      const m = port.stdout.trim().match(/127\.0\.0\.1:(\d+)/);
+      if (m) dsn = `postgres://postgres@127.0.0.1:${m[1]}/postgres`;
+    }
+    if (!dsn) await new Promise(r => setTimeout(r, 1000));
+  }
+  if (!dsn) {
+    await run('docker', ['rm', '-f', name]);
+    fail('pg container never became ready — hunt slot refused (no DSN emitted)');
+  }
+  return { name, dsn };
+}
+
+/* VERB: hunt — one local hunt slot (D-03/D-06), one-shot. Explores the
+ * declared CI-class load profile LOCALLY with the preload observer
+ * attached (diagnosis-side capture, not proof). Every row is stamped
+ * venue 'local' — a local red can shape the diagnosis but can never
+ * satisfy SC1 or the red gate. */
+async function cmdHunt(args) {
+  const slotIdx = args.indexOf('--slot');
+  const slotId = slotIdx !== -1 ? args[slotIdx + 1] : null;
+  if (!slotId) fail('usage: hunt --slot <D89H-0N>');
+  const manifest = requireManifest();
+  const spec = (manifest.huntSlots || []).find(s => s.id === slotId);
+  if (!spec) fail(`slot ${slotId} is not declared in the sealed manifest (huntSlots) — ad-hoc slots are refused`);
+  const { rows, corruptLine } = readJsonl(ATTEMPTS);
+  if (corruptLine) fail('attempts ledger corrupt — refusing (a corrupt line is never repaired)');
+  requireBudgetDeclaration(rows, slotId);
+  if (rows.some(r => (r.kind === 'hunt-outcome' || r.kind === 'watch-intent') && r.slotId === slotId && r.role === 'hunt')) {
+    fail(`hunt slot ${slotId} already has an intent/outcome row — one-shot, no retries`);
+  }
+  const drift = validateManifestAgainstFrozen(manifest);
+  if (drift.length) fail(`manifest drift: ${drift.join(', ')}`);
+  const recipe = FROZEN_RECIPES[spec.recipe];
+  if (!recipe) fail(`recipe ${spec.recipe} is not frozen`);
+  const lp = spec.loadProfile;
+  if (!lp || typeof lp !== 'object') fail(`hunt slot ${slotId} has no declared loadProfile`);
+
+  /* Concurrency materialization is honest, never faked: the frozen recipe
+   * pins the suite default (`--test-concurrency=2` is baked into the test
+   * script, whose identity is sealed). A raised-concurrency profile is
+   * DECLARED and recorded as not materializable without breaking the
+   * sealed argv — the slot still runs and samples the other dimensions. */
+  const concurrencyMaterialized = lp.concurrency === 'suite-default-2';
+
+  const scratch = fs.mkdtempSync(path.join(path.dirname(RAW_DIR), `hunt-scratch-${slotId}-`));
+  let pg = null;
+  if (!acquireLaneLock()) fail('another campaign holds the execution lock');
+  try {
+    const pre = await capacitySample('pre', scratch);
+    appendRow(CAPACITY, pre);
+    if (availableBytes(pre) < lp.diskHeadroomBytes) {
+      recordRefusal(slotId, `disk headroom below declared (${availableBytes(pre)} < ${lp.diskHeadroomBytes})`);
+      process.exit(1);
+    }
+    if (lp.pgAttached) pg = await attachPg(slotId);
+    const rawDir = path.join(RAW_DIR, slotId);
+    if (fs.existsSync(rawDir)) fail(`raw dir ${rawDir} already exists (raw evidence is never overwritten)`);
+    const startedAtUtc = utcNow();
+    appendLedger(ATTEMPTS, {
+      kind: 'watch-intent', lane: 'd89', slotId, role: 'hunt',
+      shape: spec.shape, venue: 'local',
+      recipeId: recipe.id, recipeHash: sha256(stableJson(recipe)),
+      argv: recipe.argv, loadProfile: lp,
+      concurrencyMaterialized, pgAttached: Boolean(pg), dsnRedacted: true,
+      sourceBefore: sourceIdentity(),
+      provenance: 'local-hunt', startedAtUtc,
+    });
+    const extraEnv = { TMPDIR: scratch };
+    if (pg) extraEnv.D89_PG_URL = pg.dsn; // child env ONLY
+    const exit = await launchRecipe({ recipe, slotId, rawDir, provenance: 'local-hunt', extraEnv });
+    const stdout = fs.readFileSync(exit.stdoutPath, 'utf8');
+    /* raw outcome recorded BEFORE any interpretation */
+    appendLedger(ATTEMPTS, {
+      kind: 'watch-outcome-raw', lane: 'd89', slotId, role: 'hunt',
+      shape: spec.shape, venue: 'local',
+      exitCode: exit.exitCode, signal: exit.signal, watchdogFired: exit.watchdogFired,
+      durationMs: exit.durationMs, ownedPid: exit.ownedPid, lingering: !attestNoLingering(exit.ownedPid),
+      rawRefs: {
+        stdout: path.relative(REPO_ROOT, exit.stdoutPath),
+        stderr: path.relative(REPO_ROOT, exit.stderrPath),
+        stdoutSha256: fileDigest(exit.stdoutPath),
+        stderrSha256: fileDigest(exit.stderrPath),
+        preloadJsonl: path.relative(REPO_ROOT, path.join(rawDir, 'events-preload.jsonl')),
+      },
+      sourceAfter: sourceIdentity(),
+      startedAtUtc: exit.startedAtUtc, endedAtUtc: exit.endedAtUtc,
+    });
+    const tap = parseTapForCase(stdout, { caseSubstr: D89_CASE_SUBSTR });
+    const bundle = parseD89Bundle(stdout);
+    const classification = bundle.ok
+      ? classifyD89Capture({ bundle: bundle.bundle, provenance: 'natural' })
+      : { grade: 'no-bundle', reason: bundle.reason };
+    const post = await capacitySample('post', scratch);
+    appendRow(CAPACITY, post);
+    const row = {
+      kind: 'hunt-outcome', lane: 'd89', slotId, role: 'hunt',
+      shape: spec.shape, venue: 'local',
+      loadProfile: lp, concurrencyMaterialized,
+      pgAttached: Boolean(pg), dsnRedacted: true,
+      exitCode: exit.exitCode,
+      tap: { executed: tap.executed, pass: tap.pass, fail: tap.fail, namedSeen: tap.namedSeen, namedFailed: tap.namedFailed },
+      named: tap.namedSeen,
+      classification, credit: 'none',
+      capacityRefs: {
+        preWall: pre.wall, postWall: post.wall,
+        preFsType: pre.fsType, postFsType: post.fsType,
+        preAvailableBytes: availableBytes(pre), postAvailableBytes: availableBytes(post),
+        scratchSha16: sha16(scratch),
+      },
+      startedAtUtc: exit.startedAtUtc, endedAtUtc: exit.endedAtUtc,
+    };
+    try { assertRedacted(row); } catch (err) { fail(`hunt row redaction violation: ${err.message}`); }
+    appendLedger(ATTEMPTS, row);
+    console.log(`hunt ${slotId}: exit=${exit.exitCode} named=${tap.namedSeen}/${tap.namedFailed} classification=${classification.grade}${classification.reason ? ` (${classification.reason})` : ''}`);
+    if (tap.namedFailed > 0) console.log(`HUNT_RED_LOCAL slot=${slotId} — informative only: qualify --require-venue ci-dispatch refuses local credit (T-165-22)`);
+  } finally {
+    releaseLaneLock();
+    if (pg) await run('docker', ['rm', '-f', pg.name]);
+    try { fs.rmSync(scratch, { recursive: true, force: true }); } catch { /* teardown best-effort */ }
+  }
+}
+
+/* VERB: import-ci — import one CI dispatch's artifacts into the durable
+ * evidence ledgers. Not optional, not a no-op: refuses a run directory
+ * with no capacity artifact (an unwindowed CI observation is not a
+ * capture). Appends: the run's capacity rows (venue-stamped, runId and
+ * artifact sha256 attached, runner wall clock preserved so the join
+ * brackets the bundle), one import-ci row, and the local raw +
+ * classified watch-outcome rows reconstructed from the report. */
+function cmdImportCI(args) {
+  const runIdx = args.indexOf('--run');
+  const dirIdx = args.indexOf('--dir');
+  const runIdRaw = runIdx !== -1 ? args[runIdx + 1] : null;
+  const dirRaw = dirIdx !== -1 ? args[dirIdx + 1] : null;
+  if (!runIdRaw || !dirRaw) fail('usage: import-ci --run <RUN-ID> --dir <evidence/ci/RUN-ID>');
+  const runId = Number(runIdRaw);
+  if (!Number.isInteger(runId) || runId <= 0) fail(`run id must be numeric: ${runIdRaw}`);
+  const dir = path.resolve(REPO_ROOT, dirRaw);
+  const reportPath = path.join(dir, 'report.json');
+  const capArtifact = path.join(dir, 'capacity.jsonl');
+  const preloadArtifact = path.join(dir, 'events-preload.jsonl');
+  const logArtifact = path.join(dir, 'driver-stdout.log');
+  if (!fs.existsSync(reportPath)) fail(`no report.json in ${dir} — nothing to import`);
+  if (!fs.existsSync(capArtifact)) fail(`run dir ${dir} has NO capacity artifact — import refused (an unwindowed CI observation is not a capture)`);
+  const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+  if (!report.slotId) fail('report has no slotId — refusing');
+  if (report.venue !== 'ci-dispatch') fail(`report venue ${report.venue} is not ci-dispatch — refusing`);
+  const { rows, corruptLine } = readJsonl(ATTEMPTS);
+  if (corruptLine) fail('attempts ledger corrupt');
+  if (rows.some(r => r.kind === 'import-ci' && r.runId === runId)) fail(`run ${runId} already imported — exactly one import-ci row per dispatch`);
+  if (rows.some(r => r.kind === 'watch-outcome' && r.venue === 'ci-dispatch' && r.slotId === report.slotId)) fail(`slot ${report.slotId} already has a ci-dispatch watch-outcome row`);
+
+  const artifactShas = {
+    report: fileDigest(reportPath),
+    capacity: fileDigest(capArtifact),
+    preload: fs.existsSync(preloadArtifact) ? fileDigest(preloadArtifact) : null,
+    driverStdout: fs.existsSync(logArtifact) ? fileDigest(logArtifact) : null,
+  };
+
+  /* 1. capacity rows first — the join must exist before the outcome row */
+  const capRows = fs.readFileSync(capArtifact, 'utf8').split('\n').filter(l => l.trim()).map(l => ({
+    ...JSON.parse(l),
+    venue: 'ci-dispatch', runId, artifactSha256: artifactShas.capacity,
+  }));
+  for (const r of capRows) appendRow(CAPACITY, r);
+
+  /* 2. import-ci row */
+  appendLedger(ATTEMPTS, {
+    kind: 'import-ci', lane: 'd89', slotId: report.slotId,
+    runId, attempt: report.attest?.githubRunAttempt ?? null,
+    headSha: report.attest?.githubSha ?? null,
+    venue: 'ci-dispatch',
+    classification: report.classification,
+    exitCode: report.exitCode,
+    artifactSha256s: artifactShas,
+    capacityWindow: {
+      pre: capRows.find(c => c.phase === 'pre')?.wall ?? null,
+      post: capRows.find(c => c.phase === 'post')?.wall ?? null,
+    },
+    startedAtUtc: report.startedAtUtc, endedAtUtc: report.endedAtUtc,
+  });
+
+  /* 3. local raw + classified watch-outcome rows (reconstructed from the
+   * imported report; the CI-side ledger appends live only in the run) */
+  appendLedger(ATTEMPTS, {
+    kind: 'watch-outcome-raw', lane: 'd89', slotId: report.slotId,
+    shape: report.shape, venue: 'ci-dispatch',
+    exitCode: report.exitCode, signal: report.signal ?? null,
+    watchdogFired: report.watchdogFired ?? false,
+    durationMs: report.durationMs ?? null, ownedPid: null, lingering: null,
+    rawRefs: {
+      report: path.relative(REPO_ROOT, reportPath),
+      reportSha256: artifactShas.report,
+      preloadJsonl: artifactShas.preload ? path.relative(REPO_ROOT, preloadArtifact) : null,
+      preloadSha256: artifactShas.preload,
+      driverStdout: artifactShas.driverStdout ? path.relative(REPO_ROOT, logArtifact) : null,
+      driverStdoutSha256: artifactShas.driverStdout,
+    },
+    provenance: 'imported-ci',
+    startedAtUtc: report.startedAtUtc, endedAtUtc: report.endedAtUtc,
+  });
+  appendLedger(ATTEMPTS, {
+    kind: 'watch-outcome', lane: 'd89', slotId: report.slotId,
+    shape: report.shape, venue: 'ci-dispatch',
+    provenance: 'imported-ci', stage: 'watch',
+    runId, attempt: report.attest?.githubRunAttempt ?? null,
+    tap: report.tap ?? null,
+    classification: report.classification, credit: 'none',
+    startedAtUtc: report.startedAtUtc, endedAtUtc: report.endedAtUtc,
+  });
+  console.log(`IMPORT_CI_OK run=${runId} slot=${report.slotId} classification=${report.classification?.grade ?? 'unknown'}`);
+}
+
+/* VERB: qualify — the sealed SC1 red gate. Credit exists ONLY for a
+ * `classification.grade === 'full'` + `repairedSeamPass === true` bundle
+ * from venue ci-dispatch. A local row is refused loudly (T-165-22); a
+ * degraded/sibling/no-bundle row is its own class and never satisfies
+ * the gate. Exit 0 = a qualifying red exists; exit 1 = none does. */
+function cmdQualify(args) {
+  const laneIdx = args.indexOf('--lane');
+  const stageIdx = args.indexOf('--stage');
+  const venueIdx = args.indexOf('--require-venue');
+  const lane = laneIdx !== -1 ? args[laneIdx + 1] : null;
+  const stage = stageIdx !== -1 ? args[stageIdx + 1] : null;
+  const requireVenue = venueIdx !== -1 ? args[venueIdx + 1] : null;
+  if (lane !== 'd89' || stage !== 'red' || requireVenue !== 'ci-dispatch') {
+    fail('usage: qualify --lane d89 --stage red --require-venue ci-dispatch');
+  }
+  const { rows, corruptLine } = readJsonl(ATTEMPTS);
+  if (corruptLine) fail('attempts ledger corrupt');
+  const candidates = rows.filter(r => (r.kind === 'watch-outcome' || r.kind === 'import-ci' || r.kind === 'hunt-outcome')
+    && r.classification && typeof r.classification === 'object'
+    && r.classification.grade === 'full' && r.classification.repairedSeamPass === true);
+  const mislabeled = candidates.filter(r => r.venue !== 'ci-dispatch');
+  if (mislabeled.length) {
+    for (const r of mislabeled) console.error(`QUALIFY_REFUSED: ${r.kind}/${r.slotId} carries venue ${r.venue} — a ${r.venue} red is never credited (T-165-22)`);
+    process.exit(1);
+  }
+  const credited = candidates.find(r => r.venue === 'ci-dispatch');
+  if (!credited) {
+    console.error('QUALIFY_FAIL: no full+repairedSeamPass bundle from venue ci-dispatch — SC1 red gate NOT satisfied');
+    process.exit(1);
+  }
+  appendLedger(QUALIFICATION, {
+    kind: 'qualify-verdict', lane, stage: 'red', requireVenue,
+    credited: { kind: credited.kind, slotId: credited.slotId, runId: credited.runId ?? null, venue: credited.venue },
+    classification: credited.classification,
+    at: utcNow(),
+  });
+  console.log(`QUALIFY_OK stage=red slot=${credited.slotId} venue=${credited.venue} grade=${credited.classification.grade} repairedSeamPass=true`);
+}
+
+
 
 async function main() {
   const args = process.argv.slice(2);
@@ -1701,6 +1990,13 @@ async function main() {
   if (cmd === 'watch') return cmdWatch(args.slice(1));
   if (cmd === 'capture' && args[1] === 'ci') return cmdCaptureCI(args.slice(2));
   if (cmd === 'capture' && args.includes('--proof')) return cmdCaptureProof(args.slice(1));
+  if (cmd === 'hunt') return cmdHunt(args.slice(1));
+  if (cmd === 'import-ci') return cmdImportCI(args.slice(1));
+  if (cmd === 'qualify') return cmdQualify(args.slice(1));
+/* ------------------------------------------------------------------ */
+/* fixed argv dispatch (V5: ad-hoc argv refused)                      */
+/* ------------------------------------------------------------------ */
+
   if (cmd === 'audit' && args[1] === 'capture') return cmdAuditCapture(args.slice(2));
   if (cmd === 'audit' && args[1] === 'ci') return cmdAuditCI(args.slice(2));
   if (cmd === 'audit' && args[1] === 'anchor') return cmdAuditAnchor();
@@ -1712,7 +2008,7 @@ async function main() {
   if (cmd === 'selftest' && args[1] === 'preload') return cmdSelftestPreload();
   if (cmd === 'controls') return cmdControls();
   if (cmd === 'record') return cmdRecord(args.slice(1));
-  console.error('usage: driver.mjs {reseal-manifest|conditions|watch|capture ci|audit capture|audit ci|audit anchor|audit controls|audit contract|audit preflight|audit budget|selftest classify|selftest preload|controls|record}');
+  console.error('usage: driver.mjs {reseal-manifest|conditions|watch|capture ci|capture --proof|hunt|import-ci|qualify|audit capture|audit ci|audit anchor|audit controls|audit contract|audit preflight|audit budget|selftest classify|selftest preload|controls|record}');
   process.exit(2);
 }
 

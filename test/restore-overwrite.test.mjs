@@ -1032,6 +1032,39 @@ test('163-02 (D-05): crash-recovery contract — a claim held over a row marked 
 });
 
 /* =====================================================================
+   Phase 163-05 (CR-01): ONE-boot heal regression pin. The crash shape —
+   a restore_runs row still status='running' whose OWN id holds the claim
+   (the only shape the product can create since 163-02) with the heartbeat
+   unambiguously stale — must be healed by ONE boot: claim released AND the
+   row marked interrupted in the same boot, no second restart. The old
+   status-proxy sweep keeps the claim (the row looks "live") and then
+   rewrites the row, so this cell is RED against those bytes — recorded,
+   never weakened.
+   ===================================================================== */
+test('163-05 (CR-01): ONE boot heals a crashed restore — claim released + row marked interrupted in the same boot (no second restart)', async () => {
+  const w = await bootWithPlants(db => {
+    plantRunRow(db, { id: '163-05-crash-token', status: 'running', startedAt: Date.now() - 600_000 });
+    plantClaim(db, '163-05-crash-token');
+  });
+  try {
+    assert.equal(
+      w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by,
+      null,
+      'the crashed claim is released by THIS boot (one-boot heal, CR-01)',
+    );
+    assert.equal(w.ro.get('select claimed_at from restore_lock where id = 1').claimed_at, null, 'claimed_at cleared with the claim');
+    const row = w.ro.get("select * from restore_runs where id = '163-05-crash-token'");
+    assert.equal(row.status, 'interrupted', 'the crashed run row is marked interrupted');
+    assert.equal(row.stage, 'failed', 'stage failed (D-89-29 vocabulary)');
+    assert.ok(/interrupted at boot/.test(row.error || ''), 'honest boot-interruption error text');
+    assert.ok(row.finished_at, 'finished_at stamped');
+    assert.match(w.srv.output(), /restore lock sweep: released 1 stale claim/, 'released counter surfaces');
+  } finally {
+    await w.close();
+  }
+});
+
+/* =====================================================================
    Phase 163-05 (CR-01/WR-03 liveness): process-attributable heartbeat at
    the lock seam. The RESTORE_TEST_TOKEN probe is the observable surface —
    claim → heartbeat refreshes claimed_at ONLY for the current holder →

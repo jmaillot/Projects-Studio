@@ -184,3 +184,21 @@ correction plans may proceed against it.
 ---
 
 *Phase: 163-FLK-04 Restore Lock Lifecycle · Plan: 163-01 Amendment 3 (validation, no chase) · Sealed: 2026-12-08*
+
+---
+
+## AMENDMENT 4 (2026-12-08) — Owner ruling: fail-first rig exhausted by evidence — GATE RE-SCOPED to OPEN-under-structural-bars over 163-02/163-03 (append-only per the seal chain above)
+
+- **Owner decision (2026-12-08, Amendment 4):** the fail-first qualification bar for FLK-04 is discharged **by evidence, not by capture**. Rationale: the rig is honestly exhausted — 60/60 capture slots across two independent predeclared shapes (30 traced isolated + 30 traced full-suite-load, the historical red's actual shape) produced zero named-case reds and 30/30 + 30/30 `clean-release` identity-complete lifecycles; Amendment 3 refuted every alternative mechanism hypothesis by attribution and byte-diff evidence; and the tx-join timing finding explains why reproduction is unobtainable under current bytes (the 156-03 tx-join incidentally narrowed the observable done→release window). Requiring a fresh red before correction would demand evidence the current build is timed to withhold — the rig's own signal says the mechanism is understood and the correction surface is pinned.
+- **Re-scope:** the gate over **163-02/163-03 moves from CLOSED-pending-red to OPEN-under-structural-bars.** Product-byte edits in those plans are now **authorized** — within the sealed diagnosis's correction scope (the three verbatim root surfaces: `server.js:6941-6947` userId CAS discipline · `export/restore.js:1879-1892 + :2122` finish-then-release · `:1917-1923` silent best-effort catch) and under the structural bars below. The original "no product-byte edit before a qualifying sealed red" clause of the depth-1 seal is superseded BY THIS APPEND-ONLY AMENDMENT (earlier seal rows remain historical pins of prior note states; this row + the depth-5 seal govern).
+- **Structural success bars (mandatory for 163-02/163-03 verification — carried from Amendment 3, now binding):**
+  - **(i) Loud CAS loss per D-06:** a lost/failed release or claim CAS must produce an explicit, observable failure path — error return, log, or telemetry — never a silent continue. The `catch { /* best-effort */ }` at `export/restore.js:1917-1923` and the ignored `releaseRestoreLock` boolean are the named anti-patterns; any plan diff must eliminate silence on the loss path.
+  - **(ii) Structural verification ONLY:** success is verified by review of the CAS-trio code (claim `server.js:6941`, release `:6946`, probe `:6954`, release path in `export/restore.js`) and by **behavioral test assertions on the loud-loss path** (simulate a lost claim, assert the observable failure). **NEVER by "the red no longer reproduces"** — reproduction is already near-zero by tx-join timing luck and carries zero correction signal.
+  - **(iii) Identity discipline:** `claimed_by` stores a **userId**, not a runId — D-09 run-token identity remains the only binding between a held claim and its lifecycle; any new observability added by the correction should preserve or strengthen this (run-token binding), never weaken it.
+  - **(iv) Minimal, scoped diff:** the release path has been byte-stable since the red build (`8a95fb17…` from `f326fde1` to the Amendment-3 baseline); any change must be minimal and scoped to the sealed diagnosis's narrow correction scope — no opportunistic refactors, no schema changes near the lock (D-89-31: no DDL ever runs near the lock), no widening of the blast radius beyond the three root surfaces.
+- **Budget effect:** no capture budget is opened by this amendment (the rig is closed at 60/60 + 0/0-attribution). Verification of 163-02/163-03 is structural; if a future phase needs runtime evidence, it requires a NEW owner ruling with a fresh mechanism hypothesis (the two exhausted shapes are precluded from rerun per Amendment 2).
+- **Seal:** this amendment is pinned by seal chain **depth 5**; the audit (`audit diagnosis --require-gated --budget-check`) must report the depth-5 seal and gates 163-02/163-03.
+
+---
+
+*Phase: 163-FLK-04 Restore Lock Lifecycle · Plan: 163-01 Amendment 4 (gate re-scope) · Sealed: 2026-12-08*

@@ -45,6 +45,9 @@
  *   selftest preload|classify|identity
  *                             Spawn-free selftests (selftest children carry
  *                             basis selftest-no-upload, never slotConsumed).
+ *   match historical --archive <path>
+ *                             Offline signature match of the archived CI red —
+ *                             launches nothing, slotConsumed:false.
  *   audit controls|baseline|anchor|trace|budget
  *                             Read-only audits — never launch anything.
  */
@@ -1126,6 +1129,130 @@ function cmdSelftestIdentity(args) {
   process.exit(0);
 }
 
+/* --------------------------- match historical -----------------------------
+ * Offline stage classification of the archived CI leftover signature
+ * (157-HISTORICAL.md). Launches NOTHING — its row carries slotConsumed:false
+ * with basis offline-parse and never moves the diagnosis budget (P4: an
+ * archived outcome is provenance, never fresh proof; SC3: UPL-01's
+ * disposition is never borrowed). Reference the archive by repo-relative
+ * path only; the archive's verdict is never restated as this lane's verdict.
+ */
+
+function cmdMatchHistorical(args) {
+  const archIdx = args.indexOf('--archive');
+  const archivePath = archIdx !== -1 ? args[archIdx + 1] : null;
+  if (!archivePath) {
+    console.error('usage: driver.mjs match historical --archive <repo-relative path>');
+    process.exit(2);
+  }
+  const abs = path.join(REPO_ROOT, archivePath);
+  let text;
+  try {
+    text = fs.readFileSync(abs, 'utf8');
+  } catch {
+    console.error(`FATAL: cited archive not readable at ${archivePath} — nothing is inferred from a nearby record`);
+    process.exit(1);
+  }
+
+  /* The join coordinates must be PRESENT in the cited archive — never
+     reconstructed from memory or a nearby record (P4/P5). */
+  const uuidRe = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/;
+  const requiredExcerpts = [
+    ['assertion-site test/upload.test.mjs:53:12', /test\/upload\.test\.mjs:53:12/],
+    ['ERR_ASSERTION deepStrictEqual operand', /ERR_ASSERTION[\s\S]*deepStrictEqual|deepStrictEqual[\s\S]*ERR_ASSERTION/],
+    ['leftover uuid-named actual operand', new RegExp(`actual: \\[ '${uuidRe.source.slice(2)}' \\]`)],
+    ['uploadTooLarge 413 failure line', /uploadTooLarge 413/],
+    ['health never reached statement', /never reached|not reached/i],
+    ['stage-bounds three-way ambiguity', /pending unlink at the read/i],
+  ];
+  const missingExcerpts = requiredExcerpts.filter(([, re]) => !re.test(text)).map(([name]) => name);
+  if (missingExcerpts.length > 0) {
+    console.error(`MATCH_HISTORICAL_REFUSED: cited archive does not carry the expected signature coordinates: ${missingExcerpts.join('; ')}`);
+    process.exit(1);
+  }
+  const rawLeftover = text.match(uuidRe)[0];
+
+  /* Archived run identity: only where the archive records one; every other
+     coordinate is an explicit "not recorded in cited archive" — never
+     inferred from a nearby record. */
+  const runMatch = text.match(/run `(\d+)`, build job `(\d+)`, attempt (\d+)/);
+  const shaMatch = text.match(/\| `([0-9a-f]{40})` \|/);
+  const nodeMatch = text.match(/Node (v[\d.]+)/);
+  const npmMatch = text.match(/npm ([\d.]+)/);
+  const imageMatch = text.match(/Image: (ubuntu-[\d.]+)/);
+  const NR = 'not recorded in cited archive';
+
+  const row = {
+    kind: 'signature-match',
+    boundary: BOUNDARY,
+    wall: new Date().toISOString(),
+    role: 'provenance-only',
+    qualifying: false,
+    slotConsumed: false,
+    basis: 'offline-parse',
+    assertionSite: {
+      file: 'test/upload.test.mjs',
+      line: 53,
+      col: 12,
+      description: 'the immediate files/ directory read asserting [] (ERR_ASSERTION deepStrictEqual) — as archived',
+    },
+    immediateDirectoryRead: 'client-side readdir of files/ asserting deepStrictEqual [] — the assertion operand was one leftover file',
+    leftoverArtifact: {
+      uuidShape: 'canonical lowercase 36-char hex uuid (8-4-4-4-12) — the archived actual operand',
+      hash: hashId(rawLeftover), // digests only — never the raw id (T-164-02)
+    },
+    effectiveLimitMb: 1,
+    effectiveLimitNote: '2 MiB body against MAX_UPLOAD_MB=1 — the archived named case (1 MiB cap in force on that run)',
+    stagesProvenPassed: [
+      'server boot',
+      'login 200',
+      'raw 2 MiB upload fetch resolved',
+      'status-413 assertion',
+      'response JSON parse',
+      "code and message equality (data.code === 'uploadTooLarge', data.error === 'Upload too large')",
+    ],
+    stageNeverReached: {
+      stage: '/api/health probe (same child, after the failing assertion)',
+      disposition: 'not reached — the test aborted at test/upload.test.mjs:53; not reached, not failed, not green',
+    },
+    stageBounds: [
+      'pending unlink at the read (fire-and-forget fs.unlink still in flight)',
+      'unlink failure (callback delivered an error)',
+      'unlink-callback-complete-before-the-read-with-the-file-still-present (writer/stream-open ordering)',
+    ],
+    stageBoundsNote:
+      'the three bounds are precisely the three-way ambiguity the joined server-side chronology resolves; the excerpt has no server-side timing at all (157-HISTORICAL §6)',
+    archive: {
+      path: archivePath,
+      runIdentity: runMatch
+        ? { ciRun: runMatch[1], job: runMatch[2], attempt: Number(runMatch[3]) }
+        : NR,
+      sha: shaMatch ? shaMatch[1] : NR,
+      node: nodeMatch ? nodeMatch[1] : NR,
+      npm: npmMatch ? npmMatch[1] : NR,
+      runnerImage: imageMatch ? imageMatch[1] : NR,
+      serverSideChronology: NR,
+      localWallTimeOfAttempt: NR,
+      dataDir: NR,
+    },
+    rejectingLayer:
+      'archived assertion site test/upload.test.mjs:53:12 (the deepStrictEqual files/ read) — the cited archive carries no server-side construction site for the 413',
+    responseEmission: NR,
+    joinContract:
+      'joins this plan’s fresh rows by stage identity + effective limit (fail-first qualification shape, 160-CONTRACTS §FLK-06) — provenance only, never qualifying proof (P4/P7); SC3 forbids borrowing UPL-01’s disposition',
+  };
+  try {
+    assertRedacted(row);
+  } catch (err) {
+    console.error(`FATAL: signature-match row failed redaction: ${err.message}`);
+    process.exit(1);
+  }
+  ensureBudgetDeclaration();
+  appendRow(ATTEMPTS, row);
+  console.log(`MATCH_HISTORICAL_OK provenance-only signature-match row appended (slotConsumed:false, basis offline-parse; archive=${archivePath})`);
+  process.exit(0);
+}
+
 /* --------------------------------- main ----------------------------------- */
 
 async function main() {
@@ -1137,6 +1264,7 @@ async function main() {
   if (cmd === 'selftest' && args[1] === 'preload') return cmdSelftestPreload();
   if (cmd === 'selftest' && args[1] === 'classify') return cmdSelftestClassify();
   if (cmd === 'selftest' && args[1] === 'identity') return cmdSelftestIdentity(args.slice(1));
+  if (cmd === 'match' && args[1] === 'historical') return cmdMatchHistorical(args.slice(2));
   if (cmd === 'audit' && args[1] === 'controls') return cmdAuditControls(args.slice(2));
   if (cmd === 'audit' && args[1] === 'baseline') return cmdAuditBaseline();
   if (cmd === 'audit' && args[1] === 'anchor') return cmdAuditAnchor();

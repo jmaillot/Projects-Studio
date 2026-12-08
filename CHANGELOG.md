@@ -5,6 +5,10 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.24.5] — 2026-12-08 — Release-identity heal for the Phase 163 ship (v3.24.5)
+
+- Phase 163 shipped at tag `v3.24.5` (commit `703f85e1`), then the release bump (commit `560d1225`) set only `package.json` to 3.24.5 — the lockfile, CHANGELOG heading and test pin lagged at 3.24.2, the four-surface split the REL-01/REL-03 assertions exist to catch. Metadata-only sync (lockfile root + packages[""], CHANGELOG first heading, test pin); no product bytes changed.
+
 ## [3.24.2] — 2026-12-07 — Phase 161 WAL-02 commit & fresh-reader contract shipped (v3.24.2, v3.24.3)
 
 - Phase 161 shipped at tag `v3.24.2` (commit `a1f3f511`): WAL-02 SQLite tx commit-boundary hardening, harness engine-parameterization, dual-engine proof, WAL-02 retired-with-open-causal-gap (owner-signed).

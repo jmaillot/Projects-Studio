@@ -582,7 +582,18 @@ export function legIsFull(leg) {
   if (!leg || typeof leg !== 'object') return false;
   if ('error' in leg) return false;
   if (!('row' in leg)) return false; // missing field — a PRESENT null row is fine
-  return typeof leg.journal_mode === 'string'
+  // journal_mode: the live seam emits `pragma journal_mode').get()` which node:sqlite
+  // returns as an OBJECT ({journal_mode:'wal'}) — proven by the 150-01 induced smoke
+  // bundle and by all six committed D89H raw bundles (2026-12-08 falsification). The
+  // frozen 158 check (typeof === 'string') never matched a live leg, grading every
+  // complete live bundle 'degraded' — an instrument false negative, never a clean
+  // negative. Accept BOTH shapes: the raw object, or a pre-unwrapped string. Any
+  // other type (null, number, missing value object) stays incomplete.
+  const jm = leg.journal_mode;
+  const jmOk = typeof jm === 'string'
+    || (jm !== null && typeof jm === 'object'
+        && typeof jm.journal_mode === 'string' && jm.journal_mode.length > 0);
+  return jmOk
     && leg.checkpoint !== null && typeof leg.checkpoint === 'object'
     && typeof leg.t === 'number' && Number.isFinite(leg.t);
 }

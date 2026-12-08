@@ -143,6 +143,14 @@ Plans:
 **Goal**: The restore-instance pollDb timeout under CI load is fixed at the identified cause — SC1 finally met at the real restore-instance seam under representative CI load, retiring the sealed reopening trigger by fix.
 **Depends on**: Phase 160 (diagnosis started there; qualification after Phases 161–163 stabilize restore/read boundaries)
 **Requirements**: ENV-01
+
+> **Post-release note (2026-12-08, v3.25.0):** `audit anchor` / `audit contract` now report drift on
+> `package.json` + `package-lock.json` + `CHANGELOG.md` + `test/release-identity.test.mjs` at HEAD —
+> this is the EXPECTED release bump after the seals (release-sequencing `deferred` → orchestrator
+> release), not tampering. The last green anchor/contract run at the sealed state is the phase
+> evidence; post-bump integrity is asserted against the anchor and the release commit's restricted
+> delta (only those four files). `package-lock` diff-nonempty at the v3.25.0 heal (3.24.5 → 3.25.0)
+> is part of that restricted set.
 **Success Criteria** (what must be TRUE):
   1. Diagnosis against the unchanged baseline first — temp storage, quota, scratch bytes/inodes and runner capacity conditions measured, with the discriminating timeout joined to the actual restore-instance seam (not the sibling, not an early boot failure)
   2. The correction lands at the identified cause (CI infra or TMPDIR policy where evidence demands); `pollDb` deadlines and predicates are preserved, not relaxed

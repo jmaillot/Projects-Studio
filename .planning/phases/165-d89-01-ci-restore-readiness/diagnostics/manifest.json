@@ -5,7 +5,7 @@
   "nodeMinMajor": 24,
   "frozenAtUtc": "2026-12-08T18:18:26Z",
   "sealedByPlan": "165-01",
-  "driverSha256": "bdb4cb54b45ff8bd30d04916c9279e3d25e4fd35007e8d2a0529066d4fe98ec2",
+  "driverSha256": "f09f5b602111da3e4a15c85eca593641e84e49a7ce878bc26b48e06e90203823",
   "recipes": {
     "isolatedInstance": {
       "id": "D89-165-ISOLATED-INSTANCE",
@@ -195,8 +195,8 @@
     "test/helpers/server.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "test/backup-scheduler.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "test/backup-routes.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "package.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "package-lock.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "package.json": "5ea1bed420bb4e65bbd124370986e8bfe0f3b8b66c3dd0f0957eab3bb7e420dc",
+    "package-lock.json": "6a98c2764e3dabc8781b7b4e1b54dfa4bcee7d4e62e2e1050597ac2497a65a97"
   },
   "reopenTriggerD89": "the next discriminating bundle from either restore family reopens the record",
   "laneLedgers": {

@@ -120,6 +120,24 @@ test('fixture 7 widened :757 run_failed predicate grades full with seamSite run_
   assert.equal(c.topology, 'instance-seam');
 });
 
+test('fixture 8 LIVE-shape journal_mode: the object shape the seam actually emits ({journal_mode:"wal"}) grades full — the 2026-12-08 falsification pin', () => {
+  // Reproduces the exact leg shape every live D89H bundle carried (pragma .get() returns
+  // an object on node:sqlite). Before the legIsFull widening these graded 'degraded'.
+  const c = classify(syntheticBundle({
+    writer: { row: null, checkpoint: { busy: 0, log: 12, checkpointed: 12 }, journal_mode: { journal_mode: 'wal' }, t: 1 },
+    reader: { row: null, checkpoint: { busy: 0, log: 12, checkpointed: 12 }, journal_mode: { journal_mode: 'wal' }, t: 2 },
+  }));
+  assert.equal(c.grade, 'full');
+  assert.equal(c.repairedSeamPass, true);
+  assert.equal(c.legs.writer.full, true);
+  assert.equal(c.legs.reader.full, true);
+  // malformed journal_mode values stay incomplete
+  assert.equal(legIsFull({ row: null, checkpoint: { busy: 0 }, journal_mode: { wrong: 1 }, t: 1 }), false);
+  assert.equal(legIsFull({ row: null, checkpoint: { busy: 0 }, journal_mode: { journal_mode: '' }, t: 1 }), false);
+  assert.equal(legIsFull({ row: null, checkpoint: { busy: 0 }, journal_mode: null, t: 1 }), false);
+  assert.equal(legIsFull({ row: null, checkpoint: { busy: 0 }, journal_mode: 3, t: 1 }), false);
+});
+
 test('missing-field: a bundle without dbPath grades invalid / missing-field:dbPath', () => {
   const { dbPath, ...withoutDbPath } = syntheticBundle();
   const c = classify(withoutDbPath);

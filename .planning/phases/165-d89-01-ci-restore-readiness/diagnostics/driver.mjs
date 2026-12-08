@@ -56,10 +56,19 @@ const REOPEN_TRIGGER_D89 = 'the next discriminating bundle from either restore f
 const MIN_TMP_FREE_BYTES = 2 * 1024 * 1024 * 1024;
 const MIN_TMP_FREE_INODES = 100_000;
 
-/* Predicate allowlist — carried at the sealed 158 single-predicate set in
- * this task; Task 2 documents and pins the three-element widening. */
+/* Predicate allowlist — WIDENED in Task 2 from the sealed 158 single
+ * predicate to the three instance-seam poll sites measured at HEAD
+ * (165-RESEARCH §Code Examples: test/restore-instance.test.mjs :671
+ * pre_restore, :716 run_done, :757 run_failed — each with deadlineMs
+ * 60000). 160-CONTRACTS §D89-01 D-12: a bundle from either restore family
+ * at the instance seam is qualifying evidence, so all three 60000
+ * predicates are accepted and the matched site is recorded on the
+ * classification as `seamSite`. The 20000 sibling contract stays routed
+ * immediately and can never pass the repaired-seam bar. */
 const D89_PREDICATES = {
   pre_restore: D89_PREDICATE,
+  run_done: "restore_runs row with status 'done'",
+  run_failed: "restore_runs row with status 'failed'",
 };
 
 /* The ONLY launch recipes this driver will ever execute (fixed argv).
@@ -561,7 +570,7 @@ function parseD89Bundle(stdout, { caseSubstr = D89_CASE_SUBSTR } = {}) {
   return { ok: true, tap, rawLine, payload, bundle };
 }
 
-function legIsFull(leg) {
+export function legIsFull(leg) {
   if (!leg || typeof leg !== 'object') return false;
   if ('error' in leg) return false;
   if (!('row' in leg)) return false; // missing field — a PRESENT null row is fine
@@ -582,7 +591,7 @@ function legIsFull(leg) {
  *   can never pass the repaired-seam bar.
  * Provenance (natural|induced|imported-ci) is carried by the caller and is
  * never upgraded by this classifier. */
-function classifyD89Capture({ bundle, provenance }) {
+export function classifyD89Capture({ bundle, provenance }) {
   const inv = reason => ({ grade: 'invalid', reason, provenance, repairedSeamPass: false });
   if (!bundle || typeof bundle !== 'object') return inv('bundle-not-an-object');
   for (const k of ['predicate', 'errors', 'writer', 'reader', 'dbPath', 'deadlineMs', 'ticks']) {
@@ -845,6 +854,323 @@ async function cmdAuditAnchor() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Task 2: classify fixtures, controls, selftests, contract audit      */
+/* ------------------------------------------------------------------ */
+
+/* Synthetic bundle builders — 158 shapes carried unchanged. */
+function fullLeg() {
+  return { row: { id: 'r1', snapshot_tag: 'pre_restore' }, checkpoint: { busy: 0, log: 19, checkpointed: 19 }, journal_mode: 'wal', t: 1700000000000 };
+}
+function syntheticD89Bundle(overrides = {}) {
+  const base = {
+    predicate: D89_PREDICATES.pre_restore,
+    errors: [],
+    writer: fullLeg(),
+    reader: { row: { id: 'r1', snapshot_tag: null }, checkpoint: { busy: 0, log: 0, checkpointed: 0 }, journal_mode: 'wal', t: 1700000000500 },
+    dbPath: '/tmp/projects-studio-dr-route-SYNTH/projects.db',
+    deadlineMs: POLL_DEADLINE_MS,
+    ticks: 1492,
+  };
+  return { ...base, ...overrides };
+}
+/* The archived run 47635835842 bundle, verbatim as pinned by
+ * 165-RESEARCH §Evidence already in hand (ticks 1492, errors [], both
+ * legs dead with `db.get is not a function` — the pre-shim defect
+ * 40d7655a repaired). Grading this `full` is the fails-when. */
+function archivedDegradedBundle() {
+  const deadLeg = { row: null, error: { message: 'db.get is not a function', code: null } };
+  return {
+    predicate: D89_PREDICATES.pre_restore,
+    errors: [],
+    writer: deadLeg,
+    reader: { row: null, error: { message: 'db.get is not a function', code: null } },
+    dbPath: '/tmp/projects-studio-dr-route-88v1Sy/projects.db',
+    deadlineMs: POLL_DEADLINE_MS,
+    ticks: 1492,
+  };
+}
+
+/* The seven pinned fixtures (Task 2 action). Each expectation is the ONE
+ * class the plan pins; `pin` is asserted as stableJson equality on the
+ * listed keys. */
+export function classifyFixtures() {
+  return [
+    {
+      name: 'full post-shim bundle grades full / repairedSeamPass / instance-seam',
+      bundle: syntheticD89Bundle(),
+      expect: c => c.grade === 'full' && c.repairedSeamPass === true && c.topology === 'instance-seam' && c.seamSite === 'pre_restore',
+    },
+    {
+      name: 'archived run 47635835842 bundle grades degraded, NEVER full',
+      bundle: archivedDegradedBundle(),
+      expect: c => c.grade === 'degraded' && c.repairedSeamPass === false,
+    },
+    {
+      name: 'sibling deadline 20000 routes as sibling, repairedSeamPass false',
+      bundle: syntheticD89Bundle({ deadlineMs: SIBLING_DEADLINE_MS }),
+      expect: c => c.topology === 'sibling' && c.repairedSeamPass === false && String(c.grade).startsWith('sibling-'),
+    },
+    {
+      name: 'present null row (field present) is a natural result -> still full',
+      bundle: syntheticD89Bundle({
+        writer: { row: null, checkpoint: { busy: 0, log: 0, checkpointed: 0 }, journal_mode: 'wal', t: 1 },
+        reader: { row: null, checkpoint: { busy: 0, log: 0, checkpointed: 0 }, journal_mode: 'wal', t: 2 },
+      }),
+      expect: c => c.grade === 'full' && c.repairedSeamPass === true,
+    },
+    {
+      name: 'predicate outside the allowlist grades invalid / predicate-mismatch',
+      bundle: syntheticD89Bundle({ predicate: 'restore_runs row with some other predicate' }),
+      expect: c => c.grade === 'invalid' && c.reason === 'predicate-mismatch',
+    },
+    {
+      name: 'widened :716 run_done predicate grades full with seamSite run_done',
+      bundle: syntheticD89Bundle({ predicate: D89_PREDICATES.run_done }),
+      expect: c => c.grade === 'full' && c.repairedSeamPass === true && c.seamSite === 'run_done' && c.topology === 'instance-seam',
+    },
+    {
+      name: 'widened :757 run_failed predicate grades full with seamSite run_failed',
+      bundle: syntheticD89Bundle({ predicate: D89_PREDICATES.run_failed }),
+      expect: c => c.grade === 'full' && c.repairedSeamPass === true && c.seamSite === 'run_failed' && c.topology === 'instance-seam',
+    },
+  ];
+}
+
+function runClassifySelftest() {
+  const problems = [];
+  const fixtures = classifyFixtures();
+  for (const f of fixtures) {
+    let c;
+    try { c = classifyD89Capture({ bundle: f.bundle, provenance: 'natural' }); }
+    catch (err) { problems.push(`${f.name}: threw ${err?.message}`); continue; }
+    if (!f.expect(c)) problems.push(`${f.name}: graded ${JSON.stringify(c)}`);
+  }
+  return { problems, count: fixtures.length };
+}
+
+function cmdSelftestClassify() {
+  const { problems, count } = runClassifySelftest();
+  if (problems.length) {
+    for (const p of problems) console.error(`SELFTEST_PROBLEM: ${p}`);
+    process.exit(1);
+  }
+  console.log(`SELFTEST_OK classify fixtures=${count}`);
+}
+
+/* Negative controls — every fixture must FAIL the gate named for it.
+ * Spawn-free and ledger-free by construction: no spawnTracked, no
+ * appendLedger, no campaign row of any kind. */
+function controlFixtures() {
+  return [
+    {
+      name: 'empty-object', gate: 'must-grade-invalid',
+      bundle: {},
+      expect: c => c.grade === 'invalid',
+    },
+    {
+      name: 'missing-field', gate: 'must-grade-invalid',
+      bundle: { predicate: D89_PREDICATES.pre_restore, errors: [], writer: fullLeg(), deadlineMs: POLL_DEADLINE_MS, ticks: 3, dbPath: '/tmp/x.db' },
+      expect: c => c.grade === 'invalid',
+    },
+    {
+      name: 'sibling-deadline', gate: 'must-fail-repaired-seam-bar',
+      bundle: syntheticD89Bundle({ deadlineMs: SIBLING_DEADLINE_MS }),
+      expect: c => c.repairedSeamPass === false && c.topology === 'sibling',
+    },
+    {
+      name: 'predicate-mismatch', gate: 'must-grade-invalid',
+      bundle: syntheticD89Bundle({ predicate: 'not a sealed predicate' }),
+      expect: c => c.grade === 'invalid' && c.reason === 'predicate-mismatch',
+    },
+    {
+      name: 'present-null-row-with-incomplete-leg', gate: 'missing-row-field-must-never-grade-full',
+      bundle: syntheticD89Bundle({
+        writer: { row: null, checkpoint: { busy: 0, log: 0, checkpointed: 0 }, journal_mode: 'wal', t: 1 },
+        reader: { checkpoint: { busy: 0, log: 0, checkpointed: 0 }, journal_mode: 'wal', t: 2 }, // `row` FIELD missing
+      }),
+      expect: c => c.grade === 'degraded' && c.repairedSeamPass === false,
+    },
+    {
+      name: 'degraded-leg', gate: 'must-fail-repaired-seam-bar',
+      bundle: syntheticD89Bundle({ writer: { row: null, error: { message: 'db.get is not a function', code: null }, t: 1 } }),
+      expect: c => c.grade === 'degraded' && c.repairedSeamPass === false,
+    },
+  ];
+}
+
+function runControls() {
+  const results = [];
+  for (const f of controlFixtures()) {
+    let c;
+    try { c = classifyD89Capture({ bundle: f.bundle, provenance: 'natural' }); }
+    catch (err) { results.push({ name: f.name, gate: f.gate, failed: false, detail: `threw: ${err?.message}` }); continue; }
+    results.push({ name: f.name, gate: f.gate, failed: f.expect(c), detail: JSON.stringify(c) });
+  }
+  return results;
+}
+
+function cmdControls() {
+  const results = runControls();
+  const bad = results.filter(r => !r.failed);
+  if (bad.length) {
+    for (const b of bad) console.error(`CONTROL_PROBLEM: ${b.name} PASSED its gate ${b.gate} (must fail): ${b.detail}`);
+    process.exit(1);
+  }
+  console.log(`CONTROLS_OK spawns=${SPAWNS_THIS_RUN} campaignRows=${CAMPAIGN_ROWS_THIS_RUN} negatives=${results.length}`);
+}
+
+function cmdAuditControls(args) {
+  const requireAllNegativesFail = args.includes('--require-all-negatives-fail');
+  const requireSpawnFree = args.includes('--require-spawn-free');
+  const results = runControls();
+  const problems = [];
+  if (requireAllNegativesFail) {
+    for (const r of results) if (!r.failed) problems.push(`control-passed-its-gate:${r.name}`);
+  }
+  if (requireSpawnFree && (SPAWNS_THIS_RUN !== 0 || CAMPAIGN_ROWS_THIS_RUN !== 0)) {
+    problems.push(`not-spawn-free:spawns=${SPAWNS_THIS_RUN},campaignRows=${CAMPAIGN_ROWS_THIS_RUN}`);
+  }
+  if (problems.length) {
+    for (const p of problems) console.error(`AUDIT_CONTROLS_PROBLEM: ${p}`);
+    process.exit(1);
+  }
+  console.log(`AUDIT_CONTROLS_OK negatives=${results.length} spawns=${SPAWNS_THIS_RUN} campaignRows=${CAMPAIGN_ROWS_THIS_RUN}`);
+}
+
+/* child probe source for selftest preload — a .test.mjs-named file so the
+ * preload roleOf() classifies it as `reader` and the statement tap arms.
+ * The probe forces an execution-time throw (NOT NULL constraint at
+ * stmt.run) on a restore_runs statement so the tap's record-then-rethrow
+ * path is exercised, not just passthrough. */
+function gateProbeSource() {
+  return `import { DatabaseSync } from 'node:sqlite';
+const db = new DatabaseSync(':memory:');
+db.exec('create table restore_runs (id text not null)');
+const stmt = db.prepare('insert into restore_runs (id) values (?)');
+try {
+  stmt.run(null);
+  console.log('PROBE_NO_THROW');
+  process.exit(1);
+} catch (err) {
+  console.log('PROBE_THROW_OK ' + String(err.message).slice(0, 60));
+  process.exit(0);
+}
+`;
+}
+
+function cmdSelftestPreload() {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'd89-selftest-preload-'));
+  const probePath = path.join(scratch, 'gate-probe.test.mjs');
+  fs.writeFileSync(probePath, gateProbeSource());
+  const problems = [];
+  const envBase = { PATH: process.env.PATH, HOME: process.env.HOME };
+
+  const runProbe = extraEnv => new Promise(resolve => {
+    execFile(process.execPath, ['--import', PRELOAD_PATH, probePath], {
+      cwd: scratch, timeout: 30_000, env: { ...envBase, ...extraEnv },
+    }, (err, stdout) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout) }));
+  });
+
+  (async () => {
+    try {
+      /* Gate closed: each single missing var must leave the observer fully
+         inert — probe passes (throw happens in the UNPATCHED stmt.run), and
+         NO events file is created. */
+      const out = path.join(scratch, 'events.jsonl');
+      const combos = [
+        { GSD_165_TRACE_JSONL: out, GSD_165_SHAPE: 'probe' },           // TRACE unset
+        { GSD_165_TRACE: '1', GSD_165_SHAPE: 'probe' },                 // JSONL unset
+        { GSD_165_TRACE: '1', GSD_165_TRACE_JSONL: out },               // SHAPE unset
+      ];
+      for (let i = 0; i < combos.length; i++) {
+        const r = await runProbe(combos[i]);
+        if (r.code !== 0 || !r.stdout.includes('PROBE_THROW_OK')) problems.push(`combo-${i}: probe did not complete cleanly (code=${r.code} out=${r.stdout.trim().slice(0, 80)})`);
+        if (fs.existsSync(out)) problems.push(`combo-${i}: observer wrote events with gate closed (inertness violated)`);
+      }
+
+      /* Gate open: same throw, but now recorded then RETHROWN by the tap —
+         the probe still sees the original error, and a db-error row lands
+         in the events file with role=reader. */
+      const r = await runProbe({
+        GSD_165_TRACE: '1', GSD_165_TRACE_JSONL: out, GSD_165_SHAPE: 'probe', GSD_165_SLOT: 'SELFTEST',
+      });
+      if (r.code !== 0 || !r.stdout.includes('PROBE_THROW_OK')) {
+        problems.push(`gate-open: probe failed or throw was swallowed (code=${r.code} out=${r.stdout.trim().slice(0, 80)})`);
+      }
+      const events = readJsonl(path.join(scratch, 'events.jsonl'));
+      if (events.corruptLine) problems.push('events file corrupt');
+      if (!events.rows.some(e => e.event === 'db-error' && e.role === 'reader')) {
+        problems.push(`gate-open: no reader db-error row recorded (rows=${events.rows.length})`);
+      }
+      if (!events.rows.some(e => e.event === 'proc-boot')) problems.push('gate-open: no proc-boot row');
+    } catch (err) {
+      problems.push(`selftest crashed: ${err?.message}`);
+    } finally {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+    if (problems.length) {
+      for (const p of problems) console.error(`SELFTEST_PRELOAD_PROBLEM: ${p}`);
+      process.exit(1);
+    }
+    console.log('SELFTEST_OK preload gateClosed=3 observerThrow=rethrown');
+  })();
+}
+
+/* Pure poll-contract counts (fs-only, actual code not comments). */
+function countOccurrences(text, needle) {
+  return text.split(needle).length - 1;
+}
+function contractCountsPure() {
+  const instance = fs.readFileSync(path.join(REPO_ROOT, INSTANCE_TEST), 'utf8');
+  const routes = fs.readFileSync(path.join(REPO_ROOT, ROUTES_TEST), 'utf8');
+  return {
+    timeout60000: { instance: countOccurrences(instance, 'timeoutMs: 60000'), routes: countOccurrences(routes, 'timeoutMs: 60000') },
+    tick40: { instance: countOccurrences(instance, 'setTimeout(tick, 40)'), routes: countOccurrences(routes, 'setTimeout(tick, 40)') },
+  };
+}
+
+/* Shared protected-identity check (git mode): working tree clean per path
+ * and sha256(git diff <anchorSha> -- <path>) equals the sealed identity. */
+async function protectedIdentityProblems() {
+  const manifest = requireManifest();
+  const anchor = manifest.anchorSha;
+  const problems = [];
+  for (const rel of PROTECTED_PATHS) {
+    const st = await run('git', ['status', '--porcelain', '--', rel]);
+    if (st.code !== 0) problems.push(`git-status-failed:${rel}`);
+    else if (st.stdout.trim()) problems.push(`working-tree-dirty:${rel}`);
+    const diff = await run('git', ['diff', anchor, '--', rel]);
+    if (diff.code !== 0) problems.push(`diff-failed:${rel}`);
+    const sealed = manifest.protectedSourceIdentities?.[rel];
+    if (sealed === undefined) problems.push(`identity-missing:${rel}`);
+    else if (diff.stdout.trim() && sha256(diff.stdout) !== sealed) problems.push(`identity-seal-mismatch:${rel}`);
+    else if (!diff.stdout.trim() && sealed !== sha256('')) problems.push(`identity-empty-diff-mismatch:${rel}`);
+  }
+  return problems;
+}
+
+/* VERB: audit contract — POLL_INVARIANTS counts + git-mode identity seal. */
+async function cmdAuditContract() {
+  const problems = [];
+  const counts = contractCountsPure();
+  const c = counts.timeout60000, t = counts.tick40;
+  if (c.instance !== POLL_INVARIANTS.timeout60000.instance || c.routes !== POLL_INVARIANTS.timeout60000.routes) {
+    problems.push(`timeout60000 ${c.instance}/${c.routes} != sealed ${POLL_INVARIANTS.timeout60000.instance}/${POLL_INVARIANTS.timeout60000.routes}`);
+  }
+  if (t.instance !== POLL_INVARIANTS.tick40.instance || t.routes !== POLL_INVARIANTS.tick40.routes) {
+    problems.push(`tick40 ${t.instance}/${t.routes} != sealed ${POLL_INVARIANTS.tick40.instance}/${POLL_INVARIANTS.tick40.routes}`);
+  }
+  problems.push(...await protectedIdentityProblems());
+  console.log(`CONTRACT_OK timeout60000: instance=${c.instance} routes=${c.routes}`);
+  console.log(`CONTRACT_OK tick40: instance=${t.instance} routes=${t.routes}`);
+  if (problems.length) {
+    for (const p of problems) console.error(`AUDIT_CONTRACT_PROBLEM: ${p}`);
+    process.exit(1);
+  }
+  console.log(`AUDIT_CONTRACT_OK identityPaths=${PROTECTED_PATHS.length} drift=0`);
+}
+
+/* ------------------------------------------------------------------ */
 /* fixed argv dispatch (V5: ad-hoc argv refused)                      */
 /* ------------------------------------------------------------------ */
 
@@ -856,8 +1182,18 @@ async function main() {
   if (cmd === 'watch') return cmdWatch(args.slice(1));
   if (cmd === 'audit' && args[1] === 'capture') return cmdAuditCapture(args.slice(2));
   if (cmd === 'audit' && args[1] === 'anchor') return cmdAuditAnchor();
-  console.error('usage: driver.mjs {reseal-manifest|conditions|watch|audit capture|audit anchor}');
+  if (cmd === 'audit' && args[1] === 'controls') return cmdAuditControls(args.slice(2));
+  if (cmd === 'audit' && args[1] === 'contract') return cmdAuditContract();
+  if (cmd === 'selftest' && args[1] === 'classify') return cmdSelftestClassify();
+  if (cmd === 'selftest' && args[1] === 'preload') return cmdSelftestPreload();
+  if (cmd === 'controls') return cmdControls();
+  console.error('usage: driver.mjs {reseal-manifest|conditions|watch|audit capture|audit anchor|audit controls|audit contract|selftest classify|selftest preload|controls}');
   process.exit(2);
 }
 
-main().catch(err => { console.error(`FATAL: ${err?.stack ?? err}`); process.exit(1); });
+/* Import-safe: driver.test.mjs imports this module for classifyD89Capture
+ * and legIsFull — main() only runs on direct invocation. */
+const invokedDirectly = Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
+if (invokedDirectly) {
+  main().catch(err => { console.error(`FATAL: ${err?.stack ?? err}`); process.exit(1); });
+}

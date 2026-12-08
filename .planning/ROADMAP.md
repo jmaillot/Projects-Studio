@@ -11,7 +11,7 @@
 - [x] **Phase 160: Evidence Intake & Baseline Freeze** - Pin baseline SHA, sealed v3.23 evidence, skip multiset and predeclared signatures/proof slots; capture baseline witnesses for WAL-02, D89-01 and all three flakes before any overlapping edits; start WAL-02 and D89-01 diagnosis campaigns early
 - [x] **Phase 161: WAL-02 Commit & Fresh-Reader Contract** - Fix the db-adapter WAL-visibility quirk at the adapter seam, proven on SQLite AND PostgreSQL
 - [x] **Phase 162: FLK-03 Owned Listener & Boot** - Fix the groups-config-api EADDRINUSE :35055 flake root-cause via owned test-listener lifecycle — **CLOSED Branch B (bounded-negative, owner 2026-12-07)**: sealed hunt 17/17 cells, 741 boots, 0 FLK-03 reds (designed controls only), cause unresolved, SC1 unmet, no fail-first credit; plans 03–05 not launched; FLAKE-01 keep-open with verbatim reopening trigger ([162-DISPOSITION.md](.planning/phases/162-flk-03-owned-listener-boot/162-DISPOSITION.md))
-- [ ] **Phase 163: FLK-04 Restore Lock Lifecycle** - Fix the restore-overwrite :882 restore_lock flake with one durable lock owner per restore attempt
+- [x] **Phase 163: FLK-04 Restore Lock Lifecycle** - Fix the restore-overwrite :882 restore_lock flake with one durable lock owner per restore attempt *(completed 2026-12-08 — verification 22/22 PASSED; fail-first discharged by sealed owner rulings, Amendments 1–4; gap closure 163-05 closed CR-01/WR-03/WR-06)*
 - [ ] **Phase 164: FLK-06 Upload Completion & Cleanup** - Fix the upload 413 same-SHA divergence at the uploadBinary seam (pending-cleanup vs failed-cleanup vs writer ordering)
 - [ ] **Phase 165: D89-01 CI Restore Readiness** - Fix the restore-instance pollDb timeout under CI load at the identified cause
 - [ ] **Phase 166: Hardening & Carried Debt** - IN-01/IN-02, timing-safe compares, MAIL_REPLY_TO/docs/compose, oidcMode getter verification, seed status reconciliation
@@ -110,13 +110,12 @@ Cross-cutting constraints: local-only; append-only first-attempt evidence; no co
   3. Proof slots run 20/20 first-attempt with no retries; FLK-05 remains a separate guard (no evidence conflation)
   4. Zero retry masking and zero assertion weakening — the ordinary gate stays clean on the lane's candidate
 
-**Plans**: 4 plans
-
-Plans:
-- [ ] 163-01-PLAN.md — Fail-first evidence rig: 156 harness extended with token-identity fields, qualifying :882 red captured on unchanged bytes, sealed diagnosis note (D-07/D-08/D-09)
-- [ ] 163-02-PLAN.md — Token-identity correction in server.js: attempt-token CAS seam, claim-after-token ordering at three route funnels, identity-bearing 409s, dead-run-only sweep (D-01/D-02/D-03/D-05)
-- [ ] 163-03-PLAN.md — Release lifecycle in export/restore.js: exit-gate release on success/fail/throw, loud CAS loss (D-04/D-06)
-- [ ] 163-04-PLAN.md — 20/20 first-attempt SQLite proof slots, ordinary gate clean, SC4 assert-strength audit, sealed proof record
+**Plans**: 5 plans (incl. 1 gap-closure) 5 (4 original + 1 gap-closure)
+- [x] 163-01-PLAN.md — Fail-first evidence rig: 156 harness extended with token-identity fields, budget executed to honest completion per owner rulings (Amendments 1–4), sealed diagnosis note (D-07/D-08/D-09)
+- [x] 163-02-PLAN.md — Token-identity correction in server.js: attempt-token CAS seam, claim-after-token ordering at three route funnels, identity-bearing 409s (restore-route scope, ratified), dead-run-only sweep (D-01/D-02/D-03/D-05)
+- [x] 163-03-PLAN.md — Release lifecycle in export/restore.js: exit-gate release on success/fail/throw, loud CAS loss (D-04/D-06)
+- [x] 163-04-PLAN.md — 20/20 first-attempt SQLite proof slots, ordinary gate clean, SC4 assert-strength audit, sealed proof record
+- [x] 163-05-PLAN.md (gap closure) — Heartbeat-attributed lock liveness: crashed claim healed in one boot (CR-01), live-claim preservation (WR-03), PG cells model real crash shapes (WR-06); no DDL, sealed export/restore.js untouched
 
 ### Phase 164: FLK-06 Upload Completion & Cleanup
 

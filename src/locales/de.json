@@ -1855,6 +1855,7 @@
   "err.inviteTeamsAdminOnly": "Nur Admins können Teams einladen",
   "err.allowInviteGuestsRequired": "Geben Sie allowInviteGuests: true oder false an",
   "err.notFound": "Nicht gefunden",
+  "err.tokenRequired": "Ein nicht-leeres Wiederherstellungs-Claim-Token ist erforderlich",
   "err.lastPrivateMember": "Befördern Sie jemanden, bevor Sie das letzte Mitglied eines privaten Projekts entfernen",
   "err.noWorkspaceReady": "Kein Arbeitsbereich verfügbar",
   "err.bodyTooLarge": "Anfragekörper zu groß",

@@ -1855,6 +1855,7 @@
   "err.inviteTeamsAdminOnly": "Solo los administradores pueden invitar equipos",
   "err.allowInviteGuestsRequired": "Proporciona allowInviteGuests: true o false",
   "err.notFound": "No encontrado",
+  "err.tokenRequired": "Se requiere un token de reclamación de restauración no vacío",
   "err.lastPrivateMember": "Promueve a alguien antes de quitar al último miembro de un proyecto privado",
   "err.noWorkspaceReady": "No hay ningún espacio de trabajo disponible",
   "err.bodyTooLarge": "Cuerpo de la solicitud demasiado grande",

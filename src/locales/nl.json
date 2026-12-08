@@ -1855,6 +1855,7 @@
   "err.inviteTeamsAdminOnly": "Alleen beheerders kunnen teams uitnodigen",
   "err.allowInviteGuestsRequired": "Geef allowInviteGuests: true of false op",
   "err.notFound": "Niet gevonden",
+  "err.tokenRequired": "Er is een niet-leeg herstel-claimtoken vereist",
   "err.lastPrivateMember": "Promoveer iemand voordat je het laatste lid van een privéproject verwijdert",
   "err.noWorkspaceReady": "Geen werkruimte beschikbaar",
   "err.bodyTooLarge": "Verzoektekst te groot",

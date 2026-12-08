@@ -1855,6 +1855,7 @@
   "err.inviteTeamsAdminOnly": "Only admins can invite teams",
   "err.allowInviteGuestsRequired": "Provide allowInviteGuests: true or false",
   "err.notFound": "Not found",
+  "err.tokenRequired": "A non-empty restore claim token is required",
   "err.lastPrivateMember": "Promote someone before removing the last member of a private project",
   "err.noWorkspaceReady": "No workspace available",
   "err.bodyTooLarge": "Request body too large",

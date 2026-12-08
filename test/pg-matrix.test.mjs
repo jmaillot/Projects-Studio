@@ -401,7 +401,7 @@ const RESTORE_RUN_COLUMNS = [
   'created_at',
 ];
 
-maybe('pg matrix: restore_runs + restore_lock exist on pg; stale sweep interrupts running rows and releases the lock (89-02)', async () => {
+maybe('pg matrix (163-05 CR-01): a crashed restore — the claim joined to its OWN running row, heartbeat stale — heals in ONE boot on pg', async () => {
   const srv = await bootPg();
   try {
     const shape = await withPg(url, async pool => ({
@@ -415,15 +415,20 @@ maybe('pg matrix: restore_runs + restore_lock exist on pg; stale sweep interrupt
     assert.equal(shape.locks[0].id, 1);
     assert.equal(shape.locks[0].claimed_by, null);
 
-    // Plant a stale running restore + a held lock, then reboot WITHOUT a
-    // schema drop — the boot sweeps must heal both (D-89-31).
-    const t0 = Date.now() - 60_000;
+    // Plant the PRODUCTION-REALIZABLE crash shape (since 163-02 the claimant
+    // IS the run id — claimed_by = the crashed run's own id; a
+    // claimed_by='user-…' shape cannot exist and would sail through the
+    // orphan branch while masking CR-01): a running restore_runs row whose
+    // own id holds the lock, heartbeat unambiguously stale (> 4x the 120s
+    // bound), then reboot WITHOUT a schema drop — ONE boot must heal both
+    // (D-89-31, CR-01: no third boot, no "one boot later" step).
+    const t0 = Date.now() - 600_000;
     await withPg(url, async pool => {
       await pool.query(
         "insert into restore_runs (id, scope, trigger, status, stage, started_at, created_at) values ('run-pg-stale', '{}', 'import_new', 'running', 'restoring', $1, $1)",
         [t0],
       );
-      await pool.query('update restore_lock set claimed_by = $1, claimed_at = $2 where id = 1', ['user-pg-stale', t0]);
+      await pool.query('update restore_lock set claimed_by = $1, claimed_at = $2 where id = 1', ['run-pg-stale', t0]);
     });
     await srv.stop();
     const srv2 = await startServer({ env: PG_ENV });
@@ -436,8 +441,65 @@ maybe('pg matrix: restore_runs + restore_lock exist on pg; stale sweep interrupt
       assert.equal(after.stale.stage, 'failed', 'stage failed (D-89-29 vocabulary)');
       assert.ok(/interrupted at boot/.test(after.stale.error || ''), 'honest boot-interruption error text');
       assert.ok(after.stale.finished_at, 'finished_at stamped');
-      assert.equal(after.lock.claimed_by, null, 'stale claim released on pg');
+      assert.equal(after.lock.claimed_by, null, 'the crashed claim released in ONE boot on pg (CR-01)');
       assert.equal(after.lock.claimed_at, null, 'claimed_at cleared with the claim');
+    } finally {
+      await srv2.stop();
+    }
+  } finally {
+    await dropPgSchema(url);
+    await withPg(url, async pool => {
+      for (const table of ['restore_runs', 'restore_lock']) await pool.query(`drop table if exists ${table}`);
+    });
+  }
+});
+
+/* 163-05 (WR-03/CR-01 on pg): the live-preservation half — a FRESH claim of
+   the run's own id is a live process (possibly a sibling instance sharing
+   this pg database): boot retains the claim and never rewrites the running
+   row; then the SAME process reaps it through the probe once the heartbeat
+   crosses the stale bound (deterministic clock — no second restart). */
+maybe('pg matrix (163-05 WR-03/CR-01): a LIVE claim survives boot untouched on pg and the same process reaps it once stale', async () => {
+  const srv = await bootPg({ RESTORE_TEST_TOKEN: 'pg-restore-probe' });
+  try {
+    const t0 = Date.now(); // FRESH — a live heartbeat, well inside the 120s stale bound
+    await withPg(url, async pool => {
+      await pool.query(
+        "insert into restore_runs (id, scope, trigger, status, stage, started_at, created_at) values ('run-pg-live', '{}', 'import_new', 'running', 'restoring', $1, $1)",
+        [t0],
+      );
+      await pool.query('update restore_lock set claimed_by = $1, claimed_at = $2 where id = 1', ['run-pg-live', t0]);
+    });
+    await srv.stop();
+    const srv2 = await bootPg({ RESTORE_TEST_TOKEN: 'pg-restore-probe' });
+    try {
+      const after = await withPg(url, async pool => ({
+        run: (await pool.query("select * from restore_runs where id = 'run-pg-live'")).rows[0],
+        lock: (await pool.query('select * from restore_lock where id = 1')).rows[0],
+      }));
+      assert.equal(after.lock.claimed_by, 'run-pg-live', 'the live claim is retained on pg (D-05/WR-03: never release a fresh claim)');
+      assert.equal(after.lock.claimed_at, t0, 'claimed_at untouched at boot');
+      assert.equal(after.run.status, 'running', 'the live run row is NOT rewritten on pg (WR-03 marking half)');
+      assert.equal(after.run.error, null, 'no interrupted-at-boot error on a live pg row');
+
+      const probe = body =>
+        fetch(`${srv2.base}/api/internal/restore-probe`, {
+          method: 'POST',
+          headers: { 'x-restore-token': 'pg-restore-probe', 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }).then(async r => ({ status: r.status, data: await r.json().catch(() => null) }));
+      const swept = await probe({ action: 'sweep', now: t0 + 600_000 });
+      assert.equal(swept.status, 200, `probe sweep on pg: ${JSON.stringify(swept.data)}`);
+      assert.equal(swept.data.sweep.released, 1, 'the stale heartbeat releases the claim in the SAME process on pg');
+      assert.equal(swept.data.sweep.marked, 1, 'the dead row is marked in the same pass on pg');
+      const healed = await withPg(url, async pool => ({
+        run: (await pool.query("select * from restore_runs where id = 'run-pg-live'")).rows[0],
+        lock: (await pool.query('select * from restore_lock where id = 1')).rows[0],
+      }));
+      assert.equal(healed.lock.claimed_by, null, 'the claim is gone after the in-process reap on pg');
+      assert.equal(healed.lock.claimed_at, null, 'claimed_at cleared with the claim');
+      assert.equal(healed.run.status, 'interrupted', 'the row is marked interrupted by the reap on pg');
+      assert.ok(/interrupted at boot/.test(healed.run.error || ''), 'honest boot-interruption error text on pg');
     } finally {
       await srv2.stop();
     }

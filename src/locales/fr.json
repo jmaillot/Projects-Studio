@@ -1855,6 +1855,7 @@
   "err.inviteTeamsAdminOnly": "Seuls les administrateurs peuvent inviter des équipes",
   "err.allowInviteGuestsRequired": "Fournissez allowInviteGuests : true ou false",
   "err.notFound": "Introuvable",
+  "err.tokenRequired": "Un jeton de revendication de restauration non vide est requis",
   "err.lastPrivateMember": "Promouvez quelqu’un avant de retirer le dernier membre d’un projet privé",
   "err.noWorkspaceReady": "Aucun espace de travail disponible",
   "err.bodyTooLarge": "Corps de la requête trop volumineux",

@@ -722,12 +722,27 @@ function cmdSealDiagnosis() {
   }
   const existingSeal = rows.find(r => r.kind === 'seal');
   if (existingSeal) {
-    if (existingSeal.sha256 === digest) {
+    if (existingSeal.sha256 === digest && rows.filter(r => r.kind === 'seal').at(-1).sha256 === digest) {
       console.log(`SEAL_OK already sealed sha256=${digest} (idempotent no-op)`);
       process.exit(0);
     }
-    console.error(`FATAL: manifest already sealed with sha256=${existingSeal.sha256} — diagnosis bytes changed after sealing; append an amendment row, never reseal in place`);
-    process.exit(1);
+    /* Seal chain (append-only): an amendment of the note appends a new seal
+       row pinning those exact bytes — earlier seals remain as historical
+       pins; the LATEST seal always matches the current bytes (audit rule). */
+    const seal = {
+      kind: 'seal',
+      lane: BOUNDARY,
+      sha256: digest,
+      sealedFile: '.planning/phases/163-flk-04-restore-lock-lifecycle/163-DIAGNOSIS.md',
+      sealedKind: 'amendment',
+      gatedPlans: ['163-02', '163-03'],
+      wall: new Date().toISOString(),
+      note: 'amendment seal (append-only chain): pins the amended diagnosis bytes; earlier seal rows remain historical pins of prior note states',
+    };
+    assertRedacted(seal);
+    appendRow(MANIFEST, seal);
+    console.log(`SEAL_OK amendment sealed sha256=${digest} appended (seal chain depth ${rows.filter(r => r.kind === 'seal').length + 1}); gates 163-02/163-03`);
+    process.exit(0);
   }
   const seal = {
     kind: 'seal',

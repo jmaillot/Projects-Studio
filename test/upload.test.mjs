@@ -603,3 +603,92 @@ test('164-05 file caller abort: abandoned socket leaves no survivor (bounded pol
   }
 });
 
+/* --- backup caller (POST /api/backup/restore/upload, BACKUP_UPLOAD_MB) -- */
+
+/* Fixture recipe from backup-routes.test.mjs: the restore-upload path writes
+   its temporary file into the data dir's backups/ sibling and does NOT create
+   the directory itself, so create it before the request. The upload rides
+   RESTORE_USE: grant backup_operator, then restore_operator on top. */
+function restoreUploadFetch(server, cookie, body) {
+  return fetch(`${server.base}/api/backup/restore/upload?name=${encodeURIComponent('big-export.tar.gz')}`, {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/octet-stream', connection: 'close' },
+    body,
+  }).then(async res => ({ status: res.status, data: await res.json().catch(() => null) }));
+}
+
+const tempUploadFiles = srv =>
+  fs.readdirSync(path.join(srv.dataDir, 'backups')).filter(name => name.startsWith('.upload-'));
+
+async function makeRestoreOp(server, email) {
+  const joined = await signup(server.base, { name: 'Restore Op', email });
+  assert.equal(joined.status, 201, `signup ${email}`);
+  const userId = withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(email).id);
+  const admin = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+  const backupGrant = await admin.post('/api/auth/operator/instance-roles', { userId, role: 'backup_operator' });
+  assert.equal(backupGrant.status, 200, `backup grant: ${JSON.stringify(backupGrant.data)}`);
+  const restoreGrant = await admin.post('/api/auth/operator/instance-roles', { userId, role: 'restore_operator' });
+  assert.equal(restoreGrant.status, 200, `restore grant: ${JSON.stringify(restoreGrant.data)}`);
+  const operator = await login(server.base, email, 'password-1234');
+  assert.equal(operator.status, 200);
+  return operator.client;
+}
+
+test('164-05 backup caller overflow: oversized restore upload answers the stable too-large code with no temporary upload file left (D-13)', async () => {
+  const server = await startServer({ env: { BACKUP_UPLOAD_MB: '1' } });
+  try {
+    fs.mkdirSync(path.join(server.dataDir, 'backups'), { recursive: true });
+    const op = await makeRestoreOp(server, 'restore-op-overflow@test.local');
+
+    /* One upload per server so the route's attempt throttle can never be
+       mistaken for a contract failure (T-164-13). */
+    const res = await restoreUploadFetch(server, op.cookie(), Buffer.alloc(2 * 1024 * 1024, 0x5a));
+    assert.equal(res.status, 413);
+    assert.equal(res.data.code, 'uploadTooLarge');
+
+    /* Seam guarantee by construction: on the overflow path uploadBinary
+       completes its awaited unlink BEFORE the 413 rejects. Match the
+       temporary prefix only — a published archive would legitimately live
+       in this directory. */
+    assert.deepEqual(tempUploadFiles(server), []);
+  } finally {
+    await server.stop();
+  }
+});
+
+test('164-05 backup caller boundary: cap plus one is refused with no temporary file; exactly the cap is not refused as too large', async () => {
+  const cap = 1024 * 1024;
+
+  /* Half one — EXACTLY the cap: assert ONLY what the seam guarantees, that
+     the response is NOT the too-large refusal (cap comparison stayed
+     strict-greater-than). The garbage body's exact refusal shape (400
+     restoreUploadInvalid vs 500) is the route's business, not this seam's,
+     and the exact-cap temp file is removed by the route's own
+     fire-and-forget unlink — an absence assertion there could only green by
+     timing (P3), so none is made. */
+  const exact = await startServer({ env: { BACKUP_UPLOAD_MB: '1' } });
+  try {
+    fs.mkdirSync(path.join(exact.dataDir, 'backups'), { recursive: true });
+    const op = await makeRestoreOp(exact, 'restore-op-exact@test.local');
+    const res = await restoreUploadFetch(exact, op.cookie(), Buffer.alloc(cap, 0x5a));
+    assert.notEqual(res.status, 413, 'an exact-cap body must not be refused as too large');
+    assert.notEqual(res.data.code, 'uploadTooLarge', 'the too-large code must not fire at the exact cap');
+  } finally {
+    await exact.stop();
+  }
+
+  /* Half two — cap plus one: refused with the keyed code and no temp file
+     left (the same awaited-unlink seam guarantee as the overflow cell). */
+  const over = await startServer({ env: { BACKUP_UPLOAD_MB: '1' } });
+  try {
+    fs.mkdirSync(path.join(over.dataDir, 'backups'), { recursive: true });
+    const op = await makeRestoreOp(over, 'restore-op-over@test.local');
+    const res = await restoreUploadFetch(over, op.cookie(), Buffer.alloc(cap + 1, 0x5a));
+    assert.equal(res.status, 413);
+    assert.equal(res.data.code, 'uploadTooLarge');
+    assert.deepEqual(tempUploadFiles(over), []);
+  } finally {
+    await over.stop();
+  }
+});
+

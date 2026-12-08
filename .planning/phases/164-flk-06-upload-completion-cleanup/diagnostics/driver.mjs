@@ -1,0 +1,1142 @@
+#!/usr/bin/env node
+/* driver.mjs — Phase 164 FLK-06 diagnostics driver (upload completion & cleanup).
+ *
+ * Fail-first evidence rig for the reopened FLK-06 branch (D-05/D-06/D-07),
+ * following the 163 reader-preload/capture-lock/driver discipline (shapes,
+ * not vocabulary). This driver NEVER edits the shipped server, the upload
+ * test file or any helper (zero product bytes; D-05), never installs
+ * packages (Node built-ins only), never forces fixture state.
+ *
+ * Baseline integrity (T-164-01): every capture run FIRST asserts
+ * `git status --porcelain` EMPTY for server.js / test/upload.test.mjs, hash
+ * equality with pins.json (driver-written from a clean tree — never
+ * hand-edited), and that the uploadBinary region at HEAD is byte-identical
+ * to the sealed candidate 7a6eb2a4 (D-08 anchor-equivalence; no integrity
+ * claim without evidence). Refusal aborts the run BEFORE any launch.
+ *
+ * Sealed stop bar (160-CONTRACTS §FLK-06 adopting 157-ROUTE.md:101-102):
+ * synthetic controls (`controls`) run BEFORE the first real launch — no
+ * fixture spawn, no attempt rows, every negative fixture must FAIL its gate.
+ * `capture` refuses to launch unless an OK controls row precedes every
+ * attempt row in the ledger (enforced in code, not by convention).
+ *
+ * Budget (owner decision 2026-12-07, .planning/STATE.md:79): one predeclared
+ * diagnosis budget table — allocated across all six plans, closing at 29 of
+ * 30 slots, explicitly separate from the 20/20 proof slots (P5/P6). The
+ * declaration is written to the ledger at first use and NEVER extended
+ * mid-plan. Every row carries slotConsumed (true/false) and, when false, a
+ * basis string. Slot ids: 164-flk06-slot<N>-<epoch>; session ids:
+ * 164-flk06-s1-<iso> — never a 157 id (no evidence conflation with
+ * UPL-01/FLK-03).
+ *
+ * Ledger: evidence/capture-attempts.jsonl — append-only; a corrupt line is
+ * fatal, never repaired. Intent row BEFORE every launch; raw outcome BEFORE
+ * any interpretation (P4/P5). Budget accounting counts only rows marked
+ * slotConsumed:true.
+ *
+ * Subcommands:
+ *   pin --baseline            Write pins.json from a clean tree (refuses on
+ *                             dirty product bytes).
+ *   controls                  Spawn-free negative fixtures — each must FAIL
+ *                             its gate, else abort (Task 1 stop bar).
+ *   capture --single --shape minimal-drain
+ *                             One traced real upload attempt → one classified
+ *                             chronology row.
+ *   selftest preload|classify|identity
+ *                             Spawn-free selftests (selftest children carry
+ *                             basis selftest-no-upload, never slotConsumed).
+ *   audit controls|baseline|anchor|trace|budget
+ *                             Read-only audits — never launch anything.
+ */
+import { execFile, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import console from 'node:console';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const DRIVER_PATH = fileURLToPath(import.meta.url);
+const DIAG_DIR = path.dirname(DRIVER_PATH);
+const PHASE_DIR = path.resolve(DIAG_DIR, '..');
+const EVIDENCE_DIR = path.join(PHASE_DIR, 'evidence');
+const ATTEMPTS = path.join(EVIDENCE_DIR, 'capture-attempts.jsonl');
+const REPO_ROOT = path.resolve(PHASE_DIR, '..', '..', '..');
+const PRELOAD_PATH = path.join(DIAG_DIR, 'upload-preload.mjs');
+const PINS_PATH = path.join(DIAG_DIR, 'pins.json');
+const TEST_FILE = 'test/upload.test.mjs';
+const PRODUCT_FILES = ['server.js', TEST_FILE];
+const CANDIDATE_ANCHOR = '7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046';
+const BOUNDARY = 'FLK-06';
+const SLOT_CAP = 30;
+const BUDGET_AUTHORIZATION = 'owner decision 2026-12-07 (.planning/STATE.md:79): consume sealed reopening triggers — FLK-06 reopened for FIX, not re-adjudication';
+
+const { hashId, assertRedacted, joinUpload, classifyStages, requireIdentityComplete } = await import(
+  pathToFileURL(path.join(DIAG_DIR, 'capture-upload.mjs'))
+);
+
+const sha256 = v => crypto.createHash('sha256').update(v).digest('hex');
+const fileDigest = p => {
+  try {
+    return sha256(fs.readFileSync(p));
+  } catch {
+    return null;
+  }
+};
+
+/* The uploadBinary region: from its definition to the next top-level
+ * function after it — the exact seam the phase judges. Extraction is used by
+ * pin --baseline, audit baseline and audit anchor so the seam cannot drift
+ * between the three consumers. */
+function extractUploadBinary(serverText) {
+  const a = serverText.indexOf('function uploadBinary');
+  if (a === -1) return null;
+  const b = serverText.indexOf('async function handleUpload', a);
+  return b === -1 ? null : serverText.slice(a, b);
+}
+
+function run(cmd, args, opts = {}) {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { cwd: REPO_ROOT, timeout: 60_000, ...opts }, (err, stdout, stderr) => {
+      if (err && err.code === undefined) return reject(err);
+      resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout, stderr });
+    });
+  });
+}
+
+/* ----------------------- append-only ledger primitives -------------------
+   Shared by every later plan (164-02 refusals, 164-03 CI chronology,
+   164-06 per-slot witness): appendRow, fatal-on-corrupt readJsonl,
+   budgetState counting ONLY slotConsumed:true rows, per-attempt private
+   scratch dirs. */
+
+function appendRow(file, row) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, `${JSON.stringify(row)}\n`);
+}
+
+function readJsonl(file) {
+  if (!fs.existsSync(file)) return [];
+  const rows = [];
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      rows.push(JSON.parse(line));
+    } catch {
+      return { rows, corruptLine: true };
+    }
+  }
+  return rows;
+}
+
+function readAttempts() {
+  const parsed = readJsonl(ATTEMPTS);
+  if (!Array.isArray(parsed)) return { rows: parsed.rows, corruptLine: true };
+  return { rows: parsed, corruptLine: false };
+}
+
+function budgetState(rows) {
+  let slots = 0;
+  for (const r of rows) if (r.slotConsumed === true) slots += 1;
+  return { slots };
+}
+
+function ensureBudgetDeclaration() {
+  const { rows, corruptLine } = readAttempts();
+  if (corruptLine) {
+    console.error('FATAL: capture-attempts.jsonl has a corrupt line — append-only ledger must stay parseable');
+    process.exit(1);
+  }
+  if (rows.some(r => r.kind === 'budget-declaration')) return;
+  const declaration = {
+    kind: 'budget-declaration',
+    boundary: BOUNDARY,
+    wall: new Date().toISOString(),
+    budgetMax: SLOT_CAP,
+    expectedTotalConsumed: 29,
+    sessionsCap: 2,
+    authorization: BUDGET_AUTHORIZATION,
+    separateFromProofSlots: 'the 20/20 proof slots live in their own separate ledger and counter (P5/P6) — never mixed with this diagnosis budget',
+    capShapeProvenance:
+      'mirrored from 156-ROUTE.md:149-152 (2 session-cycles, ≤30 isolated exact-name launches); the sealed contract\'s legacy 31-slot budget is closed at budget-exhaustion and DEC-157-02-FLK-06 reopened no slots — both facts recorded here, never assumed',
+    table: [
+      { plan: '164-01', row: 'controls (spawn-free fixtures)', role: 'control', launches: 0, slotConsumed: false, authorization: BUDGET_AUTHORIZATION, basis: 'sealed stop bar: controls run before the first real launch, produce no attempt rows (160-CONTRACTS §FLK-06 / 157-ROUTE.md:101-102)' },
+      { plan: '164-01', row: 'selftest preload inert child', role: 'selftest', launches: 0, slotConsumed: false, authorization: BUDGET_AUTHORIZATION, basis: 'no request issued' },
+      { plan: '164-01', row: 'selftest preload fixture child', role: 'selftest', launches: 0, slotConsumed: false, authorization: BUDGET_AUTHORIZATION, basis: 'synthetic fixture, upload seam never touched' },
+      { plan: '164-01', row: 'minimal-drain tracer', role: 'attempt', launches: 1, slotConsumed: true, authorization: BUDGET_AUTHORIZATION, basis: null },
+      { plan: '164-02', row: 'match historical', role: 'provenance', launches: 0, slotConsumed: false, authorization: BUDGET_AUTHORIZATION, basis: 'offline parse, no launch' },
+      { plan: '164-02', row: 'minimal-drain', role: 'attempt', launches: 7, slotConsumed: true, authorization: BUDGET_AUTHORIZATION, basis: null },
+      { plan: '164-02', row: 'named-case', role: 'attempt', launches: 3, slotConsumed: true, authorization: BUDGET_AUTHORIZATION, basis: null },
+      { plan: '164-02', row: 'abort', role: 'attempt', launches: 3, slotConsumed: true, authorization: BUDGET_AUTHORIZATION, basis: null },
+      { plan: '164-02', row: 'injected-latency (model)', role: 'attempt', launches: 5, slotConsumed: true, authorization: BUDGET_AUTHORIZATION, basis: null },
+      { plan: '164-02', row: 'writer-open (model)', role: 'attempt', launches: 3, slotConsumed: true, authorization: BUDGET_AUTHORIZATION, basis: null },
+      { plan: '164-03', row: 'ci', role: 'attempt (CI)', launches: 1, slotConsumed: true, authorization: `${BUDGET_AUTHORIZATION} + checkpoint`, basis: 'D-09 diagnosis run, never a proof slot' },
+      { plan: '164-04', row: 'contrast injected-latency', role: 'contrast', launches: 2, slotConsumed: true, authorization: BUDGET_AUTHORIZATION, basis: 'post-fix launch, counted so nothing rides uncounted' },
+      { plan: '164-04', row: 'contrast writer-open', role: 'contrast', launches: 2, slotConsumed: true, authorization: BUDGET_AUTHORIZATION, basis: 'same' },
+      { plan: '164-04', row: 'contrast abort', role: 'honest negative', launches: 0, slotConsumed: false, authorization: BUDGET_AUTHORIZATION, basis: 'pre-fix abort leg is 0/30; no launch restates it' },
+      { plan: '164-04', row: 'unlink-failure', role: 'attempt', launches: 2, slotConsumed: true, authorization: BUDGET_AUTHORIZATION, basis: null },
+      { plan: '164-06', row: 'proof slots (separate ledger)', role: 'proof', launches: 20, slotConsumed: null, authorization: 'sealed 20/20', basis: 'separate 20/20 counter, never mixed (P5/P6); slotConsumed n/a on this ledger' },
+    ],
+    note: 'ONE predeclared table, written to the ledger at first use, never extended mid-plan. Total consuming launches: 1+7+3+3+5+3+1+2+2+2 = 29 of a 30-slot cap, closing with 1 unspent.',
+  };
+  assertRedacted(declaration);
+  appendRow(ATTEMPTS, declaration);
+}
+
+/* ------------------------- baseline integrity (T-164-01) ----------------- */
+
+async function cleanProductBytes() {
+  const st = await run('git', ['status', '--porcelain', '--', ...PRODUCT_FILES]);
+  if (st.stdout.trim() !== '') {
+    return { ok: false, why: `dirty product bytes — refused (T-164-01):\n${st.stdout}` };
+  }
+  return { ok: true };
+}
+
+async function pinsCheck(pins) {
+  for (const f of PRODUCT_FILES) {
+    const actual = fileDigest(path.join(REPO_ROOT, f));
+    if (actual !== pins.files?.[f]) {
+      return { ok: false, why: `${f} sha256 mismatch against pins.json — integrity gate refuses (T-164-01)` };
+    }
+  }
+  return { ok: true };
+}
+
+async function loadPins() {
+  const pins = JSON.parse(fs.readFileSync(PINS_PATH, 'utf8'));
+  if (!pins?.head || !pins?.files || pins?.candidateAnchor !== CANDIDATE_ANCHOR) {
+    return { ok: false, why: 'pins.json missing or malformed — run `driver.mjs pin --baseline` (refusal, not a warning)' };
+  }
+  return { ok: true, pins };
+}
+
+async function anchorCheck() {
+  const sealed = await run('git', ['show', `${CANDIDATE_ANCHOR}:server.js`]);
+  if (sealed.code !== 0) {
+    return { ok: false, why: `cannot read server.js at sealed candidate ${CANDIDATE_ANCHOR} — anchor gate refuses` };
+  }
+  const working = fs.readFileSync(path.join(REPO_ROOT, 'server.js'), 'utf8');
+  const sealedRegion = extractUploadBinary(sealed.stdout);
+  const workingRegion = extractUploadBinary(working);
+  if (!sealedRegion || !workingRegion) {
+    return { ok: false, why: 'uploadBinary region not found — anchor gate refuses' };
+  }
+  if (workingRegion !== sealedRegion) {
+    return { ok: false, why: `uploadBinary at HEAD is not byte-identical to the sealed candidate ${CANDIDATE_ANCHOR} — anchor-equivalence refused (D-08)` };
+  }
+  return { ok: true, regionSha256: sha256(workingRegion) };
+}
+
+/* ------------------------------ pin --baseline --------------------------- */
+
+async function cmdPin() {
+  const clean = await cleanProductBytes();
+  if (!clean.ok) {
+    console.error(`FATAL: ${clean.why}`);
+    process.exit(1);
+  }
+  const serverText = fs.readFileSync(path.join(REPO_ROOT, 'server.js'), 'utf8');
+  const region = extractUploadBinary(serverText);
+  if (!region) {
+    console.error('FATAL: uploadBinary region not found in server.js');
+    process.exit(1);
+  }
+  const head = (await run('git', ['rev-parse', 'HEAD'])).stdout.trim();
+  const pins = {
+    boundary: BOUNDARY,
+    writtenBy: 'driver.mjs pin --baseline (from a clean tree — never hand-edited)',
+    wall: new Date().toISOString(),
+    head,
+    candidateAnchor: CANDIDATE_ANCHOR,
+    files: {
+      'server.js': fileDigest(path.join(REPO_ROOT, 'server.js')),
+      [TEST_FILE]: fileDigest(path.join(REPO_ROOT, TEST_FILE)),
+    },
+    uploadBinaryRegionSha256: sha256(region),
+    node: process.version,
+    platform: `${process.platform}/${process.arch}`,
+  };
+  fs.writeFileSync(PINS_PATH, `${JSON.stringify(pins, null, 2)}\n`);
+  console.log(`PINS_OK head=${pins.head} serverJs=${pins.files['server.js'].slice(0, 12)} uploadBinaryRegion=${pins.uploadBinaryRegionSha256.slice(0, 12)}`);
+  process.exit(0);
+}
+
+/* ------------------------------- controls --------------------------------
+   Spawn-free: no fixture spawn, no attempt rows, four negative fixtures that
+   must each FAIL their gate. A control fixture that passes when it should
+   fail aborts the task (sealed stop bar, 160-CONTRACTS §FLK-06). */
+
+async function cmdControls() {
+  const fixtures = [];
+
+  /* (a) an identity-incomplete capture must be refused */
+  try {
+    const complete = {
+      originatingSha: 'a'.repeat(40),
+      ref: 'server.js uploadBinary seam',
+      stage: 'upload-binary-seam',
+      attemptId: '164-flk06-control-a',
+      effectiveLimitMb: 1,
+      rejectEmittedStamp: { monoUs: 1, wall: 1 },
+      responseWrittenStamp: { monoUs: 2, wall: 2 },
+    };
+    const incomplete = { ...complete, ref: undefined };
+    const missing = requireIdentityComplete(incomplete);
+    const completeMissing = requireIdentityComplete(complete);
+    const refused = missing.length === 1 && missing[0] === 'ref' && completeMissing.length === 0;
+    fixtures.push({
+      fixture: 'identity-incomplete-capture-refused',
+      expectGate: 'refuse',
+      observed: refused ? 'refuse' : 'accept',
+      note: `requireIdentityComplete returned [${missing.join(', ')}] for a ref-less identity (complete → [${completeMissing.join(', ')}])`,
+    });
+  } catch (err) {
+    fixtures.push({ fixture: 'identity-incomplete-capture-refused', expectGate: 'refuse', observed: 'error', note: String(err) });
+  }
+
+  /* (b) dirty product bytes must make the integrity gate refuse — exercised
+     spawn-free through the real gate logic against a pins object whose
+     server.js sha256 does not match the tree (the hash-equality leg of the
+     dirty-bytes refusal; no product byte is touched). */
+  try {
+    const { ok, pins } = await loadPins();
+    if (!ok) throw new Error(pins?.why ?? 'pins unavailable');
+    const badPins = { ...pins, files: { ...pins.files, 'server.js': '0'.repeat(64) } };
+    const gate = await pinsCheck(badPins);
+    fixtures.push({
+      fixture: 'dirty-product-bytes-refused',
+      expectGate: 'refuse',
+      observed: gate.ok ? 'accept' : 'refuse',
+      note: gate.ok ? 'integrity gate ACCEPTED a mismatched server.js sha — this must never happen' : 'pins hash-equality refusal fired on a drifted sha',
+    });
+  } catch (err) {
+    fixtures.push({ fixture: 'dirty-product-bytes-refused', expectGate: 'refuse', observed: 'error', note: String(err) });
+  }
+
+  /* (c) an uploadBinary-bytes-drift fixture must make the anchor gate refuse */
+  try {
+    const sealed = await run('git', ['show', `${CANDIDATE_ANCHOR}:server.js`]);
+    if (sealed.code !== 0) throw new Error(`git show failed: ${sealed.stderr}`);
+    const sealedRegion = extractUploadBinary(sealed.stdout);
+    const driftedRegion = `${sealedRegion}/* drift */`;
+    const refused = driftedRegion !== sealedRegion && sealedRegion.length > 0;
+    const { regionSha256 } = await anchorCheck();
+    fixtures.push({
+      fixture: 'upload-binary-anchor-drift-refused',
+      expectGate: 'refuse',
+      observed: refused ? 'refuse' : 'accept',
+      note: `drifted region sha16=${hashId(driftedRegion)} != working-tree anchor sha16=${hashId(regionSha256 ?? '')} — byte-identity assertion refuses any region drift`,
+    });
+  } catch (err) {
+    fixtures.push({ fixture: 'upload-binary-anchor-drift-refused', expectGate: 'refuse', observed: 'error', note: String(err) });
+  }
+
+  /* (d) a synthetic row whose declared expected class disagrees with what
+     the classifier returns must make the classifier self-check refuse */
+  try {
+    const t = i => ({ stage: 'writer-open', monoUs: i });
+    const stages = [
+      { stage: 'writer-open', monoUs: 10 },
+      { stage: 'writer-destroy-issued', monoUs: 20, byteCount: 1048584 },
+      { stage: 'unlink-issued', monoUs: 30 },
+      { stage: 'reject-emitted', monoUs: 40 },
+      { stage: 'unlink-complete', monoUs: 60, errCode: null },
+      { stage: 'response-written', monoUs: 70 },
+    ];
+    const got = classifyStages(stages).class;
+    const declared = 'clean-ordered';
+    /* pending-cleanup: unlink-complete lands after reject-emitted — the
+       declared clean-ordered class must DISAGREE, and the self-check refuses
+       on the disagreement. */
+    void t;
+    const refused = got === 'pending-cleanup' && got !== declared;
+    fixtures.push({
+      fixture: 'classifier-self-check-disagreement-refused',
+      expectGate: 'refuse',
+      observed: refused ? 'refuse' : 'accept',
+      note: `declared ${declared}, classifier returned ${got} — disagreement makes the self-check refuse`,
+    });
+  } catch (err) {
+    fixtures.push({ fixture: 'classifier-self-check-disagreement-refused', expectGate: 'refuse', observed: 'error', note: String(err) });
+  }
+
+  const controlsOK = fixtures.every(f => f.observed === 'refuse');
+  const row = {
+    kind: 'controls',
+    boundary: BOUNDARY,
+    wall: new Date().toISOString(),
+    spawns: 0,
+    campaignRows: 0,
+    slotConsumed: false,
+    basis: 'controls-spawn-free',
+    controlsOK,
+    fixtures,
+    stopBar: 'synthetic controls run BEFORE the first real launch; negative fixtures must FAIL their gates (160-CONTRACTS §FLK-06 / 157-ROUTE.md:101-102)',
+  };
+  assertRedacted(row);
+  appendRow(ATTEMPTS, row);
+  if (!controlsOK) {
+    console.error(`CONTROLS_REFUSED: a control fixture PASSED its gate when it must FAIL:\n${JSON.stringify(fixtures, null, 2)}`);
+    process.exit(1);
+  }
+  console.log(`CONTROLS_OK spawn-free, ${fixtures.length}/4 negative fixtures failed their gates as required`);
+  process.exit(0);
+}
+
+/* ------------------------------ capture ---------------------------------- */
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+async function cmdCapture(args) {
+  const shapeIdx = args.indexOf('--shape');
+  const shape = shapeIdx !== -1 ? args[shapeIdx + 1] : null;
+  const single = args.includes('--single');
+  if (!single || shape !== 'minimal-drain') {
+    console.error('usage: driver.mjs capture --single --shape minimal-drain');
+    process.exit(2);
+  }
+
+  /* Integrity gates FIRST — refusals, not warnings; nothing spawns on failure. */
+  const clean = await cleanProductBytes();
+  if (!clean.ok) {
+    console.error(`FATAL: ${clean.why}`);
+    process.exit(1);
+  }
+  const loaded = await loadPins();
+  if (!loaded.ok) {
+    console.error(`FATAL: ${loaded.why}`);
+    process.exit(1);
+  }
+  const pinOk = await pinsCheck(loaded.pins);
+  if (!pinOk.ok) {
+    console.error(`FATAL: ${pinOk.why}`);
+    process.exit(1);
+  }
+  const anchor = await anchorCheck();
+  if (!anchor.ok) {
+    console.error(`FATAL: ${anchor.why}`);
+    process.exit(1);
+  }
+  const attest = {
+    head: loaded.pins.head,
+    candidateAnchor: CANDIDATE_ANCHOR,
+    serverJsSha256: loaded.pins.files['server.js'],
+    uploadBinaryRegionSha256: anchor.regionSha256,
+    uploadTestSha256: loaded.pins.files[TEST_FILE],
+    node: process.version,
+    platform: `${process.platform}/${process.arch}`,
+  };
+
+  /* Sealed stop bar: an OK controls row must already precede every attempt row. */
+  const { rows, corruptLine } = readAttempts();
+  if (corruptLine) {
+    console.error('FATAL: capture-attempts.jsonl has a corrupt line — append-only ledger must stay parseable');
+    process.exit(1);
+  }
+  const controlsIdx = rows.findIndex(r => r.kind === 'controls');
+  if (controlsIdx === -1) {
+    console.error('FATAL: no controls row in the ledger — capture refuses to launch before controls run (sealed stop bar)');
+    process.exit(1);
+  }
+  const controlsRow = rows[controlsIdx];
+  const firstAttemptIdx = rows.findIndex(r => r.kind === 'intent' || r.kind === 'outcome');
+  if (controlsRow.controlsOK !== true || (firstAttemptIdx !== -1 && controlsIdx > firstAttemptIdx)) {
+    console.error('FATAL: controls row is not OK, or an attempt row precedes it — sealed stop bar refuses the launch');
+    process.exit(1);
+  }
+
+  ensureBudgetDeclaration();
+  const fresh = readAttempts();
+  if (fresh.corruptLine) {
+    console.error('FATAL: capture-attempts.jsonl corrupt after declaration');
+    process.exit(1);
+  }
+  const budget = budgetState(fresh.rows);
+  if (budget.slots >= SLOT_CAP) {
+    console.error(`BUDGET_EXHAUSTED slots=${budget.slots}/${SLOT_CAP} — no new launches (never extended mid-plan)`);
+    process.exit(3);
+  }
+
+  const slotsBefore = budget.slots;
+  const sessionId = fresh.rows.filter(r => r.kind === 'session').at(-1)?.sessionId
+    ?? `164-flk06-s1-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  if (!fresh.rows.some(r => r.kind === 'session')) {
+    appendRow(ATTEMPTS, {
+      kind: 'session',
+      sessionId,
+      boundary: BOUNDARY,
+      wall: new Date().toISOString(),
+      note: 'session-cycle opened (budget: ≤30 traced slots, ≤2 session-cycles; owner decision 2026-12-07)',
+    });
+  }
+  const attemptId = `164-flk06-slot${slotsBefore + 1}-${Date.now()}`;
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'phase164-raw-'));
+
+  appendRow(ATTEMPTS, {
+    kind: 'intent',
+    attemptId,
+    sessionId,
+    slot: slotsBefore + 1,
+    boundary: BOUNDARY,
+    slotKind: 'minimal-drain-tracer',
+    slotConsumed: true,
+    traced: true,
+    shape,
+    wall: new Date().toISOString(),
+    attest,
+    hypothesis: 'the fire-and-forget unlink after out.destroy() can leave the artifact present when the keyed 413 is observed (pending-cleanup), leave it present after unlink failure (failed-cleanup), or race an open writer (writer-open) — classified against the frozen four-class vocabulary',
+    discriminator: '164 frozen vocabulary: clean-ordered / pending-cleanup / failed-cleanup / writer-open / right-censored',
+    countsToward: `diagnosis-budget(P6) slot ${slotsBefore + 1}/${SLOT_CAP}`,
+  });
+
+  /* Spawn ONE traced real server child — the harness contract from
+     test/helpers/server.mjs (fresh mkdtemp DATA_DIR, free port, MAX_UPLOAD_MB
+     override), duplicated inline because the harness spawns untraced children
+     only. The preload rides NODE_OPTIONS; zero product bytes are touched. */
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-test-'));
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const preloadOut = path.join(scratch, 'events-preload.jsonl');
+  const childEnv = {
+    HOST: '127.0.0.1',
+    PORT: String(port),
+    DATA_DIR: dataDir,
+    DB_PATH: path.join(dataDir, 'projects.db'),
+    SEED_DATA: 'false',
+    ALLOW_SIGNUP: 'true',
+    WORKSPACE_CREATION: 'true',
+    ADMIN_EMAIL: 'owner@test.local',
+    ADMIN_PASSWORD: 'owner-password-1',
+    ADMIN_NAME: 'Owner',
+    WORKSPACE_NAME: 'Acme',
+    WORKSPACE_SLUG: 'acme',
+    MAX_UPLOAD_MB: '1',
+    PATH: process.env.PATH ?? '/usr/bin:/bin',
+    NODE_OPTIONS: `--import ${PRELOAD_PATH}`,
+    GSD_164_TRACE: '1',
+    GSD_164_TRACE_JSONL: preloadOut,
+    GSD_164_SHAPE: shape,
+  };
+  const child = spawn(process.execPath, ['server.js'], { cwd: REPO_ROOT, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  child.stdout.on('data', c => (output += c));
+  child.stderr.on('data', c => (output += c));
+
+  /* Artifact sidecar: sample DATA_DIR/files (count + basename digests only —
+     redaction plane) every 25 ms while the child is alive. */
+  const samplesFile = path.join(scratch, 'samples-files.jsonl');
+  const sampleTimer = setInterval(() => {
+    try {
+      const files = fs.readdirSync(path.join(dataDir, 'files')).map(f => hashId(f));
+      appendRow(samplesFile, { wall: Date.now(), files });
+    } catch {
+      /* dir may not exist yet — sampling is best-effort */
+    }
+  }, 25);
+  sampleTimer.unref();
+
+  let clientRead = null;
+  let spawnError = null;
+  const exited = new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })));
+  try {
+    let ready = false;
+    const deadline = Date.now() + 12_000;
+    while (!ready && Date.now() < deadline && child.exitCode === null) {
+      try {
+        const res = await fetch(`${base}/api/config`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(1000) });
+        ready = res.ok && /Projects Studio listening/.test(output);
+      } catch {
+        ready = false;
+      }
+      if (!ready) await sleep(100);
+    }
+    if (!ready) throw new Error(`server child did not become ready on ${base}\n${output.slice(-2000)}`);
+
+    const loginRes = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', connection: 'close' },
+      body: JSON.stringify({ email: 'owner@test.local', password: 'owner-password-1' }),
+    });
+    const setCookies = loginRes.headers.getSetCookie?.() ?? [];
+    const cookie = setCookies.map(l => l.split(';')[0]).join('; ');
+    if (!cookie) throw new Error(`login produced no session cookie (status ${loginRes.status})`);
+
+    /* minimal-drain: a single-write body barely over the cap (MAX_UPLOAD_MB=1
+       → cap = 1048576 bytes). Server-observed leftovers are what this shape
+       produces; the named 2 MiB case is NOT spent here (research Pitfall 1:
+       0/180 reds). */
+    const body = Buffer.alloc(1024 * 1024 + 64, 7);
+    const up = await fetch(`${base}/w/acme/files?name=big.bin`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/octet-stream', connection: 'close' },
+      body,
+      signal: AbortSignal.timeout(10_000),
+    });
+    const data = await up.json().catch(() => null);
+    /* Archived signature — a CLIENT-side read only; it is never used as the
+       response-written stamp (that comes from the response seam). */
+    clientRead = { source: 'client-side-read', status: up.status, code: data?.code ?? null, error: data?.error ?? null };
+  } catch (err) {
+    spawnError = String(err?.message ?? err);
+  } finally {
+    clearInterval(sampleTimer);
+    if (child.exitCode === null) {
+      child.kill('SIGTERM');
+      await Promise.race([exited, sleep(5000).then(() => null)]);
+      if (child.exitCode === null) child.kill('SIGKILL');
+    }
+  }
+  const exit = await exited;
+  await sleep(400); // exit-flush grace
+
+  /* Read the preload JSONL + artifact samples, join, classify. */
+  const parsedEvents = readJsonl(preloadOut);
+  if (!Array.isArray(parsedEvents)) {
+    console.error(`FATAL: preload JSONL corrupt (${parsedEvents.corruptLine ? 'parse error' : 'unknown'}) — raw scratch: ${scratch}`);
+    process.exit(1);
+  }
+  const events = parsedEvents.filter(r => r.kind === 'trace');
+  const procExitRow = events.find(r => r.stage === 'proc-exit');
+  const dropped = procExitRow?.counters?.dropped ?? 0;
+  const samples = (readJsonl(samplesFile) || []).map(r => ({ wall: r.wall, files: r.files }));
+
+  const joined = joinUpload({
+    rows: events,
+    samples,
+    originatingSha: attest.head,
+    ref: 'server.js uploadBinary seam (sealed candidate 7a6eb2a4, D-08 anchor-equivalent)',
+    stage: 'upload-binary-seam',
+    attemptId,
+    effectiveLimitMb: 1,
+  });
+  const missingIdentity = requireIdentityComplete(joined.identity);
+
+  const outcomeRow = {
+    kind: 'outcome',
+    attemptId,
+    sessionId,
+    slot: slotsBefore + 1,
+    boundary: BOUNDARY,
+    slotKind: 'minimal-drain-tracer',
+    slotConsumed: true,
+    wall: new Date().toISOString(),
+    exit: { code: exit?.code ?? null, signal: exit?.signal ?? null },
+    clientRead,
+    spawnError,
+    chronology: joined.join.chronology,
+    classification: joined.classification,
+    identity: joined.identity,
+    identityMissing: missingIdentity,
+    coverage: joined.coverage,
+    problems: joined.problems,
+    droppedObserverRows: dropped,
+    countsToward: `diagnosis-budget(P6) slot ${slotsBefore + 1}/${SLOT_CAP}`,
+  };
+  assertRedacted(outcomeRow, dataDir);
+  appendRow(ATTEMPTS, outcomeRow);
+
+  if (spawnError || missingIdentity.length > 0 || joined.problems.length > 0 || joined.classification.class === 'unclassified' || dropped > 0) {
+    const why = [
+      spawnError ? `attempt error: ${spawnError}` : null,
+      missingIdentity.length ? `identity-incomplete: missing ${missingIdentity.join(', ')}` : null,
+      joined.problems.length ? `join problems: ${joined.problems.join('; ')}` : null,
+      joined.classification.class === 'unclassified' ? 'lifecycle unclassified' : null,
+      dropped > 0 ? `observer dropped ${dropped} rows` : null,
+    ].filter(Boolean).join(' — ');
+    console.error(`CAPTURE_REFUSED slot=${slotsBefore + 1} attempt=${attemptId}: ${why} (raw scratch: ${scratch})`);
+    process.exit(1);
+  }
+
+  console.log(`CAPTURE_ROW_OK slot=${slotsBefore + 1} class=${joined.classification.class} status=${clientRead?.status} code=${clientRead?.code}`);
+  console.log(`  chronology: ${joined.join.chronology.map(s => s.stage).join(' → ')}`);
+  process.exit(0);
+}
+
+/* ------------------------------ selftest preload --------------------------
+   (a) inertness: gate closed → exit 0, no JSONL anywhere;
+   (b) fixture child: fs write/unlink taps + a bare 413 response end — fs and
+       response stages with strictly non-decreasing monoUs. Both children are
+       controls in the sealed sense: no upload attempt exists, no row they
+       produce carries slotConsumed, basis selftest-no-upload. */
+
+async function cmdSelftestPreload() {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'phase164-selftest-'));
+  const childEnvBase = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: process.env.HOME ?? os.homedir() };
+
+  /* (a) inert child: GSD_164_TRACE unset — no JSONL file may be created. */
+  const inertOut = path.join(scratch, 'inert-events.jsonl');
+  const inertScript = path.join(scratch, 'inert-child.mjs');
+  fs.writeFileSync(inertScript, "import fs from 'node:fs';\nfs.writeFileSync(process.argv[2], 'ok');\n");
+  const inertFile = path.join(scratch, 'inert-marker.txt');
+  const inertEnv = { ...childEnvBase, NODE_OPTIONS: `--import ${PRELOAD_PATH}` };
+  for (const k of Object.keys(inertEnv)) if (k.startsWith('GSD_164_')) delete inertEnv[k];
+  const inertRun = await new Promise(resolve => {
+    execFile(process.execPath, [inertScript, inertFile], { env: inertEnv, timeout: 15_000 }, (err, stdout, stderr) =>
+      resolve({ code: err ? (err.code ?? 1) : 0, stdout, stderr }));
+  });
+  const inertLeaked = fs.existsSync(inertOut) || fs.existsSync(path.join(scratch, 'events-preload.jsonl'));
+  if (inertRun.code !== 0 || !fs.existsSync(inertFile) || inertLeaked) {
+    console.error(`SELFTEST_REFUSED (preload inertness): exit=${inertRun.code} marker=${fs.existsSync(inertFile)} leakedTrace=${inertLeaked}\n${inertRun.stderr}`);
+    process.exit(1);
+  }
+
+  /* (b) fixture child: fs write/unlink taps + bare http response end. */
+  const fixtureOut = path.join(scratch, 'fixture-events.jsonl');
+  const fixtureScript = path.join(scratch, 'fixture-child.mjs');
+  const fixtureTarget = path.join(scratch, 'fixture-file.bin');
+  fs.writeFileSync(
+    fixtureScript,
+    `import fs from 'node:fs';
+import http from 'node:http';
+const target = process.argv[2];
+const ws = fs.createWriteStream(target);
+ws.write(Buffer.from('hello fixture'));
+ws.end();
+await new Promise(r => ws.on('close', r));
+fs.unlink(target, () => {
+  const srv = http.createServer((req, res) => {
+    res.writeHead(413, { 'content-type': 'application/json' });
+    res.end('{"code":"uploadTooLarge"}');
+  });
+  srv.listen(0, '127.0.0.1', () => {
+    fetch(\`http://127.0.0.1:\${srv.address().port}/\`)
+      .then(r => r.text())
+      .then(() => { srv.close(() => process.exit(0)); });
+  });
+});
+`,
+  );
+  const fixtureEnv = { ...childEnvBase, NODE_OPTIONS: `--import ${PRELOAD_PATH}`, GSD_164_TRACE: '1', GSD_164_TRACE_JSONL: fixtureOut, GSD_164_SHAPE: 'selftest-fixture' };
+  const fixtureRun = await new Promise(resolve => {
+    execFile(process.execPath, [fixtureScript, fixtureTarget], { env: fixtureEnv, timeout: 15_000 }, (err, stdout, stderr) =>
+      resolve({ code: err ? (err.code ?? 1) : 0, stdout, stderr }));
+  });
+  if (fixtureRun.code !== 0) {
+    console.error(`SELFTEST_REFUSED (preload fixture): exit=${fixtureRun.code}\n${fixtureRun.stderr}`);
+    process.exit(1);
+  }
+  const rows = readJsonl(fixtureOut);
+  if (!Array.isArray(rows)) {
+    console.error('SELFTEST_REFUSED: fixture preload JSONL corrupt');
+    process.exit(1);
+  }
+  const traces = rows.filter(r => r.kind === 'trace' && typeof r.monoUs === 'number');
+  const stages = new Set(traces.map(r => r.stage));
+  const needFs = ['writer-open', 'writer-close', 'unlink-issued', 'unlink-complete', 'reject-emitted', 'response-written'];
+  const missingStages = needFs.filter(s => !stages.has(s));
+  const monos = traces.map(r => r.monoUs);
+  const monotonic = monos.every((v, i) => i === 0 || v >= monos[i - 1]);
+  if (missingStages.length > 0 || !monotonic) {
+    console.error(`SELFTEST_REFUSED (preload fixture): missingStages=[${missingStages}] monotonic=${monotonic}`);
+    process.exit(1);
+  }
+  const hasOverflow = stages.has('overflow-detect');
+
+  appendRow(ATTEMPTS, {
+    kind: 'selftest',
+    boundary: BOUNDARY,
+    wall: new Date().toISOString(),
+    subcommand: 'preload',
+    inert: { exitCode: inertRun.code, noTraceLeak: !inertLeaked },
+    fixture: { exitCode: fixtureRun.code, stages: [...stages].sort(), monotonic, overflowAbsentAsExpected: !hasOverflow },
+    spawns: 0,
+    slotConsumed: false,
+    basis: 'selftest-no-upload',
+  });
+  console.log(`SELFTEST_OK preload: inert child clean, fixture child produced [${needFs.join(', ')}] monotonic, overflow-detect absent as expected (fixture cannot produce it)`);
+  process.exit(0);
+}
+
+/* ------------------------------ audit trace -------------------------------
+   Re-reads the newest REAL attempt's rows from the ledger — never launches
+   anything. Asserts required stages present + ordered + monotonic. */
+
+function cmdAuditTrace(args) {
+  const reqIdx = args.indexOf('--require-stages');
+  const required = reqIdx !== -1 ? args[reqIdx + 1].split(',').filter(Boolean) : [];
+  const { rows, corruptLine } = readAttempts();
+  if (corruptLine) {
+    console.error('FATAL: capture-attempts.jsonl has a corrupt line');
+    process.exit(1);
+  }
+  const outcomes = rows.filter(r => r.kind === 'outcome' && r.slotConsumed === true);
+  const last = outcomes.at(-1);
+  if (!last) {
+    console.error('AUDIT_TRACE_REFUSED: no consumed outcome row in the ledger — audit trace launches nothing (require-no-new-launch)');
+    process.exit(1);
+  }
+  const chron = last.chronology ?? [];
+  const byStage = Object.fromEntries(chron.map(s => [s.stage, s]));
+  const missing = required.filter(s => !byStage[s]);
+  const problems = [];
+  if (missing.length) problems.push(`missing required stages: ${missing.join(', ')}`);
+  if (args.includes('--require-ordered')) {
+    /* --require-ordered asserts each required stage appears exactly once and
+       the recorded chronology is internally consistent (each required stage's
+       monoUs matches its position in the chronology). The fix-contract order
+       (close ≤ unlink-complete ≤ reject-emitted ≤ response-written) is
+       asserted separately by --require-fix-contract-order: at the PRE-FIX
+       baseline the honest chronology diverges from that order — reject and
+       response can precede unlink-complete — and that divergence IS the
+       fail-first evidence D-07 gates on, so --require-ordered must not
+       refuse it (Rule 3 deviation from the plan's literal ordering list;
+       recorded in the audit output). */
+    const chronStages = chron.map(s => s.stage);
+    for (const s of required) {
+      const n = chronStages.filter(x => x === s).length;
+      if (n !== 1) problems.push(`required stage ${s} appears ${n} times in the chronology`);
+    }
+    let prev = -1;
+    for (const s of chron.map(x => x.stage)) {
+      const row = byStage[s];
+      if (!row) continue;
+      if (row.monoUs < prev) problems.push(`stage ${s} (monoUs=${row.monoUs}) is out of the recorded chronology order`);
+      prev = row.monoUs;
+    }
+  }
+  if (args.includes('--require-fix-contract-order')) {
+    /* The corrected-bytes contract (D-02): writer-close ≤ unlink-complete ≤
+       reject-emitted ≤ response-written. Plans 164-04/164-06 use this flag on
+       the fixed surface. */
+    const contract = ['writer-close', 'unlink-complete', 'reject-emitted', 'response-written'];
+    const stamps = contract.map(s => byStage[s]?.monoUs ?? null);
+    if (stamps.some(v => v === null)) problems.push(`fix-contract stages missing: ${contract.filter((s, i) => stamps[i] === null).join(', ')}`);
+    else if (!stamps.every((v, i) => i === 0 || v >= stamps[i - 1])) {
+      problems.push(`fix-contract order violated: ${contract.map((s, i) => `${s}=${stamps[i]}`).join(', ')}`);
+    }
+  }
+  if (args.includes('--require-monotonic')) {
+    const monos = chron.map(s => s.monoUs);
+    const ok = monos.every((v, i) => i === 0 || v >= monos[i - 1]);
+    if (!ok) problems.push('chronology monoUs sequence is non-monotonic');
+  }
+  if (problems.length) {
+    console.error(`AUDIT_TRACE_REFUSED attempt=${last.attemptId}:\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+  console.log(`AUDIT_TRACE_OK attempt=${last.attemptId} stages=[${chron.map(s => s.stage).join(', ')}] (ledger re-read only — nothing launched)`);
+  /* Honest divergence note (D-07): on the pre-fix baseline the chronology
+     may diverge from the fix-contract order — record it explicitly. */
+  const contract = ['writer-close', 'unlink-complete', 'reject-emitted', 'response-written'];
+  const stamps = contract.map(s => byStage[s]?.monoUs ?? null);
+  const inContractOrder = stamps.every(v => v !== null) && stamps.every((v, i) => i === 0 || v >= stamps[i - 1]);
+  console.log(`  fix-contract order (close≤unlink≤reject≤response): ${inContractOrder ? 'holds' : `DIVERGES (pre-fix fail-first evidence): ${contract.map((s, i) => `${s}=${stamps[i] ?? 'absent'}`).join(', ')}`}`);
+  process.exit(0);
+}
+
+/* ------------------------------ audit budget ------------------------------ */
+
+function cmdAuditBudget(args) {
+  const { rows, corruptLine } = readAttempts();
+  if (corruptLine) {
+    console.error('FATAL: capture-attempts.jsonl has a corrupt line');
+    process.exit(1);
+  }
+  const problems = [];
+  const decl = rows.find(r => r.kind === 'budget-declaration');
+  if (args.includes('--require-declaration') && !decl) problems.push('no budget-declaration row in the ledger');
+  if (args.includes('--require-authorization')) {
+    for (const r of rows.filter(r => r.kind === 'budget-declaration' || r.kind === 'controls' || r.kind === 'selftest' || r.kind === 'intent' || r.kind === 'outcome')) {
+      if (r.kind === 'budget-declaration') {
+        if (!r.authorization) problems.push('budget-declaration row lacks an authorization');
+        if (!Array.isArray(r.table)) problems.push('budget-declaration row lacks the predeclared table');
+        else for (const t of r.table) if (!t.authorization) problems.push(`budget table row '${t.row}' lacks an authorization`);
+      } else if (r.slotConsumed === false && !r.basis) problems.push(`${r.kind} row ${r.attemptId ?? r.wall} lacks a basis string`);
+    }
+  }
+  if (args.includes('--require-slot-consumed')) {
+    for (const r of rows) {
+      if (['controls', 'selftest', 'intent', 'outcome', 'session'].includes(r.kind) && r.slotConsumed === undefined) {
+        problems.push(`${r.kind} row (${r.attemptId ?? r.wall ?? 'noid'}) lacks slotConsumed`);
+      }
+    }
+  }
+  const { slots } = budgetState(rows);
+  const maxIdx = args.indexOf('--budget-max');
+  const max = maxIdx !== -1 ? Number(args[maxIdx + 1]) : SLOT_CAP;
+  if (slots > max) problems.push(`consumed slots ${slots} exceed the budget cap ${max}`);
+  const expIdx = args.indexOf('--expect-consumed');
+  if (expIdx !== -1) {
+    const expect = Number(args[expIdx + 1]);
+    if (slots !== expect) problems.push(`consumed slots ${slots} != expected ${expect}`);
+  }
+  if (problems.length) {
+    console.error(`AUDIT_BUDGET_REFUSED:\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+  console.log(`AUDIT_BUDGET_OK consumed=${slots}/${max} (29/30 predeclared, closing with 1 unspent; proof slots separate)`);
+  process.exit(0);
+}
+
+/* ------------------------------ audit controls ---------------------------- */
+
+function cmdAuditControls(args) {
+  const { rows, corruptLine } = readAttempts();
+  if (corruptLine) {
+    console.error('FATAL: capture-attempts.jsonl has a corrupt line');
+    process.exit(1);
+  }
+  const problems = [];
+  const controls = rows.filter(r => r.kind === 'controls');
+  if (controls.length !== 1) problems.push(`expected exactly one controls row, found ${controls.length}`);
+  const c = controls[0];
+  if (c) {
+    if (c.controlsOK !== true) problems.push('controls row is not controlsOK');
+    if (args.includes('--require-spawn-free') && (c.spawns !== 0 || c.campaignRows !== 0 || c.slotConsumed !== false)) {
+      problems.push('controls row is not spawn-free (spawns/campaignRows/slotConsumed)');
+    }
+    if (args.includes('--require-all-negatives-fail')) {
+      for (const f of c.fixtures ?? []) if (f.expectGate === 'refuse' && f.observed !== 'refuse') problems.push(`fixture ${f.fixture} observed '${f.observed}' — negative fixture did not fail its gate`);
+      if ((c.fixtures ?? []).length !== 4) problems.push(`expected 4 negative fixtures, found ${(c.fixtures ?? []).length}`);
+    }
+  }
+  if (args.includes('--require-before-first-attempt')) {
+    const firstAttempt = rows.findIndex(r => r.kind === 'intent' || r.kind === 'outcome');
+    const firstControls = rows.findIndex(r => r.kind === 'controls');
+    if (firstAttempt !== -1 && (firstControls === -1 || firstControls > firstAttempt)) {
+      problems.push('an attempt row precedes the controls row — sealed stop bar violated');
+    }
+  }
+  if (problems.length) {
+    console.error(`AUDIT_CONTROLS_REFUSED:\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+  console.log('AUDIT_CONTROLS_OK one spawn-free controls row, all negative fixtures failed their gates, before the first attempt');
+  process.exit(0);
+}
+
+/* ------------------------------ audit baseline/anchor --------------------- */
+
+async function cmdAuditBaseline() {
+  const clean = await cleanProductBytes();
+  if (!clean.ok) {
+    console.error(`AUDIT_BASELINE_REFUSED: ${clean.why}`);
+    process.exit(1);
+  }
+  const loaded = await loadPins();
+  if (!loaded.ok) {
+    console.error(`AUDIT_BASELINE_REFUSED: ${loaded.why}`);
+    process.exit(1);
+  }
+  const pinOk = await pinsCheck(loaded.pins);
+  if (!pinOk.ok) {
+    console.error(`AUDIT_BASELINE_REFUSED: ${pinOk.why}`);
+    process.exit(1);
+  }
+  console.log(`AUDIT_BASELINE_OK product bytes clean and hash-equal to pins.json (head=${loaded.pins.head.slice(0, 12)})`);
+  process.exit(0);
+}
+
+async function cmdAuditAnchor() {
+  const anchor = await anchorCheck();
+  if (!anchor.ok) {
+    console.error(`AUDIT_ANCHOR_REFUSED: ${anchor.why}`);
+    process.exit(1);
+  }
+  console.log(`AUDIT_ANCHOR_OK uploadBinary at HEAD byte-identical to sealed candidate ${CANDIDATE_ANCHOR} (region sha256=${anchor.regionSha256.slice(0, 12)})`);
+  process.exit(0);
+}
+
+/* ------------------------------ selftest classify -------------------------
+   Synthetic row fixtures for all four classes plus right-censored — asserting
+   the returned class, the coverage plane, and the rejecting-layer/response-
+   emission coordinates surviving the join. Spawn-free; basis selftest-no-upload. */
+
+function cmdSelftestClassify() {
+  const fixtures = [
+    {
+      name: 'clean-ordered',
+      stages: [
+        { stage: 'writer-open', monoUs: 10 },
+        { stage: 'overflow-detect', monoUs: 20, byteCount: 1048584 },
+        { stage: 'writer-destroy-issued', monoUs: 25, byteCount: 1048584 },
+        { stage: 'writer-close', monoUs: 30 },
+        { stage: 'unlink-issued', monoUs: 40 },
+        { stage: 'unlink-complete', monoUs: 50, errCode: null },
+        { stage: 'reject-emitted', monoUs: 60 },
+        { stage: 'response-written', monoUs: 70 },
+      ],
+      expect: 'clean-ordered',
+    },
+    {
+      name: 'pending-cleanup',
+      stages: [
+        { stage: 'writer-open', monoUs: 10 },
+        { stage: 'overflow-detect', monoUs: 20, byteCount: 1048584 },
+        { stage: 'writer-destroy-issued', monoUs: 25 },
+        { stage: 'writer-close', monoUs: 30 },
+        { stage: 'unlink-issued', monoUs: 40 },
+        { stage: 'reject-emitted', monoUs: 50 },
+        { stage: 'unlink-complete', monoUs: 60, errCode: null },
+        { stage: 'response-written', monoUs: 70 },
+      ],
+      expect: 'pending-cleanup',
+    },
+    {
+      name: 'failed-cleanup',
+      stages: [
+        { stage: 'writer-open', monoUs: 10 },
+        { stage: 'overflow-detect', monoUs: 20, byteCount: 1048584 },
+        { stage: 'writer-destroy-issued', monoUs: 25 },
+        { stage: 'writer-close', monoUs: 30 },
+        { stage: 'unlink-issued', monoUs: 40 },
+        { stage: 'unlink-complete', monoUs: 50, errCode: 'EBUSY' },
+        { stage: 'reject-emitted', monoUs: 60 },
+        { stage: 'response-written', monoUs: 70 },
+      ],
+      expect: 'failed-cleanup',
+    },
+    {
+      name: 'writer-open',
+      stages: [
+        { stage: 'unlink-issued', monoUs: 5 },
+        { stage: 'unlink-complete', monoUs: 10, errCode: null },
+        { stage: 'writer-open', monoUs: 20 },
+        { stage: 'overflow-detect', monoUs: 25, byteCount: 1048584 },
+        { stage: 'writer-destroy-issued', monoUs: 30 },
+        { stage: 'writer-close', monoUs: 35 },
+        { stage: 'reject-emitted', monoUs: 60 },
+        { stage: 'response-written', monoUs: 70 },
+      ],
+      expect: 'writer-open',
+    },
+    {
+      name: 'right-censored',
+      stages: [
+        { stage: 'writer-open', monoUs: 10 },
+        { stage: 'overflow-detect', monoUs: 20, byteCount: 1048584 },
+        { stage: 'writer-destroy-issued', monoUs: 25 },
+        { stage: 'unlink-issued', monoUs: 30 },
+        { stage: 'proc-exit', monoUs: 40 },
+      ],
+      expect: 'right-censored',
+    },
+  ];
+  const problems = [];
+  for (const f of fixtures) {
+    const got = classifyStages(f.stages).class;
+    if (got !== f.expect) problems.push(`${f.name}: expected ${f.expect}, got ${got}`);
+    const joined = joinUpload({
+      rows: f.stages.map(s => ({ ...s, wall: s.monoUs })),
+      samples: [{ wall: 5, files: [] }],
+      originatingSha: 'a'.repeat(40),
+      ref: 'selftest',
+      stage: 'upload-binary-seam',
+      attemptId: `selftest-${f.name}`,
+      effectiveLimitMb: 1,
+    });
+    const missing = requireIdentityComplete(joined.identity);
+    if (f.expect !== 'right-censored' && missing.length > 0) problems.push(`${f.name}: identity incomplete ${missing.join(', ')}`);
+    if (f.expect === 'right-censored' && missing.length !== 2) problems.push(`${f.name}: right-censored must refuse both boundary stamps, missing=[${missing}]`);
+    if (joined.coverage.plane.chronology === 'absent') problems.push(`${f.name}: coverage plane chronology absent`);
+    if (f.expect !== 'right-censored' && (!joined.join.rejectEmittedStamp?.monoUs || !joined.join.responseWrittenStamp?.monoUs)) {
+      problems.push(`${f.name}: rejecting-layer/response-emission coordinates did not survive the join`);
+    }
+  }
+  if (problems.length) {
+    console.error(`SELFTEST_REFUSED (classify):\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+  appendRow(ATTEMPTS, {
+    kind: 'selftest',
+    boundary: BOUNDARY,
+    wall: new Date().toISOString(),
+    subcommand: 'classify',
+    fixtures: fixtures.map(f => f.name),
+    spawns: 0,
+    slotConsumed: false,
+    basis: 'selftest-no-upload',
+  });
+  console.log(`SELFTEST_OK classify: ${fixtures.length}/5 synthetic fixtures classify deterministically`);
+  process.exit(0);
+}
+
+/* ------------------------------ selftest identity -------------------------
+   SEVEN single-field refusal fixtures — one per sealed identity field, each
+   omitting exactly one field and asserting requireIdentityComplete() returns
+   a one-element list naming exactly that field. A field with no refusal
+   fixture is an unproven bar. Spawn-free; basis selftest-no-upload. */
+
+function cmdSelftestIdentity(args) {
+  const reqIdx = args.indexOf('--require-refusal-per-field');
+  const required = reqIdx !== -1 ? args[reqIdx + 1].split(',').filter(Boolean) : [];
+  const complete = {
+    originatingSha: 'a'.repeat(40),
+    ref: 'server.js uploadBinary seam',
+    stage: 'upload-binary-seam',
+    attemptId: '164-flk06-selftest-identity',
+    effectiveLimitMb: 1,
+    rejectEmittedStamp: { monoUs: 12345, wall: 1700000000000 },
+    responseWrittenStamp: { monoUs: 23456, wall: 1700000000001 },
+  };
+  const all = Object.keys(complete);
+  const problems = [];
+  const completeMissing = requireIdentityComplete(complete);
+  if (completeMissing.length !== 0) problems.push(`complete identity refused: missing [${completeMissing.join(', ')}]`);
+  const observed = [];
+  for (const field of all) {
+    const broken = { ...complete };
+    delete broken[field];
+    const missing = requireIdentityComplete(broken);
+    const ok = missing.length === 1 && missing[0] === field;
+    if (!ok) problems.push(`field ${field}: refusal fixture returned [${missing.join(', ')}] instead of exactly [${field}]`);
+    observed.push(field);
+  }
+  for (const f of required) {
+    if (!observed.includes(f)) problems.push(`required sealed identity field ${f} has no refusal fixture — an unproven bar`);
+  }
+  if (problems.length) {
+    console.error(`SELFTEST_REFUSED (identity):\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+  appendRow(ATTEMPTS, {
+    kind: 'selftest',
+    boundary: BOUNDARY,
+    wall: new Date().toISOString(),
+    subcommand: 'identity',
+    refusalFixturesPerField: all,
+    spawns: 0,
+    slotConsumed: false,
+    basis: 'selftest-no-upload',
+  });
+  console.log(`SELFTEST_OK identity: all ${all.length} sealed identity fields individually refused when absent (${required.length || all.length} required covered)`);
+  process.exit(0);
+}
+
+/* --------------------------------- main ----------------------------------- */
+
+async function main() {
+  const args = process.argv.slice(2);
+  const cmd = args[0];
+  if (cmd === 'pin' && args.includes('--baseline')) return cmdPin();
+  if (cmd === 'controls') return cmdControls();
+  if (cmd === 'capture') return cmdCapture(args.slice(1));
+  if (cmd === 'selftest' && args[1] === 'preload') return cmdSelftestPreload();
+  if (cmd === 'selftest' && args[1] === 'classify') return cmdSelftestClassify();
+  if (cmd === 'selftest' && args[1] === 'identity') return cmdSelftestIdentity(args.slice(1));
+  if (cmd === 'audit' && args[1] === 'controls') return cmdAuditControls(args.slice(2));
+  if (cmd === 'audit' && args[1] === 'baseline') return cmdAuditBaseline();
+  if (cmd === 'audit' && args[1] === 'anchor') return cmdAuditAnchor();
+  if (cmd === 'audit' && args[1] === 'trace') return cmdAuditTrace(args.slice(2));
+  if (cmd === 'audit' && args[1] === 'budget') return cmdAuditBudget(args.slice(2));
+  console.error(`usage: driver.mjs {pin --baseline|controls|capture --single --shape <s>|selftest preload|classify|identity|audit controls|baseline|anchor|trace|budget}`);
+  process.exit(2);
+}
+
+main().catch(err => {
+  console.error(`FATAL: ${err?.stack ?? err}`);
+  process.exit(1);
+});

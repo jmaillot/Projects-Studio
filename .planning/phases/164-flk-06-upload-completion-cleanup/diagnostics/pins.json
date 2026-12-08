@@ -1,0 +1,14 @@
+{
+  "boundary": "FLK-06",
+  "writtenBy": "driver.mjs pin --baseline (from a clean tree — never hand-edited)",
+  "wall": "2026-12-08T14:18:04.017Z",
+  "head": "dfcd440ca7d3bdb68731d3ead5c9aec9a46ab6ee",
+  "candidateAnchor": "7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046",
+  "files": {
+    "server.js": "fc5fb792a4b8d264d5f2787f77c83021a93d4760f68f1ff8f8e960ab2e1c174b",
+    "test/upload.test.mjs": "47abea186655e232de32e3f5697af263503a388d5efc613eb7aaf024e3f89997"
+  },
+  "uploadBinaryRegionSha256": "b6772873f234894e1ee1013917222778253672ac209ae2a2b6308db905ba2c37",
+  "node": "v24.21.0",
+  "platform": "linux/x64"
+}

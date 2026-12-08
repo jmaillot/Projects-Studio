@@ -2677,6 +2677,617 @@ async function cmdAuditSeam(args) {
   process.exit(0);
 }
 
+/* ============================ proof stage (164-06) =========================
+ * A SEPARATE append-only ledger (evidence/proof-attempts.jsonl) with its own
+ * predeclared 20/20 counter (P5/P6) — no proof row in the diagnosis ledger
+ * and no diagnosis row here (the two budgets stay separate by construction,
+ * not by convention). Predeclared stage name: 'corrected-candidate-proof',
+ * judged against the sealed candidate block in pins.json (written ONCE by
+ * 164-04's seal-candidate; never rewritten).
+ *
+ * Campaign protocol order (P2): the selector is pinned FIRST — a single
+ * TAP-reported run requiring exactly tests 1 / pass 1 / fail 0: zero matches
+ * prove nothing, multiple matches silently broaden every slot into a batch,
+ * a red is a failure — any of those aborts before slot one. That
+ * uninstrumented run is recorded as the passive-first reference
+ * (consumesNoSlot:true, never counted). Then 20 instrumented slots, each a
+ * FRESH process running exactly one named case under the TAP reporter with
+ * the observer preload injected (diagnosis-side only, inert product bytes),
+ * then the load-liveness batch with its own identity. Zero retries: a red
+ * fails the batch — no replacement, no restart — and the ledger keeps the
+ * raw first outcome before any interpretation (P4).
+ *
+ * Candidate-aware integrity (164-04 pin protocol): the candidate block binds
+ * the corrected server.js bytes exactly; the test file must equal the
+ * candidate test bytes or be a PURE-ADDITION extension of them (diff captured
+ * before grepping, so a bad rev can never read as a clean diff).
+ */
+
+const PROOF_ATTEMPTS = path.join(EVIDENCE_DIR, 'proof-attempts.jsonl');
+const PROOF_CAP = 20;
+const PROOF_SELECTOR = 'uploadTooLarge 413';
+const PROOF_STAGE = 'corrected-candidate-proof';
+const DIAGNOSIS_KINDS = new Set(['budget-declaration', 'controls', 'selftest', 'intent', 'outcome', 'ci', 'signature-match', 'shape-cap', 'session', 'ci-deferral']);
+
+function readProof() {
+  const parsed = readJsonl(PROOF_ATTEMPTS);
+  if (!Array.isArray(parsed)) return { rows: parsed.rows, corruptLine: true };
+  return { rows: parsed, corruptLine: false };
+}
+
+async function proofIntegrity() {
+  const clean = await cleanProductBytes();
+  if (!clean.ok) return { ok: false, why: clean.why };
+  const loaded = await loadPins();
+  if (!loaded.ok) return { ok: false, why: loaded.why };
+  const cand = candidateOf(loaded.pins);
+  if (!cand) {
+    return { ok: false, why: 'no sealed candidate block in pins.json — proof slots judge the corrected candidate (164-04) and refuse to run against anything else' };
+  }
+  const serverSha = fileDigest(path.join(REPO_ROOT, 'server.js'));
+  if (serverSha !== cand.files['server.js']) {
+    return { ok: false, why: `server.js sha256 does not match the sealed candidate block — candidate drift refuses the run (T-164-15)` };
+  }
+  const anchor = await anchorCheck();
+  if (!anchor.ok) return { ok: false, why: anchor.why };
+  const testSha = fileDigest(path.join(REPO_ROOT, TEST_FILE));
+  let testFilePureAddition = false;
+  if (testSha !== cand.files[TEST_FILE]) {
+    /* Pure-addition extension of the candidate test bytes — the diff is
+       CAPTURED BEFORE any grep, so a bad rev fails the chain and can never
+       read as a clean diff (non-vacuous gate). */
+    const d = await run('git', ['diff', '-U0', CANDIDATE_ANCHOR, '--', TEST_FILE]);
+    if (d.code !== 0) {
+      return { ok: false, why: `git diff against the pre-fix anchor ${CANDIDATE_ANCHOR} failed — captured before any grep, refusal (never a clean diff)` };
+    }
+    const removed = d.stdout.split('\n').filter(l => l.startsWith('-') && !l.startsWith('---') && !l.startsWith('-import '));
+    if (removed.length > 0) {
+      return { ok: false, why: `test file is neither the candidate test bytes nor a pure-addition extension: ${removed.length} removed/rewritten line(s) — T-164-16 refuses` };
+    }
+    testFilePureAddition = true;
+  }
+  return {
+    ok: true,
+    pins: loaded.pins,
+    anchor,
+    attest: {
+      candidateHead: cand.head,
+      candidateAnchor: CANDIDATE_ANCHOR,
+      serverJsSha256: serverSha,
+      uploadBinaryRegionSha256: anchor.regionSha256,
+      uploadTestSha256: testSha,
+      testFilePureAddition,
+      preloadSha256: cand.preloadSha256,
+      node: process.version,
+      platform: `${process.platform}/${process.arch}`,
+    },
+  };
+}
+
+async function runSelectorTap(selector) {
+  const started = Date.now();
+  const r = await run(process.execPath, ['--test', '--test-reporter', 'tap', '--test-name-pattern', selector, TEST_FILE], { timeout: 300_000 });
+  const num = re => (re.test(r.stdout) ? Number(r.stdout.match(re)[1]) : null);
+  const tap = {
+    tests: num(/# tests (\d+)/),
+    pass: num(/# pass (\d+)/),
+    fail: num(/# fail (\d+)/),
+    skipped: num(/# skipped (\d+)/),
+    cancelled: num(/# cancelled (\d+)/),
+  };
+  const rawTail = r.stdout.split('\n').filter(l => /^(ok|not ok) |^# (tests|pass|fail|skipped|cancelled) /.test(l)).join('\n').slice(-2000);
+  return { code: r.code, durationMs: Date.now() - started, tap, rawTail, stderrTail: r.stderr.slice(-1000) };
+}
+
+const tapSingleCase = tap => tap?.tests === 1 && tap?.pass === 1 && tap?.fail === 0 && tap?.skipped === 0 && tap?.cancelled === 0;
+
+/* ------------------------- audit selector (proof pin) ---------------------
+ * Pin the selector BEFORE anything else runs: execute it once with the TAP
+ * reporter and require the summary to read exactly tests 1 / pass 1 / fail 0.
+ * `tests 0` is a no-match (nothing is proven), `tests > 1` is ambiguity (a
+ * multi-match would silently broaden every slot into a batch), `fail > 0` is
+ * a red, a skip is nothing. Any of those aborts the whole batch before slot
+ * one. The run is UNINSTRUMENTED (no preload) — it is recorded as the
+ * passive-first reference row and consumes no slot, never counts.
+ */
+
+async function cmdAuditSelector(args) {
+  const nameIdx = args.indexOf('--name');
+  const name = nameIdx !== -1 ? args[nameIdx + 1] : null;
+  if (name !== PROOF_SELECTOR) {
+    console.error(`FATAL: audit selector is pinned to the reserved pre-existing phrase ('${PROOF_SELECTOR}') — got '${name}'`);
+    process.exit(2);
+  }
+  if (!args.includes('--require-single-match') || !args.includes('--require-tests') || !args.includes('--require-pass')) {
+    console.error('FATAL: the selector audit requires --require-single-match --require-tests 1 --require-pass 1 (the bars are mechanical, never conventional)');
+    process.exit(2);
+  }
+  const integrity = await proofIntegrity();
+  if (!integrity.ok) {
+    console.error(`FATAL: ${integrity.why}`);
+    process.exit(1);
+  }
+  const run1 = await runSelectorTap(PROOF_SELECTOR);
+  const singleMatch = tapSingleCase(run1.tap) && run1.code === 0;
+  const row = {
+    kind: 'proof-reference',
+    boundary: BOUNDARY,
+    wall: new Date().toISOString(),
+    stage: PROOF_STAGE,
+    selector: PROOF_SELECTOR,
+    passiveFirst: true,
+    uninstrumented: true,
+    consumesNoSlot: true,
+    slotConsumed: false,
+    basis: 'passive-first uninstrumented reference run (campaign protocol order) — consumes no slot, never counts (P2)',
+    selectorAudit: {
+      singleMatch,
+      exitCode: run1.code,
+      durationMs: run1.durationMs,
+      tap: run1.tap,
+      rawTail: run1.rawTail,
+      stderrTail: run1.stderrTail,
+    },
+    attest: integrity.attest,
+  };
+  assertRedacted(row);
+  appendRow(PROOF_ATTEMPTS, row);
+  if (!singleMatch) {
+    console.error(`SELECTOR_AUDIT_REFUSED: the selector did not resolve to exactly one passing test — tap=${JSON.stringify(run1.tap)} exit=${run1.code}. A no-match proves nothing, a multi-match broadens every slot, a red fails the batch — nothing launches.`);
+    process.exit(1);
+  }
+  console.log(`SELECTOR_AUDIT_OK single match: tests ${run1.tap.tests} / pass ${run1.tap.pass} / fail ${run1.tap.fail} in ${run1.durationMs} ms — recorded as the passive-first reference (consumesNoSlot:true)`);
+  process.exit(0);
+}
+
+/* --------------------------- capture --proof ------------------------------
+ * The 20/20 first-attempt slots. Each slot runs the named case in its own
+ * fresh process with the pinned selector (TAP reporter) under the observer
+ * preload (instrumented; diagnosis-side only). The candidate integrity gate
+ * is re-checked BEFORE EVERY SLOT and drift aborts. An intent row precedes
+ * the launch; the raw outcome row is appended BEFORE interpretation; a slot
+ * that reds, skips, matches nothing or matches more than one case fails the
+ * batch — no retry, no replacement, no batch restart.
+ */
+
+async function cmdCaptureProof(args) {
+  const slotsIdx = args.indexOf('--slots');
+  const slots = slotsIdx !== -1 ? Number(args[slotsIdx + 1]) : null;
+  const selIdx = args.indexOf('--selector');
+  const selector = selIdx !== -1 ? args[selIdx + 1] : null;
+  if (slots !== PROOF_CAP) {
+    console.error(`FATAL: capture --proof runs the predeclared cap of ${PROOF_CAP} slots — got ${slots} (never extended mid-plan)`);
+    process.exit(2);
+  }
+  if (selector !== PROOF_SELECTOR) {
+    console.error(`FATAL: capture --proof runs the pinned selector '${PROOF_SELECTOR}' — got '${selector}'`);
+    process.exit(2);
+  }
+  const { rows, corruptLine } = readProof();
+  if (corruptLine) {
+    console.error('FATAL: proof-attempts.jsonl has a corrupt line — append-only ledger must stay parseable');
+    process.exit(1);
+  }
+  const ref = rows.find(r => r.kind === 'proof-reference');
+  if (!ref?.selectorAudit?.singleMatch || ref.selector !== PROOF_SELECTOR) {
+    console.error('FATAL: no passing selector-audit reference row precedes the slots — the selector must be pinned before slot one (campaign protocol order)');
+    process.exit(1);
+  }
+  const already = rows.filter(r => r.kind === 'proof-outcome').length;
+  if (already > 0) {
+    console.error(`FATAL: ${already} proof slot(s) already recorded — no batch restart to erase a failure (zero retries, P2)`);
+    process.exit(3);
+  }
+  if (!rows.some(r => r.kind === 'proof-declaration')) {
+    const integrity = await proofIntegrity();
+    if (!integrity.ok) {
+      console.error(`FATAL: ${integrity.why}`);
+      process.exit(1);
+    }
+    const declaration = {
+      kind: 'proof-declaration',
+      boundary: BOUNDARY,
+      wall: new Date().toISOString(),
+      stage: PROOF_STAGE,
+      cap: PROOF_CAP,
+      attemptsPerSlot: 1,
+      selector: PROOF_SELECTOR,
+      ledgerPath: '.planning/phases/164-flk-06-upload-completion-cleanup/evidence/proof-attempts.jsonl',
+      separateFromDiagnosisLedger: 'capture-attempts.jsonl holds ONLY diagnosis rows (29/30 closed); this ledger holds ONLY proof rows (20/20 predeclared) — P5/P6',
+      candidate: candidateOf(integrity.pins),
+      note: 'predeclared proof declaration, written at first use, never extended; a red fails the batch instead of being re-run (P2)',
+    };
+    assertRedacted(declaration);
+    appendRow(PROOF_ATTEMPTS, declaration);
+  }
+
+  for (let slot = 1; slot <= PROOF_CAP; slot += 1) {
+    /* Candidate re-check BEFORE EVERY SLOT — drift aborts (T-164-15). */
+    const integrity = await proofIntegrity();
+    if (!integrity.ok) {
+      console.error(`FATAL: candidate drift before slot ${slot}: ${integrity.why}`);
+      process.exit(1);
+    }
+    const attemptId = `164-flk06-proof-slot${slot}-${Date.now()}`;
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'phase164-proof-'));
+    appendRow(PROOF_ATTEMPTS, {
+      kind: 'proof-intent',
+      attemptId,
+      slot,
+      attempt: 1,
+      boundary: BOUNDARY,
+      wall: new Date().toISOString(),
+      selector: PROOF_SELECTOR,
+      stage: PROOF_STAGE,
+      slotConsumed: false,
+      basis: 'proof intent — the consumed flag lives on the outcome row (one launch, one outcome)',
+      attest: integrity.attest,
+    });
+
+    const traceOut = path.join(scratch, 'events-proof.jsonl');
+    const env = {
+      PATH: process.env.PATH ?? '/usr/bin:/bin',
+      HOME: process.env.HOME ?? os.homedir(),
+      CI: process.env.CI ?? '',
+      NODE_OPTIONS: `--import ${PRELOAD_PATH}`,
+      GSD_164_TRACE: '1',
+      GSD_164_TRACE_JSONL: traceOut,
+      GSD_164_SHAPE: 'proof-slot',
+    };
+    const started = Date.now();
+    const r = await new Promise(resolve => {
+      execFile(process.execPath, ['--test', '--test-reporter', 'tap', '--test-name-pattern', PROOF_SELECTOR, TEST_FILE], { cwd: REPO_ROOT, env, timeout: 300_000 }, (err, stdout, stderr) => {
+        resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout, stderr });
+      });
+    });
+    const durationMs = Date.now() - started;
+    const num = re => (re.test(r.stdout) ? Number(r.stdout.match(re)[1]) : null);
+    const tap = { tests: num(/# tests (\d+)/), pass: num(/# pass (\d+)/), fail: num(/# fail (\d+)/), skipped: num(/# skipped (\d+)/), cancelled: num(/# cancelled (\d+)/) };
+    const rawTail = r.stdout.split('\n').filter(l => /^(ok|not ok) |^# (tests|pass|fail|skipped|cancelled) /.test(l)).join('\n').slice(-2000);
+
+    const parsedEvents = readJsonl(traceOut);
+    const events = Array.isArray(parsedEvents) ? parsedEvents.filter(e => e.kind === 'trace' && e.role === 'server') : [];
+    const seamStages = [...new Set(events.map(e => e.stage))];
+    const dropped = Array.isArray(parsedEvents) ? parsedEvents.filter(e => e.stage === 'proc-exit').reduce((n, e) => n + (e.counters?.dropped ?? 0), 0) : -1;
+    const NEED_STAGES = ['writer-open', 'overflow-detect', 'writer-destroy-issued', 'writer-close', 'unlink-issued', 'unlink-complete', 'reject-emitted', 'response-written'];
+    const missingStages = NEED_STAGES.filter(s => !seamStages.includes(s));
+    const contract = ['writer-close', 'unlink-complete', 'reject-emitted', 'response-written'];
+    const stamps = contract.map(s => events.filter(e => e.stage === s).map(e => e.monoUs).sort((a, b) => a - b)[0] ?? null);
+    const contractOrderHolds = stamps.every(v => v !== null) && stamps.every((v, i) => i === 0 || v >= stamps[i - 1]);
+
+    const outcome = {
+      kind: 'proof-outcome',
+      attemptId,
+      slot,
+      attempt: 1,
+      boundary: BOUNDARY,
+      wall: new Date().toISOString(),
+      selector: PROOF_SELECTOR,
+      stage: PROOF_STAGE,
+      slotConsumed: true,
+      countsToward: `proof-budget 20/20 slot ${slot}`,
+      exitCode: r.code,
+      durationMs,
+      tap,
+      rawTail,
+      stderrTail: r.stderr.slice(-1000),
+      instrumented: true,
+      seamStages,
+      missingStages,
+      droppedObserverRows: dropped,
+      fixContractOrderHolds: contractOrderHolds,
+      attest: integrity.attest,
+      node: process.version,
+      platform: `${process.platform}/${process.arch}`,
+    };
+    assertRedacted(outcome);
+    /* Raw outcome appended BEFORE interpretation (P4) — the ledger keeps the
+       raw first outcome even when the batch fails below. */
+    appendRow(PROOF_ATTEMPTS, outcome);
+
+    const why = [
+      r.code !== 0 ? `exit code ${r.code}` : null,
+      !tapSingleCase(tap) ? `TAP summary not tests 1 / pass 1 / fail 0 (${JSON.stringify(tap)})` : null,
+      missingStages.length > 0 ? `seam stages missing: ${missingStages.join(', ')}` : null,
+      dropped !== 0 ? `observer dropped/lost rows (${dropped})` : null,
+      !contractOrderHolds ? 'fix-contract order violated' : null,
+    ].filter(Boolean).join(' — ');
+    if (why) {
+      console.error(`PROOF_BATCH_FAILED slot=${slot} attempt=1: ${why} — a red fails the batch: no retry, no replacement, no restart; the ledger keeps the raw first outcome`);
+      process.exit(1);
+    }
+    console.log(`PROOF_SLOT_OK slot=${slot}/20 attempt=1 tap=tests 1/pass 1/fail 0 durationMs=${durationMs} fixContractOrder=${contractOrderHolds}`);
+    try { fs.rmSync(scratch, { recursive: true, force: true }); } catch { /* best-effort */ }
+  }
+  console.log(`PROOF_SLOTS_OK ${PROOF_CAP}/${PROOF_CAP} first-attempt slots recorded on the sealed candidate, each selector-verified to exactly one named case`);
+  process.exit(0);
+}
+
+/* --------------------------- capture --proof-load --------------------------
+ * Liveness under affected load (P2/SC4), with its own identity — never a
+ * named-case slot: N concurrent large uploads against the REAL route while
+ * one watched overflow is asserted, then the server must answer its health
+ * probe and every artifact under files/ must be gone once the responses are
+ * settled.
+ */
+
+async function cmdCaptureProofLoad(args) {
+  const concIdx = args.indexOf('--concurrency');
+  const concurrency = concIdx !== -1 ? Number(args[concIdx + 1]) : 4;
+  if (!Number.isInteger(concurrency) || concurrency < 1) {
+    console.error('usage: driver.mjs capture --proof-load --concurrency 4');
+    process.exit(2);
+  }
+  const integrity = await proofIntegrity();
+  if (!integrity.ok) {
+    console.error(`FATAL: ${integrity.why}`);
+    process.exit(1);
+  }
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-proof-load-'));
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const childEnv = {
+    HOST: '127.0.0.1',
+    PORT: String(port),
+    DATA_DIR: dataDir,
+    DB_PATH: path.join(dataDir, 'projects.db'),
+    SEED_DATA: 'false',
+    ALLOW_SIGNUP: 'true',
+    WORKSPACE_CREATION: 'true',
+    ADMIN_EMAIL: 'owner@test.local',
+    ADMIN_PASSWORD: 'owner-password-1',
+    ADMIN_NAME: 'Owner',
+    WORKSPACE_NAME: 'Acme',
+    WORKSPACE_SLUG: 'acme',
+    MAX_UPLOAD_MB: '1',
+    PATH: process.env.PATH ?? '/usr/bin:/bin',
+  };
+  const child = spawn(process.execPath, ['server.js'], { cwd: REPO_ROOT, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  child.stdout.on('data', c => (output += c));
+  child.stderr.on('data', c => (output += c));
+  const exited = new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })));
+  const row = {
+    kind: 'proof-load',
+    boundary: BOUNDARY,
+    wall: new Date().toISOString(),
+    stage: PROOF_STAGE,
+    concurrency,
+    watchedOverflow: null,
+    uploadStatuses: [],
+    health: null,
+    survivorCount: null,
+    green: false,
+    consumesNoSlot: true,
+    slotConsumed: false,
+    basis: 'load-liveness batch — its own identity, separate from the 20 named-case slots (P2)',
+    attest: integrity.attest,
+  };
+  let failure = null;
+  try {
+    let ready = false;
+    const deadline = Date.now() + 12_000;
+    while (!ready && Date.now() < deadline && child.exitCode === null) {
+      try {
+        const res = await fetch(`${base}/api/config`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(1000) });
+        ready = res.ok && /Projects Studio listening/.test(output);
+      } catch {
+        ready = false;
+      }
+      if (!ready) await sleep(100);
+    }
+    if (!ready) throw new Error(`server child did not become ready on ${base}\n${output.slice(-2000)}`);
+    const loginRes = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', connection: 'close' },
+      body: JSON.stringify({ email: 'owner@test.local', password: 'owner-password-1' }),
+    });
+    const cookie = (loginRes.headers.getSetCookie?.() ?? []).map(l => l.split(';')[0]).join('; ');
+    if (!cookie) throw new Error(`login produced no session cookie (status ${loginRes.status})`);
+
+    const big = () => Buffer.alloc(2 * 1024 * 1024, 7);
+    const postUpload = () => fetch(`${base}/w/acme/files?name=load.bin`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/octet-stream', connection: 'close' },
+      body: big(),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const readDirFiles = () => {
+      try { return fs.readdirSync(path.join(dataDir, 'files')); } catch { return null; }
+    };
+    /* N concurrent large uploads + ONE watched overflow, all in flight together. */
+    const watched = postUpload();
+    const others = Array.from({ length: concurrency }, () => postUpload());
+    const [watchedRes, ...otherRes] = await Promise.all([watched, ...others]);
+    row.uploadStatuses = otherRes.map(r => r.status);
+    const watchedData = await watchedRes.json().catch(() => null);
+    const watchedAbsenceAfterRead = readDirFiles()?.length === 0;
+    row.watchedOverflow = {
+      status: watchedRes.status,
+      code: watchedData?.code ?? null,
+      absenceAfterResponseRead: watchedAbsenceAfterRead,
+    };
+    /* Settle grace, then the hard bars: health answered + artifacts gone. */
+    await sleep(500);
+    row.health = { ok: (await fetch(`${base}/api/health`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(5000) })).ok };
+    row.survivorCount = readDirFiles()?.length ?? -1;
+    row.green =
+      watchedRes.status === 413 &&
+      watchedData?.code === 'uploadTooLarge' &&
+      watchedAbsenceAfterRead === true &&
+      row.health.ok === true &&
+      row.survivorCount === 0 &&
+      row.uploadStatuses.every(s => s === 413);
+    if (!row.green) failure = `watched=${JSON.stringify(row.watchedOverflow)} statuses=[${row.uploadStatuses}] health=${JSON.stringify(row.health)} survivors=${row.survivorCount}`;
+  } catch (err) {
+    failure = String(err?.message ?? err);
+    row.error = failure;
+  } finally {
+    if (child.exitCode === null) {
+      child.kill('SIGTERM');
+      await Promise.race([exited, sleep(5000).then(() => null)]);
+      if (child.exitCode === null) child.kill('SIGKILL');
+    }
+  }
+  try { assertRedacted(row, dataDir); } catch (err) { failure = `redaction violation: ${err.message}`; }
+  appendRow(PROOF_ATTEMPTS, row);
+  if (failure) {
+    console.error(`PROOF_LOAD_FAILED: ${failure} — liveness under affected load is NOT proven; the row keeps the raw first outcome`);
+    process.exit(1);
+  }
+  console.log(`PROOF_LOAD_OK concurrency=${concurrency}+1 watched keyed 413 with absence after read, health answered, survivors=0 — load row recorded with its own identity (consumesNoSlot:true)`);
+  process.exit(0);
+}
+
+/* ------------------------------ audit proof --------------------------------
+ * Read-only audit over the proof ledger — never launches anything.
+ *   --require-20-first-attempt    exactly 20 proof-outcome slots, each
+ *                                 attempt 1, slots 1..20 each once.
+ *   --require-no-retries          no replacement/retry markers, the
+ *                                 declaration cap is the predeclared 20 and
+ *                                 no attempt number above 1 exists anywhere.
+ *   --require-selector-verified   every slot carries the pinned selector,
+ *                                 selector-verified TAP identity, and an
+ *                                 attest block matching the sealed candidate.
+ *   --require-tap-single-case     every slot's TAP summary is exactly
+ *                                 tests 1 / pass 1 / fail 0 (skip = nothing,
+ *                                 never a pass).
+ *   --require-load-liveness       the load row is present and green.
+ *   --require-ledger-separation   no diagnosis row in the proof ledger and
+ *                                 no proof row in the diagnosis ledger (P5).
+ */
+
+function cmdAuditProof(args) {
+  const problems = [];
+  const { rows, corruptLine } = readProof();
+  if (corruptLine) problems.push('proof-attempts.jsonl has a corrupt line');
+  const outcomes = rows.filter(r => r.kind === 'proof-outcome');
+  const declaration = rows.find(r => r.kind === 'proof-declaration');
+  const reference = rows.find(r => r.kind === 'proof-reference');
+  const load = rows.find(r => r.kind === 'proof-load');
+
+  if (args.includes('--require-20-first-attempt')) {
+    if (outcomes.length !== PROOF_CAP) problems.push(`expected exactly ${PROOF_CAP} proof slots, found ${outcomes.length}`);
+    const slots = outcomes.map(r => r.slot).sort((a, b) => a - b);
+    if (slots.join(',') !== Array.from({ length: PROOF_CAP }, (_, i) => i + 1).join(',')) {
+      problems.push(`slot numbers are not exactly 1..${PROOF_CAP}: [${slots}]`);
+    }
+    for (const r of outcomes) if (r.attempt !== 1) problems.push(`${r.attemptId}: attempt ${r.attempt} — only first attempts count (P2)`);
+  }
+  if (args.includes('--require-no-retries')) {
+    if (declaration?.cap !== PROOF_CAP) problems.push('the proof declaration does not carry the predeclared cap of 20');
+    const intents = rows.filter(r => r.kind === 'proof-intent');
+    const seen = new Map();
+    for (const r of [...intents, ...outcomes]) {
+      const n = (seen.get(`${r.kind}/${r.slot}`) ?? 0) + 1;
+      seen.set(`${r.kind}/${r.slot}`, n);
+      if (n > 1) problems.push(`slot ${r.slot} has ${n} ${r.kind} rows — a retried or replaced slot rewrites history (T-164-14)`);
+      if (r.attempt !== undefined && r.attempt !== 1) problems.push(`${r.attemptId}: attempt ${r.attempt} above one`);
+      if (r.replaced || r.retryOf) problems.push(`${r.attemptId}: replacement/retry marker present`);
+    }
+  }
+  if (args.includes('--require-selector-verified')) {
+    if (reference?.selectorAudit?.singleMatch !== true || reference?.selector !== PROOF_SELECTOR) {
+      problems.push('the selector audit is not recorded as passing with a single match — every slot would ride an unpinned selector');
+    }
+    for (const r of outcomes) {
+      if (r.selector !== PROOF_SELECTOR) problems.push(`${r.attemptId}: slot selector is not the pinned phrase`);
+      if (tapSingleCase(r.tap) !== true) problems.push(`${r.attemptId}: slot is not selector-verified (TAP not tests 1 / pass 1 / fail 0)`);
+      if (!r.attest?.serverJsSha256 || !r.attest?.uploadBinaryRegionSha256) problems.push(`${r.attemptId}: slot omits the candidate hashes it was produced against (T-164-15)`);
+    }
+  }
+  if (args.includes('--require-tap-single-case')) {
+    for (const r of outcomes) {
+      if (!tapSingleCase(r.tap)) problems.push(`${r.attemptId}: TAP summary ${JSON.stringify(r.tap)} — a skip or a multi-match is ambiguity, never a pass`);
+      if (r.exitCode !== 0) problems.push(`${r.attemptId}: exit code ${r.exitCode} — a red fails the batch`);
+    }
+  }
+  if (args.includes('--require-load-liveness')) {
+    if (!load) problems.push('no proof-load row — liveness under affected load was never run');
+    else if (load.green !== true) problems.push('the proof-load row is not green');
+    else {
+      if (load.watchedOverflow?.status !== 413 || load.watchedOverflow?.code !== 'uploadTooLarge' || load.watchedOverflow?.absenceAfterResponseRead !== true) {
+        problems.push('the watched overflow did not come back as the keyed 413 with absence after the response read');
+      }
+      if (load.health?.ok !== true) problems.push('the health probe was not answered under load');
+      if (load.survivorCount !== 0) problems.push(`survivorCount ${load.survivorCount} — a survivor under load is a liveness failure`);
+    }
+  }
+  if (args.includes('--require-ledger-separation')) {
+    const diag = readAttempts();
+    if (diag.corruptLine) problems.push('capture-attempts.jsonl has a corrupt line');
+    const diagRows = Array.isArray(diag) ? diag : diag.rows;
+    const proofInDiagnosis = diagRows.filter(r => r.kind === 'proof-declaration' || r.kind === 'proof-intent' || r.kind === 'proof-outcome' || r.kind === 'proof-reference' || r.kind === 'proof-load');
+    if (proofInDiagnosis.length > 0) problems.push(`${proofInDiagnosis.length} proof row(s) inside the diagnosis ledger — the two budgets are conflated (P5)`);
+    const diagnosisInProof = rows.filter(r => DIAGNOSIS_KINDS.has(r.kind));
+    if (diagnosisInProof.length > 0) problems.push(`${diagnosisInProof.length} diagnosis row(s) inside the proof ledger — the two budgets are conflated (P5)`);
+    if (declaration?.stage !== PROOF_STAGE) problems.push('the proof declaration does not carry the predeclared corrected-candidate stage name');
+  }
+
+  if (problems.length) {
+    console.error(`PROOF_AUDIT_REFUSED:\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+  console.log(`PROOF_AUDIT_OK ${outcomes.length}/${PROOF_CAP} first-attempt slots, all selector-verified (tests 1 / pass 1 / fail 0), load row green, ledgers separated (proof ledger re-read only — nothing launched)`);
+  process.exit(0);
+}
+
+/* ------------------------------ seal-proof ---------------------------------
+ * 164-06 / Task 2: prepend a manifest LINE 1 row carrying the proof kind,
+ * the sha256 of the proof record's EXACT bytes and the candidate block — the
+ * earlier diagnosis seal remains a historical pin below it (append-only
+ * chain). Idempotent on identical bytes; a differing re-run means the record
+ * was edited and requires a NEW prepended seal, never an in-place rewrite.
+ */
+
+const PROOF_PATH = path.join(PHASE_DIR, '164-PROOF.md');
+
+function cmdSealProof() {
+  const digest = fileDigest(PROOF_PATH);
+  if (!digest) {
+    console.error('FATAL: 164-PROOF.md missing — nothing to seal');
+    process.exit(1);
+  }
+  const pins = JSON.parse(fs.readFileSync(PINS_PATH, 'utf8'));
+  const cand = candidateOf(pins);
+  if (!cand) {
+    console.error('FATAL: no sealed candidate block — the proof seal binds the record to the candidate and refuses to run without one');
+    process.exit(1);
+  }
+  const lines = fs.existsSync(MANIFEST_PATH) ? fs.readFileSync(MANIFEST_PATH, 'utf8') : '';
+  const rows = readJsonl(MANIFEST_PATH);
+  if (!Array.isArray(rows)) {
+    console.error('FATAL: 164-EVIDENCE-MANIFEST.jsonl has a corrupt line — seal discipline requires a parseable manifest');
+    process.exit(1);
+  }
+  const seals = rows.filter(r => r.kind === 'seal' && r.sealedKind === 'proof');
+  if (seals.length > 0 && seals.at(-1).sha256 === digest && rows[0]?.sealedKind === 'proof') {
+    console.log(`SEAL_PROOF_OK already sealed sha256=${digest} (idempotent no-op)`);
+    process.exit(0);
+  }
+  const seal = {
+    kind: 'seal',
+    lane: BOUNDARY,
+    sha256: digest,
+    sealedFile: '.planning/phases/164-flk-06-upload-completion-cleanup/164-PROOF.md',
+    sealedKind: 'proof',
+    candidate: {
+      head: cand.head,
+      serverJsSha256: cand.files['server.js'],
+      uploadBinaryRegionSha256: cand.uploadBinaryRegionSha256,
+      uploadTestSha256: pins.files[TEST_FILE] === cand.files[TEST_FILE] ? cand.files[TEST_FILE] : `${cand.files[TEST_FILE]} +pure-addition(e91f2224 current)`,
+    },
+    proofLedger: '.planning/phases/164-flk-06-upload-completion-cleanup/evidence/proof-attempts.jsonl',
+    proofSlots: PROOF_CAP,
+    wall: new Date().toISOString(),
+    note: 'proof seal: pins the proof record\'s exact bytes against the sealed candidate — any later edit requires a NEW prepended seal; the diagnosis seal below stays a historical pin of the note state it sealed (append-only chain, 163 precedent)',
+  };
+  assertRedacted(seal);
+  fs.writeFileSync(MANIFEST_PATH, `${JSON.stringify(seal)}\n${lines}`);
+  console.log(`SEAL_PROOF_OK sha256=${digest} written as manifest line 1 over the sealed candidate head ${cand.head.slice(0, 12)}; the diagnosis seal remains a historical pin below it`);
+  process.exit(0);
+}
+
 /* --------------------------------- main ----------------------------------- */
 
 async function main() {
@@ -2685,6 +3296,8 @@ async function main() {
   if (cmd === 'pin' && args.includes('--baseline')) return cmdPin();
   if (cmd === 'controls') return cmdControls();
   if (cmd === 'capture' && args[1] === 'ci') return cmdCaptureCI(args.slice(2));
+  if (cmd === 'capture' && args.includes('--proof-load')) return cmdCaptureProofLoad(args.slice(1));
+  if (cmd === 'capture' && args.includes('--proof')) return cmdCaptureProof(args.slice(1));
   if (cmd === 'capture' && args.includes('--slots')) return cmdCaptureSlots(args.slice(1));
   if (cmd === 'capture') return cmdCapture(args.slice(1));
   if (cmd === 'capture-slots') return cmdCaptureSlots(args.slice(1));
@@ -2696,6 +3309,7 @@ async function main() {
   if (cmd === 'audit' && args[1] === 'seam') return cmdAuditSeam(args.slice(2));
   if (cmd === 'seal-diagnosis') return cmdSealDiagnosis();
   if (cmd === 'seal-candidate') return cmdSealCandidate();
+  if (cmd === 'seal-proof') return cmdSealProof();
   if (cmd === 'contrast') return cmdContrast(args.slice(1));
   if (cmd === 'audit' && args[1] === 'diagnosis') return cmdAuditDiagnosis(args.slice(2));
   if (cmd === 'audit' && args[1] === 'ci') return cmdAuditCi(args.slice(2));
@@ -2704,7 +3318,9 @@ async function main() {
   if (cmd === 'audit' && args[1] === 'anchor') return cmdAuditAnchor();
   if (cmd === 'audit' && args[1] === 'trace') return cmdAuditTrace(args.slice(2));
   if (cmd === 'audit' && args[1] === 'budget') return cmdAuditBudget(args.slice(2));
-  console.error(`usage: driver.mjs {pin --baseline|controls|capture --single --shape <s>|selftest preload|classify|identity|audit controls|baseline|anchor|trace|budget}`);
+  if (cmd === 'audit' && args[1] === 'selector') return cmdAuditSelector(args.slice(2));
+  if (cmd === 'audit' && args[1] === 'proof') return cmdAuditProof(args.slice(2));
+  console.error(`usage: driver.mjs {pin --baseline|controls|capture --single --shape <s>|capture --proof --slots 20 --selector <s>|capture --proof-load|selftest preload|classify|identity|audit selector|proof|controls|baseline|anchor|trace|budget|seal-diagnosis|seal-proof}`);
   process.exit(2);
 }
 

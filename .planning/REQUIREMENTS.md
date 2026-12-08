@@ -12,7 +12,7 @@
 
 ## Environment & Architecture
 
-- [ ] **ENV-01**: D89-01 (restore-instance pollDb timeout under CI load) is fixed — diagnosis against the unchanged baseline first (v3.23 obtained no mechanism), measuring temp storage/quota conditions, then a correction at the identified cause (may touch CI infra or TMPDIR policy; `pollDb` deadlines and predicates are preserved, not relaxed) *(in progress: 165-01 rig + 165-02 campaign done — SC1 OPEN, degraded natural bundles recorded; correction/proof pending in 165-03/165-04)*
+- [ ] **ENV-01**: D89-01 (restore-instance pollDb timeout under CI load) is fixed — diagnosis against the unchanged baseline first (v3.23 obtained no mechanism), measuring temp storage/quota conditions, then a correction at the identified cause (may touch CI infra or TMPDIR policy; `pollDb` deadlines and predicates are preserved, not relaxed) *(BLOCKED: 165-03 sealed the diagnosis with verdict `indistinguishable-with-this-bundle` — budget-exhausted campaign, no `full`+`repairedSeamPass` ci-dispatch bundle ever captured; SC1/SC2/SC3 all OPEN, no correction authorised, no A/B built; owner must extend the watch budget, authorise an induced capture (D-06), or carry the gap. 165-04 cannot run without a sealed candidate.)*
 - [x] **ENV-02**: WAL-02 (db-adapter WAL-visibility quirk) is fixed at the adapter seam — fresh independent post-commit reads proven on SQLite AND PostgreSQL (transaction-local read-your-writes, fresh visibility, held snapshots, rollback verified separately per engine); no checkpoint-as-barrier; checkpointing only at a physical file publication boundary if evidence demands it; zero-DDL relaxation only if honestly required and flagged at plan-phase
 
 ## Hardening
@@ -52,7 +52,7 @@
 | FLAKE-01 | Phase 162 | Pending |
 | FLAKE-02 | Phase 163 | Pending |
 | FLAKE-03 | Phase 164 | Complete |
-| ENV-01 | Phase 165 | In progress (165-02 done; SC1 OPEN) |
+| ENV-01 | Phase 165 | BLOCKED (165-03 diagnosis sealed: indistinguishable-with-this-bundle; SC1/SC2/SC3 OPEN — owner decision pending) |
 | ENV-02 | Phase 161 | Complete |
 | HARD-01 | Phase 166 | Pending |
 | HARD-02 | Phase 166 | Pending |

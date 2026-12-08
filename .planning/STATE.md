@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 165
 current_phase_name: D89-01 CI Restore Readiness
 status: executing
-stopped_at: "Completed 165-02-PLAN.md (campaign: BLOCKED, owner escalation pending)"
-last_updated: "2026-12-08T20:17:35.252Z"
-state_head: 3aacd8cccc39ab593afe5c78e4e77da29f09a1b7
+stopped_at: "Completed 165-03-PLAN.md (diagnosis sealed: indistinguishable-with-this-bundle; SC2/SC3 OPEN branches recorded; 165-04 BLOCKED pending owner)"
+last_updated: "2026-12-08T20:26:48.387Z"
+state_head: 52464003593dee33721e1fd14da8b0d1926d5319
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 30
-  completed_plans: 25
+  completed_plans: 26
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 165 (D89-01 CI Restore Readiness) — EXECUTING
-**Plan:** 3 of 4
+**Plan:** 4 of 4
 **Status:** Ready to execute
 
 **Progress:**[████░░░░░░] 38%
@@ -60,6 +60,7 @@ progress:
 | Phase 161 P05 | ~50 min | 3 tasks | 83 files |
 | Phase 165 P165-01 | 11 min | 3 tasks | 11 files |
 | Phase 165 P02 | 96m | 3 tasks | 8 files |
+| Phase 165 P03 | 4m | 3 tasks | 5 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -95,6 +96,8 @@ progress:
 - [Phase 165]: 165-01: diagnostics rig sealed at anchor 0ecb2007; classifier widened to 3 instance-seam predicates with seamSite; tracer D89-TRACER-01 ran end-to-end green (no-bundle shape)
 - [Phase 165]: 165-02: campaign dispatched at origin/main 247fabe4 (push-to-main-without-tag approved; tag deferred to 165-04)
 - [Phase 165]: 165-02: budget exhausted honestly (SC1 OPEN); 1 CI + 6 local degraded natural bundles recorded as owner-routing material per DEC-158-D89 reopening trigger
+- [Phase 165]: Verdict indistinguishable-with-this-bundle sealed: no full+repairedSeamPass ci-dispatch bundle exists; Bundle ref = budget-exhausted row
+- [Phase 165]: 165-03 branches: no-correction-authorized (SC2 OPEN) + ab-not-authorized (SC3 OPEN); d89-ab.yml never built; owner decision 'carry OPEN'
 
 ### Todos
 
@@ -104,12 +107,13 @@ progress:
 
 ### Blockers
 
-- None currently.
+- currently.
+- 165-04 BLOCKED: no sealed correction candidate exists (SC1/SC2/SC3 all OPEN) — owner must extend watch budget, authorise an induced capture (D-06), or retire the gap honestly
 
 ## Session Continuity
 
-**Last session:** 2026-12-08T20:17:35.163Z
-**Stopped at:** Completed 165-02-PLAN.md (campaign: BLOCKED, owner escalation pending)
+**Last session:** 2026-12-08T20:26:48.297Z
+**Stopped at:** Completed 165-03-PLAN.md (diagnosis sealed: indistinguishable-with-this-bundle; SC2/SC3 OPEN branches recorded; 165-04 BLOCKED pending owner)
 **Resume file:** None
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).

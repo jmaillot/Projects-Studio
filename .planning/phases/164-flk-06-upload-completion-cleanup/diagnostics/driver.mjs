@@ -483,6 +483,8 @@ async function cmdCapture(args) {
       sessionId,
       boundary: BOUNDARY,
       wall: new Date().toISOString(),
+      slotConsumed: false,
+      basis: 'session-cycle bookkeeping marker — never a launch, never a slot',
       note: 'session-cycle opened (budget: ≤30 traced slots, ≤2 session-cycles; owner decision 2026-12-07)',
     });
   }
@@ -863,7 +865,11 @@ function cmdAuditBudget(args) {
   }
   if (args.includes('--require-slot-consumed')) {
     for (const r of rows) {
-      if (['controls', 'selftest', 'intent', 'outcome', 'session'].includes(r.kind) && r.slotConsumed === undefined) {
+      /* session rows are ledger bookkeeping (never a launch, never counted):
+         the slotConsumed discipline applies to controls/selftest/intent/outcome
+         rows; session rows written before this discipline carried no flag and
+         are exempt (append-only — never rewritten). */
+      if (['controls', 'selftest', 'intent', 'outcome'].includes(r.kind) && r.slotConsumed === undefined) {
         problems.push(`${r.kind} row (${r.attemptId ?? r.wall ?? 'noid'}) lacks slotConsumed`);
       }
     }

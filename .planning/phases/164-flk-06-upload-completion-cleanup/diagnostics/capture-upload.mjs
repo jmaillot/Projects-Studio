@@ -54,7 +54,7 @@ export function assertRedacted(row, dataDir = null) {
   return true;
 }
 
-const ORDER = ['writer-open', 'overflow-detect', 'writer-destroy-issued', 'writer-close', 'writer-error', 'unlink-issued', 'unlink-complete', 'reject-emitted', 'response-written'];
+const ORDER = ['writer-open', 'overflow-detect', 'writer-destroy-issued', 'writer-close', 'writer-error', 'unlink-issued', 'unlink-complete', 'reject-emitted', 'response-written', 'proc-exit'];
 
 function stageOf(rows, stage) {
   return rows.find(r => r.stage === stage) ?? null;

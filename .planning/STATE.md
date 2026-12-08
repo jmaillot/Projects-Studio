@@ -4,9 +4,9 @@ milestone: v3.24
 milestone_name: Close Everything by Fixing
 current_phase: 163
 status: executing
-stopped_at: Phase 163 context gathered
-last_updated: "2026-12-08T12:16:46.185Z"
-state_head: 96f3830eeaa7c28115fef61d0625909768ca02f1
+stopped_at: Phase 164 context gathered
+last_updated: "2026-12-08T12:40:29.592Z"
+state_head: b6c176ea8caac518198fab31f000cd37fd388399
 progress:
   total_phases: 8
   completed_phases: 3
@@ -103,9 +103,9 @@ current_phase_name: FLK-04 Restore Lock Lifecycle
 
 ## Session Continuity
 
-**Last session:** 2026-12-07T22:25:50.896Z
-**Stopped at:** Phase 163 context gathered
-**Resume file:** /home/jmaillot/Projects/Projects-Studio/.planning/phases/163-flk-04-restore-lock-lifecycle/163-CONTEXT.md
+**Last session:** 2026-12-08T12:40:29.517Z
+**Stopped at:** Phase 164 context gathered
+**Resume file:** .planning/phases/164-flk-06-upload-completion-cleanup/164-CONTEXT.md
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).
 **Next action:** Owner approval, then `/gsd-plan-phase 160`.

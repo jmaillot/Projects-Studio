@@ -59,6 +59,7 @@ const PHASE_DIR = path.resolve(DIAG_DIR, '..');
 const EVIDENCE_DIR = path.join(PHASE_DIR, 'evidence');
 const MANIFEST = path.join(EVIDENCE_DIR, '163-EVIDENCE-MANIFEST.jsonl');
 const ATTEMPTS = path.join(EVIDENCE_DIR, 'capture-attempts.jsonl');
+const AMEND_ATTEMPTS = path.join(EVIDENCE_DIR, 'capture-attempts-amended.jsonl');
 const DIAGNOSIS = path.join(PHASE_DIR, '163-DIAGNOSIS.md');
 const REPO_ROOT = path.resolve(PHASE_DIR, '..', '..', '..');
 const PRELOAD_PATH = path.join(DIAG_DIR, 'reader-preload.mjs');
@@ -785,9 +786,13 @@ function cmdAudit(args) {
   const rows = readJsonl(MANIFEST);
   if (!Array.isArray(rows)) problems.push('manifest has a corrupt line');
   else {
-    const seal = rows.find(r => r.kind === 'seal');
+    /* Seal chain (append-only): each amendment of the note appends a new seal
+       row pinning those exact bytes — the LAST seal row must always match the
+       current diagnosis bytes; earlier seals remain as historical pins. */
+    const seals = rows.filter(r => r.kind === 'seal');
+    const seal = seals.at(-1);
     if (!seal) problems.push('manifest carries no seal row for the diagnosis note');
-    else if (seal.sha256 !== digest) problems.push(`seal mismatch: manifest seal ${seal.sha256} != current diagnosis sha256 ${digest} — the note was edited after sealing`);
+    else if (seal.sha256 !== digest) problems.push(`seal mismatch: latest seal ${seal.sha256} != current diagnosis sha256 ${digest} — append an amendment seal, never rewrite sealed content`);
     const flk05 = rows.filter(r => r.lane === 'FLK-05');
     if (flk05.length > 0) problems.push(`SC3 conflation: ${flk05.length} FLK-05 row(s) present in the FLK-04 manifest`);
   }
@@ -801,13 +806,360 @@ function cmdAudit(args) {
   process.exit(0);
 }
 
-/* ------------------------------- main ---------------------------------- */
+/* --------------------- loaded-shape capture (Amendment 1) --------------
+   Traced full-suite-load replay — the historical red's actual shape
+   (150-full-suite.log), authorized by the 2026-12-08 owner ruling as a
+   predeclared alternative capture shape. Fresh slots ledger
+   (capture-attempts-amended.jsonl), same D-07 caps mirrored (≤30 slots,
+   ≤2 session-cycles), same D-08/D-09 bars, same frozen classifier. */
+
+const suiteLineSummary = lines => {
+  const summary = {};
+  for (const l of lines) {
+    let m = l.match(/^# (tests|pass|fail|skipped|cancelled|todo)\s+(\d+)/);
+    if (!m) m = l.trim().match(/^ℹ\s+(tests|pass|fail|skipped|cancelled|todo)\s+(\d+)/);
+    if (m) summary[m[1]] = Number(m[2]);
+  }
+  return summary;
+};
+
+/* Ported from the 156 driver: named-case finder across suite-level TAP or
+   spec reporter output. */
+function parseNamedCaseInSuite(stdout, caseName) {
+  const lines = stdout.split('\n');
+  const esc = caseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const tapRe = new RegExp(`^(not ok|ok)\\s+\\d+\\s+-\\s+${esc}(?:\\s+#.*)?$`);
+  const specRe = new RegExp(`^[✔✖]\\s+${esc}(?:\\s+\\([0-9.]+\\s*(?:ms|s)\\))?\\s*$`);
+  let idx = -1;
+  let reporter = null;
+  let okLine = false;
+  let skipped = false;
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (tapRe.test(t)) {
+      idx = i; reporter = 'tap'; okLine = t.startsWith('ok '); skipped = /# SKIP/.test(t);
+      break;
+    }
+    if (specRe.test(t)) {
+      idx = i; reporter = 'spec'; okLine = t.startsWith('✔'); skipped = false;
+      break;
+    }
+  }
+  let block = null;
+  if (idx !== -1 && !okLine) {
+    block = [lines[idx].trim()];
+    for (let i = idx + 1; i < lines.length && block.length < 30; i++) {
+      const t = lines[i].trim();
+      if (!t) continue;
+      if (/^(ok|not ok)\s+\d+\s+-\s/.test(t) || t.startsWith('# tests') || /^ℹ\s+tests\b/.test(t) || /^[✔✖]\s/.test(t)) break;
+      block.push(t);
+    }
+  }
+  const summary = suiteLineSummary(lines);
+  return {
+    reporter,
+    found: idx !== -1,
+    ok: idx !== -1 && okLine,
+    skipped,
+    summary,
+    failureBlock: block,
+  };
+}
+
+/* Predeclared scoping (Amendment 1): under suite concurrency, scope the
+   statement planes to ONE lifecycle before classification:
+   - the writer child pid: each test case boots its own fixture server child,
+     so one pid's writer rows are one case's lock/run lifecycle;
+   - the reader worker pid + time window: done-poll rows joining the writer's
+     run digest (primary) or lock reads inside the writer's lifetime (fallback);
+   - the fixture dir whose sidecar sample series carries the claim digest
+     (red path) / the writer's run digest (green path).
+   Classification is computed by the frozen joinLock on the scoped rows. */
+function scopeLoadedLifecycle(events, sampleRows) {
+  const writerRowsAll = events.filter(e => e.role === 'writer' && e.event === 'stmt');
+  const readerRowsAll = events.filter(e => e.role === 'reader' && e.event === 'stmt');
+  const problems = [];
+
+  /* RED path first: reader lock reads that saw a claim. */
+  const redReads = readerRowsAll
+    .filter(r => r.sig === 'lock-read-882' && r.result?.present && r.result.claimedBy)
+    .sort((a, b) => a.wall - b.wall);
+  let hit = null;
+  for (let i = redReads.length - 1; i >= 0 && !hit; i--) {
+    const read = redReads[i];
+    const digest = read.result.claimedBy;
+    const claimedAtRead = read.result.claimedAt ?? null;
+    const releases = writerRowsAll
+      .filter(w => w.sig === 'lock-release-cas' && w.params?.actor === digest && w.wall >= read.wall)
+      .sort((a, b) => a.wall - b.wall);
+    for (const rel of releases) {
+      const writerPid = rel.pid;
+      const claim = writerRowsAll.find(
+        w => w.pid === writerPid && w.sig === 'lock-claim-cas' && w.params?.actor === digest && (claimedAtRead === null || w.params?.claimedAt === claimedAtRead),
+      );
+      if (!claim) continue;
+      const done = writerRowsAll.some(
+        w => w.pid === writerPid && w.sig === 'restore-run-terminal' && w.params?.outcome === 'done' && w.wall >= claim.wall,
+      );
+      if (!done) continue;
+      hit = { read, writerPid, readerPid: read.pid, digest, release: rel, red: true };
+      break;
+    }
+  }
+
+  /* GREEN path: the most recent fully joined overwrite lifecycle. */
+  if (!hit) {
+    const dones = writerRowsAll
+      .filter(w => w.sig === 'restore-run-terminal' && w.params?.outcome === 'done' && w.changes === 1)
+      .sort((a, b) => a.wall - b.wall);
+    for (let i = dones.length - 1; i >= 0 && !hit; i--) {
+      const dn = dones[i];
+      const writerPid = dn.pid;
+      const claim = writerRowsAll.filter(w => w.pid === writerPid && w.sig === 'lock-claim-cas' && w.wall <= dn.wall).at(-1);
+      const release = writerRowsAll.filter(w => w.pid === writerPid && w.sig === 'lock-release-cas' && w.wall >= dn.wall).at(-1);
+      if (!claim || !release) continue;
+      const start = writerRowsAll.filter(w => w.pid === writerPid && w.sig === 'restore-run-start').at(-1);
+      const runDigest = start?.params?.runId ?? null;
+      let readerPid = null;
+      if (runDigest) {
+        const poll = readerRowsAll
+          .filter(r => r.sig === 'restore-run-done-poll' && r.result?.present && r.result.row?.id === runDigest)
+          .at(-1);
+        readerPid = poll?.pid ?? null;
+      }
+      if (!readerPid) {
+        const wFirst = writerRowsAll.filter(w => w.pid === writerPid).at(0);
+        const wLast = writerRowsAll.filter(w => w.pid === writerPid).at(-1);
+        const inWindow = readerRowsAll.filter(r => r.sig === 'lock-read-882' && r.wall >= (wFirst?.wall ?? 0) - 1000 && r.wall <= (wLast?.wall ?? 0) + 2000);
+        readerPid = inWindow.at(-1)?.pid ?? null;
+      }
+      if (!readerPid) continue;
+      hit = { read: null, writerPid, readerPid, digest: claim.params?.actor ?? null, release, claim, done: dn, red: false };
+    }
+  }
+  if (!hit) {
+    problems.push('no lifecycle could be scoped from the loaded replay events (no fully joined writer child)');
+    return { problems };
+  }
+
+  const writerScoped = writerRowsAll.filter(w => w.pid === hit.writerPid);
+  const writerFirstWall = writerScoped.at(0)?.wall ?? 0;
+  const writerExit = events.find(e => e.role === 'writer' && e.event === 'proc-exit' && e.pid === hit.writerPid);
+  const readerScoped = readerRowsAll.filter(r => r.pid === hit.readerPid && r.wall >= writerFirstWall - 1000);
+  const readerExit = events.find(e => e.role === 'reader' && e.event === 'proc-exit' && e.pid === hit.readerPid);
+  if (!writerExit || !readerExit) problems.push('preload exit-flush rows missing for the scoped writer and/or reader — a scoped process did not end cleanly');
+  const droppedMarkers = (writerExit?.counters?.dropped ?? 0) + (readerExit?.counters?.dropped ?? 0);
+
+  /* Fixture dir identification: the dir whose sample series carries the
+     claim digest (red path) or the writer's run digest (green path). */
+  let digestForDir = hit.digest;
+  if (!digestForDir) {
+    const start = writerScoped.filter(w => w.sig === 'restore-run-start').at(-1);
+    digestForDir = start?.params?.runId ?? null;
+  }
+  const canonicalSet = new Set();
+  for (const s of sampleRows) {
+    const lockHit = s.lock?.claimedBy && s.lock.claimedBy === digestForDir;
+    const runHit = digestForDir && (s.runs ?? []).some(r => r.id === digestForDir);
+    if (lockHit || runHit) canonicalSet.add(s.db?.canonical);
+  }
+  let samplesScoped = [];
+  let dbIdentity = null;
+  if (canonicalSet.size === 0) {
+    problems.push('no sidecar fixture dir could be joined to the scoped lifecycle (claimedBy/run digest absent from the sample series)');
+  } else {
+    if (canonicalSet.size > 1) problems.push(`multiple fixture dirs matched the digest — scoped to all ${canonicalSet.size} (ambiguous under load)`);
+    samplesScoped = sampleRows.filter(s => canonicalSet.has(s.db?.canonical) && s.wall >= writerFirstWall - 1000);
+    const first = samplesScoped.at(0);
+    if (first) dbIdentity = { canonicalPath: first.db.canonical, dev: first.db.dev, ino: first.db.ino, dirPrefix: FIXTURE_DIR_PREFIX };
+  }
+
+  const procIdentity = {
+    writer: writerScoped[0] ? { pid: writerScoped[0].pid, start: writerScoped[0].pstart } : null,
+    reader: readerScoped[0] ? { pid: readerScoped[0].pid, start: readerScoped[0].pstart } : null,
+    exitWall: Math.max(writerExit?.wall ?? 0, readerExit?.wall ?? 0) || null,
+  };
+  return { writerScoped, readerScoped, samplesScoped, dbIdentity, procIdentity, droppedMarkers, hit, problems };
+}
+
+async function cmdCaptureLoaded() {
+  const bi = await baselineIntegrity();
+  if (!bi.ok) {
+    console.error(`FATAL: ${bi.why}`);
+    process.exit(1);
+  }
+  const ledger = readAttempts();
+  const amendParsed = readJsonl(AMEND_ATTEMPTS);
+  if (!Array.isArray(amendParsed)) {
+    console.error('FATAL: capture-attempts-amended.jsonl has a corrupt line — append-only ledger must stay parseable');
+    process.exit(1);
+  }
+  const budget = budgetState(amendParsed);
+  if (budget.slots >= SLOT_CAP) {
+    console.error(`BUDGET_EXHAUSTED (amended shape) slots=${budget.slots}/${SLOT_CAP} — no new launches (D-07, never extended mid-plan)`);
+    process.exit(3);
+  }
+
+  const rawDir = fs.mkdtempSync(path.join(os.tmpdir(), 'phase163-loaded-'));
+  const sessionId = amendParsed.filter(r => r.kind === 'session').at(-1)?.sessionId
+    ?? `163-flk04-amended-s${budget.sessions + 1}-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  const attemptId = `163-flk04-amended-slot${budget.slots + 1}-${Date.now()}`;
+  const slot = budget.slots + 1;
+  const argv = ['npm', 'test'];
+  const attest = { ...bi.attest, shape: 'loaded-full-suite-traced', argv };
+
+  if (!amendParsed.some(r => r.kind === 'session')) {
+    appendRow(AMEND_ATTEMPTS, {
+      kind: 'session',
+      sessionId,
+      boundary: BOUNDARY,
+      shape: 'loaded-full-suite-traced',
+      wall: new Date().toISOString(),
+      note: 'amended-shape session opened per owner ruling 2026-12-08 (Amendment 1): traced full-suite-load replay, fresh ledger, same D-07 caps; no passive-first reference — the owner ruling predeclared the traced loaded shape directly (the uninstrumented full suite is the frozen ordinary gate, not a capture shape)',
+      attest,
+    });
+  }
+
+  appendRow(AMEND_ATTEMPTS, {
+    kind: 'intent',
+    attemptId,
+    sessionId,
+    slot,
+    boundary: BOUNDARY,
+    slotKind: 'loaded-traced-full-suite',
+    traced: true,
+    argv,
+    wall: new Date().toISOString(),
+    attest,
+    hypothesis: 'under full-suite load the finish-then-release window (export/restore.js:1879-1892) can leave the claim held AT the actual :882 read — the historical red shape (150-full-suite.log)',
+    discriminator: '156 frozen vocabulary: clean-release / late / leak / distinct / visibility-indeterminate',
+    countsToward: `amended-shape diagnosis budget slot ${slot}/${SLOT_CAP}`,
+    protocol: PROTOCOL_REL,
+  });
+
+  const sampler = new FixtureSampler({
+    rawDir,
+    dirPrefix: FIXTURE_DIR_PREFIX,
+    sampleFn: sampleFnFor(),
+    preloadFile: path.join(rawDir, 'events-preload.jsonl'),
+    assertionSig: ASSERTION_SIG,
+    label: 'loaded-sidecar',
+  });
+  sampler.start();
+  const exit = await spawnAttempt({ argv, rawDir, label: 'loaded', traced: true, timeoutMs: 1_800_000 });
+  sampler.markAttemptExit();
+  await new Promise(r => setTimeout(r, 600));
+  sampler.stop('attempt-complete');
+
+  const stdout = fs.readFileSync(exit.stdoutFile, 'utf8');
+  const named = parseNamedCaseInSuite(stdout, CASE_LOCK);
+  const stdoutSha = fileDigest(exit.stdoutFile);
+  const red = named.found && !named.ok && !named.skipped && stdout.includes(ASSERT_882_TEXT);
+
+  const events = readJsonl(path.join(rawDir, 'events-preload.jsonl'));
+  const sampleRows = readJsonl(sampler.samplesFile).map(r => ({ wall: r.wall, db: r.db, ...(r.sample ?? {}) }));
+  const scoped = scopeLoadedLifecycle(events, sampleRows);
+
+  let classification = null;
+  let identity = null;
+  let missingIdentity = null;
+  let joinedRow = null;
+  if (!scoped.problems.length || scoped.hit) {
+    const joined = joinLock({
+      writer: scoped.writerScoped ?? [],
+      reader: scoped.readerScoped ?? [],
+      samples: scoped.samplesScoped ?? [],
+      dbIdentity: scoped.dbIdentity ?? null,
+      procIdentity: scoped.procIdentity ?? {},
+    });
+    classification = joined.classification;
+    identity = joined.identity;
+    missingIdentity = requireIdentityComplete(joined.identity);
+    joinedRow = { joined, scoped };
+  }
+  const problems = scoped.problems ?? [];
+
+  const outcomeRow = {
+    kind: 'outcome',
+    attemptId,
+    sessionId,
+    slot,
+    boundary: BOUNDARY,
+    slotKind: 'loaded-traced-full-suite',
+    slotConsumed: true,
+    wall: new Date().toISOString(),
+    exit: { code: exit.code, signal: exit.signal, durationMs: exit.durationMs, startedWall: exit.startedWall, endedWall: exit.endedWall },
+    named: { found: named.found, ok: named.ok, skipped: named.skipped, reporter: named.reporter },
+    red,
+    suiteSummary: named.summary,
+    stdoutSha256: stdoutSha,
+    stderrSha256: fileDigest(exit.stderrFile),
+    classification,
+    identityMissing: missingIdentity,
+    problems,
+    droppedMarkers: scoped.droppedMarkers ?? null,
+    countsToward: `amended-shape diagnosis budget slot ${slot}/${SLOT_CAP}`,
+    protocol: PROTOCOL_REL,
+  };
+  assertRedacted(outcomeRow);
+  appendRow(AMEND_ATTEMPTS, outcomeRow);
+
+  const hardProblems = problems.filter(p => /^no lifecycle could be scoped|exit-flush rows missing|dropped .* decisive marker/.test(p));
+  if (hardProblems.length > 0 || missingIdentity === null || (missingIdentity && missingIdentity.length > 0) || classification?.class === 'unclassified' || (scoped.droppedMarkers ?? 0) > 0) {
+    const why = [
+      hardProblems.length ? `scoped join refused: ${hardProblems.join('; ')}` : null,
+      missingIdentity?.length ? `identity-incomplete (D-09): missing ${missingIdentity.join(', ')}` : null,
+      classification?.class === 'unclassified' ? 'lifecycle unclassified' : null,
+      (scoped.droppedMarkers ?? 0) > 0 ? `scoped capture dropped ${scoped.droppedMarkers} decisive marker rows` : null,
+    ].filter(Boolean).join(' — ');
+    console.error(`CAPTURE_REFUSED (amended) slot=${slot} attempt=${attemptId}: ${why} (raw scratch: ${rawDir})`);
+    process.exit(1);
+  }
+
+  const manifestRow = {
+    kind: 'capture',
+    lane: BOUNDARY,
+    shape: 'loaded-full-suite-traced',
+    amendment: 'Amendment 1 (2026-12-08 owner ruling)',
+    slot,
+    slotKind: 'loaded-traced-full-suite',
+    attemptId,
+    sessionId,
+    wall: new Date().toISOString(),
+    argv,
+    attest,
+    named: { found: named.found, ok: named.ok, skipped: named.skipped, reporter: named.reporter, failureBlock: named.failureBlock ?? null },
+    red,
+    assertion: { file: TEST_FILE, line: 882, text: ASSERT_882_TEXT, signature: ':882 restore_lock read after a done overwrite run' },
+    classification,
+    qualifying: Boolean(red && classification.class === 'late'),
+    identity,
+    join: joinedRow.joined.join,
+    coverage: joinedRow.joined.coverage,
+    scopedProblems: problems,
+    stdoutSha256: stdoutSha,
+    stderrSha256: fileDigest(exit.stderrFile),
+    protocol: PROTOCOL_REL,
+  };
+  assertRedacted(manifestRow);
+  appendRow(MANIFEST, manifestRow);
+
+  if (manifestRow.qualifying) {
+    console.log(`QUALIFYING_RED (amended shape) slot=${slot} class=${classification.class} attempt=${attemptId} — late release captured under full-suite load`);
+    process.exit(0);
+  }
+  console.log(`CAPTURE_ROW_OK (amended shape) slot=${slot} class=${classification.class} namedOk=${named.ok} red=${red}`);
+  process.exit(0);
+}
+
+
 
 const [cmd, ...rest] = process.argv.slice(2);
-if (cmd === 'capture') await cmdCapture(rest);
+if (cmd === 'capture' && rest.includes('--loaded-shape')) await cmdCaptureLoaded();
+else if (cmd === 'capture') await cmdCapture(rest);
 else if (cmd === 'seal-diagnosis') cmdSealDiagnosis();
 else if (cmd === 'audit') cmdAudit(rest);
 else {
-  console.error('usage: driver.mjs capture --single|--chase | seal-diagnosis | audit diagnosis');
+  console.error('usage: driver.mjs capture --single|--chase|--loaded-shape | seal-diagnosis | audit diagnosis');
   process.exit(2);
 }

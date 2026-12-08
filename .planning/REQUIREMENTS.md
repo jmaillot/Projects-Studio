@@ -12,7 +12,7 @@
 
 ## Environment & Architecture
 
-- [ ] **ENV-01**: D89-01 (restore-instance pollDb timeout under CI load) is fixed — diagnosis against the unchanged baseline first (v3.23 obtained no mechanism), measuring temp storage/quota conditions, then a correction at the identified cause (may touch CI infra or TMPDIR policy; `pollDb` deadlines and predicates are preserved, not relaxed)
+- [x] **ENV-01**: D89-01 (restore-instance pollDb timeout under CI load) is fixed — diagnosis against the unchanged baseline first (v3.23 obtained no mechanism), measuring temp storage/quota conditions, then a correction at the identified cause (may touch CI infra or TMPDIR policy; `pollDb` deadlines and predicates are preserved, not relaxed)
 - [x] **ENV-02**: WAL-02 (db-adapter WAL-visibility quirk) is fixed at the adapter seam — fresh independent post-commit reads proven on SQLite AND PostgreSQL (transaction-local read-your-writes, fresh visibility, held snapshots, rollback verified separately per engine); no checkpoint-as-barrier; checkpointing only at a physical file publication boundary if evidence demands it; zero-DDL relaxation only if honestly required and flagged at plan-phase
 
 ## Hardening
@@ -52,7 +52,7 @@
 | FLAKE-01 | Phase 162 | Pending |
 | FLAKE-02 | Phase 163 | Pending |
 | FLAKE-03 | Phase 164 | Complete |
-| ENV-01 | Phase 165 | Pending |
+| ENV-01 | Phase 165 | Complete |
 | ENV-02 | Phase 161 | Complete |
 | HARD-01 | Phase 166 | Pending |
 | HARD-02 | Phase 166 | Pending |

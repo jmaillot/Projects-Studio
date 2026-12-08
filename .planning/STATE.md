@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 milestone: v3.24
 milestone_name: Close Everything by Fixing
 current_phase: 165
-current_phase_name: d89-01-ci-restore-readiness
+current_phase_name: D89-01 CI Restore Readiness
 status: executing
-stopped_at: Phase 165 context gathered
-last_updated: "2026-12-08T18:14:36.677Z"
-state_head: bc1cc74f1d670b601bc10a6ddfea362ef8621021
+stopped_at: Completed 165-01-PLAN.md
+last_updated: "2026-12-08T18:28:48.710Z"
+state_head: b018fd48ad530aceb579a08732d4b60d88f75c6e
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 30
-  completed_plans: 23
+  completed_plans: 24
   percent: 38
 ---
 
@@ -24,13 +24,13 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server (server.js ~14k lines), Vite SPA under src/, dual-engine SQLite/Postgres, backup/restore (local+S3+FTP+SMB), OIDC SSO, bilingual wiki, MCP agent surface (64 tools).
 
-**Current focus:** Phase 164 — FLK-06 Upload Completion & Cleanup
+**Current focus:** Phase 165 — D89-01 CI Restore Readiness
 
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 165 (d89-01-ci-restore-readiness) — READY TO EXECUTE
-**Plan:** Not started
+**Phase:** 165 (D89-01 CI Restore Readiness) — EXECUTING
+**Plan:** 2 of 4
 **Status:** Ready to execute
 
 **Progress:**[████░░░░░░] 38%
@@ -58,6 +58,7 @@ progress:
 | Phase 161 P03 | ~22m | 3 tasks | 38 files |
 | Phase 161 P04 | ~35m | 3 tasks | 5 files |
 | Phase 161 P05 | ~50 min | 3 tasks | 83 files |
+| Phase 165 P165-01 | 11 min | 3 tasks | 11 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -90,6 +91,7 @@ progress:
 - [Phase 161]: Plan 05: all four proof batches 20/20 first-attempt on BOTH engines (no D-29/D-31 escalation — PG via approved disposable Docker 17.11); gate 3389/3356/0/33 with exact frozen skip digest (+5 delta = Plan 04's authorized unit tests); WAL-02 retired-with-open-causal-gap, owner-signed
 - [Phase 162]: Release-identity healed at 878c85cdcb0b7e81ea4e4638b55ba46afbae9f88 (v3.24.4): pin 3.22.2->3.24.2, lock 3.22.1->3.24.2 (settles pre-existing dirty delta), CHANGELOG heading added - metadata only, no assertion semantics change; release-identity.test green at heal SHA. Owner approved create-heal route for 162-01 Task 2 source-pin gate.
 - [Phase 162]: Hunt outcome Branch B (owner, 2026-12-07, verbatim 'Branch B - stop (Recommended)'): intact green-negative, 17/17 sealed cells first-attempt, 741 boots, 0 FLK-03 reds (2 designed controls only), cause unresolved, SC1 unmet, no fail-first credit. Plans 162-03/04/05 not launched; 162-DISPOSITION.md terminal; FLAKE-01 keep-open with verbatim reopening trigger. Cumulative local sampling: 155 (722 boots) + 162 (741 boots), all controls intact.
+- [Phase 165]: 165-01: diagnostics rig sealed at anchor 0ecb2007; classifier widened to 3 instance-seam predicates with seamSite; tracer D89-TRACER-01 ran end-to-end green (no-bundle shape)
 
 ### Todos
 
@@ -103,9 +105,9 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-08T16:44:18.799Z
-**Stopped at:** Phase 165 context gathered
-**Resume file:** .planning/phases/165-d89-01-ci-restore-readiness/165-CONTEXT.md
+**Last session:** 2026-12-08T18:28:48.618Z
+**Stopped at:** Completed 165-01-PLAN.md
+**Resume file:** None
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).
 **Next action:** Owner approval, then `/gsd-plan-phase 160`.

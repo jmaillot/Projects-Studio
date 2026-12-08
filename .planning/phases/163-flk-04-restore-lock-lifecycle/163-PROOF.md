@@ -182,7 +182,50 @@ rewritten). Join problems: none (20/20 empty). Dropped decisive markers: 0.
 
 ## 9. Ordinary gate + SC4 assert-strength audit
 
-Recorded after this section by Task 2 (appended below; a NEW proof seal pins
-the final bytes — the latest proof seal always matches current bytes).
+**Ordinary gate (full suite, `npm test` — the 162 sealed-witness-gate lane).**
+Two independent full-suite runs on the task-1 candidate, both recorded as
+`kind:"gate"` rows in the manifest, both **green**:
 
-<!-- Task 2 appends here -->
+| Run | Exit | Tests | Pass | Fail | Skipped | Candidate | Recorded |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A | 0 | 3403 | 3370 | **0** | **33** | `cd343a4c` | 2026-12-08T09:49:54Z |
+| B (verify chain) | 0 | 3403 | 3370 | **0** | **33** | `cd343a4c` | 2026-12-08T09:59:15Z |
+
+- **Zero retry masking**: both runs recorded honestly in one pass; no re-run
+  was needed, none is hidden — the verify chain (`npm test && audit gate
+  --require-green && audit assert-strength …`) was executed verbatim and
+  passed.
+- **Skip multiset vs frozen baseline**: 33 skipped == the frozen 163-01
+  Amendment-1 full-suite baseline (33 skipped at 3389 tests; 156 cycle-1
+  ordinary gate also 33) — the phase's added cells (163-02/163-03: +14
+  tests, 3389 → 3403) are all unskipped. **Zero assertion weakening by skip
+  regression** (enforced mechanically by `audit gate --require-green`).
+- Suite summary consistency is audited (pass+fail+skipped+cancelled+todo ≤
+  tests) — holds for both rows.
+
+**SC4 assert-strength audit** (`audit assert-strength --anchor-baseline
+--require-unchanged` — mechanical, exit 0):
+
+- **(a) :882 assert + route-cell region byte-equivalence**: lines :867–886 of
+  `test/restore-overwrite.test.mjs` are **byte-identical** to the 160-baseline
+  anchor bytes (`git show 7a6eb2a4:…`), and the assert line itself
+  (`'the lock released'` on the `claimed_by` read) is byte-identical and
+  still at **:882** (no drift, no shift).
+- **(b) Masking scan over the whole phase product diff**
+  (`7a6eb2a4..HEAD`, added lines only): **0** lines match
+  `setTimeout|setInterval|sleep|retry` — no poll/sleep/retry construct was
+  added anywhere in `server.js`, `export/restore.js`, or the test file. The
+  correction was structural (release ordering), not a wait-loop.
+- **(c) Guard chain byte-identical**: all **242** anchor guard-chain lines
+  (`sameOrigin(` / `await requireUser(req` / `requireCapability` /
+  `hasInstanceRole(` / `tooMany(`) remain byte-present in `server.js`, and
+  **0** diff lines since the anchor touch any guard marker — the
+  sameOrigin → requireUser → capability/throttle gate chain is untouched by
+  the phase.
+
+**Never claimed:** that the gate passing or the audits passing proves the red
+cannot reproduce (Amendment 4 bar ii). **Claimed:** the ordinary gate is
+clean on the corrected candidate with zero retry masking and zero assertion
+weakening, and the assertion strength that guards the correction is exactly
+the anchored strength.
+

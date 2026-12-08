@@ -692,3 +692,63 @@ test('164-05 backup caller boundary: cap plus one is refused with no temporary f
   }
 });
 
+/* --- logo caller (POST /w/:slug/logo, MAX_UPLOAD_MB cap) ---------------- */
+
+const PNG_HEAD = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function postLogoFetch(base, cookie, bytes) {
+  return fetch(`${base}/w/acme/logo`, { method: 'POST', headers: { cookie }, body: bytes });
+}
+
+test('164-05 logo caller overflow: oversized body answers the stable too-large code — not the sniff refusal — with the logos directory empty (D-13)', async () => {
+  const server = await startServer({ env: { MAX_UPLOAD_MB: '1' } });
+  try {
+    const admin = await login(server.base, ADMIN.email, ADMIN.password);
+    const res = await postLogoFetch(server.base, admin.client.cookie(), Buffer.alloc(2 * 1024 * 1024, 0x33));
+    assert.equal(res.status, 413);
+    const data = await res.json();
+    assert.equal(data.code, 'uploadTooLarge');
+    assert.notEqual(data.code, 'invalidLogo', 'the cap decides BEFORE any sniffing happens');
+
+    /* Absence strictly after the response body has been read. */
+    assert.deepEqual(fs.readdirSync(path.join(server.dataDir, 'logos')), []);
+  } finally {
+    await server.stop();
+  }
+});
+
+test('164-05 logo caller boundary: exact-cap image accepted and stored, cap plus one refused with the logos directory empty', async () => {
+  const cap = 1024 * 1024;
+
+  /* Half one — exactly the cap with a valid PNG signature: accepted, and a
+     real complete artifact lands (the logo caller reads the first bytes
+     immediately after the await — the boundary-success contract). */
+  const ok = await startServer({ env: { MAX_UPLOAD_MB: '1' } });
+  try {
+    const admin = await login(ok.base, ADMIN.email, ADMIN.password);
+    const exact = Buffer.concat([PNG_HEAD, Buffer.alloc(cap - PNG_HEAD.length, 0x33)]);
+    const res = await postLogoFetch(ok.base, admin.client.cookie(), exact);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.ok(body.logo?.url, 'the accepted logo carries its versioned url');
+    const logosDir = path.join(ok.dataDir, 'logos');
+    const stored = fs.readdirSync(logosDir);
+    assert.equal(stored.length, 1, 'exactly one logo file lands');
+    assert.deepEqual(fs.readFileSync(path.join(logosDir, stored[0])), exact, 'the stored artifact is complete and byte-identical');
+  } finally {
+    await ok.stop();
+  }
+
+  /* Half two — cap plus one: refused with absence. */
+  const over = await startServer({ env: { MAX_UPLOAD_MB: '1' } });
+  try {
+    const admin = await login(over.base, ADMIN.email, ADMIN.password);
+    const tooBig = Buffer.concat([PNG_HEAD, Buffer.alloc(cap + 1 - PNG_HEAD.length, 0x33)]);
+    const res = await postLogoFetch(over.base, admin.client.cookie(), tooBig);
+    assert.equal(res.status, 413);
+    assert.equal((await res.json()).code, 'uploadTooLarge');
+    assert.deepEqual(fs.readdirSync(path.join(over.dataDir, 'logos')), []);
+  } finally {
+    await over.stop();
+  }
+});

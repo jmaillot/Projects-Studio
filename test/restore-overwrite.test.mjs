@@ -1145,6 +1145,158 @@ test('163-03 (D-06): the happy-path release (changes=1) logs NOTHING at warn lev
   }
 });
 
+/* =====================================================================
+   Phase 163-03 (D-04): EXIT-GATE release ordering. The terminal run row
+   must never be externally visible while the token is still claimed —
+   the finish-then-release window (success :1879-1892/:2122, failWith's
+   emit-then-release, outer catch) is the :882 "late" shape the sealed
+   163-DIAGNOSIS.md corrected here. Ordering is proven structurally:
+   the release marker and the terminal event kinds share one sequence
+   log, so "release precedes the terminal commit" is an awaited-
+   sequencing fact, never a timing race. The :882 route-level assert
+   itself stays byte-equivalent (SC4) — these cells ADD the ordering
+   proof, they do not weaken the existing reader assertion.
+   ==================================================================== */
+const withSeqEmitter = async fn => {
+  const seq = [];
+  restore.setRestoreRunEmitter(async e => {
+    seq.push(e.kind);
+    events.push(e);
+  });
+  try {
+    await fn(seq);
+  } finally {
+    restore.setRestoreRunEmitter(async e => events.push(e)); // restore the module collector
+  }
+  return seq;
+};
+/* The release marker rides the SAME sequence log as the terminal events —
+   pushed by the releaseLock closure itself just before its CAS — so
+   "release precedes the terminal commit" is an awaited-sequencing fact,
+   never a timing race. */
+const seqReleaseFor = (token, seq) => async () => {
+  seq.push('release');
+  return realReleaseFor(token)();
+};
+
+test('163-03 (D-04): SUCCESS path — the release is committed BEFORE the terminal finish event; a reader observing status=done can never still see the token claimed', async () => {
+  await resetWorld();
+  const token = '163-03-order-token';
+  await plantUnitClaim(token);
+  try {
+    const seq = await withSeqEmitter(async seq => {
+      const result = await overwriteUnit({ runId: token, releaseLock: seqReleaseFor(token, seq) });
+      assert.equal(result.ok, true, 'the success attempt lands');
+    });
+    assert.ok(seq.includes('finish'), 'the terminal finish event fired');
+    assert.ok(seq.includes('release'), 'the release fired through the gate');
+    assert.ok(
+      seq.indexOf('release') < seq.indexOf('finish'),
+      'release precedes the terminal finish commit — the done-with-held window is closed structurally',
+    );
+    assert.equal(seq.filter(s => s === 'release').length, 1, 'exactly one release per attempt');
+    const lock = await db.get('select claimed_by from restore_lock where id = 1');
+    assert.equal(lock.claimed_by, null, 'the real CAS freed the token before the terminal row became visible');
+    const fin = events.find(e => e.kind === 'finish');
+    assert.ok(fin, 'the finish event belongs to this attempt');
+    assert.equal(fin.runId, token, 'the finish event names the attempt token (D-09 identity binding preserved)');
+  } finally {
+    await clearUnitClaim();
+  }
+});
+
+test('163-03 (D-04): FAILURE path — failWith releases exactly once via the exit gate BEFORE the terminal fail event; the ordering guarantee matches the success path', async () => {
+  await resetWorld();
+  const token = '163-03-failorder-token';
+  await plantUnitClaim(token);
+  try {
+    const seq = await withSeqEmitter(async seq => {
+      const result = await overwriteUnit({
+        runId: token,
+        releaseLock: seqReleaseFor(token, seq),
+        _hooks: {
+          midTx: async () => {
+            throw new Error('tx sabotaged');
+          },
+        },
+      });
+      assert.equal(result.ok, false, 'the attempt fails on its own error');
+    });
+    assert.ok(seq.includes('fail'), 'the terminal fail event fired');
+    assert.ok(seq.includes('release'), 'the release fired through the gate');
+    assert.ok(
+      seq.indexOf('release') < seq.indexOf('fail'),
+      'release precedes the terminal fail commit — no reader sees a terminal row while the token is claimed',
+    );
+    assert.equal(seq.filter(s => s === 'release').length, 1, 'release exactly once on the failure path');
+    const lock = await db.get('select claimed_by from restore_lock where id = 1');
+    assert.equal(lock.claimed_by, null, 'the claim is freed on the failure path');
+  } finally {
+    await clearUnitClaim();
+  }
+});
+
+test('163-03 (D-04): THROW path — an injected mid-tx throw terminates through the catch funnel, the gate releases exactly once, and the snapshot repair + cleanup behavior is unchanged (the outer catch region funnels through the SAME failWith→gate seam)', async () => {
+  await resetWorld();
+  const token = '163-03-throwpath-token';
+  await plantUnitClaim(token);
+  let releases = 0;
+  const countingRelease = async () => {
+    releases += 1;
+    return realReleaseFor(token)();
+  };
+  const oldBlob = fs.readFileSync(path.join(FILES_DIR, 'f-old'), 'utf8');
+  try {
+    const result = await overwriteUnit({
+      runId: token,
+      releaseLock: countingRelease,
+      _hooks: {
+        midTx: async () => {
+          throw new Error('injected:midTx-throw-path');
+        },
+      },
+    });
+    assert.equal(result.ok, false, 'the attempt terminates with its own keyed failure');
+    assert.ok(/injected:midTx-throw-path/.test(result.error ?? ''), 'the attempt error is the throw itself — release never masks it');
+    assert.equal(releases, 1, 'release ran EXACTLY ONCE through the catch-funnel gate (double-exit safety)');
+    const fail = events.find(e => e.kind === 'fail');
+    assert.ok(fail, 'the catch funnel folded the throw into a fail event');
+    assert.equal(fail.runId, token, 'the fail event names the attempt token');
+    assert.ok(/injected:midTx-throw-path/.test(fail.error), 'the fail event carries the throw, not a release failure');
+    assert.equal((await db.get('select claimed_by from restore_lock where id = 1')).claimed_by, null, 'the claim is freed on the throw path');
+    /* Snapshot repair + cleanup unchanged (D-89-3/D-89-32 pins — mirrors
+       the 89-05 repair-net cell): the swapped blob is repaired back from
+       the pre_restore snapshot and the staging tree is swept. */
+    assert.equal(fs.readFileSync(path.join(FILES_DIR, 'f-old'), 'utf8'), oldBlob, 'the repair net restored the pre-restore blob from the snapshot');
+    const staging = restore.restoreStagingDir();
+    if (fs.existsSync(staging)) assert.equal(fs.readdirSync(staging).length, 0, 'the throw path swept its staging tree');
+  } finally {
+    await clearUnitClaim();
+  }
+});
+
+test('163-03 (D-04): double-exit safety on the PROJECT branch — a fragment refusal releases via failWith AND the unit\'s project-branch backstop, but the gate runs the CAS exactly once (the silent second changes=0 CAS is structurally impossible)', async () => {
+  await projectWorld();
+  const token = '163-03-doubleexit-token';
+  await plantUnitClaim(token);
+  let releases = 0;
+  const countingRelease = async () => {
+    releases += 1;
+    return realReleaseFor(token)();
+  };
+  try {
+    const result = await projectOverwriteUnit({ runId: token, targetProjectId: 'p-missing', releaseLock: countingRelease });
+    assert.equal(result.ok, false, 'the fragment refusal fails keyed');
+    assert.equal(result.code, 'restoreTargetMissing', 'the armed-target refusal surfaces keyed');
+    assert.equal(releases, 1, 'the gate released exactly once — failWith AND the :2132 backstop both fired, the once-guard collapsed them');
+    const fail = events.find(e => e.kind === 'fail');
+    assert.ok(fail && fail.runId === token, 'the fail event belongs to this attempt');
+    assert.equal((await db.get('select claimed_by from restore_lock where id = 1')).claimed_by, null, 'the claim is freed');
+  } finally {
+    await clearUnitClaim();
+  }
+});
+
 test('89-05 overwrite route: near-miss confirmName (case / trailing space / substring) → keyed confirmPhraseMismatch + audited, ZERO state change (D-89-27 server-side re-validation)', async () => {
   const w = await bootOverwriteWorld();
   try {

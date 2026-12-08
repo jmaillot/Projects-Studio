@@ -8,7 +8,7 @@
 
 - [ ] **FLAKE-01**: FLK-03 (groups-config-api EADDRINUSE :35055) is fixed root-cause — port-ownership mechanism corrected with matched fail-first evidence, 20/20 no-retry proof slots, and the fix credited only on the same-signature failure identity (traced Phase 149 raw logs admissible as historical evidence)
 - [ ] **FLAKE-02**: FLK-04 (restore-overwrite :882 restore_lock) is fixed — the reopened budget routed here by the 2026-12-06 ruling is executed to a root-cause fix with one durable lock owner per restore attempt, fail-first evidence, and 20/20 proof; NOT another keep-open adjudication
-- [ ] **FLAKE-03**: FLK-06 (upload 413 same-SHA divergence) is fixed root-cause — the local-vs-CI divergence mechanism is captured and corrected (pending-cleanup vs failed-cleanup vs writer ordering distinguished), with fail-first evidence and 20/20 proof
+- [x] **FLAKE-03**: FLK-06 (upload 413 same-SHA divergence) is fixed root-cause — the local-vs-CI divergence mechanism is captured and corrected (pending-cleanup vs failed-cleanup vs writer ordering distinguished), with fail-first evidence and 20/20 proof
 
 ## Environment & Architecture
 
@@ -51,7 +51,7 @@
 |-------------|-------|--------|
 | FLAKE-01 | Phase 162 | Pending |
 | FLAKE-02 | Phase 163 | Pending |
-| FLAKE-03 | Phase 164 | Pending |
+| FLAKE-03 | Phase 164 | Complete |
 | ENV-01 | Phase 165 | Pending |
 | ENV-02 | Phase 161 | Complete |
 | HARD-01 | Phase 166 | Pending |

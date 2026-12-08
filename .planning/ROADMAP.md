@@ -12,7 +12,7 @@
 - [x] **Phase 161: WAL-02 Commit & Fresh-Reader Contract** - Fix the db-adapter WAL-visibility quirk at the adapter seam, proven on SQLite AND PostgreSQL
 - [x] **Phase 162: FLK-03 Owned Listener & Boot** - Fix the groups-config-api EADDRINUSE :35055 flake root-cause via owned test-listener lifecycle — **CLOSED Branch B (bounded-negative, owner 2026-12-07)**: sealed hunt 17/17 cells, 741 boots, 0 FLK-03 reds (designed controls only), cause unresolved, SC1 unmet, no fail-first credit; plans 03–05 not launched; FLAKE-01 keep-open with verbatim reopening trigger ([162-DISPOSITION.md](.planning/phases/162-flk-03-owned-listener-boot/162-DISPOSITION.md))
 - [x] **Phase 163: FLK-04 Restore Lock Lifecycle** - Fix the restore-overwrite :882 restore_lock flake with one durable lock owner per restore attempt *(completed 2026-12-08 — verification 29/29 PASSED (22 phase-contract + 7 gap-closure truths); fail-first discharged by sealed owner rulings, Amendments 1–4; gap closure 163-05 closed CR-01/WR-03/WR-06)*
-- [ ] **Phase 164: FLK-06 Upload Completion & Cleanup** - Fix the upload 413 same-SHA divergence at the uploadBinary seam (pending-cleanup vs failed-cleanup vs writer ordering)
+- [x] **Phase 164: FLK-06 Upload Completion & Cleanup** - Fix the upload 413 same-SHA divergence at the uploadBinary seam (pending-cleanup vs failed-cleanup vs writer ordering) (completed 2026-12-08)
 - [ ] **Phase 165: D89-01 CI Restore Readiness** - Fix the restore-instance pollDb timeout under CI load at the identified cause
 - [ ] **Phase 166: Hardening & Carried Debt** - IN-01/IN-02, timing-safe compares, MAIL_REPLY_TO/docs/compose, oidcMode getter verification, seed status reconciliation
 - [ ] **Phase 167: Integrated Qualification & Ledger Closure** - Clean ordinary gate on the final candidate; append-only ledger closure with every scoped item `fixed`
@@ -128,15 +128,15 @@ Cross-cutting constraints: local-only; append-only first-attempt evidence; no co
   3. The local-vs-CI divergence mechanism is documented and corrected; UPL-01's disposition is not borrowed as proof
   4. Proof slots run 20/20 first-attempt with no retries, and liveness under affected load holds
 
-**Plans:** 6 plans
+**Plans:** 6/6 plans complete
 
 Plans:
-- [ ] 164-01-PLAN.md — Upload chronology rig: observer preload + join/classify adapter + slot driver with baseline/anchor pins (D-05/D-06)
-- [ ] 164-02-PLAN.md — Fail-first campaign: historical signature match, natural reject-time rate, model-labelled injected-latency red, writer-open and abort classes
-- [ ] 164-03-PLAN.md — Identically instrumented real-CI diagnosis run (D-09) + sealed 164-DIAGNOSIS.md gating the fix (D-11)
-- [ ] 164-04-PLAN.md — Ordered close→unlink→reject funnel inside `uploadBinary`, loud failed-cleanup, red→green contrast, sealed candidate
-- [ ] 164-05-PLAN.md — Per-caller ordered-cleanup + boundary + abandoned-upload cells in `test/upload.test.mjs` (D-13)
-- [ ] 164-06-PLAN.md — 20/20 first-attempt proof slots, liveness under load, ordinary gate, sealed 164-PROOF.md
+- [x] 164-01-PLAN.md — Upload chronology rig: observer preload + join/classify adapter + slot driver with baseline/anchor pins (D-05/D-06)
+- [x] 164-02-PLAN.md — Fail-first campaign: historical signature match, natural reject-time rate, model-labelled injected-latency red, writer-open and abort classes
+- [x] 164-03-PLAN.md — Identically instrumented real-CI diagnosis run (D-09) + sealed 164-DIAGNOSIS.md gating the fix (D-11)
+- [x] 164-04-PLAN.md — Ordered close→unlink→reject funnel inside `uploadBinary`, loud failed-cleanup, red→green contrast, sealed candidate
+- [x] 164-05-PLAN.md — Per-caller ordered-cleanup + boundary + abandoned-upload cells in `test/upload.test.mjs` (D-13)
+- [x] 164-06-PLAN.md — 20/20 first-attempt proof slots, liveness under load, ordinary gate, sealed 164-PROOF.md
 
 ### Phase 165: D89-01 CI Restore Readiness
 
@@ -186,7 +186,7 @@ Plans:
 | 161. WAL-02 Commit & Fresh-Reader Contract | 5/5 | Complete    | 2026-12-07 |
 | 162. FLK-03 Owned Listener & Boot | 2/5 | Stopped (Branch B) | 2026-12-07 |
 | 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
-| 164. FLK-06 Upload Completion & Cleanup | 0/6 | Planned | - |
+| 164. FLK-06 Upload Completion & Cleanup | 6/6 | Complete    | 2026-12-08 |
 | 165. D89-01 CI Restore Readiness | 0/0 | Not started | - |
 | 166. Hardening & Carried Debt | 0/0 | Not started | - |
 | 167. Integrated Qualification & Ledger Closure | 0/0 | Not started | - |

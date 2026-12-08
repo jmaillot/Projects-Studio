@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v3.24
 milestone_name: Close Everything by Fixing
-current_phase: 163
-status: executing
-stopped_at: Phase 164 context gathered
-last_updated: "2026-12-08T12:40:29.592Z"
-state_head: b6c176ea8caac518198fab31f000cd37fd388399
+current_phase: 165
+current_phase_name: D89-01 CI Restore Readiness
+status: planning
+stopped_at: Phase 164 complete, ready to plan Phase 165
+last_updated: "2026-12-08T16:25:58.854Z"
+state_head: 0dbd753b8ba993e81dfc277b6ae666b4a91e4a96
 progress:
   total_phases: 8
   completed_phases: 3
-  total_plans: 20
-  completed_plans: 17
-  percent: 38
-current_phase_name: FLK-04 Restore Lock Lifecycle
+  total_plans: 26
+  completed_plans: 23
+  percent: 25
 ---
 
 # Project State — Projects Studio
@@ -24,16 +24,16 @@ current_phase_name: FLK-04 Restore Lock Lifecycle
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server (server.js ~14k lines), Vite SPA under src/, dual-engine SQLite/Postgres, backup/restore (local+S3+FTP+SMB), OIDC SSO, bilingual wiki, MCP agent surface (64 tools).
 
-**Current focus:** Phase 163 — FLK-04 Restore Lock Lifecycle
+**Current focus:** Phase 164 — FLK-06 Upload Completion & Cleanup
 
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 163 — COMPLETE
-**Plan:** 4 of 4
-**Status:** Phase 163 complete
+**Phase:** 165 — D89-01 CI Restore Readiness
+**Plan:** Not started
+**Status:** Ready to plan
 
-**Progress:**[████░░░░░░] 38%
+**Progress:**[███░░░░░░░] 25%
 
 ```
 [----------] 0/8 phases (v3.24)
@@ -104,7 +104,7 @@ current_phase_name: FLK-04 Restore Lock Lifecycle
 ## Session Continuity
 
 **Last session:** 2026-12-08T12:40:29.517Z
-**Stopped at:** Phase 164 context gathered
+**Stopped at:** Phase 164 complete, ready to plan Phase 165
 **Resume file:** .planning/phases/164-flk-06-upload-completion-cleanup/164-CONTEXT.md
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).

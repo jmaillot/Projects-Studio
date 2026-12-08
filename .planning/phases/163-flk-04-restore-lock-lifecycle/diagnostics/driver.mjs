@@ -401,8 +401,13 @@ function readAttempts() {
 function budgetState(rows) {
   let slots = 0;
   const sessions = new Set(rows.filter(r => r.kind === 'session').map(r => r.sessionId));
+  /* Every consumed outcome is a slot regardless of shape — 'isolated-traced'
+     (original ledger) and 'loaded-traced-full-suite' (Amendment 1 ledger).
+     Filtering on one slotKind mislabeled every amended row slot=1 and
+     disabled the cap (observed live 2026-12-08, fixed). Reference rows carry
+     slotConsumed:false and are never counted. */
   for (const r of rows) {
-    if (r.kind === 'outcome' && r.slotKind === 'isolated-traced' && r.slotConsumed) slots += 1;
+    if (r.kind === 'outcome' && r.slotConsumed) slots += 1;
   }
   return { slots, sessions: sessions.size };
 }

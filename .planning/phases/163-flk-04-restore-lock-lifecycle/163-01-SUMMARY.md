@@ -136,6 +136,16 @@ None — diagnosis-side only; no product bytes touched (verified: `git status --
 - `0c6c8b58` — 28 amended-shape manifest capture rows
 - `d78c1fd6` — slots 29–30 + closing Amendment 2 + seal chain depth 3
 
+## Amendment 3 (owner ruling 2026-12-08): validation before capture — all three hypotheses refuted, no chase
+
+- **Ruling:** validate the historical red's build attribution and byte-diff the lock-lifecycle path BEFORE any capture; choose among three predeclared hypotheses — (a) pre-fix attribution/verified-fixed-upstream, (b) inter-test lock carryover, (c) multi-tenant concurrent restore — and predeclare the shape before capturing.
+- **Validation (attribution sealed in the manifest, `attribution` row):**
+  - **Red build = v3.21.5** (`f326fde1`, 2026-12-05; log header `projects-studio@3.21.5`, red retained at then-main tip per 147-04 `8f31fb38`); attribution window-stable (only `6cd2bb42`, wiki-only, touches lifecycle files in-window).
+  - **`export/restore.js` and `test/restore-overwrite.test.mjs` are byte-identical** from the red's build to today (`8a95fb17…` / `9ee8c898…` at both refs). The only `server.js` delta is the **post-red** 156-03 FLK-05 tx-join (`5e505622`) plus unrelated wiki hunks — no lock CAS touched.
+- **Adjudication:** (a) **NOT validated** — the release path was never fixed upstream (its bytes are unchanged since the red); the tx-join only incidentally narrows the observable done→release window (timing signal, not a fix). (b) **REFUTED** — private fresh `mkdtemp` DB per case (`bootOverwriteWorld`), boot-time stale sweep, and the red's `actual` is this case's own op **userId** (`server.js:6941` stores userId in `claimed_by`), not a foreign lock. (c) **REFUTED** — exactly one restore per case, per-world DBs, per-file processes. The red's anatomy is exactly the sealed diagnosis's `late` shape: same-run finish-then-release.
+- **Resolution (predeclared, applied):** no evidence-supported mechanism remains to chase — **no fresh budget opened (0/0), no capture run**. The GATE over 163-02/163-03 **REMAINS CLOSED**; they stay CORRECTION plans (the lifecycle was never fixed). Carry-forward recorded for their planning: root targets byte-stable since the red; success bars must be structural (loud CAS loss per D-06), never "red no longer reproduces" (the tx-join already pushed reproduction near-zero by timing); `claimed_by` is a userId, so D-09 run-token identity remains the only claim→lifecycle binding.
+- **Commits:** `13030c9c` (Amendment 3 + attribution row + seal chain depth 4, `c7c5595c…d87d4`); audit re-run green (`DIAGNOSIS_AUDIT_OK … budget=30/30 slots`).
+
 ## Self-Check: PASSED
 
 - All 6 created files present on disk (checked).
@@ -143,3 +153,4 @@ None — diagnosis-side only; no product bytes touched (verified: `git status --
 - Manifest seal sha256 matches the on-disk diagnosis note exactly (`1b53abed…4af8`).
 - Commit count measured from the persisted ledger: 3 (`f61ca76a..0138d6e7`).
 - **Post-amendment re-check (2026-12-08): PASSED.** All 5 amendment commits present (`ba011173`, `62c276fe`, `01761b05`, `0c6c8b58`, `d78c1fd6`); seal chain depth 3, latest seal `ed4afdfbf72e…69a42` matches on-disk diagnosis bytes (`DIAGNOSIS_AUDIT_OK … budget=30/30 slots`); amended ledger parses, 30/30 identity-complete outcomes, zero reds; commit count re-measured from the persisted ledger: 9 (`f61ca76a..d78c1fd6`).
+- **Post-Amendment-3 re-check (2026-12-08): PASSED.** Amendment 3 commit `13030c9c` present; seal chain depth 4, latest seal `c7c5595c…d87d4` matches on-disk diagnosis bytes (`DIAGNOSIS_AUDIT_OK … gates=163-02,163-03 budget=30/30 slots`); `attribution` row present in the manifest; product bytes still untouched (`git status --porcelain` clean on `server.js` / `export/restore.js` / `test/restore-overwrite.test.mjs`).

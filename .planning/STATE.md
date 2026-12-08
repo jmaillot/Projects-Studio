@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 165
 current_phase_name: D89-01 CI Restore Readiness
 status: executing
-stopped_at: Completed 165-01-PLAN.md
-last_updated: "2026-12-08T18:28:48.710Z"
-state_head: b018fd48ad530aceb579a08732d4b60d88f75c6e
+stopped_at: "Completed 165-02-PLAN.md (campaign: BLOCKED, owner escalation pending)"
+last_updated: "2026-12-08T20:17:35.252Z"
+state_head: 3aacd8cccc39ab593afe5c78e4e77da29f09a1b7
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 30
-  completed_plans: 24
+  completed_plans: 25
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 165 (D89-01 CI Restore Readiness) — EXECUTING
-**Plan:** 2 of 4
+**Plan:** 3 of 4
 **Status:** Ready to execute
 
 **Progress:**[████░░░░░░] 38%
@@ -59,6 +59,7 @@ progress:
 | Phase 161 P04 | ~35m | 3 tasks | 5 files |
 | Phase 161 P05 | ~50 min | 3 tasks | 83 files |
 | Phase 165 P165-01 | 11 min | 3 tasks | 11 files |
+| Phase 165 P02 | 96m | 3 tasks | 8 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -92,6 +93,8 @@ progress:
 - [Phase 162]: Release-identity healed at 878c85cdcb0b7e81ea4e4638b55ba46afbae9f88 (v3.24.4): pin 3.22.2->3.24.2, lock 3.22.1->3.24.2 (settles pre-existing dirty delta), CHANGELOG heading added - metadata only, no assertion semantics change; release-identity.test green at heal SHA. Owner approved create-heal route for 162-01 Task 2 source-pin gate.
 - [Phase 162]: Hunt outcome Branch B (owner, 2026-12-07, verbatim 'Branch B - stop (Recommended)'): intact green-negative, 17/17 sealed cells first-attempt, 741 boots, 0 FLK-03 reds (2 designed controls only), cause unresolved, SC1 unmet, no fail-first credit. Plans 162-03/04/05 not launched; 162-DISPOSITION.md terminal; FLAKE-01 keep-open with verbatim reopening trigger. Cumulative local sampling: 155 (722 boots) + 162 (741 boots), all controls intact.
 - [Phase 165]: 165-01: diagnostics rig sealed at anchor 0ecb2007; classifier widened to 3 instance-seam predicates with seamSite; tracer D89-TRACER-01 ran end-to-end green (no-bundle shape)
+- [Phase 165]: 165-02: campaign dispatched at origin/main 247fabe4 (push-to-main-without-tag approved; tag deferred to 165-04)
+- [Phase 165]: 165-02: budget exhausted honestly (SC1 OPEN); 1 CI + 6 local degraded natural bundles recorded as owner-routing material per DEC-158-D89 reopening trigger
 
 ### Todos
 
@@ -105,8 +108,8 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-08T18:28:48.618Z
-**Stopped at:** Completed 165-01-PLAN.md
+**Last session:** 2026-12-08T20:17:35.163Z
+**Stopped at:** Completed 165-02-PLAN.md (campaign: BLOCKED, owner escalation pending)
 **Resume file:** None
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).

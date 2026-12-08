@@ -149,14 +149,14 @@ Plans:
   3. If provisioning is causal, it is codified in the actual CI job with a demonstrated matched A/B; D89 is not conflated with WAL
   4. SC1 is met under representative CI load with proof slots run 20/20 first-attempt — no new watch replaces the fix
 
-**Plans**: 1/4 plans executed
+**Plans**: 2/4 plans executed
 
 Plans:
 **Wave 1**
 - [x] 165-01-PLAN.md — Diagnostics rig: tracer slot end-to-end, carried classifier + fixtures, spawn-free controls, sealed budget/anchor
 
 **Wave 2** *(blocked on Wave 1)*
-- [ ] 165-02-PLAN.md — CI venue: `d89-diagnosis` dispatch job, inert `d89-proof.yml`, disclosure row, bounded watch campaign + parallel local hunt
+- [x] 165-02-PLAN.md — CI venue: `d89-diagnosis` dispatch job, inert `d89-proof.yml`, disclosure row, bounded watch campaign + parallel local hunt
 
 **Wave 3** *(blocked on Wave 2)*
 - [ ] 165-03-PLAN.md — Seal `165-DIAGNOSIS.md` (the gate), land the diagnosis-gated correction, matched A/B in the real CI job
@@ -200,7 +200,7 @@ Plans:
 | 162. FLK-03 Owned Listener & Boot | 2/5 | Stopped (Branch B) | 2026-12-07 |
 | 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
 | 164. FLK-06 Upload Completion & Cleanup | 6/6 | Complete    | 2026-12-08 |
-| 165. D89-01 CI Restore Readiness | 1/4 | In Progress|  |
+| 165. D89-01 CI Restore Readiness | 2/4 | In Progress|  |
 | 166. Hardening & Carried Debt | 0/0 | Not started | - |
 | 167. Integrated Qualification & Ledger Closure | 0/0 | Not started | - |
 

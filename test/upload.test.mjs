@@ -4,9 +4,10 @@
    with 413 and the stable uploadTooLarge code. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ADMIN, client, inviteToken, login, signup, startServer } from './helpers/server.mjs';
+import { ADMIN, client, inviteToken, login, signup, startServer, withDb } from './helpers/server.mjs';
 
 /* PREVIEW-01 static guard: the client's upload transport is real XHR —
    the simulated setInterval timer never returns to the upload path. */
@@ -466,3 +467,139 @@ test('uploads are gated: unauthenticated callers get 401 and viewers get 403 rea
     await server.stop();
   }
 });
+
+/* =====================================================================
+   164-05 (D-13): the ordered-cleanup contract per caller. 164-04 fixed
+   uploadBinary's funnel (destroy → await writer close → await unlink →
+   settle), but all three call sites inherit the contract through its
+   internals alone — so each caller gets its own cells here:
+
+   - overflow → keyed 413 with the artifact PROVABLY absent AFTER the
+     response body has been read (the boundary the archived red failed at)
+   - the accepted envelope pinned both ways: exactly the cap is accepted,
+     cap plus one is refused with absence
+   - an abandoned raw socket leaves no survivor (bounded poll, never a
+     fixed sleep) with the server still answering health
+
+   Cells ride the env cap knobs only — zero product bytes. Names carry
+   the `164-05 <caller>` prefix and deliberately avoid the reserved
+   proof-slot selector phrase (code + status literal pair), which stays
+   the property of the single pre-existing named case below; plan 164-06
+   selects exactly one test by that phrase, so it must keep matching
+   exactly one test in this file.
+   ===================================================================== */
+
+/* --- file caller (POST /w/:slug/files, MAX_UPLOAD_MB cap) -------------- */
+
+test('164-05 file caller overflow: oversized body answers the stable too-large code with the artifact provably absent after the response is read (D-13)', async () => {
+  const server = await startServer({ env: { MAX_UPLOAD_MB: '1' } });
+  try {
+    const admin = await login(server.base, ADMIN.email, ADMIN.password);
+    assert.equal(admin.status, 200);
+
+    /* 2 MiB against a 1 MiB cap. Ordered-contract restatement of the
+       pre-existing oversize test (left byte-unchanged by the diff gate). */
+    const big = Buffer.alloc(2 * 1024 * 1024, 7);
+    const res = await uploadFetch(server, admin.client.cookie(), big, { name: 'overflow.bin' });
+    assert.equal(res.status, 413);
+    const data = await res.json(); // body fully read — the archived red's failure boundary
+    assert.equal(data.code, 'uploadTooLarge');
+    assert.equal(data.error, 'Upload too large');
+
+    /* ONLY NOW, after the response has been consumed, absence must hold —
+       uploadBinary awaits the unlink BEFORE the 413 rejects. */
+    assert.deepEqual(fs.readdirSync(path.join(server.dataDir, 'files')), []);
+
+    const alive = await fetch(`${server.base}/api/health`);
+    assert.ok(alive.ok);
+  } finally {
+    await server.stop();
+  }
+});
+
+test('164-05 file caller boundary: exactly the cap is accepted with exact bytes on disk, cap plus one is refused with the artifact absent', async () => {
+  const cap = 1024 * 1024;
+
+  /* Half one — a body of EXACTLY the cap is accepted and stored intact. */
+  const ok = await startServer({ env: { MAX_UPLOAD_MB: '1' } });
+  try {
+    const admin = await login(ok.base, ADMIN.email, ADMIN.password);
+    const exact = Buffer.alloc(cap, 0x41);
+    const res = await uploadFetch(ok, admin.client.cookie(), exact, { name: 'exact.bin' });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.ok(body.id, 'the accepted upload carries an id');
+    assert.deepEqual(fs.readFileSync(path.join(ok.dataDir, 'files', body.id)), exact, 'the on-disk artifact is exactly the bytes sent');
+  } finally {
+    await ok.stop();
+  }
+
+  /* Half two — cap plus one is refused with the keyed code and nothing left. */
+  const over = await startServer({ env: { MAX_UPLOAD_MB: '1' } });
+  try {
+    const admin = await login(over.base, ADMIN.email, ADMIN.password);
+    const tooBig = Buffer.alloc(cap + 1, 0x41);
+    const res = await uploadFetch(over, admin.client.cookie(), tooBig, { name: 'over.bin' });
+    assert.equal(res.status, 413);
+    assert.equal((await res.json()).code, 'uploadTooLarge');
+    assert.deepEqual(fs.readdirSync(path.join(over.dataDir, 'files')), []);
+  } finally {
+    await over.stop();
+  }
+});
+
+test('164-05 file caller abort: abandoned socket leaves no survivor (bounded poll) and the server answers health', async () => {
+  const server = await startServer({ env: { MAX_UPLOAD_MB: '1' } });
+  try {
+    const admin = await login(server.base, ADMIN.email, ADMIN.password);
+    const filesDir = path.join(server.dataDir, 'files');
+
+    /* Raw socket: declare a 2 MiB body, deliver HALF of it (below the cap —
+       no overflow), then destroy the socket without an end-of-body. This
+       exercises the guarded close path (plain 499, no code literal) that
+       164-04 added. The 100ms fixture delay only guarantees the partial
+       body reached the server before the RST — no assertion rides on it. */
+    const head = [
+      `POST /w/acme/files?name=${encodeURIComponent('aborted.bin')} HTTP/1.1`,
+      `Host: 127.0.0.1:${server.port}`,
+      `Cookie: ${admin.client.cookie()}`,
+      'Content-Type: application/octet-stream',
+      'Content-Length: 2097152',
+      'Connection: close',
+      '',
+      '',
+    ].join('\r\n');
+    await new Promise(resolve => {
+      const sock = net.connect(server.port, '127.0.0.1');
+      sock.on('error', () => resolve()); // a server-side RST on abandon is expected
+      sock.on('connect', () => {
+        sock.write(head);
+        sock.write(Buffer.alloc(1024 * 1024, 0x42));
+        setTimeout(() => {
+          sock.destroy();
+          resolve();
+        }, 100);
+      });
+    });
+
+    /* Absence by POLLING on the outcome — 5 s bound at 25 ms intervals —
+       never a fixed sleep. */
+    const deadline = Date.now() + 5000;
+    let empty = false;
+    while (Date.now() < deadline) {
+      if (fs.readdirSync(filesDir).length === 0) {
+        empty = true;
+        break;
+      }
+      await new Promise(r => setTimeout(r, 25));
+    }
+    assert.ok(empty, 'the files directory holds no survivor within the 5 s bound');
+
+    /* The abandoned request must not have wedged the server. */
+    const alive = await fetch(`${server.base}/api/health`, { headers: { connection: 'close' } });
+    assert.ok(alive.ok);
+  } finally {
+    await server.stop();
+  }
+});
+

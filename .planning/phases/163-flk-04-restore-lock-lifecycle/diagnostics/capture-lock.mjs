@@ -206,6 +206,33 @@ export function joinLock({ writer = [], reader = [], samples = [], dbIdentity = 
     },
   };
 
+  /* In-process completion (D-09): BOTH the terminal done CAS and the release
+   * CAS observed in-process — the attempt's lifecycle completed inside the
+   * server process regardless of their order. The ORDER is recorded as an
+   * explicit fact, never assumed:
+   *   releaseBeforeDone=false (old bytes) — finish-then-release, the sealed
+   *     diagnosis's `late` window (export/restore.js:1879-1892);
+   *   releaseBeforeDone=true  (corrected bytes, 163-03 D-04) — release
+   *     precedes the terminal commit: the closed window, the structural bar
+   *     the proof records.
+   * (163-04 Rule 3 adaptation: the original computed `release.wall >=
+   * done.wall` as "observed", which encoded the pre-fix ordering and would
+   * have refused every identity-complete row on the corrected candidate.)
+   * Token binding (D-01/D-02, Amendment 4 bar iii): the claimant IS the
+   * attempt's run id — claimedBy digest === runId digest. */
+  const tokenBinding = claim && routeRunId ? claim.params?.actor === routeRunId : null;
+  const inProcess =
+    done && release
+      ? {
+          observed: true,
+          releaseBeforeDone: release.wall <= done.wall,
+          note:
+            release.wall <= done.wall
+              ? 'release CAS precedes the terminal done CAS in-process (statement plane) — the corrected D-04 exit-gate ordering'
+              : 'terminal done CAS precedes the release CAS inside the server process (statement plane)',
+        }
+      : { observed: false, releaseBeforeDone: null, note: 'missing done/release pair — completion not demonstrated in-process' };
+
   const join = {
     routeRunIdDigest: routeRunId,
     restoreRowActorDigest: startRun?.params?.createdBy ?? null,
@@ -237,13 +264,7 @@ export function joinLock({ writer = [], reader = [], samples = [], dbIdentity = 
     dbIdentity,
     writerProc: procIdentity.writer ?? null,
     readerProc: procIdentity.reader ?? null,
-    inProcessCompletion:
-      done && release
-        ? {
-            observed: release.wall >= done.wall,
-            note: 'terminal done CAS precedes the release CAS inside the server process (statement plane)',
-          }
-        : { observed: false, note: 'missing done/release pair — completion not demonstrated in-process' },
+    inProcessCompletion: inProcess,
   };
 
   if (claim) observed.push('claim CAS (writer statement plane)');
@@ -252,6 +273,7 @@ export function joinLock({ writer = [], reader = [], samples = [], dbIdentity = 
   if (doneRead) observed.push('actual done poll resolution (reader)');
   if (read882) observed.push('actual :882 lock read (reader)');
   if (releaseCommit) observed.push('committed release visibility (sidecar)');
+
 
   const identity = {
     /* D-09 token-identity fields (163 extension; field names per CONTEXT.md
@@ -281,10 +303,13 @@ export function joinLock({ writer = [], reader = [], samples = [], dbIdentity = 
           claimedAt: read882.result?.claimedAt ?? null,
         }
       : null,
-    inProcessCompletion:
-      done && release
-        ? { observed: release.wall >= done.wall, doneWall: done.wall, releaseWall: release.wall }
-        : { observed: false, doneWall: done?.wall ?? null, releaseWall: release?.wall ?? null },
+    inProcessCompletion: {
+      observed: inProcess.observed,
+      doneWall: done?.wall ?? null,
+      releaseWall: release?.wall ?? null,
+      releaseBeforeDone: inProcess.releaseBeforeDone ?? null,
+    },
+    tokenBinding,
   };
 
   return { join, identity, coverage, classification: { class: classification, rationale }, problems };

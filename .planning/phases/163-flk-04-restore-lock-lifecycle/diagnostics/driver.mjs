@@ -1174,12 +1174,642 @@ async function cmdCaptureLoaded() {
 
 
 
+/* =================== 163-04 PROOF STAGE (plan 163-04) ====================
+   Proof slots per the sealed 160-CONTRACTS §FLK-04 D-10 budget: 20/20 fresh
+   isolated VALID slots against the CORRECTED candidate bytes (Amendment 4:
+   gate OPEN-under-structural-bars — the corrected candidate is the judged
+   surface; the pre-fix anchor pin 7a6eb2a4 is recorded for provenance only,
+   never as an anchor-equivalence bar). SQLite only (D-10/D-19). First-
+   attempt only (SC3): a refusal or a red is an honest campaign stop — never
+   a retry, never a manufactured rerun. Separate append-only ledger
+   (evidence/proof-attempts.jsonl) — the exhausted diagnosis budgets
+   (30/30 isolated + 30/30 loaded) are sealed lanes and are never touched.
+   The proof's signal is record integrity (first-attempt cleanliness, D-09
+   identity-complete witnesses, token binding, sha256 seal, SC4 assert
+   strength) — STRUCTURAL verification only; it is NEVER "the red no longer
+   reproduces" (Amendment 4 bar ii: reproduction is unobtainable by timing
+   under current bytes and carries zero correction signal). */
+
+const PROOF_ATTEMPTS = path.join(EVIDENCE_DIR, 'proof-attempts.jsonl');
+const PROOF_FILE = path.join(PHASE_DIR, '163-PROOF.md');
+const PROOF_SLOT_CAP = 20;
+const PROOF_SESSIONS_CAP = 2;
+const PROOF_STAGE = 'proof-corrected-candidate';
+const PROOF_SLOT_KIND = 'proof-isolated-traced';
+/* Frozen skip baseline for the ordinary-gate audit (SC4): the sealed 163-01
+   Amendment-1 full-suite record (3389 tests / 3356 pass / 0 fail / 33 skipped
+   at head 62c276fe) and the 156 cycle-1 ordinary-gate shape
+   (3384/3351/0/33). The phase added only unskipped cells (163-02/163-03),
+   so any skip count above the frozen 33 is a regression (assertion
+   weakening); no pass/test count is asserted here (no hard-coded count). */
+const FROZEN_BASELINE_SKIPS = 33;
+
+function budgetStateProof(rows) {
+  let slots = 0;
+  const sessions = new Set(rows.filter(r => r.kind === 'session').map(r => r.sessionId));
+  for (const r of rows) {
+    if (r.kind === 'outcome' && r.slotConsumed) slots += 1;
+  }
+  return { slots, sessions: sessions.size };
+}
+
+function readProofAttempts() {
+  const parsed = readJsonl(PROOF_ATTEMPTS);
+  if (!Array.isArray(parsed)) return { rows: parsed.rows ?? [], corruptLine: true };
+  return { rows: parsed };
+}
+
+/* Proof-stage baseline integrity: product bytes CLEAN (T-163-01) + the
+   SQLite-only engine gate (D-10/D-19: Postgres is env-gated via DB_URL —
+   its presence refuses; the fixture world boots its own mkdtemp SQLite DB).
+   No candidate-pin equivalence bar: the corrected bytes ARE the candidate. */
+async function baselineIntegrityProof() {
+  const st = await run('git', ['status', '--porcelain', '--', ...PRODUCT_FILES]);
+  if (st.stdout.trim() !== '') {
+    return { ok: false, why: `dirty product bytes — proof capture refused (T-163-01):\n${st.stdout}` };
+  }
+  const head = (await run('git', ['rev-parse', 'HEAD'])).stdout.trim();
+  const pgEnvKeys = Object.keys(process.env).filter(k => /^(PG|POSTGRES)/i.test(k));
+  const dbUrl = String(process.env.DB_URL ?? '');
+  if (dbUrl.startsWith('postgres://') || pgEnvKeys.length > 0) {
+    return {
+      ok: false,
+      why: `engine gate: Postgres env detected (${[dbUrl ? 'DB_URL' : null, ...pgEnvKeys].filter(Boolean).join(', ')}) — proof slots are SQLite-only (D-10/D-19)`,
+    };
+  }
+  const shas = {};
+  for (const f of PRODUCT_FILES) shas[f] = fileDigest(path.join(REPO_ROOT, f));
+  const attest = {
+    head,
+    correctedCandidate: true,
+    preFixAnchorPin: CANDIDATE_PIN,
+    surfaceRelation:
+      'corrected bytes per Amendment 4 (gate OPEN-under-structural-bars); the pre-fix anchor pin is provenance only — the D-08 anchor-equivalence bar does not bind to proof slots (they judge the correction)',
+    productSha256: shas,
+    preloadSha256: fileDigest(PRELOAD_PATH),
+    protocol: PROTOCOL_REL,
+    node: process.version,
+    platform: `${process.platform}/${process.arch}`,
+    engineGate: { engine: 'sqlite', dbUrlPg: false, pgEnvKeys },
+  };
+  return { ok: true, attest, head };
+}
+
+function findAssertLine882() {
+  try {
+    const lines = fs.readFileSync(path.join(REPO_ROOT, TEST_FILE), 'utf8').split('\n');
+    const i = lines.findIndex(l => l.includes(ASSERT_882_TEXT) && l.includes('claimed_by'));
+    return i === -1 ? null : i + 1;
+  } catch {
+    return null;
+  }
+}
+
+async function cmdCaptureProof(args) {
+  const slotsIdx = args.indexOf('--slots');
+  const wantSlots = slotsIdx !== -1 ? Number(args[slotsIdx + 1]) : PROOF_SLOT_CAP;
+  if (!Number.isInteger(wantSlots) || wantSlots < 1 || wantSlots > PROOF_SLOT_CAP) process.exit(2);
+
+  const bi = await baselineIntegrityProof();
+  if (!bi.ok) {
+    console.error(`FATAL: ${bi.why}`);
+    process.exit(1);
+  }
+  const ledger0 = readProofAttempts();
+  if (ledger0.corruptLine) {
+    console.error('FATAL: proof-attempts.jsonl has a corrupt line — append-only ledger must stay parseable');
+    process.exit(1);
+  }
+  const budget0 = budgetStateProof(ledger0.rows);
+  if (budget0.slots >= PROOF_SLOT_CAP) {
+    console.error(`BUDGET_EXHAUSTED (proof) slots=${budget0.slots}/${PROOF_SLOT_CAP} sessions=${budget0.sessions}/${PROOF_SESSIONS_CAP} — no new launches (D-10: zero retries, never extended mid-plan)`);
+    process.exit(3);
+  }
+
+  const rawDir = fs.mkdtempSync(path.join(os.tmpdir(), 'phase163-proof-'));
+  const procStartMs = Date.now();
+  let staleCleaned = 0;
+  for (const name of fs.readdirSync(os.tmpdir())) {
+    if (!name.startsWith(FIXTURE_DIR_PREFIX)) continue;
+    try {
+      const st = fs.statSync(path.join(os.tmpdir(), name));
+      if (st.mtimeMs < procStartMs - 1000) {
+        fs.rmSync(path.join(os.tmpdir(), name), { recursive: true, force: true });
+        staleCleaned += 1;
+      }
+    } catch {
+      /* leave anything we cannot stat */
+    }
+  }
+  const attest = { ...bi.attest, staleDebrisCleanedAtStart: staleCleaned, tmpdir: os.tmpdir() };
+  const candidateHead = bi.head;
+
+  let ledger = ledger0;
+  if (!ledger.rows.some(r => r.kind === 'session')) {
+    appendRow(PROOF_ATTEMPTS, {
+      kind: 'session',
+      sessionId: `163-flk04-proof-s1-${new Date().toISOString().replace(/[:.]/g, '-')}`,
+      boundary: BOUNDARY,
+      stage: PROOF_STAGE,
+      candidateHead,
+      wall: new Date().toISOString(),
+      note: 'proof campaign session opened per sealed 160-CONTRACTS §FLK-04 D-10: 20/20 fresh isolated valid slots against the CORRECTED candidate (Amendment 4); cap shape mirrored from 156-ROUTE (≤30 launches, ≤2 session-cycles, never extended mid-plan); FIRST-ATTEMPT ONLY (SC3): a refusal or a red is an honest stop, never a retry; SQLite only (D-10/D-19); identity-complete D-09 witnesses + token binding required; zero FLK-05 rows; the proof signal is record integrity, never "the red no longer reproduces" (Amendment 4 bar ii)',
+      attest,
+    });
+    ledger = readProofAttempts();
+  }
+  const sessionId = ledger.rows.filter(r => r.kind === 'session').at(-1).sessionId;
+
+  /* Passive-first reference run (uninstrumented, NOT a slot): the corrected
+     baseline must pass the exact named case before any instrumented launch. */
+  if (!ledger.rows.some(r => r.kind === 'outcome' && r.slotKind === 'reference-uninstrumented')) {
+    appendRow(PROOF_ATTEMPTS, {
+      kind: 'intent',
+      attemptId: `${sessionId}-reference`,
+      sessionId,
+      boundary: BOUNDARY,
+      stage: PROOF_STAGE,
+      slotKind: 'reference-uninstrumented',
+      traced: false,
+      argv: exactArgv(CASE_LOCK),
+      wall: new Date().toISOString(),
+      attest,
+      hypothesis: 'the exact :882 case passes uninstrumented on the CORRECTED candidate before any instrumented proof launch (passive-first, D-02)',
+      countsToward: 'none (reference run, not a slot)',
+      protocol: PROTOCOL_REL,
+    });
+    const refSampler = new FixtureSampler({ rawDir, dirPrefix: FIXTURE_DIR_PREFIX, sampleFn: sampleFnFor(), label: 'proof-reference-sidecar' });
+    refSampler.start();
+    const refExit = await spawnAttempt({ argv: exactArgv(CASE_LOCK), rawDir, label: 'proof-reference', traced: false, timeoutMs: 240_000 });
+    refSampler.markAttemptExit();
+    await new Promise(r => setTimeout(r, 600));
+    refSampler.stop('attempt-complete');
+    const refStdout = fs.readFileSync(refExit.stdoutFile, 'utf8');
+    const refTap = parseNamedTap(refStdout, { code: refExit.code, signal: refExit.signal }, CASE_LOCK);
+    appendRow(PROOF_ATTEMPTS, {
+      kind: 'outcome',
+      attemptId: `${sessionId}-reference`,
+      sessionId,
+      boundary: BOUNDARY,
+      stage: PROOF_STAGE,
+      slotKind: 'reference-uninstrumented',
+      slotConsumed: false,
+      wall: new Date().toISOString(),
+      exit: { code: refExit.code, signal: refExit.signal, durationMs: refExit.durationMs },
+      tap: { matched: refTap.matched, summary: refTap.summary, reasons: refTap.reasons },
+      countsToward: 'none (reference run, not a slot)',
+      protocol: PROTOCOL_REL,
+    });
+    if (!refTap.matched) {
+      console.error(`FATAL: uninstrumented reference did not produce a valid passing named result on the corrected candidate: ${refTap.reasons.join('; ')} — refusing to instrument a broken baseline (no slot consumed)`);
+      process.exit(1);
+    }
+    console.log(`PROOF_REFERENCE_OK corrected candidate passes uninstrumented (${refTap.summary.tests} tests / ${refTap.summary.pass} pass)`);
+  }
+
+  for (let i = 0; i < wantSlots; i++) {
+    const nowBudget = budgetStateProof(readProofAttempts().rows);
+    if (nowBudget.slots >= PROOF_SLOT_CAP) break;
+    const perSlot = await baselineIntegrityProof();
+    if (!perSlot.ok || perSlot.head !== candidateHead) {
+      console.error(`FATAL: baseline drift mid-campaign — ${perSlot.ok ? `HEAD moved ${candidateHead} → ${perSlot.head}` : perSlot.why} — honest stop, no retry (SC3)`);
+      process.exit(1);
+    }
+    const res = await proofAttempt({
+      argv: exactArgv(CASE_LOCK),
+      rawDir: fs.mkdtempSync(path.join(os.tmpdir(), 'phase163-proof-')),
+      attest: perSlot.attest,
+      candidateHead,
+      sessionId,
+    });
+    if (res.red) {
+      console.error(`PROOF_RED_OBSERVED slot=${res.slot} attempt=${res.attemptId}: ${res.why ?? 'genuine :882 red at the CORRECTED candidate'} — extraordinary evidence: recorded honestly and campaign STOPPED (never masked, never retried, never attributed to timing without an owner ruling)`);
+      process.exit(4);
+    }
+    if (res.refused) {
+      console.error(`PROOF_REFUSED slot=${res.slot} attempt=${res.attemptId}: ${res.why} — the slot is consumed (P4) and a retry is not authorized (SC3/D-10): campaign stopped honestly with ${nowBudget.slots + 1}/${PROOF_SLOT_CAP} slots; 20/20 unmet`);
+      process.exit(1);
+    }
+  }
+  const final = budgetStateProof(readProofAttempts().rows);
+  if (final.slots >= PROOF_SLOT_CAP) {
+    console.log(`PROOF_CAMPAIGN_OK slots=${final.slots}/${PROOF_SLOT_CAP} sessions=${final.sessions}/${PROOF_SESSIONS_CAP} candidate=${candidateHead} — all first-attempt, identity-complete, token-bound, SQLite only`);
+    process.exit(0);
+  }
+  console.error(`PROOF_CAMPAIGN_INCOMPLETE slots=${final.slots}/${PROOF_SLOT_CAP}`);
+  process.exit(3);
+}
+
+async function proofAttempt({ argv, rawDir, attest, candidateHead, sessionId }) {
+  const budget = budgetStateProof(readProofAttempts().rows);
+  const slot = budget.slots + 1;
+  const attemptId = `163-flk04-proof-slot${slot}-${Date.now()}`;
+
+  appendRow(PROOF_ATTEMPTS, {
+    kind: 'intent',
+    attemptId,
+    sessionId,
+    slot,
+    boundary: BOUNDARY,
+    stage: PROOF_STAGE,
+    slotKind: PROOF_SLOT_KIND,
+    traced: true,
+    argv,
+    wall: new Date().toISOString(),
+    attest,
+    candidateHead,
+    hypothesis:
+      'on the corrected candidate (163-02/163-03) the overwrite lifecycle completes with the release CAS committed BEFORE the terminal run row (D-04 exit-gate ordering) and the actual :882 read seeing null — a first-attempt clean pass with an identity-complete D-09 witness (structural proof; NOT a reproduction bar)',
+    discriminator: '156 frozen vocabulary: clean-release / late / leak / distinct / visibility-indeterminate',
+    countsToward: `proof budget (D-10) slot ${slot}/${PROOF_SLOT_CAP}`,
+    protocol: PROTOCOL_REL,
+  });
+
+  const sampler = new FixtureSampler({
+    rawDir,
+    dirPrefix: FIXTURE_DIR_PREFIX,
+    sampleFn: sampleFnFor(),
+    preloadFile: path.join(rawDir, 'events-preload.jsonl'),
+    assertionSig: ASSERTION_SIG,
+    label: `proof${slot}-sidecar`,
+  });
+  sampler.start();
+  const exit = await spawnAttempt({ argv, rawDir, label: `proof${slot}`, traced: true, timeoutMs: 240_000 });
+  sampler.markAttemptExit();
+  await new Promise(r => setTimeout(r, 600));
+  sampler.stop('attempt-complete');
+
+  const stdout = fs.readFileSync(exit.stdoutFile, 'utf8');
+  const tap = parseNamedTap(stdout, { code: exit.code, signal: exit.signal }, CASE_LOCK);
+
+  const events = readJsonl(path.join(rawDir, 'events-preload.jsonl'));
+  const writerRows = events.filter(e => e.role === 'writer' && e.event === 'stmt');
+  const readerRows = events.filter(e => e.role === 'reader' && e.event === 'stmt');
+  const writerExit = events.find(e => e.role === 'writer' && e.event === 'proc-exit');
+  const readerExit = events.find(e => e.role === 'reader' && e.event === 'proc-exit');
+  const droppedMarkers = [writerExit, readerExit].filter(Boolean).reduce((a, e) => a + (e.counters?.dropped ?? 0), 0);
+  const procIdentity = {
+    writer: writerRows[0] ? { pid: writerRows[0].pid, start: writerRows[0].pstart } : null,
+    reader: readerRows[0] ? { pid: readerRows[0].pid, start: readerRows[0].pstart } : null,
+    exitWall: Math.max(writerExit?.wall ?? 0, readerExit?.wall ?? 0) || null,
+  };
+  const samples = readJsonl(sampler.samplesFile).map(r => ({ wall: r.wall, ...(r.sample ?? {}) }));
+  const dbIdentity = sampler.dbIdentity();
+
+  const joined = joinLock({ writer: writerRows, reader: readerRows, samples, dbIdentity, procIdentity });
+  const missingIdentity = requireIdentityComplete(joined.identity);
+
+  const clean = tap.matched && !tap.red && missingIdentity.length === 0 && joined.problems.length === 0 && joined.classification.class === 'clean-release' && droppedMarkers === 0;
+  const slotResult = clean ? 'pass' : tap.red ? 'red' : 'refused';
+
+  const outcomeRow = {
+    kind: 'outcome',
+    attemptId,
+    sessionId,
+    slot,
+    boundary: BOUNDARY,
+    stage: PROOF_STAGE,
+    slotKind: PROOF_SLOT_KIND,
+    slotConsumed: true,
+    wall: new Date().toISOString(),
+    exit: { code: exit.code, signal: exit.signal, durationMs: exit.durationMs, startedWall: exit.startedWall, endedWall: exit.endedWall },
+    tap: { matched: tap.matched, red: tap.red, summary: tap.summary, reasons: tap.reasons },
+    slotResult,
+    stdoutSha256: exit.stdoutSha,
+    stderrSha256: exit.stderrSha,
+    classification: joined.classification,
+    identityMissing: missingIdentity,
+    tokenBinding: joined.identity.tokenBinding,
+    problems: joined.problems,
+    droppedMarkers,
+    countsToward: `proof budget (D-10) slot ${slot}/${PROOF_SLOT_CAP}`,
+    protocol: PROTOCOL_REL,
+  };
+  assertRedacted(outcomeRow);
+  appendRow(PROOF_ATTEMPTS, outcomeRow);
+
+  if (!clean) {
+    const why = [
+      !tap.matched ? `TAP not a valid passing named result: ${tap.reasons.join('; ')}` : null,
+      tap.red ? `genuine :882 red observed at the CORRECTED candidate` : null,
+      missingIdentity.length ? `identity-incomplete (D-09): missing ${missingIdentity.join(', ')}` : null,
+      joined.problems.length ? `join problems: ${joined.problems.join('; ')}` : null,
+      joined.classification.class === 'unclassified' ? 'lifecycle unclassified' : null,
+      droppedMarkers > 0 ? `capture dropped ${droppedMarkers} decisive marker rows` : null,
+    ].filter(Boolean).join(' — ');
+    console.error(`PROOF_SLOT_NOT_CLEAN slot=${slot} attempt=${attemptId}: ${why} (raw scratch: ${rawDir})`);
+    return { slot, attemptId, red: tap.red, refused: !tap.red, why };
+  }
+
+  const manifestRow = {
+    kind: 'capture',
+    lane: BOUNDARY,
+    stage: PROOF_STAGE,
+    slotKind: PROOF_SLOT_KIND,
+    slot,
+    attemptId,
+    sessionId,
+    wall: new Date().toISOString(),
+    argv,
+    attest,
+    tap: { matched: tap.matched, red: tap.red, summary: tap.summary, reasons: tap.reasons },
+    assertion: {
+      file: TEST_FILE,
+      line: 882,
+      currentLine: findAssertLine882(),
+      text: ASSERT_882_TEXT,
+      signature: ':882 restore_lock read after a done overwrite run',
+    },
+    classification: joined.classification,
+    slotResult: 'pass',
+    qualifying: false,
+    identity: joined.identity,
+    join: joined.join,
+    coverage: joined.coverage,
+    stdoutSha256: exit.stdoutSha,
+    stderrSha256: exit.stderrSha,
+    protocol: PROTOCOL_REL,
+  };
+  assertRedacted(manifestRow);
+  appendRow(MANIFEST, manifestRow);
+  console.log(`PROOF_SLOT_OK slot=${slot}/${PROOF_SLOT_CAP} class=${joined.classification.class} releaseBeforeDone=${joined.identity.inProcessCompletion.releaseBeforeDone} tokenBinding=${joined.identity.tokenBinding} attempt=${attemptId}`);
+  return { slot, attemptId, red: false, refused: false };
+}
+
+/* seal-proof: prepend the proof-record seal as manifest line 1 (the jq gate
+   in 163-04 Task 1's verify pins line 1 to the 163-PROOF.md sha256 — the
+   162-01 proven command shape). A material edit of the proof record requires
+   a NEW prepended seal pinning the new bytes: earlier proof seals remain as
+   historical pins, and the LATEST proof seal (by wall) always matches the
+   current bytes (audit rule). Diagnosis seal rows are untouched — the
+   diagnosis seal chain stays append-order and its latest row keeps matching
+   the diagnosis note. */
+function cmdSealProof() {
+  const digest = fileDigest(PROOF_FILE);
+  if (!digest) {
+    console.error('FATAL: 163-PROOF.md missing — nothing to seal');
+    process.exit(1);
+  }
+  const rows = readJsonl(MANIFEST);
+  if (!Array.isArray(rows)) {
+    console.error('FATAL: manifest has a corrupt line — append/seal discipline requires a parseable ledger');
+    process.exit(1);
+  }
+  const seal = {
+    kind: 'seal',
+    lane: BOUNDARY,
+    sha256: digest,
+    sealedFile: '.planning/phases/163-flk-04-restore-lock-lifecycle/163-PROOF.md',
+    sealedKind: 'proof',
+    stage: PROOF_STAGE,
+    wall: new Date().toISOString(),
+    note: 'proof-record seal (163-04, T-163-10): pins the exact 163-PROOF.md bytes at manifest line 1 (jq gate, 162-01 proven command shape); any later edit of the proof record requires a NEW seal pinning the new bytes — the seal chain is append-only, earlier proof seals remain historical pins',
+  };
+  assertRedacted(seal);
+  const lines = fs.readFileSync(MANIFEST, 'utf8');
+  fs.writeFileSync(MANIFEST, `${JSON.stringify(seal)}\n${lines}`);
+  console.log(`PROOF_SEAL_OK sha256=${digest} prepended as manifest line 1 (proof seals now: ${rows.filter(r => r.sealedKind === 'proof').length + 1})`);
+  process.exit(0);
+}
+
+function cmdAuditProof(args) {
+  const slotsIdx = args.indexOf('--slots');
+  const requiredSlots = slotsIdx !== -1 ? Number(args[slotsIdx + 1]) : PROOF_SLOT_CAP;
+  const requireComplete = args.includes('--require-complete');
+  const requireFirstAttempt = args.includes('--require-first-attempt');
+  const problems = [];
+
+  const ledger = readProofAttempts();
+  if (ledger.corruptLine) problems.push('proof-attempts.jsonl corrupt or unparseable');
+  const ledgerRows = ledger.rows ?? [];
+  const budget = budgetStateProof(ledgerRows);
+  if (budget.slots > PROOF_SLOT_CAP) problems.push(`proof slot budget exceeded: ${budget.slots} > ${PROOF_SLOT_CAP}`);
+  if (budget.sessions > PROOF_SESSIONS_CAP) problems.push(`proof session-cycle cap exceeded: ${budget.sessions} > ${PROOF_SESSIONS_CAP}`);
+
+  const manifestParsed = readJsonl(MANIFEST);
+  if (!Array.isArray(manifestParsed)) problems.push('manifest has a corrupt line');
+  const manifest = Array.isArray(manifestParsed) ? manifestParsed : [];
+  const proofRows = manifest.filter(r => r.kind === 'capture' && r.slotKind === PROOF_SLOT_KIND);
+
+  const flk05 = manifest.filter(r => r.lane === 'FLK-05');
+  if (flk05.length > 0) problems.push(`SC3 conflation: ${flk05.length} FLK-05 row(s) present in the FLK-04 manifest — the :1003 claims.length guard is a separate lane and stays uncaptured here`);
+
+  if (proofRows.length !== requiredSlots) {
+    problems.push(`proof slots in manifest: ${proofRows.length} != required ${requiredSlots} — the 20/20 bar is unmet`);
+  }
+  const heads = [...new Set(proofRows.map(r => r.attest?.head))];
+  if (heads.length > 1) problems.push(`candidate moved mid-campaign: ${heads.length} distinct attest heads — the seal requires one fixed candidate commit`);
+  const notClean = proofRows.filter(r => r.slotResult !== 'pass' || r.tap?.red === true || r.tap?.matched !== true);
+  if (notClean.length > 0) problems.push(`${notClean.length} proof row(s) in the manifest are not clean passes`);
+
+  if (requireComplete) {
+    for (const r of proofRows) {
+      const missing = requireIdentityComplete(r.identity);
+      if (missing.length > 0) problems.push(`slot ${r.slot}: identity-incomplete (D-09): missing ${missing.join(', ')}`);
+      if (r.identity?.tokenBinding !== true) problems.push(`slot ${r.slot}: token binding not witnessed (claimant digest !== runId digest — D-01/D-02, Amendment 4 bar iii)`);
+      if (r.classification?.class !== 'clean-release') problems.push(`slot ${r.slot}: classification ${r.classification?.class ?? 'unclassified'} !== clean-release`);
+      if (r.attest?.engineGate?.engine !== 'sqlite') problems.push(`slot ${r.slot}: engine gate is not sqlite (D-10)`);
+      if (r.qualifying !== false) problems.push(`slot ${r.slot}: proof row carries qualifying=true — the qualifying flag belongs to the fail-first diagnosis lane only (SC3)`);
+    }
+  }
+
+  if (requireFirstAttempt) {
+    const outcomes = ledgerRows.filter(r => r.kind === 'outcome' && r.slotConsumed);
+    const intents = ledgerRows.filter(r => r.kind === 'intent' && r.slotKind === PROOF_SLOT_KIND);
+    if (outcomes.length !== proofRows.length) {
+      problems.push(`consumed proof outcomes (${outcomes.length}) !== clean manifest proof rows (${proofRows.length}) — a launch consumed a slot without yielding a clean pass; retries are not authorized (SC3/D-10)`);
+    }
+    for (const o of outcomes) {
+      if (o.tap?.matched !== true || o.tap?.red === true || o.slotResult !== 'pass') {
+        problems.push(`slot ${o.slot}: first-attempt outcome is not a clean pass (slotResult=${o.slotResult})`);
+      }
+    }
+    for (const i of intents) {
+      const matched = outcomes.filter(o => o.attemptId === i.attemptId);
+      if (matched.length !== 1) problems.push(`intent ${i.attemptId} carries ${matched.length} outcome rows — retry shape (SC3)`);
+    }
+  }
+
+  /* Proof-record seal: the LATEST proof-kind seal (by wall) must match the
+     current 163-PROOF.md bytes. */
+  const proofDigest = fileDigest(PROOF_FILE);
+  const proofSeals = manifest.filter(r => r.kind === 'seal' && r.sealedKind === 'proof');
+  if (proofSeals.length > 0 && proofDigest) {
+    const latest = proofSeals.slice().sort((a, b) => String(a.wall ?? '').localeCompare(String(b.wall ?? ''))).at(-1);
+    if (latest.sha256 !== proofDigest) {
+      problems.push(`proof seal mismatch: latest proof seal ${latest.sha256} != current 163-PROOF.md sha256 ${proofDigest} — append a new seal, never rewrite sealed content`);
+    }
+  }
+
+  if (problems.length > 0) {
+    console.error('PROOF_AUDIT_REFUSED:\n  - ' + problems.join('\n  - '));
+    process.exit(1);
+  }
+  console.log(`PROOF_AUDIT_OK slots=${proofRows.length}/${requiredSlots} sessions=${budget.sessions}/${PROOF_SESSIONS_CAP} candidate=${heads[0] ?? 'n/a'} engine=sqlite first-attempt=true identity=complete tokenBinding=true seals(proof)=${proofSeals.length}`);
+  process.exit(0);
+}
+
+/* record-gate: parse a full-suite (npm test) stdout log + its exit code and
+   append the honest gate row to the manifest. A red gate is recorded red and
+   exits non-zero — never masked with retries (163-04 Task 2). */
+async function cmdRecordGate(args) {
+  const fileIdx = args.indexOf('--file');
+  const exitIdx = args.indexOf('--exit-code');
+  if (fileIdx === -1 || exitIdx === -1) {
+    console.error('usage: driver.mjs record-gate --file <stdout-log> --exit-code <code>');
+    process.exit(2);
+  }
+  const logPath = args[fileIdx + 1];
+  const exitCode = Number(args[exitIdx + 1]);
+  const stdout = fs.readFileSync(logPath, 'utf8');
+  const summary = suiteLineSummary(stdout.split('\n'));
+  const green = exitCode === 0 && (summary.fail ?? 1) === 0 && (summary.tests ?? 0) >= 1;
+  const bi = await baselineIntegrityProof();
+  const row = {
+    kind: 'gate',
+    lane: BOUNDARY,
+    stage: PROOF_STAGE,
+    result: green ? 'green' : 'red',
+    exitCode,
+    suiteSummary: summary,
+    candidateHead: bi.ok ? bi.head : null,
+    argv: ['npm', 'test'],
+    wall: new Date().toISOString(),
+    note: 'ordinary gate (full suite, the 162 sealed-witness-gate lane) on the corrected candidate — SC4: green required, zero retry masking, skip multiset vs the frozen baseline audited by `audit gate`',
+    protocol: PROTOCOL_REL,
+  };
+  assertRedacted(row);
+  appendRow(MANIFEST, row);
+  if (!green) {
+    console.error(`GATE_RECORDED_RED tests=${summary.tests ?? '?'} fail=${summary.fail ?? '?'} skipped=${summary.skipped ?? '?'} exit=${exitCode} — recorded honestly; never masked with retries`);
+    process.exit(1);
+  }
+  console.log(`GATE_RECORDED_OK result=green tests=${summary.tests} pass=${summary.pass} fail=${summary.fail} skipped=${summary.skipped} head=${row.candidateHead}`);
+  process.exit(0);
+}
+
+function cmdAuditGate(args) {
+  const requireGreen = args.includes('--require-green');
+  const problems = [];
+  const manifestParsed = readJsonl(MANIFEST);
+  if (!Array.isArray(manifestParsed)) problems.push('manifest has a corrupt line');
+  const manifest = Array.isArray(manifestParsed) ? manifestParsed : [];
+  const gates = manifest.filter(r => r.kind === 'gate');
+  const latest = gates.at(-1);
+  if (!latest) problems.push('no gate row recorded — run the ordinary gate (npm test) and record it via record-gate');
+  else {
+    if (requireGreen && latest.result !== 'green') problems.push(`latest gate result=${latest.result} (require-green) — the ordinary gate is not clean on the candidate`);
+    if ((latest.suiteSummary?.fail ?? 1) !== 0) problems.push(`gate fail count ${latest.suiteSummary?.fail} !== 0`);
+    if ((latest.suiteSummary?.tests ?? 0) < 1) problems.push('gate tests count < 1');
+    const t = latest.suiteSummary?.tests ?? 0;
+    const p = latest.suiteSummary?.pass ?? 0;
+    const f = latest.suiteSummary?.fail ?? 0;
+    const s = latest.suiteSummary?.skipped ?? 0;
+    const c = latest.suiteSummary?.cancelled ?? 0;
+    const td = latest.suiteSummary?.todo ?? 0;
+    if (p + f + s + c + td > t) problems.push(`suite summary inconsistent: pass+fail+skipped+cancelled+todo (${p + f + s + c + td}) > tests (${t})`);
+    if (s > FROZEN_BASELINE_SKIPS) {
+      problems.push(`skip regression: ${s} skipped > frozen baseline ${FROZEN_BASELINE_SKIPS} (sealed 163-01 Amendment-1 full-suite record 3389/3356/0/33; 156 cycle-1 ordinary gate 3384/3351/0/33) — assertion weakening`);
+    }
+    const flk05 = manifest.filter(r => r.lane === 'FLK-05');
+    if (flk05.length > 0) problems.push(`SC3 conflation: ${flk05.length} FLK-05 row(s)`);
+  }
+  if (problems.length > 0) {
+    console.error('GATE_AUDIT_REFUSED:\n  - ' + problems.join('\n  - '));
+    process.exit(1);
+  }
+  console.log(`GATE_AUDIT_OK result=${latest.result} tests=${latest.suiteSummary.tests} pass=${latest.suiteSummary.pass} fail=${latest.suiteSummary.fail} skipped=${latest.suiteSummary.skipped} (frozen baseline skips=${FROZEN_BASELINE_SKIPS}) head=${latest.candidateHead}`);
+  process.exit(0);
+}
+
+/* audit assert-strength — the mechanical SC4 audit (T-163-11 / T-163-09):
+   (a) the :882 assert and the :867-886 route-cell region are byte-identical
+       to the 160-baseline anchor bytes (candidate pin 7a6eb2a4);
+   (b) no poll/sleep/retry construct was ADDED anywhere in the phase product
+       diff (masking scan);
+   (c) the guard chain in server.js is byte-identical to the anchor: every
+       anchor guard line still byte-present AND zero diff lines touch the
+       guard markers (sameOrigin → requireUser → capability/throttle gates). */
+async function cmdAuditAssertStrength(args) {
+  if (!args.includes('--anchor-baseline') || !args.includes('--require-unchanged')) {
+    console.error('usage: driver.mjs audit assert-strength --anchor-baseline --require-unchanged');
+    process.exit(2);
+  }
+  const problems = [];
+
+  /* (a) anchor region byte-equivalence */
+  const pinTest = await run('git', ['show', `${CANDIDATE_PIN}:${TEST_FILE}`]);
+  if (pinTest.code !== 0) {
+    problems.push(`cannot read anchor bytes ${CANDIDATE_PIN}:${TEST_FILE}`);
+  } else {
+    const pinLines = pinTest.stdout.split('\n');
+    const curLines = fs.readFileSync(path.join(REPO_ROOT, TEST_FILE), 'utf8').split('\n');
+    const region = { from: 867, to: 886 };
+    if (pinLines.slice(region.from - 1, region.to).join('\n') !== curLines.slice(region.from - 1, region.to).join('\n')) {
+      problems.push(`route-cell region :${region.from}-${region.to} differs from the anchor bytes — assert strength altered`);
+    }
+    const pinAssert = pinLines.find(l => l.includes(ASSERT_882_TEXT) && l.includes('claimed_by'));
+    const curIdx = curLines.findIndex(l => l.includes(ASSERT_882_TEXT) && l.includes('claimed_by'));
+    if (curIdx === -1 || pinAssert === undefined) {
+      problems.push(`the anchor assert ('${ASSERT_882_TEXT}') not found in the current test file`);
+    } else {
+      if (pinAssert !== curLines[curIdx]) problems.push(`the :882 assert line is not byte-identical to the anchor (current line ${curIdx + 1})`);
+      if (curIdx + 1 !== 882) problems.push(`assert moved :882 → :${curIdx + 1} (byte-identical; line shift recorded, not weakening)`);
+    }
+  }
+
+  /* (b) masking scan over the whole phase product diff (added lines only) */
+  const diff = await run('git', ['diff', `${CANDIDATE_PIN}..HEAD`, '--', ...PRODUCT_FILES]);
+  if (diff.code !== 0) {
+    problems.push('cannot diff the phase product range');
+  } else {
+    const maskRe = /setTimeout|setInterval|sleep|retry/i;
+    const hitLines = diff.stdout.split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++') && maskRe.test(l));
+    if (hitLines.length > 0) {
+      problems.push(`${hitLines.length} added line(s) match the poll/sleep/retry masking pattern:\n      ${hitLines.slice(0, 5).join('\n      ')}`);
+    }
+  }
+
+  /* (c) guard chain byte-identical */
+  const guardRe = /sameOrigin\(|await requireUser\(req|requireCapability|hasInstanceRole\(|tooMany\(/;
+  const pinServer = await run('git', ['show', `${CANDIDATE_PIN}:server.js`]);
+  if (pinServer.code !== 0) {
+    problems.push('cannot read anchor bytes 7a6eb2a4:server.js');
+  } else {
+    const pinGuardLines = pinServer.stdout.split('\n').filter(l => guardRe.test(l));
+    const curServerLines = fs.readFileSync(path.join(REPO_ROOT, 'server.js'), 'utf8').split('\n');
+    const missing = pinGuardLines.filter(l => !curServerLines.includes(l));
+    if (missing.length > 0) {
+      problems.push(`${missing.length} anchor guard-chain line(s) no longer byte-present in server.js (first: ${missing[0].trim().slice(0, 100)})`);
+    }
+    const serverDiff = await run('git', ['diff', `${CANDIDATE_PIN}..HEAD`, '--', 'server.js']);
+    const touched = serverDiff.stdout.split('\n').filter(l => /^[+-]/.test(l) && !/^[+-]{3}/.test(l) && guardRe.test(l));
+    if (touched.length > 0) {
+      problems.push(`${touched.length} guard-chain diff line(s) touched since the anchor (first: ${touched[0].trim().slice(0, 100)})`);
+    }
+  }
+
+  if (problems.length > 0) {
+    console.error('ASSERT_STRENGTH_AUDIT_REFUSED:\n  - ' + problems.join('\n  - '));
+    process.exit(1);
+  }
+  console.log(`ASSERT_STRENGTH_OK region=:867-886 byte-identical vs anchor ${CANDIDATE_PIN.slice(0, 8)} · assert line byte-identical at :882 · masking scan=0 added poll/sleep/retry lines · guard chain byte-identical (${await (async () => (await run('git', ['show', `${CANDIDATE_PIN}:server.js`])).stdout.split('\n').filter(l => /sameOrigin\(|await requireUser\(req|requireCapability|hasInstanceRole\(|tooMany\(/.test(l)).length)()} anchor guard lines all present)`);
+  process.exit(0);
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === 'capture' && rest.includes('--loaded-shape')) await cmdCaptureLoaded();
+else if (cmd === 'capture' && rest.includes('--proof')) await cmdCaptureProof(rest);
 else if (cmd === 'capture') await cmdCapture(rest);
 else if (cmd === 'seal-diagnosis') cmdSealDiagnosis();
+else if (cmd === 'seal-proof') cmdSealProof();
+else if (cmd === 'record-gate') await cmdRecordGate(rest);
+else if (cmd === 'audit' && rest[0] === 'diagnosis') cmdAudit(rest);
+else if (cmd === 'audit' && rest[0] === 'proof') cmdAuditProof(rest);
+else if (cmd === 'audit' && rest[0] === 'gate') cmdAuditGate(rest);
+else if (cmd === 'audit' && rest[0] === 'assert-strength') await cmdAuditAssertStrength(rest);
 else if (cmd === 'audit') cmdAudit(rest);
 else {
-  console.error('usage: driver.mjs capture --single|--chase|--loaded-shape | seal-diagnosis | audit diagnosis');
+  console.error('usage: driver.mjs capture --single|--chase|--loaded-shape|--proof [--slots N] | seal-proof | record-gate --file <log> --exit-code <code> | audit diagnosis|proof|gate|assert-strength');
   process.exit(2);
 }

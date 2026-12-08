@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 15
+open_count: 18
 waived_count: 0
 fixed_count: 0
-total_count: 15
-last_updated: 2026-12-05T21:10:27.185Z
+total_count: 18
+last_updated: 2026-12-08T08:44:00.000Z
 ---
 
 # Broken Windows Ledger
@@ -30,6 +30,9 @@ last_updated: 2026-12-05T21:10:27.185Z
 | 13 | 90 | deviation | .planning/phases/90-polish-verification-sweep/deferred-items.md |  | 90-01: npm test carries 2 pre-existing failures (french-typography Phase-88 S3 keys; webhook-routes health test) — verified pre-existing at a7e59e51, out of scope, logged to deferred-items.md | open |  | 2026-11-23T14:43:40.279Z |  |
 | 14 | 146 | unmet-truth | test/backup-scheduler.test.mjs | 171 | Flaky full-suite failure (2/3 runs): sweep-during-active-run expects skipped_overlap row, got 0; passes in isolation — pre-existing, unrelated to Phase 146 changes | open |  | 2026-12-04T21:10:53.959Z |  |
 | 15 | 151 | deviation | .planning/phases/151-wal-visibility-reproduction-or-refutation/deferred-items.md |  | Out-of-scope transient flake logged: test/restore-overwrite.test.mjs:1003 outbox claims 0!==2, passes 3/3 isolated | open |  | 2026-12-05T21:10:27.185Z |  |
+| 16 | 163 | deviation | server.js | 4724 | 163-02 Task 3: plan behavior-cell sub-clause "marked=0 for that row" (claim + running row) is unsatisfiable without permanently wedging single-instance crash recovery; implemented release-first dead-run liveness (D-05 binding constraint "never release a live run's claim" — CONTEXT Discretion); the joined running row IS marked interrupted by the byte-unchanged 87 pass (marked=1) and a claim held over it is freed by the NEXT boot; honest cell asserts shipped behavior, deviation recorded | open |  | 2026-12-08T08:44:00.000Z |  |
+| 17 | 163 | deviation | test/restore-routes.test.mjs | 177 | 163-02 Task 1: probe-shim caller contract updated body.userId → body.token (also test/pg-matrix.test.mjs:465-468) — forced by the token seam change (Pitfall 2: no userId-keyed path survives); files outside the plan's files_modified list, documented as Rule 3 | open |  | 2026-12-08T08:44:00.000Z |  |
+| 18 | 163 | deviation | server.js | 6966 | 163-02 Task 2: claim-CAS-loss 409 identity covered STRUCTURALLY (restoreLockClaimIdentity shared builder, byte-same payload as the holder branch per Amendment 4 bar ii) — the loss branch is a claim/probe race interleaving unreachable deterministically in-process; no behavioral cell possible without new test hooks (out of scope, bar iv) | open |  | 2026-12-08T08:44:00.000Z |  |
 
 ````json
 [
@@ -227,6 +230,45 @@ last_updated: 2026-12-05T21:10:27.185Z
     "recorded_at": "2026-12-05T21:10:27.185Z",
     "resolved_at": null,
     "milestone": "v3.22"
+  },
+  {
+    "id": 16,
+    "kind": "deviation",
+    "phase": "163",
+    "file": "server.js",
+    "line": 4724,
+    "description": "163-02 Task 3: plan behavior-cell sub-clause 'marked=0 for that row' (claim + running row) unsatisfiable without wedging single-instance crash recovery; implemented release-first dead-run liveness (D-05 binding constraint); joined running row IS marked (marked=1), claim freed by NEXT boot",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-08T08:44:00.000Z",
+    "resolved_at": null,
+    "milestone": "v3.23"
+  },
+  {
+    "id": 17,
+    "kind": "deviation",
+    "phase": "163",
+    "file": "test/restore-routes.test.mjs",
+    "line": 177,
+    "description": "163-02 Task 1: probe-shim caller contract updated body.userId → body.token (also test/pg-matrix.test.mjs:465-468) — forced by the token seam change (Pitfall 2); files outside files_modified, documented as Rule 3",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-08T08:44:00.000Z",
+    "resolved_at": null,
+    "milestone": "v3.23"
+  },
+  {
+    "id": 18,
+    "kind": "deviation",
+    "phase": "163",
+    "file": "server.js",
+    "line": 6966,
+    "description": "163-02 Task 2: claim-CAS-loss 409 identity covered structurally (restoreLockClaimIdentity shared builder per Amendment 4 bar ii) — loss branch is a race interleaving unreachable deterministically in-process; behavioral cell would need new test hooks (out of scope, bar iv)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-08T08:44:00.000Z",
+    "resolved_at": null,
+    "milestone": "v3.23"
   }
 ]
 ````

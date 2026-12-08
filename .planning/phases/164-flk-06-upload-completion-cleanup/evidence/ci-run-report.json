@@ -1,0 +1,159 @@
+{
+  "kind": "ci-capture-report",
+  "attemptId": "164-flk06-ci-1796741365710",
+  "attest": {
+    "head": "dfcd440ca7d3bdb68731d3ead5c9aec9a46ab6ee",
+    "candidateAnchor": "7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046",
+    "serverJsSha256": "fc5fb792a4b8d264d5f2787f77c83021a93d4760f68f1ff8f8e960ab2e1c174b",
+    "uploadBinaryRegionSha256": "b6772873f234894e1ee1013917222778253672ac209ae2a2b6308db905ba2c37",
+    "uploadTestSha256": "47abea186655e232de32e3f5697af263503a388d5efc613eb7aaf024e3f89997",
+    "node": "v24.22.3",
+    "platform": "linux/x64",
+    "runner": "GitHub Actions 1000003378",
+    "runnerImage": "ubuntu26-20261129.15.1",
+    "githubRunId": "48085944186",
+    "githubRunAttempt": "1",
+    "githubJob": "flk06-diagnosis",
+    "githubEventName": "workflow_dispatch",
+    "githubSha": "6beeb57c0489f7d90505e2d69959dfca76b3eed6",
+    "githubRef": "refs/heads/diagnosis/164-flk06-ci"
+  },
+  "outcome": {
+    "kind": "outcome",
+    "attemptId": "164-flk06-ci-1796741365710",
+    "slot": null,
+    "boundary": "FLK-06",
+    "slotKind": "ci-diagnosis",
+    "shape": "ci-diagnosis",
+    "slotConsumed": true,
+    "wall": "2026-12-08T14:49:27.125Z",
+    "model": false,
+    "exit": {
+      "code": 0,
+      "signal": null
+    },
+    "clientRead": {
+      "source": "client-side-read",
+      "status": 413,
+      "code": "uploadTooLarge",
+      "error": "Upload too large"
+    },
+    "rejectInstantReading": {
+      "present": false,
+      "count": 0,
+      "wall": 1796741366677,
+      "source": "server-observed-at-reject-seam (preload readdir at writeHead(413))"
+    },
+    "clientReadReading": {
+      "present": false,
+      "count": 0,
+      "wall": 1796741366679,
+      "source": "client-observed-readdir"
+    },
+    "abortInfo": null,
+    "health": null,
+    "rejectingLayer": "uploadBinary server.js:14901 httpError(413,'Upload too large','uploadTooLarge') — the construction site that produced the keyed 413 (caller-side dispatcher mapping e.g. server.js:12032 is a different seam)",
+    "responseEmission": "http.ServerResponse.prototype.end via the fail() caller mapping — reject-emitted stamped at writeHead(413), response-written stamped at end() of the same response object",
+    "chronology": [
+      {
+        "stage": "proc-boot",
+        "monoUs": 27286734,
+        "wall": 1796741365798
+      },
+      {
+        "stage": "writer-open",
+        "monoUs": 28162296,
+        "wall": 1796741366674
+      },
+      {
+        "stage": "overflow-detect",
+        "monoUs": 28163331,
+        "wall": 1796741366675,
+        "byteCount": 991579
+      },
+      {
+        "stage": "writer-destroy-issued",
+        "monoUs": 28163394,
+        "wall": 1796741366675,
+        "byteCount": 991579
+      },
+      {
+        "stage": "unlink-issued",
+        "monoUs": 28163557,
+        "wall": 1796741366675
+      },
+      {
+        "stage": "unlink-complete",
+        "monoUs": 28164195,
+        "wall": 1796741366676
+      },
+      {
+        "stage": "writer-error",
+        "monoUs": 28164432,
+        "wall": 1796741366676,
+        "errCode": "ERR_STREAM_DESTROYED"
+      },
+      {
+        "stage": "writer-close",
+        "monoUs": 28164477,
+        "wall": 1796741366676
+      },
+      {
+        "stage": "reject-emitted",
+        "monoUs": 28164981,
+        "wall": 1796741366677
+      },
+      {
+        "stage": "response-written",
+        "monoUs": 28165137,
+        "wall": 1796741366677
+      },
+      {
+        "stage": "proc-exit",
+        "monoUs": 28203910,
+        "wall": 1796741366716
+      }
+    ],
+    "classification": {
+      "class": "clean-ordered",
+      "rationale": [
+        "writer closed AND unlink completed before the keyed 413 was emitted — ordered cleanup observed"
+      ]
+    },
+    "identity": {
+      "originatingSha": "dfcd440ca7d3bdb68731d3ead5c9aec9a46ab6ee",
+      "ref": "server.js uploadBinary seam (sealed candidate 7a6eb2a4, D-08 anchor-equivalent)",
+      "stage": "upload-binary-seam",
+      "attemptId": "164-flk06-ci-1796741365710",
+      "effectiveLimitMb": 1,
+      "rejectEmittedStamp": {
+        "monoUs": 28164981,
+        "wall": 1796741366677
+      },
+      "responseWrittenStamp": {
+        "monoUs": 28165137,
+        "wall": 1796741366677
+      }
+    },
+    "identityMissing": [],
+    "coverage": {
+      "observed": [
+        "unlink-complete (upload-preload chronology plane)",
+        "reject-emitted (upload-preload chronology plane)",
+        "response-written (upload-preload chronology plane)",
+        "overflow-detect with byte count (WriteStream destroy tap)",
+        "artifact presence sampled at the reject instant (driver sidecar plane)"
+      ],
+      "unknown": [],
+      "rightCensored": [],
+      "plane": {
+        "chronology": "upload-preload observer (in-process taps)",
+        "artifact": "driver-side artifact dir samples",
+        "response": "http.ServerResponse seam (reject-emitted / response-written stamps)"
+      }
+    },
+    "problems": [],
+    "droppedObserverRows": 0,
+    "countsToward": "diagnosis-budget(P6) slot null/30"
+  }
+}

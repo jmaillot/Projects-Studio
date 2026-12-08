@@ -507,30 +507,25 @@ Omitted — this is not a rename/refactor/migration phase. Phase 165 adds diagno
 | A5 | The 165 driver should be a copy-and-reseal rather than an import of the 158 module | Pattern 3 | Importing drags 158-scoped paths, anchor `91f0fc8f`, and sealed evidence paths that Phase 165 must not touch |
 | A6 | The `predicate` allowlist can be widened to the `:715`/`:756` predicates if evidence demands it | Code Examples | The 158 classifier rejects non-`D89_PREDICATE` bundles as `invalid`; a red at those sites would be discarded unless the 165 driver widens it |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **What exactly counts as "representative CI load" for a proof slot?**
+All five are resolved into the plan set — each one has a scheduled venue, not a leftover. Where a question genuinely needed the owner, it is bound to a named **blocking** checkpoint instead of being left open.
+
+1. **What exactly counts as "representative CI load" for a proof slot?** — **RESOLVED by scheduling.** The whole-suite shape is the watch AND proof shape (dispatch-only `d89-proof.yml`, one job per slot), recorded on every row (`shape`, `venue`). The owner's confirmation of that shape is the FIRST task of 165-04 — a `checkpoint:decision` with `gate="blocking"` whose outcome is recorded as an `engine-scope-decision` row carrying `shapeConfirmation`; no slot is dispatched before that row exists.
    - What we know: both historical reds fired in the ordinary `build` job's `npm test` (full suite, 4-vCPU runner); every isolated/paired campaign produced 0/33 reds.
-   - What's unclear: whether a *slot* must be a whole `npm test` suite, or whether a restore-family-load slot on a real runner is enough.
-   - Recommendation: make the whole-suite shape the **watch and proof** shape (a 20-job matrix, one job per slot, in a dispatch-only workflow); use the free `build` job observation from each dispatch as additional watch slots. Record the shape on every row so a later reviewer cannot mistake one for the other. Get the owner's confirmation at the plan's first checkpoint, because it sets the cost (≈20 × 9 min of runner time).
+   - Residual: if the owner names a different shape at the checkpoint, the plan records it on the row and spends the budget on that shape instead — the decision is taken, not deferred.
 
-2. **Does the export `claimRun` gate deserve a dedicated discriminator?**
-   - What we know: `runExport` returns `{ ok: false, code: 'backupRunInProgress' }` if any other export is mid-stage in the same server process ([VERIFIED: export/backup.js:172-182]); a failure there produces `restoreSnapshotFailed` and *no* `snapshot_tag`, which reproduces the exact observed signature (`errors: []`, predicate never true).
-   - What's unclear: whether two exports can overlap inside one fresh `DATA_DIR` server (Boot B's own backup run completed before the trigger, so the naive answer is "no").
-   - Recommendation: capture `restore_runs.error` and the `backup_runs` row set at timeout — they cost one extra read each and settle it definitively.
+2. **Does the export `claimRun` gate deserve a dedicated discriminator?** — **RESOLVED by decision: no new probe.** 165-03 Task 1 requires the H-A row to state whether the bundle actually carries the `restore_runs.error` column and the timeout-instant `backup_runs` row set; where those reads are absent the cell is `partially` at most, and the note must say so rather than upgrade an absent field into a confirmation. Adding a new capture probe would be a new experimental variable on a diagnosis instrument, which the sealed contract bars.
+   - What we know: `runExport` returns `{ ok: false, code: 'backupRunInProgress' }` if another export is mid-stage in the same server process; a failure there reproduces the observed signature (`errors: []`, predicate never true).
+   - What's unclear: whether two exports can overlap inside one fresh `DATA_DIR` server.
 
-3. **How do the PG legs attach to a seam that is `DatabaseSync`-only?**
-   - What we know: the instance test reads the SQLite file directly (`openReader(srv)` → `new DatabaseSync(srv.dbPath)`); the PG dual-engine surface in the restore family is `test/backup-restore-fullcycle-e2e.test.mjs`, gated on `POSTGRES_TEST_URL` **and** `MINIO_TEST_URL`.
-   - What's unclear: whether D-02's "PG legs ride the adapter like 161-02/03" means (a) 20/20 on the restore family under `DB_URL` with Docker PG, (b) a smaller PG contrast batch, or (c) SQLite-only proof (163's D-10 precedent, justified because the poll predicate is engine-neutral SQL).
-   - Recommendation: ask the owner at plan-phase; default to **SQLite 20/20 as the SC1/SC4 bar** plus a PG contrast batch on the restore family, with any shortfall recorded honestly (never a matrix/mock substitute — 161's D-29/D-31 discipline).
+3. **How do the PG legs attach to a seam that is `DatabaseSync`-only?** — **RESOLVED at the 165-04 Task 1 blocking checkpoint** (`checkpoint:decision`, `gate="blocking"`): the owner confirms twenty sealed SQLite CI proof slots plus a Docker-PG contrast batch on the restore family (option A), twenty per engine with a contract amendment (option B), or SQLite-only with an explicit deferral (option C). The adopted default is A; the outcome is recorded as `engine-scope-decision` and every downstream row is read against it.
+   - What we know: the instance test opens the SQLite file directly; the restore family's PG surface is gated on `POSTGRES_TEST_URL` (**and** `MINIO_TEST_URL` for the full-cycle e2e file).
+   - Consequence in the plans: the PostgreSQL contrast venue is `test/pg-matrix.test.mjs` + `test/copy-sqlite-to-pg.test.mjs` under `POSTGRES_TEST_URL`, and `named` on a contrast row is read in the venue's own terms (`namedCases`), because the DatabaseSync-only instance case cannot exist in a PG venue.
 
-4. **Should the 164 `flk06-diagnosis` job be gated by a dispatch input?**
-   - What we know: it is `event_name`-gated only, so every 165 dispatch re-runs it.
-   - Recommendation: if the proof matrix lives in its own workflow (recommended), leave 164's job untouched and eat the cost only on the handful of watch dispatches; otherwise add a `lane` input with a deviation row.
+4. **Should the 164 `flk06-diagnosis` job be gated by a dispatch input?** — **RESOLVED: untouched.** The proof matrix lives in its own workflow (`d89-proof.yml`, 165-02 Task 2); the 164 job's `if:` is sealed and is not edited, and its cost on the handful of watch dispatches is declared in the plan instead. No deviation row for the 164 job is needed.
 
-5. **Local induced capture at exhaustion: is it even reachable?**
-   - What we know: the single 158 induction was consumed on a setup defect (Boot A failed to start, `ERR_MODULE_NOT_FOUND: @office-kit/xlsx`) and the contract says a failed induction stays an auditable gap, not a second induction. D-06 says induced capture only at budget exhaustion **with explicit owner authorization**.
-   - Recommendation: predeclare the induced shape's *fix* (the `d89Induce` `node_modules` symlink derivation already exists, dormant, in the 158 driver) so a second induction cannot fail the same way — but do not plan to use it, and never let it substitute for the CI capture.
+5. **Local induced capture at exhaustion: is it even reachable?** — **RESOLVED by D-06: not planned.** Induced capture happens only at budget exhaustion with explicit owner authorization; the plan's exhaustion path records one `budget-exhausted` row (SC1 OPEN) and escalates BLOCKED (165-02 Task 3), and never re-extends the consumed 158 C4 induction in the background — the predeclared induced *fix* stays dormant until an owner authorizes it.
 
 ## Sources
 

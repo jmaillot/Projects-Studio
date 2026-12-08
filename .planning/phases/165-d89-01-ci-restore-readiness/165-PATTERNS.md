@@ -1,8 +1,8 @@
 # Phase 165: D89-01 CI Restore Readiness — Pattern Map
 
 **Mapped:** 2026-12-08
-**Files analyzed:** 10 authored / modified (5 new diagnostics, 2 CI surfaces, 2 phase docs, 1 conditional-forbidden test) + 4 runtime-generated evidence files
-**Analogs found:** 10 / 10 (every authored file has a tracked, same-role analog)
+**Files analyzed:** 11 authored / modified (5 new diagnostics, 3 CI surfaces, 2 phase docs, 1 conditional-forbidden test) + 4 runtime-generated evidence files
+**Analogs found:** 11 / 11 (every authored file has a tracked, same-role analog)
 
 > Every analog path below was verified git-tracked (`git ls-files --error-unmatch`) this session. No `.gsd/`, `node_modules/` or other gitignored mirror path is referenced anywhere in this document.
 >
@@ -20,6 +20,7 @@
 | `.planning/phases/165-…/diagnostics/pins.json` *(conditional — only if a clean-tree pin is needed beyond the manifest)* | sealed config (clean-tree file pins) | n/a | `164-…/diagnostics/pins.json` | exact |
 | `.github/workflows/ci.yml` (**modified** — add `d89-diagnosis` job + allowlist-deviation ledger row) | CI job definition | request-response (dispatch → job → artifact) | `ci.yml:166-198` — the `flk06-diagnosis` job | exact |
 | `.github/workflows/d89-proof.yml` (**new**, recommended by research §Pattern 1 cost caveat) | CI workflow (dispatch-only proof matrix) | batch (20 parallel slot jobs) | `.github/workflows/pages.yml` (standalone workflow idiom) **+** `ci.yml` job block shape | role-match |
+| `.github/workflows/d89-ab.yml` (**new** — 165-03 Task 3, the SC3 matched A/B venue: dispatch-only, observer-free, lint-free) | CI workflow (single-job, one `arm` input, before/after) | request-response (dispatch → job → log/TAP artifact) | `.github/workflows/d89-proof.yml` (§7 shape, but one job and no matrix) **+** `ci.yml` `build` steps minus `lint`/`format:check` | role-match |
 | `.planning/phases/165-…/165-DIAGNOSIS.md` | documentation (sealed gate note) | n/a | `163-…/163-DIAGNOSIS.md` **+** `164-…/164-DIAGNOSIS.md` | exact |
 | `.planning/phases/165-…/165-PROOF.md` *(only if SC4 closes)* | documentation (sealed proof record) | n/a | `164-…/164-PROOF.md` | exact |
 | `test/restore-instance.test.mjs` (**DO NOT MODIFY before the capture**) | test (the seam under diagnosis) | request-response + polling | itself — protected-source identity | forbidden-until-capture (see §Shared Patterns → Protected sources) |
@@ -666,6 +667,28 @@ const row = await pollDb(ro2, db => {
 `audit contract` must report `timeoutMs: 60000` = **3/0** and `setTimeout(tick, 40)` = **1/2** before and after the phase, and `git diff <anchor> -- test/restore-instance.test.mjs` must stay empty. RESEARCH.md Anti-Pattern #1: editing this file to "enrich the bundle" destroys the unchanged-baseline premise and the protected-source identity. The bundle is already sufficient post-`40d7655a`.
 
 **Sibling the diagnosis must discriminate against** — `test/restore-routes.test.mjs:405-441`, `timeoutMs = 20000`, `withDb` per tick. A bundle with `deadlineMs: 20000` is the sibling and must never count toward SC1 (classifier already handles this: `topology: 'sibling'`).
+
+---
+
+### 11. `.github/workflows/d89-ab.yml` — (new, dispatch-only matched A/B venue)
+
+**Analog:** `.github/workflows/d89-proof.yml` (§7) for the standalone `on: workflow_dispatch` idiom, artifact allowlist and observer-free discipline; the `build` job's step composition in `ci.yml:17-31` minus its linting steps for the job body.
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      arm:
+        type: choice
+        options: [before, after]
+        required: true
+```
+
+**Copy invariants:** `permissions: contents: read`; one job `ab` on `ubuntu-latest` with `timeout-minutes: 25`; `checkout@v7` with `fetch-depth: 0` (the arms are joined by SHAs); `setup-node@v7` + `node-version-file: .nvmrc` + `cache: npm`; `npm ci`; **no** `npm run lint` and **no** `npm run format:check` (both arms omit them identically — that omission is what lets the suite run and is recorded in `stepCompositionDigest`); `npm test`; `upload-artifact@v7` with `if: always()` and an explicit two-file `path:` list (step log + TAP summary), never `.`.
+
+**What makes it different from a diagnosis job:** zero observer — no `NODE_OPTIONS`, no `GSD_165_*`, no preload, no driver step. This is a behaviour contrast on shipped bytes. `audit ab --require-ab-workflow-inert --require-ab-observer-free` parses the file and fails on any extra trigger or any observer token.
+
+**Disclosure precondition:** an `allowlist-deviation` row naming this file plus a `gate-prerequisite` row (the ordinary `build` job cannot reach `npm test` at HEAD because `npm run lint` fails on `.planning/**`) must exist in the ledger BEFORE the file is created (165-03 Task 3).
 
 ---
 

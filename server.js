@@ -4699,39 +4699,66 @@ async function sweepStaleBackupRuns() {
   return marked;
 }
 
-/* Boot-time restore sweeps (Phase 89, 89-02, D-89-31): a crash mid-restore
-   leaves status='running' restore_runs rows AND a held restore_lock behind;
-   boot marks the rows interrupted (stage 'failed', honest error text — the
-   87 stale-sweep idiom) and releases the dead-run claims, BEFORE the first
-   restore trigger or scheduler tick can observe either. Both writes are
-   plain UPDATEs (no DDL — D-89-31: schema comes from boot runSchema only).
+/* Boot-time + in-process reaper restore sweeps (Phase 89, 89-02, 163-05
+   CR-01/WR-03, D-89-31): a crash mid-restore leaves status='running'
+   restore_runs rows AND a held restore_lock behind; the sweep marks dead
+   rows interrupted (stage 'failed', honest error text — the 87 stale-sweep
+   idiom) and releases stale claims, BEFORE the first restore trigger or
+   scheduler tick can observe either. Both writes are plain UPDATEs (no DDL
+   — D-89-31: schema comes from boot runSchema only).
 
-   Phase 163 (D-05): the release is DEAD-RUN-ONLY and liveness is read from
-   the restore_runs statuses AS THEY ARE — before the interrupted-marking
-   pass below. A claim whose token joins a row still status='running' is a
-   LIVE run's claim and is NEVER swept; crash leftovers (a token with no
-   run row, or joining a terminal row) are. A claim held over a row this
-   boot marks interrupted is released by the NEXT boot's pass (the row is
-   genuinely dead by then) — the D-89-1 refusals keep excluding in the
-   meantime, and the refusal 409's claim identity (restoreLockClaimIdentity)
-   makes the dead token visible for diagnosis. */
-async function sweepStaleRestoreRuns() {
+   Phase 163-05 (CR-01/WR-03): liveness is a PROCESS property, read from the
+   heartbeat — the owning process refreshes restore_lock.claimed_at with a
+   holder-checked CAS while it holds the claim (refreshRestoreClaim /
+   startRestoreHeartbeat at the lock seam). Liveness NEVER comes from
+   restore_runs.status: the old `running ⇒ live` proxy was the IN-02 false
+   equivalence — a crashed run's row is ALSO 'running', so the proxy kept
+   every crashed claim and then rewrote its row, destroying the signal (the
+   lock stayed claimed for the whole process lifetime).
+
+   Order matters — MARK FIRST, RELEASE SECOND (releasing first would erase
+   the token the marking gate joins on):
+   - the marking pass is gated: a status='running' row is marked interrupted
+     ONLY when NO FRESH claim of that row's own id exists — a live sibling's
+     row is never rewritten (WR-03);
+   - the release pass is purely heartbeat-gated on the single lock row (no
+     join to restore_runs at all), so a crashed run's own running row can no
+     longer shield its claim (CR-01).
+
+   Assumptions: one live process per database on SQLite; NTP-synchronized
+   clocks for a shared-PG multi-instance. Cost when a claim is retained:
+   restores AND backup runs (manual 409 + scheduled skipped_overlap) stay
+   refused until the owner releases or the heartbeat goes stale — boot logs
+   that loudly. A crashed run's row is marked interrupted in the same pass
+   that releases its claim. */
+async function sweepStaleRestoreRuns({ nowMs = now() } = {}) {
+  const cutoff = nowMs - RESTORE_CLAIM_STALE_MS;
+  /* MARK FIRST (gated): a running row is preserved only if a FRESH claim of
+     its own id exists — one integer parameter, no DB-specific time functions
+     (engine-neutral, D-89-31). */
+  const marked =
+    (
+      await db.run(
+        `update restore_runs set status = 'interrupted', stage = 'failed', error = 'interrupted at boot', finished_at = ?
+          where status = 'running'
+            and not exists (select 1 from restore_lock where restore_lock.id = 1 and restore_lock.claimed_by = restore_runs.id and restore_lock.claimed_at > ?)`,
+        [nowMs, cutoff],
+      )
+    )?.changes || 0;
+  /* RELEASE SECOND (heartbeat-gated): claimed_at older than the stale bound
+     (or absent) — no status proxy anywhere. */
   const released =
     (
       await db.run(
         `update restore_lock set claimed_by = null, claimed_at = null
-          where claimed_by is not null
-            and not exists (select 1 from restore_runs r where r.id = restore_lock.claimed_by and r.status = 'running')`,
+          where id = 1 and claimed_by is not null and (claimed_at is null or claimed_at <= ?)`,
+        [cutoff],
       )
     )?.changes || 0;
-  const marked =
-    (
-      await db.run(
-        "update restore_runs set status = 'interrupted', stage = 'failed', error = 'interrupted at boot', finished_at = ? where status = 'running'",
-        [now()],
-      )
-    )?.changes || 0;
-  return { marked, released };
+  /* The token still claimed after the pass (or null) — boot turns a
+     retained claim into a loud logWarn (the silent-outage half of CR-01). */
+  const retained = (await db.get('select claimed_by from restore_lock where id = 1'))?.claimed_by ?? null;
+  return { marked, released, retained };
 }
 
 /* 87-03 failure/recovery email transitions (D-14..D-17). Called from the
@@ -7311,6 +7338,11 @@ async function handleApi(req, res, url) {
       if (typeof body.token !== 'string' || !body.token) return fail(res, 400, 'tokenRequired', 'A non-empty restore claim token is required');
       return json(res, 200, { refreshed: await refreshRestoreClaim(body.token, Number.isFinite(body.at) ? body.at : now()) });
     }
+    /* 163-05: the sweep is otherwise unreachable mid-process (boot + the
+       reaper are its only production callers) — the probe drives it with an
+       explicit clock so the same-process reap is deterministic (body.now
+       omitted → the sweep's own now() default applies). */
+    if (body?.action === 'sweep') return json(res, 200, { sweep: await sweepStaleRestoreRuns({ nowMs: body.now }) });
     if (body?.action === 'lockRow') return json(res, 200, { lock: await db.get('select id, claimed_by, claimed_at from restore_lock where id = 1') });
     if (body?.action === 'emit') {
       const event = body.event && typeof body.event === 'object' ? body.event : {};
@@ -15559,6 +15591,28 @@ async function main() {
   const restoreSweep = await sweepStaleRestoreRuns();
   if (restoreSweep.marked) logInfo(`restore run sweep: marked ${restoreSweep.marked} stale running restore(s) interrupted`);
   if (restoreSweep.released) logInfo(`restore lock sweep: released ${restoreSweep.released} stale claim(s)`);
+  /* 163-05 (CR-01/D-06 spirit): a claim that SURVIVED the sweep is loud —
+     its heartbeat is still fresh, so a live process owns it; the retention
+     costs restores AND backup runs until the owner releases or the
+     heartbeat goes stale. The silent outage is impossible. */
+  if (restoreSweep.retained) {
+    logWarn(
+      `restore lock sweep: claim ${restoreSweep.retained} RETAINED (heartbeat still fresh) — restores AND backup runs stay refused until the owner releases or the heartbeat goes stale`,
+    );
+  }
+  /* 163-05 (CR-01): the in-process reaper — a crash seconds before this
+     boot heals inside THIS boot: every RESTORE_CLAIM_STALE_MS / 4 the sweep
+     re-runs, so a stale heartbeat releases its claim within one stale bound
+     (no second restart). Boot-hygiene idiom: unref'd + caught, and logInfo
+     ONLY when it acted (no per-tick spam). */
+  setInterval(() => {
+    sweepStaleRestoreRuns()
+      .then(s => {
+        if (s.marked) logInfo(`restore run sweep: marked ${s.marked} stale running restore(s) interrupted`);
+        if (s.released) logInfo(`restore lock sweep: released ${s.released} stale claim(s)`);
+      })
+      .catch(err => logWarn(`restore lock reaper: ${err?.message || err}`));
+  }, RESTORE_CLAIM_STALE_MS / 4).unref();
   /* D-89-32 (89-03): crash hygiene mirrors the backup-staging sweep — boot
      clears BACKUPS_DIR/restore-staging orphans left by a crashed preview/
      restore before the first one can observe them. */

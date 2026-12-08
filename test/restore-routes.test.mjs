@@ -142,7 +142,9 @@ test('89-02 boot sweep: planted running restore_runs rows become interrupted/fai
 });
 
 test('89-02 boot sweep: a planted claimed restore_lock is released', async () => {
-  const t0 = Date.now() - 60_000;
+  /* 163-05: unambiguously stale (> 4x the 120s RESTORE_CLAIM_STALE_MS bound)
+     — the heartbeat-gated sweep treats now-60s as a LIVE claim. */
+  const t0 = Date.now() - 600_000;
   const run = await bootTwice(db => {
     db.prepare('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1').run('user-stale', t0);
   });

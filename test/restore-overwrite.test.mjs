@@ -930,9 +930,12 @@ test('163-02 (D-02/D-03): a second attempt by the SAME user cannot free attempt 
   }
 });
 
-/* ---------- Phase 163 (D-05): dead-run-only boot sweep cells ----------
+/* ---------- Phase 163-05 (CR-01/WR-03): heartbeat-gated boot sweep cells ----------
    Plant via a first-boot DB, boot again (the sweep runs before the first
-   trigger can observe anything), assert lock + runs through a fresh reader. */
+   trigger can observe anything), assert lock + runs through a fresh reader.
+   Liveness = a process refreshing claimed_at (the heartbeat), NEVER a
+   restore_runs status: stale claims heal in ONE boot, fresh claims are
+   retained loudly (D-05/WR-03), and the reaper re-runs in-process. */
 const bootWithPlants = async (plants, env = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-ow-sweep-'));
   const first = await startServer({ dataDir: dir, env });
@@ -959,23 +962,39 @@ const plantRunRow = (db, { id, status, stage = 'restoring', startedAt }) =>
   db
     .prepare('insert into restore_runs (id, scope, trigger, status, stage, started_at, created_at) values (?,?,?,?,?,?,?)')
     .run(id, '{}', 'import_new', status, stage, startedAt, startedAt);
-const plantClaim = (db, token) => db.prepare('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1').run(token, Date.now() - 60_000);
+/* 163-05: the stale cells must MEAN stale — the stamp is > 4x the 120s
+   RESTORE_CLAIM_STALE_MS bound, so the heartbeat-gated sweep treats every
+   planted claim as unambiguously stale. Cells needing a FRESH (live
+   process) shape plant their own explicit fresh stamp. */
+const plantClaim = (db, token) => db.prepare('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1').run(token, Date.now() - 600_000);
 
-test('163-02 (D-05): a held claim whose token joins a status=running restore_runs row is a LIVE run — the sweep never releases it (released=0); the stale row is still marked interrupted', async () => {
+/* 163-05 behavior test 2 (WR-03 fix — the expectation change is deliberate,
+   NOT a regression): the SAME crash shape but with a FRESH claimed_at — a
+   live process (possibly a sibling instance sharing a PG database) —
+   survives boot untouched: claim retained, row still status='running', no
+   interrupted-at-boot error, and the retention is LOUD at boot (logWarn
+   names the token + the operational cost). */
+test('163-05 (WR-03): a FRESH claim of its own running row is a live process — boot retains the claim, never marks the row, and logs the retention loudly', async () => {
+  const claimedAt = Date.now() - 30_000; // FRESH — well inside the 120s stale bound (a live heartbeat)
   const w = await bootWithPlants(db => {
-    plantRunRow(db, { id: '163-live-token', status: 'running', startedAt: Date.now() - 60_000 });
-    plantClaim(db, '163-live-token');
+    plantRunRow(db, { id: '163-live-token', status: 'running', startedAt: claimedAt });
+    db.prepare('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1').run('163-live-token', claimedAt);
   });
   try {
     assert.equal(
       w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by,
       '163-live-token',
-      'the live-run claim is untouched by the sweep (D-05: never release a live run\'s claim)',
+      'the live claim is untouched by the sweep (D-05: never release a fresh claim — WR-03)',
     );
-    assert.equal(w.ro.get('select claimed_at from restore_lock where id = 1').claimed_at != null, true, 'claimed_at rides with the untouched claim');
+    assert.equal(w.ro.get('select claimed_at from restore_lock where id = 1').claimed_at, claimedAt, 'claimed_at untouched at boot');
     const row = w.ro.get("select * from restore_runs where id = '163-live-token'");
-    assert.equal(row.status, 'interrupted', 'the stale running row is honestly marked interrupted (the unchanged 87 mark idiom)');
-    assert.ok(/interrupted at boot/.test(row.error || ''), 'the honest boot-interruption error text');
+    assert.equal(row.status, 'running', 'the live run row is NOT rewritten (WR-03 marking half)');
+    assert.equal(row.error, null, 'no interrupted-at-boot error on a live row');
+    assert.match(
+      w.srv.output(),
+      /claim 163-live-token RETAINED \(heartbeat still fresh\) — restores AND backup runs stay refused/,
+      'the retained claim is LOUD at boot (logWarn names the token + the cost, D-06 spirit)',
+    );
   } finally {
     await w.close();
   }
@@ -1007,27 +1026,39 @@ test('163-02 (D-05): a held claim whose token joins a DEAD (interrupted) row is 
   }
 });
 
-test('163-02 (D-05): crash-recovery contract — a claim held over a row marked interrupted by boot 1 is released by boot 2 (the mark-then-next-boot-release path)', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-ow-sweep2-'));
-  const first = await startServer({ dataDir: dir });
-  await first.stop();
-  {
-    const db = new DatabaseSync(path.join(dir, 'projects.db'));
-    plantRunRow(db, { id: '163-crash-token', status: 'running', startedAt: Date.now() - 60_000 });
-    plantClaim(db, '163-crash-token');
-    db.close();
-  }
-  const second = await startServer({ dataDir: dir });
-  await second.stop();
-  const third = await startServer({ dataDir: dir });
-  const ro = openReader(third);
+/* 163-05 behavior test 3 (CR-01 second half — no second restart): the fresh
+   claim from the WR-03 shape survives boot, then the SAME process reaps it
+   once its heartbeat crosses the stale bound — driving the sweep through
+   the probe with now = claimed_at + RESTORE_CLAIM_STALE_MS + 1 releases the
+   claim and marks the row in-process. Deterministic clock, never a wait. */
+test('163-05 (CR-01 reap): a live claim retained at boot is reaped by the SAME process once its heartbeat goes stale (no second restart)', async () => {
+  const claimedAt = Date.now() - 30_000; // FRESH at boot — a live heartbeat
+  const w = await bootWithPlants(
+    db => {
+      plantRunRow(db, { id: '163-05-reap-token', status: 'running', startedAt: claimedAt });
+      db.prepare('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1').run('163-05-reap-token', claimedAt);
+    },
+    { RESTORE_TEST_TOKEN: RESTORE_PROBE_TOKEN },
+  );
   try {
-    assert.equal(ro.get('select claimed_by from restore_lock where id = 1').claimed_by, null, 'boot 2 releases the claim whose row boot 1 marked dead');
-    assert.match(third.output(), /restore lock sweep: released 1 stale claim/, 'released counter surfaces');
+    assert.equal(
+      w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by,
+      '163-05-reap-token',
+      'the fresh claim survives boot (the WR-03 shape)',
+    );
+    const swept = await restoreProbe(w.srv, { action: 'sweep', now: claimedAt + 120_000 + 1 });
+    assert.equal(swept.status, 200, `probe sweep: ${JSON.stringify(swept.data)}`);
+    assert.equal(swept.data.sweep.released, 1, 'the stale heartbeat releases the claim — same process, no second boot');
+    assert.equal(swept.data.sweep.marked, 1, 'the dead row is marked in the same pass');
+    assert.equal(swept.data.sweep.retained, null, 'nothing is retained after the reap');
+    const row = w.ro.get("select * from restore_runs where id = '163-05-reap-token'");
+    assert.equal(row.status, 'interrupted', 'the row is marked interrupted by the in-process reap');
+    assert.ok(/interrupted at boot/.test(row.error || ''), 'honest boot-interruption error text');
+    const lock = w.ro.get('select claimed_by, claimed_at from restore_lock where id = 1');
+    assert.equal(lock.claimed_by, null, 'the claim is gone after the in-process reap');
+    assert.equal(lock.claimed_at, null, 'claimed_at cleared with the claim');
   } finally {
-    await ro.close();
-    await third.stop();
-    fs.rmSync(dir, { recursive: true, force: true });
+    await w.close();
   }
 });
 

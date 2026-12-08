@@ -14,7 +14,8 @@
  * Fixed verb vocabulary (later tasks/plans add verbs):
  *   reseal-manifest | conditions | watch | audit capture | audit anchor
  *   (Task 2 adds: selftest classify|preload, controls, audit controls,
- *    audit contract; Task 3 adds: audit preflight, audit budget)
+ *    audit contract; Task 3 adds: audit preflight, audit budget;
+ *    165-02 Task 1 adds: capture ci, audit ci, record)
  */
 import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -1310,6 +1311,284 @@ async function cmdAuditBudget(args) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Task 1 (165-02): CI watch capture + audit ci + record              */
+/* ------------------------------------------------------------------ */
+
+const CI_DIR = path.join(EVIDENCE_DIR, 'ci');
+const CI_YML = path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml');
+const PROOF_YML = path.join(REPO_ROOT, '.github', 'workflows', 'd89-proof.yml');
+
+/* Full attest block — the D-07 / 160-CONTRACTS §D89-01 D-12 identity set:
+ * bundle identity + restore-run coordinates + HEAD pin + runner identity.
+ * head/candidateAnchor give the SHA pin; the GITHUB_* fields give run,
+ * attempt, job, event, ref — so a CI observation always carries identity
+ * and is never an anonymous red. */
+function buildAttest() {
+  return {
+    head: fsGitHead(),
+    candidateAnchor: (loadManifest() || {}).anchorSha ?? null,
+    node: process.version,
+    platform: `${process.platform}/${process.arch}`,
+    runner: process.env.RUNNER_NAME ?? 'unknown-runner',
+    runnerImage: process.env.ImageOS ? `${process.env.ImageOS}-${process.env.ImageVersion ?? '?'}` : 'unknown-image',
+    githubRunId: process.env.GITHUB_RUN_ID ? Number(process.env.GITHUB_RUN_ID) : null,
+    githubRunAttempt: process.env.GITHUB_RUN_ATTEMPT ? Number(process.env.GITHUB_RUN_ATTEMPT) : null,
+    githubJob: process.env.GITHUB_JOB ?? null,
+    githubEventName: process.env.GITHUB_EVENT_NAME ?? null,
+    githubSha: process.env.GITHUB_SHA ?? null,
+    githubRef: process.env.GITHUB_REF ?? null,
+  };
+}
+
+function jsonlLineCount(file) {
+  if (!fs.existsSync(file)) return 0;
+  return fs.readFileSync(file, 'utf8').split('\n').filter(l => l.trim()).length;
+}
+
+/* Preflight for the CI capture: anchor (manifest drift both directions),
+ * poll-contract counts, budget declaration — all BEFORE launching. */
+async function ciCapturePreflightProblems() {
+  const problems = [];
+  const manifest = requireManifest();
+  problems.push(...validateManifestAgainstFrozen(manifest).map(p => `manifest-drift:${p}`));
+  const counts = contractCountsPure();
+  if (counts.timeout60000.instance !== POLL_INVARIANTS.timeout60000.instance
+    || counts.timeout60000.routes !== POLL_INVARIANTS.timeout60000.routes) problems.push('contract:timeout60000-drift');
+  if (counts.tick40.instance !== POLL_INVARIANTS.tick40.instance
+    || counts.tick40.routes !== POLL_INVARIANTS.tick40.routes) problems.push('contract:tick40-drift');
+  const { rows, corruptLine } = readJsonl(ATTEMPTS);
+  if (corruptLine) problems.push('attempts-ledger-corrupt');
+  else {
+    const decls = rows.filter(r => r.kind === 'budget-declaration');
+    if (decls.length !== 1) problems.push(`budget-declaration:${decls.length}!=1`);
+  }
+  return problems;
+}
+
+/* VERB: capture ci — the CI half of the watch instrument. Runs INSIDE the
+ * dispatch-only d89-diagnosis job on the real runner: preflight first,
+ * then the slot's sealed fullSuite recipe with the preload observer
+ * attached, raw-outcome-before-interpretation, classification, and a
+ * redaction-asserted report + preload copy written into the run directory
+ * for artifact upload (T-165-06: explicit path list upstream, never `.`). */
+async function cmdCaptureCI(args) {
+  const slotIdx = args.indexOf('--slot');
+  const shapeIdx = args.indexOf('--shape');
+  const outIdx = args.indexOf('--out');
+  const slotId = slotIdx !== -1 ? args[slotIdx + 1] : null;
+  const shape = shapeIdx !== -1 ? args[shapeIdx + 1] : null;
+  const outPath = outIdx !== -1 ? path.resolve(REPO_ROOT, args[outIdx + 1]) : null;
+  if (!slotId || !shape || !outPath) {
+    console.error('usage: capture ci --slot <ID> --shape full-suite --out <report.json>');
+    process.exit(2);
+  }
+  if (!process.env.CI) {
+    console.error('FATAL: capture ci refuses outside a CI runner — the observation must happen where the divergence occurs, never simulated locally and presented as CI (D-03/D-04)');
+    process.exit(2);
+  }
+  const manifest = requireManifest();
+  const spec = (manifest.watchSlots || []).find(s => s.id === slotId);
+  if (!spec) fail(`slot ${slotId} is not declared in the sealed manifest (watchSlots) — ad-hoc slots are refused`);
+  if (spec.shape !== shape) fail(`shape ${shape} does not match the sealed slot shape ${spec.shape}`);
+  const problems = await ciCapturePreflightProblems();
+  if (problems.length) {
+    for (const p of problems) console.error(`CI_CAPTURE_PREFLIGHT_PROBLEM: ${p}`);
+    process.exit(1);
+  }
+  const recipe = FROZEN_RECIPES[spec.recipe];
+  if (!recipe) fail(`recipe ${spec.recipe} is not frozen`);
+  const { rows, corruptLine } = readJsonl(ATTEMPTS);
+  if (corruptLine) fail('attempts ledger corrupt');
+  const guard = guardSlotReservation({
+    rows, slotId,
+    recipeHash: sha256(stableJson(recipe)),
+    recipeArgv: recipe.argv.join(' '),
+  });
+  if (!guard.ok) {
+    recordRefusal(slotId, guard.reason);
+    process.exit(1);
+  }
+
+  const runId = process.env.GITHUB_RUN_ID ?? 'unknown-run';
+  const runDir = path.join(CI_DIR, String(runId));
+  fs.mkdirSync(runDir, { recursive: true });
+  const capacityStartLine = jsonlLineCount(CAPACITY);
+  const attest = buildAttest();
+
+  if (!acquireLaneLock()) fail('another campaign holds the execution lock');
+  let exit;
+  let tap;
+  let classification;
+  try {
+    const rawDir = path.join(RAW_DIR, slotId);
+    if (fs.existsSync(rawDir)) fail(`raw dir ${rawDir} already exists (raw evidence is never overwritten)`);
+    const startedAtUtc = utcNow();
+    appendLedger(ATTEMPTS, {
+      kind: 'watch-intent', lane: 'd89', slotId,
+      shape: spec.shape, venue: spec.venue,
+      recipeId: recipe.id, recipeHash: sha256(stableJson(recipe)),
+      argv: recipe.argv,
+      isTracer: false, basis: null,
+      attest, sourceBefore: sourceIdentity(),
+      provenance: 'natural-watch', startedAtUtc,
+    });
+    exit = await launchRecipe({
+      recipe, slotId, rawDir, provenance: 'natural-watch',
+      extraEnv: {
+        NODE_OPTIONS: `--import ${PRELOAD_PATH}`,
+        GSD_165_TRACE: '1',
+        GSD_165_TRACE_JSONL: path.join(rawDir, 'events-preload.jsonl'),
+        GSD_165_SHAPE: spec.shape,
+        GSD_165_SLOT: slotId,
+      },
+    });
+    const stdout = fs.readFileSync(exit.stdoutPath, 'utf8');
+    /* raw outcome recorded BEFORE any interpretation */
+    appendLedger(ATTEMPTS, {
+      kind: 'watch-outcome-raw', lane: 'd89', slotId,
+      shape: spec.shape, venue: spec.venue, attest,
+      exitCode: exit.exitCode, signal: exit.signal, watchdogFired: exit.watchdogFired,
+      durationMs: exit.durationMs, ownedPid: exit.ownedPid, lingering: !attestNoLingering(exit.ownedPid),
+      rawRefs: {
+        stdout: path.relative(REPO_ROOT, exit.stdoutPath),
+        stderr: path.relative(REPO_ROOT, exit.stderrPath),
+        stdoutSha256: fileDigest(exit.stdoutPath),
+        stderrSha256: fileDigest(exit.stderrPath),
+        preloadJsonl: path.relative(REPO_ROOT, path.join(rawDir, 'events-preload.jsonl')),
+      },
+      sourceAfter: sourceIdentity(),
+      startedAtUtc: exit.startedAtUtc, endedAtUtc: exit.endedAtUtc,
+    });
+    tap = parseTapForCase(stdout, { caseSubstr: D89_CASE_SUBSTR });
+    const bundle = parseD89Bundle(stdout);
+    classification = bundle.ok
+      ? classifyD89Capture({ bundle: bundle.bundle, provenance: 'natural' })
+      : { grade: 'no-bundle', reason: bundle.reason };
+    appendLedger(ATTEMPTS, {
+      kind: 'watch-outcome', lane: 'd89', slotId,
+      shape: spec.shape, venue: spec.venue,
+      provenance: 'natural', stage: 'watch', attest,
+      tap: { executed: tap.executed, pass: tap.pass, fail: tap.fail, namedSeen: tap.namedSeen, namedFailed: tap.namedFailed },
+      classification, credit: 'none',
+      startedAtUtc: exit.startedAtUtc, endedAtUtc: exit.endedAtUtc,
+    });
+  } finally {
+    releaseLaneLock();
+  }
+
+  const report = {
+    lane: 'd89', verb: 'capture ci', slotId,
+    shape: spec.shape, venue: spec.venue, recipeId: recipe.id,
+    attest,
+    exitCode: exit.exitCode, signal: exit.signal,
+    watchdogFired: exit.watchdogFired, durationMs: exit.durationMs,
+    tap: { executed: tap.executed, pass: tap.pass, fail: tap.fail, namedSeen: tap.namedSeen, namedFailed: tap.namedFailed, skipCount: tap.skipCount },
+    classification,
+    capacityStartLine,
+    capacityFile: '.planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl',
+    provenance: 'imported-ci',
+    startedAtUtc: exit.startedAtUtc, endedAtUtc: exit.endedAtUtc,
+  };
+  try { assertRedacted(report); } catch (err) {
+    console.error(`FATAL: ci capture redaction violation: ${err.message}`);
+    process.exit(1);
+  }
+  fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
+  const preloadSrc = path.join(RAW_DIR, slotId, 'events-preload.jsonl');
+  try { fs.copyFileSync(preloadSrc, path.join(path.dirname(outPath), 'events-preload.jsonl')); } catch { /* no events file — report carries the join */ }
+  console.log(`CI_CAPTURE_OK slot=${slotId} exit=${exit.exitCode} named=${tap.namedSeen}/${tap.namedFailed} classification=${classification.grade}${classification.reason ? ` (${classification.reason})` : ''}`);
+}
+
+/* Isolate one top-level job block from a workflow YAML (2-space indent):
+ * lines from `  <job>:` to the next 2-space-indented sibling key. */
+function extractJobBlock(text, jobKey) {
+  const lines = text.split('\n');
+  const start = lines.findIndex(l => new RegExp(`^  ${jobKey}:`).test(l));
+  if (start === -1) return null;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^  [A-Za-z][A-Za-z0-9_-]*:/.test(lines[i])) { end = i; break; }
+  }
+  return lines.slice(start, end).join('\n');
+}
+
+/* VERB: audit ci — mechanical repudiation guard (T-165-07): the ordinary
+ * `build` job block must carry ZERO instrumentation, and the d89-diagnosis
+ * job must stay event-gated on workflow_dispatch. Task 2 adds the proof
+ * workflow inertness + observer-freedom flags (T-165-08). */
+function cmdAuditCI(args) {
+  const requireBuild = args.includes('--require-build-uninstrumented');
+  const requireProofInert = args.includes('--require-proof-workflow-inert');
+  const requireProofObserverFree = args.includes('--require-proof-observer-free');
+  const problems = [];
+  if (requireBuild) {
+    const s = fs.readFileSync(CI_YML, 'utf8');
+    const build = extractJobBlock(s, 'build');
+    if (build === null) problems.push('build-job-block-not-found');
+    else {
+      for (const tok of ['NODE_OPTIONS', 'GSD_165_', 'd89-preload', 'diagnostics/driver.mjs']) {
+        if (build.includes(tok)) problems.push(`build-block-instrumented:${tok}`);
+      }
+    }
+    const d89 = extractJobBlock(s, 'd89-diagnosis');
+    if (d89 === null) problems.push('d89-diagnosis-job-missing');
+    else if (!/if:\s*github\.event_name == 'workflow_dispatch'/.test(d89)) problems.push('d89-diagnosis-not-dispatch-gated');
+  }
+  if (requireProofInert || requireProofObserverFree) {
+    const s = fs.readFileSync(PROOF_YML, 'utf8');
+    const lines = s.split('\n');
+    const onIdx = lines.findIndex(l => /^on:\s*$/.test(l));
+    if (onIdx === -1) problems.push('proof-on-block-missing');
+    else {
+      let end = lines.length;
+      for (let i = onIdx + 1; i < lines.length; i++) {
+        if (/^[A-Za-z]/.test(lines[i])) { end = i; break; }
+      }
+      const onBlock = lines.slice(onIdx, end).join('\n');
+      if (!/^\s*workflow_dispatch:/.test(onBlock)) problems.push('proof-workflow-dispatch-trigger-missing');
+      for (const trig of ['pull_request', 'push:', 'schedule:', 'release:', 'watch_']) {
+        if (onBlock.includes(trig)) problems.push(`proof-extra-trigger:${trig}`);
+      }
+    }
+    if (requireProofObserverFree) {
+      for (const tok of ['NODE_OPTIONS', 'GSD_165_', 'd89-preload']) {
+        if (s.includes(tok)) problems.push(`proof-observer-token:${tok}`);
+      }
+    }
+  }
+  if (problems.length) {
+    for (const p of problems) console.error(`AUDIT_CI_PROBLEM: ${p}`);
+    process.exit(1);
+  }
+  console.log(`AUDIT_CI_OK buildUninstrumented=${requireBuild} proofInert=${requireProofInert} proofObserverFree=${requireProofObserverFree}`);
+}
+
+/* VERB: record — durable, redaction-asserted append of an externally
+ * observed row (allowlist-deviation, ci-build, intent, budget-exhausted,
+ * release-sequencing, …). The row kind must be allowlisted for the
+ * attempts ledger; the payload is validated for redaction exactly like
+ * driver-internal rows. */
+function cmdRecord(args) {
+  const kindIdx = args.indexOf('--kind');
+  const fileIdx = args.indexOf('--file');
+  const kind = kindIdx !== -1 ? args[kindIdx + 1] : null;
+  const file = fileIdx !== -1 ? args[fileIdx + 1] : null;
+  if (!kind || !file) {
+    console.error('usage: record --kind <row-kind> --file <json>');
+    process.exit(2);
+  }
+  let row;
+  try { row = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (err) {
+    fail(`record: unreadable json (${err.message})`);
+  }
+  if (row.kind && row.kind !== kind) fail(`record: file kind ${row.kind} != --kind ${kind}`);
+  row.kind = kind;
+  row.lane = row.lane ?? 'd89';
+  appendLedger(ATTEMPTS, row);
+  console.log(`RECORD_OK kind=${kind}`);
+}
+
+/* ------------------------------------------------------------------ */
 /* fixed argv dispatch (V5: ad-hoc argv refused)                      */
 /* ------------------------------------------------------------------ */
 
@@ -1319,7 +1598,9 @@ async function main() {
   if (cmd === 'reseal-manifest') return cmdResealManifest();
   if (cmd === 'conditions') return cmdConditions(args.slice(1));
   if (cmd === 'watch') return cmdWatch(args.slice(1));
+  if (cmd === 'capture' && args[1] === 'ci') return cmdCaptureCI(args.slice(2));
   if (cmd === 'audit' && args[1] === 'capture') return cmdAuditCapture(args.slice(2));
+  if (cmd === 'audit' && args[1] === 'ci') return cmdAuditCI(args.slice(2));
   if (cmd === 'audit' && args[1] === 'anchor') return cmdAuditAnchor();
   if (cmd === 'audit' && args[1] === 'controls') return cmdAuditControls(args.slice(2));
   if (cmd === 'audit' && args[1] === 'contract') return cmdAuditContract();
@@ -1328,7 +1609,8 @@ async function main() {
   if (cmd === 'selftest' && args[1] === 'classify') return cmdSelftestClassify();
   if (cmd === 'selftest' && args[1] === 'preload') return cmdSelftestPreload();
   if (cmd === 'controls') return cmdControls();
-  console.error('usage: driver.mjs {reseal-manifest|conditions|watch|audit capture|audit anchor|audit controls|audit contract|audit preflight|audit budget|selftest classify|selftest preload|controls}');
+  if (cmd === 'record') return cmdRecord(args.slice(1));
+  console.error('usage: driver.mjs {reseal-manifest|conditions|watch|capture ci|audit capture|audit ci|audit anchor|audit controls|audit contract|audit preflight|audit budget|selftest classify|selftest preload|controls|record}');
   process.exit(2);
 }
 

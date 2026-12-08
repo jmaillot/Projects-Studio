@@ -6,9 +6,16 @@ on:
     tags: ['v*']
   pull_request:
   # 164-03 / D-09: manual dispatch host for the identically instrumented
-  # FLK-06 diagnosis job below. Inert unless explicitly dispatched; never a
-  # proof slot (D-08).
-  workflow_dispatch: {}
+  # FLK-06 diagnosis job below — and, from 165-02 (D-03/D-04), the D89
+  # watch instrument (d89-diagnosis job below) whose slot is selected by
+  # the `slot` input. Inert unless explicitly dispatched; never a proof
+  # slot (D-08).
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'D89 watch slot id from the sealed manifest (D89W-01..D89W-06)'
+        required: false
+        default: D89W-01
 
 permissions:
   contents: read
@@ -194,5 +201,51 @@ jobs:
           path: |
             .planning/phases/164-flk-06-upload-completion-cleanup/evidence/ci-run-report.json
             .planning/phases/164-flk-06-upload-completion-cleanup/evidence/ci-preload.jsonl
+          retention-days: 7
+          if-no-files-found: warn
+
+  # 165-02 / D-03/D-04: dispatch-only D89 watch instrument — runs the
+  # restore-instance named case INSIDE a full-suite load on the real runner
+  # (the venue and shape in which both historical reds fired). Same
+  # disclosure discipline as flk06-diagnosis: inert on every push/PR/tag
+  # trigger; diagnosis only, never a proof slot (D-08). Capacity pre/post
+  # bracket the capture (SC1 measures temp storage + runner capacity); the
+  # artifact path list is an explicit four-file allowlist, never `.` (the
+  # T-164-07 rule). Disclosure row: 165-02 allowlist-deviation (ci.yml),
+  # written before this edit.
+  d89-diagnosis:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Capacity pre-sample (D-03)
+        run: node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs conditions --out .planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl --phase pre
+      - name: Traced D89 watch capture (D-03/D-04)
+        run: |
+          set -o pipefail
+          RUN_DIR=.planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${GITHUB_RUN_ID}
+          mkdir -p "$RUN_DIR"
+          node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs capture ci --slot ${{ inputs.slot }} --shape full-suite --out "$RUN_DIR/report.json" 2>&1 | tee "$RUN_DIR/driver-stdout.log"
+      - name: Capacity post-sample (D-03)
+        if: always()
+        run: node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs conditions --out .planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl --phase post
+      - name: Upload D89 watch report + raw preload JSONL + capacity + driver stdout
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: d89-watch-${{ inputs.slot }}
+          path: |
+            .planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${{ github.run_id }}/report.json
+            .planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${{ github.run_id }}/events-preload.jsonl
+            .planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl
+            .planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${{ github.run_id }}/driver-stdout.log
           retention-days: 7
           if-no-files-found: warn

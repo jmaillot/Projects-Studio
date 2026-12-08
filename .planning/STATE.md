@@ -115,10 +115,10 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-08T20:32:30.221Z
-**Stopped at:** Completed 165-04-PLAN.md (designed BLOCKED recorded honestly: no candidate, budgets untouched, SC1-SC4 all OPEN/deferred, release deferred to orchestrator)
+**Last session:** 2026-12-08T21:xx (phase close + re-grade)
+**Stopped at:** Phase 165 executed end-to-end (all 4 plans), VERIFICATION.md written (partial, SC1-SC4 OPEN), release v3.25.0 shipped (docker-publish success), classifier false-negative fixed + re-grade recorded (v3.25.1, v3.25.2)
 **Resume file:** None
 
-**Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).
-**Next action:** Owner approval, then `/gsd-plan-phase 160`.
-**Recent commits:** see git log (v3.23 shipped 2026-12-07; tag pending per PROJECT.md note).
+**Last action:** 165-REGRADE.md committed — legIsFull now accepts the live journal_mode object shape; all six retained hunt bundles re-grade full+repairedSeamPass (venue local, never SC1); sealed ledgers untouched.
+**Next action:** OWNER: (1) re-adjudicate the sealed diagnosis by amendment (new full-grade local evidence exists) or leave OPEN; (2) authorize the CI re-capture that could actually credit SC1 (budget exhausted — extend, single re-capture, or D-06 induced); (3) Gap 3: retain parsed bundle in CI artifacts (driver-side). Phase 167 covers trigger retirement only for `fixed` items.
+**Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.

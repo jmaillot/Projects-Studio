@@ -462,10 +462,10 @@ maybe('pg matrix: restore_lock CAS claim/release behaves identically to sqlite u
         return r.json();
       });
 
-    assert.equal((await probe({ action: 'claim', userId: 'pg-user-1' })).claimed, true, 'first claim wins on pg');
-    assert.equal((await probe({ action: 'claim', userId: 'pg-user-2' })).claimed, false, 'second claim rejected while held (CAS on pg)');
-    assert.equal((await probe({ action: 'release', userId: 'pg-user-2' })).released, false, 'non-holder release rejected on pg');
-    assert.equal((await probe({ action: 'release', userId: 'pg-user-1' })).released, true, 'holder release succeeds on pg');
+    assert.equal((await probe({ action: 'claim', token: 'pg-user-1' })).claimed, true, 'first claim wins on pg');
+    assert.equal((await probe({ action: 'claim', token: 'pg-user-2' })).claimed, false, 'second claim rejected while held (CAS on pg)');
+    assert.equal((await probe({ action: 'release', token: 'pg-user-2' })).released, false, 'non-holder release rejected on pg');
+    assert.equal((await probe({ action: 'release', token: 'pg-user-1' })).released, true, 'holder release succeeds on pg');
     const freed = await probe({ action: 'lockRow' });
     assert.equal(freed.lock.claimed_by, null, 'row freed after holder release');
     assert.equal(freed.lock.claimed_at, null, 'claimed_at cleared with the claim');

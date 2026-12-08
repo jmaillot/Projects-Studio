@@ -6936,14 +6936,20 @@ async function hasInstanceRole(userId, capability) {
    — atomic on BOTH engines, no per-engine advisory locks (D-89-31). The
    release is holder-checked; stale claims are released at boot
    (sweepStaleRestoreRuns). No DDL ever runs near the lock — the table
-   comes from boot runSchema only. */
-async function claimRestoreLock(userId) {
-  const res = await db.run('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1 and claimed_by is null', [userId, now()]);
+   comes from boot runSchema only.
+
+   Phase 163 (D-01/D-02): the claimant is the attempt's own run-id token —
+   each restore attempt claims and releases by its restore_runs id, so two
+   attempts by the same user can never free each other's lock. Only the
+   stored VALUE changed; the WHERE clauses below are byte-identical to the
+   89-02 CAS (the WHERE clause IS the compare-and-set — no DDL, D-89-31). */
+async function claimRestoreLock(token) {
+  const res = await db.run('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1 and claimed_by is null', [token, now()]);
   return res.changes === 1;
 }
 
-async function releaseRestoreLock(userId) {
-  const res = await db.run('update restore_lock set claimed_by = null, claimed_at = null where id = 1 and claimed_by = ?', [userId]);
+async function releaseRestoreLock(claimant) {
+  const res = await db.run('update restore_lock set claimed_by = null, claimed_at = null where id = 1 and claimed_by = ?', [claimant]);
   return res.changes === 1;
 }
 
@@ -7205,8 +7211,11 @@ async function handleApi(req, res, url) {
       return fail(res, 404, 'notFound', 'Not found');
     }
     const body = await readJson(req).catch(() => ({}));
-    if (body?.action === 'claim') return json(res, 200, { claimed: await claimRestoreLock(String(body.userId ?? '')) });
-    if (body?.action === 'release') return json(res, 200, { released: await releaseRestoreLock(String(body.userId ?? '')) });
+    /* Phase 163 (D-01/D-02, Pitfall 2): the shim rides the SAME token seam
+       as the routes — `token` is the attempt's run-id-backed claimant. No
+       userId-keyed release path survives anywhere. */
+    if (body?.action === 'claim') return json(res, 200, { claimed: await claimRestoreLock(String(body.token ?? '')) });
+    if (body?.action === 'release') return json(res, 200, { released: await releaseRestoreLock(String(body.token ?? '')) });
     if (body?.action === 'lockRow') return json(res, 200, { lock: await db.get('select id, claimed_by, claimed_at from restore_lock where id = 1') });
     if (body?.action === 'emit') {
       const event = body.event && typeof body.event === 'object' ? body.event : {};
@@ -12013,13 +12022,16 @@ async function handleApi(req, res, url) {
       return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
     }
     /* Claim SYNCHRONOUSLY before firing: a lost claim is a refused trigger,
-       never a second pipeline against a held lock (D-89-31 CAS). */
-    const claimed = await claimRestoreLock(user.id);
+       never a second pipeline against a held lock (D-89-31 CAS). Phase 163
+       (D-01/D-02, Pitfall 1): the attempt token (= the run id) is generated
+       FIRST and claims the lock — the attempt owns its own claim, and the
+       start event below carries the same id. */
+    const restoreRunId = uid();
+    const claimed = await claimRestoreLock(restoreRunId);
     if (!claimed) {
       await auditBackupTask(user, 'restore_refused:restoreInProgress');
       return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
     }
-    const restoreRunId = uid();
     await emitRestoreRunEvent({
       kind: 'start',
       runId: restoreRunId,
@@ -12049,7 +12061,7 @@ async function handleApi(req, res, url) {
       ftpConfig: FTP.enabled ? FTP.config() : null, // the 98-04 read-back seam — restore fetches an ftp_uploaded archive via the 97 client
       smbConfig: SMB.enabled ? SMB.config() : null, // the 100-05 read-back seam — restore fetches an smb_uploaded archive via the 99 client
       source: reqSource ?? undefined, // Phase 104 (RSRC-02): explicit source rides into the unit → resolveRestoreSource opts
-      releaseLock: () => releaseRestoreLock(user.id),
+      releaseLock: () => releaseRestoreLock(restoreRunId), // the attempt's own token (Phase 163 D-01/D-02)
     }).catch(err => logWarn(`restore run ${restoreRunId}: ${err?.message || err}`)); // resolve-by-design — belt-and-braces only
     await auditBackupTask(user, 'restore_started:import_new', null, scope.kind);
     logInfo(`restore run started: ${restoreRunId} (${scope.kind}) by ${user.email}`);
@@ -12139,12 +12151,15 @@ async function handleApi(req, res, url) {
       await auditBackupTask(user, 'restore_refused:restoreInProgress');
       return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
     }
-    const claimed = await claimRestoreLock(user.id);
+    /* Phase 163 (D-01/D-02, Pitfall 1): the attempt token (= the run id) is
+       generated FIRST and claims the lock — the attempt owns its own claim,
+       and the start event below carries the same id. */
+    const restoreRunId = uid();
+    const claimed = await claimRestoreLock(restoreRunId);
     if (!claimed) {
       await auditBackupTask(user, 'restore_refused:restoreInProgress');
       return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
     }
-    const restoreRunId = uid();
     await emitRestoreRunEvent({
       kind: 'start',
       runId: restoreRunId,
@@ -12169,7 +12184,7 @@ async function handleApi(req, res, url) {
       smbConfig: SMB.enabled ? SMB.config() : null, // the 100-05 read-back seam — DR fetches an smb_uploaded archive via the 99 client
       source: reqSource ?? undefined, // Phase 104 (RSRC-02): explicit source rides into the unit → resolveRestoreSource opts
       operator: { id: user.id, email: user.email },
-      releaseLock: () => releaseRestoreLock(user.id),
+      releaseLock: () => releaseRestoreLock(restoreRunId), // the attempt's own token (Phase 163 D-01/D-02)
     }).catch(err => logWarn(`instance restore run ${restoreRunId}: ${err?.message || err}`)); // resolve-by-design — belt-and-braces only
     await auditBackupTask(user, 'restore_started:instance', null, 'instance');
     logInfo(`instance restore run started: ${restoreRunId} by ${user.email}`);
@@ -12313,12 +12328,15 @@ async function handleApi(req, res, url) {
       await auditBackupTask(user, 'restore_refused:restoreInProgress');
       return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
     }
-    const claimed = await claimRestoreLock(user.id);
+    /* Phase 163 (D-01/D-02, Pitfall 1): the attempt token (= the run id) is
+       generated FIRST and claims the lock — the attempt owns its own claim,
+       and the start event below carries the same id. */
+    const restoreRunId = uid();
+    const claimed = await claimRestoreLock(restoreRunId);
     if (!claimed) {
       await auditBackupTask(user, 'restore_refused:restoreInProgress');
       return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
     }
-    const restoreRunId = uid();
     await emitRestoreRunEvent({
       kind: 'start',
       runId: restoreRunId,
@@ -12351,7 +12369,7 @@ async function handleApi(req, res, url) {
       smbConfig: SMB.enabled ? SMB.config() : null,
       s3Config: S3.enabled ? S3.config() : null, // 2026-11-27 UAT: the overwrite s3 twin needs the 88-01 seam like import_new/DR
       source: reqSource ?? undefined, // Phase 104 (RSRC-02): explicit source rides into the unit → resolveRestoreSource opts
-      releaseLock: () => releaseRestoreLock(user.id),
+      releaseLock: () => releaseRestoreLock(restoreRunId), // the attempt's own token (Phase 163 D-01/D-02)
     }).catch(err => logWarn(`overwrite restore run ${restoreRunId}: ${err?.message || err}`)); // resolve-by-design — belt-and-braces only
     await auditBackupTask(user, 'restore_started:overwrite', null, projectScope ? 'project' : 'workspace');
     logInfo(`overwrite restore run started: ${restoreRunId} (${projectScope ? `project ${targetProjectId} in ${targetId}` : targetId}) by ${user.email}`);

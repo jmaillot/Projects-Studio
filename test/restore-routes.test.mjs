@@ -171,16 +171,16 @@ const probe = (srv, body) =>
 
 const bootProbe = async () => startServer({ env: { RESTORE_TEST_TOKEN: RESTORE_TOKEN } });
 
-test('89-02 CAS: claim succeeds on a free lock; a second claim for another user fails leaving the row unchanged', async () => {
+test('89-02 CAS: claim succeeds on a free lock; a second claim while held fails leaving the row unchanged (Phase 163: the probe rides the token seam — the body field is the claimant token)', async () => {
   const srv = await bootProbe();
   try {
-    const first = await probe(srv, { action: 'claim', userId: 'user-1' });
+    const first = await probe(srv, { action: 'claim', token: 'user-1' });
     assert.equal(first.data.claimed, true, 'first claim wins on a free lock');
     const row1 = await probe(srv, { action: 'lockRow' });
     assert.equal(row1.data.lock.claimed_by, 'user-1');
     assert.ok(Number.isInteger(row1.data.lock.claimed_at), 'claimed_at stamped as epoch-ms');
 
-    const second = await probe(srv, { action: 'claim', userId: 'user-2' });
+    const second = await probe(srv, { action: 'claim', token: 'user-2' });
     assert.equal(second.data.claimed, false, 'second claim rejected while held (CAS)');
     const row2 = await probe(srv, { action: 'lockRow' });
     assert.equal(row2.data.lock.claimed_by, 'user-1', 'row unchanged by the refused claim');
@@ -193,21 +193,21 @@ test('89-02 CAS: claim succeeds on a free lock; a second claim for another user 
 test('89-02 CAS: release is holder-checked — a non-holder release leaves the claim intact', async () => {
   const srv = await bootProbe();
   try {
-    await probe(srv, { action: 'claim', userId: 'user-1' });
-    const wrong = await probe(srv, { action: 'release', userId: 'user-2' });
+    await probe(srv, { action: 'claim', token: 'user-1' });
+    const wrong = await probe(srv, { action: 'release', token: 'user-2' });
     assert.equal(wrong.data.released, false, 'non-holder release rejected');
     const intact = await probe(srv, { action: 'lockRow' });
     assert.equal(intact.data.lock.claimed_by, 'user-1', 'claim survives the non-holder release');
 
-    const right = await probe(srv, { action: 'release', userId: 'user-1' });
+    const right = await probe(srv, { action: 'release', token: 'user-1' });
     assert.equal(right.data.released, true, 'holder release succeeds');
     const freed = await probe(srv, { action: 'lockRow' });
     assert.equal(freed.data.lock.claimed_by, null);
     assert.equal(freed.data.lock.claimed_at, null);
 
-    const again = await probe(srv, { action: 'release', userId: 'user-1' });
+    const again = await probe(srv, { action: 'release', token: 'user-1' });
     assert.equal(again.data.released, false, 'release on a free lock reports false');
-    const reclaim = await probe(srv, { action: 'claim', userId: 'user-3' });
+    const reclaim = await probe(srv, { action: 'claim', token: 'user-3' });
     assert.equal(reclaim.data.claimed, true, 'lock re-claimable after release');
   } finally {
     await srv.stop();
@@ -331,7 +331,7 @@ test('89-02 mutual exclusion: a held restore lock refuses the manual backup trig
     assert.equal(runs.length, 0, 'no backup run row created — no export started');
 
     /* With the lock free, the same operator fires normally (no behavior change). */
-    await probe(srv, { action: 'release', userId: 'restorer-1' });
+    await probe(srv, { action: 'release', token: 'restorer-1' });
     const started = await op.post('/api/backup/runs', { scope: { kind: 'instance' } });
     assert.equal(started.status, 200, `free-lock trigger: ${JSON.stringify(started.data)}`);
     assert.match(started.data.runId, UUID_RE, 'free lock behaves exactly as before');

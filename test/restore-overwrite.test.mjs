@@ -885,6 +885,25 @@ test('89-05 overwrite route (BKRST-03): Backup Operator + exact CURRENT target n
   }
 });
 
+test('163-02 tracer (D-01/D-02): one overwrite attempt claims with its own run-id token, runs green, and releases by that token end-to-end', async () => {
+  const w = await bootOverwriteWorld();
+  try {
+    const res = await w.op.post('/api/backup/restore/overwrite', { runId: w.backupRunId, targetId: 'ws-ow', confirmName: w.targetName });
+    assert.equal(res.status, 200, `trigger: ${JSON.stringify(res.data)}`);
+    assert.match(res.data.runId, UUID_RE, 'the attempt token is the run id (D-01: backed by restore_runs.id)');
+    assert.equal(
+      w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by,
+      res.data.runId,
+      'the claimant IS the attempt token — one durable owner per attempt',
+    );
+    const done = await pollRoute(w.ro, db => db.get("select * from restore_runs where id = ? and status = 'done'", res.data.runId) ?? null);
+    assert.equal(done.trigger, 'overwrite', 'the run lands done');
+    assert.equal(w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by, null, 'the attempt released by its own token');
+  } finally {
+    await closeWorld(w, w.ro);
+  }
+});
+
 test('89-05 overwrite route: near-miss confirmName (case / trailing space / substring) → keyed confirmPhraseMismatch + audited, ZERO state change (D-89-27 server-side re-validation)', async () => {
   const w = await bootOverwriteWorld();
   try {

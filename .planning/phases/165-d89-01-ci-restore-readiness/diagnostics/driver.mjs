@@ -1887,12 +1887,27 @@ function cmdImportCI(args) {
     driverStdout: fs.existsSync(logArtifact) ? fileDigest(logArtifact) : null,
   };
 
-  /* 1. capacity rows first — the join must exist before the outcome row */
+  /* 1. capacity rows first — the join must exist before the outcome row.
+   * The artifact capacity file contains the committed local prefix plus
+   * this run's pre/post rows; dedup by content identity so the prefix is
+   * never re-imported (append-only, never duplicated). */
   const capRows = fs.readFileSync(capArtifact, 'utf8').split('\n').filter(l => l.trim()).map(l => ({
     ...JSON.parse(l),
     venue: 'ci-dispatch', runId, artifactSha256: artifactShas.capacity,
   }));
-  for (const r of capRows) appendRow(CAPACITY, r);
+  const localKey = r => stableJson((({ venue, runId: rid, artifactSha256, ...rest }) => rest)(r));
+  const known = new Set(readJsonl(CAPACITY).rows.map(localKey));
+  const importedRows = [];
+  for (const r of capRows) {
+    if (known.has(localKey(r))) continue; // committed prefix row — not a CI row
+    known.add(localKey(r));
+    appendRow(CAPACITY, r);
+    importedRows.push(r);
+  }
+  if (importedRows.length === 0) fail(`no new capacity rows in artifact — import refused (run ${runId}: an empty CI bracket is not a capture)`);
+  const preRow = importedRows.find(c => c.phase === 'pre');
+  const postRow = importedRows.find(c => c.phase === 'post');
+  if (!preRow || !postRow) fail(`artifact capacity has no pre/post bracket — import refused (run ${runId})`);
 
   /* 2. import-ci row */
   appendLedger(ATTEMPTS, {
@@ -1904,8 +1919,8 @@ function cmdImportCI(args) {
     exitCode: report.exitCode,
     artifactSha256s: artifactShas,
     capacityWindow: {
-      pre: capRows.find(c => c.phase === 'pre')?.wall ?? null,
-      post: capRows.find(c => c.phase === 'post')?.wall ?? null,
+      pre: preRow.wall,
+      post: postRow.wall,
     },
     startedAtUtc: report.startedAtUtc, endedAtUtc: report.endedAtUtc,
   });
@@ -1938,7 +1953,7 @@ function cmdImportCI(args) {
     classification: report.classification, credit: 'none',
     startedAtUtc: report.startedAtUtc, endedAtUtc: report.endedAtUtc,
   });
-  console.log(`IMPORT_CI_OK run=${runId} slot=${report.slotId} classification=${report.classification?.grade ?? 'unknown'}`);
+  console.log(`IMPORT_CI_OK run=${runId} slot=${report.slotId} capacityRows=${importedRows.length} classification=${report.classification?.grade ?? 'unknown'}`);
 }
 
 /* VERB: qualify — the sealed SC1 red gate. Credit exists ONLY for a

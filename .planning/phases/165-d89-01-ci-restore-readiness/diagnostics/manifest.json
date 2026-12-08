@@ -5,7 +5,7 @@
   "nodeMinMajor": 24,
   "frozenAtUtc": "2026-12-08T18:18:26Z",
   "sealedByPlan": "165-01",
-  "driverSha256": "cb93652158779042875d7f46d3efcc290878a2bd8a91b225abb739bfe0159659",
+  "driverSha256": "5b93413bd7e257f9054152fd17d6e7f2098b2657593390f101c6d1240b710e90",
   "recipes": {
     "isolatedInstance": {
       "id": "D89-165-ISOLATED-INSTANCE",

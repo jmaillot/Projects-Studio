@@ -933,16 +933,16 @@ test('163-02 (D-02/D-03): a second attempt by the SAME user cannot free attempt 
 /* ---------- Phase 163 (D-05): dead-run-only boot sweep cells ----------
    Plant via a first-boot DB, boot again (the sweep runs before the first
    trigger can observe anything), assert lock + runs through a fresh reader. */
-const bootWithPlants = async plants => {
+const bootWithPlants = async (plants, env = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-ow-sweep-'));
-  const first = await startServer({ dataDir: dir });
+  const first = await startServer({ dataDir: dir, env });
   await first.stop();
   if (plants) {
     const plantDb = new DatabaseSync(path.join(dir, 'projects.db'));
     plants(plantDb);
     plantDb.close();
   }
-  const second = await startServer({ dataDir: dir });
+  const second = await startServer({ dataDir: dir, env });
   const ro = openReader(second);
   return {
     srv: second,
@@ -1028,6 +1028,63 @@ test('163-02 (D-05): crash-recovery contract — a claim held over a row marked 
     await ro.close();
     await third.stop();
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/* =====================================================================
+   Phase 163-05 (CR-01/WR-03 liveness): process-attributable heartbeat at
+   the lock seam. The RESTORE_TEST_TOKEN probe is the observable surface —
+   claim → heartbeat refreshes claimed_at ONLY for the current holder →
+   release ends liveness → empty/missing tokens are refused. Every stamp
+   uses the probe's explicit `at` argument — never a wait on the 20s timer.
+   ===================================================================== */
+const RESTORE_PROBE_TOKEN = 'restore-overwrite-probe-token';
+const restoreProbe = (srv, body) =>
+  fetch(`${srv.base}/api/internal/restore-probe`, {
+    method: 'POST',
+    headers: { 'x-restore-token': RESTORE_PROBE_TOKEN, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then(async r => ({ status: r.status, data: await r.json().catch(() => null) }));
+
+test('163-05 heartbeat: the holder refresh advances claimed_at, a non-holder refresh is a no-op, release ends liveness, and an empty token is refused', async () => {
+  const w = await bootWithPlants(null, { RESTORE_TEST_TOKEN: RESTORE_PROBE_TOKEN });
+  try {
+    const token = '163-05-hb-token';
+    const at1 = T + 111; // deterministic stamp — explicit `at`, never a timer wait
+    /* behavior test 4: an empty/missing token is refused by the probe (never claims or refreshes '') */
+    const empty = await restoreProbe(w.srv, { action: 'heartbeat', token: '' });
+    assert.equal(empty.status, 400, `empty token refused: ${JSON.stringify(empty.data)}`);
+    assert.equal(empty.data.code, 'tokenRequired', 'the refusal names the missing token');
+    const missing = await restoreProbe(w.srv, { action: 'heartbeat' });
+    assert.equal(missing.status, 400, 'a missing token is refused too');
+
+    const claimed = await restoreProbe(w.srv, { action: 'claim', token });
+    assert.equal(claimed.data.claimed, true, `the probe claims through the seam: ${JSON.stringify(claimed.data)}`);
+    /* behavior test 1: a heartbeat refresh by the CURRENT holder advances claimed_at and returns true */
+    const refresh = await restoreProbe(w.srv, { action: 'heartbeat', token, at: at1 });
+    assert.equal(refresh.data.refreshed, true, `holder refresh returns true (changes === 1): ${JSON.stringify(refresh.data)}`);
+    const row1 = w.ro.get('select claimed_by, claimed_at from restore_lock where id = 1');
+    assert.equal(row1.claimed_by, token, 'the claim still belongs to the holder');
+    assert.equal(row1.claimed_at, at1, 'claimed_at advanced to the explicit stamp');
+
+    /* behavior test 2: a refresh by a NON-holder returns false and leaves claimed_by + claimed_at byte-identical */
+    const at2 = at1 + 5000;
+    const foreign = await restoreProbe(w.srv, { action: 'heartbeat', token: '163-05-foreign-token', at: at2 });
+    assert.equal(foreign.data.refreshed, false, 'a non-holder refresh returns false (changes === 0)');
+    const row2 = w.ro.get('select claimed_by, claimed_at from restore_lock where id = 1');
+    assert.equal(row2.claimed_by, token, 'claimed_by byte-identical after a foreign refresh');
+    assert.equal(row2.claimed_at, at1, 'claimed_at NOT revived or mutated by a foreign refresh (D-05/D-06)');
+
+    /* behavior test 3: release ends liveness — no heartbeat survives it */
+    const released = await restoreProbe(w.srv, { action: 'release', token });
+    assert.equal(released.data.released, true, 'the holder releases by its token');
+    const after = await restoreProbe(w.srv, { action: 'heartbeat', token, at: at2 });
+    assert.equal(after.data.refreshed, false, 'a heartbeat after release returns false');
+    const row3 = w.ro.get('select claimed_by, claimed_at from restore_lock where id = 1');
+    assert.equal(row3.claimed_by, null, 'the claim stays released');
+    assert.equal(row3.claimed_at, null, 'claimed_at stays null — no refresh survives the release');
+  } finally {
+    await w.close();
   }
 });
 

@@ -16,7 +16,10 @@
  *   (Task 2 adds: selftest classify|preload, controls, audit controls,
  *    audit contract; Task 3 adds: audit preflight, audit budget;
  *    165-02 Task 1 adds: capture ci, audit ci, record;
- *    165-02 Task 2 adds: capture --proof)
+ *    165-02 Task 2 adds: capture --proof;
+ *    165-02 Task 3 adds: hunt, import-ci, qualify --stage red;
+ *    165-03 adds: seal-diagnosis, audit diagnosis (+ --require-full-bundle),
+ *    qualify --stage green)
  */
 import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -38,6 +41,8 @@ const QUALIFICATION = path.join(EVIDENCE_DIR, 'qualification.jsonl');
 const EVIDENCE_MANIFEST = path.join(EVIDENCE_DIR, '165-EVIDENCE-MANIFEST.jsonl');
 const CAPACITY = path.join(EVIDENCE_DIR, 'capacity.jsonl');
 const MANIFEST_PATH = path.join(DIAG_DIR, 'manifest.json');
+const DIAGNOSIS_PATH = path.join(PHASE_DIR, '165-DIAGNOSIS.md');
+const GATED_PLANS = ['165-04'];
 const PRELOAD_PATH = path.join(DIAG_DIR, 'd89-preload.mjs');
 const REPO_ROOT = path.resolve(PHASE_DIR, '..', '..', '..');
 const INSTANCE_TEST = 'test/restore-instance.test.mjs';
@@ -1956,6 +1961,203 @@ function cmdImportCI(args) {
   console.log(`IMPORT_CI_OK run=${runId} slot=${report.slotId} capacityRows=${importedRows.length} classification=${report.classification?.grade ?? 'unknown'}`);
 }
 
+/* ------------------------------------------------------------------ */
+/* VERB: seal-diagnosis (165-03 Task 1) — manifest line-1 seal over    */
+/* the note's exact sha256. First seal = sealedKind 'diagnosis'; any   */
+/* later seal over changed bytes = 'amendment' (append-only chain).    */
+/* Idempotent when the digest is unchanged.                            */
+/* ------------------------------------------------------------------ */
+
+const REQUIRED_SECTIONS = {
+  signature: /SECTION:\s*signature/,
+  chronology: /SECTION:\s*chronology/,
+  hypothesis: /SECTION:\s*hypothesis/,
+  mechanism: /SECTION:\s*mechanism/,
+  'non-borrowing': /SECTION:\s*non-borrowing/,
+  budget: /SECTION:\s*budget/,
+};
+const MECHANISM_VERDICTS = new Set([
+  'provisioning-causal',
+  'provisioning-not-causal',
+  'indistinguishable-with-this-bundle',
+]);
+
+function cmdSealDiagnosis() {
+  const digest = fileDigest(DIAGNOSIS_PATH);
+  if (!digest) {
+    console.error('FATAL: 165-DIAGNOSIS.md missing — nothing to seal');
+    process.exit(1);
+  }
+  const lines = fs.existsSync(EVIDENCE_MANIFEST) ? fs.readFileSync(EVIDENCE_MANIFEST, 'utf8') : '';
+  const { rows, corruptLine } = readJsonl(EVIDENCE_MANIFEST);
+  if (corruptLine) {
+    console.error('FATAL: 165-EVIDENCE-MANIFEST.jsonl has a corrupt line — seal discipline requires a parseable manifest');
+    process.exit(1);
+  }
+  const seals = rows.filter(r => r.kind === 'seal' && (r.sealedKind === 'diagnosis' || r.sealedKind === 'amendment'));
+  if (seals.length > 0 && seals.at(-1).sha256 === digest) {
+    console.log(`SEAL_OK already sealed sha256=${digest} (idempotent no-op)`);
+    process.exit(0);
+  }
+  const seal = {
+    kind: 'seal',
+    lane: BOUNDARY,
+    sha256: digest,
+    sealedFile: '.planning/phases/165-d89-01-ci-restore-readiness/165-DIAGNOSIS.md',
+    sealedKind: seals.length === 0 ? 'diagnosis' : 'amendment',
+    gatedPlans: GATED_PLANS,
+    wall: new Date().toISOString(),
+    note: seals.length === 0
+      ? 'diagnosis seal (D-07): no product/test/workflow byte for D89-01 may land before this sealed diagnosis exists; any later edit of the note invalidates this seal and must be an append-only amendment (163/164 precedent); the note gates plan 165-04 and every 165-03 correction'
+      : 'amendment seal (append-only chain): pins the amended diagnosis bytes; earlier seal rows remain historical pins of prior note states',
+  };
+  assertRedacted(seal);
+  fs.writeFileSync(EVIDENCE_MANIFEST, `${JSON.stringify(seal)}\n${lines}`);
+  console.log(`SEAL_OK sha256=${digest} written as manifest line 1 (sealedKind=${seal.sealedKind}); gates ${GATED_PLANS.join('/')}`);
+}
+
+/* --------------------------- audit diagnosis -------------------------------
+ * Read-only audit of the sealed diagnosis note — never launches anything.
+ *   --require-gated                the note declares itself the GATE over plan 165-04.
+ *   --require-sections a,b,...     every named section marker present (HTML-comment anchors).
+ *   --require-mechanism-verdict    the note states `Mechanism verdict: <v>` with v in the
+ *                                  three-value vocabulary (D-05 falsifiability — a note
+ *                                  without a falsifiable verdict is refused).
+ *   --budget-check                 exactly one budget-declaration row, declaration == sealed
+ *                                  manifest budgets, watch/hunt consumption inside caps, and
+ *                                  zero proof rows in the diagnosis ledger (SC3/D-08 bar).
+ *   --require-full-bundle          SC1's basis is mechanical: the note's `Bundle ref:` line
+ *                                  resolves to EXACTLY ONE row in d89-attempts.jsonl. A
+ *                                  causal verdict (provisioning-causal /
+ *                                  provisioning-not-causal) requires that row to be
+ *                                  grade 'full' + repairedSeamPass true + topology
+ *                                  'instance-seam' at venue 'ci-dispatch' — otherwise the
+ *                                  audit refuses with SC1_OPEN (a degraded / sibling /
+ *                                  no-bundle / local row can never authorise a causal
+ *                                  verdict, and the budget-exhausted row has no bundle at
+ *                                  all). The `indistinguishable-with-this-bundle` verdict
+ *                                  requires the budget-exhausted row and is REFUSED when
+ *                                  the ref resolves to a full + repairedSeamPass row — a
+ *                                  distinguishing bundle in hand contradicts the verdict.
+ */
+
+function describeBundleRow(row) {
+  if (row.kind === 'budget-exhausted') return `budget-exhausted row (no bundle; sc1Status ${row.sc1Status ?? 'n/a'})`;
+  const c = row.classification ?? {};
+  return `${row.kind}/${row.slotId ?? '?'} grade=${c.grade ?? '?'} repairedSeamPass=${c.repairedSeamPass ?? '?'} topology=${c.topology ?? '?'} venue=${row.venue ?? '?'}`;
+}
+
+function cmdAuditDiagnosis(args) {
+  const problems = [];
+  const note = fs.existsSync(DIAGNOSIS_PATH) ? fs.readFileSync(DIAGNOSIS_PATH, 'utf8') : '';
+  if (!note) problems.push('165-DIAGNOSIS.md missing');
+
+  if (args.includes('--require-gated') && note) {
+    if (!/GATE/i.test(note)) problems.push('diagnosis note does not declare itself a GATE');
+    for (const plan of GATED_PLANS) {
+      if (!note.includes(plan)) problems.push(`diagnosis note does not declare the gate over ${plan}`);
+    }
+  }
+  if (args.includes('--require-sections') && note) {
+    const secIdx = args.indexOf('--require-sections');
+    const required = (args[secIdx + 1] ?? '').split(',').map(v => v.trim()).filter(Boolean);
+    for (const s of required) {
+      const re = REQUIRED_SECTIONS[s];
+      if (!re) problems.push(`unknown required section '${s}' (known: ${Object.keys(REQUIRED_SECTIONS).join(', ')})`);
+      else if (!re.test(note)) problems.push(`required section marker missing from the note: SECTION: ${s}`);
+    }
+  }
+  let verdict = null;
+  if (note) {
+    const m = note.match(/Mechanism verdict:\s*(\S+?)(?:\*+|\s|$)/);
+    if (!m) problems.push('diagnosis note does not state an explicit `Mechanism verdict:` line (D-05 falsifiability)');
+    else if (!MECHANISM_VERDICTS.has(m[1])) {
+      problems.push(`mechanism verdict '${m[1]}' is outside the three-value vocabulary (provisioning-causal | provisioning-not-causal | indistinguishable-with-this-bundle)`);
+    } else verdict = m[1];
+  }
+  if (args.includes('--require-mechanism-verdict') && note && !verdict) {
+    problems.push('--require-mechanism-verdict: note carries no in-vocabulary Mechanism verdict');
+  }
+
+  const digest = fileDigest(DIAGNOSIS_PATH);
+  const manifest = readJsonl(EVIDENCE_MANIFEST);
+  if (manifest.corruptLine) problems.push('165-EVIDENCE-MANIFEST.jsonl has a corrupt line');
+  else {
+    const seals = manifest.rows.filter(r => r.kind === 'seal' && (r.sealedKind === 'diagnosis' || r.sealedKind === 'amendment'));
+    const seal = seals[0]; // seal-diagnosis PREPENDS — line 1 is the latest seal
+    if (!seal) problems.push('manifest carries no diagnosis seal row');
+    else if (seal.sha256 !== digest) problems.push(`seal mismatch: latest seal ${seal.sha256} != current diagnosis sha256 ${digest} — append an amendment seal, never rewrite sealed content`);
+    if (seals.length > 0 && JSON.stringify(seals[0].gatedPlans) !== JSON.stringify(GATED_PLANS)) {
+      problems.push('seal row does not name the gated downstream plan(s)');
+    }
+    if (manifest.rows[0]?.kind !== 'seal') problems.push('seal is not manifest line 1');
+  }
+
+  if (args.includes('--require-full-bundle') && note && verdict) {
+    const refMatch = note.match(/^\s*Bundle ref:\s*(.+?)\s*(?:\*+)?$/m);
+    if (!refMatch) {
+      problems.push('note carries no `Bundle ref:` line — the gate must resolve its own evidence row, never trust prose');
+    } else {
+      const ref = refMatch[1].trim();
+      const { rows, corruptLine } = readJsonl(ATTEMPTS);
+      if (corruptLine) problems.push('attempts ledger corrupt');
+      else {
+        let matched;
+        if (ref === 'budget-exhausted') matched = rows.filter(r => r.kind === 'budget-exhausted');
+        else if (/^\d+$/.test(ref)) matched = rows.filter(r => r.kind === 'import-ci' && r.runId === Number(ref));
+        else matched = rows.filter(r => (r.kind === 'import-ci' || r.kind === 'watch-outcome') && r.slotId === ref);
+        if (matched.length === 0) problems.push(`Bundle ref '${ref}' resolves to NO ledger row in d89-attempts.jsonl`);
+        else if (matched.length > 1) problems.push(`Bundle ref '${ref}' resolves to ${matched.length} rows — an ambiguous evidence base is refused`);
+        else {
+          const row = matched[0];
+          const isFull = row.kind !== 'budget-exhausted'
+            && row.classification?.grade === 'full'
+            && row.classification?.repairedSeamPass === true
+            && row.classification?.topology === 'instance-seam'
+            && row.venue === 'ci-dispatch';
+          if (verdict === 'indistinguishable-with-this-bundle') {
+            if (isFull) problems.push(`Bundle ref '${ref}' resolves to a full+repairedSeamPass ci-dispatch bundle — a distinguishing bundle in hand contradicts the indistinguishable verdict; write the causal verdict instead`);
+            else if (row.kind !== 'budget-exhausted') problems.push(`indistinguishable verdict requires the Bundle ref to resolve to the budget-exhausted row; '${ref}' resolves to ${describeBundleRow(row)}`);
+          } else if (!isFull) {
+            problems.push(`SC1_OPEN: causal verdict '${verdict}' requires a full + repairedSeamPass + instance-seam bundle at venue ci-dispatch; the Bundle ref resolves to a ${describeBundleRow(row)}`);
+          }
+        }
+      }
+    }
+  }
+
+  if (args.includes('--budget-check')) {
+    const { rows, corruptLine } = readJsonl(ATTEMPTS);
+    if (corruptLine) problems.push('attempts ledger corrupt');
+    else {
+      const decls = rows.filter(r => r.kind === 'budget-declaration');
+      if (decls.length !== 1) problems.push(`budget-declaration rows: ${decls.length} != 1 (budgets are declared once, never extended)`);
+      else {
+        const decl = decls[0];
+        const manifest2 = loadManifest();
+        const sealed = manifest2?.budgets ?? {};
+        const declShape = {
+          watchDispatches: decl.watchDispatches, localHuntRuns: decl.localHuntRuns,
+          captureRows: decl.captureRows, proofSlots: decl.proofSlots, pgContrastRuns: decl.pgContrastRuns,
+        };
+        if (stableJson(declShape) !== stableJson(sealed)) problems.push('budget-declaration drift vs sealed manifest budgets');
+        const watchUsed = rows.filter(r => r.kind === 'import-ci').length;
+        const huntUsed = rows.filter(r => r.kind === 'hunt-outcome').length;
+        if (watchUsed > (decl.watchDispatches ?? 0)) problems.push(`watch dispatches consumed ${watchUsed} > sealed ${decl.watchDispatches}`);
+        if (huntUsed > (decl.localHuntRuns ?? 0)) problems.push(`local hunt runs consumed ${huntUsed} > sealed ${decl.localHuntRuns}`);
+      }
+      const proofInLedger = rows.filter(r => r.kind === 'proof' || r.kind === 'proof-slot' || r.kind === 'proof-outcome');
+      if (proofInLedger.length) problems.push(`SC3/D-08 conflation: ${proofInLedger.length} proof row(s) present in the diagnosis ledger`);
+    }
+  }
+
+  if (problems.length) {
+    console.error('DIAGNOSIS_AUDIT_REFUSED:\n  - ' + problems.join('\n  - '));
+    process.exit(1);
+  }
+  console.log(`DIAGNOSIS_AUDIT_OK seal=${digest} verdict=${verdict} gates=${GATED_PLANS.join(',')}`);
+}
+
 /* VERB: qualify — the sealed SC1 red gate. Credit exists ONLY for a
  * `classification.grade === 'full'` + `repairedSeamPass === true` bundle
  * from venue ci-dispatch. A local row is refused loudly (T-165-22); a
@@ -1968,7 +2170,34 @@ function cmdQualify(args) {
   const lane = laneIdx !== -1 ? args[laneIdx + 1] : null;
   const stage = stageIdx !== -1 ? args[stageIdx + 1] : null;
   const requireVenue = venueIdx !== -1 ? args[venueIdx + 1] : null;
-  if (lane !== 'd89' || stage !== 'red' || requireVenue !== 'ci-dispatch') {
+  if (lane !== 'd89') fail('usage: qualify --lane d89 --stage red|green [--require-venue ci-dispatch]');
+
+  /* --stage green (165-03): the fix gate. Refuses unless a fix-green row
+   * exists whose candidateSha equals GSD_FIX_CANDIDATE_SHA — the env var
+   * sourced from the corrected-SHA dispatch's own githubSha, never a local
+   * rev-parse. No fix-green row (e.g. after a no-correction-authorized
+   * branch) means this gate refuses — by construction. */
+  if (stage === 'green') {
+    const candidateSha = process.env.GSD_FIX_CANDIDATE_SHA ?? null;
+    if (!candidateSha) {
+      fail('qualify --stage green requires GSD_FIX_CANDIDATE_SHA (the corrected-SHA dispatch githubSha) — never unset, never a local rev-parse');
+    }
+    const q = readJsonl(QUALIFICATION);
+    if (q.corruptLine) fail('qualification ledger corrupt');
+    const greens = q.rows.filter(r => r.kind === 'fix-green' && r.candidateSha === candidateSha);
+    if (greens.length === 0) {
+      console.error(`QUALIFY_FAIL stage=green: no fix-green row with candidateSha ${candidateSha} — the green gate is NOT satisfied`);
+      process.exit(1);
+    }
+    appendLedger(QUALIFICATION, {
+      kind: 'qualify-verdict', lane, stage: 'green', candidateSha,
+      credited: { kind: 'fix-green', candidateSha },
+      at: utcNow(),
+    });
+    console.log(`QUALIFY_OK stage=green candidateSha=${candidateSha}`);
+    return;
+  }
+  if (stage !== 'red' || requireVenue !== 'ci-dispatch') {
     fail('usage: qualify --lane d89 --stage red --require-venue ci-dispatch');
   }
   const { rows, corruptLine } = readJsonl(ATTEMPTS);
@@ -2008,12 +2237,14 @@ async function main() {
   if (cmd === 'hunt') return cmdHunt(args.slice(1));
   if (cmd === 'import-ci') return cmdImportCI(args.slice(1));
   if (cmd === 'qualify') return cmdQualify(args.slice(1));
+  if (cmd === 'seal-diagnosis') return cmdSealDiagnosis();
 /* ------------------------------------------------------------------ */
 /* fixed argv dispatch (V5: ad-hoc argv refused)                      */
 /* ------------------------------------------------------------------ */
 
   if (cmd === 'audit' && args[1] === 'capture') return cmdAuditCapture(args.slice(2));
   if (cmd === 'audit' && args[1] === 'ci') return cmdAuditCI(args.slice(2));
+  if (cmd === 'audit' && args[1] === 'diagnosis') return cmdAuditDiagnosis(args.slice(2));
   if (cmd === 'audit' && args[1] === 'anchor') return cmdAuditAnchor();
   if (cmd === 'audit' && args[1] === 'controls') return cmdAuditControls(args.slice(2));
   if (cmd === 'audit' && args[1] === 'contract') return cmdAuditContract();
@@ -2023,7 +2254,7 @@ async function main() {
   if (cmd === 'selftest' && args[1] === 'preload') return cmdSelftestPreload();
   if (cmd === 'controls') return cmdControls();
   if (cmd === 'record') return cmdRecord(args.slice(1));
-  console.error('usage: driver.mjs {reseal-manifest|conditions|watch|capture ci|capture --proof|hunt|import-ci|qualify|audit capture|audit ci|audit anchor|audit controls|audit contract|audit preflight|audit budget|selftest classify|selftest preload|controls|record}');
+  console.error('usage: driver.mjs {reseal-manifest|conditions|watch|capture ci|capture --proof|hunt|import-ci|qualify|seal-diagnosis|audit capture|audit ci|audit diagnosis|audit anchor|audit controls|audit contract|audit preflight|audit budget|selftest classify|selftest preload|controls|record}');
   process.exit(2);
 }
 

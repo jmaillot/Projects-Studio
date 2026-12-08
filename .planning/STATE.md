@@ -5,15 +5,15 @@ milestone_name: Close Everything by Fixing
 current_phase: 165
 current_phase_name: D89-01 CI Restore Readiness
 status: planning
-stopped_at: Phase 164 complete, ready to plan Phase 165
-last_updated: "2026-12-08T16:25:58.854Z"
-state_head: 0dbd753b8ba993e81dfc277b6ae666b4a91e4a96
+stopped_at: Phase 165 context gathered
+last_updated: "2026-12-08T16:44:18.914Z"
+state_head: cd8e2c1705bd01736126f9d7dc1c06f22347205f
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 26
   completed_plans: 23
-  percent: 25
+  percent: 38
 ---
 
 # Project State — Projects Studio
@@ -33,7 +33,7 @@ progress:
 **Plan:** Not started
 **Status:** Ready to plan
 
-**Progress:**[███░░░░░░░] 25%
+**Progress:**[████░░░░░░] 38%
 
 ```
 [----------] 0/8 phases (v3.24)
@@ -103,9 +103,9 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-08T12:40:29.517Z
-**Stopped at:** Phase 164 complete, ready to plan Phase 165
-**Resume file:** .planning/phases/164-flk-06-upload-completion-cleanup/164-CONTEXT.md
+**Last session:** 2026-12-08T16:44:18.799Z
+**Stopped at:** Phase 165 context gathered
+**Resume file:** .planning/phases/165-d89-01-ci-restore-readiness/165-CONTEXT.md
 
 **Last action:** Roadmap for v3.24 written (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability).
 **Next action:** Owner approval, then `/gsd-plan-phase 160`.

@@ -108,10 +108,10 @@ None — discussion stayed within phase scope. UPL-01's disposition remains seal
 
 This is the single most valuable precondition finding of this research. The sealed FLK-06 contract requires **anchor-equivalent bytes** and identity fields (originating SHA/ref). This session verified:
 
-- `uploadBinary` body is **byte-identical** between the sealed candidate `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046` and current HEAD `6803f1f4` — extracting the function from `git show 7a6eb2a4:server.js` and from the working tree and diffing the two regions produced no output (exit 0). `[VERIFIED: git show 7a6eb2a4:server.js + diff of the extracted function, this session]`
+- `uploadBinary` body is **byte-identical** between the sealed candidate `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046` and HEAD `1bc49cfe` (coordinate refreshed at revision iteration 1; the earlier note cited the then-HEAD `6803f1f4`) — extracting the function from `git show 7a6eb2a4:server.js` and from the working tree and diffing the two regions produced no output. `[VERIFIED: git show 7a6eb2a4:server.js + diff of the extracted function, re-run at 1bc49cfe]`
 - `test/upload.test.mjs` is **byte-identical**: the same blob `48cdb9846b491305f704497ee9d5005795f4de25` at both refs (`git rev-parse 7a6eb2a4:test/upload.test.mjs` == `git hash-object test/upload.test.mjs`), and `git diff --stat 7a6eb2a4 HEAD -- test/upload.test.mjs` is empty. `[VERIFIED: git, this session]`
 - The three call-site lines are content-identical at both refs (only line numbers moved: backup `11868→12004`, file `14782→14927`, logo `14848→14993`; the 413 mapping `11896→12032`). `[VERIFIED: grep of both refs, this session]`
-- Working tree is clean at HEAD `6803f1f4`. `[VERIFIED: git status --porcelain (empty), this session]`
+- Working tree is clean at the planning HEAD `1bc49cfe`. `[VERIFIED: git status --porcelain (empty); git rev-parse --short HEAD, revision iteration 1]`
 
 Consequence for planning: the lane needs **no** release-identity dance (unlike Phase 161/162). The baseline-integrity refusal the rig must re-assert before every slot is simply `git status --porcelain` empty on the three allowlisted paths + `git hash-object` equality with the pinned blobs.
 
@@ -411,26 +411,32 @@ Cross-shape class rates (separate harnesses, same verbatim bytes):
 | A4 | Rewriting `164-DIAGNOSIS.md` after the fix lands is not required (163 precedent: the note is sealed and later amended append-only). | Open Questions | If the seal must also cover the post-fix proof, the plan needs an amendment step (163 Amendment 1-4 pattern). |
 | A5 | `MAX_UPLOAD_MB` / `BACKUP_UPLOAD_MB` fractional values are acceptable in tests (they are `Number(...)`, not `parseInt`). Verified by value read, not by an existing test. | Validation Architecture | If a config surface rounds them, per-caller overflow tests must use larger bodies instead — cheap to adjust, no product change. |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+Resolved at checker-revision iteration 1 against the six actual plans; each answer names the plan disposition that carries it so the questions are not re-opened during execution.
 
 1. **What diagnosis budget does the reopened cycle carry?**
    - What we know: the sealed contract's 31-slot budget is closed at `budget-exhaustion`; DEC-157-02-FLK-06 reopened no slots; the 2026-12-07 owner decision consumed the reopening trigger for a *fix*; CONTEXT D-07/D-08 fix neither a slot count nor a session-cycle count.
    - What's unclear: whether the owner expects a fresh bounded diagnosis budget recorded in the ledger.
    - Recommendation: the first plan predeclares `≤30 slots, ≤2 session-cycles, never extended mid-plan` (156/163 wording) **plus** the explicit note that these are diagnosis slots, separate from the 20/20 proof slots (P5/P6), and records the declaration as an append-only ledger row. If the owner has a different cap, it is a one-line amendment before any slot runs.
+   - **Resolution:** plan 164-01 Task 3 writes the predeclaration as one ledger row with per-row `slotConsumed` and an authorization column, predeclaring `≤30 slots, 2 session-cycles`. The allocation closes at 29 of 30 across the phase: 164-01 = 1, 164-02 = 21, 164-03 = 1 (CI), 164-04 = 6, 164-05/06 = 0 diagnosis. Authorization cites the owner decision at `.planning/STATE.md:79` (2026-12-07) and the cap shape from 156-ROUTE.md:149-152. Enforced by `audit budget --budget-max 30` in plans 02, 03 and 04.
 
 2. **Does the D-09 CI run need a workflow change?**
    - What we know: `gh` is authenticated (account `jmaillot`, `repo` scope) and `.github/workflows/ci.yml` exists; Phase 160's inventory row 5 resolved FLK-06 availability as `CONFIRMED (CI runner class)`. `[VERIFIED: gh auth status; .github/workflows/ listing, this session]`
    - What's unclear: whether the rig can be attached to an existing CI job without editing `ci.yml` (which is outside the product allowlist — a *planning* artifact path, so likely a workflow-file edit **is** outside the sealed allowlist and must be either (a) authorized as a diagnosis-side CI change with its own allowlist note, or (b) run as a manual dispatch that injects `NODE_OPTIONS`).
    - Recommendation: prefer `workflow_dispatch` with an env-injected preload (no `ci.yml` edit); if a `ci.yml` edit proves necessary, record it as an explicit allowlist deviation row in the diagnosis (163/161 precedent: deviations are recorded, never silently taken).
+   - **Resolution:** plan 164-03 opens with a `checkpoint:decision` offering a `workflow_dispatch` job, a reuse-existing-trigger attempt, or an explicit deferral; the executed branch records an `allowlist-deviation` row for `.github/workflows/ci.yml`, and the deferral branch records `ci-deferral` with `sc3Status:"OPEN"` plus a BLOCKED escalation (no local substitution).
 
 3. **Is "boundary upload" (SC2) exactly-at-cap?**
    - What we know: the cap test is `if (size > cap)`, so a body of exactly `cap` succeeds and `cap + 1` overflows. `[VERIFIED: server.js:14900]`
    - What's unclear: whether the plan must add an exactly-at-cap success cell per caller or one shared cell is enough.
    - Recommendation: one `cap` and one `cap + 1` cell per caller (cheap, and it pins that the fix did not narrow the accepted envelope).
+   - **Resolution:** plan 164-05 adds exactly one cap and one cap-plus-one cell per caller (3 file, 2 backup, 2 logo). Each boundary cell asserts only what the seam guarantees: the exact-cap body is not refused as too large (`status !== 413`, `code !== 'uploadTooLarge'`), and absence is asserted only where `uploadBinary`'s awaited unlink makes it a seam guarantee.
 
 4. **Should historical leftovers be reported, not swept?**
    - What we know: leaked `files/<uid>` orphans are never reclaimed by design (UPLOAD-05's "never swept" rule).
    - Recommendation: `164-DIAGNOSIS.md` records the class as a permanent-disk-leak consequence and explicitly scopes the phase to the creation path (no sweep — outside the allowlist).
+   - **Resolution:** plan 164-03 writes the leak section as required part (8) of `164-DIAGNOSIS.md`, scoped to the creation path with no sweep; `audit diagnosis --require-sections …leak…` refuses a note without it.
 
 ## Environment Availability
 

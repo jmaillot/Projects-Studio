@@ -930,6 +930,107 @@ test('163-02 (D-02/D-03): a second attempt by the SAME user cannot free attempt 
   }
 });
 
+/* ---------- Phase 163 (D-05): dead-run-only boot sweep cells ----------
+   Plant via a first-boot DB, boot again (the sweep runs before the first
+   trigger can observe anything), assert lock + runs through a fresh reader. */
+const bootWithPlants = async plants => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-ow-sweep-'));
+  const first = await startServer({ dataDir: dir });
+  await first.stop();
+  if (plants) {
+    const plantDb = new DatabaseSync(path.join(dir, 'projects.db'));
+    plants(plantDb);
+    plantDb.close();
+  }
+  const second = await startServer({ dataDir: dir });
+  const ro = openReader(second);
+  return {
+    srv: second,
+    ro,
+    dir,
+    close: async () => {
+      await ro.close();
+      await second.stop();
+      fs.rmSync(dir, { recursive: true, force: true });
+    },
+  };
+};
+const plantRunRow = (db, { id, status, stage = 'restoring', startedAt }) =>
+  db
+    .prepare('insert into restore_runs (id, scope, trigger, status, stage, started_at, created_at) values (?,?,?,?,?,?,?)')
+    .run(id, '{}', 'import_new', status, stage, startedAt, startedAt);
+const plantClaim = (db, token) => db.prepare('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1').run(token, Date.now() - 60_000);
+
+test('163-02 (D-05): a held claim whose token joins a status=running restore_runs row is a LIVE run — the sweep never releases it (released=0); the stale row is still marked interrupted', async () => {
+  const w = await bootWithPlants(db => {
+    plantRunRow(db, { id: '163-live-token', status: 'running', startedAt: Date.now() - 60_000 });
+    plantClaim(db, '163-live-token');
+  });
+  try {
+    assert.equal(
+      w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by,
+      '163-live-token',
+      'the live-run claim is untouched by the sweep (D-05: never release a live run\'s claim)',
+    );
+    assert.equal(w.ro.get('select claimed_at from restore_lock where id = 1').claimed_at != null, true, 'claimed_at rides with the untouched claim');
+    const row = w.ro.get("select * from restore_runs where id = '163-live-token'");
+    assert.equal(row.status, 'interrupted', 'the stale running row is honestly marked interrupted (the unchanged 87 mark idiom)');
+    assert.ok(/interrupted at boot/.test(row.error || ''), 'the honest boot-interruption error text');
+  } finally {
+    await w.close();
+  }
+});
+
+test('163-02 (D-05): a held claim whose token joins NO restore_runs row (crash leftover between claim and start) is released by the sweep', async () => {
+  const w = await bootWithPlants(db => plantClaim(db, '163-orphan-token'));
+  try {
+    assert.equal(w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by, null, 'the orphan claim is released');
+    assert.equal(w.ro.get('select claimed_at from restore_lock where id = 1').claimed_at, null, 'claimed_at cleared with the claim');
+    assert.match(w.srv.output(), /restore lock sweep: released 1 stale claim/, 'the { marked, released } return shape still surfaces at boot');
+  } finally {
+    await w.close();
+  }
+});
+
+test('163-02 (D-05): a held claim whose token joins a DEAD (interrupted) row is released by the sweep; terminal rows untouched', async () => {
+  const w = await bootWithPlants(db => {
+    plantRunRow(db, { id: '163-dead-token', status: 'interrupted', stage: 'failed', startedAt: Date.now() - 120_000 });
+    plantClaim(db, '163-dead-token');
+  });
+  try {
+    assert.equal(w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by, null, 'the dead-run claim is released');
+    const row = w.ro.get("select * from restore_runs where id = '163-dead-token'");
+    assert.equal(row.status, 'interrupted', 'terminal rows never touched');
+    assert.equal(row.finished_at, null, 'the sweep never touched the terminal row (planted finished_at preserved as null)');
+  } finally {
+    await w.close();
+  }
+});
+
+test('163-02 (D-05): crash-recovery contract — a claim held over a row marked interrupted by boot 1 is released by boot 2 (the mark-then-next-boot-release path)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-ow-sweep2-'));
+  const first = await startServer({ dataDir: dir });
+  await first.stop();
+  {
+    const db = new DatabaseSync(path.join(dir, 'projects.db'));
+    plantRunRow(db, { id: '163-crash-token', status: 'running', startedAt: Date.now() - 60_000 });
+    plantClaim(db, '163-crash-token');
+    db.close();
+  }
+  const second = await startServer({ dataDir: dir });
+  await second.stop();
+  const third = await startServer({ dataDir: dir });
+  const ro = openReader(third);
+  try {
+    assert.equal(ro.get('select claimed_by from restore_lock where id = 1').claimed_by, null, 'boot 2 releases the claim whose row boot 1 marked dead');
+    assert.match(third.output(), /restore lock sweep: released 1 stale claim/, 'released counter surfaces');
+  } finally {
+    await ro.close();
+    await third.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('89-05 overwrite route: near-miss confirmName (case / trailing space / substring) → keyed confirmPhraseMismatch + audited, ZERO state change (D-89-27 server-side re-validation)', async () => {
   const w = await bootOverwriteWorld();
   try {

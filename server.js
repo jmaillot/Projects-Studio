@@ -4702,10 +4702,28 @@ async function sweepStaleBackupRuns() {
 /* Boot-time restore sweeps (Phase 89, 89-02, D-89-31): a crash mid-restore
    leaves status='running' restore_runs rows AND a held restore_lock behind;
    boot marks the rows interrupted (stage 'failed', honest error text — the
-   87 stale-sweep idiom) and releases the claim, BEFORE the first restore
-   trigger or scheduler tick can observe either. Both writes are plain
-   UPDATEs (no DDL — D-89-31: schema comes from boot runSchema only). */
+   87 stale-sweep idiom) and releases the dead-run claims, BEFORE the first
+   restore trigger or scheduler tick can observe either. Both writes are
+   plain UPDATEs (no DDL — D-89-31: schema comes from boot runSchema only).
+
+   Phase 163 (D-05): the release is DEAD-RUN-ONLY and liveness is read from
+   the restore_runs statuses AS THEY ARE — before the interrupted-marking
+   pass below. A claim whose token joins a row still status='running' is a
+   LIVE run's claim and is NEVER swept; crash leftovers (a token with no
+   run row, or joining a terminal row) are. A claim held over a row this
+   boot marks interrupted is released by the NEXT boot's pass (the row is
+   genuinely dead by then) — the D-89-1 refusals keep excluding in the
+   meantime, and the refusal 409's claim identity (restoreLockClaimIdentity)
+   makes the dead token visible for diagnosis. */
 async function sweepStaleRestoreRuns() {
+  const released =
+    (
+      await db.run(
+        `update restore_lock set claimed_by = null, claimed_at = null
+          where claimed_by is not null
+            and not exists (select 1 from restore_runs r where r.id = restore_lock.claimed_by and r.status = 'running')`,
+      )
+    )?.changes || 0;
   const marked =
     (
       await db.run(
@@ -4713,7 +4731,6 @@ async function sweepStaleRestoreRuns() {
         [now()],
       )
     )?.changes || 0;
-  const released = (await db.run('update restore_lock set claimed_by = null, claimed_at = null where claimed_by is not null'))?.changes || 0;
   return { marked, released };
 }
 

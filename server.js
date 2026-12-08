@@ -14892,27 +14892,71 @@ function uploadBinary(req, dest, cap = MAX_UPLOAD) {
        the WriteStream after the fs callback fires — swallow it, the httpError
        rejection is the real outcome. */
     out.on('error', () => {});
+    /* The close gate is created ONCE at stream creation so a destroy that
+       lands while the open is still pending still resolves through it
+       (D-02): writer close → unlink → settle — settle never precedes both. */
+    const closed = new Promise(res => out.on('close', res));
+    /* D-03/SC1: a non-ENOENT unlink failure is loud but response-invariant —
+       basename + error code only, never the absolute path and never a user
+       id. The unlink is never retried; the same keyed 413 still rejects. */
+    const unlinkDest = () =>
+      new Promise(res => {
+        fs.unlink(dest, err => {
+          if (err && err.code !== 'ENOENT') {
+            logWarn(`upload cleanup unlink failed for ${path.basename(dest)} (${err.code || 'unknown'})`);
+          }
+          res();
+        });
+      });
     let size = 0;
     let overflow = null;
+    let ended = false;
+    let settled = false;
+    /* The one latched cleanup funnel (D-02/D-03/D-04): destroy → await the
+       writer's close → await the unlink → settle with the pre-built error.
+       It runs at most once and is the ONLY place a termination-path
+       rejection is produced, so a request that emits both 'error' and
+       'close' still settles exactly once. */
+    const settle = err => {
+      if (settled) return;
+      settled = true;
+      out.destroy();
+      closed.then(unlinkDest).then(() => {
+        if (err) reject(err);
+        else resolve(size);
+      });
+    };
     req.on('data', chunk => {
       if (overflow) return; // keep draining
       size += chunk.length;
       if (size > cap) {
         overflow = httpError(413, 'Upload too large', 'uploadTooLarge');
-        out.destroy();
-        fs.unlink(dest, () => {});
+        settle(overflow);
         return;
       }
       out.write(chunk);
     });
     req.on('end', () => {
-      if (overflow) return reject(overflow);
-      out.end(() => resolve(size));
+      ended = true;
+      if (overflow || settled) return; // the funnel already owns this outcome
+      out.end(() => {
+        if (settled) return;
+        settled = true;
+        resolve(size);
+      });
     });
     req.on('error', err => {
-      out.destroy();
-      fs.unlink(dest, () => {});
-      reject(err);
+      settle(err);
+    });
+    /* D-04: abandoned client — the socket closed before the body ended.
+       Funnel only when the request has not ended; the 499-status error is a
+       plain string with NO code literal (a new code would force locale
+       catalogue edits, outside this seam's allowlist). */
+    req.on('close', () => {
+      if (ended || settled) return;
+      const err = new Error('Upload aborted: client disconnected before the body completed');
+      err.status = 499;
+      settle(err);
     });
   });
 }

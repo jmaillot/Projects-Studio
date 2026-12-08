@@ -2296,6 +2296,107 @@ function cmdMatchHistorical(args) {
   process.exit(0);
 }
 
+/* ------------------------------ audit seam ---------------------------------
+ * 164-04 / Task 1: structural seam audit over the CORRECTED uploadBinary.
+ * Never launches anything; reads the working server.js and the git diff.
+ *   --only-function <name>     the audit's authority is confined to the named
+ *                              function's region; additionally asserts that
+ *                              every changed line of the working-tree diff
+ *                              against HEAD falls inside that region (D-12:
+ *                              no changed byte outside uploadBinary).
+ *   --require-ordered          close promise is created at stream creation
+ *                              and the funnel orders close → unlink → settle
+ *                              (index order in the extracted region).
+ *   --require-drain            the mid-stream overflow guard keeps draining
+ *                              (early return before the cap action).
+ *   --require-keyed-413        the keyed three-argument 413 construction is
+ *                              present verbatim.
+ *   --require-loud-unlink      a non-ENOENT unlink failure is logged loudly
+ *                              with the destination basename and the error
+ *                              code (D-03), via a benign-ENOENT condition.
+ *   --require-abort-guard      a guarded request-close handler funnels only
+ *                              when the request has not ended, with a plain
+ *                              499-status error carrying no code literal.
+ */
+
+async function cmdAuditSeam(args) {
+  const fnIdx = args.indexOf('--only-function');
+  const fnName = fnIdx !== -1 ? args[fnIdx + 1] : 'uploadBinary';
+  if (fnName !== 'uploadBinary') {
+    console.error(`FATAL: audit seam is scoped to uploadBinary only (got '${fnName}') — the allowlist seam`);
+    process.exit(2);
+  }
+  const problems = [];
+  const serverText = fs.readFileSync(path.join(REPO_ROOT, 'server.js'), 'utf8');
+  const a = serverText.indexOf('function uploadBinary');
+  const b = serverText.indexOf('async function handleUpload', a);
+  if (a === -1 || b === -1) {
+    console.error('FATAL: uploadBinary region not found in server.js');
+    process.exit(1);
+  }
+  const region = serverText.slice(a, b);
+  const lineOf = idx => serverText.slice(0, idx).split('\n').length;
+  const fnStart = lineOf(a);
+  const fnEnd = lineOf(b) - 1;
+
+  /* D-12 scope bar (unconditional): every changed line of the working-tree
+     diff against HEAD must fall inside the function's line range. */
+  const diff = await run('git', ['diff', '-U0', 'HEAD', '--', 'server.js']);
+  if (diff.code !== 0) problems.push(`git diff failed: ${diff.stderr.slice(0, 200)}`);
+  const changedLines = [];
+  for (const m of diff.stdout.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const start = Number(m[1]);
+    const count = m[2] === undefined ? 1 : Number(m[2]);
+    for (let i = 0; i < count; i += 1) changedLines.push(start + i);
+  }
+  const outside = changedLines.filter(l => l < fnStart || l > fnEnd);
+  if (outside.length > 0) problems.push(`changed lines outside the ${fnName} region (${fnStart}-${fnEnd}): ${outside.join(', ')} — no byte outside the seam may change (D-12)`);
+
+  if (args.includes('--require-ordered')) {
+    const idxClose = region.indexOf('const closed = new Promise(res => out.on(\'close\', res));');
+    const idxUnlink = region.indexOf('.then(unlinkDest)');
+    const idxSettle = region.indexOf('if (err) reject(err)');
+    const idxLatch = region.indexOf('if (settled) return;');
+    if (idxClose === -1 || idxUnlink === -1 || idxSettle === -1) {
+      problems.push('funnel ordering markers missing: close promise / unlink await / settle must all be present');
+    } else if (!(idxClose < idxUnlink && idxUnlink < idxSettle)) {
+      problems.push(`funnel ordering violated: close@${idxClose} unlink@${idxUnlink} settle@${idxSettle} — the close must be awaited before the unlink call and the unlink before the settle`);
+    }
+    if (idxLatch === -1) problems.push('the funnel done latch (settled) is missing — a request emitting both error and close must reject exactly once');
+  }
+  if (args.includes('--require-drain')) {
+    if (!region.includes('if (overflow) return; // keep draining')) {
+      problems.push('the mid-stream drain guard is missing — without it the client dies on EPIPE and never receives the 413 (WR-05)');
+    }
+    if (!region.includes('if (size > cap)')) {
+      problems.push('the strict greater-than cap comparison is missing — a body of exactly the cap must still succeed');
+    }
+  }
+  if (args.includes('--require-keyed-413')) {
+    if (!region.includes("httpError(413, 'Upload too large', 'uploadTooLarge')")) {
+      problems.push("the keyed three-argument 413 construction httpError(413, 'Upload too large', 'uploadTooLarge') is missing or was changed");
+    }
+  }
+  if (args.includes('--require-loud-unlink')) {
+    if (!region.includes("err.code !== 'ENOENT'")) problems.push('the benign-ENOENT condition is missing — ENOENT must not warn');
+    if (!region.includes('logWarn(') || !region.includes('path.basename(dest)')) {
+      problems.push('the loud-warning branch is missing or does not carry the destination basename (D-03: basename + error code only)');
+    }
+  }
+  if (args.includes('--require-abort-guard')) {
+    if (!region.includes("req.on('close'")) problems.push('the guarded request-close handler is missing (D-04: abandoned-client path)');
+    if (!region.includes('err.status = 499')) problems.push('the abandoned-client error carries no 499 status');
+    if (!region.includes('new Error(')) problems.push('the abandoned-client error is not a plain Error with a string message');
+    if (/httpError\(\s*499/.test(region)) problems.push('a code literal entered the 499 construction — a new code would force locale catalogue edits (outside the allowlist)');
+  }
+  if (problems.length) {
+    console.error(`AUDIT_SEAM_REFUSED:\n  - ${problems.join('\n  - ')}`);
+    process.exit(1);
+  }
+  console.log(`AUDIT_SEAM_OK ${fnName} region lines ${fnStart}-${fnEnd}, changedLines=${changedLines.length} (all inside the region), flags=[${args.slice(1).filter(x => x.startsWith('--')).join(',') || 'none'}] (read-only — nothing launched)`);
+  process.exit(0);
+}
+
 /* --------------------------------- main ----------------------------------- */
 
 async function main() {
@@ -2312,6 +2413,7 @@ async function main() {
   if (cmd === 'selftest' && args[1] === 'identity') return cmdSelftestIdentity(args.slice(1));
   if (cmd === 'match' && args[1] === 'historical') return cmdMatchHistorical(args.slice(2));
   if (cmd === 'audit' && args[1] === 'capture') return cmdAuditCapture(args.slice(2));
+  if (cmd === 'audit' && args[1] === 'seam') return cmdAuditSeam(args.slice(2));
   if (cmd === 'seal-diagnosis') return cmdSealDiagnosis();
   if (cmd === 'audit' && args[1] === 'diagnosis') return cmdAuditDiagnosis(args.slice(2));
   if (cmd === 'audit' && args[1] === 'ci') return cmdAuditCi(args.slice(2));

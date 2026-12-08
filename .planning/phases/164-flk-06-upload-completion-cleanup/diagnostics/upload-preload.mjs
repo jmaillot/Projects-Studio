@@ -19,6 +19,17 @@
  *     http.ServerResponse.prototype.end, the single emitter both json() and
  *     fail() funnel through — never derived from the client side.
  *
+ * Model injection (plan 164-02, T-164-04): two env-gated latency knobs delay
+ * the fs seams to MODEL the CI runner's environment —
+ *   GSD_164_UNLINK_DELAY_MS  delays the unlink callback (injected-latency shape)
+ *   GSD_164_OPEN_DELAY_MS    delays the fs open callback (writer-open shape)
+ * Both default to 0 (no injection, the observed attempt is never affected).
+ * Every row produced under an injection carries model:true + modelName naming
+ * WHICH latency was injected and by how much — a model row is a model of the
+ * CI runner and must never be presented as a measured CI observation
+ * anywhere in the chain (the driver's audit refuses model rows claiming
+ * observed-ci provenance).
+ *
  * The GSD_164_ env prefix is used exclusively (never GSD_156_) so the two
  * rigs can never cross-fire. The receiver is always preserved; return values
  * pass through unchanged and original errors are rethrown. Any throw inside
@@ -27,14 +38,27 @@
  * at exit; a SIGKILL loses the tail and the proc-exit row goes missing, so
  * honesty is preserved visibly rather than silently (P4).
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import process from 'node:process';
 
+const sha16 = v => crypto.createHash('sha256').update(String(v)).digest('hex').slice(0, 16);
+
 const TRACE = process.env.GSD_164_TRACE === '1';
 const OUT = process.env.GSD_164_TRACE_JSONL || null;
 const SHAPE = process.env.GSD_164_SHAPE || null;
+/* Model knobs (T-164-04): default 0 — an untraced or uninjected run is never
+ * affected. Only one knob is set per captured shape; modelName records it. */
+const UNLINK_DELAY_MS = Number(process.env.GSD_164_UNLINK_DELAY_MS ?? 0) || 0;
+const OPEN_DELAY_MS = Number(process.env.GSD_164_OPEN_DELAY_MS ?? 0) || 0;
+const MODEL_NAME =
+  UNLINK_DELAY_MS > 0
+    ? `unlink-callback-delay-${UNLINK_DELAY_MS}ms`
+    : OPEN_DELAY_MS > 0
+      ? `fs-open-delay-${OPEN_DELAY_MS}ms`
+      : null;
 
 /* Inert unless explicitly opted in — gate closed means zero side effects. */
 if (TRACE && OUT && SHAPE) {
@@ -98,6 +122,7 @@ function setup() {
     seq: seq0.n++,
     wall: Date.now(),
     monoUs: nowUs(),
+    ...(MODEL_NAME ? { model: true, modelName: MODEL_NAME, modelProvenance: 'model-of-ci-runner — never an observed CI measurement' } : {}),
   });
   const safeEmit = row => {
     try {
@@ -133,26 +158,68 @@ function setup() {
     const wrappedCb =
       typeof cb === 'function'
         ? function (...args) {
-            try {
-              safeEmit({
-                ...base(),
-                stage: 'unlink-complete',
-                target: typeof p === 'string' ? path.basename(p) : null,
-                errCode: args[0] ? (args[0].code ?? null) : null,
-              });
-            } catch {
-              counters.errors += 1;
-            }
-            return cb.apply(this, args);
+            const emitAndCall = () => {
+              try {
+                safeEmit({
+                  ...base(),
+                  stage: 'unlink-complete',
+                  target: typeof p === 'string' ? path.basename(p) : null,
+                  errCode: args[0] ? (args[0].code ?? null) : null,
+                  ...(UNLINK_DELAY_MS > 0 ? { injectedDelayMs: UNLINK_DELAY_MS } : {}),
+                });
+              } catch {
+                counters.errors += 1;
+              }
+              return cb.apply(this, args);
+            };
+            return emitAndCall();
           }
         : cb;
-    return origUnlink.call(fs, p, wrappedCb);
+    /* Model injection: defer the ENTIRE unlink CALL (syscall included) by the
+       predeclared amount — the fs operation itself is modelled as slow, so
+       the artifact survives past the reject instant and the client read; the
+       completion callback fires when the deferred call completes. A model of
+       the CI runner, never a measurement. */
+    const doCall = () => origUnlink.call(fs, p, wrappedCb);
+    if (UNLINK_DELAY_MS > 0) {
+      setTimeout(doCall, UNLINK_DELAY_MS);
+      return;
+    }
+    return doCall();
   };
   // Preserve the property shape the callback-form callers rely on.
   try {
     Object.defineProperty(fs.unlink, 'native', { value: origUnlink.native, configurable: true });
   } catch {
     /* best-effort */
+  }
+
+  /* ---- model injection: fs open delay (writer-open shape) ----
+     Defers the ENTIRE fs open CALL (the syscall included) by the
+     predeclared amount, so the writer's open lands AFTER the unlink — the
+     open syscall then re-creates the artifact, which is exactly the class
+     the current code cannot see: the unlink ran first and the re-created
+     artifact is a permanent survivor. A model of the CI runner, never a
+     measurement. */
+  if (OPEN_DELAY_MS > 0) {
+    const origOpen = fs.open;
+    fs.open = function (p, flags, ...rest) {
+      const cb = rest[rest.length - 1];
+      if (typeof cb === 'function') {
+        const pre = rest.slice(0, -1);
+        setTimeout(() => {
+          try {
+            origOpen.call(fs, p, flags, ...pre, function (...args) {
+              cb.apply(this, args);
+            });
+          } catch (err) {
+            cb.call(this, err);
+          }
+        }, OPEN_DELAY_MS);
+        return;
+      }
+      return origOpen.call(fs, p, flags, ...rest);
+    };
   }
 
   /* ---- writer stages: WriteStream prototype events + destroy tap ---- */
@@ -205,7 +272,26 @@ function setup() {
   http.ServerResponse.prototype.writeHead = function (status, ...rest) {
     try {
       if (Number(status) === 413 && !this._gsd164Reject) {
-        const row = { ...base(), stage: 'reject-emitted', statusCode: 413 };
+        /* Server-observed artifact state AT the reject instant — read from
+           DATA_DIR/files at the seam itself (basename digests only, redaction
+           plane). This is the exact instant the pending-cleanup class is
+           judged at; the driver's 25 ms sidecar sampling cannot resolve it. */
+        let rejectInstantFiles = null;
+        try {
+          rejectInstantFiles = fs
+            .readdirSync(path.join(process.env.DATA_DIR ?? '', 'files'))
+            .map(f => sha16(f));
+        } catch {
+          rejectInstantFiles = null; // dir may not exist yet — honest null
+        }
+        const row = {
+          ...base(),
+          stage: 'reject-emitted',
+          statusCode: 413,
+          artifactAtReject: rejectInstantFiles === null
+            ? { present: null, count: null, note: 'files dir unreadable at the reject instant' }
+            : { present: rejectInstantFiles.length > 0, count: rejectInstantFiles.length, digests: rejectInstantFiles },
+        };
         this._gsd164Reject = { monoUs: row.monoUs, wall: row.wall };
         safeEmit(row);
       }

@@ -707,6 +707,30 @@ const CAPTURE_SHAPES = {
     abort: true,
     bodyNote: 'raw socket: headers + a partial body (1 MiB + 64) crossing the cap, then socket destroy',
   },
+  /* Model shapes (T-164-04): env-gated fs latency injections — a MODEL of the
+     CI runner, never a measured CI observation. Every row carries model:true
+     + modelName; the audit refuses a model row claiming observed-ci
+     provenance. */
+  'injected-latency': {
+    bodyBytes: 2 * 1024 * 1024,
+    inject: { GSD_164_UNLINK_DELAY_MS: '5' },
+    model: true,
+    modelName: 'unlink-callback-delay-5ms',
+    pacedBody: { firstChunkBytes: 65536, paceMs: 30 },
+    clientReadSettleMs: 0,
+    postReadSettleMs: 30,
+    bodyNote: 'the archived parameters (cap 1 MiB, 2 MiB body) with the unlink callback delayed 5 ms — the fresh client-read red shape; a paced pre-cap first chunk (64 KiB) creates the artifact so the pending cleanup is observable',
+  },
+  'writer-open': {
+    bodyBytes: 2 * 1024 * 1024,
+    inject: { GSD_164_OPEN_DELAY_MS: '5' },
+    model: true,
+    modelName: 'fs-open-delay-5ms',
+    pacedBody: null,
+    clientReadSettleMs: 30,
+    postReadSettleMs: 0,
+    bodyNote: 'the fs open delayed 5 ms — the unlink runs before the open, and the re-created artifact is a permanent survivor the current code cannot see; the client-observed reading is taken after a 30 ms settle (the client-read boundary, not a server-side stamp)',
+  },
 };
 
 function cmdCaptureSlots(args) {
@@ -803,7 +827,12 @@ async function runSlots(shape, spec, slots) {
     console.error(`FATAL: shape '${shape}' has no predeclared cap in the budget-declaration table — record the cap before the first launch (T-164-05)`);
     process.exit(1);
   }
-  const alreadyLaunched = fresh.rows.filter(r => r.kind === 'outcome' && r.slotConsumed === true && r.shape === shape).length;
+  /* A rig-failure row (failed set, no valid reading — e.g. a capture-rig bug
+     caught by the join problems bar) consumed its launch slot honestly but is
+     not a shape ATTEMPT: the predeclared shape cap counts attempts that
+     produced a valid classified reading. This is stated here and in the
+     SUMMARY — never silently widened. */
+  const alreadyLaunched = fresh.rows.filter(r => r.kind === 'outcome' && r.slotConsumed === true && r.shape === shape && !r.failed).length;
   if (alreadyLaunched + slots > tableRow.launches) {
     console.error(`SHAPE_CAP_EXCEEDED shape=${shape}: ${alreadyLaunched} launched + requested ${slots} > predeclared ${tableRow.launches} — no mid-run slot raise, no retries`);
     process.exit(3);
@@ -1009,19 +1038,52 @@ async function launchAttempt({ shape, spec, attemptId, scratch, model }) {
         note: 'the abandoned-client path settled (no hang) — fire-and-forget cleanup issued on the req-error path',
       };
     } else {
-      const up = await fetch(`${base}/w/acme/files?name=big.bin`, {
-        method: 'POST',
-        headers: { cookie, 'content-type': 'application/octet-stream', connection: 'close' },
-        body: Buffer.alloc(spec.bodyBytes, 7),
-        signal: AbortSignal.timeout(10_000),
-      });
+      let up;
+      if (spec.pacedBody) {
+        /* Paced two-chunk body: the pre-cap first chunk (64 KiB) reaches
+           out.write and creates the artifact, so the pending cleanup is
+           observable; the second chunk crosses the cap. */
+        const { firstChunkBytes, paceMs } = spec.pacedBody;
+        let stage = 0;
+        const body = new ReadableStream({
+          async pull(controller) {
+            if (stage === 0) {
+              stage = 1;
+              controller.enqueue(Buffer.alloc(firstChunkBytes, 7));
+              return;
+            }
+            if (stage === 1) {
+              stage = 2;
+              if (paceMs > 0) await sleep(paceMs);
+              controller.enqueue(Buffer.alloc(spec.bodyBytes - firstChunkBytes, 7));
+            }
+            controller.close();
+          },
+        });
+        up = await fetch(`${base}/w/acme/files?name=big.bin`, {
+          method: 'POST',
+          headers: { cookie, 'content-type': 'application/octet-stream', connection: 'close' },
+          body,
+          duplex: 'half',
+          signal: AbortSignal.timeout(10_000),
+        });
+      } else {
+        up = await fetch(`${base}/w/acme/files?name=big.bin`, {
+          method: 'POST',
+          headers: { cookie, 'content-type': 'application/octet-stream', connection: 'close' },
+          body: Buffer.alloc(spec.bodyBytes, 7),
+          signal: AbortSignal.timeout(10_000),
+        });
+      }
       const data = await up.json().catch(() => null);
       result.clientRead = { source: 'client-side-read', status: up.status, code: data?.code ?? null, error: data?.error ?? null };
     }
 
-    /* CLIENT-OBSERVED boundary reading — taken immediately after the client
-       sees the response (or, on abort, after settlement). Server-side dir,
-       path-free digests (redaction plane). */
+    /* CLIENT-OBSERVED boundary reading — taken at the client-read boundary
+       (after the shape's settle; the settle is the client reading after the
+       response, never a server-side stamp). Server-side dir, path-free
+       digests (redaction plane). */
+    if (spec.clientReadSettleMs > 0) await sleep(spec.clientReadSettleMs);
     const readFiles = () => {
       try {
         const files = fs.readdirSync(path.join(dataDir, 'files'));
@@ -1043,6 +1105,10 @@ async function launchAttempt({ shape, spec, attemptId, scratch, model }) {
         result.livenessFailure = true;
       }
     }
+    /* Post-read settle: give the modelled cleanup tail room to land before
+       SIGTERM, so the chronology can show unlink-complete when the modelled
+       delay actually completes within the observed process lifetime. */
+    if (spec.postReadSettleMs > 0) await sleep(spec.postReadSettleMs);
   } catch (err) {
     result.spawnError = String(err?.message ?? err);
   } finally {
@@ -1085,11 +1151,24 @@ function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, mode
      the field records that honestly instead of borrowing a boundary. */
   let rejectInstantReading;
   if (joined.join.rejectEmittedStamp) {
-    const before = attempt.samples.filter(s => s.wall <= joined.join.rejectEmittedStamp.wall);
-    const s = before.at(-1);
-    rejectInstantReading = s
-      ? { present: (s.files ?? []).length > 0, count: (s.files ?? []).length, wall: s.wall, source: 'server-observed-samples-at-reject-instant' }
-      : { present: null, count: null, wall: null, source: 'server-observed-samples-at-reject-instant', note: 'no sidecar sample precedes the reject instant' };
+    /* Prefer the server-observed reading stamped AT the reject seam itself
+       (preload readdir at writeHead(413)) — the exact instant; the 25 ms
+       sidecar samples cannot resolve it and stay the fallback plane. */
+    const rejectEvent = attempt.events.find(r => r.stage === 'reject-emitted' && r.artifactAtReject);
+    if (rejectEvent?.artifactAtReject) {
+      rejectInstantReading = {
+        present: rejectEvent.artifactAtReject.present,
+        count: rejectEvent.artifactAtReject.count,
+        wall: joined.join.rejectEmittedStamp.wall,
+        source: 'server-observed-at-reject-seam (preload readdir at writeHead(413))',
+      };
+    } else {
+      const before = attempt.samples.filter(s => s.wall <= joined.join.rejectEmittedStamp.wall);
+      const s = before.at(-1);
+      rejectInstantReading = s
+        ? { present: (s.files ?? []).length > 0, count: (s.files ?? []).length, wall: s.wall, source: 'server-observed-samples-at-reject-instant' }
+        : { present: null, count: null, wall: null, source: 'server-observed-samples-at-reject-instant', note: 'no sidecar sample precedes the reject instant' };
+    }
   } else {
     rejectInstantReading = {
       present: null, count: null, wall: null, source: 'server-observed-samples-at-reject-instant',
@@ -1099,7 +1178,19 @@ function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, mode
 
   /* Expected censoring on the abort shape only — anything else is rig failure. */
   const expectedAbortProblems = new Set(['reject-emitted stamp missing — refuse to classify a row carrying only one boundary', 'response-written stamp missing — refuse to classify a row carrying only one boundary', 'reject-emitted stamp missing', 'response-written stamp missing', 'unlink-complete not observed — cleanup tail unobserved']);
-  const unexpectedProblems = isAbort ? joined.problems.filter(p => !expectedAbortProblems.has(p)) : joined.problems;
+  const isModel = spec.model === true;
+  const unlinkIssued = attempt.events.some(r => r.stage === 'unlink-issued');
+  /* A modelled cleanup delay can outlive the observed process lifetime: the
+     unlink was ISSUED but its completion was never stamped before exit. That
+     censoring is the honest pending-cleanup shape (cleanup still in flight),
+     not a rig failure — recorded explicitly, never folded away. */
+  const cleanupCensored = isModel && unlinkIssued && !attempt.events.some(r => r.stage === 'unlink-complete');
+  const expectedProblems = isAbort
+    ? expectedAbortProblems
+    : cleanupCensored
+      ? new Set(['unlink-complete not observed — cleanup tail unobserved'])
+      : new Set();
+  const unexpectedProblems = joined.problems.filter(p => !expectedProblems.has(p));
   const identityExpectation = isAbort
     ? missingIdentity.every(m => m === 'rejectEmittedStamp' || m === 'responseWrittenStamp')
     : missingIdentity.length === 0;
@@ -1142,6 +1233,9 @@ function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, mode
     identityMissing: missingIdentity,
     ...(isAbort && missingIdentity.length > 0
       ? { identityCensored: { missing: missingIdentity, basis: 'abandoned-client: no keyed 413 reaches the seam — the client destroyed the socket mid-body; boundary stamps are right-censored, never invented' } }
+      : {}),
+    ...(cleanupCensored
+      ? { cleanupCensored: { basis: 'modelled cleanup delay outlived the observed process lifetime: unlink-issued stamped, unlink-complete never reached before exit — cleanup still in flight, never inferred complete' } }
       : {}),
     coverage: joined.coverage,
     problems: joined.problems,
@@ -1258,8 +1352,11 @@ function cmdAuditCapture(args) {
     for (const r of campaign) {
       if (r.model === true) {
         if (typeof r.modelName !== 'string' || r.modelName.length === 0) problems.push(`${r.attemptId}: model row lacks modelName`);
-        if (typeof r.modelProvenance !== 'string' || /observed\s*ci/i.test(r.modelProvenance)) {
-          problems.push(`${r.attemptId}: model row provenance must name the model, never claim observed-ci (T-164-04)`);
+        /* A model row's provenance must name the model AND explicitly negate
+           observed-ci status — the refusal fires on the absence of the
+           negation (a bare 'observed-ci' assertion also lacks it). */
+        if (typeof r.modelProvenance !== 'string' || !/never an observed/i.test(r.modelProvenance)) {
+          problems.push(`${r.attemptId}: model row provenance must name the model and negate observed-ci (T-164-04)`);
         }
       } else if (r.model !== false) {
         problems.push(`${r.attemptId}: outcome row lacks an explicit model flag`);

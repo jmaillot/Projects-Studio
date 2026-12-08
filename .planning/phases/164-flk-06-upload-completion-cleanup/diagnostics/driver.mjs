@@ -1589,8 +1589,136 @@ function cmdAuditCi(args) {
   process.exit(0);
 }
 
+/* ---------------------------- seal-diagnosis -------------------------------
+ * 164-03 / D-07/D-11: seal 164-DIAGNOSIS.md as manifest LINE 1 of
+ * evidence/164-EVIDENCE-MANIFEST.jsonl over its exact sha256. Any later edit
+ * invalidates the seal — amendments are append-only (new seal row pinning the
+ * amended bytes), never an in-place rewrite (163 precedent). The note GATES
+ * plans 164-04, 164-05 and 164-06.
+ */
+
+const DIAGNOSIS_PATH = path.join(PHASE_DIR, '164-DIAGNOSIS.md');
+const MANIFEST_PATH = path.join(EVIDENCE_DIR, '164-EVIDENCE-MANIFEST.jsonl');
+const GATED_PLANS = ['164-04', '164-05', '164-06'];
+const REQUIRED_SECTIONS = {
+  signature: /SECTION:\s*signature/,
+  chronology: /SECTION:\s*chronology/,
+  'four-class': /SECTION:\s*four-class/,
+  mechanism: /SECTION:\s*mechanism/,
+  'non-borrowing': /SECTION:\s*non-borrowing/,
+  leak: /SECTION:\s*leak/,
+  budget: /SECTION:\s*budget/,
+};
+
+function cmdSealDiagnosis() {
+  const digest = fileDigest(DIAGNOSIS_PATH);
+  if (!digest) {
+    console.error('FATAL: 164-DIAGNOSIS.md missing — nothing to seal');
+    process.exit(1);
+  }
+  const lines = fs.existsSync(MANIFEST_PATH) ? fs.readFileSync(MANIFEST_PATH, 'utf8') : '';
+  const rows = readJsonl(MANIFEST_PATH);
+  if (!Array.isArray(rows)) {
+    console.error('FATAL: 164-EVIDENCE-MANIFEST.jsonl has a corrupt line — seal discipline requires a parseable manifest');
+    process.exit(1);
+  }
+  const seals = rows.filter(r => r.kind === 'seal' && r.sealedKind === 'diagnosis');
+  if (seals.length > 0 && seals.at(-1).sha256 === digest) {
+    console.log(`SEAL_OK already sealed sha256=${digest} (idempotent no-op)`);
+    process.exit(0);
+  }
+  const seal = {
+    kind: 'seal',
+    lane: BOUNDARY,
+    sha256: digest,
+    sealedFile: '.planning/phases/164-flk-06-upload-completion-cleanup/164-DIAGNOSIS.md',
+    sealedKind: seals.length === 0 ? 'diagnosis' : 'amendment',
+    gatedPlans: GATED_PLANS,
+    wall: new Date().toISOString(),
+    note: seals.length === 0
+      ? 'diagnosis seal (D-07/D-11): no product-byte edit for FLK-06 may land before this sealed diagnosis exists; any later edit of the note invalidates this seal and must be an append-only amendment (163 precedent)'
+      : 'amendment seal (append-only chain): pins the amended diagnosis bytes; earlier seal rows remain historical pins of prior note states',
+  };
+  assertRedacted(seal);
+  fs.writeFileSync(MANIFEST_PATH, `${JSON.stringify(seal)}\n${lines}`);
+  console.log(`SEAL_OK sha256=${digest} written as manifest line 1 (sealedKind=${seal.sealedKind}); gates ${GATED_PLANS.join('/')}`);
+  process.exit(0);
+}
+
+/* --------------------------- audit diagnosis -------------------------------
+ * Read-only audit of the sealed diagnosis note — never launches anything.
+ *   --require-gated                  the note declares itself the GATE over
+ *                                    plans 164-04/164-05/164-06.
+ *   --budget-check                   diagnosis budget inside its cap from the
+ *                                    ledger rows.
+ *   --require-sections a,b,...       every named section marker present
+ *                                    (HTML-comment anchors in the note).
+ *   --require-mechanism-verdict V    the note states `Mechanism verdict: V`
+ *                                    explicitly (D-10 falsifiability — a note
+ *                                    implying a sufficient mechanism the CI
+ *                                    rows do not show is refused here).
+ */
+
+function cmdAuditDiagnosis(args) {
+  const problems = [];
+  const note = fs.existsSync(DIAGNOSIS_PATH) ? fs.readFileSync(DIAGNOSIS_PATH, 'utf8') : '';
+  if (!note) problems.push('164-DIAGNOSIS.md missing');
+
+  if (args.includes('--require-gated') && note) {
+    if (!/GATE/i.test(note)) problems.push('diagnosis note does not declare itself a GATE');
+    for (const plan of GATED_PLANS) {
+      if (!note.includes(plan)) problems.push(`diagnosis note does not declare the gate over ${plan}`);
+    }
+  }
+  if (args.includes('--require-sections') && note) {
+    const secIdx = args.indexOf('--require-sections');
+    const required = args[secIdx + 1].split(',').map(v => v.trim()).filter(Boolean);
+    for (const s of required) {
+      const re = REQUIRED_SECTIONS[s];
+      if (!re) problems.push(`unknown required section '${s}' (known: ${Object.keys(REQUIRED_SECTIONS).join(', ')})`);
+      else if (!re.test(note)) problems.push(`required section marker missing from the note: SECTION: ${s}`);
+    }
+  }
+  if (args.includes('--require-mechanism-verdict') && note) {
+    const vIdx = args.indexOf('--require-mechanism-verdict');
+    const verdict = args[vIdx + 1];
+    const m = note.match(/Mechanism verdict:\s*(\S+?)(?:\*+|\s|$)/);
+    if (!m) problems.push('diagnosis note does not state an explicit `Mechanism verdict:` line (D-10 falsifiability)');
+    else if (m[1] !== verdict) problems.push(`mechanism verdict is '${m[1]}', required '${verdict}' — a BLOCKED escalation is never reported as a pass`);
+  }
+  const digest = fileDigest(DIAGNOSIS_PATH);
+  const rows = readJsonl(MANIFEST_PATH);
+  if (!Array.isArray(rows)) problems.push('164-EVIDENCE-MANIFEST.jsonl has a corrupt line');
+  else {
+    const seals = rows.filter(r => r.kind === 'seal' && r.sealedKind === 'diagnosis');
+    const seal = seals.at(-1);
+    if (!seal) problems.push('manifest carries no diagnosis seal row');
+    else if (seal.sha256 !== digest) problems.push(`seal mismatch: latest seal ${seal.sha256} != current diagnosis sha256 ${digest} — append an amendment seal, never rewrite sealed content`);
+    if (seals.length > 0 && JSON.stringify(seals.at(-1).gatedPlans) !== JSON.stringify(GATED_PLANS)) {
+      problems.push('seal row does not name the three gated downstream plans');
+    }
+    if (rows[0]?.kind !== 'seal') problems.push('seal is not manifest line 1');
+  }
+  if (args.includes('--budget-check')) {
+    const ledger = readAttempts();
+    if (ledger.corruptLine) problems.push('capture-attempts.jsonl has a corrupt line');
+    const budget = budgetState(Array.isArray(ledger) ? ledger : ledger.rows);
+    if (budget.slots > SLOT_CAP) problems.push(`diagnosis slot budget exceeded: ${budget.slots} > ${SLOT_CAP}`);
+    const proof = rows.filter(r => r.kind === 'proof' || r.kind === 'proof-outcome');
+    if (proof.length > 0) problems.push(`SC3/D-08 conflation: ${proof.length} proof row(s) present in the diagnosis ledger`);
+  }
+
+  if (problems.length > 0) {
+    console.error('DIAGNOSIS_AUDIT_REFUSED:\n  - ' + problems.join('\n  - '));
+    process.exit(1);
+  }
+  const attempts = readAttempts();
+  console.log(`DIAGNOSIS_AUDIT_OK seal=${digest} gates=${GATED_PLANS.join(',')} budget=${budgetState(Array.isArray(attempts) ? attempts : attempts.rows).slots}/${SLOT_CAP} diagnosis slots (proof slots separate)`);
+  process.exit(0);
+}
+
 /* ------------------------------ selftest preload --------------------------
-   (a) inertness: gate closed → exit 0, no JSONL anywhere;
+    (a) inertness: gate closed → exit 0, no JSONL anywhere;
    (b) fixture child: fs write/unlink taps + a bare 413 response end — fs and
        response stages with strictly non-decreasing monoUs. Both children are
        controls in the sealed sense: no upload attempt exists, no row they
@@ -2184,6 +2312,8 @@ async function main() {
   if (cmd === 'selftest' && args[1] === 'identity') return cmdSelftestIdentity(args.slice(1));
   if (cmd === 'match' && args[1] === 'historical') return cmdMatchHistorical(args.slice(2));
   if (cmd === 'audit' && args[1] === 'capture') return cmdAuditCapture(args.slice(2));
+  if (cmd === 'seal-diagnosis') return cmdSealDiagnosis();
+  if (cmd === 'audit' && args[1] === 'diagnosis') return cmdAuditDiagnosis(args.slice(2));
   if (cmd === 'audit' && args[1] === 'ci') return cmdAuditCi(args.slice(2));
   if (cmd === 'audit' && args[1] === 'controls') return cmdAuditControls(args.slice(2));
   if (cmd === 'audit' && args[1] === 'baseline') return cmdAuditBaseline();

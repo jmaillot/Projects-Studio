@@ -149,7 +149,20 @@ Plans:
   3. If provisioning is causal, it is codified in the actual CI job with a demonstrated matched A/B; D89 is not conflated with WAL
   4. SC1 is met under representative CI load with proof slots run 20/20 first-attempt — no new watch replaces the fix
 
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+**Wave 1**
+- [ ] 165-01-PLAN.md — Diagnostics rig: tracer slot end-to-end, carried classifier + fixtures, spawn-free controls, sealed budget/anchor
+
+**Wave 2** *(blocked on Wave 1)*
+- [ ] 165-02-PLAN.md — CI venue: `d89-diagnosis` dispatch job, inert `d89-proof.yml`, disclosure row, bounded watch campaign
+
+**Wave 3** *(blocked on Wave 2)*
+- [ ] 165-03-PLAN.md — Seal `165-DIAGNOSIS.md` (the gate), land the diagnosis-gated correction, matched A/B in the real CI job
+
+**Wave 4** *(blocked on Wave 3)*
+- [ ] 165-04-PLAN.md — Proof 20/20 first-attempt at one candidate SHA, Docker-PG contrast, sealed `165-PROOF.md`, retirement evidence
 
 ### Phase 166: Hardening & Carried Debt
 

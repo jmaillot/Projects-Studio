@@ -1,0 +1,208 @@
+{
+  "protocol": ".planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md",
+  "anchorSha": "0ecb200716621ca72698dd8b6bd5cbdcc291f21b",
+  "ancestorSha": "40d7655a",
+  "nodeMinMajor": 24,
+  "frozenAtUtc": "2026-12-08T18:18:26Z",
+  "sealedByPlan": "165-01",
+  "driverSha256": "51ad01eb8dae56a8e3ae5825a7a1371036c20f073b91a4b1490224faa7511517",
+  "recipes": {
+    "isolatedInstance": {
+      "id": "D89-165-ISOLATED-INSTANCE",
+      "argv": [
+        "node",
+        "--test",
+        "--test-name-pattern=89-05 DR route phrase matrix",
+        "test/restore-instance.test.mjs"
+      ],
+      "watchdogMs": 600000,
+      "env": {},
+      "requireNamedCase": true
+    },
+    "wholeRoutes": {
+      "id": "D89-165-WHOLE-ROUTES",
+      "argv": [
+        "node",
+        "--test",
+        "test/restore-routes.test.mjs"
+      ],
+      "watchdogMs": 600000,
+      "env": {},
+      "requireNamedCase": false
+    },
+    "paired": {
+      "id": "D89-165-PAIRED",
+      "argv": [
+        "node",
+        "--test",
+        "--test-concurrency=2",
+        "--test-timeout=120000",
+        "test/restore-instance.test.mjs",
+        "test/restore-routes.test.mjs"
+      ],
+      "watchdogMs": 600000,
+      "env": {},
+      "requireNamedCase": false
+    },
+    "fullSuite": {
+      "id": "D89-165-FULL-SUITE",
+      "argv": [
+        "npm",
+        "test"
+      ],
+      "watchdogMs": 900000,
+      "env": {},
+      "requireNamedCase": false
+    }
+  },
+  "watchSlots": [
+    {
+      "id": "D89W-01",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "ci-dispatch"
+    },
+    {
+      "id": "D89W-02",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "ci-dispatch"
+    },
+    {
+      "id": "D89W-03",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "ci-dispatch"
+    },
+    {
+      "id": "D89W-04",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "ci-dispatch"
+    },
+    {
+      "id": "D89W-05",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "ci-dispatch"
+    },
+    {
+      "id": "D89W-06",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "ci-dispatch"
+    }
+  ],
+  "huntSlots": [
+    {
+      "id": "D89H-01",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "local",
+      "loadProfile": {
+        "name": "ci-class-baseline",
+        "diskHeadroomBytes": 4294967296,
+        "concurrency": "suite-default-2",
+        "pgAttached": false
+      }
+    },
+    {
+      "id": "D89H-02",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "local",
+      "loadProfile": {
+        "name": "ci-class-pg-attached",
+        "diskHeadroomBytes": 4294967296,
+        "concurrency": "suite-default-2",
+        "pgAttached": true
+      }
+    },
+    {
+      "id": "D89H-03",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "local",
+      "loadProfile": {
+        "name": "disk-pressure-moderate",
+        "diskHeadroomBytes": 234881024,
+        "concurrency": "suite-default-2",
+        "pgAttached": false
+      }
+    },
+    {
+      "id": "D89H-04",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "local",
+      "loadProfile": {
+        "name": "disk-pressure-pg-attached",
+        "diskHeadroomBytes": 234881024,
+        "concurrency": "suite-default-2",
+        "pgAttached": true
+      }
+    },
+    {
+      "id": "D89H-05",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "local",
+      "loadProfile": {
+        "name": "raised-concurrency-4",
+        "diskHeadroomBytes": 4294967296,
+        "concurrency": "4-parallel-workers",
+        "pgAttached": false
+      }
+    },
+    {
+      "id": "D89H-06",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "local",
+      "loadProfile": {
+        "name": "ext4-scratch-fstype-control",
+        "diskHeadroomBytes": 4294967296,
+        "concurrency": "suite-default-2",
+        "pgAttached": false,
+        "tmpdirOverride": "ext4-backed scratch (fsType control vs local tmpfs — research Pitfall 5)"
+      }
+    }
+  ],
+  "tracers": [
+    {
+      "id": "D89-TRACER-01",
+      "recipe": "isolatedInstance",
+      "shape": "isolated",
+      "venue": "local",
+      "slotConsumed": false,
+      "basis": "tracer-wiring-proof"
+    }
+  ],
+  "budgets": {
+    "watchDispatches": 6,
+    "localHuntRuns": 6,
+    "captureRows": 18,
+    "proofSlots": 20,
+    "pgContrastRuns": 6
+  },
+  "protectedSourceIdentities": {
+    "db-adapter.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "server.js": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/restore-instance.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/restore-routes.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/wal-visibility-trace.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/group-mappings-api.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/helpers/server.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/backup-scheduler.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "test/backup-routes.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "package.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "package-lock.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reopenTriggerD89": "the next discriminating bundle from either restore family reopens the record",
+  "laneLedgers": {
+    "d89Attempts": ".planning/phases/165-d89-01-ci-restore-readiness/evidence/d89-attempts.jsonl",
+    "qualification": ".planning/phases/165-d89-01-ci-restore-readiness/evidence/qualification.jsonl",
+    "evidenceManifest": ".planning/phases/165-d89-01-ci-restore-readiness/evidence/165-EVIDENCE-MANIFEST.jsonl",
+    "capacity": ".planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl"
+  }
+}

@@ -61,6 +61,7 @@ import { createMailer, unsubscribeUrlGlobal, verifyUnsubscribeToken, decodeUnsub
 import { createOidc, pkcePair, verifyIdToken, resolveEmailTrust } from './oidc.js';
 import { buildOtpauthUri, generateRecoveryCode, generateTotpSecret, normalizeRecoveryCode, recoveryHash, verifyTotpCode } from './totp.js';
 import { referencesHidden } from './src/lib/redaction.js';
+import { passTokenOk } from './pass-token.mjs';
 import { createMcp, generateApiKey, API_KEY_DAYS, validKeyDays, validKeyScope } from './mcp.js';
 import { registerCatalogue, tFor } from './src/core/i18n.js';
 /* Phase 65 (65-01): the subtask-tree normalize/heal pass — one DOM-free
@@ -7225,7 +7226,7 @@ async function handleApi(req, res, url) {
      merely runs runReminderPass early — idempotent by construction (window
      open + reminders_sent claim). */
   if (pathname === '/api/internal/reminder-pass' && method === 'POST') {
-    if (!process.env.REMINDER_TEST_TOKEN || req.headers['x-reminder-token'] !== process.env.REMINDER_TEST_TOKEN) {
+    if (!process.env.REMINDER_TEST_TOKEN || !passTokenOk(req.headers['x-reminder-token'], process.env.REMINDER_TEST_TOKEN)) {
       return fail(res, 404, 'notFound', 'Not found');
     }
     const body = await readJson(req).catch(() => ({}));

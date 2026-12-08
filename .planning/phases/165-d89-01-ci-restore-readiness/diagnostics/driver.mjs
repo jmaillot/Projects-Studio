@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import console from 'node:console';
 
@@ -1171,6 +1172,144 @@ async function cmdAuditContract() {
 }
 
 /* ------------------------------------------------------------------ */
+/* VERB: audit preflight                                              */
+/* ------------------------------------------------------------------ */
+
+/* pragma wal_checkpoint round-trip: a real WAL db must checkpoint without
+ * being blocked (busy=0). That is the mechanical "verified" signal. */
+function walCheckpointRoundTrip() {
+  const probe = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'd89-preflight-')), 'probe.db');
+  try {
+    const db = new DatabaseSync(probe);
+    db.exec('pragma journal_mode = wal');
+    db.exec('create table t (x)');
+    db.exec('insert into t values (1)');
+    const row = db.prepare('pragma wal_checkpoint(TRUNCATE)').get();
+    const mode = db.prepare('pragma journal_mode').get();
+    db.close();
+    return row && row.busy === 0 && mode && String(mode.journal_mode).toLowerCase() === 'wal';
+  } catch {
+    return false;
+  } finally {
+    try { fs.rmSync(path.dirname(probe), { recursive: true, force: true }); } catch { /* best effort */ }
+  }
+}
+
+async function cmdAuditPreflight() {
+  const manifest = requireManifest();
+  const problems = [];
+
+  /* runtime */
+  const nodeMajor = Number(process.versions.node.split('.')[0]);
+  const nodeMin = manifest.nodeMinMajor ?? NODE_MIN_MAJOR;
+  if (!(nodeMajor >= nodeMin)) problems.push(`node-major:${nodeMajor}<${nodeMin}`);
+  try {
+    const db = new DatabaseSync(':memory:');
+    const v = db.prepare('select sqlite_version() v').get().v;
+    db.close();
+    if (!/\d+\.\d+\.\d+/.test(String(v))) problems.push(`sqlite-version-unavailable:${v}`);
+  } catch (err) {
+    problems.push(`sqlite-runtime-unavailable:${err?.message}`);
+  }
+
+  /* scratch capacity floors (measurement, never assertion) */
+  try {
+    const st = fs.statfsSync(os.tmpdir());
+    const freeBytes = st.bavail * st.bsize;
+    if (freeBytes <= MIN_TMP_FREE_BYTES) problems.push(`tmp-free:${freeBytes}<=${MIN_TMP_FREE_BYTES}`);
+    if (st.ffree <= MIN_TMP_FREE_INODES) problems.push(`tmp-inodes:${st.ffree}<=${MIN_TMP_FREE_INODES}`);
+  } catch {
+    problems.push('tmp-statfs-failed');
+  }
+
+  /* WAL checkpoint round-trip */
+  if (!walCheckpointRoundTrip()) problems.push('wal-checkpoint-roundtrip-not-verified');
+
+  /* manifest drift vs frozen source-of-truth (both directions = one
+   * stableJson deep-equality; drift in either file breaks it) */
+  const drift = validateManifestAgainstFrozen(manifest);
+  if (drift.length) problems.push(`manifest-drift:${drift.join(', ')}`);
+
+  /* slot topology: ids+recipes match the frozen lists, id sets disjoint */
+  const watchIds = (manifest.watchSlots || []).map(s => s.id);
+  const huntIds = (manifest.huntSlots || []).map(s => s.id);
+  const tracerIds = (manifest.tracers || []).map(s => s.id);
+  const watchFrozen = WATCH_SLOTS.every(s => watchIds.includes(s.id) && (manifest.watchSlots.find(m => m.id === s.id)?.recipe) === s.recipe);
+  const huntFrozen = HUNT_SLOTS.every(s => huntIds.includes(s.id) && (manifest.huntSlots.find(m => m.id === s.id)?.recipe) === s.recipe);
+  if (!watchFrozen) problems.push('watch-slots-not-matching-frozen-id+recipe');
+  if (!huntFrozen) problems.push('hunt-slots-not-matching-frozen-id+recipe');
+  const allIds = [...watchIds, ...huntIds, ...tracerIds];
+  if (new Set(allIds).size !== allIds.length) problems.push('slot-id-sets-not-disjoint');
+
+  /* ledgers: no corrupt line, no duplicated slot id */
+  const ledgerPaths = new Set([
+    ATTEMPTS, QUALIFICATION, EVIDENCE_MANIFEST, CAPACITY,
+    ...Object.values(manifest.laneLedgers || {}).map(p => path.resolve(REPO_ROOT, p)),
+  ]);
+  for (const file of ledgerPaths) {
+    const { rows, corruptLine } = readJsonl(file);
+    if (corruptLine) problems.push(`ledger-corrupt:${path.basename(file)}`);
+    /* Duplicate LAUNCH reservations are fatal; a slot legitimately carries
+     * intent + outcome rows for the same id (one-shot launch, rich chain). */
+    const ids = rows.filter(r => r && r.slotId && (r.kind === 'watch-intent' || r.kind === 'hunt-intent' || r.kind === 'intent')).map(r => r.slotId);
+    const dups = ids.filter((id, i) => ids.indexOf(id) !== i);
+    if (dups.length) problems.push(`ledger-duplicate-slots:${path.basename(file)}:${[...new Set(dups)].join(',')}`);
+  }
+
+  if (problems.length) {
+    for (const p of problems) console.error(`PREFLIGHT_PROBLEM: ${p}`);
+    process.exit(1);
+  }
+  console.log(`PREFLIGHT_OK checkpoint=verified watchSlots=${watchIds.length} huntSlots=${huntIds.length}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* VERB: audit budget                                                 */
+/* ------------------------------------------------------------------ */
+
+async function cmdAuditBudget(args) {
+  const requireDeclaration = args.includes('--require-declaration');
+  const expect = {};
+  for (const key of ['expect-capture-rows', 'expect-proof-slots', 'expect-watch-dispatches', 'expect-local-hunt', 'expect-pg-contrast']) {
+    const i = args.indexOf(`--${key}`);
+    if (i !== -1) expect[key] = Number(args[i + 1]);
+  }
+  const manifest = requireManifest();
+  const { rows, corruptLine } = readJsonl(ATTEMPTS);
+  if (corruptLine) fail('attempts ledger corrupt');
+  const decls = rows.filter(r => r.kind === 'budget-declaration');
+  if (requireDeclaration && decls.length !== 1) {
+    fail(`budget: expected exactly one budget-declaration row, found ${decls.length} (budgets are declared once and never extended)`);
+  }
+  const decl = decls[0];
+  const b = manifest.budgets || {};
+  const pairs = [
+    ['watchDispatches', 'expect-watch-dispatches'],
+    ['localHuntRuns', 'expect-local-hunt'],
+    ['captureRows', 'expect-capture-rows'],
+    ['proofSlots', 'expect-proof-slots'],
+    ['pgContrastRuns', 'expect-pg-contrast'],
+  ];
+  const problems = [];
+  for (const [mk, ek] of pairs) {
+    const sealed = b[mk];
+    const declared = decl?.[mk];
+    const argv = expect[ek];
+    if (argv !== undefined && sealed !== argv) problems.push(`${mk}: sealed ${sealed} != argv expectation ${argv}`);
+    if (decl && declared !== sealed) problems.push(`${mk}: declared ${declared} != sealed ${sealed}`);
+    if (decl && typeof declared !== 'number') problems.push(`${mk}: declared value is not a number`);
+  }
+  /* never extended: any later row claiming a different budget is a breach —
+     with exactly one declaration, only intents launching beyond the sealed
+     numbers could extend; those are refused by requireBudgetDeclaration. */
+  if (problems.length) {
+    for (const p of problems) console.error(`AUDIT_BUDGET_PROBLEM: ${p}`);
+    process.exit(1);
+  }
+  console.log(`AUDIT_BUDGET_OK watchDispatches=${b.watchDispatches} localHuntRuns=${b.localHuntRuns} captureRows=${b.captureRows} proofSlots=${b.proofSlots} pgContrastRuns=${b.pgContrastRuns}`);
+}
+
+/* ------------------------------------------------------------------ */
 /* fixed argv dispatch (V5: ad-hoc argv refused)                      */
 /* ------------------------------------------------------------------ */
 
@@ -1184,10 +1323,12 @@ async function main() {
   if (cmd === 'audit' && args[1] === 'anchor') return cmdAuditAnchor();
   if (cmd === 'audit' && args[1] === 'controls') return cmdAuditControls(args.slice(2));
   if (cmd === 'audit' && args[1] === 'contract') return cmdAuditContract();
+  if (cmd === 'audit' && args[1] === 'preflight') return cmdAuditPreflight();
+  if (cmd === 'audit' && args[1] === 'budget') return cmdAuditBudget(args.slice(2));
   if (cmd === 'selftest' && args[1] === 'classify') return cmdSelftestClassify();
   if (cmd === 'selftest' && args[1] === 'preload') return cmdSelftestPreload();
   if (cmd === 'controls') return cmdControls();
-  console.error('usage: driver.mjs {reseal-manifest|conditions|watch|audit capture|audit anchor|audit controls|audit contract|selftest classify|selftest preload|controls}');
+  console.error('usage: driver.mjs {reseal-manifest|conditions|watch|audit capture|audit anchor|audit controls|audit contract|audit preflight|audit budget|selftest classify|selftest preload|controls}');
   process.exit(2);
 }
 

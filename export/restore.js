@@ -1626,7 +1626,7 @@ async function repairFromSnapshot(snapshotPath, snapshotSha256, swappedDests) {
    are skipped entirely (import-as-new doctrine). Returns the unit's
    result shape; every early exit is keyed via the shared failWith. ---- */
 async function overwriteProjectFragment(env) {
-  const { runId, scope, targetWorkspaceId, targetProjectId, snapshot, backupRun, archivePath, data, manifest, dirs, stagingDir, failWith, trackSwap, hooks } =
+  const { runId, scope, targetWorkspaceId, targetProjectId, snapshot, backupRun, archivePath, data, manifest, dirs, stagingDir, failWith, releaseGate, trackSwap, hooks } =
     env;
   const pid = scope.id;
 
@@ -1876,6 +1876,11 @@ async function overwriteProjectFragment(env) {
     },
     files: { swapped: blobPlan.length, removed: removedIds.length },
   };
+  /* 163-03 (D-04): release through the unit's ONE exit gate BEFORE the
+     terminal finish commit — a reader that observes the project branch's
+     terminal run row never sees the token claimed. Once-per-attempt: a
+     fragment refusal already released via failWith. */
+  if (releaseGate) await releaseGate();
   await emitRestoreEvent({
     kind: 'finish',
     runId,
@@ -1935,10 +1940,14 @@ export async function restoreOverwriteUnit(opts = {}) {
   };
 
   const failWith = async err => {
+    /* 163-03 (D-04): release BEFORE the terminal fail row — a reader that
+       observes the terminal run row never sees the token claimed (the
+       late-release shape the :882 assert guards). The gate is
+       once-per-attempt, so paths that already released no-op here. */
+    await release();
     const code = typeof err?.code === 'string' ? err.code : null;
     const persisted = code ? `${code}: ${err.message}` : err.message;
     await emitRestoreEvent({ kind: 'fail', runId, error: persisted, finishedAt: Date.now() });
-    await release();
     return { ok: false, runId, code: code ?? 'restoreFailed', error: persisted };
   };
 
@@ -2136,10 +2145,15 @@ export async function restoreOverwriteUnit(opts = {}) {
         dirs,
         stagingDir,
         failWith,
+        /* 163-03 (D-04): the fragment releases through the unit's ONE exit
+           gate BEFORE its own terminal finish commit (:1879) — the
+           finish-then-release window on the project branch is closed with
+           the same once-per-attempt guarantees. */
+        releaseGate: release,
         trackSwap: dest => swappedDests.push(dest),
         hooks,
       });
-      await release(); // D-89-32: the route's lock claim ends with the unit (failWith already released on refusals)
+      await release(); // D-89-32 backstop: the route's lock claim ends with the unit (failWith + the fragment's releaseGate already released — once-guarded no-op)
       return projectResult;
     }
 
@@ -2468,9 +2482,14 @@ export async function restoreOverwriteUnit(opts = {}) {
       files: { swapped: blobPlan.length, removed: removedIds.length },
     };
     const finalName = srcRow.name ?? targetRow.name;
-    await emitRestoreEvent({ kind: 'finish', runId, summary: JSON.stringify(summary), finalName, finishedAt: Date.now() });
     cleanup(); // success sweep — staging and the swap dir are spent
-    await release(); // D-89-32: the route's lock claim ends with the unit
+    /* 163-03 (D-04): release BEFORE the terminal finish commit — the
+       finish-then-release window (the :882 "late" shape) is closed: a
+       reader that observes status=done can never still see the token
+       claimed. The gate is once-per-attempt (failWith already released
+       on every catch-funnel path). */
+    await release();
+    await emitRestoreEvent({ kind: 'finish', runId, summary: JSON.stringify(summary), finalName, finishedAt: Date.now() });
     return {
       ok: true,
       runId,

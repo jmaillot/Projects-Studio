@@ -4,15 +4,15 @@ milestone: v3.24
 milestone_name: Close Everything by Fixing
 current_phase: 163
 current_phase_name: FLK-04 Restore Lock Lifecycle
-status: executing
+status: verifying
 stopped_at: Phase 163 context gathered
-last_updated: "2026-12-08T08:45:34.106Z"
-state_head: 41a11ee7c8e4661d72067efa70b1667dae370a8d
+last_updated: "2026-12-08T10:02:34.596Z"
+state_head: abf87e16edc9cd92efa8a7a90f15a1cbae4a8572
 progress:
   total_phases: 8
   completed_phases: 2
   total_plans: 19
-  completed_plans: 14
+  completed_plans: 16
   percent: 25
 ---
 
@@ -31,7 +31,7 @@ progress:
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 163 (FLK-04 Restore Lock Lifecycle) — EXECUTING
 **Plan:** 4 of 4
-**Status:** Ready to execute
+**Status:** Phase complete — ready for verification
 
 **Progress:**[███░░░░░░░] 25%
 

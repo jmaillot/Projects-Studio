@@ -249,12 +249,11 @@ Not applicable — no framework/library churn in scope. Only relevant evolution 
 | A2 | `test/compose-config.test.mjs` doesn't assert the image tag value (verified only its first ~40 lines) | Pitfall 4 | A tag assertion would fail after the `:latest` switch → caught at suite run, trivial fix, but planner should have the executor read the full test first. |
 | A3 | Two additional seed files beyond the 4 SEED-* files exist in `.planning/seeds/` and their frontmatter statuses were read via the bulk `head -8` — consistent | Seed Sweep | If a 9th file exists unlisted, sweep command at execution re-covers it (`grep -l "status:" .planning/seeds/*`). |
 
-## Open Questions
+## Open Questions (RESOLVED — 2026-12-08, plan-checker live verification)
 
-1. **Does `e2e/` exist for the D-08 census?** The census command in D-08 is `git grep -n -w oidcMode -- src e2e test`. This session's grep covered `src` + `test` and found only comment refs and server-contract tests. If `e2e/` doesn't exist, `git grep` will error on the pathspec.
-   - Recommendation: executor runs `git grep -n -w oidcMode -- src test e2e 2>/dev/null || git grep -n -w oidcMode -- src test` or checks for `e2e/` first; record the exact command used.
-2. **Where does the DEPLOY.md convention note for `:latest` go?** §10 "Updates and rollback" (line 1195) is the natural home for tag-pinning convention; §5 "Configure" is where MAIL_REPLY_TO goes. Planner's choice; both anchors verified.
-3. **Exact wording correction venue for the `1.1.1` discrepancy** — REQUIREMENTS.md is a milestone-level artifact; D-07 says "correct the wording in REQUIREMENTS/ledger if touched". Whether to edit REQUIREMENTS.md itself or note it in the disposition ledger is the planner's call.
+1. **Does `e2e/` exist for the D-08 census?** RESOLVED: `e2e/` exists (spec files present, live-verified by plan-checker) — the primary pathspec `git grep -n -w oidcMode -- src test e2e` resolves; the guarded fallback remains harmless. Handled in plan 166-03 Task 3.
+2. **Where does the DEPLOY.md convention note for `:latest` go?** RESOLVED: plan 166-03 Task 2 places the tag-pinning convention note in §10 "Updates and rollback" and the MAIL_REPLY_TO docs in §5 "Configure".
+3. **Exact wording correction venue for the `1.1.1` discrepancy** — RESOLVED: plan 166-03 Task 2 edits `.planning/REQUIREMENTS.md` directly (per D-07 "correct the wording in REQUIREMENTS/ledger"), with the correction receipted in the SUMMARY.
 
 ## Environment Availability
 

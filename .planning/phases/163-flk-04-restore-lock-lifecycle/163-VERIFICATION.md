@@ -1,11 +1,11 @@
 ---
 phase: 163-flk-04-restore-lock-lifecycle
-verified: 2026-12-08T12:12:18Z
+verified: 2026-12-08T12:19:04Z
 status: passed
 owner_rulings: |
   2026-12-08 (owner): (1) CR-01 routed to gap-closure plan 163-05 (executed: heartbeat-attributed liveness, one-boot heal, WR-03/WR-06 closed, export/restore.js zero-diff, full suite 3406/3372/0/34). (2) D-03 scope RATIFIED as restore-routes-only — backup-side :11419 409 and scheduler refusal out of scope for this phase.
-  Both rulings VERIFIED as discharged by this re-verification (2026-12-08T12:12Z): 163-05's mechanism was code-read, cell-verified on SQLite, and behaviorally proven LIVE on a real Postgres (throwaway :5433 container, 12/12 pg-matrix pass); the full suite was independently re-run and reconciles exactly (3406/3372/0/34).
-score: 22/22 must-haves verified (includes 2 override passes; the former PARTIAL 02-t3 discharged by owner ratification; the former CR-01 human item discharged by executed gap-closure plan 163-05)
+  Both rulings VERIFIED as discharged by this re-verification (2026-12-08T12:19Z): 163-05's mechanism was code-read, cell-verified on SQLite, and behaviorally proven LIVE on a real Postgres (throwaway :5433 container, 12/12 pg-matrix pass); the full suite was independently re-run and reconciles exactly (3406/3372/0/34).
+score: 29/29 must-haves verified (22 phase-contract truths — includes 2 override passes; the former PARTIAL 02-t3 discharged by owner ratification — plus 7/7 gap-closure plan-163-05 truths, all ✓ VERIFIED; 0 behavior-unverified)
 covered_files:
   - .planning/phases/163-flk-04-restore-lock-lifecycle/163-01-PLAN.md
   - .planning/phases/163-flk-04-restore-lock-lifecycle/163-01-SUMMARY.md
@@ -46,6 +46,7 @@ re_verification:
   previous_status: gaps_closure_planned  # body reported human_needed; 2 human items, 21/22
   previous_score: 21/22
   previous_verified: 2026-12-08T10:33:01Z
+  gap_closure_truths: "7/7 verified — table below (one-boot heal, live-claim preservation incl. a shared PG database, process-attributed liveness, no DDL, loud retention, export/restore.js zero-diff, production-realizable PG cell)"
   gaps_closed:
     - "CR-01 boot-sweep crash-recovery liveness — gap-closure plan 163-05 executed (commits 633257dd..ba18eda3, 5 task commits RED→GREEN→RED→GREEN→T3). One-boot heal + live-claim preservation + heartbeat-attributed liveness verified in code AND behaviorally on SQLite and LIVE Postgres. WR-03, WR-06, IN-02 closed by the same mechanism."
     - "D-03 scope — RATIFIED by owner as restore-routes-only (recorded in owner_rulings above, in 163-05-PLAN assumption_delta_decision, and in 163-05-SUMMARY decisions — all three consistent). Truth 02-t3 is now VERIFIED under the ratified scope: all six restore-route refusal 409s carry { token, claimedAt }; backup-side :11419 and the scheduler refusal are explicitly out of phase scope."
@@ -57,12 +58,28 @@ re_verification:
     - "export/restore.js and db-adapter.mjs zero-diff across the entire 163-05 range; no userId-keyed release path (grep releaseRestoreLock(user → 0 hits); old status-join sweep predicate (r.id = restore_lock.claimed_by and r.status) GONE from server.js"
     - "Affected suites re-run live: restore-overwrite 40/40, restore-routes 22/22 (incl. the 89-05 BKRST-03 :882 cell), pg-matrix 12/12 LIVE on real PG — reconcile with SUMMARY claims (40/40, 22/22, 12 registered; SUMMARY's PG skips were honest env-gating, here run for real)"
     - "Full suite independently re-run ONCE during this verification: npm test → 3406 tests / 3372 pass / 0 fail / 34 skipped — EXACT reconciliation with the 163-05 SUMMARY gate claim (33 frozen baseline skips + 1 new PG-env-gated skip; the +3 test delta vs the 163-04 gate's 3403 = heartbeat + CR-01-heal + reap cells, PG cells registered)"
+deferred:
+  - truth: "import_new/DR funnels keep finish→release plus the DR silent catch (WR-01/WR-02)"
+    addressed_in: "scoped follow-up (deferred-items.md #1; outside the sealed surfaces per Amendment 4 bar iv)"
+    evidence: "deferred-items.md #1, 163-03-SUMMARY — unaffected by 163-05; the reaper now bounds the residual exposure"
+  - truth: "Pre-try throw escape in restoreOverwriteUnit rides the boot sweep (WR-05-adjacent)"
+    addressed_in: "deferred-items.md #3 — bounded by the 163-05 reaper to <= one stale window + one tick"
+    evidence: "deferred-items.md #3; CR-01's closure makes this backstop actually work"
+advisory:
+  - finding: "WINDOWS.md #16 still records the superseded two-boot contract ('a claim held over it is freed by the NEXT boot') as an open deviation; 163-05 heals in ONE boot via the reaper."
+    category: other
+    reason: "Ledger drift only — orchestrator/owner-owned window ledger. The shipped contract is verified above (one-boot-heal cells on SQLite and live PG). Not edited by this verification."
+    evidence_status: "contradicted by verified behaviour (CR-01 one-boot-heal cells + live reaper spot-check)"
+  - finding: "ROADMAP.md Phase 163 header records 'verification 22/22 PASSED'; this report scores 29/29."
+    category: other
+    reason: "Wording, not a disagreement: 22/22 = the phase-contract truths (4 SC + 18 plan truths) in the committed report; 29/29 adds the 7 gap-closure plan-163-05 truths verified in this pass. Both are green; the decomposition is stated in the score line."
+    evidence_status: "reconciled — 22 phase-contract + 7 gap-closure = 29"
 ---
 
 # Phase 163: FLK-04 Restore Lock Lifecycle — Verification Report
 
 **Phase Goal:** The restore-overwrite :882 restore_lock flake is fixed root-cause — exactly one durable lock owner per restore attempt, with the reopened budget executed to completion (NOT another keep-open adjudication).
-**Verified:** 2026-12-08T12:12:18Z
+**Verified:** 2026-12-08T12:19:04Z
 **Status:** passed
 **Re-verification:** Yes — after gap closure (plan 163-05 executed; both prior human items discharged by owner ruling + verified closure)
 
@@ -87,7 +104,25 @@ re_verification:
 
 **Gap-closure outcome:** CR-01, WR-03, WR-06, IN-02 all closed by the heartbeat mechanism; the 89-02 healing contract (one crash → one boot heals, restores AND backups resume without a second restart) is restored and pinned by RED→GREEN regression cells on both engines. TDD discipline honored (RED commits 633257dd, 71277d0d precede GREEN 79d67c6a, f3649fc5; reds confirmed against then-current bytes, never weakened).
 
-**Remaining warning (non-blocking, bookkeeping):** `163-REVIEW-DISPOSITION.md` rows CR-01/WR-03/WR-06/IN-02 still read `open`. The ledger is explicitly "Advisory — never blocks" and the closure evidence lives in 163-05's commits/SUMMARY plus this report, but the rows should be flipped to closed-by-163-05 for ledger hygiene before Phase 167. Not a goal gap.
+**Independent live re-checks performed by this pass (beyond re-running the cells):**
+
+- **Live Postgres, reproduced from scratch:** `docker run … postgres:17-alpine` on `127.0.0.1:5433`, then `POSTGRES_TEST_URL=postgres://postgres:postgres@127.0.0.1:5433/postgres node --test test/pg-matrix.test.mjs` → **12/12 pass, 0 skipped** (both 163-05 cells included: one-boot heal on pg, live-claim-survives-boot + same-process reap on pg). Container removed afterwards.
+- **Live reaper tick (scaled bounds 1500 ms stale / 500 ms heartbeat):** planted a fresh claim + its own `running` row directly in SQLite, waited for the interval → the claim was retained while fresh, then released and the row marked `interrupted`/`failed`/`interrupted at boot`/`finished_at` by the reaper itself, with `restore lock sweep: released 1 stale claim` in the log. Proves the *automatic* interval heals, not just the probe-driven sweep.
+- **Live heartbeat vs reaper:** probe claim started the real 500 ms heartbeat; `claimed_at` advanced and the claim survived ~8 reaper ticks untouched (D-05/WR-03 under a genuine timer race), then released cleanly.
+
+**Gap-closure must-haves (163-05 plan frontmatter) — 7/7 verified:**
+
+| # | Truth | Status | Evidence |
+|---|-------|--------|----------|
+| 05-t1 | A crashed restore's claim (claimed_by = its own run id, row `status='running'`) is released in ONE boot; restores AND backups resume without a second restart (CR-01) | ✓ VERIFIED | CR-01 one-boot cell (SQLite) + live pg cell + same-process reap cell + **live reaper spot-check**. Timing caveat: the reap bound is the STALE bound + ≤1 tick (default 120 s + ≤30 s), not "one heartbeat bound" as the truth's prose says — the operative clause (no second restart) holds |
+| 05-t2 | A claim backed by a live process (fresh heartbeat) is never released and its row never rewritten — in-boot and every tick, incl. a second instance sharing a PG database (WR-03) | ✓ VERIFIED | WR-03 cell (claim + `claimed_at` untouched, row still `running`, no error, loud boot warn) + **live heartbeat-vs-reaper spot-check** + **live pg live-preservation cell** |
+| 05-t3 | Liveness attributable to a process: holder-checked `claimed_at` CAS while held; the sweep reads that refresh, NOT `restore_runs.status` (IN-02) | ✓ VERIFIED | `refreshRestoreClaim` = `update restore_lock set claimed_at = ? where id = 1 and claimed_by = ?`; sweep cutoff on `claimed_at` only; old status-join predicate grep → 0 hits; false-equivalence comment deleted (:4710-4732) |
+| 05-t4 | No DDL / no new table or column — rides the existing `restore_lock.claimed_at` (D-89-31) | ✓ VERIFIED | 0 DDL lines in the 163-05 server.js diff; `db-adapter.mjs` zero-diff; `claimed_at` already in `PG_EPOCH_COLUMNS` (:579) |
+| 05-t5 | A retained claim at boot is loud: `logWarn` names the token and the operational cost | ✓ VERIFIED | server.js:15598-15602; asserted verbatim by the WR-03 cell's boot-output match |
+| 05-t6 | `export/restore.js` release ordering byte-unchanged | ✓ VERIFIED | `git diff HEAD -- export/restore.js` empty; file absent from `git diff --stat abf87e16..HEAD` |
+| 05-t7 | The PG sweep cell models the production-realizable crash shape and asserts the post-fix behaviour (WR-06) | ✓ VERIFIED | Cell plants `claimed_by='run-pg-stale'` on row `id='run-pg-stale'`, `claimed_at = now − 600 000`, asserts interrupted/failed/error/finished_at + lock cleared in ONE boot — **executed live on Postgres: pass** |
+
+**Ledger note (non-blocking):** `163-REVIEW-DISPOSITION.md` was updated (committed in 96f3830e) to mark CR-01/WR-03/WR-06/IN-02 `closed-by-163-05` — consistent with this report, and its "verified live on SQLite + real PG" phrase is backed by the live pg run above. `ROADMAP.md` + `STATE.md` were also updated (commit 251d71d9: checkbox done, 5 plans listed, phase complete). Still stale: `WINDOWS.md #16`, which records the superseded two-boot contract as an open deviation. Orchestrator/owner-owned and advisory — no goal gap.
 
 ## Goal Achievement
 
@@ -120,7 +155,7 @@ Roadmap SCs (contract, all 4) merged with the 18 plan-frontmatter truths. Dedupl
 | 04-t3 | FLK-05 evidence separate — no conflation in the proof record | ✓ VERIFIED | Unchanged; 163-05 added zero ledger rows (gap-closure evidence is its commit chain + this report) |
 | 04-t4 | Proof record sealed by sha256 against the candidate commit | ✓ VERIFIED | PROOF.md sha256 `746828c009bdd8…` recomputed during this re-verification — exact match to the manifest line-1 seal; sealed candidate pinning intact |
 
-**Score:** 22/22 truths verified (2 via owner-ruled override; 0 present-behavior-unverified — every behavior-dependent truth exercised live during this re-verification, including both engines)
+**Score:** 29/29 must-haves verified — 22 phase-contract truths (2 via owner-ruled override; 0 present-behavior-unverified — every behavior-dependent truth exercised live, on both engines) + 7/7 gap-closure 163-05 truths (see the table in the Re-Verification Summary)
 
 ### Deferred Items
 
@@ -129,7 +164,7 @@ Roadmap SCs (contract, all 4) merged with the 18 plan-frontmatter truths. Dedupl
 | ~~0~~ | ~~CR-01 (boot-sweep crash-recovery liveness)~~ | **CLOSED by 163-05** (this phase) | One-boot heal + live preservation + loud retention proven live on SQLite AND PG; see Re-Verification Summary |
 | 1 | import_new/DR funnels keep finish→release + DR silent catch (WR-01/WR-02) | deferred-items.md #1 (scoped follow-up candidate, out of sealed scope per Amendment 4 bar iv) | deferred-items.md, 163-03-SUMMARY — unaffected by 163-05 |
 | 2 | Pre-try throw escape in restoreOverwriteUnit rides the boot sweep (WR-05-adjacent) | deferred-items.md #3 — note: the 163-05 reaper now bounds this exposure to one stale window (≤120s + one 30s tick) instead of a full process lifetime | deferred-items.md |
-| 3 | Disposition-ledger bookkeeping: flip CR-01/WR-03/WR-06/IN-02 rows to closed-by-163-05 | Owner/orchestrator (ledger is advisory, never blocks) | 163-REVIEW-DISPOSITION.md still shows `open` |
+| 3 | ~~Disposition-ledger bookkeeping: flip CR-01/WR-03/WR-06/IN-02 rows to closed-by-163-05~~ | **DONE** (commit 96f3830e) | 163-REVIEW-DISPOSITION.md now reads `closed-by-163-05` on those four rows; ROADMAP/STATE also updated (251d71d9). Only `WINDOWS.md #16` remains drifted (advisory) |
 
 ### Required Artifacts
 
@@ -166,7 +201,9 @@ Roadmap SCs (contract, all 4) merged with the 18 plan-frontmatter truths. Dedupl
 |----------|---------|--------|--------|
 | CR-01 one-boot heal + WR-03 preservation + reap + heartbeat seam (SQLite) | `node --test test/restore-overwrite.test.mjs` | 40/40 pass | ✓ PASS |
 | 89-02 sweep cells + :882 cell + CAS cells | `node --test test/restore-routes.test.mjs` | 22/22 pass | ✓ PASS |
-| PG matrix incl. both new 163-05 cells — LIVE Postgres | throwaway `postgres:17-alpine` on :5433 + `POSTGRES_TEST_URL=… node --test test/pg-matrix.test.mjs` | 12/12 pass (0 skipped) | ✓ PASS |
+| PG matrix incl. both new 163-05 cells — LIVE Postgres | throwaway `postgres:17-alpine` on :5433 + `POSTGRES_TEST_URL=… node --test test/pg-matrix.test.mjs` | 12/12 pass (0 skipped) — independently reproduced by this pass, container removed after | ✓ PASS |
+| Live reaper tick (scaled bounds: 1500 ms stale / 500 ms heartbeat, satisfies the ≥3× assert) | planted fresh claim + its own running row in SQLite, waited for the interval | retained while fresh → then released AND row marked `interrupted`/`failed`/`interrupted at boot`/`finished_at` by the reaper itself; log `restore lock sweep: released 1 stale claim` | ✓ PASS |
+| Live heartbeat vs reaper (same scaled bounds, real 500 ms timer) | probe claim → observe 3 s (~8 reaper ticks) | `claimed_at` advanced; claim never released; clean release afterwards | ✓ PASS |
 | Full-suite reconciliation (single run) | `npm test` | 3406 / 3372 pass / 0 fail / 34 skipped — exact match to SUMMARY | ✓ PASS |
 | export/restore.js zero-diff | `git diff HEAD -- export/restore.js` | empty | ✓ PASS |
 | No DDL / no old predicate / no userId release | grep gates over the 163-05 diff | all clean | ✓ PASS |
@@ -186,7 +223,7 @@ Roadmap SCs (contract, all 4) merged with the 18 plan-frontmatter truths. Dedupl
 | (163-05 diff, added lines) | — | Debt markers (TODO/FIXME/TBD/XXX/HACK/PLACEHOLDER) | None | 0 hits across server.js + 3 test files + 5 locales |
 | export/restore.js | :1929-1931 | `released = true` before `await releaseLock()` (WR-05) | ⚠️ Warning | Pre-existing sealed-surface edge, tracked open in disposition; loud per D-06; NOTE: the 163-05 reaper now bounds the exposure to ≤ one stale window instead of a process lifetime |
 | ~~server.js~~ | ~~:4722 sweep~~ | ~~status='running' as liveness proxy (CR-01)~~ | ~~⚠️ Warning~~ | **CLOSED by 163-05** — proxy deleted; heartbeat-gated liveness proven on both engines |
-| 163-REVIEW-DISPOSITION.md | CR-01/WR-03/WR-06/IN-02 rows | Ledger rows still `open` after closure | ℹ️ Info | Advisory ledger, never blocks; flip rows for hygiene before Phase 167 (Deferred #3) |
+| 163-REVIEW-DISPOSITION.md | CR-01/WR-03/WR-06/IN-02 rows | Ledger rows — **now `closed-by-163-05`** (commit 96f3830e) | ℹ️ Info | Consistent with this report; its "live on SQLite + real PG" phrase is backed by the live pg run performed here. `WINDOWS.md #16` still records the superseded two-boot contract (orchestrator-owned, advisory) |
 
 ### Human Verification Required
 
@@ -194,10 +231,10 @@ None — both prior items discharged: CR-01 by executed gap-closure plan 163-05 
 
 ### Gaps Summary
 
-No gaps. All 22 truths verified (2 via sealed owner-ruled overrides). The prior verification's single critical finding (CR-01) is closed by a mechanism that was independently code-read, cell-verified on SQLite, and behaviorally proven LIVE on a real Postgres during this re-verification; the prior PARTIAL (02-t3/D-03) is discharged by recorded owner ratification with a consistent scope trail. All four Amendment 4 structural bars still hold post-163-05: (i) loud CAS loss — extended to heartbeat ticks and boot retention; (ii) structural verification only — no reproduction claim anywhere; (iii) token identity — `claimed_by` remains the run-id token, heartbeat keyed on it; (iv) minimal scoped diff — 163-05 confined to the server.js seam/sweep/boot, three test files, and five forced locale entries; zero DDL, zero sealed-surface bytes, zero 156-file edits. Full suite green and exactly reconciled: 3406/3372/0/34.
+No gaps. All 29 must-haves verified — the 22 phase-contract truths (2 via sealed owner-ruled overrides) plus all 7 gap-closure 163-05 truths. The prior verification's single critical finding (CR-01) is closed by a mechanism that was independently code-read, cell-verified on SQLite, and behaviorally proven LIVE on a real Postgres during this re-verification; the prior PARTIAL (02-t3/D-03) is discharged by recorded owner ratification with a consistent scope trail. All four Amendment 4 structural bars still hold post-163-05: (i) loud CAS loss — extended to heartbeat ticks and boot retention; (ii) structural verification only — no reproduction claim anywhere; (iii) token identity — `claimed_by` remains the run-id token, heartbeat keyed on it; (iv) minimal scoped diff — 163-05 confined to the server.js seam/sweep/boot, three test files, and five forced locale entries; zero DDL, zero sealed-surface bytes, zero 156-file edits. Full suite green and exactly reconciled: 3406/3372/0/34.
 
 ---
 
 _Initial verification: 2026-12-08T10:33:01Z (human_needed, 21/22)_
-_Re-verified after gap closure: 2026-12-08T12:12:18Z_
+_Re-verified after gap closure: 2026-12-08T12:19:04Z_
 _Verifier: the agent (gsd-verifier)_

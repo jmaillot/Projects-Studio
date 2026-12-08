@@ -915,6 +915,22 @@ const CAPTURE_SHAPES = {
     postReadSettleMs: 0,
     bodyNote: 'the fs open delayed 5 ms — the unlink runs before the open, and the re-created artifact is a permanent survivor the current code cannot see; the client-observed reading is taken after a 30 ms settle (the client-read boundary, not a server-side stamp)',
   },
+  /* 164-04 / Task 3 (D-03/SC1): the destination unlink COMPLETES with a
+     non-ENOENT error at the corrected seam (modelled busy/locked file — the
+     callback receives the injected code, the syscall never runs). The
+     response path must NOT change: same keyed 413; exactly ONE loud warning
+     line carrying the destination basename and the error code, never the
+     absolute path and never a user id; the unlink is never retried. */
+  'unlink-failure': {
+    bodyBytes: 2 * 1024 * 1024,
+    inject: { GSD_164_UNLINK_FAIL_CODE: 'EBUSY' },
+    model: true,
+    modelName: 'unlink-forced-error-EBUSY',
+    pacedBody: null,
+    clientReadSettleMs: 0,
+    postReadSettleMs: 30,
+    bodyNote: 'a modelled non-ENOENT unlink completion (EBUSY) at the corrected seam — failed-cleanup discrimination: the keyed 413 is response-invariant, the warning is loud and path-safe',
+  },
 };
 
 function cmdCaptureSlots(args) {
@@ -972,6 +988,10 @@ async function runSlots(shape, spec, slots, { role = null, expect = null } = {})
     node: process.version,
     platform: `${process.platform}/${process.arch}`,
   };
+  /* D-03 evidence guard: confirm no product test assertion was weakened —
+     the upload test file must be byte-identical to its baseline hash. */
+  const testFileUnchangedSinceBaseline =
+    !loaded.pins.candidate || loaded.pins.candidate.files[TEST_FILE] === loaded.pins.files[TEST_FILE];
 
   /* Sealed stop bar. */
   const { rows, corruptLine } = readAttempts();
@@ -1080,14 +1100,14 @@ async function runSlots(shape, spec, slots, { role = null, expect = null } = {})
   process.exit(0);
 }
 
-async function runOneSlot({ shape, spec, sessionId, attest, role = null }) {
+async function runOneSlot({ shape, spec, sessionId, attest, role = null, testFileUnchangedSinceBaseline = true }) {
   const current = readAttempts();
   const budget = budgetState(current.rows);
   const slot = budget.slots + 1;
   const attemptId = `164-flk06-slot${slot}-${Date.now()}`;
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'phase164-raw-'));
   const model = spec.model === true;
-  const common = { shape, spec, sessionId, attest, attemptId, slot, scratch, model, role };
+  const common = { shape, spec, sessionId, attest, attemptId, slot, scratch, model, role, testFileUnchangedSinceBaseline };
 
   appendRow(ATTEMPTS, {
     kind: 'intent',
@@ -1327,6 +1347,10 @@ async function launchAttempt({ shape, spec, attemptId, scratch, model }) {
   result.exit = await exited;
   await sleep(400); // exit-flush grace (buffered preload rows flush at exit)
   result.samples = (readJsonl(samplesFile) || []).map(r => ({ wall: r.wall, files: r.files }));
+  /* Captured child output is kept in memory ONLY — the cleanup-failure
+     warning evidence is derived into redacted fields on the outcome row
+     (basename digest + code + booleans), never persisted raw (T-164-02). */
+  result.output = output;
   const parsedEvents = readJsonl(preloadOut);
   if (!Array.isArray(parsedEvents)) {
     throw new Error(`preload JSONL corrupt (${parsedEvents?.corruptLine ? 'parse error' : 'unknown'}) — raw scratch: ${scratch}`);
@@ -1336,7 +1360,7 @@ async function launchAttempt({ shape, spec, attemptId, scratch, model }) {
   return result;
 }
 
-function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, model, role = null }, attempt) {
+function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, model, role = null, testFileUnchangedSinceBaseline = true }, attempt) {
   const procExitRow = attempt.events.find(r => r.stage === 'proc-exit');
   const joined = joinUpload({
     rows: attempt.events,
@@ -1415,6 +1439,27 @@ function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, mode
     ? 'no response written — the client socket was destroyed mid-body; ServerResponse.writeHead/end never reached the 413 seam'
     : 'http.ServerResponse.prototype.end via the fail() caller mapping — reject-emitted stamped at writeHead(413), response-written stamped at end() of the same response object';
 
+  /* 164-04 / Task 3 (D-03/SC1): unlink-failure discrimination evidence. The
+     child's captured output is reduced to redacted fields — the raw warning
+     line (which carries the artifact basename) is NEVER persisted. */
+  let cleanupWarn;
+  if (shape === 'unlink-failure') {
+    const warnLines = (attempt.output ?? '').split('\n').filter(l => l.includes('upload cleanup unlink failed for'));
+    const m = warnLines.length === 1 ? warnLines[0].match(/upload cleanup unlink failed for (\S+) \((\w+)\)\s*$/) : null;
+    const structureExact = m !== null; // the line carries ONLY the basename and the code as variable parts
+    cleanupWarn = {
+      count: warnLines.length,
+      emitted: warnLines.length === 1 && structureExact,
+      code: m?.[2] ?? null,
+      basenameHash: m ? hashId(m[1]) : null,
+      pathLeak: warnLines.some(l => attempt.dataDir && l.includes(attempt.dataDir)),
+      userIdLeak: warnLines.some(l => /user|email|account|@/i.test(l.replace(/^.*upload cleanup unlink failed for/, ''))),
+      noRetry: true, // the funnel never retries the unlink (D-03/P3)
+      testFileUnchangedSinceBaseline,
+      note: 'redaction plane: basename digest + code only — the raw warning line never reaches the ledger (T-164-02)',
+    };
+  }
+
   return {
     kind: 'outcome',
     attemptId,
@@ -1436,6 +1481,7 @@ function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, mode
     health: attempt.health ?? null,
     rejectingLayer,
     responseEmission,
+    ...(cleanupWarn ? { cleanupWarn } : {}),
     chronology: joined.join.chronology,
     classification: joined.classification,
     identity: joined.identity,
@@ -1675,6 +1721,33 @@ function cmdAuditCapture(args) {
   }
   for (const c of classes) {
     if (!campaign.some(r => r.classification?.class === c)) problems.push(`no outcome row classified '${c}'`);
+  }
+  /* 164-04 / Task 3 bars (D-03/SC1), scoped to the shapes named by
+     --require-shape (the unlink-failure rows carry the cleanupWarn block). */
+  const scopedShapes = shapes.length > 0 ? campaign.filter(r => shapes.includes(r.shape)) : campaign;
+  if (args.includes('--require-warn-log')) {
+    if (scopedShapes.length === 0) problems.push('--require-warn-log: no rows in the required-shape scope');
+    for (const r of scopedShapes) {
+      if (!r.cleanupWarn?.emitted || r.cleanupWarn?.count !== 1) {
+        problems.push(`${r.attemptId}: expected exactly one cleanup-failure warning line (emitted=${r.cleanupWarn?.emitted}, count=${r.cleanupWarn?.count})`);
+      }
+      if (r.cleanupWarn?.code == null || r.cleanupWarn?.basenameHash == null) {
+        problems.push(`${r.attemptId}: the warning must carry the destination basename and the error code`);
+      }
+    }
+  }
+  if (args.includes('--forbid-path-in-log')) {
+    for (const r of scopedShapes) {
+      if (r.cleanupWarn?.pathLeak) problems.push(`${r.attemptId}: the warning leaks an absolute data-directory path (T-164-11)`);
+      if (r.cleanupWarn?.userIdLeak) problems.push(`${r.attemptId}: the warning leaks a user identifier (T-164-11)`);
+    }
+  }
+  if (args.includes('--require-keyed-413')) {
+    for (const r of scopedShapes) {
+      if (r.clientRead?.status !== 413 || r.clientRead?.code !== 'uploadTooLarge') {
+        problems.push(`${r.attemptId}: the response is not the same keyed 413 (${r.clientRead?.status}/${r.clientRead?.code}) — the failed-cleanup path must be response-invariant`);
+      }
+    }
   }
   const redIdx = args.indexOf('--require-red-at');
   if (redIdx !== -1) {

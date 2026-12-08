@@ -53,12 +53,20 @@ const SHAPE = process.env.GSD_164_SHAPE || null;
  * affected. Only one knob is set per captured shape; modelName records it. */
 const UNLINK_DELAY_MS = Number(process.env.GSD_164_UNLINK_DELAY_MS ?? 0) || 0;
 const OPEN_DELAY_MS = Number(process.env.GSD_164_OPEN_DELAY_MS ?? 0) || 0;
+/* 164-04 / Task 3 model knob: force the destination unlink to COMPLETE with a
+ * non-ENOENT error (busy/locked-file style) at the corrected seam — the
+ * callback receives the injected error and the underlying call never runs
+ * (the artifact stays, exactly like a genuinely busy file would). A MODEL of
+ * a cleanup failure, never a measured one. */
+const UNLINK_FAIL_CODE = process.env.GSD_164_UNLINK_FAIL_CODE || null;
 const MODEL_NAME =
   UNLINK_DELAY_MS > 0
     ? `unlink-callback-delay-${UNLINK_DELAY_MS}ms`
     : OPEN_DELAY_MS > 0
       ? `fs-open-delay-${OPEN_DELAY_MS}ms`
-      : null;
+      : UNLINK_FAIL_CODE
+        ? `unlink-forced-error-${UNLINK_FAIL_CODE}`
+        : null;
 
 /* Inert unless explicitly opted in — gate closed means zero side effects. */
 if (TRACE && OUT && SHAPE) {
@@ -180,8 +188,21 @@ function setup() {
        the artifact survives past the reject instant and the client read; the
        completion callback fires when the deferred call completes. A model of
        the CI runner, never a measurement. */
-    const doCall = () => origUnlink.call(fs, p, wrappedCb);
-    if (UNLINK_DELAY_MS > 0) {
+    const doCall = () => {
+      /* Forced-error injection (164-04 Task 3): the unlink COMPLETES with a
+         non-ENOENT error — the injected code rides the callback, the
+         underlying syscall never runs. A model of a busy/locked file, never
+         a measured failure. */
+      if (UNLINK_FAIL_CODE) {
+        setTimeout(() => {
+          const injected = Object.assign(new Error(`modelled cleanup failure (${UNLINK_FAIL_CODE})`), { code: UNLINK_FAIL_CODE });
+          wrappedCb.call(fs, injected);
+        }, UNLINK_DELAY_MS > 0 ? UNLINK_DELAY_MS : 0);
+        return;
+      }
+      return origUnlink.call(fs, p, wrappedCb);
+    };
+    if (UNLINK_DELAY_MS > 0 && !UNLINK_FAIL_CODE) {
       setTimeout(doCall, UNLINK_DELAY_MS);
       return;
     }

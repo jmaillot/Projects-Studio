@@ -904,6 +904,32 @@ test('163-02 tracer (D-01/D-02): one overwrite attempt claims with its own run-i
   }
 });
 
+test('163-02 (D-02/D-03): a second attempt by the SAME user cannot free attempt 1\'s token claim — the holder-refusal 409 carries the claim identity (token + claimedAt), gate mechanics unchanged', async () => {
+  const w = await bootOverwriteWorld();
+  try {
+    /* The foreign-claim plant (163 template): attempt 1's claim, held by its
+       own run-id token. Attempt 2 by the SAME operator hits the held lock. */
+    const token1 = '163-attempt-one-token';
+    const claimedAt = Date.now();
+    w.ro.run('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1', ...[token1, claimedAt]);
+    const refused = await w.op.post('/api/backup/restore/overwrite', { runId: w.backupRunId, targetId: 'ws-ow', confirmName: w.targetName });
+    assert.equal(refused.status, 409, `lock-held overwrite: ${JSON.stringify(refused.data)}`);
+    assert.equal(refused.data.code, 'backupRestoreInProgress', 'the SAME keyed refusal — gate mechanics unchanged (D-03, Pitfall 6)');
+    assert.equal(refused.data.token, token1, 'the 409 exposes the current claim token — display/evidence only (D-03)');
+    assert.equal(refused.data.claimedAt, claimedAt, 'the 409 exposes claimed_at from the same single-row read (D-03)');
+    assert.equal(
+      w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by,
+      token1,
+      'attempt 2\'s lifecycle did NOT free attempt 1\'s claim (D-02: same-user cross-release impossible)',
+    );
+    assert.equal(w.ro.get("select count(*) as n from restore_runs where trigger = 'overwrite'").n, 0, 'no run row from a lock-refused trigger');
+    const audits = w.ro.get("select count(*) as n from audit_log where action = 'restore_refused:restoreInProgress'").n;
+    assert.ok(audits >= 1, 'the refusal is audited');
+  } finally {
+    await closeWorld(w, w.ro);
+  }
+});
+
 test('89-05 overwrite route: near-miss confirmName (case / trailing space / substring) → keyed confirmPhraseMismatch + audited, ZERO state change (D-89-27 server-side re-validation)', async () => {
   const w = await bootOverwriteWorld();
   try {

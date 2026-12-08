@@ -6960,6 +6960,16 @@ async function restoreLockHeld() {
   return !!(await db.get('select claimed_by from restore_lock where id = 1 and claimed_by is not null'));
 }
 
+/* Phase 163 (D-03): claim identity for the refusal 409s — display/evidence
+   only, read from the same single-row read the probe's lockRow action uses
+   (server.js:7219 shape). The refusal gates keep reading restoreLockHeld()
+   above — never claim-to-test (Pitfall 6). Undefined when no claim is held,
+   so the payload is purely additive (e.g. the exportActive-only refusal). */
+async function restoreLockClaimIdentity() {
+  const row = await db.get('select id, claimed_by, claimed_at from restore_lock where id = 1');
+  return row?.claimed_by != null ? { token: row.claimed_by, claimedAt: row.claimed_at } : undefined;
+}
+
 /* Resolve a workspace by slug and enforce a minimum role. Unknown slugs 404. */
 async function requireWorkspace(req, res, slug, minRole = 'viewer') {
   const user = await requireUser(req, res);
@@ -12019,7 +12029,7 @@ async function handleApi(req, res, url) {
     const exportActive = !!active && ['collecting', 'archiving', 'verifying', 'uploading'].includes(active.stage);
     if (exportActive || (await restoreLockHeld())) {
       await auditBackupTask(user, 'restore_refused:restoreInProgress');
-      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
+      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress', await restoreLockClaimIdentity());
     }
     /* Claim SYNCHRONOUSLY before firing: a lost claim is a refused trigger,
        never a second pipeline against a held lock (D-89-31 CAS). Phase 163
@@ -12030,7 +12040,7 @@ async function handleApi(req, res, url) {
     const claimed = await claimRestoreLock(restoreRunId);
     if (!claimed) {
       await auditBackupTask(user, 'restore_refused:restoreInProgress');
-      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
+      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress', await restoreLockClaimIdentity());
     }
     await emitRestoreRunEvent({
       kind: 'start',
@@ -12149,7 +12159,7 @@ async function handleApi(req, res, url) {
     const exportActive = !!active && ['collecting', 'archiving', 'verifying', 'uploading'].includes(active.stage);
     if (exportActive || (await restoreLockHeld())) {
       await auditBackupTask(user, 'restore_refused:restoreInProgress');
-      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
+      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress', await restoreLockClaimIdentity());
     }
     /* Phase 163 (D-01/D-02, Pitfall 1): the attempt token (= the run id) is
        generated FIRST and claims the lock — the attempt owns its own claim,
@@ -12158,7 +12168,7 @@ async function handleApi(req, res, url) {
     const claimed = await claimRestoreLock(restoreRunId);
     if (!claimed) {
       await auditBackupTask(user, 'restore_refused:restoreInProgress');
-      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
+      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress', await restoreLockClaimIdentity());
     }
     await emitRestoreRunEvent({
       kind: 'start',
@@ -12326,7 +12336,7 @@ async function handleApi(req, res, url) {
     const exportActive = !!active && ['collecting', 'archiving', 'verifying', 'uploading'].includes(active.stage);
     if (exportActive || (await restoreLockHeld())) {
       await auditBackupTask(user, 'restore_refused:restoreInProgress');
-      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
+      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress', await restoreLockClaimIdentity());
     }
     /* Phase 163 (D-01/D-02, Pitfall 1): the attempt token (= the run id) is
        generated FIRST and claims the lock — the attempt owns its own claim,
@@ -12335,7 +12345,7 @@ async function handleApi(req, res, url) {
     const claimed = await claimRestoreLock(restoreRunId);
     if (!claimed) {
       await auditBackupTask(user, 'restore_refused:restoreInProgress');
-      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress');
+      return fail(res, 409, 'backupRestoreInProgress', 'A restore is in progress', await restoreLockClaimIdentity());
     }
     await emitRestoreRunEvent({
       kind: 'start',

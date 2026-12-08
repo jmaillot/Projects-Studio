@@ -139,8 +139,12 @@ function readAttempts() {
 }
 
 function budgetState(rows) {
+  /* Count only OUTCOME rows marked slotConsumed:true — the intent row and its
+     outcome share the slotConsumed flag for one launch, so counting every
+     flagged row would double-count (observed live 2026-12-08: slots=2 for one
+     launch, fixed to the 163 outcome-row discipline). */
   let slots = 0;
-  for (const r of rows) if (r.slotConsumed === true) slots += 1;
+  for (const r of rows) if (r.kind === 'outcome' && r.slotConsumed === true) slots += 1;
   return { slots };
 }
 

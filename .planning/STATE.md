@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v3.24
 milestone_name: Close Everything by Fixing
-current_phase: 162
-current_phase_name: FLK-03 Owned Listener & Boot
-status: paused
+current_phase: 163
+current_phase_name: FLK-04 Restore Lock Lifecycle
+status: executing
 stopped_at: Phase 163 context gathered
-last_updated: "2026-12-07T22:25:50.954Z"
-state_head: dfbdbaaa1ec3b8d0d6bbc967adabaf58c11cef20
+last_updated: "2026-12-07T22:54:14.167Z"
+state_head: f61ca76a3aa7bc16812e6b657ccea849975c9146
 progress:
   total_phases: 8
   completed_phases: 2
-  total_plans: 15
+  total_plans: 19
   completed_plans: 12
   percent: 25
 ---
@@ -24,14 +24,14 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server (server.js ~14k lines), Vite SPA under src/, dual-engine SQLite/Postgres, backup/restore (local+S3+FTP+SMB), OIDC SSO, bilingual wiki, MCP agent surface (64 tools).
 
-**Current focus:** Phase 161 — WAL-02 Commit & Fresh-Reader Contract
+**Current focus:** Phase 163 — FLK-04 Restore Lock Lifecycle
 
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 162 — FLK-03 Owned Listener & Boot
-**Plan:** Not started
-**Status:** stopped
+**Phase:** 163 (FLK-04 Restore Lock Lifecycle) — EXECUTING
+**Plan:** 1 of 4
+**Status:** Executing Phase 163
 
 **Progress:**[███░░░░░░░] 25%
 

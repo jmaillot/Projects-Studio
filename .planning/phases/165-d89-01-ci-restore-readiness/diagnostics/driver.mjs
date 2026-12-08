@@ -252,7 +252,6 @@ function assertKnownKind(file, kind) {
 
 /* Redaction guard (T-165-02): no DATA_DIR tree listing, no DSN, no raw
  * 36-char id in any durable row. Applied before campaign-ledger writes. */
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function assertRedacted(row) {
   const s = JSON.stringify(row);
   const raw = s.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi);
@@ -1524,7 +1523,7 @@ function extractJobBlock(text, jobKey) {
   if (start === -1) return null;
   let end = lines.length;
   for (let i = start + 1; i < lines.length; i++) {
-    if (/^  [A-Za-z][A-Za-z0-9_-]*:/.test(lines[i])) { end = i; break; }
+    if (/^  [A-Za-z][A-Za-z0-9_-]*:/.test(lines[i])) { end = i; break; } // eslint-disable-line no-regex-spaces -- two-space YAML indent is the pattern being matched
   }
   return lines.slice(start, end).join('\n');
 }
@@ -1911,7 +1910,7 @@ function cmdImportCI(args) {
     ...JSON.parse(l),
     venue: 'ci-dispatch', runId, artifactSha256: artifactShas.capacity,
   }));
-  const localKey = r => stableJson((({ venue, runId: rid, artifactSha256, ...rest }) => rest)(r));
+  const localKey = r => stableJson((({ venue: _v, runId: _rid, artifactSha256: _sha, ...rest }) => rest)(r));
   const known = new Set(readJsonl(CAPACITY).rows.map(localKey));
   const importedRows = [];
   for (const r of capRows) {

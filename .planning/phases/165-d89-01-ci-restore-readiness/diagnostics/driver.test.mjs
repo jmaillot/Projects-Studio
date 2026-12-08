@@ -139,7 +139,7 @@ test('fixture 8 LIVE-shape journal_mode: the object shape the seam actually emit
 });
 
 test('missing-field: a bundle without dbPath grades invalid / missing-field:dbPath', () => {
-  const { dbPath, ...withoutDbPath } = syntheticBundle();
+  const { dbPath: _removed, ...withoutDbPath } = syntheticBundle();
   const c = classify(withoutDbPath);
   assert.equal(c.grade, 'invalid');
   assert.equal(c.reason, 'missing-field:dbPath');

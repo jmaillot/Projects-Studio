@@ -382,7 +382,7 @@ function candidateFromSeal() {
   if (!fs.existsSync(SEAL_PATH)) return null;
   try {
     const seal = JSON.parse(fs.readFileSync(SEAL_PATH, 'utf8'));
-    return typeof seal.candidateSha === 'string' && /^[0-9a-f]{64}$/.test(seal.candidateSha) ? seal.candidateSha : null;
+    return typeof seal.candidateSha === 'string' && /^[0-9a-f]{40}$/.test(seal.candidateSha) ? seal.candidateSha : null;
   } catch {
     return null;
   }
@@ -426,8 +426,8 @@ export async function main(argv) {
   }
   let candidateSha = values.candidate;
   if (candidateSha === undefined) candidateSha = candidateFromSeal();
-  if (typeof candidateSha !== 'string' || !/^[0-9a-f]{64}$/.test(candidateSha)) {
-    console.error(`gate: --candidate must be a 64-hex SHA (or a readable ${SEAL_PATH} carrying one), got "${values.candidate ?? '<none>'}"`);
+  if (typeof candidateSha !== 'string' || !/^[0-9a-f]{40}$/.test(candidateSha)) {
+    console.error(`gate: --candidate must be a 40-hex git SHA (or a readable ${SEAL_PATH} carrying one), got "${values.candidate ?? '<none>'}"`);
     return 2;
   }
   const allowanceText = fs.readFileSync(values.allowance, 'utf8');

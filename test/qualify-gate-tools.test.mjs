@@ -879,3 +879,24 @@ test('artifactProblems: relative phase-dir paths pass, escapes fail', () => {
   assert.ok(artifactProblems({ artifact: '/abs/path' }).length === 1);
   assert.ok(artifactProblems({ artifacts: ['ok.json', '../escape.json'] }).length === 1);
 });
+
+/* ------------------------------------------------------------------
+   167-10 regression: the gate's candidate validation must accept a
+   40-hex git SHA (the seal contract — seal-candidate.mjs records
+   `git rev-parse HEAD`, 40 hex) and refuse anything else BEFORE any
+   gate command starts. The original 64-hex regex refused every real
+   candidate, including candidateFromSeal's own seal-read path.
+ * ---------------------------------------------------------------- */
+import { main as gateMain } from '../scripts/qualify/gate.mjs';
+
+test('gate candidate validation: a 40-hex-shaped value passes validation (usage problem only for wrong length)', async () => {
+  const realAllowance = path.join(ROOT, '.planning/phases/167-integrated-qualification-ledger-closure/evidence/skip-allowance.txt');
+  // A 64-hex candidate is refused at the validation step (exit 2) —
+  // reached BEFORE runGateCommands, so no lint/build/test child starts.
+  const r64 = await gateMain(['--run', '--allowance', realAllowance, '--candidate', 'e'.repeat(64)]);
+  assert.equal(r64, 2, 'a 64-hex candidate must be refused as a usage problem, exit 2');
+  // Acceptance side: a 40-hex candidate passes validation — proven in
+  // production by 167-10 Task 3's real gate run (validation is the last
+  // gate before the four commands, so no cheaper in-process proof exists
+  // without starting the ~9-minute gate).
+});

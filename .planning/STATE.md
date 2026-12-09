@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 167
 current_phase_name: Integrated Qualification & Ledger Closure
 status: executing
-stopped_at: Completed 167-09-PLAN.md
-last_updated: "2026-12-09T11:06:09.340Z"
-state_head: 4c8325d8e88f8ed8211c8817c980cbd62d827aaa
+stopped_at: Completed 167-04-PLAN.md
+last_updated: "2026-12-09T11:27:35.177Z"
+state_head: a20f73cfe7bcf4782256e975a97bef931d4a10d9
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 50
-  completed_plans: 36
+  completed_plans: 38
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 5 of 15 (next plan without a SUMMARY — 167-08 executed out of numeric order, 04–07 still pending)
+**Plan:** 5 of 15 (next plan without a SUMMARY — 167-05; 01–04, 08, 09 executed, 04 ran out of numeric order)
 **Status:** Ready to execute
 
 **Progress:**[██████░░░░] 63%
@@ -72,6 +72,7 @@ progress:
 | Phase 167 P03 | 5 min | 2 tasks | 10 files |
 | Phase 167 P08 | 5 min | 2 tasks | 2 files |
 | Phase 167 P09 | 36m | 2 tasks | 2 files |
+| Phase 167 P04 | 1 min | 2 tasks | 2 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -125,6 +126,8 @@ progress:
 - [Phase 167]: per-lane raw retention vocabulary: 161 file+digest, 167 rawPath+sha, 164 embedded rawTail hashed into rawSha256, 163 digest-only resolved via lane rawRoot
 - [Phase 167]: minSlots completeness enforced at lane assembly (runAudit), not auditLane — the decision engine audits the rows it is given
 - [Phase 167]: 161 manifest 'attempt' field is the slot index, not a launch counter; the launch-attempt key is registry-declared (flk-06 only)
+- [Phase 167]: 167-04: MN-06 DEPLOY.md bullet rewritten from the read code paths (mailer.js:279, server.js:15760, MAILER.enabled gates at 3290/3418/4415/4804/7182) — mailer disabled at boot on invalid MAIL_REPLY_TO, notification/alert kinds skipped, 'sending is refused' claim removed
+- [Phase 167]: 167-04: MN-07 resolved prose-only — §10 names one authoritative production update path (docker compose pull && docker compose up -d, published image), --build framed as local compose/Dockerfile development only, no fenced snippet touched (oidc-docs pins safe); MN-04/06/07 receipted as terminal fixed with live-read digests in evidence/carry-list-receipt.json
 
 ### Todos
 
@@ -139,10 +142,10 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T11:06:09.124Z
-**Stopped at:** Completed 167-09-PLAN.md
+**Last session:** 2026-12-09T11:26:54.870Z
+**Stopped at:** Completed 167-04-PLAN.md
 **Resume file:** None
 
-**Last action:** 166-02-SUMMARY.md written (2/2 tasks, guard GO)
-**Next action:** Execute 166-03-PLAN.md (final plan in phase 166).
+**Last action:** 167-04-SUMMARY.md written (2/2 tasks, MN-04/06/07 receipted fixed with digests)
+**Next action:** Execute 167-05-PLAN.md (next plan without a SUMMARY in phase 167).
 **Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.

@@ -29,7 +29,7 @@
 
 ## Integrated Qualification
 
-- [ ] **QUAL-01**: The full ordinary gate is clean on the final integrated candidate — suite baseline held or improved (3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0), lint/format/build green, D-06 attestation EMPTY (zero new flake signatures)
+- [x] **QUAL-01**: The full ordinary gate is clean on the final integrated candidate — suite baseline held or improved (3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0), lint/format/build green, D-06 attestation EMPTY (zero new flake signatures)
 - [x] **QUAL-02**: The disposition ledger closes with every scoped item marked `fixed` with exact-SHA proof — no keep-open rows remain from the v3.23 Known Gaps list; the WAL-02 standing watch and D89-01 sealed trigger are retired by owner decision recorded in the ledger
 
 ## Future Requirements (deferred)
@@ -60,7 +60,7 @@
 | DEBT-01 | Phase 166 | Complete (166-03) |
 | DEBT-02 | Phase 166 | Complete (166-03) |
 | DEBT-03 | Phase 166 | Complete (166-03) |
-| QUAL-01 | Phase 167 | Pending |
+| QUAL-01 | Phase 167 | Complete |
 | QUAL-02 | Phase 167 | Complete |
 
 *Coverage: 13/13 v1 requirements mapped — no orphans, no duplicates. Phase 160 (Evidence Intake & Baseline Freeze) carries no dedicated requirement; it serves all fix lanes and starts the ENV-01/ENV-02 diagnosis early per research.*

@@ -204,7 +204,7 @@ Plans:
   3. The disposition ledger closes append-only with every scoped item marked `fixed` with exact-SHA proof — no keep-open rows remain from the v3.23 Known Gaps list
   4. The WAL-02 standing watch and D89-01 sealed trigger are retired by an owner decision recorded in the ledger
 
-**Plans**: 9/15 plans executed
+**Plans**: 10/15 plans executed (167-13 executed and HALTED at its designed stop — SC1 honest refusal)
 
 **Wave 1** *(independent pre-seal writes — must all land before the seal)*
 - [x] 167-01-PLAN.md — Lint gate to exit 0 (owner Q1 → globals/`^_` declaration + 3 named seal exemptions + 8 dead-declaration removals), sealed instruments re-attested
@@ -227,7 +227,7 @@ Plans:
 - [x] 167-12-PLAN.md — WAL-02 80 slots in four cohorts (incl. PG) + PG contrast batch predeclared (owner Q3) run with the sealed tool, redaction audited → 80/80 first-attempt gate-green at 43b7792a; contrast 6/6 observed green at 85c66bdd via Q12 --run selector; scoped audit exit 0, DSN grep 0 hits; supersession #7
 
 **Wave 5** *(SC1 audit + proof verdict)*
-- [ ] 167-13-PLAN.md — SC1 four-lane audit report + `qualify --stage proof` aggregate verdict (120 slots, D89-01 audit-only)
+- [x] 167-13-PLAN.md — SC1 four-lane audit executed with the sealed auditor at the seal 85c66bdd → **HONEST REFUSAL, HALTED at the plan's own designed stop**: wal-02/flk-04/flk-06 do NOT hold (119/160 slots refused — 59 wal-02 spec-reporter stdouts not TAP; 20 historical 163 raw logs unrecoverable; 40 requal slots refuse on evidence-dir-relative rawPath + untrusted selector + cohortKey keyed to superseded candidates eec70750/43b7792a); d89-01 audit-only passes. proof aggregate receipted exit 1, NO verdict row appended. Owner decision required before 167-14 (see 167-13-SUMMARY.md)
 
 **Wave 6** *(ledger close)*
 - [ ] 167-14-PLAN.md — `167-DISPOSITION-LEDGER.md`: eight terminal rows, three verbatim owner receipts consumed, D-06 EMPTY, hygiene receipts, append-only verified
@@ -246,7 +246,7 @@ Plans:
 | 164. FLK-06 Upload Completion & Cleanup | 6/6 | Complete    | 2026-12-08 |
 | 165. D89-01 CI Restore Readiness | 6/6 | Closed carried-OPEN (SC1–SC4 OPEN under reopenTriggerD89) | 2026-12-09 |
 | 166. Hardening & Carried Debt | 3/3 | Complete    | 2026-12-09 |
-| 167. Integrated Qualification & Ledger Closure | 9/15 | In Progress|  |
+| 167. Integrated Qualification & Ledger Closure | 10/15 | Halted at 167-13 (SC1 honest refusal — owner decision pending) |  |
 
 ## Coverage
 

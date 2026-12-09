@@ -30,8 +30,8 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 12 of 15 (01–11 executed; 167-12 complete — next plan without a SUMMARY: 167-13)
-**Status:** Ready to execute
+**Plan:** 13 of 15 (01–12 executed; 167-13 executed and HALTED at its own designed stop — the SC1 audit honestly refuses: lanes do not hold, no proof-verdict row; owner decision required before 167-14)
+**Status:** BLOCKED — owner decision required (see 167-13-SUMMARY.md)
 
 **Progress:**[██████░░░░] 63%
 
@@ -78,6 +78,7 @@ progress:
 | Phase 167 P06 | 16m | 3 tasks | 8 files |
 | Phase 167 P07 | 47m | 3 tasks | 4 files |
 | Phase 167 P10 | ~75m | 3 tasks | 13 files |
+| Phase 167 P13 | ~64m | 2 tasks (1 halted by design) | 2 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -145,6 +146,7 @@ progress:
 - [Phase 167]: Q5 Route A (owner): gate candidateSha 64-hex vs seal 40-hex contract mismatch fixed in b67af54f; seal superseded once (b96dc47c preserved byte-exact)
 - [Phase 167]: Q6 Route A (owner): instrument-name collision — a test NAME contained the literal '# SKIP', making the sealed extraction nondeterministic; fixed name-only (c41da990), seal superseded again per Q5 procedure, false-positive allowance line removed
 - [Phase 167]: 167-10 GATE GREEN at sealed candidate c41da9907b2050ca326ab3185ecbe36376e22472: 3528/3494/0/34, exit 0, multiset digest 7b68e6aa…, allowance +2/-1 all named verbatim, D-06 EMPTY; re-frozen figures 3528/3494/34 ready for the QUAL-01 amendment in 167-15
+- [Phase 167 / 167-13]: SC1 audit executed with the sealed auditor at the seal 85c66bdd — HONEST REFUSAL, per the plan's own rule the task stopped (no re-launch, no substitution, no waiver invented): 119/160 slots refused. (1) wal-02 59/80 selectorVerified refusals — 59 of 161's retained stdouts are spec-reporter console output (`✔ name` lines), not TAP `ok N -` lines; raw 80/80 re-match, first-exit 80/80, causality holds. (2) flk-04 40/40 — the 20 historical 163 slots are rawPresent:false (digest-only stdoutSha256 matches nothing under the lane raw root: the unrecoverable-raw-logs gap, 167-09 ledger entry 19) and the 20 requal slots refuse on three bars: rawPath recorded evidence-dir-relative resolves missing under the auditor's repo-root default (the bytes exist and sha-re-match under the evidence dir), selector refused as untrusted, cohortKey keyed to eec70750 ≠ seal. (3) flk-06 20/40 — the 20 requal rows refuse on the same three bars; the 20 historical 164 rows pass fully (embedded rawTail). (4) d89-01 audit-only passes as designed (slots 0, 75 rows counted, no causality claimed). proof-gate aggregate receipted: exit 1, PROOF_AGGREGATE_REFUSED (every requal cohort keyed to a superseded candidate + three non-holds audit verdicts), manifest untouched (0 verdict rows). The audit GOVERNS the dual-candidate record flagged in 167-12: it does NOT pass — cohortKey refuses requal rows keyed to superseded candidates (T-167-24, refusal never a warning); a single-candidate re-key would require rewriting sealed evidence rows, forbidden without a fresh owner decision. The plan defines no waiver path for the 163 rawPresent gap — none invented.
 
 ### Todos
 
@@ -155,14 +157,14 @@ progress:
 ### Blockers
 
 - 167-12 Task-3 blocker RESOLVED (2026-12-09, owner Q12 rulings (a)+(c) ratified): supersession #7 executed — pg-contrast --run selector shipped (85c66bdd), seal re-pinned to 85c66bdd, redaction-audit scope/allowlist ruling recorded in the manifest. Contrast batch 6/6 observed green at 85c66bdd. WAL-02 80/80 gate-green at 43b7792a (dual-candidate record flagged in 167-12-SUMMARY for 167-13's cross-lane audit).
+- 167-13 BLOCKED at its designed stop (2026-12-09): the sealed SC1 audit honestly refuses at 85c66bdd — lanes wal-02/flk-04/flk-06 do NOT hold (119/160 slots refused; full refusal taxonomy in 167-13-SUMMARY.md), no proof-verdict row appended (manifest untouched at 19 rows). OWNER DECISION REQUIRED before 167-14; candidate routes (none executed — all need owner authorization): (a) re-key the three requal batches to the live seal via a fresh owner-ratified supersession (#8) with re-runs or honest row amendment, (b) ruled waiver for the 20 unrecoverable 163 raw logs + the 59 spec-reporter wal-02 stdouts (or a sealed auditor amendment — seal-breaking), (c) re-scope the SC1 bar to the requalified cohorts only (auditor + gate seal amendment). The plan forbids improvising any of these.
 - 165-04 executed as designed BLOCKED and recorded honestly (2026-12-08): no fix-green candidate exists → launch-refused rows for candidate-seal/PG-contrast and proof-dispatch; release-sequencing `deferred` (no bump, no tag; orchestrator handles the AGENTS.md session release). Proof 20/20 + PG contrast 6/6 untouched. SC1–SC4 all OPEN — owner must extend watch budget, authorise an induced capture (D-06), or carry the gap
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T23:59:00Z
-**Stopped at:** Completed 167-12-PLAN.md
-**Resume file:** None
+**Last session:** 2026-12-09T21:58:00Z
+**Stopped at:** Completed 167-13-PLAN.md (HALTED at designed stop — SC1 honest refusal)
 
-**Last action:** 167-12-SUMMARY.md written (Q12 rulings (a)+(c): supersession #7 → seal re-pinned at 85c66bdd; WAL-02 80/80 gate-green at 43b7792a; contrast 6/6 observed green at 85c66bdd; scoped redaction audit exit 0, DSN grep 0 hits over all evidence)
-**Next action:** Execute 167-13-PLAN.md (next plan without a SUMMARY in phase 167 — SC1 four-lane audit; adjudicate the dual-candidate record flagged in 167-12-SUMMARY).
+**Last action:** 167-13-SUMMARY.md written (status: halted): sealed SC1 audit run at 85c66bdd → 119/160 slots refused, lanes wal-02/flk-04/flk-06 "does not hold", d89-01 audit-only passes; proof aggregate receipted exit 1 with no verdict row; sc1-audit.jsonl/md committed as the inspectable refusal record
+**Next action:** OWNER DECISION on the SC1 refusal routes (see STATE Blockers + 167-13-SUMMARY §Next Steps) — 167-14 must not run until the re-key/waiver/re-scope ruling lands; 167-15 unchanged
 **Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.

@@ -1,0 +1,493 @@
+#!/usr/bin/env node
+/* =====================================================================
+   scripts/qualify/gate.mjs — ordinary-gate assertion (167-07, T-167-12).
+
+   The gate stage of the D-15 pipeline: run the FIXED uninstrumented
+   ordinary gate at the sealed candidate and record an honest verdict.
+
+   What it does, in order:
+     1. PREFLIGHT — refuse to run unless every optional-backend opt-in
+        (MINIO_*, VSFTPD_*, SAMBATEST_*, ambient DB_URL / POSTGRES_TEST_URL)
+        and every WAL/FLK instrumentation variable (GSD_WAL_TRACE*,
+        GSD_164_TRACE*) is UNSET. The ordinary gate is uninstrumented by
+        definition; an instrumented environment can never attest anything.
+     2. Run the four FIXED commands as four SEPARATE child processes:
+        `npm run lint`, `npm run format:check`, `npm run build`, `npm test`.
+        Never a scoped `eslint <subset>` — the owner rejected narrowing the
+        gate (T-167-12). Raw outputs are retained under evidence/gate-raw/
+        with sha256 digests.
+     3. Parse the native spec footer for tests/pass/fail/skipped/suites/
+        cancelled/todo.
+     4. Extract the skip-name multiset with the SEALED method — the exact
+        transformation `grep '# SKIP' | sed -E 's/^﹣ //; s/ \([0-9.]+ms\) # SKIP$//' | LC_ALL=C sort`
+        produces — digest it (sha256 over each name + '\n'), and reconcile
+        it against the sealed 33-name reference
+        (.planning/phases/160-evidence-intake-baseline-freeze/evidence/
+        skip-reference/skip-multiset-33.txt). EVERY delta (added or removed
+        name, with multiplicity) must be named verbatim in the --allowance
+        file, whose lines are `[+-]<count> <text>` entries; the +/- sums
+        must equal the observed diff exactly. ANY unnamed delta is a
+        refusal — the gate never stretches the wording (D-06 as amended).
+     5. Assert the D-06 flake attestation EMPTY as a claim SEPARATE from
+        the multiset: EMPTY only when the gate's own observed run shows
+        zero failure marks and zero cancellations (the 159 attestation-
+        empty check shape — an attestation is claimed only if supported).
+     6. Append a `gate` row (the 161 key set plus skipMultisetDigest,
+        allowance, refrozen) to evidence/167-EVIDENCE-MANIFEST.jsonl and
+        render 167-GATE.md (attempt receipt, skip reconciliation, hygiene
+        table, D-06 EMPTY section).
+
+   Exit codes: 0 verdict recorded and green; 1 honest refusal or red
+   verdict (raw outputs stay on disk for forensics); 2 usage problem.
+   The tool executes ONLY on an explicit `--run` — an accidental
+   invocation must never start a ~9-minute gate.
+
+   PINNED CLI (167-10 invokes this after the seal and cannot edit it):
+     node scripts/qualify/gate.mjs --run --allowance <file> [--candidate <sha>] [--out <dir>]
+     --help  prints the usage and exits 0
+   `--candidate` defaults to the seal's candidateSha read from
+   evidence/167-SEAL.json (asserted, never assumed). `--out` overrides the
+   raw-output directory (default evidence/gate-raw/).
+
+   Dispatch contract (pinned in 167-05): exports main(argv) and drops a
+   leading `gate` token; import-safe via the invokedDirectly guard. The
+   module spawns argv ARRAYS only — no shell strings, no composed commands.
+   Zero installs: node: built-ins only (T-167-SC).
+   ===================================================================== */
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import console from 'node:console';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { parseTapSummary } from './lane-runner.mjs';
+
+const MODULE_PATH = fileURLToPath(import.meta.url);
+const REPO_ROOT = path.resolve(path.dirname(MODULE_PATH), '..', '..');
+const PHASE_DIR = path.join(REPO_ROOT, '.planning', 'phases', '167-integrated-qualification-ledger-closure');
+const EVIDENCE_DIR = path.join(PHASE_DIR, 'evidence');
+const SEAL_PATH = path.join(EVIDENCE_DIR, '167-SEAL.json');
+const MANIFEST_PATH = path.join(EVIDENCE_DIR, '167-EVIDENCE-MANIFEST.jsonl');
+const GATE_MD_PATH = path.join(PHASE_DIR, '167-GATE.md');
+const RAW_DIR_DEFAULT = path.join(EVIDENCE_DIR, 'gate-raw');
+const SKIP_REFERENCE_PATH = path.join(REPO_ROOT, '.planning', 'phases', '160-evidence-intake-baseline-freeze', 'evidence', 'skip-reference', 'skip-multiset-33.txt');
+
+/* The four FIXED gate commands (T-167-12). Four separate child processes;
+ * `npm run lint` is the whole lint gate — a scoped single-file eslint
+ * subset is not a pass and is never constructed here. */
+export const GATE_COMMANDS = Object.freeze([
+  Object.freeze({ name: 'lint', display: 'npm run lint', args: ['run', 'lint'] }),
+  Object.freeze({ name: 'formatCheck', display: 'npm run format:check', args: ['run', 'format:check'] }),
+  Object.freeze({ name: 'build', display: 'npm run build', args: ['run', 'build'] }),
+  Object.freeze({ name: 'test', display: 'npm test', args: ['test'] }),
+]);
+
+/* Preflight families: every optional-backend opt-in and every WAL/FLK
+ * instrumentation variable must be unset (the gate is uninstrumented). */
+const PREFLIGHT_PREFIXES = [/^MINIO_/, /^VSFTPD_/, /^SAMBATEST_/, /^GSD_WAL_TRACE/, /^GSD_164_TRACE/];
+const PREFLIGHT_NAMES = ['DB_URL', 'POSTGRES_TEST_URL'];
+
+export function usageText() {
+  return [
+    'usage: node scripts/qualify/gate.mjs --run --allowance <file> [--candidate <sha>] [--out <dir>]',
+    '',
+    '  --run                explicit permission to execute the ~9-minute gate;',
+    '                       without it this usage is printed and the tool exits 2',
+    '  --allowance <file>   REQUIRED with --run: the named-skip-delta file; each line',
+    '                       is `[+-]<count> <text>` naming, verbatim, every permitted',
+    '                       delta versus the sealed 33-name skip reference — ANY',
+    '                       unnamed delta is a refusal (the gate never stretches',
+    '                       the wording)',
+    '  --candidate <sha>    the sealed candidate SHA the gate is judged at',
+    '                       (default: candidateSha from evidence/167-SEAL.json —',
+    '                       asserted, never assumed)',
+    '  --out <dir>          raw-output directory (default: evidence/gate-raw/)',
+    '  --help               this usage',
+    '',
+    'Runs the four FIXED commands (npm run lint, npm run format:check,',
+    'npm run build, npm test) as separate child processes in an uninstrumented',
+    'environment, reconciles the skip-name multiset against the sealed',
+    '33-name reference, asserts the D-06 flake attestation EMPTY separately,',
+    'and emits the gate row plus 167-GATE.md.',
+  ].join('\n');
+}
+
+function parseArgs(argv) {
+  const VALUE_FLAGS = ['--allowance', '--candidate', '--out'];
+  const BOOL_FLAGS = ['--run', '--help', '-h'];
+  const out = { flags: {}, values: {} };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (BOOL_FLAGS.includes(arg)) {
+      out.flags[arg === '-h' ? 'help' : arg.slice(2)] = true;
+    } else if (VALUE_FLAGS.includes(arg)) {
+      const v = argv[++i];
+      if (v === undefined) return { error: `${arg} requires a value` };
+      out.values[arg.slice(2)] = v;
+    } else {
+      return { error: `unknown argument "${arg}"` };
+    }
+  }
+  return { value: out };
+}
+
+/* (a) preflight — the offending env keys, empty when the environment is
+ * clean for an uninstrumented ordinary gate. */
+export function preflightProblems(env = process.env) {
+  const bad = [];
+  for (const key of Object.keys(env)) {
+    if (PREFLIGHT_PREFIXES.some(re => re.test(key)) || PREFLIGHT_NAMES.includes(key)) bad.push(key);
+  }
+  return bad.sort();
+}
+
+const sha256Hex = buf => createHash('sha256').update(buf).digest('hex');
+
+/* (c) native spec footer — the lane-runner's parser plus the `suites` line
+ * (the gate's footer contract is tests/pass/fail/skipped/suites/cancelled/todo). */
+export function parseSpecFooter(stdout) {
+  const base = parseTapSummary(stdout);
+  let suites = null;
+  for (const line of stdout.split('\n')) {
+    const m = line.match(/^(?:ℹ|#)\s+suites\s+(\d+)/);
+    if (m) suites = Number(m[1]);
+  }
+  return { ...base, suites };
+}
+
+/* (d) the sealed skip-multiset extraction, implemented byte-identically to
+ * `grep '# SKIP' | sed -E 's/^﹣ //; s/ \([0-9.]+ms\) # SKIP$//' | LC_ALL=C sort`:
+ * keep the lines containing '# SKIP', strip the `﹣ ` prefix, strip the
+ * ` (Xms) # SKIP` suffix, sort in the C collation (code-unit order). */
+export function extractSkipNames(stdout) {
+  const names = [];
+  for (const line of stdout.split('\n')) {
+    if (!line.includes('# SKIP')) continue;
+    let name = line.replace(/^﹣ /, '');
+    name = name.replace(/ \([0-9.]+ms\) # SKIP$/, '');
+    names.push(name);
+  }
+  return names.sort();
+}
+
+/* The multiset text digested by the gate: each name + '\n' — byte-identical
+ * to the sealed skip-reference file shape (33 lines, trailing newline). */
+export function multisetText(names) {
+  return names.map(n => `${n}\n`).join('');
+}
+
+export function multisetDigest(names) {
+  return sha256Hex(multisetText(names));
+}
+
+function multisetDiff(reference, observed) {
+  const count = list => {
+    const m = new Map();
+    for (const n of list) m.set(n, (m.get(n) ?? 0) + 1);
+    return m;
+  };
+  const ref = count(reference);
+  const obs = count(observed);
+  const added = [];
+  const removed = [];
+  for (const [n, c] of obs) {
+    const short = Math.max(0, c - (ref.get(n) ?? 0));
+    for (let i = 0; i < short; i++) added.push(n);
+  }
+  for (const [n, c] of ref) {
+    const extra = Math.max(0, c - (obs.get(n) ?? 0));
+    for (let i = 0; i < extra; i++) removed.push(n);
+  }
+  return { added, removed };
+}
+
+/* Parse the allowance file: `[+-]<count> <text>` lines; blank and '#'
+ * comment lines carry owner annotations only. */
+export function parseAllowance(text) {
+  const entries = [];
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    const m = t.match(/^([+-][0-9]+)\s+(.*)$/);
+    if (!m) return { error: `allowance line is not a named delta: "${t}"` };
+    entries.push({ delta: Number(m[1]), text: m[2] });
+  }
+  return { entries };
+}
+
+/* (d) reconciliation — EVERY delta must be named verbatim in the allowance
+ * (added names AND removed names), the +/- sums must equal the diff exactly,
+ * and no delta line may be padding beyond the observed diff. */
+export function reconcileWithAllowance({ referenceNames, observedNames, allowanceText }) {
+  const { added, removed } = multisetDiff(referenceNames, observedNames);
+  const parsed = parseAllowance(allowanceText ?? '');
+  if (parsed.error) return { ok: false, added, removed, problems: [parsed.error] };
+  const entries = parsed.entries;
+  const plusSum = entries.filter(e => e.delta > 0).reduce((n, e) => n + e.delta, 0);
+  const minusSum = entries.filter(e => e.delta < 0).reduce((n, e) => n + -e.delta, 0);
+  const problems = [];
+  for (const name of added) {
+    if (!allowanceText.includes(name)) problems.push(`added skip is not named verbatim in the allowance: "${name}"`);
+  }
+  for (const name of removed) {
+    if (!allowanceText.includes(name)) problems.push(`removed skip is not named verbatim in the allowance: "${name}"`);
+  }
+  if (plusSum !== added.length) problems.push(`allowance +${plusSum} does not equal the observed added count ${added.length}`);
+  if (minusSum !== removed.length) problems.push(`allowance -${minusSum} does not equal the observed removed count ${removed.length}`);
+  if (entries.length === 0 && (added.length > 0 || removed.length > 0)) problems.push('the allowance names no delta at all');
+  return { ok: problems.length === 0, added, removed, plusSum, minusSum, problems };
+}
+
+/* (e) the D-06 flake attestation — a claim SEPARATE from the multiset.
+ * EMPTY only when supported: zero failure marks, zero cancellations, and
+ * no failing case in the gate's own observed suite output. */
+export function d06AttestationFor({ footer, testStdout }) {
+  const notOk = testStdout
+    .split('\n')
+    .map(l => l.trim())
+    .filter(l => l.startsWith('✖'));
+  const marks = [];
+  if ((footer.fail ?? 0) !== 0) marks.push(`footer fail=${footer.fail}`);
+  if ((footer.cancelled ?? 0) !== 0) marks.push(`footer cancelled=${footer.cancelled}`);
+  for (const l of notOk) marks.push(`failure mark: ${l.slice(0, 120)}`);
+  if (marks.length === 0) return { attestation: 'EMPTY', marks: [] };
+  return { attestation: `NOT EMPTY — ${marks.length} failure/cancel mark(s) observed during the gate run`, marks };
+}
+
+/* (b) the four fixed commands — four separate child processes, argv arrays
+ * only, raw output retained with digests. */
+export function runGateCommands({ rawDir, cwd = REPO_ROOT }) {
+  fs.mkdirSync(rawDir, { recursive: true });
+  const results = [];
+  for (const cmd of GATE_COMMANDS) {
+    const started = Date.now();
+    const r = spawnSync('npm', cmd.args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const durationMs = Date.now() - started;
+    const stdoutPath = path.join(rawDir, `${cmd.name}-stdout.txt`);
+    const stderrPath = path.join(rawDir, `${cmd.name}-stderr.txt`);
+    fs.writeFileSync(stdoutPath, r.stdout ?? '');
+    fs.writeFileSync(stderrPath, r.stderr ?? '');
+    results.push({
+      name: cmd.name,
+      display: cmd.display,
+      exitCode: r.status ?? (r.error ? -1 : null),
+      signal: r.signal ?? null,
+      durationMs,
+      stdout: r.stdout ?? '',
+      stderr: r.stderr ?? '',
+      stdoutPath,
+      stderrPath,
+      stdoutSha256: sha256Hex(r.stdout ?? ''),
+      stderrSha256: sha256Hex(r.stderr ?? ''),
+    });
+  }
+  return results;
+}
+
+let sqliteVersionCache = null;
+function sqliteVersion() {
+  if (sqliteVersionCache) return sqliteVersionCache;
+  const r = spawnSync(process.execPath, ['-p', "new (require('node:sqlite').DatabaseSync)(':memory:').prepare('select sqlite_version() as v').get().v"], { encoding: 'utf8' });
+  sqliteVersionCache = r.status === 0 ? r.stdout.trim() : 'unknown';
+  return sqliteVersionCache;
+}
+
+/* (f) the gate row — the 161 key set plus skipMultisetDigest, allowance and
+ * refrozen:{tests,pass,skip}. */
+export function buildGateRow({ candidateSha, footer, testExitCode, digest, hygiene, allowance, d06Attestation, rawDigests }) {
+  return {
+    kind: 'gate',
+    engine: 'sqlite',
+    version: `node ${process.version} / sqlite ${sqliteVersion()}`,
+    machine: 'local',
+    cohort: 'ordinary-gate',
+    candidateSha,
+    tests: footer.tests,
+    pass: footer.pass,
+    fail: footer.fail,
+    skip: footer.skipped,
+    exitCode: testExitCode,
+    digest,
+    d06Attestation,
+    hygiene,
+    skipMultisetDigest: digest,
+    allowance,
+    refrozen: { tests: footer.tests, pass: footer.pass, skip: footer.skipped },
+    rawDigests,
+  };
+}
+
+/* (f) the receipt — attempt table, skip reconciliation, hygiene table and
+ * the D-06 EMPTY section, rendered as 167-GATE.md. */
+export function renderGateMd({ row, results, referenceCount, added, removed, allowancePath }) {
+  const cmdRows = results
+    .map(r => `| \`${r.display}\` | ${r.exitCode} | ${r.durationMs}ms | \`${path.basename(r.stdoutPath)}\` \`${r.stdoutSha256.slice(0, 12)}…\` |`)
+    .join('\n');
+  const hyg = Object.entries(row.hygiene)
+    .map(([k, v]) => `| ${k} | ${v} |`)
+    .join('\n');
+  const deltaLines =
+    added.length === 0 && removed.length === 0
+      ? 'None — the observed multiset equals the sealed 33-name reference exactly.'
+      : [
+          ...added.map(n => `- ADDED (named in the allowance): ${n}`),
+          ...removed.map(n => `- REMOVED (named in the allowance): ${n}`),
+        ].join('\n');
+  return [
+    '# 167-GATE — ordinary-gate attempt receipt',
+    '',
+    `Candidate: \`${row.candidateSha}\` — uninstrumented ordinary gate (preflight clean, every opt-in unset).`,
+    '',
+    '## Attempt receipt',
+    '',
+    '| command | exit | duration | raw stdout (sha256 prefix) |',
+    '| --- | --- | --- | --- |',
+    cmdRows,
+    '',
+    `Suite footer (native spec): tests ${row.tests} / pass ${row.pass} / fail ${row.fail} / skipped ${row.skip} / cancelled 0 (observed).`,
+    '',
+    '## Skip reconciliation',
+    '',
+    `- Sealed reference: ${referenceCount} names (\`.planning/phases/160-evidence-intake-baseline-freeze/evidence/skip-reference/skip-multiset-33.txt\`).`,
+    `- Observed multiset digest: \`${row.skipMultisetDigest}\`.`,
+    `- Allowance: \`${allowancePath}\`.`,
+    '',
+    deltaLines,
+    '',
+    '## Hygiene',
+    '',
+    '| command | result |',
+    '| --- | --- |',
+    hyg,
+    '',
+    '## D-06 flake attestation',
+    '',
+    `**${row.d06Attestation}** — claimed separately from the skip multiset: the gate's own observed run shows zero failure marks and zero cancellations, so no new flake signature is attested by this gate.`,
+    '',
+    `Re-frozen baseline (167-10 judges this row): tests ${row.refrozen.tests} / pass ${row.refrozen.pass} / skip ${row.refrozen.skip}.`,
+    '',
+  ].join('\n');
+}
+
+function candidateFromSeal() {
+  if (!fs.existsSync(SEAL_PATH)) return null;
+  try {
+    const seal = JSON.parse(fs.readFileSync(SEAL_PATH, 'utf8'));
+    return typeof seal.candidateSha === 'string' && /^[0-9a-f]{64}$/.test(seal.candidateSha) ? seal.candidateSha : null;
+  } catch {
+    return null;
+  }
+}
+
+/* main(argv) — the dispatch-contract entry. Drops a leading `gate` token.
+ * Exit 0 = green verdict recorded; 1 = honest refusal/red; 2 = usage. */
+export async function main(argv) {
+  const args = argv[0] === 'gate' ? argv.slice(1) : argv.slice();
+  const parsed = parseArgs(args);
+  if (parsed.error || args.length === 0) {
+    if (parsed.error) console.error(`gate: ${parsed.error}`);
+    console.error(usageText());
+    return 2;
+  }
+  const { flags, values } = parsed.value;
+  if (flags.help) {
+    console.log(usageText());
+    return 0;
+  }
+  if (!flags.run) {
+    console.error('gate: refusing to start — the gate executes only on an explicit --run (an accidental invocation must never start a ~9-minute gate)');
+    console.error(usageText());
+    return 2;
+  }
+  if (!values.allowance) {
+    console.error('gate: --allowance <file> is required with --run');
+    console.error(usageText());
+    return 2;
+  }
+  const problems = preflightProblems();
+  if (problems.length > 0) {
+    console.error(`gate: PREFLIGHT REFUSED — the ordinary gate must run uninstrumented; these opt-in/instrumentation variables are set: ${problems.join(', ')}`);
+    return 1;
+  }
+  if (!fs.existsSync(values.allowance)) {
+    console.error(`gate: the allowance file is absent: ${values.allowance}`);
+    return 1;
+  }
+  let candidateSha = values.candidate;
+  if (candidateSha === undefined) candidateSha = candidateFromSeal();
+  if (typeof candidateSha !== 'string' || !/^[0-9a-f]{64}$/.test(candidateSha)) {
+    console.error(`gate: --candidate must be a 64-hex SHA (or a readable ${SEAL_PATH} carrying one), got "${values.candidate ?? '<none>'}"`);
+    return 2;
+  }
+  const allowanceText = fs.readFileSync(values.allowance, 'utf8');
+  if (!fs.existsSync(SKIP_REFERENCE_PATH)) {
+    console.error(`gate: the sealed skip reference is missing: ${SKIP_REFERENCE_PATH}`);
+    return 1;
+  }
+  const referenceNames = fs.readFileSync(SKIP_REFERENCE_PATH, 'utf8').split('\n').filter(l => l.length > 0);
+
+  const rawDir = values.out ? path.resolve(values.out) : RAW_DIR_DEFAULT;
+  console.log('gate: running the four FIXED commands (lint, format:check, build, test) — uninstrumented, separate child processes');
+  const results = runGateCommands({ rawDir });
+  const testResult = results.find(r => r.name === 'test');
+  const footer = parseSpecFooter(testResult.stdout);
+  if (footer.tests === null || footer.tests === undefined) {
+    console.error(`gate: REFUSED — the native spec footer was not found in the npm test output (raw retained at ${testResult.stdoutPath})`);
+    return 1;
+  }
+
+  const observedNames = extractSkipNames(testResult.stdout);
+  const digest = multisetDigest(observedNames);
+  const reconciliation = reconcileWithAllowance({ referenceNames, observedNames, allowanceText });
+  if (!reconciliation.ok) {
+    console.error(`gate: SKIP-MULTISET REFUSED — observed ${observedNames.length} names (digest ${digest}); every delta must be named verbatim in ${values.allowance}:`);
+    for (const p of reconciliation.problems) console.error(`  - ${p}`);
+    console.error('gate: no gate row emitted — the gate never stretches the wording.');
+    return 1;
+  }
+
+  const d06 = d06AttestationFor({ footer, testStdout: testResult.stdout });
+  if (d06.attestation !== 'EMPTY') {
+    console.error(`gate: D-06 REFUSED — ${d06.attestation}`);
+    console.error('gate: no gate row emitted — an attestation is claimed only if supported.');
+    return 1;
+  }
+
+  const hygiene = Object.fromEntries(results.map(r => [r.name, `exit ${r.exitCode}${r.signal ? ` (${r.signal})` : ''}`]));
+  const row = buildGateRow({
+    candidateSha,
+    footer,
+    testExitCode: testResult.exitCode,
+    digest,
+    hygiene,
+    allowance: { file: values.allowance, added: reconciliation.added.length, removed: reconciliation.removed.length },
+    d06Attestation: d06.attestation,
+    rawDigests: Object.fromEntries(results.flatMap(r => [[`${r.name}.stdout`, r.stdoutSha256], [`${r.name}.stderr`, r.stderrSha256]])),
+  });
+
+  fs.mkdirSync(path.dirname(MANIFEST_PATH), { recursive: true });
+  fs.appendFileSync(MANIFEST_PATH, `${JSON.stringify(row)}\n`);
+  const md = renderGateMd({
+    row,
+    results,
+    referenceCount: referenceNames.length,
+    added: reconciliation.added,
+    removed: reconciliation.removed,
+    allowancePath: values.allowance,
+  });
+  fs.writeFileSync(GATE_MD_PATH, md);
+
+  const allGreen = results.every(r => r.exitCode === 0);
+  console.log(`gate: verdict recorded — ${row.tests}/${row.pass}/${row.fail}/${row.skip}, multiset digest ${digest}, D-06 ${row.d06Attestation}, hygiene ${results.map(r => `${r.name}=exit ${r.exitCode}`).join(', ')}`);
+  console.log(`gate: row appended to ${MANIFEST_PATH}; receipt rendered at ${GATE_MD_PATH}`);
+  return allGreen ? 0 : 1;
+}
+
+const invokedDirectly = Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
+if (invokedDirectly) {
+  main(process.argv.slice(2)).then(code => {
+    process.exitCode = Number(code) || 0;
+  });
+}

@@ -1,10 +1,10 @@
 {
   "sealedBy": "scripts/qualify/seal-candidate.mjs (167-05) — written once, never silently rewritten",
-  "candidateSha": "c41da9907b2050ca326ab3185ecbe36376e22472",
-  "treeSha": "76eae64cf7271babcde85b0621fb2d992daee2c9",
+  "candidateSha": "0643620790e006a1ef66c351a394da3be42b0cc1",
+  "treeSha": "6b48b04949462a99060769088645a22fef207a95",
   "node": "v24.21.0",
   "platform": "linux",
-  "wall": "2026-12-09T16:39:36.517Z",
+  "wall": "2026-12-09T17:09:46.482Z",
   "files": {
     "server.js": "046a8d6200d9512f01de466d121fd0fb6a92084be339b02250dc32b387220bac",
     "db-adapter.mjs": "ebe9a654bbbe294b15a30ef3b361e6a4d17cac67af7e984222125e74e74daecf",
@@ -13,7 +13,7 @@
     "test/upload.test.mjs": "e238fed1a60be4cd56f7e9c25cd3d399a6122c5c1228a30b40c4cee65d2f9668",
     "test/wal-visibility-trace.test.mjs": "bc6056fe55c2da64e848f6a84ead0c1c1b2b0153a8d6dfdd17601ec011eba2b7",
     ".planning/phases/164-flk-06-upload-completion-cleanup/diagnostics/upload-preload.mjs": "8dd62b8dffb0d8f0885d58610bad205d149cfd642d57e8aa347d329fcfa019c9",
-    "scripts/qualify/lane-runner.mjs": "07dde5b2ea88fb3dd9a5919e764c7616bf74f8973515d105f215736f91f14768"
+    "scripts/qualify/lane-runner.mjs": "787b9927cb65508df7533e2bc61866a5816892f0924699a701e64ad5ad5ae6bb"
   },
   "missingInputs": []
 }

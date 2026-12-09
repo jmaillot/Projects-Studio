@@ -204,13 +204,13 @@ Plans:
   3. The disposition ledger closes append-only with every scoped item marked `fixed` with exact-SHA proof — no keep-open rows remain from the v3.23 Known Gaps list
   4. The WAL-02 standing watch and D89-01 sealed trigger are retired by an owner decision recorded in the ledger
 
-**Plans**: 3/15 plans executed
+**Plans**: 4/15 plans executed
 
 **Wave 1** *(independent pre-seal writes — must all land before the seal)*
 - [x] 167-01-PLAN.md — Lint gate to exit 0 (owner Q1 → globals/`^_` declaration + 3 named seal exemptions + 8 dead-declaration removals), sealed instruments re-attested
 - [x] 167-02-PLAN.md — Format gate green on five red files (pre-seal, digest receipted) + MN-01 compose guard and MN-02 pass-token regression made discriminating
 - [x] 167-03-PLAN.md — MN-04 shared `fakeSmtp` helper with socket error handler, nine email suites repointed
-- [ ] 167-08-PLAN.md — `pg-contrast.mjs` dual-engine tool: predeclared-table refusal, DSN env-only, redaction audit (offline-tested)
+- [x] 167-08-PLAN.md — `pg-contrast.mjs` dual-engine tool: predeclared-table refusal, DSN env-only, redaction audit (offline-tested)
 - [ ] 167-09-PLAN.md — `audit-sc1.mjs` read-only four-lane auditor: selector/first-exit/raw verification, D89-01 audit-only, zero spawns
 
 **Wave 2** *(dependent pre-seal writes)*
@@ -246,7 +246,7 @@ Plans:
 | 164. FLK-06 Upload Completion & Cleanup | 6/6 | Complete    | 2026-12-08 |
 | 165. D89-01 CI Restore Readiness | 6/6 | Closed carried-OPEN (SC1–SC4 OPEN under reopenTriggerD89) | 2026-12-09 |
 | 166. Hardening & Carried Debt | 3/3 | Complete    | 2026-12-09 |
-| 167. Integrated Qualification & Ledger Closure | 3/15 | In Progress|  |
+| 167. Integrated Qualification & Ledger Closure | 4/15 | In Progress|  |
 
 ## Coverage
 

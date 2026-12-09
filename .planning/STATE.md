@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 167
 current_phase_name: Integrated Qualification & Ledger Closure
 status: executing
-stopped_at: Completed 167-08-PLAN.md
-last_updated: "2026-12-09T10:16:01.931Z"
-state_head: 091e9d0234eaee0868a31575501b6e24d0637984
+stopped_at: Completed 167-09-PLAN.md
+last_updated: "2026-12-09T11:06:09.340Z"
+state_head: 4c8325d8e88f8ed8211c8817c980cbd62d827aaa
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 50
-  completed_plans: 35
+  completed_plans: 36
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 4 of 15 (next plan without a SUMMARY — 167-08 executed out of numeric order, 04–07 still pending)
+**Plan:** 5 of 15 (next plan without a SUMMARY — 167-08 executed out of numeric order, 04–07 still pending)
 **Status:** Ready to execute
 
 **Progress:**[██████░░░░] 63%
@@ -71,6 +71,7 @@ progress:
 | Phase 167 P02 | 4 min | 3 tasks | 9 files |
 | Phase 167 P03 | 5 min | 2 tasks | 10 files |
 | Phase 167 P08 | 5 min | 2 tasks | 2 files |
+| Phase 167 P09 | 36m | 2 tasks | 2 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -120,6 +121,10 @@ progress:
 - [Phase 167]: 167-03: fakeSmtp deduped into test/helpers/fake-smtp.mjs (canonical shape + MN-04 socket error handler); {srv,port,messages} suites adapt at call site via live LF-normalised messages getter — nine suites 145/145 unchanged, zero assertion edits
 - [Phase 167]: 167-08: pg-contrast tool sealed in Wave 1 — parseDeclaration refuses a batch whose declared table is absent (Runs: line / pair-count mismatch, named DeclarationError); declaration rows precede observations; DSN env-only (POSTGRES_TEST_URL/GSD_WAL_TRACE_PG_URL), never argv/row/stdout; not-exercisable + reason + exit 0 is the D-08 honest alternative — The seal is unforgiving: any non-planning edit after it invalidates the qualification, so the batch must consume a tool that already exists and can refuse rather than produce a comfortable green
 - [Phase 167]: 167-08: --audit-redaction scans *.jsonl/*.md under --out (default: 167 phase evidence dir), prints file names + match kinds only, exit 1 on any hit; probe failure rows carry err.code only, never err.message — no connection detail can reach a row or stdout — T-167-20 mitigation: a DSN with credentials must never cross into a committed artifact or a log line
+- [Phase 167]: audit-sc1 evidence root defaults to the repo root; --evidence re-roots ALL registry source resolution (plan's 167-*/evidence/ default honored as the batch rows' registry home)
+- [Phase 167]: per-lane raw retention vocabulary: 161 file+digest, 167 rawPath+sha, 164 embedded rawTail hashed into rawSha256, 163 digest-only resolved via lane rawRoot
+- [Phase 167]: minSlots completeness enforced at lane assembly (runAudit), not auditLane — the decision engine audits the rows it is given
+- [Phase 167]: 161 manifest 'attempt' field is the slot index, not a launch counter; the launch-attempt key is registry-declared (flk-06 only)
 
 ### Todos
 
@@ -134,8 +139,8 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T10:16:01.717Z
-**Stopped at:** Completed 167-08-PLAN.md
+**Last session:** 2026-12-09T11:06:09.124Z
+**Stopped at:** Completed 167-09-PLAN.md
 **Resume file:** None
 
 **Last action:** 166-02-SUMMARY.md written (2/2 tasks, guard GO)

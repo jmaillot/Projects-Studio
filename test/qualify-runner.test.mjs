@@ -560,3 +560,119 @@ test('flk-06 load-liveness (Q9 Route A): the proof-load row shape is green, dura
   assert.equal(missing.ok, false);
   assert.ok(missing.problems.some(p => p.includes('no proof-load row')));
 });
+
+/* ── Q11 Route A regression: --slot-start offset ────────────────────────
+ * (a) default invocation records attempt = slot exactly as before (1..n);
+ * (b) --slot-start 3 over 2 slots records attempts 3,4. Real wal-02 seq
+ * slots against a temp rows/out tree — the honest proof of the loop
+ * offset, at candidate 'q11-regress' (40-hex validation-only).
+ * NOTE: the outer `node --test` process carries NODE_TEST_CONTEXT, which
+ * the grandchild inherits and refuses (inner run() skipped); these
+ * regression slots must run exactly like the CLI batches — the var is
+ * deleted for the duration and restored after, lane-runner itself is
+ * untouched (T-167-14: no instrument churn for a test-only concern). */
+async function q11Main(argv) {
+  const saved = process.env.NODE_TEST_CONTEXT;
+  delete process.env.NODE_TEST_CONTEXT;
+  try {
+    return await main(argv);
+  } finally {
+    if (saved !== undefined) process.env.NODE_TEST_CONTEXT = saved;
+  }
+}
+
+test('lane-runner --slot-start: default invocation records attempt=slot exactly as before', async () => {
+  const dir = tmp();
+  const rows = path.join(dir, 'rows.jsonl');
+  const code = await q11Main([
+    '--lane',
+    'wal-02',
+    '--slots',
+    '2',
+    '--cohort',
+    'q11-default',
+    '--mode',
+    'seq',
+    '--candidate',
+    '1'.repeat(40),
+    '--rows',
+    rows,
+    '--out',
+    path.join(dir, 'out'),
+  ]);
+  assert.equal(code, 0, 'default two-slot seq batch is green');
+  const proofs = fs
+    .readFileSync(rows, 'utf8')
+    .trim()
+    .split('\n')
+    .map(JSON.parse)
+    .filter(r => r.kind === 'proof');
+  assert.deepEqual(
+    proofs.map(r => r.attempt),
+    [1, 2],
+    'attempt = slot, unchanged from the pinned CLI',
+  );
+  assert.ok(fs.existsSync(path.join(dir, 'out', 'q11-default', '1', 'wal-trace.jsonl')));
+  assert.ok(fs.existsSync(path.join(dir, 'out', 'q11-default', '2', 'wal-trace.jsonl')));
+});
+
+test('lane-runner --slot-start 3 over 2 slots records attempts 3,4 (per-slot fresh-container cohorts)', async () => {
+  const dir = tmp();
+  const rows = path.join(dir, 'rows.jsonl');
+  const code = await q11Main([
+    '--lane',
+    'wal-02',
+    '--slots',
+    '2',
+    '--slot-start',
+    '3',
+    '--cohort',
+    'q11-offset',
+    '--mode',
+    'seq',
+    '--candidate',
+    '1'.repeat(40),
+    '--rows',
+    rows,
+    '--out',
+    path.join(dir, 'out'),
+  ]);
+  assert.equal(code, 0, 'offset two-slot seq batch is green');
+  const proofs = fs
+    .readFileSync(rows, 'utf8')
+    .trim()
+    .split('\n')
+    .map(JSON.parse)
+    .filter(r => r.kind === 'proof');
+  assert.deepEqual(
+    proofs.map(r => r.attempt),
+    [3, 4],
+    'attempt = the actual slot index k..k+n-1',
+  );
+  assert.ok(fs.existsSync(path.join(dir, 'out', 'q11-offset', '3', 'wal-trace.jsonl')));
+  assert.ok(fs.existsSync(path.join(dir, 'out', 'q11-offset', '4', 'wal-trace.jsonl')));
+});
+
+test('lane-runner --slot-start: usage documents the flag; non-integer / zero offsets exit 2', async () => {
+  assert.match(usageText(), /--slot-start <k>/);
+  const dir = tmp();
+  const base = [
+    '--lane',
+    'wal-02',
+    '--slots',
+    '1',
+    '--cohort',
+    'q11-bad',
+    '--mode',
+    'seq',
+    '--candidate',
+    '1'.repeat(40),
+    '--rows',
+    path.join(dir, 'r.jsonl'),
+    '--out',
+    path.join(dir, 'o'),
+  ];
+  assert.equal(await main([...base, '--slot-start', '0']), 2, 'slot-start below range');
+  assert.equal(await main([...base, '--slot-start', 'x']), 2, 'slot-start non-integer');
+  assert.equal(await main([...base, '--slot-start']), 2, 'slot-start without a value');
+});

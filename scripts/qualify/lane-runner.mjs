@@ -16,6 +16,7 @@
                                           --slots <n> --cohort <label>
                                           [--mode <seq|pair>]
                                           --candidate <sha>
+                                          [--slot-start <k>]
                                           [--rows <jsonl>] [--out <dir>]
      --help  prints this usage and exits 0
      a missing required flag exits 2 with the usage line
@@ -130,6 +131,11 @@ export function usageText() {
     '  --out <dir>                     per-slot raw-log root (default from the same',
     '                                  table: proof/wal-02, proof/flk-04, proof/flk-06);',
     '                                  the per-slot dir is <out>/<cohortSlug>/<slot>/',
+    '  --slot-start <k>                wal-02 offset: slots run k..k+n-1 and rows',
+    '                                  record attempt = the actual slot index (the',
+    '                                  per-slot fresh-container sequence then records',
+    '                                  attempt 1,2,3… across separate invocations);',
+    '                                  default 1 (byte-identical to the pinned CLI)',
     '  --help                          this usage',
     '',
     'Every slot spawns an argv ARRAY with a lane-scoped env (gate opt-ins scrubbed).',
@@ -138,7 +144,7 @@ export function usageText() {
 }
 
 function parseArgs(argv) {
-  const VALUE_FLAGS = ['--lane', '--slots', '--cohort', '--mode', '--candidate', '--rows', '--out'];
+  const VALUE_FLAGS = ['--lane', '--slots', '--cohort', '--mode', '--candidate', '--slot-start', '--rows', '--out'];
   const BOOL_FLAGS = ['--help', '-h'];
   const out = { flags: {}, values: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -592,7 +598,7 @@ function sqliteVersion() {
  * slot is green on its first attempt, 1 after the first honest stop
  * (the raw outcome row is retained; remaining slots are never launched —
  * a consumed slot is never relaunched and a red is never retried). */
-async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAbs }) {
+async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAbs, slotStart = 1 }) {
   const cohortSlug = slugifyCohort(cohort);
   const caseLock = lane === 'flk-04' ? await getCaseLock() : null;
   const pgVariant = lane === 'wal-02' && /^PG\//.test(cohort);
@@ -615,7 +621,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
     appendRows(rowsAbs, [sessionRow]);
   }
 
-  for (let slot = 1; slot <= slots; slot++) {
+  for (let slot = slotStart; slot < slotStart + slots; slot++) {
     const slotDir = path.join(outAbs, cohortSlug, String(slot));
     for (const fresh of [path.join(slotDir, 'wal-trace.jsonl'), path.join(slotDir, 'events-proof.jsonl')]) {
       if (fs.existsSync(fresh)) {
@@ -939,6 +945,16 @@ export async function main(argv) {
     console.error(`lane-runner: --slots must be an integer 1..${PROOF_CAP}, got "${values.slots}"`);
     return 2;
   }
+  /* Q11 Route A: optional slot offset (wal-02 per-slot fresh-container
+   * cohorts). Absent → 1, byte-identical to the pinned CLI. */
+  let slotStart = 1;
+  if (values['slot-start'] !== undefined) {
+    slotStart = Number(values['slot-start']);
+    if (!Number.isInteger(slotStart) || slotStart < 1) {
+      console.error(`lane-runner: --slot-start must be an integer >= 1, got "${values['slot-start']}"`);
+      return 2;
+    }
+  }
   let candidateSha = values.candidate;
   if (candidateSha === undefined) candidateSha = candidateFromSeal();
   if (!isCandidateSha(candidateSha)) {
@@ -960,6 +976,7 @@ export async function main(argv) {
     candidateSha,
     rowsAbs: targets.rowsAbs,
     outAbs: targets.outAbs,
+    slotStart,
   });
 }
 

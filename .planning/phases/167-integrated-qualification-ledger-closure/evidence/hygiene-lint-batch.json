@@ -1,0 +1,102 @@
+{
+  "batch": "lint-repair (D-09)",
+  "plan": "167-01",
+  "wall": "2026-12-09T09:55:30Z",
+  "route": {
+    "decision": "A",
+    "decisionFile": ".planning/phases/167-integrated-qualification-ledger-closure/167-DECISION-Q1.md",
+    "ownerDecisionDate": "2026-12-09",
+    "description": "Route A — node globals declaration for .planning/**/*.mjs + ^_ no-unused-vars rule configuration + three BY-SYMBOL exemptions for byte-sealed Phase 162 modules. No ignores entry, no rule off, zero sealed bytes changed (D-09 honored)."
+  },
+  "files": [
+    {
+      "path": ".planning/phases/163-flk-04-restore-lock-lifecycle/diagnostics/driver.mjs",
+      "preEditSha256": "2a30e59e7968e315afb4042a715cf8cf34df71ddfd56a9a79c71a70a889b5443",
+      "postEditSha256": "119e46c8a8636804cdd5e3386f86003ff9410ab1a6135a64a368bad3fb5c8c53",
+      "edits": "removed dead destructured binding requireIdentity (tracedAttempt param, caller passes extra property — no-op) and dead const ledger = readAttempts() assignment"
+    },
+    {
+      "path": ".planning/phases/164-flk-06-upload-completion-cleanup/diagnostics/driver.mjs",
+      "preEditSha256": "a50df45a641b6ad9fd75c7d8818399cdf8adf545532001abed95664a5288c0f6",
+      "postEditSha256": "79045777bb3e4c1b1c76c042b999b5dba9f6c4a937c9b19e59dc5702a45a9848",
+      "edits": "removed dead local testFileUnchangedSinceBaseline (never forwarded; buildOutcomeRow param defaults true), unused attemptId/model destructured bindings in launchAttempt (extra properties ignored — no-op), dead const procExitRow assignment in buildOutcomeRow"
+    },
+    {
+      "path": ".planning/phases/164-flk-06-upload-completion-cleanup/diagnostics/capture-upload.mjs",
+      "preEditSha256": "5de031d0c57ae3772f1691a6462e88e1a5d6f7b597df28062766e6dda33bb8ed",
+      "postEditSha256": "e04b23c2b9d2f89c47d1b724b5c958b3ca83c293b789e73704840a6f36d79ebb",
+      "edits": "removed dead const destroy = stageOf(stages, 'writer-destroy-issued') assignment"
+    },
+    {
+      "path": ".planning/phases/164-flk-06-upload-completion-cleanup/diagnostics/upload-preload.mjs",
+      "preEditSha256": "45ab05641d753562fc902a0e6951bda05e86933e10d7442f5c06b4e506d4478c",
+      "postEditSha256": "8dd62b8dffb0d8f0885d58610bad205d149cfd642d57e8aa347d329fcfa019c9",
+      "edits": "removed no-useless-assignment dead store: let issuedRow = null -> let issuedRow (initializer never read; safeEmit path untouched — instrumentation semantics unchanged, re-verified by 164 selftest preload in 167-07)"
+    }
+  ],
+  "sealedExemptions": [
+    {
+      "symbols": ["CASE_NAME"],
+      "file": ".planning/phases/162-flk-03-owned-listener-boot/diagnostics/driver.mjs",
+      "seal": "d23f4eecaa9788ca05b247f8653d420119399b41aea9d6e15a6f7e91598d6605",
+      "sealKind": "hard",
+      "sealRef": "evidence/frozen-digests.json.driverSha256"
+    },
+    {
+      "symbols": ["fileURLToPath"],
+      "file": ".planning/phases/162-flk-03-owned-listener-boot/diagnostics/capture.mjs",
+      "seal": "fbb1ec7554bfbe1beb23f860a6c100dd3692aef9476150922955bd90038dacfb",
+      "sealKind": "hard",
+      "sealRef": "evidence/frozen-digests.json.captureSha256"
+    },
+    {
+      "symbols": ["RAW_ROOT"],
+      "file": ".planning/phases/162-flk-03-owned-listener-boot/diagnostics/audit.mjs",
+      "seal": "b9633d229176497c351687475d927dfdc897952a8a27a0d5631e9b8a33a70cbb (frozen) / 0894771bc914712dff569d44bda702254f808b162ba24348f00974553b6b8b6b (live)",
+      "sealKind": "soft",
+      "sealRef": "evidence/frozen-digests.json.auditSha256 + hunt.jsonl auditModuleSha256AtLaunch rows"
+    }
+  ],
+  "sealGrep": {
+    "command": "grep -rnE 'driverSha256|captureSha256|auditSha256|uploadBinaryRegionSha256|launchModuleSha256' .planning/phases/162-*/ .planning/phases/164-flk-06-*/ .planning/phases/165-*/ .planning/milestones/v3.23-phases/*/evidence/",
+    "matchedDigests": {
+      "frozenDriverSha256": "d23f4eecaa9788ca05b247f8653d420119399b41aea9d6e15a6f7e91598d6605",
+      "frozenCaptureSha256": "fbb1ec7554bfbe1beb23f860a6c100dd3692aef9476150922955bd90038dacfb",
+      "frozenAuditSha256": "b9633d229176497c351687475d927dfdc897952a8a27a0d5631e9b8a33a70cbb",
+      "launchModuleSha256": "3bd53b7e5ae6077e645b82d161463fb218280b9a5e09582f2ca0cece786eecd7",
+      "live165DriverSha256": "6c4655be12b3a44da1059cd3b8133dc7d53efb9ab6ede5216d02490bddf8ba19",
+      "uploadBinaryRegionSha256": "b6772873f234894e1ee1013917222778253672ac209ae2a2b6308db905ba2c37"
+    },
+    "conclusion": "162 driver.mjs, 162 capture.mjs and 165 driver.mjs are sealed inputs — not edited; 162 launch.mjs needs no edit (its errors were all no-undef, resolved by the globals declaration); 164 pins.json pins product files (server.js uploadBinary region), not its diagnostics driver"
+  },
+  "sealedUntouched": [
+    {
+      "path": ".planning/phases/162-flk-03-owned-listener-boot/evidence/frozen-digests.json",
+      "sha256": "bf934c41e7bf65761ae003cf30bd33c00c23c85f49793216ec116735f807c41a",
+      "gitDiff": "clean (--exit-code, no output)"
+    },
+    {
+      "path": ".planning/phases/164-flk-06-upload-completion-cleanup/diagnostics/pins.json",
+      "sha256": "44102a231cebc213760e953adaf7be2d69a043c82736e423b5a4094a6638389b",
+      "gitDiff": "clean (--exit-code, no output)"
+    },
+    {
+      "path": ".planning/phases/165-d89-01-ci-restore-readiness/diagnostics/manifest.json",
+      "sha256": "faad086cdf817c4d43caa9421907ebb6dce775fa34f06b8cf1c8fd66df171c3c",
+      "gitDiff": "clean (--exit-code, no output)"
+    }
+  ],
+  "audits": {
+    "audit_hunt": "slots: loaded 2/2, isolates 15/15; unrun sealed cells remain explicit in 162-DIAGNOSIS.md (exit 0, every hunt row and raw artifact re-verified)",
+    "audit_preflight": "PREFLIGHT_OK checkpoint=verified watchSlots=6 huntSlots=6 (exit 0)"
+  },
+  "errorCount": {
+    "before": 118,
+    "after": 0
+  },
+  "fullTreeLint": {
+    "command": "npm run lint",
+    "exit": 0,
+    "note": "whole-tree eslint . exits 0 after this batch (this plan was the only Wave-1 writer at measurement time; 167-10 re-asserts before the seal)"
+  }
+}

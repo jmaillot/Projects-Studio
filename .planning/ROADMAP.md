@@ -10,12 +10,12 @@
 
 - [x] **Phase 160: Evidence Intake & Baseline Freeze** - Pin baseline SHA, sealed v3.23 evidence, skip multiset and predeclared signatures/proof slots; capture baseline witnesses for WAL-02, D89-01 and all three flakes before any overlapping edits; start WAL-02 and D89-01 diagnosis campaigns early
 - [x] **Phase 161: WAL-02 Commit & Fresh-Reader Contract** - Fix the db-adapter WAL-visibility quirk at the adapter seam, proven on SQLite AND PostgreSQL
-- [x] **Phase 162: FLK-03 Owned Listener & Boot** - Fix the groups-config-api EADDRINUSE :35055 flake root-cause via owned test-listener lifecycle — **CLOSED Branch B (bounded-negative, owner 2026-12-07)**: sealed hunt 17/17 cells, 741 boots, 0 FLK-03 reds (designed controls only), cause unresolved, SC1 unmet, no fail-first credit; plans 03–05 not launched; FLAKE-01 keep-open with verbatim reopening trigger ([162-DISPOSITION.md](.planning/phases/162-flk-03-owned-listener-boot/162-DISPOSITION.md))
+- [x] **Phase 162: FLK-03 Owned Listener & Boot** - Fix the groups-config-api EADDRINUSE :35055 flake root-cause via owned test-listener lifecycle — **CLOSED Branch B (bounded-negative, owner 2026-12-07)**: sealed hunt 17/17 cells, 741 boots, 0 FLK-03 reds (designed controls only), cause unresolved, SC1 unmet, no fail-first credit; plans 03–05 not launched; FLAKE-01 keep-open with verbatim reopening trigger ([162-DISPOSITION.md](.planning/phases/162-flk-03-owned-listener-boot/162-DISPOSITION.md)) **[v3.24 close, 2026-12-09]** the sealed reopening trigger above was CONSUMED by owner decision 2026-12-09 and FLAKE-01 closed **terminal-honest** (the bounded negative is carried as-is — no root-cause fix made, staged, or credited; never proof of absence); record: [167-DISPOSITION-LEDGER.md §FLK-03](.planning/phases/167-integrated-qualification-ledger-closure/167-DISPOSITION-LEDGER.md) — the historical Branch B record above is retained unchanged
 - [x] **Phase 163: FLK-04 Restore Lock Lifecycle** - Fix the restore-overwrite :882 restore_lock flake with one durable lock owner per restore attempt *(completed 2026-12-08 — verification 29/29 PASSED (22 phase-contract + 7 gap-closure truths); fail-first discharged by sealed owner rulings, Amendments 1–4; gap closure 163-05 closed CR-01/WR-03/WR-06)*
 - [x] **Phase 164: FLK-06 Upload Completion & Cleanup** - Fix the upload 413 same-SHA divergence at the uploadBinary seam (pending-cleanup vs failed-cleanup vs writer ordering) (completed 2026-12-08)
 - [x] **Phase 165: D89-01 CI Restore Readiness** - Fix the restore-instance pollDb timeout under CI load at the identified cause — **closed carried-OPEN (2026-12-09)**: sealed evidence base built (6 CI bundles + 6 hunt reds + sealed diagnosis + CI venues); falsification corrected (classifier `legIsFull` object-shape false-negative) via Amendment 1 (sealed `591e8eb2…`, original seal `fbf0c7bd…` intact, 6 retained bundles re-grade `full` at `venue:local`); Gap-3 retention fixed (parsed bundle + raw TAP persisted, grade re-derived at import) and the single authorized D89R-01 CI re-capture spent exactly once (run 48244914334) with an honest negative — the named case PASSED on the real runner (`no-bundle`), SC1 not credited, nothing re-labelled. SC1–SC4 stay OPEN under `reopenTriggerD89`; Gap-4 (proof slots/PG contrast/retirement) routed to Phase 167 QUAL-01/QUAL-02
 - [x] **Phase 166: Hardening & Carried Debt** - IN-01/IN-02, timing-safe compares, MAIL_REPLY_TO/docs/compose, oidcMode getter verification, seed status reconciliation
-- [ ] **Phase 167: Integrated Qualification & Ledger Closure** - Clean ordinary gate on the final candidate; append-only ledger closure with every scoped item `fixed`
+- [x] **Phase 167: Integrated Qualification & Ledger Closure** - Clean ordinary gate on the final candidate; append-only ledger closure with every scoped item at a terminal honest disposition — **CLOSED (2026-12-09)**: sealed final candidate `20881f73…` (20881f734c6c086a0aecdd8c4ed31097d238c17d, supersession chain #1–#9, prior seals preserved byte-exact, drift-verified at every step); observed gate 3528 tests / 3494 pass / 0 fail / 34 skipped, exit 0 (measured at the gate window's seal `c41da990…`, 167-10), D-06 attestation EMPTY; SC1 audit GREEN (four lanes hold, 160/160 slot rows pass — 20 per the named ratified waiver), proof verdict {lanes:3, slots:120} (wal-02=80, flk-04=20, flk-06=20); eight-row terminal ledger ([167-DISPOSITION-LEDGER.md](.planning/phases/167-integrated-qualification-ledger-closure/167-DISPOSITION-LEDGER.md)) with the three sealed triggers consumed (WAL-02 watch RETIRED, reopenTriggerD89 CONSUMED, FLK-03 trigger CONSUMED); honest carried gaps: D89-01 terminal-unmet, FLK-03 bounded negative
 
 ## Phase Details
 
@@ -204,7 +204,7 @@ Plans:
   3. The disposition ledger closes append-only with every scoped item marked `fixed` with exact-SHA proof — no keep-open rows remain from the v3.23 Known Gaps list
   4. The WAL-02 standing watch and D89-01 sealed trigger are retired by an owner decision recorded in the ledger
 
-**Plans**: 14/15 plans executed (167-13 re-executed to GREEN after the owner Q13 Combo decision; 167-14 executed after the owner Q14 Option A decision)
+**Plans:** 15 plans (all executed; 167-13 re-executed to GREEN after the owner Q13 Combo decision — supersession #8 at f2178433; 167-14 executed after the owner Q14 Option A decision — supersession #9 at 20881f73)
 
 **Wave 1** *(independent pre-seal writes — must all land before the seal)*
 - [x] 167-01-PLAN.md — Lint gate to exit 0 (owner Q1 → globals/`^_` declaration + 3 named seal exemptions + 8 dead-declaration removals), sealed instruments re-attested
@@ -233,7 +233,7 @@ Plans:
 - [x] 167-14-PLAN.md — **EXECUTED (2026-12-09) after the owner Q14 Option A decision landed as ONE supersession #9** (fix commit 20881f73, prior seal f2178433 preserved byte-exact): the Wave-1 KINDS allowlist in retire.mjs widened by exactly three kinds (provenance, sc1-waiver, proof-verdict-summary — the kinds the sealed manifest already carries; the superseded verdict's 18 refusal lines name nothing else), pin test updated in the same commit, qualify suites + lint + format:check green; the three retirement receipts appended through retire.mjs carry verbatim trigger text verified by substring equality (WAL-02 ← 161-ROUTE-WAL-RETIREMENT gating clause, joined e7086cd7…; D89-01 ← 165 diagnostics reopenTriggerD89, text equals the sealed field, joined faad086c…; FLK-03 ← 162-DISPOSITION §5, joined fb8fc1ec…) with the owner receipts captured 2026-12-09; verify-ledger green non-vacuously — {ok:true, appendOnly:true, pathSafety:true, redaction:clean} over 31 rows with the 30550-byte pre-append committed prefix (sha256 b768655f…) re-asserted via --sealed-prefix-file; ledger prefix record filled and its verify reference converted to a resolving link. QUAL-02 complete
 
 **Wave 7** *(amendments + close)*
-- [ ] 167-15-PLAN.md — REQUIREMENTS/ROADMAP/MILESTONES amendments (D-03/D-05) + close verification and STATE handoff
+- [x] 167-15-PLAN.md — REQUIREMENTS/ROADMAP/MILESTONES amendments (D-03/D-05) + close verification and STATE handoff *(executed 2026-12-09: QUAL-01 re-frozen at 3528/3494/34 + sealed SHA 20881f73, QUAL-02 amended to the terminal bar (D-01), FLAKE-01/ENV-01 terminal-honest amendments, v3.24 milestone closeout, drift + verify-ledger + prefix re-assertion green at close)*
 
 ## Progress
 
@@ -246,7 +246,7 @@ Plans:
 | 164. FLK-06 Upload Completion & Cleanup | 6/6 | Complete    | 2026-12-08 |
 | 165. D89-01 CI Restore Readiness | 6/6 | Closed carried-OPEN (SC1–SC4 OPEN under reopenTriggerD89) | 2026-12-09 |
 | 166. Hardening & Carried Debt | 3/3 | Complete    | 2026-12-09 |
-| 167. Integrated Qualification & Ledger Closure | 11/15 | Executed through 167-14 (Q14 Option A — supersession #9 at 20881f73; ledger verified green); 167-15 remains |  |
+| 167. Integrated Qualification & Ledger Closure | 15/15 | Complete (2026-12-09) — sealed candidate 20881f73 (supersession #9), observed gate 3528/3494/0/34 exit 0, SC1 GREEN, proof {lanes:3, slots:120}; honest carried gaps recorded (D89-01 terminal-unmet, FLK-03 bounded negative) | 2026-12-09 |
 
 ## Coverage
 

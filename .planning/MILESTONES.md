@@ -1,5 +1,32 @@
 # Milestones
 
+## v3.24 Close Everything by Fixing (Closed: 2026-12-09)
+
+**Phases completed:** 8 phases (160–167), 15 plans in Phase 167
+
+**Key accomplishments:**
+- **The disposition ledger closed terminal-honest over the sealed v3.23 evidence base** ([167-DISPOSITION-LEDGER.md](phases/167-integrated-qualification-ledger-closure/167-DISPOSITION-LEDGER.md), owner decisions D-01/D-02/D-05, 2026-12-09) — eight tracked items, every row at a terminal honest disposition with exact-SHA or sealed-digest proof, no row open, no row softened into a promise:
+  - **WAL-02** — fixed at the adapter seam (`826488bc…`, SQLite tx commit-boundary correctness hardening, 161) with the standing watch RETIRED (RETIRED-WITH-OPEN-CAUSAL-GAP honestly stated; joint D-22 sign-off receipt).
+  - **FLK-04** — fixed (`79d67c6a`/`f3649fc5`, 163, one durable lock owner per restore attempt) and requalified 20/20 first-attempt at the sealed candidate (cohort `167-requal-flk04`; SC1 lane holds with the single owner-ratified rawPresent waiver ×20, values honest).
+  - **FLK-06** — fixed (`07b7797b`, 164, ordered close→unlink→reject funnel) and requalified 20/20 + proof-load at the sealed candidate (cohort `167-requal-flk06`; carried CI red 47573795758 vs green 47573795731 at identical SHA `55e62896…` remains the divergence provenance).
+  - **FLK-05** — fixed at `67670df1` (v3.23); the v3.23 exact-SHA proof is cited and explicitly NOT transferred to this HEAD.
+  - **UPL-01** — closed bounded negative (30 isolated attempts + 1 loaded, zero reds; D-15 verdict stands unchanged).
+  - **FLK-07** — completed evidence obligation (proof-protocol machinery produced exactly one compliant correction; duty-fulfillment cross-link, never a second disposition).
+  - **FLK-03** — **terminal bounded negative** (owner 2026-12-09): 17/17 sealed cells, ~1465 cumulative boots across two intact-control campaigns, zero same-signature reds — sampling evidence of rarity, never proof of absence; no fix made, staged, or credited.
+  - **D89-01** — **terminal-unmet honest negative** (owner 2026-12-09): the single authorized CI re-capture (run 48244914334) found the named case PASSED on the real runner (`no-bundle`); SC1–SC4 close UNMET, nothing re-labelled.
+- **All three sealed triggers CONSUMED at close (D-02), none dormant:** the WAL-02 standing-watch retirement gating clause (joined `e7086cd7…`), `reopenTriggerD89` (joined `faad086c…`), and the FLK-03 reopening trigger (joined `fb8fc1ec…`) — each receipted verbatim in the sealed manifest via `retire.mjs` with owner receipts captured 2026-12-09.
+- **Integrated qualification sealed and green:** observed ordinary gate **3528 tests / 3494 pass / 0 fail / 34 skipped, exit 0** (uninstrumented, single undisturbed run 536308ms at the gate window's seal `c41da990…`, 167-10), skip-multiset digest `7b68e6aa…` with the honest −1/+2 named allowance vs the frozen 33-name reference, lint/format/build exit 0, D-06 attestation EMPTY (zero new flake signatures). Sealed final candidate `20881f734c6c086a0aecdd8c4ed31097d238c17d` (supersession chain #1–#9, owner-authorized Q5/Q6/Q11/Q12/Q13/Q14, every prior seal preserved byte-exact, `--verify-drift` clean at every step).
+- **Requalification at the sealed candidate (proof verdict {lanes:3, slots:120}):** 80/80 WAL-02 slots in four cohorts (SQLite SEQ/PAIR single-invocation; PG SEQ/PAIR via per-slot fresh `postgres:17-alpine` containers with `--slot-start` and a select-1 readiness gate), 20/20 FLK-04 (cohort `167-requal-flk04`), 20/20 FLK-06 + the 164 load-liveness proof-load (cohort `167-requal-flk06`) — all first-attempt, re-keyed to the then-live seal f2178433 (supersession #8) with the live seal later moved to 20881f73 by the drift-verified Q14 supersession. SC1 audit GREEN: four lanes hold, 160/160 slot rows pass (20 per the named ratified waiver), causality holds on all three proof lanes; D89-01 audit-only, slots:0. PG contrast batch 6/6 declared runs observed green — `notExercisable: 0` on every summary row.
+- **Baseline re-frozen (D-05):** the suite baseline is re-frozen at the gate row's observed figures — **3528 / 3494 / 0 / 34** — superseding the v3.23 frozen text (3384/3351/0/33); multiset identity with the named allowance replaces the exact 33-name list as the gate criterion.
+- **Post-seal hygiene landed before the seal:** lint 118 pre-existing errors → 0 (no ignores, no rule-off; three by-symbol seal-citing exemptions for frozen 162 modules), five prettier-red files formatted with pre/post digest receipts, MN-04 fakeSmtp dedup (nine suites 145/145 unchanged), MN-01 compose tag-or-digest guard and MN-02 pass-token regression shipped with proven negative cases, MN-06/MN-07 DEPLOY.md corrections rewritten from the read code paths.
+
+### Honestly carried gaps
+
+- **D89-01 SC1 — terminal-unmet** (honest negative): the divergence did not reproduce in the single authorized re-capture (run 48244914334, named case PASSED at the fixed classifier); SC1–SC4 close UNMET, nothing re-labelled; the causal question stays governed by `reopenTriggerD89` (consumed at close — a future discriminating bundle starts a fresh record, it does not reopen a dormant one).
+- **FLK-03 — bounded negative carried** (owner 2026-12-09): no root-cause fix credited; the mechanism remains unresolved (P7); the consumed trigger's terms (traced same-signature red at anchor-equivalent bytes, or verifiable Phase 149 raw logs) stand as the standing conditions for any future chase.
+- **Contrast non-exercisable rows: none.** The predeclared PG contrast batch executed all 6 declared runs observed green — `notExercisable: 0` on every summary row; nothing was skipped for non-exercisability.
+
+---
 ## v3.23 Leftovers Sweep — Transient Chase & Retained Items (Shipped: 2026-12-07)
 
 **Phases completed:** 6 phases, 17 plans, 9 tasks

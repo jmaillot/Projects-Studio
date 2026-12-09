@@ -1,13 +1,13 @@
 ▶ WAL trace verdict parity (Plan 04 Task 2, D-13)
-  ✔ Test 1: writer-confirmed row + clean controls + fresh reader MISSING the row classifies reproduced on BOTH backends (sealed bar: !saw => reproduced) (0.955158ms)
-  ✔ Test 2: fresh reader SEEING the committed row with the same controls classifies normal on BOTH backends (sealed bar) (0.194747ms)
-  ✔ Test 3: writerApiConfirmedRow=false or rollbackControlClean=false never yields reproduced on EITHER backend (0.221559ms)
-  ✔ Test 4: pg held facet expects 0 -> 0 -> 1 with the snapshot pinned pre-READY; pg rollback facet expects fresh reader count 0 after the specific sentinel (1.050119ms)
-  ✔ Test 5: identity-incomplete records (missing backendPid or engine version) classify invalid, not accepted (D-25) (0.33121ms)
-✔ WAL trace verdict parity (Plan 04 Task 2, D-13) (4.361896ms)
-[wal-trace] run 1/1: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=4384
+  ✔ Test 1: writer-confirmed row + clean controls + fresh reader MISSING the row classifies reproduced on BOTH backends (sealed bar: !saw => reproduced) (0.970461ms)
+  ✔ Test 2: fresh reader SEEING the committed row with the same controls classifies normal on BOTH backends (sealed bar) (0.197045ms)
+  ✔ Test 3: writerApiConfirmedRow=false or rollbackControlClean=false never yields reproduced on EITHER backend (0.227445ms)
+  ✔ Test 4: pg held facet expects 0 -> 0 -> 1 with the snapshot pinned pre-READY; pg rollback facet expects fresh reader count 0 after the specific sentinel (1.053033ms)
+  ✔ Test 5: identity-incomplete records (missing backendPid or engine version) classify invalid, not accepted (D-25) (0.345224ms)
+✔ WAL trace verdict parity (Plan 04 Task 2, D-13) (4.424383ms)
+[wal-trace] run 1/1: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=4295
 [wal-trace] summary: runs=1 reproduced=0 normal=1 node=v24.21.0 sqlite=n/a fsType=null artifact=/home/jmaillot/Projects/Projects-Studio/.planning/phases/167-integrated-qualification-ledger-closure/evidence/proof/wal-02/PG-WAL-SEQ/10/wal-trace.jsonl
-✔ WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1) (4413.756271ms)
+✔ WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1) (4326.70871ms)
 ℹ tests 6
 ℹ suites 1
 ℹ pass 6
@@ -15,4 +15,4 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 9502.286857
+ℹ duration_ms 9412.762516

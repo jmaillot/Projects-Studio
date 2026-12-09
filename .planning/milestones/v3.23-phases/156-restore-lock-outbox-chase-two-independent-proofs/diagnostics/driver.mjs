@@ -96,32 +96,15 @@ const GAPS_PASSIVE = [
   'row timestamps (created_at/finished_at) are logical values, not commit instants — passive snapshots alone cannot order commit visibility against the actual reads',
 ];
 
-/* Frozen diagnostic template for the OPTIONAL server-only marker overlay.
-   Per the frozen interface this lives HERE as a template, never as a tracked
-   patch; any "capture.patch" is a generated scratch copy with attested digest
-   and offsets. NOT applied in this wave: the reader-preload instruments both
-   the reader (test worker) and the writer (fixture server child) SQLite
-   statement planes, so no shipped byte was patched (D-15/D21 — strictly
-   stronger than a scratch overlay). If a later wave needs function-level
-   markers, generate the scratch copy, attest digest+offsets, apply to a
-   PRIVATE checkout only, and record overhead against the uninstrumented
-   reference. */
-/* Historical provenance retained verbatim at its Git coordinate: this template
-   documents the marker-overlay design that was superseded by the strict D-15/D21
-   no-shipped-byte posture (the strings below are recorded referents only — the
-   overlay was never applied to shipped bytes). Referenced by name below so the
-   historical bytes remain present without re-enabling instrumentation. */
-const SERVER_PATCH_TEMPLATE = [
-  '--- a/server.js',
-  '+++ b/server.js (SCRATCH COPY ONLY — never the shipped tree)',
-  '@@ marker overlay: diagnostic-only, no waits, no writes, no knobs @@',
-  ' const claimWrap = async (...a) => { const __t0 = Date.now(); try { const __r = await claimRestoreLock(...a);',
-  '   if (process.env.GSD_156_SERVER_MARKERS) fs.appendFileSync(process.env.GSD_156_SERVER_MARKERS,',
-  '     JSON.stringify({ kind: "server-marker", site: "claimRestoreLock.return", wall: Date.now(), t0: __t0, changes: __r }) + "\\n");',
-  '   return __r; } catch (e) { /* same emission with site "claimRestoreLock.throw", then rethrow */ throw e; } };',
-  ' (identical one-line wraps at: releaseRestoreLock.return/throw, handleRestoreRunOutcome.entry/return,',
-  '  runEmailDeliveryPassNow.entry/return — allowlisted sites only)',
-].join('\n');
+/* Historical referent (D-01, phase 166 hardening): the marker-overlay design
+   (SERVER_PATCH_TEMPLATE, previously defined here and kept alive solely by a
+   `void` suppress-statement) was never applied to shipped bytes — the
+   reader-preload instrumented both SQLite statement planes instead, strictly
+   stronger than the scratch-copy overlay (D-15/D21). The full template text
+   and its provenance notes remain in Git history and in the sealed 156
+   evidence rows, which quote it by name (e.g. serverPatchNote:
+   "SERVER_PATCH_TEMPLATE retained unapplied in driver.mjs") — see also
+   157-HISTORICAL.md. */
 
 const sha256 = v => crypto.createHash('sha256').update(v).digest('hex');
 const fileDigest = p => {
@@ -920,7 +903,6 @@ const PREDECLARATION_MARKERS = [
   [PROTOCOL_REL, 'protocol citation (P8)'],
 ];
 
-void SERVER_PATCH_TEMPLATE; /* historical referent only — never executed, never applied */
 const HISTORICAL_MARKERS = [
   ['not recorded in cited archive', 'explicitly unknown historical coordinates (FLK-04 SHA, FLK-05 SHA, FLK-05 isolated selector)'],
   ['91f0fc8f17d33a61ff33d4a0232fbc09da882537', 'milestone baseline anchor'],

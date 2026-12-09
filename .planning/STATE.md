@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 166
 current_phase_name: Hardening & Carried Debt
 status: executing
-stopped_at: "Completed 166-01-PLAN.md (passTokenOk timing-safe helper on 5 pass routes, claimsEligible total-expression; suite 3418/3384/0/34)"
-last_updated: "2026-12-09T00:00:00.000Z"
+stopped_at: "Completed 166-02-PLAN.md (suppress-pattern removed from 156 driver behind D-02 guard; HARD-01 complete)"
+last_updated: "2026-12-09T00:20:00.000Z"
 state_head: d8850e921dd5a6bf08c5bc628daee4eab03dfa9d
 progress:
   total_phases: 8
   completed_phases: 3
   total_plans: 33
-  completed_plans: 27
+  completed_plans: 28
   percent: 38
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 166 (Hardening & Carried Debt) — EXECUTING
-**Plan:** 2 of 3
+**Plan:** 3 of 3
 **Status:** Executing Phase 166
 
 **Progress:**[████░░░░░░] 38%

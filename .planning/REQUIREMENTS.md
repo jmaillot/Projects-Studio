@@ -17,7 +17,7 @@
 
 ## Hardening
 
-- [ ] **HARD-01**: IN-01 — the `void SERVER_PATCH_TEMPLATE` suppress-pattern is removed from the Phase 156 evidence driver, with any behavior it suppressed now handled explicitly
+- [x] **HARD-01**: IN-01 — the `void SERVER_PATCH_TEMPLATE` suppress-pattern is removed from the Phase 156 evidence driver, with any behavior it suppressed now handled explicitly *(166-02: in-place removal behind D-02 guard, historical referent comment; 4204172e)*
 - [x] **HARD-02**: IN-02 — `let claimsEligible` uninitialized-read in server.js is hardened (definite assignment or explicit initialization), with the claims-eligibility behavior unchanged *(166-01: total-expression awaited IIFE, no bare default; e7e71a9a)*
 - [x] **HARD-03**: Timing-safe compares are applied to the 5 pre-existing internal routes identified in the Phase 132 review — one fixed-size comparison pattern (no secret-dependent prechecks, no length-leaking fallback), preserving each route's rejection behavior *(166-01: passTokenOk sha256+timingSafeEqual helper, all 5 routes; e681ec0c, a32fa6c4)*
 
@@ -54,7 +54,7 @@
 | FLAKE-03 | Phase 164 | Complete |
 | ENV-01 | Phase 165 | BLOCKED (165-03 diagnosis sealed: indistinguishable-with-this-bundle; SC1/SC2/SC3 OPEN — owner decision pending) |
 | ENV-02 | Phase 161 | Complete |
-| HARD-01 | Phase 166 | Pending |
+| HARD-01 | Phase 166 | Complete (166-02) |
 | HARD-02 | Phase 166 | Complete (166-01) |
 | HARD-03 | Phase 166 | Complete (166-01) |
 | DEBT-01 | Phase 166 | Pending |

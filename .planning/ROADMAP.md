@@ -209,7 +209,7 @@ Plans:
 | 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
 | 164. FLK-06 Upload Completion & Cleanup | 6/6 | Complete    | 2026-12-08 |
 | 165. D89-01 CI Restore Readiness | 4/4 | Blocked (SC1–SC4 OPEN) | 2026-12-08 |
-| 166. Hardening & Carried Debt | 1/3 | Executing | - |
+| 166. Hardening & Carried Debt | 2/3 | Executing | - |
 | 167. Integrated Qualification & Ledger Closure | 0/0 | Not started | - |
 
 ## Coverage

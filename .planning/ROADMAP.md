@@ -188,7 +188,10 @@ Plans:
   4. MAIL_REPLY_TO is verified as actually read in mailer.js (configured/unset/invalid behaviors), DEPLOY.md §mailer documents it accurately, and the docker-compose.yml stale image tag is corrected
   5. The inert `api.oidcMode` getter removal is verified at the release candidate (verify, not reimplement) and SEED-261130 plus any other stale seed statuses are reconciled
 
-**Plans**: TBD
+**Plans**: 3 plans
+- [x] 166-01-PLAN.md — HARD-03 timing-safe pass-route helper + HARD-02 `claimsEligible` definite assignment
+- [x] 166-02-PLAN.md — HARD-01 suppress-pattern removal from the archived driver, behind the post-seal-hygiene guard
+- [x] 166-03-PLAN.md — DEBT-01/02/03 carried-debt close (MAIL_REPLY_TO, compose `:latest`, oidcMode verify-only, seed statuses)
 
 ### Phase 167: Integrated Qualification & Ledger Closure
 
@@ -201,7 +204,28 @@ Plans:
   3. The disposition ledger closes append-only with every scoped item marked `fixed` with exact-SHA proof — no keep-open rows remain from the v3.23 Known Gaps list
   4. The WAL-02 standing watch and D89-01 sealed trigger are retired by an owner decision recorded in the ledger
 
-**Plans**: TBD
+**Plans**: 11 plans
+
+**Wave 1** *(lint gate, format gate, carry-list, Gap-4 tooling, measurement instruments)*
+- [ ] 167-01-PLAN.md — Lint gate to exit 0 (owner Q1 → globals/`^_` declaration + 3 named seal exemptions + 8 dead-declaration removals), sealed instruments re-attested
+- [ ] 167-02-PLAN.md — Format gate green on five red files (pre-seal, digest receipted) + MN-01 compose guard and MN-02 pass-token regression made discriminating
+- [ ] 167-03-PLAN.md — MN-04 shared `fakeSmtp` helper (nine suites, socket error handler) + MN-06/MN-07 DEPLOY.md corrections against the code
+- [ ] 167-04-PLAN.md — Gap-4 tooling: `qualify` entry, one-shot `seal-candidate`, four-vocabulary `proof-gate`, `retire` verifier — unit-tested against negative fixtures
+- [ ] 167-05-PLAN.md — `lane-runner` (owner Q2) + `gate.mjs` ordinary-gate assertion with skip multiset and D-06 claim separation
+
+**Wave 2** *(seal + ordinary gate)*
+- [ ] 167-06-PLAN.md — One-shot seal at the final SHA (owner Q4 → skip allowance) → gate row + `167-GATE.md` at that exact SHA
+
+**Wave 3** *(SC1 audit + requalification + contrast)*
+- [ ] 167-07-PLAN.md — FLK-04 20/20 and FLK-06 20/20 requalified at the sealed candidate (`167-requal-*` cohorts)
+- [ ] 167-08-PLAN.md — WAL-02 80 slots in four cohorts (incl. PG) + PG contrast batch predeclared (owner Q3) with redaction audit
+- [ ] 167-09-PLAN.md — SC1 four-lane audit report + `qualify --stage proof` aggregate verdict (120 slots, D89-01 audit-only)
+
+**Wave 4** *(ledger close)*
+- [ ] 167-10-PLAN.md — `167-DISPOSITION-LEDGER.md`: eight terminal rows, three verbatim owner receipts consumed, D-06 EMPTY, hygiene receipts, append-only verified
+
+**Wave 5** *(amendments + close)*
+- [ ] 167-11-PLAN.md — REQUIREMENTS/ROADMAP/MILESTONES amendments (D-03/D-05) + close verification and STATE handoff
 
 ## Progress
 
@@ -214,7 +238,7 @@ Plans:
 | 164. FLK-06 Upload Completion & Cleanup | 6/6 | Complete    | 2026-12-08 |
 | 165. D89-01 CI Restore Readiness | 6/6 | Closed carried-OPEN (SC1–SC4 OPEN under reopenTriggerD89) | 2026-12-09 |
 | 166. Hardening & Carried Debt | 3/3 | Complete    | 2026-12-09 |
-| 167. Integrated Qualification & Ledger Closure | 0/0 | Not started | - |
+| 167. Integrated Qualification & Ledger Closure | 0/11 | Planned | - |
 
 ## Coverage
 

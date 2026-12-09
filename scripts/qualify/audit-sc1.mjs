@@ -408,6 +408,13 @@ function decideSelectorVerified(row, entry, raw) {
   // Digest-verified TAP file first; embedded tail second; recorded
   // summary last. An untrusted (digest-mismatched) TAP never verifies.
   if (raw.tapPath) {
+    if (!raw.present) {
+      return {
+        ok: false,
+        reasons: ['retained TAP digest did not re-match — the log content is untrusted'],
+        source: 'retained-tap-file',
+      };
+    }
     const text = fs.readFileSync(raw.tapPath, 'utf8');
     return { ...selectorExecutedInTap(text, entry.selector), source: 'retained-tap-file' };
   }

@@ -93,9 +93,9 @@
 - **The v3.23 text (3384/3351/0/33) is superseded by these observed numbers rather than asserted** — the re-freeze is the owner decision D-05: the baseline is re-frozen at the final candidate's actual numbers at gate time; the frozen-text figures are amended (167-15) to the re-frozen values.
 - **Sealed SHA reconciliation:** the gate row's candidate `c41da990…` was the live seal of the gate's execution window; the owner-authorized supersession chain (#3–#8, every step `--verify-drift` clean with prior seals preserved byte-exact) moved the live seal to `f2178433eafab5e243d0604caa695281ea90929d`, where the SC1 audit (exit 0) and the proof verdict ({lanes:3, slots:120}) were measured. Non-planning tree correspondence across the chain is asserted by the seal's own drift check (`git diff --exit-code <sha> HEAD -- . ':!.planning'` exit 0 at every re-seal).
 - **Append-only integrity of the manifest at this close — the committed prefix record (recorded immediately before this plan's retirement rows were appended; 167-15 re-asserts both at close, because after a commit `verify-ledger` alone can no longer detect a rewritten prefix):**
-  - manifestPrefixBytes: PENDING_TASK2
-  - manifestPrefixSha256: PENDING_TASK2
-- **Post-close verification:** `verify-ledger` result written to `evidence/ledger-verify.json` — {ok, appendOnly, pathSafety, redaction} all green.
+  - manifestPrefixBytes: 30550
+  - manifestPrefixSha256: b768655f5d1b3472d2ef4259dd666c28076c60c0d7536e17ce5f5ffa875641ed
+- **Post-close verification:** `verify-ledger` result written to [ledger-verify.json](evidence/ledger-verify.json) — {ok, appendOnly, pathSafety, redaction} all green.
 
 ## Post-seal hygiene receipts
 

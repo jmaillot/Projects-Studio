@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "appendOnly": true,
+  "pathSafety": true,
+  "redaction": "clean",
+  "kinds": [
+    "seal",
+    "gate",
+    "provenance",
+    "proof-verdict",
+    "sc1-waiver",
+    "proof-verdict-summary",
+    "retirement"
+  ],
+  "rows": 31,
+  "parseErrors": 0,
+  "sealedPrefixSource": "/tmp/opencode/167-14-prefix.jsonl",
+  "sealedPrefixBytes": 30550,
+  "problems": []
+}

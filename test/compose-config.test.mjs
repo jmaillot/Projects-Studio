@@ -101,9 +101,7 @@ test('compose app image carries an explicit tag or digest, never the stale :3.18
 
 test('the tag-or-digest guard discriminates: it throws on the stale :3.18 pin and on a tagless image, accepts :latest and an @sha256 digest (MN-01)', () => {
   assert.doesNotThrow(() => assertImageLine('image: ghcr.io/jmaillot/projects-studio:latest'));
-  assert.doesNotThrow(() =>
-    assertImageLine('image: ghcr.io/jmaillot/projects-studio@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'),
-  );
+  assert.doesNotThrow(() => assertImageLine('image: ghcr.io/jmaillot/projects-studio@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'));
   assert.throws(() => assertImageLine('image: ghcr.io/jmaillot/projects-studio:3.18'), /explicit :tag or @sha256: digest|stale :3\.18 pin/);
   assert.throws(() => assertImageLine('image: ghcr.io/jmaillot/projects-studio'), /explicit :tag or @sha256: digest/);
 });

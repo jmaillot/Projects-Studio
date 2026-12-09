@@ -5,9 +5,9 @@ milestone_name: Close Everything by Fixing
 current_phase: 167
 current_phase_name: Integrated Qualification & Ledger Closure
 status: executing
-stopped_at: Completed 167-03-PLAN.md
-last_updated: "2026-12-09T09:59:19.455Z"
-state_head: 455c4261199effd621aeef1fbc9ee3d81d947775
+stopped_at: Completed 167-08-PLAN.md
+last_updated: "2026-12-09T10:16:01.931Z"
+state_head: 091e9d0234eaee0868a31575501b6e24d0637984
 progress:
   total_phases: 8
   completed_phases: 5
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 4 of 15
+**Plan:** 4 of 15 (next plan without a SUMMARY — 167-08 executed out of numeric order, 04–07 still pending)
 **Status:** Ready to execute
 
 **Progress:**[██████░░░░] 63%
@@ -70,6 +70,7 @@ progress:
 | Phase 167 P01 | 3 min | 3 tasks | 6 files |
 | Phase 167 P02 | 4 min | 3 tasks | 9 files |
 | Phase 167 P03 | 5 min | 2 tasks | 10 files |
+| Phase 167 P08 | 5 min | 2 tasks | 2 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -117,6 +118,8 @@ progress:
 - [Phase 167]: Q1 Route A ratified (owner, 2026-12-09): node-globals declaration + ^_ config + 3 by-symbol exemptions citing seal digests; no ignores, no rule-off — Zero sealed bytes changed — pre-edit SHA pins + seal grep guard; both instruments re-verified green post-batch (audit hunt exit 0, PREFLIGHT_OK)
 - [Phase 167]: 167-02: format gate closed pre-seal via 5-file scoped prettier --write + pre/post digest receipts; MN-01 compose tag-or-digest guard and MN-02 pass-token source predicate both ship with proven negative cases
 - [Phase 167]: 167-03: fakeSmtp deduped into test/helpers/fake-smtp.mjs (canonical shape + MN-04 socket error handler); {srv,port,messages} suites adapt at call site via live LF-normalised messages getter — nine suites 145/145 unchanged, zero assertion edits
+- [Phase 167]: 167-08: pg-contrast tool sealed in Wave 1 — parseDeclaration refuses a batch whose declared table is absent (Runs: line / pair-count mismatch, named DeclarationError); declaration rows precede observations; DSN env-only (POSTGRES_TEST_URL/GSD_WAL_TRACE_PG_URL), never argv/row/stdout; not-exercisable + reason + exit 0 is the D-08 honest alternative — The seal is unforgiving: any non-planning edit after it invalidates the qualification, so the batch must consume a tool that already exists and can refuse rather than produce a comfortable green
+- [Phase 167]: 167-08: --audit-redaction scans *.jsonl/*.md under --out (default: 167 phase evidence dir), prints file names + match kinds only, exit 1 on any hit; probe failure rows carry err.code only, never err.message — no connection detail can reach a row or stdout — T-167-20 mitigation: a DSN with credentials must never cross into a committed artifact or a log line
 
 ### Todos
 
@@ -131,8 +134,8 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T09:59:19.240Z
-**Stopped at:** Completed 167-03-PLAN.md
+**Last session:** 2026-12-09T10:16:01.717Z
+**Stopped at:** Completed 167-08-PLAN.md
 **Resume file:** None
 
 **Last action:** 166-02-SUMMARY.md written (2/2 tasks, guard GO)

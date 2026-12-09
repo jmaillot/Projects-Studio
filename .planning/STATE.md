@@ -5,15 +5,15 @@ milestone_name: Close Everything by Fixing
 current_phase: 165
 current_phase_name: D89-01 CI Restore Readiness
 status: planning
-stopped_at: Phase 166 complete, ready to plan Phase 165
-last_updated: "2026-12-09T01:03:25.929Z"
-state_head: e82ac37c9abd2ca52ad1315c5217a03e42683f52
+stopped_at: Completed 165-05-PLAN.md (gap closure)
+last_updated: "2026-12-09T06:25:16.600Z"
+state_head: 6dd28b03fa2c962e769b6cc46374f4f489491ebc
 progress:
   total_phases: 8
   completed_phases: 4
-  total_plans: 33
-  completed_plans: 30
-  percent: 38
+  total_plans: 35
+  completed_plans: 31
+  percent: 50
 ---
 
 # Project State — Projects Studio
@@ -30,10 +30,10 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 165 — D89-01 CI Restore Readiness
-**Plan:** Not started
-**Status:** Ready to plan
+**Plan:** Gap closure — 165-05 complete, 165-06 remaining
+**Status:** Executing gap-closure plans (wave 1)
 
-**Progress:**[████░░░░░░] 38%
+**Progress:**[█████░░░░░] 50%
 
 ```
 [████----] 4/8 phases (v3.24)
@@ -65,6 +65,7 @@ progress:
 | Phase 166 P01 | 12 min | 3 tasks | 3 files (+1 planning doc) |
 | Phase 166 P02 | ~10 min | 2 tasks | 1 file (+4 planning docs) |
 | Phase 166 P03 | ~10 min | 3 tasks | 6 files (+3 planning docs) |
+| Phase 165 P165-05 | 25 min | 2 tasks | 8 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -106,6 +107,7 @@ progress:
 - [Phase 165]: POST-PHASE FINDING (orchestrator falsification, 2026-12-08): the carried classifier's `legIsFull` requires `journal_mode` to be a STRING but the live test emits `pragma journal_mode`).get()` = OBJECT `{journal_mode:'wal'}` — proven by grading the six committed D89H raw bundles: as-emitted all `degraded`, with the object unwrapped ALL SIX grade `full` + `repairedSeamPass:true` at instance-seam pre_restore (rowNull both legs, ticks 1492-1493, deadline 60000). The same unwrapping applies to the D89W-05 CI red. The campaign's "no qualifying bundle" was an instrument false negative, not a clean negative; VERIFICATION.md 165 records it. Re-grade + re-adjudication is carried to the owner: fix legIsFull to accept the live shape (or unwrap at capture), re-grade the retained bundles, then decide SC1 credit vs re-capture. Budget stays exhausted; nothing re-labelled silently.
 - [Phase 166]: 166-01: passTokenOk helper lives in new root module pass-token.mjs (Rule 3 deviation — server.js boots on import, not unit-testable directly); unset-env prechecks kept at call sites outside the helper; claimsEligible restructured as awaited IIFE, catch preserves 156-03 best-effort re-land verbatim, no bare `= false` default (D-03). Suite 3418/3384/0/34 (skip delta +1 environmental). Pre-existing lint errors (118) confined to .planning/**/diagnostics — deferred-items.md.
 - [Phase 166]: 166-02: D-02 guard GO (pre-edit SHA e4195371 pinned; no byte-seal of driver.mjs found in 156/159 evidence tree — only string refs + preload SHAs); suppress-pattern removed in place per D-01, historical referent documented pointing at Git history + sealed serverPatchNote rows + 157-HISTORICAL.md; sealed evidence bytes untouched (append-only honored); post-edit SHA 08bad06d receipted in SUMMARY.
+- [Phase 165]: 165-05: sealed diagnosis amended append-only (Amendment 1, seal 591e8eb2): 'no full bundle exists' withdrawn as instrument artefact; six D89H bundles re-grade full/true at venue local (tapSha256-pinned) — no SC1 credit (D-03 join rule); verdict literal unchanged, basis amended; SC1 OPEN pending 165-06
 
 ### Todos
 
@@ -120,8 +122,8 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09 (166-02 execution)
-**Stopped at:** Phase 166 complete, ready to plan Phase 165
+**Last session:** 2026-12-09T06:25:15.958Z
+**Stopped at:** Completed 165-05-PLAN.md (gap closure)
 **Resume file:** None
 
 **Last action:** 166-02-SUMMARY.md written (2/2 tasks, guard GO)

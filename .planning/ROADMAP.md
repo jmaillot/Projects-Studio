@@ -173,7 +173,7 @@ Plans:
 - [x] 165-04-PLAN.md — Proof 20/20 first-attempt at one candidate SHA, Docker-PG contrast, sealed `165-PROOF.md`, retirement evidence *(executed as designed BLOCKED: no fix-green candidate exists — zero slots spent, proof 20/20 + PG contrast 6/6 untouched, no seal forged; launch-refused ×2 + release-sequencing `deferred` rows recorded; SC1–SC4 all OPEN; release handled by orchestrator)*
 
 **Gap closure** *(independent of each other — both Wave 1)*
-- [ ] 165-05-PLAN.md — Append-only amendment to the sealed `165-DIAGNOSIS.md`: mechanical re-grade of the six retained hunt bundles through the fixed classifier, resealed as an amendment, original seal preserved, no credit claimed
+- [x] 165-05-PLAN.md — Append-only amendment to the sealed `165-DIAGNOSIS.md`: mechanical re-grade of the six retained hunt bundles through the fixed classifier, resealed as an amendment, original seal preserved, no credit claimed
 - [ ] 165-06-PLAN.md — Gap-3 retention fix (parsed bundle + raw TAP persisted and the grade re-derived at import) + the single owner-authorised CI re-capture at the fixed classifier, crediting SC1 only on a full-grade `ci-dispatch` bundle
 
 ### Phase 166: Hardening & Carried Debt
@@ -212,7 +212,7 @@ Plans:
 | 162. FLK-03 Owned Listener & Boot | 2/5 | Stopped (Branch B) | 2026-12-07 |
 | 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
 | 164. FLK-06 Upload Completion & Cleanup | 6/6 | Complete    | 2026-12-08 |
-| 165. D89-01 CI Restore Readiness | 4/4 | Blocked (SC1–SC4 OPEN) | 2026-12-08 |
+| 165. D89-01 CI Restore Readiness | 5/6 | In Progress|  |
 | 166. Hardening & Carried Debt | 3/3 | Complete    | 2026-12-09 |
 | 167. Integrated Qualification & Ledger Closure | 0/0 | Not started | - |
 

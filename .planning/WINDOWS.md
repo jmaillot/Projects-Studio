@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 18
+open_count: 20
 waived_count: 0
 fixed_count: 0
-total_count: 18
-last_updated: 2026-12-08T08:44:00.000Z
+total_count: 20
+last_updated: 2026-12-09T11:11:03.962Z
 ---
 
 # Broken Windows Ledger
@@ -269,6 +269,32 @@ last_updated: 2026-12-08T08:44:00.000Z
     "recorded_at": "2026-12-08T08:44:00.000Z",
     "resolved_at": null,
     "milestone": "v3.23"
+  },
+  {
+    "id": 19,
+    "kind": "unmet-truth",
+    "phase": "167",
+    "file": ".planning/phases/163-flk-04-restore-lock-lifecycle/evidence/proof-attempts.jsonl",
+    "line": "",
+    "description": "167-09: 163 historical slot raw logs unrecoverable (0/20 recorded stdoutSha256 digests match surviving artifacts) — a real-tree audit honestly reports rawPresent:false for those 20 flk-04 slots, so 167-13 all-slots-rawPresent verify stops unless raws materialize under the flk-04 rawRoot; auditor stays strict, no manufactured green",
+    "status": "open",
+    "reason": "",
+    "resolved_at": null,
+    "milestone": "v3.23",
+    "recorded_at": "2026-12-09T11:11:03.962Z"
+  },
+  {
+    "id": 20,
+    "kind": "deviation",
+    "phase": "167",
+    "file": "scripts/qualify/audit-sc1.mjs",
+    "line": "",
+    "description": "167-09: evidence root defaults to the repo root; --evidence re-roots ALL registry source resolution (plan 167-*/evidence default honored as the batch rows registry home; documented in 167-09-SUMMARY Decisions #1)",
+    "status": "open",
+    "reason": "",
+    "resolved_at": null,
+    "milestone": "v3.23",
+    "recorded_at": "2026-12-09T11:11:03.962Z"
   }
 ]
 ````

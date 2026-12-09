@@ -23,15 +23,7 @@ import { PINNED_INPUTS, SEAL_FILENAME, main as sealMain } from '../scripts/quali
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const EXPECTED_VERBS = Object.freeze([
-  'seal-candidate',
-  'proof',
-  'gate',
-  'verify-ledger',
-  'lane',
-  'contrast',
-  'audit-sc1',
-]);
+const EXPECTED_VERBS = Object.freeze(['seal-candidate', 'proof', 'gate', 'verify-ledger', 'lane', 'contrast', 'audit-sc1']);
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'qualify-tooling-'));
@@ -77,11 +69,14 @@ test('a missing verb (empty argv) is refused with exit 2', async () => {
 test('importing the module does not execute a verb (import-safe guard)', () => {
   const res = spawnSync(
     process.execPath,
-    ['-e', `import(${JSON.stringify(pathToFileURL(path.join(ROOT, 'scripts', 'qualify.mjs')).href)}).then(m => {
+    [
+      '-e',
+      `import(${JSON.stringify(pathToFileURL(path.join(ROOT, 'scripts', 'qualify.mjs')).href)}).then(m => {
       if (typeof m.dispatch !== 'function') throw new Error('dispatch not exported');
       if (typeof m.main !== 'function') throw new Error('main not exported');
       if (!Object.isFrozen(m.VERBS)) throw new Error('VERBS not frozen');
-    })`],
+    })`,
+    ],
     { encoding: 'utf8', timeout: 30000 },
   );
   assert.equal(res.status, 0, `import must exit 0 without spawning any verb — stderr: ${res.stderr}`);
@@ -157,10 +152,18 @@ test('seal writes one record with every required key into --out (temp dir)', asy
     assert.ok(rel in record.files, `files map must cover ${rel}`);
   }
   assert.match(record.files['server.js'], /^[0-9a-f]{64}$/, 'present inputs are pinned by sha256');
-  /* lane-runner.mjs (167-07) does not exist yet at this wave — its absence
-     must be inspectable, not invisible. */
-  assert.deepEqual(record.files['scripts/qualify/lane-runner.mjs'], { missing: true });
-  assert.ok(record.missingInputs.includes('scripts/qualify/lane-runner.mjs'));
+  /* Executed inputs that exist on the tree are pinned by digest; inputs not
+     yet authored are honestly {missing:true} (never silently skipped).
+     lane-runner.mjs (167-07) now exists, so it must pin as a digest. */
+  const laneRunnerPin = record.files['scripts/qualify/lane-runner.mjs'];
+  const laneRunnerExists = fs.existsSync('scripts/qualify/lane-runner.mjs');
+  if (laneRunnerExists) {
+    assert.match(laneRunnerPin, /^[0-9a-f]{64}$/, 'existing lane-runner.mjs is pinned by sha256');
+    assert.ok(!record.missingInputs.includes('scripts/qualify/lane-runner.mjs'));
+  } else {
+    assert.deepEqual(laneRunnerPin, { missing: true });
+    assert.ok(record.missingInputs.includes('scripts/qualify/lane-runner.mjs'));
+  }
 });
 
 test('a second seal is refused (exit 1) and leaves the record byte-identical', async () => {
@@ -185,10 +188,7 @@ test('dispatch routes seal-candidate through the real module (verb token dropped
 test('--verify-drift against a fabricated SHA reports drift, never a vacuous pass', async () => {
   const dir = tmpDir();
   const fabricated = 'f'.repeat(40);
-  fs.writeFileSync(
-    path.join(dir, SEAL_FILENAME),
-    JSON.stringify({ candidateSha: fabricated, treeSha: '0'.repeat(40) }),
-  );
+  fs.writeFileSync(path.join(dir, SEAL_FILENAME), JSON.stringify({ candidateSha: fabricated, treeSha: '0'.repeat(40) }));
   const code = await sealMain(['--verify-drift', '--out', dir]);
   assert.notEqual(code, 0, 'a fabricated candidateSha is drift, not a pass');
 });

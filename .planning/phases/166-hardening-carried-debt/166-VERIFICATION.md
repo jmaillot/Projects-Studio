@@ -4,7 +4,8 @@ verified: 2026-12-09T01:01:51Z
 verifier: gsd-verifier (execution verification)
 head: e57fa739
 worktree_clean: true
-status: passed-with-conditions
+status: passed
+verdict_verbatim: "passed-with-conditions — 0 blockers; all conditions owned by the Phase 167 gate (see conditions list below)"
 score: "5/5 ROADMAP success criteria; 12/12 plan truths; 6/6 requirements — 0 blockers"
 full_suite: "3426 tests / 3392 pass / 0 fail / 34 skipped (exit 0) — above frozen 3384/3351 baseline"
 conditions:

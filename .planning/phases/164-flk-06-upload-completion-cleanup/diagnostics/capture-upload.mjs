@@ -69,7 +69,6 @@ export function classifyStages(rows) {
     .sort((a, b) => a.monoUs - b.monoUs);
   const open = stageOf(stages, 'writer-open');
   const close = stageOf(stages, 'writer-close') ?? stageOf(stages, 'writer-error');
-  const destroy = stageOf(stages, 'writer-destroy-issued');
   const unlinkC = stageOf(stages, 'unlink-complete');
   const reject = stageOf(stages, 'reject-emitted');
   const response = stageOf(stages, 'response-written');

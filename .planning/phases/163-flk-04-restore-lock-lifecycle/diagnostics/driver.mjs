@@ -586,7 +586,7 @@ async function cmdCapture(args) {
   process.exit(3);
 }
 
-async function tracedAttempt({ argv, rawDir, attest, requireIdentity }) {
+async function tracedAttempt({ argv, rawDir, attest }) {
   const budget = budgetState(readAttempts().rows);
   const sessionId = readAttempts().rows.filter(r => r.kind === 'session').at(-1)?.sessionId ?? '163-flk04-s1-legacy';
   const attemptId = `163-flk04-slot${budget.slots + 1}-${Date.now()}`;
@@ -1008,7 +1008,6 @@ async function cmdCaptureLoaded() {
     console.error(`FATAL: ${bi.why}`);
     process.exit(1);
   }
-  const ledger = readAttempts();
   const amendParsed = readJsonl(AMEND_ATTEMPTS);
   if (!Array.isArray(amendParsed)) {
     console.error('FATAL: capture-attempts-amended.jsonl has a corrupt line — append-only ledger must stay parseable');

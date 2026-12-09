@@ -988,10 +988,6 @@ async function runSlots(shape, spec, slots, { role = null, expect = null } = {})
     node: process.version,
     platform: `${process.platform}/${process.arch}`,
   };
-  /* D-03 evidence guard: confirm no product test assertion was weakened —
-     the upload test file must be byte-identical to its baseline hash. */
-  const testFileUnchangedSinceBaseline =
-    !loaded.pins.candidate || loaded.pins.candidate.files[TEST_FILE] === loaded.pins.files[TEST_FILE];
 
   /* Sealed stop bar. */
   const { rows, corruptLine } = readAttempts();
@@ -1159,7 +1155,7 @@ async function runOneSlot({ shape, spec, sessionId, attest, role = null, testFil
   return { ...outcome, scratch, slot, livenessFailure: attempt.livenessFailure === true, dataDir: attempt.dataDir };
 }
 
-async function launchAttempt({ shape, spec, attemptId, scratch, model }) {
+async function launchAttempt({ shape, spec, scratch }) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-test-'));
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
@@ -1361,7 +1357,6 @@ async function launchAttempt({ shape, spec, attemptId, scratch, model }) {
 }
 
 function buildOutcomeRow({ shape, spec, sessionId, attest, attemptId, slot, model, role = null, testFileUnchangedSinceBaseline = true }, attempt) {
-  const procExitRow = attempt.events.find(r => r.stage === 'proc-exit');
   const joined = joinUpload({
     rows: attempt.events,
     samples: attempt.samples,

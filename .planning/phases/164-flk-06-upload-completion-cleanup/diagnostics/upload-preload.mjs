@@ -156,7 +156,7 @@ function setup() {
      Promise for exactly this seam. */
   const origUnlink = fs.unlink;
   fs.unlink = function (p, cb) {
-    let issuedRow = null;
+    let issuedRow;
     try {
       issuedRow = { ...base(), stage: 'unlink-issued', target: typeof p === 'string' ? path.basename(p) : null };
       safeEmit(issuedRow);

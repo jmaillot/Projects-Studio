@@ -1,10 +1,10 @@
 {
   "sealedBy": "scripts/qualify/seal-candidate.mjs (167-05) — written once, never silently rewritten",
-  "candidateSha": "f2178433eafab5e243d0604caa695281ea90929d",
-  "treeSha": "4478481b5e1e170133331807912448fc2f1a5cf0",
+  "candidateSha": "20881f734c6c086a0aecdd8c4ed31097d238c17d",
+  "treeSha": "5da43c04442a2f2048aa26a5a190ab3c4d5ce379",
   "node": "v24.21.0",
   "platform": "linux",
-  "wall": "2026-12-09T21:19:59.647Z",
+  "wall": "2026-12-09T22:07:09.013Z",
   "files": {
     "server.js": "046a8d6200d9512f01de466d121fd0fb6a92084be339b02250dc32b387220bac",
     "db-adapter.mjs": "ebe9a654bbbe294b15a30ef3b361e6a4d17cac67af7e984222125e74e74daecf",

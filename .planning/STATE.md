@@ -4,14 +4,14 @@ milestone: v3.24
 milestone_name: Close Everything by Fixing
 current_phase: 167
 current_phase_name: Integrated Qualification & Ledger Closure
-status: planning
+status: executing
 stopped_at: Phase 167 context gathered
-last_updated: "2026-12-09T07:38:52.078Z"
-state_head: 30497c7a3352100145eddf76478dfb606b2fd7cf
+last_updated: "2026-12-09T09:38:10.472Z"
+state_head: 41fec852cf53b2f02ae7372a51d03abf9a0f0977
 progress:
   total_phases: 8
   completed_phases: 5
-  total_plans: 35
+  total_plans: 50
   completed_plans: 34
   percent: 63
 ---
@@ -24,14 +24,14 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server (server.js ~14k lines), Vite SPA under src/, dual-engine SQLite/Postgres, backup/restore (local+S3+FTP+SMB), OIDC SSO, bilingual wiki, MCP agent surface (64 tools).
 
-**Current focus:** Phase 166 complete — Phase 167 (Quality Gates) next
+**Current focus:** Phase 167 — Integrated Qualification & Ledger Closure
 
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 167 — Integrated Qualification & Ledger Closure (next)
-**Plan:** n/a (165 closed carried-OPEN: 6/6 plans incl. gap closure; 166 complete 3/3)
-**Status:** Phase 167 needs planning
+**Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
+**Plan:** 1 of 15
+**Status:** Executing Phase 167
 
 **Progress:**[██████░░░░] 63%
 

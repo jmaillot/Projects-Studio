@@ -23,9 +23,10 @@ services:
 
   projects:
     build: .
-    # Local builds tag as projects-studio:<version>; releases publish the same
-    # version to GHCR (ghcr.io/jmaillot/projects-studio) via CI on v* tags.
-    image: ghcr.io/jmaillot/projects-studio:3.18
+    # D-07 (Phase 166): compose tracks `:latest` so the tag stops re-staling
+    # every release. Deterministic per-release pinning remains available by
+    # editing this line to an explicit tag (e.g. :v3.24) — see docs/DEPLOY.md §10.
+    image: ghcr.io/jmaillot/projects-studio:latest
     container_name: projects-studio
     restart: unless-stopped
     stop_grace_period: 10s

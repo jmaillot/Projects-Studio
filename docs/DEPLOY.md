@@ -1013,6 +1013,12 @@ MAIL_FROM_NAME=Projects Studio
   with AUTH PLAIN or LOGIN. Use an app password, not your main account password.
 - `MAIL_FROM` must be an address the SMTP server allows you to send from. Some providers
   require it to match `SMTP_USER`.
+- `MAIL_REPLY_TO` (optional) sets the Reply-To header on outgoing mail. Three behaviors,
+  verified in `test/email-outbox.test.mjs`: a **valid address** is required (otherwise
+  sending is refused with `MAIL_REPLY_TO must be a valid email address`), a **configured**
+  address emits `Reply-To` on every outgoing email, and **unset** (the default) sends no
+  Reply-To header at all. Set it when replies should reach a human inbox instead of the
+  sending address.
 - `SMTP_REJECT_UNAUTHORIZED=true` (default) verifies the server certificate. Only set it to
   `false` for a self-signed test server.
 - `SMTP_REQUIRE_TLS=true` (default) refuses to send if the server offers neither STARTTLS nor
@@ -1193,6 +1199,16 @@ following day 02:30, never 03:30), and on fall-back days it fires the first of t
 occurrences. `test/dst-cron-boundaries.test.mjs` pins that contract for EU and US zones.
 
 ## 10. Updates and rollback
+
+### Image tags
+
+`docker-compose.yml` tracks the `ghcr.io/jmaillot/projects-studio:latest` tag, which CI
+re-publishes on every `v*` release — so a plain `docker compose pull && docker compose up -d`
+stays current and the compose file never re-stales with each release. For deterministic,
+per-release pinning (e.g. when you want a specific version across restarts), edit the
+`image:` line to an explicit tag such as `ghcr.io/jmaillot/projects-studio:v3.24` — the
+compose file itself makes no other assumption, and the compose config test asserts the repo
+prefix only, never a tag value.
 
 ```sh
 cd /opt/projects

@@ -4362,23 +4362,31 @@ const writeRestoreRunRow = async event => {
    transition guard with an explicit warning — a successful restore is never
    silently left `running`, and the outcome stays explicitly reviewed. */
 async function settleRestoreRunTerminal(event, { outcome, terminalSql, terminalParams, error, finalName }) {
-  let claimsEligible;
-  try {
-    claimsEligible = await db.tx(async scope => {
-      const res = await scope.run(terminalSql, terminalParams);
-      if (!res.changes) return false; // terminal transition already consumed (D-89-28)
-      return handleRestoreRunOutcome(scope, event.runId, outcome, {
-        error,
-        finalName,
-        scopeKind: event.scopeKind ?? null,
-        projectName: event.projectName ?? null,
+  /* [166-01 · HARD-02 / D-03] Total-expression definite assignment: every
+     path of the local claim closure yields a value before the read below —
+     no uninitialized `let` can reach `if (claimsEligible)`. The catch keeps
+     the 156-03 best-effort terminal re-land verbatim and returns false (NOT
+     a bare `= false` default, which would silently suppress future missed
+     post-commit kicks). Behavior identical: undefined/false are both falsy;
+     the kick still fires only on the eligible committed outcome. */
+  const claimsEligible = await (async () => {
+    try {
+      return await db.tx(async scope => {
+        const res = await scope.run(terminalSql, terminalParams);
+        if (!res.changes) return false; // terminal transition already consumed (D-89-28)
+        return handleRestoreRunOutcome(scope, event.runId, outcome, {
+          error,
+          finalName,
+          scopeKind: event.scopeKind ?? null,
+          projectName: event.projectName ?? null,
+        });
       });
-    });
-  } catch (err) {
-    logWarn(`restore run ${outcome} claim enqueue failed; terminal history re-landed best-effort under the transition guard: ${err.message}`);
-    await db.run(terminalSql, terminalParams).catch(() => {});
-    claimsEligible = false;
-  }
+    } catch (err) {
+      logWarn(`restore run ${outcome} claim enqueue failed; terminal history re-landed best-effort under the transition guard: ${err.message}`);
+      await db.run(terminalSql, terminalParams).catch(() => {});
+      return false;
+    }
+  })();
   if (claimsEligible) runEmailDeliveryPass().catch(err => logWarn(`restore alert post-commit pass: ${err.message}`));
 }
 setRestoreRunWriter(writeRestoreRunRow);

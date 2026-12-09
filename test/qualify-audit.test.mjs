@@ -309,7 +309,7 @@ test('refusal (a): a TAP where the named selector has zero matches', () => {
 /* ------------------------------------------------------------------ *
  * Refusal (b): a # SKIP line for the named case.
  * ------------------------------------------------------------------ */
-test('refusal (b): a # SKIP line for the named case', () => {
+test('refusal (b): a SKIP marker line for the named case', () => {
   const root = fs.mkdtempSync(path.join(TEST_ROOT, 'refusal-b-'));
   const row = flk04BatchFixture(root, 1, { tapText: singleCaseTap(FLK04_SELECTOR, { skip: true }) });
   const { slotRows } = auditLane([row], {

@@ -12,15 +12,17 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [3.25.0] — 2026-12-08 — Phase 165 D89-01 CI restore readiness: sealed diagnostics rig, watch campaign, carried-open diagnosis (v3.25.0)
 
-
 ### Added
+
 - D89 diagnostics rig (sealed): driver with fixed verb vocabulary, inert-by-gate preload observer, capacity sampler, classifier pinned by 7 fixtures, spawn-free controls, budget declaration (6/6/18/20/6) — zero product bytes touched.
 - `ci.yml` dispatch-only `d89-diagnosis` job (+ `slot` input); dispatch-only `d89-proof.yml` 20-slot matrix (observer-free by construction).
 
 ### Changed
+
 - Watch campaign: six CI dispatches + six local hunts consumed, no full-grade CI bundle — budget exhausted honestly (SC1 OPEN); D89W-05 captured a degraded instance-seam bundle on the real runner (named case failed, pre_restore, reader legs present-but-null).
 
 ### Sealed
+
 - 165-DIAGNOSIS.md: verdict `indistinguishable-with-this-bundle` (seal fbf0c7bd…) — SC2/SC3/SC4 carried OPEN; proof slots 20/20 untouched; reopening trigger intact for the next discriminating bundle.
 
 ## [3.24.5] — 2026-12-08 — Release-identity heal for the Phase 163 ship (v3.24.5)

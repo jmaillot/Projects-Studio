@@ -617,8 +617,7 @@ function restoreUploadFetch(server, cookie, body) {
   }).then(async res => ({ status: res.status, data: await res.json().catch(() => null) }));
 }
 
-const tempUploadFiles = srv =>
-  fs.readdirSync(path.join(srv.dataDir, 'backups')).filter(name => name.startsWith('.upload-'));
+const tempUploadFiles = srv => fs.readdirSync(path.join(srv.dataDir, 'backups')).filter(name => name.startsWith('.upload-'));
 
 async function makeRestoreOp(server, email) {
   const joined = await signup(server.base, { name: 'Restore Op', email });

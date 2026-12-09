@@ -158,11 +158,9 @@ test('every local file in the server.js import graph resolves inside the runtime
     const abs = path.join(REPO_ROOT, rel);
     if (!fs.existsSync(abs)) continue; // not a local file (comment match, builtin, dep)
     const src = fs.readFileSync(abs, 'utf8');
-    const specs = [
-      ...src.matchAll(/from\s+'(\.[^']+)'/g),
-      ...src.matchAll(/^import\s+'(\.[^']+)'/gm),
-      ...src.matchAll(/import\(\s*'(\.[^']+)'\s*\)/g),
-    ].map(m => m[1]);
+    const specs = [...src.matchAll(/from\s+'(\.[^']+)'/g), ...src.matchAll(/^import\s+'(\.[^']+)'/gm), ...src.matchAll(/import\(\s*'(\.[^']+)'\s*\)/g)].map(
+      m => m[1],
+    );
     for (const spec of specs) {
       queue.push(path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec)));
     }
@@ -172,9 +170,6 @@ test('every local file in the server.js import graph resolves inside the runtime
   assert.ok(graph.length > 10, `the server.js import graph walk found only ${graph.length} local files — the import-scanning regexes are broken`);
   for (const file of graph) {
     const ok = copied.some(c => file === c || file.startsWith(`${c}/`));
-    assert.ok(
-      ok,
-      `server.js's import graph reaches ${file} but the runtime stage never copies it (boot crash: ERR_MODULE_NOT_FOUND)`,
-    );
+    assert.ok(ok, `server.js's import graph reaches ${file} but the runtime stage never copies it (boot crash: ERR_MODULE_NOT_FOUND)`);
   }
 });

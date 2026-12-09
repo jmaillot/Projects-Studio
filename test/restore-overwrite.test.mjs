@@ -904,7 +904,7 @@ test('163-02 tracer (D-01/D-02): one overwrite attempt claims with its own run-i
   }
 });
 
-test('163-02 (D-02/D-03): a second attempt by the SAME user cannot free attempt 1\'s token claim — the holder-refusal 409 carries the claim identity (token + claimedAt), gate mechanics unchanged', async () => {
+test("163-02 (D-02/D-03): a second attempt by the SAME user cannot free attempt 1's token claim — the holder-refusal 409 carries the claim identity (token + claimedAt), gate mechanics unchanged", async () => {
   const w = await bootOverwriteWorld();
   try {
     /* The foreign-claim plant (163 template): attempt 1's claim, held by its
@@ -920,7 +920,7 @@ test('163-02 (D-02/D-03): a second attempt by the SAME user cannot free attempt 
     assert.equal(
       w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by,
       token1,
-      'attempt 2\'s lifecycle did NOT free attempt 1\'s claim (D-02: same-user cross-release impossible)',
+      "attempt 2's lifecycle did NOT free attempt 1's claim (D-02: same-user cross-release impossible)",
     );
     assert.equal(w.ro.get("select count(*) as n from restore_runs where trigger = 'overwrite'").n, 0, 'no run row from a lock-refused trigger');
     const audits = w.ro.get("select count(*) as n from audit_log where action = 'restore_refused:restoreInProgress'").n;
@@ -1161,8 +1161,7 @@ test('163-05 heartbeat: the holder refresh advances claimed_at, a non-holder ref
    The unit's release funnel must honor the closure's boolean (D-06:
    changes=0 is LOUD) and must never let a release failure mask the
    attempt's own outcome. ================================================================== */
-const plantUnitClaim = async token =>
-  db.run('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1', [token, Date.now()]);
+const plantUnitClaim = async token => db.run('update restore_lock set claimed_by = ?, claimed_at = ? where id = 1', [token, Date.now()]);
 const clearUnitClaim = async () => db.run('update restore_lock set claimed_by = null, claimed_at = null where id = 1');
 /* A REAL release CAS closing over a chosen token — changes=1 iff that
    token is the current claimant. */
@@ -1311,10 +1310,7 @@ test('163-03 (D-04): SUCCESS path — the release is committed BEFORE the termin
     });
     assert.ok(seq.includes('finish'), 'the terminal finish event fired');
     assert.ok(seq.includes('release'), 'the release fired through the gate');
-    assert.ok(
-      seq.indexOf('release') < seq.indexOf('finish'),
-      'release precedes the terminal finish commit — the done-with-held window is closed structurally',
-    );
+    assert.ok(seq.indexOf('release') < seq.indexOf('finish'), 'release precedes the terminal finish commit — the done-with-held window is closed structurally');
     assert.equal(seq.filter(s => s === 'release').length, 1, 'exactly one release per attempt');
     const lock = await db.get('select claimed_by from restore_lock where id = 1');
     assert.equal(lock.claimed_by, null, 'the real CAS freed the token before the terminal row became visible');
@@ -1396,7 +1392,7 @@ test('163-03 (D-04): THROW path — an injected mid-tx throw terminates through 
   }
 });
 
-test('163-03 (D-04): double-exit safety on the PROJECT branch — a fragment refusal releases via failWith AND the unit\'s project-branch backstop, but the gate runs the CAS exactly once (the silent second changes=0 CAS is structurally impossible)', async () => {
+test("163-03 (D-04): double-exit safety on the PROJECT branch — a fragment refusal releases via failWith AND the unit's project-branch backstop, but the gate runs the CAS exactly once (the silent second changes=0 CAS is structurally impossible)", async () => {
   await projectWorld();
   const token = '163-03-doubleexit-token';
   await plantUnitClaim(token);

@@ -1,0 +1,39 @@
+{
+  "what": "Wave-1 format gate closure (167-02 Task 1): the five files where prettier --check was red were formatted in place BEFORE the seal, with pre/post sha256 receipts. Diff reviewed line-by-line — formatting-only hunks (wrapping, quote normalisation where the string contains an apostrophe, markdown heading spacing); no string literal, regex, assertion or fixture value changed.",
+  "wall": "2026-12-09T09:46:34Z",
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "preSha256": "db60770267b9a18abe0526b5f6647f853f499724db00e0651a9b0b5c868711f6",
+      "postSha256": "3a2c623785906eb9b3191a805c6c184890a58c97a367a1d0d9da6cb41ae0f02f"
+    },
+    {
+      "path": "export/restore.js",
+      "preSha256": "1ddee3338bcd984568438f303a12966e18d69b2223de6002cb5c86c837dd3b0c",
+      "postSha256": "6bc9ba1a457392773fa2c1de1208de63eff98a975748068b50b76a79e8d16bc6"
+    },
+    {
+      "path": "test/dependencies.test.mjs",
+      "preSha256": "81dc66e32610369899d4cb8a6b81f637009078c6842d6496cb7cdc64a18dd2b1",
+      "postSha256": "460b4fe32059dc1afe9fc2be973930b10d03a2761efa79ad7e27d60defa32583"
+    },
+    {
+      "path": "test/restore-overwrite.test.mjs",
+      "preSha256": "9e8e1f67f240ff20387f3491d289121d2ce25a3266f29392d0b9fa751eb8525e",
+      "postSha256": "c9f39b11238f5080fcdd53b6e9b5cb9a0056bac8f335f249449878a2373774d9"
+    },
+    {
+      "path": "test/upload.test.mjs",
+      "preSha256": "e91f22246a9fb1bff69abc23616ee2776b06a1290cf642041d5af9a2520b612d",
+      "postSha256": "e238fed1a60be4cd56f7e9c25cd3d399a6122c5c1228a30b40c4cee65d2f9668"
+    }
+  ],
+  "formatCheck": "exit 0",
+  "tests": {
+    "test/dependencies.test.mjs": "pass",
+    "test/restore-overwrite.test.mjs": "pass",
+    "test/upload.test.mjs": "pass",
+    "combined": "61/61 pass, 0 fail, 0 skipped, exit 0"
+  },
+  "proofInputNote": "test/restore-overwrite.test.mjs (163 FLK-04 PRODUCT_FILES pin) and test/upload.test.mjs (164 uploadTestSha256 pin) changed digest in Wave 1, before any proof slot and before the 167-10 seal — every later proof must attest against the postSha256 values above; these never change after a proof slot."
+}

@@ -1626,8 +1626,23 @@ async function repairFromSnapshot(snapshotPath, snapshotSha256, swappedDests) {
    are skipped entirely (import-as-new doctrine). Returns the unit's
    result shape; every early exit is keyed via the shared failWith. ---- */
 async function overwriteProjectFragment(env) {
-  const { runId, scope, targetWorkspaceId, targetProjectId, snapshot, backupRun, archivePath, data, manifest, dirs, stagingDir, failWith, releaseGate, trackSwap, hooks } =
-    env;
+  const {
+    runId,
+    scope,
+    targetWorkspaceId,
+    targetProjectId,
+    snapshot,
+    backupRun,
+    archivePath,
+    data,
+    manifest,
+    dirs,
+    stagingDir,
+    failWith,
+    releaseGate,
+    trackSwap,
+    hooks,
+  } = env;
   const pid = scope.id;
 
   /* BKRST-05 (95-04): a project overwrite needs its armed target —

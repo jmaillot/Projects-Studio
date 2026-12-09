@@ -14,7 +14,7 @@
 - [x] **Phase 163: FLK-04 Restore Lock Lifecycle** - Fix the restore-overwrite :882 restore_lock flake with one durable lock owner per restore attempt *(completed 2026-12-08 — verification 29/29 PASSED (22 phase-contract + 7 gap-closure truths); fail-first discharged by sealed owner rulings, Amendments 1–4; gap closure 163-05 closed CR-01/WR-03/WR-06)*
 - [x] **Phase 164: FLK-06 Upload Completion & Cleanup** - Fix the upload 413 same-SHA divergence at the uploadBinary seam (pending-cleanup vs failed-cleanup vs writer ordering) (completed 2026-12-08)
 - [ ] **Phase 165: D89-01 CI Restore Readiness** - Fix the restore-instance pollDb timeout under CI load at the identified cause — **executed, goal partial**: sealed evidence base built (6 CI bundles + 6 hunt reds + sealed diagnosis + CI venues), SC1-SC4 carried OPEN; verifier + orchestrator falsification found the carried classifier false-negatives the live `journal_mode` object shape (all 6 hunt bundles unwrap to `full`+`repairedSeamPass`) — re-grade/re-adjudication owned before any budget extension
-- [ ] **Phase 166: Hardening & Carried Debt** - IN-01/IN-02, timing-safe compares, MAIL_REPLY_TO/docs/compose, oidcMode getter verification, seed status reconciliation
+- [x] **Phase 166: Hardening & Carried Debt** - IN-01/IN-02, timing-safe compares, MAIL_REPLY_TO/docs/compose, oidcMode getter verification, seed status reconciliation
 - [ ] **Phase 167: Integrated Qualification & Ledger Closure** - Clean ordinary gate on the final candidate; append-only ledger closure with every scoped item `fixed`
 
 ## Phase Details
@@ -209,7 +209,7 @@ Plans:
 | 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
 | 164. FLK-06 Upload Completion & Cleanup | 6/6 | Complete    | 2026-12-08 |
 | 165. D89-01 CI Restore Readiness | 4/4 | Blocked (SC1–SC4 OPEN) | 2026-12-08 |
-| 166. Hardening & Carried Debt | 2/3 | Executing | - |
+| 166. Hardening & Carried Debt | 3/3 | Complete | - |
 | 167. Integrated Qualification & Ledger Closure | 0/0 | Not started | - |
 
 ## Coverage
@@ -226,8 +226,7 @@ Plans:
 | HARD-03 | Phase 166 |
 | DEBT-01 | Phase 166 |
 | DEBT-02 | Phase 166 |
-| DEBT-03 | Phase 166 |
-| QUAL-01 | Phase 167 |
+| DEBT-03 | Phase 166 || QUAL-01 | Phase 167 |
 | QUAL-02 | Phase 167 |
 
 Mapped: 13/13 v1 requirements ✓ — no orphans, no duplicates (FLAKE-01..03, ENV-01..02, HARD-01..03, DEBT-01..03, QUAL-01..02)

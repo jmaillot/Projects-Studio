@@ -23,9 +23,9 @@
 
 ## Carried Debt
 
-- [ ] **DEBT-01**: MAIL_REPLY_TO verified as implemented in mailer.js (Reply-To header actually read) — DEPLOY.md §mailer documents it accurately, and the docker-compose.yml image tag is corrected (the staling pin convention replaced by `:latest`, per D-07)
-- [ ] **DEBT-02**: The inert `api.oidcMode` client getter removal is verified at the release candidate (researchers report it already removed — verify, do not reimplement)
-- [ ] **DEBT-03**: SEED-261130-oidc-token-auth-modes frontmatter status is corrected from `planned-next` to shipped (v3.16), and any other stale seed statuses are reconciled
+- [x] **DEBT-01**: MAIL_REPLY_TO verified as implemented in mailer.js (Reply-To header actually read) — DEPLOY.md §mailer documents it accurately, and the docker-compose.yml image tag is corrected (the staling pin convention replaced by `:latest`, per D-07)
+- [x] **DEBT-02**: The inert `api.oidcMode` client getter removal is verified at the release candidate (researchers report it already removed — verify, do not reimplement)
+- [x] **DEBT-03**: SEED-261130-oidc-token-auth-modes frontmatter status is corrected from `planned-next` to shipped (v3.16), and any other stale seed statuses are reconciled
 
 ## Integrated Qualification
 
@@ -57,9 +57,9 @@
 | HARD-01 | Phase 166 | Complete (166-02) |
 | HARD-02 | Phase 166 | Complete (166-01) |
 | HARD-03 | Phase 166 | Complete (166-01) |
-| DEBT-01 | Phase 166 | Pending |
-| DEBT-02 | Phase 166 | Pending |
-| DEBT-03 | Phase 166 | Pending |
+| DEBT-01 | Phase 166 | Complete (166-03) |
+| DEBT-02 | Phase 166 | Complete (166-03) |
+| DEBT-03 | Phase 166 | Complete (166-03) |
 | QUAL-01 | Phase 167 | Pending |
 | QUAL-02 | Phase 167 | Pending |
 

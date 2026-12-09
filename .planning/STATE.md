@@ -5,15 +5,15 @@ milestone_name: Close Everything by Fixing
 current_phase: 166
 current_phase_name: Hardening & Carried Debt
 status: executing
-stopped_at: "Completed 166-02-PLAN.md (suppress-pattern removed from 156 driver behind D-02 guard; HARD-01 complete)"
-last_updated: "2026-12-09T00:20:00.000Z"
+stopped_at: "Completed 166-03-PLAN.md — Phase 166 COMPLETE (DEBT-01/02/03 closed: MAIL_REPLY_TO verified+documented, compose :latest, oidcMode census clean, seed reconciled)"
+last_updated: "2026-12-09T01:05:00.000Z"
 state_head: d8850e921dd5a6bf08c5bc628daee4eab03dfa9d
 progress:
   total_phases: 8
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 33
-  completed_plans: 28
-  percent: 38
+  completed_plans: 29
+  percent: 50
 ---
 
 # Project State — Projects Studio
@@ -24,19 +24,19 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server (server.js ~14k lines), Vite SPA under src/, dual-engine SQLite/Postgres, backup/restore (local+S3+FTP+SMB), OIDC SSO, bilingual wiki, MCP agent surface (64 tools).
 
-**Current focus:** Phase 166 — Hardening & Carried Debt
+**Current focus:** Phase 166 complete — Phase 167 (Quality Gates) next
 
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 166 (Hardening & Carried Debt) — EXECUTING
-**Plan:** 3 of 3
-**Status:** Executing Phase 166
+**Phase:** 166 (Hardening & Carried Debt) — COMPLETE (3/3 plans)
+**Plan:** Next: Phase 167 Plan 1
+**Status:** Phase 166 complete — ready for /gsd-verify-work or next phase
 
-**Progress:**[████░░░░░░] 38%
+**Progress:**[█████░░░░░] 50%
 
 ```
-[----------] 0/8 phases (v3.24)
+[████----] 4/8 phases (v3.24)
 ```
 
 **Suite baseline (frozen reference):** 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0, exact skip-name multiset — candidate `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046`.
@@ -64,6 +64,7 @@ progress:
 | Phase 165 P04 | 3 min | 4 tasks | 1 files |
 | Phase 166 P01 | 12 min | 3 tasks | 3 files (+1 planning doc) |
 | Phase 166 P02 | ~10 min | 2 tasks | 1 file (+4 planning docs) |
+| Phase 166 P03 | ~10 min | 3 tasks | 6 files (+3 planning docs) |
 
 ## Roadmap Summary (v3.24)
 
@@ -75,7 +76,7 @@ progress:
 | 163 FLK-04 Restore Lock Lifecycle | One durable lock owner per restore attempt | FLAKE-02 |
 | 164 FLK-06 Upload Completion & Cleanup | Upload 413 divergence fixed root-cause | FLAKE-03 |
 | 165 D89-01 CI Restore Readiness | SC1 met at real seam under CI load | ENV-01 |
-| 166 Hardening & Carried Debt | IN-01/02, timing-safe compares, debt reconciliation | HARD-01..03, DEBT-01..03 |
+| 166 Hardening & Carried Debt | IN-01/02, timing-safe compares, debt reconciliation | HARD-01..03, DEBT-01..03 — ALL COMPLETE (166-01..03) |
 | 167 Integrated Qualification & Ledger Closure | Clean gate + append-only all-`fixed` ledger | QUAL-01..02 |
 
 ## Accumulated Context

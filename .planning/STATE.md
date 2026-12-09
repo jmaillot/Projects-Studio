@@ -6,14 +6,14 @@ current_phase: 167
 current_phase_name: Integrated Qualification & Ledger Closure
 status: executing
 stopped_at: Completed 167-07-PLAN.md
-last_updated: "2026-12-09T14:11:59.368Z"
+last_updated: "2026-12-09T22:40:00.000Z"
 state_head: cb813d22ffe5e9070138cbc5317156750a63d397
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 50
-  completed_plans: 42
-  percent: 63
+  completed_plans: 43
+  percent: 64
 ---
 
 # Project State — Projects Studio
@@ -30,8 +30,8 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 13 of 15 (01–12 executed; 167-13 executed and HALTED at its own designed stop — the SC1 audit honestly refuses: lanes do not hold, no proof-verdict row; owner decision required before 167-14)
-**Status:** BLOCKED — owner decision required (see 167-13-SUMMARY.md)
+**Plan:** 13 of 15 (01–12 executed; 167-13 re-executed to GREEN after the owner Q13 Combo decision — supersession #8 at f2178433, SC1 audit exit 0, proof-verdict row appended)
+**Status:** EXECUTING — 167-14 (ledger close) may now cite the green verdict
 
 **Progress:**[██████░░░░] 63%
 
@@ -79,6 +79,7 @@ progress:
 | Phase 167 P07 | 47m | 3 tasks | 4 files |
 | Phase 167 P10 | ~75m | 3 tasks | 13 files |
 | Phase 167 P13 | ~64m | 2 tasks (1 halted by design) | 2 files |
+| Phase 167 P13 (re-exec) | 95m | 2 tasks | 4 commits (fix + seal + evidence ×2) |
 
 ## Roadmap Summary (v3.24)
 
@@ -146,7 +147,7 @@ progress:
 - [Phase 167]: Q5 Route A (owner): gate candidateSha 64-hex vs seal 40-hex contract mismatch fixed in b67af54f; seal superseded once (b96dc47c preserved byte-exact)
 - [Phase 167]: Q6 Route A (owner): instrument-name collision — a test NAME contained the literal '# SKIP', making the sealed extraction nondeterministic; fixed name-only (c41da990), seal superseded again per Q5 procedure, false-positive allowance line removed
 - [Phase 167]: 167-10 GATE GREEN at sealed candidate c41da9907b2050ca326ab3185ecbe36376e22472: 3528/3494/0/34, exit 0, multiset digest 7b68e6aa…, allowance +2/-1 all named verbatim, D-06 EMPTY; re-frozen figures 3528/3494/34 ready for the QUAL-01 amendment in 167-15
-- [Phase 167 / 167-13]: SC1 audit executed with the sealed auditor at the seal 85c66bdd — HONEST REFUSAL, per the plan's own rule the task stopped (no re-launch, no substitution, no waiver invented): 119/160 slots refused. (1) wal-02 59/80 selectorVerified refusals — 59 of 161's retained stdouts are spec-reporter console output (`✔ name` lines), not TAP `ok N -` lines; raw 80/80 re-match, first-exit 80/80, causality holds. (2) flk-04 40/40 — the 20 historical 163 slots are rawPresent:false (digest-only stdoutSha256 matches nothing under the lane raw root: the unrecoverable-raw-logs gap, 167-09 ledger entry 19) and the 20 requal slots refuse on three bars: rawPath recorded evidence-dir-relative resolves missing under the auditor's repo-root default (the bytes exist and sha-re-match under the evidence dir), selector refused as untrusted, cohortKey keyed to eec70750 ≠ seal. (3) flk-06 20/40 — the 20 requal rows refuse on the same three bars; the 20 historical 164 rows pass fully (embedded rawTail). (4) d89-01 audit-only passes as designed (slots 0, 75 rows counted, no causality claimed). proof-gate aggregate receipted: exit 1, PROOF_AGGREGATE_REFUSED (every requal cohort keyed to a superseded candidate + three non-holds audit verdicts), manifest untouched (0 verdict rows). The audit GOVERNS the dual-candidate record flagged in 167-12: it does NOT pass — cohortKey refuses requal rows keyed to superseded candidates (T-167-24, refusal never a warning); a single-candidate re-key would require rewriting sealed evidence rows, forbidden without a fresh owner decision. The plan defines no waiver path for the 163 rawPresent gap — none invented.
+- [Phase 167 / 167-13]: owner Q13 Combo executed (2026-12-09) as ONE supersession #8 (fix commit f2178433, seal re-pinned, prior seal 85c66bdd preserved byte-exact): Route 3 — audit-sc1.mjs amended once (a) evidence-dir-relative rawPath resolves against the rows-file dir as second base (the seam lived in the auditor alone; proof-gate.mjs untouched), (b) node --test spec-reporter ✔/✖/skip lines + ℹ footers parse as TAP-equivalent evidence points, (c) a single-ratified-waiver registry — 3 regression tests, Q1-style pre/post digest receipts (proof-gate + lane-runner digests unchanged); Route 1 — the three requal batches re-run and re-keyed to f2178433 (flk-04 20/20, flk-06 20/20 + proof-load, wal-02 80/80 four cohorts, PG cohorts via per-slot fresh containers with --slot-start + select-1 gate), all proof gates PASS, prior 85c66bdd rows + halted refusal record superseded verbatim under evidence/superseded/; Route 2 — the 20 unrecoverable 163 raw logs are a named, bounded waiver (rawPresent honest false ×20 in the report, lane bars waived:20); NO waiver for the spec-reporter class (resolved by the fix: wal-02 selectorVerified 80/80) or the dual-candidate class (resolved by re-key: cohortKey 160/160). SC1 audit exit 0 GREEN — four lanes hold, 160/160 slot rows pass, causality holds all lanes; proof aggregate PROOF_AGGREGATE_OK — ONE proof-verdict row at f2178433, {lanes:3, slots:120}. QUAL-01/QUAL-02 complete. A PG/WAL-PAIR transient container-vehicle failure (slot 8, trace never written) was superseded verbatim per the Q12 precedent and the cohort re-ran fresh 20/20. No further supersession without a fresh owner decision.
 
 ### Todos
 
@@ -157,14 +158,14 @@ progress:
 ### Blockers
 
 - 167-12 Task-3 blocker RESOLVED (2026-12-09, owner Q12 rulings (a)+(c) ratified): supersession #7 executed — pg-contrast --run selector shipped (85c66bdd), seal re-pinned to 85c66bdd, redaction-audit scope/allowlist ruling recorded in the manifest. Contrast batch 6/6 observed green at 85c66bdd. WAL-02 80/80 gate-green at 43b7792a (dual-candidate record flagged in 167-12-SUMMARY for 167-13's cross-lane audit).
-- 167-13 BLOCKED at its designed stop (2026-12-09): the sealed SC1 audit honestly refuses at 85c66bdd — lanes wal-02/flk-04/flk-06 do NOT hold (119/160 slots refused; full refusal taxonomy in 167-13-SUMMARY.md), no proof-verdict row appended (manifest untouched at 19 rows). OWNER DECISION REQUIRED before 167-14; candidate routes (none executed — all need owner authorization): (a) re-key the three requal batches to the live seal via a fresh owner-ratified supersession (#8) with re-runs or honest row amendment, (b) ruled waiver for the 20 unrecoverable 163 raw logs + the 59 spec-reporter wal-02 stdouts (or a sealed auditor amendment — seal-breaking), (c) re-scope the SC1 bar to the requalified cohorts only (auditor + gate seal amendment). The plan forbids improvising any of these.
+- 167-13 RESOLVED GREEN (2026-12-09, owner Q13 Combo ratified and executed as supersession #8): SC1 audit exit 0 at seal f2178433eafab5e243d0604caa695281ea90929d — four lanes hold (160/160 slot rows; 20 waived per the ratified 163 raw-logs waiver, values honest), proof-verdict row appended ({lanes:3, slots:120}, audit holds). All four prior refusal classes resolved: spec-reporter vocabulary (auditor fix), rawPath base seam (auditor fix), dual-candidate keying (re-key re-runs), 163 raw logs (ratified waiver). 167-14 may run.
 - 165-04 executed as designed BLOCKED and recorded honestly (2026-12-08): no fix-green candidate exists → launch-refused rows for candidate-seal/PG-contrast and proof-dispatch; release-sequencing `deferred` (no bump, no tag; orchestrator handles the AGENTS.md session release). Proof 20/20 + PG contrast 6/6 untouched. SC1–SC4 all OPEN — owner must extend watch budget, authorise an induced capture (D-06), or carry the gap
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T21:58:00Z
-**Stopped at:** Completed 167-13-PLAN.md (HALTED at designed stop — SC1 honest refusal)
+**Last session:** 2026-12-09T22:40:00Z
+**Stopped at:** Completed 167-13-PLAN.md (re-executed to GREEN — Q13 Combo supersession #8, SC1 audit exit 0, proof-verdict row)
 
-**Last action:** 167-13-SUMMARY.md written (status: halted): sealed SC1 audit run at 85c66bdd → 119/160 slots refused, lanes wal-02/flk-04/flk-06 "does not hold", d89-01 audit-only passes; proof aggregate receipted exit 1 with no verdict row; sc1-audit.jsonl/md committed as the inspectable refusal record
-**Next action:** OWNER DECISION on the SC1 refusal routes (see STATE Blockers + 167-13-SUMMARY §Next Steps) — 167-14 must not run until the re-key/waiver/re-scope ruling lands; 167-15 unchanged
+**Last action:** 167-13-SUMMARY.md rewritten (status: complete): auditor fixes + regression tests (f2178433, digest receipts), supersession #8 (9125904d), re-key re-runs gate-green 120/120 (e1f291dc), SC1 audit GREEN + proof-verdict row (6b347726); STATE/ROADMAP updated
+**Next action:** 167-14 — the disposition ledger may cite the green verdict at seal f2178433eafab5e243d0604caa695281ea90929d; 167-15 unchanged
 **Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.

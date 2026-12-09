@@ -204,7 +204,7 @@ Plans:
   3. The disposition ledger closes append-only with every scoped item marked `fixed` with exact-SHA proof — no keep-open rows remain from the v3.23 Known Gaps list
   4. The WAL-02 standing watch and D89-01 sealed trigger are retired by an owner decision recorded in the ledger
 
-**Plans**: 10/15 plans executed (167-13 executed and HALTED at its designed stop — SC1 honest refusal)
+**Plans**: 13/15 plans executed (167-13 re-executed to GREEN after the owner Q13 Combo decision)
 
 **Wave 1** *(independent pre-seal writes — must all land before the seal)*
 - [x] 167-01-PLAN.md — Lint gate to exit 0 (owner Q1 → globals/`^_` declaration + 3 named seal exemptions + 8 dead-declaration removals), sealed instruments re-attested
@@ -227,7 +227,7 @@ Plans:
 - [x] 167-12-PLAN.md — WAL-02 80 slots in four cohorts (incl. PG) + PG contrast batch predeclared (owner Q3) run with the sealed tool, redaction audited → 80/80 first-attempt gate-green at 43b7792a; contrast 6/6 observed green at 85c66bdd via Q12 --run selector; scoped audit exit 0, DSN grep 0 hits; supersession #7
 
 **Wave 5** *(SC1 audit + proof verdict)*
-- [x] 167-13-PLAN.md — SC1 four-lane audit executed with the sealed auditor at the seal 85c66bdd → **HONEST REFUSAL, HALTED at the plan's own designed stop**: wal-02/flk-04/flk-06 do NOT hold (119/160 slots refused — 59 wal-02 spec-reporter stdouts not TAP; 20 historical 163 raw logs unrecoverable; 40 requal slots refuse on evidence-dir-relative rawPath + untrusted selector + cohortKey keyed to superseded candidates eec70750/43b7792a); d89-01 audit-only passes. proof aggregate receipted exit 1, NO verdict row appended. Owner decision required before 167-14 (see 167-13-SUMMARY.md)
+- [x] 167-13-PLAN.md — **RE-EXECUTED TO GREEN (2026-12-09) after the owner Q13 Combo decision landed as ONE supersession #8** (fix commit f2178433, prior seal 85c66bdd preserved byte-exact): Route 3 — sealed auditor amended once (evidence-dir-relative rawPath base resolution + spec-reporter ✔/✖ vocabulary as TAP-equivalent evidence points + the single ratified waiver registry), 3 regression tests, Q1-style pre/post digest receipts; Route 1 — the three requal batches re-run and re-keyed to the live seal f2178433 (flk-04 20/20, flk-06 20/20 + proof-load, wal-02 80/80 across four cohorts via per-slot fresh PG containers with --slot-start), all three proof gates PASS all bars, prior 85c66bdd rows + halted refusal record retained verbatim under evidence/superseded/; Route 2 — the 20 unrecoverable 163 raw logs carried as a named, bounded waiver (rawPresent honest false ×20, never silently dropped; NO waiver for the spec-reporter class — resolved by fix (b) — or the dual-candidate class — resolved by re-key). SC1 audit exit 0: four lanes hold, 160/160 slot rows pass, causality holds all lanes, d89-01 audit-only slots:0; proof aggregate PROOF_AGGREGATE_OK — ONE proof-verdict row at the sealed SHA, aggregate {lanes:3, slots:120} (wal-02=80, flk-04=20, flk-06=20). QUAL-01/QUAL-02 complete
 
 **Wave 6** *(ledger close)*
 - [ ] 167-14-PLAN.md — `167-DISPOSITION-LEDGER.md`: eight terminal rows, three verbatim owner receipts consumed, D-06 EMPTY, hygiene receipts, append-only verified

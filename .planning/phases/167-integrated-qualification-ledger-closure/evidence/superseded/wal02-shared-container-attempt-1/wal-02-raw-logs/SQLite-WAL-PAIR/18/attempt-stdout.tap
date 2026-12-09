@@ -1,0 +1,48 @@
+✔ unauthenticated GET → 401 before any data read (479.165095ms)
+✔ cross-origin GET with a valid session → 403 crossOriginRejected (sameOrigin runs FIRST) (491.18295ms)
+✔ non-operator authenticated GET → EXACT 403 operatorOnly regardless of DB state (no oracle) (485.675415ms)
+✔ operator GET → flat rows with canonical GUID, server-resolved workspace name/slug, created_at DESC ordering (490.964226ms)
+✔ hints: archived workspace → dead:true workspace-archived; missing workspace → dead:true workspace-deleted with null name/slug (535.040773ms)
+✔ liveMembers counts by EXACT provenance equality — two groups in one workspace never cross-count (Pitfall 3) (611.752662ms)
+✔ non-operator DELETE: each 403 consumes a throttle try → the 6th attempt is 429 (throttle-before-gate) (491.481545ms)
+✔ unknown mapping id DELETE → uniform generic 404 notFound for the operator (D-01: no existence oracle) (485.797932ms)
+✔ operator DELETE success: row gone, EXACTLY one group_mapping_deleted audit row, memberships + team_members byte-identical (R-3) (568.350555ms)
+✔ dead-mappings trail returns ONLY encoded guard rows — group_mapping_saved/deleted never leak into the trail (WR-83-03 SAFE pin) (483.380922ms)
+✔ isUniqueViolation: true for SQLite and pg unique-violation shapes, false for anything else (0.552032ms)
+✔ dead-mappings route: a mapping whose team vanished from the doc is an orphan with deadReason team-deleted; workspace reasons still render (482.832471ms)
+✔ PATCH happy path: role + label partially updated, EXACTLY one group_mapping_updated audit row, memberships/team_members byte-identical (528.048653ms)
+✔ startServer boot ownership: a foreign responder cannot satisfy readiness; owned boot succeeds (T-147-01) (852.747876ms)
+✔ PATCH ladder: 401 without a user; 403 crossOriginRejected with origin; 403 operatorOnly consumes nothing extra (527.902ms)
+✔ PATCH throttle-before-gate: each 403 consumes a try → the 6th attempt is 429 (T-85-04, key group-mapping-edit) (494.115098ms)
+✔ PATCH unknown id → uniform generic 404 notFound (D-01) (484.799535ms)
+✔ PATCH body carrying groupGuid → 400 groupMappingImmutable, row untouched (R-8, no silent ignore) (485.126018ms)
+✔ PATCH bad role → 400 groupMappingBadRole via the POST funnel; empty-string label normalizes to null (487.942575ms)
+✔ PATCH workspaceId to a live workspace moves the row; audit detail shows the ws change (no dup) (532.197891ms)
+✔ PATCH retarget onto a workspace already holding the same group → 400 groupMappingDuplicate pre-check (529.574293ms)
+✔ PATCH retarget to an ARCHIVED workspace → 400 (live-only, no manufactured dead rows) (527.044227ms)
+✔ PATCH teamId: valid team on the CURRENT workspace lands; unknown team → groupMappingTeamUnknown; null clears (nullable TEAM-01) (492.871339ms)
+✔ PATCH team validated against the EFFECTIVE workspace when retargeting in the same PATCH (537.649397ms)
+✔ dead rows refuse edit → 400 groupMappingDead; retargeting the SAME dead row to a live workspace is the sanctioned repair (534.830192ms)
+✔ POST teamId: valid team lands; unknown team → groupMappingTeamUnknown; team on an ARCHIVED workspace → same key; no team keeps v3.6 behavior (536.83622ms)
+✔ GET payload carries teamId/teamName/teamMissing: live-team row resolves the name, dead-team row flags missing, unset team stays null (485.966143ms)
+✔ GET /api/auth/operator/workspaces carries teams per workspace from the doc (SPA-05 feed) (526.893704ms)
+✔ dead-mappings GET returns {orphans, trail, usage}: usage rows camelCase with targetName, team verbs included, group_mapping_saved excluded (WR-83-03) (486.371616ms)
+✔ locale parity: the three Phase 106 refusal keys exist in ALL 5 catalogues (GD-7 same-commit rule) (8.683443ms)
+▶ WAL trace verdict parity (Plan 04 Task 2, D-13)
+  ✔ Test 1: writer-confirmed row + clean controls + fresh reader MISSING the row classifies reproduced on BOTH backends (sealed bar: !saw => reproduced) (0.958617ms)
+  ✔ Test 2: fresh reader SEEING the committed row with the same controls classifies normal on BOTH backends (sealed bar) (0.193094ms)
+  ✔ Test 3: writerApiConfirmedRow=false or rollbackControlClean=false never yields reproduced on EITHER backend (0.212932ms)
+  ✔ Test 4: pg held facet expects 0 -> 0 -> 1 with the snapshot pinned pre-READY; pg rollback facet expects fresh reader count 0 after the specific sentinel (1.056496ms)
+  ✔ Test 5: identity-incomplete records (missing backendPid or engine version) classify invalid, not accepted (D-25) (0.334125ms)
+✔ WAL trace verdict parity (Plan 04 Task 2, D-13) (4.381047ms)
+[wal-trace] run 1/1: outcome=normal freshCount=1 writerConfirmed=1 heldReRead=0 afterTxEnd=1 totalMs=3859
+[wal-trace] summary: runs=1 reproduced=0 normal=1 node=v24.21.0 sqlite=3.53.4 fsType={"type":16914836,"bsize":4096,"freeBytes":3837050880} artifact=/home/jmaillot/Projects/Projects-Studio/.planning/phases/167-integrated-qualification-ledger-closure/evidence/proof/wal-02/SQLite-WAL-PAIR/18/wal-trace.jsonl
+✔ WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1) (3888.239406ms)
+ℹ tests 36
+ℹ suites 1
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19759.087576

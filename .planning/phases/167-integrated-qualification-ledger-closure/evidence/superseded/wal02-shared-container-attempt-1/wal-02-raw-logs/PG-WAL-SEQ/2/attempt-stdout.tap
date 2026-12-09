@@ -1,0 +1,38 @@
+▶ WAL trace verdict parity (Plan 04 Task 2, D-13)
+  ✔ Test 1: writer-confirmed row + clean controls + fresh reader MISSING the row classifies reproduced on BOTH backends (sealed bar: !saw => reproduced) (0.971475ms)
+  ✔ Test 2: fresh reader SEEING the committed row with the same controls classifies normal on BOTH backends (sealed bar) (0.205189ms)
+  ✔ Test 3: writerApiConfirmedRow=false or rollbackControlClean=false never yields reproduced on EITHER backend (0.213959ms)
+  ✔ Test 4: pg held facet expects 0 -> 0 -> 1 with the snapshot pinned pre-READY; pg rollback facet expects fresh reader count 0 after the specific sentinel (1.053377ms)
+  ✔ Test 5: identity-incomplete records (missing backendPid or engine version) classify invalid, not accepted (D-25) (0.33504ms)
+✔ WAL trace verdict parity (Plan 04 Task 2, D-13) (4.406386ms)
+✖ WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1) (729.780193ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5829.031706
+
+✖ failing tests:
+
+test at test/wal-visibility-trace.test.mjs:836:1
+✖ WAL visibility trace: 147 held-upload replay, fresh-vs-held two-process comparison, N-run driver (D-01/D-02, N=1) (729.780193ms)
+  AssertionError [ERR_ASSERTION]: signup op-wal-trace-1@test.local: {"error":"An account with that email already exists","code":"accountExists"}
+  
+  409 !== 201
+  
+      at makeBackupOp (file:///home/jmaillot/Projects/Projects-Studio/test/wal-visibility-trace.test.mjs:121:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async runOnce (file:///home/jmaillot/Projects/Projects-Studio/test/wal-visibility-trace.test.mjs:478:16)
+      at async TestContext.<anonymous> (file:///home/jmaillot/Projects/Projects-Studio/test/wal-visibility-trace.test.mjs:846:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 409,
+    expected: 201,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

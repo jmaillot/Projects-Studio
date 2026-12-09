@@ -1,7 +1,7 @@
 ---
 id: SEED-261130-oid
 title: OIDC token endpoint auth modes (PKCE / client secret / client certificate)
-status: planned-next
+status: shipped (milestone v3.16, Phases 130–133 — release 2026-12-01; proof: milestones/v3.16-ROADMAP.md, v3.16-phases/130..133, 146-VERIFICATION.md)
 planted: 2026-11-30
 trigger_when: the next milestone includes OIDC/SSO or auth work
 scope: medium — three mutually exclusive token-endpoint auth modes for Entra ID OIDC

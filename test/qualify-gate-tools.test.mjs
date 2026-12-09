@@ -35,20 +35,28 @@ function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 function readFixture(name) {
-  return fs.readFileSync(path.join(FIXTURES, `${name}.jsonl`), 'utf8')
-    .split('\n').filter(l => l.trim()).map(JSON.parse);
+  return fs
+    .readFileSync(path.join(FIXTURES, `${name}.jsonl`), 'utf8')
+    .split('\n')
+    .filter(l => l.trim())
+    .map(JSON.parse);
 }
 /* Run the proof-gate CLI as a child process — the CLI surface IS the
    contract the sealed module pins (test/copy-sqlite-to-pg.test.mjs idiom). */
 function runProofGate(args) {
   return new Promise(resolve => {
     const child = spawn(process.execPath, [PROOF_GATE, ...args], {
-      cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+      cwd: ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
     let out = '';
     let err = '';
-    child.stdout.on('data', d => { out += d; });
-    child.stderr.on('data', d => { err += d; });
+    child.stdout.on('data', d => {
+      out += d;
+    });
+    child.stderr.on('data', d => {
+      err += d;
+    });
     child.on('close', code => resolve({ code, out, err }));
   });
 }
@@ -72,8 +80,12 @@ function cleanOutcome(slot, over = {}) {
 /* The bar set each lane wave pins for flk-04 (167-11): no load-liveness bar
    on this lane — that bar belongs to flk-06's wave. */
 const FLK04_BARS = {
-  twentyFirstAttempt: true, noRetries: true, selectorVerified: true,
-  tapSingleCase: true, ledgerSeparation: true, rawLogs: true,
+  twentyFirstAttempt: true,
+  noRetries: true,
+  selectorVerified: true,
+  tapSingleCase: true,
+  ledgerSeparation: true,
+  rawLogs: true,
 };
 
 /* ------------------------------------------------------------------ *
@@ -95,7 +107,8 @@ test('the four negative fixtures exist and are non-empty', () => {
 
 test('nineteen-of-twenty.jsonl is refused: 19 slots is not 20/20', () => {
   const result = gateLane(readFixture('nineteen-of-twenty'), {
-    lane: 'flk-04', bars: { twentyFirstAttempt: true },
+    lane: 'flk-04',
+    bars: { twentyFirstAttempt: true },
   });
   assert.equal(result.ok, false);
   assert.ok(
@@ -106,7 +119,8 @@ test('nineteen-of-twenty.jsonl is refused: 19 slots is not 20/20', () => {
 
 test('retry-marker.jsonl is refused: attempt:2 and replaced:true rewrite history', () => {
   const result = gateLane(readFixture('retry-marker'), {
-    lane: 'flk-04', bars: { noRetries: true, twentyFirstAttempt: true },
+    lane: 'flk-04',
+    bars: { noRetries: true, twentyFirstAttempt: true },
   });
   assert.equal(result.ok, false);
   assert.ok(
@@ -117,7 +131,8 @@ test('retry-marker.jsonl is refused: attempt:2 and replaced:true rewrite history
 
 test('two-case-tap.jsonl is refused: a TAP reporting tests:2 is never a pass', () => {
   const result = gateLane(readFixture('two-case-tap'), {
-    lane: 'flk-04', bars: { tapSingleCase: true },
+    lane: 'flk-04',
+    bars: { tapSingleCase: true },
   });
   assert.equal(result.ok, false);
   assert.ok(
@@ -139,8 +154,7 @@ test('a clean 20/20 flk-04 batch passes every bar (raw logs re-match in temp fil
   const dir = tempDir('pg-clean-');
   const rawPath = path.join(dir, 'slot-stdout.tap');
   fs.writeFileSync(rawPath, 'ok 1 - named case\n# tests 1\n# pass 1\n');
-  const rows = Array.from({ length: 20 }, (_, i) =>
-    cleanOutcome(i + 1, { rawPath, rawSha256: sha256Hex(fs.readFileSync(rawPath)) }));
+  const rows = Array.from({ length: 20 }, (_, i) => cleanOutcome(i + 1, { rawPath, rawSha256: sha256Hex(fs.readFileSync(rawPath)) }));
   const result = gateLane(rows, { lane: 'flk-04', evidenceRoot: dir, bars: FLK04_BARS });
   assert.deepEqual(result.problems, [], `problems: ${JSON.stringify(result.problems)}`);
   assert.equal(result.ok, true);
@@ -179,8 +193,12 @@ test('--require-raw-logs refuses a slot row with no raw reference at all', () =>
 
 test('a flk-06 slot without a recorded selector fails --require-selector-verified', () => {
   const row = {
-    kind: 'proof-outcome', attemptId: 'test-slot1', slot: 1, attempt: 1,
-    slotConsumed: true, exitCode: 0,
+    kind: 'proof-outcome',
+    attemptId: 'test-slot1',
+    slot: 1,
+    attempt: 1,
+    slotConsumed: true,
+    exitCode: 0,
     tap: { tests: 1, pass: 1, fail: 0, skipped: 0, cancelled: 0 },
     attest: { candidateHead: 'a'.repeat(64) },
   };
@@ -216,8 +234,7 @@ test('aggregates are keyed by (lane, cohort, candidateSha): two 20-row cohorts p
   const merged = gateLane(mergedRows, { lane: 'flk-04', candidateSha: cand, bars: { twentyFirstAttempt: true } });
   assert.equal(merged.ok, false);
   assert.ok(
-    merged.problems.some(p => p.includes('recorded more than once')) ||
-    merged.problems.some(p => p.includes('slot numbers are not exactly 1..20')),
+    merged.problems.some(p => p.includes('recorded more than once')) || merged.problems.some(p => p.includes('slot numbers are not exactly 1..20')),
     `problems: ${JSON.stringify(merged.problems)}`,
   );
 });
@@ -251,9 +268,11 @@ test('--require-load-liveness refuses a missing or red load row and accepts a gr
   assert.equal(red.ok, false);
   assert.ok(red.problems.some(p => p.includes('not green')));
   const greenLoad = {
-    kind: 'proof-load', green: true,
+    kind: 'proof-load',
+    green: true,
     watchedOverflow: { status: 413, code: 'uploadTooLarge', absenceAfterResponseRead: true },
-    health: { ok: true }, survivorCount: 0,
+    health: { ok: true },
+    survivorCount: 0,
   };
   const green = gateLane([...slots, greenLoad], { lane: 'flk-04', bars: { loadLiveness: true } });
   assert.deepEqual(green.problems, [], `problems: ${JSON.stringify(green.problems)}`);
@@ -277,9 +296,20 @@ test('CLI: each negative fixture is refused for its own reason (exit 1)', async 
 test('CLI: --help prints the pinned surface (bar flags + --audit) and exits 0', async () => {
   const r = await runProofGate(['--help']);
   assert.equal(r.code, 0);
-  for (const flag of ['--require-20-first-attempt', '--require-no-retries', '--require-selector-verified',
-    '--require-tap-single-case', '--require-load-liveness', '--require-ledger-separation',
-    '--require-raw-logs', '--audit', '--lane', '--file', '--candidate', '--cohort']) {
+  for (const flag of [
+    '--require-20-first-attempt',
+    '--require-no-retries',
+    '--require-selector-verified',
+    '--require-tap-single-case',
+    '--require-load-liveness',
+    '--require-ledger-separation',
+    '--require-raw-logs',
+    '--audit',
+    '--lane',
+    '--file',
+    '--candidate',
+    '--cohort',
+  ]) {
     assert.ok(r.out.includes(flag), `usage is missing ${flag}`);
   }
 });
@@ -296,22 +326,35 @@ test('CLI: missing --file is a usage problem (exit 2), unknown lane refused (exi
 const CAND = 'e'.repeat(64);
 function walRow(batch, attempt) {
   return {
-    kind: 'proof', batch, attempt, engine: 'sqlite', exitCode: 0,
-    classification: 'normal', candidateSha: CAND,
+    kind: 'proof',
+    batch,
+    attempt,
+    engine: 'sqlite',
+    exitCode: 0,
+    classification: 'normal',
+    candidateSha: CAND,
     operands: { outcome: 'normal', identityComplete: true, fresh: 1, writer: true, held: { afterTxEnd: 1 } },
     rawPath: `proof/wal/${batch}-${attempt}.jsonl`,
     rawSha256: sha256Hex(Buffer.from(`raw ${batch} ${attempt}`)),
   };
 }
 function walBatchRows() {
-  return ['167-requal-wal02-a', '167-requal-wal02-b', '167-requal-wal02-c', '167-requal-wal02-d']
-    .flatMap(b => Array.from({ length: 20 }, (_, i) => walRow(b, i + 1)));
+  return ['167-requal-wal02-a', '167-requal-wal02-b', '167-requal-wal02-c', '167-requal-wal02-d'].flatMap(b =>
+    Array.from({ length: 20 }, (_, i) => walRow(b, i + 1)),
+  );
 }
 function flk06Row(slot) {
   return {
-    kind: 'proof-outcome', attemptId: `test-slot${slot}`, slot, attempt: 1,
-    slotConsumed: true, exitCode: 0, candidateSha: CAND,
-    selector: 'uploadTooLarge 413', instrumented: true, fixContractOrderHolds: true,
+    kind: 'proof-outcome',
+    attemptId: `test-slot${slot}`,
+    slot,
+    attempt: 1,
+    slotConsumed: true,
+    exitCode: 0,
+    candidateSha: CAND,
+    selector: 'uploadTooLarge 413',
+    instrumented: true,
+    fixContractOrderHolds: true,
     tap: { tests: 1, pass: 1, fail: 0, skipped: 0, cancelled: 0 },
     rawTail: 'ok 1 - uploadTooLarge 413\n# tests 1\n# pass 1\n',
     attest: { candidateHead: CAND },
@@ -321,9 +364,11 @@ function flk06SlotRows() {
   return [
     ...Array.from({ length: 20 }, (_, i) => flk06Row(i + 1)),
     {
-      kind: 'proof-load', green: true,
+      kind: 'proof-load',
+      green: true,
       watchedOverflow: { status: 413, code: 'uploadTooLarge', absenceAfterResponseRead: true },
-      health: { ok: true }, survivorCount: 0,
+      health: { ok: true },
+      survivorCount: 0,
     },
   ];
 }
@@ -342,11 +387,16 @@ function writeAggregateTree(dir, { walRows, flk04Cohort = '167-requal-flk04', au
     }
   }
   writeJsonl(path.join(manifestDir, 'proof-wal02.jsonl'), walRows ?? walBatchRows());
-  writeJsonl(path.join(manifestDir, 'proof-flk04.jsonl'), Array.from({ length: 20 }, (_, i) =>
-    cleanOutcome(i + 1, { cohort: flk04Cohort, candidateSha: CAND, rawTail: 'ok 1 - named case\n' })));
+  writeJsonl(
+    path.join(manifestDir, 'proof-flk04.jsonl'),
+    Array.from({ length: 20 }, (_, i) => cleanOutcome(i + 1, { cohort: flk04Cohort, candidateSha: CAND, rawTail: 'ok 1 - named case\n' })),
+  );
   writeJsonl(path.join(manifestDir, 'proof-flk06.jsonl'), flk06SlotRows());
   const auditPath = path.join(dir, 'sc1-audit.jsonl');
-  writeJsonl(auditPath, ['wal-02', 'flk-04', 'flk-06', 'd89-01'].map(l => auditLaneRow(l, auditOk)));
+  writeJsonl(
+    auditPath,
+    ['wal-02', 'flk-04', 'flk-06', 'd89-01'].map(l => auditLaneRow(l, auditOk)),
+  );
   const manifestPath = path.join(manifestDir, '167-EVIDENCE-MANIFEST.jsonl');
   fs.writeFileSync(manifestPath, ''); // the verdict appends; refusals must leave it empty
   return { manifestDir, auditPath, manifestPath };
@@ -359,7 +409,10 @@ test('aggregate mode appends ONE proof-verdict row when every lane holds (temp t
   const code = await proofGateMain(['proof', '--audit', auditPath, '--manifest', manifestPath, '--manifest-dir', manifestDir, '--candidate', CAND]);
   assert.equal(code, 0);
 
-  const lines = fs.readFileSync(manifestPath, 'utf8').split('\n').filter(l => l.trim());
+  const lines = fs
+    .readFileSync(manifestPath, 'utf8')
+    .split('\n')
+    .filter(l => l.trim());
   assert.equal(lines.length, 1, 'exactly ONE verdict row is appended');
   const verdict = JSON.parse(lines[0]);
   assert.equal(verdict.kind, 'proof-verdict');
@@ -421,14 +474,20 @@ const D89_SHA = sha256Hex(fs.readFileSync(D89_MANIFEST));
 
 function retireArgs(over = {}) {
   return [
-    '--trigger', over.trigger ?? 'D89-01',
-    '--source', over.source ?? '.planning/phases/165-d89-01-ci-restore-readiness/diagnostics/manifest.json',
-    '--text', over.text ?? D89_TEXT,
-    '--receipt', over.receipt ?? 'owner acceptance of the sealed honest negative (run 48244914334, SC1 not credited), 2026-12-09',
-    '--candidate', over.candidate ?? 'f'.repeat(64),
+    '--trigger',
+    over.trigger ?? 'D89-01',
+    '--source',
+    over.source ?? '.planning/phases/165-d89-01-ci-restore-readiness/diagnostics/manifest.json',
+    '--text',
+    over.text ?? D89_TEXT,
+    '--receipt',
+    over.receipt ?? 'owner acceptance of the sealed honest negative (run 48244914334, SC1 not credited), 2026-12-09',
+    '--candidate',
+    over.candidate ?? 'f'.repeat(64),
     ...(over.expectedDigest ? ['--expected-digest', over.expectedDigest] : []),
     ...(over.artifact ? ['--artifact', over.artifact] : []),
-    '--out', over.out,
+    '--out',
+    over.out,
     ...(over.dryRun ? ['--dry-run'] : []),
   ];
 }
@@ -437,9 +496,18 @@ test('retire exports the 167-local KINDS allowlist (12 kinds, frozen)', () => {
   assert.equal(typeof retireMain, 'function');
   assert.ok(Object.isFrozen(KINDS));
   assert.deepEqual([...KINDS].sort(), [
-    'contrast', 'contrast-declaration', 'contrast-summary', 'gate', 'hygiene',
-    'proof-slot', 'proof-verdict', 'receipt', 'retirement', 'sc1-audit',
-    'sc1-audit-lane', 'seal',
+    'contrast',
+    'contrast-declaration',
+    'contrast-summary',
+    'gate',
+    'hygiene',
+    'proof-slot',
+    'proof-verdict',
+    'receipt',
+    'retirement',
+    'sc1-audit',
+    'sc1-audit-lane',
+    'seal',
   ]);
   assert.ok(!KINDS.includes('fix-green'), 'never a copy of an upstream allowlist');
 });
@@ -490,7 +558,7 @@ test('a joined digest that does not match the recomputed source sha256 is refuse
   assert.equal(fs.existsSync(out), false);
 });
 
-test('the recomputed source sha256 matches the file\'s actual bytes', async () => {
+test("the recomputed source sha256 matches the file's actual bytes", async () => {
   const dir = tempDir('retire-sha-');
   const out = path.join(dir, 'manifest.jsonl');
   const code = await retireMain(retireArgs({ out, expectedDigest: D89_SHA }));
@@ -565,14 +633,22 @@ const ledgerMod = await import(VERIFY_LEDGER);
 const { main: ledgerMain, verifyLedger, artifactProblems, sealedPrefix } = ledgerMod;
 
 const SEAL_ROW = JSON.stringify({
-  kind: 'seal', candidateSha: 'a'.repeat(64), head: 'b'.repeat(40),
+  kind: 'seal',
+  candidateSha: 'a'.repeat(64),
+  head: 'b'.repeat(40),
   suite: { tests: 3426, pass: 3392, fail: 0, skipped: 34 },
   artifacts: ['evidence/167-SEAL.json', 'evidence/167-SEAL-RECORD.jsonl'],
   at: '2026-12-09T10:00:00.000Z',
 });
 const GATE_ROW = JSON.stringify({
-  kind: 'gate', gate: 'qualification', tests: 3426, pass: 3392, fail: 0, skipped: 34,
-  multisetSha256: 'c'.repeat(64), at: '2026-12-09T11:00:00.000Z',
+  kind: 'gate',
+  gate: 'qualification',
+  tests: 3426,
+  pass: 3392,
+  fail: 0,
+  skipped: 34,
+  multisetSha256: 'c'.repeat(64),
+  at: '2026-12-09T11:00:00.000Z',
 });
 
 function writeLines(file, lines) {
@@ -709,11 +785,14 @@ test('the CLI writes ONLY the --out verdict and leaves the ledger byte-identical
   const before = sha256Hex(fs.readFileSync(file));
   const out = path.join(dir, 'result.json');
   const child = spawn(process.execPath, [VERIFY_LEDGER, '--file', file, '--out', out], {
-    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
   const { code, err } = await new Promise(resolve => {
     let e = '';
-    child.stderr.on('data', d => { e += d; });
+    child.stderr.on('data', d => {
+      e += d;
+    });
     child.on('close', c => resolve({ code: c, err: e }));
   });
   assert.equal(code, 0, err);
@@ -738,7 +817,8 @@ test('the CLI still writes its verdict on refusal and exits 1', async () => {
   writeLines(file, [JSON.stringify({ kind: 'fix-green', at: '2026-12-09T00:00:00.000Z' })]);
   const out = path.join(dir, 'result.json');
   const child = spawn(process.execPath, [VERIFY_LEDGER, '--file', file, '--out', out], {
-    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
   const { code } = await new Promise(resolve => {
     child.on('close', c => resolve({ code: c }));
@@ -753,21 +833,27 @@ test('missing --out is a usage problem on stderr (exit 2); --help exits 0 mentio
   const file = path.join(dir, 'manifest.jsonl');
   writeLines(file, [SEAL_ROW]);
   const child = spawn(process.execPath, [VERIFY_LEDGER, '--file', file], {
-    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
   const { code, err } = await new Promise(resolve => {
     let e = '';
-    child.stderr.on('data', d => { e += d; });
+    child.stderr.on('data', d => {
+      e += d;
+    });
     child.on('close', c => resolve({ code: c, err: e }));
   });
   assert.equal(code, 2);
   assert.ok(err.includes('--out'), 'usage must be printed to stderr');
   const help = spawn(process.execPath, [VERIFY_LEDGER, '--help'], {
-    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
   const h = await new Promise(resolve => {
     let o = '';
-    help.stdout.on('data', d => { o += d; });
+    help.stdout.on('data', d => {
+      o += d;
+    });
     help.on('close', c => resolve({ code: c, out: o }));
   });
   assert.equal(h.code, 0);

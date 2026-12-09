@@ -101,7 +101,7 @@ function usageText() {
     'Read-only append-only proof over a 167 evidence ledger: every row',
     'parses, every kind is in the shared 167-local allowlist, the sealed',
     'prefix (the committed bytes of --file) is byte-identical to the',
-    'current file\'s first N bytes — prior lines are append-only, never',
+    "current file's first N bytes — prior lines are append-only, never",
     'rewritten — every artifact path stays under the phase dir, and the',
     'redaction assert holds. Writes ONLY its own --out verdict JSON:',
     '{ ok, appendOnly, pathSafety, redaction, kinds, rows }. The verified',
@@ -177,9 +177,7 @@ export function verifyLedger({ file, prefixOverride = null, phaseDir = PHASE_DIR
   }
 
   const verdict = {
-    ok: parseProblems.length === 0 && kindProblems.length === 0
-      && pathProblems.length === 0 && redactionProblems.length === 0
-      && appendProblems.length === 0,
+    ok: parseProblems.length === 0 && kindProblems.length === 0 && pathProblems.length === 0 && redactionProblems.length === 0 && appendProblems.length === 0,
     appendOnly: appendProblems.length === 0,
     pathSafety: pathProblems.length === 0,
     redaction: redactionProblems.length === 0 ? 'clean' : 'hit',
@@ -232,7 +230,9 @@ async function main(argv) {
   });
   fs.writeFileSync(out, `${JSON.stringify(verdict, null, 2)}\n`);
   if (verdict.ok) {
-    console.log(`LEDGER_VERIFY_OK rows=${verdict.rows} kinds=${verdict.kinds.join(',')} sealedPrefix=${verdict.sealedPrefixBytes}B (${verdict.sealedPrefixSource}) — verdict written to ${path.relative(REPO_ROOT, out)}`);
+    console.log(
+      `LEDGER_VERIFY_OK rows=${verdict.rows} kinds=${verdict.kinds.join(',')} sealedPrefix=${verdict.sealedPrefixBytes}B (${verdict.sealedPrefixSource}) — verdict written to ${path.relative(REPO_ROOT, out)}`,
+    );
     return 0;
   }
   console.error(`LEDGER_VERIFY_REFUSED:\n  - ${verdict.problems.join('\n  - ')}`);

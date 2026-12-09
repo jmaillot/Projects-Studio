@@ -225,14 +225,14 @@ export function buildSlotInvocation(lane, slot, { cohort, mode, slotDir, caseLoc
     if (pgVariant) {
       env.GSD_WAL_TRACE_BACKEND = 'pg';
       const dsn = parentEnv.GSD_WAL_TRACE_PG_URL;
-      if (!dsn) throw new Error('buildSlotInvocation: PG cohort but GSD_WAL_TRACE_PG_URL is unset — the DSN is read from the environment ONLY and must be present there');
+      if (!dsn)
+        throw new Error(
+          'buildSlotInvocation: PG cohort but GSD_WAL_TRACE_PG_URL is unset — the DSN is read from the environment ONLY and must be present there',
+        );
       env.GSD_WAL_TRACE_PG_URL = dsn;
     }
     /* The sealed 161 recipe replayed verbatim (seq / pair argv). */
-    const argv =
-      mode === 'pair'
-        ? ['node', '--test', '--test-concurrency=2', WAL_PAIR_TEST, WAL_TEST]
-        : ['node', '--test', WAL_TEST];
+    const argv = mode === 'pair' ? ['node', '--test', '--test-concurrency=2', WAL_PAIR_TEST, WAL_TEST] : ['node', '--test', WAL_TEST];
     return { argv, env, cohort, expectedTap: null };
   }
 
@@ -240,15 +240,7 @@ export function buildSlotInvocation(lane, slot, { cohort, mode, slotDir, caseLoc
     if (mode) throw new Error('buildSlotInvocation: --mode is a wal-02-only flag — refused on flk-04');
     if (!caseLock) throw new Error('buildSlotInvocation: flk-04 requires the sealed CASE_LOCK (pass opts.caseLock from getCaseLock())');
     const pattern = `^${escapeRe(caseLock)}$`;
-    const argv = [
-      'node',
-      '--test',
-      '--test-concurrency=2',
-      '--test-timeout=120000',
-      '--test-reporter=tap',
-      `--test-name-pattern=${pattern}`,
-      FLK04_TEST_FILE,
-    ];
+    const argv = ['node', '--test', '--test-concurrency=2', '--test-timeout=120000', '--test-reporter=tap', `--test-name-pattern=${pattern}`, FLK04_TEST_FILE];
     return { argv, env: scrubLaneEnv(parentEnv), cohort, expectedTap: { tests: 1, pass: 1, fail: 0 } };
   }
 
@@ -358,7 +350,13 @@ function observeFlk06Seam(traceFile) {
   const seamStages = [...new Set(events.map(e => e.stage))];
   const dropped = events.filter(e => e.stage === 'proc-exit').reduce((n, e) => n + (e.counters?.dropped ?? 0), 0);
   const missingStages = FLK06_NEED_STAGES.filter(s => !seamStages.includes(s));
-  const stamps = FLK06_CONTRACT_ORDER.map(s => events.filter(e => e.stage === s).map(e => e.monoUs).sort((a, b) => a - b)[0] ?? null);
+  const stamps = FLK06_CONTRACT_ORDER.map(
+    s =>
+      events
+        .filter(e => e.stage === s)
+        .map(e => e.monoUs)
+        .sort((a, b) => a - b)[0] ?? null,
+  );
   const fixContractOrderHolds = stamps.every(v => v !== null) && stamps.every((v, i) => i === 0 || v >= stamps[i - 1]);
   return { seamStages, missingStages, droppedObserverRows: dropped, fixContractOrderHolds };
 }
@@ -385,14 +383,19 @@ function walOperands(rec) {
 
 function walRecipe(pgVariant, mode) {
   const pg = pgVariant ? ' GSD_WAL_TRACE_BACKEND=pg GSD_WAL_TRACE_PG_URL=<env-secret>' : '';
-  const argv = mode === 'pair' ? 'node --test --test-concurrency=2 test/group-mappings-api.test.mjs test/wal-visibility-trace.test.mjs' : 'node --test test/wal-visibility-trace.test.mjs';
+  const argv =
+    mode === 'pair'
+      ? 'node --test --test-concurrency=2 test/group-mappings-api.test.mjs test/wal-visibility-trace.test.mjs'
+      : 'node --test test/wal-visibility-trace.test.mjs';
   return `GSD_WAL_TRACE=1 GSD_WAL_TRACE_RUNS=1${pg} GSD_WAL_TRACE_HELD_MODE=tx GSD_WAL_TRACE_HOLD_MS=0 GSD_WAL_TRACE_OUT=<fresh-abs-path> ${argv}`;
 }
 
 let sqliteVersionCache = null;
 function sqliteVersion() {
   if (sqliteVersionCache) return sqliteVersionCache;
-  const r = spawnSync(process.execPath, ['-p', "new (require('node:sqlite').DatabaseSync)(':memory:').prepare('select sqlite_version() as v').get().v"], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, ['-p', "new (require('node:sqlite').DatabaseSync)(':memory:').prepare('select sqlite_version() as v').get().v"], {
+    encoding: 'utf8',
+  });
   sqliteVersionCache = r.status === 0 ? r.stdout.trim() : 'unknown';
   return sqliteVersionCache;
 }
@@ -501,7 +504,9 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       const rec = readLastTraceRecord(traceFile, 1);
       const operands = walOperands(rec);
       const version =
-        rec.backend === 'pg' && rec.pgIdentity?.serverVersion ? `node ${process.version} / postgres ${rec.pgIdentity.serverVersion}` : `node ${process.version} / sqlite ${sqliteVersion()}`;
+        rec.backend === 'pg' && rec.pgIdentity?.serverVersion
+          ? `node ${process.version} / postgres ${rec.pgIdentity.serverVersion}`
+          : `node ${process.version} / sqlite ${sqliteVersion()}`;
       const outcomeRow = assertRedacted({
         kind: 'proof',
         batch: `167-requal wal ${usedCohort} ${mode} tx hold0`,
@@ -538,7 +543,9 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         rec.outcome !== 'normal' ? `outcome ${JSON.stringify(rec.outcome)} is not 'normal'` : null,
       ].filter(Boolean);
       if (problems.length > 0) {
-        console.error(`lane-runner: RED at slot ${slot}/${slots} (${lane}): ${problems.join(' — ')} — a red fails the batch: no retry, no replacement; the raw outcome row is retained`);
+        console.error(
+          `lane-runner: RED at slot ${slot}/${slots} (${lane}): ${problems.join(' — ')} — a red fails the batch: no retry, no replacement; the raw outcome row is retained`,
+        );
         return 1;
       }
       console.log(`lane-runner: slot ${slot}/${slots} green (${lane}) exit=0 outcome=normal durationMs=${r.durationMs}`);
@@ -579,7 +586,9 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       });
       appendRows(rowsAbs, [outcomeRow]);
       if (reasons.length > 0) {
-        console.error(`lane-runner: RED at slot ${slot}/${slots} (${lane}): ${reasons.join(' — ')} — a red fails the batch: no retry, no replacement; the raw outcome row is retained`);
+        console.error(
+          `lane-runner: RED at slot ${slot}/${slots} (${lane}): ${reasons.join(' — ')} — a red fails the batch: no retry, no replacement; the raw outcome row is retained`,
+        );
         return 1;
       }
       console.log(`lane-runner: slot ${slot}/${slots} green (${lane}) tap=tests 1/pass 1/fail 0 durationMs=${r.durationMs}`);
@@ -594,7 +603,14 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
     }
     const seam = observeFlk06Seam(traceFile);
     const tapProblem = tapSingleCaseProblem(tap);
-    const intentRow = JSON.parse(fs.readFileSync(rowsAbs, 'utf8').trim().split('\n').reverse().find(l => l.includes(`"proof-intent"`)) ?? '{}');
+    const intentRow = JSON.parse(
+      fs
+        .readFileSync(rowsAbs, 'utf8')
+        .trim()
+        .split('\n')
+        .reverse()
+        .find(l => l.includes(`"proof-intent"`)) ?? '{}',
+    );
     const attest = intentRow.attest ?? {
       candidateHead: candidateSha,
       serverJsSha256: fileDigest(path.join(REPO_ROOT, 'server.js')),
@@ -648,13 +664,17 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       !seam.fixContractOrderHolds ? 'fix-contract order violated' : null,
     ].filter(Boolean);
     if (problems.length > 0) {
-      console.error(`lane-runner: RED at slot ${slot}/${slots} (${lane}): ${problems.join(' — ')} — a red fails the batch: no retry, no replacement; the raw outcome row is retained`);
+      console.error(
+        `lane-runner: RED at slot ${slot}/${slots} (${lane}): ${problems.join(' — ')} — a red fails the batch: no retry, no replacement; the raw outcome row is retained`,
+      );
       return 1;
     }
     console.log(`lane-runner: slot ${slot}/${slots} green (${lane}) instrumented durationMs=${r.durationMs} fixContractOrder=true`);
   }
 
-  console.log(`lane-runner: LANE_BATCH_OK ${slots}/${slots} first-attempt slots recorded for ${lane} cohort ${cohort} at candidate ${candidateSha.slice(0, 8)}…`);
+  console.log(
+    `lane-runner: LANE_BATCH_OK ${slots}/${slots} first-attempt slots recorded for ${lane} cohort ${cohort} at candidate ${candidateSha.slice(0, 8)}…`,
+  );
   return 0;
 }
 

@@ -60,7 +60,12 @@ export function usageText() {
   for (const [verb, spec] of Object.entries(VERBS)) {
     lines.push(`  ${verb.padEnd(16)} ${spec}`);
   }
-  lines.push('', 'Any other verb is refused with exit 2. The verb token is kept in the', 'argv each target module receives; each module drops (or, for proof,', 'selects on) its own leading token.');
+  lines.push(
+    '',
+    'Any other verb is refused with exit 2. The verb token is kept in the',
+    'argv each target module receives; each module drops (or, for proof,',
+    'selects on) its own leading token.',
+  );
   return lines.join('\n');
 }
 

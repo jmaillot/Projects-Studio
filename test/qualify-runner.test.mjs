@@ -84,7 +84,17 @@ test('scrubLaneEnv: gate opt-ins, ambient DSNs, foreign trace vars and NODE_OPTI
     PATH: '/usr/bin',
     HOME: '/home/x',
   });
-  for (const gone of ['MINIO_TEST_URL', 'VSFTPD_TEST_URL', 'SAMBATEST_SMB', 'DB_URL', 'POSTGRES_TEST_URL', 'GSD_WAL_TRACE', 'GSD_WAL_TRACE_PG_URL', 'GSD_164_TRACE', 'NODE_OPTIONS']) {
+  for (const gone of [
+    'MINIO_TEST_URL',
+    'VSFTPD_TEST_URL',
+    'SAMBATEST_SMB',
+    'DB_URL',
+    'POSTGRES_TEST_URL',
+    'GSD_WAL_TRACE',
+    'GSD_WAL_TRACE_PG_URL',
+    'GSD_164_TRACE',
+    'NODE_OPTIONS',
+  ]) {
     assert.equal(Object.hasOwn(out, gone), false, `${gone} must be scrubbed`);
   }
   assert.equal(out.PATH, '/usr/bin');
@@ -124,7 +134,7 @@ test('buildSlotInvocation wal-02 PG variant: backend=pg, DSN from the environmen
   const d = tmp();
   assert.throws(
     () => buildSlotInvocation('wal-02', 1, { cohort: 'PG/WAL-SEQ', mode: 'seq', slotDir: d, parentEnv: { PATH: '/usr/bin' } }),
-    /GSD_WAL_TRACE_PG_URL is unset/
+    /GSD_WAL_TRACE_PG_URL is unset/,
   );
   const dsn = 'postgres://secret@127.0.0.1:5432/db';
   const { env, argv } = buildSlotInvocation('wal-02', 1, {
@@ -164,7 +174,10 @@ test('buildSlotInvocation flk-04: 163 anchored exactArgv semantics with reporter
 test('buildSlotInvocation flk-06: the 164 preload vehicle via NODE_OPTIONS, selector uploadTooLarge 413', () => {
   const d = tmp();
   const { argv, env, expectedTap } = buildSlotInvocation('flk-06', 1, { cohort: '167-requal-flk06', slotDir: d, parentEnv: { PATH: '/usr/bin' } });
-  assert.equal(env.NODE_OPTIONS, `--import ${path.resolve(HERE, '..', '.planning', 'phases', '164-flk-06-upload-completion-cleanup', 'diagnostics', 'upload-preload.mjs')}`);
+  assert.equal(
+    env.NODE_OPTIONS,
+    `--import ${path.resolve(HERE, '..', '.planning', 'phases', '164-flk-06-upload-completion-cleanup', 'diagnostics', 'upload-preload.mjs')}`,
+  );
   assert.equal(env.GSD_164_TRACE, '1');
   assert.equal(env.GSD_164_TRACE_JSONL, path.join(d, 'events-proof.jsonl'));
   assert.equal(env.GSD_164_SHAPE, 'proof-slot');
@@ -222,7 +235,12 @@ test('buildSlotInvocation: every adapter argv is shell-free — no shell program
   const caseLock = await getCaseLock();
   const invocations = [
     buildSlotInvocation('wal-02', 1, { cohort: 'SQLite/WAL-SEQ', mode: 'seq', slotDir: d, parentEnv: { PATH: '/usr/bin' } }),
-    buildSlotInvocation('wal-02', 1, { cohort: 'PG/WAL-PAIR', mode: 'pair', slotDir: d, parentEnv: { PATH: '/usr/bin', GSD_WAL_TRACE_PG_URL: 'postgres://secret@h/db' } }),
+    buildSlotInvocation('wal-02', 1, {
+      cohort: 'PG/WAL-PAIR',
+      mode: 'pair',
+      slotDir: d,
+      parentEnv: { PATH: '/usr/bin', GSD_WAL_TRACE_PG_URL: 'postgres://secret@h/db' },
+    }),
     buildSlotInvocation('flk-04', 1, { cohort: 'c', slotDir: d, caseLock }),
     buildSlotInvocation('flk-06', 1, { cohort: 'c', slotDir: d, parentEnv: { PATH: '/usr/bin' } }),
   ];
@@ -233,10 +251,18 @@ test('buildSlotInvocation: every adapter argv is shell-free — no shell program
       assert.doesNotMatch(el, /\$\(/, `command substitution in argv element: ${el}`);
       assert.doesNotMatch(el, /(?:^|\s)-c(?:\s|$)/, `shell -c flag in argv element: ${el}`);
       if (/[;|&]/.test(el)) {
-        assert.match(el, /^--test-name-pattern=/, 'shell metacharacters may only appear inside the sealed anchored selector (single argv element, never shell-interpreted)');
+        assert.match(
+          el,
+          /^--test-name-pattern=/,
+          'shell metacharacters may only appear inside the sealed anchored selector (single argv element, never shell-interpreted)',
+        );
       }
     }
-    assert.equal(argv.some(el => ['sh', 'bash', 'dash', 'sh.exe'].includes(el)), false, 'no shell program in argv');
+    assert.equal(
+      argv.some(el => ['sh', 'bash', 'dash', 'sh.exe'].includes(el)),
+      false,
+      'no shell program in argv',
+    );
   }
   fs.rmSync(d, { recursive: true, force: true });
 });

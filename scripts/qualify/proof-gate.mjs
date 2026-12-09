@@ -98,14 +98,7 @@ const isSha256 = v => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
  * block itself or a 163-style row tap whose summary lives under .summary. */
 export function tapSingleCase(tap) {
   const t = tap && typeof tap === 'object' ? (tap.summary ?? tap) : null;
-  return Boolean(
-    t &&
-    t.tests === 1 &&
-    t.pass === 1 &&
-    t.fail === 0 &&
-    (t.skipped ?? 0) === 0 &&
-    (t.cancelled ?? 0) === 0,
-  );
+  return Boolean(t && t.tests === 1 && t.pass === 1 && t.fail === 0 && (t.skipped ?? 0) === 0 && (t.cancelled ?? 0) === 0);
 }
 
 /* ------------------------------------------------------------------ *
@@ -115,19 +108,13 @@ const RETRY_MARKERS = ['replaced', 'retryOf', 'retry', 'relaunch'];
 
 /* Kinds that belong to a diagnosis/capture ledger — their presence inside
  * a proof ledger is the P5 conflation fault. */
-const DIAGNOSIS_KINDS = new Set([
-  'diagnosis', 'diagnosis-intent', 'diagnosis-outcome',
-  'capture', 'capture-intent', 'capture-outcome', 'attribution',
-]);
+const DIAGNOSIS_KINDS = new Set(['diagnosis', 'diagnosis-intent', 'diagnosis-outcome', 'capture', 'capture-intent', 'capture-outcome', 'attribution']);
 
 const LANES = {
   'wal-02': {
     lane: 'wal-02',
     rowKinds: new Set(['proof', 'proof-slot']),
-    knownKinds: new Set([
-      'proof', 'proof-slot', 'seal', 'decision', 'hunt', 'deviation',
-      'diagnosis', 'contrast', 'attestation', 'harness', 'gate', 'receipt',
-    ]),
+    knownKinds: new Set(['proof', 'proof-slot', 'seal', 'decision', 'hunt', 'deviation', 'diagnosis', 'contrast', 'attestation', 'harness', 'gate', 'receipt']),
     /* attempt IS the slot index in this vocabulary. */
     launchAttemptKey: null,
     slotOf(row) {
@@ -211,8 +198,16 @@ const LANES = {
     lane: 'd89-01',
     rowKinds: new Set(['fix-green', 'qualify-verdict']),
     knownKinds: new Set([
-      'fix-green', 'qualify-verdict', 'proof-slot', 'seal', 'decision',
-      'record', 'preflight', 'ci-run', 'budget-exhausted', 'launch-refused',
+      'fix-green',
+      'qualify-verdict',
+      'proof-slot',
+      'seal',
+      'decision',
+      'record',
+      'preflight',
+      'ci-run',
+      'budget-exhausted',
+      'launch-refused',
     ]),
     launchAttemptKey: null,
     auditOnly: true,
@@ -260,21 +255,27 @@ function resolveRaw(row, evidenceRoot) {
   }
   if (!ref.digest) {
     return {
-      present: false, rawSha256: null, referenced: true,
+      present: false,
+      rawSha256: null,
+      referenced: true,
       reasons: [`raw artifact ${ref.path} records no 64-hex digest — the reference is unverifiable`],
     };
   }
   const abs = path.isAbsolute(ref.path) ? ref.path : path.resolve(evidenceRoot, ref.path);
   if (!fs.existsSync(abs)) {
     return {
-      present: false, rawSha256: null, referenced: true,
+      present: false,
+      rawSha256: null,
+      referenced: true,
       reasons: [`raw artifact is missing (${ref.path})`],
     };
   }
   const actual = sha256Hex(fs.readFileSync(abs));
   if (actual !== ref.digest) {
     return {
-      present: false, rawSha256: actual, referenced: true,
+      present: false,
+      rawSha256: actual,
+      referenced: true,
       reasons: [`raw artifact sha256 does not re-match the recorded digest (${ref.path})`],
     };
   }
@@ -365,7 +366,9 @@ export function gateLane(rows, { lane, candidateSha = null, cohort = null, defau
       problems.push(`${row.attemptId ?? `slot ${slotNo}`}: --require-raw-logs: no raw artifact reference and no embedded raw tail`);
     }
     if (tap && !tapSingleCase(tap)) {
-      problems.push(`${row.attemptId ?? `slot ${slotNo}`}: TAP summary ${JSON.stringify(tap.summary ?? tap)} — a skip or a multi-match is ambiguity, never a pass`);
+      problems.push(
+        `${row.attemptId ?? `slot ${slotNo}`}: TAP summary ${JSON.stringify(tap.summary ?? tap)} — a skip or a multi-match is ambiguity, never a pass`,
+      );
     }
     if (selectorProblem && bars.selectorVerified) {
       problems.push(`${row.attemptId ?? `slot ${slotNo}`}: --require-selector-verified: ${selectorProblem}`);
@@ -381,9 +384,14 @@ export function gateLane(rows, { lane, candidateSha = null, cohort = null, defau
       problems.push(`${row.attemptId ?? `slot ${slotNo}`}: keyed to candidate ${recorded.slice(0, 8)}…, not the gated candidate`);
     }
     slots.push({
-      lane, cohort: cohortLabel, candidateSha: recorded ?? candidateSha ?? null,
-      slot: slotNo, attempt: row.attempt ?? null, exitCode,
-      tap: tap ?? null, selectorVerified: selectorProblem === null,
+      lane,
+      cohort: cohortLabel,
+      candidateSha: recorded ?? candidateSha ?? null,
+      slot: slotNo,
+      attempt: row.attempt ?? null,
+      exitCode,
+      tap: tap ?? null,
+      selectorVerified: selectorProblem === null,
       rawSha256: raw.rawSha256,
     });
   }
@@ -456,9 +464,15 @@ function usageText() {
 
 function parseArgs(args) {
   const BOOL_FLAGS = [
-    '--require-20-first-attempt', '--require-no-retries', '--require-selector-verified',
-    '--require-tap-single-case', '--require-load-liveness', '--require-ledger-separation',
-    '--require-raw-logs', '--help', '-h',
+    '--require-20-first-attempt',
+    '--require-no-retries',
+    '--require-selector-verified',
+    '--require-tap-single-case',
+    '--require-load-liveness',
+    '--require-ledger-separation',
+    '--require-raw-logs',
+    '--help',
+    '-h',
   ];
   const VALUE_FLAGS = ['--lane', '--file', '--candidate', '--cohort', '--audit', '--manifest', '--manifest-dir'];
   const out = { flags: {}, values: {} };
@@ -531,8 +545,15 @@ function laneMain(args) {
     return 1;
   }
   const cohortSummary = Object.entries(result.cohorts)
-    .map(([label, s]) => `${label}=${s.length}`).join(', ');
-  console.log(`PROOF_GATE_OK lane=${values.lane} slots=${result.slots.length}${cohortSummary ? ` cohorts: ${cohortSummary}` : ''} bars=${Object.keys(bars).filter(k => bars[k]).join(',') || 'none'}`);
+    .map(([label, s]) => `${label}=${s.length}`)
+    .join(', ');
+  console.log(
+    `PROOF_GATE_OK lane=${values.lane} slots=${result.slots.length}${cohortSummary ? ` cohorts: ${cohortSummary}` : ''} bars=${
+      Object.keys(bars)
+        .filter(k => bars[k])
+        .join(',') || 'none'
+    }`,
+  );
   return 0;
 }
 
@@ -576,7 +597,15 @@ function aggregateMain(args) {
   const LANE_BARS = {
     'wal-02': { twentyFirstAttempt: true, noRetries: true, selectorVerified: true, rawLogs: true, ledgerSeparation: true },
     'flk-04': { twentyFirstAttempt: true, noRetries: true, selectorVerified: true, tapSingleCase: true, rawLogs: true, ledgerSeparation: true },
-    'flk-06': { twentyFirstAttempt: true, noRetries: true, selectorVerified: true, tapSingleCase: true, loadLiveness: true, ledgerSeparation: true, rawLogs: true },
+    'flk-06': {
+      twentyFirstAttempt: true,
+      noRetries: true,
+      selectorVerified: true,
+      tapSingleCase: true,
+      loadLiveness: true,
+      ledgerSeparation: true,
+      rawLogs: true,
+    },
   };
   const LANE_DEFAULT_COHORT = { 'wal-02': null, 'flk-04': '167-requal-flk04', 'flk-06': '167-requal-flk06' };
   const problems = [];
@@ -647,7 +676,11 @@ function aggregateMain(args) {
   }
 
   fs.appendFileSync(manifestPath, `${JSON.stringify(verdict)}\n`);
-  console.log(`PROOF_AGGREGATE_OK ${totalSlots} slots across 3 lanes (${Object.entries(lanes).map(([l, v]) => `${l}=${v.slots}`).join(', ')}), audit holds — verdict row appended to ${path.relative(REPO_ROOT, manifestPath)}`);
+  console.log(
+    `PROOF_AGGREGATE_OK ${totalSlots} slots across 3 lanes (${Object.entries(lanes)
+      .map(([l, v]) => `${l}=${v.slots}`)
+      .join(', ')}), audit holds — verdict row appended to ${path.relative(REPO_ROOT, manifestPath)}`,
+  );
   return 0;
 }
 

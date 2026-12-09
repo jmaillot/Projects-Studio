@@ -72,7 +72,15 @@ const SEAL_PATH = path.join(EVIDENCE_DIR, '167-SEAL.json');
 const MANIFEST_PATH = path.join(EVIDENCE_DIR, '167-EVIDENCE-MANIFEST.jsonl');
 const GATE_MD_PATH = path.join(PHASE_DIR, '167-GATE.md');
 const RAW_DIR_DEFAULT = path.join(EVIDENCE_DIR, 'gate-raw');
-const SKIP_REFERENCE_PATH = path.join(REPO_ROOT, '.planning', 'phases', '160-evidence-intake-baseline-freeze', 'evidence', 'skip-reference', 'skip-multiset-33.txt');
+const SKIP_REFERENCE_PATH = path.join(
+  REPO_ROOT,
+  '.planning',
+  'phases',
+  '160-evidence-intake-baseline-freeze',
+  'evidence',
+  'skip-reference',
+  'skip-multiset-33.txt',
+);
 
 /* The four FIXED gate commands (T-167-12). Four separate child processes;
  * `npm run lint` is the whole lint gate — a scoped single-file eslint
@@ -289,7 +297,9 @@ export function runGateCommands({ rawDir, cwd = REPO_ROOT }) {
 let sqliteVersionCache = null;
 function sqliteVersion() {
   if (sqliteVersionCache) return sqliteVersionCache;
-  const r = spawnSync(process.execPath, ['-p', "new (require('node:sqlite').DatabaseSync)(':memory:').prepare('select sqlite_version() as v').get().v"], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, ['-p', "new (require('node:sqlite').DatabaseSync)(':memory:').prepare('select sqlite_version() as v').get().v"], {
+    encoding: 'utf8',
+  });
   sqliteVersionCache = r.status === 0 ? r.stdout.trim() : 'unknown';
   return sqliteVersionCache;
 }
@@ -331,10 +341,7 @@ export function renderGateMd({ row, results, referenceCount, added, removed, all
   const deltaLines =
     added.length === 0 && removed.length === 0
       ? 'None — the observed multiset equals the sealed 33-name reference exactly.'
-      : [
-          ...added.map(n => `- ADDED (named in the allowance): ${n}`),
-          ...removed.map(n => `- REMOVED (named in the allowance): ${n}`),
-        ].join('\n');
+      : [...added.map(n => `- ADDED (named in the allowance): ${n}`), ...removed.map(n => `- REMOVED (named in the allowance): ${n}`)].join('\n');
   return [
     '# 167-GATE — ordinary-gate attempt receipt',
     '',
@@ -408,7 +415,9 @@ export async function main(argv) {
   }
   const problems = preflightProblems();
   if (problems.length > 0) {
-    console.error(`gate: PREFLIGHT REFUSED — the ordinary gate must run uninstrumented; these opt-in/instrumentation variables are set: ${problems.join(', ')}`);
+    console.error(
+      `gate: PREFLIGHT REFUSED — the ordinary gate must run uninstrumented; these opt-in/instrumentation variables are set: ${problems.join(', ')}`,
+    );
     return 1;
   }
   if (!fs.existsSync(values.allowance)) {
@@ -426,7 +435,10 @@ export async function main(argv) {
     console.error(`gate: the sealed skip reference is missing: ${SKIP_REFERENCE_PATH}`);
     return 1;
   }
-  const referenceNames = fs.readFileSync(SKIP_REFERENCE_PATH, 'utf8').split('\n').filter(l => l.length > 0);
+  const referenceNames = fs
+    .readFileSync(SKIP_REFERENCE_PATH, 'utf8')
+    .split('\n')
+    .filter(l => l.length > 0);
 
   const rawDir = values.out ? path.resolve(values.out) : RAW_DIR_DEFAULT;
   console.log('gate: running the four FIXED commands (lint, format:check, build, test) — uninstrumented, separate child processes');
@@ -442,7 +454,9 @@ export async function main(argv) {
   const digest = multisetDigest(observedNames);
   const reconciliation = reconcileWithAllowance({ referenceNames, observedNames, allowanceText });
   if (!reconciliation.ok) {
-    console.error(`gate: SKIP-MULTISET REFUSED — observed ${observedNames.length} names (digest ${digest}); every delta must be named verbatim in ${values.allowance}:`);
+    console.error(
+      `gate: SKIP-MULTISET REFUSED — observed ${observedNames.length} names (digest ${digest}); every delta must be named verbatim in ${values.allowance}:`,
+    );
     for (const p of reconciliation.problems) console.error(`  - ${p}`);
     console.error('gate: no gate row emitted — the gate never stretches the wording.');
     return 1;
@@ -464,7 +478,12 @@ export async function main(argv) {
     hygiene,
     allowance: { file: values.allowance, added: reconciliation.added.length, removed: reconciliation.removed.length },
     d06Attestation: d06.attestation,
-    rawDigests: Object.fromEntries(results.flatMap(r => [[`${r.name}.stdout`, r.stdoutSha256], [`${r.name}.stderr`, r.stderrSha256]])),
+    rawDigests: Object.fromEntries(
+      results.flatMap(r => [
+        [`${r.name}.stdout`, r.stdoutSha256],
+        [`${r.name}.stderr`, r.stderrSha256],
+      ]),
+    ),
   });
 
   fs.mkdirSync(path.dirname(MANIFEST_PATH), { recursive: true });
@@ -480,7 +499,9 @@ export async function main(argv) {
   fs.writeFileSync(GATE_MD_PATH, md);
 
   const allGreen = results.every(r => r.exitCode === 0);
-  console.log(`gate: verdict recorded — ${row.tests}/${row.pass}/${row.fail}/${row.skip}, multiset digest ${digest}, D-06 ${row.d06Attestation}, hygiene ${results.map(r => `${r.name}=exit ${r.exitCode}`).join(', ')}`);
+  console.log(
+    `gate: verdict recorded — ${row.tests}/${row.pass}/${row.fail}/${row.skip}, multiset digest ${digest}, D-06 ${row.d06Attestation}, hygiene ${results.map(r => `${r.name}=exit ${r.exitCode}`).join(', ')}`,
+  );
   console.log(`gate: row appended to ${MANIFEST_PATH}; receipt rendered at ${GATE_MD_PATH}`);
   return allGreen ? 0 : 1;
 }

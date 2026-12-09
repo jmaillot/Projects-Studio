@@ -67,9 +67,18 @@ const isSha256 = v => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
  * are the only kinds this phase's manifest accepts, and the single shared
  * source of truth for verify-ledger.mjs (imported, never copied). */
 export const KINDS = Object.freeze([
-  'seal', 'proof-slot', 'gate', 'retirement', 'receipt',
-  'contrast', 'contrast-declaration', 'contrast-summary',
-  'sc1-audit', 'sc1-audit-lane', 'hygiene', 'proof-verdict',
+  'seal',
+  'proof-slot',
+  'gate',
+  'retirement',
+  'receipt',
+  'contrast',
+  'contrast-declaration',
+  'contrast-summary',
+  'sc1-audit',
+  'sc1-audit-lane',
+  'hygiene',
+  'proof-verdict',
 ]);
 
 const TRIGGERS = Object.freeze(['WAL-02', 'D89-01', 'FLK-03']);
@@ -138,7 +147,7 @@ function usageText() {
     'Writes ONE kind:"retirement" row into THIS phase\'s evidence manifest,',
     'quoting the trigger text VERBATIM out of the sealed source (a paraphrase',
     'is refused, exit 1, nothing written) and joining the owner receipt to',
-    'the source\'s recomputed sha256. --dry-run prints the row and appends',
+    "the source's recomputed sha256. --dry-run prints the row and appends",
     'nothing. --text-file/--receipt-file read long values from a file.',
     'Upstream phase ledgers are never a write target; artifact paths must',
     'stay under the phase dir.',
@@ -147,8 +156,18 @@ function usageText() {
 
 function parseArgs(args) {
   const BOOL_FLAGS = ['--dry-run', '--help', '-h'];
-  const VALUE_FLAGS = ['--trigger', '--source', '--text', '--text-file', '--receipt',
-    '--receipt-file', '--candidate', '--expected-digest', '--artifact', '--out'];
+  const VALUE_FLAGS = [
+    '--trigger',
+    '--source',
+    '--text',
+    '--text-file',
+    '--receipt',
+    '--receipt-file',
+    '--candidate',
+    '--expected-digest',
+    '--artifact',
+    '--out',
+  ];
   const out = { flags: {}, values: {}, multi: {} };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -206,7 +225,9 @@ export function buildRetirementRow({ trigger, source, text, receipt, candidateSh
   if (expectedDigest !== undefined && !isSha256(expectedDigest)) {
     reasons.push('--expected-digest must be a 64-hex SHA');
   } else if (expectedDigest !== undefined && expectedDigest !== joinedDigest) {
-    reasons.push(`--expected-digest does not match the recomputed source sha256 (${source}: expected ${expectedDigest.slice(0, 8)}…, recomputed ${joinedDigest.slice(0, 8)}…) — the sealed upstream digest moved`);
+    reasons.push(
+      `--expected-digest does not match the recomputed source sha256 (${source}: expected ${expectedDigest.slice(0, 8)}…, recomputed ${joinedDigest.slice(0, 8)}…) — the sealed upstream digest moved`,
+    );
   }
   const verbatim = locateVerbatim(sourceBytes.toString('utf8'), text);
   if (!verbatim) {

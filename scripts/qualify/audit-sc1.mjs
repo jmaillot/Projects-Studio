@@ -37,6 +37,23 @@
        sets ok:false and exits non-zero — the two output files are still
        written, because an honest refusal must be inspectable.
 
+   Q13 AMENDMENT (owner-ratified Combo ruling, 2026-12-09, supersession
+   #8 — the only changes ever made to this sealed auditor):
+     (a) rawPath base resolution — a relative rawPath resolves against
+         the evidence root FIRST, then against the directory of the rows
+         file it came from (the 167 batch rows record rawPath evidence-
+         dir-relative; the bytes exist and sha-re-match under the
+         evidence dir — the prior refusal was a resolver defect).
+     (b) spec-reporter vocabulary — ✔/✖/skip lines and `ℹ tests N`
+         footers parse as evidence points equivalent to TAP lines.
+     (c) owner waiver registry — exactly ONE ratified waiver
+         (flk-04 / 163-proof-corrected-candidate / rawPresent: the 20
+         unrecoverable Phase-163 raw logs, 167-09 ledger entry 19): the
+         bar's value stays honest (rawPresent:false), the row is marked
+         waived, the lane carries waiver accounting, and the gap is named
+         in the report — never silently dropped. No other waiver exists
+         or may be added without a fresh owner decision.
+
    The four per-slot decisions (a failure on any of them is a refusal):
      - selectorVerified: the named test appears as a single ok/not ok
        line exactly once in the retained TAP, is not a SKIP directive,
@@ -215,7 +232,18 @@ function readJsonl(file) {
 }
 
 /* Parse the TAP vocabulary the lanes retain: ok/not ok points (any
-   indent), SKIP directives, and the # tests footer. */
+ * indent), SKIP directives, and the # tests footer.
+ *
+ * Q13 auditor fix (b) — spec-reporter vocabulary: 59 of 161's retained
+ * wal-02 stdouts are `node --test` spec-reporter console output, which
+ * carries the SAME evidence points in a different surface form:
+ *   `✔ name (123.45ms)`  ≡ ok N - name
+ *   `✖ name (123.45ms)`  ≡ not ok N - name
+ *   `﹣ name (123.45ms)`  ≡ ok N - name # SKIP (spec uses U+FE63/U+FF0D)
+ *   `ℹ tests 36`         ≡ # tests 36
+ * These lines are evidence points equivalent to TAP lines (owner Q13
+ * Combo ruling, 2026-12-09 — resolved by the auditor fix, NEVER waived).
+ * The trailing `(duration)` is stripped; a name is never invented. */
 export function parseTap(text) {
   const points = [];
   let tests = null;
@@ -226,10 +254,17 @@ export function parseTap(text) {
       points.push({ status: point[1], name, skip: /#\s*(SKIP|skip)\b/.test(name) });
       continue;
     }
-    const footer = /^#\s*tests\s+(\d+)/.exec(line);
+    const spec = /^\s*(✔|✖|[﹣－])\s+(.+?)(?:\s+\(\d+(?:\.\d+)?(?:ms|s)\))?$/.exec(line);
+    if (spec) {
+      const name = spec[2].trim();
+      const status = spec[1] === '✔' ? 'ok' : spec[1] === '✖' ? 'not ok' : 'skip';
+      points.push({ status, name, skip: status === 'skip' });
+      continue;
+    }
+    const footer = /^(?:#\s*|ℹ\s*)tests\s+(\d+)/.exec(line);
     if (footer) tests = Number(footer[1]);
   }
-  if (tests === null) tests = points.length;
+  if (tests === null) tests = points.filter(p => p.status !== 'skip').length;
   return { points, tests };
 }
 
@@ -274,6 +309,31 @@ function resolveAgainstRoot(p, evidenceRoot) {
   return path.isAbsolute(p) ? p : path.resolve(evidenceRoot, p);
 }
 
+/* Q13 auditor fix (a) — rawPath base resolution. The 167 batch rows
+ * (proof-flk04/flk06.jsonl, proof-wal02.jsonl) record `rawPath`
+ * EVIDENCE-DIR-relative (lane-runner's `relToRows(rowsAbs, …)` seam:
+ * the path is relative to the rows file, which lives in the phase
+ * evidence dir), while this auditor resolved every row path against the
+ * EVIDENCE ROOT (repo root by default) — the bytes exist and their
+ * sha256 re-match under the evidence dir, so the refusal was a
+ * resolver defect, not missing evidence (owner Q13 Combo ruling).
+ * Resolution order for a relative path: the evidence root first (the
+ * 161 vocabulary records repository-relative artifact paths — that
+ * behavior is unchanged), then the directory of the rows file the row
+ * came from. Absolute paths are never re-based. */
+function resolveRawCandidates(p, evidenceRoot, srcDir) {
+  if (path.isAbsolute(p)) return [p];
+  const candidates = [path.resolve(evidenceRoot, p)];
+  if (srcDir && path.resolve(srcDir) !== path.resolve(evidenceRoot)) candidates.push(path.resolve(srcDir, p));
+  return candidates;
+}
+
+function resolveExistingRawPath(p, evidenceRoot, srcDir) {
+  const candidates = resolveRawCandidates(p, evidenceRoot, srcDir);
+  const found = candidates.find(c => fs.existsSync(c));
+  return { abs: found ?? candidates[candidates.length - 1], found: Boolean(found), candidates };
+}
+
 function recordedRawDigest(row) {
   for (const key of ['stdoutSha256', 'rawSha256', 'sha256']) {
     if (typeof row[key] === 'string' && /^[0-9a-f]{64}$/.test(row[key])) return { key, sha: row[key] };
@@ -310,13 +370,14 @@ function resolveRaw(row, entry, evidenceRoot, slotNo) {
   if (fileRefs.length > 0) {
     let primarySha = null;
     for (const ref of fileRefs) {
-      const abs = resolveAgainstRoot(ref.path, evidenceRoot);
+      const resolved = resolveExistingRawPath(ref.path, evidenceRoot, row.__srcDir);
+      const abs = resolved.abs;
       if (typeof ref.expected !== 'string' || !/^[0-9a-f]{64}$/.test(ref.expected)) {
         reasons.push(`${ref.label}: no 64-hex digest recorded for the referenced raw file`);
         continue;
       }
-      if (!fs.existsSync(abs)) {
-        reasons.push(`${ref.label}: referenced raw file is missing (${ref.path})`);
+      if (!resolved.found) {
+        reasons.push(`${ref.label}: referenced raw file is missing (${ref.path} — tried ${resolved.candidates.join(', ')})`);
         continue;
       }
       const actual = sha256Hex(fs.readFileSync(abs));
@@ -327,7 +388,7 @@ function resolveRaw(row, entry, evidenceRoot, slotNo) {
       if (ref.label === 'stdout.tap' || ref.label === 'rawPath' || ref.label === 'stdoutPath') primarySha = actual;
       if (primarySha === null) primarySha = actual;
     }
-    return { present: reasons.length === 0, rawSha256: primarySha, reasons, tapPath: tapPathOf(fileRefs, evidenceRoot) };
+    return { present: reasons.length === 0, rawSha256: primarySha, reasons, tapPath: tapPathOf(fileRefs, evidenceRoot, row.__srcDir) };
   }
 
   // 2. Digest recorded without a path → retained raw-root lookup.
@@ -372,9 +433,9 @@ function resolveRaw(row, entry, evidenceRoot, slotNo) {
   return { present: false, rawSha256: null, reasons, tapPath: null };
 }
 
-function tapPathOf(fileRefs, evidenceRoot) {
+function tapPathOf(fileRefs, evidenceRoot, srcDir = null) {
   const tap = fileRefs.find(r => r.label === 'stdout.tap' || r.label === 'rawPath' || r.label === 'stdoutPath');
-  return tap ? resolveAgainstRoot(tap.path, evidenceRoot) : null;
+  return tap ? resolveExistingRawPath(tap.path, evidenceRoot, srcDir).abs : null;
 }
 
 /* ------------------------------------------------------------------ *
@@ -434,6 +495,29 @@ function decideSelectorVerified(row, entry, raw) {
 }
 
 const RETRY_MARKERS = ['replaced', 'retryOf', 'retry', 'relaunch'];
+
+/* ------------------------------------------------------------------ *
+ * Owner-ratified waivers (Q13 Combo, Route 2 — the 163 raw logs ONLY).
+ * A waiver is a NAMED, BOUNDED gap: it is recorded in the SC1 report
+ * and the manifest, never silently dropped, and it can never be
+ * extended without a fresh owner decision. NO waiver exists for the
+ * spec-reporter class (resolved by auditor fix (b)) or the
+ * dual-candidate class (resolved by the Route-1 re-key).
+ * ------------------------------------------------------------------ */
+const OWNER_WAIVERS = Object.freeze([
+  Object.freeze({
+    lane: 'flk-04',
+    cohort: '163-proof-corrected-candidate',
+    bar: 'rawPresent',
+    reason:
+      'the 20 Phase-163 proof slots record digest-only stdoutSha256 with no recoverable raw log (167-09 ledger entry 19) — a named, bounded retention gap; the recorded digests themselves are intact',
+    ratifiedBy: 'owner decision Q13 Combo (2026-12-09), Route 2 — the 163 raw logs ONLY',
+  }),
+]);
+
+function waiverFor(lane, cohort, bar) {
+  return OWNER_WAIVERS.find(w => w.lane === lane && w.cohort === cohort && w.bar === bar) ?? null;
+}
 
 function decideFirstExitIntegrity(row, entry, duplicate) {
   const reasons = [];
@@ -583,11 +667,30 @@ export function auditLane(rows, { lane, cohort = null, candidateSha = null, evid
     const exit = decideFirstExitIntegrity(row, entry, duplicate);
     const cohortKey = decideCohortKey(row, rowCohort, entry, candidateSha);
 
+    const barResults = { selectorVerified: selector.ok, firstExitIntegrity: exit.ok, rawPresent: raw.present, cohortKey: cohortKey.ok };
+    /* Owner-ratified waiver application (Q13 Route 2): a failed bar with
+     * an active waiver for (lane, cohort, bar) is recorded as waived —
+     * the bar's value stays HONEST (rawPresent stays false), the row and
+     * the lane carry the waiver explicitly, and the waiver is named in
+     * the reasons. A bar without a waiver refuses exactly as before. */
+    const appliedWaivers = [];
+    for (const [bar, ok] of Object.entries(barResults)) {
+      if (!ok) {
+        const w = waiverFor(entry.lane, rowCohort, bar);
+        if (w) appliedWaivers.push(w);
+      }
+    }
+    const waivedBars = new Set(appliedWaivers.map(w => w.bar));
+    const unwaivedFailures = Object.entries(barResults).some(([bar, ok]) => !ok && !waivedBars.has(bar));
+
     const reasons = [];
     if (!selector.ok) reasons.push(`selectorVerified: ${selector.reasons.join('; ')}`);
     if (!exit.ok) reasons.push(`firstExitIntegrity: ${exit.reasons.join('; ')}`);
     if (!raw.present) reasons.push(`rawPresent: ${raw.reasons.join('; ')}`);
     if (!cohortKey.ok) reasons.push(`cohortKey: ${cohortKey.reasons.join('; ')}`);
+    for (const w of appliedWaivers) {
+      reasons.push(`OWNER WAIVER applied — ${w.bar} (${w.ratifiedBy}): ${w.reason}`);
+    }
 
     bars.selectorVerified.total++;
     if (selector.ok) bars.selectorVerified.pass++;
@@ -595,10 +698,11 @@ export function auditLane(rows, { lane, cohort = null, candidateSha = null, evid
     if (exit.ok) bars.firstExitIntegrity.pass++;
     bars.rawPresent.total++;
     if (raw.present) bars.rawPresent.pass++;
+    bars.rawPresent.waived = (bars.rawPresent.waived ?? 0) + (waivedBars.has('rawPresent') ? 1 : 0);
     bars.cohortKey.total++;
     if (cohortKey.ok) bars.cohortKey.pass++;
 
-    slotRows.push({
+    const slotRow = {
       kind: 'sc1-audit',
       lane: entry.lane,
       cohort: rowCohort,
@@ -608,12 +712,34 @@ export function auditLane(rows, { lane, cohort = null, candidateSha = null, evid
       firstExitIntegrity: exit.ok,
       rawPresent: raw.present,
       rawSha256: raw.rawSha256,
-      verdict: selector.ok && exit.ok && raw.present && cohortKey.ok ? 'pass' : 'refused',
+      verdict: unwaivedFailures ? 'refused' : 'pass',
       reasons,
-    });
+    };
+    if (appliedWaivers.length > 0) {
+      slotRow.waived = appliedWaivers.map(w => w.bar);
+      slotRow.waiver = { bars: appliedWaivers.map(w => w.bar), ratifiedBy: appliedWaivers[0].ratifiedBy };
+    }
+    slotRows.push(slotRow);
   }
 
   const causality = evaluateCausality(entry, extracted);
+  /* Waiver accounting at lane level: every applied waiver is named with
+   * its slot count — the gap is carried, never silently dropped (Q13). */
+  const waivedSlotRows = slotRows.filter(s => Array.isArray(s.waived) && s.waived.length > 0);
+  const laneWaivers =
+    waivedSlotRows.length > 0
+      ? Object.values(
+          waivedSlotRows.reduce((acc, s) => {
+            for (const bar of s.waived) {
+              const w = waiverFor(entry.lane, s.cohort, bar);
+              const key = `${s.cohort}#${bar}`;
+              acc[key] = acc[key] ?? { lane: entry.lane, cohort: s.cohort, bar, slots: 0, reason: w?.reason, ratifiedBy: w?.ratifiedBy };
+              acc[key].slots++;
+            }
+            return acc;
+          }, {}),
+        )
+      : [];
   const laneRow = {
     kind: 'sc1-audit-lane',
     lane: entry.lane,
@@ -621,6 +747,7 @@ export function auditLane(rows, { lane, cohort = null, candidateSha = null, evid
     auditOnly: 0,
     bars,
     causality,
+    ...(laneWaivers.length > 0 ? { waivers: laneWaivers } : {}),
     ok: slotRows.every(s => s.verdict === 'pass') && causality.holds,
   };
   return { slotRows, laneRow, ok: laneRow.ok };
@@ -652,6 +779,9 @@ function laneMdSection(laneRow, slotRows, entry, sourceMissing = []) {
   lines.push(`- first-exit integrity: ${laneRow.bars.firstExitIntegrity.pass}/${laneRow.bars.firstExitIntegrity.total}`);
   lines.push(`- raw log present (sha256 re-matches): ${laneRow.bars.rawPresent.pass}/${laneRow.bars.rawPresent.total}`);
   lines.push(`- cohort key (lane, cohort, candidateSha): ${laneRow.bars.cohortKey.pass}/${laneRow.bars.cohortKey.total}`);
+  for (const w of laneRow.waivers ?? []) {
+    lines.push(`- OWNER WAIVER (${w.ratifiedBy}): ${w.bar} ×${w.slots} slots in cohort "${w.cohort}" — ${w.reason}`);
+  }
   const c = laneRow.causality;
   lines.push(`- red→green causality: ${c.holds ? 'holds' : 'does not hold'} — carried red: ${c.redRecord}; fix: ${c.fixSha}; witness: ${c.witness ?? c.cause}`);
   const refused = slotRows.filter(s => s.verdict !== 'pass');
@@ -738,6 +868,9 @@ function runAudit({ candidateSha, outDir, evidenceRoot }) {
       }
       for (const row of readJsonl(abs)) {
         if (row.cohort == null && src.defaultCohort) row.cohort = src.defaultCohort;
+        /* Q13 fix (a): the rows file's directory is the second raw-path
+         * base — non-enumerable so it never leaks into serialized rows. */
+        Object.defineProperty(row, '__srcDir', { value: path.dirname(abs), enumerable: false, configurable: true });
         rows.push(row);
       }
     }

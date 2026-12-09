@@ -28,7 +28,7 @@ import process from 'node:process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { LANES, auditLane } from '../scripts/qualify/audit-sc1.mjs';
+import { LANES, auditLane, parseTap } from '../scripts/qualify/audit-sc1.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = path.join(ROOT, 'scripts', 'qualify', 'audit-sc1.mjs');
@@ -551,4 +551,127 @@ test('audit-sc1 candidate validation (Q7 Route A): 40-hex accepted, 64-hex still
   const bad = run('zzz');
   assert.equal(bad.status, 2, 'a non-hex candidate still exits 2');
   assert.match(bad.stderr, /must be a 40-hex git SHA or a 64-hex SHA/);
+});
+
+/* ------------------------------------------------------------------ *
+ * Q13 auditor amendment regressions (owner Combo ruling, 2026-12-09,
+ * supersession #8). Three fixes, one test each:
+ *   (a) rawPath base resolution — an evidence-dir-relative rawPath
+ *       resolves against the rows file's directory when it does not
+ *       exist under the evidence root;
+ *   (b) spec-reporter vocabulary — ✔/✖ lines + `ℹ tests N` footers are
+ *       evidence points equivalent to TAP lines;
+ *   (c) owner waiver — the single ratified waiver (163 raw logs) marks
+ *       affected slots waived with the bar value kept honest.
+ * ------------------------------------------------------------------ */
+test('Q13 fix (a): an evidence-dir-relative rawPath resolves against the rows-file directory', () => {
+  const root = fs.mkdtempSync(path.join(TEST_ROOT, 'q13-rawpath-'));
+  const rowsDirRel = LANES['flk-04'].sources[1].path; // …/167-*/evidence/proof-flk04.jsonl
+  const rowsDir = path.join(root, path.posix.dirname(rowsDirRel));
+  const tap = singleCaseTap(FLK04_SELECTOR);
+  const rawRel = 'proof/flk-04/167-requal-flk04/1/attempt-stdout.tap'; // relative to the ROWS dir
+  fs.mkdirSync(path.join(rowsDir, path.posix.dirname(rawRel)), { recursive: true });
+  fs.writeFileSync(path.join(rowsDir, rawRel), tap);
+  const row = {
+    kind: 'outcome',
+    attemptId: '167-flk04-requal-slot1-q13a',
+    boundary: 'FLK-04',
+    stage: 'requalify',
+    slotKind: 'proof-isolated-traced',
+    slotConsumed: true,
+    wall: WALL,
+    slot: 1,
+    cohort: '167-requal-flk04',
+    candidateSha: CANDIDATE,
+    exit: { code: 0, signal: null, durationMs: 1 },
+    tap: { matched: true, summary: { tests: 1, pass: 1, fail: 0, skipped: 0, cancelled: 0, todo: 0 } },
+    classification: { class: 'clean-release', rationale: ['clean release observed'] },
+    tokenBinding: true,
+    identityMissing: [],
+    rawPath: rawRel,
+    rawSha256: sha256(tap),
+    stdoutSha256: sha256(tap),
+    stderrSha256: EMPTY_SHA,
+  };
+  const { slotRows, laneRow } = auditLane(
+    (() => {
+      /* Mirror runAudit's source annotation exactly: rows are read from
+       * the rows file and tagged with its directory (non-enumerable). */
+      writeJsonl(path.join(root, rowsDirRel), [row]);
+      const loaded = JSON.parse(fs.readFileSync(path.join(root, rowsDirRel), 'utf8').trim());
+      for (const r of [].concat(loaded)) {
+        Object.defineProperty(r, '__srcDir', { value: rowsDir, enumerable: false, configurable: true });
+      }
+      return [].concat(loaded);
+    })(),
+    { lane: 'flk-04', cohort: '167-requal-flk04', candidateSha: CANDIDATE, evidenceRoot: root },
+  );
+  assert.equal(slotRows.length, 1);
+  assert.equal(slotRows[0].rawPresent, true, `rawPresent refused: ${slotRows[0].reasons.join('; ')}`);
+  assert.equal(slotRows[0].selectorVerified, true, `selector refused: ${slotRows[0].reasons.join('; ')}`);
+  assert.equal(slotRows[0].verdict, 'pass', slotRows[0].reasons.join('; '));
+  assert.equal(laneRow.ok, true);
+});
+
+test('Q13 fix (b): spec-reporter ✔/✖ lines and ℹ footers parse as TAP-equivalent evidence points', () => {
+  const root = fs.mkdtempSync(path.join(TEST_ROOT, 'q13-spec-'));
+  const specTap = [
+    `✔ some other case (1.234ms)`,
+    `▶ WAL suite`,
+    `✔ ${WAL_SELECTOR} (4.369917ms)`,
+    `✖ a failing case (2.0ms)`,
+    `ℹ tests 36`,
+    `ℹ pass 35`,
+    `ℹ fail 1`,
+    `ℹ skipped 0`,
+  ].join('\n');
+  const fixture = wal02Fixture(root, 'SQLite/WAL-SEQ', 21);
+  fs.writeFileSync(path.join(root, fixture.artifact.replace(/run\.jsonl$/, 'stdout.tap')), specTap + '\n');
+  fixture.stdoutSha256 = sha256(specTap + '\n');
+  const { slotRows, laneRow } = auditLane([fixture], { lane: 'wal-02', cohort: null, candidateSha: null, evidenceRoot: root });
+  assert.equal(slotRows.length, 1);
+  assert.equal(slotRows[0].selectorVerified, true, `selector refused: ${slotRows[0].reasons.join('; ')}`);
+  assert.equal(slotRows[0].verdict, 'pass', slotRows[0].reasons.join('; '));
+  assert.equal(laneRow.ok, true);
+  /* Direct parser contract: points, statuses, skip shape, footer. */
+  const parsed = parseTap(specTap);
+  assert.equal(parsed.tests, 36);
+  const sel = parsed.points.filter(p => p.name === WAL_SELECTOR);
+  assert.equal(sel.length, 1);
+  assert.equal(sel[0].status, 'ok');
+  const fail = parsed.points.find(p => p.name === 'a failing case');
+  assert.equal(fail.status, 'not ok');
+});
+
+test('Q13 fix (c): the ratified 163 raw-log waiver marks slots waived with rawPresent kept honest', () => {
+  const root = fs.mkdtempSync(path.join(TEST_ROOT, 'q13-waiver-'));
+  /* Digest-only 163 rows whose recorded digest matches NOTHING under the
+     lane raw root — the unrecoverable-raw-logs gap (ledger entry 19). */
+  const rows = cleanHistoricalBatch(root).map(r => ({ ...r, stdoutSha256: 'ab'.repeat(32) }));
+  const { slotRows, laneRow } = auditLane(rows, {
+    lane: 'flk-04',
+    cohort: '163-proof-corrected-candidate',
+    candidateSha: CANDIDATE,
+    evidenceRoot: root,
+  });
+  assert.equal(slotRows.length, 20);
+  for (const slot of slotRows) {
+    assert.equal(slot.rawPresent, false, 'the bar value stays honest — rawPresent is false');
+    assert.deepEqual(slot.waived, ['rawPresent']);
+    assert.equal(slot.verdict, 'pass', `slot ${slot.slot} refused without the waiver: ${slot.reasons.join('; ')}`);
+    assert.match(slot.reasons.join('; '), /OWNER WAIVER applied — rawPresent/);
+  }
+  assert.equal(laneRow.ok, true, 'the lane holds with the named waiver');
+  assert.equal(laneRow.waivers.length, 1);
+  assert.equal(laneRow.waivers[0].bar, 'rawPresent');
+  assert.equal(laneRow.waivers[0].slots, 20);
+  assert.equal(laneRow.waivers[0].cohort, '163-proof-corrected-candidate');
+  assert.match(laneRow.waivers[0].ratifiedBy, /Q13/);
+  /* A different cohort gets NO waiver — the waiver is bounded. */
+  const other = rows.map(r => ({ ...r, cohort: 'some-other-cohort' }));
+  const { slotRows: otherSlots } = auditLane(other, { lane: 'flk-04', cohort: 'some-other-cohort', candidateSha: CANDIDATE, evidenceRoot: root });
+  for (const slot of otherSlots) {
+    assert.equal(slot.verdict, 'refused');
+    assert.equal(slot.waived, undefined);
+  }
 });

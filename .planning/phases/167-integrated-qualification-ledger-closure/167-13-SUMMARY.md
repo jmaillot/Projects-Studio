@@ -103,6 +103,8 @@ status: complete
 2. **docs(167-13): supersession #8 — re-seal at f2178433, prior seal preserved, manifest rows** - `9125904d`
 3. **evidence(167-13): Route 1 re-key — three batches re-run green at f2178433, gates PASS, superseded records retained** - `e1f291dc`
 4. **evidence(167-13): SC1 audit GREEN + proof verdict + waiver/verdict manifest rows** - `6b347726`
+5. **evidence(167-13): 164 driver's own preload-selftest receipt (append-only, driver-owned)** - `0f670923`
+6. **docs(167-13): SUMMARY + STATE + ROADMAP** - `140658a6`
 
 ## Decisions Made
 
@@ -134,7 +136,7 @@ None — every artifact is produced by the sealed tools at a recorded candidate;
 ## Self-Check: PASSED
 
 - `evidence/sc1-audit.jsonl` (160 slot rows + 4 lane rows, exit 0) and `evidence/sc1-audit.md` (holds ×4, OWNER WAIVER line, audit-only section) exist on disk.
-- Commits f2178433, 9125904d, e1f291dc, 6b347726 all found in `git log`; commits measured via `git rev-list --count 65037f4d..HEAD` = 4.
+- Commits f2178433, 9125904d, e1f291dc, 6b347726 all found in `git log`; commits measured via `git rev-list --count 65037f4d..HEAD` = 5 (incl. the 164 driver's own preload-selftest receipt 0f670923 and the docs commit).
 - Seal integrity: `167-SEAL.json` pins f2178433eafab5e243d0604caa695281ea90929d with missingInputs=[]; `--verify-drift` exit 0 after all commits; one-shot refusal re-asserted; prior seal byte-exact (cmp clean) at 167-SEAL-superseded-85c66bdd.json.
 - Proof-verdict row verified: candidateSha === seal.candidateSha, aggregate {lanes:3, slots:120}, audit holds, d89 slots:0.
 - Manifest: 26 rows, append-only; waiver row + verdict-summary row present.

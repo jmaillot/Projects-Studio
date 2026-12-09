@@ -223,7 +223,7 @@ Plans:
 - [x] 167-10-PLAN.md — One-shot seal at the final non-planning commit `c41da990…` (owner Q4 substitution allowance; Q5/Q6 supersession chain) → real gate green at that exact SHA: 3528/3494/0/34, multiset digest `7b68e6aa…`, allowance +2/−1 all named verbatim, D-06 EMPTY
 
 **Wave 4** *(requalification + contrast)*
-- [ ] 167-11-PLAN.md — FLK-04 20/20 and FLK-06 20/20 requalified at the sealed candidate (`167-requal-*` cohorts)
+- [x] 167-11-PLAN.md — FLK-04 20/20 and FLK-06 20/20 requalified at the sealed candidate (`167-requal-*` cohorts)
 - [ ] 167-12-PLAN.md — WAL-02 80 slots in four cohorts (incl. PG) + PG contrast batch predeclared (owner Q3) run with the sealed tool, redaction audited
 
 **Wave 5** *(SC1 audit + proof verdict)*

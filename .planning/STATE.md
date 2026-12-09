@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 10 of 15 (01–09 executed; 167-10 complete — next plan without a SUMMARY: 167-11)
+**Plan:** 11 of 15 (01–10 executed; 167-11 complete — next plan without a SUMMARY: 167-12)
 **Status:** Ready to execute
 
 **Progress:**[██████░░░░] 63%
@@ -137,6 +137,7 @@ progress:
 - [Phase 167]: Seal pins not-yet-written inputs honestly as {missing:true}+missingInputs (lane-runner until 167-07); real seal in 167-10 asserts missingInputs === []
 - [Phase 167]: Dispatch contract: target main(argv) gets argv verbatim with the verb kept (proof-gate selects on it, others drop it); proof/verify-ledger routing proven with stub modules only
 - [Phase 167]: Aggregate proof gate scopes bars per lane (167-11/12 sets); locateVerbatim records the raw source slice; verify-ledger gained --sealed-prefix-file for 167-15's post-commit re-assertion
+- [Phase 167 / 167-11]: Owner decisions Q7/Q8/Q9 ratified (supersessions #3–#5, all owner-authorized); the seal is final at candidateSha eec707502b7daab63f198622f4b128ac3c55d989 — lane-runner now emits flk-06 proof-load rows (164 load PROCEDURE, not 164 identity checks); FLK-04 and FLK-06 requalified 20/20 first-attempt in cohorts 167-requal-flk04/167-requal-flk06, both proof gates PASS all bars incl. --require-load-liveness; 164 pins byte-unchanged. Later supersession is forbidden without a fresh owner decision.
 - [Phase 167]: Q2 Route A honored in lane-runner: 164's upload-preload.mjs reused via NODE_OPTIONS=--import (no sealed byte touched)
 - [Phase 167]: Ambient POSTGRES_TEST_URL scrubbed unconditionally — pg WAL lane reads GSD_WAL_TRACE_PG_URL from env ONLY (D-25)
 - [Phase 167]: gate.mjs D-06 attestation = gate's own claim, EMPTY only when zero failure/cancel marks observed (159 attestation-empty shape)
@@ -158,10 +159,10 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T16:52:00Z
-**Stopped at:** Completed 167-10-PLAN.md
+**Last session:** 2026-12-09T18:10:00Z
+**Stopped at:** Completed 167-11-PLAN.md
 **Resume file:** None
 
-**Last action:** 167-10-SUMMARY.md written (gate green at sealed candidate c41da990…, 3528/3494/0/34, D-06 EMPTY)
-**Next action:** Execute 167-11-PLAN.md (next plan without a SUMMARY in phase 167).
+**Last action:** 167-11-SUMMARY.md written (Q9 Route A: seal superseded #5 to eec70750…, FLK-04 20/20 + FLK-06 20/20 + proof-load, both gates PASS all bars incl. --require-load-liveness)
+**Next action:** Execute 167-12-PLAN.md (next plan without a SUMMARY in phase 167).
 **Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.

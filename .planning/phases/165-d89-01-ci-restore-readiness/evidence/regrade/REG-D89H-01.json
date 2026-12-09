@@ -1,0 +1,28 @@
+{
+  "slot": "D89H-01",
+  "venue": "local",
+  "tapPath": ".planning/phases/165-d89-01-ci-restore-readiness/evidence/raw/D89H-01/stdout.tap",
+  "tapSha256": "1f4c88a9df0f49e438bbd6db2a6484f88c4181aa1e18305b3a464a321bf0d44c",
+  "payloadSha256": "044d250b0fc9977ea151a3c1926aea89c89ef5fccf4d7cb3913a8b59f69cf490",
+  "grade": "full",
+  "repairedSeamPass": true,
+  "topology": "instance-seam",
+  "seamSite": "pre_restore",
+  "legs": {
+    "writer": {
+      "rowPresent": true,
+      "rowNull": true,
+      "full": true
+    },
+    "reader": {
+      "rowPresent": true,
+      "rowNull": true,
+      "full": true
+    }
+  },
+  "ticks": 1493,
+  "deadlineMs": 60000,
+  "errors": [],
+  "classifierDriverSha256": "04c28ff0609fc331645f984cd1e84df2f4e3c2f94851c6605ae65a49077e3c24",
+  "generatedAtUtc": "2026-12-09T06:21:43.348Z"
+}

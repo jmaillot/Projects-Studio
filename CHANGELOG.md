@@ -5,7 +5,13 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.25.4] — 2026-12-09 — Release-identity heal for the Phase 165 gap-closure close (v3.25.3→v3.25.4)
+
+- Phase 165 gap closure landed (165-05 sealed-diagnosis Amendment 1 + mechanical re-grade; 165-06 retention fix + single authorized D89R-01 CI re-capture — honest negative, SC1 stays OPEN) with only diagnostics/evidence bytes; no product change.
+- v3.25.3 bumped `package.json` alone, breaking the REL-01 four-surface identity gate; healed via `npm version 3.25.4 --no-git-tag-version` (D-121-5 mechanics) + this entry (D-121-4).
+
 ## [3.25.0] — 2026-12-08 — Phase 165 D89-01 CI restore readiness: sealed diagnostics rig, watch campaign, carried-open diagnosis (v3.25.0)
+
 
 ### Added
 - D89 diagnostics rig (sealed): driver with fixed verb vocabulary, inert-by-gate preload observer, capacity sampler, classifier pinned by 7 fixtures, spawn-free controls, budget declaration (6/6/18/20/6) — zero product bytes touched.

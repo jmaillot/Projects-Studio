@@ -552,3 +552,244 @@ test('locateVerbatim: raw match preferred, normalized fallback records the raw s
   assert.equal(locateVerbatim(src, 'beta gamma delta epsilon'), null);
   assert.equal(locateVerbatim(src, 'nothing here'), null);
 });
+
+/* ------------------------------------------------------------------ *
+ * Ledger-verifier slice (Task 3): scripts/qualify/verify-ledger.mjs.
+ * Refusal paths live in temp files; the sealed prefix is injected via
+ * --sealed-prefix-file so truncation/rewrite are exercisable without
+ * committing anything. The allowlist is imported from retire.mjs, never
+ * copied; the verifier writes ONLY its own --out verdict.
+ * ------------------------------------------------------------------ */
+const VERIFY_LEDGER = path.join(ROOT, 'scripts', 'qualify', 'verify-ledger.mjs');
+const ledgerMod = await import(VERIFY_LEDGER);
+const { main: ledgerMain, verifyLedger, artifactProblems, sealedPrefix } = ledgerMod;
+
+const SEAL_ROW = JSON.stringify({
+  kind: 'seal', candidateSha: 'a'.repeat(64), head: 'b'.repeat(40),
+  suite: { tests: 3426, pass: 3392, fail: 0, skipped: 34 },
+  artifacts: ['evidence/167-SEAL.json', 'evidence/167-SEAL-RECORD.jsonl'],
+  at: '2026-12-09T10:00:00.000Z',
+});
+const GATE_ROW = JSON.stringify({
+  kind: 'gate', gate: 'qualification', tests: 3426, pass: 3392, fail: 0, skipped: 34,
+  multisetSha256: 'c'.repeat(64), at: '2026-12-09T11:00:00.000Z',
+});
+
+function writeLines(file, lines) {
+  fs.writeFileSync(file, lines.join('\n') + '\n');
+}
+
+test('verify-ledger exports main + verifyLedger and imports the SHARED allowlist', async () => {
+  assert.equal(typeof ledgerMain, 'function');
+  assert.equal(typeof verifyLedger, 'function');
+  const src = fs.readFileSync(VERIFY_LEDGER, 'utf8');
+  assert.ok(src.includes("from './retire.mjs'"), 'allowlist must be imported from retire.mjs, never copied');
+  assert.ok(!/const KINDS\s*=/.test(src), 'the verifier must not redeclare the allowlist');
+});
+
+test('a clean uncommitted temp ledger verifies ok with an empty sealed prefix', () => {
+  const dir = tempDir('vl-clean-');
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [SEAL_ROW, GATE_ROW]);
+  const v = verifyLedger({ file });
+  assert.equal(v.ok, true, `problems: ${JSON.stringify(v.problems)}`);
+  assert.equal(v.appendOnly, true);
+  assert.equal(v.pathSafety, true);
+  assert.equal(v.redaction, 'clean');
+  assert.deepEqual(v.kinds, ['seal', 'gate']);
+  assert.equal(v.rows, 2);
+  assert.equal(v.sealedPrefixBytes, 0);
+});
+
+test('dispatch contract: main drops a leading `verify-ledger` token', async () => {
+  const dir = tempDir('vl-verb-');
+  const file = path.join(dir, 'manifest.jsonl');
+  const out = path.join(dir, 'result.json');
+  writeLines(file, [SEAL_ROW]);
+  const code = await ledgerMain(['verify-ledger', '--file', file, '--out', out]);
+  assert.equal(code, 0);
+  const v = JSON.parse(fs.readFileSync(out, 'utf8'));
+  assert.equal(v.ok, true);
+  assert.equal(v.appendOnly, true);
+});
+
+test('a truncated sealed prefix fails appendOnly', () => {
+  const dir = tempDir('vl-trunc-');
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [SEAL_ROW]); // one row short of the sealed prefix
+  const prefix = path.join(dir, 'prefix.jsonl');
+  writeLines(prefix, [SEAL_ROW, GATE_ROW, JSON.stringify({ kind: 'receipt', at: '2026-12-09T12:00:00.000Z' })]);
+  const v = verifyLedger({ file, prefixOverride: prefix });
+  assert.equal(v.appendOnly, false);
+  assert.equal(v.ok, false);
+  assert.ok(v.problems.some(p => p.includes('truncated')));
+});
+
+test('a rewritten prior line fails appendOnly', () => {
+  const dir = tempDir('vl-rw-');
+  const file = path.join(dir, 'manifest.jsonl');
+  const mutated = JSON.stringify({ ...JSON.parse(SEAL_ROW), head: 'd'.repeat(40) });
+  writeLines(file, [SEAL_ROW, mutated, GATE_ROW]);
+  const prefix = path.join(dir, 'prefix.jsonl');
+  writeLines(prefix, [SEAL_ROW, mutated, GATE_ROW]);
+  // The prefix holds the ORIGINAL second line; the file rewrote it.
+  const originalSecond = JSON.stringify({ kind: 'receipt', note: 'original', at: '2026-12-09T09:00:00.000Z' });
+  writeLines(prefix, [SEAL_ROW, originalSecond, GATE_ROW]);
+  const v = verifyLedger({ file, prefixOverride: prefix });
+  assert.equal(v.appendOnly, false);
+  assert.ok(v.problems.some(p => p.includes('rewritten')));
+});
+
+test('an appended ledger passes appendOnly against its own prefix', () => {
+  const dir = tempDir('vl-app-');
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [SEAL_ROW, GATE_ROW]);
+  const prefix = path.join(dir, 'prefix.jsonl');
+  writeLines(prefix, [SEAL_ROW]);
+  const v = verifyLedger({ file, prefixOverride: prefix });
+  assert.equal(v.appendOnly, true, `problems: ${JSON.stringify(v.problems)}`);
+  assert.equal(v.ok, true);
+});
+
+test('an absolute artifact path fails pathSafety', () => {
+  const dir = tempDir('vl-abs-');
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [JSON.stringify({ kind: 'receipt', artifact: '/etc/passwd', at: '2026-12-09T00:00:00.000Z' })]);
+  const v = verifyLedger({ file });
+  assert.equal(v.pathSafety, false);
+  assert.ok(v.problems.some(p => p.includes('is absolute')));
+});
+
+test('a `..` artifact path fails pathSafety', () => {
+  const dir = tempDir('vl-dots-');
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [JSON.stringify({ kind: 'receipt', artifact: '../../secrets.json', at: '2026-12-09T00:00:00.000Z' })]);
+  const v = verifyLedger({ file });
+  assert.equal(v.pathSafety, false);
+  assert.ok(v.problems.some(p => p.includes('outside the phase dir')));
+});
+
+test('a kind outside the shared allowlist fails', () => {
+  const dir = tempDir('vl-kind-');
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [SEAL_ROW, JSON.stringify({ kind: 'fix-green', at: '2026-12-09T00:00:00.000Z' })]);
+  const v = verifyLedger({ file });
+  assert.equal(v.ok, false);
+  assert.ok(v.problems.some(p => p.includes('outside the 167-local allowlist')));
+  assert.deepEqual(v.kinds, ['seal']);
+});
+
+test('a DSN-shaped or raw-id row fails redaction', () => {
+  const dir = tempDir('vl-red-');
+  const dsnFile = path.join(dir, 'dsn.jsonl');
+  writeLines(dsnFile, [JSON.stringify({ kind: 'receipt', note: 'postgres://user:pass@host/db', at: '2026-12-09T00:00:00.000Z' })]);
+  const dsnV = verifyLedger({ file: dsnFile });
+  assert.equal(dsnV.redaction, 'hit');
+  assert.equal(dsnV.ok, false);
+  const idFile = path.join(dir, 'id.jsonl');
+  writeLines(idFile, [JSON.stringify({ kind: 'receipt', ref: '123e4567-e89b-12d3-a456-426614174000', at: '2026-12-09T00:00:00.000Z' })]);
+  const idV = verifyLedger({ file: idFile });
+  assert.equal(idV.redaction, 'hit');
+});
+
+test('a corrupt line is reported, not repaired', () => {
+  const dir = tempDir('vl-bad-');
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [SEAL_ROW, '{"kind":"gate", truncated']);
+  const v = verifyLedger({ file });
+  assert.equal(v.parseErrors, 1);
+  assert.equal(v.rows, 1);
+  assert.equal(v.ok, false);
+});
+
+test('the CLI writes ONLY the --out verdict and leaves the ledger byte-identical', async () => {
+  const dir = tempDir('vl-cli-');
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [SEAL_ROW, GATE_ROW]);
+  const before = sha256Hex(fs.readFileSync(file));
+  const out = path.join(dir, 'result.json');
+  const child = spawn(process.execPath, [VERIFY_LEDGER, '--file', file, '--out', out], {
+    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const { code, err } = await new Promise(resolve => {
+    let e = '';
+    child.stderr.on('data', d => { e += d; });
+    child.on('close', c => resolve({ code: c, err: e }));
+  });
+  assert.equal(code, 0, err);
+  const after = sha256Hex(fs.readFileSync(file));
+  assert.equal(after, before, 'the verified ledger must be byte-identical after a run');
+  const v = JSON.parse(fs.readFileSync(out, 'utf8'));
+  for (const k of ['ok', 'appendOnly', 'pathSafety', 'redaction']) {
+    assert.ok(k in v, `verdict is missing ${k}`);
+  }
+  assert.equal(v.ok, true);
+  assert.equal(v.appendOnly, true);
+  assert.equal(v.pathSafety, true);
+  assert.equal(v.redaction, 'clean');
+  // Exactly one file exists in the temp dir beyond the ledger: the verdict.
+  const files = fs.readdirSync(dir).sort();
+  assert.deepEqual(files, ['manifest.jsonl', 'result.json']);
+});
+
+test('the CLI still writes its verdict on refusal and exits 1', async () => {
+  const dir = tempDir('vl-ref-');
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [JSON.stringify({ kind: 'fix-green', at: '2026-12-09T00:00:00.000Z' })]);
+  const out = path.join(dir, 'result.json');
+  const child = spawn(process.execPath, [VERIFY_LEDGER, '--file', file, '--out', out], {
+    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const { code } = await new Promise(resolve => {
+    child.on('close', c => resolve({ code: c }));
+  });
+  assert.equal(code, 1);
+  const v = JSON.parse(fs.readFileSync(out, 'utf8'));
+  assert.equal(v.ok, false);
+});
+
+test('missing --out is a usage problem on stderr (exit 2); --help exits 0 mentioning append-only', async () => {
+  const dir = tempDir('vl-usage-');
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [SEAL_ROW]);
+  const child = spawn(process.execPath, [VERIFY_LEDGER, '--file', file], {
+    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const { code, err } = await new Promise(resolve => {
+    let e = '';
+    child.stderr.on('data', d => { e += d; });
+    child.on('close', c => resolve({ code: c, err: e }));
+  });
+  assert.equal(code, 2);
+  assert.ok(err.includes('--out'), 'usage must be printed to stderr');
+  const help = spawn(process.execPath, [VERIFY_LEDGER, '--help'], {
+    cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const h = await new Promise(resolve => {
+    let o = '';
+    help.stdout.on('data', d => { o += d; });
+    help.on('close', c => resolve({ code: c, out: o }));
+  });
+  assert.equal(h.code, 0);
+  assert.ok(/append/i.test(h.out), 'usage must state the append-only proof');
+});
+
+test('sealedPrefix falls back to an empty prefix for files outside the repo', () => {
+  const dir = tempDir('vl-out-');
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [SEAL_ROW]);
+  const s = sealedPrefix(file);
+  assert.equal(s.bytes.length, 0);
+  // And the natural git path works for a committed file:
+  const committed = path.join(ROOT, 'package.json');
+  const c = sealedPrefix(committed);
+  assert.ok(c.bytes.length > 0);
+  assert.ok(c.source.startsWith('HEAD:'));
+});
+
+test('artifactProblems: relative phase-dir paths pass, escapes fail', () => {
+  assert.deepEqual(artifactProblems({ artifacts: ['evidence/167-SEAL.json'] }), []);
+  assert.deepEqual(artifactProblems({ artifact: '.planning/phases/167-integrated-qualification-ledger-closure/evidence/x.json' }), []);
+  assert.ok(artifactProblems({ artifact: '/abs/path' }).length === 1);
+  assert.ok(artifactProblems({ artifacts: ['ok.json', '../escape.json'] }).length === 1);
+});

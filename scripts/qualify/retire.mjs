@@ -79,6 +79,9 @@ export const KINDS = Object.freeze([
   'sc1-audit-lane',
   'hygiene',
   'proof-verdict',
+  'provenance',
+  'sc1-waiver',
+  'proof-verdict-summary',
 ]);
 
 const TRIGGERS = Object.freeze(['WAL-02', 'D89-01', 'FLK-03']);

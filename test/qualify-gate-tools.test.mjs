@@ -492,7 +492,7 @@ function retireArgs(over = {}) {
   ];
 }
 
-test('retire exports the 167-local KINDS allowlist (12 kinds, frozen)', () => {
+test('retire exports the 167-local KINDS allowlist (15 kinds, frozen — Q14: + provenance, sc1-waiver, proof-verdict-summary, the three kinds the sealed manifest already carries)', () => {
   assert.equal(typeof retireMain, 'function');
   assert.ok(Object.isFrozen(KINDS));
   assert.deepEqual([...KINDS].sort(), [
@@ -503,10 +503,13 @@ test('retire exports the 167-local KINDS allowlist (12 kinds, frozen)', () => {
     'hygiene',
     'proof-slot',
     'proof-verdict',
+    'proof-verdict-summary',
+    'provenance',
     'receipt',
     'retirement',
     'sc1-audit',
     'sc1-audit-lane',
+    'sc1-waiver',
     'seal',
   ]);
   assert.ok(!KINDS.includes('fix-green'), 'never a copy of an upstream allowlist');

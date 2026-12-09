@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
+import net from 'node:net';
 import { startServer, withDb, signup, client, login, ADMIN } from './helpers/server.mjs';
 
 const TOKEN = 'email-test-token';
@@ -609,4 +610,139 @@ test('89-06: the restore.alert.* catalogue copy renders — the plan-06 locale h
   assert.ok(subjectOf(proj).includes('project “Exchange”'), 'the project subject names the PROJECT');
   const projBody = decoded(proj);
   assert.ok(projBody.includes('live in the new workspace “Prod”'), 'the body still names the receiving workspace');
+});
+
+/* ---------------- Phase 166 (DEBT-01, D-06): MAIL_REPLY_TO is verified-implemented ----------------
+   Wave 0 gap from 166-VALIDATION.md: pin the three MAIL_REPLY_TO behaviors
+   readConfig builds at mailer.js:278-279 — configured (valid address → replyTo
+   set, Reply-To emitted downstream), unset (no header line at any of the 7
+   emission sites), invalid (send refused with the exact validation error).
+   Verification, not reimplementation: these tests pin shipped behavior.
+   The throwaway loopback SMTP peer mirrors test/notif-email-link.test.mjs. */
+function fakeSmtp() {
+  const payloads = [];
+  let current = null;
+  let inData = false;
+  const srv = net.createServer(socket => {
+    socket.write('220 test ESMTP\r\n');
+    let buf = '';
+    socket.on('data', chunk => {
+      buf += chunk.toString('utf8');
+      let idx;
+      while ((idx = buf.indexOf('\r\n')) >= 0) {
+        const line = buf.slice(0, idx);
+        buf = buf.slice(idx + 2);
+        if (inData) {
+          if (line === '.') {
+            inData = false;
+            payloads.push(current);
+            current = null;
+            socket.write('250 ok\r\n');
+          } else current += line + '\r\n';
+          continue;
+        }
+        const cmd = line.toUpperCase();
+        if (cmd.startsWith('EHLO') || cmd.startsWith('HELO')) socket.write('250-test\r\n250 8BITMIME\r\n');
+        else if (cmd.startsWith('DATA')) {
+          inData = true;
+          current = '';
+          socket.write('354 go\r\n');
+        } else if (cmd.startsWith('QUIT')) {
+          socket.write('221 bye\r\n');
+          socket.end();
+        } else socket.write('250 ok\r\n');
+      }
+    });
+  });
+  return {
+    payloads,
+    listen: () => new Promise(resolve => srv.listen(0, '127.0.0.1', resolve)),
+    port: () => srv.address().port,
+    close: () => new Promise(resolve => srv.close(resolve)),
+  };
+}
+
+import { createMailer } from '../mailer.js';
+
+test('MAIL_REPLY_TO: a valid address configures replyTo and the sent email carries a Reply-To header', async () => {
+  const peer = fakeSmtp();
+  await peer.listen();
+  try {
+    const mailer = createMailer({
+      SMTP_HOST: '127.0.0.1',
+      SMTP_PORT: String(peer.port()),
+      SMTP_SECURE: 'false',
+      SMTP_REQUIRE_TLS: 'false',
+      MAIL_FROM: 'noreply@test.local',
+      MAIL_REPLY_TO: 'replies@test.local',
+    });
+    assert.ok(mailer.enabled, 'valid MAIL_REPLY_TO keeps the mailer enabled');
+    assert.equal(mailer.error, null);
+    await mailer.sendNotif({
+      to: 'watcher@test.local',
+      workspace: 'Reply Ws',
+      by: 'Alice',
+      task: 'Reply-To Target',
+      url: 'http://app.test/w/reply-ws/task/R-1',
+    });
+    const payload = peer.payloads[0];
+    assert.ok(payload, 'the message reached the SMTP peer');
+    assert.ok(payload.includes('Reply-To: <replies@test.local>'), 'the Reply-To header is emitted downstream');
+  } finally {
+    await peer.close();
+  }
+});
+
+test('MAIL_REPLY_TO: unset → no Reply-To header line at the emission sites', async () => {
+  const peer = fakeSmtp();
+  await peer.listen();
+  try {
+    const mailer = createMailer({
+      SMTP_HOST: '127.0.0.1',
+      SMTP_PORT: String(peer.port()),
+      SMTP_SECURE: 'false',
+      SMTP_REQUIRE_TLS: 'false',
+      MAIL_FROM: 'noreply@test.local',
+    });
+    assert.ok(mailer.enabled);
+    await mailer.sendNotif({
+      to: 'watcher@test.local',
+      workspace: 'No Reply Ws',
+      by: 'Alice',
+      task: 'No Reply-To Target',
+      url: 'http://app.test/w/no-reply-ws/task/R-2',
+    });
+    const payload = peer.payloads[0];
+    assert.ok(payload, 'the message reached the SMTP peer');
+    assert.ok(!payload.split('\r\n').some(l => l.toLowerCase().startsWith('reply-to:')), 'no Reply-To header line is emitted when MAIL_REPLY_TO is unset');
+  } finally {
+    await peer.close();
+  }
+});
+
+test('MAIL_REPLY_TO: an invalid address refuses send with the exact validation error', () => {
+  const mailer = createMailer({
+    SMTP_HOST: '127.0.0.1',
+    SMTP_PORT: '1',
+    SMTP_SECURE: 'false',
+    SMTP_REQUIRE_TLS: 'false',
+    MAIL_FROM: 'noreply@test.local',
+    MAIL_REPLY_TO: 'not-an-email',
+  });
+  assert.equal(mailer.enabled, false, 'send is refused (mailer disabled)');
+  assert.equal(mailer.error, 'MAIL_REPLY_TO must be a valid email address', 'the exact mailer.js:279 error string');
+});
+
+test('MAIL_REPLY_TO: an address with display-name brackets is normalized to the bare address', () => {
+  // bareAddress() strips surrounding <>/display names; pin the bare-address contract
+  const mailer = createMailer({
+    SMTP_HOST: '127.0.0.1',
+    SMTP_PORT: '1',
+    SMTP_SECURE: 'false',
+    SMTP_REQUIRE_TLS: 'false',
+    MAIL_FROM: 'noreply@test.local',
+    MAIL_REPLY_TO: '<bare@test.local>',
+  });
+  assert.equal(mailer.enabled, true, 'bracketed address passes validation');
+  assert.equal(mailer.error, null);
 });

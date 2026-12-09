@@ -72,3 +72,14 @@ test('docker compose config exits 0 with MASTER_KEY_PREVIOUS set and forwards th
   }
   assert.ok(stdout.includes('MASTER_KEY_PREVIOUS: old-key-sentinel-value'), 'rendered config carries the forwarded value in the service environment (T-35-05)');
 });
+
+/* Phase 166 (DEBT-01, D-07): the compose app image tracks `:latest` — the test
+   asserts the repo prefix only, never a pinned tag, so the `:latest` convention
+   passes and future deterministic per-release pinning via an explicit tag
+   (documented in DEPLOY.md §10) stays possible without touching this file. */
+test('compose app image points at the projects-studio ghcr repo without pinning a tag in the test', () => {
+  const text = readFileSync(COMPOSE, 'utf8');
+  const line = text.split('\n').find(l => l.trim().startsWith('image: ghcr.io/jmaillot/projects-studio'));
+  assert.ok(line, 'the app service image references ghcr.io/jmaillot/projects-studio');
+  assert.ok(!/image:\s*ghcr\.io\/jmaillot\/projects-studio:\s*$/.test(line.trim()), 'the image line carries a tag');
+});

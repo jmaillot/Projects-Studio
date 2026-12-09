@@ -14,11 +14,11 @@
    ===================================================================== */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createMailer } from '../mailer.js';
 import { ROOT } from './helpers/server.mjs';
+import { fakeSmtp } from './helpers/fake-smtp.mjs';
 
 const serverSource = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
 
@@ -165,51 +165,8 @@ test('recipient: authority wins over the profile path; neither → undefined (sk
 
 /* ---------- the URL lands in both message bodies (real mailer, loopback SMTP) ---------- */
 
-/* A throwaway SMTP peer: greets, advertises nothing fancy (no STARTTLS, no
-   AUTH), accepts the message and captures the DATA payload. */
-function fakeSmtp() {
-  const payloads = [];
-  let current = null;
-  let inData = false;
-  const server = net.createServer(socket => {
-    socket.write('220 test ESMTP\r\n');
-    let buf = '';
-    socket.on('data', chunk => {
-      buf += chunk.toString('utf8');
-      let idx;
-      while ((idx = buf.indexOf('\r\n')) >= 0) {
-        const line = buf.slice(0, idx);
-        buf = buf.slice(idx + 2);
-        if (inData) {
-          if (line === '.') {
-            inData = false;
-            payloads.push(current);
-            current = null;
-            socket.write('250 ok\r\n');
-          } else current += line + '\r\n';
-          continue;
-        }
-        const cmd = line.toUpperCase();
-        if (cmd.startsWith('EHLO') || cmd.startsWith('HELO')) socket.write('250-test\r\n250 8BITMIME\r\n');
-        else if (cmd.startsWith('DATA')) {
-          inData = true;
-          current = '';
-          socket.write('354 go\r\n');
-        } else if (cmd.startsWith('QUIT')) {
-          socket.write('221 bye\r\n');
-          socket.end();
-        } else socket.write('250 ok\r\n');
-      }
-    });
-  });
-  return {
-    payloads,
-    listen: () => new Promise(resolve => server.listen(0, '127.0.0.1', resolve)),
-    port: () => server.address().port,
-    close: () => new Promise(resolve => server.close(resolve)),
-  };
-}
-
+/* The throwaway SMTP peer moved to the shared helper
+   test/helpers/fake-smtp.mjs (167-03) — same canonical semantics. */
 test('sendNotif embeds the task URL verbatim in the text and HTML bodies', async () => {
   const smtp = fakeSmtp();
   await smtp.listen();

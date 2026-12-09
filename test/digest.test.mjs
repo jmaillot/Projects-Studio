@@ -12,11 +12,11 @@
    ===================================================================== */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { startServer, withDb, signup, client } from './helpers/server.mjs';
+import { fakeSmtp } from './helpers/fake-smtp.mjs';
 
 const GOOD = 'correct-horse-9';
 const TOKEN = 'reminder-test-token';
@@ -111,50 +111,7 @@ const task = (memberId, over = {}) => ({
   ...over,
 });
 
-/* ------------------------ throwaway SMTP capture ------------------------ */
-
-function fakeSmtp() {
-  const payloads = [];
-  const smtpServer = net.createServer(socket => {
-    let current = null;
-    let inData = false;
-    socket.write('220 test ESMTP\r\n');
-    let buf = '';
-    socket.on('data', chunk => {
-      buf += chunk.toString('utf8');
-      let idx;
-      while ((idx = buf.indexOf('\r\n')) >= 0) {
-        const line = buf.slice(0, idx);
-        buf = buf.slice(idx + 2);
-        if (inData) {
-          if (line === '.') {
-            inData = false;
-            payloads.push(current);
-            current = null;
-            socket.write('250 ok\r\n');
-          } else current += line + '\r\n';
-          continue;
-        }
-        const cmd = line.toUpperCase();
-        if (cmd.startsWith('EHLO') || cmd.startsWith('HELO')) socket.write('250-test\r\n250 8BITMIME\r\n');
-        else if (cmd.startsWith('DATA')) {
-          inData = true;
-          current = '';
-          socket.write('354 go\r\n');
-        } else if (cmd.startsWith('QUIT')) {
-          socket.write('221 bye\r\n');
-          socket.end();
-        } else socket.write('250 ok\r\n');
-      }
-    });
-  });
-  return {
-    payloads,
-    listen: () => new Promise(resolve => smtpServer.listen(0, '127.0.0.1', resolve)),
-    port: () => smtpServer.address().port,
-    close: () => new Promise(resolve => smtpServer.close(resolve)),
-  };
-}
+/* -------- throwaway SMTP capture: shared test/helpers/fake-smtp.mjs (167-03) -------- */
 
 function decode(raw) {
   const parts = [...raw.matchAll(/Content-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+?)\r\n--/g)].map(m =>

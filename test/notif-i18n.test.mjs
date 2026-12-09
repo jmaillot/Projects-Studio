@@ -13,62 +13,18 @@
    blanks an email or dies.
    ===================================================================== */
 import assert from 'node:assert/strict';
-import net from 'node:net';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { startServer, signup, login, withDb } from './helpers/server.mjs';
+import { fakeSmtp } from './helpers/fake-smtp.mjs';
 import { escHtml as esc, getLocale, has, primeLocale, registerCatalogue, t } from '../src/core/i18n.js';
 import frLocale from '../src/locales/fr.json' with { type: 'json' };
 
 const GOOD = 'correct-horse-9';
 
-/* ---------- throwaway SMTP peer (same pattern as notif-email-link) ---------- */
-function fakeSmtp() {
-  const payloads = [];
-  const server = net.createServer(socket => {
-    /* Per-connection state — concurrent sends each get their own session. */
-    let current = null;
-    let inData = false;
-    socket.write('220 test ESMTP\r\n');
-    let buf = '';
-    socket.on('data', chunk => {
-      buf += chunk.toString('utf8');
-      let idx;
-      while ((idx = buf.indexOf('\r\n')) >= 0) {
-        const line = buf.slice(0, idx);
-        buf = buf.slice(idx + 2);
-        if (inData) {
-          if (line === '.') {
-            inData = false;
-            payloads.push(current);
-            current = null;
-            socket.write('250 ok\r\n');
-          } else current += line + '\r\n';
-          continue;
-        }
-        const cmd = line.toUpperCase();
-        if (cmd.startsWith('EHLO') || cmd.startsWith('HELO')) socket.write('250-test\r\n250 8BITMIME\r\n');
-        else if (cmd.startsWith('DATA')) {
-          inData = true;
-          current = '';
-          socket.write('354 go\r\n');
-        } else if (cmd.startsWith('QUIT')) {
-          socket.write('221 bye\r\n');
-          socket.end();
-        } else socket.write('250 ok\r\n');
-      }
-    });
-  });
-  return {
-    payloads,
-    listen: () => new Promise(resolve => server.listen(0, '127.0.0.1', resolve)),
-    port: () => server.address().port,
-    close: () => new Promise(resolve => server.close(resolve)),
-  };
-}
-
+/* ---------- throwaway SMTP peer: shared test/helpers/fake-smtp.mjs (167-03) ---------- */
 /* Decode one captured SMTP payload: RFC 2047 subject words (plain-ASCII
    subjects are sent unencoded) + base64 parts. */
 function decode(raw) {

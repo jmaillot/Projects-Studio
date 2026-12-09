@@ -14,11 +14,11 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { ADMIN, inviteToken, login, signup, startServer, withDb } from './helpers/server.mjs';
+import { fakeSmtp as sharedFakeSmtp } from './helpers/fake-smtp.mjs';
 
 const PASSWORD = 'scope-password-1';
 const ACCOUNT = (name, email) => ({ name, email, password: PASSWORD });
@@ -256,48 +256,23 @@ test('a hidden private-project file answers the byte-identical unknown-id 404; t
 
 const at8 = iso => new Date(`${iso}T08:00:00Z`).toISOString();
 
-function fakeSmtp() {
-  const messages = [];
-  const srv = net.createServer(sock => {
-    sock.on('error', () => {}); // the server under test may reset mid-teardown
-    sock.write('220 test ESMTP\r\n');
-    let buffer = '';
-    let inData = false;
-    let current = null;
-    sock.on('data', chunk => {
-      buffer += chunk.toString();
-      let idx;
-      while ((idx = buffer.indexOf('\r\n')) !== -1) {
-        const line = buffer.slice(0, idx);
-        buffer = buffer.slice(idx + 2);
-        if (inData) {
-          if (line === '.') {
-            inData = false;
-            messages.push(current.join('\n'));
-            current = null;
-            sock.write('250 OK\r\n');
-          } else if (current) {
-            current.push(line.startsWith('..') ? line.slice(1) : line);
-          }
-        } else if (/^EHLO/i.test(line)) {
-          sock.write('250-test\r\n250 OK\r\n');
-        } else if (/^DATA/i.test(line)) {
-          inData = true;
-          current = [];
-          sock.write('354 go\r\n');
-        } else if (/^QUIT/i.test(line)) {
-          sock.write('221 bye\r\n');
-          sock.end();
-        } else {
-          sock.write('250 OK\r\n');
-        }
-      }
-    });
-  });
-  return new Promise(resolve => {
-    srv.listen(0, '127.0.0.1', () => resolve({ srv, port: srv.address().port, messages }));
-  });
-}
+/* Minimal SMTP sink (its local copy already carried the socket error handler): the shared helper (test/helpers/fake-smtp.mjs) with a local
+   adapter keeping the historical `{srv, port, messages}` shape — messages
+   are LF-normalised payloads so the existing textPart split('\n') decoding
+   is unchanged. */
+const fakeSmtp = async () => {
+  const sink = sharedFakeSmtp();
+  await sink.listen();
+  return {
+    srv: { close: sink.close },
+    port: sink.port(),
+    /* Live view over the shared sink: LF-normalised payloads so the
+       existing textPart split('\n') decoding is unchanged. */
+    get messages() {
+      return sink.payloads.map(raw => raw.replace(/\r\n/g, '\n'));
+    },
+  };
+};
 
 function textPart(raw) {
   const lines = raw.split('\n');

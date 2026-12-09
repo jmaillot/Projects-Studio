@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { startServer, withDb, signup, client } from './helpers/server.mjs';
+import { fakeSmtp as sharedFakeSmtp } from './helpers/fake-smtp.mjs';
 
 const GOOD = 'correct-horse-9';
 const TOKEN = 'reminder-test-token';
@@ -580,49 +581,25 @@ test('D-55-10 (e): subtask assignees get NO reminder fan-out this phase (D-55-5)
 
 /* ==================== REM-05: reminder email path (Task 3) ==================== */
 
-/* Minimal SMTP sink: captures DATA payloads so assertions can inspect the
-   real message mailer.js builds. Speaks just enough SMTP (no TLS/AUTH). */
-function fakeSmtp() {
-  const messages = [];
-  const srv = net.createServer(sock => {
-    sock.write('220 test ESMTP\r\n');
-    let buffer = '';
-    let inData = false;
-    let current = null;
-    sock.on('data', chunk => {
-      buffer += chunk.toString();
-      let idx;
-      while ((idx = buffer.indexOf('\r\n')) !== -1) {
-        const line = buffer.slice(0, idx);
-        buffer = buffer.slice(idx + 2);
-        if (inData) {
-          if (line === '.') {
-            inData = false;
-            messages.push(current.join('\n'));
-            current = null;
-            sock.write('250 OK\r\n');
-          } else if (current) {
-            current.push(line.startsWith('..') ? line.slice(1) : line);
-          }
-        } else if (/^EHLO/i.test(line)) {
-          sock.write('250-test\r\n250 OK\r\n');
-        } else if (/^DATA/i.test(line)) {
-          inData = true;
-          current = [];
-          sock.write('354 go\r\n');
-        } else if (/^QUIT/i.test(line)) {
-          sock.write('221 bye\r\n');
-          sock.end();
-        } else {
-          sock.write('250 OK\r\n');
-        }
-      }
-    });
-  });
-  return new Promise(resolve => {
-    srv.listen(0, '127.0.0.1', () => resolve({ srv, port: srv.address().port, messages }));
-  });
-}
+/* Minimal SMTP sink — the shared test/helpers/fake-smtp.mjs helper, adapted
+   below (167-03). Still captures the real message mailer.js builds. */
+/* Minimal SMTP sink: the shared helper (test/helpers/fake-smtp.mjs) with a local
+   adapter keeping the historical `{srv, port, messages}` shape — messages
+   are LF-normalised payloads so the existing textPart split('\n') decoding
+   is unchanged. */
+const fakeSmtp = async () => {
+  const sink = sharedFakeSmtp();
+  await sink.listen();
+  return {
+    srv: { close: sink.close },
+    port: sink.port(),
+    /* Live view over the shared sink: LF-normalised payloads so the
+       existing textPart split('\n') decoding is unchanged. */
+    get messages() {
+      return sink.payloads.map(raw => raw.replace(/\r\n/g, '\n'));
+    },
+  };
+};
 
 /* Decode the base64 text/plain part of a captured message. */
 function textPart(raw) {

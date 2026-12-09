@@ -12,8 +12,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import net from 'node:net';
 import { startServer, withDb, signup, client, login, ADMIN } from './helpers/server.mjs';
+import { fakeSmtp } from './helpers/fake-smtp.mjs';
 
 const TOKEN = 'email-test-token';
 const NOW = Date.parse('2026-11-15T12:00:00Z');
@@ -618,50 +618,7 @@ test('89-06: the restore.alert.* catalogue copy renders — the plan-06 locale h
    set, Reply-To emitted downstream), unset (no header line at any of the 7
    emission sites), invalid (send refused with the exact validation error).
    Verification, not reimplementation: these tests pin shipped behavior.
-   The throwaway loopback SMTP peer mirrors test/notif-email-link.test.mjs. */
-function fakeSmtp() {
-  const payloads = [];
-  let current = null;
-  let inData = false;
-  const srv = net.createServer(socket => {
-    socket.write('220 test ESMTP\r\n');
-    let buf = '';
-    socket.on('data', chunk => {
-      buf += chunk.toString('utf8');
-      let idx;
-      while ((idx = buf.indexOf('\r\n')) >= 0) {
-        const line = buf.slice(0, idx);
-        buf = buf.slice(idx + 2);
-        if (inData) {
-          if (line === '.') {
-            inData = false;
-            payloads.push(current);
-            current = null;
-            socket.write('250 ok\r\n');
-          } else current += line + '\r\n';
-          continue;
-        }
-        const cmd = line.toUpperCase();
-        if (cmd.startsWith('EHLO') || cmd.startsWith('HELO')) socket.write('250-test\r\n250 8BITMIME\r\n');
-        else if (cmd.startsWith('DATA')) {
-          inData = true;
-          current = '';
-          socket.write('354 go\r\n');
-        } else if (cmd.startsWith('QUIT')) {
-          socket.write('221 bye\r\n');
-          socket.end();
-        } else socket.write('250 ok\r\n');
-      }
-    });
-  });
-  return {
-    payloads,
-    listen: () => new Promise(resolve => srv.listen(0, '127.0.0.1', resolve)),
-    port: () => srv.address().port,
-    close: () => new Promise(resolve => srv.close(resolve)),
-  };
-}
-
+   The throwaway loopback SMTP peer is the shared test/helpers/fake-smtp.mjs helper (167-03). */
 import { createMailer } from '../mailer.js';
 
 test('MAIL_REPLY_TO: a valid address configures replyTo and the sent email carries a Reply-To header', async () => {

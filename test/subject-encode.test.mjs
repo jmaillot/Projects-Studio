@@ -8,54 +8,11 @@
    sendDigest call against the throwaway loopback SMTP server.
    ===================================================================== */
 import assert from 'node:assert/strict';
-import net from 'node:net';
 import { test } from 'node:test';
 import { createMailer, encodeWord, truncate } from '../mailer.js';
+import { fakeSmtp } from './helpers/fake-smtp.mjs';
 
-/* ------------------------ throwaway SMTP capture ------------------------ */
-
-function fakeSmtp() {
-  const payloads = [];
-  const smtpServer = net.createServer(socket => {
-    let current = null;
-    let inData = false;
-    socket.write('220 test ESMTP\r\n');
-    let buf = '';
-    socket.on('data', chunk => {
-      buf += chunk.toString('utf8');
-      let idx;
-      while ((idx = buf.indexOf('\r\n')) >= 0) {
-        const line = buf.slice(0, idx);
-        buf = buf.slice(idx + 2);
-        if (inData) {
-          if (line === '.') {
-            inData = false;
-            payloads.push(current);
-            current = null;
-            socket.write('250 ok\r\n');
-          } else current += line + '\r\n';
-          continue;
-        }
-        const cmd = line.toUpperCase();
-        if (cmd.startsWith('EHLO') || cmd.startsWith('HELO')) socket.write('250-test\r\n250 8BITMIME\r\n');
-        else if (cmd.startsWith('DATA')) {
-          inData = true;
-          current = '';
-          socket.write('354 go\r\n');
-        } else if (cmd.startsWith('QUIT')) {
-          socket.write('221 bye\r\n');
-          socket.end();
-        } else socket.write('250 ok\r\n');
-      }
-    });
-  });
-  return {
-    payloads,
-    listen: () => new Promise(resolve => smtpServer.listen(0, '127.0.0.1', resolve)),
-    port: () => smtpServer.address().port,
-    close: () => new Promise(resolve => smtpServer.close(resolve)),
-  };
-}
+/* -------- throwaway SMTP capture: shared test/helpers/fake-smtp.mjs (167-03) -------- */
 
 /* Byte-identical copy of test/digest.test.mjs decode() (lines 160-168). */
 function decode(raw) {

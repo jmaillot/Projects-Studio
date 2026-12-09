@@ -63,6 +63,7 @@ progress:
 | Phase 165 P03 | 4m | 3 tasks | 5 files |
 | Phase 165 P04 | 3 min | 4 tasks | 1 files |
 | Phase 166 P01 | 12 min | 3 tasks | 3 files (+1 planning doc) |
+| Phase 166 P02 | ~10 min | 2 tasks | 1 file (+4 planning docs) |
 
 ## Roadmap Summary (v3.24)
 
@@ -103,6 +104,7 @@ progress:
 - [Phase 165]: 165-04 executed as designed BLOCKED (orchestrator: dispatch as-is): no fix-green candidate exists, zero slots spent — proof 20/20 + PG contrast 6/6 untouched; no engine-scope-decision row (decision never exercised); two launch-refused rows record candidate/proof refusals; release-sequencing deferred (no bump/tag — orchestrator handles AGENTS.md release)
 - [Phase 165]: POST-PHASE FINDING (orchestrator falsification, 2026-12-08): the carried classifier's `legIsFull` requires `journal_mode` to be a STRING but the live test emits `pragma journal_mode`).get()` = OBJECT `{journal_mode:'wal'}` — proven by grading the six committed D89H raw bundles: as-emitted all `degraded`, with the object unwrapped ALL SIX grade `full` + `repairedSeamPass:true` at instance-seam pre_restore (rowNull both legs, ticks 1492-1493, deadline 60000). The same unwrapping applies to the D89W-05 CI red. The campaign's "no qualifying bundle" was an instrument false negative, not a clean negative; VERIFICATION.md 165 records it. Re-grade + re-adjudication is carried to the owner: fix legIsFull to accept the live shape (or unwrap at capture), re-grade the retained bundles, then decide SC1 credit vs re-capture. Budget stays exhausted; nothing re-labelled silently.
 - [Phase 166]: 166-01: passTokenOk helper lives in new root module pass-token.mjs (Rule 3 deviation — server.js boots on import, not unit-testable directly); unset-env prechecks kept at call sites outside the helper; claimsEligible restructured as awaited IIFE, catch preserves 156-03 best-effort re-land verbatim, no bare `= false` default (D-03). Suite 3418/3384/0/34 (skip delta +1 environmental). Pre-existing lint errors (118) confined to .planning/**/diagnostics — deferred-items.md.
+- [Phase 166]: 166-02: D-02 guard GO (pre-edit SHA e4195371 pinned; no byte-seal of driver.mjs found in 156/159 evidence tree — only string refs + preload SHAs); suppress-pattern removed in place per D-01, historical referent documented pointing at Git history + sealed serverPatchNote rows + 157-HISTORICAL.md; sealed evidence bytes untouched (append-only honored); post-edit SHA 08bad06d receipted in SUMMARY.
 
 ### Todos
 
@@ -117,10 +119,10 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09 (166-01 execution)
-**Stopped at:** Completed 166-01-PLAN.md — passTokenOk helper + 5 routes hardened, claimsEligible total expression; 3 commits e681ec0c/a32fa6c4/e7e71a9a
+**Last session:** 2026-12-09 (166-02 execution)
+**Stopped at:** Completed 166-02-PLAN.md — suppress-pattern removed from 156 driver behind D-02 guard; HARD-01 complete; 2 commits 4204172e/90f85912
 **Resume file:** None
 
-**Last action:** 166-01-SUMMARY.md written (3/3 tasks, tracer gate green)
-**Next action:** Execute 166-02-PLAN.md (next plan in phase 166), then 166-03.
+**Last action:** 166-02-SUMMARY.md written (2/2 tasks, guard GO)
+**Next action:** Execute 166-03-PLAN.md (final plan in phase 166).
 **Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.

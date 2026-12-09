@@ -1,0 +1,36 @@
+{
+  "artifact": "carry-list-receipt",
+  "phase": "167-integrated-qualification-ledger-closure",
+  "plan": "167-04",
+  "purpose": "D-10 carry-list closure receipt for the Phase 166 review items MN-04, MN-06, MN-07 — one artifact per item for the 167-14 disposition ledger's hygiene section. Digests read from the file system at write time; no disposition is claimed for a file not on disk.",
+  "wall": "2026-12-09T11:25:24Z",
+  "deployPreSha256": "4f7069db429217b7d12a591add65c6997f81976d4a3a3a6fa7bacde5c55df4c9",
+  "deploySha256": "9472994e86bb6b05664b1a5aebb27506ee0353483a218e100667216eece7ad3e",
+  "helperSha256": "aaa611ee96ea2db83d1e8be126e3c00b3cbc4cca9e505ad5e47a4eb5064f08bf",
+  "items": [
+    {
+      "id": "MN-04",
+      "disposition": "fixed",
+      "files": ["test/helpers/fake-smtp.mjs"],
+      "sha256": "aaa611ee96ea2db83d1e8be126e3c00b3cbc4cca9e505ad5e47a4eb5064f08bf",
+      "note": "The 9th copy-pasted fakeSmtp helper was deduped into the canonical test/helpers/fake-smtp.mjs (shipped by 167-03): one shared module carrying the canonical shape plus the MN-04 socket-error handler; the nine previously duplicated suites were repointed to import it and adapt {srv,port,messages} at the call site via the live LF-normalised messages getter — 145/145 assertions unchanged, zero assertion edits.",
+      "fixedBy": "167-03"
+    },
+    {
+      "id": "MN-06",
+      "disposition": "fixed",
+      "files": ["docs/DEPLOY.md"],
+      "sha256": "9472994e86bb6b05664b1a5aebb27506ee0353483a218e100667216eece7ad3e",
+      "note": "Configure SMTP §MAIL_REPLY_TO bullet rewritten from the read code paths, not the review's paraphrase: the false 'sending is refused with MAIL_REPLY_TO must be a valid email address' claim is removed and replaced with what actually happens — an invalid MAIL_REPLY_TO leaves the mailer disabled at boot (mailer.js:279 records the config error 'MAIL_REPLY_TO must be a valid email address'), the startup log names that exact error (server.js:15760 emits 'invite email: disabled — <error>'), the invitation email is not sent, and notification/alert email kinds are silently skipped rather than thrown because every enqueue path is gated on MAILER.enabled (server.js 3290, 3418, 4415, 4804, 7182).",
+      "fixedBy": "167-04"
+    },
+    {
+      "id": "MN-07",
+      "disposition": "fixed",
+      "files": ["docs/DEPLOY.md"],
+      "sha256": "9472994e86bb6b05664b1a5aebb27506ee0353483a218e100667216eece7ad3e",
+      "note": "DEPLOY.md §10 (Updates and rollback): one authoritative production update path is now named — backup then 'docker compose pull && docker compose up -d', consuming the published image — while 'git pull' + 'docker compose up -d --build' is explicitly framed as the local compose/Dockerfile development path only. The false sentence 'the compose config test asserts the repo prefix only, never a tag value' is removed and replaced with the real guard shipped by 167-02 (MN-01): test/compose-config.test.mjs requires the app image line to carry an explicit ':tag' or '@sha256:' digest and refuses the stale ':3.18' pin. Prose only — no fenced snippet touched, test/oidc-docs.test.mjs and test/compose-config.test.mjs 26/26 green at commit b923e785.",
+      "fixedBy": "167-04"
+    }
+  ]
+}

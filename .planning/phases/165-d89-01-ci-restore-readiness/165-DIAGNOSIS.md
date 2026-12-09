@@ -226,3 +226,146 @@ mismatch.
 ---
 
 *Phase: 165-d89-01-ci-restore-readiness · Plan: 165-03 Task 1 · Sealed: 2026-12-08 · Gates: 165-04*
+
+## Amendment 1 — 2026-12-09 — re-grade of the sealed campaign bundles (append-only)
+
+<!-- SECTION: amendment -->
+
+**Discipline line.** This section is APPENDED below the sealed footer. The sealed
+bytes above are untouched by design — the pre-amendment file is, byte for byte,
+a PREFIX of this amended file, and the verify chain proves that mechanically
+(`cmp` of the HEAD blob against the first 17897 bytes of the amended file). This
+amendment supersedes the `None yet.` line under `## Amendments` above without
+editing it: the sealed discipline is append-only, so the older statement remains
+readable as history and the new seal (`sealedKind: 'amendment'`, manifest line 1)
+pins these amended bytes while the original `diagnosis` seal row survives as the
+historical pin of the pre-amendment state.
+
+### A.1 What was sealed, and what is unchanged
+
+The sealed body asserted, verbatim: `No \`full\` + \`repairedSeamPass\` bundle
+exists anywhere in this campaign.` That premise is hereby **WITHDRAWN** — not as
+an observation of the seam, but as an **instrument artefact** of the classifier
+defect established in A.2 below: complete live bundles existed all along; the
+sealed instrument mis-graded them. Everything else sealed stands unchanged: the
+`Bundle ref: budget-exhausted` line still resolves mechanically to the same
+single `budget-exhausted` row in `evidence/d89-attempts.jsonl`
+(`sc1Status:"OPEN"`, dispatchesConsumed 6, huntRunsConsumed 6), and the sealed
+verdict line is unchanged (A.6).
+
+### A.2 The instrument defect, established
+
+The sealed classifier's `legIsFull` required `typeof leg.journal_mode === 'string'`,
+while the live seam emits `raw.prepare('pragma journal_mode').get()`, which
+`node:sqlite` returns as an **object** — `{ journal_mode: 'wal' }`. Consequence:
+every complete live bundle graded `degraded`, so `repairedSeamPass` was always
+false, and the campaign recorded "no qualifying bundle" that was in fact an
+instrument false negative. Established by:
+
+- the pin: fixture 8 in `diagnostics/driver.test.mjs` — the live object shape
+  (`{journal_mode: 'wal'}` on both legs) grades `full` with `repairedSeamPass: true`,
+  and the malformed variants stay incomplete;
+- the widened `legIsFull` in `diagnostics/driver.mjs` (accepts the raw object or a
+  pre-unwrapped string; null / number / empty-value objects stay incomplete);
+- the mechanical re-grade of all six committed hunt bundles through the fixed
+  classifier: `evidence/regrade/summary.jsonl` and the six artefacts
+  `evidence/regrade/REG-D89H-01.json` … `REG-D89H-06.json` (A.3 table), each pinned
+  by `tapSha256` to the committed `evidence/raw/D89H-0N/stdout.tap` bytes it was
+  graded from, all carrying `classifierDriverSha256: 04c28ff0609fc331645f984cd1e84df2f4e3c2f94851c6605ae65a49077e3c24`
+  (the fixed driver at re-grade time). Per-slot `tapSha256` prefixes:
+  D89H-01 `1f4c88a9df0f…`, D89H-02 `8cab4457636d…`, D89H-03 `7404644b8d89…`,
+  D89H-04 `3efe9487a509…`, D89H-05 `0f403580ce4c…`, D89H-06 `1a5cafb7216a…`.
+
+### A.3 Re-grade table (fixed classifier, as-emitted bytes)
+
+Values come ONLY from the Task 1 artefacts (`evidence/regrade/REG-D89H-0N.json`,
+produced by `diagnostics/regrade.mjs` from the committed raw TAP bytes — never
+from prose).
+
+| Slot | Venue | As-emitted grade (sealed campaign) | Re-grade (fixed) | repairedSeamPass | Leg shape (rowPresent/rowNull, both legs) | Ticks | deadlineMs |
+|---|---|---|---|---|---|---|---|
+| D89H-01 | local | degraded | **full** | true | rowPresent: true, rowNull: true (both legs — present-null) | 1493 | 60000 |
+| D89H-02 | local | degraded | **full** | true | rowPresent: true, rowNull: true (both legs — present-null) | 1492 | 60000 |
+| D89H-03 | local | degraded | **full** | true | rowPresent: true, rowNull: true (both legs — present-null) | 1492 | 60000 |
+| D89H-04 | local | degraded | **full** | true | rowPresent: true, rowNull: true (both legs — present-null) | 1493 | 60000 |
+| D89H-05 | local | degraded | **full** | true | rowPresent: true, rowNull: true (both legs — present-null) | 1492 | 60000 |
+| D89H-06 | local | degraded | **full** | true | rowPresent: true, rowNull: true (both legs — present-null) | 1493 | 60000 |
+| D89W-05 | ci-dispatch | degraded | **not re-gradeable** — the parsed bundle was not retained in the run artifact (the `capture ci` report persisted the classification only), so its legs cannot be re-adjudicated; its grade is never guessed from the summary shape | — | — | — | — |
+
+### A.4 What the re-grade does and does not change
+
+The six full-grade re-grades are all `venue: local`. Under the sealed D-03 join
+rule a local red shapes the diagnosis but can never satisfy SC1 — so no credit
+follows, and this amendment credits nothing itself. SC1's status is recorded by
+reference to A.7 and NOWHERE else in this amendment. Its basis, where it stays
+open, is venue-and-retention (one un-retained `ci-dispatch` bundle — D89W-05's
+parsed payload was not persisted, Gap 3), never absence of a complete bundle.
+
+The bar distinction, explicit: SC1's bar is a bundle **CLASS** — `full` +
+`repairedSeamPass` at `venue: ci-dispatch` — while the causal verdict's bar is a
+**discriminating field**; a future qualifying bundle can credit SC1 mechanically
+without by itself naming a cause.
+
+### A.5 Re-adjudicated hypothesis rows
+
+Grounded in 165-REGRADE and the Task 1 artefacts and nothing else. Completeness
+is not discrimination: no cell is upgraded because the legs are now complete.
+
+| Hypothesis | Discriminator needed | Now available in a full-grade leg? | Re-adjudicated distinguishability | Verdict |
+|---|---|---|---|---|
+| H-A (export never claimed — backupRunInProgress) | `restore_runs.error` matching `restoreSnapshotFailed…backupRunInProgress`; timeout-instant `backup_runs` stage rows; server failure log | **No** — the full legs carry row/checkpoint/journal_mode/t only; the `error` column of the polled row and the timeout-instant `backup_runs` row set are absent from every artefact | The present-null shape cuts against H-A's simplest form but cannot be read past the row's absence — unchanged | **not distinguishable** (missing: `restore_runs.error` + timeout-instant `backup_runs` rows) |
+| H-B (export claimed but stalled in fence / VACUUM / hash / publish) | `backup_runs` row stuck in `collecting`/`archiving`/`verifying` with no `finished_at` at the timeout instant; fork-probe stage values beyond the seam snapshot | **No** — the artefacts prove the seam legs healthy (journal_mode wal, checkpoints drained) but carry no `backup_runs` stage read at the timeout instant | Leg completeness says the DB the legs saw was not mid-stall, but the legs may not share the writer's DB view; nothing new discriminates | **not distinguishable** (missing: timeout-instant `backup_runs` stage rows) |
+| H-C (temp storage / inode / quota exhaustion) | `fs.statfsSync` free bytes + inodes at the timeout instant; `errors[]` ENOSPC/SQLITE_FULL/EMFILE codes | **Partially** — `errors` is `[]` on all six artefacts (no exhaustion-shaped code across one full 60 s deadline each), and capacity was measured clean in the sealed brackets | Capacity clean in the sealed brackets, unchanged red under tight local headroom, and now zero error codes on six complete legs — still leaned against, never confirmed or fully excluded | **not distinguishable beyond the sealed lean-against** (capacity ≠ timeout instant) |
+| H-D (runner CPU/cgroup starvation of the server child) | server-side timer drift vs the test process tick cadence; `cpu.stat throttled_usec`; `/proc/loadavg` at the instant | **No** — the artefacts prove test-side cadence intact (1492–1493 full-cadence ticks, zero errors) but carry no server-side drift or cgroup sample | Unchanged | **not distinguishable** (missing: server-side timer-drift measurement or `cpu.stat`) |
+| H-E (sibling `restore-routes` contract leak, `deadlineMs: 20000`) | bundle `deadlineMs` → classifier topology | **Yes** — `deadlineMs: 60000` and `topology: 'instance-seam'` on every artefact, `seamSite: 'pre_restore'` | Identical to the sealed discriminator; the sibling contract never appeared | **EXCLUDED** (unchanged) |
+| H-F (early boot / route failure — the `restore_runs` row never created) | route response, server log, boot timing, dbPath identity at the server child | **No** — the present-null shape (rowPresent: true, rowNull: true, both legs, full cadence to deadline, zero errors, journal_mode wal) is now backed by COMPLETE legs on six bundles, but the legs still carry nothing separating H-F's sub-causes (early-boot failure vs route refusal vs id-scope/db mismatch) | The H-F *shape* is confirmed on complete legs — but completeness is not discrimination | **partially** at most (sub-cause undetermined) |
+
+### A.6 Amended verdict
+
+Mechanism verdict: indistinguishable-with-this-bundle
+
+Only the verdict's BASIS is amended. The sealed verdict literal stands verbatim
+on the next line. The amended basis: the
+bundle set cannot discriminate the causal hypotheses — each lacks its named field
+per A.5 — which is a different claim from "no complete bundle exists" (withdrawn
+in A.1). The falsifier is unchanged in kind and now explicitly named: a `full` +
+`repairedSeamPass: true` instance-seam bundle from `venue: ci-dispatch` — the
+single owner-authorised re-capture planned as 165-06 — would credit SC1
+mechanically and must be recorded as a NEW append-only amendment, never as a
+rewrite of this one.
+
+Where that credit lands, precisely: plan 165-06 runs in the same wave and does
+not write this note. The credit is recorded by `evidence/qualification.jsonl`
+(a `qualify-verdict` row with `stage: "red"` credited to the `recapture-import`
+row) plus `165-RECAPTURE.md` at the phase root. Folding it into this sealed note
+requires a further append-only amendment, which this plan does not write and
+which the phase verifier must not skip.
+
+### A.7 Bounded non-claims
+
+This amendment:
+
+- authorises **no correction** and no A/B;
+- credits **no SC1**;
+- retires **no reopening trigger**;
+- extends **no budget** (no dispatch is made and no slot consumed by this plan);
+- re-labels **no sealed ledger row** (every row in `evidence/d89-attempts.jsonl`
+  stands as written);
+- leaves **SC2/SC3/SC4 untouched**. The Gap-4 proof/contrast/retirement tooling
+  (`seal-candidate`, `qualify --stage proof` 20/20, the PG contrast batch, the
+  retirement writer — truths 25/29/30/32 and PBU 26/31 of 165-VERIFICATION) is
+  outside this amendment's scope and is deferred by name, with reason and
+  destination (Phase 167 QUAL-01/QUAL-02), in the phase's `deferred-items.md` —
+  the untouched SCs are a recorded deferral rather than an omission.
+
+Status sentence (the ONLY status sentence in the amended note): at the time this
+amendment task ran, `evidence/qualification.jsonl` did not exist (zero rows — no
+`qualify-verdict` row with `stage: "red"`), so **SC1 remains OPEN pending plan
+165-06's single authorised re-capture**; if and when 165-06 credits a full
+`ci-dispatch` bundle, that credit lands in `qualification.jsonl` +
+`165-RECAPTURE.md` and, if folded here, as a further append-only amendment —
+never by editing this one.
+
+---
+
+*Phase: 165-d89-01-ci-restore-readiness · Plan: 165-05 Task 2 (Amendment 1) · Appended: 2026-12-09 · Append-only per the seal discipline*

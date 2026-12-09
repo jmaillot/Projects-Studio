@@ -24,8 +24,10 @@ services:
   projects:
     build: .
     # D-07 (Phase 166): compose tracks `:latest` so the tag stops re-staling
-    # every release. Deterministic per-release pinning remains available by
-    # editing this line to an explicit tag (e.g. :v3.24) — see docs/DEPLOY.md §10.
+    # every release. For an immutable pin, edit this line to a registry digest
+    # (@sha256:...) or a three-component tag (e.g. :3.24.7 — CI strips the v
+    # prefix; two-component tags like v3.24 publish only :latest). See
+    # docs/DEPLOY.md §10.
     image: ghcr.io/jmaillot/projects-studio:latest
     container_name: projects-studio
     restart: unless-stopped

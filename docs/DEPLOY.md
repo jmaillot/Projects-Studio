@@ -1204,11 +1204,30 @@ occurrences. `test/dst-cron-boundaries.test.mjs` pins that contract for EU and U
 
 `docker-compose.yml` tracks the `ghcr.io/jmaillot/projects-studio:latest` tag, which CI
 re-publishes on every `v*` release — so a plain `docker compose pull && docker compose up -d`
-stays current and the compose file never re-stales with each release. For deterministic,
-per-release pinning (e.g. when you want a specific version across restarts), edit the
-`image:` line to an explicit tag such as `ghcr.io/jmaillot/projects-studio:v3.24` — the
-compose file itself makes no other assumption, and the compose config test asserts the repo
-prefix only, never a tag value.
+stays current and the compose file never re-stales with each release.
+
+### Deterministic pinning (what actually exists)
+
+CI derives registry tags from the release tag as **semver, with the `v` prefix
+stripped**. A three-component tag (`v3.24.7`) therefore publishes `:3.24.7` and
+`:3.24`, which you can pin in the `image:` line. Two-component tags (`v3.24`,
+this repo's usual release convention) are **not valid semver**: the semver rules
+emit nothing and only `:latest` is published — so `:v3.24`-style tags do not
+exist in the registry and pinning to one fails with `manifest unknown`.
+
+Until the CI tag rules change, the only immutable pins are:
+
+```yaml
+image: ghcr.io/jmaillot/projects-studio:3.24.7   # three-component tag only (v prefix stripped)
+# or, immune to any tag mutation:
+image: ghcr.io/jmaillot/projects-studio@sha256:<index-digest>
+```
+
+Read the current digest after a release with
+`docker buildx imagetools inspect ghcr.io/jmaillot/projects-studio:latest` (or
+the `docker pull` digest line). The compose file itself makes no other
+assumption, and the compose config test asserts the repo prefix only, never a
+tag value.
 
 ```sh
 cd /opt/projects

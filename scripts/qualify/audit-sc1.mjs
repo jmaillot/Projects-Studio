@@ -16,7 +16,7 @@
        rows, 80 slots in four 20-row batches), flk-04 (163 outcome rows,
        20 + the 167 batch), flk-06 (164 sealed 20 + the 167 batch), and
        d89-01 (165 retained rows — audit-only, slots:0 by construction).
-     - --candidate is REQUIRED: the 64-hex SHA every requalified cohort
+     - --candidate is REQUIRED: the 40-hex git SHA (or 64-hex SHA) every requalified cohort
        is keyed to. A requalification cohort row whose recorded candidate
        differs from it is a refusal (T-167-24), never a warning.
      - --out is REQUIRED and receives exactly two files:
@@ -698,7 +698,7 @@ function usageText() {
     'usage: node scripts/qualify/audit-sc1.mjs --all --candidate <sha> --out <dir> [--evidence <dir>]',
     '',
     '  --all              audit every registered lane (wal-02, flk-04, flk-06, d89-01)',
-    '  --candidate <sha>  REQUIRED — the 64-hex SHA every requalified cohort is keyed to',
+    '  --candidate <sha>  REQUIRED — the 40-hex git SHA (or 64-hex SHA) every requalified cohort is keyed to',
     '  --out <dir>        REQUIRED — receives sc1-audit.jsonl and sc1-audit.md',
     '  --evidence <dir>   repository-root override for evidence resolution; the default root',
     '                     is this repository, where the 167 batch rows live under',
@@ -799,8 +799,8 @@ export async function main(argv) {
     console.error(usageText());
     return 2;
   }
-  if (!/^[0-9a-f]{64}$/.test(parsed.value.candidate)) {
-    console.error(`audit-sc1: --candidate must be a 64-hex SHA, got "${parsed.value.candidate}"`);
+  if (!isCandidateSha(parsed.value.candidate)) {
+    console.error(`audit-sc1: --candidate must be a 40-hex git SHA or a 64-hex SHA, got "${parsed.value.candidate}"`);
     console.error(usageText());
     return 2;
   }
@@ -811,6 +811,11 @@ export async function main(argv) {
   });
 }
 
+/* Q7 Route A: the candidate slot accepts BOTH the seal's 40-hex git SHA
+ * (seal-candidate.mjs records `git rev-parse HEAD`) and a 64-hex SHA-256. */
+/* Q7 Route A: the candidate slot accepts BOTH the seal's 40-hex git SHA
+ * (seal-candidate.mjs records `git rev-parse HEAD`) and a 64-hex SHA-256. */
+const isCandidateSha = v => typeof v === 'string' && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(v);
 const invokedDirectly = Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
 if (invokedDirectly) {
   main(process.argv.slice(2)).then(code => {

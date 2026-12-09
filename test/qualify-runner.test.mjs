@@ -32,6 +32,7 @@ import {
   slugifyCohort,
   tapSingleCaseProblem,
   usageText,
+  isCandidateSha,
 } from '../scripts/qualify/lane-runner.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -313,4 +314,19 @@ test('main: dispatch contract drops a leading `lane` token; validation refusals 
   assert.equal(await main(['--lane', 'wal-02', '--slots', '0', '--cohort', 'c', '--mode', 'seq']), 2, 'slots below range');
   assert.equal(await main(['--lane', 'wal-02', '--slots', '21', '--cohort', 'c', '--mode', 'seq']), 2, 'slots above range');
   assert.equal(await main(['--lane', 'flk-04', '--slots', '1', '--cohort', 'c', '--candidate', 'zzz']), 2, 'non-hex candidate');
+});
+
+/* 167-11 regression (Q7 Route A): the runner's candidate slot must accept
+ * BOTH the seal's 40-hex git SHA (seal-candidate.mjs records
+ * `git rev-parse HEAD` — the seal's candidateSha IS 40-hex by construction)
+ * and a 64-hex SHA, while still refusing anything else. */
+test('candidate validation (Q7 Route A): 40-hex git SHA accepted, 64-hex still accepted, non-hex refused', async () => {
+  const gitSha = 'c41da9907b2050ca326ab3185ecbe36376e22472'; // the real sealed candidate
+  assert.ok(isCandidateSha(gitSha), 'the seal 40-hex git SHA is accepted');
+  assert.ok(isCandidateSha('a'.repeat(64)), 'a 64-hex SHA is still accepted');
+  assert.ok(!isCandidateSha('zzz'), 'non-hex refused');
+  assert.ok(!isCandidateSha('b'.repeat(39)), '39-hex refused');
+  assert.ok(!isCandidateSha('c'.repeat(41)), '41-hex refused');
+  assert.ok(!isCandidateSha(undefined), 'undefined refused');
+  assert.equal(await main(['--lane', 'flk-04', '--slots', '1', '--cohort', 'c', '--candidate', 'zzz']), 2, 'non-hex candidate still exits 2 through main');
 });

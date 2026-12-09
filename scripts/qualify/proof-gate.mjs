@@ -92,6 +92,9 @@ const PROOF_CAP = 20;
 
 const sha256Hex = buf => createHash('sha256').update(buf).digest('hex');
 const isSha256 = v => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
+/* Q7 Route A: the candidate slot accepts BOTH the seal's 40-hex git SHA
+ * (seal-candidate.mjs records `git rev-parse HEAD`) and a 64-hex SHA-256. */
+const isCandidateSha = v => typeof v === 'string' && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(v);
 
 /* The TAP identity check copied from 164's driver (tapSingleCase): a skip
  * or a multi-match is ambiguity, never a pass. Accepts either the tap
@@ -380,7 +383,7 @@ export function gateLane(rows, { lane, candidateSha = null, cohort = null, defau
       problems.push(`${row.attemptId ?? `slot ${slotNo}`}: attempt ${row.attempt} — only first attempts count (P2)`);
     }
     const recorded = row.candidateSha ?? row.candidateHead ?? (row.attest && row.attest.candidateHead);
-    if (candidateSha && isSha256(candidateSha) && isSha256(recorded) && recorded !== candidateSha) {
+    if (candidateSha && isCandidateSha(candidateSha) && isCandidateSha(recorded) && recorded !== candidateSha) {
       problems.push(`${row.attemptId ?? `slot ${slotNo}`}: keyed to candidate ${recorded.slice(0, 8)}…, not the gated candidate`);
     }
     slots.push({
@@ -583,8 +586,8 @@ function aggregateMain(args) {
   const manifestPath = path.resolve(values.manifest ?? path.join(manifestDir, '167-EVIDENCE-MANIFEST.jsonl'));
   const auditPath = path.resolve(values.audit);
   const candidateSha = values.candidate;
-  if (!/^[0-9a-f]{64}$/.test(candidateSha)) {
-    console.error(`proof-gate: --candidate must be a 64-hex SHA, got "${candidateSha}"`);
+  if (!isCandidateSha(candidateSha)) {
+    console.error(`proof-gate: --candidate must be a 40-hex git SHA or a 64-hex SHA, got "${candidateSha}"`);
     return 2;
   }
 

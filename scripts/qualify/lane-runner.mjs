@@ -100,7 +100,10 @@ const FLK06_CONTRACT_ORDER = Object.freeze(['writer-close', 'unlink-complete', '
 const SLOT_TIMEOUT_MS = 240_000;
 
 const sha256Hex = buf => createHash('sha256').update(buf).digest('hex');
-const isSha256 = v => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
+/* The seal contract: seal-candidate.mjs records `git rev-parse HEAD` — a
+ * 40-hex git SHA. The candidate slot accepts BOTH the seal's 40-hex git SHA
+ * and a 64-hex SHA-256 (Q7 Route A). Nothing else is loosened. */
+export const isCandidateSha = v => typeof v === 'string' && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(v);
 const fileDigest = p => sha256Hex(fs.readFileSync(p));
 
 export function usageText() {
@@ -682,7 +685,7 @@ function candidateFromSeal() {
   if (!fs.existsSync(SEAL_PATH)) return null;
   try {
     const seal = JSON.parse(fs.readFileSync(SEAL_PATH, 'utf8'));
-    return isSha256(seal.candidateSha) ? seal.candidateSha : null;
+    return isCandidateSha(seal.candidateSha) ? seal.candidateSha : null;
   } catch {
     return null;
   }
@@ -734,8 +737,10 @@ export async function main(argv) {
   }
   let candidateSha = values.candidate;
   if (candidateSha === undefined) candidateSha = candidateFromSeal();
-  if (!isSha256(candidateSha)) {
-    console.error(`lane-runner: --candidate must be a 64-hex SHA (or a readable ${SEAL_PATH} carrying one), got "${values.candidate ?? '<none>'}"`);
+  if (!isCandidateSha(candidateSha)) {
+    console.error(
+      `lane-runner: --candidate must be a 40-hex git SHA or a 64-hex SHA (or a readable ${SEAL_PATH} carrying one), got "${values.candidate ?? '<none>'}"`,
+    );
     return 2;
   }
   const targets = resolveLaneTargets({ lane, rows: values.rows, out: values.out });

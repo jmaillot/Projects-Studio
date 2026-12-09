@@ -533,3 +533,22 @@ test('CLI usage: missing --candidate exits 2 with the usage line', () => {
   assert.match(run.stderr, /--candidate/);
   assert.match(run.stderr, /usage:/);
 });
+
+/* 167-11 regression (Q7 Route A): audit-sc1's --candidate slot must accept
+ * BOTH the seal's 40-hex git SHA and a 64-hex SHA; non-hex stays exit 2. */
+test('audit-sc1 candidate validation (Q7 Route A): 40-hex accepted, 64-hex still accepted, non-hex refused', () => {
+  const root = fs.mkdtempSync(path.join(TEST_ROOT, 'cand-'));
+  const run = cand =>
+    spawnSync(process.execPath, [TOOL, '--all', '--candidate', cand, '--out', path.join(root, 'out'), '--evidence', root], {
+      cwd: ROOT,
+      env: baseEnv(),
+      encoding: 'utf8',
+    });
+  const r40 = run('c41da9907b2050ca326ab3185ecbe36376e22472');
+  assert.notEqual(r40.status, 2, 'a 40-hex git SHA passes candidate validation');
+  const r64 = run('a'.repeat(64));
+  assert.notEqual(r64.status, 2, 'a 64-hex SHA is still accepted');
+  const bad = run('zzz');
+  assert.equal(bad.status, 2, 'a non-hex candidate still exits 2');
+  assert.match(bad.stderr, /must be a 40-hex git SHA or a 64-hex SHA/);
+});

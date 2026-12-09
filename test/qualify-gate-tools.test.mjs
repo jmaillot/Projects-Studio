@@ -900,3 +900,28 @@ test('gate candidate validation: a 40-hex-shaped value passes validation (usage 
   // gate before the four commands, so no cheaper in-process proof exists
   // without starting the ~9-minute gate).
 });
+
+/* ------------------------------------------------------------------
+   167-11 regression (Q7 Route A): the proof-gate aggregate's candidate
+   slot must accept BOTH the seal's 40-hex git SHA and a 64-hex SHA;
+   non-hex stays a usage problem. The gateLane mismatch check must stay
+   live for 40-hex rows too.
+ * ---------------------------------------------------------------- */
+test('proof-gate candidate validation (Q7 Route A): 40-hex accepted, 64-hex still accepted, non-hex refused', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pg-cand-'));
+  const audit = path.join(dir, 'missing.jsonl');
+  const run = cand => proofGateMain(['proof', '--audit', audit, '--manifest-dir', dir, '--candidate', cand]);
+  const r40 = await run('c41da9907b2050ca326ab3185ecbe36376e22472');
+  assert.equal(r40, 1, 'a 40-hex git SHA passes candidate validation — the aggregate proceeds to an honest refusal (missing lane files)');
+  const r64 = await run('a'.repeat(64));
+  assert.equal(r64, 1, 'a 64-hex SHA is still accepted — same honest refusal');
+  const bad = await run('zzz');
+  assert.equal(bad, 2, 'a non-hex candidate is still a usage problem, exit 2');
+
+  const mismatch = gateLane([cleanOutcome(1, { candidateSha: 'c'.repeat(40) })], { lane: 'flk-04', candidateSha: 'd'.repeat(40), bars: {} });
+  assert.ok(
+    mismatch.problems.some(p => p.includes('not the gated candidate')),
+    'a 40-hex row keyed to a different candidate is still refused',
+  );
+  fs.rmSync(dir, { recursive: true, force: true });
+});

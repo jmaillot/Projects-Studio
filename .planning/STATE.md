@@ -5,9 +5,9 @@ milestone_name: Close Everything by Fixing
 current_phase: 167
 current_phase_name: Integrated Qualification & Ledger Closure
 status: executing
-stopped_at: Phase 167 context gathered
-last_updated: "2026-12-09T09:38:10.472Z"
-state_head: 41fec852cf53b2f02ae7372a51d03abf9a0f0977
+stopped_at: Completed 167-01-PLAN.md
+last_updated: "2026-12-09T09:45:09.811Z"
+state_head: 52e49b9af09158790f1edab8632c396164ed57cb
 progress:
   total_phases: 8
   completed_phases: 5
@@ -30,8 +30,8 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 1 of 15
-**Status:** Executing Phase 167
+**Plan:** 2 of 15
+**Status:** Ready to execute
 
 **Progress:**[██████░░░░] 63%
 
@@ -67,6 +67,7 @@ progress:
 | Phase 166 P03 | ~10 min | 3 tasks | 6 files (+3 planning docs) |
 | Phase 165 P165-05 | 25 min | 2 tasks | 8 files |
 | Phase 165 P06 | 35m | 3 tasks | 10 files |
+| Phase 167 P01 | 3 min | 3 tasks | 6 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -111,6 +112,7 @@ progress:
 - [Phase 165]: 165-05: sealed diagnosis amended append-only (Amendment 1, seal 591e8eb2): 'no full bundle exists' withdrawn as instrument artefact; six D89H bundles re-grade full/true at venue local (tapSha256-pinned) — no SC1 credit (D-03 join rule); verdict literal unchanged, basis amended; SC1 OPEN pending 165-06
 - [Phase 165]: 165-06: ENV-01 marked complete on the instrument's own mechanical credit gate; SC1 stays OPEN on the honest negative (run 48244914334: named D89 case passed at the fixed classifier, no bundle emitted); causal question governed by reopenTriggerD89
 - [Phase 165]: 165-06: single owner-authorized CI re-capture slot D89R-01 spent exactly once with a durable pre-download dispatch marker pushed to branch d89-recapture; budget sealed at 6/6/18/20/6, never extended
+- [Phase 167]: Q1 Route A ratified (owner, 2026-12-09): node-globals declaration + ^_ config + 3 by-symbol exemptions citing seal digests; no ignores, no rule-off — Zero sealed bytes changed — pre-edit SHA pins + seal grep guard; both instruments re-verified green post-batch (audit hunt exit 0, PREFLIGHT_OK)
 
 ### Todos
 
@@ -125,9 +127,9 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T07:38:51.871Z
-**Stopped at:** Phase 167 context gathered
-**Resume file:** .planning/phases/167-integrated-qualification-ledger-closure/167-CONTEXT.md
+**Last session:** 2026-12-09T09:45:03.896Z
+**Stopped at:** Completed 167-01-PLAN.md
+**Resume file:** None
 
 **Last action:** 166-02-SUMMARY.md written (2/2 tasks, guard GO)
 **Next action:** Execute 166-03-PLAN.md (final plan in phase 166).

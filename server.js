@@ -7239,7 +7239,7 @@ async function handleApi(req, res, url) {
      harness); unset in production the path 404s like any unknown route.
      The pass is idempotent by construction (claim table + status machine). */
   if (pathname === '/api/internal/webhook-pass' && method === 'POST') {
-    if (!process.env.WEBHOOK_TEST_TOKEN || req.headers['x-webhook-token'] !== process.env.WEBHOOK_TEST_TOKEN) {
+    if (!process.env.WEBHOOK_TEST_TOKEN || !passTokenOk(req.headers['x-webhook-token'], process.env.WEBHOOK_TEST_TOKEN)) {
       return fail(res, 404, 'notFound', 'Not found');
     }
     const body = await readJson(req).catch(() => ({}));
@@ -7271,7 +7271,7 @@ async function handleApi(req, res, url) {
      path 404s like any unknown route. The pass is idempotent by
      construction (claim table + status machine). */
   if (pathname === '/api/internal/email-pass' && method === 'POST') {
-    if (!process.env.EMAIL_TEST_TOKEN || req.headers['x-email-token'] !== process.env.EMAIL_TEST_TOKEN) {
+    if (!process.env.EMAIL_TEST_TOKEN || !passTokenOk(req.headers['x-email-token'], process.env.EMAIL_TEST_TOKEN)) {
       return fail(res, 404, 'notFound', 'Not found');
     }
     const body = await readJson(req).catch(() => ({}));
@@ -7292,7 +7292,7 @@ async function handleApi(req, res, url) {
      production the path 404s like any unknown route. The pass is
      idempotent by construction (next_run_at claim + single-fire pass). */
   if (pathname === '/api/internal/backup-scheduler-pass' && method === 'POST') {
-    if (!process.env.BACKUP_TEST_TOKEN || req.headers['x-backup-token'] !== process.env.BACKUP_TEST_TOKEN) {
+    if (!process.env.BACKUP_TEST_TOKEN || !passTokenOk(req.headers['x-backup-token'], process.env.BACKUP_TEST_TOKEN)) {
       return fail(res, 404, 'notFound', 'Not found');
     }
     const body = await readJson(req).catch(() => ({}));
@@ -7304,7 +7304,7 @@ async function handleApi(req, res, url) {
      same harness pattern as the scheduler-pass route above. Exists ONLY
      while BACKUP_TEST_TOKEN is set; unset in production the path 404s. */
   if (pathname === '/api/internal/backup-rotation-pass' && method === 'POST') {
-    if (!process.env.BACKUP_TEST_TOKEN || req.headers['x-backup-token'] !== process.env.BACKUP_TEST_TOKEN) {
+    if (!process.env.BACKUP_TEST_TOKEN || !passTokenOk(req.headers['x-backup-token'], process.env.BACKUP_TEST_TOKEN)) {
       return fail(res, 404, 'notFound', 'Not found');
     }
     const body = await readJson(req).catch(() => ({}));

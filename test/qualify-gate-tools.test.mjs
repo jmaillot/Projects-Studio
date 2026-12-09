@@ -406,3 +406,149 @@ test('dispatch contract: without the leading `proof` token the same argv is lane
   const badVerb = await proofGateMain(['proof']);
   assert.equal(badVerb, 2); // aggregate mode with no --audit/--candidate → usage
 });
+
+/* ------------------------------------------------------------------ *
+ * Retirement-writer slice (Task 2): scripts/qualify/retire.mjs.
+ * The real 165 sealed manifest is the SOURCE (read-only, the exact
+ * 167-14 use case); every WRITE lands in a temp manifest via --out.
+ * ------------------------------------------------------------------ */
+const RETIRE = path.join(ROOT, 'scripts', 'qualify', 'retire.mjs');
+const retireMod = await import(RETIRE);
+const { main: retireMain, KINDS, locateVerbatim } = retireMod;
+const D89_MANIFEST = path.join(ROOT, '.planning', 'phases', '165-d89-01-ci-restore-readiness', 'diagnostics', 'manifest.json');
+const D89_TEXT = JSON.parse(fs.readFileSync(D89_MANIFEST, 'utf8')).reopenTriggerD89;
+const D89_SHA = sha256Hex(fs.readFileSync(D89_MANIFEST));
+
+function retireArgs(over = {}) {
+  return [
+    '--trigger', over.trigger ?? 'D89-01',
+    '--source', over.source ?? '.planning/phases/165-d89-01-ci-restore-readiness/diagnostics/manifest.json',
+    '--text', over.text ?? D89_TEXT,
+    '--receipt', over.receipt ?? 'owner acceptance of the sealed honest negative (run 48244914334, SC1 not credited), 2026-12-09',
+    '--candidate', over.candidate ?? 'f'.repeat(64),
+    ...(over.expectedDigest ? ['--expected-digest', over.expectedDigest] : []),
+    ...(over.artifact ? ['--artifact', over.artifact] : []),
+    '--out', over.out,
+    ...(over.dryRun ? ['--dry-run'] : []),
+  ];
+}
+
+test('retire exports the 167-local KINDS allowlist (12 kinds, frozen)', () => {
+  assert.equal(typeof retireMain, 'function');
+  assert.ok(Object.isFrozen(KINDS));
+  assert.deepEqual([...KINDS].sort(), [
+    'contrast', 'contrast-declaration', 'contrast-summary', 'gate', 'hygiene',
+    'proof-slot', 'proof-verdict', 'receipt', 'retirement', 'sc1-audit',
+    'sc1-audit-lane', 'seal',
+  ]);
+  assert.ok(!KINDS.includes('fix-green'), 'never a copy of an upstream allowlist');
+});
+
+test('a verbatim trigger writes ONE retirement row carrying source + joinedDigest', async () => {
+  const dir = tempDir('retire-ok-');
+  const out = path.join(dir, 'manifest.jsonl');
+  const code = await retireMain(retireArgs({ out, expectedDigest: D89_SHA }));
+  assert.equal(code, 0, 'a verbatim trigger joined to the sealed digest is accepted');
+  const rows = fs.readFileSync(out, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(rows.length, 1);
+  const r = rows[0];
+  assert.equal(r.kind, 'retirement');
+  assert.equal(r.trigger, 'D89-01');
+  assert.equal(r.source, '.planning/phases/165-d89-01-ci-restore-readiness/diagnostics/manifest.json');
+  assert.equal(r.triggerTextVerbatim, D89_TEXT);
+  assert.equal(r.joinedDigest, D89_SHA);
+  assert.ok(r.ownerReceipt.length > 0);
+  assert.ok(r.candidateSha === 'f'.repeat(64));
+  assert.ok(typeof r.at === 'string' && !Number.isNaN(Date.parse(r.at)));
+});
+
+test('a paraphrase is refused with exit 1 and NOTHING is written', async () => {
+  const dir = tempDir('retire-para-');
+  const out = path.join(dir, 'manifest.jsonl');
+  const code = await retireMain(retireArgs({ out, text: 'some bundle from anywhere reopens things' }));
+  assert.equal(code, 1);
+  assert.equal(fs.existsSync(out), false, 'nothing is written on refusal');
+});
+
+test('a whitespace-only-different text still records the RAW source slice', async () => {
+  const dir = tempDir('retire-ws-');
+  const out = path.join(dir, 'manifest.jsonl');
+  const slopped = `  ${D89_TEXT.replace('restore family', 'restore   family')}  \n`;
+  const code = await retireMain(retireArgs({ out, text: slopped }));
+  assert.equal(code, 0, 'whitespace-only differences locate the same text');
+  const r = JSON.parse(fs.readFileSync(out, 'utf8').trim());
+  // The recorded text is the raw source slice, so 167-14's re-read
+  // (src.includes(r.triggerTextVerbatim)) always matches byte-for-byte.
+  assert.ok(fs.readFileSync(D89_MANIFEST, 'utf8').includes(r.triggerTextVerbatim));
+});
+
+test('a joined digest that does not match the recomputed source sha256 is refused', async () => {
+  const dir = tempDir('retire-dig-');
+  const out = path.join(dir, 'manifest.jsonl');
+  const code = await retireMain(retireArgs({ out, expectedDigest: 'a'.repeat(64) }));
+  assert.equal(code, 1);
+  assert.equal(fs.existsSync(out), false);
+});
+
+test('the recomputed source sha256 matches the file\'s actual bytes', async () => {
+  const dir = tempDir('retire-sha-');
+  const out = path.join(dir, 'manifest.jsonl');
+  const code = await retireMain(retireArgs({ out, expectedDigest: D89_SHA }));
+  assert.equal(code, 0);
+  const r = JSON.parse(fs.readFileSync(out, 'utf8').trim());
+  assert.equal(r.joinedDigest, sha256Hex(fs.readFileSync(D89_MANIFEST)));
+});
+
+test('--dry-run prints the row and appends nothing', async () => {
+  const dir = tempDir('retire-dry-');
+  const out = path.join(dir, 'manifest.jsonl');
+  const code = await retireMain(retireArgs({ out, dryRun: true }));
+  assert.equal(code, 0);
+  assert.equal(fs.existsSync(out), false, '--dry-run never writes');
+});
+
+test('a redaction hit (DSN in the receipt) is a hard refusal', async () => {
+  const dir = tempDir('retire-dsn-');
+  const out = path.join(dir, 'manifest.jsonl');
+  const code = await retireMain(retireArgs({ out, receipt: 'postgres://user:pass@host/db receipt' }));
+  assert.equal(code, 1);
+  assert.equal(fs.existsSync(out), false);
+});
+
+test('artifact paths are confined: absolute and .. are refused', async () => {
+  const dir = tempDir('retire-art-');
+  const out = path.join(dir, 'manifest.jsonl');
+  assert.equal(await retireMain(retireArgs({ out, artifact: '/etc/passwd' })), 1);
+  assert.equal(await retireMain(retireArgs({ out, artifact: '../outside/x.json' })), 1);
+  assert.equal(fs.existsSync(out), false);
+});
+
+test('an upstream phase manifest is never a write target', async () => {
+  const dir = tempDir('retire-up-');
+  const upstream = path.join(dir, '161-EVIDENCE-MANIFEST.jsonl');
+  const code = await retireMain(retireArgs({ out: upstream }));
+  assert.equal(code, 1);
+  assert.equal(fs.existsSync(upstream), false);
+});
+
+test('dispatch contract: retire.mjs drops a leading `retire` token', async () => {
+  const dir = tempDir('retire-verb-');
+  const out = path.join(dir, 'manifest.jsonl');
+  const code = await retireMain(['retire', ...retireArgs({ out })]);
+  assert.equal(code, 0);
+  assert.equal(fs.readFileSync(out, 'utf8').trim().split('\n').length, 1);
+});
+
+test('missing required flags are usage problems (exit 2)', async () => {
+  assert.equal(await retireMain([]), 2);
+  assert.equal(await retireMain(['--trigger', 'D89-01']), 2);
+});
+
+test('locateVerbatim: raw match preferred, normalized fallback records the raw slice', () => {
+  const src = 'alpha\nbeta  gamma\ndelta';
+  assert.equal(locateVerbatim(src, 'beta  gamma'), 'beta  gamma');
+  assert.equal(locateVerbatim(src, 'beta gamma'), 'beta  gamma');
+  assert.equal(locateVerbatim(src, 'beta gamma\ndelta'), 'beta  gamma\ndelta');
+  assert.equal(locateVerbatim(src, 'beta gamma delta epsilon'), null);
+  assert.equal(locateVerbatim(src, 'nothing here'), null);
+});

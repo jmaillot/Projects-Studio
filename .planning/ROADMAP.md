@@ -220,7 +220,7 @@ Plans:
 - [x] 167-07-PLAN.md — `lane-runner` slot executor + `gate.mjs` ordinary-gate assertion with skip multiset and D-06 claim separation (owner Q2)
 
 **Wave 3** *(seal + ordinary gate)*
-- [ ] 167-10-PLAN.md — One-shot seal at the final SHA (owner Q4 → skip allowance), every verb resolution asserted pre-seal → gate row + `167-GATE.md` at that exact SHA
+- [x] 167-10-PLAN.md — One-shot seal at the final non-planning commit `c41da990…` (owner Q4 substitution allowance; Q5/Q6 supersession chain) → real gate green at that exact SHA: 3528/3494/0/34, multiset digest `7b68e6aa…`, allowance +2/−1 all named verbatim, D-06 EMPTY
 
 **Wave 4** *(requalification + contrast)*
 - [ ] 167-11-PLAN.md — FLK-04 20/20 and FLK-06 20/20 requalified at the sealed candidate (`167-requal-*` cohorts)

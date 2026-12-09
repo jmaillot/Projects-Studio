@@ -12,7 +12,7 @@ progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 50
-  completed_plans: 41
+  completed_plans: 42
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 8 of 15 (05 executed; next plan without a SUMMARY — 167-06; 01–05, 08, 09 executed, 04 ran out of numeric order)
+**Plan:** 10 of 15 (01–09 executed; 167-10 complete — next plan without a SUMMARY: 167-11)
 **Status:** Ready to execute
 
 **Progress:**[██████░░░░] 63%
@@ -77,6 +77,7 @@ progress:
 | Phase 167 P05 | 3 min | 2 tasks | 4 files |
 | Phase 167 P06 | 16m | 3 tasks | 8 files |
 | Phase 167 P07 | 47m | 3 tasks | 4 files |
+| Phase 167 P10 | ~75m | 3 tasks | 13 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -139,6 +140,10 @@ progress:
 - [Phase 167]: Q2 Route A honored in lane-runner: 164's upload-preload.mjs reused via NODE_OPTIONS=--import (no sealed byte touched)
 - [Phase 167]: Ambient POSTGRES_TEST_URL scrubbed unconditionally — pg WAL lane reads GSD_WAL_TRACE_PG_URL from env ONLY (D-25)
 - [Phase 167]: gate.mjs D-06 attestation = gate's own claim, EMPTY only when zero failure/cancel marks observed (159 attestation-empty shape)
+- [Phase 167]: Q4 Route A (owner, 2026-12-09): D-06 amended to the named substitution — frozen 33-name reference byte-identical, deltas named in skip-allowance.txt
+- [Phase 167]: Q5 Route A (owner): gate candidateSha 64-hex vs seal 40-hex contract mismatch fixed in b67af54f; seal superseded once (b96dc47c preserved byte-exact)
+- [Phase 167]: Q6 Route A (owner): instrument-name collision — a test NAME contained the literal '# SKIP', making the sealed extraction nondeterministic; fixed name-only (c41da990), seal superseded again per Q5 procedure, false-positive allowance line removed
+- [Phase 167]: 167-10 GATE GREEN at sealed candidate c41da9907b2050ca326ab3185ecbe36376e22472: 3528/3494/0/34, exit 0, multiset digest 7b68e6aa…, allowance +2/-1 all named verbatim, D-06 EMPTY; re-frozen figures 3528/3494/34 ready for the QUAL-01 amendment in 167-15
 
 ### Todos
 
@@ -153,10 +158,10 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T14:11:59.146Z
-**Stopped at:** Completed 167-07-PLAN.md
+**Last session:** 2026-12-09T16:52:00Z
+**Stopped at:** Completed 167-10-PLAN.md
 **Resume file:** None
 
-**Last action:** 167-05-SUMMARY.md written (2/2 tasks, qualify entry + one-shot seal committed, 13/13 tests green)
-**Next action:** Execute 167-06-PLAN.md (next plan without a SUMMARY in phase 167).
+**Last action:** 167-10-SUMMARY.md written (gate green at sealed candidate c41da990…, 3528/3494/0/34, D-06 EMPTY)
+**Next action:** Execute 167-11-PLAN.md (next plan without a SUMMARY in phase 167).
 **Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.

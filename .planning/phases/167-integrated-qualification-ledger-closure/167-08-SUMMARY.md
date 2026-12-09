@@ -191,3 +191,12 @@ None - no external service configuration required.
 ---
 *Phase: 167-integrated-qualification-ledger-closure*
 *Completed: 2026-12-09*
+
+## Self-Check: PASSED
+
+- Both created files exist on disk: `scripts/qualify/pg-contrast.mjs`, `test/qualify-contrast.test.mjs`.
+- All three commits found: `60c3f4fb` (feat, Task 1), `091e9d02` (test, Task 2), `cb382e84` (docs, plan metadata) — `git log --grep 167-08` returns all three.
+- Frontmatter measured facts: `commits: 2` = `git rev-list --count b03474a6..091e9d02`; `plan_head_before`/`plan_head_after` recorded from the on-disk ledger.
+- Acceptance re-run: Task 1 verify chain (`PG_CONTRAST_TOOL_OK` + grep gate), Task 2 verify chain (`PG_CONTRAST_TEST_OK` + forbidden-reference gate), plan-level V1–V5 all PASS (recorded above).
+- Evidence-tree isolation re-asserted post-commit: the suite contains no reference to the real phase evidence rows file.
+- Broken-windows ledger: no stubs, skipped tests, or unrun verify commands — nothing to append to `.planning/WINDOWS.md`.

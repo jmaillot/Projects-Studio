@@ -29,9 +29,7 @@ conditions:
   - id: C-7
     item: "INFO nit: the 156 driver's historical-referent comment cites a bare '157-HISTORICAL.md' (it resolves to the 157 upload-413 archive, which does not mention SERVER_PATCH_TEMPLATE); the substantive referent lives in 156-01-SUMMARY.md + sealed serverPatchNote rows"
     owner: "cosmetic, no action required"
-human_verification: none-blocking
-  optional:
-    - "Owner acknowledgement of the MJ-01 fail-closed semantic change on passTokenOk (security primitive) — machine-verified by unit + call-site guard tests"
+human_verification: "none-blocking; optional: owner acknowledgement of the MJ-01 fail-closed semantic change on passTokenOk (security primitive) — machine-verified by unit + call-site guard tests"
 ---
 
 # Phase 166: Hardening & Carried Debt — Execution Verification Report

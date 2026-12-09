@@ -178,3 +178,82 @@ test('(f) a run batch without --out exits 2 with the usage line; --audit-redacti
      real evidence tree is never pointed at from this suite. */
   assert.ok(bare.stderr.includes('.planning/phases/167-') && bare.stderr.includes('/evidence/'));
 });
+
+/* ---- Q12 ruling (a) — the --run <k> per-run selector (supersession #7) ---- */
+
+test('(g) --run k on a pg-source run with no DSN: exactly ONE declaration row, one reasoned not-exercisable row, exit 0', () => {
+  const dir = tempDir();
+  const out = tempDir();
+  const decision = decisionFile(dir); // Runs: 2 — run 1 is sqlite->pg, run 2 is pg->sqlite
+  const r = runTool(['--decision', decision, '--candidate', CANDIDATE, '--out', out, '--run', '2']);
+  assert.strictEqual(r.code, 0);
+  const rows = readRows(out);
+  const declarations = rows.filter(row => row.kind === 'contrast-declaration');
+  assert.strictEqual(declarations.length, 1); // exactly ONE declaration row — the per-run shape
+  assert.strictEqual(declarations[0].run, 2);
+  assert.strictEqual(declarations[0].pair, 'pg->sqlite');
+  const observations = rows.filter(row => row.kind === 'contrast');
+  assert.strictEqual(observations.length, 1);
+  assert.strictEqual(observations[0].run, 2);
+  assert.strictEqual(observations[0].status, 'not-exercisable');
+  assert.match(observations[0].reason, /DSN/);
+  const summary = rows.find(row => row.kind === 'contrast-summary');
+  assert.strictEqual(summary.selectedRun, 2);
+  assert.strictEqual(summary.notExercisable, 1);
+});
+
+test('(h) --run k outside the predeclared table is refused before any row is written', () => {
+  const dir = tempDir();
+  const out = tempDir();
+  const decision = decisionFile(dir);
+  const r = runTool(['--decision', decision, '--candidate', CANDIDATE, '--out', out, '--run', '3']);
+  assert.strictEqual(r.code, 1);
+  assert.match(r.stderr, /outside the predeclared table/);
+  assert.strictEqual(readRows(out), null);
+  const bad = runTool(['--decision', decision, '--candidate', CANDIDATE, '--out', tempDir(), '--run', 'x']);
+  assert.strictEqual(bad.code, 1);
+});
+
+test('(i) --run k on a sqlite-source run executes the real harness with NO DSN — observed, exitCode 0', { timeout: 120_000 }, async () => {
+  const dir = tempDir();
+  const out = tempDir();
+  const decision = decisionFile(dir, 'Runs: 1\n- sqlite->pg: baseline classification at the sealed candidate\n');
+  const r = runTool(['--decision', decision, '--candidate', CANDIDATE, '--out', out, '--run', '1']);
+  assert.strictEqual(r.code, 0);
+  const rows = readRows(out);
+  const declarations = rows.filter(row => row.kind === 'contrast-declaration');
+  assert.strictEqual(declarations.length, 1);
+  const observations = rows.filter(row => row.kind === 'contrast');
+  assert.strictEqual(observations.length, 1);
+  assert.strictEqual(observations[0].status, undefined);
+  assert.strictEqual(observations[0].observed, true);
+  assert.strictEqual(observations[0].exitCode, 0);
+  assert.ok(fs.existsSync(path.join(out, 'contrast-run-01.runs.jsonl')));
+  assert.ok(fs.existsSync(path.join(out, 'contrast-run-01.out.jsonl')));
+});
+
+test('(j) --run k with an unreachable DSN on a pg-source run: probe-failure not-exercisable with a reason, exit 0', () => {
+  const dir = tempDir();
+  const out = tempDir();
+  const decision = decisionFile(dir, 'Runs: 1\n- pg->sqlite: fresh reader sees the committed row\n');
+  const r = runTool(['--decision', decision, '--candidate', CANDIDATE, '--out', out, '--run', '1'], {
+    POSTGRES_TEST_URL: PROBE_DSN,
+  });
+  assert.strictEqual(r.code, 0);
+  const rows = readRows(out);
+  const observations = rows.filter(row => row.kind === 'contrast');
+  assert.strictEqual(observations.length, 1);
+  assert.match(observations[0].reason, /probe failed/);
+});
+
+test('(k) default invocation without --run is unchanged: full declaration table, all declared runs attempted', () => {
+  const dir = tempDir();
+  const out = tempDir();
+  const decision = decisionFile(dir); // Runs: 2, no DSN
+  const r = runTool(['--decision', decision, '--candidate', CANDIDATE, '--out', out]);
+  assert.strictEqual(r.code, 0);
+  const rows = readRows(out);
+  const declarations = rows.filter(row => row.kind === 'contrast-declaration');
+  assert.strictEqual(declarations.length, 2);
+  for (const row of rows.filter(row => row.kind === 'contrast-summary')) assert.strictEqual(row.selectedRun, undefined);
+});

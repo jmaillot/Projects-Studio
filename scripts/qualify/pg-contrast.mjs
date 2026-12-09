@@ -25,6 +25,15 @@
        {kind:'contrast', status:'not-exercisable', reason} and the tool
        exits 0 — D-08's honest alternative, never a silent skip, never a
        fabricated pass.
+     - --run <k> (Q12 ruling a, supersession #7): per-run selector. Exactly
+       run k executes and exactly ONE declaration row is appended — the
+       per-run-vehicle batch (each pg-source run under its OWN disposable
+       container) therefore yields exactly the predeclared 6-row shape across
+       six invocations. Without the flag the invocation is byte-identical to
+       the sealed tool: all declared runs, one invocation. With --run k the
+       DSN gate applies to the SELECTED run only: a pg-source selected run
+       without a reachable DSN is recorded not-exercisable (reason, exit 0);
+       a sqlite-source selected run needs no DSN and is observed directly.
      - --audit-redaction scans every *.jsonl / *.md under --out (default:
        the 167 phase evidence directory, resolved from the glob pinned in
        DEFAULT_AUDIT_GLOB below, so 167-12 can call it without repeating
@@ -112,7 +121,7 @@ export function scanForSecrets(text) {
 }
 
 function usageText() {
-  return `usage: node scripts/qualify/pg-contrast.mjs --decision <decision.md> --candidate <sha> --out <dir>
+  return `usage: node scripts/qualify/pg-contrast.mjs --decision <decision.md> --candidate <sha> --out <dir> [--run <k>]
        node scripts/qualify/pg-contrast.mjs --audit-redaction [--out <dir>]   (default: ${DEFAULT_AUDIT_GLOB}/)
 
 The dual-engine contrast batch (Phase 167 D-08). The batch shape is
@@ -120,11 +129,17 @@ predeclared in the Q3 decision file: a \`Runs: <n>\` line plus exactly n
 pair lines \`- sqlite->pg: what the pair discriminates\`. Declaration rows
 are appended to <out>/contrast.jsonl before any observation row.
 
+--run <k> (Q12 ruling a) selects exactly run k: one declaration row, run
+k executed, one summary row — the per-run-vehicle batch shape. Default
+(without the flag) runs every declared run in one invocation, unchanged.
+
 The Postgres DSN is read ONLY from POSTGRES_TEST_URL or
 GSD_WAL_TRACE_PG_URL — never from argv — and is never written to a row,
 a filename or stdout. When no DSN is set or the server cannot be reached,
 every declared run is recorded {kind:'contrast', status:'not-exercisable',
-reason} and the tool exits 0 (D-08's honest alternative).
+reason} and the tool exits 0 (D-08's honest alternative). With --run k the
+gate applies to the selected run only: a sqlite-source selected run needs
+no DSN and is observed directly.
 
 --audit-redaction scans every *.jsonl/*.md under --out (default:
 ${DEFAULT_AUDIT_GLOB}/) for a raw uuid-shaped 36-char id or a
@@ -133,14 +148,14 @@ exits 1 on any hit. A run batch without --out is refused (exit 2).`;
 }
 
 function parseArgs(args) {
-  const flags = { audit: false, decision: null, candidate: null, out: null };
+  const flags = { audit: false, decision: null, candidate: null, out: null, run: null };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--audit-redaction') {
       flags.audit = true;
       continue;
     }
-    if (a === '--decision' || a === '--candidate' || a === '--out') {
+    if (a === '--decision' || a === '--candidate' || a === '--out' || a === '--run') {
       const value = args[i + 1];
       if (!value || value.startsWith('--')) return { error: `missing value for ${a}` };
       flags[a.slice(2)] = value;
@@ -292,9 +307,23 @@ async function runBatch(flags) {
   const startedAt = new Date().toISOString();
   const append = row => fs.appendFileSync(rowsPath, `${JSON.stringify(row)}\n`);
 
+  /* Q12 ruling (a): optional per-run selector. Absent → null, byte-identical
+     to the sealed CLI. Present → exactly one declared run, one declaration
+     row, one summary row. */
+  let selectedRun = null;
+  if (flags.run !== null) {
+    const k = Number(flags.run);
+    if (!Number.isInteger(k) || k < 1 || k > declaration.runs) {
+      console.error(`pg-contrast: --run ${flags.run} is outside the predeclared table (Runs: ${declaration.runs})`);
+      return 1;
+    }
+    selectedRun = { ...declaration.pairs[k - 1], run: k };
+  }
+  const batchRuns = selectedRun ? [selectedRun] : declaration.pairs;
+
   /* (1) Declaration rows first — the ordering 167-12's own test asserts. */
-  for (const declaredRun of declaration.pairs) {
-    const run = declaration.pairs.indexOf(declaredRun) + 1;
+  for (const declaredRun of batchRuns) {
+    const run = declaredRun.run ?? declaration.pairs.indexOf(declaredRun) + 1;
     append({
       kind: 'contrast-declaration',
       run,
@@ -313,11 +342,34 @@ async function runBatch(flags) {
   let notExercisable = 0;
 
   /* (2) D-08 honest alternative: no DSN at all → every declared run is
-     recorded not-exercisable with a reason, exit 0. */
+     recorded not-exercisable with a reason, exit 0. With --run k the gate
+     applies to the selected run only: a sqlite-source selected run needs no
+     DSN and is observed directly (Q12 ruling a — the two sqlite->pg runs
+     run with no container). */
   const dsn = dsnFromEnv();
-  if (!dsn) {
-    for (const declaredRun of declaration.pairs) {
-      const run = declaration.pairs.indexOf(declaredRun) + 1;
+  if (selectedRun && selectedRun.source === 'sqlite') {
+    const result = runHarness(selectedRun, outDir, '');
+    append({
+      kind: 'contrast',
+      run: selectedRun.run,
+      engine: selectedRun.source,
+      pair: selectedRun.pair,
+      direction: selectedRun.direction,
+      discriminates: selectedRun.discriminates,
+      observed: true,
+      exitCode: result.exitCode,
+      signal: result.signal,
+      artifact: relToRoot(result.runsArtifact),
+      stdioArtifact: relToRoot(result.stdioArtifact),
+      sha256: sha256File(result.runsArtifact),
+      durationSec: result.durationSec,
+      candidate,
+      timestamp: new Date().toISOString(),
+    });
+    observed++;
+  } else if (!dsn) {
+    for (const declaredRun of batchRuns) {
+      const run = declaredRun.run ?? declaration.pairs.indexOf(declaredRun) + 1;
       append(
         notExercisableRow(
           { ...declaredRun, run },
@@ -330,8 +382,8 @@ async function runBatch(flags) {
   } else {
     const probe = await probePg(dsn);
     if (!probe.ok) {
-      for (const declaredRun of declaration.pairs) {
-        const run = declaration.pairs.indexOf(declaredRun) + 1;
+      for (const declaredRun of batchRuns) {
+        const run = declaredRun.run ?? declaration.pairs.indexOf(declaredRun) + 1;
         append(notExercisableRow({ ...declaredRun, run }, `pg probe failed (code ${probe.code}) — D-08 honest alternative`, candidate));
         notExercisable++;
       }
@@ -340,8 +392,8 @@ async function runBatch(flags) {
          closed (probe-only usage — the harness children hold their own
          connections). */
       try {
-        for (const declaredRun of declaration.pairs) {
-          const run = declaration.pairs.indexOf(declaredRun) + 1;
+        for (const declaredRun of batchRuns) {
+          const run = declaredRun.run ?? declaration.pairs.indexOf(declaredRun) + 1;
           const result = runHarness({ ...declaredRun, run }, outDir, dsn);
           append({
             kind: 'contrast',
@@ -372,7 +424,7 @@ async function runBatch(flags) {
     }
   }
 
-  append({
+  const summary = {
     kind: 'contrast-summary',
     runs: declaration.runs,
     observed,
@@ -383,9 +435,12 @@ async function runBatch(flags) {
     decision: flags.decision,
     startedAt,
     finishedAt: new Date().toISOString(),
-  });
+  };
+  /* Selector bookkeeping only in --run mode — the default row is byte-identical. */
+  if (selectedRun) summary.selectedRun = selectedRun.run;
+  append(summary);
   console.log(
-    `pg-contrast: ${observed} observed / ${notExercisable} not-exercisable of ${declaration.runs} declared run(s) — rows appended to ${relToRoot(rowsPath)}`,
+    `pg-contrast: ${observed} observed / ${notExercisable} not-exercisable of ${declaration.runs} declared run(s)${selectedRun ? ` (selector --run ${selectedRun.run})` : ''} — rows appended to ${relToRoot(rowsPath)}`,
   );
   return 0;
 }

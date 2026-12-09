@@ -1,0 +1,9 @@
+{
+  "slotId": "D89R-01",
+  "dispatchRef": "d89-recapture",
+  "headSha": "ea0aa7ae71f7353d84c0174973686e8d569e90ef",
+  "runId": 48244914334,
+  "event": "workflow_dispatch",
+  "resolution": "resolved",
+  "dispatchedAtUtc": "2026-12-09T06:35:15Z"
+}

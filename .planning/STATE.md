@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v3.24
 milestone_name: Close Everything by Fixing
-current_phase: 166
-current_phase_name: Hardening & Carried Debt
-status: executing
-stopped_at: "Completed 166-03-PLAN.md — Phase 166 COMPLETE (DEBT-01/02/03 closed: MAIL_REPLY_TO verified+documented, compose :latest, oidcMode census clean, seed reconciled)"
-last_updated: "2026-12-09T01:05:00.000Z"
-state_head: d8850e921dd5a6bf08c5bc628daee4eab03dfa9d
+current_phase: 165
+current_phase_name: D89-01 CI Restore Readiness
+status: planning
+stopped_at: Phase 166 complete, ready to plan Phase 165
+last_updated: "2026-12-09T01:03:25.929Z"
+state_head: e82ac37c9abd2ca52ad1315c5217a03e42683f52
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 33
-  completed_plans: 29
-  percent: 50
+  completed_plans: 30
+  percent: 38
 ---
 
 # Project State — Projects Studio
@@ -29,11 +29,11 @@ progress:
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 166 (Hardening & Carried Debt) — COMPLETE (3/3 plans)
-**Plan:** Next: Phase 167 Plan 1
-**Status:** Phase 166 complete — ready for /gsd-verify-work or next phase
+**Phase:** 165 — D89-01 CI Restore Readiness
+**Plan:** Not started
+**Status:** Ready to plan
 
-**Progress:**[█████░░░░░] 50%
+**Progress:**[████░░░░░░] 38%
 
 ```
 [████----] 4/8 phases (v3.24)
@@ -121,7 +121,7 @@ progress:
 ## Session Continuity
 
 **Last session:** 2026-12-09 (166-02 execution)
-**Stopped at:** Completed 166-02-PLAN.md — suppress-pattern removed from 156 driver behind D-02 guard; HARD-01 complete; 2 commits 4204172e/90f85912
+**Stopped at:** Phase 166 complete, ready to plan Phase 165
 **Resume file:** None
 
 **Last action:** 166-02-SUMMARY.md written (2/2 tasks, guard GO)

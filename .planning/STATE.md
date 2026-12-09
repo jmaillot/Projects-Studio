@@ -155,6 +155,7 @@ progress:
 ### Blockers
 
 - currently.
+- 167-12 STOPPED at Task 3 (2026-12-09, executor report verbatim): contrast batch blocked — (1) sealed pg-contrast.mjs runs all 6 declared runs in ONE invocation against ONE DSN (no per-run flag; 6-row declaration table appended per invocation) — the D-30/Q10 per-run-vehicle reading is structurally impossible on the sealed byte without a Q11-class instrument extension = supersession #7, owner authorization required; (2) sealed pg-contrast --audit-redaction exits 1 (484 uuid-kind hits) on harness taskId/upload-target ids inside raw logs committed green in 167-11 (DSN grep clean, no credential material) — the rule was never exercised over raw WAL/FLK-06 logs. Executor's shared-container attempt superseded verbatim at evidence/superseded/contrast-shared-container-attempt-1/. WAL-02 lane is COMPLETE: 80/80 first-attempt gate-green at 43b7792a (proof-gate PASS all bars).
 - 165-04 executed as designed BLOCKED and recorded honestly (2026-12-08): no fix-green candidate exists → launch-refused rows for candidate-seal/PG-contrast and proof-dispatch; release-sequencing `deferred` (no bump, no tag; orchestrator handles the AGENTS.md session release). Proof 20/20 + PG contrast 6/6 untouched. SC1–SC4 all OPEN — owner must extend watch budget, authorise an induced capture (D-06), or carry the gap
 
 ## Session Continuity

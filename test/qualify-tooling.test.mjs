@@ -1,0 +1,130 @@
+/* Contract tests for the Phase 167 Gap-4 qualification tooling (167-05):
+ *   - scripts/qualify.mjs — the fixed verb map, lazy dispatch and the
+ *     import-safe guard;
+ *   - scripts/qualify/seal-candidate.mjs — the one-shot candidate seal.
+ *
+ * STUBS ONLY for sibling Wave-2 modules: this file must never import
+ * proof-gate.mjs or verify-ledger.mjs (a parallel Wave-2 plan builds them).
+ * Routing is proven through `dispatch` with stub modules in temp dirs.
+ * No test touches the real 167-SEAL.json or the real evidence manifest:
+ * every seal lands in a per-test temp dir via --out.
+ *
+ * Zero installs: node: built-ins only (T-167-SC). */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { VERBS, dispatch, main, usageText } from '../scripts/qualify.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const EXPECTED_VERBS = Object.freeze([
+  'seal-candidate',
+  'proof',
+  'gate',
+  'verify-ledger',
+  'lane',
+  'contrast',
+  'audit-sc1',
+]);
+
+function tmpDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'qualify-tooling-'));
+}
+
+/* A stub target module whose main(argv) records the argv it received — the
+ * routing contract is "the target gets the argv verbatim, verb included". */
+function writeStub(dir, name, recordFile) {
+  const stubPath = path.join(dir, name);
+  fs.writeFileSync(
+    stubPath,
+    [
+      "import fs from 'node:fs';",
+      `const RECORD = ${JSON.stringify(recordFile)};`,
+      'export async function main(argv) {',
+      '  fs.writeFileSync(RECORD, JSON.stringify(argv));',
+      '  return 0;',
+      '}',
+    ].join('\n'),
+  );
+  return pathToFileURL(stubPath).href;
+}
+
+test('VERBS is frozen and declares exactly the seven contract verbs', () => {
+  assert.equal(Object.isFrozen(VERBS), true, 'the verb map must be frozen');
+  assert.deepEqual(Object.keys(VERBS).sort(), [...EXPECTED_VERBS].sort());
+  for (const spec of Object.values(VERBS)) {
+    assert.match(spec, /\.mjs$/, 'every verb maps to a .mjs module');
+  }
+});
+
+test('an unknown verb is refused with exit 2 and a usage line', async () => {
+  const code = await dispatch(['nope']);
+  assert.equal(code, 2);
+  assert.match(usageText(), /seal-candidate/);
+  assert.match(usageText(), /audit-sc1/);
+});
+
+test('a missing verb (empty argv) is refused with exit 2', async () => {
+  assert.equal(await dispatch([]), 2);
+});
+
+test('importing the module does not execute a verb (import-safe guard)', () => {
+  const res = spawnSync(
+    process.execPath,
+    ['-e', `import(${JSON.stringify(pathToFileURL(path.join(ROOT, 'scripts', 'qualify.mjs')).href)}).then(m => {
+      if (typeof m.dispatch !== 'function') throw new Error('dispatch not exported');
+      if (typeof m.main !== 'function') throw new Error('main not exported');
+      if (!Object.isFrozen(m.VERBS)) throw new Error('VERBS not frozen');
+    })`],
+    { encoding: 'utf8', timeout: 30000 },
+  );
+  assert.equal(res.status, 0, `import must exit 0 without spawning any verb — stderr: ${res.stderr}`);
+});
+
+test('the real CLI refuses an unknown verb with exit 2', () => {
+  const res = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'qualify.mjs'), 'nope'], {
+    encoding: 'utf8',
+    timeout: 30000,
+  });
+  assert.equal(res.status, 2, `unknown verb must exit 2 — stderr: ${res.stderr}`);
+  assert.match(res.stderr, /unknown verb/);
+});
+
+test('routing contract: proof stub receives its argv VERBATIM, verb included', async () => {
+  const dir = tmpDir();
+  const recordFile = path.join(dir, 'proof-argv.json');
+  const stubPath = writeStub(dir, 'stub-proof.mjs', recordFile);
+  const argv = ['proof', '--audit', 'x.jsonl', '--candidate', 'deadbeef'];
+  const code = await dispatch(argv, { proof: stubPath });
+  assert.equal(code, 0);
+  /* The verb token is KEPT — that first token is what later selects
+     proof-gate's aggregate mode. */
+  assert.deepEqual(JSON.parse(fs.readFileSync(recordFile, 'utf8')), argv);
+});
+
+test('routing contract: verify-ledger stub receives its argv VERBATIM, verb included', async () => {
+  const dir = tmpDir();
+  const recordFile = path.join(dir, 'verify-argv.json');
+  const stubPath = writeStub(dir, 'stub-verify.mjs', recordFile);
+  const argv = ['verify-ledger', '--file', 'm.jsonl', '--out', 'v.json'];
+  const code = await dispatch(argv, { 'verify-ledger': stubPath });
+  assert.equal(code, 0);
+  /* The stub module drops the leading verb itself before parsing
+     --file/--out; dispatch must NOT strip it. */
+  assert.deepEqual(JSON.parse(fs.readFileSync(recordFile, 'utf8')), argv);
+});
+
+test('main(argv) dispatches like dispatch(argv) — the entry is a target of its own contract', async () => {
+  const dir = tmpDir();
+  const recordFile = path.join(dir, 'main-argv.json');
+  const stubPath = writeStub(dir, 'stub-main.mjs', recordFile);
+  const argv = ['seal-candidate', '--out', dir];
+  const code = await main(argv, { 'seal-candidate': stubPath });
+  assert.equal(code, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(recordFile, 'utf8')), argv);
+});

@@ -13,6 +13,7 @@
     "build:en": "LOCALES=en vite build",
     "preview": "vite preview",
     "start": "node server.js",
+    "qualify": "node scripts/qualify.mjs",
     "db:init": "node server.js --db-init",
     "seed:json": "node scripts/export-seed.mjs > seed.json",
     "wiki:screenshots": "node scripts/wiki-screenshots.mjs",

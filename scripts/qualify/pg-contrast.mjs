@@ -1,0 +1,461 @@
+#!/usr/bin/env node
+/* =====================================================================
+   scripts/qualify/pg-contrast.mjs — the dual-engine contrast batch tool.
+
+   Phase 167 Plan 08 (D-08, T-167-20, T-167-SC). Committed in Wave 1 so
+   that the plan which runs the PG batch (167-12) only executes sealed
+   bytes: the tool already exists at seal time and can REFUSE rather than
+   produce a comfortable green.
+
+   Contract (167-08):
+     - The batch shape is PREDECLARED in the Q3 decision file: a
+       `Runs: <n>` line plus exactly n pair lines
+       `- sqlite->pg: what the pair discriminates`. parseDeclaration
+       throws a named DeclarationError when the `Runs:` line is absent or
+       when the pair-line count disagrees with it — a table can never be
+       extended after the first observation.
+     - Declaration rows (kind:'contrast-declaration') are appended to
+       <out>/contrast.jsonl BEFORE any observation row; one
+       kind:'contrast' row per declared run plus a final
+       kind:'contrast-summary' row.
+     - The Postgres DSN is read ONLY from POSTGRES_TEST_URL or
+       GSD_WAL_TRACE_PG_URL — never from argv, never written to a row,
+       a filename or stdout. When no DSN is set or the server cannot be
+       reached, every declared run is recorded
+       {kind:'contrast', status:'not-exercisable', reason} and the tool
+       exits 0 — D-08's honest alternative, never a silent skip, never a
+       fabricated pass.
+     - --audit-redaction scans every *.jsonl / *.md under --out (default:
+       the 167 phase evidence directory, resolved from the glob pinned in
+       DEFAULT_AUDIT_GLOB below, so 167-12 can call it without repeating
+       the flag) for a raw uuid-shaped 36-char id or a
+       postgres(ql)://user:pass@ DSN, prints file names and match kinds
+       only, and exits 1 on any hit.
+     - Zero installs: node: built-ins only; the existing `pg` dependency
+       is imported lazily inside the run path, only when a DSN is present
+       (T-167-SC). The batch recipe per declared run replays the proven
+       161/165 contrast cell: GSD_WAL_TRACE=1 GSD_WAL_TRACE_RUNS=1
+       node --test test/wal-visibility-trace.test.mjs under the pair's
+       source engine, DSN forwarded to the child as env secret only.
+
+   Import-safe: importing this module never executes a verb (the
+   invokedDirectly guard below). Exported main(argv) drops a leading
+   `contrast` token per the dispatch contract pinned in 167-05 (the
+   qualify.mjs router keeps the verb in the argv it forwards; a direct
+   call starts with a flag, so there is nothing to drop).
+   ===================================================================== */
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const DEFAULT_AUDIT_GLOB = '.planning/phases/167-*/evidence';
+const ROWS_FILE = 'contrast.jsonl';
+const HARNESS = 'test/wal-visibility-trace.test.mjs';
+const PG_PROBE_TIMEOUT_MS = 5000;
+const DSN_ENV_KEYS = Object.freeze(['POSTGRES_TEST_URL', 'GSD_WAL_TRACE_PG_URL']);
+
+/* Named refusal: the declaration is the predeclared table. Any disagreement
+   between the `Runs:` count and the pair lines makes the batch impossible —
+   that throw is what makes a post-hoc table impossible. */
+class DeclarationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'DeclarationError';
+  }
+}
+
+export function parseDeclaration(text) {
+  const runsMatch = text.match(/^Runs:\s*(\d+)\s*$/m);
+  if (!runsMatch) {
+    throw new DeclarationError('decision file has no `Runs: <n>` line — the contrast table cannot be declared after the first observation (Q3/D-08)');
+  }
+  const runs = Number(runsMatch[1]);
+  if (!Number.isInteger(runs) || runs < 1) {
+    throw new DeclarationError(`\`Runs: ${runsMatch[1]}\` is not a positive integer`);
+  }
+  const pairs = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const m = raw.match(/^-\s*(\S+?)\s*->\s*(\S+?)\s*:\s*(.+?)\s*$/);
+    if (!m) continue;
+    const source = m[1];
+    const target = m[2];
+    for (const engine of [source, target]) {
+      if (engine !== 'sqlite' && engine !== 'pg') {
+        throw new DeclarationError(`pair "${source}->${target}" names an unknown engine "${engine}" (expected sqlite/pg)`);
+      }
+    }
+    if (source === target) {
+      throw new DeclarationError(`pair "${source}->${target}" is not dual-engine`);
+    }
+    pairs.push({ source, target, pair: `${source}->${target}`, discriminates: m[3] });
+  }
+  if (pairs.length !== runs) {
+    throw new DeclarationError(`declared pair count (${pairs.length}) disagrees with \`Runs: ${runs}\` — exactly ${runs} pair line(s) must be predeclared`);
+  }
+  return { runs, pairs };
+}
+
+const DSN_RE = /\bpostgres(?:ql)?:\/\/[^\s:@'"]+:[^\s@'"]+@/gi;
+const UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+
+/* Pure redaction scanner (T-167-20): returns the offending matches for a raw
+   uuid-shaped 36-char id and for a postgres(ql)://user:pass@ DSN. */
+export function scanForSecrets(text) {
+  const hits = [];
+  for (const m of text.matchAll(DSN_RE)) hits.push({ kind: 'dsn', match: m[0], index: m.index });
+  for (const m of text.matchAll(UUID_RE)) hits.push({ kind: 'uuid', match: m[0], index: m.index });
+  return hits.sort((a, b) => a.index - b.index);
+}
+
+function usageText() {
+  return `usage: node scripts/qualify/pg-contrast.mjs --decision <decision.md> --candidate <sha> --out <dir>
+       node scripts/qualify/pg-contrast.mjs --audit-redaction [--out <dir>]   (default: ${DEFAULT_AUDIT_GLOB}/)
+
+The dual-engine contrast batch (Phase 167 D-08). The batch shape is
+predeclared in the Q3 decision file: a \`Runs: <n>\` line plus exactly n
+pair lines \`- sqlite->pg: what the pair discriminates\`. Declaration rows
+are appended to <out>/contrast.jsonl before any observation row.
+
+The Postgres DSN is read ONLY from POSTGRES_TEST_URL or
+GSD_WAL_TRACE_PG_URL — never from argv — and is never written to a row,
+a filename or stdout. When no DSN is set or the server cannot be reached,
+every declared run is recorded {kind:'contrast', status:'not-exercisable',
+reason} and the tool exits 0 (D-08's honest alternative).
+
+--audit-redaction scans every *.jsonl/*.md under --out (default:
+${DEFAULT_AUDIT_GLOB}/) for a raw uuid-shaped 36-char id or a
+postgres(ql)://user:pass@ DSN, prints file names and match kinds only, and
+exits 1 on any hit. A run batch without --out is refused (exit 2).`;
+}
+
+function parseArgs(args) {
+  const flags = { audit: false, decision: null, candidate: null, out: null };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--audit-redaction') {
+      flags.audit = true;
+      continue;
+    }
+    if (a === '--decision' || a === '--candidate' || a === '--out') {
+      const value = args[i + 1];
+      if (!value || value.startsWith('--')) return { error: `missing value for ${a}` };
+      flags[a.slice(2)] = value;
+      i++;
+      continue;
+    }
+    return { error: `unknown argument: ${a}` };
+  }
+  return { value: flags };
+}
+
+function sha256File(file) {
+  if (!fs.existsSync(file)) return 'absent';
+  return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function relToRoot(file) {
+  return path.relative(REPO_ROOT, file);
+}
+
+function gitHead() {
+  const r = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' });
+  return r.status === 0 ? String(r.stdout || '').trim() : null;
+}
+
+/* The DSN crosses only here: env-only read (T-167-20). */
+function dsnFromEnv() {
+  for (const key of DSN_ENV_KEYS) {
+    const value = process.env[key];
+    if (value) return value;
+  }
+  return '';
+}
+
+/* Lazy pg import (T-167-SC): reached only when a DSN is present. The probe
+   never returns the driver error message — only its code — so no connection
+   detail can reach a row or stdout. */
+async function probePg(dsn) {
+  const { Pool } = await import('pg');
+  const pool = new Pool({ connectionString: dsn, max: 2, connectionTimeoutMillis: PG_PROBE_TIMEOUT_MS });
+  try {
+    await pool.query('select 1');
+    return { ok: true, pool };
+  } catch (err) {
+    try {
+      await pool.end();
+    } catch {
+      /* pool already dead — nothing left to clean */
+    }
+    return { ok: false, code: err.code || 'CONNECTION_FAILED' };
+  }
+}
+
+/* Child env for the harness: a filtered copy with every DSN-bearing variable
+   stripped; the recipe vars are set explicitly below. The DSN itself is
+   forwarded ONLY to pg-backend children, only via env. */
+function harnessEnv() {
+  const env = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key === 'POSTGRES_TEST_URL' || key === 'DB_URL' || key.startsWith('GSD_WAL_TRACE')) continue;
+    env[key] = value;
+  }
+  return env;
+}
+
+/* One declared run = one proven contrast-cell recipe (161/165):
+   GSD_WAL_TRACE=1 GSD_WAL_TRACE_RUNS=1 GSD_WAL_TRACE_HELD_MODE=tx
+   GSD_WAL_TRACE_HOLD_MS=0 GSD_WAL_TRACE_OUT=<fresh path>
+   GSD_WAL_TRACE_BACKEND=<source engine> node --test <harness>. */
+function runHarness(declarationRun, outDir, dsn) {
+  const stamp = String(declarationRun.run).padStart(2, '0');
+  const runsArtifact = path.join(outDir, `contrast-run-${stamp}.runs.jsonl`);
+  const stdioArtifact = path.join(outDir, `contrast-run-${stamp}.out.jsonl`);
+  const env = {
+    ...harnessEnv(),
+    GSD_WAL_TRACE: '1',
+    GSD_WAL_TRACE_RUNS: '1',
+    GSD_WAL_TRACE_HELD_MODE: 'tx',
+    GSD_WAL_TRACE_HOLD_MS: '0',
+    GSD_WAL_TRACE_OUT: runsArtifact,
+    GSD_WAL_TRACE_BACKEND: declarationRun.source,
+  };
+  if (declarationRun.source === 'pg') env.GSD_WAL_TRACE_PG_URL = dsn;
+  const startedAtMs = Date.now();
+  const child = spawnSync(process.execPath, ['--test', HARNESS], {
+    cwd: REPO_ROOT,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+  });
+  const durationSec = Math.round((Date.now() - startedAtMs) / 100) / 10;
+  /* stdio capture is a *.jsonl artifact so --audit-redaction scans it too. */
+  fs.writeFileSync(
+    stdioArtifact,
+    `${JSON.stringify({
+      kind: 'contrast-stdio',
+      run: declarationRun.run,
+      pair: declarationRun.pair,
+      direction: declarationRun.direction,
+      command: `GSD_WAL_TRACE=1 GSD_WAL_TRACE_RUNS=1 GSD_WAL_TRACE_HELD_MODE=tx GSD_WAL_TRACE_HOLD_MS=0 GSD_WAL_TRACE_BACKEND=${declarationRun.source} node --test ${HARNESS}`,
+      exitCode: child.status,
+      signal: child.signal,
+      stdout: child.stdout ?? '',
+      stderr: child.stderr ?? '',
+    })}\n`,
+  );
+  return { exitCode: child.status ?? -1, signal: child.signal, runsArtifact, stdioArtifact, durationSec };
+}
+
+function notExercisableRow(declarationRun, reason, candidate) {
+  return {
+    kind: 'contrast',
+    run: declarationRun.run,
+    engine: declarationRun.source,
+    pair: declarationRun.pair,
+    direction: declarationRun.direction,
+    discriminates: declarationRun.discriminates,
+    status: 'not-exercisable',
+    reason,
+    candidate,
+    timestamp: new Date().toISOString(),
+  };
+}
+
+async function runBatch(flags) {
+  if (!flags.out || !flags.decision || !flags.candidate) {
+    console.error(usageText());
+    return 2;
+  }
+  const decisionPath = path.resolve(flags.decision);
+  if (!fs.existsSync(decisionPath) || !fs.statSync(decisionPath).isFile()) {
+    console.error(`pg-contrast: decision file not found: ${flags.decision}`);
+    return 2;
+  }
+  /* The refusal happens BEFORE any row is written: a batch whose declared
+     table is absent or self-inconsistent writes nothing (167-08 done). */
+  let declaration;
+  try {
+    declaration = parseDeclaration(fs.readFileSync(decisionPath, 'utf8'));
+  } catch (err) {
+    console.error(`pg-contrast: ${err.name}: ${err.message}`);
+    return 1;
+  }
+  const outDir = path.resolve(flags.out);
+  fs.mkdirSync(outDir, { recursive: true });
+  const rowsPath = path.join(outDir, ROWS_FILE);
+  const candidate = flags.candidate;
+  const head = gitHead();
+  const startedAt = new Date().toISOString();
+  const append = row => fs.appendFileSync(rowsPath, `${JSON.stringify(row)}\n`);
+
+  /* (1) Declaration rows first — the ordering 167-12's own test asserts. */
+  for (const declaredRun of declaration.pairs) {
+    const run = declaration.pairs.indexOf(declaredRun) + 1;
+    append({
+      kind: 'contrast-declaration',
+      run,
+      engine: declaredRun.source,
+      pair: declaredRun.pair,
+      direction: declaredRun.direction,
+      discriminates: declaredRun.discriminates,
+      runs: declaration.runs,
+      decision: flags.decision,
+      candidate,
+      startedAt,
+    });
+  }
+
+  let observed = 0;
+  let notExercisable = 0;
+
+  /* (2) D-08 honest alternative: no DSN at all → every declared run is
+     recorded not-exercisable with a reason, exit 0. */
+  const dsn = dsnFromEnv();
+  if (!dsn) {
+    for (const declaredRun of declaration.pairs) {
+      const run = declaration.pairs.indexOf(declaredRun) + 1;
+      append(
+        notExercisableRow(
+          { ...declaredRun, run },
+          'no Postgres DSN in env (POSTGRES_TEST_URL / GSD_WAL_TRACE_PG_URL both unset) — D-08 honest alternative',
+          candidate,
+        ),
+      );
+      notExercisable++;
+    }
+  } else {
+    const probe = await probePg(dsn);
+    if (!probe.ok) {
+      for (const declaredRun of declaration.pairs) {
+        const run = declaration.pairs.indexOf(declaredRun) + 1;
+        append(notExercisableRow({ ...declaredRun, run }, `pg probe failed (code ${probe.code}) — D-08 honest alternative`, candidate));
+        notExercisable++;
+      }
+    } else {
+      /* (3) Real batch: one observed row per declared run, then the pool is
+         closed (probe-only usage — the harness children hold their own
+         connections). */
+      try {
+        for (const declaredRun of declaration.pairs) {
+          const run = declaration.pairs.indexOf(declaredRun) + 1;
+          const result = runHarness({ ...declaredRun, run }, outDir, dsn);
+          append({
+            kind: 'contrast',
+            run,
+            engine: declaredRun.source,
+            pair: declaredRun.pair,
+            direction: declaredRun.direction,
+            discriminates: declaredRun.discriminates,
+            observed: true,
+            exitCode: result.exitCode,
+            signal: result.signal,
+            artifact: relToRoot(result.runsArtifact),
+            stdioArtifact: relToRoot(result.stdioArtifact),
+            sha256: sha256File(result.runsArtifact),
+            durationSec: result.durationSec,
+            candidate,
+            timestamp: new Date().toISOString(),
+          });
+          observed++;
+        }
+      } finally {
+        try {
+          await probe.pool.end();
+        } catch {
+          /* pool already dead — nothing left to clean */
+        }
+      }
+    }
+  }
+
+  append({
+    kind: 'contrast-summary',
+    runs: declaration.runs,
+    observed,
+    notExercisable,
+    candidate,
+    head,
+    headMatchesCandidate: Boolean(head && head === candidate),
+    decision: flags.decision,
+    startedAt,
+    finishedAt: new Date().toISOString(),
+  });
+  console.log(
+    `pg-contrast: ${observed} observed / ${notExercisable} not-exercisable of ${declaration.runs} declared run(s) — rows appended to ${relToRoot(rowsPath)}`,
+  );
+  return 0;
+}
+
+/* Redaction audit (T-167-20): scans every *.jsonl / *.md under the target,
+   prints ONLY file names and match kinds — never the matched text — and
+   exits 1 on any hit. */
+function defaultAuditDir() {
+  try {
+    const matches = fs.globSync(DEFAULT_AUDIT_GLOB, { cwd: REPO_ROOT });
+    if (matches.length) return path.resolve(REPO_ROOT, matches.sort()[0]);
+  } catch {
+    /* globSync unavailable on this runtime — treated as no default directory */
+  }
+  return null;
+}
+
+function auditRedaction(flags) {
+  let target;
+  if (flags.out) {
+    target = path.resolve(flags.out);
+  } else {
+    target = defaultAuditDir();
+    if (!target) {
+      console.error(`pg-contrast: --audit-redaction needs --out <dir> (no default directory matched ${DEFAULT_AUDIT_GLOB})`);
+      return 1;
+    }
+  }
+  if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) {
+    console.error(`pg-contrast: audit target not found: ${flags.out || target}`);
+    return 1;
+  }
+  const files = [];
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(jsonl|md)$/.test(entry.name)) files.push(full);
+    }
+  };
+  walk(target);
+  let hits = 0;
+  for (const file of files.sort()) {
+    for (const hit of scanForSecrets(fs.readFileSync(file, 'utf8'))) {
+      hits++;
+      console.log(`leak: ${relToRoot(file)}: ${hit.kind}`);
+    }
+  }
+  console.log(`redaction audit: ${files.length} file(s) scanned under ${flags.out || `${DEFAULT_AUDIT_GLOB}/`} — ${hits} hit(s)`);
+  return hits > 0 ? 1 : 0;
+}
+
+/* Dispatch contract (167-05): the qualify.mjs router keeps the verb token in
+   the argv it forwards, so a leading `contrast` is dropped here; a direct
+   call starts with a flag and keeps everything. */
+export async function main(argv) {
+  const args = argv[0] === 'contrast' ? argv.slice(1) : argv.slice();
+  const parsed = parseArgs(args);
+  if (parsed.error || args.length === 0) {
+    if (parsed.error) console.error(`pg-contrast: ${parsed.error}`);
+    console.error(usageText());
+    return 2;
+  }
+  if (parsed.value.audit) return auditRedaction(parsed.value);
+  return runBatch(parsed.value);
+}
+
+const invokedDirectly = Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
+if (invokedDirectly) {
+  main(process.argv.slice(2)).then(code => {
+    process.exitCode = Number(code) || 0;
+  });
+}

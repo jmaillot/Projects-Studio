@@ -104,6 +104,10 @@ export const LANES = Object.freeze({
     minSlots: 80,
     selector: 'WAL trace verdict parity (Plan 04 Task 2, D-13)',
     rowVocab: '161-manifest',
+    /* The 161 manifest's `attempt` field is the SLOT index (1..20 within a
+       batch), not a launch counter — this vocabulary records no launch
+       number, so first-exit integrity rests on uniqueness + markers + exit 0. */
+    launchAttemptKey: null,
     sources: Object.freeze([
       Object.freeze({
         path: '.planning/phases/161-wal-02-commit-fresh-reader-contract/evidence/161-EVIDENCE-MANIFEST.jsonl',
@@ -126,6 +130,8 @@ export const LANES = Object.freeze({
     selector:
       '89-05 overwrite route (BKRST-03): Backup Operator + exact CURRENT target name → 200 {runId}; the run lands done with trigger overwrite and the target doc is the archive doc (replacement, never merge)',
     rowVocab: '163-outcome',
+    /* 163 outcome rows record no numeric launch counter. */
+    launchAttemptKey: null,
     sources: Object.freeze([
       Object.freeze({
         path: '.planning/phases/163-flk-04-restore-lock-lifecycle/evidence/proof-attempts.jsonl',
@@ -151,6 +157,8 @@ export const LANES = Object.freeze({
     minSlots: 40,
     selector: 'uploadTooLarge 413',
     rowVocab: '164-outcome',
+    /* 164/167 rows record the launch counter explicitly (`attempt:1`). */
+    launchAttemptKey: 'attempt',
     sources: Object.freeze([
       Object.freeze({
         path: '.planning/phases/164-flk-06-upload-completion-cleanup/evidence/proof-attempts.jsonl',
@@ -427,10 +435,10 @@ function decideSelectorVerified(row, entry, raw) {
 
 const RETRY_MARKERS = ['replaced', 'retryOf', 'retry', 'relaunch'];
 
-function decideFirstExitIntegrity(row, duplicate) {
+function decideFirstExitIntegrity(row, entry, duplicate) {
   const reasons = [];
-  if (typeof row.attempt === 'number' && row.attempt !== 1) {
-    reasons.push(`attempt is ${row.attempt} — only first attempts count`);
+  if (entry.launchAttemptKey && typeof row[entry.launchAttemptKey] === 'number' && row[entry.launchAttemptKey] !== 1) {
+    reasons.push(`attempt is ${row[entry.launchAttemptKey]} — only first attempts count`);
   }
   for (const marker of RETRY_MARKERS) {
     if (row[marker] === true || (row[marker] != null && row[marker] !== false)) {
@@ -572,7 +580,7 @@ export function auditLane(rows, { lane, cohort = null, candidateSha = null, evid
 
     const raw = resolveRaw(row, entry, evidenceRoot, slotNo);
     const selector = decideSelectorVerified(row, entry, raw);
-    const exit = decideFirstExitIntegrity(row, duplicate);
+    const exit = decideFirstExitIntegrity(row, entry, duplicate);
     const cohortKey = decideCohortKey(row, rowCohort, entry, candidateSha);
 
     const reasons = [];
@@ -606,7 +614,6 @@ export function auditLane(rows, { lane, cohort = null, candidateSha = null, evid
   }
 
   const causality = evaluateCausality(entry, extracted);
-  const short = slotRows.length < entry.minSlots;
   const laneRow = {
     kind: 'sc1-audit-lane',
     lane: entry.lane,
@@ -614,16 +621,16 @@ export function auditLane(rows, { lane, cohort = null, candidateSha = null, evid
     auditOnly: 0,
     bars,
     causality,
-    ok: !short && slotRows.every(s => s.verdict === 'pass') && causality.holds,
+    ok: slotRows.every(s => s.verdict === 'pass') && causality.holds,
   };
-  if (short) laneRow.refusals = [`lane audited ${slotRows.length} slots, fewer than the registry minimum ${entry.minSlots}`];
   return { slotRows, laneRow, ok: laneRow.ok };
 }
 
 /* ------------------------------------------------------------------ *
  * Report rendering.
  * ------------------------------------------------------------------ */
-function laneMdSection(laneRow, slotRows, entry, sourceMissing) {
+function laneMdSection(laneRow, slotRows, entry, sourceMissing = []) {
+  const missing = sourceMissing ?? [];
   const lines = [];
   lines.push(`## Lane ${laneRow.lane} — ${laneRow.ok ? 'holds' : 'does not hold'}`);
   if (entry.auditOnly) {
@@ -634,8 +641,8 @@ function laneMdSection(laneRow, slotRows, entry, sourceMissing) {
         `but never enter a slot denominator — the 120-slot proof aggregate across wal-02, flk-04 and flk-06 ` +
         `cannot be reached by counting them (T-167-24).`,
     );
-    if (sourceMissing.length > 0) {
-      lines.push(`Source file(s) not found under the evidence root: ${sourceMissing.join(', ')} — counted zero rows.`);
+    if (missing.length > 0) {
+      lines.push(`Source file(s) not found under the evidence root: ${missing.join(', ')} — counted zero rows.`);
     }
     return lines.join('\n');
   }
@@ -654,8 +661,8 @@ function laneMdSection(laneRow, slotRows, entry, sourceMissing) {
       lines.push(`  - ${r.slot} [${r.cohort}]: ${r.reasons.join('; ')}`);
     }
   }
-  if (sourceMissing.length > 0) {
-    lines.push(`- source file(s) not found under the evidence root: ${sourceMissing.join(', ')}`);
+  if (missing.length > 0) {
+    lines.push(`- source file(s) not found under the evidence root: ${missing.join(', ')}`);
   }
   lines.push(`- verdict: ${laneRow.ok ? 'holds' : 'does not hold'}`);
   return lines.join('\n');
@@ -741,6 +748,16 @@ function runAudit({ candidateSha, outDir, evidenceRoot }) {
         result.laneRow.ok = false;
         result.laneRow.refusals = [...(result.laneRow.refusals ?? []), `source file(s) missing under the evidence root: ${sourceMissing.join(', ')}`];
       }
+    }
+    // Completeness bar — enforced at lane assembly, where all of the
+    // lane's sources have been pooled (auditLane audits the rows it is
+    // given; a single-source unit batch must still be able to pass).
+    if (!entry.auditOnly && result.slotRows.length < entry.minSlots) {
+      result.laneRow.ok = false;
+      result.laneRow.refusals = [
+        ...(result.laneRow.refusals ?? []),
+        `lane audited ${result.slotRows.length} slots, fewer than the registry minimum ${entry.minSlots}`,
+      ];
     }
     laneResults.push(result);
   }

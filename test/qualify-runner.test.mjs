@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -213,6 +214,55 @@ test('executeSlot: argv-array spawn (never a shell), raw logs written, exit fact
   assert.equal(red.code, 3);
   assert.throws(() => executeSlot({ argv: 'node -e "x"', env: {}, slotDir: d }), /argv must be a non-empty array/);
   assert.throws(() => executeSlot({ argv: ['node'], env: {}, slotDir: d }), /argv must be a non-empty array/);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('buildSlotInvocation: every adapter argv is shell-free — no shell program, no -c flag, no command substitution', async () => {
+  const d = tmp();
+  const caseLock = await getCaseLock();
+  const invocations = [
+    buildSlotInvocation('wal-02', 1, { cohort: 'SQLite/WAL-SEQ', mode: 'seq', slotDir: d, parentEnv: { PATH: '/usr/bin' } }),
+    buildSlotInvocation('wal-02', 1, { cohort: 'PG/WAL-PAIR', mode: 'pair', slotDir: d, parentEnv: { PATH: '/usr/bin', GSD_WAL_TRACE_PG_URL: 'postgres://secret@h/db' } }),
+    buildSlotInvocation('flk-04', 1, { cohort: 'c', slotDir: d, caseLock }),
+    buildSlotInvocation('flk-06', 1, { cohort: 'c', slotDir: d, parentEnv: { PATH: '/usr/bin' } }),
+  ];
+  for (const { argv } of invocations) {
+    assert.equal(argv[0], 'node', 'argv[0] is the node token (executeSlot maps it to process.execPath)');
+    for (const el of argv) {
+      assert.doesNotMatch(el, /`/, `backtick in argv element: ${el}`);
+      assert.doesNotMatch(el, /\$\(/, `command substitution in argv element: ${el}`);
+      assert.doesNotMatch(el, /(?:^|\s)-c(?:\s|$)/, `shell -c flag in argv element: ${el}`);
+      if (/[;|&]/.test(el)) {
+        assert.match(el, /^--test-name-pattern=/, 'shell metacharacters may only appear inside the sealed anchored selector (single argv element, never shell-interpreted)');
+      }
+    }
+    assert.equal(argv.some(el => ['sh', 'bash', 'dash', 'sh.exe'].includes(el)), false, 'no shell program in argv');
+  }
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('parseTapSummary on real temp test files: a 1-case file is tests:1/pass:1/fail:0; a 2-case file is a selector violation', () => {
+  const d = tmp();
+  /* Minimal child env: strip the runner-injected NODE_TEST_CONTEXT, which
+   * makes a nested `node --test` refuse to run files ("run() called
+   * recursively"). The child gets PATH/HOME only — same philosophy as the
+   * runner's lane-scoped env. */
+  const childEnv = { PATH: process.env.PATH, HOME: process.env.HOME };
+  const one = path.join(d, 'one.test.mjs');
+  fs.writeFileSync(one, "import test from 'node:test';\ntest('single named case', () => {});\n");
+  const r1 = spawnSync(process.execPath, ['--test', one], { encoding: 'utf8', env: childEnv });
+  const tap1 = parseTapSummary(r1.stdout);
+  assert.equal(tap1.tests, 1);
+  assert.equal(tap1.pass, 1);
+  assert.equal(tap1.fail, 0);
+  assert.equal(tapSingleCaseProblem(tap1), null);
+
+  const two = path.join(d, 'two.test.mjs');
+  fs.writeFileSync(two, "import test from 'node:test';\ntest('first case', () => {});\ntest('second case', () => {});\n");
+  const r2 = spawnSync(process.execPath, ['--test', two], { encoding: 'utf8', env: childEnv });
+  const tap2 = parseTapSummary(r2.stdout);
+  assert.equal(tap2.tests, 2);
+  assert.match(tapSingleCaseProblem(tap2), /exactly one case/, 'a 2-case file is reported as a selector violation');
   fs.rmSync(d, { recursive: true, force: true });
 });
 

@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 167
 current_phase_name: Integrated Qualification & Ledger Closure
 status: executing
-stopped_at: Completed 167-05-PLAN.md
-last_updated: "2026-12-09T11:36:39.196Z"
-state_head: 387ea0eb3045fb18ddf6fa93b84dbdd59b214e13
+stopped_at: Completed 167-06-PLAN.md
+last_updated: "2026-12-09T12:01:10.911Z"
+state_head: d5183750ff20393587e9a8a9856e88284dc1ad2b
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 50
-  completed_plans: 39
+  completed_plans: 40
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 6 of 15 (05 executed; next plan without a SUMMARY — 167-06; 01–05, 08, 09 executed, 04 ran out of numeric order)
+**Plan:** 7 of 15 (05 executed; next plan without a SUMMARY — 167-06; 01–05, 08, 09 executed, 04 ran out of numeric order)
 **Status:** Ready to execute
 
 **Progress:**[██████░░░░] 63%
@@ -75,6 +75,7 @@ progress:
 | Phase 167 P04 | 1 min | 2 tasks | 2 files |
 | Phase 167 P05 | 3 min | 2 tasks | 4 files |
 | Phase 167 P05 | 3 min | 2 tasks | 4 files |
+| Phase 167 P06 | 16m | 3 tasks | 8 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -133,6 +134,7 @@ progress:
 - [Phase 167]: Verb map fixed and frozen from 167-05: lane/contrast/audit-sc1 declared before their modules exist — later plans may not edit scripts/qualify.mjs; 167-10 asserts every declared verb resolves pre-seal
 - [Phase 167]: Seal pins not-yet-written inputs honestly as {missing:true}+missingInputs (lane-runner until 167-07); real seal in 167-10 asserts missingInputs === []
 - [Phase 167]: Dispatch contract: target main(argv) gets argv verbatim with the verb kept (proof-gate selects on it, others drop it); proof/verify-ledger routing proven with stub modules only
+- [Phase 167]: Aggregate proof gate scopes bars per lane (167-11/12 sets); locateVerbatim records the raw source slice; verify-ledger gained --sealed-prefix-file for 167-15's post-commit re-assertion
 
 ### Todos
 
@@ -147,8 +149,8 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T11:36:21.485Z
-**Stopped at:** Completed 167-05-PLAN.md
+**Last session:** 2026-12-09T12:01:10.689Z
+**Stopped at:** Completed 167-06-PLAN.md
 **Resume file:** None
 
 **Last action:** 167-05-SUMMARY.md written (2/2 tasks, qualify entry + one-shot seal committed, 13/13 tests green)

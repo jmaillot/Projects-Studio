@@ -1014,8 +1014,12 @@ MAIL_FROM_NAME=Projects Studio
 - `MAIL_FROM` must be an address the SMTP server allows you to send from. Some providers
   require it to match `SMTP_USER`.
 - `MAIL_REPLY_TO` (optional) sets the Reply-To header on outgoing mail. Three behaviors,
-  verified in `test/email-outbox.test.mjs`: a **valid address** is required (otherwise
-  sending is refused with `MAIL_REPLY_TO must be a valid email address`), a **configured**
+  verified in `test/email-outbox.test.mjs`: a **valid address** is required — an invalid
+  value disables the mailer at boot (`mailer.js` records `MAIL_REPLY_TO must be a valid
+  email address` as the config error), the startup log names that exact error
+  (`invite email: disabled — MAIL_REPLY_TO must be a valid email address`), the invitation
+  email is not sent, and notification/alert email kinds are silently skipped rather than
+  thrown, because every enqueue path is gated on `MAILER.enabled`. A **configured**
   address emits `Reply-To` on every outgoing email, and **unset** (the default) sends no
   Reply-To header at all. Set it when replies should reach a human inbox instead of the
   sending address.
@@ -1226,8 +1230,18 @@ image: ghcr.io/jmaillot/projects-studio@sha256:<index-digest>
 Read the current digest after a release with
 `docker buildx imagetools inspect ghcr.io/jmaillot/projects-studio:latest` (or
 the `docker pull` digest line). The compose file itself makes no other
-assumption, and the compose config test asserts the repo prefix only, never a
-tag value.
+assumption, and the compose config test (`test/compose-config.test.mjs`)
+requires the app `image:` line to carry an explicit `:tag` or an `@sha256:`
+digest — a tagless line and the stale `:3.18` pin are both refused, so the
+pin cannot silently regress.
+
+**The production update path is one and only this:** take a backup
+(`./backup.sh`), then `docker compose pull && docker compose up -d` — pull
+the freshly published `:latest` and recreate — and confirm with
+`docker compose ps` plus a `curl` of `/api/health`. The checkout-build recipe
+below is the **local compose/Dockerfile development path only**: `--build`
+builds the image from the checkout, which is how you iterate on the compose
+file or the Dockerfile itself, never how a production release is consumed.
 
 ```sh
 cd /opt/projects

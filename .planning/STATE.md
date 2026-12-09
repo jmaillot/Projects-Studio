@@ -30,8 +30,8 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 13 of 15 (01–12 executed; 167-13 re-executed to GREEN after the owner Q13 Combo decision — supersession #8 at f2178433, SC1 audit exit 0, proof-verdict row appended)
-**Status:** EXECUTING — 167-14 (ledger close) may now cite the green verdict
+**Plan:** 14 of 15 (01–12 executed; 167-13 re-executed to GREEN after the owner Q13 Combo decision — supersession #8 at f2178433, SC1 audit exit 0, proof-verdict row appended; 167-14 executed with owner Q14 Option A — supersession #9 at 20881f73, ledger verified green)
+**Status:** EXECUTING — 167-15 (close amendments) is the last plan
 
 **Progress:**[██████░░░░] 63%
 
@@ -148,6 +148,7 @@ progress:
 - [Phase 167]: Q6 Route A (owner): instrument-name collision — a test NAME contained the literal '# SKIP', making the sealed extraction nondeterministic; fixed name-only (c41da990), seal superseded again per Q5 procedure, false-positive allowance line removed
 - [Phase 167]: 167-10 GATE GREEN at sealed candidate c41da9907b2050ca326ab3185ecbe36376e22472: 3528/3494/0/34, exit 0, multiset digest 7b68e6aa…, allowance +2/-1 all named verbatim, D-06 EMPTY; re-frozen figures 3528/3494/34 ready for the QUAL-01 amendment in 167-15
 - [Phase 167 / 167-13]: owner Q13 Combo executed (2026-12-09) as ONE supersession #8 (fix commit f2178433, seal re-pinned, prior seal 85c66bdd preserved byte-exact): Route 3 — audit-sc1.mjs amended once (a) evidence-dir-relative rawPath resolves against the rows-file dir as second base (the seam lived in the auditor alone; proof-gate.mjs untouched), (b) node --test spec-reporter ✔/✖/skip lines + ℹ footers parse as TAP-equivalent evidence points, (c) a single-ratified-waiver registry — 3 regression tests, Q1-style pre/post digest receipts (proof-gate + lane-runner digests unchanged); Route 1 — the three requal batches re-run and re-keyed to f2178433 (flk-04 20/20, flk-06 20/20 + proof-load, wal-02 80/80 four cohorts, PG cohorts via per-slot fresh containers with --slot-start + select-1 gate), all proof gates PASS, prior 85c66bdd rows + halted refusal record superseded verbatim under evidence/superseded/; Route 2 — the 20 unrecoverable 163 raw logs are a named, bounded waiver (rawPresent honest false ×20 in the report, lane bars waived:20); NO waiver for the spec-reporter class (resolved by the fix: wal-02 selectorVerified 80/80) or the dual-candidate class (resolved by re-key: cohortKey 160/160). SC1 audit exit 0 GREEN — four lanes hold, 160/160 slot rows pass, causality holds all lanes; proof aggregate PROOF_AGGREGATE_OK — ONE proof-verdict row at f2178433, {lanes:3, slots:120}. QUAL-01/QUAL-02 complete. A PG/WAL-PAIR transient container-vehicle failure (slot 8, trace never written) was superseded verbatim per the Q12 precedent and the cohort re-ran fresh 20/20. No further supersession without a fresh owner decision.
+- [Phase 167 / 167-14]: owner Q14 Option A executed (2026-12-09) as supersession #9 (fix commit 20881f73, seal re-pinned, prior seal f2178433 preserved byte-exact at 167-SEAL-superseded-f2178433.json): the Wave-1 KINDS allowlist in retire.mjs was stale relative to the manifest the sealed plans produced — widened by exactly three kinds (provenance, sc1-waiver, proof-verdict-summary; the 18 refusal lines of the superseded verdict name nothing else), pin test updated in the SAME commit; the three retirement receipts (WAL-02 e7086cd7…, D89-01 faad086c…, FLK-03 fb8fc1ec…) verify green; verify-ledger {ok:true, appendOnly:true, pathSafety:true, redaction:clean} over 31 rows with the 30550-byte pre-append prefix (b768655f…) re-asserted non-vacuously via --sealed-prefix-file. QUAL-02 complete. No further supersession without a fresh owner decision.
 
 ### Todos
 
@@ -159,13 +160,14 @@ progress:
 
 - 167-12 Task-3 blocker RESOLVED (2026-12-09, owner Q12 rulings (a)+(c) ratified): supersession #7 executed — pg-contrast --run selector shipped (85c66bdd), seal re-pinned to 85c66bdd, redaction-audit scope/allowlist ruling recorded in the manifest. Contrast batch 6/6 observed green at 85c66bdd. WAL-02 80/80 gate-green at 43b7792a (dual-candidate record flagged in 167-12-SUMMARY for 167-13's cross-lane audit).
 - 167-13 RESOLVED GREEN (2026-12-09, owner Q13 Combo ratified and executed as supersession #8): SC1 audit exit 0 at seal f2178433eafab5e243d0604caa695281ea90929d — four lanes hold (160/160 slot rows; 20 waived per the ratified 163 raw-logs waiver, values honest), proof-verdict row appended ({lanes:3, slots:120}, audit holds). All four prior refusal classes resolved: spec-reporter vocabulary (auditor fix), rawPath base seam (auditor fix), dual-candidate keying (re-key re-runs), 163 raw logs (ratified waiver). 167-14 may run.
+- 167-14 EXECUTED (2026-12-09, owner Q14 Option A ratified and executed as supersession #9): verify-ledger honestly refused the Q13 manifest rows at close (18 lines — 15 provenance rows, the sc1-waiver, the proof-verdict-summary) because the Wave-1 KINDS allowlist was frozen before those plans produced their rows. Resolved by widening retire.mjs KINDS by exactly the three carried kinds (fix commit 20881f73, pin test same commit), supersession #9 re-sealed at 20881f734c6c086a0aecdd8c4ed31097d238c17d (prior seal preserved byte-exact), and the three retirement receipts verified green ({ok, appendOnly, pathSafety, redaction} all hold, 31 rows, 30550-byte pre-append prefix re-asserted). 167-15 may run.
 - 165-04 executed as designed BLOCKED and recorded honestly (2026-12-08): no fix-green candidate exists → launch-refused rows for candidate-seal/PG-contrast and proof-dispatch; release-sequencing `deferred` (no bump, no tag; orchestrator handles the AGENTS.md session release). Proof 20/20 + PG contrast 6/6 untouched. SC1–SC4 all OPEN — owner must extend watch budget, authorise an induced capture (D-06), or carry the gap
 
 ## Session Continuity
 
 **Last session:** 2026-12-09T22:40:00Z
-**Stopped at:** Completed 167-13-PLAN.md (re-executed to GREEN — Q13 Combo supersession #8, SC1 audit exit 0, proof-verdict row)
+**Stopped at:** Completed 167-14-PLAN.md (Q14 Option A — supersession #9 at 20881f73, retirement receipts verified green, ledger closed)
 
-**Last action:** 167-13-SUMMARY.md rewritten (status: complete): auditor fixes + regression tests (f2178433, digest receipts), supersession #8 (9125904d), re-key re-runs gate-green 120/120 (e1f291dc), SC1 audit GREEN + proof-verdict row (6b347726); STATE/ROADMAP updated
-**Next action:** 167-14 — the disposition ledger may cite the green verdict at seal f2178433eafab5e243d0604caa695281ea90929d; 167-15 unchanged
+**Last action:** 167-14-SUMMARY.md written (status: complete): KINDS widening fix (20881f73), supersession #9 (4dbcd6a1), ledger Task-2 evidence commit (3586ab84); STATE/ROADMAP updated
+**Next action:** 167-15 — the close amendments (QUAL-01 frozen-figure amendment, requirement-row amendments, prefix-record re-assertion via --sealed-prefix-file)
 **Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.

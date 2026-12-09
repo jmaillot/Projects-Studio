@@ -20,8 +20,11 @@ import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { assertRedacted } from '../scripts/qualify/retire.mjs';
+
 import {
   LANE_DEFAULTS,
+  appendRows,
   buildSlotInvocation,
   executeSlot,
   getCaseLock,
@@ -329,4 +332,155 @@ test('candidate validation (Q7 Route A): 40-hex git SHA accepted, 64-hex still a
   assert.ok(!isCandidateSha('c'.repeat(41)), '41-hex refused');
   assert.ok(!isCandidateSha(undefined), 'undefined refused');
   assert.equal(await main(['--lane', 'flk-04', '--slots', '1', '--cohort', 'c', '--candidate', 'zzz']), 2, 'non-hex candidate still exits 2 through main');
+});
+
+/* 167-11 regression (Q8 Option 1): the 41-true-lines bug. The durable-row
+ * call sites used to write `[assertRedacted({...})]` — assertRedacted
+ * returns a boolean, so every serialized row was the literal `true` and the
+ * proof files carried no evidence. The fix is assert-then-append: build the
+ * row, call assertRedacted(row) for its redaction guarantee, then append the
+ * ROW OBJECT. This round-trip proves a real appendRows write produces JSON
+ * lines that parse as objects — never `true` — for every lane's row shape. */
+test('appendRows round-trip (Q8 Option 1): durable rows serialize as objects, never the boolean true', () => {
+  const rowsAbs = path.join(tmp(), 'proof-roundtrip.jsonl');
+
+  /* The six fixed call sites' shapes: flk-04 session/intent/outcome,
+   * wal-02 outcome, flk-06 proof-intent/proof-outcome. */
+  const shapes = {
+    session: {
+      kind: 'session',
+      sessionId: '167-flk04-c',
+      boundary: 'FLK-04',
+      stage: '167-requal-proof',
+      wall: new Date().toISOString(),
+      cohort: '167-requal-flk04',
+      candidateSha: '0'.repeat(40),
+      basis: 'b',
+    },
+    intent: {
+      kind: 'intent',
+      attemptId: 'a',
+      sessionId: 's',
+      slot: 1,
+      attempt: 1,
+      boundary: 'FLK-04',
+      stage: '167-requal-proof',
+      slotConsumed: false,
+      wall: new Date().toISOString(),
+      cohort: '167-requal-flk04',
+      candidateSha: '0'.repeat(40),
+      basis: 'b',
+    },
+    'wal proof': {
+      kind: 'proof',
+      batch: 'batch',
+      attempt: 1,
+      engine: 'sqlite',
+      version: 'v',
+      machine: 'local',
+      cohort: 'c',
+      candidateSha: '0'.repeat(40),
+      recipe: 'r',
+      exitCode: 0,
+      durationSec: 1,
+      classification: 'normal',
+      operands: {},
+      artifact: 'a',
+      rawPath: 'p',
+      rawSha256: 'x',
+      stdoutSha256: 'x',
+      stderrSha256: 'x',
+      siblingVerification: 'n/a',
+      stopBarHit: false,
+      wall: 'w',
+      timestamp: 't',
+      note: 'n',
+    },
+    outcome: {
+      kind: 'outcome',
+      attemptId: 'a',
+      sessionId: 's',
+      slot: 1,
+      attempt: 1,
+      boundary: 'FLK-04',
+      stage: '167-requal-proof',
+      slotKind: 'proof-isolated-untraced',
+      slotConsumed: true,
+      wall: 'w',
+      cohort: '167-requal-flk04',
+      candidateSha: '0'.repeat(40),
+      exit: { code: 0, signal: null, durationMs: 5 },
+      tap: { matched: true, red: false, summary: { tests: 1, pass: 1, fail: 0 } },
+      slotResult: 'pass',
+      rawPath: 'p',
+      rawSha256: 'x',
+      stdoutSha256: 'x',
+      stderrSha256: 'x',
+      productSha256: {},
+      countsToward: '167 requalification (D-13) slot 1/20',
+      protocol: 'PROTOCOL.md',
+    },
+    'proof-intent': {
+      kind: 'proof-intent',
+      attemptId: 'a',
+      slot: 1,
+      attempt: 1,
+      boundary: 'FLK-06',
+      wall: 'w',
+      selector: 'uploadTooLarge 413',
+      stage: '167-requal-proof',
+      slotConsumed: false,
+      cohort: '167-requal-flk06',
+      candidateSha: '0'.repeat(40),
+      basis: 'b',
+      attest: { candidateHead: '0'.repeat(40) },
+    },
+    'proof-outcome': {
+      kind: 'proof-outcome',
+      attemptId: 'a',
+      slot: 1,
+      attempt: 1,
+      boundary: 'FLK-06',
+      wall: 'w',
+      selector: 'uploadTooLarge 413',
+      stage: '167-requal-proof',
+      slotConsumed: true,
+      cohort: '167-requal-flk06',
+      candidateSha: '0'.repeat(40),
+      countsToward: '167 requalification (D-13) slot 1/20',
+      exitCode: 0,
+      durationMs: 5,
+      tap: { tests: 1, pass: 1, fail: 0, skipped: 0, cancelled: 0 },
+      rawTail: 'ok 1 - x',
+      stderrTail: '',
+      rawPath: 'p',
+      rawSha256: 'x',
+      stdoutSha256: 'x',
+      stderrSha256: 'x',
+      instrumented: true,
+      seamStages: ['all'],
+      missingStages: [],
+      droppedObserverRows: 0,
+      fixContractOrderHolds: true,
+      attest: { candidateHead: '0'.repeat(40) },
+      node: process.version,
+      platform: `${process.platform}/${process.arch}`,
+    },
+  };
+
+  for (const [, row] of Object.entries(shapes)) {
+    assertRedacted(row); /* the redaction gate keeps its assert semantics */
+    appendRows(rowsAbs, [row]); /* the ROW OBJECT is appended — not its boolean */
+  }
+
+  const lines = fs.readFileSync(rowsAbs, 'utf8').trim().split('\n');
+  assert.equal(lines.length, Object.keys(shapes).length, 'one line per row');
+  for (const [i, line] of lines.entries()) {
+    const parsed = JSON.parse(line);
+    assert.equal(typeof parsed, 'object', `line ${i + 1} parses as an object, not ${JSON.stringify(parsed)}`);
+    assert.notEqual(parsed, true, `line ${i + 1} is a real row, not the literal true`);
+    assert.ok(parsed.kind, `line ${i + 1} carries its kind key`);
+  }
+  const kinds = lines.map(l => JSON.parse(l).kind);
+  assert.deepEqual(kinds, ['session', 'intent', 'proof', 'outcome', 'proof-intent', 'proof-outcome']);
 });

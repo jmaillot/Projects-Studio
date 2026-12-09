@@ -319,7 +319,7 @@ function relToRows(rowsAbs, target) {
   return path.relative(path.dirname(rowsAbs), target).split(path.sep).join('/');
 }
 
-function appendRows(rowsAbs, rows) {
+export function appendRows(rowsAbs, rows) {
   fs.mkdirSync(path.dirname(rowsAbs), { recursive: true });
   const text = rows.map(r => `${JSON.stringify(r)}\n`).join('');
   fs.appendFileSync(rowsAbs, text);
@@ -416,18 +416,18 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
   if (lane === 'flk-04') {
     /* One session row per batch, in 163's vocabulary. */
     const sessionId = `167-flk04-${cohortSlug}-${Date.now()}`;
-    appendRows(rowsAbs, [
-      assertRedacted({
-        kind: 'session',
-        sessionId,
-        boundary: 'FLK-04',
-        stage: '167-requal-proof',
-        wall: wall(),
-        cohort,
-        candidateSha,
-        basis: '167 requalification batch (D-13) — 163 argv replayed, reader preload NOT attached',
-      }),
-    ]);
+    const sessionRow = {
+      kind: 'session',
+      sessionId,
+      boundary: 'FLK-04',
+      stage: '167-requal-proof',
+      wall: wall(),
+      cohort,
+      candidateSha,
+      basis: '167 requalification batch (D-13) — 163 argv replayed, reader preload NOT attached',
+    };
+    assertRedacted(sessionRow);
+    appendRows(rowsAbs, [sessionRow]);
   }
 
   for (let slot = 1; slot <= slots; slot++) {
@@ -444,22 +444,22 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
     /* Intent row before the launch (163/164 vocabularies; the 161 wal
      * vocabulary has no intent kind — its proof rows are self-contained). */
     if (lane === 'flk-04') {
-      appendRows(rowsAbs, [
-        assertRedacted({
-          kind: 'intent',
-          attemptId,
-          sessionId: `167-flk04-${cohortSlug}`,
-          slot,
-          attempt: 1,
-          boundary: 'FLK-04',
-          stage: '167-requal-proof',
-          slotConsumed: false,
-          wall: wall(),
-          cohort: usedCohort,
-          candidateSha,
-          basis: 'proof intent — the consumed flag lives on the outcome row (one launch, one outcome)',
-        }),
-      ]);
+      const intentRow = {
+        kind: 'intent',
+        attemptId,
+        sessionId: `167-flk04-${cohortSlug}`,
+        slot,
+        attempt: 1,
+        boundary: 'FLK-04',
+        stage: '167-requal-proof',
+        slotConsumed: false,
+        wall: wall(),
+        cohort: usedCohort,
+        candidateSha,
+        basis: 'proof intent — the consumed flag lives on the outcome row (one launch, one outcome)',
+      };
+      assertRedacted(intentRow);
+      appendRows(rowsAbs, [intentRow]);
     }
     if (lane === 'flk-06') {
       const attest = {
@@ -470,23 +470,23 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         node: process.version,
         platform: `${process.platform}/${process.arch}`,
       };
-      appendRows(rowsAbs, [
-        assertRedacted({
-          kind: 'proof-intent',
-          attemptId,
-          slot,
-          attempt: 1,
-          boundary: 'FLK-06',
-          wall: wall(),
-          selector: FLK06_SELECTOR,
-          stage: '167-requal-proof',
-          slotConsumed: false,
-          cohort: usedCohort,
-          candidateSha,
-          basis: 'proof intent (Q2 Route A) — the consumed flag lives on the outcome row',
-          attest,
-        }),
-      ]);
+      const intentRow = {
+        kind: 'proof-intent',
+        attemptId,
+        slot,
+        attempt: 1,
+        boundary: 'FLK-06',
+        wall: wall(),
+        selector: FLK06_SELECTOR,
+        stage: '167-requal-proof',
+        slotConsumed: false,
+        cohort: usedCohort,
+        candidateSha,
+        basis: 'proof intent (Q2 Route A) — the consumed flag lives on the outcome row',
+        attest,
+      };
+      assertRedacted(intentRow);
+      appendRows(rowsAbs, [intentRow]);
     }
 
     console.log(`lane-runner: slot ${slot}/${slots} launching (${lane}, cohort ${usedCohort})`);
@@ -510,7 +510,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         rec.backend === 'pg' && rec.pgIdentity?.serverVersion
           ? `node ${process.version} / postgres ${rec.pgIdentity.serverVersion}`
           : `node ${process.version} / sqlite ${sqliteVersion()}`;
-      const outcomeRow = assertRedacted({
+      const outcomeRow = {
         kind: 'proof',
         batch: `167-requal wal ${usedCohort} ${mode} tx hold0`,
         attempt: slot,
@@ -534,7 +534,8 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         wall: r.startedWall,
         timestamp: r.endedWall,
         note: '167 requalification slot (D-13, Q2 Route A): sealed 161 recipe replayed as env; fresh per-slot GSD_WAL_TRACE_OUT; first attempt, zero retries.',
-      });
+      };
+      assertRedacted(outcomeRow);
       appendRows(rowsAbs, [outcomeRow]);
       const problems = [
         r.code !== 0 ? `exit code ${r.code}` : null,
@@ -563,7 +564,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       if (!okExact && r.code === 0 && !tapProblem) reasons.push('the exact named-case line is not in the TAP output');
       if (r.signal) reasons.push(`process died on signal ${r.signal}`);
       else if (r.code !== 0) reasons.push(`exit code ${r.code}, not 0`);
-      const outcomeRow = assertRedacted({
+      const outcomeRow = {
         kind: 'outcome',
         attemptId,
         sessionId: `167-flk04-${cohortSlug}`,
@@ -586,7 +587,8 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         productSha256: Object.fromEntries(FLK04_PRODUCT_FILES.map(f => [f, fileDigest(path.join(REPO_ROOT, f))])),
         countsToward: `167 requalification (D-13) slot ${slot}/20`,
         protocol: '.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md',
-      });
+      };
+      assertRedacted(outcomeRow);
       appendRows(rowsAbs, [outcomeRow]);
       if (reasons.length > 0) {
         console.error(
@@ -622,7 +624,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       node: process.version,
       platform: `${process.platform}/${process.arch}`,
     };
-    const outcomeRow = assertRedacted({
+    const outcomeRow = {
       kind: 'proof-outcome',
       attemptId,
       slot,
@@ -656,7 +658,8 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       attest,
       node: process.version,
       platform: `${process.platform}/${process.arch}`,
-    });
+    };
+    assertRedacted(outcomeRow);
     appendRows(rowsAbs, [outcomeRow]);
     const problems = [
       r.code !== 0 ? `exit code ${r.code}` : null,

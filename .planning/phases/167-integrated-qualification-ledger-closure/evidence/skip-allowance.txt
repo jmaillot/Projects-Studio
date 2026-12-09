@@ -1,0 +1,18 @@
+# skip-allowance.txt — 167-10 Task 3, per Owner Decision Q4 (Route A: named substitution)
+# Reference: .planning/phases/160-evidence-intake-baseline-freeze/evidence/skip-reference/skip-multiset-33.txt
+#            (sealed d5dc5eeeede9767b38bfde37e38c913e986f2018075e1af67bc4d4ce10ddeda7 — byte-identical, never rewritten)
+# Decision: .planning/phases/167-integrated-qualification-ledger-closure/167-DECISION-Q4.md (Decision: A, 2026-12-09)
+# Nature: a SUBSTITUTION, not an addition — one retired 89-02 cell, two added 163-05 shape-specific cells.
+# All three pg matrix cells are optional-backend `pg matrix` cells: they skip in the uninstrumented
+# ordinary gate because the gate preflight refuses to run with a live Postgres DSN set (PG env unset
+# by construction).
+# Source commit for both additions: 04cbe727 (feat(163-05): PG sweep cells model the real crash shapes).
+# Q6 Route A supersession: an earlier version of this allowance carried a fourth "+1" line for a
+# string-literal test NAME in test/qualify-audit.test.mjs that contained the literal "# SKIP" — an
+# extraction false positive, not a behavioral skip. Owner decision Q6 (Route A) renamed that test so
+# the skip extraction is deterministic again; the false-positive line and its disclosure paragraph
+# were removed. The old candidate b67af54f is superseded (never rewritten) per the Q5 Route A
+# supersession procedure; the seal is re-issued at the final non-planning commit.
+-1 pg matrix: restore_runs + restore_lock exist on pg; stale sweep interrupts running rows and releases the lock (89-02)
++1 pg matrix (163-05 CR-01): a crashed restore — the claim joined to its OWN running row, heartbeat stale — heals in ONE boot on pg
++1 pg matrix (163-05 WR-03/CR-01): a LIVE claim survives boot untouched on pg and the same process reaps it once stale

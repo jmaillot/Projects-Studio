@@ -1,0 +1,4 @@
+
+> projects-studio@3.25.4 lint
+> eslint .
+

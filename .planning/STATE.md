@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 167
 current_phase_name: Integrated Qualification & Ledger Closure
 status: executing
-stopped_at: Completed 167-02-PLAN.md
-last_updated: "2026-12-09T09:51:51.386Z"
-state_head: 47d4f34e1cc6c227cf44111c768b8a967b474e23
+stopped_at: Completed 167-03-PLAN.md
+last_updated: "2026-12-09T09:59:19.455Z"
+state_head: 455c4261199effd621aeef1fbc9ee3d81d947775
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 50
-  completed_plans: 34
+  completed_plans: 35
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 3 of 15
+**Plan:** 4 of 15
 **Status:** Ready to execute
 
 **Progress:**[██████░░░░] 63%
@@ -69,6 +69,7 @@ progress:
 | Phase 165 P06 | 35m | 3 tasks | 10 files |
 | Phase 167 P01 | 3 min | 3 tasks | 6 files |
 | Phase 167 P02 | 4 min | 3 tasks | 9 files |
+| Phase 167 P03 | 5 min | 2 tasks | 10 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -115,6 +116,7 @@ progress:
 - [Phase 165]: 165-06: single owner-authorized CI re-capture slot D89R-01 spent exactly once with a durable pre-download dispatch marker pushed to branch d89-recapture; budget sealed at 6/6/18/20/6, never extended
 - [Phase 167]: Q1 Route A ratified (owner, 2026-12-09): node-globals declaration + ^_ config + 3 by-symbol exemptions citing seal digests; no ignores, no rule-off — Zero sealed bytes changed — pre-edit SHA pins + seal grep guard; both instruments re-verified green post-batch (audit hunt exit 0, PREFLIGHT_OK)
 - [Phase 167]: 167-02: format gate closed pre-seal via 5-file scoped prettier --write + pre/post digest receipts; MN-01 compose tag-or-digest guard and MN-02 pass-token source predicate both ship with proven negative cases
+- [Phase 167]: 167-03: fakeSmtp deduped into test/helpers/fake-smtp.mjs (canonical shape + MN-04 socket error handler); {srv,port,messages} suites adapt at call site via live LF-normalised messages getter — nine suites 145/145 unchanged, zero assertion edits
 
 ### Todos
 
@@ -129,8 +131,8 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T09:51:51.171Z
-**Stopped at:** Completed 167-02-PLAN.md
+**Last session:** 2026-12-09T09:59:19.240Z
+**Stopped at:** Completed 167-03-PLAN.md
 **Resume file:** None
 
 **Last action:** 166-02-SUMMARY.md written (2/2 tasks, guard GO)

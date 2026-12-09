@@ -115,6 +115,7 @@ test('the Dockerfile runtime stage stays bare node + su-exec with exactly the pi
       'mcp.js',
       'node_modules',
       'oidc.js',
+      'pass-token.mjs',
       'roles.js',
       'search-terms.mjs',
       'seed.json',
@@ -126,6 +127,54 @@ test('the Dockerfile runtime stage stays bare node + su-exec with exactly the pi
       'webhook-retry.js',
       'webhook-ssrf.js',
     ],
-    `the runtime stage must copy exactly server.js, totp.js, oidc.js, mailer.js, tz.js, mcp.js, domains.js, groups.js, db-adapter.mjs, search-terms.mjs, webhook-ssrf.js, webhook-retry.js, webhook-formats.js, node_modules, seed.json, src, export, docs/wiki and dist — found: ${copyTargets.join(' | ')} (D-12 as amended by Phase 45 D-03 + Phase 46 + Phase 54 + Phase 58 D-13 + Phase 67 G-67-1 + Phase 75 G-75-3 + Phase 80 GM-01 + Phase 135 wiki corpus)`,
+    `the runtime stage must copy exactly server.js, totp.js, oidc.js, pass-token.mjs, mailer.js, tz.js, mcp.js, domains.js, groups.js, db-adapter.mjs, search-terms.mjs, webhook-ssrf.js, webhook-retry.js, webhook-formats.js, node_modules, seed.json, src, export, docs/wiki and dist — found: ${copyTargets.join(' | ')} (D-12 as amended by Phase 45 D-03 + Phase 46 + Phase 54 + Phase 58 D-13 + Phase 67 G-67-1 + Phase 75 G-75-3 + Phase 80 GM-01 + Phase 135 wiki corpus)`,
   );
+});
+
+// CR-01 regression guard (Phase 166 review): the pinned array above only
+// detects ADDED entries — a missing COPY for a new server.js import passes
+// silently (exactly how pass-token.mjs almost shipped absent). Walk the
+// static ESM import graph from server.js and require every local file it
+// reaches to be covered by a runtime-stage COPY target (a bare filename or
+// a directory prefix like src/, export/, docs/wiki).
+test('every local file in the server.js import graph resolves inside the runtime stage (D-12 boot-crash guard)', () => {
+  const dockerfile = fs.readFileSync(path.join(REPO_ROOT, 'Dockerfile'), 'utf8');
+  const start = dockerfile.search(/^FROM\s+.*\s+AS\s+runtime\s*$/m);
+  assert.ok(start !== -1, 'the Dockerfile lost its runtime stage');
+  const runtime = dockerfile.slice(start);
+  const copied = [...runtime.matchAll(/^COPY(?:\s+--from=\S+)?\s+\S+\s+\.\/(\S+)$/gm)].map(m => m[1].replace(/\/$/, ''));
+  assert.ok(copied.includes('server.js'), 'the runtime stage must copy server.js');
+
+  // Walk relative static imports (static `from '...'`, side-effect `import '...'`,
+  // dynamic `import('...')` with a relative specifier only). Bare specifiers are
+  // node_modules dependencies (shipped wholesale via node_modules) or node
+  // builtins — outside this guard's scope.
+  const seen = new Set();
+  const queue = [path.posix.join('server.js')];
+  while (queue.length > 0) {
+    const rel = queue.pop();
+    if (seen.has(rel)) continue;
+    seen.add(rel);
+    const abs = path.join(REPO_ROOT, rel);
+    if (!fs.existsSync(abs)) continue; // not a local file (comment match, builtin, dep)
+    const src = fs.readFileSync(abs, 'utf8');
+    const specs = [
+      ...src.matchAll(/from\s+'(\.[^']+)'/g),
+      ...src.matchAll(/^import\s+'(\.[^']+)'/gm),
+      ...src.matchAll(/import\(\s*'(\.[^']+)'\s*\)/g),
+    ].map(m => m[1]);
+    for (const spec of specs) {
+      queue.push(path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec)));
+    }
+  }
+
+  const graph = [...seen].filter(f => f !== 'server.js');
+  assert.ok(graph.length > 10, `the server.js import graph walk found only ${graph.length} local files — the import-scanning regexes are broken`);
+  for (const file of graph) {
+    const ok = copied.some(c => file === c || file.startsWith(`${c}/`));
+    assert.ok(
+      ok,
+      `server.js's import graph reaches ${file} but the runtime stage never copies it (boot crash: ERR_MODULE_NOT_FOUND)`,
+    );
+  }
 });

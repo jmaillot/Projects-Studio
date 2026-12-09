@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       slot:
-        description: 'D89 watch slot id from the sealed manifest (D89W-01..D89W-06)'
+        description: 'D89 watch slot id from the sealed manifest (D89W-01..D89W-06 campaign; D89R-01 re-capture)'
         required: false
         default: D89W-01
 
@@ -247,5 +247,6 @@ jobs:
             .planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${{ github.run_id }}/events-preload.jsonl
             .planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl
             .planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${{ github.run_id }}/driver-stdout.log
+            .planning/phases/165-d89-01-ci-restore-readiness/evidence/raw/${{ inputs.slot }}/stdout.tap
           retention-days: 7
           if-no-files-found: warn

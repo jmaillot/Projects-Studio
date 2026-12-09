@@ -2,16 +2,16 @@
 gsd_state_version: "1.0"
 milestone: v3.24
 milestone_name: Close Everything by Fixing
-current_phase: 165
-current_phase_name: D89-01 CI Restore Readiness
-status: verifying
-stopped_at: "Completed 165-04-PLAN.md (designed BLOCKED recorded honestly: no candidate, budgets untouched, SC1-SC4 all OPEN/deferred, release deferred to orchestrator)"
-last_updated: "2026-12-08T20:32:33.347Z"
-state_head: 904d98ffb6d0d8c6dd1279bf9b864f055652b983
+current_phase: 166
+current_phase_name: Hardening & Carried Debt
+status: executing
+stopped_at: "Completed 166-01-PLAN.md (passTokenOk timing-safe helper on 5 pass routes, claimsEligible total-expression; suite 3418/3384/0/34)"
+last_updated: "2026-12-09T00:00:00.000Z"
+state_head: d8850e921dd5a6bf08c5bc628daee4eab03dfa9d
 progress:
   total_phases: 8
   completed_phases: 3
-  total_plans: 30
+  total_plans: 33
   completed_plans: 27
   percent: 38
 ---
@@ -24,14 +24,14 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server (server.js ~14k lines), Vite SPA under src/, dual-engine SQLite/Postgres, backup/restore (local+S3+FTP+SMB), OIDC SSO, bilingual wiki, MCP agent surface (64 tools).
 
-**Current focus:** Phase 165 — D89-01 CI Restore Readiness
+**Current focus:** Phase 166 — Hardening & Carried Debt
 
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 165 (D89-01 CI Restore Readiness) — EXECUTING (all 4 plans executed; phase BLOCKED/OPEN, ready for verification)
-**Plan:** 4 of 4
-**Status:** Phase complete — ready for verification
+**Phase:** 166 (Hardening & Carried Debt) — EXECUTING
+**Plan:** 2 of 3
+**Status:** Executing Phase 166
 
 **Progress:**[████░░░░░░] 38%
 
@@ -62,6 +62,7 @@ progress:
 | Phase 165 P02 | 96m | 3 tasks | 8 files |
 | Phase 165 P03 | 4m | 3 tasks | 5 files |
 | Phase 165 P04 | 3 min | 4 tasks | 1 files |
+| Phase 166 P01 | 12 min | 3 tasks | 3 files (+1 planning doc) |
 
 ## Roadmap Summary (v3.24)
 
@@ -101,6 +102,7 @@ progress:
 - [Phase 165]: 165-03 branches: no-correction-authorized (SC2 OPEN) + ab-not-authorized (SC3 OPEN); d89-ab.yml never built; owner decision 'carry OPEN'
 - [Phase 165]: 165-04 executed as designed BLOCKED (orchestrator: dispatch as-is): no fix-green candidate exists, zero slots spent — proof 20/20 + PG contrast 6/6 untouched; no engine-scope-decision row (decision never exercised); two launch-refused rows record candidate/proof refusals; release-sequencing deferred (no bump/tag — orchestrator handles AGENTS.md release)
 - [Phase 165]: POST-PHASE FINDING (orchestrator falsification, 2026-12-08): the carried classifier's `legIsFull` requires `journal_mode` to be a STRING but the live test emits `pragma journal_mode`).get()` = OBJECT `{journal_mode:'wal'}` — proven by grading the six committed D89H raw bundles: as-emitted all `degraded`, with the object unwrapped ALL SIX grade `full` + `repairedSeamPass:true` at instance-seam pre_restore (rowNull both legs, ticks 1492-1493, deadline 60000). The same unwrapping applies to the D89W-05 CI red. The campaign's "no qualifying bundle" was an instrument false negative, not a clean negative; VERIFICATION.md 165 records it. Re-grade + re-adjudication is carried to the owner: fix legIsFull to accept the live shape (or unwrap at capture), re-grade the retained bundles, then decide SC1 credit vs re-capture. Budget stays exhausted; nothing re-labelled silently.
+- [Phase 166]: 166-01: passTokenOk helper lives in new root module pass-token.mjs (Rule 3 deviation — server.js boots on import, not unit-testable directly); unset-env prechecks kept at call sites outside the helper; claimsEligible restructured as awaited IIFE, catch preserves 156-03 best-effort re-land verbatim, no bare `= false` default (D-03). Suite 3418/3384/0/34 (skip delta +1 environmental). Pre-existing lint errors (118) confined to .planning/**/diagnostics — deferred-items.md.
 
 ### Todos
 
@@ -115,10 +117,10 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-08T21:xx (phase close + re-grade)
-**Stopped at:** Phase 165 executed end-to-end (all 4 plans), VERIFICATION.md written (partial, SC1-SC4 OPEN), release v3.25.0 shipped (docker-publish success), classifier false-negative fixed + re-grade recorded (v3.25.1, v3.25.2)
+**Last session:** 2026-12-09 (166-01 execution)
+**Stopped at:** Completed 166-01-PLAN.md — passTokenOk helper + 5 routes hardened, claimsEligible total expression; 3 commits e681ec0c/a32fa6c4/e7e71a9a
 **Resume file:** None
 
-**Last action:** 165-REGRADE.md committed — legIsFull now accepts the live journal_mode object shape; all six retained hunt bundles re-grade full+repairedSeamPass (venue local, never SC1); sealed ledgers untouched.
-**Next action:** OWNER: (1) re-adjudicate the sealed diagnosis by amendment (new full-grade local evidence exists) or leave OPEN; (2) authorize the CI re-capture that could actually credit SC1 (budget exhausted — extend, single re-capture, or D-06 induced); (3) Gap 3: retain parsed bundle in CI artifacts (driver-side). Phase 167 covers trigger retirement only for `fixed` items.
+**Last action:** 166-01-SUMMARY.md written (3/3 tasks, tracer gate green)
+**Next action:** Execute 166-02-PLAN.md (next plan in phase 166), then 166-03.
 **Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.

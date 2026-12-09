@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 167
 current_phase_name: Integrated Qualification & Ledger Closure
 status: executing
-stopped_at: Completed 167-04-PLAN.md
-last_updated: "2026-12-09T11:27:35.177Z"
-state_head: a20f73cfe7bcf4782256e975a97bef931d4a10d9
+stopped_at: Completed 167-05-PLAN.md
+last_updated: "2026-12-09T11:36:39.196Z"
+state_head: 387ea0eb3045fb18ddf6fa93b84dbdd59b214e13
 progress:
   total_phases: 8
   completed_phases: 5
   total_plans: 50
-  completed_plans: 38
+  completed_plans: 39
   percent: 63
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 5 of 15 (next plan without a SUMMARY — 167-05; 01–04, 08, 09 executed, 04 ran out of numeric order)
+**Plan:** 6 of 15 (05 executed; next plan without a SUMMARY — 167-06; 01–05, 08, 09 executed, 04 ran out of numeric order)
 **Status:** Ready to execute
 
 **Progress:**[██████░░░░] 63%
@@ -73,6 +73,8 @@ progress:
 | Phase 167 P08 | 5 min | 2 tasks | 2 files |
 | Phase 167 P09 | 36m | 2 tasks | 2 files |
 | Phase 167 P04 | 1 min | 2 tasks | 2 files |
+| Phase 167 P05 | 3 min | 2 tasks | 4 files |
+| Phase 167 P05 | 3 min | 2 tasks | 4 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -128,6 +130,9 @@ progress:
 - [Phase 167]: 161 manifest 'attempt' field is the slot index, not a launch counter; the launch-attempt key is registry-declared (flk-06 only)
 - [Phase 167]: 167-04: MN-06 DEPLOY.md bullet rewritten from the read code paths (mailer.js:279, server.js:15760, MAILER.enabled gates at 3290/3418/4415/4804/7182) — mailer disabled at boot on invalid MAIL_REPLY_TO, notification/alert kinds skipped, 'sending is refused' claim removed
 - [Phase 167]: 167-04: MN-07 resolved prose-only — §10 names one authoritative production update path (docker compose pull && docker compose up -d, published image), --build framed as local compose/Dockerfile development only, no fenced snippet touched (oidc-docs pins safe); MN-04/06/07 receipted as terminal fixed with live-read digests in evidence/carry-list-receipt.json
+- [Phase 167]: Verb map fixed and frozen from 167-05: lane/contrast/audit-sc1 declared before their modules exist — later plans may not edit scripts/qualify.mjs; 167-10 asserts every declared verb resolves pre-seal
+- [Phase 167]: Seal pins not-yet-written inputs honestly as {missing:true}+missingInputs (lane-runner until 167-07); real seal in 167-10 asserts missingInputs === []
+- [Phase 167]: Dispatch contract: target main(argv) gets argv verbatim with the verb kept (proof-gate selects on it, others drop it); proof/verify-ledger routing proven with stub modules only
 
 ### Todos
 
@@ -142,10 +147,10 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T11:26:54.870Z
-**Stopped at:** Completed 167-04-PLAN.md
+**Last session:** 2026-12-09T11:36:21.485Z
+**Stopped at:** Completed 167-05-PLAN.md
 **Resume file:** None
 
-**Last action:** 167-04-SUMMARY.md written (2/2 tasks, MN-04/06/07 receipted fixed with digests)
-**Next action:** Execute 167-05-PLAN.md (next plan without a SUMMARY in phase 167).
+**Last action:** 167-05-SUMMARY.md written (2/2 tasks, qualify entry + one-shot seal committed, 13/13 tests green)
+**Next action:** Execute 167-06-PLAN.md (next plan without a SUMMARY in phase 167).
 **Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.

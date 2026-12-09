@@ -204,3 +204,10 @@ None - no external service configuration required.
 ---
 *Phase: 167-integrated-qualification-ledger-closure*
 *Completed: 2026-12-09*
+
+## Self-Check: PASSED
+
+- Created files verified on disk: scripts/qualify.mjs, scripts/qualify/seal-candidate.mjs, test/qualify-tooling.test.mjs, 167-05-SUMMARY.md
+- Commits verified in history: 9af249df (Task 1), 32235fb4 (Task 2), 387ea0eb (plan metadata)
+- Plan-level verification re-run: 13/13 tests green, `npm run qualify -- nope` exit 2, scoped eslint exit 0, package-lock.json untouched
+

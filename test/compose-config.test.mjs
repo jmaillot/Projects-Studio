@@ -73,13 +73,37 @@ test('docker compose config exits 0 with MASTER_KEY_PREVIOUS set and forwards th
   assert.ok(stdout.includes('MASTER_KEY_PREVIOUS: old-key-sentinel-value'), 'rendered config carries the forwarded value in the service environment (T-35-05)');
 });
 
-/* Phase 166 (DEBT-01, D-07): the compose app image tracks `:latest` — the test
-   asserts the repo prefix only, never a pinned tag, so the `:latest` convention
-   passes and future deterministic per-release pinning via an explicit tag
-   (documented in DEPLOY.md §10) stays possible without touching this file. */
-test('compose app image points at the projects-studio ghcr repo without pinning a tag in the test', () => {
+/* Phase 166 → 167 (MN-01, D-07/D-10): the compose app image MUST carry an
+   explicit `:tag` or an `@sha256:` digest — a tagless image line and the
+   stale `:3.18` pin (which CI's v-strip makes a tag that never publishes)
+   are both refused. The guard lives in `assertImageLine` so the
+   discrimination itself is unit-proven in both directions below: a guard
+   that cannot fail is not a guard. */
+function assertImageLine(line) {
+  const trimmed = line.trim();
+  assert.match(
+    trimmed,
+    /^image: ghcr\.io\/jmaillot\/projects-studio(:[A-Za-z0-9._-]+|@sha256:[0-9a-f]{64})$/,
+    'image carries an explicit :tag or @sha256: digest — a tagless image line resolves to whatever the registry last pushed',
+  );
+  assert.ok(
+    !/^image: ghcr\.io\/jmaillot\/projects-studio:3\.18$/.test(trimmed),
+    'the stale :3.18 pin is gone (D-07: two-component tags like v3.24 publish only :latest — :3.18 never updates)',
+  );
+}
+
+test('compose app image carries an explicit tag or digest, never the stale :3.18 pin', () => {
   const text = readFileSync(COMPOSE, 'utf8');
   const line = text.split('\n').find(l => l.trim().startsWith('image: ghcr.io/jmaillot/projects-studio'));
   assert.ok(line, 'the app service image references ghcr.io/jmaillot/projects-studio');
-  assert.ok(!/image:\s*ghcr\.io\/jmaillot\/projects-studio:\s*$/.test(line.trim()), 'the image line carries a tag');
+  assertImageLine(line);
+});
+
+test('the tag-or-digest guard discriminates: it throws on the stale :3.18 pin and on a tagless image, accepts :latest and an @sha256 digest (MN-01)', () => {
+  assert.doesNotThrow(() => assertImageLine('image: ghcr.io/jmaillot/projects-studio:latest'));
+  assert.doesNotThrow(() =>
+    assertImageLine('image: ghcr.io/jmaillot/projects-studio@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'),
+  );
+  assert.throws(() => assertImageLine('image: ghcr.io/jmaillot/projects-studio:3.18'), /explicit :tag or @sha256: digest|stale :3\.18 pin/);
+  assert.throws(() => assertImageLine('image: ghcr.io/jmaillot/projects-studio'), /explicit :tag or @sha256: digest/);
 });

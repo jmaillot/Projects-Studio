@@ -157,7 +157,7 @@ Plans:
   3. If provisioning is causal, it is codified in the actual CI job with a demonstrated matched A/B; D89 is not conflated with WAL
   4. SC1 is met under representative CI load with proof slots run 20/20 first-attempt — no new watch replaces the fix
 
-**Plans**: 4/4 plans executed
+**Plans**: 4/4 executed + 2 gap-closure plans (gap_closure from `165-VERIFICATION.md` gaps 1–3)
 
 Plans:
 **Wave 1**
@@ -171,6 +171,10 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3)*
 - [x] 165-04-PLAN.md — Proof 20/20 first-attempt at one candidate SHA, Docker-PG contrast, sealed `165-PROOF.md`, retirement evidence *(executed as designed BLOCKED: no fix-green candidate exists — zero slots spent, proof 20/20 + PG contrast 6/6 untouched, no seal forged; launch-refused ×2 + release-sequencing `deferred` rows recorded; SC1–SC4 all OPEN; release handled by orchestrator)*
+
+**Gap closure** *(independent of each other — both Wave 1)*
+- [ ] 165-05-PLAN.md — Append-only amendment to the sealed `165-DIAGNOSIS.md`: mechanical re-grade of the six retained hunt bundles through the fixed classifier, resealed as an amendment, original seal preserved, no credit claimed
+- [ ] 165-06-PLAN.md — Gap-3 retention fix (parsed bundle + raw TAP persisted and the grade re-derived at import) + the single owner-authorised CI re-capture at the fixed classifier, crediting SC1 only on a full-grade `ci-dispatch` bundle
 
 ### Phase 166: Hardening & Carried Debt
 

@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v3.24
 milestone_name: Close Everything by Fixing
-current_phase: 165
-current_phase_name: D89-01 CI Restore Readiness
+current_phase: 167
+current_phase_name: Integrated Qualification & Ledger Closure
 status: planning
-stopped_at: Completed 165-06-PLAN.md (gap closure)
-last_updated: "2026-12-09T06:50:39.288Z"
+stopped_at: Phase 165 closed carried-OPEN (Amendment 1 sealed; D89R-01 re-capture honest negative); 166 complete; 167 next
+last_updated: "2026-12-09T07:20:00.000Z"
 state_head: f782b7a50100ed161cea63da86e22e035ebff194
 progress:
   total_phases: 8
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 35
-  completed_plans: 32
-  percent: 50
+  completed_plans: 34
+  percent: 63
 ---
 
 # Project State — Projects Studio
@@ -29,14 +29,14 @@ progress:
 ## Current Position
 
 **Milestone:** v3.24 Close Everything by Fixing
-**Phase:** 165 — D89-01 CI Restore Readiness
-**Plan:** 6 of 6 (gap closure — 165-05 and 165-06 complete)
-**Status:** Executing gap-closure plans (wave 1)
+**Phase:** 167 — Integrated Qualification & Ledger Closure (next)
+**Plan:** n/a (165 closed carried-OPEN: 6/6 plans incl. gap closure; 166 complete 3/3)
+**Status:** Phase 167 needs planning
 
-**Progress:**[█████░░░░░] 50%
+**Progress:**[██████░░░░] 63%
 
 ```
-[████----] 4/8 phases (v3.24)
+[█████---] 5/8 phases (v3.24)
 ```
 
 **Suite baseline (frozen reference):** 3384 tests / 3351 pass / 0 fail / 33 skipped, exit 0, exact skip-name multiset — candidate `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046`.

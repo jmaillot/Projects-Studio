@@ -13,7 +13,7 @@
 - [x] **Phase 162: FLK-03 Owned Listener & Boot** - Fix the groups-config-api EADDRINUSE :35055 flake root-cause via owned test-listener lifecycle — **CLOSED Branch B (bounded-negative, owner 2026-12-07)**: sealed hunt 17/17 cells, 741 boots, 0 FLK-03 reds (designed controls only), cause unresolved, SC1 unmet, no fail-first credit; plans 03–05 not launched; FLAKE-01 keep-open with verbatim reopening trigger ([162-DISPOSITION.md](.planning/phases/162-flk-03-owned-listener-boot/162-DISPOSITION.md))
 - [x] **Phase 163: FLK-04 Restore Lock Lifecycle** - Fix the restore-overwrite :882 restore_lock flake with one durable lock owner per restore attempt *(completed 2026-12-08 — verification 29/29 PASSED (22 phase-contract + 7 gap-closure truths); fail-first discharged by sealed owner rulings, Amendments 1–4; gap closure 163-05 closed CR-01/WR-03/WR-06)*
 - [x] **Phase 164: FLK-06 Upload Completion & Cleanup** - Fix the upload 413 same-SHA divergence at the uploadBinary seam (pending-cleanup vs failed-cleanup vs writer ordering) (completed 2026-12-08)
-- [ ] **Phase 165: D89-01 CI Restore Readiness** - Fix the restore-instance pollDb timeout under CI load at the identified cause — **executed, goal partial**: sealed evidence base built (6 CI bundles + 6 hunt reds + sealed diagnosis + CI venues), SC1-SC4 carried OPEN; verifier + orchestrator falsification found the carried classifier false-negatives the live `journal_mode` object shape (all 6 hunt bundles unwrap to `full`+`repairedSeamPass`) — re-grade/re-adjudication owned before any budget extension
+- [x] **Phase 165: D89-01 CI Restore Readiness** - Fix the restore-instance pollDb timeout under CI load at the identified cause — **closed carried-OPEN (2026-12-09)**: sealed evidence base built (6 CI bundles + 6 hunt reds + sealed diagnosis + CI venues); falsification corrected (classifier `legIsFull` object-shape false-negative) via Amendment 1 (sealed `591e8eb2…`, original seal `fbf0c7bd…` intact, 6 retained bundles re-grade `full` at `venue:local`); Gap-3 retention fixed (parsed bundle + raw TAP persisted, grade re-derived at import) and the single authorized D89R-01 CI re-capture spent exactly once (run 48244914334) with an honest negative — the named case PASSED on the real runner (`no-bundle`), SC1 not credited, nothing re-labelled. SC1–SC4 stay OPEN under `reopenTriggerD89`; Gap-4 (proof slots/PG contrast/retirement) routed to Phase 167 QUAL-01/QUAL-02
 - [x] **Phase 166: Hardening & Carried Debt** - IN-01/IN-02, timing-safe compares, MAIL_REPLY_TO/docs/compose, oidcMode getter verification, seed status reconciliation
 - [ ] **Phase 167: Integrated Qualification & Ledger Closure** - Clean ordinary gate on the final candidate; append-only ledger closure with every scoped item `fixed`
 
@@ -174,7 +174,7 @@ Plans:
 
 **Gap closure** *(independent of each other — both Wave 1)*
 - [x] 165-05-PLAN.md — Append-only amendment to the sealed `165-DIAGNOSIS.md`: mechanical re-grade of the six retained hunt bundles through the fixed classifier, resealed as an amendment, original seal preserved, no credit claimed
-- [ ] 165-06-PLAN.md — Gap-3 retention fix (parsed bundle + raw TAP persisted and the grade re-derived at import) + the single owner-authorised CI re-capture at the fixed classifier, crediting SC1 only on a full-grade `ci-dispatch` bundle
+- [x] 165-06-PLAN.md — Gap-3 retention fix (parsed bundle + raw TAP persisted and the grade re-derived at import) + the single owner-authorised CI re-capture at the fixed classifier *(executed as designed HONEST NEGATIVE: slot spent exactly once — run 48244914334, retention succeeded, TAP committed; the named case passed on the real runner → `no-bundle`, SC1 not credited, no re-labelling)*
 
 ### Phase 166: Hardening & Carried Debt
 
@@ -212,7 +212,7 @@ Plans:
 | 162. FLK-03 Owned Listener & Boot | 2/5 | Stopped (Branch B) | 2026-12-07 |
 | 163. FLK-04 Restore Lock Lifecycle | 0/0 | Not started | - |
 | 164. FLK-06 Upload Completion & Cleanup | 6/6 | Complete    | 2026-12-08 |
-| 165. D89-01 CI Restore Readiness | 5/6 | In Progress|  |
+| 165. D89-01 CI Restore Readiness | 6/6 | Closed carried-OPEN (SC1–SC4 OPEN under reopenTriggerD89) | 2026-12-09 |
 | 166. Hardening & Carried Debt | 3/3 | Complete    | 2026-12-09 |
 | 167. Integrated Qualification & Ledger Closure | 0/0 | Not started | - |
 

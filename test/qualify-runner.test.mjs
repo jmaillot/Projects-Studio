@@ -21,10 +21,12 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { assertRedacted } from '../scripts/qualify/retire.mjs';
+import * as proofGate from '../scripts/qualify/proof-gate.mjs';
 
 import {
   LANE_DEFAULTS,
   appendRows,
+  buildFlk06LoadRow,
   buildSlotInvocation,
   executeSlot,
   getCaseLock,
@@ -483,4 +485,78 @@ test('appendRows round-trip (Q8 Option 1): durable rows serialize as objects, ne
   }
   const kinds = lines.map(l => JSON.parse(l).kind);
   assert.deepEqual(kinds, ['session', 'intent', 'proof', 'outcome', 'proof-intent', 'proof-outcome']);
+});
+
+/* 167-11 regression (Q9 Route A): the flk-06 lane's post-batch load-liveness
+ * step. 164's load PROCEDURE (driver.mjs cmdCaptureProofLoad) is replicated
+ * in lane-runner so a flk-06 batch emits a genuine `proof-load` row — the row
+ * shape proof-gate's --require-load-liveness bar expects (164's identity
+ * checks stay sealed, never replicated). This test proves the row SHAPE:
+ *   1. buildFlk06LoadRow (the pure builder the live procedure uses) produces
+ *      a green row from green observations;
+ *   2. appendRows round-trips it as an object, never the boolean true (Q8);
+ *   3. gateLane with bars.loadLiveness ACCEPTS a ledger carrying it;
+ *   4. a non-green row (a survivor under load) is refused by the same bar.
+ */
+test('flk-06 load-liveness (Q9 Route A): the proof-load row shape is green, durable and gate-acceptable', () => {
+  const { gateLane } = proofGate;
+  const attest = {
+    candidateHead: 'a'.repeat(40),
+    serverJsSha256: 'b'.repeat(64),
+    uploadTestSha256: 'c'.repeat(64),
+    preloadSha256: 'd'.repeat(64),
+    node: process.version,
+    platform: `${process.platform}/${process.arch}`,
+  };
+  const green = buildFlk06LoadRow({
+    cohort: '167-requal-flk06',
+    candidateSha: 'a'.repeat(40),
+    attest,
+    concurrency: 4,
+    watchedOverflow: { status: 413, code: 'uploadTooLarge', absenceAfterResponseRead: true },
+    uploadStatuses: [413, 413, 413, 413],
+    health: { ok: true },
+    survivorCount: 0,
+  });
+  assert.equal(green.kind, 'proof-load');
+  assert.equal(green.green, true, 'green observations produce green:true');
+  assert.equal(green.consumesNoSlot, true, 'the load row has its own identity — never a slot');
+
+  /* Durable round-trip: parses as an object (Q8 discipline). */
+  const rowsAbs = path.join(tmp(), 'proof-flk06-load.jsonl');
+  assertRedacted(green);
+  appendRows(rowsAbs, [green]);
+  const parsed = JSON.parse(fs.readFileSync(rowsAbs, 'utf8').trim());
+  assert.equal(typeof parsed, 'object');
+  assert.notEqual(parsed, true);
+  assert.equal(parsed.kind, 'proof-load');
+  assert.equal(parsed.green, true);
+
+  /* Gate acceptance: a flk-06-shaped ledger with this row passes
+   * --require-load-liveness; the load row never enters the slot denominator. */
+  const okResult = gateLane([parsed], { lane: 'flk-06', bars: { loadLiveness: true } });
+  assert.deepEqual(okResult.problems, [], `gate accepts the load row: ${JSON.stringify(okResult.problems)}`);
+  assert.ok(okResult.ok);
+  assert.deepEqual(okResult.slots, [], 'the load row consumes no slot');
+
+  /* The bar refuses a survivor: survivorCount 1 → not green → refused. */
+  const withSurvivor = buildFlk06LoadRow({
+    ...{ cohort: '167-requal-flk06', candidateSha: 'a'.repeat(40), attest, concurrency: 4 },
+    watchedOverflow: { status: 413, code: 'uploadTooLarge', absenceAfterResponseRead: true },
+    uploadStatuses: [413, 413, 413, 413],
+    health: { ok: true },
+    survivorCount: 1,
+  });
+  assert.equal(withSurvivor.green, false);
+  const refused = gateLane([withSurvivor], { lane: 'flk-06', bars: { loadLiveness: true } });
+  assert.equal(refused.ok, false);
+  assert.ok(
+    refused.problems.some(p => p.includes('the proof-load row is not green')),
+    `the liveness bar refuses the survivor row: ${JSON.stringify(refused.problems)}`,
+  );
+
+  /* And the bar refuses a ledger with no load row at all (the Q9 bug). */
+  const missing = gateLane([], { lane: 'flk-06', bars: { loadLiveness: true } });
+  assert.equal(missing.ok, false);
+  assert.ok(missing.problems.some(p => p.includes('no proof-load row')));
 });

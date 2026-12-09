@@ -51,6 +51,8 @@
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import console from 'node:console';
@@ -362,6 +364,189 @@ function observeFlk06Seam(traceFile) {
   );
   const fixContractOrderHolds = stamps.every(v => v !== null) && stamps.every((v, i) => i === 0 || v >= stamps[i - 1]);
   return { seamStages, missingStages, droppedObserverRows: dropped, fixContractOrderHolds };
+}
+
+/* ------------------ Q9 Route A: flk-06 load-liveness step -------------------
+ * 164's load PROCEDURE (driver.mjs cmdCaptureProofLoad) replicated here so the
+ * flk-06 lane emits a genuine `proof-load` row — the row shape proof-gate's
+ * --require-load-liveness bar expects. 164's IDENTITY checks (proofIntegrity /
+ * pins.json candidate pin) are NOT replicated: they are 164-sealed and refuse
+ * at the 167 candidate (Q2 measured state). This is a NEW attestation against
+ * the 167 candidate, owner-ratified (Q9, 2026-12-09). Assert-then-append per
+ * the Q8 fix. The load row has its own identity — consumesNoSlot:true, never
+ * part of the 20-slot denominator. */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+/* Pure row-shape builder — the exact keys --require-load-liveness inspects
+ * (proof-gate.mjs): green, watchedOverflow{status,code,absenceAfterResponseRead},
+ * health.ok, survivorCount. Exported so the regression suite proves the row
+ * shape is gate-acceptable without spawning the load procedure. */
+export function buildFlk06LoadRow({
+  cohort,
+  candidateSha,
+  attest,
+  concurrency,
+  watchedOverflow,
+  uploadStatuses,
+  health,
+  survivorCount,
+  wall = new Date().toISOString(),
+}) {
+  const row = {
+    kind: 'proof-load',
+    boundary: 'FLK-06',
+    wall,
+    stage: '167-requal-proof',
+    cohort,
+    candidateSha,
+    concurrency,
+    watchedOverflow,
+    uploadStatuses,
+    health,
+    survivorCount,
+    green: false,
+    consumesNoSlot: true,
+    slotConsumed: false,
+    basis:
+      'load-liveness batch (Q9 Route A) — its own identity, separate from the 20 named-case slots (P2); 164 load PROCEDURE replicated, 164 identity checks not (owner-ratified 2026-12-09)',
+    attest,
+  };
+  row.green =
+    watchedOverflow?.status === 413 &&
+    watchedOverflow?.code === 'uploadTooLarge' &&
+    watchedOverflow?.absenceAfterResponseRead === true &&
+    health?.ok === true &&
+    survivorCount === 0 &&
+    Array.isArray(uploadStatuses) &&
+    uploadStatuses.length === concurrency &&
+    uploadStatuses.every(s => s === 413);
+  return row;
+}
+
+/* The live procedure — 164's cmdCaptureProofLoad body, replicated verbatim
+ * minus the proofIntegrity gate (164-sealed identity checks). */
+async function runFlk06LoadLiveness({ cohort, candidateSha, rowsAbs, attest }) {
+  const concurrency = 4;
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-167-proof-load-'));
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const childEnv = {
+    HOST: '127.0.0.1',
+    PORT: String(port),
+    DATA_DIR: dataDir,
+    DB_PATH: path.join(dataDir, 'projects.db'),
+    SEED_DATA: 'false',
+    ALLOW_SIGNUP: 'true',
+    WORKSPACE_CREATION: 'true',
+    ADMIN_EMAIL: 'owner@test.local',
+    ADMIN_PASSWORD: 'owner-password-1',
+    ADMIN_NAME: 'Owner',
+    WORKSPACE_NAME: 'Acme',
+    WORKSPACE_SLUG: 'acme',
+    MAX_UPLOAD_MB: '1',
+    PATH: process.env.PATH ?? '/usr/bin:/bin',
+  };
+  const child = spawn(process.execPath, ['server.js'], { cwd: REPO_ROOT, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  child.stdout.on('data', c => (output += c));
+  child.stderr.on('data', c => (output += c));
+  const exited = new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })));
+  let failure = null;
+  let observed = { watchedOverflow: null, uploadStatuses: [], health: null, survivorCount: null };
+  try {
+    let ready = false;
+    const deadline = Date.now() + 12_000;
+    while (!ready && Date.now() < deadline && child.exitCode === null) {
+      try {
+        const res = await fetch(`${base}/api/config`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(1000) });
+        ready = res.ok && /Projects Studio listening/.test(output);
+      } catch {
+        ready = false;
+      }
+      if (!ready) await sleep(100);
+    }
+    if (!ready) throw new Error(`server child did not become ready on ${base}\n${output.slice(-2000)}`);
+    const loginRes = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', connection: 'close' },
+      body: JSON.stringify({ email: 'owner@test.local', password: 'owner-password-1' }),
+    });
+    const cookie = (loginRes.headers.getSetCookie?.() ?? []).map(l => l.split(';')[0]).join('; ');
+    if (!cookie) throw new Error(`login produced no session cookie (status ${loginRes.status})`);
+
+    const big = () => Buffer.alloc(2 * 1024 * 1024, 7);
+    const postUpload = () =>
+      fetch(`${base}/w/acme/files?name=load.bin`, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/octet-stream', connection: 'close' },
+        body: big(),
+        signal: AbortSignal.timeout(20_000),
+      });
+    const readDirFiles = () => {
+      try {
+        return fs.readdirSync(path.join(dataDir, 'files'));
+      } catch {
+        return null;
+      }
+    };
+    /* N concurrent large uploads + ONE watched overflow, all in flight together. */
+    const watched = postUpload();
+    const others = Array.from({ length: concurrency }, () => postUpload());
+    const [watchedRes, ...otherRes] = await Promise.all([watched, ...others]);
+    const uploadStatuses = otherRes.map(r => r.status);
+    const watchedData = await watchedRes.json().catch(() => null);
+    const absenceAfterResponseRead = readDirFiles()?.length === 0;
+    const watchedOverflow = { status: watchedRes.status, code: watchedData?.code ?? null, absenceAfterResponseRead };
+    /* Settle grace, then the hard bars: health answered + artifacts gone. */
+    await sleep(500);
+    const health = { ok: (await fetch(`${base}/api/health`, { headers: { connection: 'close' }, signal: AbortSignal.timeout(5000) })).ok };
+    const survivorCount = readDirFiles()?.length ?? -1;
+    observed = { watchedOverflow, uploadStatuses, health, survivorCount };
+  } catch (err) {
+    failure = String(err?.message ?? err);
+  } finally {
+    if (child.exitCode === null) {
+      child.kill('SIGTERM');
+      await Promise.race([exited, sleep(5000).then(() => null)]);
+      if (child.exitCode === null) child.kill('SIGKILL');
+    }
+  }
+  const row = buildFlk06LoadRow({
+    cohort,
+    candidateSha,
+    attest,
+    concurrency,
+    ...observed,
+  });
+  if (failure) row.error = failure;
+  try {
+    assertRedacted(row); /* assert-then-append (Q8 fix) — append the ROW OBJECT */
+    appendRows(rowsAbs, [row]);
+  } catch (err) {
+    console.error(`lane-runner: load-liveness row refused by the redaction gate: ${err.message}`);
+    return 1;
+  }
+  if (failure || !row.green) {
+    console.error(
+      `lane-runner: load-liveness NOT proven (flk-06, Q9 Route A): ${failure ?? `watched=${JSON.stringify(row.watchedOverflow)} statuses=[${row.uploadStatuses}] health=${JSON.stringify(row.health)} survivors=${row.survivorCount}`} — the raw proof-load row is retained, honest stop`,
+    );
+    return 1;
+  }
+  console.log(
+    `lane-runner: PROOF_LOAD_OK concurrency=${concurrency}+1 watched keyed 413 with absence after read, health answered, survivors=0 (consumesNoSlot:true)`,
+  );
+  return 0;
 }
 
 /* WAL operands — derived from the per-slot trace record (the sealed 161
@@ -676,6 +861,22 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       return 1;
     }
     console.log(`lane-runner: slot ${slot}/${slots} green (${lane}) instrumented durationMs=${r.durationMs} fixContractOrder=true`);
+  }
+
+  /* Q9 Route A: post-batch load-liveness — a green flk-06 batch is not green
+   * until the load PROCEDURE answers its health probe under affected load with
+   * zero survivors. A failure here is an honest stop (exit 1, row retained). */
+  if (lane === 'flk-06') {
+    const loadAttest = {
+      candidateHead: candidateSha,
+      serverJsSha256: fileDigest(path.join(REPO_ROOT, 'server.js')),
+      uploadTestSha256: fileDigest(path.join(REPO_ROOT, FLK06_TEST_FILE)),
+      preloadSha256: fileDigest(PRELOAD_PATH),
+      node: process.version,
+      platform: `${process.platform}/${process.arch}`,
+    };
+    const loadOk = await runFlk06LoadLiveness({ cohort, candidateSha, rowsAbs, attest: loadAttest });
+    if (loadOk !== 0) return 1;
   }
 
   console.log(

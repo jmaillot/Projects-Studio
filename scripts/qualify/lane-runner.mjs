@@ -1,0 +1,742 @@
+#!/usr/bin/env node
+/* =====================================================================
+   scripts/qualify/lane-runner.mjs — the three-lane slot executor (167-07).
+
+   D-13 forces full 20/20 re-runs for all three proof lanes at the 167
+   sealed candidate. 164's sealed driver provably refuses there (its
+   candidate block pins server.js b9104722… while the tree is 046a8d62…)
+   and 161 has no driver at all, so this runner OWNS the slot execution
+   (owner decision Q2, Route A — 167-DECISION-Q2.md). It never edits a
+   sealed instrument: 164's driver.mjs, pins.json and candidate block stay
+   byte-identical, and the FLK-06 batch reuses only the instrumentation
+   vehicle (164 diagnostics/upload-preload.mjs via NODE_OPTIONS=--import).
+
+   PINNED CLI (167-11/12 invoke it after the seal and cannot edit it):
+     node scripts/qualify/lane-runner.mjs --lane <wal-02|flk-04|flk-06>
+                                          --slots <n> --cohort <label>
+                                          [--mode <seq|pair>]
+                                          --candidate <sha>
+                                          [--rows <jsonl>] [--out <dir>]
+     --help  prints this usage and exits 0
+     a missing required flag exits 2 with the usage line
+
+   `--rows`/`--out` default from a FIXED per-lane table that matches the
+   exact filenames the later plans consume — the row files are hyphen-less
+   while the raw dirs keep the hyphen, so no single <lane-key> template
+   can produce both:
+     wal-02 → rows …/evidence/proof-wal02.jsonl, raw dir …/evidence/proof/wal-02/
+     flk-04 → rows …/evidence/proof-flk04.jsonl, raw dir …/evidence/proof/flk-04/
+     flk-06 → rows …/evidence/proof-flk06.jsonl, raw dir …/evidence/proof/flk-06/
+   The per-slot raw directory is <out>/<cohortSlug>/<slot>/ where cohortSlug
+   replaces every character outside [A-Za-z0-9] with '-' (cohort
+   `SQLite/WAL-SEQ` → `SQLite-WAL-SEQ`), and the WAL adapter writes its
+   trace to <that dir>/wal-trace.jsonl through GSD_WAL_TRACE_OUT — which is
+   why 167-12 finds traces at evidence/proof/wal-02/<cohort-slug>/<slot>/
+   without passing a path.
+
+   Security (T-167-11): every slot spawns an argv ARRAY — never a shell
+   string, never a composed command, never a recipe interpolated into a
+   shell. There is no shell-out anywhere in this module by design: no shell
+   strings, no composed commands, no child-process exec family.
+   Each adapter scrubs the ordinary gate's opt-ins (MINIO_*, VSFTPD_*,
+   SAMBATEST_*, ambient DB_URL/POSTGRES_TEST_URL — kept only where the
+   lane needs them) and the other lanes' trace variables before spawning.
+   T-167-13: GSD_WAL_TRACE_PG_URL is read from the environment ONLY —
+   never a literal, never an argv element, never echoed.
+
+   Dispatch contract (pinned in 167-05): exports main(argv) and drops a
+   leading `lane` token; import-safe via the invokedDirectly guard. Zero
+   installs: node: built-ins only (T-167-SC).
+   ===================================================================== */
+import { createHash } from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import console from 'node:console';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { assertRedacted } from './retire.mjs';
+
+const MODULE_PATH = fileURLToPath(import.meta.url);
+const REPO_ROOT = path.resolve(path.dirname(MODULE_PATH), '..', '..');
+const PHASE_DIR = path.join(REPO_ROOT, '.planning', 'phases', '167-integrated-qualification-ledger-closure');
+const EVIDENCE_DIR = path.join(PHASE_DIR, 'evidence');
+const SEAL_PATH = path.join(EVIDENCE_DIR, '167-SEAL.json');
+const PROOF_CAP = 20;
+
+/* 164's instrumentation vehicle — reused, never edited (Q2 Route A). */
+const PRELOAD_PATH = path.join(REPO_ROOT, '.planning', 'phases', '164-flk-06-upload-completion-cleanup', 'diagnostics', 'upload-preload.mjs');
+/* 163's pinned selector constant — read, never duplicated. */
+const CAPTURE_LOCK_PATH = path.join(REPO_ROOT, '.planning', 'phases', '163-flk-04-restore-lock-lifecycle', 'diagnostics', 'capture-lock.mjs');
+
+/* FIXED per-lane default table (must_haves): row files hyphen-less, raw
+ * dirs keep the hyphen. Paths are relative to the phase evidence dir. */
+export const LANE_DEFAULTS = Object.freeze({
+  'wal-02': Object.freeze({ rows: 'proof-wal02.jsonl', out: 'proof/wal-02' }),
+  'flk-04': Object.freeze({ rows: 'proof-flk04.jsonl', out: 'proof/flk-04' }),
+  'flk-06': Object.freeze({ rows: 'proof-flk06.jsonl', out: 'proof/flk-06' }),
+});
+
+const LANES = Object.keys(LANE_DEFAULTS);
+const WAL_TEST = 'test/wal-visibility-trace.test.mjs';
+const WAL_PAIR_TEST = 'test/group-mappings-api.test.mjs';
+const FLK04_TEST_FILE = 'test/restore-overwrite.test.mjs';
+const FLK04_PRODUCT_FILES = Object.freeze(['server.js', 'export/restore.js', FLK04_TEST_FILE]);
+const FLK06_SELECTOR = 'uploadTooLarge 413';
+const FLK06_TEST_FILE = 'test/upload.test.mjs';
+/* 164's driver NEED_STAGES (:2947) — the seam stages a complete slot shows. */
+const FLK06_NEED_STAGES = Object.freeze([
+  'writer-open',
+  'overflow-detect',
+  'writer-destroy-issued',
+  'writer-close',
+  'unlink-issued',
+  'unlink-complete',
+  'reject-emitted',
+  'response-written',
+]);
+const FLK06_CONTRACT_ORDER = Object.freeze(['writer-close', 'unlink-complete', 'reject-emitted', 'response-written']);
+const SLOT_TIMEOUT_MS = 240_000;
+
+const sha256Hex = buf => createHash('sha256').update(buf).digest('hex');
+const isSha256 = v => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
+const fileDigest = p => sha256Hex(fs.readFileSync(p));
+
+export function usageText() {
+  return [
+    'usage: node scripts/qualify/lane-runner.mjs --lane <wal-02|flk-04|flk-06>',
+    '                                            --slots <n> --cohort <label>',
+    '                                            [--mode <seq|pair>] --candidate <sha>',
+    '                                            [--rows <jsonl>] [--out <dir>]',
+    '',
+    '  --lane <wal-02|flk-04|flk-06>   the proof lane to run (required)',
+    '  --slots <n>                     how many first-attempt slots 1..20 (required)',
+    '  --cohort <label>                the cohort label for this batch (required)',
+    '  --mode <seq|pair>               wal-02 only: seq replays the sealed 161 seq',
+    '                                  recipe, pair the WAL-PAIR recipe; refused on',
+    '                                  flk-04/flk-06',
+    '  --candidate <sha>               the sealed candidate SHA the slots are judged',
+    '                                  against (default: candidateSha from the phase',
+    '                                  evidence/167-SEAL.json — asserted, never assumed)',
+    '  --rows <jsonl>                  lane rows file (default from the fixed per-lane',
+    `                                  table: ${LANE_DEFAULTS['wal-02'].rows}, ${LANE_DEFAULTS['flk-04'].rows},`,
+    `                                  ${LANE_DEFAULTS['flk-06'].rows} under the phase evidence dir)`,
+    '  --out <dir>                     per-slot raw-log root (default from the same',
+    '                                  table: proof/wal-02, proof/flk-04, proof/flk-06);',
+    '                                  the per-slot dir is <out>/<cohortSlug>/<slot>/',
+    '  --help                          this usage',
+    '',
+    'Every slot spawns an argv ARRAY with a lane-scoped env (gate opt-ins scrubbed).',
+    'A red or a refusal is an honest stop for that slot — never a retry.',
+  ].join('\n');
+}
+
+function parseArgs(argv) {
+  const VALUE_FLAGS = ['--lane', '--slots', '--cohort', '--mode', '--candidate', '--rows', '--out'];
+  const BOOL_FLAGS = ['--help', '-h'];
+  const out = { flags: {}, values: {} };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (BOOL_FLAGS.includes(arg)) {
+      out.flags[arg === '-h' ? 'help' : arg.slice(2)] = true;
+    } else if (VALUE_FLAGS.includes(arg)) {
+      const v = argv[++i];
+      if (v === undefined) return { error: `${arg} requires a value` };
+      out.values[arg.slice(2)] = v;
+    } else {
+      return { error: `unknown argument "${arg}"` };
+    }
+  }
+  return { value: out };
+}
+
+/* cohortSlug — every character outside [A-Za-z0-9] becomes '-'. */
+export function slugifyCohort(cohort) {
+  return cohort.replace(/[^A-Za-z0-9]/g, '-');
+}
+
+/* Resolve the lane's rows file + raw-log root. Explicit --rows/--out
+ * override the fixed default table; defaults are resolved against the
+ * phase evidence dir. */
+export function resolveLaneTargets({ lane, rows, out }) {
+  const defaults = LANE_DEFAULTS[lane];
+  if (!defaults) return null;
+  const rowsAbs = rows ? path.resolve(rows) : path.join(EVIDENCE_DIR, defaults.rows);
+  const outAbs = out ? path.resolve(out) : path.join(EVIDENCE_DIR, defaults.out);
+  return { rowsAbs, outAbs };
+}
+
+/* Lane-scoped env: the ordinary gate's opt-ins are scrubbed (Security V5).
+ * MINIO_-, VSFTPD_- and SAMBATEST_-prefixed keys always; DB_URL and
+ * POSTGRES_TEST_URL always (the pg WAL lane reads GSD_WAL_TRACE_PG_URL
+ * only); the other lanes' trace variables and any ambient NODE_OPTIONS
+ * (re-set per adapter) go too. */
+export function scrubLaneEnv(env = process.env) {
+  const out = { ...env };
+  for (const key of Object.keys(out)) {
+    if (/^MINIO_/.test(key) || /^VSFTPD_/.test(key) || /^SAMBATEST_/.test(key)) delete out[key];
+    if (key === 'DB_URL') delete out[key];
+    /* Ambient POSTGRES_TEST_URL is ALWAYS scrubbed: the pg WAL lane reads
+     * GSD_WAL_TRACE_PG_URL from the environment ONLY (D-25, T-167-13). */
+    if (key === 'POSTGRES_TEST_URL') delete out[key];
+    if (/^GSD_WAL_TRACE/.test(key)) delete out[key];
+    if (/^GSD_164_TRACE/.test(key)) delete out[key];
+    if (/^GSD_156_TRACE/.test(key)) delete out[key];
+    if (key === 'NODE_OPTIONS') delete out[key];
+  }
+  return out;
+}
+
+/* 163's CASE_LOCK — imported from the sealed diagnostics module (read-only;
+ * the string is the sealed selector, never duplicated into this file). */
+let caseLockCache = null;
+export async function getCaseLock() {
+  if (caseLockCache) return caseLockCache;
+  const mod = await import(pathToFileURL(CAPTURE_LOCK_PATH).href);
+  if (typeof mod.CASE_LOCK !== 'string' || mod.CASE_LOCK.length === 0) {
+    throw new Error(`lane-runner: ${CAPTURE_LOCK_PATH} exports no CASE_LOCK — the FLK-04 selector is unavailable`);
+  }
+  caseLockCache = mod.CASE_LOCK;
+  return caseLockCache;
+}
+
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/* buildSlotInvocation(lane, slot, opts) — PURE (no spawning): returns
+ * {argv, env, cohort, expectedTap}.
+ *   wal-02  replays the sealed 161 recipe as env; PG variants add
+ *           GSD_WAL_TRACE_BACKEND=pg and read GSD_WAL_TRACE_PG_URL from
+ *           the environment ONLY; --mode selects seq/pair argv.
+ *   flk-04  163's exactArgv(CASE_LOCK) — anchored, reporter=tap.
+ *   flk-06  the pinned selector argv + 164's preload vehicle. */
+export function buildSlotInvocation(lane, slot, { cohort, mode, slotDir, caseLock, parentEnv = process.env } = {}) {
+  if (!LANE_DEFAULTS[lane]) throw new Error(`buildSlotInvocation: unknown lane "${lane}"`);
+  const pgVariant = lane === 'wal-02' && /^PG\//.test(cohort);
+
+  if (lane === 'wal-02') {
+    if (mode !== 'seq' && mode !== 'pair') throw new Error('buildSlotInvocation: wal-02 requires --mode <seq|pair>');
+    const env = scrubLaneEnv(parentEnv);
+    env.GSD_WAL_TRACE = '1';
+    env.GSD_WAL_TRACE_RUNS = '1';
+    env.GSD_WAL_TRACE_HELD_MODE = 'tx';
+    env.GSD_WAL_TRACE_HOLD_MS = '0';
+    env.GSD_WAL_TRACE_OUT = path.join(slotDir, 'wal-trace.jsonl');
+    if (pgVariant) {
+      env.GSD_WAL_TRACE_BACKEND = 'pg';
+      const dsn = parentEnv.GSD_WAL_TRACE_PG_URL;
+      if (!dsn) throw new Error('buildSlotInvocation: PG cohort but GSD_WAL_TRACE_PG_URL is unset — the DSN is read from the environment ONLY and must be present there');
+      env.GSD_WAL_TRACE_PG_URL = dsn;
+    }
+    /* The sealed 161 recipe replayed verbatim (seq / pair argv). */
+    const argv =
+      mode === 'pair'
+        ? ['node', '--test', '--test-concurrency=2', WAL_PAIR_TEST, WAL_TEST]
+        : ['node', '--test', WAL_TEST];
+    return { argv, env, cohort, expectedTap: null };
+  }
+
+  if (lane === 'flk-04') {
+    if (mode) throw new Error('buildSlotInvocation: --mode is a wal-02-only flag — refused on flk-04');
+    if (!caseLock) throw new Error('buildSlotInvocation: flk-04 requires the sealed CASE_LOCK (pass opts.caseLock from getCaseLock())');
+    const pattern = `^${escapeRe(caseLock)}$`;
+    const argv = [
+      'node',
+      '--test',
+      '--test-concurrency=2',
+      '--test-timeout=120000',
+      '--test-reporter=tap',
+      `--test-name-pattern=${pattern}`,
+      FLK04_TEST_FILE,
+    ];
+    return { argv, env: scrubLaneEnv(parentEnv), cohort, expectedTap: { tests: 1, pass: 1, fail: 0 } };
+  }
+
+  /* flk-06 — Q2 Route A: 167-owned slot, identical instrumentation vehicle. */
+  if (mode) throw new Error('buildSlotInvocation: --mode is a wal-02-only flag — refused on flk-06');
+  if (!fs.existsSync(PRELOAD_PATH)) {
+    throw new Error(`buildSlotInvocation: the 164 preload vehicle is missing (${PRELOAD_PATH}) — Route A requires it unmodified`);
+  }
+  const env = scrubLaneEnv(parentEnv);
+  env.NODE_OPTIONS = `--import ${PRELOAD_PATH}`;
+  env.GSD_164_TRACE = '1';
+  env.GSD_164_TRACE_JSONL = path.join(slotDir, 'events-proof.jsonl');
+  env.GSD_164_SHAPE = 'proof-slot';
+  const argv = ['node', '--test', `--test-name-pattern=${FLK06_SELECTOR}`, FLK06_TEST_FILE];
+  return { argv, env, cohort, expectedTap: { tests: 1, pass: 1, fail: 0 } };
+}
+
+/* Single-case TAP parser — the only parse the runner performs. */
+export function parseTapSummary(stdout) {
+  const summary = { tests: null, pass: null, fail: null, skipped: null, cancelled: null, todo: null };
+  for (const line of stdout.split('\n')) {
+    const m = line.match(/^(?:ℹ|#)\s+(tests|suites|pass|fail|skipped|cancelled|todo)\s+(\d+)/);
+    if (m) summary[m[1]] = Number(m[2]);
+  }
+  return summary;
+}
+
+/* Selector violation reporter: null when the summary is exactly one
+ * passing case, otherwise the reason it is not (a 2-case file, a skip,
+ * a zero-test wrapper…). */
+export function tapSingleCaseProblem(tap) {
+  if (!tap || typeof tap !== 'object') return 'no TAP summary captured';
+  if (tap.tests === null || tap.tests === undefined) return 'TAP footer not found in the raw output';
+  if (tap.tests !== 1) return `TAP tests=${tap.tests} — a selector must match exactly one case`;
+  if (tap.pass !== 1 || tap.fail !== 0) return `TAP pass=${tap.pass} fail=${tap.fail} — the single case did not pass`;
+  if ((tap.skipped ?? 0) !== 0) return 'TAP skipped is not 0 — a skip is ambiguity, never a pass';
+  if ((tap.cancelled ?? 0) !== 0) return 'TAP cancelled is not 0';
+  return null;
+}
+
+/* executeSlot — spawn the argv ARRAY (never a shell), write the raw logs
+ * under the per-slot dir, apply the SIGKILL timer, return the exit facts. */
+export function executeSlot({ argv, env, slotDir, label = 'attempt', timeoutMs = SLOT_TIMEOUT_MS, cwd = REPO_ROOT }) {
+  if (!Array.isArray(argv) || argv.length < 2) throw new Error('executeSlot: argv must be a non-empty array (never a shell string)');
+  fs.mkdirSync(slotDir, { recursive: true });
+  const stdoutFile = path.join(slotDir, `${label}-stdout.tap`);
+  const stderrFile = path.join(slotDir, `${label}-stderr.log`);
+  const startedWall = new Date().toISOString();
+  const startedMs = Date.now();
+  const child = spawn(argv[0] === 'node' ? process.execPath : argv[0], argv.slice(1), {
+    cwd,
+    env,
+    stdio: ['ignore', fs.openSync(stdoutFile, 'w'), fs.openSync(stderrFile, 'w')],
+  });
+  return new Promise(resolve => {
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs).unref();
+    child.once('exit', (code, signal) => {
+      clearTimeout(timer);
+      resolve({
+        code: code ?? null,
+        signal: signal ?? null,
+        startedWall,
+        endedWall: new Date().toISOString(),
+        durationMs: Date.now() - startedMs,
+        stdoutFile,
+        stderrFile,
+      });
+    });
+  });
+}
+
+function relToRows(rowsAbs, target) {
+  return path.relative(path.dirname(rowsAbs), target).split(path.sep).join('/');
+}
+
+function appendRows(rowsAbs, rows) {
+  fs.mkdirSync(path.dirname(rowsAbs), { recursive: true });
+  const text = rows.map(r => `${JSON.stringify(r)}\n`).join('');
+  fs.appendFileSync(rowsAbs, text);
+}
+
+function readLastTraceRecord(traceFile, expectedLines) {
+  const text = fs.readFileSync(traceFile, 'utf8').trim();
+  if (!text) throw new Error(`trace file is empty: ${traceFile}`);
+  const lines = text.split('\n');
+  if (expectedLines != null && lines.length !== expectedLines) {
+    throw new Error(`trace file holds ${lines.length} records, expected ${expectedLines}`);
+  }
+  return JSON.parse(lines[lines.length - 1]);
+}
+
+/* FLK-06 seam observation — identical computation to 164's driver (:2945). */
+function observeFlk06Seam(traceFile) {
+  const text = fs.readFileSync(traceFile, 'utf8').trim();
+  const events = text
+    ? text
+        .split('\n')
+        .map(l => {
+          try {
+            return JSON.parse(l);
+          } catch {
+            return null;
+          }
+        })
+        .filter(e => e && e.kind === 'trace' && e.role === 'server')
+    : [];
+  const seamStages = [...new Set(events.map(e => e.stage))];
+  const dropped = events.filter(e => e.stage === 'proc-exit').reduce((n, e) => n + (e.counters?.dropped ?? 0), 0);
+  const missingStages = FLK06_NEED_STAGES.filter(s => !seamStages.includes(s));
+  const stamps = FLK06_CONTRACT_ORDER.map(s => events.filter(e => e.stage === s).map(e => e.monoUs).sort((a, b) => a - b)[0] ?? null);
+  const fixContractOrderHolds = stamps.every(v => v !== null) && stamps.every((v, i) => i === 0 || v >= stamps[i - 1]);
+  return { seamStages, missingStages, droppedObserverRows: dropped, fixContractOrderHolds };
+}
+
+/* WAL operands — derived from the per-slot trace record (the sealed 161
+ * vocabulary: identityComplete / writer / fresh / held.afterTxEnd). */
+function walOperands(rec) {
+  const held = rec.heldReader ?? {};
+  return {
+    outcome: rec.outcome,
+    identityComplete: rec.outcome !== 'invalid' && rec.backend != null && rec.freshReader != null && rec.heldReader != null,
+    classification: rec.outcome,
+    writer: rec.writerApiConfirmedRow === true,
+    wCount: rec.writerApiConfirmedCount,
+    fresh: rec.freshReader?.count,
+    rollbackClean: rec.rollbackControl?.writerInserted === true,
+    held,
+    backend: rec.backend,
+    node: rec.node ?? process.version,
+    pgId: rec.pgId ?? null,
+    postHoc: rec.postHocCheckpoint ?? null,
+  };
+}
+
+function walRecipe(pgVariant, mode) {
+  const pg = pgVariant ? ' GSD_WAL_TRACE_BACKEND=pg GSD_WAL_TRACE_PG_URL=<env-secret>' : '';
+  const argv = mode === 'pair' ? 'node --test --test-concurrency=2 test/group-mappings-api.test.mjs test/wal-visibility-trace.test.mjs' : 'node --test test/wal-visibility-trace.test.mjs';
+  return `GSD_WAL_TRACE=1 GSD_WAL_TRACE_RUNS=1${pg} GSD_WAL_TRACE_HELD_MODE=tx GSD_WAL_TRACE_HOLD_MS=0 GSD_WAL_TRACE_OUT=<fresh-abs-path> ${argv}`;
+}
+
+let sqliteVersionCache = null;
+function sqliteVersion() {
+  if (sqliteVersionCache) return sqliteVersionCache;
+  const r = spawnSync(process.execPath, ['-p', "new (require('node:sqlite').DatabaseSync)(':memory:').prepare('select sqlite_version() as v').get().v"], { encoding: 'utf8' });
+  sqliteVersionCache = r.status === 0 ? r.stdout.trim() : 'unknown';
+  return sqliteVersionCache;
+}
+
+/* runLane — the batch loop. Returns the process exit code: 0 when every
+ * slot is green on its first attempt, 1 after the first honest stop
+ * (the raw outcome row is retained; remaining slots are never launched —
+ * a consumed slot is never relaunched and a red is never retried). */
+async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAbs }) {
+  const cohortSlug = slugifyCohort(cohort);
+  const caseLock = lane === 'flk-04' ? await getCaseLock() : null;
+  const pgVariant = lane === 'wal-02' && /^PG\//.test(cohort);
+  const wall = () => new Date().toISOString();
+
+  if (lane === 'flk-04') {
+    /* One session row per batch, in 163's vocabulary. */
+    const sessionId = `167-flk04-${cohortSlug}-${Date.now()}`;
+    appendRows(rowsAbs, [
+      assertRedacted({
+        kind: 'session',
+        sessionId,
+        boundary: 'FLK-04',
+        stage: '167-requal-proof',
+        wall: wall(),
+        cohort,
+        candidateSha,
+        basis: '167 requalification batch (D-13) — 163 argv replayed, reader preload NOT attached',
+      }),
+    ]);
+  }
+
+  for (let slot = 1; slot <= slots; slot++) {
+    const slotDir = path.join(outAbs, cohortSlug, String(slot));
+    for (const fresh of [path.join(slotDir, 'wal-trace.jsonl'), path.join(slotDir, 'events-proof.jsonl')]) {
+      if (fs.existsSync(fresh)) {
+        console.error(`lane-runner: refusing slot ${slot} — ${fresh} already exists (a consumed slot is never relaunched)`);
+        return 1;
+      }
+    }
+    const { argv, env, cohort: usedCohort } = buildSlotInvocation(lane, slot, { cohort, mode, slotDir, caseLock });
+    const attemptId = `167-${lane}-slot${slot}-${Date.now()}`;
+
+    /* Intent row before the launch (163/164 vocabularies; the 161 wal
+     * vocabulary has no intent kind — its proof rows are self-contained). */
+    if (lane === 'flk-04') {
+      appendRows(rowsAbs, [
+        assertRedacted({
+          kind: 'intent',
+          attemptId,
+          sessionId: `167-flk04-${cohortSlug}`,
+          slot,
+          attempt: 1,
+          boundary: 'FLK-04',
+          stage: '167-requal-proof',
+          slotConsumed: false,
+          wall: wall(),
+          cohort: usedCohort,
+          candidateSha,
+          basis: 'proof intent — the consumed flag lives on the outcome row (one launch, one outcome)',
+        }),
+      ]);
+    }
+    if (lane === 'flk-06') {
+      const attest = {
+        candidateHead: candidateSha,
+        serverJsSha256: fileDigest(path.join(REPO_ROOT, 'server.js')),
+        uploadTestSha256: fileDigest(path.join(REPO_ROOT, FLK06_TEST_FILE)),
+        preloadSha256: fileDigest(PRELOAD_PATH),
+        node: process.version,
+        platform: `${process.platform}/${process.arch}`,
+      };
+      appendRows(rowsAbs, [
+        assertRedacted({
+          kind: 'proof-intent',
+          attemptId,
+          slot,
+          attempt: 1,
+          boundary: 'FLK-06',
+          wall: wall(),
+          selector: FLK06_SELECTOR,
+          stage: '167-requal-proof',
+          slotConsumed: false,
+          cohort: usedCohort,
+          candidateSha,
+          basis: 'proof intent (Q2 Route A) — the consumed flag lives on the outcome row',
+          attest,
+        }),
+      ]);
+    }
+
+    console.log(`lane-runner: slot ${slot}/${slots} launching (${lane}, cohort ${usedCohort})`);
+    const r = await executeSlot({ argv, env, slotDir, label: 'attempt' });
+    const stdout = fs.readFileSync(r.stdoutFile, 'utf8');
+    const stderr = fs.readFileSync(r.stderrFile, 'utf8');
+    const tap = parseTapSummary(stdout);
+    const rawPath = relToRows(rowsAbs, r.stdoutFile);
+    const rawSha = fileDigest(r.stdoutFile);
+    const stderrSha = fileDigest(r.stderrFile);
+
+    if (lane === 'wal-02') {
+      const traceFile = path.join(slotDir, 'wal-trace.jsonl');
+      if (!fs.existsSync(traceFile)) {
+        console.error(`lane-runner: honest stop at slot ${slot} — the WAL trace file was never written (${traceFile})`);
+        return 1;
+      }
+      const rec = readLastTraceRecord(traceFile, 1);
+      const operands = walOperands(rec);
+      const version =
+        rec.backend === 'pg' && rec.pgIdentity?.serverVersion ? `node ${process.version} / postgres ${rec.pgIdentity.serverVersion}` : `node ${process.version} / sqlite ${sqliteVersion()}`;
+      const outcomeRow = assertRedacted({
+        kind: 'proof',
+        batch: `167-requal wal ${usedCohort} ${mode} tx hold0`,
+        attempt: slot,
+        engine: pgVariant ? 'pg' : 'sqlite',
+        version,
+        machine: 'local',
+        cohort: `167-requal wal ${usedCohort} ${mode} tx hold0`,
+        candidateSha,
+        recipe: walRecipe(pgVariant, mode),
+        exitCode: r.code,
+        durationSec: Math.round(r.durationMs / 1000),
+        classification: rec.outcome,
+        operands,
+        artifact: relToRows(rowsAbs, traceFile),
+        rawPath,
+        rawSha256: rawSha,
+        stdoutSha256: rawSha,
+        stderrSha256: stderrSha,
+        siblingVerification: 'n/a',
+        stopBarHit: false,
+        wall: r.startedWall,
+        timestamp: r.endedWall,
+        note: '167 requalification slot (D-13, Q2 Route A): sealed 161 recipe replayed as env; fresh per-slot GSD_WAL_TRACE_OUT; first attempt, zero retries.',
+      });
+      appendRows(rowsAbs, [outcomeRow]);
+      const problems = [
+        r.code !== 0 ? `exit code ${r.code}` : null,
+        r.signal ? `signal ${r.signal}` : null,
+        operands.identityComplete !== true ? 'operands.identityComplete is not true (D-25 strict bar)' : null,
+        operands.writer !== true ? 'the writer never confirmed the committed row via its own API' : null,
+        rec.freshReaderSawCommittedRow !== true ? 'the fresh reader did not see the committed row' : null,
+        operands.held?.afterTxEnd !== 1 ? `held.afterTxEnd=${JSON.stringify(operands.held?.afterTxEnd)} — the committed row was not there after tx end` : null,
+        rec.outcome !== 'normal' ? `outcome ${JSON.stringify(rec.outcome)} is not 'normal'` : null,
+      ].filter(Boolean);
+      if (problems.length > 0) {
+        console.error(`lane-runner: RED at slot ${slot}/${slots} (${lane}): ${problems.join(' — ')} — a red fails the batch: no retry, no replacement; the raw outcome row is retained`);
+        return 1;
+      }
+      console.log(`lane-runner: slot ${slot}/${slots} green (${lane}) exit=0 outcome=normal durationMs=${r.durationMs}`);
+      continue;
+    }
+
+    if (lane === 'flk-04') {
+      const reasons = [];
+      const tapProblem = tapSingleCaseProblem(tap);
+      if (tapProblem) reasons.push(tapProblem);
+      const okExact = stdout.split('\n').some(l => l.trim() === `ok 1 - ${caseLock}`);
+      if (!okExact && r.code === 0 && !tapProblem) reasons.push('the exact named-case line is not in the TAP output');
+      if (r.signal) reasons.push(`process died on signal ${r.signal}`);
+      else if (r.code !== 0) reasons.push(`exit code ${r.code}, not 0`);
+      const outcomeRow = assertRedacted({
+        kind: 'outcome',
+        attemptId,
+        sessionId: `167-flk04-${cohortSlug}`,
+        slot,
+        attempt: 1,
+        boundary: 'FLK-04',
+        stage: '167-requal-proof',
+        slotKind: 'proof-isolated-untraced',
+        slotConsumed: true,
+        wall: r.startedWall,
+        cohort: usedCohort,
+        candidateSha,
+        exit: { code: r.code, signal: r.signal, durationMs: r.durationMs, startedWall: r.startedWall, endedWall: r.endedWall },
+        tap: { matched: reasons.length === 0, red: (tap.fail ?? 0) > 0, summary: tap, reasons },
+        slotResult: reasons.length === 0 ? 'pass' : 'fail',
+        rawPath,
+        rawSha256: rawSha,
+        stdoutSha256: rawSha,
+        stderrSha256: stderrSha,
+        productSha256: Object.fromEntries(FLK04_PRODUCT_FILES.map(f => [f, fileDigest(path.join(REPO_ROOT, f))])),
+        countsToward: `167 requalification (D-13) slot ${slot}/20`,
+        protocol: '.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md',
+      });
+      appendRows(rowsAbs, [outcomeRow]);
+      if (reasons.length > 0) {
+        console.error(`lane-runner: RED at slot ${slot}/${slots} (${lane}): ${reasons.join(' — ')} — a red fails the batch: no retry, no replacement; the raw outcome row is retained`);
+        return 1;
+      }
+      console.log(`lane-runner: slot ${slot}/${slots} green (${lane}) tap=tests 1/pass 1/fail 0 durationMs=${r.durationMs}`);
+      continue;
+    }
+
+    /* flk-06 */
+    const traceFile = path.join(slotDir, 'events-proof.jsonl');
+    if (!fs.existsSync(traceFile)) {
+      console.error(`lane-runner: honest stop at slot ${slot} — the preload trace file was never written (${traceFile})`);
+      return 1;
+    }
+    const seam = observeFlk06Seam(traceFile);
+    const tapProblem = tapSingleCaseProblem(tap);
+    const intentRow = JSON.parse(fs.readFileSync(rowsAbs, 'utf8').trim().split('\n').reverse().find(l => l.includes(`"proof-intent"`)) ?? '{}');
+    const attest = intentRow.attest ?? {
+      candidateHead: candidateSha,
+      serverJsSha256: fileDigest(path.join(REPO_ROOT, 'server.js')),
+      uploadTestSha256: fileDigest(path.join(REPO_ROOT, FLK06_TEST_FILE)),
+      preloadSha256: fileDigest(PRELOAD_PATH),
+      node: process.version,
+      platform: `${process.platform}/${process.arch}`,
+    };
+    const outcomeRow = assertRedacted({
+      kind: 'proof-outcome',
+      attemptId,
+      slot,
+      attempt: 1,
+      boundary: 'FLK-06',
+      wall: r.startedWall,
+      selector: FLK06_SELECTOR,
+      stage: '167-requal-proof',
+      slotConsumed: true,
+      cohort: usedCohort,
+      candidateSha,
+      countsToward: `167 requalification (D-13) slot ${slot}/20`,
+      exitCode: r.code,
+      durationMs: r.durationMs,
+      tap: { tests: tap.tests, pass: tap.pass, fail: tap.fail, skipped: tap.skipped ?? 0, cancelled: tap.cancelled ?? 0 },
+      rawTail: stdout
+        .split('\n')
+        .filter(l => /^(ok|not ok) |^# (tests|pass|fail|skipped|cancelled) /.test(l))
+        .join('\n')
+        .slice(-2000),
+      stderrTail: stderr.slice(-1000),
+      rawPath,
+      rawSha256: rawSha,
+      stdoutSha256: rawSha,
+      stderrSha256: stderrSha,
+      instrumented: true,
+      seamStages: seam.seamStages,
+      missingStages: seam.missingStages,
+      droppedObserverRows: seam.droppedObserverRows,
+      fixContractOrderHolds: seam.fixContractOrderHolds,
+      attest,
+      node: process.version,
+      platform: `${process.platform}/${process.arch}`,
+    });
+    appendRows(rowsAbs, [outcomeRow]);
+    const problems = [
+      r.code !== 0 ? `exit code ${r.code}` : null,
+      r.signal ? `signal ${r.signal}` : null,
+      tapProblem,
+      seam.missingStages.length > 0 ? `seam stages missing: ${seam.missingStages.join(', ')}` : null,
+      seam.droppedObserverRows !== 0 ? `observer dropped/lost rows (${seam.droppedObserverRows})` : null,
+      !seam.fixContractOrderHolds ? 'fix-contract order violated' : null,
+    ].filter(Boolean);
+    if (problems.length > 0) {
+      console.error(`lane-runner: RED at slot ${slot}/${slots} (${lane}): ${problems.join(' — ')} — a red fails the batch: no retry, no replacement; the raw outcome row is retained`);
+      return 1;
+    }
+    console.log(`lane-runner: slot ${slot}/${slots} green (${lane}) instrumented durationMs=${r.durationMs} fixContractOrder=true`);
+  }
+
+  console.log(`lane-runner: LANE_BATCH_OK ${slots}/${slots} first-attempt slots recorded for ${lane} cohort ${cohort} at candidate ${candidateSha.slice(0, 8)}…`);
+  return 0;
+}
+
+function candidateFromSeal() {
+  if (!fs.existsSync(SEAL_PATH)) return null;
+  try {
+    const seal = JSON.parse(fs.readFileSync(SEAL_PATH, 'utf8'));
+    return isSha256(seal.candidateSha) ? seal.candidateSha : null;
+  } catch {
+    return null;
+  }
+}
+
+/* main(argv) — the dispatch-contract entry. Drops a leading `lane` token
+ * (the qualify.mjs router forwards the verb verbatim). Returns the exit
+ * code: 0 green batch, 1 honest red/refusal, 2 usage problem. */
+export async function main(argv) {
+  const args = argv[0] === 'lane' ? argv.slice(1) : argv.slice();
+  const parsed = parseArgs(args);
+  if (parsed.error || args.length === 0) {
+    if (parsed.error) console.error(`lane-runner: ${parsed.error}`);
+    console.error(usageText());
+    return 2;
+  }
+  const { flags, values } = parsed.value;
+  if (flags.help) {
+    console.log(usageText());
+    return 0;
+  }
+  const missing = [];
+  if (!values.lane) missing.push('--lane <wal-02|flk-04|flk-06>');
+  if (!values.slots) missing.push('--slots <n>');
+  if (!values.cohort) missing.push('--cohort <label>');
+  if (missing.length > 0) {
+    console.error(`lane-runner: missing required flag(s): ${missing.join(', ')}`);
+    console.error(usageText());
+    return 2;
+  }
+  if (!Object.hasOwn(LANE_DEFAULTS, values.lane)) {
+    console.error(`lane-runner: unknown lane "${values.lane}" — registered lanes are ${LANES.join(', ')}`);
+    return 2;
+  }
+  const lane = values.lane;
+  if (lane === 'wal-02' && values.mode !== 'seq' && values.mode !== 'pair') {
+    console.error('lane-runner: --mode <seq|pair> is required for the wal-02 lane');
+    console.error(usageText());
+    return 2;
+  }
+  if (lane !== 'wal-02' && values.mode) {
+    console.error(`lane-runner: --mode is a wal-02-only flag — refused on ${lane}`);
+    return 2;
+  }
+  const slots = Number(values.slots);
+  if (!Number.isInteger(slots) || slots < 1 || slots > PROOF_CAP) {
+    console.error(`lane-runner: --slots must be an integer 1..${PROOF_CAP}, got "${values.slots}"`);
+    return 2;
+  }
+  let candidateSha = values.candidate;
+  if (candidateSha === undefined) candidateSha = candidateFromSeal();
+  if (!isSha256(candidateSha)) {
+    console.error(`lane-runner: --candidate must be a 64-hex SHA (or a readable ${SEAL_PATH} carrying one), got "${values.candidate ?? '<none>'}"`);
+    return 2;
+  }
+  const targets = resolveLaneTargets({ lane, rows: values.rows, out: values.out });
+  if (!targets) {
+    console.error(`lane-runner: unknown lane "${lane}"`);
+    return 2;
+  }
+  return runLane({
+    lane,
+    slots,
+    cohort: values.cohort,
+    mode: values.mode,
+    candidateSha,
+    rowsAbs: targets.rowsAbs,
+    outAbs: targets.outAbs,
+  });
+}
+
+const invokedDirectly = Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
+if (invokedDirectly) {
+  main(process.argv.slice(2)).then(code => {
+    process.exitCode = Number(code) || 0;
+  });
+}

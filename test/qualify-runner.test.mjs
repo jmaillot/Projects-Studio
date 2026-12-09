@@ -1,0 +1,240 @@
+/* Contract tests for the Phase 167 three-lane slot runner (167-07):
+ *   - scripts/qualify/lane-runner.mjs — the fixed per-lane default table,
+ *     cohort slugging, lane-scoped env scrubbing, the PURE per-slot
+ *     invocation builder (wal-02 seq/pair + PG variant, flk-04 anchored
+ *     selector, flk-06 preload vehicle), the single-case TAP parser, the
+ *     argv-array spawn primitive, and the dispatch-contract main().
+ *
+ * STUBS ONLY: every test runs against temp dirs and in-memory fixtures.
+ * No test launches a real proof slot (the 20/20 batches belong to 167-11/12)
+ * — the only child process any test spawns is a two-line `node -e` probe
+ * used to prove executeSlot's argv-array (never shell) semantics.
+ * No test touches the real evidence row files.
+ *
+ * Zero installs: node: built-ins only (T-167-SC). */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import {
+  LANE_DEFAULTS,
+  buildSlotInvocation,
+  executeSlot,
+  getCaseLock,
+  main,
+  parseTapSummary,
+  resolveLaneTargets,
+  scrubLaneEnv,
+  slugifyCohort,
+  tapSingleCaseProblem,
+  usageText,
+} from '../scripts/qualify/lane-runner.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'lane-runner-test-'));
+
+test('LANE_DEFAULTS: the fixed per-lane table matches the consumer filenames exactly', () => {
+  assert.deepEqual(LANE_DEFAULTS['wal-02'], { rows: 'proof-wal02.jsonl', out: 'proof/wal-02' });
+  assert.deepEqual(LANE_DEFAULTS['flk-04'], { rows: 'proof-flk04.jsonl', out: 'proof/flk-04' });
+  assert.deepEqual(LANE_DEFAULTS['flk-06'], { rows: 'proof-flk06.jsonl', out: 'proof/flk-06' });
+  for (const lane of Object.keys(LANE_DEFAULTS)) {
+    assert.equal(Object.isFrozen(LANE_DEFAULTS[lane]), true, `${lane} defaults are frozen`);
+  }
+  assert.equal(Object.isFrozen(LANE_DEFAULTS), true);
+});
+
+test('slugifyCohort: every char outside [A-Za-z0-9] becomes a hyphen', () => {
+  assert.equal(slugifyCohort('SQLite/WAL-SEQ'), 'SQLite-WAL-SEQ');
+  assert.equal(slugifyCohort('PG/WAL-PAIR'), 'PG-WAL-PAIR');
+  assert.equal(slugifyCohort('plain'), 'plain');
+  assert.equal(slugifyCohort('a b/c+d'), 'a-b-c-d');
+});
+
+test('resolveLaneTargets: defaults live under the phase evidence dir; explicit args override', () => {
+  const t = resolveLaneTargets({ lane: 'wal-02' });
+  const evidence = path.resolve(HERE, '..', '.planning', 'phases', '167-integrated-qualification-ledger-closure', 'evidence');
+  assert.equal(t.rowsAbs, path.join(evidence, 'proof-wal02.jsonl'));
+  assert.equal(t.outAbs, path.join(evidence, 'proof', 'wal-02'));
+  const t4 = resolveLaneTargets({ lane: 'flk-04' });
+  assert.equal(t4.rowsAbs, path.join(evidence, 'proof-flk04.jsonl'));
+  assert.equal(t4.outAbs, path.join(evidence, 'proof', 'flk-04'));
+  const d = tmp();
+  const t6 = resolveLaneTargets({ lane: 'flk-06', rows: path.join(d, 'r.jsonl'), out: path.join(d, 'raw') });
+  assert.equal(t6.rowsAbs, path.join(d, 'r.jsonl'));
+  assert.equal(t6.outAbs, path.join(d, 'raw'));
+  assert.equal(resolveLaneTargets({ lane: 'bogus' }), null);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('scrubLaneEnv: gate opt-ins, ambient DSNs, foreign trace vars and NODE_OPTIONS are removed', () => {
+  const out = scrubLaneEnv({
+    MINIO_TEST_URL: 'http://x',
+    VSFTPD_TEST_URL: 'y',
+    SAMBATEST_SMB: 'z',
+    DB_URL: 'postgres://ambient',
+    POSTGRES_TEST_URL: 'postgres://ambient',
+    GSD_WAL_TRACE: '1',
+    GSD_WAL_TRACE_PG_URL: 'postgres://ambient',
+    GSD_164_TRACE: '1',
+    NODE_OPTIONS: '--import /somewhere',
+    PATH: '/usr/bin',
+    HOME: '/home/x',
+  });
+  for (const gone of ['MINIO_TEST_URL', 'VSFTPD_TEST_URL', 'SAMBATEST_SMB', 'DB_URL', 'POSTGRES_TEST_URL', 'GSD_WAL_TRACE', 'GSD_WAL_TRACE_PG_URL', 'GSD_164_TRACE', 'NODE_OPTIONS']) {
+    assert.equal(Object.hasOwn(out, gone), false, `${gone} must be scrubbed`);
+  }
+  assert.equal(out.PATH, '/usr/bin');
+  assert.equal(out.HOME, '/home/x');
+});
+
+test('buildSlotInvocation wal-02 seq: the sealed 161 recipe replayed as env, trace routed into the slot dir', () => {
+  const d = tmp();
+  const { argv, env, cohort, expectedTap } = buildSlotInvocation('wal-02', 1, {
+    cohort: 'SQLite/WAL-SEQ',
+    mode: 'seq',
+    slotDir: d,
+    parentEnv: { PATH: '/usr/bin' },
+  });
+  assert.deepEqual(argv, ['node', '--test', 'test/wal-visibility-trace.test.mjs']);
+  assert.equal(env.GSD_WAL_TRACE, '1');
+  assert.equal(env.GSD_WAL_TRACE_RUNS, '1');
+  assert.equal(env.GSD_WAL_TRACE_HELD_MODE, 'tx');
+  assert.equal(env.GSD_WAL_TRACE_HOLD_MS, '0');
+  assert.equal(env.GSD_WAL_TRACE_OUT, path.join(d, 'wal-trace.jsonl'));
+  assert.equal(Object.hasOwn(env, 'GSD_WAL_TRACE_BACKEND'), false);
+  assert.equal(Object.hasOwn(env, 'DB_URL'), false);
+  assert.equal(Object.hasOwn(env, 'POSTGRES_TEST_URL'), false);
+  assert.equal(cohort, 'SQLite/WAL-SEQ');
+  assert.equal(expectedTap, null);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('buildSlotInvocation wal-02 pair: --test-concurrency=2 with the group-mappings sibling file', () => {
+  const d = tmp();
+  const { argv } = buildSlotInvocation('wal-02', 2, { cohort: 'SQLite/WAL-PAIR', mode: 'pair', slotDir: d });
+  assert.deepEqual(argv, ['node', '--test', '--test-concurrency=2', 'test/group-mappings-api.test.mjs', 'test/wal-visibility-trace.test.mjs']);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('buildSlotInvocation wal-02 PG variant: backend=pg, DSN from the environment ONLY, ambient DSN scrubbed', () => {
+  const d = tmp();
+  assert.throws(
+    () => buildSlotInvocation('wal-02', 1, { cohort: 'PG/WAL-SEQ', mode: 'seq', slotDir: d, parentEnv: { PATH: '/usr/bin' } }),
+    /GSD_WAL_TRACE_PG_URL is unset/
+  );
+  const dsn = 'postgres://secret@127.0.0.1:5432/db';
+  const { env, argv } = buildSlotInvocation('wal-02', 1, {
+    cohort: 'PG/WAL-SEQ',
+    mode: 'seq',
+    slotDir: d,
+    parentEnv: { PATH: '/usr/bin', GSD_WAL_TRACE_PG_URL: dsn, POSTGRES_TEST_URL: 'postgres://ambient' },
+  });
+  assert.equal(env.GSD_WAL_TRACE_BACKEND, 'pg');
+  assert.equal(env.GSD_WAL_TRACE_PG_URL, dsn);
+  assert.equal(Object.hasOwn(env, 'POSTGRES_TEST_URL'), false, 'ambient POSTGRES_TEST_URL must never reach the slot');
+  assert.deepEqual(argv, ['node', '--test', 'test/wal-visibility-trace.test.mjs']);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('buildSlotInvocation flk-04: 163 anchored exactArgv semantics with reporter=tap', async () => {
+  const d = tmp();
+  const caseLock = await getCaseLock();
+  assert.match(caseLock, /^89-05 overwrite route/);
+  const { argv, env, expectedTap } = buildSlotInvocation('flk-04', 3, { cohort: '163-argv-replay', slotDir: d, caseLock });
+  assert.equal(argv[0], 'node');
+  assert.equal(argv[1], '--test');
+  assert.equal(argv[2], '--test-concurrency=2');
+  assert.equal(argv[3], '--test-timeout=120000');
+  assert.equal(argv[4], '--test-reporter=tap');
+  assert.match(argv[5], /^--test-name-pattern=\^/);
+  assert.match(argv[5], /\$$/);
+  assert.ok(argv[5].includes('\\(BKRST-03\\)'), 'regex specials in the CASE_LOCK are escaped');
+  assert.equal(argv[6], 'test/restore-overwrite.test.mjs');
+  assert.deepEqual(expectedTap, { tests: 1, pass: 1, fail: 0 });
+  assert.equal(Object.hasOwn(env, 'DB_URL'), false);
+  assert.throws(() => buildSlotInvocation('flk-04', 1, { cohort: 'c', slotDir: d }), /requires the sealed CASE_LOCK/);
+  assert.throws(() => buildSlotInvocation('flk-04', 1, { cohort: 'c', slotDir: d, caseLock, mode: 'seq' }), /wal-02-only/);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('buildSlotInvocation flk-06: the 164 preload vehicle via NODE_OPTIONS, selector uploadTooLarge 413', () => {
+  const d = tmp();
+  const { argv, env, expectedTap } = buildSlotInvocation('flk-06', 1, { cohort: '167-requal-flk06', slotDir: d, parentEnv: { PATH: '/usr/bin' } });
+  assert.equal(env.NODE_OPTIONS, `--import ${path.resolve(HERE, '..', '.planning', 'phases', '164-flk-06-upload-completion-cleanup', 'diagnostics', 'upload-preload.mjs')}`);
+  assert.equal(env.GSD_164_TRACE, '1');
+  assert.equal(env.GSD_164_TRACE_JSONL, path.join(d, 'events-proof.jsonl'));
+  assert.equal(env.GSD_164_SHAPE, 'proof-slot');
+  assert.deepEqual(argv, ['node', '--test', '--test-name-pattern=uploadTooLarge 413', 'test/upload.test.mjs']);
+  assert.deepEqual(expectedTap, { tests: 1, pass: 1, fail: 0 });
+  assert.equal(Object.hasOwn(env, 'GSD_WAL_TRACE'), false, "the WAL lane's trace vars never leak into a FLK-06 slot");
+  assert.throws(() => buildSlotInvocation('flk-06', 1, { cohort: 'c', slotDir: d, mode: 'pair' }), /wal-02-only/);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('parseTapSummary: both the spec-reporter (ℹ) and TAP-reporter (#) footers parse', () => {
+  const spec = parseTapSummary('✔ one (1ms)\nℹ tests 3\nℹ pass 2\nℹ fail 0\nℹ skipped 1\nℹ cancelled 0\nℹ todo 0\n');
+  assert.deepEqual(spec, { tests: 3, pass: 2, fail: 0, skipped: 1, cancelled: 0, todo: 0 });
+  const tap = parseTapSummary('1..1\nok 1 - named\n# tests 1\n# pass 1\n# fail 0\n');
+  assert.equal(tap.tests, 1);
+  assert.equal(tap.pass, 1);
+  assert.equal(tap.fail, 0);
+  assert.equal(parseTapSummary('no footer here').tests, null);
+});
+
+test('tapSingleCaseProblem: exactly one passing case or a named reason', () => {
+  const good = { tests: 1, pass: 1, fail: 0, skipped: 0, cancelled: 0 };
+  assert.equal(tapSingleCaseProblem(good), null);
+  assert.match(tapSingleCaseProblem({ ...good, tests: 2 }), /exactly one case/);
+  assert.match(tapSingleCaseProblem({ ...good, pass: 0, fail: 1 }), /did not pass/);
+  assert.match(tapSingleCaseProblem({ ...good, skipped: 1 }), /skip is ambiguity/);
+  assert.match(tapSingleCaseProblem({ ...good, cancelled: 1 }), /cancelled/);
+  assert.match(tapSingleCaseProblem({ tests: null }), /footer not found/i);
+  assert.match(tapSingleCaseProblem(null), /no TAP summary/);
+});
+
+test('executeSlot: argv-array spawn (never a shell), raw logs written, exit facts returned', async () => {
+  const d = tmp();
+  const r = await executeSlot({
+    argv: ['node', '-e', "console.log('hello-from-execslot'); console.error('err-line');"],
+    env: { PATH: process.env.PATH },
+    slotDir: d,
+    label: 'probe',
+    timeoutMs: 5000,
+  });
+  assert.equal(r.code, 0);
+  assert.equal(r.signal, null);
+  assert.ok(r.durationMs >= 0);
+  assert.equal(fs.readFileSync(r.stdoutFile, 'utf8').includes('hello-from-execslot'), true);
+  assert.equal(fs.readFileSync(r.stderrFile, 'utf8').includes('err-line'), true);
+  const red = await executeSlot({ argv: ['node', '-e', 'process.exit(3)'], env: { PATH: process.env.PATH }, slotDir: d, label: 'red', timeoutMs: 5000 });
+  assert.equal(red.code, 3);
+  assert.throws(() => executeSlot({ argv: 'node -e "x"', env: {}, slotDir: d }), /argv must be a non-empty array/);
+  assert.throws(() => executeSlot({ argv: ['node'], env: {}, slotDir: d }), /argv must be a non-empty array/);
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+test('usageText: every pinned flag is documented', () => {
+  const u = usageText();
+  for (const flag of ['--slots', '--cohort', '--mode', '--candidate', '--rows', '--out', '--lane']) {
+    assert.ok(u.includes(flag), `usage mentions ${flag}`);
+  }
+});
+
+test('main: dispatch contract drops a leading `lane` token; validation refusals exit 2', async () => {
+  assert.equal(await main(['lane', '--help']), 0, 'qualify.mjs forwards the verb verbatim — the runner drops it');
+  assert.equal(await main(['--help']), 0);
+  assert.equal(await main([]), 2);
+  assert.equal(await main(['--bogus']), 2);
+  assert.equal(await main(['--lane']), 2);
+  assert.equal(await main(['--lane', 'flk-04']), 2, 'missing --slots/--cohort');
+  assert.equal(await main(['--lane', 'bogus', '--slots', '1', '--cohort', 'c']), 2, 'unknown lane');
+  assert.equal(await main(['--lane', 'wal-02', '--slots', '1', '--cohort', 'c']), 2, 'wal-02 without --mode');
+  assert.equal(await main(['--lane', 'flk-04', '--slots', '1', '--cohort', 'c', '--mode', 'seq']), 2, '--mode on flk-04');
+  assert.equal(await main(['--lane', 'flk-06', '--slots', '1', '--cohort', 'c', '--mode', 'seq']), 2, '--mode on flk-06');
+  assert.equal(await main(['--lane', 'wal-02', '--slots', '0', '--cohort', 'c', '--mode', 'seq']), 2, 'slots below range');
+  assert.equal(await main(['--lane', 'wal-02', '--slots', '21', '--cohort', 'c', '--mode', 'seq']), 2, 'slots above range');
+  assert.equal(await main(['--lane', 'flk-04', '--slots', '1', '--cohort', 'c', '--candidate', 'zzz']), 2, 'non-hex candidate');
+});

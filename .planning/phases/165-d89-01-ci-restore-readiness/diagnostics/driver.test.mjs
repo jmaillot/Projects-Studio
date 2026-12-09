@@ -17,7 +17,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { classifyD89Capture, legIsFull } from './driver.mjs';
+import { classifyD89Capture, legIsFull, sanitizeBundleForPersistence, verifyRetainedCapture,
+  recaptureSlotSpec, recaptureGuardProblems, isCreditableRow } from './driver.mjs';
+import crypto from 'node:crypto';
+
+const sha256 = v => crypto.createHash('sha256').update(v).digest('hex');
 
 const POLL_DEADLINE_MS = 60000;
 const SIBLING_DEADLINE_MS = 20000;
@@ -151,4 +155,106 @@ test('legIsFull: missing row FIELD is not full; present null is; error leg is no
   assert.equal(legIsFull({ row: null, error: { message: 'x' } }), false);
   assert.equal(legIsFull(null), false);
   assert.equal(legIsFull({ row: {}, journal_mode: 'wal', checkpoint: {}, t: 'not-a-number' }), false);
+});
+
+/* ------------------------------------------------------------------ */
+/* 165-06 Task 1 fixtures: retention, re-derivation, recapture guard  */
+/* ------------------------------------------------------------------ */
+
+const BUNDLE_MARKER = 'pollDb timeout \u2014 '; // em dash, exactly as the committed call site emits
+
+const emittedPayload = () => JSON.stringify(syntheticBundle());
+const emittedTap = () => [
+  '# TAP output',
+  'not ok 1 89-05 DR route phrase matrix',
+  `${BUNDLE_MARKER}${emittedPayload()}`,
+  '1..1',
+].join('\n');
+const retainedReport = () => ({
+  tapSha256: sha256(emittedTap()),
+  bundleEmittedPayloadSha256: sha256(emittedPayload()),
+  classification: classifyD89Capture({ bundle: syntheticBundle(), provenance: 'natural' }),
+});
+
+test('165-06 A: sanitizeBundleForPersistence returns a copy that classifies identically and replaces dbPath with a sha256 digest', () => {
+  const b = syntheticBundle();
+  const s = sanitizeBundleForPersistence(b);
+  assert.deepEqual(classify(s), classify(b)); // identical classification
+  assert.equal(s.dbPath, `sha256:${sha256(b.dbPath)}`);
+  assert.equal(s.dbPath.startsWith('/'), false); // no absolute path survives
+  assert.deepEqual({ ...s, dbPath: b.dbPath }, b); // every other field verbatim
+});
+
+test('165-06 B: verifyRetainedCapture returns ok:true when tap digest, payload digest and re-derived classification all match', () => {
+  const v = verifyRetainedCapture({ report: retainedReport(), tapText: emittedTap() });
+  assert.equal(v.ok, true);
+  assert.deepEqual(v.problems, []);
+});
+
+test('165-06 C: verifyRetainedCapture reports tap-sha256-mismatch, payload-sha256-mismatch, classification-drift, payload-not-found and tap-empty as distinct problems and never ok', () => {
+  const base = retainedReport();
+  const m1 = verifyRetainedCapture({ report: { ...base, tapSha256: '0'.repeat(64) }, tapText: emittedTap() });
+  assert.equal(m1.ok, false);
+  assert.equal(m1.problems.includes('tap-sha256-mismatch'), true);
+  const m2 = verifyRetainedCapture({ report: { ...base, bundleEmittedPayloadSha256: '1'.repeat(64) }, tapText: emittedTap() });
+  assert.equal(m2.ok, false);
+  assert.equal(m2.problems.includes('payload-sha256-mismatch'), true);
+  const m3 = verifyRetainedCapture({ report: { ...base, classification: { grade: 'degraded' } }, tapText: emittedTap() });
+  assert.equal(m3.ok, false);
+  assert.equal(m3.problems.includes('classification-drift'), true);
+  const m4 = verifyRetainedCapture({ report: base, tapText: 'no marker anywhere in this output\n' });
+  assert.equal(m4.ok, false);
+  assert.equal(m4.problems.includes('payload-not-found'), true);
+  const m5 = verifyRetainedCapture({ report: base, tapText: '' });
+  assert.equal(m5.ok, false);
+  assert.equal(m5.problems.includes('tap-empty'), true);
+});
+
+test('165-06 D: recaptureSlotSpec resolves the declared slot and nulls an undeclared id; recaptureGuardProblems covers no-authorization and all three consumption kinds', () => {
+  const spec = { id: 'D89R-01', recipe: 'fullSuite', shape: 'full-suite', venue: 'ci-dispatch' };
+  const manifest = { recaptureSlots: [spec] };
+  assert.deepEqual(recaptureSlotSpec(manifest, 'D89R-01'), spec);
+  assert.equal(recaptureSlotSpec(manifest, 'D89R-99'), null);
+  assert.equal(recaptureSlotSpec({}, 'D89R-01'), null);
+
+  const auth = { kind: 'recapture-authorization', slotId: 'D89R-01', maxDispatches: 1 };
+  const marker = runId => ({ kind: 'recapture-dispatch', slotId: 'D89R-01', runId });
+  const impRow = runId => ({ kind: 'recapture-import', slotId: 'D89R-01', runId });
+  const retFail = runId => ({ kind: 'recapture-retention-failure', slotId: 'D89R-01', runId });
+
+  // no authorization row names the slot
+  assert.equal(recaptureGuardProblems({ rows: [], slotId: 'D89R-01', allowRunId: null }).includes('no-authorization'), true);
+  // marker alone with no auth: both problems fire
+  assert.equal(recaptureGuardProblems({ rows: [marker('1')], slotId: 'D89R-01', allowRunId: '1' }).includes('no-authorization'), true);
+
+  // allowRunId null: EVERY evidence kind counts as consumption
+  for (const row of [marker('1'), impRow(2), retFail('3')]) {
+    const p = recaptureGuardProblems({ rows: [auth, row], slotId: 'D89R-01', allowRunId: null });
+    assert.equal(p.some(x => x.startsWith('already-consumed')), true, `${row.kind} must consume when allowRunId is null`);
+    assert.equal(p.includes('no-authorization'), false);
+  }
+  // allowRunId set: the in-flight run's marker is excused
+  assert.deepEqual(recaptureGuardProblems({ rows: [auth, marker(1)], slotId: 'D89R-01', allowRunId: '1' }), []);
+  // allowRunId set: import row and retention-failure row with a DIFFERENT runId still consume
+  for (const row of [impRow('2'), retFail(2), marker('2')]) {
+    const p = recaptureGuardProblems({ rows: [auth, row], slotId: 'D89R-01', allowRunId: '1' });
+    assert.equal(p.some(x => x.startsWith('already-consumed')), true, `${row.kind} runId=2 must consume when run 1 is in flight`);
+  }
+  // an import row or retention-failure row for the SAME run id also consumes (import is pre-row)
+  for (const row of [impRow('1'), retFail('1')]) {
+    const p = recaptureGuardProblems({ rows: [auth, row], slotId: 'D89R-01', allowRunId: '1' });
+    assert.equal(p.some(x => x.startsWith('already-consumed')), true, `${row.kind} runId=1 must consume`);
+  }
+  // exactly one authorization + only the in-flight marker: clean
+  assert.deepEqual(recaptureGuardProblems({ rows: [auth, marker('42')], slotId: 'D89R-01', allowRunId: '42' }), []);
+});
+
+test('165-06 E: isCreditableRow accepts recapture-import at ci-dispatch full+repairedSeamPass, refuses local venue and degraded', () => {
+  const cls = classifyD89Capture({ bundle: syntheticBundle(), provenance: 'natural' });
+  const row = { kind: 'recapture-import', venue: 'ci-dispatch', classification: cls };
+  assert.equal(isCreditableRow(row), true);
+  assert.equal(isCreditableRow({ ...row, venue: 'local' }), false);
+  assert.equal(isCreditableRow({ ...row, classification: { grade: 'degraded', repairedSeamPass: false } }), false);
+  assert.equal(isCreditableRow({ kind: 'watch-outcome', venue: 'ci-dispatch', classification: cls }), true);
+  assert.equal(isCreditableRow(null), false);
 });

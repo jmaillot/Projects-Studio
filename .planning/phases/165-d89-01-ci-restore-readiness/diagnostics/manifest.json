@@ -5,7 +5,15 @@
   "nodeMinMajor": 24,
   "frozenAtUtc": "2026-12-08T18:18:26Z",
   "sealedByPlan": "165-01",
-  "driverSha256": "04c28ff0609fc331645f984cd1e84df2f4e3c2f94851c6605ae65a49077e3c24",
+  "driverSha256": "6c4655be12b3a44da1059cd3b8133dc7d53efb9ab6ede5216d02490bddf8ba19",
+  "recaptureSlots": [
+    {
+      "id": "D89R-01",
+      "recipe": "fullSuite",
+      "shape": "full-suite",
+      "venue": "ci-dispatch"
+    }
+  ],
   "recipes": {
     "isolatedInstance": {
       "id": "D89-165-ISOLATED-INSTANCE",
@@ -187,7 +195,7 @@
   },
   "protectedSourceIdentities": {
     "db-adapter.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "server.js": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "server.js": "f8460e23cd09eb30002495896c2dd87b814d74b5b095415a772beff03bb92ebe",
     "test/restore-instance.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "test/restore-routes.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "test/wal-visibility-trace.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -195,7 +203,7 @@
     "test/helpers/server.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "test/backup-scheduler.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "test/backup-routes.test.mjs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "package.json": "5ea1bed420bb4e65bbd124370986e8bfe0f3b8b66c3dd0f0957eab3bb7e420dc",
+    "package.json": "36f95f55fd6e55cb000d2f37580e4384cbb88681fe1d2f4ccdb07f2000101837",
     "package-lock.json": "6a98c2764e3dabc8781b7b4e1b54dfa4bcee7d4e62e2e1050597ac2497a65a97"
   },
   "reopenTriggerD89": "the next discriminating bundle from either restore family reopens the record",

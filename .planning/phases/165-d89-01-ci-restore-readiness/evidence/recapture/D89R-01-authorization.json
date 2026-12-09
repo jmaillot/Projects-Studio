@@ -1,0 +1,13 @@
+{
+  "slotId": "D89R-01",
+  "authorization": "owner-authorized single CI re-capture (gap 165-03, budget-exhausted campaign; SC1 credit path)",
+  "budgetBasis": {
+    "sealedWatchDispatches": 6,
+    "countedAgainstBudget": false,
+    "budgetStaysExhausted": true
+  },
+  "dispatchVenue": "ci-dispatch",
+  "dispatchRef": "d89-recapture",
+  "maxDispatches": 1,
+  "at": "2026-12-09T06:33:39Z"
+}

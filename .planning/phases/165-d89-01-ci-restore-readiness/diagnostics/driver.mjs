@@ -150,6 +150,26 @@ const TRACERS = [
   { id: 'D89-TRACER-01', recipe: 'isolatedInstance', shape: 'isolated', venue: 'local', slotConsumed: false, basis: 'tracer-wiring-proof' },
 ];
 
+/* 165-06: the ONE owner-authorized out-of-budget re-capture slot. This is
+ * a DISTINCT slot family, never a campaign slot: it must never be added to
+ * WATCH_SLOTS (that would move the sealed budget), the sealed budgets stay
+ * 6/6/18/20/6, and the re-capture lands as a `recapture-import` ledger row,
+ * never a seventh `import-ci` / ci-dispatch `watch-outcome` row.
+ *
+ * Consumption contract (Task 3 writes the row): exactly ONE
+ * `recapture-dispatch` marker per dispatch attempt —
+ *   { slotId, dispatchRef, headSha, runId, event, resolution: 'resolved'|'unresolved', dispatchedAtUtc }
+ * registered with `record --kind recapture-dispatch` immediately after
+ * `gh workflow run` returns and BEFORE any download, import or
+ * classification — so success, retention failure, import refusal and an
+ * unresolvable run all leave the slot burned exactly once, and
+ * `recaptureGuardProblems` refuses a second attempt on any of the three
+ * consumption kinds (`recapture-dispatch`, `recapture-import`,
+ * `recapture-retention-failure`). */
+const RECAPTURE_SLOTS = [
+  { id: 'D89R-01', recipe: 'fullSuite', shape: 'full-suite', venue: 'ci-dispatch' },
+];
+
 /* Poll invariants (grep-gated; measured from actual code, never comments):
  * restore-instance vs restore-routes. Sealed pair "3/0" and "1/2". */
 const POLL_INVARIANTS = {
@@ -187,6 +207,8 @@ const LEDGER_KINDS = {
     'engine-scope-decision', 'budget-exhausted', 'allowlist-breach-required',
     'no-correction-authorized', 'gate-prerequisite', 'release-sequencing',
     'launch-refused',
+    'recapture-authorization', 'recapture-dispatch', 'recapture-import',
+    'recapture-retention-failure',
   ]),
   [QUALIFICATION]: new Set(['fix-green', 'proof-slot', 'qualify-verdict']),
   [EVIDENCE_MANIFEST]: new Set(['seal']),
@@ -372,6 +394,8 @@ function validateManifestAgainstFrozen(manifest) {
   if (stableJson(huntIds) !== stableJson(HUNT_SLOTS.map(s => s.id))) problems.push('hunt-slots-drift');
   const tracerIds = (manifest.tracers || []).map(s => s.id);
   if (stableJson(tracerIds) !== stableJson(TRACERS.map(s => s.id))) problems.push('tracer-slots-drift');
+  const recaptureIds = (manifest.recaptureSlots || []).map(s => s.id);
+  if (stableJson(recaptureIds) !== stableJson(RECAPTURE_SLOTS.map(s => s.id))) problems.push('recapture-slots-drift');
   const campaign = new Set([...slotIds, ...huntIds]);
   for (const t of tracerIds) if (campaign.has(t)) problems.push(`tracer-id-collides-with-campaign:${t}`);
   if (stableJson(manifest.budgets || {}) !== stableJson(FROZEN_BUDGETS)) problems.push('budgets-drift');
@@ -911,6 +935,102 @@ function archivedDegradedBundle() {
 /* The seven pinned fixtures (Task 2 action). Each expectation is the ONE
  * class the plan pins; `pin` is asserted as stableJson equality on the
  * listed keys. */
+/* ------------------------------------------------------------------ */
+/* 165-06 Task 1: retention, re-derivation and re-capture guards.     */
+/* Pure helpers — unit-testable without touching the repository.      */
+/* ------------------------------------------------------------------ */
+
+/* Extract the exact post-marker payload string from captured output — the
+ * same slice parseD89Bundle grades, so digests pin the emitted bytes. */
+export function extractBundlePayload(stdout) {
+  const lines = String(stdout).split('\n');
+  const idx = lines.findIndex(l => l.includes(BUNDLE_MARKER));
+  if (idx === -1) return null;
+  const rawLine = lines[idx];
+  return rawLine.slice(rawLine.indexOf(BUNDLE_MARKER) + BUNDLE_MARKER.length).trim();
+}
+
+/* Persistence sanitization (T-165-32): dbPath is the ONLY field replaced.
+ * Rationale: classifyD89Capture only requires dbPath to be a non-empty
+ * string, assertRedacted already hard-fails on a 36-char id or a DSN anywhere
+ * in the report, and a runner-local absolute path must not become durable
+ * repository bytes — while byte faithfulness is carried by stdout.tap + the
+ * emitted-payload digest, which the import re-derives from. Never drop or
+ * reshape any leg, tick, deadline or error field. */
+export function sanitizeBundleForPersistence(bundle) {
+  return { ...bundle, dbPath: `sha256:${sha256(String(bundle.dbPath))}` };
+}
+
+/* Verify a retained capture: sha256(tapText) equals report.tapSha256,
+ * sha256(extracted payload) equals report.bundleEmittedPayloadSha256, and the
+ * re-derived classification deep-equals report.classification (stableJson
+ * compare). Each failure mode is a DISTINCT problem; ok only when none fire. */
+export function verifyRetainedCapture({ report, tapText }) {
+  const problems = [];
+  const text = typeof tapText === 'string' ? tapText : '';
+  if (!text.trim()) problems.push('tap-empty');
+  if (!report || report.tapSha256 == null || sha256(text) !== report.tapSha256) problems.push('tap-sha256-mismatch');
+  const payload = text ? extractBundlePayload(text) : null;
+  let classification = null;
+  if (!payload) {
+    problems.push('payload-not-found');
+  } else {
+    if (report.bundleEmittedPayloadSha256 == null || sha256(payload) !== report.bundleEmittedPayloadSha256) {
+      problems.push('payload-sha256-mismatch');
+    }
+    try {
+      classification = classifyD89Capture({ bundle: JSON.parse(payload), provenance: 'natural' });
+    } catch {
+      problems.push('payload-not-found');
+    }
+    if (classification && (!report.classification || stableJson(classification) !== stableJson(report.classification))) {
+      problems.push('classification-drift');
+    }
+  }
+  return problems.length ? { ok: false, problems, classification } : { ok: true, problems, classification };
+}
+
+/* Resolve a declared re-capture slot by id; null when not declared. */
+export function recaptureSlotSpec(manifest, id) {
+  return (manifest?.recaptureSlots || []).find(s => s.id === id) ?? null;
+}
+
+/* Re-capture consumption guard: the slot is CONSUMED on ANY of three
+ * evidence kinds — a `recapture-dispatch` marker row, a `recapture-import`
+ * row, or a `recapture-retention-failure` row. Only the `recapture-dispatch`
+ * marker carrying the run in flight is excused by allowRunId (the import can
+ * act on the run it was told to import); an import or retention-failure row
+ * ALWAYS consumes — it is never excused, even for the same runId — and a
+ * marker carrying a different runId consumes too. When allowRunId is null
+ * (the strict runner-side direction) every evidence kind consumes. runId
+ * values are compared as String(...) — one may arrive from --run argv, the
+ * other from a JSON number. A later dispatch carries a different
+ * GITHUB_RUN_ID, so allowRunId never authorises a second attempt. */
+export function recaptureGuardProblems({ rows, slotId, allowRunId }) {
+  const problems = [];
+  const CONSUMPTION_KINDS = new Set(['recapture-dispatch', 'recapture-import', 'recapture-retention-failure']);
+  const auths = rows.filter(r => r && r.kind === 'recapture-authorization' && r.slotId === slotId);
+  if (auths.length === 0) problems.push('no-authorization');
+  const allow = allowRunId == null ? null : String(allowRunId);
+  for (const r of rows) {
+    if (!r || !CONSUMPTION_KINDS.has(r.kind) || r.slotId !== slotId) continue;
+    const rid = r.runId == null ? null : String(r.runId);
+    const excused = r.kind === 'recapture-dispatch' && allow !== null && rid !== null && rid === allow;
+    if (!excused) problems.push(`already-consumed:${r.kind}:${rid ?? 'null'}`);
+  }
+  return problems;
+}
+
+/* Credit predicate: the same grade + repairedSeamPass + ci-dispatch venue
+ * conditions as every campaign row, extended to accept `recapture-import`. */
+export function isCreditableRow(row) {
+  if (!row) return false;
+  if (row.kind !== 'watch-outcome' && row.kind !== 'import-ci' && row.kind !== 'hunt-outcome' && row.kind !== 'recapture-import') return false;
+  if (row.venue !== 'ci-dispatch') return false;
+  const c = row.classification;
+  return Boolean(c && typeof c === 'object' && c.grade === 'full' && c.repairedSeamPass === true);
+}
+
 export function classifyFixtures() {
   return [
     {
@@ -1403,8 +1523,12 @@ async function cmdCaptureCI(args) {
     process.exit(2);
   }
   const manifest = requireManifest();
-  const spec = (manifest.watchSlots || []).find(s => s.id === slotId);
-  if (!spec) fail(`slot ${slotId} is not declared in the sealed manifest (watchSlots) — ad-hoc slots are refused`);
+  /* 165-06: watchSlots first, then recaptureSlots — a re-capture slot must
+   * NEVER be added to watchSlots (that would move the sealed budget). */
+  let spec = (manifest.watchSlots || []).find(s => s.id === slotId);
+  const isRecapture = !spec;
+  if (!spec) spec = (manifest.recaptureSlots || []).find(s => s.id === slotId);
+  if (!spec) fail(`slot ${slotId} is not declared in the sealed manifest (watchSlots / recaptureSlots) — ad-hoc slots are refused`);
   if (spec.shape !== shape) fail(`shape ${shape} does not match the sealed slot shape ${spec.shape}`);
   const problems = await ciCapturePreflightProblems();
   if (problems.length) {
@@ -1415,6 +1539,19 @@ async function cmdCaptureCI(args) {
   if (!recipe) fail(`recipe ${spec.recipe} is not frozen`);
   const { rows, corruptLine } = readJsonl(ATTEMPTS);
   if (corruptLine) fail('attempts ledger corrupt');
+  if (isRecapture) {
+    /* 165-06: a re-capture slot must refuse a second dispatch on the runner
+     * itself, not only at local import. allowRunId is the run currently
+     * executing (GITHUB_RUN_ID) — a null allowRunId is the strict direction:
+     * ANY dispatch evidence counts as consumption. The guard runs here, not
+     * against a later-declared local runId const. */
+    const rg = recaptureGuardProblems({ rows, slotId, allowRunId: process.env.GITHUB_RUN_ID ?? null });
+    if (rg.length) {
+      for (const p of rg) console.error(`RECAPTURE_GUARD_PROBLEM: ${p}`);
+      console.error(`FATAL: re-capture slot ${slotId} refuses a second dispatch — the slot is already consumed`);
+      process.exit(1);
+    }
+  }
   const guard = guardSlotReservation({
     rows, slotId,
     recipeHash: sha256(stableJson(recipe)),
@@ -1435,6 +1572,9 @@ async function cmdCaptureCI(args) {
   let exit;
   let tap;
   let classification;
+  let retainedBundle;
+  let tapSha256Retained;
+  let bundleEmittedPayloadSha256;
   try {
     const rawDir = path.join(RAW_DIR, slotId);
     if (fs.existsSync(rawDir)) fail(`raw dir ${rawDir} already exists (raw evidence is never overwritten)`);
@@ -1488,6 +1628,19 @@ async function cmdCaptureCI(args) {
       classification, credit: 'none',
       startedAtUtc: exit.startedAtUtc, endedAtUtc: exit.endedAtUtc,
     });
+    /* 165-06 Gap-3 retention: digests pin the EMITTED bytes (payload + raw
+     * TAP), computed BEFORE sanitization; the persisted bundle is the
+     * sanitized copy (dbPath digested). A missing TAP is reported
+     * (tapSha256: null + warn) rather than failing the capture — the
+     * observation already happened and a missing file must be visible in the
+     * artifact rather than lost. */
+    const rawTapPath = path.join(rawDir, 'stdout.tap');
+    const tapRetained = fs.existsSync(rawTapPath);
+    tapSha256Retained = tapRetained ? fileDigest(rawTapPath) : null;
+    if (!tapRetained) console.log('CI_CAPTURE_WARN tap-not-retained');
+    const emittedPayload = extractBundlePayload(stdout);
+    bundleEmittedPayloadSha256 = emittedPayload !== null ? sha256(emittedPayload) : null;
+    retainedBundle = bundle.ok ? sanitizeBundleForPersistence(bundle.bundle) : null;
   } finally {
     releaseLaneLock();
   }
@@ -1500,6 +1653,12 @@ async function cmdCaptureCI(args) {
     watchdogFired: exit.watchdogFired, durationMs: exit.durationMs,
     tap: { executed: tap.executed, pass: tap.pass, fail: tap.fail, namedSeen: tap.namedSeen, namedFailed: tap.namedFailed, skipCount: tap.skipCount },
     classification,
+    /* 165-06 Gap-3 retention: the grade is re-derivable from committed bytes */
+    bundle: retainedBundle,
+    bundleSynthetic: true,
+    bundleEmittedPayloadSha256,
+    tapSha256: tapSha256Retained,
+    tapPath: tapSha256Retained !== null ? path.relative(REPO_ROOT, path.join(RAW_DIR, slotId, 'stdout.tap')) : null,
     capacityStartLine,
     capacityFile: '.planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl',
     provenance: 'imported-ci',
@@ -1512,6 +1671,9 @@ async function cmdCaptureCI(args) {
   fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`);
   const preloadSrc = path.join(RAW_DIR, slotId, 'events-preload.jsonl');
   try { fs.copyFileSync(preloadSrc, path.join(path.dirname(outPath), 'events-preload.jsonl')); } catch { /* no events file — report carries the join */ }
+  /* 165-06: copy the raw TAP beside report.json — the artifact must carry the
+   * bytes the grade is derived from (same try/catch discipline as above). */
+  try { fs.copyFileSync(path.join(RAW_DIR, slotId, 'stdout.tap'), path.join(path.dirname(outPath), 'stdout.tap')); } catch { /* missing TAP is reported via tapSha256: null + CI_CAPTURE_WARN */ }
   console.log(`CI_CAPTURE_OK slot=${slotId} exit=${exit.exitCode} named=${tap.namedSeen}/${tap.namedFailed} classification=${classification.grade}${classification.reason ? ` (${classification.reason})` : ''}`);
 }
 
@@ -1873,6 +2035,7 @@ async function cmdHunt(args) {
  * brackets the bundle), one import-ci row, and the local raw +
  * classified watch-outcome rows reconstructed from the report. */
 function cmdImportCI(args) {
+  const recapture = args.includes('--recapture');
   const runIdx = args.indexOf('--run');
   const dirIdx = args.indexOf('--dir');
   const runIdRaw = runIdx !== -1 ? args[runIdx + 1] : null;
@@ -1890,10 +2053,42 @@ function cmdImportCI(args) {
   const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
   if (!report.slotId) fail('report has no slotId — refusing');
   if (report.venue !== 'ci-dispatch') fail(`report venue ${report.venue} is not ci-dispatch — refusing`);
+  if (recapture && !RECAPTURE_SLOTS.some(s => s.id === report.slotId)) {
+    fail(`slot ${report.slotId} is not a declared re-capture slot (RECAPTURE_SLOTS) — refusing`);
+  }
   const { rows, corruptLine } = readJsonl(ATTEMPTS);
   if (corruptLine) fail('attempts ledger corrupt');
+  if (recapture) {
+    /* 165-06: consumption guard — the dispatch marker for the run being
+     * imported is excused by allowRunId; an import / retention-failure row
+     * for the slot, or a marker carrying a different runId, still refuses. */
+    const rg = recaptureGuardProblems({ rows, slotId: report.slotId, allowRunId: runId });
+    if (rg.length) {
+      for (const p of rg) console.error(`RECAPTURE_GUARD_PROBLEM: ${p}`);
+      fail(`re-capture slot ${report.slotId} refuses import (consumed or unauthorized)`);
+    }
+  }
   if (rows.some(r => r.kind === 'import-ci' && r.runId === runId)) fail(`run ${runId} already imported — exactly one import-ci row per dispatch`);
   if (rows.some(r => r.kind === 'watch-outcome' && r.venue === 'ci-dispatch' && r.slotId === report.slotId)) fail(`slot ${report.slotId} already has a ci-dispatch watch-outcome row`);
+  if (rows.some(r => r.kind === 'recapture-import' && r.slotId === report.slotId)) fail(`slot ${report.slotId} already has a recapture-import row — one import per slot`);
+
+  let recaptureClassification = null;
+  let recaptureTapPath = null;
+  if (recapture) {
+    /* 165-06 T-165-29: the classification is RE-DERIVED from the retained
+     * TAP, never trusted from the report. Refuses on tap-sha256-mismatch,
+     * payload-sha256-mismatch, classification-drift, payload-not-found,
+     * tap-empty. */
+    if (!report.bundle || !report.bundleEmittedPayloadSha256 || !report.tapSha256) {
+      fail('recapture import requires report.bundle, report.bundleEmittedPayloadSha256 and report.tapSha256 — the graded bytes were not retained');
+    }
+    const tapPath = path.join(dir, 'stdout.tap');
+    if (!fs.existsSync(tapPath)) fail(`no stdout.tap in ${dir} — the retention fix did not take`);
+    const v = verifyRetainedCapture({ report, tapText: fs.readFileSync(tapPath, 'utf8') });
+    if (!v.ok) fail(`retained capture failed verification: ${v.problems.join(', ')}`);
+    recaptureClassification = v.classification;
+    recaptureTapPath = path.relative(REPO_ROOT, tapPath);
+  }
 
   const artifactShas = {
     report: fileDigest(reportPath),
@@ -1923,6 +2118,39 @@ function cmdImportCI(args) {
   const preRow = importedRows.find(c => c.phase === 'pre');
   const postRow = importedRows.find(c => c.phase === 'post');
   if (!preRow || !postRow) fail(`artifact capacity has no pre/post bracket — import refused (run ${runId})`);
+
+  if (recapture) {
+    /* 165-06: ONE recapture-import row — NO import-ci, raw or watch-outcome
+     * row (those three are what the sealed budget and the 165-02 invariants
+     * count; the re-capture must never be laundered as a campaign slot). */
+    appendLedger(ATTEMPTS, {
+      kind: 'recapture-import', lane: 'd89', slotId: report.slotId,
+      runId, attempt: report.attest?.githubRunAttempt ?? null,
+      headSha: report.attest?.githubSha ?? null,
+      venue: 'ci-dispatch', provenance: 'owner-authorized-recapture',
+      classification: recaptureClassification,
+      tap: {
+        executed: report.tap?.executed ?? null,
+        pass: report.tap?.pass ?? null,
+        fail: report.tap?.fail ?? null,
+        namedSeen: report.tap?.namedSeen ?? null,
+        namedFailed: report.tap?.namedFailed ?? null,
+        skipCount: report.tap?.skipCount ?? null,
+      },
+      retention: {
+        tapPath: recaptureTapPath,
+        tapSha256: report.tapSha256,
+        bundleEmittedPayloadSha256: report.bundleEmittedPayloadSha256,
+        bundleSynthetic: true,
+      },
+      artifactSha256s: { ...artifactShas, tap: fileDigest(path.join(dir, 'stdout.tap')) },
+      capacityWindow: { pre: preRow.wall, post: postRow.wall },
+      budget: { sealedWatchDispatches: 6, countedAgainstBudget: false },
+      startedAtUtc: report.startedAtUtc, endedAtUtc: report.endedAtUtc,
+    });
+    console.log(`IMPORT_CI_RECAPTURE_OK run=${runId} slot=${report.slotId} grade=${recaptureClassification?.grade ?? 'unknown'} repairedSeamPass=${recaptureClassification?.repairedSeamPass === true}`);
+    return;
+  }
 
   /* 2. import-ci row */
   appendLedger(ATTEMPTS, {
@@ -2212,7 +2440,7 @@ function cmdQualify(args) {
   }
   const { rows, corruptLine } = readJsonl(ATTEMPTS);
   if (corruptLine) fail('attempts ledger corrupt');
-  const candidates = rows.filter(r => (r.kind === 'watch-outcome' || r.kind === 'import-ci' || r.kind === 'hunt-outcome')
+  const candidates = rows.filter(r => (r.kind === 'watch-outcome' || r.kind === 'import-ci' || r.kind === 'hunt-outcome' || r.kind === 'recapture-import')
     && r.classification && typeof r.classification === 'object'
     && r.classification.grade === 'full' && r.classification.repairedSeamPass === true);
   const mislabeled = candidates.filter(r => r.venue !== 'ci-dispatch');
@@ -2220,7 +2448,7 @@ function cmdQualify(args) {
     for (const r of mislabeled) console.error(`QUALIFY_REFUSED: ${r.kind}/${r.slotId} carries venue ${r.venue} — a ${r.venue} red is never credited (T-165-22)`);
     process.exit(1);
   }
-  const credited = candidates.find(r => r.venue === 'ci-dispatch');
+  const credited = candidates.find(isCreditableRow);
   if (!credited) {
     console.error('QUALIFY_FAIL: no full+repairedSeamPass bundle from venue ci-dispatch — SC1 red gate NOT satisfied');
     process.exit(1);

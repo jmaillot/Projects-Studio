@@ -224,7 +224,7 @@ Plans:
 
 **Wave 4** *(requalification + contrast)*
 - [x] 167-11-PLAN.md — FLK-04 20/20 and FLK-06 20/20 requalified at the sealed candidate (`167-requal-*` cohorts)
-- [ ] 167-12-PLAN.md — WAL-02 80 slots in four cohorts (incl. PG) + PG contrast batch predeclared (owner Q3) run with the sealed tool, redaction audited
+- [x] 167-12-PLAN.md — WAL-02 80 slots in four cohorts (incl. PG) + PG contrast batch predeclared (owner Q3) run with the sealed tool, redaction audited → 80/80 first-attempt gate-green at 43b7792a; contrast 6/6 observed green at 85c66bdd via Q12 --run selector; scoped audit exit 0, DSN grep 0 hits; supersession #7
 
 **Wave 5** *(SC1 audit + proof verdict)*
 - [ ] 167-13-PLAN.md — SC1 four-lane audit report + `qualify --stage proof` aggregate verdict (120 slots, D89-01 audit-only)

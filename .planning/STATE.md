@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 167 (Integrated Qualification & Ledger Closure) — EXECUTING
-**Plan:** 11 of 15 (01–10 executed; 167-11 complete — next plan without a SUMMARY: 167-12)
+**Plan:** 12 of 15 (01–11 executed; 167-12 complete — next plan without a SUMMARY: 167-13)
 **Status:** Ready to execute
 
 **Progress:**[██████░░░░] 63%
@@ -154,16 +154,15 @@ progress:
 
 ### Blockers
 
-- currently.
-- 167-12 STOPPED at Task 3 (2026-12-09, executor report verbatim): contrast batch blocked — (1) sealed pg-contrast.mjs runs all 6 declared runs in ONE invocation against ONE DSN (no per-run flag; 6-row declaration table appended per invocation) — the D-30/Q10 per-run-vehicle reading is structurally impossible on the sealed byte without a Q11-class instrument extension = supersession #7, owner authorization required; (2) sealed pg-contrast --audit-redaction exits 1 (484 uuid-kind hits) on harness taskId/upload-target ids inside raw logs committed green in 167-11 (DSN grep clean, no credential material) — the rule was never exercised over raw WAL/FLK-06 logs. Executor's shared-container attempt superseded verbatim at evidence/superseded/contrast-shared-container-attempt-1/. WAL-02 lane is COMPLETE: 80/80 first-attempt gate-green at 43b7792a (proof-gate PASS all bars).
+- 167-12 Task-3 blocker RESOLVED (2026-12-09, owner Q12 rulings (a)+(c) ratified): supersession #7 executed — pg-contrast --run selector shipped (85c66bdd), seal re-pinned to 85c66bdd, redaction-audit scope/allowlist ruling recorded in the manifest. Contrast batch 6/6 observed green at 85c66bdd. WAL-02 80/80 gate-green at 43b7792a (dual-candidate record flagged in 167-12-SUMMARY for 167-13's cross-lane audit).
 - 165-04 executed as designed BLOCKED and recorded honestly (2026-12-08): no fix-green candidate exists → launch-refused rows for candidate-seal/PG-contrast and proof-dispatch; release-sequencing `deferred` (no bump, no tag; orchestrator handles the AGENTS.md session release). Proof 20/20 + PG contrast 6/6 untouched. SC1–SC4 all OPEN — owner must extend watch budget, authorise an induced capture (D-06), or carry the gap
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T18:10:00Z
-**Stopped at:** Completed 167-11-PLAN.md
+**Last session:** 2026-12-09T23:59:00Z
+**Stopped at:** Completed 167-12-PLAN.md
 **Resume file:** None
 
-**Last action:** 167-11-SUMMARY.md written (Q9 Route A: seal superseded #5 to eec70750…, FLK-04 20/20 + FLK-06 20/20 + proof-load, both gates PASS all bars incl. --require-load-liveness)
-**Next action:** Execute 167-12-PLAN.md (next plan without a SUMMARY in phase 167).
+**Last action:** 167-12-SUMMARY.md written (Q12 rulings (a)+(c): supersession #7 → seal re-pinned at 85c66bdd; WAL-02 80/80 gate-green at 43b7792a; contrast 6/6 observed green at 85c66bdd; scoped redaction audit exit 0, DSN grep 0 hits over all evidence)
+**Next action:** Execute 167-13-PLAN.md (next plan without a SUMMARY in phase 167 — SC1 four-lane audit; adjudicate the dual-candidate record flagged in 167-12-SUMMARY).
 **Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.

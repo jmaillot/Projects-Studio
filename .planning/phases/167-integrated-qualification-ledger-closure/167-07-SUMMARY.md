@@ -103,3 +103,7 @@ None. No placeholder values, no unwired data paths. `gate.mjs`'s real 4-command 
 | 2-coverage (Rule 2) | `82c3ae76` | shell-free argv invariant + real temp-file TAP tests (50 insertions) |
 
 Measured: 4 commits from plan-head-before `0df90248` to `82c3ae76` (1557 insertions, 4 files, 0 deletions).
+
+## Self-Check: PASSED
+
+All created files verified on disk (lane-runner.mjs, gate.mjs, test/qualify-runner.test.mjs, this SUMMARY, 167-DECISION-Q2.md untouched from Task 1); all six commit hashes verified in git history (`97073366`, `c13577d2`, `e81ebf6d`, `82c3ae76`, `cb813d22`, `e6c576e5`); working tree clean after the metadata commit.

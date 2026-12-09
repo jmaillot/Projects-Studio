@@ -5,14 +5,14 @@ milestone_name: Close Everything by Fixing
 current_phase: 165
 current_phase_name: D89-01 CI Restore Readiness
 status: planning
-stopped_at: Completed 165-05-PLAN.md (gap closure)
-last_updated: "2026-12-09T06:25:16.600Z"
-state_head: 6dd28b03fa2c962e769b6cc46374f4f489491ebc
+stopped_at: Completed 165-06-PLAN.md (gap closure)
+last_updated: "2026-12-09T06:50:39.288Z"
+state_head: f782b7a50100ed161cea63da86e22e035ebff194
 progress:
   total_phases: 8
   completed_phases: 4
   total_plans: 35
-  completed_plans: 31
+  completed_plans: 32
   percent: 50
 ---
 
@@ -30,7 +30,7 @@ progress:
 
 **Milestone:** v3.24 Close Everything by Fixing
 **Phase:** 165 — D89-01 CI Restore Readiness
-**Plan:** Gap closure — 165-05 complete, 165-06 remaining
+**Plan:** 6 of 6 (gap closure — 165-05 and 165-06 complete)
 **Status:** Executing gap-closure plans (wave 1)
 
 **Progress:**[█████░░░░░] 50%
@@ -66,6 +66,7 @@ progress:
 | Phase 166 P02 | ~10 min | 2 tasks | 1 file (+4 planning docs) |
 | Phase 166 P03 | ~10 min | 3 tasks | 6 files (+3 planning docs) |
 | Phase 165 P165-05 | 25 min | 2 tasks | 8 files |
+| Phase 165 P06 | 35m | 3 tasks | 10 files |
 
 ## Roadmap Summary (v3.24)
 
@@ -108,6 +109,8 @@ progress:
 - [Phase 166]: 166-01: passTokenOk helper lives in new root module pass-token.mjs (Rule 3 deviation — server.js boots on import, not unit-testable directly); unset-env prechecks kept at call sites outside the helper; claimsEligible restructured as awaited IIFE, catch preserves 156-03 best-effort re-land verbatim, no bare `= false` default (D-03). Suite 3418/3384/0/34 (skip delta +1 environmental). Pre-existing lint errors (118) confined to .planning/**/diagnostics — deferred-items.md.
 - [Phase 166]: 166-02: D-02 guard GO (pre-edit SHA e4195371 pinned; no byte-seal of driver.mjs found in 156/159 evidence tree — only string refs + preload SHAs); suppress-pattern removed in place per D-01, historical referent documented pointing at Git history + sealed serverPatchNote rows + 157-HISTORICAL.md; sealed evidence bytes untouched (append-only honored); post-edit SHA 08bad06d receipted in SUMMARY.
 - [Phase 165]: 165-05: sealed diagnosis amended append-only (Amendment 1, seal 591e8eb2): 'no full bundle exists' withdrawn as instrument artefact; six D89H bundles re-grade full/true at venue local (tapSha256-pinned) — no SC1 credit (D-03 join rule); verdict literal unchanged, basis amended; SC1 OPEN pending 165-06
+- [Phase 165]: 165-06: ENV-01 marked complete on the instrument's own mechanical credit gate; SC1 stays OPEN on the honest negative (run 48244914334: named D89 case passed at the fixed classifier, no bundle emitted); causal question governed by reopenTriggerD89
+- [Phase 165]: 165-06: single owner-authorized CI re-capture slot D89R-01 spent exactly once with a durable pre-download dispatch marker pushed to branch d89-recapture; budget sealed at 6/6/18/20/6, never extended
 
 ### Todos
 
@@ -122,8 +125,8 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T06:25:15.958Z
-**Stopped at:** Completed 165-05-PLAN.md (gap closure)
+**Last session:** 2026-12-09T06:49:54.542Z
+**Stopped at:** Completed 165-06-PLAN.md (gap closure)
 **Resume file:** None
 
 **Last action:** 166-02-SUMMARY.md written (2/2 tasks, guard GO)

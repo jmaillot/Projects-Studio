@@ -59,3 +59,38 @@ test('passTokenOk: no length-dependent behavior (short vs long wrong token)', ()
   assert.equal(short, false);
   assert.equal(long, short); // same verdict regardless of wrong-token length
 });
+
+/* MN-02 (Phase 166 review → Phase 167 D-10): the regression must be
+   DISCRIMINATING — it has to fail against the pre-166 `===` compare, not
+   only pass against the current helper. `isTimingSafeCompareSource` reads a
+   module source and accepts it only when BOTH sides are SHA-256 hashed,
+   the comparison runs through crypto.timingSafeEqual, and neither string
+   input is compared with a raw `===`/`==`/`!==`/`!=`. Run against the real
+   pass-token.mjs it must accept; run against
+   test/fixtures/pass-token-old-compare.mjs (the old implementation,
+   preserved verbatim) it must reject — i.e. if pass-token.mjs ever
+   regressed to a plain string compare, this suite goes red. */
+function isTimingSafeCompareSource(src) {
+  const hashesBothSides = /createHash\(\s*['"]sha256['"]\s*\)/.test(src) && /update\(String\(\s*(headerValue|envValue)/.test(src);
+  const comparesDigests = /timingSafeEqual\s*\(/.test(src);
+  const rawStringCompare = /(?:headerValue|envValue)\s*(?:===|!==|==|!=)\s*(?:headerValue|envValue)/.test(src);
+  return hashesBothSides && comparesDigests && !rawStringCompare;
+}
+
+test('pass-token.mjs source is a timing-safe digest compare, not a raw string equality (MN-02)', () => {
+  const src = fs.readFileSync(new URL('../pass-token.mjs', import.meta.url), 'utf8');
+  assert.equal(
+    isTimingSafeCompareSource(src),
+    true,
+    'pass-token.mjs must hash both sides and compare the digests with crypto.timingSafeEqual (HARD-03 / D-04)',
+  );
+});
+
+test('the MN-02 predicate rejects the pre-166 === compare fixture — the regression discriminates (old-compare)', () => {
+  const fixture = fs.readFileSync(new URL('./fixtures/pass-token-old-compare.mjs', import.meta.url), 'utf8');
+  assert.equal(
+    isTimingSafeCompareSource(fixture),
+    false,
+    'a plain === string compare must fail the structural predicate — with the old implementation in place this suite is red',
+  );
+});

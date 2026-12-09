@@ -320,3 +320,29 @@ The phase executed its designed honest branches cleanly and left a genuinely val
 
 _Verified: 2026-12-08T21:17:29Z_
 _Verifier: gsd-verifier_
+---
+
+## Gap-closure disposition (2026-12-09, owner-authorized)
+
+The gaps listed above were closed by plans 165-05 and 165-06 (`gap_closure: true`):
+
+- **Gap 1 (re-adjudication): CLOSED** — Amendment 1 appended to the sealed diagnosis
+  (append-only, prefix-byte proven; resealed `591e8eb2…` as `sealedKind: "amendment"`,
+  original `fbf0c7bd…` seal intact), citing the fixed-classifier mechanical re-grade
+  (`evidence/regrade/REG-D89H-01..06.json`: all six retained bundles grade `full` +
+  `repairedSeamPass:true` at `venue: local`; D89W-05 `not re-gradeable` — parsed payload
+  not retained at capture time).
+- **Gaps 2+3 (SC1 credit path / retention): CLOSED with an HONEST NEGATIVE** — retention
+  made structural (`capture ci` persists bundle + raw TAP; `import-ci --recapture` re-derives
+  the grade from retained bytes) and the single owner-authorized D89R-01 re-capture spent
+  exactly once (run 48244914334, `workflow_dispatch`, headSha-matched). Retention SUCCEEDED
+  (TAP committed, sha-pinned); the named D89 case **passed on the real CI runner** →
+  `grade: no-bundle / named-case-not-failing`, no bundle emitted, SC1 not credited. One
+  `recapture-retention-failure` row records the burned slot; no `recapture-import`, no red
+  `qualify-verdict`; budget sealed at 6/6/18/20/6.
+
+**Phase outcome:** closed **carried-OPEN** by owner decision (2026-12-09). SC1–SC4 remain
+OPEN under `reopenTriggerD89`. Gap-4 truths (proof slots / PG contrast / retirement writer)
+are explicitly deferred to Phase 167 QUAL-01/QUAL-02 (see `deferred-items.md`). The
+`gaps_found` verdict above is therefore **dispositioned** — do not re-run
+`/gsd-plan-phase 165 --gaps`; the gap-closure cycle is complete.

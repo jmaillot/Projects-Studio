@@ -1082,10 +1082,10 @@ function candidateFromSeal() {
   }
 }
 
-/* main(argv) — the dispatch-contract entry. Drops a leading `lane` token
+/* mainInner — the dispatch-contract body. Drops a leading `lane` token
  * (the qualify.mjs router forwards the verb verbatim). Returns the exit
  * code: 0 green batch, 1 honest red/refusal, 2 usage problem. */
-export async function main(argv) {
+async function mainInner(argv) {
   const args = argv[0] === 'lane' ? argv.slice(1) : argv.slice();
   const parsed = parseArgs(args);
   if (parsed.error || args.length === 0) {
@@ -1174,9 +1174,28 @@ export async function main(argv) {
   });
 }
 
+/* WR-15: the boundary every caller and the direct invocation go through.
+ * An unexpected throw (an EISDIR on a --rows path, an unreadable seal, a
+ * filesystem failure) must surface as the documented exit-1 refusal line —
+ * never an unhandled rejection with a stack trace and exit code 1 by
+ * accident, and never a silent crash of the direct CLI. */
+export async function main(argv) {
+  try {
+    return await mainInner(argv);
+  } catch (err) {
+    console.error(`lane-runner: refused — ${err?.message ?? err}`);
+    return 1;
+  }
+}
+
 const invokedDirectly = Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
 if (invokedDirectly) {
-  main(process.argv.slice(2)).then(code => {
-    process.exitCode = Number(code) || 0;
-  });
+  main(process.argv.slice(2))
+    .then(code => {
+      process.exitCode = Number(code) || 0;
+    })
+    .catch(err => {
+      console.error(`lane-runner: refused — ${err?.message ?? err}`);
+      process.exitCode = 1;
+    });
 }

@@ -301,15 +301,37 @@ export function executeSlot({ argv, env, slotDir, label = 'attempt', timeoutMs =
   const stderrFile = path.join(slotDir, `${label}-stderr.log`);
   const startedWall = new Date().toISOString();
   const startedMs = Date.now();
+  /* D-03 (REVIEW-03): the parent owns the descriptors it hands the child.
+   * Open them into named locals — never inline in the stdio array, where a
+   * failed spawn would silently leak them — pass them through, and close
+   * both exactly once AFTER the child exits (never before: the child
+   * writes its raw logs through the inherited handles, and truncating
+   * them would destroy the evidence substrate, T-168-07). A boolean latch
+   * plus a per-handle try/catch makes the close idempotent and defensive. */
+  const out = fs.openSync(stdoutFile, 'w');
+  const err = fs.openSync(stderrFile, 'w');
+  let closed = false;
+  const closeHandles = () => {
+    if (closed) return;
+    closed = true;
+    for (const fd of [out, err]) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        /* already closed — idempotent by design */
+      }
+    }
+  };
   const child = spawn(argv[0] === 'node' ? process.execPath : argv[0], argv.slice(1), {
     cwd,
     env,
-    stdio: ['ignore', fs.openSync(stdoutFile, 'w'), fs.openSync(stderrFile, 'w')],
+    stdio: ['ignore', out, err],
   });
   return new Promise(resolve => {
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs).unref();
     child.once('exit', (code, signal) => {
       clearTimeout(timer);
+      closeHandles();
       resolve({
         code: code ?? null,
         signal: signal ?? null,
@@ -319,6 +341,14 @@ export function executeSlot({ argv, env, slotDir, label = 'attempt', timeoutMs =
         stdoutFile,
         stderrFile,
       });
+    });
+    child.once('error', () => {
+      /* A spawn failure must not leak either handle. Only close when the
+       * child never spawned (pid undefined): a post-spawn error (a failed
+       * kill on a live child) must NOT close while the child can still
+       * write its raw logs — that is the T-168-07 truncation path, and the
+       * exit handler will close there. */
+      if (child.pid === undefined) closeHandles();
     });
   });
 }

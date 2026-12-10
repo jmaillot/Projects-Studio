@@ -427,7 +427,10 @@ export function gateExitCode({ status, hadError, timedOut }) {
 }
 
 export function gateAllGreen(results) {
-  return results.every(r => r.timedOut !== true && r.exitCode === 0);
+  /* IN-05: an EMPTY results array is vacuously `.every`-green — a gate run
+   * that somehow executed zero commands must not attest green. Zero
+   * commands is a failure, not a pass. */
+  return results.length > 0 && results.every(r => r.timedOut !== true && r.exitCode === 0);
 }
 
 /* (b) the four fixed commands — four separate child processes, argv arrays

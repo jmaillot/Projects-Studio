@@ -2,20 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v3.26
 milestone_name: Fix the Candidates
-current_phase: 170
-current_phase_name: Integrated Qualification Gate Closure
-status: complete
+status: Awaiting next milestone
 stopped_at: v3.26 milestone complete — release v3.26.0 tagged (run 48624323322 success); post-release v3.26.1 carries the 170-REVIEW IN-01/IN-02 fixes (docker-publish run 48630146029 success)
-last_updated: "2026-12-10T21:05:00Z"
+last_updated: "2026-12-10T20:02:04.843Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 170 complete — milestone v3.26 closed
-state_head: 2d1e17e0
+last_activity_desc: Milestone v3.26 completed and archived
+state_head: ef57ecd6d4ee5a880c180a082aad63e49175fd42
 progress:
   total_phases: 3
   completed_phases: 3
   total_plans: 13
   completed_plans: 13
-  percent: 100
+current_phase: 170
+current_phase_name: Integrated Qualification Gate Closure
 ---
 
 # Project State
@@ -29,12 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: 170 (Integrated Qualification Gate Closure) — COMPLETE
-Plan: 6/6 complete
-Status: Milestone complete
-Last activity: 2026-12-10 — integrated gate row recorded at candidate d7421c67 (3576/3542/0/34, exit 0) and re-frozen per 170-DECISION-Q1.md; release tag v3.26.0 is the step 170-06 performs (no publish verdict recorded here)
-
-Progress: [██████████] 100%
+Phase: Milestone v3.26 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-10 — Milestone v3.26 completed and archived
 
 ## Performance Metrics
 
@@ -85,3 +82,7 @@ None yet.
 Last session: 2026-12-10T21:05:00Z
 Stopped at: Phase 170 complete, milestone v3.26 closed — 170-06 (tag v3.26.0 + publish confirmation) is what remains
 Resume file: .planning/phases/170-integrated-qualification-gate-closure/170-06-PLAN.md
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone

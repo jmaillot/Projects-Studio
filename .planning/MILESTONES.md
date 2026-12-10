@@ -1,5 +1,24 @@
 # Milestones
 
+## v3.26 Fix the Candidates (Shipped: 2026-12-10)
+
+**Phases completed:** 3 phases, 13 plans, 31 tasks
+
+**Key accomplishments:**
+- `--require-no-retries` deleted end-to-end from proof-gate.mjs (usage, parser, bar maps, aggregate presets) with the structural retry-marker refusal proven intact, and the D-07 suite restored to a loadable green 62-case harness with a named REVIEW-01 regression case.
+- One hoisted `appendRedacted` honest-stop guard now fronts every durable lane-row append (exactly one `assertRedacted` call site), and `executeSlot` closes its parent-side descriptors on exit — both pinned by mutation-falsifiable REVIEW-02/REVIEW-03 cases in the 64-case D-07 suite.
+- Both gate-side instruments now bound every hang-capable child by a fixed named constant — the four npm gate commands at 900_000 ms, the Postgres-backed contrast harness at 240_000 ms (mirroring `SLOT_TIMEOUT_MS`) — and a timeout is recorded as an explicit red/timeout row that names the bound, pinned by two mutation-falsifiable `REVIEW-04:` cases in the 66-case D-07 suite.
+- `audit-sc1.mjs` now reports the vocabulary it already holds — `evaluateCausality` returns the registry `witness` on every return path and the lane row owns it (the cause is no longer printed in the witness slot), and `parseArgs` refuses a `--`-prefixed flag value with a flag-naming message — both pinned by named `REVIEW-05`/`REVIEW-06` cases in the 68-case D-07 suite.
+- Closed both verification gaps — a timed-out gate command or harness run can never be recorded green (SIGKILL-hard bounds + timeout-authoritative verdict helpers), and `executeSlot` settles an error-shaped result with `spawnError` on a spawn failure instead of hanging the caller.
+- Both Phase 169 format offenders repaired by the tool with proof of cosmetic-only change, and the HARD-01 structural pin hardened to match call shapes only — tree-wide `npm run format:check` green, 23/23 across the two suites.
+- The pre-gate tree is final: all four release-identity surfaces read 3.26.0 with the pin suite green, the gate's skip-allowance is a byte-identical copy-forward of the archived 167 file (`ok: true`, +2/−1, digest `7b68e6aa…`), and Phase 169's eight review findings are terminally disposed at `open: 0`.
+- One honest gate row recorded at candidate `d7421c6733…` — 3576/3542/0/34, all four commands exit 0, D-06 EMPTY — and the sealed 167 evidence tree proven byte-identical across the run (1,273 files, pre/post `cmp` silent, nothing written under `.planning/milestones/`).
+- Recorded the D-05 re-freeze with measured accounting (decision B), restated SC3 honestly (84/145 vs the stale 122), and filled the phase's validation contract — all `.planning`-only, candidateSha intact.
+- Closed the milestone's three bookkeeping records against the measured gate row: ROADMAP Phase 170 Complete (6/6), STATE at 100 % with the re-frozen baseline, PROJECT carrying the v3.26 shipped record — every figure sourced from the gate row, a register frontmatter, or 170-DECISION-Q1.md.
+- Tagged `v3.26.0` (annotated, object 505da03a) on the measured candidate's descendant 45c398a8 after the checks→push→tag ordering, pushed it, confirmed docker-publish run 48624323322 concluded `success`, and recorded the verdict verbatim in 170-RELEASE.md, PROJECT.md and STATE.md.
+
+---
+
 ## v3.24 Close Everything by Fixing (Closed: 2026-12-09)
 
 **Phases completed:** 8 phases (160–167), 15 plans in Phase 167

@@ -1,0 +1,18 @@
+# skip-allowance.txt — 170 gate run, copied forward from the archived 167 allowance
+# Reference: .planning/phases/160-evidence-intake-baseline-freeze/evidence/skip-reference/skip-multiset-33.txt
+#            (sealed d5dc5eeeede9767b38bfde37e38c913e986f2018075e1af67bc4d4ce10ddeda7 — byte-identical, never rewritten)
+# Provenance: copied VERBATIM (byte-for-byte) from
+#             .planning/milestones/v3.24-phases/167-integrated-qualification-ledger-closure/evidence/skip-allowance.txt
+#             — the archived allowance still reconciles ok: true, added 2 / removed 1, unchanged
+#             by phases 168 and 169; the observed 34-name multiset digest is identical to the
+#             sealed 167 gate row (7b68e6aaba297a218d50f7e9e25c7c5eec3c3b728d6a085eb53027b36e5be00e).
+# Nature: a SUBSTITUTION, not an addition — one retired 89-02 cell, two added 163-05 shape-specific
+# cells. No delta was reworded, renumbered or extended: an unnamed delta is a refusal, and a reworded
+# one is an unnamed delta wearing the old name.
+# All three pg matrix cells are optional-backend `pg matrix` cells: they skip in the uninstrumented
+# ordinary gate because the gate preflight refuses to run with a live Postgres DSN set (PG env unset
+# by construction).
+# Source commit for both additions: 04cbe727 (feat(163-05): PG sweep cells model the real crash shapes).
+-1 pg matrix: restore_runs + restore_lock exist on pg; stale sweep interrupts running rows and releases the lock (89-02)
++1 pg matrix (163-05 CR-01): a crashed restore — the claim joined to its OWN running row, heartbeat stale — heals in ONE boot on pg
++1 pg matrix (163-05 WR-03/CR-01): a LIVE claim survives boot untouched on pg and the same process reaps it once stale

@@ -1,0 +1,2 @@
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0msrc/core/download.js is dynamically imported by src/actions/actions.js but also statically imported by src/actions/project-time.js, dynamic import will not move module into another chunk.
+

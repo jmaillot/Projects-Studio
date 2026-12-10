@@ -32,7 +32,7 @@ Full detail: [milestones/v3.26-ROADMAP.md](milestones/v3.26-ROADMAP.md) · requi
 
 **Shape — one gate re-freeze, a strict byte-stability ladder.** Seal economics, not phase count, drives the ordering: the closure wave moves no product bytes, the product wave moves all of them, the pins wave moves only test counts, the evidence wave appends only evidence, and the gate seals once at the end. Baseline carried into the milestone: **3576 tests / 3542 pass / 0 fail / 34 skipped, exit 0** (re-frozen at QUAL-01).
 
-- [ ] **Phase 171: Carried-Work Discharge & Annotate** - Discharge four carried workstreams on measured evidence — tag rule, ESLint record, wiki adjudication, admission evidence walk — with zero product bytes
+- [ ] **Phase 171: Carried-Work Discharge & Annotate** - Discharge four carried workstreams on measured evidence — tag rule, ESLint record, wiki adjudication, admission evidence walk — with zero product bytes; plus the carried MAIL_REPLY_TO cleanup (todo 134: implement Reply-To in mailer.js or drop the dead header comment)
 - [ ] **Phase 172: Start/Stop Timer & Admission Policy Read** - Ship the milestone's only product code: the server-authoritative timer plus the instance-admin effective admission policy GET
 - [ ] **Phase 173: Token-Gate Per-Route Pins** - Give every `passTokenOk` route its own named regression case against the settled `server.js` bytes — test-only
 - [ ] **Phase 174: Reopen Evidence at the Sealed Candidate** - Attempt the FLK-03 reopen on a predeclared budget and record the D89-01 disposition, at the final candidate

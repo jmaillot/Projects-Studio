@@ -6,12 +6,12 @@
 
 ## Review Info Items (scripts/qualify)
 
-- [ ] **REVIEW-01**: IN-02 — `proof-gate.mjs` `bars.noRetries` dead knob resolved: `--require-no-retries` either removed from the CLI/usage or documented as a no-op accepted-by-design flag, with the header text and behavior made consistent
-- [ ] **REVIEW-02**: IN-03 — `lane-runner.mjs` `assertRedacted` calls in `runLane` guarded like the load-liveness row: a redaction violation mid-batch produces the honest-stop path (report, exit 1, retained rows) instead of an unhandled rejection with partial rows
-- [ ] **REVIEW-03**: IN-04 — `lane-runner.mjs` `executeSlot` closes parent-side stdout/stderr fds (no per-slot descriptor leak over a long runner process)
-- [ ] **REVIEW-04**: IN-05 — `gate.mjs` and `pg-contrast.mjs` spawn commands carry bounded `timeout` values, and a SIGTERM result is recorded honestly as a red/timeout row instead of hanging forever
-- [ ] **REVIEW-05**: IN-06 — `audit-sc1.mjs` `evaluateCausality` returns the registry's `witness` text and the report renders it (the witness vocabulary appears once, not the cause twice)
-- [ ] **REVIEW-06**: IN-07 — `audit-sc1.mjs` `parseArgs` rejects a value starting with `--` (mirrors the other instrument parsers; malformed input fails fast with a clear message)
+- [x] **REVIEW-01**: IN-02 — `proof-gate.mjs` `bars.noRetries` dead knob resolved: `--require-no-retries` either removed from the CLI/usage or documented as a no-op accepted-by-design flag, with the header text and behavior made consistent
+- [x] **REVIEW-02**: IN-03 — `lane-runner.mjs` `assertRedacted` calls in `runLane` guarded like the load-liveness row: a redaction violation mid-batch produces the honest-stop path (report, exit 1, retained rows) instead of an unhandled rejection with partial rows
+- [x] **REVIEW-03**: IN-04 — `lane-runner.mjs` `executeSlot` closes parent-side stdout/stderr fds (no per-slot descriptor leak over a long runner process)
+- [x] **REVIEW-04**: IN-05 — `gate.mjs` and `pg-contrast.mjs` spawn commands carry bounded `timeout` values, and a SIGTERM result is recorded honestly as a red/timeout row instead of hanging forever
+- [x] **REVIEW-05**: IN-06 — `audit-sc1.mjs` `evaluateCausality` returns the registry's `witness` text and the report renders it (the witness vocabulary appears once, not the cause twice)
+- [x] **REVIEW-06**: IN-07 — `audit-sc1.mjs` `parseArgs` rejects a value starting with `--` (mirrors the other instrument parsers; malformed input fails fast with a clear message)
 
 ## Hardening
 

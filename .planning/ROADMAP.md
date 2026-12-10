@@ -7,7 +7,7 @@
 
 ## Phases
 
-- [ ] **Phase 168: Qualify-Instrument Review Fixes** - Resolve the six info-severity REVIEW.md findings (IN-02..07) in the scripts/qualify instruments, each with a named regression case in the 122-case suite
+- [x] **Phase 168: Qualify-Instrument Review Fixes** - Resolve the six info-severity REVIEW.md findings (IN-02..07) in the scripts/qualify instruments, each with a named regression case in the 122-case suite (completed 2026-12-10)
 - [ ] **Phase 169: Webhook Hardening & Broken-Windows Disposition** - Timing-safe token compare on the webhook test route, and a terminal adjudication of every open broken-windows ledger entry
 - [ ] **Phase 170: Integrated Qualification Gate Closure** - Re-freeze the ordinary-gate baseline on the final integrated candidate and close the milestone with the qualify-instrument suite green
 
@@ -25,7 +25,7 @@
   4. `gate.mjs` and `pg-contrast.mjs` spawned commands carry bounded timeouts, and a SIGTERM result is recorded as an honest red/timeout row (the run ends with a verdict, not a hang); test cases cover both the bounded-timeout behavior and the honest-row recording
   5. `audit-sc1.mjs` renders the registry's `witness` text (the witness vocabulary appears once, not the cause twice), and `parseArgs` rejects values starting with `--` with a clear message — both pinned by test cases in `test/qualify-gate-tools.test.mjs`
 
-**Plans**: 5/5 plans executed
+**Plans**: 5/5 plans complete
 
 Plans:
 - [x] 168-01-PLAN.md
@@ -76,6 +76,6 @@ Phases execute in numeric order: 168 → 169 → 170 (168 and 169 are independen
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 168. Qualify-Instrument Review Fixes | 5/5 | In Progress|  |
+| 168. Qualify-Instrument Review Fixes | 5/5 | Complete    | 2026-12-10 |
 | 169. Webhook Hardening & Broken-Windows Disposition | 0/? | Not started | - |
 | 170. Integrated Qualification Gate Closure | 0/? | Not started | - |

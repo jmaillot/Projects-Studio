@@ -8,7 +8,7 @@
 ## Phases
 
 - [x] **Phase 168: Qualify-Instrument Review Fixes** - Resolve the six info-severity REVIEW.md findings (IN-02..07) in the scripts/qualify instruments, each with a named regression case in the 122-case suite (completed 2026-12-10)
-- [ ] **Phase 169: Webhook Hardening & Broken-Windows Disposition** - Timing-safe token compare on the webhook test route, and a terminal adjudication of every open broken-windows ledger entry
+- [x] **Phase 169: Webhook Hardening & Broken-Windows Disposition** - Timing-safe token compare on the webhook test route, and a terminal adjudication of every open broken-windows ledger entry (completed 2026-12-10)
 - [ ] **Phase 170: Integrated Qualification Gate Closure** - Re-freeze the ordinary-gate baseline on the final integrated candidate and close the milestone with the qualify-instrument suite green
 
 ## Phase Details
@@ -48,11 +48,11 @@ Plans:
   2. Every open broken-windows entry (rows 1–15, 17–20) carries a terminal adjudication — `fixed` (code fixed this milestone or verifiably superseded) or `waived` (owner-ratified reason recorded) — with no row silently dropped
   3. The rendered table in `.planning/WINDOWS.md` is regenerated from the fenced JSON source of truth (JSON edited first, table derived), and `gsd_run windows status` reports an `open_count` consistent with the adjudications — no table/JSON drift remains
 
-**Plans**: 2 plans
+**Plans**: 2/2 plans complete
 
 Plans:
-- [ ] 169-01: HARD-01 — webhook /test token gate swaps to the timing-safe `passTokenOk` helper (env precheck first, override gates byte-unchanged) + two named `HARD-01:` regression cases
-- [ ] 169-02: WINDOWS-01 — repair the ledger table/JSON drift, owner-ratify the 19-row disposition batch (13 fixed / 6 waived), one JSON-first regeneration, `windows status` oracle at 0/6/14/20
+- [x] 169-01: HARD-01 — webhook /test token gate swaps to the timing-safe `passTokenOk` helper (env precheck first, override gates byte-unchanged) + two named `HARD-01:` regression cases
+- [x] 169-02: WINDOWS-01 — repair the ledger table/JSON drift, owner-ratify the 19-row disposition batch (13 fixed / 6 waived), one JSON-first regeneration, `windows status` oracle at 0/6/14/20
 
 ### Phase 170: Integrated Qualification Gate Closure
 
@@ -78,5 +78,5 @@ Phases execute in numeric order: 168 → 169 → 170 (168 and 169 are independen
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 168. Qualify-Instrument Review Fixes | 5/5 | Complete    | 2026-12-10 |
-| 169. Webhook Hardening & Broken-Windows Disposition | 0/? | Not started | - |
+| 169. Webhook Hardening & Broken-Windows Disposition | 2/2 | Complete    | 2026-12-10 |
 | 170. Integrated Qualification Gate Closure | 0/? | Not started | - |

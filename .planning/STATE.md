@@ -2,19 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.26
 milestone_name: Fix the Candidates
-current_phase: 169
-current_phase_name: Webhook Hardening & Broken-Windows Disposition
-status: executing
-stopped_at: Phase 168 complete, ready to plan Phase 169
-last_updated: "2026-12-10T15:36:34.408Z"
+current_phase: 170
+current_phase_name: Integrated Qualification Gate Closure
+status: planning
+stopped_at: Phase 169 complete, ready to plan Phase 170
+last_updated: "2026-12-10T16:13:37.218Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 169 execution started
-state_head: 014ccd24358b5f1950e9399978f2b23a82839e7a
+last_activity_desc: Phase 169 complete, transitioned to Phase 170
+state_head: b915f79067d81f2c3500712cccbbf83eff8dad1e
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 7
-  completed_plans: 5
+  completed_plans: 7
+  percent: 67
 ---
 
 # Project State
@@ -28,17 +29,17 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: 169 (Webhook Hardening & Broken-Windows Disposition) — EXECUTING
-Plan: 1 of 2
-Status: Executing Phase 169
-Last activity: 2026-12-10 — Phase 169 execution started
+Phase: 170 — Integrated Qualification Gate Closure
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-10 — Phase 169 complete, transitioned to Phase 170
 
-Progress: [███░░░░░░░] 33%
+Progress: [███████░░░] 67%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 5 (this milestone)
+- Total plans completed: 7 (this milestone)
 - Average duration: —
 - Total execution time: —
 
@@ -47,7 +48,7 @@ Progress: [███░░░░░░░] 33%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 168 | 5 | - | - |
-| 169 | 0 | — | — |
+| 169 | 2 | - | - |
 | 170 | 0 | — | — |
 
 ## Accumulated Context
@@ -80,5 +81,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-10T07:41:26.563Z
-Stopped at: Phase 168 complete, ready to plan Phase 169
+Stopped at: Phase 169 complete, ready to plan Phase 170
 Resume file: .planning/phases/168-qualify-instrument-review-fixes/168-CONTEXT.md

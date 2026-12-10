@@ -15,11 +15,11 @@
 
 ## Hardening
 
-- [ ] **HARD-01**: The webhook test route's inline token compare (`server.js:9512`, `req.headers['x-webhook-token'] === process.env.WEBHOOK_TEST_TOKEN`) uses the fixed-size timing-safe `passTokenOk` helper — rejection behavior preserved (HARD-03 pattern from 166-01)
+- [x] **HARD-01**: The webhook test route's inline token compare (`server.js:9512`, `req.headers['x-webhook-token'] === process.env.WEBHOOK_TEST_TOKEN`) uses the fixed-size timing-safe `passTokenOk` helper — rejection behavior preserved (HARD-03 pattern from 166-01)
 
 ## Ledger Hygiene
 
-- [ ] **WINDOWS-01**: Every open broken-windows entry (19 rows: 1–15, 17–20) reaches a terminal adjudication — `fixed` (code fixed this milestone or verifiably superseded) or `waived` (owner-ratified reason recorded) — the table is regenerated from the fenced JSON source of truth and `gsd_run windows status` reports `open_count` consistent with the adjudications; no row is silently dropped
+- [x] **WINDOWS-01**: Every open broken-windows entry (19 rows: 1–15, 17–20) reaches a terminal adjudication — `fixed` (code fixed this milestone or verifiably superseded) or `waived` (owner-ratified reason recorded) — the table is regenerated from the fenced JSON source of truth and `gsd_run windows status` reports `open_count` consistent with the adjudications; no row is silently dropped
 
 ## Integrated Qualification
 
@@ -42,6 +42,6 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | REVIEW-01..06 | Phase 168 | Pending |
-| HARD-01 | Phase 169 | Pending |
-| WINDOWS-01 | Phase 169 | Pending |
+| HARD-01 | Phase 169 | Complete |
+| WINDOWS-01 | Phase 169 | Complete |
 | QUAL-01 | Phase 170 | Pending |

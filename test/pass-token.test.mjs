@@ -54,9 +54,7 @@ test('every server.js passTokenOk call site carries an env-existence precheck (M
 
 test('HARD-01: both WEBHOOK_TEST_TOKEN token gates compare through passTokenOk', () => {
   const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-  const lines = src
-    .split('\n')
-    .filter(line => line.includes('passTokenOk(') && line.includes('WEBHOOK_TEST_TOKEN'));
+  const lines = src.split('\n').filter(line => line.includes('passTokenOk(') && line.includes('WEBHOOK_TEST_TOKEN'));
   /* Exactly two sites: the /api/internal/webhook-pass entry guard and the
      webhook /test second layer. Red-before/green-after: before the HARD-01
      swap only one such line exists. */

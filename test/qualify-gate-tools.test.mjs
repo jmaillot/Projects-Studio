@@ -1570,3 +1570,55 @@ test('REVIEW-04: the pg-contrast harness threads the helper\'s timedOut and a ti
   const spreadSites = pgSrc.match(/contrastRunFields\(\{[^}]*timedOut:\s*result\.timedOut[^}]*\}\)/g) ?? [];
   assert.equal(spreadSites.length, 2, 'both kind:\'contrast\' spread sites pass timedOut: result.timedOut into contrastRunFields');
 });
+
+/* ------------------------------------------------------------------
+   168-05 REVIEW-03 (MAJ-01): executeSlot settles an error-shaped
+   result when the spawn fails. A spawn failure (ENOENT) happens
+   before any child exists — Node emits 'error'/'close' and never
+   'exit', so the exit handler that owns the resolve never runs and
+   the caller awaited forever (reproduced: not settled within
+   2500 ms). The single-settle latch now settles from the error
+   branch when child.pid is undefined: descriptors closed, timer
+   cleared, and an error-shaped payload carrying `spawnError` — so
+   runLane writes its red row (a null code is not 0) instead of
+   hanging. Proven live: the call is raced against a 2500 ms timer,
+   so a returning hang is a test failure, and the case asserts the
+   settle arrived well under a second (the race timer is unref'd so
+   it can never stall the runner). The successful-exit payload field
+   set is unchanged, and a pid-bearing child still only closes on
+   'exit' (T-168-07 truncation rule).
+ * ---------------------------------------------------------------- */
+test('REVIEW-03: executeSlot settles an error-shaped result when the spawn fails', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review03-spawn-fail-'));
+  try {
+    const started = Date.now();
+    const raceTimer = setTimeout(() => 'TIMEOUT', 2500);
+    raceTimer.unref(); // never stall the runner — a hang must show as a NOT-SETTLED assertion, not a delay
+    const r = await Promise.race([
+      executeSlot({
+        argv: ['definitely-not-a-real-binary-xyz', '--x'],
+        env: { PATH: process.env.PATH },
+        slotDir: dir,
+        label: 'spawn-fail',
+        timeoutMs: 500,
+      }),
+      new Promise(resolve => setTimeout(() => resolve('TIMEOUT'), 2500)),
+    ]);
+    const elapsedMs = Date.now() - started;
+
+    assert.notEqual(r, 'TIMEOUT', `executeSlot settled within the 2500 ms race (took ${elapsedMs}ms) — the reproduced defect never settled at all`);
+    assert.ok(typeof r === 'object' && r !== null, 'the settled value is the error-shaped result object');
+    assert.equal(typeof r.spawnError, 'string', 'the payload carries a spawnError field');
+    assert.ok(r.spawnError.length > 0, 'spawnError is a non-empty string');
+    assert.match(r.spawnError, /ENOENT/, `spawnError names the spawn failure, got: ${r.spawnError}`);
+    assert.equal(r.code, null, 'a failed spawn carries no exit code');
+    assert.equal(r.signal, null, 'a failed spawn carries no signal');
+    assert.equal(typeof r.durationMs, 'number', 'durationMs is a number');
+    assert.ok(Number.isFinite(r.durationMs), 'durationMs is finite');
+    assert.ok(elapsedMs < 1000, `the case settles well under a second — no pending timer held it (took ${elapsedMs}ms)`);
+    assert.ok(fs.existsSync(r.stdoutFile), 'stdoutFile exists on disk (opened before the spawn)');
+    assert.ok(fs.existsSync(r.stderrFile), 'stderrFile exists on disk (opened before the spawn)');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

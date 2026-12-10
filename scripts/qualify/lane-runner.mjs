@@ -328,11 +328,20 @@ export function executeSlot({ argv, env, slotDir, label = 'attempt', timeoutMs =
     stdio: ['ignore', out, err],
   });
   return new Promise(resolve => {
+    /* Single-settle latch (MAJ-01): every terminal outcome must resolve
+     * exactly once. `settle` clears the SIGKILL timer and resolves on the
+     * first call; later calls are no-ops. */
+    let settled = false;
+    const settle = payload => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(payload);
+    };
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs).unref();
     child.once('exit', (code, signal) => {
-      clearTimeout(timer);
       closeHandles();
-      resolve({
+      settle({
         code: code ?? null,
         signal: signal ?? null,
         startedWall,
@@ -342,13 +351,30 @@ export function executeSlot({ argv, env, slotDir, label = 'attempt', timeoutMs =
         stderrFile,
       });
     });
-    child.once('error', () => {
-      /* A spawn failure must not leak either handle. Only close when the
-       * child never spawned (pid undefined): a post-spawn error (a failed
-       * kill on a live child) must NOT close while the child can still
-       * write its raw logs — that is the T-168-07 truncation path, and the
-       * exit handler will close there. */
-      if (child.pid === undefined) closeHandles();
+    child.once('error', err => {
+      /* A spawn failure must not leak either handle AND must not leave
+       * the caller awaiting forever: closing alone leaves the promise
+       * unsettled (Node emits 'error'/'close' — never 'exit' — when the
+       * spawn itself fails, so the exit handler above never runs).
+       * Only act when the child never spawned (pid undefined): a
+       * post-spawn error (a failed kill on a live child) must NOT close
+       * or settle while the child can still write its raw logs — that
+       * is the T-168-07 truncation path, and the exit handler will
+       * close and settle there. The settled payload carries `spawnError`
+       * so the caller writes an honest red row instead of hanging. */
+      if (child.pid === undefined) {
+        closeHandles();
+        settle({
+          code: null,
+          signal: null,
+          startedWall,
+          endedWall: new Date().toISOString(),
+          durationMs: Date.now() - startedMs,
+          stdoutFile,
+          stderrFile,
+          spawnError: err?.code ?? err?.message ?? 'ERR_CHILD_PROCESS_SPAWN',
+        });
+      }
     });
   });
 }

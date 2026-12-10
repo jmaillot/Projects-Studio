@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 20
+open_count: 19
 waived_count: 0
-fixed_count: 0
+fixed_count: 1
 total_count: 20
-last_updated: 2026-12-09T11:11:03.962Z
+last_updated: 2026-12-10T00:00:00.000Z
 ---
 
 # Broken Windows Ledger
@@ -238,10 +238,10 @@ last_updated: 2026-12-09T11:11:03.962Z
     "file": "server.js",
     "line": 4724,
     "description": "163-02 Task 3: plan behavior-cell sub-clause 'marked=0 for that row' (claim + running row) unsatisfiable without wedging single-instance crash recovery; implemented release-first dead-run liveness (D-05 binding constraint); joined running row IS marked (marked=1), claim freed by NEXT boot",
-    "status": "open",
-    "reason": "",
+    "status": "fixed",
+    "reason": "Superseded by 163-05: the two-boot contract was replaced by heartbeat-attributed liveness (holder-checked claimed_at CAS, mark-first + heartbeat-gated release, 30s reaper). One-boot heal verified live on SQLite + real PG; re-verification 29/29 PASSED.",
     "recorded_at": "2026-12-08T08:44:00.000Z",
-    "resolved_at": null,
+    "resolved_at": "2026-12-10T00:00:00.000Z",
     "milestone": "v3.23"
   },
   {

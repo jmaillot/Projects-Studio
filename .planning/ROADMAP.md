@@ -23,10 +23,13 @@
   3. `executeSlot` closes parent-side stdout/stderr fds — a long runner process shows no per-slot descriptor growth; a test case proves the closure
   4. `gate.mjs` and `pg-contrast.mjs` spawned commands carry bounded timeouts, and a SIGTERM result is recorded as an honest red/timeout row (the run ends with a verdict, not a hang); test cases cover both the bounded-timeout behavior and the honest-row recording
   5. `audit-sc1.mjs` renders the registry's `witness` text (the witness vocabulary appears once, not the cause twice), and `parseArgs` rejects values starting with `--` with a clear message — both pinned by test cases in `test/qualify-gate-tools.test.mjs`
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] 168-01: TBD
+- [ ] 168-PLAN-01.md — Remove the dead `--require-no-retries` knob (REVIEW-01), pin the flag-free retry-marker refusal, and restore the D-07 suite to a green baseline
+- [ ] 168-PLAN-02.md — One honest-stop redaction guard across `runLane` and descriptor closure in `executeSlot` (REVIEW-02, REVIEW-03)
+- [ ] 168-PLAN-03.md — Bounded spawn timeouts in `gate.mjs` / `pg-contrast.mjs` with honest timeout rows (REVIEW-04)
+- [ ] 168-PLAN-04.md — Registry `witness` returned and rendered once, fail-fast `parseArgs` in `audit-sc1.mjs` (REVIEW-05, REVIEW-06)
 
 ### Phase 169: Webhook Hardening & Broken-Windows Disposition
 **Goal**: The webhook test route compares tokens through the fixed-size timing-safe helper with rejection behavior preserved, and the broken-windows ledger reaches a terminal, internally-consistent adjudication of all 19 open rows.
@@ -62,6 +65,6 @@ Phases execute in numeric order: 168 → 169 → 170 (168 and 169 are independen
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 168. Qualify-Instrument Review Fixes | 0/? | Not started | - |
+| 168. Qualify-Instrument Review Fixes | 0/4 | Planned | - |
 | 169. Webhook Hardening & Broken-Windows Disposition | 0/? | Not started | - |
 | 170. Integrated Qualification Gate Closure | 0/? | Not started | - |

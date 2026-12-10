@@ -54,7 +54,11 @@ test('every server.js passTokenOk call site carries an env-existence precheck (M
 
 test('HARD-01: both WEBHOOK_TEST_TOKEN token gates compare through passTokenOk', () => {
   const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-  const lines = src.split('\n').filter(line => line.includes('passTokenOk(') && line.includes('WEBHOOK_TEST_TOKEN'));
+  const lines = src
+    .split('\n')
+    .map((line, i) => [i + 1, line])
+    .filter(([, line]) => !line.trim().startsWith('//') && !line.trim().startsWith('*'))
+    .filter(([, line]) => /passTokenOk\(\s*req\.headers\[[^\]]+\]/.test(line) && line.includes('WEBHOOK_TEST_TOKEN'));
   /* Exactly two sites: the /api/internal/webhook-pass entry guard and the
      webhook /test second layer. Red-before/green-after: before the HARD-01
      swap only one such line exists. */
@@ -63,10 +67,10 @@ test('HARD-01: both WEBHOOK_TEST_TOKEN token gates compare through passTokenOk',
     2,
     `expected exactly two WEBHOOK_TEST_TOKEN gates calling passTokenOk — the /api/internal/webhook-pass entry guard and the /test second layer; found ${lines.length}`,
   );
-  for (const line of lines) {
+  for (const [ln, line] of lines) {
     assert.ok(
       /!\s*process\.env\.WEBHOOK_TEST_TOKEN\s*\|\|/.test(line),
-      'the unset-env precheck must come FIRST on the helper call line (MJ-01) — a dropped precheck + unset env would become an auth bypass',
+      `server.js:${ln} — the unset-env precheck must come FIRST on the helper call line (MJ-01) — a dropped precheck + unset env would become an auth bypass`,
     );
   }
 });

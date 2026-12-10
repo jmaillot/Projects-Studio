@@ -1,18 +1,20 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-10 — v3.24 milestone completed and archived (Close Everything by Fixing)*
+*Last updated: 2026-12-10 — v3.26 Fix the Candidates milestone closed (integrated qualification re-frozen)*
 
 ## Current State
+
+**v3.26 Fix the Candidates shipped 2026-12-10** (3 phases, 168–170, 13 plans total — 168: 5, 169: 2, 170: 6). Phase 168 shipped the six qualify-instrument review fixes (REVIEW-01..06) with named regression cases, the suite growing 55 → 84 cases over the milestone. Phase 169 shipped the HARD-01 timing-safe webhook `/test` gate (`passTokenOk` helper, unset-env precheck at every call site) and closed the broken-windows adjudication pass — its `server.js` product change shipped **without its own version bump — it rides this milestone's 3.26.0 release** (Open Question Q3). Phase 170 recorded the integrated gate row at candidate `d7421c6733882569bd1b23b94895f5e13d1dfead`: **3576 tests / 3542 pass / 0 fail / 34 skipped, exit 0** (predicted 3576 / 3542 / 0 / 34 — observed equalled predicted exactly), lint/format/build exit 0 on the same candidate, skip multiset digest `7b68e6aa…` identical to the sealed 167 row, allowance `ok: true` (+2 / −1), D-06 attestation EMPTY; the sealed v3.24 evidence tree proven byte-identical across the run (1,273 files, aggregate `1bfb3fbc…`). Release **v3.26.0** tagged on that candidate; the publish verdict (`docker-publish` conclusion, run id, image reference) is appended here by 170-06 from `gh` — this record carries the tag only. Carried, each already terminal (not outstanding): Phase 169's six `skipped` review findings (WR-01, IN-01..05 — one-line reasons in `169-REVIEW-DISPOSITION.md`, whose frontmatter reads `open: 0` with 2 fixed / 6 skipped); the broken-windows ledger closed at `0 open` across `20 rows` (`6 waived` / `14 fixed`, per `.planning/WINDOWS.md` frontmatter); and the standing FLK-03 / D89-01 terminal negatives.
+
+### Previous milestone — v3.24 (2026-12-10)
 
 **v3.24 Close Everything by Fixing shipped 2026-12-10** (8 phases, 160–167, 47 plans; milestone audit `tech_debt` — 13/13 requirements, 6/6 integration seams PASS, 0 blockers). The disposition ledger closed terminal-honest over the sealed v3.23 evidence base (owner D-01/D-02/D-05): **FLK-04 fixed** (heartbeat-attributed lock liveness, 163, requalified 20/20), **FLK-06 fixed** (ordered close→unlink→reject funnel, 164, requalified 20/20 + load-liveness), **WAL-02 fixed at the adapter seam** (SQLite AND PostgreSQL, 161, 80/80 four cohorts, standing watch RETIRED); **FLK-03** closed terminal bounded negative (17/17 sealed cells, ~1465 boots, zero same-signature reds — trigger consumed) and **D89-01** closed terminal-unmet honest negative (single authorized CI re-capture run 48244914334, named case PASSED on the real runner — trigger consumed). Hardening shipped (HARD-01..03, DEBT-01..03) plus the post-closure batch (CR-01, WR-01..05, UTF-16 ledger-verify defect; 122-case regression suite). Integrated qualification at sealed candidate `20881f73…` (supersession chain #1–#9, every prior seal preserved byte-exact): observed gate **3528 tests / 3494 pass / 0 fail / 34 skipped, exit 0** (baseline re-frozen, D-05), SC1 audit GREEN (four lanes, 160/160 slot rows), proof verdict {lanes:3, slots:120}, PG contrast 6/6, D-06 attestation EMPTY. Release tags v3.25.8/v3.25.9 published to ghcr.io. Carried: IN-02..07 info items, webhook test-route inline compare, 19 open broken-windows entries (mostly stale). [v3.23 shipped 2026-12-07: eight-row ledger, FLK-05 fixed and qualified at `67670df1`/`7a6eb2a4`, suite baseline was 3384/3351/0/33.]
 
 ## Next Milestone Goals
 
-**Standing candidates after v3.24 (owner routing at next milestone start):**
+**Standing candidates after v3.26 (owner routing at next milestone start):**
 - **Honest carried negatives** — FLK-03 (terminal bounded negative; any future same-signature red reopens with fresh evidence), D89-01 (terminal-unmet; trigger consumed — a fresh owner decision is required to reopen).
-- **Post-closure review items** — IN-02..IN-07 info-severity REVIEW.md findings (intentionally unfixed); webhook test-route inline compare at server.js:9512.
-- **Broken-windows ledger** — 19 open entries (mostly stale v1.x-era): mass disposition pass recommended at the next milestone's start.
-- **Webhook test-route inline compare** — candidate for the passTokenOk timing-safe helper.
+- The consumed v3.24 candidates are gone as open work but kept as history: the broken-windows ledger's closed rows (`0 open` across `20 rows`, 6 waived / 14 fixed) live in the v3.26 Current State record above and in `.planning/WINDOWS.md`; the post-closure info findings and webhook inline compare were closed by Phases 168/169; see that record rather than a carried to-do.
 - Seeds dormant: SEED-261203-7kp (start/stop timer — trigger NOT met: needs logged-usage evidence; do not surface early); SEED-261119-f3w (domain admission rules — needs an access-control/invite/SSO milestone).
 - v3.17 wiki debt and v3.18 accepted eslint errors remain historical candidates if owner re-raises them.
 

@@ -225,8 +225,11 @@ export function preflightProblems(env = process.env) {
    * deletes ambient NODE_OPTIONS for exactly that reason. runBoundedCommand
    * passes no env, so every gate child inherits the parent's NODE_OPTIONS:
    * a preload hook under it means the measured suite was preloaded and the
-   * gate can attest nothing. */
-  if (env.NODE_OPTIONS && /(^|\s)(--import|-r|--require)(\s|=|$)/.test(env.NODE_OPTIONS)) bad.push('NODE_OPTIONS');
+   * gate can attest nothing. WR-11: the vehicle has more doors than
+   * --import/-r/--require — the legacy `--loader` and the experimental
+   * `--experimental-loader` forms attach hooks identically, so they are
+   * refused too. */
+  if (env.NODE_OPTIONS && /(^|\s)(--import|--require|-r|--loader|--experimental-loader)(\s|=|$)/.test(env.NODE_OPTIONS)) bad.push('NODE_OPTIONS');
   return bad.sort();
 }
 

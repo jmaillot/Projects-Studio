@@ -220,15 +220,27 @@ function sha256Hex(buf) {
   return createHash('sha256').update(buf).digest('hex');
 }
 
+/* WR-03 (hardening): corrupt JSONL is an honest, inspectable refusal — the
+ * corrupt line number is surfaced to the lane assembly, which pushes it into
+ * the lane's refusals and still writes both output files (proof-gate
+ * discipline: an honest refusal must be inspectable, never a stack trace).
+ * Returns { rows, corruptLine } where corruptLine is the 1-based line number
+ * of the first line that does not parse (or null). */
 function readJsonl(file) {
   const text = fs.readFileSync(file, 'utf8');
   const rows = [];
-  for (const line of text.split('\n')) {
-    const trimmed = line.trim();
+  let corruptLine = null;
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
     if (!trimmed) continue;
-    rows.push(JSON.parse(trimmed));
+    try {
+      rows.push(JSON.parse(trimmed));
+    } catch {
+      if (corruptLine === null) corruptLine = i + 1;
+    }
   }
-  return rows;
+  return { rows, corruptLine };
 }
 
 /* Parse the TAP vocabulary the lanes retain: ok/not ok points (any
@@ -860,13 +872,16 @@ function runAudit({ candidateSha, outDir, evidenceRoot }) {
   for (const entry of Object.values(LANES)) {
     const rows = [];
     const sourceMissing = [];
+    const srcCorrupt = [];
     for (const src of entry.sources) {
       const abs = resolveAgainstRoot(src.path, evidenceRoot);
       if (!fs.existsSync(abs)) {
         sourceMissing.push(src.path);
         continue;
       }
-      for (const row of readJsonl(abs)) {
+      const { rows: srcRows, corruptLine } = readJsonl(abs);
+      if (corruptLine !== null) srcCorrupt.push(`${src.path} line ${corruptLine}`);
+      for (const row of srcRows) {
         if (row.cohort == null && src.defaultCohort) row.cohort = src.defaultCohort;
         /* Q13 fix (a): the rows file's directory is the second raw-path
          * base — non-enumerable so it never leaks into serialized rows. */
@@ -875,6 +890,13 @@ function runAudit({ candidateSha, outDir, evidenceRoot }) {
       }
     }
     const result = auditLane(rows, { lane: entry.lane, candidateSha, evidenceRoot });
+    if (srcCorrupt.length > 0) {
+      /* WR-03: a corrupt source line is a lane refusal — the audit still
+       * writes BOTH output files (the honest refusal must be inspectable),
+       * marks the lane row not-ok, and the corrupt line is named. */
+      result.laneRow.ok = false;
+      result.laneRow.refusals = [...(result.laneRow.refusals ?? []), `corrupt JSONL line(s) in the lane sources: ${srcCorrupt.join(', ')}`];
+    }
     if (sourceMissing.length > 0) {
       result.sourceMissing = sourceMissing;
       if (!entry.auditOnly) {
@@ -946,12 +968,15 @@ export async function main(argv) {
 
 /* Q7 Route A: the candidate slot accepts BOTH the seal's 40-hex git SHA
  * (seal-candidate.mjs records `git rev-parse HEAD`) and a 64-hex SHA-256. */
-/* Q7 Route A: the candidate slot accepts BOTH the seal's 40-hex git SHA
- * (seal-candidate.mjs records `git rev-parse HEAD`) and a 64-hex SHA-256. */
 const isCandidateSha = v => typeof v === 'string' && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(v);
 const invokedDirectly = Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
 if (invokedDirectly) {
-  main(process.argv.slice(2)).then(code => {
-    process.exitCode = Number(code) || 0;
-  });
+  main(process.argv.slice(2))
+    .then(code => {
+      process.exitCode = Number(code) || 0;
+    })
+    .catch(err => {
+      console.error(`audit-sc1: unhandled failure — ${err && err.stack ? err.stack : err}`);
+      process.exitCode = 1;
+    });
 }

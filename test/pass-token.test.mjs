@@ -57,8 +57,15 @@ test('HARD-01: both WEBHOOK_TEST_TOKEN token gates compare through passTokenOk',
   const lines = src
     .split('\n')
     .map((line, i) => [i + 1, line])
-    .filter(([, line]) => !line.trim().startsWith('//') && !line.trim().startsWith('*'))
-    .filter(([, line]) => /passTokenOk\(\s*req\.headers\[[^\]]+\]/.test(line) && line.includes('WEBHOOK_TEST_TOKEN'));
+    .filter(([, line]) => {
+      // IN-01: exclude every comment-line shape — line comments, block openers, closers, and middles.
+      const t = line.trim();
+      if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*') || t.startsWith('*/')) return false;
+      // IN-02: coarse predicate for the COUNT assertion — matches any textual call shape
+      // (destructured header vars, wrapped calls), so a future third gate trips the === 2
+      // pin even when it wouldn't match the strict single-line regex below.
+      return line.includes('passTokenOk(') && line.includes('WEBHOOK_TEST_TOKEN');
+    });
   /* Exactly two sites: the /api/internal/webhook-pass entry guard and the
      webhook /test second layer. Red-before/green-after: before the HARD-01
      swap only one such line exists. */
@@ -67,7 +74,11 @@ test('HARD-01: both WEBHOOK_TEST_TOKEN token gates compare through passTokenOk',
     2,
     `expected exactly two WEBHOOK_TEST_TOKEN gates calling passTokenOk — the /api/internal/webhook-pass entry guard and the /test second layer; found ${lines.length}`,
   );
-  for (const [ln, line] of lines) {
+  // Strict single-line shape drives the per-site MJ-01 precheck loop (the strict regex
+  // may see fewer sites than the coarse count; MJ-01's sibling pin at the top of this
+  // file still covers every passTokenOk( site's precheck).
+  const strictSites = lines.filter(([, line]) => /passTokenOk\(\s*req\.headers\[[^\]]+\]/.test(line));
+  for (const [ln, line] of strictSites) {
     assert.ok(
       /!\s*process\.env\.WEBHOOK_TEST_TOKEN\s*\|\|/.test(line),
       `server.js:${ln} — the unset-env precheck must come FIRST on the helper call line (MJ-01) — a dropped precheck + unset env would become an auth bypass`,

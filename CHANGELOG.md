@@ -5,6 +5,10 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.26.1] — 2026-12-10 — Post-release review fixes: HARD-01 pin robustness (IN-01/IN-02 from 170-REVIEW)
+
+- `test/pass-token.test.mjs` — the hardened WEBHOOK_TEST_TOKEN gate-count pin now excludes every comment-line shape (`/*` openers and `*/` closers, not just `//` and `*` middles — IN-01), and the `=== 2` count assertion runs on the coarse `includes` predicate so a future third gate written with a destructured header variable or a wrapped call still trips the pin; the strict single-line `passTokenOk(req.headers[…])` regex drives only the per-site MJ-01 precheck loop (IN-02). Both findings fail-safe; no test case count changed (10/10 pass-token).
+
 ## [3.26.0] — 2026-12-10 — v3.26 Fix the Candidates: qualify-instrument review fixes, webhook timing-safe gate, broken-windows closure, integrated qualification re-freeze (phases 168–170)
 
 - Phase 168 — qualify-instrument review fixes: 35 findings triaged and closed (CR-03, WR-11..19, IN-01..13 + 16 carried rows), all landed as review-fix commits; UAT 7/7. Carries v3.25.10 in the release history.

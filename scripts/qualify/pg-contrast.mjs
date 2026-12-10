@@ -596,7 +596,7 @@ function auditRedaction(flags) {
       console.log(`leak: ${relToRoot(file)}: ${hit.kind}`);
     }
   }
-  console.log(`redaction audit: ${files.length} file(s) scanned under ${flags.out || `${DEFAULT_AUDIT_GLOB}/`} — ${hits} hit(s)`);
+  console.log(`redaction audit: ${files.length} file(s) scanned under ${relToRoot(target)} — ${hits} hit(s)`);
   return hits > 0 ? 1 : 0;
 }
 

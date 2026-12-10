@@ -1,6 +1,6 @@
 ---
 phase: 168-qualify-instrument-review-fixes
-verified: 2026-12-10T10:15:59Z
+verified: 2026-12-10T10:29:59Z
 status: passed
 score: 6/6 must-haves verified
 covered_files:
@@ -22,27 +22,67 @@ covered_files:
   - scripts/qualify/proof-gate.mjs
   - scripts/qualify/audit-sc1.mjs
   - test/qualify-gate-tools.test.mjs
-covered_digest: "v4:sha256:252842a55e7dfb2cf6d2080d7026198964801755d25532a688bfdf51f6defd2b"
+covered_digest: "v4:sha256:ac8ac168e385560054a9e6d5d142070ac749402680cccb874ec93244e9cec597"
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
-  previous_status: gaps_found
-  previous_score: 5/6
-  gaps_closed:
-    - "SC-4 / REVIEW-04: a timed-out gate command or harness run can no longer be recorded green, and the bound is hard — CR-01 (false green on {status:0,timedOut:true}), MAJ-03 (clean row for an ETIMEDOUT-but-exited-0 harness) and MAJ-02 (SIGTERM-only advisory bound) all reproduced CLOSED against the shipped helpers."
-    - "MAJ-01 / REVIEW-03 error-path completeness: executeSlot now settles an error-shaped result carrying spawnError on a spawn failure (ENOENT) instead of leaving the caller awaiting forever — reproduced settled in 3 ms vs the prior never-settled 2500 ms window."
+  previous_status: passed
+  previous_score: 6/6
+  gaps_closed: []
   gaps_remaining: []
   regressions: []
-advisory: []
+  note: "Digest-refresh pass after the code-review gate updated 168-REVIEW-DISPOSITION.md (commit 3611a932, +9 round-2 rows). No source or test change since 13038dd1 (`git diff 13038dd1..HEAD -- scripts/ test/` is empty); the six truths were re-checked and the suite re-ran 71/71."
+advisory:
+  - finding: "MAJ-04 (open): the REVIEW-03 spawn-failure case creates a 2500 ms setTimeout inside the race promise that is never unref'd, so the suite process lives ~2.5 s longer than the case (the unref'd `raceTimer` is unused)."
+    category: other
+    reason: "Test-hygiene defect in test/qualify-gate-tools.test.mjs, not a phase-goal gap; the case itself passes in ~6 ms. Resolve by unref'ing (or clearing) the raced timer."
+    evidence_status: "recorded open in 168-REVIEW-DISPOSITION.md (round 2); not re-derived independently in this pass"
+  - finding: "MAJ-05 (open): both CR-01 reproduction cases race node startup against a 200 ms bound; `assert.equal(caught.status, 0)` depends on the child installing its SIGTERM handler before the kill."
+    category: other
+    reason: "Potential CI flakiness (measured 30-40 ms boot vs 200 ms locally), not a goal gap; the production helpers are verified independently of this test. Resolve with a longer bound or a readiness handshake."
+    evidence_status: "recorded open in 168-REVIEW-DISPOSITION.md (round 2); measured margin NOT reproduced under load in this pass"
+  - finding: "MAJ-06 (open): `timedOut` is inferred from `signal === 'SIGKILL'`/`'SIGTERM'`, so an externally killed child (OOM killer, supervisor) is labelled as a timeout bound it never reached."
+    category: other
+    reason: "Honesty/label accuracy for non-timeout kills only. The verdict stays red (`timedOut` forces exitCode -1), so no success criterion is contradicted — SC-4 requires never-green and never-hang, both intact. `error.code === 'ETIMEDOUT'` is the authoritative marker already used first in the OR-chain."
+    evidence_status: "confirmed by source read of gate.mjs:319 and pg-contrast.mjs:264,356; impact bounded to label text"
+  - finding: "IN-09..IN-14 (open): stale SIGTERM comment in gate.mjs; `spawnError` not copied into the lane row; synchronous spawn() throw still leaks fds; `err` shadowing in lane-runner; `gateAllGreen([])` vacuously true; SIGTERM-named test cases asserting SIGKILL."
+    category: other
+    reason: "Information-level quality items in covered files, none of which changes an observable truth or a success criterion."
+    evidence_status: "recorded open in 168-REVIEW-DISPOSITION.md (round 2)"
 human_verification: []
 ---
 
 # Phase 168: Qualify-Instrument Review Fixes Verification Report
 
 **Phase Goal:** The qualify instruments behave honestly and consistently at their flagged seams — no dead knobs, no unhandled rejections, no descriptor leaks, no unbounded spawns, single-source witness vocabulary, fail-fast argument parsing.
-**Verified:** 2026-12-10T10:15:59Z
+**Verified:** 2026-12-10T10:29:59Z
 **Status:** passed
-**Re-verification:** Yes — after gap closure plan 168-05 (commits 15582688, b9d2d3ec, 7e429cd2)
+**Re-verification:** Yes — after gap closure plan 168-05 (commits 15582688, b9d2d3ec, 7e429cd2), then a digest-refresh pass after the 168-05 review-disposition update (commit 3611a932). No source or test file changed between the two passes.
+
+## Refresh Pass (2026-12-10T10:29:59Z)
+
+The code-review gate appended nine round-2 rows to `168-REVIEW-DISPOSITION.md`
+(MAJ-04..06, IN-09..14; commit 3611a932). That file is in `covered_files`, so the
+fingerprint went stale even though the implementation is byte-identical to the
+tree verified at commit 13038dd1:
+
+- `git diff 13038dd1..HEAD -- scripts/ test/` → 0 lines; the only path changed in
+  that range is `.planning/phases/168-qualify-instrument-review-fixes/168-REVIEW-DISPOSITION.md`.
+- `node --test test/qualify-gate-tools.test.mjs` → **71 tests / 71 pass / 0 fail / 0 skipped** (re-run in this pass).
+- The six truths below were re-checked against the same shipped source; no artifact,
+  key link, or data-flow chain changed, so the table stands unchanged.
+
+The nine new rows are **open quality/reliability findings, not goal gaps**:
+
+| ID | Class | Why it is not a success-criterion failure |
+|----|-------|-------------------------------------------|
+| MAJ-04 | test hygiene — leaked 2500 ms timer makes the suite process outlive the case | The finding is in the test harness, not the instruments; the case passes in ~6 ms. No SC statement covers suite wall time. |
+| MAJ-05 | CI flakiness — CR-01 cases race node startup against a 200 ms bound | A false-alarm risk for the regression guard only. The CR-01 property itself is independently verified (live helper probes, §Behavioral Spot-Checks) and still holds. |
+| MAJ-06 | label accuracy — an externally killed child is described as a timeout | Verdict stays red (`timedOut` forces `exitCode: -1` in both instruments); SC-4 demands **never green** and **never a hang**, both intact. Only the `reason`/hygiene text over-claims a bound. |
+| IN-09..IN-14 | stale comment, unpropagated `spawnError`, sync-throw fd leak, `err` shadowing, vacuous `gateAllGreen([])`, SIGTERM-named cases asserting SIGKILL | Information-level; each leaves the observable truths of this phase untouched. IN-10 is the same observation already carried in the anti-pattern table below. |
+
+All nine remain `open` in the disposition file and are listed under `advisory:` in
+frontmatter — they are next-round work, not blockers for phase completion.
 
 ## Goal Achievement
 
@@ -53,7 +93,7 @@ human_verification: []
 | 1   | SC-1 / REVIEW-01: proof-gate CLI no longer accepts `--require-no-retries` (exit 2, "unknown argument"), usage/`--help` omit the token, and the structural retry-marker refusal still fires (exit 1, `replaced marker present`); pinned by a test case | ✓ VERIFIED | `--lane flk-04 --require-no-retries --file test/fixtures/qualify/retry-marker.jsonl` → exit 2 `proof-gate: unknown argument "--require-no-retries"`; `--help \| grep -c require-no-retries` = 0; the same fixture without the flag → exit 1 with `163-flk04-proof-s7-fixture-retry: replaced marker present — a replaced or retried slot rewrites history`; `grep -c 'require-no-retries\|noRetries' scripts/qualify/proof-gate.mjs` = 0; RETRY_MARKERS loop unconditional at proof-gate.mjs:332; TAP `ok REVIEW-01` green. |
 | 2   | SC-2 / REVIEW-02: a redaction violation mid-batch produces the honest-stop path (refusal reported, offending row not appended, prior rows retained, returns 1), one hoisted guard, exactly one `assertRedacted(` site | ✓ VERIFIED | Independent probe: clean row → rc 0 (1 line on disk); UUID-bearing row → rc 1, still 1 line, raw id absent, refusal `lane-runner: row refused by the redaction gate: redaction violation: … — nothing appended, honest stop`. `grep -c 'assertRedacted(' scripts/qualify/lane-runner.mjs` = 1; `appendRedacted(` = 8 (1 definition + 7 call sites); `runLane` propagates via `process.exitCode`; TAP `ok REVIEW-02` green. |
 | 3   | SC-3 / REVIEW-03: `executeSlot` closes parent-side stdout/stderr fds — no per-slot descriptor growth — and the raw logs survive the close | ✓ VERIFIED | Live `/proc/self/fd` probe over six sequential slots: 22 → 22, growth 0; slot stdout content `"ok\n"` readable after resolve; multi-line stdout/stderr preserved verbatim (`"line1\nline2\n"` / `"err1\n"`); timeout path settles at 302 ms with `signal: SIGKILL`. TAP `ok REVIEW-03` (descriptor case) green. Single-settle latch change did not regress closure. |
-| 4   | SC-4 / REVIEW-04: bounded timeouts on both gate + pg-contrast children, a timed-out result recorded as an honest red/timeout (verdict, never a hang — even when the child catches the kill signal and exits 0), and a HARD bound | ✓ VERIFIED | (a) CR-01 closed: `runBoundedCommand` with a SIGTERM-catching child that exits 0 (200 ms bound, injected `killSignal:'SIGTERM'`) → `{status:0, signal:null, timedOut:true}`, `gateExitCode` = **-1**, `gateAllGreen([{exitCode:-1,timedOut:true}])` = **false**; the old rule would have yielded 0/true (defect reproduced for contrast). (b) MAJ-03 closed: `contrastRunFields({status:0, signal:null, durationSec:1.2, timedOut:true})` → `{exitCode:-1, timedOut:true, reason:"harness killed by SIGKILL after 240000ms timeout (HARNESS_TIMEOUT_MS)"}`; the same row fed from the live helper result (which now carries `timedOut` + `errorCode: ETIMEDOUT`) is identical. (c) MAJ-02 closed: SIGTERM-ignoring child at a 200 ms bound (production default) → `signal: 'SIGKILL'`, `status: null`, `durationMs: 203` (gate) / `203` (harness) vs the prior 4038 ms overrun of a 300 ms bound. (d) Clean run untouched: `{exitCode:0, signal:null, timedOut:false, durationSec}` with **no** `reason` key. (e) Production wiring pinned: `gate.mjs:362 exitCode: gateExitCode(r)` and `gate.mjs:599 const allGreen = gateAllGreen(results)` (then `return allGreen ? 0 : 1`). (f) Suite carries the new cases `ok REVIEW-04: a timed-out gate command is never green` and `ok REVIEW-04: the pg-contrast harness threads the helper's timedOut and a timed-out row is never clean`, both green. |
+| 4   | SC-4 / REVIEW-04: bounded timeouts on both gate + pg-contrast children, a timed-out result recorded as an honest red/timeout (verdict, never a hang — even when the child catches the kill signal and exits 0), and a HARD bound | ✓ VERIFIED | (a) CR-01 closed: `runBoundedCommand` with a SIGTERM-catching child that exits 0 (200 ms bound, injected `killSignal:'SIGTERM'`) → `{status:0, signal:null, timedOut:true}`, `gateExitCode` = **-1**, `gateAllGreen([{exitCode:-1,timedOut:true}])` = **false**; the old rule would have yielded 0/true (defect reproduced for contrast). (b) MAJ-03 closed: `contrastRunFields({status:0, signal:null, durationSec:1.2, timedOut:true})` → `{exitCode:-1, timedOut:true, reason:"harness killed by SIGKILL after 240000ms timeout (HARNESS_TIMEOUT_MS)"}`; the same row fed from the live helper result (which now carries `timedOut` + `errorCode: ETIMEDOUT`) is identical. (c) MAJ-02 closed: SIGTERM-ignoring child at a 200 ms bound (production default) → `signal: 'SIGKILL'`, `status: null`, `durationMs: 203` (gate) / `203` (harness) vs the prior 4038 ms overrun of a 300 ms bound. (d) Clean run untouched: `{exitCode:0, signal:null, timedOut:false, durationSec}` with **no** `reason` key. (e) Production wiring pinned: `gate.mjs:362 exitCode: gateExitCode(r)` and `gate.mjs:599 const allGreen = gateAllGreen(results)` (then `return allGreen ? 0 : 1`). (f) Suite carries the new cases `ok REVIEW-04: a timed-out gate command is never green` and `ok REVIEW-04: the pg-contrast harness threads the helper's timedOut and a timed-out row is never clean`, both green. Caveat (MAJ-06, open): the `timedOut` inference also matches an *externally* killed child, so the `reason`/hygiene text can over-claim a bound that was never reached — the verdict still collapses to red, so the never-green/never-hang property asserted here is unaffected. |
 | 5   | SC-5a / REVIEW-05: `evaluateCausality` returns the registry `witness`, and the report renders the witness once (cause not printed in the witness slot) | ✓ VERIFIED | Independent probe over every non-audit lane: `row.causality.witness === LANES[lane].causality.witness` true for wal-02, flk-04, flk-06; witness text occurs exactly once in `laneMdSection(wal-02)`; the `red→green causality:` line ends `witness: operands.held.afterTxEnd===1 with operands.fresh===1 on every proof row` and never prints the cause in that slot; `d89-01` → `witness: null`, no causality line, `audit-only` mark retained. TAP `ok REVIEW-05` green. |
 | 6   | SC-5b / REVIEW-06: `parseArgs` rejects values starting with `--` with a clear message on all three value flags | ✓ VERIFIED | CLI: `--candidate --out …` → exit 2 `audit-sc1: --candidate requires a value`; trailing bare `--candidate` → exit 2 same message; `--out --all …` → exit 2 `audit-sc1: --out requires a value`. TAP `ok REVIEW-06` green. |
 
@@ -65,7 +105,7 @@ None. The gap-closure round closed both recorded gaps in-phase; nothing was push
 
 ### Advisory (New Scope, Unevidenced)
 
-None. Every finding resolved deterministically from code, live probes, or the named test suite.
+None affecting the phase goal. The nine round-2 review rows (MAJ-04..06, IN-09..14) are recorded **open** in `168-REVIEW-DISPOSITION.md` and under `advisory:` in frontmatter; each is a quality/reliability item, none contradicts a success criterion — see the Refresh Pass table above.
 
 ### Required Artifacts
 
@@ -124,7 +164,7 @@ None. Every finding resolved deterministically from code, live probes, or the na
 
 ### Full Suite
 
-`node --test test/qualify-gate-tools.test.mjs` → **71 tests / 71 pass / 0 fail / 0 cancelled / 0 skipped** (68 baseline + 3 gap-closure cases). The three new named cases are `REVIEW-04: a timed-out gate command is never green`, `REVIEW-04: the pg-contrast harness threads the helper's timedOut and a timed-out row is never clean`, `REVIEW-03: executeSlot settles an error-shaped result when the spawn fails` — each green, and each assertion was re-derived independently by the live probes above (not accepted on the test's say-so).
+`node --test test/qualify-gate-tools.test.mjs` → **71 tests / 71 pass / 0 fail / 0 cancelled / 0 skipped** (68 baseline + 3 gap-closure cases). Re-run unchanged in the digest-refresh pass (2026-12-10T10:29:59Z). The three new named cases are `REVIEW-04: a timed-out gate command is never green`, `REVIEW-04: the pg-contrast harness threads the helper's timedOut and a timed-out row is never clean`, `REVIEW-03: executeSlot settles an error-shaped result when the spawn fails` — each green, and each assertion was re-derived independently by the live probes above (not accepted on the test's say-so).
 
 ### Probe Execution
 
@@ -151,6 +191,12 @@ No orphaned requirements: every `REVIEW-0x` mapped to Phase 168 in REQUIREMENTS.
 | scripts/qualify/lane-runner.mjs | 335-340 | `settle` closes over `timer` declared one line later | ℹ️ Info | Safe: `spawn` emits `error`/`exit` asynchronously, so `timer` is always initialized before `settle` can run (verified live on the ENOENT path). Fragile if a future edit settles synchronously. |
 | scripts/qualify/lane-runner.mjs | 753-812 | `spawnError` is settled but not copied into the lane row (the row records `exitCode: null`) | ℹ️ Info | Downstream honesty holds (`null !== 0` → red row + `return 1`); the row does not name ENOENT explicitly. Additive improvement, not a phase-goal gap. |
 | scripts/qualify/{gate,pg-contrast,lane-runner}.mjs | 398 / 192 / 543,662 | Pre-existing unbounded `spawnSync`/`spawn` for `sqlite_version` / `git rev-parse` probes | ℹ️ Info | Outside REVIEW-04's flagged seams (gate commands + harness child + slot child are all bounded); untouched by 168-05 (`git diff 4899015d..HEAD` shows no change to those lines). |
+| test/qualify-gate-tools.test.mjs | 1555-1582 | Non-unref'd 2500 ms race timer makes the suite process outlive the spawn-failure case by ~2.5 s (MAJ-04) | ℹ️ Info | Test hygiene only; the case passes in ~6 ms and no success criterion covers suite wall time. Open in disposition (round 2). |
+| test/qualify-gate-tools.test.mjs | 1465-1471, 1544-1549 | CR-01 cases race node startup against a 200 ms bound (MAJ-05) | ℹ️ Info | CI flake risk for the regression guard, not for the instrument behaviour it guards (verified independently). Open in disposition (round 2). |
+| scripts/qualify/gate.mjs, pg-contrast.mjs | 319 / 264,356 | `timedOut` inferred from `signal === 'SIGKILL'`/`'SIGTERM'` also matches an external kill, so the reason text can name a bound that was never reached (MAJ-06) | ℹ️ Info | Over-red labelling only — `timedOut` forces `exitCode: -1`, so the verdict is never green. SC-4 unaffected. Open in disposition (round 2). |
+| scripts/qualify/gate.mjs, lane-runner.mjs | 95-100 / 325-330,354 | Stale SIGTERM contract comment (IN-09), synchronous `spawn()` throw still leaks both fds (IN-11), `err` shadowing (IN-12) | ℹ️ Info | Documentation/robustness nits on paths outside the reviewed seams; no observable truth changes. Open in disposition (round 2). |
+| scripts/qualify/gate.mjs | 338 | `gateAllGreen([])` is vacuously `true` (IN-13); unreachable from `main`'s fixed 4-command list | ℹ️ Info | Exported helper's empty-set semantics; not reachable in production. Open in disposition (round 2). |
+| test/qualify-gate-tools.test.mjs | 1207, 1267, 1300 | Case names / one assertion message still say SIGTERM while asserting SIGKILL (IN-14) | ℹ️ Info | Naming drift only; the gate case name is plan-pinned. Open in disposition (round 2). |
 
 Debt-marker gate: no `TBD` / `FIXME` / `XXX` and no `TODO` / `HACK` / `PLACEHOLDER` in any of the four files changed by this round (grep clean).
 
@@ -171,5 +217,5 @@ Phase goal achieved.
 
 ---
 
-_Verified: 2026-12-10T10:15:59Z_
+_Verified: 2026-12-10T10:29:59Z_ (refreshed; implementation unchanged since 2026-12-10T10:15:59Z)
 _Verifier: the agent (gsd-verifier)_

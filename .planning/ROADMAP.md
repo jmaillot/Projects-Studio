@@ -51,10 +51,11 @@ Full detail: [milestones/v3.26-ROADMAP.md](milestones/v3.26-ROADMAP.md) · requi
   3. The v3.17 wiki-debt adjudication covers all four items individually — `switcherTarget`, the search empty state, the 404 breadcrumb anchor, the Playwright/wiki fence — each closed with a pointer to its closing evidence or marked live with the `file:line` proving it must not be deleted (deleting `switcherTarget` breaks `test/wiki-i18n.test.mjs`); no item silently dropped
   4. The ADM-01 evidence walk checks the shipped v3.0 implementation against the seed's own requirements (6 doors, the 32–37 case matrix plus ~18 SSO cases, tri-state `INVITE_DOMAINS`, refusal keys ×5 locales, boot log, MCP parity, DEPLOY/wiki coverage) with a `file:line` per claim, discharges the seed as `status: implemented (verified v3.27)`, and records deny-list semantics as deliberately out of scope
   5. Zero product bytes moved — no diff in `server.js`, `src/`, `export/`, or `mcp.js`; the legacy `data-a`/`data-v`/`data-r`/verb pin counts are unchanged, so this phase cannot drag the product wave into a second seal
-**Plans**: 1 plan (171-01)
+
+**Plans**: 1/1 plans executed (171-01)
 
 Plans:
-- [ ] 171-01-PLAN.md — Measure the baseline, assemble the closure record, amend the AGENTS.md tag rule, add the MAIL_REPLY_TO wiki bullet, discharge the seed, bump release identity to 3.26.2, single tagged push
+- [x] 171-01-PLAN.md — Measure the baseline, assemble the closure record, amend the AGENTS.md tag rule, add the MAIL_REPLY_TO wiki bullet, discharge the seed, bump release identity to 3.26.2, single tagged push
 
 ### Phase 172: Start/Stop Timer & Admission Policy Read
 
@@ -67,6 +68,7 @@ Plans:
   3. The stop response carries the same `timeChanges`/`revision` ack the doc PUT uses with `adoptRevision` semantics, so the SPA's next debounced PUT does not 409 — and a client PUT issued while a timer is running neither conflicts nor silently deletes the timer row
   4. The SPA offers start/stop on task rows plus a running-timer bar whose elapsed is derived from `started_at` (one text-node update per second, never a `render()`, torn down on route change and paused when the tab is hidden), the bar shows only in the workspace where the timer started, and a timer abandoned past the 1440-minute cap is auto-stopped by the existing boot sweep as `abandoned` with no entry written
   5. New timer action ids join the frozen `TIME_ACTIONS` set with the legacy pin counts byte-stable, new keys land ×5 locales in the same commit, and the instance-admin effective admission policy GET returns booleans/domain lists only — never via anonymous `/api/config`, never an email — with a test pinning both its authz scoping (403/404 for non-instance-admins) and its payload shape
+
 **Plans**: TBD
 **UI hint**: yes
 
@@ -81,6 +83,7 @@ Plans:
   3. Every case asserts, on the real route: unset env → `404` byte-identical to an unknown path (no oracle); env set with a missing, wrong, or correct-prefix-wrong-suffix header → the same `404`; env set with the correct token → the pass actually runs
   4. Assertions are window-based (the enclosing call/`if` up to its brace, not one physical line) with a failure message that distinguishes "precheck missing" from "call wrapped", so prettier reflow at the configured print width cannot masquerade as an auth bypass
   5. Cross-route isolation is asserted — `x-reminder-token` cannot open the email or backup routes nor vice versa, including the backup pair sharing one env var while rotation stays independently reachable — and every new pin shape is proven to falsify against a preserved bad fixture (the `test/fixtures/pass-token-old-compare.mjs` pattern), with per-file case deltas recorded for the gate row's predicted = observed check
+
 **Plans**: TBD
 
 ### Phase 174: Reopen Evidence at the Sealed Candidate
@@ -94,6 +97,7 @@ Plans:
   3. A landed fix carries its named regression case and its qualifying evidence; a re-affirmed bounded negative preserves the standing trigger's wording verbatim and cites the fresh evidence — no cherry-picked cells, no reworded trigger, no softened promise
   4. The D89-01 record cites the owner decision of 2026-12-10 ("reopen NOT authorized; verdict stands terminal-unmet"), names the consumed trigger (joined `faad086c…`), and closes the seed trail — no attempt is fabricated to satisfy the old wording
   5. Every evidence invocation sets `GSD_QUALIFY_EVIDENCE_ROOT` to this phase's directory and passes no `--allow-archive-write`; afterwards `git status` reports nothing modified under `.planning/milestones/`, so the sealed evidence tree is proven append-only untouched
+
 **Plans**: TBD
 
 ### Phase 175: Integrated Gate Re-Freeze & Release
@@ -107,6 +111,7 @@ Plans:
   3. Lint, `format:check` and build all exit 0 on that same candidate, and the D-06 attestation is claimed only if it is EMPTY
   4. The sealed evidence tree under `.planning/milestones/` is proven byte-identical across the run — file count plus aggregate digest recorded, pre/post `cmp` silent
   5. Release tag `v*` is created on the measured candidate, pushed, and the `docker-publish` job's conclusion is recorded verbatim from `gh`, with `package.json` version in sync with the tag
+
 **Plans**: TBD
 
 ## Progress
@@ -116,7 +121,7 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | Complete | 2026-12-10 |
+| 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | In Progress|  |
 | 172. Start/Stop Timer & Admission Policy Read | v3.27 | 0/TBD | Not started | - |
 | 173. Token-Gate Per-Route Pins | v3.27 | 0/TBD | Not started | - |
 | 174. Reopen Evidence at the Sealed Candidate | v3.27 | 0/TBD | Not started | - |

@@ -23,7 +23,7 @@ covered_files:
   - test/webhook-routes.test.mjs
   - test/release-identity.test.mjs
   - test/qualify-gate-tools.test.mjs
-covered_digest: "v2:e232e3a7b6a09135548f042dda5d036761990643f7b5d203caa39bb5833cd82d"
+covered_digest: "v2:sha256:48e149589ed42973e5539424027fa6eca065054d3e4e453c35565b633e22cbcb"
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
@@ -41,7 +41,7 @@ re_verification:
 **Status:** passed
 **Re-verification:** Yes — after post-release commit `343782f1` (v3.26.1: HARD-01 pin hardening IN-01/IN-02, release identity bump to 3.26.1) invalidated the previous covered digest. No gaps were open in the prior report; all items re-verified at the live tree, plus regression checks on previously passed items.
 
-**Fingerprint note:** `gsd_run` was unavailable in this environment; `covered_digest` was computed deterministically at HEAD as sha256 of the per-file `path:sha256` lines for the `covered_files` list (same file set as the previous report, extended with `package-lock.json` and `CHANGELOG.md` — the two additional surfaces changed by `343782f1`).
+**Fingerprint note:** digest recomputed with the gsd-tools `verification fingerprint` CLI (v2 scheme) after the verifier initially hand-rolled it under a different scheme; file set unchanged (extended with `package-lock.json` and `CHANGELOG.md` — the two additional surfaces changed by `343782f1`).
 
 ## Goal Achievement
 

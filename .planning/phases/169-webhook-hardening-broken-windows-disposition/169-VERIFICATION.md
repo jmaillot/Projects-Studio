@@ -19,7 +19,7 @@ covered_files:
   - server.js
   - test/pass-token.test.mjs
   - test/webhook-routes.test.mjs
-covered_digest: "v2:sha256:487101e244d241157ae719d89a0ffb5bf297bc902deec807cd3727acd4b1e1a9"
+covered_digest: "v2:sha256:4db8558b77fc926e392f7ad698ec75a995f38801a497bf62e6a9b039f2d6b334"
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:

@@ -67,6 +67,14 @@ const HARNESS = 'test/wal-visibility-trace.test.mjs';
 const PG_PROBE_TIMEOUT_MS = 5000;
 const DSN_ENV_KEYS = Object.freeze(['POSTGRES_TEST_URL', 'GSD_WAL_TRACE_PG_URL']);
 
+/* D-04 (REVIEW-04, IN-05): the bounded-timeout policy for the harness
+ * child. Mirrors SLOT_TIMEOUT_MS in lane-runner.mjs (240_000 ms) so a
+ * contrast run can never outlive the slot runner it reports beside.
+ * Fixed in code — deliberately NOT flag- or env-configurable. A harness
+ * killed at this bound is recorded honestly as a timed-out row (never an
+ * anonymous red), and the batch ends with a verdict, never a hang. */
+export const HARNESS_TIMEOUT_MS = 240_000;
+
 /* Named refusal: the declaration is the predeclared table. Any disagreement
    between the `Runs:` count and the pair lines makes the batch impossible —
    that throw is what makes a post-hoc table impossible. */
@@ -225,10 +233,40 @@ function harnessEnv() {
   return env;
 }
 
+/* One bounded node-spawn helper for the harness child (D-04): the same
+ * normalization rule as the gate's runBoundedCommand — `timedOut` is true
+ * when the child was killed at its bound (ETIMEDOUT error code or SIGTERM
+ * signal), `errorCode` carries `error.code` (or null), `hadError` records
+ * bare error presence, and `timeoutMs` echoes the bound actually applied. */
+export function runBoundedNode(args, { timeoutMs = HARNESS_TIMEOUT_MS, cwd = REPO_ROOT, env } = {}) {
+  const startedAtMs = Date.now();
+  const r = spawnSync(process.execPath, args, {
+    cwd,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+    timeout: timeoutMs,
+  });
+  return {
+    status: r.status,
+    signal: r.signal ?? null,
+    stdout: r.stdout ?? '',
+    stderr: r.stderr ?? '',
+    durationMs: Date.now() - startedAtMs,
+    timedOut: r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM',
+    errorCode: r.error?.code ?? null,
+    hadError: Boolean(r.error),
+    timeoutMs,
+  };
+}
+
 /* One declared run = one proven contrast-cell recipe (161/165):
    GSD_WAL_TRACE=1 GSD_WAL_TRACE_RUNS=1 GSD_WAL_TRACE_HELD_MODE=tx
    GSD_WAL_TRACE_HOLD_MS=0 GSD_WAL_TRACE_OUT=<fresh path>
-   GSD_WAL_TRACE_BACKEND=<source engine> node --test <harness>. */
+   GSD_WAL_TRACE_BACKEND=<source engine> node --test <harness>.
+   The harness child is bounded by HARNESS_TIMEOUT_MS through
+   runBoundedNode (D-04) — a missing or wedged backend is SIGTERMed at
+   the bound instead of hanging the instrument. */
 function runHarness(declarationRun, outDir, dsn) {
   const stamp = String(declarationRun.run).padStart(2, '0');
   const runsArtifact = path.join(outDir, `contrast-run-${stamp}.runs.jsonl`);
@@ -243,15 +281,12 @@ function runHarness(declarationRun, outDir, dsn) {
     GSD_WAL_TRACE_BACKEND: declarationRun.source,
   };
   if (declarationRun.source === 'pg') env.GSD_WAL_TRACE_PG_URL = dsn;
-  const startedAtMs = Date.now();
-  const child = spawnSync(process.execPath, ['--test', HARNESS], {
-    cwd: REPO_ROOT,
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    encoding: 'utf8',
-  });
-  const durationSec = Math.round((Date.now() - startedAtMs) / 100) / 10;
-  /* stdio capture is a *.jsonl artifact so --audit-redaction scans it too. */
+  const child = runBoundedNode(['--test', HARNESS], { cwd: REPO_ROOT, env });
+  const durationSec = Math.round(child.durationMs / 100) / 10;
+  /* stdio capture is a *.jsonl artifact so --audit-redaction scans it too.
+   * `timedOut` is the one deliberate timeout addition (D-04) — the
+   * pre-existing field set (kind/run/pair/direction/command/exitCode/
+   * signal/stdout/stderr) is unchanged. */
   fs.writeFileSync(
     stdioArtifact,
     `${JSON.stringify({
@@ -262,11 +297,19 @@ function runHarness(declarationRun, outDir, dsn) {
       command: `GSD_WAL_TRACE=1 GSD_WAL_TRACE_RUNS=1 GSD_WAL_TRACE_HELD_MODE=tx GSD_WAL_TRACE_HOLD_MS=0 GSD_WAL_TRACE_BACKEND=${declarationRun.source} node --test ${HARNESS}`,
       exitCode: child.status,
       signal: child.signal,
-      stdout: child.stdout ?? '',
-      stderr: child.stderr ?? '',
+      timedOut: child.timedOut,
+      stdout: child.stdout,
+      stderr: child.stderr,
     })}\n`,
   );
-  return { exitCode: child.status ?? -1, signal: child.signal, runsArtifact, stdioArtifact, durationSec };
+  return {
+    exitCode: child.status ?? -1,
+    signal: child.signal,
+    status: child.status,
+    runsArtifact,
+    stdioArtifact,
+    durationSec,
+  };
 }
 
 function notExercisableRow(declarationRun, reason, candidate) {
@@ -282,6 +325,20 @@ function notExercisableRow(declarationRun, reason, candidate) {
     candidate,
     timestamp: new Date().toISOString(),
   };
+}
+
+/* Row fields for an OBSERVED contrast run (T-168-10): a clean run keeps the
+ * pre-168 field values (exitCode from `status ?? -1`, signal, durationSec)
+ * plus an explicit `timedOut: false`; a run killed at its bound is marked
+ * `timedOut: true` with a `reason` naming the bound and the signal — a
+ * timeout must never be indistinguishable from an ordinary non-zero exit.
+ * The not-exercisable row shape above is untouched: it is a different
+ * honest outcome and never gains a timeout marker. */
+export function contrastRunFields({ status, signal, durationSec }, timeoutMs = HARNESS_TIMEOUT_MS) {
+  const timedOut = signal === 'SIGTERM';
+  const fields = { exitCode: status ?? -1, signal: signal ?? null, timedOut, durationSec };
+  if (timedOut) fields.reason = `harness killed by SIGTERM after ${timeoutMs}ms timeout (HARNESS_TIMEOUT_MS)`;
+  return fields;
 }
 
 async function runBatch(flags) {
@@ -361,12 +418,10 @@ async function runBatch(flags) {
       direction: selectedRun.direction,
       discriminates: selectedRun.discriminates,
       observed: true,
-      exitCode: result.exitCode,
-      signal: result.signal,
+      ...contrastRunFields({ status: result.status, signal: result.signal, durationSec: result.durationSec }),
       artifact: relToRoot(result.runsArtifact),
       stdioArtifact: relToRoot(result.stdioArtifact),
       sha256: sha256File(result.runsArtifact),
-      durationSec: result.durationSec,
       candidate,
       timestamp: new Date().toISOString(),
     });
@@ -407,12 +462,10 @@ async function runBatch(flags) {
             direction: declaredRun.direction,
             discriminates: declaredRun.discriminates,
             observed: true,
-            exitCode: result.exitCode,
-            signal: result.signal,
+            ...contrastRunFields({ status: result.status, signal: result.signal, durationSec: result.durationSec }),
             artifact: relToRoot(result.runsArtifact),
             stdioArtifact: relToRoot(result.stdioArtifact),
             sha256: sha256File(result.runsArtifact),
-            durationSec: result.durationSec,
             candidate,
             timestamp: new Date().toISOString(),
           });

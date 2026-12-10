@@ -1465,7 +1465,10 @@ test('REVIEW-04: a timed-out gate command is never green', () => {
   const caught = runBoundedCommand({
     bin: process.execPath,
     args: ['-e', 'process.on("SIGTERM", () => process.exit(0)); setInterval(() => {}, 1000)'],
-    timeoutMs: 200,
+    /* WR-10: 1000 ms so the assertion tests the verdict logic, not node's
+     * cold-start time — at 200 ms a loaded runner could finish the default
+     * SIGTERM action before the handler installed (false-alarm flake). */
+    timeoutMs: 1000,
     killSignal: 'SIGTERM', // test seam — the production default is 'SIGKILL'
   });
   assert.equal(caught.status, 0, 'the SIGTERM-catching child exited 0 on its own');
@@ -1544,7 +1547,10 @@ test('REVIEW-04: the pg-contrast harness threads the helper\'s timedOut and a ti
   // shape where a timeout could masquerade as a clean row.
   const caught = runBoundedNode(
     ['-e', 'process.on("SIGTERM", () => process.exit(0)); setInterval(() => {}, 1000)'],
-    { timeoutMs: 200, killSignal: 'SIGTERM' }, // test seam — the production default is 'SIGKILL'
+    /* WR-10: 1000 ms so the assertion tests the verdict logic, not node's
+     * cold-start time — at 200 ms a loaded runner could finish the default
+     * SIGTERM action before the handler installed (false-alarm flake). */
+    { timeoutMs: 1000, killSignal: 'SIGTERM' }, // test seam — the production default is 'SIGKILL'
   );
   assert.equal(caught.status, 0, 'the SIGTERM-catching harness child exited 0 on its own');
   assert.equal(caught.timedOut, true, 'the kill at the bound is still recorded as a timeout');

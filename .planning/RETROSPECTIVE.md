@@ -941,6 +941,40 @@
 - Sessions: 2 days (2026-12-06 → 2026-12-07)
 - Notable: 138 commits in the milestone window, nearly all `.planning` evidence; product diff was server.js + 8 diagnostic modules (hygiene-only).
 
+## Milestone: v3.26 — Fix the Candidates
+
+**Shipped:** 2026-12-10
+**Phases:** 3 (168–170) | **Plans:** 13 (5/2/6)
+
+### What Was Built
+- Phase 168 — qualify-instrument review fixes: 35 findings triaged and closed (CR-03, WR-11..19, IN-01..13 + 16 carried rows); the six REVIEW-01..06 fixes (dead knob, redaction honest-stop, fd leak, spawn timeouts, witness vocabulary, fail-fast parse) each landed with a named regression case; suite grew 55 → 84 cases; UAT 7/7.
+- Phase 169 — webhook `/test` token gate swapped to the shared timing-safe `passTokenOk` helper (SHA-256 both sides + `crypto.timingSafeEqual`), pinned by MJ-01 + HARD-01 cases (23/23 across the two suites); broken-windows adjudication closed the 19 open ledger rows (13 fixed / 6 waived) → `0 open / 20 rows`.
+- Phase 170 — integrated qualification re-freeze: skip-allowance copied forward reconciles unchanged (`ok: true`, +2/−1), gate row at candidate `d7421c67…` measured **3576/3542/0/34, exit 0** — observed equalled predicted exactly; sealed 167 evidence proven byte-identical (1,273 files); the stale `122 cases` figure corrected with its derivation kept on record (`170-DECISION-Q1.md`); release v3.26.0 tagged, docker-publish success; post-release v3.26.1 carried the 170-REVIEW IN-01/IN-02 fixes (coarse-count backstop on the HARD-01 pin).
+
+### What Worked
+- Strictly sequential single-plan waves matched the dependency chain (each plan depended on the previous) — zero merge friction, zero intra-wave overlap concerns.
+- Re-freeze honesty discipline: stale figures (`122`, `3528/3494`) were annotated, never erased, with derivations preserved in the decision record — the correction is auditable.
+- The pre-close audit-first path (owner choice) surfaced a clean bill before any archive mutation; integration checker verified 5/5 seams against the live tree, not the summaries.
+- Verification re-runs after the post-release patch caught the real staleness honestly rather than closing on a stale digest.
+
+### What Was Inefficient
+- The v3.26.1 post-release fix staled both the 169 and 170 verification digests, forcing two re-verification subagent rounds mid-close — the known shared-file/recent-commit staleness pattern again.
+- One re-verifier hand-rolled the covered digest under a non-standard scheme (`v2:<hex>` without the `sha256:` marker, because `gsd_run` was "unavailable" to it) and a second stored a digest that didn't reproduce — both caught by recomputing with `verification fingerprint`, which remains the only digest authority (third consecutive milestone with this failure mode).
+- The 170-06 tag-message template named the release-plan commit (`45c398a8`) instead of the gate candidate (`d7421c67`); AC-5 no-retag forced prose-only traceability closure.
+
+### Patterns Established
+- Audit-before-close as the default for multi-phase milestones (owner-selected this time; matches v3.21/v3.24 precedent).
+- Post-release review fixes ride a patch tag (v3.26.1) with all four identity surfaces bumped via `npm version` — the D-121-5 mechanics holding under a mid-milestone patch.
+
+### Key Lessons
+- Verify AFTER the last code touch, not before: any post-verification commit (even a review-fix patch) re-stales every covered digest downstream of it.
+- The gate's predicted quadruple matching the observed one exactly (3576/3542/0/34) is what an honest re-freeze looks like — predict, run, compare, record.
+- `npm run format:check` is the gate's format witness; a scoped `prettier --check <file>` is not equivalent (RESEARCH Pitfall 6, proven in 170-01).
+
+### Cost Observations
+- Sessions: 1 day (2026-12-10), three executor waves of delegation + two verifier re-runs
+- Notable: 55+ phase-scoped commits, nearly all `.planning` evidence in the close; the only product-adjacent code diffs were test pins and version surfaces — the milestone was deliberately a closure milestone.
+
 ## Cross-Milestone Trends
 
 
@@ -948,6 +982,7 @@
 
 | Milestone | Sessions | Phases | Key Change |
 |-----------|----------|--------|------------|
+| v3.26 Fix the Candidates | 1 day | 3 | Verified closeout with audit-first path (5/5 seams, 4/4 reqs); post-release patch (v3.26.1) staled 2 digests → re-verified honestly at close; two verifier digest-computation failures caught by the `verification.fingerprint` verb (third consecutive milestone). Gate re-frozen at observed==predicted 3576/3542/0/34. |
 | v3.22 Wiki UX Gaps & Flake Chase | 2 days | 6 | Verified closeout — the four verification-carried phases (148-151) were retroactively verified by parallel verifiers at close after the owner chose verify-first over override; all six passed with tool-computed digests. Audit found one real test-only defect (the D-89 fork-probe silo) — repaired, smoke-proven against committed call sites, and recorded verdict-preservingly in three VERIFICATION files. First milestone with an owner adjudication recorded as a structured VERIFICATION override (the main-run D-89 red). |
 | v3.13 Sweep Fix & Picker Design | 1 day | 2 | Verified closeout after the fact — both phases shipped green with no VERIFICATION.md, so the close wrote them from transcript evidence. Two of the three audit items were inherited `human_needed` reports from v3.5, resolved with real vsftpd/samba containers rather than another acknowledgment. First milestone where the fingerprint pair (`covered_files` + `covered_digest`) was computed with `verification.fingerprint` at write time — a lone `covered_files` reads `stale` forever. |
 | v3.1 Workspace Governance | 1 day | 2 | Verified closeout — both phases re-verified at HEAD after shared-catalogue edits staled digests twice; a verifier-fabricated `v4:` digest was caught at close and replaced with the tool-computed `v2:` value (fingerprint tool remains the only digest authority). Fail-closed orphan-disposition modal shipped with no rework. |

@@ -324,11 +324,23 @@ async function main(argv) {
     console.error('retire: --out must not traverse directories');
     return 2;
   }
-  if (/16[125]-EVIDENCE-MANIFEST/.test(path.basename(rawOut))) {
+  /* CR-01 (hardening): the guard is a phase-DIRECTORY invariant, not a
+   * hand-listed regex. Any resolved target under another phase's dir whose
+   * basename smells like an evidence manifest is refused — sealed upstream
+   * ledgers (158/160/161/162/163/164/165/166/…) are never a write target
+   * for this phase. The 167 phase's own manifest (default or explicit)
+   * stays the only sanctioned manifest target. */
+  const outPath = path.resolve(rawOut);
+  const relOut = path.relative(REPO_ROOT, outPath).split(path.sep).join('/');
+  const otherPhase = /^\.planning\/phases\/(\d+)[^/]*\//.exec(relOut);
+  if (otherPhase && otherPhase[1] !== '167' && /EVIDENCE-MANIFEST/i.test(path.basename(outPath))) {
+    console.error(`retire: phase-${otherPhase[1]} evidence manifest is never a write target for this phase`);
+    return 1;
+  }
+  if (/^\d{3,4}-EVIDENCE-MANIFEST/i.test(path.basename(outPath)) && !outPath.startsWith(PHASE_DIR)) {
     console.error('retire: an upstream phase manifest is never a write target for this phase');
     return 1;
   }
-  const outPath = path.resolve(rawOut);
 
   if (flags['dry-run']) {
     console.log(`RETIRE_DRY_RUN (nothing appended):\n${JSON.stringify(row, null, 2)}`);

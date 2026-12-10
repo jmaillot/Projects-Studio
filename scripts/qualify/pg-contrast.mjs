@@ -62,6 +62,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_AUDIT_GLOB = '.planning/phases/167-*/evidence';
+/* CR-02: the v3.24 archive (ca9edfd3) moved phase 167 under
+ * .planning/milestones/v3.24-phases/ — the default audit directory
+ * resolves through both roots, archived first. The legacy glob stays
+ * as the display form in the usage/error text. */
+const DEFAULT_AUDIT_GLOBS = ['.planning/milestones/v3.24-phases/167-*/evidence', DEFAULT_AUDIT_GLOB];
 const ROWS_FILE = 'contrast.jsonl';
 const HARNESS = 'test/wal-visibility-trace.test.mjs';
 const PG_PROBE_TIMEOUT_MS = 5000;
@@ -525,8 +530,10 @@ async function runBatch(flags) {
    exits 1 on any hit. */
 function defaultAuditDir() {
   try {
-    const matches = fs.globSync(DEFAULT_AUDIT_GLOB, { cwd: REPO_ROOT });
-    if (matches.length) return path.resolve(REPO_ROOT, matches.sort()[0]);
+    for (const glob of DEFAULT_AUDIT_GLOBS) {
+      const matches = fs.globSync(glob, { cwd: REPO_ROOT });
+      if (matches.length) return path.resolve(REPO_ROOT, matches.sort()[0]);
+    }
   } catch {
     /* globSync unavailable on this runtime — treated as no default directory */
   }

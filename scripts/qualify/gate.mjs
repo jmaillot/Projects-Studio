@@ -69,17 +69,23 @@ import { parseTapSummary } from './lane-runner.mjs';
 
 const MODULE_PATH = fileURLToPath(import.meta.url);
 const REPO_ROOT = path.resolve(path.dirname(MODULE_PATH), '..', '..');
-const PHASE_DIR = path.join(REPO_ROOT, '.planning', 'phases', '167-integrated-qualification-ledger-closure');
+/* CR-02: the v3.24 archive (ca9edfd3) moved phases 160–167 under
+ * .planning/milestones/v3.24-phases/ — resolve phase roots against the
+ * layout that actually exists, falling back to the legacy path only
+ * when the archived one is absent. */
+const ARCHIVE_ROOT = path.join(REPO_ROOT, '.planning', 'milestones', 'v3.24-phases');
+const resolvePhaseDir = slug => {
+  const archived = path.join(ARCHIVE_ROOT, slug);
+  return fs.existsSync(archived) ? archived : path.join(REPO_ROOT, '.planning', 'phases', slug);
+};
+const PHASE_DIR = resolvePhaseDir('167-integrated-qualification-ledger-closure');
 const EVIDENCE_DIR = path.join(PHASE_DIR, 'evidence');
 const SEAL_PATH = path.join(EVIDENCE_DIR, '167-SEAL.json');
 const MANIFEST_PATH = path.join(EVIDENCE_DIR, '167-EVIDENCE-MANIFEST.jsonl');
 const GATE_MD_PATH = path.join(PHASE_DIR, '167-GATE.md');
 const RAW_DIR_DEFAULT = path.join(EVIDENCE_DIR, 'gate-raw');
 const SKIP_REFERENCE_PATH = path.join(
-  REPO_ROOT,
-  '.planning',
-  'phases',
-  '160-evidence-intake-baseline-freeze',
+  resolvePhaseDir('160-evidence-intake-baseline-freeze'),
   'evidence',
   'skip-reference',
   'skip-multiset-33.txt',

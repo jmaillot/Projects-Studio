@@ -63,15 +63,26 @@ import { assertRedacted } from './retire.mjs';
 
 const MODULE_PATH = fileURLToPath(import.meta.url);
 const REPO_ROOT = path.resolve(path.dirname(MODULE_PATH), '..', '..');
-const PHASE_DIR = path.join(REPO_ROOT, '.planning', 'phases', '167-integrated-qualification-ledger-closure');
+/* CR-02: the v3.24 archive (ca9edfd3) moved phases 160–167 under
+ * .planning/milestones/v3.24-phases/ — only 168-* remains under
+ * .planning/phases/. Every phase-rooted constant resolves through
+ * resolvePhaseDir so the runner reads the layout that actually exists
+ * and never mkdir-resurrects a phantom evidence tree beside the real
+ * archived one (appendRows/executeSlot use recursive:true). */
+const ARCHIVE_ROOT = path.join(REPO_ROOT, '.planning', 'milestones', 'v3.24-phases');
+const resolvePhaseDir = slug => {
+  const archived = path.join(ARCHIVE_ROOT, slug);
+  return fs.existsSync(archived) ? archived : path.join(REPO_ROOT, '.planning', 'phases', slug);
+};
+const PHASE_DIR = resolvePhaseDir('167-integrated-qualification-ledger-closure');
 const EVIDENCE_DIR = path.join(PHASE_DIR, 'evidence');
 const SEAL_PATH = path.join(EVIDENCE_DIR, '167-SEAL.json');
 const PROOF_CAP = 20;
 
 /* 164's instrumentation vehicle — reused, never edited (Q2 Route A). */
-const PRELOAD_PATH = path.join(REPO_ROOT, '.planning', 'phases', '164-flk-06-upload-completion-cleanup', 'diagnostics', 'upload-preload.mjs');
+const PRELOAD_PATH = path.join(resolvePhaseDir('164-flk-06-upload-completion-cleanup'), 'diagnostics', 'upload-preload.mjs');
 /* 163's pinned selector constant — read, never duplicated. */
-const CAPTURE_LOCK_PATH = path.join(REPO_ROOT, '.planning', 'phases', '163-flk-04-restore-lock-lifecycle', 'diagnostics', 'capture-lock.mjs');
+const CAPTURE_LOCK_PATH = path.join(resolvePhaseDir('163-flk-04-restore-lock-lifecycle'), 'diagnostics', 'capture-lock.mjs');
 
 /* FIXED per-lane default table (must_haves): row files hyphen-less, raw
  * dirs keep the hyphen. Paths are relative to the phase evidence dir. */
@@ -672,7 +683,18 @@ function sqliteVersion() {
  * a consumed slot is never relaunched and a red is never retried). */
 async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAbs, slotStart = 1 }) {
   const cohortSlug = slugifyCohort(cohort);
-  const caseLock = lane === 'flk-04' ? await getCaseLock() : null;
+  /* CR-02: a missing pre-spawn prerequisite is an exit-1 honest refusal
+   * with a named reason — never an unhandled rejection (the module's
+   * documented contract is 0 green batch, 1 red/refusal, 2 usage). */
+  let caseLock = null;
+  if (lane === 'flk-04') {
+    try {
+      caseLock = await getCaseLock();
+    } catch (err) {
+      console.error(`lane-runner: refused — the FLK-04 selector prerequisite is missing: ${err.message}`);
+      return 1;
+    }
+  }
   const pgVariant = lane === 'wal-02' && /^PG\//.test(cohort);
   const wall = () => new Date().toISOString();
 
@@ -700,7 +722,18 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         return 1;
       }
     }
-    const { argv, env, cohort: usedCohort } = buildSlotInvocation(lane, slot, { cohort, mode, slotDir, caseLock });
+    /* CR-02: buildSlotInvocation throws on a missing lane prerequisite
+     * (the 164 preload vehicle, an unknown lane, a missing CASE_LOCK) —
+     * caught here so the operator gets the documented exit-1 refusal,
+     * not a stack trace. */
+    let invocation;
+    try {
+      invocation = buildSlotInvocation(lane, slot, { cohort, mode, slotDir, caseLock });
+    } catch (err) {
+      console.error(`lane-runner: refused slot ${slot} — ${err.message}`);
+      return 1;
+    }
+    const { argv, env, cohort: usedCohort } = invocation;
     const attemptId = `167-${lane}-slot${slot}-${Date.now()}`;
 
     /* Intent row before the launch (163/164 vocabularies; the 161 wal

@@ -46,8 +46,20 @@
 ## Traceability
 | Requirement | Phase | Status |
 |---|---|---|
-| TIMER-01..04 | (roadmap) | Pending |
-| ADM-01..02 | (roadmap) | Pending |
-| PIN-01 | (roadmap) | Pending |
-| PROC-01..03 | (roadmap) | Pending |
-| QUAL-01..03 | (roadmap) | Pending |
+| TIMER-01 | 172 — Start/Stop Timer & Admission Policy Read | Pending |
+| TIMER-02 | 172 — Start/Stop Timer & Admission Policy Read | Pending |
+| TIMER-03 | 172 — Start/Stop Timer & Admission Policy Read | Pending |
+| TIMER-04 | 172 — Start/Stop Timer & Admission Policy Read | Pending |
+| ADM-01 | 171 — Carried-Work Discharge & Annotate | Pending |
+| ADM-02 | 172 — Start/Stop Timer & Admission Policy Read | Pending |
+| PIN-01 | 173 — Token-Gate Per-Route Pins | Pending |
+| PROC-01 | 171 — Carried-Work Discharge & Annotate | Pending |
+| PROC-02 | 171 — Carried-Work Discharge & Annotate | Pending |
+| PROC-03 | 171 — Carried-Work Discharge & Annotate | Pending |
+| QUAL-01 | 175 — Integrated Gate Re-Freeze & Release | Pending |
+| QUAL-02 | 174 — Reopen Evidence at the Sealed Candidate | Pending |
+| QUAL-03 | 174 — Reopen Evidence at the Sealed Candidate | Pending |
+
+**Coverage:** 13/13 requirement IDs mapped, each to exactly one phase — no orphans, no duplicates.
+
+**Wave shape (one gate re-freeze):** 171 closure (zero product bytes) → 172 product (the only byte-moving wave) → 173 pins (test-only) → 174 evidence (append-only, at the final candidate) → 175 seal + tag.

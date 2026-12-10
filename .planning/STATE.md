@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v3.27
 milestone_name: Everything Carried
 status: planning
-last_updated: "2026-12-10T20:17:53.405Z"
+last_updated: "2026-12-10T21:30:00.000Z"
 last_activity: 2026-12-10
 progress:
-  total_phases: 0
+  total_phases: 5
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,19 +20,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server, Vite SPA, dual-engine SQLite/Postgres.
-**Current focus:** v3.26 milestone closed — release tag and publish confirmation by 170-06
+**Current focus:** v3.27 Everything Carried — roadmap created, Phase 171 (Carried-Work Discharge & Annotate) ready to plan
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-12-10 — Milestone v3.27 started
+Phase: 171 of 175 (Carried-Work Discharge & Annotate)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-12-10 — Milestone v3.27 roadmap created (5 phases, 13 requirement IDs mapped)
+
+Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 13 (this milestone)
+- Total plans completed: 0 (this milestone)
 - Average duration: —
 - Total execution time: —
 
@@ -40,18 +42,22 @@ Last activity: 2026-12-10 — Milestone v3.27 started
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 168 | 5 | - | - |
-| 169 | 2 | - | - |
-| 170 | 6 | — | — |
+| 171 | TBD | — | — |
+| 172 | TBD | — | — |
+| 173 | TBD | — | — |
+| 174 | TBD | — | — |
+| 175 | TBD | — | — |
 
 ## Accumulated Context
 
 ### Decisions
 
-- v3.26 closed at candidate d7421c67: ordinary gate **3576 tests / 3542 pass / 0 fail / 34 skipped, exit 0** (figures read from the gate row — predicted 3576 / 3542 / 0 / 34); skip multiset digest 7b68e6aa… unchanged from the sealed 167 row; allowance +2 / −1 still `ok: true`; re-freeze recorded in 170-DECISION-Q1.md (decision B)
-- ~~Milestone baseline carried from v3.24 (D-05 re-freeze): ordinary gate **3528 tests / 3494 pass / 0 fail / 34 skipped, exit 0** (skip multiset with named allowance)~~ superseded at v3.26 close — the +48 cases are accounted per file in 170-DECISION-Q1.md
-- QUAL-01 is integrated gate closure — it lives as Phase 170, not spread across fix phases
-- Phases 168 and 169 are independent (disjoint surfaces: scripts/qualify vs server.js + ledger) and may execute in parallel
+- v3.27 shape is a strict byte-stability ladder with **one** gate re-freeze: 171 closure wave moves no product bytes → 172 product wave moves all of them (timer + ADM-02 GET) → 173 test-only pins against final `server.js` bytes → 174 evidence appended at the final candidate → 175 one seal + tag
+- Pins are sequenced AFTER the product wave (research §8 reverses the architecture note): the `passTokenOk` pins are source-text shaped, and Phase 172 edits `server.js`
+- ADM-02 rides the product wave: it moves `data-a`/`data-v` pins, so a separate phase would buy a second re-freeze for one GET
+- Carried baseline: **3576 tests / 3542 pass / 0 fail / 34 skipped, exit 0** (v3.26 close, digest `7b68e6aa…`, allowance +2/−1 `ok: true`); QUAL-01 re-freezes once with predicted = observed
+- Deny-list admission semantics are OUT (owner decision 2026-12-10); D89-01 reopen NOT authorized (2026-12-10) — QUAL-03 records the disposition, it does not run an attempt
+- Timer MCP tools explicitly deferred (tools/list pin stays 64); timer state never enters the workspace doc
 
 ### Pending Todos
 
@@ -59,26 +65,29 @@ None yet.
 
 ### Blockers/Concerns
 
-- Sealed v3.24 evidence under `.planning/milestones/v3.24-phases/167-*/evidence/` is append-only — any product/instrument byte change is fine, evidence bytes are not
-- Broken-windows ledger (`.planning/WINDOWS.md`): closed at 0 open across 20 rows (6 waived / 14 fixed); all 19 former open rows terminal (13 fixed + 6 waived), row 16 untouched. The frozen-JSON instruction — edit the fenced JSON first, then regenerate the table; the CLI writer refuses when table/JSON drift exists — is kept here as history and is DONE (the Phase 169 adjudication pass executed it)
-- Every REVIEW-01..06 fix must add a named case in `test/qualify-gate-tools.test.mjs` (122 cases, must stay green) [correction at close: honest composition is 84 cases in `test/qualify-gate-tools.test.mjs` (145 across the five `test/qualify-*.test.mjs` suites); `122` was the five-suite total at tag `v3.25.9` — see 170-DECISION-Q1.md. The binding rule stands: every REVIEW-01..06 fix carries a named case, no masking, no weakening]
-- Carried items, all terminal (not outstanding): Phase 169's six `skipped` review findings (WR-01, IN-01..05) each hold a one-line reason in `169-REVIEW-DISPOSITION.md`, whose frontmatter reads `open: 0` (2 fixed / 6 skipped)
+- Seal economics: any product byte or test count that moves after the seal invalidates the gate row, the 1,273-file byte-identity check and the FLK/D89 captures — Phases 173–175 are strictly serialized behind 172
+- `passTokenOk` pins are line-shaped against `server.js` at prettier's 160-column width; a wrapped call reads as a security regression → window-based assertions + a preserved bad fixture (PIN-01)
+- Every v3.27 qualification invocation must set `GSD_QUALIFY_EVIDENCE_ROOT` to the new phase dir (`.planning/phases/` is empty, defaults resolve into the archived tree); `--allow-archive-write` is forbidden
+- Dual-engine discipline: new DDL in both `server.js` `SCHEMA` and `db-adapter.mjs` `SQLITE_SCHEMA`; every epoch column in `PG_EPOCH_COLUMNS`; the partial unique index is a first-use needing both-backend coverage
+- Evidence under `.planning/milestones/` is append-only (sealed v3.24 and v3.26 trees are byte-identity targets)
 - House standard: no retry masking, no assertion weakening, no sleep-based waits
 
 ## Deferred Items
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
-| Seed | SEED-261203-7kp (start/stop timer) | Dormant — trigger NOT met | v3.24 | v3.26+ |
-| Terminal negative | FLK-03 (EADDRINUSE :35055) | Bounded negative — reopen via fresh same-signature red | v3.24 | — |
-| Terminal negative | D89-01 | Terminal-unmet — reopen needs fresh owner decision | v3.24 | — |
+| Seed | SEED-261203-7kp (start/stop timer) | Surfaced early by owner authorization — scope = TIMER-01..04 | v3.24 | v3.27 |
+| Seed | SEED-261119-f3w (domain admission) | Discharging via ADM-01 evidence walk; deny-list out of scope | v3.27 | v3.27 |
+| Future | Timer MCP tools (`timer_start`/`timer_stop`) | Deferred — 64→66 tool pin move | v3.27 | v3.27+ |
+| Terminal negative | FLK-03 (EADDRINUSE :35055) | Reopen attempt budgeted in Phase 174; any verdict honest | v3.24 | v3.27 |
+| Terminal negative | D89-01 | Terminal-unmet; reopen NOT authorized (2026-12-10) | v3.24 | — |
 
 ## Session Continuity
 
-Last session: 2026-12-10T21:05:00Z
-Stopped at: Phase 170 complete, milestone v3.26 closed — 170-06 (tag v3.26.0 + publish confirmation) is what remains
-Resume file: .planning/phases/170-integrated-qualification-gate-closure/170-06-PLAN.md
+Last session: 2026-12-10T21:30:00Z
+Stopped at: Milestone v3.27 roadmap created — ROADMAP.md + STATE.md written, REQUIREMENTS.md traceability mapped
+Resume file: .planning/ROADMAP.md (Phase 171 ready to plan)
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone
+- Approve the roadmap, then `/gsd-plan-phase 171`

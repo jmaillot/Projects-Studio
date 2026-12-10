@@ -44,7 +44,7 @@ const AUDIT_PATH = path.join(DIAG_DIR, 'audit.mjs');
 /* diagnostics → 162 dir → phases → .planning → repo root (FOUR levels up) */
 const REPO_ROOT = path.resolve(DIAG_DIR, '..', '..', '..', '..');
 const HELPER_MJS = path.join(REPO_ROOT, 'test', 'helpers', 'server.mjs');
-const RAW_ROOT = '/tmp/opencode';
+const _RAW_ROOT = '/tmp/opencode';
 
 /* ---- frozen coordinates (sealed addendum §2) ---- */
 const SOURCE_PIN = '878c85cdcb0b7e81ea4e4638b55ba46afbae9f88'; // actual unfixed executable (owner heal, v3.24.4)

@@ -1643,7 +1643,6 @@ test('REVIEW-03: executeSlot settles an error-shaped result when the spawn fails
    exists; structural drift guards follow the suite's source-grep idiom.
    ===================================================================== */
 const LANE_RUNNER = path.join(ROOT, 'scripts', 'qualify', 'lane-runner.mjs');
-const GATE_SCRIPT = path.join(ROOT, 'scripts', 'qualify', 'gate.mjs');
 const ARCHIVE_167_DIR = path.join(ROOT, '.planning', 'milestones', 'v3.24-phases', '167-integrated-qualification-ledger-closure');
 
 function runLaneRunner(args) {

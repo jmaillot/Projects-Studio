@@ -31,7 +31,7 @@ import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { errorMonitor } from 'node:events';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath as _fileURLToPath } from 'node:url';
 
 const TRACE_ON = process.env.GSD162_TRACE === '1';
 const TRACE_DIR = process.env.GSD162_TRACE_JSONL || null;

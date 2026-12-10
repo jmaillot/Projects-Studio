@@ -37,7 +37,7 @@ const SOURCE_PIN = '878c85cdcb0b7e81ea4e4638b55ba46afbae9f88';
 const SEAM_FILES = ['server.js', 'test/helpers/server.mjs', 'test/groups-config-api.test.mjs', 'test/group-mappings-api.test.mjs'];
 const LOADED_CAP = 2;
 const ISOLATE_CAP = 15;
-const CASE_NAME =
+const _CASE_NAME =
   'dead-mapping survival: the mapping row SURVIVES workspace deletion and the reboot WARNS naming the pair (D-82-6)';
 const ROUTE_DECISIONS = ['proceed-measured', 'proceed-branch-a', 'stop-branch-b', 'blocked'];
 

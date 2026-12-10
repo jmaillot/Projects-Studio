@@ -333,6 +333,27 @@ export function appendRows(rowsAbs, rows) {
   fs.appendFileSync(rowsAbs, text);
 }
 
+/* appendRedacted — the ONE assert-then-append guard in this module
+ * (D-02, REVIEW-02). Every durable row written to a lane rows file
+ * passes through here: the redaction gate runs first and only a clean
+ * row reaches appendRows. On a refusal the offending row is NEVER
+ * appended, a `lane-runner:`-prefixed message reports the refusal, and
+ * the helper returns 1 — the caller is expected to `return 1` (honest
+ * stop: the report is written, the rows already on disk are retained,
+ * and the batch must not exit 0). Exactly one assertRedacted call site
+ * lives in this module — this helper — so a later edit cannot guard
+ * five sites and miss the sixth. */
+export function appendRedacted(rowsAbs, row) {
+  try {
+    assertRedacted(row);
+  } catch (err) {
+    console.error(`lane-runner: row refused by the redaction gate: ${err.message} — nothing appended, honest stop`);
+    return 1;
+  }
+  appendRows(rowsAbs, [row]);
+  return 0;
+}
+
 function readLastTraceRecord(traceFile, expectedLines) {
   const text = fs.readFileSync(traceFile, 'utf8').trim();
   if (!text) throw new Error(`trace file is empty: ${traceFile}`);
@@ -536,13 +557,8 @@ async function runFlk06LoadLiveness({ cohort, candidateSha, rowsAbs, attest }) {
     ...observed,
   });
   if (failure) row.error = failure;
-  try {
-    assertRedacted(row); /* assert-then-append (Q8 fix) — append the ROW OBJECT */
-    appendRows(rowsAbs, [row]);
-  } catch (err) {
-    console.error(`lane-runner: load-liveness row refused by the redaction gate: ${err.message}`);
-    return 1;
-  }
+  /* assert-then-append (Q8 fix) — append the ROW OBJECT through the D-02 guard. */
+  if (appendRedacted(rowsAbs, row) === 1) return 1;
   if (failure || !row.green) {
     console.error(
       `lane-runner: load-liveness NOT proven (flk-06, Q9 Route A): ${failure ?? `watched=${JSON.stringify(row.watchedOverflow)} statuses=[${row.uploadStatuses}] health=${JSON.stringify(row.health)} survivors=${row.survivorCount}`} — the raw proof-load row is retained, honest stop`,
@@ -617,8 +633,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       candidateSha,
       basis: '167 requalification batch (D-13) — 163 argv replayed, reader preload NOT attached',
     };
-    assertRedacted(sessionRow);
-    appendRows(rowsAbs, [sessionRow]);
+    if (appendRedacted(rowsAbs, sessionRow) === 1) return 1;
   }
 
   for (let slot = slotStart; slot < slotStart + slots; slot++) {
@@ -649,8 +664,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         candidateSha,
         basis: 'proof intent — the consumed flag lives on the outcome row (one launch, one outcome)',
       };
-      assertRedacted(intentRow);
-      appendRows(rowsAbs, [intentRow]);
+      if (appendRedacted(rowsAbs, intentRow) === 1) return 1;
     }
     if (lane === 'flk-06') {
       const attest = {
@@ -676,8 +690,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         basis: 'proof intent (Q2 Route A) — the consumed flag lives on the outcome row',
         attest,
       };
-      assertRedacted(intentRow);
-      appendRows(rowsAbs, [intentRow]);
+      if (appendRedacted(rowsAbs, intentRow) === 1) return 1;
     }
 
     console.log(`lane-runner: slot ${slot}/${slots} launching (${lane}, cohort ${usedCohort})`);
@@ -726,8 +739,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         timestamp: r.endedWall,
         note: '167 requalification slot (D-13, Q2 Route A): sealed 161 recipe replayed as env; fresh per-slot GSD_WAL_TRACE_OUT; first attempt, zero retries.',
       };
-      assertRedacted(outcomeRow);
-      appendRows(rowsAbs, [outcomeRow]);
+      if (appendRedacted(rowsAbs, outcomeRow) === 1) return 1;
       const problems = [
         r.code !== 0 ? `exit code ${r.code}` : null,
         r.signal ? `signal ${r.signal}` : null,
@@ -779,8 +791,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         countsToward: `167 requalification (D-13) slot ${slot}/20`,
         protocol: '.planning/milestones/v3.23-phases/154-evidence-intake-proof-protocol/evidence/PROTOCOL.md',
       };
-      assertRedacted(outcomeRow);
-      appendRows(rowsAbs, [outcomeRow]);
+      if (appendRedacted(rowsAbs, outcomeRow) === 1) return 1;
       if (reasons.length > 0) {
         console.error(
           `lane-runner: RED at slot ${slot}/${slots} (${lane}): ${reasons.join(' — ')} — a red fails the batch: no retry, no replacement; the raw outcome row is retained`,
@@ -850,8 +861,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       node: process.version,
       platform: `${process.platform}/${process.arch}`,
     };
-    assertRedacted(outcomeRow);
-    appendRows(rowsAbs, [outcomeRow]);
+    if (appendRedacted(rowsAbs, outcomeRow) === 1) return 1;
     const problems = [
       r.code !== 0 ? `exit code ${r.code}` : null,
       r.signal ? `signal ${r.signal}` : null,

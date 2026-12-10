@@ -141,9 +141,9 @@ findings:
     title: "Test — the CR-01 reproduction cases race node startup against a 200 ms bound (flake)"
   - id: IN-06
     severity: info
-    disposition: open
+    disposition: fixed
     title: "`commandHygiene` fabricates a signal when `signal` is null"
-open: 1
+open: 0
 total: 35
 recorded: 2026-12-10T12:09:44.020Z
 ---
@@ -186,7 +186,7 @@ recorded: 2026-12-10T12:09:44.020Z
 | WR-08 | warning | fixed | fix commit 97403976 (title re-titled by fixer; identity verified via fix(168) commit message) (not in the current review) |
 | WR-09 | warning | fixed | fix commit 961689a8 (title re-titled by fixer; identity verified via fix(168) commit message) (not in the current review) |
 | WR-10 | warning | fixed | fix commit ee156e71 (title re-titled by fixer; identity verified via fix(168) commit message) (not in the current review) |
-| IN-06 | info | open | - (not in the current review) |
+| IN-06 | info | fixed | fix commit 4a836777 (resolved by the round-1 WR-06 fix; review round 2 marks it resolved) (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 

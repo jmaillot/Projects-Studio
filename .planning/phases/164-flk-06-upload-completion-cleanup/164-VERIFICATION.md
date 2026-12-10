@@ -33,7 +33,7 @@ covered_files:
   - export/restore.js
   - test/release-identity.test.mjs
   - test/upload.test.mjs
-covered_digest: "v2:sha256:47d7983d0d99685c6bc8723792266a71d7dcacb03fdd2c12adccb9f87bd8db40"
+covered_digest: "v2:sha256:68d5618b4969b2301cef5bfb8f4de3763c24daec14efd0ae1831000bf7a0fa63"
 behavior_unverified: 0
 overrides_applied: 0
 gaps: []

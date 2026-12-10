@@ -3,7 +3,7 @@ phase: 162-flk-03-owned-listener-boot
 verified: 2026-12-10T00:00:00Z
 status: passed
 score: 5/5 must-haves verified
-covered_digest: "v4:sha256:678074ba86643c3168dde2af029a0725f43c6a2e7e9af10883a2d72eef8da2e0"
+covered_digest: "v2:sha256:73a6d42a4257d9d662017cded0f237eff0b284a2094626799a32cdd0914c620e"
 covered_files:
   - ".planning/REQUIREMENTS.md"
   - ".planning/phases/162-flk-03-owned-listener-boot/162-01-PLAN.md"

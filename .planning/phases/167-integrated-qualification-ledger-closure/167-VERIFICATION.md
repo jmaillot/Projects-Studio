@@ -32,7 +32,34 @@ covered_files:
   - scripts/qualify/audit-sc1.mjs
   - scripts/qualify/pg-contrast.mjs
   - scripts/qualify/seal-candidate.mjs
-covered_digest: "v2:9ff9039bf32839ae65e94142d80ec7fa39805dacbba12313653891bdd4e58bbb"
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-01-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-01-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-02-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-02-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-03-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-03-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-04-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-04-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-05-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-05-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-06-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-06-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-07-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-07-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-08-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-08-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-09-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-09-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-10-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-10-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-11-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-11-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-12-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-12-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-13-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-14-PLAN.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-14-SUMMARY.md
+covered_digest: "v2:sha256:c5b89016d359f233a75124d855b45d6ae1ff8a131921f54eddb153d573ca70a0"
 behavior_unverified: 0
 overrides_applied: 0
 human_verification: []

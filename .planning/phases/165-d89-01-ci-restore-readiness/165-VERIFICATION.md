@@ -32,8 +32,8 @@ covered_files:
   - .planning/phases/165-d89-01-ci-restore-readiness/evidence/165-EVIDENCE-MANIFEST.jsonl
   - .planning/REQUIREMENTS.md
   - .planning/phases/167-integrated-qualification-ledger-closure/167-DISPOSITION-LEDGER.md
-covered_digest: "v2:sha256:35da74a9716c32088359768e3d8f8e6616a9fb853f65df5c9ebb5e17fa725b98"
-digest_method: "gsd_run unavailable in verifier shell; computed as sha256 of the concatenation of per-file sha256sum lines in covered_files order (deterministic, reproducible)."
+covered_digest: "v2:sha256:baf17d85036c1dc67ad115dba8e58badee26814f490fd621e4216b1a16b2d102"
+digest_method: "canonical gsd-tools verification fingerprint verb (v2), recomputed 2026-12-10 — subagent initially used an ad-hoc sha256 method; replaced with the tool-computed digest."
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:

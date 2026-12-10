@@ -29,6 +29,8 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { appendRedacted, executeSlot } from '../scripts/qualify/lane-runner.mjs';
+import { GATE_CMD_TIMEOUT_MS, commandHygiene, runBoundedCommand } from '../scripts/qualify/gate.mjs';
+import { HARNESS_TIMEOUT_MS, contrastRunFields, runBoundedNode } from '../scripts/qualify/pg-contrast.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = path.join(ROOT, 'test', 'fixtures', 'qualify');
@@ -1187,4 +1189,119 @@ test('REVIEW-03: executeSlot closes parent-side descriptors after exit', async t
   } finally {
     fs.rmSync(slotDir, { recursive: true, force: true });
   }
+});
+
+/* ------------------------------------------------------------------
+   168 REVIEW-04 (IN-05): the gate's four npm children are bounded by
+   GATE_CMD_TIMEOUT_MS (D-04) — one fixed module-level constant, never
+   flag- or env-configurable. A child still running at its bound is
+   SIGTERMed by spawnSync and must be recorded as an explicit timeout
+   row: the hygiene surface names the bound (`SIGTERM after <ms>ms
+   timeout`), never an anonymous red. Proven live in milliseconds with
+   a deliberately short bound — never by waiting on the production
+   15-minute value.
+ * ---------------------------------------------------------------- */
+test('REVIEW-04: gate commands carry a bounded timeout and a SIGTERM is recorded as a timeout row', () => {
+  // (a) The bound is the D-04 value, fixed in code as a literal — the
+  // helper's default binds the constant and every spawn carries the
+  // timeout option (a flag/env override surface would break these pins).
+  assert.equal(GATE_CMD_TIMEOUT_MS, 900_000, 'the gate command bound is the D-04 value, 900_000 ms');
+  const gateSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'qualify', 'gate.mjs'), 'utf8');
+  assert.ok(gateSrc.includes('export const GATE_CMD_TIMEOUT_MS = 900_000;'), 'the bound is fixed in code as a literal');
+  assert.ok(gateSrc.includes('timeoutMs = GATE_CMD_TIMEOUT_MS'), 'the bounded spawn helper defaults to the constant');
+  assert.ok(gateSrc.includes('timeout: timeoutMs'), 'spawnSync carries the timeout option');
+
+  // (b) Live probe with a deliberately short bound: a child that keeps
+  // the event loop alive for a minute is killed at ~150ms — SIGTERM,
+  // ETIMEDOUT, timedOut true, wall time far below the child's runtime.
+  const r = runBoundedCommand({ bin: process.execPath, args: ['-e', 'setTimeout(() => {}, 60000)'], timeoutMs: 150 });
+  assert.equal(r.timedOut, true, 'a child killed at its bound is reported timedOut');
+  assert.equal(r.signal, 'SIGTERM', 'the kill arrives as SIGTERM');
+  assert.equal(r.errorCode, 'ETIMEDOUT', 'spawnSync records the timeout as ETIMEDOUT');
+  assert.equal(r.status, null, 'a killed child has no exit status');
+  assert.ok(r.durationMs < 5000, `the probe must return in milliseconds, took ${r.durationMs}ms (child runtime was 60000ms)`);
+  assert.equal(r.timeoutMs, 150, 'the helper echoes the bound actually applied');
+
+  // (c) The hygiene surface names the timeout — never an anonymous red
+  // (T-168-10): signal, and the exact bound actually applied.
+  const timed = commandHygiene([
+    { name: 'probe', exitCode: r.status ?? -1, signal: r.signal, timedOut: r.timedOut, timeoutMs: r.timeoutMs },
+  ]);
+  assert.match(timed.probe, /timeout/, `the timed-out hygiene string must name the timeout, got: ${timed.probe}`);
+  assert.match(timed.probe, /SIGTERM/, 'the timed-out hygiene string names the signal');
+  assert.match(timed.probe, /150ms/, 'the timed-out hygiene string names the bound actually applied');
+
+  // (d) An ordinary non-zero exit is NOT a timeout (T-168-11): it keeps
+  // the exact pre-168 hygiene shape and carries no timeout marker.
+  const plain = runBoundedCommand({ bin: process.execPath, args: ['-e', 'process.exit(3)'], timeoutMs: 60000 });
+  assert.equal(plain.status, 3, 'the ordinary probe exits 3 on its own');
+  assert.equal(plain.timedOut, false, 'an ordinary non-zero exit is not marked timedOut');
+  assert.equal(plain.signal, null, 'an ordinary exit carries no signal');
+  const plainHyg = commandHygiene([
+    { name: 'plain', exitCode: plain.status ?? (plain.hadError ? -1 : null), signal: plain.signal, timedOut: plain.timedOut, timeoutMs: plain.timeoutMs },
+  ]);
+  assert.equal(plainHyg.plain, 'exit 3', 'an ordinary red keeps the exact pre-168 hygiene shape');
+  assert.doesNotMatch(plainHyg.plain, /timeout/, 'no timeout marker on an ordinary non-zero exit');
+});
+
+/* ------------------------------------------------------------------
+   168 REVIEW-04 (IN-05, continued): the pg-contrast harness child is
+   bounded by HARNESS_TIMEOUT_MS (D-04), the SAME value lane-runner.mjs
+   pins as SLOT_TIMEOUT_MS. The two constants are module-private in
+   different files (lane-runner.mjs is outside this plan's file set),
+   so the drift guard here reads the slot literal out of the lane-runner
+   SOURCE TEXT and asserts equality — the two values cannot drift apart
+   silently. A timed-out harness run is recorded honestly:
+   contrastRunFields marks it and the reason names the bound and the
+   signal; a clean outcome stays unmarked. No real harness, no
+   Postgres, no writes — the probes are node -e children only.
+ * ---------------------------------------------------------------- */
+test('REVIEW-04: the pg-contrast harness is bounded at the slot timeout and records SIGTERM honestly', () => {
+  // (a) The bound is the D-04 value, fixed in code as a literal.
+  assert.equal(HARNESS_TIMEOUT_MS, 240_000, 'the harness bound is the D-04 value, 240_000 ms');
+
+  // (b) Drift guard: the slot runner's private constant must equal it.
+  const laneSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'qualify', 'lane-runner.mjs'), 'utf8');
+  const slotMatch = laneSrc.match(/const SLOT_TIMEOUT_MS = ([0-9_]+);/);
+  assert.ok(slotMatch, 'lane-runner.mjs still declares SLOT_TIMEOUT_MS');
+  const slotTimeoutMs = Number(slotMatch[1].replaceAll('_', ''));
+  assert.equal(slotTimeoutMs, 240_000, 'SLOT_TIMEOUT_MS is 240_000 ms');
+  assert.equal(HARNESS_TIMEOUT_MS, slotTimeoutMs, 'HARNESS_TIMEOUT_MS must never drift from SLOT_TIMEOUT_MS (D-04)');
+
+  // (c) Structural: runHarness spawns through the bounded helper — no
+  // bare unbounded spawnSync of the harness survives.
+  const pgSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'qualify', 'pg-contrast.mjs'), 'utf8');
+  assert.ok(pgSrc.includes('export const HARNESS_TIMEOUT_MS = 240_000;'), 'the harness bound is fixed in code as a literal');
+  assert.ok(pgSrc.includes('timeoutMs = HARNESS_TIMEOUT_MS'), 'the bounded node-spawn helper defaults to the constant');
+  assert.ok(pgSrc.includes("runBoundedNode(['--test', HARNESS]"), 'runHarness spawns through runBoundedNode');
+  assert.ok(!pgSrc.includes("spawnSync(process.execPath, ['--test'"), 'no bare unbounded harness spawn survives');
+
+  // (d) Live probe with a deliberately short bound: same SIGTERM story
+  // through the harness helper.
+  const r = runBoundedNode(['-e', 'setTimeout(() => {}, 60000)'], { timeoutMs: 150 });
+  assert.equal(r.timedOut, true, 'a harness child killed at its bound is reported timedOut');
+  assert.equal(r.signal, 'SIGTERM', 'the kill arrives as SIGTERM');
+  assert.equal(r.errorCode, 'ETIMEDOUT', 'spawnSync records the timeout as ETIMEDOUT');
+  assert.ok(r.durationMs < 5000, `the probe must return in milliseconds, took ${r.durationMs}ms (child runtime was 60000ms)`);
+
+  // (e) The observed row marks the timeout honestly (T-168-10): timedOut
+  // plus a reason naming the slot bound and the signal; exitCode -1,
+  // never green.
+  const timed = contrastRunFields({ status: r.status, signal: r.signal, durationSec: 0.2 });
+  assert.equal(timed.timedOut, true, 'a SIGTERM outcome is marked timedOut');
+  assert.equal(typeof timed.reason, 'string', 'a timed-out run carries a reason');
+  assert.match(timed.reason, /timeout/, 'the reason names the timeout');
+  assert.match(timed.reason, /240000/, 'the reason names the slot bound (240000 ms)');
+  assert.match(timed.reason, /SIGTERM/, 'the reason names the signal');
+  assert.equal(timed.exitCode, -1, 'a timed-out run records exitCode -1, never green');
+  assert.equal(timed.signal, 'SIGTERM', 'the row carries the SIGTERM signal');
+
+  // (f) A clean outcome stays unmarked — the pre-168 field values are
+  // preserved exactly (exitCode from `status ?? -1`, no reason).
+  const clean = contrastRunFields({ status: 0, signal: null, durationSec: 1 });
+  assert.equal(clean.timedOut, false, 'a clean run is not marked timedOut');
+  assert.equal(clean.reason, undefined, 'a clean run carries no timeout reason');
+  assert.equal(clean.exitCode, 0, 'a clean run keeps exitCode 0');
+  assert.equal(clean.signal, null, 'a clean run keeps signal null');
+  assert.equal(clean.durationSec, 1, 'a clean run keeps durationSec');
 });

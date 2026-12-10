@@ -41,7 +41,7 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| REVIEW-01..06 | TBD | Pending roadmap |
-| HARD-01 | TBD | Pending roadmap |
-| WINDOWS-01 | TBD | Pending roadmap |
-| QUAL-01 | TBD | Pending roadmap |
+| REVIEW-01..06 | Phase 168 | Pending |
+| HARD-01 | Phase 169 | Pending |
+| WINDOWS-01 | Phase 169 | Pending |
+| QUAL-01 | Phase 170 | Pending |

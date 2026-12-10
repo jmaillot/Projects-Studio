@@ -405,19 +405,19 @@ console.log(m.extractTableRegion(raw, entries.length) === m.renderTable(entries)
 
 ## Open Questions
 
-1. **Do fixed rows carry a reason?**
+1. **Do fixed rows carry a reason?** — (RESOLVED: yes — statuses and reasons applied in one JSON-first regeneration, seen 169-02 Task 3; row-16 precedent followed)
    - What we know: `windows fixed` cannot record one; row 16's precedent does carry one; D-05 asks for the supersession citation in the reason.
    - Recommendation: yes — apply statuses and reasons in a single JSON-first regeneration, and keep the tool as the verification surface. Owner ratifies the wording (D-02 requires the evidence bundle anyway).
 
-2. **Repair-then-CLI vs single regeneration?**
+2. **Repair-then-CLI vs single regeneration?** — (RESOLVED: repair first (169-02 Task 1), then one regeneration pass (169-02 Task 3); the CLI stays the verification surface only)
    - What we know: both clear the drift; only the regeneration path can attach reasons to `fixed` rows; the CLI path needs 19 invocations plus a reason backfill.
    - Recommendation: one regeneration pass (table derived from JSON by the module's own renderer, trailing prose preserved), then `windows status` as the oracle. If the executor prefers the CLI, the drift repair is still a mandatory pre-step.
 
-3. **Row 15: `waived` or `fixed`?**
+3. **Row 15: `waived` or `fixed`?** — (RESOLVED: proposed `waived`; the owner may flip it to `fixed` at the ratification checkpoint — 169-02 Task 2 item 1)
    - What we know: 40/40 isolated green at HEAD; the row describes a load-contention flake logged out-of-scope in Phase 151.
    - Recommendation: `waived` (D-03's transient-flake rule). Flip to `fixed` only if the owner accepts one green isolated run as proof.
 
-4. **Stale `file` paths on rows 2/4/12/19** — correct them during the regeneration, or leave recorded history untouched? Recommendation: correct 2/4/19 (they point at non-existent `.planning/phases/…` paths), leave 12 as-is (its summary exists in the archive under the same relative name).
+4. **Stale `file` paths on rows 2/4/12/19** — correct them during the regeneration, or leave recorded history untouched? Recommendation: correct 2/4/19 (they point at non-existent `.planning/phases/…` paths), leave 12 as-is (its summary exists in the archive under the same relative name). — (RESOLVED: correct 2/4/19 to the verified archive paths, subject to owner ratification — 169-02 Task 2 item 2 and Task 3 step 3)
 
 ## Environment Availability
 

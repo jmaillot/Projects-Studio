@@ -712,13 +712,17 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
   }
   const pgVariant = lane === 'wal-02' && /^PG\//.test(cohort);
   const wall = () => new Date().toISOString();
+  /* WR-08: one hoisted per-batch sessionId — the session, intent and
+   * outcome rows must carry the SAME join key (the session row's
+   * timestamped value was orphaned by the non-timestamped variant the
+   * other rows carried, so nothing joined across the batch). */
+  const flk04SessionId = lane === 'flk-04' ? `167-flk04-${cohortSlug}-${Date.now()}` : null;
 
   if (lane === 'flk-04') {
     /* One session row per batch, in 163's vocabulary. */
-    const sessionId = `167-flk04-${cohortSlug}-${Date.now()}`;
     const sessionRow = {
       kind: 'session',
-      sessionId,
+      sessionId: flk04SessionId,
       boundary: 'FLK-04',
       stage: '167-requal-proof',
       wall: wall(),
@@ -757,7 +761,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       const intentRow = {
         kind: 'intent',
         attemptId,
-        sessionId: `167-flk04-${cohortSlug}`,
+        sessionId: flk04SessionId,
         slot,
         attempt: 1,
         boundary: 'FLK-04',
@@ -882,7 +886,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       const outcomeRow = {
         kind: 'outcome',
         attemptId,
-        sessionId: `167-flk04-${cohortSlug}`,
+        sessionId: flk04SessionId,
         slot,
         attempt: 1,
         boundary: 'FLK-04',

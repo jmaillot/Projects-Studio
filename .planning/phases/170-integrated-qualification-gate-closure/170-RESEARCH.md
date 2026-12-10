@@ -552,7 +552,7 @@ git status --porcelain .planning/milestones/    # must be empty
 | A3 | The 8 open Phase 169 review findings (WR-01, WR-02, IN-01..06) may be disposed `waived` at close except WR-02, which is worth fixing | Open Question Q4 | Leaving them `open` at a milestone close is a bookkeeping loose end; fixing more than WR-02 adds non-planning bytes and gate risk |
 | A4 | No new test case is needed to satisfy "at least one new case per REVIEW-01..06 fix" — the 10 `REVIEW-0x` cases + 13 `FIX-168` cases already delivered them in Phase 168 | Phase Requirements / Q2 | If a *170-authored* case is expected, it must be added **before** the gate (non-planning byte) |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Is an owner ratification of the re-freeze required before the row is written?**
    - What we know: D-05 explicitly authorizes re-freezing "at gate time"; the 167 precedent
@@ -560,7 +560,7 @@ git status --porcelain .planning/milestones/    # must be empty
      arithmetically false — that is *not* the case here (`ok: true`, `+2/-1`, digest
      unchanged).
    - What's unclear: whether the milestone-close re-freeze wants the same signature weight.
-   - Recommendation: keep `autonomous: true` for the gate plan, but record a short
+   - Resolution (RESOLVED — adopted by 170-03/170-04): keep `autonomous: true` for the gate plan, but record a short
      `170-DECISION-Q1.md` capturing the re-freeze figures + the per-file accounting, and let
      the verifier and the split UAT check read it. Add a blocking checkpoint only if the
      owner asks for one.
@@ -570,7 +570,7 @@ git status --porcelain .planning/milestones/    # must be empty
      suites = 145 at HEAD; 122 was the five-suite total at `v3.25.9`.
    - What's unclear: whether the owner wants the requirement text corrected in
      `REQUIREMENTS.md`/`ROADMAP.md` at close (they are `.planning`, so free to edit post-gate).
-   - Recommendation: correct both artifacts to "the qualify-instrument regression suite — 84
+   - Resolution (RESOLVED — adopted by 170-04/170-05): correct both artifacts to "the qualify-instrument regression suite — 84
      cases in `test/qualify-gate-tools.test.mjs` (145 across the five qualify suites) —
      passes, including the 10 `REVIEW-01..06` cases and 13 `FIX-168` cases", and record the
      original 122/its derivation in the phase SUMMARY so the correction is auditable.
@@ -578,7 +578,7 @@ git status --porcelain .planning/milestones/    # must be empty
 3. **Version and tag: `3.26.0` or a patch?**
    - What we know: latest tag `v3.25.10`; Phase 169 shipped a `server.js` product change
      with **no** version bump; AGENTS.md routes new phases to a minor bump.
-   - Recommendation: `3.26.0` / tag `v3.26.0`, covering phases 168–170 in one CHANGELOG
+   - Resolution (RESOLVED — adopted by 170-02/170-06): `3.26.0` / tag `v3.26.0`, covering phases 168–170 in one CHANGELOG
      entry (and noting 169's unversioned product change in that entry).
 
 4. **What happens to the 8 open Phase 169 review findings?**
@@ -586,7 +586,7 @@ git status --porcelain .planning/milestones/    # must be empty
      verdict was `ship-with-warnings`, 0 critical. WR-02 is a real (small) test-robustness
      defect: `test/pass-token.test.mjs:57-59` counts comment lines, and its suggested fix
      (exclude `//` / `*`, match the call shape) is fully specified in the review.
-   - Recommendation: fix WR-02 in the pre-gate repair commit (it edits a file already being
+   - Resolution (RESOLVED — adopted by 170-01/170-02): fix WR-02 in the pre-gate repair commit (it edits a file already being
      reformatted — same commit family, no extra gate risk) and dispose the remaining seven
      as `waived` with one-line reasons (WR-01 needs a comment/record correction only, IN-06
      needs two cells in `169-01-SUMMARY.md` corrected from `13→14 / 10→11` to
@@ -596,7 +596,7 @@ git status --porcelain .planning/milestones/    # must be empty
    - What we know: `.planning/REQUIREMENTS.md` Traceability still reads `Pending` for
      REVIEW-01..06 and QUAL-01 (169-VERIFICATION flagged this as a "milestone-close step, not
      a phase gap"); `PROJECT.md` still describes v3.24 as the latest shipped milestone.
-   - Recommendation: Phase 170 flips REQUIREMENTS traceability + ROADMAP phase status +
+   - Resolution (RESOLVED — adopted by 170-04/170-05): Phase 170 flips REQUIREMENTS traceability + ROADMAP phase status +
      STATE.md, and writes the v3.26 shipped record into PROJECT.md. Archive/move of the
      milestone remains the dedicated command's job.
 

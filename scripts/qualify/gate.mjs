@@ -9,8 +9,11 @@
      1. PREFLIGHT — refuse to run unless every optional-backend opt-in
         (MINIO_*, VSFTPD_*, SAMBATEST_*, ambient DB_URL / POSTGRES_TEST_URL)
         and every WAL/FLK instrumentation variable (GSD_WAL_TRACE*,
-        GSD_164_TRACE*) is UNSET. The ordinary gate is uninstrumented by
-        definition; an instrumented environment can never attest anything.
+        GSD_164_TRACE*, GSD_156_TRACE*) is UNSET, plus any NODE_OPTIONS
+        that attaches a preload hook (--import / --require / -r — the FLK
+        instrumentation vehicle is exactly this). The ordinary gate is
+        uninstrumented by definition; an instrumented environment can
+        never attest anything.
      2. Run the four FIXED commands as four SEPARATE child processes:
         `npm run lint`, `npm run format:check`, `npm run build`, `npm test`.
         Never a scoped `eslint <subset>` — the owner rejected narrowing the
@@ -101,8 +104,11 @@ export const GATE_COMMANDS = Object.freeze([
 export const GATE_CMD_TIMEOUT_MS = 900_000;
 
 /* Preflight families: every optional-backend opt-in and every WAL/FLK
- * instrumentation variable must be unset (the gate is uninstrumented). */
-const PREFLIGHT_PREFIXES = [/^MINIO_/, /^VSFTPD_/, /^SAMBATEST_/, /^GSD_WAL_TRACE/, /^GSD_164_TRACE/];
+ * instrumentation variable must be unset (the gate is uninstrumented).
+ * GSD_156_TRACE joins the family — scrubLaneEnv (lane-runner.mjs) treats
+ * it as instrumentation, so the gate and the lane runner must agree on
+ * what "instrumented" means in the same tree. */
+const PREFLIGHT_PREFIXES = [/^MINIO_/, /^VSFTPD_/, /^SAMBATEST_/, /^GSD_WAL_TRACE/, /^GSD_164_TRACE/, /^GSD_156_TRACE/];
 const PREFLIGHT_NAMES = ['DB_URL', 'POSTGRES_TEST_URL'];
 
 export function usageText() {
@@ -156,6 +162,14 @@ export function preflightProblems(env = process.env) {
   for (const key of Object.keys(env)) {
     if (PREFLIGHT_PREFIXES.some(re => re.test(key)) || PREFLIGHT_NAMES.includes(key)) bad.push(key);
   }
+  /* CR-01: NODE_OPTIONS is this repository's instrumentation vehicle —
+   * the FLK lane attaches 164's preload with
+   * `env.NODE_OPTIONS = '--import …upload-preload.mjs'` and scrubLaneEnv
+   * deletes ambient NODE_OPTIONS for exactly that reason. runBoundedCommand
+   * passes no env, so every gate child inherits the parent's NODE_OPTIONS:
+   * a preload hook under it means the measured suite was preloaded and the
+   * gate can attest nothing. */
+  if (env.NODE_OPTIONS && /(^|\s)(--import|-r|--require)(\s|=|$)/.test(env.NODE_OPTIONS)) bad.push('NODE_OPTIONS');
   return bad.sort();
 }
 

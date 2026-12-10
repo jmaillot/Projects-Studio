@@ -283,3 +283,69 @@ test('POST /test with an unknown event → 400; as member → 403', async () => 
   const denied = await member.post(base, { event: 'task.created' });
   assert.equal(denied.status, 403);
 });
+
+/* HARD-01: the /test token gate. This swap is not observable through a
+   status code, so the pair discriminates BOTH regression directions:
+   - if the gate ever regresses to always-true, the wrong-token branch
+     below reddens (the clock override would attach);
+   - if it ever regresses to always-false, the existing
+     `POST /test rides the real pipeline` case reddens (the injected
+     fetch would stop being honoured). */
+test('HARD-01: the /test token gate still rejects — overrides ride the timing-safe compare only', async () => {
+  /* Local send parameterised on the token — modelled on postTest, which
+     is left untouched (it always carries the valid token). */
+  const send = (hook, token) =>
+    fetch(server.base + `/api/workspaces/${ws.slug}/projects/p1/webhooks/${hook.id}/test`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: owner.cookie(),
+        ...(token ? { 'x-webhook-token': token } : {}),
+      },
+      body: JSON.stringify({ event: 'task.created', now: NOW }),
+    }).then(async r => ({ status: r.status, data: await r.json().catch(() => null) }));
+
+  /* Private IP literal: ssrfOk resolves it locally and denies `a === 10`
+     before any socket — zero DNS, zero network. No fetch/lookup in the
+     body: the refusal comes from the real per-attempt SSRF guard. */
+  const wrongHook = insertHook({ id: 'wh-test-bad-token', url: 'https://10.0.0.1/w' });
+  const wrong = await send(wrongHook, 'not-the-token');
+  assert.equal(wrong.status, 200, 'the status contract is unchanged — no 4xx on this route');
+  assert.equal(wrong.data.ok, false);
+  assert.ok(/ssrf/.test(wrong.data.error || ''), `ssrf refusal expected, got ${JSON.stringify(wrong.data)}`);
+  const wrongRow = withDb(server.dbPath, db =>
+    db.prepare("select next_attempt_at from webhook_deliveries where hook_id = 'wh-test-bad-token'").get(),
+  );
+  /* The discriminator: the clock override (now: NOW) was NOT honoured —
+     the row is future-dated at now()+BACKOFF_MS[0], roughly a day away
+     from NOW + 60_000. */
+  assert.ok(
+    Math.abs(wrongRow.next_attempt_at - (NOW + 60_000)) > 3_600_000,
+    `override must not attach on a wrong token: next_attempt_at=${wrongRow.next_attempt_at}`,
+  );
+
+  const absentHook = insertHook({ id: 'wh-test-no-token', url: 'https://10.0.0.1/w' });
+  const absent = await send(absentHook, null);
+  assert.equal(absent.status, 200);
+  assert.equal(absent.data.ok, false);
+  assert.ok(/ssrf/.test(absent.data.error || ''), `ssrf refusal expected, got ${JSON.stringify(absent.data)}`);
+  const absentRow = withDb(server.dbPath, db =>
+    db.prepare("select next_attempt_at from webhook_deliveries where hook_id = 'wh-test-no-token'").get(),
+  );
+  assert.ok(
+    Math.abs(absentRow.next_attempt_at - (NOW + 60_000)) > 3_600_000,
+    `override must not attach on an absent header: next_attempt_at=${absentRow.next_attempt_at}`,
+  );
+
+  /* No assertion on the valid-token branch's next_attempt_at — and that
+     is deliberate: server.js runs runWebhookDeliveryPass() every 30 000 ms
+     and claims rows whose next_attempt_at <= now(), while NOW is a day
+     old. A valid-token call leaves an already-due `failed` row at
+     NOW + 60_000, and a tick landing between the route's deliverWebhook
+     and the withDb read would re-claim it and rewrite next_attempt_at to
+     now() + 300_000 — a real flake with no code defect. The
+     override-honoured direction is already pinned by `POST /test rides
+     the real pipeline` (valid token + injected fetch → ok:true). The two
+     negative branches above are immune: their rows are future-dated and
+     read back milliseconds after the route. */
+});

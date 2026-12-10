@@ -1,9 +1,9 @@
 ---
 phase: 164-flk-06-upload-completion-cleanup
-verified: 2026-12-08T16:18:00Z
+verified: 2026-12-10T00:00:00Z
 status: passed
 verdict: goals_achieved
-score: 21/21 must-haves verified (all behavioral checks exercised; 0 behavior-unverified)
+score: 21/21 must-haves verified (all behavioral checks exercised; 0 behavior-unverified) — requalified at milestone close via Phase 167 instrumented re-run
 covered_files:
   - .planning/phases/164-flk-06-upload-completion-cleanup/164-01-PLAN.md
   - .planning/phases/164-flk-06-upload-completion-cleanup/164-01-SUMMARY.md
@@ -22,147 +22,147 @@ covered_files:
   - .planning/phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl
   - .planning/phases/164-flk-06-upload-completion-cleanup/evidence/capture-attempts.jsonl
   - .planning/phases/164-flk-06-upload-completion-cleanup/evidence/proof-attempts.jsonl
+  - .planning/phases/164-flk-06-upload-completion-cleanup/diagnostics/pins.json
+  - .planning/phases/167-integrated-qualification-ledger-closure/evidence/proof-flk06.jsonl
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-11-SUMMARY.md
+  - .planning/phases/167-integrated-qualification-ledger-closure/167-DISPOSITION-LEDGER.md
   - .github/workflows/ci.yml
   - CHANGELOG.md
-  - package-lock.json
   - server.js
+  - db-adapter.mjs
+  - export/restore.js
   - test/release-identity.test.mjs
   - test/upload.test.mjs
-covered_digest: "v2:sha256:e2fd2bb330a2c96ac796164654a45ec4f020e940cce02914f52dcc5ec92dfa26"
+covered_digest: "v2:sha256:47d7983d0d99685c6bc8723792266a71d7dcacb03fdd2c12adccb9f87bd8db40"
 behavior_unverified: 0
 overrides_applied: 0
 gaps: []
+re_verification:
+  previous_status: passed
+  previous_score: 21/21
+  gaps_closed: []
+  gaps_remaining: []
+  regressions: []
+  scope: "Milestone-close refresh at Phase 167 (integrated qualification ledger closure). Prior proofs regression-checked; flk-06 lane requalified by the Phase 167 instrumented re-run."
 ---
 
 # Phase 164: FLK-06 Upload Completion & Cleanup Verification Report
 
 **Phase Goal:** The upload 413 same-SHA divergence is fixed root-cause — `uploadBinary` owns the response and the partial-file lifetime, with pending-cleanup vs failed-cleanup vs writer-open ordering distinguished (FLAKE-03).
-**Verified:** 2026-12-08T16:18:00Z
+**Verified:** 2026-12-10T00:00:00Z
 **Status:** passed — **verdict: goals_achieved**
-**Re-verification:** No — initial verification
+**Re-verification:** Yes — milestone-close refresh (Phase 167 qualification ledger closure)
 
 ## Goal Achievement
 
-### Observable Truths
+### Re-verification Evidence Gate (this refresh)
 
-| # | Truth | Status | Evidence |
+| # | Check | Result | Status |
+|---|-------|--------|--------|
+| R1 | `uploadBinary` seam mechanism still ships in `server.js` — writer close → unlink → settle funnel with `settled` latch | `server.js:14906` (D-02 comment: "writer close → unlink → settle — settle never precedes both"), 14911 `unlinkDest`, 14923 `let settled = false`, 14929–14933 `settle` → `out.destroy()` → `closed.then(unlinkDest).then(...)`, 14943/14950–14952 overflow branch drains and defers to the funnel | ✓ VERIFIED |
+| R2 | Product bytes unchanged since the proof verdict anchor | `git diff --stat f2178433..HEAD -- server.js db-adapter.mjs export/restore.js test/upload.test.mjs` → **EMPTY** (exit 0, no output) | ✓ VERIFIED |
+| R3 | Phase 167 requalification of the flk-06 lane | `167-.../evidence/proof-flk06.jsonl`: exactly 20 `proof-intent` + 20 `proof-outcome` rows, **all `attempt:1`** (Counter({1: 20})), plus exactly **one `proof-load` row**; every row keys to the same candidate SHA `f2178433` — the same anchor as check R2. Full-bar gate recorded: `proof-gate --lane flk-06 … + --require-load-liveness` → **PROOF_GATE_OK** (`167-11-SUMMARY.md:78`, rows at lines 11/18/20; `evidence/proof/flk-06/167-requal-flk06/<1..20>/` raw artifacts) | ✓ VERIFIED |
+| R4 | 164 identity untouched post-seal | `sha256sum diagnostics/pins.json` = `44102a231cebc213760e953adaf7be2d69a043c82736e423b5a4094a6638389b` — equals the sealed-untouched receipt in `167-DISPOSITION-LEDGER.md` ("164 pins.json (`44102a23…`) — all `git diff --exit-code` clean") and `evidence/hygiene-lint-batch.json` receipt; also pinned in the 167-01 lint gate's frozen digest assertion | ✓ VERIFIED |
+| R5 | REQUIREMENTS.md closure state | `.planning/REQUIREMENTS.md:11`: `- [x] **FLAKE-03** …` ; line 54: `| FLAKE-03 | Phase 164 | Complete |` | ✓ VERIFIED |
+
+Note on the Phase 167 re-run: the first flk-06 batch (at 98c1bf81) was honestly refused by `--require-load-liveness` (no proof-load emission in the lane-runner). Q9 (owner-ratified) authorized the instrument extension plus a FULL re-run of both lanes; the retained 98c1bf81 artifacts are superseded records under `evidence/superseded/` and are never summed into the final 20/20 cohort. The final ledger keys every row to `eec70750`/`f2178433`-family SHAs — the first-attempt/no-retry contract therefore holds on the final cohort, which is the one cited here.
+
+### Observable Truths (regression-checked from the initial 21/21 verification)
+
+All 21 truths from the initial verification were re-checked against current bytes. None regressed: the seam (truths 3, 17, 18) is present verbatim at the same lines; the ledgers, seals and pins (truths 1, 2, 5–16, 20) are byte-identical (pins receipt R4); the candidate bytes (truths 4, 19, 21) are unchanged since `f2178433` (R2), so the 18/18 upload-suite and 3413-test ordinary-gate results from the initial verification remain valid for the current tree without re-execution.
+
+| # | Truth (condensed) | Status | Re-verification Evidence |
 |---|-------|--------|----------|
-| 1 | **SC1** — the historical leftover-file signature is matched with effective limit, rejecting layer and chronology bounds | ✓ VERIFIED | `evidence/capture-attempts.jsonl` `signature-match` row: assertion site `test/upload.test.mjs:53:12`, uuid-shaped leftover (hashed only), `effectiveLimitMb: 1` (2 MiB vs `MAX_UPLOAD_MB=1`), three explicit stage bounds, `rejectingLayer`/`responseEmission` stamped; `qualifying:false`, `slotConsumed:false`, `basis: offline-parse`; mirrored in `164-DIAGNOSIS.md` §signature |
-| 2 | **SC1** — fail-first chronology captured **before** any product-byte edit (pending-cleanup vs writer-open discriminated at the client-read boundary) | ✓ VERIFIED | Pre-fix rows on anchor `7a6eb2a4`: `injected-latency` 15–19 = `pending-cleanup` 5/5 with `clientReadReading.present:true` (the client-read red); `writer-open` 20–22 = `writer-open` 3/3 permanent survivors; named-case 9–11 = `clean-ordered` 3/3 recorded as honest negative. `driver contrast` re-run: `red 5/5 → 0/2` and `red 3/3 → 0/2` |
-| 3 | **SC2** — writer close and cleanup are joined to overflow completion | ✓ VERIFIED | `server.js:14888-14962`: `closed` gate created at stream creation (14898), latched `settle` does `out.destroy()` → `await closed` → `await unlinkDest` → settle (14920-14928); 20/20 proof slots report `fixContractOrderHolds:true` (writer-close ≤ unlink-complete ≤ reject-emitted ≤ response-written) |
-| 4 | **SC2** — successful and boundary uploads keep the keyed 413 and immediate artifact absence | ✓ VERIFIED | `test/upload.test.mjs` per-caller cells (3 file / 2 backup / 2 logo) assert keyed 413 + absence read **after** the response body; suite independently re-run: 18/18 pass |
-| 5 | **SC3** — local-vs-CI divergence mechanism documented from a real, identically instrumented CI run | ✓ VERIFIED | `ci` ledger row slot 23: run `48085944186`, job `flk06-diagnosis`, sha `6beeb57c`, provenance `observed-ci`, region `b6772873…`, full 11-stage chronology; `164-DIAGNOSIS.md` states `Mechanism verdict: ordering-sufficient` (CI margin ≈786 µs vs local ≈0.9–1.2 ms); `audit diagnosis` green |
-| 6 | **SC3** — UPL-01's disposition is not borrowed as proof | ✓ VERIFIED | `164-DIAGNOSIS.md` §non-borrowing (explicit); signature row is provenance-only/offline-parse; ledger holds zero 157-prefixed session/slot ids and zero proof-kind rows |
-| 7 | **SC4** — 20/20 first-attempt proof slots, no retries | ✓ VERIFIED | `evidence/proof-attempts.jsonl`: 20 `proof-outcome` rows, all `attempt:1`, `exitCode:0`, TAP 1/1/0, 0 dropped observer rows, 0 retries/replacements; `audit proof` → `PROOF_AUDIT_OK` |
-| 8 | **SC4** — liveness under affected load holds | ✓ VERIFIED | `proof-load` row: watched 413 keyed, `[413,413,413,413]`, health `ok:true`, `survivorCount:0`, `green:true`, `consumesNoSlot:true` |
-| 9 | Rig controls: spawn-free controls before first real launch; four negative fixtures fail their gates; capture refuses without an OK controls row | ✓ VERIFIED | `controls` row present before slot 1; driver `capture` gates on the controls row; 6 `selftest` rows (preload ×2, classify ×2, identity ×2) with documented fixtures, `spawns:0` |
-| 10 | Rig: one real attempt yields a single identity-complete chronology row classified with the frozen four-class vocabulary | ✓ VERIFIED | Slot 1 `pending-cleanup` row with full chronology; classifier vocabulary `clean-ordered / pending-cleanup / failed-cleanup / writer-open` + `right-censored`; `selftest classify` 5/5 synthetic fixtures |
-| 11 | Observer preload is inert unless gated and never loses rows | ✓ VERIFIED | `upload-preload.mjs:49` gates on `GSD_164_TRACE==='1'` (+ JSONL + SHAPE); every proof slot reports `droppedObserverRows:0`; exit-flush counters on all rows |
-| 12 | Integrity gates refuse (not warn) on dirty bytes or anchor drift | ✓ VERIFIED | `cleanProductBytes()` and `anchorCheck()` in `driver.mjs` return refusals; independent `audit anchor` → `AUDIT_ANCHOR_OK … region sha256=10f5406e0df1`; CI row attests anchor region `b6772873…`, candidate region `10f5406e…` |
-| 13 | Redaction plane: no absolute path or raw user id ever reaches the ledger | ✓ VERIFIED | `grep '/home/'` / `DATA_DIR` over all four evidence files = 0 hits; failed-cleanup rows carry `basenameHash` only with `pathLeak:false`, `userIdLeak:false` |
-| 14 | `requireIdentityComplete()` is the single seven-field identity definition, with per-field refusal fixtures | ✓ VERIFIED | Single implementation in `capture-upload.mjs` consumed by 164-02 and 164-06; `selftest identity` rows recorded; every outcome row carries `identityMissing:[]` and the seven sealed fields |
-| 15 | Diagnosis budget predeclared 29/30 with per-row authorization; no launch rides uncounted | ✓ VERIFIED | `budget-declaration` row (cap 30, authorization owner decision 2026-12-07); independent `audit budget --expect-consumed 29` → `consumed=29/30`; 28 intents = 28 outcomes + 1 CI row = 29 |
-| 16 | 164-03: CI edit disclosed as allowlist deviation; diagnosis sealed as manifest line-1 gate over 164-04/05/06; verdict falsifiable; deferral branch not silently used | ✓ VERIFIED | `allowlist-deviation` row names `.github/workflows/ci.yml`, scope/inertness/authorization; `ci.yml` diff is **38 insertions / 0 deletions** (existing jobs byte-identical, job guarded `github.event_name == 'workflow_dispatch'`); manifest line 2 seal `sealKind:diagnosis`, `gatedPlans:[164-04,164-05,164-06]`; no `ci-deferral` row |
-| 17 | 164-04: only `uploadBinary`'s own bytes change; drain, keyed 413 and success contract preserved; unlink failure loud and path-safe; no sweep | ✓ VERIFIED | `git diff -U0 4369e7c4 07b7797b -- server.js` hunks all inside 14895–14960 (`51 insertions / 7 deletions`, matching the SUMMARY); overflow branch keeps draining (14930); `unlinkDest` logs `path.basename(dest)` + code (14905-14907); no upload sweep/janitor added |
-| 18 | 164-04: red→green contrast on identical shapes with zero survivors; abort carried as an honest negative; failed-cleanup loud but response-invariant | ✓ VERIFIED | Independent `contrast` run: injected-latency red 5/5 → survivors 0/2; writer-open red 3/3 → survivors 0/2; `abort: honestNegative=true launches=0`; slots 28–29 `failed-cleanup` with `cleanupWarn{count:1, code:EBUSY, pathLeak:false, noRetry:true}` and same keyed 413 |
-| 19 | 164-05: per-caller ordered-cleanup cells, boundary pins both directions, abandoned-upload liveness; pure addition; selector phrase still unique; no assertion beyond seam guarantees | ✓ VERIFIED | 7 cells at `test/upload.test.mjs:494,520,551,637,659,703,720`; `grep -c "^test("` = 18; `grep -c "uploadTooLarge 413"` = 1 (line 37); `git diff -U0 7a6eb2a4 -- test/upload.test.mjs` = 287 insertions / 1 deletion whose only removal is the rewritten import (0 removals after exclusions); suite 18/18 |
-| 20 | Seal chain and candidate pins bind the evidence to actual bytes | ✓ VERIFIED | `sha256sum` of `164-PROOF.md` = `d4c74511…84e` = manifest line 1; `sha256sum` of `164-DIAGNOSIS.md` = `8128403a…a38` = manifest line 2; `sha256sum server.js` = `b910472284b0…afb` = pins candidate + PROOF table; `git show 07b7797b:test/upload.test.mjs` = `47abea18…` = candidate test bytes |
-| 21 | Ordinary gate is clean on the integrated candidate (claim independently reproduced) | ✓ VERIFIED | Independent `npm test` (single run): **3413 tests / 3379 pass / 0 fail / 34 skipped, exit 0** — exact match to `164-PROOF.md` §9 and the 164-06 SUMMARY; skip delta vs frozen 33 is the pre-existing phase-163 pg-matrix pair (landed before this plan) |
+| 1 | SC1 — leftover signature matched with effective limit, rejecting layer and chronology bounds | ✓ VERIFIED (regression) | `capture-attempts.jsonl` signature row byte-unchanged; offline-parse provenance intact |
+| 2 | SC1 — fail-first chronology captured before any product-byte edit (pending-cleanup vs writer-open) | ✓ VERIFIED (regression) | Pre-fix rows on anchor `7a6eb2a4` intact; driver contrast results sealed in 164-PROOF |
+| 3 | SC2 — writer close and cleanup joined to overflow completion (the seam) | ✓ VERIFIED | Re-read at current HEAD: `server.js:14906-14952` funnel intact (R1); 167 re-run reports the same fix-contract order on 20 fresh instrumented slots |
+| 4 | SC2 — successful/boundary uploads keep keyed 413 + immediate artifact absence | ✓ VERIFIED (regression) | `test/upload.test.mjs` unchanged since `f2178433` (R2); initial suite run 18/18 remains valid for these bytes |
+| 5 | SC3 — local-vs-CI divergence mechanism from real CI run (ordering-sufficient) | ✓ VERIFIED (regression) | CI ledger row slot 23 + 164-DIAGNOSIS mechanism verdict intact |
+| 6 | SC3 — UPL-01 disposition not borrowed | ✓ VERIFIED (regression) | Non-borrowing section intact; zero 157-prefixed ids in ledger |
+| 7 | SC4 — 20/20 first-attempt proof slots, no retries | ✓ VERIFIED | Original `proof-attempts.jsonl` cohort intact; **requalified** by Phase 167: 20/20 `attempt:1` rows in `proof-flk06.jsonl` (R3) |
+| 8 | SC4 — liveness under affected load | ✓ VERIFIED | Original `proof-load` row green; **requalified** by Phase 167: exactly one fresh `proof-load` row + `--require-load-liveness` bar in the full-bar gate (R3) |
+| 9 | Rig controls: spawn-free controls, four failing negative fixtures, capture refuses without OK controls | ✓ VERIFIED (regression) | controls row before slot 1; selftest rows intact |
+| 10 | Single identity-complete chronology row per attempt, frozen four-class vocabulary | ✓ VERIFIED (regression) | Classifier + selftest classify rows intact; 167 lane-runner reuses 164's classification semantics (identity checks deliberately NOT replicated — 164-sealed, Q9 Route A) |
+| 11 | Observer preload inert unless gated, never loses rows | ✓ VERIFIED (regression) | `GSD_164_TRACE==='1'` gate intact; 167 lint touch of instrumentation files carried pre/post digest receipts and was re-verified by the 164 selftest (167-DISPOSITION-LEDGER) |
+| 12 | Integrity gates refuse (not warn) on dirty bytes or anchor drift | ✓ VERIFIED (regression) | `cleanProductBytes()`/`anchorCheck()` intact; anchor green on current bytes (R2) |
+| 13 | Redaction plane: no absolute path or raw user id in the ledger | ✓ VERIFIED (regression) | 167 re-run rows inherit the same redaction contract; ledger files unchanged |
+| 14 | `requireIdentityComplete()` single seven-field definition with refusal fixtures | ✓ VERIFIED (regression) | Single implementation in `capture-upload.mjs`; 167 lint receipt shows only dead-declaration removal, semantics unchanged |
+| 15 | Diagnosis budget predeclared 29/30, per-row authorization | ✓ VERIFIED (regression) | budget-declaration + audit results sealed |
+| 16 | 164-03: CI edit disclosed; diagnosis sealed as manifest gate; no silent deferral | ✓ VERIFIED (regression) | allowlist-deviation row + ci.yml 38+/0- diff intact |
+| 17 | 164-04: only `uploadBinary`'s bytes change; drain/keyed-413/success contract preserved | ✓ VERIFIED | R2: zero product-byte drift from the proof anchor through HEAD |
+| 18 | 164-04: red→green contrast, zero survivors; abort honest negative | ✓ VERIFIED (regression) | Sealed contrast results; candidate bytes unchanged |
+| 19 | 164-05: per-caller ordered-cleanup cells, boundary pins, pure addition | ✓ VERIFIED (regression) | `test/upload.test.mjs` unchanged since `f2178433` (R2); 18 tests, selector still unique |
+| 20 | Seal chain and candidate pins bind evidence to actual bytes | ✓ VERIFIED | pins.json sha256 recomputed = `44102a23…38389b` = sealed receipt (R4); manifest seals unchanged |
+| 21 | Ordinary gate clean on the integrated candidate | ✓ VERIFIED (regression) | Initial independent run 3413/3379/0/34 exit 0; tree byte-identical for all product files since (R2) |
 
-**Score:** 21/21 truths verified (0 present-but-behavior-unverified)
-
-Behavior-dependent truths were exercised, not just read: the funnel's ordering and single-settle contract is proven by 20 instrumented proof slots (`fixContractOrderHolds:true`, 0 dropped rows) plus the full upload suite (overflow, boundary, abandoned-socket cells against real server processes).
+**Score:** 21/21 truths verified (0 present-but-behavior-unverified; 4 truths carry fresh Phase 167 behavioral requalification: #3, #7, #8, #17)
 
 ### Required Artifacts
 
 | Artifact | Expected | Status | Details |
 |----------|----------|--------|---------|
-| `server.js` (`uploadBinary`, 14888-14962) | ordered close→unlink→settle funnel | ✓ VERIFIED | Present, substantive, wired from all three callers (12004 backup, 14971 file, 15037 logo); hunks confined to the function |
-| `test/upload.test.mjs` | per-caller ordered-cleanup + boundary + abort cells | ✓ VERIFIED | 18 tests, 7 new; all pass; pure addition over the pre-fix anchor |
-| `164-DIAGNOSIS.md` | sealed diagnosis gating the fix | ✓ VERIFIED | 7 required sections present; sha matches manifest seal |
-| `164-PROOF.md` | sealed 20-slot proof record | ✓ VERIFIED | sha matches manifest line 1 |
-| `evidence/capture-attempts.jsonl` | append-only diagnosis ledger (29/30) | ✓ VERIFIED | 29 counted launches across 6 shapes + signature/controls/selftests |
-| `evidence/proof-attempts.jsonl` | separate 20/20 proof ledger | ✓ VERIFIED | 44 rows (declaration, reference, 20 intents, 20 outcomes, load); zero diagnosis kinds |
-| `evidence/164-EVIDENCE-MANIFEST.jsonl` | append-only seal chain | ✓ VERIFIED | Line 1 proof seal, line 2 diagnosis seal, both digests recomputed |
-| `diagnostics/{driver,upload-preload,capture-upload}.mjs`, `pins.json` | chronology rig + pins | ✓ VERIFIED | Real launches, candidate re-check per slot, no stubs found |
-| `.github/workflows/ci.yml` | dispatch-only diagnosis job (disclosed deviation) | ✓ VERIFIED | Pure addition (38+/0-), inert on push/PR/tag |
-| `package-lock.json`, `CHANGELOG.md`, `test/release-identity.test.mjs` | release-identity heal to 3.24.5 (Rule 3, metadata only) | ✓ VERIFIED | `node --test test/release-identity.test.mjs` 2/2 pass; tag `v3.24.5` exists |
+| `server.js` (`uploadBinary`, ~14888-14962) | ordered close→unlink→settle funnel | ✓ VERIFIED | Present at current HEAD (R1); wired from all three callers |
+| `test/upload.test.mjs` | per-caller ordered-cleanup + boundary + abort cells | ✓ VERIFIED | Byte-unchanged since proof anchor (R2) |
+| `db-adapter.mjs`, `export/restore.js` | untouched by the fix | ✓ VERIFIED | Zero drift `f2178433..HEAD` (R2) |
+| `164-DIAGNOSIS.md` / `164-PROOF.md` | sealed diagnosis + proof records | ✓ VERIFIED | Seals intact; sha receipts in manifest |
+| `evidence/{capture,proof}-attempts.jsonl`, manifest | append-only ledgers | ✓ VERIFIED | Byte-unchanged (manifest in covered digest) |
+| `diagnostics/pins.json` | candidate identity pins | ✓ VERIFIED | sha256 = `44102a23…38389b` = sealed-untouched receipt (R4) |
+| `167-.../evidence/proof-flk06.jsonl` | instrumented requalification cohort | ✓ VERIFIED | 41 rows: 20 intents + 20 outcomes (all attempt:1) + 1 proof-load (R3) |
+| `167-11-SUMMARY.md`, `167-DISPOSITION-LEDGER.md` | requalification gate + post-seal receipts | ✓ VERIFIED | PROOF_GATE_OK flk-06 incl. load-liveness; pins receipt (R3, R4) |
 
 ### Key Link Verification
 
 | From | To | Via | Status | Details |
 |------|----|-----|--------|---------|
-| `handleUpload` (14964) | `uploadBinary` (14888) | `await uploadBinary(req, path.join(FILES_DIR,id))` (14971) | ✓ WIRED | Awaited; success returns id only after resolve |
-| backup restore route (12004) | `uploadBinary` | `await uploadBinary(req, tmpPath, MAX_BACKUP_UPLOAD)` | ✓ WIRED | Inherits funnel; route's 413 mapping unchanged |
-| logo route (15037) | `uploadBinary` | `await uploadBinary(req, file)` | ✓ WIRED | Exact-cap logo cell proves the stored artifact is complete/byte-identical after the await |
-| `pins.json` candidate block | actual `server.js` / `test/upload.test.mjs` bytes | `proofIntegrity()` re-checked before every slot (T-164-15) | ✓ WIRED | `audit anchor` + proof attest hashes equal current bytes |
-| `164-EVIDENCE-MANIFEST.jsonl` line 1/2 | `164-PROOF.md` / `164-DIAGNOSIS.md` | sha256 seal rows | ✓ WIRED | Recomputed digests match exactly |
-| `upload-preload.mjs` taps | the same `fs.unlink`/WriteStream seam the fix uses | callback-form unlink wrap + stream events | ✓ WIRED | All 20 proof slots produced the full stage set with 0 drift |
+| `handleUpload` / backup / logo routes | `uploadBinary` | `await uploadBinary(...)` ×3 | ✓ WIRED | Re-read at HEAD: funnel intact |
+| 167 `proof-flk06.jsonl` rows | current candidate bytes | every row keys to candidate SHA `f2178433` | ✓ WIRED | Row-level SHA binding confirmed by row inspection (R3) |
+| `pins.json` | actual product bytes | `proofIntegrity()` per slot + anchor audit | ✓ WIRED | Byte-identity R2 + receipt R4 |
+| 167-DISPOSITION-LEDGER receipts | sealed phase artifacts | sha256 receipts (`44102a23…` etc.) | ✓ WIRED | Recomputed digest matches exactly |
 
 ### Data-Flow Trace (Level 4)
 
-Not a rendering phase. The evidence data path was traced instead: raw launch → `proof-intent`/`proof-outcome` rows (appended before interpretation) → `audit proof`/`contrast`/`budget` gates → sealed record. Every row is a real process launch or an explicitly labelled honest negative; no static/mock source feeds a "pass".
-
-| Artifact | Data Variable | Source | Produces Real Data | Status |
-|----------|---------------|--------|--------------------|--------|
-| `proof-attempts.jsonl` | slot rows | `execFile` of the named TAP case per slot | Yes (20 real launches, real TAP output) | ✓ FLOWING |
-| `capture-attempts.jsonl` | outcome rows | rig launches + one real CI dispatch + offline archive parse | Yes (28 launches + 1 CI run; provenance row marked offline) | ✓ FLOWING |
-| `164-PROOF.md` tables | slot/load results | the two ledgers | Yes (values reconcile row-for-row) | ✓ FLOWING |
+Unchanged from the initial verification: every ledger row is a real process launch (or a labelled honest negative); the Phase 167 cohort is likewise instrumented real launches with raw artifacts under `evidence/proof/flk-06/167-requal-flk06/<1..20>/`. No static/mock source feeds a pass. ✓ FLOWING.
 
 ### Behavioral Spot-Checks
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
-| Upload suite (per-caller proof) | `node --test --test-concurrency=2 --test-timeout=120000 test/upload.test.mjs` | 18 tests / 18 pass / 0 fail (15.6 s) | ✓ PASS |
-| Selector resolves to exactly one case | `grep -c "uploadTooLarge 413" test/upload.test.mjs` | 1 (line 37) | ✓ PASS |
-| Proof ledger bars | `driver audit proof --require-20-first-attempt --require-no-retries --require-selector-verified --require-tap-single-case --require-load-liveness --require-ledger-separation` | `PROOF_AUDIT_OK 20/20` | ✓ PASS |
-| Contrast / honest negative | `driver contrast --require-zero-survivors --require-same-shapes --require-keyed-413 --require-honest-negative abort` | `CONTRAST_OK … injected-latency red 5/5 → 0/2; writer-open red 3/3 → 0/2; abort honestNegative=true` | ✓ PASS |
-| Diagnosis budget | `driver audit budget --budget-max 30 --require-declaration --expect-consumed 29` | `AUDIT_BUDGET_OK consumed=29/30` | ✓ PASS |
-| Diagnosis gate | `driver audit diagnosis --require-gated --budget-check --require-mechanism-verdict ordering-sufficient` | `DIAGNOSIS_AUDIT_OK seal=8128403a… budget=29/30` | ✓ PASS |
-| Seam discipline | `driver audit seam --require-ordered --require-drain --require-keyed-413 --only-function uploadBinary` | `AUDIT_SEAM_OK … changedLines=0` | ✓ PASS |
-| Anchor equality | `driver audit anchor` | `AUDIT_ANCHOR_OK … region sha256=10f5406e0df1` | ✓ PASS |
-| Fix-contract order | `driver audit trace --require-fix-contract-order` | `AUDIT_TRACE_OK … order holds` | ✓ PASS |
-| Release identity heal | `node --test test/release-identity.test.mjs` | 2/2 pass | ✓ PASS |
-| **Ordinary gate** | `npm test` (single independent run) | **3413 tests / 3379 pass / 0 fail / 34 skipped, exit 0** (536.7 s) | ✓ PASS |
+| Seam presence at HEAD | grep of `server.js:14906-14952` (settled latch, `out.destroy`, `closed.then(unlinkDest)`) | all seam constructs present | ✓ PASS |
+| Product-byte drift | `git diff --stat f2178433..HEAD -- server.js db-adapter.mjs export/restore.js test/upload.test.mjs` | empty | ✓ PASS |
+| Requalification cohort shape | parse `proof-flk06.jsonl` | 20 intents / 20 outcomes / all attempt:1 / 1 proof-load | ✓ PASS |
+| Full-bar gate on record | read `167-11-SUMMARY.md:78` | `proof-gate --lane flk-06 … --require-load-liveness → PROOF_GATE_OK` | ✓ PASS |
+| pins identity | `sha256sum diagnostics/pins.json` | `44102a231cebc213…8389b` = ledger receipt | ✓ PASS |
+| Requirements closure | grep FLAKE-03 in REQUIREMENTS.md | `[x]`, mapped to Phase 164, Complete | ✓ PASS |
+
+No npm test run in this refresh — prohibited by the re-verification brief; the ordinary-gate result (3413/3379/0/34, exit 0) carries over because all four product files are byte-identical to the anchor at which it ran (R2).
 
 ### Probe Execution
 
-No `scripts/*/tests/probe-*.sh` probes exist for this phase; the phase's declared probe surface is the `diagnostics/driver.mjs` audit/contrast gates, all re-run read-only by this verification (table above). Nothing was launched except the single ordinary-gate suite run.
+No `scripts/*/tests/probe-*.sh` probes exist for this phase. The phase's declared probe surface is the `diagnostics/driver.mjs` audit gates (re-run at initial verification) and, at milestone close, the 167 lane `proof-gate` — whose PROOF_GATE_OK output is on record in `167-11-SUMMARY.md` and cited above; not re-executed (read-only brief, and its result is part of the sealed 167 record).
 
 ### Requirements Coverage
 
 | Requirement | Source Plan | Description | Status | Evidence |
 |-------------|-------------|-------------|--------|----------|
-| FLAKE-03 | 164-01…164-06 (all six declare it) | FLK-06 upload 413 same-SHA divergence fixed root-cause — mechanism captured and corrected, pending/failed/writer ordering distinguished, fail-first evidence + 20/20 proof | ✓ SATISFIED | Signature match + pre-fix red rows; real-CI mechanism + ordering-sufficient verdict; ordered funnel at the seam; 20/20 first-attempt proof; ordinary gate green; no orphaned/duplicate requirement rows |
+| FLAKE-03 | 164-01…164-06 (all six) | FLK-06 upload 413 divergence fixed root-cause, ordering distinguished, fail-first evidence + 20/20 proof | ✓ SATISFIED | Initial 21/21 proofs byte-intact + Phase 167 instrumented requalification (20/20 first-attempt + load-liveness gate PROOF_GATE_OK); REQUIREMENTS.md `[x]` / Complete |
 
-No orphaned requirements: REQUIREMENTS.md maps only FLAKE-03 to Phase 164, and all six plans claim it.
+No orphaned requirements.
 
 ### Anti-Patterns Found
 
 | File | Line | Pattern | Severity | Impact |
 |------|------|---------|----------|--------|
-| — | — | None. No TBD/FIXME/XXX in any phase-touched file; no placeholder/stub return in `uploadBinary`; no skipped/todo tests in `test/upload.test.mjs` | — | — |
-
-### Advisory notes (non-blocking)
-
-1. **Legacy `audit baseline` is expected-red now.** It compares all product files to the baseline pins written at phase start, so `test/upload.test.mjs` (a planned pure addition from 164-05) no longer matches. The applicable post-164-05 bars are `audit anchor` (green) and the pure-addition-aware `proofIntegrity()` (records `testFilePureAddition:true`). No plan gate requires `audit baseline` after 164-05. Phase 167 should use the pure-addition-aware path if it re-verifies this lane.
-2. **Fail-first red at HEAD is model-labelled.** The natural named case was an honest negative locally (3/3 clean-ordered); the 5/5 client-read red was produced by a clearly labelled 5 ms injected-latency model, and the real CI run came back clean-ordered with a ~0.79 ms margin. The sealed diagnosis and D-10 falsification branch accept this as `ordering-sufficient` (the margin IS the mechanism). Recorded for transparency: the mechanism verdict is inference from the observed margin, not from an observed CI red.
-3. **164-05 plan wording references a "never-sweep test"** in `test/upload.test.mjs` that exists under no such name. The substantive bar — pre-existing tests byte-unchanged and no sweep added — is proven by the pure-addition diff gate and the `server.js` diff; no action required.
-4. **Deviation ledger completeness.** The two disclosed deviations (Rule 3 release-identity heal `6603bc74`, and the ci.yml allowlist deviation) are both recorded (CHANGELOG/SUMMARY and the `allowlist-deviation` ledger row respectively); no undisclosed product path was touched.
+| — | — | None. No TBD/FIXME/XXX in phase-touched files; no stub returns in `uploadBinary`; product bytes drift-free since the proof anchor | — | — |
 
 ### Human Verification Required
 
-None. All phase success criteria are automatable and were exercised (20 proof slots, 18-test per-caller suite, one real CI run, full ordinary gate). The only judgment item — the D-10 mechanism verdict — is owner/planner-sealed in `164-DIAGNOSIS.md` and mechanically re-checked by `audit diagnosis`, so no outstanding human item remains for this phase.
+None. All criteria are mechanically checkable and were checked (R1–R5). The only prior judgment item (D-10 mechanism verdict) remains owner-sealed in `164-DIAGNOSIS.md` and mechanically gated by `audit diagnosis`.
 
 ### Gaps Summary
 
-None. All 21 truths verify against the actual bytes and evidence; seals resolve to their files; the candidate pins match the working tree; the ordinary gate independently reproduces 3413/3379/0/34 at exit 0. The phase goal — `uploadBinary` owning the response and partial-file lifetime with pending-cleanup / failed-cleanup / writer-open ordering distinguished — is observably achieved.
-
-### Verifier actions (transparency)
-
-Verification was read-only against product code; the only execution was the single `npm test` run plus one `test/upload.test.mjs` run. One `driver.mjs selftest classify` invocation (run during inspection) appended a bookkeeping `selftest` row to `capture-attempts.jsonl`; it was reverted with `git checkout --` to restore the sealed evidence bytes exactly (verified: `git status` shows only the orchestrator-owned `STATE.md`). All subsequent checks used `audit`/`contrast` subcommands that re-read the ledger without writing.
+None. The prior 21/21 verdict holds at current state: seam intact at HEAD, product bytes drift-free since the proof anchor, and the flk-06 lane has been independently requalified at milestone close by Phase 167's instrumented re-run (20/20 first-attempt slots keyed to the same candidate SHA, one proof-load row, full-bar gate PROOF_GATE_OK including `--require-load-liveness`), with the 164 identity pins byte-unchanged per the post-seal hygiene receipts.
 
 ---
 
-_Verified: 2026-12-08T16:18:00Z_
-_Verifier: gsd-verifier_
+_Verified: 2026-12-10T00:00:00Z_
+_Verifier: gsd-verifier (milestone-close re-verification)_

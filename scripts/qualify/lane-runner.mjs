@@ -164,7 +164,11 @@ function parseArgs(argv) {
       out.flags[arg === '-h' ? 'help' : arg.slice(2)] = true;
     } else if (VALUE_FLAGS.includes(arg)) {
       const v = argv[++i];
-      if (v === undefined) return { error: `${arg} requires a value` };
+      /* WR-05 (D-06/T-168-13): a flag is never data — `--cohort --mode`
+         must name the VALUE flag as the mistake, not swallow --mode as
+         the label and then blame an unrelated token. Mirrors
+         pg-contrast.mjs. */
+      if (v === undefined || v.startsWith('--')) return { error: `${arg} requires a value` };
       out.values[arg.slice(2)] = v;
     } else {
       return { error: `unknown argument "${arg}"` };

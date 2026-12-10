@@ -349,12 +349,21 @@ export function executeSlot({ argv, env, slotDir, label = 'attempt', timeoutMs =
       clearTimeout(timer);
       resolve(payload);
     };
-    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs).unref();
+    /* WR-04: the timer marks its own kill so the settled payload can state
+     * "killed by the bound" — a timeout must never be indistinguishable
+     * from an ordinary non-zero exit (the MAJ-03 class, lane side). */
+    let killedByBound = false;
+    const timer = setTimeout(() => {
+      killedByBound = true;
+      child.kill('SIGKILL');
+    }, timeoutMs).unref();
     child.once('exit', (code, signal) => {
       closeHandles();
       settle({
         code: code ?? null,
         signal: signal ?? null,
+        timedOut: killedByBound,
+        timeoutMs,
         startedWall,
         endedWall: new Date().toISOString(),
         durationMs: Date.now() - startedMs,
@@ -378,6 +387,8 @@ export function executeSlot({ argv, env, slotDir, label = 'attempt', timeoutMs =
         settle({
           code: null,
           signal: null,
+          timedOut: false,
+          timeoutMs,
           startedWall,
           endedWall: new Date().toISOString(),
           durationMs: Date.now() - startedMs,
@@ -814,6 +825,9 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         candidateSha,
         recipe: walRecipe(pgVariant, mode),
         exitCode: r.code,
+        signal: r.signal ?? null,
+        timedOut: r.timedOut === true,
+        timeoutMs: r.timeoutMs ?? null,
         durationSec: Math.round(r.durationMs / 1000),
         classification: rec.outcome,
         operands,
@@ -869,7 +883,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         wall: r.startedWall,
         cohort: usedCohort,
         candidateSha,
-        exit: { code: r.code, signal: r.signal, durationMs: r.durationMs, startedWall: r.startedWall, endedWall: r.endedWall },
+        exit: { code: r.code, signal: r.signal, timedOut: r.timedOut === true, timeoutMs: r.timeoutMs ?? null, durationMs: r.durationMs, startedWall: r.startedWall, endedWall: r.endedWall },
         tap: { matched: reasons.length === 0, red: (tap.fail ?? 0) > 0, summary: tap, reasons },
         slotResult: reasons.length === 0 ? 'pass' : 'fail',
         rawPath,
@@ -929,6 +943,9 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       candidateSha,
       countsToward: `167 requalification (D-13) slot ${slot}/20`,
       exitCode: r.code,
+      signal: r.signal ?? null,
+      timedOut: r.timedOut === true,
+      timeoutMs: r.timeoutMs ?? null,
       durationMs: r.durationMs,
       tap: { tests: tap.tests, pass: tap.pass, fail: tap.fail, skipped: tap.skipped ?? 0, cancelled: tap.cancelled ?? 0 },
       rawTail: stdout

@@ -5,6 +5,8 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.25.8] — 2026-12-10 — Phase 167: integrated qualification & ledger closure (v3.25.4→v3.25.7)
+
 ## [3.25.4] — 2026-12-09 — Release-identity heal for the Phase 165 gap-closure close (v3.25.3→v3.25.4)
 
 - Phase 165 gap closure landed (165-05 sealed-diagnosis Amendment 1 + mechanical re-grade; 165-06 retention fix + single authorized D89R-01 CI re-capture — honest negative, SC1 stays OPEN) with only diagnostics/evidence bytes; no product change.

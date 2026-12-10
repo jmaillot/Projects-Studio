@@ -65,10 +65,15 @@ Plans:
   3. The qualify-instrument regression suite (`test/qualify-gate-tools.test.mjs`, 122 cases) passes on the integrated candidate with at least one new case per REVIEW-01..06 fix
   4. No sealed v3.24 evidence bytes changed — `.planning/milestones/v3.24-phases/167-*/evidence/` remains append-only and untouched, verifiable by digest
 
-**Plans**: TBD
+**Plans**: 6 plans
 
 Plans:
-- [ ] 170-01: TBD
+- [ ] 170-01: format repair + HARD-01 pin hardening
+- [ ] 170-02: release identity 3.26.0 + allowance copy-forward + 169 dispositions
+- [ ] 170-03: gate run, row judge, sealed-evidence integrity proof
+- [ ] 170-04: re-freeze decision + REQUIREMENTS restatement + validation contract
+- [ ] 170-05: ROADMAP/STATE/PROJECT close
+- [ ] 170-06: tag v3.26.0 and publish confirmation
 
 ## Progress
 
@@ -79,4 +84,4 @@ Phases execute in numeric order: 168 → 169 → 170 (168 and 169 are independen
 |-------|----------------|--------|-----------|
 | 168. Qualify-Instrument Review Fixes | 5/5 | Complete    | 2026-12-10 |
 | 169. Webhook Hardening & Broken-Windows Disposition | 2/2 | Complete    | 2026-12-10 |
-| 170. Integrated Qualification Gate Closure | 0/? | Not started | - |
+| 170. Integrated Qualification Gate Closure | 0/6 | Not started | - |

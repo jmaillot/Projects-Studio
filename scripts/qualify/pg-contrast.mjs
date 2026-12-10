@@ -424,6 +424,11 @@ async function runBatch(flags) {
 
   let observed = 0;
   let notExercisable = 0;
+  /* WR-03: the exit status must match the rows — an observed run that is
+   * red, timed out or externally killed is a non-zero exit; only a clean
+   * observed cell (or the D-08 honest not-exercisable alternative) exits 0.
+   * The rows stay exactly as they were; only the exit code changes. */
+  const observedRows = [];
 
   /* (2) D-08 honest alternative: no DSN at all → every declared run is
      recorded not-exercisable with a reason, exit 0. With --run k the gate
@@ -433,6 +438,8 @@ async function runBatch(flags) {
   const dsn = dsnFromEnv();
   if (selectedRun && selectedRun.source === 'sqlite') {
     const result = runHarness(selectedRun, outDir, '');
+    const fields = contrastRunFields({ status: result.status, signal: result.signal, durationSec: result.durationSec, timedOut: result.timedOut });
+    observedRows.push(fields);
     append({
       kind: 'contrast',
       run: selectedRun.run,
@@ -441,7 +448,7 @@ async function runBatch(flags) {
       direction: selectedRun.direction,
       discriminates: selectedRun.discriminates,
       observed: true,
-      ...contrastRunFields({ status: result.status, signal: result.signal, durationSec: result.durationSec, timedOut: result.timedOut }),
+      ...fields,
       artifact: relToRoot(result.runsArtifact),
       stdioArtifact: relToRoot(result.stdioArtifact),
       sha256: sha256File(result.runsArtifact),
@@ -477,6 +484,8 @@ async function runBatch(flags) {
         for (const declaredRun of batchRuns) {
           const run = declaredRun.run ?? declaration.pairs.indexOf(declaredRun) + 1;
           const result = runHarness({ ...declaredRun, run }, outDir, dsn);
+          const fields = contrastRunFields({ status: result.status, signal: result.signal, durationSec: result.durationSec, timedOut: result.timedOut });
+          observedRows.push(fields);
           append({
             kind: 'contrast',
             run,
@@ -485,7 +494,7 @@ async function runBatch(flags) {
             direction: declaredRun.direction,
             discriminates: declaredRun.discriminates,
             observed: true,
-            ...contrastRunFields({ status: result.status, signal: result.signal, durationSec: result.durationSec, timedOut: result.timedOut }),
+            ...fields,
             artifact: relToRoot(result.runsArtifact),
             stdioArtifact: relToRoot(result.stdioArtifact),
             sha256: sha256File(result.runsArtifact),
@@ -522,7 +531,11 @@ async function runBatch(flags) {
   console.log(
     `pg-contrast: ${observed} observed / ${notExercisable} not-exercisable of ${declaration.runs} declared run(s)${selectedRun ? ` (selector --run ${selectedRun.run})` : ''} — rows appended to ${relToRoot(rowsPath)}`,
   );
-  return 0;
+  /* WR-03: return 1 when any observed row is not clean — a wrapper that
+   * trusts the exit status can tell "one contrast cell proven" from "one
+   * contrast cell timed out / red". */
+  const allObservedClean = observedRows.every(r => r.exitCode === 0 && r.timedOut !== true && !r.reason);
+  return allObservedClean ? 0 : 1;
 }
 
 /* Redaction audit (T-167-20): scans every *.jsonl / *.md under the target,

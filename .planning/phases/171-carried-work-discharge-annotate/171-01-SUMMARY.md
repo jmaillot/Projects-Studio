@@ -81,8 +81,8 @@ Four carried workstreams discharged on measured evidence in one closure record, 
 - `npx eslint .` → no output, **exit 0**, at `a5c3b0aab7d77cbb4e6d35435b2c538069075dea` (pre-edit).
 - Full suite at final commit: **3576 tests, 3542 pass, 0 fail, 34 skipped, exit 0**.
 - `node --test test/i18n-shell.test.mjs test/i18n-toast.test.mjs` → 30 pass / 0 fail (pins 634/96/64 + verb triple unchanged).
-- Tag `v3.26.2` → landing commit `407a9ced` (annotated, pushed).
-- `docker-publish` job conclusion (run `48659835433`, headBranch `v3.26.2`): **success**.
+- Tag `v3.26.2` → landing commit `407a9ced` (annotated, pushed); `docker-publish` (run `48659835433`): **success**.
+- Heal tag `v3.26.3` → commit `2acd79c2` (annotated, pushed, owner-approved); `docker-publish` (run `48663315580`): **success**.
 - Zero-byte gate `git diff --stat v3.26.1..HEAD -- server.js src export mcp.js` → empty at every checkpoint and at the landing commit.
 
 ## Commits
@@ -102,7 +102,9 @@ Four carried workstreams discharged on measured evidence in one closure record, 
 
 ## Deviations from Plan
 
-None - plan executed exactly as written. (The Task-3 commit split noted above is bookkeeping mechanics, not a plan deviation: the plan requires the tag to land on a tree carrying 3.26.2 + the CHANGELOG heading, which it does.)
+**[Rule 1 - Missing critical] Reason-string clause missed** — Found during: verification (W1) | Issue: the planned `; v3.26.2 carries the Phase 171 …` clause was never appended to `test/release-identity.test.mjs`'s reason string (the edit pattern missed; the gate stayed green since it asserts version equality only) | Fix: owner-approved heal — clause appended, `npm version 3.26.3`, CHANGELOG heal entry, annotated tag `v3.26.3` pushed, `docker-publish` success (run `48663315580`) | Files modified: `test/release-identity.test.mjs`, `package.json`, `package-lock.json`, `CHANGELOG.md` | Verification: `release-identity` 2/2 green, prettier green, zero-byte diff empty | Commit `2d3415d4`, tag `v3.26.3`.
+
+**Total deviations:** 1 auto-fixed (missing append-only clause). **Impact:** none on behavior; cost one heal tag (v3.26.3) and one image republish, both recorded in the closure record's heal section.
 
 ## Issues Encountered
 

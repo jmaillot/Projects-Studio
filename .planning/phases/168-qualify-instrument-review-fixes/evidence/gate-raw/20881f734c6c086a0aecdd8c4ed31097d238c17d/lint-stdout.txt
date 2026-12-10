@@ -1,0 +1,19 @@
+
+> projects-studio@3.25.9 lint
+> eslint .
+
+
+/home/jmaillot/Projects/Projects-Studio/.planning/milestones/v3.24-phases/162-flk-03-owned-listener-boot/diagnostics/audit.mjs
+  40:7  error  'CASE_NAME' is assigned a value but never used. Allowed unused vars must match /^_/u  no-unused-vars
+
+/home/jmaillot/Projects/Projects-Studio/.planning/milestones/v3.24-phases/162-flk-03-owned-listener-boot/diagnostics/capture.mjs
+  34:10  error  'fileURLToPath' is defined but never used. Allowed unused vars must match /^_/u  no-unused-vars
+
+/home/jmaillot/Projects/Projects-Studio/.planning/milestones/v3.24-phases/162-flk-03-owned-listener-boot/diagnostics/driver.mjs
+  47:7  error  'RAW_ROOT' is assigned a value but never used. Allowed unused vars must match /^_/u  no-unused-vars
+
+/home/jmaillot/Projects/Projects-Studio/test/qualify-gate-tools.test.mjs
+  1646:7  error  'GATE_SCRIPT' is assigned a value but never used  no-unused-vars
+
+✖ 4 problems (4 errors, 0 warnings)
+

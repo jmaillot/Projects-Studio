@@ -121,7 +121,7 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | In Progress|  |
+| 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | Complete | 2026-12-10 |
 | 172. Start/Stop Timer & Admission Policy Read | v3.27 | 0/TBD | Not started | - |
 | 173. Token-Gate Per-Route Pins | v3.27 | 0/TBD | Not started | - |
 | 174. Reopen Evidence at the Sealed Candidate | v3.27 | 0/TBD | Not started | - |

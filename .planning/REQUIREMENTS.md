@@ -21,7 +21,7 @@
 
 ### Process (closure, no product bytes)
 - [x] **PROC-01**: AGENTS.md release-tagging rule is amended: code-bearing pushes to `main` require a release tag; `.planning`-only pushes are exempt; the exemption's boundary is stated (any change outside `.planning/`, including AGENTS.md itself, is code-bearing for tagging purposes)
-- [x] **PROC-02**: ESLint closure recorded: the v3.18 "accepted errors" were repaired by the v3.24 sweep (measured exit 0 at `ba53609a`); terminal annotation with commit pointers, zero edits
+- [x] **PROC-02**: ESLint closure recorded: the v3.18 "accepted errors" were repaired by the v3.24 sweep (measured exit 0 at `ba53609a`); terminal annotation with commit pointers, zero edits — the closure record corrects the attribution: the measured repair commit is `36afd1a6` (v3.18.2 era), not the v3.24 diagnostics sweep
 - [x] **PROC-03**: v3.17 wiki debt adjudicated item-by-item in a terminal record — discharged items closed with pointers, live items (`switcherTarget` is live code, not dead) marked as such; zero edits
 
 ### Qualification (evidence)

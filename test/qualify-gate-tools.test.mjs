@@ -28,6 +28,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { appendRedacted, executeSlot } from '../scripts/qualify/lane-runner.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = path.join(ROOT, 'test', 'fixtures', 'qualify');
@@ -1088,4 +1089,102 @@ test('REVIEW-01: --require-no-retries is rejected and the retry-marker refusal s
   assert.equal(refused.code, 1, `expected exit 1, got ${refused.code}\n${refused.err}`);
   assert.ok(refused.err.includes('PROOF_GATE_REFUSED'), refused.err);
   assert.ok(refused.err.includes('replaced marker present'), `expected "replaced marker present" in:\n${refused.err}`);
+});
+
+/* ------------------------------------------------------------------
+   168 REVIEW-02 (IN-03): the redaction gate is ONE hoisted honest-stop
+   guard. Every durable lane row goes through the appendRedacted helper
+   (D-02): a violation is reported and returns 1 — never thrown, never
+   appended — and the caller returns 1, so a refused batch is an honest
+   stop (report written, previously appended rows retained) and can
+   never exit 0. The one-behaviour property is also pinned structurally:
+   exactly one assertRedacted call site survives in lane-runner.mjs, so
+   a later edit cannot guard five sites and miss the sixth.
+ * ---------------------------------------------------------------- */
+test('REVIEW-02: appendRedacted is the single honest-stop guard — a violation retains rows and never exits 0', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review02-'));
+  const rowsAbs = path.join(dir, 'rows.jsonl');
+  try {
+    // (a) A clean row appends: helper returns 0, exactly one line on disk.
+    const cleanRc = appendRedacted(rowsAbs, { kind: 'clean', note: 'REVIEW-02 clean row' });
+    assert.equal(cleanRc, 0, 'a clean row must return 0');
+    const lines = () => fs.readFileSync(rowsAbs, 'utf8').trim().split('\n');
+    assert.equal(lines().length, 1, 'exactly one row on disk after a clean append');
+
+    // (b) A row carrying a bare 36-char UUID-shaped string is refused:
+    // the helper returns 1 (honest stop — the caller returns 1, never
+    // exit 0), the previously appended row is retained, the offending
+    // row is never appended, and the refusal is REPORTED with a
+    // lane-runner: prefix rather than thrown (T-168-04/T-168-05).
+    const poisonedRef = '12345678-1234-5678-9abc-1234567890ef';
+    const origError = console.error;
+    let refusal = '';
+    console.error = (...args) => {
+      refusal += args.map(String).join(' ');
+    };
+    let refusedRc;
+    try {
+      refusedRc = appendRedacted(rowsAbs, { kind: 'poisoned', ref: poisonedRef });
+    } finally {
+      console.error = origError;
+    }
+    assert.equal(refusedRc, 1, 'a redaction violation must return 1 (honest stop), never throw and never exit 0');
+    assert.equal(lines().length, 1, 'rows already on disk are retained — nothing appended for the offending row');
+    assert.ok(!fs.readFileSync(rowsAbs, 'utf8').includes(poisonedRef), 'the raw identifier never reaches the durable file');
+    assert.ok(refusal.startsWith('lane-runner:'), `the refusal must be reported with a lane-runner: prefix, got: ${refusal}`);
+    assert.ok(refusal.includes('redaction violation'), `the refusal must name the redaction gate, got: ${refusal}`);
+
+    // (c) The one-behaviour property, structural: exactly one
+    // assertRedacted call site survives in lane-runner.mjs (D-02) —
+    // a second site would let a later edit guard five sites and miss
+    // the sixth, reintroducing the unguarded throw.
+    const source = fs.readFileSync(path.join(ROOT, 'scripts', 'qualify', 'lane-runner.mjs'), 'utf8');
+    const callSites = source.match(/assertRedacted\(/g) ?? [];
+    assert.equal(callSites.length, 1, `exactly one assertRedacted call site must survive (the helper body), found ${callSites.length}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/* ------------------------------------------------------------------
+   168 REVIEW-03 (IN-04): executeSlot closes the parent-side stdout and
+   stderr descriptors AFTER the child exits (D-03) — never before, so
+   the child's raw logs stay the complete evidence substrate (T-168-07).
+   A long runner process must show no per-slot descriptor growth in a
+   20-slot lane, and the close is idempotent and error-safe. Measured
+   live through /proc/self/fd; skips honestly on a platform without
+   procfs (the project's gate runs on Linux).
+ * ---------------------------------------------------------------- */
+test('REVIEW-03: executeSlot closes parent-side descriptors after exit', async t => {
+  if (!fs.existsSync('/proc/self/fd')) {
+    t.skip('no /proc/self/fd on this platform — the descriptor probe needs procfs');
+    return;
+  }
+  const slotDir = fs.mkdtempSync(path.join(os.tmpdir(), 'review03-'));
+  try {
+    const fdCount = () => fs.readdirSync('/proc/self/fd').length;
+    const leakedInto = dir =>
+      fs.readdirSync('/proc/self/fd').filter(f => {
+        try {
+          return fs.readlinkSync(`/proc/self/fd/${f}`).startsWith(dir);
+        } catch {
+          return false; // a transient fd may vanish between readdir and readlink
+        }
+      });
+    const before = fdCount();
+    for (let i = 0; i < 6; i++) {
+      const r = await executeSlot({ argv: ['node', '-e', '0'], env: { PATH: process.env.PATH }, slotDir, label: `s${i}`, timeoutMs: 10_000 });
+      assert.equal(r.code, 0, `slot ${i} child exited cleanly`);
+      // The raw logs survive the close — the files the child wrote
+      // through the inherited handles are still on disk (an early close
+      // would truncate or break the evidence, T-168-07).
+      assert.ok(fs.existsSync(r.stdoutFile), 'stdout raw log retained on disk after the close');
+      assert.ok(fs.existsSync(r.stderrFile), 'stderr raw log retained on disk after the close');
+    }
+    const after = fdCount();
+    assert.equal(leakedInto(slotDir).length, 0, 'no descriptor may still point into the slot dir after six sequential slots');
+    assert.ok(after <= before + 1, `descriptor count grew by more than one across six slots (before=${before}, after=${after}) — readdir itself consumes one`);
+  } finally {
+    fs.rmSync(slotDir, { recursive: true, force: true });
+  }
 });

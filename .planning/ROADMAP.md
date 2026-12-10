@@ -9,7 +9,7 @@
 
 - [x] **Phase 168: Qualify-Instrument Review Fixes** - Resolve the six info-severity REVIEW.md findings (IN-02..07) in the scripts/qualify instruments, each with a named regression case in the 122-case suite (completed 2026-12-10)
 - [x] **Phase 169: Webhook Hardening & Broken-Windows Disposition** - Timing-safe token compare on the webhook test route, and a terminal adjudication of every open broken-windows ledger entry (completed 2026-12-10)
-- [ ] **Phase 170: Integrated Qualification Gate Closure** - Re-freeze the ordinary-gate baseline on the final integrated candidate and close the milestone with the qualify-instrument suite green
+- [x] **Phase 170: Integrated Qualification Gate Closure** - Re-freeze the ordinary-gate baseline on the final integrated candidate and close the milestone with the qualify-instrument suite green (completed 2026-12-10)
 
 ## Phase Details
 
@@ -60,31 +60,31 @@ Plans:
 **Depends on**: Phase 168, Phase 169
 **Requirements**: QUAL-01
 **Success Criteria** (what must be TRUE):
-  1. The ordinary gate is clean on the final integrated candidate — observed at **3528 tests / 3494 pass / 0 fail / 34 skipped, exit 0**, or honestly re-frozen at new observed figures with the skip multiset explained against the frozen reference (named allowance stated)
+  1. The ordinary gate is clean on the final integrated candidate — observed at **3528 tests / 3494 pass / 0 fail / 34 skipped, exit 0**, or honestly re-frozen at new observed figures with the skip multiset explained against the frozen reference (named allowance stated) [observed at the gate row: **3576 tests / 3542 pass / 0 fail / 34 skipped, exit 0** — re-frozen honestly per the named allowance (+2 / −1, digest `7b68e6aa…`), see `170-DECISION-Q1.md`]
   2. Lint, format and build all exit 0 on the same candidate
-  3. The qualify-instrument regression suite (`test/qualify-gate-tools.test.mjs`, 122 cases) passes on the integrated candidate with at least one new case per REVIEW-01..06 fix
+  3. The qualify-instrument regression suite (`test/qualify-gate-tools.test.mjs`, 122 cases) passes on the integrated candidate with at least one new case per REVIEW-01..06 fix [correction at close: the figure beside `test/qualify-gate-tools.test.mjs` is **84** cases (the five qualify suites total **145**; `122` was the five-suite total at tag `v3.25.9`), see `170-DECISION-Q1.md`]
   4. No sealed v3.24 evidence bytes changed — `.planning/milestones/v3.24-phases/167-*/evidence/` remains append-only and untouched, verifiable by digest
 
-**Plans**: 6 plans
+**Plans**: 6/6 plans complete
 
 Plans:
 **Wave 1**
-- [ ] 170-01: format repair + HARD-01 pin hardening
+- [x] 170-01: format repair + HARD-01 pin hardening
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 170-02: release identity 3.26.0 + allowance copy-forward + 169 dispositions
+- [x] 170-02: release identity 3.26.0 + allowance copy-forward + 169 dispositions
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 170-03: gate run, row judge, sealed-evidence integrity proof
+- [x] 170-03: gate run, row judge, sealed-evidence integrity proof
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 170-04: re-freeze decision + REQUIREMENTS restatement + validation contract
+- [x] 170-04: re-freeze decision + REQUIREMENTS restatement + validation contract
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 170-05: ROADMAP/STATE/PROJECT close
+- [x] 170-05: ROADMAP/STATE/PROJECT close
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 170-06: tag v3.26.0 and publish confirmation
+- [x] 170-06: tag v3.26.0 and publish confirmation
 
 ## Progress
 
@@ -95,4 +95,4 @@ Phases execute in numeric order: 168 → 169 → 170 (168 and 169 are independen
 |-------|----------------|--------|-----------|
 | 168. Qualify-Instrument Review Fixes | 5/5 | Complete    | 2026-12-10 |
 | 169. Webhook Hardening & Broken-Windows Disposition | 2/2 | Complete    | 2026-12-10 |
-| 170. Integrated Qualification Gate Closure | 0/6 | Not started | - |
+| 170. Integrated Qualification Gate Closure | 6/6 | Complete    | 2026-12-10 |

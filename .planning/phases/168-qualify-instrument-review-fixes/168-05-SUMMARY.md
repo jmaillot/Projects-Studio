@@ -115,3 +115,9 @@ None — all shipped surface matches the plan's `<threat_model>`; the mitigation
 - Do not touch (verified truths preserved, read as context only): runLane redaction rows/`appendRedacted`, the SC-3 fd-closure behaviour of `executeSlot` (the latch keeps descriptor closure and the post-spawn pid-bearing error branch), `proof-gate.mjs`, `audit-sc1.mjs`.
 - The `killSignal` option on both bounded helpers is a documented test seam (T-168-19): production call sites never pass it, and the cases assert the default is the hard `'SIGKILL'` bound, so the seam cannot silently become the production path.
 - Existing case-name note: the two pre-existing `REVIEW-04:` case names still say "SIGTERM" (kept unchanged per plan — their honest-row claim still holds); the recorded signals inside them are now `SIGKILL`.
+
+## Self-Check: PASSED
+
+- All 5 touched/created files exist on disk (4 source/test files + SUMMARY.md).
+- All 4 commits exist in history: 15582688 (Task 1), b9d2d3ec (Task 2), 7e429cd2 (Task 3), bd90a1e4 (SUMMARY).
+- Working tree contains only the pre-existing `.planning/STATE.md` orchestrator tracking modification — no executor artifact left uncommitted.

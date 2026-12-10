@@ -21,7 +21,7 @@ created: "2026-12-10"
 |----------|-------|
 | **Framework** | node:test (native test runner), Playwright-style e2e scripts |
 | **Config file** | package.json scripts (`npm test`, `npm run e2e:wiki`) |
-| **Quick run command** | `npm test -- test/release-identity.test.mjs test/wiki-i18n.test.mjs` |
+| **Quick run command** | `node --test test/release-identity.test.mjs test/wiki-phase-gate.test.mjs` (the `npm test` script hard-codes `test/*.test.mjs`, so `npm test -- <files>` cannot narrow the suite) |
 | **Full suite command** | `npm test` |
 | **Estimated runtime** | ~120 seconds (full suite); ~10 s for the two targeted gates |
 
@@ -29,7 +29,7 @@ created: "2026-12-10"
 
 ## Sampling Rate
 
-- **After every task commit:** Run `npm test -- test/release-identity.test.mjs test/wiki-i18n.test.mjs`
+- **After every task commit:** Run `node --test test/release-identity.test.mjs test/wiki-phase-gate.test.mjs` (never `npm test -- <files>` — the script's own `test/*.test.mjs` glob already claims the run, so extra args add cases instead of narrowing)
 - **After every plan wave:** Run `npm test`
 - **Before `/gsd-verify-work`:** Full suite must be green
 - **Max feedback latency:** 120 seconds
@@ -60,7 +60,7 @@ created: "2026-12-10"
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
-| Release tag publish triggers docker-publish | PROC-01 | Requires `git push origin v*` and GitHub Actions run | After the phase's tag push, confirm `gh run list --limit 1` shows `docker-publish` success |
+| Release tag publish triggers docker-publish | PROC-01 | Requires `git push origin v*` and GitHub Actions run | After the phase's tag push, select the TAG run explicitly — `gh run list --limit 10 --json headBranch,conclusion,jobs`, take the entry whose `headBranch` is the tag name — and confirm its `docker-publish` job succeeded. `--limit 1` can return the `main`-push run for the same commit, whose conclusion says nothing about publishing |
 
 ---
 

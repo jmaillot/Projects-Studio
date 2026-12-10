@@ -1264,7 +1264,7 @@ test('REVIEW-04: gate commands carry a bounded timeout and a SIGTERM is recorded
    could catch or ignore. Plan 168-05 replaces it with a hard SIGKILL
    bound, so the live kill signal and the recorded signal are SIGKILL.)
  * ---------------------------------------------------------------- */
-test('REVIEW-04: the pg-contrast harness is bounded at the slot timeout and records SIGTERM honestly', () => {
+test('REVIEW-04: the pg-contrast harness is bounded at the slot timeout and records SIGKILL honestly', () => {
   // (a) The bound is the D-04 value, fixed in code as a literal.
   assert.equal(HARNESS_TIMEOUT_MS, 240_000, 'the harness bound is the D-04 value, 240_000 ms');
 
@@ -1297,7 +1297,7 @@ test('REVIEW-04: the pg-contrast harness is bounded at the slot timeout and reco
   // never green. The helper's timedOut is threaded through — the caller
   // verdict is authoritative over status (MAJ-03).
   const timed = contrastRunFields({ status: r.status, signal: r.signal, durationSec: 0.2, timedOut: r.timedOut });
-  assert.equal(timed.timedOut, true, 'a SIGTERM outcome is marked timedOut');
+  assert.equal(timed.timedOut, true, 'a SIGKILL outcome is marked timedOut');
   assert.equal(typeof timed.reason, 'string', 'a timed-out run carries a reason');
   assert.match(timed.reason, /timeout/, 'the reason names the timeout');
   assert.match(timed.reason, /240000/, 'the reason names the slot bound (240000 ms)');

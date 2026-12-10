@@ -92,6 +92,14 @@ export const GATE_COMMANDS = Object.freeze([
   Object.freeze({ name: 'test', display: 'npm test', args: ['test'] }),
 ]);
 
+/* D-04 (REVIEW-04, IN-05): the bounded-timeout policy for all four gate
+ * commands. Fixed in code — deliberately NOT flag- or env-configurable, so
+ * an unbounded regression cannot be papered over with a knob. A child
+ * still running at this bound is SIGTERMed by spawnSync and recorded as
+ * an explicit timeout row (never an anonymous green), and the run ends
+ * with a verdict, never a hang. */
+export const GATE_CMD_TIMEOUT_MS = 900_000;
+
 /* Preflight families: every optional-backend opt-in and every WAL/FLK
  * instrumentation variable must be unset (the gate is uninstrumented). */
 const PREFLIGHT_PREFIXES = [/^MINIO_/, /^VSFTPD_/, /^SAMBATEST_/, /^GSD_WAL_TRACE/, /^GSD_164_TRACE/];
@@ -277,34 +285,84 @@ export function d06AttestationFor({ footer, testStdout }) {
   return { attestation: `NOT EMPTY — ${marks.length} failure/cancel mark(s) observed during the gate run`, marks };
 }
 
+/* (b) one bounded spawn helper for every gate child (D-04). Normalizes the
+ * spawnSync outcome to a fixed shape: `timedOut` is true when the child was
+ * killed at its bound (ETIMEDOUT error code or SIGTERM signal), `errorCode`
+ * carries `error.code` (or null), `hadError` records bare error presence
+ * (backing the gate's exact `status ?? (error ? -1 : null)` exitCode rule),
+ * and `timeoutMs` echoes the bound actually applied — the field
+ * `commandHygiene` and the gate row render from. */
+export function runBoundedCommand({
+  bin = 'npm',
+  args,
+  cwd = REPO_ROOT,
+  timeoutMs = GATE_CMD_TIMEOUT_MS,
+  encoding = 'utf8',
+  maxBuffer = 64 * 1024 * 1024,
+}) {
+  const started = Date.now();
+  const r = spawnSync(bin, args, { cwd, encoding, maxBuffer, timeout: timeoutMs });
+  return {
+    status: r.status,
+    signal: r.signal ?? null,
+    stdout: r.stdout ?? '',
+    stderr: r.stderr ?? '',
+    durationMs: Date.now() - started,
+    timedOut: r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM',
+    errorCode: r.error?.code ?? null,
+    hadError: Boolean(r.error),
+    timeoutMs,
+  };
+}
+
 /* (b) the four fixed commands — four separate child processes, argv arrays
- * only, raw output retained with digests. */
+ * only, raw output retained with digests. Every child is bounded by
+ * GATE_CMD_TIMEOUT_MS through runBoundedCommand; a timed-out command keeps
+ * the existing exitCode semantics (`status ?? (error ? -1 : null)`, so a
+ * timeout is exitCode -1 — never green) and carries additive `timedOut` /
+ * `timeoutMs` fields for the honest row. */
 export function runGateCommands({ rawDir, cwd = REPO_ROOT }) {
   fs.mkdirSync(rawDir, { recursive: true });
   const results = [];
   for (const cmd of GATE_COMMANDS) {
-    const started = Date.now();
-    const r = spawnSync('npm', cmd.args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    const durationMs = Date.now() - started;
+    const r = runBoundedCommand({ bin: 'npm', args: cmd.args, cwd });
     const stdoutPath = path.join(rawDir, `${cmd.name}-stdout.txt`);
     const stderrPath = path.join(rawDir, `${cmd.name}-stderr.txt`);
-    fs.writeFileSync(stdoutPath, r.stdout ?? '');
-    fs.writeFileSync(stderrPath, r.stderr ?? '');
+    fs.writeFileSync(stdoutPath, r.stdout);
+    fs.writeFileSync(stderrPath, r.stderr);
     results.push({
       name: cmd.name,
       display: cmd.display,
-      exitCode: r.status ?? (r.error ? -1 : null),
-      signal: r.signal ?? null,
-      durationMs,
-      stdout: r.stdout ?? '',
-      stderr: r.stderr ?? '',
+      exitCode: r.status ?? (r.hadError ? -1 : null),
+      signal: r.signal,
+      durationMs: r.durationMs,
+      stdout: r.stdout,
+      stderr: r.stderr,
       stdoutPath,
       stderrPath,
-      stdoutSha256: sha256Hex(r.stdout ?? ''),
-      stderrSha256: sha256Hex(r.stderr ?? ''),
+      stdoutSha256: sha256Hex(r.stdout),
+      stderrSha256: sha256Hex(r.stderr),
+      timedOut: r.timedOut,
+      timeoutMs: r.timeoutMs,
     });
   }
   return results;
+}
+
+/* The hygiene map for the receipt and the gate row (T-168-10): the ordinary
+ * shape stays `exit <code> (<signal>)`; a child killed at its bound (D-04)
+ * reads `exit <code> (SIGTERM after <timeoutMs>ms timeout)` so the receipt
+ * distinguishes an explicit timeout from an anonymous red. A timed-out
+ * command can never be read as green. */
+export function commandHygiene(results) {
+  return Object.fromEntries(
+    results.map(r => [
+      r.name,
+      r.timedOut
+        ? `exit ${r.exitCode} (${r.signal ?? 'SIGTERM'} after ${r.timeoutMs ?? GATE_CMD_TIMEOUT_MS}ms timeout)`
+        : `exit ${r.exitCode}${r.signal ? ` (${r.signal})` : ''}`,
+    ]),
+  );
 }
 
 let sqliteVersionCache = null;
@@ -482,7 +540,7 @@ export async function main(argv) {
     return 1;
   }
 
-  const hygiene = Object.fromEntries(results.map(r => [r.name, `exit ${r.exitCode}${r.signal ? ` (${r.signal})` : ''}`]));
+  const hygiene = commandHygiene(results);
   const row = buildGateRow({
     candidateSha,
     footer,

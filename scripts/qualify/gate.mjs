@@ -110,12 +110,7 @@ const EVIDENCE_OUT = path.join(WRITE_ROOT, 'evidence');
 const MANIFEST_OUT = path.join(EVIDENCE_OUT, '167-EVIDENCE-MANIFEST.jsonl');
 const GATE_MD_OUT = path.join(WRITE_ROOT, '167-GATE.md');
 const RAW_DIR_DEFAULT = path.join(EVIDENCE_OUT, 'gate-raw');
-const SKIP_REFERENCE_PATH = path.join(
-  resolvePhaseDir('160-evidence-intake-baseline-freeze'),
-  'evidence',
-  'skip-reference',
-  'skip-multiset-33.txt',
-);
+const SKIP_REFERENCE_PATH = path.join(resolvePhaseDir('160-evidence-intake-baseline-freeze'), 'evidence', 'skip-reference', 'skip-multiset-33.txt');
 
 /* CR-03: the archive guard — a resolved path inside the milestone tree
  * (or the tree itself) is a write into git-tracked, preserved evidence. */
@@ -168,7 +163,7 @@ export function usageText() {
     '                       asserted, never assumed)',
     '  --out <dir>          raw-output directory (default: <write-root>/evidence/',
     '                       gate-raw/<candidateSha>/ — per-candidate, so a re-run',
-    '                       never truncates a prior candidate\'s evidence)',
+    "                       never truncates a prior candidate's evidence)",
     '  --manifest <file>    the evidence-manifest jsonl the gate row is appended to',
     '                       (default: <write-root>/evidence/167-EVIDENCE-MANIFEST.jsonl)',
     '  --receipt <file>     the rendered GATE.md receipt path (default:',

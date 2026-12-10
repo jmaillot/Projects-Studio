@@ -29,7 +29,16 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { appendRedacted, executeSlot, main as laneRunnerMain, resolveLaneTargets, slotExit } from '../scripts/qualify/lane-runner.mjs';
-import { GATE_CMD_TIMEOUT_MS, buildGateRow, commandHygiene, gateAllGreen, gateExitCode, parseAllowance, preflightProblems, runBoundedCommand } from '../scripts/qualify/gate.mjs';
+import {
+  GATE_CMD_TIMEOUT_MS,
+  buildGateRow,
+  commandHygiene,
+  gateAllGreen,
+  gateExitCode,
+  parseAllowance,
+  preflightProblems,
+  runBoundedCommand,
+} from '../scripts/qualify/gate.mjs';
 import { HARNESS_TIMEOUT_MS, contrastRunFields, runBoundedNode } from '../scripts/qualify/pg-contrast.mjs';
 import { LANES, auditLane, laneMdSection } from '../scripts/qualify/audit-sc1.mjs';
 
@@ -958,8 +967,12 @@ test('CR-01 hardening: ANY upstream phase evidence manifest is refused as --out 
   }
   // The real sealed ledgers on disk are byte-untouched: refusal happens
   // before any write, and the guard never reads or mutates the target.
-  const before163 = sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/milestones/v3.24-phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl')));
-  const before164 = sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/milestones/v3.24-phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl')));
+  const before163 = sha256Hex(
+    fs.readFileSync(path.join(ROOT, '.planning/milestones/v3.24-phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl')),
+  );
+  const before164 = sha256Hex(
+    fs.readFileSync(path.join(ROOT, '.planning/milestones/v3.24-phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl')),
+  );
   await retireMain(retireArgs({ out: '.planning/milestones/v3.24-phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl' }));
   await retireMain(retireArgs({ out: '.planning/milestones/v3.24-phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl' }));
   assert.equal(
@@ -1077,10 +1090,7 @@ test('REVIEW-01: --require-no-retries is rejected and the retry-marker refusal s
   // whose message names it as an unknown argument — never silent acceptance.
   const rejected = await runProofGate(['--lane', 'flk-04', '--require-no-retries', '--file', fixture]);
   assert.equal(rejected.code, 2, `expected exit 2, got ${rejected.code}\n${rejected.err}`);
-  assert.ok(
-    rejected.err.includes('unknown argument "--require-no-retries"'),
-    `stderr must name the token as an unknown argument:\n${rejected.err}`,
-  );
+  assert.ok(rejected.err.includes('unknown argument "--require-no-retries"'), `stderr must name the token as an unknown argument:\n${rejected.err}`);
   // (2) The documented surface agrees with the enforced one: --help no
   // longer lists the removed flag.
   const help = await runProofGate(['--help']);
@@ -1228,9 +1238,7 @@ test('REVIEW-04: gate commands carry a bounded timeout and a SIGTERM is recorded
 
   // (c) The hygiene surface names the timeout — never an anonymous red
   // (T-168-10): signal, and the exact bound actually applied.
-  const timed = commandHygiene([
-    { name: 'probe', exitCode: r.status ?? -1, signal: r.signal, timedOut: r.timedOut, timeoutMs: r.timeoutMs },
-  ]);
+  const timed = commandHygiene([{ name: 'probe', exitCode: r.status ?? -1, signal: r.signal, timedOut: r.timedOut, timeoutMs: r.timeoutMs }]);
   assert.match(timed.probe, /timeout/, `the timed-out hygiene string must name the timeout, got: ${timed.probe}`);
   assert.match(timed.probe, /SIGKILL/, 'the timed-out hygiene string names the signal actually sent (SIGKILL)');
   assert.match(timed.probe, /150ms/, 'the timed-out hygiene string names the bound actually applied');
@@ -1498,7 +1506,10 @@ test('REVIEW-04: a timed-out gate command is never green', () => {
   assert.equal(ignoring.signal, 'SIGKILL', 'the production default kills with SIGKILL');
   assert.equal(ignoring.status, null, 'a SIGKILLed child has no exit status');
   assert.equal(gateExitCode(ignoring), -1, 'a hard-bound kill records exitCode -1');
-  assert.ok(ignoring.durationMs < 5000, `the SIGKILL bound must not overrun: took ${ignoring.durationMs}ms (the advisory SIGTERM bound overran a 300ms bound by 4038ms)`);
+  assert.ok(
+    ignoring.durationMs < 5000,
+    `the SIGKILL bound must not overrun: took ${ignoring.durationMs}ms (the advisory SIGTERM bound overran a 300ms bound by 4038ms)`,
+  );
 
   // (c) The negative control: an ordinary green result is still green —
   // the verdict is not vacuously false.
@@ -1533,14 +1544,17 @@ test('REVIEW-04: a timed-out gate command is never green', () => {
    the helper's in-memory result — the probes are node -e children
    only, and the `killSignal` option is a TEST SEAM ONLY.
  * ---------------------------------------------------------------- */
-test('REVIEW-04: the pg-contrast harness threads the helper\'s timedOut and a timed-out row is never clean', () => {
+test("REVIEW-04: the pg-contrast harness threads the helper's timedOut and a timed-out row is never clean", () => {
   // (a) The production default is hard: a SIGTERM-ignoring child dies
   // AT the bound — SIGKILL cannot be caught or ignored.
   const ignoring = runBoundedNode(['-e', 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'], { timeoutMs: 200 });
   assert.equal(ignoring.timedOut, true, 'a harness child killed at its bound is reported timedOut');
   assert.equal(ignoring.signal, 'SIGKILL', 'the production default kills with SIGKILL');
   assert.equal(ignoring.status, null, 'a SIGKILLed child has no exit status');
-  assert.ok(ignoring.durationMs < 5000, `the SIGKILL bound must not overrun: took ${ignoring.durationMs}ms (the advisory SIGTERM bound overran a 300ms bound by 4038ms)`);
+  assert.ok(
+    ignoring.durationMs < 5000,
+    `the SIGKILL bound must not overrun: took ${ignoring.durationMs}ms (the advisory SIGTERM bound overran a 300ms bound by 4038ms)`,
+  );
 
   // (b) The CR-01-equivalent shape reproduced through the injection
   // seam: a harness child that catches SIGTERM and exits 0 — the only
@@ -1572,9 +1586,9 @@ test('REVIEW-04: the pg-contrast harness threads the helper\'s timedOut and a ti
   // match would pin nothing), and BOTH kind:'contrast' spread sites
   // forward `timedOut: result.timedOut` into contrastRunFields.
   const pgSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'qualify', 'pg-contrast.mjs'), 'utf8');
-  assert.match(pgSrc, /return\s*\{[^}]*timedOut:\s*child\.timedOut/, 'runHarness returns the helper\'s timedOut from its return block');
+  assert.match(pgSrc, /return\s*\{[^}]*timedOut:\s*child\.timedOut/, "runHarness returns the helper's timedOut from its return block");
   const spreadSites = pgSrc.match(/contrastRunFields\(\{[^}]*timedOut:\s*result\.timedOut[^}]*\}\)/g) ?? [];
-  assert.equal(spreadSites.length, 2, 'both kind:\'contrast\' spread sites pass timedOut: result.timedOut into contrastRunFields');
+  assert.equal(spreadSites.length, 2, "both kind:'contrast' spread sites pass timedOut: result.timedOut into contrastRunFields");
 });
 
 /* ------------------------------------------------------------------
@@ -1664,7 +1678,15 @@ function runLaneRunner(args) {
 }
 
 test('FIX-168 CR-01+WR-11: preflightProblems refuses every NODE_OPTIONS instrumentation vehicle, never an innocent flag', () => {
-  for (const vehicle of ['--import ./hook.mjs', '--require ./hook.js', '--require=./hook.js', '-r ./hook.js', '--loader ./l.mjs', '--experimental-loader ./l.mjs', '--max-old-space-size=4096 --loader ./l.mjs']) {
+  for (const vehicle of [
+    '--import ./hook.mjs',
+    '--require ./hook.js',
+    '--require=./hook.js',
+    '-r ./hook.js',
+    '--loader ./l.mjs',
+    '--experimental-loader ./l.mjs',
+    '--max-old-space-size=4096 --loader ./l.mjs',
+  ]) {
     const problems = preflightProblems({ NODE_OPTIONS: vehicle });
     assert.ok(problems.includes('NODE_OPTIONS'), `NODE_OPTIONS with "${vehicle}" must be flagged, got [${problems}]`);
   }
@@ -1726,7 +1748,14 @@ test('FIX-168 WR-01: a sign-swapped allowance entry is refused in both direction
 
 test('FIX-168 WR-02+IN-05: gateAllGreen is false on any red and on zero results; buildGateRow persists the verdict and commandExitCodes', () => {
   assert.equal(gateAllGreen([{ timedOut: false, exitCode: 0 }]), true, 'a single green is green');
-  assert.equal(gateAllGreen([{ timedOut: false, exitCode: 0 }, { timedOut: false, exitCode: 1 }]), false, 'one red command makes the gate red');
+  assert.equal(
+    gateAllGreen([
+      { timedOut: false, exitCode: 0 },
+      { timedOut: false, exitCode: 1 },
+    ]),
+    false,
+    'one red command makes the gate red',
+  );
   assert.equal(gateAllGreen([]), false, 'zero executed commands is a failure, never a vacuous green');
   const row = buildGateRow({
     candidateSha: 'a'.repeat(40),
@@ -1753,7 +1782,7 @@ test('FIX-168 WR-04+WR-13: lane rows record the bound facts — slotExit is time
   assert.equal(slotExit({ timedOut: false }), -1, 'a missing code falls back to -1');
   const laneSrc = fs.readFileSync(LANE_RUNNER, 'utf8');
   assert.ok(laneSrc.includes('exitCode: slotExit(r)'), 'wal-02/flk-06 rows record the exit code THROUGH slotExit');
-  assert.ok(laneSrc.includes('exit: { code: slotExit(r)'), 'the flk-04 exit block records the code THROUGH slotExit');
+  assert.ok(/exit: \{[^}]*code: slotExit\(r\)/s.test(laneSrc), 'the flk-04 exit block records the code THROUGH slotExit');
   assert.ok(laneSrc.includes('killed at the ${r.timeoutMs}ms slot bound'), 'a bound kill names itself in the problems list');
   assert.ok(laneSrc.includes('timedOut: r.timedOut === true'), 'rows carry the timedOut fact');
   assert.ok(laneSrc.includes('timeoutMs: r.timeoutMs ?? null'), 'rows carry the bound actually applied');
@@ -1816,7 +1845,20 @@ test('FIX-168 WR-15: an unexpected throw is a boundary refusal — exit 1, a ref
   try {
     const rowsDir = path.join(dir, 'rows-is-a-directory');
     fs.mkdirSync(rowsDir);
-    const r = await runLaneRunner(['--lane', 'flk-04', '--slots', '1', '--cohort', 'c', '--candidate', 'a'.repeat(40), '--rows', rowsDir, '--out', path.join(dir, 'out')]);
+    const r = await runLaneRunner([
+      '--lane',
+      'flk-04',
+      '--slots',
+      '1',
+      '--cohort',
+      'c',
+      '--candidate',
+      'a'.repeat(40),
+      '--rows',
+      rowsDir,
+      '--out',
+      path.join(dir, 'out'),
+    ]);
     assert.equal(r.code, 1, 'the direct CLI exits 1 through the boundary, not an unhandled rejection');
     assert.match(r.err, /lane-runner: refused — /, 'the refusal line names the underlying error');
     assert.ok(!r.err.includes('at '), 'no stack frames leak to the operator');

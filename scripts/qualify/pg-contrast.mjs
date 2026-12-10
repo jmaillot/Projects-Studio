@@ -235,10 +235,17 @@ function harnessEnv() {
 
 /* One bounded node-spawn helper for the harness child (D-04): the same
  * normalization rule as the gate's runBoundedCommand — `timedOut` is true
- * when the child was killed at its bound (ETIMEDOUT error code or SIGTERM
- * signal), `errorCode` carries `error.code` (or null), `hadError` records
- * bare error presence, and `timeoutMs` echoes the bound actually applied. */
-export function runBoundedNode(args, { timeoutMs = HARNESS_TIMEOUT_MS, cwd = REPO_ROOT, env } = {}) {
+ * when the child was killed at its bound (ETIMEDOUT error code, or a
+ * SIGTERM/SIGKILL signal), `errorCode` carries `error.code` (or null),
+ * `hadError` records bare error presence, and `timeoutMs` echoes the bound
+ * actually applied.
+ *
+ * The bound is hard (MAJ-02, mirroring gate.mjs): `killSignal` defaults to
+ * 'SIGKILL', which a child cannot catch or ignore, so a child that survives
+ * SIGTERM dies at the bound instead of overrunning it by seconds. The
+ * option is a TEST SEAM ONLY — production call sites never pass it — never
+ * a flag or environment surface (D-04). */
+export function runBoundedNode(args, { timeoutMs = HARNESS_TIMEOUT_MS, cwd = REPO_ROOT, env, killSignal = 'SIGKILL' } = {}) {
   const startedAtMs = Date.now();
   const r = spawnSync(process.execPath, args, {
     cwd,
@@ -246,6 +253,7 @@ export function runBoundedNode(args, { timeoutMs = HARNESS_TIMEOUT_MS, cwd = REP
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
     timeout: timeoutMs,
+    killSignal,
   });
   return {
     status: r.status,
@@ -253,7 +261,7 @@ export function runBoundedNode(args, { timeoutMs = HARNESS_TIMEOUT_MS, cwd = REP
     stdout: r.stdout ?? '',
     stderr: r.stderr ?? '',
     durationMs: Date.now() - startedAtMs,
-    timedOut: r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM',
+    timedOut: r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM' || r.signal === 'SIGKILL',
     errorCode: r.error?.code ?? null,
     hadError: Boolean(r.error),
     timeoutMs,
@@ -265,8 +273,9 @@ export function runBoundedNode(args, { timeoutMs = HARNESS_TIMEOUT_MS, cwd = REP
    GSD_WAL_TRACE_HOLD_MS=0 GSD_WAL_TRACE_OUT=<fresh path>
    GSD_WAL_TRACE_BACKEND=<source engine> node --test <harness>.
    The harness child is bounded by HARNESS_TIMEOUT_MS through
-   runBoundedNode (D-04) — a missing or wedged backend is SIGTERMed at
-   the bound instead of hanging the instrument. */
+   runBoundedNode (D-04) — a missing or wedged backend is killed at
+   the bound (SIGKILL since 168-05 hardened it) instead of hanging
+   the instrument. */
 function runHarness(declarationRun, outDir, dsn) {
   const stamp = String(declarationRun.run).padStart(2, '0');
   const runsArtifact = path.join(outDir, `contrast-run-${stamp}.runs.jsonl`);
@@ -303,9 +312,11 @@ function runHarness(declarationRun, outDir, dsn) {
     })}\n`,
   );
   return {
-    exitCode: child.status ?? -1,
+    exitCode: child.timedOut ? -1 : (child.status ?? -1),
     signal: child.signal,
     status: child.status,
+    timedOut: child.timedOut,
+    timeoutMs: child.timeoutMs,
     runsArtifact,
     stdioArtifact,
     durationSec,
@@ -327,17 +338,24 @@ function notExercisableRow(declarationRun, reason, candidate) {
   };
 }
 
-/* Row fields for an OBSERVED contrast run (T-168-10): a clean run keeps the
- * pre-168 field values (exitCode from `status ?? -1`, signal, durationSec)
- * plus an explicit `timedOut: false`; a run killed at its bound is marked
- * `timedOut: true` with a `reason` naming the bound and the signal — a
- * timeout must never be indistinguishable from an ordinary non-zero exit.
- * The not-exercisable row shape above is untouched: it is a different
- * honest outcome and never gains a timeout marker. */
-export function contrastRunFields({ status, signal, durationSec }, timeoutMs = HARNESS_TIMEOUT_MS) {
-  const timedOut = signal === 'SIGTERM';
-  const fields = { exitCode: status ?? -1, signal: signal ?? null, timedOut, durationSec };
-  if (timedOut) fields.reason = `harness killed by SIGTERM after ${timeoutMs}ms timeout (HARNESS_TIMEOUT_MS)`;
+/* Row fields for an OBSERVED contrast run (T-168-10): the caller's
+ * `timedOut` — the helper verdict threaded through runHarness — is
+ * AUTHORITATIVE over `status` (MAJ-03): a timed-out run is forced to
+ * `exitCode: -1` even when the child exited 0 after catching the kill
+ * signal, so it can never be written as a clean row. The signal checks
+ * (SIGTERM/SIGKILL) stay as a backstop for callers that cannot pass the
+ * flag. A clean run keeps the pre-168 field values exactly
+ * (`{ exitCode: 0, signal: null, timedOut: false, durationSec }`, no
+ * `reason` key); a run killed at its bound is marked `timedOut: true`
+ * with a `reason` naming the signal actually sent, the bound in
+ * milliseconds and the HARNESS_TIMEOUT_MS name — a timeout must never be
+ * indistinguishable from an ordinary non-zero exit. The not-exercisable
+ * row shape above is untouched: it is a different honest outcome and
+ * never gains a timeout marker. */
+export function contrastRunFields({ status, signal, durationSec, timedOut }, timeoutMs = HARNESS_TIMEOUT_MS) {
+  const isTimedOut = Boolean(timedOut) || signal === 'SIGTERM' || signal === 'SIGKILL';
+  const fields = { exitCode: isTimedOut ? -1 : (status ?? -1), signal: signal ?? null, timedOut: isTimedOut, durationSec };
+  if (isTimedOut) fields.reason = `harness killed by ${signal ?? 'SIGKILL'} after ${timeoutMs}ms timeout (HARNESS_TIMEOUT_MS)`;
   return fields;
 }
 
@@ -418,7 +436,7 @@ async function runBatch(flags) {
       direction: selectedRun.direction,
       discriminates: selectedRun.discriminates,
       observed: true,
-      ...contrastRunFields({ status: result.status, signal: result.signal, durationSec: result.durationSec }),
+      ...contrastRunFields({ status: result.status, signal: result.signal, durationSec: result.durationSec, timedOut: result.timedOut }),
       artifact: relToRoot(result.runsArtifact),
       stdioArtifact: relToRoot(result.stdioArtifact),
       sha256: sha256File(result.runsArtifact),
@@ -462,7 +480,7 @@ async function runBatch(flags) {
             direction: declaredRun.direction,
             discriminates: declaredRun.discriminates,
             observed: true,
-            ...contrastRunFields({ status: result.status, signal: result.signal, durationSec: result.durationSec }),
+            ...contrastRunFields({ status: result.status, signal: result.signal, durationSec: result.durationSec, timedOut: result.timedOut }),
             artifact: relToRoot(result.runsArtifact),
             stdioArtifact: relToRoot(result.stdioArtifact),
             sha256: sha256File(result.runsArtifact),

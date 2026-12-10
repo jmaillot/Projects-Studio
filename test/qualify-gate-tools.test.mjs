@@ -1259,6 +1259,10 @@ test('REVIEW-04: gate commands carry a bounded timeout and a SIGTERM is recorded
    contrastRunFields marks it and the reason names the bound and the
    signal; a clean outcome stays unmarked. No real harness, no
    Postgres, no writes — the probes are node -e children only.
+   (168-05 note: the pre-168-05 SIGTERM expectations below described
+   an ADVISORY bound — spawnSync's SIGTERM-only kill, which a child
+   could catch or ignore. Plan 168-05 replaces it with a hard SIGKILL
+   bound, so the live kill signal and the recorded signal are SIGKILL.)
  * ---------------------------------------------------------------- */
 test('REVIEW-04: the pg-contrast harness is bounded at the slot timeout and records SIGTERM honestly', () => {
   // (a) The bound is the D-04 value, fixed in code as a literal.
@@ -1280,25 +1284,26 @@ test('REVIEW-04: the pg-contrast harness is bounded at the slot timeout and reco
   assert.ok(pgSrc.includes("runBoundedNode(['--test', HARNESS]"), 'runHarness spawns through runBoundedNode');
   assert.ok(!pgSrc.includes("spawnSync(process.execPath, ['--test'"), 'no bare unbounded harness spawn survives');
 
-  // (d) Live probe with a deliberately short bound: same SIGTERM story
-  // through the harness helper.
+  // (d) Live probe with a deliberately short bound: same hard-bound
+  // story through the harness helper — the kill arrives as SIGKILL.
   const r = runBoundedNode(['-e', 'setTimeout(() => {}, 60000)'], { timeoutMs: 150 });
   assert.equal(r.timedOut, true, 'a harness child killed at its bound is reported timedOut');
-  assert.equal(r.signal, 'SIGTERM', 'the kill arrives as SIGTERM');
+  assert.equal(r.signal, 'SIGKILL', 'the kill arrives as SIGKILL — the hard bound');
   assert.equal(r.errorCode, 'ETIMEDOUT', 'spawnSync records the timeout as ETIMEDOUT');
   assert.ok(r.durationMs < 5000, `the probe must return in milliseconds, took ${r.durationMs}ms (child runtime was 60000ms)`);
 
   // (e) The observed row marks the timeout honestly (T-168-10): timedOut
   // plus a reason naming the slot bound and the signal; exitCode -1,
-  // never green.
-  const timed = contrastRunFields({ status: r.status, signal: r.signal, durationSec: 0.2 });
+  // never green. The helper's timedOut is threaded through — the caller
+  // verdict is authoritative over status (MAJ-03).
+  const timed = contrastRunFields({ status: r.status, signal: r.signal, durationSec: 0.2, timedOut: r.timedOut });
   assert.equal(timed.timedOut, true, 'a SIGTERM outcome is marked timedOut');
   assert.equal(typeof timed.reason, 'string', 'a timed-out run carries a reason');
   assert.match(timed.reason, /timeout/, 'the reason names the timeout');
   assert.match(timed.reason, /240000/, 'the reason names the slot bound (240000 ms)');
-  assert.match(timed.reason, /SIGTERM/, 'the reason names the signal');
+  assert.match(timed.reason, /SIGKILL/, 'the reason names the signal actually observed (SIGKILL)');
   assert.equal(timed.exitCode, -1, 'a timed-out run records exitCode -1, never green');
-  assert.equal(timed.signal, 'SIGTERM', 'the row carries the SIGTERM signal');
+  assert.equal(timed.signal, 'SIGKILL', 'the row carries the SIGKILL signal actually sent');
 
   // (f) A clean outcome stays unmarked — the pre-168 field values are
   // preserved exactly (exitCode from `status ?? -1`, no reason).
@@ -1504,4 +1509,64 @@ test('REVIEW-04: a timed-out gate command is never green', () => {
   const gateSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'qualify', 'gate.mjs'), 'utf8');
   assert.match(gateSrc, /exitCode:\s*gateExitCode\(/, 'runGateCommands computes exitCode through the gateExitCode helper');
   assert.match(gateSrc, /=\s*gateAllGreen\(results\)/, 'main computes allGreen through the gateAllGreen helper');
+});
+
+/* ------------------------------------------------------------------
+   168-05 REVIEW-04 (MAJ-03 + MAJ-02, harness side): the pg-contrast
+   harness threads the helper's timedOut and a timed-out row is never
+   clean. runHarness must return the bounded helper's own `timedOut`
+   (it dropped the field before — the CR-01-equivalent clean-row
+   defect), both kind:'contrast' spread sites must forward it, and
+   contrastRunFields must treat the caller verdict as authoritative
+   over `status`: an ETIMEDOUT-but-exited-0 harness is forced to
+   exitCode -1 with a reason naming the signal and the bound, never a
+   clean row. The production default kill signal is SIGKILL — a
+   SIGTERM-ignoring child dies at the bound (the old SIGTERM-only
+   bound was advisory and overran by seconds). The structural pins in
+   (d) are anchored: the bare text `timedOut: child.timedOut` already
+   exists in the contrast-stdio artifact body, so the runHarness pin
+   is anchored to its return block and the spread-site pin counts
+   BOTH call sites. No real harness, no Postgres, no writes outside
+   the helper's in-memory result — the probes are node -e children
+   only, and the `killSignal` option is a TEST SEAM ONLY.
+ * ---------------------------------------------------------------- */
+test('REVIEW-04: the pg-contrast harness threads the helper\'s timedOut and a timed-out row is never clean', () => {
+  // (a) The production default is hard: a SIGTERM-ignoring child dies
+  // AT the bound — SIGKILL cannot be caught or ignored.
+  const ignoring = runBoundedNode(['-e', 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'], { timeoutMs: 200 });
+  assert.equal(ignoring.timedOut, true, 'a harness child killed at its bound is reported timedOut');
+  assert.equal(ignoring.signal, 'SIGKILL', 'the production default kills with SIGKILL');
+  assert.equal(ignoring.status, null, 'a SIGKILLed child has no exit status');
+  assert.ok(ignoring.durationMs < 5000, `the SIGKILL bound must not overrun: took ${ignoring.durationMs}ms (the advisory SIGTERM bound overran a 300ms bound by 4038ms)`);
+
+  // (b) The CR-01-equivalent shape reproduced through the injection
+  // seam: a harness child that catches SIGTERM and exits 0 — the only
+  // shape where a timeout could masquerade as a clean row.
+  const caught = runBoundedNode(
+    ['-e', 'process.on("SIGTERM", () => process.exit(0)); setInterval(() => {}, 1000)'],
+    { timeoutMs: 200, killSignal: 'SIGTERM' }, // test seam — the production default is 'SIGKILL'
+  );
+  assert.equal(caught.status, 0, 'the SIGTERM-catching harness child exited 0 on its own');
+  assert.equal(caught.timedOut, true, 'the kill at the bound is still recorded as a timeout');
+  const row = contrastRunFields({ status: caught.status, signal: caught.signal, durationSec: 0.2, timedOut: caught.timedOut });
+  assert.equal(row.exitCode, -1, 'a timed-out harness run records exitCode -1 even when the child exited 0');
+  assert.equal(row.timedOut, true, 'the row is marked timedOut from the helper verdict');
+  assert.match(row.reason, /timeout/, `the reason names the timeout, got: ${row.reason}`);
+  assert.match(row.reason, /240000/, 'the reason names the slot bound (240000 ms / HARNESS_TIMEOUT_MS)');
+
+  // (c) The plain-status path still works: a clean run is untouched.
+  const clean = contrastRunFields({ status: 0, signal: null, durationSec: 1, timedOut: false });
+  assert.equal(clean.exitCode, 0, 'a clean run keeps exitCode 0');
+  assert.equal(clean.timedOut, false, 'a clean run is not marked timedOut');
+  assert.ok(!('reason' in clean), 'a clean run carries no reason key at all');
+
+  // (d) The field survives the chain structurally: runHarness returns
+  // the helper's timedOut (anchored to its return block — the bare
+  // text already exists in the stdio artifact body, so an unanchored
+  // match would pin nothing), and BOTH kind:'contrast' spread sites
+  // forward `timedOut: result.timedOut` into contrastRunFields.
+  const pgSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'qualify', 'pg-contrast.mjs'), 'utf8');
+  assert.match(pgSrc, /return\s*\{[^}]*timedOut:\s*child\.timedOut/, 'runHarness returns the helper\'s timedOut from its return block');
+  const spreadSites = pgSrc.match(/contrastRunFields\(\{[^}]*timedOut:\s*result\.timedOut[^}]*\}\)/g) ?? [];
+  assert.equal(spreadSites.length, 2, 'both kind:\'contrast\' spread sites pass timedOut: result.timedOut into contrastRunFields');
 });

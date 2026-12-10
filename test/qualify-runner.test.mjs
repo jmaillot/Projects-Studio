@@ -186,7 +186,7 @@ test('buildSlotInvocation flk-06: the 164 preload vehicle via NODE_OPTIONS, sele
   const { argv, env, expectedTap } = buildSlotInvocation('flk-06', 1, { cohort: '167-requal-flk06', slotDir: d, parentEnv: { PATH: '/usr/bin' } });
   assert.equal(
     env.NODE_OPTIONS,
-    `--import ${path.resolve(HERE, '..', '.planning', 'phases', '164-flk-06-upload-completion-cleanup', 'diagnostics', 'upload-preload.mjs')}`,
+    `--import ${path.resolve(HERE, '..', '.planning', 'milestones', 'v3.24-phases', '164-flk-06-upload-completion-cleanup', 'diagnostics', 'upload-preload.mjs')}`,
   );
   assert.equal(env.GSD_164_TRACE, '1');
   assert.equal(env.GSD_164_TRACE_JSONL, path.join(d, 'events-proof.jsonl'));

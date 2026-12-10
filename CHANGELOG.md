@@ -1,11 +1,11 @@
-## [3.25.9] — 2026-12-10 — Post-closure instrument hardening (CR-01, WR-01..05, UTF-16) + windows ledger entry-16 closure (v3.25.8→v3.25.9)
-
 # Changelog
 
 All notable changes to Projects Studio are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [3.25.10] — 2026-12-10 — Phase 168: qualify-instrument review fixes (35 findings, two review waves, UAT 7/7)
 
 ## [3.25.9] — 2026-12-10 — Post-closure instrument hardening (CR-01, WR-01..05, UTF-16) + windows ledger entry-16 closure (v3.25.8→v3.25.9)
 

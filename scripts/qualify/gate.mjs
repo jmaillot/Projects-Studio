@@ -287,11 +287,18 @@ export function d06AttestationFor({ footer, testStdout }) {
 
 /* (b) one bounded spawn helper for every gate child (D-04). Normalizes the
  * spawnSync outcome to a fixed shape: `timedOut` is true when the child was
- * killed at its bound (ETIMEDOUT error code or SIGTERM signal), `errorCode`
- * carries `error.code` (or null), `hadError` records bare error presence
- * (backing the gate's exact `status ?? (error ? -1 : null)` exitCode rule),
- * and `timeoutMs` echoes the bound actually applied — the field
- * `commandHygiene` and the gate row render from. */
+ * killed at its bound (ETIMEDOUT error code, or a SIGTERM/SIGKILL signal),
+ * `errorCode` carries `error.code` (or null), `hadError` records bare error
+ * presence (backing the gate's exact `status ?? (error ? -1 : null)`
+ * exitCode rule), and `timeoutMs` echoes the bound actually applied — the
+ * field `commandHygiene` and the gate row render from.
+ *
+ * The bound is hard (MAJ-02): `killSignal` defaults to 'SIGKILL', which a
+ * child cannot catch or ignore, so a child that survives SIGTERM dies at
+ * the bound instead of overrunning it by seconds. Production call sites
+ * never pass this option — it exists so a test case can inject 'SIGTERM'
+ * and reproduce the catch-and-exit-0 shape that CR-01 guards against; it
+ * is NOT a flag or environment surface (D-04). */
 export function runBoundedCommand({
   bin = 'npm',
   args,
@@ -299,28 +306,47 @@ export function runBoundedCommand({
   timeoutMs = GATE_CMD_TIMEOUT_MS,
   encoding = 'utf8',
   maxBuffer = 64 * 1024 * 1024,
+  killSignal = 'SIGKILL',
 }) {
   const started = Date.now();
-  const r = spawnSync(bin, args, { cwd, encoding, maxBuffer, timeout: timeoutMs });
+  const r = spawnSync(bin, args, { cwd, encoding, maxBuffer, timeout: timeoutMs, killSignal });
   return {
     status: r.status,
     signal: r.signal ?? null,
     stdout: r.stdout ?? '',
     stderr: r.stderr ?? '',
     durationMs: Date.now() - started,
-    timedOut: r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM',
+    timedOut: r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM' || r.signal === 'SIGKILL',
     errorCode: r.error?.code ?? null,
     hadError: Boolean(r.error),
     timeoutMs,
   };
 }
 
+/* The verdict helpers (CR-01 / T-168-15): a timeout is AUTHORITATIVE over
+ * the child's own exit status. `gateExitCode` forces -1 whenever the spawn
+ * was killed at its bound — no caller can resurrect a green from a timed-out
+ * status — and otherwise keeps the existing rule
+ * `status ?? (hadError ? -1 : null)`. `gateAllGreen` is true only when every
+ * command both exits 0 and was not timed out; a timed-out command can never
+ * contribute to a green verdict. */
+export function gateExitCode({ status, hadError, timedOut }) {
+  if (timedOut) return -1;
+  return status ?? (hadError ? -1 : null);
+}
+
+export function gateAllGreen(results) {
+  return results.every(r => r.timedOut !== true && r.exitCode === 0);
+}
+
 /* (b) the four fixed commands — four separate child processes, argv arrays
  * only, raw output retained with digests. Every child is bounded by
  * GATE_CMD_TIMEOUT_MS through runBoundedCommand; a timed-out command keeps
- * the existing exitCode semantics (`status ?? (error ? -1 : null)`, so a
- * timeout is exitCode -1 — never green) and carries additive `timedOut` /
- * `timeoutMs` fields for the honest row. */
+ * the exitCode semantics THROUGH gateExitCode — the helper forces -1 when
+ * `timedOut` (a timeout is authoritative over the child's own exit status,
+ * CR-01: a child that catches the kill signal and exits 0 stays red) and
+ * otherwise falls back to `status ?? (error ? -1 : null)` — and carries
+ * additive `timedOut` / `timeoutMs` fields for the honest row. */
 export function runGateCommands({ rawDir, cwd = REPO_ROOT }) {
   fs.mkdirSync(rawDir, { recursive: true });
   const results = [];
@@ -333,7 +359,7 @@ export function runGateCommands({ rawDir, cwd = REPO_ROOT }) {
     results.push({
       name: cmd.name,
       display: cmd.display,
-      exitCode: r.status ?? (r.hadError ? -1 : null),
+      exitCode: gateExitCode(r),
       signal: r.signal,
       durationMs: r.durationMs,
       stdout: r.stdout,
@@ -351,15 +377,16 @@ export function runGateCommands({ rawDir, cwd = REPO_ROOT }) {
 
 /* The hygiene map for the receipt and the gate row (T-168-10): the ordinary
  * shape stays `exit <code> (<signal>)`; a child killed at its bound (D-04)
- * reads `exit <code> (SIGTERM after <timeoutMs>ms timeout)` so the receipt
- * distinguishes an explicit timeout from an anonymous red. A timed-out
- * command can never be read as green. */
+ * reads `exit <code> (SIGKILL after <timeoutMs>ms timeout)` so the receipt
+ * distinguishes an explicit timeout from an anonymous red. The fallback
+ * signal names the one actually sent at the bound (SIGKILL — the hard
+ * default). A timed-out command can never be read as green. */
 export function commandHygiene(results) {
   return Object.fromEntries(
     results.map(r => [
       r.name,
       r.timedOut
-        ? `exit ${r.exitCode} (${r.signal ?? 'SIGTERM'} after ${r.timeoutMs ?? GATE_CMD_TIMEOUT_MS}ms timeout)`
+        ? `exit ${r.exitCode} (${r.signal ?? 'SIGKILL'} after ${r.timeoutMs ?? GATE_CMD_TIMEOUT_MS}ms timeout)`
         : `exit ${r.exitCode}${r.signal ? ` (${r.signal})` : ''}`,
     ]),
   );
@@ -569,7 +596,7 @@ export async function main(argv) {
   });
   fs.writeFileSync(GATE_MD_PATH, md);
 
-  const allGreen = results.every(r => r.exitCode === 0);
+  const allGreen = gateAllGreen(results);
   console.log(
     `gate: verdict recorded — ${row.tests}/${row.pass}/${row.fail}/${row.skip}, multiset digest ${digest}, D-06 ${row.d06Attestation}, hygiene ${results.map(r => `${r.name}=exit ${r.exitCode}`).join(', ')}`,
   );

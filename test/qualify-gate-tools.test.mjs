@@ -29,7 +29,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { appendRedacted, executeSlot } from '../scripts/qualify/lane-runner.mjs';
-import { GATE_CMD_TIMEOUT_MS, commandHygiene, runBoundedCommand } from '../scripts/qualify/gate.mjs';
+import { GATE_CMD_TIMEOUT_MS, commandHygiene, gateAllGreen, gateExitCode, runBoundedCommand } from '../scripts/qualify/gate.mjs';
 import { HARNESS_TIMEOUT_MS, contrastRunFields, runBoundedNode } from '../scripts/qualify/pg-contrast.mjs';
 import { LANES, auditLane, laneMdSection } from '../scripts/qualify/audit-sc1.mjs';
 
@@ -1196,8 +1196,10 @@ test('REVIEW-03: executeSlot closes parent-side descriptors after exit', async t
    168 REVIEW-04 (IN-05): the gate's four npm children are bounded by
    GATE_CMD_TIMEOUT_MS (D-04) — one fixed module-level constant, never
    flag- or env-configurable. A child still running at its bound is
-   SIGTERMed by spawnSync and must be recorded as an explicit timeout
-   row: the hygiene surface names the bound (`SIGTERM after <ms>ms
+   killed by spawnSync — SIGKILL since plan 168-05 hardened the bound
+   (MAJ-02: the old SIGTERM-only kill was advisory and overran the
+   bound by seconds) — and must be recorded as an explicit timeout
+   row: the hygiene surface names the bound (`SIGKILL after <ms>ms
    timeout`), never an anonymous red. Proven live in milliseconds with
    a deliberately short bound — never by waiting on the production
    15-minute value.
@@ -1213,11 +1215,12 @@ test('REVIEW-04: gate commands carry a bounded timeout and a SIGTERM is recorded
   assert.ok(gateSrc.includes('timeout: timeoutMs'), 'spawnSync carries the timeout option');
 
   // (b) Live probe with a deliberately short bound: a child that keeps
-  // the event loop alive for a minute is killed at ~150ms — SIGTERM,
-  // ETIMEDOUT, timedOut true, wall time far below the child's runtime.
+  // the event loop alive for a minute is killed at ~150ms — SIGKILL (the
+  // hard bound cannot be caught or ignored), ETIMEDOUT, timedOut true,
+  // wall time far below the child's runtime.
   const r = runBoundedCommand({ bin: process.execPath, args: ['-e', 'setTimeout(() => {}, 60000)'], timeoutMs: 150 });
   assert.equal(r.timedOut, true, 'a child killed at its bound is reported timedOut');
-  assert.equal(r.signal, 'SIGTERM', 'the kill arrives as SIGTERM');
+  assert.equal(r.signal, 'SIGKILL', 'the kill arrives as SIGKILL — the hard bound');
   assert.equal(r.errorCode, 'ETIMEDOUT', 'spawnSync records the timeout as ETIMEDOUT');
   assert.equal(r.status, null, 'a killed child has no exit status');
   assert.ok(r.durationMs < 5000, `the probe must return in milliseconds, took ${r.durationMs}ms (child runtime was 60000ms)`);
@@ -1229,7 +1232,7 @@ test('REVIEW-04: gate commands carry a bounded timeout and a SIGTERM is recorded
     { name: 'probe', exitCode: r.status ?? -1, signal: r.signal, timedOut: r.timedOut, timeoutMs: r.timeoutMs },
   ]);
   assert.match(timed.probe, /timeout/, `the timed-out hygiene string must name the timeout, got: ${timed.probe}`);
-  assert.match(timed.probe, /SIGTERM/, 'the timed-out hygiene string names the signal');
+  assert.match(timed.probe, /SIGKILL/, 'the timed-out hygiene string names the signal actually sent (SIGKILL)');
   assert.match(timed.probe, /150ms/, 'the timed-out hygiene string names the bound actually applied');
 
   // (d) An ordinary non-zero exit is NOT a timeout (T-168-11): it keeps
@@ -1426,4 +1429,79 @@ test('REVIEW-06: audit-sc1 parseArgs refuses a --prefixed flag value with a clea
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+/* ------------------------------------------------------------------
+   168-05 REVIEW-04 (CR-01 + MAJ-02): a timed-out gate command is
+   NEVER green, and the bound is hard. Two facts pin the honest
+   verdict path end-to-end:
+
+   1. CR-01 — a child that CATCHES SIGTERM and exits 0 yields
+      {status: 0, timedOut: true}; the old raw `status ?? (hadError ?
+      -1 : null)` rule recorded that as exitCode 0 and allGreen true —
+      a false green for a timed-out command. gateExitCode/gateAllGreen
+      make the timeout authoritative over the child's own exit status,
+      and (d) pins both production wiring hops structurally so a
+      revert to the raw form fails the suite.
+   2. MAJ-02 — the production bound is SIGKILL (killSignal default):
+      a SIGTERM-ignoring child dies at the bound instead of
+      overrunning it by seconds (the reproduced advisory overrun was
+      4038 ms over a 300 ms bound).
+
+   Proven live in milliseconds with a deliberately short bound — no
+   case waits on the production 15-minute value. The `killSignal`
+   option is a TEST SEAM ONLY: production call sites never pass it
+   (the plan's prohibitions forbid widening it to a flag/env surface).
+ * ---------------------------------------------------------------- */
+test('REVIEW-04: a timed-out gate command is never green', () => {
+  // (a) CR-01 reproduced live through the injection seam: a child that
+  // catches SIGTERM and exits 0 — the only shape where a timeout can
+  // masquerade as green under the raw status rule.
+  const caught = runBoundedCommand({
+    bin: process.execPath,
+    args: ['-e', 'process.on("SIGTERM", () => process.exit(0)); setInterval(() => {}, 1000)'],
+    timeoutMs: 200,
+    killSignal: 'SIGTERM', // test seam — the production default is 'SIGKILL'
+  });
+  assert.equal(caught.status, 0, 'the SIGTERM-catching child exited 0 on its own');
+  assert.equal(caught.timedOut, true, 'the kill at the bound is still recorded as a timeout');
+  const caughtExit = gateExitCode({ status: 0, hadError: true, timedOut: true });
+  assert.equal(caughtExit, -1, 'gateExitCode forces -1 for a timed-out command, whatever the status');
+  assert.equal(gateExitCode(caught), -1, 'the live CR-01 result records exitCode -1, never green');
+  assert.equal(
+    gateAllGreen([{ name: 'probe', exitCode: gateExitCode(caught), timedOut: caught.timedOut }]),
+    false,
+    'the exact false-green combination ({status: 0, timedOut: true}) can never produce allGreen true',
+  );
+  const caughtHyg = commandHygiene([
+    { name: 'caught', exitCode: gateExitCode(caught), signal: caught.signal, timedOut: caught.timedOut, timeoutMs: caught.timeoutMs },
+  ]);
+  assert.match(caughtHyg.caught, /timeout/, `the timed-out hygiene string names the timeout, got: ${caughtHyg.caught}`);
+
+  // (b) The production bound is hard: the same SIGTERM-ignoring child
+  // under the default killSignal dies AT the bound (SIGKILL cannot be
+  // caught or ignored) instead of overrunning it by seconds.
+  const ignoring = runBoundedCommand({
+    bin: process.execPath,
+    args: ['-e', 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'],
+    timeoutMs: 200,
+  });
+  assert.equal(ignoring.timedOut, true, 'a child killed at its bound is reported timedOut');
+  assert.equal(ignoring.signal, 'SIGKILL', 'the production default kills with SIGKILL');
+  assert.equal(ignoring.status, null, 'a SIGKILLed child has no exit status');
+  assert.equal(gateExitCode(ignoring), -1, 'a hard-bound kill records exitCode -1');
+  assert.ok(ignoring.durationMs < 5000, `the SIGKILL bound must not overrun: took ${ignoring.durationMs}ms (the advisory SIGTERM bound overran a 300ms bound by 4038ms)`);
+
+  // (c) The negative control: an ordinary green result is still green —
+  // the verdict is not vacuously false.
+  assert.equal(gateAllGreen([{ name: 'green', exitCode: 0, timedOut: false }]), true, 'an ordinary all-zero run is still allGreen');
+
+  // (d) The two production wiring hops, pinned structurally so a revert
+  // to the raw `status ?? (hadError ? -1 : null)` / `results.every(...)`
+  // forms fails the suite: runGateCommands routes its per-command exit
+  // code through gateExitCode, and main computes its verdict through
+  // gateAllGreen.
+  const gateSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'qualify', 'gate.mjs'), 'utf8');
+  assert.match(gateSrc, /exitCode:\s*gateExitCode\(/, 'runGateCommands computes exitCode through the gateExitCode helper');
+  assert.match(gateSrc, /=\s*gateAllGreen\(results\)/, 'main computes allGreen through the gateAllGreen helper');
 });

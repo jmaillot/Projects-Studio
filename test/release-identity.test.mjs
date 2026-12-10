@@ -33,8 +33,8 @@ const firstHeading = changelog.match(/^## \[(\d+\.\d+\.\d+)\]/m);
 test('release identity: package.json, package-lock (root + packages[""]) and CHANGELOG first heading agree', () => {
   assert.equal(
     pkg.version,
-    '3.25.10',
-    'package.json version must be 3.25.10 (REL-01, D-121-5): every shipped milestone bumps the manifest in the same session (v3.13 shipped at 3.12.0 — healed in Phase 121; v3.14 left the tag/version gap, healed at v3.15 close; v3.24.2 healed post-161 ship; v3.24.5 healed post-163 bump; v3.25.0 set at the Phase 165 close; v3.25.4 healed the v3.25.3 manifest-only bump; v3.25.9 carries the Phase 167 qualification closure; v3.25.10 carries the Phase 168 review-fix waves)',
+    '3.26.0',
+    'package.json version must be 3.26.0 (REL-01, D-121-5): every shipped milestone bumps the manifest in the same session (v3.13 shipped at 3.12.0 — healed in Phase 121; v3.14 left the tag/version gap, healed at v3.15 close; v3.24.2 healed post-161 ship; v3.24.5 healed post-163 bump; v3.25.0 set at the Phase 165 close; v3.25.4 healed the v3.25.3 manifest-only bump; v3.25.9 carries the Phase 167 qualification closure; v3.25.10 carries the Phase 168 review-fix waves; v3.26.0 closes the v3.26 Fix the Candidates milestone — phases 168–170: qualify-instrument review fixes, webhook timing-safe gate, broken-windows closure, integrated qualification re-freeze)',
   );
   assert.equal(
     lock.version,

@@ -5,6 +5,13 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.26.0] — 2026-12-10 — v3.26 Fix the Candidates: qualify-instrument review fixes, webhook timing-safe gate, broken-windows closure, integrated qualification re-freeze (phases 168–170)
+
+- Phase 168 — qualify-instrument review fixes: 35 findings triaged and closed (CR-03, WR-11..19, IN-01..13 + 16 carried rows), all landed as review-fix commits; UAT 7/7. Carries v3.25.10 in the release history.
+- Phase 169 — webhook `/test` token gate swapped to the shared timing-safe `passTokenOk` helper (SHA-256 both sides + `crypto.timingSafeEqual`), pinned by two `HARD-01:` regression cases (23/23 across the two suites). **Phase 169's `server.js` product change shipped without its own version bump** (Open Question Q3) — the manifest moved from 3.25.10 to 3.26.0 only here, at the milestone close.
+- Phase 169 — broken-windows adjudication pass: the 19 open ledger rows went 13 fixed / 6 waived, leaving the broken-windows ledger at 0 open across 20 rows.
+- Phase 170 — integrated qualification re-freeze: the skip-allowance copied forward from the archived 167 file reconciles unchanged (`ok: true`, added 2 / removed 1), the gate runs against the final candidate, and the v3.26 milestone closes.
+
 ## [3.25.10] — 2026-12-10 — Phase 168: qualify-instrument review fixes (35 findings, two review waves, UAT 7/7)
 
 ## [3.25.9] — 2026-12-10 — Post-closure instrument hardening (CR-01, WR-01..05, UTF-16) + windows ledger entry-16 closure (v3.25.8→v3.25.9)

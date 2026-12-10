@@ -577,6 +577,11 @@ function evaluateCausality(entry, extracted) {
   if (!c) {
     return {
       cause: 'audit-only lane — no causality is claimed because nothing was fixed',
+      /* REVIEW-05 (D-05): the witness field exists on EVERY return path so
+         consumers never fall back implicitly — an audit-only lane has no
+         witness to claim (null), and the render must never borrow another
+         lane's vocabulary (T-168-14). */
+      witness: null,
       redRecord: null,
       fixSha: null,
       holds: false,
@@ -619,7 +624,11 @@ function evaluateCausality(entry, extracted) {
     }
   }
   if (witnessed === 0) problems.push("no causality witness recorded by this lane's vocabulary");
-  return { cause: c.cause, redRecord: c.redRecord, fixSha: c.fixSha, holds: problems.length === 0 };
+  /* REVIEW-05 (D-05): the registry's own witness vocabulary rides the
+     result — the lane row carries the observable that proves the fix as
+     its own field, so the report renders the witness rather than
+     repeating the cause narrative (T-168-12). */
+  return { cause: c.cause, redRecord: c.redRecord, fixSha: c.fixSha, witness: c.witness ?? null, holds: problems.length === 0 };
 }
 
 /* ------------------------------------------------------------------ *
@@ -768,7 +777,14 @@ export function auditLane(rows, { lane, cohort = null, candidateSha = null, evid
 /* ------------------------------------------------------------------ *
  * Report rendering.
  * ------------------------------------------------------------------ */
-function laneMdSection(laneRow, slotRows, entry, sourceMissing = []) {
+/* REVIEW-05 (D-05): exported so the D-07 suite can assert the rendered
+   causality line directly. Signature and behaviour otherwise identical —
+   the witness slot renders the registry's witness text when declared and
+   falls back to `cause` only when it is not (the cause is never printed
+   a second time in the witness slot); the audit-only early return below
+   precedes the causality line, so an audit-only lane never renders a
+   witness slot at all (T-168-14). */
+export function laneMdSection(laneRow, slotRows, entry, sourceMissing = []) {
   const missing = sourceMissing ?? [];
   const lines = [];
   lines.push(`## Lane ${laneRow.lane} — ${laneRow.ok ? 'holds' : 'does not hold'}`);

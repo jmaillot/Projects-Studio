@@ -313,9 +313,7 @@ test('HARD-01: the /test token gate still rejects — overrides ride the timing-
   assert.equal(wrong.status, 200, 'the status contract is unchanged — no 4xx on this route');
   assert.equal(wrong.data.ok, false);
   assert.ok(/ssrf/.test(wrong.data.error || ''), `ssrf refusal expected, got ${JSON.stringify(wrong.data)}`);
-  const wrongRow = withDb(server.dbPath, db =>
-    db.prepare("select next_attempt_at from webhook_deliveries where hook_id = 'wh-test-bad-token'").get(),
-  );
+  const wrongRow = withDb(server.dbPath, db => db.prepare("select next_attempt_at from webhook_deliveries where hook_id = 'wh-test-bad-token'").get());
   /* The discriminator: the clock override (now: NOW) was NOT honoured —
      the row is future-dated at now()+BACKOFF_MS[0], roughly a day away
      from NOW + 60_000. */
@@ -329,9 +327,7 @@ test('HARD-01: the /test token gate still rejects — overrides ride the timing-
   assert.equal(absent.status, 200);
   assert.equal(absent.data.ok, false);
   assert.ok(/ssrf/.test(absent.data.error || ''), `ssrf refusal expected, got ${JSON.stringify(absent.data)}`);
-  const absentRow = withDb(server.dbPath, db =>
-    db.prepare("select next_attempt_at from webhook_deliveries where hook_id = 'wh-test-no-token'").get(),
-  );
+  const absentRow = withDb(server.dbPath, db => db.prepare("select next_attempt_at from webhook_deliveries where hook_id = 'wh-test-no-token'").get());
   assert.ok(
     Math.abs(absentRow.next_attempt_at - (NOW + 60_000)) > 3_600_000,
     `override must not attach on an absent header: next_attempt_at=${absentRow.next_attempt_at}`,

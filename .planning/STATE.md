@@ -169,9 +169,9 @@ progress:
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T22:15:00Z
-**Stopped at:** Completed 167-15-PLAN.md (Phase 167 CLOSED — terminal-honest amendments landed, close verification green at seal 20881f73, v3.24 milestone closed)
+**Last session:** 2026-12-10
+**Stopped at:** Milestone v3.24 COMPLETED and archived — `/gsd-complete-milestone v3.24` executed (verified closeout, tag `v3.24`)
 
-**Last action:** 167-15 amendments + close verification committed; drift exit 0, LEDGER_VERIFY_OK non-vacuously (prefix b768655f… re-asserted), STATE/ROADMAP/REQUIREMENTS/MILESTONES updated
-**Next action:** `/gsd-verify-work` (milestone-level) / `/gsd-complete-milestone` — NOT another phase. The verify-ledger string-vs-byte length defect (verify-ledger.mjs:173) and all REVIEW.md findings (CR-01, WR-01..WR-05) are RESOLVED by the post-closure hardening batch (commits 690d6a3f, 530cd8a3, 08f6ee88, 416de515, b411d1a1, a6de3caa, tests 42de19ce); info items IN-02..IN-07 intentionally carried.
-**Recent commits:** v3.25.0 (release + version heal), v3.25.1 (legIsFull fix + re-grade), v3.25.2 (lint hygiene + reseal). docker-publish succeeded on all three tags.
+**Last action:** Milestone close: 5 phase re-verifications stamped passed with canonical digests (ALL_PHASES_VERIFIED true), deferred items resolved/acknowledged (audit-open clear), archive written (milestones/v3.24-ROADMAP.md + v3.24-REQUIREMENTS.md + v3.24-MILESTONE-AUDIT.md), ROADMAP reset, PROJECT.md/STATE.md updated, tagged `v3.24`
+**Next action:** `/gsd-new-milestone` — fresh REQUIREMENTS.md is created there; standing candidates are in PROJECT.md Next Milestone Goals (IN-02..07, webhook compare, broken-windows disposition, dormant seeds)
+**Recent commits:** v3.25.8/v3.25.9 releases published; closeout commits e853838b..(archive). docker-publish green on all pushed release tags.

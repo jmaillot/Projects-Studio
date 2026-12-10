@@ -1,12 +1,26 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-07 — v3.24 milestone started (Close Everything by Fixing)*
+*Last updated: 2026-12-10 — v3.24 milestone completed and archived (Close Everything by Fixing)*
 
 ## Current State
+
+**v3.24 Close Everything by Fixing shipped 2026-12-10** (8 phases, 160–167, 47 plans; milestone audit `tech_debt` — 13/13 requirements, 6/6 integration seams PASS, 0 blockers). The disposition ledger closed terminal-honest over the sealed v3.23 evidence base (owner D-01/D-02/D-05): **FLK-04 fixed** (heartbeat-attributed lock liveness, 163, requalified 20/20), **FLK-06 fixed** (ordered close→unlink→reject funnel, 164, requalified 20/20 + load-liveness), **WAL-02 fixed at the adapter seam** (SQLite AND PostgreSQL, 161, 80/80 four cohorts, standing watch RETIRED); **FLK-03** closed terminal bounded negative (17/17 sealed cells, ~1465 boots, zero same-signature reds — trigger consumed) and **D89-01** closed terminal-unmet honest negative (single authorized CI re-capture run 48244914334, named case PASSED on the real runner — trigger consumed). Hardening shipped (HARD-01..03, DEBT-01..03) plus the post-closure batch (CR-01, WR-01..05, UTF-16 ledger-verify defect; 122-case regression suite). Integrated qualification at sealed candidate `20881f73…` (supersession chain #1–#9, every prior seal preserved byte-exact): observed gate **3528 tests / 3494 pass / 0 fail / 34 skipped, exit 0** (baseline re-frozen, D-05), SC1 audit GREEN (four lanes, 160/160 slot rows), proof verdict {lanes:3, slots:120}, PG contrast 6/6, D-06 attestation EMPTY. Release tags v3.25.8/v3.25.9 published to ghcr.io. Carried: IN-02..07 info items, webhook test-route inline compare, 19 open broken-windows entries (mostly stale). [v3.23 shipped 2026-12-07: eight-row ledger, FLK-05 fixed and qualified at `67670df1`/`7a6eb2a4`, suite baseline was 3384/3351/0/33.]
+
+## Next Milestone Goals
+
+**Standing candidates after v3.24 (owner routing at next milestone start):**
+- **Honest carried negatives** — FLK-03 (terminal bounded negative; any future same-signature red reopens with fresh evidence), D89-01 (terminal-unmet; trigger consumed — a fresh owner decision is required to reopen).
+- **Post-closure review items** — IN-02..IN-07 info-severity REVIEW.md findings (intentionally unfixed); webhook test-route inline compare at server.js:9512.
+- **Broken-windows ledger** — 19 open entries (mostly stale v1.x-era): mass disposition pass recommended at the next milestone's start.
+- **Webhook test-route inline compare** — candidate for the passTokenOk timing-safe helper.
+- Seeds dormant: SEED-261203-7kp (start/stop timer — trigger NOT met: needs logged-usage evidence; do not surface early); SEED-261119-f3w (domain admission rules — needs an access-control/invite/SSO milestone).
+- v3.17 wiki debt and v3.18 accepted eslint errors remain historical candidates if owner re-raises them.
+
+## Milestone v3.23 Leftovers Sweep — SHIPPED (2026-12-07)
 
 **Shipped:** v3.23 Leftovers Sweep — Transient Chase & Retained Items (2026-12-07; archive complete, phases preserved in place per the P9 `--no-archive-phases` route — release tag/ship pending separate authorization, intended next minor per AGENTS.md tagging rules). Phases 154–159 (17 plans): the four routed transients and both retained items reached terminal honest dispositions in one eight-row ledger — **FLK-05 fixed and qualified** (tx-join, red→green→20/20→gate 116/116 at `67670df1`, requalified at candidate `7a6eb2a4` after source-only hygiene repair of 625 lint errors); **FLK-03/04/06 keep-open** by owner adjudication with verbatim reopening triggers; **UPL-01 closed** `not reproduced in 30 isolated attempts` (D-15); **D89-01 environment-class NOT fixed** (owner-deadline-applied, SC1 explicitly UNMET by design, sealed reopening trigger); **WAL-02 permanent bounded non-fix** (WAL-SEQ 20/20 + WAL-PAIR 20/20 zero reproductions, standing watch ACTIVE, never retired). Final integrated qualification at candidate `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046`: ordinary gate full clean exit 0 **3384 tests / 3351 pass / 0 fail / 33 skipped** (skip multiset exact vs frozen 33-name reference), proof batch 20/20, lint/format/build green, D-06 attestation EMPTY (zero new flake signatures across the milestone). Owner @jmaillot `confirm-close` receipted at the UAT joint review (append-only receipt in `159-LEDGER.md`); DEF-158-01 (sibling-heuristic false negative) resolved at close with driver re-seal v2. Suite baseline unchanged: 3384/3351/0/33, exit 0. [v3.22 shipped 2026-12-06, tag `v3.22` → `feefd23b`: wiki search empty state + 404 breadcrumb, tfa T2 determinism, STO-01 refuted, D-89 diagnosed-and-retained; v3.21 shipped 2026-12-05, tag v3.21.5 → f326fde1: PATCH-ladder + backup-overlap flakes root-caused, lint/format discharge.]
 
-## Current State
+## Milestone v3.20 Time-Tracking MCP Tools — SHIPPED (2026-12-04)
 
 **v3.20 Time-Tracking MCP Tools shipped 2026-12-04** (1 phase, 144, 1 plan, 3 tasks + gate; timeline 2026-12-04 single day; release v3.21.0, format fix v3.21.1; plan-checker goal-backward PASS + executor full-suite gate 3368 tests / 3336 pass / 0 fail / 32 skipped (+20 contract tests); CI green incl. docker smoke). The product's agent layer now covers time: `log_time` (write, routed through the settled policy seam with append-mode `diffTimeEntries` — existing callers unchanged), `task_time` (subtree total + drawer-visibility entry rows + per-subtask map), `workspace_time_report` (per-project/per-member rollups on the shared helpers, raw minutes out). Tool inventory 61 → 64; docs/MCP.md + EN/FR wiki manuals + README synced; zero data-a/v/r ids, zero locale keys, zero DDL, zero deps. Capacity/insight questions are now answerable in chat. Carried: seed SEED-261203-7kp (start/stop timer) trigger NOT met — needs logged-usage evidence; do not surface early.
 
@@ -14,21 +28,11 @@
 
 **v3.16 OIDC Multi-Mode Token Auth — Secret-less by Default shipped 2026-12-01** (4 phases, 130–133; audit PASSED — 13/13 requirements, E2E SSO complete ×3 modes; human UAT 3 PASS + 1 owner disposition). Boot-derived, fail-closed auth mode — secret-less PKCE by default, secret mode byte-identical, cert mode via PS256 private_key_jwt. Carried: inert `api.oidcMode` getter has no UI consumer.
 
-## Current Milestone: v3.24 Close Everything by Fixing
+## Milestone v3.24 Close Everything by Fixing — SHIPPED (2026-12-10)
 
-**Goal:** Eliminate every outstanding item in the ledger by actually fixing it — no keep-open routes, no standing watches left; owner decision (2026-12-07) consumes the sealed reopening triggers on FLK-03/FLK-06/D89-01/WAL-02.
+*(The v3.24 planning section is archived — see `milestones/v3.24-ROADMAP.md` and the Current State record above.)*
 
-**Target features:**
-- FLK-03 (EADDRINUSE :35055), FLK-04 (restore_lock :882, reopened budget routed here), FLK-06 (upload 413) — reopened chases fixed root-cause
-- D89-01 environment-class fix (CI load / tmp quota / pollDb) and WAL-02 architectural fix at the db-adapter WAL-visibility seam
-- Hardening: IN-01 (`void SERVER_PATCH_TEMPLATE` suppress-pattern removal), IN-02 (`let claimsEligible` uninitialized-read), timing-safe compares for 5 pre-existing internal routes
-- Carried debt: MAIL_REPLY_TO env var implemented or dropped (+ DEPLOY.md sync, docker-compose image tag), inert `api.oidcMode` getter removed or revived, SEED-261130 status marked shipped
-
-**Constraints note:** WAL-02/D89-01 honest fixes may cross the zero-DDL / infra constraints — flagged at plan-phase if so; zero retry masking and root-cause-not-mask remain absolute.
-
-**v3.23 outcome:** all 10 requirements dispositioned — FLK-05/FLK-07/D89-01/WAL-02/UPL-01/QLG-01/QLG-02 complete; FLK-03/04/06 keep-open by owner adjudication (Known Gaps in MILESTONES.md). Carried forward to the next milestone: FLK-03 (reopens via traced same-signature red or verifiable Phase 149 raw logs), FLK-04 (reopened budget, subsequent session-cycle), FLK-06 (DEC-157-02-FLK-06 trigger); WAL-02 standing watch ACTIVE (any full local recurrence actionable); seeds dormant (SEED-261203-7kp trigger NOT met; SEED-261119-f3w needs an access-control milestone); 159 review findings IN-01/IN-02 advisory (`void SERVER_PATCH_TEMPLATE` suppress-pattern; `let claimsEligible` uninitialized-read hardening candidate).
-
-## Next Milestone Goals
+## Historical candidates (pre-v3.24 routing notes)
 
 **Standing candidates after v3.23 (owner routing at next milestone start):**
 - **Keep-open flakes** — FLK-03 (EADDRINUSE :35055, reopen via traced same-signature red or verifiable Phase 149 raw logs), FLK-04 (restore_lock :882, reopened budget per the 2026-12-06 ruling), FLK-06 (upload 413, DEC-157-02-FLK-06 trigger). Full evidence in the v3.23 disposition ledger (phases/159 evidence, preserved in place).

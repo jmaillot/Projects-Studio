@@ -1,6 +1,7 @@
 ---
 phase: 171-carried-work-discharge-annotate
 verified: 2026-12-10T22:29:33Z
+re_verified: 2026-12-10T22:46:31Z
 status: passed
 score: 11/11 must-haves verified
 covered_files:
@@ -13,7 +14,7 @@ covered_files:
   - "package-lock.json"
   - "package.json"
   - "test/release-identity.test.mjs"
-covered_digest: "v2:sha256:2e56a7fc4334a979de16a9ea5fc293ca2ed3b7df5924bb725a7783e73a89c88f"
+covered_digest: "v2:sha256:db74c9642015999200be1f02fe2eedb49ae5782b09e6bde1516afe6105cb8c3e"
 behavior_unverified: 0
 overrides_applied: 0
 prohibitions_judgment_unverified: 12 # all 12 must_haves.prohibitions are judgment-tier; assessed LLM-judge, non-authoritative — see "Prohibitions (judgment-tier)" below
@@ -121,6 +122,8 @@ No orphaned requirement: no other REQUIREMENTS.md row maps to Phase 171.
 
 ### Warnings / Deviations Observed (non-blocking)
 
+W1 is healed and W2-W4 are corrected in the v3.26.3 heal — see "Post-heal re-verification (v3.26.3)" at the end of this report; the rows are kept as the record of what the initial pass found.
+
 | # | Item | Detail |
 |---|------|--------|
 | W1 | Plan Task-4 acceptance clause not applied | `test/release-identity.test.mjs` received the `3.26.2` literal and the "must be 3.26.2" reason prefix, but **not** the planned appended clause `; v3.26.2 carries the Phase 171 carried-work discharge (…)`. `171-01-SUMMARY.md` states "Deviations from Plan: None", which is inaccurate on this point. No must-have truth depends on the clause; the release-identity gate is green and the four surfaces agree. |
@@ -163,3 +166,22 @@ No gaps. All 11 must-have truths, all required artifacts, and all 5 key links ve
 
 _Verified: 2026-12-10T22:29:33Z_
 _Verifier: gsd-verifier (subagent)_
+
+## Post-heal re-verification (v3.26.3)
+
+**Re-verified:** 2026-12-10T22:46:31Z · **Tree HEAD:** `a89e4634` · **Tag land:** `2acd79c2` · **Scope:** the delta only (W1 heal + W2-W4 corrections + the release-identity bump they forced). Verdict: **PASS**.
+
+| # | Delta claim | Status | Evidence |
+|---|-------------|--------|----------|
+| D1 | `test/release-identity.test.mjs` reason string carries the appended clause `; v3.26.2 carries the Phase 171 carried-work discharge (…) — zero product bytes`, append-only, one single-line literal | ✓ VERIFIED | `test/release-identity.test.mjs:37` — clause appended inside the existing single-line reason string after the `v3.26.1` clause; no wrapping/concatenation introduced |
+| D2 | Version healed to 3.26.3 across all four surfaces, `release-identity` green | ✓ VERIFIED | `package.json:3` = 3.26.3; `package-lock.json:3` (root) + `:9` (`packages[""]`) = 3.26.3; `CHANGELOG.md:8` first heading `## [3.26.3] …`; forced literal `test/release-identity.test.mjs:36` = `'3.26.3'`; `node --test test/release-identity.test.mjs` → 2 tests, 2 pass, 0 fail |
+| D3 | W2 fixed (ROADMAP progress row `1/1 \| Complete \| 2026-12-10`); W3 annotated at `REQUIREMENTS.md:24`; W4 wordings corrected in the closure record | ✓ VERIFIED | `.planning/ROADMAP.md:124` = `\| 171. Carried-Work Discharge & Annotate \| v3.27 \| 1/1 \| Complete \| 2026-12-10 \|` (plan line :55 still `1/1 plans executed (171-01)`, siblings 172/173 `**Plans**: TBD` untouched); `REQUIREMENTS.md:24` now carries "… — the closure record corrects the attribution: the measured repair commit is `36afd1a6` (v3.18.2 era), not the v3.24 diagnostics sweep"; record `:69` now reads "`test/wiki-phase-gate.test.mjs:35` (import into the gate's export-surface assertion)" and `:88` names the literal phrase at `mcp.js:67-68` — both W4 wordings fixed |
+| D4 | Annotated tag `v3.26.3` on `2acd79c2`, pushed, ancestor of `origin/main`, `docker-publish` success (run 48663315580) | ✓ VERIFIED | `git cat-file -t v3.26.3` = `tag`, tag object `9be660ff…`; peeled `v3.26.3^{}` = `2acd79c2…`; `git ls-remote origin refs/tags/v3.26.3` = `9be660ff…` (pushed); `git merge-base --is-ancestor v3.26.3 origin/main` exit 0; `gh run view 48663315580` (`headBranch v3.26.3`, sha `2acd79c2…`) → conclusion success, `docker-publish: success` (record heal section :125 matches) |
+| D5 | Zero-byte gate still empty | ✓ VERIFIED | `git diff --stat v3.26.1..HEAD -- server.js src export mcp.js` prints nothing; `git status --porcelain` on the same paths empty |
+| D6 | `v3.27` still untagged | ✓ VERIFIED | `git tag --list 'v3.27'` empty; `git ls-remote --tags origin 'v3.27'` returns nothing |
+
+**W1-W4 disposition:** W1 healed (D1/D2). W2 fixed (D3). W3 annotated in place (D3) — the requirement text keeps its original sentence with the correction appended, so the record stays authoritative. W4 both wordings corrected (D3). No new warnings; no regression in the must-have truths (11/11 still hold — the heal moved only the version surfaces, the reason string, the closure record, and the ROADMAP/REQUIREMENTS annotations; the product zone is still byte-identical to `v3.26.1`).
+
+**Coverage:** `covered_files` unchanged; `covered_digest` refreshed to `v2:sha256:db74c964…` at re-verify time (the heal changed `package.json`, `package-lock.json`, `CHANGELOG.md`, `test/release-identity.test.mjs`).
+
+_Re-verified: 2026-12-10T22:46:31Z_

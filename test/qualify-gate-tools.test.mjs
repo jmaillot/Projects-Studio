@@ -890,7 +890,7 @@ test('artifactProblems: relative phase-dir paths pass, escapes fail', () => {
    gate command starts. The original 64-hex regex refused every real
    candidate, including candidateFromSeal's own seal-read path.
  * ---------------------------------------------------------------- */
-import { main as gateMain } from '../scripts/qualify/gate.mjs';
+import { main as gateMain, reconcileWithAllowance } from '../scripts/qualify/gate.mjs';
 
 test('gate candidate validation: a 40-hex-shaped value passes validation (usage problem only for wrong length)', async () => {
   const realAllowance = path.join(ROOT, '.planning/phases/167-integrated-qualification-ledger-closure/evidence/skip-allowance.txt');
@@ -926,5 +926,130 @@ test('proof-gate candidate validation (Q7 Route A): 40-hex accepted, 64-hex stil
     mismatch.problems.some(p => p.includes('not the gated candidate')),
     'a 40-hex row keyed to a different candidate is still refused',
   );
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+/* ------------------------------------------------------------------
+   Post-closure hardening batch (REVIEW.md CR-01 / WR-01 / WR-02 /
+   WR-05 + the deferred UTF-16 defect). One regression per fix; the
+   tree is no longer sealed, but no test touches the real seal or
+   evidence manifests — all writes land in temp dirs.
+ * ---------------------------------------------------------------- */
+
+test('CR-01 hardening: ANY upstream phase evidence manifest is refused as --out (the guard is a phase-directory invariant, not a hand-listed regex)', async () => {
+  const upstreamTargets = [
+    '.planning/phases/160-evidence-intake-baseline-freeze/evidence/160-EVIDENCE-MANIFEST.jsonl',
+    '.planning/phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl',
+    '.planning/phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl',
+    '.planning/phases/166-hardening-carried-debt/evidence/166-EVIDENCE-MANIFEST.jsonl',
+  ];
+  for (const rel of upstreamTargets) {
+    const code = await retireMain(retireArgs({ out: rel }));
+    assert.equal(code, 1, `an upstream manifest must be refused: ${rel}`);
+  }
+  // The real sealed ledgers on disk are byte-untouched: refusal happens
+  // before any write, and the guard never reads or mutates the target.
+  const before163 = sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl')));
+  const before164 = sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl')));
+  await retireMain(retireArgs({ out: '.planning/phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl' }));
+  await retireMain(retireArgs({ out: '.planning/phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl' }));
+  assert.equal(
+    sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl'))),
+    before163,
+    'the sealed 163 ledger is byte-identical after the refused attempt',
+  );
+  assert.equal(
+    sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl'))),
+    before164,
+    'the sealed 164 ledger is byte-identical after the refused attempt',
+  );
+  // The legitimate target — THIS phase's manifest or any non-manifest
+  // temp --out — is still accepted (dry-run: nothing written anywhere).
+  const dir = tempDir('retire-cr01-ok-');
+  const ok = await retireMain(retireArgs({ out: path.join(dir, 'out.jsonl'), dryRun: true }));
+  assert.equal(ok, 0, 'a non-manifest temp --out is still accepted');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('WR-01 hardening: lane mode validates --candidate exactly like aggregate mode — malformed SHA exits 2', async () => {
+  const dir = tempDir('pg-lane-cand-');
+  const file = path.join(dir, 'lane.jsonl');
+  fs.writeFileSync(file, '');
+  const r = await runProofGate(['--lane', 'flk-04', '--file', file, '--candidate', 'zz-not-a-sha']);
+  assert.equal(r.code, 2, 'a malformed --candidate is a usage problem, exit 2 — never a green lane verdict');
+  assert.match(r.err, /--candidate must be a 40-hex git SHA or a 64-hex SHA/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('WR-02 hardening: reconciliation matches PARSED allowance entries only — a delta named only in a comment is refused', () => {
+  // The real sealed shape: one allowance entry text IS one full skip name
+  // (a name may itself contain " + " — entries are never tokenized).
+  const name = 'pg matrix: restore_runs + restore_lock exist on pg; stale sweep interrupts running rows and releases the lock (89-02)';
+  // (1) removed delta named ONLY by a comment line → refused.
+  const commentOnly = `# owner note: the batch mentions ${name} in prose\n`;
+  const refused = reconcileWithAllowance({ referenceNames: [name], observedNames: [], allowanceText: commentOnly });
+  assert.equal(refused.ok, false, 'a comment is owner annotation, never a ratified delta name');
+  assert.ok(refused.problems.some(p => p.includes('removed skip is not named verbatim')));
+  // (2) the exact entry text covers the delta; an extra comment changes nothing.
+  const ok = reconcileWithAllowance({ referenceNames: [name], observedNames: [], allowanceText: `-1 ${name}\n# prose mention: ${name}\n` });
+  assert.equal(ok.ok, true, `problems: ${JSON.stringify(ok.problems)}`);
+  assert.ok(!ok.problems.some(p => p.includes('named verbatim')), 'the parsed entry text is the name match');
+  // (3) multiplicity: one entry covers one delta — a second equal delta is refused.
+  const dup = reconcileWithAllowance({ referenceNames: ['skip-a', 'skip-a'], observedNames: [], allowanceText: '-1 skip-a\n' });
+  assert.equal(dup.ok, false, 'one -1 entry covers one delta');
+  assert.ok(dup.problems.some(p => p.includes('removed skip is not named verbatim')));
+  // (4) an unrelated entry text does not cover a delta it merely resembles.
+  const near = reconcileWithAllowance({
+    referenceNames: ['timeout-hang-on-slow-ci'],
+    observedNames: [],
+    allowanceText: '-1 timeout-hang-on-slow-ci-flaky-retry\n',
+  });
+  assert.equal(near.ok, false, 'exact equality — a substring-ish neighbour does not satisfy a delta');
+});
+
+test('WR-05 hardening: a missing --sealed-prefix-file is a clean exit-2 refusal, not a stack trace', async () => {
+  const dir = tempDir('vl-prefix-');
+  const file = path.join(dir, 'manifest.jsonl');
+  const out = path.join(dir, 'verdict.json');
+  writeLines(file, [SEAL_ROW]);
+  const code = await ledgerMain(['--file', file, '--out', out, '--sealed-prefix-file', path.join(dir, 'absent.jsonl')]);
+  assert.equal(code, 2, 'a usage problem exits 2 with a clear message');
+  assert.equal(fs.existsSync(out), false, 'no verdict is written for a refused invocation');
+  // A directory-shaped override is refused the same way.
+  const dirCode = await ledgerMain(['--file', file, '--out', out, '--sealed-prefix-file', dir]);
+  assert.equal(dirCode, 2, 'a non-file override is refused');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('UTF-16 defect fixed: a multibyte manifest verifies GREEN byte-vs-byte (bytes vs UTF-16 chars false-refused before)', () => {
+  const dir = tempDir('vl-utf8-');
+  const emojiRow = JSON.stringify({
+    kind: 'receipt',
+    note: '注文 🚀 multibyte description — 日本語の概要 🎉',
+    at: '2026-12-09T00:00:00.000Z',
+  });
+  const file = path.join(dir, 'manifest.jsonl');
+  writeLines(file, [SEAL_ROW, emojiRow, GATE_ROW]);
+  const bytes = fs.readFileSync(file);
+  assert.ok(
+    bytes.length > emojiRow.length + SEAL_ROW.length + GATE_ROW.length,
+    'sanity: the multibyte byte count exceeds the UTF-16 char count — the old comparison false-refused here',
+  );
+  // (1) appended ledger: prefix = the first two rows (with multibyte) → append-only holds.
+  const prefix = path.join(dir, 'prefix.jsonl');
+  writeLines(prefix, [SEAL_ROW, emojiRow]);
+  const v = verifyLedger({ file, prefixOverride: prefix });
+  assert.equal(v.appendOnly, true, `problems: ${JSON.stringify(v.problems)}`);
+  assert.equal(v.ok, true);
+  // (2) self-comparison (the post-commit re-assertion shape): the file is its own prefix.
+  const vSelf = verifyLedger({ file, prefixOverride: file });
+  assert.equal(vSelf.appendOnly, true, `problems: ${JSON.stringify(vSelf.problems)}`);
+  assert.equal(vSelf.ok, true);
+  // (3) the byte bar stays honest: a prefix LONGER than the file still refuses.
+  const long = path.join(dir, 'long.jsonl');
+  writeLines(long, [SEAL_ROW, emojiRow, GATE_ROW, JSON.stringify({ kind: 'receipt', at: '2026-12-09T12:00:00.000Z' })]);
+  const vTrunc = verifyLedger({ file, prefixOverride: long });
+  assert.equal(vTrunc.appendOnly, false, 'a truncated file is still refused — byte length vs byte length');
+  assert.ok(vTrunc.problems.some(p => p.includes('truncated')));
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -24,6 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { parseDeclaration } from '../scripts/qualify/pg-contrast.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = path.join(ROOT, 'scripts', 'qualify', 'pg-contrast.mjs');
@@ -256,4 +257,18 @@ test('(k) default invocation without --run is unchanged: full declaration table,
   const declarations = rows.filter(row => row.kind === 'contrast-declaration');
   assert.strictEqual(declarations.length, 2);
   for (const row of rows.filter(row => row.kind === 'contrast-summary')) assert.strictEqual(row.selectedRun, undefined);
+});
+
+test('(l) WR-04 hardening: parseDeclaration derives direction from the declared engine pair (the 167-DECISION-Q3 table shape)', () => {
+  const decl = parseDeclaration(DECISION);
+  assert.deepStrictEqual(
+    decl.pairs.map(p => p.direction),
+    ['sqlite->pg', 'pg->sqlite'],
+  );
+  for (const p of decl.pairs) {
+    assert.strictEqual(p.direction, p.pair, 'direction is present and equals the declared engine pair — never a phantom undefined key');
+  }
+  // A pg->sqlite pair is normalized in the Q3 table shape, not invented.
+  const pgFirst = parseDeclaration('Runs: 1\n- pg->sqlite: whatever the pair discriminates\n');
+  assert.strictEqual(pgFirst.pairs[0].direction, 'pg->sqlite');
 });

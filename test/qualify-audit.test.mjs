@@ -675,3 +675,27 @@ test('Q13 fix (c): the ratified 163 raw-log waiver marks slots waived with rawPr
     assert.equal(slot.waived, undefined);
   }
 });
+
+test('WR-03 hardening: a corrupt JSONL source line is an honest inspectable refusal, not an unhandled rejection', () => {
+  const root = fs.mkdtempSync(path.join(TEST_ROOT, 'corrupt-'));
+  buildEvidenceTree(root);
+  const target = path.join(root, LANES['wal-02'].sources[0].path);
+  fs.appendFileSync(target, '{"kind":"gate", truncated\n');
+  const outDir = path.join(root, 'out');
+  const run = spawnSync(process.execPath, [TOOL, '--all', '--candidate', CANDIDATE, '--out', outDir, '--evidence', root], {
+    cwd: ROOT,
+    env: baseEnv(),
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 1, `exit 1, never an unhandled rejection (stderr: ${run.stderr.slice(0, 400)})`);
+  assert.doesNotMatch(run.stderr, /UnhandledPromiseRejection|at .*node:internal/, 'no raw stack trace — an honest refusal');
+  // Both output files are still written: the refusal must be inspectable.
+  assert.equal(fs.existsSync(path.join(outDir, 'sc1-audit.jsonl')), true);
+  assert.equal(fs.existsSync(path.join(outDir, 'sc1-audit.md')), true);
+  const rows = fs.readFileSync(path.join(outDir, 'sc1-audit.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  const walLane = rows.find(row => row.kind === 'sc1-audit-lane' && row.lane === 'wal-02');
+  assert.equal(walLane.ok, false, 'the lane with the corrupt source does not hold');
+  const refusal = (walLane.refusals ?? []).join('; ');
+  assert.match(refusal, /corrupt JSONL line/, 'the refusal names the corruption');
+  assert.match(refusal, /161-EVIDENCE-MANIFEST\.jsonl line \d+/, 'the refusal names the file and the line');
+});

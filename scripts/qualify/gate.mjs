@@ -521,9 +521,11 @@ export function buildGateRow({ candidateSha, footer, testExitCode, digest, hygie
     exitCode: testExitCode,
     allGreen: allGreen === true,
     commandExitCodes,
-    digest,
     d06Attestation,
     hygiene,
+    /* IN-08: the digest lives here ONCE (skipMultisetDigest) — the former
+     * second `digest` key stored the same value under two names and no
+     * consumer ever read the short one. */
     skipMultisetDigest: digest,
     allowance,
     refrozen: { tests: footer.tests, pass: footer.pass, skip: footer.skipped },

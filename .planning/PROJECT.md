@@ -1,6 +1,21 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-10 — v3.26 Fix the Candidates milestone closed (integrated qualification re-frozen)*
+*Last updated: 2026-12-10 — milestone v3.27 Everything Carried started*
+
+## Current Milestone: v3.27 Everything Carried
+
+**Goal:** Close out every carried item, dormant seed, and historical candidate from the v3.24–v3.26 era in one sweep — no inherited debt survives the milestone.
+
+**Target features:**
+- Token-gate pin completion — named per-route regression cases for the 5 remaining `passTokenOk` call sites (reminder/email/backup), currently pinned only by MJ-01's general shape check
+- Release-rule amendment — AGENTS.md tagging rule scoped to code-bearing pushes (`.planning`-only pushes exempt)
+- Domain admission rules (SEED-261119-f3w) — shared validator + env vars + JIT hook + localized refusal keys
+- Start/stop timer (SEED-261203-7kp) — timer UX + server-side ticking state (owner-authorized early surfacing)
+- Wiki debt sweep — v3.17 carried documentation debt
+- ESLint-error cleanup — the v3.18 accepted errors resolved rather than accepted
+- FLK-03 / D89-01 reopen attempts — re-run qualification slots with fresh evidence; honest verdict either way (fix landed, or terminal verdict re-affirmed)
+
+**Key context:** FLK-03/D89-01 phases are evidence-first with predicted outcomes stated up front — either verdict acceptable. Both seeds' scope notes ride along. Gate baseline discipline carries: any code change re-freezes via the qualify gate; sealed evidence stays append-only.
 
 ## Current State
 

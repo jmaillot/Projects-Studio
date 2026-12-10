@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.26
-milestone_name: Fix the Candidates
-status: Awaiting next milestone
-stopped_at: v3.26 milestone complete — release v3.26.0 tagged (run 48624323322 success); post-release v3.26.1 carries the 170-REVIEW IN-01/IN-02 fixes (docker-publish run 48630146029 success)
-last_updated: "2026-12-10T20:02:04.843Z"
+milestone: v3.27
+milestone_name: Everything Carried
+status: planning
+last_updated: "2026-12-10T20:17:53.405Z"
 last_activity: 2026-12-10
-last_activity_desc: Milestone v3.26 completed and archived
-state_head: ef57ecd6d4ee5a880c180a082aad63e49175fd42
 progress:
-  total_phases: 3
-  completed_phases: 3
-  total_plans: 13
-  completed_plans: 13
-current_phase: 170
-current_phase_name: Integrated Qualification Gate Closure
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -28,10 +24,10 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: Milestone v3.26 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-10 — Milestone v3.26 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-10 — Milestone v3.27 started
 
 ## Performance Metrics
 

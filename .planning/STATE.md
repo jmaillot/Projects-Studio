@@ -1,19 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.24
-milestone_name: Close Everything by Fixing
-current_phase: 167
-current_phase_name: Integrated Qualification & Ledger Closure
-status: executing
-stopped_at: Completed 167-15-PLAN.md — Phase 167 CLOSED, v3.24 milestone closed
-last_updated: "2026-12-09T22:15:00.000Z"
-state_head: cb813d22ffe5e9070138cbc5317156750a63d397
+milestone: v3.26
+milestone_name: Fix the Candidates
+status: planning
+last_updated: "2026-12-10T07:32:21.253Z"
+last_activity: 2026-12-10
 progress:
-  total_phases: 8
-  completed_phases: 6
-  total_plans: 50
-  completed_plans: 44
-  percent: 88
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State — Projects Studio
@@ -28,18 +25,10 @@ progress:
 
 ## Current Position
 
-**Milestone:** v3.24 Close Everything by Fixing — **CLOSED (2026-12-09)**
-**Phase:** 167 (Integrated Qualification & Ledger Closure) — **COMPLETE**
-**Plan:** 15 of 15 (01–12 executed; 167-13 re-executed to GREEN after the owner Q13 Combo decision — supersession #8 at f2178433, SC1 audit exit 0, proof-verdict row appended; 167-14 executed with owner Q14 Option A — supersession #9 at 20881f73, ledger verified green; 167-15 executed — the close amendments)
-**Status:** PHASE COMPLETE — v3.24 closed on the sealed candidate `20881f734c6c086a0aecdd8c4ed31097d238c17d`. Next action: `/gsd-verify-work` / milestone audit (`/gsd-complete-milestone`), not another phase.
-
-**Progress:**[████████░░] 88%
-
-```
-[██████--] 6/8 phases (v3.24)
-```
-
-**Suite baseline (re-frozen 2026-12-09, owner D-05):** tests 3528 / pass 3494 / fail 0 / skipped 34, exit 0 — OBSERVED at the gate window's seal `c41da9907b2050ca326ab3185ecbe36376e22472` (167-10, [167-GATE.md](phases/167-integrated-qualification-ledger-closure/167-GATE.md)); multiset identity + named allowance replaces the frozen 33-name list. Supersedes the v3.23 frozen reference 3384/3351/0/33 at candidate `7a6eb2a458c49b6a02018fb645d1b6a8ab9dd046` (amended, not asserted alongside).
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-12-10 — Milestone v3.26 started
 
 ## Performance Metrics
 

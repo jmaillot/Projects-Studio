@@ -1212,6 +1212,13 @@ async function mainInner(argv) {
       console.error(`lane-runner: --slot-start must be an integer >= 1, got "${values['slot-start']}"`);
       return 2;
     }
+    /* IN-13: the offset can push the LAST slot past the D-13 proof cap
+     * (`--slots 20 --slot-start 5` would run slots 5..24) — a usage
+     * problem, exit 2, refused before anything spawns. */
+    if (slotStart + slots - 1 > PROOF_CAP) {
+      console.error(`lane-runner: slot range ${slotStart}..${slotStart + slots - 1} exceeds the D-13 proof cap (${PROOF_CAP}) — lower --slot-start or --slots`);
+      return 2;
+    }
   }
   let candidateSha = values.candidate;
   if (candidateSha === undefined) candidateSha = candidateFromSeal();

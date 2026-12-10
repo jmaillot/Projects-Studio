@@ -271,17 +271,21 @@ export function reconcileWithAllowance({ referenceNames, observedNames, allowanc
   const plusSum = entries.filter(e => e.delta > 0).reduce((n, e) => n + e.delta, 0);
   const minusSum = entries.filter(e => e.delta < 0).reduce((n, e) => n + -e.delta, 0);
   const problems = [];
-  const coverDelta = name => {
-    const idx = entries.findIndex(e => e.text === name);
+  /* WR-01: name attribution is SIGN-AWARE — an added delta may only be
+   * covered by a positive entry and a removed delta only by a negative
+   * one, so a wholesale sign swap never passes merely because the +/- sums
+   * happen to be equal. */
+  const coverDelta = (name, wantPositive) => {
+    const idx = entries.findIndex(e => e.text === name && (wantPositive ? e.delta > 0 : e.delta < 0));
     if (idx === -1) return false;
     entries.splice(idx, 1);
     return true;
   };
   for (const name of added) {
-    if (!coverDelta(name)) problems.push(`added skip is not named verbatim in the allowance: "${name}"`);
+    if (!coverDelta(name, true)) problems.push(`added skip is not named verbatim as a positive delta in the allowance: "${name}"`);
   }
   for (const name of removed) {
-    if (!coverDelta(name)) problems.push(`removed skip is not named verbatim in the allowance: "${name}"`);
+    if (!coverDelta(name, false)) problems.push(`removed skip is not named verbatim as a negative delta in the allowance: "${name}"`);
   }
   if (plusSum !== added.length) problems.push(`allowance +${plusSum} does not equal the observed added count ${added.length}`);
   if (minusSum !== removed.length) problems.push(`allowance -${minusSum} does not equal the observed removed count ${removed.length}`);

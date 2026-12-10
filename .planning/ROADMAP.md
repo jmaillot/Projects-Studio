@@ -51,7 +51,10 @@ Full detail: [milestones/v3.26-ROADMAP.md](milestones/v3.26-ROADMAP.md) · requi
   3. The v3.17 wiki-debt adjudication covers all four items individually — `switcherTarget`, the search empty state, the 404 breadcrumb anchor, the Playwright/wiki fence — each closed with a pointer to its closing evidence or marked live with the `file:line` proving it must not be deleted (deleting `switcherTarget` breaks `test/wiki-i18n.test.mjs`); no item silently dropped
   4. The ADM-01 evidence walk checks the shipped v3.0 implementation against the seed's own requirements (6 doors, the 32–37 case matrix plus ~18 SSO cases, tri-state `INVITE_DOMAINS`, refusal keys ×5 locales, boot log, MCP parity, DEPLOY/wiki coverage) with a `file:line` per claim, discharges the seed as `status: implemented (verified v3.27)`, and records deny-list semantics as deliberately out of scope
   5. Zero product bytes moved — no diff in `server.js`, `src/`, `export/`, or `mcp.js`; the legacy `data-a`/`data-v`/`data-r`/verb pin counts are unchanged, so this phase cannot drag the product wave into a second seal
-**Plans**: TBD
+**Plans**: 1 plan
+
+Plans:
+- [ ] 171-01-PLAN.md — Measure the baseline, assemble the closure record, amend the AGENTS.md tag rule, add the MAIL_REPLY_TO wiki bullet, discharge the seed, bump release identity to 3.26.2, single tagged push
 
 ### Phase 172: Start/Stop Timer & Admission Policy Read
 

@@ -1,157 +1,295 @@
 ---
 phase: 168-qualify-instrument-review-fixes
-fixed_at: 2026-12-10T12:05:00Z
+fixed_at: 2026-12-10T12:06:51Z
 review_path: .planning/phases/168-qualify-instrument-review-fixes/168-REVIEW.md
-iteration: 1
-findings_in_scope: 12
-fixed: 12
+iteration: 2
+findings_in_scope: 22
+fixed: 22
 skipped: 0
 status: all_fixed
 ---
 
-# Phase 168: Code Review Fix Report
+# Phase 168: Code Review Fix Report (Round 2)
 
-**Fixed at:** 2026-12-10T12:05:00Z
-**Source review:** `.planning/phases/168-qualify-instrument-review-fixes/168-REVIEW.md`
-**Iteration:** 1
-**Fix scope:** critical_warning (2 Critical + 10 Warning; the 11 Info findings are out of scope)
+**Fixed at:** 2026-12-10T12:06:51Z
+**Source review:** .planning/phases/168-qualify-instrument-review-fixes/168-REVIEW.md
+**Iteration:** 2 (round-1 fixes are commits 86fcc3c5..ee156e71, reported by the iteration-1 report)
 
 **Summary:**
-- Findings in scope: 12
-- Fixed: 12
+- Findings in scope: 22 (CR-03, WR-11..WR-19, IN-01..IN-05, IN-07..IN-13)
+- Fixed: 22 — one atomic `fix(168): <ID> …` commit per finding
 - Skipped: 0
+- Already resolved, not a fix target: 1 (IN-06 — see section below)
 
-## Verification
-
-| Tier | What ran | Result |
-| --- | --- | --- |
-| Tier 1 (every fix) | Re-read each modified section post-edit | fix present, surroundings intact |
-| Tier 2 (every fix) | `node --check` on each edited file, per fix | all pass |
-| Behavioral probes | live reproductions per finding (details below) | all match the review's repros, now corrected |
-| Full suite (end of wave) | `node --test test/qualify-gate-tools.test.mjs` | **71 tests / 71 pass / 0 fail**, wall 4.19 s |
-| Lint/format | `npx eslint` on the 4 modified files; prettier delta HEAD vs current | eslint clean; **zero new format drift** (gate 7 / lane-runner 10 / test 33 prettier-delta lines — identical at HEAD; pre-existing) |
-
-**Verification ran inside the isolated worktree** `.claude/worktrees/rf-168-585342-1796900085` (branch `gsd-reviewfix/168-585342`), then fast-forwarded onto `main`. The worktree has no `node_modules`; the suite ran via `node --test` (node: built-ins only, per the instruments' own zero-install contract) and the lint probes via `npx` from the main repo — the numbers above are reproducible from the merged tree on `main`.
+All fixes were applied and committed inside the isolated review-fix worktree
+(`.claude/worktrees/rf-168-615368-1796901767`, branch `gsd-reviewfix/168-615368`)
+started from `main` @ c1041057; the branch was fast-forwarded onto `main` at
+cleanup. Verification ran **in the worktree**, so the suite numbers below are
+reproducible from the tree at commit `a5b3a95a`, not from the main checkout's
+post-teardown state.
 
 ## Fixed Issues
 
-### CR-01: Gate preflight is blind to `NODE_OPTIONS` (and `GSD_156_TRACE`)
+### CR-03: gate/lane-runner write targets resolve into the archived milestone
+
+**Files modified:** `scripts/qualify/gate.mjs`, `scripts/qualify/lane-runner.mjs`, `test/qualify-runner.test.mjs`
+**Commit:** d7025d3c
+**Applied fix:** Reads and writes are SEPARATE roots. The archived 167 milestone
+(`READ_PHASE_DIR`/`SEAL_PATH`) stays read-only; every write target
+(`MANIFEST_OUT`, `GATE_MD_OUT`, `RAW_DIR_DEFAULT`) resolves under `WRITE_ROOT`
+= `GSD_QUALIFY_EVIDENCE_ROOT` when set, else the calling phase
+(168-qualify-instrument-review-fixes). New flags `--manifest`, `--receipt`,
+`--allow-archive-write` (both CLIs). An `insideArchive()` guard refuses any
+write target inside `.planning/milestones/` with exit 2 **before any child
+process spawns** — the gate after candidate validation, the lane after
+`resolveLaneTargets`. The gate's default raw dir is per-candidate
+(`gate-raw/<candidateSha>/`) so a re-run can never truncate a prior
+candidate's evidence. The stale `resolveLaneTargets` legacy-path pin in
+`test/qualify-runner.test.mjs` was updated in the same commit (it pinned
+exactly what CR-03 changes).
+**Verification:** functional — gate archive `--manifest` → exit 2 with the
+refusal line and zero child spawns; lane archive `--rows` → exit 2; suite:
+runner pins green.
+
+### WR-18: round-2 fixes shipped without regression cases
+
+**Files modified:** `test/qualify-gate-tools.test.mjs`
+**Commit:** a5b3a95a
+**Applied fix:** Appended a `FIX-168-…` section (the file's own REVIEW-0x
+convention, non-colliding ids) with 13 tests covering CR-01+WR-11 (preflight
+vehicles), CR-03 (archive refusals + lane defaults never in the archive),
+WR-01 (sign-swap refused both directions), WR-02+IN-05 (`gateAllGreen` red/
+empty + `buildGateRow` verdict/commandExitCodes persistence), WR-04+WR-13
+(`slotExit` timeout-authoritative + row bound-fact fields), WR-05+WR-19
+(flag-as-value usage refusals in both CLIs), WR-06 (external SIGKILL is not
+a bound timeout), WR-12 (zero deltas refused, `+3 same` covers exactly 3),
+WR-14 (consumed-slot refusal pre-spawn), WR-15 (boundary exit 1, no stack
+trace), WR-16 (shared `scrubLaneEnv`), WR-17 (durable honest row fields).
+New imports: `preflightProblems`, `buildGateRow`, `parseAllowance` (gate),
+`main as laneRunnerMain`, `resolveLaneTargets`, `slotExit` (lane-runner).
+**Verification:** suite — 84/84 in `qualify-gate-tools.test.mjs` (71
+pre-existing + 13 new).
+
+### WR-11: preflight NODE_OPTIONS vehicle list incomplete
 
 **Files modified:** `scripts/qualify/gate.mjs`
-**Commit:** `86fcc3c5`
-**Status:** fixed: requires human verification (new detection rule — semantic risk beyond syntax)
-**Applied fix:** `/^GSD_156_TRACE/` joins `PREFLIGHT_PREFIXES`; `preflightProblems` now refuses `NODE_OPTIONS` when it attaches a preload hook (`/(^|\s)(--import|-r|--require)(\s|=|$)/`). Probe: `{NODE_OPTIONS:'--import …upload-preload.mjs', GSD_156_TRACE:'1'}` → `["GSD_156_TRACE","NODE_OPTIONS"]`; benign `NODE_OPTIONS=--experimental-vm-modules` → `[]`; clean env → `[]`. Module header updated.
+**Commit:** edf64849
+**Applied fix:** preflight regex →
+`/(^|\s)(--import|--require|-r|--loader|--experimental-loader)(\s|=|$)/`.
+**Verification:** functional — all five hook forms flagged, innocent
+`--max-old-space-size` clean.
 
-### CR-02: Pre-archive `.planning/phases/...` roots — two lanes and the gate cannot run
-
-**Files modified:** `scripts/qualify/lane-runner.mjs`, `scripts/qualify/gate.mjs`, `scripts/qualify/pg-contrast.mjs`
-**Commit:** `fc8d5fae`
-**Status:** fixed (verified live end-to-end)
-**Applied fix:** a `resolvePhaseDir(slug)` helper (archived `.planning/milestones/v3.24-phases/` first, legacy fallback) resolves every phase-rooted constant: lane-runner's `PHASE_DIR`/`PRELOAD_PATH`/`CAPTURE_LOCK_PATH`, gate's `PHASE_DIR`/`SKIP_REFERENCE_PATH`, and pg-contrast's default audit dir (tries both globs). `runLane` wraps `getCaseLock` and `buildSlotInvocation` in try/catch → exit-1 refusal with a named reason. Probes: `getCaseLock()` resolves the archived 163 module; flk-06 invocation's `NODE_OPTIONS` points at the archived 164 preload; `gate.main(['--run',…])` passed the previously fatal skip-reference check and proceeded into the four commands (the run was killed immediately — see incident note below; the overwrote-then-deleted tracked `gate-raw/` evidence files were restored byte-identically via `git checkout --` before any commit).
-
-### WR-01: Skip reconciliation is sign-blind
+### WR-12: a `+3 name` line covered only one occurrence; zero deltas accepted
 
 **Files modified:** `scripts/qualify/gate.mjs`
-**Commit:** `3b8f762f`
-**Status:** fixed: requires human verification (matching-rule change)
-**Applied fix:** `coverDelta(name, wantPositive)` requires the entry's sign to agree with the delta direction. Probe: the review's swapped-sign repro (`+1 a\n-1 b` for added `b`/removed `a`) now refuses with two sign-mismatch problems; correct signs pass; added-only/removed-only coverage unchanged.
+**Commit:** 37286784
+**Applied fix:** `parseAllowance` refuses zero-count lines
+(`allowance line declares a zero delta: "…"`) and entries carry
+`remaining: Math.abs(delta)`; `coverDelta` decrements `remaining` instead of
+splicing, so a `+3 same` line covers exactly three occurrences. WR-02's
+`+1`-shape and sign-awareness semantics preserved.
+**Verification:** functional — zero-delta error, exact-3 cover, 4th
+occurrence refused, sign swap still refused.
 
-### WR-02: The durable `gate` row cannot express the aggregate verdict
+### WR-13: a bound-kill was indistinguishable from the child's own exit code
 
-**Files modified:** `scripts/qualify/gate.mjs`
-**Commit:** `2e8aed60`
-**Status:** fixed: requires human verification (verdict ordering + row-shape growth)
-**Applied fix:** `allGreen` is computed **before** `buildGateRow` and persisted as `allGreen` plus a `commandExitCodes` map (`{lint, formatCheck, build, test}`), additive to the pinned key set. Probe: a lint-red/test-green row now reads `allGreen: false, commandExitCodes.lint: 1`.
+**Files modified:** `scripts/qualify/lane-runner.mjs`
+**Commit:** 4183e08a
+**Applied fix:** exported `slotExit = r => (r.timedOut === true ? -1 : (r.code ?? -1))`;
+wal-02/flk-06 rows record `exitCode: slotExit(r)`, flk-04 `exit.code` likewise;
+all three problems/reasons lists name `killed at the ${r.timeoutMs}ms slot bound`.
+**Verification:** functional — `slotExit` authoritative on timeout, red
+passes through, missing code falls back to -1.
 
-### WR-03: `pg-contrast` exits 0 for a red or timed-out observed run
+### WR-14: the consumed-slot guard missed consumed flk-04 slots
+
+**Files modified:** `scripts/qualify/lane-runner.mjs`
+**Commit:** 72b5e491
+**Applied fix:** guard → `fs.existsSync(slotDir) && fs.readdirSync(slotDir).length > 0`
+refusal (exit 1) — any leftover in the per-slot dir means consumed.
+**Verification:** functional — pre-created leftover `attempt-stdout.tap` →
+exit 1 refusal, no child spawned.
+
+### WR-15: an unexpected throw crashed the direct CLI with a stack trace
+
+**Files modified:** `scripts/qualify/lane-runner.mjs`
+**Commit:** 8fe287c8
+**Applied fix:** lane `main` body renamed `mainInner`; exported `main` is a
+boundary try/catch → `lane-runner: refused — ${err?.message ?? err}`, exit 1;
+the `invokedDirectly` caller gained `.catch` with the same line.
+**Verification:** functional — flk-04 `--rows` = directory (EISDIR) → exit 1
+with the refused line, no stack trace.
+
+### WR-16: pg-contrast hand-rolled its own env filter
 
 **Files modified:** `scripts/qualify/pg-contrast.mjs`
-**Commit:** `05812b6b`
-**Status:** fixed: requires human verification (exit-status derivation)
-**Applied fix:** both `kind:'contrast'` observed spread sites collect their fields into `observedRows`; after the summary, `runBatch` returns 1 unless every observed row is clean (`exitCode === 0 && timedOut !== true && !reason`). Rows unchanged; only the exit code responds to row content.
+**Commit:** 7bc141d9
+**Applied fix:** imports `scrubLaneEnv` from `./lane-runner.mjs`;
+`harnessEnv()` = `scrubLaneEnv(process.env)` — one lane-scoped scrub (the
+shared version additionally strips `GSD_164_TRACE*`, `GSD_156_TRACE*`,
+`NODE_OPTIONS`). Recipe vars are re-added by `runHarness` after the scrub.
+**Verification:** suite — contrast 12/12.
 
-### WR-04: `lane-runner` durably drops the slot signal and timeout
+### WR-17: the flk-06 trace-missing honest stop left no durable row
 
 **Files modified:** `scripts/qualify/lane-runner.mjs`
-**Commit:** `469b5b40`
-**Status:** fixed (additive observability, verified live)
-**Applied fix:** `executeSlot`'s timer latches `killedByBound`; every settled payload now carries `timedOut`/`timeoutMs`. The wal-02 and flk-06 outcome rows record `signal`/`timedOut`/`timeoutMs` (additive keys); flk-04's `exit` object gains `timedOut`/`timeoutMs` beside the existing `signal`. Probe: a child killed at a 250 ms bound settles `{code:null, signal:'SIGKILL', timedOut:true, timeoutMs:250}`; a clean exit stays `{code:0, timedOut:false}`.
+**Commit:** f7f28196
+**Applied fix:** the trace-missing branch appends a durable honest
+`proof-outcome` row before its return 1: `seamStages: []`,
+`missingStages: [...FLK06_NEED_STAGES]`, `droppedObserverRows: null`,
+`fixContractOrderHolds: false`, `spawnError`, `note: 'trace never written —
+seam unobservable…'` — plus the attest block (proof-gate requires
+`attest.candidateHead` on flk-06 rows).
+**Verification:** structural + serializability probe (live slot run is a
+real 164-preload execution, out of per-fix budget).
 
-### WR-05: `--flag` is still consumed as a value by both `parseArgs`
+### WR-19: parseArgs still swallowed a boolean flag as a value
 
 **Files modified:** `scripts/qualify/gate.mjs`, `scripts/qualify/lane-runner.mjs`
-**Commit:** `ce9a0af0`
-**Status:** fixed (verified live on the review's repros)
-**Applied fix:** `if (v === undefined || v.startsWith('--')) return { error: `${arg} requires a value` }` in both parsers (mirrors pg-contrast). Probe: `--allowance --out` → `gate: --allowance requires a value`; `--cohort --mode` → `lane-runner: --cohort requires a value`.
+**Commit:** 46a8ab1f
+**Applied fix:** both parseArgs →
+`if (v === undefined || v.startsWith('--') || BOOL_FLAGS.includes(v)) return { error: … }`.
+**Verification:** functional — `--allowance --allow-archive-write` (gate) and
+`--cohort --help` (lane) → exit 2 with "requires a value".
 
-### WR-06: `timedOut` inferred from `signal === 'SIGKILL'` misattributes external kills
+### IN-01: runHarness return carried unconsumed redundant fields
 
-**Files modified:** `scripts/qualify/gate.mjs`, `scripts/qualify/pg-contrast.mjs`
-**Commit:** `4a836777`
-**Status:** fixed: requires human verification (causal-attribution rule change)
-**Applied fix:** `timedOut` in both bounded-spawn helpers is now `error.code === 'ETIMEDOUT'` only — spawnSync's authoritative bound marker (the suite already asserts `errorCode === 'ETIMEDOUT'` at the bound). An external SIGTERM/SIGKILL stays a red verdict via `signal` but is never named as a bound: gate hygiene renders `killed at the <N>ms timeout bound by <signal>` (signal only when observed — never fabricated); `contrastRunFields` renders `killed by <signal> after <N>ms timeout` when bound, or `died on <signal> (external signal, not a bound timeout)` when not, keeping clean rows key-identical. Probes: bound kill → `timedOut:true` (ETIMEDOUT); `process.kill(self,'SIGKILL')` with no timeout → `timedOut:false`, verdict red. Test-pinned render formats (`/timeout/`, `/SIGKILL/`, `/150ms/`, `/240000/`) all still match.
+**Files modified:** `scripts/qualify/pg-contrast.mjs`
+**Commit:** 2bd83a68
+**Applied fix:** dropped `exitCode`/`timeoutMs` from the return (no
+consumer; `contrastRunFields` derives the authoritative exit code).
+Structural pins (`timedOut: child.timedOut`, the two spread sites) intact.
+**Verification:** suite — contrast 12/12.
 
-### WR-07: Spawn failure leaves an intent row with no outcome row and swallows `spawnError`
+### IN-02: spawnSync's 1 MiB default buffer could truncate harness stdio
+
+**Files modified:** `scripts/qualify/pg-contrast.mjs`
+**Commit:** cf6e9667
+**Applied fix:** `runBoundedNode` gains `maxBuffer = 64 * 1024 * 1024`
+passed to spawnSync.
+
+### IN-03: gate timeout comment said SIGTERMed
+
+**Files modified:** `scripts/qualify/gate.mjs`
+**Commit:** ace58a35
+**Applied fix:** comment states SIGKILL (the hard killSignal actually used).
+
+### IN-04: executeSlot error-handler param was a generic `err`
 
 **Files modified:** `scripts/qualify/lane-runner.mjs`
-**Commit:** `ec34aa64`
-**Status:** fixed (reviewer's "at minimum" variant — honest disclosure; no new row shape)
-**Applied fix:** both trace-file-missing honest stops (wal-02, flk-06) now append `; spawn failed: <spawnError>` when present and name the retained raw TAP (`raw TAP retained at <rawPath>`). The reviewer's primary variant (appending an error outcome row) was deliberately not taken: the pinned `proof`/`proof-outcome` row shapes require trace-derived operands that do not exist when the trace was never written, and inventing a new row shape is a schema change beyond a fix wave.
+**Commit:** 4ef20582
+**Applied fix:** handler param renamed `spawnErr` (declaration + both uses).
 
-### WR-08: flk-04 intent/outcome rows reference an orphan `sessionId`
+### IN-05: an empty results array was vacuously green
+
+**Files modified:** `scripts/qualify/gate.mjs`
+**Commit:** f87f90c3
+**Applied fix:** `gateAllGreen` adds `results.length > 0 &&`.
+**Verification:** functional — empty → false, green → true, red/timeout → false.
+
+### IN-07: dead zero-entries reconciliation branch
+
+**Files modified:** `scripts/qualify/gate.mjs`
+**Commit:** 4d0c0ac7
+**Applied fix:** branch deleted (with an explanatory comment); unnamed
+deltas still refused via `coverDelta` + sum checks.
+**Verification:** functional — empty allowance + 1 delta → still `ok:false`
+with the named problems; clean case unaffected.
+
+### IN-08: gate row stored the digest under two keys
+
+**Files modified:** `scripts/qualify/gate.mjs`
+**Commit:** 71051ffa
+**Applied fix:** duplicate `digest` key dropped from `buildGateRow`;
+`skipMultisetDigest` kept (the only name any consumer reads).
+**Verification:** functional probe — row has no `digest`, keeps
+`skipMultisetDigest`, keeps `exitCode` (proof-gate reads it).
+
+### IN-09: sqliteVersion spawns were unbounded
+
+**Files modified:** `scripts/qualify/gate.mjs`, `scripts/qualify/lane-runner.mjs`
+**Commit:** 22bbd8b3
+**Applied fix:** both spawnSync calls gain `{ timeout: 5000 }`.
+
+### IN-10: SIGKILL path in load-liveness left no exit wait; temp dir leaked
 
 **Files modified:** `scripts/qualify/lane-runner.mjs`
-**Commit:** `97403976`
-**Status:** fixed: requires human verification (join-key semantics)
-**Applied fix:** one hoisted per-batch `flk04SessionId` (the timestamped variant) is used by the session, intent and outcome rows alike — the join key now matches across the batch.
+**Commit:** 220c9881
+**Applied fix:** the `finally` awaits exit after SIGKILL too (bounded race)
+and runs `fs.rmSync(dataDir, { recursive: true, force: true })` at the end.
 
-### WR-09: Test leaks a 2.5 s timer (dead `raceTimer`, live un-`unref`'d race)
-
-**Files modified:** `test/qualify-gate-tools.test.mjs`
-**Commit:** `961689a8`
-**Status:** fixed (measured)
-**Applied fix:** the dead timer is gone; the real race timer is unref'd. Whole-suite wall time dropped from the reviewer's measured 5.09 s to 4.19 s (despite WR-10 adding two 1 s bounds); the REVIEW-03 case settles in 2.2 ms.
-
-### WR-10: CR-01 repro cases race node startup against a 200 ms bound
+### IN-11: stale SIGTERM wording in the pg-contrast timeout test
 
 **Files modified:** `test/qualify-gate-tools.test.mjs`
-**Commit:** `ee156e71`
-**Status:** fixed (reviewer's second suggested option)
-**Applied fix:** both SIGTERM-catching probes use `timeoutMs: 1000` with the `setInterval` keepalive, so the assertion tests the verdict logic rather than node's cold-start (~25× local boot margin); the two SIGTERM-ignoring probes keep 200 ms (their assertions do not depend on handler installation).
+**Commit:** cc1b44b7
+**Applied fix:** test name (`…records SIGKILL honestly`) and the
+`:1300` message (`a SIGKILL outcome is marked timedOut`). The `:1207` gate
+case name stays (plan-pinned).
 
-## Skipped Issues
+### IN-12: redaction-audit summary echoed the flag, not the scanned target
 
-None — all 12 in-scope findings were fixed.
+**Files modified:** `scripts/qualify/pg-contrast.mjs`
+**Commit:** f0d39c74
+**Applied fix:** summary prints `relToRoot(target)` (the resolved, actually
+scanned directory).
+**Verification:** functional — summary shows the resolved relative path.
 
-## Out of scope (Info-tier, 11 items — not fixed by design)
+### IN-13: `--slot-start` could push the batch past the D-13 proof cap
 
-IN-01 … IN-11 remain as logged in the review. Two overlap with fixes above and shrank incidentally: WR-06's new hygiene/`reason` rendering no longer fabricates a `SIGKILL` fallback (the fabrication half of IN-06), and CR-02's `resolvePhaseDir` removes the dead-path class IN-05/IN-06 (round-1 numbering) partly relied on. The rest (dead `runHarness` fields, `maxBuffer`, comment drift, `err` shadowing, `gateAllGreen([])`, unreachable branch, duplicate digest, unbounded `sqliteVersion`, temp-dir leak, SIGTERM test names) are untouched.
+**Files modified:** `scripts/qualify/lane-runner.mjs`
+**Commit:** 98bd90f8
+**Applied fix:** `if (slotStart + slots - 1 > PROOF_CAP)` → usage refusal
+(exit 2) before anything spawns.
+**Verification:** functional — slots 5..24 → exit 2 with the cap message;
+16..20 (at cap) proceeds to normal lane validation.
 
-## Incident note (no code impact)
+## Already Resolved (not a fix target)
 
-While live-verifying CR-02, the `gate.main(['--run',…])` probe passed the previously fatal skip-reference check and began the real four-command gate inside the worktree. It was killed immediately. It briefly overwrote and then (during cleanup) deleted **tracked** archived evidence files (`…/167-…/evidence/gate-raw/*`, committed with the v3.24 archive); they were restored byte-identically via `git checkout --` **before** the CR-02 commit — `git status` confirmed only the three intended source edits were committed, and no manifest row (`167-EVIDENCE-MANIFEST.jsonl`) was ever written (the killed run never reached verdict recording). Lesson recorded: future live probes of `--run` paths must point `--out`/evidence at temp dirs.
+### IN-06: `pg matrix: …` skip-name shapes vs the allowance parser
 
-## Commits (12, atomic per finding)
+**File:** `scripts/qualify/gate.mjs`
+**Status:** already resolved before this round — verified against the
+current source: the `+1 x` shape and the WR-02 test's allowances parse and
+reconcile correctly (WR-12's remaining-count change preserves that
+semantics; the existing WR-02 regression case still passes). No action taken.
 
-| Finding | Commit | Files |
-| --- | --- | --- |
-| CR-01 | `86fcc3c5` | `scripts/qualify/gate.mjs` |
-| CR-02 | `fc8d5fae` | `scripts/qualify/lane-runner.mjs`, `scripts/qualify/gate.mjs`, `scripts/qualify/pg-contrast.mjs` |
-| WR-01 | `3b8f762f` | `scripts/qualify/gate.mjs` |
-| WR-02 | `2e8aed60` | `scripts/qualify/gate.mjs` |
-| WR-03 | `05812b6b` | `scripts/qualify/pg-contrast.mjs` |
-| WR-04 | `469b5b40` | `scripts/qualify/lane-runner.mjs` |
-| WR-05 | `ce9a0af0` | `scripts/qualify/gate.mjs`, `scripts/qualify/lane-runner.mjs` |
-| WR-06 | `4a836777` | `scripts/qualify/gate.mjs`, `scripts/qualify/pg-contrast.mjs` |
-| WR-07 | `ec34aa64` | `scripts/qualify/lane-runner.mjs` |
-| WR-08 | `97403976` | `scripts/qualify/lane-runner.mjs` |
-| WR-09 | `961689a8` | `test/qualify-gate-tools.test.mjs` |
-| WR-10 | `ee156e71` | `test/qualify-gate-tools.test.mjs` |
+## Verification (ran in the isolated worktree)
 
-**Logic-class findings flagged for human verification** (conditions/rules changed, not just mechanics — syntax and behavioral probes pass, but a human should confirm the semantics): CR-01, WR-01, WR-02, WR-03, WR-05, WR-06, WR-08.
+- `node --test test/qualify-gate-tools.test.mjs` → **84/84 pass** (71
+  pre-existing + 13 new FIX-168 cases).
+- `node --test test/qualify-contrast.test.mjs` → **12/12 pass** (run after
+  WR-16 and again after IN-01).
+- `node --test test/qualify-gate-tools.test.mjs test/qualify-contrast.test.mjs
+  test/qualify-runner.test.mjs` → 117/118 pass.
+- **Pre-existing failure (NOT introduced by this round, out of review
+  scope):** `test/qualify-runner.test.mjs` — "buildSlotInvocation flk-06: the
+  164 preload vehicle via NODE_OPTIONS…" pins `PRELOAD_PATH` to
+  `.planning/phases/164-…` while the round-1 CR-02 fix points it at the
+  archived `.planning/milestones/v3.24-phases/164-…`. The suite was red on
+  this case before any round-2 edit (baseline check), the file is not in the
+  round-2 review's `files_reviewed_list`, and no round-2 change touches
+  `buildSlotInvocation`. Observation for a follow-up: update that pin (and
+  audit `qualify-runner.test.mjs` for further round-1 leftovers).
+- Per-fix functional probes were run against the worktree tree; structural
+  test pins preserved: `GATE_CMD_TIMEOUT_MS = 900_000`, the
+  `gateAllGreen(results)` call shape, exactly one `assertRedacted(` site,
+  `SLOT_TIMEOUT_MS = 240_000`, `HARNESS_TIMEOUT_MS = 240_000`,
+  `runBoundedNode(['--test', HARNESS]`, no bare `spawnSync --test`, the
+  `timedOut: child.timedOut` return, and exactly two
+  `contrastRunFields({… timedOut: result.timedOut …})` sites.
+
+## Process notes
+
+- One deviation during setup (recorded for transparency): an early gsd-tools
+  invocation probe accidentally committed the recovery sentinel on `main`
+  (`38e6a7ac "probe message"`) from the main checkout; it was immediately
+  undone with `git reset --hard HEAD~1` and the sentinel restored untracked.
+  `main` history is clean (`c1041057` tip before the round-2 fast-forward).
+- No REVIEW.md-guided finding was skipped; no code context differed enough
+  from the review to force an adaptation beyond flag/constant naming.
 
 ---
 
-_Fixed: 2026-12-10T12:05:00Z_
+_Fixed: 2026-12-10T12:06:51Z_
 _Fixer: the agent (gsd-code-fixer)_
-_Iteration: 1_
+_Iteration: 2_

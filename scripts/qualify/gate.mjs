@@ -200,10 +200,11 @@ function parseArgs(argv) {
       out.flags[arg === '-h' ? 'help' : arg.slice(2)] = true;
     } else if (VALUE_FLAGS.includes(arg)) {
       const v = argv[++i];
-      /* WR-05 (D-06/T-168-13): a flag is never data — `--allowance --out`
-         must name the VALUE flag as the mistake, not swallow --out as the
-         file and then blame an unrelated token. Mirrors pg-contrast.mjs. */
-      if (v === undefined || v.startsWith('--')) return { error: `${arg} requires a value` };
+      /* WR-05 (D-06/T-168-13) + WR-19: a flag is never data — `--allowance
+         --out` and `--allowance --run` must name the VALUE flag as the
+         mistake, not swallow --out (or a boolean like --run) as the file
+         and then blame an unrelated token. Mirrors pg-contrast.mjs. */
+      if (v === undefined || v.startsWith('--') || BOOL_FLAGS.includes(v)) return { error: `${arg} requires a value` };
       out.values[arg.slice(2)] = v;
     } else {
       return { error: `unknown argument "${arg}"` };

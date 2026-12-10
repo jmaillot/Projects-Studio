@@ -29,7 +29,7 @@ That decision is argued in §2b below, with the zero-DDL fallback named and boun
 |---|---|---|---|
 | Node.js | `>=24` (`engines`), verified on **v24.21.0** | Runtime for server, tests, qualify scripts | Provides every built-in the four items need: `node:sqlite`, `node:crypto`, `node:test`, `node:fs`, `node:child_process` |
 | `node:http` | built-in | The hand-rolled server (`server.js`) | Timer routes are three more regex match blocks in the existing dispatch chain — no framework |
-| `node:sqlite` → `DatabaseSync` | built-in, **Stability 1.2 — Release candidate** in v24 docs | Default engine behind `db-adapter.mjs` | Already the storage engine for 25+ tables; a timer table is one more `create table if not exists` |
+| `node:sqlite` → `DatabaseSync` | built-in, **Stability 1.2 — Release candidate** in v24 docs | Default engine behind `db-adapter.mjs` | Already the storage engine for ~25 tables; a timer table is one more `create table if not exists` |
 | `pg` (npm, existing) | `^8.23.1` | Postgres engine, loaded *only* when `DB_URL` is a `postgres://` URL | The timer table needs no pg-specific code beyond one epoch-column registration |
 | Vanilla JS SPA + Vite | `vite ^8.3.8` | Client (`src/`), no framework | Timer UI is a `setInterval` + delegated action ids, exactly like the existing backup/restore pollers |
 | `node:test` + `node:assert/strict` | built-in | ~3576-case suite | `mock.timers` (incl. `Date`) makes timer tests deterministic with no wall-clock waiting |
@@ -144,18 +144,18 @@ Dual-engine obligations for this table (all mechanical, all pinned by tests):
 
 ## Feature 3 — Per-route `passTokenOk` regression pins: test-only, zero new tooling
 
-The helper already exists and is already unit-tested: `pass-token.mjs` hashes both sides with `crypto.createHash('sha256')` and compares the fixed 32-byte digests via `crypto.timingSafeEqual`, then adds `equal && Boolean(envValue)` so an unset env never authenticates. The five call sites are live:
+The helper already exists and is already unit-tested: `pass-token.mjs` hashes both sides with `crypto.createHash('sha256')` and compares the fixed 32-byte digests via `crypto.timingSafeEqual`, then adds `equal && Boolean(envValue)` so an unset env never authenticates. Six `passTokenOk(` call sites are live:
 
-| Route | Env var | Site |
-|---|---|---|
-| reminder pass | `REMINDER_TEST_TOKEN` | `server.js:7237` |
-| webhook pass (entry guard) | `WEBHOOK_TEST_TOKEN` | `server.js:7250` |
-| webhook `/test` (second layer) | `WEBHOOK_TEST_TOKEN` | `server.js:7315` |
-| email pass | `EMAIL_TEST_TOKEN` | `server.js:7282` |
-| backup scheduler pass | `BACKUP_TEST_TOKEN` | `server.js:7303` |
-| backup rotation pass | `BACKUP_TEST_TOKEN` | `server.js:7315` |
+| Route | Env var | Site | Currently named by |
+|---|---|---|---|
+| reminder pass | `REMINDER_TEST_TOKEN` | `server.js:7237` | MJ-01 general shape only |
+| webhook pass (entry guard) | `WEBHOOK_TEST_TOKEN` | `server.js:7250` | HARD-01 count + MJ-01 |
+| email pass | `EMAIL_TEST_TOKEN` | `server.js:7282` | MJ-01 general shape only |
+| backup scheduler pass | `BACKUP_TEST_TOKEN` | `server.js:7303` | MJ-01 general shape only |
+| backup rotation pass | `BACKUP_TEST_TOKEN` | `server.js:7315` | MJ-01 general shape only |
+| webhook `/test` second layer (no early return — computes `testTokenRejected` and gates the fetch/lookup/now injection hooks) | `WEBHOOK_TEST_TOKEN` | `server.js:9512` | HARD-01 count + MJ-01 |
 
-Today only `test/pass-token.test.mjs` asserts the *general* shape (every `passTokenOk(` site carries an unset-env precheck). v3.27's ask is **named per-route cases**.
+That is the milestone's "5 remaining": the two `WEBHOOK_TEST_TOKEN` gates already have a named HARD-01 case in `test/pass-token.test.mjs`, leaving reminder, email, scheduler and rotation (plus the webhook entry guard's own behaviour) to pin per route. Today those are covered only by the *general* MJ-01 sweep asserting that every `passTokenOk(` site carries an unset-env precheck.
 
 **Stack:** `node:test` + `node:assert/strict` + global `fetch` + the existing `startServer` helper. Two viable shapes, both dependency-free:
 1. **Real-route HTTP cases** — start a server with each token env set, call the route with correct / wrong / missing headers, assert 200 vs 401 (and that an unset env is refused *before* the compare). This is the honest pin and reuses `test/helpers/server.mjs`.

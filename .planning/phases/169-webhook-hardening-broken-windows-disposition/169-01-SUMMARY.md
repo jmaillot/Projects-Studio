@@ -60,6 +60,8 @@ Replaced the raw inline `===` token comparison on `POST /api/workspaces/:slug/pr
 
 **Net: +2 cases.** Phase 170 (QUAL-01) must re-freeze the baseline at 3576 tests (3542 passing, 34 skipped) — the previous baseline was 3574/3540.
 
+> **[Annotation, 2026-12-10 — review finding IN-06, corrected without rewriting the original]:** the per-file cells above are off by one — measured values are `grep -c '^test('` → `12 → 13` (test/webhook-routes.test.mjs) and `9 → 10` (test/pass-token.test.mjs). The run total `13 + 10 = 23` and the net `+2` are unchanged, so the 3576/3542/34 baseline re-freeze is unaffected.
+
 ## Deviations from Plan
 
 None — plan executed exactly as written. (The valid-token clock assertion omission is *in-plan*, documented as an in-file comment per the plan's explicit instruction; not a deviation.)

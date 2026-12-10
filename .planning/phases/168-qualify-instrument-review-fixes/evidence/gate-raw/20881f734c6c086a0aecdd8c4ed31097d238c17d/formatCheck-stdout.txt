@@ -1,5 +1,0 @@
-
-> projects-studio@3.25.9 format:check
-> prettier --check .
-
-Checking formatting...

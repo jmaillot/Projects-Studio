@@ -1,4 +1,0 @@
-
-> projects-studio@3.26.0 lint
-> eslint .
-

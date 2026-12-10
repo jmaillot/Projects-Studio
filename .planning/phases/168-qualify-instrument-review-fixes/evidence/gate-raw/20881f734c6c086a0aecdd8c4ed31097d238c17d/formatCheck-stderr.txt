@@ -1,4 +1,0 @@
-[warn] scripts/qualify/gate.mjs
-[warn] scripts/qualify/lane-runner.mjs
-[warn] test/qualify-gate-tools.test.mjs
-[warn] Code style issues found in 3 files. Run Prettier with --write to fix.

@@ -59,6 +59,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { scrubLaneEnv } from './lane-runner.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_AUDIT_GLOB = '.planning/phases/167-*/evidence';
@@ -226,16 +227,14 @@ async function probePg(dsn) {
   }
 }
 
-/* Child env for the harness: a filtered copy with every DSN-bearing variable
-   stripped; the recipe vars are set explicitly below. The DSN itself is
-   forwarded ONLY to pg-backend children, only via env. */
+/* Child env for the harness child (WR-16): the SAME lane-scoped scrubbing
+   the lane-runner applies — one implementation, imported — so the gate
+   opt-in traces (GSD_164_TRACE, GSD_156_TRACE), ambient NODE_OPTIONS, and
+   every DSN-bearing variable are stripped here exactly as in a proof slot.
+   The recipe vars are set explicitly by runHarness after the scrub; the DSN
+   itself is forwarded ONLY to pg-backend children, only via env. */
 function harnessEnv() {
-  const env = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key === 'POSTGRES_TEST_URL' || key === 'DB_URL' || key.startsWith('GSD_WAL_TRACE')) continue;
-    env[key] = value;
-  }
-  return env;
+  return scrubLaneEnv(process.env);
 }
 
 /* One bounded node-spawn helper for the harness child (D-04): the same

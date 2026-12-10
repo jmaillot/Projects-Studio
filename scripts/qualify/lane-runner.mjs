@@ -418,7 +418,7 @@ export function executeSlot({ argv, env, slotDir, label = 'attempt', timeoutMs =
         stderrFile,
       });
     });
-    child.once('error', err => {
+    child.once('error', spawnErr => {
       /* A spawn failure must not leak either handle AND must not leave
        * the caller awaiting forever: closing alone leaves the promise
        * unsettled (Node emits 'error'/'close' — never 'exit' — when the
@@ -428,7 +428,9 @@ export function executeSlot({ argv, env, slotDir, label = 'attempt', timeoutMs =
        * or settle while the child can still write its raw logs — that
        * is the T-168-07 truncation path, and the exit handler will
        * close and settle there. The settled payload carries `spawnError`
-       * so the caller writes an honest red row instead of hanging. */
+       * (IN-04: the handler's parameter is `spawnErr` — it is a spawn
+       * error, not a generic err) so the caller writes an honest red row
+       * instead of hanging. */
       if (child.pid === undefined) {
         closeHandles();
         settle({
@@ -441,7 +443,7 @@ export function executeSlot({ argv, env, slotDir, label = 'attempt', timeoutMs =
           durationMs: Date.now() - startedMs,
           stdoutFile,
           stderrFile,
-          spawnError: err?.code ?? err?.message ?? 'ERR_CHILD_PROCESS_SPAWN',
+          spawnError: spawnErr?.code ?? spawnErr?.message ?? 'ERR_CHILD_PROCESS_SPAWN',
         });
       }
     });

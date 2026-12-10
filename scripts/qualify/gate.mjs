@@ -227,24 +227,37 @@ export function parseAllowance(text) {
 
 /* (d) reconciliation — EVERY delta must be named verbatim in the allowance
  * (added names AND removed names), the +/- sums must equal the diff exactly,
- * and no delta line may be padding beyond the observed diff. */
+ * and no delta line may be padding beyond the observed diff.
+ *
+ * WR-02 (hardening): name attribution is tied to the PARSED entries, never
+ * to the raw file text. An entry's `text` is one full skip name (a name may
+ * itself contain " + ", so entries are not tokenized); every delta name must
+ * EQUAL one entry text exactly, and each entry is consumed once so a single
+ * allowance line can never cover two equal delta names beyond its count. A
+ * name appearing only in a `#` comment satisfies nothing. */
 export function reconcileWithAllowance({ referenceNames, observedNames, allowanceText }) {
   const { added, removed } = multisetDiff(referenceNames, observedNames);
   const parsed = parseAllowance(allowanceText ?? '');
   if (parsed.error) return { ok: false, added, removed, problems: [parsed.error] };
-  const entries = parsed.entries;
+  const entries = [...parsed.entries];
   const plusSum = entries.filter(e => e.delta > 0).reduce((n, e) => n + e.delta, 0);
   const minusSum = entries.filter(e => e.delta < 0).reduce((n, e) => n + -e.delta, 0);
   const problems = [];
+  const coverDelta = name => {
+    const idx = entries.findIndex(e => e.text === name);
+    if (idx === -1) return false;
+    entries.splice(idx, 1);
+    return true;
+  };
   for (const name of added) {
-    if (!allowanceText.includes(name)) problems.push(`added skip is not named verbatim in the allowance: "${name}"`);
+    if (!coverDelta(name)) problems.push(`added skip is not named verbatim in the allowance: "${name}"`);
   }
   for (const name of removed) {
-    if (!allowanceText.includes(name)) problems.push(`removed skip is not named verbatim in the allowance: "${name}"`);
+    if (!coverDelta(name)) problems.push(`removed skip is not named verbatim in the allowance: "${name}"`);
   }
   if (plusSum !== added.length) problems.push(`allowance +${plusSum} does not equal the observed added count ${added.length}`);
   if (minusSum !== removed.length) problems.push(`allowance -${minusSum} does not equal the observed removed count ${removed.length}`);
-  if (entries.length === 0 && (added.length > 0 || removed.length > 0)) problems.push('the allowance names no delta at all');
+  if (parsed.entries.length === 0 && (added.length > 0 || removed.length > 0)) problems.push('the allowance names no delta at all');
   return { ok: problems.length === 0, added, removed, plusSum, minusSum, problems };
 }
 

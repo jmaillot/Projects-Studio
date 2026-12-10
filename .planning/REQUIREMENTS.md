@@ -7,7 +7,7 @@
 ## Flake Fixes
 
 - [x] **FLAKE-01**: FLK-03 (groups-config-api EADDRINUSE :35055) is fixed root-cause — port-ownership mechanism corrected with matched fail-first evidence, 20/20 no-retry proof slots, and the fix credited only on the same-signature failure identity (traced Phase 149 raw logs admissible as historical evidence) — **TERMINAL-HONEST AMENDMENT (2026-12-09, owner decisions D-01/D-03):** no root-cause fix was made, staged, or credited — Phase 162 closed Branch B as a **terminal bounded negative** (17/17 sealed cells first-attempt, ~1465 cumulative boots across two intact-control campaigns, zero same-signature reds — sampling evidence of rarity, never proof of absence), and the sealed verbatim reopening trigger was CONSUMED by owner decision 2026-12-09; the requirement closes on this dated terminal disposition, with the proof record at [162-DISPOSITION.md](phases/162-flk-03-owned-listener-boot/162-DISPOSITION.md) (diagnosis sha256 `5224a2792fcbdbf4e5d62682abb40c83b20dfc05fd4caf73d5b1e40e128c551d`) and the v3.24 terminal row in 167-DISPOSITION-LEDGER.md §FLK-03
-- [ ] **FLAKE-02**: FLK-04 (restore-overwrite :882 restore_lock) is fixed — the reopened budget routed here by the 2026-12-06 ruling is executed to a root-cause fix with one durable lock owner per restore attempt, fail-first evidence, and 20/20 proof; NOT another keep-open adjudication
+- [x] **FLAKE-02**: FLK-04 (restore-overwrite :882 restore_lock) is fixed — the reopened budget routed here by the 2026-12-06 ruling is executed to a root-cause fix with one durable lock owner per restore attempt, fail-first evidence, and 20/20 proof; NOT another keep-open adjudication *(Phase 163 executed to root-cause: verification **29/29 PASSED** (22 phase-contract + 7 gap-closure truths); fail-first discharged by sealed owner rulings Amendments 1–4; fix identity `79d67c6a`→`f3649fc5`, lineage head `04cbe727`; heartbeat-attributed liveness shipped (163-05: holder-checked `claimed_at` CAS, mark-first + heartbeat-gated release, 30s reaper); requalification lane **20/20 first-attempt, proof-gate PASS all bars** at the integrated candidate (167-13/11, `evidence/proof-flk04.jsonl`); integration seam verified live in the v3.24 milestone audit — server semantics byte-unchanged since the proof verdict)*
 - [x] **FLAKE-03**: FLK-06 (upload 413 same-SHA divergence) is fixed root-cause — the local-vs-CI divergence mechanism is captured and corrected (pending-cleanup vs failed-cleanup vs writer ordering distinguished), with fail-first evidence and 20/20 proof
 
 ## Environment & Architecture
@@ -50,7 +50,7 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | FLAKE-01 | Phase 162 | Closed terminal-honest (2026-12-09, D-01/D-03): bounded negative carried, reopening trigger consumed, no root-cause fix credited — proof: 162-DISPOSITION.md + 167-DISPOSITION-LEDGER.md §FLK-03 |
-| FLAKE-02 | Phase 163 | Pending |
+| FLAKE-02 | Phase 163 | Complete (163 verification 29/29 PASSED; fail-first via sealed Amendments 1–4; 167 flk-04 requal 20/20 proof-gate PASS; heartbeat liveness shipped at 163-05) |
 | FLAKE-03 | Phase 164 | Complete |
 | ENV-01 | Phase 165 | COMPLETE (165-06 gap-closure: SC1 credit gate mechanically satisfied — 165-05 re-grade fixed classifier + 165-06 structural retention + single authorized re-capture honest negative; causal question governed by reopenTriggerD89, recorded in 165-RECAPTURE.md) |
 | ENV-02 | Phase 161 | Complete |

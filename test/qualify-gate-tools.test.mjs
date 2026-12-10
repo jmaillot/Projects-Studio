@@ -31,6 +31,7 @@ import { test } from 'node:test';
 import { appendRedacted, executeSlot } from '../scripts/qualify/lane-runner.mjs';
 import { GATE_CMD_TIMEOUT_MS, commandHygiene, runBoundedCommand } from '../scripts/qualify/gate.mjs';
 import { HARNESS_TIMEOUT_MS, contrastRunFields, runBoundedNode } from '../scripts/qualify/pg-contrast.mjs';
+import { LANES, auditLane, laneMdSection } from '../scripts/qualify/audit-sc1.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = path.join(ROOT, 'test', 'fixtures', 'qualify');
@@ -1304,4 +1305,125 @@ test('REVIEW-04: the pg-contrast harness is bounded at the slot timeout and reco
   assert.equal(clean.exitCode, 0, 'a clean run keeps exitCode 0');
   assert.equal(clean.signal, null, 'a clean run keeps signal null');
   assert.equal(clean.durationSec, 1, 'a clean run keeps durationSec');
+});
+
+/* ------------------------------------------------------------------
+    168 REVIEW-05 (IN-06): the registry carries a distinct `witness`
+    for each lane — the observable that proves the fix — and
+    evaluateCausality must thread it through EVERY return path so the
+    audited lane row carries the witness vocabulary as its own field
+    (D-05). The render prefers the witness and falls back to `cause`
+    ONLY when the registry declares none: the cause narrative is never
+    printed a second time in the witness slot. The audit-only lane
+    (d89-01) claims `witness: null` and renders no causality line at
+    all — it must never borrow another lane's vocabulary to look
+    complete (T-168-14). Expectations are derived from LANES, never a
+    literal copy, so a registry edit cannot desynchronize the case.
+    No evidence tree is read: rows are empty, decisions are not taken.
+  * ---------------------------------------------------------------- */
+test('REVIEW-05: evaluateCausality returns the registry witness and the lane report renders it once', () => {
+  // (a) Every slot-bearing lane row carries its registry witness as its
+  //     own field — driven off LANES, zero rows audited (no evidence reads).
+  for (const [lane, entry] of Object.entries(LANES)) {
+    if (entry.auditOnly) continue;
+    const row = auditLane([], { lane }).laneRow;
+    assert.equal(row.causality.witness, entry.causality.witness, `${lane}: the audited lane row carries the registry witness`);
+    assert.equal(typeof entry.causality.witness, 'string', `${lane}: the registry declares a witness (the fallback is never exercised here)`);
+  }
+
+  // (b) The rendered section carries the witness exactly once and the
+  //     causality line names it — the cause is never printed in the
+  //     witness slot (D-05 prohibition).
+  const entry = LANES['wal-02'];
+  const row = auditLane([], { lane: 'wal-02' }).laneRow;
+  const md = laneMdSection(row, [], entry);
+  assert.equal(md.split(entry.causality.witness).length, 2, 'the witness text occurs exactly once in the rendered section');
+  const causalityLine = md.split('\n').find(l => l.includes('red→green causality'));
+  assert.ok(causalityLine, 'the section renders a red→green causality line');
+  assert.ok(causalityLine.includes(`witness: ${entry.causality.witness}`), `the causality line names the witness, got: ${causalityLine}`);
+  assert.ok(!causalityLine.includes(`witness: ${entry.causality.cause}`), 'the cause is never printed in the witness slot');
+
+  // (c) The audit-only lane reports a null witness and its section
+  //     carries no causality line at all (T-168-14).
+  const ao = auditLane([], { lane: 'd89-01' }).laneRow;
+  assert.equal(ao.causality.witness, null, 'the audit-only lane claims no witness (null, not a borrowed string)');
+  const aoMd = laneMdSection(ao, [], LANES['d89-01']);
+  assert.ok(!aoMd.includes('red→green causality'), 'the audit-only section renders no causality line');
+  assert.ok(aoMd.includes('audit-only'), 'the audit-only section keeps its literal audit-only mark');
+});
+
+/* ------------------------------------------------------------------
+    168 REVIEW-06 (IN-07): a flag is never data. Each of the three
+    value flags (--candidate, --out, --evidence) must refuse an
+    undefined or `--`-prefixed token with a message that NAMES the
+    flag — mirroring proof-gate.mjs's `${arg} requires a value` —
+    instead of consuming the following flag as the value and surfacing
+    the operator error late as a confusing hex refusal (D-06,
+    T-168-13). Byte-exact startsWith('--') on the raw argv token: no
+    trimming, no normalization. A well-formed control invocation must
+    still reach the audit path (exit 0, or an honest audit refusal of
+    1 — never the usage exit 2), so the hardening cannot pass by
+    refusing everything. The real CLI runs with --evidence pointed at
+    an empty temp dir: the real evidence tree and any
+    .planning/milestones/ byte are untouched.
+  * ---------------------------------------------------------------- */
+/* Run the audit-sc1 CLI as a child process — the CLI surface IS the
+   contract (runProofGate idiom, same shape). */
+const AUDIT_SC1 = path.join(ROOT, 'scripts', 'qualify', 'audit-sc1.mjs');
+function runAuditSc1(args) {
+  return new Promise(resolve => {
+    const child = spawn(process.execPath, [AUDIT_SC1, ...args], {
+      cwd: ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', d => {
+      out += d;
+    });
+    child.stderr.on('data', d => {
+      err += d;
+    });
+    child.on('close', code => resolve({ code, out, err }));
+  });
+}
+
+test('REVIEW-06: audit-sc1 parseArgs refuses a --prefixed flag value with a clear message', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'review06-audit-sc1-'));
+  const outDir = path.join(tmp, 'out');
+  const evidenceDir = path.join(tmp, 'evidence');
+  fs.mkdirSync(evidenceDir); // empty — no real evidence tree is read
+  const VALID_SHA = 'a'.repeat(40); // 40-hex — accepted by the candidate gate
+
+  try {
+    // (a) `--candidate --out <dir>`: the following flag is NOT consumed
+    //     as the candidate — refused, naming the flag.
+    const r1 = await runAuditSc1(['--all', '--candidate', '--out', outDir, '--evidence', evidenceDir]);
+    assert.equal(r1.code, 2, `--candidate followed by a flag exits 2, got ${r1.code}`);
+    assert.match(r1.err, /--candidate requires a value/, `the refusal names --candidate, got: ${r1.err.split('\n')[0]}`);
+
+    // (b) A trailing bare --candidate with no following token: same
+    //     class of refusal.
+    const r2 = await runAuditSc1(['--all', '--candidate']);
+    assert.equal(r2.code, 2, `a trailing bare --candidate exits 2, got ${r2.code}`);
+    assert.match(r2.err, /--candidate requires a value/, `the refusal names --candidate, got: ${r2.err.split('\n')[0]}`);
+
+    // (c) `--out --all ...`: --out refuses the flag that follows it
+    //     instead of consuming it.
+    const r3 = await runAuditSc1(['--out', '--all', '--candidate', VALID_SHA, '--evidence', evidenceDir]);
+    assert.equal(r3.code, 2, `--out followed by a flag exits 2, got ${r3.code}`);
+    assert.match(r3.err, /--out requires a value/, `the refusal names --out, got: ${r3.err.split('\n')[0]}`);
+
+    // (d) The well-formed control: the hardening must not refuse
+    //     everything — a good invocation reaches the audit path (exit 0
+    //     or an honest audit refusal of 1 over the empty evidence dir,
+    //     never the usage exit 2).
+    const ok = await runAuditSc1(['--all', '--candidate', VALID_SHA, '--out', outDir, '--evidence', evidenceDir]);
+    assert.ok(ok.code === 0 || ok.code === 1, `a well-formed invocation is never a usage refusal (never exit 2), got ${ok.code}`);
+    assert.ok(!ok.err.includes('requires a value'), 'the well-formed run is not refused as a usage problem');
+    assert.ok(fs.existsSync(path.join(outDir, 'sc1-audit.jsonl')), 'the audit wrote its inspectable output (jsonl)');
+    assert.ok(fs.existsSync(path.join(outDir, 'sc1-audit.md')), 'the audit wrote its inspectable output (md)');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

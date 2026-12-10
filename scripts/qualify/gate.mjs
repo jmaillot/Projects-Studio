@@ -294,7 +294,10 @@ function multisetDiff(reference, observed) {
 }
 
 /* Parse the allowance file: `[+-]<count> <text>` lines; blank and '#'
- * comment lines carry owner annotations only. */
+ * comment lines carry owner annotations only. WR-12: a zero delta is a
+ * refused padding line — it asserts nothing and can cover nothing, so it
+ * may never appear. Each entry carries `remaining` (= |delta|): the count
+ * of equal delta names the line may still cover. */
 export function parseAllowance(text) {
   const entries = [];
   for (const line of text.split('\n')) {
@@ -302,7 +305,9 @@ export function parseAllowance(text) {
     if (!t || t.startsWith('#')) continue;
     const m = t.match(/^([+-][0-9]+)\s+(.*)$/);
     if (!m) return { error: `allowance line is not a named delta: "${t}"` };
-    entries.push({ delta: Number(m[1]), text: m[2] });
+    const delta = Number(m[1]);
+    if (delta === 0) return { error: `allowance line declares a zero delta: "${t}"` };
+    entries.push({ delta, remaining: Math.abs(delta), text: m[2] });
   }
   return { entries };
 }
@@ -314,9 +319,10 @@ export function parseAllowance(text) {
  * WR-02 (hardening): name attribution is tied to the PARSED entries, never
  * to the raw file text. An entry's `text` is one full skip name (a name may
  * itself contain " + ", so entries are not tokenized); every delta name must
- * EQUAL one entry text exactly, and each entry is consumed once so a single
- * allowance line can never cover two equal delta names beyond its count. A
- * name appearing only in a `#` comment satisfies nothing. */
+ * EQUAL one entry text exactly, and each entry is consumed against its
+ * `remaining` count (WR-12: |delta|) so a single allowance line can never
+ * cover more equal delta names than its declared count. A name appearing
+ * only in a `#` comment satisfies nothing. */
 export function reconcileWithAllowance({ referenceNames, observedNames, allowanceText }) {
   const { added, removed } = multisetDiff(referenceNames, observedNames);
   const parsed = parseAllowance(allowanceText ?? '');
@@ -328,11 +334,13 @@ export function reconcileWithAllowance({ referenceNames, observedNames, allowanc
   /* WR-01: name attribution is SIGN-AWARE — an added delta may only be
    * covered by a positive entry and a removed delta only by a negative
    * one, so a wholesale sign swap never passes merely because the +/- sums
-   * happen to be equal. */
+   * happen to be equal. WR-12: consumption decrements the entry's
+   * `remaining` count instead of splicing it away, so a `+3 name` line
+   * covers exactly three occurrences of that name and no more. */
   const coverDelta = (name, wantPositive) => {
-    const idx = entries.findIndex(e => e.text === name && (wantPositive ? e.delta > 0 : e.delta < 0));
+    const idx = entries.findIndex(e => e.text === name && e.remaining > 0 && (wantPositive ? e.delta > 0 : e.delta < 0));
     if (idx === -1) return false;
-    entries.splice(idx, 1);
+    entries[idx].remaining -= 1;
     return true;
   };
   for (const name of added) {

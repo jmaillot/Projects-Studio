@@ -171,6 +171,14 @@ MAIL_FROM_NAME=Projects Studio
   with AUTH PLAIN or LOGIN. Use an app password, not your main account password.
 - `MAIL_FROM` must be an address the SMTP server allows you to send from. Some providers
   require it to match `SMTP_USER`.
+- `MAIL_REPLY_TO` (optional) sets the Reply-To header on outgoing mail. Three behaviors,
+  verified in `test/email-outbox.test.mjs`: a **valid address** is required — an invalid
+  value disables the mailer at boot (the config error is
+  `MAIL_REPLY_TO must be a valid email address`), the invitation email is not sent, and
+  notification/alert email kinds are silently skipped rather than thrown, because every
+  enqueue path is gated on `MAILER.enabled`. A **configured** address emits `Reply-To` on
+  every outgoing email, and **unset** (the default) sends no Reply-To header at all. Set it
+  when replies should reach a human inbox instead of the sending address.
 - `SMTP_REJECT_UNAUTHORIZED=true` (default) verifies the server certificate. Only set it to
   `false` for a self-signed test server.
 - `SMTP_REQUIRE_TLS=true` (default) refuses to send if the server offers neither STARTTLS nor

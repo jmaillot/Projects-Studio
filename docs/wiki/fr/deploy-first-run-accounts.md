@@ -186,6 +186,15 @@ MAIL_FROM_NAME=Projects Studio
   d’application, pas celui de votre compte principal.
 - `MAIL_FROM` doit être une adresse que le serveur SMTP vous autorise à envoyer. Certains
   fournisseurs exigent qu’elle corresponde à `SMTP_USER`.
+- `MAIL_REPLY_TO` (optionnel) définit l’en-tête Reply-To des e-mails sortants. Trois
+  comportements, vérifiés dans `test/email-outbox.test.mjs` : une **adresse valide** est
+  exigée — une valeur invalide désactive le mailer au démarrage (l’erreur de configuration
+  est `MAIL_REPLY_TO must be a valid email address`), l’e-mail d’invitation n’est pas
+  envoyé, et les notifications et alertes par e-mail sont silencieusement ignorées plutôt
+  que levées en erreur, chaque chemin de mise en file étant conditionné à `MAILER.enabled`.
+  Une adresse **configurée** émet `Reply-To` sur chaque e-mail sortant, et **non définie**
+  (défaut) n’ajoute aucun en-tête Reply-To. À définir quand les réponses doivent rejoindre
+  une boîte humaine plutôt que l’adresse d’envoi.
 - `SMTP_REJECT_UNAUTHORIZED=true` (défaut) vérifie le certificat du serveur. Ne le mettez
   à `false` que pour un serveur de test auto-signé.
 - `SMTP_REQUIRE_TLS=true` (défaut) refuse d’envoyer si le serveur n’offre ni STARTTLS ni

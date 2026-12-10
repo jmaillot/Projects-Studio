@@ -13,16 +13,16 @@
 - [ ] **TIMER-04**: Tests cover the dual-engine DDL mirror, the one-timer-per-user race (unique-violation catch, not read-then-insert), the stop → ordinary-entry write (both engines), rounding/cap/midnight policy, sweep auto-stop, and the SPA contract; timer action ids join `TIME_ACTIONS`; new keys land ×5 locales
 
 ### Admission (SEED-261119-f3w — closure + one small GET)
-- [ ] **ADM-01**: The shipped v3.0 admission implementation (domains.js, 6 doors, tri-state INVITE_DOMAINS, ×5 locales, boot log) is formally verified against the seed's own requirements with an evidence walk — the seed is discharged with `status: implemented (verified v3.27)`, and the deny-list extension is recorded as deliberately out of scope
+- [x] **ADM-01**: The shipped v3.0 admission implementation (domains.js, 6 doors, tri-state INVITE_DOMAINS, ×5 locales, boot log) is formally verified against the seed's own requirements with an evidence walk — the seed is discharged with `status: implemented (verified v3.27)`, and the deny-list extension is recorded as deliberately out of scope
 - [ ] **ADM-02**: An instance-admin-scoped GET endpoint returns the effective admission policy as booleans/domain lists only (never via `/api/config`, never secrets), with a test pinning both the authz scoping and the payload shape
 
 ### Pins & gates (test-only)
 - [ ] **PIN-01**: Every `passTokenOk` route in server.js has a named per-route regression case (4 unpinned routes), plus an explicit case documenting that `restore-probe`'s plain compare stays plain; assertions are window-based (survive prettier wrapping) with a preserved bad fixture proving redness; cross-route isolation asserted (one route's gate change cannot silently affect another's case)
 
 ### Process (closure, no product bytes)
-- [ ] **PROC-01**: AGENTS.md release-tagging rule is amended: code-bearing pushes to `main` require a release tag; `.planning`-only pushes are exempt; the exemption's boundary is stated (any change outside `.planning/`, including AGENTS.md itself, is code-bearing for tagging purposes)
-- [ ] **PROC-02**: ESLint closure recorded: the v3.18 "accepted errors" were repaired by the v3.24 sweep (measured exit 0 at `ba53609a`); terminal annotation with commit pointers, zero edits
-- [ ] **PROC-03**: v3.17 wiki debt adjudicated item-by-item in a terminal record — discharged items closed with pointers, live items (`switcherTarget` is live code, not dead) marked as such; zero edits
+- [x] **PROC-01**: AGENTS.md release-tagging rule is amended: code-bearing pushes to `main` require a release tag; `.planning`-only pushes are exempt; the exemption's boundary is stated (any change outside `.planning/`, including AGENTS.md itself, is code-bearing for tagging purposes)
+- [x] **PROC-02**: ESLint closure recorded: the v3.18 "accepted errors" were repaired by the v3.24 sweep (measured exit 0 at `ba53609a`); terminal annotation with commit pointers, zero edits
+- [x] **PROC-03**: v3.17 wiki debt adjudicated item-by-item in a terminal record — discharged items closed with pointers, live items (`switcherTarget` is live code, not dead) marked as such; zero edits
 
 ### Qualification (evidence)
 - [ ] **QUAL-01**: The integrated qualification gate re-freezes ONCE at the milestone's final candidate — observed quadruple recorded beside prediction, skip multiset digest reconciled, sealed evidence byte-identical, D-06 attestation claimed only if supported
@@ -50,12 +50,12 @@
 | TIMER-02 | 172 — Start/Stop Timer & Admission Policy Read | Pending |
 | TIMER-03 | 172 — Start/Stop Timer & Admission Policy Read | Pending |
 | TIMER-04 | 172 — Start/Stop Timer & Admission Policy Read | Pending |
-| ADM-01 | 171 — Carried-Work Discharge & Annotate | Pending |
+| ADM-01 | 171 — Carried-Work Discharge & Annotate | Complete |
 | ADM-02 | 172 — Start/Stop Timer & Admission Policy Read | Pending |
 | PIN-01 | 173 — Token-Gate Per-Route Pins | Pending |
-| PROC-01 | 171 — Carried-Work Discharge & Annotate | Pending |
-| PROC-02 | 171 — Carried-Work Discharge & Annotate | Pending |
-| PROC-03 | 171 — Carried-Work Discharge & Annotate | Pending |
+| PROC-01 | 171 — Carried-Work Discharge & Annotate | Complete |
+| PROC-02 | 171 — Carried-Work Discharge & Annotate | Complete |
+| PROC-03 | 171 — Carried-Work Discharge & Annotate | Complete |
 | QUAL-01 | 175 — Integrated Gate Re-Freeze & Release | Pending |
 | QUAL-02 | 174 — Reopen Evidence at the Sealed Candidate | Pending |
 | QUAL-03 | 174 — Reopen Evidence at the Sealed Candidate | Pending |

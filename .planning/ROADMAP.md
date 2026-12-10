@@ -32,7 +32,7 @@ Full detail: [milestones/v3.26-ROADMAP.md](milestones/v3.26-ROADMAP.md) · requi
 
 **Shape — one gate re-freeze, a strict byte-stability ladder.** Seal economics, not phase count, drives the ordering: the closure wave moves no product bytes, the product wave moves all of them, the pins wave moves only test counts, the evidence wave appends only evidence, and the gate seals once at the end. Baseline carried into the milestone: **3576 tests / 3542 pass / 0 fail / 34 skipped, exit 0** (re-frozen at QUAL-01).
 
-- [ ] **Phase 171: Carried-Work Discharge & Annotate** - Discharge four carried workstreams on measured evidence — tag rule, ESLint record, wiki adjudication, admission evidence walk — with zero product bytes; plus the carried MAIL_REPLY_TO cleanup (todo 134: implement Reply-To in mailer.js or drop the dead header comment)
+- [x] **Phase 171: Carried-Work Discharge & Annotate** - Discharge four carried workstreams on measured evidence — tag rule, ESLint record, wiki adjudication, admission evidence walk — with zero product bytes; plus the carried MAIL_REPLY_TO cleanup (todo 134: implement Reply-To in mailer.js or drop the dead header comment)
 - [ ] **Phase 172: Start/Stop Timer & Admission Policy Read** - Ship the milestone's only product code: the server-authoritative timer plus the instance-admin effective admission policy GET
 - [ ] **Phase 173: Token-Gate Per-Route Pins** - Give every `passTokenOk` route its own named regression case against the settled `server.js` bytes — test-only
 - [ ] **Phase 174: Reopen Evidence at the Sealed Candidate** - Attempt the FLK-03 reopen on a predeclared budget and record the D89-01 disposition, at the final candidate
@@ -51,7 +51,7 @@ Full detail: [milestones/v3.26-ROADMAP.md](milestones/v3.26-ROADMAP.md) · requi
   3. The v3.17 wiki-debt adjudication covers all four items individually — `switcherTarget`, the search empty state, the 404 breadcrumb anchor, the Playwright/wiki fence — each closed with a pointer to its closing evidence or marked live with the `file:line` proving it must not be deleted (deleting `switcherTarget` breaks `test/wiki-i18n.test.mjs`); no item silently dropped
   4. The ADM-01 evidence walk checks the shipped v3.0 implementation against the seed's own requirements (6 doors, the 32–37 case matrix plus ~18 SSO cases, tri-state `INVITE_DOMAINS`, refusal keys ×5 locales, boot log, MCP parity, DEPLOY/wiki coverage) with a `file:line` per claim, discharges the seed as `status: implemented (verified v3.27)`, and records deny-list semantics as deliberately out of scope
   5. Zero product bytes moved — no diff in `server.js`, `src/`, `export/`, or `mcp.js`; the legacy `data-a`/`data-v`/`data-r`/verb pin counts are unchanged, so this phase cannot drag the product wave into a second seal
-**Plans**: 1 plan
+**Plans**: 1 plan (171-01)
 
 Plans:
 - [ ] 171-01-PLAN.md — Measure the baseline, assemble the closure record, amend the AGENTS.md tag rule, add the MAIL_REPLY_TO wiki bullet, discharge the seed, bump release identity to 3.26.2, single tagged push
@@ -116,7 +116,7 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 171. Carried-Work Discharge & Annotate | v3.27 | 0/TBD | Not started | - |
+| 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | Complete | 2026-12-10 |
 | 172. Start/Stop Timer & Admission Policy Read | v3.27 | 0/TBD | Not started | - |
 | 173. Token-Gate Per-Route Pins | v3.27 | 0/TBD | Not started | - |
 | 174. Reopen Evidence at the Sealed Candidate | v3.27 | 0/TBD | Not started | - |

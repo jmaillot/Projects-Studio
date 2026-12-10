@@ -251,7 +251,7 @@ function harnessEnv() {
  * SIGTERM dies at the bound instead of overrunning it by seconds. The
  * option is a TEST SEAM ONLY — production call sites never pass it — never
  * a flag or environment surface (D-04). */
-export function runBoundedNode(args, { timeoutMs = HARNESS_TIMEOUT_MS, cwd = REPO_ROOT, env, killSignal = 'SIGKILL' } = {}) {
+export function runBoundedNode(args, { timeoutMs = HARNESS_TIMEOUT_MS, cwd = REPO_ROOT, env, killSignal = 'SIGKILL', maxBuffer = 64 * 1024 * 1024 } = {}) {
   const startedAtMs = Date.now();
   const r = spawnSync(process.execPath, args, {
     cwd,
@@ -260,6 +260,10 @@ export function runBoundedNode(args, { timeoutMs = HARNESS_TIMEOUT_MS, cwd = REP
     encoding: 'utf8',
     timeout: timeoutMs,
     killSignal,
+    /* IN-02: an explicit buffer bound (64 MiB) — the default 1 MiB spawnSync
+       buffer would truncate (ENOBUFS) a verbose harness child's stdio and
+       the run would be judged on clipped evidence. */
+    maxBuffer,
   });
   return {
     status: r.status,

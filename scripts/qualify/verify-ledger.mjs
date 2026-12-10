@@ -140,7 +140,14 @@ export function verifyLedger({ file, prefixOverride = null, phaseDir = PHASE_DIR
   const parseProblems = [];
   let rows = 0;
 
-  const text = fs.readFileSync(file, 'utf8');
+  /* Byte-exact reads: the append-only comparison is BYTES vs BYTES. The
+   * historical defect compared sealed prefix BYTES to text.length (UTF-16
+   * chars), which false-refused any manifest carrying multibyte characters
+   * (emoji / CJK descriptions) on the default HEAD comparison — the char
+   * count is not the byte count. The file is read once as a Buffer; the
+   * text for row parsing is its UTF-8 decode of the SAME bytes. */
+  const fileBytes = fs.readFileSync(file);
+  const text = fileBytes.toString('utf8');
   const lines = text.split('\n').filter(l => l.length > 0);
   for (let i = 0; i < lines.length; i++) {
     let row;
@@ -170,9 +177,13 @@ export function verifyLedger({ file, prefixOverride = null, phaseDir = PHASE_DIR
 
   const sealed = sealedPrefix(path.resolve(file), repoRoot, prefixOverride);
   const appendProblems = [];
-  if (sealed.bytes.length > text.length) {
-    appendProblems.push(`the file is ${text.length} bytes but the sealed prefix holds ${sealed.bytes.length} — prior rows were truncated`);
-  } else if (!Buffer.from(text, 'utf8').subarray(0, sealed.bytes.length).equals(sealed.bytes)) {
+  /* WR-05/UTF-16 hardening: BYTE length vs BYTE length. `text.length` was
+   * UTF-16 code units, not bytes — a multibyte manifest (emoji/CJK) made
+   * the byte prefix look longer than the file and false-refused as
+   * "truncated". */
+  if (sealed.bytes.length > fileBytes.length) {
+    appendProblems.push(`the file is ${fileBytes.length} bytes but the sealed prefix holds ${sealed.bytes.length} — prior rows were truncated`);
+  } else if (!fileBytes.subarray(0, sealed.bytes.length).equals(sealed.bytes)) {
     appendProblems.push(`the first ${sealed.bytes.length} bytes differ from the sealed prefix (${sealed.source}) — a prior line was rewritten`);
   }
 
@@ -224,10 +235,33 @@ async function main(argv) {
     return 2;
   }
   const out = path.resolve(values.out);
-  const verdict = verifyLedger({
-    file,
-    prefixOverride: values['sealed-prefix-file'] ? path.resolve(values['sealed-prefix-file']) : null,
-  });
+  /* WR-05 (hardening): a missing --sealed-prefix-file used to die inside
+   * sealedPrefix's readFileSync with a raw stack trace and no verdict —
+   * the tool's only sanctioned output. A usage problem exits 2 with the
+   * refusal convention; any unexpected read failure below still writes an
+   * honest verdict + exits 1 rather than crashing. */
+  const prefixFile = values['sealed-prefix-file'];
+  if (prefixFile) {
+    const prefixAbs = path.resolve(prefixFile);
+    if (!fs.existsSync(prefixAbs)) {
+      console.error(`verify-ledger: --sealed-prefix-file does not exist: ${prefixFile}`);
+      return 2;
+    }
+    if (!fs.statSync(prefixAbs).isFile()) {
+      console.error(`verify-ledger: --sealed-prefix-file is not a file: ${prefixFile}`);
+      return 2;
+    }
+  }
+  let verdict;
+  try {
+    verdict = verifyLedger({
+      file,
+      prefixOverride: prefixFile ? path.resolve(prefixFile) : null,
+    });
+  } catch (err) {
+    console.error(`verify-ledger: the ledger could not be read honestly — ${err && err.message ? err.message : err}`);
+    return 1;
+  }
   fs.writeFileSync(out, `${JSON.stringify(verdict, null, 2)}\n`);
   if (verdict.ok) {
     console.log(

@@ -318,11 +318,9 @@ function runHarness(declarationRun, outDir, dsn) {
     })}\n`,
   );
   return {
-    exitCode: child.timedOut ? -1 : (child.status ?? -1),
-    signal: child.signal,
     status: child.status,
+    signal: child.signal,
     timedOut: child.timedOut,
-    timeoutMs: child.timeoutMs,
     runsArtifact,
     stdioArtifact,
     durationSec,

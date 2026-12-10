@@ -874,10 +874,25 @@ function parseArgs(args) {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--all') value.all = true;
-    else if (arg === '--candidate') value.candidate = args[++i] ?? null;
-    else if (arg === '--out') value.out = args[++i] ?? null;
-    else if (arg === '--evidence') value.evidence = args[++i] ?? null;
-    else if (arg === '--help' || arg === '-h') value.help = true;
+    else if (arg === '--candidate') {
+      const v = args[++i];
+      /* REVIEW-06 (D-06): a flag is never data — an undefined or
+       * `--`-prefixed token is refused here (byte-exact startsWith('--')
+       * on the raw argv token, no trimming or normalization), naming the
+       * flag, mirroring proof-gate.mjs's `${arg} requires a value`.
+       * A mis-consumed neighbour used to surface late as a confusing hex
+       * refusal that hid the operator error (T-168-13). */
+      if (v === undefined || v.startsWith('--')) return { value: null, error: `${arg} requires a value` };
+      value.candidate = v;
+    } else if (arg === '--out') {
+      const v = args[++i];
+      if (v === undefined || v.startsWith('--')) return { value: null, error: `${arg} requires a value` };
+      value.out = v;
+    } else if (arg === '--evidence') {
+      const v = args[++i];
+      if (v === undefined || v.startsWith('--')) return { value: null, error: `${arg} requires a value` };
+      value.evidence = v;
+    } else if (arg === '--help' || arg === '-h') value.help = true;
     else return { value: null, error: `unknown argument "${arg}"` };
   }
   return { value, error };

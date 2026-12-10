@@ -809,7 +809,12 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
     if (lane === 'wal-02') {
       const traceFile = path.join(slotDir, 'wal-trace.jsonl');
       if (!fs.existsSync(traceFile)) {
-        console.error(`lane-runner: honest stop at slot ${slot} — the WAL trace file was never written (${traceFile})`);
+        /* WR-07: a slot that died before writing its trace (spawn failure,
+         * immediate crash) names the spawnError and the retained raw TAP —
+         * the raw artifact is on disk and must be discoverable. */
+        console.error(
+          `lane-runner: honest stop at slot ${slot} — the WAL trace file was never written (${traceFile})${r.spawnError ? `; spawn failed: ${r.spawnError}` : ''}; raw TAP retained at ${rawPath}`,
+        );
         return 1;
       }
       const rec = readLastTraceRecord(traceFile, 1);
@@ -912,7 +917,11 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
     /* flk-06 */
     const traceFile = path.join(slotDir, 'events-proof.jsonl');
     if (!fs.existsSync(traceFile)) {
-      console.error(`lane-runner: honest stop at slot ${slot} — the preload trace file was never written (${traceFile})`);
+      /* WR-07: same honest-stop disclosure as the wal-02 guard — the
+       * spawnError and the retained raw TAP are named, never swallowed. */
+      console.error(
+        `lane-runner: honest stop at slot ${slot} — the preload trace file was never written (${traceFile})${r.spawnError ? `; spawn failed: ${r.spawnError}` : ''}; raw TAP retained at ${rawPath}`,
+      );
       return 1;
     }
     const seam = observeFlk06Seam(traceFile);

@@ -673,8 +673,17 @@ async function runFlk06LoadLiveness({ cohort, candidateSha, rowsAbs, attest }) {
     if (child.exitCode === null) {
       child.kill('SIGTERM');
       await Promise.race([exited, sleep(5000).then(() => null)]);
-      if (child.exitCode === null) child.kill('SIGKILL');
+      if (child.exitCode === null) {
+        child.kill('SIGKILL');
+        /* IN-10: the SIGKILL path had no exit wait — the process could
+         * still be tearing down while the parent moved on. Wait for the
+         * exit (bounded, best-effort) before touching the data dir. */
+        await Promise.race([exited, sleep(5000).then(() => null)]);
+      }
     }
+    /* IN-10: the temp data dir is removed whether the probe passed or
+     * failed — evidence lives in the lane row, not in /tmp litter. */
+    fs.rmSync(dataDir, { recursive: true, force: true });
   }
   const row = buildFlk06LoadRow({
     cohort,

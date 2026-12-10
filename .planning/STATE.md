@@ -5,7 +5,7 @@ milestone_name: Fix the Candidates
 current_phase: 170
 current_phase_name: Integrated Qualification Gate Closure
 status: complete
-stopped_at: v3.26 milestone complete — release v3.26.0 tagged, docker-publish run 48624323322 concluded success
+stopped_at: v3.26 milestone complete — release v3.26.0 tagged (run 48624323322 success); post-release v3.26.1 carries the 170-REVIEW IN-01/IN-02 fixes (docker-publish run 48630146029 success)
 last_updated: "2026-12-10T21:05:00Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 170 complete — milestone v3.26 closed

@@ -353,7 +353,11 @@ export function reconcileWithAllowance({ referenceNames, observedNames, allowanc
   }
   if (plusSum !== added.length) problems.push(`allowance +${plusSum} does not equal the observed added count ${added.length}`);
   if (minusSum !== removed.length) problems.push(`allowance -${minusSum} does not equal the observed removed count ${removed.length}`);
-  if (parsed.entries.length === 0 && (added.length > 0 || removed.length > 0)) problems.push('the allowance names no delta at all');
+  /* IN-07: the former `parsed.entries.length === 0 && (added.length > 0 ||
+   * removed.length > 0)` branch was dead weight — with no entries,
+   * coverDelta has already reported every delta name and the sum checks
+   * have already flagged every count mismatch, so a checker whose value is
+   * a short auditable rule set carries no third redundant problem. */
   return { ok: problems.length === 0, added, removed, plusSum, minusSum, problems };
 }
 

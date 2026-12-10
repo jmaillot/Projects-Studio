@@ -48,10 +48,11 @@ Plans:
   2. Every open broken-windows entry (rows 1–14, 17–20) carries a terminal adjudication — `fixed` (code fixed this milestone or verifiably superseded) or `waived` (owner-ratified reason recorded) — with no row silently dropped
   3. The rendered table in `.planning/WINDOWS.md` is regenerated from the fenced JSON source of truth (JSON edited first, table derived), and `gsd_run windows status` reports an `open_count` consistent with the adjudications — no table/JSON drift remains
 
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 169-01: TBD
+- [ ] 169-01: HARD-01 — webhook /test token gate swaps to the timing-safe `passTokenOk` helper (env precheck first, override gates byte-unchanged) + two named `HARD-01:` regression cases
+- [ ] 169-02: WINDOWS-01 — repair the ledger table/JSON drift, owner-ratify the 19-row disposition batch (13 fixed / 6 waived), one JSON-first regeneration, `windows status` oracle at 0/6/14/20
 
 ### Phase 170: Integrated Qualification Gate Closure
 

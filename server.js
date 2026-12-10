@@ -9509,7 +9509,8 @@ async function handleApi(req, res, url) {
        events — deliverWebhook re-checks ssrfOk per attempt, signs with the
        hook secret, and the fetch carries the same 10 s timeout. No bypass
        path exists. Awaited here: the caller wants the immediate result. */
-    const tokenOk = process.env.WEBHOOK_TEST_TOKEN && req.headers['x-webhook-token'] === process.env.WEBHOOK_TEST_TOKEN;
+    const testTokenRejected = !process.env.WEBHOOK_TEST_TOKEN || !passTokenOk(req.headers['x-webhook-token'], process.env.WEBHOOK_TEST_TOKEN);
+    const tokenOk = !testTokenRejected;
     const fetchFn = tokenOk && body?.fetch ? webhookTestFetch(body.fetch, []) : undefined;
     const lookup = tokenOk && body?.lookup ? webhookTestLookup(body.lookup) : undefined;
     const atMs = tokenOk && Number.isFinite(body?.now) ? body.now : now();

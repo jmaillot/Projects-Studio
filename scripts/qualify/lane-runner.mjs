@@ -777,11 +777,14 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
 
   for (let slot = slotStart; slot < slotStart + slots; slot++) {
     const slotDir = path.join(outAbs, cohortSlug, String(slot));
-    for (const fresh of [path.join(slotDir, 'wal-trace.jsonl'), path.join(slotDir, 'events-proof.jsonl')]) {
-      if (fs.existsSync(fresh)) {
-        console.error(`lane-runner: refusing slot ${slot} — ${fresh} already exists (a consumed slot is never relaunched)`);
-        return 1;
-      }
+    /* WR-14: the refusal is on a NON-EMPTY slot dir, not only on the two
+     * trace names — a consumed flk-04 slot leaves raw TAP logs but no
+     * trace file, so the name-only guard let a relaunch overwrite its raw
+     * evidence. Anything in the dir means the slot was consumed: no
+     * relaunch, no overwrite. */
+    if (fs.existsSync(slotDir) && fs.readdirSync(slotDir).length > 0) {
+      console.error(`lane-runner: refusing slot ${slot} — ${slotDir} is not empty (a consumed slot is never relaunched)`);
+      return 1;
     }
     /* CR-02: buildSlotInvocation throws on a missing lane prerequisite
      * (the 164 preload vehicle, an unknown lane, a missing CASE_LOCK) —

@@ -8,6 +8,12 @@
    Sibling ownership: test/qualify-tooling.test.mjs belongs to 167-05 and
    test/qualify-audit.test.mjs to 167-09 — never append to those here.
 
+   Phase 168 (REVIEW-01..06): one regression section per fix is appended
+   at the END of this file, each test named REVIEW-0x: … so the fix→case
+   mapping is auditable from the suite output alone. Archived-phase paths
+   (phases 160–167 moved by the v3.24 archive, commit ca9edfd3) resolve
+   under .planning/milestones/v3.24-phases/.
+
    House rule (plan truths): every acceptance bar is proven by a NEGATIVE
    case — a gate that only ever sees green is untested. No test touches
    the real 167-SEAL.json or the real evidence manifest: every write path
@@ -468,7 +474,7 @@ test('dispatch contract: without the leading `proof` token the same argv is lane
 const RETIRE = path.join(ROOT, 'scripts', 'qualify', 'retire.mjs');
 const retireMod = await import(RETIRE);
 const { main: retireMain, KINDS, locateVerbatim } = retireMod;
-const D89_MANIFEST = path.join(ROOT, '.planning', 'phases', '165-d89-01-ci-restore-readiness', 'diagnostics', 'manifest.json');
+const D89_MANIFEST = path.join(ROOT, '.planning', 'milestones', 'v3.24-phases', '165-d89-01-ci-restore-readiness', 'diagnostics', 'manifest.json');
 const D89_TEXT = JSON.parse(fs.readFileSync(D89_MANIFEST, 'utf8')).reopenTriggerD89;
 const D89_SHA = sha256Hex(fs.readFileSync(D89_MANIFEST));
 
@@ -477,7 +483,7 @@ function retireArgs(over = {}) {
     '--trigger',
     over.trigger ?? 'D89-01',
     '--source',
-    over.source ?? '.planning/phases/165-d89-01-ci-restore-readiness/diagnostics/manifest.json',
+    over.source ?? '.planning/milestones/v3.24-phases/165-d89-01-ci-restore-readiness/diagnostics/manifest.json',
     '--text',
     over.text ?? D89_TEXT,
     '--receipt',
@@ -525,7 +531,7 @@ test('a verbatim trigger writes ONE retirement row carrying source + joinedDiges
   const r = rows[0];
   assert.equal(r.kind, 'retirement');
   assert.equal(r.trigger, 'D89-01');
-  assert.equal(r.source, '.planning/phases/165-d89-01-ci-restore-readiness/diagnostics/manifest.json');
+  assert.equal(r.source, '.planning/milestones/v3.24-phases/165-d89-01-ci-restore-readiness/diagnostics/manifest.json');
   assert.equal(r.triggerTextVerbatim, D89_TEXT);
   assert.equal(r.joinedDigest, D89_SHA);
   assert.ok(r.ownerReceipt.length > 0);
@@ -878,7 +884,7 @@ test('sealedPrefix falls back to an empty prefix for files outside the repo', ()
 
 test('artifactProblems: relative phase-dir paths pass, escapes fail', () => {
   assert.deepEqual(artifactProblems({ artifacts: ['evidence/167-SEAL.json'] }), []);
-  assert.deepEqual(artifactProblems({ artifact: '.planning/phases/167-integrated-qualification-ledger-closure/evidence/x.json' }), []);
+  assert.deepEqual(artifactProblems({ artifact: '.planning/milestones/v3.24-phases/167-integrated-qualification-ledger-closure/evidence/x.json' }), []);
   assert.ok(artifactProblems({ artifact: '/abs/path' }).length === 1);
   assert.ok(artifactProblems({ artifacts: ['ok.json', '../escape.json'] }).length === 1);
 });
@@ -893,7 +899,7 @@ test('artifactProblems: relative phase-dir paths pass, escapes fail', () => {
 import { main as gateMain, reconcileWithAllowance } from '../scripts/qualify/gate.mjs';
 
 test('gate candidate validation: a 40-hex-shaped value passes validation (usage problem only for wrong length)', async () => {
-  const realAllowance = path.join(ROOT, '.planning/phases/167-integrated-qualification-ledger-closure/evidence/skip-allowance.txt');
+  const realAllowance = path.join(ROOT, '.planning/milestones/v3.24-phases/167-integrated-qualification-ledger-closure/evidence/skip-allowance.txt');
   // A 64-hex candidate is refused at the validation step (exit 2) —
   // reached BEFORE runGateCommands, so no lint/build/test child starts.
   const r64 = await gateMain(['--run', '--allowance', realAllowance, '--candidate', 'e'.repeat(64)]);
@@ -938,10 +944,10 @@ test('proof-gate candidate validation (Q7 Route A): 40-hex accepted, 64-hex stil
 
 test('CR-01 hardening: ANY upstream phase evidence manifest is refused as --out (the guard is a phase-directory invariant, not a hand-listed regex)', async () => {
   const upstreamTargets = [
-    '.planning/phases/160-evidence-intake-baseline-freeze/evidence/160-EVIDENCE-MANIFEST.jsonl',
-    '.planning/phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl',
-    '.planning/phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl',
-    '.planning/phases/166-hardening-carried-debt/evidence/166-EVIDENCE-MANIFEST.jsonl',
+    '.planning/milestones/v3.24-phases/160-evidence-intake-baseline-freeze/evidence/160-EVIDENCE-MANIFEST.jsonl',
+    '.planning/milestones/v3.24-phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl',
+    '.planning/milestones/v3.24-phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl',
+    '.planning/milestones/v3.24-phases/166-hardening-carried-debt/evidence/166-EVIDENCE-MANIFEST.jsonl',
   ];
   for (const rel of upstreamTargets) {
     const code = await retireMain(retireArgs({ out: rel }));
@@ -949,17 +955,17 @@ test('CR-01 hardening: ANY upstream phase evidence manifest is refused as --out 
   }
   // The real sealed ledgers on disk are byte-untouched: refusal happens
   // before any write, and the guard never reads or mutates the target.
-  const before163 = sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl')));
-  const before164 = sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl')));
-  await retireMain(retireArgs({ out: '.planning/phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl' }));
-  await retireMain(retireArgs({ out: '.planning/phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl' }));
+  const before163 = sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/milestones/v3.24-phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl')));
+  const before164 = sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/milestones/v3.24-phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl')));
+  await retireMain(retireArgs({ out: '.planning/milestones/v3.24-phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl' }));
+  await retireMain(retireArgs({ out: '.planning/milestones/v3.24-phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl' }));
   assert.equal(
-    sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl'))),
+    sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/milestones/v3.24-phases/163-flk-04-restore-lock-lifecycle/evidence/163-EVIDENCE-MANIFEST.jsonl'))),
     before163,
     'the sealed 163 ledger is byte-identical after the refused attempt',
   );
   assert.equal(
-    sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl'))),
+    sha256Hex(fs.readFileSync(path.join(ROOT, '.planning/milestones/v3.24-phases/164-flk-06-upload-completion-cleanup/evidence/164-EVIDENCE-MANIFEST.jsonl'))),
     before164,
     'the sealed 164 ledger is byte-identical after the refused attempt',
   );

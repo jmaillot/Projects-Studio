@@ -5,6 +5,14 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.26.2] — 2026-12-10 — Phase 171 carried-work discharge: tagging-rule scope, ESLint closure, wiki-debt adjudication, admission evidence walk (zero product bytes)
+
+- `AGENTS.md` — the §Release tagging rule is scoped to code-bearing pushes: the heading and rule 1 now read "code-bearing", the opening paragraph states the `.planning`-only exemption with its boundary (any change outside `.planning/` — docs/, AGENTS.md itself, config — is code-bearing), and rules 2-5 are unchanged.
+- `docs/wiki/en/deploy-first-run-accounts.md` and `docs/wiki/fr/deploy-first-run-accounts.md` — each gains a `MAIL_REPLY_TO` bullet mirroring `docs/DEPLOY.md` (valid/configured/unset behaviours + the `test/email-outbox.test.mjs` pointer).
+- New `.planning/milestones/v3.27-CLOSURE-RECORD.md` — the terminal record for todo 134 (record-only discharge), PROC-02 (ESLint attestation at exit 0, repair commit `36afd1a6`, zero edits), PROC-03 (all four v3.17 wiki-debt items adjudicated, `switcherTarget` live) and ADM-01 (admission evidence walk; seed `SEED-261119-f3w` discharged `status: implemented (verified v3.27)`).
+- `.planning/todos/completed/2026-12-10-deferred-mail-reply-to.md` — todo 134 moved out of the open list.
+- No product bytes changed: `server.js`, `src/`, `export/` and `mcp.js` are byte-identical to `v3.26.1`.
+
 ## [3.26.1] — 2026-12-10 — Post-release review fixes: HARD-01 pin robustness (IN-01/IN-02 from 170-REVIEW)
 
 - `test/pass-token.test.mjs` — the hardened WEBHOOK_TEST_TOKEN gate-count pin now excludes every comment-line shape (`/*` openers and `*/` closers, not just `//` and `*` middles — IN-01), and the `=== 2` count assertion runs on the coarse `includes` predicate so a future third gate written with a destructured header variable or a wrapped call still trips the pin; the strict single-line `passTokenOk(req.headers[…])` regex drives only the per-site MJ-01 precheck loop (IN-02). Both findings fail-safe; no test case count changed (10/10 pass-token).

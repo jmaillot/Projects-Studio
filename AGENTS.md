@@ -1,15 +1,16 @@
 # AGENTS.md — Projects-Studio
 
-## Release tagging (mandatory, every session)
+## Release tagging (mandatory for code-bearing pushes)
 
-Every session that pushes a new fix or update to `main` MUST also create and
-push a new release tag. This is what triggers the Docker publish job
-(`docker-publish` in `.github/workflows/ci.yml`) — without a `v*` tag push,
-no image is published to `ghcr.io/jmaillot/projects-studio`.
+Rule: code-bearing pushes to `main` require a release tag; `.planning`-only
+pushes are exempt — any change outside `.planning/` (docs/, AGENTS.md itself,
+config) is code-bearing for tagging purposes. This is what triggers the Docker
+publish job (`docker-publish` in `.github/workflows/ci.yml`) — without a `v*`
+tag push, no image is published to `ghcr.io/jmaillot/projects-studio`.
 
 ### Rules
 
-1. **One or more commits pushed to `main` → one new tag before the session ends.**
+1. **One or more code-bearing commits pushed to `main` → one new tag before the session ends.**
 2. Determine the next version from the latest existing tag:
 
    ```

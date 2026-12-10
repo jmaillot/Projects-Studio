@@ -2,7 +2,7 @@
 
 *Defined: 2026-12-10 · Source: v3.24 closeout candidates (PROJECT.md Next Milestone Goals) — REVIEW.md IN-02..07 (info-severity), the webhook test-route inline compare flagged at 166, and the broken-windows ledger (19 open entries).*
 
-**House standard (applies to every fix requirement):** fix at the identified cause with a small regression test proving it; no retry masking; no assertion weakening; the ordinary gate stays clean on the integrated candidate (baseline **3528 tests / 3494 pass / 0 fail / 34 skipped**, exit 0, skip multiset with the named allowance — re-frozen at QUAL-01, D-05). The phase-167 seal is historical: product and instrument bytes may change freely, but sealed evidence under `.planning/milestones/v3.24-phases/167-*/evidence/` remains append-only and untouched. The qualify-instrument regression suite (122 cases, `test/qualify-gate-tools.test.mjs`) must stay green.
+**House standard (applies to every fix requirement):** fix at the identified cause with a small regression test proving it; no retry masking; no assertion weakening; the ordinary gate stays clean on the integrated candidate (baseline **3528 tests / 3494 pass / 0 fail / 34 skipped**, exit 0, skip multiset with the named allowance — re-frozen at QUAL-01, D-05). The phase-167 seal is historical: product and instrument bytes may change freely, but sealed evidence under `.planning/milestones/v3.24-phases/167-*/evidence/` remains append-only and untouched. The qualify-instrument regression suite is **84 cases** in `test/qualify-gate-tools.test.mjs` (145 across the five `test/qualify-*.test.mjs` suites), including the 10 `REVIEW-01..06` cases and 13 `FIX-168` cases, and must stay green.
 
 ## Review Info Items (scripts/qualify)
 
@@ -23,7 +23,7 @@
 
 ## Integrated Qualification
 
-- [ ] **QUAL-01**: The ordinary gate is clean on the final integrated candidate — baseline held at **3528/3494/0/34, exit 0** (or honestly re-frozen at new observed figures with the skip multiset explained), lint/format/build green, and the qualify-instrument regression suite (122 cases) passes with new cases for each REVIEW-01..06 fix
+- [x] **QUAL-01**: The ordinary gate is clean on the final integrated candidate — re-frozen at the observed figures **3576 tests / 3542 pass / 0 fail / 34 skipped, exit 0**, with the skip multiset digest unchanged from the sealed 167 reference (`7b68e6aa…`) and the named allowance still reconciling (+2 / −1), lint/format/build green, and the qualify-instrument regression suite passes with new cases for each REVIEW-01..06 fix. The suite is honestly composed: **84 cases** in `test/qualify-gate-tools.test.mjs` (145 across the five `test/qualify-*.test.mjs` suites) — re-frozen per `170-DECISION-Q1.md` (D-05), whose record also keeps the derivation of the superseded `122` figure (the five-suite total at tag `v3.25.9`).
 
 ## Future Requirements (deferred)
 
@@ -41,7 +41,7 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| REVIEW-01..06 | Phase 168 | Pending |
+| REVIEW-01..06 | Phase 168 | Complete |
 | HARD-01 | Phase 169 | Complete |
 | WINDOWS-01 | Phase 169 | Complete |
-| QUAL-01 | Phase 170 | Pending |
+| QUAL-01 | Phase 170 | Complete |

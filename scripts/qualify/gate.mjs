@@ -137,7 +137,8 @@ export const GATE_COMMANDS = Object.freeze([
 /* D-04 (REVIEW-04, IN-05): the bounded-timeout policy for all four gate
  * commands. Fixed in code — deliberately NOT flag- or env-configurable, so
  * an unbounded regression cannot be papered over with a knob. A child
- * still running at this bound is SIGTERMed by spawnSync and recorded as
+ * still running at this bound is SIGKILLed by spawnSync (killSignal
+ * defaults to SIGKILL — a child cannot catch or ignore it) and recorded as
  * an explicit timeout row (never an anonymous green), and the run ends
  * with a verdict, never a hang. */
 export const GATE_CMD_TIMEOUT_MS = 900_000;

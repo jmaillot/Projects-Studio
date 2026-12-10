@@ -1592,8 +1592,11 @@ test('REVIEW-03: executeSlot settles an error-shaped result when the spawn fails
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'review03-spawn-fail-'));
   try {
     const started = Date.now();
-    const raceTimer = setTimeout(() => 'TIMEOUT', 2500);
-    raceTimer.unref(); // never stall the runner — a hang must show as a NOT-SETTLED assertion, not a delay
+    /* WR-09: the RACE timer is the only timer this case owns, and it is
+     * unref'd — a hang must show as a NOT-SETTLED assertion, never as a
+     * 2.5 s process stall (the pre-fix shape kept an unused dead timer
+     * unref'd and the live race timer un-unref'd, holding the runner open
+     * for the full bound). */
     const r = await Promise.race([
       executeSlot({
         argv: ['definitely-not-a-real-binary-xyz', '--x'],
@@ -1602,7 +1605,10 @@ test('REVIEW-03: executeSlot settles an error-shaped result when the spawn fails
         label: 'spawn-fail',
         timeoutMs: 500,
       }),
-      new Promise(resolve => setTimeout(() => resolve('TIMEOUT'), 2500)),
+      new Promise(resolve => {
+        const raceTimer = setTimeout(() => resolve('TIMEOUT'), 2500);
+        raceTimer.unref();
+      }),
     ]);
     const elapsedMs = Date.now() - started;
 

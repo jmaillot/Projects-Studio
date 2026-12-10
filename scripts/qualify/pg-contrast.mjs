@@ -100,7 +100,11 @@ export function parseDeclaration(text) {
     if (source === target) {
       throw new DeclarationError(`pair "${source}->${target}" is not dual-engine`);
     }
-    pairs.push({ source, target, pair: `${source}->${target}`, discriminates: m[3] });
+    /* WR-04 (hardening): direction is derived here so every durable row
+     * (declaration, observed, not-exercisable, stdio) is self-describing —
+     * the engine pair in the 167-DECISION-Q3 table shape (`pg->sqlite` /
+     * `sqlite->pg`), never a phantom undefined key dropped by stringify. */
+    pairs.push({ source, target, pair: `${source}->${target}`, direction: `${source}->${target}`, discriminates: m[3] });
   }
   if (pairs.length !== runs) {
     throw new DeclarationError(`declared pair count (${pairs.length}) disagrees with \`Runs: ${runs}\` — exactly ${runs} pair line(s) must be predeclared`);

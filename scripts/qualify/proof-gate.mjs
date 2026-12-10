@@ -519,6 +519,15 @@ function laneMain(args) {
     console.error(`proof-gate: unknown lane "${values.lane}" — registered lanes are ${Object.keys(LANES).join(', ')}`);
     return 2;
   }
+  /* WR-01 (hardening): lane mode validates --candidate exactly like the
+   * aggregate mode — a malformed SHA must never reach gateLane, where the
+   * mismatch check is guarded by isCandidateSha and would silently skip
+   * the keyed-candidate bar. Refusal beats a green verdict with the bar
+   * unevaluated. */
+  if (values.candidate !== undefined && !isCandidateSha(values.candidate)) {
+    console.error(`proof-gate: --candidate must be a 40-hex git SHA or a 64-hex SHA, got "${values.candidate}"`);
+    return 2;
+  }
   const filePath = path.resolve(values.file);
   if (!fs.existsSync(filePath)) {
     console.error(`proof-gate: --file does not exist: ${values.file}`);

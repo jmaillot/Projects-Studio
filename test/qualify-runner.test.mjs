@@ -60,14 +60,18 @@ test('slugifyCohort: every char outside [A-Za-z0-9] becomes a hyphen', () => {
   assert.equal(slugifyCohort('a b/c+d'), 'a-b-c-d');
 });
 
-test('resolveLaneTargets: defaults live under the phase evidence dir; explicit args override', () => {
+test('resolveLaneTargets: defaults live under the WRITE evidence dir (CR-03 — never the archived milestone); explicit args override', () => {
   const t = resolveLaneTargets({ lane: 'wal-02' });
-  const evidence = path.resolve(HERE, '..', '.planning', 'phases', '167-integrated-qualification-ledger-closure', 'evidence');
+  const evidence = path.resolve(HERE, '..', '.planning', 'phases', '168-qualify-instrument-review-fixes', 'evidence');
   assert.equal(t.rowsAbs, path.join(evidence, 'proof-wal02.jsonl'));
   assert.equal(t.outAbs, path.join(evidence, 'proof', 'wal-02'));
   const t4 = resolveLaneTargets({ lane: 'flk-04' });
   assert.equal(t4.rowsAbs, path.join(evidence, 'proof-flk04.jsonl'));
   assert.equal(t4.outAbs, path.join(evidence, 'proof', 'flk-04'));
+  for (const targets of [t, t4]) {
+    assert.ok(!targets.rowsAbs.includes('milestones'), 'the default rows file must never resolve into the archived milestone');
+    assert.ok(!targets.outAbs.includes('milestones'), 'the default raw root must never resolve into the archived milestone');
+  }
   const d = tmp();
   const t6 = resolveLaneTargets({ lane: 'flk-06', rows: path.join(d, 'r.jsonl'), out: path.join(d, 'raw') });
   assert.equal(t6.rowsAbs, path.join(d, 'r.jsonl'));

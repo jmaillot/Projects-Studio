@@ -18,6 +18,7 @@
                                           --candidate <sha>
                                           [--slot-start <k>]
                                           [--rows <jsonl>] [--out <dir>]
+                                          [--allow-archive-write]
      --help  prints this usage and exits 0
      a missing required flag exits 2 with the usage line
 
@@ -25,9 +26,14 @@
    exact filenames the later plans consume — the row files are hyphen-less
    while the raw dirs keep the hyphen, so no single <lane-key> template
    can produce both:
-     wal-02 → rows …/evidence/proof-wal02.jsonl, raw dir …/evidence/proof/wal-02/
-     flk-04 → rows …/evidence/proof-flk04.jsonl, raw dir …/evidence/proof/flk-04/
-     flk-06 → rows …/evidence/proof-flk06.jsonl, raw dir …/evidence/proof/flk-06/
+     wal-02 → rows <write-root>/evidence/proof-wal02.jsonl, raw dir <write-root>/evidence/proof/wal-02/
+     flk-04 → rows <write-root>/evidence/proof-flk04.jsonl, raw dir <write-root>/evidence/proof/flk-04/
+     flk-06 → rows <write-root>/evidence/proof-flk06.jsonl, raw dir <write-root>/evidence/proof/flk-06/
+   CR-03: the WRITE root defaults to the calling phase
+   (.planning/phases/168-qualify-instrument-review-fixes) and moves
+   wholesale with GSD_QUALIFY_EVIDENCE_ROOT — the archived milestone is a
+   read-only source of truth, and main() refuses any write target inside
+   .planning/milestones/ unless --allow-archive-write is passed.
    The per-slot raw directory is <out>/<cohortSlug>/<slot>/ where cohortSlug
    replaces every character outside [A-Za-z0-9] with '-' (cohort
    `SQLite/WAL-SEQ` → `SQLite-WAL-SEQ`), and the WAL adapter writes its
@@ -74,9 +80,26 @@ const resolvePhaseDir = slug => {
   const archived = path.join(ARCHIVE_ROOT, slug);
   return fs.existsSync(archived) ? archived : path.join(REPO_ROOT, '.planning', 'phases', slug);
 };
-const PHASE_DIR = resolvePhaseDir('167-integrated-qualification-ledger-closure');
-const EVIDENCE_DIR = path.join(PHASE_DIR, 'evidence');
-const SEAL_PATH = path.join(EVIDENCE_DIR, '167-SEAL.json');
+/* Reads: the archived milestone is the source of truth for sealed
+ * references — the seal is READ here, never rewritten. */
+const READ_PHASE_DIR = resolvePhaseDir('167-integrated-qualification-ledger-closure');
+const SEAL_PATH = path.join(READ_PHASE_DIR, 'evidence', '167-SEAL.json');
+/* CR-03: reads and writes are SEPARATE roots — the same policy gate.mjs
+ * applies. The CR-02 resolution pointed EVERY phase-rooted constant into
+ * the archive, so a default lane run appended to (and its executeSlot
+ * re-opened with 'w', truncating) the git-tracked evidence the archive
+ * preserves. Lane WRITES now resolve under WRITE_ROOT: the calling phase
+ * (168) by default, moved per invocation by GSD_QUALIFY_EVIDENCE_ROOT.
+ * main() additionally REFUSES any write target inside
+ * .planning/milestones/ unless --allow-archive-write is passed. */
+const WRITE_ROOT = process.env.GSD_QUALIFY_EVIDENCE_ROOT
+  ? path.resolve(REPO_ROOT, process.env.GSD_QUALIFY_EVIDENCE_ROOT)
+  : resolvePhaseDir('168-qualify-instrument-review-fixes');
+const WRITE_EVIDENCE_DIR = path.join(WRITE_ROOT, 'evidence');
+const insideArchive = p => {
+  const rel = path.relative(ARCHIVE_ROOT, path.resolve(p));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+};
 const PROOF_CAP = 20;
 
 /* 164's instrumentation vehicle — reused, never edited (Q2 Route A). */
@@ -85,7 +108,9 @@ const PRELOAD_PATH = path.join(resolvePhaseDir('164-flk-06-upload-completion-cle
 const CAPTURE_LOCK_PATH = path.join(resolvePhaseDir('163-flk-04-restore-lock-lifecycle'), 'diagnostics', 'capture-lock.mjs');
 
 /* FIXED per-lane default table (must_haves): row files hyphen-less, raw
- * dirs keep the hyphen. Paths are relative to the phase evidence dir. */
+ * dirs keep the hyphen. Paths are relative to the WRITE evidence dir
+ * (CR-03 — resolveLaneTargets joins them under WRITE_EVIDENCE_DIR, never
+ * the archived milestone). */
 export const LANE_DEFAULTS = Object.freeze({
   'wal-02': Object.freeze({ rows: 'proof-wal02.jsonl', out: 'proof/wal-02' }),
   'flk-04': Object.freeze({ rows: 'proof-flk04.jsonl', out: 'proof/flk-04' }),
@@ -138,7 +163,7 @@ export function usageText() {
     '                                  evidence/167-SEAL.json — asserted, never assumed)',
     '  --rows <jsonl>                  lane rows file (default from the fixed per-lane',
     `                                  table: ${LANE_DEFAULTS['wal-02'].rows}, ${LANE_DEFAULTS['flk-04'].rows},`,
-    `                                  ${LANE_DEFAULTS['flk-06'].rows} under the phase evidence dir)`,
+    `                                  ${LANE_DEFAULTS['flk-06'].rows} under the WRITE evidence dir)`,
     '  --out <dir>                     per-slot raw-log root (default from the same',
     '                                  table: proof/wal-02, proof/flk-04, proof/flk-06);',
     '                                  the per-slot dir is <out>/<cohortSlug>/<slot>/',
@@ -147,16 +172,23 @@ export function usageText() {
     '                                  per-slot fresh-container sequence then records',
     '                                  attempt 1,2,3… across separate invocations);',
     '                                  default 1 (byte-identical to the pinned CLI)',
+    '  --allow-archive-write           permit write targets inside .planning/milestones/',
+    '                                  — refused by default (CR-03: the archive',
+    '                                  preserves prior evidence in place)',
     '  --help                          this usage',
     '',
     'Every slot spawns an argv ARRAY with a lane-scoped env (gate opt-ins scrubbed).',
     'A red or a refusal is an honest stop for that slot — never a retry.',
+    '',
+    'The WRITE root defaults to the calling phase',
+    '(.planning/phases/168-qualify-instrument-review-fixes) and moves wholesale',
+    'with GSD_QUALIFY_EVIDENCE_ROOT; the archived milestone is read-only.',
   ].join('\n');
 }
 
 function parseArgs(argv) {
   const VALUE_FLAGS = ['--lane', '--slots', '--cohort', '--mode', '--candidate', '--slot-start', '--rows', '--out'];
-  const BOOL_FLAGS = ['--help', '-h'];
+  const BOOL_FLAGS = ['--help', '-h', '--allow-archive-write'];
   const out = { flags: {}, values: {} };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -183,13 +215,14 @@ export function slugifyCohort(cohort) {
 }
 
 /* Resolve the lane's rows file + raw-log root. Explicit --rows/--out
- * override the fixed default table; defaults are resolved against the
- * phase evidence dir. */
+ * override the fixed default table; defaults resolve under the WRITE
+ * evidence dir (CR-03: never the archived milestone — a default run must
+ * not append to git-tracked preserved evidence). */
 export function resolveLaneTargets({ lane, rows, out }) {
   const defaults = LANE_DEFAULTS[lane];
   if (!defaults) return null;
-  const rowsAbs = rows ? path.resolve(rows) : path.join(EVIDENCE_DIR, defaults.rows);
-  const outAbs = out ? path.resolve(out) : path.join(EVIDENCE_DIR, defaults.out);
+  const rowsAbs = rows ? path.resolve(rows) : path.join(WRITE_EVIDENCE_DIR, defaults.rows);
+  const outAbs = out ? path.resolve(out) : path.join(WRITE_EVIDENCE_DIR, defaults.out);
   return { rowsAbs, outAbs };
 }
 
@@ -1100,6 +1133,19 @@ export async function main(argv) {
   if (!targets) {
     console.error(`lane-runner: unknown lane "${lane}"`);
     return 2;
+  }
+  /* CR-03: the archive is a read-only source of truth — refuse any write
+   * target inside it unless the operator explicitly allows it. A default
+   * run must never append to, or truncate, git-tracked preserved
+   * evidence (the round-1 fix report records this happening once). */
+  if (!flags['allow-archive-write']) {
+    const archiveTargets = [targets.rowsAbs, targets.outAbs].filter(insideArchive);
+    if (archiveTargets.length > 0) {
+      console.error(
+        `lane-runner: refusing to write into the archived milestone — every write target must live outside .planning/milestones/ (pass --allow-archive-write to override): ${archiveTargets.join(', ')}`,
+      );
+      return 2;
+    }
   }
   return runLane({
     lane,

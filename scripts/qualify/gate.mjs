@@ -18,7 +18,10 @@
         `npm run lint`, `npm run format:check`, `npm run build`, `npm test`.
         Never a scoped `eslint <subset>` — the owner rejected narrowing the
         gate (T-167-12). Raw outputs are retained under evidence/gate-raw/
-        with sha256 digests.
+        with sha256 digests (CR-03: under the write root's per-candidate
+        gate-raw/<candidateSha>/ — a re-run never truncates a prior
+        candidate's evidence, and the archived milestone is never a write
+        target).
      3. Parse the native spec footer for tests/pass/fail/skipped/suites/
         cancelled/todo.
      4. Extract the skip-name multiset with the SEALED method — the exact
@@ -36,9 +39,11 @@
         zero failure marks and zero cancellations (the 159 attestation-
         empty check shape — an attestation is claimed only if supported).
      6. Append a `gate` row (the 161 key set plus skipMultisetDigest,
-        allowance, refrozen) to evidence/167-EVIDENCE-MANIFEST.jsonl and
-        render 167-GATE.md (attempt receipt, skip reconciliation, hygiene
-        table, D-06 EMPTY section).
+        allowance, refrozen) to the evidence manifest under the WRITE
+        root (CR-03: never the archived milestone — default
+        .planning/phases/168-…/evidence/167-EVIDENCE-MANIFEST.jsonl,
+        overridable with --manifest) and render the 167-GATE.md receipt
+        under the same root (overridable with --receipt).
 
    Exit codes: 0 verdict recorded and green; 1 honest refusal or red
    verdict (raw outputs stay on disk for forensics); 2 usage problem.
@@ -47,10 +52,16 @@
 
    PINNED CLI (167-10 invokes this after the seal and cannot edit it):
      node scripts/qualify/gate.mjs --run --allowance <file> [--candidate <sha>] [--out <dir>]
+                                        [--manifest <file>] [--receipt <file>]
      --help  prints the usage and exits 0
    `--candidate` defaults to the seal's candidateSha read from
    evidence/167-SEAL.json (asserted, never assumed). `--out` overrides the
-   raw-output directory (default evidence/gate-raw/).
+   raw-output directory (default <write-root>/evidence/gate-raw/<candidateSha>/).
+   Every write target lives under the WRITE root — the calling phase
+   (168-qualify-instrument-review-fixes) by default, moved wholesale by
+   GSD_QUALIFY_EVIDENCE_ROOT, per-file by --manifest/--receipt; a write
+   target inside .planning/milestones/ is refused (exit 2) unless
+   --allow-archive-write is passed (CR-03).
 
    Dispatch contract (pinned in 167-05): exports main(argv) and drops a
    leading `gate` token; import-safe via the invokedDirectly guard. The
@@ -78,18 +89,40 @@ const resolvePhaseDir = slug => {
   const archived = path.join(ARCHIVE_ROOT, slug);
   return fs.existsSync(archived) ? archived : path.join(REPO_ROOT, '.planning', 'phases', slug);
 };
-const PHASE_DIR = resolvePhaseDir('167-integrated-qualification-ledger-closure');
-const EVIDENCE_DIR = path.join(PHASE_DIR, 'evidence');
-const SEAL_PATH = path.join(EVIDENCE_DIR, '167-SEAL.json');
-const MANIFEST_PATH = path.join(EVIDENCE_DIR, '167-EVIDENCE-MANIFEST.jsonl');
-const GATE_MD_PATH = path.join(PHASE_DIR, '167-GATE.md');
-const RAW_DIR_DEFAULT = path.join(EVIDENCE_DIR, 'gate-raw');
+/* Reads: the archived milestone is the source of truth for sealed
+ * references — the seal is READ here, never rewritten. */
+const READ_PHASE_DIR = resolvePhaseDir('167-integrated-qualification-ledger-closure');
+const SEAL_PATH = path.join(READ_PHASE_DIR, 'evidence', '167-SEAL.json');
+/* CR-03: reads and writes are SEPARATE roots. The CR-02 resolution fixed
+ * EVERY phase-rooted constant — including the write targets — so a gate
+ * run truncated the git-tracked evidence the archive preserves in place
+ * (the round-1 fix report records this happening once). Writes now
+ * resolve under WRITE_ROOT: the calling phase (168) by default, moved
+ * per invocation by GSD_QUALIFY_EVIDENCE_ROOT. main() additionally
+ * REFUSES any write target inside .planning/milestones/ unless
+ * --allow-archive-write is passed explicitly, and the default raw-output
+ * directory is per-candidate so a re-run can never truncate a prior
+ * candidate's evidence. */
+const WRITE_ROOT = process.env.GSD_QUALIFY_EVIDENCE_ROOT
+  ? path.resolve(REPO_ROOT, process.env.GSD_QUALIFY_EVIDENCE_ROOT)
+  : resolvePhaseDir('168-qualify-instrument-review-fixes');
+const EVIDENCE_OUT = path.join(WRITE_ROOT, 'evidence');
+const MANIFEST_OUT = path.join(EVIDENCE_OUT, '167-EVIDENCE-MANIFEST.jsonl');
+const GATE_MD_OUT = path.join(WRITE_ROOT, '167-GATE.md');
+const RAW_DIR_DEFAULT = path.join(EVIDENCE_OUT, 'gate-raw');
 const SKIP_REFERENCE_PATH = path.join(
   resolvePhaseDir('160-evidence-intake-baseline-freeze'),
   'evidence',
   'skip-reference',
   'skip-multiset-33.txt',
 );
+
+/* CR-03: the archive guard — a resolved path inside the milestone tree
+ * (or the tree itself) is a write into git-tracked, preserved evidence. */
+const insideArchive = p => {
+  const rel = path.relative(ARCHIVE_ROOT, path.resolve(p));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+};
 
 /* The four FIXED gate commands (T-167-12). Four separate child processes;
  * `npm run lint` is the whole lint gate — a scoped single-file eslint
@@ -120,6 +153,7 @@ const PREFLIGHT_NAMES = ['DB_URL', 'POSTGRES_TEST_URL'];
 export function usageText() {
   return [
     'usage: node scripts/qualify/gate.mjs --run --allowance <file> [--candidate <sha>] [--out <dir>]',
+    '                                     [--manifest <file>] [--receipt <file>]',
     '',
     '  --run                explicit permission to execute the ~9-minute gate;',
     '                       without it this usage is printed and the tool exits 2',
@@ -131,20 +165,34 @@ export function usageText() {
     '  --candidate <sha>    the sealed candidate SHA the gate is judged at',
     '                       (default: candidateSha from evidence/167-SEAL.json —',
     '                       asserted, never assumed)',
-    '  --out <dir>          raw-output directory (default: evidence/gate-raw/)',
+    '  --out <dir>          raw-output directory (default: <write-root>/evidence/',
+    '                       gate-raw/<candidateSha>/ — per-candidate, so a re-run',
+    '                       never truncates a prior candidate\'s evidence)',
+    '  --manifest <file>    the evidence-manifest jsonl the gate row is appended to',
+    '                       (default: <write-root>/evidence/167-EVIDENCE-MANIFEST.jsonl)',
+    '  --receipt <file>     the rendered GATE.md receipt path (default:',
+    '                       <write-root>/167-GATE.md)',
+    '  --allow-archive-write  permit write targets inside .planning/milestones/ —',
+    '                       refused by default (CR-03: the archive preserves',
+    '                       prior evidence in place; writes must never truncate it)',
     '  --help               this usage',
+    '',
+    'The WRITE root defaults to the calling phase',
+    '(.planning/phases/168-qualify-instrument-review-fixes) and moves',
+    'wholesale with GSD_QUALIFY_EVIDENCE_ROOT; the archived milestone is a',
+    'read-only source of truth (the seal, the sealed skip reference).',
     '',
     'Runs the four FIXED commands (npm run lint, npm run format:check,',
     'npm run build, npm test) as separate child processes in an uninstrumented',
     'environment, reconciles the skip-name multiset against the sealed',
     '33-name reference, asserts the D-06 flake attestation EMPTY separately,',
-    'and emits the gate row plus 167-GATE.md.',
+    'and emits the gate row plus the GATE.md receipt.',
   ].join('\n');
 }
 
 function parseArgs(argv) {
-  const VALUE_FLAGS = ['--allowance', '--candidate', '--out'];
-  const BOOL_FLAGS = ['--run', '--help', '-h'];
+  const VALUE_FLAGS = ['--allowance', '--candidate', '--out', '--manifest', '--receipt'];
+  const BOOL_FLAGS = ['--run', '--help', '-h', '--allow-archive-write'];
   const out = { flags: {}, values: {} };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -564,6 +612,22 @@ export async function main(argv) {
     console.error(`gate: --candidate must be a 40-hex git SHA (or a readable ${SEAL_PATH} carrying one), got "${values.candidate ?? '<none>'}"`);
     return 2;
   }
+
+  /* CR-03: resolve every write target BEFORE anything runs, and refuse the
+   * archived milestone unless the operator explicitly allows it. The
+   * refusal happens before the first child process — a refused run must
+   * not even truncate a raw file. */
+  const rawDir = values.out ? path.resolve(values.out) : path.join(RAW_DIR_DEFAULT, candidateSha);
+  const manifestPath = values.manifest ? path.resolve(values.manifest) : MANIFEST_OUT;
+  const gateMdPath = values.receipt ? path.resolve(values.receipt) : GATE_MD_OUT;
+  const archiveTargets = [rawDir, manifestPath, gateMdPath].filter(insideArchive);
+  if (archiveTargets.length > 0 && !flags['allow-archive-write']) {
+    console.error(
+      `gate: refusing to write into the archived milestone — every write target must live outside .planning/milestones/ (pass --allow-archive-write to override): ${archiveTargets.join(', ')}`,
+    );
+    return 2;
+  }
+
   const allowanceText = fs.readFileSync(values.allowance, 'utf8');
   if (!fs.existsSync(SKIP_REFERENCE_PATH)) {
     console.error(`gate: the sealed skip reference is missing: ${SKIP_REFERENCE_PATH}`);
@@ -574,7 +638,6 @@ export async function main(argv) {
     .split('\n')
     .filter(l => l.length > 0);
 
-  const rawDir = values.out ? path.resolve(values.out) : RAW_DIR_DEFAULT;
   console.log('gate: running the four FIXED commands (lint, format:check, build, test) — uninstrumented, separate child processes');
   const results = runGateCommands({ rawDir });
   const testResult = results.find(r => r.name === 'test');
@@ -626,8 +689,8 @@ export async function main(argv) {
     ),
   });
 
-  fs.mkdirSync(path.dirname(MANIFEST_PATH), { recursive: true });
-  fs.appendFileSync(MANIFEST_PATH, `${JSON.stringify(row)}\n`);
+  fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+  fs.appendFileSync(manifestPath, `${JSON.stringify(row)}\n`);
   const md = renderGateMd({
     row,
     results,
@@ -636,12 +699,12 @@ export async function main(argv) {
     removed: reconciliation.removed,
     allowancePath: values.allowance,
   });
-  fs.writeFileSync(GATE_MD_PATH, md);
+  fs.writeFileSync(gateMdPath, md);
 
   console.log(
     `gate: verdict recorded — ${row.tests}/${row.pass}/${row.fail}/${row.skip}, multiset digest ${digest}, D-06 ${row.d06Attestation}, hygiene ${results.map(r => `${r.name}=exit ${r.exitCode}`).join(', ')}`,
   );
-  console.log(`gate: row appended to ${MANIFEST_PATH}; receipt rendered at ${GATE_MD_PATH}`);
+  console.log(`gate: row appended to ${manifestPath}; receipt rendered at ${gateMdPath}`);
   return allGreen ? 0 : 1;
 }
 

@@ -68,11 +68,22 @@ Plans:
 **Plans**: 6 plans
 
 Plans:
+**Wave 1**
 - [ ] 170-01: format repair + HARD-01 pin hardening
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 170-02: release identity 3.26.0 + allowance copy-forward + 169 dispositions
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 170-03: gate run, row judge, sealed-evidence integrity proof
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 170-04: re-freeze decision + REQUIREMENTS restatement + validation contract
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 170-05: ROADMAP/STATE/PROJECT close
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 170-06: tag v3.26.0 and publish confirmation
 
 ## Progress

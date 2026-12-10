@@ -4,17 +4,17 @@ milestone: v3.26
 milestone_name: Fix the Candidates
 current_phase: 168
 current_phase_name: Qualify-Instrument Review Fixes
-status: planning
+status: executing
 stopped_at: Phase 168 context gathered
-last_updated: "2026-12-10T07:41:26.582Z"
+last_updated: "2026-12-10T09:59:41.139Z"
 last_activity: 2026-12-10
-last_activity_desc: v3.26 roadmap created (phases 168–170, requirements REVIEW-01..06 / HARD-01 / WINDOWS-01 / QUAL-01 mapped, 9/9 coverage)
-state_head: 8e6f1602189c39f0b83ff36b08b15c65e1270ceb
+last_activity_desc: Phase 168 execution resumed (wave continue)
+state_head: 4899015daea970a213712ada2b871a8690a0cadd
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 5
+  completed_plans: 4
 ---
 
 # Project State
@@ -24,14 +24,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server, Vite SPA, dual-engine SQLite/Postgres.
-**Current focus:** Milestone v3.26 "Fix the Candidates" — Phase 168 Qualify-Instrument Review Fixes
+**Current focus:** Phase 168 — Qualify-Instrument Review Fixes
 
 ## Current Position
 
-Phase: 168 of 170 (Qualify-Instrument Review Fixes)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-12-10 — v3.26 roadmap created (phases 168–170, requirements REVIEW-01..06 / HARD-01 / WINDOWS-01 / QUAL-01 mapped, 9/9 coverage)
+Phase: 168 (Qualify-Instrument Review Fixes) — EXECUTING
+Plan: 1 of 4
+Status: Executing Phase 168
+Last activity: 2026-12-10 — Phase 168 execution resumed (wave continue)
 
 Progress: [░░░░░░░░░░] 0%
 

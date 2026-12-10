@@ -14,6 +14,7 @@
 ## Phase Details
 
 ### Phase 168: Qualify-Instrument Review Fixes
+
 **Goal**: The qualify instruments behave honestly and consistently at their flagged seams — no dead knobs, no unhandled rejections, no descriptor leaks, no unbounded spawns, single-source witness vocabulary, fail-fast argument parsing.
 **Depends on**: Nothing (first phase of the milestone)
 **Requirements**: REVIEW-01, REVIEW-02, REVIEW-03, REVIEW-04, REVIEW-05, REVIEW-06
@@ -23,15 +24,22 @@
   3. `executeSlot` closes parent-side stdout/stderr fds — a long runner process shows no per-slot descriptor growth; a test case proves the closure
   4. `gate.mjs` and `pg-contrast.mjs` spawned commands carry bounded timeouts, and a SIGTERM result is recorded as an honest red/timeout row (the run ends with a verdict, not a hang); test cases cover both the bounded-timeout behavior and the honest-row recording
   5. `audit-sc1.mjs` renders the registry's `witness` text (the witness vocabulary appears once, not the cause twice), and `parseArgs` rejects values starting with `--` with a clear message — both pinned by test cases in `test/qualify-gate-tools.test.mjs`
-**Plans**: 4 plans
+
+**Plans**: 5/5 plans executed
 
 Plans:
+- [x] 168-01-PLAN.md
+- [x] 168-02-PLAN.md
+- [x] 168-03-PLAN.md
+- [x] 168-04-PLAN.md
+- [x] 168-05-PLAN.md
 - [ ] 168-PLAN-01.md — Remove the dead `--require-no-retries` knob (REVIEW-01), pin the flag-free retry-marker refusal, and restore the D-07 suite to a green baseline
 - [ ] 168-PLAN-02.md — One honest-stop redaction guard across `runLane` and descriptor closure in `executeSlot` (REVIEW-02, REVIEW-03)
 - [ ] 168-PLAN-03.md — Bounded spawn timeouts in `gate.mjs` / `pg-contrast.mjs` with honest timeout rows (REVIEW-04)
 - [ ] 168-PLAN-04.md — Registry `witness` returned and rendered once, fail-fast `parseArgs` in `audit-sc1.mjs` (REVIEW-05, REVIEW-06)
 
 ### Phase 169: Webhook Hardening & Broken-Windows Disposition
+
 **Goal**: The webhook test route compares tokens through the fixed-size timing-safe helper with rejection behavior preserved, and the broken-windows ledger reaches a terminal, internally-consistent adjudication of all 19 open rows.
 **Depends on**: Nothing (independent of Phase 168 — may execute in parallel; both small)
 **Requirements**: HARD-01, WINDOWS-01
@@ -39,12 +47,14 @@ Plans:
   1. The webhook test route's inline token compare at server.js:9512 is replaced by the `passTokenOk` timing-safe helper — a valid token still passes and an invalid token is still rejected exactly as before (rejection behavior preserved, HARD-03 pattern from 166-01), pinned by a regression test
   2. Every open broken-windows entry (rows 1–14, 17–20) carries a terminal adjudication — `fixed` (code fixed this milestone or verifiably superseded) or `waived` (owner-ratified reason recorded) — with no row silently dropped
   3. The rendered table in `.planning/WINDOWS.md` is regenerated from the fenced JSON source of truth (JSON edited first, table derived), and `gsd_run windows status` reports an `open_count` consistent with the adjudications — no table/JSON drift remains
+
 **Plans**: TBD
 
 Plans:
 - [ ] 169-01: TBD
 
 ### Phase 170: Integrated Qualification Gate Closure
+
 **Goal**: The milestone closes on an honestly measured integrated candidate — ordinary gate clean at the held or re-frozen baseline, gates green, and the qualify-instrument regression suite passing with new cases for every Phase 168 fix.
 **Depends on**: Phase 168, Phase 169
 **Requirements**: QUAL-01
@@ -53,6 +63,7 @@ Plans:
   2. Lint, format and build all exit 0 on the same candidate
   3. The qualify-instrument regression suite (`test/qualify-gate-tools.test.mjs`, 122 cases) passes on the integrated candidate with at least one new case per REVIEW-01..06 fix
   4. No sealed v3.24 evidence bytes changed — `.planning/milestones/v3.24-phases/167-*/evidence/` remains append-only and untouched, verifiable by digest
+
 **Plans**: TBD
 
 Plans:
@@ -65,6 +76,6 @@ Phases execute in numeric order: 168 → 169 → 170 (168 and 169 are independen
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 168. Qualify-Instrument Review Fixes | 0/4 | Planned | - |
+| 168. Qualify-Instrument Review Fixes | 5/5 | In Progress|  |
 | 169. Webhook Hardening & Broken-Windows Disposition | 0/? | Not started | - |
 | 170. Integrated Qualification Gate Closure | 0/? | Not started | - |

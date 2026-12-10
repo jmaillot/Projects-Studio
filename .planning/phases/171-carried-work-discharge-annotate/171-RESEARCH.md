@@ -452,19 +452,21 @@ Measured this session, one row per seed requirement. This table is **research ou
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Does the closure record cite the roadmap's "v3.24" wording or correct it?**
+All three were answered during planning; each carries its resolution inline and the plan location that implements it. No open planning unknown remains.
+
+1. **Does the closure record cite the roadmap's "v3.24" wording or correct it?** — **RESOLVED: correct it**, citing the measured commit `36afd1a6` and, in the same sentence, the v3.24 sweep's own pointer (`167-01-SUMMARY.md:104`, `167-DECISION-Q1.md:13`, commits `edd4721f`/`22f51578`). Implemented at `171-01-PLAN.md` → truth #4 and Task 2 Section 2 (+ its sweep-pointer verify).
    - What we know: measured history says `36afd1a6` (v3.18.2 era); roadmap criterion 2 and D-08 say "v3.24".
    - What's unclear: whether the owner wants the record to *preserve* the roadmap's phrasing (for traceability) or *correct* it (honesty, matching D-17's "honest over matching" spirit).
    - Recommendation: **correct it with the measured SHA, and keep one line explaining the conflation.** This is the same disposition D-17 already chose for the door count, so it is consistent with the phase's own philosophy. No user checkpoint needed — but the record must be explicit, not silent.
 
-2. **Should `.planning/todos/134-deferred-mail-reply-to.md` be moved to `.planning/todos/completed/`?**
+2. **Should `.planning/todos/134-deferred-mail-reply-to.md` be moved to `.planning/todos/completed/`?** — **RESOLVED: move it** (`git mv` to `2026-12-10-deferred-mail-reply-to.md`, frontmatter `status: completed` + `resolves_phase: ""`), the closure record pointing at the new path. Implemented at `171-01-PLAN.md` Task 3 (todo move + its verify).
    - What we know: the file carries `resolves_phase: 171` (front-matter line 2) and `.planning/todos/completed/` exists with one precedent (`2026-11-16-template-picker-tabs.md`). CONTEXT.md does not mandate a move; D-01 only mandates the record.
    - What's unclear: whether the discharge is "recorded in the closure record" or "the todo file itself leaves the open list".
    - Recommendation: **move it** (rename with a date prefix, per the existing precedent) *inside the same `.planning`-only commit*, and have the closure record point at the new path. It makes "carried work left the code path" auditable by `ls .planning/todos/`. If the planner prefers minimalism, the fallback is: leave it, and let the closure record be the single discharge artifact — but then `resolves_phase` dangles.
 
-3. **Does Phase 171 update `.planning/STATE.md` progress / ROADMAP checkboxes?**
+3. **Does Phase 171 update `.planning/STATE.md` progress / ROADMAP checkboxes?** — **RESOLVED: yes**, in the same `.planning`-only push, as the milestone's other phases do. Implemented at `171-01-PLAN.md` Task 3 (bookkeeping paragraph + its verify).
    - What we know: GSD bookkeeping normally does this at execute/verify time; `STATE.md` is `.planning`-only (exempt).
    - What's unclear: nothing material — it rides the same push.
    - Recommendation: update `ROADMAP.md` Phase 171 `**Plans**` + requirement checkboxes and `STATE.md` progress in the same `.planning` commit, as the milestone's other phases will.

@@ -19,7 +19,7 @@
 
 ## Ledger Hygiene
 
-- [ ] **WINDOWS-01**: Every open broken-windows entry (19 rows: 1–14, 17–20) reaches a terminal adjudication — `fixed` (code fixed this milestone or verifiably superseded) or `waived` (owner-ratified reason recorded) — the table is regenerated from the fenced JSON source of truth and `gsd_run windows status` reports `open_count` consistent with the adjudications; no row is silently dropped
+- [ ] **WINDOWS-01**: Every open broken-windows entry (19 rows: 1–15, 17–20) reaches a terminal adjudication — `fixed` (code fixed this milestone or verifiably superseded) or `waived` (owner-ratified reason recorded) — the table is regenerated from the fenced JSON source of truth and `gsd_run windows status` reports `open_count` consistent with the adjudications; no row is silently dropped
 
 ## Integrated Qualification
 

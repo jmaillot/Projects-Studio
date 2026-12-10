@@ -4,18 +4,17 @@ milestone: v3.26
 milestone_name: Fix the Candidates
 current_phase: 169
 current_phase_name: Webhook Hardening & Broken-Windows Disposition
-status: planning
+status: executing
 stopped_at: Phase 168 complete, ready to plan Phase 169
-last_updated: "2026-12-10T13:16:15.941Z"
+last_updated: "2026-12-10T15:36:34.408Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 168 complete, transitioned to Phase 169
-state_head: b3da232d2261a378fbc5cb370aa7cb761247b818
+last_activity_desc: Phase 169 execution started
+state_head: 014ccd24358b5f1950e9399978f2b23a82839e7a
 progress:
   total_phases: 3
   completed_phases: 1
-  total_plans: 5
+  total_plans: 7
   completed_plans: 5
-  percent: 33
 ---
 
 # Project State
@@ -25,14 +24,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server, Vite SPA, dual-engine SQLite/Postgres.
-**Current focus:** Phase 168 — Qualify-Instrument Review Fixes
+**Current focus:** Phase 169 — Webhook Hardening & Broken-Windows Disposition
 
 ## Current Position
 
-Phase: 169 — Webhook Hardening & Broken-Windows Disposition
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-10 — Phase 168 complete, transitioned to Phase 169
+Phase: 169 (Webhook Hardening & Broken-Windows Disposition) — EXECUTING
+Plan: 1 of 2
+Status: Executing Phase 169
+Last activity: 2026-12-10 — Phase 169 execution started
 
 Progress: [███░░░░░░░] 33%
 
@@ -66,7 +65,7 @@ None yet.
 ### Blockers/Concerns
 
 - Sealed v3.24 evidence under `.planning/milestones/v3.24-phases/167-*/evidence/` is append-only — any product/instrument byte change is fine, evidence bytes are not
-- Broken-windows ledger (`.planning/WINDOWS.md`, 19 open rows: 1–14, 17–20): edit the fenced JSON first, then regenerate the table — the CLI writer refuses when table/JSON drift exists
+- Broken-windows ledger (`.planning/WINDOWS.md`, 19 open rows: 1–15, 17–20): edit the fenced JSON first, then regenerate the table — the CLI writer refuses when table/JSON drift exists
 - Every REVIEW-01..06 fix must add a named case in `test/qualify-gate-tools.test.mjs` (122 cases, must stay green)
 - House standard: no retry masking, no assertion weakening, no sleep-based waits
 

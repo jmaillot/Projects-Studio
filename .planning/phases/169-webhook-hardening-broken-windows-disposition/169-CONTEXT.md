@@ -39,14 +39,16 @@ JSON first, table derived: edit the fenced JSON source of truth in `.planning/WI
 then regenerate the rendered table from it. Use `gsd-tools windows fixed <id>` /
 `gsd-tools windows waive <id> "<reason>"` (or equivalent JSON edit + regeneration per the
 tool contract) — verify afterwards that `gsd_run windows status` reports an `open_count`
-consistent with the adjudications and that no table/JSON drift exists. All 20 rows total:
-row 15 is already `resolved` (superseded by 163-05), row 16 already `resolved` — the 19
-"open" rows per the frontmatter (1–14, 17–20) are the adjudication surface; status
+consistent with the adjudications and that no table/JSON drift exists. All 20 rows total: row 15 is OPEN, row 16 is the already-`fixed` row — the 19
+"open" rows per the frontmatter (1–15, 17–20) are the adjudication surface; status
 frontmatter counters must end consistent (`open_count: 0` expected if every open row
 becomes fixed or waived).
 
+> Corrected 2026-12-10 after research: the ledger JSON is authoritative; row 15 is
+> open, row 16 is fixed. (The earlier claim that row 15 was already resolved was off by one.)
+
 **D-05 — Scope boundaries.**
-- Rows 1–14 predate the current milestone structure; "verifiably superseded" is a valid
+- Rows 1–15 predate the current milestone structure; "verifiably superseded" is a valid
   `fixed` path — e.g. toast-wiring replaced by later i18n work, lint debt cleared by
   later phases. Evidence = the commit/phase that superseded it, cited in the reason.
 - NO opportunistic code fixes beyond HARD-01: if research shows a row's defect is still
@@ -56,7 +58,7 @@ becomes fixed or waived).
 
 ### Open items for research (not user questions — agent work)
 
-- R-01: For each row 1–14, 17–20: is the referenced file/test/defect still present at
+- R-01: For each row 1–15, 17–20: is the referenced file/test/defect still present at
   HEAD? Does a later phase/commit supersede it? Can a "pre-existing failure" row be
   shown green at HEAD? (e.g. row 11 webhook-events due.reminder, row 14 backup-scheduler
   flake — run once in isolation as evidence.)

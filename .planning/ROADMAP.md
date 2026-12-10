@@ -45,7 +45,7 @@ Plans:
 **Requirements**: HARD-01, WINDOWS-01
 **Success Criteria** (what must be TRUE):
   1. The webhook test route's inline token compare at server.js:9512 is replaced by the `passTokenOk` timing-safe helper — a valid token still passes and an invalid token is still rejected exactly as before (rejection behavior preserved, HARD-03 pattern from 166-01), pinned by a regression test
-  2. Every open broken-windows entry (rows 1–14, 17–20) carries a terminal adjudication — `fixed` (code fixed this milestone or verifiably superseded) or `waived` (owner-ratified reason recorded) — with no row silently dropped
+  2. Every open broken-windows entry (rows 1–15, 17–20) carries a terminal adjudication — `fixed` (code fixed this milestone or verifiably superseded) or `waived` (owner-ratified reason recorded) — with no row silently dropped
   3. The rendered table in `.planning/WINDOWS.md` is regenerated from the fenced JSON source of truth (JSON edited first, table derived), and `gsd_run windows status` reports an `open_count` consistent with the adjudications — no table/JSON drift remains
 
 **Plans**: 2 plans

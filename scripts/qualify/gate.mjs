@@ -313,10 +313,13 @@ export function d06AttestationFor({ footer, testStdout }) {
 }
 
 /* (b) one bounded spawn helper for every gate child (D-04). Normalizes the
- * spawnSync outcome to a fixed shape: `timedOut` is true when the child was
- * killed at its bound (ETIMEDOUT error code, or a SIGTERM/SIGKILL signal),
- * `errorCode` carries `error.code` (or null), `hadError` records bare error
- * presence (backing the gate's exact `status ?? (error ? -1 : null)`
+ * spawnSync outcome to a fixed shape: `timedOut` is true ONLY when the
+ * child was killed at its bound — spawnSync records that authoritatively
+ * as error.code 'ETIMEDOUT' (WR-06: an externally delivered SIGTERM or
+ * SIGKILL — the OOM killer, a supervisor — arrives as `signal` and stays
+ * a red verdict, but is never misattributed to a bound it never reached),
+ * `errorCode` carries `error.code` (or null), `hadError` records bare
+ * error presence (backing the gate's exact `status ?? (error ? -1 : null)`
  * exitCode rule), and `timeoutMs` echoes the bound actually applied — the
  * field `commandHygiene` and the gate row render from.
  *
@@ -343,7 +346,7 @@ export function runBoundedCommand({
     stdout: r.stdout ?? '',
     stderr: r.stderr ?? '',
     durationMs: Date.now() - started,
-    timedOut: r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM' || r.signal === 'SIGKILL',
+    timedOut: r.error?.code === 'ETIMEDOUT',
     errorCode: r.error?.code ?? null,
     hadError: Boolean(r.error),
     timeoutMs,
@@ -404,16 +407,17 @@ export function runGateCommands({ rawDir, cwd = REPO_ROOT }) {
 
 /* The hygiene map for the receipt and the gate row (T-168-10): the ordinary
  * shape stays `exit <code> (<signal>)`; a child killed at its bound (D-04)
- * reads `exit <code> (SIGKILL after <timeoutMs>ms timeout)` so the receipt
- * distinguishes an explicit timeout from an anonymous red. The fallback
- * signal names the one actually sent at the bound (SIGKILL — the hard
- * default). A timed-out command can never be read as green. */
+ * reads `exit <code> (killed at the <timeoutMs>ms timeout bound by <signal>)`
+ * so the receipt distinguishes an explicit timeout from an anonymous red —
+ * and names the signal only when one was actually observed (WR-06: an
+ * ETIMEDOUT child that already exited records no signal, and none is
+ * fabricated). A timed-out command can never be read as green. */
 export function commandHygiene(results) {
   return Object.fromEntries(
     results.map(r => [
       r.name,
       r.timedOut
-        ? `exit ${r.exitCode} (${r.signal ?? 'SIGKILL'} after ${r.timeoutMs ?? GATE_CMD_TIMEOUT_MS}ms timeout)`
+        ? `exit ${r.exitCode} (killed at the ${r.timeoutMs ?? GATE_CMD_TIMEOUT_MS}ms timeout bound${r.signal ? ` by ${r.signal}` : ''})`
         : `exit ${r.exitCode}${r.signal ? ` (${r.signal})` : ''}`,
     ]),
   );

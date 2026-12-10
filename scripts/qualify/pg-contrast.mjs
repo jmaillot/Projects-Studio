@@ -240,10 +240,12 @@ function harnessEnv() {
 
 /* One bounded node-spawn helper for the harness child (D-04): the same
  * normalization rule as the gate's runBoundedCommand — `timedOut` is true
- * when the child was killed at its bound (ETIMEDOUT error code, or a
- * SIGTERM/SIGKILL signal), `errorCode` carries `error.code` (or null),
- * `hadError` records bare error presence, and `timeoutMs` echoes the bound
- * actually applied.
+ * ONLY when the child was killed at its bound (spawnSync records that
+ * authoritatively as error.code 'ETIMEDOUT' — WR-06: an externally
+ * delivered SIGTERM/SIGKILL arrives as `signal` and stays a red row, but
+ * is never misattributed to a bound it never reached), `errorCode` carries
+ * `error.code` (or null), `hadError` records bare error presence, and
+ * `timeoutMs` echoes the bound actually applied.
  *
  * The bound is hard (MAJ-02, mirroring gate.mjs): `killSignal` defaults to
  * 'SIGKILL', which a child cannot catch or ignore, so a child that survives
@@ -266,7 +268,7 @@ export function runBoundedNode(args, { timeoutMs = HARNESS_TIMEOUT_MS, cwd = REP
     stdout: r.stdout ?? '',
     stderr: r.stderr ?? '',
     durationMs: Date.now() - startedAtMs,
-    timedOut: r.error?.code === 'ETIMEDOUT' || r.signal === 'SIGTERM' || r.signal === 'SIGKILL',
+    timedOut: r.error?.code === 'ETIMEDOUT',
     errorCode: r.error?.code ?? null,
     hadError: Boolean(r.error),
     timeoutMs,
@@ -347,20 +349,29 @@ function notExercisableRow(declarationRun, reason, candidate) {
  * `timedOut` — the helper verdict threaded through runHarness — is
  * AUTHORITATIVE over `status` (MAJ-03): a timed-out run is forced to
  * `exitCode: -1` even when the child exited 0 after catching the kill
- * signal, so it can never be written as a clean row. The signal checks
- * (SIGTERM/SIGKILL) stay as a backstop for callers that cannot pass the
- * flag. A clean run keeps the pre-168 field values exactly
- * (`{ exitCode: 0, signal: null, timedOut: false, durationSec }`, no
- * `reason` key); a run killed at its bound is marked `timedOut: true`
- * with a `reason` naming the signal actually sent, the bound in
- * milliseconds and the HARNESS_TIMEOUT_MS name — a timeout must never be
- * indistinguishable from an ordinary non-zero exit. The not-exercisable
- * row shape above is untouched: it is a different honest outcome and
- * never gains a timeout marker. */
+ * signal, so it can never be written as a clean row.
+ *
+ * WR-06: the signal is a SECONDARY marker only — an externally delivered
+ * SIGTERM/SIGKILL (OOM killer, supervisor, ENOBUFS abort) keeps the verdict
+ * red through `exitCode: status ?? -1`, but is never misattributed to the
+ * HARNESS_TIMEOUT_MS bound: a non-timed-out row killed on a signal carries
+ * `reason` naming the signal and stating it was NOT a bound timeout, while
+ * a timed-out row names the bound and the observed signal only when one
+ * exists (never a fabricated SIGKILL). A clean run keeps the pre-168 field
+ * values exactly (`{ exitCode: 0, signal: null, timedOut: false,
+ * durationSec }`, no `reason` key). The not-exercisable row shape above is
+ * untouched: it is a different honest outcome and never gains a timeout
+ * marker. */
 export function contrastRunFields({ status, signal, durationSec, timedOut }, timeoutMs = HARNESS_TIMEOUT_MS) {
-  const isTimedOut = Boolean(timedOut) || signal === 'SIGTERM' || signal === 'SIGKILL';
+  const isTimedOut = Boolean(timedOut);
   const fields = { exitCode: isTimedOut ? -1 : (status ?? -1), signal: signal ?? null, timedOut: isTimedOut, durationSec };
-  if (isTimedOut) fields.reason = `harness killed by ${signal ?? 'SIGKILL'} after ${timeoutMs}ms timeout (HARNESS_TIMEOUT_MS)`;
+  if (isTimedOut) {
+    fields.reason = signal
+      ? `harness killed by ${signal} after ${timeoutMs}ms timeout (HARNESS_TIMEOUT_MS)`
+      : `harness killed at the ${timeoutMs}ms timeout bound (HARNESS_TIMEOUT_MS) — no signal recorded`;
+  } else if (signal) {
+    fields.reason = `harness died on ${signal} (external signal, not a bound timeout)`;
+  }
   return fields;
 }
 

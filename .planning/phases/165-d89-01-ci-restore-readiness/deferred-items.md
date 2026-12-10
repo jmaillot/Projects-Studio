@@ -1,6 +1,7 @@
 ## From 165-02 (2026-12-08)
 
 - WINDOWS.md ledger append refused: table rows 16-18 disagree with the fenced JSON source of truth (pre-existing drift, not introduced by 165-02). Repair = edit the fenced JSON block directly or let gsd-tools regenerate the table. Out of 165-02 scope; the 165-02 deviation (tracer-exclusion verify-gate amendment) is documented in 165-02-SUMMARY.md instead.
+  status: acknowledged
 
 ## From 165 gap closure (2026-12-09) — Gap 4: proof-plan / contrast / retirement tooling
 
@@ -11,12 +12,18 @@ plan, by decision and not by omission.
 
 **Deferred truths** (`165-VERIFICATION.md` truth numbers, PBU references as recorded there):
 
-| Item | Failed truth | What is missing |
-|---|---|---|
-| `seal-candidate` verb | 25 (SC4 20/20 proof slots), PBU 26 | No sealed candidate record; `qualify --stage proof` therefore has nothing to qualify against |
-| `qualify --stage proof` (20/20 gate) | 25, 32, PBU 31 | Verb implements no `proof` stage; the 20/20 aggregate gate does not exist |
-| PG contrast batch (dual-engine D-01/D-02) | 30, PBU 31 | Zero PG contrast runs; no candidate, so no contrast batch was exercisable |
-| Retirement writer / trigger retirement | 32 | No writer that records a standing-watch or D89-01 sealed-trigger retirement |
+| Item | Failed truth | What is missing | Status |
+|---|---|---|---|
+| `seal-candidate` verb | 25 (SC4 20/20 proof slots), PBU 26 | No sealed candidate record; `qualify --stage proof` therefore has nothing to qualify against | resolved |
+| `qualify --stage proof` (20/20 gate) | 25, 32, PBU 31 | Verb implements no `proof` stage; the 20/20 aggregate gate does not exist | resolved |
+| PG contrast batch (dual-engine D-01/D-02) | 30, PBU 31 | Zero PG contrast runs; no candidate, so no contrast batch was exercisable | resolved |
+| Retirement writer / trigger retirement | 32 | No writer that records a standing-watch or D89-01 sealed-trigger retirement | resolved |
+
+<!-- resolved 2026-12-10, milestone v3.24 close: all four items were built and exercised by
+     Phase 167 (seal-candidate, qualify --stage proof, pg-contrast, retire — QUAL-01/QUAL-02
+     green, 167-DISPOSITION-LEDGER). Direct file edit: table rows are un-acknowledgeable via
+     the CLI writer by design (known limitation, uat.cjs parseDeferredTableItems). -->
+
 
 **Why deferred, not planned here:** all four require a *candidate* (a sealed `fix-green` record)
 and an ordinary green gate, neither of which exists at 165's head; building the tooling inside a
@@ -41,3 +48,10 @@ Phase 167 must not assume they are `fixed`; it must build and exercise them.
 
 **Cross-reference:** the same deferral is stated in the objectives of 165-05 (`Scope boundary,
 recorded rather than assumed`) and 165-06, and in 165-05's A.7 bounded non-claims.
+
+  status: acknowledged
+
+<!-- acknowledged 2026-12-10, milestone v3.24 close: routed destination Phase 167 executed —
+     seal-candidate + proof-gate + pg-contrast + retire all built and exercised (QUAL-01/QUAL-02
+     green, 167-DISPOSITION-LEDGER). Direct file edit: CLI writer refuses GFM-table-embedding spans. -->
+

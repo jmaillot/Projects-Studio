@@ -969,9 +969,72 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
     const traceFile = path.join(slotDir, 'events-proof.jsonl');
     if (!fs.existsSync(traceFile)) {
       /* WR-07: same honest-stop disclosure as the wal-02 guard — the
-       * spawnError and the retained raw TAP are named, never swallowed. */
+       * spawnError and the retained raw TAP are named, never swallowed.
+       * WR-17: the stop is also DURABLE — an honest proof-outcome row is
+       * appended before the exit, so the slot is recorded in the lane
+       * evidence even though the seam it was meant to observe never
+       * materialized. Every seam field states the truth: nothing was
+       * observed, so every required stage is missing and the fix-contract
+       * order did not hold. */
+      const intentRow = JSON.parse(
+        fs
+          .readFileSync(rowsAbs, 'utf8')
+          .trim()
+          .split('\n')
+          .reverse()
+          .find(l => l.includes(`"proof-intent"`)) ?? '{}',
+      );
+      const attest = intentRow.attest ?? {
+        candidateHead: candidateSha,
+        serverJsSha256: fileDigest(path.join(REPO_ROOT, 'server.js')),
+        uploadTestSha256: fileDigest(path.join(REPO_ROOT, FLK06_TEST_FILE)),
+        preloadSha256: fileDigest(PRELOAD_PATH),
+        node: process.version,
+        platform: `${process.platform}/${process.arch}`,
+      };
+      const outcomeRow = {
+        kind: 'proof-outcome',
+        attemptId,
+        slot,
+        attempt: 1,
+        boundary: 'FLK-06',
+        wall: r.startedWall,
+        selector: FLK06_SELECTOR,
+        stage: '167-requal-proof',
+        slotConsumed: true,
+        cohort: usedCohort,
+        candidateSha,
+        countsToward: `167 requalification (D-13) slot ${slot}/20`,
+        exitCode: slotExit(r),
+        signal: r.signal ?? null,
+        timedOut: r.timedOut === true,
+        timeoutMs: r.timeoutMs ?? null,
+        durationMs: r.durationMs,
+        tap: { tests: tap.tests, pass: tap.pass, fail: tap.fail, skipped: tap.skipped ?? 0, cancelled: tap.cancelled ?? 0 },
+        rawTail: stdout
+          .split('\n')
+          .filter(l => /^(ok|not ok) |^# (tests|pass|fail|skipped|cancelled) /.test(l))
+          .join('\n')
+          .slice(-2000),
+        stderrTail: stderr.slice(-1000),
+        rawPath,
+        rawSha256: rawSha,
+        stdoutSha256: rawSha,
+        stderrSha256: stderrSha,
+        instrumented: true,
+        spawnError: r.spawnError ?? null,
+        seamStages: [],
+        missingStages: [...FLK06_NEED_STAGES],
+        droppedObserverRows: null,
+        fixContractOrderHolds: false,
+        attest,
+        node: process.version,
+        platform: `${process.platform}/${process.arch}`,
+        note: 'trace never written — seam unobservable (WR-17 durable honest stop)',
+      };
+      if (appendRedacted(rowsAbs, outcomeRow) === 1) return 1;
       console.error(
-        `lane-runner: honest stop at slot ${slot} — the preload trace file was never written (${traceFile})${r.spawnError ? `; spawn failed: ${r.spawnError}` : ''}; raw TAP retained at ${rawPath}`,
+        `lane-runner: honest stop at slot ${slot} — the preload trace file was never written (${traceFile})${r.spawnError ? `; spawn failed: ${r.spawnError}` : ''}; raw TAP retained at ${rawPath}; honest proof-outcome row appended`,
       );
       return 1;
     }

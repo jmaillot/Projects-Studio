@@ -83,11 +83,11 @@ function cleanOutcome(slot, over = {}) {
     ...over,
   };
 }
-/* The bar set each lane wave pins for flk-04 (167-11): no load-liveness bar
-   on this lane — that bar belongs to flk-06's wave. */
+/* The bar set each lane wave pins for flk-04 (167-11 as amended by 168
+   REVIEW-01): no load-liveness bar on this lane — that bar belongs to
+   flk-06's wave. */
 const FLK04_BARS = {
   twentyFirstAttempt: true,
-  noRetries: true,
   selectorVerified: true,
   tapSingleCase: true,
   ledgerSeparation: true,
@@ -126,7 +126,7 @@ test('nineteen-of-twenty.jsonl is refused: 19 slots is not 20/20', () => {
 test('retry-marker.jsonl is refused: attempt:2 and replaced:true rewrite history', () => {
   const result = gateLane(readFixture('retry-marker'), {
     lane: 'flk-04',
-    bars: { noRetries: true, twentyFirstAttempt: true },
+    bars: { twentyFirstAttempt: true },
   });
   assert.equal(result.ok, false);
   assert.ok(
@@ -287,7 +287,7 @@ test('--require-load-liveness refuses a missing or red load row and accepts a gr
 test('CLI: each negative fixture is refused for its own reason (exit 1)', async () => {
   const cases = [
     { file: 'nineteen-of-twenty', args: ['--lane', 'flk-04', '--require-20-first-attempt'], want: 'expected exactly 20 proof slots, found 19' },
-    { file: 'retry-marker', args: ['--lane', 'flk-04', '--require-no-retries'], want: 'replaced marker present' },
+    { file: 'retry-marker', args: ['--lane', 'flk-04'], want: 'replaced marker present' },
     { file: 'two-case-tap', args: ['--lane', 'flk-04', '--require-tap-single-case'], want: 'ambiguity, never a pass' },
     { file: 'foreign-kind', args: ['--lane', 'flk-04'], want: "outside the flk-04 lane's allowlist" },
   ];
@@ -304,7 +304,6 @@ test('CLI: --help prints the pinned surface (bar flags + --audit) and exits 0', 
   assert.equal(r.code, 0);
   for (const flag of [
     '--require-20-first-attempt',
-    '--require-no-retries',
     '--require-selector-verified',
     '--require-tap-single-case',
     '--require-load-liveness',
@@ -1058,4 +1057,35 @@ test('UTF-16 defect fixed: a multibyte manifest verifies GREEN byte-vs-byte (byt
   assert.equal(vTrunc.appendOnly, false, 'a truncated file is still refused — byte length vs byte length');
   assert.ok(vTrunc.problems.some(p => p.includes('truncated')));
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+/* ------------------------------------------------------------------
+   168 REVIEW-01 (IN-02): the dead `--require-no-retries` knob is
+   removed end-to-end (D-01) — usage header, BOOL_FLAGS, the lane-mode
+   bars map and the aggregate LANE_BARS presets. The retry-marker
+   refusal is structural (always applied, flag or no flag), so the
+   knob's removal must not change it. One case pins the whole
+   post-removal contract through the real CLI.
+ * ---------------------------------------------------------------- */
+test('REVIEW-01: --require-no-retries is rejected and the retry-marker refusal still fires', async () => {
+  const fixture = path.join(FIXTURES, 'retry-marker.jsonl');
+  // (1) The token is no longer a known flag: a usage problem (exit 2)
+  // whose message names it as an unknown argument — never silent acceptance.
+  const rejected = await runProofGate(['--lane', 'flk-04', '--require-no-retries', '--file', fixture]);
+  assert.equal(rejected.code, 2, `expected exit 2, got ${rejected.code}\n${rejected.err}`);
+  assert.ok(
+    rejected.err.includes('unknown argument "--require-no-retries"'),
+    `stderr must name the token as an unknown argument:\n${rejected.err}`,
+  );
+  // (2) The documented surface agrees with the enforced one: --help no
+  // longer lists the removed flag.
+  const help = await runProofGate(['--help']);
+  assert.equal(help.code, 0);
+  assert.ok(!help.out.includes('require-no-retries'), '--help must not advertise the removed flag');
+  // (3) The structural refusal survives the knob's removal: the same
+  // fixture with NO flag at all is still refused with the same reason.
+  const refused = await runProofGate(['--lane', 'flk-04', '--file', fixture]);
+  assert.equal(refused.code, 1, `expected exit 1, got ${refused.code}\n${refused.err}`);
+  assert.ok(refused.err.includes('PROOF_GATE_REFUSED'), refused.err);
+  assert.ok(refused.err.includes('replaced marker present'), `expected "replaced marker present" in:\n${refused.err}`);
 });

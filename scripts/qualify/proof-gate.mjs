@@ -14,7 +14,6 @@
                                            --file <jsonl>
                                            [--candidate <sha>] [--cohort <label>]
                                            [--require-20-first-attempt]
-                                           [--require-no-retries]
                                            [--require-selector-verified]
                                            [--require-tap-single-case]
                                            [--require-load-liveness]
@@ -447,7 +446,7 @@ function usageText() {
   return [
     'usage: node scripts/qualify/proof-gate.mjs --lane <wal-02|flk-04|flk-06|d89-01> --file <jsonl>',
     '                                           [--candidate <sha>] [--cohort <label>]',
-    '                                           [--require-20-first-attempt] [--require-no-retries]',
+    '                                           [--require-20-first-attempt]',
     '                                           [--require-selector-verified] [--require-tap-single-case]',
     '                                           [--require-load-liveness] [--require-ledger-separation]',
     '                                           [--require-raw-logs]',
@@ -468,7 +467,6 @@ function usageText() {
 function parseArgs(args) {
   const BOOL_FLAGS = [
     '--require-20-first-attempt',
-    '--require-no-retries',
     '--require-selector-verified',
     '--require-tap-single-case',
     '--require-load-liveness',
@@ -536,7 +534,6 @@ function laneMain(args) {
   const { rows, corruptLine } = readJsonl(filePath);
   const bars = {
     twentyFirstAttempt: flags['require-20-first-attempt'] === true,
-    noRetries: flags['require-no-retries'] === true,
     selectorVerified: flags['require-selector-verified'] === true,
     tapSingleCase: flags['require-tap-single-case'] === true,
     loadLiveness: flags['require-load-liveness'] === true,
@@ -607,11 +604,10 @@ function aggregateMain(args) {
    * gateLane skips rows without a tap anyway), and load liveness only where
    * the lane's wave requires it (flk-06). */
   const LANE_BARS = {
-    'wal-02': { twentyFirstAttempt: true, noRetries: true, selectorVerified: true, rawLogs: true, ledgerSeparation: true },
-    'flk-04': { twentyFirstAttempt: true, noRetries: true, selectorVerified: true, tapSingleCase: true, rawLogs: true, ledgerSeparation: true },
+    'wal-02': { twentyFirstAttempt: true, selectorVerified: true, rawLogs: true, ledgerSeparation: true },
+    'flk-04': { twentyFirstAttempt: true, selectorVerified: true, tapSingleCase: true, rawLogs: true, ledgerSeparation: true },
     'flk-06': {
       twentyFirstAttempt: true,
-      noRetries: true,
       selectorVerified: true,
       tapSingleCase: true,
       loadLiveness: true,

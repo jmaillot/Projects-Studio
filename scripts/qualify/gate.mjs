@@ -426,9 +426,12 @@ function sqliteVersion() {
   return sqliteVersionCache;
 }
 
-/* (f) the gate row — the 161 key set plus skipMultisetDigest, allowance and
- * refrozen:{tests,pass,skip}. */
-export function buildGateRow({ candidateSha, footer, testExitCode, digest, hygiene, allowance, d06Attestation, rawDigests }) {
+/* (f) the gate row — the 161 key set plus skipMultisetDigest, allowance,
+ * refrozen:{tests,pass,skip}, and (WR-02) the AGGREGATE verdict:
+ * `allGreen` plus every command's own exit code. The row is the durable
+ * artifact 167-10 judges — a lint/format/build red with a green `npm test`
+ * must never persist as a green-looking row. */
+export function buildGateRow({ candidateSha, footer, testExitCode, digest, hygiene, allowance, d06Attestation, rawDigests, allGreen, commandExitCodes }) {
   return {
     kind: 'gate',
     engine: 'sqlite',
@@ -441,6 +444,8 @@ export function buildGateRow({ candidateSha, footer, testExitCode, digest, hygie
     fail: footer.fail,
     skip: footer.skipped,
     exitCode: testExitCode,
+    allGreen: allGreen === true,
+    commandExitCodes,
     digest,
     d06Attestation,
     hygiene,
@@ -592,12 +597,18 @@ export async function main(argv) {
   }
 
   const hygiene = commandHygiene(results);
+  /* WR-02: the verdict is computed BEFORE the row is built, so the durable
+   * row carries it — a lint/format/build red with a green npm test can
+   * never persist as a green-looking gate row. */
+  const allGreen = gateAllGreen(results);
   const row = buildGateRow({
     candidateSha,
     footer,
     testExitCode: testResult.exitCode,
     digest,
     hygiene,
+    allGreen,
+    commandExitCodes: Object.fromEntries(results.map(r => [r.name, r.exitCode])),
     allowance: { file: values.allowance, added: reconciliation.added.length, removed: reconciliation.removed.length },
     d06Attestation: d06.attestation,
     rawDigests: Object.fromEntries(
@@ -620,7 +631,6 @@ export async function main(argv) {
   });
   fs.writeFileSync(GATE_MD_PATH, md);
 
-  const allGreen = gateAllGreen(results);
   console.log(
     `gate: verdict recorded — ${row.tests}/${row.pass}/${row.fail}/${row.skip}, multiset digest ${digest}, D-06 ${row.d06Attestation}, hygiene ${results.map(r => `${r.name}=exit ${r.exitCode}`).join(', ')}`,
   );

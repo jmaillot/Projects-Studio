@@ -61,7 +61,7 @@ To github.com:jmaillot/Projects-Studio.git
 
 ```
 $ git rev-parse v3.26.0
-6aef8f4ab65b407989b1bd00e97a19b0a3757d47
+505da03a8559d181a2a9eaff79988e7cd0af2935
 $ git rev-parse v3.26.0^{commit}
 45c398a89a632b750eb9ccf93603e2528c55a66f
 $ git cat-file -t v3.26.0
@@ -78,4 +78,22 @@ Gate row source: `.planning/phases/170-integrated-qualification-gate-closure/evi
 
 ## Publish confirmation
 
-(pending — appended by task 2 after `gh` reports the run)
+Checked at 2026-12-10T19:20:00Z (UTC). All figures copied verbatim from `gh`.
+
+Commands used:
+
+```
+$ gh run list --repo jmaillot/Projects-Studio --limit 10 --json databaseId,event,headBranch,status,conclusion,displayTitle,createdAt
+$ gh run view 48624323322 --repo jmaillot/Projects-Studio --json status,conclusion
+$ gh run view 48624323322 --repo jmaillot/Projects-Studio --json jobs
+```
+
+- Run id: **48624323322** (event `push`, headBranch `v3.26.0`, created 2026-12-10T19:07:15Z)
+- URL: https://github.com/jmaillot/Projects-Studio/actions/runs/48624323322
+- Run status/conclusion: `completed` / `success`
+- `docker-publish` job (id 149431348636, https://github.com/jmaillot/Projects-Studio/actions/runs/48624323322/job/149431348636): conclusion **`success`** — steps all success including "Log in to GHCR" and "Build and push" (19:08:14Z → 19:09:19Z)
+- Image reference: `ghcr.io/jmaillot/projects-studio` (per `.github/workflows/ci.yml` docker-publish job; the job log digest was not extracted — only `gh`-printed figures recorded)
+- Other jobs in the run: docker-build `success`, e2e `success`, wiki-fence `success`, build `success` (lint / format:check / build / test all `success`); flk06-diagnosis and d89-diagnosis `skipped` (not triggered)
+- The main-branch run for the same push (48624323440) is separate and does not publish
+
+Verdict: **docker-publish run 48624323322 concluded `success`.** Tag untouched — `git rev-parse v3.26.0^{commit}` remains `45c398a89a632b750eb9ccf93603e2528c55a66f`.

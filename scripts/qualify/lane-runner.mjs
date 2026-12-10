@@ -340,6 +340,15 @@ export function tapSingleCaseProblem(tap) {
   return null;
 }
 
+/* WR-13: the timeout-authoritative exit code for a recorded row. When the
+ * slot was killed at the SIGKILL bound, the child's `code` is whatever an
+ * interrupted process happened to leave behind (often null) — recording it
+ * verbatim would make a bound-kill indistinguishable from a red exit. The
+ * recorded exit code is therefore -1 on a bound kill, and falls back to -1
+ * when the child left no code at all. `signal`/`timedOut` stay recorded
+ * alongside — this only fixes which value the exit-code field carries. */
+export const slotExit = r => (r.timedOut === true ? -1 : (r.code ?? -1));
+
 /* executeSlot — spawn the argv ARRAY (never a shell), write the raw logs
  * under the per-slot dir, apply the SIGKILL timer, return the exit facts. */
 export function executeSlot({ argv, env, slotDir, label = 'attempt', timeoutMs = SLOT_TIMEOUT_MS, cwd = REPO_ROOT }) {
@@ -870,7 +879,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         cohort: `167-requal wal ${usedCohort} ${mode} tx hold0`,
         candidateSha,
         recipe: walRecipe(pgVariant, mode),
-        exitCode: r.code,
+        exitCode: slotExit(r),
         signal: r.signal ?? null,
         timedOut: r.timedOut === true,
         timeoutMs: r.timeoutMs ?? null,
@@ -891,6 +900,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       if (appendRedacted(rowsAbs, outcomeRow) === 1) return 1;
       const problems = [
         r.code !== 0 ? `exit code ${r.code}` : null,
+        r.timedOut === true ? `killed at the ${r.timeoutMs}ms slot bound` : null,
         r.signal ? `signal ${r.signal}` : null,
         operands.identityComplete !== true ? 'operands.identityComplete is not true (D-25 strict bar)' : null,
         operands.writer !== true ? 'the writer never confirmed the committed row via its own API' : null,
@@ -914,6 +924,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       if (tapProblem) reasons.push(tapProblem);
       const okExact = stdout.split('\n').some(l => l.trim() === `ok 1 - ${caseLock}`);
       if (!okExact && r.code === 0 && !tapProblem) reasons.push('the exact named-case line is not in the TAP output');
+      if (r.timedOut === true) reasons.push(`killed at the ${r.timeoutMs}ms slot bound`);
       if (r.signal) reasons.push(`process died on signal ${r.signal}`);
       else if (r.code !== 0) reasons.push(`exit code ${r.code}, not 0`);
       const outcomeRow = {
@@ -929,7 +940,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
         wall: r.startedWall,
         cohort: usedCohort,
         candidateSha,
-        exit: { code: r.code, signal: r.signal, timedOut: r.timedOut === true, timeoutMs: r.timeoutMs ?? null, durationMs: r.durationMs, startedWall: r.startedWall, endedWall: r.endedWall },
+        exit: { code: slotExit(r), signal: r.signal, timedOut: r.timedOut === true, timeoutMs: r.timeoutMs ?? null, durationMs: r.durationMs, startedWall: r.startedWall, endedWall: r.endedWall },
         tap: { matched: reasons.length === 0, red: (tap.fail ?? 0) > 0, summary: tap, reasons },
         slotResult: reasons.length === 0 ? 'pass' : 'fail',
         rawPath,
@@ -992,7 +1003,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
       cohort: usedCohort,
       candidateSha,
       countsToward: `167 requalification (D-13) slot ${slot}/20`,
-      exitCode: r.code,
+      exitCode: slotExit(r),
       signal: r.signal ?? null,
       timedOut: r.timedOut === true,
       timeoutMs: r.timeoutMs ?? null,
@@ -1020,6 +1031,7 @@ async function runLane({ lane, slots, cohort, mode, candidateSha, rowsAbs, outAb
     if (appendRedacted(rowsAbs, outcomeRow) === 1) return 1;
     const problems = [
       r.code !== 0 ? `exit code ${r.code}` : null,
+      r.timedOut === true ? `killed at the ${r.timeoutMs}ms slot bound` : null,
       r.signal ? `signal ${r.signal}` : null,
       tapProblem,
       seam.missingStages.length > 0 ? `seam stages missing: ${seam.missingStages.join(', ')}` : null,

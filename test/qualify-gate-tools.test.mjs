@@ -28,8 +28,8 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { appendRedacted, executeSlot } from '../scripts/qualify/lane-runner.mjs';
-import { GATE_CMD_TIMEOUT_MS, commandHygiene, gateAllGreen, gateExitCode, runBoundedCommand } from '../scripts/qualify/gate.mjs';
+import { appendRedacted, executeSlot, main as laneRunnerMain, resolveLaneTargets, slotExit } from '../scripts/qualify/lane-runner.mjs';
+import { GATE_CMD_TIMEOUT_MS, buildGateRow, commandHygiene, gateAllGreen, gateExitCode, parseAllowance, preflightProblems, runBoundedCommand } from '../scripts/qualify/gate.mjs';
 import { HARNESS_TIMEOUT_MS, contrastRunFields, runBoundedNode } from '../scripts/qualify/pg-contrast.mjs';
 import { LANES, auditLane, laneMdSection } from '../scripts/qualify/audit-sc1.mjs';
 
@@ -1633,4 +1633,210 @@ test('REVIEW-03: executeSlot settles an error-shaped result when the spawn fails
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+/* =====================================================================
+   FIX-168 (round-2 review fixes CR-03, WR-01/02/04/05+19/06/11/12/13/
+   14/15/16/17): one regression case per fix, following the file's own
+   REVIEW-0x convention — FIX-168- ids avoid colliding with the round-1
+   ids. Every acceptance bar is proven by a NEGATIVE case where one
+   exists; structural drift guards follow the suite's source-grep idiom.
+   ===================================================================== */
+const LANE_RUNNER = path.join(ROOT, 'scripts', 'qualify', 'lane-runner.mjs');
+const GATE_SCRIPT = path.join(ROOT, 'scripts', 'qualify', 'gate.mjs');
+const ARCHIVE_167_DIR = path.join(ROOT, '.planning', 'milestones', 'v3.24-phases', '167-integrated-qualification-ledger-closure');
+
+function runLaneRunner(args) {
+  return new Promise(resolve => {
+    const child = spawn(process.execPath, [LANE_RUNNER, ...args], {
+      cwd: ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', d => {
+      out += d;
+    });
+    child.stderr.on('data', d => {
+      err += d;
+    });
+    child.on('close', code => resolve({ code, out, err }));
+  });
+}
+
+test('FIX-168 CR-01+WR-11: preflightProblems refuses every NODE_OPTIONS instrumentation vehicle, never an innocent flag', () => {
+  for (const vehicle of ['--import ./hook.mjs', '--require ./hook.js', '--require=./hook.js', '-r ./hook.js', '--loader ./l.mjs', '--experimental-loader ./l.mjs', '--max-old-space-size=4096 --loader ./l.mjs']) {
+    const problems = preflightProblems({ NODE_OPTIONS: vehicle });
+    assert.ok(problems.includes('NODE_OPTIONS'), `NODE_OPTIONS with "${vehicle}" must be flagged, got [${problems}]`);
+  }
+  assert.deepEqual(preflightProblems({ NODE_OPTIONS: '--max-old-space-size=4096' }), [], 'an innocent NODE_OPTIONS is clean');
+  assert.deepEqual(preflightProblems({}), [], 'a clean env is clean');
+});
+
+test('FIX-168 CR-03: the gate refuses an archived-milestone write target with exit 2 before any child runs', async () => {
+  const dir = tempDir('fix168-gate-');
+  try {
+    const allowance = path.join(dir, 'allowance.txt');
+    fs.writeFileSync(allowance, '+1 x\n');
+    const rc = await gateMain([
+      '--run',
+      '--allowance',
+      allowance,
+      '--candidate',
+      'a'.repeat(40),
+      '--manifest',
+      path.join(ARCHIVE_167_DIR, 'evidence', '167-EVIDENCE-MANIFEST.jsonl'),
+    ]);
+    assert.equal(rc, 2, 'an archive --manifest is a refusal (exit 2), never a gate run');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('FIX-168 CR-03: lane-runner defaults never resolve into the archive, and an archive --rows is refused with exit 2', async () => {
+  /* Companion to the runner-suite pin: every lane default lives under the
+   * calling phase's WRITE root — never .planning/milestones/. */
+  for (const lane of ['wal-02', 'flk-04', 'flk-06']) {
+    const t = resolveLaneTargets({ lane });
+    assert.ok(t.rowsAbs.includes(path.join('.planning', 'phases', '168-qualify-instrument-review-fixes')), `${lane} rows default under the calling phase`);
+    assert.ok(!t.rowsAbs.includes('milestones') && !t.outAbs.includes('milestones'), `${lane} defaults never resolve into the archived milestone`);
+  }
+  const rc = await laneRunnerMain([
+    '--lane',
+    'wal-02',
+    '--slots',
+    '1',
+    '--cohort',
+    'SQLite/WAL-SEQ',
+    '--mode',
+    'seq',
+    '--candidate',
+    'a'.repeat(40),
+    '--rows',
+    path.join(ARCHIVE_167_DIR, 'evidence', 'proof-wal02.jsonl'),
+  ]);
+  assert.equal(rc, 2, 'an archive --rows is a refusal (exit 2), never a lane run');
+});
+
+test('FIX-168 WR-01: a sign-swapped allowance entry is refused in both directions', () => {
+  const added = reconcileWithAllowance({ referenceNames: [], observedNames: ['x'], allowanceText: '-1 x' });
+  assert.equal(added.ok, false, 'a NEGATIVE entry cannot cover an ADDED delta');
+  const removed = reconcileWithAllowance({ referenceNames: ['x'], observedNames: [], allowanceText: '+1 x' });
+  assert.equal(removed.ok, false, 'a POSITIVE entry cannot cover a REMOVED delta');
+});
+
+test('FIX-168 WR-02+IN-05: gateAllGreen is false on any red and on zero results; buildGateRow persists the verdict and commandExitCodes', () => {
+  assert.equal(gateAllGreen([{ timedOut: false, exitCode: 0 }]), true, 'a single green is green');
+  assert.equal(gateAllGreen([{ timedOut: false, exitCode: 0 }, { timedOut: false, exitCode: 1 }]), false, 'one red command makes the gate red');
+  assert.equal(gateAllGreen([]), false, 'zero executed commands is a failure, never a vacuous green');
+  const row = buildGateRow({
+    candidateSha: 'a'.repeat(40),
+    footer: { tests: 1, pass: 1, fail: 0, skipped: 0 },
+    testExitCode: 0,
+    digest: 'd'.repeat(64),
+    hygiene: {},
+    allowance: { file: 'a.txt', added: 0, removed: 0 },
+    d06Attestation: 'EMPTY',
+    rawDigests: {},
+    allGreen: false,
+    commandExitCodes: { lint: 1, 'format:check': 0, build: 0, test: 0 },
+  });
+  assert.equal(row.allGreen, false, 'the AGGREGATE verdict is persisted on the row');
+  assert.equal(row.commandExitCodes.lint, 1, 'every command exit code is persisted (167-10 judges per command)');
+  assert.equal(row.skipMultisetDigest, 'd'.repeat(64), 'the multiset digest is stored once under its durable name');
+  assert.ok(!('digest' in row), 'IN-08: the duplicate digest key is gone');
+});
+
+test('FIX-168 WR-04+WR-13: lane rows record the bound facts — slotExit is timeout-authoritative', () => {
+  assert.equal(slotExit({ timedOut: true, code: 0 }), -1, 'a child that catches the kill and exits 0 is still recorded -1');
+  assert.equal(slotExit({ timedOut: true, code: null }), -1, 'a bound kill with no code records -1');
+  assert.equal(slotExit({ timedOut: false, code: 1 }), 1, 'an ordinary red exit passes through');
+  assert.equal(slotExit({ timedOut: false }), -1, 'a missing code falls back to -1');
+  const laneSrc = fs.readFileSync(LANE_RUNNER, 'utf8');
+  assert.ok(laneSrc.includes('exitCode: slotExit(r)'), 'wal-02/flk-06 rows record the exit code THROUGH slotExit');
+  assert.ok(laneSrc.includes('exit: { code: slotExit(r)'), 'the flk-04 exit block records the code THROUGH slotExit');
+  assert.ok(laneSrc.includes('killed at the ${r.timeoutMs}ms slot bound'), 'a bound kill names itself in the problems list');
+  assert.ok(laneSrc.includes('timedOut: r.timedOut === true'), 'rows carry the timedOut fact');
+  assert.ok(laneSrc.includes('timeoutMs: r.timeoutMs ?? null'), 'rows carry the bound actually applied');
+});
+
+test('FIX-168 WR-05+WR-19: a flag consumed as a value-flag value is a usage refusal in both CLIs', async () => {
+  const laneRc = await laneRunnerMain(['--lane', 'wal-02', '--cohort', '--mode', 'seq', '--slots', '1', '--candidate', 'a'.repeat(40)]);
+  assert.equal(laneRc, 2, 'lane-runner: --cohort --mode blames the value flag (exit 2)');
+  const gateRc = await gateMain(['--run', '--allowance', '--allow-archive-write']);
+  assert.equal(gateRc, 2, 'gate: --allowance --allow-archive-write blames the value flag (exit 2)');
+});
+
+test('FIX-168 WR-06: an externally SIGKILLed harness child is a red row, never a bound timeout', () => {
+  const r = runBoundedNode(['-e', 'process.kill(process.pid, "SIGKILL")']);
+  assert.equal(r.timedOut, false, 'an external SIGKILL is NOT misattributed to a bound it never reached');
+  assert.equal(r.signal, 'SIGKILL', 'the signal is recorded as observed');
+  assert.equal(r.errorCode, null, 'no ETIMEDOUT — the bound was never reached');
+});
+
+test('FIX-168 WR-12: zero-delta allowance lines are refused and a +N line covers exactly N occurrences', () => {
+  const zero = parseAllowance('+1 x\n+0 y\n');
+  assert.match(zero.error, /zero delta/, 'a zero delta is refused padding, never accepted');
+  const exact = reconcileWithAllowance({ referenceNames: [], observedNames: ['same', 'same', 'same'], allowanceText: '+3 same' });
+  assert.equal(exact.ok, true, '+3 same covers exactly three occurrences');
+  const overrun = reconcileWithAllowance({ referenceNames: [], observedNames: ['same', 'same', 'same', 'same'], allowanceText: '+3 same' });
+  assert.equal(overrun.ok, false, 'a fourth occurrence exceeds the declared count — refused');
+});
+
+test('FIX-168 WR-14: a non-empty slot dir is a consumed slot — refused before any child spawns', async () => {
+  const dir = tempDir('fix168-wr14-');
+  try {
+    const out = path.join(dir, 'out');
+    const consumed = path.join(out, 'SQLite-WAL-SEQ', '1');
+    fs.mkdirSync(consumed, { recursive: true });
+    fs.writeFileSync(path.join(consumed, 'attempt-stdout.tap'), 'leftover evidence — the slot was consumed');
+    const rc = await laneRunnerMain([
+      '--lane',
+      'wal-02',
+      '--slots',
+      '1',
+      '--cohort',
+      'SQLite/WAL-SEQ',
+      '--mode',
+      'seq',
+      '--candidate',
+      'a'.repeat(40),
+      '--rows',
+      path.join(dir, 'rows.jsonl'),
+      '--out',
+      out,
+    ]);
+    assert.equal(rc, 1, 'a consumed slot is an honest stop (exit 1)');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('FIX-168 WR-15: an unexpected throw is a boundary refusal — exit 1, a refused line, never a stack trace', async () => {
+  const dir = tempDir('fix168-wr15-');
+  try {
+    const rowsDir = path.join(dir, 'rows-is-a-directory');
+    fs.mkdirSync(rowsDir);
+    const r = await runLaneRunner(['--lane', 'flk-04', '--slots', '1', '--cohort', 'c', '--candidate', 'a'.repeat(40), '--rows', rowsDir, '--out', path.join(dir, 'out')]);
+    assert.equal(r.code, 1, 'the direct CLI exits 1 through the boundary, not an unhandled rejection');
+    assert.match(r.err, /lane-runner: refused — /, 'the refusal line names the underlying error');
+    assert.ok(!r.err.includes('at '), 'no stack frames leak to the operator');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('FIX-168 WR-16: pg-contrast scrubs the harness env through the shared lane scrub', () => {
+  const pgSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'qualify', 'pg-contrast.mjs'), 'utf8');
+  assert.ok(pgSrc.includes("import { scrubLaneEnv } from './lane-runner.mjs'"), 'one scrub implementation, imported');
+  assert.ok(pgSrc.includes('return scrubLaneEnv(process.env);'), 'harnessEnv() delegates to the shared scrub');
+  assert.ok(!pgSrc.includes("startsWith('GSD_WAL_TRACE')"), 'the hand-rolled pre-WR-16 filter is gone');
+});
+
+test('FIX-168 WR-17: the flk-06 trace-missing stop records a durable honest proof-outcome row', () => {
+  const laneSrc = fs.readFileSync(LANE_RUNNER, 'utf8');
+  assert.ok(laneSrc.includes('trace never written — seam unobservable'), 'the honest row names the unobservable seam');
+  assert.ok(laneSrc.includes('missingStages: [...FLK06_NEED_STAGES]'), 'every required stage is honestly missing');
+  assert.ok(laneSrc.includes('droppedObserverRows: null'), 'no observer rows were observed — null, never a fabricated count');
+  assert.ok(laneSrc.includes('fixContractOrderHolds: false'), 'the fix-contract order did not hold when the seam never appeared');
 });

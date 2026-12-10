@@ -732,6 +732,8 @@ function sqliteVersion() {
   if (sqliteVersionCache) return sqliteVersionCache;
   const r = spawnSync(process.execPath, ['-p', "new (require('node:sqlite').DatabaseSync)(':memory:').prepare('select sqlite_version() as v').get().v"], {
     encoding: 'utf8',
+    /* IN-09: a 5s bound — a wedged child cannot hang the row builder. */
+    timeout: 5000,
   });
   sqliteVersionCache = r.status === 0 ? r.stdout.trim() : 'unknown';
   return sqliteVersionCache;

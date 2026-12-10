@@ -2,9 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v3.27
 milestone_name: Everything Carried
+current_phase: 171
+current_phase_name: Carried-Work Discharge & Annotate
 status: planning
-last_updated: "2026-12-10T21:30:00.000Z"
+stopped_at: Phase 171 context gathered
+last_updated: "2026-12-10T21:07:58.212Z"
 last_activity: 2026-12-10
+last_activity_desc: Milestone v3.27 roadmap created (5 phases, 13 requirement IDs mapped)
+state_head: fde98196f0b5532a7b8a972acde558bd72054f18
 progress:
   total_phases: 5
   completed_phases: 0
@@ -84,9 +89,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-10T21:30:00Z
-Stopped at: Milestone v3.27 roadmap created — ROADMAP.md + STATE.md written, REQUIREMENTS.md traceability mapped
-Resume file: .planning/ROADMAP.md (Phase 171 ready to plan)
+Last session: 2026-12-10T21:07:58.188Z
+Stopped at: Phase 171 context gathered
+Resume file: .planning/phases/171-carried-work-discharge-annotate/171-CONTEXT.md
 
 ## Operator Next Steps
 

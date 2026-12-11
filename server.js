@@ -14263,10 +14263,14 @@ async function handleApi(req, res, url) {
      minimization IS the security story (D-05/T-172-09): booleans plus the
      two resolved domain lists as plain arrays, derived from the boot-frozen
      SIGNUP_DOMAINS / INVITE_DOMAINS Sets via isWildcardList — never a fresh
-     env re-parse. Tri-state mapping: null (door off) and an empty Set
-     (deny-all) both report { allowed: false, domains: [] }; the wildcard
-     Set passes the '*' sentinel through verbatim; a real list is emitted
-     sorted. No email, no member data, nothing else on the wire — and
+     env re-parse. Tri-state mapping is TRUTHFUL (172-05, CR-03 fix): null
+     (door off — fail-open, emailDomainRefusal returns null) reports
+     { allowed: true, domains: [] }; an empty Set (deny-all) reports
+     { allowed: false, domains: [] }; the wildcard Set passes the '*'
+     sentinel through verbatim; a real list is emitted sorted. The `allowed`
+     boolean alone separates off (true) from deny-all (false) — the payload
+     contract is UNCHANGED: booleans plus the two arrays, nothing else.
+     No email, no member data, no third field on the wire — and
      /api/config is deliberately NOT widened (D-06/T-172-11 custody).
      Authz (T-172-10): anonymous/unauthenticated → keyed 404 (no namespace
      oracle — workspace-viewer redaction parity); authenticated
@@ -14281,7 +14285,8 @@ async function handleApi(req, res, url) {
     if (!actor) return fail(res, 404, 'notFound', 'Not found');
     if (!isInstanceAdmin(actor)) return fail(res, 403, 'operatorOnly', 'Only the instance operator can do that');
     const listShape = domains => {
-      if (!domains || domains.size === 0) return { allowed: false, domains: [] };
+      if (domains === null) return { allowed: true, domains: [] }; // door off — fail-open (CR-03: every domain is admitted)
+      if (domains.size === 0) return { allowed: false, domains: [] }; // deny-all — an empty Set refuses everyone
       if (isWildcardList(domains)) return { allowed: true, domains: ['*'] };
       return { allowed: true, domains: [...domains].sort() };
     };

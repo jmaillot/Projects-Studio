@@ -8,6 +8,7 @@
    domain data (T-172-11). */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { emailDomainRefusal } from '../domains.js';
 import { ADMIN, client, login, signup, startServer } from './helpers/server.mjs';
 
 /* The admin client for a freshly booted harness server (ADMIN_EMAIL is the
@@ -46,15 +47,20 @@ test('an authenticated non-instance-admin gets a keyed 403 — operatorOnly, nev
   }
 });
 
-test('the instance admin reads the exact shape — both doors unset report allowed:false, domains:[]', async () => {
+test('the instance admin reads the exact shape — both doors unset report allowed:true, domains:[] (CR-03 truthfulness fix)', async () => {
   const server = await startServer({ env: { ALLOW_SIGNUP_DOMAINS: undefined, ALLOW_INVITE_DOMAINS: undefined } });
   try {
     const res = await (await adminClient(server.base)).get('/api/admin/admission-policy');
     assert.equal(res.status, 200);
     assert.deepEqual(res.data, {
-      signup: { allowed: false, domains: [] },
-      invite: { allowed: false, domains: [] },
+      signup: { allowed: true, domains: [] },
+      invite: { allowed: true, domains: [] },
     });
+    assert.equal(
+      emailDomainRefusal('a@totally-open.example', null),
+      null,
+      'the reported allowed:true matches the domains.js fail-open contract: a null door admits every domain',
+    );
     assert.deepEqual(Object.keys(res.data).sort(), ['invite', 'signup'], 'booleans + two arrays ONLY — nothing else on the wire');
     assertNoEmail(res.data);
   } finally {

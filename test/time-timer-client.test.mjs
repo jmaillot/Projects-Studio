@@ -520,6 +520,30 @@ test('172-08: one hydrate funnel — postHydrate folds prefs + timer + views in 
   assert.ok(deepP !== -1 && timerP !== -1 && deepP < timerP, 'IN-06: the boot timer hydrate must run AFTER applyDeepLink — a bar mounted before the deep-link go() is torn down by the route teardown');
 });
 
+/* 172-08: the count is deliberately exact — SIX entry funnels ride the one
+   postHydrate (openWorkspace, awaitTick, both finishLogin branches, A.doJoin,
+   A.doSignup). A seventh funnel added without the funnel call must turn this
+   red, never silently skip the timer. */
+test('172-08: exactly six entry funnels ride postHydrate — one per SPA entry (TIMER-03/CR-01)', () => {
+  const actions = src('src/actions/actions.js');
+  assert.equal(
+    (actions.match(/await postHydrate\(\);/g) || []).length,
+    6,
+    'postHydrate must be called at exactly SIX funnels: openWorkspace + awaitTick + the two finishLogin branches + A.doJoin + A.doSignup — a new entry funnel must be wired here, not silently skipped',
+  );
+  const regions = [
+    ['awaitTick', actions.match(/const awaitTick = async[\s\S]*?\n\};/)],
+    ['finishLogin', actions.match(/async function finishLogin\(em, done\) \{[\s\S]*?\n\}/)],
+    ['A.doJoin', actions.match(/A\.doJoin = \(\) => \{[\s\S]*?\n\};/)],
+    ['A.doSignup', actions.match(/A\.doSignup = \(\) => \{[\s\S]*?\n\};/)],
+    ['openWorkspace', actions.match(/export async function openWorkspace\(slug\) \{[\s\S]*?\n\}/)],
+  ];
+  for (const [name, region] of regions) {
+    assert.ok(region, `the ${name} region is missing`);
+    assert.ok(region[0].includes('await postHydrate()'), `the ${name} funnel must ride postHydrate — a funnel that adopts prefs without the timer is the CR-01 regression`);
+  }
+});
+
 test('WR-01 — a same-project tab switch never reaches stopTimerBar; another project tears the bar down (executable go() pin)', async () => {
   /* The REAL src/shell/render.js through timer-go-loader.mjs; the
      stopTimerBar stub is the recorder (globalThis.__timerStops). The

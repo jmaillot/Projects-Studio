@@ -6,23 +6,47 @@ findings:
   - id: CR-01
     severity: critical
     disposition: open
-    title: "A timer past the 24 h cap becomes a permanent dead end — the client never sends `decision`"
+    title: "Timer state is hydrated only on a workspace *switch*, never on page load or login — a running timer has no bar after F5"
   - id: CR-02
     severity: critical
     disposition: open
-    title: "The timer ack is adopted for `revision` only — the next document PUT deletes the entry the timer just wrote"
+    title: "Stopping (or switching away from) a timer whose project was archived is an unrecoverable dead-end — the row stays `open` and every retry 400s"
+  - id: WR-01
+    severity: warning
+    disposition: open
+    title: "`toast.timerKept` is dead i18n — its translation and its test pin assert a toast no code ever renders"
+  - id: WR-02
+    severity: warning
+    disposition: open
+    title: "The lazy `import('./timer.js')` in `openWorkspace` is unguarded — a chunk-load failure throws into workspace entry"
+  - id: IN-01
+    severity: info
+    disposition: open
+    title: "`hydrateTimerState` ignores a changed `startedAt` for the same task — a stale elapsed readout"
+  - id: IN-02
+    severity: info
+    disposition: open
+    title: "`mergeTimeAck` calls `.some` on `doc.activity` before the `Array.isArray` guard"
+  - id: IN-03
+    severity: info
+    disposition: open
+    title: "`hydrateTimerState(null)` throws — the `= {}` default does not cover a `null` body"
+  - id: IN-04
+    severity: info
+    disposition: open
+    title: "`pendingRetry` keeps dead state and is never cleared when the decision modal is dismissed"
+  - id: IN-05
+    severity: info
+    disposition: open
+    title: "A sub-cap `discard` is a 400 on `stop` but a silent normal stop on `start`-switch"
+  - id: IN-06
+    severity: info
+    disposition: open
+    title: "`openWorkspace` resets the route to `home`, but a caller that then navigates elsewhere tears down the freshly hydrated bar"
   - id: CR-03
     severity: critical
     disposition: open
     title: "`/api/admin/admission-policy` reports the opposite of the effective policy when a door is unset"
-  - id: WR-01
-    severity: warning
-    disposition: open
-    title: "Any project tab switch tears down the running-timer bar while the timer keeps running"
-  - id: WR-02
-    severity: warning
-    disposition: open
-    title: "Any timer failure leaves a phantom bar whose stop button can never succeed"
   - id: WR-03
     severity: warning
     disposition: open
@@ -43,17 +67,9 @@ findings:
     severity: warning
     disposition: open
     title: "`timerStart` can answer with no timer object → 500"
-  - id: IN-01
-    severity: info
-    disposition: open
-    title: "Closed timer rows are never pruned"
-  - id: IN-02
-    severity: info
-    disposition: open
-    title: "The abandon sweep is boot-only"
-open: 12
-total: 12
-recorded: 2026-12-11T10:35:29.785Z
+open: 16
+total: 16
+recorded: 2026-12-11T17:59:25.118Z
 ---
 
 # Phase 172: Code Review Disposition
@@ -62,16 +78,20 @@ recorded: 2026-12-11T10:35:29.785Z
 |---------|----------|-------------|--------|
 | CR-01 | critical | open | - |
 | CR-02 | critical | open | - |
-| CR-03 | critical | open | - |
 | WR-01 | warning | open | - |
 | WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
-| WR-05 | warning | open | - |
-| WR-06 | warning | open | - |
-| WR-07 | warning | open | - |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
+| IN-03 | info | open | - |
+| IN-04 | info | open | - |
+| IN-05 | info | open | - |
+| IN-06 | info | open | - |
+| CR-03 | critical | open | - (not in the current review) |
+| WR-03 | warning | open | - (not in the current review) |
+| WR-04 | warning | open | - (not in the current review) |
+| WR-05 | warning | open | - (not in the current review) |
+| WR-06 | warning | open | - (not in the current review) |
+| WR-07 | warning | open | - (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

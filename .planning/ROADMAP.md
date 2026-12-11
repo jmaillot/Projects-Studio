@@ -72,12 +72,17 @@ Plans:
 **Plans**: 3/3 plans executed, 4 gap-closure plans planned
 
 Plans:
+**Wave 1**
 - [x] 172-01-PLAN.md — Timer server core: `time_timers` dual-engine DDL + unique-violation start routes, stop → one ordinary entry via scoped tx + ack contract, boot-sweep abandonment
+- [ ] 172-04-PLAN.md — Gap closure (server, wave 1): `GET /api/workspaces/:slug/timer` timer-state read, over-cap switch keep/discard forwarding, sub-cap discard guard, lost-race 409 (CR-01/WR-03/WR-04/WR-07)
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [x] 172-02-PLAN.md — Timer SPA: row button + bottom-docked running bar (D-01/D-02/D-04 UI), api.js adoptRevision, TIME_ACTIONS + ×5 locales
 - [x] 172-03-PLAN.md — Admission policy GET: new `/api/admin/admission-policy` route with `is_instance_admin` guard and minimized payload, fully test-pinned
-- [ ] 172-04-PLAN.md — Gap closure (server, wave 1): `GET /api/workspaces/:slug/timer` timer-state read, over-cap switch keep/discard forwarding, sub-cap discard guard, lost-race 409 (CR-01/WR-03/WR-04/WR-07)
 - [ ] 172-05-PLAN.md — Gap closure (admission, wave 2): truthful tri-state `listShape` + per-door mode so a fail-open door never reports `allowed:false` (CR-03)
 - [ ] 172-06-PLAN.md — Gap closure (SPA ack/decision, wave 2): ack `timeChanges` merge so the stop entry survives the next PUT + over-cap keep/discard surface (CR-01/CR-02/WR-02/WR-06)
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 172-07-PLAN.md — Gap closure (SPA hydrate/a11y, wave 3): abandoned-flag hydration reconciled to the timer-state GET, WR-01 tab-switch teardown scoping, WR-05 single escape (WR-01/WR-03/WR-05)
 
 **UI hint**: yes

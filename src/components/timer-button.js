@@ -29,7 +29,10 @@ export function timerButton(t0, opt = {}) {
     const label = t('a11y.timerStop');
     return `<button type="button" class="${cls}" data-a="timerStop" data-id="${esc(t0.id)}" aria-label="${esc(label)}">${ic('square', 11)}</button>`;
   }
-  const label = t('a11y.timerStart', { name: esc(t0.title) });
+  /* WR-05 (172-07): the interpolation carries the RAW title — exactly ONE
+     escape, at render (`aria-label="${esc(label)}"` below). Escaping here too
+     would render `&amp;amp;` in the accessible name for a title with & or <. */
+  const label = t('a11y.timerStart', { name: t0.title });
   return `<button type="button" class="${cls}" data-a="timerStart" data-id="${esc(t0.id)}" aria-label="${esc(label)}">${ic('play', 11)}</button>`;
 }
 

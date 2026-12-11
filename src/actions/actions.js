@@ -4110,6 +4110,17 @@ export async function openWorkspace(slug) {
   const res = await hydrateFromServer(slug);
   if (!res.ok) return res;
   await hydrateNotifPrefs(); // G-34-4: adopt the stored prefs before the first render
+  /* 172-07 (TIMER-03/WR-03): hydrate the workspace timer state (running bar +
+     the abandoned registry reconcile). LAZY dynamic import, cycle-free: a
+     STATIC import of timer.js here would evaluate it BEFORE A exists —
+     timer.js assigns A.timerStart/A.timerStop at module-eval and A is
+     declared at the bottom of this module, so a static import would hit the
+     A TDZ at load and kill the SPA and every client suite. The lazy import
+     rides the same pre-warmed chunk main.js pre-warms and evaluates only on
+     real workspace entry, long after A is initialized. hydrateTimer() is
+     silent by construction (try/catch around the read-only GET). */
+  const timer = await import('./timer.js');
+  await timer.hydrateTimer();
   await hydrateViews(); // Phase 57: adopt the live view rows before the first render
   history.replaceState(null, '', `/w/${slug}`);
   S.ui.route = 'home';

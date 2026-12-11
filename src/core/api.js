@@ -926,4 +926,13 @@ export const api = {
     r.ack = { timeChanges: r.data?.timeChanges || [] };
     return r;
   },
+  /* 172-07 (TIMER-03/WR-03): the workspace timer-state hydrate read — the
+     172-04 GET answers { running: timerPayload|null, abandoned: taskId[] }.
+     Read-only (the hydrate never adopts a revision and never writes); the
+     slug guard mirrors the timer POSTs above (a workspace must be loaded). */
+  async timerState() {
+    const slug = state.workspace?.slug;
+    if (!slug) return { ok: false, status: 0, error: t('err.noWorkspaceLoaded') };
+    return call('GET', `/api/workspaces/${encodeURIComponent(slug)}/timer`);
+  },
 };

@@ -31,7 +31,7 @@ import { render } from '../shell/render.js';
 import { toast } from '../ui/toast.js';
 import { closeModal, openModal } from '../overlays/modals.js';
 import { A } from './actions.js';
-import { noteAbandoned, runningTimerTaskId, startTimerBar, stopTimerBar } from '../components/timer-bar.js';
+import { clearAbandoned, hydrateTimerState, noteAbandoned, runningTimerTaskId, startTimerBar, stopTimerBar } from '../components/timer-bar.js';
 
 /* The over-cap decision holder (CR-01): the delegated handlers receive no
    arguments (events.js passes only the element), so `decide` parks the
@@ -99,11 +99,28 @@ const retrySwitch = (requestedId, abandonedA) => async decision => {
   mergeAck(r.ack?.timeChanges || []); // CR-02: the switch writes the previous span server-side — its ack lands in S.data too
   if (decision === 'discard' && abandonedA) noteAbandoned(abandonedA); // D-04/CR-01: A's id is not in the success body (it carries only B)
   const running = r.data?.timer || {};
+  clearAbandoned(running.taskId); // 172-07: the starting task's own 'abandoned' rows retired server-side by this start (172-04 Task 2 step 3) — mirror locally, same as A.timerStart
   const tk = task(running.taskId);
   startTimerBar({ slug: api.workspace?.slug || '', taskId: running.taskId, title: tk?.title || running.taskId, startedAt: running.startedAt });
   toast(t('toast.timerStarted', { title: tk?.title || running.taskId }));
   render();
 };
+
+/* 172-07 (TIMER-03/WR-03): the workspace-entry hydrate — read the 172-04
+   timer-state GET and hand its { running, abandoned } to the bar module
+   (running bar mounts/ends; the abandoned registry RECONCILES to the
+   server list). TIMER-04 boundary: a failed read (offline, 500) is SILENT —
+   the hydrate must never break workspace entry. Read-only: never a whole-doc
+   push, no race with the debounced save (a no-op hydrate of the same running
+   task never remounts the bar). */
+export async function hydrateTimer() {
+  try {
+    const r = await api.timerState();
+    if (r.ok) hydrateTimerState(r.data);
+  } catch {
+    /* offline / 500: workspace entry proceeds without a hydrated timer */
+  }
+}
 
 A.timerStart = async el => {
   const requestedId = el.dataset.id;
@@ -115,6 +132,7 @@ A.timerStart = async el => {
   }
   mergeAck(r.ack?.timeChanges || []); // 172-06 (CR-02): the switch-start ack lands in S.data before the next PUT
   const running = r.data?.timer || {};
+  clearAbandoned(running.taskId); // 172-07 (WR-03): this start's tx retired the task's 'abandoned' rows server-side (172-04 Task 2 step 3) — mirror locally on the click; the next hydrate re-derives the same cleared set
   const tk = task(running.taskId);
   startTimerBar({ slug: api.workspace?.slug || '', taskId: running.taskId, title: tk?.title || running.taskId, startedAt: running.startedAt });
   toast(t('toast.timerStarted', { title: tk?.title || running.taskId }));

@@ -24,7 +24,7 @@
 import { esc } from '../core/utils.js';
 import { t, fmtMinutes } from '../core/i18n.js';
 import { ic } from '../core/icons.js';
-import { D, S } from '../core/store.js';
+import { D, S, task } from '../core/store.js';
 
 let barTimer = null;
 let barVisibleHandler = null;
@@ -44,6 +44,47 @@ export const noteAbandoned = taskId => {
   if (taskId) abandonedTasks.add(taskId);
 };
 export const taskFlaggedAbandoned = taskId => abandonedTasks.has(taskId);
+
+/* 172-07 (WR-03): remove one id immediately (a successful new start on that
+   task). This mirrors, LOCALLY and on the click, the server-side retirement
+   the same start's tx performs (172-04 Task 2 step 3 flips the task's own
+   'abandoned' rows to 'retired') — the flag is gone on the click, not only
+   at the next hydrate. */
+export const clearAbandoned = taskId => {
+  abandonedTasks.delete(taskId);
+};
+
+/* 172-07 (TIMER-03/WR-03): the workspace-entry hydrate — the 172-04 GET's
+   { running, abandoned } payload lands here.
+   RECONCILE, never accumulate: the registry is rebuilt from the server's
+   authoritative list (present ids added, absent ids dropped), so a
+   windowed/pruned server list cannot leave a stale flag. An explicit
+   discard in this session can still add between hydrates via noteAbandoned.
+   COHERENCE — a reconcile can never undo a clear: the server retires a
+   task's 'abandoned' rows inside that task's next successful start (172-04
+   Task 2 step 3), so clearAbandoned() at the start's 200 is the immediate
+   local mirror of a retirement that ALREADY happened server-side; by the
+   time the next hydrate runs, the GET's list no longer names that id, and
+   re-deriving the set from it yields the same cleared state. The reconcile
+   is not a second opinion — it is the same fact arriving later. */
+export function hydrateTimerState({ running, abandoned } = {}) {
+  const next = new Set();
+  for (const id of abandoned || []) if (id) next.add(id);
+  abandonedTasks.clear();
+  for (const id of next) abandonedTasks.add(id);
+  if (running?.taskId) {
+    /* already showing THIS task's timer: do nothing — a remount would reset
+       the interval for no visible change (D-01). */
+    if (runningTimerTaskId() === running.taskId) return;
+    startTimerBar({ slug: D().ws?.url || '', taskId: running.taskId, title: task(running.taskId)?.title || running.taskId, startedAt: running.startedAt });
+  } else if (runningTimerTaskId()) {
+    /* the just-hydrated state says nothing is open but this session still
+       shows a bar — a server-side stop elsewhere ended the timer: end it
+       locally too (a no-op hydrate of the same running task never reaches
+       here, so the bar's own interval is untouched). */
+    stopTimerBar();
+  }
+}
 
 /* The task id whose timer this session is showing as running — the row
    button reads it to flip start/stop. Empty when no bar is live. */

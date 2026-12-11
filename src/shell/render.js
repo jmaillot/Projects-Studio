@@ -88,7 +88,14 @@ export function go(route, params = {}, opt = {}) {
   /* [2026-11-09 IN-03] jsonEqual — a re-navigated params object with the
      same keys in a different insertion order is the SAME route. */
   const same = S.ui.route === route && jsonEqual(S.ui.params, params);
-  if (!same) {
+  /* WR-01 (172-07): a TAB switch within the SAME project is navigation WITHIN
+     the workspace — the running timer keeps running and its stop affordance
+     must stay visible (D-01), so neither the page teardown nor the bar
+     teardown fires. Leaving the project route, switching to another project,
+     or leaving the workspace still tears the bar down; the bar's own slug
+     gate (barTick: D().ws?.url !== barSlug) keeps workspace isolation (SC4). */
+  const sameProject = S.ui.route === 'project' && route === 'project' && S.ui.params.id === params.id;
+  if (!same && !sameProject) {
     ROUTE_TEARDOWN[S.ui.route]?.(); // the poll cycle dies with the view (Phase 60, D-05)
     stopTimerBar(); // Phase 172 (172-02, D-01): the running bar dies with the route — no leaked interval past navigation
   }

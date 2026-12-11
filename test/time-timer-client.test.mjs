@@ -15,6 +15,7 @@
    keys (the i18n-toast :311 verb shape).
    ===================================================================== */
 import assert from 'node:assert/strict';
+import { register } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
@@ -31,6 +32,59 @@ import { diffTimeEntries } from '../src/core/time-entry-policy.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const src = rel => readFileSync(`${ROOT}/${rel}`, 'utf8');
+
+/* 172-07 (WR-01): the executable go() pin's harness — the REAL
+   src/shell/render.js loaded through test/helpers/timer-go-loader.mjs.
+   Static imports above resolve before this registers; the loader chain
+   applies to the dynamic import inside the WR-01 test below. */
+register(new URL('./helpers/timer-go-loader.mjs', import.meta.url), import.meta.url);
+
+/* 172-07: DOM shims for the WR-01 pin. render() runs once inside go() after
+   the teardown gate and touches the DOM unguarded — `$('#app').innerHTML`,
+   `$('#layer').innerHTML`, `document.getElementById('sr-live')`,
+   `innerWidth < 900`, `afterRender()`. `$` MUST return a stub element (a
+   null `$` throws at the innerHTML writes). Installed at module load, in
+   the MAIN thread (a register() hook module runs in a worker thread, so
+   the loader cannot set these globals itself). */
+const goEl = () => ({
+  innerHTML: '',
+  textContent: '',
+  style: {},
+  dataset: {},
+  classList: { add() {}, remove() {} },
+  setAttribute() {},
+  getAttribute: () => null,
+  appendChild() {},
+  remove() {},
+  focus() {},
+  scrollTop: 0,
+  scrollLeft: 0,
+});
+globalThis.innerWidth = 1400;
+globalThis.window = {
+  innerWidth: 1400,
+  addEventListener() {},
+  matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+  location: { pathname: '/', search: '', hash: '' },
+  history: { pushState() {}, replaceState() {} },
+};
+globalThis.location = globalThis.window.location;
+globalThis.history = globalThis.window.history;
+globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+globalThis.document = {
+  title: '',
+  activeElement: null,
+  hidden: false,
+  getElementById: () => goEl(),
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  createElement: () => goEl(),
+  createTextNode: text => ({ nodeValue: text }),
+  body: goEl(),
+  documentElement: goEl(),
+  addEventListener() {},
+  removeEventListener() {},
+};
 
 const ROW_RENDERERS = ['src/components/task-list.js', 'src/views/table.js', 'src/views/board.js'];
 
@@ -73,6 +127,13 @@ test('timer-button mirrors the chip contract: esc/t/ic imports, frozen data-a + 
   assert.match(button, /data-a="timerStop"/);
   assert.match(button, /data-id="\$\{esc\(/);
   assert.match(button, /aria-label="\$\{esc\(/);
+  /* WR-05 (172-07): the a11y.timerStart interpolation carries the RAW task
+     title — exactly ONE escape, at render (`aria-label="${esc(label)}"`,
+     pinned above). Escaping inside the interpolation too would render
+     `&amp;amp;` in the accessible name for a title containing & or <. */
+  const startCall = button.match(/t\('a11y\.timerStart', \{ name: ([^}]+) \}\)/);
+  assert.ok(startCall, 'the timerStart aria-label interpolation is missing');
+  assert.doesNotMatch(startCall[1], /esc\(/, 'WR-05: the interpolation must carry the RAW title — the single escape happens at render');
   // the render module stays pure — the handlers ride src/actions/timer.js
   // (the actions/subtasks.js lazy-chunk precedent): an A-assignment here would
   // hit the actions.js cycle while A is still in TDZ (full-suite-caught)
@@ -371,4 +432,76 @@ test('the abandoned-timer flagged note renders in every timer row renderer, chip
   const handlers = src('src/actions/timer.js');
   assert.match(handlers, /stopped\.status === 'abandoned'\) noteAbandoned\(/, 'the stop handler registers the abandon');
   for (const name of Object.keys(LOCALES)) assert.ok(LOCALES[name]['task.timerAbandoned'], `task.timerAbandoned missing from ${name}`);
+});
+
+/* =====================================================================
+   172-07 — the hydrate/teardown/a11y gap closure (WR-01/WR-03/WR-05).
+   The workspace timer state (the 172-04 GET) becomes visible on entry:
+   a reconciled abandoned registry (server-authoritative, never
+   accumulating), a running-bar mount on hydrate, a lazy cycle-free
+   wire into openWorkspace, a scoped go() teardown, and the single
+   render-time escape on the start control's accessible name.
+   ===================================================================== */
+
+test('api.timerState() GETs /api/workspaces/:slug/timer; the hydrate reconciles the abandoned registry; a fresh start clears it (TIMER-03/WR-03)', () => {
+  const api = src('src/core/api.js');
+  const timerState = api.match(/async timerState\(\) \{[\s\S]*?\n  \},/);
+  assert.ok(timerState, 'api.timerState is missing');
+  assert.match(
+    timerState[0],
+    /call\('GET', `\/api\/workspaces\/\$\{encodeURIComponent\(slug\)\}\/timer`/,
+    'timerState must GET /api/workspaces/:slug/timer (the 172-04 route)',
+  );
+  const bar = src('src/components/timer-bar.js');
+  assert.match(bar, /export function hydrateTimerState\(/, 'the hydrate entry point is missing');
+  assert.match(bar, /export const clearAbandoned = /, 'clearAbandoned is missing');
+  /* the registry RECONCILES to the server list — present ids added, absent
+     ids dropped (a windowed/pruned server list must not leave a stale flag).
+     An accumulate-only hydrate (bare for-of noteAbandoned) is the defect. */
+  assert.doesNotMatch(bar, /of .*abandoned.*\) noteAbandoned\(/, 'the hydrate must reconcile, never accumulate-only');
+  assert.match(bar, /abandonedTasks\.clear\(\)/, 'the reconcile rebuilds the registry from the server list');
+  const handlers = src('src/actions/timer.js');
+  assert.match(handlers, /export async function hydrateTimer\(\)/, 'hydrateTimer is missing');
+  assert.match(handlers, /try \{[\s\S]*?api\.timerState\(\)[\s\S]*?\} catch/, 'the hydrate must be silent — never a thrown error into workspace entry');
+  const startFn = handlers.match(/A\.timerStart = async[\s\S]*?\n\};/);
+  assert.ok(startFn, 'A.timerStart is missing');
+  assert.match(startFn[0], /clearAbandoned\(/, 'A.timerStart must clear the abandoned flag on success (the same start retires the row server-side)');
+});
+
+test('openWorkspace hydrates the timer state through a LAZY dynamic import — no static timer.js import in actions.js (the A-TDZ guarantee)', () => {
+  const actions = src('src/actions/actions.js');
+  /* timer.js assigns A.timerStart/A.timerStop at module-eval; A is declared
+     at the BOTTOM of actions.js — a static import would evaluate timer.js
+     while A is in TDZ and crash the SPA and every client suite at load. */
+  assert.doesNotMatch(actions, /from '\.\/timer\.js'/, 'a STATIC timer.js import hits the A TDZ — the wire must stay lazy');
+  const ow = actions.match(/export async function openWorkspace\(slug\) \{[\s\S]*?\n\}/);
+  assert.ok(ow, 'openWorkspace is missing');
+  assert.match(ow[0], /import\('\.\/timer\.js'\)/, 'openWorkspace must lazily import timer.js');
+  assert.match(ow[0], /hydrateTimer\(\)/, 'openWorkspace must await hydrateTimer after hydrateNotifPrefs');
+});
+
+test('WR-01 — a same-project tab switch never reaches stopTimerBar; another project tears the bar down (executable go() pin)', async () => {
+  /* The REAL src/shell/render.js through timer-go-loader.mjs; the
+     stopTimerBar stub is the recorder (globalThis.__timerStops). The
+     assertion is STRICT: 0 stops on the tab navigation, never a tolerance.
+     The pin binds the BEHAVIOUR, not a source fragment — any correct
+     rewrite of the gate passes as long as the observable teardown count
+     holds. */
+  const { go } = await import('../src/shell/render.js');
+  const { S } = await import('../src/core/store.js');
+  S.ui = {
+    route: 'project',
+    params: { id: 'p1', tab: 'board' },
+    history: [],
+    modals: [],
+    sel: new Set(),
+    fx: {},
+    modalOpeners: [],
+  };
+  globalThis.__timerStops = 0;
+  go('project', { id: 'p1', tab: 'list' }, { tab: true }); // same project, different tab
+  assert.equal(globalThis.__timerStops, 0, 'WR-01: a same-project tab switch must record STRICTLY ZERO stopTimerBar calls — the running bar keeps its stop affordance');
+  globalThis.__timerStops = 0;
+  go('project', { id: 'p2', tab: 'board' }, { tab: true }); // another project
+  assert.equal(globalThis.__timerStops, 1, 'WR-01 gate: a different project must tear the bar down — exactly one stopTimerBar call');
 });

@@ -4,17 +4,17 @@ milestone: v3.27
 milestone_name: Everything Carried
 current_phase: 173
 current_phase_name: Token-Gate Per-Route Pins
-status: planning
-stopped_at: Phase 172 complete, ready to plan Phase 173
-last_updated: "2026-12-11T21:34:14.477Z"
+status: executing
+stopped_at: Completed 173-01-PLAN.md
+last_updated: "2026-12-11T22:03:53.570Z"
 last_activity: 2026-12-11
-last_activity_desc: Phase 172 complete, transitioned to Phase 173
-state_head: 8ee3d5859c547dd5268e2d7e04cc23bbf11fa125
+last_activity_desc: Phase 173 execution started
+state_head: cdd17a88572f6d1a3bb3e38f84189cee56e0d78e
 progress:
   total_phases: 5
   completed_phases: 2
-  total_plans: 11
-  completed_plans: 11
+  total_plans: 14
+  completed_plans: 12
   percent: 40
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server, Vite SPA, dual-engine SQLite/Postgres.
-**Current focus:** Phase 172 — Start/Stop Timer & Admission Policy Read
+**Current focus:** Phase 173 — Token-Gate Per-Route Pins
 
 ## Current Position
 
-Phase: 173 — Token-Gate Per-Route Pins
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-11 — Phase 172 complete, transitioned to Phase 173
+Phase: 173 (Token-Gate Per-Route Pins) — EXECUTING
+Plan: 2 of 3
+Status: Ready to execute
+Last activity: 2026-12-11 — Phase 173 execution started
 
 Progress: [████░░░░░░] 40%
 
@@ -64,6 +64,7 @@ Progress: [████░░░░░░] 40%
 | Phase 172 P08 | ~40 min | 3 tasks | 5 files |
 | Phase 172 P09 | ~10 min | 2 tasks | 2 files |
 | Phase 172 P10 | 14 min | 3 tasks | 8 files |
+| Phase 173 P01 | 3 min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,9 @@ Progress: [████░░░░░░] 40%
 - [Phase 172]: 172-09: an archived project refuses the timer ENTRY, not the CLOSE — timerWriteStopEntry's archived branch returns { change: null } (deleted-task precedent), the already-issued 'stopped' flip commits, no entry/no activity row; DELIBERATE semantic change replacing 172-01/172-04's keyed-400 contract (unreachable-in-practice: the throw fired after the row flip and rolled it back, leaving the row open forever). START refusal + five doc-PUT refusals byte-identical; admins still log.
 - [Phase 172]: IN-02 guard narrowed from the review's hoisted normalization — the existing act-length-gated site stays authoritative so a no-activity merge never grows the doc shape — Hoisting `if (!Array.isArray(doc.activity)) doc.activity = []` would materialize activity:[] on a doc that never had the key, changing the PUT doc shape on a no-op merge
 - [Phase 172]: The dead-key scanner was left unchanged for WR-01 — findDeadKeys counts the composed toast.${…} prefix as keeping the namespace alive, so dead toast keys are only findable by reading call sites — Changing the scanner is out of this plan's scope; the reason is recorded in the SUMMARY for a future scanner task
+- [Phase 173]: Falsification case slices the weakened fixture through routeWindow itself (proves pin AND slicer discriminate)
+- [Phase 173]: routeWindow signature is (src, path) so the same helper slices fixture text as well as server.js
+- [Phase 173]: Live header sweep covers missing/wrong/prefix-wrong x-reminder-token — the timing-safe helper's fail-closed paths
 
 ### Pending Todos
 
@@ -110,8 +114,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T20:56:37.117Z
-Stopped at: Phase 172 complete, ready to plan Phase 173
+Last session: 2026-12-11T22:03:53.496Z
+Stopped at: Completed 173-01-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

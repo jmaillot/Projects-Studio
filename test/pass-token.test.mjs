@@ -205,6 +205,34 @@ for (const r of PASS_ROUTES) {
   });
 }
 
+/* Phase 173 (PIN-01) — 173-02 T2: the FIFTH case. restore-probe is a
+   DELIBERATE plain-compare outlier (server.js gate is
+   `req.headers['x-restore-token'] !== process.env.RESTORE_TEST_TOKEN`,
+   NOT passTokenOk). This case makes the 4+1 coverage statement
+   machine-checked in BOTH directions: the plain `!==` must be PRESENT
+   and `passTokenOk(` must be ABSENT — if someone "uniformises" the
+   outlier into a helper call, or drops the guard entirely, this goes
+   red. Coverage arithmetic (SC-2), stated so "every pinned route" and
+   "four unpinned routes" cannot read as a contradiction:
+   4 passTokenOk single-route gates (reminder/email/backup-scheduler/
+   backup-rotation) + webhook pair (2 WEBHOOK_TEST_TOKEN gates,
+   shape-pinned in HARD-01 above) + 1 deliberate plain-compare outlier
+   (restore-probe) = all 6 passTokenOk call sites + the 1 non-helper
+   gate. */
+test('restore-probe (fifth case, 4+1): the deliberate plain !== outlier stays plain — passTokenOk absent', () => {
+  const win = routeWindow(SERVER, '/api/internal/restore-probe');
+  assert.match(
+    win,
+    /!\s*process\.env\.RESTORE_TEST_TOKEN\s*\|\|\s*req\.headers\['x-restore-token'\]\s*!==\s*process\.env\.RESTORE_TEST_TOKEN/,
+    'restore-probe: PLAIN COMPARE MISSING — the deliberate precheck+!== shape (!process.env.RESTORE_TEST_TOKEN || req.headers[\'x-restore-token\'] !== process.env.RESTORE_TEST_TOKEN) must be present in the route window; a dropped guard is an auth bypass',
+  );
+  assert.doesNotMatch(
+    win,
+    /passTokenOk\(/,
+    "restore-probe: OUTLIER UNIFORMISED — restore-probe must NOT call passTokenOk; it is the documented plain-compare outlier. If it now calls the helper, update this case AND the 4+1 arithmetic comment",
+  );
+});
+
 test('the PRECHECK pin rejects the precheck-dropped fixture — the source pin discriminates (gate-weakened)', () => {
   const fixture = fs.readFileSync(new URL('./fixtures/pass-token-gate-weakened.mjs', import.meta.url), 'utf8');
   // The fixture is server-SHAPED: the same route window, sliced the same way.

@@ -4,25 +4,34 @@
    A slim bar docked at the bottom of the workspace view: task name +
    elapsed, derived from the SERVER-issued started_at on every tick —
    never accumulated from ticks (T-172-06: there is no stored counter
-   to forge). One text-node update per second; render() is never called
-   from the tick. The element lives on document.body (outside #app) so
-   a shell re-render cannot wipe it. D-02: startTimerBar remounts
-   (stop-then-start) — switching tasks replaces the bar, never stacks
-   a second one.
+   to forge, and a hidden period cannot drift the readout). One
+   text-node update per second; render() is never called from the tick.
+   The element lives on document.body (outside #app) so a shell
+   re-render cannot wipe it. The interval + visibilitychange listener
+   follow the startAwaitPoll/stopAwaitPoll module discipline
+   (actions.js:4148-4192): module-level timer/handler pair, symmetric
+   start/stop exports, removeEventListener teardown, visible-tab-only
+   ticks (WSG-10 shape) — the next visible tick re-derives from
+   started_at, so nothing accumulates while hidden.
 
-   (172-02 Task 2 hardens this bar to the full D-01 discipline —
-   visible-tab-only ticks with a symmetric visibilitychange pair,
-   route-change teardown through go(), and workspace scoping — pinned
-   by test/time-timer-client.test.mjs.) */
+   The bar is WORKSPACE-SCOPED (SC4): it is keyed to the slug it started
+   in; a tick that finds a different workspace (or the auth view) tears
+   it down. The route-change teardown call site is go() in
+   src/shell/render.js — the bar never leaks an interval past
+   navigation. D-02: startTimerBar remounts (stop-then-start) —
+   switching tasks replaces the bar, never stacks a second one. */
 
 import { esc } from '../core/utils.js';
 import { t, fmtMinutes } from '../core/i18n.js';
 import { ic } from '../core/icons.js';
+import { D, S } from '../core/store.js';
 
 let barTimer = null;
+let barVisibleHandler = null;
 let barEl = null;
 let barTextNode = null;
 let barStartedAt = 0;
+let barSlug = '';
 let barTaskId = '';
 
 /* D-04 (172-02 Task 3): session-scoped registry of task ids whose timer
@@ -41,6 +50,8 @@ export const taskFlaggedAbandoned = taskId => abandonedTasks.has(taskId);
 export const runningTimerTaskId = () => (barTimer ? barTaskId : '');
 
 const barTick = () => {
+  if (document.hidden) return; // visible-tab only (WSG-10 shape): a hidden period costs nothing, the next visible tick re-derives from started_at
+  if (S.ui.auth || D().ws?.slug !== barSlug) return stopTimerBar(); // workspace-scoped (SC4): a different workspace's view never keeps the bar
   if (!barTextNode) return stopTimerBar();
   barTextNode.nodeValue = fmtMinutes(Math.max(1, Math.round((Date.now() - barStartedAt) / 60000)));
 };
@@ -50,6 +61,10 @@ export function stopTimerBar() {
     clearInterval(barTimer);
     barTimer = null;
   }
+  if (barVisibleHandler) {
+    document.removeEventListener('visibilitychange', barVisibleHandler);
+    barVisibleHandler = null;
+  }
   if (barEl) {
     barEl.remove();
     barEl = null;
@@ -58,8 +73,9 @@ export function stopTimerBar() {
   barTaskId = '';
 }
 
-export function startTimerBar({ taskId, title, startedAt }) {
+export function startTimerBar({ slug, taskId, title, startedAt }) {
   stopTimerBar(); // D-02: a switch remounts the bar for the new task — never two bars
+  barSlug = slug || '';
   barTaskId = taskId;
   barStartedAt = Number(startedAt) || Date.now();
   barEl = document.createElement('div');
@@ -76,5 +92,9 @@ export function startTimerBar({ taskId, title, startedAt }) {
   barEl.querySelector('.tb-elapsed').appendChild(barTextNode);
   document.body.appendChild(barEl);
   barTimer = setInterval(barTick, 1000);
-  barTick(); // the elapsed readout never starts blank
+  barVisibleHandler = () => {
+    if (!document.hidden) barTick();
+  };
+  document.addEventListener('visibilitychange', barVisibleHandler);
+  barTick(); // guard-first immediate tick: the elapsed readout never starts blank
 }

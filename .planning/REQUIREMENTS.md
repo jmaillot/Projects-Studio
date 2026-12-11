@@ -20,7 +20,7 @@
 
 ### Pins & gates (test-only)
 
-- [ ] **PIN-01**: Every `passTokenOk` route in server.js has a named per-route regression case (4 unpinned routes), plus an explicit case documenting that `restore-probe`'s plain compare stays plain; assertions are window-based (survive prettier wrapping) with a preserved bad fixture proving redness; cross-route isolation asserted (one route's gate change cannot silently affect another's case)
+- [x] **PIN-01**: Every `passTokenOk` route in server.js has a named per-route regression case (4 unpinned routes), plus an explicit case documenting that `restore-probe`'s plain compare stays plain; assertions are window-based (survive prettier wrapping) with a preserved bad fixture proving redness; cross-route isolation asserted (one route's gate change cannot silently affect another's case)
 
 ### Process (closure, no product bytes)
 
@@ -60,7 +60,7 @@
 | TIMER-04 | 172 — Start/Stop Timer & Admission Policy Read | Complete |
 | ADM-01 | 171 — Carried-Work Discharge & Annotate | Complete |
 | ADM-02 | 172 — Start/Stop Timer & Admission Policy Read | Complete |
-| PIN-01 | 173 — Token-Gate Per-Route Pins | Pending |
+| PIN-01 | 173 — Token-Gate Per-Route Pins | Complete |
 | PROC-01 | 171 — Carried-Work Discharge & Annotate | Complete |
 | PROC-02 | 171 — Carried-Work Discharge & Annotate | Complete |
 | PROC-03 | 171 — Carried-Work Discharge & Annotate | Complete |

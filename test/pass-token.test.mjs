@@ -224,12 +224,12 @@ test('restore-probe (fifth case, 4+1): the deliberate plain !== outlier stays pl
   assert.match(
     win,
     /!\s*process\.env\.RESTORE_TEST_TOKEN\s*\|\|\s*req\.headers\['x-restore-token'\]\s*!==\s*process\.env\.RESTORE_TEST_TOKEN/,
-    'restore-probe: PLAIN COMPARE MISSING — the deliberate precheck+!== shape (!process.env.RESTORE_TEST_TOKEN || req.headers[\'x-restore-token\'] !== process.env.RESTORE_TEST_TOKEN) must be present in the route window; a dropped guard is an auth bypass',
+    "restore-probe: PLAIN COMPARE MISSING — the deliberate precheck+!== shape (!process.env.RESTORE_TEST_TOKEN || req.headers['x-restore-token'] !== process.env.RESTORE_TEST_TOKEN) must be present in the route window; a dropped guard is an auth bypass",
   );
   assert.doesNotMatch(
     win,
     /passTokenOk\(/,
-    "restore-probe: OUTLIER UNIFORMISED — restore-probe must NOT call passTokenOk; it is the documented plain-compare outlier. If it now calls the helper, update this case AND the 4+1 arithmetic comment",
+    'restore-probe: OUTLIER UNIFORMISED — restore-probe must NOT call passTokenOk; it is the documented plain-compare outlier. If it now calls the helper, update this case AND the 4+1 arithmetic comment',
   );
 });
 
@@ -248,6 +248,33 @@ test('the PRECHECK pin rejects the precheck-dropped fixture — the source pin d
     win,
     /!\s*process\.env\.REMINDER_TEST_TOKEN\s*\|\|/,
     'the weakened fixture DROPS the unset-env precheck — the PRECHECK pin must go red on it (falsification proof, SC-5)',
+  );
+});
+
+test('the reflow-tolerance witness: the window regexes match the intact wrapped guard a single-line regex would miss (gate-wrapped)', () => {
+  const wrapped = fs.readFileSync(new URL('./fixtures/pass-token-gate-wrapped.mjs', import.meta.url), 'utf8');
+  // The fixture is server-SHAPED: the same route window, sliced the same way.
+  const win = routeWindow(wrapped, '/api/internal/reminder-pass');
+  // (a) it still CALLS the helper — the fixture is an intact, secure guard.
+  assert.match(win, /passTokenOk\(/, 'the wrapped fixture must keep the passTokenOk call — it reflows the guard, it does not weaken it');
+  // (b) the \s*-tolerant window PRECHECK+CALL regexes match across the
+  // line breaks — this is the honest-positive witness (SC-4): a harmless
+  // prettier reflow must NOT read as a security regression.
+  assert.match(win, /!\s*process\.env\.REMINDER_TEST_TOKEN\s*\|\|/, 'the wrapped fixture keeps the unset-env precheck — reflow must not lose it');
+  assert.match(
+    win,
+    new RegExp(`!passTokenOk\\(\\s*req\\.headers\\['x-reminder-token'\\]\\s*,\\s*process\\.env\\.REMINDER_TEST_TOKEN\\s*\\)`),
+    'the \\s*-tolerant window regex must match the reflowed-but-intact guard (SC-4: window shape, never a line shape)',
+  );
+  // (c) the discrimination proof: a STRICT single-line regex (same tokens,
+  // literal spaces, no \s*) does NOT match — which is exactly why SC-4
+  // mandates the window shape. The FALSIFICATION (negative) proof — the
+  // pin going red on a genuinely weakened guard — lives on the
+  // gate-weakened case above; this case only proves reflow-tolerance.
+  assert.doesNotMatch(
+    win,
+    /!passTokenOk\(req\.headers\['x-reminder-token'\], process\.env\.REMINDER_TEST_TOKEN\)/,
+    'the strict single-line regex must NOT match the wrapped fixture — if it does, the fixture is not actually reflowed and proves nothing',
   );
 });
 

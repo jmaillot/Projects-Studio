@@ -164,3 +164,138 @@ test('backup-rotation-pass: correct token runs the pass on a seeded task (scanne
     await srv.stop();
   }
 });
+
+/* SC-5 cross-route isolation matrix (RESEARCH §Cross-Route Isolation Matrix):
+   ONE server with ALL FIVE tokens set — with every env var armed, the ONLY
+   possible 404 cause is a wrong header (without all tokens set everything 404s
+   and the case would prove nothing). The off-diagonal loop sends each route's
+   header at every other route; the backup pair's shared BACKUP_TEST_TOKEN is
+   the one deliberate on-diagonal coupling; rotation is proven independently
+   reachable; restore-probe's post-gate behaviour is pinned via its real action.
+   The seeded task keeps next_run_at in the FUTURE so the scheduler legitimately
+   fires nothing — any non-empty rotation report therefore cannot be attributed
+   to a scheduler run. */
+test('cross-route isolation matrix: foreign headers 404 byte-identically everywhere; the backup pair shares its token deliberately; rotation passes independently of the scheduler', async () => {
+  const TOKENS = {
+    reminder: 'reminder-iso-token',
+    email: 'email-iso-token',
+    backup: 'backup-iso-token',
+    webhook: 'webhook-iso-token',
+    restore: 'restore-iso-token',
+  };
+  const srv = await startServer({
+    env: {
+      REMINDER_TEST_TOKEN: TOKENS.reminder,
+      EMAIL_TEST_TOKEN: TOKENS.email,
+      BACKUP_TEST_TOKEN: TOKENS.backup,
+      WEBHOOK_TEST_TOKEN: TOKENS.webhook,
+      RESTORE_TEST_TOKEN: TOKENS.restore,
+    },
+  });
+  try {
+    const unknown = await call(srv.base, UNKNOWN);
+    assert.equal(unknown.status, 404, 'the unknown path must 404');
+
+    /* Seed one task + nine same-'daily'-bucket succeeded runs (as in the rotation
+       pass-runs case) so the matrix's rotation cell can be a REAL pass, not the
+       vacuous empty report. next_run_at is future → the scheduler's honest sweep
+       outcome here is fired === 0. */
+    const t0 = Date.now();
+    withDb(srv.dbPath, db => {
+      db.prepare(
+        'insert into backup_tasks (id, name, scope, cron, tz, enabled, retention_daily, retention_weekly, retention_monthly, retention_yearly, next_run_at, created_at, updated_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      ).run('iso-task', 'Isolation Task', '{"kind":"instance"}', '30 2 * * *', 'Europe/Paris', 1, 7, 4, 12, 5, t0 + 86_400_000, t0, t0);
+      const ins = db.prepare(
+        'insert into backup_runs (id, task_id, trigger, status, started_at, finished_at, filename, gfs_bucket, created_at) values (?,?,?,?,?,?,?,?,?)',
+      );
+      for (let i = 0; i < 9; i++) {
+        const at = t0 - i * 1000;
+        ins.run(`iso-run-${i}`, 'iso-task', 'scheduled', 'succeeded', at, at, `backup-task-iso-task-${i}.tar.gz`, 'daily', at);
+      }
+    });
+
+    /* [routeName, path, own header, owning token key]. The backup pair appears
+       twice on purpose: scheduler and rotation SHARE BACKUP_TEST_TOKEN. */
+    const ROUTES = [
+      ['reminder-pass', '/api/internal/reminder-pass', 'x-reminder-token', 'reminder'],
+      ['email-pass', '/api/internal/email-pass', 'x-email-token', 'email'],
+      ['backup-scheduler-pass', '/api/internal/backup-scheduler-pass', 'x-backup-token', 'backup'],
+      ['backup-rotation-pass', '/api/internal/backup-rotation-pass', 'x-backup-token', 'backup'],
+      ['webhook-pass', '/api/internal/webhook-pass', 'x-webhook-token', 'webhook'],
+      ['restore-probe', '/api/internal/restore-probe', 'x-restore-token', 'restore'],
+    ];
+    const HEADERS = [
+      ['x-reminder-token', 'reminder'],
+      ['x-email-token', 'email'],
+      ['x-backup-token', 'backup'],
+      ['x-webhook-token', 'webhook'],
+      ['x-restore-token', 'restore'],
+    ];
+
+    /* (1) Off-diagonal negations: every FOREIGN header on every route 404s,
+       byte-identical to the unknown path — one route's token cannot open
+       another's gate, and the failure leaks no distinguishing body. */
+    for (const [name, path, header] of ROUTES) {
+      for (const [h, tokenKey] of HEADERS) {
+        if (h === header) continue; // diagonal cell — asserted as a pass below
+        const r = await call(srv.base, path, { headers: { [h]: TOKENS[tokenKey] } });
+        assert.equal(r.status, 404, `${h} (correct ${tokenKey} token) on ${name} must 404 — one route's header cannot open another's gate`);
+        assert.equal(r.text, unknown.text, `${h} on ${name} 404 body is byte-identical to the unknown-path 404 (no cross-route oracle)`);
+      }
+    }
+
+    /* (3) rotation independence FIRST — rotation reaches its pass before any
+       scheduler call has happened at all, so its non-empty report cannot be
+       credited to a scheduler run. */
+    const rot = await call(srv.base, '/api/internal/backup-rotation-pass', { headers: { 'x-backup-token': TOKENS.backup } });
+    assert.equal(rot.status, 200, 'rotation reaches its pass on its own (no scheduler run preceded it)');
+    const rotBody = JSON.parse(rot.text);
+    assert.ok(
+      rotBody.scanned >= 1 && Array.isArray(rotBody.tasks) && rotBody.tasks.length >= 1,
+      'rotation produced a real report (scanned >= 1, tasks non-empty) independently',
+    );
+
+    /* (2) Backup-pair coupling — DELIBERATE, documented: the one shared env var.
+       With only the x-backup-token header correct, BOTH backup routes open. */
+    const sched = await call(srv.base, '/api/internal/backup-scheduler-pass', { headers: { 'x-backup-token': TOKENS.backup } });
+    assert.equal(sched.status, 200, 'the backup pair shares BACKUP_TEST_TOKEN by design: scheduler opens on x-backup-token');
+    assert.equal(
+      JSON.parse(sched.text).fired,
+      0,
+      'the scheduler fired nothing (next_run_at future) — rotation’s report above was its own work, not a scheduler’s',
+    );
+
+    /* Diagonal sanity (all tokens set → these prove the server itself is sound):
+       each remaining route's own header opens it. */
+    const rem = await call(srv.base, '/api/internal/reminder-pass', { headers: { 'x-reminder-token': TOKENS.reminder } });
+    assert.equal(rem.status, 200, 'reminder opens on its own header');
+    const email = await call(srv.base, '/api/internal/email-pass', { headers: { 'x-email-token': TOKENS.email } });
+    assert.equal(email.status, 200, 'email opens on its own header');
+    const wh = await call(srv.base, '/api/internal/webhook-pass', { headers: { 'x-webhook-token': TOKENS.webhook } });
+    assert.equal(wh.status, 200, 'webhook-pass entry guard opens on its own header');
+
+    /* (4) restore-probe pass-runs trap: the correct token with a REAL action
+       ({action:'lockRow'}) → 200 { lock }. NEVER the plain 'Not found' body and
+       not a bare {} (which yields the DIFFERENT 'Unknown probe action' 404 —
+       asserted separately to prove the post-gate 404 differs from the no-oracle
+       404, T-173-09). */
+    const lock = await call(srv.base, '/api/internal/restore-probe', {
+      headers: { 'x-restore-token': TOKENS.restore },
+      body: JSON.stringify({ action: 'lockRow' }),
+    });
+    assert.equal(lock.status, 200, 'restore-probe with the correct token and {action:"lockRow"} passes the gate AND runs a real action');
+    assert.ok('lock' in JSON.parse(lock.text), 'the lockRow action answered with its { lock } shape — not a bare pass stub');
+    const unknownAction = await call(srv.base, '/api/internal/restore-probe', {
+      headers: { 'x-restore-token': TOKENS.restore },
+      body: JSON.stringify({}),
+    });
+    assert.equal(unknownAction.status, 404, 'a bare body past the gate still 404s — as Unknown probe action');
+    assert.notEqual(
+      unknownAction.text,
+      unknown.text,
+      'the post-gate 404 (Unknown probe action) is a DIFFERENT body from the no-oracle 404 — false-green proof',
+    );
+  } finally {
+    await srv.stop();
+  }
+});

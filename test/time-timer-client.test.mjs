@@ -672,3 +672,37 @@ test('172-10: hydrateTimerState survives a null body and remounts on a changed s
     bar.stopTimerBar(); // no interval outlives the test
   }
 });
+
+/* 172-10 (IN-02, T-172-32): the ack merge must survive a doc whose
+   activity is a truthy non-array. The old guard was `doc.activity?.some(...)`
+   — it only protected null/undefined, so a string/object/number doc.activity
+   threw a TypeError out of a leaf the SPA calls on EVERY stop ack, losing the
+   ack entirely. The guard must tolerate the junk value (normalize it at the
+   existing site, only when an activity is actually appended) and a no-activity
+   merge must not grow the doc shape (never a gratuitous `activity: []`). */
+test('172-10: mergeTimeAck tolerates a truthy non-array activity and grows no keys on a no-activity merge (IN-02)', () => {
+  const ch = {
+    task: 't1',
+    subtask: null,
+    id: 'e1',
+    entry: { id: 'e1', minutes: 5 },
+    activity: { id: 'a1', verb: 'act.verb.loggedTimeOn' },
+  };
+  const doc = { tasks: [{ id: 't1', timeEntries: [] }], activity: 'junk' };
+  const taskNode = tid => doc.tasks.find(x => x.id === tid);
+  let ret;
+  assert.doesNotThrow(() => {
+    ret = mergeTimeAck([ch], { doc, taskNode });
+  }, 'a truthy non-array doc.activity must not throw out of the stop-ack leaf (the old .some on a non-array threw a TypeError)');
+  const node = taskNode('t1');
+  assert.deepEqual(node.timeEntries, [ch.entry], 'fixture: the ack entry landed in the task');
+  assert.ok(Array.isArray(doc.activity), 'the junk activity value is normalized to an array when an activity is appended');
+  assert.equal(doc.activity[0]?.id, 'a1', 'the ack activity is the newest-first first element');
+  assert.equal(ret.activities, 1, 'the merge reports the ack activity count');
+  /* the no-gratuitous-shape prohibition: a doc that never had an activity key
+     does not gain one when no activity is appended (the doc shape a
+     whole-doc PUT sends must not grow on a no-op). */
+  const doc2 = { tasks: [{ id: 't1', timeEntries: [] }] };
+  mergeTimeAck([{ task: 't1', subtask: null, id: 'e2', entry: null, activity: null }], { doc: doc2, taskNode: tid => doc2.tasks.find(x => x.id === tid) });
+  assert.equal(Object.hasOwn(doc2, 'activity'), false, 'a merge with no activity must not materialize an empty activity array — the doc shape never grows on a no-op');
+});

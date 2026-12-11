@@ -69,7 +69,16 @@ export function mergeTimeAck(changes, { doc, taskNode, targetId } = {}) {
         }
       }
     }
-    if (ch.activity?.id && doc && !doc.activity?.some(a => a?.id === ch.activity.id)) acts.push(ch.activity);
+    /* 172-10 (IN-02, T-172-32): the old `doc.activity?.some(...)` guarded only
+       null/undefined — any other truthy non-array (a string, an object) threw
+       a TypeError out of a leaf the SPA calls on every stop ack, losing the
+       ack. The guard tolerates a non-array doc.activity; the junk value is
+       normalized at the EXISTING site below, only when an activity is actually
+       appended. Deliberately NOT the review's hoisted
+       `if (!Array.isArray(doc.activity)) doc.activity = [];`: hoisting would
+       materialize `activity: []` on a doc that never had the key, growing the
+       doc shape on a no-activity merge. */
+    if (ch.activity?.id && doc && (!Array.isArray(doc.activity) || !doc.activity.some(a => a?.id === ch.activity.id))) acts.push(ch.activity);
   }
   if (acts.length && doc) {
     if (!Array.isArray(doc.activity)) doc.activity = [];

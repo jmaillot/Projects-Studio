@@ -109,9 +109,16 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
+**Wave 1**
 - [ ] 173-01-PLAN.md — Tracer: reminder-pass pinned end-to-end (source window + weak-fixture falsification + live 404/pass); establishes `routeWindow()` + the byte-identity technique
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 173-02-PLAN.md — Source tier complete: email/scheduler/rotation named window cases, the restore-probe fifth case (4+1 statement), the wrapped fixture (SC-4 reflow proof)
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 173-03-PLAN.md — Live tier complete: all-route 404 byte-identity + pass-runs, cross-route isolation matrix (backup-pair coupling + rotation independence), webhook entry guard, per-file deltas for QUAL-01
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 173-04-PLAN.md — Gap closure (SC-3 unset-env + SC-5 CALL falsification): all-unset live case for all five gates (byte-identical 404), restore-probe missing/wrong/prefix-wrong sweep, preserved call-rewritten fixture + `doesNotMatch` case
 
 ### Phase 174: Reopen Evidence at the Sealed Candidate

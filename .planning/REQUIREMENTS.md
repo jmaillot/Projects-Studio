@@ -8,7 +8,7 @@
 
 ### Timer (SEED-261203-7kp — the only product-code workstream)
 
-- [ ] **TIMER-01**: Server-side timer state lives outside the workspace doc — a `time_timers` table with one open row per (workspace_id, user_id) enforced by a partial unique index, storing `task_id` and `started_at`; a start on an already-running timer is idempotent (returns the running timer), and an explicit switch stops-then-starts
+- [x] **TIMER-01**: Server-side timer state lives outside the workspace doc — a `time_timers` table with one open row per (workspace_id, user_id) enforced by a partial unique index, storing `task_id` and `started_at`; a start on an already-running timer is idempotent (returns the running timer), and an explicit switch stops-then-starts
 - [x] **TIMER-02**: Start/stop/cancel routes exist beside the time-export routes; stop writes ONE ordinary time entry (`{minutes, date, note}`) through the scope-scoped tx pattern (not `updateDoc`), rounds to the nearest minute with a floor of 1, dates the entry at the timer's start day, and returns the same `timeChanges`/`revision` contract the doc PUT uses (with `adoptRevision` semantics) so the SPA has no 409-freeze
 - [x] **TIMER-03**: The SPA offers start/stop on task rows and a running-timer bar; elapsed is derived client-side from `started_at` (never accumulated from ticks); the bar shows only in the workspace where the timer started; a timer abandoned past the 1440-minute cap is auto-stopped by the existing boot sweep with a flagged note (no heartbeat column)
 - [x] **TIMER-04**: Tests cover the dual-engine DDL mirror, the one-timer-per-user race (unique-violation catch, not read-then-insert), the stop → ordinary-entry write (both engines), rounding/cap/midnight policy, sweep auto-stop, and the SPA contract; timer action ids join `TIME_ACTIONS`; new keys land ×5 locales
@@ -54,7 +54,7 @@
 
 | Requirement | Phase | Status |
 |---|---|---|
-| TIMER-01 | 172 — Start/Stop Timer & Admission Policy Read | Pending |
+| TIMER-01 | 172 — Start/Stop Timer & Admission Policy Read | Complete |
 | TIMER-02 | 172 — Start/Stop Timer & Admission Policy Read | Complete |
 | TIMER-03 | 172 — Start/Stop Timer & Admission Policy Read | Complete |
 | TIMER-04 | 172 — Start/Stop Timer & Admission Policy Read | Complete |

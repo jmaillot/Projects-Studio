@@ -16,6 +16,8 @@
    ===================================================================== */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { ADMIN, login, startServer, withDb } from './helpers/server.mjs';
 import { localParts } from '../tz.js';
@@ -208,10 +210,10 @@ test('(g) starting another task while one runs is the D-02 switch — A stopped 
   assert.equal(res.status, 200, `switch should succeed: ${JSON.stringify(res.data)}`);
   assert.equal(res.data.timer.taskId, 't_timer_b', 'B is running');
   assert.equal(res.data.timer.status, 'open');
-  assert.equal(res.data.timeChanges?.length, 1, 'the ack carries A\'s entry (the same contract a stop answers with)');
+  assert.equal(res.data.timeChanges?.length, 1, "the ack carries A's entry (the same contract a stop answers with)");
   assert.equal(res.data.timeChanges[0].task, 't_timer_a');
   assert.equal(res.data.timeChanges[0].entry.minutes, 5);
-  assert.equal(res.data.timeChanges[0].entry.date, localParts(memberTzOf(), new Date(startedAtA)).date, 'A\'s entry dates A\'s start day, not the switch day');
+  assert.equal(res.data.timeChanges[0].entry.date, localParts(memberTzOf(), new Date(startedAtA)).date, "A's entry dates A's start day, not the switch day");
   const rows = allRows();
   assert.equal(rows.length, 2);
   assert.equal(openRows().length, 1);
@@ -219,7 +221,7 @@ test('(g) starting another task while one runs is the D-02 switch — A stopped 
   assert.equal(rows.find(r => r.status === 'open').task_id, 't_timer_b');
   assert.equal(entriesOf('t_timer_a').length, 1, 'A kept its time');
   assert.equal(entriesOf('t_timer_b').length, 0, 'B just started');
-  assert.equal(storedDoc().data.activity[0].task, 't_timer_a', 'the audit row rides A\'s entry');
+  assert.equal(storedDoc().data.activity[0].task, 't_timer_a', "the audit row rides A's entry");
 });
 
 test('(h) switching away from an over-cap timer refuses — no silent truncation, A stays open', async () => {
@@ -232,7 +234,11 @@ test('(h) switching away from an over-cap timer refuses — no silent truncation
   assert.equal(openRows().length, 1);
   assert.equal(openRows()[0].task_id, 't_timer_a', 'A stands exactly as it was');
   assert.equal(entriesOf('t_timer_a').length, 0);
-  assert.equal(allRows().find(r => r.task_id === 't_timer_b'), undefined, 'B never started');
+  assert.equal(
+    allRows().find(r => r.task_id === 't_timer_b'),
+    undefined,
+    'B never started',
+  );
 });
 
 test('(i) a start on the already-running task is idempotent — same timer, no second row, no doc write', async () => {
@@ -251,10 +257,7 @@ test('(i) a start on the already-running task is idempotent — same timer, no s
 
 test('(j) concurrent starts on different tasks serialize — one winner, one stopped-with-entry, never two open rows', async () => {
   resetTimers();
-  const [ra, rb] = await Promise.all([
-    timerPost({ action: 'start', taskId: 't_timer_a' }),
-    timerPost({ action: 'start', taskId: 't_timer_b' }),
-  ]);
+  const [ra, rb] = await Promise.all([timerPost({ action: 'start', taskId: 't_timer_a' }), timerPost({ action: 'start', taskId: 't_timer_b' })]);
   assert.equal(ra.status, 200);
   assert.equal(rb.status, 200);
   assert.equal(ra.data.timer.status, 'open');
@@ -288,7 +291,11 @@ test('(k) a doc PUT while a timer runs never touches timer state — the row sur
   assert.equal(put.status, 200);
   assert.equal(put.data.timer, undefined, 'the PUT funnel is timer-blind (SC3/T-172-04)');
   const afterPut = openRows()[0];
-  assert.deepEqual({ id: afterPut.id, task_id: afterPut.task_id, started_at: afterPut.started_at, status: afterPut.status }, { id: row.id, task_id: row.task_id, started_at: row.started_at, status: 'open' }, 'the PUT left the open row byte-identical');
+  assert.deepEqual(
+    { id: afterPut.id, task_id: afterPut.task_id, started_at: afterPut.started_at, status: afterPut.status },
+    { id: row.id, task_id: row.task_id, started_at: row.started_at, status: 'open' },
+    'the PUT left the open row byte-identical',
+  );
   const revAfterPut = (await owner.get('/api/workspaces/acme')).data.revision;
   const stop = await timerPost({ action: 'stop' });
   assert.equal(stop.status, 200);
@@ -309,3 +316,73 @@ test('(l) dual-engine parity pins — the partial index and the pg race net exis
   assert.ok(!variantSrc.includes('time_timers'), 'pgSchemaVariant needs no time_timers special-case — started_at is a registered PG_EPOCH_COLUMN');
 });
 
+/* ---- 172-01 Task 3 — the boot abandonment sweep (D-04) ---- */
+
+/* Boot an isolated server on its own dataDir, shape the timer workspace,
+   start one timer, and stop — the caller then tampers with the SQLite file
+   (backdate or not) and reboots to observe the sweep. */
+async function bootWithRunningTimer(dir) {
+  const boot = await startServer({ dataDir: dir });
+  const client = (await login(boot.base, ADMIN.email, ADMIN.password)).client;
+  const mid = (await client.get('/api/workspaces/acme/members')).data.members.find(m => m.email === ADMIN.email).memberId;
+  const live = (await client.get('/api/workspaces/acme')).data;
+  const doc = structuredClone(live.doc);
+  doc.data.projects = [{ id: 'p_timer', key: 'T', name: 'Timer', private: false, members: [mid], lead: mid, teams: [], allowInviteGuests: false }];
+  doc.data.tasks = [{ id: 't_timer_a', project: 'p_timer', title: 'A', status: 'todo', labels: [], subtasks: [] }];
+  assert.equal((await client.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);
+  const start = await client.post('/api/workspaces/acme/timer', { action: 'start', taskId: 't_timer_a' });
+  assert.equal(start.status, 200);
+  const row = withDb(boot.dbPath, db => db.prepare('select * from time_timers where status = ?').get('open'));
+  await boot.stop();
+  return { row };
+}
+
+test('(m) boot sweep: an open timer past the 24h cap is abandoned with NO entry written (D-04)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timer-sweep-stale-'));
+  try {
+    const { row } = await bootWithRunningTimer(dir);
+    withDb(dir + '/projects.db', db => db.prepare('update time_timers set started_at = ? where id = ?').run(Date.now() - 1500 * 60_000, row.id));
+    const reboot = await startServer({ dataDir: dir });
+    try {
+      const after = withDb(reboot.dbPath, db => db.prepare('select * from time_timers where id = ?').get(row.id));
+      assert.equal(after.status, 'abandoned', 'the boot sweep discards the stale open timer');
+      assert.equal(after.task_id, row.task_id);
+      const doc = JSON.parse(withDb(reboot.dbPath, db => db.prepare('select doc from workspaces where slug = ?').get('acme')).doc);
+      assert.equal(
+        (doc.data.tasks.find(t => t.id === row.task_id)?.timeEntries || []).length,
+        0,
+        'lost time is preferred over a silently wrong 24h entry — the sweep never writes',
+      );
+      assert.equal((doc.data.activity || []).length, 0, 'no audit row either — nothing was logged');
+    } finally {
+      await reboot.stop();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('(n) boot sweep: a fresh open timer survives the reboot untouched and still stops cleanly', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timer-sweep-fresh-'));
+  try {
+    const { row } = await bootWithRunningTimer(dir);
+    const reboot = await startServer({ dataDir: dir });
+    try {
+      const after = withDb(reboot.dbPath, db => db.prepare('select * from time_timers where id = ?').get(row.id));
+      assert.equal(after.status, 'open', 'the fresh timer is untouched by the sweep');
+      assert.equal(after.started_at, row.started_at, 'started_at verbatim — elapsed keeps deriving from it');
+      /* And the rebooted timer is fully functional: the stop lands with the
+         normal entry + ack contract. */
+      const client = (await login(reboot.base, ADMIN.email, ADMIN.password)).client;
+      const stop = await client.post('/api/workspaces/acme/timer', { action: 'stop' });
+      assert.equal(stop.status, 200);
+      assert.equal(stop.data.timer.status, 'stopped');
+      assert.equal(stop.data.timeChanges?.length, 1);
+      assert.equal(withDb(reboot.dbPath, db => db.prepare('select count(*) n from time_timers where status = ?').get('open')).n, 0);
+    } finally {
+      await reboot.stop();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

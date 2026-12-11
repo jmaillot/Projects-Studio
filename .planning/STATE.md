@@ -5,16 +5,16 @@ milestone_name: Everything Carried
 current_phase: 172
 current_phase_name: Start/Stop Timer & Admission Policy Read
 status: executing
-stopped_at: Phase 172 context gathered
-last_updated: "2026-12-11T16:03:46.344Z"
+stopped_at: Completed 172-05-PLAN.md
+last_updated: "2026-12-11T16:37:51.456Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 172 execution started
-state_head: f80ba06fbfbaea61d1c23e5aa49608c8678f78a3
+state_head: ffa5ea0aab0f114f2773171cc273f07fbb87650a
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 8
-  completed_plans: 4
+  completed_plans: 6
   percent: 20
 ---
 
@@ -30,8 +30,8 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 ## Current Position
 
 Phase: 172 (Start/Stop Timer & Admission Policy Read) — EXECUTING
-Plan: 1 of 7
-Status: Executing Phase 172
+Plan: 2 of 7
+Status: Ready to execute
 Last activity: 2026-12-11 — Phase 172 execution started
 
 Progress: [██░░░░░░░░] 20%
@@ -58,6 +58,7 @@ Progress: [██░░░░░░░░] 20%
 |------|----------|-------|-------|
 | Phase 171 P01 | 40 min | 5 tasks | 11 files |
 | Phase 172 P04 | ~17 min | 3 tasks | 2 files |
+| Phase 172 P05 | 12m | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -69,6 +70,7 @@ Progress: [██░░░░░░░░] 20%
 - Carried baseline: **3576 tests / 3542 pass / 0 fail / 34 skipped, exit 0** (v3.26 close, digest `7b68e6aa…`, allowance +2/−1 `ok: true`); QUAL-01 re-freezes once with predicted = observed
 - Deny-list admission semantics are OUT (owner decision 2026-12-10); D89-01 reopen NOT authorized (2026-12-10) — QUAL-03 records the disposition, it does not run an attempt
 - Timer MCP tools explicitly deferred (tools/list pin stays 64); timer state never enters the workspace doc
+- [Phase 172]: 172-05: corrected listShape tri-state mapping (null door = fail-open = allowed:true/[]; empty Set = deny-all = false/[]) — off/denyAll distinguished by the allowed boolean alone, no payload widening (D-05 literal)
 
 ### Pending Todos
 
@@ -95,9 +97,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T07:04:29.028Z
-Stopped at: Phase 172 context gathered
-Resume file: .planning/phases/172-start-stop-timer-admission-policy-read/172-CONTEXT.md
+Last session: 2026-12-11T16:37:51.411Z
+Stopped at: Completed 172-05-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 

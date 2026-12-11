@@ -15,6 +15,7 @@
    top of the mirror-sync test that file already runs.
    ===================================================================== */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { after, before, test } from 'node:test';
 import { ADMIN, login, startServer, withDb } from './helpers/server.mjs';
 import { localParts } from '../tz.js';
@@ -28,7 +29,18 @@ let wsId;
 const timerPost = body => owner.post('/api/workspaces/acme/timer', body);
 const openRows = () => withDb(server.dbPath, db => db.prepare('select * from time_timers where status = ?').all('open'));
 const allRows = () => withDb(server.dbPath, db => db.prepare('select * from time_timers').all());
-const resetTimers = () => withDb(server.dbPath, db => db.prepare('delete from time_timers').run());
+const resetTimers = () =>
+  withDb(server.dbPath, db => {
+    db.prepare('delete from time_timers').run();
+    /* Tests start/stop repeatedly on the same seeded tasks — clear the
+       doc-side artifacts the previous test's stop wrote (entries + the
+       audit activity), without touching the revision chain. */
+    const row = db.prepare('select id, doc from workspaces where id = ?').get(wsId);
+    const doc = JSON.parse(row.doc);
+    for (const t of doc.data.tasks || []) delete t.timeEntries;
+    doc.data.activity = [];
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), row.id);
+  });
 const storedDoc = () => JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(wsId)).doc);
 const taskEntries = id => (storedDoc().data.tasks || []).find(t => t?.id === id)?.timeEntries;
 /* The actor tz the server resolves for the owner member row — the tests
@@ -115,3 +127,185 @@ test('(b) stop writes exactly ONE ordinary empty-note entry dated at the start d
   assert.equal(act.extra.kind, 'timeSet');
   assert.equal(act.extra.minutes, entry.minutes);
 });
+
+/* ---- 172-01 Task 2 — rounding, cap refusal, switch, concurrency ---- */
+
+const entriesOf = id => taskEntries(id) || [];
+const backdateOpenTimer = ms => withDb(server.dbPath, db => db.prepare('update time_timers set started_at = ? where status = ?').run(Date.now() - ms, 'open'));
+
+test('(c) minutes = max(1, round(span/60000)) — 90s rounds to 2, a sub-minute stop floors at 1', async () => {
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  backdateOpenTimer(90_000); /* 1.5 min — rounds to 2 */
+  let res = await timerPost({ action: 'stop' });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.timer.minutes, 2, '90s → round(1.5) → 2min');
+  assert.equal(entriesOf('t_timer_a').length, 1);
+  assert.equal(entriesOf('t_timer_a')[0].minutes, 2);
+
+  await timerPost({ action: 'start', taskId: 't_timer_b' });
+  res = await timerPost({ action: 'stop' }); /* ~instant span */
+  assert.equal(res.status, 200);
+  assert.equal(res.data.timer.minutes, 1, 'sub-minute spans floor at 1 (SC2)');
+  assert.equal(entriesOf('t_timer_b')[0].minutes, 1);
+});
+
+test('(d) a stop past the 24h cap refuses with timerOverCap — the row is preserved open, no entry', async () => {
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  backdateOpenTimer(1500 * 60_000); /* 25h */
+  const res = await timerPost({ action: 'stop' });
+  assert.equal(res.status, 400, 'never a silent truncation (SC2)');
+  assert.equal(res.data.code, 'timerOverCap');
+  assert.ok(res.data.minutes > 1440, 'the refusal carries the actual span');
+  assert.deepEqual(res.data.decision, ['keep', 'discard'], 'the explicit decision surface');
+  assert.equal(res.data.timer.status, 'open', 'the row stands exactly as it was');
+  assert.equal(res.data.timer.taskId, 't_timer_a');
+  assert.equal(openRows().length, 1, 'the row is preserved for the decision');
+  assert.equal(entriesOf('t_timer_a').length, 0, 'no entry written on refusal');
+  assert.equal(res.data.revision, undefined, 'no doc mutation rode the refusal');
+});
+
+test('(e) over-cap decision keep — logs the capped 1440min entry the refusal offered', async () => {
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  backdateOpenTimer(1500 * 60_000);
+  const startedAt = openRows()[0].started_at;
+  assert.equal((await timerPost({ action: 'stop' })).status, 400);
+  const res = await timerPost({ action: 'stop', decision: 'keep' });
+  assert.equal(res.status, 200, `keep should succeed: ${JSON.stringify(res.data)}`);
+  assert.equal(res.data.timer.status, 'stopped');
+  assert.equal(res.data.timer.minutes, 1440, 'explicit cap — the full span would be silently dropped by healTimeEntriesForRead');
+  assert.equal(entriesOf('t_timer_a').length, 1);
+  const entry = entriesOf('t_timer_a')[0];
+  assert.equal(entry.minutes, 1440);
+  assert.equal(entry.date, localParts(memberTzOf(), new Date(startedAt)).date, 'still attributed to the started_at calendar day');
+  assert.equal(entry.note, '');
+  assert.equal(openRows().length, 0);
+  assert.ok(Number.isInteger(res.data.revision) && res.data.timeChanges?.length === 1, 'the ack contract rides the keep');
+});
+
+test('(f) over-cap decision discard — the row is abandoned with NO entry and NO doc write', async () => {
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  backdateOpenTimer(1500 * 60_000);
+  assert.equal((await timerPost({ action: 'stop' })).status, 400);
+  const res = await timerPost({ action: 'stop', decision: 'discard' });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.timer.status, 'abandoned', 'D-04 semantics: discard abandons');
+  assert.equal(allRows().find(r => r.id === res.data.timer.id).status, 'abandoned');
+  assert.equal(entriesOf('t_timer_a').length, 0, 'no entry — lost time over a silently wrong 24h');
+  assert.equal(res.data.revision, undefined, 'discard never touches the doc');
+  assert.equal(openRows().length, 0);
+});
+
+test('(g) starting another task while one runs is the D-02 switch — A stopped with its entry, B running, one tx', async () => {
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  const startedAtA = openRows()[0].started_at;
+  backdateOpenTimer(5 * 60_000);
+  const res = await timerPost({ action: 'start', taskId: 't_timer_b' });
+  assert.equal(res.status, 200, `switch should succeed: ${JSON.stringify(res.data)}`);
+  assert.equal(res.data.timer.taskId, 't_timer_b', 'B is running');
+  assert.equal(res.data.timer.status, 'open');
+  assert.equal(res.data.timeChanges?.length, 1, 'the ack carries A\'s entry (the same contract a stop answers with)');
+  assert.equal(res.data.timeChanges[0].task, 't_timer_a');
+  assert.equal(res.data.timeChanges[0].entry.minutes, 5);
+  assert.equal(res.data.timeChanges[0].entry.date, localParts(memberTzOf(), new Date(startedAtA)).date, 'A\'s entry dates A\'s start day, not the switch day');
+  const rows = allRows();
+  assert.equal(rows.length, 2);
+  assert.equal(openRows().length, 1);
+  assert.equal(rows.find(r => r.status === 'stopped').task_id, 't_timer_a');
+  assert.equal(rows.find(r => r.status === 'open').task_id, 't_timer_b');
+  assert.equal(entriesOf('t_timer_a').length, 1, 'A kept its time');
+  assert.equal(entriesOf('t_timer_b').length, 0, 'B just started');
+  assert.equal(storedDoc().data.activity[0].task, 't_timer_a', 'the audit row rides A\'s entry');
+});
+
+test('(h) switching away from an over-cap timer refuses — no silent truncation, A stays open', async () => {
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  backdateOpenTimer(1500 * 60_000);
+  const res = await timerPost({ action: 'start', taskId: 't_timer_b' });
+  assert.equal(res.status, 400);
+  assert.equal(res.data.code, 'timerOverCap', 'the client resolves keep/discard before the switch');
+  assert.equal(openRows().length, 1);
+  assert.equal(openRows()[0].task_id, 't_timer_a', 'A stands exactly as it was');
+  assert.equal(entriesOf('t_timer_a').length, 0);
+  assert.equal(allRows().find(r => r.task_id === 't_timer_b'), undefined, 'B never started');
+});
+
+test('(i) a start on the already-running task is idempotent — same timer, no second row, no doc write', async () => {
+  resetTimers();
+  const first = await timerPost({ action: 'start', taskId: 't_timer_a' });
+  const revBefore = (await owner.get('/api/workspaces/acme')).data.revision;
+  const second = await timerPost({ action: 'start', taskId: 't_timer_a' });
+  assert.equal(second.status, 200);
+  assert.equal(second.data.timer.id, first.data.timer.id, 'the running timer wins (SC1)');
+  assert.equal(second.data.timer.taskId, 't_timer_a');
+  assert.equal(second.data.revision, undefined, 'idempotent start never mutates the doc');
+  assert.equal(openRows().length, 1);
+  assert.equal((await owner.get('/api/workspaces/acme')).data.revision, revBefore);
+  assert.equal(entriesOf('t_timer_a').length, 0);
+});
+
+test('(j) concurrent starts on different tasks serialize — one winner, one stopped-with-entry, never two open rows', async () => {
+  resetTimers();
+  const [ra, rb] = await Promise.all([
+    timerPost({ action: 'start', taskId: 't_timer_a' }),
+    timerPost({ action: 'start', taskId: 't_timer_b' }),
+  ]);
+  assert.equal(ra.status, 200);
+  assert.equal(rb.status, 200);
+  assert.equal(ra.data.timer.status, 'open');
+  assert.equal(rb.data.timer.status, 'open');
+  const rows = allRows();
+  assert.equal(rows.length, 2, 'one row per start — no duplicates');
+  assert.equal(openRows().length, 1, 'the partial index holds: exactly one open (SC1)');
+  const stopped = rows.find(r => r.status === 'stopped');
+  const running = rows.find(r => r.status === 'open');
+  assert.ok(stopped && running, 'the loser was stopped by the switch');
+  assert.equal(entriesOf(stopped.task_id).length, 1, 'the loser kept its time through the switch');
+  assert.ok(entriesOf(stopped.task_id)[0].minutes >= 1);
+  assert.equal(entriesOf(running.task_id).length, 0, 'the winner just started');
+  /* The switch-shaped response is the one carrying the ack; both answers
+     report their own running timer at their moment. */
+  const ackRes = [ra, rb].find(r => r.data.timeChanges);
+  assert.ok(ackRes, 'the losing start answers with the switch ack');
+  assert.equal(ackRes.data.timeChanges[0].task, stopped.task_id);
+  assert.equal(ackRes.data.timer.taskId, running.task_id);
+});
+
+test('(k) a doc PUT while a timer runs never touches timer state — the row survives verbatim and the stop still lands', async () => {
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  const row = openRows()[0];
+  const live = (await owner.get('/api/workspaces/acme')).data;
+  const doc = structuredClone(live.doc);
+  doc.data.tasks.find(t => t.id === 't_timer_a').title = 'Renamed while running';
+  doc.data.tasks.push({ id: 't_timer_d', project: 'p_timer', title: 'Added while running', status: 'todo', labels: [], subtasks: [] });
+  const put = await owner.put('/api/workspaces/acme', { revision: live.revision, doc });
+  assert.equal(put.status, 200);
+  assert.equal(put.data.timer, undefined, 'the PUT funnel is timer-blind (SC3/T-172-04)');
+  const afterPut = openRows()[0];
+  assert.deepEqual({ id: afterPut.id, task_id: afterPut.task_id, started_at: afterPut.started_at, status: afterPut.status }, { id: row.id, task_id: row.task_id, started_at: row.started_at, status: 'open' }, 'the PUT left the open row byte-identical');
+  const revAfterPut = (await owner.get('/api/workspaces/acme')).data.revision;
+  const stop = await timerPost({ action: 'stop' });
+  assert.equal(stop.status, 200);
+  assert.equal(stop.data.timer.minutes >= 1, true);
+  assert.equal(stop.data.revision, revAfterPut + 1, 'the stop ack resumes the revision chain the PUT bumped');
+  assert.equal(entriesOf('t_timer_a').length, 1, 'the entry lands on the renamed task');
+});
+
+test('(l) dual-engine parity pins — the partial index and the pg race net exist in source', async () => {
+  const serverSrc = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const adapterSrc = fs.readFileSync(new URL('../db-adapter.mjs', import.meta.url), 'utf8');
+  const clause = "create unique index if not exists time_timers_one_open on time_timers(workspace_id, user_id) where status = 'open'";
+  const norm = s => s.replace(/\s+/g, ' ');
+  assert.ok(norm(serverSrc).includes(clause), 'server.js SCHEMA carries the partial index (SC1 arbiter)');
+  assert.ok(norm(adapterSrc).includes(clause), 'the pg mirror carries it verbatim — pgSchemaVariant passes the no-collate clause through');
+  assert.ok(serverSrc.includes('isUniqueViolation(err)'), 'start catches the unique violation — the pg race net (never read-then-insert)');
+  const variantSrc = adapterSrc.slice(adapterSrc.indexOf('function pgSchemaVariant'));
+  assert.ok(!variantSrc.includes('time_timers'), 'pgSchemaVariant needs no time_timers special-case — started_at is a registered PG_EPOCH_COLUMN');
+});
+

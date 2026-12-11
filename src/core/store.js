@@ -5,6 +5,7 @@ import { PCOLORS, TEAMS_SEED } from './constants.js';
 import { getLocalNotifPrefs } from './notifPrefs.js';
 import { rollupProgress } from './subtree.js';
 import { validateTimeFields, timeToday } from './time-entry-policy.js';
+import { mergeTimeAck } from './time-ack.js';
 import { api } from './api.js';
 
 export const STORE_KEY = 'projects.v2';
@@ -300,24 +301,16 @@ export async function commitTimeEntry({ taskId, subtaskId = null, entryId = null
     return { ok: false, code: refusal.code };
   }
   /* Acknowledged changes: adopt only the rows matching THIS target — other
-     coordinates' changes belong to their own nodes. entry:null rows confirm
-     a deletion; rows with an entry replace the draft identity with the
-     server's (created/updated/minted-id authority). */
+     coordinates' changes belong to their own nodes. The loop lifted into
+     core/time-ack.js (172-06): targetId carries the DRAFT identity, so the
+     server's ack row replaces the optimistic draft row (the draft id
+     disappears) rather than being pushed beside it; entry:null confirms a
+     deletion; server activity dedups by id and unshifts newest-first. */
   const changes = Array.isArray(data.timeChanges) ? data.timeChanges : [];
-  const newActs = [];
-  for (const ch of changes) {
-    if (!ch || ch.task !== taskId || (ch.subtask || null) !== (subtaskId || null)) continue;
-    if (Array.isArray(node.timeEntries)) {
-      const draftId = entryId || input?.id;
-      const i = draftId ? node.timeEntries.findIndex(e => e?.id === draftId) : -1;
-      if (ch.entry) {
-        if (ch.entry.id && i >= 0) node.timeEntries[i] = ch.entry;
-        else if (ch.entry.id) node.timeEntries.push(ch.entry);
-      } else if (i >= 0) node.timeEntries.splice(i, 1);
-    }
-    if (ch.activity?.id && !D().activity.some(a => a?.id === ch.activity.id)) newActs.push(ch.activity);
-  }
-  if (newActs.length) D().activity.unshift(...newActs.reverse()); /* server prepends newest-first */
+  mergeTimeAck(
+    changes.filter(ch => ch && ch.task === taskId && (ch.subtask || null) === (subtaskId || null)),
+    { doc: D(), taskNode: () => node, targetId: entryId || input?.id },
+  );
   /* Snapshot the reconciled state WITHOUT scheduling another push — the
      merged doc is an echo of what the server already accepted. */
   try {
@@ -326,6 +319,25 @@ export async function commitTimeEntry({ taskId, subtaskId = null, entryId = null
     /* storage full or blocked: the server copy is authoritative */
   }
   return { ok: true };
+}
+
+/* =====================================================================
+   172-06 (T-172-18) — the ack-adoption adapter. The stop/switch timer
+   ack's `timeChanges` MUST land in S.data before the next whole-doc
+   PUT, or the server's delete-on-omission diff would erase the entry
+   the timer just wrote (CR-02). No `targetId`: after a stop the ack
+   row already IS the stored identity, so the merge matches by
+   `entry.id` (idempotent). The commitTimeEntry seam above reuses the
+   same leaf with the draft identity instead.
+   ===================================================================== */
+export function mergeAck(changes) {
+  return mergeTimeAck(changes, {
+    doc: D(),
+    taskNode: (tid, sid) => {
+      const tk = task(tid);
+      return sid ? (tk?.subtasks || []).find(s => s?.id === sid) : tk;
+    },
+  });
 }
 
 export function save() {

@@ -26,6 +26,8 @@ import de from '../src/locales/de.json' with { type: 'json' };
 import es from '../src/locales/es.json' with { type: 'json' };
 
 import { TIME_ACTIONS, splitActionSites } from './helpers/time-machine-pins.mjs';
+import { mergeTimeAck } from '../src/core/time-ack.js';
+import { diffTimeEntries } from '../src/core/time-entry-policy.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const src = rel => readFileSync(`${ROOT}/${rel}`, 'utf8');
@@ -123,6 +125,95 @@ test('every timer key lands in all five locales in the same commit with stable i
       assert.equal(seen, expected, `${key} interpolation drift in ${name}`);
     }
   }
+});
+
+/* =====================================================================
+   172-06 Task 1 — the CR-02 executable round trip (T-172-18). The
+   server's stop/switch ack `timeChanges` MUST be merged into the doc
+   before the SPA's next whole-doc PUT, or the server's
+   delete-on-omission diff (diffTimeEntries Pass 2, the CR-02 oracle)
+   would erase the entry the timer just wrote.
+   ===================================================================== */
+
+test('CR-02 round trip — the ack merges into the doc and the entry survives diffTimeEntries; the un-merged control loses it', () => {
+  /* (2) the server-stop ack — the shape stated inline, never read from
+     production code (server.js mergeClientDoc timeAck contract). */
+  const ack = {
+    timeChanges: [
+      {
+        task: 't1',
+        subtask: null,
+        id: 'e1',
+        entry: { id: 'e1', memberId: 'm1', minutes: 25, date: '2026-12-11', note: '', created: 1, updated: 1 },
+        activity: { id: 'a1', verb: 'loggedTimeOn' },
+      },
+    ],
+  };
+  /* (3) fixture — runs the NO-targetId path (the mergeAck adoption shape) */
+  const doc = { tasks: [{ id: 't1', timeEntries: [] }], activity: [] };
+  const taskNode = tid => doc.tasks.find(x => x.id === tid);
+  mergeTimeAck(ack.timeChanges, { doc, taskNode });
+  assert.deepEqual(doc.tasks[0].timeEntries, [ack.timeChanges[0].entry], 'fixture: the ack entry landed in the task');
+  assert.equal(doc.activity.length, 1, 'fixture: the ack activity landed');
+  assert.equal(doc.activity[0].id, 'a1', 'fixture: the ack activity id');
+  /* (4) idempotency — re-merging the same timeChanges must not duplicate */
+  mergeTimeAck(ack.timeChanges, { doc, taskNode });
+  assert.equal(doc.tasks[0].timeEntries.length, 1, 'a re-merge never duplicates the entry (keyed by entry.id)');
+  assert.equal(doc.activity.length, 1, 'a re-merge never duplicates the activity');
+
+  /* LOAD-BEARING — the two diffs below are the CR-02 oracle; (2)–(4) are
+     the fixture. A red run here names the CR-02 regression directly. */
+  /* (5) THE CR-02 PROOF: the merged doc is what docSnapshot() would PUT —
+     the entry must survive the server's delete-on-omission diff. */
+  const put = diffTimeEntries({
+    prev: [ack.timeChanges[0].entry],
+    incoming: doc.tasks[0].timeEntries,
+    actorId: 'm1',
+    isAdmin: false,
+    today: '2026-12-11',
+    stamp: () => 2,
+    mint: () => 'e_x',
+  });
+  assert.equal(put.ok, true, 'CR-02: the merged doc must PUT cleanly');
+  assert.ok(
+    put.changes.every(c => c.kind !== 'removed'),
+    'CR-02 REGRESSION: the server would DELETE the timer entry — the stop/switch ack was not merged into the doc before the PUT',
+  );
+  /* (6) THE CONTROL (the repro): the un-merged doc (an empty timeEntries —
+     what docSnapshot() sends without the merge) MUST report the removal.
+     If this fails, the oracle is broken, not fixed. */
+  const control = diffTimeEntries({
+    prev: [ack.timeChanges[0].entry],
+    incoming: [],
+    actorId: 'm1',
+    isAdmin: false,
+    today: '2026-12-11',
+    stamp: () => 2,
+    mint: () => 'e_x',
+  });
+  assert.equal(control.ok, true, 'CR-02 control: the un-merged PUT must still diff cleanly');
+  assert.ok(
+    control.changes.some(c => c.kind === 'removed' && c.id === 'e1'),
+    'CR-02 control broken: the un-merged doc no longer reproduces the removal — the oracle is not defending anything',
+  );
+});
+
+test('the ack merge lives in a cycle-free leaf; every success path merges before it toasts (T-172-18/T-172-23)', () => {
+  const api = src('src/core/api.js');
+  /* T-172-23: api.js must NEVER import store.js — store.js imports api.js,
+     so the reverse edge closes a module cycle and mergeTimeAck would be
+     undefined at first call on a load-order unlucky boot. */
+  assert.doesNotMatch(api, /from '\.\/store\.js'/, 'api.js must never import from store.js (module cycle)');
+  const store = src('src/core/store.js');
+  assert.match(store, /export function mergeAck\(/, 'the store ack adapter is missing');
+  assert.match(store, /import \{ mergeTimeAck \} from '\.\/time-ack\.js';/, 'the store must reuse the leaf');
+  const handlers = src('src/actions/timer.js');
+  const mergeCalls = [...handlers.matchAll(/mergeAck\(/g)].length;
+  assert.ok(mergeCalls >= 2, 'every successful stop AND start merges the ack (found ' + mergeCalls + ' merge sites)');
+  /* TIMER-04 concurrency: the timer handlers mutate S.data synchronously and
+     rely on the existing debounced push — never a second putWorkspace. */
+  assert.doesNotMatch(handlers, /putWorkspace/, 'the timer handlers must never issue a putWorkspace');
+  assert.match(api, /r\.ack = \{ timeChanges: r\.data\?\.timeChanges \|\| \[\] \};/, 'the ack must ride the call() result');
 });
 
 /* =====================================================================

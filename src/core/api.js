@@ -910,6 +910,10 @@ export const api = {
     if (!slug) return { ok: false, status: 0, error: t('err.noWorkspaceLoaded') };
     const r = await call('POST', `/api/workspaces/${encodeURIComponent(slug)}/timer`, { action: 'start', taskId });
     if (r.ok) adoptRevision(r.data);
+    /* 172-06 (T-172-18): the ack rides the same { ok, status, data, error }
+       object — call() consumers are untouched; actions/timer.js merges it
+       into S.data before the next PUT (CR-02). */
+    r.ack = { timeChanges: r.data?.timeChanges || [] };
     return r;
   },
   async stopTimer() {
@@ -919,6 +923,7 @@ export const api = {
     /* The stop route MUST adopt (Pitfall 3 / T-172-08): it writes the entry
        server-side and bumps the revision — skipping would 409 the next PUT. */
     if (r.ok) adoptRevision(r.data);
+    r.ack = { timeChanges: r.data?.timeChanges || [] };
     return r;
   },
 };

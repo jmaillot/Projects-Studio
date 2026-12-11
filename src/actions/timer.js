@@ -19,7 +19,7 @@
 
 import { t, fmtMinutes } from '../core/i18n.js';
 import { api } from '../core/api.js';
-import { task } from '../core/store.js';
+import { mergeAck, task } from '../core/store.js';
 import { render } from '../shell/render.js';
 import { toast } from '../ui/toast.js';
 import { A } from './actions.js';
@@ -28,6 +28,7 @@ import { noteAbandoned, startTimerBar, stopTimerBar } from '../components/timer-
 A.timerStart = async el => {
   const r = await api.startTimer(el.dataset.id);
   if (!r.ok) return toast(r.error);
+  mergeAck(r.ack?.timeChanges || []); // 172-06 (CR-02): the switch-start ack lands in S.data before the next PUT
   const running = r.data?.timer || {};
   const tk = task(running.taskId);
   startTimerBar({ slug: api.workspace?.slug || '', taskId: running.taskId, title: tk?.title || running.taskId, startedAt: running.startedAt });
@@ -38,6 +39,7 @@ A.timerStart = async el => {
 A.timerStop = async () => {
   const r = await api.stopTimer();
   if (!r.ok) return toast(r.error); // an over-cap refusal keeps the bar: the server preserved the row for the keep/discard decision
+  mergeAck(r.ack?.timeChanges || []); // 172-06 (CR-02): the stop ack lands in S.data before the next PUT
   const stopped = r.data?.timer || {};
   stopTimerBar();
   if (stopped.status === 'abandoned') noteAbandoned(stopped.taskId); // D-04: the discard answer flags the task

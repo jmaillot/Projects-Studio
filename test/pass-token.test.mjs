@@ -173,6 +173,38 @@ test('reminder-pass: its own window carries the unset-env precheck THEN passToke
   );
 });
 
+/* Phase 173 (PIN-01) — 173-02 T1: the three REMAINING single-route pass
+   gates each get a named source case over their OWN brace-bounded window
+   (SC-1: a red names the broken route, never a general shape check).
+   Driving from this array keeps the cases consistent — adding a future
+   route is a one-line edit. reminder-pass keeps its standalone case above
+   (plan 01 tracer). backup-scheduler/rotation SHARE BACKUP_TEST_TOKEN but
+   each pins its OWN header+env pair inside its OWN window, so one route's
+   gate can never be asserted against another's (T-173-04). Regexes are
+   built with new RegExp from the array fields — not four hardcoded
+   near-identical copies. */
+const PASS_ROUTES = [
+  { label: 'email-pass', path: '/api/internal/email-pass', env: 'EMAIL_TEST_TOKEN', header: 'x-email-token' },
+  { label: 'backup-scheduler-pass', path: '/api/internal/backup-scheduler-pass', env: 'BACKUP_TEST_TOKEN', header: 'x-backup-token' },
+  { label: 'backup-rotation-pass', path: '/api/internal/backup-rotation-pass', env: 'BACKUP_TEST_TOKEN', header: 'x-backup-token' },
+];
+
+for (const r of PASS_ROUTES) {
+  test(`${r.label}: its own window carries the unset-env precheck THEN passTokenOk(header, env)`, () => {
+    const win = routeWindow(SERVER, r.path);
+    assert.match(
+      win,
+      new RegExp(`!\\s*process\\.env\\.${r.env}\\s*\\|\\|`),
+      `${r.label}: PRECHECK MISSING — the unset-env guard (!process.env.${r.env} ||) must come FIRST in the route window; a dropped precheck + unset env becomes an auth bypass`,
+    );
+    assert.match(
+      win,
+      new RegExp(`!passTokenOk\\(\\s*req\\.headers\\['${r.header}'\\]\\s*,\\s*process\\.env\\.${r.env}\\s*\\)`),
+      `${r.label}: CALL WRAPPED OR REWRITTEN — the guard must call passTokenOk(req.headers['${r.header}'], process.env.${r.env}) with the header FIRST and the env SECOND, inside this route's window`,
+    );
+  });
+}
+
 test('the PRECHECK pin rejects the precheck-dropped fixture — the source pin discriminates (gate-weakened)', () => {
   const fixture = fs.readFileSync(new URL('./fixtures/pass-token-gate-weakened.mjs', import.meta.url), 'utf8');
   // The fixture is server-SHAPED: the same route window, sliced the same way.

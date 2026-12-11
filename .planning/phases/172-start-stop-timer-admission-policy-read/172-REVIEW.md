@@ -1,298 +1,347 @@
 ---
 phase: 172-start-stop-timer-admission-policy-read
-reviewed: 2026-12-11T10:30:47Z
+reviewed: 2026-12-11T17:55:20Z
 depth: standard
-files_reviewed: 22
+files_reviewed: 19
 files_reviewed_list:
-  - db-adapter.mjs
   - server.js
+  - src/actions/actions.js
   - src/actions/timer.js
-  - src/components/task-list.js
   - src/components/timer-bar.js
   - src/components/timer-button.js
   - src/core/api.js
-  - src/locales/de.json
+  - src/core/store.js
+  - src/core/time-ack.js
   - src/locales/en.json
-  - src/locales/es.json
   - src/locales/fr.json
+  - src/locales/es.json
+  - src/locales/de.json
   - src/locales/nl.json
-  - src/main.js
   - src/shell/render.js
-  - src/views/board.js
-  - src/views/table.js
-  - test/admission-policy.test.mjs
-  - test/fixtures/icons-baseline.json
-  - test/helpers/time-machine-pins.mjs
   - test/i18n-core-features.test.mjs
   - test/time-timer-client.test.mjs
   - test/time-timer.test.mjs
+  - test/helpers/time-machine-pins.mjs
+  - test/helpers/timer-go-loader.mjs
 findings:
-  critical: 3
-  warning: 7
-  info: 2
-  total: 12
+  critical: 2
+  warning: 2
+  info: 6
+  total: 10
 status: issues_found
 ---
 
 # Phase 172: Code Review Report
 
-**Reviewed:** 2026-12-11T10:30:47Z
+**Reviewed:** 2026-12-11T17:55:20Z
 **Depth:** standard
-**Files Reviewed:** 22
+**Files Reviewed:** 19
 **Status:** issues_found
 
 ## Summary
 
-Reviewed the server-authoritative start/stop timer (migration `time_timers`, the
-`POST /api/workspaces/:slug/timer` route and its two tx flows), the SPA half (bar,
-row button, `api.startTimer/stopTimer`, actions handlers, route teardown) and the
-new instance-admin admission-policy read, plus their test suites and the five
-locale catalogues.
+Reviewed the 172-04..172-07 gap-closure diff (`1914c9c`..HEAD) against the full
+context of the timer feature: the server `timerStart`/`timerStop` flows and the
+new `GET /api/workspaces/:slug/timer` read, the client `timer.js`/`timer-bar.js`
+hydrate + decision surface, the `time-ack.js` merge leaf, the `go()` teardown
+gate, and the five locales + test pins. The server-side timer state machine and
+the ack merge leaf are well-structured and defensively written (strict body,
+guarded claims, scoped queries, tx-scoped mutations). The defects below are
+concentrated in **where** the client hydrate is wired and in one **server-side
+dead-end** the client's new "end the bar honestly" behavior now exposes.
 
-The layering is right: timer state is SQL-only, the partial unique index is the
-sole start arbiter with an engine-neutral unique-violation classifier, the route
-funnel order is correct (`requireWorkspace` → `sameOrigin` → strict body → real
-membership), and `/api/config` custody holds.
+Two critical findings block the plan's own must-have truths; the warnings are a
+dead i18n key and an unguarded lazy import that can break workspace entry.
 
-Three defects are release-blocking. The largest is that the whole keep/discard
-contract exists only server-side: the client ignores the `decision` payload, so a
-timer that crosses the 24 h cap becomes a permanent dead end for that user — and
-the related D-04 abandoned flag becomes unreachable code. Second, the stop ack is
-adopted for its `revision` but its `timeChanges` are dropped, which makes the next
-full-document PUT *delete* the entry the timer just wrote (silent time loss).
-Third, the new admission-policy read reports the exact opposite of the effective
-policy for an unset door (the default install): `{allowed:false, domains:[]}`
-while every domain is in fact admitted.
+## Narrative Findings (AI reviewer)
 
-## Critical Issues
+### CR-01: Timer state is hydrated only on a workspace *switch*, never on page load or login — a running timer has no bar after F5
 
-### CR-01: A timer past the 24 h cap becomes a permanent dead end — the client never sends `decision`
+**Severity:** BLOCKER
+**File:** `src/actions/actions.js:4122-4123`, `src/main.js:427-441`, `src/actions/actions.js:4205-4213`
 
-**File:** `src/actions/timer.js:30` and `:40`; `src/core/api.js:908-923`; `server.js:4939-4946`, `server.js:4993-4997`, `server.js:14153-14158`
-**Issue:** The server requires `body.decision === 'keep' | 'discard'` to resolve an
-over-cap timer. `timerStop` refuses with `{overCap:true}` while `decision` is
-absent (`server.js:4993`), and `timerStart` refuses a *switch* over-cap
-unconditionally — it never reads `body.decision` at all (`server.js:4946`). The
-route advertises the decision surface on both paths (`decision: ['keep','discard']`,
-`server.js:14157`). On the client:
+**Issue:** `hydrateTimer()` has exactly one call site — inside `openWorkspace()`
+(`src/actions/actions.js:4123`, reached only by `A.switchWs`, `leaveTo`, and the
+create-workspace flow). The primary "on load" path does not go through
+`openWorkspace`: the boot/deep-link branch (`src/main.js:427`) calls
+`hydrateFromServer()` + `hydrateNotifPrefs()` + `hydrateViews()` and never
+`hydrateTimer()`; the SPA login/signup/invite/await-poll paths also call
+`hydrateFromServer()` and then `enterApp()` (`src/actions/actions.js:4205`),
+which never hydrates the timer either.
 
-- `api.stopTimer()` posts only `{ action: 'stop' }` (`api.js:918`);
-- `api.startTimer()` posts only `{ action: 'start', taskId }` (`api.js:911`);
-- both handlers do `if (!r.ok) return toast(r.error)` (`timer.js:30`, `timer.js:40`)
-  and never inspect `r.data.decision` — even though `call()` already surfaces it
-  (`api.js:103` returns the whole payload as `data`).
+Consequence on a reload / fresh login with a server-side open timer:
+`runningTimerTaskId()` returns `''` (the bar module was never told anything),
+so `timerButton()` renders **start** on every row including the one that is
+actually running (`src/components/timer-button.js:26`) and no bottom bar is
+mounted. The abandoned registry is likewise never populated, so the D-04
+flagged note (WR-03's whole point) is unreachable after a reload. This directly
+contradicts the 172-07 must-have truth "On load, the SPA reads the workspace
+timer state (172-04 GET) and hydrates it: a still-running timer keeps/mounts the
+bar" and the TIMER-04 adjacency "a page reload mid-timer resumes the same
+elapsed value". The client test only asserts the call exists *inside*
+`openWorkspace` (`test/time-timer-client.test.mjs:471-481`), so the boot/login
+blind spot is untested and green.
 
-Consequence: once a row is open longer than `TIME_MAX_MINUTES` (1440) — close the
-laptop overnight, come back the next day — **stop answers 400 forever and start on
-any task answers 400 forever**. The user's toast literally says "keep the time
-(logs at most 24h) or discard it" with no control to do either. Only a process
-restart (the boot sweep, `server.js:16010`) clears it. The comment at
-`timer.js:40` ("the server preserved the row for the keep/discard decision") and the
-suite's assumption at `test/time-timer.test.mjs:233` ("the client resolves
-keep/discard before the switch") describe a client path that does not exist.
-**Fix:**
+**Fix:** hydrate from every workspace-entry funnel that does not go through
+`openWorkspace`. Add it to the boot branch (`src/main.js`, after `hydrateViews()`
+and after the deep-link navigation settles, so `go()`'s teardown cannot kill the
+freshly mounted bar) and to `enterApp` after `go(...)`:
+
 ```js
-// src/core/api.js — accept the decision
-async stopTimer(decision) {
-  const body = decision ? { action: 'stop', decision } : { action: 'stop' };
-  ...
-}
-// src/actions/timer.js — resolve instead of dead-ending
-A.timerStop = async () => {
-  const r = await api.stopTimer();
-  if (!r.ok && r.data?.decision?.length) return openKeepDiscardDlg(r.data); // keep|discard → retry
-  if (!r.ok) return toast(r.error);
-  ...
-};
-```
-and let `timerStart` accept/forward `decision` for the switch refusal (or, at
-minimum, have the client stop-first when the switch is over-cap).
-
-### CR-02: The timer ack is adopted for `revision` only — the next document PUT deletes the entry the timer just wrote
-
-**File:** `src/core/api.js:130-133` and `:912`/`:921`; `src/actions/timer.js:38-46`; `src/core/store.js:181-184`; `src/core/time-entry-policy.js:284-295`
-**Issue:** `adoptRevision(data)` copies `data.revision` and nothing else. Neither
-handler merges `r.data.timeChanges` into `S.data`. `docSnapshot()` sends the whole
-in-memory `S.data` — including each task's `timeEntries` — so the client's copy of
-the task stays *without* the server-written entry for the rest of the session
-(nothing re-hydrates it: the only hydration is `hydrateFromServer` on workspace
-load, and the timer route never `MCP.emit`s a push). The doc-PUT funnel then treats
-the omission as a deletion: "an omitted stored row is a deletion request — held
-when foreign below admin, removed otherwise" (`time-entry-policy.js:160-161`,
-Pass 2 at `:284-295`). The timer entry is authored with the actor's own
-`member_id` (`server.js:4887`), so it is **not** held — it is removed.
-
-Repro: log 30 min manually on task X (client holds `timeEntries:[E1]`) → run a
-20 min timer on X and stop it (server appends E2; client still holds `[E1]`) → edit
-anything on X or log more time → the PUT carries `[E1, new]` without E2 → the server
-deletes E2 with a `{kind:'removed'}` change the client never notices
-(`commitTimeEntry` only looks up entries it already knows, `store.js:307-320`).
-**The 20 minutes vanish silently.** The client suite only pins the revision adopt
-(`test/time-timer-client.test.mjs:110`), so nothing catches this.
-**Fix:**
-```js
-// src/core/api.js — adopt the payload, not just the revision
-function adoptTimeChanges(data) {
-  const changes = Array.isArray(data?.timeChanges) ? data.timeChanges : [];
-  for (const ch of changes) {
-    const node = ch.subtask ? (task(ch.task)?.subtasks || []).find(s => s?.id === ch.subtask) : task(ch.task);
-    if (!node) continue;
-    if (ch.entry) {
-      const rows = Array.isArray(node.timeEntries) ? node.timeEntries : [];
-      const i = rows.findIndex(e => e?.id === ch.entry.id);
-      if (i >= 0) rows[i] = ch.entry; else rows.push(ch.entry);
-      node.timeEntries = rows;
-    }
-    if (ch.activity?.id && !D().activity.some(a => a?.id === ch.activity.id)) D().activity.unshift(ch.activity);
-  }
+// src/actions/actions.js — enterApp
+export function enterApp(msg) {
+  S.ui.auth = null;
+  S.ui.errors = {};
+  go(S.prefs.home || 'home');
+  import('./timer.js').then(m => m.hydrateTimer()).catch(() => {}); // never breaks entry
+  toast(msg);
+  // ...
 }
 ```
-called from `startTimer`/`stopTimer` (or extract the merge half of
-`commitTimeEntry` and share it), and re-render.
 
-### CR-03: `/api/admin/admission-policy` reports the opposite of the effective policy when a door is unset
-
-**File:** `server.js:14199-14204` (semantics defined at `domains.js:92`)
-**Issue:** `listShape` collapses `null` (door unset) and an empty `Set` (deny-all)
-into the same `{ allowed: false, domains: [] }`. But `emailDomainRefusal` returns
-`null` — admitted — for a null list: `if (!domains) return null; // door off —
-fail-open (unset)` (`domains.js:92`). On a default install both env vars are unset,
-so `SIGNUP_DOMAINS`/`INVITE_DOMAINS` are `null` and **every** domain is admitted,
-while the endpoint whose stated job is "the instance-admin effective admission
-policy" answers `{allowed:false, domains:[]}` — i.e. "enforced, nobody allowed".
-The two opposite states are also indistinguishable on the wire, so no consumer can
-recover the truth from the payload. `test/admission-policy.test.mjs:49-63` pins
-this inverted mapping, so the suite protects the bug.
-**Fix:** carry the tri-state explicitly and keep `allowed` truthful:
-```js
-const listShape = domains => {
-  if (domains === null || domains === undefined) return { mode: 'off', allowed: true, domains: [] }; // fail-open
-  if (domains.size === 0) return { mode: 'deny-all', allowed: false, domains: [] };
-  if (isWildcardList(domains)) return { mode: 'wildcard', allowed: true, domains: ['*'] };
-  return { mode: 'list', allowed: true, domains: [...domains].sort() };
-};
-```
-(at minimum invert `allowed` for the null case and update the pin plus the route
-doc block at `server.js:14182-14185`).
-
-## Warnings
-
-### WR-01: Any project tab switch tears down the running-timer bar while the timer keeps running
-
-**File:** `src/shell/render.js:91-94` (call sites: `src/actions/actions.js:358-367`, `src/pages/project.js:83-89`)
-**Issue:** `go()` calls `stopTimerBar()` whenever the route+params are not identical.
-The project tab bar is `data-a="go"` → `go('project', { id, tab }, { tab: true })`,
-and a different `tab` makes `same === false`, so **clicking Board → Table (or any
-tab) kills the bar**. `runningTimerTaskId()` then returns `''`
-(`timer-bar.js:50`), so the running task's row flips back to a *start* button and
-the elapsed readout disappears — while the server row stays `open`. Nothing
-re-mounts the bar (`startTimerBar` is only called from `A.timerStart`), so the user
-has no stop affordance until a reload or until they click start on some task (which
-then silently writes the hidden timer's entry via the D-02 switch).
-**Fix:** scope the teardown to *leaving the workspace*, not to any route change —
-e.g. `if (!same && !opt.tab) stopTimerBar()`, or compare the destination slug with
-`barSlug` in `go()`.
-
-### WR-02: Any timer failure leaves a phantom bar whose stop button can never succeed
-
-**File:** `src/actions/timer.js:38-40`
-**Issue:** `if (!r.ok) return toast(r.error)` keeps the bar on every failure. If the
-timer was stopped from another tab/reload, `stop` answers `409 timerNotRunning`
-(`server.js:14152`) — the bar keeps ticking forever, every stop re-fails, and the
-bar has no dismiss control; only a route change or reload clears it. `409
-timerConflict` (the lost switch race, `server.js:4969`) is equally unrecoverable.
-**Fix:** branch on `r.status`/`r.data?.code`; on `timerNotRunning` call
-`stopTimerBar(); render();`, on `timerConflict` re-hydrate and retry.
-
-### WR-03: The D-04 abandoned flag is unreachable, and the boot sweep's discards are invisible to every client
-
-**File:** `src/components/timer-bar.js:37-46`; `src/actions/timer.js:43`; `server.js:16010-16015`
-**Issue:** `noteAbandoned()` is only called when a stop answer carries
-`status === 'abandoned'`, which requires the client to send `decision: 'discard'` —
-no path does (CR-01). So `abandonedTasks` / `taskFlaggedAbandoned` /
-`timerAbandonedFlag` never fire in production: the whole D-04 UI half is dead code,
-including its five locale keys and the three row-renderer call sites. The comment
-at `server.js:16013` ("the task row flags it client-side") is false for the boot
-sweep — there is no timer-state GET, so a swept timer is lost with no indication at
-all. Additionally the Set is never cleared, so if the flag ever does fire it shows
-"Timer discarded — ran past 24h" for the rest of the session even after the user
-re-logs that time.
-**Fix:** make the discard path reachable (CR-01), expose abandoned rows in a read
-(workspace payload or a timer-state GET) so the flag can be hydrated and cleared on
-the next accepted entry, and correct the boot-sweep comment.
-
-### WR-04: `decision:'discard'` is accepted on a sub-cap stop and throws away real time
-
-**File:** `server.js:4998-5004`
-**Issue:** the discard branch is not gated on `spanMinutes > TIME_MAX_MINUTES`. A
-`{ action: 'stop', decision: 'discard' }` on a 5-minute timer marks the row
-`abandoned`, writes no entry, and answers `200 {status:'abandoned'}` — the accrued
-time is discarded with no refusal. `decision` is also accepted (and silently
-ignored) on `start`, so the accepted body shape does not match the semantics the
-route documents (`server.js:14117-14118`).
-**Fix:** validate the combination in the route before dispatching:
-```js
-if (body.decision !== undefined && body.action !== 'stop')
-  return fail(res, 400, 'timerInvalidRequest', 'decision applies to a stop only');
-```
-and inside `timerStop` treat `keep`/`discard` only when the span is over cap
-(otherwise ignore or 400).
-
-### WR-05: `a11y.timerStart` is double-escaped
-
-**File:** `src/components/timer-button.js:32`
-**Issue:** `t('a11y.timerStart', { name: esc(t0.title) })` is interpolated into
-`aria-label="${esc(label)}"`. A title containing `&`, `<`, `"` or `'` is escaped
-twice, so the accessible name contains the literal entity text (`&amp;lt;`) that
-screen readers announce. Every other surface escapes once at interpolation
-(`features/time-drawer.js:156`: `esc(tMsg('a11y.logTime', { name: t.title }))`).
-**Fix:** `const label = t('a11y.timerStart', { name: t0.title });`
-
-### WR-06: The stop toast claims a duration that was never logged when the task is gone
-
-**File:** `src/actions/timer.js:44`; `server.js:5010-5014`
-**Issue:** when the task has left the document, `timerWriteStopEntry` returns
-`{ change: null }` (`server.js:4882`), so no ack and no `minutes` reach the client;
-the route answers `200` with just the timer. The client then renders
-`fmtMinutes(stopped.minutes || 1)` → "Timer stopped — 1 min logged" although
-nothing was written.
-**Fix:** return an explicit `logged: false` / `minutes: 0` for that path and toast
-`toast.timerDiscarded` (or dedicated copy: "timer stopped — no time logged").
-
-### WR-07: `timerStart` can answer with no timer object → 500
-
-**File:** `server.js:4971-4974`, consumed at `server.js:14160`
-**Issue:** on the lost-insert race the catch re-reads the open row; under PG
-READ COMMITTED that read can return `null` (the winner's row was stopped in
-between). `{ started: null }` → `timerPayload(null ?? …)` → `timerPayload(undefined)`
-throws on `row.id`, surfacing as a `500 Internal server error` (caught at
-`server.js:15880`), not a coherent timer answer.
-**Fix:** `if (!running) return { none: true };` (409 `timerNotRunning`) or retry the
-insert once.
-
-## Info
-
-### IN-01: Closed timer rows are never pruned
-
-**File:** `server.js:574-582`, `server.js:5018-5026`
-**Issue:** `time_timers` only ever gains rows; `stopped`/`abandoned` rows accumulate
-forever (every timer use, every boot sweep). No retention window, no delete. Low
-volume, but the table grows without bound on a long-lived instance.
-**Fix:** add a boot prune of terminal rows older than a retention window, or record
-a retention decision in the DDL comment.
-
-### IN-02: The abandon sweep is boot-only
-
-**File:** `server.js:16010-16015`
-**Issue:** unlike the restore reaper (`server.js:16024` interval), the timer sweep
-runs once at boot. A long-running process therefore never abandons an over-cap row —
-which, combined with CR-01, means a stuck over-cap timer survives for the whole
-uptime instead of being cleaned up.
-**Fix:** either re-run the sweep on the existing reaper tick or document the
-boot-only choice and rely on CR-01's fix for the interactive path.
+Better still, fold `hydrateNotifPrefs` + `hydrateTimer` + `hydrateViews` into a
+single shared `postHydrate()` invoked from boot, `enterApp`, and `openWorkspace`
+so the three entry paths cannot drift again — and add a pin that asserts the boot
+path calls `hydrateTimer`.
 
 ---
 
-_Reviewed: 2026-12-11T10:30:47Z_
+### CR-02: Stopping (or switching away from) a timer whose project was archived is an unrecoverable dead-end — the row stays `open` and every retry 400s
+
+**Severity:** BLOCKER
+**File:** `server.js:4890-4892` (with `server.js:5040-5046`, `4956-4971`), client at `src/actions/timer.js:142-156`
+
+**Issue:** `timerWriteStopEntry()` throws a keyed `TIME_ERR.archived` refusal when
+the target task's project is archived and the actor is below admin:
+
+```js
+const project = (...).find(p => p?.id === task.project);
+if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin && project?.archived === true) {
+  throw timerKeyedError(TIME_ERR.archived, 'That project is archived');
+}
+```
+
+In both flows the row is flipped to `'stopped'`/`'abandoned'` **before** the
+entry write, and the throw rolls the whole transaction back (`server.js:5054,5061`
+for stop, `server.js:4963,4968` for the switch). So a member who started a timer
+on task A and then had an admin archive A's project can never close it: every
+`stop` and every `start`-switch returns `400 archived`, the `time_timers` row
+stays `open`, and the time silently accrues until the boot sweep abandons it at
+24h **with no entry** (`sweepAbandonedTimers`, `server.js:5073-5079`) — the
+member's work is lost.
+
+The 172-06 client change makes this worse, not better: `A.timerStop` now calls
+`stopTimerBar()` on any `!r.ok` (`src/actions/timer.js:146-148`), so the user sees
+the bar vanish while the server row is still open; the next hydrate re-mounts a
+bar whose stop button can *never* succeed. That is precisely the WR-02 failure
+mode the phase claims to have closed ("no phantom bar / every failure branch ends
+honestly"), reintroduced through the archived path.
+
+**Fix:** an archived project must refuse the *entry*, not the *close*. Return
+`{ change: null }` instead of throwing, so the already-issued row flip commits
+and the timer closes with no entry (the same "lost time is preferred over a wrong
+entry" semantics D-04 already accepts for abandons):
+
+```js
+// server.js:4890 — timerWriteStopEntry
+if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin && project?.archived === true) {
+  return { change: null }; // close the timer, never log to an archived project
+}
+```
+
+`timerStop` then commits the flip with `ack = null` (`stopToast` already handles
+"no entry" via `toast.timerStoppedNoTime`), and the switch path can close A and
+start B. If refusing the stop is truly intended, then `timerStop` must instead
+catch the archived error, keep the row flip, and return `{ stopped: open, ack:
+null }` — but the timer must always be closeable.
+
+---
+
+## Warnings
+
+### WR-01: `toast.timerKept` is dead i18n — its translation and its test pin assert a toast no code ever renders
+
+**Severity:** WARNING
+**File:** `src/locales/en.json:2501` (and `fr.json:2541`, `de.json:2501`, `es.json:2501`, `nl.json:2501`), `test/time-timer-client.test.mjs:99`
+
+**Issue:** `toast.timerKept` ("Timer kept — {duration} logged (24h cap)") exists in
+all five locales and is pinned as an expected key
+(`test/time-timer-client.test.mjs:99`), but no source file references it
+(`grep` finds only the locale entries and the test). The over-cap **keep** path
+routes through `retryStop` → `stopToast`, which returns `toast.timerStopped`
+because an entry was written. So the user who chooses "Keep" is told the timer was
+*stopped*, the "kept" copy never ships, and the test gives false confidence that
+a kept-specific surface exists. This is dead code spanning five translation
+files plus a misleading assertion.
+
+**Fix:** either render it for the keep decision, or drop the key and the pin.
+
+```js
+// src/actions/timer.js — retryStop
+toast(
+  decision === 'keep' && stopped.status !== 'abandoned'
+    ? t('toast.timerKept', { duration: fmtMinutes(stopped.minutes || 1) })
+    : stopToast(stopped, r.ack?.timeChanges),
+);
+```
+
+---
+
+### WR-02: The lazy `import('./timer.js')` in `openWorkspace` is unguarded — a chunk-load failure throws into workspace entry
+
+**Severity:** WARNING
+**File:** `src/actions/actions.js:4122-4123`
+
+**Issue:** `hydrateTimer()` is silent by construction (try/catch around the GET,
+pinned at `test/time-timer-client.test.mjs:465`), but the surrounding
+`const timer = await import('./timer.js')` is not. A failed dynamic import
+(stale service-worker cache, a deploy that rotated the chunk hash mid-session, a
+network blip) rejects `openWorkspace` **before** `hydrateViews()`,
+`history.replaceState`, and the `S.ui.route = 'home'` reset run. `A.switchWs`
+awaits `openWorkspace` without a try/catch, so the rejection is unhandled and the
+SPA is left half-switched: `api.workspace`/`S.data` already point at the new
+workspace while `S.ui.route` still points at the old one. The 172-07 prohibition
+is explicit — "The hydrate must never break workspace entry … never a thrown
+error into openWorkspace" — and this path violates it.
+
+**Fix:** guard the import; entry proceeds without a hydrated timer on failure.
+
+```js
+let timer = null;
+try {
+  timer = await import('./timer.js');
+} catch {
+  /* chunk load failed — workspace entry proceeds without a hydrated timer */
+}
+await timer?.hydrateTimer();
+```
+
+Add a client pin that the dynamic import is inside a try/catch (or that
+`openWorkspace` still reaches `hydrateViews` when the import rejects).
+
+---
+
+## Info
+
+### IN-01: `hydrateTimerState` ignores a changed `startedAt` for the same task — a stale elapsed readout
+
+**Severity:** INFO
+**File:** `src/components/timer-bar.js:75-79`
+
+**Issue:** the hydrate early-returns whenever `runningTimerTaskId() ===
+running.taskId`, without comparing `running.startedAt` to the mounted
+`barStartedAt`. If the server restarted the same task's timer (new `started_at`)
+between two hydrates, the bar keeps the old start epoch and derives a wrong
+elapsed time until a full remount.
+
+**Fix:** include `startedAt` in the no-op check:
+
+```js
+if (runningTimerTaskId() === running.taskId && barStartedAt === Number(running.startedAt)) return;
+```
+
+---
+
+### IN-02: `mergeTimeAck` calls `.some` on `doc.activity` before the `Array.isArray` guard
+
+**Severity:** INFO
+**File:** `src/core/time-ack.js:72`
+
+**Issue:** `!doc.activity?.some(a => a?.id === ch.activity.id)` guards only against
+`activity` being null/undefined. If `doc.activity` is any other non-array truthy
+value, `doc.activity.some` is `undefined` and the call throws `TypeError` — the
+`Array.isArray` normalization only happens later at line 75. The client doc
+normally carries an array, so this is a latent robustness hole in a leaf that is
+also consumed by plain-node tests.
+
+**Fix:** normalize first:
+
+```js
+if (!Array.isArray(doc.activity)) doc.activity = [];
+if (ch.activity?.id && doc && !doc.activity.some(a => a?.id === ch.activity.id)) acts.push(ch.activity);
+```
+
+---
+
+### IN-03: `hydrateTimerState(null)` throws — the `= {}` default does not cover a `null` body
+
+**Severity:** INFO
+**File:** `src/components/timer-bar.js:70`, called from `src/actions/timer.js:119`
+
+**Issue:** `call()` returns `data = null` when a 200 body is empty or non-JSON
+(`src/core/api.js:92-100`), and `hydrateTimerState(r.data)` destructures `null` →
+`TypeError`. It is contained today by `hydrateTimer`'s try/catch, but the export
+is unsafe for any other caller and the failure is silent (the registry stays
+unreconciled). Harden the entry point so the contract doesn't depend on the
+caller.
+
+**Fix:**
+
+```js
+export function hydrateTimerState(state = {}) {
+  const { running, abandoned } = state || {};
+  // ...
+}
+```
+
+---
+
+### IN-04: `pendingRetry` keeps dead state and is never cleared when the decision modal is dismissed
+
+**Severity:** INFO
+**File:** `src/actions/timer.js:40,64,158-170`
+
+**Issue:** `decide()` parks `{ retry, abandonedA }` in the module-level
+`pendingRetry`. `abandonedA` is never read: the retry closures already capture
+the pre-switch id (`retrySwitch(requestedId, preSwitchA)` at `:130`), so
+`retrySwitch(requestedId, abandonedA)` at `:96` uses its own parameter. The
+`switchAbandonedA` parameter of `decide()` is likewise never passed by any
+caller. Additionally, closing the modal via the scrim/X (`closeModal`, not
+`A.timerKeep`/`A.timerDiscard`) leaves `pendingRetry` populated with a stale
+closure.
+
+**Fix:** drop the `abandonedA`/`switchAbandonedA` plumbing (the closures own it),
+and clear `pendingRetry` on modal dismissal (e.g. register a close hook, or reset
+it at the top of `A.timerStart`/`A.timerStop`).
+
+---
+
+### IN-05: A sub-cap `discard` is a 400 on `stop` but a silent normal stop on `start`-switch
+
+**Severity:** INFO
+**File:** `server.js:5040-5046` vs `server.js:4956-4971`
+
+**Issue:** `timerStop` refuses a sub-cap `discard` with a keyed 400 ("discard is
+only offered past the cap") to protect already-accrued time, but `timerStart`'s
+switch branch has no such guard: a sub-cap `discard` falls through to the normal
+stop path and logs the entry. The client only ever sends `discard` after an
+over-cap refusal, so this is not reachable from the shipped UI, but the two
+routes disagree on the same decision token.
+
+**Fix:** mirror the guard in the switch branch: `if (spanMinutes <=
+TIME_MAX_MINUTES && body?.decision === 'discard') throw timerKeyedError(...)`.
+
+---
+
+### IN-06: `openWorkspace` resets the route to `home`, but a caller that then navigates elsewhere tears down the freshly hydrated bar
+
+**Severity:** INFO
+**File:** `src/actions/actions.js:4128-4130` (route reset), `src/actions/actions.js:3044-3046` (`leaveTo`), `src/shell/render.js:98-101`
+
+**Issue:** `openWorkspace` hydrates the timer (mounting a bar for the new
+workspace) and then sets `S.ui.route = 'home'`. `A.switchWs` calls `go('home')`,
+which is a no-op teardown (`same === true`) and the bar survives. But `leaveTo`
+calls `go(S.prefs.home || 'home')`; if the user's preferred home is not `'home'`,
+`same === false` and `go()` runs `stopTimerBar()`, killing the bar that was just
+hydrated for the destination workspace. Narrow (requires leaving a workspace with
+a non-`home` preference), but it is the same "hydrate before the final
+navigation" ordering hazard as CR-01.
+
+**Fix:** hydrate after the final navigation settles (or make the hydrate remount
+tolerant), so no subsequent `go()` can tear down a bar the entry just mounted.
+
+---
+
+_Reviewed: 2026-12-11T17:55:20Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_

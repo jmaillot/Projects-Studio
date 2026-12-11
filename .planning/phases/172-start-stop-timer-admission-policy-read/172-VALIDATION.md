@@ -40,12 +40,14 @@ created: "2026-12-11"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 172-01-01 | 01 | 1 | TIMER-01 | T-172-01 | Partial unique index enforces one open row per (workspace, user) on both engines; unique-violation catch, not read-then-insert | integration (sqlite + pg) | `node --test test/db-adapter.test.mjs` | ✅ | ⬜ pending |
-| 172-01-02 | 01 | 1 | TIMER-02 | — | Stop writes exactly one ordinary entry via scope-scoped tx; floor-1 rounding; 1440-cap refusal | unit + integration | `node --test test/time-entry-policy.test.mjs` | ✅ | ⬜ pending |
-| 172-02-01 | 02 | 2 | TIMER-03 | — | Stop ack carries timeChanges/revision with adoptRevision semantics; concurrent PUT does not 409 or delete timer row | integration | `npm test` | ✅ | ⬜ pending |
-| 172-02-02 | 02 | 2 | TIMER-04 | — | SPA timer bar: elapsed from started_at, per-second text-node update, route teardown, hidden-tab pause | browser/manual + unit | `npm test` | ✅ | ⬜ pending |
-| 172-03-01 | 03 | 3 | TIMER-01/TIMER-02 | — | TIME_ACTIONS set extended with legacy pin counts byte-stable; keys ×5 locales in one commit | unit (i18n-shell) | `node --test test/i18n-shell.test.mjs` | ✅ | ⬜ pending |
-| 172-03-02 | 03 | 3 | ADM-02 | T-172-02 | Admission policy GET: 403/404 for non-instance-admins; payload = booleans/domain lists only, never email, never anonymous /api/config | integration (authz) | `npm test` | ✅ | ⬜ pending |
+| 172-01-01 | 01 | 1 | TIMER-01, TIMER-02 | T-172-01 / T-172-02 / T-172-05 | Unique-violation catch (not read-then-insert); one ordinary entry via scoped tx; Phase 143 ack contract | integration + HTTP | `node --test test/time-timer.test.mjs` | ✅ | ⬜ pending |
+| 172-01-02 | 01 | 1 | TIMER-01, TIMER-02 | T-172-02 / T-172-04 | Concurrent double-start yields one row; PUT-while-running neither conflicts nor deletes timer | integration (dual-engine) | `node --test test/time-timer.test.mjs test/db-adapter.test.mjs` | ✅ | ⬜ pending |
+| 172-01-03 | 01 | 1 | TIMER-04 | T-172-03 | Abandoned timer auto-stopped by boot sweep, no entry written | integration + wave gate | `node --test --test-concurrency=2 --test-timeout=120000 test/*.test.mjs; echo "suite_exit=$?"` | ✅ | ⬜ pending |
+| 172-02-01 | 02 | 2 | TIMER-03, TIMER-04 | T-172-06 / T-172-08 | Stop adopts revision (adoptRevision); data-a ids in TIME_ACTIONS; ×5 locales | client + i18n pins | `node --test test/time-timer-client.test.mjs test/i18n-shell.test.mjs test/i18n-toast.test.mjs` | ✅ | ⬜ pending |
+| 172-02-02 | 02 | 2 | TIMER-04 | T-172-07 | Derived elapsed, single text-node tick, route teardown, hidden-tab pause, workspace scoping | client | `node --test test/time-timer-client.test.mjs` | ✅ | ⬜ pending |
+| 172-02-03 | 02 | 2 | TIMER-04 | T-172-06 | Abandoned-timer flagged note; ×5 key presence | client + wave gate | `node --test --test-concurrency=2 --test-timeout=120000 test/*.test.mjs; echo "suite_exit=$?"` | ✅ | ⬜ pending |
+| 172-03-01 | 03 | 2 | ADM-02 | T-172-09 / T-172-10 / T-172-11 | 404 anonymous / keyed 403 non-admin; payload booleans + domain lists only; /api/config untouched | integration (authz) | `node --test test/admission-policy.test.mjs` | ✅ | ⬜ pending |
+| 172-03-02 | 03 | 2 | ADM-02 | T-172-SC | Custody re-check; no installs introduced | wave gate | `node --test --test-concurrency=2 --test-timeout=120000 test/*.test.mjs; echo "suite_exit=$?"` | ✅ | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 

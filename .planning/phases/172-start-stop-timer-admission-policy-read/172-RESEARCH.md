@@ -323,10 +323,10 @@ return json(res, 200, {
 | A2 | SQLite/pg partial-index parity beyond the documented nocase/functional transform | Pattern 1 | pg boot misses the index; dual-engine test catches it |
 | A3 | `task_time` / `workspace_time_report` readers behave as claimed (grep-confirmed names; detailed semantics inferred from project-time.js structure) | Pattern 2 | Low — "zero changes to readers" is verified by the suite |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Exact admission GET route name** — discretion per D-06; recommendation: `GET /api/admin/admission-policy`, creating the `/api/admin` namespace.
-2. **Classifier export** — read db-adapter.mjs:86-99 region for the exported symbol during planning (one Read, removes A1).
+1. **Exact admission GET route name** — RESOLVED: `GET /api/admin/admission-policy` (D-06 discretion), creating the `/api/admin` namespace — adopted in plan 03 Task 1.
+2. **Classifier export** — RESOLVED: `export function isUniqueViolation` confirmed at db-adapter.mjs:96 (PATTERNS.md + live-verified), cited in plan 01 Task 1.
 
 ## Project Constraints (from AGENTS.md)
 

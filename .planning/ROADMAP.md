@@ -69,12 +69,15 @@ Plans:
   4. The SPA offers start/stop on task rows plus a running-timer bar whose elapsed is derived from `started_at` (one text-node update per second, never a `render()`, torn down on route change and paused when the tab is hidden), the bar shows only in the workspace where the timer started, and a timer abandoned past the 1440-minute cap is auto-stopped by the existing boot sweep as `abandoned` with no entry written
   5. New timer action ids join the frozen `TIME_ACTIONS` set with the legacy pin counts byte-stable, new keys land ×5 locales in the same commit, and the instance-admin effective admission policy GET returns booleans/domain lists only — never via anonymous `/api/config`, never an email — with a test pinning both its authz scoping (403/404 for non-instance-admins) and its payload shape
 
-**Plans**: 3/3 plans executed
+**Plans**: 3/3 plans executed, 3 gap-closure plans planned
 
 Plans:
 - [x] 172-01-PLAN.md — Timer server core: `time_timers` dual-engine DDL + unique-violation start routes, stop → one ordinary entry via scoped tx + ack contract, boot-sweep abandonment
 - [x] 172-02-PLAN.md — Timer SPA: row button + bottom-docked running bar (D-01/D-02/D-04 UI), api.js adoptRevision, TIME_ACTIONS + ×5 locales
 - [x] 172-03-PLAN.md — Admission policy GET: new `/api/admin/admission-policy` route with `is_instance_admin` guard and minimized payload, fully test-pinned
+- [ ] 172-04-PLAN.md — Gap closure (server): `GET /api/workspaces/:slug/timer` timer-state read, over-cap switch keep/discard forwarding, sub-cap discard guard, lost-race 409 (CR-01/WR-03/WR-04/WR-07)
+- [ ] 172-05-PLAN.md — Gap closure (admission): truthful tri-state `listShape` + per-door mode so a fail-open door never reports `allowed:false` (CR-03)
+- [ ] 172-06-PLAN.md — Gap closure (SPA): ack `timeChanges` merge so the stop entry survives the next PUT, over-cap keep/discard surface, abandoned-flag hydration from the timer-state GET (CR-01/CR-02/WR-02/WR-03/WR-06)
 
 **UI hint**: yes
 

@@ -555,6 +555,31 @@ export const SQLITE_SCHEMA = `
     claimed_at  integer
   );
   insert into restore_lock (id, claimed_by, claimed_at) values (1, null, null) on conflict do nothing;
+  /* TIMER (Phase 172, TIMER-01, D-02/D-04): server-authoritative start/stop
+     state. Timer state NEVER enters the workspace doc (SC3, T-172-04 — the
+     doc-PUT funnel is timer-blind); this table is the single source of
+     truth for what is running. At most ONE open row per (workspace_id,
+     user_id) — the partial unique index below is the arbiter (SC1,
+     T-172-02): the start route INSERTs and catches the unique violation
+     through the db-adapter classifier (isUniqueViolation), never
+     read-then-insert. status: 'open' while running, 'stopped' after a
+     normal stop (one canonical entry written through the time funnel, D-03
+     empty note), 'abandoned' when the boot sweep discards a timer past the
+     frozen 24h cap with NO entry (D-04 — no heartbeat column; lost time is
+     preferred over a silently wrong 24h entry). started_at is epoch ms and
+     already registered in PG_EPOCH_COLUMNS below — nothing new to register.
+     pg twin (pgSchemaVariant widens started_at via the registered epoch
+     column; the index clause carries no collate nocase, so the variant
+     passes it through verbatim). */
+  create table if not exists time_timers (
+    id           text primary key,
+    workspace_id text not null,
+    user_id      text not null,
+    task_id      text not null,
+    started_at   integer not null,
+    status       text not null default 'open'
+  );
+  create unique index if not exists time_timers_one_open on time_timers(workspace_id, user_id) where status = 'open';
   /* openDb() adds this after the ensureColumn additive migrations
      (server.js:401) — carried here so the pg variant matches boot. */
   create unique index if not exists workspaces_slug_idx on workspaces(slug);

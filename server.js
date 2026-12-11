@@ -68,7 +68,17 @@ import { registerCatalogue, tFor } from './src/core/i18n.js';
    definition shared with the client bundle (D-01/D-01a/D-03). */
 import { normalizeTaskSubtasks, validateSubtree } from './src/core/subtree.js';
 import { parseTimeRange, selectProjectTimeRows } from './src/core/project-time.js';
-import { TIME_ERR, diffTimeEntries, healTimeEntriesForRead, nodeHasTime, subtreeTimeEntries, timeToday } from './src/core/time-entry-policy.js';
+import {
+  TIME_ERR,
+  TIME_MAX_MINUTES,
+  canonicalTimeEntry,
+  diffTimeEntries,
+  healTimeEntriesForRead,
+  nodeHasTime,
+  subtreeTimeEntries,
+  timeToday,
+  validateTimeFields,
+} from './src/core/time-entry-policy.js';
 import { ssrfOk, pinnedFetch } from './webhook-ssrf.js';
 import { nextAttemptMs, isDead } from './webhook-retry.js';
 import { diffWebhookEvents, buildEnvelope, WEBHOOK_EVENTS } from './src/core/webhook-events.js';
@@ -1033,6 +1043,32 @@ const SCHEMA = `
     claimed_at  integer
   );
   insert into restore_lock (id, claimed_by, claimed_at) values (1, null, null) on conflict do nothing;
+  /* TIMER (Phase 172, TIMER-01, D-02/D-04): server-authoritative start/stop
+     state. Timer state NEVER enters the workspace doc (SC3, T-172-04 — the
+     doc-PUT funnel is timer-blind); this table is the single source of
+     truth for what is running. At most ONE open row per (workspace_id,
+     user_id) — the partial unique index below is the arbiter (SC1,
+     T-172-02): the start route INSERTs and catches the unique violation
+     through the db-adapter classifier (isUniqueViolation), never
+     read-then-insert. status: 'open' while running, 'stopped' after a
+     normal stop (one canonical entry written through the time funnel, D-03
+     empty note), 'abandoned' when the boot sweep discards a timer past the
+     frozen 24h cap with NO entry (D-04 — no heartbeat column; lost time is
+     preferred over a silently wrong 24h entry). started_at is epoch ms and
+     already registered in PG_EPOCH_COLUMNS (db-adapter.mjs :577) — nothing
+     new to register.
+     pg twin: db-adapter.mjs SQLITE_SCHEMA (pgSchemaVariant widens started_at
+     via the registered epoch column; the index clause carries no collate
+     nocase, so the variant passes it through verbatim). */
+  create table if not exists time_timers (
+    id           text primary key,
+    workspace_id text not null,
+    user_id      text not null,
+    task_id      text not null,
+    started_at   integer not null,
+    status       text not null default 'open'
+  );
+  create unique index if not exists time_timers_one_open on time_timers(workspace_id, user_id) where status = 'open';
 `;
 
 async function initDb() {
@@ -4768,6 +4804,178 @@ async function sweepStaleRestoreRuns({ nowMs = now() } = {}) {
      retained claim into a loud logWarn (the silent-outage half of CR-01). */
   const retained = (await db.get('select claimed_by from restore_lock where id = 1'))?.claimed_by ?? null;
   return { marked, released, retained };
+}
+
+/* =====================================================================
+   TIMER (Phase 172, 172-01, TIMER-01, D-03) — the server-authoritative
+   start/stop timer. The route half lives beside the time-export routes
+   (TIMER-ROUTE below); these are the module-level mechanics it rides.
+   Non-negotiables:
+   - Timer state lives ONLY in time_timers rows (never the workspace doc,
+     SC3/T-172-04) — but a STOP writes its entry INTO the doc's task,
+     through the Phase 143 time-entry machinery, inside the CALLER's tx
+     scope: one canonical entry + one server-generated activity row (the
+     143-01 D-12/D-13 audit discipline) + the scoped-ack change shape.
+     Never updateDoc (SC2) — the caller's db.tx owns the doc write via
+     scoped ops, so the entry commits or rolls back with the row flip.
+   - At most one open row per (workspace_id, user_id): the partial unique
+     index time_timers_one_open is the arbiter (SC1/T-172-02). START
+     INSERTs and catches the unique violation through isUniqueViolation —
+     never read-then-insert — and a second start returns the running timer.
+   - minutes = max(1, round(span/60000)), date = the calendar day of
+     started_at in the actor tz (localParts — the same funnel the entry
+     policy resolves "today" through), note = '' (D-03). The frozen
+     TIME_MAX_MINUTES policy gates the entry through validateTimeFields.
+   ===================================================================== */
+
+/* The wire projection for one timer row — started_at stays epoch ms (D-01:
+   elapsed derives from started_at, never accumulated from ticks). */
+function timerPayload(row, extra = {}) {
+  return {
+    id: row.id,
+    taskId: row.task_id,
+    startedAt: Number(row.started_at),
+    status: row.status,
+    ...extra,
+  };
+}
+
+/* One keyed-throw helper for the timer flows: the caller's db.tx rolls
+   back and the route answers through fail() with the same code. */
+function timerKeyedError(code, message, status = 400) {
+  const err = new Error(message);
+  err.status = status;
+  err.code = code;
+  return err;
+}
+
+/* The shared stop-entry write (SC2/D-03): computes the canonical entry for
+   one open row and mutates the PASSED-IN parsed doc (task.timeEntries +
+   activity prepend) — the caller owns reading/rewriting the ws row inside
+   its tx. minutes arrives computed by the caller (max(1, round(span/60000)));
+   date is the calendar day of started_at in the actor tz (localParts — the
+   same funnel the entry policy resolves "today" through); note = '' (D-03).
+   The row is validated through the frozen policy (validateTimeFields) and
+   canonicalized through canonicalTimeEntry, then prepended with one
+   server-generated activity row (the 143-01 D-12/D-13 audit discipline).
+   Throws keyed policy errors (validateTimeFields codes, timeEntryProjectArchived
+   below admin — the same held-project rule the 143-01 funnel applies).
+   Returns { change: null } when the task has left the doc (a deleted task's
+   timer closes with NO entry — there is nothing left to attribute the time
+   to). */
+async function timerWriteStopEntry(doc, open, ctx, { stamp, minutes }) {
+  const actorTz = (Array.isArray(doc?.data?.members) ? doc.data.members : []).find(m => m?.id === ctx.membership.member_id)?.tz;
+  const date = localParts(actorTz, new Date(Number(open.started_at))).date;
+  const bad = validateTimeFields({ minutes, date, note: '' }, timeToday(actorTz, stamp));
+  if (bad) throw timerKeyedError(bad, 'That time entry change is not valid');
+  const task = (Array.isArray(doc?.data?.tasks) ? doc.data.tasks : []).find(t => t?.id === open.task_id);
+  if (!task) return { change: null };
+  const project = (Array.isArray(doc?.data?.projects) ? doc.data.projects : []).find(p => p?.id === task.project);
+  if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin && project?.archived === true) {
+    throw timerKeyedError(TIME_ERR.archived, 'That project is archived');
+  }
+  const entry = canonicalTimeEntry({ minutes, date, note: '' }, ctx.membership.member_id, stamp);
+  if (!entry.id) entry.id = uid();
+  if (!Array.isArray(task.timeEntries)) task.timeEntries = [];
+  task.timeEntries.push(entry);
+  /* D-12/D-13: exactly one server-generated activity row per accepted
+     entry, prepended newest-first (the client's logAct convention) — into
+     doc.data.activity, the canonical store the PUT funnel merges (~:2633),
+     redactDoc filters and the dash endpoint read, and the only place the
+     TIME_ACT_VERBS_143 hold protects the row from a client snapshot that
+     doesn't carry it. */
+  const act = {
+    id: uid(),
+    by: ctx.membership.member_id,
+    verb: 'loggedTimeOn',
+    task: task.id,
+    project: task.project,
+    at: stamp,
+    extra: { kind: 'timeSet', minutes },
+  };
+  doc.data.activity = [act, ...(Array.isArray(doc.data?.activity) ? doc.data.activity : [])];
+  return {
+    change: { task: task.id, subtask: null, id: entry.id, entry: JSON.parse(JSON.stringify(entry)), activity: JSON.parse(JSON.stringify(act)) },
+    minutes,
+    date,
+  };
+}
+
+/* The scoped doc commit the stop flow owns — the Phase 143 write shape,
+   riding the CALLER's tx scope (never updateDoc, SC2). */
+async function timerCommitDoc(scope, wsRow, doc, stamp, changes) {
+  await scope.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?', [JSON.stringify(doc), stamp, wsRow.id]);
+  return { revision: wsRow.revision + 1, updatedAt: stamp, timeChanges: changes };
+}
+
+/* START (SC1/T-172-02). One db.tx; SCOPED ops only (pg: global writer calls
+   would land outside the checked-out client). The partial unique index
+   time_timers_one_open is the arbiter: the route INSERTs and catches the
+   unique violation through isUniqueViolation — never read-then-insert —
+   and returns the already-running timer on a second start. */
+async function timerStart(ctx, taskId) {
+  return db.tx(async scope => {
+    const wsRow = await scope.get('select id, doc, revision from workspaces where id = ?', [ctx.ws.id]);
+    if (!wsRow) return { workspaceMissing: true };
+    const doc = JSON.parse(wsRow.doc);
+    const task = (Array.isArray(doc?.data?.tasks) ? doc.data.tasks : []).find(t => t?.id === taskId);
+    if (!task) return { taskMissing: true };
+    const project = (Array.isArray(doc?.data?.projects) ? doc.data.projects : []).find(p => p?.id === task.project);
+    if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin && project?.archived === true) return { archived: true };
+    const stamp = now();
+    const newId = uid();
+    try {
+      await scope.run('insert into time_timers (id, workspace_id, user_id, task_id, started_at, status) values (?,?,?,?,?,?)', [
+        newId,
+        ctx.ws.id,
+        ctx.user.id,
+        taskId,
+        stamp,
+        'open',
+      ]);
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      /* The partial index is the arbiter (SC1): the running timer wins,
+         the second start returns it — never a second row. */
+      const running = await scope.get('select * from time_timers where workspace_id = ? and user_id = ? and status = ?', [ctx.ws.id, ctx.user.id, 'open']);
+      return { started: running };
+    }
+    const started = await scope.get('select * from time_timers where id = ?', [newId]);
+    return { started };
+  });
+}
+
+/* STOP (SC2/D-03). One db.tx; the guarded `status = 'open'` UPDATE claims
+   the stop (a duplicate/concurrent stop claims nothing and the tx commits
+   harmlessly — the D-89-28 transition-guard idiom), then the ONE canonical
+   empty-note entry is written through the time funnel and the doc row is
+   rewritten with a revision bump inside the SAME tx. A policy refusal
+   throws → the tx rolls back → the row is preserved. */
+async function timerStop(ctx) {
+  return db.tx(async scope => {
+    const open = await scope.get('select * from time_timers where workspace_id = ? and user_id = ? and status = ?', [ctx.ws.id, ctx.user.id, 'open']);
+    if (!open) return { none: true };
+    const stamp = now();
+    const spanMinutes = Math.max(1, Math.round((stamp - Number(open.started_at)) / 60000));
+    const claim = await scope.run('update time_timers set status = ? where id = ? and status = ?', ['stopped', open.id, 'open']);
+    if (!claim.changes) return { none: true };
+    const wsRow = await scope.get('select id, doc, revision from workspaces where id = ?', [ctx.ws.id]);
+    if (!wsRow) return { none: true };
+    const doc = JSON.parse(wsRow.doc);
+    const write = await timerWriteStopEntry(doc, open, ctx, { stamp, minutes: spanMinutes });
+    const ack = write.change ? await timerCommitDoc(scope, wsRow, doc, stamp, [write.change]) : null;
+    return { stopped: open, minutes: write.minutes, date: write.date, ack };
+  });
+}
+
+/* TIMER-ABANDON-SWEEP (Phase 172, D-04): the boot sweep's timer pass — an
+   open timer past the frozen 24h cap is marked 'abandoned' with NO time
+   entry written: lost time is preferred over a silently wrong 24h entry
+   (D-04). Idempotent boot pass — the guarded WHERE consumes the rows, so a
+   second boot writes nothing (the 87 stale-sweep idiom; plain UPDATE, no
+   DDL). No heartbeat column: the cap is the only staleness signal. */
+async function sweepAbandonedTimers({ nowMs = now(), capMs = TIME_MAX_MINUTES * 60_000 } = {}) {
+  return (await db.run('update time_timers set status = ? where status = ? and started_at < ?', ['abandoned', 'open', nowMs - capMs]))?.changes || 0;
 }
 
 /* 87-03 failure/recovery email transitions (D-14..D-17). Called from the
@@ -13851,6 +14059,62 @@ async function handleApi(req, res, url) {
   }
   /* TIME-EXPORT-ROUTE-END */
 
+  /* =====================================================================
+     TIMER-ROUTE-BEGIN — Phase 172 (172-01, TIMER-01, D-03): POST
+     /api/workspaces/:slug/timer — the server-authoritative start/stop
+     timer. Funnel order IS the security property (the time-export
+     discipline): requireWorkspace ctx (member+ — viewers are read-only) →
+     sameOrigin → strict body (only action / taskId strings, unknown fields
+     keyed-400) → the module-level timerStart/timerStop flows, each ONE
+     db.tx with SCOPED ops. Body: { action: 'start', taskId } | { action:
+     'stop' }. Timer state is SQL-only (T-172-04): a doc PUT and this route
+     never touch each other's state. Any response whose tx mutated the doc
+     carries the Phase 143 ack contract verbatim ({ revision, updatedAt,
+     timeChanges } — SC3) so the SPA's adoptRevision prevents the next
+     PUT's 409.
+     ===================================================================== */
+  const timerMatch = pathname.match(/^\/api\/workspaces\/([a-z0-9-]{2,40})\/timer$/);
+  if (timerMatch && method === 'POST') {
+    const ctx = await requireWorkspace(req, res, timerMatch[1], 'member');
+    if (!ctx) return;
+    if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
+    const body = await readJson(req);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(res, 400, 'timerInvalidRequest', 'Provide a JSON object with an action');
+    for (const k of Object.keys(body)) {
+      if (k !== 'action' && k !== 'taskId') return fail(res, 400, 'timerInvalidRequest', `Unknown field: ${k}`);
+    }
+    if (body.action !== 'start' && body.action !== 'stop') return fail(res, 400, 'timerInvalidRequest', 'action must be start or stop');
+    if (body.taskId !== undefined && (typeof body.taskId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(body.taskId))) {
+      return fail(res, 400, 'timerInvalidRequest', 'taskId must be a safe task id');
+    }
+    if (body.action === 'start' && body.taskId === undefined) return fail(res, 400, 'timerInvalidRequest', 'start requires a taskId');
+    if (body.action === 'stop' && body.taskId !== undefined)
+      return fail(res, 400, 'timerInvalidRequest', 'stop takes no taskId — the running timer is workspace-scoped');
+    /* Timer entries are attributed to a REAL membership (T-143-02 parity:
+       identity is never fabricated) — the super-access synthetic
+       membership carries member_id = null and never runs timers. */
+    if (ctx.membership.member_id == null) return fail(res, 403, 'timeEntryForbidden', 'Timers need a real workspace membership');
+    const timerOutcome = body.action === 'start' ? await timerStart(ctx, body.taskId) : await timerStop(ctx);
+    if (timerOutcome.workspaceMissing) return fail(res, 404, 'workspaceNotFound', 'Workspace not found');
+    if (timerOutcome.taskMissing) return fail(res, 404, 'timerTaskNotFound', 'Task not found');
+    if (timerOutcome.archived) return fail(res, 400, TIME_ERR.archived, 'That project is archived');
+    if (timerOutcome.none) return fail(res, 409, 'timerNotRunning', 'No timer is running in this workspace');
+    const timerOut = { timer: timerPayload(timerOutcome.started ?? timerOutcome.stopped) };
+    if (timerOutcome.stopped) {
+      timerOut.timer.status = 'stopped';
+      if (timerOutcome.minutes !== undefined) timerOut.timer.minutes = timerOutcome.minutes;
+      if (timerOutcome.date !== undefined) timerOut.timer.date = timerOutcome.date;
+    }
+    if (timerOutcome.ack) {
+      timerOut.revision = timerOutcome.ack.revision;
+      timerOut.updatedAt = timerOutcome.ack.updatedAt;
+      timerOut.timeChanges = timerOutcome.ack.timeChanges;
+    }
+    logInfo(`timer ${body.action} (${timerOut.timer.status}) on task ${timerOut.timer.taskId} in "${ctx.ws.slug}" by ${ctx.user.email}`);
+    return json(res, 200, timerOut);
+  }
+  /* TIMER-ROUTE-END */
+
   /* VIS-04 (D-50-7): the per-project "members may invite guests" toggle.
      Admin/owner-only by workspace rank (a project lead who is a plain member
      cannot flip it); default OFF everywhere. */
@@ -15654,6 +15918,12 @@ async function main() {
       `restore lock sweep: claim ${restoreSweep.retained} RETAINED (heartbeat still fresh) — restores AND backup runs stay refused until the owner releases or the heartbeat goes stale`,
     );
   }
+  /* TIMER (Phase 172, D-04): open timers past the frozen 24h cap are
+     abandoned at boot with NO entry written (discard — the task row flags
+     it client-side; the same semantics the over-cap keep/discard refusal
+     offers interactively). */
+  const abandonedTimers = await sweepAbandonedTimers();
+  if (abandonedTimers) logInfo(`timer sweep: abandoned ${abandonedTimers} open timer(s) past the 24h cap`);
   /* 163-05 (CR-01): the in-process reaper — a crash seconds before this
      boot heals inside THIS boot: every RESTORE_CLAIM_STALE_MS / 4 the sweep
      re-runs, so a stale heartbeat releases its claim within one stale bound

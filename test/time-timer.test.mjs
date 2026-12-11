@@ -483,4 +483,107 @@ test('(s) the read is scoped to (workspace, user) — a second member never sees
   assert.equal(memberView.data.running, null);
 });
 
-/* ---- 172-04 Tasks 2-3 ---- */
+/* ---- 172-04 Task 2 — over-cap switch decision, sub-cap discard guard, retirement ---- */
+
+test('(t) an over-cap SWITCH carries the keep/discard refusal like a stop — keep caps A\u2019s entry, discard abandons A', async () => {
+  /* The refusal: bare over-cap switch answers timerOverCap + decision + the A payload. */
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  const rowA = openRows()[0];
+  backdateOpenTimer(1500 * 60_000);
+  const refused = await timerPost({ action: 'start', taskId: 't_timer_b' });
+  assert.equal(refused.status, 400, 'the over-cap switch refuses like the over-cap stop (CR-01)');
+  assert.equal(refused.data.code, 'timerOverCap');
+  assert.deepEqual(refused.data.decision, ['keep', 'discard']);
+  assert.equal(refused.data.timer.id, rowA.id, 'the refusal carries the running A timer payload');
+  assert.equal(openRows().length, 1, 'A stands exactly as it was');
+  assert.equal(allRows().find(r => r.task_id === 't_timer_b'), undefined, 'B never started on refusal');
+
+  /* keep: A closes through the capped stop path, B starts — one tx. */
+  const keep = await timerPost({ action: 'start', taskId: 't_timer_b', decision: 'keep' });
+  assert.equal(keep.status, 200, `over-cap switch keep should succeed: ${JSON.stringify(keep.data)}`);
+  assert.equal(keep.data.timer.taskId, 't_timer_b');
+  assert.equal(keep.data.timer.status, 'open');
+  const entryA = entriesOf('t_timer_a');
+  assert.equal(entryA?.length, 1, 'keep logged the entry the refusal offered');
+  assert.equal(entryA[0].minutes, 1440, 'capped exactly like timerStop\u2019s keep');
+  assert.ok(Number.isInteger(keep.data.revision) && keep.data.timeChanges?.length === 1, 'the ack contract rides the switch');
+  assert.equal(openRows().length, 1);
+  assert.equal(openRows()[0].task_id, 't_timer_b');
+
+  /* discard: A is abandoned with NO entry, B still starts. */
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  backdateOpenTimer(1500 * 60_000);
+  const discard = await timerPost({ action: 'start', taskId: 't_timer_b', decision: 'discard' });
+  assert.equal(discard.status, 200, `over-cap switch discard should succeed: ${JSON.stringify(discard.data)}`);
+  assert.equal(discard.data.timer.taskId, 't_timer_b');
+  const rows = allRows();
+  assert.equal(rows.find(r => r.task_id === 't_timer_a').status, 'abandoned', 'A abandoned — the D-04 semantics');
+  assert.equal(entriesOf('t_timer_a').length, 0, 'no A entry — lost time, never a silently wrong 24h');
+  assert.equal(discard.data.revision, undefined, 'discard never touches the doc');
+  assert.deepEqual(
+    rows.filter(r => r.status === 'open').map(r => r.task_id),
+    ['t_timer_b'],
+    'B is the only open row',
+  );
+});
+
+test('(u) a sub-cap discard is refused — real accrued time cannot be destroyed without the cap having offered it (WR-04)', async () => {
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  backdateOpenTimer(5 * 60_000);
+  const res = await timerPost({ action: 'stop', decision: 'discard' });
+  assert.equal(res.status, 400, 'sub-cap discard refused');
+  assert.equal(res.data.code, 'timerInvalidRequest', 'keyed refusal');
+  assert.equal(openRows().length, 1, 'the row stays open');
+  assert.equal(openRows()[0].status, 'open');
+  assert.equal(entriesOf('t_timer_a').length, 0, 'no entry — nothing happened');
+  /* The same row then stops normally — the refusal consumed nothing. */
+  const stop = await timerPost({ action: 'stop' });
+  assert.equal(stop.status, 200);
+  assert.equal(stop.data.timer.status, 'stopped');
+  assert.equal(entriesOf('t_timer_a')[0].minutes, 5);
+});
+
+test('(v) a successful start retires that task\u2019s abandoned rows — the read stops reporting a re-timed task; a switched-away discard keeps its flag', async () => {
+  /* Half 1: discard A past the cap, the GET reports it; a re-start on A retires the flag. */
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  backdateOpenTimer(1500 * 60_000);
+  assert.equal((await timerPost({ action: 'stop' })).status, 400);
+  assert.equal((await timerPost({ action: 'stop', decision: 'discard' })).status, 200);
+  let view = await timerGet();
+  assert.deepEqual(view.data.abandoned, ['t_timer_a'], 'the discarded task is flagged');
+  assert.equal(view.data.running, null);
+  const restart = await timerPost({ action: 'start', taskId: 't_timer_a' });
+  assert.equal(restart.status, 200);
+  view = await timerGet();
+  assert.equal(view.data.running.taskId, 't_timer_a', 'A runs again');
+  assert.deepEqual(view.data.abandoned, [], 'the retirement proof: A has no abandoned row left — the flag never resurrects');
+  const rows = allRows();
+  assert.equal(rows.filter(r => r.task_id === 't_timer_a' && r.status === 'retired').length, 1, 'exactly one retired row — no DDL, a plain status value');
+  assert.equal(rows.filter(r => r.task_id === 't_timer_a').length, 2, 'one retired + one open — never a re-open of the old row');
+
+  /* Half 2: retirement is scoped to the STARTING task — a discarded task that
+     was switched away from KEEPS its flag. */
+  resetTimers();
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  backdateOpenTimer(1500 * 60_000);
+  assert.equal((await timerPost({ action: 'stop' })).status, 400);
+  assert.equal((await timerPost({ action: 'stop', decision: 'discard' })).status, 200); // A abandoned
+  await timerPost({ action: 'start', taskId: 't_timer_b' }); // B runs
+  backdateOpenTimer(1500 * 60_000);
+  await timerPost({ action: 'start', taskId: 't_timer_c', decision: 'discard' }); // B abandoned, C starts
+  view = await timerGet();
+  assert.deepEqual(view.data.abandoned, ['t_timer_a', 't_timer_b'], 'both discards flagged');
+  await timerPost({ action: 'stop' }); // C stops normally
+  view = await timerGet();
+  assert.deepEqual(view.data.abandoned, ['t_timer_a', 't_timer_b'], 'the flags stand — C\u2019s stop retires nothing (C was never abandoned)');
+  /* And restarting on A consumes ONLY A's flag. */
+  await timerPost({ action: 'start', taskId: 't_timer_a' });
+  view = await timerGet();
+  assert.deepEqual(view.data.abandoned, ['t_timer_b'], 're-timing A retired A\u2019s flag; the switched-away B keeps its abandoned row');
+});
+
+/* ---- 172-04 Task 3 ---- */

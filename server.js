@@ -1054,7 +1054,13 @@ const SCHEMA = `
      normal stop (one canonical entry written through the time funnel, D-03
      empty note), 'abandoned' when the boot sweep discards a timer past the
      frozen 24h cap with NO entry (D-04 — no heartbeat column; lost time is
-     preferred over a silently wrong 24h entry). started_at is epoch ms and
+     preferred over a silently wrong 24h entry) or after an explicit
+     over-cap decision:'discard' (the same D-04 semantics, offered
+     interactively), and 'retired' when a later successful start on the
+     same task consumes that task's abandoned flag (172-04 D-04 lifecycle:
+     a re-timed task stops being reported abandoned — no permanent scar,
+     no resurrection; 'retired' rows are read by nothing). started_at is
+     epoch ms and
      already registered in PG_EPOCH_COLUMNS (db-adapter.mjs :577) — nothing
      new to register.
      pg twin: db-adapter.mjs SQLITE_SCHEMA (pgSchemaVariant widens started_at
@@ -4921,7 +4927,7 @@ async function timerCommitDoc(scope, wsRow, doc, stamp, changes) {
 /* START (SC1/D-02). One db.tx; SCOPED ops only (pg: global writer calls
    would land outside the checked-out client). Outcome markers ride out of
    the tx; the route maps them to responses/failures. */
-async function timerStart(ctx, taskId) {
+async function timerStart(ctx, taskId, body = {}) {
   return db.tx(async scope => {
     const wsRow = await scope.get('select id, doc, revision from workspaces where id = ?', [ctx.ws.id]);
     if (!wsRow) return { workspaceMissing: true };
@@ -4941,13 +4947,27 @@ async function timerStart(ctx, taskId) {
          THIS tx — guarded row flip first, then the entry write (a policy
          throw rolls the whole switch back). The same over-cap refusal
          applies: switching away from an over-cap timer never silently
-         truncates it (the client resolves keep/discard first). */
+         truncates it (the client resolves keep/discard first) — and since
+         172-04 the switch carries the SAME named refusal surface as the
+         stop: decision 'keep' closes A through the capped stop path
+         (max 1440 logged) before B starts; decision 'discard' abandons A
+         with NO entry, then B starts — every mutation inside this one tx. */
       const spanMinutes = Math.max(1, Math.round((stamp - Number(open.started_at)) / 60000));
-      if (spanMinutes > TIME_MAX_MINUTES) return { overCap: true, row: open, spanMinutes };
-      const claim = await scope.run('update time_timers set status = ? where id = ? and status = ?', ['stopped', open.id, 'open']);
-      if (claim.changes) {
-        const write = await timerWriteStopEntry(doc, open, ctx, { stamp, minutes: spanMinutes });
-        if (write.change) ack = [write.change];
+      if (spanMinutes > TIME_MAX_MINUTES && body?.decision === undefined) return { overCap: true, row: open, spanMinutes };
+      if (spanMinutes > TIME_MAX_MINUTES && body?.decision === 'discard') {
+        /* Over-cap switch discard (D-04): abandon A — no entry, the same
+           semantics the over-cap stop discard applies. */
+        const claim = await scope.run('update time_timers set status = ? where id = ? and status = ?', ['abandoned', open.id, 'open']);
+        if (!claim.changes) return { none: true };
+      } else {
+        const claim = await scope.run('update time_timers set status = ? where id = ? and status = ?', ['stopped', open.id, 'open']);
+        if (claim.changes) {
+          /* cap on an over-cap keep: the refusal offered at most 1440 —
+             exactly what timerStop's keep path logs (no silent truncation,
+             no silent over-cap entry). */
+          const write = await timerWriteStopEntry(doc, open, ctx, { stamp, minutes: spanMinutes, cap: spanMinutes > TIME_MAX_MINUTES });
+          if (write.change) ack = [write.change];
+        }
       }
     }
     const newId = uid();
@@ -4974,6 +4994,23 @@ async function timerStart(ctx, taskId) {
       return { started: running };
     }
     if (ack) ack = await timerCommitDoc(scope, wsRow, doc, stamp, ack);
+    /* D-04 flag lifecycle (172-04): a successful start on THIS task retires
+       its prior 'abandoned' rows inside the same tx — the timer-state read
+       stops reporting a re-timed task, so a client-side clear cannot be
+       resurrected by the next hydrate. Scoped to the STARTING task and this
+       user: a switched-away discard keeps its flag. 'retired' is a plain
+       value in the free-text status column — no DDL, no index change; it
+       can never satisfy the partial index's status = 'open' predicate and
+       every existing reader is status-shaped, so all of them are blind to
+       it by construction. Never runs on the idempotent early return or the
+       lost-race return — only after THIS insert succeeded. */
+    await scope.run('update time_timers set status = ? where workspace_id = ? and user_id = ? and task_id = ? and status = ?', [
+      'retired',
+      ctx.ws.id,
+      ctx.user.id,
+      taskId,
+      'abandoned',
+    ]);
     const started = await scope.get('select * from time_timers where id = ?', [newId]);
     return { started, ack };
   });
@@ -4994,6 +5031,13 @@ async function timerStop(ctx, body) {
       /* Never a silent truncation (SC2): refuse with the explicit decision
          surfaced; the row is preserved exactly as it stands. */
       return { overCap: true, row: open, spanMinutes };
+    }
+    if (body.decision === 'discard' && spanMinutes <= TIME_MAX_MINUTES) {
+      /* WR-04 (172-04): discard is only offered past the cap — a sub-cap
+         span's accrued time is real and cannot be destroyed without the
+         over-cap refusal having offered the choice. Keyed refusal, the row
+         stays open. */
+      throw timerKeyedError('timerInvalidRequest', 'discard is only offered past the cap', 400);
     }
     if (body.decision === 'discard') {
       const claim = await scope.run('update time_timers set status = ? where id = ? and status = ?', ['abandoned', open.id, 'open']);
@@ -14115,7 +14159,10 @@ async function handleApi(req, res, url) {
      taskId / decision STRINGS, unknown fields keyed-400) → the module-level
      timerStart/timerStop flows, each ONE db.tx with SCOPED ops. Body:
      { action: 'start', taskId } | { action: 'stop' } | an over-cap stop
-     retried with { action: 'stop', decision: 'keep' | 'discard' }. Timer
+     retried with { action: 'stop', decision: 'keep' | 'discard' } — or,
+     since 172-04, an over-cap switch retried with { action: 'start',
+     taskId, decision: 'keep' | 'discard' } (the same named refusal
+     surface on both crossings — CR-01). Timer
      state is SQL-only (T-172-04): a doc PUT and this route never touch each
      other's state. Any response whose tx mutated the doc carries the Phase
      143 ack contract verbatim ({ revision, updatedAt, timeChanges } —
@@ -14145,7 +14192,7 @@ async function handleApi(req, res, url) {
        identity is never fabricated) — the super-access synthetic
        membership carries member_id = null and never runs timers. */
     if (ctx.membership.member_id == null) return fail(res, 403, 'timeEntryForbidden', 'Timers need a real workspace membership');
-    const timerOutcome = body.action === 'start' ? await timerStart(ctx, body.taskId) : await timerStop(ctx, body);
+    const timerOutcome = body.action === 'start' ? await timerStart(ctx, body.taskId, body) : await timerStop(ctx, body);
     if (timerOutcome.workspaceMissing) return fail(res, 404, 'workspaceNotFound', 'Workspace not found');
     if (timerOutcome.taskMissing) return fail(res, 404, 'timerTaskNotFound', 'Task not found');
     if (timerOutcome.archived) return fail(res, 400, TIME_ERR.archived, 'That project is archived');

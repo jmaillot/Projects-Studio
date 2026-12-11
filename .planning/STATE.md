@@ -5,8 +5,8 @@ milestone_name: Everything Carried
 current_phase: 172
 current_phase_name: Start/Stop Timer & Admission Policy Read
 status: executing
-stopped_at: Completed 172-05-PLAN.md
-last_updated: "2026-12-11T16:37:51.456Z"
+stopped_at: Completed 172-06-PLAN.md
+last_updated: "2026-12-11T16:51:02Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 172 execution started
 state_head: ffa5ea0aab0f114f2773171cc273f07fbb87650a
@@ -59,6 +59,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 171 P01 | 40 min | 5 tasks | 11 files |
 | Phase 172 P04 | ~17 min | 3 tasks | 2 files |
 | Phase 172 P05 | 12m | 2 tasks | 2 files |
+| Phase 172 P06 | 12m | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -71,6 +72,7 @@ Progress: [██░░░░░░░░] 20%
 - Deny-list admission semantics are OUT (owner decision 2026-12-10); D89-01 reopen NOT authorized (2026-12-10) — QUAL-03 records the disposition, it does not run an attempt
 - Timer MCP tools explicitly deferred (tools/list pin stays 64); timer state never enters the workspace doc
 - [Phase 172]: 172-05: corrected listShape tri-state mapping (null door = fail-open = allowed:true/[]; empty Set = deny-all = false/[]) — off/denyAll distinguished by the allowed boolean alone, no payload widening (D-05 literal)
+- [Phase 172]: 172-06: ack merges live in `src/core/time-ack.js`, a leaf importing NOTHING — api.js never imports store.js (pinned; T-172-23); keep-retry success toasts timerKept, a no-entry stop toasts timerStoppedNoTime (WR-06); switch discard flags the PRE-switch task via runningTimerTaskId(), never the success body; verbs.length stays 88 — the +1 → 89 is 172-07's timerState GET
 
 ### Pending Todos
 
@@ -97,8 +99,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T16:37:51.411Z
-Stopped at: Completed 172-05-PLAN.md
+Last session: 2026-12-11T16:51:02Z
+Stopped at: Completed 172-06-PLAN.md (2 commits: 2a40cc76, 70a64c7d)
 Resume file: None
 
 ## Operator Next Steps

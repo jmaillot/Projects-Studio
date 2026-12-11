@@ -2493,6 +2493,7 @@
   "toast.timerStarted": "Temporizador iniciado en «{title}»",
   "toast.timerStopped": "Temporizador detenido — {duration} registrados",
   "toast.timerDiscarded": "Temporizador descartado — no se registró tiempo",
+  "task.timerAbandoned": "Temporizador descartado — superó las 24 h",
   "page.field.logTime": "Registrar tiempo",
   "page.time.section": "Tiempo",
   "page.time.total": "Total {total}",

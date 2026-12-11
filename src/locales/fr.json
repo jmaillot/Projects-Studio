@@ -2533,6 +2533,7 @@
   "toast.timerStarted": "Minuteur démarré sur « {title} »",
   "toast.timerStopped": "Minuteur arrêté — {duration} enregistrées",
   "toast.timerDiscarded": "Minuteur abandonné — aucun temps enregistré",
+  "task.timerAbandoned": "Minuteur abandonné — a dépassé 24 h",
   "page.field.logTime": "Saisir du temps",
   "page.time.section": "Temps",
   "page.time.total": "Total {total}",

@@ -176,3 +176,25 @@ test('elapsed never drifts across a hidden period — the derivation re-reads st
   assert.match(barTickBody(), /Date\.now\(\) - barStartedAt/, 'derivation, never a counter');
   assert.doesNotMatch(bar, /barElapsed \+=|barStartedAt \+=/, 'no drift source: nothing accumulates');
 });
+
+/* =====================================================================
+   172-02 Task 3 — the D-04 flagged note. A task whose timer the
+   server reported as discarded-as-abandoned (status 'abandoned') is
+   flagged beside the row's time metadata in every timer row renderer;
+   the chip pattern (no new grid track), chip copy discipline, ×5
+   locale key.
+   ===================================================================== */
+
+test('the abandoned-timer flagged note renders in every timer row renderer, chip pattern (D-04)', () => {
+  for (const f of ROW_RENDERERS) {
+    const text = src(f);
+    assert.match(text, /timerAbandonedFlag\(/, `${f} renders no abandoned flag`);
+    assert.match(text, /timerAbandonedFlag, timerButton|timerButton, timerAbandonedFlag/, `${f} does not import the flag`);
+  }
+  const button = src('src/components/timer-button.js');
+  assert.match(button, /export function timerAbandonedFlag\(/, 'the flag renderer is missing');
+  assert.match(button, /ic\('flag', 11\)/, 'the flag must be the small flag icon, chip pattern');
+  assert.match(button, /taskFlaggedAbandoned\(t0\.id\)/, 'the flag reads the session abandoned registry');
+  assert.match(button, /stopped\.status === 'abandoned'\) noteAbandoned\(/, 'the stop handler registers the abandon');
+  for (const name of Object.keys(LOCALES)) assert.ok(LOCALES[name]['task.timerAbandoned'], `task.timerAbandoned missing from ${name}`);
+});

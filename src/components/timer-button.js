@@ -23,7 +23,7 @@ import { task } from '../core/store.js';
 import { render } from '../shell/render.js';
 import { toast } from '../ui/toast.js';
 import { A } from '../actions/actions.js';
-import { noteAbandoned, runningTimerTaskId, startTimerBar, stopTimerBar } from './timer-bar.js';
+import { noteAbandoned, runningTimerTaskId, startTimerBar, stopTimerBar, taskFlaggedAbandoned } from './timer-bar.js';
 
 export function timerButton(t0, opt = {}) {
   const running = runningTimerTaskId() === t0.id;

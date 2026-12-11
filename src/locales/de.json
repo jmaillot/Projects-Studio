@@ -2493,6 +2493,7 @@
   "toast.timerStarted": "Timer gestartet für „{title}“",
   "toast.timerStopped": "Timer gestoppt — {duration} erfasst",
   "toast.timerDiscarded": "Timer verworfen — keine Zeit erfasst",
+  "task.timerAbandoned": "Timer verworfen — lief über 24 h",
   "page.field.logTime": "Zeit erfassen",
   "page.time.section": "Zeit",
   "page.time.total": "Gesamt {total}",

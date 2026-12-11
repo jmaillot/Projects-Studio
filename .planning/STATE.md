@@ -5,16 +5,16 @@ milestone_name: Everything Carried
 current_phase: 172
 current_phase_name: Start/Stop Timer & Admission Policy Read
 status: executing
-stopped_at: "Completed 172-09-PLAN.md (2 commits: ada53431, 1cc80910)"
-last_updated: "2026-12-11T20:40:45.352Z"
+stopped_at: Completed 172-10-PLAN.md
+last_updated: "2026-12-11T20:56:37.171Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 172 execution started
-state_head: 1cc80910d6ae2730b1653c6bab016f9abcaabae4
+state_head: 698431824e57a93c6019f5a33c1a0821ece24fed
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 11
-  completed_plans: 10
+  completed_plans: 11
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 ## Current Position
 
 Phase: 172 (Start/Stop Timer & Admission Policy Read) — EXECUTING
-Plan: 3 of 10
+Plan: 4 of 10
 Status: Ready to execute
 Last activity: 2026-12-11 — Phase 172 execution started
 
@@ -63,6 +63,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 172 P07 | ~20 min | 2 tasks | 9 files |
 | Phase 172 P08 | ~40 min | 3 tasks | 5 files |
 | Phase 172 P09 | ~10 min | 2 tasks | 2 files |
+| Phase 172 P10 | 14 min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,8 @@ Progress: [██░░░░░░░░] 20%
 - [Phase 172]: 172-08: postHydrate({ timer = true }) is the ONE prefs+timer+views entry funnel; hydrateTimerNow is the lazy .catch-guarded import('./timer.js') (WR-02). The boot branch hydrates prefs+views via postHydrate({ timer: false }) before applyDeepLink and the TIMER via hydrateTimerNow() after it (IN-06) — { timer: false } has exactly one caller. Six funnels ride postHydrate (exact-count pin); pollNotifs is forbidden from it (pin i). verbs.length stays 89.
 - [Phase 172]: 172-08: the hook chain for node:module register() is LIFO — real-timer-bar-loader.mjs must be registered LAST to run FIRST and short-circuit the executable hydrate pin's graph to real modules (realServed cascade Set) before timer-go-loader's path-keyed stubs match; the WR-01 render-graph stubs are untouched.
 - [Phase 172]: 172-09: an archived project refuses the timer ENTRY, not the CLOSE — timerWriteStopEntry's archived branch returns { change: null } (deleted-task precedent), the already-issued 'stopped' flip commits, no entry/no activity row; DELIBERATE semantic change replacing 172-01/172-04's keyed-400 contract (unreachable-in-practice: the throw fired after the row flip and rolled it back, leaving the row open forever). START refusal + five doc-PUT refusals byte-identical; admins still log.
+- [Phase 172]: IN-02 guard narrowed from the review's hoisted normalization — the existing act-length-gated site stays authoritative so a no-activity merge never grows the doc shape — Hoisting `if (!Array.isArray(doc.activity)) doc.activity = []` would materialize activity:[] on a doc that never had the key, changing the PUT doc shape on a no-op merge
+- [Phase 172]: The dead-key scanner was left unchanged for WR-01 — findDeadKeys counts the composed toast.${…} prefix as keeping the namespace alive, so dead toast keys are only findable by reading call sites — Changing the scanner is out of this plan's scope; the reason is recorded in the SUMMARY for a future scanner task
 
 ### Pending Todos
 
@@ -107,8 +110,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T20:40:45.302Z
-Stopped at: Completed 172-09-PLAN.md (2 commits: ada53431, 1cc80910)
+Last session: 2026-12-11T20:56:37.117Z
+Stopped at: Completed 172-10-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

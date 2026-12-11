@@ -69,7 +69,7 @@ Plans:
   4. The SPA offers start/stop on task rows plus a running-timer bar whose elapsed is derived from `started_at` (one text-node update per second, never a `render()`, torn down on route change and paused when the tab is hidden), the bar shows only in the workspace where the timer started, and a timer abandoned past the 1440-minute cap is auto-stopped by the existing boot sweep as `abandoned` with no entry written
   5. New timer action ids join the frozen `TIME_ACTIONS` set with the legacy pin counts byte-stable, new keys land ×5 locales in the same commit, and the instance-admin effective admission policy GET returns booleans/domain lists only — never via anonymous `/api/config`, never an email — with a test pinning both its authz scoping (403/404 for non-instance-admins) and its payload shape
 
-**Plans**: 9/10 plans executed, 4 gap-closure plans executed (172-04..172-07), 3 gap-closure plans planned (172-08..172-10)
+**Plans**: 10/10 plans executed, 4 gap-closure plans executed (172-04..172-07), 3 gap-closure plans planned (172-08..172-10)
 
 Plans:
 **Wave 1**
@@ -90,7 +90,7 @@ Plans:
 - [x] 172-09-PLAN.md — Gap closure (server archived close, wave 4): `timerWriteStopEntry` refuses the ENTRY not the CLOSE (`{ change: null }`), so an archived project's timer always stops/switches-close with no entry and no open row; regression case (x) covers stop-close, switch-close, over-cap keep and the admin boundary (CR-02 truth 30)
 
 **Wave 5** *(blocked on Wave 4 — shares the client suite with 172-08)*
-- [ ] 172-10-PLAN.md — Gap closure (advisories, wave 5): dead `toast.timerKept` ×5 + pin deleted (WR-01), `hydrateTimerState` honours a changed `started_at` and tolerates a null body (IN-01/IN-03), `mergeTimeAck` survives a non-array `activity` (IN-02), each with an executable pin; IN-04 recorded as not-taken
+- [x] 172-10-PLAN.md — Gap closure (advisories, wave 5): dead `toast.timerKept` ×5 + pin deleted (WR-01), `hydrateTimerState` honours a changed `started_at` and tolerates a null body (IN-01/IN-03), `mergeTimeAck` survives a non-array `activity` (IN-02), each with an executable pin; IN-04 recorded as not-taken
 
 **UI hint**: yes
 
@@ -144,7 +144,7 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | Complete | 2026-12-10 |
-| 172. Start/Stop Timer & Admission Policy Read | v3.27 | 9/10 | In Progress|  |
+| 172. Start/Stop Timer & Admission Policy Read | v3.27 | 10/10 | In Progress|  |
 | 173. Token-Gate Per-Route Pins | v3.27 | 0/TBD | Not started | - |
 | 174. Reopen Evidence at the Sealed Candidate | v3.27 | 0/TBD | Not started | - |
 | 175. Integrated Gate Re-Freeze & Release | v3.27 | 0/TBD | Not started | - |

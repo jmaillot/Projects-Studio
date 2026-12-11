@@ -51,7 +51,10 @@ test('the timer data-a ids join the frozen TIME_ACTIONS set (legacy counts byte-
     const { legacy, time } = splitActionSites(src(f));
     assert.ok(time.length > 0, `${f} carries no frozen time id`);
     for (const id of time) assert.ok(TIME_ACTIONS.has(id), `${id} in ${f} is outside the frozen set`);
-    assert.ok(legacy.every(id => !TIME_ACTIONS.has(id)), `${f} leaked a time id into the legacy count`);
+    assert.ok(
+      legacy.every(id => !TIME_ACTIONS.has(id)),
+      `${f} leaked a time id into the legacy count`,
+    );
   }
 });
 
@@ -107,8 +110,69 @@ test('every timer key lands in all five locales in the same commit with stable i
     for (const [name, cat] of Object.entries(LOCALES)) {
       const value = cat[key];
       assert.ok(typeof value === 'string' && value.length > 0, `${key} is missing from ${name}`);
-      const seen = [...value.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
+      const seen = [...value.matchAll(/\{(\w+)\}/g)]
+        .map(m => m[1])
+        .sort()
+        .join(',');
       assert.equal(seen, expected, `${key} interpolation drift in ${name}`);
     }
   }
+});
+
+/* =====================================================================
+   172-02 Task 2 — the full D-01 bar discipline. These five pins are
+   the RED half of the task's tdd cycle: written against the Task-1
+   minimal bar, they fail until the bar hardens (visible-tab-only
+   symmetric visibilitychange pair, go() route teardown, workspace
+   scoping). The tick body is extracted so the pins bind the TICK, not
+   the file.
+   ===================================================================== */
+const barTickBody = () => {
+  const bar = src('src/components/timer-bar.js');
+  const m = bar.match(/const barTick = \(\) => \{[\s\S]*?\n\};/);
+  assert.ok(m, 'barTick is missing');
+  return m[0];
+};
+
+test('the tick updates exactly ONE text node from now − started_at — no accumulator, no render()', () => {
+  const tick = barTickBody();
+  assert.match(tick, /barTextNode\.nodeValue = fmtMinutes\(/, 'the tick must move the ONE elapsed text node');
+  assert.match(tick, /Date\.now\(\) - barStartedAt/, 'elapsed must derive from the server started_at (T-172-06)');
+  assert.doesNotMatch(tick, /render\(/, 'the tick never re-renders the shell (D-01)');
+  assert.doesNotMatch(tick, /\+=/, 'no accumulating counter inside the tick');
+  assert.doesNotMatch(src('src/components/timer-bar.js'), /let barElapsed/, 'no stored elapsed counter (derivation only)');
+});
+
+test('the document.hidden guard skips the tick while hidden; the visibilitychange pair is symmetric', () => {
+  const bar = src('src/components/timer-bar.js');
+  assert.match(bar, /const barTick = \(\) => \{\s*if \(document\.hidden\) return;/, 'the guard must be the FIRST check in the tick');
+  assert.match(bar, /document\.addEventListener\('visibilitychange', barVisibleHandler\)/, 'the listener registers on start');
+  assert.match(bar, /removeEventListener\('visibilitychange', barVisibleHandler\)/, 'the listener is removed on stop (startAwaitPoll symmetry)');
+});
+
+test('teardown clears the interval, removes the listener and the element; go() tears down on route change', () => {
+  const bar = src('src/components/timer-bar.js');
+  const stop = bar.match(/export function stopTimerBar\(\) \{[\s\S]*?\n\}/);
+  assert.ok(stop, 'stopTimerBar is missing');
+  assert.match(stop[0], /clearInterval\(barTimer\)/, 'the interval must die');
+  assert.match(stop[0], /removeEventListener\('visibilitychange', barVisibleHandler\)/, 'the listener must die');
+  assert.match(stop[0], /barEl\.remove\(\)/, 'the element must die');
+  const goSrc = src('src/shell/render.js');
+  assert.match(
+    goSrc,
+    /ROUTE_TEARDOWN\[S\.ui\.route\]\?\.\(\);[^}]{0,200}?stopTimerBar\(\)/,
+    'go() must invoke the bar teardown on route change — no leaked interval',
+  );
+});
+
+test('the bar is workspace-scoped — a different workspace never keeps it (SC4)', () => {
+  const bar = src('src/components/timer-bar.js');
+  assert.match(bar, /barSlug/, 'the bar records the workspace it started in');
+  assert.match(bar, /D\(\)\.ws\?\.slug !== barSlug/, 'a slug mismatch tears the bar down');
+});
+
+test('elapsed never drifts across a hidden period — the derivation re-reads started_at each visible tick', () => {
+  const bar = src('src/components/timer-bar.js');
+  assert.match(barTickBody(), /Date\.now\(\) - barStartedAt/, 'derivation, never a counter');
+  assert.doesNotMatch(bar, /barElapsed \+=|barStartedAt \+=/, 'no drift source: nothing accumulates');
 });

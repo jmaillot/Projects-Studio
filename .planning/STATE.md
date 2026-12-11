@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v3.27
 milestone_name: Everything Carried
 current_phase: 172
-current_phase_name: Start/Stop Timer & Admission Policy Read
+current_phase_name: start-stop-timer-admission-policy-read
 status: executing
 stopped_at: "Completed 172-07-PLAN.md (2 commits: 3ed73d40, 76fe59a4)"
-last_updated: "2026-12-11T17:14:07.618Z"
+last_updated: "2026-12-11T19:31:22.808Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 172 execution started
-state_head: 76fe59a43003b56909e7a301c7a4e267746aa6ba
+state_head: 0d9f0c1be7b11197595e0ef3752fd24ad9caf93d
 progress:
   total_phases: 5
   completed_phases: 1
-  total_plans: 8
+  total_plans: 11
   completed_plans: 8
   percent: 20
 ---
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: 172 (Start/Stop Timer & Admission Policy Read) — EXECUTED (all 7 plans complete; ready for verify)
+Phase: 172 (start-stop-timer-admission-policy-read) — READY TO EXECUTE
 Plan: 7 of 7 — complete (172-07 closed WR-01/WR-03/WR-05; verbs pin 89)
 Status: Ready for phase verification
 Last activity: 2026-12-11 — 172-07 executed (hydrate/teardown/a11y gap closure)

@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { ADMIN, login, startServer, withDb } from './helpers/server.mjs';
+import { ADMIN, inviteToken, login, signup, startServer, withDb } from './helpers/server.mjs';
 import { localParts } from '../tz.js';
 
 let server;
@@ -27,8 +27,11 @@ let owner;
 let ownerMid;
 let ownerId;
 let wsId;
+let member; // the second workspace member (the cross-user isolation case)
+let memberMid;
 
 const timerPost = body => owner.post('/api/workspaces/acme/timer', body);
+const timerGet = (cl = owner) => cl.get('/api/workspaces/acme/timer');
 const openRows = () => withDb(server.dbPath, db => db.prepare('select * from time_timers where status = ?').all('open'));
 const allRows = () => withDb(server.dbPath, db => db.prepare('select * from time_timers').all());
 const resetTimers = () =>
@@ -67,6 +70,14 @@ before(async () => {
     { id: 't_timer_c', project: 'p_timer', title: 'Timer task C', status: 'todo', labels: [], subtasks: [] },
   ];
   assert.equal((await owner.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);
+
+  /* 172-04: a second member-role membership — the timer-state read's
+     cross-user isolation case (s) needs two independent (workspace, user)
+     timer scopes in the SAME workspace. */
+  const [invM] = (await owner.post('/api/workspaces/acme/invites', { emails: ['member@test.local'], role: 'member' })).data.invites;
+  member = (await signup(server.base, { name: 'Member', email: 'member@test.local', password: 'password-1234' })).client;
+  assert.ok([200, 201].includes((await member.post(`/api/invites/${inviteToken(invM.url)}/accept`)).status));
+  memberMid = (await owner.get('/api/workspaces/acme/members')).data.members.find(m => m.email === 'member@test.local').memberId;
 });
 
 after(async () => {
@@ -386,3 +397,90 @@ test('(n) boot sweep: a fresh open timer survives the reboot untouched and still
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/* ---- 172-04 Task 1 — the timer-state read (GET /api/workspaces/:slug/timer) ---- */
+
+test('(p) an authenticated GET with no timer rows answers { running: null, abandoned: [] }', async () => {
+  resetTimers();
+  const res = await timerGet();
+  assert.equal(res.status, 200, `the GET should succeed: ${JSON.stringify(res.data)}`);
+  assert.deepEqual(res.data, { running: null, abandoned: [] }, 'the empty-state payload');
+});
+
+test('(q) the read carries the open row while running and null after a stop — startedAt verbatim, no rounding', async () => {
+  resetTimers();
+  const start = await timerPost({ action: 'start', taskId: 't_timer_a' });
+  const res = await timerGet();
+  assert.equal(res.status, 200);
+  assert.equal(res.data.running.taskId, 't_timer_a');
+  assert.equal(res.data.running.status, 'open');
+  assert.equal(res.data.running.startedAt, start.data.timer.startedAt, 'startedAt verbatim — the same D-01 epoch ms');
+  assert.ok(/^[A-Za-z0-9_-]{1,64}$/.test(res.data.running.id), 'the timer id rides through timerPayload');
+  assert.deepEqual(Object.keys(res.data.running).sort(), ['id', 'startedAt', 'status', 'taskId'], 'ids + taskId + startedAt + status only — no email, no member PII');
+  assert.deepEqual(res.data.abandoned, [], 'nothing discarded yet');
+
+  const stop = await timerPost({ action: 'stop' });
+  assert.equal(stop.status, 200);
+  const afterStop = await timerGet();
+  assert.equal(afterStop.data.running, null, 'the stopped timer is no longer running');
+  assert.deepEqual(afterStop.data.abandoned, [], 'a normal stop is not an abandonment');
+  assert.equal(entriesOf('t_timer_a').length, 1, 'the entry exists server-side (the read is a pure read — it deleted nothing)');
+});
+
+test('(r) a boot-swept abandonment is client-visible: the rebooted GET reports the swept taskId in abandoned', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timer-state-swept-'));
+  try {
+    const { row } = await bootWithRunningTimer(dir);
+    withDb(dir + '/projects.db', db => db.prepare('update time_timers set started_at = ? where id = ?').run(Date.now() - 1500 * 60_000, row.id));
+    const reboot = await startServer({ dataDir: dir });
+    try {
+      const client = (await login(reboot.base, ADMIN.email, ADMIN.password)).client;
+      const res = await client.get('/api/workspaces/acme/timer');
+      assert.equal(res.status, 200);
+      assert.equal(res.data.running, null, 'the swept timer is no longer running');
+      assert.deepEqual(res.data.abandoned, [row.task_id], 'the sweep flip surfaces through the read — the WR-03 gap closure proof');
+      /* TIMER-03 boundary one step inside: a 1439-min open timer still reports open at the GET. */
+      withDb(dir + '/projects.db', db => db.prepare('delete from time_timers').run()); // clear the swept row — the sub-case starts from empty
+      const fresh = await bootWithRunningTimer(dir);
+      withDb(dir + '/projects.db', db => db.prepare('update time_timers set started_at = ? where id = ?').run(Date.now() - 1439 * 60_000, fresh.row.id));
+      const reboot2 = await startServer({ dataDir: dir });
+      try {
+        const client2 = (await login(reboot2.base, ADMIN.email, ADMIN.password)).client;
+        const res2 = await client2.get('/api/workspaces/acme/timer');
+        assert.equal(res2.data.running.taskId, row.task_id, '1439 min < the 1440 cap — still running');
+        assert.deepEqual(res2.data.abandoned, [], 'the sweep cap is >-than, not >= — 1439 is untouched');
+      } finally {
+        await reboot2.stop();
+      }
+    } finally {
+      await reboot.stop();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('(s) the read is scoped to (workspace, user) — a second member never sees the first member\u2019s rows', async () => {
+  resetTimers();
+  /* The member runs a timer; the owner has none. */
+  const start = await member.post('/api/workspaces/acme/timer', { action: 'start', taskId: 't_timer_a' });
+  assert.equal(start.status, 200, `the member start should succeed: ${JSON.stringify(start.data)}`);
+  let ownerView = await timerGet();
+  assert.equal(ownerView.data.running, null, 'the owner does not see the member\u2019s running timer');
+  assert.deepEqual(ownerView.data.abandoned, []);
+  let memberView = await timerGet(member);
+  assert.equal(memberView.data.running.taskId, 't_timer_a', 'the member sees their own running timer');
+
+  /* The member over-cap-discards their timer; the flag stays in THEIR scope only. */
+  backdateOpenTimer(1500 * 60_000);
+  assert.equal((await member.post('/api/workspaces/acme/timer', { action: 'stop' })).status, 400);
+  const discard = await member.post('/api/workspaces/acme/timer', { action: 'stop', decision: 'discard' });
+  assert.equal(discard.status, 200);
+  ownerView = await timerGet();
+  memberView = await timerGet(member);
+  assert.deepEqual(ownerView.data.abandoned, [], 'the owner\u2019s abandoned list never names the member\u2019s discarded task');
+  assert.deepEqual(memberView.data.abandoned, ['t_timer_a'], 'the member\u2019s own abandoned list carries it');
+  assert.equal(memberView.data.running, null);
+});
+
+/* ---- 172-04 Tasks 2-3 ---- */

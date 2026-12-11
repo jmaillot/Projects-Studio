@@ -14171,6 +14171,38 @@ async function handleApi(req, res, url) {
     logInfo(`timer ${body.action} (${timerOut.timer.status}) on task ${timerOut.timer.taskId} in "${ctx.ws.slug}" by ${ctx.user.email}`);
     return json(res, 200, timerOut);
   }
+  /* TIMER-STATE-READ (Phase 172, 172-04, TIMER-03): GET
+     /api/workspaces/:slug/timer — the client hydration read for the
+     server-authoritative state that has no POST response of its own: the
+     single open row (the running bar) AND the task ids whose timer was
+     discarded as abandoned (a boot-sweep abandonment, or an explicit
+     over-cap discard — WR-03/CR-01 read surface). The abandoned list is
+     server-authoritative and naturally SHRINKS over time: a successful
+     start retires that task's prior abandoned rows inside its own tx (the
+     D-04 flag lifecycle) — no client-side special-casing, no accumulation
+     to trim. Every query is scoped by (workspace_id, user_id) — never
+     another user's rows (T-172-12); the payload is ids + taskId +
+     startedAt + status only — no email, no member PII. sameOrigin is
+     deliberately waived: a read-only GET with no state change has no CSRF
+     surface — the same recorded plan deviation as the /api/admin read.
+     No member_id requirement (unlike the POST): a super-access viewer
+     reading their own workspace timer state is harmless — there is no
+     entry write to attribute. */
+  const timerStateMatch = pathname.match(/^\/api\/workspaces\/([a-z0-9-]{2,40})\/timer$/);
+  if (timerStateMatch && method === 'GET') {
+    const ctx = await requireWorkspace(req, res, timerStateMatch[1], 'member');
+    if (!ctx) return;
+    const openRow = await db.get('select * from time_timers where workspace_id = ? and user_id = ? and status = ?', [ctx.ws.id, ctx.user.id, 'open']);
+    const abandonedRows = await db.all('select task_id from time_timers where workspace_id = ? and user_id = ? and status = ?', [
+      ctx.ws.id,
+      ctx.user.id,
+      'abandoned',
+    ]);
+    return json(res, 200, {
+      running: openRow ? timerPayload(openRow) : null,
+      abandoned: [...new Set(abandonedRows.map(r => r.task_id))].sort(),
+    });
+  }
   /* TIMER-ROUTE-END */
 
   /* =====================================================================

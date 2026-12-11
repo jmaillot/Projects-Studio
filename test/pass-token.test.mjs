@@ -128,3 +128,47 @@ test('the MN-02 predicate rejects the pre-166 === compare fixture — the regres
     'a plain === string compare must fail the structural predicate — with the old implementation in place this suite is red',
   );
 });
+
+/* ----------------------------------------------------------------------- *
+ * Phase 173 (PIN-01) — per-route WINDOW pins. Each internal pass route
+ * gets a named case that slices server.js from the route's
+ * `pathname === '<path>'` opener to its MATCHING closing brace
+ * (brace-depth walk, never a byte offset) and asserts the gate inside
+ * that window. A prettier reflow at printWidth 160 can wrap the guard
+ * across lines; a window with \s*-tolerant regexes survives it, while a
+ * line-shaped assertion would false-negative and a fixed byte offset
+ * could drift onto a neighbouring route (false green).
+ * ----------------------------------------------------------------------- */
+
+const SERVER = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+
+/* Slice the enclosing `if (pathname === '<path>' …) { … }` block. Walks
+   forward from the opener counting brace depth so a reflowed guard stays
+   INSIDE the window; throws loudly if the route is gone (rename) or the
+   braces are unbalanced. Braces inside the route's string literals are
+   safe: every window's literals are brace-balanced before the block closes. */
+function routeWindow(src, routePath) {
+  const opener = src.indexOf(`pathname === '${routePath}'`);
+  assert.ok(opener !== -1, `route ${routePath} not found in server.js — did the path rename? The per-route pin must follow it.`);
+  const open = src.indexOf('{', opener);
+  let depth = 0;
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}' && --depth === 0) return src.slice(open, i + 1);
+  }
+  throw new Error(`unbalanced braces after the ${routePath} opener — the brace walk never closed`);
+}
+
+test('reminder-pass: its own window carries the unset-env precheck THEN passTokenOk(header, env)', () => {
+  const win = routeWindow(SERVER, '/api/internal/reminder-pass');
+  assert.match(
+    win,
+    /!\s*process\.env\.REMINDER_TEST_TOKEN\s*\|\|/,
+    'reminder-pass: PRECHECK MISSING — the unset-env guard (!process.env.REMINDER_TEST_TOKEN ||) must come FIRST in the route window; a dropped precheck + unset env becomes an auth bypass',
+  );
+  assert.match(
+    win,
+    /!passTokenOk\(\s*req\.headers\['x-reminder-token'\]\s*,\s*process\.env\.REMINDER_TEST_TOKEN\s*\)/,
+    "reminder-pass: CALL WRAPPED OR REWRITTEN — the guard must call passTokenOk(req.headers['x-reminder-token'], process.env.REMINDER_TEST_TOKEN) with the header FIRST and the env SECOND, inside this route's window",
+  );
+});

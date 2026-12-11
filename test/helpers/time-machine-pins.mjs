@@ -26,6 +26,8 @@ export const TIME_ACTIONS = new Set([
   'timeExport' /* the time-sheet export CTA */,
   'timerStart' /* Phase 172 (172-02): the task-row timer start control (D-01/D-02 — the server auto-switches) */,
   'timerStop' /* Phase 172 (172-02): the running-row/bar timer stop control */,
+  'timerKeep' /* Phase 172 (172-06): the over-cap refusal's keep-the-time button (CR-01) */,
+  'timerDiscard' /* Phase 172 (172-06): the over-cap refusal's discard-the-time button (CR-01) */,
 ]);
 
 /* Partition every data-a site in a source text into legacy ids and

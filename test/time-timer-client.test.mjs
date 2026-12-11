@@ -41,12 +41,16 @@ const TIMER_KEYS = [
   ['toast.timerStarted', ['title']],
   ['toast.timerStopped', ['duration']],
   ['toast.timerDiscarded', []],
+  ['toast.timerStoppedNoTime', []],
+  ['toast.timerKept', ['duration']],
 ];
 const LOCALES = { 'en.json': en, 'fr.json': fr, 'es.json': es, 'de.json': de, 'nl.json': nl };
 
 test('the timer data-a ids join the frozen TIME_ACTIONS set (legacy counts byte-stable, D-21)', () => {
   assert.ok(TIME_ACTIONS.has('timerStart'), 'timerStart is outside the frozen set');
   assert.ok(TIME_ACTIONS.has('timerStop'), 'timerStop is outside the frozen set');
+  assert.ok(TIME_ACTIONS.has('timerKeep'), 'timerKeep is outside the frozen set (172-06: the over-cap keep button)');
+  assert.ok(TIME_ACTIONS.has('timerDiscard'), 'timerDiscard is outside the frozen set (172-06: the over-cap discard button)');
   // the partition helper (the engine behind the legacy 634 pin) must route the
   // new ids to the time side — the button/bar markup stays LITERAL data-a
   for (const f of ['src/components/timer-button.js', 'src/components/timer-bar.js']) {
@@ -104,12 +108,14 @@ test('the running bar markup exists: docked at the workspace bottom, stop contro
 
 test('api.js wires start/stop to the 172-01 timer route; stop adopts the server revision (T-172-08)', () => {
   const api = src('src/core/api.js');
-  assert.match(api, /async startTimer\(taskId\) \{/);
+  assert.match(api, /async startTimer\(taskId, decision\) \{/);
   assert.match(api, /action: 'start', taskId/);
   assert.match(api, /\/timer`/, 'no POST to the timer route');
-  const stopBlock = api.match(/async stopTimer\(\) \{[\s\S]*?\n  \},/);
+  const stopBlock = api.match(/async stopTimer\(decision\) \{[\s\S]*?\n  \},/);
   assert.ok(stopBlock, 'api.stopTimer is missing');
   assert.match(stopBlock[0], /if \(r\.ok\) adoptRevision\(r\.data\);/, 'the stop call MUST adopt the revision (Pitfall 3)');
+  // 172-06 (CR-01): the decision rides the EXISTING POST body — never a second call site
+  assert.match(api, /\.\.\.\(decision \? \{ decision \} : \{\}\)/, 'the decision must spread into the body conditionally');
 });
 
 test('every timer key lands in all five locales in the same commit with stable interpolation', () => {
@@ -214,6 +220,76 @@ test('the ack merge lives in a cycle-free leaf; every success path merges before
      rely on the existing debounced push — never a second putWorkspace. */
   assert.doesNotMatch(handlers, /putWorkspace/, 'the timer handlers must never issue a putWorkspace');
   assert.match(api, /r\.ack = \{ timeChanges: r\.data\?\.timeChanges \|\| \[\] \};/, 'the ack must ride the call() result');
+});
+
+/* =====================================================================
+   172-06 Task 2 — the over-cap keep/discard decision surface (CR-01)
+   and the honest failure branches (WR-02/WR-06).
+   ===================================================================== */
+
+const DECISION_KEYS = [
+  ['modal.timerOverCap.title', []],
+  ['modal.timerOverCap.body', ['duration']],
+  ['act.timerKeep', []],
+  ['act.timerDiscard', []],
+];
+
+test('the decision-surface keys land in all five locales in the same commit with stable interpolation', () => {
+  for (const [key, vars] of DECISION_KEYS) {
+    const expected = [...vars].sort().join(',');
+    for (const [name, cat] of Object.entries(LOCALES)) {
+      const value = cat[key];
+      assert.ok(typeof value === 'string' && value.length > 0, `${key} is missing from ${name}`);
+      const seen = [...value.matchAll(/\{(\w+)\}/g)]
+        .map(m => m[1])
+        .sort()
+        .join(',');
+      assert.equal(seen, expected, `${key} interpolation drift in ${name}`);
+    }
+  }
+});
+
+test('an over-cap refusal opens a keep/discard decision modal that retries with the exact decision (CR-01)', () => {
+  const handlers = src('src/actions/timer.js');
+  /* the refusal surfaces a MODAL, never a bare toast dead-end */
+  assert.match(handlers, /openModal\(\{\s*type: 'custom'/, 'the refusal must open the custom modal host');
+  assert.match(handlers, /A\.timerKeep = /, 'the keep handler is missing');
+  assert.match(handlers, /A\.timerDiscard = /, 'the discard handler is missing');
+  assert.match(handlers, /data-a="timerKeep"/, 'the modal body must carry the keep control');
+  assert.match(handlers, /data-a="timerDiscard"/, 'the modal body must carry the discard control');
+  assert.match(handlers, /retry\('keep'\)/, 'keep must retry with the exact decision');
+  assert.match(handlers, /retry\('discard'\)/, 'discard must retry with the exact decision');
+  /* NO cancel control in the body: the per-open-modal scrim already carries
+     data-a="closeModal" (drawer.js) — a body cancel would be redundant AND a
+     new legacy data-a occurrence that bumps the frozen 634 count. */
+  const body = handlers.match(/const body =\s*`[\s\S]*?`;/);
+  assert.ok(body, 'the decision modal body is missing');
+  assert.doesNotMatch(body[0], /closeModal/, 'the body must not add a legacy closeModal site');
+  /* the retry re-enters the SAME api call sites (verbs.length stays 88) */
+  assert.match(handlers, /api\.stopTimer\(decision\)/, 'the stop retry re-posts through api.stopTimer');
+  /* SWITCH-RETRY WIRING: the requested task id travels through the closure —
+     the retry starts the REQUESTED task (the clicked button), never the
+     refusal payload's running task. */
+  assert.match(handlers, /api\.startTimer\(requestedId, decision\)/, 'the switch retry must start the REQUESTED id');
+  /* the abandoned flag reads the RUNNING task A: the refusal payload carries
+     it at r.data.timer.taskId (r.data.taskId is undefined on that shape); for
+     a switch, A is captured from the PRE-switch running state. */
+  assert.match(handlers, /runningTimerTaskId\(\)/, 'the pre-switch running task must be captured before the call');
+  assert.match(handlers, /r\.data\?\.timer\?\.taskId/, "the discard flag reads the running task from r.data.timer.taskId");
+  assert.doesNotMatch(handlers, /r\.data\?\.taskId/, 'r.data.taskId is undefined on the refusal payload — never flag it');
+});
+
+test('every failure branch ends honestly — no phantom bar, no claimed duration without an entry (WR-02/WR-06)', () => {
+  const handlers = src('src/actions/timer.js');
+  const stopFn = handlers.match(/A\.timerStop = async[\s\S]*?\n\};/);
+  assert.ok(stopFn, 'A.timerStop is missing');
+  /* WR-02: a plain failure (409 timerNotRunning / timerConflict — no decision)
+     ends the bar BEFORE the keyed toast, never a silent dead bar. */
+  assert.match(stopFn[0], /stopTimerBar\(\);\s*return toast\(r\.error\);/, 'a plain stop failure must end the bar before the toast');
+  /* the over-cap refusal keeps the bar — the server preserved the row */
+  assert.match(stopFn[0], /r\.data\?\.decision\) return decide\(r, retryStop\)/, 'the over-cap stop must open the decision modal');
+  /* WR-06: a stop with no written entry (the task left the doc) never claims a duration */
+  assert.match(handlers, /toast\.timerStoppedNoTime/, 'the no-time stop must use the neutral toast, never a claimed duration');
 });
 
 /* =====================================================================

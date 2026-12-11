@@ -905,10 +905,10 @@ export const api = {
      PUT exactly like an un-adopted stop. No deliberate-skip member
      lives in this pair (the :838-848 family stays two-deep).
      ===================================================================== */
-  async startTimer(taskId) {
+  async startTimer(taskId, decision) {
     const slug = state.workspace?.slug;
     if (!slug) return { ok: false, status: 0, error: t('err.noWorkspaceLoaded') };
-    const r = await call('POST', `/api/workspaces/${encodeURIComponent(slug)}/timer`, { action: 'start', taskId });
+    const r = await call('POST', `/api/workspaces/${encodeURIComponent(slug)}/timer`, { action: 'start', taskId, ...(decision ? { decision } : {}) });
     if (r.ok) adoptRevision(r.data);
     /* 172-06 (T-172-18): the ack rides the same { ok, status, data, error }
        object — call() consumers are untouched; actions/timer.js merges it
@@ -916,10 +916,10 @@ export const api = {
     r.ack = { timeChanges: r.data?.timeChanges || [] };
     return r;
   },
-  async stopTimer() {
+  async stopTimer(decision) {
     const slug = state.workspace?.slug;
     if (!slug) return { ok: false, status: 0, error: t('err.noWorkspaceLoaded') };
-    const r = await call('POST', `/api/workspaces/${encodeURIComponent(slug)}/timer`, { action: 'stop' });
+    const r = await call('POST', `/api/workspaces/${encodeURIComponent(slug)}/timer`, { action: 'stop', ...(decision ? { decision } : {}) });
     /* The stop route MUST adopt (Pitfall 3 / T-172-08): it writes the entry
        server-side and bumps the revision — skipping would 409 the next PUT. */
     if (r.ok) adoptRevision(r.data);

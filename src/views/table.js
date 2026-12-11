@@ -5,6 +5,7 @@ import { ic } from '../core/icons.js';
 import { S, isOver, mem, pColor, proj, task, taskProg } from '../core/store.js';
 import { avStack, dueHtml, empty, lbl, prPill, progBar, stIcon, stPill } from '../ui/helpers.js';
 import { timeChip } from '../components/time-chip.js';
+import { timerButton } from '../components/timer-button.js';
 import { groupTasks, viewOf } from '../shell/view-engine.js';
 
 /* The column table: element 1 is a CATALOGUE KEY, not display text — the header
@@ -64,7 +65,7 @@ export function tcell(t, c) {
          shared chip — a plain read-only cell (D-02: viewers see it too).
          Zero renders the house dash and NEVER a control; a positive cell
          carries the D-20 drawer trigger with the frozen focus contract. */
-      return `<td class="num">${timeChip(t, { dash: true, cls: 'faint' })}</td>`;
+      return `<td class="num">${timeChip(t, { dash: true, cls: 'faint' })}${/* Phase 172 (172-02, D-01/D-02): the row-level start/stop control. */ ''}${timerButton(t, { cls: 'faint' })}</td>`;
     case 'created':
       return `<td class="num muted">${fmtDate(iso(new Date(t.created)))}</td>`;
     case 'project':
@@ -99,5 +100,5 @@ export function tableHtml(ts, key, p) {
       .join('')}
       <tr><td class="sticky cellbtn" data-a="newTask" ${p ? `data-project="${p.id}"` : ''} colspan="${cols.length}" style="color:var(--text-3)"><span class="row" style="gap:6px">${ic('plus', 14)}${tk('act.newTask')}</span></td></tr>
     </tbody></table></div>
-    <div class="only-m" style="padding:8px 16px 90px">${ts.map(t => `<div class="panel mcard" data-a="openTask" data-id="${t.id}"><div class="row mch">${stIcon(t.status)}<b class="grow">${esc(t.title)}</b><span class="mono faint" style="font-size:11px">${t.key}</span></div><div class="row muted mcm">${v.hidden.includes('priority') ? '' : prPill(t.priority)}${avStack(t.assignees || [], 3, 'sm', false)}<span class="muted">${esc((t.assignees || []).length ? `${mem(t.assignees[0])?.name || ''}${t.assignees.length > 1 ? ` +${t.assignees.length - 1}` : ''}` : tk('common.unassigned'))}</span>${v.hidden.includes('due') ? '' : dueHtml(t)}${!v.hidden.includes('estimate') && t.estimate ? `<span class="faint">${ic('timer', 12)} ${esc(fmtEstimate(t.estimate))}</span>` : ''}${v.hidden.includes('time') ? '' : timeChip(t, { cls: 'faint' })}${v.hidden.includes('progress') ? '' : `<span style="width:64px;display:inline-flex" data-tip="${tk('page.columns.progress')}">${progBar(taskProg(t), t.status === 'done' ? 'green' : '')}</span>`}</div></div>`).join('')}</div>`;
+    <div class="only-m" style="padding:8px 16px 90px">${ts.map(t => `<div class="panel mcard" data-a="openTask" data-id="${t.id}"><div class="row mch">${stIcon(t.status)}<b class="grow">${esc(t.title)}</b><span class="mono faint" style="font-size:11px">${t.key}</span></div><div class="row muted mcm">${v.hidden.includes('priority') ? '' : prPill(t.priority)}${avStack(t.assignees || [], 3, 'sm', false)}<span class="muted">${esc((t.assignees || []).length ? `${mem(t.assignees[0])?.name || ''}${t.assignees.length > 1 ? ` +${t.assignees.length - 1}` : ''}` : tk('common.unassigned'))}</span>${v.hidden.includes('due') ? '' : dueHtml(t)}${!v.hidden.includes('estimate') && t.estimate ? `<span class="faint">${ic('timer', 12)} ${esc(fmtEstimate(t.estimate))}</span>` : ''}${v.hidden.includes('time') ? '' : timeChip(t, { cls: 'faint' })}${v.hidden.includes('time') ? '' : timerButton(t, { cls: 'faint' })}${v.hidden.includes('progress') ? '' : `<span style="width:64px;display:inline-flex" data-tip="${tk('page.columns.progress')}">${progBar(taskProg(t), t.status === 'done' ? 'green' : '')}</span>`}</div></div>`).join('')}</div>`;
 }

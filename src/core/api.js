@@ -894,4 +894,31 @@ export const api = {
     if (r.ok) applyUser(r.data);
     return r;
   },
+  /* =====================================================================
+     TIMER (Phase 172, 172-02, TIMER-03): the client half of the
+     server-authoritative start/stop timer (POST /timer, 172-01). Thin
+     layer: the SPA never accumulates or reimplements timer semantics.
+     Both calls adopt on ok — a plain start's payload carries no
+     revision at all (adoptRevision is a no-op then), but the D-02
+     switch start writes the previous task's entry server-side and
+     carries the Phase 143 ack contract, so a skip would 409 the next
+     PUT exactly like an un-adopted stop. No deliberate-skip member
+     lives in this pair (the :838-848 family stays two-deep).
+     ===================================================================== */
+  async startTimer(taskId) {
+    const slug = state.workspace?.slug;
+    if (!slug) return { ok: false, status: 0, error: t('err.noWorkspaceLoaded') };
+    const r = await call('POST', `/api/workspaces/${encodeURIComponent(slug)}/timer`, { action: 'start', taskId });
+    if (r.ok) adoptRevision(r.data);
+    return r;
+  },
+  async stopTimer() {
+    const slug = state.workspace?.slug;
+    if (!slug) return { ok: false, status: 0, error: t('err.noWorkspaceLoaded') };
+    const r = await call('POST', `/api/workspaces/${encodeURIComponent(slug)}/timer`, { action: 'stop' });
+    /* The stop route MUST adopt (Pitfall 3 / T-172-08): it writes the entry
+       server-side and bumps the revision — skipping would 409 the next PUT. */
+    if (r.ok) adoptRevision(r.data);
+    return r;
+  },
 };

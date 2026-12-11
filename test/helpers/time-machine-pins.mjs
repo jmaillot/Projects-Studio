@@ -24,6 +24,8 @@ export const TIME_ACTIONS = new Set([
   'timeOpenTask' /* the deep link from a time row to its task */,
   'timeRangeClear' /* the time-sheet date-range reset */,
   'timeExport' /* the time-sheet export CTA */,
+  'timerStart' /* Phase 172 (172-02): the task-row timer start control (D-01/D-02 — the server auto-switches) */,
+  'timerStop' /* Phase 172 (172-02): the running-row/bar timer stop control */,
 ]);
 
 /* Partition every data-a site in a source text into legacy ids and

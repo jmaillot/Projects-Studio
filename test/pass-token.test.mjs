@@ -190,3 +190,22 @@ test('the PRECHECK pin rejects the precheck-dropped fixture — the source pin d
     'the weakened fixture DROPS the unset-env precheck — the PRECHECK pin must go red on it (falsification proof, SC-5)',
   );
 });
+
+test('routeWindow is brace-bounded: the reminder window covers the full route and excludes the next route opener', () => {
+  const win = routeWindow(SERVER, '/api/internal/reminder-pass');
+  // (a) starts at the opener if-block's `{` — the walk begins there, not at a byte offset.
+  assert.ok(win.startsWith('{') && win.endsWith('}'), 'the window must begin at the route opener’s `{` and end at its matching `}`');
+  // (b) ends right after the route's OWN terminal pass return — the full body is inside the window.
+  assert.match(
+    win,
+    /return\s+json\(\s*res,\s*200,\s*\{\s*emitted,\s*digests\s*\}\s*\);\s*\}$/,
+    'the window must close immediately after the reminder-pass terminal return json(res, 200, { emitted, digests }) — the brace walk stops at the route’s own brace',
+  );
+  // (c) never drifts onto the NEXT route's opener — a byte-offset slice would (SC-4 false-green risk).
+  assert.ok(
+    !win.includes("pathname === '/api/internal/webhook-pass'"),
+    'the window must NOT contain the next route (/api/internal/webhook-pass) — the brace walk must not drift forward',
+  );
+  // A nonexistent path fails loudly, never silently returns a wrong window.
+  assert.throws(() => routeWindow(SERVER, '/api/internal/definitely-not-a-route'), 'a nonexistent route path must make routeWindow throw');
+});

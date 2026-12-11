@@ -4807,10 +4807,10 @@ async function sweepStaleRestoreRuns({ nowMs = now() } = {}) {
 }
 
 /* =====================================================================
-   TIMER (Phase 172, 172-01, TIMER-01, D-03) — the server-authoritative
-   start/stop timer. The route half lives beside the time-export routes
-   (TIMER-ROUTE below); these are the module-level mechanics it rides.
-   Non-negotiables:
+   TIMER (Phase 172, 172-01, TIMER-01/TIMER-02/TIMER-04, D-02/D-03/D-04) —
+   the server-authoritative start/stop timer. The route half lives beside
+   the time-export routes (TIMER-ROUTE below); these are the module-level
+   mechanics it rides. Non-negotiables:
    - Timer state lives ONLY in time_timers rows (never the workspace doc,
      SC3/T-172-04) — but a STOP writes its entry INTO the doc's task,
      through the Phase 143 time-entry machinery, inside the CALLER's tx
@@ -4821,11 +4821,20 @@ async function sweepStaleRestoreRuns({ nowMs = now() } = {}) {
    - At most one open row per (workspace_id, user_id): the partial unique
      index time_timers_one_open is the arbiter (SC1/T-172-02). START
      INSERTs and catches the unique violation through isUniqueViolation —
-     never read-then-insert — and a second start returns the running timer.
+     never read-then-insert. A start on ANOTHER task while one runs is the
+     D-02 explicit switch: the A-stop rides the normal stop path (entry +
+     ack) inside the SAME tx, then B inserts; a B-insert that loses the
+     insert race AFTER A's entry was written throws timerConflict so the
+     tx rolls back (a double A-entry is impossible), while a plain start
+     that loses the race returns the running timer (SC1).
    - minutes = max(1, round(span/60000)), date = the calendar day of
      started_at in the actor tz (localParts — the same funnel the entry
-     policy resolves "today" through), note = '' (D-03). The frozen
-     TIME_MAX_MINUTES policy gates the entry through validateTimeFields.
+     policy resolves "today" through), note = '' (D-03). A span past the
+     frozen TIME_MAX_MINUTES cap refuses with an explicit keep/discard
+     decision surfaced to the client (timerOverCap) — never a silent
+     truncation; decision 'keep' logs the capped 24h entry the refusal
+     offered, decision 'discard' abandons the row with NO entry (the D-04
+     semantics the boot sweep applies unattended).
    ===================================================================== */
 
 /* The wire projection for one timer row — started_at stays epoch ms (D-01:
@@ -4863,10 +4872,11 @@ function timerKeyedError(code, message, status = 400) {
    Returns { change: null } when the task has left the doc (a deleted task's
    timer closes with NO entry — there is nothing left to attribute the time
    to). */
-async function timerWriteStopEntry(doc, open, ctx, { stamp, minutes }) {
+async function timerWriteStopEntry(doc, open, ctx, { stamp, minutes, cap = false }) {
   const actorTz = (Array.isArray(doc?.data?.members) ? doc.data.members : []).find(m => m?.id === ctx.membership.member_id)?.tz;
   const date = localParts(actorTz, new Date(Number(open.started_at))).date;
-  const bad = validateTimeFields({ minutes, date, note: '' }, timeToday(actorTz, stamp));
+  const entryMinutes = cap ? TIME_MAX_MINUTES : minutes;
+  const bad = validateTimeFields({ minutes: entryMinutes, date, note: '' }, timeToday(actorTz, stamp));
   if (bad) throw timerKeyedError(bad, 'That time entry change is not valid');
   const task = (Array.isArray(doc?.data?.tasks) ? doc.data.tasks : []).find(t => t?.id === open.task_id);
   if (!task) return { change: null };
@@ -4874,7 +4884,7 @@ async function timerWriteStopEntry(doc, open, ctx, { stamp, minutes }) {
   if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin && project?.archived === true) {
     throw timerKeyedError(TIME_ERR.archived, 'That project is archived');
   }
-  const entry = canonicalTimeEntry({ minutes, date, note: '' }, ctx.membership.member_id, stamp);
+  const entry = canonicalTimeEntry({ minutes: entryMinutes, date, note: '' }, ctx.membership.member_id, stamp);
   if (!entry.id) entry.id = uid();
   if (!Array.isArray(task.timeEntries)) task.timeEntries = [];
   task.timeEntries.push(entry);
@@ -4891,12 +4901,12 @@ async function timerWriteStopEntry(doc, open, ctx, { stamp, minutes }) {
     task: task.id,
     project: task.project,
     at: stamp,
-    extra: { kind: 'timeSet', minutes },
+    extra: { kind: 'timeSet', minutes: entryMinutes },
   };
   doc.data.activity = [act, ...(Array.isArray(doc.data?.activity) ? doc.data.activity : [])];
   return {
     change: { task: task.id, subtask: null, id: entry.id, entry: JSON.parse(JSON.stringify(entry)), activity: JSON.parse(JSON.stringify(act)) },
-    minutes,
+    minutes: entryMinutes,
     date,
   };
 }
@@ -4908,21 +4918,38 @@ async function timerCommitDoc(scope, wsRow, doc, stamp, changes) {
   return { revision: wsRow.revision + 1, updatedAt: stamp, timeChanges: changes };
 }
 
-/* START (SC1/T-172-02). One db.tx; SCOPED ops only (pg: global writer calls
-   would land outside the checked-out client). The partial unique index
-   time_timers_one_open is the arbiter: the route INSERTs and catches the
-   unique violation through isUniqueViolation — never read-then-insert —
-   and returns the already-running timer on a second start. */
+/* START (SC1/D-02). One db.tx; SCOPED ops only (pg: global writer calls
+   would land outside the checked-out client). Outcome markers ride out of
+   the tx; the route maps them to responses/failures. */
 async function timerStart(ctx, taskId) {
   return db.tx(async scope => {
     const wsRow = await scope.get('select id, doc, revision from workspaces where id = ?', [ctx.ws.id]);
     if (!wsRow) return { workspaceMissing: true };
+    /* Idempotence first (SC1): a start on the already-running task returns
+       the running timer — no write, no second row, no doc checks. */
+    const open = await scope.get('select * from time_timers where workspace_id = ? and user_id = ? and status = ?', [ctx.ws.id, ctx.user.id, 'open']);
+    if (open && open.task_id === taskId) return { started: open };
     const doc = JSON.parse(wsRow.doc);
     const task = (Array.isArray(doc?.data?.tasks) ? doc.data.tasks : []).find(t => t?.id === taskId);
     if (!task) return { taskMissing: true };
     const project = (Array.isArray(doc?.data?.projects) ? doc.data.projects : []).find(p => p?.id === task.project);
     if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin && project?.archived === true) return { archived: true };
     const stamp = now();
+    let ack = null;
+    if (open) {
+      /* D-02 explicit switch: the A-stop rides the normal stop path inside
+         THIS tx — guarded row flip first, then the entry write (a policy
+         throw rolls the whole switch back). The same over-cap refusal
+         applies: switching away from an over-cap timer never silently
+         truncates it (the client resolves keep/discard first). */
+      const spanMinutes = Math.max(1, Math.round((stamp - Number(open.started_at)) / 60000));
+      if (spanMinutes > TIME_MAX_MINUTES) return { overCap: true, row: open, spanMinutes };
+      const claim = await scope.run('update time_timers set status = ? where id = ? and status = ?', ['stopped', open.id, 'open']);
+      if (claim.changes) {
+        const write = await timerWriteStopEntry(doc, open, ctx, { stamp, minutes: spanMinutes });
+        if (write.change) ack = [write.change];
+      }
+    }
     const newId = uid();
     try {
       await scope.run('insert into time_timers (id, workspace_id, user_id, task_id, started_at, status) values (?,?,?,?,?,?)', [
@@ -4935,34 +4962,54 @@ async function timerStart(ctx, taskId) {
       ]);
     } catch (err) {
       if (!isUniqueViolation(err)) throw err;
-      /* The partial index is the arbiter (SC1): the running timer wins,
-         the second start returns it — never a second row. */
+      if (ack) {
+        /* The switch lost the B-insert race AFTER writing A's entry — the
+           winner's tx already stopped A too. Roll back so A's entry can
+           never double-write (T-172-02); the client retries coherently. */
+        throw timerKeyedError('timerConflict', 'Timer changed elsewhere — retry', 409);
+      }
+      /* Plain start lost the race: the partial index is the arbiter —
+         return the winner's running timer (SC1), never a second row. */
       const running = await scope.get('select * from time_timers where workspace_id = ? and user_id = ? and status = ?', [ctx.ws.id, ctx.user.id, 'open']);
       return { started: running };
     }
+    if (ack) ack = await timerCommitDoc(scope, wsRow, doc, stamp, ack);
     const started = await scope.get('select * from time_timers where id = ?', [newId]);
-    return { started };
+    return { started, ack };
   });
 }
 
-/* STOP (SC2/D-03). One db.tx; the guarded `status = 'open'` UPDATE claims
-   the stop (a duplicate/concurrent stop claims nothing and the tx commits
-   harmlessly — the D-89-28 transition-guard idiom), then the ONE canonical
-   empty-note entry is written through the time funnel and the doc row is
-   rewritten with a revision bump inside the SAME tx. A policy refusal
-   throws → the tx rolls back → the row is preserved. */
-async function timerStop(ctx) {
+/* STOP (SC2/D-03/D-04). One db.tx; the guarded `status = 'open'` UPDATE
+   claims the stop (a duplicate/concurrent stop claims nothing and the tx
+   commits harmlessly — the D-89-28 transition-guard idiom). The over-cap
+   refusal is decided BEFORE the claim so the row stays open for the
+   keep/discard decision. */
+async function timerStop(ctx, body) {
   return db.tx(async scope => {
     const open = await scope.get('select * from time_timers where workspace_id = ? and user_id = ? and status = ?', [ctx.ws.id, ctx.user.id, 'open']);
     if (!open) return { none: true };
     const stamp = now();
     const spanMinutes = Math.max(1, Math.round((stamp - Number(open.started_at)) / 60000));
+    if (spanMinutes > TIME_MAX_MINUTES && body.decision === undefined) {
+      /* Never a silent truncation (SC2): refuse with the explicit decision
+         surfaced; the row is preserved exactly as it stands. */
+      return { overCap: true, row: open, spanMinutes };
+    }
+    if (body.decision === 'discard') {
+      const claim = await scope.run('update time_timers set status = ? where id = ? and status = ?', ['abandoned', open.id, 'open']);
+      if (!claim.changes) return { none: true };
+      /* The re-read-free payload: `open` was read BEFORE the flip — carry
+         the post-update status so the wire answer doesn't lie. */
+      return { abandoned: { ...open, status: 'abandoned' } };
+    }
     const claim = await scope.run('update time_timers set status = ? where id = ? and status = ?', ['stopped', open.id, 'open']);
     if (!claim.changes) return { none: true };
     const wsRow = await scope.get('select id, doc, revision from workspaces where id = ?', [ctx.ws.id]);
     if (!wsRow) return { none: true };
     const doc = JSON.parse(wsRow.doc);
-    const write = await timerWriteStopEntry(doc, open, ctx, { stamp, minutes: spanMinutes });
+    /* decision 'keep' on an over-cap span logs the capped entry the refusal
+       offered (explicit, never silent); a normal span logs its own minutes. */
+    const write = await timerWriteStopEntry(doc, open, ctx, { stamp, minutes: spanMinutes, cap: spanMinutes > TIME_MAX_MINUTES });
     const ack = write.change ? await timerCommitDoc(scope, wsRow, doc, stamp, [write.change]) : null;
     return { stopped: open, minutes: write.minutes, date: write.date, ack };
   });
@@ -14060,18 +14107,19 @@ async function handleApi(req, res, url) {
   /* TIME-EXPORT-ROUTE-END */
 
   /* =====================================================================
-     TIMER-ROUTE-BEGIN — Phase 172 (172-01, TIMER-01, D-03): POST
-     /api/workspaces/:slug/timer — the server-authoritative start/stop
-     timer. Funnel order IS the security property (the time-export
-     discipline): requireWorkspace ctx (member+ — viewers are read-only) →
-     sameOrigin → strict body (only action / taskId strings, unknown fields
-     keyed-400) → the module-level timerStart/timerStop flows, each ONE
-     db.tx with SCOPED ops. Body: { action: 'start', taskId } | { action:
-     'stop' }. Timer state is SQL-only (T-172-04): a doc PUT and this route
-     never touch each other's state. Any response whose tx mutated the doc
-     carries the Phase 143 ack contract verbatim ({ revision, updatedAt,
-     timeChanges } — SC3) so the SPA's adoptRevision prevents the next
-     PUT's 409.
+     TIMER-ROUTE-BEGIN — Phase 172 (172-01, TIMER-01/TIMER-02/TIMER-04,
+     D-02/D-03/D-04): POST /api/workspaces/:slug/timer — the
+     server-authoritative start/stop timer. Funnel order IS the security
+     property (the time-export discipline): requireWorkspace ctx (member+ —
+     viewers are read-only) → sameOrigin → strict body (only action /
+     taskId / decision STRINGS, unknown fields keyed-400) → the module-level
+     timerStart/timerStop flows, each ONE db.tx with SCOPED ops. Body:
+     { action: 'start', taskId } | { action: 'stop' } | an over-cap stop
+     retried with { action: 'stop', decision: 'keep' | 'discard' }. Timer
+     state is SQL-only (T-172-04): a doc PUT and this route never touch each
+     other's state. Any response whose tx mutated the doc carries the Phase
+     143 ack contract verbatim ({ revision, updatedAt, timeChanges } —
+     SC3) so the SPA's adoptRevision prevents the next PUT's 409.
      ===================================================================== */
   const timerMatch = pathname.match(/^\/api\/workspaces\/([a-z0-9-]{2,40})\/timer$/);
   if (timerMatch && method === 'POST') {
@@ -14081,7 +14129,7 @@ async function handleApi(req, res, url) {
     const body = await readJson(req);
     if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(res, 400, 'timerInvalidRequest', 'Provide a JSON object with an action');
     for (const k of Object.keys(body)) {
-      if (k !== 'action' && k !== 'taskId') return fail(res, 400, 'timerInvalidRequest', `Unknown field: ${k}`);
+      if (k !== 'action' && k !== 'taskId' && k !== 'decision') return fail(res, 400, 'timerInvalidRequest', `Unknown field: ${k}`);
     }
     if (body.action !== 'start' && body.action !== 'stop') return fail(res, 400, 'timerInvalidRequest', 'action must be start or stop');
     if (body.taskId !== undefined && (typeof body.taskId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(body.taskId))) {
@@ -14090,16 +14138,26 @@ async function handleApi(req, res, url) {
     if (body.action === 'start' && body.taskId === undefined) return fail(res, 400, 'timerInvalidRequest', 'start requires a taskId');
     if (body.action === 'stop' && body.taskId !== undefined)
       return fail(res, 400, 'timerInvalidRequest', 'stop takes no taskId — the running timer is workspace-scoped');
+    if (body.decision !== undefined && body.decision !== 'keep' && body.decision !== 'discard') {
+      return fail(res, 400, 'timerInvalidRequest', 'decision must be keep or discard');
+    }
     /* Timer entries are attributed to a REAL membership (T-143-02 parity:
        identity is never fabricated) — the super-access synthetic
        membership carries member_id = null and never runs timers. */
     if (ctx.membership.member_id == null) return fail(res, 403, 'timeEntryForbidden', 'Timers need a real workspace membership');
-    const timerOutcome = body.action === 'start' ? await timerStart(ctx, body.taskId) : await timerStop(ctx);
+    const timerOutcome = body.action === 'start' ? await timerStart(ctx, body.taskId) : await timerStop(ctx, body);
     if (timerOutcome.workspaceMissing) return fail(res, 404, 'workspaceNotFound', 'Workspace not found');
     if (timerOutcome.taskMissing) return fail(res, 404, 'timerTaskNotFound', 'Task not found');
     if (timerOutcome.archived) return fail(res, 400, TIME_ERR.archived, 'That project is archived');
     if (timerOutcome.none) return fail(res, 409, 'timerNotRunning', 'No timer is running in this workspace');
-    const timerOut = { timer: timerPayload(timerOutcome.started ?? timerOutcome.stopped) };
+    if (timerOutcome.overCap) {
+      return fail(res, 400, 'timerOverCap', 'This timer ran past the 24-hour cap — keep the time (logs at most 24h) or discard it', {
+        timer: timerPayload(timerOutcome.row),
+        minutes: timerOutcome.spanMinutes,
+        decision: ['keep', 'discard'],
+      });
+    }
+    const timerOut = { timer: timerPayload(timerOutcome.started ?? timerOutcome.stopped ?? timerOutcome.abandoned) };
     if (timerOutcome.stopped) {
       timerOut.timer.status = 'stopped';
       if (timerOutcome.minutes !== undefined) timerOut.timer.minutes = timerOutcome.minutes;

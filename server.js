@@ -14173,6 +14173,37 @@ async function handleApi(req, res, url) {
   }
   /* TIMER-ROUTE-END */
 
+  /* =====================================================================
+     ADM-02 (phase 172-03): the instance-admin effective admission policy
+     read — the first route in the NEW /api/admin namespace (D-06). Payload
+     minimization IS the security story (D-05/T-172-09): booleans plus the
+     two resolved domain lists as plain arrays, derived from the boot-frozen
+     SIGNUP_DOMAINS / INVITE_DOMAINS Sets via isWildcardList — never a fresh
+     env re-parse. Tri-state mapping: null (door off) and an empty Set
+     (deny-all) both report { allowed: false, domains: [] }; the wildcard
+     Set passes the '*' sentinel through verbatim; a real list is emitted
+     sorted. No email, no member data, nothing else on the wire — and
+     /api/config is deliberately NOT widened (D-06/T-172-11 custody).
+     Authz (T-172-10): anonymous/unauthenticated → keyed 404 (no namespace
+     oracle — workspace-viewer redaction parity); authenticated
+     non-instance-admin → keyed 403 via the D-112 isInstanceAdmin flag gate
+     (DB flag only). sameOrigin is deliberately waived here: a read-only GET
+     with no state change has no CSRF surface — recorded plan deviation from
+     the shared route skeleton (pattern-compliance note, D-06 discretion).
+     ===================================================================== */
+  const admissionPolicyMatch = pathname.match(/^\/api\/admin\/admission-policy$/);
+  if (admissionPolicyMatch && method === 'GET') {
+    const actor = await currentUser(req);
+    if (!actor) return fail(res, 404, 'notFound', 'Not found');
+    if (!isInstanceAdmin(actor)) return fail(res, 403, 'operatorOnly', 'Only the instance operator can do that');
+    const listShape = domains => {
+      if (!domains || domains.size === 0) return { allowed: false, domains: [] };
+      if (isWildcardList(domains)) return { allowed: true, domains: ['*'] };
+      return { allowed: true, domains: [...domains].sort() };
+    };
+    return json(res, 200, { signup: listShape(SIGNUP_DOMAINS), invite: listShape(INVITE_DOMAINS) });
+  }
+
   /* VIS-04 (D-50-7): the per-project "members may invite guests" toggle.
      Admin/owner-only by workspace rank (a project lead who is a plain member
      cannot flip it); default OFF everywhere. */

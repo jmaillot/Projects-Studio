@@ -2530,7 +2530,7 @@
   "a11y.timerStart": "Démarrer le minuteur sur {name}",
   "a11y.timerStop": "Arrêter le minuteur",
   "a11y.timerBar": "Minuteur en cours sur {name}",
-  "toast.timerStarted": "Minuteur démarré sur « {title} »",
+  "toast.timerStarted": "Minuteur démarré sur « {title} »",
   "toast.timerStopped": "Minuteur arrêté — {duration} enregistrées",
   "toast.timerDiscarded": "Minuteur abandonné — aucun temps enregistré",
   "task.timerAbandoned": "Minuteur abandonné — a dépassé 24 h",

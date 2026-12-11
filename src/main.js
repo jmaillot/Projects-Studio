@@ -58,6 +58,13 @@ import './actions/teams.js';
    only this import (handlers register on arrival, long before boot's
    first network round-trip resolves). */
 import('./actions/subtasks.js').catch(() => {});
+/* [172-02] the timer actions ride a pre-warmed lazy chunk — the 65-04
+   subtasks remedy (main.js carries only this import; the handlers
+   register on arrival, long before boot's first render). They cannot
+   ride the eager graph: timer-button.js is reached through
+   render/task-list while actions.js is still mid-evaluation, and an
+   A-assignment there would hit the A TDZ (full-suite-caught). */
+import('./actions/timer.js').catch(() => {});
 /* [66-02 D-13] the template actions ride a pre-warmed lazy chunk — the
    65-03 subtask-move remedy; the entry chunk carries only this import. */
 import('./actions/templates.js').catch(() => {});

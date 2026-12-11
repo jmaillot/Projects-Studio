@@ -51,7 +51,7 @@ export const runningTimerTaskId = () => (barTimer ? barTaskId : '');
 
 const barTick = () => {
   if (document.hidden) return; // visible-tab only (WSG-10 shape): a hidden period costs nothing, the next visible tick re-derives from started_at
-  if (S.ui.auth || D().ws?.slug !== barSlug) return stopTimerBar(); // workspace-scoped (SC4): a different workspace's view never keeps the bar
+  if (S.ui.auth || D().ws?.url !== barSlug) return stopTimerBar(); // workspace-scoped (SC4): a different workspace's view never keeps the bar (the store keeps the slug in ws.url — actions.js:3638)
   if (!barTextNode) return stopTimerBar();
   barTextNode.nodeValue = fmtMinutes(Math.max(1, Math.round((Date.now() - barStartedAt) / 60000)));
 };

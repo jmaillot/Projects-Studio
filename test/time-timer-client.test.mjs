@@ -67,11 +67,17 @@ test('timer-button mirrors the chip contract: esc/t/ic imports, frozen data-a + 
   assert.match(button, /data-a="timerStop"/);
   assert.match(button, /data-id="\$\{esc\(/);
   assert.match(button, /aria-label="\$\{esc\(/);
+  // the render module stays pure — the handlers ride src/actions/timer.js
+  // (the actions/subtasks.js lazy-chunk precedent): an A-assignment here would
+  // hit the actions.js cycle while A is still in TDZ (full-suite-caught)
+  assert.doesNotMatch(button, /from '\.\.\/actions\/actions\.js'/);
+  const handlers = src('src/actions/timer.js');
+  assert.match(handlers, /import \{ A \} from '\.\/actions\.js';/);
+  assert.match(handlers, /A\.timerStart = async/);
+  assert.match(handlers, /A\.timerStop = async/);
   // D-02: the start control always calls start — the server stops the running
   // timer implicitly; the UI never asks and never confirms (no confirm dialog)
-  assert.match(button, /A\.timerStart = async/);
-  assert.match(button, /A\.timerStop = async/);
-  assert.doesNotMatch(button, /confirmDlg|confirm\(/);
+  assert.doesNotMatch(handlers, /confirmDlg|confirm\(/);
 });
 
 test('every timeChip row renderer offers the start/stop control beside the time metadata', () => {
@@ -168,7 +174,7 @@ test('teardown clears the interval, removes the listener and the element; go() t
 test('the bar is workspace-scoped — a different workspace never keeps it (SC4)', () => {
   const bar = src('src/components/timer-bar.js');
   assert.match(bar, /barSlug/, 'the bar records the workspace it started in');
-  assert.match(bar, /D\(\)\.ws\?\.slug !== barSlug/, 'a slug mismatch tears the bar down');
+  assert.match(bar, /D\(\)\.ws\?\.url !== barSlug/, 'a slug mismatch tears the bar down (the store keeps the slug in ws.url)');
 });
 
 test('elapsed never drifts across a hidden period — the derivation re-reads started_at each visible tick', () => {
@@ -195,6 +201,7 @@ test('the abandoned-timer flagged note renders in every timer row renderer, chip
   assert.match(button, /export function timerAbandonedFlag\(/, 'the flag renderer is missing');
   assert.match(button, /ic\('flag', 11\)/, 'the flag must be the small flag icon, chip pattern');
   assert.match(button, /taskFlaggedAbandoned\(t0\.id\)/, 'the flag reads the session abandoned registry');
-  assert.match(button, /stopped\.status === 'abandoned'\) noteAbandoned\(/, 'the stop handler registers the abandon');
+  const handlers = src('src/actions/timer.js');
+  assert.match(handlers, /stopped\.status === 'abandoned'\) noteAbandoned\(/, 'the stop handler registers the abandon');
   for (const name of Object.keys(LOCALES)) assert.ok(LOCALES[name]['task.timerAbandoned'], `task.timerAbandoned missing from ${name}`);
 });

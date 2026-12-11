@@ -14,7 +14,7 @@ The milestone's only product-code wave: a server-authoritative start/stop timer 
 ## Implementation Decisions
 
 ### Timer UX (SPA)
-- **D-01:** Row button + fixed bar — a small start/stop button on each task row, and a slim running-timer bar (task name + elapsed) docked at the **bottom** of the workspace view. Reuses the existing task-row and chip patterns (`src/components/time-chip.js` precedent). The bar is visible only within the workspace where the timer started, is torn down on route change, and pauses its per-second text-node update when the tab is hidden (success criterion 4). Elapsed derives from `started_at` — never accumulated from ticks.
+- **D-01:** Row button + fixed bar — a small start/stop button on each task row, and a slim running-timer bar (task name + elapsed) docked at the **bottom** of the workspace view. Reuses the existing task-row and chip patterns (`src/components/time-chip.js` precedent). the existing task-row and chip patterns (`src/components/time-chip.js` precedent). The bar is visible only within the workspace where the timer started, is torn down on route change, and pauses its per-second text-node update when the tab is hidden (success criterion 4). Elapsed derives from `started_at` — never accumulated from ticks.
 - **D-02:** Auto-switch, no confirm — starting a timer on task B while A runs silently stops A (one entry written through the normal stop path) and starts B. One click, no dialog. The server's explicit-switch semantics (success criterion 1) are the contract; the UI never asks.
 
 ### Time entry content

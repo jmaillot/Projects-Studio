@@ -62,12 +62,17 @@ before(async () => {
   // Shape the workspace: one public project, three timer target tasks.
   const live = (await owner.get('/api/workspaces/acme')).data;
   const doc = structuredClone(live.doc);
-  doc.data.projects = [{ id: 'p_timer', key: 'T', name: 'Timer', private: false, members: [ownerMid], lead: ownerMid, teams: [], allowInviteGuests: false }];
-  doc.data.projOrder = ['p_timer'];
+  doc.data.projects = [
+    { id: 'p_timer', key: 'T', name: 'Timer', private: false, members: [ownerMid], lead: ownerMid, teams: [], allowInviteGuests: false },
+    /* 172-09: a second LIVE project — the switch-close target when p_timer is archived mid-run. */
+    { id: 'p_live', key: 'L', name: 'Live', private: false, members: [ownerMid], lead: ownerMid, teams: [], allowInviteGuests: false },
+  ];
+  doc.data.projOrder = ['p_timer', 'p_live'];
   doc.data.tasks = [
     { id: 't_timer_a', project: 'p_timer', title: 'Timer task A', status: 'todo', labels: [], subtasks: [] },
     { id: 't_timer_b', project: 'p_timer', title: 'Timer task B', status: 'todo', labels: [], subtasks: [] },
     { id: 't_timer_c', project: 'p_timer', title: 'Timer task C', status: 'todo', labels: [], subtasks: [] },
+    { id: 't_timer_live', project: 'p_live', title: 'Live task', status: 'todo', labels: [], subtasks: [] },
   ];
   assert.equal((await owner.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);
 
@@ -145,6 +150,22 @@ test('(b) stop writes exactly ONE ordinary empty-note entry dated at the start d
 
 const entriesOf = id => taskEntries(id) || [];
 const backdateOpenTimer = ms => withDb(server.dbPath, db => db.prepare('update time_timers set started_at = ? where status = ?').run(Date.now() - ms, 'open'));
+/* 172-09: direct-doc archive toggle — the doc-PUT funnel's own archived rules
+   would refuse a PUT that archives below admin through the API for edits, and
+   the timer tests need the archived state WITHOUT an entry-shaped write, so
+   the ws doc is rewritten in place. flag=false DELETES the key so a restored
+   project is byte-identical to today's never-archived shape. */
+const setProjectArchived = (pid, flag) =>
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select id, doc from workspaces where id = ?').get(wsId);
+    const doc = JSON.parse(row.doc);
+    const p = (doc.data.projects || []).find(pp => pp?.id === pid);
+    if (!p) throw new Error(`project ${pid} not found`);
+    if (flag) p.archived = true;
+    else delete p.archived;
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), row.id);
+  });
+const memberTimerPost = body => member.post('/api/workspaces/acme/timer', body);
 
 test('(c) minutes = max(1, round(span/60000)) — 90s rounds to 2, a sub-minute stop floors at 1', async () => {
   resetTimers();
@@ -617,6 +638,82 @@ test('(w) lost-insert-race null guard — the re-read is followed by a timerConf
     'the route\u2019s timerPayload call sites are exactly the three guarded shapes — none can receive undefined',
   );
   assert.ok(routeBlock.includes('timerPayload(openRow) : null'), 'the GET\u2019s open row is ternary-guarded');
+});
+
+/* ---- 172-09 Task 1 — CR-02/truth 30: an archived project refuses the ENTRY, never the CLOSE ---- */
+
+test('(x) an archived-project timer closes on stop, switch-close and over-cap keep — no entry, no open row; admins still log', async () => {
+  try {
+    /* 1. STOP-CLOSE: a member's stop on an archived project commits the
+       already-issued 'stopped' flip with NO entry (and no activity row) —
+       never the 400-forever dead end truth 30 named. */
+    resetTimers();
+    assert.equal((await memberTimerPost({ action: 'start', taskId: 't_timer_a' })).status, 200, 'start succeeds while the project is live');
+    setProjectArchived('p_timer', true); /* the admin archives mid-run */
+    const stopRes = await memberTimerPost({ action: 'stop' });
+    assert.equal(stopRes.status, 200, `an archived stop must CLOSE (200), not refuse: ${JSON.stringify(stopRes.data)}`);
+    assert.equal(stopRes.data.timer.status, 'stopped');
+    assert.equal(stopRes.data.timeChanges, undefined, 'no ack — no entry was written');
+    assert.equal(openRows().length, 0, 'zero open rows after an archived stop');
+    const aRows = allRows().filter(r => r.task_id === 't_timer_a');
+    assert.equal(aRows.filter(r => r.status === 'stopped').length, 1);
+    assert.equal(entriesOf('t_timer_a').length, 0, 'no entry fabricated onto the archived project');
+    assert.equal((storedDoc().data.activity || []).filter(a => a.verb === 'loggedTimeOn').length, 0, 'no loggedTimeOn activity row either');
+
+    /* 2. SWITCH-CLOSE: starting a live-project task while A runs on an
+       archived project stops A with no entry and starts B in ONE
+       transaction — the switch never refuses, never leaves A open. The
+       START refusal on the archived project itself is kept (400 archived). */
+    setProjectArchived('p_timer', false); /* part boundary — restore */
+    resetTimers();
+    assert.equal((await memberTimerPost({ action: 'start', taskId: 't_timer_a' })).status, 200);
+    setProjectArchived('p_timer', true);
+    assert.equal((await memberTimerPost({ action: 'start', taskId: 't_timer_b' })).status, 400, 'a START on an archived project still refuses');
+    const switchRes = await memberTimerPost({ action: 'start', taskId: 't_timer_live' });
+    assert.equal(switchRes.status, 200, `the switch away from an archived timer must succeed: ${JSON.stringify(switchRes.data)}`);
+    assert.equal(switchRes.data.timer.taskId, 't_timer_live');
+    assert.equal(switchRes.data.timer.status, 'open');
+    assert.equal(switchRes.data.timeChanges, undefined, 'no entry written for the closed A');
+    const open = openRows();
+    assert.equal(open.length, 1);
+    assert.equal(open[0].task_id, 't_timer_live');
+    const aSwitchRows = allRows().filter(r => r.task_id === 't_timer_a');
+    assert.equal(aSwitchRows.filter(r => r.status === 'stopped').length, 1, 'A was closed by the switch');
+    assert.equal(entriesOf('t_timer_a').length, 0, 'A closed with NO entry');
+
+    /* 3. OVER-CAP KEEP ON AN ARCHIVED PROJECT: the refusal surface is
+       unchanged (400 timerOverCap first), and 'keep' closes with no entry
+       instead of rolling the tx back. */
+    setProjectArchived('p_timer', false); /* part boundary — restore */
+    resetTimers();
+    assert.equal((await memberTimerPost({ action: 'start', taskId: 't_timer_a' })).status, 200);
+    backdateOpenTimer(1500 * 60_000);
+    setProjectArchived('p_timer', true);
+    const capRes = await memberTimerPost({ action: 'stop' });
+    assert.equal(capRes.status, 400);
+    assert.equal(capRes.data.code, 'timerOverCap', 'the over-cap refusal still surfaces first');
+    assert.equal(openRows().length, 1, 'the row is preserved for the decision');
+    const keepRes = await memberTimerPost({ action: 'stop', decision: 'keep' });
+    assert.equal(keepRes.status, 200, `the archived keep must close: ${JSON.stringify(keepRes.data)}`);
+    assert.equal(keepRes.data.timer.status, 'stopped');
+    assert.equal(openRows().length, 0);
+    assert.equal(entriesOf('t_timer_a').length, 0, 'the capped entry is refused too — no entry on the archived close');
+
+    /* 4. ADMIN BOUNDARY (no behaviour change): admins still log the ordinary
+       entry on an archived project — the 143-01 held-project rule untouched. */
+    setProjectArchived('p_timer', false); /* part boundary — restore */
+    resetTimers();
+    assert.equal((await timerPost({ action: 'start', taskId: 't_timer_a' })).status, 200);
+    setProjectArchived('p_timer', true);
+    const adminRes = await timerPost({ action: 'stop' });
+    assert.equal(adminRes.status, 200, `an admin's archived stop still logs: ${JSON.stringify(adminRes.data)}`);
+    assert.ok(Array.isArray(adminRes.data.timeChanges) && adminRes.data.timeChanges.length === 1, 'the ack contract rides');
+    const adminEntries = entriesOf('t_timer_a');
+    assert.equal(adminEntries.length, 1, 'exactly one entry');
+    assert.equal(adminEntries[0].minutes, 1, 'a sub-minute stop floors at 1');
+  } finally {
+    setProjectArchived('p_timer', false); /* never leak an archived project into later cases */
+  }
 });
 
 /* ---- 172-04 Task 3: full-suite gate ---- */

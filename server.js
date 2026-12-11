@@ -4877,7 +4877,13 @@ function timerKeyedError(code, message, status = 400) {
    below admin — the same held-project rule the 143-01 funnel applies).
    Returns { change: null } when the task has left the doc (a deleted task's
    timer closes with NO entry — there is nothing left to attribute the time
-   to). */
+   to) OR when the project was archived below admin (172-09 / CR-02: the
+   archived project refuses the ENTRY, never the CLOSE — a throw here would
+   roll the caller's already-issued 'stopped' row flip back and leave the
+   timer open forever, the dead end the 24h boot sweep later abandons with
+   no entry; D-04's lost-time-over-wrong-entry applies to the archived
+   case). The START refusal (:4942) and the doc-PUT funnel's own archived
+   refusals are deliberately untouched. */
 async function timerWriteStopEntry(doc, open, ctx, { stamp, minutes, cap = false }) {
   const actorTz = (Array.isArray(doc?.data?.members) ? doc.data.members : []).find(m => m?.id === ctx.membership.member_id)?.tz;
   const date = localParts(actorTz, new Date(Number(open.started_at))).date;
@@ -4888,7 +4894,10 @@ async function timerWriteStopEntry(doc, open, ctx, { stamp, minutes, cap = false
   if (!task) return { change: null };
   const project = (Array.isArray(doc?.data?.projects) ? doc.data.projects : []).find(p => p?.id === task.project);
   if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin && project?.archived === true) {
-    throw timerKeyedError(TIME_ERR.archived, 'That project is archived');
+    /* 172-09 / CR-02: refuse the ENTRY, not the CLOSE — identical to the
+       deleted-task return above. The caller's 'stopped' flip commits, the
+       timer closes with no entry; only roles below admin are affected. */
+    return { change: null };
   }
   const entry = canonicalTimeEntry({ minutes: entryMinutes, date, note: '' }, ctx.membership.member_id, stamp);
   if (!entry.id) entry.id = uid();

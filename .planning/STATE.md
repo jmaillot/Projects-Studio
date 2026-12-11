@@ -5,16 +5,16 @@ milestone_name: Everything Carried
 current_phase: 172
 current_phase_name: Start/Stop Timer & Admission Policy Read
 status: executing
-stopped_at: Completed 172-06-PLAN.md
-last_updated: "2026-12-11T16:51:02Z"
+stopped_at: "Completed 172-07-PLAN.md (2 commits: 3ed73d40, 76fe59a4)"
+last_updated: "2026-12-11T17:14:07.618Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 172 execution started
-state_head: ffa5ea0aab0f114f2773171cc273f07fbb87650a
+state_head: 76fe59a43003b56909e7a301c7a4e267746aa6ba
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 8
-  completed_plans: 6
+  completed_plans: 8
   percent: 20
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: 172 (Start/Stop Timer & Admission Policy Read) — EXECUTING
-Plan: 2 of 7
-Status: Ready to execute
-Last activity: 2026-12-11 — Phase 172 execution started
+Phase: 172 (Start/Stop Timer & Admission Policy Read) — EXECUTED (all 7 plans complete; ready for verify)
+Plan: 7 of 7 — complete (172-07 closed WR-01/WR-03/WR-05; verbs pin 89)
+Status: Ready for phase verification
+Last activity: 2026-12-11 — 172-07 executed (hydrate/teardown/a11y gap closure)
 
 Progress: [██░░░░░░░░] 20%
 
@@ -60,6 +60,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 172 P04 | ~17 min | 3 tasks | 2 files |
 | Phase 172 P05 | 12m | 2 tasks | 2 files |
 | Phase 172 P06 | 12m | 2 tasks | 12 files |
+| Phase 172 P07 | ~20 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -73,6 +74,8 @@ Progress: [██░░░░░░░░] 20%
 - Timer MCP tools explicitly deferred (tools/list pin stays 64); timer state never enters the workspace doc
 - [Phase 172]: 172-05: corrected listShape tri-state mapping (null door = fail-open = allowed:true/[]; empty Set = deny-all = false/[]) — off/denyAll distinguished by the allowed boolean alone, no payload widening (D-05 literal)
 - [Phase 172]: 172-06: ack merges live in `src/core/time-ack.js`, a leaf importing NOTHING — api.js never imports store.js (pinned; T-172-23); keep-retry success toasts timerKept, a no-entry stop toasts timerStoppedNoTime (WR-06); switch discard flags the PRE-switch task via runningTimerTaskId(), never the success body; verbs.length stays 88 — the +1 → 89 is 172-07's timerState GET
+- [Phase 172]: 172-07: the abandoned registry RECONCILES to the 172-04 GET list (never accumulates) and clears on every successful start — coherent because the start retires the rows server-side (172-04 step 3), so the next hydrate re-derives the same cleared set
+- [Phase 172]: 172-07: WR-01 closes with go()'s teardown gated on !same && !sameProject — D-01 interpreted (per WR-01 disposition) as 'leaving the project/workspace'; a same-project tab switch keeps the bar. WR-05 closes with the RAW title in the a11y.timerStart interpolation, one escape at render. verbs.length pin now 89 (= api.js call sites; timerState GET is the phase's only net-new)
 
 ### Pending Todos
 
@@ -99,8 +102,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T16:51:02Z
-Stopped at: Completed 172-06-PLAN.md (2 commits: 2a40cc76, 70a64c7d)
+Last session: 2026-12-11T17:13:59.148Z
+Stopped at: Completed 172-07-PLAN.md (2 commits: 3ed73d40, 76fe59a4)
 Resume file: None
 
 ## Operator Next Steps

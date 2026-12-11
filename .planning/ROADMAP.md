@@ -106,12 +106,13 @@ Plans:
   4. Assertions are window-based (the enclosing call/`if` up to its brace, not one physical line) with a failure message that distinguishes "precheck missing" from "call wrapped", so prettier reflow at the configured print width cannot masquerade as an auth bypass
   5. Cross-route isolation is asserted — `x-reminder-token` cannot open the email or backup routes nor vice versa, including the backup pair sharing one env var while rotation stays independently reachable — and every new pin shape is proven to falsify against a preserved bad fixture (the `test/fixtures/pass-token-old-compare.mjs` pattern), with per-file case deltas recorded for the gate row's predicted = observed check
 
-**Plans**: 3 plans
+**Plans**: 4 plans
 
 Plans:
 - [ ] 173-01-PLAN.md — Tracer: reminder-pass pinned end-to-end (source window + weak-fixture falsification + live 404/pass); establishes `routeWindow()` + the byte-identity technique
 - [ ] 173-02-PLAN.md — Source tier complete: email/scheduler/rotation named window cases, the restore-probe fifth case (4+1 statement), the wrapped fixture (SC-4 reflow proof)
 - [ ] 173-03-PLAN.md — Live tier complete: all-route 404 byte-identity + pass-runs, cross-route isolation matrix (backup-pair coupling + rotation independence), webhook entry guard, per-file deltas for QUAL-01
+- [ ] 173-04-PLAN.md — Gap closure (SC-3 unset-env + SC-5 CALL falsification): all-unset live case for all five gates (byte-identical 404), restore-probe missing/wrong/prefix-wrong sweep, preserved call-rewritten fixture + `doesNotMatch` case
 
 ### Phase 174: Reopen Evidence at the Sealed Candidate
 

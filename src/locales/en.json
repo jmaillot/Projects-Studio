@@ -2498,7 +2498,6 @@
   "act.timerKeep": "Keep time",
   "act.timerDiscard": "Discard time",
   "toast.timerStoppedNoTime": "Timer stopped — no time logged",
-  "toast.timerKept": "Timer kept — {duration} logged (24h cap)",
   "task.timerAbandoned": "Timer discarded — ran past 24h",
   "page.field.logTime": "Log time",
   "page.time.section": "Time",

@@ -2498,7 +2498,6 @@
   "act.timerKeep": "Conservar el tiempo",
   "act.timerDiscard": "Descartar el tiempo",
   "toast.timerStoppedNoTime": "Temporizador detenido — no se registró tiempo",
-  "toast.timerKept": "Temporizador conservado — {duration} registrados (límite de 24 h)",
   "task.timerAbandoned": "Temporizador descartado — superó las 24 h",
   "page.field.logTime": "Registrar tiempo",
   "page.time.section": "Tiempo",

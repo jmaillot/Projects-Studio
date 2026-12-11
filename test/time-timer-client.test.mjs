@@ -107,7 +107,6 @@ const TIMER_KEYS = [
   ['toast.timerStopped', ['duration']],
   ['toast.timerDiscarded', []],
   ['toast.timerStoppedNoTime', []],
-  ['toast.timerKept', ['duration']],
 ];
 const LOCALES = { 'en.json': en, 'fr.json': fr, 'es.json': es, 'de.json': de, 'nl.json': nl };
 

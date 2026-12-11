@@ -2538,7 +2538,6 @@
   "act.timerKeep": "Conserver le temps",
   "act.timerDiscard": "Abandonner le temps",
   "toast.timerStoppedNoTime": "Minuteur arrêté — aucun temps enregistré",
-  "toast.timerKept": "Minuteur conservé — {duration} enregistrées (plafond 24 h)",
   "task.timerAbandoned": "Minuteur abandonné — a dépassé 24 h",
   "page.field.logTime": "Saisir du temps",
   "page.time.section": "Temps",

@@ -2498,7 +2498,6 @@
   "act.timerKeep": "Tijd bewaren",
   "act.timerDiscard": "Tijd verwijderen",
   "toast.timerStoppedNoTime": "Timer gestopt — geen tijd geregistreerd",
-  "toast.timerKept": "Timer bewaard — {duration} geregistreerd (24-uurs limiet)",
   "task.timerAbandoned": "Timer verworpen — liep voorbij 24 u",
   "page.field.logTime": "Tijd registreren",
   "page.time.section": "Tijd",

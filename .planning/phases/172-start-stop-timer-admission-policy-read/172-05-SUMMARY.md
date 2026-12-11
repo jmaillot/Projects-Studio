@@ -72,3 +72,9 @@ None.
 
 - T-172-16 (Information Disclosure): mitigated — payload stays booleans + two plain arrays; the no-email negative scan and /api/config custody pins remain green. No new surface beyond the plan's threat model.
 - T-172-17 (Repudiation): mitigated — the misreported `allowed` is corrected (null→true/off, empty→false/denyAll); the old inverted pin is replaced by the truthful pin.
+
+## Self-Check: PASSED
+
+- SUMMARY exists at `.planning/phases/172-start-stop-timer-admission-policy-read/172-05-SUMMARY.md`
+- Commit `ffa5ea0a` (fix) and `26862d28` (docs) verified in `git log`
+- Full suite exit 0 (3619/3585/34 skipped); working tree clean

@@ -4989,8 +4989,13 @@ async function timerStart(ctx, taskId, body = {}) {
         throw timerKeyedError('timerConflict', 'Timer changed elsewhere — retry', 409);
       }
       /* Plain start lost the race: the partial index is the arbiter —
-         return the winner's running timer (SC1), never a second row. */
+         return the winner's running timer (SC1), never a second row. The
+         re-read CAN come back null (the winner stopped between the insert's
+         unique violation and this re-read) — timerPayload(undefined) would
+         500, so a null answers the same coherent 409 the switch path uses
+         (WR-07, 172-04): the client retries against refreshed state. */
       const running = await scope.get('select * from time_timers where workspace_id = ? and user_id = ? and status = ?', [ctx.ws.id, ctx.user.id, 'open']);
+      if (!running) throw timerKeyedError('timerConflict', 'Timer changed elsewhere — retry', 409);
       return { started: running };
     }
     if (ack) ack = await timerCommitDoc(scope, wsRow, doc, stamp, ack);

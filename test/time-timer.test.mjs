@@ -587,3 +587,36 @@ test('(v) a successful start retires that task\u2019s abandoned rows — the rea
 });
 
 /* ---- 172-04 Task 3 ---- */
+
+/* (w) is a SOURCE assertion, not a live race: the plain-start lost race is
+   not deterministically reproducible over HTTP (the winner must stop in the
+   window between the loser's unique violation and its re-read), so the
+   branch is pinned the way the dual-engine DDL contract is — against
+   server.js bytes. */
+test('(w) lost-insert-race null guard — the re-read is followed by a timerConflict throw and no timerPayload call can see undefined (WR-07)', async () => {
+  const serverSrc = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const timerStartSrc = serverSrc.slice(serverSrc.indexOf('async function timerStart('), serverSrc.indexOf('async function timerStop('));
+  assert.ok(timerStartSrc.includes('Plain start lost the race'), 'the lost-race branch region resolved');
+  const raceRegion = timerStartSrc.slice(timerStartSrc.indexOf('Plain start lost the race'));
+  const reReadIdx = raceRegion.indexOf("const running = await scope.get('select * from time_timers where workspace_id = ? and user_id = ? and status = ?'");
+  assert.ok(reReadIdx !== -1, 'the winner re-read is present');
+  const afterReRead = raceRegion.slice(reReadIdx, raceRegion.indexOf('return { started: running };'));
+  assert.ok(
+    /if \(!running\) throw timerKeyedError\('timerConflict',/.test(afterReRead),
+    'a null re-read throws the keyed 409 — never a timerPayload(undefined) 500',
+  );
+  /* No call site in the timer route machinery can receive an undefined row:
+     the route block's two call sites are the overCap-guarded payload and the
+     started/stopped/abandoned outcome chain, and timerStart's own call sites
+     only fire on rows read above. */
+  const routeBlock = serverSrc.slice(serverSrc.indexOf('TIMER-ROUTE-BEGIN'), serverSrc.indexOf('TIMER-ROUTE-END'));
+  const callArgs = [...routeBlock.matchAll(/timerPayload\(([^)]*)\)/g)].map(m => m[1]);
+  assert.deepEqual(
+    callArgs,
+    ['timerOutcome.row', 'timerOutcome.started ?? timerOutcome.stopped ?? timerOutcome.abandoned', 'openRow'],
+    'the route\u2019s timerPayload call sites are exactly the three guarded shapes — none can receive undefined',
+  );
+  assert.ok(routeBlock.includes('timerPayload(openRow) : null'), 'the GET\u2019s open row is ternary-guarded');
+});
+
+/* ---- 172-04 Task 3: full-suite gate ---- */

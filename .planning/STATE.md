@@ -5,16 +5,16 @@ milestone_name: Everything Carried
 current_phase: 172
 current_phase_name: Start/Stop Timer & Admission Policy Read
 status: executing
-stopped_at: "Completed 172-08-PLAN.md (3 commits: c48d09d3, 5d364253, 5c344df4)"
-last_updated: "2026-12-11T20:26:13.612Z"
+stopped_at: "Completed 172-09-PLAN.md (2 commits: ada53431, 1cc80910)"
+last_updated: "2026-12-11T20:40:45.352Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 172 execution started
-state_head: ab539faf0d3cf846ae80a992889e1c523e1f8bf9
+state_head: 1cc80910d6ae2730b1653c6bab016f9abcaabae4
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 10
   percent: 20
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 ## Current Position
 
 Phase: 172 (Start/Stop Timer & Admission Policy Read) — EXECUTING
-Plan: 2 of 10
+Plan: 3 of 10
 Status: Ready to execute
 Last activity: 2026-12-11 — Phase 172 execution started
 
@@ -62,6 +62,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 172 P06 | 12m | 2 tasks | 12 files |
 | Phase 172 P07 | ~20 min | 2 tasks | 9 files |
 | Phase 172 P08 | ~40 min | 3 tasks | 5 files |
+| Phase 172 P09 | ~10 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -79,6 +80,7 @@ Progress: [██░░░░░░░░] 20%
 - [Phase 172]: 172-07: WR-01 closes with go()'s teardown gated on !same && !sameProject — D-01 interpreted (per WR-01 disposition) as 'leaving the project/workspace'; a same-project tab switch keeps the bar. WR-05 closes with the RAW title in the a11y.timerStart interpolation, one escape at render. verbs.length pin now 89 (= api.js call sites; timerState GET is the phase's only net-new)
 - [Phase 172]: 172-08: postHydrate({ timer = true }) is the ONE prefs+timer+views entry funnel; hydrateTimerNow is the lazy .catch-guarded import('./timer.js') (WR-02). The boot branch hydrates prefs+views via postHydrate({ timer: false }) before applyDeepLink and the TIMER via hydrateTimerNow() after it (IN-06) — { timer: false } has exactly one caller. Six funnels ride postHydrate (exact-count pin); pollNotifs is forbidden from it (pin i). verbs.length stays 89.
 - [Phase 172]: 172-08: the hook chain for node:module register() is LIFO — real-timer-bar-loader.mjs must be registered LAST to run FIRST and short-circuit the executable hydrate pin's graph to real modules (realServed cascade Set) before timer-go-loader's path-keyed stubs match; the WR-01 render-graph stubs are untouched.
+- [Phase 172]: 172-09: an archived project refuses the timer ENTRY, not the CLOSE — timerWriteStopEntry's archived branch returns { change: null } (deleted-task precedent), the already-issued 'stopped' flip commits, no entry/no activity row; DELIBERATE semantic change replacing 172-01/172-04's keyed-400 contract (unreachable-in-practice: the throw fired after the row flip and rolled it back, leaving the row open forever). START refusal + five doc-PUT refusals byte-identical; admins still log.
 
 ### Pending Todos
 
@@ -105,8 +107,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T20:26:06.248Z
-Stopped at: Completed 172-08-PLAN.md (3 commits: c48d09d3, 5d364253, 5c344df4)
+Last session: 2026-12-11T20:40:45.302Z
+Stopped at: Completed 172-09-PLAN.md (2 commits: ada53431, 1cc80910)
 Resume file: None
 
 ## Operator Next Steps

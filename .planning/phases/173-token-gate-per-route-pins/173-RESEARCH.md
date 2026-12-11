@@ -632,19 +632,22 @@ decisions — they do not gate planning; they are confirmable at execution and h
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Should the fourth live route (`backup-rotation-pass`) assert a real rotation report, or just a 200?**
    - What we know: rotation needs a task; `runBackupRotationPass` takes `{ now, taskId }`
      `[VERIFIED: server.js:7630-7633]` and returns `report`.
    - What's unclear: whether a bare 200 (no task) suffices to prove "the pass runs" for SC-3, or
      whether the isolation case needs a seeded backup task.
-   - Recommendation: bare 200 + presence of the report's keys proves "the pass ran"; a seeded task is
-     out of scope for a *pin* (rotation semantics are already covered by `test/backup-rotation.test.mjs`).
+   - RESOLVED (173-03 Task 1): a bare 200 does NOT suffice — on a fresh DATA_DIR the gate opening returns the vacuous
+     `{scanned:0,deleted:0,floorHeld:0,tasks:[]}`. The plan seeds a `backup_tasks` row via `withDb`, sends `{ taskId }`,
+     and asserts the non-empty report shape (`scanned >= 1`, `tasks.length >= 1`). Rotation semantics themselves remain
+     covered by `test/backup-rotation.test.mjs`; the pin only asserts the pass ran on the real route.
 
 2. **Does the phase want the webhook pair re-stated in the fifth case, or merely referenced?**
    - What we know: HARD-01 already pins both webhook sites `[VERIFIED: test/pass-token.test.mjs:55-88]`.
-   - Recommendation: reference it in the 4+1 comment; do not duplicate the assertion (duplication rots).
+   - RESOLVED (173-02 Task 2): purely referenced. The fifth case's 4+1 comment states the webhook pair is shape-pinned
+     in HARD-01; the assertion is NOT duplicated (duplication rots).
 
 ---
 

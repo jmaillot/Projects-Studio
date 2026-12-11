@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v3.27
 milestone_name: Everything Carried
-current_phase: 171
-current_phase_name: Carried-Work Discharge & Annotate
-status: verifying
+current_phase: 172
+current_phase_name: Start/Stop Timer & Admission Policy Read
+status: executing
 stopped_at: Phase 172 context gathered
-last_updated: "2026-12-11T07:04:29.076Z"
-last_activity: 2026-12-10
-last_activity_desc: Phase 171 plan 171-01 executed — closure record, AGENTS.md scope, wiki bullets, seed discharge, release identity 3.26.2
-state_head: 1197f0bf4892e7e2f684dbebd1514b046bbfdd8f
+last_updated: "2026-12-11T07:46:43.533Z"
+last_activity: 2026-12-11
+last_activity_desc: Phase 172 execution started
+state_head: d530cda8210b71d30e20c9ff73f30a91f3fd92d8
 progress:
   total_phases: 5
   completed_phases: 1
-  total_plans: 1
+  total_plans: 4
   completed_plans: 1
   percent: 20
 ---
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server, Vite SPA, dual-engine SQLite/Postgres.
-**Current focus:** Phase 171 — Carried-Work Discharge & Annotate
+**Current focus:** Phase 172 — Start/Stop Timer & Admission Policy Read
 
 ## Current Position
 
-Phase: 171 (Carried-Work Discharge & Annotate) — EXECUTING
-Plan: 1 of 1
-Status: Phase complete — ready for verification
-Last activity: 2026-12-10 — Phase 171 execution started
+Phase: 172 (Start/Stop Timer & Admission Policy Read) — EXECUTING
+Plan: 1 of 3
+Status: Executing Phase 172
+Last activity: 2026-12-11 — Phase 172 execution started
 
 Progress: [██░░░░░░░░] 20%
 

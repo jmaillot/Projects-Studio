@@ -69,12 +69,13 @@ Plans:
   4. The SPA offers start/stop on task rows plus a running-timer bar whose elapsed is derived from `started_at` (one text-node update per second, never a `render()`, torn down on route change and paused when the tab is hidden), the bar shows only in the workspace where the timer started, and a timer abandoned past the 1440-minute cap is auto-stopped by the existing boot sweep as `abandoned` with no entry written
   5. New timer action ids join the frozen `TIME_ACTIONS` set with the legacy pin counts byte-stable, new keys land ×5 locales in the same commit, and the instance-admin effective admission policy GET returns booleans/domain lists only — never via anonymous `/api/config`, never an email — with a test pinning both its authz scoping (403/404 for non-instance-admins) and its payload shape
 
-**Plans**: 3 plans
+**Plans**: 1/3 plans executed
 
 Plans:
-- [ ] 172-01-PLAN.md — Timer server core: `time_timers` dual-engine DDL + unique-violation start routes, stop → one ordinary entry via scoped tx + ack contract, boot-sweep abandonment
+- [x] 172-01-PLAN.md — Timer server core: `time_timers` dual-engine DDL + unique-violation start routes, stop → one ordinary entry via scoped tx + ack contract, boot-sweep abandonment
 - [ ] 172-02-PLAN.md — Timer SPA: row button + bottom-docked running bar (D-01/D-02/D-04 UI), api.js adoptRevision, TIME_ACTIONS + ×5 locales
 - [ ] 172-03-PLAN.md — Admission policy GET: new `/api/admin/admission-policy` route with `is_instance_admin` guard and minimized payload, fully test-pinned
+
 **UI hint**: yes
 
 ### Phase 173: Token-Gate Per-Route Pins
@@ -127,7 +128,7 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | Complete | 2026-12-10 |
-| 172. Start/Stop Timer & Admission Policy Read | v3.27 | 0/TBD | Not started | - |
+| 172. Start/Stop Timer & Admission Policy Read | v3.27 | 1/3 | In Progress|  |
 | 173. Token-Gate Per-Route Pins | v3.27 | 0/TBD | Not started | - |
 | 174. Reopen Evidence at the Sealed Candidate | v3.27 | 0/TBD | Not started | - |
 | 175. Integrated Gate Re-Freeze & Release | v3.27 | 0/TBD | Not started | - |

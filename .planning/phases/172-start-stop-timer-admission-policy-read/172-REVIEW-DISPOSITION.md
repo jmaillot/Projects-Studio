@@ -86,12 +86,12 @@ recorded: 2026-12-11T17:59:25.118Z
 | IN-04 | info | open | - |
 | IN-05 | info | open | - |
 | IN-06 | info | open | - |
-| CR-03 | critical | open | - (not in the current review) |
-| WR-03 | warning | open | - (not in the current review) |
-| WR-04 | warning | open | - (not in the current review) |
-| WR-05 | warning | open | - (not in the current review) |
-| WR-06 | warning | open | - (not in the current review) |
-| WR-07 | warning | open | - (not in the current review) |
+| CR-03 | critical | fixed | Fixed by 172-05 (listShape truthfulness) (not in the current review) |
+| WR-03 | warning | fixed | Fixed by 172-07 (hydrate + reconcile abandoned flag) (not in the current review) |
+| WR-04 | warning | fixed | Fixed by 172-04 (sub-cap discard refusal + decision surface 172-06) (not in the current review) |
+| WR-05 | warning | fixed | Fixed by 172-07 (single escape at render) (not in the current review) |
+| WR-06 | warning | fixed | Fixed by 172-06 (honest failure branches) (not in the current review) |
+| WR-07 | warning | fixed | Fixed by 172-04 (409 timerConflict on lost insert) (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

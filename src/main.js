@@ -72,7 +72,7 @@ import './actions/archive.js';
 import './actions/project-time.js';
 import { S, D, hydrateFromServer, resetDirty, consumeLegacyLang, hasPendingChanges, myNotifs, proj, canSee, ensureSeedData, saved } from './core/store.js';
 import { api } from './core/api.js';
-import { A, hydrateNotifPrefs, hydrateViews, refreshMembers } from './actions/actions.js';
+import { A, postHydrate, hydrateTimerNow, refreshMembers } from './actions/actions.js';
 import { toast } from './ui/toast.js';
 import { ROUTE_IDS, render, go } from './shell/render.js';
 import { $ } from './core/utils.js';
@@ -187,8 +187,7 @@ addEventListener('projects:save-error', e => {
         if (!slug) return;
         const res = await hydrateFromServer(slug);
         if (!res.ok) return; // conflict stays; user can retry
-        await hydrateNotifPrefs(); // G-34-6 pin: every hydrate success site adopts prefs
-        await hydrateViews(); // Phase 57: adopt the live view rows alongside the prefs
+        await postHydrate(); // 172-08: a recovery re-read re-adopts prefs, views AND the timer state through the one funnel
         resetDirty();
       },
     });
@@ -204,8 +203,7 @@ addEventListener('projects:save-error', e => {
       if (!slug) return;
       const res = await hydrateFromServer(slug);
       if (!res.ok) return; // conflict stays; unsaved edits still exist
-      await hydrateNotifPrefs(); // G-34-6 pin: every hydrate success site adopts prefs
-      await hydrateViews(); // Phase 57: adopt the live view rows alongside the prefs
+      await postHydrate(); // 172-08: a recovery re-read re-adopts prefs, views AND the timer state through the one funnel
       resetDirty();
     },
   });
@@ -436,8 +434,7 @@ async function seedLegacyLocale() {
     if (!ws.ok) toast(tk('err.wsLoadFailed'), { kind: 'err', ms: 8000 });
     else {
       await seedLegacyLocale();
-      await hydrateNotifPrefs();
-      await hydrateViews();
+      await postHydrate({ timer: false }); // 172-08: prefs+views via the funnel; the timer hydrate is deferred to after applyDeepLink (IN-06)
     } // G-34-6: adopt the stored prefs before the first render
     deepLink = restFromPath;
   }
@@ -446,6 +443,9 @@ async function seedLegacyLocale() {
   else if (h && ROUTE_IDS.includes(h)) S.ui.route = h;
   else S.ui.route = S.prefs.home || 'home';
   if (deepLink) applyDeepLink(deepLink, { replace: true });
+  /* 172-08 (IN-06): the boot-path timer hydrate runs AFTER the deep-link
+     navigation has settled — go()'s teardown cannot eat the fresh bar. */
+  await hydrateTimerNow();
   render();
   if (withServer && S.ui.route === 'members') refreshMembers();
 })();

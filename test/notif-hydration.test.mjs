@@ -43,8 +43,8 @@ function checkSites(src, file) {
   lines.forEach((line, i) => {
     if (!line.includes('hydrateFromServer(') || line.includes('import') || line.includes('function hydrateFromServer')) return;
     const window = lines.slice(i + 1, i + 1 + HYDRATE_WINDOW).join('\n');
-    if (!window.includes('hydrateNotifPrefs(')) {
-      misses.push(`${file}:${i + 1} — hydrateFromServer success site with no hydrateNotifPrefs within ${HYDRATE_WINDOW} lines`);
+    if (!window.includes('hydrateNotifPrefs(') && !window.includes('postHydrate(')) {
+      misses.push(`${file}:${i + 1} — hydrateFromServer success site with no hydrateNotifPrefs/postHydrate within ${HYDRATE_WINDOW} lines`);
     }
   });
   return misses;
@@ -54,10 +54,10 @@ test('(f) G-34-6: hydrateNotifPrefs is exported from actions.js', () => {
   assert.ok(actionsSrc.includes('export async function hydrateNotifPrefs()'), 'actions.js must export hydrateNotifPrefs so main.js boot can call it');
 });
 
-test('(g) G-34-6: main.js imports hydrateNotifPrefs from ./actions/actions.js', () => {
+test('(g) 172-08: main.js imports postHydrate from ./actions/actions.js (172-08: the prefs+timer+views funnel)', () => {
   assert.ok(
-    /import\s*{[^}]*hydrateNotifPrefs[^}]*}\s*from\s*'\.\/actions\/actions\.js'/.test(mainSrc),
-    "main.js must import hydrateNotifPrefs from './actions/actions.js'",
+    /import\s*{[^}]*postHydrate[^}]*}\s*from\s*'\.\/actions\/actions\.js'/.test(mainSrc),
+    "main.js must import postHydrate from './actions/actions.js'",
   );
 });
 
@@ -77,6 +77,7 @@ test('(i) G-34-6: pollNotifs does NOT hydrate prefs (boot-time concern, not a 30
   assert.ok(start !== -1 && end !== -1, 'pollNotifs not found in main.js');
   const pollBody = mainSrc.slice(start, end);
   assert.equal(pollBody.includes('hydrateNotifPrefs'), false, 'pollNotifs must not call hydrateNotifPrefs — prefs hydrate at boot/entry, not on a 30s poll');
+  assert.equal(pollBody.includes('postHydrate'), false, 'pollNotifs must never call postHydrate — a 30s poll must not re-hydrate prefs or remount the running bar');
 });
 
 test('(a) merge(undefined, undefined) returns the D-27-5 all-ON defaults (11 keys, email_comment the only false)', () => {

@@ -4104,24 +4104,40 @@ export async function hydrateNotifPrefs() {
   }
 }
 
+/* 172-08 (WR-02): the LAZY, GUARDED timer hydrate. Lazy dynamic import,
+   cycle-free: timer.js assigns A.timerStart/A.timerStop at module-eval and A
+   is declared at the bottom of this module, so a STATIC import would hit the
+   A TDZ at load and kill the SPA and every client suite. The lazy import
+   rides the same pre-warmed chunk main.js pre-warms (main.js:67) and
+   evaluates only on real workspace entry, long after A is initialized. The
+   .catch is WR-02: a chunk-load rejection must never throw into workspace
+   entry (the previous unguarded inline lazy import in openWorkspace
+   did). */
+export const hydrateTimerNow = () => import('./timer.js').then(m => m.hydrateTimer()).catch(() => {});
+
+/* 172-08 (CR-01): the ONE workspace-entry hydrate funnel. Every SPA
+   workspace-entry funnel calls this ONE function, so a funnel that adopts
+   notif prefs and views necessarily hydrates the timer — the CR-01 root
+   cause was three separate steps wired by hand at seven call sites, and
+   openWorkspace's inline timer import was the only wired one (172-07).
+   Order matters: prefs, then the timer, then views. The `timer` option
+   exists for the ONE funnel whose navigation runs AFTER hydration (the
+   main.js boot deep-link branch, IN-06) — do not add any other caller
+   with it. */
+export async function postHydrate({ timer = true } = {}) {
+  await hydrateNotifPrefs();
+  if (timer) await hydrateTimerNow();
+  await hydrateViews();
+}
+
 export async function openWorkspace(slug) {
   if (!slug) return { ok: false, status: 0, error: t('err.noWorkspace') };
   await flushPending();
   const res = await hydrateFromServer(slug);
   if (!res.ok) return res;
-  await hydrateNotifPrefs(); // G-34-4: adopt the stored prefs before the first render
-  /* 172-07 (TIMER-03/WR-03): hydrate the workspace timer state (running bar +
-     the abandoned registry reconcile). LAZY dynamic import, cycle-free: a
-     STATIC import of timer.js here would evaluate it BEFORE A exists —
-     timer.js assigns A.timerStart/A.timerStop at module-eval and A is
-     declared at the bottom of this module, so a static import would hit the
-     A TDZ at load and kill the SPA and every client suite. The lazy import
-     rides the same pre-warmed chunk main.js pre-warms and evaluates only on
-     real workspace entry, long after A is initialized. hydrateTimer() is
-     silent by construction (try/catch around the read-only GET). */
-  const timer = await import('./timer.js');
-  await timer.hydrateTimer();
-  await hydrateViews(); // Phase 57: adopt the live view rows before the first render
+  /* 172-08: prefs + timer + views through the one funnel (postHydrate);
+     the timer rides hydrateTimerNow's guarded lazy import. */
+  await postHydrate();
   history.replaceState(null, '', `/w/${slug}`);
   S.ui.route = 'home';
   S.ui.params = {};
@@ -4179,8 +4195,7 @@ const awaitTick = async () => {
     /* Soft-enter (finishLogin happy path; research open Q1 resolved pick). */
     const res = await hydrateFromServer(slug);
     if (res.ok) {
-      await hydrateNotifPrefs();
-      await hydrateViews();
+      await postHydrate(); // 172-08: prefs + timer + views through the one funnel
       history.replaceState(null, '', `/w/${slug}`);
       enterApp(t('toast.welcomeTo', { name: api.workspace?.name || slug }));
       return;
@@ -4245,8 +4260,11 @@ async function finishLogin(em, done) {
     if (joinSlug) {
       const joined = await hydrateFromServer(joinSlug);
       if (joined.ok) {
-        await hydrateNotifPrefs(); // G-34-4: adopt the stored prefs before the first render
-        await hydrateViews(); // Phase 57: adopt the live view rows before the first render
+        /* 172-08: prefs + timer + views through the one funnel; the
+           replaceState/enterApp that follow run AFTER the hydrate and their
+           go() targets the route boot already set — `same` is true, no
+           teardown fires (IN-06). */
+        await postHydrate();
         history.replaceState(null, '', `/w/${joinSlug}`);
         enterApp(t('toast.welcomeTo', { name: api.workspace?.name || joinSlug }));
         reportRecoveryBurn();
@@ -4268,8 +4286,7 @@ async function finishLogin(em, done) {
     render();
     return;
   }
-  await hydrateNotifPrefs(); // G-34-4: adopt the stored prefs before the first render
-  await hydrateViews(); // Phase 57: adopt the live view rows before the first render
+  await postHydrate(); // 172-08: prefs + timer + views through the one funnel (the finishLogin normal branch)
   history.replaceState(null, '', `/w/${slug}`);
   S.ui.wantedSlug = null;
   enterApp(t('toast.signedInAs', { name: api.user?.name || em }));
@@ -4455,8 +4472,7 @@ A.doJoin = () => {
       render();
       return;
     }
-    await hydrateNotifPrefs(); // G-34-4: adopt the stored prefs before the first render
-    await hydrateViews(); // Phase 57: adopt the live view rows before the first render
+    await postHydrate(); // 172-08: prefs + timer + views through the one funnel (A.doJoin)
     S.ui.pwNew = '';
     history.replaceState(null, '', `/w/${slug}`);
     enterApp(t('toast.welcomeUser', { name: nm }));
@@ -4518,8 +4534,7 @@ A.doSignup = () => {
       render();
       return;
     }
-    await hydrateNotifPrefs(); // G-34-4: adopt the stored prefs before the first render
-    await hydrateViews(); // Phase 57: adopt the live view rows before the first render
+    await postHydrate(); // 172-08: prefs + timer + views through the one funnel (A.doSignup)
     history.replaceState(null, '', `/w/${slug}`);
     S.ui.af.pw = '';
     enterApp(t('toast.welcomeUser', { name: nm }));

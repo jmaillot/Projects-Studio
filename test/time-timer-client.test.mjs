@@ -468,16 +468,56 @@ test('api.timerState() GETs /api/workspaces/:slug/timer; the hydrate reconciles 
   assert.match(startFn[0], /clearAbandoned\(/, 'A.timerStart must clear the abandoned flag on success (the same start retires the row server-side)');
 });
 
-test('openWorkspace hydrates the timer state through a LAZY dynamic import — no static timer.js import in actions.js (the A-TDZ guarantee)', () => {
+/* 172-08 (CR-01/WR-02/IN-06): ONE hydrate funnel. postHydrate folds prefs +
+   timer + views so a funnel that adopts prefs necessarily hydrates the timer
+   (the 172-07 blind spot was three hand-wired steps at seven call sites).
+   hydrateTimerNow is the LAZY, GUARDED timer carrier (a static timer.js
+   import in actions.js hits the A TDZ; an unguarded import is WR-02). The
+   boot branch hydrates the timer only AFTER applyDeepLink settles (IN-06) —
+   go()'s route teardown would discard a bar mounted before the navigation. */
+test('172-08: one hydrate funnel — postHydrate folds prefs + timer + views in order; openWorkspace and the boot path ride it (TIMER-03/CR-01/WR-02/IN-06)', () => {
   const actions = src('src/actions/actions.js');
-  /* timer.js assigns A.timerStart/A.timerStop at module-eval; A is declared
-     at the BOTTOM of actions.js — a static import would evaluate timer.js
-     while A is in TDZ and crash the SPA and every client suite at load. */
+  const mainSrc = src('src/main.js');
+  /* 1. no static timer.js edge — the A-TDZ guarantee (timer.js assigns
+     A.timerStart/A.timerStop at module-eval; A is declared at the BOTTOM of
+     actions.js, so a static import is a load-time ReferenceError). */
   assert.doesNotMatch(actions, /from '\.\/timer\.js'/, 'a STATIC timer.js import hits the A TDZ — the wire must stay lazy');
+  /* 2. hydrateTimerNow is the lazy AND guarded carrier (WR-02: a chunk-load
+     rejection must never throw into workspace entry). */
+  const now = actions.match(/export const hydrateTimerNow = \(\) => [^\n]+/);
+  assert.ok(now, 'hydrateTimerNow is missing from actions.js');
+  assert.ok(
+    now[0].includes("import('./timer.js')") && now[0].includes('.catch('),
+    'hydrateTimerNow must be the lazy dynamic import wrapped in a catch (WR-02)',
+  );
+  /* 3. postHydrate folds the three hydrates IN ORDER: prefs -> timer -> views. */
+  const ph = actions.match(/export async function postHydrate\([\s\S]*?\n\}/);
+  assert.ok(ph, 'postHydrate is missing from actions.js');
+  const iP = ph[0].indexOf('await hydrateNotifPrefs()');
+  const iT = ph[0].indexOf('await hydrateTimerNow()');
+  const iV = ph[0].indexOf('await hydrateViews()');
+  assert.ok(iP !== -1 && iT !== -1 && iV !== -1 && iP < iT && iT < iV, 'postHydrate must fold prefs, timer and views in that order');
+  /* 4. openWorkspace collapses onto the funnel — no inline timer import left. */
   const ow = actions.match(/export async function openWorkspace\(slug\) \{[\s\S]*?\n\}/);
   assert.ok(ow, 'openWorkspace is missing');
-  assert.match(ow[0], /import\('\.\/timer\.js'\)/, 'openWorkspace must lazily import timer.js');
-  assert.match(ow[0], /hydrateTimer\(\)/, 'openWorkspace must await hydrateTimer after hydrateNotifPrefs');
+  assert.match(ow[0], /await postHydrate\(\);/, 'openWorkspace must ride the postHydrate funnel');
+  assert.doesNotMatch(ow[0], /import\('\.\/timer\.js'\)/, 'openWorkspace must not carry an inline timer import — it rides hydrateTimerNow inside postHydrate');
+  /* 5. the structural invariant: exactly ONE prefs hydrate and ONE views
+     hydrate exist in src/, both inside postHydrate; main.js has none. */
+  assert.equal((actions.match(/await hydrateNotifPrefs\(\)/g) || []).length, 1, 'hydrateNotifPrefs must be called ONLY inside postHydrate — a funnel that skips the timer is the CR-01 regression');
+  assert.equal((actions.match(/await hydrateViews\(\)/g) || []).length, 1, 'hydrateViews must be called ONLY inside postHydrate');
+  assert.equal((mainSrc.match(/await hydrateNotifPrefs\(\)/g) || []).length, 0, 'main.js must not call hydrateNotifPrefs directly — it rides postHydrate');
+  assert.equal((mainSrc.match(/await hydrateViews\(\)/g) || []).length, 0, 'main.js must not call hydrateViews directly — it rides postHydrate');
+  /* 6. the boot ordering (IN-06): the boot branch hydrates prefs+views via
+     postHydrate({ timer: false }) BEFORE the deep-link navigation, and the
+     TIMER hydrate runs only AFTER applyDeepLink settles — go()'s teardown
+     would discard a bar mounted one statement earlier. */
+  const bootP = mainSrc.indexOf('await postHydrate({ timer: false })');
+  const seedP = mainSrc.indexOf('await seedLegacyLocale()');
+  const deepP = mainSrc.indexOf('applyDeepLink(');
+  const timerP = mainSrc.indexOf('await hydrateTimerNow()');
+  assert.ok(bootP !== -1 && seedP !== -1 && bootP > seedP, 'the boot branch must hydrate via postHydrate({ timer: false }) after seedLegacyLocale');
+  assert.ok(deepP !== -1 && timerP !== -1 && deepP < timerP, 'IN-06: the boot timer hydrate must run AFTER applyDeepLink — a bar mounted before the deep-link go() is torn down by the route teardown');
 });
 
 test('WR-01 — a same-project tab switch never reaches stopTimerBar; another project tears the bar down (executable go() pin)', async () => {

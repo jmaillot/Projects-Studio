@@ -5,16 +5,16 @@ milestone_name: Everything Carried
 current_phase: 173
 current_phase_name: Token-Gate Per-Route Pins
 status: executing
-stopped_at: Completed 173-01-PLAN.md
-last_updated: "2026-12-11T22:03:53.570Z"
+stopped_at: Completed 173-02-PLAN.md
+last_updated: "2026-12-11T22:09:06.492Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 173 execution started
-state_head: cdd17a88572f6d1a3bb3e38f84189cee56e0d78e
+state_head: c125b8de4a57816fbe824ed7ffbe5d0c7a533694
 progress:
   total_phases: 5
   completed_phases: 2
   total_plans: 14
-  completed_plans: 12
+  completed_plans: 13
   percent: 40
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 ## Current Position
 
 Phase: 173 (Token-Gate Per-Route Pins) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-12-11 — Phase 173 execution started
 
@@ -65,6 +65,7 @@ Progress: [████░░░░░░] 40%
 | Phase 172 P09 | ~10 min | 2 tasks | 2 files |
 | Phase 172 P10 | 14 min | 3 tasks | 8 files |
 | Phase 173 P01 | 3 min | 3 tasks | 3 files |
+| Phase 173 P02 | 3 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -88,6 +89,9 @@ Progress: [████░░░░░░] 40%
 - [Phase 173]: Falsification case slices the weakened fixture through routeWindow itself (proves pin AND slicer discriminate)
 - [Phase 173]: routeWindow signature is (src, path) so the same helper slices fixture text as well as server.js
 - [Phase 173]: Live header sweep covers missing/wrong/prefix-wrong x-reminder-token — the timing-safe helper's fail-closed paths
+- [Phase 173]: PASS_ROUTES data-driven named cases: the three remaining routes ride one array + new RegExp loop — a future route is a one-line edit
+- [Phase 173]: Wrapped fixture is prettier-ignore protected — prettier (printWidth 160) collapses the reflowed call on any --write pass, which would destroy the reflow-tolerance witness
+- [Phase 173]: Witness asserts discrimination (strict single-line regex doesNotMatch) instead of only commenting it
 
 ### Pending Todos
 
@@ -114,8 +118,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T22:03:53.496Z
-Stopped at: Completed 173-01-PLAN.md
+Last session: 2026-12-11T22:08:56.306Z
+Stopped at: Completed 173-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

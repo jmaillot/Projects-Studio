@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v3.27
 milestone_name: Everything Carried
 current_phase: 172
-current_phase_name: start-stop-timer-admission-policy-read
+current_phase_name: Start/Stop Timer & Admission Policy Read
 status: executing
-stopped_at: "Completed 172-07-PLAN.md (2 commits: 3ed73d40, 76fe59a4)"
-last_updated: "2026-12-11T19:31:22.808Z"
+stopped_at: "Completed 172-08-PLAN.md (3 commits: c48d09d3, 5d364253, 5c344df4)"
+last_updated: "2026-12-11T20:26:13.612Z"
 last_activity: 2026-12-11
 last_activity_desc: Phase 172 execution started
-state_head: 0d9f0c1be7b11197595e0ef3752fd24ad9caf93d
+state_head: ab539faf0d3cf846ae80a992889e1c523e1f8bf9
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 11
-  completed_plans: 8
+  completed_plans: 9
   percent: 20
 ---
 
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: 172 (start-stop-timer-admission-policy-read) — READY TO EXECUTE
-Plan: 7 of 7 — complete (172-07 closed WR-01/WR-03/WR-05; verbs pin 89)
-Status: Ready for phase verification
-Last activity: 2026-12-11 — 172-07 executed (hydrate/teardown/a11y gap closure)
+Phase: 172 (Start/Stop Timer & Admission Policy Read) — EXECUTING
+Plan: 2 of 10
+Status: Ready to execute
+Last activity: 2026-12-11 — Phase 172 execution started
 
 Progress: [██░░░░░░░░] 20%
 
@@ -61,6 +61,7 @@ Progress: [██░░░░░░░░] 20%
 | Phase 172 P05 | 12m | 2 tasks | 2 files |
 | Phase 172 P06 | 12m | 2 tasks | 12 files |
 | Phase 172 P07 | ~20 min | 2 tasks | 9 files |
+| Phase 172 P08 | ~40 min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -76,6 +77,8 @@ Progress: [██░░░░░░░░] 20%
 - [Phase 172]: 172-06: ack merges live in `src/core/time-ack.js`, a leaf importing NOTHING — api.js never imports store.js (pinned; T-172-23); keep-retry success toasts timerKept, a no-entry stop toasts timerStoppedNoTime (WR-06); switch discard flags the PRE-switch task via runningTimerTaskId(), never the success body; verbs.length stays 88 — the +1 → 89 is 172-07's timerState GET
 - [Phase 172]: 172-07: the abandoned registry RECONCILES to the 172-04 GET list (never accumulates) and clears on every successful start — coherent because the start retires the rows server-side (172-04 step 3), so the next hydrate re-derives the same cleared set
 - [Phase 172]: 172-07: WR-01 closes with go()'s teardown gated on !same && !sameProject — D-01 interpreted (per WR-01 disposition) as 'leaving the project/workspace'; a same-project tab switch keeps the bar. WR-05 closes with the RAW title in the a11y.timerStart interpolation, one escape at render. verbs.length pin now 89 (= api.js call sites; timerState GET is the phase's only net-new)
+- [Phase 172]: 172-08: postHydrate({ timer = true }) is the ONE prefs+timer+views entry funnel; hydrateTimerNow is the lazy .catch-guarded import('./timer.js') (WR-02). The boot branch hydrates prefs+views via postHydrate({ timer: false }) before applyDeepLink and the TIMER via hydrateTimerNow() after it (IN-06) — { timer: false } has exactly one caller. Six funnels ride postHydrate (exact-count pin); pollNotifs is forbidden from it (pin i). verbs.length stays 89.
+- [Phase 172]: 172-08: the hook chain for node:module register() is LIFO — real-timer-bar-loader.mjs must be registered LAST to run FIRST and short-circuit the executable hydrate pin's graph to real modules (realServed cascade Set) before timer-go-loader's path-keyed stubs match; the WR-01 render-graph stubs are untouched.
 
 ### Pending Todos
 
@@ -102,8 +105,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T17:13:59.148Z
-Stopped at: Completed 172-07-PLAN.md (2 commits: 3ed73d40, 76fe59a4)
+Last session: 2026-12-11T20:26:06.248Z
+Stopped at: Completed 172-08-PLAN.md (3 commits: c48d09d3, 5d364253, 5c344df4)
 Resume file: None
 
 ## Operator Next Steps

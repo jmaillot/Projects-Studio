@@ -69,24 +69,24 @@ Plans:
   4. The SPA offers start/stop on task rows plus a running-timer bar whose elapsed is derived from `started_at` (one text-node update per second, never a `render()`, torn down on route change and paused when the tab is hidden), the bar shows only in the workspace where the timer started, and a timer abandoned past the 1440-minute cap is auto-stopped by the existing boot sweep as `abandoned` with no entry written
   5. New timer action ids join the frozen `TIME_ACTIONS` set with the legacy pin counts byte-stable, new keys land ×5 locales in the same commit, and the instance-admin effective admission policy GET returns booleans/domain lists only — never via anonymous `/api/config`, never an email — with a test pinning both its authz scoping (403/404 for non-instance-admins) and its payload shape
 
-**Plans**: 3/3 plans executed, 4 gap-closure plans executed (172-04..172-07), 3 gap-closure plans planned (172-08..172-10)
+**Plans**: 8/10 plans executed, 4 gap-closure plans executed (172-04..172-07), 3 gap-closure plans planned (172-08..172-10)
 
 Plans:
 **Wave 1**
 - [x] 172-01-PLAN.md — Timer server core: `time_timers` dual-engine DDL + unique-violation start routes, stop → one ordinary entry via scoped tx + ack contract, boot-sweep abandonment
-- [ ] 172-04-PLAN.md — Gap closure (server, wave 1): `GET /api/workspaces/:slug/timer` timer-state read, over-cap switch keep/discard forwarding, sub-cap discard guard, lost-race 409 (CR-01/WR-03/WR-04/WR-07)
+- [x] 172-04-PLAN.md — Gap closure (server, wave 1): `GET /api/workspaces/:slug/timer` timer-state read, over-cap switch keep/discard forwarding, sub-cap discard guard, lost-race 409 (CR-01/WR-03/WR-04/WR-07)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 172-02-PLAN.md — Timer SPA: row button + bottom-docked running bar (D-01/D-02/D-04 UI), api.js adoptRevision, TIME_ACTIONS + ×5 locales
 - [x] 172-03-PLAN.md — Admission policy GET: new `/api/admin/admission-policy` route with `is_instance_admin` guard and minimized payload, fully test-pinned
-- [ ] 172-05-PLAN.md — Gap closure (admission, wave 2): truthful tri-state `listShape` + per-door mode so a fail-open door never reports `allowed:false` (CR-03)
-- [ ] 172-06-PLAN.md — Gap closure (SPA ack/decision, wave 2): ack `timeChanges` merge so the stop entry survives the next PUT + over-cap keep/discard surface (CR-01/CR-02/WR-02/WR-06)
+- [x] 172-05-PLAN.md — Gap closure (admission, wave 2): truthful tri-state `listShape` + per-door mode so a fail-open door never reports `allowed:false` (CR-03)
+- [x] 172-06-PLAN.md — Gap closure (SPA ack/decision, wave 2): ack `timeChanges` merge so the stop entry survives the next PUT + over-cap keep/discard surface (CR-01/CR-02/WR-02/WR-06)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 172-07-PLAN.md — Gap closure (SPA hydrate/a11y, wave 3): abandoned-flag hydration reconciled to the timer-state GET, WR-01 tab-switch teardown scoping, WR-05 single escape (WR-01/WR-03/WR-05)
+- [x] 172-07-PLAN.md — Gap closure (SPA hydrate/a11y, wave 3): abandoned-flag hydration reconciled to the timer-state GET, WR-01 tab-switch teardown scoping, WR-05 single escape (WR-01/WR-03/WR-05)
 
 **Wave 4** *(gap closure for the verification findings — disjoint files, one round)*
-- [ ] 172-08-PLAN.md — Gap closure (SPA hydrate funnel, wave 4): one `postHydrate()` funnel (prefs + guarded timer + views) wired into all six SPA entry funnels + the boot/409 recovery paths, boot timer hydrate moved after the deep-link navigation, executable mount/reconcile pins (CR-01 truths 25/26, WR-02, IN-06)
+- [x] 172-08-PLAN.md — Gap closure (SPA hydrate funnel, wave 4): one `postHydrate()` funnel (prefs + guarded timer + views) wired into all six SPA entry funnels + the boot/409 recovery paths, boot timer hydrate moved after the deep-link navigation, executable mount/reconcile pins (CR-01 truths 25/26, WR-02, IN-06)
 - [ ] 172-09-PLAN.md — Gap closure (server archived close, wave 4): `timerWriteStopEntry` refuses the ENTRY not the CLOSE (`{ change: null }`), so an archived project's timer always stops/switches-close with no entry and no open row; regression case (x) covers stop-close, switch-close, over-cap keep and the admin boundary (CR-02 truth 30)
 
 **Wave 5** *(blocked on Wave 4 — shares the client suite with 172-08)*
@@ -144,7 +144,7 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | Complete | 2026-12-10 |
-| 172. Start/Stop Timer & Admission Policy Read | v3.27 | 3/3 | In Progress|  |
+| 172. Start/Stop Timer & Admission Policy Read | v3.27 | 8/10 | In Progress|  |
 | 173. Token-Gate Per-Route Pins | v3.27 | 0/TBD | Not started | - |
 | 174. Reopen Evidence at the Sealed Candidate | v3.27 | 0/TBD | Not started | - |
 | 175. Integrated Gate Re-Freeze & Release | v3.27 | 0/TBD | Not started | - |

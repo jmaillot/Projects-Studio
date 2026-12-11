@@ -619,3 +619,56 @@ test('the timer-state hydrate mounts the running bar and reconciles the abandone
     bar.stopTimerBar(); // no interval outlives the test
   }
 });
+
+/* 172-10 (IN-03/IN-01): the hydrate is TOTAL for every body the api layer can
+   hand it — call() returns data=null on an empty or non-JSON 200, so a null
+   body is legal: it must reconcile the registry to empty exactly like an
+   explicit `{ running: null, abandoned: [] }` and mount nothing, never throw
+   into hydrateTimer's catch (which would silently stop the reconcile). And a
+   hydrate reporting the SAME task with a CHANGED started_at remounts the bar
+   through startTimerBar (which stops first — D-02), so the elapsed readout
+   always re-derives from the server's current epoch after a server-side
+   restart, never from a stale one. The createElement counter is the
+   remount witness: one element per mount, never two. */
+test('172-10: hydrateTimerState survives a null body and remounts on a changed started_at (IN-03/IN-01)', async () => {
+  const bar = await import('../src/components/timer-bar.js');
+  const { S } = await import('../src/core/store.js');
+  S.ui.auth = null;
+  const realCreate = document.createElement;
+  let mounts = 0;
+  document.createElement = () => {
+    mounts++;
+    return goEl();
+  };
+  try {
+    /* IN-03 — totality: no argument, a partial object and null are all legal. */
+    assert.doesNotThrow(() => bar.hydrateTimerState(null), 'a null body (an empty/non-JSON 200) must not throw — it means nothing is open');
+    assert.doesNotThrow(() => bar.hydrateTimerState(), 'an omitted payload must not throw');
+    assert.equal(bar.runningTimerTaskId(), '', 'a null body mounts nothing');
+    /* IN-03 — a null body reconciles the registry to empty, exactly like an
+       explicit empty list: a previously-flagged id loses its flag. */
+    bar.hydrateTimerState({ running: null, abandoned: ['t_flag'] });
+    assert.equal(bar.taskFlaggedAbandoned('t_flag'), true, 'setup: the explicit list flags the id');
+    bar.hydrateTimerState(null);
+    assert.equal(bar.taskFlaggedAbandoned('t_flag'), false, 'a null body must RECONCILE the registry to empty — the flag cannot survive a nothing-open report');
+    /* IN-01 — setup: mounting the running task creates exactly one element. */
+    const before = mounts;
+    bar.hydrateTimerState({ running: { taskId: 't_restart', startedAt: 1 } });
+    assert.equal(mounts - before, 1, 'setup: mounting the running bar creates exactly one element');
+    assert.equal(bar.runningTimerTaskId(), 't_restart');
+    /* IN-01 — no-op: same task, same epoch → no remount (the Number()
+       coercion means a string form must not defeat the equality check and
+       force a needless remount on every hydrate). */
+    bar.hydrateTimerState({ running: { taskId: 't_restart', startedAt: 1 } });
+    assert.equal(mounts - before, 1, 'same task, same epoch: the hydrate is a no-op — no second element');
+    /* IN-01 — remount: same task, CHANGED server epoch → the bar remounts
+       (through startTimerBar, which stops first — never a second bar), so
+       the elapsed readout re-derives from the server's current started_at. */
+    bar.hydrateTimerState({ running: { taskId: 't_restart', startedAt: 600001 } });
+    assert.equal(mounts - before, 2, 'a changed started_at on the same task must REMOUNT the bar — the stale epoch must not survive the hydrate');
+    assert.equal(bar.runningTimerTaskId(), 't_restart', 'the remount replaces the bar — exactly one live bar, never two');
+  } finally {
+    document.createElement = realCreate;
+    bar.stopTimerBar(); // no interval outlives the test
+  }
+});

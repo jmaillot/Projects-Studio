@@ -67,15 +67,29 @@ export const clearAbandoned = taskId => {
    time the next hydrate runs, the GET's list no longer names that id, and
    re-deriving the set from it yields the same cleared state. The reconcile
    is not a second opinion — it is the same fact arriving later. */
-export function hydrateTimerState({ running, abandoned } = {}) {
+export function hydrateTimerState(state = {}) {
+  /* Total for every body the api layer can hand it (172-10 IN-03): call()
+     returns data=null on an empty or non-JSON 200, so no argument, a partial
+     object and null are all legal. A null body is treated as "nothing open":
+     it reconciles the registry to empty and mounts nothing, instead of
+     throwing a TypeError that hydrateTimer's catch would swallow — which
+     silently stopped the reconcile. */
+  const { running, abandoned } = state || {};
   const next = new Set();
   for (const id of abandoned || []) if (id) next.add(id);
   abandonedTasks.clear();
   for (const id of next) abandonedTasks.add(id);
   if (running?.taskId) {
-    /* already showing THIS task's timer: do nothing — a remount would reset
-       the interval for no visible change (D-01). */
-    if (runningTimerTaskId() === running.taskId) return;
+    /* already showing THIS task's timer at THIS server epoch: do nothing — a
+       remount would reset the interval for no visible change (D-01).
+       172-10 (IN-01): the compare also covers barStartedAt — a hydrate that
+       reports the same task with a NEW started_at (a server-side restart)
+       falls through to startTimerBar, which stops and remounts (D-02), so
+       the elapsed readout re-derives from the server's current epoch instead
+       of keeping a stale one until a full remount. Number() coercion is
+       deliberate: the GET sends a number, but a string form must not defeat
+       the equality check and force a needless remount on every hydrate. */
+    if (runningTimerTaskId() === running.taskId && barStartedAt === Number(running.startedAt)) return;
     startTimerBar({ slug: D().ws?.url || '', taskId: running.taskId, title: task(running.taskId)?.title || running.taskId, startedAt: running.startedAt });
   } else if (runningTimerTaskId()) {
     /* the just-hydrated state says nothing is open but this session still

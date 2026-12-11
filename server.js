@@ -4809,7 +4809,7 @@ async function sweepStaleRestoreRuns({ nowMs = now() } = {}) {
 /* =====================================================================
    TIMER (Phase 172, 172-01, TIMER-01/TIMER-02/TIMER-04, D-02/D-03/D-04) —
    the server-authoritative start/stop timer. The route half lives beside
-   the time-export routes (TIMER-ROUTE below); these are the module-level
+   the export routes (TIMER-ROUTE below); these are the module-level
    mechanics it rides. Non-negotiables:
    - Timer state lives ONLY in time_timers rows (never the workspace doc,
      SC3/T-172-04) — but a STOP writes its entry INTO the doc's task,

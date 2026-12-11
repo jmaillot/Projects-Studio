@@ -172,3 +172,21 @@ test('reminder-pass: its own window carries the unset-env precheck THEN passToke
     "reminder-pass: CALL WRAPPED OR REWRITTEN — the guard must call passTokenOk(req.headers['x-reminder-token'], process.env.REMINDER_TEST_TOKEN) with the header FIRST and the env SECOND, inside this route's window",
   );
 });
+
+test('the PRECHECK pin rejects the precheck-dropped fixture — the source pin discriminates (gate-weakened)', () => {
+  const fixture = fs.readFileSync(new URL('./fixtures/pass-token-gate-weakened.mjs', import.meta.url), 'utf8');
+  // The fixture is server-SHAPED: the same route window, sliced the same way.
+  const win = routeWindow(fixture, '/api/internal/reminder-pass');
+  // It still CALLS the helper — only the precheck is gone. This is exactly
+  // the bypass shape SC-4's PRECHECK-MISSING message guards against.
+  assert.match(
+    win,
+    /!passTokenOk\(\s*req\.headers\['x-reminder-token'\]\s*,\s*process\.env\.REMINDER_TEST_TOKEN\s*\)/,
+    'the weakened fixture must keep the passTokenOk call — it weakens ONLY the precheck',
+  );
+  assert.doesNotMatch(
+    win,
+    /!\s*process\.env\.REMINDER_TEST_TOKEN\s*\|\|/,
+    'the weakened fixture DROPS the unset-env precheck — the PRECHECK pin must go red on it (falsification proof, SC-5)',
+  );
+});

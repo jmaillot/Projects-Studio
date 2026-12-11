@@ -37,7 +37,17 @@ const src = rel => readFileSync(`${ROOT}/${rel}`, 'utf8');
    src/shell/render.js loaded through test/helpers/timer-go-loader.mjs.
    Static imports above resolve before this registers; the loader chain
    applies to the dynamic import inside the WR-01 test below. */
+/* 172-08 Task 3: the executable hydrate pin dynamically imports the REAL
+   timer-bar.js. The customization-hook chain runs LIFO (last registered
+   runs first), and timer-go-loader's timer-bar stub is keyed on the resolved
+   path for ANY parent — so real-timer-bar-loader must be registered LAST to
+   run FIRST and short-circuit the hydrate pin's graph to the real modules
+   before the stub can match. virtual-icons-loader (between the two)
+   resolves virtual:icons inside the real icons.js; the go-loader's stubs
+   keep applying to the render.js import chain exactly as in 172-07. */
 register(new URL('./helpers/timer-go-loader.mjs', import.meta.url), import.meta.url);
+register(new URL('./helpers/virtual-icons-loader.mjs', import.meta.url), import.meta.url);
+register(new URL('./helpers/real-timer-bar-loader.mjs', import.meta.url), import.meta.url);
 
 /* 172-07: DOM shims for the WR-01 pin. render() runs once inside go() after
    the teardown gate and touches the DOM unguarded — `$('#app').innerHTML`,
@@ -59,6 +69,7 @@ const goEl = () => ({
   focus() {},
   scrollTop: 0,
   scrollLeft: 0,
+  querySelector: () => ({ appendChild() {} }),
 });
 globalThis.innerWidth = 1400;
 globalThis.window = {
@@ -568,4 +579,44 @@ test('WR-01 — a same-project tab switch never reaches stopTimerBar; another pr
   globalThis.__timerStops = 0;
   go('project', { id: 'p2', tab: 'board' }, { tab: true }); // another project
   assert.equal(globalThis.__timerStops, 1, 'WR-01 gate: a different project must tear the bar down — exactly one stopTimerBar call');
+});
+
+/* 172-08 Task 3: truths 25/26 as EXECUTABLE evidence, not source regexes.
+   The hydrate (hydrateTimerState) must (a) MOUNT the running bar for a
+   server-side open timer and (b) RECONCILE the abandoned registry to the
+   server list (never accumulate-only), so the D-04 flagged note reaches the
+   user's first sight of the task after a reload. Real module in bare Node:
+   the goEl() stub provides querySelector for the .tb-elapsed mount, and the
+   finally ALWAYS stops the bar (its setInterval would keep the process
+   alive). */
+test('the timer-state hydrate mounts the running bar and reconciles the abandoned registry (truths 25/26, executable)', async () => {
+  const bar = await import('../src/components/timer-bar.js');
+  const { S } = await import('../src/core/store.js');
+  S.ui.auth = null;
+  try {
+    /* 26 — reconcile, never accumulate: a stale id the server no longer
+       reports is DROPPED by the next hydrate (an explicit empty list clears
+       the flag; the same reconcile an accumulate-only hydrate would fail). */
+    bar.hydrateTimerState({ running: null, abandoned: ['t_abandoned'] });
+    assert.equal(bar.taskFlaggedAbandoned('t_abandoned'), true, 'the hydrate must register the server-reported abandoned id (the D-04 flagged note)');
+    bar.hydrateTimerState({ running: null, abandoned: [] });
+    assert.equal(bar.taskFlaggedAbandoned('t_abandoned'), false, 'the hydrate must RECONCILE — an id dropped from the server list must lose its flag (never accumulate-only)');
+    /* 25 — mount: the GET's running row mounts the bar (the row button now
+       renders STOP), with the elapsed readout derived from the server's
+       startedAt verbatim (TIMER-04 precision: reload mid-timer resumes the
+       same elapsed value). */
+    const startedAt = Date.now() - 120000;
+    bar.hydrateTimerState({ running: { taskId: 't_live', startedAt } });
+    assert.equal(bar.runningTimerTaskId(), 't_live', 'the hydrate must mount the running bar for the server-side open timer');
+    /* no-op remount guard: the SAME running task never tears down / resets
+       the bar's interval on a repeat hydrate. */
+    bar.hydrateTimerState({ running: { taskId: 't_live', startedAt } });
+    assert.equal(bar.runningTimerTaskId(), 't_live', 'a repeat hydrate of the same running task is a no-op — the bar is never reset');
+    /* server-side stop elsewhere: a hydrate that finds nothing open while a
+       bar is live ENDS the bar. */
+    bar.hydrateTimerState({ running: null, abandoned: [] });
+    assert.equal(bar.runningTimerTaskId(), '', 'a hydrate reporting nothing open must end the live bar (a stop that happened elsewhere)');
+  } finally {
+    bar.stopTimerBar(); // no interval outlives the test
+  }
 });

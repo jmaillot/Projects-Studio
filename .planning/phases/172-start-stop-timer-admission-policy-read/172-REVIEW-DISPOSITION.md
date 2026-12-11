@@ -5,67 +5,76 @@ titles: json
 findings:
   - id: CR-01
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "Timer state is hydrated only on a workspace *switch*, never on page load or login — a running timer has no bar after F5"
   - id: CR-02
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "Stopping (or switching away from) a timer whose project was archived is an unrecoverable dead-end — the row stays `open` and every retry 400s"
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`toast.timerKept` is dead i18n — its translation and its test pin assert a toast no code ever renders"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "The lazy `import('./timer.js')` in `openWorkspace` is unguarded — a chunk-load failure throws into workspace entry"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: fixed
     title: "`hydrateTimerState` ignores a changed `startedAt` for the same task — a stale elapsed readout"
   - id: IN-02
     severity: info
-    disposition: open
+    disposition: fixed
     title: "`mergeTimeAck` calls `.some` on `doc.activity` before the `Array.isArray` guard"
   - id: IN-03
     severity: info
-    disposition: open
+    disposition: fixed
     title: "`hydrateTimerState(null)` throws — the `= {}` default does not cover a `null` body"
   - id: IN-04
     severity: info
-    disposition: open
+    disposition: skipped
+    reason: "advisory, deliberately not taken (documented in 172-10 SUMMARY)"
     title: "`pendingRetry` keeps dead state and is never cleared when the decision modal is dismissed"
   - id: IN-05
     severity: info
-    disposition: open
+    disposition: skipped
+    reason: "advisory, deliberately not taken (documented in 172-10 SUMMARY)"
     title: "A sub-cap `discard` is a 400 on `stop` but a silent normal stop on `start`-switch"
   - id: IN-06
     severity: info
-    disposition: open
+    disposition: acknowledged
+    reason: "documented as a precondition (IN-06 extended) — safe under current invariants"
     title: "`openWorkspace` resets the route to `home`, but a caller that then navigates elsewhere tears down the freshly hydrated bar"
   - id: CR-03
     severity: critical
-    disposition: open
+    disposition: fixed
+    reason: "resolved by plan 172-05"
     title: "`/api/admin/admission-policy` reports the opposite of the effective policy when a door is unset"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
+    reason: "resolved by plan 172-07"
     title: "The D-04 abandoned flag is unreachable, and the boot sweep's discards are invisible to every client"
   - id: WR-04
     severity: warning
-    disposition: open
+    disposition: fixed
+    reason: "resolved by plan 172-04"
     title: "`decision:'discard'` is accepted on a sub-cap stop and throws away real time"
   - id: WR-05
     severity: warning
-    disposition: open
+    disposition: fixed
+    reason: "resolved by plan 172-07"
     title: "`a11y.timerStart` is double-escaped"
   - id: WR-06
     severity: warning
-    disposition: open
+    disposition: fixed
+    reason: "resolved by plan 172-06"
     title: "The stop toast claims a duration that was never logged when the task is gone"
   - id: WR-07
     severity: warning
-    disposition: open
+    disposition: fixed
+    reason: "resolved by plan 172-04"
     title: "`timerStart` can answer with no timer object → 500"
 open: 16
 total: 16

@@ -1,0 +1,6 @@
+[warn] test/helpers/real-timer-bar-loader.mjs
+[warn] test/helpers/timer-go-loader.mjs
+[warn] test/notif-hydration.test.mjs
+[warn] test/time-timer-client.test.mjs
+[warn] test/time-timer.test.mjs
+[warn] Code style issues found in 5 files. Run Prettier with --write to fix.

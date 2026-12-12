@@ -1,0 +1,21 @@
+
+> projects-studio@3.27.0 lint
+> eslint .
+
+
+/home/jmaillot/Projects/Projects-Studio/test/fixtures/pass-token-gate-weakened.mjs
+  11:5  error  Parsing error: 'return' outside of function
+
+/home/jmaillot/Projects/Projects-Studio/test/fixtures/pass-token-gate-wrapped.mjs
+  25:5  error  Parsing error: 'return' outside of function
+
+/home/jmaillot/Projects/Projects-Studio/test/time-timer-client.test.mjs
+  185:31  error  Spaces are hard to count. Use {2}  no-regex-spaces
+  458:32  error  Spaces are hard to count. Use {2}  no-regex-spaces
+
+/home/jmaillot/Projects/Projects-Studio/test/time-timer.test.mjs
+  31:5  error  'memberMid' is assigned a value but never used  no-unused-vars
+
+✖ 5 problems (5 errors, 0 warnings)
+  2 errors and 0 warnings potentially fixable with the `--fix` option.
+

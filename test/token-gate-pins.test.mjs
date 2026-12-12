@@ -36,6 +36,84 @@ test('reminder-pass: unset REMINDER_TEST_TOKEN → 404 byte-identical to an unkn
   }
 });
 
+/* SC-3 gap closure (173-04): the unset-env half pinned for EVERY gate, not just
+   reminder-pass. ONE server with all five *_TEST_TOKEN keys explicitly undefined
+   (startServer strips undefined keys, so the tokens are ABSENT, never the string
+   "undefined") — email-pass, backup-scheduler-pass, backup-rotation-pass, the
+   webhook-pass ENTRY guard and restore-probe must each 404 with a body
+   BYTE-IDENTICAL to the unknown-path 404: a status-only check would pass even if
+   the body leaked a distinguishing field. reminder-pass already has its own
+   unset case above and is not re-pinned here. */
+test('all-unset: email/scheduler/rotation/webhook entry + restore-probe → 404 byte-identical to an unknown path (no oracle)', async () => {
+  const srv = await startServer({
+    env: {
+      REMINDER_TEST_TOKEN: undefined,
+      EMAIL_TEST_TOKEN: undefined,
+      BACKUP_TEST_TOKEN: undefined,
+      WEBHOOK_TEST_TOKEN: undefined,
+      RESTORE_TEST_TOKEN: undefined,
+    },
+  });
+  try {
+    const unknown = await call(srv.base, UNKNOWN);
+    assert.equal(unknown.status, 404, 'the unknown path must 404');
+    for (const path of [
+      '/api/internal/email-pass',
+      '/api/internal/backup-scheduler-pass',
+      '/api/internal/backup-rotation-pass',
+      '/api/internal/webhook-pass',
+    ]) {
+      const r = await call(srv.base, path);
+      assert.equal(r.status, 404, `POST ${path} with its env unset must 404 like any unknown route`);
+      assert.equal(r.text, unknown.text, `the ${path} unset-env 404 body is byte-identical to the unknown-path 404 — no existence oracle (ASVS V4)`);
+    }
+    const restore = await call(srv.base, '/api/internal/restore-probe');
+    assert.equal(restore.status, 404, 'POST /api/internal/restore-probe with its env unset must 404 like any unknown route');
+    assert.equal(restore.text, unknown.text, 'the restore-probe unset-env 404 body is byte-identical to the unknown-path 404 — no existence oracle (ASVS V4)');
+  } finally {
+    await srv.stop();
+  }
+});
+
+/* SC-3 gap closure, second missing item (173-04): with RESTORE_TEST_TOKEN SET,
+   the missing/'wrong'/correct-prefix-wrong-suffix x-restore-token shapes — the
+   timing-safety leak shapes the isolation matrix never sends (it only sends
+   FOREIGN headers, never a malformed version of the route's OWN header) — must
+   all 404 byte-identical to the unknown path. The body carries a REAL action
+   ({action:'lockRow'}) so the ONLY possible 404 cause is the header: if the gate
+   leaked, the lockRow action would answer 200, not 404. restore-probe's gate is
+   the plain `!==` outlier (server.js:7646) — the sweep pins that it refuses
+   these shapes exactly like the passTokenOk gates refuse theirs, with the same
+   'Not found' body and NOT the post-gate 'Unknown probe action' body (that
+   distinction is already asserted in the isolation-matrix case below). */
+test('restore-probe armed: missing/wrong/prefix-wrong x-restore-token → 404 byte-identical to an unknown path (no oracle)', async () => {
+  const RESTORE = 'restore-sweep-token';
+  const srv = await startServer({ env: { RESTORE_TEST_TOKEN: RESTORE } });
+  try {
+    /* Byte identity is per-server: re-fetch the unknown-path 404 on THIS spawn. */
+    const unknown = await call(srv.base, UNKNOWN);
+    assert.equal(unknown.status, 404, 'the unknown path must 404');
+    for (const bad of [undefined, 'wrong', `${RESTORE}x`]) {
+      const r = await call(srv.base, '/api/internal/restore-probe', {
+        headers: bad === undefined ? {} : { 'x-restore-token': bad },
+        body: JSON.stringify({ action: 'lockRow' }),
+      });
+      assert.equal(
+        r.status,
+        404,
+        `a ${bad === undefined ? 'missing' : 'wrong/prefix-wrong'} x-restore-token with RESTORE_TEST_TOKEN armed must 404 before any action dispatch`,
+      );
+      assert.equal(
+        r.text,
+        unknown.text,
+        `the restore-probe bad-header 404 body is byte-identical to the unknown-path 404 — NOT the post-gate 'Unknown probe action' body (x-restore-token: ${JSON.stringify(bad ?? null)})`,
+      );
+    }
+  } finally {
+    await srv.stop();
+  }
+});
+
 test('reminder-pass: correct token runs the pass (200 with emitted/digests); missing/wrong/prefix-wrong header still 404s', async () => {
   const TOKEN = 'reminder-pin-token';
   const srv = await startServer({ env: { REMINDER_TEST_TOKEN: TOKEN } });

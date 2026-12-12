@@ -36,3 +36,15 @@ This block is committed ALONE, before any measurement. It is never edited after 
 | `npx eslint .` exits non-zero or produces output | **OWNER CHECKPOINT** — record output verbatim, NO `eslint --fix`, NO agent sweep (a sweep would move product bytes and break SC5) |
 
 Conversion of any failure into new work is an owner decision, not an executor action. This phase may not move product or test bytes.
+
+## 1. Ordering (SC5: the predeclaration predates the measurements)
+
+The predeclaration block (§0) was committed alone as `b59659bb90ef8f4b196e049db35d85f76f7ba9e7` — the first commit ever to touch this file — carrying `authoredAt: 2026-12-12T22:28:57Z` and no observation. Every section below carries an `observedAt` strictly later than that `authoredAt`, and the commit history of this file (predeclaration first, append-only rows after) is the ordering proof, not prose.
+
+## 2. Wiki verdict re-seal — the 4 v3.17 adjudications
+
+observedAt: 2026-12-12T22:31:20Z — measured at HEAD `a3a5b720c145501962b0c74375462f3a7b01d826`.
+
+| # | Item (v3.17 wording) | Verdict | Live evidence (file:line at a3a5b720c145501962b0c74375462f3a7b01d826) | Pin |
+|---|---|---|---|---|
+| a | switcherTarget export | live — do not delete | `src/core/wiki-site.js:76` — `export function switcherTarget(slug, fromLang, pagesOtherLang) {` | `test/wiki-i18n.test.mjs:36` — `test('switcherTarget returns the same slug in the other language when present', ...)`; `test/wiki-phase-gate.test.mjs:35` — `switcherTarget,` (unchanged from 171's citation, re-measured now) |

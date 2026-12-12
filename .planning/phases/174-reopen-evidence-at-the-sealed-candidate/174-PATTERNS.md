@@ -268,8 +268,10 @@ diff <(sed -n '79,85p' .planning/milestones/v3.24-phases/162-flk-03-owned-listen
 GSD_QUALIFY_EVIDENCE_ROOT=".planning/phases/174-reopen-evidence-at-the-sealed-candidate" \
   node scripts/qualify.mjs <verb> …        # NEVER add --allow-archive-write
 git status --porcelain .planning/milestones/   # must be empty (pre AND post)
-# absence check:
-! grep -rn 'allow-archive-write' .planning/phases/174-reopen-evidence-at-the-sealed-candidate/
+# absence check — the flag must not appear in any RECORDED INVOCATION
+# (manifest + hunt ledger). It legitimately appears in plan prose; the contract
+# is "no task PASSES the flag", not "the token never exists".
+! grep -rn -- '"--allow-archive-write"' .planning/phases/174-reopen-evidence-at-the-sealed-candidate/evidence/
 ```
 
 ### Verification / assertion style (Phase 173 discipline)

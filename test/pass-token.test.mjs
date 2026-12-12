@@ -358,29 +358,63 @@ test('the oidc-clock route window covers the full inline sha256+timingSafeEqual 
     /const\s+clockToken\s*=\s*process\.env\.OIDC_TEST_CLOCK_TOKEN\s*;/,
     'the oidc-clock window must still read the token from the OIDC_TEST_CLOCK_TOKEN env var INSIDE the route — an env read moved or removed breaks the fail-closed shape',
   );
+  /* Exact-two sha256 sites (WR-03/IN-01 gap closure): a single presence
+     match stays green when one hash is dropped, so the BOTH-sides claim
+     is falsified by the count first, then anchored per operand. */
+  const hashes = win.match(/createHash\(\s*'sha256'\s*\)/g) || [];
+  assert.equal(
+    hashes.length,
+    2,
+    'the oidc-clock gate must hash BOTH sides with exactly two createHash(sha256) sites — dropping either hash re-opens the timing side channel while a single-site match would stay green',
+  );
   assert.match(
     win,
-    /createHash\(\s*'sha256'\s*\)/,
-    'the oidc-clock gate must still SHA-256 hash BOTH sides before comparing — dropping the hash re-opens the timing side channel the sha256-then-compare discipline closes',
+    /createHash\(\s*'sha256'\s*\)\s*\.update\(\s*String\(req\.headers\['x-oidc-clock-token'\]/,
+    "one hash site consumes the REQUEST HEADER (String(req.headers['x-oidc-clock-token'] …)) — the header operand must be hashed like the env operand, never compared raw",
+  );
+  assert.match(
+    win,
+    /createHash\(\s*'sha256'\s*\)\s*\.update\(\s*String\(clockToken\)\s*\)/,
+    'the other hash site consumes the ENV TOKEN (String(clockToken)) — both operands of the compare are digests, never raw strings',
   );
   assert.match(
     win,
     /crypto\.timingSafeEqual\(\s*a\s*,\s*b\s*\)/,
     'the oidc-clock digest compare must still run through crypto.timingSafeEqual — a swap to a plain comparison reintroduces response-time token-prefix leakage',
   );
-  assert.match(
-    win,
-    /if\s*\(\s*clockToken\s*\)/,
-    'the unset-env fail-closed guard (if (clockToken)) must stay FIRST in the oidc-clock window — with the env unset the route must behave as if it does not exist',
+  /* Guard-before-compare ordering (WR-03/IN-01 gap closure — was
+     presence-only): the unset-env fail-closed guard must sit BEFORE the
+     compare inside this route's window. */
+  const guardAt = win.indexOf('if (clockToken)');
+  const compareAt = win.indexOf('crypto.timingSafeEqual(');
+  assert.ok(
+    guardAt !== -1,
+    'the unset-env fail-closed guard (if (clockToken)) is present in the oidc-clock window — with the env unset the route must behave as if it does not exist',
+  );
+  assert.ok(compareAt !== -1, 'the timingSafeEqual compare is present in the oidc-clock window');
+  assert.ok(
+    guardAt < compareAt,
+    'the unset-env guard (if (clockToken)) must stay FIRST, strictly before the timingSafeEqual compare — a compare reached with the env unset would read undefined instead of failing closed',
   );
   assert.match(
     win,
     /fail\(\s*res,\s*404,\s*'notFound',\s*'Not found'\s*\)/,
     'an unset or wrong oidc-clock token must stay a bare 404 (notFound/Not found) — any distinguishable response becomes a token-existence oracle',
   );
+  /* Both operand orders (WR-03 gap closure), anchored on comparison
+     operators and built from one raw-string constant so the two
+     patterns cannot drift. A bare = is deliberately NOT matched: a
+     benign local read of the header (const given = req.headers[…] || '')
+     is legitimate and must not red. */
+  const HEADER = String.raw`req\.headers\['x-oidc-clock-token'\]`;
   assert.doesNotMatch(
     win,
-    /=+\s*req\.headers\['x-oidc-clock-token'\]/,
-    'the oidc-clock token must NEVER be compared with ===/== against the header — a plain compare would reintroduce the timing side channel the sha256+timingSafeEqual design removes',
+    new RegExp(`${HEADER}\\s*(?:===|!==|==|!=)`),
+    'oidc-clock: the header must not be compared with a plain operator (header LEFT) — req.headers[…] !== clockToken is the sibling restore-probe regression shape and must red this pin',
+  );
+  assert.doesNotMatch(
+    win,
+    new RegExp(`(?:===|!==|==|!=)\\s*${HEADER}`),
+    'oidc-clock: the header must not be compared with a plain operator (header RIGHT) — clockToken === req.headers[…] reopens the timing side channel and must red this pin',
   );
 });

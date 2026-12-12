@@ -321,3 +321,22 @@ test('routeWindow is brace-bounded: the reminder window covers the full route an
   // A nonexistent path fails loudly, never silently returns a wrong window.
   assert.throws(() => routeWindow(SERVER, '/api/internal/definitely-not-a-route'), 'a nonexistent route path must make routeWindow throw');
 });
+
+/* ----------------------------------------------------------------------- *
+ * Phase 176 (DEBT-02) — W-3: routeWindow() only slices the
+ * `pathname === '<path>'` shape. The ADM-02 route already uses
+ * `pathname.match(/^…$/)` (server.js), so that limitation is pinned here
+ * as CONTRACT: a match-shaped gate surfaces as the documented clear
+ * throw — naming the route — never a silent wrong-window slice. The
+ * slicer itself is untouched (DEBT-02: coverage widened, contract
+ * unchanged).
+ * ----------------------------------------------------------------------- */
+
+test('routeWindow rejects a pathname.match-shaped gate with a clear throw (W-3)', () => {
+  // The REAL ADM-02 path, not a synthetic string: the case documents the live tree.
+  assert.throws(
+    () => routeWindow(SERVER, '/api/admin/admission-policy'),
+    /route \/api\/admin\/admission-policy not found in server\.js/,
+    'a match-shaped gate must fail LOUDLY with the named route rather than silently slice the wrong bytes — this clear throw is the documented routeWindow limitation the v3.27 integration check records (W-3)',
+  );
+});

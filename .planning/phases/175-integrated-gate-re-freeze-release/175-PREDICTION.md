@@ -29,9 +29,9 @@ disagreed, so no attribution halt (D-12's stop condition) fired.
 carry zero skips and pass-token gained no skip), stated BEFORE the full-suite run:
 `3576 + 9 + 23 + 24 + 7 + 9 = 3648 tests / 3614 pass / 0 fail / 34 skipped`
 
-**Observed full-suite quadruple** (`node --test` at the gate row): [filled after the gate row exists]
+**Observed full-suite quadruple** (`node --test` at the gate row — run 2, candidate `da66fe9e7a4c1985524d3421f2e633cc03c1f6d5`): **3648 tests / 3614 pass / 0 fail / 34 skipped**
 
-- `predicted == observed`: [yes/no — every axis]
+- `predicted == observed`: yes (every axis — run 2's row footer `tests 3648 / pass 3614 / fail 0 / skipped 34`; the skip multiset reconciles at 34 names, digest `7b68e6aa…`, allowance +2/−1 `ok: true`, zero problems; D-06 EMPTY. Run 1's red lint/format verdict is recorded in the addendum — its test leg already matched this prediction exactly.)
 
 ## Addendum — candidate re-pin after the D-14 halt (run 1 red, owner-authorized fix)
 

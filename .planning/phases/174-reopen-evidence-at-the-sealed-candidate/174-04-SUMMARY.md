@@ -25,12 +25,12 @@ metrics:
   tasks: 2
 status: complete
 plan_head_before: 5866445d
-plan_head_after: TBD
-commits: 2
+plan_head_after: c31f6bbe
+commits: 1
 actuals:
   tokens: 3500
   tasks: 2
-  commits: 2
+  commits: 1
 ---
 
 # Phase 174 Plan 04: Phase-Closing Proof Bundle — Summary
@@ -43,8 +43,8 @@ actuals:
 
 | Task | Result | Commit |
 |---|---|---|
-| 1 — Post-run archive snapshot + proof bundle | PREFLIGHT §4b appended (post snapshot, empty); all six proofs measured green | (Task 1 commit) |
-| 2 — Phase artifacts commit | `.planning`-only docs(174) commit; product/test/package paths clean; NO release tag (tag-exempt per AGENTS.md — belongs to Phase 175) | (Task 2 commit) |
+| 1 — Post-run archive snapshot + proof bundle | PREFLIGHT §4b appended (post snapshot, empty); all six proofs measured green | c31f6bbe |
+| 2 — Phase artifacts commit | `.planning`-only docs(174) close commit (SUMMARY finalized); product/test/package paths clean; NO release tag (tag-exempt per AGENTS.md — belongs to Phase 175) | this commit |
 
 ### Proof bundle (each: command → measured output)
 
@@ -149,3 +149,9 @@ None — plan executed exactly as written. All proofs passed on first run.
 None.
 
 ## Self-Check: PASSED
+
+- FOUND: `.planning/phases/174-reopen-evidence-at-the-sealed-candidate/174-04-SUMMARY.md`
+- FOUND: `.planning/phases/174-reopen-evidence-at-the-sealed-candidate/174-PREFLIGHT.md` (§4 pre + §4b post, both empty)
+- FOUND: commit c31f6bbe (Task 1 — proof bundle + post snapshot)
+- FOUND: PROOF_BUNDLE_OK / ARCHIVE_UNTOUCHED / BYTES_NEUTRAL from the plan's automated verify (run verbatim)
+- Measured vs `plan_head_before` 5866445d: plan HEAD after Task 1 = c31f6bbe; only the two declared files modified under the phase dir.

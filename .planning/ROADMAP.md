@@ -106,20 +106,20 @@ Plans:
   4. Assertions are window-based (the enclosing call/`if` up to its brace, not one physical line) with a failure message that distinguishes "precheck missing" from "call wrapped", so prettier reflow at the configured print width cannot masquerade as an auth bypass
   5. Cross-route isolation is asserted — `x-reminder-token` cannot open the email or backup routes nor vice versa, including the backup pair sharing one env var while rotation stays independently reachable — and every new pin shape is proven to falsify against a preserved bad fixture (the `test/fixtures/pass-token-old-compare.mjs` pattern), with per-file case deltas recorded for the gate row's predicted = observed check
 
-**Plans**: 4 plans
+**Plans**: 4/4 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 173-01-PLAN.md — Tracer: reminder-pass pinned end-to-end (source window + weak-fixture falsification + live 404/pass); establishes `routeWindow()` + the byte-identity technique
+- [x] 173-01-PLAN.md — Tracer: reminder-pass pinned end-to-end (source window + weak-fixture falsification + live 404/pass); establishes `routeWindow()` + the byte-identity technique
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 173-02-PLAN.md — Source tier complete: email/scheduler/rotation named window cases, the restore-probe fifth case (4+1 statement), the wrapped fixture (SC-4 reflow proof)
+- [x] 173-02-PLAN.md — Source tier complete: email/scheduler/rotation named window cases, the restore-probe fifth case (4+1 statement), the wrapped fixture (SC-4 reflow proof)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 173-03-PLAN.md — Live tier complete: all-route 404 byte-identity + pass-runs, cross-route isolation matrix (backup-pair coupling + rotation independence), webhook entry guard, per-file deltas for QUAL-01
+- [x] 173-03-PLAN.md — Live tier complete: all-route 404 byte-identity + pass-runs, cross-route isolation matrix (backup-pair coupling + rotation independence), webhook entry guard, per-file deltas for QUAL-01
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 173-04-PLAN.md — Gap closure (SC-3 unset-env + SC-5 CALL falsification): all-unset live case for all five gates (byte-identical 404), restore-probe missing/wrong/prefix-wrong sweep, preserved call-rewritten fixture + `doesNotMatch` case
+- [x] 173-04-PLAN.md — Gap closure (SC-3 unset-env + SC-5 CALL falsification): all-unset live case for all five gates (byte-identical 404), restore-probe missing/wrong/prefix-wrong sweep, preserved call-rewritten fixture + `doesNotMatch` case
 
 ### Phase 174: Reopen Evidence at the Sealed Candidate
 
@@ -158,7 +158,7 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 |-------|-----------|----------------|--------|-----------|
 | 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | Complete | 2026-12-10 |
 | 172. Start/Stop Timer & Admission Policy Read | v3.27 | 10/10 | Complete    | 2026-12-11 |
-| 173. Token-Gate Per-Route Pins | v3.27 | 0/TBD | Not started | - |
+| 173. Token-Gate Per-Route Pins | v3.27 | 4/4 | In Progress|  |
 | 174. Reopen Evidence at the Sealed Candidate | v3.27 | 0/TBD | Not started | - |
 | 175. Integrated Gate Re-Freeze & Release | v3.27 | 0/TBD | Not started | - |
 

@@ -3,13 +3,13 @@ gsd_state_version: "1.0"
 milestone: v3.27
 milestone_name: Everything Carried
 current_phase: 173
-current_phase_name: token-gate-per-route-pins
+current_phase_name: Token-Gate Per-Route Pins
 status: executing
 stopped_at: Completed 173-03-PLAN.md
-last_updated: "2026-12-11T23:36:27.854Z"
-last_activity: 2026-12-11
+last_updated: "2026-12-11T23:58:00.461Z"
+last_activity: 2026-12-12
 last_activity_desc: Phase 173 execution started
-state_head: 68115bc39c9fea1877cff04572eb477de01b808b
+state_head: e4aa6f1a59a680bee23611865764501ecb0b27cf
 progress:
   total_phases: 5
   completed_phases: 2
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: 173 (token-gate-per-route-pins) — READY TO EXECUTE
-Plan: 3 of 3
-Status: Ready to execute
-Last activity: 2026-12-11 — Phase 173 execution started
+Phase: 173 (Token-Gate Per-Route Pins) — EXECUTING
+Plan: 1 of 4
+Status: Executing Phase 173
+Last activity: 2026-12-12 — Phase 173 execution started
 
 Progress: [████░░░░░░] 40%
 

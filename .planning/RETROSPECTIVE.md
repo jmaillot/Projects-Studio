@@ -975,6 +975,44 @@
 - Sessions: 1 day (2026-12-10), three executor waves of delegation + two verifier re-runs
 - Notable: 55+ phase-scoped commits, nearly all `.planning` evidence in the close; the only product-adjacent code diffs were test pins and version surfaces — the milestone was deliberately a closure milestone.
 
+## Milestone: v3.27 — Everything Carried
+
+**Shipped:** 2026-12-12
+**Phases:** 5 (171–175) | **Plans:** 22 (1/10/4/4/3)
+
+### What Was Built
+- Phase 171 — carried-work discharge with zero product bytes: release-tagging rule scoped to code-bearing pushes (AGENTS.md amendment), v3.18 eslint "accepted errors" recorded as already repaired, all v3.17 wiki-debt items adjudicated against the tree (dead `switcherTarget` pinned, not deleted), admission evidence walk seed discharged, MAIL_REPLY_TO implemented in the mailer.
+- Phase 172 — the milestone's only product code: server-authoritative workspace timer ({running, abandoned} GET, guarded start/stop/switch with over-cap keep/discard modal, abandoned-row retirement) plus the admission-policy read with the tri-state fix (unset fail-open truthfully `{allowed: true, domains: []}` vs deny-all `{allowed: false, domains: []}`).
+- Phase 173 — every `passTokenOk` route pinned with named window-shaped regression cases (19 source-tier + 7 live-tier), including a proven-to-falsify precheck-dropped fixture and a reflow-wrapped prettier witness — test-only, `server.js` byte-identical.
+- Phase 174 — FLK-03 reopen attempt at the sealed candidate: 13 predeclared cells re-run into a fresh ledger, all exits 0 — **terminal bounded negative re-affirmed**; D89-01 closed record-only with the join disclosed. Byte-neutrality proven vs candidate pin.
+- Phase 175 — integrated gate re-freeze: run 1 red on lint/format (D-14 halt, owner-authorized fix batch `da66fe9e`), run 2 green — **3648/3614/0/34 == prediction**, digest `7b68e6aa…`, D-06 EMPTY, sealed tree byte-identical (1,273 files). Release v3.27.0 tagged, docker-publish success.
+- Milestone close: Nyquist retroactive audit 4/5 compliant + 1 partial acknowledged (172-02-02 human-flow backstop); audit-first path; all debt rows acknowledged at close — nothing open after the seal.
+
+### What Worked
+- Seal economics as the organizing principle: the byte-stability ladder (no product bytes → all product bytes → test counts → evidence → one gate run) kept exactly one gate re-freeze for the whole milestone.
+- Audit-first close (third consecutive milestone): the tech-debt verdict landed before any archive mutation.
+- The D-14 halt at the gate's first red run — halt, owner authorization, one fix batch, one re-run — resolved lint/format hygiene without masking and without weakening a single assertion.
+- Retroactive Nyquist validation of all 5 phases by parallel auditors honoring the byte freeze (classify-only, no test generation) turned the standing `VALIDATION.md drafts` gap into a filled record.
+
+### What Was Inefficient
+- The gate's first run was red on lint/format — the hygiene gate could have been run cheaply at plan time before the instrumented run.
+- Phase 172 needed 10 plans (the largest phase of recent milestones); the timer scope grew through review-fix folds (WR/IN rows) mid-phase.
+- 171/172 verification statuses read `stale` at close (covered source moved after their verifications) — accepted via the 175 full-suite gate at the shipped bytes rather than re-verification rounds.
+
+### Patterns Established
+- Seal economics: order phases by bytes-moved, not by feature grouping — one gate run per milestone.
+- D-14 halt protocol: gate red → append-only halt record → owner-authorized fix batch → single re-run. No masking, no retag.
+- Retroactive Nyquist with byte-freeze constraint: gaps classified manual-only, never test-generated post-seal.
+
+### Key Lessons
+- Predicted == observed (3648/3614/0/34) is the honest re-freeze signature — same proof as v3.26, now twice consecutive.
+- A sealed tree is an asset worth protecting: every post-seal need (Nyquist, audit refresh, close edits) was served by `.planning`-only edits, zero product bytes moved after the tag.
+- Closing with "nothing open" is achievable when every debt row gets an explicit disposition (acknowledged, deferred with owner routing, or fixed) rather than silence.
+
+### Cost Observations
+- Sessions: ~3 days (2026-12-10 → 12-12), five executor waves via delegation (isolation degraded to `none` on fork-base divergence — plans ran sequentially by choice, not conflict).
+- Notable: 22 plans, one gate run (two executions for the D-14 fix), zero product bytes after Phase 172.
+
 ## Cross-Milestone Trends
 
 
@@ -982,6 +1020,7 @@
 
 | Milestone | Sessions | Phases | Key Change |
 |-----------|----------|--------|------------|
+| v3.27 Everything Carried | ~3 days | 5 | Audit-first closeout (tech_debt verdict, 0 blockers) + retroactive Nyquist 4/5 compliant with byte-freeze honored. Seal-economics ladder kept the milestone to one gate re-freeze (one D-14 halt + fix batch). Gate green at predicted==observed 3648/3614/0/34. All debt rows acknowledged at close — nothing open after the seal. |
 | v3.26 Fix the Candidates | 1 day | 3 | Verified closeout with audit-first path (5/5 seams, 4/4 reqs); post-release patch (v3.26.1) staled 2 digests → re-verified honestly at close; two verifier digest-computation failures caught by the `verification.fingerprint` verb (third consecutive milestone). Gate re-frozen at observed==predicted 3576/3542/0/34. |
 | v3.22 Wiki UX Gaps & Flake Chase | 2 days | 6 | Verified closeout — the four verification-carried phases (148-151) were retroactively verified by parallel verifiers at close after the owner chose verify-first over override; all six passed with tool-computed digests. Audit found one real test-only defect (the D-89 fork-probe silo) — repaired, smoke-proven against committed call sites, and recorded verdict-preservingly in three VERIFICATION files. First milestone with an owner adjudication recorded as a structured VERIFICATION override (the main-run D-89 red). |
 | v3.13 Sweep Fix & Picker Design | 1 day | 2 | Verified closeout after the fact — both phases shipped green with no VERIFICATION.md, so the close wrote them from transcript evidence. Two of the three audit items were inherited `human_needed` reports from v3.5, resolved with real vsftpd/samba containers rather than another acknowledgment. First milestone where the fingerprint pair (`covered_files` + `covered_digest`) was computed with `verification.fingerprint` at write time — a lone `covered_files` reads `stale` forever. |
@@ -1002,6 +1041,7 @@
 
 | Milestone | Tests | Coverage | Zero-Dep Additions |
 |-----------|-------|----------|-------------------|
+| v3.27 Everything Carried | 3648 node:test (was 3576) | server-authoritative timer suite (guarded start/stop/switch, abandoned retirement, admission-policy tri-state read), per-route token-gate pins (19 source + 7 live, falsifying fixture + prettier reflow witness), FLK-03 13-cell fresh evidence ledger, byte-identity seals (1,273 files) | 0 |
 | v3.13 Sweep Fix & Picker Design | 2829 node:test | sweep throw path (UPDATE-then-INSERT both windows, guarded record + guarded notify), D-06 overlap ×20 isolated, picker aria/keyboard contract, `.pk` cascade guards in both themes, three-tab column parity | 0 |
 | v2.7 Installable App (PWA) | 1809 node:test + e2e (banner matrix) | sw.js sha256 + call-site contract pins, PNG IHDR dimension/alpha contract, manifest field freeze, banner DOM/cooldown/boundary suite (real-build entry-delta gate), fixture-locale auto-ship proof | 0 |
 | v2.6 Exports Verification (Test 11) | 1737 node:test + 140 e2e | 3-level export fixture suite (MSPDI OutlineLevel/Summary/DFS, xlsx/CSV), Timeline rowOff EMU guard (≤190500), inner-chip-content alignment e2e (List/My Tasks/depth-2), frozen-file 2-level regression diffs | 0 |

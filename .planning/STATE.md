@@ -2,38 +2,36 @@
 gsd_state_version: "1.0"
 milestone: v3.27
 milestone_name: Everything Carried
-current_phase: 175
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 175 complete — all phases complete
-last_updated: "2026-12-12T13:21:36.613Z"
+last_updated: "2026-12-12T14:55:24.998Z"
 last_activity: 2026-12-12
-last_activity_desc: Phase 175 complete
-state_head: 404f0ba5229511cd988c31085625f40aa6431e67
+last_activity_desc: Milestone v3.27 completed and archived
+state_head: f2e009609806f3f8912a87b635069b287a9d038f
 progress:
   total_phases: 5
   completed_phases: 5
   total_plans: 22
   completed_plans: 22
   percent: 100
+current_phase: 175
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-10)
+See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server, Vite SPA, dual-engine SQLite/Postgres.
-**Current focus:** Phase 175 — Integrated Gate Re-Freeze & Release
+**Current focus:** Awaiting next milestone — v3.27 shipped and sealed (v3.27.0)
 
 ## Current Position
 
-Phase: 175
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-12-12 — Phase 175 complete
-
-Progress: [██████████] 100%
+Phase: Milestone v3.27 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-12 — Milestone v3.27 completed and archived
 
 ## Performance Metrics
 
@@ -132,4 +130,4 @@ Resume file: None
 
 ## Operator Next Steps
 
-- Milestone v3.27 sealed — run `/gsd-complete-milestone` (it writes QUAL-01's REQUIREMENTS flip and PROJECT.md's shipped record, per the D-18 note in MILESTONES.md)
+- Start the next milestone with /gsd-new-milestone

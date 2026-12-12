@@ -1,23 +1,14 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-10 — milestone v3.27 Everything Carried started*
+*Last updated: 2026-12-12 — milestone v3.27 Everything Carried closed*
 
-## Current Milestone: v3.27 Everything Carried
+## Current Milestone: v3.27 Everything Carried — SHIPPED (2026-12-12)
 
-**Goal:** Close out every carried item, dormant seed, and historical candidate from the v3.24–v3.26 era in one sweep — no inherited debt survives the milestone.
-
-**Target features:**
-- Token-gate pin completion — named per-route regression cases for the 5 remaining `passTokenOk` call sites (reminder/email/backup), currently pinned only by MJ-01's general shape check
-- Release-rule amendment — AGENTS.md tagging rule scoped to code-bearing pushes (`.planning`-only pushes exempt)
-- Domain admission rules (SEED-261119-f3w) — shared validator + env vars + JIT hook + localized refusal keys
-- Start/stop timer (SEED-261203-7kp) — timer UX + server-side ticking state (owner-authorized early surfacing)
-- Wiki debt sweep — v3.17 carried documentation debt
-- ESLint-error cleanup — the v3.18 accepted errors resolved rather than accepted
-- FLK-03 / D89-01 reopen attempts — re-run qualification slots with fresh evidence; honest verdict either way (fix landed, or terminal verdict re-affirmed)
-
-**Key context:** FLK-03/D89-01 phases are evidence-first with predicted outcomes stated up front — either verdict acceptable. Both seeds' scope notes ride along. Gate baseline discipline carries: any code change re-freezes via the qualify gate; sealed evidence stays append-only.
+*(The v3.27 planning section is archived — see `milestones/v3.27-ROADMAP.md` and the Current State record below.)*
 
 ## Current State
+
+**v3.27 Everything Carried shipped 2026-12-12** (5 phases, 171–175, 22 plans; milestone audit `tech_debt` — 13/13 requirements, 16/16 integration, 11/11 E2E flows, Nyquist 4/5 compliant + 1 partial acknowledged; 0 blockers). Phase 171 discharged four carried workstreams on measured evidence with zero product bytes (tag rule amendment, eslint record, wiki adjudication, admission evidence walk + MAIL_REPLY_TO cleanup). Phase 172 shipped the milestone's only product code: the server-authoritative workspace timer plus the admission-policy read (TIMER-01..04, ADM-02), including the tri-state fix — unset fail-open truthfully reports `{ allowed: true, domains: [] }` vs deny-all `{ allowed: false, domains: [] }`. Phase 173 pinned every `passTokenOk` route with named window-shaped regression cases — test-only, `server.js` byte-identical (19 source + 7 live tier cases). Phase 174 re-ran the 13 predeclared FLK-03 cells into a fresh ledger — **FLK-03 terminal bounded negative re-affirmed** (gate `qualifyingRed: false`) and **D89-01 record-only** disposition recorded. Phase 175 re-froze the gate at candidate `da66fe9e7a4c…`: run 1 red on lint/format (D-14 halt, owner-authorized fix batch), run 2 green — **3648 tests / 3614 pass / 0 fail / 34 skipped, exit 0 == prediction**, digest `7b68e6aa…`, D-06 EMPTY, sealed 167 tree byte-identical (1,273 files, `1bfb3fbc…`). Release **v3.27.0** tagged on `f67c8f62`; docker-publish run 48976027039 concluded success (image: ghcr.io/jmaillot/projects-studio) recorded verbatim in `175-RELEASE.md`. Deferred to next milestone (acknowledged, non-blocking): WR-01..04 record-accuracy wording + unpinned eslint fixture exemption, route-window gaps W-3/W-4, phase-172 human-flow backstop 172-02-02.
 
 **Phase 173 Token-Gate Per-Route Pins shipped 2026-12-12** (4 plans, gap closure included). Plans 01–03 shipped the per-route window-shaped token-gate pins (pass-token precheck/CALL/source pins, isolation matrix, restore-probe sweep); plan 04 closed the two VERIFICATION gaps (SC-3 unset-env byte-identity for all five gates + restore-probe armed header sweep; SC-5 CALL falsifying fixture `pass-token-gate-call-rewritten.mjs`). Final quadruple **3648 tests / 3614 pass / 0 fail / 34 skipped, exit 0** (predicted == observed); `server.js` byte-identical to `d020ea02` (TEST-ONLY phase); PIN-01 satisfied. Verification re-run post-gap-closure: passed 7/7 must-haves. Advisory (not gaps): WR-07 (CALL case doesn't assert call-presence — hardening `assert.match(win, /passTokenOk\(/)` optional), IN-07 (all-unset case can't catch dropped precheck; covered at source tier). Phase 174 Reopen Evidence at the Sealed Candidate is next (planning).
 
@@ -29,10 +20,10 @@
 
 ## Next Milestone Goals
 
-**Standing candidates after v3.26 (owner routing at next milestone start):**
-- **Honest carried negatives** — FLK-03 (terminal bounded negative; any future same-signature red reopens with fresh evidence), D89-01 (terminal-unmet; trigger consumed — a fresh owner decision is required to reopen).
-- The consumed v3.24 candidates are gone as open work but kept as history: the broken-windows ledger's closed rows (`0 open` across `20 rows`, 6 waived / 14 fixed) live in the v3.26 Current State record above and in `.planning/WINDOWS.md`; the post-closure info findings and webhook inline compare were closed by Phases 168/169; see that record rather than a carried to-do.
-- Seeds dormant: SEED-261203-7kp (start/stop timer — trigger NOT met: needs logged-usage evidence; do not surface early); SEED-261119-f3w (domain admission rules — needs an access-control/invite/SSO milestone).
+**Standing candidates after v3.27 (owner routing at next milestone start):**
+- **Acknowledged v3.27 debt** — WR-01..04 (record-accuracy wording in CHANGELOG, unpinned eslint fixture exemption), W-3/W-4 (routeWindow slicer coverage gaps if route coverage widens), 172-02-02 human-flow backstop (tick/hidden-tab/live timer flows).
+- **Honest carried negatives** — FLK-03 (terminal bounded negative; any future same-signature red reopens with fresh evidence), D89-01 (closed record-only; a fresh owner decision is required to reopen).
+- Seeds: both consumed by v3.27 — SEED-261203-7kp (timer) shipped as Phase 172; SEED-261119-f3w (domain admission) shipped as the Phase 172 policy read.
 - v3.17 wiki debt and v3.18 accepted eslint errors remain historical candidates if owner re-raises them.
 
 ## Milestone v3.23 Leftovers Sweep — SHIPPED (2026-12-07)

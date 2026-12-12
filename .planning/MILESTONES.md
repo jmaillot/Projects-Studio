@@ -2,6 +2,31 @@
 
 ## v3.27 Everything Carried (Shipped: 2026-12-12)
 
+**Phases completed:** 5 phases, 22 plans, 33 tasks
+
+**Key accomplishments:**
+- Workspace-scoped `GET /api/workspaces/:slug/timer` ({running, abandoned}) plus four guarded timer fixes: over-cap switch keep/discard, sub-cap discard refusal, abandoned-row retirement on start, and lost-race 409 — closing CR-01/WR-03/WR-04/WR-07 from 172-VERIFICATION.md.
+- Fixed the inverted tri-state mapping in the admission-policy read — an unset (fail-open) door now truthfully reports `{ allowed: true, domains: [] }` while deny-all keeps `{ allowed: false, domains: [] }`, distinguishing the two with no payload widening (D-05 literal).
+- The stop/switch ack's timeChanges now merge into S.data through a cycle-free leaf (`core/time-ack.js`) so the timer entry survives the next whole-doc PUT — proven by an executable ack → merge → `diffTimeEntries` round trip — and every over-cap refusal resolves through an explicit keep/discard modal that retries with the exact `decision`.
+- The SPA now hydrates the 172-04 timer-state GET on workspace entry — running bar mounts, the abandoned registry reconciles to the server list and clears on a fresh start — while a same-project tab switch keeps the running bar's stop affordance (WR-01) and the start button's accessible name escapes the task title exactly once (WR-05).
+- Every SPA entry (F5, deep link, login/signup/invite) now hydrates the workspace timer through ONE funnel — `postHydrate` folding prefs → timer → views — with the boot path's timer hydrate deliberately sequenced after the deep-link navigation (IN-06) and a bare-Node executable pin proving the hydrate mounts the running bar and reconciles the abandoned registry (truths 25/26, CR-01).
+- An archived project now refuses the timer ENTRY, never the CLOSE — a member's stop, switch-close or over-cap keep on a timer whose project an admin archived mid-run commits the row flip with no entry (D-04), while starts and doc-PUT time edits still refuse below admin and admins still log.
+- The four advisory findings from 172-REVIEW are folded in as shipped work — the dead `toast.timerKept` key and its false-confidence pin deleted from all five catalogues (WR-01), the timer hydrate made total for the api layer's null body (IN-03) and remounting on a changed server `started_at` (IN-01), and the stop-ack merge hardened against a truthy non-array `doc.activity` (IN-02) — each proven by an executable RED→GREEN pin, zero behavioural-contract change (no D-01..D-06 touched, verbs.length still 89).
+- reminder-pass pinned at all three layers — brace-bounded source window with PRECHECK/CALL failure messages, byte-identical 404 no-oracle + live pass-runs, and a proven-to-falsify precheck-dropped fixture — with zero server.js bytes moved.
+- email/scheduler/rotation gates each pinned with named window-based source cases, restore-probe pinned as the documented plain-compare outlier in both directions, and a reflow-wrapped fixture proving the window technique survives prettier — 13 → 18 cases, zero server.js bytes moved.
+- Every gate's live behaviour pinned on the real spawned server — unset → byte-identical 404, bad header → same, correct token → a non-vacuous pass (seeded rotation deletes real runs); the full cross-route isolation matrix holds with the backup pair's deliberate coupling; QUAL-01's predicted quadruple 3645/3611/0/34 was written BEFORE the seal and the observed run matches exactly (suite_exit=0).
+- Every gate's unset-env 404 is now byte-pinned live (one all-unset server, five routes) plus the restore-probe armed-header sweep, and the CALL pin is falsified by a preserved, lint-clean call-rewritten fixture while the wrapped fixture stays a positive witness — both VERIFICATION gaps closed, zero product bytes moved.
+- Owner-ordered clean re-run of the 13 predeclared FLK-03 cells into a fresh ledger `evidence/hunt-rerun.jsonl` — 13/13 executed once each, correct budget accounting (isolates 0→10), all exits 0, zero EADDRINUSE, validated AUDIT_HUNT_OK by the UNMODIFIED validator — superseding the first run's budget overrun.
+- FLK-03 closes `Verdict: terminal bounded negative` re-affirmed (gate row `qualifyingRed: false`, §5 trigger diff-silent vs 162:79-85, fresh 13-cell evidence cited) and D89-01 closes record-only (2026-12-10 decision + `faad086c…` join + no-attempt) — with the L1 instrument finding disclosed outside the verdict.
+- Measured proofs that Phase 174 moved nothing it must not: sealed archive untouched (pre/post, SC-5), zero product/test/package bytes vs candidate pin `4668091a…`, no `--allow-archive-write` in any recorded invocation, audit AUDIT_HUNT_OK, eslint clean, deliverables complete.
+- Four-surface release-identity bump to 3.27.0 with a committed pre-run prediction (3648/3614/0/34), a byte-identical allowance copy-forward, and the sealed 167 listing pinned at 1,273 files / `1bfb3fbc…` — HEAD is the measured candidate.
+- The ordinary gate re-froze the v3.27 baseline — run 1 red on lint/format (D-14 halt, owner-authorized fix batch `da66fe9e`), run 2 green at candidate `da66fe9e7a4c…` with 3648/3614/0/34 == prediction, digest `7b68e6aa…`, D-06 EMPTY, and the sealed 167 tree proven byte-identical (1,273 files, `cmp` silent).
+- v3.27 sealed and released — MILESTONES/STATE/ROADMAP closed against the measured gate row (candidate `da66fe9e7a4c…`, 3648/3614/0/34, predicted == observed), annotated `v3.27.0` tagged on the seal commit `f67c8f62` (`.planning`-only descendant, tagged tree = measured tree), branch + tag pushed, and docker-publish run 48976027039 concluded `success` recorded verbatim.
+
+---
+
+## v3.27 Everything Carried (Shipped: 2026-12-12)
+
 **Phases completed:** 5 phases (171–175), 22 plans, 60 tasks
 
 **Key accomplishments:**

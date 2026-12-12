@@ -82,3 +82,18 @@ None. Both dispositions are complete records; no placeholder text, no unwired da
 - FOUND: `.planning/phases/174-reopen-evidence-at-the-sealed-candidate/174-D89-01-DISPOSITION.md`
 - FOUND: commits 867dd935 (Task 1), f87e59fa (Task 2), 2a430c69 (Task 3)
 - FOUND: exactly one `red-capture-gate`, one `flk03-verdict`, one `d89-01-record` manifest row
+
+## Re-anchor (2026-12-12)
+
+Owner-ordered continuation pass: 174-02's hunt was re-run clean (ledger
+`evidence/hunt-rerun.jsonl`, sha256 `ec5fa5dd…`, 13/13 cells, zero
+EADDRINUSE, budget correct, `AUDIT_HUNT_OK` from the unmodified validator),
+so the evidence citations in `174-FLK03-DISPOSITION.md` and
+`174-FLK03-OPEN-FINDINGS.md` now point at the rerun ledger as the evidence
+of record. **The verdict is unchanged** (`terminal bounded negative`); the
+§5 trigger block remains diff-silent vs 162-DISPOSITION.md:79-85; the
+D89-01 record-only content is untouched (it cites no hunt ledger). Manifest
+row `verdict-reanchor` appended (append-only, supersedes nothing). Checks
+re-run: trigger diff → TRIGGER_DIFF_SILENT; `Verdict:` lines = 1; audit →
+`AUDIT_HUNT_OK`, exit 0. The first-run ledger remains append-only history
+(never deleted or edited; last commit dbffec0d).

@@ -133,7 +133,20 @@ Plans:
   4. The D89-01 record cites the owner decision of 2026-12-10 ("reopen NOT authorized; verdict stands terminal-unmet"), names the consumed trigger (joined `faad086c…`), and closes the seed trail — no attempt is fabricated to satisfy the old wording
   5. Every evidence invocation sets `GSD_QUALIFY_EVIDENCE_ROOT` to this phase's directory and passes no `--allow-archive-write`; afterwards `git status` reports nothing modified under `.planning/milestones/`, so the sealed evidence tree is proven append-only untouched
 
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+**Wave 1**
+- [ ] 174-01-PLAN.md — Owner authorization (13-slot budget: 2 loaded + 11 isolated) + SC-1 predeclaration (verbatim admissibility, anchor-equivalence) + preflight (env, /tmp/opencode crate, pre-run archive snapshot) + manifest spine (candidate-pin, owner-auth rows)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 174-02-PLAN.md — Read-only hunt-ledger validator (diagnostics/flk03-audit.mjs mirroring proof-gate retry/dup-slot checks) + the 13-cell bounded hunt (intent-before-spawn, outcome-after-exit, boring greens included) + hunt-complete attestation
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 174-03-PLAN.md — One FLK-03 verdict (`174-FLK03-DISPOSITION.md`, §5 trigger verbatim on the negative route / fix + regression case on the fix route) + D89-01 record-only disposition (`faad086c…` join, 2026-12-10 decision, no attempt)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 174-04-PLAN.md — Phase-closing proofs: pre/post archive-untouched snapshots, byte-neutrality vs candidate pin, no `--allow-archive-write`, deliverables inventory + audit OK; .planning-only commit (tag-exempt)
 
 ### Phase 175: Integrated Gate Re-Freeze & Release
 

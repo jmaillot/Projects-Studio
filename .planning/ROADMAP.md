@@ -35,7 +35,7 @@ Full detail: [milestones/v3.26-ROADMAP.md](milestones/v3.26-ROADMAP.md) · requi
 - [x] **Phase 171: Carried-Work Discharge & Annotate** - Discharge four carried workstreams on measured evidence — tag rule, ESLint record, wiki adjudication, admission evidence walk — with zero product bytes; plus the carried MAIL_REPLY_TO cleanup (todo 134: implement Reply-To in mailer.js or drop the dead header comment)
 - [x] **Phase 172: Start/Stop Timer & Admission Policy Read** - Ship the milestone's only product code: the server-authoritative timer plus the instance-admin effective admission policy GET (completed 2026-12-11)
 - [x] **Phase 173: Token-Gate Per-Route Pins** - Give every `passTokenOk` route its own named regression case against the settled `server.js` bytes — test-only (completed 2026-12-12)
-- [ ] **Phase 174: Reopen Evidence at the Sealed Candidate** - Attempt the FLK-03 reopen on a predeclared budget and record the D89-01 disposition, at the final candidate
+- [x] **Phase 174: Reopen Evidence at the Sealed Candidate** - Attempt the FLK-03 reopen on a predeclared budget and record the D89-01 disposition, at the final candidate (completed 2026-12-12)
 - [ ] **Phase 175: Integrated Gate Re-Freeze & Release** - Seal the ordinary gate once, reconcile the skip allowance, then tag and publish the release
 
 ## Phase Details
@@ -133,7 +133,7 @@ Plans:
   4. The D89-01 record cites the owner decision of 2026-12-10 ("reopen NOT authorized; verdict stands terminal-unmet"), names the consumed trigger (joined `faad086c…`), and closes the seed trail — no attempt is fabricated to satisfy the old wording
   5. Every evidence invocation sets `GSD_QUALIFY_EVIDENCE_ROOT` to this phase's directory and passes no `--allow-archive-write`; afterwards `git status` reports nothing modified under `.planning/milestones/`, so the sealed evidence tree is proven append-only untouched
 
-**Plans**: 4/4 plans executed
+**Plans**: 4/4 plans complete
 
 Plans:
 **Wave 1**
@@ -160,7 +160,16 @@ Plans:
   4. The sealed evidence tree under `.planning/milestones/` is proven byte-identical across the run — file count plus aggregate digest recorded, pre/post `cmp` silent
   5. Release tag `v*` is created on the measured candidate, pushed, and the `docker-publish` job's conclusion is recorded verbatim from `gh`, with `package.json` version in sync with the tag
 
-**Plans**: TBD
+**Plans**: 3 plans
+
+**Wave 1**
+- [ ] 175-01-PLAN.md — Finalize the measured candidate: working-tree hygiene, four-surface release-identity bump to 3.27.0, the pre-run prediction, the allowance copy-forward, the sealed pre-listing
+
+**Wave 2**
+- [ ] 175-02-PLAN.md — One instrumented gate run at the candidate, the row judged against the prediction, the skip multiset reconciled, the sealed evidence tree proven byte-identical
+
+**Wave 3**
+- [ ] 175-03-PLAN.md — Seal the MILESTONES/STATE/ROADMAP records, tag `v3.27.0` on the measured candidate, push branch and tag, record the `docker-publish` conclusion verbatim
 
 ## Progress
 
@@ -172,8 +181,8 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 | 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | Complete | 2026-12-10 |
 | 172. Start/Stop Timer & Admission Policy Read | v3.27 | 10/10 | Complete    | 2026-12-11 |
 | 173. Token-Gate Per-Route Pins | v3.27 | 4/4 | Complete    | 2026-12-12 |
-| 174. Reopen Evidence at the Sealed Candidate | v3.27 | 4/4 | In Progress|  |
-| 175. Integrated Gate Re-Freeze & Release | v3.27 | 0/TBD | Not started | - |
+| 174. Reopen Evidence at the Sealed Candidate | v3.27 | 4/4 | Complete   | 2026-12-12 |
+| 175. Integrated Gate Re-Freeze & Release | v3.27 | 0/3 | Not started | - |
 
 ## Next Milestone
 

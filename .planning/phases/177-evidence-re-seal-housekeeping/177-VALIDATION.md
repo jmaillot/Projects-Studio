@@ -43,12 +43,14 @@ created: "2026-12-12"
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
 | 177-01-01 | 01 | 1 | REOPEN-01 | T-177-04/05/06 | evidence integrity: predecl precedes evidence | command + textual | `node .planning/phases/177-evidence-re-seal-housekeeping/177-evidence/diagnostics/flk03-audit.mjs \| grep -q AUDIT_HUNT_OK` + SC5 ordering one-liner | ❌ W0 | ⬜ pending |
+| 177-01-02 | 01 | 1 | REOPEN-01 | T-177-04/05/06 | ledger close: the 12 remaining predeclared cells appended, validator gate green | command + textual | `node .planning/phases/177-evidence-re-seal-housekeeping/177-evidence/diagnostics/flk03-audit.mjs \| grep -q AUDIT_HUNT_OK` + all 13 cells / 26 ledger rows present | ❌ W0 | ⬜ pending |
 | 177-01-03 | 01 | 1 | REOPEN-01 | — | verdict cites binary enum + trigger verbatim, no third branch | textual | `grep -F 'terminal bounded negative' 177-FLK03-DISPOSITION.md` + `grep -F 'No third verdict' 177-PREDECLARATION.md` + `grep -F 'EADDRINUSE' …` | ❌ W0 | ⬜ pending |
-| 177-02-01 | 02 | 2 | REOPEN-02 | — | closure cites owner string, consumed trigger, joined digest, terminal outcome, no-attempt | textual | `grep -qF 'reopen NOT authorized; verdict stands terminal-unmet' 177-D89-01-CLOSURE.md && grep -qF 'faad086c…' … && grep -qiF 'no attempt was manufactured' …` | ❌ W0 | ⬜ pending |
+| 177-02-01 | 02 | 2 | REOPEN-02 | — | closure cites owner string, consumed trigger, joined digest, terminal outcome, no-attempt | textual | `grep -qF 'reopen NOT authorized; verdict stands terminal-unmet' 177-D89-01-CLOSURE.md && grep -qF 'faad086c…' … && grep -qiE 'manufactures? no attempt\|no attempt (was )?manufactured' …` | ❌ W0 | ⬜ pending |
 | 177-02-02 | 02 | 2 | SEAL-01 | — | seeds/ empty or all rows dispositioned; each row names a landing | command + textual | `test ! -d .planning/seeds \|\| test -z "$(ls -A .planning/seeds)"` + `grep -c '^| \`' 177-SEED-RETIREMENT.md` | ❌ W0 | ⬜ pending |
 | 177-03-01/02 | 03 | 2 | SEAL-02 | — | 4 wiki items re-measured; file:line + SHA + timestamp ordering | textual | `grep -c 'src/core/wiki-site.js:76\|wiki-search-empty\|wiki-breadcrumbs\|e2e/wiki.spec.mjs' 177-RESEAL-RECORD.md`; predecl < observed timestamps | ❌ W0 | ⬜ pending |
 | 177-03-02 | 03 | 2 | SEAL-03 | — | measured `npx eslint .` exit 0 at cited SHA | command | `npx eslint . > /tmp/opencode/177-eslint.log 2>&1; echo $?` → `0`, log empty; SHA grepped into record | ❌ W0 | ⬜ pending |
 | 177-04-01 | 04 | 3 | SC5 | — | zero product/test bytes, archive untouched | command | zero-byte + archive block (Research §Code Examples), empty outputs pasted | ✅ (command-only) | ⬜ pending |
+| 177-04-02 | 04 | 3 | REOPEN-01, REOPEN-02, SEAL-01, SEAL-02, SEAL-03 | T-177-16 | bookkeeping close: 5 requirements Complete, ROADMAP 4/4 in place + phase-list tick, STATE coherent at Phase 178 | textual (node gate) | `node -e` BOOKKEEPING_OK gate from 177-04 Task 2 `<automated>` | ✅ (textual) | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 

@@ -212,7 +212,7 @@ Two findings need the planner's judgment (both surfaced below as Open Questions,
 > provenance (checkpoint option `provide-historical-trace`). Either reopens
 > the chase without waiving the protocol.
 
-`[VERIFIED: .planning/milestones/v3.27-phases/174-…/174-PREDECLARATION.md:69-75]`
+`[VERIFIED: .planning/milestones/v3.27-phases/174-…/174-PREDECLARATION.md:50-56]`
 
 **Verdict enum (174 §5, must stay binary per D-02):**
 
@@ -223,7 +223,7 @@ Two findings need the planner's judgment (both surfaced below as Open Questions,
 >
 > No third verdict. Any other wording is invalid.
 
-`[VERIFIED: .planning/milestones/v3.27-phases/174-…/174-PREDECLARATION.md:96-104]`
+`[VERIFIED: .planning/milestones/v3.27-phases/174-…/174-PREDECLARATION.md:87-96]`
 
 Note the mechanical consequence of D-02: 177's enum is *rewritten* to "0 same-signature reds → terminal bounded negative re-affirmed; ≥1 → honest reopen (chase authorized)", but it must remain **two** branches and must preserve the §2 admissibility block verbatim so the trigger is unchanged.
 

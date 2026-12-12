@@ -525,31 +525,17 @@ gh run view <RUN_ID> --repo jmaillot/Projects-Studio --json jobs    # docker-pub
 | A4 | The `docker-publish` job will be reached (i.e. `docker-build`, e2e and build legs green on the tag run) | Pitfall 11 | Medium — external CI state is not measurable from here; the record must accept whatever `gh` reports (D-15), including a red |
 | A5 | GitHub Actions minutes/runner availability will let the run complete inside the record's polling window | Environment Availability | Low — v3.26's publish run completed in ~12 min; the record can note the wait rather than the wall clock |
 
-## Open Questions
+## Open Questions (RESOLVED 2026-12-12 — owner rulings recorded in CONTEXT.md; see Assumptions A1–A2)
 
-1. **Which tag: `v3.27` (D-10, literal) or `v3.27.0` (semver-valid, SC5-sync, precedent)?**
-   - What we know: D-10 says `v3.27`, "patch-free tag scheme per the existing tag list". AGENTS.md rule 2 says "bump the minor level → `v3.19`" and its examples are two-component. But `docker/metadata-action`'s `type=semver` **skips** non-semver tags (warning, not failure), and the v3.26 milestone's recorded release tag is `v3.26.0` with `package.json` at `3.26.0` — a two-component tag cannot be "in sync" with a three-component manifest in any literal sense.
-   - What's unclear: whether D-10's "patch-free" means "omit the patch component" or "no patch-level bump" (i.e. `3.27.0`, not `3.27.4`).
-   - Recommendation: **`v3.27.0`**. It satisfies SC5 literally, keeps the image's version tags, and matches the only milestone release the repo actually documents. Record the reading in the plan; if the owner insists on `v3.27`, note that the publish will carry only `latest` and that "in sync" then means `3.27.0` ≈ `v3.27` by prefix.
+1. **Which tag: `v3.27` (D-10, literal) or `v3.27.0` (semver-valid, SC5-sync, precedent)?** — **RESOLVED: `v3.27.0`.** Owner ruling 2026-12-12; D-10 amended in CONTEXT.md (semver requirement for `docker/metadata-action`, AGENTS.md rule-4 sync, `v3.26.0` precedent).
 
-2. **Which tree is "the sealed evidence tree" for SC4?**
-   - What we know: the v3.26 close measured `.planning/milestones/v3.24-phases/167-…/evidence` — **1,273 files, aggregate `1bfb3fbc…`** — and both figures re-measure identically today.
-   - What's unclear: whether v3.27 should also cover the newly-sealed `.planning/milestones/v3.26-phases/*` (69 files) or all of `.planning/milestones/` (4,403 files).
-   - Recommendation: keep the 167 evidence tree as the **primary** listing (comparability with `1bfb3fbc…` is the point of D-08) and optionally add a second listing over `.planning/milestones/` (all 4,403 files) as a *new* baseline proven stable across the run only. Do not replace the primary.
+2. **Which tree is "the sealed evidence tree" for SC4?** — **RESOLVED: the 167 evidence tree stays primary** (1,273 files / `1bfb3fbc…`, comparability is the point of D-08); whole-tree `.planning/milestones/` stability is asserted via `git status --porcelain .planning/milestones/` rather than a second 4,403-file listing. Plans state the SC4 listing scope explicitly (checker fix applied).
 
-3. **Does the seal also flip `QUAL-01` in `.planning/REQUIREMENTS.md`?**
-   - What we know: D-18 forbids touching REQUIREMENTS.md's house-standard paragraph; the v3.26 close did flip QUAL-01 in its own REQUIREMENTS.md (`f6b2dd43 docs(170-04): restate SC3 honestly and flip QUAL-01 in REQUIREMENTS`); today's `REQUIREMENTS.md:33` still shows `- [ ] **QUAL-01**` and the traceability row says `Pending`.
-   - What's unclear: whether the checkbox/traceability flip belongs to this phase or to the subsequent `/gsd-complete-milestone` archive step.
-   - Recommendation: treat the flip as **completion-step scope** (strict D-18 reading) and state in the close entry that QUAL-01's requirement-file status is flipped at milestone completion. If the planner prefers a satisfying record inside this phase, flipping the checkbox alone (not the house-standard paragraph) is the minimal compatible edit — but it must be an explicit, documented choice.
+3. **Does the seal also flip `QUAL-01` in `.planning/REQUIREMENTS.md`?** — **RESOLVED: completion-step scope** (strict D-18 reading); plans 175-03 states in the close entry that the checkbox/traceability flip happens at `/gsd-complete-milestone` — no silent hole.
 
-4. **Where does `PROJECT.md`'s shipped record get written — 175 or the completion step?**
-   - What we know: v3.26 wrote it inside the seal phase (`170-05`), and the release sentence was appended after the publish (`170-06`).
-   - What's unclear: v3.27's `/gsd-complete-milestone` path may own it.
-   - Recommendation: `MILESTONES.md` + `STATE.md` + `ROADMAP.md` are in scope (D-03/D-04/D-17); `PROJECT.md` is optional-but-consistent — if not written here, say so in the close entry so the record has no silent hole.
+4. **Where does `PROJECT.md`'s shipped record get written — 175 or the completion step?** — **RESOLVED: optional-but-consistent** — MILESTONES/STATE/ROADMAP are the in-scope records (D-03/D-04/D-17); if PROJECT.md is not written in-phase, the close entry says so explicitly.
 
-5. **What is the tag message's short-SHA?**
-   - What we know: v3.26's plan template substituted the **tagged** commit's short SHA while its prose said "candidate SHA"; the deviation is documented in `170-06-SUMMARY.md` and was only noticed after the push.
-   - Recommendation: decide before tagging. Preferred: name **both** — "candidate `<cand-8>` (tagged tree `<tagged-8>`, non-`.planning` diff empty)".
+5. **What is the tag message's short-SHA?** — **RESOLVED: name both** — "candidate `<cand-8>` (tagged tree `<tagged-8>`, non-`.planning` diff empty)"; decided before tagging per the v3.26 deviation lesson (`170-06-SUMMARY.md`).
 
 ## Environment Availability
 

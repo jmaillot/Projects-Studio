@@ -16,7 +16,7 @@ The milestone seals once. This phase runs the ordinary gate a single time on the
 ### Gate run conditions
 - **D-01:** Single undisturbed run — the gate executes once with no other sessions or worktrees active during the run; the run duration is recorded, matching the v3.26 precedent (single undisturbed run, duration logged). — **Reversibility:** reversible — a re-run is cheap; only the record text changes.
 - **D-02:** Candidate SHA snapshotted pre-run — HEAD is captured before the gate starts and the record can prove which commit the run measured; nothing is merged or committed mid-run.
-- **D-03:** Seal then tag — the gate row and every record (MILESTONES.md close entry, STATE.md refresh, version bump) are written before the release tag is created; the tagged commit is exactly the measured candidate. — **Reversibility:** one-way — once the tag is pushed, moving or reusing it is forbidden by the tagging rule; the seal must be complete first.
+- **D-03:** Seal then tag — the gate row and every record (MILESTONES.md close entry, STATE.md refresh) are written before the release tag is created; the tag points at a `.planning`-only descendant of the measured candidate, with zero non-`.planning` bytes between candidate and tag (owner-ruled 2026-12-12: exact-candidate tagging is impossible — the pre-gate version bump is a code-bearing commit, and `test/release-identity.test.mjs:36` pins the version inside the gate's own `npm test`). — **Reversibility:** one-way — once the tag is pushed, moving or reusing it is forbidden by the tagging rule; the seal must be complete first.
 
 ### Skip reconciliation record
 - **D-04:** MILESTONES.md primary — the full reconciliation (observed counts, digest, per-skip attribution) lives in the `.planning/MILESTONES.md` v3.27 close entry; `.planning/STATE.md` carries a one-line gate row pointing at it.
@@ -28,8 +28,8 @@ The milestone seals once. This phase runs the ordinary gate a single time on the
 - **D-08:** Same digest method as the v3.26 close (find | sort | hash over the sealed tree) — consistency with prior evidence outweighs method improvements.
 
 ### Release mechanics
-- **D-09:** Version bump in the seal commit — the `package.json` version bump (patch/minor matching the tag) lands in the same commit as the gate row, STATE.md update, and close entry; the tag then points at that single commit. — **Reversibility:** one-way — the tag freezes this commit; a wrong bump would need a new tag, not a rewrite.
-- **D-10:** Tag `v3.27` — minor bump per the milestone; patch-free tag scheme per the existing tag list.
+- **D-09:** Version bump before the gate — the `package.json` version bump (3.26.3 → 3.27.0) lands in its own code-bearing commit BEFORE the single gate run, so the measured `npm test` (which pins the version literal via `test/release-identity.test.mjs:36`) runs on the bumped tree; the seal commit carrying the gate row, STATE.md update and close entry is `.planning`-only, and the tag points at its descendant (owner-ruled 2026-12-12: the same-commit wording was impossible under SC5 and the identity pin).
+- **D-10:** Tag `v3.27.0` — minor bump per the milestone; three-component tag (owner-ruled 2026-12-12: `v3.27` is not valid semver, `docker/metadata-action` `type=semver` would skip it and publish `latest`-only, and AGENTS.md rule 4 requires `package.json` in sync with the tag; matches the `v3.26.0` precedent).
 - **D-11:** Publish conclusion as follow-up commit — after the tag push, the `gh run list` docker-publish conclusion is recorded verbatim into the MILESTONES.md v3.27 close entry as a follow-up commit, completing the record (v3.26 pattern).
 
 ### Prediction construction

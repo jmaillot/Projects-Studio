@@ -53,7 +53,20 @@ $ git status --porcelain .planning/milestones/
 ```
 
 The sealed `.planning/milestones/` tree is clean before any launch. The post-run
-snapshot is plan 174-03's proof.
+snapshot is below (174-04).
+
+## 4b. Archive state (post-run) — SC-5 closure (appended by 174-04)
+
+Command (verbatim) and output (empty), captured at phase close after all 13
+hunt cells, both dispositions, and the 174-01/02/03 artifacts:
+
+```
+$ git status --porcelain .planning/milestones/
+(no output — 0 lines; exit 0)
+```
+
+SC-5 is the BEFORE/AFTER pair: §4 (pre) and §4b (post) are both empty. The
+sealed evidence tree was not touched by the phase.
 
 ## 5. Service opt-in env vars probe
 

@@ -182,7 +182,7 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 | 172. Start/Stop Timer & Admission Policy Read | v3.27 | 10/10 | Complete    | 2026-12-11 |
 | 173. Token-Gate Per-Route Pins | v3.27 | 4/4 | Complete    | 2026-12-12 |
 | 174. Reopen Evidence at the Sealed Candidate | v3.27 | 4/4 | Complete   | 2026-12-12 |
-| 175. Integrated Gate Re-Freeze & Release | v3.27 | 3/3 | Complete | 2026-12-12 |
+| 175. Integrated Gate Re-Freeze & Release | v3.27 | 3/3 | Complete    | 2026-12-12 |
 
 ## Next Milestone
 

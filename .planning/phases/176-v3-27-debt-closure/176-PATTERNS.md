@@ -89,12 +89,18 @@ test('compose forwards MASTER_KEY_PREVIOUS via optional :- form, directly after 
 **The four assertions this suite must carry** (D-07 full claim coverage — each is its own named
 `test()` with a message naming *what is false*):
 
-1. **Both fixture paths in `ignores`:**
+1. **Both fixture paths in `ignores`, and no other non-build-output exemption** (176-01 case 1 — the
+   membership sketch below is the floor, not the whole pin): assert both paths are included, then
+   prove exclusivity by filtering the build-output entries out and deep-equalling the remainder to the
+   two fixtures, so a third fixture, `test/**`, or `src/**` reds the case. The build-output entries
+   themselves are never asserted (adding or removing one keeps the case green) — that is the D-06
+   byte-scope discipline, not an omission. `176-01-PLAN.md` case 1 is authoritative where this sketch
+   and the plan differ.
    ```javascript
    for (const p of ['test/fixtures/pass-token-gate-wrapped.mjs', 'test/fixtures/pass-token-gate-weakened.mjs'])
      assert.ok(ignores.includes(p), `${p} must stay in eslint's ignores — it is a preserved BUG fragment, not lintable code`);
    ```
-   Only the two fixture entries are asserted — `dist/` / `playwright-report/` deliberately not pinned (D-06).
+   `dist/` / `playwright-report/` deliberately not pinned (D-06).
 
 2. **Each fixture genuinely unparseable (top-level `return`).** Verified this session: *both*
    fixtures throw `SyntaxError: Illegal return statement` when compiled as a classic script, which is

@@ -1,5 +1,45 @@
 # Milestones
 
+## v3.27 Everything Carried (Shipped: 2026-12-12)
+
+**Phases completed:** 5 phases (171–175), 22 plans, 60 tasks
+
+**Key accomplishments:**
+- **171 — Carried-Work Discharge & Annotate:** tag rule scoped honestly (code-bearing pushes to `main` require a release tag; `.planning`-only pushes exempt, any change outside `.planning/` is code-bearing), the v3.18 ESLint closure recorded from a measured `npx eslint .` run at exit 0 on the milestone HEAD (zero edits — the four accepted errors were already repaired in v3.24), all four v3.17 wiki-debt items adjudicated against the tree with closing evidence, and the ADM-01 evidence walk discharged the v3.0 admission seed as `status: implemented (verified v3.27)` with deny-list semantics deliberately out of scope — zero product bytes moved.
+- **172 — Start/Stop Timer & Admission Policy Read (the product wave):** `time_timers` dual-engine DDL (server.js `SCHEMA` + db-adapter `SQLITE_SCHEMA`, epoch columns in `PG_EPOCH_COLUMNS`) with a partial unique index enforcing at most one open row per (workspace, user) via unique-violation catch; stop writes exactly one ordinary time entry through the scope-scoped transaction carrying the doc-PUT `timeChanges`/`revision` ack; boot-sweep abandonment past the 1440-minute cap; the SPA row start/stop buttons plus a running-timer bar (one text-node update per second, hidden-tab pause, route teardown, archived-project stop semantics `{ change: null }`); one `postHydrate()` funnel wiring prefs + guarded timer + views into all six SPA entries; and the instance-admin effective admission policy GET with 403/404 scoping pins and a minimized payload — 10 plans including seven gap-closure rounds, new keys ×5 locales in one commit, verb pins byte-stable.
+- **173 — Token-Gate Per-Route Pins (test-only):** every `passTokenOk` route — reminder, email, backup-scheduler, backup-rotation — pinned by named window-shaped regression cases against the settled `server.js` bytes: unset-env byte-identical 404 sweep over all five gates, missing/wrong/prefix-wrong header sweep, restore-probe probe arms, cross-route isolation matrix (backup pair sharing one env var, rotation independently reachable), the 4+1 coverage statement, and preserved bad fixtures (old-compare + call-rewritten) proving every pin falsifies — zero product bytes.
+- **174 — Reopen Evidence at the Sealed Candidate:** the FLK-03 reopen attempted on the owner-authorized 13-slot predeclared budget (2 loaded + 11 isolated, predeclaration timestamped ahead of the evidence) — 13/13 cells, zero qualifying reds, terminal bounded negative re-affirmed with the standing trigger verbatim; D89-01 closed record-only citing the owner decision of 2026-12-10 (reopen NOT authorized) and the consumed trigger joined `faad086c…` — no attempt manufactured; archive untouched, byte-neutral vs the candidate.
+- **175 — Integrated Gate Re-Freeze & Release:** the ordinary gate re-froze the v3.27 baseline once and the release shipped — every figure below sourced from the gate row or the evidence files.
+
+**Prediction beside observation (D-12 / SC1):** the full-suite quadruple was predicted per-file BEFORE the gate invocation (`175-PREDICTION.md`, authored 2026-12-12T11:58:32Z, baseline v3.26 close 3576/3542/0/34):
+
+| File | Before (cases) | After (cases) | Δ | What landed |
+|---|---|---|---|---|
+| `test/admission-policy.test.mjs` | 0 (new file) | 9 | +9 | Phase 172 admission-policy GET pins |
+| `test/time-timer.test.mjs` | 0 (new file) | 23 | +23 | Phase 172 server timer |
+| `test/time-timer-client.test.mjs` | 0 (new file) | 24 | +24 | Phase 172 SPA timer |
+| `test/token-gate-pins.test.mjs` | 0 (new file) | 7 | +7 | Phase 173 per-route pins |
+| `test/pass-token.test.mjs` | 10 | 19 | +9 | Phase 173 named regressions |
+| `test/i18n-core-features.test.mjs` | — | — | 0 | Phase 172 assertion-only edits |
+| `test/notif-hydration.test.mjs` | — | — | 0 | Phase 172 assertion-only edits |
+| `test/release-identity.test.mjs` | — | — | 0 | 175-01 version literal 3.26.3 → 3.27.0 |
+
+- Predicted: `3576 + 9 + 23 + 24 + 7 + 9 = 3648 tests / 3614 pass / 0 fail / 34 skipped`
+- Observed (gate row, run 2 at candidate `da66fe9e…`): **3648 tests / 3614 pass / 0 fail / 34 skipped**
+- `predicted == observed`: **yes (every axis)** — each per-file After count is the actual `ℹ tests` value, not arithmetic. Run 1's red lint/format verdict is recorded honestly (its test leg already matched this prediction exactly); see the D-14 note under the gate row.
+
+**Skip reconciliation (D-04 / D-05 / D-06 / SC2):** observed skip multiset 34 names, digest `7b68e6aaba297a218d50f7e9e25c7c5eec3c3b728d6a085eb53027b36e5be00e` — unchanged from the v3.26 freeze; the byte-identical copied-forward allowance reconciles `ok: true` — added 2 / removed 1, all three `±` delta lines pg-matrix rows named verbatim in `175-GATE.md`; zero problems, zero renumbering, zero re-wording — the instrument (`reconcileWithAllowance`) rendered the per-skip attribution.
+
+**Gate row and hygiene (SC3):** one green `kind:"gate"` row at candidate `da66fe9e7a4c1985524d3421f2e633cc03c1f6d5` — 3648/3614/0/34, exit 0, `allGreen: true`, all four commands (`npm run lint` / `npm run format:check` / `npm run build` / `npm test`) exit 0, D-06 attestation **EMPTY** — cited to `evidence/175-EVIDENCE-MANIFEST.jsonl` with the 8 raw command digests under `evidence/gate-raw/da66fe9e…/`. The first invocation (candidate `86c7b57d…`) went RED on lint/format:check; the D-14 halt preserved that row unedited, the owner authorized one assertion-neutral fix batch (`da66fe9e`), and run 2 was the final authorized re-run — both rows append-only in the manifest.
+
+**Byte-identity proof (D-07 / D-08 / SC4):** the sealed 167 evidence tree was proven byte-identical across the run — **1,273 files**, aggregate `1bfb3fbc854bbfeb157cf36323fd4949f50ec0d9b2f35fa1e985da7f5b156c18`, pre/post listings `cmp` silent, nothing written under `.planning/milestones/`.
+
+**Release (SC5):** tag `v3.27.0` (annotated; minor bump carrying the patch component so `docker/metadata-action`'s `type=semver` emits the full version — D-10's `v3.27` read as minor-level bump, not patch omission) is created by this plan's release task on a `.planning`-only descendant of the measured candidate `da66fe9e…` after the checks→push main→tag→push tag ordering; the tagged commit is the seal commit itself (nothing is committed between seal and tag), so the tagged non-`.planning` tree IS the measured tree and `package.json` 3.27.0 is in sync with the tag. The exact tagged commit SHA, tag object id and push transcripts are recorded in `175-RELEASE.md`; the `docker-publish` conclusion is recorded verbatim from `gh` in the follow-up record commit, which appends the `gh` fields here and to `STATE.md`.
+
+**Carried to the next milestone (D-18):** the next milestone's house standard must cite the v3.27 numbers — 3648 tests / 3614 pass / 0 fail / 34 skipped, candidate `da66fe9e7a4c1985524d3421f2e633cc03c1f6d5`, skip digest `7b68e6aa…` — because `REQUIREMENTS.md` still cites 3576 and this phase deliberately leaves it untouched. The remaining milestone-completion records — QUAL-01's REQUIREMENTS checkbox/traceability flip and PROJECT.md's shipped record — belong to the `/gsd-complete-milestone` step, not this phase; the record has no silent hole.
+
+---
+
 ## v3.26 Fix the Candidates (Shipped: 2026-12-10)
 
 **Phases completed:** 3 phases, 13 plans, 31 tasks

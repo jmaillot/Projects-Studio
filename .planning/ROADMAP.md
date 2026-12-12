@@ -36,7 +36,7 @@ Full detail: [milestones/v3.26-ROADMAP.md](milestones/v3.26-ROADMAP.md) · requi
 - [x] **Phase 172: Start/Stop Timer & Admission Policy Read** - Ship the milestone's only product code: the server-authoritative timer plus the instance-admin effective admission policy GET (completed 2026-12-11)
 - [x] **Phase 173: Token-Gate Per-Route Pins** - Give every `passTokenOk` route its own named regression case against the settled `server.js` bytes — test-only (completed 2026-12-12)
 - [x] **Phase 174: Reopen Evidence at the Sealed Candidate** - Attempt the FLK-03 reopen on a predeclared budget and record the D89-01 disposition, at the final candidate (completed 2026-12-12)
-- [ ] **Phase 175: Integrated Gate Re-Freeze & Release** - Seal the ordinary gate once, reconcile the skip allowance, then tag and publish the release
+- [x] **Phase 175: Integrated Gate Re-Freeze & Release** - Seal the ordinary gate once, reconcile the skip allowance, then tag and publish the release (completed 2026-12-12)
 
 ## Phase Details
 
@@ -160,16 +160,16 @@ Plans:
   4. The sealed evidence tree under `.planning/milestones/` is proven byte-identical across the run — file count plus aggregate digest recorded, pre/post `cmp` silent
   5. Release tag `v*` is created on the measured candidate, pushed, and the `docker-publish` job's conclusion is recorded verbatim from `gh`, with `package.json` version in sync with the tag
 
-**Plans**: 3 plans
+**Plans**: 3/3 plans complete
 
 **Wave 1**
-- [ ] 175-01-PLAN.md — Finalize the measured candidate: working-tree hygiene, four-surface release-identity bump to 3.27.0, the pre-run prediction, the allowance copy-forward, the sealed pre-listing
+- [x] 175-01-PLAN.md — Finalize the measured candidate: working-tree hygiene, four-surface release-identity bump to 3.27.0, the pre-run prediction, the allowance copy-forward, the sealed pre-listing
 
 **Wave 2**
-- [ ] 175-02-PLAN.md — One instrumented gate run at the candidate, the row judged against the prediction, the skip multiset reconciled, the sealed evidence tree proven byte-identical
+- [x] 175-02-PLAN.md — One instrumented gate run at the candidate, the row judged against the prediction, the skip multiset reconciled, the sealed evidence tree proven byte-identical
 
 **Wave 3**
-- [ ] 175-03-PLAN.md — Seal the MILESTONES/STATE/ROADMAP records, tag `v3.27.0` on the measured candidate, push branch and tag, record the `docker-publish` conclusion verbatim
+- [x] 175-03-PLAN.md — Seal the MILESTONES/STATE/ROADMAP records, tag `v3.27.0` on the measured candidate, push branch and tag, record the `docker-publish` conclusion verbatim
 
 ## Progress
 
@@ -182,7 +182,7 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 | 172. Start/Stop Timer & Admission Policy Read | v3.27 | 10/10 | Complete    | 2026-12-11 |
 | 173. Token-Gate Per-Route Pins | v3.27 | 4/4 | Complete    | 2026-12-12 |
 | 174. Reopen Evidence at the Sealed Candidate | v3.27 | 4/4 | Complete   | 2026-12-12 |
-| 175. Integrated Gate Re-Freeze & Release | v3.27 | 0/3 | Not started | - |
+| 175. Integrated Gate Re-Freeze & Release | v3.27 | 3/3 | Complete | 2026-12-12 |
 
 ## Next Milestone
 

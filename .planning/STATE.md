@@ -4,18 +4,18 @@ milestone: v3.27
 milestone_name: Everything Carried
 current_phase: 175
 current_phase_name: Integrated Gate Re-Freeze & Release
-status: executing
-stopped_at: Phase 175 context gathered
-last_updated: "2026-12-12T11:49:50.303Z"
+status: complete
+stopped_at: Phase 175 sealed — MILESTONES/STATE/ROADMAP closed against the gate row (tag follows in the release task)
+last_updated: "2026-12-12T12:44:00Z"
 last_activity: 2026-12-12
-last_activity_desc: Phase 175 execution started
-state_head: 787370134fdca4255f599460e250bbb18a93704c
+last_activity_desc: Phase 175 executed — gate re-frozen (3648/3614/0/34, predicted == observed), sealed tree proven byte-identical, records sealed
+state_head: c47fae71828e013a84449ca72913bce893996617
 progress:
   total_phases: 5
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 22
-  completed_plans: 19
-  percent: 80
+  completed_plans: 22
+  percent: 100
 ---
 
 # Project State
@@ -29,17 +29,17 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: 175 (Integrated Gate Re-Freeze & Release) — EXECUTING
-Plan: 1 of 3
-Status: Executing Phase 175
-Last activity: 2026-12-12 — Phase 175 execution started
+Phase: 175 (Integrated Gate Re-Freeze & Release) — COMPLETE
+Plan: 3 of 3
+Status: Milestone v3.27 sealed — release task tags `v3.27.0` (see 175-RELEASE.md)
+Last activity: 2026-12-12 — Phase 175 executed — gate re-frozen, records sealed
 
-Progress: [████████░░] 80%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 15 (this milestone)
+- Total plans completed: 22 (this milestone)
 - Average duration: —
 - Total execution time: —
 
@@ -50,8 +50,8 @@ Progress: [████████░░] 80%
 | 171 | 1 | 1 | ~35 min |
 | 172 | 10 | - | - |
 | 173 | 4 | - | - |
-| 174 | TBD | — | — |
-| 175 | TBD | — | — |
+| 174 | 4 | - | - |
+| 175 | 3 | 3 | - |
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -78,7 +78,7 @@ Progress: [████████░░] 80%
 - v3.27 shape is a strict byte-stability ladder with **one** gate re-freeze: 171 closure wave moves no product bytes → 172 product wave moves all of them (timer + ADM-02 GET) → 173 test-only pins against final `server.js` bytes → 174 evidence appended at the final candidate → 175 one seal + tag
 - Pins are sequenced AFTER the product wave (research §8 reverses the architecture note): the `passTokenOk` pins are source-text shaped, and Phase 172 edits `server.js`
 - ADM-02 rides the product wave: it moves `data-a`/`data-v` pins, so a separate phase would buy a second re-freeze for one GET
-- Carried baseline: **3576 tests / 3542 pass / 0 fail / 34 skipped, exit 0** (v3.26 close, digest `7b68e6aa…`, allowance +2/−1 `ok: true`); QUAL-01 re-freezes once with predicted = observed
+- Carried baseline: **3648 tests / 3614 pass / 0 fail / 34 skipped, exit 0** (v3.27 close, candidate `da66fe9e7a4c1985524d3421f2e633cc03c1f6d5`, digest `7b68e6aa…`, allowance +2/−1 `ok: true`); QUAL-01 re-froze once with predicted = observed — see 175-PREDICTION.md and the MILESTONES.md v3.27 close entry
 - Deny-list admission semantics are OUT (owner decision 2026-12-10); D89-01 reopen NOT authorized (2026-12-10) — QUAL-03 records the disposition, it does not run an attempt
 - Timer MCP tools explicitly deferred (tools/list pin stays 64); timer state never enters the workspace doc
 - [Phase 172]: 172-05: corrected listShape tri-state mapping (null door = fail-open = allowed:true/[]; empty Set = deny-all = false/[]) — off/denyAll distinguished by the allowed boolean alone, no payload widening (D-05 literal)
@@ -100,6 +100,7 @@ Progress: [████████░░] 80%
 - [Phase 174]: FLK-03 verdict at final candidate: terminal bounded negative re-affirmed (174: 13/13 cells, 0 qualifying reds; trigger verbatim)
 - [Phase 174]: D89-01 record-only disposition: 2026-12-10 decision cited + faad086c join + no attempt manufactured
 - [Phase 174]: 174-04: SC-5 closed as before/after archive pair (both snapshots empty); byte-neutrality vs candidate pin 4668091a proven; no --allow-archive-write in recorded invocations; AUDIT_HUNT_OK; suite count 237 unchanged
+- [Phase 175]: gate re-frozen at candidate `da66fe9e7a4c1985524d3421f2e633cc03c1f6d5` — 3648/3614/0/34, exit 0, digest `7b68e6aa…` unchanged, allowance +2/−1 `ok: true`, D-06 EMPTY; the pre-run prediction matched on every axis; byte-identity 1,273 files / `1bfb3fbc…`; run 1 red lint/format → D-14 halt → owner-authorized assertion-neutral fix (`da66fe9e`) → run 2 green (both rows append-only in the manifest)
 
 ### Pending Todos
 
@@ -126,10 +127,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-12T09:36:49.032Z
-Stopped at: Phase 175 context gathered
-Resume file: .planning/phases/175-integrated-gate-re-freeze-release/175-CONTEXT.md
+Last session: 2026-12-12T12:44:00Z
+Stopped at: Phase 175 sealed — MILESTONES/STATE/ROADMAP closed against the gate row (tag follows in the release task)
+Resume file: None
 
 ## Operator Next Steps
 
-- Approve the roadmap, then `/gsd-plan-phase 171`
+- Milestone v3.27 sealed — run `/gsd-complete-milestone` (it writes QUAL-01's REQUIREMENTS flip and PROJECT.md's shipped record, per the D-18 note in MILESTONES.md)

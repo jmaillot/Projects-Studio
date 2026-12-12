@@ -22,3 +22,7 @@ generated: 2026-12-11T23:05:14.981Z
 | IN-04 | the webhook-pass entry guard has no window-shaped source pin | info | open | | |
 | IN-05 | `call()` has no abort signal; a wedged server is only bounded by `--test-timeout` | info | open | | |
 | IN-06 | seal bookkeeping contradicts itself | info | open | | |
+| WR-07 | CALL falsification case never asserts the `passTokenOk` call is present — passes vacuously on a call-removed fixture (incremental, 173-04) | warning | open | | |
+| IN-07 | all-unset live case cannot catch a dropped precheck — passTokenOk fails closed on unset env (incremental, 173-04) | info | open | | |
+| IN-08 | SUMMARY self-check line self-matches the typo grep, prints 1 not 0 (incremental, 173-04) | info | open | | |
+| IN-09 | SUMMARY frontmatter `duration: PENDING` contradicts body "Duration: 14 min" (incremental, 173-04) | info | open | | |

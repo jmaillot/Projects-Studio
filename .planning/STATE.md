@@ -5,17 +5,17 @@ milestone_name: Everything Carried
 current_phase: 174
 current_phase_name: Reopen Evidence at the Sealed Candidate
 status: executing
-stopped_at: Completed 174-04-PLAN.md (Phase 174 complete)
-last_updated: "2026-12-12T08:29:25.530Z"
+stopped_at: Phase 175 context gathered
+last_updated: "2026-12-12T09:36:49.130Z"
 last_activity: 2026-12-12
 last_activity_desc: Phase 174 execution started
-state_head: ca5acfd6c7f153fc7e5b47b9ea3087923cf6e2a1
+state_head: 7c63565548e8f342195b3c936743067a16fd5782
 progress:
   total_phases: 5
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 19
   completed_plans: 19
-  percent: 60
+  percent: 80
 ---
 
 # Project State
@@ -34,7 +34,7 @@ Plan: 4 of 4
 Status: Ready to execute
 Last activity: 2026-12-12 — Phase 174 execution started
 
-Progress: [██████░░░░] 60%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
@@ -126,9 +126,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-12T08:29:25.442Z
-Stopped at: Completed 174-04-PLAN.md (Phase 174 complete)
-Resume file: None
+Last session: 2026-12-12T09:36:49.032Z
+Stopped at: Phase 175 context gathered
+Resume file: .planning/phases/175-integrated-gate-re-freeze-release/175-CONTEXT.md
 
 ## Operator Next Steps
 

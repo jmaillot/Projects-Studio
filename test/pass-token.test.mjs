@@ -251,6 +251,31 @@ test('the PRECHECK pin rejects the precheck-dropped fixture — the source pin d
   );
 });
 
+test('the CALL WRAPPED OR REWRITTEN pin rejects the call-rewritten fixture — the source pin discriminates (gate-call-rewritten)', () => {
+  const fixture = fs.readFileSync(new URL('./fixtures/pass-token-gate-call-rewritten.mjs', import.meta.url), 'utf8');
+  // The fixture is server-SHAPED: the same route window, sliced the same way.
+  const win = routeWindow(fixture, '/api/internal/reminder-pass');
+  // (a) the rewrite shape is really in play: the env is read into a local FIRST.
+  assert.match(
+    win,
+    /const\s+expected\s*=\s*process\.env\.REMINDER_TEST_TOKEN\s*;/,
+    'the call-rewritten fixture must read the env value into a local `expected` before the call — that is the rewrite under test',
+  );
+  // (b) the unset-env precheck is PRESENT, in its LOCAL form (`!expected ||`,
+  // not the pin's literal `!process.env.REMINDER_TEST_TOKEN ||`) — so the
+  // falsification below is attributable to the CALL and not to a dropped
+  // precheck. Assert only the form the fixture carries.
+  assert.match(win, /!\s*expected\s*\|\|/, 'the call-rewritten fixture keeps the unset-env precheck, in its local form — the rewrite touches ONLY the call');
+  // (c) the falsification proof: the exact CALL regex the per-route cases use
+  // (header FIRST, env SECOND) must NOT match the env-first rewrite — if it
+  // did, the pin would tolerate the very bypass shape it exists to catch.
+  assert.doesNotMatch(
+    win,
+    /!passTokenOk\(\s*req\.headers\['x-reminder-token'\]\s*,\s*process\.env\.REMINDER_TEST_TOKEN\s*\)/,
+    'CALL WRAPPED OR REWRITTEN — the call-rewritten fixture passes the env value FIRST via the local, then the header; the CALL pin must go red on it (falsification proof, SC-5)',
+  );
+});
+
 test('the reflow-tolerance witness: the window regexes match the intact wrapped guard a single-line regex would miss (gate-wrapped)', () => {
   const wrapped = fs.readFileSync(new URL('./fixtures/pass-token-gate-wrapped.mjs', import.meta.url), 'utf8');
   // The fixture is server-SHAPED: the same route window, sliced the same way.

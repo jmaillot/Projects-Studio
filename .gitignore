@@ -17,6 +17,9 @@ blob-report/
 .planning/milestone.lock
 .planning/state.json
 
+# agent worker artifacts (machine-local)
+.claude/
+
 # GSD research scratch cache (tooling artifacts)
 .planning/research/.cache/
 .~lock.*

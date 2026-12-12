@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v3.27
 milestone_name: Everything Carried
-current_phase: 174
-current_phase_name: Reopen Evidence at the Sealed Candidate
+current_phase: 175
+current_phase_name: Integrated Gate Re-Freeze & Release
 status: executing
 stopped_at: Phase 175 context gathered
-last_updated: "2026-12-12T09:36:49.130Z"
+last_updated: "2026-12-12T11:49:50.303Z"
 last_activity: 2026-12-12
-last_activity_desc: Phase 174 execution started
-state_head: 7c63565548e8f342195b3c936743067a16fd5782
+last_activity_desc: Phase 175 execution started
+state_head: 787370134fdca4255f599460e250bbb18a93704c
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 19
+  total_plans: 22
   completed_plans: 19
   percent: 80
 ---
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server, Vite SPA, dual-engine SQLite/Postgres.
-**Current focus:** Phase 174 — Reopen Evidence at the Sealed Candidate
+**Current focus:** Phase 175 — Integrated Gate Re-Freeze & Release
 
 ## Current Position
 
-Phase: 174 (Reopen Evidence at the Sealed Candidate) — EXECUTING
-Plan: 4 of 4
-Status: Ready to execute
-Last activity: 2026-12-12 — Phase 174 execution started
+Phase: 175 (Integrated Gate Re-Freeze & Release) — EXECUTING
+Plan: 1 of 3
+Status: Executing Phase 175
+Last activity: 2026-12-12 — Phase 175 execution started
 
 Progress: [████████░░] 80%
 

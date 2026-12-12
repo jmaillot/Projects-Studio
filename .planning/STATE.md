@@ -5,16 +5,16 @@ milestone_name: Everything Carried
 current_phase: 174
 current_phase_name: Reopen Evidence at the Sealed Candidate
 status: executing
-stopped_at: Completed 174-03-PLAN.md
-last_updated: "2026-12-12T08:25:49.339Z"
+stopped_at: Completed 174-04-PLAN.md (Phase 174 complete)
+last_updated: "2026-12-12T08:29:25.530Z"
 last_activity: 2026-12-12
 last_activity_desc: Phase 174 execution started
-state_head: 2a430c691abee389f30ad013d04ec8c33220484e
+state_head: ca5acfd6c7f153fc7e5b47b9ea3087923cf6e2a1
 progress:
   total_phases: 5
   completed_phases: 3
   total_plans: 19
-  completed_plans: 18
+  completed_plans: 19
   percent: 60
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 ## Current Position
 
 Phase: 174 (Reopen Evidence at the Sealed Candidate) — EXECUTING
-Plan: 3 of 4
+Plan: 4 of 4
 Status: Ready to execute
 Last activity: 2026-12-12 — Phase 174 execution started
 
@@ -69,6 +69,7 @@ Progress: [██████░░░░] 60%
 | Phase 173 P03 | 14 min | 3 tasks | 1 files |
 | Phase 174 P01 | 3 min | 3 tasks | 4 files |
 | Phase 174 P03 | ~10 min | 3 tasks | 4 files |
+| Phase 174 P04 | ~8 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -98,6 +99,7 @@ Progress: [██████░░░░] 60%
 - [Phase 174]: 174-01: fresh owner authorization 'Authorize — 13-slot budget (Recommended)' recorded verbatim; SC-1 predeclaration authored pre-launch (2+11=13, byte-identical admissibility); preflight archive-clean
 - [Phase 174]: FLK-03 verdict at final candidate: terminal bounded negative re-affirmed (174: 13/13 cells, 0 qualifying reds; trigger verbatim)
 - [Phase 174]: D89-01 record-only disposition: 2026-12-10 decision cited + faad086c join + no attempt manufactured
+- [Phase 174]: 174-04: SC-5 closed as before/after archive pair (both snapshots empty); byte-neutrality vs candidate pin 4668091a proven; no --allow-archive-write in recorded invocations; AUDIT_HUNT_OK; suite count 237 unchanged
 
 ### Pending Todos
 
@@ -124,8 +126,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-12T08:25:49.254Z
-Stopped at: Completed 174-03-PLAN.md
+Last session: 2026-12-12T08:29:25.442Z
+Stopped at: Completed 174-04-PLAN.md (Phase 174 complete)
 Resume file: None
 
 ## Operator Next Steps

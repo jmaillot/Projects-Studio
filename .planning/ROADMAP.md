@@ -133,11 +133,11 @@ Plans:
   4. The D89-01 record cites the owner decision of 2026-12-10 ("reopen NOT authorized; verdict stands terminal-unmet"), names the consumed trigger (joined `faad086c…`), and closes the seed trail — no attempt is fabricated to satisfy the old wording
   5. Every evidence invocation sets `GSD_QUALIFY_EVIDENCE_ROOT` to this phase's directory and passes no `--allow-archive-write`; afterwards `git status` reports nothing modified under `.planning/milestones/`, so the sealed evidence tree is proven append-only untouched
 
-**Plans**: 4 plans
+**Plans**: 1/4 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 174-01-PLAN.md — Owner authorization (13-slot budget: 2 loaded + 11 isolated) + SC-1 predeclaration (verbatim admissibility, anchor-equivalence) + preflight (env, /tmp/opencode crate, pre-run archive snapshot) + manifest spine (candidate-pin, owner-auth rows)
+- [x] 174-01-PLAN.md — Owner authorization (13-slot budget: 2 loaded + 11 isolated) + SC-1 predeclaration (verbatim admissibility, anchor-equivalence) + preflight (env, /tmp/opencode crate, pre-run archive snapshot) + manifest spine (candidate-pin, owner-auth rows)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 174-02-PLAN.md — Read-only hunt-ledger validator (diagnostics/flk03-audit.mjs mirroring proof-gate retry/dup-slot checks) + the 13-cell bounded hunt (intent-before-spawn, outcome-after-exit, boring greens included) + hunt-complete attestation
@@ -172,7 +172,7 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 | 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | Complete | 2026-12-10 |
 | 172. Start/Stop Timer & Admission Policy Read | v3.27 | 10/10 | Complete    | 2026-12-11 |
 | 173. Token-Gate Per-Route Pins | v3.27 | 4/4 | Complete    | 2026-12-12 |
-| 174. Reopen Evidence at the Sealed Candidate | v3.27 | 0/TBD | Not started | - |
+| 174. Reopen Evidence at the Sealed Candidate | v3.27 | 1/4 | In Progress|  |
 | 175. Integrated Gate Re-Freeze & Release | v3.27 | 0/TBD | Not started | - |
 
 ## Next Milestone

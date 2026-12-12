@@ -4,17 +4,17 @@ milestone: v3.27
 milestone_name: Everything Carried
 current_phase: 174
 current_phase_name: Reopen Evidence at the Sealed Candidate
-status: planning
-stopped_at: Phase 173 complete, ready to plan Phase 174
-last_updated: "2026-12-12T00:22:31.801Z"
+status: executing
+stopped_at: Completed 174-01-PLAN.md
+last_updated: "2026-12-12T07:58:58.826Z"
 last_activity: 2026-12-12
-last_activity_desc: Phase 173 complete, transitioned to Phase 174
-state_head: cea2468c7e0cc99f542a9466c01fecfee1e8a754
+last_activity_desc: Phase 174 execution started
+state_head: 5dfedceba9cadf846523803e6298b76ceee3eb60
 progress:
   total_phases: 5
   completed_phases: 3
-  total_plans: 15
-  completed_plans: 15
+  total_plans: 19
+  completed_plans: 16
   percent: 60
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-10)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server, Vite SPA, dual-engine SQLite/Postgres.
-**Current focus:** Phase 173 — Token-Gate Per-Route Pins
+**Current focus:** Phase 174 — Reopen Evidence at the Sealed Candidate
 
 ## Current Position
 
-Phase: 174 — Reopen Evidence at the Sealed Candidate
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-12 — Phase 173 complete, transitioned to Phase 174
+Phase: 174 (Reopen Evidence at the Sealed Candidate) — EXECUTING
+Plan: 2 of 4
+Status: Ready to execute
+Last activity: 2026-12-12 — Phase 174 execution started
 
 Progress: [██████░░░░] 60%
 
@@ -67,6 +67,7 @@ Progress: [██████░░░░] 60%
 | Phase 173 P01 | 3 min | 3 tasks | 3 files |
 | Phase 173 P02 | 3 min | 3 tasks | 2 files |
 | Phase 173 P03 | 14 min | 3 tasks | 1 files |
+| Phase 174 P01 | 3 min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,7 @@ Progress: [██████░░░░] 60%
 - [Phase 173]: PASS_ROUTES data-driven named cases: the three remaining routes ride one array + new RegExp loop — a future route is a one-line edit
 - [Phase 173]: Wrapped fixture is prettier-ignore protected — prettier (printWidth 160) collapses the reflowed call on any --write pass, which would destroy the reflow-tolerance witness
 - [Phase 173]: Witness asserts discrimination (strict single-line regex doesNotMatch) instead of only commenting it
+- [Phase 174]: 174-01: fresh owner authorization 'Authorize — 13-slot budget (Recommended)' recorded verbatim; SC-1 predeclaration authored pre-launch (2+11=13, byte-identical admissibility); preflight archive-clean
 
 ### Pending Todos
 
@@ -119,8 +121,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-11T22:25:35.542Z
-Stopped at: Phase 173 complete, ready to plan Phase 174
+Last session: 2026-12-12T07:58:58.742Z
+Stopped at: Completed 174-01-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

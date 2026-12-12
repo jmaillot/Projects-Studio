@@ -31,7 +31,7 @@
 ### Qualification (evidence)
 
 - [ ] **QUAL-01**: The integrated qualification gate re-freezes ONCE at the milestone's final candidate — observed quadruple recorded beside prediction, skip multiset digest reconciled, sealed evidence byte-identical, D-06 attestation claimed only if supported
-- [ ] **QUAL-02**: FLK-03 reopen attempt: slot budget and admissibility criteria predeclared before the first launch; every slot recorded honestly; verdict is either a fix landed (with regression case) or the terminal bounded negative re-affirmed with fresh evidence — no cherry-picking, no rewording of the standing trigger
+- [x] **QUAL-02**: FLK-03 reopen attempt: slot budget and admissibility criteria predeclared before the first launch; every slot recorded honestly; verdict is either a fix landed (with regression case) or the terminal bounded negative re-affirmed with fresh evidence — no cherry-picking, no rewording of the standing trigger
 - [ ] **QUAL-03**: D89-01 disposition recorded: owner decision 2026-12-10 = reopen NOT authorized, verdict stands terminal-unmet; the record cites the consumed trigger (joined `faad086c…`) and closes the seed trail honestly
 
 ## Future Requirements (deferred, named so they are not re-litigated)
@@ -65,7 +65,7 @@
 | PROC-02 | 171 — Carried-Work Discharge & Annotate | Complete |
 | PROC-03 | 171 — Carried-Work Discharge & Annotate | Complete |
 | QUAL-01 | 175 — Integrated Gate Re-Freeze & Release | Pending |
-| QUAL-02 | 174 — Reopen Evidence at the Sealed Candidate | Pending |
+| QUAL-02 | 174 — Reopen Evidence at the Sealed Candidate | Complete |
 | QUAL-03 | 174 — Reopen Evidence at the Sealed Candidate | Pending |
 
 **Coverage:** 13/13 requirement IDs mapped, each to exactly one phase — no orphans, no duplicates.

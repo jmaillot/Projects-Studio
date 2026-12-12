@@ -50,3 +50,22 @@ verdict in 174-FLK03-DISPOSITION.md.
   (`AUDIT_HUNT_OK` only after corrections applied). Recorded here so the
   incident is visible outside the verdict; Phase 175 bookkeeping may inherit
   it.
+
+## Finding F-3 — SC-5 interpretation ruling: "evidence invocation" = evidence-TOOL invocation (owner decision, 2026-12-12)
+
+- **What was ruled:** SC-5's clause "GSD_QUALIFY_EVIDENCE_ROOT is set on every
+  evidence invocation" is interpreted per the preflight's own wording
+  (`174-PREFLIGHT.md` §2) as **every EVIDENCE-TOOL invocation** — i.e. the
+  qualify/evidence tools (`flk03-audit.mjs`, manifest/ledger writers) — and
+  **NOT** suite child processes (`node --test` hunt cells).
+- **Standing implementation:** the first-run F-1 fix during 174-02 (scoping the
+  variable OUT of suite child envs, after live poisoning of two cross-phase
+  pin assertions) IS the implementation of that reading. The variable stays
+  scoped to evidence-tool invocations and is never exported to a `node --test`
+  child.
+- **Owner decision:** decided by @jmaillot, **2026-12-12** (owner ruling
+  recorded in the verification Gap-2 decision; see `174-VERIFICATION.md`
+  Gap 2 and the re-run SUMMARY for the execution of this ruling).
+- **Effect:** hunt cells (L1/L2/isolates) are not "evidence invocations" for
+  SC-5 purposes; the substantive SC-5 clause (sealed archive untouched, no
+  `--allow-archive-write`) is unaffected and remains verified.

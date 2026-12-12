@@ -143,7 +143,7 @@ Plans:
 - [ ] 174-02-PLAN.md — Read-only hunt-ledger validator (diagnostics/flk03-audit.mjs mirroring proof-gate retry/dup-slot checks) + the 13-cell bounded hunt (intent-before-spawn, outcome-after-exit, boring greens included) + hunt-complete attestation
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 174-03-PLAN.md — One FLK-03 verdict (`174-FLK03-DISPOSITION.md`, §5 trigger verbatim on the negative route / fix + regression case on the fix route) + D89-01 record-only disposition (`faad086c…` join, 2026-12-10 decision, no attempt)
+- [ ] 174-03-PLAN.md — Red-capture gate (blocking checkpoint: a qualifying same-signature red escalates to a separate owner-authorized fix, never a doc-only fix verdict) + one FLK-03 verdict (`174-FLK03-DISPOSITION.md`, §5 trigger verbatim on the negative route / real fix commit + tracked regression case on the fix route) + D89-01 record-only disposition (`faad086c…` join, 2026-12-10 decision, no attempt)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 174-04-PLAN.md — Phase-closing proofs: pre/post archive-untouched snapshots, byte-neutrality vs candidate pin, no `--allow-archive-write`, deliverables inventory + audit OK; .planning-only commit (tag-exempt)

@@ -11,9 +11,11 @@
    premise rests on is a tested fact here, not a comment.
 
    D-06 byte-scope discipline: the build-output ignores entries are
-   deliberately NOT asserted. They appear in this file exactly once,
-   in the exclusion set inside case 1, so an occurrence count stays
-   falsifiable and a build-output edit can never red this suite.
+   deliberately NOT pinned by name or by membership — adding, renaming,
+   or removing a build-output directory entry can never red this suite.
+   What IS pinned, by the property walk inside case 1: no exemption
+   beyond the two fixtures may name a source tree, a source file, or a
+   glob, so no entry that could hide lintable source can slip in.
    ===================================================================== */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -37,13 +39,28 @@ test("the two pass-token fixtures are the only non-build-output entries in eslin
       `${p} stays in the ignores array — dropping it makes eslint lint a preserved BUG fragment and fail the repo lint leg, the exact Phase 175 D-14 halt`,
     );
   }
-  const BUILD_OUTPUT = ['dist/', 'playwright-report/'];
-  const exemptions = ignores.filter(p => !BUILD_OUTPUT.includes(p));
-  assert.deepEqual(
-    exemptions.slice().sort(),
-    FIXTURES.slice().sort(),
-    'the exemption set beyond build output is exactly the two fixtures — any added, removed, or substituted entry (a third fixture path, a test/ or src/ glob) is an unrecorded widening of the lint exemption and must be a deliberate, reviewed edit to this case',
+  /* The property (WR-02 gap closure), not a hardcoded allowlist: every
+     non-fixture entry must be a plain build-output directory — string,
+     trailing slash, no glob, no JS extension, never a source tree — so
+     adding or renaming a build-output directory stays green while any
+     entry that could hide lintable source reds. */
+  const nonFixture = ignores.filter(p => !FIXTURES.includes(p));
+  assert.ok(nonFixture.length > 0, 'the non-fixture exemption set is non-empty — a silent ignores replacement must not let the walk pass vacuously');
+  assert.equal(
+    new Set(ignores).size,
+    ignores.length,
+    'the ignores array carries no duplicate entries — a duplicated entry must not mask a widening behind identity',
   );
+  for (const p of nonFixture) {
+    assert.equal(typeof p, 'string', `${p} is a string entry — a non-string ignores entry bypasses the shape contract`);
+    assert.ok(p.endsWith('/'), `${p} is directory-shaped (trailing slash) — a build-output exclusion is a plain directory, never a file or a pattern`);
+    assert.ok(!p.includes('*'), `${p} contains no glob — an ignore glob can hide a whole source tree by pattern`);
+    assert.ok(!/\.(m|c)?js$/.test(p), `${p} does not name a JavaScript file — a file-shaped exemption can hide lintable source`);
+    assert.ok(
+      !/^(src|test|export|e2e|scripts|\.planning|\.github|docs)\//.test(p),
+      `${p} does not name a source tree — exempting a source directory un-lints shipped code`,
+    );
+  }
 });
 
 test("each fixture is genuinely unparseable — the exemption's premise (WR-03)", () => {

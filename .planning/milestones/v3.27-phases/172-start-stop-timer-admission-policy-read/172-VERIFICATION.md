@@ -2,7 +2,7 @@
 phase: 172-start-stop-timer-admission-policy-read
 verified: 2026-12-11T22:05:00Z
 status: passed
-score: 27/29 must-haves verified
+score: 29/29 must-haves verified
 covered_files:
   - .planning/phases/172-start-stop-timer-admission-policy-read/172-01-PLAN.md
   - .planning/phases/172-start-stop-timer-admission-policy-read/172-01-SUMMARY.md
@@ -54,7 +54,7 @@ covered_files:
   - test/time-timer.test.mjs
 
 covered_digest: "v2:sha256:4c539b1838791a989aa8f2736e4db2142e55d42af1264423c3b6501606109582"
-behavior_unverified: 2
+behavior_unverified: 0
 overrides_applied: 0
 re_verification:
   previous_status: gaps_found
@@ -65,29 +65,25 @@ re_verification:
     - "172-10 hygiene (WR-01/IN-01/IN-02/IN-03): dead toast.timerKept removed from all five locales (grep: 0 hits anywhere), hydrateTimerState is total for undefined/null/partial bodies and remounts on a changed started_at, mergeTimeAck tolerates a truthy non-array doc.activity."
   gaps_remaining: []
   regressions: []
-behavior_unverified_items:
-  - truth: "The running bar derives elapsed from started_at with one text-node update per second and never calls render() (D-01)"
-    test: "Start a timer, let it run ~90s, then hide the tab for a minute and return"
-    expected: "Only the `.tb-elapsed` text node changes each visible second; the DOM elsewhere is untouched; elapsed jumps forward correctly after the hidden period with no accumulated drift"
-    why_human: "The client gate pins the source shape (no accumulator variable, no render() in the tick) with regexes; no test executes the interval + DOM to observe it"
-  - truth: "The bar survives the live reload/deep-link/login flows end to end (D-01/WR-01/IN-06): a same-project tab switch keeps it, another project tears it down, and the boot deep-link ordering keeps the freshly hydrated bar through applyDeepLink's go()"
-    test: "F5 on a deep link with an open timer; then start a timer, switch project tabs, navigate to another project and back, hide the tab"
-    expected: "After F5 the running bar is mounted and the row shows STOP; the tab switch keeps the bar; another project tears it down; no teardown races the boot hydrate"
-    why_human: "The pins are source-order/structure based (funnel order, boot ordering, go() gate); the live in-browser flows need a real DOM session to observe"
+behavior_unverified_items: []
 human_verification:
   - test: "Start a timer, let it run, hide the tab for a minute, return"
     expected: "Only .tb-elapsed changes each visible second, no other DOM churn, the readout jumps forward with no accumulated drift"
-    why_human: "No test executes the interval + DOM; source-pinned only"
+    status: covered
+    covered_by: "e2e/time-timer-flows.spec.mjs — flow 4 `the one-second tick churns only .tb-elapsed and the readout equals the server-derived value (172-02-02)` (3.5 s MutationObserver window: every in-bar mutation is characterData on the .tb-elapsed text node, the bar node is never re-created, 2..6 records per window, readout equals the server-derived candidate) and flow 3 `a visibilitychange dispatch re-derives the readout from the server epoch (resume path only) (172-02-02)`"
+    proof: "npm run e2e -- time-timer-flows → 4 passed / 0 failed (recorded 2026-12-12). Platform limitation, documented never hacked (verbatim, per the e2e/await-access.spec.mjs:24-27 precedent): Playwright cannot flip document.hidden, so the dispatch proves only the resume path (!document.hidden branch) — the hidden-tab pause stays pinned at unit level (test/time-timer-client.test.mjs, the guard-first tick). The tick's fmtMinutes(Math.max(1, Math.round((Date.now() - barStartedAt) / 60000))) renders \"1m\" for any value in 1..59 (src/core/i18n.js:553-560), so monotonicity is false on the product's own rounding; the owner-approved substitute is mutation scope + server-derived readout equality — never a 90-second wait."
   - test: "F5 on a deep link with an open server timer; then start a timer, switch project tabs, navigate to another project and back, hide the tab"
     expected: "After F5 the running bar is mounted and the row shows STOP (CR-01 fix observable); the deep-link navigation does not tear down the freshly hydrated bar; the tab switch keeps the bar; another project tears it down"
-    why_human: "Boot ordering (IN-06) and in-browser flows are pinned by source order only; need a real DOM session"
+    status: covered
+    covered_by: "e2e/time-timer-flows.spec.mjs — flow 1 `deep-link F5 keeps the running bar and the row shows STOP (172-02-02)` (start from the row, deep-link to the task, F5: the bar is mounted after a full page load on the task URL and again after the reload — the IN-06 boot ordering — and the row shows STOP) and flow 2 `a same-project tab switch keeps the bar; another project tears it down and a reload re-mounts it (172-02-02)` (render.js:97-100 sameProject gate keeps the bar; SPA navigation to another project tears it down; a reload re-mounts it through a real workspace-entry hydrate)"
+    proof: "npm run e2e -- time-timer-flows → 4 passed / 0 failed (recorded 2026-12-12). Owner-approved D-15 refinement recorded with the spec: hydrateTimerState runs only through a workspace-entry hydrate (postHydrate/boot), never through go() on an intra-workspace route change (src/actions/actions.js:4127-4140), so the honest observable for leaving-and-returning WITHOUT a reload is the bar still absent and the row showing START — asserted in flow 2; the re-mount leg is proven by the reload path. No Playwright trace/screenshot/report artifact is archived under .planning — the spec is the reproducible artifact (D-20)."
 ---
 
 # Phase 172: Start/Stop Timer & Admission Policy Read — Verification Report
 
 **Phase Goal:** A member can start and stop a real timer that persists server-side and lands as one ordinary time entry, and an instance admin can read the effective admission policy as data — the milestone's only product-code wave, sealed once.
 **Verified:** 2026-12-11T22:05:00Z
-**Status:** human_needed (re-verification after the 172-08/09/10 gap-closure wave — all prior gaps closed; only behavior-unverified human items remain)
+**Status:** passed (closed 2026-12-12 on the e2e pin `e2e/time-timer-flows.spec.mjs` — the two former behavior-unverified human items are covered by the four-case spec, `npm run e2e -- time-timer-flows` → 4 passed / 0 failed; no outstanding human item remains)
 
 ## Goal Achievement
 
@@ -110,8 +106,8 @@ The three gaps from the prior verification are genuinely fixed and pinned by exe
 | 7 | Boot sweep auto-abandons open timers past 1440 min with NO entry (D-04) | ✓ VERIFIED | server.js:5073-5075; tests (m)(n) |
 | 8 | A client doc PUT while a timer runs neither conflicts nor deletes the timer row (SC3) | ✓ VERIFIED | Timer state SQL-only; test (k) |
 | 9 | Row start/stop via delegated `data-a`; start on B while A runs auto-switches (D-01/D-02) | ✓ VERIFIED | timer-button.js:26-36; TIME_ACTIONS pins |
-| 10 | Running bar shows task name + elapsed derived from `started_at`, one text-node update/sec, never `render()` (D-01) | ⚠️ PRESENT_BEHAVIOR_UNVERIFIED | timer-bar.js source-pinned only — no test executes the tick/DOM (human item 1) |
-| 11 | Bar workspace-scoped, torn down on route change, tab switch keeps it (D-01/WR-01) | ⚠️ PRESENT_BEHAVIOR_UNVERIFIED | render.js:97-100 gate + executable go() pin (client test :483-506); live flows need a DOM session (human item 2) |
+| 10 | Running bar shows task name + elapsed derived from `started_at`, one text-node update/sec, never `render()` (D-01) | ✓ VERIFIED (was behavior-unverified) | e2e/time-timer-flows.spec.mjs — flow 4 `the one-second tick churns only .tb-elapsed and the readout equals the server-derived value (172-02-02)` (3.5 s MutationObserver window: in-bar churn is characterData on `.tb-elapsed` only, bar node never re-created, readout equals the server-derived candidate) + flow 3 (visibilitychange resume from the server epoch); `npm run e2e -- time-timer-flows` → 4 passed / 0 failed, recorded 2026-12-12 |
+| 11 | Bar workspace-scoped, torn down on route change, tab switch keeps it (D-01/WR-01) | ✓ VERIFIED (was behavior-unverified) | e2e/time-timer-flows.spec.mjs — flow 1 `deep-link F5 keeps the running bar and the row shows STOP (172-02-02)` (full page load + F5 on the task URL mount the bar — IN-06 boot ordering) + flow 2 `a same-project tab switch keeps the bar; another project tears it down and a reload re-mounts it (172-02-02)` (sameProject gate keeps; SPA nav to another project tears down; reload re-mounts through a real workspace-entry hydrate); `npm run e2e -- time-timer-flows` → 4 passed / 0 failed, recorded 2026-12-12 |
 | 12 | Stop client call adopts the server revision so the next PUT does not 409 (SC3 client half) | ✓ VERIFIED | api.js adoptRevision; client pin |
 | 13 | Over-cap timer resolvable from the SPA — explicit keep/discard with `decision` (TIMER-03) | ✓ VERIFIED | timer.js decide/retry paths; api.js forward `decision`; server tests (e)(f)(t) |
 | 14 | The stopped entry survives the SPA's next doc PUT (TIMER-02 ack merge) | ✓ VERIFIED | time-ack.js + store.js mergeAck; executable round trip client test :205-267 |
@@ -133,7 +129,7 @@ The three gaps from the prior verification are genuinely fixed and pinned by exe
 | 30 | A member can ALWAYS close a real timer — stopping/switching away/over-cap-keep on an archived project closes the row with NO entry; starts still refuse; admins still log (prior CR-02) | ✓ VERIFIED (was FAILED) | `return { change: null }` at server.js:4896-4901; server case (x) four parts all pass (stop-close 200/no entry/no open row; switch-close; over-cap keep; owner still logs `minutes===1`) |
 | 31 | hydrateTimerState is total for every body the api layer can produce (undefined/null/partial) and remounts on a changed started_at; mergeTimeAck tolerates a truthy non-array doc.activity (172-10 IN-01/02/03) | ✓ VERIFIED | timer-bar.js `state || {}` + startedAt compare; time-ack.js:81; three executable pins green (focused run) |
 
-**Score:** 27/29 truths verified (2 present, behavior-unverified; 0 failed)
+**Score:** 29/29 truths verified (0 failed)
 
 ### Required Artifacts
 
@@ -196,16 +192,18 @@ No orphaned requirements: REQUIREMENTS.md maps exactly TIMER-01…04 and ADM-02 
 
 No `TBD`/`FIXME`/`XXX` debt markers in any file touched by this phase.
 
-### Human Verification Required
+### Former Human Verification Items — CLOSED (2026-12-12)
 
-Status is `human_needed`: all code truths verified (0 failed); the two remaining items are behavior-dependent truths whose source pins cannot execute a real DOM session:
+Both former human items are covered by the executable e2e pin `e2e/time-timer-flows.spec.mjs` (four cases in the main API-backed config, `npm run e2e -- time-timer-flows` → 4 passed / 0 failed, recorded 2026-12-12):
 
-1. **Bar tick discipline** — start a timer, let it run ~90s, hide the tab for a minute, return. Expected: only `.tb-elapsed` changes each visible second; no other DOM churn; elapsed jumps forward with no accumulated drift.
-2. **Live reload/deep-link/tab-switch flows** — F5 on a deep link with an open server timer (bar must mount, row shows STOP); then start a timer, switch project tabs (bar stays), navigate to another project and back (teardown then re-mount), hide the tab. Confirms the CR-01 fix and the IN-06 boot ordering are observable in a real browser.
+1. **Bar tick discipline** — covered by flow 4 (`the one-second tick churns only .tb-elapsed and the readout equals the server-derived value (172-02-02)`: a 3.5 s MutationObserver window shows the only bar-interior churn is characterData on the `.tb-elapsed` text node, the bar node is never re-created, and the readout equals the value derived from the server-issued `startedAt`) and flow 3 (a dispatched `visibilitychange` re-derives the readout from the server epoch — the resume path). Documented platform limitation, verbatim, per the `e2e/await-access.spec.mjs:24-27` precedent: Playwright cannot flip `document.hidden`, so the dispatch proves only the resume path — the hidden-tab pause stays pinned at unit level (`test/time-timer-client.test.mjs`, the guard-first tick).
+2. **Live reload/deep-link/tab-switch flows** — covered by flow 1 (`deep-link F5 keeps the running bar and the row shows STOP (172-02-02)`: the bar mounts after a full page load on the task deep link and again after an F5 on that same URL — the IN-06 boot ordering) and flow 2 (`a same-project tab switch keeps the bar; another project tears it down and a reload re-mounts it (172-02-02)`: the `sameProject` gate keeps the bar on a tab switch, SPA navigation to another project tears it down, and a reload re-mounts it through a real workspace-entry hydrate — with the owner-approved D-15 bound that an intra-workspace return WITHOUT a reload stays bar-absent, asserted honestly).
+
+No Playwright trace, screenshot, or report artifact is archived under `.planning` (D-20) — the spec is the reproducible artifact.
 
 ### Gaps Summary
 
-None. All three prior gaps (CR-01 hydrate blind spot, CR-02 archived-timer dead-end, plus the 172-10 hygiene warnings) are verified fixed in the live codebase with executable regression pins, and the full suite is green (3632/3598/0 fail/34 skipped). The phase goal — a member can start and stop a real timer that persists server-side and lands as one ordinary time entry, and an instance admin can read the effective admission policy as data — holds on every programmatically checkable truth; what remains is the standard end-of-phase UAT on live DOM behavior.
+None. All three prior gaps (CR-01 hydrate blind spot, CR-02 archived-timer dead-end, plus the 172-10 hygiene warnings) are verified fixed in the live codebase with executable regression pins, the two former behavior-unverified human items are covered by the executable e2e pin `e2e/time-timer-flows.spec.mjs` (4 passed / 0 failed, recorded 2026-12-12), and the full suite is green (3632/3598/0 fail/34 skipped). The phase goal — a member can start and stop a real timer that persists server-side and lands as one ordinary time entry, and an instance admin can read the effective admission policy as data — holds on every truth, with no live-DOM item outstanding.
 
 ---
 

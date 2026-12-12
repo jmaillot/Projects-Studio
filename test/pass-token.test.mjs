@@ -340,3 +340,47 @@ test('routeWindow rejects a pathname.match-shaped gate with a clear throw (W-3)'
     'a match-shaped gate must fail LOUDLY with the named route rather than silently slice the wrong bytes — this clear throw is the documented routeWindow limitation the v3.27 integration check records (W-3)',
   );
 });
+
+/* ----------------------------------------------------------------------- *
+ * Phase 176 (DEBT-02) — W-4: the SEVENTH timing-safe gate
+ * (server.js, /api/internal/oidc-clock) is an inline sha256 +
+ * crypto.timingSafeEqual compare, OUTSIDE PIN-01's 4+1 passTokenOk
+ * arithmetic — it calls neither passTokenOk nor a precheck helper, so
+ * PASS_ROUTES must not gain it. Behaviourally covered by
+ * test/oidc-sso.test.mjs (ungated-token 404 probe); this case gives the
+ * gate its window-shaped per-route pin.
+ * ----------------------------------------------------------------------- */
+
+test('the oidc-clock route window covers the full inline sha256+timingSafeEqual gate (W-4)', () => {
+  const win = routeWindow(SERVER, '/api/internal/oidc-clock');
+  assert.match(
+    win,
+    /const\s+clockToken\s*=\s*process\.env\.OIDC_TEST_CLOCK_TOKEN\s*;/,
+    'the oidc-clock window must still read the token from the OIDC_TEST_CLOCK_TOKEN env var INSIDE the route — an env read moved or removed breaks the fail-closed shape',
+  );
+  assert.match(
+    win,
+    /createHash\(\s*'sha256'\s*\)/,
+    'the oidc-clock gate must still SHA-256 hash BOTH sides before comparing — dropping the hash re-opens the timing side channel the sha256-then-compare discipline closes',
+  );
+  assert.match(
+    win,
+    /crypto\.timingSafeEqual\(\s*a\s*,\s*b\s*\)/,
+    'the oidc-clock digest compare must still run through crypto.timingSafeEqual — a swap to a plain comparison reintroduces response-time token-prefix leakage',
+  );
+  assert.match(
+    win,
+    /if\s*\(\s*clockToken\s*\)/,
+    'the unset-env fail-closed guard (if (clockToken)) must stay FIRST in the oidc-clock window — with the env unset the route must behave as if it does not exist',
+  );
+  assert.match(
+    win,
+    /fail\(\s*res,\s*404,\s*'notFound',\s*'Not found'\s*\)/,
+    'an unset or wrong oidc-clock token must stay a bare 404 (notFound/Not found) — any distinguishable response becomes a token-existence oracle',
+  );
+  assert.doesNotMatch(
+    win,
+    /=+\s*req\.headers\['x-oidc-clock-token'\]/,
+    'the oidc-clock token must NEVER be compared with ===/== against the header — a plain compare would reintroduce the timing side channel the sha256+timingSafeEqual design removes',
+  );
+});

@@ -60,7 +60,7 @@ Phase 177 is a **records-only** phase whose entire risk surface is evidentiary, 
 
 What makes the phase win or lose is **ordering and pointer truth**. SC5 demands timestamps proving predeclaration preceded evidence; the repo's own precedent proves that mechanically (predeclaration `authoredAt` < first ledger `wall`, asserted by a node one-liner, plus commit order). And several pointers the CONTEXT cites have **already drifted** since 2026-12-10 — `.planning/ROADMAP.md:133` is now `.planning/milestones/v3.27-ROADMAP.md:133`, `.planning/STATE.md:79` is now `.planning/STATE.md:63` — so the closure record must cite current paths and say it re-measured, never copy the 174 citation blindly.
 
-Two findings need the planner's judgment (both surfaced below as Open Questions): a **seventh, untracked seed file** (`wiki-eslint-verdict-reseals.md`, created 2026-12-12, not in D-07's list of six) exists in `seeds/`; and `SEED-261203-7kp`'s frontmatter still reads `status: dormant` even though the timer shipped in v3.27 Phase 172 — the retirement record must reconcile that, not inherit the contradiction.
+Two findings need the planner's judgment (both surfaced below as Open Questions, both RESOLVED): a **seventh, untracked seed file** (`wiki-eslint-verdict-reseals.md`, created 2026-12-12, not in D-07's list of six) exists in `seeds/`; and `SEED-261203-7kp`'s frontmatter still reads `status: dormant` even though the timer shipped in v3.27 Phase 172 — the retirement record must reconcile that, not inherit the contradiction.
 
 **Primary recommendation:** Plan four records-only plans — (1) FLK-03 replica with the 174 predeclaration/ledger/manifest/validator shape, (2) D89-01 closure + seed retirement, (3) re-seal predeclaration + wiki/eslint measurement, (4) phase end (zero-byte + archive attestation, requirement bookkeeping) — with the eslint measurement taken **last**, at the tree containing every `.mjs` instrument this phase adds.
 
@@ -481,23 +481,25 @@ test ! -d .planning/seeds || test -z "$(ls -A .planning/seeds)"
 | A4 | Re-running the Playwright wiki fence is not required (citation suffices, per 171 D-09) | Pattern P5 | If the owner wants a live 80/80, budget ~10–20 min and Playwright browsers; keep it out of the zero-byte zone (e2e files are only read) |
 | A5 | The eslint run at HEAD will exit 0 (last measured exit 0 at `a5c3b0aa`, 2026-12-10; the tree has since gained tests + `.planning` records only) | Pattern P5b | If errors appear, D-10 forbids an agent sweep — the plan must halt into an owner checkpoint, which would delay the milestone close |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **The seventh seed (`wiki-eslint-verdict-reseals.md`, untracked, `status: open (Phase 177 candidate)`)**
+All four questions below are formally RESOLVED: each carries an inline resolution naming the plan that consumed the recommendation, so no open question survives into planning.
+
+1. **The seventh seed (`wiki-eslint-verdict-reseals.md`, untracked, `status: open (Phase 177 candidate)`)** — RESOLVED (177-02 retires it with the disposition "implemented by this phase (177)").
    - What we know: it was created 2026-12-12 (during 177's discuss), it is uncommitted, and its whole content is this phase's scope. D-07 enumerates six files and says the directory ends empty.
    - What's unclear: whether retiring a seed that *is* this phase is a self-retirement (like "implemented by 177") or whether the owner wants it kept as the sole live seed.
    - Recommendation: retire it with the disposition "implemented by this phase (177)", delete the untracked file, and state the reasoning in `177-SEED-RETIREMENT.md`. That satisfies D-08's strict empty reading and SC3's strictest branch. If the owner objects, the fallback (keep it) is a one-line change in the record.
 
-2. **`SEED-261203-7kp` stale frontmatter vs. shipped timer**
+2. **`SEED-261203-7kp` stale frontmatter vs. shipped timer** — RESOLVED (177-02 records the truth in the retirement record and leaves PROJECT.md untouched).
    - What we know: `status: dormant` in the file; shipped as v3.27 Phase 172 (`time_timers` DDL present at `server.js:1069`); PROJECT.md:34 says shipped, PROJECT.md:60/62 say dormant.
    - What's unclear: whether the phase should also annotate PROJECT.md's stale lines.
    - Recommendation: record the truth in `177-SEED-RETIREMENT.md`; leave PROJECT.md untouched (scope discipline) and note the two stale lines explicitly so Phase 178's bookkeeping can sweep them.
 
-3. **Does the FLK-03 replica need its own `owner-auth` artifact?**
+3. **Does the FLK-03 replica need its own `owner-auth` artifact?** — RESOLVED (177-01 records a `kind=owner-auth` row citing CONTEXT D-01..D-04; no separate blocking artifact).
    - What we know: 174 had `174-OWNER-AUTH.md` + a `kind=owner-auth` manifest row because the hunt had to be re-authorized mid-milestone.
    - Recommendation: no separate human checkpoint; record a `kind=owner-auth` row citing CONTEXT D-01..D-04 verbatim + `decidedBy @jmaillot, decidedAt 2026-12-12`, so the manifest chain mirrors 174 without adding a blocking gate. (See A3.)
 
-4. **Where exactly does the eslint measurement land in the plan order?**
+4. **Where exactly does the eslint measurement land in the plan order?** — RESOLVED (177-03 measures it last, after the validator `.mjs` is committed).
    - Recommendation: last of the measurement plans, after the validator `.mjs` is committed (Pitfall C3), citing that SHA and asserting all later commits are `.md`-only.
 
 ## Environment Availability

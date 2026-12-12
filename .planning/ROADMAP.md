@@ -23,7 +23,12 @@
   2. The W-3/W-4 routeWindow slicer gaps are covered by named test cases that pass without changing the slicer contract — the suite count grows and all green
   3. Task 172-02-02 (timer human flows: tick, hidden-tab, live) is either executed against a running instance or covered by an automated pin — zero `human_needed` residuals remain in the phase records
   4. After the phase, the suite still passes with exit 0 (predicted before run) and any product bytes moved (DEBT-03) are the ONLY product bytes moved in the milestone
-**Plans**: TBD
+**Plans**: 5 plans
+- [ ] 176-01-PLAN.md — eslint fixture exemption pinned by a 4-case suite + corrected true comment (WR-03/WR-04)
+- [ ] 176-02-PLAN.md — CHANGELOG 3.27.0 wording corrected from evidence + ledger to `open: 0` (WR-01/WR-02)
+- [ ] 176-03-PLAN.md — W-3/W-4 routeWindow named cases, slicer contract untouched (DEBT-02)
+- [ ] 176-04-PLAN.md — timer flows e2e spec + 172-VERIFICATION closed at 29/29 (DEBT-03)
+- [ ] 176-05-PLAN.md — predicted-before-run full suite + recorded quadruple and zero-product-byte attestation
 
 ### Phase 177: Evidence, Re-Seal & Housekeeping
 **Goal**: The two honest carried negatives receive their final predeclared dispositions on fresh evidence at this milestone's candidate, and the planning housekeeping fully closes — seeds retired, wiki v3.17 and eslint v3.18 verdicts re-sealed on measured evidence — so the open-item inventory carries nothing stale, all with zero product bytes.
@@ -52,6 +57,6 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 176. v3.27 Debt Closure | 0/? | Not started | - |
+| 176. v3.27 Debt Closure | 0/5 | Not started | - |
 | 177. Evidence, Re-Seal & Housekeeping | 0/? | Not started | - |
 | 178. Gate Re-Freeze & Close | 0/? | Not started | - |

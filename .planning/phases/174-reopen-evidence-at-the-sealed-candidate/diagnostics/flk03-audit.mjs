@@ -27,6 +27,14 @@ const RETRY_MARKERS = ['replaced', 'retryOf', 'retry', 'relaunch'];
 const LOADED_CAP = 2;
 const ISOLATE_CAP = 11;
 
+/* Allowed kinds. `hunt-ledger-correction` is an append-only amendment row:
+ * it reclassifies rows WRONGLY written as hunt-intent/hunt-outcome into
+ * `hunt-diagnostic` (mirroring proof-gate's lane vocabulary, where
+ * diagnosis rows are marker-scanned but never enter a slot denominator).
+ * It can never DELETE a row — originals stay on disk, hashed in the row. */
+const KINDS = new Set(['hunt-intent', 'hunt-outcome', 'hunt-ledger-correction']);
+const RECLASS_TARGETS = new Set(['hunt-diagnostic']);
+
 const INTENT_KEYS = ['kind', 'runId', 'cell', 'recipe', 'slotClass', 'argv', 'watchdogMs',
   'attempt', 'sourcePin', 'seamCleanVsPin', 'budget', 'rawDir', 'wall'];
 const OUTCOME_KEYS = ['kind', 'runId', 'cell', 'exitCode', 'signal', 'watchdogFired',
@@ -76,12 +84,28 @@ if (data.missing || data.rows.length === 0) {
 if (data.corrupt) fail('hunt ledger has a corrupt (non-JSON) line');
 
 const rows = data.rows;
-const intents = rows.filter((r) => r.kind === 'hunt-intent');
-const outcomes = rows.filter((r) => r.kind === 'hunt-outcome');
+const corrections = rows.filter((r) => r.kind === 'hunt-ledger-correction');
+const reclassified = new Set();
+for (const c of corrections) {
+  for (const k of ['kind', 'targetRunId', 'reclassifyTo', 'reason', 'originalLineSha256', 'at']) {
+    if (!(k in c)) fail(`correction row dropped column: ${k}`);
+  }
+  if (!RECLASS_TARGETS.has(c.reclassifyTo)) fail(`correction row targets an unknown kind: ${String(c.reclassifyTo)}`);
+  const conflicting = corrections.some((c2) => c2 !== c && c2.targetRunId === c.targetRunId && c2.reclassifyTo !== c.reclassifyTo);
+  if (conflicting) fail(`conflicting reclassify targets for runId=${c.targetRunId}`);
+  reclassified.add(c.targetRunId);
+}
+const intents = rows.filter((r) => r.kind === 'hunt-intent' && !reclassified.has(r.runId));
+const outcomes = rows.filter((r) => r.kind === 'hunt-outcome' && !reclassified.has(r.runId));
 
 /* kinds */
 for (const r of rows) {
-  if (r.kind !== 'hunt-intent' && r.kind !== 'hunt-outcome') fail(`unknown row kind: ${String(r.kind)}`);
+  if (!KINDS.has(r.kind)) fail(`unknown row kind: ${String(r.kind)}`);
+}
+/* correction rows must name rows that actually exist in the ledger */
+for (const c of corrections) {
+  const named = rows.some((r) => (r.kind === 'hunt-intent' || r.kind === 'hunt-outcome') && r.runId === c.targetRunId);
+  if (!named) fail(`correction names an unknown runId: ${c.targetRunId}`);
 }
 
 /* column completeness (dropped column = FAILED) */
@@ -154,6 +178,31 @@ for (const { intent, outcome } of outcomeByRun.values()) {
     }
   }
   lines.push(`  ${intent.cell} [${intent.slotClass}] exit=${outcome.exitCode} signal=${outcome.signal} watchdogFired=${outcome.watchdogFired} elapsedMs=${outcome.elapsedMs} rawRefs=${outcome.rawRefs?.length ?? 0}`);
+}
+
+/* reclassified (hunt-diagnostic) rows: excluded from budgets/pairing, but still
+ * marker-scanned (the global scan above) and their raw hashes still verified. */
+for (const r of rows) {
+  if (!reclassified.has(r.runId)) continue;
+  if (Array.isArray(r.rawRefs)) {
+    for (const ref of r.rawRefs) {
+      if (!ref.path || !ref.sha256) { fail(`diagnostic ${r.runId}: malformed raw ref`); continue; }
+      const live = fileDigest(ref.path);
+      if (live === null) fail(`diagnostic ${r.runId}: raw artifact missing: ${ref.path}`);
+      else if (live.sha256 !== ref.sha256) fail(`diagnostic ${r.runId}: raw artifact hash mismatch: ${ref.path}`);
+    }
+  }
+}
+/* correction rows: each originalLineSha256 must match an actual ledger line
+ * (proof the corrected originals are still on disk, untouched). */
+for (const c of corrections) {
+  const hashes = Array.isArray(c.originalLineSha256) ? c.originalLineSha256 : [];
+  for (const h of hashes) {
+    if (!data.texts.some((t) => createHash('sha256').update(t).digest('hex') === h)) {
+      fail(`correction originalLineSha256 does not match any ledger line: ${h}`);
+    }
+  }
+  lines.push(`  DIAGNOSTIC ${c.targetRunId}: reclassified to ${c.reclassifyTo} — ${c.reason}`);
 }
 
 if (problems.length > 0) {

@@ -25,9 +25,7 @@ const realServed = new Set();
 
 export async function resolve(specifier, context, nextResolve) {
   const parent = context.parentURL || '';
-  const direct =
-    parent.includes('time-timer-client.test.mjs') &&
-    specifier.endsWith('timer-bar.js');
+  const direct = parent.includes('time-timer-client.test.mjs') && specifier.endsWith('timer-bar.js');
   if (!direct && !realServed.has(parent)) return nextResolve(specifier, context);
   let real;
   try {

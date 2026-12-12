@@ -2,7 +2,19 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['dist/', 'playwright-report/'] },
+  {
+    /* dist/ and playwright-report/ are build output. The two Phase 173
+       pass-token fixtures are preserved BUG fragments — a window body lifted
+       verbatim out of server.js, top-level `return` and bare fragment
+       identifiers included (the bug is the point under test). They are not
+       modules and cannot be parsed as such; eslint never lints them, exactly
+       as prettier never formats them (in-file prettier-ignore). D-09's
+       "declaration + rule configuration" treatment applies to lintable code;
+       a fragment that cannot parse is the same exemption class as build
+       output. (Phase 175 D-14 halt: the ordinary gate's lint leg caught this
+       exclusion being missing.) */
+    ignores: ['dist/', 'playwright-report/', 'test/fixtures/pass-token-gate-weakened.mjs', 'test/fixtures/pass-token-gate-wrapped.mjs'],
+  },
   js.configs.recommended,
   {
     files: ['**/*.js'],

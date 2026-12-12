@@ -51,30 +51,38 @@ export const team = () => null;`),
 export function startTimerBar() {}
 export const runningTimerTaskId = () => null;`),
   ],
-  ['/core/theme.js', stub(`export const applyPrefs = () => {};
-export const effectiveDark = () => false;`)],
+  [
+    '/core/theme.js',
+    stub(`export const applyPrefs = () => {};
+export const effectiveDark = () => false;`),
+  ],
   [
     '/ui/select.js',
     stub(`export const enhanceSelects = () => {};
 export const selectMenu = { close: () => {} };`),
   ],
-  ['/shell/layout.js', stub(`export const fillPage = () => {};
-export const renderShell = () => '';`)],
+  [
+    '/shell/layout.js',
+    stub(`export const fillPage = () => {};
+export const renderShell = () => '';`),
+  ],
   ['/pages/project.js', stub(`export const ptabs = () => [];`)],
   ['/views/timeline.js', stub(`export const tlAfter = () => {};`)],
   ['/overlays/drawer.js', stub(`export const renderLayer = () => '';`)],
   ['/overlays/popovers.js', stub(`export const placePop = () => {};`)],
   ['/pages/auth.js', stub(`export const renderAuth = () => '';`)],
   // belt-and-braces: no surviving real module may re-introduce the virtual:icons import that aborts the load
-  ['/core/icons.js', stub(`export const ic = () => '';
+  [
+    '/core/icons.js',
+    stub(`export const ic = () => '';
 export const wsLogo = () => '';
-export const LOGO = '';`)],
+export const LOGO = '';`),
+  ],
 ];
 
 export async function resolve(specifier, context, nextResolve) {
   // short-circuit the virtual: SCHEME itself (icons.js's virtual:icons)
-  if (specifier.startsWith('virtual:'))
-    return { url: 'data:text/javascript,export const ICONS = {};', shortCircuit: true };
+  if (specifier.startsWith('virtual:')) return { url: 'data:text/javascript,export const ICONS = {};', shortCircuit: true };
   const resolved = await nextResolve(specifier, context);
   const hit = STUBS.find(([suffix]) => resolved.url.endsWith(suffix));
   if (hit) return { url: hit[1], shortCircuit: true };

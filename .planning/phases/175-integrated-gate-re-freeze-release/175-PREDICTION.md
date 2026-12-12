@@ -32,3 +32,25 @@ carry zero skips and pass-token gained no skip), stated BEFORE the full-suite ru
 **Observed full-suite quadruple** (`node --test` at the gate row): [filled after the gate row exists]
 
 - `predicted == observed`: [yes/no — every axis]
+
+## Addendum — candidate re-pin after the D-14 halt (run 1 red, owner-authorized fix)
+
+The first gate invocation (2026-12-12, candidate `86c7b57dc71e867db1a2a11257d784b3d5c8a109` —
+recorded once at pre-run, D-02) ended exit 1: the lint and `format:check` legs failed
+(hygiene `lint=exit 1, formatCheck=exit 1`) while the test leg observed **exactly this
+prediction** — 3648 / 3614 / 0 / 34, skip digest `7b68e6aa…`, D-06 EMPTY, allowance +2/−1
+`ok`. The row is in the manifest untouched (append-only); the seal halted per D-14.
+
+The owner authorized one fix batch (checkpoint reply: "verified — authorize re-run"):
+the two Phase 173 fixtures gain the eslint exclusion mirroring their in-file
+prettier-ignore status; `no-regex-spaces` ×2 in `test/time-timer-client.test.mjs` become
+` {2}` (identical match semantics); the never-read `memberMid` declaration + assignment
+in `test/time-timer.test.mjs` are removed (no assertion cites it); five Phase 172/173
+files are `prettier --write`-ed. All edits are assertion-neutral — per-file re-runs after
+the fix reproduce the recorded inputs exactly (`time-timer` ℹ tests 23, `time-timer-client`
+ℹ tests 24, `notif-hydration` ℹ tests 9 pass 9), so the predicted full-suite quadruple is
+**unchanged: 3648 / 3614 / 0 / 34**.
+
+**Candidate for run 2:** the `fix(175-02)` commit that carries this addendum — captured once
+as `CAND` at the second gate invocation, never re-derived. The predicted column above is
+not rewritten; only the observed lines are filled from run 2's row.

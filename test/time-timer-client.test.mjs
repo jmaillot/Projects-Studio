@@ -182,7 +182,7 @@ test('api.js wires start/stop to the 172-01 timer route; stop adopts the server 
   assert.match(api, /async startTimer\(taskId, decision\) \{/);
   assert.match(api, /action: 'start', taskId/);
   assert.match(api, /\/timer`/, 'no POST to the timer route');
-  const stopBlock = api.match(/async stopTimer\(decision\) \{[\s\S]*?\n  \},/);
+  const stopBlock = api.match(/async stopTimer\(decision\) \{[\s\S]*?\n {2}\},/);
   assert.ok(stopBlock, 'api.stopTimer is missing');
   assert.match(stopBlock[0], /if \(r\.ok\) adoptRevision\(r\.data\);/, 'the stop call MUST adopt the revision (Pitfall 3)');
   // 172-06 (CR-01): the decision rides the EXISTING POST body — never a second call site
@@ -346,7 +346,7 @@ test('an over-cap refusal opens a keep/discard decision modal that retries with 
      it at r.data.timer.taskId (r.data.taskId is undefined on that shape); for
      a switch, A is captured from the PRE-switch running state. */
   assert.match(handlers, /runningTimerTaskId\(\)/, 'the pre-switch running task must be captured before the call');
-  assert.match(handlers, /r\.data\?\.timer\?\.taskId/, "the discard flag reads the running task from r.data.timer.taskId");
+  assert.match(handlers, /r\.data\?\.timer\?\.taskId/, 'the discard flag reads the running task from r.data.timer.taskId');
   assert.doesNotMatch(handlers, /r\.data\?\.taskId/, 'r.data.taskId is undefined on the refusal payload — never flag it');
 });
 
@@ -455,7 +455,7 @@ test('the abandoned-timer flagged note renders in every timer row renderer, chip
 
 test('api.timerState() GETs /api/workspaces/:slug/timer; the hydrate reconciles the abandoned registry; a fresh start clears it (TIMER-03/WR-03)', () => {
   const api = src('src/core/api.js');
-  const timerState = api.match(/async timerState\(\) \{[\s\S]*?\n  \},/);
+  const timerState = api.match(/async timerState\(\) \{[\s\S]*?\n {2}\},/);
   assert.ok(timerState, 'api.timerState is missing');
   assert.match(
     timerState[0],
@@ -514,7 +514,11 @@ test('172-08: one hydrate funnel — postHydrate folds prefs + timer + views in 
   assert.doesNotMatch(ow[0], /import\('\.\/timer\.js'\)/, 'openWorkspace must not carry an inline timer import — it rides hydrateTimerNow inside postHydrate');
   /* 5. the structural invariant: exactly ONE prefs hydrate and ONE views
      hydrate exist in src/, both inside postHydrate; main.js has none. */
-  assert.equal((actions.match(/await hydrateNotifPrefs\(\)/g) || []).length, 1, 'hydrateNotifPrefs must be called ONLY inside postHydrate — a funnel that skips the timer is the CR-01 regression');
+  assert.equal(
+    (actions.match(/await hydrateNotifPrefs\(\)/g) || []).length,
+    1,
+    'hydrateNotifPrefs must be called ONLY inside postHydrate — a funnel that skips the timer is the CR-01 regression',
+  );
   assert.equal((actions.match(/await hydrateViews\(\)/g) || []).length, 1, 'hydrateViews must be called ONLY inside postHydrate');
   assert.equal((mainSrc.match(/await hydrateNotifPrefs\(\)/g) || []).length, 0, 'main.js must not call hydrateNotifPrefs directly — it rides postHydrate');
   assert.equal((mainSrc.match(/await hydrateViews\(\)/g) || []).length, 0, 'main.js must not call hydrateViews directly — it rides postHydrate');
@@ -527,7 +531,10 @@ test('172-08: one hydrate funnel — postHydrate folds prefs + timer + views in 
   const deepP = mainSrc.indexOf('applyDeepLink(');
   const timerP = mainSrc.indexOf('await hydrateTimerNow()');
   assert.ok(bootP !== -1 && seedP !== -1 && bootP > seedP, 'the boot branch must hydrate via postHydrate({ timer: false }) after seedLegacyLocale');
-  assert.ok(deepP !== -1 && timerP !== -1 && deepP < timerP, 'IN-06: the boot timer hydrate must run AFTER applyDeepLink — a bar mounted before the deep-link go() is torn down by the route teardown');
+  assert.ok(
+    deepP !== -1 && timerP !== -1 && deepP < timerP,
+    'IN-06: the boot timer hydrate must run AFTER applyDeepLink — a bar mounted before the deep-link go() is torn down by the route teardown',
+  );
 });
 
 /* 172-08: the count is deliberately exact — SIX entry funnels ride the one
@@ -550,7 +557,10 @@ test('172-08: exactly six entry funnels ride postHydrate — one per SPA entry (
   ];
   for (const [name, region] of regions) {
     assert.ok(region, `the ${name} region is missing`);
-    assert.ok(region[0].includes('await postHydrate()'), `the ${name} funnel must ride postHydrate — a funnel that adopts prefs without the timer is the CR-01 regression`);
+    assert.ok(
+      region[0].includes('await postHydrate()'),
+      `the ${name} funnel must ride postHydrate — a funnel that adopts prefs without the timer is the CR-01 regression`,
+    );
   }
 });
 
@@ -574,7 +584,11 @@ test('WR-01 — a same-project tab switch never reaches stopTimerBar; another pr
   };
   globalThis.__timerStops = 0;
   go('project', { id: 'p1', tab: 'list' }, { tab: true }); // same project, different tab
-  assert.equal(globalThis.__timerStops, 0, 'WR-01: a same-project tab switch must record STRICTLY ZERO stopTimerBar calls — the running bar keeps its stop affordance');
+  assert.equal(
+    globalThis.__timerStops,
+    0,
+    'WR-01: a same-project tab switch must record STRICTLY ZERO stopTimerBar calls — the running bar keeps its stop affordance',
+  );
   globalThis.__timerStops = 0;
   go('project', { id: 'p2', tab: 'board' }, { tab: true }); // another project
   assert.equal(globalThis.__timerStops, 1, 'WR-01 gate: a different project must tear the bar down — exactly one stopTimerBar call');
@@ -599,7 +613,11 @@ test('the timer-state hydrate mounts the running bar and reconciles the abandone
     bar.hydrateTimerState({ running: null, abandoned: ['t_abandoned'] });
     assert.equal(bar.taskFlaggedAbandoned('t_abandoned'), true, 'the hydrate must register the server-reported abandoned id (the D-04 flagged note)');
     bar.hydrateTimerState({ running: null, abandoned: [] });
-    assert.equal(bar.taskFlaggedAbandoned('t_abandoned'), false, 'the hydrate must RECONCILE — an id dropped from the server list must lose its flag (never accumulate-only)');
+    assert.equal(
+      bar.taskFlaggedAbandoned('t_abandoned'),
+      false,
+      'the hydrate must RECONCILE — an id dropped from the server list must lose its flag (never accumulate-only)',
+    );
     /* 25 — mount: the GET's running row mounts the bar (the row button now
        renders STOP), with the elapsed readout derived from the server's
        startedAt verbatim (TIMER-04 precision: reload mid-timer resumes the
@@ -704,5 +722,9 @@ test('172-10: mergeTimeAck tolerates a truthy non-array activity and grows no ke
      whole-doc PUT sends must not grow on a no-op). */
   const doc2 = { tasks: [{ id: 't1', timeEntries: [] }] };
   mergeTimeAck([{ task: 't1', subtask: null, id: 'e2', entry: null, activity: null }], { doc: doc2, taskNode: tid => doc2.tasks.find(x => x.id === tid) });
-  assert.equal(Object.hasOwn(doc2, 'activity'), false, 'a merge with no activity must not materialize an empty activity array — the doc shape never grows on a no-op');
+  assert.equal(
+    Object.hasOwn(doc2, 'activity'),
+    false,
+    'a merge with no activity must not materialize an empty activity array — the doc shape never grows on a no-op',
+  );
 });

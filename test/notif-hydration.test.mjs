@@ -77,7 +77,11 @@ test('(i) G-34-6: pollNotifs does NOT hydrate prefs (boot-time concern, not a 30
   assert.ok(start !== -1 && end !== -1, 'pollNotifs not found in main.js');
   const pollBody = mainSrc.slice(start, end);
   assert.equal(pollBody.includes('hydrateNotifPrefs'), false, 'pollNotifs must not call hydrateNotifPrefs — prefs hydrate at boot/entry, not on a 30s poll');
-  assert.equal(pollBody.includes('postHydrate'), false, 'pollNotifs must never call postHydrate — a 30s poll must not re-hydrate prefs or remount the running bar');
+  assert.equal(
+    pollBody.includes('postHydrate'),
+    false,
+    'pollNotifs must never call postHydrate — a 30s poll must not re-hydrate prefs or remount the running bar',
+  );
 });
 
 test('(a) merge(undefined, undefined) returns the D-27-5 all-ON defaults (11 keys, email_comment the only false)', () => {

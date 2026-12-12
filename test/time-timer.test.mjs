@@ -28,7 +28,6 @@ let ownerMid;
 let ownerId;
 let wsId;
 let member; // the second workspace member (the cross-user isolation case)
-let memberMid;
 
 const timerPost = body => owner.post('/api/workspaces/acme/timer', body);
 const timerGet = (cl = owner) => cl.get('/api/workspaces/acme/timer');
@@ -82,7 +81,6 @@ before(async () => {
   const [invM] = (await owner.post('/api/workspaces/acme/invites', { emails: ['member@test.local'], role: 'member' })).data.invites;
   member = (await signup(server.base, { name: 'Member', email: 'member@test.local', password: 'password-1234' })).client;
   assert.ok([200, 201].includes((await member.post(`/api/invites/${inviteToken(invM.url)}/accept`)).status));
-  memberMid = (await owner.get('/api/workspaces/acme/members')).data.members.find(m => m.email === 'member@test.local').memberId;
 });
 
 after(async () => {
@@ -437,7 +435,11 @@ test('(q) the read carries the open row while running and null after a stop — 
   assert.equal(res.data.running.status, 'open');
   assert.equal(res.data.running.startedAt, start.data.timer.startedAt, 'startedAt verbatim — the same D-01 epoch ms');
   assert.ok(/^[A-Za-z0-9_-]{1,64}$/.test(res.data.running.id), 'the timer id rides through timerPayload');
-  assert.deepEqual(Object.keys(res.data.running).sort(), ['id', 'startedAt', 'status', 'taskId'], 'ids + taskId + startedAt + status only — no email, no member PII');
+  assert.deepEqual(
+    Object.keys(res.data.running).sort(),
+    ['id', 'startedAt', 'status', 'taskId'],
+    'ids + taskId + startedAt + status only — no email, no member PII',
+  );
   assert.deepEqual(res.data.abandoned, [], 'nothing discarded yet');
 
   const stop = await timerPost({ action: 'stop' });
@@ -518,7 +520,11 @@ test('(t) an over-cap SWITCH carries the keep/discard refusal like a stop — ke
   assert.deepEqual(refused.data.decision, ['keep', 'discard']);
   assert.equal(refused.data.timer.id, rowA.id, 'the refusal carries the running A timer payload');
   assert.equal(openRows().length, 1, 'A stands exactly as it was');
-  assert.equal(allRows().find(r => r.task_id === 't_timer_b'), undefined, 'B never started on refusal');
+  assert.equal(
+    allRows().find(r => r.task_id === 't_timer_b'),
+    undefined,
+    'B never started on refusal',
+  );
 
   /* keep: A closes through the capped stop path, B starts — one tx. */
   const keep = await timerPost({ action: 'start', taskId: 't_timer_b', decision: 'keep' });

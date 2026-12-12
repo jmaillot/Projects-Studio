@@ -1,10 +1,18 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-12 — milestone v3.27 Everything Carried closed*
+*Last updated: 2026-12-12 — milestone v3.28 Zero Open started*
 
-## Current Milestone: v3.27 Everything Carried — SHIPPED (2026-12-12)
+## Current Milestone: v3.28 Zero Open
 
-*(The v3.27 planning section is archived — see `milestones/v3.27-ROADMAP.md` and the Current State record below.)*
+**Goal:** Close without exception every remaining open or poorly-sealed point — the acknowledged v3.27 debt, the mis-filed terminal items, and one final predeclared reopen attempt on the honest negatives — so that after this milestone `audit-open` is structurally empty and no carrier survives.
+
+**Target features:**
+- v3.27 debt closure — WR-01..04 (CHANGELOG record-accuracy wording + pin the eslint fixture exemption), W-3/W-4 (routeWindow slicer coverage), 172-02-02 (timer human flows: tick/hidden-tab/live)
+- FLK-03 / D89-01 — one final predeclared reopen attempt with fresh evidence; honest verdict either way
+- Housekeeping — retire the two shipped seeds (SEED-261203-09i, SEED-261130), re-seal wiki v3.17 / eslint v3.18 verdicts on measured evidence
+- Gate re-freeze at the end — house standard rewritten to the new quadruple (baseline 3648/3614/0/34)
+
+**Key context:** byte-stability ladder re-applied — product/test code first, pins second, one gate run at the end. WR-01..04 are mostly `.planning`-adjacent records; W-3/W-4 move test bytes; 172-02-02 may move product bytes. A green gate is the close precondition.
 
 ## Current State
 

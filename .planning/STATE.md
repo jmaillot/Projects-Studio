@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.27
-milestone_name: Everything Carried
-status: Awaiting next milestone
-stopped_at: Phase 175 complete — all phases complete
-last_updated: "2026-12-12T14:55:24.998Z"
+milestone: v3.28
+milestone_name: Zero Open
+status: planning
+last_updated: "2026-12-12T15:39:01.555Z"
 last_activity: 2026-12-12
-last_activity_desc: Milestone v3.27 completed and archived
-state_head: f2e009609806f3f8912a87b635069b287a9d038f
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 22
-  completed_plans: 22
-  percent: 100
-current_phase: 175
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -28,10 +24,10 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 ## Current Position
 
-Phase: Milestone v3.27 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-12 — Milestone v3.27 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-12 — Milestone v3.28 started
 
 ## Performance Metrics
 

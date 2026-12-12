@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.27
 milestone_name: Everything Carried
-current_phase: 173
-current_phase_name: Token-Gate Per-Route Pins
-status: executing
-stopped_at: Completed 173-03-PLAN.md
-last_updated: "2026-12-11T23:58:00.461Z"
+current_phase: 174
+current_phase_name: Reopen Evidence at the Sealed Candidate
+status: planning
+stopped_at: Phase 173 complete, ready to plan Phase 174
+last_updated: "2026-12-12T00:22:31.801Z"
 last_activity: 2026-12-12
-last_activity_desc: Phase 173 execution started
-state_head: e4aa6f1a59a680bee23611865764501ecb0b27cf
+last_activity_desc: Phase 173 complete, transitioned to Phase 174
+state_head: cea2468c7e0cc99f542a9466c01fecfee1e8a754
 progress:
   total_phases: 5
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 15
-  completed_plans: 14
-  percent: 40
+  completed_plans: 15
+  percent: 60
 ---
 
 # Project State
@@ -29,17 +29,17 @@ See: .planning/PROJECT.md (updated 2026-12-10)
 
 ## Current Position
 
-Phase: 173 (Token-Gate Per-Route Pins) — EXECUTING
-Plan: 1 of 4
-Status: Executing Phase 173
-Last activity: 2026-12-12 — Phase 173 execution started
+Phase: 174 — Reopen Evidence at the Sealed Candidate
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-12 — Phase 173 complete, transitioned to Phase 174
 
-Progress: [████░░░░░░] 40%
+Progress: [██████░░░░] 60%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 11 (this milestone)
+- Total plans completed: 15 (this milestone)
 - Average duration: —
 - Total execution time: —
 
@@ -49,7 +49,7 @@ Progress: [████░░░░░░] 40%
 |-------|-------|-------|----------|
 | 171 | 1 | 1 | ~35 min |
 | 172 | 10 | - | - |
-| 173 | TBD | — | — |
+| 173 | 4 | - | - |
 | 174 | TBD | — | — |
 | 175 | TBD | — | — |
 **Per-Plan Metrics:**
@@ -120,7 +120,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-11T22:25:35.542Z
-Stopped at: Completed 173-03-PLAN.md
+Stopped at: Phase 173 complete, ready to plan Phase 174
 Resume file: None
 
 ## Operator Next Steps

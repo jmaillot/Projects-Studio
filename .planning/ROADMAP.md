@@ -34,7 +34,7 @@ Full detail: [milestones/v3.26-ROADMAP.md](milestones/v3.26-ROADMAP.md) · requi
 
 - [x] **Phase 171: Carried-Work Discharge & Annotate** - Discharge four carried workstreams on measured evidence — tag rule, ESLint record, wiki adjudication, admission evidence walk — with zero product bytes; plus the carried MAIL_REPLY_TO cleanup (todo 134: implement Reply-To in mailer.js or drop the dead header comment)
 - [x] **Phase 172: Start/Stop Timer & Admission Policy Read** - Ship the milestone's only product code: the server-authoritative timer plus the instance-admin effective admission policy GET (completed 2026-12-11)
-- [ ] **Phase 173: Token-Gate Per-Route Pins** - Give every `passTokenOk` route its own named regression case against the settled `server.js` bytes — test-only
+- [x] **Phase 173: Token-Gate Per-Route Pins** - Give every `passTokenOk` route its own named regression case against the settled `server.js` bytes — test-only (completed 2026-12-12)
 - [ ] **Phase 174: Reopen Evidence at the Sealed Candidate** - Attempt the FLK-03 reopen on a predeclared budget and record the D89-01 disposition, at the final candidate
 - [ ] **Phase 175: Integrated Gate Re-Freeze & Release** - Seal the ordinary gate once, reconcile the skip allowance, then tag and publish the release
 
@@ -106,7 +106,7 @@ Plans:
   4. Assertions are window-based (the enclosing call/`if` up to its brace, not one physical line) with a failure message that distinguishes "precheck missing" from "call wrapped", so prettier reflow at the configured print width cannot masquerade as an auth bypass
   5. Cross-route isolation is asserted — `x-reminder-token` cannot open the email or backup routes nor vice versa, including the backup pair sharing one env var while rotation stays independently reachable — and every new pin shape is proven to falsify against a preserved bad fixture (the `test/fixtures/pass-token-old-compare.mjs` pattern), with per-file case deltas recorded for the gate row's predicted = observed check
 
-**Plans**: 4/4 plans executed
+**Plans**: 4/4 plans complete
 
 Plans:
 **Wave 1**
@@ -158,7 +158,7 @@ Phases execute in numeric order: 171 → 172 → 173 → 174 → 175. Phases 173
 |-------|-----------|----------------|--------|-----------|
 | 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | Complete | 2026-12-10 |
 | 172. Start/Stop Timer & Admission Policy Read | v3.27 | 10/10 | Complete    | 2026-12-11 |
-| 173. Token-Gate Per-Route Pins | v3.27 | 4/4 | In Progress|  |
+| 173. Token-Gate Per-Route Pins | v3.27 | 4/4 | Complete    | 2026-12-12 |
 | 174. Reopen Evidence at the Sealed Candidate | v3.27 | 0/TBD | Not started | - |
 | 175. Integrated Gate Re-Freeze & Release | v3.27 | 0/TBD | Not started | - |
 

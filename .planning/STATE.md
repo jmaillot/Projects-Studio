@@ -4,15 +4,15 @@ milestone: v3.28
 milestone_name: Zero Open
 status: unknown
 stopped_at: Phase 177 context gathered
-last_updated: "2026-12-12T21:08:28.437Z"
-state_head: 69b6ae3a55a692c17be7bd0261ea9ab8e85f6648
+last_updated: "2026-12-12T22:12:22.961Z"
+state_head: 2c752aa55a495907a0063cb9920a218a5bbe8c19
 progress:
   total_phases: 3
   completed_phases: 1
-  total_plans: 6
+  total_plans: 10
   completed_plans: 6
-current_phase: 177
 current_phase_name: Evidence, Re-Seal & Housekeeping
+current_phase: 177
 ---
 
 # STATE.md
@@ -21,7 +21,7 @@ current_phase_name: Evidence, Re-Seal & Housekeeping
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 176 — v3.27 Debt Closure
+**Current focus:** Phase 177 — Evidence, Re-Seal & Housekeeping
 
 ## Current Position
 

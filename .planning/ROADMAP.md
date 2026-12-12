@@ -8,7 +8,7 @@
 
 *(continues phase numbering from v3.27, which ended at Phase 175)*
 
-- [ ] **Phase 176: v3.27 Debt Closure** - Resolve WR-01..04 records wording + eslint fixture pin, W-3/W-4 routeWindow test coverage, and 172-02-02 timer human flows — all byte-moving work lands here, first per the ladder
+- [x] **Phase 176: v3.27 Debt Closure** - Resolve WR-01..04 records wording + eslint fixture pin, W-3/W-4 routeWindow test coverage, and 172-02-02 timer human flows — all byte-moving work lands here, first per the ladder (completed 2026-12-12)
 - [ ] **Phase 177: Evidence, Re-Seal & Housekeeping** - FLK-03/D89-01 final predeclared dispositions on fresh evidence, seed retirement, and wiki/eslint verdict re-seals — all records/evidence-only, zero product bytes
 - [ ] **Phase 178: Gate Re-Freeze & Close** - One final gate re-freeze at the new measured quadruple, house standard rewritten to the v3.28 baseline, tag + docker-publish confirmed — nothing moves bytes after this phase
 
@@ -25,17 +25,17 @@
   3. Task 172-02-02 (timer human flows: tick, hidden-tab, live) is either executed against a running instance or covered by an automated pin — zero `human_needed` residuals remain in the phase records
   4. After the phase, the suite still passes with exit 0 (predicted before run) and any product bytes moved (DEBT-03) are the ONLY product bytes moved in the milestone
 
-**Plans**: 5 plans
+**Plans**: 6/6 plans complete
 **Wave 1**
-- [ ] 176-01-PLAN.md — eslint fixture exemption pinned by a 4-case suite + corrected true comment (WR-03/WR-04)
-- [ ] 176-03-PLAN.md — W-3/W-4 routeWindow named cases, slicer contract untouched (DEBT-02)
-- [ ] 176-04-PLAN.md — timer flows e2e spec + 172-VERIFICATION closed at 29/29 (DEBT-03)
+- [x] 176-01-PLAN.md — eslint fixture exemption pinned by a 4-case suite + corrected true comment (WR-03/WR-04)
+- [x] 176-03-PLAN.md — W-3/W-4 routeWindow named cases, slicer contract untouched (DEBT-02)
+- [x] 176-04-PLAN.md — timer flows e2e spec + 172-VERIFICATION closed at 29/29 (DEBT-03)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 176-02-PLAN.md — CHANGELOG 3.27.0 wording corrected from evidence + ledger to `open: 0` (WR-01/WR-02)
+- [x] 176-02-PLAN.md — CHANGELOG 3.27.0 wording corrected from evidence + ledger to `open: 0` (WR-01/WR-02)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 176-05-PLAN.md — predicted-before-run full suite + recorded quadruple and zero-product-byte attestation
+- [x] 176-05-PLAN.md — predicted-before-run full suite + recorded quadruple and zero-product-byte attestation
 
 ### Phase 177: Evidence, Re-Seal & Housekeeping
 
@@ -68,6 +68,6 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 176. v3.27 Debt Closure | 0/5 | Not started | - |
+| 176. v3.27 Debt Closure | 6/6 | Complete    | 2026-12-12 |
 | 177. Evidence, Re-Seal & Housekeeping | 0/? | Not started | - |
 | 178. Gate Re-Freeze & Close | 0/? | Not started | - |

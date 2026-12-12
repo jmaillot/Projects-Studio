@@ -359,7 +359,7 @@ OUTCOME_KEYS = kind, runId, cell, exitCode, signal, watchdogFired, watchdogMs,
 
 ### Pitfall C4: The zero-byte zone list must include `test/` and `e2e/`
 **What goes wrong:** The attestation copies 176's product-only list (`server.js src export mcp.js package.json`) while SC5 says "zero product **or test** bytes".
-**How to avoid:** Use the anchor `75f5a9da` (v3.28 milestone start) and the zone list `server.js src export mcp.js package.json test e2e eslint.config.js`. Rationale: 176 deliberately moved test bytes (+6 cases, one new spec); this phase must move none, and must not quietly move the lint config either. Paste the empty output verbatim.
+**How to avoid:** Use the phase-scoped anchor `72bef93d` — the commit immediately before Phase 177's own first commit (`69b6ae3a docs(177): capture phase context`) — and the zone list `server.js src export mcp.js package.json test e2e eslint.config.js`. Rationale: 176 deliberately moved the milestone's test bytes (`e2e/time-timer-flows.spec.mjs`, `test/eslint-config.test.mjs`, `test/pass-token.test.mjs`, `eslint.config.js`: 4 files / 678 insertions), so the milestone-start anchor `75f5a9da` measures 176's chartered work and fails on a correct tree; `72bef93d` postdates 176's last byte commit (`d5b9cbe4`), so the range is Phase 177 and nothing else. This phase must move no product, test or lint-config byte. Paste the empty output verbatim. **Superseded:** an earlier draft of this pitfall named `75f5a9da`; the authoritative command is in `177-04-PLAN.md` Task 1.
 **Warning sign:** `git status` showing anything outside `.planning/` at phase end.
 
 ### Pitfall C5: Stale seed/bookkeeping claims inside PROJECT.md
@@ -418,15 +418,15 @@ console.log(`LEDGER_OK intents=${i.length} outcomes=${o.length} sc1=${at} < ${fi
 ### Zero-byte attestation (phase end)
 
 ```bash
-git diff --stat 75f5a9da HEAD -- server.js src export mcp.js package.json test e2e eslint.config.js
-# expected: empty output, exit 0
+git diff --stat 72bef93d HEAD -- server.js src export mcp.js package.json test e2e eslint.config.js
+# expected: empty output, exit 0 (72bef93d = last commit before 177's first commit)
 git status --porcelain .planning/milestones/
 # expected: empty (sealed archive untouched — SC5)
 test ! -d .planning/seeds || test -z "$(ls -A .planning/seeds)"
 # expected: exit 0 (directory gone, or empty)
 ```
 
-`[CITED: .planning/phases/176-v3-27-debt-closure/176-SUITE-RECORD.md — the anchor 75f5a9da and the empty-diff attestation shape; zone list extended per SC5]`
+`[CITED: .planning/phases/176-v3-27-debt-closure/176-SUITE-RECORD.md — attestation shape only; zone list extended per SC5. The anchor is deliberately NOT 176's 75f5a9da: 176 moved the milestone's product/test bytes by design, so that anchor would fail on a correct 177 tree (C4).]`
 
 ### D89-01 closure — current cross-link targets (all re-measured today)
 
@@ -445,14 +445,14 @@ test ! -d .planning/seeds || test -z "$(ls -A .planning/seeds)"
 
 | # | Item | Live evidence today | Pin today |
 |---|---|---|---|
-| a | `switcherTarget` exported/tested/used | `export function switcherTarget(slug, fromLang, pagesOtherLang) {` at `src/core/wiki-site.js:76`; renderer doc-comment links it (`src/core/wiki-site.js:197-206`, "from the tested switcherTarget helper") | `test/wiki-i18n.test.mjs:14` (import), `:36`, `:42`, `:52`-ish cases; `test/wiki-phase-gate.test.mjs:36` (import list) |
+| a | `switcherTarget` exported/tested/used | `export function switcherTarget(slug, fromLang, pagesOtherLang) {` at `src/core/wiki-site.js:76`; renderer doc-comment links it (`src/core/wiki-site.js:197-206`, "from the tested switcherTarget helper") | `test/wiki-i18n.test.mjs:14` (import), `:36`, `:42`, `:52`-ish cases; `test/wiki-phase-gate.test.mjs:35` (import list) |
 | b | Search zero-hit empty state | `src/wiki/search.js:181-193` — `const renderEmpty = q => {` … `p.className = 'wiki-search-empty';` … real browse-all anchor | `test/wiki-search.test.mjs:248` (EN), `:274` (FR) |
 | c | 404 breadcrumb home anchor | `src/core/wiki-site.js:336-346` — `'<nav class="wiki-breadcrumbs" aria-label="'` … `escapeHtml(sectionLabel || opts.crumbHomeLabel || '')`, with the explicit-opt comment at `:342-345` | `test/wiki-site.test.mjs:315` (`renderPage: 404 breadcrumb names the home anchor (D-12, EN + FR)`) |
 | d | Playwright wiki fence | `e2e/wiki.spec.mjs` — exactly 8 `test(` cases; `e2e/run-wiki.mjs` gate flags `--repeat-each=10` → 8×10 = 80 | cited from its sealing phase (not re-run) — `e2e/run-wiki.mjs:101` |
 
-`[VERIFIED: src/core/wiki-site.js:76; src/core/wiki-site.js:197-206; src/wiki/search.js:181-193; src/core/wiki-site.js:336-346; test/wiki-i18n.test.mjs:14,36; test/wiki-phase-gate.test.mjs:36; test/wiki-search.test.mjs:248,274; test/wiki-site.test.mjs:315; grep -c "^test(" e2e/wiki.spec.mjs → 8; e2e/run-wiki.mjs:101]`
+`[VERIFIED: src/core/wiki-site.js:76; src/core/wiki-site.js:197-206; src/wiki/search.js:181-193; src/core/wiki-site.js:336-346; test/wiki-i18n.test.mjs:14,36; test/wiki-phase-gate.test.mjs:35; test/wiki-search.test.mjs:248,274; test/wiki-site.test.mjs:315; grep -c "^test(" e2e/wiki.spec.mjs → 8; e2e/run-wiki.mjs:101]`
 
-**Minor drift to note in the record:** 171 cited `test/wiki-phase-gate.test.mjs:35` (now `:36`) and `src/wiki/search.js:176-192` (now `:181-193`). Re-measure and cite the new numbers; that is exactly what D-09 asks for.
+**Minor drift to note in the record:** 171 cited `test/wiki-phase-gate.test.mjs:35` — that line still carries `switcherTarget` at 2026-12-12 (an earlier draft recorded `:36`, which is `wikiEtag`) — and `src/wiki/search.js:176-192` (now `:181-193`). Re-measure and cite the line you observe; that is exactly what D-09 asks for.
 
 ### eslint re-seal — the four v3.18 verdict pointers still resolve
 
@@ -476,7 +476,7 @@ test ! -d .planning/seeds || test -z "$(ls -A .planning/seeds)"
 | # | Claim | Section | Risk if Wrong |
 |---|-------|---------|---------------|
 | A1 | The owner intends the 7th (untracked) seed `wiki-eslint-verdict-reseals.md` to be retired too, yielding a genuinely empty directory (D-08's strict reading) | Seed Inventory / Q1 | If kept as the one "live seed", the directory is not empty — still SC3-compliant on its "or only live seeds" branch, but the retirement record's last row must then say "kept, live". Low risk either way; the record must be explicit |
-| A2 | "HEAD at execution time" (D-03) is whatever `git rev-parse HEAD` returns when the FLK-03 plan starts — expected `6e1061ed…` or a later records-only commit | Pattern P1 | If the phase's own records commits land first, the pinned SHA differs from `6e1061ed`; that is fine (records-only), but the predeclaration must pin the SHA it actually ran at and the zero-byte diff must be taken from `75f5a9da`, not from the pin |
+| A2 | "HEAD at execution time" (D-03) is whatever `git rev-parse HEAD` returns when the FLK-03 plan starts — expected `6e1061ed…` or a later records-only commit | Pattern P1 | If the phase's own records commits land first, the pinned SHA differs from `6e1061ed`; that is fine (records-only), but the predeclaration must pin the SHA it actually ran at and the zero-byte diff must be taken from the phase-scoped anchor `72bef93d` (immediately before 177's first commit), not from the pin and not from 176's milestone-start `75f5a9da` (C4) |
 | A3 | No fresh owner-authorization record is required for the FLK-03 replica (CONTEXT D-01..D-04 are the authorization) | Pattern P1 | If a checker demands a `174-OWNER-AUTH.md` analogue, add a `kind=owner-auth` manifest row citing `177-CONTEXT.md` decisions + the discuss session, dated 2026-12-12. Cheap to add |
 | A4 | Re-running the Playwright wiki fence is not required (citation suffices, per 171 D-09) | Pattern P5 | If the owner wants a live 80/80, budget ~10–20 min and Playwright browsers; keep it out of the zero-byte zone (e2e files are only read) |
 | A5 | The eslint run at HEAD will exit 0 (last measured exit 0 at `a5c3b0aa`, 2026-12-10; the tree has since gained tests + `.planning` records only) | Pattern P5b | If errors appear, D-10 forbids an agent sweep — the plan must halt into an owner checkpoint, which would delay the milestone close |
@@ -596,7 +596,7 @@ All four questions below are formally RESOLVED: each carries an inline resolutio
 - `.planning/milestones/v3.24-phases/167-…/167-DISPOSITION-LEDGER.md:15,34`; `…/165-…/diagnostics/manifest.json:209`; `…/167-…/evidence/167-EVIDENCE-MANIFEST.jsonl:28`
 - `.planning/phases/176-v3-27-debt-closure/176-PREDICTION.md`, `176-SUITE-RECORD.md`, `176-05-PLAN.md` — prediction-before-run + zero-byte attestation pattern
 - `.planning/seeds/*` (all 7), `.planning/PROJECT.md:12,34,60,62`
-- `eslint.config.js`, `package.json`, `test/groups-config-api.test.mjs:195`, `test/group-mappings-api.test.mjs:417`, `src/core/wiki-site.js:76,197-206,336-346`, `src/wiki/search.js:181-193`, `test/wiki-i18n.test.mjs`, `test/wiki-phase-gate.test.mjs:36`, `test/wiki-search.test.mjs:248,274`, `test/wiki-site.test.mjs:315`, `e2e/wiki.spec.mjs`, `e2e/run-wiki.mjs:101`, `oidc.js:178,181`, `test/oidc-docs.test.mjs:233,239`
+- `eslint.config.js`, `package.json`, `test/groups-config-api.test.mjs:195`, `test/group-mappings-api.test.mjs:417`, `src/core/wiki-site.js:76,197-206,336-346`, `src/wiki/search.js:181-193`, `test/wiki-i18n.test.mjs`, `test/wiki-phase-gate.test.mjs:35`, `test/wiki-search.test.mjs:248,274`, `test/wiki-site.test.mjs:315`, `e2e/wiki.spec.mjs`, `e2e/run-wiki.mjs:101`, `oidc.js:178,181`, `test/oidc-docs.test.mjs:233,239`
 
 ### Secondary (MEDIUM confidence)
 - None needed — every claim above was resolved from the in-repo record chain.

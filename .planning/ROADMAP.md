@@ -49,7 +49,17 @@
   4. The wiki v3.17 verdict (Phase 171 adjudications) is re-sealed against measured evidence at HEAD — or converted into new work if the evidence no longer holds — and the eslint v3.18 verdict is re-sealed on a measured `npx eslint .` at HEAD — or the sweep is performed if errors reappeared, each measured run recorded
   5. Both verdict phases cite their evidence files with timestamps proving predeclaration preceded evidence, the archive/sealed evidence tree is untouched, and zero product or test bytes moved
 
-**Plans**: TBD
+**Plans**: 4 plans
+
+**Wave 1**
+- [ ] 177-01-PLAN.md — 13-cell predeclared FLK-03 hunt at this HEAD: validator copy, append-only ledger, binary verdict enum (REOPEN-01)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 177-02-PLAN.md — D89-01 definitive record-only closure with a checkable no-attempt claim + retire all 7 seeds leaving `seeds/` empty (REOPEN-02/SEAL-01)
+- [ ] 177-03-PLAN.md — wiki v3.17 (4 items) and eslint v3.18 verdicts re-sealed on predeclared, measured evidence at HEAD (SEAL-02/SEAL-03)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 177-04-PLAN.md — zero-byte/archive/seeds attestation transcript + close REQUIREMENTS, ROADMAP and STATE bookkeeping
 
 ### Phase 178: Gate Re-Freeze & Close
 
@@ -62,16 +72,7 @@
   3. A `v*` release tag is created per the tag rule (code-bearing) and the docker-publish run is confirmed `success` with the verdict recorded verbatim
   4. `audit-open` is structurally empty after close — no open debt rows, no carried requirements, every item at a terminal honest disposition
 
-**Plans:** 4 plans
-**Wave 1**
-- [ ] 177-01-PLAN.md — 13-cell predeclared FLK-03 hunt at this HEAD: validator copy, append-only ledger, binary verdict enum (REOPEN-01)
-
-**Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 177-02-PLAN.md — D89-01 definitive record-only closure with a checkable no-attempt claim + retire all 7 seeds leaving `seeds/` empty (REOPEN-02/SEAL-01)
-- [ ] 177-03-PLAN.md — wiki v3.17 (4 items) and eslint v3.18 verdicts re-sealed on predeclared, measured evidence at HEAD (SEAL-02/SEAL-03)
-
-**Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 177-04-PLAN.md — zero-byte/archive/seeds attestation transcript + close REQUIREMENTS, ROADMAP and STATE bookkeeping
+**Plans**: TBD
 
 ## Progress
 

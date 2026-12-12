@@ -1,8 +1,17 @@
 ---
 phase: 174-reopen-evidence-at-the-sealed-candidate
-verified: 2026-12-12T08:46:13Z
-status: gaps_found
-score: 16/18 must-haves verified
+verified: 2026-12-12T09:26:30Z
+status: passed
+score: 18/18 must-haves verified
+re_verification:
+  previous_status: gaps_found
+  previous_score: 16/18 must-haves verified
+  previous_verification_commit: adfecc76
+  gaps_closed:
+    - "Gap 1 — SC-2 'no cell launched twice / no extension past the declared budget': closed by an owner-ordered clean re-run into evidence/hunt-rerun.jsonl (13 intents + 13 outcomes, isolatesUsedBefore 0→10 across I01–I11, zero EADDRINUSE, zero correction rows), validated AUDIT_HUNT_OK by the byte-identical unmodified validator (sha256 f51c052e…), first-run ledger untouched (last commit dbffec0d), supersession recorded in the hunt-rerun manifest row (decidedAt 2026-12-12)."
+    - "Gap 2 — SC-5 env clause: closed by the owner interpretation ruling F-3 (174-FLK03-OPEN-FINDINGS.md, owner decision 2026-12-12): 'evidence invocation' = evidence-TOOL invocation, so plain `node --test` hunt cells are not SC-5 evidence invocations; the substantive SC-5 clauses (no --allow-archive-write; sealed tree untouched) remain independently verified."
+  gaps_remaining: []
+  regressions: []
 covered_files:
   - ".planning/phases/174-reopen-evidence-at-the-sealed-candidate/174-01-PLAN.md"
   - ".planning/phases/174-reopen-evidence-at-the-sealed-candidate/174-01-SUMMARY.md"
@@ -21,32 +30,13 @@ covered_files:
   - ".planning/phases/174-reopen-evidence-at-the-sealed-candidate/diagnostics/flk03-audit.mjs"
   - ".planning/phases/174-reopen-evidence-at-the-sealed-candidate/evidence/174-EVIDENCE-MANIFEST.jsonl"
   - ".planning/phases/174-reopen-evidence-at-the-sealed-candidate/evidence/hunt.jsonl"
-covered_digest: "v2:sha256:3d213692bbc9e04e7da720180708e473a26ccf25aed9088c92f2331ced4a4858"
+  - ".planning/phases/174-reopen-evidence-at-the-sealed-candidate/evidence/hunt-rerun.jsonl"
+covered_digest: "v2:sha256:74881dfd8b7cd00beb1260cf9df38a124e4c086b29ce3ca0fb6c41e17fecc94a"
 behavior_unverified: 0
 overrides_applied: 0
-gaps:
-  - truth: "SC-2 / 174-02-PLAN: every launched slot is within the predeclared budget and no cell is launched twice — 'No cell is extended past the declared budget; no cell is launched twice; no retry.'"
-    status: failed
-    reason: "A 14th launch (L2b) duplicated cell L2's exact argv. At launch the ledger counted 2 loaded + 12 isolates = 14 cells (L2b isolatesUsedBefore=0, I11 isolatesUsedBefore=11), i.e. 1 isolate over the 11 cap and 1 cell over the 13 budget. The two L2b rows were later reclassified hunt-diagnostic by two append-only hunt-ledger-correction rows (the first correction recorded a duplicated hash and was itself corrected); the audit only reports 13/13 after those corrections are applied. The phase's own record admits it: 174-02-SUMMARY 'The budget cap makes this a breach'; 174-FLK03-OPEN-FINDINGS F-2 'breached the predeclared budget arithmetic transiently'. The duplicate was a green re-run of L2 and does not change the terminal-bounded-negative verdict."
-    artifacts:
-      - path: ".planning/phases/174-reopen-evidence-at-the-sealed-candidate/evidence/hunt.jsonl"
-        issue: "14 hunt-intent rows exist; L2b is slot-shaped (cell=L2b, slotClass=isolate, budget.isolatesUsedBefore=0) with argv byte-identical to L2's; I11 records isolatesUsedBefore=11 → 12 isolates counted at launch."
-      - path: ".planning/phases/174-reopen-evidence-at-the-sealed-candidate/diagnostics/flk03-audit.mjs"
-        issue: "Accepts self-declared hunt-ledger-correction rows and excludes their runIds from slots/budget before checking caps — so AUDIT_HUNT_OK proves the corrected ledger is internally consistent, not that only 13 launches happened. The tool was extended to accept correction rows after the incident (174-02-SUMMARY deviation #3)."
-    missing:
-      - "An explicit, owner-accepted disposition of the over-budget duplicate launch (e.g. a VERIFICATION.md override) — or a clean re-run of a predeclared hunt with no post-hoc reclassification; the append-only ledger itself must not be rewritten."
-      - "SC-2's slot-accounting statement should not be presented as 'no duplicate as launched': it is 'no duplicate slot key after corrections'."
-
-  - truth: "SC-5 (first conjunct): 'Every evidence invocation sets GSD_QUALIFY_EVIDENCE_ROOT to this phase's directory'."
-    status: partial
-    reason: "No artifact records the environment of any hunt cell, so per-invocation compliance cannot be verified. The phase's own F-1 states the injection was removed from the suite child after L1 ('GSD_QUALIFY_EVIDENCE_ROOT stays scoped to evidence-tool invocations, per preflight §2'), which contradicts the ROADMAP wording for L2 and I01–I11 unless 'evidence invocation' is redefined as 'evidence-tool invocation'. The other two conjuncts of SC-5 are verified (no --allow-archive-write in recorded invocations; archive untouched)."
-    artifacts:
-      - path: ".planning/phases/174-reopen-evidence-at-the-sealed-candidate/evidence/hunt.jsonl"
-        issue: "Intent rows carry argv/watchdog/budget/sourcePin but no env field; nothing records whether GSD_QUALIFY_EVIDENCE_ROOT was set for L2 or I01–I11."
-      - path: ".planning/phases/174-reopen-evidence-at-the-sealed-candidate/174-FLK03-OPEN-FINDINGS.md"
-        issue: "F-1 documents that the env injection was removed from the suite child during 174-02 — i.e. the hunt cells after L1 did not carry it."
-    missing:
-      - "Either a per-invocation env record for the hunt cells, or an explicit ruling that hunt cells are not 'evidence invocations' for SC-5 (only qualify-tool invocations are), recorded in the phase's SC-5 statement."
+# gaps: (none open — both prior gaps closed; see re_verification.gaps_closed
+# and the appended "Re-verification (2026-12-12)" section; the original gap
+# definitions remain verbatim in this report's Gaps Summary below)
 ---
 
 # Phase 174: Reopen Evidence at the Sealed Candidate — Verification Report
@@ -187,3 +177,158 @@ No artifact records the environment of any hunt cell, and F-1 states the `GSD_QU
 
 _Verified: 2026-12-12T08:46:13Z_
 _Verifier: the agent (gsd-verifier)_
+
+---
+
+## Re-verification (2026-12-12) — owner-ordered gap closure
+
+**This section supersedes the 16/18 `gaps_found` verdict above.** After the
+initial verification (commit `adfecc76`), the owner ordered a clean re-run
+instead of an override (Gap 1) and issued an SC-5 interpretation ruling
+(Gap 2). Both fixes landed on top of `adfecc76`; this pass re-checks only the
+two gaps, the re-anchored artifacts, and the truths the re-run touched.
+Working tree at verification: HEAD `cd65cdc1`; wall clock `2026-12-12T09:23Z`.
+
+**Status:** `passed` — **Score:** 18/18 must-haves verified — 0
+behavior-unverified, 0 overrides (`overrides_applied: 0`; no `overrides:`
+entry was used — the gaps were closed by construction, not waived).
+
+### Gap 1 — SC-2 "no cell launched twice / no extension past the declared budget": CLOSED
+
+| # | Check | Command | Result | Status |
+| - | ----- | ------- | ------ | ------ |
+| 1.1 | Rerun ledger shape | `wc -l evidence/hunt-rerun.jsonl`; kind histogram via node | **26 lines**; `{hunt-intent: 13, hunt-outcome: 13}`; 0 parse errors | ✓ |
+| 1.2 | No correction rows | `grep -c 'hunt-ledger-correction' evidence/hunt-rerun.jsonl` | **0** (exit 1) | ✓ |
+| 1.3 | Budget progression | node over intents: `isolatesUsedBefore` I01–I11 | `0 1 2 3 4 5 6 7 8 9 10` — equals `0..10`; never 11 before the last isolate; loaded `L1:0 L2:1`; caps constant `2/11`; **13 cells** | ✓ |
+| 1.4 | No duplicate slot | (slotClass, cell) set size vs intent count; `attempt` field | 2 loaded + 11 isolates, all cells unique; every `attempt: 1`; no `replaced`/`retryOf`/`retry`/`relaunch` (grep exit 1) | ✓ |
+| 1.5 | No duplicate launch (argv) | node: identical-argv grouping | I01–I06 share the D-82-6 argv ×6 and I07–I11 the T-147-01 argv ×5 — **predeclared repeated sampling of a named case, not a duplicated slot**; L1/L2 argvs match the predeclaration §1 tables verbatim | ✓ |
+| 1.6 | Zero EADDRINUSE | `grep -c EADDRINUSE evidence/hunt-rerun.jsonl`; `grep -rl EADDRINUSE /tmp/opencode/phase174-raw-rerun-*/*.log` | ledger **0**; **0 of 52** raw logs (26 rerun dirs: 13 authoritative + 13 disclosed aborted-attempt-1) | ✓ |
+| 1.7 | Exit codes / watchdogs | outcome rows + raw logs | **13/13 exit 0**; L1 575,682 ms < 900 s, L2 19,803 ms < 180 s; no watchdog fired; L1 log: `tests 3648 / pass 3614 / fail 0 / skipped 34` | ✓ |
+| 1.8 | Launch purity corroborated **outside** the ledger | `ls -d /tmp/opencode/phase174-raw-rerun-*-1747907` vs ledger runIds | **exactly 13 raw dirs** for the authoritative run pid `1747907`, **1:1** with the 13 ledger runIds — no hidden 14th launch under that process | ✓ |
+| 1.9 | Aborted first attempt is genuinely separate | `sha256sum` + diff of `/tmp/opencode/phase174-aborted-attempt-1/hunt-rerun.jsonl` vs the authoritative ledger | distinct sha (`9d29c5cf…` vs `ec5fa5dd…`), 13 intents/13 outcomes, I07–I11 `exit 127` (the shell word-splitting bug), preserved outside the phase evidence dir — matches 174-02-SUMMARY deviation #1 | ✓ |
+| 1.10 | Audit reproduces, validator byte-identical | built my **own** mirror `/tmp/opencode/verifier-174-rerun-mirror` (`cp` validator, `ln -s` rerun ledger as `evidence/hunt.jsonl`), then `cmp` + `node …/flk03-audit.mjs` | `cmp` → identical; both shas `f51c052e75afbd29094297eca89ddebdb090970ce8eebad440620729286531b9` (= the manifest's claimed validator sha); **`AUDIT_HUNT_OK`, exit 0**, `slots: loaded 2/2, isolates 11/11`, all 26 rawRefs re-hashed OK | ✓ |
+| 1.11 | Prior audit Warning is inert here | reasoning over 1.2 + 1.10 | the rerun ledger has **zero** correction rows, so the validator's correction-acceptance path cannot hide a duplicate — the green is real launch-purity evidence (the first run's green was not) | ✓ |
+| 1.12 | First-run ledger untouched | `git log -1 -- evidence/hunt.jsonl`; `sha256sum` | last commit still **`dbffec0d`**; sha256 still `ba1af94e…` (matches the "at close" value in the disposition); audit on it still `AUDIT_HUNT_OK` exit 0 | ✓ |
+| 1.13 | Manifest supersession row | `evidence/174-EVIDENCE-MANIFEST.jsonl` | 7th row `kind=hunt-rerun` with `supersedes.ledger: evidence/hunt.jsonl`, `supersedes.note`, `decidedAt: 2026-12-12`, `decidedBy: @jmaillot`, `ledgerSha256: ec5fa5dd…`, `validatorResult: AUDIT_HUNT_OK exit 0` | ✓ |
+| 1.14 | Manifest is append-only | `git diff adfecc76..HEAD -- manifest`; diff of first 6 rows vs `git show adfecc76:…` | the six pre-existing rows are **byte-identical** (diff exit 0); only 2 rows appended (6 → 8) | ✓ |
+
+**Why this closes the gap rather than papering over it:** the prior blocker
+was that the first run *launched* 14 cells and only *reported* 13 after two
+`hunt-ledger-correction` rows. The authoritative ledger now contains 13
+intents, no corrections, budget counters that walk 0→10 without ever
+exceeding the cap, 13 raw dirs on disk under one run pid, and an unmodified
+validator that never had to touch a correction row. Launch purity is proven,
+not corrected-after-the-fact.
+
+### Gap 2 — SC-5 env clause: CLOSED (owner interpretation ruling F-3)
+
+| # | Check | Command / evidence | Result | Status |
+| - | ----- | ------------------ | ------ | ------ |
+| 2.1 | F-3 exists | `174-FLK03-OPEN-FINDINGS.md:60-77` | "Finding F-3 — SC-5 interpretation ruling: 'evidence invocation' = evidence-TOOL invocation (owner decision, 2026-12-12)" | ✓ |
+| 2.2 | Cites the owner decision + date | same | "decided by @jmaillot, **2026-12-12**"; `decidedBy`/`decidedAt` mirrored in the manifest `hunt-rerun` row's `sc5Ruling` field | ✓ |
+| 2.3 | Reading matches the preflight | F-3 vs `174-PREFLIGHT.md` §2 | F-3 quotes the preflight clause verbatim ("GSD_QUALIFY_EVIDENCE_ROOT is set … on every evidence invocation") and narrows it to evidence-**tools** — the reading the preflight's own parenthetical rationale implies (`.planning/phases/` defaults resolving into the archived tree is a *tool path-resolution* concern, not a `node --test` child concern) | ✓ |
+| 2.4 | Ruling recorded in the phase's SC-5 spine | manifest `hunt-rerun.sc5Ruling` | present: "scoped to evidence-tool invocations only, never suite children; L1 exit=0 fail=0 under that reading" | ✓ |
+| 2.5 | Ruling implemented, not just stated | rerun L1 raw log | L1 `exit 0 / fail 0` — the first run's 2 env-induced failures did not reproduce once the var was deleted from suite-child envs | ✓ |
+| 2.6 | Substantive SC-5 clauses unaffected | `grep -- --allow-archive-write` over `evidence/`; node `includes()` over all three evidence files | no occurrence in any recorded invocation (evidence dir grep exit 1; all three files `false`) | ✓ |
+| 2.7 | Sealed tree untouched | `git status --porcelain .planning/milestones/`; `git diff --name-only 4668091a..HEAD -- .planning/milestones/` | 0 lines; 0 files | ✓ |
+
+**Honest caveat (not a gap, recorded so it is not overstated):**
+`174-PREFLIGHT.md` §2 literally says "every evidence invocation"; the
+hyphenated *evidence-TOOL* wording is the ruling's, not the preflight's
+literal text — F-3 is an **owner interpretation**, labelled as one. Unlike
+`174-OWNER-AUTH.md` there is no separate verbatim owner-answer artifact for
+F-3; provenance is the artifact text + the manifest row + commit `196ace19`.
+The prior verifier's own acceptance test ("either an env record per cell, or
+an explicit ruling that hunt cells are not evidence invocations for SC-5")
+is the second branch, and it is now on disk.
+
+### Re-anchor integrity (174-03 artifacts → rerun ledger)
+
+| Check | Command | Result | Status |
+| ----- | ------- | ------ | ------ |
+| Disposition cites the rerun ledger as evidence of record | read `174-FLK03-DISPOSITION.md` | header block, §2 slot table, §4 sampling, §5 fresh evidence, §6 evidence-links table all point at `evidence/hunt-rerun.jsonl` (sha `ec5fa5dd…`); `hunt.jsonl` is explicitly labelled append-only superseded history | ✓ |
+| Trigger block still verbatim | `diff <(sed -n '79,85p' 162-DISPOSITION.md) <(sed -n '106,112p' 174-FLK03-DISPOSITION.md)` and the `s/^> ?//`-normalized variant | **both silent, exit 0** (7 lines each) | ✓ |
+| Exactly one verdict | `grep -rn '^Verdict:' .` | **1** hit: `174-FLK03-DISPOSITION.md:21: Verdict: terminal bounded negative`; every other `Verdict:` occurrence is prose in PLAN/SUMMARY/RESEARCH/VALIDATION, no second enum line | ✓ |
+| Re-anchor row appended | manifest 8th row | `kind=verdict-reanchor`, `decidedAt 2026-12-12`, ledger `hunt-rerun.jsonl`, validator sha `f51c052e…`, `supersedes: null` | ✓ |
+| D89-01 byte-stable | `git diff 2a430c69 -- 174-D89-01-DISPOSITION.md`; `git log -1 --` on it; `git diff --name-status adfecc76..HEAD -- <phase>` | **empty diff, exit 0**; last touch still `2a430c69`; not in the re-anchor name-status list | ✓ |
+| No verdict smuggling in OPEN-FINDINGS | `git diff adfecc76..HEAD -- 174-FLK03-OPEN-FINDINGS.md` | only F-1 re-run confirmation, F-2 first-run note, and F-3 added — no competing verdict, findings stay outside it | ✓ |
+| 174-03 verdict content unchanged | read of the disposition diff | the `Verdict:` line and §5 block are untouched by the re-anchor; edits are citation/locator moves + the "227→237" correction | ✓ |
+| Only expected files changed | `git diff adfecc76..HEAD --name-status -- <phase>` | `M` 174-02-SUMMARY, 174-03-SUMMARY, 174-FLK03-DISPOSITION, 174-FLK03-OPEN-FINDINGS, manifest; `A` hunt-rerun.jsonl — plan files, predeclaration, preflight, D89 record, audit script and first-run ledger untouched | ✓ |
+
+### Byte-neutrality and seals (regression)
+
+| Check | Command | Result | Status |
+| ----- | ------- | ------ | ------ |
+| Byte-neutral vs candidate pin | `git diff --stat 4668091a…HEAD -- server.js src export mcp.js test package.json` | **empty, exit 0** (also empty pin → working tree) | ✓ |
+| Seam digests = candidate-pin row | `sha256sum server.js test/helpers/server.mjs test/groups-config-api.test.mjs test/group-mappings-api.test.mjs` | 4/4 exactly equal the `candidate-pin.seamFiles` values (`06ec3c84…`, `f9f8bf7d…`, `a64e61e7…`, `8127b7f5…`) | ✓ |
+| Sealed archive untouched | `git status --porcelain .planning/milestones/` | **0 lines** | ✓ |
+| Test-file count stable | `git ls-tree -r <pin> -- test` vs `HEAD`, filtered to `test/*.test.mjs` | **237** at pin, **237** at HEAD | ✓ |
+| No config/tooling drift | `git diff --name-only 4668091a..HEAD \| grep -E 'eslint\|package-lock'` | none | ✓ |
+| Audit outside the suite | `ls diagnostics/` | `flk03-audit.mjs` under `diagnostics/`, not `test/` | ✓ |
+| Predeclaration unchanged | `sha256sum 174-PREDECLARATION.md` | `3791bc4c…` (unchanged; the rerun ran against the same predeclaration) | ✓ |
+| Validator unchanged since the incident | `git log -- diagnostics/flk03-audit.mjs` | only `a6dd6507` + `dbffec0d`; nothing after the first run — "UNMODIFIED" is literal | ✓ |
+
+### Observable-truth regression table (only the truths the re-run touched)
+
+| Prior # | Truth | Now | Evidence |
+| ------- | ----- | --- | -------- |
+| 1 | SC-1 predeclaration timestamped ahead of the evidence | ✓ VERIFIED | `authoredAt 07:56:27Z` < first **rerun** intent `09:03:36.859Z` |
+| 6 | Every launched slot recorded, boring greens included, no dropped column | ✓ VERIFIED | 13 intents + 13 outcomes, all `INTENT_KEYS`/`OUTCOME_KEYS` present (audit), 26 rawRefs re-hashed |
+| 7 | No retry markers; `attempt` always 1 | ✓ VERIFIED | grep exit 1; all 13 `attempt: 1` |
+| 8 | **No cell launched twice / no budget extension** | ✓ VERIFIED (was ✗) | §Gap 1 rows 1.1–1.14 |
+| 9 | Exactly one verdict from the two-value enum | ✓ VERIFIED | 1 `^Verdict:` line, `terminal bounded negative` |
+| 10 | SC-3 trigger verbatim + fresh evidence + prior sampling kept separate | ✓ VERIFIED | trigger diff exit 0 ×2; §4 keeps 722+741+3 prior boots separate from the 13 |
+| 13 | No recorded `--allow-archive-write` | ✓ VERIFIED | evidence grep exit 1; all three evidence files `false` |
+| 14 | Sealed archive untouched (pre + post) | ✓ VERIFIED | live `git status` 0 lines; PREFLIGHT §4/§4b empty |
+| 15 | **SC-5 env clause** | ✓ VERIFIED (was ?) | F-3 ruling (owner 2026-12-12) + L1 fail-0 under the ruling |
+| 16 | Read-only audit green 13/13 | ✓ VERIFIED | re-run by me from an independent mirror; `AUDIT_HUNT_OK` exit 0 |
+| 17 | Byte-neutral vs pin; seam digests match | ✓ VERIFIED | empty diff; 4/4 digests |
+| 18 | No test/config drift; audit outside `test/` | ✓ VERIFIED | 237/237; no eslint/lock diff |
+
+Truths 2, 3, 4, 5, 11, 12 were not touched by the re-run (predeclaration,
+owner auth, preflight, D89 record, artifact hashes all unchanged — see the
+name-status and `cmp`/sha checks above) and keep their prior ✓.
+
+### New observations (non-blocking, recorded so nothing is papered over)
+
+1. **Future-dated manifest timestamp.** The `verdict-reanchor` row records
+   `"at":"2026-12-12T12:00:00Z"`, but the commit that carries it (`dbdc1b80`)
+   is `2026-12-12 10:20:11 +0100` = `09:20Z`, and the verification clock read
+   `09:23Z` — the value is ~2h40m **ahead of its own commit** and is a
+   synthetic round number, not a measured time (`decidedAt: 2026-12-12` is
+   correct). Nothing in the audit or any must-have depends on this field, so
+   no truth is affected, but the append-only spine now carries one inaccurate
+   attestation time. Recommended: append a correction row (append-only) with
+   the true time. I did **not** edit the manifest — rewriting it would defeat
+   the append-only property this phase is built on.
+2. **F-3 provenance is documentary** (see the Gap-2 caveat): no verbatim
+   owner-answer artifact exists for the SC-5 ruling, unlike
+   `174-OWNER-AUTH.md`. If parity matters to the owner, add one; the ruling
+   itself is on disk and implemented.
+3. The prior report's Observations 1–5 stand as history. Observation 1
+   ("227 tracked test files") was **fixed** by the re-anchor (the disposition
+   now says 237, which I confirmed: `ls test/*.test.mjs` → 237, pin → 237).
+   Observation 4 (no full-suite measurement recorded) is now superseded in
+   fact: the rerun L1 *is* a full-suite run at the pin — `tests 3648 / pass
+   3614 / fail 0 / skipped 34 / exit 0` (raw log
+   `/tmp/opencode/phase174-raw-rerun-L1-2026-12-12T09-03-36.859Z-1747907/stdout.log`).
+4. **Untracked `.claude/` in the repo root** (`git status --porcelain` →
+   `?? .claude/`) is a pre-existing harness worktree dir (dated Dec 7/12),
+   unrelated to this phase; left untouched.
+
+### Re-verification verdict
+
+Both gaps are **closed**: Gap 1 by a clean, predeclared 13-cell re-run into a
+fresh append-only ledger with no corrections and an unmodified validator's
+`AUDIT_HUNT_OK` (launch purity corroborated 1:1 by the 13 raw run dirs);
+Gap 2 by the owner's recorded SC-5 interpretation ruling F-3 plus its
+by-construction implementation (L1 `fail 0`). The FLK-03 verdict
+(`terminal bounded negative`) is unchanged and the trigger is still
+byte-verbatim; D89-01 is byte-stable; byte-neutrality and the sealed-archive
+guarantee hold. **18/18 must-haves verified; no regressions. Phase goal
+achieved.**
+
+---
+
+_Verified: 2026-12-12T09:26:30Z (re-verification)_
+_Verifier: the agent (gsd-verifier) — re-verification pass_

@@ -350,21 +350,25 @@ git status --porcelain .planning/milestones/ | test -z "$(cat)"                 
 
 ## Open Questions
 
-1. **Where exactly does the "D89-01 seed trail" live, and what does "closing" it mean?**
+1. **(RESOLVED — plan 174-03 Task 2) Where exactly does the "D89-01 seed trail" live, and what does "closing" it mean?**
+   - **Resolution: Option (a).** `174-D89-01-DISPOSITION.md` is the closure note, cross-linking the 165 manifest, `167-DISPOSITION-LEDGER.md:34-42`, the `faad086c…` join, and the 2026-12-10 owner decision; `PROJECT.md`/`MILESTONES.md` are NOT edited in 174 (Phase 175 owns that bookkeeping).
    - What we know: `.planning/seeds/` contains **no** D89 seed (verified: only `SEED-261119-f3w`, `SEED-261130-oidc-token-auth-modes`, `SEED-261203-09i`, `SEED-261203-7kp`, plus `backup-restore-operators`, `super-admin-console-role-first-listing`). The D89-01 "trail" lives in `.planning/milestones/v3.24-phases/165-…/diagnostics/manifest.json` + `167-DISPOSITION-LEDGER.md:34-42` + `PROJECT.md:33`/`MILESTONES.md`. There is no `SEED-*.md` file to flip to `status: closed`.
    - What's unclear: whether "close the seed trail" means (a) a terminal note in 174 that *points* to the already-consumed trigger + 2026-12-10 decision (no file edit beyond 174), or (b) annotating `PROJECT.md`'s carried-negatives bullet to say D89-01 trail is closed. Option (a) is `.planning`-only in 174's dir and is safest.
    - Recommendation: **Option (a)** — write `174-D89-01-DISPOSITION.md` as the closure note, cross-linking 165 manifest, 167 ledger row, the `faad086c…` join, and the 2026-12-10 owner decision. Do **not** edit `PROJECT.md`/`MILESTONES.md` in 174 (those are updated at the milestone bookkeeping in 175); only cite them. This keeps 174 self-contained and avoids bookkeeping churn that a later review round flags.
 
-2. **How many FLK-03 slots, and which cell recipes, should the predeclaration fix?**
+2. **(RESOLVED — plan 174-01 Task 2 + owner decision 2026-12-12) How many FLK-03 slots, and which cell recipes, should the predeclaration fix?**
+   - **Resolution: 2 loaded + 11 isolated = 13 cells.** Owner authorized the 13-slot budget in the planning conversation (verbatim "Authorize — 13-slot budget"). The 13 < 162's 17 is justified in the predeclaration: 6× D-82-6 + 5× T-147-01 named-case isolates instead of 15 identical D-82-6 isolates — a broader seam with fewer cells.
    - What we know: 162's sealed hunt used a budget of **2 loaded + 15 isolated = 17 cells** (`162-DISPOSITION.md` §1; `budget:{loadedCap:2, isolatesCap:15}`). Prior v3.23 campaign was 17 attempts / 722 boots.
    - What's unclear: whether 174 re-uses 162's exact 2/15 mix or a smaller budget justified by the "we already have ~1465 boots" context.
    - Recommendation: **Predeclare a fresh, smaller budget** (e.g. 1 loaded full-suite + 1 loaded subset + N isolated named-case, with N justified in the predeclaration) and state *why* it is smaller than 162's — a smaller budget with honest recording is a stronger bounded-negative than a re-run of 17 cells. Any budget is acceptable if predeclared and fully recorded. The planner should let a discuss-phase (or the plan's Task 1) fix the exact N with the owner.
 
-3. **Does the plan need a phase-local audit script/test, and if so does it join `test/*.test.mjs`?**
+3. **(RESOLVED — plan 174-02 Task 1) Does the plan need a phase-local audit script/test, and if so does it join `test/*.test.mjs`?**
+   - **Resolution:** Yes — a read-only validator `diagnostics/flk03-audit.mjs` under `diagnostics/`, NOT `test/`, so Phase 175's baseline prediction is unaffected. A landed-fix regression case (fix route) would be the exception, properly count-attributed in 175's prediction.
    - What we know: 162's `diagnostics/audit.mjs` lived under the phase dir (not under `test/`), so it did not move the sealed suite count.
    - Recommendation: Keep any audit under `diagnostics/` (per 162), NOT under `test/` — so Phase 175's baseline prediction is unaffected. If a genuine regression test is needed (e.g. for a landed fix's named case), that is the *fix route* and the new case is properly count-attributed in 175's prediction.
 
-4. **Should Phase 174 set/adjust the carried decisions in STATE.md now?**
+4. **(RESOLVED — plan 174-04; no STATE edit in 174) Should Phase 174 set/adjust the carried decisions in STATE.md now?**
+   - **Resolution:** No. 174 confirms the D89-01 decision in its record only; STATE.md is not edited in 174 (state transitions are handled by the execute-phase orchestrator).
    - What we know: STATE.md:79 already carries "D89-01 reopen NOT authorized (2026-12-10) — QUAL-03 records the disposition, it does not run an attempt." 
    - Recommendation: 174 confirms that decision in its D89-01 record; it need not edit STATE.md (state transitions are handled by the execute-phase orchestrator).
 

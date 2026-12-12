@@ -26,9 +26,12 @@ verdict in 174-FLK03-DISPOSITION.md.
   reopen the chase. It is recorded here, OUTSIDE the verdict.
 - **Remediation applied during 174-02:** the env injection was removed from
   the suite child (`GSD_QUALIFY_EVIDENCE_ROOT` stays scoped to evidence-tool
-  invocations, per preflight §2); L1's FLK-03-domain result (0 failures across
-  groups-config-api + group-mappings-api + helpers) is recorded in the
-  hunt-complete attestation.
+  invocations, per preflight §2 and the owner SC-5 ruling F-3); L1's FLK-03-domain
+  result (0 failures across groups-config-api + group-mappings-api + helpers)
+  is recorded in the hunt-complete attestation.
+- **Re-run confirmation (owner-ordered clean re-run, ledger
+  `evidence/hunt-rerun.jsonl`, sha256 `ec5fa5dd…`):** L1 exited 0 with fail 0 —
+  the env-scope failure did not reproduce, confirming this diagnosis end-to-end.
 - **Dispositions:** the FLK-03 verdict in `174-FLK03-DISPOSITION.md` is
   `terminal bounded negative` on the strength of zero qualifying reds — this
   finding neither supports nor softens it. The instrument weakness itself is
@@ -45,6 +48,9 @@ verdict in 174-FLK03-DISPOSITION.md.
   two append-only `hunt-ledger-correction` rows reclassify them to
   `hunt-diagnostic` with per-line sha256s as tamper evidence. Diagnostic rows
   stay marker-scanned and raw-hash-verified but count nowhere in the budget.
+  (First-run history: the owner-ordered clean re-run ledger
+  `evidence/hunt-rerun.jsonl` contains no duplicate launches and needed no
+  correction rows.)
 - **Finding:** the append-only correction-row pattern works under audit — the
   validator refused the breach until the disclosure row existed
   (`AUDIT_HUNT_OK` only after corrections applied). Recorded here so the

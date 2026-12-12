@@ -8,7 +8,11 @@ answer "Authorize — 13-slot budget (Recommended)", recorded as kind=owner-auth
 in evidence/174-EVIDENCE-MANIFEST.jsonl, joined to the predeclaration sha256
 3791bc4cfb1c16739725c1a91d5cacda193007233b72ff139d6f4dc094956a49 and the
 hunt-ledger sha256
-ba1af94ea682b221dede9c217425929ffe2091d130111da72587e5ead8849807).
+ec5fa5dd60321e2a33e02be97238f6279a28e8e672c3dfa298e6add06a365330 — the
+owner-ordered clean re-run ledger `evidence/hunt-rerun.jsonl`; the first-run
+ledger `evidence/hunt.jsonl` (sha256
+ba1af94ea682b221dede9c217425929ffe2091d130111da72587e5ead8849807) remains
+append-only superseded history per the `hunt-rerun` manifest row).
 The red-capture gate records qualifyingRed: false. The phase ends here.
 ```
 
@@ -19,19 +23,20 @@ Verdict: terminal bounded negative
 (The single verdict line above is the phase's one honest outcome — enum value
 per predeclaration §5.)
 
-The owner-authorized fresh bounded hunt (Plan 174-02, anchor
+The owner-authorized fresh bounded hunt (Plan 174-02 — the owner-ordered
+clean re-run, ledger `evidence/hunt-rerun.jsonl`, anchor
 `4668091a94b116bc5e6db0d8f7cd07a66f5ae427` = the post-173 final candidate,
 seam byte-identical to the predeclaration pin at every launch) completed
 **13/13 predeclared cells, first-attempt, zero stop-bar hits** and captured
 **no qualifying red**:
 
-- **Loaded:** L1 loadedFull — full suite (227 tracked test files, 3,648 tests:
-  3,612 pass / 2 instrument-adjacent fails / 34 skipped), exit 1 at 576 s of
-  the 900 s watchdog; the 2 failures are the `GSD_QUALIFY_EVIDENCE_ROOT`
-  env-scope instrument finding recorded in 174-FLK03-OPEN-FINDINGS.md —
-  **not** the FLK-03 signature (no EADDRINUSE, no identity trace) and per
-  predeclaration §2 they do not reopen the chase; on the FLK-03 domain
-  (groups-config-api + group-mappings-api + helpers) L1 is green. L2
+- **Loaded:** L1 loadedFull — full suite (237 tracked test files, exit 0 at
+  575.7 s of the 900 s watchdog) — green on the FLK-03 domain (groups-config-api
+  + group-mappings-api + helpers, fail 0). With `GSD_QUALIFY_EVIDENCE_ROOT`
+  scoped OUT of suite children (owner SC-5 ruling F-3, applied by construction
+  in the re-run driver), the first run's 2 env-scope instrument failures did
+  not reproduce; the instrument finding itself remains recorded in
+  174-FLK03-OPEN-FINDINGS.md (first-run history, outside this verdict). L2
   loadedTargets — 19.8 s, exit 0, green.
 - **Isolates:** I01–I06 exact-name D-82-6 recipe, green ×6 (exit 0, ~5,960 ms
   each); I07–I11 T-147-01 adjacent boot-ownership recipe, green ×5
@@ -49,15 +54,15 @@ seam byte-identical to the predeclaration pin at every launch) completed
 
 | Counter | Value |
 |---|---|
-| Attempted (intent+outcome, append-only `evidence/hunt.jsonl`) | 13 / 13 |
+| Attempted (intent+outcome, append-only `evidence/hunt-rerun.jsonl`) | 13 / 13 |
 | Unrun | **0** |
 | Partial / invalid / retried / watchdog-fired | 0 / 0 / 0 / 0 |
 | Stop-bar hits | 0 |
 
-(Corrections-aware counts: the raw ledger holds 14 intents + 14 outcomes +
-2 `hunt-ledger-correction` rows; the 2 L2b diagnostic rows are reclassified
-`hunt-diagnostic` — retained, hashed, counted **nowhere** in the budget.
-The audit validates 13/13 with corrections applied: `AUDIT_HUNT_OK`, exit 0.)
+(The clean re-run ledger holds exactly 26 raw lines — 13 intents + 13
+outcomes — with **no correction rows needed**: no duplicate launches, no
+budget overrun. `diagnostics/flk03-audit.mjs` validates it unmodified:
+`AUDIT_HUNT_OK`, exit 0.)
 
 ## 3. Classification (P7, honest)
 
@@ -83,9 +88,12 @@ The audit validates 13/13 with corrections applied: `AUDIT_HUNT_OK`, exit 0.)
   joins exist only from the Wave-1 calibration controls,
   `AUDIT_CALIBRATION_OK`).
 - Phase 167 requalification: **3 boots** — 0 candidate reds.
-- **Phase 174 fresh hunt (this run): 13 cells** — 0 EADDRINUSE events, 0
-  same-signature reds, 0 identity-trace reds; raw artifacts hashed per row
-  under `/tmp/opencode/phase174-raw-<runId>/`.
+- **Phase 174 fresh hunt (this run): 13 cells** (owner-ordered clean re-run,
+  ledger `evidence/hunt-rerun.jsonl`) — 0 EADDRINUSE events, 0 same-signature
+  reds, 0 identity-trace reds; raw artifacts hashed per row under
+  `/tmp/opencode/phase174-raw-rerun-<runId>/`. (First-run ledger
+  `evidence/hunt.jsonl` — also 0 qualifying reds — kept as append-only
+  superseded history, never blended.)
 - Combined ~1,466 pre-existing boots across three prior campaigns PLUS the
   fresh 174 run (reported separately, never blended) have produced zero
   same-signature reds. This is sampling evidence of rarity, **never proof of
@@ -104,10 +112,11 @@ From 160-CONTRACTS.md FLK-03 (sealed), as sealed into 162-CONTRACT-ADDENDUM.md:
 > the chase without waiving the protocol.
 
 Nothing in Phase 174 consumed or weakened this trigger. Fresh evidence cited:
-the 174 ledger (`evidence/hunt.jsonl`, 30 raw lines → corrected 13 intents /
-13 outcomes, sha256
-`ba1af94ea682b221dede9c217425929ffe2091d130111da72587e5ead8849807`); exit
-codes L1=1 (instrument-only, no identity trace), L2 + I01–I11 = 0 ×12; zero
+the 174 clean re-run ledger (`evidence/hunt-rerun.jsonl`, 26 raw lines → 13
+intents / 13 outcomes, sha256
+`ec5fa5dd60321e2a33e02be97238f6279a28e8e672c3dfa298e6add06a365330`; the
+superseded first-run ledger `evidence/hunt.jsonl` remains append-only
+history); exit codes L1 = 0, L2 + I01–I11 = 0 ×12; zero
 EADDRINUSE observations anywhere in the raw artifacts. The Phase 149 routed
 red (`EADDRINUSE 127.0.0.1:35055`, `groups-config-api.test.mjs:195`, conc-2)
 remains identity-incomplete (no raw log, no SHA) — never backfilled.
@@ -116,8 +125,8 @@ remains identity-incomplete (no raw log, no SHA) — never backfilled.
 
 | Record | Locator | Integrity |
 |---|---|---|
-| Predeclaration (SC-1: authored 2026-12-12T07:56:27Z < first intent 08:02:52Z) | `.planning/phases/174-reopen-evidence-at-the-sealed-candidate/174-PREDECLARATION.md` | sha256 `3791bc4cfb1c16739725c1a91d5cacda193007233b72ff139d6f4dc094956a49` |
-| Hunt ledger (append-only: 14 intents + 14 outcomes + 2 corrections → 13/13 slots) | `.planning/phases/174-reopen-evidence-at-the-sealed-candidate/evidence/hunt.jsonl` | sha256 at close `ba1af94ea682b221dede9c217425929ffe2091d130111da72587e5ead8849807`; every raw artifact hashed per row, re-verified by `diagnostics/flk03-audit.mjs` (`AUDIT_HUNT_OK`, exit 0) |
-| Evidence manifest (pin → owner-auth → hunt-complete → red-capture-gate → verdict rows) | `.planning/phases/174-reopen-evidence-at-the-sealed-candidate/evidence/174-EVIDENCE-MANIFEST.jsonl` | append-only; hunt-complete attestation (13 attempted / 0 unrun / 0 partial / 0 retried / reds 0) |
-| Instrument finding (L1 env-scope red — outside this verdict) | `.planning/phases/174-reopen-evidence-at-the-sealed-candidate/174-FLK03-OPEN-FINDINGS.md` | recorded separately from the FLK-03 verdict |
-| Raw artifacts | `/tmp/opencode/phase174-raw-<runId>/` | sha256 + byte counts in every outcome row (outside git; retention per 162-PREFLIGHT §5) |
+| Predeclaration (SC-1: authored 2026-12-12T07:56:27Z < first rerun intent 09:03:36.859Z) | `.planning/phases/174-reopen-evidence-at-the-sealed-candidate/174-PREDECLARATION.md` | sha256 `3791bc4cfb1c16739725c1a91d5cacda193007233b72ff139d6f4dc094956a49` |
+| Hunt ledger — evidence of record (clean re-run, append-only: 13 intents + 13 outcomes → 13/13 slots) | `.planning/phases/174-reopen-evidence-at-the-sealed-candidate/evidence/hunt-rerun.jsonl` | sha256 `ec5fa5dd60321e2a33e02be97238f6279a28e8e672c3dfa298e6add06a365330`; every raw artifact hashed per row, re-verified by `diagnostics/flk03-audit.mjs` (UNMODIFIED, byte-identical copy) (`AUDIT_HUNT_OK`, exit 0). Superseded first-run ledger `evidence/hunt.jsonl` (sha256 at close `ba1af94ea682b221dede9c217425929ffe2091d130111da72587e5ead8849807`) kept as append-only history per the `hunt-rerun` manifest row |
+| Evidence manifest (pin → owner-auth → hunt-complete → red-capture-gate → verdict → d89-01-record → hunt-rerun rows) | `.planning/phases/174-reopen-evidence-at-the-sealed-candidate/evidence/174-EVIDENCE-MANIFEST.jsonl` | append-only; hunt-complete attestation (13 attempted / 0 unrun / 0 partial / 0 retried / reds 0); `hunt-rerun` row records the ledger supersession |
+| Instrument finding (L1 env-scope red, first run — outside this verdict) | `.planning/phases/174-reopen-evidence-at-the-sealed-candidate/174-FLK03-OPEN-FINDINGS.md` | recorded separately from the FLK-03 verdict; did not reproduce in the clean re-run |
+| Raw artifacts (clean re-run) | `/tmp/opencode/phase174-raw-rerun-<runId>/` | sha256 + byte counts in every rerun outcome row (outside git; retention per 162-PREFLIGHT §5) |

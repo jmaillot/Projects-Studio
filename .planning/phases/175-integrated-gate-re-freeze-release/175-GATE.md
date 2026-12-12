@@ -1,15 +1,15 @@
 # 167-GATE — ordinary-gate attempt receipt
 
-Candidate: `86c7b57dc71e867db1a2a11257d784b3d5c8a109` — uninstrumented ordinary gate (preflight clean, every opt-in unset).
+Candidate: `da66fe9e7a4c1985524d3421f2e633cc03c1f6d5` — uninstrumented ordinary gate (preflight clean, every opt-in unset).
 
 ## Attempt receipt
 
 | command | exit | duration | raw stdout (sha256 prefix) |
 | --- | --- | --- | --- |
-| `npm run lint` | 1 | 10486ms | `lint-stdout.txt` `1e79f17ca1d8…` |
-| `npm run format:check` | 1 | 12484ms | `formatCheck-stdout.txt` `3d7833e6853d…` |
-| `npm run build` | 0 | 5229ms | `build-stdout.txt` `09d3405b5c16…` |
-| `npm test` | 0 | 575181ms | `test-stdout.txt` `53d831c7d99b…` |
+| `npm run lint` | 0 | 10657ms | `lint-stdout.txt` `6000b8013c8c…` |
+| `npm run format:check` | 0 | 12440ms | `formatCheck-stdout.txt` `2e152a3f2990…` |
+| `npm run build` | 0 | 4984ms | `build-stdout.txt` `9ce40d782186…` |
+| `npm test` | 0 | 575860ms | `test-stdout.txt` `4b6fb96321b1…` |
 
 Suite footer (native spec): tests 3648 / pass 3614 / fail 0 / skipped 34 / cancelled 0 (observed).
 
@@ -27,8 +27,8 @@ Suite footer (native spec): tests 3648 / pass 3614 / fail 0 / skipped 34 / cance
 
 | command | result |
 | --- | --- |
-| lint | exit 1 |
-| formatCheck | exit 1 |
+| lint | exit 0 |
+| formatCheck | exit 0 |
 | build | exit 0 |
 | test | exit 0 |
 

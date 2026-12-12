@@ -5,6 +5,14 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.27.0] — 2026-12-12 — v3.27 Everything Carried: timer start/stop, admission policy read, token-gate per-route pins, sealed-candidate evidence reopen, integrated gate re-freeze (phases 171–175)
+
+- Phase 171 — carried-work discharge & annotate: four carried workstreams closed on measured evidence (PROC-01 tagging-rule scope, PROC-02 ESLint attestation, PROC-03 wiki-debt adjudication, ADM-01 admission evidence walk) plus the carried MAIL_REPLY_TO cleanup (todo 134) — zero product bytes; carried in the `3.26.2`/`3.26.3` entries below.
+- Phase 172 — start/stop timer & admission policy read, the milestone's only product-code wave: server-authoritative `time_timers` (dual-engine DDL, at most one open row per workspace+user via a unique-violation catch), stop writes exactly one ordinary time entry through the scoped-transaction pattern with the doc-PUT `timeChanges`/`revision` ack contract, the SPA gains row start/stop buttons plus a running-timer bar (one text-node update per second, hidden-tab pause, boot-sweep abandonment past the 1440-minute cap), and the instance-admin `GET /api/admin/admission-policy` read returns booleans/domain lists only under an `is_instance_admin` guard. **Phase 172's `server.js` product change shipped without its own version bump** — the manifest moved from 3.26.3 to 3.27.0 only here, at the milestone close.
+- Phase 173 — token-gate per-route pins (test-only): every `passTokenOk` route got its own named regression case against the settled `server.js` bytes — unset-env byte-identity 404s, the restore-probe armed missing/wrong/prefix-wrong sweep, and the CALL-rewritten falsification fixture.
+- Phase 174 — reopen evidence at the sealed candidate: the FLK-03 bounded hunt ran on a predeclared budget at the final candidate (13/13 predeclared slots, 0 qualifying reds, 0 EADDRINUSE events) and closed as an honest terminal negative, with the D89-01 disposition recorded record-only.
+- Phase 175 — integrated gate re-freeze & release: the ordinary qualification gate re-sealed once at the measured candidate (skip allowance copied forward byte-identically from the archived 170 file, sealed-evidence listing pair frozen at 1,273 files), then tagged and published.
+
 ## [3.26.3] — 2026-12-10 — Release-identity heal for the Phase 171 reason-string clause (v3.26.2→v3.26.3)
 
 - Phase 171 landed with `test/release-identity.test.mjs`'s append-only reason string missing its planned `; v3.26.2 carries the Phase 171 carried-work discharge …` clause (the edit pattern missed; the gate stayed green since it asserts version equality only). Healed via `npm version 3.26.3 --no-git-tag-version` (D-121-5 mechanics), the clause appended in the established append-only shape, and this entry.

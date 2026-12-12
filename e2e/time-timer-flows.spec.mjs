@@ -221,3 +221,200 @@ test('deep-link F5 keeps the running bar and the row shows STOP (172-02-02)', as
   await page.goto(`/w/acme/project/${PROJ_A_KEY}`);
   await expect(page.locator(`button[data-a='timerStop'][data-id='${TASK_ID}']`).first()).toBeVisible();
 });
+
+/* The row START/STOP locator pair. The stop selector also matches the
+   bar's own stop button, so the stop side always reads the FIRST match
+   (the task row in the board). */
+const rowStop = TASK_ID => `button[data-a='timerStop'][data-id='${TASK_ID}']`;
+const rowStart = TASK_ID => `button[data-a='timerStart'][data-id='${TASK_ID}']`;
+
+/* Flows 2-4 start from a known state: the server timer is reset, then
+   started through the API, and the browser signs in FRESH (cookies
+   cleared, so signIn always drives the real form) and lands on project
+   A with a full page load — a load always hydrates (boot ordering
+   main.js:437,448), so the bar is mounted before every flow begins. */
+async function startTimerViaApi(client) {
+  must('api timer start', await client.post('/api/workspaces/acme/timer', { action: 'start', taskId: TASK_ID }), [200]);
+}
+
+async function freshSignInAtProjectA(page, client) {
+  await resetTimer(client);
+  await startTimerViaApi(client);
+  await page.context().clearCookies();
+  await signIn(page);
+  await page.goto(`/w/acme/project/${PROJ_A_KEY}`);
+  await expect(page.locator('.timerbar')).toBeVisible();
+}
+
+/* Server truth: the epoch the readout must derive from. */
+async function runningStartedAt(client) {
+  const state = must('timer state', await client.get('/api/workspaces/acme/timer'), [200]);
+  if (!state.running) throw new Error('expected a running timer');
+  return Number(state.running.startedAt);
+}
+
+/* The expected readout derived from the SERVER epoch, evaluated in the
+   page: an inline replica of fmtMinutes (src/core/i18n.js:553-560) over
+   barTick's own expression (timer-bar.js:111). */
+const serverDerivedReadout = (page, startedAt) =>
+  page.evaluate(({ startedAt }) => {
+    const fmtMinutes = min => {
+      const m = typeof min === 'number' && Number.isFinite(min) ? min : NaN;
+      if (!Number.isInteger(m) || m <= 0) return '0m';
+      const h = Math.floor(m / 60);
+      const r = Math.round(m % 60);
+      return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`;
+    };
+    return fmtMinutes(Math.max(1, Math.round((Date.now() - startedAt) / 60000)));
+  }, { startedAt });
+
+/* Flow 2 (172-02-02, WR-01/D-01): the render.js:97-100 sameProject gate
+   keeps the bar on a same-project tab switch; go() tears it down on any
+   other route change. The re-mount leg is proven by the reload path —
+   a real workspace-entry hydrate — because hydrateTimerState runs ONLY
+   through postHydrate/boot, never through go() on an intra-workspace
+   route change (actions.js:4127-4140). Owner-approved D-15 refinement:
+   the honest observable for an intra-workspace return is the bar still
+   ABSENT and the row showing START; no product byte moves to change it. */
+test('a same-project tab switch keeps the bar; another project tears it down and a reload re-mounts it (172-02-02)', async ({ page }) => {
+  const client = await memberClient();
+  await freshSignInAtProjectA(page, client);
+  const bar = page.locator('.timerbar');
+
+  /* Same-project tab switch (board → table): navigation WITHIN the
+     project — the bar must keep running. */
+  await page.locator("button.tab[data-tab='table']").click();
+  await expect(bar).toBeVisible();
+
+  /* SPA navigation away — through the sidebar crumb to the projects
+     list, then the project B card (both are delegated go() handlers,
+     never page.goto, which would reload the app and re-hydrate). */
+  await page.locator("[data-a='go'][data-r='projects']").first().click();
+  await page.locator(`div.pcard[data-id='${PROJ_B_ID}']`).click();
+  await expect(bar).toHaveCount(0);
+
+  /* Honest intra-workspace return (no reload): the bar stays ABSENT —
+     no hydrate runs on a route change — and the row shows START. */
+  await page.locator("[data-a='go'][data-r='projects']").first().click();
+  await page.locator(`div.pcard[data-id='${PROJ_A_ID}']`).click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator(rowStart(TASK_ID))).toBeVisible();
+
+  /* The re-mount leg: a reload IS a workspace-entry hydrate. */
+  await page.reload();
+  await expect(bar).toBeVisible();
+  await expect(page.locator(rowStop(TASK_ID)).first()).toBeVisible();
+});
+
+/* Flow 3 (172-02-02): the resume path of the visibilitychange handler
+   (timer-bar.js:150-152) re-derives the readout from the SERVER-issued
+   startedAt. A2 note (mirrors e2e/await-access.spec.mjs:24-27): the
+   dispatch can only reach the !document.hidden branch — Playwright
+   cannot flip document.hidden — so the hidden-tab PAUSE stays pinned at
+   unit level (test/time-timer-client.test.mjs, the guard-first tick);
+   this dispatch proves only the resume path. */
+test('a visibilitychange dispatch re-derives the readout from the server epoch (resume path only) (172-02-02)', async ({ page }) => {
+  const client = await memberClient();
+  await freshSignInAtProjectA(page, client);
+  const startedAt = await runningStartedAt(client);
+
+  /* The two legitimate readouts: minute-granular fmtMinutes over the
+     server epoch, evaluated on either side of the dispatch (a minute
+     boundary crossing between them is legitimate — src/core/i18n.js:553-560). */
+  const expected = [await serverDerivedReadout(page, startedAt)];
+
+  /* The dispatch: the visible-tab handler runs barTick immediately and
+     barTick rewrites the text node from barStartedAt (the server epoch
+     the hydrate mounted). The readout must equal the server-derived
+     value — never a locally accumulated counter. */
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  expected.push(await serverDerivedReadout(page, startedAt));
+  await expect(async () => {
+    const text = await page.locator('.tb-elapsed').textContent();
+    expect(expected).toContain(text);
+  }).toPass();
+});
+
+/* Flow 4 (172-02-02, D-01): tick discipline without a 90-second wait —
+   a 3.5 s in-page MutationObserver window. The claim is deliberately
+   SCOPED TO THE BAR: global page quiescence is neither observed nor
+   asserted (other surfaces may legitimately churn). The bar-interior
+   churn must be characterData mutations on the .tb-elapsed text node
+   only — no childList, no attributes, no re-created bar node — and the
+   readout must equal the server-derived value. Readout equality is
+   checked against the two candidates computed at window start and end
+   (a minute-boundary crossing is the only legitimate difference); the
+   one-per-second cadence is counted in a 2..6 band over the window —
+   never a ≥60 s wait. Owner-approved D-17 amendment: fmtMinutes renders
+   "1m" for any value in 1..59, so a monotonicity assertion is false on
+   the product's own rounding; mutation scope + server-derived equality
+   is the frozen substitute. */
+test('the one-second tick churns only .tb-elapsed and the readout equals the server-derived value (172-02-02)', async ({ page }) => {
+  const client = await memberClient();
+  await freshSignInAtProjectA(page, client);
+  const startedAt = await runningStartedAt(client);
+
+  const result = await page.evaluate(
+    ({ startedAt }) =>
+      new Promise(resolve => {
+        /* Inline replica of fmtMinutes (src/core/i18n.js:553-560) over
+           barTick's own expression. */
+        const fmtMinutes = min => {
+          const m = typeof min === 'number' && Number.isFinite(min) ? min : NaN;
+          if (!Number.isInteger(m) || m <= 0) return '0m';
+          const h = Math.floor(m / 60);
+          const r = Math.round(m % 60);
+          return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`;
+        };
+        const expectedAt = now => fmtMinutes(Math.max(1, Math.round((now - startedAt) / 60000)));
+        const bar = document.querySelector('.timerbar');
+        bar.dataset.ttProbe = '1';
+        const elapsed = bar.querySelector('.tb-elapsed');
+        const records = [];
+        const observer = new MutationObserver(rs =>
+          rs.forEach(r =>
+            records.push({
+              type: r.type,
+              inBar: bar.contains(r.target),
+              onElapsedChar: r.type === 'characterData' && r.target.nodeType === Node.TEXT_NODE && r.target.parentElement === elapsed,
+            }),
+          ),
+        );
+        observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: false });
+        const startCandidates = expectedAt(Date.now());
+        setTimeout(() => {
+          observer.disconnect();
+          const barNow = document.querySelector('.timerbar');
+          resolve({
+            probe: bar.dataset.ttProbe,
+            barSame: barNow === bar,
+            text: barNow ? barNow.querySelector('.tb-elapsed').textContent : null,
+            endCandidates: expectedAt(Date.now()),
+            records,
+            startCandidates,
+          });
+        }, 3500);
+      }),
+    { startedAt },
+  );
+
+  const candidates = [result.startCandidates, result.endCandidates];
+  /* The bar node is never re-created across the window. */
+  expect(result.barSame).toBe(true);
+  expect(result.probe).toBe('1');
+  /* Every in-bar mutation is a characterData write on the .tb-elapsed
+     text node — the tick never re-renders the bar (no childList, no
+     attribute, no other target inside the bar). */
+  const inBar = result.records.filter(r => r.inBar);
+  expect(inBar.length).toBeGreaterThan(0);
+  for (const r of inBar) {
+    expect(r.type).toBe('characterData');
+    expect(r.onElapsedChar).toBe(true);
+  }
+  /* One-per-second cadence with jitter tolerance: 2..6 records over the
+     3.5 s window — never a 90-second wait. */
+  expect(inBar.length).toBeGreaterThanOrEqual(2);
+  expect(inBar.length).toBeLessThanOrEqual(6);
+  /* The readout equals a server-derived candidate. */
+  expect(candidates).toContain(result.text);
+});

@@ -18,8 +18,11 @@
       runs only through a workspace-entry hydrate — postHydrate /
       boot — never through go()); a reload re-mounts it (a real
       workspace-entry hydrate).
-   3. Resume path only: a dispatched visibilitychange re-derives the
-      readout from the server epoch.
+   3. Resume path only: a same-task sentinel probe — the .tb-elapsed
+      text node is overwritten in place with a value the minute-granular
+      formatter can never emit, visibilitychange is dispatched, and the
+      value must be restored WITHIN that one synchronous task, so only
+      the barVisibleHandler -> barTick resume path can pass.
    4. Tick discipline: a MutationObserver window shows the only
       bar-interior churn is the .tb-elapsed text node and the bar node
       is never re-created, with the readout equal to the value derived
@@ -113,11 +116,7 @@ test.beforeAll(async () => {
       project(PROJ_A_ID, PROJ_A_KEY, `Timer Flow A ${run}`),
       project(PROJ_B_ID, PROJ_B_KEY, `Timer Flow B ${run}`),
     ];
-    doc.doc.data.projOrder = [
-      ...(doc.doc.data.projOrder || []).filter(id => id !== PROJ_A_ID && id !== PROJ_B_ID),
-      PROJ_A_ID,
-      PROJ_B_ID,
-    ];
+    doc.doc.data.projOrder = [...(doc.doc.data.projOrder || []).filter(id => id !== PROJ_A_ID && id !== PROJ_B_ID), PROJ_A_ID, PROJ_B_ID];
     doc.doc.data.tasks = [
       ...(doc.doc.data.tasks || []).filter(t => t.key !== TASK_KEY),
       {
@@ -257,16 +256,19 @@ async function runningStartedAt(client) {
    page: an inline replica of fmtMinutes (src/core/i18n.js:553-560) over
    barTick's own expression (timer-bar.js:111). */
 const serverDerivedReadout = (page, startedAt) =>
-  page.evaluate(({ startedAt }) => {
-    const fmtMinutes = min => {
-      const m = typeof min === 'number' && Number.isFinite(min) ? min : NaN;
-      if (!Number.isInteger(m) || m <= 0) return '0m';
-      const h = Math.floor(m / 60);
-      const r = Math.round(m % 60);
-      return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`;
-    };
-    return fmtMinutes(Math.max(1, Math.round((Date.now() - startedAt) / 60000)));
-  }, { startedAt });
+  page.evaluate(
+    ({ startedAt }) => {
+      const fmtMinutes = min => {
+        const m = typeof min === 'number' && Number.isFinite(min) ? min : NaN;
+        if (!Number.isInteger(m) || m <= 0) return '0m';
+        const h = Math.floor(m / 60);
+        const r = Math.round(m % 60);
+        return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`;
+      };
+      return fmtMinutes(Math.max(1, Math.round((Date.now() - startedAt) / 60000)));
+    },
+    { startedAt },
+  );
 
 /* Flow 2 (172-02-02, WR-01/D-01): the render.js:97-100 sameProject gate
    keeps the bar on a same-project tab switch; go() tears it down on any
@@ -306,33 +308,57 @@ test('a same-project tab switch keeps the bar; another project tears it down and
   await expect(page.locator(rowStop(TASK_ID)).first()).toBeVisible();
 });
 
-/* Flow 3 (172-02-02): the resume path of the visibilitychange handler
-   (timer-bar.js:150-152) re-derives the readout from the SERVER-issued
-   startedAt. A2 note (mirrors e2e/await-access.spec.mjs:24-27): the
-   dispatch can only reach the !document.hidden branch — Playwright
-   cannot flip document.hidden — so the hidden-tab PAUSE stays pinned at
-   unit level (test/time-timer-client.test.mjs, the guard-first tick);
-   this dispatch proves only the resume path. */
+/* Flow 3 (172-02-02, WR-01 gap closure): the resume path of the
+   visibilitychange handler (timer-bar.js:150-153) is proven, not just
+   exercised. The sentinel makes the handler's synchronous barTick the
+   only possible writer: the one-second setInterval(barTick, 1000)
+   cannot run inside the probe's single synchronous task, so nothing but
+   the dispatched handler can restore the value between the sentinel
+   write and the read-back. A2 note (mirrors
+   e2e/await-access.spec.mjs:24-27): the dispatch can only reach the
+   !document.hidden branch — Playwright cannot flip document.hidden — so
+   the hidden-tab PAUSE stays pinned at unit level
+   (test/time-timer-client.test.mjs, the guard-first tick); this case
+   proves only the resume path. */
 test('a visibilitychange dispatch re-derives the readout from the server epoch (resume path only) (172-02-02)', async ({ page }) => {
   const client = await memberClient();
   await freshSignInAtProjectA(page, client);
   const startedAt = await runningStartedAt(client);
 
   /* The two legitimate readouts: minute-granular fmtMinutes over the
-     server epoch, evaluated on either side of the dispatch (a minute
+     server epoch, evaluated on either side of the probe (a minute
      boundary crossing between them is legitimate — src/core/i18n.js:553-560). */
   const expected = [await serverDerivedReadout(page, startedAt)];
 
-  /* The dispatch: the visible-tab handler runs barTick immediately and
-     barTick rewrites the text node from barStartedAt (the server epoch
-     the hydrate mounted). The readout must equal the server-derived
-     value — never a locally accumulated counter. */
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  /* ONE page.evaluate whose body runs in a single synchronous task:
+     read the .tb-elapsed text node, overwrite its nodeValue IN PLACE
+     with a sentinel the minute-granular formatter can never produce
+     (fmtMinutes emits only "0m", "Nm" or "Hh Mm" shapes, D-17 —
+     letters-only cannot collide), record document.hidden, dispatch
+     visibilitychange, then read back within the same task. Mutation
+     goes through firstChild.nodeValue, never textContent: textContent
+     would replace the child text node and detach barTextNode
+     (timer-bar.js:146-147), after which barTick would write to an
+     orphaned node and the sentinel would survive a present handler. */
+  const probe = await page.evaluate(() => {
+    const node = document.querySelector('.tb-elapsed').firstChild;
+    const pre = node.nodeValue;
+    node.nodeValue = 'RESUME-PROBE';
+    const hidden = document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+    return { hidden, pre, post: node.nodeValue, sameNode: document.querySelector('.tb-elapsed').firstChild === node };
+  });
   expected.push(await serverDerivedReadout(page, startedAt));
-  await expect(async () => {
-    const text = await page.locator('.tb-elapsed').textContent();
-    expect(expected).toContain(text);
-  }).toPass();
+
+  /* Assertions in this order so a failure is legible: the environment
+     first (a hidden tab legitimately early-returns — an environment
+     bug, not a pin bug), then same-node identity (the write really hit
+     the live barTextNode), then non-sentinel (the handler ran), then
+     server-derived containment (it re-derived from the server epoch). */
+  expect(probe.hidden).toBe(false);
+  expect(probe.sameNode).toBe(true);
+  expect(probe.post).not.toBe('RESUME-PROBE');
+  expect(expected).toContain(probe.post);
 });
 
 /* Flow 4 (172-02-02, D-01): tick discipline without a 90-second wait —

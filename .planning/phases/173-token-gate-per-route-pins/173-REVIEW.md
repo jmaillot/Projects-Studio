@@ -15,11 +15,18 @@ files_reviewed_list:
   - .github/workflows/ci.yml
 findings:
   critical: 2
-  warning: 6
-  info: 6
-  total: 14
+  warning: 7
+  info: 9
+  total: 18
 status: issues_found
 ---
+
+<!--
+findings counts include the incremental plan-173-04 review appended at the end of
+this file (2026-12-12): +0 critical, +1 warning, +3 info. Original plans 01-03
+counts were critical 2 / warning 6 / info 6 / total 14.
+-->
+
 
 # Phase 173: Code Review Report
 
@@ -317,3 +324,129 @@ the row.
 _Reviewed: 2026-12-11T23:03:42Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: deep_
+
+---
+
+## Incremental Review — plan 173-04 (gap closure)
+
+**Reviewed:** 2026-12-12
+**Depth:** standard
+**Scope:** plan 173-04 delta only — commits `dbafb008` (test/token-gate-pins.test.mjs),
+`6f1ee924` (test/pass-token.test.mjs + new test/fixtures/pass-token-gate-call-rewritten.mjs),
+`88221534` (docs-only SUMMARY). Plans 01–03 are covered by the 2026-12-11 section above and
+are not re-reviewed here.
+**Files Reviewed:** 4
+**Status:** issues_found
+
+### Delta summary
+
+The two VERIFICATION gaps (SC-3 unset-env half + restore-probe sweep; SC-5 CALL falsification)
+are genuinely closed and the artifacts are sound against today's bytes. Independently re-verified:
+
+- Both suites pass: `node --test test/pass-token.test.mjs test/token-gate-pins.test.mjs` →
+  `tests 26 / pass 26 / fail 0 / skipped 0`, exit 0 (19 + 7 = the plan's predicted per-file counts).
+- New fixture lints clean: `npx eslint test/fixtures/pass-token-gate-call-rewritten.mjs` → exit 0;
+  `npx prettier --check` → exit 0. `npx eslint .` → 5 errors / 0 warnings, **none** from the new
+  fixture (the 2 fixture `Parsing error`s are the pre-existing CR-02 issues; `npm run lint` stays red
+  and the SUMMARY correctly does not claim it green — verified `npx eslint .` exits 1).
+- `startServer` undefined-stripping confirmed (`test/helpers/server.mjs:64-67`): `env: { X: undefined }`
+  spawns the token ABSENT, so both new live cases assert what they say.
+- The restore-probe sweep is non-vacuous: correct token + `{action:'lockRow'}` on a fresh DATA_DIR →
+  `200 {"lock":{"id":1,...}}`, while missing/`wrong`/`<TOKEN>x` → `404 {"error":"Not found","code":"notFound"}`.
+  A leaked gate would return 200, and the post-gate `Unknown probe action` 404 is a distinct body —
+  so the sweep's 404s provably come from the gate branch.
+- CALL pin discrimination confirmed: the header-first regex `.test(win)` is **false** on the new
+  fixture (413-char brace window) and true on the intact wrapped fixture — the `doesNotMatch` is real.
+- Fixture is never imported (read as text only); `grep -rn pass-token-gate-call-rewritten src/ server.js`
+  → nothing. `server.js` diff from `d020ea02` → 0 lines; no file outside `test/` and `.planning/` changed.
+
+No product bytes moved. The findings below are **test-strength / bookkeeping** issues, not production
+risks — consistent with the phase being test-only.
+
+### Findings table
+
+| ID | Severity | File:Line | Summary |
+|----|----------|-----------|---------|
+| WR-07 | Warning | test/pass-token.test.mjs:269-276 | CALL falsification case never asserts the `passTokenOk` call is *present* — passes vacuously on a call-removed fixture that keeps `const expected` + `!expected \|\|` |
+| IN-07 | Info | test/token-gate-pins.test.mjs:47-76 | All-unset live case cannot catch a dropped *precheck* (passTokenOk fails closed on unset env → still byte-identical 404); precheck-drop is caught only at source tier |
+| IN-08 | Info | 173-04-SUMMARY.md:221 | Self-check claims `grep count 0`, but that line itself quotes the typos so the plan's grep prints 1 (self-match), not 0 |
+| IN-09 | Info | 173-04-SUMMARY.md:88 vs 99 | Frontmatter `duration: PENDING` contradicts the Performance section's "Duration: 14 min" |
+
+---
+
+### WR-07: CALL falsification case does not pin the call's presence — it passes on a call-removed fixture
+
+**File:** `test/pass-token.test.mjs:254-277`
+**Issue:** The new case's three assertions are (a) `const expected = process.env.REMINDER_TEST_TOKEN;`
+present, (b) `/!\s*expected\s*\|\|/` present, (c) the header-first CALL regex **absent**. None of them
+requires that a `passTokenOk(...)` call is present *at all*. A fixture reduced to
+`if (!expected || false) { … }` — the helper call **entirely removed** rather than rewritten — still
+satisfies (a), (b) and (c) and the case stays green. Demonstrated on an in-memory copy (repo untouched):
+
+```
+(a)match=true (b)match=true (c)doesNotMatch=true => all pass on call-removed fixture: true
+```
+
+So the case proves "the header-first form is absent," not "the call is present but rewritten." The
+PRECHECK falsification sibling avoids exactly this hole — it pins call-presence with
+`assert.match(win, /!passTokenOk\(\s*req\.headers\['x-reminder-token'\]\s*,\s*process\.env\.REMINDER_TEST_TOKEN\s*\)/)`
+(`:242-246`) precisely so the falsification is attributable to the *precheck*, not a missing call. The
+CALL case lacks the symmetric "call is present (in the wrong order)" witness, so if a future edit
+deletes the call from the fixture the proof silently degrades to testing nothing. Today's committed
+fixture *does* carry `passTokenOk(expected, …)` (verified), so this is a robustness gap, not a current
+false green.
+**Fix:** add a presence assertion on the rewritten call before the `doesNotMatch`, e.g.
+```js
+assert.match(
+  win,
+  /passTokenOk\(\s*expected\s*,\s*req\.headers\['x-reminder-token'\]\s*\)/,
+  'the call-rewritten fixture must STILL call passTokenOk — only the argument order is rewritten, so a red below is attributable to the CALL and not to a removed call',
+);
+```
+
+### IN-07: the all-unset live case cannot fail on a dropped precheck (passTokenOk fails closed)
+
+**File:** `test/token-gate-pins.test.mjs:47-76`
+**Issue:** `passTokenOk` fails closed on an unset env (`return equal && Boolean(envValue)`,
+`pass-token.mjs`), so a gate that drops only the `!process.env.<X> ||` precheck but keeps
+`!passTokenOk(hdr, process.env.<X>)` still returns byte-identical 404 when the env is unset *and* when
+the env is armed with a missing/wrong header. Measured on the helper directly:
+
+```
+precheck DROPPED, env unset, no header : 404 -> all-unset case stays green
+precheck DROPPED, env ARMED, no header : 404 -> armed bad-header sweep stays green
+```
+
+The all-unset case (and the armed sweep) therefore catch a gate that is **removed** (a bare body would
+answer 200) but not a gate whose precheck is **dropped**. That precheck-drop is the exact bypass SC-4's
+PRECHECK-MISSING message exists for, and it is pinned — correctly — at the source tier
+(`pass-token.test.mjs:166` etc.), so defense-in-depth holds. This is Info only: no hole, but the
+live tier's discriminating scope is narrower than "every gate pinned live" may read. Worth a one-line
+comment on the case stating that precheck-drift is the source tier's job, not this live case's.
+**Fix:** add a comment (no code change needed) noting the live case proves *gate presence + no body
+oracle*, while precheck shape is asserted by `test/pass-token.test.mjs`.
+
+### IN-08: SUMMARY self-check line contradicts the plan's own grep acceptance criterion
+
+**File:** `.planning/phases/173-token-gate-per-route-pins/173-04-SUMMARY.md:221`
+**Issue:** Line 221 reads `Bookkeeping typos from 173-03 ("3621", "25 off-diagonal") not reintroduced (grep count 0)`.
+The plan's acceptance criterion is `grep -cE "3621|25 off-diagonal" 173-04-SUMMARY.md` → 0. That grep
+actually prints **1** because line 221 itself contains the literals `3621` and `25 off-diagonal` (as the
+quoted strings it says it did not reintroduce). The bookkeeping conclusion is correct; only the "grep
+count 0" claim is self-referentially wrong.
+**Fix:** reword to `… not reintroduced outside this line (the accepting grep is expected to self-match this statement)`.
+
+### IN-09: frontmatter `duration: PENDING` contradicts the Performance section
+
+**File:** `.planning/phases/173-token-gate-per-route-pins/173-04-SUMMARY.md:88` (vs `:99`)
+**Issue:** Frontmatter has `duration: PENDING` while the Performance section states `Duration: 14 min`
+(`Started 2026-12-11T23:59:03Z` → `Completed 2026-12-12T00:13:03Z`). A machine reader consuming the
+frontmatter (QUAL-01 / Phase 175) sees "PENDING" for a completed plan.
+**Fix:** set `duration: 14 min` (or `840`) in the frontmatter to match the body.
+
+---
+
+_Incremental review (plan 173-04): 2026-12-12_
+_Reviewer: the agent (gsd-code-reviewer)_
+_Depth: standard_
+_Delta findings: 0 critical / 1 warning / 3 info_

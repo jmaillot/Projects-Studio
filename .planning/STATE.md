@@ -1,129 +1,56 @@
----
-gsd_state_version: "1.0"
-milestone: v3.28
-milestone_name: Zero Open
-status: planning
-last_updated: "2026-12-12T15:39:01.555Z"
-last_activity: 2026-12-12
-progress:
-  total_phases: 0
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
----
-
-# Project State
+# STATE.md
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-12)
+**Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Core value:** Self-hosted, zero-dependency, multi-tenant project-management workspace — hand-rolled Node server, Vite SPA, dual-engine SQLite/Postgres.
-**Current focus:** Awaiting next milestone — v3.27 shipped and sealed (v3.27.0)
+**Current focus:** Milestone **v3.28 Zero Open** — close without exception every remaining open or poorly-sealed point; after this milestone `audit-open` is structurally empty and no carrier survives.
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-12-12 — Milestone v3.28 started
+- **Milestone:** v3.28 Zero Open (started 2026-12-12)
+- **Phase:** 176 — v3.27 Debt Closure (DEBT-01..03)
+- **Status:** Not started (roadmap revised — 3 phases)
+- **Progress:**
 
-## Performance Metrics
+```
+[░░░░░░░░░░] 0/3 phases · 0% · v3.28 Zero Open
+```
 
-**Velocity:**
-- Total plans completed: 22 (this milestone)
-- Average duration: —
-- Total execution time: —
+## Milestone Phases
 
-**By Phase:**
+| Phase | Goal | Requirements | Status |
+|-------|------|--------------|--------|
+| 176 | v3.27 debt closure (WR-01..04, W-3/W-4, 172-02-02) — byte-moving work first | DEBT-01..03 | Not started |
+| 177 | Evidence, re-seal & housekeeping (FLK-03/D89-01, seeds, wiki/eslint verdicts) — records-only, zero bytes | REOPEN-01..02, SEAL-01..03 | Not started |
+| 178 | Gate re-freeze at new measured quadruple + release | QUAL-04 | Not started |
 
-| Phase | Plans | Total | Avg/Plan |
-|-------|-------|-------|----------|
-| 171 | 1 | 1 | ~35 min |
-| 172 | 10 | - | - |
-| 173 | 4 | - | - |
-| 174 | 4 | - | - |
-| 175 | 3 | - | - |
-**Per-Plan Metrics:**
+## Entering Baseline (v3.27 close)
 
-| Plan | Duration | Tasks | Files |
-|------|----------|-------|-------|
-| Phase 171 P01 | 40 min | 5 tasks | 11 files |
-| Phase 172 P04 | ~17 min | 3 tasks | 2 files |
-| Phase 172 P05 | 12m | 2 tasks | 2 files |
-| Phase 172 P06 | 12m | 2 tasks | 12 files |
-| Phase 172 P07 | ~20 min | 2 tasks | 9 files |
-| Phase 172 P08 | ~40 min | 3 tasks | 5 files |
-| Phase 172 P09 | ~10 min | 2 tasks | 2 files |
-| Phase 172 P10 | 14 min | 3 tasks | 8 files |
-| Phase 173 P01 | 3 min | 3 tasks | 3 files |
-| Phase 173 P02 | 3 min | 3 tasks | 2 files |
-| Phase 173 P03 | 14 min | 3 tasks | 1 files |
-| Phase 174 P01 | 3 min | 3 tasks | 4 files |
-| Phase 174 P03 | ~10 min | 3 tasks | 4 files |
-| Phase 174 P04 | ~8 min | 2 tasks | 2 files |
+- Suite: **3648 tests / 3614 pass / 0 fail / 34 skipped, exit 0**
+- Candidate: `da66fe9e7a4c…` · skip digest `7b68e6aa…`
+- QUAL-04's job at close: rewrite the house standard to the NEW measured quadruple.
+
+## Key Constraints (this milestone)
+
+- **Byte-stability ladder:** product/test byte-moving work FIRST (Phase 176), evidence/records second (177), ONE gate re-freeze at the end (178). QUAL-04 is the LAST phase; nothing may move bytes after it.
+- DEBT-03 (172-02-02 human flows) is the most likely to move product bytes → Phase 176, first.
+- REOPEN-01/02 are predeclared-verdict evidence phases — honest either way; no attempt manufactured without authorization.
+- No new product features. No retag/re-release of v3.27. No gate-mechanism rewrite.
 
 ## Accumulated Context
 
-### Decisions
+### Decisions (entering this milestone)
+- Tag rule (v3.27/171): code-bearing pushes to `main` require a release tag; `.planning`-only pushes exempt.
+- FLK-03 terminal bounded negative re-affirmed at Phase 174 (fresh 13-cell evidence); D89-01 closed record-only citing the 2026-12-10 owner decision. Reopen conditions stand.
+- W-3/W-4 routeWindow gaps: test-only. WR-01..04: CHANGELOG wording + eslint fixture assertion pin. 172-02-02: timer human flows (tick/hidden-tab/live) — automate or execute.
+- All items not closed here must get an explicit verdict (terminal / fixed / waived with reason) — never a silent carry.
 
-- v3.27 shape is a strict byte-stability ladder with **one** gate re-freeze: 171 closure wave moves no product bytes → 172 product wave moves all of them (timer + ADM-02 GET) → 173 test-only pins against final `server.js` bytes → 174 evidence appended at the final candidate → 175 one seal + tag
-- Pins are sequenced AFTER the product wave (research §8 reverses the architecture note): the `passTokenOk` pins are source-text shaped, and Phase 172 edits `server.js`
-- ADM-02 rides the product wave: it moves `data-a`/`data-v` pins, so a separate phase would buy a second re-freeze for one GET
-- Carried baseline: **3648 tests / 3614 pass / 0 fail / 34 skipped, exit 0** (v3.27 close, candidate `da66fe9e7a4c1985524d3421f2e633cc03c1f6d5`, digest `7b68e6aa…`, allowance +2/−1 `ok: true`); QUAL-01 re-froze once with predicted = observed — see 175-PREDICTION.md and the MILESTONES.md v3.27 close entry
-- Deny-list admission semantics are OUT (owner decision 2026-12-10); D89-01 reopen NOT authorized (2026-12-10) — QUAL-03 records the disposition, it does not run an attempt
-- Timer MCP tools explicitly deferred (tools/list pin stays 64); timer state never enters the workspace doc
-- [Phase 172]: 172-05: corrected listShape tri-state mapping (null door = fail-open = allowed:true/[]; empty Set = deny-all = false/[]) — off/denyAll distinguished by the allowed boolean alone, no payload widening (D-05 literal)
-- [Phase 172]: 172-06: ack merges live in `src/core/time-ack.js`, a leaf importing NOTHING — api.js never imports store.js (pinned; T-172-23); keep-retry success toasts timerKept, a no-entry stop toasts timerStoppedNoTime (WR-06); switch discard flags the PRE-switch task via runningTimerTaskId(), never the success body; verbs.length stays 88 — the +1 → 89 is 172-07's timerState GET
-- [Phase 172]: 172-07: the abandoned registry RECONCILES to the 172-04 GET list (never accumulates) and clears on every successful start — coherent because the start retires the rows server-side (172-04 step 3), so the next hydrate re-derives the same cleared set
-- [Phase 172]: 172-07: WR-01 closes with go()'s teardown gated on !same && !sameProject — D-01 interpreted (per WR-01 disposition) as 'leaving the project/workspace'; a same-project tab switch keeps the bar. WR-05 closes with the RAW title in the a11y.timerStart interpolation, one escape at render. verbs.length pin now 89 (= api.js call sites; timerState GET is the phase's only net-new)
-- [Phase 172]: 172-08: postHydrate({ timer = true }) is the ONE prefs+timer+views entry funnel; hydrateTimerNow is the lazy .catch-guarded import('./timer.js') (WR-02). The boot branch hydrates prefs+views via postHydrate({ timer: false }) before applyDeepLink and the TIMER via hydrateTimerNow() after it (IN-06) — { timer: false } has exactly one caller. Six funnels ride postHydrate (exact-count pin); pollNotifs is forbidden from it (pin i). verbs.length stays 89.
-- [Phase 172]: 172-08: the hook chain for node:module register() is LIFO — real-timer-bar-loader.mjs must be registered LAST to run FIRST and short-circuit the executable hydrate pin's graph to real modules (realServed cascade Set) before timer-go-loader's path-keyed stubs match; the WR-01 render-graph stubs are untouched.
-- [Phase 172]: 172-09: an archived project refuses the timer ENTRY, not the CLOSE — timerWriteStopEntry's archived branch returns { change: null } (deleted-task precedent), the already-issued 'stopped' flip commits, no entry/no activity row; DELIBERATE semantic change replacing 172-01/172-04's keyed-400 contract (unreachable-in-practice: the throw fired after the row flip and rolled it back, leaving the row open forever). START refusal + five doc-PUT refusals byte-identical; admins still log.
-- [Phase 172]: IN-02 guard narrowed from the review's hoisted normalization — the existing act-length-gated site stays authoritative so a no-activity merge never grows the doc shape — Hoisting `if (!Array.isArray(doc.activity)) doc.activity = []` would materialize activity:[] on a doc that never had the key, changing the PUT doc shape on a no-op merge
-- [Phase 172]: The dead-key scanner was left unchanged for WR-01 — findDeadKeys counts the composed toast.${…} prefix as keeping the namespace alive, so dead toast keys are only findable by reading call sites — Changing the scanner is out of this plan's scope; the reason is recorded in the SUMMARY for a future scanner task
-- [Phase 173]: Falsification case slices the weakened fixture through routeWindow itself (proves pin AND slicer discriminate)
-- [Phase 173]: routeWindow signature is (src, path) so the same helper slices fixture text as well as server.js
-- [Phase 173]: Live header sweep covers missing/wrong/prefix-wrong x-reminder-token — the timing-safe helper's fail-closed paths
-- [Phase 173]: PASS_ROUTES data-driven named cases: the three remaining routes ride one array + new RegExp loop — a future route is a one-line edit
-- [Phase 173]: Wrapped fixture is prettier-ignore protected — prettier (printWidth 160) collapses the reflowed call on any --write pass, which would destroy the reflow-tolerance witness
-- [Phase 173]: Witness asserts discrimination (strict single-line regex doesNotMatch) instead of only commenting it
-- [Phase 174]: 174-01: fresh owner authorization 'Authorize — 13-slot budget (Recommended)' recorded verbatim; SC-1 predeclaration authored pre-launch (2+11=13, byte-identical admissibility); preflight archive-clean
-- [Phase 174]: FLK-03 verdict at final candidate: terminal bounded negative re-affirmed (174: 13/13 cells, 0 qualifying reds; trigger verbatim)
-- [Phase 174]: D89-01 record-only disposition: 2026-12-10 decision cited + faad086c join + no attempt manufactured
-- [Phase 174]: 174-04: SC-5 closed as before/after archive pair (both snapshots empty); byte-neutrality vs candidate pin 4668091a proven; no --allow-archive-write in recorded invocations; AUDIT_HUNT_OK; suite count 237 unchanged
-- [Phase 175]: gate re-frozen at candidate `da66fe9e7a4c1985524d3421f2e633cc03c1f6d5` — 3648/3614/0/34, exit 0, digest `7b68e6aa…` unchanged, allowance +2/−1 `ok: true`, D-06 EMPTY; the pre-run prediction matched on every axis; byte-identity 1,273 files / `1bfb3fbc…`; run 1 red lint/format → D-14 halt → owner-authorized assertion-neutral fix (`da66fe9e`) → run 2 green (both rows append-only in the manifest)
-
-### Pending Todos
-
-None yet.
-
-### Blockers/Concerns
-
-- Seal economics: any product byte or test count that moves after the seal invalidates the gate row, the 1,273-file byte-identity check and the FLK/D89 captures — Phases 173–175 are strictly serialized behind 172
-- `passTokenOk` pins are line-shaped against `server.js` at prettier's 160-column width; a wrapped call reads as a security regression → window-based assertions + a preserved bad fixture (PIN-01)
-- Every v3.27 qualification invocation must set `GSD_QUALIFY_EVIDENCE_ROOT` to the new phase dir (`.planning/phases/` is empty, defaults resolve into the archived tree); `--allow-archive-write` is forbidden
-- Dual-engine discipline: new DDL in both `server.js` `SCHEMA` and `db-adapter.mjs` `SQLITE_SCHEMA`; every epoch column in `PG_EPOCH_COLUMNS`; the partial unique index is a first-use needing both-backend coverage
-- Evidence under `.planning/milestones/` is append-only (sealed v3.24 and v3.26 trees are byte-identity targets)
-- House standard: no retry masking, no assertion weakening, no sleep-based waits
-
-## Deferred Items
-
-| Category | Item | Status | Deferred At | Milestone |
-|----------|------|--------|-------------|-----------|
-| Seed | SEED-261203-7kp (start/stop timer) | Surfaced early by owner authorization — scope = TIMER-01..04 | v3.24 | v3.27 |
-| Seed | SEED-261119-f3w (domain admission) | Discharging via ADM-01 evidence walk; deny-list out of scope | v3.27 | v3.27 |
-| Future | Timer MCP tools (`timer_start`/`timer_stop`) | Deferred — 64→66 tool pin move | v3.27 | v3.27+ |
-| Terminal negative | FLK-03 (EADDRINUSE :35055) | Reopen attempt budgeted in Phase 174; any verdict honest | v3.24 | v3.27 |
-| Terminal negative | D89-01 | Terminal-unmet; reopen NOT authorized (2026-12-10) | v3.24 | — |
+### Blockers
+- None.
 
 ## Session Continuity
 
-Last session: 2026-12-12T13:02:30Z
-Stopped at: Phase 175 complete — all phases complete
-Resume file: None
-
-## Operator Next Steps
-
-- Start the next milestone with /gsd-new-milestone
+- **Last action:** Roadmap revised per owner request — 4 phases compressed to 3 (REOPEN+SEAL folded into one records-only phase 177). Coverage re-validated: 10/10.
+- **Next action:** `/gsd-plan-phase 176`.
+- **Full context:** `.planning/ROADMAP.md` (phase details) · `.planning/PROJECT.md` (v3.28 goal + v3.27 shipped record) · `.planning/MILESTONES.md` (v3.27 record: gate row, prediction table, release details).

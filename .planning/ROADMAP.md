@@ -1,59 +1,57 @@
-# Roadmap: Projects Studio
+# Roadmap: Projects-Studio
 
 ## Milestones
 
-- ✅ **v3.24 Close Everything by Fixing** — Phases 160–167 (shipped 2026-12-10)
-- ✅ **v3.26 Fix the Candidates** — Phases 168–170 (shipped 2026-12-10)
-- ✅ **v3.27 Everything Carried** — Phases 171–175 (shipped 2026-12-12)
+🚧 **v3.28 Zero Open** (current) — close without exception every remaining open or poorly-sealed point; after this milestone `audit-open` is structurally empty and no carrier survives.
 
 ## Phases
 
-<details>
-<summary>✅ v3.24 Close Everything by Fixing (Phases 160–167) — SHIPPED 2026-12-10</summary>
+*(continues phase numbering from v3.27, which ended at Phase 175)*
 
-Full detail: [milestones/v3.24-ROADMAP.md](milestones/v3.24-ROADMAP.md)
+- [ ] **Phase 176: v3.27 Debt Closure** - Resolve WR-01..04 records wording + eslint fixture pin, W-3/W-4 routeWindow test coverage, and 172-02-02 timer human flows — all byte-moving work lands here, first per the ladder
+- [ ] **Phase 177: Evidence, Re-Seal & Housekeeping** - FLK-03/D89-01 final predeclared dispositions on fresh evidence, seed retirement, and wiki/eslint verdict re-seals — all records/evidence-only, zero product bytes
+- [ ] **Phase 178: Gate Re-Freeze & Close** - One final gate re-freeze at the new measured quadruple, house standard rewritten to the v3.28 baseline, tag + docker-publish confirmed — nothing moves bytes after this phase
 
-</details>
+## Phase Details
 
-<details>
-<summary>✅ v3.26 Fix the Candidates (Phases 168–170) — SHIPPED 2026-12-10</summary>
+### Phase 176: v3.27 Debt Closure
+**Goal**: Every acknowledged v3.27 debt item is resolved on the tree — the disposition ledger reads `open: 0`, the routeWindow slicer gaps are covered, and no timer human-flow work remains `human_needed` — with all byte-moving work completed before any evidence phase.
+**Depends on**: Nothing (first phase; continues numbering from v3.27 Phase 175)
+**Requirements**: DEBT-01, DEBT-02, DEBT-03
+**Success Criteria** (what must be TRUE):
+  1. The WR-01..WR-04 rows of `175-REVIEW-DISPOSITION.md` each record a resolved disposition with on-tree proof (CHANGELOG wording corrected, eslint fixture exemption pinned by assertion) and the ledger frontmatter reads `open: 0`
+  2. The W-3/W-4 routeWindow slicer gaps are covered by named test cases that pass without changing the slicer contract — the suite count grows and all green
+  3. Task 172-02-02 (timer human flows: tick, hidden-tab, live) is either executed against a running instance or covered by an automated pin — zero `human_needed` residuals remain in the phase records
+  4. After the phase, the suite still passes with exit 0 (predicted before run) and any product bytes moved (DEBT-03) are the ONLY product bytes moved in the milestone
+**Plans**: TBD
 
-- [x] Phase 168: Qualify-Instrument Review Fixes (5/5 plans) — completed 2026-12-10
-- [x] Phase 169: Webhook Hardening & Broken-Windows Disposition (2/2 plans) — completed 2026-12-10
-- [x] Phase 170: Integrated Qualification Gate Closure (6/6 plans) — completed 2026-12-10
+### Phase 177: Evidence, Re-Seal & Housekeeping
+**Goal**: The two honest carried negatives receive their final predeclared dispositions on fresh evidence at this milestone's candidate, and the planning housekeeping fully closes — seeds retired, wiki v3.17 and eslint v3.18 verdicts re-sealed on measured evidence — so the open-item inventory carries nothing stale, all with zero product bytes.
+**Depends on**: Phase 176 (byte work must be complete so the candidate is near-final)
+**Requirements**: REOPEN-01, REOPEN-02, SEAL-01, SEAL-02, SEAL-03
+**Success Criteria** (what must be TRUE):
+  1. FLK-03 has a fresh predeclared evidence run at this milestone's candidate whose verdict is recorded BEFORE interpretation — either terminal bounded negative re-affirmed with new evidence, or honestly reopened with the chase authorized
+  2. D89-01 has a final sealed disposition (record-only → close definitive, or an owner-authorized reopen verdict) — neither path manufactures an attempt that was not authorized
+  3. `SEED-261203-09i` and `SEED-261130` are removed from `seeds/` with a recorded disposition — the directory is empty or contains only live seeds
+  4. The wiki v3.17 verdict (Phase 171 adjudications) is re-sealed against measured evidence at HEAD — or converted into new work if the evidence no longer holds — and the eslint v3.18 verdict is re-sealed on a measured `npx eslint .` at HEAD — or the sweep is performed if errors reappeared, each measured run recorded
+  5. Both verdict phases cite their evidence files with timestamps proving predeclaration preceded evidence, the archive/sealed evidence tree is untouched, and zero product or test bytes moved
+**Plans**: TBD
 
-Full detail: [milestones/v3.26-ROADMAP.md](milestones/v3.26-ROADMAP.md) · requirements: [milestones/v3.26-REQUIREMENTS.md](milestones/v3.26-REQUIREMENTS.md) · audit: [milestones/v3.26-MILESTONE-AUDIT.md](milestones/v3.26-MILESTONE-AUDIT.md)
-
-</details>
-
-<details>
-<summary>✅ v3.27 Everything Carried (Phases 171–175) — SHIPPED 2026-12-12</summary>
-
-**Milestone goal:** Close out every carried item, dormant seed, and historical candidate from the v3.24–v3.26 era in one sweep — no inherited debt survives the milestone. Sealed at candidate `da66fe9e7a4c…` (3648/3614/0/34, predicted == observed), tag `v3.27.0`, docker-publish success.
-
-- [x] Phase 171: Carried-Work Discharge & Annotate (1/1 plans) — completed 2026-12-10
-- [x] Phase 172: Start/Stop Timer & Admission Policy Read (10/10 plans) — completed 2026-12-11
-- [x] Phase 173: Token-Gate Per-Route Pins (4/4 plans) — completed 2026-12-12
-- [x] Phase 174: Reopen Evidence at the Sealed Candidate (4/4 plans) — completed 2026-12-12
-- [x] Phase 175: Integrated Gate Re-Freeze & Release (3/3 plans) — completed 2026-12-12
-
-Full detail: [milestones/v3.27-ROADMAP.md](milestones/v3.27-ROADMAP.md) · requirements: [milestones/v3.27-REQUIREMENTS.md](milestones/v3.27-REQUIREMENTS.md) · audit: [milestones/v3.27-MILESTONE-AUDIT.md](milestones/v3.27-MILESTONE-AUDIT.md) · closure: [milestones/v3.27-CLOSURE-RECORD.md](milestones/v3.27-CLOSURE-RECORD.md)
-
-</details>
+### Phase 178: Gate Re-Freeze & Close
+**Goal**: The house standard is re-frozen exactly once at the milestone close — a new measured quadruple with a written prediction, the baseline updated to v3.28, and the release published — after which no work may move bytes.
+**Depends on**: Phase 176, Phase 177 (all byte-moving and evidence work complete)
+**Requirements**: QUAL-04
+**Success Criteria** (what must be TRUE):
+  1. The gate is run ONCE at the milestone close with the full-suite quadruple predicted in writing BEFORE the invocation, and the observed run matches the prediction exactly
+  2. The house standard (baseline figures) is rewritten to the NEW measured quadruple (superseding the entering 3648/3614/0/34 and skip digest `7b68e6aa…`) — recorded in the planning records
+  3. A `v*` release tag is created per the tag rule (code-bearing) and the docker-publish run is confirmed `success` with the verdict recorded verbatim
+  4. `audit-open` is structurally empty after close — no open debt rows, no carried requirements, every item at a terminal honest disposition
+**Plans**: TBD
 
 ## Progress
 
-**Execution Order:**
-Phases execute in numeric order. The v3.27 ladder was strictly serialized (byte-stability): 171 → 172 → 173 → 174 → 175.
-
-| Phase | Milestone | Plans Complete | Status | Completed |
-|-------|-----------|----------------|--------|-----------|
-| 171. Carried-Work Discharge & Annotate | v3.27 | 1/1 | Complete | 2026-12-10 |
-| 172. Start/Stop Timer & Admission Policy Read | v3.27 | 10/10 | Complete | 2026-12-11 |
-| 173. Token-Gate Per-Route Pins | v3.27 | 4/4 | Complete | 2026-12-12 |
-| 174. Reopen Evidence at the Sealed Candidate | v3.27 | 4/4 | Complete | 2026-12-12 |
-| 175. Integrated Gate Re-Freeze & Release | v3.27 | 3/3 | Complete | 2026-12-12 |
-
-## Next Milestone
-
-Not yet defined — run `/gsd-new-milestone` to start the next cycle.
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 176. v3.27 Debt Closure | 0/? | Not started | - |
+| 177. Evidence, Re-Seal & Housekeeping | 0/? | Not started | - |
+| 178. Gate Re-Freeze & Close | 0/? | Not started | - |

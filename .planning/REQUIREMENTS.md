@@ -37,4 +37,16 @@ Aucun — ce milestone ne reporte rien. Tout ce qui n'est pas fermé ici doit l'
 
 ## Traceability
 
-*(filled by roadmap — requirement → phase mapping)*
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| DEBT-01 | Phase 176 | Pending |
+| DEBT-02 | Phase 176 | Pending |
+| DEBT-03 | Phase 176 | Pending |
+| REOPEN-01 | Phase 177 | Pending |
+| REOPEN-02 | Phase 177 | Pending |
+| SEAL-01 | Phase 177 | Pending |
+| SEAL-02 | Phase 177 | Pending |
+| SEAL-03 | Phase 177 | Pending |
+| QUAL-04 | Phase 178 | Pending |
+
+Coverage: 10/10 requirements mapped ✓ (no orphans, no duplicates)

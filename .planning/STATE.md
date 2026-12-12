@@ -4,13 +4,14 @@ milestone: v3.28
 milestone_name: Zero Open
 status: unknown
 stopped_at: Phase 176 context gathered
-last_updated: "2026-12-12T16:07:59.326Z"
-state_head: d2678fc2b14b35187c4d4f76625c362d6147c21f
+last_updated: "2026-12-12T18:02:29.640Z"
+state_head: 7018b8ab27a9147f3ed5f4e81992af86ed9701ed
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 0
+  total_plans: 5
   completed_plans: 0
+current_phase_name: v3-27-debt-closure
 ---
 
 # STATE.md

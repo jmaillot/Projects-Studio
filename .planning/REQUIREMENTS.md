@@ -6,9 +6,9 @@
 
 ### Dette v3.27 (disposition ledger 175-REVIEW + validation 172)
 
-- [ ] **DEBT-01**: Les rows WR-01..WR-04 de `175-REVIEW-DISPOSITION.md` sont chacune résolues sur l'arbre (wording CHANGELOG corrigé, exemption de fixture eslint épinglée par assertion) — ledger passé à `open: 0`
-- [ ] **DEBT-02**: Les gaps W-3/W-4 du slicer `routeWindow` sont couverts par des cas de test nommés (couverture élargie sans changer le contrat)
-- [ ] **DEBT-03**: Le task 172-02-02 (flows humains timer : tick, hidden-tab, live) est exécutable ou couvert par un pin automatisé — plus aucun `human_needed` résiduel
+- [x] **DEBT-01**: Les rows WR-01..WR-04 de `175-REVIEW-DISPOSITION.md` sont chacune résolues sur l'arbre (wording CHANGELOG corrigé, exemption de fixture eslint épinglée par assertion) — ledger passé à `open: 0`
+- [x] **DEBT-02**: Les gaps W-3/W-4 du slicer `routeWindow` sont couverts par des cas de test nommés (couverture élargie sans changer le contrat)
+- [x] **DEBT-03**: Le task 172-02-02 (flows humains timer : tick, hidden-tab, live) est exécutable ou couvert par un pin automatisé — plus aucun `human_needed` résiduel
 
 ### Réouverture predeclared (négatifs honnêtes)
 
@@ -39,9 +39,9 @@ Aucun — ce milestone ne reporte rien. Tout ce qui n'est pas fermé ici doit l'
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| DEBT-01 | Phase 176 | Pending |
-| DEBT-02 | Phase 176 | Pending |
-| DEBT-03 | Phase 176 | Pending |
+| DEBT-01 | Phase 176 | Complete |
+| DEBT-02 | Phase 176 | Complete |
+| DEBT-03 | Phase 176 | Complete |
 | REOPEN-01 | Phase 177 | Pending |
 | REOPEN-02 | Phase 177 | Pending |
 | SEAL-01 | Phase 177 | Pending |

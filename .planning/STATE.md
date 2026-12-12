@@ -1,3 +1,18 @@
+---
+gsd_state_version: "1.0"
+milestone: v3.28
+milestone_name: Zero Open
+status: unknown
+stopped_at: Phase 176 context gathered
+last_updated: "2026-12-12T16:07:59.326Z"
+state_head: d2678fc2b14b35187c4d4f76625c362d6147c21f
+progress:
+  total_phases: 3
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+---
+
 # STATE.md
 
 ## Project Reference
@@ -41,15 +56,21 @@
 ## Accumulated Context
 
 ### Decisions (entering this milestone)
+
 - Tag rule (v3.27/171): code-bearing pushes to `main` require a release tag; `.planning`-only pushes exempt.
 - FLK-03 terminal bounded negative re-affirmed at Phase 174 (fresh 13-cell evidence); D89-01 closed record-only citing the 2026-12-10 owner decision. Reopen conditions stand.
 - W-3/W-4 routeWindow gaps: test-only. WR-01..04: CHANGELOG wording + eslint fixture assertion pin. 172-02-02: timer human flows (tick/hidden-tab/live) — automate or execute.
 - All items not closed here must get an explicit verdict (terminal / fixed / waived with reason) — never a silent carry.
 
 ### Blockers
+
 - None.
 
 ## Session Continuity
+
+**Last session:** 2026-12-12T16:07:59.311Z
+**Stopped at:** Phase 176 context gathered
+**Resume file:** .planning/phases/176-v3-27-debt-closure/176-CONTEXT.md
 
 - **Last action:** Roadmap revised per owner request — 4 phases compressed to 3 (REOPEN+SEAL folded into one records-only phase 177). Coverage re-validated: 10/10.
 - **Next action:** `/gsd-plan-phase 176`.

@@ -12,14 +12,14 @@
 
 ### Réouverture predeclared (négatifs honnêtes)
 
-- [ ] **REOPEN-01**: FLK-03 fait l'objet d'une dernière tentative de réouverture sur preuve fraîche, predeclared verdict — soit re-affirmé terminal avec preuve nouvelle, soit rouvert honnêtement
-- [ ] **REOPEN-02**: D89-01 reçoit sa disposition finale scellée (record-only → close définitif ou verdict de réouverture)
+- [x] **REOPEN-01**: FLK-03 fait l'objet d'une dernière tentative de réouverture sur preuve fraîche, predeclared verdict — soit re-affirmé terminal avec preuve nouvelle, soit rouvert honnêtement
+- [x] **REOPEN-02**: D89-01 reçoit sa disposition finale scellée (record-only → close définitif ou verdict de réouverture)
 
 ### Re-scellement & housekeeping
 
-- [ ] **SEAL-01**: Les 2 seeds shipped (`SEED-261203-09i`, `SEED-261130`) sont retirés proprement du dossier `seeds/` (dossier vide ou uniquement seeds vivantes)
-- [ ] **SEAL-02**: Le verdict wiki v3.17 (items adjudiqués en 171) est re-scellé sur preuve mesurée à HEAD — ou transformé en travail neuf si la preuve manque
-- [ ] **SEAL-03**: Le verdict eslint v3.18 est re-scellé sur un `npx eslint .` mesuré à HEAD — ou le sweep est fait si des erreurs réapparaissent
+- [x] **SEAL-01**: Les 2 seeds shipped (`SEED-261203-09i`, `SEED-261130`) sont retirés proprement du dossier `seeds/` (dossier vide ou uniquement seeds vivantes)
+- [x] **SEAL-02**: Le verdict wiki v3.17 (items adjudiqués en 171) est re-scellé sur preuve mesurée à HEAD — ou transformé en travail neuf si la preuve manque
+- [x] **SEAL-03**: Le verdict eslint v3.18 est re-scellé sur un `npx eslint .` mesuré à HEAD — ou le sweep est fait si des erreurs réapparaissent
 
 ### Gate
 
@@ -42,11 +42,11 @@ Aucun — ce milestone ne reporte rien. Tout ce qui n'est pas fermé ici doit l'
 | DEBT-01 | Phase 176 | Complete |
 | DEBT-02 | Phase 176 | Complete |
 | DEBT-03 | Phase 176 | Complete |
-| REOPEN-01 | Phase 177 | Pending |
-| REOPEN-02 | Phase 177 | Pending |
-| SEAL-01 | Phase 177 | Pending |
-| SEAL-02 | Phase 177 | Pending |
-| SEAL-03 | Phase 177 | Pending |
+| REOPEN-01 | Phase 177 | Complete |
+| REOPEN-02 | Phase 177 | Complete |
+| SEAL-01 | Phase 177 | Complete |
+| SEAL-02 | Phase 177 | Complete |
+| SEAL-03 | Phase 177 | Complete |
 | QUAL-04 | Phase 178 | Pending |
 
 Coverage: 10/10 requirements mapped ✓ (no orphans, no duplicates)

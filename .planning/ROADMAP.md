@@ -9,7 +9,7 @@
 *(continues phase numbering from v3.27, which ended at Phase 175)*
 
 - [x] **Phase 176: v3.27 Debt Closure** - Resolve WR-01..04 records wording + eslint fixture pin, W-3/W-4 routeWindow test coverage, and 172-02-02 timer human flows — all byte-moving work lands here, first per the ladder (completed 2026-12-12)
-- [ ] **Phase 177: Evidence, Re-Seal & Housekeeping** - FLK-03/D89-01 final predeclared dispositions on fresh evidence, seed retirement, and wiki/eslint verdict re-seals — all records/evidence-only, zero product bytes
+- [x] **Phase 177: Evidence, Re-Seal & Housekeeping** - FLK-03/D89-01 final predeclared dispositions on fresh evidence, seed retirement, and wiki/eslint verdict re-seals — all records/evidence-only, zero product bytes (completed 2026-12-12)
 - [ ] **Phase 178: Gate Re-Freeze & Close** - One final gate re-freeze at the new measured quadruple, house standard rewritten to the v3.28 baseline, tag + docker-publish confirmed — nothing moves bytes after this phase
 
 ## Phase Details
@@ -49,17 +49,17 @@
   4. The wiki v3.17 verdict (Phase 171 adjudications) is re-sealed against measured evidence at HEAD — or converted into new work if the evidence no longer holds — and the eslint v3.18 verdict is re-sealed on a measured `npx eslint .` at HEAD — or the sweep is performed if errors reappeared, each measured run recorded
   5. Both verdict phases cite their evidence files with timestamps proving predeclaration preceded evidence, the archive/sealed evidence tree is untouched, and zero product or test bytes moved
 
-**Plans**: 4 plans
+**Plans**: 4/4 plans complete
 
 **Wave 1**
-- [ ] 177-01-PLAN.md — 13-cell predeclared FLK-03 hunt at this HEAD: validator copy, append-only ledger, binary verdict enum (REOPEN-01)
+- [x] 177-01-PLAN.md — 13-cell predeclared FLK-03 hunt at this HEAD: validator copy, append-only ledger, binary verdict enum (REOPEN-01)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 177-02-PLAN.md — D89-01 definitive record-only closure with a checkable no-attempt claim + retire all 7 seeds leaving `seeds/` empty (REOPEN-02/SEAL-01)
-- [ ] 177-03-PLAN.md — wiki v3.17 (4 items) and eslint v3.18 verdicts re-sealed on predeclared, measured evidence at HEAD (SEAL-02/SEAL-03)
+- [x] 177-02-PLAN.md — D89-01 definitive record-only closure with a checkable no-attempt claim + retire all 7 seeds leaving `seeds/` empty (REOPEN-02/SEAL-01)
+- [x] 177-03-PLAN.md — wiki v3.17 (4 items) and eslint v3.18 verdicts re-sealed on predeclared, measured evidence at HEAD (SEAL-02/SEAL-03)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 177-04-PLAN.md — zero-byte/archive/seeds attestation transcript + close REQUIREMENTS, ROADMAP and STATE bookkeeping
+- [x] 177-04-PLAN.md — zero-byte/archive/seeds attestation transcript + close REQUIREMENTS, ROADMAP and STATE bookkeeping
 
 ### Phase 178: Gate Re-Freeze & Close
 
@@ -79,5 +79,5 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 176. v3.27 Debt Closure | 6/6 | Complete    | 2026-12-12 |
-| 177. Evidence, Re-Seal & Housekeeping | 0/? | Not started | - |
+| 177. Evidence, Re-Seal & Housekeeping | 4/4 | Complete    | 2026-12-12 |
 | 178. Gate Re-Freeze & Close | 0/? | Not started | - |

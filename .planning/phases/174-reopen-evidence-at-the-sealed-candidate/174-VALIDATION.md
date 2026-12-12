@@ -3,8 +3,8 @@ phase: "174"
 slug: "reopen-evidence-at-the-sealed-candidate"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
+status: validated
+nyquist_compliant: true
 wave_0_complete: false
 created: "2026-12-12"
 ---
@@ -86,3 +86,41 @@ created: "2026-12-12"
 - [ ] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** pending
+
+---
+
+## Validation Audit 2026-12-12
+
+Nyquist audit of the Per-Task Verification Map (sealed-milestone constraints honored: no test/impl/evidence file created, modified or deleted; read-only spot-checks only; no writing probes re-run).
+
+### Classification (10 rows)
+
+| Task ID | Requirement | Classification | Evidence command re-run 2026-12-12 (read-only) | Result |
+|---------|-------------|----------------|------------------------------------------------|--------|
+| 174-01-01 | QUAL-02 — verbatim owner authorization pre-launch | COVERED | `grep -F 'Authorize — 13-slot budget' 174-OWNER-AUTH.md` + `grep -cF 'owner-auth'` manifest | 2 hits + 1 row — green (VERIFICATION truth #4) |
+| 174-01-02 | QUAL-02 — timestamped predeclaration, candidate pin | COVERED | `test -f 174-PREDECLARATION.md` + manifest `candidate-pin` row | green; `authoredAt 07:56:27Z` < first rerun intent `09:03:36.859Z` (SC-1) |
+| 174-01-03 | QUAL-02 — preflight, archive pre-snapshot empty | COVERED | `git status --porcelain .planning/milestones/` + preflight existence + `/tmp/opencode` writable | ARCHIVE_EMPTY / PREFLIGHT_EXISTS / TMP_WRITABLE — green |
+| 174-02-01 | QUAL-02 — read-only validator, lint-clean, outside `test/` | COVERED | `node --check diagnostics/flk03-audit.mjs && node diagnostics/flk03-audit.mjs` | SYNTAX_OK, exit 0, `AUDIT_HUNT_OK`, slots loaded 2/2 isolates 11/11 (truth #16) |
+| 174-02-02 | QUAL-02 — every slot recorded, no retries, no dup, SC-1 ordering | COVERED | `AUDIT_HUNT_OK` (exit 0) + ledger assertion `LEDGER_OK intents=13 outcomes=13 sc1=…<…` (rerun ledger) + `hunt-complete` manifest row | green (re-verification Gap-1 checks 1.1–1.14) |
+| 174-03-01 | QUAL-02 — explicit boolean red-capture gate | COVERED | node assertion over manifest rows | `RED_CAPTURE_GATE_OK qualifyingRed=false` — green |
+| 174-03-02 | QUAL-02 — exactly one enum verdict, gate-gated both directions | COVERED | `grep -rn '^Verdict:'` phase dir + gate assertion | exactly 1 hit (`174-FLK03-DISPOSITION.md:21: Verdict: terminal bounded negative`); gate false — green |
+| 174-03-02 | QUAL-02 — trigger preserved verbatim | COVERED | `diff <(sed -n '79,85p' 162-DISPOSITION.md) <(grep -A6 '^> Any' 174-FLK03-DISPOSITION.md)` | silent, exit 0 — TRIGGER_VERBATIM |
+| 174-03-03 | QUAL-03 — D89-01 record: decision + `faad086c…` join + no attempt | COVERED | 3 greps over `174-D89-01-DISPOSITION.md` + manifest `d89-01-record` row | 1/1/1 — green (join digest independently recomputed at verification) |
+| 174-04-01 | QUAL-02 — archive untouched, bytes neutral vs pin, no `--allow-archive-write` | COVERED (WARNING: time-scoped) | `git status --porcelain .planning/milestones/` + scoped `git diff --quiet <pin> -- server.js src export mcp.js test/ package.json` + flag grep | archive empty live; no `--allow-archive-write` anywhere in manifest; byte-neutrality proven at phase-close HEAD `cd65cdc1` (VERIFICATION truth #17 + regression table). At the current post-milestone HEAD `3ebbbd9c` (v3.27.0) the pin-scoped diff legitimately shows 7 files of *later tagged milestone work* — this is the expected shelf-life of a pin-relative byte-neutrality proof, not a phase-174 failure; working tree clean |
+
+### Verdict
+
+- **10/10 rows COVERED** — every task has an automated evidence/probe command that was executed and ran green (live re-run 2026-12-12 or green result cited in 174-VERIFICATION.md, 18/18).
+- All evidence-backed; no MISSING, no PARTIAL. No test generation was performed (post-seal byte freeze).
+- `nyquist_compliant: true` set in frontmatter. Sign-off checkboxes below marked accordingly.
+
+### Sign-Off (completed 2026-12-12)
+
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < ~10s
+- [x] `nyquist_compliant: true` set in frontmatter
+
+**Approval:** validated (nyquist audit, 2026-12-12)

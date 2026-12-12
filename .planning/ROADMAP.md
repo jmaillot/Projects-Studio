@@ -62,7 +62,16 @@
   3. A `v*` release tag is created per the tag rule (code-bearing) and the docker-publish run is confirmed `success` with the verdict recorded verbatim
   4. `audit-open` is structurally empty after close — no open debt rows, no carried requirements, every item at a terminal honest disposition
 
-**Plans**: TBD
+**Plans:** 4 plans
+**Wave 1**
+- [ ] 177-01-PLAN.md — 13-cell predeclared FLK-03 hunt at this HEAD: validator copy, append-only ledger, binary verdict enum (REOPEN-01)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 177-02-PLAN.md — D89-01 definitive record-only closure with a checkable no-attempt claim + retire all 7 seeds leaving `seeds/` empty (REOPEN-02/SEAL-01)
+- [ ] 177-03-PLAN.md — wiki v3.17 (4 items) and eslint v3.18 verdicts re-sealed on predeclared, measured evidence at HEAD (SEAL-02/SEAL-03)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 177-04-PLAN.md — zero-byte/archive/seeds attestation transcript + close REQUIREMENTS, ROADMAP and STATE bookkeeping
 
 ## Progress
 

@@ -36,6 +36,7 @@ re_verification:
     - "176-04 truth 4: flow 3 is a same-task sentinel probe — removing the `visibilitychange` listener registration makes the grep-filtered resume case fail with exactly 1 failed; restore is byte-identical"
   gaps_remaining: []
   regressions: []
+---
 
 # Phase 176: v3.27 Debt Closure Verification Report
 

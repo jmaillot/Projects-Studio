@@ -89,3 +89,26 @@ Exact tag message:
 Note on the two SHAs: the tag message's short SHA after "candidate" is the **measured** gate-row candidate `da66fe9e` (from the evidence manifest row, never a re-derived value), and `f67c8f62` is the **tagged** commit. The non-`.planning` diff between them is empty (check 2 above), so the observed quadruple the tag cites (3648 / 3614 / 0 / 34, exit 0) is the row's own footer. Both SHAs are recorded here for traceability (T-175-09).
 
 Gate row source: `.planning/phases/175-integrated-gate-re-freeze-release/evidence/175-EVIDENCE-MANIFEST.jsonl`, kind `gate` (last row), candidate `da66fe9e7a4c1985524d3421f2e633cc03c1f6d5`, observed tests 3648 / pass 3614 / fail 0 / skip 34, exitCode 0, allGreen true, skipMultisetDigest `7b68e6aa…`, d06Attestation EMPTY.
+
+## Publish confirmation
+
+Checked at 2026-12-12T13:00:19Z (UTC). All figures copied verbatim from `gh`.
+
+Commands used:
+
+```
+$ gh run list --repo jmaillot/Projects-Studio --limit 10 --json databaseId,event,headBranch,status,conclusion,displayTitle,createdAt
+$ gh run view 48976027039 --repo jmaillot/Projects-Studio --json status,conclusion
+$ gh run view 48976027039 --repo jmaillot/Projects-Studio --json jobs
+```
+
+- Run id: **48976027039** (event `push`, headBranch `v3.27.0`, created 2026-12-12T12:47:32Z)
+- URL: https://github.com/jmaillot/Projects-Studio/actions/runs/48976027039
+- Run status/conclusion: `completed` / `success`
+- `docker-publish` job (id 150637783261, https://github.com/jmaillot/Projects-Studio/actions/runs/48976027039/job/150637783261): conclusion **`success`** (12:48:19Z → 12:49:31Z)
+- Image reference: `ghcr.io/jmaillot/projects-studio` (per `.github/workflows/ci.yml` `docker-publish` job; only `gh`-printed figures recorded)
+- Other jobs in the run: e2e `success`, docker-build `success`, build `success`, wiki-fence `success`; flk06-diagnosis and d89-diagnosis `skipped` (dispatch-only, not triggered)
+- The main-branch runs for the same-time branch push (48976025355 / 48976025354, headBranch `main`) are separate and do not publish
+
+Verdict: **docker-publish run 48976027039 concluded `success`.** Tag untouched — `git rev-parse v3.27.0^{commit}` remains `f67c8f626159af20c1fe6311756c55bc32e8b3b7`.
+

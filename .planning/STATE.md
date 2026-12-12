@@ -5,11 +5,11 @@ milestone_name: Everything Carried
 current_phase: 175
 current_phase_name: Integrated Gate Re-Freeze & Release
 status: complete
-stopped_at: Phase 175 sealed — MILESTONES/STATE/ROADMAP closed against the gate row (tag follows in the release task)
-last_updated: "2026-12-12T12:44:00Z"
+stopped_at: v3.27.0 tagged and published — docker-publish run 48976027039 concluded success (175-RELEASE.md)
+last_updated: "2026-12-12T13:02:30Z"
 last_activity: 2026-12-12
-last_activity_desc: Phase 175 executed — gate re-frozen (3648/3614/0/34, predicted == observed), sealed tree proven byte-identical, records sealed
-state_head: c47fae71828e013a84449ca72913bce893996617
+last_activity_desc: Phase 175 executed and released — v3.27.0 tagged, pushed, docker-publish success recorded verbatim
+state_head: 9f53c5dc5ed55e36c9d58a77cb718bb75cc0d3a8
 progress:
   total_phases: 5
   completed_phases: 5
@@ -127,8 +127,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-12T12:44:00Z
-Stopped at: Phase 175 sealed — MILESTONES/STATE/ROADMAP closed against the gate row (tag follows in the release task)
+Last session: 2026-12-12T13:02:30Z
+Stopped at: v3.27.0 tagged and published — docker-publish run 48976027039 concluded success (175-RELEASE.md)
 Resume file: None
 
 ## Operator Next Steps

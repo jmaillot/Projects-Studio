@@ -99,3 +99,11 @@ Counted evidence, quoted verbatim from `178-PREFLIGHT.md` § SC4 (the close quot
 
 What makes this structural rather than incidental: no row in any named ledger reads `open` (167 TERMINAL ×8, 175 `open: 0`, 177 zero open rows), no requirement is carried (`Future Requirements` is empty by policy — everything not closed here gets an explicit verdict, never a silent carry), and every 177 finding is fixed or terminal. There is nothing left open for `audit-open` to find.
 
+## Release
+
+### Owner authorization
+
+- **Date:** 2026-12-13 (owner decision, at the 178-03 task-2 checkpoint, after the checkpoint payload was presented: predicted-vs-observed quadruple pair, gate-row digest/exit codes/D-06, the `Verdict: match` line, the measured candidate, the cmp-silent sealed-listing result, and the SC4 counts above).
+- **Decision (verbatim):** **Approve (go)** — authorized to tag and push `v3.28.0` on the measured candidate `cc871c42891c2a41a2fe0be779f5fff847f4f1d7` and let docker-publish run.
+- The one-way nature was stated at the checkpoint: once the tag is pushed, `docker-publish` builds and publishes an immutable image; undoing it requires a NEW release, never a retag or force-move. No tag existed at the moment the checkpoint was answered (`git tag --list 'v3.28*'` empty; latest existing tag `v3.27.0`).
+

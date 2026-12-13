@@ -2,9 +2,9 @@
 gsd_state_version: "1.0"
 milestone: v3.28
 milestone_name: Zero Open
-status: in_progress
-stopped_at: Completed 178-03-PLAN.md (v3.28.0 tagged on the measured candidate and pushed; docker-publish verdict pending 178-04)
-last_updated: "2026-12-13T09:09:01Z"
+status: blocked
+stopped_at: Phase 178 docker-publish failure — owner checkpoint (run 49090966843, headBranch v3.28.0: run conclusion `failure`, `docker-publish` job `success`; build job lint failed on the tagged tree — verdict verbatim in 178-GATE.md § Publish record)
+last_updated: "2026-12-13T09:22:00Z"
 state_head: cc871c42891c2a41a2fe0be779f5fff847f4f1d7
 progress:
   total_phases: 3
@@ -71,12 +71,12 @@ current_phase: 178
 
 ## Session Continuity
 
-**Last session:** 2026-12-13T09:09:01Z
-**Stopped at:** Completed 178-03-PLAN.md (v3.28.0 tagged on the measured candidate and pushed; docker-publish verdict pending 178-04)
-**Resume file:** .planning/phases/178-gate-re-freeze-close/178-04-PLAN.md
+**Last session:** 2026-12-13T09:22:00Z
+**Stopped at:** Phase 178 docker-publish failure — owner checkpoint (run 49090966843, verdict verbatim in 178-GATE.md § Publish record; STATE blocked per D-22)
+**Resume file:** .planning/phases/178-gate-re-freeze-close/178-04-PLAN.md (task 1 step 6 — stopped before task 2)
 
-- **Last action:** 178-03 complete. Task 1: house standard rewritten to the measured v3.28 quadruple (block above, copied from the gate row of judgment); QUAL-04 flipped Complete with the coverage line corrected to the counted 9/9; SC4 appended to `178-GATE.md` with counted evidence (receipt cmp-silent). Task 2: owner checkpoint (D-21) → **Approve (go)** recorded verbatim. Task 3: pre-tag assertions all green (candidate from the evidence row == predeclaration pin, commit type, ancestor, non-`.planning` diff empty, package.json 3.28.0, no `v3.28*` reuse, dirty only `.planning/`) → branch pushed first (`0f77ae32..154989d1`, 96 commits) → annotated tag `v3.28.0` created ON the candidate (tag object `334d1c93`, `^{commit}` == `cc871c42`) → pushed (`* [new tag]`) → tag-object facts + push transcripts recorded verbatim in `178-GATE.md` § Release; publish verdict marked `pending — recorded by 178-04`.
-- **Next action:** Execute `178-04-PLAN.md` — capture the docker-publish verdict via `gh` (D-18), write the `v3.28-CLOSURE-RECORD.md` (D-23), close ROADMAP/STATE, attest byte-freedom. On a non-success verdict: record verbatim, leave the tag where it is, no retag (D-15).
+- **Last action:** 178-04 task 1 (tracer): the tag-triggered run located by `headBranch == "v3.28.0"` (run **49090966843**, exactly one such entry in `gh run list --limit 10`) reached terminal state **`failure`** — `docker-publish` job `success` (image `ghcr.io/jmaillot/projects-studio` built and pushed), but the `build` job's `npm run lint` failed on the TAGGED tree (`flk03-audit.mjs:206 no-useless-assignment` — the fix `3c91fb01` is a `.planning`-only commit AFTER the candidate, so the tag does not contain it). Verdict recorded verbatim in `178-GATE.md` § Publish record; `v3.28-CLOSURE-RECORD.md` NOT written (no success to record); STATE blocked per D-22; execution stopped before task 2.
+- **Next action:** OWNER CHECKPOINT (D-18/D-22) — decide: accept as-is (image published, tag stands, CI-lint asymmetry recorded as caveat), authorize a new release (e.g. v3.28.1 whose tree includes the lint fix), or authorize a `ci.yml` lint-scope change + new tag. NO retag, NO re-pointing, NO re-release of v3.28.0 without owner request. Tasks 2–3 of 178-04 (ROADMAP/STATE close + byte-freedom attestation) are NOT executed.
 - **Full context:** `.planning/phases/178-gate-re-freeze-close/178-GATE.md` (§ Verdict (authorized re-run)) · `178-PREDECLARATION.md` · `178-02-SUMMARY.md`
 
 ## Performance Metrics

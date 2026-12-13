@@ -166,5 +166,41 @@ Exact tag message:
 
 ### Publish verdict
 
-**pending — recorded by 178-04** (the tag push triggered the CI `docker-publish` job per `.github/workflows/ci.yml`; the verdict is fetched and recorded verbatim by plan 178-04, which owns D-18).
+**Superseded — verdict recorded verbatim in `## Publish record` below** (the pending line above was true when written at 2026-12-13T09:09:01Z; the verdict arrived with run conclusion `failure` and is recorded honestly per D-18/D-22).
+
+## Publish record
+
+Recorded at 2026-12-13T09:22:00Z. All figures copied verbatim from `gh` (D-18). The run was selected by `headBranch == "v3.28.0"` — never by recency (`gh run list --repo jmaillot/Projects-Studio --limit 10 --json databaseId,event,headBranch,status,conclusion,displayTitle,createdAt` returned exactly ONE entry with `headBranch: "v3.28.0"`; all other entries are `main` branch runs, which publish nothing).
+
+Commands used:
+
+```
+$ gh run list --repo jmaillot/Projects-Studio --limit 10 --json databaseId,event,headBranch,status,conclusion,displayTitle,createdAt
+$ gh run watch 49090966843 --repo jmaillot/Projects-Studio --interval 30 --exit-status
+$ gh run view 49090966843 --repo jmaillot/Projects-Studio --json status,conclusion,url,displayTitle,event,headBranch,createdAt,updatedAt,jobs
+```
+
+- Run id: **49090966843** (event `push`, headBranch `v3.28.0`, created 2026-12-13T09:08:52Z, updated 2026-12-13T09:20:47Z)
+- URL: https://github.com/jmaillot/Projects-Studio/actions/runs/49090966843
+- Run status/conclusion: **`completed` / `failure`**
+- Job conclusions (verbatim, all seven):
+  - `build` (id 151007155938): **`failure`** — step `Run npm run lint` failed (09:09:06Z → 09:09:14Z); `format:check`, `build`, `test` steps `skipped`. Job URL: https://github.com/jmaillot/Projects-Studio/actions/runs/49090966843/job/151007155938
+  - `docker-build` (id 151007156170): `success`
+  - `wiki-fence` (id 151007156282): `success`
+  - `e2e` (id 151007156351): `success`
+  - `flk06-diagnosis` (id 151007157230): `skipped` (dispatch-only)
+  - `d89-diagnosis` (id 151007157629): `skipped` (dispatch-only)
+  - **`docker-publish` (id 151007372690): `success`** (09:09:39Z → 09:11:13Z; steps: Log in to GHCR ✓, Extract metadata ✓, Build and push ✓). Job URL: https://github.com/jmaillot/Projects-Studio/actions/runs/49090966843/job/151007372690
+- Image reference: `ghcr.io/jmaillot/projects-studio` (per `.github/workflows/ci.yml` `docker-publish` job, `images: ghcr.io/${{ github.repository }}`) — the image **was built and pushed** by this run.
+- Annotations (verbatim from the run): `X Process completed with exit code 1. build: .github#15` and `X The value assigned to 'parsed' is not used in subsequent statements build: .planning/phases/177-evidence-re-seal-housekeeping/177-evidence/diagnostics/flk03-audit.mjs#206`
+
+### Honest negative — run conclusion `failure` (D-18/D-22 disposition)
+
+The run's conclusion is **`failure`**, so SC3's "publish confirmed `success`" is NOT met, even though the `docker-publish` job itself concluded `success` and the image was pushed. Per plan 178-04 task 1 step 6: recorded verbatim, STATE set `blocked`, the tag left exactly where it is (never deleted, never re-pointed), and execution stops before task 2.
+
+**Attributed cause (proven from the tree, not inferred):** the tag `v3.28.0` points at the measured candidate `cc871c42891c2a41a2fe0be779f5fff847f4f1d7`, which PRE-DATES the owner-authorized lint fix `3c91fb01` (a `.planning`-only commit). CI checks out the tagged tree, where line 206 of `flk03-audit.mjs` still reads `let parsed = null;` (verified: `git show 'v3.28.0^{commit}':…flk03-audit.mjs` line 206, `3c91fb01` has the candidate as ancestor) → `npm run lint` exit 1 → `build` job `failure` → run conclusion `failure`.
+
+**Evidentiary contradiction this exposes (recorded, not smoothed):** the authorized re-run's `allGreen: true` lint measurement ran on the LOCAL WORKING TREE (which carried the fix), not on the candidate tree. The candidate tree itself fails `npm run lint`, and the gate's `commandExitCodes.lint: 0` therefore describes the working tree, not the tagged bytes. The quadruple, digest, and skip reconciliation are unaffected (test bytes identical), but the hygiene axis of the receipt does not transfer to the tagged tree.
+
+**Resolution options (owner decision only — D-18: no retag, no re-release, no force-move):** e.g. (a) accept: image published, tag stands, record the CI-lint asymmetry as a known caveat; (b) a NEW version tag (v3.28.1) whose tree includes the lint fix — requires owner-authorized re-freeze/release process; (c) ci.yml change to scope lint away from `.planning` evidence diagnostics, then a new tag. Execution is halted at the owner checkpoint.
 

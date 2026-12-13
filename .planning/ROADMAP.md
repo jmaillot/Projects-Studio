@@ -82,7 +82,7 @@ Plans:
 - [x] 178-02-PLAN.md — five-surface v3.28.0 bump, per-file prediction + copy-forward allowance, exactly one gate run
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 178-03-PLAN.md — rewrite the house standard to the measured quadruple, record SC4, tag `v3.28.0` on the measured candidate
+- [x] 178-03-PLAN.md — rewrite the house standard to the measured quadruple, record SC4, tag `v3.28.0` on the measured candidate (owner go at the D-21 checkpoint; tag pushed after the branch; publish verdict pending 178-04)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 178-04-PLAN.md — capture the docker-publish verdict, write the v3.28 closure record, close ROADMAP/STATE, attest byte-freedom
@@ -93,4 +93,4 @@ Plans:
 |-------|----------------|--------|-----------|
 | 176. v3.27 Debt Closure | 6/6 | Complete    | 2026-12-12 |
 | 177. Evidence, Re-Seal & Housekeeping | 4/4 | Complete    | 2026-12-12 |
-| 178. Gate Re-Freeze & Close | 2/4 | In progress | [178-02-SUMMARY.md](phases/178-gate-re-freeze-close/178-02-SUMMARY.md) |
+| 178. Gate Re-Freeze & Close | 3/4 | In progress | [178-03-SUMMARY.md](phases/178-gate-re-freeze-close/178-03-SUMMARY.md) |

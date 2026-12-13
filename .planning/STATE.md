@@ -3,8 +3,8 @@ gsd_state_version: "1.0"
 milestone: v3.28
 milestone_name: Zero Open
 status: in_progress
-stopped_at: Completed 178-02-PLAN.md (gate re-frozen on authorized match)
-last_updated: "2026-12-13T08:48:25Z"
+stopped_at: Completed 178-03-PLAN.md (v3.28.0 tagged on the measured candidate and pushed; docker-publish verdict pending 178-04)
+last_updated: "2026-12-13T09:09:01Z"
 state_head: cc871c42891c2a41a2fe0be779f5fff847f4f1d7
 progress:
   total_phases: 3
@@ -27,11 +27,11 @@ current_phase: 178
 
 - **Milestone:** v3.28 Zero Open (started 2026-12-12)
 - **Phase:** 178 — Gate Re-Freeze & Close (QUAL-04)
-- **Status:** In progress — 178-02 complete (gate re-frozen on the authorized match: 3654/3620/0/34 at candidate `cc871c42`); 178-03 next (tag + publish)
+- **Status:** In progress — 178-03 complete (house standard rewritten to the measured quadruple; SC4 recorded; `v3.28.0` tagged on the measured candidate `cc871c42` and pushed after the branch); 178-04 next (docker-publish verdict + closure record)
 - **Progress:**
 
 ```
-[▓▓▓▓▓▓▓░░░] 2/3 phases · 67% · v3.28 Zero Open
+[▓▓▓▓▓▓▓▓░░] 2/3 phases · 3/4 plans of the last phase · v3.28 Zero Open
 ```
 
 ## Milestone Phases
@@ -71,12 +71,12 @@ current_phase: 178
 
 ## Session Continuity
 
-**Last session:** 2026-12-13T08:47:30Z
-**Stopped at:** Completed 178-02-PLAN.md (gate re-frozen on the authorized match)
-**Resume file:** .planning/phases/178-gate-re-freeze-close/178-03-PLAN.md
+**Last session:** 2026-12-13T09:09:01Z
+**Stopped at:** Completed 178-03-PLAN.md (v3.28.0 tagged on the measured candidate and pushed; docker-publish verdict pending 178-04)
+**Resume file:** .planning/phases/178-gate-re-freeze-close/178-04-PLAN.md
 
-- **Last action:** 178-03 task 1 — the house standard rewritten to the measured v3.28 quadruple (the block above, copied from the gate row of judgment — authorized re-run, `Verdict: match` at `178-GATE.md`); `state_head` = the measured candidate. SC4 (audit-open structurally empty) appended to `178-GATE.md` with counted evidence from `178-PREFLIGHT.md`. The re-freeze itself was measured by 178-02 (run 1 honest-negative mismatch → owner-authorized one-line lint fix `3c91fb01` → run 2 `allGreen: true`; run-1 receipt/raw captures durable at `512c104c`).
-- **Next action:** Owner authorization checkpoint (D-21) — the owner sees the predicted-vs-observed pair, the cmp-silent sealed listing and the SC4 counts before `v3.28.0` (annotated, on the measured candidate) may be tagged and pushed; `docker-publish` verdict then confirmed via `gh run list` (D-18).
+- **Last action:** 178-03 complete. Task 1: house standard rewritten to the measured v3.28 quadruple (block above, copied from the gate row of judgment); QUAL-04 flipped Complete with the coverage line corrected to the counted 9/9; SC4 appended to `178-GATE.md` with counted evidence (receipt cmp-silent). Task 2: owner checkpoint (D-21) → **Approve (go)** recorded verbatim. Task 3: pre-tag assertions all green (candidate from the evidence row == predeclaration pin, commit type, ancestor, non-`.planning` diff empty, package.json 3.28.0, no `v3.28*` reuse, dirty only `.planning/`) → branch pushed first (`0f77ae32..154989d1`, 96 commits) → annotated tag `v3.28.0` created ON the candidate (tag object `334d1c93`, `^{commit}` == `cc871c42`) → pushed (`* [new tag]`) → tag-object facts + push transcripts recorded verbatim in `178-GATE.md` § Release; publish verdict marked `pending — recorded by 178-04`.
+- **Next action:** Execute `178-04-PLAN.md` — capture the docker-publish verdict via `gh` (D-18), write the `v3.28-CLOSURE-RECORD.md` (D-23), close ROADMAP/STATE, attest byte-freedom. On a non-success verdict: record verbatim, leave the tag where it is, no retag (D-15).
 - **Full context:** `.planning/phases/178-gate-re-freeze-close/178-GATE.md` (§ Verdict (authorized re-run)) · `178-PREDECLARATION.md` · `178-02-SUMMARY.md`
 
 ## Performance Metrics
@@ -86,3 +86,4 @@ current_phase: 178
 | Phase 177 P04 | 2m | 2 tasks | 4 files |
 | Phase 178 P01 | 8m | 3 tasks | 6 files |
 | Phase 178 P02 | 45m | 3 tasks | 14 files |
+| Phase 178 P03 | 22m | 3 tasks | 4 files |

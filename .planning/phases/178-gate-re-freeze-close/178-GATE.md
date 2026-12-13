@@ -48,7 +48,7 @@ Verdict: mismatch
 - D-06 flake attestation: EMPTY (zero failure marks, zero cancellations).
 - Sealed archive listing pair: cmp-silent (4,516 files byte-identical before/after the run).
 - Candidate SHA: `cc871c42891c2a41a2fe0be779f5fff847f4f1d7` (the version-bump commit; `git diff --name-only <candidate> HEAD -- . ':!.planning'` empty at measurement).
-- Judged at: 2026-12-13T08:26:20Z.
+- Judged at: 2026-12-13T08:18:11Z.
 
 **The mismatch: hygiene.** `npm run lint` exited **1** (`commandExitCodes.lint = 1`, `allGreen = false`); `format:check`, `build` and `test` all exited 0. Per D-08, any hygiene command failing is a mismatch → honest negative → STOP.
 

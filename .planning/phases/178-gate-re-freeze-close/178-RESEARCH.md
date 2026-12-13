@@ -297,25 +297,31 @@ grep -n '^- \[' .planning/REQUIREMENTS.md      # expect no unchecked requirement
 
 **Every item in this table needs user confirmation before it becomes a locked planning decision.**
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+All four questions below were closed before planning; each carries a **Resolved:** line naming the decision or plan step that settles it. Nothing in this section is open at execution time — the plans read them as settled inputs, not as forks.
 
 1. **How is SC4's `audit-open is structurally empty` correctly read, and what happens to the 6 open rows in `177-REVIEW-DISPOSITION.md`?**
-   - What we know: `167-DISPOSITION-LEDGER.md` is TERMINAL (8 items); `175-REVIEW-DISPOSITION.md` is `open: 0 / total: 11`; REQUIREMENTS goes 10/10 after QUAL-04; **but** 177 carries 3 major + 3 minor rows as `open`/`acknowledged-open`, and MAJ-01/02 require hardening `177-evidence/diagnostics/flk03-audit.mjs` (a non-`.planning` byte 177's attestation certifies as unmoved).
+   - What we know: `167-DISPOSITION-LEDGER.md` is TERMINAL (8 items); `175-REVIEW-DISPOSITION.md` is `open: 0 / total: 11`; REQUIREMENTS goes to 9/9 after QUAL-04 (the inherited `Coverage: 10/10` line is an arithmetic error — nine bullets, nine traceability rows — that 178-03 corrects); **but** 177 carries 3 major + 3 minor rows as `open`/`acknowledged-open`, and MAJ-01/02 require hardening `177-evidence/diagnostics/flk03-audit.mjs` (corrected: this is a `.planning/` path, outside the zone 177's zero-byte attestation measured — it is a tracked executable *evidence* artifact, not a product byte, which is why fixing it does not falsify that attestation).
    - What's unclear: whether "structurally empty" means "no open debt rows in the D-14-named ledgers" (passes) or "no `open` string anywhere in the phase records" (fails), and whether the milestone audit is 178's deliverable.
    - Recommendation: **owner question (blocking).** Options: (a) waive-with-reason all six in `178-GATE.md`, fix MAJ-03's false claim (`.planning` only), keep the validator untouched, declare SC4 scoped — *recommended, cheapest, honest*; (b) fix MAJ-01/02 (moves `177-evidence/` bytes, needs a byte-scope exception and re-attestation); (c) declare SC4 a `complete-milestone` deliverable and 178 satisfies only its ledger half.
+   - **Resolved:** scope **(a)**, then upgraded by owner decision (2026-12-13) to fix rather than waive. Reading settled as "no open debt rows in the D-14-named ledgers, every row at a terminal honest disposition" — *not* "no `open` string anywhere in the phase records". Disposition: `flk03-audit.mjs` is hardened (MAJ-01/02 with the coupled MIN-03/MIN-04) in 178-01 task 1, MAJ-03's false archival claim corrected in 178-01 task 2, all seven 177 rows set terminal (`fixed`/`closed`, `0 open`) in the same task, and the emptiness re-counted on the record in `178-PREFLIGHT.md` §SC4 (178-01 task 3) and `178-GATE.md` §SC4 (D-14). The fix precedes the version bump so the gate measures the post-fix tree; it does not falsify 177's zero-byte attestation because the validator lives under `.planning/`, outside that attestation's zone (178-01 task 3 §Byte classification).
 
 2. **Is the `v3.28-CLOSURE-RECORD.md` authored before or after the gate?**
    - What we know: D-23 says it is written in 178-02; D-17 says nothing product-side moves after the gate; the CHANGELOG link sweep means a CHANGELOG entry cannot cite a file that doesn't yet exist at the candidate commit.
    - What's unclear: whether the CHANGELOG `[3.28.0]` entry should link to the closure record at all.
    - Recommendation: no relative link to the closure record from CHANGELOG; name it in prose without a markdown link (the `[3.27.0]` section cites zero relative links — follow it).
+   - **Resolved (D-23 + D-19):** the closure record is authored **after** the gate, in the 178-04 window, and pushed after the tag alongside the other `.planning` records; the CHANGELOG `[3.28.0]` section cites **zero relative links**, which 178-02 task 2 asserts mechanically (`grep -c ']('` over the new section must be 0). No CHANGELOG byte depends on a file that does not exist at the candidate commit.
 
 3. **Does 178 repeat the sealed-evidence listing pair (`sealed-evidence.sha256` / `.post.sha256` + `cmp`)?**
    - What we know: 175 did (D-07/D-08; 1,273 files, aggregate `1bfb3fbc…`). D-06 here lists only `gate-raw/<SHA>/`, `skip-allowance.txt` and sha256 manifests — it does **not** name the sealed-listing pair.
    - What's unclear: whether the "sha256 manifests (append-only)" in D-06 means the manifest JSONL only, or the listing pair too.
    - Recommendation: do the listing pair anyway — it is cheap, read-only, and 177 already proved the archive untouched; it makes "no work moved bytes" mechanical rather than asserted.
+   - **Resolved (D-06 read as including the listing pair):** the pair **is** done. 178-02's gate task sha256s every file under `.planning/milestones` into `evidence/sealed-evidence.sha256` *before* the run, again into `evidence/sealed-evidence.post.sha256` *after*, and `cmp`s them (silence = byte identity); 178-04 re-asserts the pair in its closing attestation. The sealed archive is read, never written — no expansion of scope, no new writing into prior-milestone trees (D-13).
 
 4. **Does `.planning/agent-history.json` get `.gitignore`d in the candidate commit, or does the cleanliness predicate relax to "dirty only under `.planning/`"?**
    - Recommendation: add it to `.gitignore` in the candidate commit — it is a one-line, tag-bearing byte that makes the gate's own `git status --porcelain` assertion strict instead of qualified.
+   - **Resolved in favour of the relaxed predicate:** the `.gitignore` route was **rejected, not deferred**. Editing `.gitignore` would be a second product-byte change outside this phase's boundary (D-01/D-17 admit exactly one: the `package.json` version bump), so `.planning/agent-history.json` stays untracked and the predicate is the qualified one — "dirty paths only under `.planning/`" — asserted in 178-02 step 1, with `git status --porcelain .planning/milestones/` empty as the compensating strictness (the sealed archive cannot be dirtied even though `.planning/` may be).
 
 ## Environment Availability
 

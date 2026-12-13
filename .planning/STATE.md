@@ -4,15 +4,15 @@ milestone: v3.28
 milestone_name: Zero Open
 status: in_progress
 stopped_at: Phase 178 context gathered
-last_updated: "2026-12-12T22:58:52.578Z"
-state_head: 22249310d0c531e985d3ae969b462cea1885fd3f
+last_updated: "2026-12-13T07:48:05.123Z"
+state_head: 0d083b9e17ec3364305af35a2e213325d7d0b74c
 progress:
   total_phases: 3
   completed_phases: 2
-  total_plans: 10
+  total_plans: 14
   completed_plans: 10
-current_phase: 178
 current_phase_name: Gate Re-Freeze & Close
+current_phase: 178
 ---
 
 # STATE.md

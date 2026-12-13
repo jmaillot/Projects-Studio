@@ -75,9 +75,16 @@
 **Plans**: 4 plans, sequential (wave 1 → 4) — no parallelism by design
 
 Plans:
+**Wave 1**
 - [ ] 178-01-PLAN.md — resolve every 177 review row to a terminal disposition + harden the FLK-03 hunt validator (pre-gate fix, owner decision 2026-12-13)
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 178-02-PLAN.md — five-surface v3.28.0 bump, per-file prediction + copy-forward allowance, exactly one gate run
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 178-03-PLAN.md — rewrite the house standard to the measured quadruple, record SC4, tag `v3.28.0` on the measured candidate
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 178-04-PLAN.md — capture the docker-publish verdict, write the v3.28 closure record, close ROADMAP/STATE, attest byte-freedom
 
 ## Progress

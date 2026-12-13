@@ -5,6 +5,12 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.28.0] — 2026-12-13 — v3.28 Zero Open: v3.27 debt closure, evidence re-seal, integrated gate re-freeze (phases 176–178)
+
+- Phase 176 — v3.27 debt closure, the milestone's only test-byte wave: WR-01..04 CHANGELOG wording corrections with the eslint fixture assertion pin, W-3/W-4 routeWindow named regression cases, and the 172-02-02 timer human flows (tick, hidden-tab, live) automated as measured test cases.
+- Phase 177 — evidence re-seal & housekeeping, zero product bytes: the FLK-03 terminal bounded negative re-affirmed on a fresh 13-cell hunt (13/13 green), D89-01 closed record-only with re-measured live locators, all seven carried seeds retired with explicit verdicts, and the wiki (v3.17) and eslint (v3.18) verdicts re-sealed on measured runs.
+- Phase 178 — integrated gate re-freeze & release: one gate invocation at the measured candidate (prediction committed before the run), the house standard re-frozen to the observed quadruple, sealed-evidence pair cmp-silent, then tagged `v3.28.0` with the docker-publish verdict confirmed.
+
 ## [3.27.0] — 2026-12-12 — v3.27 Everything Carried: timer start/stop, admission policy read, token-gate per-route pins, sealed-candidate evidence reopen, integrated gate re-freeze (phases 171–175)
 
 - Phase 171 — carried-work discharge & annotate: four carried workstreams closed on measured evidence (PROC-01 tagging-rule scope, PROC-02 ESLint attestation, PROC-03 wiki-debt adjudication, ADM-01 admission evidence walk) plus the carried MAIL_REPLY_TO cleanup (todo 134) — zero product bytes; carried in the `3.26.2`/`3.26.3` entries below.

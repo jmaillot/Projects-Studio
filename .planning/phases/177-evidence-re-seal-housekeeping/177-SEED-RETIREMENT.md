@@ -23,9 +23,13 @@ Order: this record is committed BEFORE any deletion, so no knowledge is ever car
 This record is the **sole carrier** of the seed knowledge once the files are
 gone: every row above names the file, quotes its status-at-retirement
 verbatim (staleness included), states the landing with a citation, and gives
-the disposition. The durable archive is git history itself:
-`git log --diff-filter=D -- .planning/seeds/` reads record-then-removal, and
-every deleted file's full content remains reachable at its parent commit.
+the disposition. The durable archive is git history itself for the SIX
+TRACKED files deleted in `49e9d450`: `git log --diff-filter=D -- .planning/seeds/`
+reads record-then-removal, and each of those six deleted files' full content
+remains reachable at its parent commit. The seventh seed
+(`wiki-eslint-verdict-reseals.md`) was UNTRACKED — it never entered any
+commit — so git history preserves nothing of its content, and its row in the
+disposition table above is the only surviving record.
 
 ## Attestations (measured at record time, 2026-12-12)
 

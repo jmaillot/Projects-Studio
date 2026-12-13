@@ -63,7 +63,9 @@ exit code: 0
 log: /tmp/opencode/177-eslint.log (0 bytes — empty)
 ```
 
-Attestation: `npx eslint .` ran ONCE, produced no output, exited 0 — measured at HEAD `cecaa5350d37dd05b8f477f0f8a051d7a176bba4`, a tree that already contains this phase's only new `.mjs` (the 177 validator `177-evidence/diagnostics/flk03-audit.mjs`, committed in 177-01; presence at that SHA verified via `git cat-file -e`). `eslint.config.js` was not modified.
+Attestation: `npx eslint .` ran once for the record — re-executed by the plan's automated gate (deterministic, no re-roll), identical empty output — exit 0, no log content; measured at HEAD `cecaa5350d37dd05b8f477f0f8a051d7a176bba4`, a tree that already contains this phase's only new `.mjs` (the 177 validator `177-evidence/diagnostics/flk03-audit.mjs`, committed in 177-01; presence at that SHA verified via `git cat-file -e`). `eslint.config.js` was not modified.
+
+Deviation from §0: the predeclared measurement pin `a3a5b720c145501962b0c74375462f3a7b01d826` was superseded by the measured tree `cecaa5350d37dd05b8f477f0f8a051d7a176bba4` because of a concurrent plan-02 commit on the same tree; the non-`.planning/` diff between the two is empty, so the measured zone is byte-identical. §0's pin is left exactly as written — this line declares the supersession rather than rewriting the predeclaration.
 
 ### v3.18 pointer rows (4-column form)
 

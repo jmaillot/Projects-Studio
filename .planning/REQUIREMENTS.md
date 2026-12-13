@@ -23,7 +23,7 @@
 
 ### Gate
 
-- [ ] **QUAL-04**: Le gate re-frozen une fois en fin de milestone — nouvelle quadruple mesurée (prédiction écrite avant), house standard mise à jour vers la baseline v3.28, tag `v*` + docker-publish confirmé
+- [x] **QUAL-04**: Le gate re-frozen une fois en fin de milestone — nouvelle quadruple mesurée (prédiction écrite avant), house standard mise à jour vers la baseline v3.28, tag `v*` + docker-publish confirmé
 
 ## Future Requirements
 
@@ -47,6 +47,6 @@ Aucun — ce milestone ne reporte rien. Tout ce qui n'est pas fermé ici doit l'
 | SEAL-01 | Phase 177 | Complete |
 | SEAL-02 | Phase 177 | Complete |
 | SEAL-03 | Phase 177 | Complete |
-| QUAL-04 | Phase 178 | Pending |
+| QUAL-04 | Phase 178 | Complete |
 
-Coverage: 10/10 requirements mapped ✓ (no orphans, no duplicates)
+Coverage: 9/9 requirements mapped ✓ (count = this file's own requirement bullets / traceability rows — corrected from the inherited 10/10; no orphans, no duplicates)

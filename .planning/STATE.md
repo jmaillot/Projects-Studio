@@ -4,8 +4,8 @@ milestone: v3.28
 milestone_name: Zero Open
 status: in_progress
 stopped_at: Completed 178-02-PLAN.md (gate re-frozen on authorized match)
-last_updated: "2026-12-13T08:47:30Z"
-state_head: 7077b249d6e1626f6289c6f76895aa27ee8dbc3b
+last_updated: "2026-12-13T08:48:25Z"
+state_head: cc871c42891c2a41a2fe0be779f5fff847f4f1d7
 progress:
   total_phases: 3
   completed_phases: 2
@@ -40,13 +40,13 @@ current_phase: 178
 |-------|------|--------------|--------|
 | 176 | v3.27 debt closure (WR-01..04, W-3/W-4, 172-02-02) — byte-moving work first | DEBT-01..03 | Complete |
 | 177 | Evidence, re-seal & housekeeping (FLK-03/D89-01, seeds, wiki/eslint verdicts) — records-only, zero bytes | REOPEN-01..02, SEAL-01..03 | Complete |
-| 178 | Gate re-freeze at new measured quadruple + release | QUAL-04 | In progress (178-01 done) |
+| 178 | Gate re-freeze at new measured quadruple + release | QUAL-04 | In progress |
 
-## Entering Baseline (v3.27 close)
+## Entering Baseline (v3.28 close)
 
-- Suite: **3648 tests / 3614 pass / 0 fail / 34 skipped, exit 0**
-- Candidate: `da66fe9e7a4c…` · skip digest `7b68e6aa…`
-- QUAL-04's job at close: rewrite the house standard to the NEW measured quadruple.
+- Suite: **3654 tests / 3620 pass / 0 fail / 34 skipped, exit 0**
+- Candidate: `cc871c42891c2a41a2fe0be779f5fff847f4f1d7` · skip digest `7b68e6aaba297a218d50f7e9e25c7c5eec3c3b728d6a085eb53027b36e5be00e` — `state_head` is the measured candidate
+- This is the frozen house standard from the single measurement recorded in `178-GATE.md` (authorized re-run, `Verdict: match`), superseding the 3648/3614/0/34 v3.27 entering baseline.
 
 ## Key Constraints (this milestone)
 
@@ -75,8 +75,8 @@ current_phase: 178
 **Stopped at:** Completed 178-02-PLAN.md (gate re-frozen on the authorized match)
 **Resume file:** .planning/phases/178-gate-re-freeze-close/178-03-PLAN.md
 
-- **Last action:** 178-02 complete. Run 1 at candidate `cc871c42`: honest-negative mismatch (lint exit 1, sole red `flk03-audit.mjs:206:7 no-useless-assignment`; every suite axis matched) → owner checkpoint (D-21/D-22). Owner authorized fix + exactly one re-run: one-line fix `let parsed;` (`3c91fb01`, validator behavior verified unchanged `AUDIT_HUNT_OK`, hunt.jsonl sha `7e9f676d…`, eslint/prettier exit 0), then run 2 at the same candidate — `allGreen: true`, 3654/3620/0/34, digest `7b68e6aa…`, D-06 EMPTY, allowance +2/−1, sealed pair cmp-silent across both runs → **`Verdict: match`**, re-freeze recorded (D-10): house standard v3.28 = 3654 tests / 3620 pass / 0 fail / 34 skipped at `cc871c42`. Run-1 receipt/raw captures durable in git history (`512c104c`).
-- **Next action:** Execute `178-03-PLAN.md` — tag `v3.28.0` on the pinned candidate `cc871c42` (D-15/D-16), push, confirm docker-publish via `gh run list` (D-18), owner stop-point at 178-03 task 2.
+- **Last action:** 178-03 task 1 — the house standard rewritten to the measured v3.28 quadruple (the block above, copied from the gate row of judgment — authorized re-run, `Verdict: match` at `178-GATE.md`); `state_head` = the measured candidate. SC4 (audit-open structurally empty) appended to `178-GATE.md` with counted evidence from `178-PREFLIGHT.md`. The re-freeze itself was measured by 178-02 (run 1 honest-negative mismatch → owner-authorized one-line lint fix `3c91fb01` → run 2 `allGreen: true`; run-1 receipt/raw captures durable at `512c104c`).
+- **Next action:** Owner authorization checkpoint (D-21) — the owner sees the predicted-vs-observed pair, the cmp-silent sealed listing and the SC4 counts before `v3.28.0` (annotated, on the measured candidate) may be tagged and pushed; `docker-publish` verdict then confirmed via `gh run list` (D-18).
 - **Full context:** `.planning/phases/178-gate-re-freeze-close/178-GATE.md` (§ Verdict (authorized re-run)) · `178-PREDECLARATION.md` · `178-02-SUMMARY.md`
 
 ## Performance Metrics

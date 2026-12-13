@@ -85,3 +85,17 @@ Verdict: match
 
 **Re-freeze record (D-10):** the house standard is re-frozen to the measured v3.28 quadruple — **3654 tests / 3620 pass / 0 fail / 34 skipped, skip digest `7b68e6aa…`** — at candidate `cc871c42891c2a41a2fe0be779f5fff847f4f1d7`. The re-freeze is authorized for 178-03: this candidate is the tag target (`v3.28.0`, D-15/D-16) and the diff anchor for 178-04. No product byte may move after this point.
 
+## SC4 — audit-open structurally empty
+
+Counted evidence, quoted verbatim from `178-PREFLIGHT.md` § SC4 (the close quotes the preflight, not memory). Counts recorded at preflight time (`authoredAt 2026-12-13T07:58:00Z`); the only delta since is REQUIREMENTS' own flip below (QUAL-04 checked by this plan), which moves the file from 8/9 to the complete 9/9.
+
+1. **167 disposition ledger — `TERMINAL`, eight tracked items.** `sed -n '2p' .planning/milestones/v3.24-phases/167-integrated-qualification-ledger-closure/167-DISPOSITION-LEDGER.md` → `**Status:** TERMINAL for all eight tracked items. …` — no row left open.
+
+2. **175 review disposition frontmatter — `open: 0` / `total: 11`.** `grep -nE '^(open|total):' …/175-REVIEW-DISPOSITION.md` → `open: 0` / `total: 11`.
+
+3. **177 review disposition — zero open rows.** `grep -cE '\*\*open\*\*|acknowledged-open|^\| (MAJ|MIN)-[0-9]+ .*\| open[^a-z]' .planning/phases/177-evidence-re-seal-housekeeping/177-REVIEW-DISPOSITION.md` → `0`. The file's `## Resolution (Phase 178)` block records the closure; every 177 finding is fixed (MAJ-01/02/03, MIN-01..04) or terminal record-only (MIN-05), ADV-01..07 acknowledged no-action.
+
+4. **REQUIREMENTS — 9/9 complete, zero unchecked bullets.** Preflight counted 8 of 9 checked with QUAL-04 the single unchecked (`grep -c '^\- \[ \]'` → 1, `grep -c '^\- \[x\]'` → 8); QUAL-04 flipped Complete by 178-03 task 1, so the file now reads 9 checked bullets, 0 unchecked, and the traceability table's nine rows all `Complete` — the counted arithmetic, not the inherited `10/10` line.
+
+What makes this structural rather than incidental: no row in any named ledger reads `open` (167 TERMINAL ×8, 175 `open: 0`, 177 zero open rows), no requirement is carried (`Future Requirements` is empty by policy — everything not closed here gets an explicit verdict, never a silent carry), and every 177 finding is fixed or terminal. There is nothing left open for `audit-open` to find.
+

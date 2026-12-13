@@ -27,9 +27,11 @@ the disposition. The durable archive is git history itself for the SIX
 TRACKED files deleted in `49e9d450`: `git log --diff-filter=D -- .planning/seeds/`
 reads record-then-removal, and each of those six deleted files' full content
 remains reachable at its parent commit. The seventh seed
-(`wiki-eslint-verdict-reseals.md`) was UNTRACKED — it never entered any
-commit — so git history preserves nothing of its content, and its row in the
-disposition table above is the only surviving record.
+(`wiki-eslint-verdict-reseals.md`) was UNTRACKED — it never entered a
+`refs/heads` commit (its body is reachable only inside a `refs/t3/…`
+checkpoint commit `5b7bab8e`, not part of the branch history this ledger
+spans) — so branch git history preserves nothing of its content, and its row
+in the disposition table above is the only surviving record.
 
 ## Attestations (measured at record time, 2026-12-12)
 

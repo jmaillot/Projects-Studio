@@ -40,7 +40,7 @@ created: "2026-12-13"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 178-01-01 | 01 | 1 | QUAL-04 (SC4) | T-178-01, T-178-02 | hardened validator refuses six history-rewrite/fail-open forgeries and accepts the real 13-cell ledger | integration (validator) | six forged trees must exit 1 with named messages; real ledger exits 0 `AUDIT_HUNT_OK`; `hunt.jsonl` sha `7e9f676d…` unchanged | ✅ validator + ledger exist; fixtures built by the task | ⬜ pending |
+| 178-01-01 | 01 | 1 | QUAL-04 (SC4) | T-178-01, T-178-02 | hardened validator refuses seven history-rewrite/fail-open forgeries and accepts the real 13-cell ledger | integration (validator) | seven forged trees must exit 1 with named messages; real ledger exits 0 `AUDIT_HUNT_OK`; `hunt.jsonl` sha `7e9f676d…` unchanged | ✅ validator + ledger exist; fixtures built by the task | ⬜ pending |
 | 178-01-02 | 01 | 1 | QUAL-04 (SC4) | T-178-04 | every 177 review row reaches a terminal disposition; the false archival claim is scoped | smoke | zero open rows + `fixed` cells for MAJ-01/02/03, MIN-03/04 + `Deviation.*cecaa535` | ✅ record exists | ⬜ pending |
 | 178-01-03 | 01 | 1 | QUAL-04 (SC4) | T-178-05 | SC4 counts recorded from executed commands, no non-`.planning` byte moved | smoke | `178-PREFLIGHT.md` section grep + `git diff --name-only 916d1d0a HEAD -- . ':!.planning'` empty | ❌ W0 — authored by this task | ⬜ pending |
 | 178-02-01 | 02 | 2 | QUAL-04 (SC2) | T-178-06 | five identity surfaces agree at 3.28.0 in one commit, zero relative CHANGELOG links | unit | `node --test test/release-identity.test.mjs` + both lockfile version fields + commit file-set assertion | ✅ exists (literal edited in the same commit) | ⬜ pending |
@@ -75,7 +75,7 @@ created: "2026-12-13"
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
-| docker-publish run conclusion | QUAL-04 (SC3) | CI result lives outside the repo | `gh run list --repo jmaillot/Projects-Studio --limit 1` → record verbatim |
+| docker-publish run conclusion | QUAL-04 (SC3) | CI result lives outside the repo | `gh run list --repo jmaillot/Projects-Studio --limit 10 --json databaseId,event,headBranch,status,conclusion` → select the run with `headBranch == v3.28.0` (tag-triggered, never by recency — ci.yml fires on both main and tags) → record verbatim |
 
 ---
 

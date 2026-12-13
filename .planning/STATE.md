@@ -76,7 +76,7 @@ current_phase: 178
 **Resume file:** None
 
 - **Last action:** Milestone v3.28 closed. 178-04 complete: the tag-triggered run **49090966843** (`headBranch == "v3.28.0"`, selected by headBranch never recency) recorded verbatim in `178-GATE.md` § Publish record — `docker-publish` job **`success`** (image `ghcr.io/jmaillot/projects-studio` shipped), run conclusion `failure` attributable solely to the build job's lint step on the tagged tree predating the `.planning`-only fix `3c91fb01`; owner disposition **Accept as-is** (2026-12-13) recorded verbatim; `v3.28-CLOSURE-RECORD.md` written (D-23) with the measurement log, 9/9 disposition, tag facts and publish record; ROADMAP Phase 178 checked, 4/4 plans, Complete 2026-12-13; byte-freedom attestation in `178-04-SUMMARY.md` — zero non-`.planning` bytes after the candidate `cc871c42`.
-- **Next action:** `/gsd-complete-milestone` — archive v3.28 Zero Open and prepare the next milestone. (Alternative per the plan text: `/gsd-verify-work 178` first if the owner wants UAT before archiving.)
+- **Next action:** `/gsd-new-milestone` — v3.28 Zero Open archived 2026-12-13 (see `milestones/v3.28-ROADMAP.md`, `milestones/v3.28-REQUIREMENTS.md`, `v3.28-CLOSURE-RECORD.md`). Fresh requirements come with the new milestone.
 - **Full context:** `.planning/v3.28-CLOSURE-RECORD.md` · `178-GATE.md` (§ Verdict (authorized re-run), § Publish record, § Owner disposition) · `178-PREDECLARATION.md`
 
 ## Performance Metrics

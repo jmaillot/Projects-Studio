@@ -187,7 +187,7 @@ function addSubRow(d, ti) {
 
 function offsetCell(d, ti, f) {
   const e = d.body.tasks[ti];
-  return `<label class="row" style="gap:4px;font-size:12px;flex-shrink:0"><span class="faint">${t(f === 'dueOffsetDays' ? 'page.field.due' : 'page.sort.start')}</span><input type="number" class="input" style="width:60px" data-in="tplTaskOffset" data-ti="${ti}" data-f="${f}" value="${e[f] ?? ''}" placeholder="${t('templates.offsetPlaceholder')}" aria-label="${t('templates.offsetLabel')}"></label>`;
+  return `<label class="row" style="gap:4px;font-size:12px;flex-shrink:0"><span class="faint">${t(f === 'dueOffsetDays' ? 'page.field.due' : 'page.sort.start')}</span><input type="number" class="input" style="width:60px" data-in="tplTaskOffset" data-ti="${ti}" data-f="${f}" value="${esc(e[f] ?? '')}" placeholder="${t('templates.offsetPlaceholder')}" aria-label="${t('templates.offsetLabel')}"></label>`;
 }
 
 export function templateEditModal(m, H) {

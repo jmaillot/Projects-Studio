@@ -6,10 +6,10 @@ Candidate: `cc871c42891c2a41a2fe0be779f5fff847f4f1d7` — uninstrumented ordinar
 
 | command | exit | duration | raw stdout (sha256 prefix) |
 | --- | --- | --- | --- |
-| `npm run lint` | 1 | 10775ms | `lint-stdout.txt` `909fbfd4fc34…` |
-| `npm run format:check` | 0 | 12746ms | `formatCheck-stdout.txt` `9b833602c3d3…` |
-| `npm run build` | 0 | 4950ms | `build-stdout.txt` `fea03d0fe3f8…` |
-| `npm test` | 0 | 576519ms | `test-stdout.txt` `79d0d6233f36…` |
+| `npm run lint` | 0 | 10727ms | `lint-stdout.txt` `95927c4514e8…` |
+| `npm run format:check` | 0 | 12720ms | `formatCheck-stdout.txt` `9b833602c3d3…` |
+| `npm run build` | 0 | 4912ms | `build-stdout.txt` `a74744f7a4a4…` |
+| `npm test` | 0 | 575963ms | `test-stdout.txt` `6640ddcc7bb4…` |
 
 Suite footer (native spec): tests 3654 / pass 3620 / fail 0 / skipped 34 / cancelled 0 (observed).
 
@@ -27,7 +27,7 @@ Suite footer (native spec): tests 3654 / pass 3620 / fail 0 / skipped 34 / cance
 
 | command | result |
 | --- | --- |
-| lint | exit 1 |
+| lint | exit 0 |
 | formatCheck | exit 0 |
 | build | exit 0 |
 | test | exit 0 |

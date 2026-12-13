@@ -56,4 +56,4 @@ dist/assets/de-DWuBCS8a.js                 138.38 kB │ gzip:  39.15 kB
 dist/assets/fr-DhJav5wJ.js                 142.61 kB │ gzip:  39.95 kB
 dist/assets/index-BNJrS4Lr.js              395.56 kB │ gzip: 105.99 kB
 
-✓ built in 345ms
+✓ built in 330ms

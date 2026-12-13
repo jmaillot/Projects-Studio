@@ -6,10 +6,10 @@ Candidate: `cc871c42891c2a41a2fe0be779f5fff847f4f1d7` — uninstrumented ordinar
 
 | command | exit | duration | raw stdout (sha256 prefix) |
 | --- | --- | --- | --- |
-| `npm run lint` | 1 | 10775ms | `lint-stdout.txt` `909fbfd4fc34…` |
-| `npm run format:check` | 0 | 12746ms | `formatCheck-stdout.txt` `9b833602c3d3…` |
-| `npm run build` | 0 | 4950ms | `build-stdout.txt` `fea03d0fe3f8…` |
-| `npm test` | 0 | 576519ms | `test-stdout.txt` `79d0d6233f36…` |
+| `npm run lint` | 0 | 10727ms | `lint-stdout.txt` `95927c4514e8…` |
+| `npm run format:check` | 0 | 12720ms | `formatCheck-stdout.txt` `9b833602c3d3…` |
+| `npm run build` | 0 | 4912ms | `build-stdout.txt` `a74744f7a4a4…` |
+| `npm test` | 0 | 575963ms | `test-stdout.txt` `6640ddcc7bb4…` |
 
 Suite footer (native spec): tests 3654 / pass 3620 / fail 0 / skipped 34 / cancelled 0 (observed).
 
@@ -27,7 +27,7 @@ Suite footer (native spec): tests 3654 / pass 3620 / fail 0 / skipped 34 / cance
 
 | command | result |
 | --- | --- |
-| lint | exit 1 |
+| lint | exit 0 |
 | formatCheck | exit 0 |
 | build | exit 0 |
 | test | exit 0 |
@@ -38,7 +38,9 @@ Suite footer (native spec): tests 3654 / pass 3620 / fail 0 / skipped 34 / cance
 
 Re-frozen baseline (167-10 judges this row): tests 3654 / pass 3620 / skip 34.
 
-## Verdict (QUAL-04 / SC1)
+## Verdict (QUAL-04 / SC1) — first run, preserved
+
+> Historical record of run 1 (re-appended verbatim after the authorized re-run re-rendered this file; durable at commits `512c104c`/`81ab42fb`/`3c91fb01`). The first receipt's rendered block and its pre-append twin live in git history at `512c104c`; its 8 raw captures too (`gate-raw/` was re-captured by the authorized re-run at the same paths).
 
 Verdict: mismatch
 
@@ -67,4 +69,19 @@ Verdict: mismatch
 - **Authorized fix (one line, nothing else in the file):** line 206 `let parsed = null;` → `let parsed;` — the declaration initializer was dead (both the try and the catch assign `parsed` before any read). Behavior verified unchanged post-fix: the hardened validator run against the real ledger returns `AUDIT_HUNT_OK`, exit 0, `slots: loaded 2/2, isolates 11/11, reclassified 0`; `hunt.jsonl` sha256 still `7e9f676d4b06d34b178faa3d79e539b24f7db32902ea37437185acbccdc80ebe`; `npx eslint .` exit 0; `npx prettier --check .` exit 0 (D-08 hygiene now proven BEFORE the re-run).
 - **Owner's go:** exactly ONE fresh gate invocation at the SAME candidate `cc871c42891c2a41a2fe0be779f5fff847f4f1d7` (re-read from the predeclaration's `candidate:` line, not memory), same four fixed commands, same flags, same output paths. The manifest gains a SECOND `kind:"gate"` row at this candidate: the FIRST row is the preserved mismatch record (never rewritten), the SECOND is the authorized re-run and is the row of judgment.
 
+## Verdict (authorized re-run)
+
+Verdict: match
+
+- Row of judgment: the SECOND `kind:"gate"` row at candidate `cc871c42891c2a41a2fe0be779f5fff847f4f1d7` in `evidence/178-EVIDENCE-MANIFEST.jsonl` (exactly 2 rows at this candidate — run 1 mismatch preserved, run 2 the authorized re-run; D-07's "exactly once" honored per-run, the second run explicitly owner-authorized above).
+- Observed quadruple: **3654 tests / 3620 pass / 0 fail / 34 skipped** — equals the predeclared prediction on every axis.
+- `skipMultisetDigest`: `7b68e6aaba297a218d50f7e9e25c7c5eec3c3b728d6a085eb53027b36e5be00e` — equals the derived (and entering) digest the predeclaration cites.
+- Allowance: added 2 / removed 1 — reconciled, no unnamed delta.
+- D-06 flake attestation: EMPTY.
+- `commandExitCodes`: lint 0 / formatCheck 0 / build 0 / test 0 — `allGreen: true`, `exitCode: 0`; hygiene table all `exit 0`; `rawDigests` 8 entries; `refrozen` (3654/3620/34) mirrors the receipt footer.
+- Sealed archive listing pair: **cmp-silent again** (4,516 files byte-identical across BOTH runs — no byte under `.planning/milestones/` moved).
+- Non-`.planning` diff candidate→HEAD: empty at measurement (the measured tree is the candidate's tree).
+- Judged at: 2026-12-13T08:44:08Z.
+
+**Re-freeze record (D-10):** the house standard is re-frozen to the measured v3.28 quadruple — **3654 tests / 3620 pass / 0 fail / 34 skipped, skip digest `7b68e6aa…`** — at candidate `cc871c42891c2a41a2fe0be779f5fff847f4f1d7`. The re-freeze is authorized for 178-03: this candidate is the tag target (`v3.28.0`, D-15/D-16) and the diff anchor for 178-04. No product byte may move after this point.
 

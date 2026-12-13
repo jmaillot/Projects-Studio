@@ -72,7 +72,13 @@
   3. A `v*` release tag is created per the tag rule (code-bearing) and the docker-publish run is confirmed `success` with the verdict recorded verbatim
   4. `audit-open` is structurally empty after close — no open debt rows, no carried requirements, every item at a terminal honest disposition
 
-**Plans**: TBD
+**Plans**: 4 plans, sequential (wave 1 → 4) — no parallelism by design
+
+Plans:
+- [ ] 178-01-PLAN.md — resolve every 177 review row to a terminal disposition + harden the FLK-03 hunt validator (pre-gate fix, owner decision 2026-12-13)
+- [ ] 178-02-PLAN.md — five-surface v3.28.0 bump, per-file prediction + copy-forward allowance, exactly one gate run
+- [ ] 178-03-PLAN.md — rewrite the house standard to the measured quadruple, record SC4, tag `v3.28.0` on the measured candidate
+- [ ] 178-04-PLAN.md — capture the docker-publish verdict, write the v3.28 closure record, close ROADMAP/STATE, attest byte-freedom
 
 ## Progress
 

@@ -40,12 +40,18 @@ created: "2026-12-13"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 178-01-xx | 01 | 1 | QUAL-04 (SC1) | T-178-01 | tag placed only on measured tree; instrument refuses unnamed skip deltas | integration (instrument) | `node scripts/qualify/gate.mjs --run …` + manifest-row assertion (`exitCode===0 && allGreen && d06Attestation==="EMPTY" && quadruple == predicted`) | ✅ instrument exists; row assertions authored in plan | ⬜ pending |
-| 178-01-xx | 01 | 1 | QUAL-04 (SC1) | — | prediction predates the run (authoredAt < observedAt) | smoke | `git log --diff-filter=A --format=%ct -- 178-PREDECLARATION.md` < manifest-row mtime | ✅ pattern proven in 176 | ⬜ pending |
-| 178-02-xx | 02 | 1 | QUAL-04 (SC2) | — | 5 version surfaces agree at 3.28.0 (incl. `test/release-identity.test.mjs:36` literal) | unit | `node --test test/release-identity.test.mjs` | ✅ exists (literal edited in same commit) | ⬜ pending |
-| 178-02-xx | 02 | 1 | QUAL-04 (SC2) | — | baseline rewritten in exactly 3 places (STATE.md, 178-GATE.md re-frozen line, ROADMAP row) | smoke | `grep -qF '3654 tests / 3620 pass / 0 fail / 34 skipped'` per surface (use OBSERVED figures, not assumed) | ❌ W0 — assertion authored in 178-02 | ⬜ pending |
-| 178-03-xx | 03 | 1 | QUAL-04 (SC3) | T-178-02 | pre-tag chain (diff-empty vs candidate, tag unused, push-before-tag); verdict recorded verbatim | smoke | pre-tag chain + `gh run view <id> --json jobs` conclusion `success` | ✅ precedent 175-03 | ⬜ pending |
-| 178-0x-xx | — | 1 | QUAL-04 (SC4) | — | audit-open structurally empty | smoke | grep/count over named ledgers + 177 disposition resolution | ❌ W0 — pending SC4 scope decision (Open Question 1) | ⬜ pending |
+| 178-01-01 | 01 | 1 | QUAL-04 (SC4) | T-178-01, T-178-02 | hardened validator refuses six history-rewrite/fail-open forgeries and accepts the real 13-cell ledger | integration (validator) | six forged trees must exit 1 with named messages; real ledger exits 0 `AUDIT_HUNT_OK`; `hunt.jsonl` sha `7e9f676d…` unchanged | ✅ validator + ledger exist; fixtures built by the task | ⬜ pending |
+| 178-01-02 | 01 | 1 | QUAL-04 (SC4) | T-178-04 | every 177 review row reaches a terminal disposition; the false archival claim is scoped | smoke | zero open rows + `fixed` cells for MAJ-01/02/03, MIN-03/04 + `Deviation.*cecaa535` | ✅ record exists | ⬜ pending |
+| 178-01-03 | 01 | 1 | QUAL-04 (SC4) | T-178-05 | SC4 counts recorded from executed commands, no non-`.planning` byte moved | smoke | `178-PREFLIGHT.md` section grep + `git diff --name-only 916d1d0a HEAD -- . ':!.planning'` empty | ❌ W0 — authored by this task | ⬜ pending |
+| 178-02-01 | 02 | 2 | QUAL-04 (SC2) | T-178-06 | five identity surfaces agree at 3.28.0 in one commit, zero relative CHANGELOG links | unit | `node --test test/release-identity.test.mjs` + both lockfile version fields + commit file-set assertion | ✅ exists (literal edited in the same commit) | ⬜ pending |
+| 178-02-02 | 02 | 2 | QUAL-04 (SC1) | T-178-07, T-178-08 | prediction derived per file at the candidate and committed before the run; allowance lines byte-identical to the archived 175 set | integration (derivation) | per-file `node --test <file>` counts feed the quadruple; digest recomputed from the sealed 33-name reference + allowance; anchor→HEAD non-`.planning` diff empty | ❌ W0 — `178-PREDECLARATION.md`, `evidence/skip-allowance.txt`, `COVERAGE.md` authored by this task | ⬜ pending |
+| 178-02-03 | 02 | 2 | QUAL-04 (SC1) | T-178-09 | the gate runs exactly once and the single row matches the prediction on every axis | integration (instrument) | `node scripts/qualify/gate.mjs --run …` + manifest-row assertion (`exitCode 0`, `allGreen`, D-06 `EMPTY`, allowance +2/−1, 8 rawDigests, quadruple == predicted, digest cited) + sealed-listing `cmp` | ✅ instrument exists; row assertions in the task | ⬜ pending |
+| 178-03-01 | 03 | 3 | QUAL-04 (SC2, SC4) | T-178-13 | house standard rewritten to the OBSERVED quadruple from one source; SC4 recorded with counted evidence | smoke | STATE carries the row's quadruple/candidate/digest; REQUIREMENTS 9/9 with 0 unchecked; rendered receipt unchanged | ✅ sources exist | ⬜ pending |
+| 178-03-02 | 03 | 3 | QUAL-04 (SC3) | T-178-11, T-178-12 | owner authorizes publish after seeing the measured quadruple | checkpoint | `human-check` — no `<automated>` (blocking-human gate) | ✅ n/a | ⬜ pending |
+| 178-03-03 | 03 | 3 | QUAL-04 (SC3) | T-178-11, T-178-12 | tag is annotated, unique, on the measured candidate, pushed after the branch, remote object id equal | smoke | pre-tag chain + `git ls-remote --tags origin v3.28.0` object comparison | ✅ precedent 175-03 | ⬜ pending |
+| 178-04-01 | 04 | 4 | QUAL-04 (SC3) | T-178-15 | publish verdict captured from the TAG-triggered run (never by recency) and recorded verbatim | integration (`gh`) | `gh run list --json headBranch` filtered on `v3.28.0` + `gh run view <id> --json jobs` where `docker-publish` is `success` | ✅ `gh` available | ⬜ pending |
+| 178-04-02 | 04 | 4 | QUAL-04 (SC4) | T-178-17 | ROADMAP and STATE closed consistently (4/4 plans, 3/3 phases, 14/14 plans) | smoke | ROADMAP checkbox/progress row + STATE frontmatter assertions | ✅ sources exist | ⬜ pending |
+| 178-04-03 | 04 | 4 | QUAL-04 (SC3, SC4) | T-178-16, T-178-18 | nothing moved a byte after the freeze; tag integrity re-proved; audit-open empty by count | integration (attestation) | non-`.planning` diff and log empty since the candidate; tag resolves/unique/remote-identical; ledger greps | ✅ ledger + tag exist by then | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -53,12 +59,12 @@ created: "2026-12-13"
 
 ## Wave 0 Requirements
 
-- [ ] Manifest-row assertion for the gate task (175-02 `<verify>` node snippet is the template — change expected quadruple + digest)
-- [ ] `178-PREDECLARATION.md` — the prediction file itself (SC1 artifact)
-- [ ] `evidence/skip-allowance.txt` — three ± lines + a 178-pointed header
-- [ ] `178-GATE.md` receipt — **rendered by the instrument** via `--receipt`, not hand-written
-- [ ] `v3.28-CLOSURE-RECORD.md` — D-23
-- [ ] SC4 verification block (pending owner decision on Open Question 1)
+- [x] Manifest-row assertion for the gate task — authored in `178-02` task 3 (175-02's node snippet adapted: quadruple compared to the predeclaration, digest checked against the derived value, allowance/rawDigests/hygiene asserted).
+- [x] `178-PREDECLARATION.md` — authored and committed by `178-02` task 2 BEFORE the run.
+- [x] `evidence/skip-allowance.txt` — three ± lines copied byte-identically + a 178-pointed header (`178-02` task 2).
+- [x] `178-GATE.md` receipt — **rendered by the instrument** via `--receipt` (`178-02` task 3), never hand-written; verdict appended only below it.
+- [x] `v3.28-CLOSURE-RECORD.md` — `178-04` task 1 (D-23).
+- [x] SC4 verification block — `178-01` task 3 (`178-PREFLIGHT.md`) plus `178-03` task 1 (appended `## SC4`). Open Question 1 resolved by the scoped reading: the named ledgers are 167 (`TERMINAL`, eight items), 175 (`open: 0` / `total: 11`), 177 (zero open rows after `178-01`), and REQUIREMENTS (9/9, zero unchecked, coverage line corrected from the inherited 10/10).
 - No framework install needed.
 
 *Existing infrastructure covers the framework itself.*

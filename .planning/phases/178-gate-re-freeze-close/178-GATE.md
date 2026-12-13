@@ -204,3 +204,11 @@ The run's conclusion is **`failure`**, so SC3's "publish confirmed `success`" is
 
 **Resolution options (owner decision only — D-18: no retag, no re-release, no force-move):** e.g. (a) accept: image published, tag stands, record the CI-lint asymmetry as a known caveat; (b) a NEW version tag (v3.28.1) whose tree includes the lint fix — requires owner-authorized re-freeze/release process; (c) ci.yml change to scope lint away from `.planning` evidence diagnostics, then a new tag. Execution is halted at the owner checkpoint.
 
+### Owner disposition (2026-12-13)
+
+- **Date:** 2026-12-13 (owner decision, in-session, at the D-18/D-22 checkpoint).
+- **Decision (verbatim):** **Accept as-is** — the docker-publish job succeeded (image `ghcr.io/jmaillot/projects-studio` shipped), the tag `v3.28.0` stands on the measured candidate `cc871c42891c2a41a2fe0be779f5fff847f4f1d7`, and the CI-lint asymmetry stays recorded as a disclosed caveat. No new release, no ci.yml change.
+- **Verbatim rationale:** docker-publish job success = image shipped; the run conclusion `failure` is attributable solely to the build job's lint step on the tagged tree predating the `.planning`-only lint fix `3c91fb01`; the asymmetry is disclosed, not smoothed; the tag is untouched.
+- **SC3 verdict as amended by this disposition:** **docker_publish success (image published) + build-job lint failure disclosed.** Plan 178-04 task 1's original acceptance wording ("run conclusion `success`") is amended HERE, in the record text — never in the closed plan file. The measured evidence (quadruple 3654/3620/0/34, skip digest `7b68e6aa…`, candidate `cc871c42`) is unaffected by the lint asymmetry (test bytes identical); only the hygiene axis's transferability to the tagged tree is the disclosed caveat.
+- Execution resumes: ROADMAP/STATE close (task 2) and the byte-freedom attestation (task 3) proceed under this disposition.
+

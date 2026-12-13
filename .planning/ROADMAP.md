@@ -10,7 +10,7 @@
 
 - [x] **Phase 176: v3.27 Debt Closure** - Resolve WR-01..04 records wording + eslint fixture pin, W-3/W-4 routeWindow test coverage, and 172-02-02 timer human flows — all byte-moving work lands here, first per the ladder (completed 2026-12-12)
 - [x] **Phase 177: Evidence, Re-Seal & Housekeeping** - FLK-03/D89-01 final predeclared dispositions on fresh evidence, seed retirement, and wiki/eslint verdict re-seals — all records/evidence-only, zero product bytes (completed 2026-12-12)
-- [ ] **Phase 178: Gate Re-Freeze & Close** - One final gate re-freeze at the new measured quadruple, house standard rewritten to the v3.28 baseline, tag + docker-publish confirmed — nothing moves bytes after this phase
+- [x] **Phase 178: Gate Re-Freeze & Close** - One final gate re-freeze at the new measured quadruple, house standard rewritten to the v3.28 baseline, tag + docker-publish confirmed — nothing moves bytes after this phase (completed 2026-12-13)
 
 ## Phase Details
 
@@ -72,9 +72,11 @@
   3. A `v*` release tag is created per the tag rule (code-bearing) and the docker-publish run is confirmed `success` with the verdict recorded verbatim
   4. `audit-open` is structurally empty after close — no open debt rows, no carried requirements, every item at a terminal honest disposition
 
-**Plans**: 4 plans, sequential (wave 1 → 4) — no parallelism by design
-
-Plans:
+**Plans**: 4/4 plans complete
+- 178-01 — review disposition + validator hardening
+- 178-02 — five-surface bump + prediction + single gate run
+- 178-03 — baseline rewrite + tag
+- 178-04 — publish verdict + closure record
 **Wave 1**
 - [x] 178-01-PLAN.md — resolve every 177 review row to a terminal disposition + harden the FLK-03 hunt validator (pre-gate fix, owner decision 2026-12-13)
 
@@ -85,7 +87,7 @@ Plans:
 - [x] 178-03-PLAN.md — rewrite the house standard to the measured quadruple, record SC4, tag `v3.28.0` on the measured candidate (owner go at the D-21 checkpoint; tag pushed after the branch; publish verdict pending 178-04)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 178-04-PLAN.md — capture the docker-publish verdict, write the v3.28 closure record, close ROADMAP/STATE, attest byte-freedom
+- [x] 178-04-PLAN.md — capture the docker-publish verdict, write the v3.28 closure record, close ROADMAP/STATE, attest byte-freedom
 
 ## Progress
 
@@ -93,4 +95,4 @@ Plans:
 |-------|----------------|--------|-----------|
 | 176. v3.27 Debt Closure | 6/6 | Complete    | 2026-12-12 |
 | 177. Evidence, Re-Seal & Housekeeping | 4/4 | Complete    | 2026-12-12 |
-| 178. Gate Re-Freeze & Close | 3/4 | In progress | [178-03-SUMMARY.md](phases/178-gate-re-freeze-close/178-03-SUMMARY.md) |
+| 178. Gate Re-Freeze & Close | 4/4 | Complete | 2026-12-13 |

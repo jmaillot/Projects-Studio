@@ -107,3 +107,64 @@ What makes this structural rather than incidental: no row in any named ledger re
 - **Decision (verbatim):** **Approve (go)** — authorized to tag and push `v3.28.0` on the measured candidate `cc871c42891c2a41a2fe0be779f5fff847f4f1d7` and let docker-publish run.
 - The one-way nature was stated at the checkpoint: once the tag is pushed, `docker-publish` builds and publishes an immutable image; undoing it requires a NEW release, never a retag or force-move. No tag existed at the moment the checkpoint was answered (`git tag --list 'v3.28*'` empty; latest existing tag `v3.27.0`).
 
+### Pre-tag assertions (all green, 2026-12-13, before anything was pushed)
+
+Candidate resolved from the evidence, not from HEAD: `CAND = cc871c42891c2a41a2fe0be779f5fff847f4f1d7` (last `kind:"gate"` row of `evidence/178-EVIDENCE-MANIFEST.jsonl`), asserted equal to the `candidate:` line of `178-PREDECLARATION.md` (one value, two records). Then, in order:
+
+1. `git cat-file -t "$CAND"` → `commit`
+2. `git merge-base --is-ancestor "$CAND" HEAD` → exit 0
+3. `git diff --stat "$CAND" HEAD -- . ':!.planning'` → empty
+4. `git show "$CAND":package.json` → `"version": "3.28.0"`
+5. `git tag --list 'v3.28*'` → empty (no reuse)
+6. `git status --porcelain` → dirty paths only under `.planning/`
+
+### Push order (branch before tag)
+
+Local `main` was 96 commits ahead of `origin/main` (`0f77ae32`):
+
+```
+$ git push origin main
+To github.com:jmaillot/Projects-Studio.git
+   0f77ae32..154989d1  main -> main
+```
+
+```
+$ git fetch origin main && git merge-base --is-ancestor "$CAND" origin/main
+(exit 0 — the release commit is on the remote branch before any tag exists)
+```
+
+### Tag object
+
+Created ON the candidate (not HEAD): `git tag -a v3.28.0 "$CAND" -m "<message>"`, then pushed:
+
+```
+$ git push origin v3.28.0
+To github.com:jmaillot/Projects-Studio.git
+ * [new tag]           v3.28.0 -> v3.28.0
+```
+
+```
+$ git rev-parse v3.28.0
+334d1c93fe0f75c8898926a2e4d59f9cb72b57c4
+$ git rev-parse v3.28.0^{commit}
+cc871c42891c2a41a2fe0be779f5fff847f4f1d7
+$ git cat-file -t v3.28.0
+tag
+$ git describe --exact-match v3.28.0^{commit}
+v3.28.0
+$ git tag --list 'v3.28*'
+v3.28.0
+$ git ls-remote --tags origin v3.28.0
+334d1c93fe0f75c8898926a2e4d59f9cb72b57c4	refs/tags/v3.28.0
+```
+
+Recorded at 2026-12-13T09:09:01Z. The remote tag object id equals the local tag object (`334d1c93…`). The tag→commit resolution equals `CAND` exactly (`cc871c42891c2a41a2fe0be779f5fff847f4f1d7`), and `git diff --stat "$CAND" v3.28.0^{commit} -- . ':!.planning'` is empty — the published bytes ARE the measured bytes (T-178-11/T-178-12 mitigations all held; exactly one `v3.28*` tag exists).
+
+Exact tag message:
+
+> v3.28 Zero Open — phases 176–178; candidate cc871c42 (tagged commit == measured candidate, non-.planning diff empty): 3654 tests / 3620 pass / 0 fail / 34 skipped, exit 0; gate receipt in 178-GATE.md
+
+### Publish verdict
+
+**pending — recorded by 178-04** (the tag push triggered the CI `docker-publish` job per `.github/workflows/ci.yml`; the verdict is fetched and recorded verbatim by plan 178-04, which owns D-18).
+

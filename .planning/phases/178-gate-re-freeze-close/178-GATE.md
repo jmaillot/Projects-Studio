@@ -57,3 +57,14 @@ Verdict: mismatch
 
 **Disposition per the predeclared enum:** the instrument ran exactly ONCE (D-07); the row is durable and untouched; no re-run, no hot-fix, no repair during the gate. Execution halts here: 178-03 (tag/publish) and 178-04 (closure) are NOT executed. `STATE.md` is set to `status: blocked`, `stopped_at: Phase 178 gate mismatch — owner checkpoint` (D-22). Resume only via owner decision: authorize the one-line lint fix to `.planning` evidence bytes plus a fresh authorized gate run, a diagnostic, or a deferred close.
 
+## Owner authorization (re-run)
+
+- **Date:** 2026-12-13 (owner decision, in-session).
+- **Mismatch cause (verbatim, from the durable first row's raw capture):**
+  `.planning/phases/177-evidence-re-seal-housekeeping/177-evidence/diagnostics/flk03-audit.mjs`
+  `  206:7  error  The value assigned to 'parsed' is not used in subsequent statements  no-useless-assignment`
+  — the sole red; `format:check`, `build`, `test` all exited 0 and every suite axis matched the predeclaration.
+- **Authorized fix (one line, nothing else in the file):** line 206 `let parsed = null;` → `let parsed;` — the declaration initializer was dead (both the try and the catch assign `parsed` before any read). Behavior verified unchanged post-fix: the hardened validator run against the real ledger returns `AUDIT_HUNT_OK`, exit 0, `slots: loaded 2/2, isolates 11/11, reclassified 0`; `hunt.jsonl` sha256 still `7e9f676d4b06d34b178faa3d79e539b24f7db32902ea37437185acbccdc80ebe`; `npx eslint .` exit 0; `npx prettier --check .` exit 0 (D-08 hygiene now proven BEFORE the re-run).
+- **Owner's go:** exactly ONE fresh gate invocation at the SAME candidate `cc871c42891c2a41a2fe0be779f5fff847f4f1d7` (re-read from the predeclaration's `candidate:` line, not memory), same four fixed commands, same flags, same output paths. The manifest gains a SECOND `kind:"gate"` row at this candidate: the FIRST row is the preserved mismatch record (never rewritten), the SECOND is the authorized re-run and is the row of judgment.
+
+

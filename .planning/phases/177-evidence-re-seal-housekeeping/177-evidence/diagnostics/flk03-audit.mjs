@@ -203,7 +203,7 @@ for (const r of rows) {
 const lineIndexOfIntentRunId = new Map();
 const lineIndexOfOutcomeRunId = new Map();
 for (let n = 0; n < data.texts.length; n += 1) {
-  let parsed = null;
+  let parsed;
   try { parsed = JSON.parse(data.texts[n]); } catch { parsed = null; }
   if (parsed && typeof parsed === 'object' && parsed.runId !== undefined) {
     if (parsed.kind === 'hunt-intent' && !lineIndexOfIntentRunId.has(parsed.runId)) lineIndexOfIntentRunId.set(parsed.runId, n);

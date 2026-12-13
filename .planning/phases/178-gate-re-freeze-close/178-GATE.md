@@ -1,4 +1,4 @@
-# 167-GATE — ordinary-gate attempt receipt
+# 178-GATE — gate receipt and re-freeze record
 
 Candidate: `cc871c42891c2a41a2fe0be779f5fff847f4f1d7` — uninstrumented ordinary gate (preflight clean, every opt-in unset).
 
@@ -212,3 +212,9 @@ The run's conclusion is **`failure`**, so SC3's "publish confirmed `success`" is
 - **SC3 verdict as amended by this disposition:** **docker_publish success (image published) + build-job lint failure disclosed.** Plan 178-04 task 1's original acceptance wording ("run conclusion `success`") is amended HERE, in the record text — never in the closed plan file. The measured evidence (quadruple 3654/3620/0/34, skip digest `7b68e6aa…`, candidate `cc871c42`) is unaffected by the lint asymmetry (test bytes identical); only the hygiene axis's transferability to the tagged tree is the disclosed caveat.
 - Execution resumes: ROADMAP/STATE close (task 2) and the byte-freedom attestation (task 3) proceed under this disposition.
 
+
+## Post-close record corrections (2026-12-13)
+
+- H1 corrected: the receipt inherited the instrument title (`167-GATE — ordinary-gate attempt receipt`); now reads `178-GATE — gate receipt and re-freeze record`. No other byte changed.
+- SC4 citation line-number: § SC4 quotes `sed -n '2p'` from the historical transcript; the TERMINAL status line sits at line 3 (line 2 blank). Correction already recorded in `178-04-SUMMARY.md` § Known discrepancies; the transcript itself is not rewritten.
+- Final-sweep audits run after the close: knip — findings all in the known false-positive classes (dynamic-dispatch render/template exports, `_`-prefixed helpers, `src/lib/vendor/`, sealed diagnostics in `scripts/qualify/`), no fix warranted; semgrep — see the record below.

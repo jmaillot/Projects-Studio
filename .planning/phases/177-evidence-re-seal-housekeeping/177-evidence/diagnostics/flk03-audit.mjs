@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* flk03-audit.mjs — Phase 177 read-only hunt-ledger validator.
+/* flk03-audit.mjs — Phase 177 read-only hunt-ledger validator (hardened in 178-01).
  *
  * Byte copy of the Phase 174 validator (same proof-gate checks, same budget
  * caps, same retry-marker scan) with the LEDGER path re-pointed to the Phase
@@ -10,8 +10,25 @@
  * ONLY node: built-ins, lives under diagnostics/ (never test/ — it does not
  * join the suite count), and WRITES NOTHING.
  *
+ * Guarantees (exactly this list, nothing more):
+ * - runId uniqueness on BOTH row kinds (intents and outcomes) and a 1:1
+ *   intent:outcome count assertion (MAJ-01);
+ * - positional ordering: every paired outcome's ledger line index is strictly
+ *   greater than its intent's (MIN-03);
+ * - corrupt/emptied/truncated-ledger refusal, with the evidence manifest read
+ *   BEFORE the early gate — an emptied ledger is distinguished from an honest
+ *   absence only by what the manifest claims was attempted — plus a manifest
+ *   `attempted` cross-check against the intent count (MAJ-02);
+ * - correction vocabulary: `hunt-diagnostic` is an allowed row kind, and
+ *   correction rows are capped at 3 (MIN-04);
+ * - reclassified intents are still budget-counted (the loaded/isolate
+ *   counters and the 13-cell total run over every hunt-intent row, while
+ *   pairing stays on the unreclassified set), and the summary line carries a
+ *   machine-greppable `reclassified` count (MIN-04).
+ *
  * Verdicts: AUDIT_HUNT_OK (exit 0) / AUDIT_HUNT_FAILED (exit 1) /
- * AUDIT_HUNT_NOT_RUN (exit 0 — honest absence, never silently OK).
+ * AUDIT_HUNT_NOT_RUN (exit 0 — honest absence ONLY: ledger missing AND the
+ * manifest carries no hunt-complete claim; never silently OK).
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -22,6 +39,10 @@ import process from 'node:process';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PHASE = resolve(HERE, '..');
 const LEDGER = resolve(PHASE, 'hunt.jsonl');
+/* MAJ-02: the manifest is read FIRST, before the early gate — an emptied
+ * ledger is distinguishable from an honest absence only by what the manifest
+ * claims was attempted. */
+const MANIFEST = resolve(PHASE, '177-EVIDENCE-MANIFEST.jsonl');
 
 /* Source of truth: scripts/qualify/proof-gate.mjs:109 */
 const RETRY_MARKERS = ['replaced', 'retryOf', 'retry', 'relaunch'];
@@ -35,7 +56,7 @@ const ISOLATE_CAP = 11;
  * `hunt-diagnostic` (mirroring proof-gate's lane vocabulary, where
  * diagnosis rows are marker-scanned but never enter a slot denominator).
  * It can never DELETE a row — originals stay on disk, hashed in the row. */
-const KINDS = new Set(['hunt-intent', 'hunt-outcome', 'hunt-ledger-correction']);
+const KINDS = new Set(['hunt-intent', 'hunt-outcome', 'hunt-ledger-correction', 'hunt-diagnostic']);
 const RECLASS_TARGETS = new Set(['hunt-diagnostic']);
 
 const INTENT_KEYS = ['kind', 'runId', 'cell', 'recipe', 'slotClass', 'argv', 'watchdogMs',
@@ -79,15 +100,34 @@ function fail(msg) {
 }
 
 const data = readJsonl(LEDGER);
-if (data.missing || data.rows.length === 0) {
-  console.log('AUDIT_HUNT_NOT_RUN — no hunt ledger data exists yet (evidence/hunt.jsonl absent/empty)');
+
+/* MAJ-02: manifest read precedes the early gate. manifestAttempted is null
+ * when the manifest is absent, unparseable, or carries no hunt-complete row. */
+const manifestData = readJsonl(MANIFEST);
+let manifestAttempted = null;
+for (const mr of manifestData.rows) {
+  if (mr.kind === 'hunt-complete' && typeof mr.attempted === 'number') { manifestAttempted = mr.attempted; break; }
+}
+
+/* MAJ-02: honest absence ONLY when the ledger is missing AND the manifest
+ * makes no claim. Every other zero-parseable-row case fails closed. */
+if (data.missing && manifestAttempted === null) {
+  console.log('AUDIT_HUNT_NOT_RUN — no hunt ledger data exists yet (evidence/hunt.jsonl absent, no manifest claim)');
   console.log('  honest absence: no hunt cell has been launched; nothing is counted or credited');
   process.exit(0);
+}
+if (data.missing || data.rows.length === 0) {
+  fail('hunt ledger exists but holds zero parseable rows (corrupt/truncated) — NOT an honest absence');
+  console.log('AUDIT_HUNT_FAILED');
+  for (const p of problems) console.log(`  FAIL ${p}`);
+  process.exit(1);
 }
 if (data.corrupt) fail('hunt ledger has a corrupt (non-JSON) line');
 
 const rows = data.rows;
 const corrections = rows.filter((r) => r.kind === 'hunt-ledger-correction');
+/* MIN-04: correction rows are capped — over-correction is itself a rewrite. */
+if (corrections.length > 3) fail('corrections exceed the cap of 3');
 const reclassified = new Set();
 for (const c of corrections) {
   for (const k of ['kind', 'targetRunId', 'reclassifyTo', 'reason', 'originalLineSha256', 'at']) {
@@ -100,6 +140,23 @@ for (const c of corrections) {
 }
 const intents = rows.filter((r) => r.kind === 'hunt-intent' && !reclassified.has(r.runId));
 const outcomes = rows.filter((r) => r.kind === 'hunt-outcome' && !reclassified.has(r.runId));
+/* MIN-04: budget counting covers EVERY hunt-intent row, reclassified or not;
+ * pairing (below) stays on the unreclassified sets. */
+const allIntents = rows.filter((r) => r.kind === 'hunt-intent');
+/* MAJ-01: outcome history-rewrite refusal — uniqueness + 1:1, exactly as
+ * intents already enforce both. */
+if (new Set(outcomes.map((r) => r.runId)).size !== outcomes.length) {
+  fail('duplicate outcome runId — an outcome row was rewritten/appended twice');
+}
+if (outcomes.length !== intents.length) {
+  fail(`${intents.length} intents vs ${outcomes.length} outcomes — ledger is not 1:1`);
+}
+/* MAJ-02: manifest cross-check once the ledger is present and non-empty. */
+if (manifestAttempted === null) {
+  fail('manifest carries no hunt-complete row — the attempted count cannot be cross-checked');
+} else if (manifestAttempted !== intents.length) {
+  fail(`manifest attempted ${manifestAttempted} disagrees with ${intents.length} intents`);
+}
 
 /* kinds */
 for (const r of rows) {
@@ -139,19 +196,43 @@ for (const r of rows) {
   if (r.attempt !== undefined && r.attempt !== 1) fail(`${r.kind} ${r.runId}: attempt=${r.attempt} — attempt must always be 1 (a retry rewrites history)`);
 }
 
-/* budget: 174-PREDECLARATION.md §1 (loadedCap 2, isolatesCap 11) */
-const loadedUsed = intents.filter((r) => r.slotClass === 'loaded').length;
-const isolatesUsed = intents.filter((r) => r.slotClass === 'isolate').length;
+/* MIN-03: positional ordering — line index i of each parsed line in file
+ * order, keyed per row kind (an intent and its outcome share the runId, so
+ * the maps are separate; first occurrence wins; corrupt lines carry no
+ * index). */
+const lineIndexOfIntentRunId = new Map();
+const lineIndexOfOutcomeRunId = new Map();
+for (let n = 0; n < data.texts.length; n += 1) {
+  let parsed = null;
+  try { parsed = JSON.parse(data.texts[n]); } catch { parsed = null; }
+  if (parsed && typeof parsed === 'object' && parsed.runId !== undefined) {
+    if (parsed.kind === 'hunt-intent' && !lineIndexOfIntentRunId.has(parsed.runId)) lineIndexOfIntentRunId.set(parsed.runId, n);
+    else if (parsed.kind === 'hunt-outcome' && !lineIndexOfOutcomeRunId.has(parsed.runId)) lineIndexOfOutcomeRunId.set(parsed.runId, n);
+  }
+}
+
+/* budget: 174-PREDECLARATION.md §1 (loadedCap 2, isolatesCap 11) — MIN-04:
+ * computed over every hunt-intent row, reclassified or not. */
+const loadedUsed = allIntents.filter((r) => r.slotClass === 'loaded').length;
+const isolatesUsed = allIntents.filter((r) => r.slotClass === 'isolate').length;
 if (loadedUsed > LOADED_CAP) fail(`budget breach: ${loadedUsed} loaded slots > cap ${LOADED_CAP}`);
 if (isolatesUsed > ISOLATE_CAP) fail(`budget breach: ${isolatesUsed} isolates > cap ${ISOLATE_CAP}`);
-if (intents.length > LOADED_CAP + ISOLATE_CAP) fail(`budget breach: ${intents.length} total intents > 13 cells`);
+if (allIntents.length > LOADED_CAP + ISOLATE_CAP) fail(`budget breach: ${allIntents.length} total intents > 13 cells`);
 
-/* pairing: every outcome has a prior intent; every intent a later outcome */
+/* pairing: every outcome has a prior intent; every intent a later outcome
+ * (MIN-03: ordering is POSITIONAL, not just set membership) */
 const outcomeByRun = new Map();
 for (const o of outcomes) {
   const i = intents.find((x) => x.runId === o.runId);
   if (!i) fail(`hunt outcome without prior intent: runId=${o.runId}`);
-  else outcomeByRun.set(o.runId, { intent: i, outcome: o });
+  else {
+    const iIdx = lineIndexOfIntentRunId.get(i.runId);
+    const oIdx = lineIndexOfOutcomeRunId.get(o.runId);
+    if (iIdx !== undefined && oIdx !== undefined && oIdx <= iIdx) {
+      fail(`outcome precedes its intent for runId=${o.runId}`);
+    }
+    outcomeByRun.set(o.runId, { intent: i, outcome: o });
+  }
 }
 for (const i of intents) {
   if (!outcomes.some((o) => o.runId === i.runId)) {
@@ -216,5 +297,5 @@ if (problems.length > 0) {
 }
 console.log('AUDIT_HUNT_OK — every launched slot fully accounted (intent+outcome, raw hashes re-verified, budget caps, no repeats, no retry markers, no dropped columns)');
 for (const l of lines) console.log(l);
-console.log(`  slots: loaded ${loadedUsed}/${LOADED_CAP}, isolates ${isolatesUsed}/${ISOLATE_CAP}`);
+console.log(`  slots: loaded ${loadedUsed}/${LOADED_CAP}, isolates ${isolatesUsed}/${ISOLATE_CAP}, reclassified ${reclassified.size}`);
 process.exit(0);

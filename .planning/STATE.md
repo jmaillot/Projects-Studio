@@ -2,10 +2,10 @@
 gsd_state_version: "1.0"
 milestone: v3.28
 milestone_name: Zero Open
-status: in_progress
-stopped_at: Phase 178 context gathered
-last_updated: "2026-12-13T07:58:05Z"
-state_head: c63ec0bff163a9cc933dd87e0573e7a58c917c1d
+status: blocked
+stopped_at: Phase 178 gate mismatch — owner checkpoint
+last_updated: "2026-12-13T08:18:11Z"
+state_head: 40511cb5a58a345ac79d53819530ca89bd324d69
 progress:
   total_phases: 3
   completed_phases: 2
@@ -27,7 +27,7 @@ current_phase: 178
 
 - **Milestone:** v3.28 Zero Open (started 2026-12-12)
 - **Phase:** 178 — Gate Re-Freeze & Close (QUAL-04)
-- **Status:** In progress — 178-01 complete (validator hardened, dispositions terminal, preflight recorded)
+- **Status:** Blocked — 178-02 gate mismatch (honest negative, D-22): `npm run lint` exit 1 at the single gate run; owner checkpoint
 - **Progress:**
 
 ```
@@ -67,17 +67,17 @@ current_phase: 178
 
 ### Blockers
 
-- None.
+- **Phase 178 gate mismatch (D-07/D-08/D-22):** the single authorized gate run at candidate `cc871c42` exited 1 — `npm run lint` exit 1 (`flk03-audit.mjs:206:7 no-useless-assignment`, introduced by 178-01's hardening; repo-wide eslint was not exercised in 178-01's verify). All other axes matched the predeclared prediction exactly (3654/3620/0/34, digest `7b68e6aa…`, D-06 EMPTY, allowance +2/−1, sealed pair cmp-silent). Row durable and untouched; no re-run without owner authorization. Resume options: authorize the one-line `.planning` lint fix + a fresh authorized gate run, a diagnostic, or a deferred close.
 
 ## Session Continuity
 
-**Last session:** 2026-12-13T07:58:05Z
-**Stopped at:** Completed 178-01-PLAN.md
-**Resume file:** .planning/phases/178-gate-re-freeze-close/178-02-PLAN.md
+**Last session:** 2026-12-13T08:18:11Z
+**Stopped at:** Phase 178 gate mismatch — owner checkpoint
+**Resume file:** .planning/phases/178-gate-re-freeze-close/178-02-PLAN.md (halted at task 3, verdict recorded)
 
-- **Last action:** 178-01 complete — `flk03-audit.mjs` hardened (MAJ-01/02, MIN-03/04; real ledger green `reclassified 0`, 7 forgeries exit 1 with named strings, literal `hunt-diagnostic` probe green `reclassified 1`; hunt.jsonl sha `7e9f676d…` unchanged); all 8 rows of `177-REVIEW-DISPOSITION.md` terminal (0 open, MIN-05 record-only), MAJ-03 corrected in `177-SEED-RETIREMENT.md`, MIN-01/02 bounded in `177-RESEAL-RECORD.md`; `178-PREFLIGHT.md` written (SC4 emptiness, changed-path inventory `.planning`-only, freeze readiness); 26 raw-ref artifacts durably copied to `evidence/rawrefs-177/` with MANIFEST.sha256. QUAL-04 left UNCHECKED — it flips at phase close (178-03), not at this plan.
-- **Next action:** Execute `178-02-PLAN.md` (five-surface v3.28.0 bump + single gate run).
-- **Full context:** `.planning/phases/178-gate-re-freeze-close/178-PREFLIGHT.md` · `.planning/phases/178-gate-re-freeze-close/178-01-SUMMARY.md`
+- **Last action:** 178-02 tasks 1–2 landed clean (bump commit `cc871c42` = the candidate, `BUMP_OK`; predeclaration `40511cb5`, `PREDICTION_DERIVED_OK 3654 3620 0 34 7b68e6aa`). The gate ran exactly ONCE at the candidate: lint **exit 1** (`flk03-audit.mjs:206:7 no-useless-assignment` — 178-01 hardening artifact, repo-wide eslint never run in 178-01's verify), format/build/test exit 0. Quadruple 3654/3620/0/34, digest `7b68e6aa…`, D-06 EMPTY, allowance +2/−1, sealed pair cmp-silent (4,516 files) — every axis matched except the lint hygiene command → `Verdict: mismatch` recorded in `178-GATE.md`, row durable, honest negative (D-07/D-08). STATE blocked per D-22.
+- **Next action:** OWNER CHECKPOINT (D-21/D-22) — decide: (a) authorize the one-line lint fix to `.planning` evidence bytes + a fresh authorized gate run at the same candidate tree, (b) authorize a diagnostic, or (c) defer the close. No re-run, no tag, no 178-03/178-04 work until the owner decides.
+- **Full context:** `.planning/phases/178-gate-re-freeze-close/178-GATE.md` (§ Verdict) · `178-PREDECLARATION.md` · `evidence/178-EVIDENCE-MANIFEST.jsonl` (last row)
 
 ## Performance Metrics
 

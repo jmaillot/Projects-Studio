@@ -4,13 +4,13 @@ milestone: v3.28
 milestone_name: Zero Open
 status: in_progress
 stopped_at: Phase 178 context gathered
-last_updated: "2026-12-13T07:48:05.123Z"
-state_head: 0d083b9e17ec3364305af35a2e213325d7d0b74c
+last_updated: "2026-12-13T07:58:05Z"
+state_head: c63ec0bff163a9cc933dd87e0573e7a58c917c1d
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 14
-  completed_plans: 10
+  completed_plans: 11
 current_phase_name: Gate Re-Freeze & Close
 current_phase: 178
 ---
@@ -27,7 +27,7 @@ current_phase: 178
 
 - **Milestone:** v3.28 Zero Open (started 2026-12-12)
 - **Phase:** 178 — Gate Re-Freeze & Close (QUAL-04)
-- **Status:** Ready to plan (Phases 176 and 177 complete)
+- **Status:** In progress — 178-01 complete (validator hardened, dispositions terminal, preflight recorded)
 - **Progress:**
 
 ```
@@ -40,7 +40,7 @@ current_phase: 178
 |-------|------|--------------|--------|
 | 176 | v3.27 debt closure (WR-01..04, W-3/W-4, 172-02-02) — byte-moving work first | DEBT-01..03 | Complete |
 | 177 | Evidence, re-seal & housekeeping (FLK-03/D89-01, seeds, wiki/eslint verdicts) — records-only, zero bytes | REOPEN-01..02, SEAL-01..03 | Complete |
-| 178 | Gate re-freeze at new measured quadruple + release | QUAL-04 | Not started |
+| 178 | Gate re-freeze at new measured quadruple + release | QUAL-04 | In progress (178-01 done) |
 
 ## Entering Baseline (v3.27 close)
 
@@ -71,16 +71,17 @@ current_phase: 178
 
 ## Session Continuity
 
-**Last session:** 2026-12-12T22:58:52.522Z
-**Stopped at:** Phase 178 context gathered
-**Resume file:** .planning/phases/178-gate-re-freeze-close/178-CONTEXT.md
+**Last session:** 2026-12-13T07:58:05Z
+**Stopped at:** Completed 178-01-PLAN.md
+**Resume file:** .planning/phases/178-gate-re-freeze-close/178-02-PLAN.md
 
-- **Last action:** Phase 177 complete — FLK-03 terminal bounded negative re-affirmed (13/13 green), D89-01 closed record-only, all 7 seeds retired (seeds/ empty), wiki v3.17 + eslint v3.18 re-sealed at HEAD, zero-byte/archive/seeds attestation recorded; REQUIREMENTS (5/5 Complete), ROADMAP (4/4) and STATE closed. Zero bytes moved.
-- **Next action:** `/gsd-plan-phase 178`.
-- **Full context:** `.planning/ROADMAP.md` (phase details) · `.planning/PROJECT.md` (v3.28 goal + v3.27 shipped record) · `.planning/MILESTONES.md` (v3.27 record: gate row, prediction table, release details).
+- **Last action:** 178-01 complete — `flk03-audit.mjs` hardened (MAJ-01/02, MIN-03/04; real ledger green `reclassified 0`, 7 forgeries exit 1 with named strings, literal `hunt-diagnostic` probe green `reclassified 1`; hunt.jsonl sha `7e9f676d…` unchanged); all 8 rows of `177-REVIEW-DISPOSITION.md` terminal (0 open, MIN-05 record-only), MAJ-03 corrected in `177-SEED-RETIREMENT.md`, MIN-01/02 bounded in `177-RESEAL-RECORD.md`; `178-PREFLIGHT.md` written (SC4 emptiness, changed-path inventory `.planning`-only, freeze readiness); 26 raw-ref artifacts durably copied to `evidence/rawrefs-177/` with MANIFEST.sha256. QUAL-04 left UNCHECKED — it flips at phase close (178-03), not at this plan.
+- **Next action:** Execute `178-02-PLAN.md` (five-surface v3.28.0 bump + single gate run).
+- **Full context:** `.planning/phases/178-gate-re-freeze-close/178-PREFLIGHT.md` · `.planning/phases/178-gate-re-freeze-close/178-01-SUMMARY.md`
 
 ## Performance Metrics
 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 177 P04 | 2m | 2 tasks | 4 files |
+| Phase 178 P01 | 8m | 3 tasks | 6 files |

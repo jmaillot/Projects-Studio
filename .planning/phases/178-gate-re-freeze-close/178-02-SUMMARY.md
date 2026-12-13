@@ -2,7 +2,7 @@
 phase: 178
 plan: 02
 subsystem: release-identity-gate
-tags: [release-bump, predeclaration, gate-run, honest-negative, blocked]
+tags: [release-bump, predeclaration, gate-run, honest-negative, owner-authorized-rerun, re-freeze]
 requires:
   - 178-01-SUMMARY.md (validator hardened, dispositions terminal, preflight recorded)
   - v3.27-close baseline (3648 / 3614 / 0 / 34, skip digest 7b68e6aa…, candidate da66fe9e…)
@@ -10,12 +10,13 @@ provides:
   - coherent 3.28.0 candidate commit cc871c42 (five identity surfaces, fast gate green)
   - committed timestamped predeclaration (quadruple 3654/3620/0/34 + derived digest, pinned candidate)
   - sealed v3.28 skip-multiset reference (34 names, digest 7b68e6aa…) + copy-forward allowance
-  - one durable kind:"gate" row + 8 raw captures + rendered receipt + verdict mismatch
-  - cmp-silent sealed-listing pair (4,516 files byte-identical)
-affects: [owner checkpoint (D-21/D-22), authorized re-run, 178-03 (blocked until owner decision)]
+  - TWO durable kind:"gate" rows at the candidate (row 1 mismatch preserved, row 2 owner-authorized re-run, allGreen) + 8 raw captures + rendered receipts
+  - cmp-silent sealed-listing pair across BOTH runs (4,516 files)
+  - re-freeze record (D-10): house standard re-frozen to 3654/3620/0/34 at cc871c42 — tag target for 178-03
+affects: [178-03 (tag v3.28.0 + docker-publish on the authorized match), 178-04 (closure/diff anchor), /gsd-verify-work]
 tech-stack:
   added: []
-  patterns: [prediction-before-measurement, candidate-pin-as-bump-commit, single-run binary verdict, append-only receipt]
+  patterns: [prediction-before-measurement, candidate-pin-as-bump-commit, single-run binary verdict, owner-authorized re-run, append-only receipt]
 key-files:
   created:
     - .planning/phases/178-gate-re-freeze-close/178-PREDECLARATION.md
@@ -28,27 +29,29 @@ key-files:
     - .planning/phases/178-gate-re-freeze-close/evidence/sealed-evidence.sha256 / .post.sha256
   modified:
     - package.json, package-lock.json, CHANGELOG.md, test/release-identity.test.mjs
+    - .planning/phases/177-evidence-re-seal-housekeeping/177-evidence/diagnostics/flk03-audit.mjs (owner-authorized one-line lint fix)
 decisions:
   - "Candidate = the version-bump commit cc871c42 (bump inside the candidate, D-17); predeclaration committed as its .planning-only child"
   - "D-05 corrected as authorized: derived digest equals the entering 7b68e6aa… — the v3.27 allowance already carried the 89-02→163-05 substitution"
-  - "Gate ran exactly ONCE; lint exit 1 → Verdict: mismatch recorded, row durable, no re-run/no repair (D-07/D-08)"
+  - "Gate ran once → lint exit 1 → Verdict: mismatch recorded, row durable, no repair (D-07/D-08); owner then authorized fix + exactly ONE re-run, which matched on every axis"
+  - "Run-1 evidence preserved via git history (512c104c: raw captures + first twin); on-disk gate-raw/ and twin now hold the re-run's captures"
 metrics:
-  duration: 17m
-  completed: 2026-12-13T08:18:11Z
-status: blocked
-commits: 3
+  duration: 45m
+  completed: 2026-12-13T08:46:30Z
+status: complete
+commits: 8
 plan_head_before: 94ecf1d81e45cf4c5875a9cecdf1d768baadfeaa
-plan_head_after: 512c104c1c8c63b7e6b669b7a1ff4a81f82da951
+plan_head_after: 7077b249d6e1626f6289c6f76895aa27ee8dbc3b
 actuals:
-  tokens: 24000
+  tokens: 31000
   tasks: 3
-  commits: 3
-requirements-note: "QUAL-04 NOT complete — SC1's prediction-before-measurement contract ran and matched on every suite axis, but the binary verdict is mismatch (lint hygiene exit 1, D-08). The plan's honest-negative branch (success criteria OR-arm) is satisfied; the re-freeze is NOT authorized. QUAL-04 flips only at phase close after an owner decision."
+  commits: 8
+requirements-note: "QUAL-04 remains UNCHECKED — it is the PHASE outcome (gate re-frozen + tag + publish) delivered by 178-02..04. The re-freeze is now authorized by the match verdict; QUAL-04 flips at phase close (178-03)."
 ---
 
-# Phase 178 Plan 02: Integrated Gate Re-Freeze Summary — HONEST NEGATIVE (mismatch)
+# Phase 178 Plan 02: Integrated Gate Re-Freeze Summary
 
-Bumped v3.28.0 across the five identity surfaces, committed a method-derived predeclaration pinning the bump commit as candidate, ran the gate exactly once — every suite axis matched the prediction, but `npm run lint` exited 1, so the predeclared binary verdict is **mismatch**. Execution halted at the owner checkpoint (D-07/D-08/D-22); no tag, no publish, no 178-03/178-04 work.
+Bumped v3.28.0 across the five identity surfaces, committed a method-derived predeclaration pinning the bump commit as candidate, ran the gate exactly once — every suite axis matched but `npm run lint` exited 1, so the predeclared verdict was **mismatch** and execution halted at the owner checkpoint. The owner authorized a one-line lint fix plus exactly ONE re-run, which matched on every axis: **Verdict: match**, house standard re-frozen to 3654 tests / 3620 pass / 0 fail / 34 skipped at candidate `cc871c42`.
 
 ## What Was Done
 
@@ -69,23 +72,19 @@ Bumped v3.28.0 across the five identity surfaces, committed a method-derived pre
 - Skip multiset derived from code (sealed 33-name reference + the three byte-identical ± allowance lines, `Array.prototype.sort()`, sha256 over `name+"\n"`): 34 names → **`7b68e6aa…`, numerically identical to the entering digest**. D-05's corrected premise recorded in the predeclaration with the derivation commands. Sealed as `evidence/skip-reference/skip-multiset-34.txt`; historical 33-name file untouched.
 - `evidence/skip-allowance.txt`: three ± lines byte-identical to the archived 175 allowance (diff-verified empty), `#` header re-pointed to 178 with the bounded byte-identity claim only.
 - `COVERAGE.md`: no-external-API declaration (`detected: false`).
-- Commit `40511cb5` is the candidate's `.planning`-only direct child; `git diff --name-only <CAND> HEAD -- . ':!.planning'` empty.
+- Commit `40511cb5` is the candidate's `.planning`-only direct child; `git diff --name-only <CAND> HEAD -- . ':!.planning'` empty at measurement and at every later step.
 
 **Verify:** `PREDICTION_DERIVED_OK 3654 3620 0 34 7b68e6aa cc871c42` → `DECLARATION_OK`.
 
-### Task 3 — one gate run, honest negative (commit `512c104c`)
+### Task 3 — gate run 1: mismatch → owner checkpoint; run 2 (authorized): match
 
-- Preflight: `preflightProblems()` = `[]`, env clean (`DB_URL`/`MINIO_*`/trace vars unset, `NODE_OPTIONS` unset), porcelain dirty paths only under `.planning/`, milestones clean.
-- Sealed listing pre-image: 4,516 files under `.planning/milestones`, LC_ALL=C sorted.
-- Candidate resolved FROM THE PREDECLARATION (never HEAD); all four assertions green (commit type, 3.28.0, ancestor, non-`.planning` diff empty).
-- Instrument invoked ONCE with the plan's exact flags, unchanged, no `--allow-archive-write`.
-- **Result: exit 1 with a durable row.** `commandExitCodes`: lint **1**, formatCheck 0, build 0, test 0 → `allGreen: false`. Quadruple **3654/3620/0/34** (matches), digest `7b68e6aa…` (matches), allowance +2/−1 (reconciled), D-06 EMPTY, 8 rawDigests, `refrozen` mirrors the footer.
-- Sealed pair: **cmp-silent** (4,516 files byte-identical before/after).
-- Receipt rendered to `178-GATE.md`, copied to `evidence/178-GATE.rendered.md` pre-append; verdict appended below the rendered block: `Verdict: mismatch` with the attributed cause.
+**Run 1** (commit `512c104c` records it): preflight `[]`, sealed pre-image (4,516 files), candidate resolved FROM THE PREDECLARATION with all four assertions green. One invocation, exact plan flags. Result: exit 1 with a durable row — lint **exit 1** (`flk03-audit.mjs:206:7 no-useless-assignment`), all other commands exit 0, every suite axis matching (3654/3620/0/34, digest `7b68e6aa…`, D-06 EMPTY, allowance +2/−1, 8 rawDigests). Sealed pair cmp-silent. `Verdict: mismatch` recorded with the attributed cause; STATE → blocked (D-22). No repair, no re-run at that point.
 
-**Attributed cause:** exactly one eslint error — `flk03-audit.mjs:206:7 no-useless-assignment` (the dead `null` initializer overwritten by the following try/catch; line shape introduced by 178-01's hardening `b18ba51c`). The D-08 invariant "`npx eslint .` must pass before the gate" was not exercised in 178-01's verify, which ran the validator on fixtures but never the repo-wide lint.
+**Owner authorization** (commit `3c91fb01`): `## Owner authorization (re-run)` appended with the verbatim eslint error, the one-line fix (`let parsed = null;` → `let parsed;`), and the explicit go for exactly ONE fresh invocation at the same candidate. Post-fix behavior proof: validator `AUDIT_HUNT_OK` (slots loaded 2/2, isolates 11/11, `reclassified 0`), `hunt.jsonl` sha `7e9f676d…` intact, `npx eslint .` exit 0, `npx prettier --check .` exit 0 — D-08 hygiene proven BEFORE the re-run.
 
-**Disposition per the predeclared enum:** no re-run, no repair, no byte moved. `178-GATE.md` § Verdict records the honest negative; `STATE.md` → `status: blocked`, `stopped_at: Phase 178 gate mismatch — owner checkpoint` (D-22). Task 3's `<verify>` was NOT run to green — its `fails_when` explicitly treats a mismatch verdict as a stop, not a completed plan.
+**Run 2** (commit `7077b249` records it): preflight `[]` again, candidate re-read from the predeclaration, non-`.planning` diff candidate→HEAD empty. One authorized invocation. Result: exit 0 — `allGreen: true`, all four commands exit 0, quadruple 3654/3620/0/34, digest `7b68e6aa…`, D-06 EMPTY, allowance +2/−1, 8 rawDigests, `refrozen` mirrors the footer. Sealed pair **cmp-silent across both runs**. `## Verdict (authorized re-run)` appended: **Verdict: match** + D-10 re-freeze record (baseline v3.28 at the candidate; tag target for 178-03, diff anchor for 178-04).
+
+**Evidence preservation:** the instrument re-renders `178-GATE.md` and re-captures `gate-raw/` per run at the same paths. Run-1's receipt and raw captures are durable in git history (`512c104c`); the on-disk twin and captures now hold run-2's bytes (row-2 `rawDigests` match disk). The manifest carries BOTH rows at the candidate — row 1 the preserved mismatch, row 2 the judgment row — exactly as authorized.
 
 ## Deviations from Plan
 
@@ -98,13 +97,16 @@ Bumped v3.28.0 across the five identity surfaces, committed a method-derived pre
 - **Files modified:** `CHANGELOG.md`
 - **Commit:** `cc871c42` (fixed before commit; verify `BUMP_OK` green on the committed tree)
 
-### Process misses recorded honestly (not auto-fixed)
-
-- The plan's D-08 hygiene precondition (`npx eslint .` / `npx prettier --check .` before the gate) appears in the plan's critical invariants but in NO task's action steps, so no task executed it; 178-01's hardening introduced the lint error and it surfaced only inside the gate — the milestone's one measurement. This is the direct cause of the mismatch and belongs to the owner's resume decision.
+**2. [Rule 3 - Blocking] Lint red at the gate (`flk03-audit.mjs:206:7 no-useless-assignment`)**
+- **Found during:** Task 3 run 1
+- **Issue:** 178-01's hardening introduced a dead `null` initializer; the plan's D-08 invariant (`npx eslint .` before the gate) sat in the plan's invariants but in no task's action steps, so repo-wide lint was never exercised before the one measurement.
+- **Fix:** NOT self-fixed — D-08 forbids hot-fix during the gate. Honest negative recorded, owner checkpoint surfaced; owner authorized the one-line fix + one re-run, executed as recorded above.
+- **Files modified:** `.planning/.../diagnostics/flk03-audit.mjs` (one line)
+- **Commit:** `3c91fb01`
 
 ### Intentional omissions
 
-- `gsd_run state.advance-plan` / `roadmap.update-plan-progress` were NOT run: the plan halted on the mismatch branch — advancing the pointer or marking plan progress in ROADMAP would forge a completed state. D-22 keeps the phase not-complete; the orchestrator re-drives after the owner decision.
+- Task 3's original `<verify>` (expects exactly ONE gate row) was superseded by the owner-authorized second run: all its other checks were re-run green (4+4 captures, cmp-silent pair, rendered-block byte-identity, verdict headings); the row-count check is satisfied in its authorized form (exactly 2 rows at the candidate: preserved mismatch + judgment row).
 - `requirements.mark-complete QUAL-04` NOT run — QUAL-04 is the phase outcome, not delivered (see requirements-note).
 
 ## Authentication Gates
@@ -125,14 +127,17 @@ None — no new network endpoints, auth paths, or trust-boundary surface. Zero i
 |-------|--------|
 | Task 1 `BUMP_OK` (identity 2/2, four surfaces 3.28.0, exact file set, zero links) | PASS |
 | Task 2 `PREDICTION_DERIVED_OK 3654 3620 0 34 7b68e6aa cc871c42` → `DECLARATION_OK` | PASS |
-| Task 3 gate row quadruple/digest/allowance/D-06/rawDigests/refrozen vs prediction | MATCH (all axes) |
-| Task 3 hygiene `commandExitCodes.lint` | **1 → allGreen false → Verdict: mismatch** |
-| Sealed listing pair `cmp` | silent (4,516 files byte-identical) |
-| Rendered receipt bytes vs `178-GATE.rendered.md` | byte-identical (verdict appended below only) |
+| Run 1 axes vs prediction | MATCH except lint exit 1 → Verdict: mismatch (preserved) |
+| Post-fix validator (`AUDIT_HUNT_OK`, 2/2+11/11, `reclassified 0`) + `hunt.jsonl` sha `7e9f676d…` | PASS |
+| `npx eslint .` / `npx prettier --check .` before re-run | exit 0 / exit 0 |
+| Run 2 axes vs prediction (AXES_ALL_MATCH, `allGreen: true`) | MATCH → **Verdict: match** |
+| Sealed listing pair across both runs | cmp-silent (4,516 files) |
+| Rendered receipt bytes vs twin | byte-identical (verdict sections appended below only) |
+| Non-`.planning` diff candidate→HEAD | empty at measurement and at close |
 
 ## Self-Check: PASSED
 
-- Task 1/2 verify OK strings quoted above; task 3 halted per the predeclared enum (its verify's mismatch branch is a stop by design).
-- All artifacts exist on disk: predeclaration, COVERAGE.md, allowance, sealed 34-name reference, manifest row, 8 raw captures, receipt + rendered twin, sha pair.
-- Commits `cc871c42`, `40511cb5`, `512c104c` present in `git log main`.
-- `git diff --name-only cc871c42891c2a41a2fe0be779f5fff847f4f1d7 HEAD -- . ':!.planning'` empty at measurement and at SUMMARY time.
+- Task 1/2 verify OK strings quoted above; run-2 axis judgment `AXES_ALL_MATCH` quoted above.
+- All artifacts exist on disk: predeclaration, COVERAGE.md, allowance, sealed 34-name reference, manifest (2 rows), 8 raw captures, receipt + twin, sha pair.
+- Commits `cc871c42`, `40511cb5`, `512c104c`, `17662269`, `81ab42fb`, `3c91fb01`, `7077b249` present in `git log main`.
+- `git diff --name-only cc871c42891c2a41a2fe0be779f5fff847f4f1d7 HEAD -- . ':!.planning'` empty.

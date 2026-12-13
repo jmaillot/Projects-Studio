@@ -79,7 +79,7 @@ Plans:
 - [x] 178-01-PLAN.md — resolve every 177 review row to a terminal disposition + harden the FLK-03 hunt validator (pre-gate fix, owner decision 2026-12-13)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 178-02-PLAN.md — five-surface v3.28.0 bump, per-file prediction + copy-forward allowance, exactly one gate run
+- [x] 178-02-PLAN.md — five-surface v3.28.0 bump, per-file prediction + copy-forward allowance, exactly one gate run
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 178-03-PLAN.md — rewrite the house standard to the measured quadruple, record SC4, tag `v3.28.0` on the measured candidate
@@ -93,4 +93,4 @@ Plans:
 |-------|----------------|--------|-----------|
 | 176. v3.27 Debt Closure | 6/6 | Complete    | 2026-12-12 |
 | 177. Evidence, Re-Seal & Housekeeping | 4/4 | Complete    | 2026-12-12 |
-| 178. Gate Re-Freeze & Close | 1/4 | In progress | [178-01-SUMMARY.md](phases/178-gate-re-freeze-close/178-01-SUMMARY.md) |
+| 178. Gate Re-Freeze & Close | 2/4 | In progress | [178-02-SUMMARY.md](phases/178-gate-re-freeze-close/178-02-SUMMARY.md) |

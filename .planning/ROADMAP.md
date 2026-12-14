@@ -78,6 +78,19 @@
 
 **Plans**: TBD
 
+### Phase 183: Restore Read-Path Containment
+
+**Goal**: No archive-controlled manifest row can make a restore path read from outside `DATA_DIR` — `restoreImportAsNew`'s blob-plan `src` and `repairFromSnapshot`'s id/path joins validate through the same flat-shape contract the overwrite path already enforces, closing the phase-180 audit residuals F1 (`export/restore.js:restoreImportAsNew.blob-plan-src-unvalidated-path`, medium) and MED-01 (`repairFromSnapshot` raw-id trust, hardening).
+**Depends on**: Phase 180 (reuses `blobRowShape` and its containment suite)
+**Requirements**: SEC-02 (extension)
+**Success Criteria** (what must be TRUE):
+  1. Every `manifest.files[]` row in `restoreImportAsNew` passes `blobRowShape` before any `src`/`dest` construction — a hostile import archive with a traversal row refuses with the keyed code and copies nothing outside the staging contract.
+  2. `repairFromSnapshot` resolves snapshot blob ids/paths only through validated flat shapes (snapshot manifests are self-produced; the fix makes the invariant structural, not circumstantial).
+  3. The gate count pin updates (4 call sites) and the DR/verifier static slices still assert no gate leakage.
+  4. A named regression test fails against the pre-fix import path — where the outside-DATA_DIR read succeeds — and passes post-fix; DEPLOY §9's refusal-code list is corrected (`restoreEntryRejected` for the extraction path channel).
+
+**Plans**: TBD
+
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
@@ -86,6 +99,7 @@
 | 180. Restore Containment | 2/2 | Complete    | 2026-12-14 |
 | 181. MCP Gate Alignment | 0/0 | Not started | - |
 | 182. Logo Unlink Containment | 0/0 | Not started | - |
+| 183. Restore Read-Path Containment | 0/0 | Not started | - |
 
 ## Backlog
 

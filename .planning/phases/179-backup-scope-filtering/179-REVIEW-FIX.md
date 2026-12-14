@@ -157,6 +157,53 @@ scope (server.js:13087-13094).
 (already imported) — a crashed predecessor or a parallel suite shard can never collide with or
 silently reuse a stale extraction.
 
+### WR-03: `docs/DEPLOY.md` still asserts a scoped archive "carries no credential or session material" — self-contradicted two sentences later
+
+**Files modified:** `docs/DEPLOY.md`, `docs/wiki/en/deploy-backups-restore.md`, `docs/wiki/fr/deploy-backups-restore.md`
+**Commit:** `2de4e80d`
+
+**Applied fix:** the surviving bullet is now qualified to the current tier boundary in all three
+docs (EN/FR semantics aligned): a scoped archive **minted by the current release** carries no
+credential or session **table** (its data tables are still dumped instance-wide — see above) and
+its restore imports or overwrites data content only — legacy archives are explicitly NOT covered,
+and the following sentence's "treat every scoped archive from an earlier release as
+credential-bearing" now reads without self-contradiction. prettier clean on all three.
+
+### WR-04: Instance-tier metadata visible to any `restore_operator` across the history/stat/preview family — `?all=1` returns instance-scope rows, plus two sibling routes with the same gap
+
+**Files modified:** `server.js`, `test/backup-routes.test.mjs`, `test/restore-preview.test.mjs`, `test/restore-stat.test.mjs`, `test/restore-source-param.test.mjs`, `test/restore-source-resolution.test.mjs`, `test/restore-s3-e2e.test.mjs`
+**Commit:** `0744b8ca`
+
+**Applied fix:** WR-02's instance-tier semantics (mirror the `backupDownloadAdminOnly` download
+gate; reuse `isInstanceAdmin`, never duplicate the posture) extended to all three surfaces. The
+`?all=1` `visible()` now returns `isInstanceAdmin(user)` for instance-scope rows (dropped, never
+error'd — same posture as `legacyVisibleRows`); `restore/stat` selects `scope` and refuses a
+non-instance-admin with keyed + audited `403 backupDownloadAdminOnly` AFTER the role/source gates
+and BEFORE location resolution (the download route's T-90-02 posture, mirrored verbatim); the
+`restore/preview` route carries the identical gate. Test-side: new dedicated parity tests (operator
+sees `[]` on `?all=1` / admin sees the rows, no `scope` key; stat 403 + audit + admin three-state
+present through a live fake FTP seam; preview 403 + audit + admin 200 with manifest scope), plus
+the WR-02-style harness follow-ups — the instance-scope fixture reads in `restore-preview`,
+`restore-source-param`, `restore-s3-e2e` and `backup-routes` (restore-upload preview) now ride an
+instance-admin client, and the `?all=1` fail-closed-scope test asserts the honest empty authorized
+slice. No golden-fixture change: the frozen snapshot covers the legacy `?taskId=` branches only.
+**Observation (out of scope, flagged for a follow-up finding):** `GET /api/backup/restore/backups`
+(the restorable list) does not select `scope` and shows instance-scope rows (filename + sha256) to
+any `restore_operator` — a fourth sibling surface the recheck did not list; left untouched per the
+directed three-route scope.
+
+### IN-10: WR-01's tar entry-set self-check pins set membership, not entry order — the `manifest.json`-first re-tar contract is unenforced
+
+**Files modified:** `test/restore-import.test.mjs`
+**Commit:** `be9ae86b`
+
+**Applied fix:** the SC3 fixture self-check now pins ORDER as well as membership: `tarList[0] ===
+'manifest.json'` (the writer entry-0 contract) and `assert.deepEqual(tarList.filter(n =>
+declared.includes(n)), declared)` (every manifest table in the manifest's declared order — an
+ordering swap now fails the fixture). To make the pin honest, the re-tar itself was changed to emit
+entries in manifest-declared order (previously it walked `readdirSync` order, which the new
+assertion correctly flagged as a fixture-order drift); the walk remains for any non-table files.
+
 ## Skipped Issues
 
 ### IN-08: SEC-01 scope boundary is a writer-side guarantee; the reader tolerates operational tables in scoped archives (recorded contract decision)
@@ -202,6 +249,16 @@ checkout after the fast-forward (the numbers below are reproducible from the cur
 - **Full `npm test` (main checkout, post-fast-forward): 3662 tests / 3628 pass / 0 fail /
   0 cancelled / 34 skipped** (skips pre-existing).
 - Working tree clean after cleanup (only the orchestrator-owned `179-REVIEW.md` left untracked).
+
+**Pass 2 (this iteration, main checkout — commits `2de4e80d`, `0744b8ca`, `be9ae86b`):**
+focused quadruple `node --test test/restore-import.test.mjs test/backup-export.test.mjs
+test/restore-overwrite.test.mjs test/backup-routes.test.mjs` → **90 tests / 89 pass / 0 fail /
+1 skipped** (the pre-existing GOLDEN_CAPTURE capture cell); blast-radius suites
+(restore-preview, restore-stat, restore-source-param, restore-source-resolution,
+backup-history-client, backup-prune, backup-scheduler, backup-tasks-api, gfs-kept-until,
+wal-visibility-trace) → **163 / 162 / 0 / 1 skipped**; backup-download → **7 / 6 / 0 / 1
+skipped**; eslint + prettier clean on all touched files. Full `npm test` (final tree):
+**3665 tests / 3631 pass / 0 fail / 0 cancelled / 34 skipped** (skips pre-existing).
 
 ---
 

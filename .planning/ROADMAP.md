@@ -81,6 +81,8 @@ Plans:
   4. A named regression test fails against the pre-fix unlink sites — where the sentinel outside `LOGOS_DIR` is deleted — and passes post-fix.
 
 **Plans**: TBD
+- [x] 182-01-PLAN.md
+- [ ] 182-02-PLAN.md
 
 ### Phase 183: Restore Read-Path Containment
 
@@ -102,7 +104,7 @@ Plans:
 | 179. Backup Scope Filtering | 2/2 | Complete    | 2026-12-14 |
 | 180. Restore Containment | 2/2 | Complete    | 2026-12-14 |
 | 181. MCP Gate Alignment | 2/2 | Complete    | 2026-12-14 |
-| 182. Logo Unlink Containment | 0/0 | Not started | - |
+| 182. Logo Unlink Containment | 1/2 | In Progress|  |
 | 183. Restore Read-Path Containment | 0/0 | Not started | - |
 
 ## Backlog

@@ -109,6 +109,15 @@ test('project-scope export round-trips through host tar with manifest.json as en
     const entries = listArchive(tarPath);
     assert.equal(entries[0], 'manifest.json');
     assert.ok(entries.includes('workspaces.ndjson'), 'table entries present');
+    /* SEC-01 (Phase 179): closes the dump-then-filter hole - the tar's
+       .ndjson set must equal the four data-table names, so a stray
+       operational NDJSON left in staging and tarred anyway fails here even
+       when the manifest looked right. */
+    assert.deepEqual(
+      entries.filter(e => e.endsWith('.ndjson')).sort(),
+      ['invites.ndjson', 'memberships.ndjson', 'team_members.ndjson', 'workspaces.ndjson'],
+      'the tar itself carries only the four data tables - the dump loop is scoped, not the manifest filtered after the fact',
+    );
 
     // tar xzf extracts
     const into = path.join(DATA_DIR, '..', 'projects-studio-backup-extract');
@@ -214,6 +223,37 @@ test('instance scope walks DATA_DIR (files + logos)', () => {
     // D-01 exclusions: staging home and the backups destination never enter the archive
     assert.ok(!entries.some(e => e.startsWith('tmp/')), 'tmp/ excluded');
     assert.ok(!entries.some(e => e.startsWith('backups/')), 'backups/ excluded');
+  })();
+});
+
+/* SEC-01 (Phase 179): the DR branch is pinned verbatim - a new named sibling,
+   never merged into the case above. */
+test('SEC-01: an instance-scope archive still carries the full 22-table set (DR capability unchanged)', () => {
+  return (async () => {
+    const run = await backup.runExport({ kind: 'instance' });
+    assert.equal(run.ok, true, `runExport failed: ${run.error}`);
+    const into = path.join(DATA_DIR, '..', 'projects-studio-backup-extract-sec01-inst');
+    extractArchive(archivePath(run), into);
+    try {
+      const manifest = JSON.parse(fs.readFileSync(path.join(into, 'manifest.json'), 'utf8'));
+      /* order-sensitive comparison on purpose: a re-sort or a re-derivation
+         on the instance branch fails here - the frozen TABLES order IS the
+         DR contract */
+      assert.deepEqual(
+        manifest.tables.map(t => ({ name: t.name, classification: t.classification })),
+        backup.TABLES.map(t => ({ name: t.name, classification: t.classification })),
+        'instance scope is the TABLES array verbatim - order included; the DR path stays byte-for-byte unchanged in capability',
+      );
+      assert.equal(manifest.tables.length, 22, 'the instance archive keeps the full 22-table set');
+      for (const name of CREDENTIAL_TABLES) {
+        assert.ok(
+          manifest.tables.some(t => t.name === name),
+          `${name} present in the instance manifest - the credential payload belongs to the Super Admin tier only`,
+        );
+      }
+    } finally {
+      fs.rmSync(into, { recursive: true, force: true });
+    }
   })();
 });
 
@@ -675,4 +715,34 @@ test('92 naming: runLabel mirrors the filename structure for the UI payload (Pha
   assert.equal(label, 'pjstudio-ws-marketing-weekly-2026-11-23-12-05');
   const manual = backup.runLabel({ instance: 'pjstudio', scope: 'instance', label: '', gfsBucket: null, createdAt: Date.UTC(2026, 10, 23, 12, 5) });
   assert.equal(manual, 'pjstudio-instance-2026-11-23-12-05', 'manual label carries no GFS segment');
+});
+
+/* SEC-01 (Phase 179): the seam itself, pinned as a pure unit (the 92 naming
+   idiom: no IIFE, no archive). */
+test('SEC-01: tablesForScope projects the frozen classification onto the tier boundary (unit)', () => {
+  const DATA_NAMES = ['invites', 'memberships', 'team_members', 'workspaces'];
+  /* shared refusal contract: all four non-kinds must throw the same keyed
+     error - the helper can never degrade into an empty or a full table set */
+  const refuse = input =>
+    assert.throws(() => backup.tablesForScope(input), /unknown scope kind/, 'an unrecognized kind must refuse rather than guess a table set');
+  /* identity is what proves the DR branch is untouched: no copy, no filter,
+     no spread, no re-derivation - the frozen array by reference */
+  assert.equal(
+    backup.tablesForScope('instance') === backup.TABLES,
+    true,
+    "tablesForScope('instance') must be the TABLES reference itself - the DR branch is verbatim",
+  );
+  assert.equal(backup.tablesForScope('instance').length, 22, 'the instance branch carries all 22 tables in frozen order');
+  for (const kind of ['workspace', 'project']) {
+    const scoped = backup.tablesForScope(kind);
+    assert.ok(
+      scoped.every(t => t.classification === 'data'),
+      `a ${kind}-scope table set must not carry an operational table`,
+    );
+    assert.deepEqual(scoped.map(t => t.name).sort(), DATA_NAMES, `a ${kind}-scope table set is exactly the four data-classified tables`);
+  }
+  refuse('galaxy');
+  refuse(undefined);
+  refuse(null);
+  refuse('');
 });

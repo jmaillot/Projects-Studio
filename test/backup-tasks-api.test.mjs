@@ -892,10 +892,15 @@ const S3_RIDE_ENV = (s3Port, smtpPort) => ({
    so the server's post-close commits land in an orphaned -wal until the
    next run's snapshot fence (wal_checkpoint truncate) flushes them back.
    The API view never diverges. */
-async function waitApiRun(op, taskId, status, timeoutMs = 30_000) {
+async function waitApiRun(srv, taskId, status, timeoutMs = 30_000) {
+  /* WR-02 (phase 179): the task is instance-scope, so the legacy history
+     read rides an INSTANCE-ADMIN client — a plain backup_operator no longer
+     sees instance-tier run rows (the route's download-gate parity; parity
+     itself is pinned in test/backup-routes.test.mjs). */
+  const reader = (await login(srv.base, ADMIN.email, ADMIN.password)).client;
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const res = await op.get(`/api/backup/runs?taskId=${taskId}`);
+    const res = await reader.get(`/api/backup/runs?taskId=${taskId}`);
     assert.equal(res.status, 200, `runs api: ${res.status}`);
     const row = res.data.runs.find(r => r.status === status);
     if (row) return row;
@@ -923,7 +928,7 @@ test('88-03: upload_failed enters as a FAILED outcome (failure email), later suc
 
     // FIRE 1 — sink 503s every object PUT → local publish ok, upload fails
     await fireNow(server, taskId);
-    const failedRow = await waitApiRun(op, taskId, 'upload_failed');
+    const failedRow = await waitApiRun(server, taskId, 'upload_failed');
     assert.ok(failedRow.filename, 'upload_failed row carries the local filename (archive kept)');
     assert.ok(failedRow.sha256, 'upload_failed row carries the archive hash');
     assert.ok(failedRow.error && failedRow.error.length <= 300, 'sliced upload error in the row');
@@ -931,7 +936,7 @@ test('88-03: upload_failed enters as a FAILED outcome (failure email), later suc
     // FIRE 2 — sink heals → succeeded; recovery transition
     sink.state.fail = false;
     await fireNow(server, taskId);
-    const okRow = await waitApiRun(op, taskId, 'succeeded');
+    const okRow = await waitApiRun(server, taskId, 'succeeded');
 
     /* FIRE 3+ — none: the email gate is asserted via SMTP DELIVERY (immune
        to the withDb/live-server WAL divergence — the delivery pass runs in

@@ -3,10 +3,18 @@ phase: 179
 review: 179-REVIEW.md
 titles: json
 findings:
+  - id: CR-01
+    severity: critical
+    disposition: open
+    title: "Workspace-scope overwrite restore has no live-membership gate — archive roster verbatim-injects members and uncapped roles into any workspace"
   - id: WR-01
     severity: warning
     disposition: open
     title: "SC3 pre-fix-compat test hashes its own crafted output — the integrity seam it mirrors is not exercised"
+  - id: WR-02
+    severity: warning
+    disposition: open
+    title: "/api/backup/runs legacy taskId branch leaks instance-run metadata (filename/sha256/scope) to non-instance-admins"
   - id: IN-01
     severity: info
     disposition: open
@@ -35,16 +43,26 @@ findings:
     severity: info
     disposition: open
     title: "Test extraction paths are fixed sibling names — harmless but not collision-proof by construction"
-open: 8
-total: 8
-recorded: 2026-12-14T09:42:17.774Z
+  - id: IN-08
+    severity: info
+    disposition: open
+    title: "SEC-01 scope boundary is a writer-side guarantee; the reader tolerates operational tables in scoped archives (recorded contract decision)"
+  - id: IN-09
+    severity: info
+    disposition: open
+    title: "`restore-staging/` and `restore-swap-*` swept only at boot"
+open: 12
+total: 12
+recorded: 2026-12-14T09:53:52.087Z
 ---
 
 # Phase 179: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
+| CR-01 | critical | open | - |
 | WR-01 | warning | open | - |
+| WR-02 | warning | open | - |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
@@ -52,6 +70,8 @@ recorded: 2026-12-14T09:42:17.774Z
 | IN-05 | info | open | - |
 | IN-06 | info | open | - |
 | IN-07 | info | open | - |
+| IN-08 | info | open | - |
+| IN-09 | info | open | - |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

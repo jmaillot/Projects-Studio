@@ -15,6 +15,14 @@ findings:
     severity: warning
     disposition: open
     title: "/api/backup/runs legacy taskId branch leaks instance-run metadata (filename/sha256/scope) to non-instance-admins"
+  - id: WR-03
+    severity: warning
+    disposition: open
+    title: "`docs/DEPLOY.md` still asserts a scoped archive \"carries no credential or session material\" — self-contradicted two sentences later"
+  - id: WR-04
+    severity: warning
+    disposition: open
+    title: "Instance-tier metadata visible to any `restore_operator` across the history/stat/preview family — `?all=1` returns instance-scope rows, plus two sibling routes with the same gap"
   - id: IN-01
     severity: info
     disposition: open
@@ -51,9 +59,13 @@ findings:
     severity: info
     disposition: open
     title: "`restore-staging/` and `restore-swap-*` swept only at boot"
-open: 12
-total: 12
-recorded: 2026-12-14T09:53:52.087Z
+  - id: IN-10
+    severity: info
+    disposition: open
+    title: "WR-01's tar entry-set self-check pins set membership, not entry order — the `manifest.json`-first re-tar contract is unenforced"
+open: 15
+total: 15
+recorded: 2026-12-14T11:35:34.390Z
 ---
 
 # Phase 179: Code Review Disposition
@@ -63,6 +75,8 @@ recorded: 2026-12-14T09:53:52.087Z
 | CR-01 | critical | open | - |
 | WR-01 | warning | open | - |
 | WR-02 | warning | open | - |
+| WR-03 | warning | open | - |
+| WR-04 | warning | open | - |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |
@@ -72,6 +86,7 @@ recorded: 2026-12-14T09:53:52.087Z
 | IN-07 | info | open | - |
 | IN-08 | info | open | - |
 | IN-09 | info | open | - |
+| IN-10 | info | open | - |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

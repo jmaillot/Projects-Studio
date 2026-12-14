@@ -362,6 +362,39 @@ test('89-05 flag 3 retention re-grant: an archive roster that excludes the opera
   assert.equal(result.summary.memberships.operatorRetained, true, 'the summary states the retention honestly');
 });
 
+/* CR-01 (phase 179): the route caps the archive roster at the operator's
+   LIVE rank in the target workspace — rows above the ceiling are
+   downgraded to it and REPORTED in the summary, never silently. */
+test('CR-01 (phase 179) role ceiling: archive roster roles above the operator ceiling are DOWNGRADED to it and reported — never silently', async () => {
+  await resetWorld();
+  /* An owner-rank invite rides the archive too — the ceiling covers the
+     whole role-bearing roster (memberships + invites), not just members. */
+  await db.run('insert into invites (token_hash, email, role, workspace_id, created_by, created_at, expires_at) values (?,?,?,?,?,?,?)', [
+    'hash-owner-ceil',
+    'boss@test.local',
+    'owner',
+    'ws-src',
+    OP.id,
+    T,
+    T + 60000,
+  ]);
+  /* re-export: the ceiling probe must ride the archive the unit consumes */
+  sourceRun = await backup.runExport({ kind: 'workspace', id: 'ws-src' });
+  assert.equal(sourceRun.ok, true, `re-export failed: ${sourceRun.error}`);
+  const result = await overwriteUnit({ roleCeiling: 'member' });
+  assert.equal(result.ok, true, `the unit succeeds with a ceiling: ${result.error ?? ''}`);
+  const roster = await membershipsOf();
+  assert.deepEqual(
+    roster.map(r => r.role).sort(),
+    ['member', 'member'],
+    'the archive owner row lands at the operator rank; the member row is untouched',
+  );
+  assert.equal(result.summary.memberships.downgraded, 1, 'the membership downgrade is REPORTED in the summary');
+  assert.equal(result.summary.invites.downgraded, 1, 'the invite downgrade is REPORTED in the summary');
+  const invites = await db.all("select role from invites where workspace_id = 'ws-target' and token_hash = 'hash-owner-ceil'");
+  assert.deepEqual(invites.map(i => i.role), ['member'], 'the owner invite landed at the ceiling rank, never owner');
+});
+
 test('89-05 repair net (D-89-3): a mid-tx failure rolls the DB back AND restores FILES_DIR to the pre-restore state from the snapshot', async () => {
   await resetWorld();
   const before = await targetRow();
@@ -815,6 +848,18 @@ async function bootOverwriteWorld() {
     'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
     ...['ws-ow', 'overwrite-me', 'Overwrite Me', '#123456', doc, 5, T, T, 0],
   );
+  /* CR-01 (phase 179): the overwrite membership gate now covers workspace
+     scope too — the fixture operator is a live OWNER member of the target
+     (the member-operator → succeeds cells below ride this row; the
+     non-member refusal cell plants its own outsider instead). */
+  const opId = ro.get('select id from users where email = ?', 'ow-op@test.local').id;
+  ro.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ...[
+    'ws-ow',
+    opId,
+    'owner',
+    `m_${opId.slice(0, 8)}`,
+    'manual',
+  ]);
   const backupRes = await op.post('/api/backup/runs', { scope: { kind: 'workspace', id: 'ws-ow' } });
   assert.equal(backupRes.status, 200, `backup trigger: ${JSON.stringify(backupRes.data)}`);
   for (let i = 0; i < 200; i++) {
@@ -879,6 +924,49 @@ test('89-05 overwrite route (BKRST-03): Backup Operator + exact CURRENT target n
       doc.data.projects.some(p => p.id === 'p-live'),
       'the archive project set is back',
     );
+    assert.equal(w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by, null, 'the lock released');
+  } finally {
+    await closeWorld(w, w.ro);
+  }
+});
+
+/* =====================================================================
+   CR-01 (phase 179) route cells: the overwrite live-membership gate now
+   covers workspace scope — a backup_operator who is not a member of the
+   target workspace refuses keyed restoreNoWorkspace (the SAME family the
+   project branch has ridden since BKRST-05) BEFORE the lock claim, while
+   a member operator succeeds and a Super Admin (instance-admin escape)
+   bypasses ceiling-free.
+   ===================================================================== */
+test('CR-01 (phase 179) overwrite membership gate: a non-member backup_operator refuses keyed restoreNoWorkspace with ZERO state change — workspace scope is no longer ungated', async () => {
+  const w = await bootOverwriteWorld();
+  try {
+    const outsider = await makeBackupOpRoute(w.srv, w.ro, 'ow-outsider@test.local');
+    const before = w.ro.get('select doc, revision from workspaces where id = ?', 'ws-ow');
+    const refused = await outsider.post('/api/backup/restore/overwrite', { runId: w.backupRunId, targetId: 'ws-ow', confirmName: w.targetName });
+    assert.equal(refused.status, 400, `non-member overwrite: ${JSON.stringify(refused.data)}`);
+    assert.equal(refused.data.code, 'restoreNoWorkspace', 'the SAME keyed refusal family the project branch rides');
+    assert.ok(
+      w.ro.get("select count(*) as n from audit_log where action = 'restore_refused:restoreNoWorkspace'").n >= 1,
+      'the refusal is audited',
+    );
+    assert.equal(w.ro.get("select count(*) as n from restore_runs where trigger = 'overwrite'").n, 0, 'no run row from a refused trigger');
+    assert.equal(w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by, null, 'the lock was never claimed');
+    const after = w.ro.get('select doc, revision from workspaces where id = ?', 'ws-ow');
+    assert.deepEqual(after, before, 'the target is untouched');
+  } finally {
+    await closeWorld(w, w.ro);
+  }
+});
+
+test('CR-01 (phase 179) instance-admin escape: a Super Admin who is NOT a workspace member still overwrites (the designated DR operator escape)', async () => {
+  const w = await bootOverwriteWorld();
+  try {
+    const admin = (await login(w.srv.base, ADMIN.email, ADMIN.password)).client;
+    const res = await admin.post('/api/backup/restore/overwrite', { runId: w.backupRunId, targetId: 'ws-ow', confirmName: w.targetName });
+    assert.equal(res.status, 200, `admin overwrite: ${JSON.stringify(res.data)}`);
+    const done = await pollRoute(w.ro, db => db.get("select * from restore_runs where id = ? and status = 'done'", res.data.runId) ?? null);
+    assert.equal(done.trigger, 'overwrite', 'the run lands done');
     assert.equal(w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by, null, 'the lock released');
   } finally {
     await closeWorld(w, w.ro);
@@ -1518,6 +1606,16 @@ test('89-05 overwrite route outbox gate: a done overwrite claims one restore_ale
       'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)',
       ...['ws-ob', 'outbox-ws', 'Outbox WS', '#123456', doc, 1, T, T, 0],
     );
+    /* CR-01 (phase 179): workspace-scope overwrite now needs a live
+       membership — the fixture operator is planted as the target owner. */
+    const obOpId = ro.get('select id from users where email = ?', 'ow-outbox-op@test.local').id;
+    ro.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ...[
+      'ws-ob',
+      obOpId,
+      'owner',
+      `m_${obOpId.slice(0, 8)}`,
+      'manual',
+    ]);
     const backupRes = await op.post('/api/backup/runs', { scope: { kind: 'workspace', id: 'ws-ob' } });
     assert.equal(backupRes.status, 200);
     for (let i = 0; i < 200; i++) {

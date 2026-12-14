@@ -2215,16 +2215,34 @@ export async function restoreOverwriteUnit(opts = {}) {
     /* Roster replace-with-validation (Pitfall 3 + flag 3): archive rows
        with live users (and CHECK-valid roles) replace the target roster;
        everything else skips + reports. member_id dedupe mirrors the
-       import-as-new base-then-full fallback (doc-profile continuity). */
+       import-as-new base-then-full fallback (doc-profile continuity).
+
+       CR-01 (phase 179) role ceiling: the route passes `roleCeiling` —
+       the operator's LIVE membership rank in the target workspace (the
+       route refuses non-members outright, and an instance admin carries
+       no ceiling). Roster rows whose role outranks the operator are
+       DOWNGRADED to the operator's rank and counted in the summary —
+       never silently, never dropped. An undefined ceiling (engine-level
+       callers / instance-admin operators) keeps the historical
+       uncapped behavior. */
     const ROLE_OK = new Set(['owner', 'admin', 'member', 'viewer']);
+    const ROLE_RANK_CEILING = { viewer: 1, member: 2, admin: 3, owner: 4 };
+    const RANK_ROLE_CEILING = { 1: 'viewer', 2: 'member', 3: 'admin', 4: 'owner' };
+    const ceilingRank = opts.roleCeiling && ROLE_RANK_CEILING[opts.roleCeiling] ? ROLE_RANK_CEILING[opts.roleCeiling] : null;
     const keptMemberships = [];
     let membershipsSkipped = 0;
+    let membershipsDowngraded = 0;
     const usedMemberIds = new Set();
     for (const r of arr(archiveRows.memberships)) {
       if (r?.workspace_id !== scope.id) continue;
       if (!r.user_id || !liveUserIds.has(r.user_id) || !ROLE_OK.has(r.role)) {
         membershipsSkipped += 1;
         continue;
+      }
+      let role = r.role;
+      if (ceilingRank !== null && ROLE_RANK_CEILING[role] > ceilingRank) {
+        role = RANK_ROLE_CEILING[ceilingRank];
+        membershipsDowngraded += 1;
       }
       let memberId = typeof r.member_id === 'string' && r.member_id ? r.member_id : memberBase(r.user_id);
       if (usedMemberIds.has(memberId)) memberId = `m_${r.user_id}`;
@@ -2233,16 +2251,18 @@ export async function restoreOverwriteUnit(opts = {}) {
         continue;
       }
       usedMemberIds.add(memberId);
-      keptMemberships.push({ userId: r.user_id, role: r.role, memberId, provenance: r.provenance ?? 'manual' });
+      keptMemberships.push({ userId: r.user_id, role, memberId, provenance: r.provenance ?? 'manual' });
     }
     /* Flag 3 (planner call): the triggering operator ALWAYS retains a
        membership post-overwrite — re-granted when the validated
-       replacement left them out. */
+       replacement left them out. The re-grant honors the ceiling too:
+       a viewer-rank operator is re-granted viewer, never member+. */
     let operatorRetained = keptMemberships.some(m => m.userId === operatorId);
     if (!operatorRetained) {
       let memberId = memberBase(operatorId);
       if (usedMemberIds.has(memberId)) memberId = `m_${operatorId}`;
-      keptMemberships.push({ userId: operatorId, role: 'member', memberId, provenance: 'restore' });
+      const retainedRole = ceilingRank !== null && ceilingRank < ROLE_RANK_CEILING.member ? RANK_ROLE_CEILING[ceilingRank] : 'member';
+      keptMemberships.push({ userId: operatorId, role: retainedRole, memberId, provenance: 'restore' });
       usedMemberIds.add(memberId);
       operatorRetained = true;
     }
@@ -2265,16 +2285,24 @@ export async function restoreOverwriteUnit(opts = {}) {
 
     const keptInvites = [];
     let invitesSkipped = 0;
+    let invitesDowngraded = 0;
     for (const r of arr(archiveRows.invites)) {
       if (r?.workspace_id !== scope.id) continue;
       if (!r.created_by || !liveUserIds.has(r.created_by) || !r.token_hash || !ROLE_OK.has(r.role)) {
         invitesSkipped += 1;
         continue;
       }
+      /* CR-01 ceiling: an invite's role grants on acceptance — capped at
+         the operator's rank like the membership roster, downgraded + reported. */
+      let role = r.role;
+      if (ceilingRank !== null && ROLE_RANK_CEILING[role] > ceilingRank) {
+        role = RANK_ROLE_CEILING[ceilingRank];
+        invitesDowngraded += 1;
+      }
       keptInvites.push({
         tokenHash: r.token_hash,
         email: r.email ?? null,
-        role: r.role,
+        role,
         teams: r.teams ?? null,
         createdBy: r.created_by,
         createdAt: r.created_at ?? Date.now(),
@@ -2491,9 +2519,9 @@ export async function restoreOverwriteUnit(opts = {}) {
       skipped: arr(manifest.tables)
         .filter(t => t.classification === 'operational' && t.rows > 0)
         .map(t => ({ table: t.name, rows: t.rows })),
-      memberships: { skipped: membershipsSkipped, replaced: keptMemberships.length, operatorRetained },
+      memberships: { skipped: membershipsSkipped, replaced: keptMemberships.length, operatorRetained, downgraded: membershipsDowngraded },
       teamMembers: { skipped: teamMembersSkipped, replaced: keptTeamMembers.length },
-      invites: { skipped: invitesSkipped, replaced: keptInvites.length },
+      invites: { skipped: invitesSkipped, replaced: keptInvites.length, downgraded: invitesDowngraded },
       files: { swapped: blobPlan.length, removed: removedIds.length },
     };
     const finalName = srcRow.name ?? targetRow.name;

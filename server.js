@@ -12758,20 +12758,38 @@ async function handleApi(req, res, url) {
       await auditBackupTask(user, 'restore_refused:restoreTargetMismatch');
       return fail(res, 400, 'restoreTargetMismatch', 'An overwrite needs an archive whose scope matches the target');
     }
-    /* BKRST-05 (95-04) D-05 targeting, mirroring the import-as-new
-       precedent (:9669-9683): a project overwrite needs the operator to be
-       a CURRENT member of the target workspace — a Super Admin (the same
-       isInstanceAdmin + SUPER_ACCESS authority idiom) bypasses. The lock
-       is never touched by a refused trigger. */
+    /* BKRST-05 (95-04) D-05 targeting, extended by CR-01 (phase 179): the
+       live-membership gate covers BOTH overwrite scopes. It used to sit
+       inside `if (projectScope)` only — a workspace-scope overwrite never
+       ran it, so a backup_operator who was not a member of the target
+       workspace could overwrite it and inject an attacker-authored roster
+       (the verbatim memberships.ndjson replace below in the unit) into any
+       workspace. Same idiom as the original project gate: a CURRENT member
+       — or a Super Admin (the isInstanceAdmin + SUPER_ACCESS union, the
+       designated DR operator escape) — passes; everyone else refuses keyed
+       BEFORE the lock claim. Instance-scope restores are untouched (they
+       stay Super-Admin-only upstream) and import-as-new never reads the
+       target. */
     const projectScope = scope.kind === 'project';
-    if (projectScope) {
-      const superAccess = isInstanceAdmin(user) && SUPER_ACCESS;
-      const memberOk = await db.get('select 1 from memberships where workspace_id = ? and user_id = ?', [targetId, user.id]);
-      if (!memberOk && !superAccess) {
-        await auditBackupTask(user, 'restore_refused:restoreNoWorkspace');
-        return fail(res, 400, 'restoreNoWorkspace', 'Overwriting a project needs a target workspace you are currently a member of');
-      }
+    const superAccess = isInstanceAdmin(user) && SUPER_ACCESS;
+    const memberOk = await db.get('select 1 from memberships where workspace_id = ? and user_id = ?', [targetId, user.id]);
+    if (!memberOk && !superAccess) {
+      await auditBackupTask(user, 'restore_refused:restoreNoWorkspace');
+      return fail(
+        res,
+        400,
+        'restoreNoWorkspace',
+        projectScope
+          ? 'Overwriting a project needs a target workspace you are currently a member of'
+          : 'Overwriting a workspace needs you to be a current member of that workspace',
+      );
     }
+    /* CR-01 ceiling input: the archive roster's roles are capped at the
+       operator's LIVE rank in the target workspace inside the unit
+       (export/restore.js) — never above what the caller already holds.
+       An instance admin carries no ceiling. */
+    const opMembership = memberOk ? await db.get('select role from memberships where workspace_id = ? and user_id = ?', [targetId, user.id]) : null;
+    const roleCeiling = superAccess ? null : (opMembership?.role ?? null);
     const active = getRunState();
     const exportActive = !!active && ['collecting', 'archiving', 'verifying', 'uploading'].includes(active.stage);
     if (exportActive || (await restoreLockHeld())) {
@@ -12813,6 +12831,11 @@ async function handleApi(req, res, url) {
       },
       scope: projectScope ? { kind: 'project', id: scope.id } : { kind: 'workspace', id: targetId },
       operator: { id: user.id, email: user.email },
+      /* CR-01 (phase 179): the roster ceiling rides into the unit — the
+         archive's membership/invite roles never exceed the operator's
+         live rank in the target workspace (null = instance admin, no
+         ceiling). */
+      roleCeiling: roleCeiling ?? undefined,
       targetWorkspaceId: targetId,
       targetProjectId: projectScope ? targetProjectId : undefined,
       ftpConfig: FTP.enabled ? FTP.config() : null,

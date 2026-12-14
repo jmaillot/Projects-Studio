@@ -373,7 +373,17 @@ test('89-03 list: honest dual-location rows newest-first — real local run, del
     insertRun(server, { id: 'run-running', status: 'running', uploaded: 0, filename: null, createdAt: 4000 });
     insertRun(server, { id: 'run-failed', status: 'failed', uploaded: 0, filename: null, createdAt: 5000 });
 
-    const first = await restoreOp.get('/api/backup/restore/backups');
+    /* WR-05 (phase 179): every seeded row here is instance-scope (the
+       insertRun default + the real run), so the plain restore_operator's
+       slice is the authorized EMPTY set (download-gate parity, dropped
+       never error'd); the row contracts below ride the instance-admin
+       client. */
+    const opSlice = await restoreOp.get('/api/backup/restore/backups');
+    assert.equal(opSlice.status, 200, `operator slice: ${JSON.stringify(opSlice.data)}`);
+    assert.deepEqual(opSlice.data.runs, [], 'a restore_operator sees NO instance-scope rows in the restorable list (WR-05 drop)');
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+
+    const first = await adminReader.get('/api/backup/restore/backups');
     assert.equal(first.status, 200, `list: ${JSON.stringify(first.data)}`);
     const rows = first.data.runs;
 
@@ -384,7 +394,7 @@ test('89-03 list: honest dual-location rows newest-first — real local run, del
       [...order].sort((a, b) => b - a),
       'rows are newest-first by created_at',
     );
-    const stable = await restoreOp.get('/api/backup/restore/backups');
+    const stable = await adminReader.get('/api/backup/restore/backups');
     assert.deepEqual(
       stable.data.runs.map(r => r.runId),
       rows.map(r => r.runId),

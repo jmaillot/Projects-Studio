@@ -93,7 +93,10 @@ maybeMinio('e2e 89-03: S3-located archive — list badge s3 → preview via down
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-restore-e2e-'));
   const server = await startServer({ dataDir, env: { ...S3_ENV(), S3_BUCKET: bucket } });
   try {
-    const restoreOp = await makeOp(server, 'rop-e2e@test.local', 'restore_operator');
+    /* WR-05 (phase 179): no plain restore_operator client is created —
+       every read on this instance-scope run rides the instance-admin
+       client (the WR-05 list drop + WR-04 preview refusal are pinned in
+       test/backup-routes.test.mjs and test/restore-preview.test.mjs). */
     const backupOp = await makeOp(server, 'bop-e2e@test.local', 'backup_operator');
     const done = await runManualBackup(backupOp);
     assert.ok(done.sha256 && done.filename, 'fixture sanity: completed + uploaded run');
@@ -106,8 +109,13 @@ maybeMinio('e2e 89-03: S3-located archive — list badge s3 → preview via down
     fs.rmSync(`${localArchive}.sha256`, { force: true });
 
     /* The list badge reads run-row truth ONLY: no local file + uploaded=1 → 's3'
-       — without a single ListObjectsV2 round-trip (D-89-14). */
-    const list = await restoreOp.get('/api/backup/restore/backups');
+       — without a single ListObjectsV2 round-trip (D-89-14).
+       WR-05 (phase 179): the run is instance-scope, so the list read rides
+       the INSTANCE-ADMIN client — a plain restore_operator sees no
+       instance-scope rows (download-gate parity); the s3-badge contract
+       under test is tier-independent. */
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const list = await adminReader.get('/api/backup/restore/backups');
     assert.equal(list.status, 200, `list: ${JSON.stringify(list.data)}`);
     const row = list.data.runs.find(r => r.runId === done.runId);
     assert.ok(row, 'the uploaded run is listed');
@@ -117,9 +125,8 @@ maybeMinio('e2e 89-03: S3-located archive — list badge s3 → preview via down
     /* Preview: fetched via downloadToStaged into restore-staging, sha256
        re-verified on the streaming pass, manifest-derived payload only.
        WR-04 (phase 179): the run is instance-scope, so the preview read
-       rides the INSTANCE-ADMIN client — a plain restore_operator is refused
-       backupDownloadAdminOnly. */
-    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+       rides the INSTANCE-ADMIN client (adminReader above) — a plain
+       restore_operator is refused backupDownloadAdminOnly. */
     const preview = await adminReader.get(`/api/backup/restore/preview?runId=${done.runId}`);
     assert.equal(preview.status, 200, `preview: ${JSON.stringify(preview.data)}`);
     assert.equal(preview.data.checksum, done.sha256, 'the streamed digest equals the run-row sha256 (D-89-18)');

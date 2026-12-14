@@ -476,6 +476,37 @@ test('WR-04: ?all=1 drops instance-scope rows for non-instance-admins (parity wi
   }
 });
 
+/* WR-05 (phase 179): the restorable-list route mirrors the WR-02/WR-04
+   gate — a restore_operator holding only RESTORE_USE sees NO
+   instance-scope rows (metadata dropped, never error'd, download-gate
+   parity), while the instance admin still sees them with the full render
+   payload (scope stays INTERNAL, D-14). The seeded golden rows are all
+   instance-scope, so the operator's view is the authorized empty set. */
+test('WR-05: GET /api/backup/restore/backups drops instance-scope rows for non-instance-admins (parity with the WR-02/WR-04 drops)', async () => {
+  const server = await startServer({});
+  try {
+    const op = await seedGoldenHistory(server);
+    const admin = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    /* the golden op holds backup_operator — the restore list's gate is
+       RESTORE_USE, so grant it before the read */
+    const grant = await admin.post('/api/auth/operator/instance-roles', { userId: userIdByEmail(server, 'op-golden@test.local'), role: 'restore_operator' });
+    assert.equal(grant.status, 200, `restore grant: ${JSON.stringify(grant.data)}`);
+    const opBody = (await op.get('/api/backup/restore/backups')).data;
+    assert.deepEqual(
+      opBody.runs,
+      [],
+      'a restore_operator sees NO instance-scope rows in the restorable list — metadata parity with the backupDownloadAdminOnly download refusal',
+    );
+    const adminBody = (await admin.get('/api/backup/restore/backups')).data;
+    assert.ok(adminBody.runs.length >= 1, 'the instance admin still sees the rows in the restorable list');
+    for (const r of adminBody.runs) {
+      assert.ok(!('scope' in r), 'the raw scope JSON stays INTERNAL (D-14 projection contract)');
+    }
+  } finally {
+    await server.stop();
+  }
+});
+
 /* =====================================================================
    Phase 92 (D-05) — the ?all=1 unified cross-task history variant.
    Legacy byte-identity is pinned by the golden fixture test above;
@@ -701,9 +732,14 @@ test('restore upload: a re-uploaded instance archive publishes as uploaded-<name
     assert.equal(ok.data.filename, 'uploaded-my-export.tar.gz', 'the filename carries the uploaded- prefix');
     assert.match(ok.data.runId, UUID_RE);
 
-    /* The archive really landed, and the row resolves like any local run. */
+    /* The archive really landed, and the row resolves like any local run.
+       WR-05 (phase 179): the uploaded row rides the ARCHIVE's instance
+       scope, so the list read uses the instance-admin client — a plain
+       operator sees no instance-scope rows (the WR-05 drop is pinned in
+       the dedicated test above); the location/trigger contract under
+       test here is tier-independent. */
     assert.ok(fs.existsSync(path.join(dataDir, 'backups', 'uploaded-my-export.tar.gz')), 'the uploaded archive sits in BACKUPS_DIR');
-    const list = await holder.get('/api/backup/restore/backups');
+    const list = await admin.get('/api/backup/restore/backups');
     assert.equal(list.status, 200);
     const row = list.data.runs.find(r => r.runId === ok.data.runId);
     assert.ok(row, 'the uploaded run rides the restorable list');

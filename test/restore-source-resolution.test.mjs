@@ -324,7 +324,15 @@ async function makeBackupOpAndRun(server, email, restoreOp) {
     if (Date.now() > deadline) throw new Error('run poll timeout');
     await new Promise(r => setTimeout(r, 50));
   }
-  const list = await restoreOp.get('/api/backup/restore/backups');
+  /* WR-05 (phase 179): the run is instance-scope, so the plain
+     restore_operator's slice is the authorized EMPTY set (download-gate
+     parity); the list lookup for the callers' filename + sha256 rides the
+     INSTANCE-ADMIN client — those fields are tier-independent. */
+  const opSlice = await restoreOp.get('/api/backup/restore/backups');
+  assert.equal(opSlice.status, 200, `operator slice: ${JSON.stringify(opSlice.data)}`);
+  assert.deepEqual(opSlice.data.runs, [], 'a restore_operator sees NO instance-scope rows in the restorable list (WR-05 drop)');
+  const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+  const list = await adminReader.get('/api/backup/restore/backups');
   assert.equal(list.status, 200, `list: ${JSON.stringify(list.data)}`);
   const run = list.data.runs.find(r => r.runId === post.data.runId);
   assert.ok(run, 'the completed run appears in the restore list with its filename + sha256');

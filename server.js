@@ -12274,12 +12274,38 @@ async function handleApi(req, res, url) {
       await auditBackupTask(user, 'restore_refused:restoreRoleRequired');
       return fail(res, 403, 'backupRoleRequired', 'Only a Restore Operator can list restorable backups');
     }
-    const rows = await db.all(
-      `select id, task_id, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, uploaded, ftp_uploaded, smb_uploaded, created_at
+    /* WR-05 (phase 179): `scope` is selected for ONE reason — the
+       instance-tier row filter below, mirroring legacyVisibleRows
+       (the WR-02 legacy history drop) and the WR-04 sites: the RESTORE_USE
+       gate alone does NOT cover the instance tier (a restore_operator
+       holding only RESTORE_USE passes it, but the download route still
+       refuses them an instance archive — backupDownloadAdminOnly), so the
+       metadata view must not be wider than the byte view (download-gate
+       parity). A non-instance-admin sees workspace/project rows, but
+       instance-scope rows are DROPPED, never error'd (the T-92-01
+       posture). Unparseable scope → not provably instance-tier (same
+       posture as the download gate, which refuses only
+       kind === 'instance'). The raw scope JSON stays INTERNAL (D-14
+       projection contract): the payload map below publishes an explicit
+       field list, never the raw row. */
+    const listed = await db.all(
+      `select id, task_id, scope, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, uploaded, ftp_uploaded, smb_uploaded, created_at
          from backup_runs
         where status in ('succeeded','upload_failed','deleted') or uploaded = 1
         order by created_at desc, id desc limit 50`,
     );
+    const rows = isInstanceAdmin(user)
+      ? listed
+      : listed.filter(r => {
+          let s = null;
+          try {
+            s = JSON.parse(r.scope);
+          } catch {
+            /* unparseable scope → not provably instance-tier — same posture
+               as the download gate, which refuses only kind === 'instance' */
+          }
+          return s?.kind !== 'instance';
+        });
     return json(res, 200, {
       runs: rows.map(r => ({
         runId: r.id,

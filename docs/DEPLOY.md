@@ -1174,7 +1174,8 @@ fragment into the target. The operational and credential family — `users` (wit
 `recovery_codes`, `login_challenges`, `api_keys`, `webhook_hooks` (with their plaintext
 secrets), `sessions` and `instance_roles`, along with the remaining operational tables — is
 dumped only in instance-scope archives, whose download is Super Admin only, which is why a
-scoped archive carries no credential or session material and its restore imports or overwrites
+scoped archive minted by the current release carries no credential or session **table** (its
+data tables are still dumped instance-wide — see above) and its restore imports or overwrites
 data content only. Scoped archives published before this change still contain those tables —
 they are immutable by design, since their sha256 is recorded on the run row and in the
 `.sha256` sidecar — so treat **every** scoped archive from an earlier release as **credential-bearing** — the run

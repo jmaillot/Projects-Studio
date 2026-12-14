@@ -139,11 +139,12 @@ c’est la restauration qui ne recolle que le fragment du périmètre archivé d
 famille opérationnelle et sensible (`users` avec ses hachages
 de mots de passe, `totp_factors`, `recovery_codes`, `login_challenges`, `api_keys`,
 `webhook_hooks` avec leurs secrets en clair, `sessions`, `instance_roles` et les autres tables
-opérationnelles) n’est déchargée que dans les archives de périmètre instance, dont le
-téléchargement est réservé au Super Admin — c’est pourquoi une archive de périmètre ne
-transporte aucun identifiant ni matériel de session et que sa restauration importe ou écrase
-uniquement du contenu de données. À savoir : les archives de périmètre publiées **avant** ce
-changement contiennent encore ces tables. Elles sont immuables par conception — leur sha256
+opérationnelles) n'est déchargée que dans les archives de périmètre instance, dont le
+téléchargement est réservé au Super Admin — c'est pourquoi une archive de périmètre produite
+par la version actuelle ne transporte aucune **table** d'identifiants ni de session (ses
+tables de données restent déchargées à l'échelle de l'instance — voir ci-dessus) et que sa
+restauration importe ou écrase uniquement du contenu de données. À savoir : les archives de
+périmètre publiées **avant** ce changement contiennent encore ces tables. Elles sont immuables par conception — leur sha256
 est enregistré sur la ligne du run et dans le fichier annexe `.sha256` — traitez donc TOUTE
 archive de périmètre d’une version antérieure comme **porteuse d’identifiants** — l’historique
 des runs ne distingue pas les périmètres — et traitez le partage ou la réplication de l’une

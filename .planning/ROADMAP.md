@@ -9,7 +9,7 @@
 
 ## Phases
 
-- [ ] **Phase 179: Backup Scope Filtering** — credential tables leave workspace/project-scope archives (F1 `export/backup.js:runExport.scope-blind-credential-table-dump`)
+- [x] **Phase 179: Backup Scope Filtering** — credential tables leave workspace/project-scope archives (F1 `export/backup.js:runExport.scope-blind-credential-table-dump`) (completed 2026-12-14)
 - [ ] **Phase 180: Restore Containment** — overwrite-restore validates manifest blob ids/paths inside `DATA_DIR` (F2 `export/restore.js:restoreOverwriteUnit.blob-swap-unvalidated-manifest-id`)
 - [ ] **Phase 181: MCP Gate Alignment** — MCP project/task writes enforce the REST funnel's visibility + manager/perm-tier gates (F3 `mcp.js:update_project.write-without-visibility-or-manager-gate` + sibling medium `mcp.js:create_task.content-write-skips-project-perm-tier`)
 - [ ] **Phase 182: Logo Unlink Containment** — every `logo.file` unlink site resolves and prefix-checks inside `LOGOS_DIR` (F4+F5 `server.js:handleLogoDelete.logo-unlink-uncontained`, `logo-file-unlink-path-injection`)
@@ -27,7 +27,7 @@
   3. A workspace-scope archive still restores successfully (import-as-new and overwrite) — the fix removes privilege, not function.
   4. A named regression test (manifest-content pin) fails against the pre-fix `runExport` — where a workspace-scope archive carries credential tables — and passes post-fix, so the writer and the tier comment cannot drift again.
 
-**Plans**: 2/2 plans executed
+**Plans**: 2/2 plans complete
 **Wave 1**
 - [x] 179-01-PLAN.md — writer fix at the single seam (`tablesForScope` + scoped PASS-1 loop + corrected tier comment) with the SC1/SC2 pins and the three restore skip-report re-pins (SEC-01)
 
@@ -77,7 +77,7 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 179. Backup Scope Filtering | 2/2 | In Progress|  |
+| 179. Backup Scope Filtering | 2/2 | Complete    | 2026-12-14 |
 | 180. Restore Containment | 0/0 | Not started | - |
 | 181. MCP Gate Alignment | 0/0 | Not started | - |
 | 182. Logo Unlink Containment | 0/0 | Not started | - |

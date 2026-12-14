@@ -1192,8 +1192,12 @@ is not a flat `files/<uid>` / `logos/<uid>` entry uploads and previews normally,
 workspace or project overwrite is then refused with a keyed failure — `restoreBlobEntryRejected`
 or `restoreBlobFlagMismatch` — before any file is copied; the same hostile-shape archive presented
 to an **import-as-new** restore is refused at its blob-plan stage by the same validator, and the
-keyed failure the run row carries for the extraction-path channel is `restoreEntryRejected` (the
-extraction-completeness coupling refusal class); instance disaster-recovery archives are
+keyed failure the run row carries depends on where the hostile shape bites: a declared row the
+archive cannot carry (traversal path) refuses at extraction completeness with
+`restoreArchiveIncomplete`; an archive that physically carries a traversal-named entry is refused
+during verification with `restoreEntryRejected`; extractable shape mismatches refuse at the
+blob-plan stage with `restoreBlobEntryRejected`/`restoreBlobFlagMismatch`; instance
+disaster-recovery archives are
 exempt by design, since their manifests legitimately carry `DATA_DIR`-relative ids and paths.
 
 **The legacy `node server.js --backup` CLI** — the script above — is a one-shot,

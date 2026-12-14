@@ -4,17 +4,17 @@ milestone: v3.29
 milestone_name: Security High Fixes
 current_phase: 179
 current_phase_name: Backup Scope Filtering
-status: executing
-stopped_at: Completed 179-01-PLAN.md
-last_updated: "2026-12-14T08:44:05.760Z"
+status: verifying
+stopped_at: Completed 179-02-PLAN.md
+last_updated: "2026-12-14T09:10:21.065Z"
 last_activity: 2026-12-14
 last_activity_desc: Plan 179-01 executed (SEC-01 writer fix + pins)
-state_head: 2de43742ef26a3b6759057e017631eb035a9bce2
+state_head: ce2c73923d14e0bfb3462296b280445fd776e5ae
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 2
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # STATE.md
@@ -29,7 +29,7 @@ progress:
 
 Phase: 179 (Backup Scope Filtering) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-14 — Plan 179-01 executed (SEC-01 writer fix + pins)
 
 ## Milestone Phases
@@ -70,8 +70,8 @@ Last activity: 2026-12-14 — Plan 179-01 executed (SEC-01 writer fix + pins)
 
 ## Session Continuity
 
-**Last session:** 2026-12-14T08:43:19.421Z
-**Stopped at:** Completed 179-01-PLAN.md
+**Last session:** 2026-12-14T09:09:57.521Z
+**Stopped at:** Completed 179-02-PLAN.md
 **Resume file:** None
 
 - **Last action:** Plan 179-01 executed — SEC-01 writer fix + pins (3 tasks, commits 5d6a92a6/99db5ba5/2de43742), SUMMARY written.
@@ -84,9 +84,13 @@ Last activity: 2026-12-14 — Plan 179-01 executed (SEC-01 writer fix + pins)
 |------|----------|-------|-------|
 | *(no plans executed yet this milestone)* | | | |
 | Phase 179 P01 | 10 min | 3 tasks | 3 files |
+| Phase 179 P02 | 21 min | 3 tasks | 4 files |
 
 ## Decisions
 
 - [Phase 179]: tablesForScope instance branch returns the frozen TABLES array by reference (identity-pinned in test) so the DR path is provably unchanged
 - [Phase 179]: CREDENTIAL_TABLES lives test-side only - the writer never grows a second classification list (single allow-list doctrine, export/restore.js:47-51)
 - [Phase 179]: Old-contract assertions re-pinned in the same plan/commit as the fix (project 22-table pin, three skip-report sites) so the suite is green at every commit
+- [Phase 179]: Pre-fix-shape tolerance pinned test-side: a re-widened 22-table workspace archive restores through the untouched reader (export/restore.js zero-diff), operational rows reported from the manifest, never inserted — SC3 - archives published before the fix are immutable and cannot be re-minted; tolerance must be exercised, never a reader-side branch
+- [Phase 179]: Tier boundary documented canonical-first (DEPLOY.md §9 → EN → FR wiki); pre-change scoped archives stated as credential-bearing and immutable by design — no remediation claim — T-179-07/T-179-09: the docs are the only place an operator learns what a scoped archive contains; over-claiming remediation would be false
+- [Phase 179]: SC4 recorded as a one-time manual red-then-green replay against 5d6a92a6^ (pre exit 1, post 21/21/0, backup.js restored byte-identically) — never a CI step; the verbatim 3.29.0 CHANGELOG bullet is queued in 179-02-SUMMARY.md for the milestone close — T-179-10/T-179-11: falsifiability requires mutating a tracked production file mid-run; the CHANGELOG is mechanically pinned by release-identity

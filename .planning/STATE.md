@@ -5,17 +5,16 @@ milestone_name: Security High Fixes
 current_phase: 180
 current_phase_name: Restore Containment
 status: planning
-stopped_at: Phase 179 complete, ready to plan Phase 180
-last_updated: "2026-12-14T12:54:29.230Z"
+stopped_at: Phase 180 context gathered
+last_updated: "2026-12-14T13:55:03.932Z"
 last_activity: 2026-12-14
 last_activity_desc: Phase 179 complete, transitioned to Phase 180
-state_head: c29ae3af647d85a4be52399dabe5ee4e4ccbef2d
+state_head: 14fff46e2470ea3640a88f264eeb7af36062cb1b
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 2
   completed_plans: 2
-  percent: 25
 ---
 
 # STATE.md
@@ -71,9 +70,9 @@ Last activity: 2026-12-14 — Phase 179 complete, transitioned to Phase 180
 
 ## Session Continuity
 
-**Last session:** 2026-12-14T09:09:57.521Z
-**Stopped at:** Phase 179 complete, ready to plan Phase 180
-**Resume file:** None
+**Last session:** 2026-12-14T13:55:03.888Z
+**Stopped at:** Phase 180 context gathered
+**Resume file:** .planning/phases/180-restore-containment/180-CONTEXT.md
 
 - **Last action:** Plan 179-01 executed — SEC-01 writer fix + pins (3 tasks, commits 5d6a92a6/99db5ba5/2de43742), SUMMARY written.
 - **Next action:** Execute plan 179-02 (wave 2: e2e restore cases, pre-fix compatibility pin, docs/DEPLOY.md + EN+FR wiki pair, full-suite gate) — then mark SEC-01 complete (shared with 179-02).

@@ -328,12 +328,19 @@ test('89-04 tracer: a workspace archive imports as-new with totality-validated r
   assert.ok(fs.existsSync(path.join(LOGOS_DIR, doc.logo)), 'logo blob at LOGOS_DIR/<freshId>');
   assert.equal(fs.existsSync(path.join(FILES_DIR, fgone.id)), false, 'missingBlob-flagged row restored with NO blob');
 
-  /* skip report (D-89-7): operational tables + every archive membership skipped, honestly counted */
+  /* skip report (D-89-7): every archive membership skipped, honestly counted.
+     SEC-01 (Phase 179): no operational table ships below the instance tier,
+     so nothing operational is reported - that emptiness IS the evidence the
+     tier boundary held. */
   assert.deepEqual(res.summary.memberships, { skipped: 3, inserted: 1 }, 'ALL archive memberships skipped + reported, operator inserted');
   assert.deepEqual(res.summary.teamMembers, { skipped: 1, inserted: 1 }, 'ghost team_members row skipped + reported');
   const skippedTables = Object.fromEntries(res.summary.skipped.map(s => [s.table, s.rows]));
-  assert.equal(skippedTables.users, 2, 'operational users rows counted, never inserted');
-  assert.equal(skippedTables.instance_roles, 1, 'operational instance_roles rows counted, never inserted');
+  assert.equal(skippedTables.users, undefined, 'no operational table ships below the instance tier, so users has nothing to report as skipped');
+  assert.equal(
+    skippedTables.instance_roles,
+    undefined,
+    'no operational table ships below the instance tier, so instance_roles has nothing to report as skipped',
+  );
   assert.equal(skippedTables.invites, 2, 'invites skipped + reported (both live- and ghost-referencing)');
   assert.equal((await db.all('select * from users')).length, 2, 'no users row inserted');
 
@@ -556,13 +563,16 @@ test('89-04: a project archive splices its fragment into a live target workspace
   assert.equal(runRowProj.status, 'done');
   assert.equal(runRowProj.final_name, 'Target', 'splice records the target name');
 
-  /* skip report for a PROJECT scope too (D-89-7): the instance-wide table
-     dumps ride every 86 archive — the operational rows are reported for
-     any scope, and the splice structurally cannot insert them. */
+  /* skip report for a PROJECT scope too (D-89-7; SEC-01 Phase 179): no
+     operational table ships below the instance tier, so none is reported -
+     an operational table cannot be reported as skipped when the archive
+     does not carry it, and its absence from the report is the evidence the
+     tier boundary held. `invites` is a data table reported by the import
+     unit, not an operational one. */
   const projSummary = JSON.parse(runRowProj.summary);
   const projSkipped = Object.fromEntries(projSummary.skipped.map(s => [s.table, s.rows]));
-  assert.equal(projSkipped.users, 2, 'project scope reports the operational users rows');
-  assert.equal(projSkipped.instance_roles, 1, 'project scope reports the operational instance_roles rows');
+  assert.equal(projSkipped.users, undefined, 'no operational table ships below the instance tier, so users cannot be reported as skipped');
+  assert.equal(projSkipped.instance_roles, undefined, 'no operational table ships below the instance tier, so instance_roles cannot be reported as skipped');
   assert.equal(projSkipped.invites, 2, 'project scope reports the never-restored invites');
   assert.deepEqual(
     projSummary.memberships,
@@ -586,15 +596,20 @@ test('89-04 task 3: a mixed archive yields the full summary shape { skipped: [{t
   /* the FROZEN shape — exactly these top-level keys */
   assert.deepEqual(Object.keys(res.summary).sort(), ['files', 'memberships', 'skipped', 'teamMembers'], 'the summary contract shape is frozen');
   /* every skipped entry is { table, rows } with a positive count; the
-     operational family (per the frozen TABLES classification) is complete */
+     skipped list is empty of operational tables by construction (SEC-01,
+     Phase 179: none ships below the instance tier) and carries only the
+     data table the import unit reports separately */
   for (const s of res.summary.skipped) {
     assert.deepEqual(Object.keys(s).sort(), ['rows', 'table'], `skipped entry shape: ${JSON.stringify(s)}`);
     assert.ok(Number.isInteger(s.rows) && s.rows > 0, `positive row count: ${JSON.stringify(s)}`);
   }
   const skippedTables = Object.fromEntries(res.summary.skipped.map(s => [s.table, s.rows]));
-  assert.equal(skippedTables.users, 2, 'operational users rows counted (2 live users in the archive)');
-  assert.equal(skippedTables.instance_roles, 1, 'operational instance_roles rows counted');
+  assert.equal(skippedTables.users, undefined, 'an operational table cannot be reported as skipped when the archive does not carry it');
+  assert.equal(skippedTables.instance_roles, undefined, 'an operational table cannot be reported as skipped when the archive does not carry it');
   assert.equal(skippedTables.invites, 2, 'invites (live + ghost referencers) counted');
+  /* belt-and-braces: the WHOLE map pins the new contract - it fails if anyone
+     reintroduces an operational entry or drops the invites entry */
+  assert.deepEqual(skippedTables, { invites: 2 }, 'the skip report carries only the invites data entry - the tier boundary held end to end');
   assert.deepEqual(
     res.summary.memberships,
     { skipped: 3, inserted: 1 },

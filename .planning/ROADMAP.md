@@ -45,7 +45,12 @@
   3. Legitimate restores are unchanged: workspace/project-scope archives with flat blob shapes still restore, and instance-scope manifests keep their `DATA_DIR`-relative ids/paths and still restore.
   4. A named regression test fails against the pre-fix restore path — where the traversal blob-swap write succeeds — and passes post-fix.
 
-**Plans**: TBD
+**Plans**: 2 plans
+**Wave 1**
+- [ ] 180-01-PLAN.md — the single structural gate (`blobRowShape` beside the entry regexes) called pre-flag-filter at both overwrite blob-plan builders, with the SC1 id/path/flag/flagged pins, the SC2 outside sentinel, the SC3 scoped staging-symmetry pin and the DR static slice (SEC-02)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 180-02-PLAN.md — the recorded SC4 red-then-green replay, the canonical DEPLOY.md upload/overwrite-asymmetry sentence with its EN/FR wiki pair, and the integrated gate (SEC-02)
 
 ### Phase 181: MCP Gate Alignment
 

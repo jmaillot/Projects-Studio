@@ -131,6 +131,20 @@ collision avec un projet *différent* de l’espace de travail cible est un refu
 tout déclencheur de restauration, le verrou global de restauration s’applique : une
 restauration à la fois, tous déclencheurs confondus.
 
+Les archives sont hiérarchisées par périmètre : une archive de périmètre espace de travail ou
+projet ne transporte que les quatre tables classées données (`workspaces`, `memberships`,
+`team_members` et `invites`). La famille opérationnelle et sensible (`users` avec ses hachages
+de mots de passe, `totp_factors`, `recovery_codes`, `login_challenges`, `api_keys`,
+`webhook_hooks` avec leurs secrets en clair, `sessions`, `instance_roles` et les autres tables
+opérationnelles) n’est déchargée que dans les archives de périmètre instance, dont le
+téléchargement est réservé au Super Admin — c’est pourquoi une archive de périmètre ne
+transporte aucun identifiant ni matériel de session et que sa restauration importe ou écrase
+uniquement du contenu de données. À savoir : les archives de périmètre publiées **avant** ce
+changement contiennent encore ces tables. Elles sont immuables par conception — leur sha256
+est enregistré sur la ligne du run et dans le fichier annexe `.sha256` — traitez donc toute
+archive de périmètre d’une version antérieure comme **porteuse d’identifiants** et consultez
+les runs enregistrés avant de la partager ou de la répliquer.
+
 **Le CLI historique `node server.js --backup`** — le script ci-dessus — est un dump
 one-shot de base SQLite-**uniquement** (`VACUUM INTO` vers le chemin donné). Pas de
 planification, pas de fichiers, pas de S3, pas d’historique. Gardez-le comme échappatoire

@@ -1166,6 +1166,18 @@ target workspace is a typed refusal (`restoreNameCollision`, all five locales) �
 auto-suffix. As with every restore trigger, the global restore lock applies: one restore at
 a time, across all triggers.
 
+Archives are scope-tiered. A workspace- or project-scope archive carries only the four
+data-classified tables — `workspaces`, `memberships`, `team_members` and `invites`. The
+operational and credential family — `users` (with its password hashes), `totp_factors`,
+`recovery_codes`, `login_challenges`, `api_keys`, `webhook_hooks` (with their plaintext
+secrets), `sessions` and `instance_roles`, along with the remaining operational tables — is
+dumped only in instance-scope archives, whose download is Super Admin only, which is why a
+scoped archive carries no credential or session material and its restore imports or overwrites
+data content only. Scoped archives published before this change still contain those tables —
+they are immutable by design, since their sha256 is recorded on the run row and in the
+`.sha256` sidecar — so treat a scoped archive from an earlier release as **credential-bearing**
+and review the recorded runs before sharing or mirroring it.
+
 **The legacy `node server.js --backup` CLI** — the script above — is a one-shot,
 SQLite-**only** database dump (`VACUUM INTO` into the path you give it). No schedule, no
 files, no S3, no history. Keep it as an escape hatch on legacy SQLite installs and for

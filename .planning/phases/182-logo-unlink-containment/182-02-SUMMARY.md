@@ -31,10 +31,11 @@ metrics:
   tasks: 3
 status: complete
 plan_head_before: dbe7af45d8e1ab712e199e223dd568288dcc85a9
-plan_head_after: TBD
+plan_head_after: 851195dd
 actuals:
+  tokens: 6800
   tasks: 3
-  commits: TBD
+  commits: 3
 estimate:
   tokens: 34000
 ---
@@ -158,3 +159,15 @@ None — plan executed as written. (Noted finding, not a deviation: the SC1 red 
 - `npx prettier --check docs` → exit 0.
 - `git status --porcelain -- server.js src/locales CHANGELOG.md` empty, exit 0.
 - Negative grep (member-can-set / invented-refusal-code phrasing) over all three docs files → nothing.
+
+## Commits
+
+- `1caea368` — docs(182-02): record SC4 red-then-green falsifiability replay
+- `29a6713a` — docs(182-02): state workspace-logo server-ownership contract in DEPLOY.md §8
+- `851195dd` — docs(182-02): mirror logo server-ownership claims into EN/FR settings wikis
+
+## Self-Check: PASSED
+
+- Files verified present: `docs/DEPLOY.md` (§8 sentence), `docs/wiki/en/settings.md`, `docs/wiki/fr/settings.md`, this SUMMARY.
+- Commits verified on `worktree-agent-182-02`, base `dbe7af45` — `git rev-list --count dbe7af45..HEAD` = 3.
+- `git status --porcelain` clean after all commits; no STATE.md/ROADMAP.md modifications (worktree mode).

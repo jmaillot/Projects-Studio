@@ -132,6 +132,21 @@ const patchTierPerms = dbPath => {
     const proj = id => doc.data.projects.find(p => p.id === id);
     proj('p_open').perms = { m_plain: 'Can view', m_teamviewonly: 'Can comment', m_team: 'Can edit', m_scoped: 'Can edit' };
     proj('p_publicgain').perms = { 'team:engA': 'Can view' };
+    /* [CR-01] A task template for the create_task_from_template gate cells —
+       the template path writes task+subtask trees into an EXISTING project,
+       so it must ride the same tier ladder as create_task. */
+    doc.data.templates = [
+      {
+        id: 'tpl_gate',
+        kind: 'task',
+        name: 'Gate Template',
+        body: { title: 'From template', subtasks: [] },
+        position: 0,
+        createdBy: 'm_admin',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ];
     db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), VIS_WS.id);
   } finally {
     db.close();
@@ -312,6 +327,27 @@ test('Red-C-boundary [T-181-07]: a Can-comment-tier key cannot create_task (the 
   assert.ok(text.includes('projectPermDenied'), `refusal carries the REST funnel code: ${text}`);
   assert.ok(!storedTasks().some(t => t.title === 'commenter task'), 'the task must not have landed');
   assert.ok(auditRows('mcp.create_task.error').length >= 1, 'refusal lands mcp.create_task.error');
+});
+
+test('CR-01 [T-181-09]: a Can-view-tier key cannot create_task_from_template into an existing project — refusal carries projectPermDenied', async () => {
+  /* The Red-C1 actor (m_plain, 'Can view' on p_open) is refused by
+     create_task — it must be refused by the template path too, with the SAME
+     keyed refusal shape. Pre-fix the template call SUCCEEDS (the tool only
+     checked visibility) — the failing assertion is ok === false. */
+  const before = storedTasks().length;
+  const { isError, text } = await callTool('m_plain', 'create_task_from_template', { template: 'tpl_gate', project: 'p_open' });
+  assert.equal(isError, true, 'below Can edit — create_task_from_template must refuse (create_task parity, T-181-09)');
+  assert.ok(text.includes('projectPermDenied'), `same keyed refusal shape as create_task: ${text}`);
+  assert.equal(storedTasks().length, before, 'no template task landed');
+  assert.ok(auditRows('mcp.create_task_from_template.error').length >= 1, 'refusal lands mcp.create_task_from_template.error');
+});
+
+test('CR-01 positive: a Can-edit member CAN instantiate the task template (the legitimate flow still works)', async () => {
+  const { isError, data } = await callTool('m_scoped', 'create_task_from_template', { template: 'tpl_gate', project: 'p_open' });
+  assert.equal(isError, false, `a 'Can edit' member may instantiate: ${JSON.stringify(data)}`);
+  const t = storedTasks().find(x => x.title === 'From template');
+  assert.ok(t, 'the template task landed');
+  assert.equal(t.project, 'p_open');
 });
 
 /* -------------------- tier positive cells (parity) -------------------- */

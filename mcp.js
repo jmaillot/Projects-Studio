@@ -1880,6 +1880,13 @@ export function createMcp(deps) {
         const tmpl = (Array.isArray(doc?.data?.templates) ? doc.data.templates : []).find(t => t?.id === a.template);
         if (!tmpl || tmpl.kind !== 'task') throw toolError(`Task template not found: ${a.template}`);
         const proj = await findVisibleProjectRef(ctx, a.project, doc);
+        /* [Phase 181 review CR-01] Template instantiation into an EXISTING
+           project is a content write — the exact bypass channel T-181-09
+           closes. Same birth-project tier gate as create_task (create_task's
+           own call site): the REST funnel refuses task writes below 'Can
+           edit' (server.js:2236), so the doc-PUT path refuses this identical
+           write. */
+        await requireProjectPerm(ctx, proj, 'Can edit');
         const usedKeys = new Set(
           tasksOf(doc)
             .map(x => x.key)

@@ -3287,6 +3287,19 @@ export function createMcp(deps) {
   const PROJECT_PERMS = ['Can view', 'Can comment', 'Can edit', 'Full access'];
 
   async function requireProjectPerm(ctx, p, minTier) {
+    /* [Phase 181 review WR-03] Role bypass FIRST. For a resolvable row the
+       injected dep grants owner/admin 'Full access' before any rank check
+       (server.js:1858) — mirror that ordering here, so an admin facing an
+       unresolvable stored parent is not blocked by it. The dep's own !p
+       guard (server.js:1857) runs BEFORE its bypass and answers 'Can view',
+       which would misdescribe this situation (the caller's tier is not
+       'Can view'; the parent row simply doesn't resolve — e.g. delete_comment
+       on an orphaned comment whose task was deleted). Fail closed with an
+       honest keyed refusal instead of a lying projectPermDenied. */
+    if ((ROLE_RANK[ctx.membership.role] || 0) >= ROLE_RANK.admin) return;
+    if (!p || typeof p !== 'object') {
+      throw toolError('projectParentUnresolvable: the stored parent project of this item could not be resolved (fail-closed)');
+    }
     const memberTeams = await teamsOfMember(ctx.ws.id, ctx.membership.user_id, ctx.membership);
     const tier = projectPermFor(p, ctx.membership.member_id, memberTeams, ctx.membership.role);
     if (PROJECT_PERMS.indexOf(tier) < PROJECT_PERMS.indexOf(minTier)) {

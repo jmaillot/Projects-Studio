@@ -396,6 +396,32 @@ test('WR-01: a sufficient-tier non-owner still cannot delete — ownership is ch
   assert.ok(storedComments().some(c => c.id === 'c_open_others'), 'the comment must not be deleted');
 });
 
+test('WR-03: delete_comment on an orphaned comment fails closed with the keyed projectParentUnresolvable refusal (not a lying tier refusal)', async () => {
+  /* c_orphan_team's stored parent task 't_ghost' does not exist — the stored
+     parent project cannot resolve. The dep's !p guard (server.js:1857)
+     answers 'Can view' before its admin bypass, which produced a lying
+     `projectPermDenied ... (caller tier: Can view)`; post-fix the keyed
+     refusal names the real failure and stays fail-closed. */
+  const { isError, text } = await callTool('m_team', 'delete_comment', { comment: 'c_orphan_team' });
+  assert.equal(isError, true);
+  assert.ok(text.includes('projectParentUnresolvable'), `keyed fail-closed refusal: ${text}`);
+  assert.ok(!text.includes('caller tier'), 'the refusal must not misdescribe the caller tier');
+  assert.ok(storedComments().some(c => c.id === 'c_orphan_team'), 'fail-closed — the comment is not deleted');
+  assert.ok(auditRows('mcp.delete_comment.error').length >= 1, 'refusal lands mcp.delete_comment.error');
+});
+
+test('WR-03 positive: an admin CAN delete an orphaned comment (role bypass precedes the unresolvable-parent guard)', async () => {
+  /* The injected dep grants admin 'Full access' for any resolvable row
+     (server.js:1858) — requireProjectPerm mirrors that ordering before the
+     !p check, so the admin is not blocked by an unresolvable parent. The
+     comment is c_orphan_admin's owner (m_admin) so the ownership check
+     passes too. */
+  const { isError, data } = await callTool('m_admin', 'delete_comment', { comment: 'c_orphan_admin' });
+  assert.equal(isError, false, `admin bypass mirrors the dep's resolvable-row ordering: ${JSON.stringify(data)}`);
+  assert.equal(data.deleted, true);
+  assert.ok(!storedComments().some(c => c.id === 'c_orphan_admin'), 'the orphaned comment is gone');
+});
+
 /* -------------------- tier positive cells (parity) -------------------- */
 
 test('positive: the project lead (Full access via the projectPermFor lead term) CAN create tasks', async () => {

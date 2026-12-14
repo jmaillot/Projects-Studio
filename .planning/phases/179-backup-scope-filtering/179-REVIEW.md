@@ -15,9 +15,9 @@ files_reviewed_list:
   - docs/wiki/fr/deploy-backups-restore.md
 findings:
   critical: 1
-  warning: 2
-  info: 9
-  total: 12
+  warning: 4
+  info: 10
+  total: 15
 status: findings_open
 verdict: findings_open
 ---
@@ -90,6 +90,8 @@ I found **no critical finding against the SEC-01 writer fix itself** (the writer
 **Severity — HIGH (validated):** a full defeat of an explicit workspace access-control invariant with persistent consequence — full workspace takeover including role escalation to `owner` and doc identity spoofing. Mitigated **below critical** because the principal is an admin-designated instance role (`instance_roles` grant is itself `isInstanceAdmin`-only, `server.js:10807`), not self-service or anonymous.
 **Fix:** Apply the `requireWorkspace`-equivalent live-membership check to **all** overwrite scopes (not only `projectScope`); cap archive roster `role` rows against the operator's own role; and re-check membership before the pre-restore snapshot. Do not widen the `restore_operator` principal onto this surface.
 
+> **Resolution (consolidated re-review 2026-12-14, source: 179-REVIEW-RECHECK.md).** Fixed in `66351604`: the membership read moved out of `if (projectScope)` into an unconditional block before lock claim, and archive roster roles are capped at the operator's rank. Independently re-verified end-to-end with no reachable bypass remaining (the pre-fix "snapshot also unchecked" note is closed by construction — the snapshot is not workspace-filtered, so it was never a membership oracle). Kept here as the historical record of the defect as filed.
+
 ## Warnings
 
 ### WR-01: SC3 pre-fix-compat test hashes its own crafted output — the integrity seam it mirrors is not exercised
@@ -126,6 +128,22 @@ the malformation."
 **File:** `server.js:11956` (runs-history GET), contrasted with `server.js:13094-13097` (download route gate)
 **Issue:** The download route enforces `backupDownloadAdminOnly` for `scope.kind === 'instance'` on non-`isInstanceAdmin` users (`server.js:13094-13097`), but the runs-history GET (`server.js:11956`) returns full rows for `BACKUP_MANAGE` **or** `RESTORE_USE` with **no** instance-admin filter on the legacy `taskId` branch. So a `restore_operator` (who cannot download an instance archive) still sees per-run `filename`, `sha256`, and `scope` for instance-tier runs. This is **scope leakage only, not row leakage** — metadata, no archive bytes — so it does not cross the credential boundary, but it is inconsistent with the download gate it guards.
 **Fix:** Add a one-line guard on the legacy branch reusing `isInstanceAdmin` to filter instance-scope rows for non-admins (mirroring the `13094` check).
+
+### WR-03: `docs/DEPLOY.md` still asserts a scoped archive "carries no credential or session material" — self-contradicted two sentences later
+
+**File:** `docs/DEPLOY.md:1177-1178` (and EN/FR wiki twins, `docs/wiki/en/deploy-backups-restore.md:133-134`, `docs/wiki/fr/deploy-backups-restore.md:141-143`)
+**Issue:** An accurate paragraph now states a scoped archive carries **every workspace's** rows of the four data tables ("dumped in full … cross-workspace included"), and the following sentence now says "treat **every** scoped archive from an earlier release as **credential-bearing**". Between those edits, one bullet survived verbatim and still asserts the opposite: "…which is why a scoped archive carries no credential or session material and its restore imports or overwrites data content only" (`docs/DEPLOY.md:1177-1179`). The unqualified quantifier means an operator reads it as "safe to share" for legacy archives too — immediately contradicted by the next sentence. This is the same operator-facing overstatement IN-01/IN-04 were filed to remove; the fix touched the surrounding sentences but left the offending clause untouched. EN and FR carry the identical clause, so parity is preserved but the defect is preserved with it.
+**Fix:** Scope the clause to the current tier boundary, e.g. "a scoped archive **minted by this release** carries no credential or session **table** (its data tables are still dumped instance-wide — see above) and its restore imports or overwrites data content only." Apply identically to the EN and FR wiki twins.
+
+_Source: 179-REVIEW-RECHECK.md (consolidated fix re-review, 2026-12-14); recheck ID WR-01 remapped to WR-03._
+
+### WR-04: Instance-tier metadata visible to any `restore_operator` across the history/stat/preview family — `?all=1` returns instance-scope rows, plus two sibling routes with the same gap
+
+**File:** `server.js:12005-12016` (`visible()` in the `?all=1` branch); `server.js:11716-11745` (`POST /api/backup/restore/stat`); `server.js:12422` (`POST /api/backup/restore/preview`)
+**Issue:** The `?all=1` unified cross-task branch admits instance-scope rows for any caller passing the operator gate: `if (scope.kind === 'instance') return true; // covered by the operator gate above` (`server.js:12011`). That gate is `BACKUP_MANAGE || RESTORE_USE` (`server.js:11954`), which a `restore_operator` (RESTORE_USE only) satisfies — so they receive per-run `filename`, `sha256`, `size_bytes`, `checksum_ok`, `gfs_bucket` and derived `label` for every **instance-scope** run, while the legacy `?taskId=` branches now drop exactly those rows for the same principal (`server.js:12096-12104`) and `/api/backup/download` refuses the archive with `backupDownloadAdminOnly` (`server.js:13141-13144`). Two sibling routes expose the same gap to the same principal: `POST /api/backup/restore/stat` (`server.js:11728`) reads run rows by id with **no** `isInstanceAdmin` filter — an existence oracle for an instance archive plus its stored filename; `POST /api/backup/restore/preview` (`server.js:12422`) returns `manifest.scope` and manifest-derived `tables` for an instance-scope archive. Metadata-only (no bytes) — same blast radius as WR-02, hence warning not critical — but the two history surfaces now disagree, and the WR-02 parity comment (`server.js:12086-12096`) reads as if the whole history surface is gated.
+**Fix:** Mirror the legacy filter in the `?all=1` branch (`if (scope.kind === 'instance') return isInstanceAdmin(user);`), and explicitly decide the stat/preview question — either add `if (scopeRow?.kind === 'instance' && !isInstanceAdmin(user)) return fail(res, 403, 'backupDownloadAdminOnly', …)` after the run-row read, or record a decision that instance-archive manifest metadata is allowed for `restore_operator` and say so in the WR-02 comment and docs.
+
+_Source: 179-REVIEW-RECHECK.md (consolidated fix re-review, 2026-12-14); recheck ID WR-02 remapped to WR-04; consolidates the recheck's sibling-route detail section._
 
 ## Info
 
@@ -223,6 +241,15 @@ that shares a name across files (or runs two cases in-process) would collide sil
 
 **File:** `server.js:16130` (`sweepStaleRestoreStaging()` at boot)
 **Issue:** Staging trees are only swept at boot, so a crashed preview/restore can leave staged blobs on disk indefinitely. Not route-reachable (served only through the authenticated download route, which streams from run-row truth, and there is no directory listing), so this is a persistence/accidental-exposure wart rather than a live leak — but it becomes a real exposure if `DATA_DIR` is ever served, backed up, or shared.
+
+### IN-10: WR-01's tar entry-set self-check pins set membership, not entry order — the `manifest.json`-first re-tar contract is unenforced
+
+**File:** `test/restore-import.test.mjs:574-580` (new self-check), `test/restore-import.test.mjs:568-572` (re-tar), `export/restore.js:363-383` (`readArchiveEntries`, no entry-0 assertion)
+**Issue:** The WR-01 fix re-reads the crafted archive with `tar -tzf` and asserts `tarNames.has(t.path ?? \`${t.name}.ndjson\`)` for every manifest table — a genuine improvement, verified wired (mutating a manifest `path` makes it fail, so it is not a tautology). But it is a **set** membership test: an *ordering* swap (same names, different sequence) still passes. `extractArchive` does not compare manifest order to archive order and extracts a reordered tar cleanly; per-entry integrity is enforced against the manifest, so a name-preserving reorder is tolerated. Separately, the re-tar's stated `manifest.json`-first (entry-0) contract is asserted nowhere: `readArchiveEntries` has no entry-0 check and the SC3 case only needs *some* `manifest.json` entry for `streamVerifyArchive`. Swapping the first two crafted entries keeps the case green.
+**Fix:** Pin order as well as membership — assert `tarList[0] === 'manifest.json'` and `assert.deepEqual(tarList.filter(n => declared.includes(n)), declared)` (manifest order) after the existing check.
+**Note:** Not exploitable — the crafted tar is self-hashed via `expectedSha256: sha256Hex(crafted)`, so this is a test-only fixture gap. Filed because WR-01's fix advertises the swap scenario as closed, and the ordering variant is not.
+
+_Source: 179-REVIEW-RECHECK.md (consolidated fix re-review, 2026-12-14); recheck ID IN-01 remapped to IN-10._
 
 ---
 

@@ -1007,7 +1007,8 @@ export function createMcp(deps) {
       },
     },
     update_project: {
-      description: 'Update a project: name, description, dates (start/due), or lifecycle status (planning/active/risk/hold/complete).',
+      description:
+        'Update a project: name, description, dates (start/due), or lifecycle status (planning/active/risk/hold/complete). lead/teams are manager-owned: a non-manager call succeeds but lead/teams stay pinned to the stored values (REST parity, server.js:2350).',
       write: true,
       schema: {
         project: { t: 's', req: true },
@@ -1047,23 +1048,32 @@ export function createMcp(deps) {
           if (a.due !== undefined) p.due = a.due;
           if (a.icon !== undefined) p.icon = a.icon;
           if (a.color !== undefined) p.color = a.color;
-          /* Phase 181 (SEC-03, T-181-03): lead/teams are manager-owned (REST
-             pin semantics, server.js:2350). The gate wraps the WHOLE block
-             BEFORE resolveAssignee — a refused call neither mutates p.members
-             nor resolves the assignee, so the implicit member-add only fires
-             for callers who passed the manager gate. */
-          if (a.lead !== undefined || a.teams !== undefined) requireProjectManager(ctx, p);
-          if (a.lead !== undefined) {
-            const lead = a.lead ? await resolveAssignee(ctx, a.lead) : null;
-            if (lead && !p.members.includes(lead)) p.members.push(lead); // normalizeProjects convention: lead ∈ members
-            p.lead = lead;
+          /* Phase 181 (SEC-03, T-181-03) + [review WR-02]: lead/teams are
+             manager-owned — REST PIN semantics (server.js:2350–2361): a
+             non-manager's manager-owned fields are silently pinned to the
+             stored values while the rest of the call still applies (REST
+             applies the rename and pins the lead; no wholesale rollback).
+             The lead block is skipped entirely, so the implicit member-add
+             never fires for a non-manager either. */
+          if ((a.lead !== undefined || a.teams !== undefined) && isProjectManager(ctx, p)) {
+            if (a.lead !== undefined) {
+              const lead = a.lead ? await resolveAssignee(ctx, a.lead) : null;
+              if (lead && !p.members.includes(lead)) p.members.push(lead); // normalizeProjects convention: lead ∈ members
+              p.lead = lead;
+            }
+            if (a.teams !== undefined) {
+              const knownTeams = new Set((Array.isArray(d?.data?.teams) ? d.data.teams : []).map(t => t?.id).filter(Boolean));
+              const teams = [...new Set(a.teams.map(t => String(t).slice(0, 40)))];
+              if (teams.some(t => !knownTeams.has(t))) throw toolError('teams[] contains an unknown team id — see list_teams');
+              p.teams = teams;
+            }
           }
-          if (a.teams !== undefined) {
-            const knownTeams = new Set((Array.isArray(d?.data?.teams) ? d.data.teams : []).map(t => t?.id).filter(Boolean));
-            const teams = [...new Set(a.teams.map(t => String(t).slice(0, 40)))];
-            if (teams.some(t => !knownTeams.has(t))) throw toolError('teams[] contains an unknown team id — see list_teams');
-            p.teams = teams;
-          }
+          /* [WR-02] Non-manager branch: nothing to do — the stored p.lead /
+             p.teams simply stay (the REST pin), exactly like server.js:2350–2361
+             copies prev.private/members/perms/lead/teams/allowInviteGuests
+             back over a non-manager PUT. update_project exposes only
+             lead/teams of that manager-owned set, so pinning them covers
+             every manager-owned field this tool writes. */
           result = {
             id: p.id,
             key: p.key,
@@ -3260,9 +3270,11 @@ export function createMcp(deps) {
 
   /* Same rule as the web client (store.js canManageProject): workspace
      admin/owner, or lead of the project. */
+  const isProjectManager = (ctx, p) =>
+    (ROLE_RANK[ctx.membership.role] || 0) >= ROLE_RANK.admin || (p.lead && p.lead === ctx.membership.member_id);
+
   const requireProjectManager = (ctx, p) => {
-    if ((ROLE_RANK[ctx.membership.role] || 0) >= ROLE_RANK.admin) return;
-    if (p.lead && p.lead === ctx.membership.member_id) return;
+    if (isProjectManager(ctx, p)) return;
     throw toolError('Only the project lead or a workspace admin can manage this project');
   };
 

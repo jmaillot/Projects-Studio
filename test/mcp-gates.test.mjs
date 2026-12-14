@@ -232,33 +232,33 @@ test('Red-A3 [T-181-02]: restore_project on a hidden ARCHIVED project refuses �
 
 /* ------------------------- Red-B cells (SC2) ------------------------- */
 
-test('Red-B1 [T-181-03]: a non-manager cannot set lead — refusal + stored lead/members byte-identical (no implicit member-add)', async () => {
+test('Red-B1 [T-181-03] [WR-02]: a non-manager MIXED call pins lead and applies the rest — REST pin semantics (server.js:2350–2361)', async () => {
   /* m_team READS p_teamshare (live engA team link, D-50-5) but its lead is
-     m_admin — m_team does not manage it. Pre-fix the call succeeds and the
-     victim lands in p.members. */
+     m_admin — m_team does not manage it. REST pins the manager-owned fields
+     and still applies the caller's other edits in the same request; MCP
+     mirrors that exactly: the call SUCCEEDS, the rename lands, and the lead
+     (plus the implicit member-add at the old mcp.js:1045) stays pinned to
+     the stored values. Pre-181 the call succeeded AND re-pointed the lead. */
   const before = storedProject('p_teamshare');
   assert.deepEqual(before.members, ['m_admin']);
   assert.equal(before.lead, 'm_admin');
+  assert.equal(before.name, 'Team Share');
 
-  const { isError, text } = await callTool('m_team', 'update_project', { project: 'p_teamshare', lead: 'm_plain' });
-  assert.equal(isError, true, 'lead/teams are manager-owned — the manager gate must refuse');
-  assert.match(text, /project lead or a workspace admin/i, 'the refusal names the manager requirement');
-
+  const { isError, data } = await callTool('m_team', 'update_project', { project: 'p_teamshare', name: 'Team Share Mixed Pin', lead: 'm_plain' });
+  assert.equal(isError, false, 'REST pin semantics: the mixed call succeeds — no wholesale rollback');
+  assert.equal(data.updated, true);
   const after = storedProject('p_teamshare');
-  assert.equal(after.lead, 'm_admin', 'stored lead pinned (REST pin semantics, server.js:2350)');
-  assert.deepEqual(after.members, ['m_admin'], 'stored members byte-identical — the implicit member-add must NOT fire for a refused lead');
-  assert.ok(auditRows('mcp.update_project.error').length >= 1, 'refusal lands mcp.update_project.error');
+  assert.equal(after.name, 'Team Share Mixed Pin', 'the non-manager-owned field applied');
+  assert.equal(after.lead, 'm_admin', 'stored lead pinned (REST pin semantics, server.js:2350–2361)');
+  assert.deepEqual(after.members, ['m_admin'], 'stored members byte-identical — the implicit member-add must NOT fire for a pinned lead');
 });
 
-test('Red-B2 [T-181-03]: a non-manager cannot set teams — refusal + stored teams unchanged', async () => {
-  const before = storedProject('p_teamshare');
-  assert.deepEqual(before.teams, ['engA']);
-
-  const { isError, text } = await callTool('m_team', 'update_project', { project: 'p_teamshare', teams: ['scopedTeam'] });
-  assert.equal(isError, true, 'teams are manager-owned — the manager gate must refuse');
-  assert.match(text, /project lead or a workspace admin/i);
-
-  assert.deepEqual(storedProject('p_teamshare').teams, ['engA'], 'stored teams pinned');
+test('Red-B2 [T-181-03] [WR-02]: a non-manager teams call succeeds with teams pinned to the stored values', async () => {
+  const { isError, data } = await callTool('m_team', 'update_project', { project: 'p_teamshare', teams: ['scopedTeam'] });
+  assert.equal(isError, false, 'REST pin semantics: the call succeeds — manager-owned teams pinned');
+  assert.equal(data.updated, true);
+  const after = storedProject('p_teamshare');
+  assert.deepEqual(after.teams, ['engA'], 'stored teams pinned — a stale non-manager PUT can never silently revoke a team link');
 });
 
 /* ------------------------ Red-C cells (SC3/SC4, F-3) ------------------------ */

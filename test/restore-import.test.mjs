@@ -555,19 +555,33 @@ test('SEC-01: a pre-fix workspace archive (22-table manifest) still imports as-n
       'the fixture genuinely carries the 18 operational entries the pre-fix writer dumped',
     );
 
-    // re-tar: manifest.json first (entry 0 contract), then every other FILE
-    // entry (directories are never entries — the writer emits files only)
-    const entryNames = ['manifest.json'];
+    // re-tar: manifest.json first (entry 0 contract), then every table file
+    // IN MANIFEST ORDER (IN-10, phase 179 — the writer's re-tar contract:
+    // export/backup.js's tar loop consumes manifest.tables verbatim), then
+    // any other FILE entry (directories are never entries — the writer
+    // emits files only)
+    const declared = manifest.tables.map(t => t.path ?? `${t.name}.ndjson`);
+    const entryNames = ['manifest.json', ...declared];
+    const seen = new Set(entryNames);
     const walk = dir => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         if (e.isDirectory()) walk(path.join(dir, e.name));
-        else entryNames.push(path.relative(into, path.join(dir, e.name)));
+        else {
+          const rel = path.relative(into, path.join(dir, e.name));
+          if (!seen.has(rel)) {
+            seen.add(rel);
+            entryNames.push(rel);
+          }
+        }
       }
     };
     for (const top of fs.readdirSync(into, { withFileTypes: true })) {
       if (top.name === 'manifest.json') continue;
       if (top.isDirectory()) walk(path.join(into, top.name));
-      else entryNames.push(top.name);
+      else if (!seen.has(top.name)) {
+        seen.add(top.name);
+        entryNames.push(top.name);
+      }
     }
     execFileSync('tar', ['czf', crafted, '--format=ustar', '-C', into, ...entryNames]);
 
@@ -577,8 +591,21 @@ test('SEC-01: a pre-fix workspace archive (22-table manifest) still imports as-n
        very file (expectedSha256: sha256Hex(crafted)), so its sha256 gate is
        guaranteed to pass regardless of what the re-tar carried; without this
        pin a re-tar bug that swapped or dropped a table file would sail
-       through as "reader tolerated the legacy shape". */
-    const tarNames = new Set(execFileSync('tar', ['tzf', crafted], { encoding: 'utf8' }).trim().split('\n'));
+       through as "reader tolerated the legacy shape".
+       IN-10 (phase 179): membership alone cannot catch an ORDERING swap —
+       extractArchive does not compare manifest order to archive order, and
+       per-entry integrity is enforced against the manifest, so a
+       name-preserving reorder would sail through. Pin the writer's re-tar
+       contract ORDER too: entry 0 is manifest.json, and the table entries
+       follow in the manifest's declared order. */
+    const tarList = execFileSync('tar', ['tzf', crafted], { encoding: 'utf8' }).trim().split('\n');
+    assert.equal(tarList[0], 'manifest.json', 'the re-tar keeps the writer entry-0 contract (manifest.json first)');
+    assert.deepEqual(
+      tarList.filter(n => declared.includes(n)),
+      declared,
+      'the re-tar emits every manifest table in manifest order — an ordering swap is a fixture bug',
+    );
+    const tarNames = new Set(tarList);
     for (const t of manifest.tables) {
       assert.ok(tarNames.has(t.path ?? `${t.name}.ndjson`), `fixture tar must carry ${t.name}.ndjson — the integrity seam stays exercised`);
     }

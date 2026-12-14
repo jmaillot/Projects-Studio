@@ -25,7 +25,10 @@
   2. An instance-scope (Super Admin tier) archive still carries the full table set — the DR path is byte-for-byte unchanged in capability.
   3. A workspace-scope archive still restores successfully (import-as-new and overwrite) — the fix removes privilege, not function.
   4. A named regression test (manifest-content pin) fails against the pre-fix `runExport` — where a workspace-scope archive carries credential tables — and passes post-fix, so the writer and the tier comment cannot drift again.
-**Plans**: TBD
+**Plans**: 2 plans
+
+- [ ] 179-01-PLAN.md — writer fix at the single seam (`tablesForScope` + scoped PASS-1 loop + corrected tier comment) with the SC1/SC2 pins and the three restore skip-report re-pins (SEC-01)
+- [ ] 179-02-PLAN.md — pre-fix-shape archive compatibility case, canonical DEPLOY.md tier-boundary paragraph with its EN/FR wiki pair, and the recorded SC4 red-then-green replay plus the integrated gate (SEC-01)
 
 ### Phase 180: Restore Containment
 **Goal**: An overwrite-restore cannot be steered by an archive-controlled manifest into writing outside `DATA_DIR` — every workspace/project-scope blob swap validates flat id/path shapes at one structural gate that all consumers inherit (finding fingerprint `export/restore.js:restoreOverwriteUnit.blob-swap-unvalidated-manifest-id`).

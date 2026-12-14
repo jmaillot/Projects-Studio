@@ -189,8 +189,11 @@ test('SEC-01: a workspace-scope archive carries data-classification tables only 
     const run = await backup.runExport({ kind: 'workspace', id: 'ws1' });
     assert.equal(run.ok, true, `runExport failed: ${run.error}`);
     /* extraction lands in a SIBLING of DATA_DIR, never inside it - the
-       instance walk must not pick up extraction debris */
-    const into = path.join(DATA_DIR, '..', 'projects-studio-backup-extract-sec01');
+       instance walk must not pick up extraction debris. IN-07 (phase 179):
+       the dir name is UNIQUE per run (randomUUID) so a crashed predecessor
+       or a parallel suite shard can never collide with — or silently
+       REUSE — a stale extraction. */
+    const into = path.join(DATA_DIR, '..', `projects-studio-backup-extract-sec01-${crypto.randomUUID()}`);
     extractArchive(archivePath(run), into);
     try {
       const manifest = JSON.parse(fs.readFileSync(path.join(into, 'manifest.json'), 'utf8'));
@@ -236,7 +239,9 @@ test('SEC-01: an instance-scope archive still carries the full 22-table set (DR 
   return (async () => {
     const run = await backup.runExport({ kind: 'instance' });
     assert.equal(run.ok, true, `runExport failed: ${run.error}`);
-    const into = path.join(DATA_DIR, '..', 'projects-studio-backup-extract-sec01-inst');
+    /* IN-07 (phase 179): unique-per-run extraction dir (see the SEC-01
+       workspace case above) — never reuse a stale sibling. */
+    const into = path.join(DATA_DIR, '..', `projects-studio-backup-extract-sec01-inst-${crypto.randomUUID()}`);
     extractArchive(archivePath(run), into);
     try {
       const manifest = JSON.parse(fs.readFileSync(path.join(into, 'manifest.json'), 'utf8'));

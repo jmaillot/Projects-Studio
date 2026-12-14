@@ -571,6 +571,18 @@ test('SEC-01: a pre-fix workspace archive (22-table manifest) still imports as-n
     }
     execFileSync('tar', ['czf', crafted, '--format=ustar', '-C', into, ...entryNames]);
 
+    /* WR-01 (phase 179) fixture self-check: re-read the crafted tar at the
+       tar level and pin its entry-name set — every manifest-declared table
+       MUST be present as its `.ndjson` entry. The restore below hashes this
+       very file (expectedSha256: sha256Hex(crafted)), so its sha256 gate is
+       guaranteed to pass regardless of what the re-tar carried; without this
+       pin a re-tar bug that swapped or dropped a table file would sail
+       through as "reader tolerated the legacy shape". */
+    const tarNames = new Set(execFileSync('tar', ['tzf', crafted], { encoding: 'utf8' }).trim().split('\n'));
+    for (const t of manifest.tables) {
+      assert.ok(tarNames.has(t.path ?? `${t.name}.ndjson`), `fixture tar must carry ${t.name}.ndjson — the integrity seam stays exercised`);
+    }
+
     const before = await workspaceCount();
     const res = await restore.restoreImportAsNew({
       runId: 'run-prefix',

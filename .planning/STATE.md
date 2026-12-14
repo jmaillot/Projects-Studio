@@ -4,17 +4,17 @@ milestone: v3.29
 milestone_name: Security High Fixes
 current_phase: 179
 current_phase_name: Backup Scope Filtering
-status: planning
-stopped_at: ROADMAP.md + STATE.md written for v3.29
-last_updated: "2026-12-14T08:26:14.787Z"
+status: executing
+stopped_at: Completed 179-01-PLAN.md
+last_updated: "2026-12-14T08:44:05.760Z"
 last_activity: 2026-12-14
-last_activity_desc: v3.29 roadmap created (4 phases, 5/5 requirements mapped)
-state_head: ef0314b7ded98cb819e6bbfff9d3d794d64d18f1
+last_activity_desc: Plan 179-01 executed (SEC-01 writer fix + pins)
+state_head: 2de43742ef26a3b6759057e017631eb035a9bce2
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 2
-  completed_plans: 0
+  completed_plans: 1
 ---
 
 # STATE.md
@@ -23,14 +23,14 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 179 — Backup Scope Filtering (first of 4)
+**Current focus:** Phase 179 — Backup Scope Filtering
 
 ## Current Position
 
-Phase: 179 (Backup Scope Filtering) — READY TO EXECUTE
-Plan: —
-Status: Roadmap created, awaiting `/gsd-plan-phase 179`
-Last activity: 2026-12-14 — v3.29 roadmap created (4 phases, 5/5 requirements mapped)
+Phase: 179 (Backup Scope Filtering) — EXECUTING
+Plan: 2 of 2
+Status: Ready to execute
+Last activity: 2026-12-14 — Plan 179-01 executed (SEC-01 writer fix + pins)
 
 ## Milestone Phases
 
@@ -70,12 +70,12 @@ Last activity: 2026-12-14 — v3.29 roadmap created (4 phases, 5/5 requirements 
 
 ## Session Continuity
 
-**Last session:** 2026-12-14 (roadmap creation)
-**Stopped at:** ROADMAP.md + STATE.md written for v3.29
+**Last session:** 2026-12-14T08:43:19.421Z
+**Stopped at:** Completed 179-01-PLAN.md
 **Resume file:** None
 
-- **Last action:** Roadmap created — 4 phases (179–182) covering SEC-01..SEC-05, traceability updated in REQUIREMENTS.md.
-- **Next action:** `/gsd-plan-phase 179`
+- **Last action:** Plan 179-01 executed — SEC-01 writer fix + pins (3 tasks, commits 5d6a92a6/99db5ba5/2de43742), SUMMARY written.
+- **Next action:** Execute plan 179-02 (wave 2: e2e restore cases, pre-fix compatibility pin, docs/DEPLOY.md + EN+FR wiki pair, full-suite gate) — then mark SEC-01 complete (shared with 179-02).
 - **Full context:** `.planning/ROADMAP.md` · `~/security-audit-skill/Projects-Studio/run-1/FINDINGS-DETAIL.md`
 
 ## Performance Metrics
@@ -83,3 +83,10 @@ Last activity: 2026-12-14 — v3.29 roadmap created (4 phases, 5/5 requirements 
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | *(no plans executed yet this milestone)* | | | |
+| Phase 179 P01 | 10 min | 3 tasks | 3 files |
+
+## Decisions
+
+- [Phase 179]: tablesForScope instance branch returns the frozen TABLES array by reference (identity-pinned in test) so the DR path is provably unchanged
+- [Phase 179]: CREDENTIAL_TABLES lives test-side only - the writer never grows a second classification list (single allow-list doctrine, export/restore.js:47-51)
+- [Phase 179]: Old-contract assertions re-pinned in the same plan/commit as the fix (project 22-table pin, three skip-report sites) so the suite is green at every commit

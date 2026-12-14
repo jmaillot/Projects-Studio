@@ -27,9 +27,9 @@
   3. A workspace-scope archive still restores successfully (import-as-new and overwrite) — the fix removes privilege, not function.
   4. A named regression test (manifest-content pin) fails against the pre-fix `runExport` — where a workspace-scope archive carries credential tables — and passes post-fix, so the writer and the tier comment cannot drift again.
 
-**Plans**: 2 plans
+**Plans**: 1/2 plans executed
 **Wave 1**
-- [ ] 179-01-PLAN.md — writer fix at the single seam (`tablesForScope` + scoped PASS-1 loop + corrected tier comment) with the SC1/SC2 pins and the three restore skip-report re-pins (SEC-01)
+- [x] 179-01-PLAN.md — writer fix at the single seam (`tablesForScope` + scoped PASS-1 loop + corrected tier comment) with the SC1/SC2 pins and the three restore skip-report re-pins (SEC-01)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 179-02-PLAN.md — pre-fix-shape archive compatibility case, canonical DEPLOY.md tier-boundary paragraph with its EN/FR wiki pair, and the recorded SC4 red-then-green replay plus the integrated gate (SEC-01)
@@ -77,7 +77,7 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 179. Backup Scope Filtering | 0/0 | Not started | - |
+| 179. Backup Scope Filtering | 1/2 | In Progress|  |
 | 180. Restore Containment | 0/0 | Not started | - |
 | 181. MCP Gate Alignment | 0/0 | Not started | - |
 | 182. Logo Unlink Containment | 0/0 | Not started | - |

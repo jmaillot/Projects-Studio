@@ -78,8 +78,9 @@ async function inviteMember(server, admin) {
 /* THE plant channel (research §Code Examples): a non-admin member PUTs a
    snapshot whose doc carries data.logo = { file: <traversal>, ... } through
    PUT /api/workspaces/:slug — mergeClientDoc wholesale-clones it into the
-   stored doc. Asserts the plant took (pre-fix the funnel accepts it — this
-   doubles as proof the injection channel exists). */
+   stored doc. Asserts the PUT is accepted (the channel is reachable).
+   NOTE: after the SC3 pin (Task 3) the planted value no longer LANDS —
+   the returned response doubles as proof the pin closed the channel. */
 async function plantLogoViaDocPut(memberClient, file, extraDoc = {}) {
   const ws = await memberClient.get('/api/workspaces/acme');
   assert.equal(ws.status, 200);
@@ -88,6 +89,21 @@ async function plantLogoViaDocPut(memberClient, file, extraDoc = {}) {
   const res = await memberClient.put('/api/workspaces/acme', { revision: ws.data.revision, doc });
   assert.equal(res.status, 200, `plant PUT failed: ${JSON.stringify(res.data)}`);
   return res;
+}
+
+/* Post-pin SC1 vehicle: the doc-PUT channel is CLOSED (the SC3 pin), so a
+   hostile `logo.file` can only exist in a stored doc as a LEGACY value
+   (threat model: "legacy stored docs -> runtime"). Write one directly —
+   the resolver must refuse it at unlink time regardless of how it got
+   there (forward-only posture, no migration). */
+function plantStoredLogoViaDb(server, file, slug = 'acme') {
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where slug = ?').get(slug);
+    const doc = JSON.parse(row.doc);
+    doc.data = { ...(doc.data || {}), logo: { file, ext: 'png', uploaded_at: 1 } };
+    db.prepare('update workspaces set doc = ? where id = (select id from workspaces where slug = ?)').run(JSON.stringify(doc), slug);
+  });
+  assert.deepEqual(storedLogo(server, slug)?.file, file, 'the hostile legacy value is stored');
 }
 
 /* The stored doc, read from the DB (clients never receive data.logo —
@@ -123,8 +139,13 @@ test('SEC-05 SC1-delete: planted traversal logo.file via doc-PUT does not delete
     const admin = await login(server.base, ADMIN.email, ADMIN.password);
     const member = await inviteMember(server, admin);
     await plantLogoViaDocPut(member.client, sent.traversal);
+    /* The SC3 pin closed the doc-PUT channel; the resolver is exercised
+       against the hostile value as a LEGACY stored doc. */
+    assert.equal(storedLogo(server), null, 'the pin kept the planted value out of the stored doc');
+    plantStoredLogoViaDb(server, sent.traversal);
 
-    /* The delete route keeps its today contract: OK + fresh revision. */
+    /* The delete route keeps its today contract: OK + fresh revision
+       (the contained refusal skips the unlink silently — no new code). */
     const del = await admin.client.del('/w/acme/logo');
     assert.equal(del.status, 200, `delete failed: ${JSON.stringify(del.data)}`);
     assert.equal(del.data.ok, true);
@@ -144,6 +165,8 @@ test('SEC-05 SC1-replace: planted traversal logo.file does not delete the sentin
     const admin = await login(server.base, ADMIN.email, ADMIN.password);
     const member = await inviteMember(server, admin);
     await plantLogoViaDocPut(member.client, sent.traversal);
+    assert.equal(storedLogo(server), null, 'the pin kept the planted value out of the stored doc');
+    plantStoredLogoViaDb(server, sent.traversal);
 
     /* Replace path: the upload unlinks the PREVIOUS logo.file. */
     const up = await postLogo(server.base, admin.client.cookie(), PNG_BYTES);
@@ -167,6 +190,8 @@ test('SEC-05 SC1-workspace-delete: planted traversal logo.file does not delete t
     const admin = await login(server.base, ADMIN.email, ADMIN.password);
     const member = await inviteMember(server, admin);
     await plantLogoViaDocPut(member.client, sent.traversal);
+    assert.equal(storedLogo(server), null, 'the pin kept the planted value out of the stored doc');
+    plantStoredLogoViaDb(server, sent.traversal);
 
     const del = await admin.client.del('/api/workspaces/acme');
     assert.equal(del.status, 200, `workspace delete failed: ${JSON.stringify(del.data)}`);
@@ -186,6 +211,8 @@ test('SEC-05 SC1-governance-delete: planted traversal logo.file does not delete 
     const admin = await login(server.base, ADMIN.email, ADMIN.password);
     const member = await inviteMember(server, admin);
     await plantLogoViaDocPut(member.client, sent.traversal);
+    assert.equal(storedLogo(server), null, 'the pin kept the planted value out of the stored doc');
+    plantStoredLogoViaDb(server, sent.traversal);
 
     /* Operator governance delete (test/governance.test.mjs flow): every
        member needs a disposition — release the owner. */

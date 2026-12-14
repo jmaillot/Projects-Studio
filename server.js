@@ -5536,6 +5536,12 @@ async function docFromClient(incoming, stored, ws, role, membership, refusals = 
       /* refusal logging is best-effort */
     }
   }
+  /* SEC-05 SC3: the logo reference is server-owned — only the /w/:slug/logo
+     routes write it. A client doc-PUT can neither introduce nor re-point it;
+     a client snapshot that omits it keeps the stored value (pin, never strip:
+     docForClient never ships data.logo, so a strip would wipe legitimate
+     logos on the next ordinary sync — Pitfall 1). */
+  next.data.logo = stored?.data?.logo || undefined;
   delete next.data.workspaces;
   next.data.me = null;
   next.data.ws = { name: ws.name, url: ws.slug, c: ws.color || '#1D1C1A', brand: true };

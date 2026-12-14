@@ -281,7 +281,13 @@ test('a sweep fire during an active run records skipped_overlap and never starts
        operator-visible truth through the same connection that wrote the row.
        The late next_run_at read below stays withDb — it rides seconds of
        subsequent commits after release and has never flaked there. */
-    const history = await op.get(`/api/backup/runs?taskId=${id}`);
+    /* WR-02 (phase 179): the task is instance-scope, so the legacy history
+       read rides an INSTANCE-ADMIN client (the download-gate parity the
+       route now mirrors — a plain backup_operator no longer sees
+       instance-tier run rows; parity itself is pinned in
+       test/backup-routes.test.mjs). */
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const history = await adminReader.get(`/api/backup/runs?taskId=${id}`);
     assert.equal(history.status, 200, `history: ${JSON.stringify(history.data)}`);
     const rows = history.data.runs;
     assert.equal(rows.length, 1, 'exactly one row for the refused fire');

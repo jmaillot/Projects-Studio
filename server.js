@@ -12081,12 +12081,36 @@ async function handleApi(req, res, url) {
        instance tier is enforced server-side (download route), so the
        payload carries only the derived location flag — uploaded rides along
        as the honest tier input, checksum fields arrive with task 3. */
+    /* WR-02 (phase 179): the legacy history reads select `scope` for ONE
+       reason — mirroring the download route's instance-tier gate
+       (server.js:13094): a non-instance-admin operator (a restore_operator
+       holding RESTORE_USE, say) sees workspace/project run rows but
+       instance-scope rows are DROPPED — the metadata parity with the
+       backupDownloadAdminOnly download refusal. Dropped, never error'd
+       (the T-92-01 posture). The raw scope JSON stays INTERNAL (D-14
+       projection contract) — historyChrome strips it before publishing. */
+    const legacyVisibleRows = rows => {
+      if (isInstanceAdmin(user)) return rows;
+      return rows.filter(r => {
+        let s = null;
+        try {
+          s = JSON.parse(r.scope);
+        } catch {
+          /* unparseable scope → not provably instance-tier — same posture
+             as the download gate, which refuses only kind === 'instance' */
+        }
+        return s?.kind !== 'instance';
+      });
+    };
     const historyChrome = rows =>
       rows.map(r => {
+        /* WR-02: `scope` is filter-input only and is stripped here — never
+           published (D-14 projection contract). */
+        const { scope: _internal, ...pub } = r;
+        void _internal;
         /* 2026-11-26 reveal (see the list site): mirror flags ride pub —
            the 96-02 never-published ruling superseded by the owner UAT
            report (single-value badge masked the mirrors). */
-        const { ...pub } = r;
         return {
           ...pub,
           location: destLocation(r),
@@ -12094,9 +12118,9 @@ async function handleApi(req, res, url) {
       });
     if (taskId === 'manual') {
       const rows = await db.all(
-        'select id, task_id, uploaded, ftp_uploaded, smb_uploaded, remote_pruned, checksum_ok, checksum_checked_at, missing_blob_count, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at from backup_runs where task_id is null order by created_at desc, id desc limit 50',
+        'select id, task_id, scope, uploaded, ftp_uploaded, smb_uploaded, remote_pruned, checksum_ok, checksum_checked_at, missing_blob_count, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at from backup_runs where task_id is null order by created_at desc, id desc limit 50',
       );
-      return json(res, 200, { runs: historyChrome(rows) });
+      return json(res, 200, { runs: historyChrome(legacyVisibleRows(rows)) });
     }
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(taskId)) return fail(res, 404, 'taskNotFound', 'That backup task does not exist');
     const task = await db.get('select id, retention_daily, retention_weekly, retention_monthly, retention_yearly from backup_tasks where id = ?', [taskId]);
@@ -12117,11 +12141,11 @@ async function handleApi(req, res, url) {
     ]);
     const kept = succeededAsc.length ? gfsKeptPositions(task, succeededAsc) : null;
     const rows = await db.all(
-      'select id, task_id, uploaded, ftp_uploaded, smb_uploaded, remote_pruned, checksum_ok, checksum_checked_at, missing_blob_count, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at from backup_runs where task_id = ? order by created_at desc, id desc limit 50',
+      'select id, task_id, scope, uploaded, ftp_uploaded, smb_uploaded, remote_pruned, checksum_ok, checksum_checked_at, missing_blob_count, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at from backup_runs where task_id = ? order by created_at desc, id desc limit 50',
       [taskId],
     );
     return json(res, 200, {
-      runs: historyChrome(rows).map(r => {
+      runs: historyChrome(legacyVisibleRows(rows)).map(r => {
         const kp = kept?.get(r.id);
         return kp ? { ...r, keptPosition: kp } : r;
       }),

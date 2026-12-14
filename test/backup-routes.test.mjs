@@ -424,6 +424,34 @@ test('POST /api/backup/tasks no longer refuses backupNotConfigured — Phase 87 
   }
 });
 
+/* WR-02 (phase 179): the legacy history reads mirror the download route's
+   instance-tier gate (server.js backupDownloadAdminOnly) — a non-instance-
+   admin operator sees NO instance-scope run rows (metadata dropped, never
+   error'd), the raw scope JSON never leaves (D-14), and an instance admin
+   still sees everything. */
+test('WR-02: legacy GET /api/backup/runs drops instance-scope rows for non-instance-admins (download-gate parity)', async () => {
+  const server = await startServer({});
+  try {
+    const op = await seedGoldenHistory(server);
+    const admin = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    for (const q of ['taskId=task-golden-1', 'taskId=manual']) {
+      const opBody = (await op.get(`/api/backup/runs?${q}`)).data;
+      assert.deepEqual(
+        opBody.runs,
+        [],
+        `a backup_operator sees NO instance-scope rows (${q}) — metadata parity with the backupDownloadAdminOnly download refusal`,
+      );
+      const adminBody = (await admin.get(`/api/backup/runs?${q}`)).data;
+      assert.ok(adminBody.runs.length >= 1, `the instance admin still sees the rows (${q})`);
+      for (const r of adminBody.runs) {
+        assert.ok(!('scope' in r), 'the raw scope JSON stays INTERNAL (D-14 projection contract) — filter input only, never published');
+      }
+    }
+  } finally {
+    await server.stop();
+  }
+});
+
 /* =====================================================================
    Phase 92 (D-05) — the ?all=1 unified cross-task history variant.
    Legacy byte-identity is pinned by the golden fixture test above;

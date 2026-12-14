@@ -239,8 +239,15 @@ test('runs payload: exactly ONE new key remote_pruned — every existing key byt
       'label',
       'keptPosition',
     ]);
-    const body = (await op.get(`/api/backup/runs?taskId=${taskId}`)).data;
-    const manualBody = (await op.get('/api/backup/runs?taskId=manual')).data;
+    /* WR-02 (phase 179): the tasks are instance-scope, so the legacy key-set
+       read rides an INSTANCE-ADMIN client — a plain backup_operator no
+       longer sees instance-tier run rows (the route's download-gate parity;
+       parity itself is pinned in test/backup-routes.test.mjs). Reading as
+       the admin keeps this golden key-set assertion live (non-vacuous). */
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const body = (await adminReader.get(`/api/backup/runs?taskId=${taskId}`)).data;
+    const manualBody = (await adminReader.get('/api/backup/runs?taskId=manual')).data;
+    assert.ok(body.runs.length >= 1, 'the instance admin sees the seeded run (non-vacuous golden key-set read)');
     for (const run of body.runs) {
       assert.equal(run.remote_pruned, 0, 'the new key is present and defaults to 0');
       const unexpected = Object.keys(run).filter(k => !golden.has(k));

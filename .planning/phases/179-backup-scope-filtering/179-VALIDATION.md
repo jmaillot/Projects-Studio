@@ -48,7 +48,7 @@ Task IDs are assigned by the planner; the SC→test map below is the contract ev
 | SC2 | instance archive manifest === `TABLES` verbatim (22, order included) | unit | `node --test test/backup-export.test.mjs` | ❌ new case (moved from `:119`) | ⬜ pending |
 | SC3 (import) | a post-fix workspace archive imports as-new `ok:true`, doc content intact | integration | `node --test test/restore-import.test.mjs` | ✅ existing cases, ❌ 3 assertions re-pinned | ⬜ pending |
 | SC3 (overwrite) | a post-fix workspace and project archive overwrites `ok:true` | integration | `node --test test/restore-overwrite.test.mjs` | ✅ existing — must stay green untouched | ⬜ pending |
-| SC3 (named e2e) | export → preview → import → restored | e2e (in-process) | `node --test test/backup-restore-fullcycle-e2e.test.mjs` | ✅ file exists, ❌ new named case | ⬜ pending |
+| SC3 (named e2e) | export → preview → import → restored | integration (**substituted** — see Wave 0) | `node --test test/restore-import.test.mjs` | ✅ substituted home — fullcycle file is env-gated skip in default CI (PATTERNS Hand-Off Note 3); restore-overwrite suite (40 real `runExport` archives) co-covers SC3 | ⬜ pending |
 | SC4 | the pin fails pre-fix, passes post-fix | falsifiability | manual procedure (see Manual-Only) | — | ⬜ pending |
 | (compat) | a pre-fix 22-table workspace archive still imports | integration | `node --test test/restore-import.test.mjs` | ❌ new case (research Open Question 2) | ⬜ pending |
 | (unchanged) | dual-engine manifest parity | opt-in | `node --test test/pg-matrix.test.mjs` | ✅ existing — asserts equality only, unaffected | ⬜ pending |
@@ -63,7 +63,7 @@ Task IDs are assigned by the planner; the SC→test map below is the contract ev
 - [ ] `test/backup-export.test.mjs` — **rewrite**: `:119` 22-table assertion moves to the instance case; project-scope case asserts 4 data tables
 - [ ] `test/backup-export.test.mjs` — **new**: SC1 workspace pin (+ project twin), the `tablesForScope` unit pin, the SC2 instance-verbatim pin, and a tar-entry assertion (`manifest.json` + exactly 4 `<table>.ndjson` + scoped blobs)
 - [ ] `test/restore-import.test.mjs` — **re-pin**: `:335-337`, `:564-566`, `:590-597` to the new skip-report contract; keep every negative row-count assertion
-- [ ] `test/backup-restore-fullcycle-e2e.test.mjs` — **new**: the named export→import criterion-3 case
+- [x] ~~`test/backup-restore-fullcycle-e2e.test.mjs` — new named export→import criterion-3 case~~ **SUBSTITUTED** (checker advisory 2, accepted): the file is `test.skip` unless `POSTGRES_TEST_URL && MINIO_TEST_URL` (`:54-57`), so a case there proves nothing in the default gate (PATTERNS Hand-Off Note 3). The named export→import case lives in `test/restore-import.test.mjs`; `test/restore-overwrite.test.mjs` (40 cases minting real `runExport` archives) co-covers SC3 unchanged.
 - [ ] `test/restore-import.test.mjs` — **new (recommended)**: pre-fix-shape compatibility case (research Open Question 2)
 - No framework install, no shared-fixture work — `test/backup-export.test.mjs`'s `DATA_DIR` + `freshDb()` harness (`:20-79`) already provides everything
 

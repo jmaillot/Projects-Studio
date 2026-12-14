@@ -2023,6 +2023,9 @@ export function createMcp(deps) {
         canWrite(ctx);
         const doc = await loadDoc(ctx.ws);
         const proj = await findVisibleProjectRef(ctx, a.project, doc);
+        /* [Phase 181, T-181-07] Content-tier gate: the argument project is the
+           row's birth project — checked directly (CR-01). */
+        await requireProjectPerm(ctx, proj, 'Can edit');
         if (a.assignee) a.assignee = await resolveAssignee(ctx, a.assignee);
         const tasks = tasksOf(doc);
         const maxOrder = tasks.reduce((max, x) => Math.max(max, Number(x.order) || 0), 0);
@@ -2090,6 +2093,9 @@ export function createMcp(deps) {
           const t = tasks.find(x => x?.id === a.id);
           if (!t || t.archived) throw toolError(`Task not found: ${a.id}`);
           if (!(await readableProjectIds(ctx, d)).has(t.project)) throw toolError(`Task not found: ${a.id}`);
+          /* [Phase 181, T-181-07] Tier gate on the STORED parent project
+             (CR-01: stored parent wins; fail closed if unresolvable). */
+          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === t.project), 'Can edit');
           if (a.title !== undefined && a.title.trim() !== t.title) {
             logActivity(d, ctx, 'renamed', t, { kind: 'renamedTo', value: a.title.trim() });
             t.title = a.title.trim();
@@ -2150,6 +2156,8 @@ export function createMcp(deps) {
           const t = tasks.find(x => x?.id === a.id);
           if (!t || t.archived) throw toolError(`Task not found: ${a.id}`);
           if (!(await readableProjectIds(ctx, d)).has(t.project)) throw toolError(`Task not found: ${a.id}`);
+          /* [Phase 181, T-181-07] Tier gate on the STORED parent project (CR-01). */
+          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === t.project), 'Can edit');
           const from = t.status || 'todo';
           if (from !== a.status) {
             logActivity(d, ctx, a.status === 'done' ? 'completed' : 'moved', t, { kind: 'statusMoved', from, to: a.status });
@@ -2169,6 +2177,9 @@ export function createMcp(deps) {
         canWrite(ctx);
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.task, doc);
+        /* [Phase 181, T-181-08] Tier gate on the comment's STORED parent
+           project at 'Can comment' (server.js:2264–2265 parity). */
+        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can comment');
         const comment = { id: uid('c'), task: t.id, by: ctx.membership.member_id || null, at: now(), text: a.text.trim(), re: {} };
         await writeDoc(ctx.ws, async d => {
           d.data.comments = Array.isArray(d.data.comments) ? d.data.comments : [];
@@ -2186,6 +2197,8 @@ export function createMcp(deps) {
         canWrite(ctx);
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.task, doc);
+        /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
+        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
         const sub = { id: uid(), title: a.title.trim(), done: false };
         await writeDoc(ctx.ws, async d => {
           const live = tasksOf(d).find(x => x.id === t.id);
@@ -2209,6 +2222,8 @@ export function createMcp(deps) {
         canWrite(ctx);
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.task, doc);
+        /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
+        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
         let result = null;
         await writeDoc(ctx.ws, async d => {
           const live = tasksOf(d).find(x => x.id === t.id);
@@ -2234,6 +2249,8 @@ export function createMcp(deps) {
         canWrite(ctx);
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.task, doc);
+        /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
+        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
         const ids = new Set(tasksOf(doc).map(x => x.id));
         for (const dep of a.deps) {
           if (!ids.has(dep)) throw toolError(`Unknown task id in deps: ${dep}`);
@@ -2261,6 +2278,8 @@ export function createMcp(deps) {
         canWrite(ctx);
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.id, doc);
+        /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
+        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
         const leadId = a.assignee ? await resolveAssignee(ctx, a.assignee) : null;
         let result = null;
         await writeDoc(ctx.ws, async d => {
@@ -2306,6 +2325,8 @@ export function createMcp(deps) {
           const t = tasksOf(d).find(x => x?.id === a.id);
           if (!t) throw toolError(`Task not found: ${a.id}`);
           if (!(await readableProjectIds(ctx, d)).has(t.project)) throw toolError(`Task not found: ${a.id}`);
+          /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
+          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === t.project), 'Can edit');
           if (!t.archived) {
             t.archived = true;
             t.archivedAt = now();
@@ -2326,6 +2347,8 @@ export function createMcp(deps) {
           const t = tasks.find(x => x?.id === a.id && x.archived);
           if (!t) throw toolError(`Archived task not found: ${a.id}`);
           if (!(await readableProjectIds(ctx, d)).has(t.project)) throw toolError(`Task not found: ${a.id}`);
+          /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
+          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === t.project), 'Can edit');
           t.archived = false;
           t.archivedAt = null;
           logActivity(d, ctx, 'restored', t, {});
@@ -2545,6 +2568,8 @@ export function createMcp(deps) {
         canWrite(ctx);
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.task, doc);
+        /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
+        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
         let result = null;
         await writeDoc(ctx.ws, async d => {
           const live = tasksOf(d).find(x => x.id === t.id);
@@ -2570,6 +2595,8 @@ export function createMcp(deps) {
         canWrite(ctx);
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.task, doc);
+        /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
+        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
         await writeDoc(ctx.ws, async d => {
           const live = tasksOf(d).find(x => x.id === t.id);
           const s = (Array.isArray(live.subtasks) ? live.subtasks : []).find(x => x.id === a.subtask);
@@ -2599,6 +2626,8 @@ export function createMcp(deps) {
           const live = tasksOf(d).find(x => x.id === a.id);
           if (!live) throw toolError(`Task not found: ${a.id}`);
           if (!(await readableProjectIds(ctx, d)).has(live.project)) throw toolError(`Task not found: ${a.id}`);
+          /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
+          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === live.project), 'Can edit');
           const column = tasksOf(d)
             .filter(x => !x.archived && x.project === live.project && (x.status || 'todo') === (live.status || 'todo') && x.id !== live.id)
             .sort((x, y) => (Number(x.order) || 0) - (Number(y.order) || 0));
@@ -2634,6 +2663,10 @@ export function createMcp(deps) {
           const c = comments.find(x => x?.id === a.comment);
           if (!c) throw toolError(`Comment not found: ${a.comment}`);
           if (c.by !== ctx.membership.member_id) throw toolError('Only your own comments can be deleted');
+          /* [Phase 181, T-181-08] Tier gate on the comment's STORED parent
+             project at 'Can comment' (server.js:2264–2265 parity). */
+          const pt = tasksOf(d).find(x => x.id === c?.task);
+          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === pt?.project), 'Can comment');
           d.data.comments = comments.filter(x => x !== c);
         });
         return { deleted: true };
@@ -2677,6 +2710,15 @@ export function createMcp(deps) {
           return t;
         });
         if (!items.length) throw toolError('tasks[] must not be empty');
+        /* [Phase 181, T-181-09] Per-item tier check (Pitfall 5): every item's
+           birth project — the shared resolved row — must be ≥ 'Can edit'. The
+           first denial fails the whole call with the REST refusal key
+           (single-response MCP shape), mirroring the REST refusal-array
+           posture (server.js:2313). */
+        for (const item of items) {
+          await requireProjectPerm(ctx, proj, 'Can edit');
+          void item;
+        }
         const assignees = new Map();
         for (const it of items) {
           if (it.assignee && !assignees.has(it.assignee)) assignees.set(it.assignee, await resolveAssignee(ctx, it.assignee));
@@ -3204,6 +3246,22 @@ export function createMcp(deps) {
     if (p.lead && p.lead === ctx.membership.member_id) return;
     throw toolError('Only the project lead or a workspace admin can manage this project');
   };
+
+  /* [Phase 181, SEC-03, T-181-13] Content-tier ladder. The ONLY rank literal
+     here — a verbatim mirror of server.js:1854's PROJECT_PERMS (drift pinned
+     by test/perm-drift.test.mjs). The tier itself comes from the INJECTED
+     projectPermFor dep (createMcp deps ← server.js:15970): the server's own
+     ladder, never a second implementation. memberTeams resolve through the
+     injected teamsOfMember (team_members by user_id ∩ p.teams — Pitfall 3). */
+  const PROJECT_PERMS = ['Can view', 'Can comment', 'Can edit', 'Full access'];
+
+  async function requireProjectPerm(ctx, p, minTier) {
+    const memberTeams = await teamsOfMember(ctx.ws.id, ctx.membership.user_id, ctx.membership);
+    const tier = projectPermFor(p, ctx.membership.member_id, memberTeams, ctx.membership.role);
+    if (PROJECT_PERMS.indexOf(tier) < PROJECT_PERMS.indexOf(minTier)) {
+      throw toolError(`projectPermDenied: task/comment writes on this project require ${minTier} (caller tier: ${tier})`);
+    }
+  }
 
   /* --------------------------- JSON-RPC core ----------------------------- */
   function jsonRpcResult(id, result) {

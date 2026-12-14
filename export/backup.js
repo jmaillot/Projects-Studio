@@ -141,9 +141,10 @@ export const TABLES = Object.freeze([
    (export/restore.js:83-85 — the ALLOWED_TABLE_NAMES construction is the
    enforcing single allow-list source of truth, never a second
    classification table; the :47-51 block is its doctrine comment). The
-   instance branch returns TABLES itself on purpose - identical order,
-   identical 22 entries, identical archive content, so the DR capability
-   is provably unchanged. ---- */
+   instance branch returns TABLES itself on purpose - identical table set,
+   order and capability, so the DR capability is provably unchanged (the
+   bytes still differ per run: manifest.createdAt and the uniquified
+   filename). ---- */
 export function tablesForScope(kind) {
   if (kind === 'instance') return TABLES;
   if (kind === 'workspace' || kind === 'project') return TABLES.filter(t => t.classification === 'data');

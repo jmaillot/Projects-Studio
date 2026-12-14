@@ -226,16 +226,17 @@ test('positive: a non-manager member CAN update a non-manager-owned field (name)
 test('positive: the project lead (manager via lead, not admin) CAN set lead/teams on a project it manages', async () => {
   /* m_plain leads p_membershare. Setting lead to m_team must resolve the
      assignee, apply the member-add convention (lead ∈ members) and store. */
+  const teams = await callTool('m_plain', 'update_project', { project: 'p_membershare', teams: ['engA'] });
+  assert.equal(teams.isError, false, 'a manager can set teams');
+  assert.deepEqual(storedProject('p_membershare').teams, ['engA']);
+  /* Lead LAST: setting lead transfers management, so the teams edit must run
+     while m_plain is still the manager. */
   const { isError, data } = await callTool('m_plain', 'update_project', { project: 'p_membershare', lead: 'm_team' });
   assert.equal(isError, false, 'a manager can set lead');
   assert.equal(data.updated, true);
   const after = storedProject('p_membershare');
   assert.equal(after.lead, 'm_team');
   assert.ok(after.members.includes('m_team'), 'the implicit member-add fires for a MANAGER-chosen lead (normalizeProjects convention: lead ∈ members)');
-
-  const teams = await callTool('m_plain', 'update_project', { project: 'p_membershare', teams: ['engA'] });
-  assert.equal(teams.isError, false, 'a manager can set teams');
-  assert.deepEqual(storedProject('p_membershare').teams, ['engA']);
 });
 
 test('positive: a legitimate archive → restore round-trip on a visible project still works (restore stays reachable post-fix)', async () => {

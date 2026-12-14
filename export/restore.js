@@ -86,6 +86,43 @@ const ALLOWED_TABLE_NAMES = Object.freeze(new Set(TABLES.map(t => t.name)));
 const FILE_ENTRY_RE = /^files\/([A-Za-z0-9_-]{1,64})$/; // flat blob layout (86 A6)
 const LOGO_ENTRY_RE = /^logos\/([A-Za-z0-9_-]{1,64})$/; // logo blobs carry the same uid shape
 
+/* ---- SEC-02 (Phase 180, T-180-01..05): the scoped blob manifest-row
+   shape gate. Extraction is entry-name-gated, but the overwrite blob
+   SWAP trusts manifest.files[].id/.path/.logo — pure attacker input by
+   the time they reach path.join. This predicate refuses any row whose
+   id is not a flat uid (probed THROUGH FILE_ENTRY_RE — the single
+   allow-list, never a second declaration), whose path is not exactly
+   files/<uid> or logos/<uid>, whose path uid disagrees with its id, or
+   whose prefix disagrees with its logo flag (the cross-destination
+   sneak channel). Returns the validated { prefix, id } every copy
+   source, staging path and swap destination is then derived from —
+   nothing downstream touches row.path / row.logo / String(row.id).
+   Scoped overwrite call sites ONLY: instance DR manifests legitimately
+   carry DATA_DIR-relative ids (files/f-old, projects.db) and MUST NOT
+   consult this gate. ---- */
+function blobRowShape(row) {
+  const label = typeof row?.name === 'string' ? row.name : String(row?.id ?? '');
+  const reject = (reason, why) => {
+    throw keyed('restoreBlobEntryRejected', `restore: blob row "${label}" ${why} (${reason})`, { reason, name: label });
+  };
+  if (typeof row?.id !== 'string' || !FILE_ENTRY_RE.test(`files/${row.id}`)) {
+    reject('badBlobId', 'carries an id that is not a flat 1-64 char [A-Za-z0-9_-] uid');
+  }
+  const filesMatch = FILE_ENTRY_RE.exec(row.path);
+  const logosMatch = LOGO_ENTRY_RE.exec(row.path);
+  const resolved = filesMatch ? { prefix: 'files', id: filesMatch[1] } : logosMatch ? { prefix: 'logos', id: logosMatch[1] } : null;
+  if (!resolved) reject('badBlobPath', 'carries a path that is not exactly files/<uid> or logos/<uid>');
+  if (resolved.id !== row.id) reject('badBlobPath', 'carries a path whose uid disagrees with its id');
+  if ((resolved.prefix === 'logos') !== (row.logo === true)) {
+    throw keyed(
+      'restoreBlobFlagMismatch',
+      `restore: blob row "${label}" carries a ${resolved.prefix}/ path but logo=${JSON.stringify(row.logo)} — prefix and flag must agree`,
+      { reason: 'prefixFlagMismatch', name: label, prefix: resolved.prefix },
+    );
+  }
+  return { prefix: resolved.prefix, id: resolved.id };
+}
+
 /* Keyed refusal — every refusal crossing the API boundary carries a
    stable .code (+ optional structured extras) for fail() mapping. */
 function keyed(code, message, extra = {}) {
@@ -2346,15 +2383,28 @@ export async function restoreOverwriteUnit(opts = {}) {
     await emitRestoreEvent({ kind: 'update', runId, stage: 'restoring' });
     const dataDir = path.dirname(dirs.filesDir);
     swapDir = path.join(dataDir, `restore-swap-${runId}`);
+
+    /* SEC-02 (Phase 180, T-180-01/04): validate EVERY manifest row
+       through blobRowShape BEFORE the flag filter — a hostile shape is a
+       hostile archive regardless of flagged status, and attaching a flag
+       key must not launder a hostile id out of the gate. The loop sits
+       ABOVE the swap subdirectory creations (T-180-12): a refused
+       manifest creates no restore-swap-<runId>/ tree at all. src/stage/
+       dest are derived ONLY from the validated { prefix, id } — never
+       from row.path, row.logo or String(row.id) (T-180-01/03/05). */
+    const stagedFiles = [];
+    for (const row of arr(manifest.files)) {
+      const shape = blobRowShape(row);
+      if (isFlaggedRow(row)) continue;
+      stagedFiles.push({ row, shape });
+    }
+    const newIds = new Set(stagedFiles.map(({ shape }) => shape.id));
     fs.mkdirSync(path.join(swapDir, 'files'), { recursive: true });
     fs.mkdirSync(path.join(swapDir, 'logos'), { recursive: true });
-
-    const stagedFiles = (manifest.files ?? []).filter(f => !isFlaggedRow(f));
-    const newIds = new Set(stagedFiles.map(f => String(f.id)));
-    const blobPlan = stagedFiles.map(row => ({
-      src: path.join(stagingDir, row.path),
-      stage: path.join(swapDir, 'files', String(row.id)),
-      dest: path.join(row.logo ? dirs.logosDir : dirs.filesDir, String(row.id)),
+    const blobPlan = stagedFiles.map(({ shape }) => ({
+      src: path.join(stagingDir, shape.prefix, shape.id),
+      stage: path.join(swapDir, shape.prefix, shape.id),
+      dest: path.join(shape.prefix === 'logos' ? dirs.logosDir : dirs.filesDir, shape.id),
     }));
     for (const b of blobPlan) fs.copyFileSync(b.src, b.stage); // staging (BACKUPS_DIR fs) → DATA_DIR temp: copy, never rename (Pitfall 1)
 

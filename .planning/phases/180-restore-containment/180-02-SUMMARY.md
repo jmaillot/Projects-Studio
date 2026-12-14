@@ -135,8 +135,66 @@ git status --porcelain -- export/restore.js → empty, exit 0
 
 **Observation:** the bit assertion was SC1's `result.ok === false` id-channel check (`true !== false` — the pre-fix unit reported `ok: true` and completed the overwrite), and the path-channel case's outside-`DATA_DIR` `readdirSync` observed `esc-probe`, matching research's §"The measured pre-fix escape" exactly. No discrepancy: both halves of SC4 are proven — red on a content-verified pre-fix tree, green on the fixed tree.
 
-## Replay discrepancy
+## Canonical sentence — four-claim source table
 
-None — the pre-fix revision was resolved by content and verified pre-fix at source level (count 0, child non-zero, re-asserted 0 after checkout), and the observed pre-fix behaviour matched research's measured output.
+| # | Claim | Source actually read | Verified |
+|---|-------|----------------------|----------|
+| a | Shape is checked when an overwrite **consumes** the archive, not at upload | `server.js:12400-12428` — the upload route runs only `streamVerifyArchive` (structural, name-only manifest check) then publishes; no blob-shape gate | ✓ |
+| b | An archive whose manifest lists a non-flat blob id/path uploads and previews normally | same upload route — any parseable manifest passes and lands as a `succeeded` `backup_runs` row | ✓ |
+| c | The overwrite is then refused with a keyed failure (`restoreBlobEntryRejected` / `restoreBlobFlagMismatch`) before any file is copied | `export/restore.js:103-122` (`blobRowShape`) invoked at both scoped blob-plan builders (`:1831` workspace, `:2417` project) before staging copies; refusal flows through `failWith` into `restore_runs.error` | ✓ |
+| d | Instance disaster-recovery archives are exempt by design (manifests legitimately carry `DATA_DIR`-relative ids/paths) | `export/restore.js` — the validator's only call sites are `:1831` and `:2417`; `restoreInstanceUnit`'s path-keyed lookup (`:3143` region) never calls it (pinned by 180-01's static slices + NCALL=3) | ✓ |
 
-<!-- gsd:sections-pending -->
+No claim was deleted; none added beyond the four.
+
+## Mirror parity — canonical / EN / FR claim table
+
+| Claim | canonical `docs/DEPLOY.md` | EN wiki | FR wiki |
+|-------|:---:|:---:|:---:|
+| Shape validated at overwrite consumption, not at upload | ✓ | ✓ | ✓ |
+| Non-flat id/path archive uploads and previews normally | ✓ | ✓ | ✓ |
+| Overwrite refused keyed (`restoreBlobEntryRejected` / `restoreBlobFlagMismatch`) before any copy | ✓ | ✓ | ✓ |
+| Instance-DR exemption (DATA_DIR-relative ids/paths by design) | ✓ | ✓ | ✓ |
+
+Neither mirror asserts an upload-time rejection; both keep the code identifiers backticked and untranslated.
+
+## Measured Results
+
+| Check | Value |
+|---|---|
+| Pre-fix resolution (content) | `66351604` grep count `0`; child `b358b3a3` count `1` |
+| Pre-fix suite | 10 tests / 0 pass / **10 fail** (id-channel `true !== false`; `esc-probe` outside `DATA_DIR`) |
+| Restored suite | 10 tests / 10 pass / 0 fail |
+| sha256 before / after | equal — `76ea3b00cb2a9dac6502217d7aa5e713982fd6cf0bbefd9fd553593dc33a40c0` |
+| `node --test test/wiki-*.test.mjs` | 200 / 200 / 0 |
+| `node --test test/error-codes.test.mjs` | 24 / 24 / 0 |
+| `npx prettier --check docs` | pass |
+| `git status --porcelain` on `export/restore.js`, `CHANGELOG.md`, `src/locales` | empty |
+
+## Deviations from Plan
+
+1. **[Rule 3 - environment] `node_modules` missing in the worktree.** As in plan 180-01 (deviation 3): the wiki and error-codes suites boot the server and failed with `ERR_MODULE_NOT_FOUND` (`@office-kit/xlsx`). Fixed verification-side only — symlinked the main checkout's `node_modules` into the worktree (untracked, removed with the worktree). No dependency installed or changed; both suites then pass.
+
+## Known Stubs
+
+None.
+
+## Auth Gates
+
+None.
+
+## Queued release bullet (apply to `CHANGELOG.md` at milestone close, never in-phase)
+
+```markdown
+- Containment: a workspace or project overwrite restore now validates every manifest blob row
+  (flat id, exact `files/<uid>` / `logos/<uid>` path, path-uid agreement, prefix⇄logo-flag
+  agreement) and refuses with `restoreBlobEntryRejected` or `restoreBlobFlagMismatch` before any
+  file is copied — closing a manifest-id traversal write above `DATA_DIR`. Uploads still accept
+  shape-hostile archives by design; the refusal surfaces in the failed run row. Instance
+  disaster-recovery restores are unaffected.
+```
+
+## Self-Check: PASSED
+
+- Commits: 8ecec493 (Task 1 — replay transcript), 37108f85 (Task 2 — DEPLOY §9), Task 3 — wiki mirrors + SUMMARY (this commit) — all verified present via `git log`.
+- Files: `docs/DEPLOY.md`, `docs/wiki/en/deploy-backups-restore.md`, `docs/wiki/fr/deploy-backups-restore.md`, this SUMMARY — all tracked, all committed.
+- `export/restore.js` byte-identical to HEAD (`git status --porcelain` empty); no CI/CHANGELOG/locale change.

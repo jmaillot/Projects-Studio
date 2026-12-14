@@ -148,7 +148,14 @@ périmètre publiées **avant** ce changement contiennent encore ces tables. Ell
 est enregistré sur la ligne du run et dans le fichier annexe `.sha256` — traitez donc TOUTE
 archive de périmètre d’une version antérieure comme **porteuse d’identifiants** — l’historique
 des runs ne distingue pas les périmètres — et traitez le partage ou la réplication de l’une
-d’elles comme une décision de divulgation à prendre sciemment.
+d’elles comme une décision de divulgation à prendre sciemment. La forme des identifiants de blobs n'est
+validée que lorsque l'écrasement **consomme** l'archive, jamais au déchargement : une archive
+dont le manifeste porte un id ou un chemin de blob qui n'est pas une entrée plate
+`files/<uid>` / `logos/<uid>` se décharge et se prévisualise normalement, et son écrasement
+d'espace de travail ou de projet est ensuite refusé par un échec à clé — `restoreBlobEntryRejected`
+ou `restoreBlobFlagMismatch` — avant toute copie de fichier ; les archives de reprise après
+sinistre d'instance sont exemptées par conception, puisque leurs manifestes portent
+légitimement des ids et chemins relatifs à `DATA_DIR`.
 
 **Le CLI historique `node server.js --backup`** — le script ci-dessus — est un dump
 one-shot de base SQLite-**uniquement** (`VACUUM INTO` vers le chemin donné). Pas de

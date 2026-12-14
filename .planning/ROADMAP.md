@@ -17,6 +17,7 @@
 ## Phase Details
 
 ### Phase 179: Backup Scope Filtering
+
 **Goal**: A workspace- or project-scope backup archive can no longer exfiltrate credential-bearing tables — the archive tier boundary the download route already enforces (server.js:13037) is honored by the writer itself (finding fingerprint `export/backup.js:runExport.scope-blind-credential-table-dump`).
 **Depends on**: Nothing (first phase)
 **Requirements**: SEC-01
@@ -25,12 +26,16 @@
   2. An instance-scope (Super Admin tier) archive still carries the full table set — the DR path is byte-for-byte unchanged in capability.
   3. A workspace-scope archive still restores successfully (import-as-new and overwrite) — the fix removes privilege, not function.
   4. A named regression test (manifest-content pin) fails against the pre-fix `runExport` — where a workspace-scope archive carries credential tables — and passes post-fix, so the writer and the tier comment cannot drift again.
-**Plans**: 2 plans
 
+**Plans**: 2 plans
+**Wave 1**
 - [ ] 179-01-PLAN.md — writer fix at the single seam (`tablesForScope` + scoped PASS-1 loop + corrected tier comment) with the SC1/SC2 pins and the three restore skip-report re-pins (SEC-01)
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 179-02-PLAN.md — pre-fix-shape archive compatibility case, canonical DEPLOY.md tier-boundary paragraph with its EN/FR wiki pair, and the recorded SC4 red-then-green replay plus the integrated gate (SEC-01)
 
 ### Phase 180: Restore Containment
+
 **Goal**: An overwrite-restore cannot be steered by an archive-controlled manifest into writing outside `DATA_DIR` — every workspace/project-scope blob swap validates flat id/path shapes at one structural gate that all consumers inherit (finding fingerprint `export/restore.js:restoreOverwriteUnit.blob-swap-unvalidated-manifest-id`).
 **Depends on**: Phase 179 (same archive-shape contract — the containment pins are verified against manifests produced by the fixed exporter)
 **Requirements**: SEC-02
@@ -39,9 +44,11 @@
   2. A sentinel file planted outside `DATA_DIR` survives a hostile-manifest overwrite-restore attempt byte-identical.
   3. Legitimate restores are unchanged: workspace/project-scope archives with flat blob shapes still restore, and instance-scope manifests keep their `DATA_DIR`-relative ids/paths and still restore.
   4. A named regression test fails against the pre-fix restore path — where the traversal blob-swap write succeeds — and passes post-fix.
+
 **Plans**: TBD
 
 ### Phase 181: MCP Gate Alignment
+
 **Goal**: The MCP agent surface enforces the same authority as the REST funnel: project-level writes pass the visibility gate (hidden ≡ nonexistent parity) and manager authorization for manager-owned fields, and task/comment writes enforce the `projectPermFor` content tiers — closing the high finding `mcp.js:update_project.write-without-visibility-or-manager-gate` and its sibling medium `mcp.js:create_task.content-write-skips-project-perm-tier` in the same alignment pass.
 **Depends on**: Nothing (independent surface — parallelizable with Phases 179/180)
 **Requirements**: SEC-03, SEC-04
@@ -50,9 +57,11 @@
   2. A non-manager MCP caller cannot change manager-owned access fields (`lead`, `teams`) on a project, and no implicit member-add fires for caller-chosen leads of projects the caller does not manage.
   3. An MCP caller below the required `projectPermFor` content tier cannot create tasks or write comments — refusals mirror the REST funnel's.
   4. Named regression tests fail against the pre-fix `mcp.js` — where the invisible-project write and the viewer task write succeed — and pass post-fix.
+
 **Plans**: TBD
 
 ### Phase 182: Logo Unlink Containment
+
 **Goal**: No client-writable `logo.file` value can make the server unlink a path outside `LOGOS_DIR` at any of the four unlink sites — delete route, upload replace, workspace deletion, governance delete — closing findings `server.js:handleLogoDelete.logo-unlink-uncontained` + `logo-file-unlink-path-injection` with one contained resolver shared by every consumer.
 **Depends on**: Nothing (independent surface — parallelizable with Phases 179–181)
 **Requirements**: SEC-05
@@ -61,6 +70,7 @@
   2. The normal logo lifecycle is unchanged: upload serves, delete removes the blob inside `LOGOS_DIR`, replace cleans up the previous blob, and both deletion paths clean up their workspace logo.
   3. A client doc-PUT can no longer introduce or re-point `data.logo` — the stored logo is server-owned on the write path (only the logo routes write it).
   4. A named regression test fails against the pre-fix unlink sites — where the sentinel outside `LOGOS_DIR` is deleted — and passes post-fix.
+
 **Plans**: TBD
 
 ## Progress

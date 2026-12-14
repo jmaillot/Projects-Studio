@@ -1190,7 +1190,10 @@ disclosure decision to make deliberately. Manifest blob-shape is validated when 
 **consumes** the archive, not at upload: an archive whose manifest lists a blob id or path that
 is not a flat `files/<uid>` / `logos/<uid>` entry uploads and previews normally, and its
 workspace or project overwrite is then refused with a keyed failure — `restoreBlobEntryRejected`
-or `restoreBlobFlagMismatch` — before any file is copied; instance disaster-recovery archives are
+or `restoreBlobFlagMismatch` — before any file is copied; the same hostile-shape archive presented
+to an **import-as-new** restore is refused at its blob-plan stage by the same validator, and the
+keyed failure the run row carries for the extraction-path channel is `restoreEntryRejected` (the
+extraction-completeness coupling refusal class); instance disaster-recovery archives are
 exempt by design, since their manifests legitimately carry `DATA_DIR`-relative ids and paths.
 
 **The legacy `node server.js --backup` CLI** — the script above — is a one-shot,

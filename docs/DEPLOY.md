@@ -833,6 +833,12 @@ workspace owner in both modes. Instance operators are managed in the operator co
 (Settings → instance operators): an operator can promote or demote other users there, and
 demotion of the last remaining operator is refused.
 
+The workspace logo is server-owned: only the admin logo routes write the stored
+reference, so a member document sync can neither introduce nor re-point it. A stored
+reference that is not a flat logo id inside `logos/` is never used to delete a file,
+and requesting such a reference through the logo URL answers the existing
+`logoNotFound` code.
+
 #### Break-glass: restoring operator access without the console
 
 The operator console is the sanctioned mechanism for promoting and demoting operators. If it

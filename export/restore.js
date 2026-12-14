@@ -1815,19 +1815,39 @@ async function overwriteProjectFragment(env) {
   fs.mkdirSync(path.join(swapDir, 'files'), { recursive: true });
   fs.mkdirSync(path.join(swapDir, 'logos'), { recursive: true });
 
-  const stagedFiles = (manifest.files ?? []).filter(f => !isFlaggedRow(f));
-  const newIds = new Set(stagedFiles.map(f => String(f.id)));
-  const oldIds = new Set(
-    arr(stored.files)
-      .filter(f => f && typeof f.id === 'string' && (f.project === targetProjectId || deadTasks.has(f.task)))
-      .map(f => f.id),
-  );
-  const removedIds = [...oldIds].filter(id => !newIds.has(id));
-  const blobPlan = stagedFiles.map(row => ({
-    src: path.join(stagingDir, row.path),
-    stage: path.join(swapDir, 'files', String(row.id)),
-    dest: path.join(row.logo ? dirs.logosDir : dirs.filesDir, String(row.id)),
-  }));
+  /* SEC-02 (Phase 180, T-180-02/04): the project branch calls the SAME
+     blobRowShape gate over EVERY manifest row, before the flag filter,
+     and derives src/stage/dest only from the validated { prefix, id }.
+     The wrapper matters because the unit's cleanup() cannot sweep THIS
+     fragment's swap tree (the unit-local swapDir is still null on the
+     project path) — a refusal here must sweep the fragment's own
+     swapDir before the keyed error propagates to failWith, or an empty
+     restore-swap-<runId>/ survives the refusal (T-180-12). */
+  let blobPlan;
+  let removedIds;
+  try {
+    const stagedFiles = [];
+    for (const row of arr(manifest.files)) {
+      const shape = blobRowShape(row);
+      if (isFlaggedRow(row)) continue;
+      stagedFiles.push({ row, shape });
+    }
+    const newIds = new Set(stagedFiles.map(({ shape }) => shape.id));
+    const oldIds = new Set(
+      arr(stored.files)
+        .filter(f => f && typeof f.id === 'string' && (f.project === targetProjectId || deadTasks.has(f.task)))
+        .map(f => f.id),
+    );
+    removedIds = [...oldIds].filter(id => !newIds.has(id));
+    blobPlan = stagedFiles.map(({ shape }) => ({
+      src: path.join(stagingDir, shape.prefix, shape.id),
+      stage: path.join(swapDir, shape.prefix, shape.id),
+      dest: path.join(shape.prefix === 'logos' ? dirs.logosDir : dirs.filesDir, shape.id),
+    }));
+  } catch (err) {
+    sweepSwap();
+    throw err;
+  }
   try {
     for (const b of blobPlan) fs.copyFileSync(b.src, b.stage); // staging → DATA_DIR temp: copy, never rename
   } catch (err) {

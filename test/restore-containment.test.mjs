@@ -480,3 +480,169 @@ test('SEC-02 SC4 (static): the workspace blob plan sources and stages through th
     'a refused manifest never creates the restore-swap directory tree (validation precedes both mkdirSync calls)',
   );
 });
+
+/* =====================================================================
+   Phase 180 plan 01 Task 2 — the project branch + the DR guards.
+   ===================================================================== */
+
+function richTargetDoc() {
+  return {
+    data: {
+      projects: [
+        { id: 'p-old', name: 'Old Project', color: '#999999' },
+        { id: 'p-keep', name: 'Keep Me', color: '#00aa00' },
+      ],
+      tasks: [
+        { id: 't-old', project: 'p-old', title: 'Old task', desc: '' },
+        { id: 't-old2', parentId: 't-old', project: 'p-old', title: 'Old subtask', desc: '' },
+        { id: 't-keep', project: 'p-keep', title: 'Keep task', desc: '' },
+      ],
+      comments: [
+        { id: 'c-old', taskId: 't-old', body: 'dead comment' },
+        { id: 'c-keep', taskId: 't-keep', body: 'keep comment' },
+      ],
+      files: [
+        { id: 'f-old', project: 'p-old', name: 'old.txt', ext: 'txt' },
+        { id: 'f-old2', project: null, task: 't-old2', name: 'attached.txt', ext: 'txt' },
+        { id: 'f-keep', project: 'p-keep', name: 'keep.txt', ext: 'txt' },
+      ],
+      teams: [{ id: 'team-keep', name: 'Keepers' }],
+      projOrder: ['p-old', 'p-keep'],
+      logo: 'lg-old',
+      members: [],
+      activity: [],
+      notifs: [],
+      events: [],
+      savedViews: [],
+      recentSearches: [],
+    },
+  };
+}
+
+async function projectWorld() {
+  await resetWorld();
+  await db.run('update workspaces set doc = ? where id = ?', [JSON.stringify(richTargetDoc()), 'ws-target']);
+  fs.writeFileSync(path.join(FILES_DIR, 'f-old2'), 'target old sub blob\n');
+  fs.writeFileSync(path.join(FILES_DIR, 'f-keep'), 'target keep blob\n');
+  sourceRun = await backup.runExport({ kind: 'project', id: 'p1' });
+  assert.equal(sourceRun.ok, true, `source project export failed: ${sourceRun.error}`);
+}
+
+function projectOverwriteUnit(overrides = {}) {
+  return overwriteUnit({ scope: { kind: 'project', id: 'p1' }, targetProjectId: 'p-old', ...overrides });
+}
+
+/* ---------- SC1: the project branch inherits the identical gate ---------- */
+
+test('SEC-02 SC1 (project branch): a hostile manifest blob id refuses the project overwrite identically and the fragment sweeps its own swap tree', async () => {
+  await projectWorld();
+  const before = await targetRow();
+  const crafted = await mintHostile(manifest => {
+    assert.equal(manifest.files[0]?.path, 'files/f1', 'fixture: manifest.files[0] is the files/f1 row');
+    manifest.files[0].id = '../../esc-probe'; // path stays the valid files/f1
+  }, 'project-id-channel');
+  try {
+    const result = await projectOverwriteUnit({
+      backupRun: { filename: crafted.filename, sha256: crafted.sha256, uploaded: 0 },
+    });
+    assert.equal(result.ok, false, 'the hostile id refuses the project overwrite identically');
+    assert.equal(result.code, 'restoreBlobEntryRejected', `the keyed gate code surfaces: got ${result.code}`);
+    assert.match(result.error, /badBlobId/, 'the refusal message carries the reason');
+    assert.equal(fs.existsSync(path.join(BASE, 'esc-probe')), false, 'no file landed outside DATA_DIR');
+    const after = await targetRow();
+    assert.equal(after.doc, before.doc, 'the target doc is untouched');
+    assert.equal(after.revision, before.revision, 'revision untouched');
+    /* T-180-12 (project half): the fragment owns its swapDir and the
+       unit's cleanup() cannot reach it (the unit-local swapDir is null
+       on the project path) — the fragment's own sweepSwap() must have
+       removed the tree before the refusal surfaced. */
+    const swaps = fs.readdirSync(DATA_DIR).filter(n => n.startsWith('restore-swap-'));
+    assert.deepEqual(swaps, [], 'no restore-swap-<runId>/ directory survives the refusal');
+    noEscapes();
+  } finally {
+    cleanupMint(crafted);
+  }
+});
+
+/* ---------- SC3: the staging symmetry pin (happy path) ---------- */
+
+test('SEC-02 SC3: a legitimate workspace overwrite stages under swapDir/<prefix>/<id> at mid-tx (staging symmetry)', async () => {
+  await resetWorld();
+  /* The expected swapped count is derived from the archive ACTUALLY
+     minted, never a hard-coded 2. */
+  const mintedManifest = JSON.parse(execFileSync('tar', ['xzOf', path.join(BACKUPS_DIR, sourceRun.filename), 'manifest.json'], { encoding: 'utf8' }));
+  const expectedSwapped = mintedManifest.files.length;
+  assert.ok(expectedSwapped > 0, 'fixture: the minted archive carries blob rows');
+
+  let midTxStaging = null;
+  const result = await overwriteUnit({
+    _hooks: {
+      midTx: async () => {
+        const swapRoot = path.join(DATA_DIR, 'restore-swap-ovw-test-run-1');
+        midTxStaging = {
+          file: fs.existsSync(path.join(swapRoot, 'files', 'f1')),
+          logo: fs.existsSync(path.join(swapRoot, 'logos', 'lg1')),
+        };
+      },
+    },
+  });
+  assert.equal(result.ok, true, `overwrite failed: ${result.error}`);
+  assert.deepEqual(
+    midTxStaging,
+    { file: true, logo: true },
+    'at mid-tx the file row is staged under swapDir/files/f1 AND the logo row under swapDir/logos/lg1 — staging took swapDir/<prefix>/<id>, never swapDir/files/<id> for a logo row',
+  );
+  assert.equal(fs.readFileSync(path.join(FILES_DIR, 'f1'), 'utf8'), 'source new blob\n', 'the file blob landed in FILES_DIR');
+  assert.equal(fs.readFileSync(path.join(LOGOS_DIR, 'lg1'), 'utf8'), 'source new logo', 'the logo blob landed in LOGOS_DIR');
+  assert.equal(result.summary.files.swapped, expectedSwapped, `the swapped count matches the minted manifest (${expectedSwapped})`);
+  const swaps = fs.readdirSync(DATA_DIR).filter(n => n.startsWith('restore-swap-'));
+  assert.deepEqual(swaps, [], 'the success path sweeps the swap tree');
+});
+
+/* ---------- SC4 (static): project twins + the verifier/DR guards ---------- */
+
+const sliceBetween = (text, startTok, endTok, what) => {
+  const a = text.indexOf(startTok);
+  assert.ok(a !== -1, `${what}: the start boundary token exists — a missing token must fail the case, never pass vacuously`);
+  const b = endTok === null ? text.length : text.indexOf(endTok, a);
+  assert.ok(b !== -1, `${what}: the end boundary token exists — a missing token must fail the case, never pass vacuously`);
+  return text.slice(a, b);
+};
+
+test('SEC-02 SC4 (static): the project branch inherits the identical gate and sweeps on refusal; the verifier and DR unit never call it', () => {
+  const engine = engineSrc();
+  const norm = s => s.replace(/\s+/g, ' ');
+
+  /* Project-branch twins: one branch gated while the other silently
+     keeps String(row.id) would leave the sneak channel open. */
+  const frag = sliceBetween(
+    engine,
+    'async function overwriteProjectFragment(',
+    'export async function restoreOverwriteUnit(',
+    'overwriteProjectFragment slice',
+  );
+  assert.match(norm(frag), /src: path\.join\(stagingDir, shape\.prefix, shape\.id\)/, 'the project copy SOURCE is built from the validated prefix+id');
+  assert.match(norm(frag), /stage: path\.join\(swapDir, shape\.prefix, shape\.id\)/, 'the project staging path is built from the validated prefix+id');
+  assert.ok(
+    norm(frag).includes('catch (err) { sweepSwap(); throw err; }'),
+    "the fragment's plan build is wrapped in a try whose catch sweeps the fragment's OWN swapDir and rethrows — the unit's cleanup() cannot reach that tree (it is null on the project path), so dropping the sweep leaves an empty restore-swap-<runId>/ on every project refusal",
+  );
+
+  /* Exactly one validator: one definition plus exactly the two scoped
+     call sites. A third call site would be an unscoped gate. */
+  const calls = (engine.match(/blobRowShape\(/g) ?? []).length;
+  assert.equal(calls, 3, `blobRowShape appears exactly 3 times (definition + workspace + project call sites): got ${calls}`);
+
+  /* DR unit: instance manifests legitimately carry DATA_DIR-relative
+     ids (files/f-old, projects.db) — a call there would refuse every
+     instance DR restore for zero security gain. */
+  const dr = sliceBetween(engine, 'export async function restoreInstanceUnit(', null, 'restoreInstanceUnit slice');
+  assert.ok(!dr.includes('blobRowShape'), 'the DR unit never consults the scoped blob gate');
+
+  /* streamVerifyArchive twin: the whole-file count cannot see a call
+     site MOVED into the verifier (it stays 3), yet a validator call
+     there would refuse every upload and preview. This slice assertion
+     is the only thing that closes the move-one-call-site drift. */
+  const stream = sliceBetween(engine, 'export async function streamVerifyArchive(', 'export function restoreStagingDir(', 'streamVerifyArchive slice');
+  assert.ok(!stream.includes('blobRowShape'), 'the upload/preview verifier never consults the scoped blob gate');
+});

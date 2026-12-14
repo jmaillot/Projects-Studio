@@ -285,7 +285,22 @@ test('89-05 overwrite replaces the data exactly with identity preserved (D-89-6/
   await resetWorld();
   const before = await targetRow();
 
-  const result = await overwriteUnit();
+  /* SEC-02 (Phase 180, T-180-05 / D-05+D-07 staging symmetry): capture
+     what is on disk under the swap dir at mid-tx — the staged copy must
+     have taken the swapDir/<prefix>/<id> layout (files/f1 AND logos/lg1),
+     never swapDir/files/<id> for a logo row. */
+  let midTxStaging = null;
+  const result = await overwriteUnit({
+    _hooks: {
+      midTx: async () => {
+        const swapRoot = path.join(DATA_DIR, 'restore-swap-ovw-test-run-1');
+        midTxStaging = {
+          file: fs.existsSync(path.join(swapRoot, 'files', 'f1')),
+          logo: fs.existsSync(path.join(swapRoot, 'logos', 'lg1')),
+        };
+      },
+    },
+  });
   assert.equal(result.ok, true, `overwrite failed: ${result.error}`);
 
   /* Identity preserved (acceptance: id/slug equal pre-overwrite values). */
@@ -311,6 +326,14 @@ test('89-05 overwrite replaces the data exactly with identity preserved (D-89-6/
   assert.equal(fs.existsSync(path.join(FILES_DIR, 'f-old')), false, 'removed old blob unlinked post-commit (doc-PUT idiom)');
   assert.equal(fs.readFileSync(path.join(FILES_DIR, 'f1'), 'utf8'), 'source new blob\n', 'swapped blob content matches the archive');
   assert.equal(fs.readFileSync(path.join(LOGOS_DIR, 'lg1'), 'utf8'), 'source new logo');
+
+  /* SEC-02 staging-symmetry pin: at mid-tx BOTH blob rows had been
+     staged under the validated prefix (swapDir/<prefix>/<id>). */
+  assert.deepEqual(
+    midTxStaging,
+    { file: true, logo: true },
+    'at mid-tx the file row was staged under swapDir/files/f1 AND the logo row under swapDir/logos/lg1 (staging symmetry, T-180-05)',
+  );
   assert.equal(fs.existsSync(path.join(LOGOS_DIR, 'lg-old')), false, 'replaced old logo unlinked');
 
   /* Snapshot-first ordering: the snapshot archive predates the swap. */

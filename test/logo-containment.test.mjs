@@ -193,7 +193,10 @@ test('SEC-05 SC1-governance-delete: planted traversal logo.file does not delete 
     assert.ok(id, 'workspace id found');
     /* Every member needs a disposition — release them all. */
     const memberIds = withDb(server.dbPath, db =>
-      db.prepare('select user_id from memberships where workspace_id = ?').all(id).map(r => r.user_id),
+      db
+        .prepare('select user_id from memberships where workspace_id = ?')
+        .all(id)
+        .map(r => r.user_id),
     );
     assert.ok(memberIds.length >= 1, 'members found');
     const operator = admin.client;

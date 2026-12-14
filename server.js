@@ -10284,7 +10284,9 @@ async function handleApi(req, res, url) {
         );
       }
     });
-    if (deletedLogo) fs.unlink(path.join(LOGOS_DIR, deletedLogo), () => {});
+    /* SEC-05: contained unlink of the workspace logo (null skips silently). */
+    const deletedLogoPath = deletedLogo ? containedLogoPath(deletedLogo) : null;
+    if (deletedLogoPath) fs.unlink(deletedLogoPath, () => {});
     await logSecurity(operator.id, 'workspace_deleted');
     logInfo(`workspace deleted (governance) "${ws.name}" (slug: ${ws.slug}) by ${operator.email}`);
     return json(res, 200, { deleted: true });
@@ -13762,7 +13764,9 @@ async function handleApi(req, res, url) {
       await db.run('delete from invites where workspace_id = ?', [ctx.ws.id]);
       await db.run('delete from workspaces where id = ?', [ctx.ws.id]);
     });
-    if (deletedLogo) fs.unlink(path.join(LOGOS_DIR, deletedLogo), () => {});
+    /* SEC-05: contained unlink of the workspace logo (null skips silently). */
+    const deletedLogoPath = deletedLogo ? containedLogoPath(deletedLogo) : null;
+    if (deletedLogoPath) fs.unlink(deletedLogoPath, () => {});
     logInfo(`workspace deleted "${ctx.ws.name}" (slug: ${ctx.ws.slug}) by ${ctx.user.email}`);
     return json(res, 200, { deleted: true, nextSlug: (await membershipsOnly(ctx.user.id))[0]?.slug || null });
   }
@@ -15592,6 +15596,20 @@ function docLogo(ws) {
   }
 }
 
+/* SEC-05 (Phase 182): the ONLY sanctioned way to turn a stored `logo.file`
+   into a filesystem path (unlink or serve). Blob names are server-generated
+   uuids (`uid()`, crypto.randomUUID), so the flat-id shape gate accepts every
+   legitimate name and rejects `..`, `/`, `\` and absolute forms by
+   construction — `null` means refuse (skip the unlink / 404 logoNotFound),
+   never a sanitized rewrite. */
+const LOGO_FILE_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+function containedLogoPath(file) {
+  if (typeof file !== 'string' || !LOGO_FILE_RE.test(file)) return null;
+  const p = path.join(LOGOS_DIR, file);
+  return path.dirname(p) === LOGOS_DIR ? p : null;
+}
+
 /* D-11 (Pitfall 6): THE single versioned-URL builder — every consumer
    (workspacePayload, digest, favicon swap) reuses this shape; the GET route
    ignores the ?v= param for lookup. Null when unset/malformed (D-10). */
@@ -15623,7 +15641,9 @@ async function handleLogoUpload(req, res, slug) {
     doc.data = doc.data || {};
     doc.data.logo = { ext, file: id, uploaded_at: uploadedAt };
   });
-  if (previous) fs.unlink(path.join(LOGOS_DIR, previous), () => {});
+  /* SEC-05: contained replace-unlink of the previous logo (null skips). */
+  const previousPath = previous ? containedLogoPath(previous) : null;
+  if (previousPath) fs.unlink(previousPath, () => {});
   json(res, 200, {
     logo: logoShape({ slug: ctx.ws.slug }, { ext, file: id, uploaded_at: uploadedAt }),
     revision: await wsRevision(ctx.ws.id), // Pitfall 2: the doc write bumped the revision
@@ -15639,9 +15659,11 @@ async function handleLogoUpload(req, res, slug) {
 async function handleLogoGet(req, res, slug) {
   const ws = await wsBySlug(slug);
   const logo = ws ? docLogo(ws) : null;
-  /* T-43-06: the stored id never builds a path outside LOGOS_DIR. */
-  const file = logo?.file ? path.join(LOGOS_DIR, logo.file) : null;
-  if (!ws || !logo || !LOGO_MIME[logo.ext] || !file || path.dirname(file) !== LOGOS_DIR) {
+  /* T-43-06 (SEC-05): the stored id never builds a path outside LOGOS_DIR —
+     the single containedLogoPath resolver is the one mechanism for every
+     logo.file consumer, GET included. */
+  const file = logo?.file ? containedLogoPath(logo.file) : null;
+  if (!ws || !logo || !LOGO_MIME[logo.ext] || !file) {
     return fail(res, 404, 'logoNotFound', 'Logo not found');
   }
   let stat = null;
@@ -15680,7 +15702,10 @@ async function handleLogoDelete(req, res, slug) {
   await updateDoc(ctx.ws.id, doc => {
     if (doc.data) delete doc.data.logo;
   });
-  fs.unlink(path.join(LOGOS_DIR, logo.file), () => {});
+  /* SEC-05: unlink only a contained path — a hostile stored logo.file refuses
+     (null) and the unlink skips silently; responses unchanged (SC2). */
+  const p = containedLogoPath(logo.file);
+  if (p) fs.unlink(p, () => {});
   json(res, 200, { ok: true, revision: await wsRevision(ctx.ws.id) });
 }
 

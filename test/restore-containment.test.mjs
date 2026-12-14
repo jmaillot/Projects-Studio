@@ -646,3 +646,44 @@ test('SEC-02 SC4 (static): the project branch inherits the identical gate and sw
   const stream = sliceBetween(engine, 'export async function streamVerifyArchive(', 'export function restoreStagingDir(', 'streamVerifyArchive slice');
   assert.ok(!stream.includes('blobRowShape'), 'the upload/preview verifier never consults the scoped blob gate');
 });
+
+/* =====================================================================
+   Phase 180 plan 01 Task 3 — the DR path parity guard.
+   ===================================================================== */
+
+test('SEC-02 SC3: the DR instance path carries DATA_DIR-relative ids by construction and the gate never sees them', () => {
+  const engine = engineSrc();
+  const norm = s => s.replace(/\s+/g, ' ');
+  /* restoreInstanceUnit is the file's LAST export — slice from its
+     exported declaration to end of file (no guessed boundary token). */
+  const drStart = engine.indexOf('export async function restoreInstanceUnit(');
+  assert.ok(drStart !== -1, 'the DR unit declaration exists — a missing token must fail the case, never pass vacuously');
+  const dr = engine.slice(drStart);
+
+  /* (a) the path-keyed contract that makes instance manifests work:
+     manifestFileByPath is keyed on f.path and the lookup key is built
+     from the prefix + id (NOT from a shape gate — instance ids are
+     DATA_DIR-relative by construction). */
+  assert.match(
+    norm(dr),
+    /manifestFileByPath = new Map\(\(manifest\.files \?\? \[\]\)\.filter\(f => !isFlaggedRow\(f\)\)\.map\(f => \[f\.path, f\]\)\)/,
+    'the DR unit keys its blob lookup on the manifest row PATH — the contract instance archives legitimately rely on',
+  );
+  assert.match(
+    norm(dr),
+    /manifestFileByPath\.get\(`\$\{logo \? 'logos' : 'files'\}\/\$\{id\}`\)/,
+    'the DR lookup key is built from the prefix + id — path-keyed, never gated',
+  );
+
+  /* (b) none of the three identifiers this plan introduces appears
+     inside the DR body — a call there would refuse every instance DR
+     restore (instance manifests carry files/f-old, projects.db). */
+  for (const ident of ['blobRowShape', 'restoreBlobEntryRejected', 'restoreBlobFlagMismatch']) {
+    assert.ok(!dr.includes(ident), `the DR unit body never mentions ${ident} — the scoped gate cannot reach instance manifests`);
+  }
+
+  /* (c) the flag-mismatch code has exactly one occurrence in the file —
+     the single throw inside the validator, no other consumer. */
+  const mismatchCount = (engine.match(/restoreBlobFlagMismatch/g) ?? []).length;
+  assert.equal(mismatchCount, 1, `restoreBlobFlagMismatch appears exactly once (the validator's single throw): got ${mismatchCount}`);
+});

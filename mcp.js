@@ -1023,10 +1023,17 @@ export function createMcp(deps) {
       },
       run: async (ctx, a) => {
         canWrite(ctx);
+        /* Phase 181 (SEC-03, T-181-01): resolve through the read-visibility
+           funnel pre-transaction (the add_milestone precedent) — hidden ≡
+           nonexistent, archived refused, refusal text stays findVisibleProjectRef's
+           own not-found shape. The raw id/key lookup inside the write
+           transaction was the write-without-visibility bypass. */
+        const doc = await loadDoc(ctx.ws);
+        const pRef = await findVisibleProjectRef(ctx, a.project, doc);
         let result = null;
         await writeDoc(ctx.ws, async d => {
-          const p = projectsOf(d).find(p => p.id === a.project || (p.key && p.key.toUpperCase() === String(a.project).toUpperCase()));
-          if (!p || p.archived) throw toolError(`Project not found: ${a.project}`);
+          const p = projectsOf(d).find(x => x.id === pRef.id);
+          if (!p) throw toolError(`Project not found: ${a.project}`);
           if (a.name !== undefined && a.name.trim() !== p.name) {
             logActivity(d, ctx, 'renamed', null, { kind: 'renamedTo', value: a.name.trim() }, p.id);
             p.name = a.name.trim();
@@ -1040,6 +1047,12 @@ export function createMcp(deps) {
           if (a.due !== undefined) p.due = a.due;
           if (a.icon !== undefined) p.icon = a.icon;
           if (a.color !== undefined) p.color = a.color;
+          /* Phase 181 (SEC-03, T-181-03): lead/teams are manager-owned (REST
+             pin semantics, server.js:2350). The gate wraps the WHOLE block
+             BEFORE resolveAssignee — a refused call neither mutates p.members
+             nor resolves the assignee, so the implicit member-add only fires
+             for callers who passed the manager gate. */
+          if (a.lead !== undefined || a.teams !== undefined) requireProjectManager(ctx, p);
           if (a.lead !== undefined) {
             const lead = a.lead ? await resolveAssignee(ctx, a.lead) : null;
             if (lead && !p.members.includes(lead)) p.members.push(lead); // normalizeProjects convention: lead ∈ members
@@ -1440,8 +1453,16 @@ export function createMcp(deps) {
       schema: { project: { t: 's', req: true } },
       run: async (ctx, a) => {
         canWrite(ctx);
+        /* Phase 181 (SEC-03, T-181-02): resolve through the read-visibility
+           funnel pre-transaction (the update_project precedent) and require
+           the manager gate — archiving is a manager-level act on the REST
+           side (it mutates the whole project row). Hidden ≡ nonexistent,
+           refusal text stays the not-found shape. */
+        const doc = await loadDoc(ctx.ws);
+        const pRef = await findVisibleProjectRef(ctx, a.project, doc);
+        requireProjectManager(ctx, pRef);
         await writeDoc(ctx.ws, async d => {
-          const p = projectsOf(d).find(p => p.id === a.project || (p.key && p.key.toUpperCase() === String(a.project).toUpperCase()));
+          const p = projectsOf(d).find(x => x.id === pRef.id);
           if (!p) throw toolError(`Project not found: ${a.project}`);
           if (!p.archived) {
             p.archived = true;
@@ -1457,8 +1478,22 @@ export function createMcp(deps) {
       schema: { project: { t: 's', req: true } },
       run: async (ctx, a) => {
         canWrite(ctx);
+        /* Phase 181 (SEC-03, T-181-02): restore addresses ARCHIVED rows, so
+           it cannot reuse findVisibleProjectRef (its archived exclusion is
+           load-bearing for every read tool — do NOT widen it). Restore-specific
+           three-step resolution: locate → canReadProject (the only visibility
+           predicate) → archived check + manager gate. All refusals keep the
+           not-found shape: hidden ≡ nonexistent INCLUDING the archived-row
+           path, and restoring a live row is also not-found-shaped. */
+        const doc = await loadDoc(ctx.ws);
+        const pRef =
+          projectsOf(doc).find(p => p.id === a.project) ||
+          projectsOf(doc).find(p => p.key && p.key.toUpperCase() === String(a.project).toUpperCase());
+        if (!pRef || !(await canReadProject(ctx, pRef))) throw toolError(`Project not found: ${a.project}`);
+        if (!pRef.archived) throw toolError(`Project not found: ${a.project}`);
+        requireProjectManager(ctx, pRef);
         await writeDoc(ctx.ws, async d => {
-          const p = projectsOf(d).find(p => p.id === a.project || (p.key && p.key.toUpperCase() === String(a.project).toUpperCase()));
+          const p = projectsOf(d).find(x => x.id === pRef.id);
           if (!p) throw toolError(`Project not found: ${a.project}`);
           if (p.archived) {
             p.archived = false;

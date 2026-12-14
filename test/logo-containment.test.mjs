@@ -274,6 +274,37 @@ test('SEC-05 SC3-repoint: a member doc-PUT cannot re-point the stored logo.file 
   }
 });
 
+/* ------------------ WR-01 audit line on refused unlink ------------------ */
+
+test('SEC-05 WR-01: a refused (non-contained) logo unlink logs a logWarn audit line with the workspace slug and a shape descriptor — never the raw value', async () => {
+  const server = await startServer({});
+  const sent = plantSentinel(server);
+  try {
+    const admin = await login(server.base, ADMIN.email, ADMIN.password);
+    plantStoredLogoViaDb(server, sent.traversal);
+
+    const del = await admin.client.del('/w/acme/logo');
+    assert.equal(del.status, 200);
+    assert.equal(del.data.ok, true, 'the response contract is unchanged (SC2)');
+
+    /* The warn line fired: names the site, the workspace slug, and a shape
+       descriptor only. The harness captures the child's stdout+stderr, and
+       logWarn writes to console.warn (stderr). */
+    const logs = server.output();
+    assert.match(
+      logs,
+      /SEC-05: refused unlink of non-contained logo\.file \(string\(len=\d+, shape=path-traversal\)\) for workspace \(slug: acme\)/,
+      'the WR-01 audit line fired with a shape descriptor and the workspace slug',
+    );
+    /* Hostile-value hygiene: the raw refused logo.file never lands in the log. */
+    assert.ok(!logs.includes(sent.traversal), 'the raw refused logo.file value must NOT appear in the logs');
+    assertSentinelIntact(sent);
+  } finally {
+    fs.rmSync(sent.sentinel, { force: true });
+    await server.stop();
+  }
+});
+
 /* ------------------ SC2 benign sync (Pitfall 1 tripwire) ------------------ */
 
 test('SEC-05 SC2-benign-sync: an ordinary member PUT that OMITS data.logo preserves the stored logo and its blob (pin, never strip)', async () => {

@@ -10290,9 +10290,12 @@ async function handleApi(req, res, url) {
         );
       }
     });
-    /* SEC-05: contained unlink of the workspace logo (null skips silently). */
+    /* SEC-05: contained unlink of the workspace logo (null skips, with a WR-01
+       audit line naming the shape — never the raw value — of the refusal). */
     const deletedLogoPath = deletedLogo ? containedLogoPath(deletedLogo) : null;
     if (deletedLogoPath) fs.unlink(deletedLogoPath, () => {});
+    else if (deletedLogo)
+      logWarn(`SEC-05: refused unlink of non-contained logo.file (${refusedLogoFileShape(deletedLogo)}) for workspace (slug: ${ws.slug})`);
     await logSecurity(operator.id, 'workspace_deleted');
     logInfo(`workspace deleted (governance) "${ws.name}" (slug: ${ws.slug}) by ${operator.email}`);
     return json(res, 200, { deleted: true });
@@ -13770,9 +13773,12 @@ async function handleApi(req, res, url) {
       await db.run('delete from invites where workspace_id = ?', [ctx.ws.id]);
       await db.run('delete from workspaces where id = ?', [ctx.ws.id]);
     });
-    /* SEC-05: contained unlink of the workspace logo (null skips silently). */
+    /* SEC-05: contained unlink of the workspace logo (null skips, with a WR-01
+       audit line naming the shape — never the raw value — of the refusal). */
     const deletedLogoPath = deletedLogo ? containedLogoPath(deletedLogo) : null;
     if (deletedLogoPath) fs.unlink(deletedLogoPath, () => {});
+    else if (deletedLogo)
+      logWarn(`SEC-05: refused unlink of non-contained logo.file (${refusedLogoFileShape(deletedLogo)}) for workspace (slug: ${ctx.ws.slug})`);
     logInfo(`workspace deleted "${ctx.ws.name}" (slug: ${ctx.ws.slug}) by ${ctx.user.email}`);
     return json(res, 200, { deleted: true, nextSlug: (await membershipsOnly(ctx.user.id))[0]?.slug || null });
   }
@@ -15616,6 +15622,20 @@ function containedLogoPath(file) {
   return path.dirname(p) === LOGOS_DIR ? p : null;
 }
 
+/* WR-01 (Phase 182): a refused logo.file is UNTRUSTED attacker/legacy input,
+   so the audit line logs only a shape descriptor (length + traversal class) —
+   never the raw value, which may carry control characters or log-injection
+   payloads. */
+function refusedLogoFileShape(file) {
+  if (typeof file !== 'string') return `non-string(${typeof file})`;
+  const kind = /[\x00-\x1f\x7f]/.test(file)
+    ? 'control-chars'
+    : /(^|[\\/])\.\.([\\/]|$)|[\\/]|\.\./.test(file)
+      ? 'path-traversal'
+      : 'non-contained-name';
+  return `string(len=${file.length}, shape=${kind})`;
+}
+
 /* D-11 (Pitfall 6): THE single versioned-URL builder — every consumer
    (workspacePayload, digest, favicon swap) reuses this shape; the GET route
    ignores the ?v= param for lookup. Null when unset/malformed (D-10). */
@@ -15647,9 +15667,12 @@ async function handleLogoUpload(req, res, slug) {
     doc.data = doc.data || {};
     doc.data.logo = { ext, file: id, uploaded_at: uploadedAt };
   });
-  /* SEC-05: contained replace-unlink of the previous logo (null skips). */
+  /* SEC-05: contained replace-unlink of the previous logo (null skips, with a
+     WR-01 audit line naming the shape — never the raw value — of the refusal). */
   const previousPath = previous ? containedLogoPath(previous) : null;
   if (previousPath) fs.unlink(previousPath, () => {});
+  else if (previous)
+    logWarn(`SEC-05: refused replace-unlink of non-contained logo.file (${refusedLogoFileShape(previous)}) for workspace (slug: ${ctx.ws.slug})`);
   json(res, 200, {
     logo: logoShape({ slug: ctx.ws.slug }, { ext, file: id, uploaded_at: uploadedAt }),
     revision: await wsRevision(ctx.ws.id), // Pitfall 2: the doc write bumped the revision
@@ -15709,9 +15732,11 @@ async function handleLogoDelete(req, res, slug) {
     if (doc.data) delete doc.data.logo;
   });
   /* SEC-05: unlink only a contained path — a hostile stored logo.file refuses
-     (null) and the unlink skips silently; responses unchanged (SC2). */
+     (null), logs a WR-01 audit line (shape only, never the raw value), and the
+     unlink skips; responses unchanged (SC2). */
   const p = containedLogoPath(logo.file);
   if (p) fs.unlink(p, () => {});
+  else logWarn(`SEC-05: refused unlink of non-contained logo.file (${refusedLogoFileShape(logo.file)}) for workspace (slug: ${ctx.ws.slug})`);
   json(res, 200, { ok: true, revision: await wsRevision(ctx.ws.id) });
 }
 

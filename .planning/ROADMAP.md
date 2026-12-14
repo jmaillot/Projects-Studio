@@ -10,7 +10,7 @@
 ## Phases
 
 - [x] **Phase 179: Backup Scope Filtering** — credential tables leave workspace/project-scope archives (F1 `export/backup.js:runExport.scope-blind-credential-table-dump`) (completed 2026-12-14)
-- [ ] **Phase 180: Restore Containment** — overwrite-restore validates manifest blob ids/paths inside `DATA_DIR` (F2 `export/restore.js:restoreOverwriteUnit.blob-swap-unvalidated-manifest-id`)
+- [x] **Phase 180: Restore Containment** — overwrite-restore validates manifest blob ids/paths inside `DATA_DIR` (F2 `export/restore.js:restoreOverwriteUnit.blob-swap-unvalidated-manifest-id`) (completed 2026-12-14)
 - [ ] **Phase 181: MCP Gate Alignment** — MCP project/task writes enforce the REST funnel's visibility + manager/perm-tier gates (F3 `mcp.js:update_project.write-without-visibility-or-manager-gate` + sibling medium `mcp.js:create_task.content-write-skips-project-perm-tier`)
 - [ ] **Phase 182: Logo Unlink Containment** — every `logo.file` unlink site resolves and prefix-checks inside `LOGOS_DIR` (F4+F5 `server.js:handleLogoDelete.logo-unlink-uncontained`, `logo-file-unlink-path-injection`)
 
@@ -45,7 +45,7 @@
   3. Legitimate restores are unchanged: workspace/project-scope archives with flat blob shapes still restore, and instance-scope manifests keep their `DATA_DIR`-relative ids/paths and still restore.
   4. A named regression test fails against the pre-fix restore path — where the traversal blob-swap write succeeds — and passes post-fix.
 
-**Plans**: 2/2 plans executed
+**Plans**: 2/2 plans complete
 **Wave 1**
 - [x] 180-01-PLAN.md — the single structural gate (`blobRowShape` beside the entry regexes) called pre-flag-filter at both overwrite blob-plan builders, with the SC1 id/path/flag/flagged pins, the SC2 outside sentinel, the SC3 scoped staging-symmetry pin and the DR static slice (SEC-02)
 
@@ -83,7 +83,7 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 179. Backup Scope Filtering | 2/2 | Complete    | 2026-12-14 |
-| 180. Restore Containment | 2/2 | In Progress|  |
+| 180. Restore Containment | 2/2 | Complete    | 2026-12-14 |
 | 181. MCP Gate Alignment | 0/0 | Not started | - |
 | 182. Logo Unlink Containment | 0/0 | Not started | - |
 

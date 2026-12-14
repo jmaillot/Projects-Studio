@@ -4,18 +4,17 @@ milestone: v3.29
 milestone_name: Security High Fixes
 current_phase: 181
 current_phase_name: MCP Gate Alignment
-status: planning
+status: executing
 stopped_at: Phase 180 complete, ready to plan Phase 181
-last_updated: "2026-12-14T19:39:46.253Z"
+last_updated: "2026-12-14T20:47:45.969Z"
 last_activity: 2026-12-14
-last_activity_desc: Phase 180 complete, transitioned to Phase 181
-state_head: 7376f0266b10e38710b9297ded9062f1c755b918
+last_activity_desc: Phase 181 execution started
+state_head: 20a7a0cdc7f858367d77e7bbd0df221085ce6f3c
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 2
-  total_plans: 4
+  total_plans: 6
   completed_plans: 4
-  percent: 50
 ---
 
 # STATE.md
@@ -24,14 +23,14 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 180 — Restore Containment
+**Current focus:** Phase 181 — MCP Gate Alignment
 
 ## Current Position
 
-Phase: 181 — MCP Gate Alignment
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-14 — Phase 180 complete, transitioned to Phase 181
+Phase: 181 (MCP Gate Alignment) — EXECUTING
+Plan: 1 of 2
+Status: Executing Phase 181
+Last activity: 2026-12-14 — Phase 181 execution started
 
 ## Milestone Phases
 

@@ -63,7 +63,11 @@
   3. An MCP caller below the required `projectPermFor` content tier cannot create tasks or write comments — refusals mirror the REST funnel's.
   4. Named regression tests fail against the pre-fix `mcp.js` — where the invisible-project write and the viewer task write succeed — and pass post-fix.
 
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+- [ ] 181-01-PLAN.md — project-write gates: update/archive/restore through visibility + manager gates, manager-pinned lead/teams, suppressed implicit member-add (SC1, SC2)
+- [ ] 181-02-PLAN.md — content-tier gates over the injected projectPermFor dep + recorded SC4 red/green replay (SC3, SC4)
 
 ### Phase 182: Logo Unlink Containment
 

@@ -1652,7 +1652,13 @@ async function repairFromSnapshot(snapshotPath, snapshotSha256, swappedDests) {
        indicates corruption, so the keyed throw propagates as the honest
        repair failure (fail-closed, no new refusal key). */
     const blobShape = blobRowShape;
-    const snapShapes = (verified.manifest.files ?? []).filter(f => !isFlaggedRow(f)).map(f => blobShape(f));
+    /* D-01 (183-01 WR-01): validate EVERY manifest row FIRST, filter
+       flagged rows SECOND — a flagged row with a hostile shape is a
+       hostile archive regardless of flagged status and must throw the
+       keyed refusal, never be silently skipped (same ordering as the
+       import-as-new blob-plan gate). */
+    const rows = verified.manifest.files ?? [];
+    const snapShapes = rows.map(f => blobShape(f)).filter((f, i) => !isFlaggedRow(rows[i]));
     const snapIds = new Set(snapShapes.map(s => s.id));
     for (const dest of swappedDests) {
       const id = path.basename(dest);

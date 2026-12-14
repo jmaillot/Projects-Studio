@@ -772,4 +772,19 @@ test('MED-01 (repair): snapshot id/path joins resolve only through the flat-shap
     /path\.join\(repairDir, shape\.prefix, shape\.id\)/,
     'the repair copy source is rebuilt from the validated prefix+id, never the raw manifest path',
   );
+  /* WR-01 (183-01): the flag filter must come AFTER the validator (D-01),
+     matching the import-as-new blob-plan gate — a flagged row carrying a
+     hostile shape must throw the keyed refusal, never be silently
+     skipped out of snapShapes. The map-then-filter ordering is asserted
+     structurally: blobShape(f) runs over EVERY row, and isFlaggedRow
+     only ever excludes rows that have already passed the validator. */
+  assert.match(
+    frag.replace(/\s+/g, ' '),
+    /const snapShapes = rows\.map\(f => blobShape\(f\)\)\.filter\(\(f, i\) => !isFlaggedRow\(rows\[i\]\)\)/,
+    'the repair path validates every manifest row through the shape gate BEFORE the flag filter — a flagged hostile-shape row throws the keyed refusal instead of being silently skipped',
+  );
+  assert.ok(
+    frag.indexOf('blobShape(f)') < frag.indexOf('isFlaggedRow('),
+    'the validator consult precedes the first flag check in the repair slice (D-01 ordering)',
+  );
 });

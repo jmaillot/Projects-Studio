@@ -204,6 +204,28 @@ ordering swap now fails the fixture). To make the pin honest, the re-tar itself 
 entries in manifest-declared order (previously it walked `readdirSync` order, which the new
 assertion correctly flagged as a fixture-order drift); the walk remains for any non-table files.
 
+### WR-05: `GET /api/backup/restore/backups` shows instance-scope rows' filename/sha256 to any `restore_operator` — the fourth sibling surface of the WR-02/WR-04 instance-tier gap
+
+**Files modified:** `server.js`, `test/backup-routes.test.mjs`, `test/restore-preview.test.mjs`, `test/restore-source-param.test.mjs`, `test/restore-source-resolution.test.mjs`, `test/restore-s3-e2e.test.mjs`
+**Commit:** `24276d53`
+
+**Applied fix:** the WR-04 pattern (`0744b8ca`) mirrored verbatim on the restorable-list route —
+the surface the WR-04 entry above flagged as the fourth sibling. The list query now selects
+`scope` (filter input only), and for a non-`isInstanceAdmin` caller instance-scope rows are
+DROPPED, never error'd — the `legacyVisibleRows` drop posture (WR-02), NOT a route-wide 403, so
+workspace/project rows stay visible and the drawer stays usable for a plain `restore_operator`;
+unparseable scope keeps the row (not provably instance-tier — the download gate's posture), and
+the raw scope JSON stays INTERNAL (D-14: the payload map publishes an explicit field list, so the
+frozen render-only row shape is untouched). No per-row keyed 403 was added here: the list has no
+per-row fetch sibling — the per-row payloads (stat/preview/download) already carry the audited
+`backupDownloadAdminOnly` gate from WR-04/pass-1. Test-side: a dedicated WR-05 parity test in
+`backup-routes.test.mjs` (restore_operator sees `[]`, admin sees the golden rows, no `scope` key),
+plus the WR-04-style harness adaptations — the restore-upload list read rides the admin client,
+the "honest dual-location rows" test pins the operator's empty authorized slice before reading the
+row contracts as admin, and both `makeBackupOpAndRun` helpers (source-param, source-resolution)
+assert the operator's empty slice and resolve the run via the admin client; the S3 e2e drops its
+now-unreachable plain-operator list read.
+
 ## Skipped Issues
 
 ### IN-08: SEC-01 scope boundary is a writer-side guarantee; the reader tolerates operational tables in scoped archives (recorded contract decision)

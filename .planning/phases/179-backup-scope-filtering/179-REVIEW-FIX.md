@@ -22,7 +22,7 @@ status: partial
 
 ## Fixed Issues
 
-### CR-01: workspace-scope overwrite restore is not gated on live workspace membership (server.js)
+### CR-01: Workspace-scope overwrite restore has no live-membership gate — archive roster verbatim-injects members and uncapped roles into any workspace
 
 **Status:** fixed: requires human verification (role-ceiling logic change)
 **Files modified:** `server.js`, `export/restore.js`, `test/restore-overwrite.test.mjs`
@@ -54,7 +54,7 @@ status: partial
 arithmetic, retention re-grant cap) are a logic change — review the `ROLE_RANK_CEILING` mapping
 against the intended DR authority model before phase close.
 
-### WR-02: legacy GET /api/backup/runs serves instance-scope run rows to non-instance-admins (server.js)
+### WR-02: /api/backup/runs legacy taskId branch leaks instance-run metadata (filename/sha256/scope) to non-instance-admins
 
 **Files modified:** `server.js`, `test/backup-routes.test.mjs`, `test/backup-scheduler.test.mjs`, `test/backup-prune.test.mjs`, `test/fixtures/backup-runs-legacy-golden.json`, `test/gfs-kept-until.test.mjs`, `test/wal-visibility-trace.test.mjs`, `test/backup-tasks-api.test.mjs`
 **Commits:** `c92ec771`, `a317e2e2`, `f89ddff7`, `3cfe5f9f`
@@ -81,7 +81,7 @@ against the intended DR authority model before phase close.
   rows are instance-scope and the caller is a non-admin operator → the frozen response is now
   `{runs: []}` — the byte-identity gate still holds against the NEW authorized behavior).
 
-### WR-01: SC3 fixture re-tar is not pinned at the tar level (test/restore-import.test.mjs)
+### WR-01: SC3 pre-fix-compat test hashes its own crafted output — the integrity seam it mirrors is not exercised
 
 **Files modified:** `test/restore-import.test.mjs`
 **Commit:** `b3bf7d70`
@@ -92,7 +92,7 @@ manifest table — before the restore assertions. The restore hashes this very f
 the pin a re-tar bug that swapped or dropped a table file would sail through as "reader
 tolerated the legacy shape".
 
-### IN-01: scope-tier docs overstate the boundary (docs)
+### IN-01: Scoped table dump is whole-table, not scope-filtered — a workspace/project archive still carries every other workspace's rows
 
 **Files modified:** `docs/DEPLOY.md`, `docs/wiki/en/deploy-backups-restore.md`, `docs/wiki/fr/deploy-backups-restore.md`
 **Commit:** `fb5ee6ee`
@@ -102,7 +102,7 @@ are **dumped in full** — every workspace's rows ride a scoped archive (cross-w
 — and it is the RESTORE that splices only the archived scope's fragment into the target. The
 tier-boundary statement (no credential/operational tables below instance tier) is kept.
 
-### IN-02: CREDENTIAL_TABLES name overstates the set (test/backup-export.test.mjs)
+### IN-02: `CREDENTIAL_TABLES` test constant omits operational tables that carry identity/linkage material
 
 **Files modified:** `test/backup-export.test.mjs`
 **Commit:** `ba56dab6`
@@ -113,7 +113,7 @@ NOT the exhaustive set (oidc_identities, security_log, audit_log, email_outbox a
 the operational family also carry identity/PII/secret material — excluded by the classification
 assertions, never by this list).
 
-### IN-03: stale citation restore.js:47-51 (export/backup.js + test/backup-export.test.mjs)
+### IN-03: Header/doc comment cites `export/restore.js:47-51` for the allow-list but the enforcing code is `:83-85`
 
 **Files modified:** `export/backup.js` (commit `5db33d72`), `test/backup-export.test.mjs` (citation corrected inside the IN-02 comment block, commit `ba56dab6`)
 **Commits:** `5db33d72`, `ba56dab6`
@@ -121,7 +121,7 @@ assertions, never by this list).
 **Applied fix:** both citations now point at `export/restore.js:83-85` — the enforcing
 `ALLOWED_TABLE_NAMES` construction — instead of the `:47-51` doctrine comment block.
 
-### IN-04: "review the recorded runs" implies a query that does not exist (docs)
+### IN-04: Docs promise a `backup_runs` enumeration but give no query
 
 **Files modified:** `docs/DEPLOY.md`, `docs/wiki/en/deploy-backups-restore.md`, `docs/wiki/fr/deploy-backups-restore.md`
 **Commit:** `d2a769d6`
@@ -130,7 +130,7 @@ assertions, never by this list).
 earlier release as **credential-bearing** — the run history does not distinguish tiers — and
 treat the sharing or mirroring of any of them as a disclosure decision to make deliberately.
 
-### IN-05: "identical archive content" overstatement (export/backup.js)
+### IN-05: Header bullet claim "identical archive content" for the instance branch is slightly overstated
 
 **Files modified:** `export/backup.js`
 **Commit:** `9b55a3d6`
@@ -138,7 +138,7 @@ treat the sharing or mirroring of any of them as a disclosure decision to make d
 **Applied fix:** the instance-branch comment now claims an identical **table set, order and
 capability** — bytes still differ per run (manifest.createdAt, uniquified filename).
 
-### IN-06: scopeTokenFor looks tier-authoritative (export/backup.js)
+### IN-06: `scopeTokenFor(undefined) === 'instance'` — malformed scope labeled as instance in filenames before failing
 
 **Files modified:** `export/backup.js`
 **Commit:** `f25404eb`
@@ -148,7 +148,7 @@ tier authority: `undefined` (malformed stored scope) falls through to the 'insta
 name that never publishes, and the DOWNLOAD route re-derives the tier from the run row's STORED
 scope (server.js:13087-13094).
 
-### IN-07: fixed extract-dir names risk stale reuse / collision (test/backup-export.test.mjs)
+### IN-07: Test extraction paths are fixed sibling names — harmless but not collision-proof by construction
 
 **Files modified:** `test/backup-export.test.mjs`
 **Commit:** `fe870243`
@@ -159,7 +159,7 @@ silently reuse a stale extraction.
 
 ## Skipped Issues
 
-### IN-08: restore.js reader ingests rows outside its own tier scope without a role ceiling (reader tolerance)
+### IN-08: SEC-01 scope boundary is a writer-side guarantee; the reader tolerates operational tables in scoped archives (recorded contract decision)
 
 **File:** `export/restore.js:83-85`
 **Reason:** deliberate contract decision, recorded 2026-12-14 and user-approved in
@@ -167,7 +167,7 @@ silently reuse a stale extraction.
 option (implemented under CR-01 above) is the only sanctioned change to this surface. SECURITY.md
 recording is handled at phase close per the disposition.
 
-### IN-09: unowned instance-scope run rows persist for deleted tasks (operational residue)
+### IN-09: `restore-staging/` and `restore-swap-*` swept only at boot
 
 **File:** `server.js` (legacy history branch)
 **Reason:** accepted operational residue per `179-REVIEW-DISPOSITION.md` — rows are swept only

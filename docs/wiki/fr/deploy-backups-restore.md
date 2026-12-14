@@ -133,7 +133,10 @@ restauration à la fois, tous déclencheurs confondus.
 
 Les archives sont hiérarchisées par périmètre : une archive de périmètre espace de travail ou
 projet ne transporte que les quatre tables classées données (`workspaces`, `memberships`,
-`team_members` et `invites`). La famille opérationnelle et sensible (`users` avec ses hachages
+`team_members` et `invites`) — **déchargées en entier** : les lignes de ces quatre tables de
+TOUT espace de travail montent dans une archive de périmètre (y compris les autres espaces) ;
+c’est la restauration qui ne recolle que le fragment du périmètre archivé dans la cible. La
+famille opérationnelle et sensible (`users` avec ses hachages
 de mots de passe, `totp_factors`, `recovery_codes`, `login_challenges`, `api_keys`,
 `webhook_hooks` avec leurs secrets en clair, `sessions`, `instance_roles` et les autres tables
 opérationnelles) n’est déchargée que dans les archives de périmètre instance, dont le

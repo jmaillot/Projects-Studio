@@ -1167,8 +1167,10 @@ auto-suffix. As with every restore trigger, the global restore lock applies: one
 a time, across all triggers.
 
 Archives are scope-tiered. A workspace- or project-scope archive carries only the four
-data-classified tables — `workspaces`, `memberships`, `team_members` and `invites`. The
-operational and credential family — `users` (with its password hashes), `totp_factors`,
+data-classified tables — `workspaces`, `memberships`, `team_members` and `invites` —
+**dumped in full**: every workspace's rows of those four tables ride a scoped archive
+(cross-workspace included); it is the restore that splices only the archived scope's
+fragment into the target. The operational and credential family — `users` (with its password hashes), `totp_factors`,
 `recovery_codes`, `login_challenges`, `api_keys`, `webhook_hooks` (with their plaintext
 secrets), `sessions` and `instance_roles`, along with the remaining operational tables — is
 dumped only in instance-scope archives, whose download is Super Admin only, which is why a

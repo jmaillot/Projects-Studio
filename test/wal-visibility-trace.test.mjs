@@ -575,9 +575,17 @@ async function runOnce(run) {
        server's OWN history API until the committed skipped_overlap row is
        returned. Failure here aborts the run as a non-visibility failure. */
     let writerConfirmed = 0;
+    /* WR-02 (phase 179): the task is instance-scope, so the legacy history
+       read now rides an INSTANCE-ADMIN client — a plain backup_operator no
+       longer sees instance-tier run rows (the route's download-gate parity;
+       parity itself is pinned in test/backup-routes.test.mjs). The
+       self-visibility property under test (read-your-writes through the
+       server's own API surface) is preserved: same server, same connection
+       pool that wrote the row. */
+    const writerReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
     const apiDeadline = Date.now() + 20_000;
     while (Date.now() <= apiDeadline) {
-      const history = await op.get(`/api/backup/runs?taskId=${id}`);
+      const history = await writerReader.get(`/api/backup/runs?taskId=${id}`);
       assert.equal(history.status, 200, `history: ${JSON.stringify(history.data)}`);
       const rows = history.data.runs || [];
       writerConfirmed = rows.filter(r => r.status === 'skipped_overlap').length;

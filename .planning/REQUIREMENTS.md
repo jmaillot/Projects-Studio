@@ -40,8 +40,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SEC-01 | — | Pending |
-| SEC-02 | — | Pending |
-| SEC-03 | — | Pending |
-| SEC-04 | — | Pending |
-| SEC-05 | — | Pending |
+| SEC-01 | Phase 179 | Pending |
+| SEC-02 | Phase 180 | Pending |
+| SEC-03 | Phase 181 | Pending |
+| SEC-04 | Phase 181 | Pending |
+| SEC-05 | Phase 182 | Pending |

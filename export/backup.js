@@ -618,7 +618,13 @@ function collectInstanceFiles(dirs, stagingDir, files) {
    Rotation is id-based, so the format change is inert to it. */
 
 /* Scope token for the filename/label shape — server-side resolution only,
-   never raw ids when a friendly slug resolves. */
+   never raw ids when a friendly slug resolves. NOTE (IN-06, phase 179):
+   the token is a FILENAME/LABEL nicety ONLY — it is never the tier
+   authority. `undefined` (a malformed stored scope, server.js:4667) falls
+   through to the 'instance' token in a name that never publishes (the run
+   fails inside the try and staging is swept), and the DOWNLOAD route
+   re-derives the tier from the run row's STORED scope
+   (server.js:13087-13094), never from this token. */
 export function scopeTokenFor(kind) {
   if (kind === 'workspace') return 'ws';
   return kind === 'project' ? 'project' : 'instance';

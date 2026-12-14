@@ -452,6 +452,30 @@ test('WR-02: legacy GET /api/backup/runs drops instance-scope rows for non-insta
   }
 });
 
+/* WR-04 (phase 179): the ?all=1 unified branch mirrors the WR-02 gate —
+   the fixer's pass-1 observation ("NOT fixed") adjudicated as a live
+   finding: a non-instance-admin operator sees NO instance-scope rows via
+   ?all=1 either (metadata dropped, never error'd, download-gate parity),
+   the raw scope JSON never leaves, and the admin sees everything. The
+   seeded golden rows are all instance-scope, so the operator's ?all=1
+   view is the authorized empty set. */
+test('WR-04: ?all=1 drops instance-scope rows for non-instance-admins (parity with the WR-02 legacy drop)', async () => {
+  const server = await startServer({});
+  try {
+    const op = await seedGoldenHistory(server);
+    const admin = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const opBody = (await op.get('/api/backup/runs?all=1')).data;
+    assert.deepEqual(opBody.runs, [], 'a backup_operator sees NO instance-scope rows via ?all=1 — the two history surfaces agree again');
+    const adminBody = (await admin.get('/api/backup/runs?all=1')).data;
+    assert.ok(adminBody.runs.length >= 1, 'the instance admin still sees the rows via ?all=1');
+    for (const r of adminBody.runs) {
+      assert.ok(!('scope' in r), 'the raw scope JSON stays INTERNAL (D-14 projection contract)');
+    }
+  } finally {
+    await server.stop();
+  }
+});
+
 /* =====================================================================
    Phase 92 (D-05) — the ?all=1 unified cross-task history variant.
    Legacy byte-identity is pinned by the golden fixture test above;
@@ -582,7 +606,11 @@ test('?all=1 fail-closed scope: a workspace-scope run is INVISIBLE to an operato
       [],
       'the workspace-scope run is dropped, not error’d',
     );
-    assert.equal(seen.data.runs.length, 3, 'the other three rows still served');
+    assert.equal(
+      seen.data.runs.length,
+      0,
+      'WR-04 (phase 179): the three instance-scope rows are dropped too (download-gate parity) — the outsider’s authorized slice is empty',
+    );
 
     // Grant the outsider a live membership → the row becomes visible.
     const joined = await signup(server.base, { name: 'Joiner', email: 'joiner@test.local' });
@@ -682,7 +710,12 @@ test('restore upload: a re-uploaded instance archive publishes as uploaded-<name
     assert.equal(row.location, 'local');
     assert.equal(row.trigger, 'manual', 'the frozen CHECK keeps trigger manual — the prefix is the UI discriminator');
 
-    const preview = await holder.get(`/api/backup/restore/preview?runId=${ok.data.runId}`);
+    /* WR-04 (phase 179): the uploaded row rides the ARCHIVE's instance
+       scope, so the preview read uses the instance-admin client — a plain
+       operator is refused backupDownloadAdminOnly (pinned in
+       test/restore-preview.test.mjs); the manifest-scope contract under
+       test here is tier-independent. */
+    const preview = await admin.get(`/api/backup/restore/preview?runId=${ok.data.runId}`);
     assert.equal(preview.status, 200, `preview: ${JSON.stringify(preview.data)}`);
     assert.equal(preview.data.scope?.kind, 'instance', 'the scope rides the ARCHIVE manifest');
 

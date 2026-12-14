@@ -115,8 +115,12 @@ maybeMinio('e2e 89-03: S3-located archive — list badge s3 → preview via down
     assert.equal(row.sha256, done.sha256);
 
     /* Preview: fetched via downloadToStaged into restore-staging, sha256
-       re-verified on the streaming pass, manifest-derived payload only. */
-    const preview = await restoreOp.get(`/api/backup/restore/preview?runId=${done.runId}`);
+       re-verified on the streaming pass, manifest-derived payload only.
+       WR-04 (phase 179): the run is instance-scope, so the preview read
+       rides the INSTANCE-ADMIN client — a plain restore_operator is refused
+       backupDownloadAdminOnly. */
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const preview = await adminReader.get(`/api/backup/restore/preview?runId=${done.runId}`);
     assert.equal(preview.status, 200, `preview: ${JSON.stringify(preview.data)}`);
     assert.equal(preview.data.checksum, done.sha256, 'the streamed digest equals the run-row sha256 (D-89-18)');
     assert.equal(preview.data.runId, done.runId);

@@ -11725,7 +11725,7 @@ async function handleApi(req, res, url) {
     const body = await readJson(req);
     const backupRunId = typeof body?.runId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(body.runId) ? body.runId : null;
     if (!backupRunId) return fail(res, 400, 'restoreInvalidRunId', 'That backup run reference is invalid');
-    const row = await db.get('select id, task_id, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [backupRunId]);
+    const row = await db.get('select id, task_id, scope, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [backupRunId]);
     if (!row) {
       await auditBackupTask(user, 'restore_stat_refused:restoreArchiveMissing');
       return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from all destinations');
@@ -11738,6 +11738,23 @@ async function handleApi(req, res, url) {
     if (restoreSourceFlag(row, source) !== 1) {
       await auditBackupTask(user, 'restore_stat_refused:restoreSourceNotMirrored');
       return fail(res, 400, 'restoreSourceNotMirrored', NO_SURVIVING_COPY_ERR);
+    }
+    /* WR-04 (phase 179): the instance tier is the confidentiality boundary —
+       a stat reveals an instance archive's existence AND its stored
+       filename, so a non-instance-admin is refused with the SAME key the
+       download route uses (download-gate parity; checked AFTER the role
+       gate, BEFORE location resolution — the T-90-02 posture, mirrored
+       verbatim from /api/backup/download). */
+    let scope = null;
+    try {
+      scope = JSON.parse(row.scope);
+    } catch {
+      /* unparseable scope → not provably instance-tier — same posture as
+         the download gate, which refuses only kind === 'instance' */
+    }
+    if (scope?.kind === 'instance' && !isInstanceAdmin(user)) {
+      await auditBackupTask(user, 'restore_stat_refused:backupDownloadAdminOnly');
+      return fail(res, 403, 'backupDownloadAdminOnly', 'Only a Super Admin can stat an instance-scope backup run');
     }
     const key = restoreRemoteKey(source, row);
     const stat =
@@ -11960,7 +11977,9 @@ async function handleApi(req, res, url) {
        (byte-identity pinned by the golden fixture test; D-05 grep gate:
        no new param is read on the legacy path). Same guard chain above;
        per-run scope authorization stays server-side and FAIL-CLOSED: an
-       instance-scope row is covered by the operator gate, a workspace/
+       instance-scope row is visible only to an instance admin (WR-04,
+       phase 179 — the metadata view must not be wider than the
+       backupDownloadAdminOnly byte view), a workspace/
        project-scope row requires a LIVE membership (or instance-admin
        super-access, the server.js:1282 union) — a run the caller cannot
        see is DROPPED, never error'd (T-92-01). */
@@ -12010,7 +12029,13 @@ async function handleApi(req, res, url) {
           return false;
         }
         if (!scope?.kind) return false;
-        if (scope.kind === 'instance') return true; // covered by the operator gate above
+        /* WR-04 (phase 179): the instance tier is NOT covered by the operator
+           gate — a restore_operator (RESTORE_USE only) passes that gate, but
+           the download route still refuses them the archive
+           (backupDownloadAdminOnly), so the metadata view must not be wider
+           than the byte view (T-90-02 parity). Same posture as
+           legacyVisibleRows below: dropped, never error'd. */
+        if (scope.kind === 'instance') return isInstanceAdmin(user);
         if (scope.kind === 'workspace') return superAccess || !!(await membershipOf(scope.id, user.id));
         if (scope.kind === 'project') {
           if (superAccess) return true;
@@ -12962,6 +12987,22 @@ async function handleApi(req, res, url) {
       const code = reqSource === 'invalid' ? 'restoreSourceInvalid' : 'restoreSourceNotMirrored';
       await auditBackupTask(user, `restore_refused:${code}`);
       return fail(res, 400, code, reqSource === 'invalid' ? NOT_RECOGNIZED_ERR : NO_SURVIVING_COPY_ERR);
+    }
+    /* WR-04 (phase 179): the instance tier is the confidentiality boundary —
+       the preview returns manifest.scope + manifest-derived tables for the
+       archive, so a non-instance-admin is refused with the SAME key the
+       download route uses (download-gate parity; checked AFTER the role
+       gate, BEFORE location resolution — the T-90-02 posture, mirrored
+       verbatim from /api/backup/download). */
+    let scope = null;
+    try {
+      scope = JSON.parse(row.scope);
+    } catch {
+      /* scope stays null */
+    }
+    if (scope?.kind === 'instance' && !isInstanceAdmin(user)) {
+      await auditBackupTask(user, 'restore_refused:backupDownloadAdminOnly');
+      return fail(res, 403, 'backupDownloadAdminOnly', 'Only a Super Admin can preview an instance-scope archive');
     }
     const localPath = row.filename ? path.join(backupsRoot(), row.filename) : null;
     const hasLocal = !!localPath && fs.existsSync(localPath);

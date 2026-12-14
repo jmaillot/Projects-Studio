@@ -395,6 +395,44 @@ test('108-01 stat route: keyed refusals reuse the probe code family verbatim —
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
+/* WR-04 (phase 179): the stat route mirrors the download route's
+   instance-tier gate — a stat of an INSTANCE-scope run reveals its
+   existence AND its stored filename, so a non-instance-admin is refused
+   403 backupDownloadAdminOnly (keyed + audited, the download-gate
+   vocabulary), while the admin still gets the honest three-state answer
+   through the real seam. Workspace-scope rows (the whole file's fixtures)
+   keep their current reach. */
+test('WR-04: stat refuses an instance-scope run to a non-instance-admin (download-gate parity) — the admin still stats it', async () => {
+  const ftp = fakeFtpStat(target => (target === 'backup-task-task-matrix/backup-gone-local.tar.gz' ? '213 4096' : '550'));
+  await ftp.listen();
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-stat-wr04-'));
+  const server = await startServer({
+    dataDir,
+    env: { FTP_HOST: '127.0.0.1', FTP_PORT: String(ftp.port()), FTP_USER: 'wr04-user', FTP_PASSWORD: 'wr04-pass' },
+  });
+  try {
+    const restoreOp = await makeRestoreOp(server, 'rop-stat-wr04@test.local');
+    plantRows(server, [{ id: 'stat-wr04-inst', scope: { kind: 'instance', id: null }, uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0 }]);
+    const refused = await restoreOp.post('/api/backup/restore/stat', { runId: 'stat-wr04-inst', source: 'ftp' });
+    assert.equal(refused.status, 403, `plain restore operator on an instance run: ${JSON.stringify(refused.data)}`);
+    assert.equal(refused.data.code, 'backupDownloadAdminOnly', 'the refusal rides the download-gate vocabulary');
+
+    const admin = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const ok = await admin.post('/api/backup/restore/stat', { runId: 'stat-wr04-inst', source: 'ftp' });
+    assert.equal(ok.status, 200, `the instance admin still stats the run: ${JSON.stringify(ok.data)}`);
+    assert.deepEqual(ok.data, { ok: true, present: true, key: 'archivePresent' }, 'the admin gets the honest three-state answer');
+  } finally {
+    await server.stop();
+    await ftp.close();
+  }
+  const audits = STAT_AUDITS(dataDir)();
+  assert.ok(
+    audits.some(a => a.action === 'restore_stat_refused:backupDownloadAdminOnly'),
+    'the tier refusal is audited with the download-gate key',
+  );
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
 test('108-01 stat route: role gate refuses non-operators with backupRoleRequired + restore_stat_refused:restoreRoleRequired', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-stat-role-'));
   const server = await startServer({ dataDir });

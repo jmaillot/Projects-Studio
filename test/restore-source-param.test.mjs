@@ -231,7 +231,12 @@ test('104-01 route: preview ?source=local on a real local run resolves the LOCAL
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-param-r1@test.local');
     const realRun = await makeBackupOpAndRun(server, 'bop-param-r1@test.local', restoreOp);
-    const res = await restoreOp.get(`/api/backup/restore/preview?runId=${realRun.runId}&source=local`);
+    /* WR-04 (phase 179): the run is instance-scope, so the preview read
+       rides the INSTANCE-ADMIN client — a plain restore_operator is refused
+       backupDownloadAdminOnly; the explicit-source contract under test is
+       tier-independent. */
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const res = await adminReader.get(`/api/backup/restore/preview?runId=${realRun.runId}&source=local`);
     assert.equal(res.status, 200, `explicit local preview: ${JSON.stringify(res.data)}`);
     assert.equal(res.data.checksum, realRun.sha256, 'the streamed checksum equals the run sha256 — the LOCAL archive was verified');
   } finally {

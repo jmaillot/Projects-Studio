@@ -416,8 +416,13 @@ test('103-01 route golden: preview selection order — local-first beats all thr
     await expectPreview('run-none', 404, 'restoreArchiveMissing', GONE_ALL);
 
     /* Local-first: the clone resolves the REAL archive (200), proving
-       the ladder was skipped even with s3+ftp+smb flags all set. */
-    const clonePreview = await restoreOp.get('/api/backup/restore/preview?runId=run-clone-flags');
+       the ladder was skipped even with s3+ftp+smb flags all set.
+       WR-04 (phase 179): the clone wears the REAL run's INSTANCE scope,
+       so this read rides the instance-admin client — a plain
+       restore_operator is refused backupDownloadAdminOnly; the
+       local-first ladder contract under test is tier-independent. */
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const clonePreview = await adminReader.get('/api/backup/restore/preview?runId=run-clone-flags');
     assert.equal(clonePreview.status, 200, `clone preview (local must win): ${JSON.stringify(clonePreview.data)}`);
     assert.equal(clonePreview.data.checksum, realRun.sha256, 'the streamed checksum equals the run sha256 — the LOCAL archive was verified');
 

@@ -826,10 +826,14 @@ test('89-03 preview: a local archive streams the manifest — payload is manifes
   fs.writeFileSync(path.join(dataDir, 'files', 'blob-0'), crypto.randomBytes(8 * 1024));
   const server = await startServer({ dataDir });
   try {
-    const restoreOp = await makeRestoreOp(server, 'rop-prev@test.local');
     const done = await makeBackupOpAndRun(server, 'bop-prev@test.local');
+    /* WR-04 (phase 179): the run is instance-scope, so the preview reader
+       rides the INSTANCE-ADMIN client — a plain restore_operator is refused
+       backupDownloadAdminOnly (tier parity pinned in the WR-04 test below);
+       the manifest payload contract under test here is tier-independent. */
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
 
-    const res = await restoreOp.get(`/api/backup/restore/preview?runId=${done.runId}`);
+    const res = await adminReader.get(`/api/backup/restore/preview?runId=${done.runId}`);
     assert.equal(res.status, 200, `preview: ${JSON.stringify(res.data)}`);
     const p = res.data;
     assert.equal(p.runId, done.runId);
@@ -869,8 +873,11 @@ test('89-03 preview: tampered local bytes → keyed 400 restoreShaMismatch, audi
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-restore-prev-'));
   const server = await startServer({ dataDir });
   try {
-    const restoreOp = await makeRestoreOp(server, 'rop-sha@test.local');
     const done = await makeBackupOpAndRun(server, 'bop-sha@test.local');
+    /* WR-04 (phase 179): instance-scope run → the tampered-preview read
+       rides the instance-admin client (the sha-mismatch contract is
+       tier-independent; the tier refusal is pinned in the WR-04 test). */
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
     // flip one byte in the published local archive (test-side fs)
     const archive = path.join(dataDir, 'backups', done.filename);
     const raw = zlib.gunzipSync(fs.readFileSync(archive));
@@ -878,7 +885,7 @@ test('89-03 preview: tampered local bytes → keyed 400 restoreShaMismatch, audi
     assert.ok(idx > 0, 'fixture sanity: seed workspace bytes present in the archive');
     raw[idx] ^= 0x01;
     fs.writeFileSync(archive, zlib.gzipSync(raw));
-    const res = await restoreOp.get(`/api/backup/restore/preview?runId=${done.runId}`);
+    const res = await adminReader.get(`/api/backup/restore/preview?runId=${done.runId}`);
     assert.equal(res.status, 400, `tampered preview: ${JSON.stringify(res.data)}`);
     assert.equal(res.data.code, 'restoreShaMismatch');
     assert.ok(restoreAuditActions(server).includes('restore_refused:restoreShaMismatch'), 'the refusal is audited');
@@ -893,12 +900,16 @@ test('89-03 preview: a corrupt manifest refuses keyed restoreManifestCorrupt; an
   fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
   const server = await startServer({ dataDir });
   try {
-    const restoreOp = await makeRestoreOp(server, 'rop-craft@test.local');
+    /* WR-04 (phase 179): the planted runs are instance-scope (insertRun
+       default), so the reader rides the instance-admin client — the
+       corrupt-manifest / traversal-refusal contracts are tier-independent;
+       the tier refusal is pinned in the WR-04 test below. */
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
 
     // corrupt manifest: real digest in the row, broken JSON inside
     const corrupt = craftArchive(dataDir, 'corrupt-manifest.tar.gz', [{ name: 'manifest.json', content: '{ this is not json' }]);
     insertRun(server, { id: 'run-corrupt', status: 'succeeded', filename: corrupt.filename, sha256: corrupt.sha256, createdAt: 2000 });
-    const bad = await restoreOp.get('/api/backup/restore/preview?runId=run-corrupt');
+    const bad = await adminReader.get('/api/backup/restore/preview?runId=run-corrupt');
     assert.equal(bad.status, 400, `corrupt manifest: ${JSON.stringify(bad.data)}`);
     assert.equal(bad.data.code, 'restoreManifestCorrupt');
     assert.ok(restoreAuditActions(server).includes('restore_refused:restoreManifestCorrupt'), 'the manifest refusal is audited');
@@ -911,7 +922,7 @@ test('89-03 preview: a corrupt manifest refuses keyed restoreManifestCorrupt; an
     const evilSha = crypto.createHash('sha256').update(fs.readFileSync(evil)).digest('hex');
     fs.rmSync(evilDir, { recursive: true, force: true });
     insertRun(server, { id: 'run-evil', status: 'succeeded', filename: 'evil-traversal.tar.gz', sha256: evilSha, createdAt: 3000 });
-    const rejected = await restoreOp.get('/api/backup/restore/preview?runId=run-evil');
+    const rejected = await adminReader.get('/api/backup/restore/preview?runId=run-evil');
     assert.equal(rejected.status, 400, `traversal entry: ${JSON.stringify(rejected.data)}`);
     assert.equal(rejected.data.code, 'restoreEntryRejected', 'the 89-01 producer class named on the consumer side');
     assert.match(JSON.stringify(rejected.data), /traversal/, 'the reason variant rides the keyed detail');
@@ -943,7 +954,16 @@ test('89-03 preview: runId regex gate refuses BEFORE any row read (no oracle); u
     assert.equal(unknown.data.code, 'restoreArchiveMissing');
 
     // planted row, no local file, uploaded = 0 → the honest missing refusal
-    insertRun(server, { id: 'run-gone', status: 'succeeded', uploaded: 0, filename: 'vanished.tar.gz', createdAt: 2000 });
+    // (workspace scope — WR-04 keeps the archive-missing contract reachable
+    // by a plain restore operator below the instance tier)
+    insertRun(server, {
+      id: 'run-gone',
+      status: 'succeeded',
+      uploaded: 0,
+      filename: 'vanished.tar.gz',
+      createdAt: 2000,
+      scope: { kind: 'workspace', id: 'ws-1' },
+    });
     const gone = await restoreOp.get('/api/backup/restore/preview?runId=run-gone');
     assert.equal(gone.status, 404, `gone-both: ${JSON.stringify(gone.data)}`);
     assert.equal(gone.data.code, 'restoreArchiveMissing', 'an archive gone from both destinations is not restore-eligible (D-89-15)');
@@ -976,6 +996,34 @@ test('89-03 preview: plain member 403 + audited; the operator-keyed throttle con
     assert.equal(eleventh.data.code, 'tooManyAttempts');
   } finally {
     await server.stop();
+  }
+});
+
+/* WR-04 (phase 179): the preview route mirrors the download route's
+   instance-tier gate — manifest.scope + manifest-derived tables of an
+   INSTANCE-scope archive are visible only to an instance admin. A plain
+   restore_operator is refused 403 backupDownloadAdminOnly (keyed + audited,
+   the download-gate vocabulary), and the SAME run previews fine for the
+   admin — the gate is tier-scoped, never a blanket block. */
+test('WR-04: preview refuses an instance-scope archive to a non-instance-admin (download-gate parity) — the admin still previews it', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-restore-prev-wr04-'));
+  const server = await startServer({ dataDir });
+  try {
+    const restoreOp = await makeRestoreOp(server, 'rop-prev-wr04@test.local');
+    const done = await makeBackupOpAndRun(server, 'bop-prev-wr04@test.local');
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+
+    const refused = await restoreOp.get(`/api/backup/restore/preview?runId=${done.runId}`);
+    assert.equal(refused.status, 403, `plain restore operator on an instance archive: ${JSON.stringify(refused.data)}`);
+    assert.equal(refused.data.code, 'backupDownloadAdminOnly', 'the refusal rides the download-gate vocabulary');
+    assert.ok(restoreAuditActions(server).includes('restore_refused:backupDownloadAdminOnly'), 'the tier refusal is audited with the download-gate key');
+
+    const adminPreview = await adminReader.get(`/api/backup/restore/preview?runId=${done.runId}`);
+    assert.equal(adminPreview.status, 200, `the instance admin still previews the run: ${JSON.stringify(adminPreview.data)}`);
+    assert.equal(adminPreview.data.scope.kind, 'instance', 'the admin sees the manifest scope — the gate is tier-scoped');
+  } finally {
+    await server.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });
 

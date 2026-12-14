@@ -18,9 +18,14 @@ section suit ci-dessous.
 ### Espace de travail (`workspace`)
 
 Le nom de l’espace de travail et son URL (`…/w/votre-espace`, admins
-seulement ; changer l’URL casse les anciens liens), l’icône et le logo de
+seulement ; changer l’URL casse les anciens liens), l’icône et le logo de
 l’espace de travail, plus deux réglages valables pour tout l’espace : qui
 peut créer des projets, et si les nouveaux projets sont privés par défaut.
+Le logo est détenu par le serveur : seules les routes admin du logo écrivent
+la référence stockée, et une synchronisation de document par un membre ne
+peut ni l’introduire ni la re-pointer ; une référence stockée qui n’est pas
+un identifiant simple de logo dans `logos/` n’est jamais utilisée pour
+supprimer un fichier, et la servir répond `logoNotFound`.
 Une **zone de danger** regroupe **Quitter l’espace de travail** et, pour le
 propriétaire, **Supprimer l’espace de travail**.
 

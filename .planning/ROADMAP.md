@@ -96,6 +96,7 @@ Plans:
   4. A named regression test fails against the pre-fix import path — where the outside-DATA_DIR read succeeds — and passes post-fix; DEPLOY §9's refusal-code list is corrected (`restoreEntryRejected` for the extraction path channel).
 
 **Plans**: TBD
+- [x] 183-01-PLAN.md
 
 ## Progress
 
@@ -105,7 +106,7 @@ Plans:
 | 180. Restore Containment | 2/2 | Complete    | 2026-12-14 |
 | 181. MCP Gate Alignment | 2/2 | Complete    | 2026-12-14 |
 | 182. Logo Unlink Containment | 2/2 | Complete    | 2026-12-15 |
-| 183. Restore Read-Path Containment | 0/0 | Not started | - |
+| 183. Restore Read-Path Containment | 1/1 | In Progress|  |
 
 ## Backlog
 

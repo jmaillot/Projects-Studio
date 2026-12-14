@@ -68,8 +68,14 @@ const setRetention = (srv, taskId, retention) =>
       .run(retention.daily ?? 7, retention.weekly ?? 4, retention.monthly ?? 12, retention.yearly ?? 5, taskId),
   );
 
-const history = async (op, taskId) => {
-  const res = await op.get(`/api/backup/runs?taskId=${encodeURIComponent(taskId)}`);
+/* WR-02 (phase 179): the seeded runs are INSTANCE-scope, so the legacy
+   history read rides an INSTANCE-ADMIN client — a plain backup_operator no
+   longer sees instance-tier run rows (the route's download-gate parity;
+   parity itself is pinned in test/backup-routes.test.mjs). Reading as the
+   admin keeps these kept-position assertions live (non-vacuous). */
+const history = async (srv, taskId) => {
+  const admin = (await login(srv.base, ADMIN.email, ADMIN.password)).client;
+  const res = await admin.get(`/api/backup/runs?taskId=${encodeURIComponent(taskId)}`);
   assert.equal(res.status, 200, `history: ${res.status}`);
   return res.data.runs;
 };
@@ -93,7 +99,7 @@ test('keptPosition: exactly-one-bucket positions per scale for seeded runs (D-10
     const d1 = seedRun(server, taskId, { id: 'kept-d1', at: BASE + 39 * DAY }); // 2026-02-10 same week/month → daily
     const d2 = seedRun(server, taskId, { id: 'kept-d2', at: BASE + 40 * DAY }); // 2026-02-11 → daily
 
-    const kept = keptByRunId(await history(op, taskId));
+    const kept = keptByRunId(await history(server, taskId));
     assert.deepEqual(kept[y1], { position: 1, keep: 2, scale: 'yearly' });
     assert.deepEqual(kept[m1], { position: 1, keep: 2, scale: 'monthly' });
     assert.deepEqual(kept[w1], { position: 1, keep: 2, scale: 'weekly' });
@@ -121,7 +127,7 @@ test('keptPosition: a new same-scale run moves every older same-bucket position 
     const d12 = seedRun(server, taskId, { id: 'kept-b-d2', at: Date.UTC(2026, 1, 10, 12) });
     const d13 = seedRun(server, taskId, { id: 'kept-b-d3', at: Date.UTC(2026, 1, 10, 13) });
 
-    let kept = keptByRunId(await history(op, taskId));
+    let kept = keptByRunId(await history(server, taskId));
     assert.deepEqual(kept[d13], { position: 1, keep: 2, scale: 'daily' });
     assert.deepEqual(kept[d12], { position: 2, keep: 2, scale: 'daily' });
     assert.deepEqual(kept[d11], { position: 3, keep: 2, scale: 'daily' }, 'beyond keep — the rotation pass would delete it');
@@ -131,7 +137,7 @@ test('keptPosition: a new same-scale run moves every older same-bucket position 
        policy — yet every older same-bucket position moved up by one. A
        date-based rendering would have been silently wrong here. */
     const d14 = seedRun(server, taskId, { id: 'kept-b-d4', at: Date.UTC(2026, 1, 10, 14) });
-    kept = keptByRunId(await history(op, taskId));
+    kept = keptByRunId(await history(server, taskId));
     assert.deepEqual(kept[d14], { position: 1, keep: 2, scale: 'daily' });
     assert.deepEqual(kept[d13], { position: 2, keep: 2, scale: 'daily' }, 'moved up: 1 → 2');
     assert.deepEqual(kept[d12], { position: 3, keep: 2, scale: 'daily' }, 'moved up: 2 → 3');
@@ -155,7 +161,7 @@ test('keptPosition: the newest succeeded run is position 1 — never beyond keep
     seedRun(server, taskId, { id: 'kept-c-d2', at: Date.UTC(2026, 1, 10, 11) });
     seedRun(server, taskId, { id: 'kept-c-d3', at: Date.UTC(2026, 1, 10, 12) });
     seedRun(server, taskId, { id: 'kept-c-d4', at: Date.UTC(2026, 1, 10, 13) });
-    const rows = await history(op, taskId);
+    const rows = await history(server, taskId);
     const newest = rows[0]; // newest-first (created_at desc, id desc) — the server's order
     assert.equal(newest.id, 'kept-c-d4');
     assert.equal(newest.keptPosition.position, 1, 'the newest-verified run walks first in its bucket');
@@ -179,14 +185,14 @@ test('keptPosition: manual task_id-null runs (D-11) and non-succeeded runs carry
     /* Manual Run-now archive outside rotation (D-11): task_id NULL. */
     seedRun(server, null, { id: 'kept-d-manual', at: Date.UTC(2026, 1, 10, 13) });
 
-    const taskRows = await history(op, taskId);
+    const taskRows = await history(server, taskId);
     for (const r of taskRows) {
       if (r.status !== 'succeeded') assert.equal(r.keptPosition, undefined, `non-succeeded run ${r.id} carries no keptPosition`);
     }
     assert.ok(taskRows.find(r => r.id === 'kept-d-ok')?.keptPosition, 'the succeeded task run carries the badge input');
     assert.ok(taskRows.find(r => r.id === 'kept-d-deleted')?.keptPosition === undefined, 'a rotated-away row carries none');
 
-    const manual = await history(op, 'manual');
+    const manual = await history(server, 'manual');
     const row = manual.find(r => r.id === 'kept-d-manual');
     assert.ok(row, 'the manual branch lists the D-11 archive');
     assert.equal(row.keptPosition, undefined, 'manual runs (task_id null, outside rotation) never carry keptPosition');
@@ -208,7 +214,7 @@ test('keptPosition: positions are strictly monotonic with age within a bucket', 
     seedRun(server, taskId, { id: 'kept-e-d2', at: Date.UTC(2026, 1, 10, 11) });
     seedRun(server, taskId, { id: 'kept-e-d3', at: Date.UTC(2026, 1, 10, 12) });
     seedRun(server, taskId, { id: 'kept-e-d4', at: Date.UTC(2026, 1, 10, 13) });
-    const kept = keptByRunId(await history(op, taskId));
+    const kept = keptByRunId(await history(server, taskId));
     assert.deepEqual(kept['kept-e-d1'], { position: 1, keep: 12, scale: 'monthly' }, "February's first run holds the monthly bucket");
     const daily = [kept['kept-e-d4'], kept['kept-e-d3'], kept['kept-e-d2']];
     for (let i = 1; i < daily.length; i++) {
@@ -242,7 +248,7 @@ test('pinned GFS dates: ISO nearest-Thursday boundaries — Wed belongs to the p
     seedRun(server, taskId, { id: 'iso-tue', at: Date.UTC(2026, 0, 6, 12) }); // Tue Jan 6 → first of W02 → weekly
     seedRun(server, taskId, { id: 'iso-wed', at: Date.UTC(2026, 0, 7, 12) }); // Wed Jan 7 → same W02 → daily
     seedRun(server, taskId, { id: 'iso-sun', at: Date.UTC(2026, 0, 11, 12) }); // Sun Jan 11 → same W02 → daily
-    const kept = keptByRunId(await history(op, taskId));
+    const kept = keptByRunId(await history(server, taskId));
     assert.equal(kept['iso-thu'].scale, 'yearly', 'the Jan 1 run is the first of the calendar year');
     assert.equal(kept['iso-tue'].scale, 'weekly', 'the first run of ISO week W02 holds the weekly bucket');
     assert.equal(kept['iso-wed'].scale, 'daily', 'the Wednesday of the SAME ISO week (nearest Thursday = Jan 8) is daily');
@@ -266,7 +272,7 @@ test('pinned GFS dates: year rollover — Dec 29–31 land in W01 of the NEXT IS
     seedRun(server, taskId, { id: 'roll-dec', at: Date.UTC(2026, 11, 2, 9) });
     seedRun(server, taskId, { id: 'roll-w01', at: Date.UTC(2026, 11, 30, 9) });
     seedRun(server, taskId, { id: 'roll-2027', at: Date.UTC(2027, 0, 4, 9) });
-    const kept = keptByRunId(await history(op, taskId));
+    const kept = keptByRunId(await history(server, taskId));
     assert.equal(kept['roll-jan'].scale, 'yearly');
     assert.equal(kept['roll-dec'].scale, 'monthly');
     assert.equal(kept['roll-w01'].scale, 'weekly', 'Dec 30 2026 belongs to ISO week 2027-W01 — a NEW week despite the old calendar year/month');
@@ -287,7 +293,7 @@ test('pinned GFS dates: DST-irrelevance — the walk is pure UTC (a run inside a
        by its UTC date/week, untouched by any tz. */
     seedRun(server, taskId, { id: 'dst-primer', at: Date.UTC(2026, 0, 2, 3) }); // yearly primer
     seedRun(server, taskId, { id: 'dst-march', at: Date.UTC(2026, 2, 29, 1, 30) }); // first of March → monthly
-    const kept = keptByRunId(await history(op, taskId));
+    const kept = keptByRunId(await history(server, taskId));
     assert.equal(kept['dst-march'].scale, 'monthly', 'the DST-boundary run classifies from UTC fields alone');
   } finally {
     await server.stop();

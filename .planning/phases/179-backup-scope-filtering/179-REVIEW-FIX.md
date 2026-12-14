@@ -1,0 +1,210 @@
+---
+phase: 179-backup-scope-filtering
+fixed_at: 2026-12-14T12:05:00Z
+review_path: .planning/phases/179-backup-scope-filtering/179-REVIEW.md
+iteration: 1
+findings_in_scope: 10
+fixed: 10
+skipped: 2
+status: partial
+---
+
+# Phase 179: Code Review Fix Report
+
+**Fixed at:** 2026-12-14
+**Source review:** `.planning/phases/179-backup-scope-filtering/179-REVIEW.md`
+**Iteration:** 1
+
+**Summary:**
+- Findings in scope: 10 (CR-01, WR-01, WR-02, IN-01…IN-07 — fix scope `critical_warning` + the info findings that were safe comment/test-hygiene fixes)
+- Fixed: 10
+- Skipped: 2 (IN-08, IN-09 — out of scope by binding disposition, see below)
+
+## Fixed Issues
+
+### CR-01: workspace-scope overwrite restore is not gated on live workspace membership (server.js)
+
+**Status:** fixed: requires human verification (role-ceiling logic change)
+**Files modified:** `server.js`, `export/restore.js`, `test/restore-overwrite.test.mjs`
+**Commit:** `66351604`
+
+**Applied fix:**
+
+- **Route gate (server.js, post-confirmName, pre-lock):** the overwrite route's live-membership
+  gate now covers ALL overwrite scopes, not just project. A non-member operator is refused
+  `400 restoreNoWorkspace` with a `restore_refused:restoreNoWorkspace` audit row (the SAME keyed
+  family the project branch has ridden since BKRST-05) BEFORE the restore lock is claimed.
+  Members pass; `isInstanceAdmin(user) && SUPER_ACCESS` is the designated DR escape (ceiling-free).
+- **Role ceiling (server.js):** the route computes `roleCeiling` — `null` for an instance-admin
+  operator, else the operator's LIVE membership role in the target — and passes it into
+  `restoreOverwriteUnit` as `roleCeiling: roleCeiling ?? undefined`.
+- **Engine ceiling (export/restore.js):** `ROLE_RANK_CEILING` / `RANK_ROLE_CEILING` maps; archive
+  memberships AND invites above the ceiling are downgraded to the operator's rank (never
+  silently — counted in `summary.memberships.downgraded` / `summary.invites.downgraded`); the
+  operator retention re-grant is capped when the ceiling is below member. Absent/undefined
+  `roleCeiling` preserves the historical uncapped behavior (engine-level tests unaffected).
+- **Regression tests (test/restore-overwrite.test.mjs):** fixture `bootOverwriteWorld` plants the
+  operator as a live owner member of `ws-ow` (plus the outbox world); 3 new tests pin
+  (a) non-member backup_operator → 400 `restoreNoWorkspace` + audited + zero `restore_runs` rows +
+  lock untouched + target byte-identical; (b) instance-admin (non-member) → 200, run lands done,
+  lock released; (c) engine `roleCeiling: 'member'` → owner roster row downgraded, planted
+  owner-rank invite downgraded, both downgrades reported in the summary.
+
+**Human verification requested:** the ceiling semantics (which roles may act, downgrade
+arithmetic, retention re-grant cap) are a logic change — review the `ROLE_RANK_CEILING` mapping
+against the intended DR authority model before phase close.
+
+### WR-02: legacy GET /api/backup/runs serves instance-scope run rows to non-instance-admins (server.js)
+
+**Files modified:** `server.js`, `test/backup-routes.test.mjs`, `test/backup-scheduler.test.mjs`, `test/backup-prune.test.mjs`, `test/fixtures/backup-runs-legacy-golden.json`, `test/gfs-kept-until.test.mjs`, `test/wal-visibility-trace.test.mjs`, `test/backup-tasks-api.test.mjs`
+**Commits:** `c92ec771`, `a317e2e2`, `f89ddff7`, `3cfe5f9f`
+
+**Applied fix:**
+
+- Both legacy branches (`?taskId=manual` and `?taskId=<id>`) now select `scope` and pass rows
+  through `legacyVisibleRows`: when the caller is not an instance admin, parsed
+  `scope.kind === 'instance'` rows are DROPPED (mirroring the download gate's
+  `backupDownloadAdminOnly` posture at server.js:13094 — metadata parity, dropped never error'd;
+  unparseable scope rows pass through, same as the download gate).
+- `historyChrome` now destructures `scope` out (`const { scope: _internal, ...pub } = r;`) so the
+  raw scope JSON stays internal (D-14 projection contract) — it is filter input only.
+- Follow-ups (commits `a317e2e2`, `f89ddff7`, `3cfe5f9f`): the full-suite regression sweep caught
+  four test harnesses that read instance-scope rows through the legacy history AS a plain
+  backup_operator — `gfs-kept-until` (8 keptPosition/GFS tests), `wal-visibility-trace` (writer
+  confirmation step), `backup-tasks-api` (`waitApiRun`) and `backup-prune` (golden key-set read).
+  Each now rides an instance-admin client for that read (the self-visibility / read-your-writes
+  property under test is unchanged: same server, same connection that wrote the row). Route
+  parity itself is pinned by a new dedicated test in `test/backup-routes.test.mjs` (operator sees
+  `[]`, admin sees the rows, no `scope` key in the payload).
+- Golden fixture `test/fixtures/backup-runs-legacy-golden.json` regenerated deliberately via
+  `GOLDEN_CAPTURE=1` per its own documented procedure and inspected before commit (the seeded
+  rows are instance-scope and the caller is a non-admin operator → the frozen response is now
+  `{runs: []}` — the byte-identity gate still holds against the NEW authorized behavior).
+
+### WR-01: SC3 fixture re-tar is not pinned at the tar level (test/restore-import.test.mjs)
+
+**Files modified:** `test/restore-import.test.mjs`
+**Commit:** `b3bf7d70`
+
+**Applied fix:** after the crafted re-tar, the fixture now re-reads the archive with
+`tar -tzf` and asserts the entry-name set covers `t.path ?? \`${t.name}.ndjson\`` for every
+manifest table — before the restore assertions. The restore hashes this very file, so without
+the pin a re-tar bug that swapped or dropped a table file would sail through as "reader
+tolerated the legacy shape".
+
+### IN-01: scope-tier docs overstate the boundary (docs)
+
+**Files modified:** `docs/DEPLOY.md`, `docs/wiki/en/deploy-backups-restore.md`, `docs/wiki/fr/deploy-backups-restore.md`
+**Commit:** `fb5ee6ee`
+
+**Applied fix:** the scope-tiered paragraph now qualifies that the four data-classified tables
+are **dumped in full** — every workspace's rows ride a scoped archive (cross-workspace included)
+— and it is the RESTORE that splices only the archived scope's fragment into the target. The
+tier-boundary statement (no credential/operational tables below instance tier) is kept.
+
+### IN-02: CREDENTIAL_TABLES name overstates the set (test/backup-export.test.mjs)
+
+**Files modified:** `test/backup-export.test.mjs`
+**Commit:** `ba56dab6`
+
+**Applied fix:** renamed `CREDENTIAL_TABLES` → `SENSITIVE_TABLES` and rewrote the comment
+truthfully: the names are a TEST-side expectation SAMPLE of the credential/secret-bearing family,
+NOT the exhaustive set (oidc_identities, security_log, audit_log, email_outbox and the rest of
+the operational family also carry identity/PII/secret material — excluded by the classification
+assertions, never by this list).
+
+### IN-03: stale citation restore.js:47-51 (export/backup.js + test/backup-export.test.mjs)
+
+**Files modified:** `export/backup.js` (commit `5db33d72`), `test/backup-export.test.mjs` (citation corrected inside the IN-02 comment block, commit `ba56dab6`)
+**Commits:** `5db33d72`, `ba56dab6`
+
+**Applied fix:** both citations now point at `export/restore.js:83-85` — the enforcing
+`ALLOWED_TABLE_NAMES` construction — instead of the `:47-51` doctrine comment block.
+
+### IN-04: "review the recorded runs" implies a query that does not exist (docs)
+
+**Files modified:** `docs/DEPLOY.md`, `docs/wiki/en/deploy-backups-restore.md`, `docs/wiki/fr/deploy-backups-restore.md`
+**Commit:** `d2a769d6`
+
+**Applied fix:** the legacy-archive guidance now reads: treat **every** scoped archive from an
+earlier release as **credential-bearing** — the run history does not distinguish tiers — and
+treat the sharing or mirroring of any of them as a disclosure decision to make deliberately.
+
+### IN-05: "identical archive content" overstatement (export/backup.js)
+
+**Files modified:** `export/backup.js`
+**Commit:** `9b55a3d6`
+
+**Applied fix:** the instance-branch comment now claims an identical **table set, order and
+capability** — bytes still differ per run (manifest.createdAt, uniquified filename).
+
+### IN-06: scopeTokenFor looks tier-authoritative (export/backup.js)
+
+**Files modified:** `export/backup.js`
+**Commit:** `f25404eb`
+
+**Applied fix:** comment documents that the token is a FILENAME/LABEL nicety only, never the
+tier authority: `undefined` (malformed stored scope) falls through to the 'instance' token in a
+name that never publishes, and the DOWNLOAD route re-derives the tier from the run row's STORED
+scope (server.js:13087-13094).
+
+### IN-07: fixed extract-dir names risk stale reuse / collision (test/backup-export.test.mjs)
+
+**Files modified:** `test/backup-export.test.mjs`
+**Commit:** `fe870243`
+
+**Applied fix:** both SEC-01 extraction dirs are derived per run via `crypto.randomUUID()`
+(already imported) — a crashed predecessor or a parallel suite shard can never collide with or
+silently reuse a stale extraction.
+
+## Skipped Issues
+
+### IN-08: restore.js reader ingests rows outside its own tier scope without a role ceiling (reader tolerance)
+
+**File:** `export/restore.js:83-85`
+**Reason:** deliberate contract decision, recorded 2026-12-14 and user-approved in
+`179-REVIEW-DISPOSITION.md` — the reader-ingestion semantics stay as-is; the role-ceiling
+option (implemented under CR-01 above) is the only sanctioned change to this surface. SECURITY.md
+recording is handled at phase close per the disposition.
+
+### IN-09: unowned instance-scope run rows persist for deleted tasks (operational residue)
+
+**File:** `server.js` (legacy history branch)
+**Reason:** accepted operational residue per `179-REVIEW-DISPOSITION.md` — rows are swept only
+at boot time; no change requested.
+
+## Observations
+
+- **`?all=1` asymmetry (NOT fixed, per instruction):** the unified cross-task history variant
+  (`GET /api/backup/runs?all=1`) was NOT given the WR-02 instance-tier filter — only the legacy
+  `?taskId=` branches were. If instance-scope rows are visible there to non-admins, a follow-up
+  finding should track it.
+- **Golden fixture semantics:** the frozen legacy snapshot now encodes the POST-WR-02 authorized
+  view (`{runs: []}` for the non-admin caller). Its role changed from "response is byte-stable"
+  to "response is byte-stable **for the caller's authorized slice**".
+
+## Verification
+
+**Where it ran:** focused suites + WR-02 follow-up suites in the isolated worktree
+(`.claude/worktrees/rf-179-2797388-1797242440`); eslint/prettier from the main checkout against
+worktree file paths (no `node_modules` in the worktree); the final full `npm test` in the MAIN
+checkout after the fast-forward (the numbers below are reproducible from the current tree).
+
+- Verification bar (worktree, pre-merge): `node --test test/restore-import.test.mjs
+  test/backup-export.test.mjs test/restore-overwrite.test.mjs` → **72 tests / 72 pass / 0 fail /
+  0 skipped** (69 baseline + 3 new CR-01 tests).
+- WR-02 blast-radius suites (worktree, pre-merge): backup-scheduler + backup-prune + backup-routes
+  + backup-download → 47 tests / 45 pass / 0 fail (2 auto-skipped).
+- Follow-up regressions (main checkout): `gfs-kept-until` 8/8, `wal-visibility-trace` 6/6,
+  `qualify-contrast` + `qualify-runner` 34/34, `backup-tasks-api` 20/20.
+- eslint: clean on all touched files. prettier --check: clean on all touched files (incl. the
+  golden fixture and the three docs).
+- **Full `npm test` (main checkout, post-fast-forward): 3662 tests / 3628 pass / 0 fail /
+  0 cancelled / 34 skipped** (skips pre-existing).
+- Working tree clean after cleanup (only the orchestrator-owned `179-REVIEW.md` left untracked).
+
+---
+
+_Fixed: 2026-12-14_
+_Fixer: the agent (gsd-code-fixer)_
+_Iteration: 1_

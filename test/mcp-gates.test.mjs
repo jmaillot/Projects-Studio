@@ -20,6 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { login, startServer, withDb } from './helpers/server.mjs';
+import { DatabaseSync } from 'node:sqlite';
 import { createVisibilityFixtureDb, VIS_PASSWORD, VIS_WS } from './helpers/visibility-fixture.mjs';
 
 let server;
@@ -36,6 +37,9 @@ const emailOf = mid =>
     m_admin: 'admin@visfix.local',
     m_plain: 'plain@visfix.local',
     m_team: 'team@visfix.local',
+    m_scoped: 'scoped@visfix.local',
+    m_teamviewonly: 'teamviewonly@visfix.local',
+    m_teamrevoked: 'teamrevoked@visfix.local',
   })[mid];
 
 const mcpPost = async (key, body, session) =>
@@ -101,13 +105,47 @@ const storedProject = id => storedProjects().find(p => p.id === id);
 const auditRows = action =>
   withDb(server.dbPath, db => db.prepare('select * from audit_log where workspace_id = ? and action = ?').all(VIS_WS.id, action));
 
+const storedTasks = () =>
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where id = ?').get(VIS_WS.id);
+    return JSON.parse(row.doc).data.tasks || [];
+  });
+const storedComments = () =>
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where id = ?').get(VIS_WS.id);
+    return JSON.parse(row.doc).data.comments || [];
+  });
+
+/* Red-C tier-state patch: explicit perms entries on PUBLIC projects, applied
+   to the fixture DB BEFORE the server boots (so the doc loads with the tiers
+   in place — no mid-session doc surgery). Cells:
+   - p_open.perms: m_plain 'Can view' (Red-C1/C3), m_teamviewonly 'Can comment'
+     (boundary + comment positive), m_team 'Can edit' (Red-C5 pairing),
+     m_scoped 'Can edit' (member positive).
+   - p_publicgain.perms['team:engA'] 'Can view' (Red-C2/C4/C5; Pitfall 3 —
+     the team TERM resolves through team_members ∩ p.teams). */
+const patchTierPerms = dbPath => {
+  const db = new DatabaseSync(dbPath);
+  try {
+    const row = db.prepare('select doc from workspaces where id = ?').get(VIS_WS.id);
+    const doc = JSON.parse(row.doc);
+    const proj = id => doc.data.projects.find(p => p.id === id);
+    proj('p_open').perms = { m_plain: 'Can view', m_teamviewonly: 'Can comment', m_team: 'Can edit', m_scoped: 'Can edit' };
+    proj('p_publicgain').perms = { 'team:engA': 'Can view' };
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), VIS_WS.id);
+  } finally {
+    db.close();
+  }
+};
+
 before(async () => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-mcp-gates-'));
   createVisibilityFixtureDb(tempDir);
+  patchTierPerms(path.join(tempDir, 'projects.db'));
   server = await startServer({ dataDir: tempDir });
   /* Write-scoped key per actor; per-key budget stays far under the 60/min
      limit (Pitfall 7). */
-  for (const mid of ['m_owner', 'm_admin', 'm_plain', 'm_team']) {
+  for (const mid of ['m_owner', 'm_admin', 'm_plain', 'm_team', 'm_scoped', 'm_teamviewonly', 'm_teamrevoked']) {
     const session = await login(server.base, emailOf(mid), VIS_PASSWORD);
     assert.equal(session.status, 200, `${mid} signs in`);
     const keyRes = await session.client.post('/api/keys', { label: `gates-${mid}`, scope: 'write', workspaceId: VIS_WS.id, days: 90 });
@@ -192,6 +230,136 @@ test('Red-B2 [T-181-03]: a non-manager cannot set teams — refusal + stored tea
   assert.match(text, /project lead or a workspace admin/i);
 
   assert.deepEqual(storedProject('p_teamshare').teams, ['engA'], 'stored teams pinned');
+});
+
+/* ------------------------ Red-C cells (SC3/SC4, F-3) ------------------------ */
+
+/* The owner seeds one task in p_publicgain (public, engA-linked) before the
+   Red-C cells run — the target for the comment/batch cells. */
+let tPubgain; // the seeded task's stored id
+test('setup: the owner seeds a task in p_publicgain for the Red-C tier cells', async () => {
+  const { isError, data } = await callTool('m_owner', 'create_task', { project: 'p_publicgain', title: 'Tier target' });
+  assert.equal(isError, false, 'owner bypasses the tier ladder (Full access via role)');
+  assert.equal(data.created, true);
+  tPubgain = storedTasks().find(t => t.title === 'Tier target');
+  assert.equal(tPubgain.project, 'p_publicgain');
+});
+
+test('Red-C1 [T-181-07]: a Can-view-tier key cannot create_task — refusal carries projectPermDenied', async () => {
+  /* m_plain on p_open holds the explicit 'Can view' perms entry. Pre-fix the
+     call SUCCEEDS — the failing assertion is ok === false. */
+  const { isError, text } = await callTool('m_plain', 'create_task', { project: 'p_open', title: 'sneaky' });
+  assert.equal(isError, true, 'below Can edit — create_task must refuse');
+  assert.ok(text.includes('projectPermDenied'), `refusal carries the REST funnel code: ${text}`);
+  assert.ok(!storedTasks().some(t => t.title === 'sneaky'), 'the task must not have landed');
+  assert.ok(auditRows('mcp.create_task.error').length >= 1, 'refusal lands mcp.create_task.error');
+});
+
+test('Red-C2 [T-181-08]: a caller with no perms entry (off both lists — see ≠ write) cannot add_comment', async () => {
+  /* m_teamrevoked: no team rows, no individual entry on p_publicgain — the
+     "see ≠ write" viewer (projectPermFor's off-both-lists term). */
+  const before = storedComments().length;
+  const { isError, text } = await callTool('m_teamrevoked', 'add_comment', { task: tPubgain.id, text: 'viewer comment' });
+  assert.equal(isError, true, 'below Can comment — add_comment must refuse');
+  assert.ok(text.includes('projectPermDenied'), `refusal carries the REST funnel code: ${text}`);
+  assert.equal(storedComments().length, before, 'no comment landed');
+  assert.ok(auditRows('mcp.add_comment.error').length >= 1, 'refusal lands mcp.add_comment.error');
+});
+
+test('Red-C3 [T-181-07]: a Can-view-tier key cannot update_task or move_task', async () => {
+  const tBefore = storedTasks().find(t => t.id === 't_open');
+  const up = await callTool('m_plain', 'update_task', { id: 't_open', title: 'hijacked' });
+  assert.equal(up.isError, true, 'update_task must refuse below Can edit');
+  assert.ok(up.text.includes('projectPermDenied'), `refusal carries the REST funnel code: ${up.text}`);
+  const mv = await callTool('m_plain', 'move_task', { id: 't_open', status: 'done' });
+  assert.equal(mv.isError, true, 'move_task must refuse below Can edit');
+  assert.ok(mv.text.includes('projectPermDenied'), `refusal carries the REST funnel code: ${mv.text}`);
+  const tAfter = storedTasks().find(t => t.id === 't_open');
+  assert.equal(tAfter.title, tBefore.title, 'stored title pinned');
+  assert.equal(tAfter.status, tBefore.status, 'stored status pinned');
+  assert.ok(auditRows('mcp.update_task.error').length >= 1, 'refusal lands mcp.update_task.error');
+  assert.ok(auditRows('mcp.move_task.error').length >= 1, 'refusal lands mcp.move_task.error');
+});
+
+test('Red-C4 [T-181-09]: a Can-view-tier batch create_tasks refuses with projectPermDenied (per-item posture)', async () => {
+  /* m_team on p_publicgain: the team:engA 'Can view' perm resolves through
+     team_members ∩ p.teams (Pitfall 3 guard). */
+  const count = storedTasks().filter(t => t.project === 'p_publicgain').length;
+  const { isError, text } = await callTool('m_team', 'create_tasks', { project: 'p_publicgain', tasks: [{ title: 'batch a' }, { title: 'batch b' }] });
+  assert.equal(isError, true, 'the batch must refuse below Can edit');
+  assert.ok(text.includes('projectPermDenied'), `refusal carries the REST funnel code: ${text}`);
+  assert.equal(storedTasks().filter(t => t.project === 'p_publicgain').length, count, 'no batch item landed');
+  assert.ok(auditRows('mcp.create_tasks.error').length >= 1, 'refusal lands mcp.create_tasks.error');
+});
+
+test("Red-C5 [T-181-10]: the tier reads the task's STORED parent project, not the caller's other grants (CR-01)", async () => {
+  /* m_team holds 'Can edit' on p_open (individual perms entry) but 'Can view'
+     on p_publicgain (team:engA entry). The comment's tier comes from the
+     task's STORED parent project (p_publicgain) — never laundered by the
+     caller's grant elsewhere. */
+  const { isError, text } = await callTool('m_team', 'add_comment', { task: tPubgain.id, text: 'laundered' });
+  assert.equal(isError, true, 'stored parent wins — the comment must refuse');
+  assert.ok(text.includes('projectPermDenied'), `refusal carries the REST funnel code: ${text}`);
+  assert.ok(!storedComments().some(c => c.text === 'laundered'), 'no comment landed');
+  assert.ok(auditRows('mcp.add_comment.error').length >= 1, 'refusal lands mcp.add_comment.error');
+});
+
+test('Red-C-boundary [T-181-07]: a Can-comment-tier key cannot create_task (the comment/edit boundary)', async () => {
+  /* m_teamviewonly on p_open holds 'Can comment' — parity must not over-refuse
+     comments, but must refuse task writes. */
+  const { isError, text } = await callTool('m_teamviewonly', 'create_task', { project: 'p_open', title: 'commenter task' });
+  assert.equal(isError, true, 'Can comment is below Can edit — create_task must refuse');
+  assert.ok(text.includes('projectPermDenied'), `refusal carries the REST funnel code: ${text}`);
+  assert.ok(!storedTasks().some(t => t.title === 'commenter task'), 'the task must not have landed');
+  assert.ok(auditRows('mcp.create_task.error').length >= 1, 'refusal lands mcp.create_task.error');
+});
+
+/* -------------------- tier positive cells (parity) -------------------- */
+
+test('positive: the project lead (Full access via the projectPermFor lead term) CAN create tasks', async () => {
+  const { isError, data } = await callTool('m_plain', 'create_task', { project: 'p_membershare', title: 'lead task' });
+  assert.equal(isError, false, 'm_plain leads p_membershare — Full access');
+  assert.equal(data.created, true);
+  assert.equal(storedTasks().find(t => t.title === 'lead task').project, 'p_membershare');
+});
+
+test('positive: a team-linked member with no perms entry defaults to Can edit and CAN create tasks (Pitfall 3 guard)', async () => {
+  const { isError, data } = await callTool('m_team', 'create_task', { project: 'p_teamshare', title: 'team task' });
+  assert.equal(isError, false, 'm_team rides the live engA link on p_teamshare — onLinkedTeam member defaults to Can edit, never over-refused');
+  assert.equal(data.created, true);
+  assert.equal(storedTasks().find(t => t.title === 'team task').project, 'p_teamshare');
+});
+
+test('positive: a Can-comment member CAN add_comment (REST parity, server.js:2264–2265)', async () => {
+  const before = storedComments().length;
+  const { isError } = await callTool('m_teamviewonly', 'add_comment', { task: 't_open', text: 'commenter speaking' });
+  assert.equal(isError, false, "a 'Can comment' member may comment");
+  assert.equal(storedComments().length, before + 1, 'the comment landed');
+});
+
+test('positive: a Can-edit member CAN create a task and comment on it (m_scoped on p_open)', async () => {
+  const { isError, data } = await callTool('m_scoped', 'create_task', { project: 'p_open', title: 'scoped task' });
+  assert.equal(isError, false, "an explicit 'Can edit' perms entry grants writes");
+  assert.equal(data.created, true);
+  const id = storedTasks().find(t => t.title === 'scoped task').id;
+  const c = await callTool('m_scoped', 'add_comment', { task: id, text: 'from the editor' });
+  assert.equal(c.isError, false, 'Can edit ⊇ Can comment');
+});
+
+test('positive: owner and admin bypass the tier check (Full access via role)', async () => {
+  const o = await callTool('m_owner', 'create_task', { project: 'p_open', title: 'owner task' });
+  assert.equal(o.isError, false);
+  const a = await callTool('m_admin', 'create_task', { project: 'p_open', title: 'admin task' });
+  assert.equal(a.isError, false);
+  assert.ok(storedTasks().some(t => t.title === 'owner task') && storedTasks().some(t => t.title === 'admin task'));
+});
+
+test('positive: an explicit Can-edit perms entry grants writes (m_team on p_open — the Red-C5 pairing)', async () => {
+  /* Paired with Red-C5: the SAME key that is refused on p_publicgain's stored
+     parent writes fine on p_open — the tier is per stored project. */
+  const { isError } = await callTool('m_team', 'create_task', { project: 'p_open', title: 'paired task' });
+  assert.equal(isError, false);
+  assert.ok(storedTasks().some(t => t.title === 'paired task'));
 });
 
 /* ------------------------ positive cells (parity) ------------------------ */

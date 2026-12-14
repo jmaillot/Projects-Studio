@@ -12,8 +12,8 @@ Requirements for v3.29. Each maps to roadmap phases. Every fix ships with a regr
 
 - [x] **SEC-01**: A backup archive created at workspace or project scope carries none of the credential-bearing tables (`users`, `totp_factors`, `recovery_codes`, `api_keys`, `webhook_hooks`, `sessions`, `login_challenges`, `instance_roles`); only instance-scope archives (Super Admin tier) include them — closes finding `export/backup.js:runExport.scope-blind-credential-table-dump`
 - [x] **SEC-02**: An overwrite-restore rejects any archive-controlled blob path or manifest id that resolves outside `DATA_DIR`; no traversal write succeeds — closes finding `export/restore.js:restoreOverwriteUnit.blob-swap-unvalidated-manifest-id`
-- [ ] **SEC-03**: MCP project-level write tools refuse projects the caller cannot read (visibility gate) and require the same manager authorization the REST funnel enforces (`canWrite`/`requireProjectManager` parity) — closes finding `mcp.js:update_project.write-without-visibility-or-manager-gate`
-- [ ] **SEC-04**: MCP task/comment write tools enforce the `projectPermFor` content tiers the REST funnel enforces — closes sibling medium finding `mcp.js:create_task.content-write-skips-project-perm-tier` (same alignment work as SEC-03)
+- [x] **SEC-03**: MCP project-level write tools refuse projects the caller cannot read (visibility gate) and require the same manager authorization the REST funnel enforces (`canWrite`/`requireProjectManager` parity) — closes finding `mcp.js:update_project.write-without-visibility-or-manager-gate`
+- [x] **SEC-04**: MCP task/comment write tools enforce the `projectPermFor` content tiers the REST funnel enforces — closes sibling medium finding `mcp.js:create_task.content-write-skips-project-perm-tier` (same alignment work as SEC-03)
 - [ ] **SEC-05**: No `logo.file` value can make the server unlink a path outside `LOGOS_DIR` at any unlink site (delete route, upload replace, workspace deletion, governance delete) — closes findings `server.js:handleLogoDelete.logo-unlink-uncontained` + `projects-studio/server.js:logo-file-unlink-path-injection`
 
 ## Future Requirements
@@ -42,6 +42,6 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | SEC-01 | Phase 179 | Complete |
 | SEC-02 | Phase 180 | Complete |
-| SEC-03 | Phase 181 | Pending |
-| SEC-04 | Phase 181 | Pending |
+| SEC-03 | Phase 181 | Complete |
+| SEC-04 | Phase 181 | Complete |
 | SEC-05 | Phase 182 | Pending |

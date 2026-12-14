@@ -1,18 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.28
-milestone_name: Zero Open
-status: complete
-stopped_at: milestone closed (v3.28.0 tagged on the measured candidate cc871c42; docker-publish job success — image shipped — with the build-job lint failure disclosed and owner-accepted "Accept as-is")
-last_updated: "2026-12-13T09:30:00Z"
-state_head: cc871c42891c2a41a2fe0be779f5fff847f4f1d7
+milestone: v3.29
+milestone_name: Security High Fixes
+status: planning
+last_updated: "2026-12-14T07:32:04.083Z"
+last_activity: 2026-12-14
 progress:
-  total_phases: 3
-  completed_phases: 3
-  total_plans: 14
-  completed_plans: 14
-current_phase_name: Gate Re-Freeze & Close
-current_phase: 178
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # STATE.md
@@ -25,14 +23,10 @@ current_phase: 178
 
 ## Current Position
 
-- **Milestone:** v3.28 Zero Open (started 2026-12-12, closed 2026-12-13)
-- **Phase:** 178 — Gate Re-Freeze & Close (QUAL-04)
-- **Status:** Complete — milestone closed (house standard re-frozen at the measured quadruple; `v3.28.0` tagged on the measured candidate `cc871c42`; docker-publish job `success` with the build-job lint failure disclosed and owner-accepted)
-- **Progress:**
-
-```
-[▓▓▓▓▓▓▓▓▓▓] 3/3 phases · 14/14 plans · v3.28 Zero Open — CLOSED
-```
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-12-14 — Milestone v3.29 started
 
 ## Milestone Phases
 

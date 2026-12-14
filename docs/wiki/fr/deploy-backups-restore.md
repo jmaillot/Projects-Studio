@@ -144,9 +144,10 @@ téléchargement est réservé au Super Admin — c’est pourquoi une archive d
 transporte aucun identifiant ni matériel de session et que sa restauration importe ou écrase
 uniquement du contenu de données. À savoir : les archives de périmètre publiées **avant** ce
 changement contiennent encore ces tables. Elles sont immuables par conception — leur sha256
-est enregistré sur la ligne du run et dans le fichier annexe `.sha256` — traitez donc toute
-archive de périmètre d’une version antérieure comme **porteuse d’identifiants** et consultez
-les runs enregistrés avant de la partager ou de la répliquer.
+est enregistré sur la ligne du run et dans le fichier annexe `.sha256` — traitez donc TOUTE
+archive de périmètre d’une version antérieure comme **porteuse d’identifiants** — l’historique
+des runs ne distingue pas les périmètres — et traitez le partage ou la réplication de l’une
+d’elles comme une décision de divulgation à prendre sciemment.
 
 **Le CLI historique `node server.js --backup`** — le script ci-dessus — est un dump
 one-shot de base SQLite-**uniquement** (`VACUUM INTO` vers le chemin donné). Pas de

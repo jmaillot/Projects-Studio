@@ -134,8 +134,9 @@ instance-scope archives, whose download is Super Admin only — which is why a s
 carries no credential or session material and its restore imports or overwrites data content
 only. One thing worth knowing: scoped archives published **before** this change still contain
 those tables. They are immutable by design — their sha256 is recorded on the run row and in
-the `.sha256` sidecar — so treat a scoped archive from an earlier release as
-**credential-bearing** and review the recorded runs before sharing or mirroring it.
+the `.sha256` sidecar — so treat **every** scoped archive from an earlier release as
+**credential-bearing** — the run history does not distinguish tiers — and treat the sharing
+or mirroring of any of them as a disclosure decision to make deliberately.
 
 **The legacy `node server.js --backup` CLI** — the script above — is a one-shot,
 SQLite-**only** database dump (`VACUUM INTO` into the path you give it). No schedule, no

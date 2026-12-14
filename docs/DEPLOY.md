@@ -1177,8 +1177,9 @@ dumped only in instance-scope archives, whose download is Super Admin only, whic
 scoped archive carries no credential or session material and its restore imports or overwrites
 data content only. Scoped archives published before this change still contain those tables —
 they are immutable by design, since their sha256 is recorded on the run row and in the
-`.sha256` sidecar — so treat a scoped archive from an earlier release as **credential-bearing**
-and review the recorded runs before sharing or mirroring it.
+`.sha256` sidecar — so treat **every** scoped archive from an earlier release as **credential-bearing** — the run
+history does not distinguish tiers — and treat the sharing or mirroring of any of them as a
+disclosure decision to make deliberately.
 
 **The legacy `node server.js --backup` CLI** — the script above — is a one-shot,
 SQLite-**only** database dump (`VACUUM INTO` into the path you give it). No schedule, no

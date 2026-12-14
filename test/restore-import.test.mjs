@@ -494,6 +494,121 @@ test('89-04: a crafted doc referencing an unknown project id fails keyed restore
   fs.rmSync(into, { recursive: true, force: true });
 });
 
+/* ---------- SEC-01 (Phase 179) SC3: pre-fix-shape compatibility ---------- */
+
+test('SEC-01: a pre-fix workspace archive (22-table manifest) still imports as-new and reports the operational skip', async () => {
+  /* Mint a REAL post-fix archive, then re-widen it to the exact shape the
+     pre-fix writer produced: a 22-table manifest whose 18 operational
+     entries carry real NDJSON files. Every scoped archive published before
+     the fix declares those 22 tables; they are immutable (their sha256 is
+     recorded on the run row and in the .sha256 sidecar) and cannot be
+     re-minted — so the reader MUST keep accepting them, reporting their
+     operational rows from the manifest without inserting a single one.
+     Tolerance is exercised against the shipped reader; no branch is added
+     to it. */
+  const run = await backup.runExport({ kind: 'workspace', id: WS_ID });
+  assert.equal(run.ok, true, `runExport failed: ${run.error}`);
+  const src = archiveOf(run);
+  const into = path.join(DATA_DIR, 'prefix-extract');
+  const crafted = path.join(BACKUPS_DIR, 'prefix-crafted.tar.gz');
+  try {
+    fs.rmSync(into, { recursive: true, force: true });
+    fs.mkdirSync(into, { recursive: true });
+    execFileSync('tar', ['xzf', src, '-C', into]);
+
+    // re-widen to the pre-fix shape: every operational-classified table from
+    // the frozen TABLES list (never a retyped name array) gets a real NDJSON
+    // file + a manifest entry. users gets 2 rows and instance_roles 1 — the
+    // numbers the pre-fix fixture carried — and every remaining operational
+    // table one row. The declared `rows` is the line count read back from
+    // the written file: skippedOperational reports the manifest-declared
+    // value while the reader independently counts lines, and the two must
+    // agree for this pin to mean anything.
+    const manifestPath = path.join(into, 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    for (const { name } of backup.TABLES.filter(t => t.classification === 'operational')) {
+      let rows;
+      if (name === 'users') {
+        rows = [
+          { id: OP_ID, email: 'op@test.local', name: 'Operator', password_hash: 'h', created_at: NOW },
+          { id: LIVE_ID, email: 'live@test.local', name: 'Live', password_hash: 'h', created_at: NOW },
+        ];
+      } else if (name === 'instance_roles') {
+        rows = [{ id: 'ir-arch', user_id: OP_ID, role: 'restore_operator', granted_by: OP_ID, granted_at: NOW }];
+      } else {
+        rows = [{ name, note: 'synthetic pre-fix operational row' }];
+      }
+      const file = path.join(into, `${name}.ndjson`);
+      fs.writeFileSync(file, rows.map(r => JSON.stringify(r)).join('\n') + '\n');
+      const lineCount = fs.readFileSync(file, 'utf8').trim().split('\n').length;
+      manifest.tables.push({ name, path: `${name}.ndjson`, classification: 'operational', rows: lineCount, sha256: sha256Hex(file) });
+    }
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+
+    // fixture self-check — a fixture that collapsed to the post-fix shape
+    // (4 data tables only) would make this case pass vacuously, so prove
+    // the pre-fix shape BEFORE the import is attempted
+    assert.equal(manifest.tables.length, 22, 'the fixture genuinely carries the pre-fix 22-table manifest (a 4-table fixture would pass vacuously)');
+    assert.equal(
+      manifest.tables.filter(t => t.classification === 'operational').length,
+      18,
+      'the fixture genuinely carries the 18 operational entries the pre-fix writer dumped',
+    );
+
+    // re-tar: manifest.json first (entry 0 contract), then every other FILE
+    // entry (directories are never entries — the writer emits files only)
+    const entryNames = ['manifest.json'];
+    const walk = dir => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (e.isDirectory()) walk(path.join(dir, e.name));
+        else entryNames.push(path.relative(into, path.join(dir, e.name)));
+      }
+    };
+    for (const top of fs.readdirSync(into, { withFileTypes: true })) {
+      if (top.name === 'manifest.json') continue;
+      if (top.isDirectory()) walk(path.join(into, top.name));
+      else entryNames.push(top.name);
+    }
+    execFileSync('tar', ['czf', crafted, '--format=ustar', '-C', into, ...entryNames]);
+
+    const before = await workspaceCount();
+    const res = await restore.restoreImportAsNew({
+      runId: 'run-prefix',
+      archivePath: crafted,
+      expectedSha256: sha256Hex(crafted),
+      scope: { kind: 'workspace', id: WS_ID },
+      operatorId: OP_ID,
+      trigger: 'import_new',
+      startedAt: Date.now(),
+    });
+    assert.equal(res.ok, true, `a pre-fix archive must still restore — it cannot be re-minted: ${res.code ?? ''} ${res.error ?? ''}`);
+    assert.ok(res.workspaceId && res.workspaceId !== WS_ID, 'a NEW workspace id was assigned to the pre-fix import');
+    assert.match(res.finalName, /-restored/, 'the -restored suffix lands (counter NOT pinned — earlier cases already consumed -restored)');
+
+    assert.deepEqual(
+      Object.keys(res.summary).sort(),
+      ['files', 'memberships', 'skipped', 'teamMembers'],
+      'the summary contract shape is frozen even for a pre-fix archive',
+    );
+    const prefixSkipped = Object.fromEntries((res.summary.skipped ?? []).map(s => [s.table, s.rows]));
+    assert.equal(prefixSkipped.users, 2, 'the 2 archive users rows are REPORTED from the manifest, never inserted');
+    assert.equal(prefixSkipped.instance_roles, 1, 'the archive instance_roles row is REPORTED from the manifest, never inserted');
+    assert.ok(Number.isInteger(prefixSkipped.invites) && prefixSkipped.invites > 0, 'the invites data entry is still reported alongside the operational ones');
+
+    // the operational rows were COUNTED, not inserted — live counts only
+    assert.equal(
+      (await db.get('select count(*) as n from users')).n,
+      2,
+      'NEGATIVE: the declared users rows were counted, not inserted — the live identity universe is untouched',
+    );
+    assert.equal((await db.get('select count(*) as n from sessions')).n, 0, 'NEGATIVE: no sessions row landed from the pre-fix archive');
+    assert.equal((await db.get('select count(*) as n from audit_log')).n, 0, 'NEGATIVE: no audit_log row landed from the pre-fix archive');
+    assert.equal(await workspaceCount(), before + 1, 'exactly ONE new workspace row: the restored pre-fix archive and nothing else');
+  } finally {
+    fs.rmSync(into, { recursive: true, force: true });
+  }
+});
+
 /* ---------- project-scope splice into a live target ---------- */
 
 test('89-04: a project archive splices its fragment into a live target workspace with a revision bump and FTS sync', async () => {

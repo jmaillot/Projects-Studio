@@ -174,11 +174,15 @@ test('workspace scope collects member-project files + logo, not other workspaces
 });
 
 /* ---- SEC-01 (Phase 179): the writer honors the tier boundary the download
-   route draws (server.js:13037). The eight names below are a TEST-side
-   expectation list only - never a writer-side classification
-   (export/restore.js:47-51: the frozen TABLES set is the single
-   allow-list source of truth). ---- */
-const CREDENTIAL_TABLES = ['users', 'totp_factors', 'recovery_codes', 'api_keys', 'webhook_hooks', 'sessions', 'login_challenges', 'instance_roles'];
+   route draws (server.js:13037). IN-02 (phase 179) honesty: the names below
+   are a TEST-side expectation SAMPLE of the credential/secret-bearing
+   family - NOT the exhaustive set (oidc_identities, security_log,
+   audit_log, email_outbox and the rest of the operational family also
+   carry identity/PII/secret material; they are excluded from scoped
+   archives by the classification assertions above, never by this list) -
+   and never a writer-side classification (export/restore.js:83-85: the
+   frozen TABLES set is the single allow-list source of truth). ---- */
+const SENSITIVE_TABLES = ['users', 'totp_factors', 'recovery_codes', 'api_keys', 'webhook_hooks', 'sessions', 'login_challenges', 'instance_roles'];
 
 test('SEC-01: a workspace-scope archive carries data-classification tables only (tier boundary)', () => {
   return (async () => {
@@ -199,7 +203,7 @@ test('SEC-01: a workspace-scope archive carries data-classification tables only 
         ['invites', 'memberships', 'team_members', 'workspaces'],
         'a scoped archive declares exactly the four data-classified tables',
       );
-      for (const name of CREDENTIAL_TABLES) {
+      for (const name of SENSITIVE_TABLES) {
         assert.ok(!manifest.tables.some(t => t.name === name), `${name} absent from the manifest - a scoped archive must not carry a credential table`);
         assert.ok(
           !listArchive(archivePath(run)).includes(`${name}.ndjson`),
@@ -245,7 +249,7 @@ test('SEC-01: an instance-scope archive still carries the full 22-table set (DR 
         'instance scope is the TABLES array verbatim - order included; the DR path stays byte-for-byte unchanged in capability',
       );
       assert.equal(manifest.tables.length, 22, 'the instance archive keeps the full 22-table set');
-      for (const name of CREDENTIAL_TABLES) {
+      for (const name of SENSITIVE_TABLES) {
         assert.ok(
           manifest.tables.some(t => t.name === name),
           `${name} present in the instance manifest - the credential payload belongs to the Super Admin tier only`,

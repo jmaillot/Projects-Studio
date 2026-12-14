@@ -211,3 +211,11 @@ None - no external service configuration required.
 ---
 *Phase: 179-backup-scope-filtering*
 *Completed: 2026-12-14*
+
+## Self-Check: PASSED
+
+- Files: test/restore-import.test.mjs, docs/DEPLOY.md, docs/wiki/en/deploy-backups-restore.md, docs/wiki/fr/deploy-backups-restore.md, 179-02-SUMMARY.md — all found on disk.
+- Commits: 99b9ff14 (test, Task 1), ce2c7392 (docs, Task 2), 87fc2041 (docs metadata: SUMMARY + STATE + ROADMAP + REQUIREMENTS) — all present in git log.
+- Commits measured from ledger `gsd-plan-head-before-179-02` (dd11182a) → HEAD (87fc2041): 3.
+- Production bytes clean: `git status --porcelain -- export/backup.js export/restore.js CHANGELOG.md` empty.
+- All plan-level verification commands re-run green this session (see Success criterion 4 and the verification gates in Tasks 1–3).

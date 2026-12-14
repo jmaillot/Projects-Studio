@@ -12,7 +12,7 @@
 - [x] **Phase 179: Backup Scope Filtering** — credential tables leave workspace/project-scope archives (F1 `export/backup.js:runExport.scope-blind-credential-table-dump`) (completed 2026-12-14)
 - [x] **Phase 180: Restore Containment** — overwrite-restore validates manifest blob ids/paths inside `DATA_DIR` (F2 `export/restore.js:restoreOverwriteUnit.blob-swap-unvalidated-manifest-id`) (completed 2026-12-14)
 - [x] **Phase 181: MCP Gate Alignment** — MCP project/task writes enforce the REST funnel's visibility + manager/perm-tier gates (F3 `mcp.js:update_project.write-without-visibility-or-manager-gate` + sibling medium `mcp.js:create_task.content-write-skips-project-perm-tier`) (completed 2026-12-14)
-- [ ] **Phase 182: Logo Unlink Containment** — every `logo.file` unlink site resolves and prefix-checks inside `LOGOS_DIR` (F4+F5 `server.js:handleLogoDelete.logo-unlink-uncontained`, `logo-file-unlink-path-injection`)
+- [x] **Phase 182: Logo Unlink Containment** — every `logo.file` unlink site resolves and prefix-checks inside `LOGOS_DIR` (F4+F5 `server.js:handleLogoDelete.logo-unlink-uncontained`, `logo-file-unlink-path-injection`) (completed 2026-12-15)
 
 ## Phase Details
 
@@ -104,7 +104,7 @@ Plans:
 | 179. Backup Scope Filtering | 2/2 | Complete    | 2026-12-14 |
 | 180. Restore Containment | 2/2 | Complete    | 2026-12-14 |
 | 181. MCP Gate Alignment | 2/2 | Complete    | 2026-12-14 |
-| 182. Logo Unlink Containment | 2/2 | In Progress|  |
+| 182. Logo Unlink Containment | 2/2 | Complete    | 2026-12-15 |
 | 183. Restore Read-Path Containment | 0/0 | Not started | - |
 
 ## Backlog

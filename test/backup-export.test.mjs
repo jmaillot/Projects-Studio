@@ -116,7 +116,15 @@ test('project-scope export round-trips through host tar with manifest.json as en
     const manifest = JSON.parse(fs.readFileSync(path.join(into, 'manifest.json'), 'utf8'));
     assert.equal(manifest.formatVersion, 1);
     assert.deepEqual(manifest.scope, { kind: 'project', id: 'p1' });
-    assert.equal(manifest.tables.length, 22); // ALL SCHEMA tables ship
+    /* SEC-01 (Phase 179): INTENTIONAL CONTRACT UPDATE - the old pin asserted
+       22 tables on a PROJECT scope because runExport was scope-blind; the
+       writer now honors the tier boundary, so a scoped archive declares
+       exactly the four data-classified tables. Not test damage. */
+    assert.equal(manifest.tables.length, 4, 'SEC-01 tier boundary: a scoped archive declares exactly the four data tables');
+    assert.ok(
+      manifest.tables.every(t => t.classification === 'data'),
+      'SEC-01 tier boundary: every declared table is data-classified',
+    );
     assert.ok(manifest.tables.every(t => t.sha256 && t.rows >= 0 && (t.classification === 'data' || t.classification === 'operational')));
     assert.equal(manifest.tables.find(t => t.name === 'workspaces').classification, 'data');
 
@@ -153,6 +161,45 @@ test('workspace scope collects member-project files + logo, not other workspaces
     assert.ok(manifest.files.find(f => f.id === 'lg1')?.logo === true);
     assert.ok(manifest.files.find(f => f.id === 'lg2') === undefined);
     fs.rmSync(into, { recursive: true, force: true });
+  })();
+});
+
+/* ---- SEC-01 (Phase 179): the writer honors the tier boundary the download
+   route draws (server.js:13037). The eight names below are a TEST-side
+   expectation list only - never a writer-side classification
+   (export/restore.js:47-51: the frozen TABLES set is the single
+   allow-list source of truth). ---- */
+const CREDENTIAL_TABLES = ['users', 'totp_factors', 'recovery_codes', 'api_keys', 'webhook_hooks', 'sessions', 'login_challenges', 'instance_roles'];
+
+test('SEC-01: a workspace-scope archive carries data-classification tables only (tier boundary)', () => {
+  return (async () => {
+    const run = await backup.runExport({ kind: 'workspace', id: 'ws1' });
+    assert.equal(run.ok, true, `runExport failed: ${run.error}`);
+    /* extraction lands in a SIBLING of DATA_DIR, never inside it - the
+       instance walk must not pick up extraction debris */
+    const into = path.join(DATA_DIR, '..', 'projects-studio-backup-extract-sec01');
+    extractArchive(archivePath(run), into);
+    try {
+      const manifest = JSON.parse(fs.readFileSync(path.join(into, 'manifest.json'), 'utf8'));
+      assert.ok(
+        manifest.tables.every(t => t.classification === 'data'),
+        'no operational table ships below the instance tier',
+      );
+      assert.deepEqual(
+        manifest.tables.map(t => t.name).sort(),
+        ['invites', 'memberships', 'team_members', 'workspaces'],
+        'a scoped archive declares exactly the four data-classified tables',
+      );
+      for (const name of CREDENTIAL_TABLES) {
+        assert.ok(!manifest.tables.some(t => t.name === name), `${name} absent from the manifest - a scoped archive must not carry a credential table`);
+        assert.ok(
+          !listArchive(archivePath(run)).includes(`${name}.ndjson`),
+          `${name}.ndjson absent from the tar - the dump loop itself is scoped, not just the manifest`,
+        );
+      }
+    } finally {
+      fs.rmSync(into, { recursive: true, force: true });
+    }
   })();
 });
 

@@ -11,7 +11,11 @@
    Format (frozen cross-phase decisions, 86-CONTEXT/86-01-PLAN):
    - ustar + gzip archive; manifest.json is tar entry 0;
    - per-table NDJSON rows (`<table>.ndjson`), classification-tagged
-     data|operational, ALL 22 server.js SCHEMA tables ship;
+     data|operational. SEC-01 (Phase 179) tier boundary: the four
+     data-classified tables ship in EVERY archive, while the operational
+     and credential tables ship ONLY in instance-scope archives (Super
+     Admin tier - the boundary the download route enforces,
+     server.js:13037);
    - files at flat `files/<id>` (ratified A6 — the real layout is flat
      FILES_DIR/<id>, extension-less; manifest records carry name/ext so
      restore can rebuild usable filenames), logos at `logos/<file>`;
@@ -128,6 +132,21 @@ export const TABLES = Object.freeze([
   ...DATA_TABLES.map(name => ({ name, classification: 'data' })),
   ...OPERATIONAL_TABLES.map(name => ({ name, classification: 'operational' })),
 ]);
+
+/* ---- Scope-tier table set (SEC-01, Phase 179). The download route draws
+   the boundary at scope.kind === 'instance' - "a full-credential dump -
+   Super Admin ONLY" (server.js:13037) - so the WRITER must mint archives
+   that agree with it: operational/credential tables are the instance
+   tier's payload. Derived from the frozen TABLES classification
+   (export/restore.js:47-51: single allow-list source of truth, never a
+   second classification table). The instance branch returns TABLES itself
+   on purpose - identical order, identical 22 entries, identical archive
+   content, so the DR capability is provably unchanged. ---- */
+export function tablesForScope(kind) {
+  if (kind === 'instance') return TABLES;
+  if (kind === 'workspace' || kind === 'project') return TABLES.filter(t => t.classification === 'data');
+  throw new Error(`backup: unknown scope kind ${kind}`);
+}
 
 /* Keyset columns per table (paginated reads — NEVER whole-table all()).
    `id` where the schema carries one; otherwise the natural/composite
@@ -811,8 +830,15 @@ export async function runExport(scope, meta = {}) {
     const candidates = [];
     let files = [];
     const dirsSnapshot = dirs;
+    /* Resolve the scoped set BEFORE the fence opens (SEC-01, Phase 179):
+       an unknown kind must not dump a single row (the scope walk's
+       unknown-kind throw below stays as belt-and-braces). MUST stay inside
+       this try - the catch at the end of runExport is what runs rmStaging
+       (D-15) and failRun and returns { ok: false }. Resolution above the
+       try would leak the claimRun and reject instead of returning. */
+    const scopeTables = tablesForScope(scope.kind);
     await withSnapshotReads(stagingDir, async ({ read }) => {
-      for (const { name, classification } of TABLES) {
+      for (const { name, classification } of scopeTables) {
         const dump = await dumpTable(name, read, stagingDir);
         tables.push({ name, classification, ...dump });
       }

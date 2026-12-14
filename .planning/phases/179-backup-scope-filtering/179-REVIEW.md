@@ -15,9 +15,9 @@ files_reviewed_list:
   - docs/wiki/fr/deploy-backups-restore.md
 findings:
   critical: 1
-  warning: 4
+  warning: 5
   info: 10
-  total: 15
+  total: 16
 status: findings_open
 verdict: findings_open
 ---
@@ -144,6 +144,37 @@ _Source: 179-REVIEW-RECHECK.md (consolidated fix re-review, 2026-12-14); recheck
 **Fix:** Mirror the legacy filter in the `?all=1` branch (`if (scope.kind === 'instance') return isInstanceAdmin(user);`), and explicitly decide the stat/preview question — either add `if (scopeRow?.kind === 'instance' && !isInstanceAdmin(user)) return fail(res, 403, 'backupDownloadAdminOnly', …)` after the run-row read, or record a decision that instance-archive manifest metadata is allowed for `restore_operator` and say so in the WR-02 comment and docs.
 
 _Source: 179-REVIEW-RECHECK.md (consolidated fix re-review, 2026-12-14); recheck ID WR-02 remapped to WR-04; consolidates the recheck's sibling-route detail section._
+
+### WR-05: `GET /api/backup/restore/backups` shows instance-scope rows' filename/sha256 to any `restore_operator` — the fourth sibling surface of the WR-02/WR-04 instance-tier gap
+
+**File:** `server.js:12269` (`GET /api/backup/restore/backups`), `server.js:12277-12282` (select), `server.js:12313,12315` (returned fields)
+**Issue:** The restorable-archive list gate is `CAP.RESTORE_USE` only (`server.js:12273`) — no `isInstanceAdmin` tier filter anywhere in the handler (`12269-12321`). Its query selects **no `scope` column**:
+
+```sql
+server.js:12278  select id, task_id, trigger, status, started_at, finished_at, duration_ms,
+                        size_bytes, sha256, filename, uploaded, ftp_uploaded, smb_uploaded, created_at
+server.js:12280   where status in ('succeeded','upload_failed','deleted') or uploaded = 1
+```
+
+so every **instance-scope** run row (any `succeeded` instance archive) is listed to a `restore_operator`, with `filename` (`:12313`), `sha256` (`:12315`), `sizeBytes` (`:12314`), `location` (`:12291`), `sources[]` (`:12307-12312`) and the timestamps. Because `scope` is absent from both the query and the payload, the route cannot even distinguish tiers — so the client renders instance archives as ordinary restorable entries in the drawer.
+
+This is the same instance-tier metadata gap WR-02 (`c92ec771`) and WR-04 (`0744b8ca`) closed on the other history surfaces, which now all gate explicitly: legacy `?taskId=` drops instance rows for non-admins (`server.js:12118`), `?all=1` returns `isInstanceAdmin(user)` (`server.js:12038`), `restore/stat` 403s (`server.js:11755`), `restore/preview` 403s (`server.js:13003`), `/api/backup/download` 403s (`server.js:13182`). Counted against the three routes the WR-04 detail enumerated (`?all=1`, `restore/stat`, `restore/preview`), this is the **fourth**; counted across the whole family including WR-02's legacy `?taskId=` branch it is the fifth route-level surface.
+
+Blast radius is **metadata only** (no bytes): an attempt to restore an instance-scope archive still refuses at the scope gate (`restoreScopeUnsupported`, `server.js:12442-12445`), so no restore path opens. Same severity class as WR-02/WR-04 — warning, not critical.
+**Fix:** Mirror the `0744b8ca` pattern — add `scope` to the select and drop instance rows for non-admins in the `rows.map` filter, matching `legacyVisibleRows`' drop-never-error posture (`server.js:12118`):
+
+```js
+const rows = (await db.all('select …, scope from backup_runs where …')).filter(r => {
+  if (!isInstanceAdmin(user)) {
+    try { if (JSON.parse(r.scope)?.kind === 'instance') return false; } catch { return false; }
+  }
+  return true;
+});
+```
+
+Alternatively 403 the whole route for non-admins when any instance row is present, but the per-row drop matches the sibling history surfaces and keeps the drawer usable.
+
+_Source: pass-2 fix report observation (179-REVIEW-FIX.md:190-193), verified against cc97646f._
 
 ## Info
 

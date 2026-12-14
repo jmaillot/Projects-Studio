@@ -17,7 +17,11 @@ tours all of them; the group heading of each section follows below.
 - **Workspace** (`workspace`) — the workspace name and its URL
   (`…/w/your-workspace`, admins only; changing the URL breaks old links),
   the workspace icon and logo, plus two workspace-wide toggles: who may
-  create projects and whether new projects default to private. A **danger
+  create projects and whether new projects default to private. The logo is
+  server-owned: only the admin logo routes write the stored reference, and a
+  member document sync can neither introduce nor re-point it; a stored
+  reference that is not a flat logo id inside `logos/` is never used to delete
+  a file, and serving one answers `logoNotFound`. A **danger
   zone** holds **Leave workspace** and, for the owner, **Delete workspace**.
 - **Appearance** (`appearance`) — accent color and density, and how Projects Studio
   looks on this device (dark mode toggle also lives on `Ctrl/Cmd + Shift + L`).

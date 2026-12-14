@@ -146,7 +146,7 @@ test('Red-A2 [T-181-02]: archive_project on a hidden project the caller cannot r
   const { isError, text } = await callTool('m_team', 'archive_project', { project: 'p_hidden' });
   assert.equal(isError, true, 'archive_project must refuse an invisible project');
   assert.equal(text, 'Project not found: p_hidden');
-  assert.equal(storedProject('p_hidden').archived, false, 'the archive must not have landed');
+  assert.ok(!storedProject('p_hidden').archived, 'the archive must not have landed');
   assert.ok(auditRows('mcp.archive_project.error').length >= 1, 'refusal lands mcp.archive_project.error');
 });
 

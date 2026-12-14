@@ -1453,8 +1453,16 @@ export function createMcp(deps) {
       schema: { project: { t: 's', req: true } },
       run: async (ctx, a) => {
         canWrite(ctx);
+        /* Phase 181 (SEC-03, T-181-02): resolve through the read-visibility
+           funnel pre-transaction (the update_project precedent) and require
+           the manager gate — archiving is a manager-level act on the REST
+           side (it mutates the whole project row). Hidden ≡ nonexistent,
+           refusal text stays the not-found shape. */
+        const doc = await loadDoc(ctx.ws);
+        const pRef = await findVisibleProjectRef(ctx, a.project, doc);
+        requireProjectManager(ctx, pRef);
         await writeDoc(ctx.ws, async d => {
-          const p = projectsOf(d).find(p => p.id === a.project || (p.key && p.key.toUpperCase() === String(a.project).toUpperCase()));
+          const p = projectsOf(d).find(x => x.id === pRef.id);
           if (!p) throw toolError(`Project not found: ${a.project}`);
           if (!p.archived) {
             p.archived = true;
@@ -1470,8 +1478,22 @@ export function createMcp(deps) {
       schema: { project: { t: 's', req: true } },
       run: async (ctx, a) => {
         canWrite(ctx);
+        /* Phase 181 (SEC-03, T-181-02): restore addresses ARCHIVED rows, so
+           it cannot reuse findVisibleProjectRef (its archived exclusion is
+           load-bearing for every read tool — do NOT widen it). Restore-specific
+           three-step resolution: locate → canReadProject (the only visibility
+           predicate) → archived check + manager gate. All refusals keep the
+           not-found shape: hidden ≡ nonexistent INCLUDING the archived-row
+           path, and restoring a live row is also not-found-shaped. */
+        const doc = await loadDoc(ctx.ws);
+        const pRef =
+          projectsOf(doc).find(p => p.id === a.project) ||
+          projectsOf(doc).find(p => p.key && p.key.toUpperCase() === String(a.project).toUpperCase());
+        if (!pRef || !(await canReadProject(ctx, pRef))) throw toolError(`Project not found: ${a.project}`);
+        if (!pRef.archived) throw toolError(`Project not found: ${a.project}`);
+        requireProjectManager(ctx, pRef);
         await writeDoc(ctx.ws, async d => {
-          const p = projectsOf(d).find(p => p.id === a.project || (p.key && p.key.toUpperCase() === String(a.project).toUpperCase()));
+          const p = projectsOf(d).find(x => x.id === pRef.id);
           if (!p) throw toolError(`Project not found: ${a.project}`);
           if (p.archived) {
             p.archived = false;

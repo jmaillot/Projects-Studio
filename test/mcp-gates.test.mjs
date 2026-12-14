@@ -147,6 +147,20 @@ const patchTierPerms = dbPath => {
         updatedAt: 1,
       },
     ];
+    /* [WR-01/WR-03] Pre-boot comment seeds (same add_comment stored shape):
+       - c_hiddenown: m_team OWNS a comment on t_hidden (p_hidden — m_team
+         cannot read it): the delete-path existence-oracle cell.
+       - c_open_others: m_scoped's comment on t_open (p_open): the tier-vs-
+         ownership ordering cells.
+       - c_orphan_team / c_orphan_admin: comments whose stored parent task
+         't_ghost' does not exist (the orphaned-comment lifecycle): the
+         unresolvable-parent cells. */
+    doc.data.comments = [
+      { id: 'c_hiddenown', task: 't_hidden', by: 'm_team', at: 1, text: 'own hidden comment', re: {} },
+      { id: 'c_open_others', task: 't_open', by: 'm_scoped', at: 1, text: 'someone else spoke', re: {} },
+      { id: 'c_orphan_team', task: 't_ghost', by: 'm_team', at: 1, text: 'orphaned team comment', re: {} },
+      { id: 'c_orphan_admin', task: 't_ghost', by: 'm_admin', at: 1, text: 'orphaned admin comment', re: {} },
+    ];
     db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), VIS_WS.id);
   } finally {
     db.close();
@@ -348,6 +362,38 @@ test('CR-01 positive: a Can-edit member CAN instantiate the task template (the l
   const t = storedTasks().find(x => x.title === 'From template');
   assert.ok(t, 'the template task landed');
   assert.equal(t.project, 'p_open');
+});
+
+test('WR-01: delete_comment on a comment in a project the caller cannot read answers the not-found shape — no existence oracle', async () => {
+  /* m_team OWNS c_hiddenown (t_hidden in p_hidden — m_team cannot read the
+     project). Pre-fix ordering (ownership before tier, no visibility check)
+     answered `projectPermDenied` for a comment the caller owns — revealing
+     that it exists inside a project invisible to the caller. Post-fix:
+     hidden ≡ nonexistent holds for comments on the delete path too. */
+  const { isError, text } = await callTool('m_team', 'delete_comment', { comment: 'c_hiddenown' });
+  assert.equal(isError, true);
+  assert.equal(text, 'Comment not found: c_hiddenown', 'no oracle — the unreadable-parent probe answers the not-found shape');
+  assert.ok(storedComments().some(c => c.id === 'c_hiddenown'), 'the comment must not be deleted');
+  assert.ok(auditRows('mcp.delete_comment.error').length >= 1, 'refusal lands mcp.delete_comment.error');
+});
+
+test('WR-01: a below-tier non-owner on a readable project gets the tier refusal (tier precedes ownership)', async () => {
+  /* m_teamrevoked on p_open: public, no perms entry, no team rows → 'Can
+     view' — below the 'Can comment' tier. The comment belongs to m_scoped
+     (not them), proving the tier gate runs before the ownership check. */
+  const { isError, text } = await callTool('m_teamrevoked', 'delete_comment', { comment: 'c_open_others' });
+  assert.equal(isError, true);
+  assert.ok(text.includes('projectPermDenied'), `tier precedes ownership: ${text}`);
+  assert.ok(storedComments().some(c => c.id === 'c_open_others'), 'the comment must not be deleted');
+});
+
+test('WR-01: a sufficient-tier non-owner still cannot delete — ownership is checked last', async () => {
+  /* m_teamviewonly holds 'Can comment' on p_open — passes the tier gate,
+     then the ownership check refuses. */
+  const { isError, text } = await callTool('m_teamviewonly', 'delete_comment', { comment: 'c_open_others' });
+  assert.equal(isError, true);
+  assert.match(text, /Only your own comments can be deleted/);
+  assert.ok(storedComments().some(c => c.id === 'c_open_others'), 'the comment must not be deleted');
 });
 
 /* -------------------- tier positive cells (parity) -------------------- */

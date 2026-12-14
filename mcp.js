@@ -2669,11 +2669,23 @@ export function createMcp(deps) {
           const comments = Array.isArray(d.data.comments) ? d.data.comments : [];
           const c = comments.find(x => x?.id === a.comment);
           if (!c) throw toolError(`Comment not found: ${a.comment}`);
-          if (c.by !== ctx.membership.member_id) throw toolError('Only your own comments can be deleted');
-          /* [Phase 181, T-181-08] Tier gate on the comment's STORED parent
-             project at 'Can comment' (server.js:2264–2265 parity). */
+          /* [Phase 181 review WR-01] Visibility BEFORE tier BEFORE ownership:
+             resolve the comment's STORED parent (stored parent wins) and
+             refuse an unreadable one with the exact not-found shape — hidden
+             ≡ nonexistent holds for comments on the delete path too. The old
+             ownership-first ordering let `Only your own comments can be
+             deleted` leak the existence of a comment in a project the caller
+             cannot even read (existence oracle across the visibility
+             boundary). */
           const pt = tasksOf(d).find(x => x.id === c?.task);
-          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === pt?.project), 'Can comment');
+          const pp = projectsOf(d).find(x => x.id === pt?.project);
+          if (pp && !(await canReadProject(ctx, pp))) throw toolError(`Comment not found: ${a.comment}`);
+          /* [Phase 181, T-181-08] Tier gate on the comment's STORED parent
+             project at 'Can comment' (server.js:2264–2265 parity). An
+             unresolvable stored parent fails closed inside requireProjectPerm
+             with the keyed projectParentUnresolvable refusal ([WR-03]). */
+          await requireProjectPerm(ctx, pp, 'Can comment');
+          if (c.by !== ctx.membership.member_id) throw toolError('Only your own comments can be deleted');
           d.data.comments = comments.filter(x => x !== c);
         });
         return { deleted: true };

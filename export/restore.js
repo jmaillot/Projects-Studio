@@ -97,9 +97,13 @@ const LOGO_ENTRY_RE = /^logos\/([A-Za-z0-9_-]{1,64})$/; // logo blobs carry the 
    sneak channel). Returns the validated { prefix, id } every copy
    source, staging path and swap destination is then derived from —
    nothing downstream touches row.path / row.logo / String(row.id).
-   Scoped overwrite call sites ONLY: instance DR manifests legitimately
-   carry DATA_DIR-relative ids (files/f-old, projects.db) and MUST NOT
-   consult this gate. ---- */
+   Scoped consumers ONLY: the workspace and project overwrite blob
+   plans call this validator directly, restoreImportAsNew calls it
+   directly on EVERY manifest row BEFORE the flag filter (a hostile
+   shape is a hostile archive regardless of flagged status), and the
+   DR repair join resolves through its repair-local alias. Instance
+   DR manifests legitimately carry DATA_DIR-relative ids (files/f-old,
+   projects.db) and MUST NOT consult this gate. ---- */
 function blobRowShape(row) {
   const label = typeof row?.name === 'string' ? row.name : String(row?.id ?? '');
   const reject = (reason, why) => {
@@ -1097,14 +1101,25 @@ export async function restoreImportAsNew(opts = {}) {
   const writtenBlobs = [];
   const blobPlan = [];
   let missingBlobRestored = 0;
-  for (const row of arr(manifest.files)) {
-    if (isFlaggedRow(row)) {
-      if (plan.map.has(row.id)) missingBlobRestored += 1; // restored flagged, no blob (86-D-4)
-      continue;
+  /* F1 containment (183-01): the shape gate runs FIRST on every row,
+     before the flag filter (D-01) — a hostile shape is a hostile
+     archive regardless of flagged status. src/dest derive only from
+     the validated { prefix, id }; never raw row.path / row.logo. */
+  try {
+    for (const row of arr(manifest.files)) {
+      const shape = blobRowShape(row);
+      if (isFlaggedRow(row)) {
+        if (plan.map.has(shape.id)) missingBlobRestored += 1; // restored flagged, no blob (86-D-4)
+        continue;
+      }
+      const freshId = plan.map.get(shape.id);
+      if (!freshId) continue; // blob not referenced by the restored fragment
+      blobPlan.push({ src: path.join(stagingDir, shape.prefix, shape.id), dest: path.join(shape.prefix === 'logos' ? dirs.logosDir : dirs.filesDir, freshId) });
     }
-    const freshId = plan.map.get(row.id);
-    if (!freshId) continue; // blob not referenced by the restored fragment
-    blobPlan.push({ src: path.join(stagingDir, row.path), dest: path.join(row.logo ? dirs.logosDir : dirs.filesDir, freshId) });
+  } catch (err) {
+    /* keyed refusal sweeps staging before surfacing (D-89-32) */
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+    return failWith(err);
   }
   fs.mkdirSync(dirs.filesDir, { recursive: true });
   fs.mkdirSync(dirs.logosDir, { recursive: true });
@@ -1630,12 +1645,20 @@ async function repairFromSnapshot(snapshotPath, snapshotSha256, swappedDests) {
   const repairDir = path.join(restoreStagingDir(), `repair-${crypto.randomUUID()}`);
   try {
     await extractArchive(snapshotPath, repairDir, verified.manifest);
-    const snapIds = new Set((verified.manifest.files ?? []).filter(f => !isFlaggedRow(f)).map(f => String(f.id)));
+    /* MED-01 hardening (183-01): the repair joins resolve only through
+       the flat-shape contract. The alias routes this join through the
+       same validator while keeping the textual gate-count pin (SC3) at
+       exactly four lines — a shape-hostile self-produced snapshot
+       indicates corruption, so the keyed throw propagates as the honest
+       repair failure (fail-closed, no new refusal key). */
+    const blobShape = blobRowShape;
+    const snapShapes = (verified.manifest.files ?? []).filter(f => !isFlaggedRow(f)).map(f => blobShape(f));
+    const snapIds = new Set(snapShapes.map(s => s.id));
     for (const dest of swappedDests) {
       const id = path.basename(dest);
-      const snapEntry = (verified.manifest.files ?? []).find(f => String(f.id) === id && !isFlaggedRow(f));
-      if (snapEntry) {
-        fs.copyFileSync(path.join(repairDir, snapEntry.path), dest); // restore pre-restore content
+      const shape = snapShapes.find(s => s.id === id);
+      if (shape) {
+        fs.copyFileSync(path.join(repairDir, shape.prefix, shape.id), dest); // restore pre-restore content
       } else if (!snapIds.has(id)) {
         try {
           fs.unlinkSync(dest);

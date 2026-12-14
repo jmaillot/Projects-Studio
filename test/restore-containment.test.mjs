@@ -628,10 +628,15 @@ test('SEC-02 SC4 (static): the project branch inherits the identical gate and sw
     "the fragment's plan build is wrapped in a try whose catch sweeps the fragment's OWN swapDir and rethrows — the unit's cleanup() cannot reach that tree (it is null on the project path), so dropping the sweep leaves an empty restore-swap-<runId>/ on every project refusal",
   );
 
-  /* Exactly one validator: one definition plus exactly the two scoped
-     call sites. A third call site would be an unscoped gate. */
+  /* Exactly one validator entry path: one definition plus exactly the
+     three scoped call sites — the workspace and project overwrite
+     branches call blobRowShape directly, and the 4th textual occurrence
+     is the import-as-new blob plan's direct call. (The DR repair join
+     routes through a local alias of the validator whose assignment line
+     carries no call, so the textual pin stays exact.) A 5th line would
+     be an unscoped gate. */
   const calls = (engine.match(/blobRowShape\(/g) ?? []).length;
-  assert.equal(calls, 3, `blobRowShape appears exactly 3 times (definition + workspace + project call sites): got ${calls}`);
+  assert.equal(calls, 4, `blobRowShape appears exactly 4 times (definition + workspace + project + import-as-new call sites): got ${calls}`);
 
   /* DR unit: instance manifests legitimately carry DATA_DIR-relative
      ids (files/f-old, projects.db) — a call there would refuse every
@@ -686,4 +691,85 @@ test('SEC-02 SC3: the DR instance path carries DATA_DIR-relative ids by construc
      the single throw inside the validator, no other consumer. */
   const mismatchCount = (engine.match(/restoreBlobFlagMismatch/g) ?? []).length;
   assert.equal(mismatchCount, 1, `restoreBlobFlagMismatch appears exactly once (the validator's single throw): got ${mismatchCount}`);
+});
+
+/* =====================================================================
+   Phase 183 plan 01 — the F1 / MED-01 residuals from the 180 security
+   review.
+
+    F1: restoreImportAsNew's blob-plan src trusted raw row.path — the
+    overwrite-branch gate (SEC-02) never covered the import-as-new
+    builder. The case follows the mintFlaggedHostile construct: the
+    hostile row is flagged (missingBlob), so extraction's completeness
+    loop exempts it and — pre-fix — the blob plan's isFlaggedRow filter
+    silently skipped it (ok:true, no refusal at all). Post-fix the shape
+    gate runs BEFORE the flag filter (D-01) and refuses keyed. The
+    hostile path targets the VICTIM sentinel four levels above the
+    staging run dir (BASE) — the copy would read outside DATA_DIR were
+    the row ever planned.
+    MED-01: repairFromSnapshot joins snapshot ids/paths through raw
+    manifest strings; the fix makes the flat-shape contract structural.
+   ===================================================================== */
+
+test('F1 (import-as-new): a manifest traversal row refuses keyed and reads nothing outside staging', async () => {
+  await resetWorld();
+  const beforeFiles = fs.readdirSync(FILES_DIR).sort();
+  const beforeLogos = fs.readdirSync(LOGOS_DIR).sort();
+  const crafted = await mintHostile(manifest => {
+    assert.equal(manifest.files[0]?.path, 'files/f1', 'fixture: manifest.files[0] is the files/f1 row');
+    assert.equal(manifest.files[0].id, 'f1', 'fixture: the hostile row keeps its flat id so planRemap references it');
+    manifest.files[0].path = '../../../../victim.txt'; // from the staging run dir this resolves to BASE/victim.txt — outside DATA_DIR
+    manifest.files[0].missingBlob = true; // flag exempts the row from extraction completeness (the F1 reachability window)
+  }, 'import-f1-path', { dropBlobEntries: ['files/f1'] });
+  try {
+    const result = await restore.restoreImportAsNew({
+      runId: 'imp-f1-run-1',
+      scope: { kind: 'workspace' },
+      operatorId: OP.id,
+      archivePath: crafted.archivePath,
+      expectedSha256: crafted.sha256,
+    });
+    assert.equal(result.ok, false, 'the hostile import-as-new archive refuses — pre-fix the flagged row was silently skipped and the run completed ok:true');
+    assert.equal(result.code, 'restoreBlobEntryRejected', `the keyed gate code surfaces: got ${result.code}`);
+    assert.match(result.error, /badBlobPath/, 'the refusal is the shape gate (badBlobPath), not the entry gate');
+    /* Nothing outside DATA_DIR was ever read or written: the sentinel
+       the hostile path aims at is byte-identical, no copy of its bytes
+       landed in the blob dirs, and no file appeared outside DATA_DIR. */
+    assert.equal(fs.existsSync(VICTIM), true, 'the sentinel still exists');
+    assert.equal(sha256Hex(VICTIM), VICTIM_SHA, 'the sentinel survives byte-identical — nothing read it into DATA_DIR');
+    for (const dir of [FILES_DIR, LOGOS_DIR]) {
+      for (const n of fs.readdirSync(dir)) {
+        assert.notEqual(fs.readFileSync(path.join(dir, n), 'utf8'), VICTIM_BYTES, `no copy of the sentinel landed under ${dir}`);
+      }
+    }
+    blobDirsUnchanged(beforeFiles, beforeLogos);
+    noEscapes();
+    /* The refusal precedes every DB write: no restored workspace was
+       created (pre-fix the run completed and minted "<name>-restored"). */
+    const restored = await db.get("select count(*) as c from workspaces where name like '%-restored%'", []);
+    assert.equal(restored.c, 0, 'no import-as-new workspace was created by the refused run');
+    /* D-89-32: the refusal sweeps its staging tree. */
+    const staging = fs.readdirSync(restore.restoreStagingDir()).filter(n => n === 'restore-imp-f1-run-1');
+    assert.deepEqual(staging, [], 'the refused run leaves no staging tree behind');
+  } finally {
+    cleanupMint(crafted);
+  }
+});
+
+test('MED-01 (repair): snapshot id/path joins resolve only through the flat-shape contract', () => {
+  const engine = engineSrc();
+  const frag = sliceBetween(
+    engine,
+    'async function repairFromSnapshot(',
+    'rmStaging(repairDir)',
+    'repairFromSnapshot slice',
+  );
+  assert.ok(frag.includes('blobRowShape'), 'the repair joins resolve through the blob shape validator (via its repair-local alias)');
+  assert.ok(!frag.includes('String(f.id)'), 'no raw String(f.id) manifest join survives in the repair path — even a self-produced snapshot is validated');
+  assert.ok(!frag.includes('snapEntry.path'), 'no raw snapEntry.path copy source survives in the repair path');
+  assert.match(
+    frag.replace(/\s+/g, ' '),
+    /path\.join\(repairDir, shape\.prefix, shape\.id\)/,
+    'the repair copy source is rebuilt from the validated prefix+id, never the raw manifest path',
+  );
 });

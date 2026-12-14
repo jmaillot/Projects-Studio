@@ -138,10 +138,12 @@ export const TABLES = Object.freeze([
    Super Admin ONLY" (server.js:13037) - so the WRITER must mint archives
    that agree with it: operational/credential tables are the instance
    tier's payload. Derived from the frozen TABLES classification
-   (export/restore.js:47-51: single allow-list source of truth, never a
-   second classification table). The instance branch returns TABLES itself
-   on purpose - identical order, identical 22 entries, identical archive
-   content, so the DR capability is provably unchanged. ---- */
+   (export/restore.js:83-85 — the ALLOWED_TABLE_NAMES construction is the
+   enforcing single allow-list source of truth, never a second
+   classification table; the :47-51 block is its doctrine comment). The
+   instance branch returns TABLES itself on purpose - identical order,
+   identical 22 entries, identical archive content, so the DR capability
+   is provably unchanged. ---- */
 export function tablesForScope(kind) {
   if (kind === 'instance') return TABLES;
   if (kind === 'workspace' || kind === 'project') return TABLES.filter(t => t.classification === 'data');

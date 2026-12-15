@@ -5,6 +5,8 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.29.8] — 2026-12-15 — phase 185 code-review fixes: redactDoc parity for MCP projections (WR-01), atomic api-key cap (WR-02), tooManyKeys toast surfacing (WR-03)
+
 ## [3.29.7] — 2026-12-15 — phase 185 MCP residual gates: archived-workspace freeze (MED-01), projection redaction (MED-02), session/key caps + tooManyKeys (MED-03)
 
 ## [3.29.4] — 2026-12-15 — v3.29 campaign residue hardening: phase 184, residual disposition closure

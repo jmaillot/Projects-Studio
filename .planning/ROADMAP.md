@@ -14,6 +14,7 @@
 - [x] **Phase 181: MCP Gate Alignment** — MCP project/task writes enforce the REST funnel's visibility + manager/perm-tier gates (F3 `mcp.js:update_project.write-without-visibility-or-manager-gate` + sibling medium `mcp.js:create_task.content-write-skips-project-perm-tier`) (completed 2026-12-14)
 - [x] **Phase 182: Logo Unlink Containment** — every `logo.file` unlink site resolves and prefix-checks inside `LOGOS_DIR` (F4+F5 `server.js:handleLogoDelete.logo-unlink-uncontained`, `logo-file-unlink-path-injection`) (completed 2026-12-15)
 - [x] **Phase 183: Restore Read-Path Containment** — restore import-as-new and repair paths validate manifest rows through the same `blobRowShape` contract (F1 `export/restore.js:restoreImportAsNew.blob-plan-src-unvalidated-path` + MED-01 `repairFromSnapshot` raw-id trust + F4 §9 doc amend) (completed 2026-12-15)
+- [ ] **Phase 184: Campaign Residue Hardening** — the three substantive review-disposition residuals: logo GET read-path symlink containment (182 WR-02), MCP in-transaction tier re-check (181 IN-02), post-commit logo capture (182 IN-02)
 
 ## Phase Details
 
@@ -99,6 +100,20 @@ Plans:
 **Plans**: TBD
 - [x] 183-01-PLAN.md
 
+### Phase 184: Campaign Residue Hardening
+
+**Goal**: Close the three substantive residuals the 181/182 dispositions left open — the logo GET read path no longer follows a symlink planted inside `logos/` (182 WR-02), MCP content-tier checks read the in-transaction doc rather than the pre-transaction snapshot (181 IN-02 fail-open TOCTOU window), and workspace-deletion logo capture happens after the transaction commits (182 IN-02 orphan race) — so the campaign carries nothing but true no-op conventions.
+**Depends on**: Phases 181 + 182 (their gates and suites)
+**Requirements**: SEC-04 (extension), SEC-05 (extension)
+**Success Criteria** (what must be TRUE):
+  1. A symlink planted inside `logos/` pointing outside `LOGOS_DIR` is not followed by the GET read route — the read refuses/skips contained and never serves bytes from outside the directory; legitimate flat-file logo reads/serves are byte-identical.
+  2. An MCP content write whose project row changes between the snapshot read and the transaction does not slip past the tier gate — the tier check reads the in-transaction stored parent (the same row the write commits against).
+  3. A workspace deletion that commits concurrently with a logo change does not unlink a freshly-set logo blob as a stale orphan — the deletion captures `data.logo` after its transaction commits.
+  4. Named regression tests for all three fail pre-fix and pass post-fix; the 181/182 dispositions and SECURITY.md accepted-risks rows are updated from accepted/skipped to closed.
+  5. The 181 batch tier-loop redundancy (IN-01) is deduped where it is a pure repeat check — one tier evaluation per project per request, no behavior change.
+
+**Plans**: TBD
+
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
@@ -108,6 +123,7 @@ Plans:
 | 181. MCP Gate Alignment | 2/2 | Complete    | 2026-12-14 |
 | 182. Logo Unlink Containment | 2/2 | Complete    | 2026-12-15 |
 | 183. Restore Read-Path Containment | 1/1 | Complete    | 2026-12-15 |
+| 184. Campaign Residue Hardening | 0/0 | Not started | - |
 
 ## Backlog
 

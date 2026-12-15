@@ -9588,8 +9588,8 @@ async function handleApi(req, res, url) {
        63 live keys. The 409 verdict returns from the tx body; the response
        is written only AFTER the transaction has resolved. The tx scope is
        named `s` — the outer `scope` here is the key's read/write scope. */
-    const { capOk, id, key, prefix } = await withApiKeyMintLock(user.id, () =>
-      db.tx(async s => {
+    const { capOk, id, key, prefix } = await withApiKeyMintLock(user.id, async () => {
+      return db.tx(async s => {
         const liveKeys = await s.get('select count(*) as n from api_keys where user_id = ? and revoked_at is null and expires_at > ?', [user.id, now()]);
         if (liveKeys.n >= API_KEY_MAX_PER_USER) return { capOk: false };
         const { key, prefix, hash } = generateApiKey();
@@ -9606,8 +9606,8 @@ async function handleApi(req, res, url) {
           now() + days * 24 * 60 * 60 * 1000,
         ]);
         return { capOk: true, id, key, prefix };
-      }),
-    );
+      });
+    });
     if (!capOk) return fail(res, 409, 'tooManyKeys', `At most ${API_KEY_MAX_PER_USER} active API keys per account`);
     logSecurity(user.id, 'api_key_created');
     logInfo(`api key "${label}" (${scope}, ${days}d) created by ${user.email} for workspace ${membership.workspace_id}`);

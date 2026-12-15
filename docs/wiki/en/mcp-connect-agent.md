@@ -19,6 +19,10 @@ programmatically.
 - One agent = one API key = **one workspace**
 - Full audit of every call in the audit log (`mcp.<tool>`)
 - Limit: 60 requests/minute per key (HTTP 429 beyond that)
+- Limit: 32 active MCP sessions per API key (the 33rd `initialize` gets an
+  HTTP 429 JSON-RPC refusal; closing a session frees a slot)
+- Limit: 64 active API keys per account (the 65th creation gets a
+  `409 tooManyKeys`; revoking a key frees a slot)
 
 The full command reference lives in the
 [command manual](mcp-command-manual.md); the data model and workspace

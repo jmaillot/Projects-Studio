@@ -19,6 +19,10 @@ sur votre espace de manière programmatique.
 - Un agent = une clé API = **un espace de travail**
 - Audit complet de chaque appel dans le journal d'audit (`mcp.<outil>`)
 - Limite : 60 requêtes/minute par clé (HTTP 429 au-delà)
+- Limite : 32 sessions MCP actives par clé API (le 33e `initialize` reçoit
+  un refus JSON-RPC en HTTP 429 ; fermer une session libère un créneau)
+- Limite : 64 clés API actives par compte (la 65e création reçoit un
+  `409 tooManyKeys` ; révoquer une clé libère un créneau)
 
 Le manuel complet des commandes vit dans le
 [manuel des commandes](mcp-command-manual.md) ; le modèle de données et

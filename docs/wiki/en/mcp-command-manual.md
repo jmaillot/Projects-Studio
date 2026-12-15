@@ -1198,9 +1198,23 @@ the matching REST guard (documented D-128-1 divergence).
 | ------ | -------------------- | ---------------------------------------------------------------------- |
 | 401    | `mcpUnauthorized`    | Key missing, unknown, revoked, expired — or a session from another key |
 | 401    | `mcpSessionStale`    | The key's permissions changed — redo `initialize`                      |
+| 403    | `mcpWorkspaceArchived` | The workspace is archived — member keys are frozen until it is unarchived |
 | 429    | `mcpTooManyRequests` | 60 requests/minute exceeded                                            |
 | 400    | `mcpInvalidRequest`  | Body not JSON / too large                                              |
 | 405    | `methodNotAllowed`   | Method other than POST/DELETE                                          |
+| 409    | `tooManyKeys`        | Key creation: 64 active API keys per account exceeded (browser route)  |
+
+**Session-cap refusal** (distinct from the `mcpTooManyRequests` shape): the
+33rd `initialize` on one API key (32 active sessions per key) answers
+**HTTP 429** with a **JSON-RPC error body** and **no `mcp-session-id`
+header**:
+
+```json
+{ "jsonrpc": "2.0", "id": 1, "error": { "code": -32000, "message": "Too many MCP sessions for this API key" } }
+```
+
+Closing a session (`DELETE /mcp`) frees a slot; the cap is per key, never
+global — another key still initializes.
 
 **Business errors**: returned as tool results with `isError: true` and a
 readable message — task not found, read-only key ("This API key is

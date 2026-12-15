@@ -1220,9 +1220,23 @@ strict que le REST correspondant (divergence D-128-1 documentée).
 | ------ | -------------------- | --------------------------------------------------------------------- |
 | 401    | `mcpUnauthorized`    | Clé absente, inconnue, révoquée, expirée — ou session d'une autre clé |
 | 401    | `mcpSessionStale`    | Les permissions de la clé ont changé — refaire `initialize`           |
+| 403    | `mcpWorkspaceArchived` | L'espace de travail est archivé — les clés membres sont gelées tant qu'il n'est pas désarchivé |
 | 429    | `mcpTooManyRequests` | 60 requêtes/minute dépassées                                          |
 | 400    | `mcpInvalidRequest`  | Corps non JSON / trop volumineux                                      |
 | 405    | `methodNotAllowed`   | Méthode autre que POST/DELETE                                         |
+| 409    | `tooManyKeys`        | Création de clé : 64 clés API actives par compte dépassées (route navigateur) |
+
+**Refus plafond de sessions** (forme distincte de `mcpTooManyRequests`) : le
+33e `initialize` sur une même clé API (32 sessions actives par clé) répond
+**HTTP 429** avec un **corps d'erreur JSON-RPC** et **sans en-tête
+`mcp-session-id`** :
+
+```json
+{ "jsonrpc": "2.0", "id": 1, "error": { "code": -32000, "message": "Too many MCP sessions for this API key" } }
+```
+
+Fermer une session (`DELETE /mcp`) libère un créneau ; le plafond est par
+clé, jamais global — une autre clé peut toujours s'initialiser.
 
 **Erreurs métier** : en résultat d'outil avec `isError: true` et un
 message lisible — tâche introuvable, clé en lecture seule (« This API

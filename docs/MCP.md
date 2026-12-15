@@ -10,6 +10,10 @@ example calls/responses.
 - One agent = one API key = **one workspace**
 - Full audit of every call in the audit log (`mcp.<tool>`)
 - Limit: 60 requests/minute per key (HTTP 429 beyond that)
+- Limit: 32 active MCP sessions per API key (the 33rd `initialize` gets an
+  HTTP 429 JSON-RPC refusal; closing a session frees a slot)
+- Limit: 64 active API keys per account (the 65th creation gets a
+  `409 tooManyKeys`; revoking a key frees a slot)
 
 ---
 
@@ -56,6 +60,9 @@ example calls/responses.
 The key looks like `psk_live_` followed by 43 random characters.
 
 Revoking a key (the "Revoke" button on its card) cuts access immediately.
+An account holds at most **64 active API keys** — creating the 65th answers
+`409 tooManyKeys` ("At most 64 active API keys per account"); revoking a key
+(or letting one expire) frees a slot.
 If a key's permissions are changed in the database, its current MCP sessions
 are closed (`401 mcpSessionStale`) — the client redoes the handshake.
 
@@ -1321,9 +1328,23 @@ kind/team inconsistencies). Require the instance admin **and** the
 | ------ | -------------------- | ---------------------------------------------------------------------- |
 | 401    | `mcpUnauthorized`    | Key missing, unknown, revoked, expired — or a session from another key |
 | 401    | `mcpSessionStale`    | The key's permissions changed — redo `initialize`                      |
+| 403    | `mcpWorkspaceArchived` | The workspace is archived — member keys are frozen until it is unarchived |
 | 429    | `mcpTooManyRequests` | 60 requests/minute exceeded                                            |
 | 400    | `mcpInvalidRequest`  | Body not JSON / too large                                              |
 | 405    | `methodNotAllowed`   | Method other than POST/DELETE                                          |
+| 409    | `tooManyKeys`        | Key creation: 64 active API keys per account exceeded (browser route)  |
+
+**Session-cap refusal** (distinct from the `mcpTooManyRequests` shape): the
+33rd `initialize` on one API key (32 active sessions per key) answers
+**HTTP 429** with a **JSON-RPC error body** and **no `mcp-session-id`
+header**:
+
+```json
+{ "jsonrpc": "2.0", "id": 1, "error": { "code": -32000, "message": "Too many MCP sessions for this API key" } }
+```
+
+Closing a session (`DELETE /mcp`) frees a slot; the cap is per key, never
+global — another key still initializes.
 
 **Business errors**: returned as tool results with `isError: true` and a
 readable message — task not found, read-only key ("This API key is
@@ -1338,6 +1359,9 @@ audited (`mcp.<tool>.error`).
 - **Keys**: `api_keys` table (SHA-256 hash, display prefix, scope,
   mandatory expiration, soft revocation). Browser routes:
   `GET/POST /api/keys`, `DELETE /api/keys/:id` — session + 2FA + same-origin.
+  Key creation is capped at **64 active keys per account** (`409
+  tooManyKeys`; live = not revoked and not expired — revoking or expiring
+  frees a slot).
 - **Audit**: every call writes to `audit_log` (`mcp.<tool>`, or
   `mcp.<tool>.error`), visible in the operators' audit log card.
 - **D-12**: zero runtime dependencies; the protocol and the tools live in

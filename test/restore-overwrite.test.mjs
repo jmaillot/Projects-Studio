@@ -407,15 +407,15 @@ test('CR-01 (phase 179) role ceiling: archive roster roles above the operator ce
   const result = await overwriteUnit({ roleCeiling: 'member' });
   assert.equal(result.ok, true, `the unit succeeds with a ceiling: ${result.error ?? ''}`);
   const roster = await membershipsOf();
-  assert.deepEqual(
-    roster.map(r => r.role).sort(),
-    ['member', 'member'],
-    'the archive owner row lands at the operator rank; the member row is untouched',
-  );
+  assert.deepEqual(roster.map(r => r.role).sort(), ['member', 'member'], 'the archive owner row lands at the operator rank; the member row is untouched');
   assert.equal(result.summary.memberships.downgraded, 1, 'the membership downgrade is REPORTED in the summary');
   assert.equal(result.summary.invites.downgraded, 1, 'the invite downgrade is REPORTED in the summary');
   const invites = await db.all("select role from invites where workspace_id = 'ws-target' and token_hash = 'hash-owner-ceil'");
-  assert.deepEqual(invites.map(i => i.role), ['member'], 'the owner invite landed at the ceiling rank, never owner');
+  assert.deepEqual(
+    invites.map(i => i.role),
+    ['member'],
+    'the owner invite landed at the ceiling rank, never owner',
+  );
 });
 
 test('89-05 repair net (D-89-3): a mid-tx failure rolls the DB back AND restores FILES_DIR to the pre-restore state from the snapshot', async () => {
@@ -876,13 +876,10 @@ async function bootOverwriteWorld() {
      (the member-operator → succeeds cells below ride this row; the
      non-member refusal cell plants its own outsider instead). */
   const opId = ro.get('select id from users where email = ?', 'ow-op@test.local').id;
-  ro.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ...[
-    'ws-ow',
-    opId,
-    'owner',
-    `m_${opId.slice(0, 8)}`,
-    'manual',
-  ]);
+  ro.run(
+    'insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)',
+    ...['ws-ow', opId, 'owner', `m_${opId.slice(0, 8)}`, 'manual'],
+  );
   const backupRes = await op.post('/api/backup/runs', { scope: { kind: 'workspace', id: 'ws-ow' } });
   assert.equal(backupRes.status, 200, `backup trigger: ${JSON.stringify(backupRes.data)}`);
   for (let i = 0; i < 200; i++) {
@@ -969,10 +966,7 @@ test('CR-01 (phase 179) overwrite membership gate: a non-member backup_operator 
     const refused = await outsider.post('/api/backup/restore/overwrite', { runId: w.backupRunId, targetId: 'ws-ow', confirmName: w.targetName });
     assert.equal(refused.status, 400, `non-member overwrite: ${JSON.stringify(refused.data)}`);
     assert.equal(refused.data.code, 'restoreNoWorkspace', 'the SAME keyed refusal family the project branch rides');
-    assert.ok(
-      w.ro.get("select count(*) as n from audit_log where action = 'restore_refused:restoreNoWorkspace'").n >= 1,
-      'the refusal is audited',
-    );
+    assert.ok(w.ro.get("select count(*) as n from audit_log where action = 'restore_refused:restoreNoWorkspace'").n >= 1, 'the refusal is audited');
     assert.equal(w.ro.get("select count(*) as n from restore_runs where trigger = 'overwrite'").n, 0, 'no run row from a refused trigger');
     assert.equal(w.ro.get('select claimed_by from restore_lock where id = 1').claimed_by, null, 'the lock was never claimed');
     const after = w.ro.get('select doc, revision from workspaces where id = ?', 'ws-ow');
@@ -1632,13 +1626,10 @@ test('89-05 overwrite route outbox gate: a done overwrite claims one restore_ale
     /* CR-01 (phase 179): workspace-scope overwrite now needs a live
        membership — the fixture operator is planted as the target owner. */
     const obOpId = ro.get('select id from users where email = ?', 'ow-outbox-op@test.local').id;
-    ro.run('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)', ...[
-      'ws-ob',
-      obOpId,
-      'owner',
-      `m_${obOpId.slice(0, 8)}`,
-      'manual',
-    ]);
+    ro.run(
+      'insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)',
+      ...['ws-ob', obOpId, 'owner', `m_${obOpId.slice(0, 8)}`, 'manual'],
+    );
     const backupRes = await op.post('/api/backup/runs', { scope: { kind: 'workspace', id: 'ws-ob' } });
     assert.equal(backupRes.status, 200);
     for (let i = 0; i < 200; i++) {

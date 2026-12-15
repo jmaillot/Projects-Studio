@@ -1497,8 +1497,7 @@ export function createMcp(deps) {
            path, and restoring a live row is also not-found-shaped. */
         const doc = await loadDoc(ctx.ws);
         const pRef =
-          projectsOf(doc).find(p => p.id === a.project) ||
-          projectsOf(doc).find(p => p.key && p.key.toUpperCase() === String(a.project).toUpperCase());
+          projectsOf(doc).find(p => p.id === a.project) || projectsOf(doc).find(p => p.key && p.key.toUpperCase() === String(a.project).toUpperCase());
         if (!pRef || !(await canReadProject(ctx, pRef))) throw toolError(`Project not found: ${a.project}`);
         if (!pRef.archived) throw toolError(`Project not found: ${a.project}`);
         requireProjectManager(ctx, pRef);
@@ -2112,7 +2111,11 @@ export function createMcp(deps) {
           if (!(await readableProjectIds(ctx, d)).has(t.project)) throw toolError(`Task not found: ${a.id}`);
           /* [Phase 181, T-181-07] Tier gate on the STORED parent project
              (CR-01: stored parent wins; fail closed if unresolvable). */
-          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === t.project), 'Can edit');
+          await requireProjectPerm(
+            ctx,
+            projectsOf(d).find(x => x.id === t.project),
+            'Can edit',
+          );
           if (a.title !== undefined && a.title.trim() !== t.title) {
             logActivity(d, ctx, 'renamed', t, { kind: 'renamedTo', value: a.title.trim() });
             t.title = a.title.trim();
@@ -2174,7 +2177,11 @@ export function createMcp(deps) {
           if (!t || t.archived) throw toolError(`Task not found: ${a.id}`);
           if (!(await readableProjectIds(ctx, d)).has(t.project)) throw toolError(`Task not found: ${a.id}`);
           /* [Phase 181, T-181-07] Tier gate on the STORED parent project (CR-01). */
-          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === t.project), 'Can edit');
+          await requireProjectPerm(
+            ctx,
+            projectsOf(d).find(x => x.id === t.project),
+            'Can edit',
+          );
           const from = t.status || 'todo';
           if (from !== a.status) {
             logActivity(d, ctx, a.status === 'done' ? 'completed' : 'moved', t, { kind: 'statusMoved', from, to: a.status });
@@ -2196,7 +2203,11 @@ export function createMcp(deps) {
         const t = await findVisibleTask(ctx, a.task, doc);
         /* [Phase 181, T-181-08] Tier gate on the comment's STORED parent
            project at 'Can comment' (server.js:2264–2265 parity). */
-        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can comment');
+        await requireProjectPerm(
+          ctx,
+          projectsOf(doc).find(x => x.id === t.project),
+          'Can comment',
+        );
         const comment = { id: uid('c'), task: t.id, by: ctx.membership.member_id || null, at: now(), text: a.text.trim(), re: {} };
         await writeDoc(ctx.ws, async d => {
           d.data.comments = Array.isArray(d.data.comments) ? d.data.comments : [];
@@ -2215,7 +2226,11 @@ export function createMcp(deps) {
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.task, doc);
         /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
-        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
+        await requireProjectPerm(
+          ctx,
+          projectsOf(doc).find(x => x.id === t.project),
+          'Can edit',
+        );
         const sub = { id: uid(), title: a.title.trim(), done: false };
         await writeDoc(ctx.ws, async d => {
           const live = tasksOf(d).find(x => x.id === t.id);
@@ -2240,7 +2255,11 @@ export function createMcp(deps) {
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.task, doc);
         /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
-        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
+        await requireProjectPerm(
+          ctx,
+          projectsOf(doc).find(x => x.id === t.project),
+          'Can edit',
+        );
         let result = null;
         await writeDoc(ctx.ws, async d => {
           const live = tasksOf(d).find(x => x.id === t.id);
@@ -2267,7 +2286,11 @@ export function createMcp(deps) {
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.task, doc);
         /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
-        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
+        await requireProjectPerm(
+          ctx,
+          projectsOf(doc).find(x => x.id === t.project),
+          'Can edit',
+        );
         const ids = new Set(tasksOf(doc).map(x => x.id));
         for (const dep of a.deps) {
           if (!ids.has(dep)) throw toolError(`Unknown task id in deps: ${dep}`);
@@ -2296,7 +2319,11 @@ export function createMcp(deps) {
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.id, doc);
         /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
-        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
+        await requireProjectPerm(
+          ctx,
+          projectsOf(doc).find(x => x.id === t.project),
+          'Can edit',
+        );
         const leadId = a.assignee ? await resolveAssignee(ctx, a.assignee) : null;
         let result = null;
         await writeDoc(ctx.ws, async d => {
@@ -2343,7 +2370,11 @@ export function createMcp(deps) {
           if (!t) throw toolError(`Task not found: ${a.id}`);
           if (!(await readableProjectIds(ctx, d)).has(t.project)) throw toolError(`Task not found: ${a.id}`);
           /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
-          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === t.project), 'Can edit');
+          await requireProjectPerm(
+            ctx,
+            projectsOf(d).find(x => x.id === t.project),
+            'Can edit',
+          );
           if (!t.archived) {
             t.archived = true;
             t.archivedAt = now();
@@ -2365,7 +2396,11 @@ export function createMcp(deps) {
           if (!t) throw toolError(`Archived task not found: ${a.id}`);
           if (!(await readableProjectIds(ctx, d)).has(t.project)) throw toolError(`Task not found: ${a.id}`);
           /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
-          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === t.project), 'Can edit');
+          await requireProjectPerm(
+            ctx,
+            projectsOf(d).find(x => x.id === t.project),
+            'Can edit',
+          );
           t.archived = false;
           t.archivedAt = null;
           logActivity(d, ctx, 'restored', t, {});
@@ -2586,7 +2621,11 @@ export function createMcp(deps) {
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.task, doc);
         /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
-        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
+        await requireProjectPerm(
+          ctx,
+          projectsOf(doc).find(x => x.id === t.project),
+          'Can edit',
+        );
         let result = null;
         await writeDoc(ctx.ws, async d => {
           const live = tasksOf(d).find(x => x.id === t.id);
@@ -2613,7 +2652,11 @@ export function createMcp(deps) {
         const doc = await loadDoc(ctx.ws);
         const t = await findVisibleTask(ctx, a.task, doc);
         /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
-        await requireProjectPerm(ctx, projectsOf(doc).find(x => x.id === t.project), 'Can edit');
+        await requireProjectPerm(
+          ctx,
+          projectsOf(doc).find(x => x.id === t.project),
+          'Can edit',
+        );
         await writeDoc(ctx.ws, async d => {
           const live = tasksOf(d).find(x => x.id === t.id);
           const s = (Array.isArray(live.subtasks) ? live.subtasks : []).find(x => x.id === a.subtask);
@@ -2644,7 +2687,11 @@ export function createMcp(deps) {
           if (!live) throw toolError(`Task not found: ${a.id}`);
           if (!(await readableProjectIds(ctx, d)).has(live.project)) throw toolError(`Task not found: ${a.id}`);
           /* [Phase 181, T-181-09] Tier gate on the stored parent project (Pitfall 5). */
-          await requireProjectPerm(ctx, projectsOf(d).find(x => x.id === live.project), 'Can edit');
+          await requireProjectPerm(
+            ctx,
+            projectsOf(d).find(x => x.id === live.project),
+            'Can edit',
+          );
           const column = tasksOf(d)
             .filter(x => !x.archived && x.project === live.project && (x.status || 'todo') === (live.status || 'todo') && x.id !== live.id)
             .sort((x, y) => (Number(x.order) || 0) - (Number(y.order) || 0));
@@ -3270,8 +3317,7 @@ export function createMcp(deps) {
 
   /* Same rule as the web client (store.js canManageProject): workspace
      admin/owner, or lead of the project. */
-  const isProjectManager = (ctx, p) =>
-    (ROLE_RANK[ctx.membership.role] || 0) >= ROLE_RANK.admin || (p.lead && p.lead === ctx.membership.member_id);
+  const isProjectManager = (ctx, p) => (ROLE_RANK[ctx.membership.role] || 0) >= ROLE_RANK.admin || (p.lead && p.lead === ctx.membership.member_id);
 
   const requireProjectManager = (ctx, p) => {
     if (isProjectManager(ctx, p)) return;

@@ -715,12 +715,16 @@ test('F1 (import-as-new): a manifest traversal row refuses keyed and reads nothi
   await resetWorld();
   const beforeFiles = fs.readdirSync(FILES_DIR).sort();
   const beforeLogos = fs.readdirSync(LOGOS_DIR).sort();
-  const crafted = await mintHostile(manifest => {
-    assert.equal(manifest.files[0]?.path, 'files/f1', 'fixture: manifest.files[0] is the files/f1 row');
-    assert.equal(manifest.files[0].id, 'f1', 'fixture: the hostile row keeps its flat id so planRemap references it');
-    manifest.files[0].path = '../../../../victim.txt'; // from the staging run dir this resolves to BASE/victim.txt — outside DATA_DIR
-    manifest.files[0].missingBlob = true; // flag exempts the row from extraction completeness (the F1 reachability window)
-  }, 'import-f1-path', { dropBlobEntries: ['files/f1'] });
+  const crafted = await mintHostile(
+    manifest => {
+      assert.equal(manifest.files[0]?.path, 'files/f1', 'fixture: manifest.files[0] is the files/f1 row');
+      assert.equal(manifest.files[0].id, 'f1', 'fixture: the hostile row keeps its flat id so planRemap references it');
+      manifest.files[0].path = '../../../../victim.txt'; // from the staging run dir this resolves to BASE/victim.txt — outside DATA_DIR
+      manifest.files[0].missingBlob = true; // flag exempts the row from extraction completeness (the F1 reachability window)
+    },
+    'import-f1-path',
+    { dropBlobEntries: ['files/f1'] },
+  );
   try {
     const result = await restore.restoreImportAsNew({
       runId: 'imp-f1-run-1',
@@ -758,12 +762,7 @@ test('F1 (import-as-new): a manifest traversal row refuses keyed and reads nothi
 
 test('MED-01 (repair): snapshot id/path joins resolve only through the flat-shape contract', () => {
   const engine = engineSrc();
-  const frag = sliceBetween(
-    engine,
-    'async function repairFromSnapshot(',
-    'rmStaging(repairDir)',
-    'repairFromSnapshot slice',
-  );
+  const frag = sliceBetween(engine, 'async function repairFromSnapshot(', 'rmStaging(repairDir)', 'repairFromSnapshot slice');
   assert.ok(frag.includes('blobRowShape'), 'the repair joins resolve through the blob shape validator (via its repair-local alias)');
   assert.ok(!frag.includes('String(f.id)'), 'no raw String(f.id) manifest join survives in the repair path — even a self-produced snapshot is validated');
   assert.ok(!frag.includes('snapEntry.path'), 'no raw snapEntry.path copy source survives in the repair path');

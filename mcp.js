@@ -1913,6 +1913,9 @@ export function createMcp(deps) {
           : undefined;
         const built = instantiateTemplate(tmpl, uid, a.due || isoDay(now()), null);
         await writeDoc(ctx.ws, async d => {
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc —
+             the pre-tx gate above ran on the loadDoc snapshot (181 IN-02). */
+          await requireProjectPermInDoc(ctx, d, proj.id, 'Can edit');
           landInstantiation(d.data, 'task', built, {
             now: now(),
             me: ctx.membership.member_id,
@@ -2078,6 +2081,8 @@ export function createMcp(deps) {
           recur: a.recur || null,
         };
         await writeDoc(ctx.ws, async d => {
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
+          await requireProjectPermInDoc(ctx, d, proj.id, 'Can edit');
           d.data.tasks = Array.isArray(d.data.tasks) ? d.data.tasks : [];
           d.data.tasks.push(task);
           logActivity(d, ctx, 'created', task, {});
@@ -2210,6 +2215,8 @@ export function createMcp(deps) {
         );
         const comment = { id: uid('c'), task: t.id, by: ctx.membership.member_id || null, at: now(), text: a.text.trim(), re: {} };
         await writeDoc(ctx.ws, async d => {
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
+          await requireProjectPermInDoc(ctx, d, t.project, 'Can comment');
           d.data.comments = Array.isArray(d.data.comments) ? d.data.comments : [];
           d.data.comments.push(comment);
           logActivity(d, ctx, 'commentedOn', tasksOf(d).find(x => x.id === t.id) || t, {});
@@ -2233,6 +2240,8 @@ export function createMcp(deps) {
         );
         const sub = { id: uid(), title: a.title.trim(), done: false };
         await writeDoc(ctx.ws, async d => {
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
+          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           live.subtasks = Array.isArray(live.subtasks) ? live.subtasks : [];
           live.subtasks.push(sub);
@@ -2262,6 +2271,8 @@ export function createMcp(deps) {
         );
         let result = null;
         await writeDoc(ctx.ws, async d => {
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
+          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           const list = Array.isArray(live.subtasks) ? live.subtasks : [];
           const s = a.subtask ? list.find(x => x.id === a.subtask) : list[a.index];
@@ -2297,6 +2308,8 @@ export function createMcp(deps) {
           if (dep === t.id) throw toolError('A task cannot depend on itself');
         }
         await writeDoc(ctx.ws, async d => {
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
+          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           live.deps = a.deps;
           live.updated = now();
@@ -2327,6 +2340,8 @@ export function createMcp(deps) {
         const leadId = a.assignee ? await resolveAssignee(ctx, a.assignee) : null;
         let result = null;
         await writeDoc(ctx.ws, async d => {
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
+          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           if (live.archived) throw toolError(`Task not found: ${a.id}`);
           const members = await roster(ctx);
@@ -2628,6 +2643,8 @@ export function createMcp(deps) {
         );
         let result = null;
         await writeDoc(ctx.ws, async d => {
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
+          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           const list = Array.isArray(live.subtasks) ? live.subtasks : [];
           const i = a.subtask ? list.findIndex(x => x.id === a.subtask) : a.index;
@@ -2658,6 +2675,8 @@ export function createMcp(deps) {
           'Can edit',
         );
         await writeDoc(ctx.ws, async d => {
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
+          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           const s = (Array.isArray(live.subtasks) ? live.subtasks : []).find(x => x.id === a.subtask);
           if (!s) throw toolError(`Subtask not found on ${t.id}`);
@@ -2786,21 +2805,24 @@ export function createMcp(deps) {
           return t;
         });
         if (!items.length) throw toolError('tasks[] must not be empty');
-        /* [Phase 181, T-181-09] Per-item tier check (Pitfall 5): every item's
-           birth project — the shared resolved row — must be ≥ 'Can edit'. The
-           first denial fails the whole call with the REST refusal key
-           (single-response MCP shape), mirroring the REST refusal-array
-           posture (server.js:2313). */
-        for (const item of items) {
-          await requireProjectPerm(ctx, proj, 'Can edit');
-          void item;
-        }
+        /* [Phase 184, T-184-04, 181 IN-01] ONE tier evaluation per DISTINCT
+           project per request — the batch carries a single resolved birth
+           project, so the former per-item loop re-evaluated one project
+           ≤20×. Refusal semantics unchanged: the first (and only) denial
+           fails the whole call with the REST refusal key (single-response
+           MCP shape), mirroring the REST refusal-array posture
+           (server.js:2313). Items spanning distinct projects still gate
+           per distinct project — none of today's tools do, and the loop is
+           gone rather than generalized. */
+        await requireProjectPerm(ctx, proj, 'Can edit');
         const assignees = new Map();
         for (const it of items) {
           if (it.assignee && !assignees.has(it.assignee)) assignees.set(it.assignee, await resolveAssignee(ctx, it.assignee));
         }
         const created = [];
         await writeDoc(ctx.ws, async d => {
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
+          await requireProjectPermInDoc(ctx, d, proj.id, 'Can edit');
           const tasks = Array.isArray(d.data.tasks) ? d.data.tasks : [];
           let n = tasks.reduce((max, x) => Math.max(max, Number(x.order) || 0), 0);
           const usedKeys = new Set(tasks.map(x => x.key).filter(Boolean));
@@ -3351,6 +3373,24 @@ export function createMcp(deps) {
     if (PROJECT_PERMS.indexOf(tier) < PROJECT_PERMS.indexOf(minTier)) {
       throw toolError(`projectPermDenied: task/comment writes on this project require ${minTier} (caller tier: ${tier})`);
     }
+  }
+
+  /* [Phase 184, T-184-02, 181 IN-02] In-tx tier re-check. The pre-tx gates
+     run against the loadDoc SNAPSHOT, but writeDoc re-reads the row inside
+     its own db.tx — a concurrent project row change between the two reads
+     slipped past the tier (the gate and the commit observed different rows).
+     This helper re-runs the SAME requireProjectPerm (no second ladder,
+     T-181-13) against the TX-FRESH doc inside the edit callback, where the
+     committing write is built. The pre-check stays (fail-fast UX); this is
+     the authoritative one. A project that vanished mid-flight fails closed
+     through requireProjectPerm's unresolvable-parent guard. */
+  async function requireProjectPermInDoc(ctx, freshDoc, projectId, minTier) {
+    const projects = Array.isArray(freshDoc?.data?.projects) ? freshDoc.data.projects : [];
+    await requireProjectPerm(
+      ctx,
+      projects.find(x => x?.id === projectId),
+      minTier,
+    );
   }
 
   /* --------------------------- JSON-RPC core ----------------------------- */

@@ -568,9 +568,9 @@ test('IN-02 [T-184-02] structural pin: every pre-tx content-write gate re-checks
 
 test('IN-01 [T-184-04] structural pin: create_tasks evaluates the tier once per distinct project — the per-item re-evaluation loop is gone (refusal semantics unchanged: Red-C4 stays green)', () => {
   const src = mcpSource();
-  const batchStart = src.indexOf('Per-item tier check');
-  assert.ok(batchStart > 0, 'create_tasks tier gate region found');
-  const batchRegion = src.slice(batchStart, batchStart + 3000);
+  const batchStart = src.indexOf('create_tasks: {');
+  assert.ok(batchStart > 0, 'create_tasks tool definition found');
+  const batchRegion = src.slice(batchStart, batchStart + 4000);
   assert.ok(
     !/for \(const item of items\)[\s\S]{0,160}requireProjectPerm\(/.test(batchRegion),
     'the per-item loop re-evaluated ONE project ≤20× (181 IN-01) — the batch must evaluate per distinct project',

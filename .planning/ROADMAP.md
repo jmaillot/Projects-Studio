@@ -106,7 +106,7 @@ Plans:
 | 180. Restore Containment | 2/2 | Complete    | 2026-12-14 |
 | 181. MCP Gate Alignment | 2/2 | Complete    | 2026-12-14 |
 | 182. Logo Unlink Containment | 2/2 | Complete    | 2026-12-15 |
-| 183. Restore Read-Path Containment | 1/1 | In Progress|  |
+| 183. Restore Read-Path Containment | 1/1 | Complete    | 2026-12-15 |
 
 ## Backlog
 

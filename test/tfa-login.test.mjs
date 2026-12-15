@@ -16,20 +16,27 @@ import { signup, startServer, withDb } from './helpers/server.mjs';
 const GOOD = 'correct-horse-9';
 let A; // main suite server
 let B; // second server for accounts beyond A's 5-signup IP budget
+let C; // third server (phase 187 D-01): the D-03 budget-carry test needs a
+       // fresh login-IP budget — the IP throttle is shared across emails per
+       // process now, and B's earlier tests already consumed 3 login attempts
 let dirA;
 let dirB;
+let dirC;
 
 before(async () => {
   dirA = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-tfa-login-a-'));
   A = await startServer({ dataDir: dirA, env: { MASTER_KEY: 'projects-tfa-suite-key' } });
   dirB = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-tfa-login-b-'));
   B = await startServer({ dataDir: dirB, env: { MASTER_KEY: 'projects-tfa-suite-key' } });
+  dirC = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-tfa-login-c-'));
+  C = await startServer({ dataDir: dirC, env: { MASTER_KEY: 'projects-tfa-suite-key' } });
 });
 
 after(async () => {
   await A?.stop();
   await B?.stop();
-  for (const dir of [dirA, dirB]) {
+  await C?.stop();
+  for (const dir of [dirA, dirB, dirC]) {
     if (dir) {
       fs.rmSync(dir, { recursive: true, force: true });
       assert.equal(fs.existsSync(dir), false, 'temp data dir removed');
@@ -262,22 +269,26 @@ test('D-66: an expired challenge returns 401 challengeExpired and is deleted on 
 /* ---------------- TFA-05-6: budget carry-over (D-03/Pitfall 18) ---------------- */
 
 test('D-03: one logical login = one throttle budget — pending successes never reset it', async () => {
+  /* Fresh process (C): the D-01 IP budget is shared across ALL emails per
+     server, and B's earlier tests already spent 3 login attempts from this
+     suite's IP — 'carry' needs a full budget of 10 to exercise the exact
+     D-68/D-03 carry-over count. */
   const EMAIL = 'carry@test.local';
-  await setupTfa(B.base, 'carry');
+  await setupTfa(C.base, 'carry');
 
   // Five wrong passwords consume the shared login budget (max 10 / 15min).
   for (let i = 0; i < 5; i++) {
-    const res = await raw(B.base, 'POST', '/api/auth/login', { email: EMAIL, password: `wrong-${i}-pass` });
+    const res = await raw(C.base, 'POST', '/api/auth/login', { email: EMAIL, password: `wrong-${i}-pass` });
     assert.equal(res.status, 401, `wrong password ${i + 1} rejected`);
   }
   // Five correct-password logins reach the pending state WITHOUT resetting the
   // budget (the old attempts.delete() success-clear would have wiped it here).
   for (let i = 0; i < 5; i++) {
-    const challenge = await pending(B.base, EMAIL);
+    const challenge = await pending(C.base, EMAIL);
     assert.ok(challenge, `pending login ${i + 1} still inside the shared budget`);
   }
   // The 11th submission on the same budget — a 429, not a fresh budget.
-  const locked = await raw(B.base, 'POST', '/api/auth/login', { email: EMAIL, password: GOOD });
+  const locked = await raw(C.base, 'POST', '/api/auth/login', { email: EMAIL, password: GOOD });
   assert.equal(locked.status, 429, 'the budget carried across password and pending steps');
   assert.equal(locked.data.code, 'tooManyAttempts', 'D-13: the catalogued generic code');
   assert.equal(/15/.test(locked.data.error || ''), false, 'D-13: no lockout window disclosed');

@@ -94,16 +94,16 @@ test('account budget keys on user.id, checked before verifyPassword (MED-05 inva
   const srv = await boot('acct');
   try {
     const from = ip => raw(srv.base, ADMIN.email, WRONG, ip);
-    // Five wrong passwords drain the per-account budget (5 per window).
-    for (let i = 1; i <= 5; i++) {
+    // Ten wrong passwords drain the per-account budget (10 per window — the
+    // legacy D-68/D-03 allowance).
+    for (let i = 1; i <= 10; i++) {
       const r = await from('8.8.8.1');
       assert.equal(r.status, 401, `wrong attempt ${i} is a normal 401`);
     }
-    // Sixth attempt: IP budget still has room (6 <= 10) but the ACCOUNT budget
-    // is exhausted → 429 before any scrypt work.
-    const sixth = await from('8.8.8.1');
-    assert.ok(throttled(sixth), '6th attempt on the same account is 429 (account budget)');
-    // Even from a FRESH IP — varying IP or email must not mint account budget.
+    // 11th attempt from the same IP: throttled (both budgets are exhausted).
+    const eleventh = await from('8.8.8.1');
+    assert.ok(throttled(eleventh), '11th attempt on the same account is 429 (budget exhausted)');
+    // From a FRESH IP — varying IP or email must not mint account budget.
     // Correct credentials prove the lock is account-bound: the response is a
     // throttle rejection, never a successful login path.
     const freshIp = await raw(srv.base, ADMIN.email, GOOD, '8.8.8.2');
@@ -118,30 +118,27 @@ test('account budget keys on user.id, checked before verifyPassword (MED-05 inva
 test('successful non-2FA login clears BOTH the IP key and the account key', async () => {
   const srv = await boot('clear');
   try {
-    const ipA = '4.4.4.4';
-    // Two failures, then a success — success must wipe both counters.
-    assert.equal((await raw(srv.base, ADMIN.email, WRONG, ipA)).status, 401);
-    assert.equal((await raw(srv.base, ADMIN.email, WRONG, ipA)).status, 401);
-    const ok = await raw(srv.base, ADMIN.email, GOOD, ipA);
-    assert.equal(ok.status, 200, 'correct credentials log in');
-    // Account budget fresh: five more failures still answer 401 (not 429).
-    // Without the clear, these attempts would accumulate on the old count and
-    // the 4th would trip the 5-per-window account budget.
-    for (let i = 1; i <= 5; i++) {
-      const r = await raw(srv.base, ADMIN.email, WRONG, ipA);
-      assert.equal(r.status, 401, `post-success attempt ${i} is 401 — account key was cleared`);
-    }
-    // IP budget fresh on another IP: 3 unknown failures, a success (which would
-    // have been at IP count 4), then 7 more unknown failures — all 401. Without
-    // the IP-key clear the 7th unknown would hit the 10-per-window budget.
     const ipB = '4.4.4.5';
     for (let i = 1; i <= 3; i++) {
       assert.equal((await raw(srv.base, `pre-${i}@test.local`, WRONG, ipB)).status, 401);
     }
-    assert.equal((await raw(srv.base, ADMIN.email, GOOD, ipB)).status, 200, 'second success from ipB');
-    for (let i = 1; i <= 7; i++) {
+    assert.equal((await raw(srv.base, ADMIN.email, GOOD, ipB)).status, 200, 'success from ipB');
+    for (let i = 1; i <= 8; i++) {
       const r = await raw(srv.base, `post-${i}@test.local`, WRONG, ipB);
       assert.equal(r.status, 401, `post-success unknown attempt ${i} is 401 — IP key was cleared`);
+    }
+    // Account budget fresh at ipA: two failures, a success, then nine more
+    // failures still answer 401 (not 429). Without the account-key clear,
+    // these attempts would accumulate on the old count (2) and the 9th would
+    // trip the 10-per-window account budget.
+    const ipA = '4.4.4.4';
+    assert.equal((await raw(srv.base, ADMIN.email, WRONG, ipA)).status, 401);
+    assert.equal((await raw(srv.base, ADMIN.email, WRONG, ipA)).status, 401);
+    const ok = await raw(srv.base, ADMIN.email, GOOD, ipA);
+    assert.equal(ok.status, 200, 'correct credentials log in');
+    for (let i = 1; i <= 9; i++) {
+      const r = await raw(srv.base, ADMIN.email, WRONG, ipA);
+      assert.equal(r.status, 401, `post-success attempt ${i} is 401 — account key was cleared`);
     }
   } finally {
     await srv.stop();
@@ -159,17 +156,14 @@ test('2FA-challenge branch clears NEITHER counter (D-68 one-budget discipline)',
     assert.equal(enabled.status, 200, '2FA enabled');
 
     const ip = '7.7.7.7';
-    // Four wrong passwords (account count at 4 of 5; IP count 4 of 10).
-    for (let i = 1; i <= 4; i++) {
+    // Nine wrong passwords (account count at 9 of 10; IP count 9 of 10).
+    for (let i = 1; i <= 9; i++) {
       const r = await raw(srv.base, 'tfa-d68@test.local', WRONG, ip);
       assert.equal(r.status, 401, `wrong attempt ${i} is 401`);
     }
-    // Top the IP budget up to 10 with unknown-email attempts (they never touch
-    // the account counter) so the IP key is at its limit for the final check.
-    for (let i = 1; i <= 6; i++) {
-      const r = await raw(srv.base, `topup-${i}@test.local`, WRONG, ip);
-      assert.equal(r.status, 401, `IP top-up attempt ${i} is 401`);
-    }
+    // One unknown-email attempt tops the IP budget up to exactly 10 (it never
+    // touches the account counter).
+    assert.equal((await raw(srv.base, 'topup@test.local', WRONG, ip)).status, 401, 'IP top-up attempt is 401');
     // Correct password → 200 pending2fa challenge (fresh IP so stage 1 has
     // room; stage 2 lands exactly on the account budget's last slot). D-68:
     // this branch touches neither counter — the password→code steps share ONE

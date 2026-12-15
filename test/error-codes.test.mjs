@@ -481,11 +481,13 @@ test('without the TRUST_PROXY opt-in, rotating X-Forwarded-For no longer escapes
   }
 });
 
-test('with TRUST_PROXY=true the documented behind-proxy behaviour is preserved: rotated X-Forwarded-For does not trip the throttle', async () => {
+test('with TRUST_PROXY=true the documented behind-proxy behaviour is preserved: rotated X-Forwarded-For cannot evade the throttle (MED-05/D-01)', async () => {
   const server = await startServer({ env: { TRUST_PROXY: 'true' } });
   try {
     let last;
-    for (let attempt = 1; attempt <= 11; attempt++) {
+    // Ten attempts rotate the X-Forwarded-For IP each time — under the budget
+    // each is a plain bad-credential 401.
+    for (let attempt = 1; attempt <= 10; attempt++) {
       last = await fetch(`${server.base}/api/auth/login`, {
         method: 'POST',
         headers: {
@@ -496,8 +498,19 @@ test('with TRUST_PROXY=true the documented behind-proxy behaviour is preserved: 
       });
       assert.equal(last.status, 401, `attempt ${attempt} must be a plain bad-credential 401, not throttled`);
     }
+    // The 11th attempt rotates to yet another IP — the ACCOUNT budget keyed on
+    // the resolved user.id is IP-independent, so the evasion is gone (D-01:
+    // varying IP/email cannot mint a fresh budget).
+    last = await fetch(`${server.base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.1.0.11' },
+      body: JSON.stringify({ email: ADMIN.email, password: 'not-the-password' }),
+    });
+    assert.equal(last.status, 429, 'rotated X-Forwarded-For still trips the account budget');
     const data = await last.json();
-    assert.equal(data.code, 'invalidCredentials');
+    // D-13 (phase 17): the generic catalogued code and copy — no window disclosure.
+    assert.equal(data.code, 'tooManyAttempts');
+    assert.equal(data.error, 'Too many attempts. Try again later.');
   } finally {
     await server.stop();
   }

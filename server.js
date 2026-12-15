@@ -7674,7 +7674,9 @@ async function requireWorkspace(req, res, slug, minRole = 'viewer') {
   return { user, ws, membership };
 }
 
-/* In-memory throttle: a handful of attempts per IP+email per window. */
+/* In-memory throttle: a handful of attempts per key per window. Login uses two
+   keys per request (D-01/MED-05): `login-ip|<ip>` pre-lookup and
+   `login-acct|<user.id>` post-resolution. */
 const attempts = new Map();
 function tooMany(key, max = 10, windowMs = 15 * 60 * 1000) {
   const t = now();
@@ -8668,10 +8670,26 @@ async function handleApi(req, res, url) {
       .toLowerCase();
     const password = String(body?.password || '');
     if (!emailOk(email) || !password) return fail(res, 400, 'emailAndPasswordRequired', 'Email and password are required');
-    if (tooMany(`${clientIp(req)}|${email}`)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
+    /* MED-05/D-01 stage 1 — IP-keyed budget, checked BEFORE any DB lookup or
+       scrypt work. The old `${clientIp}|${email}` key let an attacker mint a
+       fresh budget per email string, leaving per-IP scrypt work unbounded;
+       varying the email now drains one shared budget. */
+    if (tooMany(`login-ip|${clientIp(req)}`, 10, 15 * 60 * 1000)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
     logWarn(`login failed: ${email} from ${clientIp(req)}`);
 
     const row = await db.get('select * from users where email = ?', [email]);
+    /* MED-05/D-01 stage 2 — keyed on the RESOLVED user.id and checked BEFORE
+       verifyPassword: a locked account spends no scrypt, and the lock follows
+       the account rather than the supplied email string or client IP. Unknown
+       emails resolve no row, so there is no account key to check — stage 1
+       plus the constant-work DUMMY_HASH covers them (D-02, no enumeration
+       signal: behavior is identical whether the email exists).
+       Budget 10 = the legacy per-account allowance (D-68/D-03: the password
+       step shared ONE budget of 10 across wrong attempts and pending 2FA
+       successes; from a single IP the effective limit is unchanged, while
+       distributed-IP floods now drain ONE account budget instead of one per
+       IP+email pair). */
+    if (row && tooMany(`login-acct|${row.id}`, 10, 15 * 60 * 1000)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
     const valid = verifyPassword(password, row?.password_hash || DUMMY_HASH) && !!row;
     if (!valid) return fail(res, 401, 'invalidCredentials', 'Email or password is incorrect');
 
@@ -8691,7 +8709,8 @@ async function handleApi(req, res, url) {
       return json(res, 200, { pending2fa: true, maskedEmail: maskEmail(row.email) });
     }
 
-    attempts.delete(`${clientIp(req)}|${email}`);
+    attempts.delete(`login-ip|${clientIp(req)}`);
+    attempts.delete(`login-acct|${row.id}`);
     const token = crypto.randomBytes(32).toString('base64url');
     const t = now();
     const ua = String(req.headers['user-agent'] || '');
@@ -9688,9 +9707,10 @@ async function handleApi(req, res, url) {
     setSessionCookie(req, res, outcome.token);
     clearChallengeCookie(req, res);
     // D-03/Pitfall 18: the one logical login is complete — clear the shared
-    // password budget and this challenge's code budget. The pending branch
+    // password budget (both its MED-05/D-01 stages: the login-ip key and the
+    // login-acct key) and this challenge's code budget. The pending branch
     // never reaches here, so the budget carries across the two steps.
-    for (const key of [`${clientIp(req)}|${challenge.email}`, `2fa-login|${clientIp(req)}|${challenge.email}`]) attempts.delete(key);
+    for (const key of [`login-ip|${clientIp(req)}`, `login-acct|${outcome.user.id}`, `2fa-login|${clientIp(req)}|${challenge.email}`]) attempts.delete(key);
     const payload = { user: await userPayload(outcome.user) };
     if (outcome.recoveryRemaining !== undefined) payload.recoveryRemaining = outcome.recoveryRemaining;
     return json(res, 200, payload);

@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v3.30
-milestone_name: Security High Fixes
-current_phase: 184
-status: completed
+milestone_name: SEC-06+ Medium/Low Campaign
+current_phase: 185
+current_phase_name: MCP Residual Gates
+status: executing
 stopped_at: Milestone v3.30 defined — requirements + roadmap set, ready for /gsd-plan-phase 185
-last_updated: "2026-12-15T10:23:55.772Z"
+last_updated: "2026-12-15T11:46:10.714Z"
 last_activity: 2026-12-15
-last_activity_desc: Phase 184-campaign-residue-hardening complete
-state_head: c0b5ff329798c03808577423e8b73cf9e43fbd0b
+last_activity_desc: Phase 185 execution started
+state_head: 825c32fd4bcf9a0730fe344e48f46272b1505401
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 10
+  total_plans: 2
   completed_plans: 10
-  percent: 83
 ---
 
 # STATE.md
@@ -23,14 +23,14 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 183 — Restore Read-Path Containment
+**Current focus:** Phase 185 — MCP Residual Gates
 
 ## Current Position
 
-Phase: 184-campaign-residue-hardening
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-12-15 — Phase 184-campaign-residue-hardening complete
+Phase: 185 (MCP Residual Gates) — EXECUTING
+Plan: 1 of 2
+Status: Executing Phase 185
+Last activity: 2026-12-15 — Phase 185 execution started
 
 ## Milestone Phases
 

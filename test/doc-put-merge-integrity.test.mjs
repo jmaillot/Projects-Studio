@@ -511,7 +511,17 @@ test('Red-LOW-02d [T-186-06] doc-PUT cannot delete a guest only project', async 
   addMembership(restore.id, 'bob@test.local', 'member', 'm_bobR');
   const seedRestore = await putDoc(owner, 'restore-ws', seed => {
     seed.data.projects = [
-      { id: 'pR', key: 'pR', name: 'PR', private: false, members: [restore.memberId, 'm_guestR'], lead: restore.memberId, teams: [], status: 'active', perms: {} },
+      {
+        id: 'pR',
+        key: 'pR',
+        name: 'PR',
+        private: false,
+        members: [restore.memberId, 'm_guestR'],
+        lead: restore.memberId,
+        teams: [],
+        status: 'active',
+        perms: {},
+      },
     ];
     seed.data.tasks = [{ id: 'tR', project: 'pR', title: 'Restored task', status: 'todo', labels: [], assignees: [], subtasks: [] }];
     seed.data.comments = [{ id: 'cR', task: 'tR', by: restore.memberId, text: 'keep me', at: 1 }];
@@ -534,9 +544,18 @@ test('Red-LOW-02d [T-186-06] doc-PUT cannot delete a guest only project', async 
     seededRestore.tasks.find(t => t.id === 'tR')?.timeEntries?.some(e => e?.id === 'eR' && e?.minutes === 30),
     `fixture error: time entry eR not stored on tR: ${JSON.stringify(seededRestore.tasks.find(t => t.id === 'tR'))}`,
   );
-  assert.ok(seededRestore.comments.some(c => c?.id === 'cR'), 'fixture error: cR not stored');
-  assert.ok(seededRestore.files.some(f => f?.id === 'fR'), 'fixture error: fR not stored');
-  assert.ok(seededRestore.activity.some(a => a?.id === 'aR'), 'fixture error: aR not stored');
+  assert.ok(
+    seededRestore.comments.some(c => c?.id === 'cR'),
+    'fixture error: cR not stored',
+  );
+  assert.ok(
+    seededRestore.files.some(f => f?.id === 'fR'),
+    'fixture error: fR not stored',
+  );
+  assert.ok(
+    seededRestore.activity.some(a => a?.id === 'aR'),
+    'fixture error: aR not stored',
+  );
 
   /* Plain-member deletion PUT: bob (a non-member of the public pR — Can view
      only) drops the project and its whole subtree in one snapshot. The
@@ -567,9 +586,18 @@ test('Red-LOW-02d [T-186-06] doc-PUT cannot delete a guest only project', async 
     memberStored.tasks.find(t => t.id === 'tR')?.timeEntries?.some(e => e?.id === 'eR'),
     `member PUT: restored task keeps its stored time entry, got ${JSON.stringify(memberStored.tasks.find(t => t.id === 'tR'))}`,
   );
-  assert.ok(memberStored.comments.some(c => c?.id === 'cR'), 'member PUT: restored comment survives');
-  assert.ok(memberStored.files.some(f => f?.id === 'fR'), 'member PUT: restored file record survives');
-  assert.ok(memberStored.activity.some(a => a?.id === 'aR'), 'member PUT: restored activity row survives');
+  assert.ok(
+    memberStored.comments.some(c => c?.id === 'cR'),
+    'member PUT: restored comment survives',
+  );
+  assert.ok(
+    memberStored.files.some(f => f?.id === 'fR'),
+    'member PUT: restored file record survives',
+  );
+  assert.ok(
+    memberStored.activity.some(a => a?.id === 'aR'),
+    'member PUT: restored activity row survives',
+  );
 
   /* Owner deletion PUT: the same deletion by the workspace owner (admin +
      lead of pR). The subtree survives AND the time seam emits no
@@ -595,9 +623,18 @@ test('Red-LOW-02d [T-186-06] doc-PUT cannot delete a guest only project', async 
     ownerStored.tasks.find(t => t.id === 'tR')?.timeEntries?.some(e => e?.id === 'eR'),
     `owner PUT: restored task keeps eR intact, got ${JSON.stringify(ownerStored.tasks.find(t => t.id === 'tR'))}`,
   );
-  assert.ok(ownerStored.comments.some(c => c?.id === 'cR'), 'owner PUT: restored comment survives');
-  assert.ok(ownerStored.files.some(f => f?.id === 'fR'), 'owner PUT: restored file record survives');
-  assert.ok(ownerStored.activity.some(a => a?.id === 'aR'), 'owner PUT: restored activity row survives');
+  assert.ok(
+    ownerStored.comments.some(c => c?.id === 'cR'),
+    'owner PUT: restored comment survives',
+  );
+  assert.ok(
+    ownerStored.files.some(f => f?.id === 'fR'),
+    'owner PUT: restored file record survives',
+  );
+  assert.ok(
+    ownerStored.activity.some(a => a?.id === 'aR'),
+    'owner PUT: restored activity row survives',
+  );
   assert.equal(
     ownerStored.activity.some(a => a?.verb === 'removedTimeOn'),
     false,

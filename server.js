@@ -2415,10 +2415,18 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
      visible subset, and filtering would accept a guest whose real existing
      project is private-hidden); a violation is surgically reverted and
      refused through the 200 refused[] channel, never a whole-PUT 403/400;
-     a revert never leaves the guest with zero projects. The shared
-     validateGuestInviteShape is the single predicate (no new codes, no
-     locale keys); applies to every actor tier including admin/owner. Never
-     clamp scope downward, never auto-downgrade a role (D-06). */
+     a revert never leaves the guest with zero projects. [186-05] The pass
+     iterates to a FIXED POINT: each viewer's scope is recomputed from the
+     live nextData.projects on every visit (no precomputed map — a restore
+     re-enrolls the stored row's full members, so a second guest may only
+     become over-scoped after another guest's restore). Restored rows and
+     their members are CLONED — storedData/storedDoc is never mutated in
+     place — and a restored project brings its full stored subtree (tasks,
+     their comments, files, activity) back before the Phase 143 time seam
+     and the dependant mergeList calls. The shared validateGuestInviteShape
+     is the single predicate (no new codes, no locale keys); applies to
+     every actor tier including admin/owner. Never clamp scope downward,
+     never auto-downgrade a role (D-06). */
   {
     const viewerRows02 = wsId ? await db.all("select member_id from memberships where workspace_id = ? and role = 'viewer'", [wsId]) : [];
     const viewerIds02 = new Set(viewerRows02.map(r => r.member_id).filter(Boolean));
@@ -2438,7 +2446,6 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
       return map;
     };
     const storedScopes02 = scopeOf02(storedData.projects);
-    const nextScopes02 = scopeOf02(nextData.projects);
     const refusedScope02 = new Set();
     const pushScopeRefusal = (code, project) => {
       const key = `${code}:${project}`;
@@ -2446,54 +2453,112 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
       refusedScope02.add(key);
       refusals.push({ code, project });
     };
-    /* Shared restore step: re-add the guest to a kept project row, or
-       re-insert the deleted stored project row verbatim (+ its projOrder
-       entry, mirroring the held-delete pattern below — the later projOrder
-       mergeIds re-merges idempotently). */
+    /* Shared restore step (186-05): re-add the guest to a kept project row,
+       or re-insert the deleted stored project row — CLONED (a stored row can
+       be a mergeList reference aliasing storedData; mutating it in place
+       would corrupt the stored snapshot) — together with its full stored
+       SUBTREE: tasks of pid, their comments, files of pid and activity of
+       pid, each structuredClone-d and id-deduped. The subtree lands in
+       nextData BEFORE the Phase 143 time seam and the dependant mergeList
+       calls, so the deletion scan sees the restored tasks as present (no
+       timeEntryProjectArchived hold, no removedTimeOn audit row) and
+       mergeList keeps every restored row. */
+    const appendMissingSubtree02 = (target, rows) => {
+      const out = Array.isArray(target) ? [...target] : [];
+      const have = new Set(out.map(r => r?.id).filter(Boolean));
+      for (const row of rows || []) {
+        if (!row?.id || have.has(row.id)) continue;
+        out.push(structuredClone(row));
+        have.add(row.id);
+      }
+      return out;
+    };
     const restoreGuest02 = (mid, pid) => {
-      const row = (nextData.projects || []).find(p => p?.id === pid);
-      if (row) {
-        if (!Array.isArray(row.members)) row.members = [];
-        if (!row.members.includes(mid)) row.members.push(mid);
+      const idx = (nextData.projects || []).findIndex(p => p?.id === pid);
+      if (idx !== -1) {
+        const row = nextData.projects[idx];
+        const clone = { ...row, members: Array.isArray(row.members) ? [...row.members] : [] };
+        if (!clone.members.includes(mid)) clone.members.push(mid);
+        nextData.projects[idx] = clone;
         return true;
       }
       const storedRow = (storedData.projects || []).find(p => p?.id === pid);
-      if (storedRow) {
-        nextData.projects = [...(nextData.projects || []), storedRow];
-        nextData.projOrder = mergeIds(storedData.projOrder, [...(nextData.projOrder || []), pid], hiddenProjects);
-        return true;
-      }
-      return false;
+      if (!storedRow) return false;
+      nextData.projects = [...(nextData.projects || []), structuredClone(storedRow)];
+      const taskIds02 = new Set((storedData.tasks || []).filter(t => t?.project === pid && t?.id).map(t => t.id));
+      nextData.tasks = appendMissingSubtree02(
+        nextData.tasks,
+        (storedData.tasks || []).filter(t => t?.project === pid),
+      );
+      nextData.comments = appendMissingSubtree02(
+        nextData.comments,
+        (storedData.comments || []).filter(c => taskIds02.has(c?.task)),
+      );
+      nextData.files = appendMissingSubtree02(
+        nextData.files,
+        (storedData.files || []).filter(f => f?.project === pid),
+      );
+      nextData.activity = appendMissingSubtree02(
+        nextData.activity,
+        (storedData.activity || []).filter(a => a?.project === pid),
+      );
+      nextData.projOrder = mergeIds(storedData.projOrder, [...(nextData.projOrder || []), pid], hiddenProjects);
+      return true;
     };
-    for (const mid of viewerIds02) {
-      const before = storedScopes02.get(mid) || new Set();
-      const after = nextScopes02.get(mid) || new Set();
-      if (before.size === after.size && [...before].every(id => after.has(id))) continue;
-      const shape = validateGuestInviteShape('viewer', [...after]);
-      if (!shape) continue;
-      if (shape.code === 'inviteGuestProjectSingle') {
-        for (const pid of after) {
-          if (before.has(pid)) continue;
-          const row = (nextData.projects || []).find(p => p?.id === pid);
-          if (row && Array.isArray(row.members)) row.members = row.members.filter(x => x !== mid);
-          pushScopeRefusal(shape.code, pid);
-        }
-        /* Post-revert non-empty guard: the strip above must never zero a
-           guest's scope (one PUT can remove it from its only project AND
-           add it to two others) — restore each removed stored membership. */
-        const post = scopeOf02(nextData.projects).get(mid) || new Set();
-        if (post.size === 0) {
+    /* Fixed-point viewer pass (186-05, CR-02): each viewer's CURRENT scope
+       is recomputed from the live nextData.projects on every visit — no
+       precomputed map survives the restore. A restore re-enrolls the stored
+       row's full members list, so a second guest can become over-scoped
+       only AFTER another guest's restore; iterating to a fixed point
+       (bounded by viewer count + 1 passes — every mutation moves membership
+       toward the stored scope) makes the outcome independent of iteration
+       order. Transition-scoped skip preserved (legacy INV-04 direct-DB
+       multi-project state has no transition and stays untouched). */
+    for (let pass = 0; pass <= viewerIds02.size + 1; pass++) {
+      let mutated = false;
+      for (const mid of viewerIds02) {
+        const before = storedScopes02.get(mid) || new Set();
+        const after = scopeOf02(nextData.projects).get(mid) || new Set();
+        if (before.size === after.size && [...before].every(id => after.has(id))) continue;
+        const shape = validateGuestInviteShape('viewer', [...after]);
+        if (!shape) continue;
+        if (shape.code === 'inviteGuestProjectSingle') {
+          for (const pid of after) {
+            if (before.has(pid)) continue;
+            const idx = (nextData.projects || []).findIndex(p => p?.id === pid);
+            if (idx !== -1) {
+              const row = nextData.projects[idx];
+              const clone = { ...row, members: Array.isArray(row.members) ? [...row.members] : [] };
+              clone.members = clone.members.filter(x => x !== mid);
+              nextData.projects[idx] = clone;
+              mutated = true;
+            }
+            pushScopeRefusal(shape.code, pid);
+          }
+          /* Post-revert non-empty guard: the strip above must never zero a
+             guest's scope (one PUT can remove it from its only project AND
+             add it to two others) — restore each removed stored membership. */
+          const post = scopeOf02(nextData.projects).get(mid) || new Set();
+          if (post.size === 0) {
+            for (const pid of before) {
+              if (post.has(pid)) continue;
+              if (restoreGuest02(mid, pid)) {
+                pushScopeRefusal('inviteGuestProjectRequired', pid);
+                mutated = true;
+              }
+            }
+          }
+        } else if (shape.code === 'inviteGuestProjectRequired') {
           for (const pid of before) {
-            if (post.has(pid)) continue;
-            if (restoreGuest02(mid, pid)) pushScopeRefusal('inviteGuestProjectRequired', pid);
+            if (after.has(pid)) continue;
+            if (restoreGuest02(mid, pid)) {
+              pushScopeRefusal(shape.code, pid);
+              mutated = true;
+            }
           }
         }
-      } else if (shape.code === 'inviteGuestProjectRequired') {
-        for (const pid of before) {
-          if (after.has(pid)) continue;
-          if (restoreGuest02(mid, pid)) pushScopeRefusal(shape.code, pid);
-        }
       }
+      if (!mutated) break;
     }
   }
 

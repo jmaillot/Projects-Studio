@@ -10237,10 +10237,14 @@ async function handleApi(req, res, url) {
     }
     const reassignedN = planned.filter(p => p.type === 'reassign').length;
     const releasedN = planned.filter(p => p.type === 'release').length;
-    /* Phase 43 (D-09): unlink the stored logo bytes alongside the row purge —
-       captured BEFORE the tx, unlinked AFTER it commits (owner DELETE precedent). */
-    const deletedLogo = docLogo(ws)?.file || null;
-    await db.tx(async () => {
+    /* Phase 43 (D-09): unlink the stored logo bytes alongside the row purge.
+       [Phase 184, T-184-03, 182 IN-02] The capture moved INSIDE the tx (see
+       the owner DELETE path): the committed row is read right before the
+       purge, so the unlinked logo is the one committed at deletion time —
+       a concurrent logo set/unset can no longer orphan a blob. */
+    const deletedLogo = await db.tx(async () => {
+      const committed = await db.get('select doc from workspaces where id = ?', [ws.id]);
+      const committedLogo = docLogo(committed)?.file || null;
       for (const p of planned) {
         if (p.type === 'reassign') {
           await db.run('insert into memberships (workspace_id, user_id, role, provenance) values (?,?,?,?)', [p.targetId, p.userId, p.role, 'manual']);
@@ -10289,6 +10293,7 @@ async function handleApi(req, res, url) {
           ],
         );
       }
+      return committedLogo;
     });
     /* SEC-05: contained unlink of the workspace logo (null skips, with a WR-01
        audit line naming the shape — never the raw value — of the refusal). */
@@ -13765,12 +13770,18 @@ async function handleApi(req, res, url) {
        only. This route predates Phase 79 and no decision changes it; the two
        delete paths coexist by design. */
     /* Phase 43 (D-09): the workspace doc may carry a logo reference — unlink
-       the stored bytes alongside the row purge, no orphaned files (A4). */
-    const deletedLogo = docLogo(ctx.ws)?.file || null;
-    await db.tx(async () => {
+       the stored bytes alongside the row purge, no orphaned files (A4).
+       [Phase 184, T-184-03, 182 IN-02] The capture moved INSIDE the tx: the
+       committed row is read right before the purge, so a concurrent logo
+       set/unset between a pre-tx snapshot and the commit can no longer
+       orphan a blob (or unlink a logo the deletion never owned). */
+    const deletedLogo = await db.tx(async () => {
+      const committed = await db.get('select doc from workspaces where id = ?', [ctx.ws.id]);
+      const committedLogo = docLogo(committed)?.file || null;
       await db.run('delete from memberships where workspace_id = ?', [ctx.ws.id]);
       await db.run('delete from invites where workspace_id = ?', [ctx.ws.id]);
       await db.run('delete from workspaces where id = ?', [ctx.ws.id]);
+      return committedLogo;
     });
     /* SEC-05: contained unlink of the workspace logo (null skips, with a WR-01
        audit line naming the shape — never the raw value — of the refusal). */

@@ -34,7 +34,7 @@ created: 2026-12-15
 | T-182-05 | Tampering | client introduces/re-points `data.logo` via doc PUT | high | mitigate | SC3 pin `next.data.logo = stored?.data?.logo` in docFromClient (`:5544`), pin-variant (0 strips); logo routes write via updateDoc directly, unaffected | closed |
 | T-182-06 | Tampering | hostile `logo.file` planted via archive restore | medium | mitigate | Restore flows are server-side mutations of stored docs; the resolver gates the unlink regardless of origin (IN-01 doc gap noted) | closed |
 | T-182-07 | Info Disclosure | refused unlink invisible to operators | low | mitigate | WR-01 fix (`16fa63e5`): logWarn with length+shape-class descriptor (no raw value, no log-injection surface) at all four sites | closed |
-| T-182-08 | Tampering | symlink inside logos/ followed by read path | low | accept | Unlink sites safe (unlink removes the link, not target); read-path exploit requires local FS write access to LOGOS_DIR; deferred with doc note (WR-02) | closed (accepted) |
+| T-182-08 | Tampering | symlink inside logos/ followed by read path | low | mitigate | Phase 184 (184-01 task 2, e6624dd8): `containedReadableLogoPath` — lstat symlink refusal + realpath containment inside realpath(LOGOS_DIR) on the GET read only; `containedLogoPath` stays pure-string so unlink semantics are untouched; red-first cell (sentinel served → identical 404) | closed |
 | T-182-09 | Tampering | logo GET route uncontained | medium | mitigate | GET unified onto the same resolver (`:15671`) — one contained resolver shared by every consumer | closed |
 | T-182-10 | DoS | over-refusal breaking legitimate lifecycle | medium | mitigate | SC2 live: upload serves, delete/replace/deletion cleanup unchanged (37/37 → 38/38 post-WR-01) | closed |
 | T-182-SC | Tampering | npm/pip/cargo installs | high | mitigate | Zero new dependencies; no installs | closed |
@@ -47,8 +47,8 @@ created: 2026-12-15
 
 | Risk ID | Threat Ref | Rationale | Accepted By | Date |
 |---------|------------|-----------|-------------|------|
-| AR-1 | T-182-08 | Read-path symlink following requires pre-existing local FS write access to LOGOS_DIR (outside the threat model's client-writable boundary); unlink sites are safe. Explicitly deferred. | orchestrator (WR-02 disposition) | 2026-12-15 |
-| AR-2 | IN-02 | Pre-tx capture / post-tx unlink orphan window — minor race, optional | orchestrator | 2026-12-15 |
+| AR-1 | T-182-08 | RESOLVED in phase 184 (184-01 task 2, e6624dd8) — read path now symlink-refusing + realpath-contained; no longer accepted. | orchestrator (WR-02 disposition) | 2026-12-15 |
+| AR-2 | IN-02 | RESOLVED in phase 184 (184-01 task 4) — logo capture moved inside the deletion tx on both workspace-delete paths; no longer accepted. | orchestrator | 2026-12-15 |
 
 ---
 

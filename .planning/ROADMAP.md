@@ -12,7 +12,7 @@
 
 ## Phases
 
-- [ ] **Phase 185: MCP Residual Gates** — archived-workspace gate parity, raw-doc projection redaction, session-registry document retention + caps (MED-01..03)
+- [x] **Phase 185: MCP Residual Gates** — archived-workspace gate parity, raw-doc projection redaction, session-registry document retention + caps (MED-01..03) (completed 2026-12-15)
 - [ ] **Phase 186: Doc-PUT + Merge Integrity** — notif attribution forgery, allowInviteGuests/guest-scope bypasses, foreign file-id merge (MED-04 + LOW-01..03)
 - [ ] **Phase 187: Auth Surfaces** — login throttle keying + scrypt DoS amplification, armed-boot operator verification gate, recovery-code salting (MED-05..06 + LOW-04)
 - [ ] **Phase 188: Push + Email Hygiene** — test-route held-send cap, sender-spoof, status oracle, unbounded await, endpoint IP screening, stale email claim (MED-07..08 + LOW-05..08)
@@ -33,7 +33,7 @@
 **Depends on**: Phase 181 (MCP gate alignment — prior parity work on the same surface)
 **Requirements**: MED-01, MED-02, MED-03 (SEC-06)
 **Success Criteria**: 1. A bearer key for a member of an archived workspace gets the same freeze behavior on MCP reads/writes as the REST funnel (MED-01). 2. Hidden-private-project rows are absent or redacted from `list_activity` / `list_notifications` / `list_labels` projections — redactDoc parity with the browser read path (MED-02). 3. The session registry no longer retains full workspace-document copies per initialize, and a session/API-key cap bounds registry growth (MED-03). 4. Named regression tests fail pre-fix and pass post-fix for each finding.
-**Plans**: 2/2 plans executed — 185-01 (MED-01 + MED-02 + slim select), 185-02 (session/key caps + docs)
+**Plans**: 2/2 plans complete — 185-01 (MED-01 + MED-02 + slim select), 185-02 (session/key caps + docs)
 
 ### Phase 186: Doc-PUT + Merge Integrity
 

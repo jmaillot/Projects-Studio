@@ -10,9 +10,9 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 
 ### MCP residual gates (SEC-06)
 
-- [ ] **MED-01** (`mcp.js:authenticate.archived-workspace-gate-missing`): MCP bearer keys lose full read/write on an archived workspace — the REST funnel freezes it for the same member; MCP enforces the same archived-workspace gate.
-- [ ] **MED-02** (`mcp.js:list_activity.raw-doc-projections-skip-redactdoc`): `list_activity`, `list_notifications`, `list_labels` stop disclosing hidden-private-project rows — projections run the same redaction the browser read path applies (redactDoc parity).
-- [ ] **MED-03** (`mcp.js:sessions.initialize-keeps-workspace-document`): the session registry stops retaining full workspace-document copies per initialize and gains a session/API-key cap — bounded memory posture, owner-confirmed fix (not accept).
+- [x] **MED-01** (`mcp.js:authenticate.archived-workspace-gate-missing`): MCP bearer keys lose full read/write on an archived workspace — the REST funnel freezes it for the same member; MCP enforces the same archived-workspace gate.
+- [x] **MED-02** (`mcp.js:list_activity.raw-doc-projections-skip-redactdoc`): `list_activity`, `list_notifications`, `list_labels` stop disclosing hidden-private-project rows — projections run the same redaction the browser read path applies (redactDoc parity).
+- [x] **MED-03** (`mcp.js:sessions.initialize-keeps-workspace-document`): the session registry stops retaining full workspace-document copies per initialize and gains a session/API-key cap — bounded memory posture, owner-confirmed fix (not accept).
 
 ### doc-PUT + merge integrity (SEC-07)
 

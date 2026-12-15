@@ -393,3 +393,68 @@ test('Red-MED-03a [T-185-05] per-key session cap: 33rd initialize answers 429 JS
     fs.rmSync(capDir, { recursive: true, force: true });
   }
 });
+
+/* --------------------- MED-03: per-user key cap ------------------------- */
+/* Dedicated fresh plain server. The cap value is HARDCODED (64) rather than
+   imported from mcp.js — a pre-fix import of the not-yet-exported constant
+   would crash the whole file at load time and hide the red bite. */
+test('Red-MED-03b [T-185-06] per-user active API-key cap: 65th creation answers 409 tooManyKeys; expired rows do not count; revocation frees a slot', async () => {
+  const keyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-mcp-resid-keycap-'));
+  let keyServer;
+  try {
+    keyServer = await startServer({ dataDir: keyDir });
+    const owner = await login(keyServer.base, 'owner@test.local', 'owner-password-1');
+    assert.equal(owner.status, 200, 'owner signs in');
+    const wss = await owner.client.get('/api/workspaces');
+    const wsId = wss.data.workspaces[0].id;
+
+    const body = { label: 'cap-key', scope: 'read', workspaceId: wsId, days: 30 };
+    /* 64 x 201 — the cap is NOT reached yet (labels must be unique? no —
+       labels repeat freely; uniqueness lives on key_hash). */
+    for (let i = 0; i < 64; i++) {
+      const res = await owner.client.post('/api/keys', { ...body, label: `cap-${i}` });
+      assert.equal(res.status, 201, `key creation #${i + 1} succeeds`);
+    }
+
+    /* The 65th — the cap bite. 400/403 validation refusals stay first: this
+       request is fully valid, so only the cap can refuse it. */
+    const over = await owner.client.post('/api/keys', { ...body, label: 'cap-over' });
+    assert.equal(over.status, 409, '65th active key refused with 409');
+    assert.equal(over.data.code, 'tooManyKeys', 'new wire code tooManyKeys');
+    assert.ok(over.data.error && typeof over.data.error === 'string' && over.data.error.length > 0, 'readable refusal message');
+
+    /* An EXPIRED key row does not count toward the cap — still 409. Every
+       NOT NULL column of api_keys (server.js schema) is filled; expires_at
+       is one day in the past; revoked_at stays null. */
+    withDb(keyServer.dbPath, db => {
+      const row = db.prepare('select user_id from api_keys limit 1').get();
+      const now = Date.now();
+      db.prepare(
+        'insert into api_keys (id, user_id, workspace_id, label, key_hash, prefix, scope, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)',
+      ).run('k_cap_expired', row.user_id, wsId, 'cap-expired', 'cap_expired_unique_hash', 'psk_cap_exp', 'read', now, now - 86400000);
+    });
+    const over2 = await owner.client.post('/api/keys', { ...body, label: 'cap-over-2' });
+    assert.equal(over2.status, 409, 'still 409 — the expired row does not free a slot');
+
+    /* Revoking one LIVE key frees a slot → creation succeeds again. */
+    const revokeId = dbQueryKeyId(keyServer.dbPath, 'cap-0');
+    const rev = await owner.client.del(`/api/keys/${revokeId}`);
+    assert.equal(rev.status, 200, 'one live key revoked');
+    const ok = await owner.client.post('/api/keys', { ...body, label: 'cap-freed' });
+    assert.equal(ok.status, 201, 'creation succeeds again after a revocation freed a slot');
+  } finally {
+    await keyServer?.stop();
+    fs.rmSync(keyDir, { recursive: true, force: true });
+  }
+});
+
+/* withDb is sync (fn receives the DatabaseSync) — a tiny sync wrapper keeps
+   the cell above flat without importing driver internals elsewhere. */
+function dbQueryKeyId(dbPath, label) {
+  let id;
+  withDb(dbPath, db => {
+    id = db.prepare('select id from api_keys where label = ? and revoked_at is null').get(label)?.id;
+  });
+  assert.ok(id, `live key with label "${label}" found for revocation`);
+  return id;
+}

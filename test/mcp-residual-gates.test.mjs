@@ -137,7 +137,12 @@ test('Red-MED-01 [T-185-01] archived workspace freezes every MCP path (initializ
     assert.deepEqual(await init2.json(), refusal);
 
     /* (b) POST tools/call on the PRE-ARCHIVE session. */
-    const call2 = await mcpPost(archServer.base, key, { jsonrpc: '2.0', id: ++RPC_ID.n, method: 'tools/call', params: { name: 'list_projects', arguments: {} } }, sid);
+    const call2 = await mcpPost(
+      archServer.base,
+      key,
+      { jsonrpc: '2.0', id: ++RPC_ID.n, method: 'tools/call', params: { name: 'list_projects', arguments: {} } },
+      sid,
+    );
     assert.equal(call2.status, 403, 'tools/call on a pre-archive session is frozen');
     assert.deepEqual(await call2.json(), refusal);
 
@@ -233,7 +238,10 @@ before(async () => {
   createVisibilityFixtureDb(tempDir);
   seedProjections(path.join(tempDir, 'projects.db'));
   server = await startServer({ dataDir: tempDir });
-  for (const [mid, email] of [['m_plain', 'plain@visfix.local'], ['m_admin', 'admin@visfix.local']]) {
+  for (const [mid, email] of [
+    ['m_plain', 'plain@visfix.local'],
+    ['m_admin', 'admin@visfix.local'],
+  ]) {
     const session = await login(server.base, email, VIS_PASSWORD);
     assert.equal(session.status, 200, `${mid} signs in`);
     const keyRes = await session.client.post('/api/keys', { label: `resid-${mid}`, scope: 'write', workspaceId: VIS_WS.id, days: 90 });
@@ -261,7 +269,10 @@ test('Red-MED-02a [T-185-01]: list_activity drops hidden-project rows AND task-o
   const { isError, data } = await proj('m_plain', 'list_activity', { limit: 100 });
   assert.equal(isError, false);
   const rows = data?.activity || [];
-  assert.ok(rows.some(r => r.task === 't_open' && r.project === 'p_open' && r.at === 2), 'visible row present');
+  assert.ok(
+    rows.some(r => r.task === 't_open' && r.project === 'p_open' && r.at === 2),
+    'visible row present',
+  );
   assert.ok(!rows.some(r => r.at === 4), 'hidden-project row (at 4) dropped');
   assert.ok(!rows.some(r => r.at === 3), 'task-only hidden row (at 3, project null) dropped');
   assert.ok(!rows.some(r => r.project === 'p_hidden'), 'no p_hidden project field anywhere');
@@ -285,7 +296,10 @@ test('Red-MED-02c [T-185-01]: list_notifications drops hidden-project and task-o
   const { isError, data } = await proj('m_plain', 'list_notifications', { limit: 100 });
   assert.equal(isError, false);
   const rows = data?.notifications || [];
-  assert.ok(rows.some(r => r.snippet === 'open hello' && r.task === 't_open' && r.project === 'p_open'), 'visible notification present');
+  assert.ok(
+    rows.some(r => r.snippet === 'open hello' && r.task === 't_open' && r.project === 'p_open'),
+    'visible notification present',
+  );
   assert.ok(!rows.some(r => r.snippet === 'secret hidden'), 'hidden-project snippet dropped');
   assert.ok(!rows.some(r => r.snippet === 'secret task only'), 'task-only hidden snippet dropped');
   assert.ok(!rows.some(r => r.at === 4), 'no at-4 row');
@@ -330,7 +344,10 @@ test('Control [T-185-01]: unknown/deleted task id in activity is kept for a memb
   const { isError, data } = await proj('m_plain', 'list_activity', { limit: 100 });
   assert.equal(isError, false);
   const rows = data?.activity || [];
-  assert.ok(rows.some(r => r.task === 't_ghost' && r.project === 'p_open' && r.at === 1), 'ghost-task row kept');
+  assert.ok(
+    rows.some(r => r.task === 't_ghost' && r.project === 'p_open' && r.at === 1),
+    'ghost-task row kept',
+  );
 });
 
 /* ------------------------- MED-03: session cap -------------------------- */
@@ -429,9 +446,17 @@ test('Red-MED-03b [T-185-06] per-user active API-key cap: 65th creation answers 
     withDb(keyServer.dbPath, db => {
       const row = db.prepare('select user_id from api_keys limit 1').get();
       const now = Date.now();
-      db.prepare(
-        'insert into api_keys (id, user_id, workspace_id, label, key_hash, prefix, scope, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)',
-      ).run('k_cap_expired', row.user_id, wsId, 'cap-expired', 'cap_expired_unique_hash', 'psk_cap_exp', 'read', now, now - 86400000);
+      db.prepare('insert into api_keys (id, user_id, workspace_id, label, key_hash, prefix, scope, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)').run(
+        'k_cap_expired',
+        row.user_id,
+        wsId,
+        'cap-expired',
+        'cap_expired_unique_hash',
+        'psk_cap_exp',
+        'read',
+        now,
+        now - 86400000,
+      );
     });
     const over2 = await owner.client.post('/api/keys', { ...body, label: 'cap-over-2' });
     assert.equal(over2.status, 409, 'still 409 — the expired row does not free a slot');

@@ -2688,17 +2688,20 @@ export function createMcp(deps) {
         };
         const tasks = new Map(tasksOf(doc).map(t => [t.id, t]));
         const projects = new Map(projectsOf(doc).map(p => [p.id, p]));
-        const rows = (Array.isArray(doc?.data?.activity) ? doc.data.activity : []).filter(visibleRow).slice(0, a.limit ?? 30).map(e => ({
-          verb: e.verb,
-          by: e.by,
-          byName: e.by ? members.find(m => m.id === e.by)?.name || e.by : null,
-          task: e.task || null,
-          taskTitle: e.task ? tasks.get(e.task)?.title || null : null,
-          project: e.project || null,
-          projectName: e.project ? projects.get(e.project)?.name || null : null,
-          at: e.at,
-          extra: e.extra || {},
-        }));
+        const rows = (Array.isArray(doc?.data?.activity) ? doc.data.activity : [])
+          .filter(visibleRow)
+          .slice(0, a.limit ?? 30)
+          .map(e => ({
+            verb: e.verb,
+            by: e.by,
+            byName: e.by ? members.find(m => m.id === e.by)?.name || e.by : null,
+            task: e.task || null,
+            taskTitle: e.task ? tasks.get(e.task)?.title || null : null,
+            project: e.project || null,
+            projectName: e.project ? projects.get(e.project)?.name || null : null,
+            at: e.at,
+            extra: e.extra || {},
+          }));
         return { total: rows.length, activity: rows };
       },
     },

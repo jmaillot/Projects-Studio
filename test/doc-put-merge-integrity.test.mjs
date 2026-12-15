@@ -23,6 +23,9 @@
    duplicated in-file (D-128-4 — never imported from another test file).
    Later plans (186-02/03) add their cells on the same harness. No mocks. */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { ADMIN, login, signup, startServer, withDb } from './helpers/server.mjs';
 
@@ -45,7 +48,7 @@ before(async () => {
 
   bob = await signupAndLogin('Bob', 'bob@test.local');
   carol = await signupAndLogin('Carol', 'carol@test.local');
-  void carol; // reserved for the 186-02/03 cells on this shared harness
+  void carol; // reserved for future cells on this shared harness
 
   wsMed = await createWorkspace(owner, 'Med Ws', 'med-ws');
   addMembership(wsMed.id, 'bob@test.local', 'member', 'm_bob');
@@ -180,8 +183,101 @@ test('Red-MED-04-control [T-186-01] a legitimate member-authored mention persist
   assert.equal(row.read, false, 'unread state preserved');
 });
 
-void uploadFetch;
-void fileFetch;
+/* ================= LOW-03 red-first cells (186-03 Task 1, T-186-09) =================
+
+   Uploads are minted as bare UUIDs with no workspace binding, and the doc
+   PUT carries no ownership check on `data.files` — a workspace B owner can
+   put workspace A's uploaded file id into its own doc and then read (or
+   unlink) A's binary through its own workspace-scoped file route, since
+   every binary lands flat in the shared FILES_DIR. The fix is zero-DDL:
+   new upload ids carry a deterministic workspace tag
+   `<first16(sha256(wsId))>_<uuid>`, the merge refuses records whose tagged
+   id belongs to another workspace (all actor tiers, 200 refused[] channel
+   + reserved-set hold), serve answers the same 404, and the unlink loop
+   never deletes another workspace's binary. Legacy/unprefixed ids
+   (pre-upgrade uploads, restored bare ids, synthetic fixtures like
+   f_png1/f_drop) stay accepted — assumption A2. */
+
+let low03;
+
+/* Lazy shared fixture: two owner-owned workspaces and ONE real upload in
+   own-a. No id-shape assertions here — the controls must stay green on the
+   pre-fix tree (where mints are bare UUIDs); Red-LOW-03 owns the shape
+   assertions. */
+async function setupLow03() {
+  if (low03) return low03;
+  const a = await createWorkspace(owner, 'Own A', 'own-a');
+  const b = await createWorkspace(owner, 'Own B', 'own-b');
+  const bytesA = Buffer.from('workspace-a-secret');
+  const up = await uploadFetch(server, owner.cookie(), bytesA, { slug: 'own-a', name: 'a.bin' });
+  assert.equal(up.status, 200, `upload into own-a → ${up.status}`);
+  const { id } = await up.json();
+  assert.ok(id && typeof id === 'string', `fixture error: upload minted no id: ${JSON.stringify({ id })}`);
+  low03 = { a, b, bytesA, id };
+  return low03;
+}
+
+test('Red-LOW-03 [T-186-09] doc-PUT of a foreign upload id is refused and held out of the merged doc', async () => {
+  const { a, b, id, bytesA } = await setupLow03();
+
+  /* Mint-tag binding: the id is `<first16(sha256(a.id))>_<uuid>` (53 chars,
+     inside the 64-char restore/unlink id contract). Pre-fix this fails —
+     bare UUID has no tag. */
+  assert.match(id, /^[0-9a-f]{16}_[0-9a-f-]{36}$/, `upload id must carry the workspace tag, got ${id}`);
+  assert.equal(
+    id.slice(0, 16),
+    createHash('sha256').update(a.id).digest('hex').slice(0, 16),
+    'tag must be sha256(own-a workspace id), first 16 hex',
+  );
+
+  /* Workspace B's owner PUTs a file record naming workspace A's upload. */
+  const res = await putDoc(owner, 'own-b', doc => {
+    doc.data = doc.data || {};
+    doc.data.files = [...(doc.data.files || []), { id, name: 'stolen.bin', size: bytesA.length, type: 'bin' }];
+  });
+  assert.equal(res.status, 200, `own-b doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const refused = res.data.refused || [];
+  assert.ok(
+    refused.some(r => r.code === 'fileNotOwned' && r.file === id),
+    `expected a scoped fileNotOwned refusal for the foreign id, got ${JSON.stringify(refused)}`,
+  );
+  assert.equal(
+    storedDoc(b.id).data.files.some(f => f?.id === id),
+    false,
+    'the foreign record is held out of the merged doc',
+  );
+  assert.equal(
+    fs.existsSync(path.join(server.dataDir, 'files', id)),
+    true,
+    "workspace A's binary survives the foreign PUT (still on disk)",
+  );
+});
+
+test('Red-LOW-03-legacy [T-186-09] unprefixed synthetic id is still accepted (legacy allowance)', async () => {
+  const { b } = await setupLow03();
+  /* Assumption A2: restored/imported bare ids and pre-upgrade uploads stay
+     accepted — uploadOwnedBy returns true for non-matching ids. */
+  const res = await putDoc(owner, 'own-b', doc => {
+    doc.data = doc.data || {};
+    doc.data.files = [...(doc.data.files || []), { id: 'f_legacy_1', name: 'legacy.bin', size: 3, type: 'bin' }];
+  });
+  assert.equal(res.status, 200, `own-b doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const refused = (res.data.refused || []).filter(r => r.code === 'fileNotOwned' && r.file === 'f_legacy_1');
+  assert.equal(refused.length, 0, `legacy unprefixed id must not be refused, got ${JSON.stringify(refused)}`);
+  assert.ok(storedDoc(b.id).data.files.some(f => f?.id === 'f_legacy_1'), 'legacy synthetic id stored');
+});
+
+test('Red-LOW-03-own [T-186-09] own upload id is accepted into its workspace doc', async () => {
+  const { a, id, bytesA } = await setupLow03();
+  const res = await putDoc(owner, 'own-a', doc => {
+    doc.data = doc.data || {};
+    doc.data.files = [...(doc.data.files || []), { id, name: 'a.bin', size: bytesA.length, type: 'bin' }];
+  });
+  assert.equal(res.status, 200, `own-a doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const refused = (res.data.refused || []).filter(r => r.code === 'fileNotOwned' && r.file === id);
+  assert.equal(refused.length, 0, `own upload id must not be refused, got ${JSON.stringify(refused)}`);
+  assert.ok(storedDoc(a.id).data.files.some(f => f?.id === id), 'own upload record stored');
+});
 
 /* ================= LOW-01 red-first cells (186-02 Task 1, T-186-05) =================
 

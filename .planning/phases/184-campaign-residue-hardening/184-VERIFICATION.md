@@ -1,6 +1,7 @@
 ---
 phase: 184-campaign-residue-hardening
 verified: 2026-12-15T00:00:00Z
+reverified: 2026-12-15T00:00:00Z (at 6453492b)
 status: passed
 score: 5/5 must-haves verified
 covered_files:
@@ -17,11 +18,14 @@ covered_files:
 behavior_unverified: 0
 overrides_applied: 0
 re_verification:
-  previous_status: none
-  previous_score: n/a
+  previous_status: passed
+  previous_score: 5/5
+  at_commit: 6453492b
+  triggered_by: review fixes a4d462dc + 6453492b (MD-01/LW-01/LW-02)
   gaps_closed: []
   gaps_remaining: []
   regressions: []
+  verdict: pass
 human_verification: []
 ---
 
@@ -78,6 +82,37 @@ None. All truths verified programmatically including behavioral evidence (full r
 ## Gaps Summary
 
 No gaps. All five roadmap success criteria are observable in the codebase and exercised by passing tests.
+
+## Re-Verification (post-review fixes, commit 6453492b)
+
+**Trigger:** behavior-relevant review fixes landed after the initial verification (0f427186 → a4d462dc + 6453492b), per the 181/183 re-verification precedent. Diff scope: server.js, mcp.js, test/mcp-gates.test.mjs + 184-REVIEW-DISPOSITION.md. Re-verification mode: failed items none — full regression check of all 5 truths, deep verification of the three changed truths (SC1, SC2, SC5-pin).
+
+### Changes reviewed (git diff 0f427186..6453492b)
+
+- **MD-01 (closes AR-184-1):** `handleLogoGet` now opens `readableFile` with `fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW` (server.js:15767), `fstatSync(fd)` (15774), and streams via `fs.createReadStream(null, { fd, start: 0 })` (15799). The fd is the only thing the read follows — `readableFile` is never re-paths after open. `containedReadableLogoPath` itself unchanged (lstat refusal + realpath containment still upstream at :15755). Kernel closes the check-then-use TOCTOU structurally. This **strengthens** SC1. All four failure paths answer the identical `fail(res, 404, 'logoNotFound', 'Logo not found')` (15753, 15758, 15771, 15784) — no oracle drift. fd released via autoClose on end/error and explicit `closeSync` on the non-file fstat path — no leak.
+- **LW-01:** all **7** task-item re-check sites in mcp.js (add_comment :2221, add_subtask :2250, toggle_subtask :2285, set_dependencies :2326, handoff_task :2362, remove_subtask :2669, rename_subtask :2705) now re-resolve the item's live project inside the tx: `tasksOf(d).find(x => x.id === t.id)?.project ?? t.project` — grep count = 7, matching the disposition claim. Gate is against the LIVE project; `?? t.project` preserves the snapshot-id fallback if the task vanished mid-tx. This **strengthens** SC2 (no weakening: the gate still runs, on fresher data).
+- **LW-02:** IN-02 structural pin in test/mcp-gates.test.mjs tightened from `>= 11` to exact equality `=== 11` with a comment requiring new write tools to extend the pin. Pin **passes** in the re-run.
+
+### Re-verification truth regression check
+
+| # | Truth | Previous | Re-check result | Status |
+|---|-------|----------|-----------------|--------|
+| SC1 | Read-variant containment, GET wired, unlink pure-string unchanged | ✓ | Strengthened by O_NOFOLLOW fd path (kernel-enforced, no re-path); 404 fallbacks identical logoNotFound; `containedLogoPath`/unlink sites untouched by diff | ✓ VERIFIED |
+| SC2 | In-tx re-check via `requireProjectPermInDoc`, gates live project | ✓ | All 7 sites gate the LIVE project (`liveTask?.project ?? t.project`); helper + single PROJECT_PERMS literal unchanged | ✓ VERIFIED |
+| SC3 | Post/in-tx logo capture both delete paths | ✓ | Diff does not touch :10245/:13778 capture blocks — regression check only | ✓ VERIFIED |
+| SC4 | Red-first commits + disposition reconciliation | ✓ | 184-REVIEW-DISPOSITION.md matches code: MD-01 fixed (O_NOFOLLOW fd streaming, autoClose), LW-01 fixed (7 sites, verified count), LW-02 fixed (=== 11), IN-01/02/03 skipped with rationale | ✓ VERIFIED |
+| SC5 | Batch tier per distinct project + pins | ✓ | IN-02 exact-count pin (=== 11) green in re-run; IN-01 anti-dedup pin untouched, green | ✓ VERIFIED |
+
+### Behavioral spot-checks (re-verification)
+
+| Behavior | Command | Result | Status |
+|----------|---------|--------|--------|
+| Containment + gate pins after fixes | `node --test test/logo-containment.test.mjs test/mcp-gates.test.mjs` | 43 pass, 0 fail (incl. T-184-01 symlink 404 cell, IN-02 exact-11 pin, IN-01 pin) | ✓ PASS |
+| Full suite (trusted per instruction) | 3721 tests / 3687 pass / 0 fail / 34 skipped | — | ✓ PASS (trusted) |
+
+### Re-verification verdict
+
+**VERDICT: PASS** — 5/5 truths re-verified at 6453492b; all three review fixes (MD-01/LW-01/LW-02) strengthen the corresponding truths, no regressions, disposition file matches code.
 
 ---
 

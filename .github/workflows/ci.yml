@@ -229,11 +229,14 @@ jobs:
       - name: Capacity pre-sample (D-03)
         run: node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs conditions --out .planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl --phase pre
       - name: Traced D89 watch capture (D-03/D-04)
+        # D-slot via env (not direct ${{ }} interpolation) — shell-injection hardening (semgrep run-shell-injection)
+        env:
+          D_SLOT: ${{ inputs.slot }}
         run: |
           set -o pipefail
           RUN_DIR=.planning/phases/165-d89-01-ci-restore-readiness/evidence/ci/${GITHUB_RUN_ID}
           mkdir -p "$RUN_DIR"
-          node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs capture ci --slot ${{ inputs.slot }} --shape full-suite --out "$RUN_DIR/report.json" 2>&1 | tee "$RUN_DIR/driver-stdout.log"
+          node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs capture ci --slot "$D_SLOT" --shape full-suite --out "$RUN_DIR/report.json" 2>&1 | tee "$RUN_DIR/driver-stdout.log"
       - name: Capacity post-sample (D-03)
         if: always()
         run: node .planning/phases/165-d89-01-ci-restore-readiness/diagnostics/driver.mjs conditions --out .planning/phases/165-d89-01-ci-restore-readiness/evidence/capacity.jsonl --phase post

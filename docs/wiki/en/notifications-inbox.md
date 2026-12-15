@@ -47,6 +47,12 @@ happened around you, not only what needs a reply.
   reminder** the morning a task is due, and **overdue nudges** the morning
   after.
 
+Who sent a notification is always derived by the server from the
+authenticated author — the author name shown in notification emails and web
+push can never be forged by a client document write. And modifying an
+existing notification through the document channel can only toggle
+its read state: its content and sender stay pinned server-side.
+
 Every notification email carries an unsubscribe link, so you can opt out of
 that email type without opening Settings.
 

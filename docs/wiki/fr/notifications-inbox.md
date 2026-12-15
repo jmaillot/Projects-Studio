@@ -50,6 +50,13 @@ s’est passé autour de vous, pas seulement ce qui attend une réponse.
   jour de l’échéance** au matin où une tâche est due, et des **relances de
   retard** le matin suivant.
 
+L’expéditeur d’une notification est toujours déterminé par le serveur à
+partir de l’auteur authentifié : une écriture de document côté client ne
+peut pas falsifier l’expéditeur — ni le nom de l’auteur affiché dans les
+e-mails de notification ni celui des notifications push. Et modifier une
+notification existante par le canal document ne peut que basculer
+son état de lecture : son contenu et son expéditeur restent figés côté serveur.
+
 Chaque e-mail de notification porte un lien de désabonnement, pour renoncer à
 ce type d’e-mail sans ouvrir les paramètres.
 

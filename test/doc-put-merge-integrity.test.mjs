@@ -182,3 +182,97 @@ test('Red-MED-04-control [T-186-01] a legitimate member-authored mention persist
 
 void uploadFetch;
 void fileFetch;
+
+/* ================= LOW-01 red-first cells (186-02 Task 1, T-186-05) =================
+
+   allowInviteGuests is admin/owner-owned (workspace rank), yet a plain-member
+   project LEAD passes canManageProject (lead === memberId) and skips the
+   existing manager pin block entirely, and a plain-member project CREATOR has
+   no pin at all on a `!prev` row — both could flip the guest-invite toggle
+   through the ordinary doc-PUT sync channel. The fix is an additive admin-rank
+   clamp in the merge project loop: `prev` pins, `!prev` deletes (absent = OFF,
+   the default-OFF creation contract pinned at invite-hierarchy.test.mjs:193).
+   Managers keep both doors: the dedicated PATCH route and the doc PUT. */
+
+let low;
+
+async function setupLow01() {
+  if (low) return low;
+  low = await createWorkspace(owner, 'Low Ws', 'low-ws');
+  addMembership(low.id, 'bob@test.local', 'member', 'm_bob');
+  const res = await putDoc(owner, 'low-ws', doc => {
+    doc.data.projects = [
+      { id: 'p1', key: 'p1', name: 'P1', private: true, members: [low.memberId, 'm_bob'], lead: 'm_bob', teams: [], status: 'active', perms: {} },
+    ];
+  });
+  assert.equal(res.status, 200, `owner seed PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const p1 = storedDoc(low.id).data.projects.find(p => p.id === 'p1');
+  assert.ok(p1, 'fixture error: p1 not stored');
+  assert.equal(p1.lead, 'm_bob', 'fixture error: p1 lead must be the plain-member lead');
+  assert.equal(p1.allowInviteGuests, undefined, 'fixture error: p1 toggle must start absent');
+  return low;
+}
+
+test('Red-LOW-01 [T-186-05] plain-member project lead doc-PUT cannot flip allowInviteGuests', async () => {
+  await setupLow01();
+  /* bob leads p1 → canManageProject(prev, 'm_bob', 'member') === true, so the
+     existing manager pin block is skipped — only the new clamp holds the line. */
+  const res = await putDoc(bob, 'low-ws', doc => {
+    doc.data.projects.find(p => p.id === 'p1').allowInviteGuests = true;
+  });
+  assert.equal(res.status, 200, `bob doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const p1 = storedDoc(low.id).data.projects.find(p => p.id === 'p1');
+  assert.equal(
+    p1.allowInviteGuests,
+    undefined,
+    `a plain-member lead must never flip the toggle through the doc PUT, got ${JSON.stringify(p1.allowInviteGuests)}`,
+  );
+});
+
+test('Red-LOW-01b [T-186-05] plain-member create cannot mint a toggle-ON project', async () => {
+  await setupLow01();
+  const res = await putDoc(bob, 'low-ws', doc => {
+    doc.data.projects.push({
+      id: 'p2', key: 'p2', name: 'P2', private: true, members: ['m_bob'], lead: 'm_bob',
+      teams: [], status: 'active', perms: {}, allowInviteGuests: true,
+    });
+  });
+  assert.equal(res.status, 200, `bob doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const p2 = storedDoc(low.id).data.projects.find(p => p.id === 'p2');
+  assert.ok(p2, 'p2 stored (lead-on-create preserved)');
+  assert.equal(p2.lead, 'm_bob', 'lead-on-create is preserved');
+  assert.equal(
+    p2.allowInviteGuests,
+    undefined,
+    `a member-created project can never carry the toggle ON, got ${JSON.stringify(p2.allowInviteGuests)}`,
+  );
+});
+
+test('Red-LOW-01-control [T-186-05] managers keep flipping the toggle via PATCH and doc PUT', async () => {
+  await setupLow01();
+  /* Control door 1: the dedicated admin PATCH route. */
+  const patch = await owner.patch('/api/workspaces/low-ws/projects/p1', { allowInviteGuests: true });
+  assert.equal(patch.status, 200, `owner PATCH ${patch.status} ${JSON.stringify(patch.data)}`);
+  assert.equal(storedDoc(low.id).data.projects.find(p => p.id === 'p1').allowInviteGuests, true, 'PATCH route still flips the toggle');
+  /* Control door 2 guard: a plain member/lead PUT cannot strip the admin-set
+     true either — the stored value is pinned against a non-manager snapshot. */
+  const res = await putDoc(bob, 'low-ws', doc => {
+    doc.data.projects.find(p => p.id === 'p1').allowInviteGuests = false;
+  });
+  assert.equal(res.status, 200, `bob doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  assert.equal(
+    storedDoc(low.id).data.projects.find(p => p.id === 'p1').allowInviteGuests,
+    true,
+    'a member/lead snapshot cannot clear an admin-set toggle',
+  );
+  /* Control door 2: a workspace manager can still flip it via the doc PUT. */
+  const res2 = await putDoc(owner, 'low-ws', doc => {
+    doc.data.projects.find(p => p.id === 'p1').allowInviteGuests = false;
+  });
+  assert.equal(res2.status, 200, `owner doc PUT ${res2.status} ${JSON.stringify(res2.data)}`);
+  assert.equal(storedDoc(low.id).data.projects.find(p => p.id === 'p1').allowInviteGuests, false, 'manager doc-PUT still allowed');
+  /* Restore ON so later cells on this workspace see the toggle live if needed. */
+  const restore = await owner.patch('/api/workspaces/low-ws/projects/p1', { allowInviteGuests: true });
+  assert.equal(restore.status, 200, `owner restore PATCH ${restore.status}`);
+  assert.equal(storedDoc(low.id).data.projects.find(p => p.id === 'p1').allowInviteGuests, true, 'toggle restored ON');
+});

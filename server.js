@@ -2382,6 +2382,98 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
   }
 
   /* ===================================================================
+     [Phase 186 LOW-02] Guest scope invariant on the doc-PUT channel.
+     Transition-scoped: only viewers whose project membership set CHANGED
+     in this PUT are checked (a viewer with an identical scope set is never
+     validated — legacy direct-DB multi-project state stays untouched);
+     scope sets use the FULL stored/next project lists (never
+     hiddenProjects-filtered — a below-manager lead/creator sees only the
+     visible subset, and filtering would accept a guest whose real existing
+     project is private-hidden); a violation is surgically reverted and
+     refused through the 200 refused[] channel, never a whole-PUT 403/400;
+     a revert never leaves the guest with zero projects. The shared
+     validateGuestInviteShape is the single predicate (no new codes, no
+     locale keys); applies to every actor tier including admin/owner. Never
+     clamp scope downward, never auto-downgrade a role (D-06). */
+  {
+    const viewerRows02 = wsId ? await db.all("select member_id from memberships where workspace_id = ? and role = 'viewer'", [wsId]) : [];
+    const viewerIds02 = new Set(viewerRows02.map(r => r.member_id).filter(Boolean));
+    for (const m of stored?.data?.members || []) {
+      if (m?.id && (m.role === 'Guest' || m.role === 'viewer')) viewerIds02.add(m.id);
+    }
+    const scopeOf02 = list => {
+      const map = new Map();
+      for (const p of list || []) {
+        if (!p?.id || !Array.isArray(p.members)) continue;
+        for (const mid of p.members) {
+          if (!viewerIds02.has(mid)) continue;
+          if (!map.has(mid)) map.set(mid, new Set());
+          map.get(mid).add(p.id);
+        }
+      }
+      return map;
+    };
+    const storedScopes02 = scopeOf02(storedData.projects);
+    const nextScopes02 = scopeOf02(nextData.projects);
+    const refusedScope02 = new Set();
+    const pushScopeRefusal = (code, project) => {
+      const key = `${code}:${project}`;
+      if (refusedScope02.has(key)) return;
+      refusedScope02.add(key);
+      refusals.push({ code, project });
+    };
+    /* Shared restore step: re-add the guest to a kept project row, or
+       re-insert the deleted stored project row verbatim (+ its projOrder
+       entry, mirroring the held-delete pattern below — the later projOrder
+       mergeIds re-merges idempotently). */
+    const restoreGuest02 = (mid, pid) => {
+      const row = (nextData.projects || []).find(p => p?.id === pid);
+      if (row) {
+        if (!Array.isArray(row.members)) row.members = [];
+        if (!row.members.includes(mid)) row.members.push(mid);
+        return true;
+      }
+      const storedRow = (storedData.projects || []).find(p => p?.id === pid);
+      if (storedRow) {
+        nextData.projects = [...(nextData.projects || []), storedRow];
+        nextData.projOrder = mergeIds(storedData.projOrder, [...(nextData.projOrder || []), pid], hiddenProjects);
+        return true;
+      }
+      return false;
+    };
+    for (const mid of viewerIds02) {
+      const before = storedScopes02.get(mid) || new Set();
+      const after = nextScopes02.get(mid) || new Set();
+      if (before.size === after.size && [...before].every(id => after.has(id))) continue;
+      const shape = validateGuestInviteShape('viewer', [...after]);
+      if (!shape) continue;
+      if (shape.code === 'inviteGuestProjectSingle') {
+        for (const pid of after) {
+          if (before.has(pid)) continue;
+          const row = (nextData.projects || []).find(p => p?.id === pid);
+          if (row && Array.isArray(row.members)) row.members = row.members.filter(x => x !== mid);
+          pushScopeRefusal(shape.code, pid);
+        }
+        /* Post-revert non-empty guard: the strip above must never zero a
+           guest's scope (one PUT can remove it from its only project AND
+           add it to two others) — restore each removed stored membership. */
+        const post = scopeOf02(nextData.projects).get(mid) || new Set();
+        if (post.size === 0) {
+          for (const pid of before) {
+            if (post.has(pid)) continue;
+            if (restoreGuest02(mid, pid)) pushScopeRefusal('inviteGuestProjectRequired', pid);
+          }
+        }
+      } else if (shape.code === 'inviteGuestProjectRequired') {
+        for (const pid of before) {
+          if (after.has(pid)) continue;
+          if (restoreGuest02(mid, pid)) pushScopeRefusal(shape.code, pid);
+        }
+      }
+    }
+  }
+
+  /* ===================================================================
      [Phase 143, 143-01 T2] Structural-deletion scan — AFTER the project
      merge (which drops absent stored projects wholesale) and BEFORE the
      task seam. A stored project that disappeared from an incoming

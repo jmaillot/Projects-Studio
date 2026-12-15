@@ -24,6 +24,19 @@ findings:
   warning: 6
   info: 0
   total: 8
+gap_closure_186_05:
+  reviewed: 2026-12-15T18:30:00Z
+  depth: standard
+  files_reviewed: 2
+  files_reviewed_list:
+    - server.js
+    - test/doc-put-merge-integrity.test.mjs
+  findings:
+    critical: 0
+    warning: 1
+    info: 1
+    total: 2
+  status: issues_found
 status: issues_found
 ---
 
@@ -151,5 +164,52 @@ Add a cell where `bob` PUTs a `read: true` edit on a row addressed to the owner 
 ---
 
 _Reviewed: 2026-12-15T16:22:59Z_
+_Reviewer: the agent (gsd-code-reviewer)_
+_Depth: standard_
+
+---
+
+## Gap Closure Review (186-05)
+
+**Reviewed:** 2026-12-15T18:30:00Z
+**Depth:** standard
+**Files Reviewed:** 2 (`server.js` LOW-02 block ~2408–2563; `test/doc-put-merge-integrity.test.mjs` `Red-LOW-02d` extension + `Red-LOW-02g`)
+**Commits:** `a2c6656e` (red-first cells), `48d741fc` (fix)
+**Status:** issues_found
+**Verdict:** The two fixes are correct and close CR-01 / CR-02; two test-coverage gaps remain (one warning, one info).
+
+### Summary
+
+- **Prior findings resolved:** CR-01 (refused guest-only project deletion dropped the project subtree) and CR-02 (two-guest shared-project scope bypass) are fixed as specified. Verified against the live tree and by re-running `node --test test/doc-put-merge-integrity.test.mjs` (20/20 pass) and `test/invite-hierarchy.test.mjs test/perm.test.mjs test/visibility-team.test.mjs` (37/37 pass).
+- **Fixed-point loop (server.js:2517–2562):** no precomputed `nextScopes02` survives; each viewer's `after` is recomputed from live `nextData.projects` per visit, the transition-scoped skip and `validateGuestInviteShape('viewer', …)` are preserved, refusals stay deduped per `code:project`, and the outer bound (`pass <= viewerIds02.size + 1`) is sufficient: every mutation either strips a non-`before` membership or restores a `before`/stored membership (restored stored rows only re-add memberships that are in every affected viewer's stored scope), so the pass converges monotonically and cannot oscillate. Order-independence for the two-guest scenario holds in both iteration orders.
+- **Clone/no storedData mutation:** strip and existing-row restore clone the row + `members` and index-replace (`nextData.projects[idx] = clone`); deleted-row restore `structuredClone`s the stored project row and every subtree row via `appendMissingSubtree02` (new array, id-deduped against the current incoming rows); `nextData.projects` is itself a fresh array from `JSON.parse(JSON.stringify(...))` + `mergeList`, so no `storedData`/`storedDoc` reference is mutated in place.
+- **Subtree restore completeness (server.js:2476–2507):** tasks `project === pid`, comments of those stored task ids, files `project === pid`, activity `project === pid` — matching the client's `A.delProject` shape (`tasks`/`comments`/`files`, `project`/`projOrder`) and the plan's CR-01 contract; no resurrection outside the restored project's subtree, and rows the client moved out in the same PUT are skipped by id (`appendMissingSubtree02` `have` set). Restore runs before the Phase 143 project hold and time seam, so restored tasks are seen as present (no `removedTimeOn`, no `timeEntryProjectArchived` hold) with the seam untouched.
+- **Red-first evidence:** `/tmp/opencode/p186-05-t1-red.log` shows `Red-LOW-02g` failing on the missing `inviteGuestProjectSingle q` refusal and `Red-LOW-02d` failing on the dropped `aR` activity row — genuine pre-fix failures for the two gap mechanisms; all other cells stay ok.
+
+### Warnings
+
+#### WR-07: Extended `Red-LOW-02d` plain-member PUT is vacuous for task/comment/file survival and the no-`timeEntryProjectArchived` assertion
+
+**Severity:** WARNING
+**File:** `test/doc-put-merge-integrity.test.mjs:564-604` (fixture `pR` at `:514-526`; relevant gate `server.js:2269-2277`, `server.js:2795`)
+**Issue:** The plain-member deletion PUT uses `bob` (`m_bobR`), who is neither `lead` nor on `pR.members` and has no `perms` entry, so `projectPermFor` returns `Can view` (< `Can edit`). The below-manager gate therefore puts `tR`, `cR` and `fR` into `permDeniedTasks` / `permDeniedComments` / `permDeniedFiles` before the LOW-02 restore, and the 143 deletion scan skips `tR` at `server.js:2795` (`permDeniedTasks.has`). As the pre-fix transcript confirms (`error: 'member PUT: restored activity row survives'`), every plain-member assertion except the `aR` activity check passes on the pre-fix tree: `tR`/`eR`/`cR`/`fR` survive via the perm-denied reserved sets and no `timeEntryProjectArchived` is emitted even without the fix. The plan truth "a plain-member refusal emits no `timeEntryProjectArchived` refusal for the restored task" is thus not pinned by any cell: a below-manager actor who can actually edit the guest-only project (where pre-fix the seam WOULD hold `tR` with `timeEntryProjectArchived` and drop `cR`/`fR`/`aR`) is untested. The owner PUT only covers the admin (`removedTimeOn`) path.
+
+**Fix:** Grant the plain member edit rights on `pR` without adding him to `members` (keeps `pR` guest-only) — e.g. `perms: { m_bobR: 'Can edit' }` in the `pR` seed row at `:523` — and re-capture the red transcript so the member PUT fails pre-fix on `timeEntryProjectArchived` / missing `cR`/`fR`/`aR`, then confirm green post-fix:
+```js
+{ id: 'pR', key: 'pR', name: 'PR', private: false, members: [restore.memberId, 'm_guestR'], lead: restore.memberId, teams: [], status: 'active', perms: { m_bobR: 'Can edit' } }
+```
+
+### Info
+
+#### IN-01: `Red-LOW-02g` pins only one viewer iteration order
+
+**Severity:** INFO
+**File:** `test/doc-put-merge-integrity.test.mjs:749-801`
+**Issue:** Viewers are added in the order `m_g1` then `m_g2`, so the fixed-point loop always visits `m_g1` first (the restoring guest before the re-enrolled one). The plan's ordering claim ("regardless of viewer iteration order") is reasoned, not exercised: the reverse order (`m_g2` inserted first, or a fixture where the over-scoped guest is visited before the restoring guest) is untested, and a future refactor could regress order-independence without turning this cell red.
+**Fix:** Add a second workspace/fixture with memberships inserted in the reverse order (`m_g2` before `m_g1`), or parametrize the cell over both insertion orders, asserting the same refusal set and single-project scopes.
+
+---
+
+_Gap closure reviewed: 2026-12-15T18:30:00Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_

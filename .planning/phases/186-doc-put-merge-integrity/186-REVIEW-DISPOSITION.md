@@ -25,3 +25,10 @@ finding is distinguishable downstream from a forgotten one.
 | WR-04 | warning | server.js:1317-1322 | Legacy unprefixed uploads remain cross-workspace readable/unlinkable (acknowledged LOW-03 A2 residual) | open |
 | WR-05 | warning | docs/wiki/en+fr/members-roles.md | Wiki claims absolute one-project invariant the transition-scoped code does not enforce for legacy state | open |
 | WR-06 | warning | server.js:2338 | New `refused[]` codes have no client consumer; `err.fileNotOwned` locale key unreferenced; refusal log drops `r.file` | open |
+
+## Gap Closure Review Disposition (186-05) — 2026-12-15
+
+| Finding | Severity | File | Disposition | Rationale |
+| --- | --- | --- | --- | --- |
+| WR-07 | warning | test/doc-put-merge-integrity.test.mjs (Red-LOW-02d member PUT vacuous — bob lacks edit right on pR) | open | Test-strength hardening only; both must-have truths are pinned red-first via aR drop + owner PUT and verified green. Raise as backlog test-strengthening item. |
+| IN-01 | info | test/doc-put-merge-integrity.test.mjs (Red-LOW-02g single viewer order) | open | Order-independence verified analytically by plan-checker + reviewer; reversed-order fixture = optional hardening, backlog. |

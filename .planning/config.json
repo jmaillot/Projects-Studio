@@ -14,7 +14,7 @@
     "gsd-code-fixer": "inferhub/combo/glm-5-3-flash"
   },
   "workflow": {
-    "use_worktrees": true,
+    "use_worktrees": false,
     "_auto_chain_active": false,
     "code_review": true
   },

@@ -1,0 +1,7 @@
+.planning/
+node_modules/
+dist/
+coverage/
+src/lib/vendor/
+docs/
+public/vendor/

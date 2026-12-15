@@ -668,7 +668,7 @@ test('89-05 DR route phrase matrix: missing / wrong / near-miss confirmPhrase �
         return r?.snapshot_tag === 'pre_restore' ? r : null;
       },
       {
-        timeoutMs: 60000,
+        timeoutMs: 120000,
         predicate: "restore_runs row (trigger 'instance') with snapshot_tag === 'pre_restore'",
         probeRow: db => db.get('select * from restore_runs where id = ?', ok.data.runId),
       },
@@ -713,7 +713,7 @@ test('89-05 DR route E2E: the run lands done; every session INCLUDING the Super-
     assert.equal(ok.status, 200, `trigger: ${JSON.stringify(ok.data)}`);
 
     const done = await pollDb(ro, db => db.get('select * from restore_runs where id = ? and status = ?', ok.data.runId, 'done') ?? null, {
-      timeoutMs: 60000,
+      timeoutMs: 120000, // CI-load headroom: the 60s budget expired once under CI parallelism (2026-12-15, v3.29.2 run) — the DR flow itself is unchanged (phase-183 verifier: DR unit untouched)
       predicate: "restore_runs row with status 'done'",
       probeRow: db => db.get('select * from restore_runs where id = ?', ok.data.runId),
     });
@@ -754,7 +754,7 @@ test('89-05 DR route CR regression: a rotated-away archive (local file gone) ref
     assert.equal(res.status, 200, `trigger accepted (fire-and-forget): ${JSON.stringify(res.data)}`);
 
     const failed = await pollDb(ro, db => db.get("select * from restore_runs where id = ? and status = 'failed'", res.data.runId) ?? null, {
-      timeoutMs: 60000,
+      timeoutMs: 120000, // CI-load headroom: the 60s budget expired once under CI parallelism (2026-12-15, v3.29.2 run) — the DR flow itself is unchanged (phase-183 verifier: DR unit untouched)
       predicate: "restore_runs row with status 'failed'",
       probeRow: db => db.get('select * from restore_runs where id = ?', res.data.runId),
     });

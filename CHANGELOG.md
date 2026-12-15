@@ -5,6 +5,17 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.29.3] — 2026-12-15 — v3.29 Security campaign: everything fixed, no backlog (phases 179–183)
+
+- Phase 179 — backup scope filtering (SEC-01): credential tables leave workspace/project-scope archives; WR-01..05 gate parity across the download/preview/history/stat/restorable surfaces (instance-tier rows admin-only).
+- Phase 180 — restore containment (SEC-02): overwrite-restore validates manifest blob ids/paths inside `DATA_DIR` via the `blobRowShape` single-gate contract; keyed refusals, staging sweep, DR/verifier negative slices pinned.
+- Phase 181 — MCP gate alignment (SEC-03/SEC-04): project writes route through the REST funnel's visibility + manager gates (hidden ≡ nonexistent parity, implicit member-add killed); task/comment writes enforce the `projectPermFor` tiers via `requireProjectPerm` (16 call sites incl. the template instantiation bypass CR-01); SC4 recorded red/green replay.
+- Phase 182 — logo unlink containment (SEC-05): `containedLogoPath` gates all four unlink sites + GET; client doc-PUT can no longer introduce/re-point `data.logo` (server-ownership pin); refused unlinks log the shape descriptor (WR-01).
+- Phase 183 — restore read-path containment (SEC-02 extension): import-as-new's blob plan and `repairFromSnapshot`'s joins validate through the same flat-shape contract (gate count pin 4); DEPLOY §9 refusal-channel attribution corrected (F4). All phase-180 audit residuals closed — nothing kept as backlog.
+- Release hygiene: audit one-shot fixes (`acorn` devDep, CI `D_SLOT` env indirection), restore-op e2e updated to the post-179 row visibility, prettier residue swept.
+
+Full detail: [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md) — phases 179–183 artifacts in `.planning/phases/`.
+
 ## [3.28.0] — 2026-12-13 — v3.28 Zero Open: v3.27 debt closure, evidence re-seal, integrated gate re-freeze (phases 176–178)
 
 - Phase 176 — v3.27 debt closure, the milestone's only test-byte wave: WR-01..04 CHANGELOG wording corrections with the eslint fixture assertion pin, W-3/W-4 routeWindow named regression cases, and the 172-02-02 timer human flows (tick, hidden-tab, live) automated as measured test cases.

@@ -24,6 +24,11 @@
 - Phase 185: MCP Residual Gates
   - [x] 185-01-PLAN.md — Archived-workspace gate (MED-01), projection redaction (MED-02), slim authenticate select (MED-03 slim)
   - [x] 185-02-PLAN.md — Per-key session cap + per-user API-key cap + locales (MED-03), docs MCP + EN/FR wiki lockstep
+- Phase 186: Doc-PUT + Merge Integrity
+  - [ ] 186-01-PLAN.md — Server-derived notification attribution in mergeClientDoc (MED-04), fixture reworks, VALIDATION test infra
+  - [ ] 186-02-PLAN.md — allowInviteGuests admin clamp (LOW-01), transition-scoped guest-scope invariant (LOW-02)
+  - [ ] 186-03-PLAN.md — Upload workspace-tag binding, merge/serve/unlink ownership gates + locales (LOW-03)
+  - [ ] 186-04-PLAN.md — EN/FR wiki lockstep (members-roles, notifications-inbox) + phase gate
 
 ## Phase Details
 
@@ -41,6 +46,7 @@
 **Depends on**: Nothing (independent surface)
 **Requirements**: MED-04, LOW-01, LOW-02, LOW-03 (SEC-07)
 **Success Criteria**: 1. Sender/origin fields on notifications produced via doc-PUT are server-derived; client-supplied values cannot forge attribution (MED-04). 2. A doc-PUT cannot flip `allowInviteGuests` past the lead gate (LOW-01). 3. A guest cannot widen its scope through a doc-PUT merge (LOW-02). 4. `data.files` merge rejects file ids belonging to another workspace/uploader (LOW-03). 5. Named regression tests fail pre-fix, pass post-fix, for each finding.
+**Plans**: 4 plans — 186-01 (MED-04 notif attribution), 186-02 (LOW-01 + LOW-02), 186-03 (LOW-03), 186-04 (EN/FR wiki lockstep + phase gate)
 
 ### Phase 187: Auth Surfaces
 

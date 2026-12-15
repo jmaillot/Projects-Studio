@@ -13912,7 +13912,11 @@ async function handleApi(req, res, url) {
          (idempotent); unlink errors are logged and swallowed — the doc write
          is already committed and must not be failed by a filesystem hiccup. */
       for (const fileId of storedFileIds) {
-        if (keptFileIds.has(fileId) || !/^[A-Za-z0-9_-]+$/.test(fileId)) continue;
+        /* [Phase 186 LOW-03] an id bound to another workspace is never
+           unlinked here — a workspace listing a foreign id in its stored
+           doc cannot destroy the owner workspace's binary. Own uploads
+           and legacy unprefixed ids still unlink. */
+        if (keptFileIds.has(fileId) || !/^[A-Za-z0-9_-]+$/.test(fileId) || !uploadOwnedBy(row.id, fileId)) continue;
         fs.unlink(path.join(FILES_DIR, fileId), err => {
           if (err && err.code !== 'ENOENT') logWarn(`file unlink ${fileId}: ${err.message}`);
         });
@@ -16076,7 +16080,10 @@ async function serveFileBinary(req, res, slug, id) {
   }
   /* T-12-02: the id never builds a path outside FILES_DIR. */
   const file = path.join(FILES_DIR, id);
-  if (!record || path.dirname(file) !== FILES_DIR) return fail(res, 404, 'fileNotFound', 'File not found');
+  /* [Phase 186 LOW-03] a workspace-tagged id bound to ANOTHER workspace
+     answers the SAME 404 fileNotFound — hidden ≡ unknown parity, no
+     existence oracle. */
+  if (!record || path.dirname(file) !== FILES_DIR || !uploadOwnedBy(ctx.ws.id, id)) return fail(res, 404, 'fileNotFound', 'File not found');
   /* T-29-05: the by-id side door rides the same scope-aware funnel as the
      doc reads — a record whose project is hidden (private the caller cannot
      see, or out-of-scope) answers the SAME 404 as an unknown id so status,

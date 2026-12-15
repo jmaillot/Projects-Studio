@@ -38,7 +38,9 @@ Each member carries one of four roles:
 | **Owner** | Full control, including deleting the workspace. |
 | **Admin** | Manage members, settings, and all projects. |
 | **Member** | Create projects and work on tasks. |
-| **Guest** | Only sees projects they are invited to. |
+| **Guest** | Only sees the one project they are invited to — a guest is always scoped to exactly one project, enforced on every write path including document sync. |
+
+A per-project **"members may invite guests"** toggle (`allowInviteGuests`) exists for guests, and it is admin/owner-only and **off by default**: a plain member — even a project lead — or a member creating a project cannot turn it on through a document write. Likewise, a document sync can neither widen a guest's scope to a second project nor leave it without one — the server refuses the change and keeps the stored scope.
 
 Change a role from the member's menu (**Change role…**). The Members page
 also shows each person's last activity, their pending invites, and — through

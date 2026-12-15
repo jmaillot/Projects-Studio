@@ -40,7 +40,9 @@ Chaque membre porte l’un des quatre rôles :
 | **Propriétaire** | Contrôle total, y compris la suppression de l’espace de travail. |
 | **Admin** | Gère les membres, les paramètres et tous les projets. |
 | **Membre** | Crée des projets et travaille sur les tâches. |
-| **Invité** | Ne voit que les projets auxquels il est invité. |
+| **Invité** | Ne voit que l’unique projet auquel il est invité — un invité est toujours limité à exactement un projet, sur tous les chemins d’écriture, y compris la synchronisation du document. |
+
+Une option par projet, **« les membres peuvent inviter des invités »** (`allowInviteGuests`), existe pour les invités : elle est réservée aux admins/propriétaires et **désactivée par défaut** — un simple membre, même responsable de projet, ou un membre qui crée un projet ne peut pas l’activer par une écriture de document. De même, une synchronisation de document ne peut ni élargir le périmètre d’un invité à un second projet ni le réduire à zéro : le serveur refuse la modification et conserve le périmètre stocké.
 
 Changez un rôle depuis le menu du membre (**Changer de rôle…**). La page
 Membres montre aussi la dernière activité de chaque personne, ses invitations

@@ -26,6 +26,7 @@ let ws;
 let wsOff;
 let owner;
 let memberId;
+let peer; // real second member — authors the e2e mention (Phase 186 MED-04)
 
 before(async () => {
   server = await startServer({
@@ -51,6 +52,21 @@ before(async () => {
   ws = withDb(server.dbPath, db => db.prepare('select * from workspaces where slug = ?').get('outbox-ws'));
   memberId = withDb(server.dbPath, db => db.prepare('select member_id from memberships where workspace_id = ? order by rowid limit 1').get(ws.id)).member_id;
   assert.ok(memberId, 'membership exists');
+
+  /* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): doc-PUT `by` is
+     server-derived (coerced to the authenticated actor's member_id), so the
+     e2e mention is authored by a REAL second member account — signup + login
+     + membership row — instead of a forged `by` on an owner-authored row. */
+  const peerEmail = 'outbox-peer@test.local';
+  const peerSignup = await signup(server.base, { name: 'Outbox Peer', email: peerEmail, password });
+  assert.equal(peerSignup.status, 201, `peer signup ${peerSignup.status}`);
+  peer = client(server.base, peerEmail);
+  const peerLogin = await peer.post('/api/auth/login', { email: peerEmail, password });
+  assert.equal(peerLogin.status, 200, 'peer login');
+  const peerUid = withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(peerEmail)).id;
+  withDb(server.dbPath, db =>
+    db.prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,?)').run(ws.id, peerUid, 'member', 'm-peer-out'),
+  );
 
   mailerOff = await startServer({ env: { EMAIL_TEST_TOKEN: TOKEN } });
   const email2 = 'outbox-off@test.local';
@@ -142,9 +158,23 @@ test('end-to-end: a doc-PUT notification is claimed into the outbox, delivered b
   const doc = read.data.doc;
   doc.data.projects = [{ id: 'p1', name: 'P1' }];
   doc.data.tasks = [{ id: 't1', key: 'P1-1', title: 'Outbox task', status: 'todo', project: 'p1', assignees: [] }];
-  doc.data.notifs = [{ id: 'n-e2e-1', type: 'mention', to: memberId, by: 'doc-by', task: 't1', snippet: 'hello outbox', at: NOW, read: false }];
+  doc.data.notifs = [];
   const saved = await owner.put(`/api/workspaces/${ws.slug}`, { revision: read.data.revision, doc });
   assert.equal(saved.status, 200, `baseline PUT ${saved.status} ${JSON.stringify(saved.data)}`);
+
+  /* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): the mention is authored by
+     the real peer session (member_id m-peer-out) — doc-PUT `by` is
+     server-derived, so a row whose sender differs from the recipient can only
+     come from a second authenticated account. */
+  const peerRead = await peer.get(`/api/workspaces/${ws.slug}`);
+  assert.equal(peerRead.status, 200, `peer doc read ${peerRead.status}`);
+  const peerDoc = peerRead.data.doc;
+  peerDoc.data.notifs = [
+    ...(peerDoc.data.notifs || []),
+    { id: 'n-e2e-1', type: 'mention', to: memberId, by: 'm-peer-out', task: 't1', snippet: 'hello outbox', at: NOW, read: false },
+  ];
+  const peerSaved = await peer.put(`/api/workspaces/${ws.slug}`, { revision: peerRead.data.revision, doc: peerDoc });
+  assert.equal(peerSaved.status, 200, `peer PUT ${peerSaved.status} ${JSON.stringify(peerSaved.data)}`);
 
   const claimed = withDb(server.dbPath, db => db.prepare("select * from email_outbox where dedup_key = 'notif:n-e2e-1'").all());
   assert.equal(claimed.length, 1, 'exactly one claim row for the notification');

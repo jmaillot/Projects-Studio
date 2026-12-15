@@ -432,7 +432,7 @@ test('SC-3: mention and assign emails still fire immediately for a digest user',
     id: 'n-sc3-mention',
     type: 'mention',
     to: memberId,
-    by: 'm-doc', // doc-only author — differs from `to`, so the self-skip never drops it
+    by: 'm-peer-sc3', // real second member — differs from `to`, so the self-skip never drops it
     task: null,
     snippet: 'You were mentioned',
     at: Date.now(),
@@ -440,18 +440,36 @@ test('SC-3: mention and assign emails still fire immediately for a digest user',
     ts: Date.now(),
   };
   const assign = { ...mention, id: 'n-sc3-assign', type: 'assign', snippet: 'Task assigned to you' };
-  /* Land the doc-only author member first (direct write), then push the two
-     new notif rows through the real PUT route — newNotifs is diffed against
-     the stored doc, so the rows must only exist in the pushed payload. */
+  /* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): doc-PUT `by` is
+     server-derived (coerced to the authenticated actor's member_id), so the
+     sender is now a REAL second account (signup + login + membership row)
+     instead of a doc-only author forged from the owner session — the peer
+     session PUTs the rows through the real route and coercion pins `by` to
+     its own member id. addPeerMember is not usable here (its fake password
+     hash cannot log in). */
+  const peerEmail = 'digest-peer@test.local';
+  const peerSignup = await signup(server.base, { name: 'Peer', email: peerEmail, password: GOOD });
+  assert.equal(peerSignup.status, 201, `peer signup ${peerSignup.status}`);
+  const peer = client(server.base, peerEmail);
+  const peerLogin = await peer.post('/api/auth/login', { email: peerEmail, password: GOOD });
+  assert.equal(peerLogin.status, 200, 'peer login');
+  const peerUid = withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(peerEmail)).id;
+  withDb(server.dbPath, db =>
+    db.prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,?)').run(ws.id, peerUid, 'member', 'm-peer-sc3'),
+  );
+  /* Land the peer roster entry first (direct write), then push the two new
+     notif rows through the real PUT route as the peer — newNotifs is diffed
+     against the stored doc, so the rows must only exist in the pushed payload. */
   const doc = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(ws.id).doc));
-  doc.data.members.push({ id: 'm-doc', name: 'Doc Member', email: 'doc@test.local', userId: null, tz: TZ });
+  doc.data.members.push({ id: 'm-peer-sc3', name: 'Peer', email: peerEmail, userId: null, tz: TZ });
   mention.task = doc.data.tasks[0].id;
   assign.task = doc.data.tasks[0].id;
   withDb(server.dbPath, db => db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), ws.id));
   const cur = revisionOf(ws.slug);
-  const put = await owners
-    .get(server.base)
-    .c.put(`/api/workspaces/${ws.slug}`, { revision: cur, doc: { ...doc, data: { ...doc.data, notifs: [...doc.data.notifs, mention, assign] } } });
+  const put = await peer.put(`/api/workspaces/${ws.slug}`, {
+    revision: cur,
+    doc: { ...doc, data: { ...doc.data, notifs: [...doc.data.notifs, mention, assign] } },
+  });
   assert.equal(put.status, 200, `doc push ${put.status}`);
 
   const msgs = await waitFor(smtp, 2, 'mention + assign emails');

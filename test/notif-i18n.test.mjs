@@ -121,10 +121,13 @@ after(async () => {
   if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
-/* Append mention notifs to the doc and PUT it — the diff fans the new rows
-   out through queueNotifEmails on the real server. */
-async function putNotifs(notifs, extraMembers = []) {
-  const read = await owner.get(`/api/workspaces/${ws.slug}`);
+/* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): doc-PUT `by` is
+   server-derived — the merge coerces it to the authenticated actor's
+   member_id — so notification rows are authored by the real session of
+   their sender (putNotifsAs(actor, ...)), never by forging `by` from the
+   owner client. The server rule is never relaxed to satisfy a fixture. */
+async function putNotifsAs(actor, notifs, extraMembers = []) {
+  const read = await actor.get(`/api/workspaces/${ws.slug}`);
   assert.equal(read.status, 200, `doc read ${read.status}`);
   const next = read.data.doc;
   next.data.members = [...doc.data.members, ...extraMembers];
@@ -132,8 +135,12 @@ async function putNotifs(notifs, extraMembers = []) {
   if (!next.data.tasks?.length) next.data.tasks = [{ id: 't1', key: 'P1-1', title: 'Rapport naïf', status: 'todo', assignee: ownerMemberId, project: 'p1' }];
   const at = Date.now();
   for (const n of notifs) next.data.notifs.push({ at, read: false, ...n });
-  const saved = await owner.put(`/api/workspaces/${ws.slug}`, { revision: read.data.revision, doc: next });
+  const saved = await actor.put(`/api/workspaces/${ws.slug}`, { revision: read.data.revision, doc: next });
   assert.equal(saved.status, 200, `doc PUT ${saved.status} ${JSON.stringify(saved.data)}`);
+}
+
+async function putNotifs(notifs, extraMembers = []) {
+  return putNotifsAs(owner, notifs, extraMembers);
 }
 
 const mention = (id, to, by) => ({ id, type: 'mention', to, by, task: 't1', snippet: '' });
@@ -141,7 +148,11 @@ const mention = (id, to, by) => ({ id, type: 'mention', to, by, task: 't1', snip
 /* ---------------- SC-1: FR vs EN on the same workspace, one run ---------------- */
 
 test('SC-1: a FR-locale recipient gets a French mention email; EN recipients of the same workspace get English', async () => {
-  await putNotifs([mention('n-fr-1', frMemberId, ownerMemberId), mention('n-en-1', ownerMemberId, frMemberId)]);
+  /* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): each row is authored by
+     its real sender session — the owner mentions Zoé, then Zoé's own session
+     mentions the owner (coercion pins `by` to the authenticated actor). */
+  await putNotifsAs(owner, [mention('n-fr-1', frMemberId, ownerMemberId)]);
+  await putNotifsAs(frUser, [mention('n-en-1', ownerMemberId, frMemberId)]);
   const msgs = await waitFor(smtp, 2, 'fr/en pair');
 
   const fr = payloadFor(msgs, 'zoe@test.local');

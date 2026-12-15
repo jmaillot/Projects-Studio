@@ -294,6 +294,33 @@ async function putNotif(fixture, notif) {
   fixture.doc.data.notifs.push(notif);
 }
 
+/* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): doc-PUT `by` is
+   server-derived — the merge coerces it to the authenticated actor's
+   member_id — so fixture rows whose `by` names another member can no longer
+   be authored from the owner session. One cached second account on the sink
+   (`push-sink-bob@test.local`, reused across every sink workspace via one
+   membership row each — signup is throttled to 5/hour/IP and the sink
+   already spends 3 signups) authors the fan-out rows through
+   putNotifAs(bob, ...) so `by = mB` is honest. The server rule is never
+   relaxed to satisfy a fixture. */
+async function addSinkMember(fx, { id, name = 'Bob', email = 'push-sink-bob@test.local' }) {
+  const c = await sinkAccount(name, email);
+  const u = withDb(sink.dbPath, db => db.prepare('select id from users where email = ?').get(email));
+  assert.ok(u, `sink user ${email} exists`);
+  withDb(sink.dbPath, db => db.prepare('insert into memberships (workspace_id, user_id, role, member_id) values (?,?,?,?)').run(fx.ws.id, u.id, 'member', id));
+  return c;
+}
+
+async function putNotifAs(account, fixture, notif) {
+  const revision = withDb(sink.dbPath, db => db.prepare('select revision from workspaces where id = ?').get(fixture.ws.id)).revision;
+  const put = await account.put(`/api/workspaces/${fixture.ws.slug}`, {
+    revision,
+    doc: { ...fixture.doc, data: { ...fixture.doc.data, notifs: [...fixture.doc.data.notifs, notif] } },
+  });
+  assert.equal(put.status, 200, `doc PUT ${put.status} ${JSON.stringify(put.data)}`);
+  fixture.doc.data.notifs.push(notif);
+}
+
 const subscribe = (cl, wsId, endpoint, label = 'Dev') =>
   cl.post(`/api/me/push-subscriptions?workspace=${wsId}`, {
     endpoint,
@@ -311,7 +338,10 @@ test('mention fan-out sends exactly one payload per subscribed device (D-14), pr
   });
   await subscribe(fx.client, fx.ws.id, 'https://push.example.com/send/f1-a');
   await subscribe(fx.client, fx.ws.id, 'https://push.example.com/send/f1-b', 'Phone');
-  await putNotif(fx, mention('n-f1', fx.mA.member_id, 'mB', 't1'));
+  /* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): the mention is authored by
+     a real second member session (doc-PUT `by` is server-derived now). */
+  const bob = await addSinkMember(fx, { id: 'mB', name: 'Bob' });
+  await putNotifAs(bob, fx, mention('n-f1', fx.mA.member_id, 'mB', 't1'));
   const sends = sinkSends().filter(s => s.payload.body === 'PUSH-1 Fix login');
   assert.equal(sends.length, 2, 'one send per device row, no aggregation');
   for (const s of sends) {
@@ -325,9 +355,15 @@ test('mention fan-out sends exactly one payload per subscribed device (D-14), pr
 test('the gate matrix: pref off, self-action and lost project access each produce zero sends (D-11)', async () => {
   await sinkServer();
   const before = sinkSends().length;
+  /* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): the gate-matrix mentions
+     are authored by the real second member session — a forged `by` from the
+     owner would now self-skip for the wrong reason (coercion), so the gate
+     under test stays the sole reason for zero sends. (b) fxSelf remains
+     owner-authored: coercion keeps by === to, the honest self-action shape. */
   // (a) push_mention === false
   const fxOff = await sinkWorkspace({ prefs: { push_mention: false }, extraMembers: [{ id: 'mB', name: 'Bob' }] });
-  await putNotif(fxOff, mention('n-off', fxOff.mA.member_id, 'mB', null));
+  const bobOff = await addSinkMember(fxOff, { id: 'mB', name: 'Bob' });
+  await putNotifAs(bobOff, fxOff, mention('n-off', fxOff.mA.member_id, 'mB', null));
   // (b) author === recipient
   const fxSelf = await sinkWorkspace({ extraMembers: [{ id: 'mB', name: 'Bob' }] });
   await putNotif(fxSelf, mention('n-self', fxSelf.mA.member_id, fxSelf.mA.member_id, null));
@@ -336,7 +372,8 @@ test('the gate matrix: pref off, self-action and lost project access each produc
     extraMembers: [{ id: 'mB', name: 'Bob' }],
     projects: [{ id: 'p1', name: 'Secret', private: true, members: ['mB'] }],
   });
-  await putNotif(fxPriv, mention('n-priv', fxPriv.mA.member_id, 'mB', null));
+  const bobPriv = await addSinkMember(fxPriv, { id: 'mB', name: 'Bob' });
+  await putNotifAs(bobPriv, fxPriv, mention('n-priv', fxPriv.mA.member_id, 'mB', null));
   assert.equal(sinkSends().length, before, 'no send from any gated case');
 });
 
@@ -348,7 +385,10 @@ test('payload budget: pathological FR title truncates to ~120 chars and the seri
     tasks: () => [{ id: 't2', key: 'PUSH-2', title: longTitle, project: 'p1', assignees: [], status: 'todo' }],
   });
   await subscribe(fx.client, fx.ws.id, 'https://push.example.com/send/f3');
-  await putNotif(fx, mention('n-f3', fx.mA.member_id, 'mB', 't2'));
+  /* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): authored by the real
+     second member session so fan-out fires with by = mB, not self-skipped. */
+  const bobF3 = await addSinkMember(fx, { id: 'mB', name: 'Bob' });
+  await putNotifAs(bobF3, fx, mention('n-f3', fx.mA.member_id, 'mB', 't2'));
   const send = sinkSends().at(-1);
   assert.ok(send, 'fan-out happened');
   assert.ok(send.octets <= 4096, `payload budget violated: ${send.octets} octets`);
@@ -365,7 +405,10 @@ test('404/410 from the push service deletes the row in the same pass; success up
   await subscribe(fx.client, fx.ws.id, 'https://push.example.com/send/f4-ok');
   const seenBefore = sinkRows().find(r => r.endpoint === 'https://push.example.com/send/f4-ok').last_seen_at;
   await new Promise(r => setTimeout(r, 20)); // last_seen_at is ms-resolution — let it move
-  await putNotif(fx, mention('n-f4', fx.mA.member_id, 'mB', null));
+  /* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): authored by the real
+     second member session (doc-PUT `by` is server-derived now). */
+  const bobF4 = await addSinkMember(fx, { id: 'mB', name: 'Bob' });
+  await putNotifAs(bobF4, fx, mention('n-f4', fx.mA.member_id, 'mB', null));
   const rows = sinkRows().filter(r => r.workspace_id === fx.ws.id);
   assert.deepEqual(rows.map(r => r.endpoint).sort(), ['https://push.example.com/send/f4-ok'], 'dead 404/410 rows swept, live row kept');
   assert.ok(rows[0].last_seen_at > seenBefore, 'last_seen_at refreshed on success');
@@ -377,7 +420,10 @@ test('429 and network errors keep the row and only log a warning (PUSH-04)', asy
   await subscribe(fx.client, fx.ws.id, 'https://push.example.com/send/f5-429#fail429');
   await subscribe(fx.client, fx.ws.id, 'https://push.example.com/send/f5-net#failnet');
   const rowsBefore = sinkRows().filter(r => r.workspace_id === fx.ws.id).length;
-  await putNotif(fx, mention('n-f5', fx.mA.member_id, 'mB', null));
+  /* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): authored by the real
+     second member session (doc-PUT `by` is server-derived now). */
+  const bobF5 = await addSinkMember(fx, { id: 'mB', name: 'Bob' });
+  await putNotifAs(bobF5, fx, mention('n-f5', fx.mA.member_id, 'mB', null));
   assert.equal(sinkRows().filter(r => r.workspace_id === fx.ws.id).length, rowsBefore, 'retryable failures never sweep');
   /* The warn log is emitted asynchronously after the delivery attempt fails,
      so poll the captured output on a wall-clock deadline before asserting —

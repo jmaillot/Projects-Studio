@@ -25,7 +25,6 @@ import { createVisibilityFixtureDb, VIS_PASSWORD, VIS_WS } from './helpers/visib
 
 let server;
 let tempDir;
-let sid; // session id per actor, in sessions[mid]
 const keys = {}; // mid → { key, session }
 
 const RPC_ID = { n: 0 };
@@ -102,8 +101,7 @@ const storedProjects = () =>
   });
 const storedProject = id => storedProjects().find(p => p.id === id);
 
-const auditRows = action =>
-  withDb(server.dbPath, db => db.prepare('select * from audit_log where workspace_id = ? and action = ?').all(VIS_WS.id, action));
+const auditRows = action => withDb(server.dbPath, db => db.prepare('select * from audit_log where workspace_id = ? and action = ?').all(VIS_WS.id, action));
 
 const storedTasks = () =>
   withDb(server.dbPath, db => {
@@ -373,7 +371,10 @@ test('WR-01: delete_comment on a comment in a project the caller cannot read ans
   const { isError, text } = await callTool('m_team', 'delete_comment', { comment: 'c_hiddenown' });
   assert.equal(isError, true);
   assert.equal(text, 'Comment not found: c_hiddenown', 'no oracle — the unreadable-parent probe answers the not-found shape');
-  assert.ok(storedComments().some(c => c.id === 'c_hiddenown'), 'the comment must not be deleted');
+  assert.ok(
+    storedComments().some(c => c.id === 'c_hiddenown'),
+    'the comment must not be deleted',
+  );
   assert.ok(auditRows('mcp.delete_comment.error').length >= 1, 'refusal lands mcp.delete_comment.error');
 });
 
@@ -384,7 +385,10 @@ test('WR-01: a below-tier non-owner on a readable project gets the tier refusal 
   const { isError, text } = await callTool('m_teamrevoked', 'delete_comment', { comment: 'c_open_others' });
   assert.equal(isError, true);
   assert.ok(text.includes('projectPermDenied'), `tier precedes ownership: ${text}`);
-  assert.ok(storedComments().some(c => c.id === 'c_open_others'), 'the comment must not be deleted');
+  assert.ok(
+    storedComments().some(c => c.id === 'c_open_others'),
+    'the comment must not be deleted',
+  );
 });
 
 test('WR-01: a sufficient-tier non-owner still cannot delete — ownership is checked last', async () => {
@@ -393,7 +397,10 @@ test('WR-01: a sufficient-tier non-owner still cannot delete — ownership is ch
   const { isError, text } = await callTool('m_teamviewonly', 'delete_comment', { comment: 'c_open_others' });
   assert.equal(isError, true);
   assert.match(text, /Only your own comments can be deleted/);
-  assert.ok(storedComments().some(c => c.id === 'c_open_others'), 'the comment must not be deleted');
+  assert.ok(
+    storedComments().some(c => c.id === 'c_open_others'),
+    'the comment must not be deleted',
+  );
 });
 
 test('WR-03: delete_comment on an orphaned comment fails closed with the keyed projectParentUnresolvable refusal (not a lying tier refusal)', async () => {
@@ -406,7 +413,10 @@ test('WR-03: delete_comment on an orphaned comment fails closed with the keyed p
   assert.equal(isError, true);
   assert.ok(text.includes('projectParentUnresolvable'), `keyed fail-closed refusal: ${text}`);
   assert.ok(!text.includes('caller tier'), 'the refusal must not misdescribe the caller tier');
-  assert.ok(storedComments().some(c => c.id === 'c_orphan_team'), 'fail-closed — the comment is not deleted');
+  assert.ok(
+    storedComments().some(c => c.id === 'c_orphan_team'),
+    'fail-closed — the comment is not deleted',
+  );
   assert.ok(auditRows('mcp.delete_comment.error').length >= 1, 'refusal lands mcp.delete_comment.error');
 });
 

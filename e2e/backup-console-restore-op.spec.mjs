@@ -146,6 +146,15 @@ test.describe('phase 94 restore-operator unified history', () => {
     await must('ws manual run', await fx.ownerClient.post('/api/backup/runs', { scope: { kind: 'workspace', id: outsiderWsId } }), [201, 200]);
     await waitSettled('ws run');
 
+    /* WR-04 (phase 179): instance-scope rows are admin-only in the unified
+       history (metadata ≤ byte-view parity with backupDownloadAdminOnly) —
+       the ROP's PERMITTED row is a workspace-scope run in the workspace the
+       ROP IS a member of. Fire it so the row-vocabulary assertions below
+       exercise a row the ROP is authorized to see. */
+    const ownerWsId = (await fx.ownerClient.get('/api/auth/me')).data.user.workspaces[0].id;
+    await must('member-ws manual run', await fx.ownerClient.post('/api/backup/runs', { scope: { kind: 'workspace', id: ownerWsId } }), [201, 200]);
+    await waitSettled('member-ws run');
+
     /* The ROP opens the Backup page in Chromium. */
     const ctx = await browser.newContext({
       baseURL: BASE_URL,
@@ -168,10 +177,13 @@ test.describe('phase 94 restore-operator unified history', () => {
       await expect(table.getByText(fx.taskName)).toBeVisible();
       await expect(page.locator(`button[data-a='backupTaskRunNow']`)).toHaveCount(0, 'a Restore Operator never sees manage actions');
 
-      /* BKUI-04: the unified history sblock — the instance run renders with
-         a keyed terminal status and the run.label verbatim (names-not-ids:
+      /* BKUI-04 (updated post-179): the unified history sblock — the ROP's
+         permitted (member-workspace, workspace-scope) run renders with a
+         keyed terminal status and the run.label verbatim (names-not-ids:
          the label text, not a raw id). The run row vocabulary: status badge
-         + location + label + trigger word. */
+         + location + label + trigger word. The instance-scope run is NOT
+         rendered — WR-04 drops it for non-admins (asserted via the task
+         filter below yielding the honest empty line). */
       const sblock = page.locator('#backupHistorySblock');
       await expect(sblock).toBeVisible();
       /* The run-row vocabulary: the trigger word and the terminal status are

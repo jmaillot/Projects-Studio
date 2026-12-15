@@ -10294,8 +10294,7 @@ async function handleApi(req, res, url) {
        audit line naming the shape — never the raw value — of the refusal). */
     const deletedLogoPath = deletedLogo ? containedLogoPath(deletedLogo) : null;
     if (deletedLogoPath) fs.unlink(deletedLogoPath, () => {});
-    else if (deletedLogo)
-      logWarn(`SEC-05: refused unlink of non-contained logo.file (${refusedLogoFileShape(deletedLogo)}) for workspace (slug: ${ws.slug})`);
+    else if (deletedLogo) logWarn(`SEC-05: refused unlink of non-contained logo.file (${refusedLogoFileShape(deletedLogo)}) for workspace (slug: ${ws.slug})`);
     await logSecurity(operator.id, 'workspace_deleted');
     logInfo(`workspace deleted (governance) "${ws.name}" (slug: ${ws.slug}) by ${operator.email}`);
     return json(res, 200, { deleted: true });
@@ -15628,11 +15627,8 @@ function containedLogoPath(file) {
    payloads. */
 function refusedLogoFileShape(file) {
   if (typeof file !== 'string') return `non-string(${typeof file})`;
-  const kind = /[\x00-\x1f\x7f]/.test(file)
-    ? 'control-chars'
-    : /(^|[\\/])\.\.([\\/]|$)|[\\/]|\.\./.test(file)
-      ? 'path-traversal'
-      : 'non-contained-name';
+  // eslint-disable-next-line no-control-regex -- the control chars ARE the classified input (WR-01 shape descriptor), never interpolated into a consumer regex
+  const kind = /[\x00-\x1f\x7f]/.test(file) ? 'control-chars' : /(^|[\\/])\.\.([\\/]|$)|[\\/]|\.\./.test(file) ? 'path-traversal' : 'non-contained-name';
   return `string(len=${file.length}, shape=${kind})`;
 }
 

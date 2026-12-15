@@ -2794,7 +2794,11 @@ A.apiKeyCreate = () => {
   loadingBtn('ak-save', 0, async () => {
     const res = await api.createApiKey({ label, workspaceId, scope, days });
     if (!res.ok) {
-      toast(tErr(res));
+      /* [185-REVIEW WR-03] tErr needs the CODE, not the whole result object —
+         tErr(res) built the key `err.[object Object]` and rendered an empty
+         toast (res.error was already the translated message but was never
+         shown). Re-resolve like the neighboring tErr sites. */
+      toast(tErr(res.data?.code, res.data, res.error || t('err.serverUnreachable')), { kind: 'err' });
       render();
       return;
     }
@@ -2829,7 +2833,7 @@ A.apiKeyRevokeConfirm = el => {
   const id = el.dataset.id;
   S.ui.apiKeyRevoke = null;
   api.revokeApiKey(id).then(async res => {
-    if (!res.ok) toast(tErr(res));
+    if (!res.ok) toast(tErr(res.data?.code, res.data, res.error || t('err.serverUnreachable')), { kind: 'err' }); // [185-REVIEW WR-03] code, not result object
     await refreshApiKeys();
   });
 };
@@ -2842,7 +2846,8 @@ A.apiKeyPurgeAsk = () => {
 A.apiKeyPurgeConfirm = () => {
   S.ui.apiKeyPurge = null;
   api.purgeRevokedKeys().then(async res => {
-    if (!res.ok) toast(tErr(res));
+    if (!res.ok)
+      toast(tErr(res.data?.code, res.data, res.error || t('err.serverUnreachable')), { kind: 'err' }); // [185-REVIEW WR-03] code, not result object
     else toast(t('settings.apikeys.purgedToast', { n: res.data.removed }));
     await refreshApiKeys();
   });

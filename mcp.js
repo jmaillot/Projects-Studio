@@ -169,6 +169,14 @@ export const API_KEY_PREFIX = 'psk_live_';
 export const API_KEY_DAYS = [30, 90, 365]; // expiry is mandatory — no permanent keys
 export const API_KEY_SCOPES = ['read', 'write'];
 
+/* [Phase 185, MED-03, T-185-05] Per-key live-session bound for the MCP
+   registry. Strictly BELOW the 60 req/min per-key rate limit (mcp.js
+   handle POST branch) so the cap is reachable inside one rate-limit window —
+   the audit sketch's 64 was masked by the 60/min limit before it could ever
+   fire. Counted per ctx.key.id (never global) at every initialize; DELETE,
+   the idle sweep and scope-drop all remove entries, so slots self-heal. */
+const MAX_SESSIONS_PER_KEY = 32;
+
 /* One-shot generation: the raw key is returned exactly once and only its
    sha256 hash, a display prefix and metadata ever hit the database. */
 export function generateApiKey() {
@@ -3475,6 +3483,16 @@ export function createMcp(deps) {
   async function dispatch(ctx, ip, msg, sid) {
     const { id, method, params } = msg || {};
     if (method === 'initialize') {
+      /* [Phase 185, MED-03, T-185-05] Per-key session cap BEFORE minting.
+         Counted by e.ctx.key.id — one key can never lock other keys out.
+         A 429 reply WITHOUT a session property makes the POST writer omit
+         the mcp-session-id header, and the JSON-RPC error body keeps it
+         distinct from the fail()-shaped rate-limit 429 (mcpTooManyRequests). */
+      let owned = 0;
+      for (const [, e] of sessions) if (e.ctx.key.id === ctx.key.id) owned += 1;
+      if (owned >= MAX_SESSIONS_PER_KEY) {
+        return { status: 429, body: jsonRpcError(id, -32000, 'Too many MCP sessions for this API key') };
+      }
       const session = crypto.randomUUID();
       /* [129-01] Registry entry extended (D-129-1..3): res = the live SSE
          ServerResponse once a GET stream opens (null otherwise); subscribed =

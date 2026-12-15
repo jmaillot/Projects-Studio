@@ -276,3 +276,194 @@ test('Red-LOW-01-control [T-186-05] managers keep flipping the toggle via PATCH 
   assert.equal(restore.status, 200, `owner restore PATCH ${restore.status}`);
   assert.equal(storedDoc(low.id).data.projects.find(p => p.id === 'p1').allowInviteGuests, true, 'toggle restored ON');
 });
+
+/* ================= LOW-02 red-first cells (186-02 Task 2, T-186-06) =================
+
+   A doc-PUT merge can widen a guest (viewer-tier) past ONE project or strip
+   its only project — validateGuestInviteShape claims "every write path" but
+   the merge channel never called it. The fix is a transition-scoped pass
+   after the project loop: only viewers whose project-membership set CHANGED
+   in this PUT are validated (legacy INV-04 direct-DB multi-project state has
+   no transition and stays green), scope sets use the FULL stored/next
+   project lists (never hiddenProjects-filtered — a below-manager lead must
+   not accept a guest whose real existing project is private-hidden from
+   them), violations are surgically reverted and refused through the 200
+   refused[] channel, and a revert never leaves a guest with zero projects. */
+
+let scope;
+
+async function setupScope() {
+  if (scope) return scope;
+  scope = await createWorkspace(owner, 'Scope Ws', 'scope-ws');
+  addMembership(scope.id, 'carol@test.local', 'viewer', 'm_guest');
+  const res = await putDoc(owner, 'scope-ws', doc => {
+    doc.data.projects = [
+      { id: 'p1', key: 'p1', name: 'P1', private: true, members: [scope.memberId, 'm_guest'], lead: scope.memberId, teams: [], status: 'active', perms: {} },
+      { id: 'p2', key: 'p2', name: 'P2', private: true, members: [scope.memberId], lead: scope.memberId, teams: [], status: 'active', perms: {} },
+    ];
+  });
+  assert.equal(res.status, 200, `owner seed PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const projects = storedDoc(scope.id).data.projects;
+  assert.ok(projects.find(p => p.id === 'p1')?.members?.includes('m_guest'), 'fixture error: guest must start in p1');
+  assert.equal(projects.find(p => p.id === 'p2')?.members?.includes('m_guest'), false, 'fixture error: guest must start outside p2');
+  return scope;
+}
+
+/* Canonical re-seed for cells that depend on a clean guest-in-p1-only state:
+   a legitimate owner PUT repairs the scope (guest exactly {p1}, p3 dropped). */
+async function reseedScopeGuest() {
+  await setupScope();
+  const res = await putDoc(owner, 'scope-ws', doc => {
+    doc.data.projects = [
+      { id: 'p1', key: 'p1', name: 'P1', private: true, members: [scope.memberId, 'm_guest'], lead: scope.memberId, teams: [], status: 'active', perms: {} },
+      { id: 'p2', key: 'p2', name: 'P2', private: true, members: [scope.memberId], lead: scope.memberId, teams: [], status: 'active', perms: {} },
+    ];
+  });
+  assert.equal(res.status, 200, `re-seed PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const projects = storedDoc(scope.id).data.projects;
+  assert.ok(projects.find(p => p.id === 'p1')?.members?.includes('m_guest'), 're-seed error: guest not in p1');
+}
+
+test('Red-LOW-02 [T-186-06] doc-PUT cannot add a guest to a second project', async () => {
+  await setupScope();
+  const res = await putDoc(owner, 'scope-ws', doc => {
+    doc.data.projects.find(p => p.id === 'p2').members.push('m_guest');
+  });
+  assert.equal(res.status, 200, `doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const refused = res.data.refused || [];
+  assert.ok(
+    refused.some(r => r.code === 'inviteGuestProjectSingle' && r.project === 'p2'),
+    `expected a scoped inviteGuestProjectSingle refusal for p2, got ${JSON.stringify(refused)}`,
+  );
+  const projects = storedDoc(scope.id).data.projects;
+  assert.equal(projects.find(p => p.id === 'p2')?.members?.includes('m_guest'), false, 'offending membership surgically reverted');
+  assert.equal(projects.find(p => p.id === 'p1')?.members?.includes('m_guest'), true, 'p1 membership kept');
+});
+
+test('Red-LOW-02b [T-186-06] doc-PUT cannot remove a guest only project', async () => {
+  await setupScope();
+  const res = await putDoc(owner, 'scope-ws', doc => {
+    const p1 = doc.data.projects.find(p => p.id === 'p1');
+    p1.members = p1.members.filter(x => x !== 'm_guest');
+  });
+  assert.equal(res.status, 200, `doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const refused = res.data.refused || [];
+  assert.ok(
+    refused.some(r => r.code === 'inviteGuestProjectRequired' && r.project === 'p1'),
+    `expected a scoped inviteGuestProjectRequired refusal for p1, got ${JSON.stringify(refused)}`,
+  );
+  assert.equal(storedDoc(scope.id).data.projects.find(p => p.id === 'p1')?.members?.includes('m_guest'), true, 'guest re-added to the surviving project');
+});
+
+test('Red-LOW-02c [T-186-06] new project row cannot capture a guest', async () => {
+  await setupScope();
+  const res = await putDoc(owner, 'scope-ws', doc => {
+    doc.data.projects.push({ id: 'p3', key: 'p3', name: 'P3', private: true, members: [scope.memberId, 'm_guest'], lead: scope.memberId, teams: [], status: 'active', perms: {} });
+  });
+  assert.equal(res.status, 200, `doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const refused = res.data.refused || [];
+  assert.ok(
+    refused.some(r => r.code === 'inviteGuestProjectSingle' && r.project === 'p3'),
+    `expected a scoped inviteGuestProjectSingle refusal for p3, got ${JSON.stringify(refused)}`,
+  );
+  const p3 = storedDoc(scope.id).data.projects.find(p => p.id === 'p3');
+  assert.ok(p3, 'the new row is kept (rest of the PUT still merges)');
+  assert.equal(p3.members?.includes('m_guest'), false, 'guest id stripped from the new row');
+  assert.equal(p3.members?.includes(scope.memberId), true, 'other member edits on the row survive the strip');
+});
+
+test('Red-LOW-02d [T-186-06] doc-PUT cannot delete a guest only project', async () => {
+  await setupScope();
+  const res = await putDoc(owner, 'scope-ws', doc => {
+    doc.data.projects = doc.data.projects.filter(p => p.id !== 'p1');
+    if (Array.isArray(doc.data.projOrder)) doc.data.projOrder = doc.data.projOrder.filter(id => id !== 'p1');
+  });
+  assert.equal(res.status, 200, `doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const refused = res.data.refused || [];
+  assert.ok(
+    refused.some(r => r.code === 'inviteGuestProjectRequired' && r.project === 'p1'),
+    `expected a scoped inviteGuestProjectRequired refusal for p1, got ${JSON.stringify(refused)}`,
+  );
+  const p1 = storedDoc(scope.id).data.projects.find(p => p.id === 'p1');
+  assert.ok(p1, 'the deleted stored project row is re-inserted');
+  assert.equal(p1.members?.includes('m_guest'), true, 'the guest keeps its project');
+});
+
+test('Red-LOW-02e [T-186-06] below-manager lead cannot add a guest whose existing project is hidden from them', async () => {
+  const hidden = await createWorkspace(owner, 'Hidden Ws', 'hidden-ws');
+  addMembership(hidden.id, 'bob@test.local', 'member', 'm_bob');
+  addMembership(hidden.id, 'carol@test.local', 'viewer', 'm_guest2');
+  const res = await putDoc(owner, 'hidden-ws', doc => {
+    doc.data.projects = [
+      /* ph: the guest's EXISTING project — excludes bob, so hiddenFor hides it from him. */
+      { id: 'ph', key: 'ph', name: 'PH', private: true, members: [hidden.memberId, 'm_guest2'], lead: hidden.memberId, teams: [], status: 'active', perms: {} },
+      /* pv: visible to bob and he is lead → canManageProject passes, pin block skipped. */
+      { id: 'pv', key: 'pv', name: 'PV', private: true, members: [hidden.memberId, 'm_bob'], lead: 'm_bob', teams: [], status: 'active', perms: {} },
+    ];
+  });
+  assert.equal(res.status, 200, `owner seed PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const seeded = storedDoc(hidden.id).data.projects;
+  assert.ok(seeded.find(p => p.id === 'ph')?.members?.includes('m_guest2'), 'fixture error: guest not in ph');
+  assert.ok(seeded.find(p => p.id === 'pv')?.members?.includes('m_bob'), 'fixture error: bob not in pv');
+
+  /* Bob's GET doc omits the hidden ph — his snapshot only knows pv. A
+     hiddenProjects-filtered scopeOf would see before={} / after={pv} and
+     ACCEPT this widening; the FULL stored/next scope (ph included) must refuse it. */
+  const put = await putDoc(bob, 'hidden-ws', doc => {
+    doc.data.projects.find(p => p.id === 'pv').members.push('m_guest2');
+  });
+  assert.equal(put.status, 200, `bob doc PUT ${put.status} ${JSON.stringify(put.data)}`);
+  const refused = put.data.refused || [];
+  assert.ok(
+    refused.some(r => r.code === 'inviteGuestProjectSingle' && r.project === 'pv'),
+    `expected inviteGuestProjectSingle for pv against the FULL scope (ph is hidden from bob), got ${JSON.stringify(refused)}`,
+  );
+  const projects = storedDoc(hidden.id).data.projects;
+  assert.equal(projects.find(p => p.id === 'pv')?.members?.includes('m_guest2'), false, 'visible row stripped of the guest');
+  assert.ok(projects.find(p => p.id === 'ph'), 'hidden stored row untouched');
+  assert.equal(projects.find(p => p.id === 'ph')?.members?.includes('m_guest2'), true, 'guest keeps its hidden project');
+});
+
+test('Red-LOW-02f [T-186-06] one PUT removing the guest from p1 while adding it to p2 and p3 leaves it scoped to exactly one project', async () => {
+  /* Re-seed first: earlier violation cells (02/02b/02c/02d) leave the stored
+     scope in whatever pre-fix state they found — the canonical guest-in-p1-only
+     state is repaired through a legitimate owner PUT (guest 1-project scope,
+     p3 dropped) before the violating PUT. */
+  await reseedScopeGuest();
+
+  const res = await putDoc(owner, 'scope-ws', doc => {
+    const p1 = doc.data.projects.find(p => p.id === 'p1');
+    p1.members = p1.members.filter(x => x !== 'm_guest');
+    doc.data.projects.find(p => p.id === 'p2').members.push('m_guest');
+    doc.data.projects.push({ id: 'p3', key: 'p3', name: 'P3', private: true, members: [scope.memberId, 'm_guest'], lead: scope.memberId, teams: [], status: 'active', perms: {} });
+  });
+  assert.equal(res.status, 200, `doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const refused = res.data.refused || [];
+  assert.ok(refused.some(r => r.code === 'inviteGuestProjectSingle' && r.project === 'p2'), `expected single-refusal for p2, got ${JSON.stringify(refused)}`);
+  assert.ok(refused.some(r => r.code === 'inviteGuestProjectSingle' && r.project === 'p3'), `expected single-refusal for p3, got ${JSON.stringify(refused)}`);
+  assert.ok(refused.some(r => r.code === 'inviteGuestProjectRequired' && r.project === 'p1'), `expected required-refusal for p1, got ${JSON.stringify(refused)}`);
+  const projects = storedDoc(scope.id).data.projects;
+  assert.ok(projects.find(p => p.id === 'p1')?.members?.includes('m_guest'), 'p1 restored — the post-revert scope is never empty');
+  assert.equal(projects.find(p => p.id === 'p2')?.members?.includes('m_guest'), false, 'p2 stripped');
+  assert.ok(projects.find(p => p.id === 'p3'), 'p3 kept');
+  assert.equal(projects.find(p => p.id === 'p3')?.members?.includes('m_guest'), false, 'p3 stripped');
+});
+
+test('Red-LOW-02-control [T-186-06] unchanged guest scope PUT merges and refuses nothing', async () => {
+  /* Same repair as 02f — canonical guest-in-p1-only state — then an
+     unchanged-scope PUT (rename + explicit same members) must refuse nothing. */
+  await reseedScopeGuest();
+  const res = await putDoc(owner, 'scope-ws', doc => {
+    const p1 = doc.data.projects.find(p => p.id === 'p1');
+    p1.name = 'P1 renamed';
+    p1.members = [scope.memberId, 'm_guest'];
+  });
+  assert.equal(res.status, 200, `doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const refused = res.data.refused || [];
+  assert.equal(
+    refused.some(r => r.code === 'inviteGuestProjectSingle' || r.code === 'inviteGuestProjectRequired'),
+    false,
+    `no guest-scope refusal on an unchanged-scope PUT, got ${JSON.stringify(refused)}`,
+  );
+  assert.equal(storedDoc(scope.id).data.projects.find(p => p.id === 'p1')?.name, 'P1 renamed', 'the PUT merged normally');
+});

@@ -13,7 +13,7 @@
 ## Phases
 
 - [x] **Phase 185: MCP Residual Gates** — archived-workspace gate parity, raw-doc projection redaction, session-registry document retention + caps (MED-01..03) (completed 2026-12-15)
-- [ ] **Phase 186: Doc-PUT + Merge Integrity** — notif attribution forgery, allowInviteGuests/guest-scope bypasses, foreign file-id merge (MED-04 + LOW-01..03)
+- [x] **Phase 186: Doc-PUT + Merge Integrity** — notif attribution forgery, allowInviteGuests/guest-scope bypasses, foreign file-id merge (MED-04 + LOW-01..03) (completed 2026-12-15)
 - [ ] **Phase 187: Auth Surfaces** — login throttle keying + scrypt DoS amplification, armed-boot operator verification gate, recovery-code salting (MED-05..06 + LOW-04)
 - [ ] **Phase 188: Push + Email Hygiene** — test-route held-send cap, sender-spoof, status oracle, unbounded await, endpoint IP screening, stale email claim (MED-07..08 + LOW-05..08)
 - [ ] **Phase 189: Upload Retention + Timer Gate** — bounded file retention, timer route project-perm tier (MED-09 + LOW-09)
@@ -47,7 +47,7 @@
 **Depends on**: Nothing (independent surface)
 **Requirements**: MED-04, LOW-01, LOW-02, LOW-03 (SEC-07)
 **Success Criteria**: 1. Sender/origin fields on notifications produced via doc-PUT are server-derived; client-supplied values cannot forge attribution (MED-04). 2. A doc-PUT cannot flip `allowInviteGuests` past the lead gate (LOW-01). 3. A guest cannot widen its scope through a doc-PUT merge (LOW-02). 4. `data.files` merge rejects file ids belonging to another workspace/uploader (LOW-03). 5. Named regression tests fail pre-fix, pass post-fix, for each finding.
-**Plans**: 5 plans — 186-01 (MED-04 notif attribution), 186-02 (LOW-01 + LOW-02), 186-03 (LOW-03), 186-04 (EN/FR wiki lockstep + phase gate), 186-05 (gap closure: LOW-02 fixed-point scope re-validation + subtree-preserving restore)
+**Plans**: 5/5 plans complete — 186-01 (MED-04 notif attribution), 186-02 (LOW-01 + LOW-02), 186-03 (LOW-03), 186-04 (EN/FR wiki lockstep + phase gate), 186-05 (gap closure: LOW-02 fixed-point scope re-validation + subtree-preserving restore)
 
 ### Phase 187: Auth Surfaces
 

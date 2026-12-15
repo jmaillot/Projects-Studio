@@ -16,10 +16,10 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 
 ### doc-PUT + merge integrity (SEC-07)
 
-- [ ] **MED-04** (`server.js:docFromClient.notif-attribution-forgery`): a client doc-PUT cannot forge notification attribution (sender/origin fields are server-derived, not client-trusted).
-- [ ] **LOW-01** (`server.js/mergeClientDoc/allowInviteGuests-docput-lead-bypass`): a doc-PUT cannot flip `allowInviteGuests` to bypass the lead gate.
-- [ ] **LOW-02** (`server.js/mergeClientDoc/guest-scope-docput-bypass`): a guest cannot widen its scope through a doc-PUT merge.
-- [ ] **LOW-03** (`server.js/mergeClientDoc/data.files-foreign-file-id`): `data.files` merge rejects foreign file ids (uploads stay owned by their uploader's workspace).
+- [x] **MED-04** (`server.js:docFromClient.notif-attribution-forgery`): a client doc-PUT cannot forge notification attribution (sender/origin fields are server-derived, not client-trusted).
+- [x] **LOW-01** (`server.js/mergeClientDoc/allowInviteGuests-docput-lead-bypass`): a doc-PUT cannot flip `allowInviteGuests` to bypass the lead gate.
+- [x] **LOW-02** (`server.js/mergeClientDoc/guest-scope-docput-bypass`): a guest cannot widen its scope through a doc-PUT merge.
+- [x] **LOW-03** (`server.js/mergeClientDoc/data.files-foreign-file-id`): `data.files` merge rejects foreign file ids (uploads stay owned by their uploader's workspace).
 
 ### Auth surfaces (SEC-08)
 

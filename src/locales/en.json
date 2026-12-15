@@ -1871,6 +1871,7 @@
   "err.keyLabelRequired": "Enter a label for this key",
   "err.invalidScope": "Scope must be read or write",
   "err.invalidExpiry": "Choose a validity period for this key",
+  "err.tooManyKeys": "At most 64 active API keys per account",
   "err.keyNotFound": "API key not found",
   "err.webhookError": "Webhook error",
   "act.retry": "Retry",

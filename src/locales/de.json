@@ -1871,6 +1871,7 @@
   "err.keyLabelRequired": "Geben Sie eine Bezeichnung für diesen Schlüssel ein",
   "err.invalidScope": "Der Umfang muss lesen oder schreiben sein",
   "err.invalidExpiry": "Wählen Sie eine Gültigkeitsdauer für diesen Schlüssel",
+  "err.tooManyKeys": "Höchstens 64 aktive API-Schlüssel pro Konto",
   "err.keyNotFound": "API-Schlüssel nicht gefunden",
   "err.webhookError": "Webhook-Fehler",
   "act.retry": "Erneut versuchen",

@@ -177,6 +177,15 @@ export const API_KEY_SCOPES = ['read', 'write'];
    the idle sweep and scope-drop all remove entries, so slots self-heal. */
 const MAX_SESSIONS_PER_KEY = 32;
 
+/* [Phase 185, MED-03, T-185-06] Per-user bound on ACTIVE (live) API keys:
+   revoked_at is null AND expires_at is in the future. Deliberately ABOVE the
+   ~41 live keys test/mcp.test.mjs mints for its single owner account, so the
+   existing suite is untouched (the audit sketch's 20 would break ~30 of its
+   tests from around line 1047 — documented deviation); it still bounds the
+   unbounded-key-creation growth vector. Enforced in server.js POST /api/keys
+   AFTER the validation/membership checks (400/403 stay first). */
+export const API_KEY_MAX_PER_USER = 64;
+
 /* One-shot generation: the raw key is returned exactly once and only its
    sha256 hash, a display prefix and metadata ever hit the database. */
 export function generateApiKey() {

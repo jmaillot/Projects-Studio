@@ -62,7 +62,7 @@ import { createOidc, pkcePair, verifyIdToken, resolveEmailTrust } from './oidc.j
 import { buildOtpauthUri, generateRecoveryCode, generateTotpSecret, normalizeRecoveryCode, recoveryHash, verifyTotpCode } from './totp.js';
 import { referencesHidden } from './src/lib/redaction.js';
 import { passTokenOk } from './pass-token.mjs';
-import { createMcp, generateApiKey, API_KEY_DAYS, validKeyDays, validKeyScope } from './mcp.js';
+import { createMcp, generateApiKey, API_KEY_DAYS, API_KEY_MAX_PER_USER, validKeyDays, validKeyScope } from './mcp.js';
 import { registerCatalogue, tFor } from './src/core/i18n.js';
 /* Phase 65 (65-01): the subtask-tree normalize/heal pass — one DOM-free
    definition shared with the client bundle (D-01/D-01a/D-03). */
@@ -9555,6 +9555,12 @@ async function handleApi(req, res, url) {
     const wsId = String(body?.workspaceId || '');
     const membership = await membershipOf(wsId, user.id);
     if (!membership) return fail(res, 403, 'notAMember', 'You are not a member of that workspace');
+    /* [Phase 185, MED-03, T-185-06] Per-user active-key cap — AFTER the
+       validation/membership guards (400/403 stay first), BEFORE minting.
+       Live = not revoked and not expired; the existing api_keys_user index
+       covers the count. Revoking (or expiry) frees a slot; no DDL. */
+    const liveKeys = await db.get('select count(*) as n from api_keys where user_id = ? and revoked_at is null and expires_at > ?', [user.id, now()]);
+    if (liveKeys.n >= API_KEY_MAX_PER_USER) return fail(res, 409, 'tooManyKeys', `At most ${API_KEY_MAX_PER_USER} active API keys per account`);
     const { key, prefix, hash } = generateApiKey();
     const id = uid();
     await db.run('insert into api_keys (id, user_id, workspace_id, label, key_hash, prefix, scope, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)', [

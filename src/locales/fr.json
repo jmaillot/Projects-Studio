@@ -1871,6 +1871,7 @@
   "err.keyLabelRequired": "Donnez un libellé à cette clé",
   "err.invalidScope": "La permission doit être lecture ou lecture+écriture",
   "err.invalidExpiry": "Choisissez une durée de validité pour cette clé",
+  "err.tooManyKeys": "Maximum 64 clés API actives par compte",
   "err.keyNotFound": "Clé API introuvable",
   "err.webhookError": "Erreur de webhook",
   "act.retry": "Réessayer",

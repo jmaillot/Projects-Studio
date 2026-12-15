@@ -1871,6 +1871,7 @@
   "err.keyLabelRequired": "Introduce una etiqueta para esta clave",
   "err.invalidScope": "El alcance debe ser read o write",
   "err.invalidExpiry": "Elige un periodo de validez para esta clave",
+  "err.tooManyKeys": "Como máximo 64 claves API activas por cuenta",
   "err.keyNotFound": "Clave API no encontrada",
   "err.webhookError": "Error de webhook",
   "act.retry": "Reintentar",

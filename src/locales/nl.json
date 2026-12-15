@@ -1871,6 +1871,7 @@
   "err.keyLabelRequired": "Voer een label voor deze sleutel in",
   "err.invalidScope": "Het bereik moet read of write zijn",
   "err.invalidExpiry": "Kies een geldigheidsduur voor deze sleutel",
+  "err.tooManyKeys": "Maximaal 64 actieve API-sleutels per account",
   "err.keyNotFound": "API-sleutel niet gevonden",
   "err.webhookError": "Webhookfout",
   "act.retry": "Opnieuw proberen",

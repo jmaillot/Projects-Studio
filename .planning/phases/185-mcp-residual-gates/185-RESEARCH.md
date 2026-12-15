@@ -594,20 +594,23 @@ assert.equal(over.status, 409); assert.equal(over.data.code, 'tooManyKeys');
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **`API_KEY_MAX_PER_USER` value: 20 (audit) vs 64 (no suite churn)?**
+1. **`API_KEY_MAX_PER_USER` value: 20 (audit) vs 64 (no suite churn)? — RESOLVED: 64.**
    - What we know: 20 + cleanup of `test/mcp.test.mjs` (~30 tests revoke keys) vs 64 + zero churn; both satisfy SC3 ("an API-key cap bounds growth"); the requirement text does not name a number.
    - What's unclear: whether the campaign expects the audit's literal 20 (all prior phases followed sketches but adapted with documented deviations).
    - Recommendation: planner picks 20 **and budgets the `test/mcp.test.mjs` revocation cleanup** (cleaner security posture, matches audit's regression "the 21st active key must be refused"); if the plan wants a single-test phase, pick 64 and document the deviation. Record the choice in PLAN.md.
+   - **Resolution:** `API_KEY_MAX_PER_USER = 64` — decided in `185-02-PLAN.md` `flagged_assumptions` ("Open Question 1 resolved — decision"); the 20 → 64 deviation (avoids ~30 tests of churn in `test/mcp.test.mjs`'s ~41 live keys) is recorded in the plan objective and must be carried into `185-02-SUMMARY.md`.
 
-2. **Should the archived refusal also be enforced in `writeDoc` (tx-fresh re-read)?**
+2. **Should the archived refusal also be enforced in `writeDoc` (tx-fresh re-read)? — RESOLVED: request-time gate in `authenticate` only.**
    - What we know: REST enforces at request time only (`requireWorkspace`); MCP request-time gate covers every route. A race between `authenticate` and `writeDoc` commit exists under both doors.
    - Recommendation: request-time gate in `authenticate` only (parity); note the TOCTOU as accepted in SUMMARY, or add `if (wsRow.archived === 1) throw` inside `writeDoc`'s tx if the planner wants defense-in-depth (cheap: `select doc, archived from workspaces where id = ?` already selects from the row at mcp.js:429 — just read the column).
+   - **Resolution:** request-time gate only — decided in `185-01-PLAN.md` `flagged_assumptions` ("Open Question 3 resolved") and `185-02-PLAN.md` `flagged_assumptions` ("Open Question 3 resolved — decision"); `writeDoc` is untouched and the TOCTOU is recorded as accepted (REST parity).
 
-3. **Should the session cap response be HTTP 429 + JSON-RPC error (audit sketch) or `fail()`-shaped 429 (`{error, code}`)?**
+3. **Should the session cap response be HTTP 429 + JSON-RPC error (audit sketch) or `fail()`-shaped 429 (`{error, code}`)? — RESOLVED: HTTP 429 + JSON-RPC -32000.**
    - What we know: dispatch cannot call `fail()`; returning `{ status: 429, body: jsonRpcError(...) }` works with the existing handle reply path (mcp.js:3606-3610); the rate limit uses `fail()` with `code: 'mcpTooManyRequests'`.
    - Recommendation: follow the audit sketch (HTTP 429, body `{jsonrpc, id, error: {code: -32000, message: 'Too many MCP sessions for this API key'}}`); pin the shape in the test; document in `docs/MCP.md`.
+   - **Resolution:** HTTP 429 + JSON-RPC error body `-32000` with no `mcp-session-id` header — decided in `185-02-PLAN.md` must_haves/truths (session cap) and Task 1; pinned by Red-MED-03a and documented in `docs/MCP.md` §6.
 
 4. **Which MCP tools, if any, show `ctx.ws` fields beyond the four verified (`id, name, slug, color`)?**
    - Resolved for the live tree: none (grep count quoted in Pattern 3). Keep the limited select and add a comment naming the five columns; a future tool needing another column must extend it (fail-safe: `undefined` field, not a doc leak).

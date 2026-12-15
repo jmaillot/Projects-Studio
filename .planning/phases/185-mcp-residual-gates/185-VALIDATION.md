@@ -41,6 +41,7 @@ created: "2026-12-15"
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
 | 185-01 T1 | 01 | 1 | MED-01 (+ MED-03 slim) | T-185-01, T-185-03, T-185-04 | archived workspace freezes MCP read/write (403 `mcpWorkspaceArchived`, 401 precedes 403); authenticate limited select (no doc) | integration + static pin | `node --test test/mcp-residual-gates.test.mjs` | ✅ (new file in T1) | ⬜ pending |
+| 185-01 T2 | 01 | 1 | MED-02 (red-first) | T-185-02 | Red-MED-02a/b/c/d cells committed red pre-fix (hidden rows present, limit slot consumed, label count 2) | integration (red observation) | `node --test --test-reporter=tap test/mcp-residual-gates.test.mjs` (≥4 `not ok .*Red-MED-02`) | ✅ (red in T2) | ⬜ pending |
 | 185-01 T3 | 01 | 1 | MED-02 | T-185-02 | hidden-private rows absent/redacted from list_activity / list_notifications / list_labels; filter before `.slice(0, limit)`; task-only hidden rows dropped | integration | `node --test test/mcp-residual-gates.test.mjs test/mcp.test.mjs` | ✅ (new file, red in T2) | ⬜ pending |
 | 185-02 T1 | 02 | 2 | MED-03 | T-185-05, T-185-07 | per-key session cap 32: 33rd initialize 429 JSON-RPC -32000 no session header; second key 200; DELETE frees slot | integration | `node --test test/mcp-residual-gates.test.mjs test/mcp-gates.test.mjs test/mcp.test.mjs test/mcp-ops.test.mjs` | ✅ | ⬜ pending |
 | 185-02 T2 | 02 | 2 | MED-03 | T-185-06, T-185-08 | per-user active API-key cap 64: 65th creation 409 `tooManyKeys`; revoke frees; expired excluded; locale ×5 | integration + static | `node --test test/mcp-residual-gates.test.mjs test/error-codes.test.mjs test/i18n-core-features.test.mjs` | ✅ | ⬜ pending |
@@ -54,7 +55,7 @@ created: "2026-12-15"
 
 ## Wave 0 Requirements
 
-- [ ] `test/mcp-gates.test.mjs` — extend with archived-freeze, redaction-parity, and registry-cap cells (stubs first if red-green discipline requires)
+- [ ] `test/mcp-residual-gates.test.mjs` — new suite (NOT an extension of `test/mcp-gates.test.mjs`) with Red-MED-01 archived-freeze, Red-MED-02 redaction-parity and Red-MED-03 registry/key-cap cells (stubs/red cells first per red-green discipline)
 - [ ] Visibility fixture: pre-boot patch to seed hidden-private projects + non-empty `activity`/`notifs` rows + an instance-admin user (research notes the fixture is currently empty there)
 
 *If none: "Existing infrastructure covers all phase requirements."*
@@ -65,8 +66,9 @@ created: "2026-12-15"
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
-| Unarchive restores MCP access with the same key | MED-01 | requires operator route + timing across requests | archive workspace via operator route, confirm 403; unarchive, confirm same bearer key works again |
 | docs/MCP.md error table + EN/FR wiki accuracy | MED-01/03 | prose, not testable | read rendered docs after edits |
+
+*Unarchive-restores-MCP-access is covered automatically by 185-01 T1's red/green tracer cell (same key initializes 200 after operator unarchive) — not manual.*
 
 ---
 

@@ -6166,10 +6166,28 @@ async function ensureAdmin({ quiet = false } = {}) {
 async function stampInstanceAdmin() {
   if ((await db.get('select count(*) as n from users where is_instance_admin = 1')).n > 0) return;
   const email = (process.env.ADMIN_EMAIL || 'admin@example.com').trim();
-  const res = await db.run('update users set is_instance_admin = 1 where email = ? collate nocase', [email]);
-  if (res.changes === 0) {
+  /* MED-06 (phase 187, D-03/D-04): verification precedes promotion. Resolve the
+     row first, then gate on the persisted verified signal — an oidc_identities
+     row for the user. Assumption A1: those rows are only inserted on verified
+     paths (the SSO-03 link gate requires `canLink && verifiedEmail`, the JIT
+     branch requires `verifiedEmail` — server.js ~8058/8061/8088), so row
+     presence means "verified at link time"; no users.email_verified column
+     exists and none is added (D-03). Fail closed: every refusal branch leaves
+     the flag untouched and boot CONTINUES (D-04) — the documented manual
+     `is_instance_admin = 1` update (D-114) remains the path for password-only
+     accounts. Intended consequence (D-03): fresh installs whose bootstrap
+     account stays password-only are no longer auto-stamped. */
+  const row = await db.get('select id from users where email = ? collate nocase', [email]);
+  if (!row) {
     logWarn(`  [bootstrap] no operator flagged: no users row matches ADMIN_EMAIL (${email}); set is_instance_admin=1 manually (D-114)`);
+    return;
   }
+  const verified = await db.get('select id from oidc_identities where user_id = ? limit 1', [row.id]);
+  if (!verified) {
+    logWarn(`  [bootstrap] no operator flagged: ADMIN_EMAIL matches an unverified (password-only account); set is_instance_admin=1 manually (D-114)`);
+    return;
+  }
+  await db.run('update users set is_instance_admin = 1 where id = ?', [row.id]);
 }
 
 async function bootstrap(opts) {

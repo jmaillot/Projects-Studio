@@ -13,6 +13,7 @@
 - [x] **Phase 180: Restore Containment** — overwrite-restore validates manifest blob ids/paths inside `DATA_DIR` (F2 `export/restore.js:restoreOverwriteUnit.blob-swap-unvalidated-manifest-id`) (completed 2026-12-14)
 - [x] **Phase 181: MCP Gate Alignment** — MCP project/task writes enforce the REST funnel's visibility + manager/perm-tier gates (F3 `mcp.js:update_project.write-without-visibility-or-manager-gate` + sibling medium `mcp.js:create_task.content-write-skips-project-perm-tier`) (completed 2026-12-14)
 - [x] **Phase 182: Logo Unlink Containment** — every `logo.file` unlink site resolves and prefix-checks inside `LOGOS_DIR` (F4+F5 `server.js:handleLogoDelete.logo-unlink-uncontained`, `logo-file-unlink-path-injection`) (completed 2026-12-15)
+- [x] **Phase 183: Restore Read-Path Containment** — restore import-as-new and repair paths validate manifest rows through the same `blobRowShape` contract (F1 `export/restore.js:restoreImportAsNew.blob-plan-src-unvalidated-path` + MED-01 `repairFromSnapshot` raw-id trust + F4 §9 doc amend) (completed 2026-12-15)
 
 ## Phase Details
 

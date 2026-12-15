@@ -75,4 +75,4 @@ created: 2026-12-14
 - Independent corroboration: deep code review (no bypass, 0 critical) and scoped security-audit pass (fix holds; F1 residual is in `restoreImportAsNew` — a sibling builder OUTSIDE this phase's register, tracked as follow-up)
 - Verification: `180-VERIFICATION.md` status passed, 10/10 must-haves
 
-**Known residual (outside this register, tracked):** F1 — `restoreImportAsNew` blob-plan `src` trusts raw `row.path` (traversal READ, medium). Recommended follow-up phase: gate all rows through `blobRowShape` (4th call site; update count pin). See `180-SECURITY-REVIEW.md` and `180-REVIEW-DISPOSITION.md` (MED-01 covers the analogous `repairFromSnapshot` pattern).
+**Known residual — CLOSED by Phase 183 (2026-12-15):** F1 (`restoreImportAsNew` traversal read) and MED-01 (`repairFromSnapshot` raw-id trust) are both fixed — import-as-new gates every manifest row through `blobRowShape` (4th call site, count pin updated to 4) and repair validates pre-flag-filter; see `183-SECURITY.md` (threats_open: 0). F4's doc amend also landed in Phase 183 (§9 refusal-channel attribution corrected).

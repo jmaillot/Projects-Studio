@@ -497,6 +497,112 @@ test('Red-LOW-02d [T-186-06] doc-PUT cannot delete a guest only project', async 
   const p1 = storedDoc(scope.id).data.projects.find(p => p.id === 'p1');
   assert.ok(p1, 'the deleted stored project row is re-inserted');
   assert.equal(p1.members?.includes('m_guest'), true, 'the guest keeps its project');
+
+  /* --- [186-05 gap 2 / CR-01] Subtree preservation on a refused deletion ---
+     Fresh workspace: a public guest-only project pR carrying a task tR (with
+     a stored time entry), a comment, a file record and an activity row. A
+     PUT that deletes pR must restore the FULL stored subtree, not just the
+     container row — and the restored task must be seen as PRESENT by the
+     time seam (no timeEntryProjectArchived hold for a plain member, no
+     removedTimeOn audit row for the owner), because the restore happens
+     before the seam and the dependant merges. */
+  const restore = await createWorkspace(owner, 'Restore Ws', 'restore-ws');
+  addMembership(restore.id, 'carol@test.local', 'viewer', 'm_guestR');
+  addMembership(restore.id, 'bob@test.local', 'member', 'm_bobR');
+  const seedRestore = await putDoc(owner, 'restore-ws', seed => {
+    seed.data.projects = [
+      { id: 'pR', key: 'pR', name: 'PR', private: false, members: [restore.memberId, 'm_guestR'], lead: restore.memberId, teams: [], status: 'active', perms: {} },
+    ];
+    seed.data.tasks = [{ id: 'tR', project: 'pR', title: 'Restored task', status: 'todo', labels: [], assignees: [], subtasks: [] }];
+    seed.data.comments = [{ id: 'cR', task: 'tR', by: restore.memberId, text: 'keep me', at: 1 }];
+    seed.data.files = [{ id: 'fR', project: 'pR', name: 'keep.bin', size: 3, type: 'bin' }];
+    seed.data.activity = [{ id: 'aR', project: 'pR', task: 'tR', verb: 'commented', by: restore.memberId, at: 1, extra: {} }];
+  });
+  assert.equal(seedRestore.status, 200, `owner seed PUT ${seedRestore.status} ${JSON.stringify(seedRestore.data)}`);
+  /* The time entry rides a SECOND PUT: a brand-new task node has its
+     incoming timeEntries stripped by the 143 seam (a fresh id may only
+     mint fresh time through the diff, never carry it on creation). */
+  const seedTime = await putDoc(owner, 'restore-ws', seed => {
+    seed.data.tasks.find(t => t.id === 'tR').timeEntries = [
+      { id: 'eR', memberId: restore.memberId, minutes: 30, date: '2026-12-01', note: '', created: 1, updated: 1 },
+    ];
+  });
+  assert.equal(seedTime.status, 200, `owner time seed PUT ${seedTime.status} ${JSON.stringify(seedTime.data)}`);
+  const seededRestore = storedDoc(restore.id).data;
+  assert.ok(seededRestore.projects.find(p => p.id === 'pR')?.members?.includes('m_guestR'), 'fixture error: guest not in pR');
+  assert.ok(
+    seededRestore.tasks.find(t => t.id === 'tR')?.timeEntries?.some(e => e?.id === 'eR' && e?.minutes === 30),
+    `fixture error: time entry eR not stored on tR: ${JSON.stringify(seededRestore.tasks.find(t => t.id === 'tR'))}`,
+  );
+  assert.ok(seededRestore.comments.some(c => c?.id === 'cR'), 'fixture error: cR not stored');
+  assert.ok(seededRestore.files.some(f => f?.id === 'fR'), 'fixture error: fR not stored');
+  assert.ok(seededRestore.activity.some(a => a?.id === 'aR'), 'fixture error: aR not stored');
+
+  /* Plain-member deletion PUT: bob (a non-member of the public pR — Can view
+     only) drops the project and its whole subtree in one snapshot. The
+     refusal must keep the subtree, and the deletion scan must not report a
+     timeEntryProjectArchived hold for the restored task. */
+  const memberDel = await putDoc(bob, 'restore-ws', del => {
+    delete del.data.tasks;
+    delete del.data.comments;
+    delete del.data.files;
+    delete del.data.activity;
+    del.data.projects = del.data.projects.filter(p => p.id !== 'pR');
+    if (Array.isArray(del.data.projOrder)) del.data.projOrder = del.data.projOrder.filter(id => id !== 'pR');
+  });
+  assert.equal(memberDel.status, 200, `bob deletion PUT ${memberDel.status} ${JSON.stringify(memberDel.data)}`);
+  const memberRefused = memberDel.data.refused || [];
+  assert.ok(
+    memberRefused.some(r => r.code === 'inviteGuestProjectRequired' && r.project === 'pR'),
+    `expected a scoped inviteGuestProjectRequired refusal for pR, got ${JSON.stringify(memberRefused)}`,
+  );
+  assert.equal(
+    memberRefused.some(r => r.code === 'timeEntryProjectArchived'),
+    false,
+    `the restored task is present for the deletion scan — no archived hold, got ${JSON.stringify(memberRefused)}`,
+  );
+  const memberStored = storedDoc(restore.id).data;
+  assert.ok(memberStored.projects.find(p => p.id === 'pR')?.members?.includes('m_guestR'), 'member PUT: pR restored with its guest');
+  assert.ok(
+    memberStored.tasks.find(t => t.id === 'tR')?.timeEntries?.some(e => e?.id === 'eR'),
+    `member PUT: restored task keeps its stored time entry, got ${JSON.stringify(memberStored.tasks.find(t => t.id === 'tR'))}`,
+  );
+  assert.ok(memberStored.comments.some(c => c?.id === 'cR'), 'member PUT: restored comment survives');
+  assert.ok(memberStored.files.some(f => f?.id === 'fR'), 'member PUT: restored file record survives');
+  assert.ok(memberStored.activity.some(a => a?.id === 'aR'), 'member PUT: restored activity row survives');
+
+  /* Owner deletion PUT: the same deletion by the workspace owner (admin +
+     lead of pR). The subtree survives AND the time seam emits no
+     removedTimeOn audit row for the restored project's time entry — the
+     deletion scan never sees the restored task as deleted. */
+  const ownerDel = await putDoc(owner, 'restore-ws', del => {
+    delete del.data.tasks;
+    delete del.data.comments;
+    delete del.data.files;
+    delete del.data.activity;
+    del.data.projects = del.data.projects.filter(p => p.id !== 'pR');
+    if (Array.isArray(del.data.projOrder)) del.data.projOrder = del.data.projOrder.filter(id => id !== 'pR');
+  });
+  assert.equal(ownerDel.status, 200, `owner deletion PUT ${ownerDel.status} ${JSON.stringify(ownerDel.data)}`);
+  const ownerRefused = ownerDel.data.refused || [];
+  assert.ok(
+    ownerRefused.some(r => r.code === 'inviteGuestProjectRequired' && r.project === 'pR'),
+    `expected a scoped inviteGuestProjectRequired refusal for pR, got ${JSON.stringify(ownerRefused)}`,
+  );
+  const ownerStored = storedDoc(restore.id).data;
+  assert.ok(ownerStored.projects.find(p => p.id === 'pR')?.members?.includes('m_guestR'), 'owner PUT: pR restored with its guest');
+  assert.ok(
+    ownerStored.tasks.find(t => t.id === 'tR')?.timeEntries?.some(e => e?.id === 'eR'),
+    `owner PUT: restored task keeps eR intact, got ${JSON.stringify(ownerStored.tasks.find(t => t.id === 'tR'))}`,
+  );
+  assert.ok(ownerStored.comments.some(c => c?.id === 'cR'), 'owner PUT: restored comment survives');
+  assert.ok(ownerStored.files.some(f => f?.id === 'fR'), 'owner PUT: restored file record survives');
+  assert.ok(ownerStored.activity.some(a => a?.id === 'aR'), 'owner PUT: restored activity row survives');
+  assert.equal(
+    ownerStored.activity.some(a => a?.verb === 'removedTimeOn'),
+    false,
+    `owner PUT: no removedTimeOn audit row for the restored project's time entry, got ${JSON.stringify(ownerStored.activity.filter(a => a?.verb === 'removedTimeOn'))}`,
+  );
 });
 
 test('Red-LOW-02e [T-186-06] below-manager lead cannot add a guest whose existing project is hidden from them', async () => {
@@ -601,6 +707,59 @@ test('Red-LOW-02-control [T-186-06] unchanged guest scope PUT merges and refuses
     `no guest-scope refusal on an unchanged-scope PUT, got ${JSON.stringify(refused)}`,
   );
   assert.equal(storedDoc(scope.id).data.projects.find(p => p.id === 'p1')?.name, 'P1 renamed', 'the PUT merged normally');
+});
+
+test('Red-LOW-02g [T-186-15] two guests sharing a project: deleting it while adding one guest elsewhere leaves both scoped to one project', async () => {
+  /* CR-02 gap closure (186-05): pX is shared by guests m_g1 AND m_g2. One
+     PUT deletes pX and adds m_g2 to q. The restore of pX re-enrolls BOTH
+     guests (the stored row carries both members), so m_g2 must be
+     re-validated AFTER the restore and its newly added q stripped —
+     regardless of viewer iteration order. */
+  const duo = await createWorkspace(owner, 'Duo Ws', 'duo-ws');
+  addMembership(duo.id, 'carol@test.local', 'viewer', 'm_g1');
+  addMembership(duo.id, 'bob@test.local', 'viewer', 'm_g2');
+  const seed = await putDoc(owner, 'duo-ws', seed => {
+    seed.data.projects = [
+      { id: 'pX', key: 'pX', name: 'PX', private: true, members: [duo.memberId, 'm_g1', 'm_g2'], lead: duo.memberId, teams: [], status: 'active', perms: {} },
+      { id: 'q', key: 'q', name: 'Q', private: true, members: [duo.memberId], lead: duo.memberId, teams: [], status: 'active', perms: {} },
+    ];
+  });
+  assert.equal(seed.status, 200, `owner seed PUT ${seed.status} ${JSON.stringify(seed.data)}`);
+  const seeded = storedDoc(duo.id).data.projects;
+  assert.ok(seeded.find(p => p.id === 'pX')?.members?.includes('m_g1'), 'fixture error: m_g1 not in pX');
+  assert.ok(seeded.find(p => p.id === 'pX')?.members?.includes('m_g2'), 'fixture error: m_g2 not in pX');
+  assert.equal(seeded.find(p => p.id === 'q')?.members?.includes('m_g2'), false, 'fixture error: m_g2 must start outside q');
+
+  const res = await putDoc(owner, 'duo-ws', doc => {
+    doc.data.projects = doc.data.projects.filter(p => p.id !== 'pX');
+    if (Array.isArray(doc.data.projOrder)) doc.data.projOrder = doc.data.projOrder.filter(id => id !== 'pX');
+    doc.data.projects.find(p => p.id === 'q').members.push('m_g2');
+  });
+  assert.equal(res.status, 200, `owner doc PUT ${res.status} ${JSON.stringify(res.data)}`);
+  const refused = res.data.refused || [];
+  assert.ok(
+    refused.some(r => r.code === 'inviteGuestProjectRequired' && r.project === 'pX'),
+    `expected a scoped inviteGuestProjectRequired refusal for pX, got ${JSON.stringify(refused)}`,
+  );
+  assert.ok(
+    refused.some(r => r.code === 'inviteGuestProjectSingle' && r.project === 'q'),
+    `expected a scoped inviteGuestProjectSingle refusal for q (the restore re-enrolled m_g2), got ${JSON.stringify(refused)}`,
+  );
+  const projects = storedDoc(duo.id).data.projects;
+  const pX = projects.find(p => p.id === 'pX');
+  assert.ok(pX, 'pX restored');
+  assert.ok(pX.members?.includes('m_g1') && pX.members?.includes('m_g2'), `restored pX keeps both stored members, got ${JSON.stringify(pX?.members)}`);
+  assert.equal(projects.find(p => p.id === 'q')?.members?.includes('m_g2'), false, 'q stripped of m_g2');
+  assert.equal(
+    projects.filter(p => p.members?.includes('m_g1')).length,
+    1,
+    `m_g1 must end in exactly one project, got ${JSON.stringify(projects.filter(p => p.members?.includes('m_g1')).map(p => p.id))}`,
+  );
+  assert.equal(
+    projects.filter(p => p.members?.includes('m_g2')).length,
+    1,
+    `m_g2 must end in exactly one project, got ${JSON.stringify(projects.filter(p => p.members?.includes('m_g2')).map(p => p.id))}`,
+  );
 });
 
 /* ============ LOW-03 serve/unlink red-first cells (186-03 Task 2, T-186-10/11) ============

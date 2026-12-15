@@ -57,7 +57,10 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SEC-06 (MED-01..03) | 185 | Not started |
+| SEC-06 (MED-01..03) | 185 | Complete |
+| MED-01 | 185 | Complete |
+| MED-02 | 185 | Complete |
+| MED-03 | 185 | Complete |
 | SEC-07 (MED-04, LOW-01..03) | 186 | Not started |
 | SEC-08 (MED-05..06, LOW-04) | 187 | Not started |
 | SEC-09 (MED-07..08, LOW-05..08) | 188 | Not started |

@@ -536,3 +536,43 @@ test('positive: a legitimate archive → restore round-trip on a visible project
   assert.equal(restore.data.restored, true);
   assert.equal(storedProject('p_open').archived, false, 'the round-trip returns the project to live');
 });
+
+/* =================== Phase 184 (T-184-02 / T-184-04) ===================
+   The honest concurrent-write race (loadDoc → gate on the snapshot →
+   writeDoc's tx-fresh re-read) is not fixtureable against the REAL server
+   without a race hook; per the plan (the DR-slice precedent of 180) the
+   invariant is pinned structurally over mcp.js, while the behavioral
+   refusal cells above (Red-C1..C5, WR-01/WR-03, positives) stay green —
+   the re-check must never double-gate a legitimate write and the
+   refusal shapes must not change. */
+
+const mcpSource = () => fs.readFileSync(path.join(import.meta.dirname, '..', 'mcp.js'), 'utf8');
+
+test('IN-02 [T-184-02] structural pin: every pre-tx content-write gate re-checks the tier INSIDE the committing tx against the tx-fresh doc (requireProjectPermInDoc)', () => {
+  const src = mcpSource();
+  assert.ok(src.includes('function requireProjectPermInDoc('), 'the in-tx re-check helper exists beside requireProjectPerm');
+  const invocations = (src.match(/requireProjectPermInDoc\(/g) || []).length;
+  /* helper definition + create_task + create_task_from_template +
+     add_comment + add_subtask + toggle_subtask + set_dependencies +
+     handoff_task + remove_subtask + rename_subtask + create_tasks batch. */
+  assert.ok(
+    invocations >= 11,
+    `every pre-tx content-write site re-gates in-tx (found ${invocations} uses, need >= 11) — a missed site leaves the 181 IN-02 fail-open window open`,
+  );
+  assert.equal(
+    (src.match(/const PROJECT_PERMS = /g) || []).length,
+    1,
+    'the single tier ladder literal (T-181-13 discipline) — the re-check reuses requireProjectPerm, no second ladder',
+  );
+});
+
+test('IN-01 [T-184-04] structural pin: create_tasks evaluates the tier once per distinct project — the per-item re-evaluation loop is gone (refusal semantics unchanged: Red-C4 stays green)', () => {
+  const src = mcpSource();
+  const batchStart = src.indexOf('create_tasks: {');
+  assert.ok(batchStart > 0, 'create_tasks tool definition found');
+  const batchRegion = src.slice(batchStart, batchStart + 4000);
+  assert.ok(
+    !/for \(const item of items\)[\s\S]{0,160}requireProjectPerm\(/.test(batchRegion),
+    'the per-item loop re-evaluated ONE project ≤20× (181 IN-01) — the batch must evaluate per distinct project',
+  );
+});

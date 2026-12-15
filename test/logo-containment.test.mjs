@@ -335,3 +335,71 @@ test('SEC-05 SC2-benign-sync: an ordinary member PUT that OMITS data.logo preser
     await server.stop();
   }
 });
+
+/* =================== Phase 184 (T-184-01 / T-184-03) =================== */
+
+test('SEC-05 WR-02 [T-184-01]: a symlink planted inside logos/ is never followed by the GET read — identical 404 logoNotFound, sentinel survives byte-identical (RED pre-fix: the sentinel bytes are served)', async () => {
+  const server = await startServer({});
+  const sent = plantSentinel(server);
+  try {
+    const admin = await login(server.base, ADMIN.email, ADMIN.password);
+    const up = await postLogo(server.base, admin.client.cookie(), PNG_BYTES);
+    assert.equal(up.status, 200);
+    const stored = storedLogo(server);
+    assert.ok(stored?.file, 'a legitimate server-written logo exists');
+
+    /* Plant the symlink INSIDE LOGOS_DIR: the string containment holds, so
+       the pre-fix route follows the link and serves the OUTSIDE sentinel. */
+    const blobPath = path.join(server.dataDir, 'logos', stored.file);
+    fs.rmSync(blobPath);
+    fs.symlinkSync(sent.sentinel, blobPath);
+
+    const get = await fetch(`${server.base}/w/acme/logo`);
+    /* Pre-fix: 200 + sentinel bytes (the red observation). Post-fix: the
+       read-variant refuses and the route answers the identical 404. */
+    assert.equal(get.status, 404, `expected the refused-read 404 logoNotFound, got ${get.status}`);
+    assertSentinelIntact(sent);
+  } finally {
+    fs.rmSync(sent.sentinel, { force: true });
+    await server.stop();
+  }
+});
+
+test('SEC-05 SC1 [T-184-01] no-regression: a legitimate flat-file logo still serves byte-identical with the same headers through the read-variant route', async () => {
+  const server = await startServer({});
+  try {
+    const admin = await login(server.base, ADMIN.email, ADMIN.password);
+    const up = await postLogo(server.base, admin.client.cookie(), PNG_BYTES);
+    assert.equal(up.status, 200);
+    const get = await fetch(`${server.base}/w/acme/logo`);
+    assert.equal(get.status, 200);
+    assert.equal(get.headers.get('content-type'), 'image/png');
+    assert.equal(get.headers.get('x-content-type-options'), 'nosniff');
+    assert.deepEqual(Buffer.from(await get.arrayBuffer()), PNG_BYTES);
+  } finally {
+    await server.stop();
+  }
+});
+
+test('SEC-05 IN-02 [T-184-03] ordering pin: BOTH workspace-delete paths capture the logo to unlink AFTER their deletion transaction (source slice — RED pre-fix: capture precedes db.tx)', () => {
+  const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const ownerStart = src.indexOf("if (wsMatch && method === 'DELETE') {");
+  const ownerEnd = src.indexOf('/* ------------------------------- members -------------------------------', ownerStart);
+  const govStart = src.indexOf('operatorWsDeleteMatch && method ===');
+  const govEnd = src.indexOf('/* 79-03 (D-05/D-08)', govStart);
+  assert.ok(ownerStart > 0 && ownerEnd > ownerStart, 'owner-delete region found');
+  assert.ok(govStart > 0 && govEnd > govStart, 'governance-delete region found');
+  for (const [name, region] of [
+    ['owner', src.slice(ownerStart, ownerEnd)],
+    ['governance', src.slice(govStart, govEnd)],
+  ]) {
+    const txAt = region.indexOf('await db.tx(');
+    const captureAt = region.indexOf('docLogo(');
+    assert.ok(txAt >= 0, `${name}: the deletion transaction is present`);
+    assert.ok(captureAt >= 0, `${name}: the logo capture is present`);
+    assert.ok(
+      captureAt > txAt,
+      `${name}: the logo capture must come AFTER the deletion transaction — a pre-tx capture races a concurrent logo set/unset and orphans the blob (182 IN-02)`,
+    );
+  }
+});

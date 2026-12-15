@@ -44,6 +44,11 @@ created: 2026-12-14
 
 *Status: all closed · threats_open: 0*
 
+> Phase 184 update (184-01, 26c7f33f): disposition items IN-01 (batch tier loop
+> re-evaluation) and IN-02 (snapshot-vs-in-tx TOCTOU) are closed — see
+> 181-REVIEW-DISPOSITION.md. AR-1 (T-181-06, test rate-limit budgeting) remains
+> accepted — not touched by phase 184.
+
 ---
 
 ## Accepted Risks Log

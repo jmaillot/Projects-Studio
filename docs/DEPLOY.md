@@ -837,7 +837,9 @@ The workspace logo is server-owned: only the admin logo routes write the stored
 reference, so a member document sync can neither introduce nor re-point it. A stored
 reference that is not a flat logo id inside `logos/` is never used to delete a file,
 and requesting such a reference through the logo URL answers the existing
-`logoNotFound` code.
+`logoNotFound` code. The logo URL also refuses a symlink planted inside `logos/`:
+the read is contained to the real `logos/` directory and a planted link answers the
+same `logoNotFound` code without following the target.
 
 #### Break-glass: restoring operator access without the console
 

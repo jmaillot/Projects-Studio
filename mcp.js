@@ -1762,8 +1762,11 @@ export function createMcp(deps) {
         const catalog = labelsCatalog(doc);
         const counts = Object.fromEntries(catalog.map(row => [row.id, 0]));
         let other = 0;
-        for (const t of tasksOf(doc)) {
-          if (t.archived) continue;
+        /* [185-01] MED-02: counts ride the visibility funnel — visibleTasks
+           already excludes archived tasks AND tasks in projects the caller
+           cannot read (hidden-private leakage). Admin/owner mirror drift
+           stays (canReadProject bypass, pinned residue). */
+        for (const t of await visibleTasks(ctx, doc)) {
           for (const l of Array.isArray(t.labels) ? t.labels : []) {
             if (l in counts) counts[l]++;
             else other++;
@@ -2604,9 +2607,27 @@ export function createMcp(deps) {
       run: async (ctx, a) => {
         const doc = await loadDoc(ctx.ws);
         const members = await roster(ctx);
+        /* [185-01] MED-02: two-term row predicate mirroring redactDoc +
+           hiddenTaskIds (server.js) — a row drops when its `project` is
+           hidden OR its `task` belongs to a hidden project (task-only rows
+           with project null included). An unknown/deleted task id has no
+           map entry and is kept (redactDoc parity). Filter runs BEFORE the
+           limit slice — a hidden row never consumes a limit slot. */
+        const ok = await readableProjectIds(ctx, doc);
+        const taskProject = new Map(tasksOf(doc).map(t => [t.id, t.project]));
+        const visibleRow = r => {
+          if (!r) return false;
+          if (r.project != null && !ok.has(r.project)) return false;
+          if (r.task != null) {
+            const pid = taskProject.get(r.task);
+            if (pid != null && !ok.has(pid)) return false;
+          }
+          return true;
+        };
         const tasks = new Map(tasksOf(doc).map(t => [t.id, t]));
         const projects = new Map(projectsOf(doc).map(p => [p.id, p]));
         const rows = (Array.isArray(doc?.data?.notifs) ? doc.data.notifs : [])
+          .filter(visibleRow)
           .filter(n => n && typeof n.to === 'string')
           .filter(n => !a.unreadOnly || !n.read)
           .slice(0, a.limit ?? 30)
@@ -2634,9 +2655,23 @@ export function createMcp(deps) {
       run: async (ctx, a) => {
         const doc = await loadDoc(ctx.ws);
         const members = await roster(ctx);
+        /* [185-01] MED-02: same two-term visibleRow predicate as
+           list_notifications (project hidden OR task's project hidden) —
+           applied BEFORE the limit slice. */
+        const ok = await readableProjectIds(ctx, doc);
+        const taskProject = new Map(tasksOf(doc).map(t => [t.id, t.project]));
+        const visibleRow = r => {
+          if (!r) return false;
+          if (r.project != null && !ok.has(r.project)) return false;
+          if (r.task != null) {
+            const pid = taskProject.get(r.task);
+            if (pid != null && !ok.has(pid)) return false;
+          }
+          return true;
+        };
         const tasks = new Map(tasksOf(doc).map(t => [t.id, t]));
         const projects = new Map(projectsOf(doc).map(p => [p.id, p]));
-        const rows = (Array.isArray(doc?.data?.activity) ? doc.data.activity : []).slice(0, a.limit ?? 30).map(e => ({
+        const rows = (Array.isArray(doc?.data?.activity) ? doc.data.activity : []).filter(visibleRow).slice(0, a.limit ?? 30).map(e => ({
           verb: e.verb,
           by: e.by,
           byName: e.by ? members.find(m => m.id === e.by)?.name || e.by : null,

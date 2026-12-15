@@ -224,11 +224,7 @@ test('Red-LOW-03 [T-186-09] doc-PUT of a foreign upload id is refused and held o
      inside the 64-char restore/unlink id contract). Pre-fix this fails —
      bare UUID has no tag. */
   assert.match(id, /^[0-9a-f]{16}_[0-9a-f-]{36}$/, `upload id must carry the workspace tag, got ${id}`);
-  assert.equal(
-    id.slice(0, 16),
-    createHash('sha256').update(a.id).digest('hex').slice(0, 16),
-    'tag must be sha256(own-a workspace id), first 16 hex',
-  );
+  assert.equal(id.slice(0, 16), createHash('sha256').update(a.id).digest('hex').slice(0, 16), 'tag must be sha256(own-a workspace id), first 16 hex');
 
   /* Workspace B's owner PUTs a file record naming workspace A's upload. */
   const res = await putDoc(owner, 'own-b', doc => {
@@ -246,11 +242,7 @@ test('Red-LOW-03 [T-186-09] doc-PUT of a foreign upload id is refused and held o
     false,
     'the foreign record is held out of the merged doc',
   );
-  assert.equal(
-    fs.existsSync(path.join(server.dataDir, 'files', id)),
-    true,
-    "workspace A's binary survives the foreign PUT (still on disk)",
-  );
+  assert.equal(fs.existsSync(path.join(server.dataDir, 'files', id)), true, "workspace A's binary survives the foreign PUT (still on disk)");
 });
 
 test('Red-LOW-03-legacy [T-186-09] unprefixed synthetic id is still accepted (legacy allowance)', async () => {
@@ -264,7 +256,10 @@ test('Red-LOW-03-legacy [T-186-09] unprefixed synthetic id is still accepted (le
   assert.equal(res.status, 200, `own-b doc PUT ${res.status} ${JSON.stringify(res.data)}`);
   const refused = (res.data.refused || []).filter(r => r.code === 'fileNotOwned' && r.file === 'f_legacy_1');
   assert.equal(refused.length, 0, `legacy unprefixed id must not be refused, got ${JSON.stringify(refused)}`);
-  assert.ok(storedDoc(b.id).data.files.some(f => f?.id === 'f_legacy_1'), 'legacy synthetic id stored');
+  assert.ok(
+    storedDoc(b.id).data.files.some(f => f?.id === 'f_legacy_1'),
+    'legacy synthetic id stored',
+  );
 });
 
 test('Red-LOW-03-own [T-186-09] own upload id is accepted into its workspace doc', async () => {
@@ -276,7 +271,10 @@ test('Red-LOW-03-own [T-186-09] own upload id is accepted into its workspace doc
   assert.equal(res.status, 200, `own-a doc PUT ${res.status} ${JSON.stringify(res.data)}`);
   const refused = (res.data.refused || []).filter(r => r.code === 'fileNotOwned' && r.file === id);
   assert.equal(refused.length, 0, `own upload id must not be refused, got ${JSON.stringify(refused)}`);
-  assert.ok(storedDoc(a.id).data.files.some(f => f?.id === id), 'own upload record stored');
+  assert.ok(
+    storedDoc(a.id).data.files.some(f => f?.id === id),
+    'own upload record stored',
+  );
 });
 
 /* ================= LOW-01 red-first cells (186-02 Task 1, T-186-05) =================
@@ -329,19 +327,23 @@ test('Red-LOW-01b [T-186-05] plain-member create cannot mint a toggle-ON project
   await setupLow01();
   const res = await putDoc(bob, 'low-ws', doc => {
     doc.data.projects.push({
-      id: 'p2', key: 'p2', name: 'P2', private: true, members: ['m_bob'], lead: 'm_bob',
-      teams: [], status: 'active', perms: {}, allowInviteGuests: true,
+      id: 'p2',
+      key: 'p2',
+      name: 'P2',
+      private: true,
+      members: ['m_bob'],
+      lead: 'm_bob',
+      teams: [],
+      status: 'active',
+      perms: {},
+      allowInviteGuests: true,
     });
   });
   assert.equal(res.status, 200, `bob doc PUT ${res.status} ${JSON.stringify(res.data)}`);
   const p2 = storedDoc(low.id).data.projects.find(p => p.id === 'p2');
   assert.ok(p2, 'p2 stored (lead-on-create preserved)');
   assert.equal(p2.lead, 'm_bob', 'lead-on-create is preserved');
-  assert.equal(
-    p2.allowInviteGuests,
-    undefined,
-    `a member-created project can never carry the toggle ON, got ${JSON.stringify(p2.allowInviteGuests)}`,
-  );
+  assert.equal(p2.allowInviteGuests, undefined, `a member-created project can never carry the toggle ON, got ${JSON.stringify(p2.allowInviteGuests)}`);
 });
 
 test('Red-LOW-01-control [T-186-05] managers keep flipping the toggle via PATCH and doc PUT', async () => {
@@ -356,11 +358,7 @@ test('Red-LOW-01-control [T-186-05] managers keep flipping the toggle via PATCH 
     doc.data.projects.find(p => p.id === 'p1').allowInviteGuests = false;
   });
   assert.equal(res.status, 200, `bob doc PUT ${res.status} ${JSON.stringify(res.data)}`);
-  assert.equal(
-    storedDoc(low.id).data.projects.find(p => p.id === 'p1').allowInviteGuests,
-    true,
-    'a member/lead snapshot cannot clear an admin-set toggle',
-  );
+  assert.equal(storedDoc(low.id).data.projects.find(p => p.id === 'p1').allowInviteGuests, true, 'a member/lead snapshot cannot clear an admin-set toggle');
   /* Control door 2: a workspace manager can still flip it via the doc PUT. */
   const res2 = await putDoc(owner, 'low-ws', doc => {
     doc.data.projects.find(p => p.id === 'p1').allowInviteGuests = false;
@@ -448,13 +446,29 @@ test('Red-LOW-02b [T-186-06] doc-PUT cannot remove a guest only project', async 
     refused.some(r => r.code === 'inviteGuestProjectRequired' && r.project === 'p1'),
     `expected a scoped inviteGuestProjectRequired refusal for p1, got ${JSON.stringify(refused)}`,
   );
-  assert.equal(storedDoc(scope.id).data.projects.find(p => p.id === 'p1')?.members?.includes('m_guest'), true, 'guest re-added to the surviving project');
+  assert.equal(
+    storedDoc(scope.id)
+      .data.projects.find(p => p.id === 'p1')
+      ?.members?.includes('m_guest'),
+    true,
+    'guest re-added to the surviving project',
+  );
 });
 
 test('Red-LOW-02c [T-186-06] new project row cannot capture a guest', async () => {
   await setupScope();
   const res = await putDoc(owner, 'scope-ws', doc => {
-    doc.data.projects.push({ id: 'p3', key: 'p3', name: 'P3', private: true, members: [scope.memberId, 'm_guest'], lead: scope.memberId, teams: [], status: 'active', perms: {} });
+    doc.data.projects.push({
+      id: 'p3',
+      key: 'p3',
+      name: 'P3',
+      private: true,
+      members: [scope.memberId, 'm_guest'],
+      lead: scope.memberId,
+      teams: [],
+      status: 'active',
+      perms: {},
+    });
   });
   assert.equal(res.status, 200, `doc PUT ${res.status} ${JSON.stringify(res.data)}`);
   const refused = res.data.refused || [];
@@ -516,7 +530,10 @@ test('Red-LOW-02e [T-186-06] below-manager lead cannot add a guest whose existin
   );
   const projects = storedDoc(hidden.id).data.projects;
   assert.equal(projects.find(p => p.id === 'pv')?.members?.includes('m_guest2'), false, 'visible row stripped of the guest');
-  assert.ok(projects.find(p => p.id === 'ph'), 'hidden stored row untouched');
+  assert.ok(
+    projects.find(p => p.id === 'ph'),
+    'hidden stored row untouched',
+  );
   assert.equal(projects.find(p => p.id === 'ph')?.members?.includes('m_guest2'), true, 'guest keeps its hidden project');
 });
 
@@ -531,17 +548,39 @@ test('Red-LOW-02f [T-186-06] one PUT removing the guest from p1 while adding it 
     const p1 = doc.data.projects.find(p => p.id === 'p1');
     p1.members = p1.members.filter(x => x !== 'm_guest');
     doc.data.projects.find(p => p.id === 'p2').members.push('m_guest');
-    doc.data.projects.push({ id: 'p3', key: 'p3', name: 'P3', private: true, members: [scope.memberId, 'm_guest'], lead: scope.memberId, teams: [], status: 'active', perms: {} });
+    doc.data.projects.push({
+      id: 'p3',
+      key: 'p3',
+      name: 'P3',
+      private: true,
+      members: [scope.memberId, 'm_guest'],
+      lead: scope.memberId,
+      teams: [],
+      status: 'active',
+      perms: {},
+    });
   });
   assert.equal(res.status, 200, `doc PUT ${res.status} ${JSON.stringify(res.data)}`);
   const refused = res.data.refused || [];
-  assert.ok(refused.some(r => r.code === 'inviteGuestProjectSingle' && r.project === 'p2'), `expected single-refusal for p2, got ${JSON.stringify(refused)}`);
-  assert.ok(refused.some(r => r.code === 'inviteGuestProjectSingle' && r.project === 'p3'), `expected single-refusal for p3, got ${JSON.stringify(refused)}`);
-  assert.ok(refused.some(r => r.code === 'inviteGuestProjectRequired' && r.project === 'p1'), `expected required-refusal for p1, got ${JSON.stringify(refused)}`);
+  assert.ok(
+    refused.some(r => r.code === 'inviteGuestProjectSingle' && r.project === 'p2'),
+    `expected single-refusal for p2, got ${JSON.stringify(refused)}`,
+  );
+  assert.ok(
+    refused.some(r => r.code === 'inviteGuestProjectSingle' && r.project === 'p3'),
+    `expected single-refusal for p3, got ${JSON.stringify(refused)}`,
+  );
+  assert.ok(
+    refused.some(r => r.code === 'inviteGuestProjectRequired' && r.project === 'p1'),
+    `expected required-refusal for p1, got ${JSON.stringify(refused)}`,
+  );
   const projects = storedDoc(scope.id).data.projects;
   assert.ok(projects.find(p => p.id === 'p1')?.members?.includes('m_guest'), 'p1 restored — the post-revert scope is never empty');
   assert.equal(projects.find(p => p.id === 'p2')?.members?.includes('m_guest'), false, 'p2 stripped');
-  assert.ok(projects.find(p => p.id === 'p3'), 'p3 kept');
+  assert.ok(
+    projects.find(p => p.id === 'p3'),
+    'p3 kept',
+  );
   assert.equal(projects.find(p => p.id === 'p3')?.members?.includes('m_guest'), false, 'p3 stripped');
 });
 
@@ -617,11 +656,7 @@ test('Red-LOW-03c [T-186-11] doc-PUT removing a planted foreign record does not 
   });
   assert.equal(res.status, 200, `own-b removal PUT ${res.status} ${JSON.stringify(res.data)}`);
   await new Promise(r => setTimeout(r, 150));
-  assert.equal(
-    fs.existsSync(path.join(server.dataDir, 'files', id)),
-    true,
-    "removing a foreign record from B's doc must never unlink A's binary",
-  );
+  assert.equal(fs.existsSync(path.join(server.dataDir, 'files', id)), true, "removing a foreign record from B's doc must never unlink A's binary");
   void a;
 });
 

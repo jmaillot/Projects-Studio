@@ -2331,7 +2331,7 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
 
   // [Phase 186 LOW-03] Upload ownership binding: every actor — a file record
   // whose id is tagged for another workspace is refused and held.
-  for (const f of nextData.files) {
+  for (const f of Array.isArray(nextData.files) ? nextData.files : []) {
     if (!f || typeof f.id !== 'string' || foreignFileIds.has(f.id)) continue;
     if (!uploadOwnedBy(wsId, f.id)) {
       foreignFileIds.add(f.id);

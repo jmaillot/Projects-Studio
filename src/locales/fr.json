@@ -1861,6 +1861,7 @@
   "err.bodyTooLarge": "Corps de la requête trop volumineux",
   "err.uploadTooLarge": "Fichier trop volumineux",
   "err.fileNotFound": "Fichier introuvable",
+  "err.fileNotOwned": "Ce fichier appartient à un autre espace de travail",
   "err.invalidLogo": "Chargez une image png, jpg ou svg",
   "err.logoNotFound": "Logo introuvable",
   "err.invalidJson": "Corps JSON invalide",

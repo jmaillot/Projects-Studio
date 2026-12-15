@@ -1861,6 +1861,7 @@
   "err.bodyTooLarge": "Anfragekörper zu groß",
   "err.uploadTooLarge": "Datei zu groß",
   "err.fileNotFound": "Datei nicht gefunden",
+  "err.fileNotOwned": "Diese Datei gehört zu einem anderen Arbeitsbereich",
   "err.invalidLogo": "Laden Sie ein Bild im Format png, jpg oder svg hoch",
   "err.logoNotFound": "Logo nicht gefunden",
   "err.invalidJson": "Ungültiger JSON-Körper",

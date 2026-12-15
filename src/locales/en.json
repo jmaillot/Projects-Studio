@@ -1861,6 +1861,7 @@
   "err.bodyTooLarge": "Request body too large",
   "err.uploadTooLarge": "File too large",
   "err.fileNotFound": "File not found",
+  "err.fileNotOwned": "This file belongs to another workspace",
   "err.invalidLogo": "Upload a png, jpg or svg image",
   "err.logoNotFound": "Logo not found",
   "err.invalidJson": "Invalid JSON body",

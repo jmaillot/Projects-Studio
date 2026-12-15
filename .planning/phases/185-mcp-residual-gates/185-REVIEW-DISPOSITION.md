@@ -1,0 +1,23 @@
+---
+phase: 185-mcp-residual-gates
+recorded: 2026-12-15T12:20:00Z
+source: 185-REVIEW.md
+status: issues_found
+counts:
+  critical: 0
+  warning: 3
+  info: 2
+  total: 5
+---
+
+# Phase 185 — Review Finding Disposition
+
+One row per finding from `185-REVIEW.md` (commit `40568d68`). Default disposition: `open` — no REVIEW-FIX.md run in this phase, no prior dispositions to preserve.
+
+| Finding | Severity | Location | Summary | Disposition |
+|---------|----------|----------|---------|-------------|
+| WR-01 | warning | mcp.js:2633-2642, 2678-2687, 1786 | `visibleRow` reuses `readableProjectIds`, which excludes archived projects — activity/notifications/label counts silently drop archived-project history for all principals and drop unknown/deleted project ids while keeping unknown task ids (redactDoc parity divergence) | open |
+| WR-02 | warning | server.js:9562-9566 | Count-then-insert across two awaits — TOCTOU window; concurrent `POST /api/keys` can exceed the 64-key cap | open |
+| WR-03 | warning | src/actions/actions.js:2797 | `toast(tErr(res))` passes the result object instead of a code — `409 tooManyKeys` renders an empty toast; locale strings never reach the UI | open |
+| IN-01 | info | src/locales/*.json:1874 | `err.tooManyKeys` hardcodes "64" instead of interpolating `API_KEY_MAX_PER_USER` | open |
+| IN-02 | info | docs/MCP.md:1335 (+ EN/FR manuals) | Browser-route `409 tooManyKeys` placed inside the MCP endpoint error table | open |

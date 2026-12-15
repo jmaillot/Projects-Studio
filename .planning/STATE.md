@@ -6,14 +6,14 @@ current_phase: 186
 current_phase_name: Doc-PUT + Merge Integrity
 status: executing
 stopped_at: Phase 185 complete, ready to plan Phase 186
-last_updated: "2026-12-15T15:22:03.172Z"
+last_updated: "2026-12-15T16:47:18.020Z"
 last_activity: 2026-12-15
-last_activity_desc: Phase 185 complete, transitioned to Phase 186
-state_head: 4825d48320dbd68813eb28233d6d859b970a50a0
+last_activity_desc: Phase 186 execution started
+state_head: d7b0a2c126cd9cdf28d86f5e92413a560e097288
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 6
+  total_plans: 7
   completed_plans: 10
 ---
 
@@ -23,14 +23,14 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 185 — MCP Residual Gates
+**Current focus:** Phase 186 — Doc-PUT + Merge Integrity
 
 ## Current Position
 
 Phase: 186 (Doc-PUT + Merge Integrity) — READY TO EXECUTE
-Plan: Not started
+Plan: 1 of 4
 Status: Ready to execute
-Last activity: 2026-12-15 — Phase 185 complete, transitioned to Phase 186
+Last activity: 2026-12-15 — Phase 186 execution started
 
 ## Milestone Phases
 

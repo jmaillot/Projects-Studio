@@ -332,3 +332,64 @@ test('Control [T-185-01]: unknown/deleted task id in activity is kept for a memb
   const rows = data?.activity || [];
   assert.ok(rows.some(r => r.task === 't_ghost' && r.project === 'p_open' && r.at === 1), 'ghost-task row kept');
 });
+
+/* ------------------------- MED-03: session cap -------------------------- */
+/* Dedicated fresh plain server (own temp dir, stop + rm in finally) — the
+   cap cell spends 35 requests on keyA in one window, far below the 60/min
+   per-key rate limit but well past every other suite's usage; it must never
+   share a server (rate-limit budget + registry state are per server).
+   Rate budget on keyA: 32 initialize + 1 refusal + 1 DELETE + 1 re-init
+   = 35 of the 60/min per-key window. */
+test('Red-MED-03a [T-185-05] per-key session cap: 33rd initialize answers 429 JSON-RPC -32000 with no session header; another key still initializes; DELETE frees a slot', async () => {
+  const capDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-mcp-resid-cap-'));
+  let capServer;
+  try {
+    capServer = await startServer({ dataDir: capDir });
+    const owner = await login(capServer.base, 'owner@test.local', 'owner-password-1');
+    assert.equal(owner.status, 200, 'owner signs in');
+    const wss = await owner.client.get('/api/workspaces');
+    const wsId = wss.data.workspaces[0].id;
+
+    const keyA = (await owner.client.post('/api/keys', { label: 'cap-a', scope: 'write', workspaceId: wsId, days: 90 })).data.key;
+    const keyB = (await owner.client.post('/api/keys', { label: 'cap-b', scope: 'write', workspaceId: wsId, days: 90 })).data.key;
+    assert.ok(keyA && keyB, 'two write keys minted');
+
+    /* 32 x initialize on keyA — each 200 with a minted session id. */
+    const sessionIds = [];
+    for (let i = 0; i < 32; i++) {
+      const res = await mcpPost(capServer.base, keyA, { jsonrpc: '2.0', id: ++RPC_ID.n, method: 'initialize', params: INIT_PARAMS }, null);
+      assert.equal(res.status, 200, `initialize #${i + 1} succeeds`);
+      const sid = res.headers.get('mcp-session-id');
+      assert.ok(sid, `initialize #${i + 1} mints a session id`);
+      sessionIds.push(sid);
+    }
+
+    /* The 33rd on keyA — the cap bite. Distinct from the rate-limit 429:
+       JSON-RPC error body (code -32000), NO mcp-session-id header. */
+    const over = await mcpPost(capServer.base, keyA, { jsonrpc: '2.0', id: ++RPC_ID.n, method: 'initialize', params: INIT_PARAMS }, null);
+    assert.equal(over.status, 429, '33rd initialize is refused with 429');
+    const body = await over.json();
+    assert.equal(body.error?.code, -32000, 'JSON-RPC error code -32000 (not the mcpTooManyRequests shape)');
+    assert.equal(body.error?.message, 'Too many MCP sessions for this API key');
+    assert.equal(over.headers.get('mcp-session-id'), null, 'no session minted on refusal');
+
+    /* Per-key, never global: a second key still initializes. */
+    const other = await mcpPost(capServer.base, keyB, { jsonrpc: '2.0', id: ++RPC_ID.n, method: 'initialize', params: INIT_PARAMS }, null);
+    assert.equal(other.status, 200, 'another key still initializes (per-key cap, not global)');
+    assert.ok(other.headers.get('mcp-session-id'), 'the other key mints a session');
+
+    /* DELETE one of keyA's sessions → 200, then a fresh initialize on keyA
+       succeeds again — the freed slot is reusable. */
+    const del = await fetch(`${capServer.base}/mcp`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${keyA}`, 'mcp-session-id': sessionIds[0] },
+    });
+    assert.equal(del.status, 200, 'DELETE closes one of keyA sessions');
+    const reinit = await mcpPost(capServer.base, keyA, { jsonrpc: '2.0', id: ++RPC_ID.n, method: 'initialize', params: INIT_PARAMS }, null);
+    assert.equal(reinit.status, 200, 'fresh initialize succeeds after DELETE freed a slot');
+    assert.ok(reinit.headers.get('mcp-session-id'), 'the freed slot mints a session again');
+  } finally {
+    await capServer?.stop();
+    fs.rmSync(capDir, { recursive: true, force: true });
+  }
+});

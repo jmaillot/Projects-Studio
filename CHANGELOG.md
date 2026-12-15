@@ -5,6 +5,8 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.29.6] — 2026-12-15 — phase 185 MCP residual gates: archived-workspace freeze (MED-01), projection redaction (MED-02), session/key caps + tooManyKeys (MED-03)
+
 ## [3.29.4] — 2026-12-15 — v3.29 campaign residue hardening: phase 184, residual disposition closure
 
 - Phase 184 — Campaign Residue Hardening (SEC-04/SEC-05 extensions): logo GET read path refuses symlinks planted inside `logos/` (lstat + realpath containment, then `O_NOFOLLOW` fd-open streaming — the read can never serve bytes from outside `LOGOS_DIR`); MCP content writes re-check the project tier INSIDE the committing transaction against the tx-fresh doc with live-project resolution (181 IN-02 fail-open window closed); workspace-deletion logo capture moved into the committed transaction (182 IN-02 orphan race closed); `create_tasks` evaluates the tier once per distinct project (181 IN-01).

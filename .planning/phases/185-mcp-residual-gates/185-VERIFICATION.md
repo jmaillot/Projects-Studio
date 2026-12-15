@@ -140,3 +140,13 @@ No gaps. All MED-01, MED-02 and MED-03 must-haves (slim select + session cap 32 
 
 _Verified: 2026-12-15T12:17:00Z_
 _Verifier: the agent (gsd-verifier)_
+
+## Re-verification note — 2026-12-15 (post code-review --fix)
+
+Covered source changed after the original verification run (WR-01 fix `40f76796`, WR-02 `4d1e1b02`, WR-03 `e3a9863c`), triggering stale re-verification. Targeted re-check:
+
+- WR-01 corrected MED-02 semantics: hidden set is now `canReadProject`-only (no archived term) via `hiddenProjectIds`/`hiddenRowFilter` (mcp.js:646-660, applied at :1823/:2674/:2710) — hidden-private rows still undisclosed to members; archived-project history and unknown/deleted ids retained per redactDoc parity. The original MED-02 must-have (hidden rows absent for the member actor) still holds; 5 new cells pin the corrected behavior, admin residue cell untouched.
+- WR-02: cap count+insert atomicized (db.tx + per-user mint mutex); 409 semantics unchanged.
+- WR-03: UI-only toast fix; no server behavior change.
+
+Suites re-run post-fix: mcp-residual-gates + mcp-gates + mcp.test + mcp-ops = **159 pass / 0 fail** (exit 0). Verdict unchanged: **passed**.

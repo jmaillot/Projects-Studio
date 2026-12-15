@@ -23,7 +23,7 @@
 
 - Phase 185: MCP Residual Gates
   - [x] 185-01-PLAN.md — Archived-workspace gate (MED-01), projection redaction (MED-02), slim authenticate select (MED-03 slim)
-  - [ ] 185-02-PLAN.md — Per-key session cap + per-user API-key cap + locales (MED-03), docs MCP + EN/FR wiki lockstep
+  - [x] 185-02-PLAN.md — Per-key session cap + per-user API-key cap + locales (MED-03), docs MCP + EN/FR wiki lockstep
 
 ## Phase Details
 
@@ -33,7 +33,7 @@
 **Depends on**: Phase 181 (MCP gate alignment — prior parity work on the same surface)
 **Requirements**: MED-01, MED-02, MED-03 (SEC-06)
 **Success Criteria**: 1. A bearer key for a member of an archived workspace gets the same freeze behavior on MCP reads/writes as the REST funnel (MED-01). 2. Hidden-private-project rows are absent or redacted from `list_activity` / `list_notifications` / `list_labels` projections — redactDoc parity with the browser read path (MED-02). 3. The session registry no longer retains full workspace-document copies per initialize, and a session/API-key cap bounds registry growth (MED-03). 4. Named regression tests fail pre-fix and pass post-fix for each finding.
-**Plans**: 1/2 plans executed — 185-01 (MED-01 + MED-02 + slim select), 185-02 (session/key caps + docs)
+**Plans**: 2/2 plans executed — 185-01 (MED-01 + MED-02 + slim select), 185-02 (session/key caps + docs)
 
 ### Phase 186: Doc-PUT + Merge Integrity
 

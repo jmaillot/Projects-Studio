@@ -188,3 +188,147 @@ test('MED-03 [T-185-01] static pin: authenticate selects id, slug, name, color, 
      is retained (no document copy reaches the registry entry). */
   assert.ok(src.includes('sessions.set(session, { ctx, scope: ctx.scope'), 'registry entry stores ctx directly (slim ctx.ws retained)');
 });
+
+/* ------------------ MED-02: shared projection fixture ------------------- */
+/* A lazily-shared, NEVER-archived fixture server for the projection-redaction
+   cells. Pre-boot patch seeds the raw stored rows in stored order (newest
+   first) — the order matters for the limit-before-filter pin:
+   activity: a_hidden(at 4, p_hidden) → a_taskonly(at 3, project null,
+   task t_hidden) → a_visible(at 2, p_open) → a_ghost(at 1, unknown task id,
+   p_open). notifs: n_hidden(at 4) → n_taskonly(at 3, project null) →
+   n_visible(at 1). Labels: t_mshare (p_membershare, visible to m_plain) and
+   t_hidden (p_hidden) both carry ['security']; t_open carries []. */
+let server;
+let tempDir;
+const keys = {}; // mid → { key, session }
+
+const seedProjections = dbPath => {
+  const db = new DatabaseSync(dbPath);
+  try {
+    const row = db.prepare('select doc from workspaces where id = ?').get(VIS_WS.id);
+    const doc = JSON.parse(row.doc);
+    doc.data.activity = [
+      { verb: 'updated', by: 'm_admin', task: 't_hidden', project: 'p_hidden', at: 4 },
+      { verb: 'commented', by: 'm_admin', task: 't_hidden', project: null, at: 3 },
+      { verb: 'updated', by: 'm_plain', task: 't_open', project: 'p_open', at: 2 },
+      { verb: 'updated', by: 'm_admin', task: 't_ghost', project: 'p_open', at: 1 },
+    ];
+    doc.data.notifs = [
+      { to: 'u_plain', type: 'mention', task: 't_hidden', project: 'p_hidden', snippet: 'secret hidden', at: 4 },
+      { to: 'u_plain', type: 'mention', task: 't_hidden', project: null, snippet: 'secret task only', at: 3 },
+      { to: 'u_plain', type: 'mention', task: 't_open', project: 'p_open', snippet: 'open hello', at: 1 },
+    ];
+    const task = id => doc.data.tasks.find(t => t.id === id);
+    task('t_mshare').labels = ['security'];
+    task('t_hidden').labels = ['security'];
+    task('t_open').labels = [];
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), VIS_WS.id);
+  } finally {
+    db.close();
+  }
+};
+
+before(async () => {
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-mcp-resid-proj-'));
+  createVisibilityFixtureDb(tempDir);
+  seedProjections(path.join(tempDir, 'projects.db'));
+  server = await startServer({ dataDir: tempDir });
+  for (const [mid, email] of [['m_plain', 'plain@visfix.local'], ['m_admin', 'admin@visfix.local']]) {
+    const session = await login(server.base, email, VIS_PASSWORD);
+    assert.equal(session.status, 200, `${mid} signs in`);
+    const keyRes = await session.client.post('/api/keys', { label: `resid-${mid}`, scope: 'write', workspaceId: VIS_WS.id, days: 90 });
+    assert.equal(keyRes.status, 201, `${mid} mints a write key`);
+    const key = keyRes.data.key;
+    const init = await rpc(server.base, key, 'initialize', INIT_PARAMS, null);
+    assert.equal(init.status, 200, `${mid} handshake succeeds`);
+    await mcpPost(server.base, key, { jsonrpc: '2.0', method: 'notifications/initialized' }, init.session);
+    keys[mid] = { key, session: init.session };
+  }
+});
+
+after(async () => {
+  await server?.stop();
+  if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+const proj = (mid, name, args = {}) => callTool(server.base, keys[mid], name, args);
+
+/* list_activity rows expose no `id` — identify rows by seeded distinguishing
+   fields (task/project/at). list_notifications seeds carry no ids either —
+   identify by snippet/task/at. */
+
+test('Red-MED-02a [T-185-01]: list_activity drops hidden-project rows AND task-only hidden rows for a member', async () => {
+  const { isError, data } = await proj('m_plain', 'list_activity', { limit: 100 });
+  assert.equal(isError, false);
+  const rows = data?.activity || [];
+  assert.ok(rows.some(r => r.task === 't_open' && r.project === 'p_open' && r.at === 2), 'visible row present');
+  assert.ok(!rows.some(r => r.at === 4), 'hidden-project row (at 4) dropped');
+  assert.ok(!rows.some(r => r.at === 3), 'task-only hidden row (at 3, project null) dropped');
+  assert.ok(!rows.some(r => r.project === 'p_hidden'), 'no p_hidden project field anywhere');
+  assert.ok(!rows.some(r => r.task === 't_hidden'), 'no t_hidden task field anywhere');
+  const s = JSON.stringify({ isError, data });
+  assert.ok(!s.includes('p_hidden'), 'serialized response free of p_hidden');
+  assert.ok(!s.includes('t_hidden'), 'serialized response free of t_hidden');
+});
+
+test('Red-MED-02b [T-185-01]: list_activity filters BEFORE the limit slice — a hidden row never consumes the limit slot', async () => {
+  const { isError, data } = await proj('m_plain', 'list_activity', { limit: 1 });
+  assert.equal(isError, false);
+  const rows = data?.activity || [];
+  assert.equal(rows.length, 1, 'exactly one row');
+  assert.equal(rows[0].task, 't_open');
+  assert.equal(rows[0].project, 'p_open');
+  assert.equal(rows[0].at, 2, 'the FIRST VISIBLE row — the stored newest row is hidden and must not take the slot');
+});
+
+test('Red-MED-02c [T-185-01]: list_notifications drops hidden-project and task-only hidden rows; limit 1 returns the visible row', async () => {
+  const { isError, data } = await proj('m_plain', 'list_notifications', { limit: 100 });
+  assert.equal(isError, false);
+  const rows = data?.notifications || [];
+  assert.ok(rows.some(r => r.snippet === 'open hello' && r.task === 't_open' && r.project === 'p_open'), 'visible notification present');
+  assert.ok(!rows.some(r => r.snippet === 'secret hidden'), 'hidden-project snippet dropped');
+  assert.ok(!rows.some(r => r.snippet === 'secret task only'), 'task-only hidden snippet dropped');
+  assert.ok(!rows.some(r => r.at === 4), 'no at-4 row');
+  assert.ok(!rows.some(r => r.at === 3), 'no at-3 row');
+  const s = JSON.stringify({ isError, data });
+  assert.ok(!s.includes('secret hidden'), 'serialized response free of secret hidden');
+  assert.ok(!s.includes('secret task only'), 'serialized response free of secret task only');
+  const one = await proj('m_plain', 'list_notifications', { limit: 1 });
+  const oneRows = one.data?.notifications || [];
+  assert.equal(oneRows.length, 1, 'exactly one row at limit 1');
+  assert.equal(oneRows[0].snippet, 'open hello', 'the visible row — a hidden row must not consume the limit slot');
+});
+
+test('Red-MED-02d [T-185-01]: list_labels counts only over visibleTasks for a member', async () => {
+  const { isError, data } = await proj('m_plain', 'list_labels', {});
+  assert.equal(isError, false);
+  const security = (data?.labels || []).find(l => l.id === 'security');
+  assert.ok(security, 'security label in catalog');
+  assert.equal(security.count, 1, 'only t_mshare counts — the hidden task must not be tallied');
+});
+
+/* Positive/residue cells — pass pre- AND post-fix. */
+
+test('Residue [T-185-01]: m_admin list_labels security count is 2 — admin mirror drift pinned, NOT browser parity', async () => {
+  /* canReadProject grants admins/owners everything (pinned drift,
+     test/mcp.test.mjs:1367-1376) — do NOT assert browser parity for admins. */
+  const { isError, data } = await proj('m_admin', 'list_labels', {});
+  assert.equal(isError, false);
+  const security = (data?.labels || []).find(l => l.id === 'security');
+  assert.equal(security?.count, 2, 'admin sees both labelled tasks (documented mirror residue)');
+});
+
+test('Control [T-185-01]: m_plain get_task on a hidden task answers the not-found shape (pre-fix parity control)', async () => {
+  const { isError, text } = await proj('m_plain', 'get_task', { id: 't_hidden' });
+  assert.equal(isError, true, 'hidden task refuses');
+  assert.equal(text, 'Task not found: t_hidden', 'hidden ≡ nonexistent — existing refusal text');
+});
+
+test('Control [T-185-01]: unknown/deleted task id in activity is kept for a member (redactDoc parity)', async () => {
+  /* t_ghost has no stored task row — hiddenTaskIds only covers tasks whose
+     stored project is hidden, so an unknown id is NOT dropped. */
+  const { isError, data } = await proj('m_plain', 'list_activity', { limit: 100 });
+  assert.equal(isError, false);
+  const rows = data?.activity || [];
+  assert.ok(rows.some(r => r.task === 't_ghost' && r.project === 'p_open' && r.at === 1), 'ghost-task row kept');
+});

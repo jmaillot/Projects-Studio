@@ -259,10 +259,10 @@ if (match) {
 
 Step 2.6: SKIPPED — no external dependencies; Node stdlib only, tests via `node --test` (already the project runner).
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Stage-1 IP budget size** (discretion): shared-NAT false positives vs flood protection. Recommendation: keep per-attempt max modest for the account key (existing 5–10 style) and slightly higher for the IP key (e.g., 10 in 15 min), matching existing windows.
-2. **Where the MED-06 test lives** — new file vs section in an existing bootstrap/auth test file; planner picks by existing file conventions.
+1. **Stage-1 IP budget size** — RESOLVED: Plan 01 Task 2 fixes the account key budget at the existing per-attempt style and the IP key at 10 attempts / 15 min (budget size is planner discretion under D-01's key-shape decision; no locked value).
+2. **Where the MED-06 test lives** — RESOLVED: Plan 02 Task 1 creates a new file `test/bootstrap-stamp.test.mjs`, matching the project's one-suite-per-surface test convention.
 
 ## Sources
 

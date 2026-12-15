@@ -491,32 +491,33 @@ import { startServer, signup, login, client, withDb } from './helpers/server.mjs
 | A7 | Existing suites that forge `by` (`push-server`, `notif-i18n`, `digest` SC-3, `email-outbox` e2e) may be updated as intentional contract updates rather than treated as regressions. | Pitfall 2 | If those tests are considered frozen contract, MED-04 cannot be implemented as specified without conflicts; raise to user. |
 | A8 | MCP `send_notification` (`type: 'note'`, honest `by` via T-126-06) and server reminder rows (`by: null`) are out of MED-04's coercion scope and remain valid. | Pattern 3 / Pitfall 8 | If MCP or reminder paths route through the same merge and get coerced, sender fields could change (`note` by owner is already honest; reminder rows bypass doc-PUT) — verify tests `test/mcp.test.mjs` and `test/due-reminders.test.mjs` after fix. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **MED-04 mismatch policy — coerce vs. refuse?**
    - What we know: success criterion says "Sender/origin fields on notifications produced via doc-PUT are server-derived; client-supplied values cannot forge attribution." Coercion satisfies this and preserves client feature behavior; refusal/drop also satisfies it but breaks more fixtures and may surprise clients that persist a stale `by`.
    - What's unclear: whether the owner expects a visible refusal when a client attempts forgery (audit sketch kept the possibility of validation/refusal).
-   - Recommendation: coerce (server-derived `by = actor`) + pin existing rows; add a named regression test asserting forged `by` never reaches the stored row or fan-out.
+   - RESOLVED: coerce (server-derived `by = actor`) + pin existing rows; add a named regression test asserting forged `by` never reaches the stored row or fan-out.
 
 2. **LOW-03 — prefix binding vs. `uploads` table / strict legacy handling**
    - What we know: an `uploads` table has high blast radius across schema mirror/backup/restore tests; prefix binding is zero-DDL and leaves legacy/unprefixed ids accepted.
    - What's unclear: whether the security bar requires rejecting legacy ids too.
-   - Recommendation: prefix binding + legacy allowance now (documented assumption A2); if strictness is required, schedule the DDL/ledger migration as a follow-up with restore support.
+   - RESOLVED: prefix binding + legacy allowance now (documented assumption A2, residual explicitly acknowledged — pre-fix bare-UUID uploads stay cross-workspace readable/unlinkable until re-uploaded); if strictness is required, schedule the DDL/ledger migration as a follow-up with restore support.
 
 3. **LOW-02 — refusal payload shape / correlation**
    - What we know: validator returns `{ code, message }` and refusals log/use `{ code, project }`. Reverting membership changes needs a deterministic choice when multiple projects change in one PUT.
    - What's unclear: whether the client needs to know which guest/project was refused (refusal object could include `member` id).
-   - Recommendation: include `project` at minimum and optionally `member` (the guest id); keep codes `inviteGuestProjectSingle`/`inviteGuestProjectRequired`.
+   - RESOLVED: include `project` at minimum and optionally `member` (the guest id); keep codes `inviteGuestProjectSingle`/`inviteGuestProjectRequired`. The plans adopt `{ code, project }` only (deduped per `code:project`); scope sets are computed from the full stored/next project lists (never `hiddenProjects`-filtered) and post-revert scope is never empty.
 
 4. **MED-04 ↔ MED-08 boundary (Phase 188)**
    - What we know: merge-level attribution fixes the doc-PUT source of forged push sender names; phase 188 still owns push hygiene findings (`MED-07`, `MED-08`, `LOW-05..08`).
    - What's unclear: whether phase 188 expects to also patch `sendPushFor` sender resolution redundantly.
-   - Recommendation: document phase 186 as closing the doc-PUT attribution source; phase 188 may add push-time hardening but should not duplicate merge logic.
+   - RESOLVED: document phase 186 as closing the doc-PUT attribution source; phase 188 may add push-time hardening but should not duplicate merge logic.
 
 5. **Docs lockstep scope**
    - What we know: no existing doc page specifies doc-PUT/merge integrity; wiki EN/FR pairs exist for `members-roles.md` and `notifications-inbox.md`; `DEPLOY.md` sections are numbered/pinned by wiki validation.
    - What's unclear: whether a DEPLOY security note is expected in addition to wiki updates.
-   - Recommendation: update the EN/FR wiki pairs (members-roles guest scope + allowInviteGuests admin-only; notifications-inbox sender attribution); skip DEPLOY.md unless planning decides otherwise (keeps section numbering tests untouched).
+   - RESOLVED: update the EN/FR wiki pairs (members-roles guest scope + allowInviteGuests admin-only; notifications-inbox sender attribution); skip DEPLOY.md unless planning decides otherwise (keeps section numbering tests untouched).
+
 ## Environment Availability
 
 | Dependency | Required By | Available | Version | Fallback |

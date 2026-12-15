@@ -25,7 +25,7 @@ tag push, no image is published to `ghcr.io/jmaillot/projects-studio`.
    - Never reuse or move an existing tag. If the intended tag already exists,
      go to the next free number.
 
-3. Tag the commit that was pushed (not an older one):
+3. Tag the commit that was pushed (not an older one). **Always tag by explicit SHA, never by `HEAD~1`/relative refs** — a relative ref silently tags the wrong commit if any docs/state commit landed after the release commit, producing a ghost CI run (v3.29.4 precedent, 2026-12-15):
 
    ```
    git tag -a vX.Y.Z -m "<one-line summary of what shipped>" <commit-sha>

@@ -1,16 +1,19 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-15 — milestone v3.29 Security High Fixes shipped (phases 179–184)*
+*Last updated: 2026-12-15 — milestone v3.30 SEC-06+ Medium/Low Campaign started*
 
-## Current Milestone: none — ready for /gsd-new-milestone
+## Current Milestone: v3.30 SEC-06+ Medium/Low Campaign
+
+**Goal:** Close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (9 medium + 11 low) across 5 surfaces — MCP residual gates, doc-PUT/merge integrity, auth surfaces, push/email hygiene, upload/timer cleanup — each with a regression test that fails without the fix, closing with zero confirmed findings left.
+
+**Evidence:** `~/security-audit-skill/Projects-Studio/run-1/` (`REPORT.md`, `FINDINGS-DETAIL.md`). v3.29 already closed 2 of the 22 confirmed pool rows (`create_task.content-write-skips-project-perm-tier` → phase 181, `data.logo-unpinned` → phase 182); the 20 remaining are this milestone's scope. Requirements: SEC-06..10 in [REQUIREMENTS.md](REQUIREMENTS.md).
 
 **Shipped (prior): v3.29 Security High Fixes (2026-12-15)** — 6 phases (179–184), 9 plans, releases `v3.29.3` + `v3.29.4`. Fixed every confirmed finding of security audit `projects-studio-run-1`: SEC-01 backup scope filtering (credential tables leave workspace/project-scope archives), SEC-02 restore containment (write + read paths behind the `blobRowShape` single-gate contract), SEC-03/04 MCP gate alignment (visibility + manager gates, `projectPermFor` content tiers, in-transaction re-checks), SEC-05 logo unlink containment (single `containedLogoPath` resolver, doc-PUT server-ownership, GET read-path symlink containment with `O_NOFOLLOW` fd streaming). Final state: `threats_open: 0` on all six phase registers, every disposition closed, semgrep re-sweep clean, suite **3721 tests / 3687 pass / 0 fail / 34 skipped**, image `ghcr.io/jmaillot/projects-studio:v3.29.4`. Full record: [milestones/v3.29-ROADMAP.md](milestones/v3.29-ROADMAP.md).
 
-**Standing candidates after v3.29:**
-- **SEC-06+ backlog** — 11 medium + 11 low confirmed audit findings, 8 `needs-validation` leads (deployment-sensitive; `NEEDS-VALIDATION.md`) — owner re-raises to promote.
+**Standing candidates after v3.30:**
+- **Needs-validation leads** — 8 deployment-sensitive leads (XFF throttle key, oidcStart redirect_uri, pgTx semantics, revision-guard atomicity, buildGateRow, trust-proxy compose, member-color style, webhook claim overlap) — parked pending owner deployment observations or a PostgreSQL-capable environment.
 - **Honest carried negatives** — FLK-03 (terminal bounded negative; same-signature red reopens with fresh evidence), D89-01 (record-only; fresh owner decision to reopen).
 - **Audit hygiene reminders** — knip one-shot at next milestone boundary; semgrep after touching the security surface (`server.js`, `oidc.js`, `totp.js`, `pass-token.mjs`, `webhook-*.js`, `mailer.js`).
-- v3.17 wiki debt and v3.18 accepted eslint errors remain historical candidates if owner re-raises them.
 
 ### Previous milestone — v3.28 (2026-12-13)
 
@@ -18,7 +21,7 @@
 
 ## Next Milestone Goals
 
-**To be defined** — run `/gsd-new-milestone`. Owner routing candidates at next milestone start (see "Standing candidates after v3.29" above): SEC-06+ backlog promotion, needs-validation leads, or fresh feature work.
+**v3.30 scope (defined):** SEC-06 MCP residual gates → SEC-07 doc-PUT/merge integrity → SEC-08 auth surfaces → SEC-09 push/email hygiene → SEC-10 upload/timer cleanup → campaign close. Full requirement text in [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Milestone v3.23 Leftovers Sweep — SHIPPED (2026-12-07)
 

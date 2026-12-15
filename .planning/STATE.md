@@ -1,10 +1,10 @@
 ---
 gsd_state_version: "1.0"
-milestone: none (v3.29 shipped — next milestone not yet defined)
+milestone: v3.30
 milestone_name: Security High Fixes
 current_phase: 184
 status: completed
-stopped_at: Milestone v3.29 archived — ready for /gsd-new-milestone
+stopped_at: Milestone v3.30 defined — requirements + roadmap set, ready for /gsd-plan-phase 185
 last_updated: "2026-12-15T10:23:55.772Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 184-campaign-residue-hardening complete

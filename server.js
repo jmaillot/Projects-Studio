@@ -15621,6 +15621,51 @@ function containedLogoPath(file) {
   return path.dirname(p) === LOGOS_DIR ? p : null;
 }
 
+/* [Phase 184, T-184-01, 182 WR-02] GET-only READ variant. containedLogoPath
+   stays the single pure-string PATH resolver for every consumer — no lstat
+   there, so the unlink sites (:10295 governance, :13777 owner delete,
+   :15668 replace-unlink, :15733 logo delete) keep their exact semantics
+   (a refused-unlink of a planted symlink removes the link itself at most).
+   The SERVE path additionally refuses:
+   (a) a symlink planted inside logos/ (lstat) — it must not redirect the
+       byte read outside LOGOS_DIR;
+   (b) any path whose REAL location escapes the REAL LOGOS_DIR (realpath
+       both sides — a symlinked LOGOS_DIR itself cannot smuggle a target
+       in either).
+   All failures return null → the GET route answers the identical
+   404 logoNotFound (no oracle), never a sanitized rewrite. */
+function containedReadableLogoPath(file) {
+  const p = containedLogoPath(file);
+  if (!p) return null;
+  try {
+    if (fs.lstatSync(p).isSymbolicLink()) return null;
+    const real = fs.realpathSync(p);
+    const root = fs.realpathSync(LOGOS_DIR);
+    if (real !== root && !real.startsWith(root + path.sep)) return null;
+    return real;
+  } catch {
+    return null;
+  }
+}
+
+/* [Phase 184] Refusal class for a refused logo READ — the WR-01 sibling of
+   refusedLogoFileShape: a shape CLASS only (symlink / outside-root), never
+   the raw value. Recomputed on the refusal path only; the serve path never
+   pays for it. */
+function refusedLogoReadShape(file) {
+  const p = containedLogoPath(file);
+  if (!p) return 'non-contained-name';
+  try {
+    if (fs.lstatSync(p).isSymbolicLink()) return 'symlink';
+    const real = fs.realpathSync(p);
+    const root = fs.realpathSync(LOGOS_DIR);
+    if (real !== root && !real.startsWith(root + path.sep)) return 'outside-root';
+    return 'other';
+  } catch {
+    return 'unreadable';
+  }
+}
+
 /* WR-01 (Phase 182): a refused logo.file is UNTRUSTED attacker/legacy input,
    so the audit line logs only a shape descriptor (length + traversal class) —
    never the raw value, which may carry control characters or log-injection
@@ -15685,15 +15730,25 @@ async function handleLogoGet(req, res, slug) {
   const ws = await wsBySlug(slug);
   const logo = ws ? docLogo(ws) : null;
   /* T-43-06 (SEC-05): the stored id never builds a path outside LOGOS_DIR —
-     the single containedLogoPath resolver is the one mechanism for every
-     logo.file consumer, GET included. */
+     containedLogoPath remains the single pure-string PATH resolver for every
+     logo.file consumer, unlink sites included (no lstat there — refused-unlink
+     semantics unchanged). The GET route ADDITIONALLY resolves through the
+     read variant (T-184-01, 182 WR-02): a symlink planted inside logos/ must
+     not redirect the byte read — the refusal answers the identical 404
+     logoNotFound with a WR-01 shape-class audit line, and a target outside
+     LOGOS_DIR survives byte-identical. */
   const file = logo?.file ? containedLogoPath(logo.file) : null;
   if (!ws || !logo || !LOGO_MIME[logo.ext] || !file) {
     return fail(res, 404, 'logoNotFound', 'Logo not found');
   }
+  const readableFile = containedReadableLogoPath(logo.file);
+  if (!readableFile) {
+    logWarn(`SEC-05: refused logo read (${refusedLogoReadShape(logo.file)}) for workspace (slug: ${slug})`);
+    return fail(res, 404, 'logoNotFound', 'Logo not found');
+  }
   let stat = null;
   try {
-    stat = fs.statSync(file);
+    stat = fs.statSync(readableFile);
   } catch {
     /* fall through to the 404 */
   }
@@ -15710,7 +15765,7 @@ async function handleLogoGet(req, res, slug) {
   if (logo.ext === 'svg') headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
   res.writeHead(200, headers);
   if (req.method === 'HEAD') return res.end();
-  const stream = fs.createReadStream(file);
+  const stream = fs.createReadStream(readableFile);
   stream.on('error', () => res.destroy());
   stream.pipe(res);
 }

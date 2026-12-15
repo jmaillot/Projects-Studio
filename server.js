@@ -2360,6 +2360,12 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
       p.teams = prev.teams;
       p.allowInviteGuests = prev.allowInviteGuests;
     }
+    // [Phase 186 LOW-01] allowInviteGuests is admin/owner-owned: a plain-member
+    // lead or creator can never flip it through the doc PUT. Absent = OFF.
+    if (!isWorkspaceManager) {
+      if (prev) p.allowInviteGuests = prev.allowInviteGuests;
+      else delete p.allowInviteGuests;
+    }
     /* ===================================================================
      [Phase 143, 143-01 T2] Structural-deletion scan — BEFORE the project
      merge (which discards absent stored projects wholesale). A stored

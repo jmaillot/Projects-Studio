@@ -7,6 +7,7 @@ status: draft
 nyquist_compliant: false
 wave_0_complete: false
 created: "2026-12-15"
+reconciled: "2026-12-15 — task IDs reconciled to plans 187-01/02/03 (waves 1/2/3, sequential on shared server.js)"
 ---
 
 # Phase 187 — Validation Strategy
@@ -40,10 +41,13 @@ created: "2026-12-15"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 187-01-01 | 01 | 1 | MED-05 | T-187-01 | Login throttle keyed by account id + stage-1 IP budget; varying email cannot mint fresh scrypt work | unit/integration | `node --test test/login-throttle.test.mjs` | ❌ W0 | ⬜ pending |
-| 187-01-02 | 01 | 1 | MED-06 | T-187-02 | `stampInstanceAdmin` refuses unverified-identity operator stamp, names reason, boot continues | unit/integration | `node --test test/bootstrap-stamp.test.mjs` | ❌ W0 | ⬜ pending |
-| 187-01-03 | 01 | 1 | LOW-04 | T-187-03 | Recovery codes: per-code scrypt salt, burn via conditional `UPDATE ... WHERE id = ? AND used_at IS NULL`, legacy sha256 rows still verifiable | unit/integration | `node --test test/recovery-hash.test.mjs` | ❌ W0 | ⬜ pending |
-| 187-0X-XX | XX | N | SEC-08 | — | Full-suite regression gate on auth-adjacent suites | full suite | `npm test` | ✅ | ⬜ pending |
+| 187-01-T1 | 01 | 1 | MED-05 | T-187-01 | Red-first throttle regression: varied-email flood exhausts shared IP budget (fails pre-fix) | unit/integration | `node --test --test-reporter=tap test/login-throttle.test.mjs` | ❌ W0 | ⬜ pending |
+| 187-01-T2 | 01 | 1 | MED-05 | T-187-01/T-187-02 | Two-stage throttle live: `login-ip\|` + `login-acct\|` keys, both cleared on success, 2FA clears neither | unit/integration | `node --test test/login-throttle.test.mjs` | ❌ W0 | ⬜ pending |
+| 187-02-T1 | 02 | 2 | MED-06 | T-187-03 | Red-first boot refusal: password-only ADMIN_EMAIL not stamped (fails pre-fix) | unit/integration | `node --test --test-reporter=tap test/bootstrap-stamp.test.mjs` | ❌ W0 | ⬜ pending |
+| 187-02-T2 | 02 | 2 | MED-06 | T-187-03 | Gate live: refusal names reason (D-114 fallback), OIDC-linked match stamped, boot continues | unit/integration | `node --test test/bootstrap-stamp.test.mjs` | ❌ W0 | ⬜ pending |
+| 187-03-T1 | 03 | 3 | LOW-04 | T-187-04 | Red-first: hashRecoveryCode scrypt$ format, per-code salt uniqueness, legacy sha256 verify (fails pre-fix) | unit | `node --test --test-reporter=tap test/recovery-hash.test.mjs` | ❌ W0 | ⬜ pending |
+| 187-03-T2 | 03 | 3 | LOW-04 | T-187-04/T-187-05 | Rotation inserts salted; burn by row id with `used_at IS NULL`; tfa-* suites green | unit/integration | `node --test test/recovery-hash.test.mjs test/tfa-login.test.mjs test/tfa-recovery-regen.test.mjs test/tfa-enrollment.test.mjs` | ⚠️ 1 new + 3 existing | ⬜ pending |
+| 187-03-T3 | 03 | 3 | SEC-08 | — | Full-suite phase gate | full suite | `npm test` + `npm run format:check` | ✅ | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 

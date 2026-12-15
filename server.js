@@ -7539,6 +7539,26 @@ function readJson(req) {
 }
 
 /* -------------------------------- API ---------------------------------- */
+/* [185-REVIEW WR-02] Same-process mint serialization for POST /api/keys:
+   a per-user promise-chain mutex so two concurrent key-creation requests can
+   never both observe the same live-key count. The count-and-insert itself
+   also runs inside ONE dbTx (begin-immediate queue on SQLite; one checked-out
+   client on pg), so the check and the mint commit together. Multi-process pg
+   deployments remain out of scope for this in-process guard — the dbTx still
+   narrows the window to same-client statements there. */
+const apiKeyMintTails = new Map();
+function withApiKeyMintLock(userId, fn) {
+  const tail = (apiKeyMintTails.get(userId) || Promise.resolve()).then(fn, fn);
+  apiKeyMintTails.set(
+    userId,
+    tail.then(
+      () => {},
+      () => {},
+    ),
+  );
+  return tail;
+}
+
 async function handleApi(req, res, url) {
   const { pathname } = url;
   const method = req.method;
@@ -9558,22 +9578,37 @@ async function handleApi(req, res, url) {
     /* [Phase 185, MED-03, T-185-06] Per-user active-key cap — AFTER the
        validation/membership guards (400/403 stay first), BEFORE minting.
        Live = not revoked and not expired; the existing api_keys_user index
-       covers the count. Revoking (or expiry) frees a slot; no DDL. */
-    const liveKeys = await db.get('select count(*) as n from api_keys where user_id = ? and revoked_at is null and expires_at > ?', [user.id, now()]);
-    if (liveKeys.n >= API_KEY_MAX_PER_USER) return fail(res, 409, 'tooManyKeys', `At most ${API_KEY_MAX_PER_USER} active API keys per account`);
-    const { key, prefix, hash } = generateApiKey();
-    const id = uid();
-    await db.run('insert into api_keys (id, user_id, workspace_id, label, key_hash, prefix, scope, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)', [
-      id,
-      user.id,
-      wsId,
-      label,
-      hash,
-      prefix,
-      scope,
-      now(),
-      now() + days * 24 * 60 * 60 * 1000,
-    ]);
+       covers the count. Revoking (or expiry) frees a slot; no DDL.
+       [185-REVIEW WR-02] The cap check and the mint insert share ONE db.tx —
+       the re-count rides the same immediate transaction as the insert
+       (SQLite: tx bodies serialize on the begin-immediate promise-queue
+       mutex; pg: both statements ride one checked-out client) — and the
+       per-user mutex above serializes the whole check+insert within this
+       server process, so two concurrent requests can never both observe
+       63 live keys. The 409 verdict returns from the tx body; the response
+       is written only AFTER the transaction has resolved. The tx scope is
+       named `s` — the outer `scope` here is the key's read/write scope. */
+    const { capOk, id, key, prefix } = await withApiKeyMintLock(user.id, () =>
+      db.tx(async s => {
+        const liveKeys = await s.get('select count(*) as n from api_keys where user_id = ? and revoked_at is null and expires_at > ?', [user.id, now()]);
+        if (liveKeys.n >= API_KEY_MAX_PER_USER) return { capOk: false };
+        const { key, prefix, hash } = generateApiKey();
+        const id = uid();
+        await s.run('insert into api_keys (id, user_id, workspace_id, label, key_hash, prefix, scope, created_at, expires_at) values (?,?,?,?,?,?,?,?,?)', [
+          id,
+          user.id,
+          wsId,
+          label,
+          hash,
+          prefix,
+          scope,
+          now(),
+          now() + days * 24 * 60 * 60 * 1000,
+        ]);
+        return { capOk: true, id, key, prefix };
+      }),
+    );
+    if (!capOk) return fail(res, 409, 'tooManyKeys', `At most ${API_KEY_MAX_PER_USER} active API keys per account`);
     logSecurity(user.id, 'api_key_created');
     logInfo(`api key "${label}" (${scope}, ${days}d) created by ${user.email} for workspace ${membership.workspace_id}`);
     await db.run(

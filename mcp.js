@@ -2215,8 +2215,12 @@ export function createMcp(deps) {
         );
         const comment = { id: uid('c'), task: t.id, by: ctx.membership.member_id || null, at: now(), text: a.text.trim(), re: {} };
         await writeDoc(ctx.ws, async d => {
-          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
-          await requireProjectPermInDoc(ctx, d, t.project, 'Can comment');
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02).
+             LW-01 (184 review): re-resolve the item's LIVE project in the fresh doc —
+             a concurrent move re-points t.project and the stale id would gate the
+             old project while the write lands in the new one. */
+          const liveTask = tasksOf(d).find(x => x.id === t.id);
+          await requireProjectPermInDoc(ctx, d, liveTask?.project ?? t.project, 'Can comment');
           d.data.comments = Array.isArray(d.data.comments) ? d.data.comments : [];
           d.data.comments.push(comment);
           logActivity(d, ctx, 'commentedOn', tasksOf(d).find(x => x.id === t.id) || t, {});
@@ -2240,8 +2244,12 @@ export function createMcp(deps) {
         );
         const sub = { id: uid(), title: a.title.trim(), done: false };
         await writeDoc(ctx.ws, async d => {
-          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
-          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02).
+             LW-01 (184 review): re-resolve the item's LIVE project in the fresh doc —
+             a concurrent move re-points t.project and the stale id would gate the
+             old project while the write lands in the new one. */
+          const liveTask = tasksOf(d).find(x => x.id === t.id);
+          await requireProjectPermInDoc(ctx, d, liveTask?.project ?? t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           live.subtasks = Array.isArray(live.subtasks) ? live.subtasks : [];
           live.subtasks.push(sub);
@@ -2271,8 +2279,12 @@ export function createMcp(deps) {
         );
         let result = null;
         await writeDoc(ctx.ws, async d => {
-          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
-          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02).
+             LW-01 (184 review): re-resolve the item's LIVE project in the fresh doc —
+             a concurrent move re-points t.project and the stale id would gate the
+             old project while the write lands in the new one. */
+          const liveTask = tasksOf(d).find(x => x.id === t.id);
+          await requireProjectPermInDoc(ctx, d, liveTask?.project ?? t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           const list = Array.isArray(live.subtasks) ? live.subtasks : [];
           const s = a.subtask ? list.find(x => x.id === a.subtask) : list[a.index];
@@ -2308,8 +2320,12 @@ export function createMcp(deps) {
           if (dep === t.id) throw toolError('A task cannot depend on itself');
         }
         await writeDoc(ctx.ws, async d => {
-          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
-          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02).
+             LW-01 (184 review): re-resolve the item's LIVE project in the fresh doc —
+             a concurrent move re-points t.project and the stale id would gate the
+             old project while the write lands in the new one. */
+          const liveTask = tasksOf(d).find(x => x.id === t.id);
+          await requireProjectPermInDoc(ctx, d, liveTask?.project ?? t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           live.deps = a.deps;
           live.updated = now();
@@ -2340,8 +2356,12 @@ export function createMcp(deps) {
         const leadId = a.assignee ? await resolveAssignee(ctx, a.assignee) : null;
         let result = null;
         await writeDoc(ctx.ws, async d => {
-          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
-          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02).
+             LW-01 (184 review): re-resolve the item's LIVE project in the fresh doc —
+             a concurrent move re-points t.project and the stale id would gate the
+             old project while the write lands in the new one. */
+          const liveTask = tasksOf(d).find(x => x.id === t.id);
+          await requireProjectPermInDoc(ctx, d, liveTask?.project ?? t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           if (live.archived) throw toolError(`Task not found: ${a.id}`);
           const members = await roster(ctx);
@@ -2643,8 +2663,12 @@ export function createMcp(deps) {
         );
         let result = null;
         await writeDoc(ctx.ws, async d => {
-          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
-          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02).
+             LW-01 (184 review): re-resolve the item's LIVE project in the fresh doc —
+             a concurrent move re-points t.project and the stale id would gate the
+             old project while the write lands in the new one. */
+          const liveTask = tasksOf(d).find(x => x.id === t.id);
+          await requireProjectPermInDoc(ctx, d, liveTask?.project ?? t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           const list = Array.isArray(live.subtasks) ? live.subtasks : [];
           const i = a.subtask ? list.findIndex(x => x.id === a.subtask) : a.index;
@@ -2675,8 +2699,12 @@ export function createMcp(deps) {
           'Can edit',
         );
         await writeDoc(ctx.ws, async d => {
-          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02). */
-          await requireProjectPermInDoc(ctx, d, t.project, 'Can edit');
+          /* [Phase 184, T-184-02] In-tx re-check against the tx-fresh doc (181 IN-02).
+             LW-01 (184 review): re-resolve the item's LIVE project in the fresh doc —
+             a concurrent move re-points t.project and the stale id would gate the
+             old project while the write lands in the new one. */
+          const liveTask = tasksOf(d).find(x => x.id === t.id);
+          await requireProjectPermInDoc(ctx, d, liveTask?.project ?? t.project, 'Can edit');
           const live = tasksOf(d).find(x => x.id === t.id);
           const s = (Array.isArray(live.subtasks) ? live.subtasks : []).find(x => x.id === a.subtask);
           if (!s) throw toolError(`Subtask not found on ${t.id}`);

@@ -552,12 +552,17 @@ test('IN-02 [T-184-02] structural pin: every pre-tx content-write gate re-checks
   const src = mcpSource();
   assert.ok(src.includes('function requireProjectPermInDoc('), 'the in-tx re-check helper exists beside requireProjectPerm');
   const invocations = (src.match(/requireProjectPermInDoc\(/g) || []).length;
-  /* helper definition + create_task + create_task_from_template +
-     add_comment + add_subtask + toggle_subtask + set_dependencies +
-     handoff_task + remove_subtask + rename_subtask + create_tasks batch. */
-  assert.ok(
-    invocations >= 11,
-    `every pre-tx content-write site re-gates in-tx (found ${invocations} uses, need >= 11) — a missed site leaves the 181 IN-02 fail-open window open`,
+  /* LW-02 (184 review): EXACT-count pin. helper definition (1) + 10 gate sites
+     (create_task + create_task_from_template + add_comment + add_subtask +
+     toggle_subtask + set_dependencies + handoff_task + remove_subtask +
+     rename_subtask + create_tasks batch). Adding a new pre-tx-gated write
+     tool REQUIRES extending this pin with its in-tx re-check — an ungated
+     future tool would otherwise keep this guard green (the exact failure
+     mode 181 IN-02 documented). */
+  assert.equal(
+    invocations,
+    11,
+    `every pre-tx content-write site re-gates in-tx (found ${invocations}, expected exactly 11) — a missed site leaves the 181 IN-02 fail-open window open; a new write tool must add its re-check AND extend this pin`,
   );
   assert.equal(
     (src.match(/const PROJECT_PERMS = /g) || []).length,

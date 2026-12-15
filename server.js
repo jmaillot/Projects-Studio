@@ -15757,13 +15757,32 @@ async function handleLogoGet(req, res, slug) {
     logWarn(`SEC-05: refused logo read (${refusedLogoReadShape(logo.file)}) for workspace (slug: ${slug})`);
     return fail(res, 404, 'logoNotFound', 'Logo not found');
   }
-  let stat = null;
+  /* MED-01 (184 review, closes AR-184-1): the lstat/realpath containment is
+     check-then-use — a racing local writer could swap in a symlink between
+     the check and open. Opening with O_NOFOLLOW makes the kernel refuse a
+     final-component symlink AT open time, closing the race structurally; the
+     fd (fstat'ed, never re-pathed) is the only thing the read follows. */
+  let fd = null;
   try {
-    stat = fs.statSync(readableFile);
+    fd = fs.openSync(readableFile, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
   } catch {
     /* fall through to the 404 */
   }
-  if (!stat?.isFile()) return fail(res, 404, 'logoNotFound', 'Logo not found');
+  if (fd === null) return fail(res, 404, 'logoNotFound', 'Logo not found');
+  let stat = null;
+  try {
+    stat = fs.fstatSync(fd);
+  } catch {
+    /* fall through — close before answering */
+  }
+  if (!stat?.isFile()) {
+    try {
+      fs.closeSync(fd);
+    } catch {
+      /* already closed */
+    }
+    return fail(res, 404, 'logoNotFound', 'Logo not found');
+  }
   const headers = {
     'X-Content-Type-Options': 'nosniff',
     'Content-Type': LOGO_MIME[logo.ext],
@@ -15776,7 +15795,8 @@ async function handleLogoGet(req, res, slug) {
   if (logo.ext === 'svg') headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
   res.writeHead(200, headers);
   if (req.method === 'HEAD') return res.end();
-  const stream = fs.createReadStream(readableFile);
+  /* autoClose (default true) closes the fd on end/error — no leak on either path. */
+  const stream = fs.createReadStream(null, { fd, start: 0 });
   stream.on('error', () => res.destroy());
   stream.pipe(res);
 }

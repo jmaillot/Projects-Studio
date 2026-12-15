@@ -136,7 +136,11 @@ test('Red-MED-04 [T-186-01] doc-PUT cannot forge notification sender attribution
   assert.ok(forged, 'n-forge-1 stored');
   assert.equal(forged.by, 'm_bob', `sender coerced to the authenticated actor, got ${JSON.stringify(forged)}`);
   assert.equal(forged.to, wsMed.memberId, 'legitimate recipient kept');
-  assert.equal(notifs.some(n => n.id === 'n-ghost-1'), false, 'row addressed to a non-member is dropped — no stored row, no fan-out');
+  assert.equal(
+    notifs.some(n => n.id === 'n-ghost-1'),
+    false,
+    'row addressed to a non-member is dropped — no stored row, no fan-out',
+  );
 });
 
 test('Red-MED-04b [T-186-01] existing notification rows pin attribution and content, only read toggles', async () => {
@@ -149,9 +153,7 @@ test('Red-MED-04b [T-186-01] existing notification rows pin attribution and cont
   withDb(server.dbPath, db => db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsMed.id));
 
   const res = await putDoc(owner, 'med-ws', next => {
-    next.data.notifs = (next.data.notifs || []).map(n =>
-      n.id === 'n-stored-1' ? { ...n, by: 'm_attacker', snippet: 'tampered', read: true } : n,
-    );
+    next.data.notifs = (next.data.notifs || []).map(n => (n.id === 'n-stored-1' ? { ...n, by: 'm_attacker', snippet: 'tampered', read: true } : n));
   });
   assert.equal(res.status, 200, `owner doc PUT ${res.status} ${JSON.stringify(res.data)}`);
 

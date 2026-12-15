@@ -2654,6 +2654,41 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
     if (hiddenProjects.has(actT.project) || reservedTasks.has(actT.task)) continue;
     nextData.activity.unshift(actT);
   }
+  /* [Phase 186 MED-04, T-186-01/T-186-02/T-186-04] Server-derived notification
+     attribution: the client ships the whole document, so notif rows crossing
+     the doc-PUT boundary (REST or MCP, via docFromClient → here) are untrusted.
+     NEW rows get `by` forced to the authenticated actor's member_id — a
+     client-supplied `by` never reaches the stored row, so the email/push
+     fan-out (queueNotifEmails / sendPushFor, both rendering `n.by`) can only
+     ever show the server-derived sender. Rows whose `to` is not a known member
+     id are dropped (no stored row, no fan-out to a non-member) — known means
+     the stored roster ∪ memberships rows, plus the incoming roster ONLY for
+     workspace managers (admins/owners may legitimately add doc-only members in
+     the same PUT; a below-admin actor's client roster is never trusted).
+     EXISTING stored rows are pinned to their stored attribution/content
+     ({ ...prev, read }) — only the boolean `read` toggle is client-mutable, so
+     a stale or hostile snapshot cannot rewrite another member's notification.
+     Coercion/pin/drop only — never a whole-PUT refusal, unrelated concurrent
+     edits keep merging (Pitfall 1). The rewrite precedes mergeList and the PUT
+     handler's newNotifs diff, so both fan-out consumers see server-derived
+     rows (Pitfall 7). `type` is deliberately NOT restricted: MCP 'note' rows
+     and client mention/assign/comment/update kinds keep working (Pitfall 8). */
+  const storedNotifById = new Map((storedData.notifs || []).map(n => [n?.id, n]).filter(([id]) => id));
+  const dbMemberIds = (await db.all('select member_id from memberships where workspace_id = ?', [wsId])).map(r => r.member_id).filter(Boolean);
+  const memberIds = new Set(
+    [...(storedData.members || []).map(m => m?.id), ...dbMemberIds, ...((isWorkspaceManager ? nextData.members : []) || []).map(m => m?.id)].filter(Boolean),
+  );
+  if (Array.isArray(nextData.notifs)) {
+    nextData.notifs = nextData.notifs
+      .filter(n => n && typeof n.id === 'string' && n.id)
+      .map(n => {
+        const prev = storedNotifById.get(n.id);
+        if (prev) return { ...prev, read: typeof n.read === 'boolean' ? n.read : prev.read === true };
+        if (!memberIds.has(n.to)) return null;
+        return { ...n, by: memberId };
+      })
+      .filter(Boolean);
+  }
   const notifHidden = n => hiddenProjects.has(n?.project) || reservedTasks.has(n?.task);
   nextData.notifs = mergeList(storedData.notifs, nextData.notifs, reservedDependants(storedData.notifs, nextData.notifs, notifHidden));
   const eventHidden = e => hiddenProjects.has(e?.project);

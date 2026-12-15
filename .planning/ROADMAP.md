@@ -31,7 +31,7 @@
   - [ ] 186-04-PLAN.md — EN/FR wiki lockstep (members-roles, notifications-inbox) + phase gate
   - [ ] 186-05-PLAN.md — Gap closure (LOW-02): fixed-point guest-scope re-validation + subtree-preserving project restore (CR-01/CR-02)
 - Phase 187: Auth Surfaces
-  - [ ] 187-01-PLAN.md — Two-stage login throttle keyed on resolved account + IP budget (MED-05)
+  - [x] 187-01-PLAN.md — Two-stage login throttle keyed on resolved account + IP budget (MED-05)
   - [ ] 187-02-PLAN.md — Armed-boot operator verification gate (MED-06)
   - [ ] 187-03-PLAN.md — Salted recovery codes + phase gate (LOW-04, SEC-08)
 

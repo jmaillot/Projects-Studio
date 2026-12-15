@@ -23,7 +23,7 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 
 ### Auth surfaces (SEC-08)
 
-- [ ] **MED-05** (`server.js:handleApi.login-throttle-key-email+scryptSync`): login throttle keys on the resolved account (not attacker-chosen email string) and the scrypt work does not amplify the unauthenticated DoS surface.
+- [x] **MED-05** (`server.js:handleApi.login-throttle-key-email+scryptSync`): login throttle keys on the resolved account (not attacker-chosen email string) and the scrypt work does not amplify the unauthenticated DoS surface.
 - [ ] **MED-06** (`projects-studio/server.js:stampInstanceAdmin/unverified-email-operator`): the armed-boot operator stamp does not promote an unverified ADMIN_EMAIL address — verification precedes promotion.
 - [ ] **LOW-04** (`totp.js:recoveryCodes.32bit-unsalted-sha256`): recovery codes are stored salted (per-code salt or modern KDF), not bare 32-bit-entropy unsalted sha256.
 

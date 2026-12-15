@@ -4,16 +4,16 @@ milestone: v3.30
 milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 187
 current_phase_name: Auth Surfaces
-status: planning
-stopped_at: Phase 187 context gathered
-last_updated: "2026-12-15T18:55:07.237Z"
+status: executing
+stopped_at: Completed 187-01-PLAN.md
+last_updated: "2026-12-15T21:00:56.780Z"
 last_activity: 2026-12-15
-last_activity_desc: Phase 186 complete, transitioned to Phase 187
-state_head: dbf110ddcc77db64241465e0c6083dd34d99c682
+last_activity_desc: Phase 187 execution started
+state_head: 0f54a5840da15e211876b15c1116e728b3db6ef4
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 7
+  total_plans: 10
   completed_plans: 10
 ---
 
@@ -23,14 +23,14 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 186 — Doc-PUT + Merge Integrity
+**Current focus:** Phase 187 — Auth Surfaces
 
 ## Current Position
 
-Phase: 187 — Auth Surfaces
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-15 — Phase 186 complete, transitioned to Phase 187
+Phase: 187 (Auth Surfaces) — EXECUTING
+Plan: 2 of 3
+Status: Ready to execute
+Last activity: 2026-12-15 — Phase 187 execution started
 
 ## Milestone Phases
 
@@ -70,9 +70,9 @@ Last activity: 2026-12-15 — Phase 186 complete, transitioned to Phase 187
 
 ## Session Continuity
 
-**Last session:** 2026-12-15T18:55:07.168Z
-**Stopped at:** Phase 187 context gathered
-**Resume file:** .planning/phases/187-auth-surfaces/187-CONTEXT.md
+**Last session:** 2026-12-15T21:00:56.719Z
+**Stopped at:** Completed 187-01-PLAN.md
+**Resume file:** None
 
 - **Last action:** Plan 179-01 executed — SEC-01 writer fix + pins (3 tasks, commits 5d6a92a6/99db5ba5/2de43742), SUMMARY written.
 - **Next action:** Execute plan 179-02 (wave 2: e2e restore cases, pre-fix compatibility pin, docs/DEPLOY.md + EN+FR wiki pair, full-suite gate) — then mark SEC-01 complete (shared with 179-02).
@@ -85,6 +85,7 @@ Last activity: 2026-12-15 — Phase 186 complete, transitioned to Phase 187
 | *(no plans executed yet this milestone)* | | | |
 | Phase 179 P01 | 10 min | 3 tasks | 3 files |
 | Phase 179 P02 | 21 min | 3 tasks | 4 files |
+| Phase 187 P01 | 29 min | 2 tasks | 4 files |
 
 ## Decisions
 
@@ -94,3 +95,5 @@ Last activity: 2026-12-15 — Phase 186 complete, transitioned to Phase 187
 - [Phase 179]: Pre-fix-shape tolerance pinned test-side: a re-widened 22-table workspace archive restores through the untouched reader (export/restore.js zero-diff), operational rows reported from the manifest, never inserted — SC3 - archives published before the fix are immutable and cannot be re-minted; tolerance must be exercised, never a reader-side branch
 - [Phase 179]: Tier boundary documented canonical-first (DEPLOY.md §9 → EN → FR wiki); pre-change scoped archives stated as credential-bearing and immutable by design — no remediation claim — T-179-07/T-179-09: the docs are the only place an operator learns what a scoped archive contains; over-claiming remediation would be false
 - [Phase 179]: SC4 recorded as a one-time manual red-then-green replay against 5d6a92a6^ (pre exit 1, post 21/21/0, backup.js restored byte-identically) — never a CI step; the verbatim 3.29.0 CHANGELOG bullet is queued in 179-02-SUMMARY.md for the milestone close — T-179-10/T-179-11: falsifiability requires mutating a tracked production file mid-run; the CHANGELOG is mechanically pinned by release-identity
+- [Phase 187]: MED-05 stage-2 account budget is 10 (not plan's 5) to preserve the D-68/D-03 pinned one-budget-of-10 password-step contract; from one IP the effective limit is unchanged, distributed floods now drain one account budget
+- [Phase 187]: Login throttle key vocabulary is now login-ip|<ip> (pre-lookup) + login-acct|<user.id> (pre-verifyPassword); both cleared on completed logins, neither touched by the 2FA-challenge branch (D-68); completed-2FA clear at ~server.js:9712 wipes both stages

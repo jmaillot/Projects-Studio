@@ -1307,6 +1307,19 @@ let db = null;
 const now = () => Date.now();
 const sha256 = s => crypto.createHash('sha256').update(s).digest('hex');
 const uid = () => crypto.randomUUID();
+/* [Phase 186 LOW-03] Upload ownership binding: every upload minted from this
+   phase on carries a deterministic workspace tag — <first16(sha256(wsId))>_<uuid>
+   (53 chars, inside the 64-char restore/unlink id contract). Legacy /
+   unprefixed ids (pre-upgrade uploads, restored/imported bare ids, synthetic
+   fixtures) stay accepted — assumption A2. */
+const uploadTag = wsId => sha256(String(wsId)).slice(0, 16);
+const UPLOAD_ID_RE = /^([0-9a-f]{16})_[0-9a-f-]{36}$/;
+function uploadOwnedBy(wsId, id) {
+  if (typeof id !== 'string') return false;
+  const m = UPLOAD_ID_RE.exec(id);
+  if (!m) return true; // unprefixed/legacy ids are unbound-but-accepted
+  return m[1] === uploadTag(wsId);
+}
 const emailOk = s => typeof s === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) && s.length <= 254;
 
 function hashPassword(password) {
@@ -2221,6 +2234,7 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
   const permDeniedTasks = new Set();
   const permDeniedComments = new Set();
   const permDeniedFiles = new Set();
+  const foreignFileIds = new Set(); // [Phase 186 LOW-03] foreign-workspace upload ids
   const isBelowManager = !isWorkspaceManager && !!memberId;
   const memberTeams53 = isBelowManager && membership?.workspace_id ? await teamsOfMember(membership.workspace_id, memberId, membership) : [];
   if (isBelowManager) {
@@ -2313,6 +2327,16 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
     for (const id of permDeniedTasks) refusals.push({ code: 'projectPermDenied', task: id });
     for (const id of permDeniedComments) refusals.push({ code: 'projectPermDenied', comment: id });
     for (const id of permDeniedFiles) refusals.push({ code: 'projectPermDenied', file: id });
+  }
+
+  // [Phase 186 LOW-03] Upload ownership binding: every actor — a file record
+  // whose id is tagged for another workspace is refused and held.
+  for (const f of nextData.files) {
+    if (!f || typeof f.id !== 'string' || foreignFileIds.has(f.id)) continue;
+    if (!uploadOwnedBy(wsId, f.id)) {
+      foreignFileIds.add(f.id);
+      refusals.push({ code: 'fileNotOwned', file: f.id });
+    }
   }
 
   nextData.projects = mergeList(storedData.projects, nextData.projects, hiddenProjects);
@@ -2735,7 +2759,7 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
 
   const commentHidden = c => reservedTasks.has(c?.task) || permDeniedComments.has(c?.id);
   nextData.comments = mergeList(storedData.comments, nextData.comments, reservedDependants(storedData.comments, nextData.comments, commentHidden));
-  const fileHidden = f => hiddenProjects.has(f?.project) || reservedTasks.has(f?.task) || permDeniedFiles.has(f?.id);
+  const fileHidden = f => hiddenProjects.has(f?.project) || reservedTasks.has(f?.task) || permDeniedFiles.has(f?.id) || foreignFileIds.has(f?.id);
   nextData.files = mergeList(storedData.files, nextData.files, reservedDependants(storedData.files, nextData.files, fileHidden));
   /* [Phase 143, 143-01 T2, D-12] The time-audit reservation: an incoming
      activity row can never collide with a server-generated time-activity
@@ -15742,7 +15766,7 @@ async function handleUpload(req, res, slug) {
   if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
   const ctx = await requireWorkspace(req, res, slug, 'member');
   if (!ctx) return; // response already sent (404 workspaceNotFound / 403 readOnlyAccess)
-  const id = uid();
+  const id = `${uploadTag(ctx.ws.id)}_${uid()}`; // [Phase 186 LOW-03] workspace-tagged mint
   await uploadBinary(req, path.join(FILES_DIR, id));
   json(res, 200, { id }); // metadata record flows through the existing doc channel
 }

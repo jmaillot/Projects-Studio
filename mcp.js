@@ -345,9 +345,16 @@ export function createMcp(deps) {
     if (!row || row.revoked_at) return { status: 401, code: 'mcpUnauthorized', message: 'Invalid or revoked API key' };
     if (row.expires_at <= now()) return { status: 401, code: 'mcpUnauthorized', message: 'API key expired' };
     const user = await db.get('select * from users where id = ?', [row.user_id]);
-    const ws = await db.get('select * from workspaces where id = ?', [row.workspace_id]);
+    const ws = await db.get('select id, slug, name, color, archived from workspaces where id = ?', [row.workspace_id]);
     const membership = await db.get('select * from memberships where workspace_id = ? and user_id = ?', [row.workspace_id, row.user_id]);
     if (!user || !ws || !membership) return { status: 401, code: 'mcpUnauthorized', message: 'API key no longer valid' };
+    /* [185-01] Archived-workspace freeze (T-185-01/T-185-03, REST parity
+       server.js requireWorkspace): the 401 existence/membership refusal stays
+       FIRST, the 403 archived check SECOND — same order as the REST funnel.
+       No operator carve-out: MCP keys are membership-bound. The row is
+       re-read per request (never cached), so unarchive restores the same
+       bearer key with no re-creation. */
+    if (ws.archived === 1) return { status: 403, code: 'mcpWorkspaceArchived', message: 'This workspace is archived' };
     const caps = await computeCaps(user);
     /* Throttled last-used stamp: one write per minute at most, never per
        request — the settings card shows "last used" without a write storm. */

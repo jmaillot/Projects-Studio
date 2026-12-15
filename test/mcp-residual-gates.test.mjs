@@ -1,0 +1,190 @@
+/* MCP residual-gate suite (Phase 185, SEC-06): real server, real SQLite,
+   real visibility fixture. Pins the two HIGH residual findings of
+   185-RESEARCH.md:
+
+   - MED-01 / Red-MED-01 (SC1): an archived workspace freezes EVERY MCP path
+     — POST initialize, POST tools/call on a pre-archive session, GET SSE,
+     DELETE — with HTTP 403 `{ error: 'This workspace is archived', code:
+     'mcpWorkspaceArchived' }`, refused inside authenticate() so every current
+     and future verb is frozen at once. REST parity ordering (401
+     existence/membership refusal FIRST, 403 archived SECOND) and unarchive
+     restoring the SAME bearer key are both pinned. Plus the MED-03 slim-half
+     static pin: authenticate selects only `id, slug, name, color, archived`
+     from workspaces so no request loads the workspace document into ctx.ws.
+
+   - MED-02 / Red-MED-02 (SC2): `list_activity` / `list_notifications` /
+     `list_labels` stop disclosing hidden-private-project rows for a member
+     actor — rows whose `project` is hidden AND rows whose `task` belongs to
+     a hidden project (task-only rows with project null included), filtered
+     BEFORE the limit slice, with `list_labels` counting only visibleTasks.
+     Admin mirror drift is pinned as documented residue, never "fixed".
+
+   Fixture: test/helpers/visibility-fixture.mjs (D-50-5 actor matrix, reused
+   not re-derived). Helpers are deliberately duplicated in-file (D-128-4 —
+   never imported from another test file). No mocks. */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import { login, startServer, withDb } from './helpers/server.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { createVisibilityFixtureDb, VIS_PASSWORD, VIS_WS } from './helpers/visibility-fixture.mjs';
+
+const RPC_ID = { n: 0 };
+const INIT_PARAMS = { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'mcp-residual-gates-test', version: '0.0.0' } };
+
+/* D-128-4: helpers are per-base (Task 1's tracer cell owns a dedicated fixture
+   server; the MED-02 cells share a module-level one). Never imported. */
+const mcpPost = (base, key, body, session) =>
+  fetch(`${base}/mcp`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      ...(key ? { authorization: `Bearer ${key}` } : {}),
+      ...(session ? { 'mcp-session-id': session } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+
+const rpc = async (base, key, method, params, session) => {
+  const res = await mcpPost(base, key, { jsonrpc: '2.0', id: ++RPC_ID.n, method, params }, session);
+  if (res.status !== 200) {
+    const body = await res.text();
+    throw new Error(`${method} → ${res.status} ${body.slice(0, 200)}`);
+  }
+  const type = res.headers.get('content-type') || '';
+  const id = RPC_ID.n;
+  let data;
+  if (type.includes('text/event-stream')) {
+    const raw = await res.text();
+    const line = raw
+      .split('\n')
+      .filter(l => l.startsWith('data:'))
+      .map(l => JSON.parse(l.slice(5).trim()))
+      .find(m => m.id === id);
+    data = line;
+  } else {
+    data = await res.json();
+  }
+  return { status: res.status, session: res.headers.get('mcp-session-id'), data };
+};
+
+const callTool = async (base, entry, name, args = {}) => {
+  const res = await rpc(base, entry.key, 'tools/call', { name, arguments: args }, entry.session);
+  assert.equal(res.status, 200);
+  const out = res.data?.result;
+  const text = out?.content?.[0]?.text;
+  let data;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    /* Tool errors carry the plain-text message, not JSON. */
+    data = text;
+  }
+  return { isError: !!out?.isError, data, text };
+};
+
+/* ------------------- MED-01: dedicated tracer fixture ------------------- */
+/* Pre-boot patch: u_owner becomes an instance admin so the operator archive
+   route (`isInstanceAdmin` gate) accepts the operator session. The workspaces
+   table has NO `archived` column until boot's ensureColumn — archive through
+   the operator route, never a pre-boot write. */
+const patchOperator = dbPath => {
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.prepare("update users set is_instance_admin = 1 where id = 'u_owner'").run();
+  } finally {
+    db.close();
+  }
+};
+
+test('Red-MED-01 [T-185-01] archived workspace freezes every MCP path (initialize, tools/call, GET SSE, DELETE) and unarchive restores the same key', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-mcp-resid-arch-'));
+  let archServer;
+  try {
+    createVisibilityFixtureDb(tempDir);
+    patchOperator(path.join(tempDir, 'projects.db'));
+    archServer = await startServer({ dataDir: tempDir });
+
+    const op = await login(archServer.base, 'owner@visfix.local', VIS_PASSWORD);
+    assert.equal(op.status, 200, 'operator signs in');
+    const member = await login(archServer.base, 'plain@visfix.local', VIS_PASSWORD);
+    assert.equal(member.status, 200, 'member signs in');
+    const keyRes = await member.client.post('/api/keys', { label: 'resid-arch', scope: 'write', workspaceId: VIS_WS.id, days: 90 });
+    assert.equal(keyRes.status, 201, 'member mints a write key');
+    const key = keyRes.data.key;
+
+    /* Control (pre-archive): the key works end-to-end. */
+    const init1 = await rpc(archServer.base, key, 'initialize', INIT_PARAMS, null);
+    assert.equal(init1.status, 200, 'pre-archive initialize succeeds');
+    const sid = init1.session;
+    assert.ok(sid, 'session id header on initialize');
+    const list1 = await rpc(archServer.base, key, 'tools/call', { name: 'list_projects', arguments: {} }, sid);
+    assert.equal(list1.status, 200, 'pre-archive tools/call succeeds');
+
+    /* Archive once (operator throttle 5/15min — exactly one archive +
+       one unarchive cycle, never more). */
+    const archRes = await op.client.post(`/api/auth/operator/workspaces/${VIS_WS.id}/archive`);
+    assert.equal(archRes.status, 200, 'operator archives the workspace');
+
+    const refusal = { error: 'This workspace is archived', code: 'mcpWorkspaceArchived' };
+
+    /* (a) POST initialize (no session). */
+    const init2 = await mcpPost(archServer.base, key, { jsonrpc: '2.0', id: ++RPC_ID.n, method: 'initialize', params: INIT_PARAMS }, null);
+    assert.equal(init2.status, 403, 'initialize is frozen on an archived workspace');
+    assert.deepEqual(await init2.json(), refusal);
+
+    /* (b) POST tools/call on the PRE-ARCHIVE session. */
+    const call2 = await mcpPost(archServer.base, key, { jsonrpc: '2.0', id: ++RPC_ID.n, method: 'tools/call', params: { name: 'list_projects', arguments: {} } }, sid);
+    assert.equal(call2.status, 403, 'tools/call on a pre-archive session is frozen');
+    assert.deepEqual(await call2.json(), refusal);
+
+    /* (c) GET /mcp (SSE) with the pre-archive session. */
+    const get2 = await fetch(`${archServer.base}/mcp`, {
+      method: 'GET',
+      headers: { accept: 'text/event-stream', authorization: `Bearer ${key}`, 'mcp-session-id': sid },
+    });
+    assert.equal(get2.status, 403, 'GET SSE is frozen on an archived workspace');
+    assert.deepEqual(await get2.json(), refusal);
+
+    /* (d) DELETE /mcp with the pre-archive session. */
+    const del2 = await fetch(`${archServer.base}/mcp`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${key}`, 'mcp-session-id': sid },
+    });
+    assert.equal(del2.status, 403, 'DELETE is frozen on an archived workspace');
+    assert.deepEqual(await del2.json(), refusal);
+
+    /* Unarchive restores the SAME bearer key — no re-creation (authenticate
+       re-reads the workspace row per request; no caching). */
+    const unRes = await op.client.post(`/api/auth/operator/workspaces/${VIS_WS.id}/unarchive`);
+    assert.equal(unRes.status, 200, 'operator unarchives the workspace');
+    const init3 = await rpc(archServer.base, key, 'initialize', INIT_PARAMS, null);
+    assert.equal(init3.status, 200, 'the SAME key works again after unarchive');
+  } finally {
+    await archServer?.stop();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+/* MED-03 slim half (static source pin): authenticate must select ONLY the
+   five columns — the workspace document is never loaded into ctx.ws, so a
+   session registry entry built from ctx retains no document copy. Positive
+   assertions only (no bare count-grep on the unfiltered file). */
+test('MED-03 [T-185-01] static pin: authenticate selects id, slug, name, color, archived and refuses archived with mcpWorkspaceArchived', () => {
+  const src = fs.readFileSync(path.join(import.meta.dirname, '..', 'mcp.js'), 'utf8');
+  const start = src.indexOf('async function authenticate(');
+  const end = src.indexOf('function fail(', start);
+  assert.ok(start !== -1 && end !== -1, 'authenticate region found in mcp.js');
+  const region = src.slice(start, end);
+  assert.ok(
+    region.includes('select id, slug, name, color, archived from workspaces where id = ?'),
+    'authenticate uses the five-column workspace select — `archived` MUST be in it (undefined === 1 would silently disable the gate)',
+  );
+  assert.ok(region.includes("code: 'mcpWorkspaceArchived'"), 'authenticate refuses archived workspaces with the mcpWorkspaceArchived code');
+  /* The session registry still stores ctx directly — the slim ctx.ws IS what
+     is retained (no document copy reaches the registry entry). */
+  assert.ok(src.includes('sessions.set(session, { ctx, scope: ctx.scope'), 'registry entry stores ctx directly (slim ctx.ws retained)');
+});

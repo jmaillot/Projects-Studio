@@ -200,9 +200,16 @@ test('MED-03 [T-185-01] static pin: authenticate selects id, slug, name, color, 
    first) — the order matters for the limit-before-filter pin:
    activity: a_hidden(at 4, p_hidden) → a_taskonly(at 3, project null,
    task t_hidden) → a_visible(at 2, p_open) → a_ghost(at 1, unknown task id,
-   p_open). notifs: n_hidden(at 4) → n_taskonly(at 3, project null) →
-   n_visible(at 1). Labels: t_mshare (p_membershare, visible to m_plain) and
-   t_hidden (p_hidden) both carry ['security']; t_open carries []. */
+   p_open) → a_arch(at 0.9, p_arch) → a_deletedproj(at 0.8, unknown project
+   id p_gone). notifs: n_hidden(at 4) → n_taskonly(at 3, project null) →
+   n_visible(at 1) → n_arch(at 0.7, p_arch). Labels: t_mshare
+   (p_membershare, visible to m_plain) and t_hidden (p_hidden) both carry
+   ['security']; t_open carries []; t_arch (p_arch) carries ['archivedlbl'].
+
+   [185-REVIEW WR-01] p_arch is a PUBLIC project seeded with `archived: true`
+   (the stored-doc project-archive shape, server.js TIME_ERR.archived cell)
+   and p_gone is an id with NO stored project row — both must stay visible
+   through the row filters (redactDoc keeps whatever is not hidden-private). */
 let server;
 let tempDir;
 const keys = {}; // mid → { key, session }
@@ -217,16 +224,38 @@ const seedProjections = dbPath => {
       { verb: 'commented', by: 'm_admin', task: 't_hidden', project: null, at: 3 },
       { verb: 'updated', by: 'm_plain', task: 't_open', project: 'p_open', at: 2 },
       { verb: 'updated', by: 'm_admin', task: 't_ghost', project: 'p_open', at: 1 },
+      /* [185-REVIEW WR-01] Archived-project row + unknown-project row — both
+         KEPT (redactDoc keeps whatever is not hidden-private). Stored
+         newest-first order preserved (0.9/0.8 after 1). */
+      { verb: 'updated', by: 'm_plain', task: 't_arch', project: 'p_arch', at: 0.9 },
+      { verb: 'updated', by: 'm_plain', task: null, project: 'p_gone', at: 0.8 },
     ];
     doc.data.notifs = [
       { to: 'u_plain', type: 'mention', task: 't_hidden', project: 'p_hidden', snippet: 'secret hidden', at: 4 },
       { to: 'u_plain', type: 'mention', task: 't_hidden', project: null, snippet: 'secret task only', at: 3 },
       { to: 'u_plain', type: 'mention', task: 't_open', project: 'p_open', snippet: 'open hello', at: 1 },
+      /* [185-REVIEW WR-01] Archived-project notif — KEPT (redactDoc parity). */
+      { to: 'u_plain', type: 'mention', task: 't_arch', project: 'p_arch', snippet: 'archived hello', at: 0.7 },
     ];
     const task = id => doc.data.tasks.find(t => t.id === id);
     task('t_mshare').labels = ['security'];
     task('t_hidden').labels = ['security'];
     task('t_open').labels = [];
+    /* [185-REVIEW WR-01] The archived project + its task: the task's label
+       must still count for members once the archived term leaves the filter. */
+    doc.data.projects.push({
+      id: 'p_arch',
+      key: 'arch',
+      name: 'Archived',
+      private: false,
+      members: [],
+      lead: null,
+      teams: [],
+      status: 'archived',
+      archived: true,
+      perms: {},
+    });
+    doc.data.tasks.push({ id: 't_arch', project: 'p_arch', title: 'Archived task', status: 'todo', subtasks: [], labels: ['archivedlbl'] });
     db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), VIS_WS.id);
   } finally {
     db.close();
@@ -348,6 +377,73 @@ test('Control [T-185-01]: unknown/deleted task id in activity is kept for a memb
     rows.some(r => r.task === 't_ghost' && r.project === 'p_open' && r.at === 1),
     'ghost-task row kept',
   );
+});
+
+/* ------------------- WR-01 cells (redactDoc parity fixes) ---------------- */
+
+test('WR-01 [T-185-01]: archived-project activity rows stay visible for a member (redactDoc parity)', async () => {
+  /* redactDoc hides only hidden-private projects — archived projects stay
+     served, so their history must stay visible (the pre-fix visibleRow
+     reused readableProjectIds' `!p.archived` term and dropped it). */
+  const { isError, data } = await proj('m_plain', 'list_activity', { limit: 100 });
+  assert.equal(isError, false);
+  const rows = data?.activity || [];
+  assert.ok(
+    rows.some(r => r.task === 't_arch' && r.project === 'p_arch' && r.at === 0.9),
+    'archived-project activity row kept for m_plain',
+  );
+  assert.ok(
+    rows.some(r => r.project === 'p_arch' && r.projectName === 'Archived'),
+    'archived project name resolves',
+  );
+});
+
+test('WR-01 [T-185-01]: unknown/deleted project id in activity is kept for a member (redactDoc parity)', async () => {
+  /* p_gone has no stored project row — hiddenProjects never contains it,
+     so the row is kept (the pre-fix `ok.has` term dropped it asymmetrically
+     against the kept unknown-task cell above). */
+  const { isError, data } = await proj('m_plain', 'list_activity', { limit: 100 });
+  assert.equal(isError, false);
+  const rows = data?.activity || [];
+  assert.ok(
+    rows.some(r => r.project === 'p_gone' && r.at === 0.8),
+    'deleted-project activity row kept',
+  );
+  assert.equal(rows.find(r => r.project === 'p_gone')?.projectName, null, 'no stored project — name resolves null');
+});
+
+test('WR-01 [T-185-01]: archived-project notification rows stay visible for a member', async () => {
+  const { isError, data } = await proj('m_plain', 'list_notifications', { limit: 100 });
+  assert.equal(isError, false);
+  const rows = data?.notifications || [];
+  assert.ok(
+    rows.some(r => r.snippet === 'archived hello' && r.task === 't_arch' && r.project === 'p_arch'),
+    'archived-project notif row kept for m_plain',
+  );
+});
+
+test('WR-01 [T-185-01]: a row whose task points at a hidden project still drops (corrected predicate)', async () => {
+  /* The corrected hiddenRowFilter keeps the hidden-task term: t_hidden's
+     stored project p_hidden is hidden-private for m_plain, so both the
+     p_hidden row and the project-null/t_hidden row stay dropped. */
+  const act = await proj('m_plain', 'list_activity', { limit: 100 });
+  assert.equal(act.isError, false);
+  assert.ok(!act.data.activity.some(r => r.at === 4 || r.at === 3), 'hidden-project and hidden-task rows still dropped');
+  const notif = await proj('m_plain', 'list_notifications', { limit: 100 });
+  assert.equal(notif.isError, false);
+  const s = JSON.stringify(notif.data);
+  assert.ok(!s.includes('secret hidden') && !s.includes('secret task only'), 'hidden notif snippets still dropped');
+});
+
+test('WR-01 [T-185-01]: list_labels counts an archived-project task for a member (redactDoc parity)', async () => {
+  /* t_arch (p_arch, archived) carries ['archivedlbl'] — not in the catalog,
+     so it lands in `other`. The pre-fix visibleTasks funnel dropped it
+     (archived-project term); the corrected count includes it. */
+  const { isError, data } = await proj('m_plain', 'list_labels', {});
+  assert.equal(isError, false);
+  const security = (data?.labels || []).find(l => l.id === 'security');
+  assert.equal(security?.count, 1, 'security count unchanged — hidden task still not tallied');
+  assert.equal(data.other, 1, 'archived-project task label tallied in `other`');
 });
 
 /* ------------------------- MED-03: session cap -------------------------- */

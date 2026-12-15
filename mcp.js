@@ -635,6 +635,41 @@ export function createMcp(deps) {
     return tasksOf(doc).filter(t => !t.archived && ok.has(t.project));
   }
 
+  /* [185-REVIEW WR-01] RedactDoc parity for row/label projections (server.js
+     hiddenFor/hiddenTaskIds → redactDoc): the hidden set is EXACTLY the
+     projects the caller cannot read (hidden-private). Archived projects are
+     NOT hidden — redactDoc keeps serving them — so their history stays
+     visible. readableProjectIds' `!p.archived` term is the task/tool
+     ADDRESSING predicate (list_tasks/get_task), never a row-redaction
+     predicate. Extracted once so list_notifications, list_activity and
+     list_labels cannot drift. */
+  async function hiddenProjectIds(ctx, doc) {
+    const hidden = new Set();
+    for (const p of projectsOf(doc)) {
+      if (!(await canReadProject(ctx, p))) hidden.add(p.id);
+    }
+    return hidden;
+  }
+
+  /* Two-term row filter mirroring redactDoc's activity/notifs term
+     (server.js): a row drops when its `project` is hidden OR its `task`'s
+     stored project is hidden. Unknown/deleted project ids and unknown/
+     deleted task ids are kept (redactDoc keeps whatever is not in the
+     hidden sets); a task-only row whose stored task has no project is
+     kept (hiddenProjects.has(undefined) is false server-side too). */
+  function hiddenRowFilter(hidden, doc) {
+    const taskProject = new Map(tasksOf(doc).map(t => [t.id, t.project]));
+    return r => {
+      if (!r) return false;
+      if (r.project != null && hidden.has(r.project)) return false;
+      if (r.task != null) {
+        const pid = taskProject.get(r.task);
+        if (pid != null && hidden.has(pid)) return false;
+      }
+      return true;
+    };
+  }
+
   async function findVisibleTask(ctx, id, doc) {
     const ok = await readableProjectIds(ctx, doc);
     const t = tasksOf(doc).find(t => t.id === id);
@@ -1779,11 +1814,15 @@ export function createMcp(deps) {
         const catalog = labelsCatalog(doc);
         const counts = Object.fromEntries(catalog.map(row => [row.id, 0]));
         let other = 0;
-        /* [185-01] MED-02: counts ride the visibility funnel — visibleTasks
-           already excludes archived tasks AND tasks in projects the caller
-           cannot read (hidden-private leakage). Admin/owner mirror drift
-           stays (canReadProject bypass, pinned residue). */
-        for (const t of await visibleTasks(ctx, doc)) {
+        /* [185-01] MED-02 + [185-REVIEW WR-01]: counts exclude archived
+           tasks AND tasks in projects the caller cannot read (hidden-private
+           leakage) — redactDoc parity. Archived PROJECTS stay visible
+           (redactDoc serves them), so their task labels still count;
+           unknown project ids stay too. Admin/owner mirror drift stays
+           (canReadProject bypass, pinned residue). */
+        const hidden = await hiddenProjectIds(ctx, doc);
+        for (const t of tasksOf(doc)) {
+          if (t.archived || hidden.has(t.project)) continue;
           for (const l of Array.isArray(t.labels) ? t.labels : []) {
             if (l in counts) counts[l]++;
             else other++;
@@ -2624,23 +2663,15 @@ export function createMcp(deps) {
       run: async (ctx, a) => {
         const doc = await loadDoc(ctx.ws);
         const members = await roster(ctx);
-        /* [185-01] MED-02: two-term row predicate mirroring redactDoc +
-           hiddenTaskIds (server.js) — a row drops when its `project` is
-           hidden OR its `task` belongs to a hidden project (task-only rows
-           with project null included). An unknown/deleted task id has no
-           map entry and is kept (redactDoc parity). Filter runs BEFORE the
-           limit slice — a hidden row never consumes a limit slot. */
-        const ok = await readableProjectIds(ctx, doc);
-        const taskProject = new Map(tasksOf(doc).map(t => [t.id, t.project]));
-        const visibleRow = r => {
-          if (!r) return false;
-          if (r.project != null && !ok.has(r.project)) return false;
-          if (r.task != null) {
-            const pid = taskProject.get(r.task);
-            if (pid != null && !ok.has(pid)) return false;
-          }
-          return true;
-        };
+        /* [185-01] MED-02 + [185-REVIEW WR-01]: two-term row predicate
+           mirroring redactDoc + hiddenTaskIds (server.js) — a row drops
+           when its `project` is hidden OR its `task` belongs to a hidden
+           project. The hidden set is canReadProject only (archived
+           projects stay visible — redactDoc serves them; unknown/deleted
+           project ids stay, unknown/deleted task ids stay). Filter runs
+           BEFORE the limit slice — a hidden row never consumes a limit
+           slot. */
+        const visibleRow = hiddenRowFilter(await hiddenProjectIds(ctx, doc), doc);
         const tasks = new Map(tasksOf(doc).map(t => [t.id, t]));
         const projects = new Map(projectsOf(doc).map(p => [p.id, p]));
         const rows = (Array.isArray(doc?.data?.notifs) ? doc.data.notifs : [])
@@ -2672,20 +2703,11 @@ export function createMcp(deps) {
       run: async (ctx, a) => {
         const doc = await loadDoc(ctx.ws);
         const members = await roster(ctx);
-        /* [185-01] MED-02: same two-term visibleRow predicate as
-           list_notifications (project hidden OR task's project hidden) —
+        /* [185-01] MED-02 + [185-REVIEW WR-01]: same visibleRow predicate
+           as list_notifications (project hidden OR task's project hidden,
+           redactDoc parity — archived projects and unknown ids stay) —
            applied BEFORE the limit slice. */
-        const ok = await readableProjectIds(ctx, doc);
-        const taskProject = new Map(tasksOf(doc).map(t => [t.id, t.project]));
-        const visibleRow = r => {
-          if (!r) return false;
-          if (r.project != null && !ok.has(r.project)) return false;
-          if (r.task != null) {
-            const pid = taskProject.get(r.task);
-            if (pid != null && !ok.has(pid)) return false;
-          }
-          return true;
-        };
+        const visibleRow = hiddenRowFilter(await hiddenProjectIds(ctx, doc), doc);
         const tasks = new Map(tasksOf(doc).map(t => [t.id, t]));
         const projects = new Map(projectsOf(doc).map(p => [p.id, p]));
         const rows = (Array.isArray(doc?.data?.activity) ? doc.data.activity : [])

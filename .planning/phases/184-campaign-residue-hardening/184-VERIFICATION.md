@@ -4,7 +4,7 @@ verified: 2026-12-15T00:00:00Z
 reverified: 2026-12-15T00:00:00Z (at 6453492b)
 status: passed
 score: 5/5 must-haves verified
-covered_digest: v2:sha256:e0c2a10cfe3181d1af41e894de3fe19f029091467a2ebe488776e22ec97f7b65
+covered_digest: v2:sha256:951c5523f7b46ee9bc56365f2ba7b1757152e6909433444dc077fcd305c0f991
 covered_files:
   - .planning/phases/184-campaign-residue-hardening/184-01-PLAN.md
   - .planning/phases/184-campaign-residue-hardening/184-01-SUMMARY.md

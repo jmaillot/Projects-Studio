@@ -19,6 +19,57 @@
 - [ ] **Phase 189: Upload Retention + Timer Gate** — bounded file retention, timer route project-perm tier (MED-09 + LOW-09)
 - [ ] **Phase 190: Campaign Close** — integrated gate, disposition reconciliation, zero confirmed findings left, release
 
+## Plans
+
+- Phase 185: MCP Residual Gates
+  - [ ] 185-01-PLAN.md — Archived-workspace gate (MED-01), projection redaction (MED-02), slim authenticate select (MED-03 slim)
+  - [ ] 185-02-PLAN.md — Per-key session cap + per-user API-key cap + locales (MED-03), docs MCP + EN/FR wiki lockstep
+
+## Phase Details
+
+### Phase 185: MCP Residual Gates
+
+**Goal**: The MCP agent surface enforces the remaining REST-parity gates: an archived workspace freezes MCP bearer-key read/write exactly as the REST funnel freezes the same member (`mcp.js:authenticate.archived-workspace-gate-missing`, MED-01); `list_activity`, `list_notifications`, `list_labels` stop disclosing hidden-private-project rows by running the same `redactDoc` redaction the browser read path applies (`mcp.js:list_activity.raw-doc-projections-skip-redactdoc`, MED-02); and the session registry stops retaining full workspace-document copies per `initialize`, gaining a session/API-key cap for a bounded memory posture (`mcp.js:sessions.initialize-keeps-workspace-document`, MED-03).
+**Depends on**: Phase 181 (MCP gate alignment — prior parity work on the same surface)
+**Requirements**: MED-01, MED-02, MED-03 (SEC-06)
+**Success Criteria**: 1. A bearer key for a member of an archived workspace gets the same freeze behavior on MCP reads/writes as the REST funnel (MED-01). 2. Hidden-private-project rows are absent or redacted from `list_activity` / `list_notifications` / `list_labels` projections — redactDoc parity with the browser read path (MED-02). 3. The session registry no longer retains full workspace-document copies per initialize, and a session/API-key cap bounds registry growth (MED-03). 4. Named regression tests fail pre-fix and pass post-fix for each finding.
+**Plans**: 2 plans — 185-01 (MED-01 + MED-02 + slim select), 185-02 (session/key caps + docs)
+
+### Phase 186: Doc-PUT + Merge Integrity
+
+**Goal**: Client doc-PUTs and `mergeClientDoc` cannot forge notification attribution (server-derived sender/origin, MED-04), cannot flip `allowInviteGuests` to bypass the lead gate (LOW-01), cannot widen a guest's scope through a doc-PUT merge (LOW-02), and `data.files` merges reject foreign file ids so uploads stay owned by their uploader's workspace (LOW-03).
+**Depends on**: Nothing (independent surface)
+**Requirements**: MED-04, LOW-01, LOW-02, LOW-03 (SEC-07)
+**Success Criteria**: 1. Sender/origin fields on notifications produced via doc-PUT are server-derived; client-supplied values cannot forge attribution (MED-04). 2. A doc-PUT cannot flip `allowInviteGuests` past the lead gate (LOW-01). 3. A guest cannot widen its scope through a doc-PUT merge (LOW-02). 4. `data.files` merge rejects file ids belonging to another workspace/uploader (LOW-03). 5. Named regression tests fail pre-fix, pass post-fix, for each finding.
+
+### Phase 187: Auth Surfaces
+
+**Goal**: Login throttling keys on the resolved account rather than the attacker-chosen email string, and scrypt work does not amplify the unauthenticated DoS surface (MED-05); the armed-boot operator stamp refuses an unverified ADMIN_EMAIL address — verification precedes promotion (MED-06); recovery codes are stored salted (per-code salt or modern KDF) instead of bare 32-bit-entropy unsalted sha256 (LOW-04).
+**Depends on**: Nothing (independent surface)
+**Requirements**: MED-05, MED-06, LOW-04 (SEC-08)
+**Success Criteria**: 1. Throttle counters bind to the resolved account, not the supplied email string (MED-05). 2. Unauthenticated login attempts no longer amplify DoS through scrypt work beyond the intended cost (MED-05). 3. Armed-boot promotion of ADMIN_EMAIL requires a verified address (MED-06). 4. Recovery codes verify against salted storage; legacy unsalted hashes are migrated or invalidated (LOW-04). 5. Named regression tests fail pre-fix, pass post-fix, for each finding.
+
+### Phase 188: Push + Email Hygiene
+
+**Goal**: The push test route cannot trigger an unbounded held-send fan-out (MED-07); notification sender identity is server-derived so a member cannot spoof another actor as notif sender (MED-08); push status is not observable via row-deletion races (LOW-05); fan-out is not awaited unboundedly inside the request response (LOW-06); `pushEndpointOk` screens the resolved endpoint IP against loopback/private networks (LOW-07); and stale queued-email claims cannot steal a row being retried by another worker (LOW-08).
+**Depends on**: Nothing (independent surface)
+**Requirements**: MED-07, MED-08, LOW-05, LOW-06, LOW-07, LOW-08 (SEC-09)
+**Success Criteria**: 1. Push test route held-send fan-out is capped or hold-release disciplined (MED-07). 2. Notif sender identity cannot be spoofed by a member (MED-08). 3. No existence/status oracle via row-deletion races (LOW-05). 4. Fan-out is bounded or fire-and-forget with error capture, not unbounded await in the response (LOW-06). 5. `pushEndpointOk` rejects loopback/private-network resolved endpoints (LOW-07). 6. Stale queued-email claims use bounded claim semantics (LOW-08). 7. Named regression tests fail pre-fix, pass post-fix, for each finding.
+
+### Phase 189: Upload Retention + Timer Gate
+
+**Goal**: Uploaded files gain bounded retention — orphan/temp files expire while live references never expire (MED-09) — and the timer start route enforces the same `projectPermFor` tier the REST funnel enforces (LOW-09).
+**Depends on**: Nothing (independent surface)
+**Requirements**: MED-09, LOW-09 (SEC-10)
+**Success Criteria**: 1. Orphan/temp uploaded files expire under bounded retention; every live reference survives indefinitely (MED-09). 2. The timer start route enforces the REST funnel's `projectPermFor` tier (LOW-09). 3. Named regression tests fail pre-fix, pass post-fix, for each finding.
+
+### Phase 190: Campaign Close
+
+**Goal**: Integrated gate over the whole v3.30 campaign — disposition reconciliation across phases 185–189, zero confirmed findings left open, milestone audit, and release.
+**Depends on**: Phases 185–189
+**Requirements**: Campaign close condition (zero confirmed findings open)
+**Success Criteria**: 1. Every finding MED-01..09 and LOW-01..09 is fixed or skipped-with-rationale at info level only. 2. Semgrep re-sweep clean on the touched surfaces. 3. Full test suite green with the campaign's regression tests included. 4. Milestone audit + release tagged and published.
+
 **Plans**: TBD
 
 ## Backlog

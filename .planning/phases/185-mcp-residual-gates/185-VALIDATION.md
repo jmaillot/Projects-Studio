@@ -40,9 +40,11 @@ created: "2026-12-15"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| (mapped at plan time) | 01 | 1 | MED-01 | T-185-01 | archived workspace freezes MCP read/write (403 `mcpWorkspaceArchived`, 401 precedes 403) | integration | `node --test test/mcp-gates.test.mjs` | ❌ W0 | ⬜ pending |
-| (mapped at plan time) | 01 | 1 | MED-02 | T-185-02 | hidden-private rows absent/redacted from list_activity / list_notifications / list_labels; filter before `.slice(0, limit)` | integration | `node --test test/mcp-gates.test.mjs test/mcp.test.mjs` | ❌ W0 | ⬜ pending |
-| (mapped at plan time) | 01 | 1 | MED-03 | T-185-03 | session registry stores no `ws.doc`; per-key session cap (≤ rate limit window); per-user API-key cap | integration | `node --test test/mcp-gates.test.mjs test/mcp-ops.test.mjs` | ❌ W0 | ⬜ pending |
+| 185-01 T1 | 01 | 1 | MED-01 (+ MED-03 slim) | T-185-01, T-185-03, T-185-04 | archived workspace freezes MCP read/write (403 `mcpWorkspaceArchived`, 401 precedes 403); authenticate limited select (no doc) | integration + static pin | `node --test test/mcp-residual-gates.test.mjs` | ✅ (new file in T1) | ⬜ pending |
+| 185-01 T3 | 01 | 1 | MED-02 | T-185-02 | hidden-private rows absent/redacted from list_activity / list_notifications / list_labels; filter before `.slice(0, limit)`; task-only hidden rows dropped | integration | `node --test test/mcp-residual-gates.test.mjs test/mcp.test.mjs` | ✅ (new file, red in T2) | ⬜ pending |
+| 185-02 T1 | 02 | 2 | MED-03 | T-185-05, T-185-07 | per-key session cap 32: 33rd initialize 429 JSON-RPC -32000 no session header; second key 200; DELETE frees slot | integration | `node --test test/mcp-residual-gates.test.mjs test/mcp-gates.test.mjs test/mcp.test.mjs test/mcp-ops.test.mjs` | ✅ | ⬜ pending |
+| 185-02 T2 | 02 | 2 | MED-03 | T-185-06, T-185-08 | per-user active API-key cap 64: 65th creation 409 `tooManyKeys`; revoke frees; expired excluded; locale ×5 | integration + static | `node --test test/mcp-residual-gates.test.mjs test/error-codes.test.mjs test/i18n-core-features.test.mjs` | ✅ | ⬜ pending |
+| 185-02 T3 | 02 | 2 | MED-01/03 docs | — | docs/MCP.md §6/§7 + EN/FR wiki lockstep | docs + wiki suites | `node --test test/wiki-i18n.test.mjs test/wiki-structure.test.mjs test/wiki-validation-134.test.mjs` | ✅ | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 

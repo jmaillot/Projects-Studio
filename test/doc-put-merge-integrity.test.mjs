@@ -563,3 +563,83 @@ test('Red-LOW-02-control [T-186-06] unchanged guest scope PUT merges and refuses
   );
   assert.equal(storedDoc(scope.id).data.projects.find(p => p.id === 'p1')?.name, 'P1 renamed', 'the PUT merged normally');
 });
+
+/* ============ LOW-03 serve/unlink red-first cells (186-03 Task 2, T-186-10/11) ============
+
+   A foreign id already planted in another workspace's stored doc (leaked
+   pre-fix, or planted by any writer) previously served its binary through
+   the leaked-into workspace's own file route — record presence in the flat
+   shared FILES_DIR was the only check. And a doc-PUT removing that record
+   unlinked the OWNING workspace's binary through the post-commit unlink
+   loop. The fix: serveFileBinary folds !uploadOwnedBy(ctx.ws.id, id) into
+   the SAME 404 fileNotFound answer (no existence oracle), and the unlink
+   loop skips ids bound to another workspace. Own and legacy ids keep
+   serving and unlinking. */
+
+/* Seed helper: append a record directly to a workspace's STORED doc
+   (no revision bump) — models a leaked/planted record without riding
+   the merge gate under test. */
+function plantStoredRecord(wsId, record) {
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select doc from workspaces where id = ?').get(wsId);
+    const doc = JSON.parse(row.doc);
+    doc.data = doc.data || {};
+    doc.data.files = Array.isArray(doc.data.files) ? doc.data.files : [];
+    if (!doc.data.files.some(f => f?.id === record.id)) doc.data.files.push(record);
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), wsId);
+  });
+}
+
+test('Red-LOW-03b [T-186-10] planted foreign record serves 404 from workspace B while workspace A still serves 200', async () => {
+  const { a, b, id, bytesA } = await setupLow03();
+  /* Workspace A's doc must hold the record for its own upload — Red-LOW-03-own
+     stores it; re-plant idempotently in case of shared-state reordering. */
+  plantStoredRecord(a.id, { id, name: 'a.bin', size: bytesA.length, type: 'bin' });
+  /* The foreign record leaked into workspace B's stored doc. */
+  plantStoredRecord(b.id, { id, name: 'a.bin', size: bytesA.length, type: 'bin' });
+
+  const missing = await fileFetch(server, owner.cookie(), '/w/own-b/file/' + id);
+  assert.equal(missing.status, 404, `own-b serve of a foreign id → ${missing.status} (same 404 as unknown, no oracle)`);
+  assert.equal((await missing.json()).code, 'fileNotFound', '404 body code unchanged');
+
+  const ok = await fileFetch(server, owner.cookie(), '/w/own-a/file/' + id);
+  assert.equal(ok.status, 200, `own-a serve of its own upload → ${ok.status}`);
+  assert.deepEqual(Buffer.from(await ok.arrayBuffer()), bytesA, 'own workspace still serves exact bytes');
+});
+
+test('Red-LOW-03c [T-186-11] doc-PUT removing a planted foreign record does not unlink workspace A binary', async () => {
+  const { a, b, id, bytesA } = await setupLow03();
+  plantStoredRecord(b.id, { id, name: 'a.bin', size: bytesA.length, type: 'bin' });
+  assert.equal(fs.existsSync(path.join(server.dataDir, 'files', id)), true, 'fixture error: binary missing pre-PUT');
+
+  const res = await putDoc(owner, 'own-b', doc => {
+    doc.data.files = (doc.data.files || []).filter(f => f.id !== id);
+  });
+  assert.equal(res.status, 200, `own-b removal PUT ${res.status} ${JSON.stringify(res.data)}`);
+  await new Promise(r => setTimeout(r, 150));
+  assert.equal(
+    fs.existsSync(path.join(server.dataDir, 'files', id)),
+    true,
+    "removing a foreign record from B's doc must never unlink A's binary",
+  );
+  void a;
+});
+
+test('Red-LOW-03-unlink-own [T-186-11] own upload → record → removal still unlinks its binary (UPLOAD-05 twin)', async () => {
+  await setupLow03();
+  const up2 = await uploadFetch(server, owner.cookie(), Buffer.from('own-unlink'), { slug: 'own-a', name: 'b.bin' });
+  assert.equal(up2.status, 200, `own-a second upload → ${up2.status}`);
+  const { id: id2 } = await up2.json();
+
+  const add = await putDoc(owner, 'own-a', doc => {
+    doc.data.files = [...(doc.data.files || []), { id: id2, name: 'b.bin', size: 10, type: 'bin' }];
+  });
+  assert.equal(add.status, 200, `own-a record add PUT ${add.status} ${JSON.stringify(add.data)}`);
+  const rm = await putDoc(owner, 'own-a', doc => {
+    doc.data.files = (doc.data.files || []).filter(f => f.id !== id2);
+  });
+  assert.equal(rm.status, 200, `own-a record removal PUT ${rm.status} ${JSON.stringify(rm.data)}`);
+
+  for (let i = 0; i < 20 && fs.existsSync(path.join(server.dataDir, 'files', id2)); i++) await new Promise(r => setTimeout(r, 50));
+  assert.equal(fs.existsSync(path.join(server.dataDir, 'files', id2)), false, 'own upload still unlinks after removal');
+});

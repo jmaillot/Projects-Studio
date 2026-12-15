@@ -5,6 +5,12 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.29.4] — 2026-12-15 — v3.29 campaign residue hardening: phase 184, residual disposition closure
+
+- Phase 184 — Campaign Residue Hardening (SEC-04/SEC-05 extensions): logo GET read path refuses symlinks planted inside `logos/` (lstat + realpath containment, then `O_NOFOLLOW` fd-open streaming — the read can never serve bytes from outside `LOGOS_DIR`); MCP content writes re-check the project tier INSIDE the committing transaction against the tx-fresh doc with live-project resolution (181 IN-02 fail-open window closed); workspace-deletion logo capture moved into the committed transaction (182 IN-02 orphan race closed); `create_tasks` evaluates the tier once per distinct project (181 IN-01).
+- All remaining 181/182 review-disposition residuals reconciled: WR-02, IN-01, IN-02 rows fixed with 184 commit citations; AR-1/AR-2 accepted risks RESOLVED; 184 review findings MD-01/LW-01/LW-02 fixed, infos dispositioned.
+- Zero new dependencies; full suite 3721 tests / 3687 pass / 0 fail / 34 skipped.
+
 ## [3.29.3] — 2026-12-15 — v3.29 Security campaign: everything fixed, no backlog (phases 179–183)
 
 - Phase 179 — backup scope filtering (SEC-01): credential tables leave workspace/project-scope archives; WR-01..05 gate parity across the download/preview/history/stat/restorable surfaces (instance-tier rows admin-only).

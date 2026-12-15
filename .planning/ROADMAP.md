@@ -14,7 +14,7 @@
 - [x] **Phase 181: MCP Gate Alignment** — MCP project/task writes enforce the REST funnel's visibility + manager/perm-tier gates (F3 `mcp.js:update_project.write-without-visibility-or-manager-gate` + sibling medium `mcp.js:create_task.content-write-skips-project-perm-tier`) (completed 2026-12-14)
 - [x] **Phase 182: Logo Unlink Containment** — every `logo.file` unlink site resolves and prefix-checks inside `LOGOS_DIR` (F4+F5 `server.js:handleLogoDelete.logo-unlink-uncontained`, `logo-file-unlink-path-injection`) (completed 2026-12-15)
 - [x] **Phase 183: Restore Read-Path Containment** — restore import-as-new and repair paths validate manifest rows through the same `blobRowShape` contract (F1 `export/restore.js:restoreImportAsNew.blob-plan-src-unvalidated-path` + MED-01 `repairFromSnapshot` raw-id trust + F4 §9 doc amend) (completed 2026-12-15)
-- [ ] **Phase 184: Campaign Residue Hardening** — the three substantive review-disposition residuals: logo GET read-path symlink containment (182 WR-02), MCP in-transaction tier re-check (181 IN-02), post-commit logo capture (182 IN-02)
+- [x] **Phase 184: Campaign Residue Hardening** — logo GET read-path symlink containment + O_NOFOLLOW fd streaming (182 WR-02), MCP in-transaction tier re-check with live-project resolution (181 IN-02), post-commit logo capture on workspace deletion (182 IN-02), batch tier dedup (181 IN-01) (completed 2026-12-15)
 
 ## Phase Details
 
@@ -123,7 +123,7 @@ Plans:
 | 181. MCP Gate Alignment | 2/2 | Complete    | 2026-12-14 |
 | 182. Logo Unlink Containment | 2/2 | Complete    | 2026-12-15 |
 | 183. Restore Read-Path Containment | 1/1 | Complete    | 2026-12-15 |
-| 184. Campaign Residue Hardening | 0/0 | Not started | - |
+| 184. Campaign Residue Hardening | 1/1 | Complete    | 2026-12-15 |
 
 ## Backlog
 

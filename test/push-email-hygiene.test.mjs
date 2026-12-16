@@ -406,7 +406,7 @@ test('LOW-07 WR-02: an unmapped hostname is refused, trailing-dot private denied
    override keys, so the spawned child has NO test-mode flag. */
 
 test('LOW-07 WR-02: booting with PUSH_TEST_DNS_MAP but without PUSH_TEST_DNS_MODE=1 hard-fails', async () => {
-  let rogue = null;
+  let rogue;
   try {
     rogue = await startServer({
       env: { PUSH_TEST_DNS_MODE: undefined, PUSH_TEST_DNS_MAP: '{"public.test":["93.184.216.34"]}' },

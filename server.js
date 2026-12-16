@@ -5233,8 +5233,12 @@ function timerKeyedError(code, message, status = 400) {
    roll the caller's already-issued 'stopped' row flip back and leave the
    timer open forever, the dead end the 24h boot sweep later abandons with
    no entry; D-04's lost-time-over-wrong-entry applies to the archived
-   case). The START refusal (:4942) and the doc-PUT funnel's own archived
-   refusals are deliberately untouched. */
+   case) OR — since Phase 189 LOW-09 D-05 — when below admin the stored
+   project is missing, hidden, or its tier fell below 'Can edit' (the same
+   refuse-the-entry-never-the-close rule: no fabricated entry onto a
+   project the actor can no longer write; stop, switch-close and over-cap
+   keep all funnel through here). The START refusal (:4942) and the doc-PUT
+   funnel's own archived refusals are deliberately untouched. */
 async function timerWriteStopEntry(doc, open, ctx, { stamp, minutes, cap = false }) {
   const actorTz = (Array.isArray(doc?.data?.members) ? doc.data.members : []).find(m => m?.id === ctx.membership.member_id)?.tz;
   const date = localParts(actorTz, new Date(Number(open.started_at))).date;
@@ -5249,6 +5253,28 @@ async function timerWriteStopEntry(doc, open, ctx, { stamp, minutes, cap = false
        deleted-task return above. The caller's 'stopped' flip commits, the
        timer closes with no entry; only roles below admin are affected. */
     return { change: null };
+  }
+  /* [Phase 189 LOW-09 D-05 / 172-09 CR-02] Below admin, a stored project
+     that is MISSING (a dangling task.project — fail-closed, mirroring the
+     D-04 start gate's explicit !project: canSeeProject(undefined) returns
+     true), HIDDEN since the timer started, or whose tier fell below
+     'Can edit' must not receive a fabricated entry. Refuse the ENTRY,
+     never the CLOSE: { change: null } — NEVER a throw here (a throw would
+     roll the caller's already-issued 'stopped' flip back and strand the
+     timer open, the CR-02 dead end). The same single permission ladder the
+     D-04 start gate uses: canSeeProject + projectPermFor >= 'Can edit' on
+     the stored doc project with LIVE team ids; admin/owner never enter
+     this block. Read-only teamsOfMember carrying the membership row (pg
+     tx-scope rule: SCOPED writes only inside db.tx). */
+  if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin) {
+    if (!project) return { change: null };
+    const memberTeams = await teamsOfMember(ctx.ws.id, ctx.membership.member_id, ctx.membership);
+    if (
+      !canSeeProject(project, ctx.membership.member_id, memberTeams) ||
+      PROJECT_PERMS.indexOf(projectPermFor(project, ctx.membership.member_id, memberTeams, ctx.membership.role)) < PROJECT_PERMS.indexOf('Can edit')
+    ) {
+      return { change: null };
+    }
   }
   const entry = canonicalTimeEntry({ minutes: entryMinutes, date, note: '' }, ctx.membership.member_id, stamp);
   if (!entry.id) entry.id = uid();

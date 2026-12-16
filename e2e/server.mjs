@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { seedVerifiedOperatorWhenReady } from './helpers/seed-operator.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PORT = Number(process.env.E2E_PORT || 4317);
@@ -98,6 +99,16 @@ const env = {
 };
 
 const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'inherit' });
+
+/* MED-06 fixture parity (phase 187 residue): the D-03 boot gate refuses to
+   stamp the password-only bootstrap account, so the harness seeds the
+   fixture operator as a VERIFIED OIDC-linked account — the same end state
+   the pre-187 boot stamp produced (see e2e/helpers/seed-operator.mjs).
+   bootstrap() precedes listen(), so this normally lands inside the boot
+   window, before the first test can reach an operator-gated route. */
+seedVerifiedOperatorWhenReady(path.join(dataDir, 'projects.db'), env.ADMIN_EMAIL).catch(err => {
+  console.error(`e2e: fixture-operator seed failed: ${err.message}`);
+});
 
 let stopping = false;
 

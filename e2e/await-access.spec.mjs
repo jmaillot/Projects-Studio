@@ -34,6 +34,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PASSWORD, apiClient, clientIp, newRunId } from './helpers/setup.mjs';
+import { seedVerifiedOperatorWhenReady } from './helpers/seed-operator.mjs';
 import en from '../src/locales/en.json' with { type: 'json' };
 import fr from '../src/locales/fr.json' with { type: 'json' };
 import nl from '../src/locales/nl.json' with { type: 'json' };
@@ -122,6 +123,12 @@ async function stopClosedServer() {
 
 test.beforeAll(async () => {
   await startClosedServer();
+  /* MED-06 fixture parity (phase 187 residue): the D-03 boot gate refuses the
+     password-only bootstrap account, so seed the verified fixture operator
+     BEFORE the first admin sign-in — bootstrap() precedes listen(), so this
+     resolves as soon as ensureAdmin has created the row (see
+     e2e/helpers/seed-operator.mjs). */
+  await seedVerifiedOperatorWhenReady(path.join(dataDir, 'projects.db'), ADMIN.email);
   /* Readiness: poll /api/health — the same gate the playwright webServer
      config uses for the shared server. No fixed sleep. */
   await expect

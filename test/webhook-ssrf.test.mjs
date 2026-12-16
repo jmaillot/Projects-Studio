@@ -46,6 +46,32 @@ test('IPv6 deny-list: ::1, unspecified, link-local, unique-local', async () => {
   }
 });
 
+/* Gap closure (Phase 188, WR-07): IPv4-mapped IPv6 must normalize to plain
+   IPv4 BEFORE the IPv4 deny-list (dotted AND hex tails), CGNAT 100.64/10,
+   6to4 2002::/16 and site-local fec0::/10 must deny, and public mapped /
+   just-outside-CGNAT addresses must keep passing. */
+test('IPv4-mapped, CGNAT, 6to4 and site-local deny-list (Phase 188 WR-07)', async () => {
+  const denied = [
+    '::ffff:127.0.0.1', // mapped loopback, dotted tail
+    '::ffff:7f00:1', // mapped loopback, hex tail
+    '::ffff:10.0.0.5', // mapped RFC1918, dotted tail
+    '::ffff:192.168.1.1', // mapped private, dotted tail
+    '100.64.0.1', // CGNAT lower edge
+    '100.127.255.254', // CGNAT upper edge
+    '2002:7f00:1::1', // 6to4 wrapping loopback
+    'fec0::1', // site-local
+  ];
+  for (const ip of denied) {
+    const r = await ssrfOk('https://host.example/hook', { lookup: resolve([ip]) });
+    assert.equal(r.ok, false, `IP ${ip} must be denied (pre-fix mapped/CGNAT/6to4/site-local slip through)`);
+  }
+  const allowed = ['100.128.0.1', '::ffff:8.8.8.8']; // one step above CGNAT; public mapped
+  for (const ip of allowed) {
+    const r = await ssrfOk('https://host.example/hook', { lookup: resolve([ip]) });
+    assert.equal(r.ok, true, `IP ${ip} must still pass`);
+  }
+});
+
 test('multi-IP host: ANY denied IP blocks the whole URL (WHK-05 adjacency)', async () => {
   const r = await ssrfOk('https://host.example/hook', { lookup: resolve(['20.42.0.1', '10.1.2.3']) });
   assert.equal(r.ok, false);

@@ -25,9 +25,12 @@ const PASSWORD = 'hygiene-password-1';
    internal email-pass route (LOW-08 lease cells) authenticates with it. */
 const TEST_TOKEN = 'hygiene-token';
 
-/* Fake-DNS map (D-08 test seam): denied hostnames resolve to loopback,
-   RFC1918, link-local, ULA and unspecified addresses; public.test maps to
-   the public fallback. Values are arrays — the webhookTestLookup contract. */
+/* Fake-DNS map (D-08 test seam, gap closure WR-02): denied hostnames resolve
+   to loopback, RFC1918, link-local, ULA, unspecified, IPv4-mapped loopback/
+   private, CGNAT and 6to4 addresses; public.test and the legacy fixture
+   hostname map to public addresses. Values are arrays — the webhookTestLookup
+   contract. The map is fail-closed post-fix: unmapped hostnames are denied
+   (no public fallback), trailing-dot hostnames normalize to the map key. */
 const DNS_MAP = JSON.stringify({
   'loop.test': ['127.0.0.1'],
   'private.test': ['10.0.0.5'],
@@ -35,6 +38,11 @@ const DNS_MAP = JSON.stringify({
   'ula.test': ['fc00::1'],
   'unspec.test': ['0.0.0.0'],
   'public.test': ['93.184.216.34'],
+  'push.example.com': ['93.184.216.34'],
+  'mapped-loop.test': ['::ffff:127.0.0.1'],
+  'mapped-private.test': ['::ffff:10.0.0.5'],
+  'cgnat.test': ['100.64.0.1'],
+  'six-to-four.test': ['2002:7f00:1::1'],
 });
 
 const HANG_ENDPOINT = 'https://push.example.com/send/hang#hang';
@@ -120,6 +128,8 @@ before(async () => {
       REMINDER_TEST_TOKEN: TEST_TOKEN,
       EMAIL_TEST_TOKEN: TEST_TOKEN,
       PUSH_TEST_DNS_MAP: DNS_MAP,
+      /* Gap closure (WR-02): explicit test mode — the seam is dead without it. */
+      PUSH_TEST_DNS_MODE: '1',
       /* MAILER on so doc-PUT notifs queue email_outbox rows (MED-08 ctx.by pin). */
       SMTP_HOST: '127.0.0.1',
       SMTP_PORT: '1', // dead port — never contacted; only the queued row is read
@@ -308,12 +318,34 @@ test('LOW-05 D-07: /test answers uniform 200 for unknown/other-member endpoints 
   assert.equal(sneak.status, 404, 'non-member keeps the workspace/membership 404');
 });
 
+/* ------------------- (f2) CR-01 gap closure: no internal-DNS oracle -------------------
+   Red-first (Phase 188 plan 03): pre-fix resolveEndpointSafe runs BEFORE
+   pushSubscriptionWorkspace on both routes, so a signed-in non-member gets
+   400 invalidSubscription for a private-resolving endpoint vs 404
+   workspaceNotFound for a public one — a per-endpoint internal-network
+   resolution oracle. Post-fix screening sits behind the workspace gate on
+   both routes: every non-member answer is the uniform 404, private- and
+   public-resolving alike. */
+
+test('LOW-05 CR-01: a non-member POSTing or /test-ing a private-resolving endpoint gets the same 404 as a public one — no DNS oracle', async () => {
+  /* stranger is the minted non-member (no memberships row). */
+  for (const endpoint of ['https://private.test/send/oracle', 'https://public.test/send/oracle']) {
+    const posted = await subscribe(stranger, endpoint, 'Stranger oracle');
+    assert.equal(posted.status, 404, `non-member POST ${endpoint} — uniform workspace 404 (pre-fix private resolves 400: DNS oracle)`);
+    assert.equal(posted.data.code, 'workspaceNotFound', `non-member POST ${endpoint} code`);
+    const tested = await testSend(stranger, endpoint);
+    assert.equal(tested.status, 404, `non-member /test ${endpoint} — uniform workspace 404 (pre-fix private resolves 400: DNS oracle)`);
+    assert.equal(tested.data.code, 'workspaceNotFound', `non-member /test ${endpoint} code`);
+  }
+});
+
 /* ------------------- (g) D-08/D-09: resolved-IP screening ------------------- */
 
 test('LOW-07 D-08/D-09: registration POST and /test deny private resolved IPs; public allowed; DELETE stays unscreened', async () => {
   /* Runs as victim: the owner is at the 8-device cap from cell (b) and the
      budget-user exhausted its /test budget in cell (a); victim holds one row
-     (cell c), has spare device slots and an unused /test budget. */
+     (cell c), has spare device slots and a /test budget with one call to
+     spare after this cell (5 original + 4 gap-closure hostnames = 9 of 10). */
   const victimUserId = userByMail('hygiene-victim@test.local');
   const denied = [
     ['loop.test', 'https://loop.test/send/x'],
@@ -321,6 +353,13 @@ test('LOW-07 D-08/D-09: registration POST and /test deny private resolved IPs; p
     ['linklocal.test', 'https://linklocal.test/send/x'],
     ['ula.test', 'https://ula.test/send/x'],
     ['unspec.test', 'https://unspec.test/send/x'],
+    /* Gap closure (WR-07): IPv4-mapped IPv6, CGNAT and 6to4 must deny like
+       their plain IPv4/IPv6 twins — pre-fix ::ffff:127.0.0.1, ::ffff:10.x,
+       100.64/10 and 2002::/16 pass deniedIp and reach loopback/private. */
+    ['mapped-loop.test', 'https://mapped-loop.test/send/x'],
+    ['mapped-private.test', 'https://mapped-private.test/send/x'],
+    ['cgnat.test', 'https://cgnat.test/send/x'],
+    ['six-to-four.test', 'https://six-to-four.test/send/x'],
   ];
   const rowsBefore = subs(victimUserId).length;
   for (const [host, endpoint] of denied) {
@@ -338,6 +377,47 @@ test('LOW-07 D-08/D-09: registration POST and /test deny private resolved IPs; p
   }
   const del = await victim.del(`/api/me/push-subscriptions?workspace=${ws.id}&endpoint=${encodeURIComponent('https://loop.test/send/x')}`);
   assert.equal(del.status, 200, 'DELETE keeps the synchronous pushEndpointOk check only — no DNS screening');
+});
+
+/* ------------------- (g2) WR-02 gap closure: fail-closed fake-DNS seam -------------------
+   Red-first (Phase 188 plan 03): pre-fix an unmapped hostname falls back to
+   the public 93.184.216.34 (screening silently disabled) and a trailing-dot
+   hostname bypasses the keyed lookup into the same public fallback. Post-fix
+   the map is fail-closed (unmapped = lookup-failed denial) and trailing-dot
+   hostnames normalize to the map key. POST-only cells — victim's /test
+   budget is 9/10 spent in cell (g). */
+
+test('LOW-07 WR-02: an unmapped hostname is refused, trailing-dot private denied, trailing-dot public normalized — no public fallback', async () => {
+  const unmapped = await subscribe(victim, 'https://unmapped.test/send/x', 'Unmapped');
+  assert.equal(unmapped.status, 400, 'unmapped hostname refused — the map is fail-closed (pre-fix: public fallback answers 200)');
+  assert.equal(unmapped.data.code, 'invalidSubscription', 'unmapped hostname code');
+  const trailingPrivate = await subscribe(victim, 'https://loop.test./send/x', 'Trailing private');
+  assert.equal(trailingPrivate.status, 400, 'trailing-dot private hostname denied (pre-fix: trailing dot bypasses the keyed map)');
+  assert.equal(trailingPrivate.data.code, 'invalidSubscription', 'trailing-dot private code');
+  const trailingPublic = await subscribe(victim, 'https://public.test./send/victim-public-dot', 'Public dot');
+  assert.equal(trailingPublic.status, 200, 'trailing-dot public hostname normalizes to the mapped public key — not blanket-denied');
+});
+
+/* ------------------- (g3) WR-02: boot gate -------------------
+   The fake-DNS seam is test-only: booting with PUSH_TEST_DNS_MAP set and
+   PUSH_TEST_DNS_MODE !== '1' must exit non-zero with a PUSH_TEST_DNS_MAP
+   error. Pre-fix the server boots normally — the red signal is the
+   assert.fail on the resolved promise. startServer strips `undefined`
+   override keys, so the spawned child has NO test-mode flag. */
+
+test('LOW-07 WR-02: booting with PUSH_TEST_DNS_MAP but without PUSH_TEST_DNS_MODE=1 hard-fails', async () => {
+  let rogue = null;
+  try {
+    rogue = await startServer({
+      env: { PUSH_TEST_DNS_MODE: undefined, PUSH_TEST_DNS_MAP: '{"public.test":["93.184.216.34"]}' },
+    });
+  } catch (err) {
+    assert.match(String(err?.message), /PUSH_TEST_DNS_MAP/, 'the boot failure names PUSH_TEST_DNS_MAP');
+    assert.match(String(err?.message), /PUSH_TEST_DNS_MODE/, 'the boot failure states the PUSH_TEST_DNS_MODE=1 requirement');
+    return;
+  }
+  if (rogue) await rogue.stop();
+  assert.fail('the server booted with PUSH_TEST_DNS_MAP set but no explicit test mode (pre-fix behavior — the seam is fail-open)');
 });
 
 /* ------------------- (h) LOW-08 D-10/D-12: claim lease -------------------

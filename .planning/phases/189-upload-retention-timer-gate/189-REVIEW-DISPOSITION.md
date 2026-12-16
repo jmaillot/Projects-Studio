@@ -5,7 +5,7 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`sweepOrphanFiles` can throw when `referencedIds` is omitted or not a Set — violates its \"never throws\" contract"
   - id: WR-02
     severity: warning
@@ -39,16 +39,16 @@ findings:
     severity: info
     disposition: open
     title: "D-05 missing-project stop branch has no regression cell"
-open: 7
+open: 6
 total: 9
-recorded: 2026-12-16T18:55:53.182Z
+recorded: 2026-12-16T18:56:48.190Z
 ---
 
 # Phase 189: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
+| WR-01 | warning | fixed | 189-REVIEW-FIX.md |
 | WR-02 | warning | fixed | 189-REVIEW-FIX.md |
 | WR-03 | warning | fixed | 189-REVIEW-FIX.md |
 | IN-01 | info | open | - |

@@ -34,6 +34,9 @@
   - [x] 187-01-PLAN.md — Two-stage login throttle keyed on resolved account + IP budget (MED-05)
   - [x] 187-02-PLAN.md — Armed-boot operator verification gate (MED-06)
   - [x] 187-03-PLAN.md — Salted recovery codes + phase gate (LOW-04, SEC-08)
+- Phase 188: Push + Email Hygiene
+  - [ ] 188-01-PLAN.md — Push test-route budget, device cap, send deadline, uniform /test response, detached fan-out, resolved-IP screening, MED-08 pin tests (MED-07, MED-08, LOW-05, LOW-06, LOW-07)
+  - [ ] 188-02-PLAN.md — Email claim lease + schema/migration + phase gate (LOW-08, SEC-09)
 
 ## Phase Details
 
@@ -66,6 +69,7 @@
 **Depends on**: Nothing (independent surface)
 **Requirements**: MED-07, MED-08, LOW-05, LOW-06, LOW-07, LOW-08 (SEC-09)
 **Success Criteria**: 1. Push test route held-send fan-out is capped or hold-release disciplined (MED-07). 2. Notif sender identity cannot be spoofed by a member (MED-08). 3. No existence/status oracle via row-deletion races (LOW-05). 4. Fan-out is bounded or fire-and-forget with error capture, not unbounded await in the response (LOW-06). 5. `pushEndpointOk` rejects loopback/private-network resolved endpoints (LOW-07). 6. Stale queued-email claims use bounded claim semantics (LOW-08). 7. Named regression tests fail pre-fix, pass post-fix, for each finding.
+**Plans**: 2 plans — 188-01 (push surface: MED-07, MED-08, LOW-05, LOW-06, LOW-07), 188-02 (LOW-08 email claim lease + schema/migration + phase gate)
 
 ### Phase 189: Upload Retention + Timer Gate
 

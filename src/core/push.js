@@ -237,7 +237,21 @@ export async function enablePush(label) {
     /* Phase 188 (D-03): the 409 pushDeviceLimit cap refusal is surfaced
        specifically so the Settings UI can tell the user to remove a device
        instead of showing the generic subscribe failure. */
-    if (!r.ok) return { ok: false, code: r.data?.code === 'pushDeviceLimit' ? 'deviceLimit' : 'subscribe' };
+    if (!r.ok) {
+      const code = r.data?.code === 'pushDeviceLimit' ? 'deviceLimit' : 'subscribe';
+      /* Phase 188 gap closure (WR-06): a refusal (the device-limit refusal in
+         particular) must not leave an orphaned browser PushManager
+         subscription behind — readPushState() would report the device
+         locally-on while the server holds no row and the Settings toggle
+         would claim push is enabled. Best-effort cleanup only: an
+         already-gone subscription must not mask the refusal. */
+      try {
+        await sub.unsubscribe();
+      } catch {
+        /* best-effort — the refusal result is returned either way */
+      }
+      return { ok: false, code };
+    }
     return { ok: true, endpoint: sub.endpoint };
   } catch {
     /* subscribe can reject (no SW, bad key, browser refusal): honest refusal */

@@ -2775,7 +2775,10 @@ A.pushTest = async el => {
   const m = await import('../core/push.js');
   const r = await m.sendTestPush(el.dataset.id);
   if (r.ok) toast(t('toast.pushTestSent'), { ms: 2000 });
-  else toast(t('toast.pushTestFailed'), { kind: 'err', ms: 6000 });
+  /* Phase 188 gap closure (IN-01): the keyed server error rides the toast —
+     a 429 tooManyAttempts budget refusal shows its own copy, not the
+     generic "test failed". */
+  else toast(r.error || t('toast.pushTestFailed'), { kind: 'err', ms: 6000 });
 };
 A.pushUnsub = async el => {
   const m = await import('../core/push.js');

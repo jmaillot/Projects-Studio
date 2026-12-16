@@ -4344,8 +4344,16 @@ async function deliverEmail(d, atMs, sendFn) {
   }
   if (!ctx || typeof ctx !== 'object' || !ctx.type) {
     /* Malformed row: dead with an explicit reason, never retried forever.
-       D-12: the terminal outcome clears the lease stamp. */
-    await db.run("update email_outbox set status = 'dead', claimed_until = null, last_error = ? where id = ?", ['malformed ctx', d.id]);
+       D-12: the terminal outcome clears the lease stamp.
+       Phase 188 gap closure (WR-04/T-188-17): the write is guarded by the
+       attempt number like every other outcome write — a lease expiry plus
+       another worker's newer claim/outcome must not be clobbered by this
+       stale attempt's dead write. */
+    await db.run("update email_outbox set status = 'dead', claimed_until = null, last_error = ? where id = ? and attempt = ?", [
+      'malformed ctx',
+      d.id,
+      newAttempt,
+    ]);
     return { dead: 1 };
   }
   const { type, ...args } = ctx;
@@ -4402,6 +4410,15 @@ async function runEmailDeliveryPass({ now: at, send: sendFn } = {}) {
 
 async function runEmailDeliveryPassNow({ now: at, send: sendFn } = {}) {
   const atMs = at instanceof Date ? at.getTime() : Number.isFinite(at) ? at : now();
+  /* Phase 188 gap closure (WR-03/T-188-17): the lease is stamped from the
+     CLAIM clock, not the pass-entry timestamp. An explicitly injected `now`
+     (Date or finite number — the test harness contract) keeps a constant
+     pass clock so the deterministic lease cells hold; with no injection each
+     row stamps and checks its lease at actual claim time, so a slow pass
+     draining a backlog can no longer hand out already-expired leases that
+     let another worker re-claim a row still being sent. The due-select and
+     purge still use the pass-entry atMs (unchanged semantics). */
+  const clock = at instanceof Date || Number.isFinite(at) ? () => atMs : now;
   const tally = { purged: 0, due: 0, delivered: 0, failed: 0, dead: 0, skipped: 0 };
   if (!MAILER.enabled) return tally;
   try {
@@ -4424,7 +4441,7 @@ async function runEmailDeliveryPassNow({ now: at, send: sendFn } = {}) {
   tally.due = due.length;
   for (const d of due) {
     try {
-      const r = await deliverEmail(d, atMs, sendFn);
+      const r = await deliverEmail(d, clock(), sendFn);
       for (const k of ['delivered', 'failed', 'dead', 'skipped']) tally[k] += r?.[k] || 0;
     } catch (err) {
       /* fail-absent: one bad delivery never kills the pass (house rule) */
@@ -9076,22 +9093,35 @@ async function handleApi(req, res, url) {
     if (!existing && !(await resolveEndpointSafe(endpoint)).ok) {
       return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
     }
-    /* Phase 188 (D-03/MED-07): per-(workspace, user) device cap — a NEW
-       distinct endpoint beyond PUSH_MAX_DEVICES is explicitly refused, no
-       eviction, no delete (the client tells the user to unregister
-       manually). A re-POST of an existing endpoint (`existing` truthy)
-       stays allowed at the cap: it replaces its own row. */
-    if (!existing) {
-      const n = await db.get('select count(*) as n from push_subscriptions where workspace_id = ? and user_id = ?', [ws.id, user.id]);
-      if ((n?.n || 0) >= PUSH_MAX_DEVICES) {
-        return fail(res, 409, 'pushDeviceLimit', 'Push device limit reached');
-      }
-    }
+    /* Phase 188 (D-03/MED-07), gap closure (WR-05/T-188-17): the device cap
+       count and the insert run inside ONE transaction so concurrent POSTs
+       cannot both observe a free slot and overshoot the bound — on pg the
+       user row is locked `for update` first (concurrent registrations for
+       the same user serialize), on SQLite the adapter's transaction mutex
+       serializes writers. Only scoped scope.get/scope.run statements run
+       inside the tx body. A re-POST of an existing endpoint (`existing`
+       truthy) stays allowed at the cap: it replaces its own row. The keyed
+       refusal becomes the same 409 pushDeviceLimit response; any other
+       error propagates (fail-absent upstream handler). */
     const createdAt = existing?.created_at ?? t;
-    await db.run(
-      'insert or replace into push_subscriptions (workspace_id, user_id, endpoint, p256dh, auth, label, created_at, last_seen_at) values (?,?,?,?,?,?,?,?)',
-      [ws.id, user.id, endpoint, keys.p256dh, keys.auth, label, createdAt, t],
-    );
+    try {
+      await db.tx(async scope => {
+        if (!existing) {
+          if (backendKind === 'pg') await scope.get('select 1 from users where id = ? for update', [user.id]);
+          const n = await scope.get('select count(*) as n from push_subscriptions where workspace_id = ? and user_id = ?', [ws.id, user.id]);
+          if ((n?.n || 0) >= PUSH_MAX_DEVICES) {
+            throw Object.assign(new Error('pushDeviceLimit'), { code: 'pushDeviceLimit' });
+          }
+        }
+        await scope.run(
+          'insert or replace into push_subscriptions (workspace_id, user_id, endpoint, p256dh, auth, label, created_at, last_seen_at) values (?,?,?,?,?,?,?,?)',
+          [ws.id, user.id, endpoint, keys.p256dh, keys.auth, label, createdAt, t],
+        );
+      });
+    } catch (err) {
+      if (err?.code === 'pushDeviceLimit') return fail(res, 409, 'pushDeviceLimit', 'Push device limit reached');
+      throw err;
+    }
     return json(res, 200, { ok: true });
   }
 

@@ -502,6 +502,10 @@ const resetFetchCalls = () => {
    mutable slot so the disable/unsubscribe cases can control it. */
 let pushGetSub = null;
 const subscribeCalls = [];
+/* Phase 188 gap closure (WR-06): the stubbed subscription carries a real
+   unsubscribe so the device-limit refusal cell can prove the orphaned local
+   subscription gets cleaned up. */
+let subUnsubCalls = 0;
 const pushReg = {
   pushManager: {
     subscribe: async opts => {
@@ -509,6 +513,9 @@ const pushReg = {
       return {
         endpoint: 'https://push.example/ep1',
         toJSON: () => ({ endpoint: 'https://push.example/ep1', keys: { p256dh: 'k1', auth: 'a1' } }),
+        unsubscribe: async () => {
+          subUnsubCalls++;
+        },
       };
     },
     getSubscription: async () => pushGetSub,
@@ -579,6 +586,22 @@ test('a 404 push-config answers fail-absent: no permission request, no subscribe
   assert.equal(r.ok, false, 'the enable is refused');
   assert.equal(rp, 0, 'no permission request when push is unconfigured');
   assert.equal(subscribeCalls.length, 0, 'no subscribe when push is unconfigured');
+});
+
+test('enablePush unsubscribes the orphaned local subscription when the server refuses with pushDeviceLimit (Phase 188 gap closure WR-06)', async () => {
+  /* Route by method: the config GET answers 200, the registration POST
+     answers the 409 device-limit refusal (fetchRoute takes no args, so the
+     closure inspects the recorded calls). */
+  setFetchRoute(() => (lastCall('/api/me/push-subscriptions', 'POST') ? { ok: false, status: 409, body: { code: 'pushDeviceLimit' } } : configRoute()));
+  Notification.permission = 'granted';
+  resetFetchCalls();
+  subscribeCalls.length = 0;
+  subUnsubCalls = 0;
+  const r = await push.enablePush();
+  assert.deepEqual(r, { ok: false, code: 'deviceLimit' }, 'the deviceLimit refusal is surfaced unchanged');
+  assert.equal(subUnsubCalls, 1, 'the local PushManager subscription is unsubscribed — no orphaned device (WR-06)');
+  const post = lastCall('/api/me/push-subscriptions', 'POST');
+  assert.ok(post, 'the refusal came from the registration POST');
 });
 
 test('disablePush unsubscribes the local subscription and DELETEs this device row (D-07)', async () => {

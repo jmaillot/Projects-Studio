@@ -406,6 +406,10 @@ const OIDC_FLOWS = new Map();
    Tests never touch the Map itself (map surgery banned). */
 let oidcClockSkew = 0;
 const oidcNow = () => now() + oidcClockSkew;
+/* 187-04 (MAJ-02): the same test-gated route also shifts the throttle
+   machinery's clock so tests can prove the 5-min account cooldown is
+   non-extendable without sleeping. Production (token unset) is untouched. */
+let throttleClockSkew = 0;
 /* Timing-safe compare over two fixed-length sha256 hex digests. */
 function timingSafeHex(aHex, bHex) {
   const a = Buffer.from(String(aHex), 'hex');
@@ -7705,7 +7709,7 @@ async function requireWorkspace(req, res, slug, minRole = 'viewer') {
    `login-acct|<user.id>` post-resolution. */
 const attempts = new Map();
 function tooMany(key, max = 10, windowMs = 15 * 60 * 1000) {
-  const t = now();
+  const t = now() + throttleClockSkew;
   const row = attempts.get(key);
   if (!row || t > row.reset) {
     attempts.set(key, { n: 1, reset: t + windowMs });
@@ -8668,15 +8672,22 @@ async function handleApi(req, res, url) {
       return fail(res, 404, 'notFound', 'Not found');
     }
     const body = await readJson(req).catch(() => ({}));
+    /* 187-04: the route now also accepts `throttleSkewMs` (throttle machinery
+       clock) alongside `skewMs` (OIDC_FLOWS TTL clock); either field alone is
+       valid. Same ±24h clamp (CR-fix 132 L-01 discipline). */
     const skewMs = Number(body?.skewMs);
-    /* CR-fix (132 review L-01): clamp the skew to ±24h — Number.isFinite
-       alone would admit ±1e15 and permanently push every flow entry out
-       of the TTL window. Gated by the token, but bounded blast radius. */
-    if (!Number.isFinite(skewMs) || Math.abs(skewMs) > 24 * 60 * 60 * 1000) {
+    const throttleSkewMs = Number(body?.throttleSkewMs);
+    const SKEW_CLAMP = 24 * 60 * 60 * 1000;
+    const hasSkew = Number.isFinite(skewMs) && Math.abs(skewMs) <= SKEW_CLAMP;
+    const hasThrottleSkew = Number.isFinite(throttleSkewMs) && Math.abs(throttleSkewMs) <= SKEW_CLAMP;
+    if (!hasSkew && !hasThrottleSkew) {
       return fail(res, 400, 'badRequest', 'Bad request');
     }
-    oidcClockSkew = skewMs;
-    return json(res, 200, { skewMs: oidcClockSkew });
+    if (hasSkew) oidcClockSkew = skewMs;
+    if (hasThrottleSkew) throttleClockSkew = throttleSkewMs;
+    /* Echo `throttleSkewMs` ONLY when the caller sent it — the D-132-9 pin
+       deep-equals the response body as `{ skewMs }` for skew-only calls. */
+    return hasThrottleSkew ? json(res, 200, { skewMs: oidcClockSkew, throttleSkewMs: throttleClockSkew }) : json(res, 200, { skewMs: oidcClockSkew });
   }
 
   if (pathname === '/api/auth/login' && method === 'POST') {

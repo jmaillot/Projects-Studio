@@ -246,11 +246,12 @@ test('MAJ-02: the account lock is a 5-minute non-extendable cooldown, distinct f
     for (let i = 1; i <= 3; i++) {
       assert.ok(throttled(await raw(srv.base, ADMIN.email, WRONG, `6.6.7.${i}`)), `post-trip hammer ${i} is still 429`);
     }
-    // Advance past the original trip + 5 min (6 min elapsed total): the lock
+    // Advance past the original trip + 5 min (6 min elapsed total — the skew
+    // is ABSOLUTE, so send the cumulative value): the lock
     // has expired — correct credentials log in from a fresh IP. Elapsed 6 min
     // < 15 min proves the account window is NOT the IP window (a 15-min
     // account lock would still deny here — and at HEAD it does).
-    assert.equal(await advanceThrottleClock(srv.base, 1.5 * 60 * 1000), 200, 'throttle clock advanced past trip+5min');
+    assert.equal(await advanceThrottleClock(srv.base, 6 * 60 * 1000), 200, 'throttle clock advanced past trip+5min');
     const ok = await raw(srv.base, ADMIN.email, GOOD, '6.6.8.1');
     assert.equal(ok.status, 200, `lock expired at trip+5min, not last-failure+5min: ${JSON.stringify(ok.data)}`);
   } finally {

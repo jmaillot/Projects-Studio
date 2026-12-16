@@ -5,6 +5,8 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.29.13] — 2026-12-16 — phase 188 push + email hygiene (SEC-09): test-route held-send budget + device cap + send deadline (MED-07), server-derived notif sender identity (MED-08), uniform /test response + no row-deletion status oracle (LOW-05), detached fire-and-forget fan-out (LOW-06), resolved-IP SSRF screening behind the workspace gate with IPv4-mapped/CGNAT/6to4/site-local deny-list + fail-closed boot-gated fake-DNS seam (LOW-07, gap closure CR-01/WR-07/WR-02), 120 s email claim lease with clear-on-every-outcome (LOW-08), review-warning sweep WR-01..06 + IN-01..03; re-verified 16/16
+
 ## [3.29.12] — 2026-12-16 — phase 187 e2e harness follow-up: lazy seed import keeps the e2e wrapper fail-closed in staged roots (e2e-server-guard), wiki stage allowlists the seed helper
 
 ## [3.29.11] — 2026-12-16 — phase 187 e2e fixture parity: the Playwright harnesses seed the verified fixture operator (MED-06 residue — the D-03 boot gate refuses the password-only bootstrap, breaking instance-operator e2e: backup-console restore-op grant, await-access closed-gate promote)

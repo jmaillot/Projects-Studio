@@ -5,11 +5,11 @@ milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 187
 current_phase_name: Auth Surfaces
 status: executing
-stopped_at: Completed 187-01-PLAN.md
-last_updated: "2026-12-15T21:00:56.780Z"
+stopped_at: Completed 187-02-PLAN.md
+last_updated: "2026-12-16T06:39:35.168Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 187 execution started
-state_head: 0f54a5840da15e211876b15c1116e728b3db6ef4
+state_head: 97517a87918354bc78307a69efe0192b9c2cfc14
 progress:
   total_phases: 6
   completed_phases: 5
@@ -28,7 +28,7 @@ progress:
 ## Current Position
 
 Phase: 187 (Auth Surfaces) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-12-15 — Phase 187 execution started
 
@@ -70,8 +70,8 @@ Last activity: 2026-12-15 — Phase 187 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-12-15T21:00:56.719Z
-**Stopped at:** Completed 187-01-PLAN.md
+**Last session:** 2026-12-16T06:39:35.110Z
+**Stopped at:** Completed 187-02-PLAN.md
 **Resume file:** None
 
 - **Last action:** Plan 179-01 executed — SEC-01 writer fix + pins (3 tasks, commits 5d6a92a6/99db5ba5/2de43742), SUMMARY written.
@@ -86,6 +86,7 @@ Last activity: 2026-12-15 — Phase 187 execution started
 | Phase 179 P01 | 10 min | 3 tasks | 3 files |
 | Phase 179 P02 | 21 min | 3 tasks | 4 files |
 | Phase 187 P01 | 29 min | 2 tasks | 4 files |
+| Phase 187 P02 | 576min wall (incl ~6h stalled gates) | 2 tasks | 5 files |
 
 ## Decisions
 
@@ -97,3 +98,5 @@ Last activity: 2026-12-15 — Phase 187 execution started
 - [Phase 179]: SC4 recorded as a one-time manual red-then-green replay against 5d6a92a6^ (pre exit 1, post 21/21/0, backup.js restored byte-identically) — never a CI step; the verbatim 3.29.0 CHANGELOG bullet is queued in 179-02-SUMMARY.md for the milestone close — T-179-10/T-179-11: falsifiability requires mutating a tracked production file mid-run; the CHANGELOG is mechanically pinned by release-identity
 - [Phase 187]: MED-05 stage-2 account budget is 10 (not plan's 5) to preserve the D-68/D-03 pinned one-budget-of-10 password-step contract; from one IP the effective limit is unchanged, distributed floods now drain one account budget
 - [Phase 187]: Login throttle key vocabulary is now login-ip|<ip> (pre-lookup) + login-acct|<user.id> (pre-verifyPassword); both cleared on completed logins, neither touched by the 2FA-challenge branch (D-68); completed-2FA clear at ~server.js:9712 wipes both stages
+- [Phase 187]: MED-06 gate keys on oidc_identities row presence (A1 verified-at-link-time); stamp by row id; refusals fail-closed citing D-114
+- [Phase 187]: Test harness seeds a verified fixture operator (seedOperator opt-out) instead of weakening the D-03 gate

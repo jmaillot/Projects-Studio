@@ -25,7 +25,7 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 
 - [x] **MED-05** (`server.js:handleApi.login-throttle-key-email+scryptSync`): login throttle keys on the resolved account (not attacker-chosen email string) and the scrypt work does not amplify the unauthenticated DoS surface.
 - [x] **MED-06** (`projects-studio/server.js:stampInstanceAdmin/unverified-email-operator`): the armed-boot operator stamp does not promote an unverified ADMIN_EMAIL address — verification precedes promotion.
-- [ ] **LOW-04** (`totp.js:recoveryCodes.32bit-unsalted-sha256`): recovery codes are stored salted (per-code salt or modern KDF), not bare 32-bit-entropy unsalted sha256.
+- [x] **LOW-04** (`totp.js:recoveryCodes.32bit-unsalted-sha256`): recovery codes are stored salted (per-code salt or modern KDF), not bare 32-bit-entropy unsalted sha256.
 
 ### Push + email hygiene (SEC-09)
 
@@ -62,7 +62,7 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 | MED-02 | 185 | Complete |
 | MED-03 | 185 | Complete |
 | SEC-07 (MED-04, LOW-01..03) | 186 | Not started |
-| SEC-08 (MED-05..06, LOW-04) | 187 | Not started |
+| SEC-08 (MED-05..06, LOW-04) | 187 | Complete |
 | SEC-09 (MED-07..08, LOW-05..08) | 188 | Not started |
 | SEC-10 (MED-09, LOW-09) | 189 | Not started |
 | Campaign close | 190 | Not started |

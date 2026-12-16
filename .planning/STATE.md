@@ -4,12 +4,12 @@ milestone: v3.30
 milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 187
 current_phase_name: Auth Surfaces
-status: executing
-stopped_at: Completed 187-02-PLAN.md
-last_updated: "2026-12-16T06:39:35.168Z"
+status: verifying
+stopped_at: Completed 187-03-PLAN.md
+last_updated: "2026-12-16T07:05:04.560Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 187 execution started
-state_head: 97517a87918354bc78307a69efe0192b9c2cfc14
+state_head: d8e99b985b9b119c0adc325cfb82edbdbbd97d9d
 progress:
   total_phases: 6
   completed_phases: 5
@@ -29,7 +29,7 @@ progress:
 
 Phase: 187 (Auth Surfaces) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-15 — Phase 187 execution started
 
 ## Milestone Phases
@@ -70,8 +70,8 @@ Last activity: 2026-12-15 — Phase 187 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-12-16T06:39:35.110Z
-**Stopped at:** Completed 187-02-PLAN.md
+**Last session:** 2026-12-16T07:05:04.501Z
+**Stopped at:** Completed 187-03-PLAN.md
 **Resume file:** None
 
 - **Last action:** Plan 179-01 executed — SEC-01 writer fix + pins (3 tasks, commits 5d6a92a6/99db5ba5/2de43742), SUMMARY written.
@@ -87,6 +87,7 @@ Last activity: 2026-12-15 — Phase 187 execution started
 | Phase 179 P02 | 21 min | 3 tasks | 4 files |
 | Phase 187 P01 | 29 min | 2 tasks | 4 files |
 | Phase 187 P02 | 576min wall (incl ~6h stalled gates) | 2 tasks | 5 files |
+| Phase 187 P03 | 24min | 3 tasks | 7 files |
 
 ## Decisions
 
@@ -100,3 +101,4 @@ Last activity: 2026-12-15 — Phase 187 execution started
 - [Phase 187]: Login throttle key vocabulary is now login-ip|<ip> (pre-lookup) + login-acct|<user.id> (pre-verifyPassword); both cleared on completed logins, neither touched by the 2FA-challenge branch (D-68); completed-2FA clear at ~server.js:9712 wipes both stages
 - [Phase 187]: MED-06 gate keys on oidc_identities row presence (A1 verified-at-link-time); stamp by row id; refusals fail-closed citing D-114
 - [Phase 187]: Test harness seeds a verified fixture operator (seedOperator opt-out) instead of weakening the D-03 gate
+- [Phase 187]: LOW-04: recovery codes salt-scrypt under the password scrypt$ family (N=16384/8/1, dkLen 32); verify honors stored params; D-06 legacy sha256 rows verify until their consuming burn (re-salt by construction, no sweep)

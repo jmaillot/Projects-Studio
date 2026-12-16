@@ -33,7 +33,7 @@
 - Phase 187: Auth Surfaces
   - [x] 187-01-PLAN.md — Two-stage login throttle keyed on resolved account + IP budget (MED-05)
   - [x] 187-02-PLAN.md — Armed-boot operator verification gate (MED-06)
-  - [ ] 187-03-PLAN.md — Salted recovery codes + phase gate (LOW-04, SEC-08)
+  - [x] 187-03-PLAN.md — Salted recovery codes + phase gate (LOW-04, SEC-08)
 
 ## Phase Details
 

@@ -1758,6 +1758,7 @@
   "err.unknownLocale": "Unbekannte Sprache",
   "err.unknownPrefKey": "Unbekannter Einstellungsschlüssel",
   "err.pushEndpointOwned": "Dieses Gerät ist bereits unter einem anderen Mitglied oder Arbeitsbereich angemeldet.",
+  "err.pushDeviceLimit": "Push-Gerätelimit erreicht — entferne ein Gerät, bevor du ein weiteres hinzufügst.",
   "err.pushSubscribeFailed": "Dieses Gerät konnte nicht für Push angemeldet werden – versuchen Sie es erneut oder prüfen Sie die Serverkonfiguration.",
   "err.pushUnavailable": "Browser-Push ist nicht konfiguriert",
   "err.invalidSubscription": "Ungültiges Push-Abo",

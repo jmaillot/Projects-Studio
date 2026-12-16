@@ -1758,6 +1758,7 @@
   "err.unknownLocale": "Onbekende taalcode",
   "err.unknownPrefKey": "Onbekende voorkeurssleutel",
   "err.pushEndpointOwned": "Dit apparaat is al geabonneerd onder een ander lid of een andere werkruimte.",
+  "err.pushDeviceLimit": "Limiet voor push-apparaten bereikt — verwijder een apparaat voordat je een ander toevoegt.",
   "err.pushSubscribeFailed": "Dit apparaat kon niet worden geabonneerd op push — probeer het opnieuw of controleer de serverconfiguratie.",
   "err.pushUnavailable": "Browserpush is niet geconfigureerd",
   "err.invalidSubscription": "Ongeldig pushabonnement",

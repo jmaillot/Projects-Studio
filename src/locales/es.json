@@ -1758,6 +1758,7 @@
   "err.unknownLocale": "Configuración regional desconocida",
   "err.unknownPrefKey": "Clave de preferencia desconocida",
   "err.pushEndpointOwned": "Este dispositivo ya está suscrito bajo otro miembro u otro espacio de trabajo.",
+  "err.pushDeviceLimit": "Se alcanzó el límite de dispositivos push — elimina un dispositivo antes de añadir otro.",
   "err.pushSubscribeFailed": "No se pudo suscribir este dispositivo a las notificaciones push — inténtalo de nuevo o revisa la configuración del servidor.",
   "err.pushUnavailable": "Las notificaciones push del navegador no están configuradas",
   "err.invalidSubscription": "Suscripción push no válida",

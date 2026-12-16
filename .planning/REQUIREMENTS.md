@@ -70,5 +70,7 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 | LOW-06 | 188 | Complete |
 | LOW-07 | 188 | Complete |
 | LOW-08 | 188 | Complete |
-| SEC-10 (MED-09, LOW-09) | 189 | Not started |
+| SEC-10 (MED-09, LOW-09) | 189 | Complete |
+| MED-09 | 189 | Complete |
+| LOW-09 | 189 | Complete |
 | Campaign close | 190 | Not started |

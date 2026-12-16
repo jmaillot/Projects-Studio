@@ -16,7 +16,7 @@
 - [x] **Phase 186: Doc-PUT + Merge Integrity** — notif attribution forgery, allowInviteGuests/guest-scope bypasses, foreign file-id merge (MED-04 + LOW-01..03) (completed 2026-12-15)
 - [x] **Phase 187: Auth Surfaces** — login throttle keying + scrypt DoS amplification, armed-boot operator verification gate, recovery-code salting (MED-05..06 + LOW-04)
 - [x] **Phase 188: Push + Email Hygiene** — test-route held-send cap, sender-spoof, status oracle, unbounded await, endpoint IP screening, stale email claim (MED-07..08 + LOW-05..08) (completed 2026-12-16)
-- [ ] **Phase 189: Upload Retention + Timer Gate** — bounded file retention, timer route project-perm tier (MED-09 + LOW-09)
+- [x] **Phase 189: Upload Retention + Timer Gate** — bounded file retention, timer route project-perm tier (MED-09 + LOW-09) (completed 2026-12-16)
 - [ ] **Phase 190: Campaign Close** — integrated gate, disposition reconciliation, zero confirmed findings left, release
 
 ## Plans
@@ -78,7 +78,7 @@
 **Depends on**: Nothing (independent surface)
 **Requirements**: MED-09, LOW-09 (SEC-10)
 **Success Criteria**: 1. Orphan/temp uploaded files expire under bounded retention; every live reference survives indefinitely (MED-09). 2. The timer start route enforces the REST funnel's `projectPermFor` tier (LOW-09). 3. Named regression tests fail pre-fix, pass post-fix, for each finding.
-**Plans:** 2/2 plans executed
+**Plans:** 2/2 plans complete
 **Wave 1**
 - [x] 189-01-PLAN.md — MED-09 upload retention: `file-retention.mjs` orphan sweep + boot/unref'd 24h interval + post-commit tag-matched purge on both workspace-delete routes
 

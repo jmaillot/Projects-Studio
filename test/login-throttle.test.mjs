@@ -145,6 +145,31 @@ test('successful non-2FA login clears BOTH the IP key and the account key', asyn
   }
 });
 
+/* MAJ-01 (187-04): stage 2 was row-guarded (`if (row && tooMany(...))`), so a
+   known account locked after 10 failures while an unknown email kept answering
+   401 + scrypt forever — a clean email-existence oracle. The fix gives unknown
+   emails a hashed stage-2 key (`login-acct|h:<sha256(email)>`) checked the same
+   way: both shapes flip to 429 at the same threshold with no scrypt past trip. */
+test('MAJ-01: an unknown email locks like a known one — 10 failures trip a stage-2 429 from a fresh IP (no enumeration oracle)', async () => {
+  const srv = await boot('oracle');
+  try {
+    // Ten wrong-password attempts against an UNKNOWN email, a distinct IP per
+    // attempt so stage 1 never comes near its budget — only the account-stage
+    // counter for this email accumulates.
+    for (let i = 1; i <= 10; i++) {
+      const r = await raw(srv.base, 'ghost@test.local', WRONG, `10.10.0.${i}`);
+      assert.equal(r.status, 401, `unknown-email attempt ${i} is a plain 401`);
+    }
+    // The 11th attempt against the SAME unknown email from a FRESH IP must be
+    // 429 — the identical status shape a locked KNOWN account returns. A 401
+    // here (plus the scrypt it spends) is the oracle this test pins shut.
+    const eleventh = await raw(srv.base, 'ghost@test.local', WRONG, '10.10.9.9');
+    assert.ok(throttled(eleventh), '11th probe on the unknown email from a fresh IP is 429, matching a locked known account');
+  } finally {
+    await srv.stop();
+  }
+});
+
 test('2FA-challenge branch clears NEITHER counter (D-68 one-budget discipline)', async () => {
   const srv = await boot('d68');
   try {

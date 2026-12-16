@@ -23,7 +23,7 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 189 — Upload Retention + Timer Gate
+**Current focus:** Phase 190 — Campaign Close
 
 ## Current Position
 
@@ -70,12 +70,12 @@ Last activity: 2026-12-16 — Phase 189 complete, transitioned to Phase 190
 
 ## Session Continuity
 
-**Last session:** 2026-12-16T18:17:00.579Z
+**Last session:** 2026-12-16T18:50:00.000Z
 **Stopped at:** Phase 189 complete, ready to plan Phase 190
 **Resume file:** None
 
-- **Last action:** Phase 188 transition tail — verification re-run PASSED (16/16; CR-01 + LOW-07 gaps closed), nyquist 0 gaps, UI audit 22/24, incremental code re-review (0 critical, 5 open non-blocking findings dispositioned), regression gate covered by the post-merge full suite, traceability rows added (SEC-09 per-ID), PROJECT.md/REQUIREMENTS.md evolved.
-- **Next action:** Discuss/plan Phase 189 — Upload Retention + Timer Gate (MED-09 orphan/temp file retention, LOW-09 timer route projectPermFor tier); no CONTEXT.md yet.
+- **Last action:** Phase 189 transition tail — verification passed 12/12, nyquist 0 gaps, security threats_open 0 (10/10 closed), code review 0 critical / 3 warnings / 6 info (open, non-blocking in 189-REVIEW-DISPOSITION.md), regression gate `npm test` 3809/3775/0-fail/34-skip exit 0, traceability rows added (SEC-10/MED-09/LOW-09), PROJECT.md evolved. Local commits ahead of `origin/main` (unpushed; no release tag for v3.30 yet — milestone release is Phase 190).
+- **Next action:** Discuss/plan Phase 190 — Campaign Close (integrated gate over phases 185–189, disposition reconciliation, zero confirmed findings open, semgrep re-sweep, milestone audit + release); no CONTEXT.md/phase directory yet.
 - **Full context:** `.planning/ROADMAP.md` · `~/security-audit-skill/Projects-Studio/run-1/FINDINGS-DETAIL.md`
 
 ## Performance Metrics

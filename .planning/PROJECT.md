@@ -1,12 +1,14 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-16 — Phase 188 (SEC-09 push/email hygiene) verified 16/16; campaign 5/6 phases done, Phase 189 next*
+*Last updated: 2026-12-16 — Phase 189 (SEC-10 upload retention + timer gate) verified 12/12; campaign 5/6 phases done, Phase 190 Campaign Close next*
 
 ## Current Milestone: v3.30 SEC-06+ Medium/Low Campaign
 
 **Goal:** Close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (9 medium + 11 low) across 5 surfaces — MCP residual gates, doc-PUT/merge integrity, auth surfaces, push/email hygiene, upload/timer cleanup — each with a regression test that fails without the fix, closing with zero confirmed findings left.
 
 **Evidence:** `~/security-audit-skill/Projects-Studio/run-1/` (`REPORT.md`, `FINDINGS-DETAIL.md`). v3.29 already closed 2 of the 22 confirmed pool rows (`create_task.content-write-skips-project-perm-tier` → phase 181, `data.logo-unpinned` → phase 182); the 20 remaining are this milestone's scope. Requirements: SEC-06..10 in [REQUIREMENTS.md](REQUIREMENTS.md).
+
+**Shipped (this milestone, verified):** Phase 189 upload retention + timer gate (SEC-10 — MED-09, LOW-09) — 2/2 plans: fixed 24h orphan-upload sweep (`file-retention.mjs`, fail-closed on corrupt docs, boot + unref'd daily interval, fixed `ORPHAN_GRACE_MS`, warn = basename + errno only) and exact-`uploadTag` binary purge post-commit on both workspace-delete routes (legacy/foreign binaries survive); below-admin timer `timerStart` gate enforces `canSeeProject` + `projectPermFor >= 'Can edit'` on the stored doc project with keyed 403 `projectPermDenied` (×5 locales) and `timerWriteStopEntry` returns `{ change: null }` (refuse the entry, never the close) for missing/hidden/downgraded projects. Re-verified 12/12 must-haves (189-VERIFICATION.md); full suite **3809 tests / 3775 pass / 0 fail / 34 skipped**, `format:check` clean; Nyquist 0 gaps; threats_open 0 (189-SECURITY.md); review 0 critical / 3 warnings / 6 info open in 189-REVIEW-DISPOSITION.md; regression gate green.
 
 **Shipped (this milestone, verified):** Phase 188 push + email hygiene (SEC-09 — MED-07, MED-08, LOW-05..08) — 3/3 plans incl. the gap-closure wave (CR-01 route ordering: resolved-IP screening behind the workspace gate, uniform 404, no DNS oracle; WR-07 deny-list: IPv4-mapped/CGNAT/6to4/site-local; WR-02 fail-closed boot-gated fake-DNS seam; review-warning sweep WR-01..06, IN-01..03). Re-verified 16/16 must-haves after the previously-failed truths closed (188-VERIFICATION.md); full suite **3792 tests / 3758 pass / 0 fail / 34 skipped**, `format:check` clean; Nyquist compliant 0 gaps; incremental code re-review 0 critical (5 open warnings/info recorded in 188-REVIEW-DISPOSITION.md, weighed non-blocking by the verifier); release `v3.29.13`.
 
@@ -23,7 +25,7 @@
 
 ## Next Milestone Goals
 
-**v3.30 scope (defined):** SEC-06 MCP residual gates → SEC-07 doc-PUT/merge integrity → SEC-08 auth surfaces → SEC-09 push/email hygiene → SEC-10 upload/timer cleanup → campaign close. Full requirement text in [REQUIREMENTS.md](REQUIREMENTS.md).
+**v3.30 scope (defined):** SEC-06 MCP residual gates → SEC-07 doc-PUT/merge integrity → SEC-08 auth surfaces → SEC-09 push/email hygiene → SEC-10 upload/timer cleanup → campaign close. Phases 185–189 shipped; Phase 190 Campaign Close remaining. Full requirement text in [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Milestone v3.23 Leftovers Sweep — SHIPPED (2026-12-07)
 

@@ -471,11 +471,19 @@ test('the operator flag survives a reboot on the same dataDir (WSG-05)', async (
   }
 });
 
-test('stampInstanceAdmin still seeds the first operator from ADMIN_EMAIL at boot', async () => {
-  const server = await startServer({});
+test('raw boot stamp refuses a password-only bootstrap account; the harness seed supplies the operator fixture (MED-06)', async () => {
+  /* MED-06 (phase 187, D-03/D-04): stampInstanceAdmin no longer auto-stamps a
+     password-only ADMIN_EMAIL — the raw gate refuses it (full matrix pinned
+     red-first in test/bootstrap-stamp.test.mjs). This seedOperator opt-out
+     exercises that raw contract on a fresh install; production falls back to
+     the documented manual is_instance_admin=1 update (D-114). Suites needing
+     an operator fixture get one from the harness seed (helpers/server.mjs),
+     which marks the bootstrap account verified per A1. */
+  const server = await startServer({ seedOperator: false });
   servers.set(server.base, server);
   try {
-    assert.equal(userRow(server, ADMIN.email).is_instance_admin, 1, 'ADMIN_EMAIL is stamped as the first operator');
+    assert.equal(userRow(server, ADMIN.email).is_instance_admin, 0, 'password-only ADMIN_EMAIL is NOT auto-stamped (D-03)');
+    assert.match(server.output(), /unverified \(password-only account\)/, 'refusal names the unverified reason + D-114 fallback');
   } finally {
     servers.delete(server.base);
     await server.stop();

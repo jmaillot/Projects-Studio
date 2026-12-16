@@ -13,7 +13,10 @@
    Isolation (Pitfall 7): one fresh server process + dataDir per case so
    ADMIN_EMAIL handling and the `is_instance_admin` count-guard state are
    explicit per test; reboots reuse an explicit dataDir and reset
-   `is_instance_admin = 0` first so the count-guard stays active. */
+   `is_instance_admin = 0` first so the count-guard stays active. Every server
+   here passes `seedOperator: false` — this suite tests the RAW gate, so the
+   harness's verified-fixture operator seed (helpers/server.mjs, MED-06
+   fixture parity) must stay out of the way. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -50,7 +53,7 @@ const userFlags = dbPath =>
    the unverified reason plus the D-114 manual path, and boot continues.
    RED pre-fix: the unconditional stamp promotes it (flag 1 ≠ 0). */
 test('password-only ADMIN_EMAIL match is refused at boot; warning names the reason (MED-06a)', async () => {
-  const server = await startServer({ dataDir: mkDir('password-only') });
+  const server = await startServer({ dataDir: mkDir('password-only'), seedOperator: false });
   try {
     /* startServer resolved readiness → boot completed (D-04: refusal never
        halts startup). Prove the server still serves after bootstrap. */
@@ -76,7 +79,7 @@ test('password-only ADMIN_EMAIL match is refused at boot; warning names the reas
    (Pitfall 7). */
 test('ADMIN_EMAIL matching an OIDC-linked account is stamped (MED-06b)', async () => {
   const dir = mkDir('oidc-linked');
-  const first = await startServer({ dataDir: dir });
+  const first = await startServer({ dataDir: dir, seedOperator: false });
   await first.stop();
 
   const dbPath = path.join(dir, 'projects.db');
@@ -91,7 +94,7 @@ test('ADMIN_EMAIL matching an OIDC-linked account is stamped (MED-06b)', async (
     ).run(`stamp-test-${owner.id}`, owner.id, 'https://stamp.test/issuer', 'stamp-subject-1', '2026-12-15T00:00:00Z', '2026-12-15T00:00:00Z');
   });
 
-  const second = await startServer({ dataDir: dir });
+  const second = await startServer({ dataDir: dir, seedOperator: false });
   try {
     assert.equal(flagCount(second.dbPath), 1, 'the verified (OIDC-linked) match is stamped');
     assert.deepEqual(userFlags(second.dbPath), [{ email: ADMIN.email, flag: 1 }]);
@@ -105,11 +108,11 @@ test('ADMIN_EMAIL matching an OIDC-linked account is stamped (MED-06b)', async (
    missing-row reason and the D-114 fallback; boot continues and serves. */
 test('no users row matching ADMIN_EMAIL refuses and boot continues (MED-06c)', async () => {
   const dir = mkDir('no-match');
-  const first = await startServer({ dataDir: dir });
+  const first = await startServer({ dataDir: dir, seedOperator: false });
   await first.stop();
   withDb(path.join(dir, 'projects.db'), db => db.exec('update users set is_instance_admin = 0'));
 
-  const second = await startServer({ dataDir: dir, env: { ADMIN_EMAIL: 'ghost@test.local' } });
+  const second = await startServer({ dataDir: dir, seedOperator: false, env: { ADMIN_EMAIL: 'ghost@test.local' } });
   try {
     const cfg = await fetch(`${second.base}/api/config`, { headers: { connection: 'close' } });
     assert.equal(cfg.status, 200, 'boot continues after the refusal (D-04)');
@@ -129,13 +132,13 @@ test('no users row matching ADMIN_EMAIL refuses and boot continues (MED-06c)', a
    manual DB update). */
 test('a previously stamped operator short-circuits the whole gate', async () => {
   const dir = mkDir('count-guard');
-  const first = await startServer({ dataDir: dir });
+  const first = await startServer({ dataDir: dir, seedOperator: false });
   await first.stop();
 
   const dbPath = path.join(dir, 'projects.db');
   withDb(dbPath, db => db.exec(`update users set is_instance_admin = 1 where email = '${ADMIN.email}'`));
 
-  const second = await startServer({ dataDir: dir, env: { ADMIN_EMAIL: 'ghost@test.local' } });
+  const second = await startServer({ dataDir: dir, seedOperator: false, env: { ADMIN_EMAIL: 'ghost@test.local' } });
   try {
     assert.deepEqual(userFlags(second.dbPath), [{ email: ADMIN.email, flag: 1 }]);
     assert.equal(

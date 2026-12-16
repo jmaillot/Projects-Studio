@@ -45,7 +45,7 @@ export function freePort() {
  * harness owns and deletes on stop; pass one explicitly when a test needs to
  * reboot against the same database (migration tests).
  */
-export async function startServer({ dataDir = null, env = {}, port = null } = {}) {
+export async function startServer({ dataDir = null, env = {}, port = null, seedOperator = true } = {}) {
   const owned = !dataDir;
   const dir = dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'projects-test-'));
   fs.mkdirSync(dir, { recursive: true });
@@ -55,6 +55,7 @@ export async function startServer({ dataDir = null, env = {}, port = null } = {}
      unaffected. */
   const boundPort = port || (await freePort());
   const base = `http://127.0.0.1:${boundPort}`;
+  const dbPath = path.join(dir, 'projects.db');
   let output = '';
   const finalEnv = { ...process.env, ...BASE_ENV, PORT: String(boundPort), DATA_DIR: dir, ...env, DB_PATH: path.join(dir, 'projects.db') };
   // Phase 45 (D-08): a test overriding DB_URL selects the pg backend — DB_PATH
@@ -116,11 +117,43 @@ export async function startServer({ dataDir = null, env = {}, port = null } = {}
     throw new Error(`server did not start on ${base} — ${why}\n${output}`);
   }
 
+  /* MED-06 fixture parity (phase 187 plan 02): before 187, every boot stamped
+     the ADMIN_EMAIL account as the first operator, and dozens of suites rely
+     on that fixture. The D-03 verification gate now refuses a password-only
+     bootstrap account (the raw gate contract is pinned red-first in
+     test/bootstrap-stamp.test.mjs), so the harness seeds the fixture operator
+     as a VERIFIED OIDC-linked account instead — the same end state the boot
+     stamp used to produce, without weakening the gate. Mirrors the count-guard
+     exactly: no-op when an operator is already flagged; a reboot that finds
+     none re-seeds, just as the pre-fix boot stamp would have re-stamped. Skip
+     when the caller opts out (suites testing the raw gate) or when the test
+     selected the pg backend (withDb is SQLite-only). */
+  if (seedOperator && !('DB_URL' in env)) {
+    const seedEmail = (finalEnv.ADMIN_EMAIL || 'admin@example.com').trim();
+    withDb(dbPath, db => {
+      const user = db.prepare('select id from users where email = ? collate nocase').get(seedEmail);
+      if (!user) return;
+      if (db.prepare('select count(*) as n from users where is_instance_admin = 1').get().n > 0) return;
+      /* A1: an oidc_identities row is the persisted verified signal — the
+         fixture operator is verified-at-link-time, so the REAL gate would
+         stamp it on any later boot that finds no operator. */
+      db.prepare('insert or ignore into oidc_identities (id, user_id, issuer, subject, created_at, last_login_at) values (?,?,?,?,?,?)').run(
+        `test-fixture-${user.id}`,
+        user.id,
+        'https://fixture.local/oidc',
+        `fixture-subject-${user.id}`,
+        '1970-01-01T00:00:00Z',
+        '1970-01-01T00:00:00Z',
+      );
+      db.prepare('update users set is_instance_admin = 1 where id = ?').run(user.id);
+    });
+  }
+
   return {
     base,
     port: boundPort,
     dataDir: dir,
-    dbPath: path.join(dir, 'projects.db'),
+    dbPath,
     output: () => output,
     async stop() {
       if (child.exitCode === null) {

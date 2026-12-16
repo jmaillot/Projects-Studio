@@ -2490,7 +2490,7 @@
   "err.timerNotRunning": "In diesem Arbeitsbereich läuft kein Timer",
   "err.timerOverCap": "Dieser Timer hat das 24-Stunden-Limit überschritten — behalte die Zeit (maximal 24 Std. werden erfasst) oder verwirfe sie",
   "err.timerConflict": "Der Timer wurde woanders geändert — versuche es erneut",
- "err.projectPermDenied": "Du hast keine Berechtigung, dieses Projekt zu bearbeiten",
+  "err.projectPermDenied": "Du hast keine Berechtigung, dieses Projekt zu bearbeiten",
   "a11y.timerStart": "Timer für {name} starten",
   "a11y.timerStop": "Timer stoppen",
   "a11y.timerBar": "Timer läuft für {name}",

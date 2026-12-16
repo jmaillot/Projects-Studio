@@ -2490,7 +2490,7 @@
   "err.timerNotRunning": "Er loopt geen timer in deze werkruimte",
   "err.timerOverCap": "Deze timer heeft de limiet van 24 uur overschreden — bewaar de tijd (maximaal 24 u wordt geregistreerd) of laat deze vallen",
   "err.timerConflict": "De timer is elders gewijzigd — probeer het opnieuw",
- "err.projectPermDenied": "Je hebt geen toestemming om dit project te bewerken",
+  "err.projectPermDenied": "Je hebt geen toestemming om dit project te bewerken",
   "a11y.timerStart": "Timer starten voor {name}",
   "a11y.timerStop": "Timer stoppen",
   "a11y.timerBar": "Timer actief voor {name}",

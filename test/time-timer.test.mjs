@@ -84,7 +84,17 @@ before(async () => {
     /* LOW-09 D-04: a private project hidden from the member (owner-only access list). */
     { id: 'p_hidden', key: 'H', name: 'Hidden', private: true, members: [ownerMid], lead: ownerMid, teams: [], allowInviteGuests: false },
     /* LOW-09 D-04: a visible public project where the member holds only the explicit 'Can view' tier — see ≠ write. */
-    { id: 'p_view', key: 'V', name: 'View', private: false, members: [], lead: ownerMid, perms: { [memberMid]: 'Can view' }, teams: [], allowInviteGuests: false },
+    {
+      id: 'p_view',
+      key: 'V',
+      name: 'View',
+      private: false,
+      members: [],
+      lead: ownerMid,
+      perms: { [memberMid]: 'Can view' },
+      teams: [],
+      allowInviteGuests: false,
+    },
     /* LOW-09 D-04: a visible public project where the member sits on the access list — the 'Can edit' control. */
     { id: 'p_edit', key: 'E', name: 'Edit', private: false, members: [memberMid], lead: ownerMid, teams: [], allowInviteGuests: false },
   ];

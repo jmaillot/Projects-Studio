@@ -3118,22 +3118,62 @@ const pushKeyOk = s => typeof s === 'string' && s.length > 0 && s.length <= PUSH
    routes that trigger an outbound connection (registration POST + /test;
    DELETE keeps the synchronous check only — no network call, and a row
    whose hostname later stops resolving must stay deletable). Reuses
-   ssrfOk's deny-list (loopback/RFC1918/link-local/ULA/unspecified) rather
-   than a second list. PUSH_TEST_DNS_MAP is a TEST-ONLY fake-DNS seam read
-   at call time and never consulted when unset — production resolves real
-   DNS through ssrfOk's default. sendPushFor adds NO per-send
-   re-resolution: the registration→send TOCTOU window is accepted (D-09). */
+   ssrfOk's deny-list (loopback/RFC1918/CGNAT/link-local/ULA/site-local/
+   6to4/unspecified, IPv4-mapped normalized — WR-07) rather than a second
+   list. Screening runs only on the member path — CR-01 gap closure moves
+   it BEHIND pushSubscriptionWorkspace on both routes (no non-member
+   per-endpoint DNS oracle). sendPushFor adds NO per-send re-resolution:
+   the registration→send TOCTOU window is accepted (D-09). */
+/* Phase 188 gap closure (WR-02/T-188-15): PUSH_TEST_DNS_MAP is a TEST-ONLY
+   fake-DNS seam, now explicitly gated — it is honored ONLY when
+   PUSH_TEST_DNS_MODE=1 (main() refuses to boot when the map is set without
+   the mode), and the map is fail-closed: an unmapped or malformed hostname
+   entry throws so ssrfOk returns its lookup-failed denial — there is NO
+   public fallback. Trailing-dot hostnames normalize to the map key.
+   Malformed map JSON returns bad-test-dns-map (never real-DNS fallback).
+   Production (no map) resolves real DNS through ssrfOk's default.
+   WR-01/T-188-16: the awaited lookup races a ~3 s timer so a wedged
+   resolver cannot hold the request open indefinitely; the timer is cleared
+   when the lookup settles. sendPushFor adds NO per-send re-resolution:
+   the registration→send TOCTOU window is accepted (D-09). */
+const PUSH_LOOKUP_TIMEOUT_MS = 3000;
+
 async function resolveEndpointSafe(endpoint) {
   let lookup;
   if (process.env.PUSH_TEST_DNS_MAP) {
-    try {
-      const map = JSON.parse(process.env.PUSH_TEST_DNS_MAP);
-      lookup = hostname => (map?.[hostname] || ['93.184.216.34']).map(a => ({ address: a, family: a.includes(':') ? 6 : 4 }));
-    } catch {
-      lookup = undefined; // malformed test map degrades to real DNS, never a crash
+    if (process.env.PUSH_TEST_DNS_MODE !== '1') {
+      // Defense in depth behind the boot gate — never silently honor the map.
+      return { ok: false, reason: 'test-dns-map-requires-test-mode' };
     }
+    let map;
+    try {
+      map = JSON.parse(process.env.PUSH_TEST_DNS_MAP);
+    } catch {
+      return { ok: false, reason: 'bad-test-dns-map' };
+    }
+    if (!map || typeof map !== 'object' || Array.isArray(map)) {
+      return { ok: false, reason: 'bad-test-dns-map' };
+    }
+    lookup = hostname => {
+      const key = String(hostname).replace(/\.$/, '').toLowerCase();
+      if (!Object.hasOwn(map, key)) throw new Error(`unmapped test hostname: ${key}`);
+      const addresses = map[key];
+      if (!Array.isArray(addresses) || !addresses.length || !addresses.every(a => typeof a === 'string' && a)) {
+        throw new Error(`malformed test map entry: ${key}`);
+      }
+      return addresses.map(a => ({ address: a, family: a.includes(':') ? 6 : 4 }));
+    };
   }
-  return ssrfOk(endpoint, lookup ? { lookup } : undefined);
+  const attempt = ssrfOk(endpoint, lookup ? { lookup } : undefined);
+  let timer;
+  const timeout = new Promise(resolve => {
+    timer = setTimeout(() => resolve({ ok: false, reason: 'lookup-timeout' }), PUSH_LOOKUP_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([attempt, timeout]);
+  } finally {
+    clearTimeout(timer); // no dangling timer once the lookup settles
+  }
 }
 
 async function initPushCustody() {
@@ -8978,6 +9018,13 @@ async function handleApi(req, res, url) {
     const user = await requireUser(req, res);
     if (!user) return;
     if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
+    /* Phase 188 gap closure (WR-01/T-188-16): per-user budget on the
+       registration POST — denied registrations write no row, so the device
+       cap cannot bound the loop; the budget caps the DNS work a session can
+       queue (mirrors the /test budget's user-keyed shape). */
+    if (tooMany(`pushsub|${user.id}`, 20, 15 * 60 * 1000)) {
+      return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
+    }
     const body = await readJson(req);
     /* CANONICAL body shape {endpoint, keys:{p256dh, auth}, label} — the exact
        shape pushManager.subscribe().toJSON() yields, so the client POSTs it
@@ -8988,12 +9035,6 @@ async function handleApi(req, res, url) {
     const endpoint = body?.endpoint;
     const keys = body?.keys;
     if (!pushEndpointOk(endpoint) || !keys || !pushKeyOk(keys.p256dh) || !pushKeyOk(keys.auth)) {
-      return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
-    }
-    /* Phase 188 (D-08/LOW-07): the resolved endpoint IP is screened before
-       any row is written — loopback/RFC1918/link-local/ULA/unspecified are
-       refused (member-supplied route causing an outbound connection). */
-    if (!(await resolveEndpointSafe(endpoint)).ok) {
       return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
     }
     let label = '';
@@ -9023,6 +9064,17 @@ async function handleApi(req, res, url) {
        workspace — the old replace silently clobbered it cross-workspace). */
     if (!existing && foreign) {
       return fail(res, 409, 'pushEndpointOwned', 'Push endpoint belongs to another member');
+    }
+    /* Phase 188 (D-08/LOW-07), gap closure (CR-01): the resolved endpoint IP
+       is screened BEFORE any row is written — but only here, AFTER the
+       workspace/membership gate and the existing/foreign lookups, so a
+       non-member can never distinguish private-resolving endpoints (uniform
+       404 workspaceNotFound for private and public alike — no DNS oracle)
+       and no outbound DNS happens before authorization. Only NEW
+       registrations screen (IN-03): an existing-endpoint refresh stays
+       DNS-independent — its row was screened at first registration. */
+    if (!existing && !(await resolveEndpointSafe(endpoint)).ok) {
+      return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
     }
     /* Phase 188 (D-03/MED-07): per-(workspace, user) device cap — a NEW
        distinct endpoint beyond PUSH_MAX_DEVICES is explicitly refused, no
@@ -9080,7 +9132,6 @@ async function handleApi(req, res, url) {
     const body = await readJson(req).catch(() => null);
     const endpoint = body?.endpoint;
     if (!pushEndpointOk(endpoint)) return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
-    if (!(await resolveEndpointSafe(endpoint)).ok) return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
     const ws = await pushSubscriptionWorkspace(req, res, user, body?.workspace);
     if (!ws) return;
     const membership = await db.get('select member_id from memberships where workspace_id = ? and user_id = ?', [ws.id, user.id]);
@@ -9090,8 +9141,14 @@ async function handleApi(req, res, url) {
        other-member endpoint flows into sendPushFor, which selects zero
        rows for an endpoint the caller does not own, sends nothing, and
        the route answers a uniform 200 {ok:true}. The membership 404 and
-       every earlier gate (sameOrigin, PUSH.enabled, validation, budget,
-       screening) are not per-endpoint oracles and stay. */
+       every earlier gate (sameOrigin, PUSH.enabled, validation, budget)
+       are not per-endpoint oracles and stay — and screening is no longer
+       one either: Phase 188 gap closure (CR-01, D-07/D-08) moved
+       resolveEndpointSafe AFTER the workspace/membership gate, so a
+       non-member never triggers outbound DNS and never sees a
+       per-endpoint 400 (uniform 404 for private- and public-resolving
+       endpoints alike). */
+    if (!(await resolveEndpointSafe(endpoint)).ok) return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
     const nextDoc = JSON.parse((await db.get('select doc from workspaces where id = ?', [ws.id])).doc);
     const testNotif = {
       id: `test-${uid()}`,
@@ -16745,6 +16802,16 @@ async function setPasswordCli(args) {
 async function main() {
   const args = process.argv.slice(2);
   const BOOT_STARTED = Date.now();
+
+  /* Phase 188 gap closure (WR-02/T-188-15): the fake-DNS seam is test-only —
+     boot hard-fails when PUSH_TEST_DNS_MAP is configured without the explicit
+     PUSH_TEST_DNS_MODE=1 test flag, so a copy-pasted env or compose template
+     can never silently disable resolved-IP SSRF screening in a deployment. */
+  if (process.env.PUSH_TEST_DNS_MAP && process.env.PUSH_TEST_DNS_MODE !== '1') {
+    throw new Error(
+      'PUSH_TEST_DNS_MAP is a test-only fake-DNS override and requires PUSH_TEST_DNS_MODE=1 — refusing to boot with push endpoint screening disabled',
+    );
+  }
 
   await initDb();
   if (args[0] === '--add-user') return addUserCli(args.slice(1));

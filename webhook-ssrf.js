@@ -18,14 +18,45 @@ import https from 'node:https';
 import net from 'node:net';
 
 /* IPv4: loopback 127/8, private 10/8 + 172.16/12 + 192.168/16, link-local
-   169.254/16, this-network 0/8. IPv6: loopback ::1, unspecified ::,
-   link-local fe80::/10 (fe[89ab]), unique-local fc00::/7 (f[cd]). */
+   169.254/16, this-network 0/8, CGNAT 100.64/10 (Phase 188 gap closure,
+   WR-07). IPv6: loopback ::1, unspecified ::, link-local fe80::/10
+   (fe[89ab]), unique-local fc00::/7 (f[cd]), site-local fec0::/10 (first
+   hextet fec0–feff), 6to4 2002::/16. IPv4-mapped IPv6 (::ffff:a.b.c.d
+   dotted or hex tail, compressed or 0:0:0:0:0:ffff: form) normalizes to
+   plain IPv4 BEFORE the IPv4 check — a mapped loopback/private address
+   must not slip through as IPv6 on dual-stack hosts (WR-07); a public
+   mapped address (::ffff:8.8.8.8) still passes, and a mapped prefix whose
+   tail does not parse is denied fail-closed. */
 function deniedIp(ip) {
+  const mapped = /^(?:::ffff:|0:0:0:0:0:ffff:)(.+)$/i.exec(ip);
+  if (mapped) {
+    const tail = mapped[1];
+    if (net.isIPv4(tail)) {
+      ip = tail;
+    } else {
+      const hextets = tail.split(':');
+      if (hextets.length === 2 && hextets.every(h => /^[0-9a-f]{1,4}$/i.test(h))) {
+        const hi = parseInt(hextets[0], 16);
+        const lo = parseInt(hextets[1], 16);
+        ip = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+      } else {
+        return true; // unparsable ::ffff: tail — fail closed (WR-07)
+      }
+    }
+  }
   if (net.isIPv4(ip)) {
     const [a, b] = ip.split('.').map(Number);
-    return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || a === 0;
+    return (
+      a === 127 ||
+      a === 10 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254) ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      a === 0
+    );
   }
-  return /^(::1|f[cd]|fe[89ab])/i.test(ip) || ip === '::';
+  return /^(::1|f[cd]|fe[89ab]|fe[c-f][0-9a-f]|2002)/i.test(ip) || ip === '::';
 }
 
 export async function ssrfOk(urlStr, { lookup } = {}) {

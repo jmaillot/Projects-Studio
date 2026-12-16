@@ -719,22 +719,22 @@ function uploadFetch(server, cookie, body, { slug = 'acme', name = 'hello.txt' }
 
 **If this table is empty:** not empty — A1–A3 above. A1 is the one to confirm during planning/discuss (interpretation of the "no new locale keys" clause).
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **How do tests invoke the orphan sweep with injectable `{ nowMs, graceMs }`?**
    - What we know: D-01 requires injectable options (modeled on `sweepAbandonedTimers`); D-02 requires boot + daily tick. `server.js` cannot be imported by tests (it boots on load — stated in `test/error-codes.test.mjs:3`). The repo already hosts non-`server.js` modules at its root (`pass-token.mjs`, `tz.js`, `db-adapter.mjs`) and a family of token-gated internal pass routes (`server.js:7945-8050`, `:8772-8804`), with pin tests (`test/pass-token.test.mjs:40-53` asserts every `passTokenOk(` call site carries the `!process.env.X ||` precheck; `test/token-gate-pins.test.mjs` pins 404 byte-identity for unset tokens).
    - What's unclear: whether the planner should (a) extract the pure sweep logic into a small root module (e.g. `file-retention.mjs` or similar) taking `{ filesDir, referencedIds, nowMs, graceMs }` and returning a result summary — `server.js` supplies the DB doc scan + calls it at boot/tick — so tests import it directly and no new HTTP route/pins are needed; or (b) keep the helper in `server.js` and add `POST /api/internal/orphan-sweep` gated by a new `*_TEST_TOKEN` env — matching house style but adding a route surface, a pass-token precheck line, and a token-gate pin case.
-   - Recommendation: **(a) root module** (agent's discretion explicitly allows "or in a module"): smallest security surface, fast deterministic unit cells in `test/upload-retention.test.mjs`, plus one boot-wiring HTTP test (reboot against the same `dataDir`). Only the wiring test needs to age a planted file (e.g. `fs.utimesSync`), or the wiring can be asserted via the boot log line after planting an old orphan.
+   - RESOLVED — **(a) root module** (agent's discretion explicitly allows "or in a module"): smallest security surface, fast deterministic unit cells in `test/upload-retention.test.mjs`, plus one boot-wiring HTTP test (reboot against the same `dataDir`). Only the wiring test needs to age a planted file (e.g. `fs.utimesSync`), or the wiring can be asserted via the boot log line after planting an old orphan.
 
 2. **Does the reaper log only the removed count, or skipped/failed unlinks too?**
    - What we know: CONTEXT lists this as agent's discretion; D-02 requires `logInfo` only when something was removed (no per-tick spam).
    - What's unclear: whether skipped/failed unlink counts should ride the boot log.
-   - Recommendation: return `{ removed, failed }` from the helper; `logInfo` only when `removed > 0` (the D-02 rule), `logWarn` per failed unlink with basename + errno only (Pitfall 6). Do not log per skipped fresh file.
+   - RESOLVED — return `{ removed, failed }` from the helper; `logInfo` only when `removed > 0` (the D-02 rule), `logWarn` per failed unlink with basename + errno only (Pitfall 6). Do not log per skipped fresh file.
 
 3. **Should the start gate also apply to the idempotent same-task start early return?**
    - What we know: `timerStart` returns `{ started: open }` before reading the doc when the same task is already running for the user (`server.js:5295-5296`). That path performs no insert, no close, no entry write. If the member's permission was revoked mid-run, the timer stays open, and `timerWriteStopEntry` (D-05) will close it with no entry — no time is fabricated.
    - What's unclear: no explicit D-04 sentence; "returns a refusal marker before any insert/close" is satisfied by gating after the task-missing return and before the switch/insert.
-   - Recommendation: leave the idempotent early return before the gate (no write occurs); gate immediately after the archived check. Add a test that a revoked-permission member's stop closes with no entry (D-05), which covers the risk without changing the idempotent contract.
+   - RESOLVED — leave the idempotent early return before the gate (no write occurs); gate immediately after the archived check. Add a test that a revoked-permission member's stop closes with no entry (D-05), which covers the risk without changing the idempotent contract.
 
 ## Environment Availability
 

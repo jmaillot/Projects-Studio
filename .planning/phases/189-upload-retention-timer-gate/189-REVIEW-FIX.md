@@ -24,7 +24,7 @@ status: all_fixed
 
 ## Fixed Issues
 
-### WR-01: `sweepOrphanFiles` can throw when `referencedIds` is omitted or not a Set
+### WR-01: `sweepOrphanFiles` can throw when `referencedIds` is omitted or not a Set — violates its "never throws" contract
 
 **Files modified:** `file-retention.mjs`
 **Commit:** 11bab2ce

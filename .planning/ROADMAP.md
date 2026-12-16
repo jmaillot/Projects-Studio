@@ -15,7 +15,7 @@
 - [x] **Phase 185: MCP Residual Gates** — archived-workspace gate parity, raw-doc projection redaction, session-registry document retention + caps (MED-01..03) (completed 2026-12-15)
 - [x] **Phase 186: Doc-PUT + Merge Integrity** — notif attribution forgery, allowInviteGuests/guest-scope bypasses, foreign file-id merge (MED-04 + LOW-01..03) (completed 2026-12-15)
 - [x] **Phase 187: Auth Surfaces** — login throttle keying + scrypt DoS amplification, armed-boot operator verification gate, recovery-code salting (MED-05..06 + LOW-04)
-- [ ] **Phase 188: Push + Email Hygiene** — test-route held-send cap, sender-spoof, status oracle, unbounded await, endpoint IP screening, stale email claim (MED-07..08 + LOW-05..08)
+- [x] **Phase 188: Push + Email Hygiene** — test-route held-send cap, sender-spoof, status oracle, unbounded await, endpoint IP screening, stale email claim (MED-07..08 + LOW-05..08) (completed 2026-12-16)
 - [ ] **Phase 189: Upload Retention + Timer Gate** — bounded file retention, timer route project-perm tier (MED-09 + LOW-09)
 - [ ] **Phase 190: Campaign Close** — integrated gate, disposition reconciliation, zero confirmed findings left, release
 

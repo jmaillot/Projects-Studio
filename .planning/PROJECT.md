@@ -1,12 +1,14 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-15 — milestone v3.30 SEC-06+ Medium/Low Campaign started*
+*Last updated: 2026-12-16 — Phase 188 (SEC-09 push/email hygiene) verified 16/16; campaign 5/6 phases done, Phase 189 next*
 
 ## Current Milestone: v3.30 SEC-06+ Medium/Low Campaign
 
 **Goal:** Close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (9 medium + 11 low) across 5 surfaces — MCP residual gates, doc-PUT/merge integrity, auth surfaces, push/email hygiene, upload/timer cleanup — each with a regression test that fails without the fix, closing with zero confirmed findings left.
 
 **Evidence:** `~/security-audit-skill/Projects-Studio/run-1/` (`REPORT.md`, `FINDINGS-DETAIL.md`). v3.29 already closed 2 of the 22 confirmed pool rows (`create_task.content-write-skips-project-perm-tier` → phase 181, `data.logo-unpinned` → phase 182); the 20 remaining are this milestone's scope. Requirements: SEC-06..10 in [REQUIREMENTS.md](REQUIREMENTS.md).
+
+**Shipped (this milestone, verified):** Phase 188 push + email hygiene (SEC-09 — MED-07, MED-08, LOW-05..08) — 3/3 plans incl. the gap-closure wave (CR-01 route ordering: resolved-IP screening behind the workspace gate, uniform 404, no DNS oracle; WR-07 deny-list: IPv4-mapped/CGNAT/6to4/site-local; WR-02 fail-closed boot-gated fake-DNS seam; review-warning sweep WR-01..06, IN-01..03). Re-verified 16/16 must-haves after the previously-failed truths closed (188-VERIFICATION.md); full suite **3792 tests / 3758 pass / 0 fail / 34 skipped**, `format:check` clean; Nyquist compliant 0 gaps; incremental code re-review 0 critical (5 open warnings/info recorded in 188-REVIEW-DISPOSITION.md, weighed non-blocking by the verifier); release `v3.29.13`.
 
 **Shipped (prior): v3.29 Security High Fixes (2026-12-15)** — 6 phases (179–184), 9 plans, releases `v3.29.3` + `v3.29.4`. Fixed every confirmed finding of security audit `projects-studio-run-1`: SEC-01 backup scope filtering (credential tables leave workspace/project-scope archives), SEC-02 restore containment (write + read paths behind the `blobRowShape` single-gate contract), SEC-03/04 MCP gate alignment (visibility + manager gates, `projectPermFor` content tiers, in-transaction re-checks), SEC-05 logo unlink containment (single `containedLogoPath` resolver, doc-PUT server-ownership, GET read-path symlink containment with `O_NOFOLLOW` fd streaming). Final state: `threats_open: 0` on all six phase registers, every disposition closed, semgrep re-sweep clean, suite **3721 tests / 3687 pass / 0 fail / 34 skipped**, image `ghcr.io/jmaillot/projects-studio:v3.29.4`. Full record: [milestones/v3.29-ROADMAP.md](milestones/v3.29-ROADMAP.md).
 

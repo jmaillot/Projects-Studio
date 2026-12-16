@@ -2756,6 +2756,9 @@ A.pushEnableConfirm = async () => {
   else if (r.code === 'dismissed') {
     /* user closed the prompt — no nag, the toggle stays OFF */
   }
+  /* Phase 188 (D-03): the device-cap refusal gets its own copy — the user
+     must unregister a device manually; no eviction happens server-side. */
+  else if (r.code === 'deviceLimit') toast(t('err.pushDeviceLimit'), { kind: 'err', ms: 6000 });
   /* 59-UAT fix: subscribe/error were silent — a failed subscription (bad key,
      SW reject, save POST failure) gave zero feedback and looked like a dead button. */
   else toast(t('err.pushSubscribeFailed'), { kind: 'err', ms: 6000 });

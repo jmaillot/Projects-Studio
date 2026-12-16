@@ -204,11 +204,21 @@ const SINK_TOKEN = 'push-fanout-token';
 let sink = null;
 
 const sinkSends = () =>
-  fs
-    .readFileSync(path.join(sink.dataDir, 'sends.jsonl'), 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map(l => JSON.parse(l));
+  fs.existsSync(path.join(sink.dataDir, 'sends.jsonl'))
+    ? fs
+        .readFileSync(path.join(sink.dataDir, 'sends.jsonl'), 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map(l => JSON.parse(l))
+    : [];
+/* Phase 188 (D-04): the doc-PUT push fan-out is post-commit fire-and-forget —
+   the PUT resolves before the detached sends land, so fan-out assertions
+   poll for the sends instead of reading synchronously after the response. */
+async function waitForSends(count, ms = 5000) {
+  const deadline = Date.now() + ms;
+  while (sinkSends().length < count && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
+  return sinkSends();
+}
 const sinkRows = () =>
   withDb(sink.dbPath, db => db.prepare('select workspace_id, user_id, endpoint, label, created_at, last_seen_at from push_subscriptions').all());
 
@@ -354,6 +364,7 @@ test('mention fan-out sends exactly one payload per subscribed device (D-14), pr
      a real second member session (doc-PUT `by` is server-derived now). */
   const bob = await addSinkMember(fx, { id: 'mB', name: 'Bob' });
   await putNotifAs(bob, fx, mention('n-f1', fx.mA.member_id, 'mB', 't1'));
+  await waitForSends(2); // detached post-commit fan-out (Phase 188 D-04)
   const sends = sinkSends().filter(s => s.payload.body === 'PUSH-1 Fix login');
   assert.equal(sends.length, 2, 'one send per device row, no aggregation');
   for (const s of sends) {
@@ -400,7 +411,9 @@ test('payload budget: pathological FR title truncates to ~120 chars and the seri
   /* INTENTIONAL CONTRACT UPDATE (Phase 186 MED-04): authored by the real
      second member session so fan-out fires with by = mB, not self-skipped. */
   const bobF3 = await addSinkMember(fx, { id: 'mB', name: 'Bob' });
+  const beforeF3 = sinkSends().length;
   await putNotifAs(bobF3, fx, mention('n-f3', fx.mA.member_id, 'mB', 't2'));
+  await waitForSends(beforeF3 + 1); // detached post-commit fan-out (Phase 188 D-04)
   const send = sinkSends().at(-1);
   assert.ok(send, 'fan-out happened');
   assert.ok(send.octets <= 4096, `payload budget violated: ${send.octets} octets`);
@@ -421,7 +434,14 @@ test('404/410 from the push service deletes the row in the same pass; success up
      second member session (doc-PUT `by` is server-derived now). */
   const bobF4 = await addSinkMember(fx, { id: 'mB', name: 'Bob' });
   await putNotifAs(bobF4, fx, mention('n-f4', fx.mA.member_id, 'mB', null));
-  const rows = sinkRows().filter(r => r.workspace_id === fx.ws.id);
+  /* Detached fan-out (Phase 188 D-04): the dead-row sweep happens inside the
+     fire-and-forget pass — poll until only the live row remains. */
+  const rowsDeadline = Date.now() + 5000;
+  let rows = sinkRows().filter(r => r.workspace_id === fx.ws.id);
+  while (rows.length !== 1 && Date.now() < rowsDeadline) {
+    await new Promise(resolve => setTimeout(resolve, 25));
+    rows = sinkRows().filter(r => r.workspace_id === fx.ws.id);
+  }
   assert.deepEqual(rows.map(r => r.endpoint).sort(), ['https://push.example.com/send/f4-ok'], 'dead 404/410 rows swept, live row kept');
   assert.ok(rows[0].last_seen_at > seenBefore, 'last_seen_at refreshed on success');
 });

@@ -3088,8 +3088,38 @@ const PUSH = { enabled: false, publicKey: '', subject: '' };
 const PUSH_ENDPOINT_MAX = 2048;
 const PUSH_KEY_MAX = 512;
 const PUSH_LABEL_MAX_BYTES = 200;
+/* Phase 188 (D-02/MED-07): the outbound push exchange is bounded at the
+   transport — web-push 4.0.0 applies a numeric options.timeout as the
+   socket deadline on the outbound request. Governs both the /test route
+   and every background fan-out through the single send call. */
+const PUSH_SEND_TIMEOUT_MS = 10_000;
+/* Phase 188 (D-03/MED-07): per-(workspace, user) subscription-row cap —
+   explicit refusal, never eviction (the client tells the user to remove
+   a device; re-POSTing an existing endpoint at the cap still replaces). */
+const PUSH_MAX_DEVICES = 8;
 const pushEndpointOk = s => typeof s === 'string' && s.length > 0 && s.length <= PUSH_ENDPOINT_MAX && /^https:\/\//.test(s);
 const pushKeyOk = s => typeof s === 'string' && s.length > 0 && s.length <= PUSH_KEY_MAX && /^[A-Za-z0-9_-]+$/.test(s);
+/* Phase 188 (D-08/LOW-07): resolved-IP screening for the member-supplied
+   routes that trigger an outbound connection (registration POST + /test;
+   DELETE keeps the synchronous check only — no network call, and a row
+   whose hostname later stops resolving must stay deletable). Reuses
+   ssrfOk's deny-list (loopback/RFC1918/link-local/ULA/unspecified) rather
+   than a second list. PUSH_TEST_DNS_MAP is a TEST-ONLY fake-DNS seam read
+   at call time and never consulted when unset — production resolves real
+   DNS through ssrfOk's default. sendPushFor adds NO per-send
+   re-resolution: the registration→send TOCTOU window is accepted (D-09). */
+async function resolveEndpointSafe(endpoint) {
+  let lookup;
+  if (process.env.PUSH_TEST_DNS_MAP) {
+    try {
+      const map = JSON.parse(process.env.PUSH_TEST_DNS_MAP);
+      lookup = hostname => (map?.[hostname] || ['93.184.216.34']).map(a => ({ address: a, family: a.includes(':') ? 6 : 4 }));
+    } catch {
+      lookup = undefined; // malformed test map degrades to real DNS, never a crash
+    }
+  }
+  return ssrfOk(endpoint, lookup ? { lookup } : undefined);
+}
 
 async function initPushCustody() {
   PUSH.enabled = false;
@@ -3251,7 +3281,10 @@ async function sendPushFor(wsRow, nextDoc, newNotifs, isTest = false, onlyEndpoi
         : await db.all('select * from push_subscriptions where workspace_id = ? and user_id = ?', [wsRow.id, authority.get(n.to)?.user_id || n.to]);
       for (const row of rows) {
         try {
-          await send({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload);
+          /* Phase 188 (D-02): the transport deadline bounds the outbound
+             exchange — a hanging endpoint can no longer hold the awaited
+             /test exchange or any fan-out pass open indefinitely. */
+          await send({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload, { timeout: PUSH_SEND_TIMEOUT_MS });
           await db.run('update push_subscriptions set last_seen_at = ? where endpoint = ?', [now(), row.endpoint]);
         } catch (err) {
           /* PUSH-04 (Pitfall 1): 404/410 are authoritative dead-endpoint
@@ -8905,8 +8938,11 @@ async function handleApi(req, res, url) {
     if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
     const ws = await pushSubscriptionWorkspace(req, res, user);
     if (!ws) return;
+    /* Phase 188 (D-07/LOW-05): last_seen_at is dropped from the projection —
+       it was a caller-observable per-endpoint freshness signal with no
+       client consumer. The DB column and its internal send-pass update stay. */
     const rows = await db.all(
-      'select endpoint, label, created_at, last_seen_at from push_subscriptions where workspace_id = ? and user_id = ? order by created_at',
+      'select endpoint, label, created_at from push_subscriptions where workspace_id = ? and user_id = ? order by created_at',
       [ws.id, user.id],
     );
     return json(res, 200, { subscriptions: rows });
@@ -8926,6 +8962,12 @@ async function handleApi(req, res, url) {
     const endpoint = body?.endpoint;
     const keys = body?.keys;
     if (!pushEndpointOk(endpoint) || !keys || !pushKeyOk(keys.p256dh) || !pushKeyOk(keys.auth)) {
+      return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
+    }
+    /* Phase 188 (D-08/LOW-07): the resolved endpoint IP is screened before
+       any row is written — loopback/RFC1918/link-local/ULA/unspecified are
+       refused (member-supplied route causing an outbound connection). */
+    if (!(await resolveEndpointSafe(endpoint)).ok) {
       return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
     }
     let label = '';
@@ -8955,6 +8997,17 @@ async function handleApi(req, res, url) {
        workspace — the old replace silently clobbered it cross-workspace). */
     if (!existing && foreign) {
       return fail(res, 409, 'pushEndpointOwned', 'Push endpoint belongs to another member');
+    }
+    /* Phase 188 (D-03/MED-07): per-(workspace, user) device cap — a NEW
+       distinct endpoint beyond PUSH_MAX_DEVICES is explicitly refused, no
+       eviction, no delete (the client tells the user to unregister
+       manually). A re-POST of an existing endpoint (`existing` truthy)
+       stays allowed at the cap: it replaces its own row. */
+    if (!existing) {
+      const n = await db.get('select count(*) as n from push_subscriptions where workspace_id = ? and user_id = ?', [ws.id, user.id]);
+      if ((n?.n || 0) >= PUSH_MAX_DEVICES) {
+        return fail(res, 409, 'pushDeviceLimit', 'Push device limit reached');
+      }
     }
     const createdAt = existing?.created_at ?? t;
     await db.run(
@@ -8991,15 +9044,28 @@ async function handleApi(req, res, url) {
     if (!user) return;
     if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
     if (!PUSH.enabled) return fail(res, 404, 'pushUnavailable', 'Browser push is not configured');
+    /* Phase 188 (D-01/MED-07): the outbound push exchange held in-response
+       is the guarded resource (streaming-budget precedent) — a refused
+       attempt still consumed a try, and the budget counts before any
+       validation/send work. */
+    if (tooMany(`pushtest|${user.id}`, 10, 15 * 60 * 1000)) {
+      return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
+    }
     const body = await readJson(req).catch(() => null);
     const endpoint = body?.endpoint;
     if (!pushEndpointOk(endpoint)) return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
+    if (!(await resolveEndpointSafe(endpoint)).ok) return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
     const ws = await pushSubscriptionWorkspace(req, res, user, body?.workspace);
     if (!ws) return;
     const membership = await db.get('select member_id from memberships where workspace_id = ? and user_id = ?', [ws.id, user.id]);
     if (!membership) return fail(res, 404, 'workspaceNotFound', 'Workspace not found');
-    const row = await db.get('select endpoint from push_subscriptions where workspace_id = ? and user_id = ? and endpoint = ?', [ws.id, user.id, endpoint]);
-    if (!row) return fail(res, 404, 'notFound', 'Not found');
+    /* Phase 188 (D-07/LOW-05): the former row-lookup 404 is GONE — row
+       existence is no longer observable by response class. An unknown or
+       other-member endpoint flows into sendPushFor, which selects zero
+       rows for an endpoint the caller does not own, sends nothing, and
+       the route answers a uniform 200 {ok:true}. The membership 404 and
+       every earlier gate (sameOrigin, PUSH.enabled, validation, budget,
+       screening) are not per-endpoint oracles and stay. */
     const nextDoc = JSON.parse((await db.get('select doc from workspaces where id = ?', [ws.id])).doc);
     const testNotif = {
       id: `test-${uid()}`,
@@ -14047,8 +14113,12 @@ async function handleApi(req, res, url) {
       if (emailClaims) runEmailDeliveryPass().catch(err => logWarn(`email post-commit pass: ${err.message}`));
       /* P4-f push twin (Phase 59, PUSH-02): same collected-in-tx / sent-after-
          commit shape, gated on PUSH.enabled (VAPID presence) — never on
-         MAILER.enabled (D-10: no digest suppression, D-11: same gate order). */
-      if (PUSH.enabled && newNotifs.length) await sendPushFor(row, next, newNotifs);
+         MAILER.enabled (D-10: no digest suppression, D-11: same gate order).
+         Phase 188 (D-04/LOW-06): the fan-out is post-commit fire-and-forget
+         like the email/webhook twins around it — never awaited into the
+         response; a slow or hanging endpoint cannot delay the PUT. The
+         D-02 send timeout bounds each send inside the detached promise. */
+      if (PUSH.enabled && newNotifs.length) sendPushFor(row, next, newNotifs).catch(err => logWarn(`push post-commit fan-out: ${err.message}`));
       /* P4-f webhook twin (Phase 67, WHK-02/WHK-03): delivery pass fired
          POST-COMMIT and NEVER awaited into the response (T-67-04 DoS) —
          a hanging hook endpoint delays nothing; errors are logged inside

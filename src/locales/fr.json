@@ -1758,6 +1758,7 @@
   "err.unknownLocale": "Locale inconnue",
   "err.unknownPrefKey": "Clé de préférence inconnue",
   "err.pushEndpointOwned": "Cet appareil est déjà abonné sous un autre membre ou un autre espace.",
+  "err.pushDeviceLimit": "Limite d’appareils push atteinte — retirez un appareil avant d’en ajouter un autre.",
   "err.pushSubscribeFailed": "Impossible d’abonner cet appareil aux push — réessayez ou vérifiez la configuration du serveur.",
   "err.pushUnavailable": "Notifications push navigateur non configurées",
   "err.invalidSubscription": "Abonnement push invalide",

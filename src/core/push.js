@@ -234,7 +234,10 @@ export async function enablePush(label) {
        no reshaping that could drop a field the server expects. */
     const body = { ...sub.toJSON(), label: label || defaultPushLabel(), workspace: pushWorkspace() };
     const r = await call('POST', '/api/me/push-subscriptions', body);
-    if (!r.ok) return { ok: false, code: 'subscribe' };
+    /* Phase 188 (D-03): the 409 pushDeviceLimit cap refusal is surfaced
+       specifically so the Settings UI can tell the user to remove a device
+       instead of showing the generic subscribe failure. */
+    if (!r.ok) return { ok: false, code: r.data?.code === 'pushDeviceLimit' ? 'deviceLimit' : 'subscribe' };
     return { ok: true, endpoint: sub.endpoint };
   } catch {
     /* subscribe can reject (no SW, bad key, browser refusal): honest refusal */

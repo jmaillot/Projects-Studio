@@ -5,16 +5,16 @@ milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 189
 current_phase_name: Upload Retention + Timer Gate
 status: executing
-stopped_at: Phase 189 context gathered
-last_updated: "2026-12-16T17:27:12.436Z"
+stopped_at: Completed 189-upload-retention-timer-gate-189-01-PLAN.md
+last_updated: "2026-12-16T17:47:26.712Z"
 last_activity: 2026-12-16
-last_activity_desc: Phase 188 complete, transitioned to Phase 189
-state_head: 26de46887e4e5aced6dc391d4580f30af55e1c9e
+last_activity_desc: Phase 189 execution started
+state_head: b1a7d5b7b4a45eb850e760daf4c5f140ebfad390
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 16
-  completed_plans: 14
+  completed_plans: 15
 ---
 
 # STATE.md
@@ -23,14 +23,14 @@ progress:
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 189 — Upload Retention + Timer Gate (MED-09, LOW-09)
+**Current focus:** Phase 189 — Upload Retention + Timer Gate
 
 ## Current Position
 
-Phase: 189 (Upload Retention + Timer Gate) — READY TO EXECUTE
-Plan: Not started
+Phase: 189 (Upload Retention + Timer Gate) — EXECUTING
+Plan: 2 of 2
 Status: Ready to execute
-Last activity: 2026-12-16 — Phase 188 complete, transitioned to Phase 189
+Last activity: 2026-12-16 — Phase 189 execution started
 
 ## Milestone Phases
 
@@ -70,9 +70,9 @@ Last activity: 2026-12-16 — Phase 188 complete, transitioned to Phase 189
 
 ## Session Continuity
 
-**Last session:** 2026-12-16T15:41:52.880Z
-**Stopped at:** Phase 189 context gathered
-**Resume file:** .planning/phases/189-upload-retention-timer-gate/189-CONTEXT.md
+**Last session:** 2026-12-16T17:47:18.026Z
+**Stopped at:** Completed 189-upload-retention-timer-gate-189-01-PLAN.md
+**Resume file:** None
 
 - **Last action:** Phase 188 transition tail — verification re-run PASSED (16/16; CR-01 + LOW-07 gaps closed), nyquist 0 gaps, UI audit 22/24, incremental code re-review (0 critical, 5 open non-blocking findings dispositioned), regression gate covered by the post-merge full suite, traceability rows added (SEC-09 per-ID), PROJECT.md/REQUIREMENTS.md evolved.
 - **Next action:** Discuss/plan Phase 189 — Upload Retention + Timer Gate (MED-09 orphan/temp file retention, LOW-09 timer route projectPermFor tier); no CONTEXT.md yet.
@@ -92,6 +92,7 @@ Last activity: 2026-12-16 — Phase 188 complete, transitioned to Phase 189
 | Phase 188 P01 | 10 min | 3 tasks | 11 files |
 | Phase 188 P02 | 45 min | 3 tasks | 4 files |
 | Phase 188 P03 | 21 min | 3 tasks | 9 files |
+| Phase 189 P189-01 | 14m | 3 tasks | 5 files |
 
 ## Decisions
 
@@ -110,3 +111,7 @@ Last activity: 2026-12-16 — Phase 188 complete, transitioned to Phase 189
 - [Phase 188]: WR-02: PUSH_TEST_DNS_MAP is test-only — honored only under PUSH_TEST_DNS_MODE=1, boot hard-fails otherwise; the fake map is fail-closed (unmapped/malformed deny, trailing-dot normalizes, no public fallback)
 - [Phase 188]: WR-07: deniedIp normalizes IPv4-mapped IPv6 (dotted/hex/uncompressed; unparsable tail fails closed) and denies CGNAT 100.64/10, 6to4 2002::/16, site-local fec0::/10
 - [Phase 188]: WR-05: device-cap count+insert is one db.tx (pg user-row for update, SQLite mutex); WR-03: email lease stamps at claim time unless a test now is injected; WR-04: malformed-ctx dead write attempt-guarded; WR-06: enablePush unsubscribes on refusal
+- [Phase 189]: MED-09: retention logic extracted to root module file-retention.mjs (tz.js/pass-token.mjs pattern) so tests import without booting server.js
+- [Phase 189]: MED-09: orphan sweep is fail-closed — corrupt workspace doc aborts with zero removals + logWarn (unknown references, not no references)
+- [Phase 189]: MED-09: delete-route purge matches exact uploadTag via tagged-upload regex only — never uploadOwnedBy (legacy allowance would delete foreign binaries)
+- [Phase 189]: MED-09: fixed 24h grace ORPHAN_GRACE_MS, no env knob; warn callbacks carry basename + errno only

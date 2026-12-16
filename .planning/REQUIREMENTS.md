@@ -38,7 +38,7 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 
 ### Cleanup surfaces (SEC-10)
 
-- [ ] **MED-09** (`server.js:handleUpload.files-unbounded-retention`): uploaded files gain bounded retention (orphan/temp files expire; live references never expire).
+- [x] **MED-09** (`server.js:handleUpload.files-unbounded-retention`): uploaded files gain bounded retention (orphan/temp files expire; live references never expire).
 - [ ] **LOW-09** (`server.js:timerStart.timer-route-misses-project-perm-gate`): the timer start route enforces the same `projectPermFor` tier the REST funnel enforces.
 
 ## Future Requirements

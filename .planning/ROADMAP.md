@@ -78,9 +78,9 @@
 **Depends on**: Nothing (independent surface)
 **Requirements**: MED-09, LOW-09 (SEC-10)
 **Success Criteria**: 1. Orphan/temp uploaded files expire under bounded retention; every live reference survives indefinitely (MED-09). 2. The timer start route enforces the REST funnel's `projectPermFor` tier (LOW-09). 3. Named regression tests fail pre-fix, pass post-fix, for each finding.
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 **Wave 1**
-- [ ] 189-01-PLAN.md — MED-09 upload retention: `file-retention.mjs` orphan sweep + boot/unref'd 24h interval + post-commit tag-matched purge on both workspace-delete routes
+- [x] 189-01-PLAN.md — MED-09 upload retention: `file-retention.mjs` orphan sweep + boot/unref'd 24h interval + post-commit tag-matched purge on both workspace-delete routes
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 189-02-PLAN.md — LOW-09 timer permission gate: `timerStart` fail-closed `canSeeProject` + `projectPermFor` >= `'Can edit'` with 403 `projectPermDenied`, `timerWriteStopEntry` close-with-no-entry gate, `err.projectPermDenied` ×5 catalogues

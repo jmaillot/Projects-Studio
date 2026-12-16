@@ -11,7 +11,6 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { seedVerifiedOperatorWhenReady } from './helpers/seed-operator.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PORT = Number(process.env.E2E_PORT || 4317);
@@ -105,10 +104,21 @@ const child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'i
    fixture operator as a VERIFIED OIDC-linked account — the same end state
    the pre-187 boot stamp produced (see e2e/helpers/seed-operator.mjs).
    bootstrap() precedes listen(), so this normally lands inside the boot
-   window, before the first test can reach an operator-gated route. */
-seedVerifiedOperatorWhenReady(path.join(dataDir, 'projects.db'), env.ADMIN_EMAIL).catch(err => {
-  console.error(`e2e: fixture-operator seed failed: ${err.message}`);
-});
+   window, before the first test can reach an operator-gated route.
+   DELIBERATELY a dynamic import: this wrapper must keep loading (and
+   refusing a missing dist, fail-closed) in an empty staged root with no
+   helpers present — the boot-path contract pinned by
+   test/e2e-server-guard.test.mjs. Static import would move the refusal
+   behind an ERR_MODULE_NOT_FOUND. */
+seedVerifiedOperatorWhenReadySoon();
+async function seedVerifiedOperatorWhenReadySoon() {
+  try {
+    const { seedVerifiedOperatorWhenReady } = await import('./helpers/seed-operator.mjs');
+    await seedVerifiedOperatorWhenReady(path.join(dataDir, 'projects.db'), env.ADMIN_EMAIL);
+  } catch (err) {
+    console.error(`e2e: fixture-operator seed failed: ${err.message}`);
+  }
+}
 
 let stopping = false;
 

@@ -48,7 +48,7 @@ const ROOT_EXCLUDES = new Set(['eslint.config.js', 'vite.config.js']);
 /* Directory/file allowlist copied into the staged root (tracked files only).
    Everything else — docs prose, tests, e2e specs, planning, dotfiles —
    never reaches the stage. */
-const ALLOWLIST = ['package.json', 'src', 'export', 'integrations', 'public', 'docs/wiki', 'e2e/server.mjs'];
+const ALLOWLIST = ['package.json', 'src', 'export', 'integrations', 'public', 'docs/wiki', 'e2e/server.mjs', 'e2e/helpers/seed-operator.mjs'];
 
 /* D-09: the unpaired-twin fixture. Written EXCLUSIVELY into the staged
    writable English corpus (never the checkout); a collision with either

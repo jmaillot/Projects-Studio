@@ -4,17 +4,17 @@ milestone: v3.30
 milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 189
 current_phase_name: Upload Retention + Timer Gate
-status: executing
-stopped_at: Completed 189-upload-retention-timer-gate-189-01-PLAN.md
-last_updated: "2026-12-16T17:47:26.712Z"
+status: verifying
+stopped_at: Completed 189-02-PLAN.md
+last_updated: "2026-12-16T18:17:13.189Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 189 execution started
-state_head: b1a7d5b7b4a45eb850e760daf4c5f140ebfad390
+state_head: e4a269ad9e0b523cc385de20f4f03e8575ea9eaa
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 16
-  completed_plans: 15
+  completed_plans: 16
 ---
 
 # STATE.md
@@ -29,7 +29,7 @@ progress:
 
 Phase: 189 (Upload Retention + Timer Gate) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-16 — Phase 189 execution started
 
 ## Milestone Phases
@@ -70,8 +70,8 @@ Last activity: 2026-12-16 — Phase 189 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-12-16T17:47:18.026Z
-**Stopped at:** Completed 189-upload-retention-timer-gate-189-01-PLAN.md
+**Last session:** 2026-12-16T18:17:00.579Z
+**Stopped at:** Completed 189-02-PLAN.md
 **Resume file:** None
 
 - **Last action:** Phase 188 transition tail — verification re-run PASSED (16/16; CR-01 + LOW-07 gaps closed), nyquist 0 gaps, UI audit 22/24, incremental code re-review (0 critical, 5 open non-blocking findings dispositioned), regression gate covered by the post-merge full suite, traceability rows added (SEC-09 per-ID), PROJECT.md/REQUIREMENTS.md evolved.
@@ -93,6 +93,7 @@ Last activity: 2026-12-16 — Phase 189 execution started
 | Phase 188 P02 | 45 min | 3 tasks | 4 files |
 | Phase 188 P03 | 21 min | 3 tasks | 9 files |
 | Phase 189 P189-01 | 14m | 3 tasks | 5 files |
+| Phase 189 P02 | 26m | 3 tasks | 7 files |
 
 ## Decisions
 
@@ -115,3 +116,8 @@ Last activity: 2026-12-16 — Phase 189 execution started
 - [Phase 189]: MED-09: orphan sweep is fail-closed — corrupt workspace doc aborts with zero removals + logWarn (unknown references, not no references)
 - [Phase 189]: MED-09: delete-route purge matches exact uploadTag via tagged-upload regex only — never uploadOwnedBy (legacy allowance would delete foreign binaries)
 - [Phase 189]: MED-09: fixed 24h grace ORPHAN_GRACE_MS, no env knob; warn callbacks carry basename + errno only
+- [Phase 189]: D-04/D-05 timer gates sit after the archived refusal and enforce the PUT funnel's single permission ladder (canSeeProject + projectPermFor >= 'Can edit') on the stored doc project with live team ids
+- [Phase 189]: Both timer gates fail CLOSED on a missing stored project with an explicit !project term — canSeeProject(undefined) returns true, so the predicates alone would fail open
+- [Phase 189]: timerWriteStopEntry's D-05 gate returns { change: null } (refuse the ENTRY, never the CLOSE) — a throw would roll back the already-issued 'stopped' flip and strand the timer open (172-09 CR-02 dead end)
+- [Phase 189]: err.projectPermDenied reuses the existing projectPermDenied code identifier (no new code); the x5 catalogue entries shipped in the same commit as the route emission
+- [Phase 189]: 189-02 was the assigned owner of the wave merge gate: full npm test 3809/3775/0-fail/34-skip + format:check green after formatting exactly the 6 touched files

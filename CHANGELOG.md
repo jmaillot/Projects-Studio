@@ -5,6 +5,8 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.29.11] — 2026-12-16 — phase 187 e2e fixture parity: the Playwright harnesses seed the verified fixture operator (MED-06 residue — the D-03 boot gate refuses the password-only bootstrap, breaking instance-operator e2e: backup-console restore-op grant, await-access closed-gate promote)
+
 ## [3.29.10] — 2026-12-16 — release-identity heal: the v3.29.9 tag shipped with a manifest-only bump (package.json bumped without the lockfile, CHANGELOG heading and REL-01 pin — exactly the split the gate exists to catch); this release syncs all four surfaces. Docker image for v3.29.9 itself published successfully.
 
 ## [3.29.9] — 2026-12-16 — phase 187 auth surfaces gap closure: enumeration oracle closed via hashed-email stage-2 key (MAJ-01), IP budget failure-consumed only (MAJ-04/MIN-04), 5-min non-extendable account cooldown + D-01 amendment (MAJ-02), stage-1 IP budget 50/15min for shared egress (MAJ-03); phase 187 re-verified 13/13

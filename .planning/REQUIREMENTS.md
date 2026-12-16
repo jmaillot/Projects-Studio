@@ -34,7 +34,7 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 - [x] **LOW-05** (`server.js/sendPushFor/status-oracle-via-row-deletion`): push status is not observable via row-deletion races (no existence oracle).
 - [x] **LOW-06** (`server.js:sendPushFor.unbounded-await-in-response`): push fan-out is not awaited unboundedly inside the request response (bounded/fire-and-forget with error capture).
 - [x] **LOW-07** (`server.js/pushEndpointOk/no-resolved-ip-screening`): `pushEndpointOk` screens the resolved endpoint IP (no loopback/private-network exfil via attacker-supplied endpoints).
-- [ ] **LOW-08** (`server.js:deliverEmail.stale-queued-email-claim`): stale queued-email claims cannot steal a row being retried by another worker (bounded claim semantics).
+- [x] **LOW-08** (`server.js:deliverEmail.stale-queued-email-claim`): stale queued-email claims cannot steal a row being retried by another worker (bounded claim semantics).
 
 ### Cleanup surfaces (SEC-10)
 

@@ -70,6 +70,7 @@ import {
 } from './totp.js';
 import { referencesHidden } from './src/lib/redaction.js';
 import { passTokenOk } from './pass-token.mjs';
+import { ORPHAN_GRACE_MS, collectReferencedFileIds, sweepOrphanFiles, purgeWorkspaceFiles } from './file-retention.mjs';
 import { createMcp, generateApiKey, API_KEY_DAYS, API_KEY_MAX_PER_USER, validKeyDays, validKeyScope } from './mcp.js';
 import { registerCatalogue, tFor } from './src/core/i18n.js';
 /* Phase 65 (65-01): the subtask-tree normalize/heal pass — one DOM-free
@@ -5431,6 +5432,30 @@ async function timerStop(ctx, body) {
    DDL). No heartbeat column: the cap is the only staleness signal. */
 async function sweepAbandonedTimers({ nowMs = now(), capMs = TIME_MAX_MINUTES * 60_000 } = {}) {
   return (await db.run('update time_timers set status = ? where status = ? and started_at < ?', ['abandoned', 'open', nowMs - capMs]))?.changes || 0;
+}
+
+/* MED-09 (Phase 189, D-01): the orphan sweep's server half — file-retention.mjs
+   owns the pure filesystem logic, server.js supplies the DB doc scan (the
+   stored workspace docs are the only reference authority). Fail-closed
+   (Pitfall 4): a corrupt workspace doc means UNKNOWN references, so any
+   failure (parse error, read error) aborts with zero removals and one
+   logWarn — the next tick retries. The unlink warn carries basename + errno
+   only (the uploadBinary precedent), never an absolute path. */
+async function sweepOrphanUploads({ nowMs = now(), graceMs = ORPHAN_GRACE_MS } = {}) {
+  try {
+    const rows = await db.all('select doc from workspaces');
+    const referencedIds = collectReferencedFileIds(rows.map(r => r.doc));
+    return sweepOrphanFiles({
+      filesDir: FILES_DIR,
+      referencedIds,
+      nowMs,
+      graceMs,
+      warn: (name, code) => logWarn(`upload orphan unlink failed for ${name} (${code || 'unknown'})`),
+    });
+  } catch {
+    logWarn('upload orphan sweep aborted: workspace doc unreadable');
+    return { removed: 0, failed: 0 };
+  }
 }
 
 /* 87-03 failure/recovery email transitions (D-14..D-17). Called from the
@@ -16907,6 +16932,30 @@ async function main() {
      offers interactively). */
   const abandonedTimers = await sweepAbandonedTimers();
   if (abandonedTimers) logInfo(`timer sweep: abandoned ${abandonedTimers} open timer(s) past the 24h cap`);
+  /* MED-09 (Phase 189, D-01/D-02): uploaded binaries past the FIXED 24h grace
+     with no live doc reference are reaped at boot + a daily tick. The wrapper
+     is fail-closed (it never throws), but the boot await is guarded anyway so
+     boot can never reject; logInfo ONLY when something was actually removed
+     (no per-tick spam). The interval carries BOTH the inner try/catch AND the
+     promise .catch + .unref() — the purgeSnapshots / restore-reaper idiom. */
+  let swept;
+  try {
+    swept = await sweepOrphanUploads();
+  } catch {
+    swept = { removed: 0, failed: 0 };
+  }
+  if (swept.removed) logInfo(`upload orphan sweep: removed ${swept.removed} file(s) older than 24h with no live reference`);
+  setInterval(() => {
+    try {
+      sweepOrphanUploads()
+        .then(r => {
+          if (r.removed) logInfo(`upload orphan sweep: removed ${r.removed} file(s) older than 24h with no live reference`);
+        })
+        .catch(err => logWarn(`upload orphan sweep failed: ${err?.message || err}`));
+    } catch (err) {
+      logWarn(`upload orphan sweep failed: ${err?.message || err}`);
+    }
+  }, ORPHAN_GRACE_MS).unref();
   /* 163-05 (CR-01): the in-process reaper — a crash seconds before this
      boot heals inside THIS boot: every RESTORE_CLAIM_STALE_MS / 4 the sweep
      re-runs, so a stale heartbeat releases its claim within one stale bound

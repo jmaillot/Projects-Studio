@@ -110,6 +110,7 @@ test('the Dockerfile runtime stage stays bare node + su-exec with exactly the pi
       'docs/wiki',
       'domains.js',
       'export',
+      'file-retention.mjs',
       'groups.js',
       'mailer.js',
       'mcp.js',
@@ -127,7 +128,7 @@ test('the Dockerfile runtime stage stays bare node + su-exec with exactly the pi
       'webhook-retry.js',
       'webhook-ssrf.js',
     ],
-    `the runtime stage must copy exactly server.js, totp.js, oidc.js, pass-token.mjs, mailer.js, tz.js, mcp.js, domains.js, groups.js, db-adapter.mjs, search-terms.mjs, webhook-ssrf.js, webhook-retry.js, webhook-formats.js, node_modules, seed.json, src, export, docs/wiki and dist — found: ${copyTargets.join(' | ')} (D-12 as amended by Phase 45 D-03 + Phase 46 + Phase 54 + Phase 58 D-13 + Phase 67 G-67-1 + Phase 75 G-75-3 + Phase 80 GM-01 + Phase 135 wiki corpus)`,
+    `the runtime stage must copy exactly server.js, totp.js, oidc.js, pass-token.mjs, file-retention.mjs, mailer.js, tz.js, mcp.js, domains.js, groups.js, db-adapter.mjs, search-terms.mjs, webhook-ssrf.js, webhook-retry.js, webhook-formats.js, node_modules, seed.json, src, export, docs/wiki and dist — found: ${copyTargets.join(' | ')} (D-12 as amended by Phase 45 D-03 + Phase 46 + Phase 54 + Phase 58 D-13 + Phase 67 G-67-1 + Phase 75 G-75-3 + Phase 80 GM-01 + Phase 135 wiki corpus + Phase 189 MED-09 file-retention.mjs)`,
   );
 });
 

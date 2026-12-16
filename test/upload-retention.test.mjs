@@ -133,14 +133,18 @@ test('med09 unit: sweepOrphanFiles gates names and skips unstatable or non-regul
     assert.equal(fs.existsSync(path.join(filesDir, 'subdir')), true, 'a subdirectory is never unlinked or counted');
     assert.equal(warns.length, 0, 'a clean directory produces no warnings');
 
-    /* EACCES probe: strip the search bit — readdir still lists names, but
-       lstat on every entry throws. The entries must be SKIPPED (warn with
-       bare name + errno), never counted as removed. */
+    /* Recreate the honest candidate, then EACCES-probe: strip the search bit —
+       readdir still lists names, but lstat on every entry throws. The entries
+       must be SKIPPED (warn with bare name + errno), never counted as removed. */
+    back('normal_old');
     fs.chmodSync(filesDir, 0o400);
     const warns2 = [];
     const out2 = sweepOrphanFiles({ filesDir, referencedIds: new Set(), nowMs, graceMs: 24 * HOUR, warn: (name, code) => warns2.push([name, code]) });
     assert.deepEqual(out2, { removed: 0, failed: 0 }, 'unstatable entries are never counted as removed');
-    assert.ok(warns2.some(([name]) => name === 'normal_old'), 'the unstatable entry warns with its bare name');
+    assert.ok(
+      warns2.some(([name]) => name === 'normal_old'),
+      'the unstatable entry warns with its bare name',
+    );
     for (const [name, code] of warns2) {
       assert.ok(!name.includes('/') && !name.includes('\\'), 'warn carries the entry name, never a path');
       assert.ok(typeof code === 'string' && code.length > 0 && code !== 'undefined', 'warn carries an errno code');

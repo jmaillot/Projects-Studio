@@ -35,6 +35,8 @@ COPY --from=build /app/mailer.js ./mailer.js
 # Phase 166 (HARD-03): server.js imports the shared timing-safe pass-token
 # helper — ship it too (boot crash without it).
 COPY --from=build /app/pass-token.mjs ./pass-token.mjs
+# Phase 189 (MED-09): server.js imports file-retention.mjs at runtime — ship it too (boot crash without it).
+COPY --from=build /app/file-retention.mjs ./file-retention.mjs
 # Phase 67: server.js imports the webhook delivery modules — all three must ship in the runtime stage.
 COPY --from=build /app/webhook-ssrf.js ./webhook-ssrf.js
 COPY --from=build /app/webhook-retry.js ./webhook-retry.js

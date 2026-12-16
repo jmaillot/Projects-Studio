@@ -4303,8 +4303,9 @@ async function deliverEmail(d, atMs, sendFn) {
     ctx = null;
   }
   if (!ctx || typeof ctx !== 'object' || !ctx.type) {
-    /* Malformed row: dead with an explicit reason, never retried forever. */
-    await db.run("update email_outbox set status = 'dead', last_error = ? where id = ?", ['malformed ctx', d.id]);
+    /* Malformed row: dead with an explicit reason, never retried forever.
+       D-12: the terminal outcome clears the lease stamp. */
+    await db.run("update email_outbox set status = 'dead', claimed_until = null, last_error = ? where id = ?", ['malformed ctx', d.id]);
     return { dead: 1 };
   }
   const { type, ...args } = ctx;

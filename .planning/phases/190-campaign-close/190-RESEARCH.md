@@ -452,32 +452,37 @@ printf 'exit=%s\n' "$?" > .planning/phases/190-campaign-close/evidence/semgrep-a
 | A4 | `docker-publish` success is the release confirmation and will be identifiable from the tag-triggered run; workflow trigger/job name confirmed from `ci.yml`, but no run has been executed yet. | Release / Environment Availability | Need to select the `v3.30.0` headBranch run rather than blindly trusting recency; otherwise could report wrong run. |
 | A5 | Existing CHANGELOG entries need only phase-189 backfill + `[3.30.0]` addition; no hidden missing entry for `.5`/`.6` should be fabricated. | Pitfalls / D-09 | If release history expects `.5`/`.6`, owner must confirm; do not invent entries. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **How should the two unassigned confirmed findings F15 and F17 be handled?**
    - What we know: Audit `findings.json` has 20 confirmed medium/low rows remaining; REQUIREMENTS has only 18 IDs; F15 (`server.js:wsLeaveMatch.owner-count-toctou`, medium) and F17 (`backup-runs-visible-predicate-omitted-on-non-list-readers`, low) have no requirement ID and no phase 185–189 fix; both still reproduce in current code.
    - What's unclear: Whether the milestone owner will approve closing them in Phase 190 (likely intended by “zero confirmed findings left open”) or formally amend scope.
    - Recommendation: Fix both red-first in Phase 190 and add two ledger rows (e.g. `MED-10`/`LOW-10` or fingerprint-labelled rows), updating the count/split to 10 medium + 10 low. F15: tx-scoped owner-count re-check in leave/DELETE/PATCH; F17: shared per-run visibility predicate across all legacy/current/preview/verify REST and MCP surfaces. If owner declines, amend closure condition/ROADMAP/PROJECT honestly before releasing.
+   - RESOLVED: fix both red-first in phase 190 as required by the "zero confirmed findings left open" close condition — F15 in plan 190-02 (in-transaction last-owner guard in leave/DELETE/PATCH), F17 in plan 190-03 (shared fail-closed visibility predicate across REST and MCP readers) — and record them as two fingerprint-labelled ledger rows (`F15`, `F17`) in the 20-row ledger, keeping requirement IDs stable and correcting the split to 10 audit-medium + 10 audit-low (D-01, D-05, D-07).
 
 2. **How should 186 WR-01..06 and WR-07 / 187 MIN-01..05 be triaged?**
    - What we know: 186-05 fixed CR-01/CR-02 (`48d741fc`; red `a2c6656e`); 186-05 summary says WR-01..06 remain out of scope; 187-04 fixed MAJ-01..04 (`b89dd1e1`, `fdae9072`, `9301393a`, `dbdd44e4`); 187 MIN-01..05 are minor/info tier; 186 WR-07 and IN-01 remain open.
    - What's unclear: Which 186 warnings D-02 considers substantive enough for in-phase fixes vs skipped/deferred rationale.
    - Recommendation: Inspect each warning; fix substantive behavioral/security ones with pre-fix-failing tests, record the rest as `skipped`/`deferred` with rationale; do not mark any fixed without a commit + named test. Include 187 MIN-01..05 as info dispositions despite not being listed in D-02's examples.
+   - RESOLVED: per D-02, fix substantive open warnings in-phase with pre-fix-failing tests (188 WR-01/02/03 in plan 190-04) and record every remaining 186 WR-01..07/IN-01 and 187 MIN-01..03/MIN-05 row as `deferred` or `skipped` with a one-line rationale in plan 190-05, citing `48d741fc` for 186 CR-01/CR-02, the 187-04 commits for MAJ-01..04 with MIN-04 resolved by `fdae9072`, and the 190-04 fix commits for 188 WR-01..03; no row stays `open` (D-01, D-02).
 
 3. **Is local `semgrep --config auto` an acceptable substitute for the literal `npx semgrep --config auto` in D-03?**
    - What we know: `npx semgrep --version` fails with exit 1 (`could not determine executable to run`); `/home/jmaillot/.local/bin/semgrep` is `1.189.0` and runnable.
    - What's unclear: Whether D-03's wording is considered a command contract or intent (run Semgrep auto scan).
    - Recommendation: Use local `semgrep --config auto`, save raw JSON/text/exit evidence, and note the deviation in the milestone audit; no package installation.
+   - RESOLVED: D-03's intent is a whole-repo `--config auto` sweep respecting `.semgrepignore`; since `npx semgrep` exits 1 in this environment (captured failure line), plan 190-06 runs the already-installed local `semgrep` 1.189.0 binary, saves raw JSON/stderr/exit evidence, records the deviation in the milestone audit, and installs no package (D-03, D-07).
 
 4. **Which commit should `v3.30.0` tag, and in what order do audit docs land?**
    - What we know: D-04/D-09 require release identity commit before tagging; D-06 requires one gate at the candidate; D-05 requires audit/verification/state updates; AGENTS says tag by explicit SHA, push tag, confirm `docker-publish`.
    - What's unclear: Whether the audit/verification `.planning` docs are committed before or after the tag, and whether the tag targets the measured candidate or a `.planning`-only descendant.
    - Recommendation: Make all code/test/release-identity edits first; commit release identity; run the single gate at that candidate and record exact facts; commit `.planning`-only audit/verification/state updates; push `main`; create annotated tag on the explicit measured candidate SHA (or `.planning`-only descendant with empty non-`.planning` diff, recording proof); push tag; verify tag run/docker-publish. Never tag a relative ref.
+   - RESOLVED: plans 190-07/190-08 follow the locked sequence — release-identity commit (measured candidate) → single D-06 gate at the candidate → `.planning`-only seal commits (tree diff vs candidate is `.planning`-only, recorded as proof) → push `main` → annotated tag `v3.30.0` by explicit seal SHA → push tag → confirm the `v3.30.0` run's `docker-publish` job success and record it verbatim; never a relative ref (D-04, D-05, D-06, D-09).
 
 5. **Should the milestone audit record both audit severity and campaign ID?**
    - What we know: MED-08 is audit low and LOW-04 is audit medium; remaining audit pool is 10 medium + 10 low; roadmap says 9 + 11.
    - What's unclear: Whether campaign artifact owners want labels kept unchanged with a mapping note, or renumbered.
    - Recommendation: Keep existing requirement IDs stable to avoid breaking history; add an audit-severity column/mapping and corrected totals (10 medium + 10 low) in the milestone audit, ROADMAP, and PROJECT.
+   - RESOLVED: keep requirement IDs stable and not renumbered; the 20-row ledger adds an audit-severity column and a corrected-severity mapping note (MED-08 audit low, LOW-04 audit medium, F15 medium, F17 low; 10 audit-medium + 10 audit-low), with the same corrected totals propagated to REQUIREMENTS, ROADMAP and PROJECT (D-01, D-05).
 
 ## Environment Availability
 

@@ -12,7 +12,7 @@ created: "2026-12-16"
 # Phase 190 — Validation Strategy
 
 > Per-phase validation contract for feedback sampling during execution.
-> Scope is the 7-plan close: 190-01 ledger/bookkeeping, 190-02 F15, 190-03 F17, 190-04 188 WR-01/02/03 + D-08 UI, 190-05 validation flips + disposition reconciliation, 190-06 semgrep re-sweep evidence, 190-07 release + gate.
+> Scope is the 8-plan close: 190-01 ledger/bookkeeping, 190-02 F15, 190-03 F17, 190-04 188 WR-01/02/03 + D-08 UI, 190-05 validation flips + disposition reconciliation, 190-06 semgrep re-sweep evidence, 190-07 release identity + integrated gate + verification, 190-08 audit/bookkeeping + release tag/publish.
 
 ---
 
@@ -57,9 +57,9 @@ created: "2026-12-16"
 | 190-06-01 | 06 | 4 | Campaign close | T-190-14 | Whole-repo semgrep `--config auto` re-sweep raw evidence saved (JSON/err/exit) with local-CLI deviation recorded | tooling/evidence | JSON parse + scanned-path assertions on `evidence/semgrep-auto.*` | ❌ W0 evidence files | ⬜ pending |
 | 190-06-02 | 06 | 4 | Campaign close | T-190-14 | Every semgrep result triaged with disposition + rationale; no escalated finding on campaign surfaces | docs/triage | row-count equality + disposition vocabulary assertions on `evidence/semgrep-triage.md` | ❌ W0 evidence file | ⬜ pending |
 | 190-07-01 | 07 | 5 | Campaign close; SEC-06..SEC-10 | T-190-15 | Release identity synced to 3.30.0 (package/lock/REL-01 pin/CHANGELOG heading) + phase-189 backfill + consolidated `[3.30.0]` entry | gate | `node --test test/release-identity.test.mjs` | ✅ Existing | ⬜ pending |
-| 190-07-02 | 07 | 5 | Campaign close; SEC-06..SEC-10 | T-190-16 | Single integrated gate at measured candidate (`npm test`, lint, format:check, build); `190-VERIFICATION.md` written; Campaign close row Complete; `.planning`-only seal commit | gate | `npm test && npm run lint && npm run format:check && npm run build` + report assertions | ✅ Existing | ⬜ pending |
-| 190-07-03 | 07 | 5 | Campaign close; SEC-06..SEC-10 | T-190-16 | Milestone audit sections filled from evidence; PROJECT/STATE/MILESTONES/ROADMAP updated (10 medium + 10 low, 6/6 phases, 23/23 plans, Phase 190 checked) | docs/audit | grep/awk assertions on audit + bookkeeping files | ✅ Existing | ⬜ pending |
-| 190-07-04 | 07 | 5 | Campaign close; SEC-06..SEC-10 | T-190-15 | `main` pushed; annotated `v3.30.0` tag by explicit seal SHA; remote tag matches; `docker-publish` job success recorded in audit | release | `git cat-file -t v3.30.0`, `git rev-parse v3.30.0^{commit}`, `git ls-remote --tags origin v3.30.0`, `gh run list --repo jmaillot/Projects-Studio` | ✅ Existing | ⬜ pending |
+| 190-07-02 | 07 | 5 | Campaign close; SEC-06..SEC-10 | T-190-16 | Single integrated gate at measured candidate (`npm test`, lint, format:check, build); `190-VERIFICATION.md` written; Campaign close row Complete; `.planning`-only commit recorded | gate | `npm test && npm run lint && npm run format:check && npm run build` + report assertions | ✅ Existing | ⬜ pending |
+| 190-08-01 | 08 | 6 | Campaign close; SEC-06..SEC-10 | T-190-16 | Milestone audit sections filled from evidence; PROJECT/STATE/MILESTONES/ROADMAP updated (10 medium + 10 low, 6/6 phases, 24/24 plans, Phase 190 + 8 plan lines checked); `.planning`-only seal commit | docs/audit | grep/awk assertions on audit + bookkeeping files | ✅ Existing | ⬜ pending |
+| 190-08-02 | 08 | 6 | Campaign close; SEC-06..SEC-10 | T-190-17 | `main` pushed; annotated `v3.30.0` tag by explicit seal SHA; remote tag matches; `docker-publish` job success recorded in audit | release | `git cat-file -t v3.30.0`, `git rev-parse v3.30.0^{commit}`, `git ls-remote --tags origin v3.30.0`, `gh run list --repo jmaillot/Projects-Studio` | ✅ Existing | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -74,6 +74,7 @@ created: "2026-12-16"
 - [ ] Ledger scaffold `.planning/v3.30-MILESTONE-AUDIT.md` with 20 rows and placeholder sections (`190-01`)
 - [ ] Evidence files `.planning/phases/190-campaign-close/evidence/semgrep-auto.{json,err,exit}` + `semgrep-triage.md` (`190-06`)
 - [ ] Verification report `.planning/phases/190-campaign-close/190-VERIFICATION.md` + `## Integrated Gate` record (`190-07`)
+- [ ] Release seal + tag `v3.30.0` + docker-publish confirmation recorded in `.planning/v3.30-MILESTONE-AUDIT.md` (`190-08`)
 
 *Existing `node:test` infrastructure covers all phase requirements.*
 

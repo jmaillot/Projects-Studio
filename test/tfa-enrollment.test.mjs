@@ -126,7 +126,13 @@ test('TFA-03/TFA-04: enable with a live code flips 2FA on and issues 10 hashed r
   const rows = recoveryRows('enableme@test.local');
   assert.equal(rows.length, 10);
   for (const r of rows) {
-    assert.match(r.code_hash, /^[0-9a-f]{64}$/, 'sha256 hex hash only — never plaintext or ciphertext');
+    // LOW-04 (D-05): new rows are salted scrypt$ tagged — never plaintext,
+    // never ciphertext (D-09). Legacy unsalted sha256 hex rows still exist
+    // in the wild (D-06) but rotation always writes the tagged format.
+    const parts = r.code_hash.split('$');
+    assert.equal(parts[0], 'scrypt', 'LOW-04: salted scrypt$ tagged hash only — never plaintext or ciphertext');
+    assert.equal(parts.length, 6, 'five $-separated fields: algo, N, r, p, salt, key');
+    assert.equal(Buffer.from(parts[4], 'base64').length, 16, 'per-code 16-byte salt');
     assert.equal(r.used_at, null);
   }
 });

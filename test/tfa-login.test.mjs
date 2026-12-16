@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { totpAt } from '../totp.js';
+import { totpAt, normalizeRecoveryCode, recoveryHash } from '../totp.js';
 import { signup, startServer, withDb } from './helpers/server.mjs';
 
 const GOOD = 'correct-horse-9';
@@ -218,6 +218,38 @@ test('D-72: a recovery code authenticates exactly once and reports the remaining
     sessionsAfterBurn,
     'no second session minted',
   );
+});
+
+/* LOW-04 (D-06) end-to-end: a LEGACY unsalted sha256 row still burns through
+   the real login second step — format-tagged discrimination lives at verify
+   time, no boot invalidation sweep. */
+test('D-06: a legacy sha256-seeded recovery row burns successfully via tfa/login', async () => {
+  const EMAIL = 'legacyburn@test.local';
+  // Server B: A's 5-signup IP budget is exactly consumed by the earlier tests.
+  await setupTfa(B.base, 'legacyburn');
+  const id = userId(B, EMAIL);
+  const LEGACY = 'd3adbeef';
+
+  // Replace the salted rotation set with ONE legacy-format unused row.
+  withDb(B.dbPath, db => {
+    db.prepare('delete from recovery_codes where user_id = ?').run(id);
+    db.prepare('insert into recovery_codes (id, user_id, code_hash, used_at, created_at) values (?,?,?,?,?)').run(
+      `rc-legacy-${id}`,
+      id,
+      recoveryHash(normalizeRecoveryCode(LEGACY)),
+      null,
+      Date.now(),
+    );
+  });
+
+  const challenge = await pending(B.base, EMAIL);
+  const res = await raw(B.base, 'POST', '/api/auth/tfa/login', { code: LEGACY }, challenge);
+  assert.equal(res.status, 200, 'the legacy-format row verifies and burns (D-06)');
+  assert.equal(res.data.recoveryRemaining, 0, 'the single legacy row was the last unused code');
+  assert.ok(hasSessionCookie(res.cookies), 'a session was minted');
+
+  const reuse = await pending(B.base, EMAIL).then(c => raw(B.base, 'POST', '/api/auth/tfa/login', { code: LEGACY }, c));
+  assert.equal(reuse.status, 400, 'the consumed legacy row is no longer eligible (used_at burned)');
 });
 
 test('D-66: three wrong codes kill the challenge; the next attempt must restart from the password', async () => {

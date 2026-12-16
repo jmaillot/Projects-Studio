@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { totpAt, recoveryHash, normalizeRecoveryCode } from '../totp.js';
+import { totpAt, verifyRecoveryCode, normalizeRecoveryCode } from '../totp.js';
 import { signup, startServer, withDb } from './helpers/server.mjs';
 
 let server;
@@ -99,11 +99,13 @@ test('REGEN-01/REGEN-02: password + live TOTP regenerates 10 hashed codes atomic
 
   const rows = recoveryRows('regenmain@test.local');
   assert.equal(rows.length, 10, 'exactly 10 rows — atomic replace, not append');
-  const newHashes = new Set(rows.map(r => r.code_hash));
-  const oldHashes = oldCodes.map(c => recoveryHash(normalizeRecoveryCode(c)));
-  for (const oh of oldHashes) assert.equal(newHashes.has(oh), false, 'the old enable set is burned');
+  /* LOW-04 (D-05): rows are salted, so membership is checked by VERIFYING
+     each plaintext code against the stored salted rows (not by re-deriving a
+     deterministic hash — the per-code salt makes that impossible by design). */
+  const verifiesSomeRow = code => rows.some(r => verifyRecoveryCode(normalizeRecoveryCode(code), r.code_hash));
+  for (const oc of oldCodes) assert.equal(verifiesSomeRow(oc), false, 'the old enable set is burned');
   for (const code of body.recoveryCodes) {
-    assert.ok(newHashes.has(recoveryHash(normalizeRecoveryCode(code))), 'every new code is stored by its hash');
+    assert.ok(verifiesSomeRow(code), 'every new code verifies against its stored salted hash');
   }
   for (const r of rows) assert.equal(r.used_at, null, 'all new rows are unburned');
 

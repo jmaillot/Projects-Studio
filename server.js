@@ -59,7 +59,15 @@ import { pipeline } from 'node:stream/promises';
    handle. server.js only ever sees the adapter facade + transitional shims. */
 import { createMailer, unsubscribeUrlGlobal, verifyUnsubscribeToken, decodeUnsubscribePayload, buildUnsubscribePage } from './mailer.js';
 import { createOidc, pkcePair, verifyIdToken, resolveEmailTrust } from './oidc.js';
-import { buildOtpauthUri, generateRecoveryCode, generateTotpSecret, normalizeRecoveryCode, recoveryHash, verifyTotpCode } from './totp.js';
+import {
+  buildOtpauthUri,
+  generateRecoveryCode,
+  generateTotpSecret,
+  hashRecoveryCode,
+  normalizeRecoveryCode,
+  verifyRecoveryCode,
+  verifyTotpCode,
+} from './totp.js';
 import { referencesHidden } from './src/lib/redaction.js';
 import { passTokenOk } from './pass-token.mjs';
 import { createMcp, generateApiKey, API_KEY_DAYS, API_KEY_MAX_PER_USER, validKeyDays, validKeyScope } from './mcp.js';
@@ -9293,11 +9301,12 @@ async function handleApi(req, res, url) {
       ]);
       await db.run('delete from recovery_codes where user_id = ?', [user.id]);
       for (const code0 of codes) {
-        // D-09/D-51: hash of the ONE normalization (Pitfall 6) — plaintext never stored.
+        // LOW-04 (D-05): salted scrypt hash of the ONE normalization (Pitfall 6)
+        // — plaintext never stored, hash-only (D-09).
         await db.run('insert into recovery_codes (id, user_id, code_hash, used_at, created_at) values (?,?,?,null,?)', [
           uid(),
           user.id,
-          recoveryHash(normalizeRecoveryCode(code0)),
+          hashRecoveryCode(normalizeRecoveryCode(code0)),
           now(),
         ]);
       }
@@ -9410,11 +9419,12 @@ async function handleApi(req, res, url) {
       await db.run('update totp_factors set last_step = ? where id = ?', [result.matchedStep, result.factorId]);
       await db.run('delete from recovery_codes where user_id = ?', [user.id]);
       for (const code0 of codes) {
-        // D-97: hash of the ONE normalization (Pitfall 6) — plaintext never stored.
+        // LOW-04 (D-05): salted scrypt hash of the ONE normalization (Pitfall 6)
+        // — plaintext never stored, hash-only (D-97/D-09).
         await db.run('insert into recovery_codes (id, user_id, code_hash, used_at, created_at) values (?,?,?,null,?)', [
           uid(),
           user.id,
-          recoveryHash(normalizeRecoveryCode(code0)),
+          hashRecoveryCode(normalizeRecoveryCode(code0)),
           now(),
         ]);
       }
@@ -9544,11 +9554,11 @@ async function handleApi(req, res, url) {
         await db.run('update users set two_fa_enabled = 1 where id = ?', [user.id]);
         await db.run('delete from recovery_codes where user_id = ?', [user.id]);
         for (const code0 of codes) {
-          // D-09/D-51: hash of the ONE normalization (Pitfall 6).
+          // LOW-04 (D-05): salted scrypt hash of the ONE normalization (Pitfall 6).
           await db.run('insert into recovery_codes (id, user_id, code_hash, used_at, created_at) values (?,?,?,null,?)', [
             uid(),
             user.id,
-            recoveryHash(normalizeRecoveryCode(code0)),
+            hashRecoveryCode(normalizeRecoveryCode(code0)),
             now(),
           ]);
         }
@@ -9685,13 +9695,19 @@ async function handleApi(req, res, url) {
         // no two_fa_last_step writes remain on this path (Pitfall 5).
         await db.run('update totp_factors set last_step = ? where id = ?', [result.matchedStep, result.factorId]);
       } else {
-        // D-64/D-72 recovery shape: the race-safe conditional burn — a used
-        // (or unknown) code matches zero eligible rows.
-        const burn = await db.run('update recovery_codes set used_at = ? where user_id = ? and code_hash = ? and used_at is null', [
-          now(),
-          user.id,
-          recoveryHash(normalizeRecoveryCode(code)),
-        ]);
+        // D-64/D-72 recovery shape: with per-code salts (LOW-04/D-05) the
+        // salted hash cannot be matched in a WHERE clause (Pitfall 1) —
+        // fetch the unused rows, verify in JS, then conditionally burn by
+        // row id with `used_at is null` still in the WHERE; changes !== 1
+        // keeps the exact lost-race signal the hash-matching UPDATE had.
+        // D-06 legacy rows: verifyRecoveryCode discriminates at verify time,
+        // and the only legacy-row touchpoint IS this consuming burn — the
+        // verified row is consumed in the same UPDATE, so D-06's
+        // "re-salt at next successful burn" is satisfied by construction
+        // (RESEARCH A2); no boot invalidation sweep exists or is needed.
+        const rows = await db.all('select id, code_hash from recovery_codes where user_id = ? and used_at is null', [user.id]);
+        const match = rows.find(rw => verifyRecoveryCode(normalizeRecoveryCode(code), rw.code_hash));
+        const burn = match ? await db.run('update recovery_codes set used_at = ? where id = ? and used_at is null', [now(), match.id]) : { changes: 0 };
         if (burn.changes !== 1) return 'code';
         recoveryRemaining = (await db.get('select count(*) as c from recovery_codes where user_id = ? and used_at is null', [user.id])).c;
       }

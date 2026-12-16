@@ -29,12 +29,12 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 
 ### Push + email hygiene (SEC-09)
 
-- [ ] **MED-07** (`server.js:sendPushFor.push-test-route-unbounded-held-send`): the push test route cannot trigger an unbounded held-send fan-out (cap or hold-release discipline).
-- [ ] **MED-08** (`server.js:sendPushFor.forged-notif-sender-spoof`): notification sender identity is server-derived — a member cannot spoof another actor as the notif sender.
-- [ ] **LOW-05** (`server.js/sendPushFor/status-oracle-via-row-deletion`): push status is not observable via row-deletion races (no existence oracle).
-- [ ] **LOW-06** (`server.js:sendPushFor.unbounded-await-in-response`): push fan-out is not awaited unboundedly inside the request response (bounded/fire-and-forget with error capture).
-- [ ] **LOW-07** (`server.js/pushEndpointOk/no-resolved-ip-screening`): `pushEndpointOk` screens the resolved endpoint IP (no loopback/private-network exfil via attacker-supplied endpoints).
-- [ ] **LOW-08** (`server.js:deliverEmail.stale-queued-email-claim`): stale queued-email claims cannot steal a row being retried by another worker (bounded claim semantics).
+- [x] **MED-07** (`server.js:sendPushFor.push-test-route-unbounded-held-send`): the push test route cannot trigger an unbounded held-send fan-out (cap or hold-release discipline).
+- [x] **MED-08** (`server.js:sendPushFor.forged-notif-sender-spoof`): notification sender identity is server-derived — a member cannot spoof another actor as the notif sender.
+- [x] **LOW-05** (`server.js/sendPushFor/status-oracle-via-row-deletion`): push status is not observable via row-deletion races (no existence oracle).
+- [x] **LOW-06** (`server.js:sendPushFor.unbounded-await-in-response`): push fan-out is not awaited unboundedly inside the request response (bounded/fire-and-forget with error capture).
+- [x] **LOW-07** (`server.js/pushEndpointOk/no-resolved-ip-screening`): `pushEndpointOk` screens the resolved endpoint IP (no loopback/private-network exfil via attacker-supplied endpoints).
+- [x] **LOW-08** (`server.js:deliverEmail.stale-queued-email-claim`): stale queued-email claims cannot steal a row being retried by another worker (bounded claim semantics).
 
 ### Cleanup surfaces (SEC-10)
 
@@ -63,6 +63,12 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 | MED-03 | 185 | Complete |
 | SEC-07 (MED-04, LOW-01..03) | 186 | Not started |
 | SEC-08 (MED-05..06, LOW-04) | 187 | Complete |
-| SEC-09 (MED-07..08, LOW-05..08) | 188 | Not started |
+| SEC-09 (MED-07..08, LOW-05..08) | 188 | Complete |
+| MED-07 | 188 | Complete |
+| MED-08 | 188 | Complete |
+| LOW-05 | 188 | Complete |
+| LOW-06 | 188 | Complete |
+| LOW-07 | 188 | Complete |
+| LOW-08 | 188 | Complete |
 | SEC-10 (MED-09, LOW-09) | 189 | Not started |
 | Campaign close | 190 | Not started |

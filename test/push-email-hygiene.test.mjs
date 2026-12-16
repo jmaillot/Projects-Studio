@@ -21,6 +21,9 @@ import { after, before, test } from 'node:test';
 import { ADMIN, login, signup, startServer, withDb } from './helpers/server.mjs';
 
 const PASSWORD = 'hygiene-password-1';
+/* EMAIL_TEST_TOKEN / REMINDER_TEST_TOKEN of the harness server — the
+   internal email-pass route (LOW-08 lease cells) authenticates with it. */
+const TEST_TOKEN = 'hygiene-token';
 
 /* Fake-DNS map (D-08 test seam): denied hostnames resolve to loopback,
    RFC1918, link-local, ULA and unspecified addresses; public.test maps to
@@ -112,8 +115,8 @@ before(async () => {
       MASTER_KEY: 'push-hygiene-key',
       PUSH_SINK_MODULE: sinkPath,
       PUSH_SINK_LOG: path.join(tempDir, 'sends.jsonl'),
-      REMINDER_TEST_TOKEN: 'hygiene-token',
-      EMAIL_TEST_TOKEN: 'hygiene-token',
+      REMINDER_TEST_TOKEN: TEST_TOKEN,
+      EMAIL_TEST_TOKEN: TEST_TOKEN,
       PUSH_TEST_DNS_MAP: DNS_MAP,
       /* MAILER on so doc-PUT notifs queue email_outbox rows (MED-08 ctx.by pin). */
       SMTP_HOST: '127.0.0.1',
@@ -333,4 +336,92 @@ test('LOW-07 D-08/D-09: registration POST and /test deny private resolved IPs; p
   }
   const del = await victim.del(`/api/me/push-subscriptions?workspace=${ws.id}&endpoint=${encodeURIComponent('https://loop.test/send/x')}`);
   assert.equal(del.status, 200, 'DELETE keeps the synchronous pushEndpointOk check only — no DNS screening');
+});
+
+/* ------------------- (h) LOW-08 D-10/D-12: claim lease -------------------
+   Red-first cells (Phase 188 plan 02): the three lease cells FAIL against
+   the pre-fix server — the claimed_until column is absent (the withDb
+   stamp update throws "no such column") and the claim UPDATE carries no
+   lease predicate. Helpers mirror test/email-outbox.test.mjs:88-121:
+   SQL-seeded email_outbox rows + the test-only serialized email-pass
+   route (EMAIL_TEST_TOKEN, injected clock + send). In-process lease
+   semantics only — emailDeliveryChain serializes passes; the cross-worker
+   guarantee is the claim predicate itself (188-RESEARCH, OQ-1 note:
+   the audit fingerprint's membership-revocation re-check is NOT here). */
+
+const triggerEmailPass = (payload = {}) =>
+  fetch(`${server.base}/api/internal/email-pass`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-email-token': TEST_TOKEN },
+    body: JSON.stringify(payload),
+  }).then(async r => ({ status: r.status, data: await r.json().catch(() => null) }));
+
+function insertOutboxEmail(id, over = {}) {
+  const row = {
+    wsId: ws.id,
+    dedup: `${id}-dedup`,
+    kind: 'notif',
+    recipient: `${id}@test.local`,
+    ctx: JSON.stringify({ type: 'notif', to: `${id}@test.local` }),
+    attempt: 0,
+    status: 'pending',
+    nextAt: null,
+    createdAt: Date.now(),
+    ...over,
+  };
+  withDb(server.dbPath, db =>
+    db
+      .prepare(
+        'insert into email_outbox (id, workspace_id, dedup_key, kind, recipient, ctx, attempt, status, next_attempt_at, created_at) values (?,?,?,?,?,?,?,?,?,?)',
+      )
+      .run(id, row.wsId, row.dedup, row.kind, row.recipient, row.ctx, row.attempt, row.status, row.nextAt, row.createdAt),
+  );
+  return row;
+}
+
+const outboxRow = id => withDb(server.dbPath, db => db.prepare('select * from email_outbox where id = ?').get(id));
+const callsTo = (pass, to) => (Array.isArray(pass.data?.calls) ? pass.data.calls : []).filter(c => c.to === to);
+
+test('LOW-08 lease (D-10): a held lease blocks the claim until it expires', async () => {
+  const NOW = Date.now(); // fresh inside the cell — the 7-day purge never touches the fixture
+  insertOutboxEmail('lease-held', { createdAt: NOW, nextAt: null });
+  /* Pre-fix this stamp update throws "no such column: claimed_until" —
+     the deterministic red signal for the missing lease column. */
+  withDb(server.dbPath, db => db.prepare('update email_outbox set claimed_until = ? where id = ?').run(NOW + 120_000, 'lease-held'));
+  const pass1 = await triggerEmailPass({ now: NOW, send: { ok: true } });
+  assert.equal(pass1.status, 200, `pass1 ${pass1.status}`);
+  assert.equal(callsTo(pass1, 'lease-held@test.local').length, 0, 'the held lease skips the row — zero sends');
+  const held = outboxRow('lease-held');
+  assert.equal(held.status, 'pending', 'the row stays pending under the held lease');
+  assert.equal(held.attempt, 0, 'no attempt consumed under the held lease');
+  const pass2 = await triggerEmailPass({ now: NOW + 120_001, send: { ok: true } });
+  assert.equal(outboxRow('lease-held').status, 'delivered', 'the expired lease is claimed and delivered');
+  assert.equal(callsTo(pass2, 'lease-held@test.local').length, 1, 'exactly one send after lease expiry');
+});
+
+test('LOW-08 lease (D-10/D-12): a failed attempt clears the lease so the backoff retry fires without waiting out the lease', async () => {
+  const NOW = Date.now();
+  insertOutboxEmail('lease-release', { createdAt: NOW + 1_000_000, nextAt: null });
+  const failPass = await triggerEmailPass({ now: NOW + 1_000_000, send: { fail: 'smtp down' } });
+  assert.equal(failPass.status, 200, `fail pass ${failPass.status}`);
+  const row = outboxRow('lease-release');
+  assert.equal(row.status, 'failed', 'the first attempt failed');
+  assert.equal(row.attempt, 1, 'attempt bumped exactly once');
+  assert.equal(row.claimed_until, null, 'the failure cleared the lease stamp');
+  assert.ok(Number.isFinite(row.next_attempt_at), 'next_attempt_at is a finite backoff stamp');
+  const retryPass = await triggerEmailPass({ now: row.next_attempt_at, send: { ok: true } });
+  assert.equal(outboxRow('lease-release').status, 'delivered', 'the retry at next_attempt_at delivers — never gated by the 120 s lease');
+  assert.equal(callsTo(retryPass, 'lease-release@test.local').length, 1, 'exactly one retry send');
+});
+
+test('LOW-08 lease (D-10): a terminal (dead) outcome clears the lease', async () => {
+  const NOW = Date.now();
+  /* attempt: 4 — the claim bumps to 5, the last attempt under the shared
+     isDead policy, so the smtp failure lands the row dead. */
+  insertOutboxEmail('lease-dead', { createdAt: NOW + 2_000_000, nextAt: null, attempt: 4 });
+  const pass = await triggerEmailPass({ now: NOW + 2_000_000, send: { fail: 'smtp down' } });
+  assert.equal(pass.status, 200, `dead pass ${pass.status}`);
+  const row = outboxRow('lease-dead');
+  assert.equal(row.status, 'dead', 'the fifth failed attempt lands dead');
+  assert.equal(row.claimed_until, null, 'the dead outcome cleared the lease stamp');
 });

@@ -298,6 +298,11 @@ test('pgSchemaVariant: epoch-ms columns become bigint; booleans/counters stay in
   assert.match(variant, /two_fa_last_step integer not null default 0/);
   assert.match(variant, /is_instance_admin integer not null default 0/);
   assert.match(variant, /revision\s+integer not null default 1/);
+  // Phase 188 (LOW-08, D-10/D-12): the claim lease stamp is an epoch-ms
+  // column — the pg variant widens it to bigint, the SQLite SCHEMA mirror
+  // keeps it integer (the server.js SCHEMA declaration, byte-identical).
+  assert.match(variant, /claimed_until\s+bigint/);
+  assert.match(adapter.SQLITE_SCHEMA, /claimed_until\s+integer/);
   // D-11 (one-way, checkpoint-approved): the workspace document stays text — never jsonb.
   assert.match(variant, /doc\s+text not null/);
   assert.equal(/\bjsonb\b/i.test(variant), false, 'jsonb must never appear (D-11)');

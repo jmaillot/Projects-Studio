@@ -574,25 +574,31 @@ Clone the Phase 186 MED-04 pattern (`test/doc-put-merge-integrity.test.mjs`): se
 | A6 | Cap ≈8 devices with an explicit refusal (no eviction); chosen error status/key is discretion. | Code Example §3 | If a new error key is added without locale entries ×5, catalogue parity tests fail. |
 | A7 | Single-plan or two-plan split is acceptable; both surfaces live in `server.js` so plans must be sequential (no parallel waves touching the same file). | Summary | Parallel execution on `server.js` would conflict. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **LOW-08 / audit fingerprint scope mismatch (needs user confirmation).**
    - What we know: the fingerprint `server.js:deliverEmail.stale-queued-email-claim` in the audit (`findings.json`, verifier `v-w3-6`, also F22 in FINDINGS-DETAIL.md) describes *queued notification emails surviving membership revocation or workspace deletion* because `deliverEmail` never re-checks membership/workspace at send time (the push channel does at `server.js:3099`). The roadmap goal/SC6, REQUIREMENTS LOW-08 text, and locked decisions D-10..D-12 instead describe a lease-stamped attempt-CAS so a stale worker cannot re-claim a row another worker holds. D-10 is locked and must be implemented as written; this research also verified `deliverEmail` (`server.js:4230-4276`) and `runEmailDeliveryPassNow` still have **no** send-time membership/workspace check and no revocation-driven outbox suppression.
    - What's unclear: whether the milestone deliberately re-scoped LOW-08 to the claim-steal lease (believing the fingerprint name meant that), or whether the membership-revocation behavior is expected to be closed by this phase too.
    - Recommendation: implement D-10 lease as locked; the plan should include the lease regression test(s). Surface OQ-1 to the user during plan review; if the revocation survival must close the fingerprint, that requires a decision amendment (send-time re-check in `deliverEmail`, mirroring push's `memberCanReadProject`/workspace-exists gate, plus optional purge on member DELETE / workspace DELETE) — not something to silently add against locked `## Decisions`.
+   - RESOLVED: implement locked D-10/D-11/D-12 lease-stamped claim only (plan 188-02 Tasks 1-2); the membership-revocation survival behavior is explicitly NOT fixed in this phase and is recorded as an accepted residual in threat T-188-12 for Phase 190 reconciliation (re-scoped per locked D-10, not a silent omission).
 
 2. **D-07 "no per-endpoint timing leak" vs awaited bounded `/test`.**
    - What we know: D-02/D-13 keep the test route awaiting the send bounded by ~10 s, so response latency still differs between a fast endpoint and a hanging one (up to 10 s). Uniform 200 + removing `last_seen_at` from GET closes the explicit row-fate/refresh signals; D-08 blocks internal targets so the oracle's value is reduced to public hosts.
    - What's unclear: whether "no timing leak" requires `/test` itself to become fire-and-forget (conflicting with D-02/D-13 wording "awaited push exchange"/"must not hold the response beyond the deadline"), or is satisfied by the timeout bound + D-08 screening.
    - Recommendation: keep awaited bounded send (D-02/D-13), make `/test` uniformly 200, and drop `last_seen_at` from the GET response. Note in plan that residual timing classes are bounded and public-target-only after D-08.
+   - RESOLVED: keep the awaited bounded send (D-02/D-13), uniform `200 {ok:true}`, and drop `last_seen_at` from the GET projection (plan 188-01 Task 2); the remaining public-target timing residual is accepted and bounded by the 10 s timeout in threat T-188-07 (OQ-2/D-07).
 
 3. **D-13 behavioral deadline test mechanics.** The existing sink stub ignores the third `options` argument. Recommend the faithful-stub approach in Pitfall 4 / Code Example §8 (fast red pre-fix, fast green post-fix). If the user/planner wants a true wall-clock ~10 s assertion, the test must accept ~10 s runtime.
+   - RESOLVED: use the faithful sink-module emulation (Pitfall 4 / Code Example §8 — `options.timeout` capture, `#hang` rejects when numeric, hangs when absent, `#delay<ms>` for the fire-and-forget latency cell), extended in plan 188-01 Task 1 and implemented against in Task 2; no wall-clock 10 s assertion.
 
 4. **pg `ensureColumn` def for `claimed_until`.** Existing `adapterEnsureColumn('sessions','last_seen_at','integer')` passes `'integer'` even though pg epoch columns are `bigint` in the fresh schema. Decide: mirror that existing convention (pass `'integer'`) or introduce backend-aware handling for the new column (e.g. `'bigint'` when adapter is pg). Without a choice, a pre-existing pg database gets a 32-bit column that overflows in ~24.8 days.
+   - RESOLVED: backend-conditional def — `adapterEnsureColumn('email_outbox', 'claimed_until', backendKind === 'pg' ? 'bigint' : 'integer')` so a pre-existing pg database gets `bigint` while SQLite mirrors the SCHEMA `integer` (plan 188-02 Task 2; `PG_EPOCH_COLUMNS` already widens the fresh pg variant).
 
 5. **D-03 refusal key/status.** Suggested 409 `pushDeviceLimit` + `err.pushDeviceLimit` in all 5 locale catalogues; alternatively 429 `tooManyAttempts` (existing handled code, no locale change, but conflates device cap with rate limit). Agent discretion per CONTEXT.
+   - RESOLVED: 409 `pushDeviceLimit` with `err.pushDeviceLimit` in all five catalogues and client surfacing via `src/core/push.js` + `src/actions/actions.js` (plan 188-01 Tasks 2-3); no eviction, re-POST of an existing endpoint at the cap stays 200 (D-03, threat T-188-02).
 
 6. **D-08 test-only DNS seam naming/scope.** Suggested env `PUSH_TEST_DNS_MAP` (JSON map) read only at boot/handler in the server process; default unmapped → `93.184.216.34`. Must never be consulted when unset (production). Confirm no other test suite relies on real DNS resolution of `push.example.com`.
+   - RESOLVED: adopt `PUSH_TEST_DNS_MAP` JSON map read at call time in `resolveEndpointSafe` and never consulted when unset (production uses real DNS); `test/helpers/server.mjs` BASE_ENV defaults to `'{}'` with unmapped → `93.184.216.34` (plan 188-01 Task 1; implemented in Task 2, threat T-188-06).
 
 ## Environment Availability
 

@@ -8710,8 +8710,12 @@ async function handleApi(req, res, url) {
     /* MED-05/D-01 stage 1 — IP-keyed budget, checked BEFORE any DB lookup or
        scrypt work. The old `${clientIp}|${email}` key let an attacker mint a
        fresh budget per email string, leaving per-IP scrypt work unbounded;
-       varying the email now drains one shared budget. */
-    if (tooMany(`login-ip|${clientIp(req)}`, 10, 15 * 60 * 1000)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
+       varying the email now drains one shared budget. Cap 50 (MAJ-03, 187-04):
+       sized for NAT/shared egress — one co-tenant's failures must not lock
+       every other account behind the same address out of password login
+       (account A's own budget is 10 at stage 2), while email cardinality
+       still cannot mint fresh budgets. */
+    if (tooMany(`login-ip|${clientIp(req)}`, 50, 15 * 60 * 1000)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
     logWarn(`login failed: ${email} from ${clientIp(req)}`);
 
     const row = await db.get('select * from users where email = ?', [email]);

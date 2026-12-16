@@ -5266,16 +5266,7 @@ async function timerWriteStopEntry(doc, open, ctx, { stamp, minutes, cap = false
      the stored doc project with LIVE team ids; admin/owner never enter
      this block. Read-only teamsOfMember carrying the membership row (pg
      tx-scope rule: SCOPED writes only inside db.tx). */
-  if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin) {
-    if (!project) return { change: null };
-    const memberTeams = await teamsOfMember(ctx.ws.id, ctx.membership.member_id, ctx.membership);
-    if (
-      !canSeeProject(project, ctx.membership.member_id, memberTeams) ||
-      PROJECT_PERMS.indexOf(projectPermFor(project, ctx.membership.member_id, memberTeams, ctx.membership.role)) < PROJECT_PERMS.indexOf('Can edit')
-    ) {
-      return { change: null };
-    }
-  }
+  if (!(await timerProjectWritable(ctx, project))) return { change: null };
   const entry = canonicalTimeEntry({ minutes: entryMinutes, date, note: '' }, ctx.membership.member_id, stamp);
   if (!entry.id) entry.id = uid();
   if (!Array.isArray(task.timeEntries)) task.timeEntries = [];
@@ -5310,6 +5301,33 @@ async function timerCommitDoc(scope, wsRow, doc, stamp, changes) {
   return { revision: wsRow.revision + 1, updatedAt: stamp, timeChanges: changes };
 }
 
+/* The ONE below-admin timer project-permission ladder (Phase 189 LOW-09,
+   WR-03) — shared by the D-04 START gate and the D-05 stop-entry gate so
+   the write-tier rule can never drift between START and STOP (a missed
+   branch would grant or deny timer writes inconsistently). True for
+   admin/owner (they skip the gate; projectPermFor returns 'Full access'
+   for them anyway); below admin it is the REST doc-PUT funnel's ladder:
+   fail-closed on a MISSING stored project (canSeeProject(undefined)
+   returns true — projectIsPrivate treats non-objects as public), then
+   visibility (canSeeProject) AND at least the 'Can edit' tier
+   (projectPermFor) on the STORED doc project with LIVE team ids. A
+   super-access synthetic membership (member_id == null) never reaches the
+   gates (the route's timeEntryForbidden check). teamsOfMember is a
+   read-only module-level read (pg tx-scope rule: SCOPED writes only
+   inside db.tx) and takes the membership row to skip the user_id lookup.
+   Returns the boolean; the CALLER maps false to its own refusal surface
+   ({ permDenied } at start, { change: null } at stop — refuse the ENTRY,
+   never the CLOSE, 172-09/CR-02). */
+async function timerProjectWritable(ctx, project) {
+  if (ROLE_RANK[ctx.membership.role] >= ROLE_RANK.admin) return true;
+  if (!project) return false;
+  const memberTeams = await teamsOfMember(ctx.ws.id, ctx.membership.member_id, ctx.membership);
+  return (
+    canSeeProject(project, ctx.membership.member_id, memberTeams) &&
+    PROJECT_PERMS.indexOf(projectPermFor(project, ctx.membership.member_id, memberTeams, ctx.membership.role)) >= PROJECT_PERMS.indexOf('Can edit')
+  );
+}
+
 /* START (SC1/D-02). One db.tx; SCOPED ops only (pg: global writer calls
    would land outside the checked-out client). Outcome markers ride out of
    the tx; the route maps them to responses/failures. */
@@ -5341,16 +5359,7 @@ async function timerStart(ctx, taskId, body = {}) {
        route's timeEntryForbidden check). teamsOfMember is a read-only
        module-level read (pg tx-scope rule: SCOPED writes only inside db.tx)
        and takes the membership row to skip the user_id lookup. */
-    if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin) {
-      if (!project) return { permDenied: true };
-      const memberTeams = await teamsOfMember(ctx.ws.id, ctx.membership.member_id, ctx.membership);
-      if (
-        !canSeeProject(project, ctx.membership.member_id, memberTeams) ||
-        PROJECT_PERMS.indexOf(projectPermFor(project, ctx.membership.member_id, memberTeams, ctx.membership.role)) < PROJECT_PERMS.indexOf('Can edit')
-      ) {
-        return { permDenied: true };
-      }
-    }
+    if (!(await timerProjectWritable(ctx, project))) return { permDenied: true };
     const stamp = now();
     let ack = null;
     if (open) {

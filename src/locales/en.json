@@ -2490,6 +2490,7 @@
   "err.timerNotRunning": "No timer is running in this workspace",
   "err.timerOverCap": "This timer ran past the 24-hour cap — keep the time (logs at most 24h) or discard it",
   "err.timerConflict": "Timer changed elsewhere — retry",
+ "err.projectPermDenied": "You do not have permission to edit this project",
   "a11y.timerStart": "Start timer on {name}",
   "a11y.timerStop": "Stop the timer",
   "a11y.timerBar": "Timer running on {name}",

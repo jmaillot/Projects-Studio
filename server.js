@@ -5300,6 +5300,31 @@ async function timerStart(ctx, taskId, body = {}) {
     if (!task) return { taskMissing: true };
     const project = (Array.isArray(doc?.data?.projects) ? doc.data.projects : []).find(p => p?.id === task.project);
     if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin && project?.archived === true) return { archived: true };
+    /* [Phase 189 LOW-09 D-04] Below workspace-admin, starting a timer is a
+       project WRITE: require the SAME ladder the REST doc-PUT funnel
+       enforces — visibility (canSeeProject) AND at least the 'Can edit'
+       tier (projectPermFor), evaluated on the STORED doc project with LIVE
+       team ids. The explicit !project check is fail-closed: canSeeProject(
+       undefined) returns true (projectIsPrivate treats non-objects as
+       public), so a task whose stored project id resolves to nothing is
+       refused, never waved through. Sits after the archived refusal and
+       before stamp/the switch branch: a denied switch target returns before
+       any row flip or entry write. Admin/owner skip the gate entirely
+       (projectPermFor returns 'Full access' for them anyway); a super-access
+       synthetic membership (member_id == null) never reaches here (the
+       route's timeEntryForbidden check). teamsOfMember is a read-only
+       module-level read (pg tx-scope rule: SCOPED writes only inside db.tx)
+       and takes the membership row to skip the user_id lookup. */
+    if (ROLE_RANK[ctx.membership.role] < ROLE_RANK.admin) {
+      if (!project) return { permDenied: true };
+      const memberTeams = await teamsOfMember(ctx.ws.id, ctx.membership.member_id, ctx.membership);
+      if (
+        !canSeeProject(project, ctx.membership.member_id, memberTeams) ||
+        PROJECT_PERMS.indexOf(projectPermFor(project, ctx.membership.member_id, memberTeams, ctx.membership.role)) < PROJECT_PERMS.indexOf('Can edit')
+      ) {
+        return { permDenied: true };
+      }
+    }
     const stamp = now();
     let ack = null;
     if (open) {
@@ -14926,6 +14951,12 @@ async function handleApi(req, res, url) {
     const timerOutcome = body.action === 'start' ? await timerStart(ctx, body.taskId, body) : await timerStop(ctx, body);
     if (timerOutcome.workspaceMissing) return fail(res, 404, 'workspaceNotFound', 'Workspace not found');
     if (timerOutcome.taskMissing) return fail(res, 404, 'timerTaskNotFound', 'Task not found');
+    /* [Phase 189 LOW-09 D-04] The start gate's refusal: the same keyed code
+       the PUT funnel's refusals carry (static literal — the error-code
+       scanner matches only that shape; err.projectPermDenied ships in the
+       same commit). Start outcomes only — the stop route never refuses on
+       permissions (a refused close would strand the timer open). */
+    if (timerOutcome.permDenied) return fail(res, 403, 'projectPermDenied', 'You do not have permission to edit this project');
     if (timerOutcome.archived) return fail(res, 400, TIME_ERR.archived, 'That project is archived');
     if (timerOutcome.none) return fail(res, 409, 'timerNotRunning', 'No timer is running in this workspace');
     if (timerOutcome.overCap) {

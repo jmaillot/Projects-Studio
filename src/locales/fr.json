@@ -2530,6 +2530,7 @@
   "err.timerNotRunning": "Aucun minuteur n’est en cours dans cet espace de travail",
   "err.timerOverCap": "Ce minuteur a dépassé la limite de 24 heures — conservez le temps (24 h maximum seront enregistrés) ou abandonnez-le",
   "err.timerConflict": "Le minuteur a changé ailleurs — réessayez",
+ "err.projectPermDenied": "Vous n’avez pas l’autorisation de modifier ce projet",
   "a11y.timerStart": "Démarrer le minuteur sur {name}",
   "a11y.timerStop": "Arrêter le minuteur",
   "a11y.timerBar": "Minuteur en cours sur {name}",

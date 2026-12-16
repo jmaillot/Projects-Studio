@@ -28,6 +28,7 @@ let ownerMid;
 let ownerId;
 let wsId;
 let member; // the second workspace member (the cross-user isolation case)
+let memberMid; // Phase 189 D-04: the member's member id — named by the LOW-09 tier fixtures
 
 const timerPost = body => owner.post('/api/workspaces/acme/timer', body);
 const timerGet = (cl = owner) => cl.get('/api/workspaces/acme/timer');
@@ -58,29 +59,48 @@ before(async () => {
   ownerMid = (await owner.get('/api/workspaces/acme/members')).data.members.find(m => m.email === ADMIN.email).memberId;
   ownerId = withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(ADMIN.email)).id;
   wsId = withDb(server.dbPath, db => db.prepare('select id from workspaces where slug = ?').get('acme')).id;
-  // Shape the workspace: one public project, three timer target tasks.
+
+  /* 172-04: a second member-role membership — the timer-state read's
+     cross-user isolation case (s) needs two independent (workspace, user)
+     timer scopes in the SAME workspace. Phase 189 D-04: the member must
+     exist BEFORE the doc-shaping PUT, so the LOW-09 tier fixtures below can
+     name memberMid in project members/perms. */
+  const [invM] = (await owner.post('/api/workspaces/acme/invites', { emails: ['member@test.local'], role: 'member' })).data.invites;
+  member = (await signup(server.base, { name: 'Member', email: 'member@test.local', password: 'password-1234' })).client;
+  assert.ok([200, 201].includes((await member.post(`/api/invites/${inviteToken(invM.url)}/accept`)).status));
+  memberMid = (await owner.get('/api/workspaces/acme/members')).data.members.find(m => m.email === 'member@test.local').memberId;
+
+  // Shape the workspace: two public timer projects, the LOW-09 gate
+  // fixtures, and the timer target tasks.
   const live = (await owner.get('/api/workspaces/acme')).data;
   const doc = structuredClone(live.doc);
   doc.data.projects = [
-    { id: 'p_timer', key: 'T', name: 'Timer', private: false, members: [ownerMid], lead: ownerMid, teams: [], allowInviteGuests: false },
+    /* Phase 189 D-04: memberMid rides p_timer/p_live's members so the
+       pre-existing suite keeps the default access-list 'Can edit' tier it
+       assumed pre-gate (a member on the access list defaults to 'Can edit'). */
+    { id: 'p_timer', key: 'T', name: 'Timer', private: false, members: [ownerMid, memberMid], lead: ownerMid, teams: [], allowInviteGuests: false },
     /* 172-09: a second LIVE project — the switch-close target when p_timer is archived mid-run. */
-    { id: 'p_live', key: 'L', name: 'Live', private: false, members: [ownerMid], lead: ownerMid, teams: [], allowInviteGuests: false },
+    { id: 'p_live', key: 'L', name: 'Live', private: false, members: [ownerMid, memberMid], lead: ownerMid, teams: [], allowInviteGuests: false },
+    /* LOW-09 D-04: a private project hidden from the member (owner-only access list). */
+    { id: 'p_hidden', key: 'H', name: 'Hidden', private: true, members: [ownerMid], lead: ownerMid, teams: [], allowInviteGuests: false },
+    /* LOW-09 D-04: a visible public project where the member holds only the explicit 'Can view' tier — see ≠ write. */
+    { id: 'p_view', key: 'V', name: 'View', private: false, members: [], lead: ownerMid, perms: { [memberMid]: 'Can view' }, teams: [], allowInviteGuests: false },
+    /* LOW-09 D-04: a visible public project where the member sits on the access list — the 'Can edit' control. */
+    { id: 'p_edit', key: 'E', name: 'Edit', private: false, members: [memberMid], lead: ownerMid, teams: [], allowInviteGuests: false },
   ];
-  doc.data.projOrder = ['p_timer', 'p_live'];
+  doc.data.projOrder = ['p_timer', 'p_live', 'p_hidden', 'p_view', 'p_edit'];
   doc.data.tasks = [
     { id: 't_timer_a', project: 'p_timer', title: 'Timer task A', status: 'todo', labels: [], subtasks: [] },
     { id: 't_timer_b', project: 'p_timer', title: 'Timer task B', status: 'todo', labels: [], subtasks: [] },
     { id: 't_timer_c', project: 'p_timer', title: 'Timer task C', status: 'todo', labels: [], subtasks: [] },
     { id: 't_timer_live', project: 'p_live', title: 'Live task', status: 'todo', labels: [], subtasks: [] },
+    { id: 't_hidden', project: 'p_hidden', title: 'Hidden task', status: 'todo', labels: [], subtasks: [] },
+    { id: 't_view', project: 'p_view', title: 'View-tier task', status: 'todo', labels: [], subtasks: [] },
+    { id: 't_edit', project: 'p_edit', title: 'Edit-tier task', status: 'todo', labels: [], subtasks: [] },
+    /* LOW-09 D-04 fail-closed case: the stored project id resolves to nothing. */
+    { id: 't_orphan', project: 'p_missing', title: 'Orphan-project task', status: 'todo', labels: [], subtasks: [] },
   ];
   assert.equal((await owner.put('/api/workspaces/acme', { revision: live.revision, doc })).status, 200);
-
-  /* 172-04: a second member-role membership — the timer-state read's
-     cross-user isolation case (s) needs two independent (workspace, user)
-     timer scopes in the SAME workspace. */
-  const [invM] = (await owner.post('/api/workspaces/acme/invites', { emails: ['member@test.local'], role: 'member' })).data.invites;
-  member = (await signup(server.base, { name: 'Member', email: 'member@test.local', password: 'password-1234' })).client;
-  assert.ok([200, 201].includes((await member.post(`/api/invites/${inviteToken(invM.url)}/accept`)).status));
 });
 
 after(async () => {
@@ -161,6 +181,20 @@ const setProjectArchived = (pid, flag) =>
     if (!p) throw new Error(`project ${pid} not found`);
     if (flag) p.archived = true;
     else delete p.archived;
+    db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), row.id);
+  });
+/* Phase 189 D-05: direct-doc project patch — the same in-place rewrite
+   discipline as setProjectArchived, for the mid-run visibility/tier
+   downgrades the gate cells need (a doc-PUT through the API would either
+   refuse the shape or ride its own permission funnel). Used by the
+   `low09 stop gate:` / `low09 switch-away gate:` cells. */
+const setProjectFields = (pid, patch) =>
+  withDb(server.dbPath, db => {
+    const row = db.prepare('select id, doc from workspaces where id = ?').get(wsId);
+    const doc = JSON.parse(row.doc);
+    const p = (doc.data.projects || []).find(pp => pp?.id === pid);
+    if (!p) throw new Error(`project ${pid} not found`);
+    Object.assign(p, patch);
     db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), row.id);
   });
 const memberTimerPost = body => member.post('/api/workspaces/acme/timer', body);
@@ -719,6 +753,115 @@ test('(x) an archived-project timer closes on stop, switch-close and over-cap ke
     assert.equal(adminEntries[0].minutes, 1, 'a sub-minute stop floors at 1');
   } finally {
     setProjectArchived('p_timer', false); /* never leak an archived project into later cases */
+  }
+});
+
+/* ---- 189-02 Task 1 — LOW-09 (SEC-10) D-04: the timer start gate ----
+   Below workspace-admin, starting a timer is a project write: the start
+   route must enforce the same canSeeProject + projectPermFor >= 'Can edit'
+   ladder the REST doc-PUT funnel enforces, refuse with a keyed 403
+   projectPermDenied, and fail closed on a missing stored project. The
+   403-refusal cells fail pre-fix (every member start answered 200). */
+
+test('low09 gate: hidden private and Can-view member starts are refused 403 projectPermDenied; Can-edit control starts', async () => {
+  try {
+    resetTimers();
+    /* Hidden private project: the member is not on its access list. */
+    const hidden = await memberTimerPost({ action: 'start', taskId: 't_hidden' });
+    assert.equal(hidden.status, 403, `a hidden-private start must refuse, not start: ${JSON.stringify(hidden.data)}`);
+    assert.equal(hidden.data.code, 'projectPermDenied', 'the keyed PUT-funnel refusal code');
+    assert.ok(typeof hidden.data.error === 'string' && hidden.data.error.length > 0, 'a non-empty error message rides the 403');
+    assert.equal(openRows().length, 0, 'refusal writes nothing');
+    /* Visible public project at the explicit 'Can view' tier — see ≠ write. */
+    const view = await memberTimerPost({ action: 'start', taskId: 't_view' });
+    assert.equal(view.status, 403, `a Can-view-tier start must refuse: ${JSON.stringify(view.data)}`);
+    assert.equal(view.data.code, 'projectPermDenied');
+    assert.equal(openRows().length, 0, 'still nothing started');
+    /* 'Can edit' control: the tier the timer needs. */
+    const edit = await memberTimerPost({ action: 'start', taskId: 't_edit' });
+    assert.equal(edit.status, 200, `the Can-edit control must start: ${JSON.stringify(edit.data)}`);
+    assert.equal(openRows().length, 1);
+    assert.equal(openRows()[0].task_id, 't_edit');
+    resetTimers();
+    /* Fixture control: p_timer's members still grants the member 'Can edit' (the Phase 189 D-04 fixture note). */
+    const ctrl = await memberTimerPost({ action: 'start', taskId: 't_timer_a' });
+    assert.equal(ctrl.status, 200, `the p_timer member must still start: ${JSON.stringify(ctrl.data)}`);
+    assert.equal(openRows().length, 1);
+    assert.equal(openRows()[0].task_id, 't_timer_a');
+  } finally {
+    resetTimers();
+  }
+});
+
+test('low09 gate: missing project fails closed below admin; admin unchanged', async () => {
+  try {
+    resetTimers();
+    /* A task whose stored project id resolves to nothing fails CLOSED below
+       admin — canSeeProject(undefined) returns true, so the gate must test
+       !project explicitly. */
+    const orphan = await memberTimerPost({ action: 'start', taskId: 't_orphan' });
+    assert.equal(orphan.status, 403, `a missing-project start must fail closed below admin: ${JSON.stringify(orphan.data)}`);
+    assert.equal(orphan.data.code, 'projectPermDenied');
+    assert.equal(openRows().length, 0, 'the refusal writes nothing');
+    /* Admin/owner behavior unchanged (D-04): owner starts the orphan task... */
+    const ownerOrphan = await timerPost({ action: 'start', taskId: 't_orphan' });
+    assert.equal(ownerOrphan.status, 200, `the owner's orphan-project start is unchanged: ${JSON.stringify(ownerOrphan.data)}`);
+    assert.equal(openRows().length, 1);
+    resetTimers();
+    /* ...and the hidden private project. */
+    const ownerHidden = await timerPost({ action: 'start', taskId: 't_hidden' });
+    assert.equal(ownerHidden.status, 200, `the owner's hidden-private start is unchanged: ${JSON.stringify(ownerHidden.data)}`);
+    assert.equal(openRows().length, 1);
+    assert.equal(openRows()[0].task_id, 't_hidden');
+  } finally {
+    resetTimers();
+  }
+});
+
+test('low09 gate: a denied switch target leaves the running timer open and writes nothing', async () => {
+  try {
+    resetTimers();
+    assert.equal((await memberTimerPost({ action: 'start', taskId: 't_edit' })).status, 200);
+    /* The gate sits BEFORE the switch branch — a denied target returns
+       before any row flip or entry write, so the running timer survives. */
+    const denied = await memberTimerPost({ action: 'start', taskId: 't_hidden' });
+    assert.equal(denied.status, 403, `a denied switch target must refuse: ${JSON.stringify(denied.data)}`);
+    assert.equal(denied.data.code, 'projectPermDenied');
+    assert.equal(denied.data.timeChanges, undefined, 'no ack rode the refusal');
+    const open = openRows();
+    assert.equal(open.length, 1, 'the running timer is untouched');
+    assert.equal(open[0].task_id, 't_edit');
+    assert.equal(allRows().filter(r => r.task_id === 't_hidden').length, 0, 'the denied target never started');
+    assert.equal(entriesOf('t_edit').length, 0, 'no entry fabricated');
+    assert.equal((storedDoc().data.activity || []).filter(a => a.verb === 'loggedTimeOn').length, 0, 'no loggedTimeOn activity row');
+  } finally {
+    resetTimers();
+  }
+});
+
+test('low09 gate: a genuinely missing task still answers 404 timerTaskNotFound', async () => {
+  resetTimers();
+  const res = await memberTimerPost({ action: 'start', taskId: 't_no_such_task' });
+  assert.equal(res.status, 404, `a missing task is still the 404 path, not the 403: ${JSON.stringify(res.data)}`);
+  assert.equal(res.data.code, 'timerTaskNotFound');
+  assert.equal(openRows().length, 0);
+});
+
+test('low09 gate: archived refusal unchanged below admin', async () => {
+  try {
+    resetTimers();
+    assert.equal((await memberTimerPost({ action: 'start', taskId: 't_timer_a' })).status, 200);
+    setProjectArchived('p_timer', true);
+    /* A same-task start is idempotent (200) — a DIFFERENT task on the
+       archived project hits the archived refusal, which stays AHEAD of the
+       D-04 gate. */
+    const res = await memberTimerPost({ action: 'start', taskId: 't_timer_b' });
+    assert.equal(res.status, 400, `the archived START refusal stays first: ${JSON.stringify(res.data)}`);
+    assert.equal(res.data.code, 'timeEntryProjectArchived');
+    assert.equal(openRows().length, 1, 'the running timer is untouched by the refusal');
+  } finally {
+    setProjectArchived('p_timer', false);
+    resetTimers();
   }
 });
 

@@ -186,15 +186,21 @@ const setProjectArchived = (pid, flag) =>
 /* Phase 189 D-05: direct-doc project patch — the same in-place rewrite
    discipline as setProjectArchived, for the mid-run visibility/tier
    downgrades the gate cells need (a doc-PUT through the API would either
-   refuse the shape or ride its own permission funnel). Used by the
-   `low09 stop gate:` / `low09 switch-away gate:` cells. */
+   refuse the shape or ride its own permission funnel). A patch entry whose
+   value is undefined DELETES the key, so a restored project is
+   byte-identical to its pre-downgrade shape (the setProjectArchived
+   flag=false rule). Used by the `low09 stop gate:` / `low09 switch-away
+   gate:` cells. */
 const setProjectFields = (pid, patch) =>
   withDb(server.dbPath, db => {
     const row = db.prepare('select id, doc from workspaces where id = ?').get(wsId);
     const doc = JSON.parse(row.doc);
     const p = (doc.data.projects || []).find(pp => pp?.id === pid);
     if (!p) throw new Error(`project ${pid} not found`);
-    Object.assign(p, patch);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) delete p[k];
+      else p[k] = v;
+    }
     db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(doc), row.id);
   });
 const memberTimerPost = body => member.post('/api/workspaces/acme/timer', body);
@@ -861,6 +867,110 @@ test('low09 gate: archived refusal unchanged below admin', async () => {
     assert.equal(openRows().length, 1, 'the running timer is untouched by the refusal');
   } finally {
     setProjectArchived('p_timer', false);
+    resetTimers();
+  }
+});
+
+/* ---- 189-02 Task 2 — LOW-09 (SEC-10) D-05: every time-entry write below
+   admin funnels through timerWriteStopEntry — a running timer whose project
+   became hidden, missing, or dropped below 'Can edit' CLOSES with NO entry
+   (stop, over-cap keep, switch-close), never a refused close. These cells
+   fail pre-fix (the pre-gate stop/keep/switch writes the entry). */
+
+test('low09 stop gate: a stop after the running project is hidden closes with NO entry', async () => {
+  try {
+    resetTimers();
+    assert.equal((await memberTimerPost({ action: 'start', taskId: 't_edit' })).status, 200);
+    /* The admin hides p_edit from the member mid-run (owner-only private). */
+    setProjectFields('p_edit', { private: true, members: [ownerMid], perms: undefined });
+    const stopRes = await memberTimerPost({ action: 'stop' });
+    assert.equal(stopRes.status, 200, `a hidden-project stop must CLOSE (200), not refuse: ${JSON.stringify(stopRes.data)}`);
+    assert.equal(stopRes.data.timer.status, 'stopped');
+    assert.equal(stopRes.data.timeChanges, undefined, 'no ack — no entry was written');
+    assert.equal(stopRes.data.revision, undefined, 'no doc mutation rode the close');
+    assert.equal(openRows().length, 0, 'zero open rows after the close');
+    assert.equal(entriesOf('t_edit').length, 0, 'no entry fabricated onto the hidden project');
+    assert.equal((storedDoc().data.activity || []).filter(a => a.verb === 'loggedTimeOn').length, 0, 'no loggedTimeOn activity row');
+  } finally {
+    setProjectFields('p_edit', { private: false, members: [memberMid], perms: undefined });
+    resetTimers();
+  }
+});
+
+test('low09 stop gate: a stop after the tier falls below Can edit closes with NO entry', async () => {
+  try {
+    resetTimers();
+    assert.equal((await memberTimerPost({ action: 'start', taskId: 't_edit' })).status, 200);
+    /* The admin drops the member's explicit tier to 'Can view' mid-run —
+       the project stays VISIBLE (public, member still on the access list):
+       explicit perms[memberId] wins over the default access-list tier. */
+    setProjectFields('p_edit', { perms: { [memberMid]: 'Can view' } });
+    const stopRes = await memberTimerPost({ action: 'stop' });
+    assert.equal(stopRes.status, 200, `a below-tier stop must CLOSE (200): ${JSON.stringify(stopRes.data)}`);
+    assert.equal(stopRes.data.timer.status, 'stopped');
+    assert.equal(stopRes.data.timeChanges, undefined, 'no ack — no entry was written');
+    assert.equal(openRows().length, 0, 'zero open rows after the close');
+    assert.equal(entriesOf('t_edit').length, 0, 'no entry fabricated onto the below-tier project');
+    assert.equal((storedDoc().data.activity || []).filter(a => a.verb === 'loggedTimeOn').length, 0, 'no loggedTimeOn activity row');
+  } finally {
+    setProjectFields('p_edit', { perms: undefined });
+    resetTimers();
+  }
+});
+
+test('low09 stop gate: over-cap keep after a permission downgrade closes with NO entry', async () => {
+  try {
+    resetTimers();
+    assert.equal((await memberTimerPost({ action: 'start', taskId: 't_edit' })).status, 200);
+    backdateOpenTimer(1500 * 60_000); /* 25h */
+    setProjectFields('p_edit', { private: true, members: [ownerMid], perms: undefined });
+    /* The over-cap refusal surface is unchanged — the row is preserved for
+       the keep/discard decision (existing contract, pre-gate). */
+    const capRes = await memberTimerPost({ action: 'stop' });
+    assert.equal(capRes.status, 400);
+    assert.equal(capRes.data.code, 'timerOverCap');
+    assert.equal(openRows().length, 1, 'the row is preserved for the decision');
+    assert.equal(entriesOf('t_edit').length, 0, 'no entry on the refusal');
+    /* keep: the capped entry is refused too — the close commits, no entry. */
+    const keepRes = await memberTimerPost({ action: 'stop', decision: 'keep' });
+    assert.equal(keepRes.status, 200, `the downgraded keep must close: ${JSON.stringify(keepRes.data)}`);
+    assert.equal(keepRes.data.timer.status, 'stopped');
+    assert.equal(keepRes.data.timeChanges, undefined, 'no ack — the capped entry was refused');
+    assert.equal(openRows().length, 0);
+    assert.equal(entriesOf('t_edit').length, 0, 'no entry fabricated onto the hidden project');
+    assert.equal((storedDoc().data.activity || []).filter(a => a.verb === 'loggedTimeOn').length, 0, 'no loggedTimeOn activity row');
+  } finally {
+    setProjectFields('p_edit', { private: false, members: [memberMid], perms: undefined });
+    resetTimers();
+  }
+});
+
+test('low09 switch-away gate: switching from a now-denied timer to an allowed task closes it with NO entry then starts the target', async () => {
+  try {
+    resetTimers();
+    assert.equal((await memberTimerPost({ action: 'start', taskId: 't_edit' })).status, 200);
+    setProjectFields('p_edit', { private: true, members: [ownerMid], perms: undefined });
+    /* The switch target passes the start gate (p_live grants the member
+       'Can edit'); the denied A closes with no entry inside the SAME tx. */
+    const switchRes = await memberTimerPost({ action: 'start', taskId: 't_timer_live' });
+    assert.equal(switchRes.status, 200, `the switch away from a now-denied timer must succeed: ${JSON.stringify(switchRes.data)}`);
+    assert.equal(switchRes.data.timer.taskId, 't_timer_live');
+    assert.equal(switchRes.data.timer.status, 'open');
+    assert.equal(switchRes.data.timeChanges, undefined, 'no ack — A closed with NO entry');
+    const open = openRows();
+    assert.equal(open.length, 1);
+    assert.equal(open[0].task_id, 't_timer_live');
+    const aRows = allRows().filter(r => r.task_id === 't_edit');
+    assert.equal(aRows.filter(r => r.status === 'stopped').length, 1, 'A was closed by the switch');
+    assert.equal(entriesOf('t_edit').length, 0, 'A closed with NO entry');
+    assert.equal(
+      (storedDoc().data.activity || []).filter(a => a.verb === 'loggedTimeOn' && a.task === 't_edit').length,
+      0,
+      'no loggedTimeOn activity row for t_edit',
+    );
+    assert.equal((storedDoc().data.activity || []).filter(a => a.verb === 'loggedTimeOn').length, 0, 'no activity row at all — B just started');
+  } finally {
+    setProjectFields('p_edit', { private: false, members: [memberMid], perms: undefined });
     resetTimers();
   }
 });

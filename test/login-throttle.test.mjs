@@ -115,7 +115,40 @@ test('account budget keys on user.id, checked before verifyPassword (MED-05 inva
   }
 });
 
-test('successful non-2FA login clears BOTH the IP key and the account key', async () => {
+/* MAJ-04 (187-04): the success path used to delete `login-ip|<ip>` too, so any
+   valid credential reset the shared per-IP scrypt budget. The IP counter is now
+   failure-consumed only — success clears ONLY the account key. MIN-04 (wrong
+   IP key cleared on completed 2FA when the IP changed) is resolved as a side
+   effect: no IP-key delete exists anywhere on a success path anymore. */
+test('MAJ-04: a successful login does NOT reset the shared per-IP budget', async () => {
+  const srv = await boot('interleave');
+  try {
+    const ip = '5.5.5.5';
+    // Nine failed attempts drain the IP budget to 9 of 10.
+    for (let i = 1; i <= 9; i++) {
+      const r = await raw(srv.base, `burn-${i}@test.local`, WRONG, ip);
+      assert.equal(r.status, 401, `burn attempt ${i} is 401`);
+    }
+    // A VALID login from the same IP — at HEAD this wiped the IP key.
+    const ok = await raw(srv.base, ADMIN.email, GOOD, ip);
+    assert.equal(ok.status, 200, 'valid credentials still log in');
+    // The next failed attempt is the 10th IP-budget slot — still 401…
+    assert.equal((await raw(srv.base, 'after-1@test.local', WRONG, ip)).status, 401, '10th IP-budget slot is 401');
+    // …and the 11th failed attempt must STILL 429: the success consumed
+    // nothing. At HEAD (success cleared the IP key) this is a plain 401.
+    const eleventh = await raw(srv.base, 'after-2@test.local', WRONG, ip);
+    assert.ok(throttled(eleventh), '11th failed attempt after an interleaved success is 429 — the IP budget was not reset');
+  } finally {
+    await srv.stop();
+  }
+});
+
+/* MAJ-04 re-pin (187-04): success clears ONLY the account key. The IP key
+   keeps its count across a success (first segment); the account key really is
+   cleared (second segment — from a fresh IP the post-success wrong attempts
+   run to a full clean budget of 10 before tripping; had the account key NOT
+   been cleared, its prior 2 failures would trip the lock at the 9th). */
+test('successful non-2FA login clears ONLY the account key — the IP key stays failure-consumed', async () => {
   const srv = await boot('clear');
   try {
     const ipB = '4.4.4.5';
@@ -123,23 +156,29 @@ test('successful non-2FA login clears BOTH the IP key and the account key', asyn
       assert.equal((await raw(srv.base, `pre-${i}@test.local`, WRONG, ipB)).status, 401);
     }
     assert.equal((await raw(srv.base, ADMIN.email, GOOD, ipB)).status, 200, 'success from ipB');
-    for (let i = 1; i <= 8; i++) {
+    // IP count continues across the success (3 + this success's own slot = 4):
+    // attempts 4..10 are 401s, the 11th request from ipB trips stage 1.
+    for (let i = 1; i <= 7; i++) {
       const r = await raw(srv.base, `post-${i}@test.local`, WRONG, ipB);
-      assert.equal(r.status, 401, `post-success unknown attempt ${i} is 401 — IP key was cleared`);
+      assert.equal(r.status, 401, `post-success unknown attempt ${i} is 401 — still inside the failure-consumed IP budget`);
     }
-    // Account budget fresh at ipA: two failures, a success, then nine more
-    // failures still answer 401 (not 429). Without the account-key clear,
-    // these attempts would accumulate on the old count (2) and the 9th would
-    // trip the 10-per-window account budget.
+    const tripped = await raw(srv.base, 'post-8@test.local', WRONG, ipB);
+    assert.ok(throttled(tripped), '11th request from ipB is 429 — the success did NOT reset the IP budget');
+    // Account key IS cleared: 2 failures, a success, then from a FRESH IP ten
+    // more failures all answer 401 (a clean post-clear account budget). If the
+    // account key were NOT cleared, its prior count of 2 would trip the lock
+    // at the 9th attempt from ipA2.
     const ipA = '4.4.4.4';
     assert.equal((await raw(srv.base, ADMIN.email, WRONG, ipA)).status, 401);
     assert.equal((await raw(srv.base, ADMIN.email, WRONG, ipA)).status, 401);
     const ok = await raw(srv.base, ADMIN.email, GOOD, ipA);
     assert.equal(ok.status, 200, 'correct credentials log in');
-    for (let i = 1; i <= 9; i++) {
-      const r = await raw(srv.base, ADMIN.email, WRONG, ipA);
-      assert.equal(r.status, 401, `post-success attempt ${i} is 401 — account key was cleared`);
+    const ipA2 = '4.4.4.6';
+    for (let i = 1; i <= 10; i++) {
+      const r = await raw(srv.base, ADMIN.email, WRONG, ipA2);
+      assert.equal(r.status, 401, `post-success account attempt ${i} is 401 — the account key was cleared`);
     }
+    assert.ok(throttled(await raw(srv.base, ADMIN.email, WRONG, ipA2)), '11th account attempt from ipA2 is 429 — clean budget ran out');
   } finally {
     await srv.stop();
   }

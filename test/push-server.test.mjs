@@ -220,8 +220,20 @@ async function sinkServer() {
     sinkPath,
     [
       "import fs from 'node:fs';",
-      'export async function sendNotification(sub, payload) {',
-      '  fs.appendFileSync(process.env.PUSH_SINK_LOG, JSON.stringify({ endpoint: sub.endpoint, payload: JSON.parse(payload), octets: Buffer.byteLength(payload, "utf8") }) + "\\n");',
+      /* Phase 188 (D-02/D-13): the sink emulates the web-push transport
+         contract — it records the third `options` argument, honors
+         `#delay<ms>` by sleeping before resolving, and `#hang` rejects
+         fast when a numeric `options.timeout` is present (the real
+         library's socket timeout) and never resolves when it is absent
+         (pre-fix shape). `#fail<code>` / `#failnet` are unchanged. */
+      'export async function sendNotification(sub, payload, options) {',
+      '  fs.appendFileSync(process.env.PUSH_SINK_LOG, JSON.stringify({ endpoint: sub.endpoint, payload: JSON.parse(payload), octets: Buffer.byteLength(payload, "utf8"), timeout: options?.timeout ?? null }) + "\\n");',
+      '  const delay = /#delay(\\d+)$/.exec(sub.endpoint);',
+      '  if (delay) { await new Promise(r => setTimeout(r, Number(delay[1]))); }',
+      '  if (/#hang$/.test(sub.endpoint)) {',
+      '    if (typeof options?.timeout === "number") { const e = new Error("Socket timeout"); e.name = "WebPushError"; e.statusCode = 408; throw e; }',
+      '    await new Promise(() => {});',
+      '  }',
       '  const code = /#fail(\\d+)$/.exec(sub.endpoint);',
       "  if (code) { const e = new Error('mock push failure'); e.statusCode = Number(code[1]); e.name = 'WebPushError'; throw e; }",
       "  if (/#failnet$/.test(sub.endpoint)) throw new Error('network unreachable');",
@@ -453,17 +465,25 @@ test('per-device test-send route: real payload path with the test marker, caller
   assert.equal(sends.length, 1, 'exactly one send — the caller own row');
   assert.equal(sends[0].payload.test, true, 'payload carries the test marker');
   assert.equal(sends[0].payload.title.startsWith('Test push'), true, 'title is test-tagged');
-  // A stranger (not a member) and a member targeting someone else's row get nothing.
+  // A stranger (not a member) still hits the membership 404; row existence is
+  // no longer observable — INTENTIONAL CONTRACT UPDATE (Phase 188 D-07/LOW-05):
+  // the /test route answers a uniform 200 {ok:true} for every caller-owned
+  // workspace outcome, so an unknown or other-member endpoint can no longer
+  // be probed by response class. sendPushFor selects zero rows for an
+  // endpoint the caller does not own → no send, same 200.
   const stranger = await sinkAccount('Sink Stranger', 'push-sink-stranger@test.local');
   const sneak = await stranger.post(`/api/me/push-subscriptions/test?workspace=${fx.ws.id}`, { endpoint: 'https://push.example.com/send/f6-owner' });
-  assert.equal(sneak.status, 404, 'non-member no-oracle');
+  assert.equal(sneak.status, 404, 'non-member no-oracle (workspace gate kept, D-07)');
   const peer = await fx.client.post(`/api/me/push-subscriptions/test?workspace=${fx.ws.id}`, { endpoint: 'https://push.example.com/send/f6-peer' });
-  // f6-peer is the PEER's row — the caller (owner) does not own it → 404, no send.
-  assert.equal(peer.status, 404, 'another user row is not addressable');
-  assert.equal(sinkSends().length, before + 1, 'no extra sends from the rejected attempts');
-  // Unknown endpoint → 404, no send.
+  // f6-peer is the PEER's row — the caller (owner) does not own it → no send,
+  // uniform 200 (D-07: row fate is not observable).
+  assert.equal(peer.status, 200, 'uniform response — another user row is not addressable by status');
+  assert.deepEqual(peer.data, { ok: true });
+  assert.equal(sinkSends().length, before + 1, 'no extra sends from the unowned attempts');
+  // Unknown endpoint → uniform 200, no send (D-07).
   const missing = await fx.client.post(`/api/me/push-subscriptions/test?workspace=${fx.ws.id}`, { endpoint: 'https://push.example.com/send/f6-none' });
-  assert.equal(missing.status, 404);
+  assert.equal(missing.status, 200, 'uniform response — unknown endpoint');
+  assert.deepEqual(missing.data, { ok: true });
 });
 
 after(async () => {

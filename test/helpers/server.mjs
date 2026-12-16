@@ -27,6 +27,12 @@ const BASE_ENV = Object.freeze({
   ADMIN_NAME: ADMIN.name,
   WORKSPACE_NAME: 'Acme',
   WORKSPACE_SLUG: 'acme',
+  /* Phase 188 (D-08): fake-DNS default for push endpoint screening —
+     unmapped hostnames resolve to the public webhookTestLookup fallback
+     (93.184.216.34, server.js) so suites stay offline-safe; a suite
+     overrides the map via startServer({ env }). Production never sets the
+     variable, so the map is never consulted there (real DNS). */
+  PUSH_TEST_DNS_MAP: '{}',
 });
 
 export function freePort() {

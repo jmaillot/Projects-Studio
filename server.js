@@ -10848,6 +10848,15 @@ async function handleApi(req, res, url) {
     const deletedLogoPath = deletedLogo ? containedLogoPath(deletedLogo) : null;
     if (deletedLogoPath) fs.unlink(deletedLogoPath, () => {});
     else if (deletedLogo) logWarn(`SEC-05: refused unlink of non-contained logo.file (${refusedLogoFileShape(deletedLogo)}) for workspace (slug: ${ws.slug})`);
+    /* MED-09 (Phase 189, D-03): post-commit binary purge — same exact-tag
+       discipline as the owner delete above: only binaries tagged with the
+       deleted workspace's uploadTag, AFTER the row purge commits; foreign-tag
+       and legacy/unprefixed binaries are left to the reaper. */
+    purgeWorkspaceFiles({
+      filesDir: FILES_DIR,
+      tag: uploadTag(ws.id),
+      warn: (name, code) => logWarn(`workspace delete unlink failed for ${name} (${code || 'unknown'})`),
+    });
     await logSecurity(operator.id, 'workspace_deleted');
     logInfo(`workspace deleted (governance) "${ws.name}" (slug: ${ws.slug}) by ${operator.email}`);
     return json(res, 200, { deleted: true });
@@ -14345,6 +14354,18 @@ async function handleApi(req, res, url) {
     if (deletedLogoPath) fs.unlink(deletedLogoPath, () => {});
     else if (deletedLogo)
       logWarn(`SEC-05: refused unlink of non-contained logo.file (${refusedLogoFileShape(deletedLogo)}) for workspace (slug: ${ctx.ws.slug})`);
+    /* MED-09 (Phase 189, D-03): post-commit binary purge — every upload tagged
+       with THIS workspace's tag is unlinked AFTER the row purge commits (a
+       failed/rolled-back tx never destroys binaries). Exact uploadTag match
+       through the module's tagged-upload regex only — never uploadOwnedBy,
+       whose legacy allowance would delete foreign unprefixed binaries;
+       legacy/unprefixed binaries are left to the reaper. Basename + errno
+       logging only. */
+    purgeWorkspaceFiles({
+      filesDir: FILES_DIR,
+      tag: uploadTag(ctx.ws.id),
+      warn: (name, code) => logWarn(`workspace delete unlink failed for ${name} (${code || 'unknown'})`),
+    });
     logInfo(`workspace deleted "${ctx.ws.name}" (slug: ${ctx.ws.slug}) by ${ctx.user.email}`);
     return json(res, 200, { deleted: true, nextSlug: (await membershipsOnly(ctx.user.id))[0]?.slug || null });
   }

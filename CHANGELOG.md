@@ -5,6 +5,10 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.29.10] — 2026-12-16 — release-identity heal: the v3.29.9 tag shipped with a manifest-only bump (package.json bumped without the lockfile, CHANGELOG heading and REL-01 pin — exactly the split the gate exists to catch); this release syncs all four surfaces. Docker image for v3.29.9 itself published successfully.
+
+## [3.29.9] — 2026-12-16 — phase 187 auth surfaces gap closure: enumeration oracle closed via hashed-email stage-2 key (MAJ-01), IP budget failure-consumed only (MAJ-04/MIN-04), 5-min non-extendable account cooldown + D-01 amendment (MAJ-02), stage-1 IP budget 50/15min for shared egress (MAJ-03); phase 187 re-verified 13/13
+
 ## [3.29.8] — 2026-12-15 — phase 185 code-review fixes: redactDoc parity for MCP projections (WR-01), atomic api-key cap (WR-02), tooManyKeys toast surfacing (WR-03)
 
 ## [3.29.7] — 2026-12-15 — phase 185 MCP residual gates: archived-workspace freeze (MED-01), projection redaction (MED-02), session/key caps + tooManyKeys (MED-03)

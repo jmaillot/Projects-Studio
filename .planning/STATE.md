@@ -5,7 +5,7 @@ milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 187
 current_phase_name: Auth Surfaces
 status: verifying
-stopped_at: Completed 187-03-PLAN.md
+stopped_at: Phase 187 verified complete (13/13)
 last_updated: "2026-12-16T07:05:04.560Z"
 last_activity: 2026-12-15
 last_activity_desc: Phase 187 execution started
@@ -27,10 +27,10 @@ progress:
 
 ## Current Position
 
-Phase: 187 (Auth Surfaces) — EXECUTING
-Plan: 3 of 3
-Status: Phase complete — ready for verification
-Last activity: 2026-12-15 — Phase 187 execution started
+Phase: 187 (Auth Surfaces) — COMPLETE (verified 2026-12-16, 13/13 truths after gap-closure plan 04)
+Plan: 4 of 4
+Status: Phase verified — next: Phase 188 (Push + Email Hygiene)
+Last activity: 2026-12-16 — Phase 187 gap closure (MAJ-01..04) executed + re-verified
 
 ## Milestone Phases
 
@@ -71,7 +71,7 @@ Last activity: 2026-12-15 — Phase 187 execution started
 ## Session Continuity
 
 **Last session:** 2026-12-16T07:05:04.501Z
-**Stopped at:** Completed 187-03-PLAN.md
+**Stopped at:** Phase 187 verified complete (13/13)
 **Resume file:** None
 
 - **Last action:** Plan 179-01 executed — SEC-01 writer fix + pins (3 tasks, commits 5d6a92a6/99db5ba5/2de43742), SUMMARY written.
@@ -88,6 +88,7 @@ Last activity: 2026-12-15 — Phase 187 execution started
 | Phase 187 P01 | 29 min | 2 tasks | 4 files |
 | Phase 187 P02 | 576min wall (incl ~6h stalled gates) | 2 tasks | 5 files |
 | Phase 187 P03 | 24min | 3 tasks | 7 files |
+| Phase 187 P04 (gap closure) | 31min | 4 tasks | 3 files |
 
 ## Decisions
 

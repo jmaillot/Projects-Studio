@@ -9,11 +9,11 @@ findings:
     title: "`sweepOrphanFiles` can throw when `referencedIds` is omitted or not a Set — violates its \"never throws\" contract"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Unreadable `filesDir` is swallowed with zero diagnostics — retention silently stops"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Timer project-permission ladder is duplicated verbatim in `timerStart` and `timerWriteStopEntry`"
   - id: IN-01
     severity: info
@@ -39,9 +39,9 @@ findings:
     severity: info
     disposition: open
     title: "D-05 missing-project stop branch has no regression cell"
-open: 9
+open: 7
 total: 9
-recorded: 2026-12-16T18:31:10.906Z
+recorded: 2026-12-16T18:55:53.182Z
 ---
 
 # Phase 189: Code Review Disposition
@@ -49,8 +49,8 @@ recorded: 2026-12-16T18:31:10.906Z
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
 | WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
+| WR-02 | warning | fixed | 189-REVIEW-FIX.md |
+| WR-03 | warning | fixed | 189-REVIEW-FIX.md |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
 | IN-03 | info | open | - |

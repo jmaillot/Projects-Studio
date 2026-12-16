@@ -20,13 +20,25 @@ import { ADMIN, signup, startServer } from './helpers/server.mjs';
 const GOOD = ADMIN.password; // owner-password-1 (created by ensureAdmin at boot)
 const WRONG = 'definitely-not-the-password';
 
-async function boot(name) {
+async function boot(name, extraEnv = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `projects-login-throttle-${name}-`));
   const srv = await startServer({
     dataDir: dir,
-    env: { MASTER_KEY: 'login-throttle-suite-key', TRUST_PROXY: 'true' },
+    env: { MASTER_KEY: 'login-throttle-suite-key', TRUST_PROXY: 'true', ...extraEnv },
   });
   return srv;
+}
+
+/* Shift the throttle machinery's clock via the D-132-10 test-token-gated
+   internal clock route (same discipline as the OIDC_FLOWS TTL clock): no
+   sleeping, no fake timers. */
+async function advanceThrottleClock(base, ms) {
+  const res = await fetch(base + '/api/internal/oidc-clock', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-oidc-clock-token': 'throttle-clock-token' },
+    body: JSON.stringify({ throttleSkewMs: ms }),
+  });
+  return res.status;
 }
 
 async function raw(base, email, password, ip) {
@@ -207,6 +219,40 @@ test('MAJ-01: an unknown email locks like a known one — 10 failures trip a sta
     // here (plus the scrypt it spends) is the oracle this test pins shut.
     const eleventh = await raw(srv.base, 'ghost@test.local', WRONG, '10.10.9.9');
     assert.ok(throttled(eleventh), '11th probe on the unknown email from a fresh IP is 429, matching a locked known account');
+  } finally {
+    await srv.stop();
+  }
+});
+
+/* MAJ-02 (187-04): the stage-2 account lockout must be a SHORT NON-EXTENDABLE
+   cooldown — 5 minutes, pinned at trip time — so an unauthenticated flood
+   cannot deny password login to a known account indefinitely (bounded blast
+   radius; trade-off recorded in D-01). This test also proves the account
+   window is distinct from the 15-minute IP window: the lock lifts at ~6 min
+   elapsed, well inside a still-live IP window. */
+test('MAJ-02: the account lock is a 5-minute non-extendable cooldown, distinct from the 15-min IP window', async () => {
+  const srv = await boot('cooldown', { OIDC_TEST_CLOCK_TOKEN: 'throttle-clock-token' });
+  try {
+    // Ten wrong passwords drain the account budget (10 per window).
+    for (let i = 1; i <= 10; i++) {
+      const r = await raw(srv.base, ADMIN.email, WRONG, `6.6.6.${i}`);
+      assert.equal(r.status, 401, `wrong attempt ${i} is 401`);
+    }
+    // The 11th attempt trips the lock (fresh IP so stage 1 has room).
+    assert.ok(throttled(await raw(srv.base, ADMIN.email, WRONG, '6.6.6.20')), '11th attempt trips the account lock');
+    // Advance ~4.5 min and hammer: every further failure must 429, and none
+    // of them may drag the lock's expiry forward.
+    assert.equal(await advanceThrottleClock(srv.base, 4.5 * 60 * 1000), 200, 'throttle clock advanced');
+    for (let i = 1; i <= 3; i++) {
+      assert.ok(throttled(await raw(srv.base, ADMIN.email, WRONG, `6.6.7.${i}`)), `post-trip hammer ${i} is still 429`);
+    }
+    // Advance past the original trip + 5 min (6 min elapsed total): the lock
+    // has expired — correct credentials log in from a fresh IP. Elapsed 6 min
+    // < 15 min proves the account window is NOT the IP window (a 15-min
+    // account lock would still deny here — and at HEAD it does).
+    assert.equal(await advanceThrottleClock(srv.base, 1.5 * 60 * 1000), 200, 'throttle clock advanced past trip+5min');
+    const ok = await raw(srv.base, ADMIN.email, GOOD, '6.6.8.1');
+    assert.equal(ok.status, 200, `lock expired at trip+5min, not last-failure+5min: ${JSON.stringify(ok.data)}`);
   } finally {
     await srv.stop();
   }

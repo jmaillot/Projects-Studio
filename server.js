@@ -4266,21 +4266,18 @@ async function emailFailDelivery(d, newAttempt, atMs, errorText) {
   const lastError = String(errorText || '').slice(0, 500);
   if (isDead(newAttempt)) {
     /* D-12: the terminal outcome clears the lease stamp. */
-    await db.run("update email_outbox set status = 'dead', claimed_until = null, last_status_code = null, last_error = ?, next_attempt_at = null where id = ? and attempt = ?", [
-      lastError,
-      d.id,
-      newAttempt,
-    ]);
+    await db.run(
+      "update email_outbox set status = 'dead', claimed_until = null, last_status_code = null, last_error = ?, next_attempt_at = null where id = ? and attempt = ?",
+      [lastError, d.id, newAttempt],
+    );
     return { dead: 1 };
   }
   /* D-12: the failure clears the lease stamp — the retry at
      next_attempt_at must never wait out the 120 s lease. */
-  await db.run("update email_outbox set status = 'failed', next_attempt_at = ?, claimed_until = null, last_status_code = null, last_error = ? where id = ? and attempt = ?", [
-    nextAttemptMs({ attempt: d.attempt, now: atMs }),
-    lastError,
-    d.id,
-    newAttempt,
-  ]);
+  await db.run(
+    "update email_outbox set status = 'failed', next_attempt_at = ?, claimed_until = null, last_status_code = null, last_error = ? where id = ? and attempt = ?",
+    [nextAttemptMs({ attempt: d.attempt, now: atMs }), lastError, d.id, newAttempt],
+  );
   return { failed: 1 };
 }
 
@@ -4325,11 +4322,10 @@ async function deliverEmail(d, atMs, sendFn) {
   try {
     await send(type, args);
     /* D-12: the delivered outcome clears the lease stamp. */
-    await db.run("update email_outbox set status = 'delivered', delivered_at = ?, claimed_until = null, last_status_code = null, last_error = '' where id = ? and attempt = ?", [
-      atMs,
-      d.id,
-      newAttempt,
-    ]);
+    await db.run(
+      "update email_outbox set status = 'delivered', delivered_at = ?, claimed_until = null, last_status_code = null, last_error = '' where id = ? and attempt = ?",
+      [atMs, d.id, newAttempt],
+    );
     return { delivered: 1 };
   } catch (err) {
     logWarn(`email delivery ${d.id} → ${d.recipient}: ${err?.message || err}`);
@@ -8970,10 +8966,10 @@ async function handleApi(req, res, url) {
     /* Phase 188 (D-07/LOW-05): last_seen_at is dropped from the projection —
        it was a caller-observable per-endpoint freshness signal with no
        client consumer. The DB column and its internal send-pass update stay. */
-    const rows = await db.all(
-      'select endpoint, label, created_at from push_subscriptions where workspace_id = ? and user_id = ? order by created_at',
-      [ws.id, user.id],
-    );
+    const rows = await db.all('select endpoint, label, created_at from push_subscriptions where workspace_id = ? and user_id = ? order by created_at', [
+      ws.id,
+      user.id,
+    ]);
     return json(res, 200, { subscriptions: rows });
   }
 

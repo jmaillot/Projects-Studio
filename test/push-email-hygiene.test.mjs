@@ -80,7 +80,9 @@ const sinkSends = () =>
 const userByMail = email => withDb(server.dbPath, db => db.prepare('select id from users where email = ?').get(email)).id;
 const subs = userId =>
   withDb(server.dbPath, db =>
-    db.prepare('select workspace_id, user_id, endpoint, label, created_at from push_subscriptions where workspace_id = ? and user_id = ? order by rowid').all(ws.id, userId),
+    db
+      .prepare('select workspace_id, user_id, endpoint, label, created_at from push_subscriptions where workspace_id = ? and user_id = ? order by rowid')
+      .all(ws.id, userId),
   );
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

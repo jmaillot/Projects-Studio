@@ -8704,18 +8704,25 @@ async function handleApi(req, res, url) {
     logWarn(`login failed: ${email} from ${clientIp(req)}`);
 
     const row = await db.get('select * from users where email = ?', [email]);
-    /* MED-05/D-01 stage 2 — keyed on the RESOLVED user.id and checked BEFORE
-       verifyPassword: a locked account spends no scrypt, and the lock follows
-       the account rather than the supplied email string or client IP. Unknown
-       emails resolve no row, so there is no account key to check — stage 1
-       plus the constant-work DUMMY_HASH covers them (D-02, no enumeration
-       signal: behavior is identical whether the email exists).
+    /* MED-05/D-01 stage 2 — keyed on the RESOLVED user.id for known accounts,
+       and on a hashed email key (`login-acct|h:<sha256(email)>`, the `h:`
+       prefix prevents collision with numeric ids) for unknown ones. Both are
+       checked UNCONDITIONALLY and BEFORE verifyPassword: a locked account —
+       known or not — spends no scrypt, and both shapes flip to 429 at the same
+       threshold (MAJ-01, 187-04: the old row-guarded check made unknown emails
+       answer 401 + scrypt forever while known accounts locked — an
+       email-existence oracle). The DUMMY_HASH constant-work path below is kept
+       for the unknown shape below budget (D-02).
+       Window 5 min, NON-EXTENDABLE (MAJ-02, 187-04): the attempts machinery
+       pins `reset` at the row's first attempt, so the cooldown can never be
+       dragged forward by further failures. Trade-off documented in D-01.
        Budget 10 = the legacy per-account allowance (D-68/D-03: the password
        step shared ONE budget of 10 across wrong attempts and pending 2FA
        successes; from a single IP the effective limit is unchanged, while
        distributed-IP floods now drain ONE account budget instead of one per
        IP+email pair). */
-    if (row && tooMany(`login-acct|${row.id}`, 10, 15 * 60 * 1000)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
+    const acctKey = row ? `login-acct|${row.id}` : `login-acct|h:${sha256(email)}`;
+    if (tooMany(acctKey, 10, 5 * 60 * 1000)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
     const valid = verifyPassword(password, row?.password_hash || DUMMY_HASH) && !!row;
     if (!valid) return fail(res, 401, 'invalidCredentials', 'Email or password is incorrect');
 
@@ -8736,7 +8743,7 @@ async function handleApi(req, res, url) {
     }
 
     attempts.delete(`login-ip|${clientIp(req)}`);
-    attempts.delete(`login-acct|${row.id}`);
+    attempts.delete(acctKey); // same key that was checked — unknown-email lock clears too (MAJ-01)
     const token = crypto.randomBytes(32).toString('base64url');
     const t = now();
     const ua = String(req.headers['user-agent'] || '');

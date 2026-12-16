@@ -20,8 +20,8 @@ test('D-05: hashRecoveryCode emits the scrypt$N$r$p$salt$key tagged format with 
 test('D-05: two hashes of the same code use different salts AND different keys (red pre-fix: bare sha256)', () => {
   const a = hashRecoveryCode(normalizeRecoveryCode('abcd-1234'));
   const b = hashRecoveryCode(normalizeRecoveryCode('abcd-1234'));
-  const [,, , , saltA, keyA] = a.split('$');
-  const [,, , , saltB, keyB] = b.split('$');
+  const [, , , , saltA, keyA] = a.split('$');
+  const [, , , , saltB, keyB] = b.split('$');
   assert.notEqual(saltA, saltB, 'per-code salt must be fresh random bytes per call');
   assert.notEqual(keyA, keyB, 'same input under different salts must yield different keys');
 });

@@ -78,7 +78,11 @@ test('DP-4: an out-of-list SSO email is refused after email_verified — generic
 
     withDb(server.dbPath, db => {
       assert.equal(db.prepare('select count(*) as n from users where email = ?').get('outsider@b.com').n, 0, 'no users row');
-      assert.equal(db.prepare('select count(*) as n from oidc_identities i join users u on u.id = i.user_id where u.email = ?').get('outsider@b.com').n, 0, 'no oidc_identities row');
+      assert.equal(
+        db.prepare('select count(*) as n from oidc_identities i join users u on u.id = i.user_id where u.email = ?').get('outsider@b.com').n,
+        0,
+        'no oidc_identities row',
+      );
       /* The harness seeds a verified fixture identity for the ADMIN_EMAIL
          operator (MED-06 fixture parity, helpers/server.mjs), so the table is
          not globally empty — the anti-JIT oracle scopes to the refused email:

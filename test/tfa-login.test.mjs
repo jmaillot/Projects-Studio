@@ -17,8 +17,8 @@ const GOOD = 'correct-horse-9';
 let A; // main suite server
 let B; // second server for accounts beyond A's 5-signup IP budget
 let C; // third server (phase 187 D-01): the D-03 budget-carry test needs a
-       // fresh login-IP budget — the IP throttle is shared across emails per
-       // process now, and B's earlier tests already consumed 3 login attempts
+// fresh login-IP budget — the IP throttle is shared across emails per
+// process now, and B's earlier tests already consumed 3 login attempts
 let dirA;
 let dirB;
 let dirC;

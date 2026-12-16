@@ -10,8 +10,10 @@
 //   an earlier-window code is refused.
 // - D-54: otpauth URI identity is
 //   otpauth://totp/Projects Studio:<encodeURIComponent(email)>?secret=…&issuer=Projects Studio&algorithm=SHA1&digits=6&period=30
-// - D-51: recovery codes are lowercase hex xxxx-xxxx, hashed whole (sha256),
-//   never encrypted (D-09 — survive MASTER_KEY loss).
+// - D-51: recovery codes are lowercase hex xxxx-xxxx, hashed whole — never
+//   encrypted (D-09 — survive MASTER_KEY loss). Storage is format-tagged:
+//   new rows carry salted scrypt (LOW-04, D-05); legacy unsalted sha256 rows
+//   verify until consumed (D-06).
 // - Secrets and otpauth URIs are never logged (T-16-07).
 import crypto from 'node:crypto';
 
@@ -95,8 +97,52 @@ export function generateRecoveryCode() {
 // 16-02 disable). Phase 17 imports this verbatim.
 export const normalizeRecoveryCode = s => String(s).trim().toLowerCase().replace(/[\s-]/g, '');
 
-// D-09: whole-code sha256 hex — hash-only, never encrypted.
+// D-09: whole-code sha256 hex — hash-only, never encrypted. LEGACY format
+// (pre-187 rows); kept for D-06 verification of unconsumed rows and for test
+// fixtures. New rows are written by hashRecoveryCode (LOW-04, salted scrypt).
 export const recoveryHash = normalized => sha256hex(normalized);
+
+/* LOW-04 (D-05): salted recovery-code storage — per-code 16-byte random salt
+   + scrypt, in the SAME `scrypt$N$r$p$salt$key` family as server.js
+   hashPassword (N=16384/r=8/p=1 here; burn-once codes, dkLen 32). Hash-only
+   (D-09 — survives MASTER_KEY loss); the plaintext code is never stored. */
+export const hashRecoveryCode = normalized => {
+  const salt = crypto.randomBytes(16);
+  const key = crypto.scryptSync(normalized, salt, 32, { N: 16384, r: 8, p: 1 });
+  return `scrypt$16384$8$1$${salt.toString('base64')}$${key.toString('base64')}`;
+};
+
+/* LOW-04 (D-05/D-06) verify: format-tagged discrimination, mirroring
+   server.js verifyPassword. `scrypt$` rows derive under the STORED N/r/p
+   params (Pitfall 5) with the 128MB maxmem guard, compared via
+   timingSafeEqual. Anything else is a legacy bare sha256 hex row — verified
+   with a length guard before timingSafeEqual (Pitfall 4) so malformed or
+   foreign-format digests return false instead of throwing. Unsalted rows
+   stay verifiable until naturally consumed at the burn (D-06 — no boot
+   invalidation sweep). Callers MUST pass normalizeRecoveryCode output (the
+   ONE normalization, Pitfall 6); the stored hash is of the normalized code. */
+export const verifyRecoveryCode = (normalized, stored) => {
+  const s = String(stored);
+  if (s.startsWith('scrypt$')) {
+    try {
+      const [, n, r, p, salt, key] = s.split('$');
+      const want = Buffer.from(key, 'base64');
+      const got = crypto.scryptSync(normalized, Buffer.from(salt, 'base64'), want.length, {
+        N: Number(n),
+        r: Number(r),
+        p: Number(p),
+        maxmem: 128 * 1024 * 1024,
+      });
+      return got.length === want.length && crypto.timingSafeEqual(got, want);
+    } catch {
+      return false;
+    }
+  }
+  // legacy unsalted sha256 hex (D-06)
+  const want = Buffer.from(s, 'hex');
+  const got = Buffer.from(sha256hex(normalized), 'hex');
+  return want.length === got.length && crypto.timingSafeEqual(want, got);
+};
 
 // 20 random bytes (160-bit) → unpadded uppercase Base32 (32 chars), the
 // standard Google Authenticator-compatible secret shape (RESEARCH A1).

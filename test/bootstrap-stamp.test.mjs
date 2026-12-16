@@ -38,8 +38,7 @@ after(async () => {
   }
 });
 
-const flagCount = dbPath =>
-  withDb(dbPath, db => db.prepare('select count(*) as n from users where is_instance_admin = 1').get()).n;
+const flagCount = dbPath => withDb(dbPath, db => db.prepare('select count(*) as n from users where is_instance_admin = 1').get()).n;
 /* Plain shapes: node:sqlite returns null-prototype rows, which trip
    deepStrictEqual's prototype check — map to plain objects/numbers. */
 const userFlags = dbPath =>
@@ -89,9 +88,14 @@ test('ADMIN_EMAIL matching an OIDC-linked account is stamped (MED-06b)', async (
     assert.ok(owner, 'bootstrap owner row exists');
     /* Verified-at-link-time signal (A1): insert only what the verified OIDC
        link path would have inserted. */
-    db.prepare(
-      'insert into oidc_identities (id, user_id, issuer, subject, created_at, last_login_at) values (?,?,?,?,?,?)',
-    ).run(`stamp-test-${owner.id}`, owner.id, 'https://stamp.test/issuer', 'stamp-subject-1', '2026-12-15T00:00:00Z', '2026-12-15T00:00:00Z');
+    db.prepare('insert into oidc_identities (id, user_id, issuer, subject, created_at, last_login_at) values (?,?,?,?,?,?)').run(
+      `stamp-test-${owner.id}`,
+      owner.id,
+      'https://stamp.test/issuer',
+      'stamp-subject-1',
+      '2026-12-15T00:00:00Z',
+      '2026-12-15T00:00:00Z',
+    );
   });
 
   const second = await startServer({ dataDir: dir, seedOperator: false });
@@ -141,11 +145,7 @@ test('a previously stamped operator short-circuits the whole gate', async () => 
   const second = await startServer({ dataDir: dir, seedOperator: false, env: { ADMIN_EMAIL: 'ghost@test.local' } });
   try {
     assert.deepEqual(userFlags(second.dbPath), [{ email: ADMIN.email, flag: 1 }]);
-    assert.equal(
-      /\[bootstrap\] no operator flagged/.test(second.output()),
-      false,
-      'the gate short-circuited — no refusal logged when an operator exists',
-    );
+    assert.equal(/\[bootstrap\] no operator flagged/.test(second.output()), false, 'the gate short-circuited — no refusal logged when an operator exists');
   } finally {
     await second.stop();
   }

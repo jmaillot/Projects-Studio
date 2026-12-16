@@ -5,6 +5,8 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.29.12] — 2026-12-16 — phase 187 e2e harness follow-up: lazy seed import keeps the e2e wrapper fail-closed in staged roots (e2e-server-guard), wiki stage allowlists the seed helper
+
 ## [3.29.11] — 2026-12-16 — phase 187 e2e fixture parity: the Playwright harnesses seed the verified fixture operator (MED-06 residue — the D-03 boot gate refuses the password-only bootstrap, breaking instance-operator e2e: backup-console restore-op grant, await-access closed-gate promote)
 
 ## [3.29.10] — 2026-12-16 — release-identity heal: the v3.29.9 tag shipped with a manifest-only bump (package.json bumped without the lockfile, CHANGELOG heading and REL-01 pin — exactly the split the gate exists to catch); this release syncs all four surfaces. Docker image for v3.29.9 itself published successfully.

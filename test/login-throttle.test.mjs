@@ -124,12 +124,14 @@ test('MAJ-04: a successful login does NOT reset the shared per-IP budget', async
   const srv = await boot('interleave');
   try {
     const ip = '5.5.5.5';
-    // Nine failed attempts drain the IP budget to 9 of 10.
-    for (let i = 1; i <= 9; i++) {
+    // Eight failed attempts drain the IP budget to 8 of 10.
+    for (let i = 1; i <= 8; i++) {
       const r = await raw(srv.base, `burn-${i}@test.local`, WRONG, ip);
       assert.equal(r.status, 401, `burn attempt ${i} is 401`);
     }
-    // A VALID login from the same IP — at HEAD this wiped the IP key.
+    // A VALID login from the same IP — at HEAD this wiped the IP key. (The
+    // success request itself also consumes its own slot: the budget counts
+    // requests, it just never gets reset.)
     const ok = await raw(srv.base, ADMIN.email, GOOD, ip);
     assert.equal(ok.status, 200, 'valid credentials still log in');
     // The next failed attempt is the 10th IP-budget slot — still 401…
@@ -156,13 +158,14 @@ test('successful non-2FA login clears ONLY the account key — the IP key stays 
       assert.equal((await raw(srv.base, `pre-${i}@test.local`, WRONG, ipB)).status, 401);
     }
     assert.equal((await raw(srv.base, ADMIN.email, GOOD, ipB)).status, 200, 'success from ipB');
-    // IP count continues across the success (3 + this success's own slot = 4):
-    // attempts 4..10 are 401s, the 11th request from ipB trips stage 1.
-    for (let i = 1; i <= 7; i++) {
+    // IP count continues across the success (3 failures + the success request
+    // itself = 4 slots): attempts 5..10 are 401s, the 11th request from ipB
+    // trips stage 1.
+    for (let i = 1; i <= 6; i++) {
       const r = await raw(srv.base, `post-${i}@test.local`, WRONG, ipB);
       assert.equal(r.status, 401, `post-success unknown attempt ${i} is 401 — still inside the failure-consumed IP budget`);
     }
-    const tripped = await raw(srv.base, 'post-8@test.local', WRONG, ipB);
+    const tripped = await raw(srv.base, 'post-7@test.local', WRONG, ipB);
     assert.ok(throttled(tripped), '11th request from ipB is 429 — the success did NOT reset the IP budget');
     // Account key IS cleared: 2 failures, a success, then from a FRESH IP ten
     // more failures all answer 401 (a clean post-clear account budget). If the

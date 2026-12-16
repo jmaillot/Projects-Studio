@@ -8742,7 +8742,9 @@ async function handleApi(req, res, url) {
       return json(res, 200, { pending2fa: true, maskedEmail: maskEmail(row.email) });
     }
 
-    attempts.delete(`login-ip|${clientIp(req)}`);
+    /* MAJ-04 (187-04): success clears ONLY the account key — the IP budget is
+       failure-consumed, so a valid credential can never reset the shared
+       per-IP scrypt cap. */
     attempts.delete(acctKey); // same key that was checked — unknown-email lock clears too (MAJ-01)
     const token = crypto.randomBytes(32).toString('base64url');
     const t = now();
@@ -9747,11 +9749,14 @@ async function handleApi(req, res, url) {
     }
     setSessionCookie(req, res, outcome.token);
     clearChallengeCookie(req, res);
-    // D-03/Pitfall 18: the one logical login is complete — clear the shared
-    // password budget (both its MED-05/D-01 stages: the login-ip key and the
-    // login-acct key) and this challenge's code budget. The pending branch
-    // never reaches here, so the budget carries across the two steps.
-    for (const key of [`login-ip|${clientIp(req)}`, `login-acct|${outcome.user.id}`, `2fa-login|${clientIp(req)}|${challenge.email}`]) attempts.delete(key);
+    // D-03/Pitfall 18: the one logical login is complete — clear the account
+    // stage of the shared password budget and this challenge's code budget.
+    // MAJ-04 (187-04): the login-ip key is NOT deleted — the IP budget is
+    // failure-consumed only, and deleting it here used to clear whichever IP
+    // sent the completion request, not the one that burned the budget
+    // (MIN-04). The pending branch never reaches here, so the budget carries
+    // across the two steps.
+    for (const key of [`login-acct|${outcome.user.id}`, `2fa-login|${clientIp(req)}|${challenge.email}`]) attempts.delete(key);
     const payload = { user: await userPayload(outcome.user) };
     if (outcome.recoveryRemaining !== undefined) payload.recoveryRemaining = outcome.recoveryRemaining;
     return json(res, 200, payload);

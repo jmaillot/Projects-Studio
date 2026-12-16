@@ -259,6 +259,33 @@ test('MAJ-02: the account lock is a 5-minute non-extendable cooldown, distinct f
   }
 });
 
+/* MAJ-03 (187-04): stage 1 caps 10/15min shared by ALL accounts behind one
+   egress address, so one account's failures lock every co-tenant on the same
+   NAT/shared IP out of password login. The fix sizes stage 1 at 50/15min:
+   co-tenant availability survives another account exhausting its 10-attempt
+   account budget. */
+test('MAJ-03: a co-tenant logs in with correct credentials on the same IP after another account burns 10 failures', async () => {
+  const srv = await boot('cotenant');
+  try {
+    // Second account on the same server (socket-IP signup budget untouched).
+    const s = await signup(srv.base, { name: 'Co Tenant', email: 'cotenant@test.local', password: GOOD });
+    assert.equal(s.status, 201, 'co-tenant account created');
+    // Account A (admin) burns its full 10-attempt account budget from IP X.
+    const ip = '3.3.3.3';
+    for (let i = 1; i <= 10; i++) {
+      const r = await raw(srv.base, ADMIN.email, WRONG, ip);
+      assert.equal(r.status, 401, `account A burn ${i} is 401`);
+    }
+    // Account B — DIFFERENT email, CORRECT credentials, SAME IP — must still
+    // log in: 11 total requests sit far under the shared-egress budget. At
+    // HEAD (10-request IP cap) stage 1 429s this exact request.
+    const cotenant = await raw(srv.base, 'cotenant@test.local', GOOD, ip);
+    assert.equal(cotenant.status, 200, `co-tenant login succeeds on the shared IP: ${JSON.stringify(cotenant.data)}`);
+  } finally {
+    await srv.stop();
+  }
+});
+
 test('2FA-challenge branch clears NEITHER counter (D-68 one-budget discipline)', async () => {
   const srv = await boot('d68');
   try {

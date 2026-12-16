@@ -59,8 +59,16 @@ export function collectReferencedFileIds(docJsonStrings) {
    age, Pitfall 5); a referenced id is kept regardless of age; an
    unreferenced entry is kept while nowMs - mtimeMs <= graceMs (strictly
    past the grace is reaped); unlinkSync is best-effort (ENOENT silent and
-   uncounted, any other error warns basename + errno and counts failed). */
+   uncounted, any other error warns basename + errno and counts failed;
+   a missing or non-Set referencedIds fails CLOSED — zero removals, one
+   warn). */
 export function sweepOrphanFiles({ filesDir, referencedIds, nowMs = Date.now(), graceMs = ORPHAN_GRACE_MS, warn = () => {} } = {}) {
+  /* Fail closed on a missing/non-Set referencedIds: an empty-set default
+     would reap every past-grace file. Zero removals, one warn, no throw. */
+  if (!referencedIds || typeof referencedIds.has !== 'function') {
+    warn('', 'invalid-referenced-ids');
+    return { removed: 0, failed: 0 };
+  }
   let removed = 0;
   let failed = 0;
   let names;

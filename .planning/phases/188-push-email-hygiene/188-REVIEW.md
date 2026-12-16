@@ -1,225 +1,134 @@
 ---
 phase: 188-push-email-hygiene
-reviewed: 2026-12-16T12:00:00Z
+reviewed: 2026-12-16T14:30:00Z
 depth: standard
-files_reviewed: 13
+files_reviewed: 9
 files_reviewed_list:
   - server.js
-  - db-adapter.mjs
-  - src/core/push.js
+  - webhook-ssrf.js
   - src/actions/actions.js
-  - src/locales/en.json
-  - src/locales/fr.json
-  - src/locales/es.json
+  - src/core/push.js
   - src/locales/de.json
-  - src/locales/nl.json
-  - test/push-email-hygiene.test.mjs
-  - test/push-server.test.mjs
+  - test/browser-push.test.mjs
   - test/helpers/server.mjs
-  - test/db-adapter.test.mjs
+  - test/push-email-hygiene.test.mjs
+  - test/webhook-ssrf.test.mjs
 findings:
-  critical: 1
-  warning: 7
-  info: 3
-  total: 11
+  critical: 0
+  warning: 3
+  info: 2
+  total: 5
 status: issues_found
 ---
 
 # Phase 188: Code Review Report
 
-**Reviewed:** 2026-12-16T12:00:00Z
+**Reviewed:** 2026-12-16T14:30:00Z
 **Depth:** standard
-**Files Reviewed:** 13
+**Files Reviewed:** 9 (incremental re-review of the 188-03 delta since 12eb8114)
 **Status:** issues_found
 
 ## Summary
 
-Phase 188 hardens the push and email fan-out surfaces: a `/test` budget, an 8-device cap, a 10 s web-push transport timeout, detached doc-PUT push fan-out, uniform `/test` 200 with `last_seen_at` removed from GET, resolved-IP screening on the member-supplied routes, and a `claimed_until` lease on `email_outbox` claims (DDL mirror + pg bigint widening + boot `ensureColumn` + lease release on every outcome), plus locale parity and regression tests.
+Incremental re-review of the `188-03` gap-closure delta (CR-01 route ordering, WR-01..WR-07 and IN-01..IN-03 fixes). The prior findings are substantively addressed: `resolveEndpointSafe` now runs behind `pushSubscriptionWorkspace` on both push routes (non-member responses are uniform 404s for private- and public-resolving hosts), the `PUSH_TEST_DNS_MAP` seam is boot-gated by `PUSH_TEST_DNS_MODE=1` and fails closed on unmapped/malformed hostnames with trailing-dot normalization, the lookup is bounded by a 3 s race whose timer is cleared, the email lease uses a per-row claim clock, the malformed-ctx dead write carries the attempt guard, the device cap is transaction-scoped with a pg `for update` lock, the client unsubscribes on refusal, the `/test` toast surfaces the keyed error, and the German copy is in the formal register. `webhook-ssrf.test.mjs` passes locally (13/13).
 
-The core mechanics are sound (web-push 4.0.0 really honours `options.timeout`; the lease CAS predicate and parameter order are correct; both DDL strings mirror; pg epoch widening is wired; tests are meaningful and shared-state ordering is documented). However, the new DNS screening is placed **before** the workspace membership gate on both routes (breaking the documented no-oracle ladder and handing any signed-in account an internal-vs-public resolution oracle), the screening runs without any throttle or timeout on registration POST, and the test-only DNS override is fail-open if it ever appears in production. Several smaller lease/cap/client issues follow.
-
-## Critical Issues
-
-### CR-01: Resolved-IP screening runs before the workspace/membership gate — internal-address oracle and broken no-oracle ladder (BLOCKER)
-
-**File:** `server.js:8996` (POST) and `server.js:9083` (`/test`)
-**Severity:** BLOCKER
-**Issue:** Both member-supplied push routes call `resolveEndpointSafe(endpoint)` (a DNS lookup + private/public classification) **before** `pushSubscriptionWorkspace(...)` (POST: ws check is at `server.js:9007`; `/test`: at `server.js:9084`). The route's documented guard ladder (`server.js:8939-8941`) is `requireUser → sameOrigin → workspace/member 404 no-oracle`, and the new comment in `/test` explicitly claims "the membership 404 and every earlier gate ... are not per-endpoint oracles". That claim is false for screening: an authenticated account that is **not** a member of the target workspace gets:
-- `400 invalidSubscription` when the supplied endpoint hostname resolves to a private/loopback/link-local/ULA/unspecified address, or
-- `404 workspaceNotFound` when it resolves to a public address.
-
-That turns both routes into an internal-network resolution oracle usable by any signed-in user (distinguishing "resolves privately/exists" from "public / no resolution"), and on POST it is reachable with **no throttle at all** (see WR-01). The same mis-ordering also means the non-member path performs real outbound DNS work before authorization is established.
-
-**Fix:** Keep syntactic validation before the gate, but move the network-dependent screening **after** `pushSubscriptionWorkspace` has proven membership on both routes:
-
-```js
-// POST /api/me/push-subscriptions
-if (!pushEndpointOk(endpoint) || !keys || !pushKeyOk(keys.p256dh) || !pushKeyOk(keys.auth)) {
-  return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
-}
-// ... label cap ...
-const ws = await pushSubscriptionWorkspace(req, res, user, body?.workspace);
-if (!ws) return;
-if (!(await resolveEndpointSafe(endpoint)).ok) {
-  return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
-}
-
-// POST /api/me/push-subscriptions/test
-if (!pushEndpointOk(endpoint)) return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
-const ws = await pushSubscriptionWorkspace(req, res, user, body?.workspace);
-if (!ws) return;
-if (!(await resolveEndpointSafe(endpoint)).ok) return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
-```
-
-(Keeping the `/test` budget before `readJson` is fine — it is user-keyed, not workspace- or endpoint-keyed.)
+Three defects remain in the fixes themselves: the new client-side refusal cleanup is over-broad (unsubscribes an existing/shared browser subscription on transient failures or cross-workspace ownership refusals); the new transaction still uses a pre-transaction `existing` snapshot, which both opens a cap race and introduces a false `pushDeviceLimit` refusal for a concurrent re-POST of the same endpoint; and the hardened SSRF deny-list still matches textual prefixes, so expanded/alternate IPv6 forms (expanded loopback/unspecified, IPv4-compatible, NAT64, multicast) bypass it. Two small info items follow.
 
 ## Warnings
 
-### WR-01: Registration POST has no throttle around the new DNS lookup, and the lookup has no timeout
+### WR-01: `enablePush` unsubscribes the browser subscription on every failed POST — destroys working/shared subscriptions on transient errors
 
-**File:** `server.js:8996`, `server.js:3126-3137`
-**Severity:** WARNING
-**Issue:** `resolveEndpointSafe` awaits `dns.lookup` (via `ssrfOk`) with no upper bound — Node's `getaddrinfo` runs on the libuv threadpool and a slow/unreachable resolver can hold a request open for many seconds. Unlike `/test` (budgeted `tooMany('pushtest|'+user.id, 10, 15m)` at `server.js:9077`), `POST /api/me/push-subscriptions` has **no** `tooMany` budget: a signed-in user can loop arbitrary hostnames (denied lookups write no row, so the 8-device cap does not stop the loop) to queue unbounded hanging DNS lookups and starve the threadpool used by `fs`/SQLite. The `/test` budget also bounds attempts only, not wall time of a single hung lookup.
+**File:** `src/core/push.js:240-254`
+**Issue:** The WR-06 cleanup calls `await sub.unsubscribe()` for *every* `!r.ok` outcome, not only the `409 pushDeviceLimit` refusal it was meant to fix. `call()` returns `ok: false` for transient failures too (`status: 0` network error, `429 tooManyAttempts`, `5xx` DB/transport failures), and for `409 pushEndpointOwned` (the same user's row for this endpoint lives under another workspace — `push_subscriptions.endpoint` is globally UNIQUE). Also, `pushManager.subscribe()` resolves with an *already existing* subscription when the browser already holds one, so this path can destroy a live, working subscription: for `pushEndpointOwned` that leaves the other workspace's server row pointing at a now-unsubscribed endpoint (and breaks pushes for that workspace); for a transient 429/5xx it forces the user to re-enable (and for 429 wait out the 15-minute `pushsub` budget) even though retrying the same registration would have succeeded. Combined with WR-02 below, a concurrent double-enable at the cap can even have the losing request 409 and unsubscribe the subscription the winning request just registered.
 
-**Fix:** Add a per-user budget on the POST route (e.g. `tooMany('pushsub|'+user.id, 20, 15*60*1000)` placed after `sameOrigin`, before the body read, mirroring `/test`) and bound the awaited lookup (e.g. race `ssrfOk` against a ~3 s timer that resolves to `{ ok: false }`; the underlying getaddrinfo cannot be cancelled, but the budget caps queued work and the route stops waiting):
-
-```js
-const guard = await Promise.race([
-  resolveEndpointSafe(endpoint),
-  new Promise(r => setTimeout(() => r({ ok: false, reason: 'lookup-timeout' }), 3000)),
-]);
-if (!guard.ok) return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
-```
-
-### WR-02: `PUSH_TEST_DNS_MAP` is a fail-open DNS override active in production whenever the env var is set
-
-**File:** `server.js:3126-3137`
-**Severity:** WARNING
-**Issue:** `resolveEndpointSafe` reads `process.env.PUSH_TEST_DNS_MAP` on **every** call and, when present, substitutes a fake resolver whose fallback for any unmapped hostname is `['93.184.216.34']` (public). There is no `NODE_ENV`/explicit test-mode gate. If this variable is ever set in a deployment (copy-pasted env file, compose template, misconfiguration), the entire D-08/LOW-07 SSRF screening is silently disabled for every hostname (unmapped names always resolve public; only names explicitly listed as private are denied). The trailing-dot form (`https://loop.test./`) additionally bypasses a keyed map lookup and falls through to the public fallback. Round-tripping through `ssrfOk` fails closed on malformed maps, but the seam itself is fail-open by default.
-
-**Fix:** Gate the seam on an explicit test flag or hard-fail in production:
-
-```js
-const pushTestDnsMap = process.env.NODE_ENV === 'test' ? process.env.PUSH_TEST_DNS_MAP : undefined;
-// or: if (process.env.PUSH_TEST_DNS_MAP && process.env.NODE_ENV === 'production') throw new Error('PUSH_TEST_DNS_MAP is test-only');
-```
-and make the fake lookup fail-closed for unmapped hostnames (or use null-prototype lookup with `Object.hasOwn`) so an accidental enablement cannot whitelist everything.
-
-### WR-03: Lease stamp is derived from pass-entry `atMs`, not claim time
-
-**File:** `server.js:4364`, `server.js:4292-4296`
-**Severity:** WARNING
-**Issue:** `runEmailDeliveryPassNow` computes `atMs` once at pass start (`server.js:4364`) and passes it to every `deliverEmail(d, atMs)` call; the claim stamps `claimed_until = atMs + 120_000`. A pass drains sequentially with an awaited SMTP send per row (each up to `SMTP_TIMEOUT_MS` = 15 s default). A backlog of ~8+ failing/slow rows makes the pass exceed the 120 s lease, so rows claimed late in the pass are stamped with an already-past `claimed_until`. Any concurrent worker (or a later pass after a slow first row) then sees `claimed_until <= now` and can re-claim a row the first worker is still sending — the exact double-send window the lease is meant to close (distinct from the accepted D-12 "one slow send outlives the lease" case, because here the lease is stale before the claim even happens).
-
-**Fix:** Compute the lease from the clock **at claim time** rather than the pass-entry timestamp, while keeping the injectable clock deterministic for tests by passing a clock function (or an explicit `claimAt` only in the test route):
-
-```js
-// runEmailDeliveryPassNow
-const clock = Number.isFinite(at) || at instanceof Date ? () => atMs : now;
-// ...
-const r = await deliverEmail(d, clock(), sendFn);
-
-// deliverEmail(d, atMs, sendFn)
-const claimed = await db.run(
-  'update email_outbox set attempt = attempt + 1, claimed_until = ? where id = ? and attempt = ? and status in (?, ?) and (claimed_until is null or claimed_until <= ?)',
-  [atMs + EMAIL_CLAIM_LEASE_MS, d.id, d.attempt, 'pending', 'failed', atMs],
-);
-```
-(For the test-only fixed-clock route, advance the injected clock per delivery by 0 ms — i.e. keep a fixed timestamp — so existing lease tests stay deterministic.)
-
-### WR-04: Malformed-ctx dead write omits the `attempt` guard
-
-**File:** `server.js:4308`
-**Severity:** WARNING
-**Issue:** The malformed-ctx branch was touched by this phase (added `claimed_until = null`) but still writes without the `and attempt = ?` guard that every other outcome write uses (`4270`, `4278`, `4327`) and that the section header comment ("Failure write-back, guarded by the attempt number") promises. Between the claim at `4292` and this update, a lease expiry plus another worker's claim/success could occur (e.g. event-loop stall or clock step past the lease); this unconditional update would then overwrite a `delivered` row with `dead` and clear fields from a newer attempt.
-
-**Fix:**
-```js
-await db.run(
-  "update email_outbox set status = 'dead', claimed_until = null, last_error = ? where id = ? and attempt = ?",
-  ['malformed ctx', d.id, newAttempt],
-);
-```
-
-### WR-05: Device cap is a read-then-write check across awaits — concurrent POSTs can exceed 8 rows
-
-**File:** `server.js:9029-9043`
-**Severity:** WARNING
-**Issue:** The cap is enforced by `select count(*)` followed later (after `await`) by `insert or replace`, with no transaction or serialization. Two concurrent POSTs for two new endpoints can both observe `count = 7` and both insert, producing 9 rows and defeating the MED-07 bound. (On the same SQLite server the awaits yield to other requests between the count and the insert.)
-
-**Fix:** Serialize the count + insert. On SQLite, wrap both statements in `db.tx(...)` (the adapter's mutex serializes transactions); on pg, lock the user row (`select 1 from users where id = ? for update`) inside the same transaction before counting so concurrent requests for the same user are ordered:
-```js
-await db.tx(async () => {
-  if (!existing) {
-    const n = await db.get('select count(*) as n from push_subscriptions where workspace_id = ? and user_id = ?', [ws.id, user.id]);
-    if ((n?.n || 0) >= PUSH_MAX_DEVICES) throw Object.assign(new Error('pushDeviceLimit'), { code: 'pushDeviceLimit' });
-  }
-  await db.run('insert or replace into push_subscriptions ...', [...]);
-});
-```
-(catch the error and return the 409, preserving the existing response shape).
-
-### WR-06: Device-limit refusal leaves an orphaned browser PushManager subscription and shows the wrong toggle state
-
-**File:** `src/core/push.js:234-240` (UI consequence at `src/pages/settings.js:570`)
-**Severity:** WARNING
-**Issue:** `enablePush` calls `reg.pushManager.subscribe(...)` (creating a real local push subscription) **before** POSTing to the server. On any `!r.ok` outcome — the new `pushDeviceLimit` path in particular — it returns `{ ok: false, code: 'deviceLimit' }` without calling `sub.unsubscribe()`. The browser subscription stays live while the server holds no row for it. `readPushState()` then reads `localEndpoint = sub.endpoint`, so `settings.js:570` computes `localOn = true` and renders the master toggle as "Turn off" even though the server never registered this device (the device list does not include it). The user is told to remove a device and retry, but must first work around a toggle that claims push is already enabled.
-
-**Fix:** Unsubscribe the local subscription before returning on refusal (at least for `pushDeviceLimit`, ideally for every `!r.ok`), so UI state matches server truth:
+**Fix:** Only unsubscribe when this call created the subscription and the refusal is permanent (the device-limit case the finding targeted). At minimum:
 
 ```js
 if (!r.ok) {
   const code = r.data?.code === 'pushDeviceLimit' ? 'deviceLimit' : 'subscribe';
-  try { await sub.unsubscribe(); } catch { /* best-effort cleanup */ }
+  /* Only clean up the local subscription for the definitive device-limit
+     refusal: transient status 0/429/5xx must keep the subscription so a retry
+     succeeds, and pushEndpointOwned (another workspace's row) must not destroy
+     a working shared subscription. */
+  if (r.status === 409 && r.data?.code === 'pushDeviceLimit') {
+    try {
+      await sub.unsubscribe();
+    } catch {
+      /* best-effort — the refusal result is returned either way */
+    }
+  }
   return { ok: false, code };
 }
 ```
 
-### WR-07: Reused `ssrfOk` deny-list misses IPv4-mapped IPv6 and CGNAT ranges — inherited by the new push screening
+If the goal is also to avoid cleaning up a pre-existing subscription on a device-limit refusal, snapshot `const hadSub = await reg.pushManager.getSubscription()` before `subscribe()` and skip the unsubscribe when `hadSub` was already truthy.
 
-**File:** `webhook-ssrf.js:23-29` (called via `server.js:3136`)
-**Severity:** WARNING
-**Issue:** `resolveEndpointSafe` deliberately reuses `ssrfOk`'s deny-list, but that list only matches IPv4 dotted-quad ranges and IPv6 prefixes `::1`, `f[cd]`, `fe[89ab]`, `::`. A member-supplied endpoint whose AAAA record is IPv4-mapped (`::ffff:127.0.0.1`, `::ffff:10.0.0.5`) or 6to4/CGNAT (`100.64.0.0/10`, `fec0::/10`) passes `deniedIp` and is accepted at registration and `/test`. Node's `https` connect to `::ffff:127.0.0.1` reaches loopback on dual-stack hosts, so this is a real bypass of the D-08/LOW-07 goal (the defect pre-dates this phase in the webhook guard, but phase 188 newly applies it to push endpoints and claims the loopback/RFC1918 denial).
+### WR-02: Device-cap transaction uses the pre-transaction `existing` snapshot — cap race and false `pushDeviceLimit` refusal
 
-**Fix:** Normalize IPv4-mapped IPv6 before checking and extend the deny-list:
+**File:** `server.js:9073-9077`, `server.js:9106-9119`
+**Issue:** `existing` is read outside `db.tx` (line 9073) and the transaction body skips both the user-row lock and the count check whenever that stale snapshot is truthy (`if (!existing)` at line 9109). Two correctness problems follow:
+1. **False refusal of a concurrent re-POST of the same endpoint.** Two concurrent POSTs of a brand-new endpoint E both see `existing = null`. The tx mutex / `for update` serializes them: the first inserts E (count becomes N+1), the second then counts N+1 and — because it thinks E is still new — throws `409 pushDeviceLimit` (line 9112) even though E now exists and this is a legitimate replacement of its own row. With WR-01, the losing client also unsubscribes the browser subscription that the winning request just registered.
+2. **Cap can still be exceeded across a concurrent DELETE.** A re-POST of an existing endpoint E reads `existing` truthy; meanwhile another request deletes E and another inserts a new device up to the cap; the re-POST then enters the tx with `!existing` false and inserts E unconditionally, producing `cap + 1` rows.
+The in-tx lock does not help because the branch decision it guards was made before the lock was taken.
+
+**Fix:** Re-check the row inside the transaction (using `scope.get` only) after taking the pg lock, and derive both the cap decision and `createdAt` from that in-tx row:
+
 ```js
-function deniedIp(ip) {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
-  if (mapped) ip = mapped[1];
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
-    return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
-      || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127) || a === 0;
-  }
-  return /^(::1|f[cd]|fe[89ab]|fec)/i.test(ip) || ip === '::';
-}
+try {
+  await db.tx(async scope => {
+    if (backendKind === 'pg') await scope.get('select 1 from users where id = ? for update', [user.id]);
+    const own = await scope.get(
+      'select created_at from push_subscriptions where endpoint = ? and workspace_id = ? and user_id = ?',
+      [endpoint, ws.id, user.id],
+    );
+    if (!own) {
+      const n = await scope.get('select count(*) as n from push_subscriptions where workspace_id = ? and user_id = ?', [ws.id, user.id]);
+      if ((n?.n || 0) >= PUSH_MAX_DEVICES) {
+        throw Object.assign(new Error('pushDeviceLimit'), { code: 'pushDeviceLimit' });
+      }
+    }
+    await scope.run(
+      'insert or replace into push_subscriptions (workspace_id, user_id, endpoint, p256dh, auth, label, created_at, last_seen_at) values (?,?,?,?,?,?,?,?)',
+      [ws.id, user.id, endpoint, keys.p256dh, keys.auth, label, own?.created_at ?? t, t],
+    );
+  });
+} catch (err) { /* ... unchanged 409 mapping ... */ }
 ```
+
+(Also review the interaction with the pre-tx `foreign` lookup: the `foreign`/`existing` checks at 9078-9084 remain outside the tx, but since the insert is conflict-targeted on `endpoint` and the ownership checks precede it, the remaining exposure is limited to the two cases above once the in-tx existence check is added.)
+
+### WR-03: IPv6 deny-list still matches textual prefixes — expanded loopback/unspecified and IPv4-embedded IPv6 forms bypass `deniedIp`
+
+**File:** `webhook-ssrf.js:30-59`
+**Issue:** The WR-07 hardening added IPv4-mapped normalization and the `fec0::/10`/`2002::/16` prefixes, but the IPv6 branch is still a string-prefix regex (`/^(::1|f[cd]|fe[89ab]|fe[c-f][0-9a-f]|2002)/i ... || ip === '::'`). Non-canonical but valid IPv6 spellings of denied addresses pass through `ssrfOk` (verified directly against the current module):
+
+- `0:0:0:0:0:0:0:1` (expanded loopback) → `{ ok: true }`
+- `0:0:0:0:0:0:0:0` (expanded unspecified) → `{ ok: true }`
+- `::7f00:1` (IPv4-compatible loopback; only the dotted `::127.0.0.1` is denied, and that only accidentally via the `::1` prefix match) → `{ ok: true }`
+- `64:ff9b::7f00:1` (NAT64-embedded IPv4) → `{ ok: true }`
+- `ff02::1` (IPv6 multicast) → `{ ok: true }`
+- IPv4 multicast/broadcast (`224.0.0.1`, `255.255.255.255`) → `{ ok: true }`
+
+Canonical `getaddrinfo`/`inet_ntop` output usually compresses zeros, which lowers practical exploitability through real DNS, but the guard is explicitly fail-closed and its verdict depends on resolver textual formatting — the fake-DNS seam also feeds arbitrary strings straight into `deniedIp`. A malleable string-matcher in a security deny-list is the defect; the WR-07 fix should not leave alternate spellings of loopback/unspecified open.
+
+**Fix:** Parse IPv6 numerically (expand hextets / detect embedded IPv4) and range-check prefixes instead of regex prefix matching, and add the remaining non-routable/multicast ranges. Minimal hardening if a full parser is undesirable: reject any address that does not parse as a canonical IP, expand IPv6 before checking, cover `::/96` IPv4-compatible and `64:ff9b::/96` NAT64 by extracting the embedded IPv4 and running it through the existing IPv4 check, plus `ff00::/8` and IPv4 `224.0.0.0/4`, `240.0.0.0/4`, `255.255.255.255`. Add unit cases for the expanded forms above.
 
 ## Info
 
-### IN-01: 429 from the new `/test` budget surfaces as a generic "test failed" toast
+### IN-01: Attempt-guarded malformed-ctx dead write still tallies `dead: 1` when it updated zero rows
 
-**File:** `src/actions/actions.js:2774-2778`
-**Severity:** INFO
-**Issue:** `pushTest` ignores the server error for every failure, so the new `429 tooManyAttempts` budget refusal shows `toast.pushTestFailed` instead of the keyed `err.tooManyAttempts` copy (`call()` already resolves `r.error` via `tErr`).
-**Fix:** `else toast(r.error || t('toast.pushTestFailed'), { kind: 'err', ms: 6000 });` (or branch on `r.status === 429`).
+**File:** `server.js:4352-4357`
+**Issue:** After adding `and attempt = ?` (WR-04), the `UPDATE` can legitimately match 0 rows when another worker has already claimed a newer attempt. `deliverEmail` still returns `{ dead: 1 }`, so `runEmailDeliveryPassNow` counts the row as dead even though this attempt was fenced out and the row was not touched by this worker.
+**Fix:** Inspect the update result: `const res = await db.run(...); return res.changes ? { dead: 1 } : { skipped: 1 };` (mirroring the claim's `if (!claimed.changes) return { skipped: 1 };`).
 
-### IN-02: German translation register inconsistent with its neighbours
+### IN-02: Fake-DNS map accepts non-IP address strings and lets them pass screening
 
-**File:** `src/locales/de.json:1761`
-**Severity:** INFO
-**Issue:** The new string uses informal imperative ("entferne ein Gerät, bevor du …") while the adjacent push error strings use the formal register ("versuchen Sie es erneut") — visible tone mismatch in the same Settings panel.
-**Fix:** Use the formal register consistently, e.g. `"Push-Gerätelimit erreicht — entfernen Sie ein Gerät, bevor Sie ein weiteres hinzufügen."`
-
-### IN-03: Re-POST of an existing endpoint now depends on live DNS
-
-**File:** `server.js:8996`
-**Severity:** INFO
-**Issue:** `resolveEndpointSafe` runs before the `existing` row lookup, so refreshing an already-stored subscription (key rotation / label update) now fails with `400 invalidSubscription` if the resolver is transiently unavailable or the hostname temporarily stops resolving. The row itself was already screened at first registration.
-**Fix:** If a transient-DNS block is undesirable for existing rows, run the screening only when `!existing` (after the existing/foreign lookups), keeping the synchronous check for updates.
+**File:** `server.js:3157-3164`
+**Issue:** The map entry validation only checks `typeof a === 'string' && a`. A malformed entry such as `"localhost"`, `" 127.0.0.1"` or `"127.0.0.1 "` passes validation, misses both `net.isIPv4` and the IPv6 regex in `deniedIp`, and is accepted as a "public" verdict — the seam is supposed to be fail-closed on malformed entries.
+**Fix:** Require each address to be a canonical IP literal before accepting it: `addresses.every(a => typeof a === 'string' && net.isIP(a))` (import `net` in `server.js` or validate inside the resolver), so malformed entries throw and surface as `lookup-failed` denials.
 
 ---
 
-_Reviewed: 2026-12-16T12:00:00Z_
+_Reviewed: 2026-12-16T14:30:00Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_

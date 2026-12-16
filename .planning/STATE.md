@@ -3,13 +3,13 @@ gsd_state_version: "1.0"
 milestone: v3.30
 milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 188
-current_phase_name: push-email-hygiene
+current_phase_name: Push + Email Hygiene
 status: executing
-stopped_at: Completed 188-02-PLAN.md
-last_updated: "2026-12-16T13:17:32.383Z"
+stopped_at: Completed 188-03-PLAN.md
+last_updated: "2026-12-16T14:01:32.105Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 188 execution started
-state_head: c3af02a284eadcdca6e3012d529f99ac97e38b20
+state_head: 98636afa61a8b9a9a5329241353f141bf1ce2f7c
 progress:
   total_phases: 6
   completed_phases: 5
@@ -27,10 +27,10 @@ progress:
 
 ## Current Position
 
-Phase: 188 (push-email-hygiene) — READY TO EXECUTE
-Plan: 2 of 2
-Status: Ready to execute
-Last activity: 2026-12-16 — Phase 188 execution started
+Phase: 188 (Push + Email Hygiene) — EXECUTING
+Plan: 3 of 3 (all plans executed — gap closure complete)
+Status: Ready to verify
+Last activity: 2026-12-16 — Plan 188-03 executed (gap closure)
 
 ## Milestone Phases
 
@@ -70,12 +70,12 @@ Last activity: 2026-12-16 — Phase 188 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-12-16T11:19:03.854Z
-**Stopped at:** Completed 188-02-PLAN.md
+**Last session:** 2026-12-16T14:01:31.041Z
+**Stopped at:** Completed 188-03-PLAN.md
 **Resume file:** None
 
-- **Last action:** Plan 179-01 executed — SEC-01 writer fix + pins (3 tasks, commits 5d6a92a6/99db5ba5/2de43742), SUMMARY written.
-- **Next action:** Execute plan 179-02 (wave 2: e2e restore cases, pre-fix compatibility pin, docs/DEPLOY.md + EN+FR wiki pair, full-suite gate) — then mark SEC-01 complete (shared with 179-02).
+- **Last action:** Plan 188-03 executed — gap closure (CR-01 route ordering, WR-07 deny-list, WR-02 gated fail-closed DNS seam, WR-01 POST budget + lookup timeout, WR-03..06, IN-01/02; commits c1672a96/d5eb2687/98636afa), SUMMARY written.
+- **Next action:** Verify phase 188 (`/gsd-verify-work`) — LOW-05/LOW-07 requirement completion is verifier-owned.
 - **Full context:** `.planning/ROADMAP.md` · `~/security-audit-skill/Projects-Studio/run-1/FINDINGS-DETAIL.md`
 
 ## Performance Metrics
@@ -91,6 +91,7 @@ Last activity: 2026-12-16 — Phase 188 execution started
 | Phase 187 P04 (gap closure) | 31min | 4 tasks | 3 files |
 | Phase 188 P01 | 10 min | 3 tasks | 11 files |
 | Phase 188 P02 | 45 min | 3 tasks | 4 files |
+| Phase 188 P03 | 21 min | 3 tasks | 9 files |
 
 ## Decisions
 
@@ -105,3 +106,7 @@ Last activity: 2026-12-16 — Phase 188 execution started
 - [Phase 187]: MED-06 gate keys on oidc_identities row presence (A1 verified-at-link-time); stamp by row id; refusals fail-closed citing D-114
 - [Phase 187]: Test harness seeds a verified fixture operator (seedOperator opt-out) instead of weakening the D-03 gate
 - [Phase 187]: LOW-04: recovery codes salt-scrypt under the password scrypt$ family (N=16384/8/1, dkLen 32); verify honors stored params; D-06 legacy sha256 rows verify until their consuming burn (re-salt by construction, no sweep)
+- [Phase 188]: CR-01 closure: resolveEndpointSafe runs AFTER pushSubscriptionWorkspace on both push routes (POST: only when !existing, IN-03) — non-member uniform 404, no DNS oracle
+- [Phase 188]: WR-02: PUSH_TEST_DNS_MAP is test-only — honored only under PUSH_TEST_DNS_MODE=1, boot hard-fails otherwise; the fake map is fail-closed (unmapped/malformed deny, trailing-dot normalizes, no public fallback)
+- [Phase 188]: WR-07: deniedIp normalizes IPv4-mapped IPv6 (dotted/hex/uncompressed; unparsable tail fails closed) and denies CGNAT 100.64/10, 6to4 2002::/16, site-local fec0::/10
+- [Phase 188]: WR-05: device-cap count+insert is one db.tx (pg user-row for update, SQLite mutex); WR-03: email lease stamps at claim time unless a test now is injected; WR-04: malformed-ctx dead write attempt-guarded; WR-06: enablePush unsubscribes on refusal

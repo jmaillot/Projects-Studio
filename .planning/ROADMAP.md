@@ -37,7 +37,7 @@
 - Phase 188: Push + Email Hygiene
   - [x] 188-01-PLAN.md — Push test-route budget, device cap, send deadline, uniform /test response, detached fan-out, resolved-IP screening, MED-08 pin tests (MED-07, MED-08, LOW-05, LOW-06, LOW-07)
   - [x] 188-02-PLAN.md — Email claim lease + schema/migration + phase gate (LOW-08, SEC-09)
-  - [ ] 188-03-PLAN.md — Gap closure: screening after workspace gate (CR-01 / LOW-05), IPv4-mapped/CGNAT deny-list + gated fail-closed fake-DNS seam (WR-07, WR-02 / LOW-07), review-warning sweep
+  - [x] 188-03-PLAN.md — Gap closure: screening after workspace gate (CR-01 / LOW-05), IPv4-mapped/CGNAT deny-list + gated fail-closed fake-DNS seam (WR-07, WR-02 / LOW-07), review-warning sweep
 
 ## Phase Details
 
@@ -70,7 +70,7 @@
 **Depends on**: Nothing (independent surface)
 **Requirements**: MED-07, MED-08, LOW-05, LOW-06, LOW-07, LOW-08 (SEC-09)
 **Success Criteria**: 1. Push test route held-send fan-out is capped or hold-release disciplined (MED-07). 2. Notif sender identity cannot be spoofed by a member (MED-08). 3. No existence/status oracle via row-deletion races (LOW-05). 4. Fan-out is bounded or fire-and-forget with error capture, not unbounded await in the response (LOW-06). 5. `pushEndpointOk` rejects loopback/private-network resolved endpoints (LOW-07). 6. Stale queued-email claims use bounded claim semantics (LOW-08). 7. Named regression tests fail pre-fix, pass post-fix, for each finding.
-**Plans**: 2/2 executed + 1 gap-closure plan — 188-01 (push surface: MED-07, MED-08, LOW-05, LOW-06, LOW-07), 188-02 (LOW-08 email claim lease + schema/migration + phase gate), 188-03 (gap closure: CR-01 route ordering / LOW-05 no-oracle, WR-07 + WR-02 LOW-07 screening hardening, review-warning sweep)
+**Plans**: 3/3 executed (incl. gap closure) — 188-01 (push surface: MED-07, MED-08, LOW-05, LOW-06, LOW-07), 188-02 (LOW-08 email claim lease + schema/migration + phase gate), 188-03 (gap closure: CR-01 route ordering / LOW-05 no-oracle, WR-07 + WR-02 LOW-07 screening hardening, review-warning sweep)
 
 ### Phase 189: Upload Retention + Timer Gate
 

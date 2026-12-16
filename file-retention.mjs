@@ -61,7 +61,8 @@ export function collectReferencedFileIds(docJsonStrings) {
    past the grace is reaped); unlinkSync is best-effort (ENOENT silent and
    uncounted, any other error warns basename + errno and counts failed;
    a missing or non-Set referencedIds fails CLOSED — zero removals, one
-   warn). */
+   warn; ENOENT on the dir itself stays silent, any other readdir failure
+   warns basename + errno — retention must never stop invisibly). */
 export function sweepOrphanFiles({ filesDir, referencedIds, nowMs = Date.now(), graceMs = ORPHAN_GRACE_MS, warn = () => {} } = {}) {
   /* Fail closed on a missing/non-Set referencedIds: an empty-set default
      would reap every past-grace file. Zero removals, one warn, no throw. */
@@ -74,8 +75,11 @@ export function sweepOrphanFiles({ filesDir, referencedIds, nowMs = Date.now(), 
   let names;
   try {
     names = fs.readdirSync(filesDir);
-  } catch {
-    return { removed, failed }; // missing/unreadable dir → zero files (T-189-02: enumerate only, never throw)
+  } catch (err) {
+    /* ENOENT is benign (missing dir → zero files); any other readdir
+       failure (EACCES/EIO …) must surface or retention stops silently. */
+    if (err?.code !== 'ENOENT') warn(path.basename(String(filesDir)), err?.code || 'unknown');
+    return { removed, failed }; // enumerate only, never throw (T-189-02)
   }
   for (const name of names) {
     if (typeof name !== 'string' || !SAFE_ID_RE.test(name)) continue;
@@ -116,8 +120,11 @@ export function purgeWorkspaceFiles({ filesDir, tag, warn = () => {} } = {}) {
   let names;
   try {
     names = fs.readdirSync(filesDir);
-  } catch {
-    return { removed, failed }; // missing/unreadable dir → zero files
+  } catch (err) {
+    /* Same readdir discipline as the sweep: ENOENT silent, anything else
+       warns basename + errno — the purge must never fail invisibly. */
+    if (err?.code !== 'ENOENT') warn(path.basename(String(filesDir)), err?.code || 'unknown');
+    return { removed, failed }; // missing dir → zero matches, never throw
   }
   for (const name of names) {
     if (typeof name !== 'string' || !SAFE_ID_RE.test(name)) continue;

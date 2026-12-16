@@ -5501,7 +5501,7 @@ async function sweepOrphanUploads({ nowMs = now(), graceMs = ORPHAN_GRACE_MS } =
       referencedIds,
       nowMs,
       graceMs,
-      warn: (name, code) => logWarn(`upload orphan unlink failed for ${name} (${code || 'unknown'})`),
+      warn: (name, code) => logWarn(`upload retention failed for ${name} (${code || 'unknown'})`),
     });
   } catch {
     logWarn('upload orphan sweep aborted: workspace doc unreadable');

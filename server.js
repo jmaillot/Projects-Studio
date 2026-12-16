@@ -842,7 +842,14 @@ const SCHEMA = `
     last_status_code integer,
     last_error       text not null default '',
     created_at       integer not null,
-    delivered_at     integer
+    delivered_at     integer,
+    /* Phase 188 (LOW-08, D-10/D-11): claim lease stamp — set at claim time
+       (atMs + EMAIL_CLAIM_LEASE_MS), cleared on every outcome update. The
+       claim predicate requires (claimed_until is null or claimed_until <= ?)
+       so a stale worker's late claim cannot steal a row another worker
+       holds. pg twin: db-adapter.mjs SQLITE_SCHEMA mirror; PG_EPOCH_COLUMNS
+       widens it to bigint (OQ-4). */
+    claimed_until    integer
   );
   create index if not exists email_outbox_due on email_outbox(status, next_attempt_at);
   /* GROUP-MAPPING (Phase 80, GM-01): operator-managed Entra group → workspace
@@ -1306,6 +1313,14 @@ async function initDb() {
   // Phase 67 (67-02): delivery ctx snapshot column — additive, byte-identical
   // to the SCHEMA declaration (Pitfall P-B); second boot is a no-op.
   await adapterEnsureColumn('webhook_deliveries', 'ctx', "text not null default ''");
+  // Phase 188 (LOW-08, D-11/D-12, OQ-4): email_outbox claim lease stamp —
+  // additive boot migration for pre-existing databases. The def is
+  // backend-conditional: bigint on pg matches the PG_EPOCH_COLUMNS-widened
+  // variant (an epoch-ms lease stamp overflows a 32-bit pg integer);
+  // integer on SQLite mirrors the SCHEMA declaration (Pitfall P-B).
+  // backendKind is the live binding imported at server.js:168. Idempotent:
+  // the adapter probes table_info / information_schema before altering.
+  await adapterEnsureColumn('email_outbox', 'claimed_until', backendKind === 'pg' ? 'bigint' : 'integer');
   await db.run('create unique index if not exists workspaces_slug_idx on workspaces(slug)');
 }
 
@@ -4238,17 +4253,29 @@ async function runWebhookDeliveryPass({ now: at, fetch: fetchFn, lookup } = {}) 
 /* Failure write-back, guarded by the attempt number (a concurrent pass
    that already re-claimed a higher attempt must not be clobbered).
    D-06: 5 attempts max via isDead; D-08: dead rows purge after 7 days. */
+
+/* Phase 188 (LOW-08, D-10): claim lease — a row claimed by one worker is
+   protected from another worker's stale-snapshot claim for this long.
+   NOTE (OQ-1, flagged residual): the audit fingerprint's
+   membership-revocation re-check is NOT part of D-10 — a queued email may
+   still deliver after the recipient loses membership; tracked residual
+   for Phase 190's disposition reconciliation (comment only, no behavior). */
+const EMAIL_CLAIM_LEASE_MS = 2 * 60 * 1000;
+
 async function emailFailDelivery(d, newAttempt, atMs, errorText) {
   const lastError = String(errorText || '').slice(0, 500);
   if (isDead(newAttempt)) {
-    await db.run("update email_outbox set status = 'dead', last_status_code = null, last_error = ?, next_attempt_at = null where id = ? and attempt = ?", [
+    /* D-12: the terminal outcome clears the lease stamp. */
+    await db.run("update email_outbox set status = 'dead', claimed_until = null, last_status_code = null, last_error = ?, next_attempt_at = null where id = ? and attempt = ?", [
       lastError,
       d.id,
       newAttempt,
     ]);
     return { dead: 1 };
   }
-  await db.run("update email_outbox set status = 'failed', next_attempt_at = ?, last_status_code = null, last_error = ? where id = ? and attempt = ?", [
+  /* D-12: the failure clears the lease stamp — the retry at
+     next_attempt_at must never wait out the 120 s lease. */
+  await db.run("update email_outbox set status = 'failed', next_attempt_at = ?, claimed_until = null, last_status_code = null, last_error = ? where id = ? and attempt = ?", [
     nextAttemptMs({ attempt: d.attempt, now: atMs }),
     lastError,
     d.id,
@@ -4262,13 +4289,14 @@ async function emailFailDelivery(d, newAttempt, atMs, errorText) {
    Never throws (the pass wraps it anyway — fail-absent). */
 async function deliverEmail(d, atMs, sendFn) {
   /* Guarded attempt claim (T-67-02 pattern): bump BEFORE the send — a
-     concurrent pass racing on the same attempt number loses. */
-  const claimed = await db.run('update email_outbox set attempt = attempt + 1 where id = ? and attempt = ? and status in (?, ?)', [
-    d.id,
-    d.attempt,
-    'pending',
-    'failed',
-  ]);
+     concurrent pass racing on the same attempt number loses.
+     Phase 188 (LOW-08, D-10): the claim also stamps the lease and
+     requires it free-or-expired, so a stale snapshot holding an old
+     attempt number cannot re-claim a row another worker just claimed. */
+  const claimed = await db.run(
+    'update email_outbox set attempt = attempt + 1, claimed_until = ? where id = ? and attempt = ? and status in (?, ?) and (claimed_until is null or claimed_until <= ?)',
+    [atMs + EMAIL_CLAIM_LEASE_MS, d.id, d.attempt, 'pending', 'failed', atMs],
+  );
   if (!claimed.changes) return { skipped: 1 };
   const newAttempt = d.attempt + 1;
   let ctx;
@@ -4296,7 +4324,8 @@ async function deliverEmail(d, atMs, sendFn) {
     });
   try {
     await send(type, args);
-    await db.run("update email_outbox set status = 'delivered', delivered_at = ?, last_status_code = null, last_error = '' where id = ? and attempt = ?", [
+    /* D-12: the delivered outcome clears the lease stamp. */
+    await db.run("update email_outbox set status = 'delivered', delivered_at = ?, claimed_until = null, last_status_code = null, last_error = '' where id = ? and attempt = ?", [
       atMs,
       d.id,
       newAttempt,

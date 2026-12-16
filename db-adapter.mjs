@@ -409,7 +409,10 @@ export const SQLITE_SCHEMA = `
     last_status_code integer,
     last_error       text not null default '',
     created_at       integer not null,
-    delivered_at     integer
+    delivered_at     integer,
+    /* Phase 188 (LOW-08, D-11): claim lease stamp — mirrors server.js
+       SCHEMA byte-identically (Pitfall P-B); PG_EPOCH_COLUMNS widens it. */
+    claimed_until    integer
   );
   create index if not exists email_outbox_due on email_outbox(status, next_attempt_at);
   /* GROUP-MAPPING (Phase 80, GM-01): mirrors server.js SCHEMA verbatim.
@@ -602,6 +605,7 @@ const PG_EPOCH_COLUMNS = new Set([
   'started_at',
   'finished_at',
   'claimed_at', // Phase 89 (89-02, D-89-31): restore_lock claim stamp
+  'claimed_until', // Phase 188 (LOW-08, D-10): email_outbox claim lease stamp
 ]);
 
 export function pgSchemaVariant(schema = SQLITE_SCHEMA) {

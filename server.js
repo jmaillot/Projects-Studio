@@ -13627,8 +13627,14 @@ async function handleApi(req, res, url) {
     }
     /* IN-05: the reader applies the shared fail-closed per-run visibility
        predicate — running rows are scanned newest-first (no single-row
-       pick) and the first VISIBLE row wins (else idle). */
-    const rows = await db.all("select id, scope, status, stage, final_name, started_at from restore_runs where status = 'running' order by created_at desc");
+       pick) and the first VISIBLE row wins (else idle).
+       CR-05: the initiator's OWN run is always visible to them — the
+       stored scope is the SOURCE archive scope (foreign workspace or
+       source project id), so scope-only matching would hide the
+       operator's own running restore and report idle mid-run. */
+    const rows = await db.all(
+      "select id, scope, status, stage, final_name, started_at, created_by from restore_runs where status = 'running' order by created_at desc",
+    );
     const visDeps = {
       db,
       membershipOf,
@@ -13639,7 +13645,7 @@ async function handleApi(req, res, url) {
     };
     let row = null;
     for (const r of rows) {
-      if (await backupRunVisible(r.scope, visDeps)) {
+      if (r.created_by === user.id || (await backupRunVisible(r.scope, visDeps))) {
         row = r;
         break;
       }
@@ -13670,7 +13676,8 @@ async function handleApi(req, res, url) {
     );
     /* IN-05: invisible rows (foreign workspace/project scope, unparseable
        scope) are DROPPED, never error'd (T-92-01 posture); the SQL cap,
-       projection and left-join display-name resolution are unchanged. */
+       projection and left-join display-name resolution are unchanged.
+       CR-05: a row is also kept for its initiator (created_by === user.id). */
     const visDeps = {
       db,
       membershipOf,
@@ -13680,7 +13687,7 @@ async function handleApi(req, res, url) {
       instanceTier: 'operator',
     };
     const visible = [];
-    for (const r of rows) if (await backupRunVisible(r.scope, visDeps)) visible.push(r);
+    for (const r of rows) if (r.created_by === user.id || (await backupRunVisible(r.scope, visDeps))) visible.push(r);
     return json(res, 200, {
       runs: visible.map(r => {
         let scope = null;

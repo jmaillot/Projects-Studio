@@ -1013,6 +1013,116 @@ test('IN-05: restore /current and /runs apply per-run visibility — foreign and
   }
 });
 
+/* =====================================================================
+   CR-05 (190-REVIEW round-2 gap closure, plan 190-18) — red-first
+   behavioral cell. The IN-05 visibility predicate is keyed on
+   restore_runs.scope — the SOURCE archive scope, not the restore
+   target — so an initiating restore operator's own import_new run
+   (whose stored scope id is a foreign workspace) was hidden and
+   /current reported idle while the restore ran. Both readers must
+   ALSO serve a row to its initiator (r.created_by === user.id):
+   /current returns the initiator's own foreign-scope running row
+   (skipping a newer foreign run created by someone else), /runs
+   lists it with the parsed foreign scope, another creator sees only
+   its own run, and a true non-creator still gets idle / no rows.
+   ===================================================================== */
+test("CR-05: restore /current and /runs keep the initiator's own run visible when its stored scope is foreign", async () => {
+  const srv = await startServer();
+  try {
+    const op = await makeRestoreOp(srv, 'own-run-op@test.local');
+    const opId = userIdByEmail(srv, 'own-run-op@test.local');
+    const otherOp = await makeRestoreOp(srv, 'other-run-op@test.local');
+    const otherId = userIdByEmail(srv, 'other-run-op@test.local');
+    const thirdOp = await makeRestoreOp(srv, 'third-run-op@test.local');
+
+    /* A foreign workspace the first operator is NOT a member of. */
+    seedWorkspace(srv.dbPath, {
+      id: 'ws-foreign-190c',
+      slug: 'foreign-190c',
+      name: 'Foreign 190c',
+      ownerId: userIdByEmail(srv, ADMIN.email),
+      withProject: false,
+    });
+
+    /* Seed restore rows directly with explicit created_by (the
+       writeRestoreRunRow start-insert shape: write-once at start). */
+    const t = Date.now();
+    withDb(srv.dbPath, db => {
+      const ins = db.prepare(
+        'insert into restore_runs (id, scope, trigger, status, stage, final_name, started_at, finished_at, created_at, created_by) values (?,?,?,?,?,?,?,?,?,?)',
+      );
+      ins.run(
+        'rr-own-foreign-190',
+        JSON.stringify({ kind: 'workspace', id: 'ws-foreign-190c' }),
+        'import_new',
+        'running',
+        'restoring',
+        'Own-run-final',
+        t + 90,
+        null,
+        t + 90,
+        opId,
+      );
+      ins.run(
+        'rr-other-foreign-190',
+        JSON.stringify({ kind: 'workspace', id: 'ws-foreign-190c' }),
+        'import_new',
+        'running',
+        'restoring',
+        'Other-run-final',
+        t + 100,
+        null,
+        t + 100,
+        otherId,
+      );
+    });
+
+    /* Initiator /current: its OWN foreign-scope run — never idle — and
+       the newer other-creator foreign run is skipped. */
+    const cur = await op.get('/api/backup/restore/current');
+    assert.equal(cur.status, 200);
+    assert.deepEqual(
+      cur.data,
+      { runId: 'rr-own-foreign-190', stage: 'restoring', startedAt: new Date(t + 90).toISOString(), finalName: 'Own-run-final' },
+      "the initiator's own foreign-scope run is served (not idle) and the newer foreign run of another creator is skipped",
+    );
+
+    /* Initiator /runs: own foreign row present with the parsed scope;
+       the other creator's foreign row stays invisible. */
+    const runs = await op.get('/api/backup/restore/runs');
+    assert.equal(runs.status, 200);
+    const own = runs.data.runs.find(r => r.id === 'rr-own-foreign-190');
+    assert.ok(own, 'the initiator sees its own foreign-scope run in /runs');
+    assert.deepEqual(own.scope, { kind: 'workspace', id: 'ws-foreign-190c' }, 'the served row carries the parsed foreign scope');
+    assert.equal(own.final_name, 'Own-run-final');
+    assert.equal(own.created_by, opId);
+    assert.ok(!runs.data.runs.some(r => r.id === 'rr-other-foreign-190'), "another user's foreign run stays invisible to the initiator");
+
+    /* The other creator (newer foreign row only): sees its own run, not
+       the first operator's. */
+    const curOther = await otherOp.get('/api/backup/restore/current');
+    assert.equal(curOther.status, 200);
+    assert.equal(curOther.data.runId, 'rr-other-foreign-190', "the other creator's /current serves its own foreign run");
+    const runsOther = await otherOp.get('/api/backup/restore/runs');
+    assert.equal(runsOther.status, 200);
+    const idsOther = runsOther.data.runs.map(r => r.id);
+    assert.ok(idsOther.includes('rr-other-foreign-190'), 'the other creator sees its own run');
+    assert.ok(!idsOther.includes('rr-own-foreign-190'), "the other creator does NOT see the first operator's foreign run");
+
+    /* A true non-creator (owns neither foreign row): still locked out. */
+    const runsThird = await thirdOp.get('/api/backup/restore/runs');
+    assert.equal(runsThird.status, 200);
+    const idsThird = runsThird.data.runs.map(r => r.id);
+    assert.ok(!idsThird.includes('rr-own-foreign-190'), 'the non-creator does NOT see the first foreign run');
+    assert.ok(!idsThird.includes('rr-other-foreign-190'), 'the non-creator does NOT see the second foreign run');
+    const curThird = await thirdOp.get('/api/backup/restore/current');
+    assert.equal(curThird.status, 200);
+    assert.deepEqual(curThird.data, { idle: true }, 'the initiator allowance does not leak to an unrelated operator');
+  } finally {
+    await srv.stop();
+  }
+});
+
 test('89-04 history: GET /api/backup/restore/runs is capped at 50 rows, newest-first', async () => {
   const srv = await startServer();
   try {

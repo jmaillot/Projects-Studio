@@ -881,6 +881,138 @@ async function pollCurrent(holder, { until = null, timeoutMs = 30000 } = {}) {
   throw new Error(`poll timeout — last payload: ${JSON.stringify(last)}`);
 }
 
+/* =====================================================================
+   IN-05 (190-REVIEW gap closure, plan 190-16) — red-first behavioral cell.
+   The two restore_runs readers (/current, /runs) served ANY restore
+   operator every row regardless of scope: foreign-workspace filenames,
+   stages and errors leaked, and the newest running row was picked with a
+   blind `limit 1`. Both readers must apply the shared fail-closed
+   backupRunVisible predicate (src/core/backup-visibility.js) with
+   instanceTier 'operator': /current scans running rows newest-first and
+   returns the FIRST VISIBLE row (else idle); /runs drops invisible rows
+   while keeping the 50-row cap and parsed-scope projection. Unparseable
+   scope rows are invisible to EVERY role, including the instance admin
+   (fail-closed), and a membership grant reveals previously hidden rows.
+   ===================================================================== */
+test('IN-05: restore /current and /runs apply per-run visibility — foreign and unparseable rows dropped, own and instance rows served', async () => {
+  const srv = await startServer();
+  try {
+    const op = await makeRestoreOp(srv, 'scope-vis-op@test.local');
+    const opId = userIdByEmail(srv, 'scope-vis-op@test.local');
+    const admin = (await login(srv.base, ADMIN.email, ADMIN.password)).client;
+
+    seedWorkspace(srv.dbPath, { id: 'ws-boot-190', slug: 'boot-190', name: 'Boot 190', ownerId: opId, withProject: false });
+    seedWorkspace(srv.dbPath, {
+      id: 'ws-foreign-190',
+      slug: 'foreign-190',
+      name: 'Foreign 190',
+      ownerId: userIdByEmail(srv, ADMIN.email),
+      withProject: false,
+    });
+
+    /* Seed restore rows directly (insertRunRow hardcodes scope '{}'). */
+    const t = Date.now();
+    withDb(srv.dbPath, db => {
+      const ins = db.prepare(
+        'insert into restore_runs (id, scope, trigger, status, stage, final_name, started_at, finished_at, created_at) values (?,?,?,?,?,?,?,?,?)',
+      );
+      ins.run(
+        'rr-foreign-run-190',
+        JSON.stringify({ kind: 'workspace', id: 'ws-foreign-190' }),
+        'import_new',
+        'running',
+        'restoring',
+        'Foreign-final',
+        t + 100,
+        null,
+        t + 100,
+      );
+      ins.run('rr-boot-done-190', JSON.stringify({ kind: 'workspace', id: 'ws-boot-190' }), 'import_new', 'done', 'done', 'Boot-final', t + 90, t + 95, t + 90);
+      ins.run('rr-unparseable-190', 'not-json', 'import_new', 'done', 'done', null, t + 80, t + 85, t + 80);
+      ins.run('rr-instance-190', JSON.stringify({ kind: 'instance' }), 'import_new', 'done', 'done', 'Instance-final', t + 70, t + 75, t + 70);
+    });
+
+    /* Op /current: the only running row is foreign → invisible → idle. */
+    const cur1 = await op.get('/api/backup/restore/current');
+    assert.equal(cur1.status, 200);
+    assert.deepEqual(cur1.data, { idle: true }, 'the foreign running row is invisible to a non-member operator');
+
+    /* Op /runs: only own-workspace + instance rows survive the filter. */
+    const runs1 = await op.get('/api/backup/restore/runs');
+    assert.equal(runs1.status, 200);
+    const ids1 = runs1.data.runs.map(r => r.id);
+    assert.ok(ids1.includes('rr-boot-done-190'), 'op sees the own-workspace run');
+    assert.ok(ids1.includes('rr-instance-190'), 'op sees the instance run (operator tier)');
+    assert.ok(!ids1.includes('rr-foreign-run-190'), 'op does NOT see the foreign run');
+    assert.ok(!ids1.includes('rr-unparseable-190'), 'op does NOT see the unparseable run');
+    const bootRow = runs1.data.runs.find(r => r.id === 'rr-boot-done-190');
+    assert.deepEqual(bootRow.scope, { kind: 'workspace', id: 'ws-boot-190' }, 'the served row carries the parsed scope object');
+    assert.equal(bootRow.final_name, 'Boot-final');
+
+    /* Admin: all three parseable rows, still NOT the unparseable one. */
+    const runsA = await admin.get('/api/backup/restore/runs');
+    assert.equal(runsA.status, 200);
+    const idsA = runsA.data.runs.map(r => r.id);
+    for (const id of ['rr-foreign-run-190', 'rr-boot-done-190', 'rr-instance-190']) assert.ok(idsA.includes(id), `admin sees ${id}`);
+    assert.ok(!idsA.includes('rr-unparseable-190'), 'unparseable scope is fail-closed invisible even to the instance admin');
+    const foreignRow = runsA.data.runs.find(r => r.id === 'rr-foreign-run-190');
+    assert.deepEqual(foreignRow.scope, { kind: 'workspace', id: 'ws-foreign-190' });
+
+    /* Admin /current: the foreign running row via super access. */
+    const curA = await admin.get('/api/backup/restore/current');
+    assert.equal(curA.status, 200);
+    assert.equal(curA.data.runId, 'rr-foreign-run-190');
+    assert.equal(curA.data.finalName, 'Foreign-final');
+    assert.equal(curA.data.stage, 'restoring');
+
+    /* Older VISIBLE running row: /current must skip the newer invisible
+       foreign row and serve the older visible one (newest-first scan). */
+    withDb(srv.dbPath, db => {
+      db.prepare(
+        'insert into restore_runs (id, scope, trigger, status, stage, final_name, started_at, finished_at, created_at) values (?,?,?,?,?,?,?,?,?)',
+      ).run(
+        'rr-boot-run-190',
+        JSON.stringify({ kind: 'workspace', id: 'ws-boot-190' }),
+        'import_new',
+        'running',
+        'verifying',
+        'Boot-run-final',
+        t + 50,
+        null,
+        t + 50,
+      );
+    });
+    const cur2 = await op.get('/api/backup/restore/current');
+    assert.equal(cur2.status, 200);
+    assert.deepEqual(
+      cur2.data,
+      { runId: 'rr-boot-run-190', stage: 'verifying', startedAt: new Date(t + 50).toISOString(), finalName: 'Boot-run-final' },
+      '/current skips the newer invisible foreign running row',
+    );
+
+    /* Membership grant in the foreign workspace reveals the foreign rows. */
+    withDb(srv.dbPath, db => {
+      db.prepare('insert into memberships (workspace_id, user_id, role, member_id, provenance) values (?,?,?,?,?)').run(
+        'ws-foreign-190',
+        opId,
+        'member',
+        `m_${String(opId).slice(0, 8)}_f190`,
+        'manual',
+      );
+    });
+    const runs3 = await op.get('/api/backup/restore/runs');
+    assert.equal(runs3.status, 200);
+    const ids3 = runs3.data.runs.map(r => r.id);
+    for (const id of ['rr-foreign-run-190', 'rr-boot-done-190', 'rr-instance-190']) assert.ok(ids3.includes(id), `op sees ${id} after the membership grant`);
+    assert.ok(!ids3.includes('rr-unparseable-190'), 'the unparseable run stays invisible after the grant');
+    const cur3 = await op.get('/api/backup/restore/current');
+    assert.equal(cur3.status, 200);
+    assert.equal(cur3.data.runId, 'rr-foreign-run-190', '/current serves the newest visible running row after the grant');
+  } finally {
+    await srv.stop();
+  }
+});
+
 test('89-04 history: GET /api/backup/restore/runs is capped at 50 rows, newest-first', async () => {
   const srv = await startServer();
   try {
@@ -889,7 +1021,7 @@ test('89-04 history: GET /api/backup/restore/runs is capped at 50 rows, newest-f
     withDb(srv.dbPath, db => {
       const ins = db.prepare('insert into restore_runs (id, scope, trigger, status, stage, started_at, finished_at, created_at) values (?,?,?,?,?,?,?,?)');
       for (let i = 0; i < 55; i++)
-        ins.run(`h-${String(i).padStart(2, '0')}`, '{}', 'import_new', 'done', 'done', t0 + i * 1000, t0 + i * 1000 + 100, t0 + i * 1000);
+        ins.run(`h-${String(i).padStart(2, '0')}`, '{"kind":"instance"}', 'import_new', 'done', 'done', t0 + i * 1000, t0 + i * 1000 + 100, t0 + i * 1000);
     });
     const history = await op.get('/api/backup/restore/runs');
     assert.equal(history.status, 200);

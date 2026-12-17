@@ -13625,9 +13625,25 @@ async function handleApi(req, res, url) {
     if (!(await hasInstanceRole(user.id, CAP.RESTORE_USE))) {
       return fail(res, 403, 'backupRoleRequired', 'Only a Restore Operator can watch restores');
     }
-    const row = await db.get(
-      "select id, scope, status, stage, final_name, started_at from restore_runs where status = 'running' order by created_at desc limit 1",
-    );
+    /* IN-05: the reader applies the shared fail-closed per-run visibility
+       predicate — running rows are scanned newest-first (no single-row
+       pick) and the first VISIBLE row wins (else idle). */
+    const rows = await db.all("select id, scope, status, stage, final_name, started_at from restore_runs where status = 'running' order by created_at desc");
+    const visDeps = {
+      db,
+      membershipOf,
+      isInstanceAdmin,
+      user,
+      superAccess: isInstanceAdmin(user) && SUPER_ACCESS,
+      instanceTier: 'operator',
+    };
+    let row = null;
+    for (const r of rows) {
+      if (await backupRunVisible(r.scope, visDeps)) {
+        row = r;
+        break;
+      }
+    }
     if (!row) return json(res, 200, { idle: true });
     return json(res, 200, {
       runId: row.id,
@@ -13652,8 +13668,21 @@ async function handleApi(req, res, url) {
          from restore_runs r left join users u on u.id = r.created_by
         order by r.created_at desc, r.started_at desc limit 50`,
     );
+    /* IN-05: invisible rows (foreign workspace/project scope, unparseable
+       scope) are DROPPED, never error'd (T-92-01 posture); the SQL cap,
+       projection and left-join display-name resolution are unchanged. */
+    const visDeps = {
+      db,
+      membershipOf,
+      isInstanceAdmin,
+      user,
+      superAccess: isInstanceAdmin(user) && SUPER_ACCESS,
+      instanceTier: 'operator',
+    };
+    const visible = [];
+    for (const r of rows) if (await backupRunVisible(r.scope, visDeps)) visible.push(r);
     return json(res, 200, {
-      runs: rows.map(r => {
+      runs: visible.map(r => {
         let scope = null;
         try {
           scope = JSON.parse(r.scope);

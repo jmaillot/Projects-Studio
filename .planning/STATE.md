@@ -5,16 +5,16 @@ milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 190
 current_phase_name: Campaign Close
 status: executing
-stopped_at: Completed 190-06-PLAN.md
-last_updated: "2026-12-17T10:05:11.784Z"
+stopped_at: Completed 190-07-PLAN.md
+last_updated: "2026-12-17T11:10:35.548Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 190 execution started
-state_head: b62d6f63837b4a3088505886dfeb921fa618769f
+state_head: 979edc91d7a10e1683adad2fe51ad8d354ca712e
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 24
-  completed_plans: 22
+  completed_plans: 23
 ---
 
 # STATE.md
@@ -70,8 +70,8 @@ Last activity: 2026-12-17 — Phase 190 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-12-17T10:05:11.683Z
-**Stopped at:** Completed 190-06-PLAN.md
+**Last session:** 2026-12-17T11:10:35.442Z
+**Stopped at:** Completed 190-07-PLAN.md
 **Resume file:** None
 
 - **Last action:** Phase 189 transition tail — verification passed 12/12, nyquist 0 gaps, security threats_open 0 (10/10 closed), code review 0 critical / 3 warnings / 6 info (open, non-blocking in 189-REVIEW-DISPOSITION.md), regression gate `npm test` 3809/3775/0-fail/34-skip exit 0, traceability rows added (SEC-10/MED-09/LOW-09), PROJECT.md evolved. Local commits ahead of `origin/main` (unpushed; no release tag for v3.30 yet — milestone release is Phase 190).
@@ -100,6 +100,7 @@ Last activity: 2026-12-17 — Phase 190 execution started
 | Phase 190 P04 | 24m | 3 tasks | 8 files |
 | Phase 190 P05 | 19 min | 2 tasks | 9 files |
 | Phase 190 P06 | ~18 min | 2 tasks | 4 files |
+| Phase 190 P07 | ~25 min | 2 tasks | 6 files |
 
 ## Decisions
 
@@ -141,3 +142,6 @@ Last activity: 2026-12-17 — Phase 190 execution started
 - [Phase 190]: 190-05 flipped 185/186/187 VALIDATION to validated against live evidence (89 targeted tests exit 0, cells grep-verified) and closed all 185-189 disposition ledgers to zero-open with cited fixes + rationale-backed deferrals
 - [Phase 190]: 190-05 finalized F15 (8d9d3144/ff0b2466) and F17 (d3ce327b/57e24c0e/8b9b3555) rows in the 20-row ledger as fixed with real cell names read from the test files; Campaign close traceability row stays Not started for 190-07
 - [Phase 190]: 190-06 semgrep re-sweep ran once with the local 1.189.0 binary (npx semgrep exits 1 — deviation recorded verbatim); 91 results triaged 0 fixed / 26 accepted-risk / 65 false-positive, zero findings on touched surfaces, taint-rule timeouts on server.js/actions.js disclosed as coverage caveat, not escalated
+- [Phase 190]: 190-07 release identity red-first: suite green at 3.29.14 -> npm version 3.30.0 -> observed RED (pin+heading stale) -> pin+CHANGELOG fix -> green; release commit 219748a4 is the measured D-06 candidate
+- [Phase 190]: 190-07 integrated gate ran once at 219748a4 (npm test 3825/3791/fail 0/34 skip; lint/format:check/build exit 0, rc=0); counts recorded verbatim in 190-VERIFICATION.md ## Integrated Gate for 190-08 to copy
+- [Phase 190]: 190-07 CHANGELOG: ## [3.29.15] phase-189 backfill placed above untouched ## [3.29.14] stating phase 189 shipped untagged; no 3.29.5/3.29.6 fabricated; Full-detail links limited to the three .planning files existing at the release commit

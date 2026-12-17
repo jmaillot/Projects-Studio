@@ -14567,8 +14567,15 @@ async function handleApi(req, res, url) {
       await db.tx(async scope => {
         if (backendKind === 'pg') await scope.get('select id from workspaces where id = ? for update', [ctx.ws.id]);
         const actor = await scope.get('select * from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
-        if (!actor) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
-        if (actor.role === 'owner') {
+        /* CR-04: the requireWorkspace synthetic operator (instance admin +
+           SUPER_ACCESS, no memberships row) must not be rejected here — it
+           acts through the synthesized owner actor without a memberships
+           row being created; a non-operator without a row still gets the
+           keyed 404 notAMember. */
+        const isSuper = !actor && isInstanceAdmin(ctx.user) && SUPER_ACCESS;
+        if (!actor && !isSuper) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
+        const actorRole = actor ? actor.role : 'owner';
+        if (actorRole === 'owner') {
           const n = (
             await scope.get("select count(*) as n from memberships where workspace_id = ? and role = 'owner' and user_id is not ?", [ctx.ws.id, ctx.user.id])
           ).n;
@@ -14577,7 +14584,7 @@ async function handleApi(req, res, url) {
         await scope.run('delete from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
         // TEAM-01: leaving purges the team_members authority rows too.
         await scope.run('delete from team_members where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
-        await updateDoc(ctx.ws.id, doc => stripMember(doc, actor.member_id, ctx.user.id), { scope, emit: false });
+        await updateDoc(ctx.ws.id, doc => stripMember(doc, actor?.member_id ?? null, ctx.user.id), { scope, emit: false });
       });
     } catch (err) {
       if (err?.code === 'lastOwnerLeaves') return fail(res, 409, 'lastOwnerLeaves', 'Promote someone else to owner before you leave');
@@ -14624,8 +14631,15 @@ async function handleApi(req, res, url) {
             if (n === 0) throw Object.assign(new Error('needOwner'), { code: 'needOwner' });
           }
           const aRow = await scope.get('select * from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
-          if (!aRow) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
-          if (roleRank(aRow.role) < ROLE_RANK.owner && tRow && roleRank(tRow.role) >= ROLE_RANK.admin) {
+          /* CR-04: synthetic super-access operator (no memberships row) acts
+             through the owner fallback; CR-03: the admin rank is re-enforced
+             on the FRESH actor row — a membership demoted between
+             requireWorkspace and this tx can no longer authorize the removal. */
+          const isSuper = !aRow && isInstanceAdmin(ctx.user) && SUPER_ACCESS;
+          if (!aRow && !isSuper) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
+          const actorRole = aRow ? aRow.role : 'owner';
+          if (roleRank(actorRole) < ROLE_RANK.admin) throw Object.assign(new Error('adminOnly'), { code: 'adminOnly' });
+          if (roleRank(actorRole) < ROLE_RANK.owner && tRow && roleRank(tRow.role) >= ROLE_RANK.admin) {
             throw Object.assign(new Error('ownerManagedRoles'), { code: 'ownerManagedRoles' });
           }
           await scope.run('delete from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
@@ -14637,6 +14651,7 @@ async function handleApi(req, res, url) {
         if (err?.code === 'needOwner') return fail(res, 409, 'needOwner', 'Every workspace needs an owner');
         if (err?.code === 'notAMember') return fail(res, 404, 'notAMember', 'That person is not a member of this workspace');
         if (err?.code === 'ownerManagedRoles') return fail(res, 403, 'ownerManagedRoles', 'Only an owner can manage admins and owners');
+        if (err?.code === 'adminOnly') return fail(res, 403, 'adminOnly', 'Only workspace admins can do that');
         throw err;
       }
       MCP.emit(ctx.ws.id, 'workspace-changed');
@@ -14670,16 +14685,23 @@ async function handleApi(req, res, url) {
       await db.tx(async scope => {
         if (backendKind === 'pg') await scope.get('select id from workspaces where id = ? for update', [ctx.ws.id]);
         const aRow = await scope.get('select * from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
-        if (!aRow) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
+        /* CR-04: synthetic super-access operator (no memberships row) acts
+           through the owner fallback; CR-03: the admin rank is re-enforced
+           on the FRESH actor row (demotion race between requireWorkspace
+           and this tx). */
+        const isSuper = !aRow && isInstanceAdmin(ctx.user) && SUPER_ACCESS;
+        if (!aRow && !isSuper) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
+        const actorRole = aRow ? aRow.role : 'owner';
+        if (roleRank(actorRole) < ROLE_RANK.admin) throw Object.assign(new Error('adminOnly'), { code: 'adminOnly' });
         const tRow = await scope.get('select * from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
         if (!tRow) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
         prevRole = tRow.role;
         freshNextRole = body?.role === undefined ? prevRole : String(body.role).toLowerCase();
         memberIdFallback = tRow.member_id;
-        if (roleRank(aRow.role) < ROLE_RANK.owner && roleRank(tRow.role) >= ROLE_RANK.admin) {
+        if (roleRank(actorRole) < ROLE_RANK.owner && roleRank(tRow.role) >= ROLE_RANK.admin) {
           throw Object.assign(new Error('ownerManagedRoles'), { code: 'ownerManagedRoles' });
         }
-        if (freshNextRole !== prevRole && freshNextRole === 'owner' && roleRank(aRow.role) < ROLE_RANK.owner) {
+        if (freshNextRole !== prevRole && freshNextRole === 'owner' && roleRank(actorRole) < ROLE_RANK.owner) {
           throw Object.assign(new Error('ownerTransferOnly'), { code: 'ownerTransferOnly' });
         }
         if (prevRole === 'owner' && freshNextRole !== 'owner') {
@@ -14711,6 +14733,7 @@ async function handleApi(req, res, url) {
       if (err?.code === 'notAMember') return fail(res, 404, 'notAMember', 'That person is not a member of this workspace');
       if (err?.code === 'ownerManagedRoles') return fail(res, 403, 'ownerManagedRoles', 'Only an owner can manage admins and owners');
       if (err?.code === 'ownerTransferOnly') return fail(res, 403, 'ownerTransferOnly', 'Only an owner can transfer ownership');
+      if (err?.code === 'adminOnly') return fail(res, 403, 'adminOnly', 'Only workspace admins can do that');
       throw err;
     }
     MCP.emit(ctx.ws.id, 'workspace-changed');

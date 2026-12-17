@@ -602,6 +602,57 @@ test('F15: member-route guards lock the workspace row, re-read roles in-tx and s
   );
 });
 
+/* CR-03 + CR-04 static contract (red-first). The CR-02 in-tx actor re-read
+   dropped the admin rank check (a concurrently demoted admin/member still
+   authorized member DELETE/PATCH) and rejected the requireWorkspace synthetic
+   super-access operator with a deterministic 404 notAMember. Like the race
+   cells above, the demotion cannot be interleaved over HTTP on the SQLite
+   backend, so the differential is pinned at the source: each DELETE/PATCH
+   transaction must fall back to the synthetic owner actor when the operator
+   holds no memberships row, re-enforce the admin rank on the FRESH actorRole,
+   map the keyed adminOnly refusal to 403, and leave must keep its
+   synthetic-actor no-op (stripMember null-safe). */
+test('F15: member routes keep the synthetic super-access actor and re-enforce the admin rank in-tx', () => {
+  const source = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const start = source.indexOf('  const wsLeaveMatch = pathname.match(');
+  assert.ok(start !== -1, 'the leave→member route block exists');
+  const nextRoute = source.indexOf('pathname.match(', source.indexOf('\n', source.indexOf('  const wsMemberMatch = pathname.match(')));
+  const block = source.slice(start, nextRoute === -1 ? source.length : nextRoute);
+  assert.equal(
+    (block.match(/isInstanceAdmin\(ctx\.user\) && SUPER_ACCESS/g) || []).length,
+    3,
+    'leave, DELETE and PATCH all compute the synthetic super-access actor',
+  );
+  assert.equal(
+    [...block.matchAll(/const isSuper = !aRow && isInstanceAdmin\(ctx\.user\) && SUPER_ACCESS;/g)].length,
+    2,
+    'DELETE and PATCH fall back to the synthetic actor on the fresh aRow re-read',
+  );
+  assert.ok(
+    block.includes('const isSuper = !actor && isInstanceAdmin(ctx.user) && SUPER_ACCESS;'),
+    'leave keeps its synthetic-actor fallback on the fresh actor re-read',
+  );
+  assert.equal(
+    [...block.matchAll(/const actorRole = aRow \? aRow\.role : 'owner';/g)].length,
+    2,
+    'DELETE and PATCH compute actorRole from the fresh row with the owner fallback',
+  );
+  assert.ok(block.includes("const actorRole = actor ? actor.role : 'owner';"), 'leave keeps the actorRole owner fallback');
+  assert.equal([...block.matchAll(/roleRank\(actorRole\) < ROLE_RANK\.admin/g)].length, 2, 'DELETE and PATCH re-enforce the admin rank on the fresh actor');
+  assert.equal(
+    [...block.matchAll(/throw Object\.assign\(new Error\('adminOnly'\), \{ code: 'adminOnly' \}\)/g)].length,
+    2,
+    'both member-route transactions throw the keyed adminOnly refusal',
+  );
+  assert.equal(
+    [...block.matchAll(/if \(err\?\.code === 'adminOnly'\) return fail\(res, 403, 'adminOnly', 'Only workspace admins can do that'\);/g)].length,
+    2,
+    'both catch blocks map adminOnly to the unchanged 403 response',
+  );
+  assert.equal(block.includes('roleRank(aRow.role)'), false, 'all in-tx role gates branch on actorRole (CR-03)');
+  assert.ok(block.includes('stripMember(doc, actor?.member_id ?? null, ctx.user.id)'), 'leave strips null-safely with the synthetic actor');
+});
+
 /* TEAM-01/TEAM-02 (Phase 28): the team_members authority path over HTTP.
    Runs on its own server instance — the shared suite above has already spent
    the shared server's invite-accept throttle budget. */

@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { ADMIN, inviteToken, login, signup, startServer } from './helpers/server.mjs';
+import { ADMIN, inviteToken, login, signup, startServer, withDb } from './helpers/server.mjs';
 
 const PASSWORD = 'super-password-1';
 const ACCOUNT = (name, email) => ({ name, email, password: PASSWORD });
@@ -117,6 +117,73 @@ test('super-access: a non-operator without membership still gets 404', async () 
   // outsider has no membership in ACME and is not an operator
   const res = await outsider.get('/api/workspaces/acme');
   assert.equal(res.status, 404, 'no bypass for regular users');
+});
+
+/* CR-04 regression cells (red-first): the synthetic operator actor must
+   survive the member-management routes. Before the fix the DELETE/PATCH
+   transactions rejected the operator with a keyed 404 notAMember (their
+   in-tx actor re-read found no memberships row) and /leave did the same. */
+test('super-access: the operator manages members of a workspace they hold NO membership in (PATCH and DELETE)', async () => {
+  const roster = await operator.get(`/api/workspaces/${foreignSlug}/members`);
+  assert.equal(roster.status, 200);
+  const target = (roster.data.members || []).find(m => m.email === 'super-out@test.local');
+  assert.ok(target, 'outsider listed in the foreign roster');
+  const outsiderId = target.userId;
+
+  const up = await operator.patch(`/api/workspaces/${foreignSlug}/members/${outsiderId}`, { role: 'admin' });
+  assert.equal(up.status, 200, 'operator promotes the foreign member (synthetic owner actor)');
+  assert.equal(up.data.member?.role, 'admin');
+  const back = await operator.patch(`/api/workspaces/${foreignSlug}/members/${outsiderId}`, { role: 'member' });
+  assert.equal(back.status, 200, 'operator demotes the foreign member back');
+  assert.equal(back.data.member?.role, 'member');
+
+  const removed = await operator.del(`/api/workspaces/${foreignSlug}/members/${outsiderId}`);
+  assert.equal(removed.status, 200, 'operator removes the foreign member');
+  assert.equal(removed.data.removed, true);
+
+  const after = await operator.get(`/api/workspaces/${foreignSlug}/members`);
+  assert.equal(after.status, 200);
+  assert.ok(!(after.data.members || []).some(m => m.email === 'super-out@test.local'), 'outsider gone from the roster');
+  assert.equal(
+    withDb(
+      server.dbPath,
+      db =>
+        db
+          .prepare(
+            "select count(*) as n from memberships where workspace_id = (select id from workspaces where slug = 'foreign-ws') and user_id = (select id from users where email = ?)",
+          )
+          .get(ADMIN.email).n,
+    ),
+    0,
+    'no memberships row is created for the operator',
+  );
+});
+
+test('super-access: the operator leave on a workspace they never joined is a synthetic-actor no-op', async () => {
+  const leave = await operator.post(`/api/workspaces/${foreignSlug}/leave`);
+  assert.equal(leave.status, 200, 'operator leave is a synthetic-actor no-op');
+  assert.equal(leave.data.left, true);
+
+  const entry = await operator.get(`/api/workspaces/${foreignSlug}`);
+  assert.equal(entry.status, 200, 'the foreign workspace stays intact');
+  const roster = await operator.get(`/api/workspaces/${foreignSlug}/members`);
+  assert.equal(roster.status, 200);
+  const owner = (roster.data.members || []).find(m => m.email === 'super-member@test.local');
+  assert.ok(owner, 'the real owner stays on the roster');
+  assert.equal(owner.role, 'owner');
+  assert.equal(
+    withDb(
+      server.dbPath,
+      db =>
+        db
+          .prepare(
+            "select count(*) as n from memberships where workspace_id = (select id from workspaces where slug = 'foreign-ws') and user_id = (select id from users where email = ?)",
+          )
+          .get(ADMIN.email).n,
+    ),
+    0,
+    'still no memberships row for the operator',
+  );
 });
 
 test('super-access: archived workspace — operator enters read-only, member stays out', async () => {

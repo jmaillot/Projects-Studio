@@ -303,6 +303,22 @@ async function makeRestoreOp(server, email) {
   return (await login(server.base, email, 'password-1234')).client;
 }
 
+/* WR-02 (gap closure) fixture: insert the wsId workspace row when absent and
+   grant email's user a live membership — planted workspace-scope rows stay
+   visible to a real member through the shared per-run visibility predicate
+   (src/core/backup-visibility.js). Both inserts guard on absence. */
+function grantWorkspaceMembership(server, email, wsId = 'ws-1') {
+  withDb(server.dbPath, db2 => {
+    if (!db2.prepare('select id from workspaces where id = ?').get(wsId)) {
+      db2
+        .prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)')
+        .run(wsId, `slug-${wsId}`, `WS ${wsId}`, '#000000', JSON.stringify({ data: {} }), 1, T, T, 0);
+    }
+    const userId = db2.prepare('select id from users where email = ?').get(email)?.id;
+    db2.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(wsId, userId, 'member');
+  });
+}
+
 /* A real completed local backup — the only honest way to earn a
    resolvable local archive through the route shape. */
 async function makeBackupOpAndRun(server, email, restoreOp) {
@@ -351,6 +367,7 @@ test('103-01 route golden: preview selection order — local-first beats all thr
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-src-route@test.local');
+    grantWorkspaceMembership(server, 'rop-src-route@test.local'); // WR-02: the planted ws-1 rows stay visible to a real member
     const realRun = await makeBackupOpAndRun(server, 'bop-src-route@test.local', restoreOp);
 
     /* ALL direct-db access BEFORE/AFTER the real run is done — planted

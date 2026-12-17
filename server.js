@@ -13658,6 +13658,24 @@ async function handleApi(req, res, url) {
       await auditBackupTask(user, 'restore_refused:restoreArchiveMissing');
       return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from both destinations');
     }
+    /* WR-02 (gap closure): the shared fail-closed per-run visibility check
+       BEFORE source validation/location resolution — a foreign/unparseable
+       scope answers the SAME keyed 404 as a missing row (no existence
+       oracle); instanceTier 'operator' keeps instance rows reachable so the
+       WR-04 instance gate below still fires. */
+    if (
+      !(await backupRunVisible(row.scope, {
+        db,
+        membershipOf,
+        isInstanceAdmin,
+        user,
+        superAccess: isInstanceAdmin(user) && SUPER_ACCESS,
+        instanceTier: 'operator',
+      }))
+    ) {
+      await auditBackupTask(user, 'restore_refused:restoreArchiveMissing');
+      return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from both destinations');
+    }
     /* Phase 104 (RSRC-02): explicit `source` on the query (GD-4) — validated
        against the run's mirror flags AFTER the row read and BEFORE the
        ladder (R-4; helper re-validates as the funnel-of-record). Invalid

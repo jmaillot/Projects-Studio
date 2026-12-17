@@ -230,6 +230,22 @@ function plantRows(server, rows) {
 }
 
 const LIVES_IN_S3 = 'That backup archive lives in S3 but no S3 destination is configured';
+
+/* WR-02 (gap closure) fixture: insert the wsId workspace row when absent and
+   grant email's user a live membership — planted workspace-scope rows stay
+   visible to a real member through the shared per-run visibility predicate
+   (src/core/backup-visibility.js). Both inserts guard on absence. */
+function grantWorkspaceMembership(server, email, wsId = 'ws-1') {
+  withDb(server.dbPath, db2 => {
+    if (!db2.prepare('select id from workspaces where id = ?').get(wsId)) {
+      db2
+        .prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)')
+        .run(wsId, `slug-${wsId}`, `WS ${wsId}`, '#000000', JSON.stringify({ data: {} }), 1, T, T, 0);
+    }
+    const userId = db2.prepare('select id from users where email = ?').get(email)?.id;
+    db2.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(wsId, userId, 'member');
+  });
+}
 const NOT_RECOGNIZED = 'That restore source is not recognized';
 const NO_SURVIVING_COPY = 'That backup archive has no surviving copy at the requested source';
 
@@ -258,6 +274,7 @@ test('104-01 route: preview ?source=<valid> on a flag-0 run → 400 restoreSourc
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-param-r2@test.local');
+    grantWorkspaceMembership(server, 'rop-param-r2@test.local'); // WR-02: the planted ws-1 row stays visible to a real member
     await makeBackupOpAndRun(server, 'bop-param-r2@test.local', restoreOp);
     /* ftp flag = 0 but s3 flag = 1: an explicit ftp request must refuse —
        NEVER fall through to the s3 leg despite its flag being set. */
@@ -282,6 +299,7 @@ test('104-01 route: preview ?source=bogus → 400 restoreSourceInvalid (never a 
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-param-r3@test.local');
+    grantWorkspaceMembership(server, 'rop-param-r3@test.local'); // WR-02: the planted ws-1 row stays visible to a real member
     await makeBackupOpAndRun(server, 'bop-param-r3@test.local', restoreOp);
     plantRows(server, [{ id: 'param-invalid', uploaded: 1 }]);
     const res = await restoreOp.get('/api/backup/restore/preview?runId=param-invalid&source=bogus');
@@ -304,6 +322,7 @@ test('104-01 route: preview OMITTED source → registry order re-assert (s3 wins
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-param-r4@test.local');
+    grantWorkspaceMembership(server, 'rop-param-r4@test.local'); // WR-02: the planted ws-1 rows stay visible to a real member
     await makeBackupOpAndRun(server, 'bop-param-r4@test.local', restoreOp);
     plantRows(server, [
       { id: 'param-omit-all-flags', uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 },
@@ -651,6 +670,7 @@ test('104-03 matrix: explicit s3 (flag=1, destination disabled) → keyed restor
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-param-mx@test.local');
+    grantWorkspaceMembership(server, 'rop-param-mx@test.local'); // WR-02: the planted ws-1 rows stay visible to a real member
     await makeBackupOpAndRun(server, 'bop-param-mx@test.local', restoreOp);
     /* Harness has no S3/FTP/SMB destinations — flag=1 + disabled dest is
        the GD-5 case; the route gate (flags only) passes and the HELPER

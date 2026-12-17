@@ -301,6 +301,31 @@ function insertRun(server, row) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+/* WR-02 (gap closure) fixture: insert the wsId workspace row when absent and
+   grant email's user a live membership — planted workspace-scope rows stay
+   visible to a real member through the shared per-run visibility predicate
+   (src/core/backup-visibility.js). Both inserts guard on absence. */
+function grantWorkspaceMembership(server, email, wsId = 'ws-1') {
+  withDb(server.dbPath, db => {
+    const NOW = Date.now();
+    if (!db.prepare('select id from workspaces where id = ?').get(wsId)) {
+      db.prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)').run(
+        wsId,
+        `slug-${wsId}`,
+        `WS ${wsId}`,
+        '#000000',
+        JSON.stringify({ data: {} }),
+        1,
+        NOW,
+        NOW,
+        0,
+      );
+    }
+    const userId = db.prepare('select id from users where email = ?').get(email)?.id;
+    db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(wsId, userId, 'member');
+  });
+}
+
 /* A real completed backup run via the frozen 86 surface — gives the list
    one GENUINE local archive (location 'local' must be earned, not planted). */
 async function makeBackupOpAndRun(server, email) {
@@ -965,7 +990,11 @@ test('89-03 preview: runId regex gate refuses BEFORE any row read (no oracle); u
 
     // planted row, no local file, uploaded = 0 → the honest missing refusal
     // (workspace scope — WR-04 keeps the archive-missing contract reachable
-    // by a plain restore operator below the instance tier)
+    // by a plain restore operator below the instance tier). WR-02 (gap
+    // closure): the operator gains a live ws-1 membership so the planted
+    // row stays VISIBLE and the archive-missing branch remains the subject
+    // under test (an invisible row would answer the same keyed 404).
+    grantWorkspaceMembership(server, 'rop-miss@test.local');
     insertRun(server, {
       id: 'run-gone',
       status: 'succeeded',
@@ -977,6 +1006,7 @@ test('89-03 preview: runId regex gate refuses BEFORE any row read (no oracle); u
     const gone = await restoreOp.get('/api/backup/restore/preview?runId=run-gone');
     assert.equal(gone.status, 404, `gone-both: ${JSON.stringify(gone.data)}`);
     assert.equal(gone.data.code, 'restoreArchiveMissing', 'an archive gone from both destinations is not restore-eligible (D-89-15)');
+    assert.equal(gone.data.error, 'That backup archive is gone from all destinations', 'the archive-missing branch keeps its own envelope verbatim');
     const actions = restoreAuditActions(server);
     assert.equal(actions.filter(a => a === 'restore_refused:restoreArchiveMissing').length, 2, 'both archive-missing refusals audited');
   } finally {
@@ -1031,6 +1061,86 @@ test('WR-04: preview refuses an instance-scope archive to a non-instance-admin (
     const adminPreview = await adminReader.get(`/api/backup/restore/preview?runId=${done.runId}`);
     assert.equal(adminPreview.status, 200, `the instance admin still previews the run: ${JSON.stringify(adminPreview.data)}`);
     assert.equal(adminPreview.data.scope.kind, 'instance', 'the admin sees the manifest scope — the gate is tier-scoped');
+  } finally {
+    await server.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+/* WR-02 (gap closure): the preview route now runs the row through the shared
+   fail-closed per-run visibility predicate BEFORE source validation and
+   location resolution — a foreign-workspace archive answers the SAME keyed
+   404 as a missing run (no existence oracle: the refusal message and audit
+   token are the row-missing family), the instance admin still previews it
+   (super-access), a live membership grant flips the row visible, and an
+   unparseable scope fails closed even for a member. */
+test('WR-02 (gap closure): preview refuses a foreign-workspace archive with the same keyed 404 as a missing run (no oracle), serves a real member and the admin, and fails closed on unparseable scope', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-restore-prev-wr02-'));
+  const server = await startServer({ dataDir });
+  try {
+    const restoreOp = await makeRestoreOp(server, 'rop-wr02-prev@test.local');
+    // the golden archive lands in the child server's backups dir so a VISIBLE
+    // row genuinely previews (refusal is visibility, not absence)
+    fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
+    fs.copyFileSync(tarPath(), path.join(dataDir, 'backups', RUN.filename));
+    withDb(server.dbPath, db => {
+      const NOW = Date.now();
+      db.prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)').run(
+        'ws-foreign-prev',
+        'slug-ws-foreign-prev',
+        'WS ws-foreign-prev',
+        '#000000',
+        JSON.stringify({ data: {} }),
+        1,
+        NOW,
+        NOW,
+        0,
+      );
+    });
+    insertRun(server, {
+      id: 'run-foreign-prev',
+      scope: { kind: 'workspace', id: 'ws-foreign-prev' },
+      status: 'succeeded',
+      uploaded: 0,
+      filename: RUN.filename,
+      sha256: RUN.sha256,
+      createdAt: 2100,
+    });
+
+    const refused = await restoreOp.get('/api/backup/restore/preview?runId=run-foreign-prev');
+    assert.equal(refused.status, 404, `foreign-workspace preview: ${JSON.stringify(refused.data)}`);
+    assert.equal(refused.data.code, 'restoreArchiveMissing', 'the refusal rides the row-missing key — no oracle');
+    assert.equal(refused.data.error, 'That backup archive is gone from both destinations', 'the refusal message is the byte-identical missing-row envelope');
+    assert.ok(restoreAuditActions(server).includes('restore_refused:restoreArchiveMissing'), 'the visibility refusal is audited');
+
+    const adminReader = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const adminPreview = await adminReader.get('/api/backup/restore/preview?runId=run-foreign-prev');
+    assert.equal(adminPreview.status, 200, `the admin still previews the run: ${JSON.stringify(adminPreview.data)}`);
+    assert.equal(adminPreview.data.checksum, RUN.sha256, 'the run genuinely exists — the refusal is visibility, not absence');
+
+    withDb(server.dbPath, db => {
+      const userId = db.prepare('select id from users where email = ?').get('rop-wr02-prev@test.local').id;
+      db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run('ws-foreign-prev', userId, 'member');
+    });
+    const memberPreview = await restoreOp.get('/api/backup/restore/preview?runId=run-foreign-prev');
+    assert.equal(memberPreview.status, 200, `a real member previews the same run: ${JSON.stringify(memberPreview.data)}`);
+    assert.equal(memberPreview.data.checksum, RUN.sha256, 'the member gets the same re-verified checksum');
+
+    // unparseable scope fails closed — even though the operator is now a
+    // member of ws-foreign-prev
+    insertRun(server, {
+      id: 'run-badscope-prev',
+      scope: { kind: 'workspace', id: 'ws-foreign-prev' },
+      status: 'succeeded',
+      uploaded: 0,
+      filename: RUN.filename,
+      sha256: RUN.sha256,
+      createdAt: 2200,
+    });
+    withDb(server.dbPath, db => db.prepare("update backup_runs set scope = 'not-json' where id = 'run-badscope-prev'").run());
+    const bad = await restoreOp.get('/api/backup/restore/preview?runId=run-badscope-prev');
+    assert.equal(bad.status, 404, `unparseable scope: ${JSON.stringify(bad.data)}`);
+    assert.equal(bad.data.code, 'restoreArchiveMissing', 'an unparseable scope is invisible — fail-closed parse');
   } finally {
     await server.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });

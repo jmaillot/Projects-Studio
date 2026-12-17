@@ -1,171 +1,133 @@
 ---
 phase: 190-campaign-close
-reviewed: 2026-12-17T11:55:11Z
+reviewed: 2026-12-17T17:48:06Z
 depth: standard
-files_reviewed: 21
+files_reviewed: 18
 files_reviewed_list:
+  - CHANGELOG.md
   - mcp.js
-  - package-lock.json
   - package.json
   - server.js
   - src/actions/actions.js
-  - src/core/backup-visibility.js
-  - src/core/push.js
-  - test/backup-checksum.test.mjs
+  - webhook-ssrf.js
   - test/backup-download.test.mjs
-  - test/backup-rotation-preview.test.mjs
   - test/backup-routes.test.mjs
   - test/backup-scheduler.test.mjs
-  - test/browser-push.test.mjs
   - test/mcp-ops.test.mjs
   - test/membership.test.mjs
-  - test/push-email-hygiene.test.mjs
   - test/release-identity.test.mjs
+  - test/restore-preview.test.mjs
   - test/restore-source-param.test.mjs
+  - test/restore-source-resolution.test.mjs
+  - test/restore-stat.test.mjs
   - test/settings-client.test.mjs
   - test/webhook-ssrf.test.mjs
-  - webhook-ssrf.js
 findings:
   critical: 2
-  warning: 3
-  info: 2
-  total: 7
+  warning: 1
+  info: 3
+  total: 6
 status: issues_found
 ---
 
 # Phase 190: Code Review Report
 
-**Reviewed:** 2026-12-17T11:55:11Z
+**Reviewed:** 2026-12-17T17:48:06Z
 **Depth:** standard
-**Files Reviewed:** 21
+**Files Reviewed:** 18
 **Status:** issues_found
 
 ## Summary
 
-Phase 190 is a campaign-close / review-fix sweep (F15 last-owner TOCTOU, F17 backup-run visibility predicate, 188 WR-01/02/03, D-08 push pending state, release identity sync). The changes are mostly disciplined and well pinned by tests (source-slice contract cells, pipelined-socket race cells, red-first static contracts). Two claimed closures do not fully hold:
+Reviewed the phase-190 gap-closure diff since `ddf4ca2d` (plans 190-09..190-14, HEAD `be422444`, release `v3.30.1`): F15 member-route transactions, `updateDoc` scope/emit, F17 per-run visibility on the MCP status tool and the four restore surfaces, IPv6 SSRF deny-list extensions, `pushTest` id guard, task-history `keptPosition` filtering, and the matching regression cells and 3.30.1 release identity.
 
-1. **F17 is closed on the seven planned surfaces, but not on all `backup_runs` readers.** The MCP `get_backup_status` tool — the byte-mirror of `GET /api/backup/runs/current` — was not updated with the shared visibility predicate, leaving a cross-workspace metadata leak through MCP. The REST restore list/preview/download routes also still use the old instance-tier-only filter.
-2. **F15 is only closed on SQLite.** The new in-transaction guard does not take any row lock on PostgreSQL (unlike the push-subscription route which locks `users ... for update`), so two concurrent owner departures/demotions under READ COMMITTED still both pass the count and can orphan the workspace; `updateDoc` inside those transactions also bypasses the tx scope on pg.
+Prior review findings — verified in code, not taken on trust from the SUMMARY/DISPOSITION files:
+- **CR-01 (fixed):** `get_backup_status` (`mcp.js:3201-3236`) now runs `backupRunVisible({ kind, id }, visDeps)` with `instanceTier: 'operator'` and returns the keyed `{ stage: 'idle' }` payload; the shared predicate is imported at `mcp.js:53` and `membershipOf` is wired in the tool deps.
+- **CR-02 / WR-01 (fixed as specified, but introduced two new defects — see CR-03 and CR-04):** leave/DELETE/PATCH now take the pg workspace-row lock, re-read memberships in-tx, call `updateDoc(..., { scope, emit: false })` and emit `MCP.emit` once after the outer tx resolves. The in-tx actor handling is incomplete and regresses super-access.
+- **WR-02 (fixed):** list, preview, download and stat routes all filter rows through `backupRunVisible` before source validation/location resolution with keyed audit + identical missing-row 404 envelopes; `scope` is selected on all four queries.
+- **WR-03 (fixed):** `deniedIp` adds IPv4-translated `::ffff:0:0:0/96`, Teredo `2001::/32` and local-use NAT64 `64:ff9b:1::/48`; `v6Hextets` handles embedded-IPv4 tails; the tested deny/allow matrix behaves as claimed.
+- **IN-01 (fixed):** `pushTest` extracts `el?.dataset?.id`, returns early on falsy id, and passes the guarded id to `sendTestPush`.
+- **IN-02 (fixed):** task-history `succeededAsc` selects `scope` and is filtered through the same `visibleRows` closure feeding `gfsKeptPositions`.
 
-Additional findings: the rewritten IPv6 deny-list in `webhook-ssrf.js` still allows IPv4-translated (`::ffff:0:0:0/96`), Teredo (`2001::/32`) and local-use NAT64 (`64:ff9b:1::/48`) addresses; legacy task history computes GFS `keptPosition` over unfiltered succeeded runs; `pushTest` has a null guard that does not cover its own `el.dataset.id` read.
+New defects: the CR-02 in-tx actor re-read neither re-enforces the `admin` minimum role (concurrent-demotion authorization bypass, CR-03) nor preserves the instance-admin super-access synthetic actor (deterministic 404 regression on member PATCH/DELETE, CR-04). The role validation gate also accepts `Object.prototype` keys such as `'constructor'` and returns an unkeyed 500 (WR-04). Release identity (`CHANGELOG.md` 3.30.1, `package.json` 3.30.1, tag `v3.30.1`) is consistent.
+
+## Narrative Findings (AI reviewer)
 
 ## Critical Issues
 
-### CR-01: MCP `get_backup_status` omits the shared per-run visibility predicate (F17 parity gap)
+### CR-03: In-tx actor re-read drops the `admin` minimum-role gate — concurrently demoted admin still authorizes member DELETE/PATCH
 
-**File:** `mcp.js:3201-3224`
-**Issue:** The REST run-state route `GET /api/backup/runs/current` (server.js:12581-12595) was updated with `backupRunVisible(..., instanceTier: 'operator')` so that a `BACKUP_MANAGE` holder without membership in a workspace/project receives the keyed `{ stage: 'idle' }` payload instead of foreign run state. The MCP tool `get_backup_status` — documented as the byte-mirror of that route ("D-128-1 byte-mirror") — still returns `rs.scope.{kind,id}`, `stage`, `startedAt`, and on `done` the `filename` and `sha256` to any `BACKUP_MANAGE` holder with no visibility check. Any backup operator who is not a member of the workspace/project a run belongs to can read the in-flight/completed run's scope id, archive filename and whole-archive digest over MCP, which is exactly the F17 class of cross-tenant metadata disclosure the phase claims closed.
-**Fix:**
+**File:** `server.js:14626-14630` (DELETE) and `server.js:14672-14684` (PATCH)
+**Issue:** `requireWorkspace(req, res, slug, 'admin')` (`server.js:14594`) is the only place the `admin` rank is enforced. Inside both transactions the freshly read actor row is checked only for existence (`if (!aRow) throw notAMember`) and then used solely for the owner-tier `ownerManagedRoles` and `ownerTransferOnly` gates. `roleRank(aRow.role) >= ROLE_RANK.admin` is never re-checked. Because the pre-tx awaits (`requireWorkspace`, target lookup, `readJson`) yield the event loop, an owner can PATCH the actor from `admin` to `member`/`viewer` and commit before the actor's request enters its transaction; the actor's tx then reads the fresh demoted role (`aRow.role = 'member'`), passes the owner-tier checks whenever the target is `< admin`, and proceeds:
+- DELETE (`14628`): a demoted `member`/`viewer` removes another `member`/`viewer` from the workspace (`delete from memberships` + `stripMember`).
+- PATCH (`14679-14682`): a demoted `member`/`viewer` changes another `member`/`viewer`'s role or title, and can promote them to `admin` (`freshNextRole === 'owner'` is the only role-specific refusal, so `admin`/`member`/`viewer` pass).
+This is reachable on both backends: SQLite serializes transactions on the adapter mutex and pg serializes on the workspace-row lock, but the demotion commits first and the second tx then trusts the fresh-but-insufficient role. The new static cell (`test/membership.test.mjs:576`) counts lock/re-read literals and does not catch the missing rank check.
+**Fix:** Re-enforce the `admin` rank on the fresh actor row in both transactions and map a keyed refusal in each catch block (DELETE at `14636-14641`, PATCH at `14709-14715`):
 ```js
-// mcp.js get_backup_status run(ctx)
-const rs = getRunState();
-if (!rs) return { stage: 'idle' };
-if (
-  !(await backupRunVisible(
-    { kind: rs.scope.kind, id: rs.scope.id ?? null },
-    {
-      db,
-      membershipOf,
-      isInstanceAdmin: u => !!(u && u.is_instance_admin === 1),
-      user: ctx.user,
-      superAccess: ctx.superAccess ?? (ctx.caps.isInstanceAdmin && ctx.caps.SUPER_ACCESS),
-      instanceTier: 'operator',
-    },
-  ))
-) {
-  return { stage: 'idle' }; // same keyed idle payload as REST /current
+// DELETE and PATCH, immediately after the aRow re-read, before ownerManagedRoles:
+if (roleRank(aRow.role) < ROLE_RANK.admin) {
+  throw Object.assign(new Error('adminOnly'), { code: 'adminOnly' });
 }
 ```
-
-### CR-02: F15 last-owner guard is still racy on PostgreSQL — no row lock, and the guard branches on stale pre-tx roles
-
-**File:** `server.js:14480-14590` (leave tx `14491`, DELETE tx `14531`, PATCH tx `14565`)
-**Issue:** The three member-route transactions moved `ownerCount` into `scope.get(...)`, which serializes writers on SQLite (single connection + in-process `sqliteTx` queue). On PostgreSQL (`db-adapter.mjs:733-753`, `pgTx`, default READ COMMITTED) the `select count(*) as n from memberships where workspace_id = ? and role = 'owner' and user_id is not ?` takes **no lock** on the workspace row or on any membership row. Two concurrent owner departures/demotions each see the other owner still present, both pass the count, and both commit → zero owners remain, orphaning the workspace. This is the exact invariant the F15 fix claims to restore. The push-subscription route added in the same phase explicitly recognized the pg need for `select 1 from users where id = ? for update` (server.js:9199-9202); the F15 txs have no equivalent. In addition, the guard decision still branches on the pre-tx role snapshots (`ctx.membership.role` for leave, `row.role` fetched before the tx for DELETE/PATCH) — a target concurrently promoted to/demoted from owner inside the race window bypasses or over-applies the guard even if a lock were added. The new F15 tests (`test/membership.test.mjs`) run only against SQLite and only pin the SQL source shape, so they cannot catch this.
-**Fix:** Lock a serialization anchor at the top of each member tx on pg (the row every concurrent member mutation touches), and re-read the actor/target membership roles inside the tx:
 ```js
-await db.tx(async scope => {
-  if (backendKind === 'pg') await scope.get('select id from workspaces where id = ? for update', [ctx.ws.id]);
-  const actor = await scope.get('select * from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
-  if (!actor) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
-  if (actor.role === 'owner') {
-    const n = (await scope.get(
-      "select count(*) as n from memberships where workspace_id = ? and role = 'owner' and user_id is not ?",
-      [ctx.ws.id, ctx.user.id],
-    )).n;
-    if (n === 0) throw Object.assign(new Error('lastOwnerLeaves'), { code: 'lastOwnerLeaves' });
-  }
-  ...
-});
+// both catch blocks:
+if (err?.code === 'adminOnly') return fail(res, 403, 'adminOnly', 'Only workspace admins can do that');
 ```
-Apply the same lock + in-tx role re-read to the DELETE and PATCH transactions.
+Use the fresh `aRow.role` (or the synthetic `actorRole` from CR-04) in every later gate (`ownerManagedRoles` at `14628`/`14679`, `ownerTransferOnly` at `14682`).
+
+### CR-04: In-tx actor lookup requires a real `memberships` row — breaks instance-admin super-access on member PATCH/DELETE
+
+**File:** `server.js:14626-14627` and `server.js:14672-14673` (catches at `14638`, `14711`)
+**Issue:** `requireWorkspace` synthesizes an owner membership (`role: 'owner'`, `member_id: null`, no DB row) for an instance admin with `SUPER_ACCESS` (`server.js:7883-7892`, owner-ratified "operator = owner inside"). Before this diff the member routes used `ctx.membership.role` / `ctx.membership.member_id`, so super-access member management worked. After the CR-02 change, both transactions look up only `select * from memberships where workspace_id = ? and user_id = ?` for `ctx.user.id` and throw `notAMember` when it is absent. An instance admin therefore receives `404 {"code":"notAMember","error":"That person is not a member of this workspace"}` for a target who is a workspace member.
+Reproduced against an isolated server (`startServer({})`): bootstrap admin (`owner@test.local`, `isInstanceAdmin: true`) + workspace created by a plain user + `PATCH /api/workspaces/<slug>/members/<owner-user-id>` with `{ "role": "owner" }` returns `404 notAMember` (it succeeded pre-diff via the synthetic owner). DELETE behaves identically. The leave route (`server.js:14569-14570`) also now returns `404 notAMember` when a super-access operator calls `/leave`; that is arguably acceptable but is a behavior change and should be pinned deliberately. No existing cell covers super-access member mutations (`test/super-access.test.mjs` only exercises entry, doc PUT, visibility and archive).
+**Fix:** Treat a missing actor row as the super-access synthetic owner when the caller is an instance admin with `SUPER_ACCESS` on an active workspace (`requireWorkspace` already refused archived workspaces for the synthetic actor at `admin` rank):
+```js
+// DELETE and PATCH, replacing the `if (!aRow) throw notAMember` line:
+const isSuper = !aRow && isInstanceAdmin(ctx.user) && SUPER_ACCESS;
+if (!aRow && !isSuper) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
+const actorRole = aRow ? aRow.role : 'owner';
+```
+Then use `actorRole` in the admin-rank check (CR-03), `ownerManagedRoles` and `ownerTransferOnly`. For the leave route, either synthesize the same way (deleting 0 rows and stripping by `userId`) or keep the 404 with an explicit comment/test pinning that an operator cannot "leave" a workspace they never joined. Add a behavioral cell: instance-admin PATCH/DELETE on a foreign workspace target with no memberships row for the admin.
 
 ## Warnings
 
-### WR-01: `updateDoc` inside the F15 transactions escapes the transaction scope on PostgreSQL
+### WR-04: Role validation accepts `Object.prototype` keys (`role: "constructor"`) and fails with an unkeyed 500
 
-**File:** `server.js:6278-6296` (definition), called at `server.js:14501`, `server.js:14541`, `server.js:14577`
-**Issue:** All three F15 transactions call `await updateDoc(ctx.ws.id, ...)`, and `updateDoc` uses the module-level `db.get`/`db.run` (not the `scope` handed to the tx callback). On SQLite this happens to land inside `begin immediate` because the adapter uses the same connection; on PostgreSQL the doc read and `update workspaces set doc = ...` execute on a different pooled connection, outside the checked-out tx client. Consequences: (a) the membership removal and the doc roster rewrite are not atomic — if the tx later fails to commit, the doc has already stripped the member while the membership row survives (and vice versa the doc write can fail after the membership tx would have committed); (b) `MCP.emit(workspaceId, 'workspace-changed')` fires before any commit; (c) this directly contradicts the tx comment at server.js:14485-14488 ("Only scope.get/scope.run statements run inside the tx body"). The same pattern exists on the pre-existing phase-49 MCP-site tx (server.js:8555/8566), so it is not newly introduced, but this phase added three more call sites relying on it for atomicity.
-**Fix:** Thread the tx scope into `updateDoc`, e.g. `updateDoc(workspaceId, edit, { bumpRevision = true, scope = db } = {})` and use `scope.get` / `scope.run` internally; move `MCP.emit` after the outer `db.tx` resolves (or pass a post-commit hook). Call `updateDoc(..., { scope })` from the leave/DELETE/PATCH txs.
-
-### WR-02: Residual F17-class visibility gaps remain in restore surfaces
-
-**File:** `server.js:12937-12958`, `server.js:13648-13676`, `server.js:13828-13856` (and `server.js:12398`)
-**Issue:** `GET /api/backup/restore/backups` still filters rows with the old instance-tier-only logic (`isInstanceAdmin(user) ? listed : listed.filter(r => s?.kind !== 'instance')`), and the restore preview/download/stat routes (`scope?.kind === 'instance' && !isInstanceAdmin(user)`) likewise only gate the instance tier. A `RESTORE_USE` / `BACKUP_MANAGE` holder with no membership in a workspace/project can still list foreign workspace/project backup metadata here and fetch preview data or archive bytes for a foreign workspace/project run by `runId`. Plan 190-03 explicitly scoped F17 to seven surfaces, so this is a scoped-out residual rather than a regression, but the milestone audit disposition ("F17 … fixed" / "zero confirmed findings open") overstates coverage: the named finding (`backup-runs-visible-predicate-omitted-on-non-list-readers`) literally covers these non-list readers. Either apply `backupRunVisible` here (workspace/project rows requiring membership or super-access, with the documented operator-relied behavior explicitly preserved if intentional) or record the operator-wide restore scope as an accepted, documented boundary rather than a closed finding.
-**Fix:** Apply the shared predicate on the restore list and on the row-fetch points of preview/download/stat, joining the existing keyed refusal (e.g. `restoreArchiveMissing`/`backupDownloadAdminOnly`) so no existence oracle is introduced:
+**File:** `server.js:14649` (validation) and `server.js:14677-14682` (in-tx recompute)
+**Issue:** `if (!(nextRole in ROLE_RANK))` uses the `in` operator on an object literal (`ROLE_RANK` at `server.js:424`, ordinary prototype), so `'constructor' in ROLE_RANK` and `'__proto__' in ROLE_RANK` are true. `nextRole` is lowercased, so `'constructor'` reaches the gate unchanged and passes; the PATCH tx trusts that enum check (plan comment "enum already validated pre-tx") and executes `update memberships set role = 'constructor'` at `server.js:14692`, which violates the `role in ('owner','admin','member','viewer')` CHECK constraint and surfaces an unkeyed 500. Reproduced: `PATCH .../members/<userId>` with `{ "role": "constructor" }` → `500 {"error":"Internal server error","code":"ERR_SQLITE_ERROR"}`. `roleRank('constructor')` / `ROLE_LABEL['constructor']` also resolve prototype members (truthy function), so any path that used `roleRank(body.role)` before a DB write would be worse than a 500.
+**Fix:** Use own-property tests and re-validate the fresh value inside the tx:
 ```js
-if (!(await backupRunVisible(row.scope, {
-  db, membershipOf, isInstanceAdmin, user,
-  superAccess: isInstanceAdmin(user) && SUPER_ACCESS,
-  instanceTier: 'operator',
-}))) {
-  await auditBackupTask(user, 'restore_refused:restoreArchiveMissing');
-  return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from both destinations');
-}
+// line 14649:
+if (!Object.hasOwn(ROLE_RANK, nextRole)) return fail(res, 400, 'unknownRole', 'Unknown role');
+// inside tx, after freshNextRole is computed:
+if (!Object.hasOwn(ROLE_RANK, freshNextRole)) throw Object.assign(new Error('unknownRole'), { code: 'unknownRole' });
+// PATCH catch:
+if (err?.code === 'unknownRole') return fail(res, 400, 'unknownRole', 'Unknown role');
 ```
-
-### WR-03: IPv6 deny-list accepts IPv4-translated, Teredo and local-use NAT64 shapes
-
-**File:** `webhook-ssrf.js:80-92`
-**Issue:** The rewritten numeric parser correctly blocks IPv4-mapped (`::ffff:a.b.c.d`), IPv4-compatible (`::/96`), NAT64 `64:ff9b::/96`, ULA, link/site-local, 6to4 and multicast, and verified against `ssrfOk` with an injected lookup:
-- `::ffff:0:10.0.0.1` (IPv4-translated `::ffff:0:0:0/96`, hextets `0:0:0:0:ffff:0:a00:1`) → allowed, because `embeddedV4` requires `h[4] === 0 && (h[5] === 0 || h[5] === 0xffff)` and misses `h[4] === 0xffff && h[5] === 0`;
-- `2001::1` (Teredo `2001::/32`, which embeds an IPv4 endpoint) → allowed;
-- `64:ff9b:1::a00:1` (local-use NAT64 `64:ff9b:1::/48`, RFC 8215) → allowed.
-
-These are the same "alternate spelling of denied IPv4 space" class WR-03 claims to close; `::ffff:0:10.0.0.1` in particular is a mapped-equivalent target that a stack supporting IPv4-translated addresses (or a NAT64/Teredo relay) may route to a private IPv4.
-**Fix:**
-```js
-const embeddedV4 =
-  (h[0] === 0 && h[1] === 0 && h[2] === 0 && (h[3] === 0 && h[4] === 0 && (h[5] === 0 || h[5] === 0xffff))) ||
-  (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0xffff && h[5] === 0) ||
-  (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0);
-// ...and in the prefix deny list:
-(h[0] === 0x2001 && h[1] === 0) || // Teredo 2001::/32
-(h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 1) || // local-use NAT64 64:ff9b:1::/48
-```
-Add matching cases to `test/webhook-ssrf.test.mjs`.
+Also guard `ROLE_LABEL[freshNextRole]` with `Object.hasOwn(ROLE_LABEL, freshNextRole)` (or use `roleRank(nextRole) > 0`) and add a regression cell for `{ role: 'constructor' }` → 400 `unknownRole`.
 
 ## Info
 
-### IN-01: `pushTest` null guard does not cover its own `el.dataset.id` read
+### IN-03: Pre-existing WR-01-class residual — other `db.tx` bodies still call module-level `db`/default-scope `updateDoc`
 
-**File:** `src/actions/actions.js:2792-2798`
-**Issue:** The new pending-state wrapper writes `const btn = el || null;` and guards `btn.disabled`, but immediately calls `m.sendTestPush(el.dataset.id)` unguarded. The click delegation (`src/actions/events.js:17-31`) always supplies an element today, so this is not reachable via the UI, but the defensive guard is inconsistent with the unguarded dereference (same shape in `pushEnableConfirm`, except it never reads `el` directly). If any future caller invokes `A.pushTest()` programmatically it throws inside the try and the finally restores a null-agnostic `btn`.
-**Fix:** `const id = el?.dataset?.id; if (!id) return;` before the try, or use `const btn = el; ... m.sendTestPush(el?.dataset.id)`.
+**File:** `server.js:3621-3630` (reminder claim), `server.js:8569-8572` (group-sync removal), `server.js:15301-15302`, `15350-15351`, `15399-15400` (project flag routes); `db-adapter.mjs:733-753`
+**Issue:** `pgTx` only exposes the checked-out client through the `scope` argument; module-level `db.get`/`db.run` (and `updateDoc` with its default `scope = db`) run on the pool outside the transaction (`db-adapter.mjs:792-795` documents this Pitfall 2). These pre-existing callers still use the pattern the F15 fix removed, so their transactions are not atomic on PostgreSQL. Not introduced by this diff and outside the plan's member-route scope, recorded for follow-up.
+**Fix:** Thread `scope` into `updateDoc` (and replace module `db.run` with `scope.run`) in these tx bodies, or route them through a tx-aware helper, as was done for the three F15 routes.
 
-### IN-02: Legacy task history computes `keptPosition` from unfiltered succeeded runs
+### IN-04: New F15 static contract cell is literal-count only and stayed green over CR-03/CR-04
 
-**File:** `server.js:12797-12804`
-**Issue:** `succeededAsc` (used by `gfsKeptPositions(task, succeededAsc)`) is read without the new `visibleRows` / `backupRunVisible` filter, while the rows it badges are filtered. Hidden (foreign workspace/project-scope) succeeded runs for the same `task_id` still shift the retained positions, so a visible run's `keptPosition` badge (and whether it carries a badge at all) depends on rows the caller is not allowed to see — a small side channel and an internally inconsistent projection after the F17 fix.
-**Fix:** Filter `succeededAsc` with the same predicate before calling `gfsKeptPositions`:
-```js
-const succeededAsc = (await visibleRows(await db.all(
-  "select id, scope, created_at from backup_runs where task_id = ? and status = 'succeeded' order by created_at asc, id asc",
-  [taskId],
-)));
-```
+**File:** `test/membership.test.mjs:576`
+**Issue:** The new cell slices `server.js` and counts `for update`, re-read SQL, `{ scope, emit: false }` and `MCP.emit` occurrences. It does not assert that the fresh actor rank is re-checked against `ROLE_RANK.admin`, and no test exercises the instance-admin super-access member PATCH/DELETE path, so both critical defects above passed the suite. The assertion is also brittle to comment/format edits (counts match substrings anywhere in the slice).
+**Fix:** Add behavioral cells rather than more source counting: (a) instance-admin (no membership row) PATCH/DELETE on a foreign workspace member expects 200; (b) source/behavior pin that DELETE/PATCH reject with `403 adminOnly` when the in-tx actor row is below `admin` (e.g., simulate by a demotion between `requireWorkspace` and the tx, or pin the exact `roleRank(aRow.role) < ROLE_RANK.admin` guard + `adminOnly` mapping).
+
+### IN-05: Pre-existing F17-class residual in `restore_runs` readers (`/current`, `/runs`)
+
+**File:** `server.js:13612-13657`
+**Issue:** Both routes are gated only by `CAP.RESTORE_USE` and read `restore_runs` instance-wide. `/api/backup/restore/runs` returns each row with its parsed `scope` (foreign workspace/project id), `final_name`, `archive_name`, `snapshot_run_id`, `error` and `created_by_name`; `/current` returns the newest running row's id/stage/final name. A restore operator with no membership in the affected workspace/project can read foreign restore-run metadata — the same class as the F17 `backup_runs` gaps this phase closed. Not touched by plan 190-12 (scope was the four backup-run restore surfaces).
+**Fix:** If workspace-scoped restore runs are workspace data, apply the shared per-run visibility predicate to these two routes (`backupRunVisible(r.scope, { db, membershipOf, isInstanceAdmin, user, superAccess: isInstanceAdmin(user) && SUPER_ACCESS, instanceTier: 'operator' })`, dropping invisible rows on `/runs` and answering `{ idle: true }` on `/current` when the running row is invisible), or document explicitly that restore history is an instance-operator-only view and add a test pinning that decision.
 
 ---
 
-_Reviewed: 2026-12-17T11:55:11Z_
+_Reviewed: 2026-12-17T17:48:06Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_

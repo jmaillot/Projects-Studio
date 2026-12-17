@@ -14491,13 +14491,27 @@ async function handleApi(req, res, url) {
     }
 
     if (method === 'DELETE') {
-      if (row.role === 'owner' && (await ownerCount(ctx.ws.id, target.id)) === 0) return fail(res, 409, 'needOwner', 'Every workspace needs an owner');
-      await db.tx(async () => {
-        await db.run('delete from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
-        // TEAM-01: membership is authority rows — removal purges the team set too.
-        await db.run('delete from team_members where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
-        await updateDoc(ctx.ws.id, doc => stripMember(doc, row.member_id, target.id));
-      });
+      /* F15 (owner-count-toctou): same in-transaction guard as the leave
+         route — the count and the removal serialize on the tx mutex, the
+         keyed needOwner refusal throws before any mutation and is mapped to
+         the unchanged 409 response outside db.tx. */
+      try {
+        await db.tx(async scope => {
+          if (row.role === 'owner') {
+            const n = (
+              await scope.get("select count(*) as n from memberships where workspace_id = ? and role = 'owner' and user_id is not ?", [ctx.ws.id, target.id])
+            ).n;
+            if (n === 0) throw Object.assign(new Error('needOwner'), { code: 'needOwner' });
+          }
+          await scope.run('delete from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
+          // TEAM-01: membership is authority rows — removal purges the team set too.
+          await scope.run('delete from team_members where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
+          await updateDoc(ctx.ws.id, doc => stripMember(doc, row.member_id, target.id));
+        });
+      } catch (err) {
+        if (err?.code === 'needOwner') return fail(res, 409, 'needOwner', 'Every workspace needs an owner');
+        throw err;
+      }
       logInfo(`member removed "${target.email}" from "${ctx.ws.slug}" by ${ctx.user.email}`);
       return json(res, 200, { removed: true, userId: target.id, revision: await wsRevision(ctx.ws.id) });
     }
@@ -14508,27 +14522,39 @@ async function handleApi(req, res, url) {
     if (nextRole !== row.role && nextRole === 'owner' && actorRank < ROLE_RANK.owner) {
       return fail(res, 403, 'ownerTransferOnly', 'Only an owner can transfer ownership');
     }
-    if (row.role === 'owner' && nextRole !== 'owner' && (await ownerCount(ctx.ws.id, target.id)) === 0) {
-      return fail(res, 409, 'needOwner', 'Every workspace needs an owner');
-    }
     const title = body?.title === undefined ? undefined : String(body.title).slice(0, 60);
     /* TEAM-05 (D-02): the PATCH route no longer accepts `team` — membership is
        edited only through PUT /members/:uid/teams against the authority rows. */
-    await db.tx(async () => {
-      if (nextRole !== row.role) {
-        await db.run('update memberships set role = ? where workspace_id = ? and user_id = ?', [nextRole, ctx.ws.id, target.id]);
-        /* [2026-11-07 D-49-5] The scope column is retired — the Phase 49
-           sweep cleared it; role changes no longer maintain it. */
-      }
-      await updateDoc(ctx.ws.id, async doc => {
-        // D-05 ripple: ensureMember is async now (memberIdFor goes through the facade).
-        const memberId = (await ensureMember(doc, target, nextRole)) || row.member_id;
-        const profile = (doc.data.members || []).find(m => m.id === memberId || m.userId === target.id);
-        if (!profile) return;
-        profile.role = ROLE_LABEL[nextRole] || profile.role;
-        if (title !== undefined) profile.title = title;
+    /* F15 (owner-count-toctou): the demotion guard runs inside the same
+       transaction as the role update — only when the target is an owner being
+       demoted; keyed needOwner throw before the update, mapped to the
+       unchanged 409 outside db.tx. */
+    try {
+      await db.tx(async scope => {
+        if (row.role === 'owner' && nextRole !== 'owner') {
+          const n = (
+            await scope.get("select count(*) as n from memberships where workspace_id = ? and role = 'owner' and user_id is not ?", [ctx.ws.id, target.id])
+          ).n;
+          if (n === 0) throw Object.assign(new Error('needOwner'), { code: 'needOwner' });
+        }
+        if (nextRole !== row.role) {
+          await scope.run('update memberships set role = ? where workspace_id = ? and user_id = ?', [nextRole, ctx.ws.id, target.id]);
+          /* [2026-11-07 D-49-5] The scope column is retired — the Phase 49
+             sweep cleared it; role changes no longer maintain it. */
+        }
+        await updateDoc(ctx.ws.id, async doc => {
+          // D-05 ripple: ensureMember is async now (memberIdFor goes through the facade).
+          const memberId = (await ensureMember(doc, target, nextRole)) || row.member_id;
+          const profile = (doc.data.members || []).find(m => m.id === memberId || m.userId === target.id);
+          if (!profile) return;
+          profile.role = ROLE_LABEL[nextRole] || profile.role;
+          if (title !== undefined) profile.title = title;
+        });
       });
-    });
+    } catch (err) {
+      if (err?.code === 'needOwner') return fail(res, 409, 'needOwner', 'Every workspace needs an owner');
+      throw err;
+    }
     const doc = JSON.parse((await db.get('select doc from workspaces where id = ?', [ctx.ws.id])).doc);
     if (nextRole !== row.role) logInfo(`member role ${row.role} → ${nextRole} for "${target.email}" in "${ctx.ws.slug}" by ${ctx.user.email}`);
     return json(res, 200, {

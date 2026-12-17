@@ -546,7 +546,7 @@ test('F15: the member DELETE and PATCH demotion guards count owners inside the t
   const source = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
   const start = source.indexOf('  const wsMemberMatch = pathname.match(');
   assert.ok(start !== -1, 'the member route block exists');
-  const nextRoute = source.indexOf('pathname.match(', start + 20);
+  const nextRoute = source.indexOf('pathname.match(', source.indexOf('\n', start));
   const block = source.slice(start, nextRoute === -1 ? source.length : nextRoute);
   assert.equal(block.includes('ownerCount('), false, 'no pre-tx module-level ownerCount call remains in the member routes (RED pre-fix)');
   assert.equal([...block.matchAll(/await db\.tx\(async scope => \{/g)].length, 2, 'both member-route transactions expose the tx scope');

@@ -2744,26 +2744,43 @@ A.pushEnableCancel = () => {
   S.ui.pushNaming = null;
   render();
 };
-A.pushEnableConfirm = async () => {
-  const label = $('#push-name')?.value?.trim() || '';
-  S.ui.pushNaming = null;
-  const m = await import('../core/push.js');
-  const r = await m.enablePush(label);
-  if (r.ok) toast(t('toast.pushEnabled'), { ms: 2000 });
-  else if (r.code === 'unavailable') toast(t('err.pushUnavailable'), { kind: 'err', ms: 6000 });
-  else if (r.code === 'denied')
-    m.blockedToastOnce(); // the one-time explanatory toast (D-48-4)
-  else if (r.code === 'dismissed') {
-    /* user closed the prompt — no nag, the toggle stays OFF */
+/* D-08 (Phase 190, 188-UI-REVIEW): both push buttons carry a pending state —
+   the originating button is disabled and marked aria-busy before any await
+   and restored in finally, so a slow enable/test cannot stack repeated
+   clicks (each would spend the /test budget or re-enter the permission
+   flow). */
+A.pushEnableConfirm = async el => {
+  const btn = el || null;
+  try {
+    if (btn) {
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+    }
+    const label = $('#push-name')?.value?.trim() || '';
+    S.ui.pushNaming = null;
+    const m = await import('../core/push.js');
+    const r = await m.enablePush(label);
+    if (r.ok) toast(t('toast.pushEnabled'), { ms: 2000 });
+    else if (r.code === 'unavailable') toast(t('err.pushUnavailable'), { kind: 'err', ms: 6000 });
+    else if (r.code === 'denied')
+      m.blockedToastOnce(); // the one-time explanatory toast (D-48-4)
+    else if (r.code === 'dismissed') {
+      /* user closed the prompt — no nag, the toggle stays OFF */
+    }
+    /* Phase 188 (D-03): the device-cap refusal gets its own copy — the user
+       must unregister a device manually; no eviction happens server-side. */
+    else if (r.code === 'deviceLimit') toast(t('err.pushDeviceLimit'), { kind: 'err', ms: 6000 });
+    /* 59-UAT fix: subscribe/error were silent — a failed subscription (bad key,
+       SW reject, save POST failure) gave zero feedback and looked like a dead button. */
+    else toast(t('err.pushSubscribeFailed'), { kind: 'err', ms: 6000 });
+    await refreshPushState();
+    return r;
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+    }
   }
-  /* Phase 188 (D-03): the device-cap refusal gets its own copy — the user
-     must unregister a device manually; no eviction happens server-side. */
-  else if (r.code === 'deviceLimit') toast(t('err.pushDeviceLimit'), { kind: 'err', ms: 6000 });
-  /* 59-UAT fix: subscribe/error were silent — a failed subscription (bad key,
-     SW reject, save POST failure) gave zero feedback and looked like a dead button. */
-  else toast(t('err.pushSubscribeFailed'), { kind: 'err', ms: 6000 });
-  await refreshPushState();
-  return r;
 };
 A.pushDisable = async () => {
   const m = await import('../core/push.js');
@@ -2772,13 +2789,28 @@ A.pushDisable = async () => {
   await refreshPushState();
 };
 A.pushTest = async el => {
-  const m = await import('../core/push.js');
-  const r = await m.sendTestPush(el.dataset.id);
-  if (r.ok) toast(t('toast.pushTestSent'), { ms: 2000 });
-  /* Phase 188 gap closure (IN-01): the keyed server error rides the toast —
-     a 429 tooManyAttempts budget refusal shows its own copy, not the
-     generic "test failed". */
-  else toast(r.error || t('toast.pushTestFailed'), { kind: 'err', ms: 6000 });
+  const btn = el || null;
+  try {
+    if (btn) {
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+    }
+    const m = await import('../core/push.js');
+    const r = await m.sendTestPush(el.dataset.id);
+    if (r.ok) toast(t('toast.pushTestSent'), { ms: 2000 });
+    /* Phase 188 gap closure (IN-01): the keyed server error rides the toast —
+       a 429 tooManyAttempts budget refusal shows its own copy, not the
+       generic "test failed". */
+    else toast(r.error || t('toast.pushTestFailed'), { kind: 'err', ms: 6000 });
+    /* D-08 (188-UI-REVIEW): the device list can change server-side
+       (budget spend, sweep) — re-read the push state after the toast. */
+    await refreshPushState();
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+    }
+  }
 };
 A.pushUnsub = async el => {
   const m = await import('../core/push.js');

@@ -2,7 +2,7 @@
 
 ## Milestones
 
-- 🚧 **v3.30 SEC-06+ Medium/Low Campaign** (started 2026-12-15) — close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (source `bbcac375`): 9 medium + 11 low across 5 surfaces, each with a regression test that fails without the fix. 6 phases (185–190).
+- 🚧 **v3.30 SEC-06+ Medium/Low Campaign** (started 2026-12-15) — close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (source `bbcac375`): 10 medium + 10 low across 5 surfaces, each with a regression test that fails without the fix (audit-severity correction vs the campaign labels: F15 + LOW-04 are audit-medium, MED-08 + F17 are audit-low — see the 20-row ledger in `.planning/v3.30-MILESTONE-AUDIT.md`). 6 phases (185–190).
 
 - ✅ **v3.29 Security High Fixes** (shipped 2026-12-15) — fix every confirmed finding of security audit `projects-studio-run-1` (source `bbcac375`): the 5 high findings plus all audit/review residuals, each with a regression test that fails without the fix. 6 phases (179–184), 9 plans, releases `v3.29.3` + `v3.29.4`. **Details:** [milestones/v3.29-ROADMAP.md](milestones/v3.29-ROADMAP.md)
 
@@ -25,11 +25,11 @@
   - [x] 185-01-PLAN.md — Archived-workspace gate (MED-01), projection redaction (MED-02), slim authenticate select (MED-03 slim)
   - [x] 185-02-PLAN.md — Per-key session cap + per-user API-key cap + locales (MED-03), docs MCP + EN/FR wiki lockstep
 - Phase 186: Doc-PUT + Merge Integrity
-  - [ ] 186-01-PLAN.md — Server-derived notification attribution in mergeClientDoc (MED-04), fixture reworks, VALIDATION test infra
-  - [ ] 186-02-PLAN.md — allowInviteGuests admin clamp (LOW-01), transition-scoped guest-scope invariant (LOW-02)
-  - [ ] 186-03-PLAN.md — Upload workspace-tag binding, merge/serve/unlink ownership gates + locales (LOW-03)
-  - [ ] 186-04-PLAN.md — EN/FR wiki lockstep (members-roles, notifications-inbox) + phase gate
-  - [ ] 186-05-PLAN.md — Gap closure (LOW-02): fixed-point guest-scope re-validation + subtree-preserving project restore (CR-01/CR-02)
+  - [x] 186-01-PLAN.md — Server-derived notification attribution in mergeClientDoc (MED-04), fixture reworks, VALIDATION test infra
+  - [x] 186-02-PLAN.md — allowInviteGuests admin clamp (LOW-01), transition-scoped guest-scope invariant (LOW-02)
+  - [x] 186-03-PLAN.md — Upload workspace-tag binding, merge/serve/unlink ownership gates + locales (LOW-03)
+  - [x] 186-04-PLAN.md — EN/FR wiki lockstep (members-roles, notifications-inbox) + phase gate
+  - [x] 186-05-PLAN.md — Gap closure (LOW-02): fixed-point guest-scope re-validation + subtree-preserving project restore (CR-01/CR-02)
 - Phase 187: Auth Surfaces
   - [x] 187-01-PLAN.md — Two-stage login throttle keyed on resolved account + IP budget (MED-05)
   - [x] 187-02-PLAN.md — Armed-boot operator verification gate (MED-06)

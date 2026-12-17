@@ -74,11 +74,15 @@ function deniedIp(ip) {
   if (family === 4) return deniedV4Octets(ip.split('.').map(Number));
   const h = v6Hextets(ip);
   if (!h) return true; // unparsable IPv6 — fail closed (WR-03)
-  /* Embedded IPv4: IPv4-compatible ::/96, IPv4-mapped ::ffff:0:0/96 and
+  /* Embedded IPv4: IPv4-compatible ::/96, IPv4-mapped ::ffff:0:0/96,
+     IPv4-translated ::ffff:0:0:0/96 (hextets 0:0:0:0:ffff:0, WR-03) and
      NAT64 64:ff9b::/96 all follow the IPv4 allow/deny verdict of their
-     tail — a public tail passes, a private/loopback tail denies. */
+     tail — a public tail passes, a private/loopback tail denies. Teredo
+     2001::/32 and local-use NAT64 64:ff9b:1::/48 are denied by prefix
+     below (fail-closed over the whole prefix, no tail carve-out). */
   const embeddedV4 =
     (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && (h[5] === 0 || h[5] === 0xffff)) ||
+    (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0xffff && h[5] === 0) ||
     (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0);
   if (embeddedV4) {
     return deniedV4Octets([(h[6] >> 8) & 0xff, h[6] & 0xff, (h[7] >> 8) & 0xff, h[7] & 0xff]);
@@ -88,7 +92,9 @@ function deniedIp(ip) {
     (h[0] & 0xffc0) === 0xfe80 || // link-local fe80::/10
     (h[0] & 0xffc0) === 0xfec0 || // site-local fec0::/10
     h[0] === 0x2002 || // 6to4 2002::/16
-    (h[0] & 0xff00) === 0xff00 // multicast ff00::/8
+    (h[0] & 0xff00) === 0xff00 || // multicast ff00::/8
+    (h[0] === 0x2001 && h[1] === 0) || // Teredo 2001::/32 (WR-03)
+    (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 1) // local-use NAT64 64:ff9b:1::/48 (WR-03)
   );
 }
 

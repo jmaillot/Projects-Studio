@@ -91,6 +91,9 @@ test('188 WR-03: numeric IP deny-list blocks alternate IPv6 spellings, embedded 
     '0:0:0:0:0:0:0:0', // expanded unspecified
     '::7f00:1', // IPv4-compatible (::/96) wrapping loopback
     '64:ff9b::7f00:1', // NAT64-wrapped loopback
+    '::ffff:0:10.0.0.1', // IPv4-translated (::ffff:0:0:0/96) wrapping RFC1918
+    '2001::1', // Teredo 2001::/32 (embeds an IPv4 endpoint)
+    '64:ff9b:1::a00:1', // local-use NAT64 64:ff9b:1::/48 (RFC 8215) wrapping 10.0.0.1
     'ff02::1', // IPv6 multicast
     '224.0.0.1', // IPv4 multicast
     '240.0.0.1', // reserved 240/4

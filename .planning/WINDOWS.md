@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 2
+open_count: 3
 waived_count: 6
 fixed_count: 14
-total_count: 22
-last_updated: 2026-12-17T07:20:47.191Z
+total_count: 23
+last_updated: 2026-12-17T09:02:29.815Z
 ---
 
 # Broken Windows Ledger
@@ -37,6 +37,7 @@ last_updated: 2026-12-17T07:20:47.191Z
 | 20 | 167 | deviation | scripts/qualify/audit-sc1.mjs |  | 167-09: evidence root defaults to the repo root; --evidence re-roots ALL registry source resolution (plan 167-*/evidence default honored as the batch rows registry home; documented in 167-09-SUMMARY Decisions #1) | waived | Documented-by-design flag semantics, not a defect: the --evidence repository-root override re-roots registry source resolution per the tool's own usage text (scripts/qualify/audit-sc1.mjs:856-861, header at :31), per 167-09-SUMMARY Decisions 1. | 2026-12-09T11:11:03.962Z | 2026-12-10T15:41:04.101Z |
 | 21 | 187 | deviation | server.js |  | 187-01: stage-2 account budget 10 not 5 (D-68/D-03 pinned contract); completed-2FA-login clear updated to wipe both MED-05 key stages; rotated-XFF evasion test re-pinned | open |  | 2026-12-15T21:01:01.116Z |  |
 | 22 | 190 | deviation | test/membership.test.mjs |  | F15 PATCH behavioral race replaced by invariant pin + static in-tx contract cell (bodied pipelined dispatch unobservable over HTTP, measured 200/403 x10 pre-fix) | open |  | 2026-12-17T07:20:47.191Z |  |
+| 23 | 190 | deviation | test/push-email-hygiene.test.mjs |  | WR-02 behavioral race unobservable over HTTP — pinned by red-first static in-tx contract cell (F15 precedent) | open |  | 2026-12-17T09:02:29.815Z |  |
 
 ````json
 [
@@ -323,6 +324,19 @@ last_updated: 2026-12-17T07:20:47.191Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-17T07:20:47.191Z",
+    "resolved_at": null,
+    "milestone": "v3.30"
+  },
+  {
+    "id": 23,
+    "kind": "deviation",
+    "phase": "190",
+    "file": "test/push-email-hygiene.test.mjs",
+    "line": null,
+    "description": "WR-02 behavioral race unobservable over HTTP — pinned by red-first static in-tx contract cell (F15 precedent)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-17T09:02:29.815Z",
     "resolved_at": null,
     "milestone": "v3.30"
   }

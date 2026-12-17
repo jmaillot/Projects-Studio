@@ -585,16 +585,16 @@ test('F15: member-route guards lock the workspace row, re-read roles in-tx and s
   assert.ok(ud.includes('scope.get('), 'updateDoc reads the workspace doc through the caller scope');
   assert.ok(ud.includes('scope.run('), 'updateDoc writes the workspace doc through the caller scope');
   assert.ok(ud.includes('if (emit) MCP.emit('), 'updateDoc fires MCP.emit only when emit is true');
-  assert.equal([...block.matchAll(/for update/g)].length, 3, 'all three member-route transactions (leave, DELETE, PATCH) take the pg workspace-row lock — CR-02');
+  assert.equal(
+    [...block.matchAll(/for update/g)].length,
+    3,
+    'all three member-route transactions (leave, DELETE, PATCH) take the pg workspace-row lock — CR-02',
+  );
   assert.ok(
     [...block.matchAll(/select \* from memberships where workspace_id = \? and user_id = \?/g)].length >= 5,
     'the member-route transactions re-read actor/target membership rows inside the tx (leave actor 1, DELETE target+actor 2, PATCH actor+target 2) — CR-02',
   );
-  assert.equal(
-    [...block.matchAll(/\{ scope, emit: false \}/g)].length,
-    3,
-    'all three F15 updateDoc calls ride the tx scope with the emit deferred — WR-01',
-  );
+  assert.equal([...block.matchAll(/\{ scope, emit: false \}/g)].length, 3, 'all three F15 updateDoc calls ride the tx scope with the emit deferred — WR-01');
   assert.equal(
     [...block.matchAll(/MCP\.emit\(ctx\.ws\.id, 'workspace-changed'\)/g)].length,
     3,

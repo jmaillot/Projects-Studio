@@ -3,6 +3,30 @@ phase: 190
 review: 190-REVIEW.md
 titles: json
 findings:
+  - id: CR-03
+    severity: critical
+    disposition: open
+    title: "In-tx actor re-read drops the `admin` minimum-role gate — concurrently demoted admin still authorizes member DELETE/PATCH"
+  - id: CR-04
+    severity: critical
+    disposition: open
+    title: "In-tx actor lookup requires a real `memberships` row — breaks instance-admin super-access on member PATCH/DELETE"
+  - id: WR-04
+    severity: warning
+    disposition: open
+    title: "Role validation accepts `Object.prototype` keys (`role: \"constructor\"`) and fails with an unkeyed 500"
+  - id: IN-03
+    severity: info
+    disposition: open
+    title: "Pre-existing WR-01-class residual — other `db.tx` bodies still call module-level `db`/default-scope `updateDoc`"
+  - id: IN-04
+    severity: info
+    disposition: open
+    title: "New F15 static contract cell is literal-count only and stayed green over CR-03/CR-04"
+  - id: IN-05
+    severity: info
+    disposition: open
+    title: "Pre-existing F17-class residual in `restore_runs` readers (`/current`, `/runs`)"
   - id: CR-01
     severity: critical
     disposition: fixed
@@ -31,23 +55,28 @@ findings:
     severity: info
     disposition: fixed
     title: "Legacy task history computes `keptPosition` from unfiltered succeeded runs"
-open: 0
-fixed: 7
-total: 7
-recorded: 2026-12-17T16:43:08.000Z
+open: 6
+total: 13
+recorded: 2026-12-17T17:50:51.720Z
 ---
 
 # Phase 190: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | fixed | 190-11 (4c58448c) — test/mcp-ops.test.mjs cell "CR-01: get_backup_status answers idle to a non-member operator while a foreign-workspace run is the run state" |
-| CR-02 | critical | fixed | 190-09 (b3df4f17, 3f0fff98) — test/membership.test.mjs cell "F15: member-route guards lock the workspace row, re-read roles in-tx and scope updateDoc" |
-| WR-01 | warning | fixed | 190-09 (b3df4f17, 3f0fff98) — test/membership.test.mjs cell "F15: member-route guards lock the workspace row, re-read roles in-tx and scope updateDoc" (pins the scoped updateDoc `{ scope, emit: false }` calls and the post-commit emits alongside the pg lock + in-tx re-reads) |
-| WR-02 | warning | fixed | 190-12 (dca68c3a, 05274527, 46d56052) — test/restore-preview.test.mjs cell "WR-02 (gap closure): preview refuses a foreign-workspace archive with the same keyed 404 as a missing run (no oracle), serves a real member and the admin, and fails closed on unparseable scope"; test/backup-download.test.mjs cell "WR-02 (gap closure): download refuses a foreign-workspace run with the same keyed 404 as a missing archive, and streams for a real member and the admin"; test/restore-stat.test.mjs cell "WR-02 (gap closure): stat refuses a foreign-workspace run with the same keyed 404 as a missing archive, and answers a real member"; test/backup-routes.test.mjs cell "WR-02 (gap closure): GET /api/backup/restore/backups drops foreign-workspace and unparseable-scope rows for a non-member restore operator" |
-| WR-03 | warning | fixed | 190-10 (dabd83b7) — test/webhook-ssrf.test.mjs cell "188 WR-03: numeric IP deny-list blocks alternate IPv6 spellings, embedded IPv4, multicast, reserved and malformed addresses" (denied array extended red-first with ::ffff:0:10.0.0.1, 2001::1, 64:ff9b:1::a00:1) |
-| IN-01 | info | fixed | 190-10 (9c0da407) — test/settings-client.test.mjs cell "D-08: pushEnableConfirm and pushTest disable plus aria-busy restore, and pushTest refreshes push state" (four IN-01 assertions on the pushTest slice added to this cell) |
-| IN-02 | info | fixed | 190-11 (513f0a8f) — test/backup-scheduler.test.mjs cell "IN-02: a hidden foreign succeeded run never shifts a visible run’s keptPosition" |
+| CR-03 | critical | open | - |
+| CR-04 | critical | open | - |
+| WR-04 | warning | open | - |
+| IN-03 | info | open | - |
+| IN-04 | info | open | - |
+| IN-05 | info | open | - |
+| CR-01 | critical | fixed | 190-11 (4c58448c) — test/mcp-ops.test.mjs cell "CR-01: get_backup_status answers idle to a non-member operator while a foreign-workspace run is the run state" (not in the current review) |
+| CR-02 | critical | fixed | 190-09 (b3df4f17, 3f0fff98) — test/membership.test.mjs cell "F15: member-route guards lock the workspace row, re-read roles in-tx and scope updateDoc" (not in the current review) |
+| WR-01 | warning | fixed | 190-09 (b3df4f17, 3f0fff98) — test/membership.test.mjs cell "F15: member-route guards lock the workspace row, re-read roles in-tx and scope updateDoc" (pins the scoped updateDoc `{ scope, emit: false }` calls and the post-commit emits alongside the pg lock + in-tx re-reads) (not in the current review) |
+| WR-02 | warning | fixed | 190-12 (dca68c3a, 05274527, 46d56052) — test/restore-preview.test.mjs cell "WR-02 (gap closure): preview refuses a foreign-workspace archive with the same keyed 404 as a missing run (no oracle), serves a real member and the admin, and fails closed on unparseable scope"; test/backup-download.test.mjs cell "WR-02 (gap closure): download refuses a foreign-workspace run with the same keyed 404 as a missing archive, and streams for a real member and the admin"; test/restore-stat.test.mjs cell "WR-02 (gap closure): stat refuses a foreign-workspace run with the same keyed 404 as a missing archive, and answers a real member"; test/backup-routes.test.mjs cell "WR-02 (gap closure): GET /api/backup/restore/backups drops foreign-workspace and unparseable-scope rows for a non-member restore operator" (not in the current review) |
+| WR-03 | warning | fixed | 190-10 (dabd83b7) — test/webhook-ssrf.test.mjs cell "188 WR-03: numeric IP deny-list blocks alternate IPv6 spellings, embedded IPv4, multicast, reserved and malformed addresses" (denied array extended red-first with ::ffff:0:10.0.0.1, 2001::1, 64:ff9b:1::a00:1) (not in the current review) |
+| IN-01 | info | fixed | 190-10 (9c0da407) — test/settings-client.test.mjs cell "D-08: pushEnableConfirm and pushTest disable plus aria-busy restore, and pushTest refreshes push state" (four IN-01 assertions on the pushTest slice added to this cell) (not in the current review) |
+| IN-02 | info | fixed | 190-11 (513f0a8f) — test/backup-scheduler.test.mjs cell "IN-02: a hidden foreign succeeded run never shifts a visible run’s keptPosition" (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

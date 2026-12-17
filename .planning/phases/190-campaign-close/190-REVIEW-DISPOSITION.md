@@ -5,48 +5,49 @@ titles: json
 findings:
   - id: CR-01
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "MCP `get_backup_status` omits the shared per-run visibility predicate (F17 parity gap)"
   - id: CR-02
     severity: critical
-    disposition: open
+    disposition: fixed
     title: "F15 last-owner guard is still racy on PostgreSQL — no row lock, and the guard branches on stale pre-tx roles"
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`updateDoc` inside the F15 transactions escapes the transaction scope on PostgreSQL"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Residual F17-class visibility gaps remain in restore surfaces"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "IPv6 deny-list accepts IPv4-translated, Teredo and local-use NAT64 shapes"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: fixed
     title: "`pushTest` null guard does not cover its own `el.dataset.id` read"
   - id: IN-02
     severity: info
-    disposition: open
+    disposition: fixed
     title: "Legacy task history computes `keptPosition` from unfiltered succeeded runs"
-open: 7
+open: 0
+fixed: 7
 total: 7
-recorded: 2026-12-17T11:57:32.993Z
+recorded: 2026-12-17T16:43:08.000Z
 ---
 
 # Phase 190: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | open | - |
-| CR-02 | critical | open | - |
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| IN-01 | info | open | - |
-| IN-02 | info | open | - |
+| CR-01 | critical | fixed | 190-11 (4c58448c) — test/mcp-ops.test.mjs cell "CR-01: get_backup_status answers idle to a non-member operator while a foreign-workspace run is the run state" |
+| CR-02 | critical | fixed | 190-09 (b3df4f17, 3f0fff98) — test/membership.test.mjs cell "F15: member-route guards lock the workspace row, re-read roles in-tx and scope updateDoc" |
+| WR-01 | warning | fixed | 190-09 (b3df4f17, 3f0fff98) — test/membership.test.mjs cell "F15: member-route guards lock the workspace row, re-read roles in-tx and scope updateDoc" (pins the scoped updateDoc `{ scope, emit: false }` calls and the post-commit emits alongside the pg lock + in-tx re-reads) |
+| WR-02 | warning | fixed | 190-12 (dca68c3a, 05274527, 46d56052) — test/restore-preview.test.mjs cell "WR-02 (gap closure): preview refuses a foreign-workspace archive with the same keyed 404 as a missing run (no oracle), serves a real member and the admin, and fails closed on unparseable scope"; test/backup-download.test.mjs cell "WR-02 (gap closure): download refuses a foreign-workspace run with the same keyed 404 as a missing archive, and streams for a real member and the admin"; test/restore-stat.test.mjs cell "WR-02 (gap closure): stat refuses a foreign-workspace run with the same keyed 404 as a missing archive, and answers a real member"; test/backup-routes.test.mjs cell "WR-02 (gap closure): GET /api/backup/restore/backups drops foreign-workspace and unparseable-scope rows for a non-member restore operator" |
+| WR-03 | warning | fixed | 190-10 (dabd83b7) — test/webhook-ssrf.test.mjs cell "188 WR-03: numeric IP deny-list blocks alternate IPv6 spellings, embedded IPv4, multicast, reserved and malformed addresses" (denied array extended red-first with ::ffff:0:10.0.0.1, 2001::1, 64:ff9b:1::a00:1) |
+| IN-01 | info | fixed | 190-10 (9c0da407) — test/settings-client.test.mjs cell "D-08: pushEnableConfirm and pushTest disable plus aria-busy restore, and pushTest refreshes push state" (four IN-01 assertions on the pushTest slice added to this cell) |
+| IN-02 | info | fixed | 190-11 (513f0a8f) — test/backup-scheduler.test.mjs cell "IN-02: a hidden foreign succeeded run never shifts a visible run’s keptPosition" |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

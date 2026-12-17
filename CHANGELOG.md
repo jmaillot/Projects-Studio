@@ -5,6 +5,23 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.30.0] — 2026-12-16 — v3.30 SEC-06+ Medium/Low Campaign close (phases 185–190): 20/20 confirmed findings fixed, zero confirmed findings left open
+
+- Phase 185 — MCP residual gates (SEC-06): archived-workspace freeze (MED-01), projection redaction (MED-02), session/key caps + tooManyKeys (MED-03).
+- Phase 186 — doc-PUT + merge integrity (SEC-07): server-ownership merge semantics (MED-04) and LOW-01..LOW-03 sub-tree/merge-order fixes.
+- Phase 187 — auth surfaces (SEC-08): login throttle budget repair (MED-05), verified-operator OIDC stamp (MED-06), recovery-code re-salt (LOW-04).
+- Phase 188 — push + email hygiene (SEC-09): test-send budget/deadline (MED-07), server-derived sender identity (MED-08), LOW-05..LOW-08 uniform responses, detached fan-out, SSRF screening, claim lease.
+- Phase 189 — upload retention + timer gate (SEC-10): orphan-upload sweep with fixed 24h grace (MED-09), timer permission gate with keyed 403 (LOW-09).
+- Phase 190 — campaign close: one 20-row disposition ledger (10 audit-medium + 10 audit-low) with F15 `server.js:wsLeaveMatch.owner-count-toctou` fixed by an in-transaction last-owner guard and F17 `backup-runs-visible-predicate-omitted-on-non-list-readers` fixed by a shared per-run visibility predicate (`src/core/backup-visibility.js`) across REST + MCP readers; 188 WR-01/02/03 review warnings closed red-first and D-08 push UI pending state fixed; 185/186/187 VALIDATION flipped to validated; 185–189 disposition ledgers at zero open rows; semgrep `--config auto` re-sweep evidence + 91-result triage recorded (zero findings on touched surfaces, nothing escalated); integrated gate `npm test` / `lint` / `format:check` / `build` green at the measured candidate.
+
+Full detail: [Milestone audit](.planning/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+
+## [3.29.15] — 2026-12-16 — phase 189 upload retention + timer gate (SEC-10): orphan-upload sweep and timer permission gate; backfill entry (phase 189 shipped untagged on 2026-12-16 — no separate tag was cut)
+
+- MED-09: `file-retention.mjs` orphan sweep with fixed 24h `ORPHAN_GRACE_MS` — fail-closed on corrupt workspace docs, boot + unref'd 24h interval, exact-`uploadTag` post-commit binary purge on both workspace-delete routes.
+- LOW-09: `timerStart` enforces `canSeeProject` + `projectPermFor` greater-or-equal `'Can edit'` on the stored doc project with keyed 403 `projectPermDenied` in all five locales; `timerWriteStopEntry` refuses the entry, never the close.
+- Evidence in `.planning/phases/189-upload-retention-timer-gate/`.
+
 ## [3.29.14] — 2026-12-16 — CI lint heal for v3.29.13: drop the useless `null` initializer in the WR-02 boot-gate test (no-useless-assignment, `let rogue` in test/push-email-hygiene.test.mjs) — the v3.29.13 build job went red on lint while docker-publish itself succeeded; test-only change, zero product bytes
 
 ## [3.29.13] — 2026-12-16 — phase 188 push + email hygiene (SEC-09): test-route held-send budget + device cap + send deadline (MED-07), server-derived notif sender identity (MED-08), uniform /test response + no row-deletion status oracle (LOW-05), detached fire-and-forget fan-out (LOW-06), resolved-IP SSRF screening behind the workspace gate with IPv4-mapped/CGNAT/6to4/site-local deny-list + fail-closed boot-gated fake-DNS seam (LOW-07, gap closure CR-01/WR-07/WR-02), 120 s email claim lease with clear-on-every-outcome (LOW-08), review-warning sweep WR-01..06 + IN-01..03; re-verified 16/16

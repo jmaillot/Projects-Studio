@@ -123,3 +123,9 @@ None — evidence capture and triage only; no code paths touched.
 
 - Plan 190-07: integrated gate + requirements traceability + v3.30.0 release/tag — copies this sweep's verdict (91 results, 0 escalated, D-07 not blocked).
 - Plan 190-08: milestone audit `## Semgrep Re-sweep Evidence` copies the observed numbers from these files (never predicted ones), including the disclosed taint-timeout caveat.
+
+## Self-Check: PASSED
+
+- All 4 evidence files + SUMMARY exist on disk — FOUND
+- Commits 11671381, f9bd1114, b62d6f63, 36d0370b measured via `git rev-list --count 91054854..HEAD` = 4 (2 task commits + 2 docs commits)
+- Plan diff touches only the four evidence files (task commits) plus SUMMARY/STATE/ROADMAP (docs commits)

@@ -630,8 +630,12 @@ test('F17: MCP verify_backup_checksum refuses foreign-workspace and unparseable-
     assert.equal(st.checksum_checked_at, null, `${runId}: no timestamp write either`);
   }
 
-  /* the happy tier is untouched: the instance-scope run still verifies */
-  const okRes = await callTool(opsKey, 'verify_backup_checksum', { runId: 'run_verify' });
+  /* the happy tier is untouched: an instance-scope run still verifies
+     through the same shared predicate (instanceTier 'operator'). */
+  const digest = crypto.createHash('sha256').update('f17-own-payload').digest('hex');
+  fs.writeFileSync(path.join(server.dataDir, 'backups', 'f17-own.tar.zst'), 'f17-own-payload');
+  seedRun({ id: 'run_f17_own', scope: '{"kind":"instance"}', filename: 'f17-own.tar.zst', sha256: digest });
+  const okRes = await callTool(opsKey, 'verify_backup_checksum', { runId: 'run_f17_own' });
   assert.equal(okRes.isError, false, `instance-scope verify stays open to the operator gate: ${okRes.text}`);
   assert.equal(okRes.data.ok, true);
 });

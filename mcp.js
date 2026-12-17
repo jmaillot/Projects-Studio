@@ -48,6 +48,9 @@ import { TIME_ERR, diffTimeEntries, subtreeTimeEntries, timeToday, validateTimeF
 /* [Phase 144, D-144-8] The project time model — selection and rollup are
    the shared modules; mcp.js only composes their returned buckets. */
 import { parseTimeRange, rollupTimeRows, selectProjectTimeRows } from './src/core/project-time.js';
+/* F17 (phase 190): the ONE fail-closed per-run backup visibility predicate —
+   the same module server.js runs (parity by construction, no replica). */
+import { backupRunVisible, parseRunScope } from './src/core/backup-visibility.js';
 /* [66-01] The ONE template sanitizer/funnel sink — the same module
    mergeClientDoc/normalizeDoc run; MCP-authored docs are not a trusted
    bypass for doc.templates[] either (T-66-02). */
@@ -3231,43 +3234,21 @@ export function createMcp(deps) {
           'select id, task_id, scope, checksum_ok, checksum_checked_at, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, created_at from backup_runs order by created_at desc, id desc limit 50',
         );
         const superAccess = ctx.caps.isInstanceAdmin && ctx.caps.SUPER_ACCESS;
-        /* Per-run fail-closed visibility — D-128-5: verbatim replica of REST
-           history's visible() (server.js) through the deps-injected
-           membershipOf. A run the caller cannot see is DROPPED, never error'd. */
-        const visible = async scope => {
-          if (!scope?.kind) return false;
-          if (scope.kind === 'instance') return true; // covered by the operator gate above
-          if (scope.kind === 'workspace') return superAccess || !!(await membershipOf(scope.id, ctx.user.id));
-          if (scope.kind === 'project') {
-            if (superAccess) return true;
-            for (const ws of await db.all('select id, doc from workspaces')) {
-              let doc;
-              try {
-                doc = JSON.parse(ws.doc)?.data ?? {};
-              } catch {
-                continue;
-              }
-              if ((Array.isArray(doc.projects) ? doc.projects : []).some(p => p?.id === scope.id) && (await membershipOf(ws.id, ctx.user.id))) return true;
-            }
-            return false;
-          }
-          return false;
-        };
+        /* Per-run fail-closed visibility — F17 (phase 190): the SHARED
+           predicate (src/core/backup-visibility.js) replaces the verbatim
+           replica. instanceTier 'operator': instance rows stay covered by
+           the operator gate above. Dropped, never error'd. */
+        const visDeps = { db, membershipOf, isInstanceAdmin: u => !!(u && u.is_instance_admin === 1), user: ctx.user, superAccess, instanceTier: 'operator' };
         const runs = [];
         for (const r of rows) {
-          let scope;
-          try {
-            scope = JSON.parse(r.scope);
-          } catch {
-            continue; // unparseable scope → dropped (fail-closed, like REST)
-          }
-          if (!(await visible(scope))) continue;
+          if (!(await backupRunVisible(r.scope, visDeps))) continue; // dropped, never error'd (fail-closed, like REST)
           /* T-128-02 whitelist BY CONSTRUCTION: every field named, never a row
              spread — the persisted error string, the per-destination mirror
              flags, the remote-prune / bucket / missing-blob-quality columns
              and REST's derived location/label stay server-internal. scope is
              stored JSON text — parsed here, only { kind, id } crosses the
              boundary. */
+          const scope = parseRunScope(r.scope);
           runs.push({
             id: r.id,
             taskId: r.task_id ?? null,
@@ -3296,8 +3277,25 @@ export function createMcp(deps) {
       run: async (ctx, a) => {
         if (!ctx.caps || (!ctx.caps.BACKUP_MANAGE && !ctx.caps.RESTORE_USE))
           throw toolError('Backup role required (backup_operator or restore_operator) to verify backup archives');
-        const row = await db.get('select id, sha256, filename from backup_runs where id = ?', [a.runId]);
+        const row = await db.get('select id, scope, sha256, filename from backup_runs where id = ?', [a.runId]);
         if (!row || !row.filename) throw toolError('That backup archive is gone from both destinations');
+        /* F17 (phase 190): the verify mutator enforces the SHARED per-run
+           visibility BEFORE any write — a foreign/unparseable-scope run is
+           refused keyed, joining the missing-filename guard above (no
+           existence oracle). Instance-scope rows stay visible to the
+           operator gate (instanceTier 'operator'; the result discloses only
+           ok/timestamp, D-90-11). */
+        if (
+          !(await backupRunVisible(row.scope, {
+            db,
+            membershipOf,
+            isInstanceAdmin: u => !!(u && u.is_instance_admin === 1),
+            user: ctx.user,
+            superAccess: ctx.caps.isInstanceAdmin && ctx.caps.SUPER_ACCESS,
+            instanceTier: 'operator',
+          }))
+        )
+          throw toolError('That backup archive is gone from both destinations');
         /* Local-only verify (OPS-03): the deps-injected primitive reuses
            sha256AndSize on the local file — the S3/FTP/SMB ladder is REST-only,
            never reachable from MCP. ok:false is a RESULT (200-shape), never a

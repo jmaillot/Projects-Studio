@@ -6274,13 +6274,18 @@ function stripMember(doc, memberId, userId = null) {
    bumpRevision:false is reserved for server-owned housekeeping writes that
    must not charge the revision the clients still hold (e.g. the project-scoped
    invite-accept grant, like the restart repair at the teamLink restoration) —
-   the document is still persisted under the same serialization. */
-async function updateDoc(workspaceId, edit, { bumpRevision = true } = {}) {
-  const row = await db.get('select doc from workspaces where id = ?', [workspaceId]);
+   the document is still persisted under the same serialization.
+   F15 (WR-01): `scope` threads the caller's db.tx scope (default: the module
+   db) so the doc read/write lands on the same connection as the membership
+   mutation; `emit:false` defers the workspace-changed push to the caller —
+   F15 member routes fire it themselves after the outer db.tx resolves, so
+   subscribers never see an uncommitted change. */
+async function updateDoc(workspaceId, edit, { bumpRevision = true, scope = db, emit = true } = {}) {
+  const row = await scope.get('select doc from workspaces where id = ?', [workspaceId]);
   if (!row) throw httpError(404, 'Workspace not found', 'workspaceNotFound');
   const doc = JSON.parse(row.doc);
   await edit(doc); // D-05 ripple: callbacks may be async (ensureMember facade await)
-  await db.run(
+  await scope.run(
     bumpRevision
       ? 'update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?'
       : 'update workspaces set doc = ?, updated_at = ? where id = ?',
@@ -6290,8 +6295,9 @@ async function updateDoc(workspaceId, edit, { bumpRevision = true } = {}) {
      every REST write caller rides updateDoc, so this single MCP.emit covers
      them all; individual call sites are never hooked. Fire-and-forget, AFTER
      the db.run resolved (commit boundary); the sessions registry lives in
-     mcp.js (server→mcp direction only — the no-import wall). */
-  MCP.emit(workspaceId, 'workspace-changed');
+     mcp.js (server→mcp direction only — the no-import wall). Callers inside
+     a db.tx body pass emit:false and emit after the outer tx resolves. */
+  if (emit) MCP.emit(workspaceId, 'workspace-changed');
   return doc;
 }
 
@@ -14483,13 +14489,22 @@ async function handleApi(req, res, url) {
     /* F15 (wsLeaveMatch.owner-count-toctou): the last-owner count must run
        inside the same transaction as the membership writes — a pre-tx read
        lets two concurrent owner departures both pass the guard and orphan
-       the workspace. Only scope.get/scope.run statements run inside the tx
-       body (module-level db.* reads are not serialized with it); the keyed
-       refusal is thrown before any mutation and mapped to the same 409
-       lastOwnerLeaves response outside db.tx (pushDeviceLimit precedent). */
+       the workspace. CR-02: on PostgreSQL READ COMMITTED even the in-tx
+       count is not enough — the tx first takes a pg row lock on the
+       workspace row (SQLite serializes on the adapter mutex) and re-reads
+       the actor membership, branching on the fresh role instead of the
+       pre-tx snapshot. WR-01: updateDoc rides the tx scope and the
+       workspace-changed emit is deferred until after the outer db.tx
+       resolves. Only scope.get/scope.run statements run inside the tx body;
+       the keyed refusal is thrown before any mutation and mapped to the
+       same 409 lastOwnerLeaves response outside db.tx (pushDeviceLimit
+       precedent). */
     try {
       await db.tx(async scope => {
-        if (ctx.membership.role === 'owner') {
+        if (backendKind === 'pg') await scope.get('select id from workspaces where id = ? for update', [ctx.ws.id]);
+        const actor = await scope.get('select * from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
+        if (!actor) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
+        if (actor.role === 'owner') {
           const n = (
             await scope.get("select count(*) as n from memberships where workspace_id = ? and role = 'owner' and user_id is not ?", [ctx.ws.id, ctx.user.id])
           ).n;
@@ -14498,12 +14513,14 @@ async function handleApi(req, res, url) {
         await scope.run('delete from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
         // TEAM-01: leaving purges the team_members authority rows too.
         await scope.run('delete from team_members where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
-        await updateDoc(ctx.ws.id, doc => stripMember(doc, ctx.membership.member_id, ctx.user.id));
+        await updateDoc(ctx.ws.id, doc => stripMember(doc, actor.member_id, ctx.user.id), { scope, emit: false });
       });
     } catch (err) {
       if (err?.code === 'lastOwnerLeaves') return fail(res, 409, 'lastOwnerLeaves', 'Promote someone else to owner before you leave');
+      if (err?.code === 'notAMember') return fail(res, 404, 'notAMember', 'That person is not a member of this workspace');
       throw err;
     }
+    MCP.emit(ctx.ws.id, 'workspace-changed');
     logInfo(`member left workspace "${ctx.ws.slug}": ${ctx.user.email}`);
     return json(res, 200, { left: true, nextSlug: (await membershipsOnly(ctx.user.id))[0]?.slug || null });
   }

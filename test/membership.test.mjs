@@ -562,6 +562,37 @@ test('F15: the member DELETE and PATCH demotion guards count owners inside the t
   );
 });
 
+/* F15 / CR-02 + WR-01 static contract (red-first). The review found that the
+   in-tx owner-count guards only serialize on SQLite: under pg READ COMMITTED
+   two concurrent owner removals can both pass on stale pre-tx role snapshots
+   (CR-02), and updateDoc wrote the workspace doc on a separate pooled
+   connection outside the checked-out transaction and emitted before commit
+   (WR-01). Like the PATCH race note above, no HTTP interleaving on the
+   SQLite backend can separate these trees, so the differential is pinned at
+   the source: each member-route transaction must take the pg workspace-row
+   lock, re-read the actor/target membership rows inside the transaction and
+   branch on the fresh roles, hand the tx scope to updateDoc, and fire the
+   workspace-changed emit itself after the outer db.tx resolves. */
+test('F15: member-route guards lock the workspace row, re-read roles in-tx and scope updateDoc', () => {
+  const source = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const start = source.indexOf('  const wsLeaveMatch = pathname.match(');
+  assert.ok(start !== -1, 'the F15 member-route block exists');
+  const nextRoute = source.indexOf('pathname.match(', source.indexOf('\n', source.indexOf('  const wsMemberMatch = pathname.match(')));
+  const block = source.slice(start, nextRoute === -1 ? source.length : nextRoute);
+  const ud = source.slice(source.indexOf('async function updateDoc('), source.indexOf('async function wsRevision'));
+  assert.ok(ud.includes('scope = db'), 'updateDoc accepts the caller tx scope (default db) — WR-01');
+  assert.ok(ud.includes('emit = true'), 'updateDoc exposes the emit option (default true) — WR-01');
+  assert.ok(ud.includes('scope.get('), 'updateDoc reads the workspace doc through the caller scope');
+  assert.ok(ud.includes('scope.run('), 'updateDoc writes the workspace doc through the caller scope');
+  assert.ok(ud.includes('if (emit) MCP.emit('), 'updateDoc fires MCP.emit only when emit is true');
+  assert.ok([...block.matchAll(/for update/g)].length >= 1, 'the member-route transactions take the pg workspace-row lock — CR-02');
+  assert.ok(
+    [...block.matchAll(/select \* from memberships where workspace_id = \? and user_id = \?/g)].length >= 1,
+    'the member-route transactions re-read membership rows inside the tx — CR-02',
+  );
+  assert.ok(block.includes('{ scope, emit: false }'), 'updateDoc rides the tx scope with the emit deferred — WR-01');
+});
+
 /* TEAM-01/TEAM-02 (Phase 28): the team_members authority path over HTTP.
    Runs on its own server instance — the shared suite above has already spent
    the shared server's invite-accept throttle budget. */

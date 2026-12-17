@@ -126,3 +126,59 @@ test('95-02: the purge actions clone the revoke idiom and toast the removed coun
   assert.match(a, /t\('settings\.apikeys\.purgedToast', \{ n: res\.data\.removed \}\)/, 'the toast carries the removed count (D-10)');
   assert.match(a, /S\.ui\.apiKeyPurge = null;/, 'cancel/confirm both clear the stage');
 });
+
+/* ---- Phase 190 (D-08 / 188-UI-REVIEW): push pending state ----
+   Static-slice idiom over the real actions.js (the module reads DOM
+   globals at load and the push handlers trigger render(), so no DOM
+   harness is introduced). The pins assert ORDERING and restore, not
+   token presence: pending setup before the awaited call, a finally
+   restore, and the post-toast refresh for pushTest. ---- */
+
+const actions = () => src('src/actions/actions.js');
+const actionSlice = (a, name, next) => {
+  const start = a.indexOf(`A.${name} = `);
+  const end = a.indexOf(`A.${next} = `);
+  assert.ok(start !== -1 && end > start, `the A.${name} block moved — re-pin this slice`);
+  return a.slice(start, end);
+};
+
+test('D-08: pushEnableConfirm and pushTest disable plus aria-busy restore, and pushTest refreshes push state', () => {
+  const a = actions();
+  const confirm = actionSlice(a, 'pushEnableConfirm', 'pushDisable');
+  assert.match(confirm, /A\.pushEnableConfirm = async el =>/, 'pushEnableConfirm accepts the clicked element');
+  const confirmAwait = confirm.indexOf('enablePush(');
+  assert.ok(confirmAwait !== -1, 'the enablePush call moved');
+  assert.ok(
+    confirm.indexOf('btn.disabled = true') !== -1 && confirm.indexOf('btn.disabled = true') < confirmAwait,
+    'disabled is set before the enablePush await',
+  );
+  assert.ok(
+    confirm.indexOf("setAttribute('aria-busy', 'true')") !== -1 && confirm.indexOf("setAttribute('aria-busy', 'true')") < confirmAwait,
+    'aria-busy is set before the enablePush await',
+  );
+  assert.match(
+    confirm,
+    /finally\s*\{[\s\S]*?btn\.disabled = false;[\s\S]*?removeAttribute\('aria-busy'\)/,
+    'a finally block restores disabled and drops aria-busy',
+  );
+
+  const testSlice = actionSlice(a, 'pushTest', 'pushUnsub');
+  const testAwait = testSlice.indexOf('sendTestPush(');
+  assert.ok(testAwait !== -1, 'the sendTestPush call moved');
+  assert.ok(
+    testSlice.indexOf('btn.disabled = true') !== -1 && testSlice.indexOf('btn.disabled = true') < testAwait,
+    'disabled is set before the sendTestPush await',
+  );
+  assert.ok(
+    testSlice.indexOf("setAttribute('aria-busy', 'true')") !== -1 && testSlice.indexOf("setAttribute('aria-busy', 'true')") < testAwait,
+    'aria-busy is set before the sendTestPush await',
+  );
+  assert.match(
+    testSlice,
+    /finally\s*\{[\s\S]*?btn\.disabled = false;[\s\S]*?removeAttribute\('aria-busy'\)/,
+    'a finally block restores disabled and drops aria-busy',
+  );
+  const toastAt = testSlice.indexOf('toast(');
+  assert.ok(toastAt !== -1, 'the toast call moved');
+  assert.ok(testSlice.indexOf('await refreshPushState()') > toastAt, 'pushTest awaits refreshPushState() AFTER the toast');
+});

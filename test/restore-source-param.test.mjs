@@ -514,8 +514,8 @@ test('104-02 route: verify-checksum body.source — bogus → 400 restoreSourceI
     const restoreOp = await makeRestoreOp(server, 'rop-param-vf@test.local');
     await makeBackupOpAndRun(server, 'bop-param-vf@test.local', restoreOp);
     plantRows(server, [
-      { id: 'param-vf-invalid', uploaded: 1 },
-      { id: 'param-vf-flag0', uploaded: 1, smb_uploaded: 0 },
+      { id: 'param-vf-invalid', scope: { kind: 'instance' }, uploaded: 1 },
+      { id: 'param-vf-flag0', scope: { kind: 'instance' }, uploaded: 1, smb_uploaded: 0 },
     ]);
     const bad = await restoreOp.post('/api/backup/verify-checksum', { runId: 'param-vf-invalid', source: 'bogus' });
     assert.equal(bad.status, 400, `verify bogus: ${JSON.stringify(bad.data)}`);
@@ -655,7 +655,10 @@ test('104-03 matrix: explicit s3 (flag=1, destination disabled) → keyed restor
     /* Harness has no S3/FTP/SMB destinations — flag=1 + disabled dest is
        the GD-5 case; the route gate (flags only) passes and the HELPER
        refuses. Never the default-path GONE_ALL envelope. */
-    plantRows(server, [{ id: 'param-mx-flag1-disabled', uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 }]);
+    plantRows(server, [
+      { id: 'param-mx-flag1-disabled', uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 },
+      { id: 'param-mx-flag1-disabled-vf', scope: { kind: 'instance' }, uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 },
+    ]);
     const pv = await restoreOp.get('/api/backup/restore/preview?runId=param-mx-flag1-disabled&source=s3');
     assert.equal(pv.status, 400, `preview GD-5: ${JSON.stringify(pv.data)}`);
     assert.equal(pv.data.code, 'restoreSourceNotMirrored');
@@ -663,7 +666,7 @@ test('104-03 matrix: explicit s3 (flag=1, destination disabled) → keyed restor
     const dl = await restoreOp.get('/api/backup/download?runId=param-mx-flag1-disabled&source=ftp');
     assert.equal(dl.status, 400, `download GD-5: ${JSON.stringify(dl.data)}`);
     assert.equal(dl.data.code, 'restoreSourceNotMirrored');
-    const vf = await restoreOp.post('/api/backup/verify-checksum', { runId: 'param-mx-flag1-disabled', source: 'smb' });
+    const vf = await restoreOp.post('/api/backup/verify-checksum', { runId: 'param-mx-flag1-disabled-vf', source: 'smb' });
     assert.equal(vf.status, 400, `verify GD-5: ${JSON.stringify(vf.data)}`);
     assert.equal(vf.data.code, 'restoreSourceNotMirrored');
     /* Explicit LOCAL missing: the refusal surfaces honestly — no mirror

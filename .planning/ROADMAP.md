@@ -92,11 +92,11 @@
 **Requirements**: Campaign close condition (zero confirmed findings open)
 **Success Criteria**: 1. Every finding MED-01..09 and LOW-01..09 is fixed or skipped-with-rationale at info level only. 2. Semgrep re-sweep clean on the touched surfaces. 3. Full test suite green with the campaign's regression tests included. 4. Milestone audit + release tagged and published.
 
-**Plans**: 1/8 plans executed
+**Plans**: 2/8 plans executed
 
 **Wave 1**
 - [x] 190-01-PLAN.md — 20-row disposition ledger + in-place bookkeeping reconciliation (ROADMAP/REQUIREMENTS/audit scaffold)
-- [ ] 190-02-PLAN.md — F15 red-first in-transaction last-owner guards (leave, DELETE, PATCH demotion)
+- [x] 190-02-PLAN.md — F15 red-first in-transaction last-owner guards (leave, DELETE, PATCH demotion)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 190-03-PLAN.md — F17 red-first shared fail-closed backup visibility predicate across REST and MCP readers

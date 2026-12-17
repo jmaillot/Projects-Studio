@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 1
+open_count: 2
 waived_count: 6
 fixed_count: 14
-total_count: 21
-last_updated: 2026-12-15T21:01:01.116Z
+total_count: 22
+last_updated: 2026-12-17T07:20:47.191Z
 ---
 
 # Broken Windows Ledger
@@ -36,6 +36,7 @@ last_updated: 2026-12-15T21:01:01.116Z
 | 19 | 167 | unmet-truth | .planning/milestones/v3.24-phases/163-flk-04-restore-lock-lifecycle/evidence/proof-attempts.jsonl |  | 167-09: 163 historical slot raw logs unrecoverable (0/20 recorded stdoutSha256 digests match surviving artifacts) — a real-tree audit honestly reports rawPresent:false for those 20 flk-04 slots, so 167-13 all-slots-rawPresent verify stops unless raws materialize under the flk-04 rawRoot; auditor stays strict, no manufactured green | waived | Honest strict-auditor outcome: the 163 historical slot raws are unrecoverable (0 of 20 stdoutSha256 digests match) and the sealed v3.24 evidence is append-only, so manufacturing green is forbidden. | 2026-12-09T11:11:03.962Z | 2026-12-10T15:41:04.101Z |
 | 20 | 167 | deviation | scripts/qualify/audit-sc1.mjs |  | 167-09: evidence root defaults to the repo root; --evidence re-roots ALL registry source resolution (plan 167-*/evidence default honored as the batch rows registry home; documented in 167-09-SUMMARY Decisions #1) | waived | Documented-by-design flag semantics, not a defect: the --evidence repository-root override re-roots registry source resolution per the tool's own usage text (scripts/qualify/audit-sc1.mjs:856-861, header at :31), per 167-09-SUMMARY Decisions 1. | 2026-12-09T11:11:03.962Z | 2026-12-10T15:41:04.101Z |
 | 21 | 187 | deviation | server.js |  | 187-01: stage-2 account budget 10 not 5 (D-68/D-03 pinned contract); completed-2FA-login clear updated to wipe both MED-05 key stages; rotated-XFF evasion test re-pinned | open |  | 2026-12-15T21:01:01.116Z |  |
+| 22 | 190 | deviation | test/membership.test.mjs |  | F15 PATCH behavioral race replaced by invariant pin + static in-tx contract cell (bodied pipelined dispatch unobservable over HTTP, measured 200/403 x10 pre-fix) | open |  | 2026-12-17T07:20:47.191Z |  |
 
 ````json
 [
@@ -309,6 +310,19 @@ last_updated: 2026-12-15T21:01:01.116Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-15T21:01:01.116Z",
+    "resolved_at": null,
+    "milestone": "v3.30"
+  },
+  {
+    "id": 22,
+    "kind": "deviation",
+    "phase": "190",
+    "file": "test/membership.test.mjs",
+    "line": null,
+    "description": "F15 PATCH behavioral race replaced by invariant pin + static in-tx contract cell (bodied pipelined dispatch unobservable over HTTP, measured 200/403 x10 pre-fix)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-17T07:20:47.191Z",
     "resolved_at": null,
     "milestone": "v3.30"
   }

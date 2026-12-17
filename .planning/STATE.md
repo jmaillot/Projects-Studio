@@ -5,16 +5,16 @@ milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 190
 current_phase_name: Campaign Close
 status: executing
-stopped_at: Completed 190-01-PLAN.md
-last_updated: "2026-12-17T06:48:46.594Z"
+stopped_at: Completed 190-02-PLAN.md
+last_updated: "2026-12-17T07:20:46.904Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 190 execution started
-state_head: 23de8f18b079146aa292a354ce1b2b40765dc8fd
+state_head: 4612c809707d3ea50722cf53a05c8434cada709f
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 24
-  completed_plans: 17
+  completed_plans: 18
 ---
 
 # STATE.md
@@ -28,7 +28,7 @@ progress:
 ## Current Position
 
 Phase: 190 (Campaign Close) — EXECUTING
-Plan: 2 of 8
+Plan: 4 of 8
 Status: Ready to execute
 Last activity: 2026-12-17 — Phase 190 execution started
 
@@ -70,9 +70,9 @@ Last activity: 2026-12-17 — Phase 190 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-12-17T06:48:46.494Z
-**Stopped at:** Completed 190-01-PLAN.md
-**Resume file:** .planning/phases/190-campaign-close/190-01-SUMMARY.md
+**Last session:** 2026-12-17T07:19:52.821Z
+**Stopped at:** Completed 190-02-PLAN.md
+**Resume file:** .planning/phases/190-campaign-close/190-02-SUMMARY.md
 
 - **Last action:** Phase 189 transition tail — verification passed 12/12, nyquist 0 gaps, security threats_open 0 (10/10 closed), code review 0 critical / 3 warnings / 6 info (open, non-blocking in 189-REVIEW-DISPOSITION.md), regression gate `npm test` 3809/3775/0-fail/34-skip exit 0, traceability rows added (SEC-10/MED-09/LOW-09), PROJECT.md evolved. Local commits ahead of `origin/main` (unpushed; no release tag for v3.30 yet — milestone release is Phase 190).
 - **Next action:** Discuss/plan Phase 190 — Campaign Close (integrated gate over phases 185–189, disposition reconciliation, zero confirmed findings open, semgrep re-sweep, milestone audit + release); no CONTEXT.md/phase directory yet.
@@ -95,6 +95,7 @@ Last activity: 2026-12-17 — Phase 190 execution started
 | Phase 189 P189-01 | 14m | 3 tasks | 5 files |
 | Phase 189 P02 | 26m | 3 tasks | 7 files |
 | Phase 190 P01 | 4 min | 3 tasks | 3 files |
+| Phase 190 P02 | 28 min | 2 tasks | 2 files |
 
 ## Decisions
 
@@ -125,3 +126,6 @@ Last activity: 2026-12-17 — Phase 190 execution started
 - [Phase 190]: Ledger mapping note doctrine: audit severity (MED-08 low, LOW-04 medium, F15 medium, F17 low) lives in the 20-row ledger + mapping notes only — requirement IDs never renumbered
 - [Phase 190]: F15/F17 ledger rows stay open targeting plans 190-02/190-03; campaign close traceability row flips only in plan 190-07
 - [Phase 190]: v3.30 severity accounting corrected to 10 medium + 10 low (audit-severity correction, not audit-evidence change)
+- [Phase 190]: F15 race delivery: single-write pipelined raw-socket pair (pipePair) — separate-socket Promise.all serializes handlers in separate macrotasks on SQLite (measured 200/409 pre-fix); pipelined pair reproduces 200/200 + zero owners deterministically
+- [Phase 190]: F15 PATCH×PATCH behavioral race is unobservable over HTTP (bodied pipelined dispatch deferred until previous body stream consumed; measured 200/403 x10 pre-fix) — covered by behavioral invariant pin + red-first static in-tx contract cell
+- [Phase 190]: F15 keyed refusals throw inside db.tx and map outside (lastOwnerLeaves/needOwner unchanged), mirroring the WR-02 pushDeviceLimit precedent; pre-tx ownerCount sites at server.js:8552/8637 flagged out-of-scope for backlog

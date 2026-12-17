@@ -5,6 +5,18 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.30.2] — 2026-12-17 — phase 190 review round 2 (v3.30 campaign close): 190-REVIEW findings CR-03, CR-04, WR-04, IN-03, IN-04, IN-05, CR-05, IN-06 fixed — re-release of the v3.30.1 close surface
+
+- CR-03 + CR-04 (plan 190-15): member DELETE/PATCH transactions re-enforce the admin rank on the fresh actor (keyed adminOnly → 403) and preserve the instance-admin synthetic owner actor across leave/DELETE/PATCH without creating membership rows.
+- WR-04 + IN-04 (plan 190-15): role validation is own-property only (Object.hasOwn on ROLE_RANK/ROLE_LABEL) with keyed 400 unknownRole; behavioral super-access cells and a red-first static contract cell pin the authority guards.
+- IN-03 (plan 190-16): the five remaining pre-existing db.tx bodies (reminder claim, group-sync removal, project PATCH/member POST/DELETE) thread the tx scope into scope.run and updateDoc and emit workspace-changed only after commit.
+- IN-05 (plan 190-16): restore /current and /runs apply the shared fail-closed per-run visibility predicate (backupRunVisible, operator tier), dropping foreign/unparseable rows and scanning running rows newest-first for the first visible one.
+- CR-05 (plan 190-18): restore /current and /runs keep an initiating operator's own run visible (created_by === user.id) even when its stored source scope is foreign, while other users' foreign rows stay invisible.
+- IN-06 (plan 190-18): the stale team_members removal, livePair upsert and operator-promotion SSO group-sync db.tx bodies thread the tx scope into scope.run so paired writes and audit rows commit or roll back atomically.
+- Corrections: 190-REVIEW round 2 opened 8 findings (CR-03, CR-04, WR-04, IN-03, IN-04, IN-05, CR-05, IN-06) against the v3.30.1 close; all eight are fixed by plans 190-15, 190-16, 190-18 (190-REVIEW-DISPOSITION.md, 0 open / 15 fixed).
+
+Full detail: [Milestone audit](.planning/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+
 ## [3.30.1] — 2026-12-17 — phase 190 gap closure (v3.30 campaign close): 190-REVIEW findings CR-01, CR-02, WR-01..03, IN-01, IN-02 fixed and 190-VERIFICATION gaps closed — re-release of the v3.30 close surface
 
 - CR-02 + WR-01 (plan 190-09): F15 member-route transactions take a PostgreSQL workspace row lock and re-read actor/target membership roles inside the transaction; updateDoc accepts a transaction scope with post-commit MCP.emit.

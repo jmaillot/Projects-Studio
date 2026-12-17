@@ -73,6 +73,6 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 | SEC-10 (MED-09, LOW-09) | 189 | Complete |
 | MED-09 | 189 | Complete |
 | LOW-09 | 189 | Complete |
-| Campaign close | 190 | Not started |
+| Campaign close | 190 | Complete |
 
 **Ledger mapping note (phase 190, 20 rows = 10 audit-medium + 10 audit-low):** Requirement IDs are stable and not renumbered — the campaign labels were assigned by campaign sequence, not audit severity. MED-08 corresponds to the audit finding at **low** severity, and LOW-04 corresponds to the audit finding at **medium** severity; the two phase-190 ledger rows F15 (audit medium) and F17 (audit low) live in `.planning/v3.30-MILESTONE-AUDIT.md` alongside the 18 MED/LOW rows. Audit severity is recorded in the ledger and this note only — never by renaming an ID.

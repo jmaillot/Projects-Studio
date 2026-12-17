@@ -5,6 +5,16 @@ All notable changes to Projects Studio are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.30.1] — 2026-12-17 — phase 190 gap closure (v3.30 campaign close): 190-REVIEW findings CR-01, CR-02, WR-01..03, IN-01, IN-02 fixed and 190-VERIFICATION gaps closed — re-release of the v3.30 close surface
+
+- CR-02 + WR-01 (plan 190-09): F15 member-route transactions take a PostgreSQL workspace row lock and re-read actor/target membership roles inside the transaction; updateDoc accepts a transaction scope with post-commit MCP.emit.
+- CR-01 + IN-02 (plan 190-11): MCP get_backup_status applies the shared per-run visibility predicate (keyed idle on invisible runs); legacy task-history keptPosition is computed over visibility-filtered succeeded runs.
+- WR-03 + IN-01 (plan 190-10): deniedIp denies IPv4-translated, Teredo and local-use NAT64 shapes; pushTest extracts and guards its own dataset id before the pending-state try.
+- WR-02 (plan 190-12): restore list, preview, download and stat enforce the shared fail-closed per-run visibility predicate with red-first regression cells.
+- Corrections: 190-VERIFICATION (gaps_found 33/36) and 190-REVIEW superseded the v3.30.0 close statement; the 20-row campaign ledger stays 20/20 fixed and the 7 phase-review findings are fixed (190-REVIEW-DISPOSITION.md).
+
+Full detail: [Milestone audit](.planning/v3.30-MILESTONE-AUDIT.md), [ROADMAP](.planning/ROADMAP.md), [REQUIREMENTS](.planning/REQUIREMENTS.md).
+
 ## [3.30.0] — 2026-12-16 — v3.30 SEC-06+ Medium/Low Campaign close (phases 185–190): 20/20 confirmed findings fixed, zero confirmed findings left open
 
 - Phase 185 — MCP residual gates (SEC-06): archived-workspace freeze (MED-01), projection redaction (MED-02), session/key caps + tooManyKeys (MED-03).

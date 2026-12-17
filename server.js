@@ -96,6 +96,9 @@ import { formatPayload, truncateToCap } from './webhook-formats.js';
    same pure module mergeClientDoc and normalizeDoc run below (T-65-11
    discipline: one validator, several call sites). */
 import { normalizeTemplatesData } from './src/core/templates.js';
+/* F17 (phase 190): the ONE fail-closed per-run backup visibility predicate —
+   shared with mcp.js, deps injected so there is no circular import. */
+import { backupRunVisible } from './src/core/backup-visibility.js';
 /* Phase 135 (135-02): the wiki site at /wiki/ — the 135-01 engine wired
    into the live server. Pure helpers live in wiki-site.js; the glue
    (cache, routes) is the branch added below, before serveStatic. */
@@ -12604,6 +12607,12 @@ async function handleApi(req, res, url) {
     if (!(await hasInstanceRole(user.id, CAP.BACKUP_MANAGE)) && !(await hasInstanceRole(user.id, CAP.RESTORE_USE))) {
       return fail(res, 403, 'backupManageRequired', 'Only a Backup Operator can read backup history');
     }
+    /* F17 (phase 190): the shared fail-closed per-run visibility predicate's
+       deps — ONE object for BOTH history surfaces below (unified ?all=1 and
+       the legacy manual/task branches), so the two projections cannot drift.
+       instanceTier: 'admin' pins the WR-02/WR-04 posture: instance-scope
+       rows stay instance-admin-only on the metadata views. */
+    const runVisDeps = { db, membershipOf, isInstanceAdmin, user, superAccess: isInstanceAdmin(user) && SUPER_ACCESS, instanceTier: 'admin' };
     /* Phase 92 (D-05): the ?all=1 unified cross-task history variant.
        Branched FIRST — every line of the legacy parse below is untouched
        (byte-identity pinned by the golden fixture test; D-05 grep gate:
@@ -12651,39 +12660,10 @@ async function handleApi(req, res, url) {
           order by created_at desc, id desc limit ? offset ?`,
         [...params, limit, offset],
       );
-      const superAccess = isInstanceAdmin(user) && SUPER_ACCESS;
-      /* Per-run fail-closed visibility (T-92-01). */
-      const visible = async r => {
-        let scope = null;
-        try {
-          scope = JSON.parse(r.scope);
-        } catch {
-          return false;
-        }
-        if (!scope?.kind) return false;
-        /* WR-04 (phase 179): the instance tier is NOT covered by the operator
-           gate — a restore_operator (RESTORE_USE only) passes that gate, but
-           the download route still refuses them the archive
-           (backupDownloadAdminOnly), so the metadata view must not be wider
-           than the byte view (T-90-02 parity). Same posture as
-           legacyVisibleRows below: dropped, never error'd. */
-        if (scope.kind === 'instance') return isInstanceAdmin(user);
-        if (scope.kind === 'workspace') return superAccess || !!(await membershipOf(scope.id, user.id));
-        if (scope.kind === 'project') {
-          if (superAccess) return true;
-          for (const ws of await db.all('select id, doc from workspaces')) {
-            let doc;
-            try {
-              doc = JSON.parse(ws.doc)?.data ?? {};
-            } catch {
-              continue;
-            }
-            if ((Array.isArray(doc.projects) ? doc.projects : []).some(p => p?.id === scope.id) && (await membershipOf(ws.id, user.id))) return true;
-          }
-          return false;
-        }
-        return false;
-      };
+      /* F17 (phase 190): the per-run fail-closed visibility closure moved to
+         the shared module (src/core/backup-visibility.js) verbatim — the
+         call below applies it through runVisDeps (WR-04 instance tier
+         pinned by instanceTier: 'admin'). */
       /* UAT 2026-11-27 owner rename: the run label leads with the TASK NAME
          for task-scoped rows — one batched name lookup (fail-open: a task
          deleted after the run degrades to the Phase-92 instance-scope shape,
@@ -12691,7 +12671,7 @@ async function handleApi(req, res, url) {
       const taskNames = new Map((await db.all('select id, name from backup_tasks')).map(t => [t.id, t.name]));
       const out = [];
       for (const r of rows) {
-        if (!(await visible(r))) continue; // dropped, never error'd
+        if (!(await backupRunVisible(r.scope, runVisDeps))) continue; // dropped, never error'd
         let scope = null;
         try {
           scope = JSON.parse(r.scope);
@@ -12746,18 +12726,17 @@ async function handleApi(req, res, url) {
        backupDownloadAdminOnly download refusal. Dropped, never error'd
        (the T-92-01 posture). The raw scope JSON stays INTERNAL (D-14
        projection contract) — historyChrome strips it before publishing. */
-    const legacyVisibleRows = rows => {
-      if (isInstanceAdmin(user)) return rows;
-      return rows.filter(r => {
-        let s = null;
-        try {
-          s = JSON.parse(r.scope);
-        } catch {
-          /* unparseable scope → not provably instance-tier — same posture
-             as the download gate, which refuses only kind === 'instance' */
-        }
-        return s?.kind !== 'instance';
-      });
+    /* F17 (phase 190): the legacy history reads run the SAME shared
+       fail-closed predicate as the ?all=1 branch above — the old
+       legacyVisibleRows only dropped instance rows, leaking foreign
+       workspace/project run metadata (and unparseable scopes) to any
+       instance-role holder without membership (the F17 finding). Dropped,
+       never error'd (the T-92-01 posture); the historyChrome
+       scope-stripping below is untouched. */
+    const visibleRows = async rows => {
+      const out = [];
+      for (const r of rows) if (await backupRunVisible(r.scope, runVisDeps)) out.push(r);
+      return out;
     };
     const historyChrome = rows =>
       rows.map(r => {
@@ -12777,7 +12756,7 @@ async function handleApi(req, res, url) {
       const rows = await db.all(
         'select id, task_id, scope, uploaded, ftp_uploaded, smb_uploaded, remote_pruned, checksum_ok, checksum_checked_at, missing_blob_count, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at from backup_runs where task_id is null order by created_at desc, id desc limit 50',
       );
-      return json(res, 200, { runs: historyChrome(legacyVisibleRows(rows)) });
+      return json(res, 200, { runs: historyChrome(await visibleRows(rows)) });
     }
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(taskId)) return fail(res, 404, 'taskNotFound', 'That backup task does not exist');
     const task = await db.get('select id, retention_daily, retention_weekly, retention_monthly, retention_yearly from backup_tasks where id = ?', [taskId]);
@@ -12802,7 +12781,7 @@ async function handleApi(req, res, url) {
       [taskId],
     );
     return json(res, 200, {
-      runs: historyChrome(legacyVisibleRows(rows)).map(r => {
+      runs: historyChrome(await visibleRows(rows)).map(r => {
         const kp = kept?.get(r.id);
         return kp ? { ...r, keptPosition: kp } : r;
       }),

@@ -1,8 +1,11 @@
 # Milestones
 
-## v3.30 SEC-06+ Medium/Low Campaign (Shipped: 2026-12-16 — v3.30.0; gap closure v3.30.1 shipped 2026-12-17; review round 2 v3.30.2 shipped 2026-12-17)
+## v3.30 SEC-06+ Medium/Low Campaign (Shipped: 2026-12-17; v3.30.0 2026-12-16, gap closure v3.30.1 + review round 2 v3.30.2 shipped 2026-12-17)
+**Phases completed:** 6 phases (185–190), 34 plans (24 at v3.30.0 + 6 gap-closure plans 190-09..190-14 + 4 post-v3.30.1 review plans 190-15..190-18), 52 tasks
 
-**Phases completed:** 6 phases (185–190), 24 plans at v3.30.0 + 6 gap-closure plans 190-09..190-14 + 4 post-v3.30.1 review plans 190-15..190-18 (34 total; gap closure v3.30.1 shipped 2026-12-17; review round 2 v3.30.2 shipped 2026-12-17)
+**Closeout:** override_closeout — init.manager reported phases 185–189 verification digests `stale` at close (covered source moved after their verifications through later phases and review rounds); phase 190 verified passed 15/15 at v3.30.2 and the whole shipped surface was re-verified at the final tree; owner chose proceed-anyway.
+
+**Known verification overrides:** 0 newly acknowledged, 51 carried forward from a prior close (see STATE.md Deferred Items).
 
 **Key accomplishments:**
 - **185 — MCP residual gates (SEC-06):** archived-workspace MCP freeze parity with the REST funnel (MED-01), `redactDoc` parity on the `list_activity` / `list_notifications` / `list_labels` projections (MED-02), session-registry document retention ended + session/API-key caps (MED-03) — `test/mcp-residual-gates.test.mjs`.

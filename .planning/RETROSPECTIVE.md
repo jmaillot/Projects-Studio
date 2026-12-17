@@ -1013,6 +1013,51 @@
 - Sessions: ~3 days (2026-12-10 → 12-12), five executor waves via delegation (isolation degraded to `none` on fork-base divergence — plans ran sequentially by choice, not conflict).
 - Notable: 22 plans, one gate run (two executions for the D-14 fix), zero product bytes after Phase 172.
 
+## Milestone: v3.30 — SEC-06+ Medium/Low Campaign
+
+**Shipped:** 2026-12-17 (releases v3.30.0, v3.30.1, v3.30.2)
+**Phases:** 6 (185–190) | **Plans:** 34 | **Tasks:** 52
+
+### What Was Built
+
+- Closed the 20 remaining confirmed medium/low findings of security audit `projects-studio-run-1` (10 audit-medium + 10 audit-low, audit-severity corrected with stable IDs): MCP residual gates (SEC-06), doc-PUT/merge integrity (SEC-07), auth surfaces (SEC-08), push/email hygiene (SEC-09), upload retention + timer gate (SEC-10) — each fixed red-first with named regression tests.
+- Phase 190 Campaign Close: 20-row disposition ledger 20/20 `fixed`, F15 in-transaction last-owner guards, F17 shared fail-closed per-run backup visibility predicate, 185/186/187 VALIDATION flipped to `validated`, whole-repo semgrep re-sweep triaged, integrated gate and releases.
+- Post-ship verification and two code-review rounds raised 7 findings (v3.30.1) and 8 findings (v3.30.2); all 15 fixed red-first by plans 190-09..190-18. Disposition ledger closed 0 open / 15 fixed.
+- Releases: annotated tags `v3.30.0`, `v3.30.1`, `v3.30.2` by explicit SHA; `docker-publish` success confirmed for each (run-level e2e cancellations/failures recorded verbatim).
+
+### What Worked
+
+- Red-first regression cells for every finding (and for every review round-2 finding) kept fixes falsifiable and made the disposition ledger auditable cell-by-cell.
+- Verification-then-review-then-gap-closure loop caught real defects after v3.30.0 and v3.30.1; re-shipping as new patch tags (never moving old tags) preserved an honest release history.
+- Explicit-SHA tagging plus the re-runnable release verify script (`v3.30.2 release verified`) kept release identity and package/lock/CHANGELOG/pin in lockstep.
+- Whole-repo semgrep triage (0 fixed / 26 accepted-risk / 65 false-positive, zero on touched surfaces) and knip one-shot audit gave a bounded, documented close.
+
+### What Was Inefficient
+
+- Three release cuts for one milestone (v3.30.0, v3.30.1, v3.30.2) — the first close was premature (190-VERIFICATION returned 33/36 gaps_found and 8 review rounds followed). Running the verifier and code review before cutting the first release would have saved two release cycles.
+- Full `npm test` gate takes ~10 minutes and produced transient port-collision/stream-timing flakes; each red required targeted reruns to prove transience before re-running the gate.
+- Phase 185–189 verification digests staled through later shared-file edits, forcing an override closeout over phases that were verified passed at execution time.
+
+### Patterns Established
+
+- 20-row disposition ledger + mapping-note doctrine: audit severity lives in the ledger, requirement IDs never renumbered.
+- Round-2 review dispositions cite fixing plan, real short SHA, test file and exact regression cell.
+- Release sequence: release-identity red-first commit → one integrated gate at candidate → `.planning`-only seal commit → push main → explicit-SHA annotated tag → `docker-publish` confirmation.
+- Pre-close audit (`audit-open`) + knip/semgrep one-shot audits triaged with zero actionable items.
+
+### Key Lessons
+
+- Verify and review BEFORE the release commit: v3.30.0 was tagged on a tree that verification then found 3 must-have gaps in, and two review rounds followed.
+- `.planning`-only closure-record pushes are exempt from retagging; never retag/reuse an existing version to carry late fixes — cut a new patch tag.
+- With shared `server.js`/`mcp.js`, per-phase verification digests stale structurally — verify the final phase and audit the final tree, or record the override explicitly at close.
+- Disposition ledgers must stay at zero open rows before closing a milestone; the fresh review surfaces new line ranges when files move.
+
+### Cost Observations
+
+- Model mix: planner/reviewer on deepseek (combo/deepseek-v4-1), executor waves on glm (inferhub/combo/glm-5-3-flash) per hybrid GSD × T3 mapping; waves executed sequentially on `main` (no worktrees).
+- Sessions: 2026-12-15 → 2026-12-17 (~3 days across execution, two review rounds, release waves, and milestone close).
+- Notable: 34 plans + 3 releases + 2 review rounds; final gate at v3.30.2 candidate 6e8b208c = 3840 tests / 3806 pass / 0 fail / 34 skipped, exit 0; lint/format/build exit 0.
+
 ## Cross-Milestone Trends
 
 
@@ -1020,6 +1065,7 @@
 
 | Milestone | Sessions | Phases | Key Change |
 |-----------|----------|--------|------------|
+| v3.30 SEC-06+ Medium/Low Campaign | ~3 days | 6 | override_closeout (185–189 digests stale at close; 190 verified 15/15 at v3.30.2, owner proceed-anyway; 0 newly acknowledged, 51 carried forward). Closed 20/20 audit ledger findings + 15/15 review dispositions across v3.30.0/.1/.2 (three release cycles prompted by post-ship verification + 2 review rounds). Final gate 3840/3806/0/34 at 6e8b208c. |
 | v3.27 Everything Carried | ~3 days | 5 | Audit-first closeout (tech_debt verdict, 0 blockers) + retroactive Nyquist 4/5 compliant with byte-freeze honored. Seal-economics ladder kept the milestone to one gate re-freeze (one D-14 halt + fix batch). Gate green at predicted==observed 3648/3614/0/34. All debt rows acknowledged at close — nothing open after the seal. |
 | v3.26 Fix the Candidates | 1 day | 3 | Verified closeout with audit-first path (5/5 seams, 4/4 reqs); post-release patch (v3.26.1) staled 2 digests → re-verified honestly at close; two verifier digest-computation failures caught by the `verification.fingerprint` verb (third consecutive milestone). Gate re-frozen at observed==predicted 3576/3542/0/34. |
 | v3.22 Wiki UX Gaps & Flake Chase | 2 days | 6 | Verified closeout — the four verification-carried phases (148-151) were retroactively verified by parallel verifiers at close after the owner chose verify-first over override; all six passed with tool-computed digests. Audit found one real test-only defect (the D-89 fork-probe silo) — repaired, smoke-proven against committed call sites, and recorded verdict-preservingly in three VERIFICATION files. First milestone with an owner adjudication recorded as a structured VERIFICATION override (the main-run D-89 red). |
@@ -1041,6 +1087,7 @@
 
 | Milestone | Tests | Coverage | Zero-Dep Additions |
 |-----------|-------|----------|-------------------|
+| v3.30 SEC-06+ Medium/Low Campaign | 3840 node:test (was 3721) | 20-finding disposition ledger + F15/F17 race/visibility pins, MCP residual gates, doc-PUT/merge integrity, two-stage login throttle, push/email hygiene, upload retention + timer gate, review round-1/2 regression cells (15 findings), semgrep triage evidence | 0 |
 | v3.27 Everything Carried | 3648 node:test (was 3576) | server-authoritative timer suite (guarded start/stop/switch, abandoned retirement, admission-policy tri-state read), per-route token-gate pins (19 source + 7 live, falsifying fixture + prettier reflow witness), FLK-03 13-cell fresh evidence ledger, byte-identity seals (1,273 files) | 0 |
 | v3.13 Sweep Fix & Picker Design | 2829 node:test | sweep throw path (UPDATE-then-INSERT both windows, guarded record + guarded notify), D-06 overlap ×20 isolated, picker aria/keyboard contract, `.pk` cascade guards in both themes, three-tab column parity | 0 |
 | v2.7 Installable App (PWA) | 1809 node:test + e2e (banner matrix) | sw.js sha256 + call-site contract pins, PNG IHDR dimension/alpha contract, manifest field freeze, banner DOM/cooldown/boundary suite (real-build entry-delta gate), fixture-locale auto-ship proof | 0 |

@@ -463,17 +463,40 @@ async function makeRestoreOp(server, email) {
   return (await login(server.base, email, 'password-1234')).client;
 }
 
-const seedRun = (srv, { id, taskId, trigger = 'scheduled', status = 'succeeded', createdAt }) =>
-  withDb(srv.dbPath, db =>
-    db
+/* F17 (phase 190) fixture: one LIVE membership row for email in the boot
+   workspace. Seeded workspace-scope run rows are visible to an operator
+   only as a real member — fixture updates grant real memberships, never
+   weakened assertions. */
+const grantBootMembership = (srv, email) =>
+  withDb(srv.dbPath, db => {
+    const wsId = db.prepare('select id from workspaces limit 1').get()?.id;
+    const userId = db.prepare('select id from users where email = ?').get(email)?.id;
+    db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(wsId, userId, 'member');
+    return wsId;
+  });
+
+/* F17 (phase 190): the default seeded scope is a VALID workspace scope on
+   the boot workspace (previously the kind-less '{}' placeholder, which the
+   shared fail-closed visibility predicate drops). Explicit scopes override —
+   strings are stored raw (unparseable-scope fixtures). */
+const seedRun = (srv, { id, taskId, trigger = 'scheduled', status = 'succeeded', createdAt, scope } = {}) =>
+  withDb(srv.dbPath, db => {
+    const raw =
+      scope === undefined
+        ? JSON.stringify({ kind: 'workspace', id: db.prepare('select id from workspaces limit 1').get()?.id })
+        : typeof scope === 'string'
+          ? scope
+          : JSON.stringify(scope);
+    return db
       .prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at) values (?,?,?,?,?,?,?)')
-      .run(id, taskId, '{}', trigger, status, createdAt, createdAt),
-  );
+      .run(id, taskId, raw, trigger, status, createdAt, createdAt);
+  });
 
 test('GET /api/backup/runs?taskId= returns the task runs newest-first capped at 50 (D-14)', async () => {
   const server = await startServer({ env: { BACKUP_TEST_TOKEN: BACKUP_TOKEN } });
   try {
     const op = await makeBackupOp(server, 'op-history@test.local');
+    grantBootMembership(server, 'op-history@test.local'); // F17: the seeded workspace-scope rows are visible to a real member
     const created = await op.post('/api/backup/tasks', { name: 'History', scope: { kind: 'instance' }, cron: '0 3 * * *' });
     const id = created.data.task.id;
     const base = 1_700_000_000_000;
@@ -505,11 +528,13 @@ test('history read gate: RESTORE_USE-only holder reads; non-holder gets keyed 40
   const server = await startServer({ env: { BACKUP_TEST_TOKEN: BACKUP_TOKEN } });
   try {
     const op = await makeBackupOp(server, 'op-gate@test.local');
+    grantBootMembership(server, 'op-gate@test.local'); // F17: real membership for the seeded workspace-scope row
     const created = await op.post('/api/backup/tasks', { name: 'Gated', scope: { kind: 'instance' }, cron: '0 3 * * *' });
     const id = created.data.task.id;
     seedRun(server, { id: 'hist-gate-1', taskId: id, createdAt: Date.now() });
 
     const ro = await makeRestoreOp(server, 'ro-history@test.local');
+    grantBootMembership(server, 'ro-history@test.local'); // F17: same membership for the restore-operator read
     const ok = await ro.get(`/api/backup/runs?taskId=${id}`);
     assert.equal(ok.status, 200, 'RESTORE_USE-only holder may read (D-33-7)');
     assert.equal(ok.data.runs.length, 1);
@@ -534,6 +559,7 @@ test('taskId=manual lists the manual Run-now archives (task_id NULL, D-11); the 
   const server = await startServer({ env: { BACKUP_TEST_TOKEN: BACKUP_TOKEN } });
   try {
     const op = await makeBackupOp(server, 'op-manualq@test.local');
+    grantBootMembership(server, 'op-manualq@test.local'); // F17: the seeded manual rows carry a valid workspace scope
     seedRun(server, { id: 'man-1', taskId: null, trigger: 'manual', createdAt: 1_700_000_000_000 });
     seedRun(server, { id: 'man-2', taskId: null, trigger: 'manual', createdAt: 1_700_000_050_000 });
 
@@ -547,6 +573,35 @@ test('taskId=manual lists the manual Run-now archives (task_id NULL, D-11); the 
     const cur = await op.get('/api/backup/runs/current');
     assert.equal(cur.status, 200);
     assert.equal(cur.data.stage, 'idle');
+  } finally {
+    await server.stop();
+  }
+});
+
+/* ---------- F17 (phase 190): legacy task history enforces per-run visibility ----------
+   Red-first: pre-fix `legacyVisibleRows` only drops instance rows, so a
+   backup_operator reads foreign-workspace and unparseable-scope run rows
+   of a task they hold BACKUP_MANAGE for. The shared fail-closed predicate
+   (src/core/backup-visibility.js) drops them. */
+test('F17: task history hides foreign-workspace and unparseable-scope run rows', async () => {
+  const server = await startServer({ env: { BACKUP_TEST_TOKEN: BACKUP_TOKEN } });
+  try {
+    const op = await makeBackupOp(server, 'op-f17-hist@test.local');
+    const wsId = grantBootMembership(server, 'op-f17-hist@test.local');
+    assert.ok(wsId, 'the boot workspace exists (fixture sanity)');
+    const created = await op.post('/api/backup/tasks', { name: 'F17 History', scope: { kind: 'instance' }, cron: '0 3 * * *' });
+    const id = created.data.task.id;
+    seedRun(server, { id: 'f17-own', taskId: id, createdAt: 1_700_000_000_000 }); // own workspace (default scope)
+    seedRun(server, { id: 'f17-foreign', taskId: id, createdAt: 1_700_000_010_000, scope: { kind: 'workspace', id: 'ws_foreign' } });
+    seedRun(server, { id: 'f17-broken', taskId: id, createdAt: 1_700_000_020_000, scope: 'not-json' });
+
+    const res = await op.get(`/api/backup/runs?taskId=${id}`);
+    assert.equal(res.status, 200);
+    const ids = res.data.runs.map(r => r.id);
+    assert.deepEqual(ids, ['f17-own'], 'only the own-workspace row is visible (newest first)');
+    assert.ok(!ids.includes('f17-foreign'), 'the foreign-workspace run is DROPPED, never error’d');
+    assert.ok(!ids.includes('f17-broken'), 'the unparseable-scope run is DROPPED (fail-closed)');
+    for (const r of res.data.runs) assert.ok(!('scope' in r), 'the raw scope JSON stays INTERNAL (D-14 projection contract)');
   } finally {
     await server.stop();
   }

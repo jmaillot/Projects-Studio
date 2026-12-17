@@ -67,6 +67,16 @@ async function makeBackupOp(server, email) {
 
 const adminClient = async server => (await login(server.base, ADMIN.email, ADMIN.password)).client;
 
+/* F17 (phase 190) fixture: one LIVE membership row for email in the boot
+   workspace — seeded workspace-scope run rows are visible to a real member. */
+const grantBootMembership = (srv, email) =>
+  withDb(srv.dbPath, db => {
+    const wsId = db.prepare('select id from workspaces limit 1').get()?.id;
+    const userId = db.prepare('select id from users where email = ?').get(email)?.id;
+    db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(wsId, userId, 'member');
+    return wsId;
+  });
+
 /* The binary download needs the RAW response (headers + bytes) — the harness
    client JSON-parses, which is wrong for an archive body. Same-origin is not
    required for non-browser clients (sameOrigin passes without an Origin
@@ -135,8 +145,9 @@ test('operator + workspace run → 200 stream with the stored filename, byte-ide
   const server = await startServer({ dataDir });
   try {
     const op = await makeBackupOp(server, 'op-dl@test.local');
+    const wsId = grantBootMembership(server, 'op-dl@test.local'); // F17: the history read sees the run only as a real member
     const bytes = writeArchive(dataDir);
-    const runId = insertRun(server, { scope: { kind: 'workspace', id: 'w1' }, uploaded: 0, sha: shaOf(bytes) });
+    const runId = insertRun(server, { scope: { kind: 'workspace', id: wsId }, uploaded: 0, sha: shaOf(bytes) });
 
     const res = await rawGet(server, op.cookie(), runId);
     assert.equal(res.status, 200, `download failed: ${res.status}`);
@@ -157,6 +168,32 @@ test('operator + workspace run → 200 stream with the stored filename, byte-ide
     assert.ok(row, 'the run is in the manual history');
     assert.equal(row.location, 'local', 'the server derived location from run-row truth + fs membership (D-89-14)');
     assert.ok(!('scope' in row), 'the raw scope JSON stays unprojected (D-14 projection contract — the instance tier is enforced server-side)');
+  } finally {
+    await server.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+/* ---------- F17 (phase 190): manual history enforces per-run visibility ----------
+   Red-first: pre-fix the legacy filter only drops instance rows, so a
+   backup_operator reads a foreign-workspace manual run row. The shared
+   fail-closed predicate (src/core/backup-visibility.js) drops it. */
+test('F17: manual history hides foreign-workspace run rows', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-backup-download-'));
+  const server = await startServer({ dataDir });
+  try {
+    const op = await makeBackupOp(server, 'op-f17-dl@test.local');
+    const wsId = grantBootMembership(server, 'op-f17-dl@test.local');
+    assert.ok(wsId, 'the boot workspace exists (fixture sanity)');
+    const ownId = insertRun(server, { scope: { kind: 'workspace', id: wsId }, uploaded: 0 });
+    const foreignId = insertRun(server, { scope: { kind: 'workspace', id: 'ws_foreign' }, uploaded: 0 });
+
+    const res = await op.get('/api/backup/runs?taskId=manual');
+    assert.equal(res.status, 200);
+    const ids = res.data.runs.map(r => r.id);
+    assert.ok(ids.includes(ownId), 'the own-workspace run is visible to its member');
+    assert.ok(!ids.includes(foreignId), 'the foreign-workspace run is DROPPED, never error’d');
+    for (const r of res.data.runs) assert.ok(!('scope' in r), 'the raw scope JSON stays unprojected (D-14)');
   } finally {
     await server.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });

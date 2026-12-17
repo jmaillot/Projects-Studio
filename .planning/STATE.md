@@ -2,18 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v3.30
 current_phase: 190
-current_phase_name: campaign-close
-status: complete
-stopped_at: Phase 190 verified — v3.30 shipped (release v3.30.0)
-last_updated: "2026-12-17T15:07:06.772Z"
-last_activity: 2026-12-16
-last_activity_desc: Phase 190 Campaign Close verified — v3.30 shipped, release v3.30.0
-state_head: f39d775dbd28a96b0aa0be7a940c367c080c2e1b
+current_phase_name: Campaign Close
+status: in_progress
+stopped_at: Phase 190 gap closure — bookkeeping complete, v3.30.1 release pending (190-14)
+last_updated: "2026-12-17T16:52:00.000Z"
+last_activity: 2026-12-17
+last_activity_desc: Phase 190 gap closure — 190-09..190-13 complete, v3.30.1 release pending
+state_head: 045e6ae7d5a187954dd33072a8ec2b7854f250c0
 progress:
   total_phases: 6
   completed_phases: 6
   total_plans: 30
-  completed_plans: 24
+  completed_plans: 29
 milestone_name: SEC-06+ Medium/Low Campaign
 ---
 
@@ -27,10 +27,10 @@ milestone_name: SEC-06+ Medium/Low Campaign
 
 ## Current Position
 
-Phase: 190 (campaign-close) — READY TO EXECUTE
-Plan: 8/8 complete — 190-01..190-08
-Status: Complete — v3.30 shipped (release v3.30.0)
-Last activity: 2026-12-16 — Phase 190 Campaign Close verified — v3.30 shipped, release v3.30.0
+Phase: 190 (Campaign Close) — gap closure in progress
+Plan: 13/14 complete — 190-01..190-13
+Status: Gap closure fixes landed (190-09..190-12), v3.30.1 release pending plan 190-14
+Last activity: 2026-12-17 — Phase 190 gap closure — 190-09..190-13 complete, v3.30.1 release pending
 
 ## Milestone Phases
 
@@ -41,7 +41,7 @@ Last activity: 2026-12-16 — Phase 190 Campaign Close verified — v3.30 shippe
 | 187 | Auth surfaces — two-stage login throttle re-key, armed-boot operator verification gate, recovery-code salting (MED-05..06, LOW-04) | SEC-08 | Complete |
 | 188 | Push + email hygiene — test-route send budget, device-cap tx, IP screening, email claim lease (MED-07..08, LOW-05..08) | SEC-09 | Complete |
 | 189 | Upload retention + timer gate — bounded orphan sweep + binary purge, timer project-perm tier (MED-09, LOW-09) | SEC-10 | Complete |
-| 190 | Campaign close — disposition reconciliation, zero confirmed findings open, integrated gate, release v3.30.0 | Campaign close condition (zero confirmed findings open) | Complete |
+| 190 | Campaign close — disposition reconciliation, zero confirmed findings open, integrated gate, release v3.30.0 | Campaign close condition (zero confirmed findings open) | Gap closure in progress — v3.30.1 pending |
 
 ## Entering Baseline (v3.28 close)
 
@@ -55,6 +55,13 @@ Last activity: 2026-12-16 — Phase 190 Campaign Close verified — v3.30 shippe
 - Gate: `npm test` 3825 tests / 3791 pass / **fail 0** / 34 skipped, exit 0; `npm run lint` exit 0; `npm run format:check` exit 0; `npm run build` (prebuild `node scripts/i18n-scan.mjs` + `vite build`) exit 0
 - Ledger: 20/20 confirmed findings `fixed` (10 audit-medium + 10 audit-low) — `.planning/v3.30-MILESTONE-AUDIT.md`; all 185–189 disposition ledgers at zero open rows
 - Semgrep: `--config auto` re-sweep exit 0 (local 1.189.0 CLI, `npx semgrep` deviation recorded), 91 results / 9 errors / 541 files, triage 0 fixed / 26 accepted-risk / 65 false-positive, zero escalated — `.planning/phases/190-campaign-close/evidence/`
+
+## Gap closure (v3.30.1)
+
+- 2026-12-17: the verification refresh (`190-VERIFICATION.md`) returned `gaps_found` (33/36 must-haves) and `190-REVIEW.md` opened 7 findings against the premature v3.30.0 close. The v3.30.0 close baseline above stays history.
+- Gap-closure plans 190-09..190-12 fixed all 7 findings red-first: CR-01 `4c58448c` (MCP get_backup_status visibility), CR-02 `b3df4f17`/`3f0fff98` (F15 pg row lock + in-tx role re-reads), WR-01 `b3df4f17`/`3f0fff98` (scoped updateDoc + deferred emit), WR-02 `dca68c3a`/`05274527`/`46d56052` (restore list/preview/download/stat per-run visibility), WR-03 `dabd83b7` (IPv6 deny-list alternate shapes), IN-01 `9c0da407` (pushTest id guard), IN-02 `513f0a8f` (legacy keptPosition visibility filter).
+- Disposition ledger `190-REVIEW-DISPOSITION.md` reconciled to 0 open / 7 fixed by plan 190-13 (bookkeeping: audit addendum, REQUIREMENTS, ROADMAP, PROJECT, MILESTONES, this file).
+- The gap-closure candidate re-ships as release `v3.30.1` in plan 190-14 (release/tag/publish facts appended there).
 
 ## Key Constraints (this milestone)
 
@@ -79,12 +86,12 @@ Last activity: 2026-12-16 — Phase 190 Campaign Close verified — v3.30 shippe
 
 ## Session Continuity
 
-**Last session:** 2026-12-17T11:22:30Z
-**Stopped at:** Phase 190 verified — v3.30 shipped (release v3.30.0)
+**Last session:** 2026-12-17T16:52:00Z
+**Stopped at:** Phase 190 gap closure — bookkeeping complete, v3.30.1 release pending (190-14)
 **Resume file:** None
 
-- **Last action:** Phase 190 Campaign Close close-out (plan 190-08) — milestone audit filled from real evidence (Requirements Traceability, Semgrep Re-sweep Evidence, Integrated Gate; 20/20 ledger rows `fixed`), PROJECT/STATE/MILESTONES/ROADMAP close bookkeeping, `.planning`-only seal commit; push of main, the explicit-SHA annotated `v3.30.0` tag and the docker-publish confirmation follow immediately (facts recorded in the audit `## Release & Tag Facts` / `## Publish Record`).
-- **Next action:** Milestone v3.30 shipped — next action is the next milestone or owner direction.
+- **Last action:** Plan 190-13 — reconciled the gap-closure bookkeeping: disposition ledger flipped to 0 open / 7 fixed with real fix SHAs + regression cells (190-09..190-12), `## Gap-Closure Addendum (v3.30.1)` appended to the milestone audit, REQUIREMENTS Campaign close row Complete + gap-closure note, ROADMAP gap-closure waves + blurb note, PROJECT/MILESTONES supersession notes, this STATE updated to the truthful in-progress position.
+- **Next action:** Plan 190-14 — release v3.30.1 (version sync, REL-01 pin, CHANGELOG, integrated gate, explicit-SHA tag, docker-publish confirm, publish record).
 - **Full context:** `.planning/v3.30-MILESTONE-AUDIT.md` · `.planning/phases/190-campaign-close/190-VERIFICATION.md` · `~/security-audit-skill/Projects-Studio/run-1/FINDINGS-DETAIL.md`
 
 ## Performance Metrics
@@ -160,3 +167,5 @@ Last activity: 2026-12-16 — Phase 190 Campaign Close verified — v3.30 shippe
 - [Phase 190]: 186 review warnings dispositioned deferred with per-row rationale; all 185–189 disposition ledgers closed to zero open rows
 - [Phase 190]: semgrep `--config auto` re-sweep ran once with the local 1.189.0 CLI (`npx semgrep` deviation recorded verbatim); 91 results triaged 0 fixed / 26 accepted-risk / 65 false-positive, zero escalated
 - [Phase 190]: release sequence locked — release-identity commit (candidate 219748a4) → single D-06 gate at the candidate → `.planning`-only seal commit → push main → explicit-SHA annotated tag `v3.30.0` → docker-publish confirmation
+- [Phase 190, 2026-12-17]: 190-VERIFICATION gaps_found (33/36) superseded the premature v3.30.0 close — the gap-closure wave 190-09..190-14 re-ships the fix surface as v3.30.1; the v3.30.0 tag/history stays on record untouched
+- [Phase 190, 2026-12-17]: the 7 190-REVIEW findings (CR-01, CR-02, WR-01..03, IN-01..02) are fixed red-first by plans 190-09..190-12; the disposition ledger is at 0 open / 7 fixed with each Source cell citing the fixing plan, real short SHA, test file and exact regression cell

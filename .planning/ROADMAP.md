@@ -2,7 +2,7 @@
 
 ## Milestones
 
-- ✅ **v3.30 SEC-06+ Medium/Low Campaign** (started 2026-12-15, shipped 2026-12-16, release v3.30.0) — close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (source `bbcac375`): 10 medium + 10 low across 5 surfaces, each with a regression test that fails without the fix (audit-severity correction vs the campaign labels: F15 + LOW-04 are audit-medium, MED-08 + F17 are audit-low — see the 20-row ledger in `.planning/v3.30-MILESTONE-AUDIT.md`). 6 phases (185–190), 24 plans. **Ledger:** [.planning/v3.30-MILESTONE-AUDIT.md](.planning/v3.30-MILESTONE-AUDIT.md)
+- ✅ **v3.30 SEC-06+ Medium/Low Campaign** (started 2026-12-15, shipped 2026-12-16, release v3.30.0) — close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (source `bbcac375`): 10 medium + 10 low across 5 surfaces, each with a regression test that fails without the fix (audit-severity correction vs the campaign labels: F15 + LOW-04 are audit-medium, MED-08 + F17 are audit-low — see the 20-row ledger in `.planning/v3.30-MILESTONE-AUDIT.md`). 6 phases (185–190), 24 plans at v3.30.0 + 6 gap-closure plans 190-09..190-14 (30 plans total; 5 of 6 gap-closure plans complete, v3.30.1 release pending plan 190-14 — 190-VERIFICATION returned gaps_found 33/36 and 190-REVIEW raised 7 findings, all fixed by 190-09..190-12). **Ledger:** [.planning/v3.30-MILESTONE-AUDIT.md](.planning/v3.30-MILESTONE-AUDIT.md)
 
 - ✅ **v3.29 Security High Fixes** (shipped 2026-12-15) — fix every confirmed finding of security audit `projects-studio-run-1` (source `bbcac375`): the 5 high findings plus all audit/review residuals, each with a regression test that fails without the fix. 6 phases (179–184), 9 plans, releases `v3.29.3` + `v3.29.4`. **Details:** [milestones/v3.29-ROADMAP.md](milestones/v3.29-ROADMAP.md)
 
@@ -92,7 +92,7 @@
 **Requirements**: Campaign close condition (zero confirmed findings open)
 **Success Criteria**: 1. Every finding MED-01..09 and LOW-01..09 is fixed or skipped-with-rationale at info level only. 2. Semgrep re-sweep clean on the touched surfaces. 3. Full test suite green with the campaign's regression tests included. 4. Milestone audit + release tagged and published.
 
-**Plans**: 8/8 plans complete
+**Plans**: 13/14 plans complete (8 initial + 5 gap-closure; 190-14 v3.30.1 release pending)
 
 **Wave 1**
 - [x] 190-01-PLAN.md — 20-row disposition ledger + in-place bookkeeping reconciliation (ROADMAP/REQUIREMENTS/audit scaffold)
@@ -113,6 +113,26 @@
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [x] 190-08-PLAN.md — milestone audit fill + PROJECT/STATE/MILESTONES/ROADMAP bookkeeping; seal commit, push, tag `v3.30.0`, confirm docker-publish
+
+**Gap-closure waves (v3.30.1 — supersedes the premature v3.30.0 close)**
+
+`190-VERIFICATION.md` returned `gaps_found` 33/36 and `190-REVIEW.md` raised 7 findings; the v3.30.0 close statement above is superseded by this wave and the fix surface re-ships as release v3.30.1.
+
+**Gap-closure Wave 1**
+- [x] 190-09-PLAN.md — CR-02 + WR-01: F15 pg row lock, in-tx role re-reads, scoped updateDoc + deferred emit
+- [x] 190-10-PLAN.md — WR-03 + IN-01: IPv6 deny-list alternate shapes; pushTest id guard
+
+**Gap-closure Wave 2** *(blocked on Wave 1)*
+- [x] 190-11-PLAN.md — CR-01 + IN-02: MCP get_backup_status visibility; legacy task-history keptPosition visibility filter
+
+**Gap-closure Wave 3** *(blocked on Wave 2)*
+- [x] 190-12-PLAN.md — WR-02: restore list/preview/download/stat per-run visibility + red-first cells
+
+**Gap-closure Wave 4** *(blocked on Wave 3)*
+- [x] 190-13-PLAN.md — reconcile disposition ledger, audit, REQUIREMENTS, STATE, ROADMAP, PROJECT, MILESTONES
+
+**Gap-closure Wave 5** *(blocked on Wave 4)*
+- [ ] 190-14-PLAN.md — release v3.30.1 (version sync, REL-01 pin, CHANGELOG, integrated gate, explicit-SHA tag, docker-publish confirm, publish record)
 
 ## Backlog
 

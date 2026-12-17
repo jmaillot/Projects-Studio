@@ -14448,15 +14448,30 @@ async function handleApi(req, res, url) {
     const ctx = await requireWorkspace(req, res, wsLeaveMatch[1]);
     if (!ctx) return;
     if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
-    if (ctx.membership.role === 'owner' && (await ownerCount(ctx.ws.id, ctx.user.id)) === 0) {
-      return fail(res, 409, 'lastOwnerLeaves', 'Promote someone else to owner before you leave');
+    /* F15 (wsLeaveMatch.owner-count-toctou): the last-owner count must run
+       inside the same transaction as the membership writes — a pre-tx read
+       lets two concurrent owner departures both pass the guard and orphan
+       the workspace. Only scope.get/scope.run statements run inside the tx
+       body (module-level db.* reads are not serialized with it); the keyed
+       refusal is thrown before any mutation and mapped to the same 409
+       lastOwnerLeaves response outside db.tx (pushDeviceLimit precedent). */
+    try {
+      await db.tx(async scope => {
+        if (ctx.membership.role === 'owner') {
+          const n = (
+            await scope.get("select count(*) as n from memberships where workspace_id = ? and role = 'owner' and user_id is not ?", [ctx.ws.id, ctx.user.id])
+          ).n;
+          if (n === 0) throw Object.assign(new Error('lastOwnerLeaves'), { code: 'lastOwnerLeaves' });
+        }
+        await scope.run('delete from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
+        // TEAM-01: leaving purges the team_members authority rows too.
+        await scope.run('delete from team_members where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
+        await updateDoc(ctx.ws.id, doc => stripMember(doc, ctx.membership.member_id, ctx.user.id));
+      });
+    } catch (err) {
+      if (err?.code === 'lastOwnerLeaves') return fail(res, 409, 'lastOwnerLeaves', 'Promote someone else to owner before you leave');
+      throw err;
     }
-    await db.tx(async () => {
-      await db.run('delete from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
-      // TEAM-01: leaving purges the team_members authority rows too.
-      await db.run('delete from team_members where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
-      await updateDoc(ctx.ws.id, doc => stripMember(doc, ctx.membership.member_id, ctx.user.id));
-    });
     logInfo(`member left workspace "${ctx.ws.slug}": ${ctx.user.email}`);
     return json(res, 200, { left: true, nextSlug: (await membershipsOnly(ctx.user.id))[0]?.slug || null });
   }

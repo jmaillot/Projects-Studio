@@ -299,6 +299,24 @@ function plantRows(server, rows) {
 const STAT_AUDITS = dataDir => () =>
   withDb(path.join(dataDir, 'projects.db'), db2 => db2.prepare("select * from audit_log where action like 'restore_stat%' order by created_at, id").all());
 
+const userIdByEmail = (srv, email) => withDb(srv.dbPath, db2 => db2.prepare('select id from users where email = ?').get(email).id);
+
+/* WR-02 (gap closure) fixture: insert the wsId workspace row when absent and
+   grant email's user a live membership — planted workspace-scope rows stay
+   visible to a real member through the shared per-run visibility predicate
+   (src/core/backup-visibility.js). Both inserts guard on absence. */
+function grantWorkspaceMembership(server, email, wsId = 'ws-1') {
+  withDb(server.dbPath, db2 => {
+    if (!db2.prepare('select id from workspaces where id = ?').get(wsId)) {
+      db2
+        .prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)')
+        .run(wsId, `slug-${wsId}`, `WS ${wsId}`, '#000000', JSON.stringify({ data: {} }), 1, T, T, 0);
+    }
+    const userId = db2.prepare('select id from users where email = ?').get(email)?.id;
+    db2.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(wsId, userId, 'member');
+  });
+}
+
 const flagsOf = (server, runId) =>
   withDb(server.dbPath, db2 => db2.prepare('select uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?').get(runId));
 
@@ -315,6 +333,7 @@ test('108-01 stat route: ftp present/missing through a LIVE fake ftp seam — th
   });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-stat-ok@test.local');
+    grantWorkspaceMembership(server, 'rop-stat-ok@test.local'); // WR-02: the planted ws-1 rows stay visible to a real member
     plantRows(server, [
       { id: 'stat-ftp-ok', uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0 },
       { id: 'stat-ftp-gone', uploaded: 0, ftp_uploaded: 1, smb_uploaded: 0, filename: 'backup-gone-ftp.tar.gz' },
@@ -360,6 +379,7 @@ test('108-01 stat route: keyed refusals reuse the probe code family verbatim —
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-stat-ref@test.local');
+    grantWorkspaceMembership(server, 'rop-stat-ref@test.local'); // WR-02: the planted ws-1 row stays visible to a real member
     plantRows(server, [{ id: 'stat-ref-nm', uploaded: 1, ftp_uploaded: 0, smb_uploaded: 0 }]);
     const nm = await restoreOp.post('/api/backup/restore/stat', { runId: 'stat-ref-nm', source: 'ftp' });
     assert.equal(nm.status, 400, `not-mirrored stat: ${JSON.stringify(nm.data)}`);
@@ -433,6 +453,51 @@ test('WR-04: stat refuses an instance-scope run to a non-instance-admin (downloa
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
+/* WR-02 (gap closure): the stat route now runs the row through the shared
+   fail-closed per-run visibility predicate BEFORE source validation — a
+   foreign-workspace run answers the SAME keyed 404 as a missing archive
+   (no oracle: the run IS mirrored-eligible, visibility is the only gate),
+   the Super Admin still reaches the honest source answer, and a live
+   membership grant gives the operator the same answer as the admin. */
+test('WR-02 (gap closure): stat refuses a foreign-workspace run with the same keyed 404 as a missing archive, and answers a real member', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-stat-wr02-'));
+  const server = await startServer({ dataDir });
+  try {
+    const restoreOp = await makeRestoreOp(server, 'rop-stat-wr02@test.local');
+    withDb(server.dbPath, db2 => {
+      db2
+        .prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)')
+        .run('ws-foreign-stat', 'slug-ws-foreign-stat', 'WS ws-foreign-stat', '#000000', JSON.stringify({ data: {} }), 1, T, T, 0);
+    });
+    plantRows(server, [{ id: 'stat-wr02-foreign', scope: { kind: 'workspace', id: 'ws-foreign-stat' }, uploaded: 1, ftp_uploaded: 0, smb_uploaded: 0 }]);
+    const refused = await restoreOp.post('/api/backup/restore/stat', { runId: 'stat-wr02-foreign', source: 'ftp' });
+    assert.equal(refused.status, 404, `foreign-workspace stat: ${JSON.stringify(refused.data)}`);
+    assert.equal(refused.data.code, 'restoreArchiveMissing', 'the refusal rides the missing-archive key — no oracle');
+    assert.equal(refused.data.error, 'That backup archive is gone from all destinations', 'the refusal message is the byte-identical missing-row envelope');
+
+    const admin = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const adminStat = await admin.post('/api/backup/restore/stat', { runId: 'stat-wr02-foreign', source: 'ftp' });
+    assert.equal(adminStat.status, 400, `admin stat: ${JSON.stringify(adminStat.data)}`);
+    assert.equal(adminStat.data.code, 'restoreSourceNotMirrored', 'the run is not missing — visibility is the only gate');
+
+    withDb(server.dbPath, db2 => {
+      db2
+        .prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)')
+        .run('ws-foreign-stat', userIdByEmail(server, 'rop-stat-wr02@test.local'), 'member');
+    });
+    const member = await restoreOp.post('/api/backup/restore/stat', { runId: 'stat-wr02-foreign', source: 'ftp' });
+    assert.equal(member.status, 400, `member stat: ${JSON.stringify(member.data)}`);
+    assert.equal(member.data.code, 'restoreSourceNotMirrored', 'same answer as the admin — visible, flagged-off source');
+  } finally {
+    await server.stop();
+  }
+  assert.ok(
+    STAT_AUDITS(dataDir)().some(a => a.action === 'restore_stat_refused:restoreArchiveMissing'),
+    'the visibility refusal is audited',
+  );
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
 test('108-01 stat route: role gate refuses non-operators with backupRoleRequired + restore_stat_refused:restoreRoleRequired', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-studio-stat-role-'));
   const server = await startServer({ dataDir });
@@ -459,6 +524,7 @@ test('108-01 stat route: dedicated restorestat|<uid> throttle 10/15min — SEPAR
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-stat-thr@test.local');
+    grantWorkspaceMembership(server, 'rop-stat-thr@test.local'); // WR-02: the planted ws-1 row stays visible to a real member
     plantRows(server, [{ id: 'stat-thr', uploaded: 1, ftp_uploaded: 0, smb_uploaded: 0 }]);
     /* Exhaust restorestat with 10 refusal-shaped stats (the throttle is
        consumed BEFORE the guards — D-89-22). */

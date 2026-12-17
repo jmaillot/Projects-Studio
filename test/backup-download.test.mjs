@@ -237,12 +237,17 @@ test('missing run (no local file, uploaded=0) → 404 restoreArchiveMissing + au
   const server = await startServer({ dataDir });
   try {
     const op = await makeBackupOp(server, 'op-gone@test.local');
-    const gone = insertRun(server, { uploaded: 0, filename: 'backup-workspace-gone.tar.gz' });
+    /* WR-02 (gap closure): the rows wear the operator's OWN boot-workspace
+       scope + a live membership, so they are VISIBLE and the archive-missing
+       branch stays the subject under test (an invisible row answers the same
+       keyed 404 from the visibility check). */
+    const wsId = grantBootMembership(server, 'op-gone@test.local');
+    const gone = insertRun(server, { scope: { kind: 'workspace', id: wsId }, uploaded: 0, filename: 'backup-workspace-gone.tar.gz' });
     const refused = await rawGet(server, op.cookie(), gone);
     assert.equal(refused.status, 404);
     assert.equal((await refused.json()).code, 'restoreArchiveMissing');
 
-    const nameless = insertRun(server, { uploaded: 0, filename: null });
+    const nameless = insertRun(server, { scope: { kind: 'workspace', id: wsId }, uploaded: 0, filename: null });
     const refused2 = await rawGet(server, op.cookie(), nameless);
     assert.equal(refused2.status, 404, 'no filename → the same keyed 404 (no oracle)');
     assert.equal((await refused2.json()).code, 'restoreArchiveMissing');
@@ -250,6 +255,61 @@ test('missing run (no local file, uploaded=0) → 404 restoreArchiveMissing + au
     const audits = downloadAuditRows(server);
     assert.equal(audits.length, 2, 'both refusals audited');
     for (const a of audits) assert.equal(a.action, 'backup_download_refused:restoreArchiveMissing');
+  } finally {
+    await server.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+/* WR-02 (gap closure): the download route now runs the row through the
+   shared fail-closed per-run visibility predicate BEFORE source validation
+   and location resolution — a foreign-workspace run answers the SAME keyed
+   404 as a missing archive (no existence oracle: same code, same audit
+   token, byte-identical message), the Super Admin still streams it
+   (super-access), and a live membership grant flips the row visible. */
+test('WR-02 (gap closure): download refuses a foreign-workspace run with the same keyed 404 as a missing archive, and streams for a real member and the admin', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-backup-dl-wr02-'));
+  const server = await startServer({ dataDir });
+  try {
+    const op = await makeBackupOp(server, 'op-wr02-dl@test.local');
+    const bytes = writeArchive(dataDir);
+    withDb(server.dbPath, db => {
+      const NOW = Date.now();
+      db.prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)').run(
+        'ws-foreign-dl',
+        'slug-ws-foreign-dl',
+        'WS ws-foreign-dl',
+        '#000000',
+        JSON.stringify({ data: {} }),
+        1,
+        NOW,
+        NOW,
+        0,
+      );
+    });
+    const runId = insertRun(server, { scope: { kind: 'workspace', id: 'ws-foreign-dl' }, uploaded: 0, sha: shaOf(bytes) });
+
+    const refused = await rawGet(server, op.cookie(), runId);
+    assert.equal(refused.status, 404, `foreign-workspace download: ${refused.status}`);
+    const refusedBody = await refused.json();
+    assert.equal(refusedBody.code, 'restoreArchiveMissing', 'the refusal rides the missing-archive key — no oracle');
+    assert.equal(refusedBody.error, 'That backup archive is gone from both destinations', 'the refusal message is the byte-identical missing-archive envelope');
+    const audits = downloadAuditRows(server);
+    assert.equal(audits.length, 1, 'exactly the refusal audit row');
+    assert.equal(audits[0].action, 'backup_download_refused:restoreArchiveMissing');
+
+    const admin = await adminClient(server);
+    const ok = await rawGet(server, admin.cookie(), runId);
+    assert.equal(ok.status, 200, `admin download: ${ok.status}`);
+    assert.deepEqual(Buffer.from(await ok.arrayBuffer()), bytes, 'the run genuinely exists — the refusal is visibility, not absence');
+
+    withDb(server.dbPath, db => {
+      const userId = userIdByEmail(server, 'op-wr02-dl@test.local');
+      db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run('ws-foreign-dl', userId, 'member');
+    });
+    const member = await rawGet(server, op.cookie(), runId);
+    assert.equal(member.status, 200, `a real member streams the same archive: ${member.status}`);
+    assert.deepEqual(Buffer.from(await member.arrayBuffer()), bytes, 'the member gets the same bytes');
   } finally {
     await server.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });

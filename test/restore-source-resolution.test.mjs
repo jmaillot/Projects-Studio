@@ -469,6 +469,7 @@ test('103-01 route golden: download selection order — same matrix, backup_down
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-src-dl@test.local');
+    grantWorkspaceMembership(server, 'rop-src-dl@test.local'); // WR-02: the planted ws-1 rows stay visible to a real member
     const realRun = await makeBackupOpAndRun(server, 'bop-src-dl@test.local', restoreOp);
     /* Download of the real (instance-scope) run needs the Super Admin
        tier; the matrix rows are workspace scope so the restore op
@@ -508,7 +509,10 @@ test('103-01 route golden: download selection order — same matrix, backup_down
       ins.run(
         'dl-clone-flags',
         realRun.taskId ?? 'task-matrix',
-        JSON.stringify({ kind: 'workspace', id: null }),
+        /* WR-02 (gap closure): the clone wears a REAL ws-1 scope so the
+           member restore operator's visibility check passes and the
+           local-first ladder contract stays the subject under test. */
+        JSON.stringify({ kind: 'workspace', id: 'ws-1' }),
         'manual',
         'deleted',
         T,

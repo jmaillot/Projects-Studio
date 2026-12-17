@@ -12379,6 +12379,23 @@ async function handleApi(req, res, url) {
       await auditBackupTask(user, 'restore_stat_refused:restoreArchiveMissing');
       return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from all destinations');
     }
+    /* WR-02 (gap closure): the shared fail-closed per-run visibility check
+       BEFORE source validation — a foreign/unparseable scope answers the
+       SAME keyed 404 as a missing row (no oracle); instanceTier 'operator'
+       keeps the WR-04 instance gate below firing. */
+    if (
+      !(await backupRunVisible(row.scope, {
+        db,
+        membershipOf,
+        isInstanceAdmin,
+        user,
+        superAccess: isInstanceAdmin(user) && SUPER_ACCESS,
+        instanceTier: 'operator',
+      }))
+    ) {
+      await auditBackupTask(user, 'restore_stat_refused:restoreArchiveMissing');
+      return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from all destinations');
+    }
     const source = body?.source === 's3' || body?.source === 'ftp' || body?.source === 'smb' ? body.source : null;
     if (!source) {
       await auditBackupTask(user, 'restore_stat_refused:restoreSourceInvalid');
@@ -13858,6 +13875,24 @@ async function handleApi(req, res, url) {
       runId,
     ]);
     if (!row || !row.filename) {
+      await auditBackupTask(user, 'backup_download_refused:restoreArchiveMissing');
+      return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from both destinations');
+    }
+    /* WR-02 (gap closure): the shared fail-closed per-run visibility check
+       BEFORE source validation/location resolution — a foreign/unparseable
+       scope answers the SAME keyed 404 as a missing archive (no existence
+       oracle); instanceTier 'operator' keeps WR-04's instance gate below
+       firing. */
+    if (
+      !(await backupRunVisible(row.scope, {
+        db,
+        membershipOf,
+        isInstanceAdmin,
+        user,
+        superAccess: isInstanceAdmin(user) && SUPER_ACCESS,
+        instanceTier: 'operator',
+      }))
+    ) {
       await auditBackupTask(user, 'backup_download_refused:restoreArchiveMissing');
       return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from both destinations');
     }

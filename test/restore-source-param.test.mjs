@@ -500,6 +500,7 @@ test('104-02 route: download ?source= — bogus → 400 restoreSourceInvalid; fl
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-param-dl@test.local');
+    grantWorkspaceMembership(server, 'rop-param-dl@test.local'); // WR-02: the planted ws-1 rows stay visible to a real member
     await makeBackupOpAndRun(server, 'bop-param-dl@test.local', restoreOp);
     plantRows(server, [
       { id: 'param-dl-invalid', uploaded: 1 },

@@ -46,12 +46,13 @@ async function makeTask(srv, op, name) {
 }
 
 /* Seed one succeeded run row (backdated created_at) — the projection reads
-   rows only, never archive bytes. */
-function seedRun(srv, taskId, { id, at }) {
+   rows only, never archive bytes. F17: `scope` overrides the default
+   instance scope; a string is stored raw (unparseable-scope fixture). */
+function seedRun(srv, taskId, { id, at, scope = { kind: 'instance' } }) {
   withDb(srv.dbPath, db =>
     db
       .prepare('insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, filename) values (?,?,?,?,?,?,?,?)')
-      .run(id, taskId, JSON.stringify({ kind: 'instance' }), 'scheduled', 'succeeded', at, at, `backup-${id}.tar.gz`),
+      .run(id, taskId, typeof scope === 'string' ? scope : JSON.stringify(scope), 'scheduled', 'succeeded', at, at, `backup-${id}.tar.gz`),
   );
   return id;
 }
@@ -117,6 +118,31 @@ test('rotation-preview: a never-run task answers 200 { noRuns: true } (D-90-14)'
     const res = await preview(op, taskId);
     assert.equal(res.status, 200);
     assert.deepEqual(res.data, { noRuns: true });
+  } finally {
+    await server.stop();
+  }
+});
+
+/* ---------- F17 (phase 190): the projection enforces per-run visibility ----------
+   Red-first: pre-fix the rotation-preview walk consumes ANY succeeded run of
+   the task, so a foreign-workspace run (or an unparseable-scope one) is
+   bucketed, counted and projected for deletion to an operator without
+   membership. The shared fail-closed predicate
+   (src/core/backup-visibility.js) filters rows BEFORE the noRuns check. */
+test('F17: rotation-preview hides foreign-workspace and unparseable-scope runs', async () => {
+  const server = await startServer({});
+  try {
+    const op = await makeBackupOp(server, 'op-prev-f17@test.local');
+    const taskId = await makeTask(server, op, 'Prev F17');
+    seedRun(server, taskId, { id: 'prev-f17-foreign', at: BASE, scope: { kind: 'workspace', id: 'ws_foreign' } });
+    seedRun(server, taskId, { id: 'prev-f17-broken', at: BASE + DAY, scope: 'not-json' });
+
+    const res = await preview(op, taskId);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.data, { noRuns: true }, 'the operator with no membership sees the fail-closed empty set');
+    const rows = withDb(server.dbPath, db => db.prepare('select id, status from backup_runs where task_id = ? order by created_at').all(taskId));
+    assert.equal(rows.length, 2, 'the hidden rows are NOT deleted — a projection mutates nothing (D-90-12)');
+    for (const r of rows) assert.equal(r.status, 'succeeded');
   } finally {
     await server.stop();
   }

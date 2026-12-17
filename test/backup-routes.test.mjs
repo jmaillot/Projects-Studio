@@ -161,11 +161,44 @@ test('a workspace scope exports too: real workspace id passes the D-17 existence
     const holder = await makeBackupOp(server, 'op-ws@test.local');
     const wsId = withDb(server.dbPath, db => db.prepare('select id from workspaces limit 1').get()).id;
     assert.ok(wsId, 'the seed workspace exists');
+    /* F17 (phase 190): /current enforces per-run visibility — the
+       workspace-scope run state is visible to a real member only. */
+    withDb(server.dbPath, db =>
+      db
+        .prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)')
+        .run(wsId, db.prepare('select id from users where email = ?').get('op-ws@test.local').id, 'member'),
+    );
     const post = await holder.post('/api/backup/runs', { scope: { kind: 'workspace', id: wsId } });
     assert.equal(post.status, 200, `workspace trigger: ${JSON.stringify(post.data)}`);
     const payload = await pollCurrent(holder, { until: p => p.stage === 'done' || p.stage === 'failed' });
     assert.equal(payload.stage, 'done', JSON.stringify(payload));
     assert.deepEqual(payload.scope, { kind: 'workspace', id: wsId });
+  } finally {
+    await server.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+/* ---------- F17 (phase 190): /current enforces per-run visibility ----------
+   Red-first: pre-fix the frozen /current GET returns the run state to ANY
+   BACKUP_MANAGE holder, so an operator without membership watches (and
+   learns the scope/filename of) a foreign-workspace run. The shared
+   fail-closed predicate (src/core/backup-visibility.js) answers the keyed
+   idle payload instead — instanceTier 'operator' keeps instance-scope runs
+   visible to the operator gate. */
+test('F17: /current answers idle to a non-member operator while a foreign-workspace run executes', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-backup-routes-'));
+  plantData(dataDir);
+  const server = await startServer({ dataDir });
+  try {
+    const outsider = await makeBackupOp(server, 'op-f17-cur@test.local');
+    const wsId = withDb(server.dbPath, db => db.prepare('select id from workspaces limit 1').get()).id;
+    const post = await outsider.post('/api/backup/runs', { scope: { kind: 'workspace', id: wsId } });
+    assert.equal(post.status, 200, `trigger: ${JSON.stringify(post.data)}`);
+
+    const cur = await outsider.get('/api/backup/runs/current');
+    assert.equal(cur.status, 200);
+    assert.deepEqual(cur.data, { stage: 'idle' }, 'the foreign run state is NOT disclosed — the keyed idle payload');
   } finally {
     await server.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });

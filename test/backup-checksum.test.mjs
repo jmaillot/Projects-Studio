@@ -47,6 +47,16 @@ const userIdByEmail = (srv, email) => withDb(srv.dbPath, db => db.prepare('selec
 const runRowById = (srv, id) =>
   withDb(srv.dbPath, db => db.prepare('select checksum_ok, checksum_checked_at, sha256, filename, uploaded from backup_runs where id = ?').get(id));
 
+/* F17 (phase 190) fixture: one LIVE membership row for email in the boot
+   workspace — seeded workspace-scope runs verify only for a real member. */
+const grantBootMembership = (srv, email) =>
+  withDb(srv.dbPath, db => {
+    const wsId = db.prepare('select id from workspaces limit 1').get()?.id;
+    const userId = db.prepare('select id from users where email = ?').get(email)?.id;
+    db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(wsId, userId, 'member');
+    return wsId;
+  });
+
 async function makeBackupOp(server, email) {
   const joined = await signup(server.base, { name: 'Backup Op', email });
   assert.equal(joined.status, 201, `signup ${email}: ${JSON.stringify(joined.data)}`);
@@ -56,7 +66,7 @@ async function makeBackupOp(server, email) {
   return (await login(server.base, email, 'password-1234')).client;
 }
 
-function insertRun(server, { scope = { kind: 'workspace', id: 'w1' }, uploaded = 0, filename = RUN_FILE, sha = null } = {}) {
+function insertRun(server, { scope = { kind: 'instance' }, uploaded = 0, filename = RUN_FILE, sha = null } = {}) {
   const id = crypto.randomUUID();
   withDb(server.dbPath, db =>
     db
@@ -135,6 +145,48 @@ test('missing run (no local file, uploaded=0) → 404 restoreArchiveMissing + au
     assert.equal(audits.length, 1);
     assert.equal(audits[0].action, 'backup_verify_refused:restoreArchiveMissing');
     assert.equal(runRowById(server, gone).checksum_ok, null, 'a refusal persists no result');
+  } finally {
+    await server.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+/* ---------- F17 (phase 190): the verify mutator enforces per-run visibility ----------
+   Red-first: pre-fix the verify route reads any run row by id, so an
+   operator without membership re-hashes a foreign-workspace archive (or an
+   unparseable-scope one) and writes checksum_ok onto it. The shared
+   fail-closed predicate (src/core/backup-visibility.js) refuses keyed BEFORE
+   any write — the refusal joins the missing-filename guard (keyed
+   restoreArchiveMissing + audit, no existence oracle). Instance-scope rows
+   stay visible to the BACKUP_MANAGE gate (instanceTier 'operator'). */
+test('F17: verify-checksum refuses foreign-workspace and unparseable-scope runs with no checksum write', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-backup-verify-'));
+  const server = await startServer({ dataDir });
+  try {
+    const op = await makeBackupOp(server, 'op-f17-verify@test.local');
+    writeArchive(dataDir); // the foreign archive is even physically present — visibility, not existence, refuses
+    const foreign = insertRun(server, { scope: { kind: 'workspace', id: 'ws_foreign' }, uploaded: 0, sha: shaOf(crypto.randomBytes(2048)) });
+    const broken = insertRun(server, { scope: 'not-json', uploaded: 0, sha: shaOf(crypto.randomBytes(2048)) });
+
+    for (const [runId, label] of [
+      [foreign, 'foreign-workspace'],
+      [broken, 'unparseable-scope'],
+    ]) {
+      const refused = await op.post('/api/backup/verify-checksum', { runId });
+      assert.equal(refused.status, 404, `${label}: refused keyed`);
+      assert.equal(refused.data.code, 'restoreArchiveMissing', `${label}: the keyed restoreArchiveMissing code`);
+      assert.equal(runRowById(server, runId).checksum_ok, null, `${label}: a refusal persists no result — no checksum write`);
+    }
+    const audits = verifyAuditRows(server);
+    assert.equal(audits.length, 2, 'both refusals are audited');
+    for (const a of audits) assert.equal(a.action, 'backup_verify_refused:restoreArchiveMissing');
+
+    /* the happy tier is untouched: an instance-scope run still verifies */
+    const bytes = writeArchive(dataDir, RUN_FILE.replace('20261123', '20991231'), crypto.randomBytes(2048));
+    const own = insertRun(server, { uploaded: 0, filename: RUN_FILE.replace('20261123', '20991231'), sha: shaOf(bytes) });
+    const ok = await op.post('/api/backup/verify-checksum', { runId: own });
+    assert.equal(ok.status, 200, `instance-scope verify stays open to the operator gate: ${JSON.stringify(ok.data)}`);
+    assert.equal(ok.data.ok, true);
   } finally {
     await server.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });
@@ -220,6 +272,7 @@ maybeMinio('90-02 e2e: S3-located archive verifies through downloadToStaged — 
   try {
     const op = await makeBackupOp(server, 'op-verify-e2e@test.local');
     const wsId = withDb(server.dbPath, db => db.prepare('select id from workspaces limit 1').get()).id;
+    grantBootMembership(server, 'op-verify-e2e@test.local'); // F17: /current + history see the workspace-scope run only for a real member
     const post = await op.post('/api/backup/runs', { scope: { kind: 'workspace', id: wsId } });
     assert.equal(post.status, 200, `trigger: ${JSON.stringify(post.data)}`);
     const runId = post.data.runId;

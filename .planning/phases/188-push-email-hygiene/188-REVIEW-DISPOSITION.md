@@ -5,23 +5,23 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "`enablePush` unsubscribes the browser subscription on every failed POST — destroys working/shared subscriptions on transient errors"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Device-cap transaction uses the pre-transaction `existing` snapshot — cap race and false `pushDeviceLimit` refusal"
   - id: WR-03
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "IPv6 deny-list still matches textual prefixes — expanded loopback/unspecified and IPv4-embedded IPv6 forms bypass `deniedIp`"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: deferred
     title: "Attempt-guarded malformed-ctx dead write still tallies `dead: 1` when it updated zero rows"
   - id: IN-02
     severity: info
-    disposition: open
+    disposition: skipped
     title: "Fake-DNS map accepts non-IP address strings and lets them pass screening"
   - id: CR-01
     severity: critical
@@ -47,7 +47,10 @@ findings:
     severity: info
     disposition: fixed
     title: "Re-POST of an existing endpoint now depends on live DNS"
-open: 5
+open: 0
+fixed: 9
+deferred: 1
+skipped: 1
 total: 11
 recorded: 2026-12-16T14:53:55.724Z
 ---
@@ -56,11 +59,11 @@ recorded: 2026-12-16T14:53:55.724Z
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
-| IN-01 | info | open | - |
-| IN-02 | info | open | - |
+| WR-01 | warning | fixed | 190-04 (50878361) — test/browser-push.test.mjs cell "188 WR-01: enablePush keeps the local subscription on transient and endpoint-owned refusals" |
+| WR-02 | warning | fixed | 190-04 (606053ac) — test/push-email-hygiene.test.mjs cells "188 WR-02: concurrent same-new-endpoint POSTs at the cap both succeed with one row and preserved created_at" and "188 WR-02: concurrent distinct devices with one free slot never exceed the cap" (plus the red-first static in-tx contract cell) |
+| WR-03 | warning | fixed | 190-04 (606053ac) — test/webhook-ssrf.test.mjs cell "188 WR-03: numeric IP deny-list blocks alternate IPv6 spellings, embedded IPv4, multicast, reserved and malformed addresses" |
+| IN-01 | info | deferred | malformed-ctx dead-write tally is a cosmetic count follow-up; no data effect |
+| IN-02 | info | skipped | superseded by 190-04 WR-03 fail-closed net.isIP denial of non-IP address strings in deniedIp; the fake-DNS seam remains test-only |
 | CR-01 | critical | fixed | verified fixed by incremental re-review 2026-12-16 (188-03 d5eb2687); not in the current review |
 | WR-04 | warning | fixed | verified fixed by incremental re-review 2026-12-16 (188-03 98636afa); not in the current review |
 | WR-05 | warning | fixed | verified fixed by incremental re-review 2026-12-16 (188-03 d5eb2687, tx-scoped cap); not in the current review |

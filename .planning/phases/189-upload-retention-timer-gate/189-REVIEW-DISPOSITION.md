@@ -17,29 +17,30 @@ findings:
     title: "Timer project-permission ladder is duplicated verbatim in `timerStart` and `timerWriteStopEntry`"
   - id: IN-01
     severity: info
-    disposition: open
+    disposition: deferred
     title: "Effective orphan age before removal is up to ~48h, not 24h"
   - id: IN-02
     severity: info
-    disposition: open
+    disposition: deferred
     title: "`TAGGED_UPLOAD_RE` is a silent mirror of `server.js` `UPLOAD_ID_RE`"
   - id: IN-03
     severity: info
-    disposition: open
+    disposition: deferred
     title: "Stat failures are not counted in `failed`"
   - id: IN-04
     severity: info
-    disposition: open
+    disposition: deferred
     title: "`sweepOrphanUploads` catch-all blames the workspace doc for every failure"
   - id: IN-05
     severity: info
-    disposition: open
+    disposition: deferred
     title: "Pre-existing — both workspace-delete transactions ignore the `scope` argument on PostgreSQL"
   - id: IN-06
     severity: info
-    disposition: open
+    disposition: deferred
     title: "D-05 missing-project stop branch has no regression cell"
-open: 6
+open: 0
+deferred: 6
 total: 9
 recorded: 2026-12-16T18:56:48.190Z
 ---
@@ -51,12 +52,12 @@ recorded: 2026-12-16T18:56:48.190Z
 | WR-01 | warning | fixed | 189-REVIEW-FIX.md |
 | WR-02 | warning | fixed | 189-REVIEW-FIX.md |
 | WR-03 | warning | fixed | 189-REVIEW-FIX.md |
-| IN-01 | info | open | - |
-| IN-02 | info | open | - |
-| IN-03 | info | open | - |
-| IN-04 | info | open | - |
-| IN-05 | info | open | - |
-| IN-06 | info | open | - |
+| IN-01 | info | deferred | effective orphan age up to ~48h is an accepted window: the daily timer plus the 24h grace bound removal by design, no runtime change requested |
+| IN-02 | info | deferred | TAGGED_UPLOAD_RE mirror of UPLOAD_ID_RE is a dedup follow-up; the two regexes are currently identical by review, no divergence measured |
+| IN-03 | info | deferred | stat failures not counted in `failed` is a diagnostics follow-up; sweep still fails closed and logs warn callbacks |
+| IN-04 | info | deferred | catch-all blame for workspace doc is a diagnostics follow-up; corrupt-doc abort already surfaces via logWarn with zero removals |
+| IN-05 | info | deferred | pre-existing workspace-delete tx ignoring `scope` on PostgreSQL is a deployment-sensitive pgTx lead parked in ROADMAP Backlog |
+| IN-06 | info | deferred | missing D-05 missing-project stop-branch regression cell is test-hardening backlog; the branch's fail-closed return is pinned by the D-05 gate contract |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

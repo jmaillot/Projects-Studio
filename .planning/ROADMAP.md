@@ -32,7 +32,8 @@
 ## Plans
 
 - Phase 191: PostgreSQL Transaction Semantics
-  - [ ] TBD — plans created by `/gsd-plan-phase 191`
+  - [ ] 191-01-PLAN.md — Live-PG harness, NV1 ambient transaction client and isolation tests
+  - [ ] 191-02-PLAN.md — NV6 doc-PUT revision predicate, concurrent tests, static pins and gate
 - Phase 192: Proxy & Client Identity
   - [ ] TBD — plans created by `/gsd-plan-phase 192`
 - Phase 193: Client & OIDC Surfaces
@@ -57,7 +58,7 @@
   3. NV6 reaches a terminal verdict — fixed with a revision predicate or row lock plus a named red-first regression test, or accepted-risk with observed rationale: the live-Postgres concurrent same-revision doc-PUT test shows exactly one winner, no lost update, no stale-snapshot deletion of a concurrent creation, and search index/doc consistency on rollback.
   4. Every fixed lead ships with a named regression test that fails without the fix, demonstrated red-then-green and recorded in the phase summary.
   5. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0 on the settled tree; no lead remains `needs-validation`.
-**Plans**: TBD
+**Plans**: 2 plans (191-01, 191-02)
 
 ### Phase 192: Proxy & Client Identity
 

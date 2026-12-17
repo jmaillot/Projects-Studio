@@ -464,34 +464,34 @@ const maybe = url ? test : test.skip;
 | A8 | The `postgres:17-alpine` image stays available locally/cached during execution; if removed, `docker run` pulls via network (registry probe verified reachable). | Environment Availability | Slow first pull could hit test timeout; harness should allow generous readiness deadline / pre-pull step. |
 | A9 | The fix should not add new runtime dependencies or change `package.json` `dependencies` (pinned by test); no package legitimacy audit needed. | Standard Stack / Package Legitimacy Audit | Adding a dep would fail `test/db-adapter.test.mjs:643-650` and violate project constraint. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Env gate + command surface for the new harness**
+1. **Env gate + command surface for the new harness** — RESOLVED: implemented in 191-01 Task 1 and 191-02 Task 3 as `PG_LIVE=1` (auto-boot disposable container) or `POSTGRES_TEST_URL` (supplied server, no Docker), skip when neither is set, runbook in the test file header; no npm script added.
    - What we know: existing suite uses `POSTGRES_TEST_URL` + `maybe = url ? test : test.skip`; default `npm test` must have zero live-PG dependency; Docker is available locally and image cached.
    - What's unclear: whether the new harness should auto-boot on `PG_LIVE=1` only, or also provide an npm script (e.g. `test:pg-live`) and/or use `POSTGRES_TEST_URL` when supplied.
    - Recommendation: support both — `POSTGRES_TEST_URL` uses that server (existing idiom, no Docker spawn); otherwise `PG_LIVE=1` boots the disposable container; without either, tests skip. Optional npm script not required; document runbook in test header. Confirm with user/planner before locking the name.
 
-2. **NV1 fix mechanism: adapter ALS vs. exhaustive scope threading**
+2. **NV1 fix mechanism: adapter ALS vs. exhaustive scope threading** — RESOLVED: 191-01 Task 1 implements `AsyncLocalStorage` in `db-adapter.mjs` (pg branch), keeping existing explicit-scope static pins untouched.
    - What we know: 39 module-level-only bodies + helper trees use module-level `db.*`; ALS gives a one-seam fix with verified Node isolation; rewriting bodies is large and still leaks through helpers unless every helper is threaded.
    - What's unclear: whether project doctrine prefers explicit `scope` everywhere (some static tests in `test/tx-scope-residual.test.mjs` pin specific bodies to `scope.run`/`updateDoc(..., {scope})`).
    - Recommendation: implement ALS in `db-adapter.mjs` (pg branch); keep existing explicit-scope static pins untouched (they remain green); add a small adapter unit test or live test proving ambient routing. Do not weaken the existing static pins.
 
-3. **NV6 guard shape: predicate only vs. predicate + pg row lock**
+3. **NV6 guard shape: predicate only vs. predicate + pg row lock** — RESOLVED: 191-02 Task 1 implements the authoritative `where id = ? and revision = ?` predicate only (no pg-only `for update` lock added), keeping the diff portable and minimal.
    - What we know: `where id = ? and revision = ?` is portable and sufficient on PG READ COMMITTED per docs; sibling routes use `for update`; `for update` avoids wasted merge/claims on doomed requests.
    - What's unclear: whether the plan should include the optional `for update` read lock as part of the fix or leave it out to keep the diff minimal.
    - Recommendation: predicate is mandatory; add `if (backendKind === 'pg')` row lock before the initial read only if the plan wants parity with sibling routes (and ensure the read is on the tx client via ALS/scope). Both satisfy NV6; red-first test should assert `[200, 409]` and stored state regardless.
 
-4. **Deterministic concurrency test implementation**
+4. **Deterministic concurrency test implementation** — RESOLVED: no production test hook added; 191-01 Task 2 adds the adapter-level deterministic deferred-barrier cell and 191-02 Task 1 adds the HTTP-level concurrent same-revision PUT cell.
    - What we know: HTTP-level concurrent PUTs prove end-to-end behavior but can be timing-sensitive; adapter-level barrier test deterministically reproduces the race.
    - What's unclear: whether the planner should add a test-only hook in `server.js` (no existing generic delay seam found for doc-PUT) or keep HTTP test simultaneous plus adapter-level deterministic test.
    - Recommendation: do not add production test hooks for this; include an adapter-level deterministic barrier test replicating the doc-PUT read-compare-update (red on current tree, green after fix) and an HTTP-level concurrent PUT test against the booted server for NV6 acceptance. Record both red and green outputs.
 
-5. **Adjacent write paths (out of NV1/NV6 scope?)**
+5. **Adjacent write paths (out of NV1/NV6 scope?)** — RESOLVED: 191-02 keeps the fix scoped to the doc-PUT route and records the `mcp.js writeDoc` / `server.js updateDoc` observation in the phase summary for the Phase 196 close ledger.
    - What we know: `mcp.js writeDoc` and `server.js updateDoc` (used by routes/reminders) also do read-modify-write without a revision predicate; NV1's ALS fix makes their statements tx-scoped on pg, but concurrent cross-writer lost updates (e.g., MCP write racing a REST doc-PUT) are not prevented by NV6's doc-PUT predicate alone.
    - What's unclear: whether the campaign wants only NV1/NV6 verdicts or also a note/observation for Phase 196 ledger/close.
    - Recommendation: keep NV6 fix scoped to the doc-PUT route (requirement wording); record the MCP/`updateDoc` observation in the phase summary / open items for the close ledger, do not expand scope silently.
 
-6. **Container teardown on interrupted runs**
+6. **Container teardown on interrupted runs** — RESOLVED: 191-01 Task 1 uses a unique per-run name, best-effort pre-clean, idempotent `stop()` in `after`/`finally`, `--rm` on `docker run`, and documents manual `docker rm -f ps-pg-live-*` cleanup in the header.
    - What we know: `finally` teardown handles normal test failures; a SIGKILL/crash can leave a named container.
    - What's unclear: whether to add a process-exit cleanup hook or rely on unique names + stale-name `docker rm -f` on next run.
    - Recommendation: unique name per run + pre-clean best-effort + `docker rm -f` in `finally` (and `--rm` on `docker run` as a backstop for clean exits) is sufficient; document manual cleanup in test header.

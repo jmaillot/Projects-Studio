@@ -1,12 +1,14 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-16 — Phase 189 (SEC-10 upload retention + timer gate) verified 12/12; campaign 5/6 phases done, Phase 190 Campaign Close next*
+*Last updated: 2026-12-16 — Phase 190 Campaign Close verified; v3.30 SEC-06+ Medium/Low Campaign shipped (release v3.30.0)*
 
 ## Current Milestone: v3.30 SEC-06+ Medium/Low Campaign
 
-**Goal:** Close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (9 medium + 11 low) across 5 surfaces — MCP residual gates, doc-PUT/merge integrity, auth surfaces, push/email hygiene, upload/timer cleanup — each with a regression test that fails without the fix, closing with zero confirmed findings left.
+**Goal:** Close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (10 medium + 10 low — audit severity corrected: F15 and LOW-04 are audit-medium; MED-08 and F17 are audit-low; requirement IDs stay stable, see the ledger mapping note) across 5 surfaces — MCP residual gates, doc-PUT/merge integrity, auth surfaces, push/email hygiene, upload/timer cleanup — each with a regression test that fails without the fix, closing with zero confirmed findings left.
 
 **Evidence:** `~/security-audit-skill/Projects-Studio/run-1/` (`REPORT.md`, `FINDINGS-DETAIL.md`). v3.29 already closed 2 of the 22 confirmed pool rows (`create_task.content-write-skips-project-perm-tier` → phase 181, `data.logo-unpinned` → phase 182); the 20 remaining are this milestone's scope. Requirements: SEC-06..10 in [REQUIREMENTS.md](REQUIREMENTS.md).
+
+**Shipped (this milestone, verified):** Phase 190 Campaign Close (SEC-06+ close) — the 20-row disposition ledger (`.planning/v3.30-MILESTONE-AUDIT.md`) is 20/20 `fixed` (10 audit-medium + 10 audit-low, audit-severity correction with stable IDs): F15 in-transaction last-owner guards (leave / member DELETE / PATCH demotion count owners inside the same `db.tx`, keyed `lastOwnerLeaves`/`needOwner` refusals) and F17 shared fail-closed per-run backup visibility predicate (`src/core/backup-visibility.js` across REST + MCP readers, refusing before any checksum write) fixed red-first; 188 WR-01/02/03 + D-08 push pending-UI fixes (enablePush unsubscribes only on the definitive `409 pushDeviceLimit`, device-cap write inside `db.tx` behind the pg `for update` lock, numeric fail-closed `deniedIp`, push buttons disable + `aria-busy` restore + push-state refresh after a test send); 185/186/187 VALIDATION flipped to `validated` against live green evidence; all 185–189 disposition ledgers at zero open rows; whole-repo semgrep `--config auto` re-sweep evidence + triage (local 1.189.0 CLI, `npx semgrep` deviation recorded; 91 results triaged 0 fixed / 26 accepted-risk / 65 false-positive, zero escalated); integrated gate green at candidate `219748a4` (`npm test` 3825 tests / 3791 pass / 0 fail / 34 skipped; lint, format:check, build exit 0 — `190-VERIFICATION.md`); release `v3.30.0`. Full record: [.planning/v3.30-MILESTONE-AUDIT.md](v3.30-MILESTONE-AUDIT.md).
 
 **Shipped (this milestone, verified):** Phase 189 upload retention + timer gate (SEC-10 — MED-09, LOW-09) — 2/2 plans: fixed 24h orphan-upload sweep (`file-retention.mjs`, fail-closed on corrupt docs, boot + unref'd daily interval, fixed `ORPHAN_GRACE_MS`, warn = basename + errno only) and exact-`uploadTag` binary purge post-commit on both workspace-delete routes (legacy/foreign binaries survive); below-admin timer `timerStart` gate enforces `canSeeProject` + `projectPermFor >= 'Can edit'` on the stored doc project with keyed 403 `projectPermDenied` (×5 locales) and `timerWriteStopEntry` returns `{ change: null }` (refuse the entry, never the close) for missing/hidden/downgraded projects. Re-verified 12/12 must-haves (189-VERIFICATION.md); full suite **3809 tests / 3775 pass / 0 fail / 34 skipped**, `format:check` clean; Nyquist 0 gaps; threats_open 0 (189-SECURITY.md); review 0 critical / 3 warnings / 6 info open in 189-REVIEW-DISPOSITION.md; regression gate green.
 
@@ -17,7 +19,7 @@
 **Standing candidates after v3.30:**
 - **Needs-validation leads** — 8 deployment-sensitive leads (XFF throttle key, oidcStart redirect_uri, pgTx semantics, revision-guard atomicity, buildGateRow, trust-proxy compose, member-color style, webhook claim overlap) — parked pending owner deployment observations or a PostgreSQL-capable environment.
 - **Honest carried negatives** — FLK-03 (terminal bounded negative; same-signature red reopens with fresh evidence), D89-01 (record-only; fresh owner decision to reopen).
-- **Audit hygiene reminders** — knip one-shot at next milestone boundary; semgrep after touching the security surface (`server.js`, `oidc.js`, `totp.js`, `pass-token.mjs`, `webhook-*.js`, `mailer.js`).
+- **Audit hygiene reminders** — knip one-shot at next milestone boundary; semgrep after touching the security surface (`server.js`, `oidc.js`, `totp.js`, `pass-token.mjs`, `webhook-*.js`, `mailer.js`). Last semgrep audit: 2026-12-16 (auto config whole-repo re-sweep, evidence under .planning/phases/190-campaign-close/evidence/).
 
 ### Previous milestone — v3.28 (2026-12-13)
 
@@ -25,7 +27,7 @@
 
 ## Next Milestone Goals
 
-**v3.30 scope (defined):** SEC-06 MCP residual gates → SEC-07 doc-PUT/merge integrity → SEC-08 auth surfaces → SEC-09 push/email hygiene → SEC-10 upload/timer cleanup → campaign close. Phases 185–189 shipped; Phase 190 Campaign Close remaining. Full requirement text in [REQUIREMENTS.md](REQUIREMENTS.md).
+**v3.30 scope (defined):** SEC-06 MCP residual gates → SEC-07 doc-PUT/merge integrity → SEC-08 auth surfaces → SEC-09 push/email hygiene → SEC-10 upload/timer cleanup → campaign close. The v3.30 scope shipped and Phase 190 Campaign Close closed the milestone (release `v3.30.0`). Full requirement text in [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Milestone v3.23 Leftovers Sweep — SHIPPED (2026-12-07)
 

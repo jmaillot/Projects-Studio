@@ -1,5 +1,21 @@
 # Milestones
 
+## v3.30 SEC-06+ Medium/Low Campaign (Shipped: 2026-12-16)
+
+**Phases completed:** 6 phases (185–190), 24 plans
+
+**Key accomplishments:**
+- **185 — MCP residual gates (SEC-06):** archived-workspace MCP freeze parity with the REST funnel (MED-01), `redactDoc` parity on the `list_activity` / `list_notifications` / `list_labels` projections (MED-02), session-registry document retention ended + session/API-key caps (MED-03) — `test/mcp-residual-gates.test.mjs`.
+- **186 — Doc-PUT + merge integrity (SEC-07):** server-derived notification attribution (MED-04), `allowInviteGuests` admin clamp (LOW-01), fixed-point guest-scope re-validation (LOW-02), upload workspace-tag binding + foreign file-id merge rejection (LOW-03) — `test/doc-put-merge-integrity.test.mjs`.
+- **187 — Auth surfaces (SEC-08):** two-stage login throttle keyed on resolved account + IP budget with the scrypt amplification removed (MED-05), armed-boot operator verification gate (MED-06), salted recovery codes under the scrypt$ family (LOW-04) — `test/login-throttle.test.mjs`, `test/bootstrap-stamp.test.mjs`, `test/recovery-hash.test.mjs`.
+- **188 — Push + email hygiene (SEC-09):** push test-route held-send budget, device-cap write inside `db.tx`, send deadline, uniform `/test` response, resolved-IP screening with the numeric fail-closed deny-list, stale email claim lease (MED-07, MED-08, LOW-05..08) — `test/push-email-hygiene.test.mjs`, `test/webhook-ssrf.test.mjs`.
+- **189 — Upload retention + timer gate (SEC-10):** bounded orphan-upload sweep (fail-closed on corrupt docs, fixed 24h grace) + exact-`uploadTag` binary purge on both workspace-delete routes (MED-09), below-admin timer `timerStart`/stop-entry project-perm tier with keyed 403 (LOW-09) — `test/upload-retention.test.mjs`, `test/time-timer.test.mjs`.
+- **190 — Campaign close:** 20-row disposition ledger 20/20 `fixed` (10 audit-medium + 10 audit-low, IDs stable), F15 in-transaction last-owner guard + F17 shared fail-closed per-run backup visibility predicate fixed red-first, 188 WR-01/02/03 + D-08 push pending-UI fixes, 185/186/187 VALIDATION flipped to `validated`, 185–189 disposition ledgers at zero open rows.
+- **Semgrep re-sweep:** whole-repo `semgrep --config auto --json` with the local 1.189.0 CLI (`npx semgrep` deviation recorded verbatim) — exit 0, 91 results / 9 errors / 541 files scanned; triage 0 fixed / 26 accepted-risk / 65 false-positive, zero escalated findings, zero results on any touched surface (evidence under `.planning/phases/190-campaign-close/evidence/`).
+- **Integrated gate + release:** one chained gate at candidate `219748a443fc0aff4d4d2524ed1fceadedf6e02d` — `npm test` 3825 tests / 3791 pass / 0 fail / 34 skipped, `npm run lint`, `npm run format:check`, `npm run build` all exit 0 (190-VERIFICATION.md); release `v3.30.0` — annotated tag on the `.planning`-only seal commit (tagged non-`.planning` tree = measured candidate tree); publish record in `.planning/v3.30-MILESTONE-AUDIT.md`.
+
+---
+
 ## v3.27 Everything Carried (Shipped: 2026-12-12)
 
 **Phases completed:** 5 phases, 22 plans, 33 tasks

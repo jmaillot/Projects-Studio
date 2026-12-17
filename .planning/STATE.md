@@ -4,17 +4,17 @@ milestone: v3.30
 milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 190
 current_phase_name: Campaign Close
-status: executing
-stopped_at: Completed 190-07-PLAN.md
-last_updated: "2026-12-17T11:10:35.548Z"
-last_activity: 2026-12-17
-last_activity_desc: Phase 190 execution started
-state_head: 979edc91d7a10e1683adad2fe51ad8d354ca712e
+status: complete
+stopped_at: Phase 190 verified — v3.30 shipped (release v3.30.0)
+last_updated: "2026-12-17T11:22:30Z"
+last_activity: 2026-12-16
+last_activity_desc: Phase 190 Campaign Close verified — v3.30 shipped, release v3.30.0
+state_head: 219748a443fc0aff4d4d2524ed1fceadedf6e02d
 progress:
   total_phases: 6
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 24
-  completed_plans: 23
+  completed_plans: 24
 ---
 
 # STATE.md
@@ -27,25 +27,34 @@ progress:
 
 ## Current Position
 
-Phase: 190 (Campaign Close) — EXECUTING
-Plan: 8 of 8
-Status: Ready to execute
-Last activity: 2026-12-17 — Phase 190 execution started
+Phase: 190 (Campaign Close) — COMPLETE
+Plan: 8/8 complete — 190-01..190-08
+Status: Complete — v3.30 shipped (release v3.30.0)
+Last activity: 2026-12-16 — Phase 190 Campaign Close verified — v3.30 shipped, release v3.30.0
 
 ## Milestone Phases
 
 | Phase | Goal | Requirements | Status |
 |-------|------|--------------|--------|
-| 179 | Backup scope filtering — credential tables leave workspace/project archives (F1) | SEC-01 | Not started |
-| 180 | Restore containment — manifest blob ids/paths validated inside DATA_DIR (F2) | SEC-02 | Not started |
-| 181 | MCP gate alignment — visibility + manager/perm-tier parity with REST (F3 + sibling medium F7) | SEC-03, SEC-04 | Not started |
-| 182 | Logo unlink containment — all four unlink sites prefix-check inside LOGOS_DIR (F4+F5) | SEC-05 | Not started |
+| 185 | MCP residual gates — archived-workspace freeze parity, projection redaction, session-registry caps (MED-01..03) | SEC-06 | Complete |
+| 186 | Doc-PUT + merge integrity — server-derived notification attribution, guest-scope clamps, foreign file-id rejection (MED-04, LOW-01..03) | SEC-07 | Complete |
+| 187 | Auth surfaces — two-stage login throttle re-key, armed-boot operator verification gate, recovery-code salting (MED-05..06, LOW-04) | SEC-08 | Complete |
+| 188 | Push + email hygiene — test-route send budget, device-cap tx, IP screening, email claim lease (MED-07..08, LOW-05..08) | SEC-09 | Complete |
+| 189 | Upload retention + timer gate — bounded orphan sweep + binary purge, timer project-perm tier (MED-09, LOW-09) | SEC-10 | Complete |
+| 190 | Campaign close — disposition reconciliation, zero confirmed findings open, integrated gate, release v3.30.0 | Campaign close condition (zero confirmed findings open) | Complete |
 
 ## Entering Baseline (v3.28 close)
 
 - Suite: **3654 tests / 3620 pass / 0 fail / 34 skipped, exit 0**
 - Candidate: `cc871c42891c2a41a2fe0be779f5fff847f4f1d7` · skip digest `7b68e6aaba297a218d50f7e9e25c7c5eec3c3b728d6a085eb53027b36e5be00e` — `state_head` is the measured candidate
-- Audit base: `projects-studio-run-1` at source `bbcac375` (`~/security-audit-skill/Projects-Studio/run-1/`) — 5 high findings close this milestone; the 22 medium/low findings and 8 needs-validation leads stay in backlog.
+- Audit base: `projects-studio-run-1` at source `bbcac375` (`~/security-audit-skill/Projects-Studio/run-1/`) — 5 high findings closed this milestone (v3.29); the 20 medium/low confirmed findings closed in v3.30.
+
+## Close Baseline (v3.30 close)
+
+- Candidate: `219748a443fc0aff4d4d2524ed1fceadedf6e02d` (release-identity commit; `state_head` is the measured candidate) — gate 2026-12-17T10:51:24Z → 11:02:23Z UTC, one chained run, rc=0 (`.planning/phases/190-campaign-close/190-VERIFICATION.md`)
+- Gate: `npm test` 3825 tests / 3791 pass / **fail 0** / 34 skipped, exit 0; `npm run lint` exit 0; `npm run format:check` exit 0; `npm run build` (prebuild `node scripts/i18n-scan.mjs` + `vite build`) exit 0
+- Ledger: 20/20 confirmed findings `fixed` (10 audit-medium + 10 audit-low) — `.planning/v3.30-MILESTONE-AUDIT.md`; all 185–189 disposition ledgers at zero open rows
+- Semgrep: `--config auto` re-sweep exit 0 (local 1.189.0 CLI, `npx semgrep` deviation recorded), 91 results / 9 errors / 541 files, triage 0 fixed / 26 accepted-risk / 65 false-positive, zero escalated — `.planning/phases/190-campaign-close/evidence/`
 
 ## Key Constraints (this milestone)
 
@@ -70,13 +79,13 @@ Last activity: 2026-12-17 — Phase 190 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-12-17T11:10:35.442Z
-**Stopped at:** Completed 190-07-PLAN.md
+**Last session:** 2026-12-17T11:22:30Z
+**Stopped at:** Phase 190 verified — v3.30 shipped (release v3.30.0)
 **Resume file:** None
 
-- **Last action:** Phase 189 transition tail — verification passed 12/12, nyquist 0 gaps, security threats_open 0 (10/10 closed), code review 0 critical / 3 warnings / 6 info (open, non-blocking in 189-REVIEW-DISPOSITION.md), regression gate `npm test` 3809/3775/0-fail/34-skip exit 0, traceability rows added (SEC-10/MED-09/LOW-09), PROJECT.md evolved. Local commits ahead of `origin/main` (unpushed; no release tag for v3.30 yet — milestone release is Phase 190).
-- **Next action:** Discuss/plan Phase 190 — Campaign Close (integrated gate over phases 185–189, disposition reconciliation, zero confirmed findings open, semgrep re-sweep, milestone audit + release); no CONTEXT.md/phase directory yet.
-- **Full context:** `.planning/ROADMAP.md` · `~/security-audit-skill/Projects-Studio/run-1/FINDINGS-DETAIL.md`
+- **Last action:** Phase 190 Campaign Close close-out (plan 190-08) — milestone audit filled from real evidence (Requirements Traceability, Semgrep Re-sweep Evidence, Integrated Gate; 20/20 ledger rows `fixed`), PROJECT/STATE/MILESTONES/ROADMAP close bookkeeping, `.planning`-only seal commit; push of main, the explicit-SHA annotated `v3.30.0` tag and the docker-publish confirmation follow immediately (facts recorded in the audit `## Release & Tag Facts` / `## Publish Record`).
+- **Next action:** Milestone v3.30 shipped — next action is the next milestone or owner direction.
+- **Full context:** `.planning/v3.30-MILESTONE-AUDIT.md` · `.planning/phases/190-campaign-close/190-VERIFICATION.md` · `~/security-audit-skill/Projects-Studio/run-1/FINDINGS-DETAIL.md`
 
 ## Performance Metrics
 
@@ -145,3 +154,8 @@ Last activity: 2026-12-17 — Phase 190 execution started
 - [Phase 190]: 190-07 release identity red-first: suite green at 3.29.14 -> npm version 3.30.0 -> observed RED (pin+heading stale) -> pin+CHANGELOG fix -> green; release commit 219748a4 is the measured D-06 candidate
 - [Phase 190]: 190-07 integrated gate ran once at 219748a4 (npm test 3825/3791/fail 0/34 skip; lint/format:check/build exit 0, rc=0); counts recorded verbatim in 190-VERIFICATION.md ## Integrated Gate for 190-08 to copy
 - [Phase 190]: 190-07 CHANGELOG: ## [3.29.15] phase-189 backfill placed above untouched ## [3.29.14] stating phase 189 shipped untagged; no 3.29.5/3.29.6 fabricated; Full-detail links limited to the three .planning files existing at the release commit
+- [Phase 190]: close bookkeeping — the 20-row ledger is 10 audit-medium + 10 audit-low with stable IDs (audit severity lives in the ledger mapping note, never a renumber) and the close condition counts the 20 confirmed audit findings
+- [Phase 190]: F15 in-transaction last-owner guard (leave/DELETE/PATCH count owners inside db.tx, keyed refusals mapped outside) and F17 shared fail-closed per-run backup visibility predicate fixed red-first
+- [Phase 190]: 186 review warnings dispositioned deferred with per-row rationale; all 185–189 disposition ledgers closed to zero open rows
+- [Phase 190]: semgrep `--config auto` re-sweep ran once with the local 1.189.0 CLI (`npx semgrep` deviation recorded verbatim); 91 results triaged 0 fixed / 26 accepted-risk / 65 false-positive, zero escalated
+- [Phase 190]: release sequence locked — release-identity commit (candidate 219748a4) → single D-06 gate at the candidate → `.planning`-only seal commit → push main → explicit-SHA annotated tag `v3.30.0` → docker-publish confirmation

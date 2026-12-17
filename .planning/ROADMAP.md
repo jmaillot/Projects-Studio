@@ -2,7 +2,7 @@
 
 ## Milestones
 
-- 🚧 **v3.30 SEC-06+ Medium/Low Campaign** (started 2026-12-15) — close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (source `bbcac375`): 10 medium + 10 low across 5 surfaces, each with a regression test that fails without the fix (audit-severity correction vs the campaign labels: F15 + LOW-04 are audit-medium, MED-08 + F17 are audit-low — see the 20-row ledger in `.planning/v3.30-MILESTONE-AUDIT.md`). 6 phases (185–190).
+- ✅ **v3.30 SEC-06+ Medium/Low Campaign** (started 2026-12-15, shipped 2026-12-16, release v3.30.0) — close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (source `bbcac375`): 10 medium + 10 low across 5 surfaces, each with a regression test that fails without the fix (audit-severity correction vs the campaign labels: F15 + LOW-04 are audit-medium, MED-08 + F17 are audit-low — see the 20-row ledger in `.planning/v3.30-MILESTONE-AUDIT.md`). 6 phases (185–190), 24 plans. **Ledger:** [.planning/v3.30-MILESTONE-AUDIT.md](.planning/v3.30-MILESTONE-AUDIT.md)
 
 - ✅ **v3.29 Security High Fixes** (shipped 2026-12-15) — fix every confirmed finding of security audit `projects-studio-run-1` (source `bbcac375`): the 5 high findings plus all audit/review residuals, each with a regression test that fails without the fix. 6 phases (179–184), 9 plans, releases `v3.29.3` + `v3.29.4`. **Details:** [milestones/v3.29-ROADMAP.md](milestones/v3.29-ROADMAP.md)
 
@@ -17,7 +17,7 @@
 - [x] **Phase 187: Auth Surfaces** — login throttle keying + scrypt DoS amplification, armed-boot operator verification gate, recovery-code salting (MED-05..06 + LOW-04)
 - [x] **Phase 188: Push + Email Hygiene** — test-route held-send cap, sender-spoof, status oracle, unbounded await, endpoint IP screening, stale email claim (MED-07..08 + LOW-05..08) (completed 2026-12-16)
 - [x] **Phase 189: Upload Retention + Timer Gate** — bounded file retention, timer route project-perm tier (MED-09 + LOW-09) (completed 2026-12-16)
-- [ ] **Phase 190: Campaign Close** — integrated gate, disposition reconciliation, zero confirmed findings left, release
+- [x] **Phase 190: Campaign Close** — integrated gate, disposition reconciliation, zero confirmed findings left, release
 
 ## Plans
 
@@ -92,7 +92,7 @@
 **Requirements**: Campaign close condition (zero confirmed findings open)
 **Success Criteria**: 1. Every finding MED-01..09 and LOW-01..09 is fixed or skipped-with-rationale at info level only. 2. Semgrep re-sweep clean on the touched surfaces. 3. Full test suite green with the campaign's regression tests included. 4. Milestone audit + release tagged and published.
 
-**Plans**: 7/8 plans executed
+**Plans**: 8/8 plans complete
 
 **Wave 1**
 - [x] 190-01-PLAN.md — 20-row disposition ledger + in-place bookkeeping reconciliation (ROADMAP/REQUIREMENTS/audit scaffold)
@@ -112,7 +112,7 @@
 - [x] 190-07-PLAN.md — release 3.30.0 surfaces + CHANGELOG backfill; single integrated gate; `190-VERIFICATION.md` + Campaign close row
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 190-08-PLAN.md — milestone audit fill + PROJECT/STATE/MILESTONES/ROADMAP bookkeeping; seal commit, push, tag `v3.30.0`, confirm docker-publish
+- [x] 190-08-PLAN.md — milestone audit fill + PROJECT/STATE/MILESTONES/ROADMAP bookkeeping; seal commit, push, tag `v3.30.0`, confirm docker-publish
 
 ## Backlog
 

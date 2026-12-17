@@ -14541,26 +14541,41 @@ async function handleApi(req, res, url) {
 
     if (method === 'DELETE') {
       /* F15 (owner-count-toctou): same in-transaction guard as the leave
-         route — the count and the removal serialize on the tx mutex, the
-         keyed needOwner refusal throws before any mutation and is mapped to
-         the unchanged 409 response outside db.tx. */
+         route — CR-02: the pg row lock on the workspace row plus in-tx
+         target/actor membership re-reads make the guard branch on fresh
+         roles under READ COMMITTED (SQLite serializes on the adapter
+         mutex); WR-01: updateDoc rides the tx scope and the emit is
+         deferred past commit. The owner-count guard runs on the freshly
+         read target row BEFORE the actor re-read, so a crossing removal
+         still answers the keyed needOwner refusal before any mutation,
+         mapped to the unchanged 409 response outside db.tx. */
       try {
         await db.tx(async scope => {
-          if (row.role === 'owner') {
+          if (backendKind === 'pg') await scope.get('select id from workspaces where id = ? for update', [ctx.ws.id]);
+          const tRow = await scope.get('select * from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
+          if (tRow?.role === 'owner') {
             const n = (
               await scope.get("select count(*) as n from memberships where workspace_id = ? and role = 'owner' and user_id is not ?", [ctx.ws.id, target.id])
             ).n;
             if (n === 0) throw Object.assign(new Error('needOwner'), { code: 'needOwner' });
           }
+          const aRow = await scope.get('select * from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
+          if (!aRow) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
+          if (roleRank(aRow.role) < ROLE_RANK.owner && tRow && roleRank(tRow.role) >= ROLE_RANK.admin) {
+            throw Object.assign(new Error('ownerManagedRoles'), { code: 'ownerManagedRoles' });
+          }
           await scope.run('delete from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
           // TEAM-01: membership is authority rows — removal purges the team set too.
           await scope.run('delete from team_members where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
-          await updateDoc(ctx.ws.id, doc => stripMember(doc, row.member_id, target.id));
+          await updateDoc(ctx.ws.id, doc => stripMember(doc, (tRow ?? row).member_id, target.id), { scope, emit: false });
         });
       } catch (err) {
         if (err?.code === 'needOwner') return fail(res, 409, 'needOwner', 'Every workspace needs an owner');
+        if (err?.code === 'notAMember') return fail(res, 404, 'notAMember', 'That person is not a member of this workspace');
+        if (err?.code === 'ownerManagedRoles') return fail(res, 403, 'ownerManagedRoles', 'Only an owner can manage admins and owners');
         throw err;
       }
+      MCP.emit(ctx.ws.id, 'workspace-changed');
       logInfo(`member removed "${target.email}" from "${ctx.ws.slug}" by ${ctx.user.email}`);
       return json(res, 200, { removed: true, userId: target.id, revision: await wsRevision(ctx.ws.id) });
     }
@@ -14575,43 +14590,70 @@ async function handleApi(req, res, url) {
     /* TEAM-05 (D-02): the PATCH route no longer accepts `team` — membership is
        edited only through PUT /members/:uid/teams against the authority rows. */
     /* F15 (owner-count-toctou): the demotion guard runs inside the same
-       transaction as the role update — only when the target is an owner being
-       demoted; keyed needOwner throw before the update, mapped to the
-       unchanged 409 outside db.tx. */
+       transaction as the role update — only when the target is an owner
+       being demoted. CR-02: the tx takes the pg row lock on the workspace
+       row and re-reads both memberships, branching on the fresh roles
+       instead of the pre-tx row/actorRank snapshots (SQLite serializes on
+       the adapter mutex). WR-01: updateDoc rides the tx scope and the emit
+       is deferred past commit; keyed refusals throw before any mutation and
+       map to the unchanged 403/409 responses outside db.tx. The pre-tx
+       fast-path refusals above stay untouched so existing callers keep the
+       same early rejections. */
+    let prevRole = row.role;
+    let freshNextRole = nextRole;
+    let memberIdFallback = row.member_id;
     try {
       await db.tx(async scope => {
-        if (row.role === 'owner' && nextRole !== 'owner') {
+        if (backendKind === 'pg') await scope.get('select id from workspaces where id = ? for update', [ctx.ws.id]);
+        const aRow = await scope.get('select * from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, ctx.user.id]);
+        if (!aRow) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
+        const tRow = await scope.get('select * from memberships where workspace_id = ? and user_id = ?', [ctx.ws.id, target.id]);
+        if (!tRow) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
+        prevRole = tRow.role;
+        freshNextRole = body?.role === undefined ? prevRole : String(body.role).toLowerCase();
+        memberIdFallback = tRow.member_id;
+        if (roleRank(aRow.role) < ROLE_RANK.owner && roleRank(tRow.role) >= ROLE_RANK.admin) {
+          throw Object.assign(new Error('ownerManagedRoles'), { code: 'ownerManagedRoles' });
+        }
+        if (freshNextRole !== prevRole && freshNextRole === 'owner' && roleRank(aRow.role) < ROLE_RANK.owner) {
+          throw Object.assign(new Error('ownerTransferOnly'), { code: 'ownerTransferOnly' });
+        }
+        if (prevRole === 'owner' && freshNextRole !== 'owner') {
           const n = (
             await scope.get("select count(*) as n from memberships where workspace_id = ? and role = 'owner' and user_id is not ?", [ctx.ws.id, target.id])
           ).n;
           if (n === 0) throw Object.assign(new Error('needOwner'), { code: 'needOwner' });
         }
-        if (nextRole !== row.role) {
-          await scope.run('update memberships set role = ? where workspace_id = ? and user_id = ?', [nextRole, ctx.ws.id, target.id]);
+        if (freshNextRole !== prevRole) {
+          await scope.run('update memberships set role = ? where workspace_id = ? and user_id = ?', [freshNextRole, ctx.ws.id, target.id]);
           /* [2026-11-07 D-49-5] The scope column is retired — the Phase 49
              sweep cleared it; role changes no longer maintain it. */
         }
         await updateDoc(ctx.ws.id, async doc => {
           // D-05 ripple: ensureMember is async now (memberIdFor goes through the facade).
-          const memberId = (await ensureMember(doc, target, nextRole)) || row.member_id;
+          const memberId = (await ensureMember(doc, target, freshNextRole)) || memberIdFallback;
           const profile = (doc.data.members || []).find(m => m.id === memberId || m.userId === target.id);
           if (!profile) return;
-          profile.role = ROLE_LABEL[nextRole] || profile.role;
+          profile.role = ROLE_LABEL[freshNextRole] || profile.role;
           if (title !== undefined) profile.title = title;
-        });
+        }, { scope, emit: false });
       });
     } catch (err) {
       if (err?.code === 'needOwner') return fail(res, 409, 'needOwner', 'Every workspace needs an owner');
+      if (err?.code === 'notAMember') return fail(res, 404, 'notAMember', 'That person is not a member of this workspace');
+      if (err?.code === 'ownerManagedRoles') return fail(res, 403, 'ownerManagedRoles', 'Only an owner can manage admins and owners');
+      if (err?.code === 'ownerTransferOnly') return fail(res, 403, 'ownerTransferOnly', 'Only an owner can transfer ownership');
       throw err;
     }
+    MCP.emit(ctx.ws.id, 'workspace-changed');
     const doc = JSON.parse((await db.get('select doc from workspaces where id = ?', [ctx.ws.id])).doc);
-    if (nextRole !== row.role) logInfo(`member role ${row.role} → ${nextRole} for "${target.email}" in "${ctx.ws.slug}" by ${ctx.user.email}`);
+    if (freshNextRole !== prevRole) logInfo(`member role ${prevRole} → ${freshNextRole} for "${target.email}" in "${ctx.ws.slug}" by ${ctx.user.email}`);
     return json(res, 200, {
       revision: await wsRevision(ctx.ws.id),
       member: memberPayload(
         {
-          role: nextRole,
-          member_id: row.member_id,
+          role: freshNextRole,
+          member_id: memberIdFallback,
           user_id: target.id,
           email: target.email,
           name: target.name,

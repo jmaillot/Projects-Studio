@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v3.30
-milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 190
 current_phase_name: Campaign Close
 status: complete
 stopped_at: Phase 190 verified — v3.30 shipped (release v3.30.0)
-last_updated: "2026-12-17T11:22:30Z"
+last_updated: "2026-12-17T11:39:00.583Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 190 Campaign Close verified — v3.30 shipped, release v3.30.0
-state_head: 219748a443fc0aff4d4d2524ed1fceadedf6e02d
+state_head: cd9c696c1146f7b81fc2ba0f0c12d6d1d02963f0
 progress:
   total_phases: 6
   completed_phases: 6
   total_plans: 24
   completed_plans: 24
+milestone_name: SEC-06+ Medium/Low Campaign
 ---
 
 # STATE.md
@@ -110,6 +110,7 @@ Last activity: 2026-12-16 — Phase 190 Campaign Close verified — v3.30 shippe
 | Phase 190 P05 | 19 min | 2 tasks | 9 files |
 | Phase 190 P06 | ~18 min | 2 tasks | 4 files |
 | Phase 190 P07 | ~25 min | 2 tasks | 6 files |
+| Phase 190 P08 | 18min | 2 tasks | 5 files |
 
 ## Decisions
 

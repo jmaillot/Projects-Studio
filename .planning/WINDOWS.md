@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 3
+open_count: 4
 waived_count: 6
 fixed_count: 14
-total_count: 23
-last_updated: 2026-12-17T09:02:29.815Z
+total_count: 24
+last_updated: 2026-12-17T11:39:00.819Z
 ---
 
 # Broken Windows Ledger
@@ -38,6 +38,7 @@ last_updated: 2026-12-17T09:02:29.815Z
 | 21 | 187 | deviation | server.js |  | 187-01: stage-2 account budget 10 not 5 (D-68/D-03 pinned contract); completed-2FA-login clear updated to wipe both MED-05 key stages; rotated-XFF evasion test re-pinned | open |  | 2026-12-15T21:01:01.116Z |  |
 | 22 | 190 | deviation | test/membership.test.mjs |  | F15 PATCH behavioral race replaced by invariant pin + static in-tx contract cell (bodied pipelined dispatch unobservable over HTTP, measured 200/403 x10 pre-fix) | open |  | 2026-12-17T07:20:47.191Z |  |
 | 23 | 190 | deviation | test/push-email-hygiene.test.mjs |  | WR-02 behavioral race unobservable over HTTP — pinned by red-first static in-tx contract cell (F15 precedent) | open |  | 2026-12-17T09:02:29.815Z |  |
+| 24 | 190 | deviation | e2e/flows.spec.mjs, e2e/time-timer-flows.spec.mjs |  | Tag run 50041332926 (v3.30.0) concluded failure via e2e job: 5 failed / 158 passed — 1x flows.spec.mjs:1098 (2FA pending2fa) + 4x time-timer-flows.spec.mjs 172-02-02 timer-bar specs; docker-publish success, unit gate green at the tree; deferred to next milestone | open |  | 2026-12-17T11:39:00.819Z |  |
 
 ````json
 [
@@ -337,6 +338,19 @@ last_updated: 2026-12-17T09:02:29.815Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-17T09:02:29.815Z",
+    "resolved_at": null,
+    "milestone": "v3.30"
+  },
+  {
+    "id": 24,
+    "kind": "deviation",
+    "phase": "190",
+    "file": "e2e/flows.spec.mjs, e2e/time-timer-flows.spec.mjs",
+    "line": null,
+    "description": "Tag run 50041332926 (v3.30.0) concluded failure via e2e job: 5 failed / 158 passed — 1x flows.spec.mjs:1098 (2FA pending2fa) + 4x time-timer-flows.spec.mjs 172-02-02 timer-bar specs; docker-publish success, unit gate green at the tree; deferred to next milestone",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-17T11:39:00.819Z",
     "resolved_at": null,
     "milestone": "v3.30"
   }

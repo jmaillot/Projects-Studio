@@ -614,6 +614,28 @@ test('128-01 T2: checksum refusals — caps-less audit row with no persisted res
   );
 });
 
+test('F17: MCP verify_backup_checksum refuses foreign-workspace and unparseable-scope runs with no checksum write', async () => {
+  fs.mkdirSync(path.join(server.dataDir, 'backups'), { recursive: true });
+  /* No archive files on disk: pre-fix the foreign run rides the
+     unverifiable branch and WRITES checksum_ok=0 — the F17 leak. */
+  seedRun({ id: 'run_f17_foreign', scope: '{"kind":"workspace","id":"ws_foreign"}', filename: 'f17-foreign.tar.zst', sha256: 'd'.repeat(64) });
+  seedRun({ id: 'run_f17_broken', scope: 'not-json', filename: 'f17-broken.tar.zst', sha256: 'e'.repeat(64) });
+
+  for (const runId of ['run_f17_foreign', 'run_f17_broken']) {
+    const refused = await callTool(opsKey, 'verify_backup_checksum', { runId });
+    assert.equal(refused.isError, true, `${runId}: refused keyed, never a RESULT`);
+    assert.match(refused.text, /gone from both destinations/, `${runId}: the keyed refusal message`);
+    const st = withDb(server.dbPath, db => db.prepare('select checksum_ok, checksum_checked_at from backup_runs where id = ?').get(runId));
+    assert.equal(st.checksum_ok, null, `${runId}: a refusal persists NO verify result`);
+    assert.equal(st.checksum_checked_at, null, `${runId}: no timestamp write either`);
+  }
+
+  /* the happy tier is untouched: the instance-scope run still verifies */
+  const okRes = await callTool(opsKey, 'verify_backup_checksum', { runId: 'run_verify' });
+  assert.equal(okRes.isError, false, `instance-scope verify stays open to the operator gate: ${okRes.text}`);
+  assert.equal(okRes.data.ok, true);
+});
+
 test('128-01: SUPER_ACCESS=false boot never blocks the backup gate (plan-02 contrast pin)', async () => {
   const tempDir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-mcp-ops-sa-'));
   const s2 = await startServer({ dataDir: tempDir2, env: { SUPER_ACCESS: 'false' } });

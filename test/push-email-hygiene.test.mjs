@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { ADMIN, login, signup, startServer, withDb } from './helpers/server.mjs';
 
@@ -506,4 +507,109 @@ test('LOW-08 lease (D-10): a terminal (dead) outcome clears the lease', async ()
   const row = outboxRow('lease-dead');
   assert.equal(row.status, 'dead', 'the fifth failed attempt lands dead');
   assert.equal(row.claimed_until, null, 'the dead outcome cleared the lease stamp');
+});
+
+/* ------------------- (i) 188 WR-02: in-transaction device cap -------------------
+   Phase 190, red-first with the membership.test.mjs F15 precedent: the
+   same-new-endpoint race is UNOBSERVABLE over HTTP on the SQLite backend —
+   requests on separate sockets are parsed in separate macrotasks and Node
+   dispatches a bodied pipelined request only after the previous body
+   stream is consumed, so the second handler's pre-tx reads always land
+   after the first tx commits (measured 200/200 pre-fix with both
+   Promise.all and a single-write pipelined pair). The differential is
+   therefore pinned at the source by the red-first static in-tx contract
+   cell below (pre-fix: the tx keys on the pre-tx `existing` snapshot and
+   created_at is derived outside the tx), while the two behavioral cells
+   pin the observable invariant that must survive the fix: both race
+   POSTs answer 200, exactly one row results, created_at is preserved on
+   re-POST, and the cap is never exceeded. Fill helper uses a per-cell
+   unique prefix so runs stay independent; no /test budget is spent here. */
+
+const fillToSeven = async (cl, userId, prefix) => {
+  const start = subs(userId).length;
+  assert.ok(start <= 7, `${prefix}: the cell starts at or below seven rows (got ${start})`);
+  let n = start;
+  while (subs(userId).length < 7) {
+    const r = await subscribe(cl, `https://push.example.com/send/${prefix}-${n}`, `Fill ${n}`);
+    assert.equal(r.status, 200, `${prefix}: fill device ${n} registered`);
+    n++;
+    assert.ok(subs(userId).length <= 7, `${prefix}: the fill never exceeds seven rows`);
+  }
+  return subs(userId).length;
+};
+
+test('188 WR-02: concurrent same-new-endpoint POSTs at the cap both succeed with one row and preserved created_at', async () => {
+  const budgetUserId = userByMail('hygiene-budget@test.local');
+  await fillToSeven(budgetUser, budgetUserId, 'fill-budget');
+  const raceEndpoint = 'https://push.example.com/send/race-same';
+  const [a, b] = await Promise.all([subscribe(budgetUser, raceEndpoint, 'Race A'), subscribe(budgetUser, raceEndpoint, 'Race B')]);
+  assert.equal(a.status, 200, `race POST A ${a.status}`);
+  assert.equal(b.status, 200, `race POST B ${b.status}`);
+  const rows = subs(budgetUserId);
+  assert.equal(rows.length, 8, 'the user holds exactly the capped eight rows');
+  const raced = rows.filter(r => r.endpoint === raceEndpoint);
+  assert.equal(raced.length, 1, 'exactly one row exists for the raced endpoint');
+  const createdAt = raced[0].created_at;
+  await sleep(10);
+  const repost = await subscribe(budgetUser, raceEndpoint, 'Race C');
+  assert.equal(repost.status, 200, `sequential re-POST ${repost.status}`);
+  const after = subs(budgetUserId).filter(r => r.endpoint === raceEndpoint);
+  assert.equal(after.length, 1, 'the re-POST still leaves exactly one row');
+  assert.equal(after[0].created_at, createdAt, 'the re-POST preserves the row created_at');
+  assert.equal(after[0].label, 'Race C', 'the re-POST updates the label');
+});
+
+test('188 WR-02: concurrent distinct devices with one free slot never exceed the cap', async () => {
+  const peerUserId = userByMail('hygiene-peer@test.local');
+  await fillToSeven(peer, peerUserId, 'fill-peer');
+  const [a, b] = await Promise.all([
+    subscribe(peer, 'https://push.example.com/send/race-a', 'A'),
+    subscribe(peer, 'https://push.example.com/send/race-b', 'B'),
+  ]);
+  const okCount = [a, b].filter(r => r.status === 200).length;
+  const refused = [a, b].find(r => r.status === 409);
+  assert.equal(okCount, 1, 'exactly one of the two concurrent POSTs succeeds');
+  assert.equal(refused?.data.code, 'pushDeviceLimit', 'the other is the keyed device-cap refusal');
+  assert.equal(subs(peerUserId).length, 8, 'the cap (8) is never exceeded');
+});
+
+test('188 WR-02: the push registration decides own-row and cap INSIDE db.tx (static in-tx contract, red-first)', () => {
+  const source = fs.readFileSync(fileURLToPath(new URL('../server.js', import.meta.url)), 'utf8');
+  /* The ordering contract stays pinned: workspace gate → own-scope existing
+     read → foreign read → ownership refusal → DNS screen (only NEW) → tx. */
+  const routeStart = source.indexOf("pathname === '/api/me/push-subscriptions' && method === 'POST'");
+  assert.ok(routeStart !== -1, 'the push POST route moved — re-pin this slice');
+  const route = source.slice(routeStart, source.indexOf("pathname === '/api/me/push-subscriptions' && method === 'DELETE'"));
+  const at = needle => {
+    const i = route.indexOf(needle);
+    assert.ok(i !== -1, `the route lost "${needle}" — re-pin this slice`);
+    return i;
+  };
+  const wsGate = at('pushSubscriptionWorkspace(req, res, user');
+  const existingRead = at('from push_subscriptions where endpoint = ? and workspace_id = ? and user_id = ?');
+  const foreignRead = at("from push_subscriptions where endpoint = ?'");
+  const ownership = at('if (!existing && foreign)');
+  const dnsScreen = at('resolveEndpointSafe');
+  const txStart = at('await db.tx(async scope =>');
+  assert.ok(
+    wsGate < existingRead && existingRead < foreignRead && foreignRead < ownership && ownership < dnsScreen && dnsScreen < txStart,
+    'the pre-tx ownership check and DNS screen keep their order before the tx (CR-01/IN-03)',
+  );
+  /* Red-first differential: pre-fix the route derives
+     `const createdAt = existing?.created_at ?? t` from the PRE-TX snapshot
+     and the tx body keys the cap count on `!existing`. Post-fix the tx
+     reads `own` via scope.get inside the transaction, gates the count on
+     `!own`, and derives created_at from `own?.created_at ?? t`. */
+  assert.ok(!/const createdAt = existing\?\./.test(source), 'created_at is never derived from the pre-tx snapshot');
+  const txEnd = route.indexOf("if (err?.code === 'pushDeviceLimit')", txStart);
+  assert.ok(txEnd > txStart, 'the tx slice end moved — re-pin this slice');
+  const tx = route.slice(txStart, txEnd);
+  assert.match(
+    tx,
+    /scope\.get\('select created_at from push_subscriptions where endpoint = \? and workspace_id = \? and user_id = \?'/,
+    'the tx reads the own row via scope.get INSIDE the transaction',
+  );
+  assert.match(tx, /if \(!own\) \{/, 'the cap count gates on the in-tx own-row truth, not the pre-tx snapshot');
+  assert.match(tx, /for update/, 'the pg user-row lock runs inside the tx');
+  assert.match(tx, /own\?\.created_at \?\? t/, 'the insert derives created_at from the in-tx own row');
 });

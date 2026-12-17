@@ -77,6 +77,39 @@ test('multi-IP host: ANY denied IP blocks the whole URL (WHK-05 adjacency)', asy
   assert.equal(r.ok, false);
 });
 
+/* Phase 190 (188 WR-03): the pre-fix textual prefix regex missed expanded
+   loopback/unspecified spellings, IPv4-compatible (::/96) and NAT64
+   (64:ff9b::/96) embedded private IPv4, IPv6 multicast ff00::/8, IPv4
+   multicast/reserved/broadcast, and let malformed strings through ssrfOk
+   entirely (non-IP strings fell past net.isIPv4 into the textual regex).
+   Post-fix deniedIp validates with net.isIP fail-closed and range-checks
+   numerically, while public addresses (including mapped/NAT64-wrapped
+   public IPv4) keep passing. */
+test('188 WR-03: numeric IP deny-list blocks alternate IPv6 spellings, embedded IPv4, multicast, reserved and malformed addresses', async () => {
+  const denied = [
+    '0:0:0:0:0:0:0:1', // expanded loopback
+    '0:0:0:0:0:0:0:0', // expanded unspecified
+    '::7f00:1', // IPv4-compatible (::/96) wrapping loopback
+    '64:ff9b::7f00:1', // NAT64-wrapped loopback
+    'ff02::1', // IPv6 multicast
+    '224.0.0.1', // IPv4 multicast
+    '240.0.0.1', // reserved 240/4
+    '255.255.255.255', // broadcast
+    'not-an-ip', // malformed string
+    '::gggg', // malformed IPv6
+    '1.2.3', // malformed IPv4
+  ];
+  for (const ip of denied) {
+    const r = await ssrfOk('https://host.example/hook', { lookup: resolve([ip]) });
+    assert.equal(r.ok, false, `IP ${ip} must be denied (pre-fix it slipped the textual regex)`);
+  }
+  const allowed = ['20.42.0.1', '::ffff:8.8.8.8', '2606:4700:4700::1111', '64:ff9b::808:808'];
+  for (const ip of allowed) {
+    const r = await ssrfOk('https://host.example/hook', { lookup: resolve([ip]) });
+    assert.equal(r.ok, true, `IP ${ip} must still pass`);
+  }
+});
+
 test('fail-closed: lookup errors return ok:false, never throw', async () => {
   const r = await ssrfOk('https://host.example/hook', {
     lookup: async () => {

@@ -9181,21 +9181,29 @@ async function handleApi(req, res, url) {
     if (!existing && !(await resolveEndpointSafe(endpoint)).ok) {
       return fail(res, 400, 'invalidSubscription', 'Invalid push subscription');
     }
-    /* Phase 188 (D-03/MED-07), gap closure (WR-05/T-188-17): the device cap
-       count and the insert run inside ONE transaction so concurrent POSTs
-       cannot both observe a free slot and overshoot the bound — on pg the
-       user row is locked `for update` first (concurrent registrations for
-       the same user serialize), on SQLite the adapter's transaction mutex
-       serializes writers. Only scoped scope.get/scope.run statements run
-       inside the tx body. A re-POST of an existing endpoint (`existing`
-       truthy) stays allowed at the cap: it replaces its own row. The keyed
-       refusal becomes the same 409 pushDeviceLimit response; any other
-       error propagates (fail-absent upstream handler). */
-    const createdAt = existing?.created_at ?? t;
+    /* Phase 188 (D-03/MED-07), gap closure (WR-05/T-188-17), Phase 190
+       (188 WR-02): the own-row lookup, the device-cap count and the
+       insert/replace run inside ONE transaction so concurrent POSTs of the
+       same new endpoint cannot both observe a "new" endpoint and
+       false-refuse (or overshoot the cap) — on pg the user row is locked
+       `for update` first (concurrent registrations for the same user
+       serialize), on SQLite the adapter's transaction mutex serializes
+       writers. Only scoped scope.get/scope.run statements run inside the
+       tx body: the tx reads `own` itself, gates the cap count on the
+       in-tx truth (`!own`) rather than the pre-tx snapshot, and derives
+       created_at from `own?.created_at ?? t`. A re-POST of an existing
+       endpoint stays allowed at the cap: it replaces its own row. The
+       keyed refusal becomes the same 409 pushDeviceLimit response; any
+       other error propagates (fail-absent upstream handler). */
     try {
       await db.tx(async scope => {
-        if (!existing) {
-          if (backendKind === 'pg') await scope.get('select 1 from users where id = ? for update', [user.id]);
+        if (backendKind === 'pg') await scope.get('select 1 from users where id = ? for update', [user.id]);
+        const own = await scope.get('select created_at from push_subscriptions where endpoint = ? and workspace_id = ? and user_id = ?', [
+          endpoint,
+          ws.id,
+          user.id,
+        ]);
+        if (!own) {
           const n = await scope.get('select count(*) as n from push_subscriptions where workspace_id = ? and user_id = ?', [ws.id, user.id]);
           if ((n?.n || 0) >= PUSH_MAX_DEVICES) {
             throw Object.assign(new Error('pushDeviceLimit'), { code: 'pushDeviceLimit' });
@@ -9203,7 +9211,7 @@ async function handleApi(req, res, url) {
         }
         await scope.run(
           'insert or replace into push_subscriptions (workspace_id, user_id, endpoint, p256dh, auth, label, created_at, last_seen_at) values (?,?,?,?,?,?,?,?)',
-          [ws.id, user.id, endpoint, keys.p256dh, keys.auth, label, createdAt, t],
+          [ws.id, user.id, endpoint, keys.p256dh, keys.auth, label, own?.created_at ?? t, t],
         );
       });
     } catch (err) {

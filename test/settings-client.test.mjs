@@ -181,4 +181,13 @@ test('D-08: pushEnableConfirm and pushTest disable plus aria-busy restore, and p
   const toastAt = testSlice.indexOf('toast(');
   assert.ok(toastAt !== -1, 'the toast call moved');
   assert.ok(testSlice.indexOf('await refreshPushState()') > toastAt, 'pushTest awaits refreshPushState() AFTER the toast');
+  /* 190-REVIEW IN-01: the null guard must cover pushTest's own dataset read —
+     the id is extracted before the pending-state try, returns early when
+     falsy, and the call carries the guarded id (not an el.dataset.id deref). */
+  assert.ok(testSlice.indexOf('const id = el?.dataset?.id;') !== -1, 'pushTest extracts the id through optional chaining');
+  const guardAt = testSlice.indexOf('if (!id) return;');
+  const tryAt = testSlice.indexOf('try {');
+  assert.ok(guardAt !== -1 && tryAt !== -1 && guardAt < tryAt, 'the falsy-id early return fires BEFORE the pending-state try');
+  assert.ok(testSlice.indexOf('m.sendTestPush(id)') !== -1, 'sendTestPush receives the guarded id');
+  assert.ok(testSlice.indexOf('sendTestPush(el.dataset.id)') === -1, 'the unguarded el.dataset.id dereference is gone');
 });

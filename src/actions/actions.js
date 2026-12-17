@@ -2789,6 +2789,11 @@ A.pushDisable = async () => {
   await refreshPushState();
 };
 A.pushTest = async el => {
+  /* 190-REVIEW IN-01: the null guard covers this action's own dataset read —
+     a programmatic caller without an element (or an id) returns early
+     instead of throwing inside the pending-state wrapper. */
+  const id = el?.dataset?.id;
+  if (!id) return;
   const btn = el || null;
   try {
     if (btn) {
@@ -2796,7 +2801,7 @@ A.pushTest = async el => {
       btn.setAttribute('aria-busy', 'true');
     }
     const m = await import('../core/push.js');
-    const r = await m.sendTestPush(el.dataset.id);
+    const r = await m.sendTestPush(id);
     if (r.ok) toast(t('toast.pushTestSent'), { ms: 2000 });
     /* Phase 188 gap closure (IN-01): the keyed server error rides the toast —
        a 429 tooManyAttempts budget refusal shows its own copy, not the

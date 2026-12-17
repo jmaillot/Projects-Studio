@@ -6,6 +6,7 @@
    the expired link), so a sixth accept would need its own server instance. */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import net from 'node:net';
 import { after, before, test } from 'node:test';
 import { ADMIN, client, inviteToken, login, signup, startServer, withDb } from './helpers/server.mjs';
@@ -482,6 +483,83 @@ test('F15: concurrent last-owner leave keeps one owner', async () => {
   } finally {
     await s.stop();
   }
+});
+
+test('F15: concurrent owner DELETE keeps one owner', async () => {
+  const { s, boss, second, bossId, secondId, wsId } = await bootTwoOwners();
+  try {
+    const [a, b] = await pipePair(
+      s,
+      { method: 'DELETE', path: `/api/workspaces/acme/members/${secondId}`, cookie: boss.cookie() },
+      { method: 'DELETE', path: `/api/workspaces/acme/members/${bossId}`, cookie: second.cookie() },
+    );
+    assert.deepEqual(
+      [a.status, b.status].sort(),
+      [200, 409],
+      `one removal succeeds and one is refused (got ${a.status}/${b.status} — crossing removals orphan the workspace)`,
+    );
+    const refused = a.status === 409 ? a : b;
+    assert.equal(refused.data.code, 'needOwner', 'the refusal keeps the existing keyed 409 contract');
+    assert.ok(ownersOf(s, wsId) >= 1, 'the workspace retains at least one owner');
+  } finally {
+    await s.stop();
+  }
+});
+
+/* The crossing PATCH×PATCH race cannot expose the owner-count guard over
+   HTTP: Node dispatches a pipelined request that carries a body only after
+   the previous request's body stream is consumed, so the second demotion's
+   membership re-read lands after the first demotion's transaction commits —
+   measured 200/403 (ownerManagedRoles) on ten consecutive pre-fix runs. The
+   second refusal therefore arrives through the permission gate, not through
+   the owner-count guard, and no response-status assertion can separate the
+   pre-fix tree from the fixed one. This cell pins the INVARIANT — exactly
+   one crossing demotion applies, an owner always survives — and the static
+   cell below carries the red-first proof that both member-route guards run
+   inside the transaction. */
+test('F15: crossing owner PATCH demotions never orphan the workspace', async () => {
+  const { s, boss, second, bossId, secondId, wsId } = await bootTwoOwners();
+  try {
+    const [a, b] = await pipePair(
+      s,
+      { method: 'PATCH', path: `/api/workspaces/acme/members/${secondId}`, cookie: boss.cookie(), body: { role: 'member' } },
+      { method: 'PATCH', path: `/api/workspaces/acme/members/${bossId}`, cookie: second.cookie(), body: { role: 'member' } },
+    );
+    const applied = [a.status, b.status].filter(st => st === 200).length;
+    assert.equal(applied, 1, `exactly one crossing demotion applies (got ${a.status}/${b.status})`);
+    assert.equal(ownersOf(s, wsId), 1, 'one owner survives the crossing demotions');
+  } finally {
+    await s.stop();
+  }
+});
+
+/* Red-first static contract for the member DELETE and PATCH demotion sites.
+   Their guard shape is identical to the leave route's (whose race is proven
+   behaviorally above), but no HTTP delivery can interleave two bodied
+   pipelined requests on the SQLite backend (see the PATCH race note), so the
+   differential is pinned at the source: before the fix both guards called
+   the module-level ownerCount() OUTSIDE db.tx and the tx bodies used
+   db.tx(async () => ...) with module-level db.run — after the fix both
+   guards count other owners with scope.get INSIDE the transaction and throw
+   the keyed needOwner refusal before mutating. */
+test('F15: the member DELETE and PATCH demotion guards count owners inside the transaction', () => {
+  const source = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  const start = source.indexOf('  const wsMemberMatch = pathname.match(');
+  assert.ok(start !== -1, 'the member route block exists');
+  const nextRoute = source.indexOf('pathname.match(', start + 20);
+  const block = source.slice(start, nextRoute === -1 ? source.length : nextRoute);
+  assert.equal(block.includes('ownerCount('), false, 'no pre-tx module-level ownerCount call remains in the member routes (RED pre-fix)');
+  assert.equal([...block.matchAll(/await db\.tx\(async scope => \{/g)].length, 2, 'both member-route transactions expose the tx scope');
+  assert.equal(
+    [...block.matchAll(/select count\(\*\) as n from memberships where workspace_id = \? and role = 'owner' and user_id is not \?/g)].length,
+    2,
+    'both guards count other owners with scope.get inside their transaction',
+  );
+  assert.equal(
+    [...block.matchAll(/throw Object\.assign\(new Error\('needOwner'\), \{ code: 'needOwner' \}\)/g)].length,
+    2,
+    'both guards throw the keyed needOwner refusal before mutating',
+  );
 });
 
 /* TEAM-01/TEAM-02 (Phase 28): the team_members authority path over HTTP.

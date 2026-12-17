@@ -604,6 +604,31 @@ test('enablePush unsubscribes the orphaned local subscription when the server re
   assert.ok(post, 'the refusal came from the registration POST');
 });
 
+/* Phase 190 (188 WR-01): the unsubscribe cleanup above is NARROWED to the
+   definitive device-limit refusal. A transient failure (status 0 offline,
+   429 budget, 5xx) must keep the subscription for a retry, and a 409
+   pushEndpointOwned must not destroy the working subscription another
+   workspace's session shares. */
+test('188 WR-01: enablePush keeps the local subscription on transient and endpoint-owned refusals', async () => {
+  const refusals = [
+    { status: 0, body: {} },
+    { status: 429, body: { code: 'tooManyAttempts' } },
+    { status: 500, body: {} },
+    { status: 409, body: { code: 'pushEndpointOwned' } },
+  ];
+  for (const refusal of refusals) {
+    setFetchRoute(() => (lastCall('/api/me/push-subscriptions', 'POST') ? refusal : configRoute()));
+    Notification.permission = 'granted';
+    resetFetchCalls();
+    subscribeCalls.length = 0;
+    subUnsubCalls = 0;
+    const r = await push.enablePush('Device');
+    assert.deepEqual(r, { ok: false, code: 'subscribe' }, `status ${refusal.status} still maps to the generic subscribe refusal`);
+    assert.equal(subUnsubCalls, 0, `status ${refusal.status} keeps the local subscription (pre-fix it was torn down)`);
+    assert.ok(lastCall('/api/me/push-subscriptions', 'POST'), 'the registration POST was recorded');
+  }
+});
+
 test('disablePush unsubscribes the local subscription and DELETEs this device row (D-07)', async () => {
   let unsub = 0;
   pushGetSub = {

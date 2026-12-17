@@ -159,6 +159,30 @@ test('super-access: the operator manages members of a workspace they hold NO mem
   );
 });
 
+/* WR-04 regression cell (red-first): the pre-tx `nextRole in ROLE_RANK`
+   membership test accepted Object.prototype keys (`constructor`,
+   `__proto__`), letting the raw string reach the memberships role UPDATE
+   and the SQL CHECK constraint — an unkeyed 500. Own-property validation
+   must refuse them keyed 400 unknownRole before any SQL. */
+test('super-access: PATCH member rejects Object.prototype role keys with a keyed 400 unknownRole', async () => {
+  const roster = await operator.get('/api/workspaces/acme/members');
+  assert.equal(roster.status, 200);
+  const target = (roster.data.members || []).find(m => m.email === 'super-member@test.local');
+  assert.ok(target, 'the acme member is on the roster');
+  const memberAcmeId = target.userId;
+
+  const ctor = await operator.patch(`/api/workspaces/acme/members/${memberAcmeId}`, { role: 'constructor' });
+  assert.equal(ctor.status, 400, 'prototype key refused keyed 400 (not an unkeyed 500)');
+  assert.equal(ctor.data.code, 'unknownRole');
+  const proto = await operator.patch(`/api/workspaces/acme/members/${memberAcmeId}`, { role: '__proto__' });
+  assert.equal(proto.status, 400, '__proto__ refused keyed 400');
+  assert.equal(proto.data.code, 'unknownRole');
+
+  const after = await operator.get('/api/workspaces/acme/members');
+  assert.equal(after.status, 200);
+  assert.equal((after.data.members || []).find(m => m.email === 'super-member@test.local')?.role, 'member', 'no partial write');
+});
+
 test('super-access: the operator leave on a workspace they never joined is a synthetic-actor no-op', async () => {
   const leave = await operator.post(`/api/workspaces/${foreignSlug}/leave`);
   assert.equal(leave.status, 200, 'operator leave is a synthetic-actor no-op');

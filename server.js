@@ -14661,7 +14661,11 @@ async function handleApi(req, res, url) {
 
     const body = await readJson(req);
     const nextRole = body?.role === undefined ? row.role : String(body.role).toLowerCase();
-    if (!(nextRole in ROLE_RANK)) return fail(res, 400, 'unknownRole', 'Unknown role');
+    /* WR-04: own-property check only — the previous prototype-sensitive
+       membership test resolved prototype keys (`constructor`, `__proto__`)
+       to truthy members and let the raw string reach the memberships role
+       UPDATE / SQL CHECK. */
+    if (!Object.hasOwn(ROLE_RANK, nextRole)) return fail(res, 400, 'unknownRole', 'Unknown role');
     if (nextRole !== row.role && nextRole === 'owner' && actorRank < ROLE_RANK.owner) {
       return fail(res, 403, 'ownerTransferOnly', 'Only an owner can transfer ownership');
     }
@@ -14697,6 +14701,9 @@ async function handleApi(req, res, url) {
         if (!tRow) throw Object.assign(new Error('notAMember'), { code: 'notAMember' });
         prevRole = tRow.role;
         freshNextRole = body?.role === undefined ? prevRole : String(body.role).toLowerCase();
+        /* WR-04: the body role is re-validated own-property on the fresh
+           compute — prototype keys throw the keyed refusal before any SQL. */
+        if (!Object.hasOwn(ROLE_RANK, freshNextRole)) throw Object.assign(new Error('unknownRole'), { code: 'unknownRole' });
         memberIdFallback = tRow.member_id;
         if (roleRank(actorRole) < ROLE_RANK.owner && roleRank(tRow.role) >= ROLE_RANK.admin) {
           throw Object.assign(new Error('ownerManagedRoles'), { code: 'ownerManagedRoles' });
@@ -14722,7 +14729,7 @@ async function handleApi(req, res, url) {
             const memberId = (await ensureMember(doc, target, freshNextRole)) || memberIdFallback;
             const profile = (doc.data.members || []).find(m => m.id === memberId || m.userId === target.id);
             if (!profile) return;
-            profile.role = ROLE_LABEL[freshNextRole] || profile.role;
+            profile.role = Object.hasOwn(ROLE_LABEL, freshNextRole) ? ROLE_LABEL[freshNextRole] : profile.role;
             if (title !== undefined) profile.title = title;
           },
           { scope, emit: false },
@@ -14734,6 +14741,7 @@ async function handleApi(req, res, url) {
       if (err?.code === 'ownerManagedRoles') return fail(res, 403, 'ownerManagedRoles', 'Only an owner can manage admins and owners');
       if (err?.code === 'ownerTransferOnly') return fail(res, 403, 'ownerTransferOnly', 'Only an owner can transfer ownership');
       if (err?.code === 'adminOnly') return fail(res, 403, 'adminOnly', 'Only workspace admins can do that');
+      if (err?.code === 'unknownRole') return fail(res, 400, 'unknownRole', 'Unknown role');
       throw err;
     }
     MCP.emit(ctx.ws.id, 'workspace-changed');

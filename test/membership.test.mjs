@@ -651,6 +651,22 @@ test('F15: member routes keep the synthetic super-access actor and re-enforce th
   );
   assert.equal(block.includes('roleRank(aRow.role)'), false, 'all in-tx role gates branch on actorRole (CR-03)');
   assert.ok(block.includes('stripMember(doc, actor?.member_id ?? null, ctx.user.id)'), 'leave strips null-safely with the synthetic actor');
+  /* WR-04: role validation is own-property only — `nextRole in ROLE_RANK`
+     accepted Object.prototype keys (`constructor`, `__proto__`) and let the
+     raw string reach the memberships role UPDATE / SQL CHECK (unkeyed 500). */
+  assert.ok(block.includes('Object.hasOwn(ROLE_RANK, nextRole)'), 'the PATCH pre-tx gate validates nextRole own-property only');
+  assert.ok(block.includes('Object.hasOwn(ROLE_RANK, freshNextRole)'), 'the PATCH tx re-validates freshNextRole own-property only');
+  assert.ok(block.includes('Object.hasOwn(ROLE_LABEL, freshNextRole)'), 'the doc profile label is set only for own-property roles');
+  assert.equal(
+    [...block.matchAll(/if \(err\?\.code === 'unknownRole'\) return fail\(res, 400, 'unknownRole', 'Unknown role'\);/g)].length,
+    1,
+    'the PATCH catch maps the keyed unknownRole refusal to 400',
+  );
+  assert.ok(
+    block.includes("throw Object.assign(new Error('unknownRole'), { code: 'unknownRole' })"),
+    'the PATCH tx throws the keyed unknownRole refusal before any SQL',
+  );
+  assert.equal(block.includes(' in ROLE_RANK'), false, 'no membership `in` role test survives (WR-04)');
 });
 
 /* TEAM-01/TEAM-02 (Phase 28): the team_members authority path over HTTP.

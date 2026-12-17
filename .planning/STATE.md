@@ -1,19 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.30
-status: Awaiting next milestone
-stopped_at: Milestone v3.30 complete and archived (v3.30.0 + v3.30.1 + v3.30.2 shipped); ready for /gsd-new-milestone
-last_updated: "2026-12-17T22:30:56.817Z"
+milestone: v3.31
+milestone_name: Needs-Validation Verdicts
+status: planning
+last_updated: "2026-12-17T22:35:14.354Z"
 last_activity: 2026-12-17
-last_activity_desc: Milestone v3.30 completed and archived
-state_head: 9e2f8fc5e5633979adf8ec303915062d1cb349cf
 progress:
-  total_phases: 6
-  completed_phases: 6
-  total_plans: 34
-  completed_plans: 34
-milestone_name: SEC-06+ Medium/Low Campaign
-current_phase: 190
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # STATE.md
@@ -28,10 +25,10 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 
 ## Current Position
 
-Phase: Milestone v3.30 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-17 — Milestone v3.30 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-17 — Milestone v3.31 started
 
 ## Milestone Phases
 

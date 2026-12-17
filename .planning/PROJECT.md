@@ -1,8 +1,23 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-17 after v3.30 milestone*
+*Last updated: 2026-12-17 — milestone v3.31 Needs-Validation Verdicts started*
 
-## Current Milestone: none — ready for /gsd-new-milestone
+## Current Milestone: v3.31 Needs-Validation Verdicts
+
+**Goal:** Give each of the 8 needs-validation leads (NV1–NV8) a terminal verdict — fix with a red-first regression test, or accept with rationale backed by observed evidence — and pin every GitHub Actions reference to a full commit SHA (closing the 26 accepted-risk semgrep rows).
+
+**Target features:**
+- **NV1** — PostgreSQL mode transaction atomicity for first-party `db.tx` bodies using module-level facade calls (validate with a local Postgres container)
+- **NV2 + NV5** — `TRUST_PROXY` compose default and X-Forwarded-For throttle keying
+- **NV3** — member-color avatar style attribute (stored XSS lead)
+- **NV4** — qualification gate tree-binding to the sealed candidate SHA
+- **NV6** — PostgreSQL doc-PUT revision guard atomicity (concurrent same-revision PUTs)
+- **NV7** — webhook delivery re-claim overlap
+- **NV8** — OIDC `redirect_uri` derivation when `APP_URL` is unset
+- **CI-SHA** — pin every GitHub Actions reference in `.github/workflows/` to an immutable full commit SHA
+
+**Evidence:** `~/security-audit-skill/Projects-Studio/run-1/NEEDS-VALIDATION.md` (NV1–NV8), semgrep triage (`milestones/v3.30-phases/190-campaign-close/evidence/semgrep-triage.md` — 26 accepted-risk rows, GitHub Actions mutable tag references). Requirements in [REQUIREMENTS.md](REQUIREMENTS.md).
+
 
 **Shipped (v3.30 SEC-06+ Medium/Low Campaign, 2026-12-17; releases `v3.30.0` + `v3.30.1` + `v3.30.2`):** 6 phases (185–190), 34 plans, 52 tasks. Closed the remaining 20 confirmed findings of security audit `projects-studio-run-1` (10 audit-medium + 10 audit-low, audit-severity corrected with stable IDs): the 20-row disposition ledger (`.planning/milestones/v3.30-MILESTONE-AUDIT.md`) is 20/20 `fixed` — SEC-06 MCP residual gates (MED-01..03), SEC-07 doc-PUT/merge integrity (MED-04, LOW-01..03), SEC-08 auth surfaces (MED-05..06, LOW-04), SEC-09 push/email hygiene (MED-07..08, LOW-05..08), SEC-10 upload retention + timer gate (MED-09, LOW-09) — each with a named regression test that fails without the fix. Phase 190 also fixed F15 in-transaction last-owner guards and F17 shared fail-closed per-run backup visibility (`src/core/backup-visibility.js`), flipped 185/186/187 VALIDATION to `validated`, and ran the whole-repo semgrep `--config auto` re-sweep (91 results triaged: 0 fixed / 26 accepted-risk / 65 false-positive, zero findings on touched surfaces). Post-v3.30.0 verification and code reviews raised 7 findings (v3.30.1) and 8 findings (v3.30.2), all fixed red-first by plans 190-09..190-18 — `.planning/milestones/v3.30-phases/190-campaign-close/190-REVIEW-DISPOSITION.md` is 0 open / 15 fixed. Integrated gate at the v3.30.2 candidate `6e8b208c`: `npm test` 3840 tests / 3806 pass / 0 fail / 34 skipped, exit 0; lint, format:check, build exit 0; annotated tags `v3.30.0`, `v3.30.1`, `v3.30.2` by explicit SHA; `docker-publish` confirmed success for each. Full record: [milestones/v3.30-ROADMAP.md](milestones/v3.30-ROADMAP.md) · [milestones/v3.30-MILESTONE-AUDIT.md](milestones/v3.30-MILESTONE-AUDIT.md).
 
@@ -24,7 +39,7 @@
 
 ## Next Milestone Goals
 
-**To be defined** — run `/gsd-new-milestone`. Owner routing candidates at next milestone start (see "Standing candidates after v3.30" above): validate NV1–NV8 to verdict (needs local PostgreSQL for NV1/NV6) and fix or accept each, optionally fold in GitHub Actions SHA pinning, or fresh feature work.
+**v3.31 Needs-Validation Verdicts (current):** validate NV1–NV8 to terminal verdicts (fix red-first with a named regression test, or accept with observed evidence; NV1/NV6 use a local Postgres container), and pin GitHub Actions to full commit SHAs. Full requirement text in [REQUIREMENTS.md](REQUIREMENTS.md). Phase numbering continues from v3.30 (next phase: 191).
 
 ## Milestone v3.23 Leftovers Sweep — SHIPPED (2026-12-07)
 
@@ -1395,7 +1410,10 @@ No milestone is currently planned — scope v1.3 with `/gsd-new-milestone`.
 
 ### Active
 
-- **v3.14 Backlog Debt Clearance (current milestone):**
+- **v3.31 Needs-Validation Verdicts (current milestone):**
+  - [ ] **NV1..NV8**: each needs-validation lead gets a terminal verdict (fix with red-first regression test or accept with observed evidence)
+  - [ ] **CI-SHA**: every GitHub Actions reference in `.github/workflows/` pinned to a full commit SHA
+- **v3.14 Backlog Debt Clearance (superseded):**
   - [ ] **BK-01..03**: release bookkeeping — retroactive `3.13.0` CHANGELOG + `package.json` bump,
     `milestone.lock` cleaned.
   - [ ] **BK-04**: phases 106→118 archived into their `milestones/v3.*-phases/` folders.

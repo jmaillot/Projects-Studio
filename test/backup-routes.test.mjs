@@ -805,3 +805,75 @@ test('restore upload: a re-uploaded instance archive publishes as uploaded-<name
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+/* WR-02 (gap closure): the restorable list now filters every row through
+   the shared fail-closed per-run visibility predicate — a non-member
+   restore operator sees neither a foreign-workspace row nor an
+   unparseable-scope row (both DROPPED, never error'd — the T-92-01
+   posture), a live membership grant flips the foreign row visible, the
+   instance admin still sees everything via super-access, and the raw
+   scope JSON is never projected (D-14). */
+test('WR-02 (gap closure): GET /api/backup/restore/backups drops foreign-workspace and unparseable-scope rows for a non-member restore operator', async () => {
+  const server = await startServer({});
+  try {
+    const op = await makeBackupOp(server, 'op-restore-wr02@test.local');
+    const admin = (await login(server.base, ADMIN.email, ADMIN.password)).client;
+    const grant = await admin.post('/api/auth/operator/instance-roles', {
+      userId: userIdByEmail(server, 'op-restore-wr02@test.local'),
+      role: 'restore_operator',
+    });
+    assert.equal(grant.status, 200, `restore grant: ${JSON.stringify(grant.data)}`);
+    const bootWs = withDb(server.dbPath, db => db.prepare('select id from workspaces limit 1').get()).id;
+    const opUserId = userIdByEmail(server, 'op-restore-wr02@test.local');
+    const NOW = Date.now();
+    withDb(server.dbPath, db => {
+      db.prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)').run(
+        'ws-foreign-190',
+        'slug-ws-foreign-190',
+        'WS ws-foreign-190',
+        '#000000',
+        JSON.stringify({ data: {} }),
+        1,
+        NOW,
+        NOW,
+        0,
+      );
+      const ins = db.prepare(
+        'insert into backup_runs (id, task_id, scope, trigger, status, started_at, created_at, finished_at, duration_ms, size_bytes, sha256, filename, error, uploaded) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      );
+      const seed = (id, scopeText) =>
+        ins.run(id, null, scopeText, 'manual', 'succeeded', NOW, NOW, NOW + 45000, 45000, 1048576, 'a'.repeat(64), `${id}.tar.gz`, null, 0);
+      seed('gap-own', JSON.stringify({ kind: 'workspace', id: bootWs }));
+      seed('gap-foreign', JSON.stringify({ kind: 'workspace', id: 'ws-foreign-190' }));
+      /* the unparseable-scope row: a dedicated statement whose scope
+         literal is the raw text, not JSON.stringify */
+      ins.run('gap-badscope', null, 'not-json', 'manual', 'succeeded', NOW, NOW, NOW + 45000, 45000, 1048576, 'a'.repeat(64), 'gap-badscope.tar.gz', null, 0);
+      db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(bootWs, opUserId, 'member');
+    });
+
+    const first = await op.get('/api/backup/restore/backups');
+    assert.equal(first.status, 200, `list: ${JSON.stringify(first.data)}`);
+    const ids = first.data.runs.map(r => r.runId);
+    assert.ok(ids.includes('gap-own'), 'the own-workspace row is visible to its member');
+    assert.ok(!ids.includes('gap-foreign'), 'the foreign-workspace row is DROPPED, never error’d');
+    assert.ok(!ids.includes('gap-badscope'), 'the unparseable-scope row is DROPPED (fail-closed)');
+    for (const r of first.data.runs) assert.ok(!('scope' in r), 'the raw scope JSON stays unprojected (D-14 projection contract)');
+
+    withDb(server.dbPath, db => db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run('ws-foreign-190', opUserId, 'member'));
+    const second = await op.get('/api/backup/restore/backups');
+    assert.equal(second.status, 200, `list after grant: ${JSON.stringify(second.data)}`);
+    const ids2 = second.data.runs.map(r => r.runId);
+    assert.ok(ids2.includes('gap-foreign'), 'the membership grant flips the foreign row visible');
+    assert.ok(!ids2.includes('gap-badscope'), 'the unparseable-scope row stays DROPPED after the grant');
+
+    const adminBody = await admin.get('/api/backup/restore/backups');
+    assert.equal(adminBody.status, 200, `admin list: ${JSON.stringify(adminBody.data)}`);
+    assert.ok(
+      adminBody.data.runs.some(r => r.runId === 'gap-foreign'),
+      'the admin sees the foreign row via super-access',
+    );
+    for (const r of adminBody.data.runs) assert.ok(!('scope' in r), 'the raw scope JSON stays unprojected for the admin too (D-14)');
+  } finally {
+    await server.stop();
+  }
+});

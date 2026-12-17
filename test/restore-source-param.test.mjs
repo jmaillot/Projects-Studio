@@ -1210,6 +1210,7 @@ test('104-02 sources[]: local first, then s3/ftp/smb in registry order when all 
   });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-sources-all@test.local');
+    grantWorkspaceMembership(server, 'rop-sources-all@test.local'); // WR-02: the planted ws-1 row stays visible in the restore list
     fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
     fs.writeFileSync(path.join(dataDir, 'backups', 'backup-present-local.tar.gz'), 'archive bytes');
     plantRows(server, [{ id: 'sources-all', filename: 'backup-present-local.tar.gz', uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 }]);
@@ -1229,6 +1230,7 @@ test('104-02 sources[]: dormant slots EXCLUDED — flag=1 with destination disab
   const server = await startServer({ dataDir }); // harness default: NO destinations configured
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-sources-dorm@test.local');
+    grantWorkspaceMembership(server, 'rop-sources-dorm@test.local'); // WR-02: the planted ws-1 row stays visible in the restore list
     fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
     fs.writeFileSync(path.join(dataDir, 'backups', 'backup-dorm-local.tar.gz'), 'archive bytes');
     plantRows(server, [{ id: 'sources-dorm', filename: 'backup-dorm-local.tar.gz', uploaded: 1, ftp_uploaded: 1, smb_uploaded: 1 }]);
@@ -1258,6 +1260,7 @@ test('104-02 sources[]: local truth is fs membership — gone file or falsy file
   const server = await startServer({ dataDir });
   try {
     const restoreOp = await makeRestoreOp(server, 'rop-sources-loc@test.local');
+    grantWorkspaceMembership(server, 'rop-sources-loc@test.local'); // WR-02: the planted ws-1 rows stay visible in the restore list
     plantRows(server, [
       { id: 'sources-gone', filename: 'backup-gone-local.tar.gz', uploaded: 0, ftp_uploaded: 0, smb_uploaded: 0 },
       { id: 'sources-null', filename: '', uploaded: 0, ftp_uploaded: 0, smb_uploaded: 0 },

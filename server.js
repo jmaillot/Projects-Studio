@@ -12967,18 +12967,24 @@ async function handleApi(req, res, url) {
         where status in ('succeeded','upload_failed','deleted') or uploaded = 1
         order by created_at desc, id desc limit 50`,
     );
-    const rows = isInstanceAdmin(user)
-      ? listed
-      : listed.filter(r => {
-          let s = null;
-          try {
-            s = JSON.parse(r.scope);
-          } catch {
-            /* unparseable scope → not provably instance-tier — same posture
-               as the download gate, which refuses only kind === 'instance' */
-          }
-          return s?.kind !== 'instance';
-        });
+    /* WR-02 (gap closure): the per-run visibility filter now rides the ONE
+       shared fail-closed predicate (src/core/backup-visibility.js) instead
+       of the inline instance-only drop — foreign workspace/project rows and
+       unparseable scopes are DROPPED, never error'd (the T-92-01 posture);
+       `scope` is selected for this filter only and never projected (D-14);
+       instanceTier 'admin' preserves the WR-05 instance-row drop. */
+    const visDeps = {
+      db,
+      membershipOf,
+      isInstanceAdmin,
+      user,
+      superAccess: isInstanceAdmin(user) && SUPER_ACCESS,
+      instanceTier: 'admin',
+    };
+    const rows = [];
+    for (const r of listed) {
+      if (await backupRunVisible(r.scope, visDeps)) rows.push(r);
+    }
     return json(res, 200, {
       runs: rows.map(r => ({
         runId: r.id,

@@ -124,3 +124,66 @@ test('IN-03: pre-existing db.tx bodies thread the tx scope and emit after commit
     assert.ok(emits[0].index < logInfoIdx, `${name}: the emit sits before the success logInfo — IN-03`);
   }
 });
+
+test('IN-06: SSO group-sync sibling tx bodies thread the tx scope (stale removal, livePair upsert, operator promotion)', () => {
+  /* Each block is sliced by unique literal anchors (never fixed line
+     numbers) — the same source-level pinning discipline as IN-03 above:
+     every SQL write inside the tx must ride `scope.run` so paired writes
+     commit or roll back atomically on PostgreSQL (db-adapter Pitfall 2),
+     with no updateDoc/MCP.emit added (these bodies touch no workspace
+     doc). */
+  const blocks = [
+    {
+      name: 'stale team_members removal',
+      start: source.indexOf('for (const r of stale) {'),
+      end: source.indexOf('const cellMemberId = existing?.member_id || (await memberIdFor(wsId, row));', source.indexOf('for (const r of stale) {')),
+      action: 'group_team_removed:group:${guid}',
+    },
+    {
+      name: 'livePair team_members upsert',
+      start: source.indexOf('for (const { teamId, guid } of livePair.values()) {'),
+      end: source.indexOf('if (!mapped) {', source.indexOf('for (const { teamId, guid } of livePair.values()) {')),
+      action: 'group_team_granted:group:${guid}',
+    },
+    {
+      name: 'operator promotion',
+      start: source.indexOf('if (operatorFlag && row.is_instance_admin !== 1) {'),
+      end: source.indexOf('/* SSO-07 (D-06): reconcile pending invitations', source.indexOf('if (operatorFlag && row.is_instance_admin !== 1) {')),
+      action: 'operator_promoted',
+    },
+  ];
+  for (const { name, start, end, action } of blocks) {
+    assert.ok(start !== -1, `${name}: start anchor exists`);
+    assert.ok(end !== -1 && end > start, `${name}: end anchor exists`);
+    const block = source.slice(start, end);
+
+    assert.ok(block.includes('await db.tx(async scope => {'), `${name}: tx opens with a scoped callback — IN-06`);
+    assert.equal([...block.matchAll(/await db\.run\(/g)].length, 0, `${name}: zero module-level db.run writes — IN-06`);
+    assert.equal([...block.matchAll(/db\.tx\(async \(\) => \{/g)].length, 0, `${name}: tx never opens scope-less — IN-06`);
+    assert.equal([...block.matchAll(/scope\.run\(/g)].length, 2, `${name}: exactly two SQL writes ride the tx scope — IN-06`);
+    assert.equal([...block.matchAll(/await scope\.run\(/g)].length, 2, `${name}: both writes are awaited on the scope — IN-06`);
+    assert.ok(block.includes(action), `${name}: the audit action literal is preserved — IN-06`);
+    assert.equal([...block.matchAll(/updateDoc\(/g)].length, 0, `${name}: no updateDoc call (touches no workspace doc) — IN-06`);
+    assert.equal([...block.matchAll(/MCP\.emit\(/g)].length, 0, `${name}: no MCP.emit call — IN-06`);
+  }
+
+  /* livePair bindings: the changes-only audit guard survives on the scope. */
+  const lpStart = source.indexOf('for (const { teamId, guid } of livePair.values()) {');
+  const lp = source.slice(lpStart, source.indexOf('if (!mapped) {', lpStart));
+  assert.ok(lp.includes('const wrote = await scope.run('), 'the livePair upsert keeps the const wrote binding on the scope — IN-06');
+  assert.ok(lp.includes('if (wrote.changes > 0) {'), 'the livePair audit stays changes-only (wrote.changes > 0) — IN-06');
+
+  /* Promotion SQL: the users update rides the scope verbatim. */
+  const promStart = source.indexOf('if (operatorFlag && row.is_instance_admin !== 1) {');
+  const prom = source.slice(promStart, source.indexOf('/* SSO-07 (D-06): reconcile pending invitations', promStart));
+  assert.ok(prom.includes('update users set is_instance_admin = ? where id = ?'), 'the promotion update SQL is preserved — IN-06');
+
+  /* Stale removal SQL: the team_members delete rides the scope verbatim. */
+  const staleStart = source.indexOf('for (const r of stale) {');
+  const stale = source.slice(staleStart, source.indexOf('const cellMemberId = existing?.member_id || (await memberIdFor(wsId, row));', staleStart));
+  assert.ok(
+    stale.includes('delete from team_members where workspace_id = ? and user_id = ? and team_id = ? and provenance = ?'),
+    'the stale team_members delete SQL is preserved — IN-06',
+  );
+  assert.ok(stale.includes('insert into audit_log'), 'the stale removal still writes its audit row — IN-06');
+});

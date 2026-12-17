@@ -8508,14 +8508,14 @@ async function handleApi(req, res, url) {
             });
             for (const r of stale) {
               const guid = String(r.provenance).slice('group:'.length);
-              await db.tx(async () => {
-                await db.run('delete from team_members where workspace_id = ? and user_id = ? and team_id = ? and provenance = ?', [
+              await db.tx(async scope => {
+                await scope.run('delete from team_members where workspace_id = ? and user_id = ? and team_id = ? and provenance = ?', [
                   wsId,
                   row.id,
                   r.team_id,
                   r.provenance,
                 ]);
-                await db.run(
+                await scope.run(
                   'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
                   [uid(), row.id, row.id, `group_team_removed:group:${guid}`, 0, clientIp(req), wsId, row.name, row.email, row.name, row.email, now()],
                 );
@@ -8523,7 +8523,7 @@ async function handleApi(req, res, url) {
             }
             const cellMemberId = existing?.member_id || (await memberIdFor(wsId, row));
             for (const { teamId, guid } of livePair.values()) {
-              await db.tx(async () => {
+              await db.tx(async scope => {
                 /* Changes-only WHERE guard is MANDATORY (research §4): an
                    unconditional do update counts byte-identical no-ops as
                    writes and breaks the zero-write re-login pins
@@ -8531,7 +8531,7 @@ async function handleApi(req, res, url) {
                    shape (memberships :6032); `insert or ignore` is
                    forbidden on pg (pgSchemaVariant is DDL-only, adapter
                    :536 comment). */
-                const wrote = await db.run(
+                const wrote = await scope.run(
                   `insert into team_members (workspace_id, team_id, member_id, user_id, provenance) values (?,?,?,?,?)
                    on conflict(workspace_id, team_id, user_id) do update set provenance = excluded.provenance
                    where team_members.provenance is not excluded.provenance`,
@@ -8541,7 +8541,7 @@ async function handleApi(req, res, url) {
                    the SAME tx ONLY when a row was actually inserted or
                    updated — no-op re-logins emit nothing. */
                 if (wrote.changes > 0) {
-                  await db.run(
+                  await scope.run(
                     'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
                     [uid(), row.id, row.id, `group_team_granted:group:${guid}`, 0, clientIp(req), wsId, row.name, row.email, row.name, row.email, now()],
                   );
@@ -8725,9 +8725,9 @@ async function handleApi(req, res, url) {
            already-operator + operator-mapping match = no write, no audit
            (D-81-5 changes-only). */
         if (operatorFlag && row.is_instance_admin !== 1) {
-          await db.tx(async () => {
-            await db.run('update users set is_instance_admin = ? where id = ?', [1, row.id]);
-            await db.run(
+          await db.tx(async scope => {
+            await scope.run('update users set is_instance_admin = ? where id = ?', [1, row.id]);
+            await scope.run(
               'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
               [uid(), row.id, row.id, 'operator_promoted', 0, clientIp(req), null, row.name, row.email, row.name, row.email, now()],
             );

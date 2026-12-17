@@ -3618,16 +3618,20 @@ async function runReminderPass({ now: at = new Date() } = {}) {
             };
             /* T-27-03: claim + append commit together or not at all. */
             let claimed = false;
-            await db.tx(async () => {
-              const r = await db.run('insert or ignore into reminders_sent (dedup_key, workspace_id, created_at) values (?,?,?)', [
+            await db.tx(async scope => {
+              const r = await scope.run('insert or ignore into reminders_sent (dedup_key, workspace_id, created_at) values (?,?,?)', [
                 `${ws.id}:${t.id}:${assigneeId}:${offset}:${due}`,
                 ws.id,
                 now(),
               ]);
               if (r.changes === 0) return; // already sent — exactly-once (REM-03)
-              await updateDoc(ws.id, d => {
-                d.data.notifs.push(notif);
-              });
+              await updateDoc(
+                ws.id,
+                d => {
+                  d.data.notifs.push(notif);
+                },
+                { scope, emit: false },
+              );
               /* WHK-02 (67-02): due.reminder is the SECOND webhook emission
                  site. The webhook claim rides THIS same transaction, gated on
                  the reminders_sent dedup above — a reminder that already
@@ -3665,6 +3669,9 @@ async function runReminderPass({ now: at = new Date() } = {}) {
               claimed = true;
             });
             if (!claimed) continue;
+            /* IN-03: the workspace-changed fan-out fires only after the claim
+               tx resolves on the success path — never inside/before commit. */
+            MCP.emit(ws.id, 'workspace-changed');
             emitted.push(notif);
             /* POL-02: post-commit delivery kick — NEVER inside the transaction
                (a hung SMTP server would hold the SQLite write lock). The 30 s
@@ -8566,11 +8573,11 @@ async function handleApi(req, res, url) {
                memberships + team_members + doc stripMember — plus the encoded
                audit row in the SAME tx (AUD-01: a forced audit failure rolls
                back the removal). */
-            await db.tx(async () => {
-              await db.run('delete from memberships where workspace_id = ? and user_id = ?', [wsId, row.id]);
-              await db.run('delete from team_members where workspace_id = ? and user_id = ?', [wsId, row.id]);
-              await updateDoc(wsId, doc => stripMember(doc, existing.member_id, row.id));
-              await db.run(
+            await db.tx(async scope => {
+              await scope.run('delete from memberships where workspace_id = ? and user_id = ?', [wsId, row.id]);
+              await scope.run('delete from team_members where workspace_id = ? and user_id = ?', [wsId, row.id]);
+              await updateDoc(wsId, doc => stripMember(doc, existing.member_id, row.id), { scope, emit: false });
+              await scope.run(
                 'insert into audit_log (id, actor_id, target_id, action, session_count, ip, workspace_id, actor_name, actor_email, target_name, target_email, created_at) values (?,?,?,?,?,?,?,?,?,?,?,?)',
                 [
                   uid(),
@@ -8588,6 +8595,8 @@ async function handleApi(req, res, url) {
                 ],
               );
             });
+            /* IN-03: post-commit fan-out — the removal tx resolved. */
+            MCP.emit(wsId, 'workspace-changed');
             continue;
           }
           /* D-81-8 + D-82-9: dead/archived workspace → skip + logWarn, never
@@ -15329,21 +15338,27 @@ async function handleApi(req, res, url) {
       return fail(res, 400, 'allowInviteGuestsRequired', 'Provide allowInviteGuests: true or false');
     }
     try {
-      await db.tx(async () => {
-        await updateDoc(ctx.ws.id, doc => {
-          const p = (Array.isArray(doc.data.projects) ? doc.data.projects : []).find(p => p?.id === wsProjectMatch[2]);
-          if (!p) {
-            const err = new Error('project not found');
-            err.code = 'projectNotFound';
-            throw err;
-          }
-          p.allowInviteGuests = body.allowInviteGuests;
-        });
+      await db.tx(async scope => {
+        await updateDoc(
+          ctx.ws.id,
+          doc => {
+            const p = (Array.isArray(doc.data.projects) ? doc.data.projects : []).find(p => p?.id === wsProjectMatch[2]);
+            if (!p) {
+              const err = new Error('project not found');
+              err.code = 'projectNotFound';
+              throw err;
+            }
+            p.allowInviteGuests = body.allowInviteGuests;
+          },
+          { scope, emit: false },
+        );
       });
     } catch (err) {
       if (err?.code === 'projectNotFound') return fail(res, 404, 'projectNotFound', 'Unknown project');
       throw err;
     }
+    /* IN-03: post-commit fan-out — the flag tx resolved (success path only). */
+    MCP.emit(ctx.ws.id, 'workspace-changed');
     logInfo(`project ${wsProjectMatch[2]} allowInviteGuests → ${body.allowInviteGuests} in "${ctx.ws.slug}" by ${ctx.user.email}`);
     return json(res, 200, { projectId: wsProjectMatch[2], allowInviteGuests: body.allowInviteGuests, revision: await wsRevision(ctx.ws.id) });
   }
@@ -15378,23 +15393,29 @@ async function handleApi(req, res, url) {
       if (shape) return fail(res, 400, shape.code, shape.message);
     }
     try {
-      await db.tx(async () => {
-        await updateDoc(ctx.ws.id, async doc => {
-          const p = (Array.isArray(doc.data.projects) ? doc.data.projects : []).find(p => p?.id === wsProjectMembersMatch[2]);
-          if (!p) {
-            const err = new Error('project not found');
-            err.code = 'projectNotFound';
-            throw err;
-          }
-          const memberId = (await ensureMember(doc, target, row.role, ctx.ws.id)) || row.member_id;
-          if (!Array.isArray(p.members)) p.members = [];
-          if (!p.members.includes(memberId)) p.members.push(memberId);
-        });
+      await db.tx(async scope => {
+        await updateDoc(
+          ctx.ws.id,
+          async doc => {
+            const p = (Array.isArray(doc.data.projects) ? doc.data.projects : []).find(p => p?.id === wsProjectMembersMatch[2]);
+            if (!p) {
+              const err = new Error('project not found');
+              err.code = 'projectNotFound';
+              throw err;
+            }
+            const memberId = (await ensureMember(doc, target, row.role, ctx.ws.id)) || row.member_id;
+            if (!Array.isArray(p.members)) p.members = [];
+            if (!p.members.includes(memberId)) p.members.push(memberId);
+          },
+          { scope, emit: false },
+        );
       });
     } catch (err) {
       if (err?.code === 'projectNotFound') return fail(res, 404, 'projectNotFound', 'Unknown project');
       throw err;
     }
+    /* IN-03: post-commit fan-out — the member-add tx resolved (success path only). */
+    MCP.emit(ctx.ws.id, 'workspace-changed');
     logInfo(`project member "${target.email}" added to ${wsProjectMembersMatch[2]} in "${ctx.ws.slug}" by ${ctx.user.email}`);
     return json(res, 200, { added: true, userId: target.id, revision: await wsRevision(ctx.ws.id) });
   }
@@ -15427,22 +15448,28 @@ async function handleApi(req, res, url) {
       if (shape) return fail(res, 400, shape.code, shape.message);
     }
     try {
-      await db.tx(async () => {
-        await updateDoc(ctx.ws.id, async doc => {
-          const p = (Array.isArray(doc.data.projects) ? doc.data.projects : []).find(p => p?.id === wsProjectMemberMatch[2]);
-          if (!p) {
-            const err = new Error('project not found');
-            err.code = 'projectNotFound';
-            throw err;
-          }
-          const memberId = (await ensureMember(doc, target, row.role, ctx.ws.id)) || row.member_id;
-          if (Array.isArray(p.members)) p.members = p.members.filter(id => id !== memberId);
-        });
+      await db.tx(async scope => {
+        await updateDoc(
+          ctx.ws.id,
+          async doc => {
+            const p = (Array.isArray(doc.data.projects) ? doc.data.projects : []).find(p => p?.id === wsProjectMemberMatch[2]);
+            if (!p) {
+              const err = new Error('project not found');
+              err.code = 'projectNotFound';
+              throw err;
+            }
+            const memberId = (await ensureMember(doc, target, row.role, ctx.ws.id)) || row.member_id;
+            if (Array.isArray(p.members)) p.members = p.members.filter(id => id !== memberId);
+          },
+          { scope, emit: false },
+        );
       });
     } catch (err) {
       if (err?.code === 'projectNotFound') return fail(res, 404, 'projectNotFound', 'Unknown project');
       throw err;
     }
+    /* IN-03: post-commit fan-out — the member-remove tx resolved (success path only). */
+    MCP.emit(ctx.ws.id, 'workspace-changed');
     logInfo(`project member "${target.email}" removed from ${wsProjectMemberMatch[2]} in "${ctx.ws.slug}" by ${ctx.user.email}`);
     return json(res, 200, { removed: true, userId: target.id, revision: await wsRevision(ctx.ws.id) });
   }

@@ -5,16 +5,16 @@ milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 190
 current_phase_name: Campaign Close
 status: executing
-stopped_at: Phase 190 context gathered
-last_updated: "2026-12-17T06:31:44.391Z"
-last_activity: 2026-12-16
-last_activity_desc: Phase 189 complete, transitioned to Phase 190
-state_head: 41e564fc621fbcd622582f7a890ff5d0802590f6
+stopped_at: Completed 190-01-PLAN.md
+last_updated: "2026-12-17T06:48:46.594Z"
+last_activity: 2026-12-17
+last_activity_desc: Phase 190 execution started
+state_head: 23de8f18b079146aa292a354ce1b2b40765dc8fd
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 24
-  completed_plans: 16
+  completed_plans: 17
 ---
 
 # STATE.md
@@ -27,10 +27,10 @@ progress:
 
 ## Current Position
 
-Phase: 190 (Campaign Close) — READY TO EXECUTE
-Plan: Not started
+Phase: 190 (Campaign Close) — EXECUTING
+Plan: 2 of 8
 Status: Ready to execute
-Last activity: 2026-12-16 — Phase 189 complete, transitioned to Phase 190
+Last activity: 2026-12-17 — Phase 190 execution started
 
 ## Milestone Phases
 
@@ -70,9 +70,9 @@ Last activity: 2026-12-16 — Phase 189 complete, transitioned to Phase 190
 
 ## Session Continuity
 
-**Last session:** 2026-12-16T19:27:52.398Z
-**Stopped at:** Phase 190 context gathered
-**Resume file:** .planning/phases/190-campaign-close/190-CONTEXT.md
+**Last session:** 2026-12-17T06:48:46.494Z
+**Stopped at:** Completed 190-01-PLAN.md
+**Resume file:** .planning/phases/190-campaign-close/190-01-SUMMARY.md
 
 - **Last action:** Phase 189 transition tail — verification passed 12/12, nyquist 0 gaps, security threats_open 0 (10/10 closed), code review 0 critical / 3 warnings / 6 info (open, non-blocking in 189-REVIEW-DISPOSITION.md), regression gate `npm test` 3809/3775/0-fail/34-skip exit 0, traceability rows added (SEC-10/MED-09/LOW-09), PROJECT.md evolved. Local commits ahead of `origin/main` (unpushed; no release tag for v3.30 yet — milestone release is Phase 190).
 - **Next action:** Discuss/plan Phase 190 — Campaign Close (integrated gate over phases 185–189, disposition reconciliation, zero confirmed findings open, semgrep re-sweep, milestone audit + release); no CONTEXT.md/phase directory yet.
@@ -94,6 +94,7 @@ Last activity: 2026-12-16 — Phase 189 complete, transitioned to Phase 190
 | Phase 188 P03 | 21 min | 3 tasks | 9 files |
 | Phase 189 P189-01 | 14m | 3 tasks | 5 files |
 | Phase 189 P02 | 26m | 3 tasks | 7 files |
+| Phase 190 P01 | 4 min | 3 tasks | 3 files |
 
 ## Decisions
 
@@ -121,3 +122,6 @@ Last activity: 2026-12-16 — Phase 189 complete, transitioned to Phase 190
 - [Phase 189]: timerWriteStopEntry's D-05 gate returns { change: null } (refuse the ENTRY, never the CLOSE) — a throw would roll back the already-issued 'stopped' flip and strand the timer open (172-09 CR-02 dead end)
 - [Phase 189]: err.projectPermDenied reuses the existing projectPermDenied code identifier (no new code); the x5 catalogue entries shipped in the same commit as the route emission
 - [Phase 189]: 189-02 was the assigned owner of the wave merge gate: full npm test 3809/3775/0-fail/34-skip + format:check green after formatting exactly the 6 touched files
+- [Phase 190]: Ledger mapping note doctrine: audit severity (MED-08 low, LOW-04 medium, F15 medium, F17 low) lives in the 20-row ledger + mapping notes only — requirement IDs never renumbered
+- [Phase 190]: F15/F17 ledger rows stay open targeting plans 190-02/190-03; campaign close traceability row flips only in plan 190-07
+- [Phase 190]: v3.30 severity accounting corrected to 10 medium + 10 low (audit-severity correction, not audit-evidence change)

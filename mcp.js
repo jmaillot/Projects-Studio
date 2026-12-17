@@ -3208,6 +3208,21 @@ export function createMcp(deps) {
         if (!ctx.caps || !ctx.caps.BACKUP_MANAGE) throw toolError('Backup role required (backup_operator) to see backup status');
         const rs = getRunState();
         if (!rs) return { stage: 'idle' };
+        /* F17 (phase 190): the run-state read enforces the SAME per-run
+           visibility as the list surfaces — the REST /current byte-mirror
+           (server.js /api/backup/runs/current). A BACKUP_MANAGE holder
+           without membership gets the keyed idle payload, never the foreign
+           run state. instanceTier 'operator': instance-scope runs stay
+           covered by the gate above (D-22). */
+        const visDeps = {
+          db,
+          membershipOf,
+          isInstanceAdmin: u => !!(u && u.is_instance_admin === 1),
+          user: ctx.user,
+          superAccess: ctx.caps.isInstanceAdmin && ctx.caps.SUPER_ACCESS,
+          instanceTier: 'operator',
+        };
+        if (!(await backupRunVisible({ kind: rs.scope.kind, id: rs.scope.id ?? null }, visDeps))) return { stage: 'idle' };
         const out = { scope: { kind: rs.scope.kind, id: rs.scope.id ?? null }, stage: rs.stage, startedAt: new Date(rs.startedAt).toISOString() };
         if (rs.stage === 'uploading') {
           out.partsDone = Number.isInteger(rs.partsDone) ? rs.partsDone : 0;

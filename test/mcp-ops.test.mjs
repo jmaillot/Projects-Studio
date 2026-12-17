@@ -1535,3 +1535,70 @@ test('144-01: log_time — the per-key limiter answers 429 and persists nothing'
   assert.match(String(body?.error), /Rate limit/);
   assert.deepEqual(storedDoc144(), docBefore, 'a 429 persists no entry');
 });
+
+/* ---------- CR-01 (phase 190 gap closure): get_backup_status visibility ----------
+   Red-first: pre-fix the tool mirrors REST /current's CAPABILITY gate but not
+   its F17 per-run visibility check, so a BACKUP_MANAGE holder without
+   membership in the run's workspace reads the foreign run's scope id, stage,
+   filename and sha256 over MCP. The shared fail-closed predicate
+   (src/core/backup-visibility.js) answers the same keyed idle payload as
+   REST /current (the D-128-1 byte-mirror posture). Dedicated child server:
+   the in-memory run state (claimed synchronously on POST /api/backup/runs,
+   never reset) must never leak into the shared suite's idle assertions. */
+test('CR-01: get_backup_status answers idle to a non-member operator while a foreign-workspace run is the run state', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-mcp-ops-gap-'));
+  const srv = await startServer({ dataDir });
+  try {
+    /* The boot admin grants the instance role; the operator is a member of
+       the BOOT workspace only (API-key creation) — never of the foreign one. */
+    const admin = (await login(srv.base, 'owner@test.local', 'owner-password-1')).client;
+    const joined = await signup(srv.base, { name: 'Gap Op', email: 'ops-gap190@test.local' });
+    assert.equal(joined.status, 201, `signup: ${JSON.stringify(joined.data)}`);
+    const userId = withDb(srv.dbPath, db => db.prepare('select id from users where email = ?').get('ops-gap190@test.local').id);
+    const grant = await admin.post('/api/auth/operator/instance-roles', { userId, role: 'backup_operator' });
+    assert.equal(grant.status, 200, `grant: ${JSON.stringify(grant.data)}`);
+    const bootWsId = withDb(srv.dbPath, db => {
+      const wsId = db.prepare('select id from workspaces limit 1').get()?.id;
+      db.prepare('insert into memberships (workspace_id, user_id, role) values (?,?,?)').run(wsId, userId, 'member');
+      return wsId;
+    });
+    assert.ok(bootWsId, 'the boot workspace exists (fixture sanity)');
+    /* The foreign run target: a workspace row the operator holds NO
+       membership for (the trigger's scope-existence check reads this table). */
+    withDb(srv.dbPath, db =>
+      db
+        .prepare('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?,?,?,?,?,?,?,?,?)')
+        .run('ws-190-foreign', 'ws-190-foreign', 'Foreign', '#000000', '{"data":{}}', 1, 1700000000000, 1700000000000, 0),
+    );
+    const gapUser = (await login(srv.base, 'ops-gap190@test.local', 'password-1234')).client;
+    const key = (await gapUser.post('/api/keys', { label: 'ops-gap', scope: 'read', workspaceId: bootWsId, days: 30 })).data.key;
+    assert.ok(key, 'API key created on the boot workspace');
+    /* The foreign-workspace run becomes the CURRENT run state (claim is
+       synchronous; the state survives completion) — a real run-state leak
+       window, not a fixture shortcut. */
+    const post = await gapUser.post('/api/backup/runs', { scope: { kind: 'workspace', id: 'ws-190-foreign' } });
+    assert.equal(post.status, 200, `foreign trigger: ${JSON.stringify(post.data)}`);
+
+    const gapSid = await handshake(key, srv.base);
+    const st = await callTool(key, 'get_backup_status', {}, gapSid, srv.base);
+    assert.deepEqual(
+      st.data,
+      { stage: 'idle' },
+      `the foreign run state is NOT disclosed — the same keyed idle payload as REST /current: ${JSON.stringify(st.data)}`,
+    );
+
+    /* Static pin: the get_backup_status block must call the SHARED predicate
+       with the list-tool visDeps shape (instanceTier 'operator' — instance
+       rows stay covered by the BACKUP_MANAGE gate above). */
+    const src = fs.readFileSync(new URL('../mcp.js', import.meta.url), 'utf8');
+    const start = src.indexOf('get_backup_status: {');
+    const end = src.indexOf('list_backup_runs: {');
+    assert.ok(start !== -1 && end !== -1 && start < end, 'the get_backup_status block is sliceable from source');
+    const slice = src.slice(start, end);
+    assert.ok(slice.includes('backupRunVisible('), 'get_backup_status calls the shared backupRunVisible predicate');
+    assert.ok(slice.includes("instanceTier: 'operator'"), 'get_backup_status passes the operator instance tier');
+  } finally {
+    await srv.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});

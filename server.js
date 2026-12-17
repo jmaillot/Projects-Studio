@@ -14634,14 +14634,18 @@ async function handleApi(req, res, url) {
           /* [2026-11-07 D-49-5] The scope column is retired — the Phase 49
              sweep cleared it; role changes no longer maintain it. */
         }
-        await updateDoc(ctx.ws.id, async doc => {
-          // D-05 ripple: ensureMember is async now (memberIdFor goes through the facade).
-          const memberId = (await ensureMember(doc, target, freshNextRole)) || memberIdFallback;
-          const profile = (doc.data.members || []).find(m => m.id === memberId || m.userId === target.id);
-          if (!profile) return;
-          profile.role = ROLE_LABEL[freshNextRole] || profile.role;
-          if (title !== undefined) profile.title = title;
-        }, { scope, emit: false });
+        await updateDoc(
+          ctx.ws.id,
+          async doc => {
+            // D-05 ripple: ensureMember is async now (memberIdFor goes through the facade).
+            const memberId = (await ensureMember(doc, target, freshNextRole)) || memberIdFallback;
+            const profile = (doc.data.members || []).find(m => m.id === memberId || m.userId === target.id);
+            if (!profile) return;
+            profile.role = ROLE_LABEL[freshNextRole] || profile.role;
+            if (title !== undefined) profile.title = title;
+          },
+          { scope, emit: false },
+        );
       });
     } catch (err) {
       if (err?.code === 'needOwner') return fail(res, 409, 'needOwner', 'Every workspace needs an owner');

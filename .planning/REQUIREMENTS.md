@@ -23,7 +23,7 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 
 ### Auth surfaces (SEC-08)
 
-- [ ] **MED-05** (`server.js:handleApi.login-throttle-key-email+scryptSync`): login throttle keys on the resolved account (not attacker-chosen email string) and the scrypt work does not amplify the unauthenticated DoS surface.
+- [x] **MED-05** (`server.js:handleApi.login-throttle-key-email+scryptSync`): login throttle keys on the resolved account (not attacker-chosen email string) and the scrypt work does not amplify the unauthenticated DoS surface.
 - [x] **MED-06** (`projects-studio/server.js:stampInstanceAdmin/unverified-email-operator`): the armed-boot operator stamp does not promote an unverified ADMIN_EMAIL address — verification precedes promotion.
 - [x] **LOW-04** (`totp.js:recoveryCodes.32bit-unsalted-sha256`): recovery codes are stored salted (per-code salt or modern KDF), not bare 32-bit-entropy unsalted sha256.
 
@@ -61,7 +61,7 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 | MED-01 | 185 | Complete |
 | MED-02 | 185 | Complete |
 | MED-03 | 185 | Complete |
-| SEC-07 (MED-04, LOW-01..03) | 186 | Not started |
+| SEC-07 (MED-04, LOW-01..03) | 186 | Complete |
 | SEC-08 (MED-05..06, LOW-04) | 187 | Complete |
 | SEC-09 (MED-07..08, LOW-05..08) | 188 | Complete |
 | MED-07 | 188 | Complete |
@@ -74,3 +74,5 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 | MED-09 | 189 | Complete |
 | LOW-09 | 189 | Complete |
 | Campaign close | 190 | Not started |
+
+**Ledger mapping note (phase 190, 20 rows = 10 audit-medium + 10 audit-low):** Requirement IDs are stable and not renumbered — the campaign labels were assigned by campaign sequence, not audit severity. MED-08 corresponds to the audit finding at **low** severity, and LOW-04 corresponds to the audit finding at **medium** severity; the two phase-190 ledger rows F15 (audit medium) and F17 (audit low) live in `.planning/v3.30-MILESTONE-AUDIT.md` alongside the 18 MED/LOW rows. Audit severity is recorded in the ledger and this note only — never by renaming an ID.

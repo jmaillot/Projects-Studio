@@ -12800,9 +12800,14 @@ async function handleApi(req, res, url) {
        only when the payload carries it (payload-flag chrome, D-89-21), and
        never computes retention itself (D-90-12/16 — zero client GFS math).
        Never stored: a policy change re-renders truthfully on the next read. */
-    const succeededAsc = await db.all("select id, created_at from backup_runs where task_id = ? and status = 'succeeded' order by created_at asc, id asc", [
-      taskId,
-    ]);
+    /* IN-02 (phase 190 gap closure): the badge input selects `scope` too and
+       runs through the SAME visibleRows filter as the rows — a hidden
+       (foreign/unparseable-scope) succeeded run never shifts a visible
+       run's keptPosition, so the projection stays internally consistent
+       with the F17 row filter. */
+    const succeededAsc = await visibleRows(
+      await db.all("select id, scope, created_at from backup_runs where task_id = ? and status = 'succeeded' order by created_at asc, id asc", [taskId]),
+    );
     const kept = succeededAsc.length ? gfsKeptPositions(task, succeededAsc) : null;
     const rows = await db.all(
       'select id, task_id, scope, uploaded, ftp_uploaded, smb_uploaded, remote_pruned, checksum_ok, checksum_checked_at, missing_blob_count, trigger, status, started_at, finished_at, duration_ms, size_bytes, sha256, filename, error, created_at from backup_runs where task_id = ? order by created_at desc, id desc limit 50',

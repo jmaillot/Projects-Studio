@@ -607,6 +607,56 @@ test('F17: task history hides foreign-workspace and unparseable-scope run rows',
   }
 });
 
+/* ---------- IN-02 (phase 190 gap closure): keptPosition counts ONLY visible succeeded runs ----------
+   Red-first: pre-fix `succeededAsc` (the gfsKeptPositions input) is read
+   WITHOUT the shared fail-closed visibility filter, so a hidden
+   foreign-workspace succeeded run for the same task shifts the visible
+   run's keptPosition badge — a side channel and an internally inconsistent
+   projection after the F17 row filter. Fixture note: assignGfsBuckets hands
+   the task's FIRST-of-year run the yearly bucket, so the visible run needs
+   an older foreign anchor before it — otherwise it sits alone in yearly and
+   a newer foreign daily run cannot shift it. The anchor stays hidden, so
+   the rows assertion below still sees exactly ['kp-own']. */
+test('IN-02: a hidden foreign succeeded run never shifts a visible run’s keptPosition', async () => {
+  const server = await startServer({ env: { BACKUP_TEST_TOKEN: BACKUP_TOKEN } });
+  try {
+    const op = await makeBackupOp(server, 'op-f17-kept@test.local');
+    grantBootMembership(server, 'op-f17-kept@test.local');
+    const created = await op.post('/api/backup/tasks', { name: 'F17 Kept', scope: { kind: 'instance' }, cron: '0 3 * * *' });
+    assert.equal(created.status, 200, `create: ${JSON.stringify(created.data)}`);
+    const id = created.data.task.id;
+    /* Hidden yearly anchor: claims the first-of-year bucket so the visible
+       run below lands in the DAILY bucket (where a newer hidden run CAN
+       shift it). Invisible to the operator — no ws_foreign membership. */
+    seedRun(server, { id: 'kp-foreign-old', taskId: id, createdAt: 1_700_000_000_000, scope: { kind: 'workspace', id: 'ws_foreign' } });
+    seedRun(server, { id: 'kp-own', taskId: id, createdAt: 1_700_000_010_000 }); // own workspace (default scope)
+
+    const resBefore = await op.get(`/api/backup/runs?taskId=${id}`);
+    assert.equal(resBefore.status, 200);
+    const before = resBefore.data.runs.find(r => r.id === 'kp-own').keptPosition.position;
+    assert.equal(before, 1, 'fixture sanity: the only visible succeeded run holds daily position 1');
+
+    /* A NEWER foreign-workspace succeeded run: invisible to the operator
+       (no membership in ws_foreign) — it must not enter the badge math. */
+    seedRun(server, { id: 'kp-foreign', taskId: id, createdAt: 1_700_000_050_000, scope: { kind: 'workspace', id: 'ws_foreign' } });
+
+    const res = await op.get(`/api/backup/runs?taskId=${id}`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(
+      res.data.runs.map(r => r.id),
+      ['kp-own'],
+      'both hidden foreign runs stay DROPPED from the rows',
+    );
+    assert.equal(
+      res.data.runs.find(r => r.id === 'kp-own').keptPosition.position,
+      before,
+      'the visible run’s keptPosition is unchanged — hidden succeeded runs never shift visible badges',
+    );
+  } finally {
+    await server.stop();
+  }
+});
+
 /* ---------- 89-02: mutual exclusion export-side half (D-89-1) ---------- */
 
 test('a sweep fire while a restore lock is held records skipped_overlap with reason restore_in_progress and never starts an export (D-89-1, 89-02)', async () => {

@@ -5,16 +5,16 @@ milestone_name: SEC-06+ Medium/Low Campaign
 current_phase: 190
 current_phase_name: Campaign Close
 status: executing
-stopped_at: Completed 190-05-PLAN.md
-last_updated: "2026-12-17T09:42:44.611Z"
+stopped_at: Completed 190-06-PLAN.md
+last_updated: "2026-12-17T10:05:11.784Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 190 execution started
-state_head: 6c14f0bb29602e55d01c9e567e194cf177627b95
+state_head: b62d6f63837b4a3088505886dfeb921fa618769f
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 24
-  completed_plans: 21
+  completed_plans: 22
 ---
 
 # STATE.md
@@ -28,7 +28,7 @@ progress:
 ## Current Position
 
 Phase: 190 (Campaign Close) — EXECUTING
-Plan: 7 of 8
+Plan: 8 of 8
 Status: Ready to execute
 Last activity: 2026-12-17 — Phase 190 execution started
 
@@ -70,8 +70,8 @@ Last activity: 2026-12-17 — Phase 190 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-12-17T09:42:44.511Z
-**Stopped at:** Completed 190-05-PLAN.md
+**Last session:** 2026-12-17T10:05:11.683Z
+**Stopped at:** Completed 190-06-PLAN.md
 **Resume file:** None
 
 - **Last action:** Phase 189 transition tail — verification passed 12/12, nyquist 0 gaps, security threats_open 0 (10/10 closed), code review 0 critical / 3 warnings / 6 info (open, non-blocking in 189-REVIEW-DISPOSITION.md), regression gate `npm test` 3809/3775/0-fail/34-skip exit 0, traceability rows added (SEC-10/MED-09/LOW-09), PROJECT.md evolved. Local commits ahead of `origin/main` (unpushed; no release tag for v3.30 yet — milestone release is Phase 190).
@@ -99,6 +99,7 @@ Last activity: 2026-12-17 — Phase 190 execution started
 | Phase 190 P03 | 25m | 3 tasks | 9 files |
 | Phase 190 P04 | 24m | 3 tasks | 8 files |
 | Phase 190 P05 | 19 min | 2 tasks | 9 files |
+| Phase 190 P06 | ~18 min | 2 tasks | 4 files |
 
 ## Decisions
 
@@ -139,3 +140,4 @@ Last activity: 2026-12-17 — Phase 190 execution started
 - [Phase 190]: 188 WR-01: enablePush unsubscribes only on the definitive 409 pushDeviceLimit; transient 0/429/5xx and 409 pushEndpointOwned keep the local subscription
 - [Phase 190]: 190-05 flipped 185/186/187 VALIDATION to validated against live evidence (89 targeted tests exit 0, cells grep-verified) and closed all 185-189 disposition ledgers to zero-open with cited fixes + rationale-backed deferrals
 - [Phase 190]: 190-05 finalized F15 (8d9d3144/ff0b2466) and F17 (d3ce327b/57e24c0e/8b9b3555) rows in the 20-row ledger as fixed with real cell names read from the test files; Campaign close traceability row stays Not started for 190-07
+- [Phase 190]: 190-06 semgrep re-sweep ran once with the local 1.189.0 binary (npx semgrep exits 1 — deviation recorded verbatim); 91 results triaged 0 fixed / 26 accepted-risk / 65 false-positive, zero findings on touched surfaces, taint-rule timeouts on server.js/actions.js disclosed as coverage caveat, not escalated

@@ -2,12 +2,11 @@
 gsd_state_version: "1.0"
 milestone: v3.30
 current_phase: 190
-current_phase_name: Campaign Close
 status: complete
-stopped_at: Phase 190 gap closure round 2 complete — v3.30.2 released (post-v3.30.1 review fixes shipped)
+stopped_at: Phase 190 gap closure round 2 complete — v3.30.2 released (post-v3.30.1 review fixes shipped); phase 190 verified passed 15/15
 last_updated: "2026-12-17T20:55:00.000Z"
 last_activity: 2026-12-17
-last_activity_desc: Phase 190 gap closure round 2 complete — v3.30.2 released
+last_activity_desc: Phase 190 gap closure round 2 complete — v3.30.2 released; phase verification passed 15/15
 state_head: 6e8b208c95750107517a48f488570bbd3e6c551c
 progress:
   total_phases: 6
@@ -29,7 +28,7 @@ milestone_name: SEC-06+ Medium/Low Campaign
 
 Phase: 190 (Campaign Close) — COMPLETE
 Plan: 18/18 complete — 190-01..190-18
-Status: complete — v3.30.2 released (post-v3.30.1 review fixes shipped)
+Status: complete — v3.30.2 released (post-v3.30.1 review fixes shipped); verified passed 15/15
 Last activity: 2026-12-17 — Phase 190 gap closure round 2 complete — v3.30.2 released
 
 ## Milestone Phases
@@ -94,7 +93,7 @@ Last activity: 2026-12-17 — Phase 190 gap closure round 2 complete — v3.30.2
 ## Session Continuity
 
 **Last session:** 2026-12-17T20:55:00Z
-**Stopped at:** Phase 190 gap closure round 2 complete — v3.30.2 released (post-v3.30.1 review fixes shipped)
+**Stopped at:** Phase 190 gap closure round 2 complete — v3.30.2 released (post-v3.30.1 review fixes shipped); phase verification passed 15/15
 **Resume file:** None
 
 - **Last action:** Plan 190-17 — released v3.30.2: release identity synced red-first (`6e8b208c`), integrated gate green at the candidate (3840/3806/0 fail/34 skip; lint/format:check/build exit 0), `main` pushed (16 commits), annotated tag `v3.30.2` by explicit candidate SHA (object `694ab1c5f371d57868d76a769b58f92bfcfd1874`), tag-triggered run `50149495776` with `docker-publish` = `success` (run conclusion `cancelled` via the cancelled e2e job, recorded verbatim), disposition ledger 0 open / 15 fixed, audit v3.30.2 addendum + Release & Tag Facts + Publish Record filled, ROADMAP/PROJECT/MILESTONES/REQUIREMENTS/190-VALIDATION final closure records.

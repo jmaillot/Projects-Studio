@@ -6,6 +6,7 @@
    the expired link), so a sixth accept would need its own server instance. */
 
 import assert from 'node:assert/strict';
+import net from 'node:net';
 import { after, before, test } from 'node:test';
 import { ADMIN, client, inviteToken, login, signup, startServer, withDb } from './helpers/server.mjs';
 
@@ -368,6 +369,119 @@ test('deleting a workspace cascades memberships and invites', async () => {
   });
 
   assert.equal((await owner.get('/api/workspaces/acme')).status, 200, 'the other workspace is untouched');
+});
+
+/* F15 (server.js:wsLeaveMatch.owner-count-toctou, audit medium): the
+   last-owner guard ran OUTSIDE db.tx with a module-level db.get, so two
+   concurrent owner departures both passed the guard before either
+   transaction serialized — the workspace ended with zero owners. Red-first
+   cells: each boots a fresh isolated server, promotes a second owner, fires
+   the crossing requests concurrently and pins the invariant (one 200 + one
+   409 keyed refusal, at least one owner row survives). These cells FAIL
+   against the pre-fix server. Each cell owns its server: the shared suite's
+   accept-throttle budget is spent by the time they run. */
+const bootTwoOwners = async () => {
+  const s = await startServer();
+  const boss = (await login(s.base, ADMIN.email, ADMIN.password)).client;
+  const [inv] = (await boss.post('/api/workspaces/acme/invites', { emails: ['f15@test.local'], role: 'member' })).data.invites;
+  const second = (await signup(s.base, ACCOUNT('Fifteen', 'f15@test.local'))).client;
+  assert.equal((await second.post(`/api/invites/${inviteToken(inv.url)}/accept`)).status, 200, 'the second account joins acme');
+  const members = (await boss.get('/api/workspaces/acme/members')).data.members;
+  const secondId = members.find(m => m.email === 'f15@test.local').userId;
+  const bossId = members.find(m => m.email === ADMIN.email).userId;
+  const promoted = await boss.patch(`/api/workspaces/acme/members/${secondId}`, { role: 'owner' });
+  assert.equal(promoted.status, 200, 'the second account is promoted to owner');
+  const owners = (await boss.get('/api/workspaces/acme/members')).data.members.filter(m => m.role === 'owner');
+  assert.equal(owners.length, 2, 'two owners stand before the race');
+  const wsId = (await boss.get('/api/workspaces/acme')).data.id;
+  return { s, boss, second, bossId, secondId, wsId };
+};
+const ownersOf = (s, wsId) => withDb(s.dbPath, db => db.prepare("select count(*) as n from memberships where workspace_id = ? and role = 'owner'").get(wsId)).n;
+
+/* Fire two HTTP requests through ONE connection with a single socket write.
+   This is what makes the race real: requests on separate sockets — the shape
+   Promise.all produces — are parsed in separate event-loop macrotasks, so the
+   server finishes one whole handler (guard AND transaction) before the other
+   starts and the pre-fix window never opens. Written back-to-back on one
+   socket, both requests are parsed inside the same turn: both handlers run
+   interleaved, both guards read pre-mutation state, and the pre-fix server
+   commits both mutations. A real HTTP/1.1 client can pipeline exactly like
+   this, so the cells exercise genuine concurrent behavior — no mocks, no
+   weakened assertions. Responses arrive in wire order. */
+const pipePair = (s, first, second) =>
+  new Promise((resolve, reject) => {
+    const encode = ({ method, path, cookie, body }) => {
+      const payload = body === undefined ? '' : JSON.stringify(body);
+      const lines = [`${method} ${path} HTTP/1.1`, `Host: 127.0.0.1:${s.port}`, `Cookie: ${cookie}`, 'Connection: keep-alive'];
+      if (body !== undefined) lines.push('Content-Type: application/json');
+      lines.push(`Content-Length: ${Buffer.byteLength(payload)}`, '', payload);
+      return Buffer.from(lines.join('\r\n'));
+    };
+    const wire = Buffer.concat([encode(first), encode(second)]);
+    const sock = net.connect(s.port, '127.0.0.1', () => sock.write(wire));
+    let buf = '';
+    const parsed = [];
+    const finish = () => {
+      sock.end();
+      resolve(parsed);
+    };
+    const bail = err => {
+      sock.destroy();
+      reject(err instanceof Error ? err : new Error(String(err)));
+    };
+    const timer = setTimeout(() => bail(`pipelined pair timed out after ${parsed.length} response(s)`), 8000);
+    sock.on('data', d => {
+      buf += d.toString();
+      for (;;) {
+        const headEnd = buf.indexOf('\r\n\r\n');
+        if (headEnd === -1) break;
+        const head = buf.slice(0, headEnd);
+        const statusLine = /HTTP\/1\.1 (\d{3})/.exec(head.split('\r\n')[0]);
+        const contentLength = /content-length: (\d+)/i.exec(head);
+        if (!statusLine || !contentLength) break;
+        const bodyStart = headEnd + 4;
+        const bodyEnd = bodyStart + Number(contentLength[1]);
+        if (buf.length < bodyEnd) break;
+        let data = null;
+        const raw = buf.slice(bodyStart, bodyEnd);
+        try {
+          data = JSON.parse(raw);
+        } catch {
+          /* empty body */
+        }
+        parsed.push({ status: Number(statusLine[1]), data });
+        buf = buf.slice(bodyEnd);
+      }
+      if (parsed.length === 2) {
+        clearTimeout(timer);
+        finish();
+      }
+    });
+    sock.on('error', err => {
+      clearTimeout(timer);
+      bail(err);
+    });
+  });
+
+test('F15: concurrent last-owner leave keeps one owner', async () => {
+  const { s, boss, second, wsId } = await bootTwoOwners();
+  try {
+    const [a, b] = await pipePair(
+      s,
+      { method: 'POST', path: '/api/workspaces/acme/leave', cookie: boss.cookie() },
+      { method: 'POST', path: '/api/workspaces/acme/leave', cookie: second.cookie() },
+    );
+    assert.deepEqual(
+      [a.status, b.status].sort(),
+      [200, 409],
+      `one leave succeeds and one is refused (got ${a.status}/${b.status} — both passing orphans the workspace)`,
+    );
+    const refused = a.status === 409 ? a : b;
+    assert.equal(refused.data.code, 'lastOwnerLeaves', 'the refusal keeps the existing keyed 409 contract');
+    assert.ok(ownersOf(s, wsId) >= 1, 'the workspace retains at least one owner');
+  } finally {
+    await s.stop();
+  }
 });
 
 /* TEAM-01/TEAM-02 (Phase 28): the team_members authority path over HTTP.

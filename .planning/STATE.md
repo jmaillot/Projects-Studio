@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v3.30
 current_phase: 190
-current_phase_name: Campaign Close
+current_phase_name: campaign-close
 status: complete
 stopped_at: Phase 190 verified — v3.30 shipped (release v3.30.0)
-last_updated: "2026-12-17T11:39:00.583Z"
+last_updated: "2026-12-17T15:07:06.772Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 190 Campaign Close verified — v3.30 shipped, release v3.30.0
-state_head: cd9c696c1146f7b81fc2ba0f0c12d6d1d02963f0
+state_head: f39d775dbd28a96b0aa0be7a940c367c080c2e1b
 progress:
   total_phases: 6
   completed_phases: 6
-  total_plans: 24
+  total_plans: 30
   completed_plans: 24
 milestone_name: SEC-06+ Medium/Low Campaign
 ---
@@ -27,7 +27,7 @@ milestone_name: SEC-06+ Medium/Low Campaign
 
 ## Current Position
 
-Phase: 190 (Campaign Close) — COMPLETE
+Phase: 190 (campaign-close) — READY TO EXECUTE
 Plan: 8/8 complete — 190-01..190-08
 Status: Complete — v3.30 shipped (release v3.30.0)
 Last activity: 2026-12-16 — Phase 190 Campaign Close verified — v3.30 shipped, release v3.30.0

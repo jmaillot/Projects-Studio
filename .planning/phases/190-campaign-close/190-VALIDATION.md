@@ -13,7 +13,7 @@ created: "2026-12-16"
 
 > Per-phase validation contract for feedback sampling during execution.
 > Scope is the 8-plan close: 190-01 ledger/bookkeeping, 190-02 F15, 190-03 F17, 190-04 188 WR-01/02/03 + D-08 UI, 190-05 validation flips + disposition reconciliation, 190-06 semgrep re-sweep evidence, 190-07 release identity + integrated gate + verification, 190-08 audit/bookkeeping + release tag/publish.
-> Gap-closure wave: 190-09 CR-02+WR-01, 190-10 WR-03+IN-01, 190-11 CR-01+IN-02, 190-12 WR-02, 190-13 closure records, 190-14 v3.30.1 release.
+> Gap-closure wave: 190-09 CR-02+WR-01, 190-10 WR-03+IN-01, 190-11 CR-01+IN-02, 190-12 WR-02, 190-13 closure records, 190-14 v3.30.1 release. Review round 2 (v3.30.2): 190-15 member-route authority repairs, 190-16 IN-03 tx-scope + IN-05 restore-runs visibility, 190-18 CR-05 restore own-run visibility + IN-06 SSO group-sync tx scope, 190-17 v3.30.2 release.
 
 ---
 
@@ -75,6 +75,14 @@ created: "2026-12-16"
 | 190-13-03 | 13 | 4 | Campaign close | T-190-25 | STATE/ROADMAP/PROJECT/MILESTONES set to the truthful in-progress gap-closure position | docs/audit | closure records reconciled | ✅ Existing | ✅ green |
 | 190-14-01 | 14 | 5 | Campaign close | T-190-26 | Release identity synced to 3.30.1 red-first (package/lock root/lock packages[""]/REL-01 pin/CHANGELOG first heading) | gate | `node --test test/release-identity.test.mjs` | ✅ Existing | ✅ green |
 | 190-14-02 | 14 | 5 | Campaign close | T-190-26 / T-190-27 | Integrated gate at the clean candidate; `main` pushed; annotated `v3.30.1` tag by explicit candidate SHA; remote tag matches; `docker-publish` job conclusion observed via `gh run view` and recorded in the audit | release | `v3.30.1 release verified` release gate + tag/remote/gh checks | ✅ Existing | ✅ green |
+| 190-15-01 | 15 | 1 | Campaign close | T-190-28 / T-190-29 | CR-03/CR-04: member DELETE/PATCH re-enforce the admin rank in-tx on the fresh actor (keyed adminOnly 403) and keep the synthetic super-access actor across leave/DELETE/PATCH; red-first super-access behavioral cells | integration/static | `node --test test/super-access.test.mjs test/membership.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-15-02 | 15 | 1 | Campaign close | T-190-30 | WR-04: own-property role enum checks (Object.hasOwn on ROLE_RANK/ROLE_LABEL) + keyed 400 unknownRole + guard gate | integration/static | `node --test test/super-access.test.mjs test/membership.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-16-01 | 16 | 2 | Campaign close | T-190-31 / T-190-33 | IN-03: five pre-existing tx bodies thread the tx scope + scoped updateDoc + post-tx emit; red-first static contract suite | static/integration | `node --test test/tx-scope-residual.test.mjs test/static-db-audit.test.mjs test/membership.test.mjs` | ✅ Existing suite + new file | ✅ green |
+| 190-16-02 | 16 | 2 | Campaign close | T-190-32 | IN-05: restore /current and /runs apply the per-run visibility predicate; red-first behavioral cell | integration | `node --test test/restore-routes.test.mjs test/restore-created-by.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-18-01 | 18 | 3 | Campaign close | T-190-36 | CR-05: restore /current and /runs own-run visibility allowance (created_by === user.id) + /current created_by select; red-first behavioral cell `CR-05` | integration | `node --test test/restore-routes.test.mjs test/restore-created-by.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-18-02 | 18 | 3 | Campaign close | T-190-37 | IN-06: three SSO group-sync tx bodies (stale removal, livePair upsert, operator promotion) thread the tx scope + red-first static contract cell `IN-06` | static/integration | `node --test test/tx-scope-residual.test.mjs test/static-db-audit.test.mjs test/membership.test.mjs test/groups-sso.test.mjs` | ✅ Existing suite + new cell | ✅ green |
+| 190-17-01 | 17 | 4 | Campaign close | T-190-34 | Release identity synced to 3.30.2 red-first (package/lock root/lock packages[""]/REL-01 pin/CHANGELOG first heading) | gate | `node --test test/release-identity.test.mjs` | ✅ Existing | ✅ green |
+| 190-17-02 | 17 | 4 | Campaign close | T-190-34 / T-190-35 | Integrated gate at the candidate; `main` pushed; explicit-SHA annotated `v3.30.2` tag; docker-publish observed; disposition 0 open / 15 fixed; audit v3.30.2 addendum + Release & Tag Facts + Publish Record; STATE/ROADMAP/PROJECT/MILESTONES/REQUIREMENTS/190-VALIDATION closure records | release/docs | `v3.30.2 release verified` release gate + tag/remote/gh checks | ✅ Existing | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -101,6 +109,7 @@ created: "2026-12-16"
 |----------|-------------|------------|-------------------|
 | Release tag + remote publish | Campaign close | Requires remote GitHub Actions run | Run `git tag -a v3.30.0 -m "..." <sha> && git push origin v3.30.0`; confirm `gh run list --repo jmaillot/Projects-Studio --limit 1` shows docker-publish success |
 | Release tag v3.30.1 + remote publish (gap closure) | Campaign close | Requires remote GitHub Actions run | Run `git tag -a v3.30.1 -m "..." <candidate-sha> && git push origin v3.30.1`; confirm via `gh run view <run-id> --json jobs,conclusion` that `docker-publish` succeeded |
+| Release tag v3.30.2 + remote publish (review round 2) | Campaign close | Requires remote GitHub Actions run | Run `git tag -a v3.30.2 -m "..." <candidate-sha> && git push origin v3.30.2`; confirm via `gh run view <run-id> --json jobs,conclusion` that `docker-publish` succeeded |
 | Milestone audit content review | Campaign close | Human-reviewable evidence accounting | Read `.planning/v3.30-MILESTONE-AUDIT.md` against the 20-row ledger and gate/semgrep evidence |
 
 ---
@@ -114,4 +123,4 @@ created: "2026-12-16"
 - [x] Feedback latency < 120s
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** validated 2026-12-17 in plan 190-14 — gap-closure map 190-09..190-14 added; every task carries an automated verify gate, no watch-mode flags, targeted runs < 120s; integrated gate observed at the v3.30.1 release candidate.
+**Approval:** validated 2026-12-17 in plan 190-17 — round-2 map 190-15..190-18 added; every task carries an automated verify gate, no watch-mode flags, targeted runs < 120s; integrated gate observed at the v3.30.2 release candidate.

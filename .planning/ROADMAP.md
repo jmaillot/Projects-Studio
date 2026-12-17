@@ -2,7 +2,7 @@
 
 ## Milestones
 
-- ✅ **v3.30 SEC-06+ Medium/Low Campaign** (started 2026-12-15, shipped 2026-12-16, releases v3.30.0 + v3.30.1) — close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (source `bbcac375`): 10 medium + 10 low across 5 surfaces, each with a regression test that fails without the fix (audit-severity correction vs the campaign labels: F15 + LOW-04 are audit-medium, MED-08 + F17 are audit-low — see the 20-row ledger in `.planning/v3.30-MILESTONE-AUDIT.md`). 6 phases (185–190), 24 plans at v3.30.0 + 6 gap-closure plans 190-09..190-14 (30 plans total; gap closure v3.30.1 shipped 2026-12-17 — 190-VERIFICATION returned gaps_found 33/36 and 190-REVIEW raised 7 findings, all fixed by 190-09..190-12). **Ledger:** [.planning/v3.30-MILESTONE-AUDIT.md](.planning/v3.30-MILESTONE-AUDIT.md)
+- ✅ **v3.30 SEC-06+ Medium/Low Campaign** (started 2026-12-15, shipped 2026-12-16, releases v3.30.0 + v3.30.1 + v3.30.2) — close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (source `bbcac375`): 10 medium + 10 low across 5 surfaces, each with a regression test that fails without the fix (audit-severity correction vs the campaign labels: F15 + LOW-04 are audit-medium, MED-08 + F17 are audit-low — see the 20-row ledger in `.planning/v3.30-MILESTONE-AUDIT.md`). 6 phases (185–190), 24 plans at v3.30.0 + 6 gap-closure plans 190-09..190-14 + 4 post-v3.30.1 review plans 190-15..190-18 (34 plans total; gap closure v3.30.1 shipped 2026-12-17 — 190-VERIFICATION returned gaps_found 33/36 and 190-REVIEW raised 7 findings, all fixed by 190-09..190-12; review round 2 v3.30.2 shipped 2026-12-17 — 190-REVIEW raised 8 findings CR-03, CR-04, WR-04, IN-03..06, all fixed by 190-15, 190-16, 190-18). **Ledger:** [.planning/v3.30-MILESTONE-AUDIT.md](.planning/v3.30-MILESTONE-AUDIT.md)
 
 - ✅ **v3.29 Security High Fixes** (shipped 2026-12-15) — fix every confirmed finding of security audit `projects-studio-run-1` (source `bbcac375`): the 5 high findings plus all audit/review residuals, each with a regression test that fails without the fix. 6 phases (179–184), 9 plans, releases `v3.29.3` + `v3.29.4`. **Details:** [milestones/v3.29-ROADMAP.md](milestones/v3.29-ROADMAP.md)
 
@@ -92,7 +92,7 @@
 **Requirements**: Campaign close condition (zero confirmed findings open)
 **Success Criteria**: 1. Every finding MED-01..09 and LOW-01..09 is fixed or skipped-with-rationale at info level only. 2. Semgrep re-sweep clean on the touched surfaces. 3. Full test suite green with the campaign's regression tests included. 4. Milestone audit + release tagged and published.
 
-**Plans**: 14/14 plans complete (8 initial + 6 gap-closure)
+**Plans**: 18/18 plans complete (8 initial + 6 gap-closure v3.30.1 + 4 gap-closure v3.30.2)
 
 **Wave 1**
 - [x] 190-01-PLAN.md — 20-row disposition ledger + in-place bookkeeping reconciliation (ROADMAP/REQUIREMENTS/audit scaffold)
@@ -135,6 +135,24 @@
 - [x] 190-14-PLAN.md — release v3.30.1 (version sync, REL-01 pin, CHANGELOG, integrated gate, explicit-SHA tag, docker-publish confirm, publish record)
 
 **Release**: v3.30.1 (phase-190 gap closure) pushed and published — docker-publish conclusion copied from the audit's v3.30.1 Publish Record; v3.30.0 remains on record.
+
+**Gap-closure waves (v3.30.2 — review round 2)**
+
+`190-REVIEW.md` round 2 raised 8 findings (CR-03, CR-04, WR-04, IN-03, IN-04, IN-05, CR-05, IN-06) against the v3.30.1 close; all eight are fixed red-first by plans 190-15, 190-16 and 190-18 and shipped as release v3.30.2.
+
+**Gap-closure Wave 1**
+- [x] 190-15-PLAN.md — CR-03 + CR-04 + WR-04 + IN-04: member-route authority repairs + behavioral/static cells
+
+**Gap-closure Wave 2** *(blocked on Wave 1)*
+- [x] 190-16-PLAN.md — IN-03 + IN-05: tx-scope threading + restore-run visibility residuals
+
+**Gap-closure Wave 3** *(blocked on Wave 2)*
+- [x] 190-18-PLAN.md — CR-05 + IN-06: own-run restore visibility + SSO group-sync tx-scope residuals
+
+**Gap-closure Wave 4** *(blocked on Wave 3)*
+- [x] 190-17-PLAN.md — release v3.30.2 (version sync, REL-01 pin, CHANGELOG, integrated gate, explicit-SHA tag, docker-publish confirm, closure records)
+
+**Release**: v3.30.2 (post-v3.30.1 review round 2) pushed and published — docker-publish conclusion copied from the audit's v3.30.2 Publish Record; v3.30.1 and v3.30.0 remain on record.
 
 ## Backlog
 

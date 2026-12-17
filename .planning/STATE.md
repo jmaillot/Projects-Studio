@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 milestone: v3.30
 current_phase: 190
 current_phase_name: Campaign Close
-status: executing
-stopped_at: Phase 190 gap closure complete — v3.30.1 released (gap-closure fix surface shipped)
-last_updated: "2026-12-17T18:33:18.259Z"
+status: complete
+stopped_at: Phase 190 gap closure round 2 complete — v3.30.2 released (post-v3.30.1 review fixes shipped)
+last_updated: "2026-12-17T20:55:00.000Z"
 last_activity: 2026-12-17
-last_activity_desc: Phase 190 execution started
-state_head: 466ab528aec04aba3a897905a63ffb8446018793
+last_activity_desc: Phase 190 gap closure round 2 complete — v3.30.2 released
+state_head: 6e8b208c95750107517a48f488570bbd3e6c551c
 progress:
   total_phases: 6
   completed_phases: 6
-  total_plans: 33
-  completed_plans: 30
+  total_plans: 34
+  completed_plans: 34
 milestone_name: SEC-06+ Medium/Low Campaign
 ---
 
@@ -27,10 +27,10 @@ milestone_name: SEC-06+ Medium/Low Campaign
 
 ## Current Position
 
-Phase: 190 (Campaign Close) — EXECUTING
-Plan: 1 of 17
-Status: Executing Phase 190
-Last activity: 2026-12-17 — Phase 190 execution started
+Phase: 190 (Campaign Close) — COMPLETE
+Plan: 18/18 complete — 190-01..190-18
+Status: complete — v3.30.2 released (post-v3.30.1 review fixes shipped)
+Last activity: 2026-12-17 — Phase 190 gap closure round 2 complete — v3.30.2 released
 
 ## Milestone Phases
 
@@ -41,7 +41,7 @@ Last activity: 2026-12-17 — Phase 190 execution started
 | 187 | Auth surfaces — two-stage login throttle re-key, armed-boot operator verification gate, recovery-code salting (MED-05..06, LOW-04) | SEC-08 | Complete |
 | 188 | Push + email hygiene — test-route send budget, device-cap tx, IP screening, email claim lease (MED-07..08, LOW-05..08) | SEC-09 | Complete |
 | 189 | Upload retention + timer gate — bounded orphan sweep + binary purge, timer project-perm tier (MED-09, LOW-09) | SEC-10 | Complete |
-| 190 | Campaign close — disposition reconciliation, zero confirmed findings open, integrated gate, release v3.30.0 | Campaign close condition (zero confirmed findings open) | Complete — gap closure shipped as v3.30.1 |
+| 190 | Campaign close — disposition reconciliation, zero confirmed findings open, integrated gate, release v3.30.0 | Campaign close condition (zero confirmed findings open) | Complete — gap closure v3.30.1 + review round 2 v3.30.2 shipped |
 
 ## Entering Baseline (v3.28 close)
 
@@ -64,6 +64,11 @@ Last activity: 2026-12-17 — Phase 190 execution started
 - The gap-closure candidate re-ships as release `v3.30.1` in plan 190-14 (release/tag/publish facts appended there).
 - 2026-12-17 plan 190-14: release identity synced to 3.30.1 red-first (`92389391` — RED observed: `'3.30.1' !== '3.30.0'` on the REL-01 pin, GREEN after pin + CHANGELOG edits, 2/2); one format-only prettier fix of `test/membership.test.mjs` (`1e46016d`) between gate runs. Integrated gate re-run at the final candidate `1e46016d`: `npm test` 3832 tests / 3798 pass / fail 0 / 34 skipped, exit 0; lint / format:check / build exit 0 (first run: format:check exit 1 on `test/membership.test.mjs`, fixed per the plan's format-only protocol).
 - 2026-12-17 plan 190-14 publish: `main` pushed `f2a867f5..1e46016d` (24 commits); annotated tag `v3.30.1` by explicit candidate SHA (object `004b803dffcb3e53b83c78f6d61d6ba6ebbb2274`, `^{commit}` = candidate, `ls-remote` matches); tag-triggered run `50111573959` concluded `failure` via the unrelated `e2e` job while **`docker-publish` = `success`** (image `ghcr.io/jmaillot/projects-studio:v3.30.1`) — recorded verbatim in the audit's v3.30.1 Publish Record; `.planning`-only follow-up push exempt from retagging.
+
+## Gap closure round 2 (v3.30.2)
+
+- 2026-12-17: the fresh review round (`190-REVIEW.md`, reviewed 2026-12-17T19:28:26Z) opened 8 findings against the v3.30.1 close — CR-03, CR-04, WR-04, IN-03, IN-04, IN-05, CR-05, IN-06. Fix plans 190-15 (CR-03/CR-04/WR-04/IN-04: `8b809b31`, `4bc58588`), 190-16 (IN-03/IN-05: `aa876677`, `bb001b69`) and 190-18 (CR-05/IN-06: `37078efc`, `e933b549`) fixed all eight red-first; the disposition ledger reads 0 open / 15 fixed. `190-VERIFICATION.md` stays historical.
+- 2026-12-17 plan 190-17: release identity synced to 3.30.2 red-first (release-identity commit `6e8b208c` — RED observed `'3.30.2' !== '3.30.1'` on the REL-01 pin, GREEN after pin + CHANGELOG edits, 2/2). Integrated gate at the candidate: `npm test` 3840 tests / 3806 pass / fail 0 / 34 skipped, exit 0; lint / format:check / build exit 0. `main` pushed `be422444..6e8b208c` (16 commits); annotated tag `v3.30.2` by explicit candidate SHA (object `694ab1c5f371d57868d76a769b58f92bfcfd1874`, `^{commit}` = candidate, `ls-remote` matches); tag-triggered run `50149495776` concluded `cancelled` via the cancelled `e2e` job while **`docker-publish` = `success`** (image `ghcr.io/jmaillot/projects-studio:v3.30.2`) — recorded verbatim in the audit's v3.30.2 Publish Record.
 
 ## Key Constraints (this milestone)
 
@@ -88,12 +93,12 @@ Last activity: 2026-12-17 — Phase 190 execution started
 
 ## Session Continuity
 
-**Last session:** 2026-12-17T17:35:00Z
-**Stopped at:** Phase 190 gap closure complete — v3.30.1 released (gap-closure fix surface shipped)
+**Last session:** 2026-12-17T20:55:00Z
+**Stopped at:** Phase 190 gap closure round 2 complete — v3.30.2 released (post-v3.30.1 review fixes shipped)
 **Resume file:** None
 
-- **Last action:** Plan 190-14 — released v3.30.1: release identity synced red-first (`92389391`), format-only prettier fix (`1e46016d`), integrated gate green at the candidate (3832/3798/0 fail/34 skip; lint/format:check/build exit 0), `main` pushed (24 commits), annotated tag `v3.30.1` by explicit candidate SHA, tag-triggered run `50111573959` with `docker-publish` = `success` (run conclusion `failure` via unrelated e2e, recorded verbatim), audit v3.30.1 Release & Tag Facts + Publish Record filled, ROADMAP/PROJECT/MILESTONES/190-VALIDATION final closure records.
-- **Next action:** Milestone v3.30 fully closed at 3.30.1 (30/30 plans, zero confirmed findings open) — next milestone or owner direction.
+- **Last action:** Plan 190-17 — released v3.30.2: release identity synced red-first (`6e8b208c`), integrated gate green at the candidate (3840/3806/0 fail/34 skip; lint/format:check/build exit 0), `main` pushed (16 commits), annotated tag `v3.30.2` by explicit candidate SHA (object `694ab1c5f371d57868d76a769b58f92bfcfd1874`), tag-triggered run `50149495776` with `docker-publish` = `success` (run conclusion `cancelled` via the cancelled e2e job, recorded verbatim), disposition ledger 0 open / 15 fixed, audit v3.30.2 addendum + Release & Tag Facts + Publish Record filled, ROADMAP/PROJECT/MILESTONES/REQUIREMENTS/190-VALIDATION final closure records.
+- **Next action:** Milestone v3.30 fully closed at 3.30.2 (34/34 plans, zero confirmed findings open) — next milestone or owner direction.
 - **Full context:** `.planning/v3.30-MILESTONE-AUDIT.md` · `.planning/phases/190-campaign-close/190-VERIFICATION.md` · `~/security-audit-skill/Projects-Studio/run-1/FINDINGS-DETAIL.md`
 
 ## Performance Metrics
@@ -172,3 +177,4 @@ Last activity: 2026-12-17 — Phase 190 execution started
 - [Phase 190, 2026-12-17]: 190-VERIFICATION gaps_found (33/36) superseded the premature v3.30.0 close — the gap-closure wave 190-09..190-14 re-ships the fix surface as v3.30.1; the v3.30.0 tag/history stays on record untouched
 - [Phase 190, 2026-12-17]: the 7 190-REVIEW findings (CR-01, CR-02, WR-01..03, IN-01..02) are fixed red-first by plans 190-09..190-12; the disposition ledger is at 0 open / 7 fixed with each Source cell citing the fixing plan, real short SHA, test file and exact regression cell
 - [Phase 190, 2026-12-17]: v3.30.1 release sequence executed and observed — release-identity candidate (`92389391`, 3.30.1 across package/lock/pin/CHANGELOG, RED-first) → format-only prettier fix (`1e46016d`) → integrated gate green at the candidate (3832/3798/fail 0/34 skip, lint+format:check+build exit 0) → push main (`f2a867f5..1e46016d`, 24 commits) → annotated tag `v3.30.1` by explicit candidate SHA (object `004b803dffcb3e53b83c78f6d61d6ba6ebbb2274`, `^{commit}` = candidate, ls-remote match) → docker-publish confirmed via `gh run view` on tag-triggered run `50111573959` (docker-publish `success`, run conclusion `failure` via unrelated e2e — recorded verbatim)
+- [Phase 190, 2026-12-17]: v3.30.2 release sequence executed and observed — release-identity candidate (`6e8b208c`, 3.30.2 across package/lock/pin/CHANGELOG, RED-first) → integrated gate green at the candidate (3840/3806/fail 0/34 skip, lint+format:check+build exit 0) → push main (`be422444..6e8b208c`, 16 commits) → annotated tag `v3.30.2` by explicit candidate SHA (object `694ab1c5f371d57868d76a769b58f92bfcfd1874`, `^{commit}` = candidate, ls-remote match) → docker-publish confirmed via `gh run view` on tag-triggered run `50149495776` (docker-publish `success`, run conclusion `cancelled` via the cancelled e2e job — recorded verbatim); `.planning`-only closure-record push exempt from retagging

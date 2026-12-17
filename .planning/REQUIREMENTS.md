@@ -77,4 +77,6 @@ Requirements for v3.30. Each maps to roadmap phases. Every fix ships with a regr
 
 **Gap-closure note (phase 190, v3.30.1):** 190-VERIFICATION returned gaps_found 33/36 and 190-REVIEW opened 7 findings (CR-01, CR-02, WR-01..03, IN-01..02); all seven are fixed by plans 190-09..190-12 (see 190-REVIEW-DISPOSITION.md), bookkeeping reconciled by 190-13, and the fix surface ships as release v3.30.1 (plan 190-14).
 
+**Gap-closure note (phase 190, v3.30.2):** 190-REVIEW round 2 opened 8 findings (CR-03, CR-04, WR-04, IN-03, IN-04, IN-05, CR-05, IN-06); all eight are fixed red-first by plans 190-15, 190-16 and 190-18 (see 190-REVIEW-DISPOSITION.md, 0 open / 15 fixed), bookkeeping reconciled by 190-17, and the fix surface ships as release v3.30.2.
+
 **Ledger mapping note (phase 190, 20 rows = 10 audit-medium + 10 audit-low):** Requirement IDs are stable and not renumbered — the campaign labels were assigned by campaign sequence, not audit severity. MED-08 corresponds to the audit finding at **low** severity, and LOW-04 corresponds to the audit finding at **medium** severity; the two phase-190 ledger rows F15 (audit medium) and F17 (audit low) live in `.planning/v3.30-MILESTONE-AUDIT.md` alongside the 18 MED/LOW rows. Audit severity is recorded in the ledger and this note only — never by renaming an ID.

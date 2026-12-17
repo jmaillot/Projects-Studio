@@ -12570,6 +12570,20 @@ async function handleApi(req, res, url) {
     /* D-19 frozen payload: scope, stage, startedAt — plus on completion the
        archive filename + whole-archive sha256. No run → { stage: 'idle' }. */
     const rs = getRunState();
+    /* F17 (phase 190): the run-state read enforces the SAME per-run
+       visibility as the list surfaces — a BACKUP_MANAGE holder without
+       membership gets the keyed idle payload, never the foreign run state.
+       instanceTier 'operator': instance-scope runs stay visible to the
+       gate above (this route already refuses non-holders, D-22). */
+    if (
+      rs &&
+      !(await backupRunVisible(
+        { kind: rs.scope.kind, id: rs.scope.id ?? null },
+        { db, membershipOf, isInstanceAdmin, user, superAccess: isInstanceAdmin(user) && SUPER_ACCESS, instanceTier: 'operator' },
+      ))
+    ) {
+      return json(res, 200, { stage: 'idle' });
+    }
     if (!rs) return json(res, 200, { stage: 'idle' });
     const payload = {
       scope: { kind: rs.scope.kind, id: rs.scope.id ?? null },
@@ -12819,16 +12833,26 @@ async function handleApi(req, res, url) {
     const task = await db.get('select id, retention_daily, retention_weekly, retention_monthly, retention_yearly from backup_tasks where id = ?', [taskId]);
     if (!task) return fail(res, 404, 'taskNotFound', 'That backup task does not exist');
     /* The dry-run walk — inputs identical to runBackupRotationPass (D-90-13:
-       one projection source, dont-hand-roll). */
-    const runsAsc = await db.all(
-      "select id, created_at, filename from backup_runs where task_id = ? and status = 'succeeded' order by created_at asc, id asc",
+       one projection source, dont-hand-roll). F17 (phase 190): scope rides
+       the select and the shared fail-closed visibility predicate filters the
+       rows BEFORE the noRuns check — a foreign/unparseable run is never
+       bucketed, counted or projected to a caller without membership. The
+       gate is BACKUP_MANAGE-only, so instance rows stay visible
+       (instanceTier 'operator'). */
+    const runVisDeps = { db, membershipOf, isInstanceAdmin, user, superAccess: isInstanceAdmin(user) && SUPER_ACCESS, instanceTier: 'operator' };
+    const runsAsc = [];
+    for (const r of await db.all(
+      "select id, scope, created_at, filename from backup_runs where task_id = ? and status = 'succeeded' order by created_at asc, id asc",
       [taskId],
-    );
+    )) {
+      if (await backupRunVisible(r.scope, runVisDeps)) runsAsc.push(r); // dropped, never error'd (T-92-01 posture)
+    }
     if (!runsAsc.length) return json(res, 200, { noRuns: true });
-    /* T-87-07 shape: the newest verified run's explicit ID resolves first. */
-    const newestVerified = await db.get("select id from backup_runs where task_id = ? and status = 'succeeded' order by created_at desc, id desc limit 1", [
-      taskId,
-    ]);
+    /* T-87-07 shape: the newest verified run's explicit ID resolves first —
+       F17 (phase 190): derived from the VISIBLE list, so a hidden run is
+       neither the exclusion anchor nor projected (the candidates above are
+       already visibility-filtered). */
+    const newestVerifiedId = runsAsc[runsAsc.length - 1].id;
     const buckets = assignGfsBuckets(runsAsc);
     const keep = { daily: task.retention_daily, weekly: task.retention_weekly, monthly: task.retention_monthly, yearly: task.retention_yearly };
     const seenPerBucket = {};
@@ -12839,11 +12863,13 @@ async function handleApi(req, res, url) {
       if (seenPerBucket[bucket] > keep[bucket]) candidates.push(r.id);
     }
     /* The delete-set re-selection with the explicit `id <> ?` exclusion —
-       the projection STOPS here: no unlink, no status write, no audit. */
+       the projection STOPS here: no unlink, no status write, no audit.
+       Candidates are already visibility-filtered (F17); the re-select reads
+       rows only, never widens the set. */
     const projected = candidates.length
       ? await db.all(
           `select id, filename, created_at from backup_runs where task_id = ? and status = 'succeeded' and id in (${candidates.map(() => '?').join(',')}) and id <> ?`,
-          [taskId, ...candidates, newestVerified.id],
+          [taskId, ...candidates, newestVerifiedId],
         )
       : [];
     const groups = { daily: [], weekly: [], monthly: [], yearly: [] };
@@ -13930,8 +13956,27 @@ async function handleApi(req, res, url) {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(runId)) {
       return fail(res, 404, 'taskNotFound', 'That backup run does not exist');
     }
-    const row = await db.get('select id, task_id, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [runId]);
+    const row = await db.get('select id, task_id, scope, sha256, filename, uploaded, ftp_uploaded, smb_uploaded from backup_runs where id = ?', [runId]);
     if (!row || !row.filename) {
+      await auditBackupTask(user, 'backup_verify_refused:restoreArchiveMissing');
+      return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from both destinations');
+    }
+    /* F17 (phase 190): the verify MUTATOR enforces the shared per-run
+       visibility BEFORE any write — a foreign/unparseable-scope run is
+       refused keyed, joining the missing-filename guard above (same code +
+       audit, no existence oracle). Instance-scope rows stay visible to the
+       operator gate (instanceTier 'operator'; the response discloses only
+       ok/timestamp, D-90-11). */
+    if (
+      !(await backupRunVisible(row.scope, {
+        db,
+        membershipOf,
+        isInstanceAdmin,
+        user,
+        superAccess: isInstanceAdmin(user) && SUPER_ACCESS,
+        instanceTier: 'operator',
+      }))
+    ) {
       await auditBackupTask(user, 'backup_verify_refused:restoreArchiveMissing');
       return fail(res, 404, 'restoreArchiveMissing', 'That backup archive is gone from both destinations');
     }

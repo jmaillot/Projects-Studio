@@ -239,16 +239,19 @@ export async function enablePush(label) {
        instead of showing the generic subscribe failure. */
     if (!r.ok) {
       const code = r.data?.code === 'pushDeviceLimit' ? 'deviceLimit' : 'subscribe';
-      /* Phase 188 gap closure (WR-06): a refusal (the device-limit refusal in
-         particular) must not leave an orphaned browser PushManager
-         subscription behind — readPushState() would report the device
-         locally-on while the server holds no row and the Settings toggle
-         would claim push is enabled. Best-effort cleanup only: an
-         already-gone subscription must not mask the refusal. */
-      try {
-        await sub.unsubscribe();
-      } catch {
-        /* best-effort — the refusal result is returned either way */
+      /* Phase 190 (188 WR-01): cleanup runs ONLY on the definitive
+         device-limit refusal (WR-06). Transient failures (status 0 offline,
+         429 budget, 5xx) must keep the subscription so the user can retry,
+         and 409 pushEndpointOwned must not destroy the working shared
+         subscription another workspace's session relies on. Best-effort
+         cleanup only: an already-gone subscription must not mask the
+         refusal. */
+      if (r.status === 409 && r.data?.code === 'pushDeviceLimit') {
+        try {
+          await sub.unsubscribe();
+        } catch {
+          /* best-effort — the refusal result is returned either way */
+        }
       }
       return { ok: false, code };
     }

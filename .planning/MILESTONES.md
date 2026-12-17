@@ -1,8 +1,8 @@
 # Milestones
 
-## v3.30 SEC-06+ Medium/Low Campaign (Shipped: 2026-12-16 — v3.30.0; gap closure v3.30.1 pending)
+## v3.30 SEC-06+ Medium/Low Campaign (Shipped: 2026-12-16 — v3.30.0; gap closure v3.30.1 shipped 2026-12-17)
 
-**Phases completed:** 6 phases (185–190), 24 plans at v3.30.0 + 6 gap-closure plans 190-09..190-14 (30 total; 5 of 6 gap-closure plans complete, 190-14 v3.30.1 release pending)
+**Phases completed:** 6 phases (185–190), 24 plans at v3.30.0 + 6 gap-closure plans 190-09..190-14 (30 total; gap closure v3.30.1 shipped 2026-12-17)
 
 **Key accomplishments:**
 - **185 — MCP residual gates (SEC-06):** archived-workspace MCP freeze parity with the REST funnel (MED-01), `redactDoc` parity on the `list_activity` / `list_notifications` / `list_labels` projections (MED-02), session-registry document retention ended + session/API-key caps (MED-03) — `test/mcp-residual-gates.test.mjs`.
@@ -13,7 +13,7 @@
 - **190 — Campaign close:** 20-row disposition ledger 20/20 `fixed` (10 audit-medium + 10 audit-low, IDs stable), F15 in-transaction last-owner guard + F17 shared fail-closed per-run backup visibility predicate fixed red-first, 188 WR-01/02/03 + D-08 push pending-UI fixes, 185/186/187 VALIDATION flipped to `validated`, 185–189 disposition ledgers at zero open rows.
 - **Semgrep re-sweep:** whole-repo `semgrep --config auto --json` with the local 1.189.0 CLI (`npx semgrep` deviation recorded verbatim) — exit 0, 91 results / 9 errors / 541 files scanned; triage 0 fixed / 26 accepted-risk / 65 false-positive, zero escalated findings, zero results on any touched surface (evidence under `.planning/phases/190-campaign-close/evidence/`).
 - **Integrated gate + release:** one chained gate at candidate `219748a443fc0aff4d4d2524ed1fceadedf6e02d` — `npm test` 3825 tests / 3791 pass / 0 fail / 34 skipped, `npm run lint`, `npm run format:check`, `npm run build` all exit 0 (190-VERIFICATION.md); release `v3.30.0` — annotated tag on the `.planning`-only seal commit (tagged non-`.planning` tree = measured candidate tree); publish record in `.planning/v3.30-MILESTONE-AUDIT.md`.
-- **Gap closure (v3.30.1, in progress):** 190-VERIFICATION returned gaps_found 33/36 and 190-REVIEW raised 7 findings (CR-01, CR-02, WR-01..03, IN-01..02); fixed red-first by plans 190-09..190-12 (190-REVIEW-DISPOSITION.md, 0 open / 7 fixed), reconciled by 190-13, release v3.30.1 pending plan 190-14.
+- **Gap closure (v3.30.1, shipped 2026-12-17):** 190-VERIFICATION returned gaps_found 33/36 and 190-REVIEW raised 7 findings (CR-01, CR-02, WR-01..03, IN-01..02); fixed red-first by plans 190-09..190-12 (190-REVIEW-DISPOSITION.md, 0 open / 7 fixed), reconciled by 190-13; release v3.30.1 published — tag-triggered run id and docker-publish conclusion in .planning/v3.30-MILESTONE-AUDIT.md v3.30.1 Publish Record.
 
 ---
 

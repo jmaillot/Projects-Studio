@@ -3,9 +3,9 @@ phase: "190"
 slug: "campaign-close"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-16"
 ---
 
@@ -13,6 +13,7 @@ created: "2026-12-16"
 
 > Per-phase validation contract for feedback sampling during execution.
 > Scope is the 8-plan close: 190-01 ledger/bookkeeping, 190-02 F15, 190-03 F17, 190-04 188 WR-01/02/03 + D-08 UI, 190-05 validation flips + disposition reconciliation, 190-06 semgrep re-sweep evidence, 190-07 release identity + integrated gate + verification, 190-08 audit/bookkeeping + release tag/publish.
+> Gap-closure wave: 190-09 CR-02+WR-01, 190-10 WR-03+IN-01, 190-11 CR-01+IN-02, 190-12 WR-02, 190-13 closure records, 190-14 v3.30.1 release.
 
 ---
 
@@ -60,6 +61,20 @@ created: "2026-12-16"
 | 190-07-02 | 07 | 5 | Campaign close; SEC-06..SEC-10 | T-190-16 | Single integrated gate at measured candidate (`npm test`, lint, format:check, build); `190-VERIFICATION.md` written; Campaign close row Complete; `.planning`-only commit recorded | gate | `npm test && npm run lint && npm run format:check && npm run build` + report assertions | ✅ Existing | ⬜ pending |
 | 190-08-01 | 08 | 6 | Campaign close; SEC-06..SEC-10 | T-190-18 | Milestone audit sections filled from evidence; PROJECT/STATE/MILESTONES/ROADMAP updated (10 medium + 10 low, 6/6 phases, 24/24 plans, Phase 190 + 8 plan lines checked); `.planning`-only seal commit | docs/audit | grep/awk assertions on audit + bookkeeping files | ✅ Existing | ⬜ pending |
 | 190-08-02 | 08 | 6 | Campaign close; SEC-06..SEC-10 | T-190-17 | `main` pushed; annotated `v3.30.0` tag by explicit seal SHA; remote tag matches; `docker-publish` job success recorded in audit | release | `git cat-file -t v3.30.0`, `git rev-parse v3.30.0^{commit}`, `git ls-remote --tags origin v3.30.0`, `gh run list --repo jmaillot/Projects-Studio` | ✅ Existing | ⬜ pending |
+| 190-09-01 | 09 | 1 | Campaign close | T-190-19 | CR-02: F15 leave-route tx takes the pg workspace row lock and re-reads the actor membership role in-tx; WR-01: `updateDoc` accepts a tx scope with post-commit `MCP.emit` (red-first static contract cell) | integration/static | `node --test test/membership.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-09-02 | 09 | 1 | Campaign close | T-190-19 | CR-02: F15 DELETE + PATCH tx take the pg row lock, re-read target/actor roles in-tx, gate owner-count guards on fresh roles; combined leave→member slice pins 3 locks / ≥5 re-reads / 3 scoped updateDoc / 3 post-tx emits | integration/static | `node --test test/membership.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-10-01 | 10 | 1 | Campaign close | T-190-22 | WR-03: `deniedIp` denies IPv4-translated `::ffff:0:10.0.0.1`, Teredo `2001::1` and local-use NAT64 `64:ff9b:1::a00:1` (red-first deny-matrix extension) | unit | `node --test test/webhook-ssrf.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-10-02 | 10 | 1 | Campaign close | T-190-23 | IN-01: `A.pushTest` extracts and guards its own `el.dataset.id` before the pending-state try (red-first static-slice assertions on the D-08 cell) | static-slice | `node --test test/settings-client.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-11-01 | 11 | 2 | Campaign close | T-190-20 | CR-01: MCP `get_backup_status` applies the shared per-run visibility predicate — keyed idle on an invisible foreign run (red-first child-server leak cell) | integration MCP | `node --test test/mcp-ops.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-11-02 | 11 | 2 | Campaign close | T-190-21 | IN-02: legacy task-history `succeededAsc` filtered through `visibleRows` — a hidden foreign succeeded run never shifts a visible run's `keptPosition` (red-first) | integration | `node --test test/backup-scheduler.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-12-01 | 12 | 3 | Campaign close | T-190-24 | WR-02: restore preview refuses a foreign-workspace run with the keyed 404 (no oracle), serves a real member and the admin, fails closed on unparseable scope; source-param/resolution suites grant membership across preview-selection matrices | integration | `node --test test/restore-preview.test.mjs test/restore-source-param.test.mjs test/restore-source-resolution.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-12-02 | 12 | 3 | Campaign close | T-190-24 | WR-02: backup download refuses a foreign-workspace run with the keyed 404 and streams for a real member/admin; restore stat refuses invisibly with the same keyed 404 (admin reaches `restoreSourceNotMirrored`) | integration | `node --test test/backup-download.test.mjs test/restore-stat.test.mjs test/restore-source-param.test.mjs test/restore-source-resolution.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-12-03 | 12 | 3 | Campaign close | T-190-24 | WR-02: restore backups list drops foreign-workspace and unparseable-scope rows for a non-member restore operator (admin sees all, no `scope` key in payload) | integration | `node --test test/backup-routes.test.mjs test/restore-source-param.test.mjs` | ✅ Existing suite, new cells | ✅ green |
+| 190-13-01 | 13 | 4 | Campaign close | T-190-25 | Disposition ledger `190-REVIEW-DISPOSITION.md` flipped to 0 open / 7 fixed with real fix SHAs + regression cell names | docs/audit | disposition ledger gate `disposition ledger closed: open 0, fixed 7` | ✅ Existing | ✅ green |
+| 190-13-02 | 13 | 4 | Campaign close | T-190-25 | Milestone audit `## Gap-Closure Addendum (v3.30.1)` appended and REQUIREMENTS Campaign close row reconciled | docs/audit | audit addendum and requirements reconciled | ✅ Existing | ✅ green |
+| 190-13-03 | 13 | 4 | Campaign close | T-190-25 | STATE/ROADMAP/PROJECT/MILESTONES set to the truthful in-progress gap-closure position | docs/audit | closure records reconciled | ✅ Existing | ✅ green |
+| 190-14-01 | 14 | 5 | Campaign close | T-190-26 | Release identity synced to 3.30.1 red-first (package/lock root/lock packages[""]/REL-01 pin/CHANGELOG first heading) | gate | `node --test test/release-identity.test.mjs` | ✅ Existing | ✅ green |
+| 190-14-02 | 14 | 5 | Campaign close | T-190-26 / T-190-27 | Integrated gate at the clean candidate; `main` pushed; annotated `v3.30.1` tag by explicit candidate SHA; remote tag matches; `docker-publish` job conclusion observed via `gh run view` and recorded in the audit | release | `v3.30.1 release verified` release gate + tag/remote/gh checks | ✅ Existing | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -76,7 +91,7 @@ created: "2026-12-16"
 - [ ] Verification report `.planning/phases/190-campaign-close/190-VERIFICATION.md` + `## Integrated Gate` record (`190-07`)
 - [ ] Release seal + tag `v3.30.0` + docker-publish confirmation recorded in `.planning/v3.30-MILESTONE-AUDIT.md` (`190-08`)
 
-*Existing `node:test` infrastructure covers all phase requirements.*
+*Existing `node:test` infrastructure covers all phase requirements. The gap-closure wave introduces no new Wave 0 dependencies: 190-09..190-12 use the existing suites with red-first in-plan cells, 190-13 is docs/audit gates, and 190-14 uses the existing `release-identity` suite plus the release gate.*
 
 ---
 
@@ -85,17 +100,18 @@ created: "2026-12-16"
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
 | Release tag + remote publish | Campaign close | Requires remote GitHub Actions run | Run `git tag -a v3.30.0 -m "..." <sha> && git push origin v3.30.0`; confirm `gh run list --repo jmaillot/Projects-Studio --limit 1` shows docker-publish success |
+| Release tag v3.30.1 + remote publish (gap closure) | Campaign close | Requires remote GitHub Actions run | Run `git tag -a v3.30.1 -m "..." <candidate-sha> && git push origin v3.30.1`; confirm via `gh run view <run-id> --json jobs,conclusion` that `docker-publish` succeeded |
 | Milestone audit content review | Campaign close | Human-reviewable evidence accounting | Read `.planning/v3.30-MILESTONE-AUDIT.md` against the 20-row ledger and gate/semgrep evidence |
 
 ---
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 120s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 120s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-12-17 in plan 190-14 — gap-closure map 190-09..190-14 added; every task carries an automated verify gate, no watch-mode flags, targeted runs < 120s; integrated gate observed at the v3.30.1 release candidate.

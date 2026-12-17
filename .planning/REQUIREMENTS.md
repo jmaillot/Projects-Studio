@@ -55,4 +55,14 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| *(filled by roadmapper)* | | |
+| NV1 | Phase 191 | Pending |
+| NV2 | Phase 192 | Pending |
+| NV3 | Phase 193 | Pending |
+| NV4 | Phase 194 | Pending |
+| NV5 | Phase 192 | Pending |
+| NV6 | Phase 191 | Pending |
+| NV7 | Phase 194 | Pending |
+| NV8 | Phase 193 | Pending |
+| CI-01 | Phase 195 | Pending |
+| CI-02 | Phase 195 | Pending |
+| CLOSE-01 | Phase 196 | Pending |

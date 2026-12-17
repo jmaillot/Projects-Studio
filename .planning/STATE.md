@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 milestone: v3.31
 milestone_name: Needs-Validation Verdicts
 status: planning
-last_updated: "2026-12-17T22:35:14.354Z"
+last_updated: "2026-12-17T23:45:00.000Z"
 last_activity: 2026-12-17
 progress:
-  total_phases: 0
+  total_phases: 6
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -21,25 +21,27 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Planning next milestone (`/gsd-new-milestone`)
+**Current focus:** v3.31 Needs-Validation Verdicts — roadmap created; Phase 191 (PostgreSQL Transaction Semantics) ready to plan
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-12-17 — Milestone v3.31 started
+Phase: 191 of 196 (PostgreSQL Transaction Semantics; first of 6 v3.31 phases 191–196)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-12-17 — Milestone v3.31 roadmap created (6 phases 191–196; 11/11 requirements mapped)
+
+Progress: [░░░░░░░░░░] 0%
 
 ## Milestone Phases
 
 | Phase | Goal | Requirements | Status |
 |-------|------|--------------|--------|
-| 185 | MCP residual gates — archived-workspace freeze parity, projection redaction, session-registry caps (MED-01..03) | SEC-06 | Complete |
-| 186 | Doc-PUT + merge integrity — server-derived notification attribution, guest-scope clamps, foreign file-id rejection (MED-04, LOW-01..03) | SEC-07 | Complete |
-| 187 | Auth surfaces — two-stage login throttle re-key, armed-boot operator verification gate, recovery-code salting (MED-05..06, LOW-04) | SEC-08 | Complete |
-| 188 | Push + email hygiene — test-route send budget, device-cap tx, IP screening, email claim lease (MED-07..08, LOW-05..08) | SEC-09 | Complete |
-| 189 | Upload retention + timer gate — bounded orphan sweep + binary purge, timer project-perm tier (MED-09, LOW-09) | SEC-10 | Complete |
-| 190 | Campaign close — disposition reconciliation, zero confirmed findings open, integrated gate, release v3.30.0 | Campaign close condition (zero confirmed findings open) | Complete — gap closure v3.30.1 + review round 2 v3.30.2 shipped |
+| 191 | PostgreSQL transaction semantics — reusable live-PG harness, NV1 db.tx facade atomicity, NV6 doc-PUT revision guard (live local Postgres container) | NV1, NV6 | Pending |
+| 192 | Proxy & client identity — compose TRUST_PROXY default + docs, X-Forwarded-For throttle evasion under TRUST_PROXY | NV2, NV5 | Pending |
+| 193 | Client & OIDC surfaces — member-color avatar style injection, OIDC redirect_uri derivation when APP_URL unset | NV3, NV8 | Pending |
+| 194 | Delivery & tooling integrity — qualification gate sealed-candidate tree binding, webhook delivery claim-overlap double-send | NV4, NV7 | Pending |
+| 195 | CI supply-chain pinning — pin all GitHub Actions to 40-hex SHAs, pinning guard test, close 26 semgrep accepted-risk rows | CI-01, CI-02 | Pending |
+| 196 | Campaign close — 8-row verdict ledger NV1–NV8 terminal, integrated gate, code-review disposition, release sequence | CLOSE-01 | Pending |
 
 ## Entering Baseline (v3.28 close)
 
@@ -70,15 +72,25 @@ Last activity: 2026-12-17 — Milestone v3.31 started
 
 ## Key Constraints (this milestone)
 
-- **Every fix ships with a regression test that fails without the fix** — a named test pinned against the pre-fix behavior (manifest-content pin for 179, traversal-write pin for 180, gate-refusal pins for 181, sentinel-survival pin for 182).
-- Milestone scope = the 5 high findings ONLY. Mediums/lows and the 8 needs-validation leads stay in backlog (SEC-06+, owner re-raises).
-- Phase 181 aligns MCP gates to the REST funnel as the single source of authority — no new permission model, reuse `findVisibleProjectRef`/`canReadProject`/`requireProjectManager`/`projectPermFor`.
-- Phase 182 consolidates all logo unlink sites through ONE contained resolver (defense at the resolver, not per-site patchwork).
-- No new deps, no DDL unless a fix requires it, pins discipline as usual (data-a/v/r, verbs, locales ×5).
+- **Terminal-verdict rule**: every lead NV1–NV8 ends `fixed` (named regression test that fails without the fix, demonstrated red-then-green) or `accepted-risk` (observed evidence + rationale); no lead remains `needs-validation` at close.
+- **Live PostgreSQL**: NV1 and NV6 verdicts are backed by a live local disposable `postgres:17-alpine` container on loopback (Docker available); the default test suite keeps zero live-PostgreSQL dependency.
+- **Verdict-scoped fixes only**: no architectural rewrites beyond the minimum fix each verdict requires; accepted-risk with observed rationale is a valid verdict.
+- **CI pinning**: every `actions/*` / `docker/*` `uses:` reference pinned to a full 40-hex commit SHA with a trailing version comment; a repository guard test enforces the invariant; the 26 semgrep accepted-risk rows are recorded closed (annotate the archived triage, never rewrite it).
+- **Evidence base read-only**: `~/security-audit-skill/Projects-Studio/run-1/NEEDS-VALIDATION.md` is reference only, never modified.
+- **Zero new deps; pins discipline** as usual (data-a/v/r, verbs, locales ×5); phase numbering continues from v3.30 Phase 190.
 
 ## Accumulated Context
 
 ### Decisions (entering this milestone)
+
+- Tag rule (v3.27/171): code-bearing pushes to `main` require a release tag; `.planning`-only pushes exempt.
+- Phase numbering continues from v3.30's Phase 190 → v3.31 phases are 191–196.
+- v3.31 roadmap grouping: 191 = NV1 + NV6 (PostgreSQL transaction semantics, shared live-PG harness); 192 = NV2 + NV5 (proxy/client identity); 193 = NV3 + NV8 (client + OIDC); 194 = NV4 + NV7 (delivery/tooling integrity); 195 = CI-01 + CI-02 (CI supply-chain pinning); 196 = CLOSE-01 (campaign close).
+- Phases 191–195 are independent surfaces (no inter-phase dependency); Phase 196 depends on Phases 191–195.
+- Execution is sequential on `main` (`use_worktrees=false`); `code_review=true` (review findings dispositioned at close).
+- The audit's `NEEDS-VALIDATION.md` carries per-lead bounded resolution plans — phases reference their fingerprints and treat the plans as research input, not mandate.
+
+### Decisions (prior milestones)
 
 - Tag rule (v3.27/171): code-bearing pushes to `main` require a release tag; `.planning`-only pushes exempt.
 - Phase numbering continues from v3.28's Phase 178 → v3.29 phases are 179–182.
@@ -91,13 +103,13 @@ Last activity: 2026-12-17 — Milestone v3.31 started
 
 ## Session Continuity
 
-**Last session:** 2026-12-17T22:31:00Z
-**Stopped at:** Milestone v3.30 complete and archived (phases 185–190 moved to milestones/v3.30-phases); v3.30.2 released and published
+**Last session:** 2026-12-17T23:45:00Z
+**Stopped at:** Milestone v3.31 roadmap created (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability) — Phases 191–196, 11/11 requirements mapped
 **Resume file:** None
 
-- **Last action:** Milestone v3.30 archived — ROADMAP collapsed to milestone grouping, REQUIREMENTS archived, PROJECT evolved, RETROSPECTIVE updated; override_closeout recorded (phases 185–189 digests stale at close, phase 190 re-verified 15/15 at v3.30.2). Prior action — Plan 190-17 — released v3.30.2: release identity synced red-first (`6e8b208c`), integrated gate green at the candidate (3840/3806/0 fail/34 skip; lint/format:check/build exit 0), `main` pushed (16 commits), annotated tag `v3.30.2` by explicit candidate SHA (object `694ab1c5f371d57868d76a769b58f92bfcfd1874`), tag-triggered run `50149495776` with `docker-publish` = `success` (run conclusion `cancelled` via the cancelled e2e job, recorded verbatim), disposition ledger 0 open / 15 fixed, audit v3.30.2 addendum + Release & Tag Facts + Publish Record filled, ROADMAP/PROJECT/MILESTONES/REQUIREMENTS/190-VALIDATION final closure records.
-- **Next action:** Run `/gsd-new-milestone` to define the next milestone (owner routing candidates: the 8 needs-validation leads NV1–NV8 in ROADMAP Backlog, or fresh feature work).
-- **Full context:** `.planning/milestones/v3.30-MILESTONE-AUDIT.md` · `.planning/milestones/v3.30-phases/190-campaign-close/190-VERIFICATION.md` · `~/security-audit-skill/Projects-Studio/run-1/FINDINGS-DETAIL.md`
+- **Last action:** Created the v3.31 roadmap — 6 phases (191–196): NV1+NV6, NV2+NV5, NV3+NV8, NV4+NV7, CI-01+CI-02, CLOSE-01; coverage 11/11, zero orphans; no commit (orchestrator commits after owner approval).
+- **Next action:** Run `/gsd-plan-phase 191`, then 192 → 193 → 194 → 195 → 196 (sequential on `main`).
+- **Full context:** `.planning/ROADMAP.md` · `.planning/REQUIREMENTS.md` · `~/security-audit-skill/Projects-Studio/run-1/NEEDS-VALIDATION.md`
 
 ## Performance Metrics
 
@@ -126,6 +138,10 @@ Last activity: 2026-12-17 — Milestone v3.31 started
 
 ## Decisions
 
+- [v3.31 roadmap]: six phases (191–196) from the 11 milestone requirements — lead phases grouped by shared surface/verdict theme (NV1+NV6 live-PG, NV2+NV5 proxy identity, NV3+NV8 client/OIDC, NV4+NV7 delivery/tooling), CI pinning standalone (CI-01+CI-02), campaign close last (CLOSE-01) depending on 191–195
+- [v3.31 roadmap]: phases 191–195 carry no inter-phase dependency; phase 196 depends on all five; execution sequential on `main` (`use_worktrees=false`)
+- [v3.31 roadmap]: terminal-verdict rule embedded in every lead phase's success criteria — fixed (named red-first regression test failing without the fix) or accepted-risk (observed rationale); no lead left needs-validation
+- [v3.31 roadmap]: phase 195 records the 26 semgrep accepted-risk rows closed via additive annotation to the archived v3.30 triage (annotate-not-rewrite discipline)
 - [Phase 179]: tablesForScope instance branch returns the frozen TABLES array by reference (identity-pinned in test) so the DR path is provably unchanged
 - [Phase 179]: CREDENTIAL_TABLES lives test-side only - the writer never grows a second classification list (single allow-list doctrine, export/restore.js:47-51)
 - [Phase 179]: Old-contract assertions re-pinned in the same plan/commit as the fix (project 22-table pin, three skip-report sites) so the suite is green at every commit
@@ -190,4 +206,4 @@ Items acknowledged and deferred at prior milestone closes, still suppressed at t
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone
+- Start executing v3.31: run `/gsd-plan-phase 191`, then 192 → 193 → 194 → 195 → 196 (sequential on `main`).

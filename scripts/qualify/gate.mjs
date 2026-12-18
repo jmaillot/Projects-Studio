@@ -641,26 +641,47 @@ export function treeIdentityProblems({ root = REPO_ROOT, sealPath = SEAL_PATH, c
     problems.push(`candidate ${candidateSha} does not resolve to a commit in ${root}`);
     return { ok: false, problems };
   }
-  if (fs.existsSync(sealPath)) {
-    let seal;
-    try {
-      seal = JSON.parse(fs.readFileSync(sealPath, 'utf8'));
-    } catch (err) {
-      problems.push(`seal record unreadable at ${sealPath}: ${err && err.message ? err.message : err}`);
-      return { ok: false, problems };
-    }
-    if (seal.candidateSha !== candidateSha) {
-      problems.push(`candidate ${candidateSha} does not match the sealed candidate ${seal.candidateSha}`);
-    }
-    if (seal.treeSha !== candidateTree) {
-      problems.push(`sealed treeSha ${seal.treeSha} does not match candidate tree ${candidateTree}`);
-    }
-    /* Structural equality: values are 64-hex digests OR the honest
-     * {missing:true} marker (pinFiles) — string comparison would
-     * mishandle the marker, so compare JSON forms. */
-    const pinned = pinFiles(root, PINNED_INPUTS).files;
-    for (const [rel, want] of Object.entries(seal.files || {})) {
-      if (JSON.stringify(pinned[rel]) !== JSON.stringify(want)) problems.push(`pinned input drifted: ${rel}`);
+  /* Fail-closed (CR-01): the seal record is MANDATORY for binding — an
+   * absent path (including with an explicit --candidate) refuses; it never
+   * downgrades to git-only binding. */
+  if (!fs.existsSync(sealPath)) {
+    return { ok: false, problems: [`seal record is absent at ${sealPath} — refusing to bind the tree without the sealed identity`] };
+  }
+  let seal;
+  try {
+    seal = JSON.parse(fs.readFileSync(sealPath, 'utf8'));
+  } catch (err) {
+    problems.push(`seal record unreadable at ${sealPath}: ${err && err.message ? err.message : err}`);
+    return { ok: false, problems };
+  }
+  /* WR-02: validate the parsed shape before any property read. */
+  if (!seal || typeof seal !== 'object' || Array.isArray(seal)) {
+    problems.push(`seal record is not a JSON object at ${sealPath}`);
+    return { ok: false, problems };
+  }
+  if (seal.candidateSha !== candidateSha) {
+    problems.push(`candidate ${candidateSha} does not match the sealed candidate ${seal.candidateSha}`);
+  }
+  if (seal.treeSha !== candidateTree) {
+    problems.push(`sealed treeSha ${seal.treeSha} does not match candidate tree ${candidateTree}`);
+  }
+  /* Structural equality: values are 64-hex digests OR the honest
+   * {missing:true} marker (pinFiles) — string comparison would
+   * mishandle the marker, so compare JSON forms. */
+  /* WR-03: the loop is driven from PINNED_INPUTS (the authoritative pin
+   * set) so an omitted pinned input refuses; extra seal keys are
+   * deliberately accepted — a stale extra key cannot weaken the binding. */
+  const pinned = pinFiles(root, PINNED_INPUTS).files;
+  if (!seal.files || typeof seal.files !== 'object' || Array.isArray(seal.files)) {
+    problems.push(`seal record carries no pinned files map at ${sealPath}`);
+  } else {
+    const sealedFiles = seal.files;
+    for (const rel of PINNED_INPUTS) {
+      if (!Object.hasOwn(sealedFiles, rel)) {
+        problems.push(`seal record does not pin required input: ${rel}`);
+      } else if (JSON.stringify(pinned[rel]) !== JSON.stringify(sealedFiles[rel])) {
+        problems.push(`pinned input drifted: ${rel}`);
+      }
     }
   }
   try {
@@ -668,8 +689,13 @@ export function treeIdentityProblems({ root = REPO_ROOT, sealPath = SEAL_PATH, c
   } catch {
     problems.push(`working tree differs from candidate ${candidateSha} on non-planning paths`);
   }
-  if (gitOut(root, ['status', '--porcelain', '--', '.', ':!.planning']) !== '') {
-    problems.push('untracked or modified files exist outside .planning');
+  /* WR-01: a failing git status becomes a refusal problem — never a throw. */
+  try {
+    if (gitOut(root, ['status', '--porcelain', '--', '.', ':!.planning']) !== '') {
+      problems.push('untracked or modified files exist outside .planning');
+    }
+  } catch (err) {
+    problems.push(`git status failed: ${err && err.message ? err.message : err}`);
   }
   return { ok: problems.length === 0, problems };
 }
@@ -841,7 +867,12 @@ export async function main(argv) {
 
 const invokedDirectly = Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
 if (invokedDirectly) {
-  main(process.argv.slice(2)).then(code => {
-    process.exitCode = Number(code) || 0;
-  });
+  main(process.argv.slice(2))
+    .then(code => {
+      process.exitCode = Number(code) || 0;
+    })
+    .catch(err => {
+      console.error(`gate: ${err && err.message ? err.message : err}`);
+      process.exitCode = 1;
+    });
 }

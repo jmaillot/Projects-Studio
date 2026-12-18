@@ -189,7 +189,11 @@ test('NV4 malformed seal shapes refuse instead of throwing', async () => {
     git(dir, ['add', '-A']);
     git(dir, ['commit', '-qm', 'seal point']);
     const sha = git(dir, ['rev-parse', 'HEAD']);
-    for (const [label, payload] of [['null', 'null'], ['array', '[]'], ['primitive', '"x"']]) {
+    for (const [label, payload] of [
+      ['null', 'null'],
+      ['array', '[]'],
+      ['primitive', '"x"'],
+    ]) {
       const sealPath = path.join(seals, `shape-${label}.json`);
       fs.writeFileSync(sealPath, payload);
       let r;

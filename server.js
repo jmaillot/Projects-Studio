@@ -14408,7 +14408,12 @@ async function handleApi(req, res, url) {
            same-revision writer blocks on this row, then re-evaluates the
            predicate against the committed R+1 and affects zero rows. The JS
            compare above is only a cheap fast-path 409. */
-        const upd = await db.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ? and revision = ?', [JSON.stringify(next), t, row.id, revision]);
+        const upd = await db.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ? and revision = ?', [
+          JSON.stringify(next),
+          t,
+          row.id,
+          revision,
+        ]);
         if (upd.changes === 0) {
           /* Lost the race (or the row vanished): surface the FRESH revision
              and bail out BEFORE syncTaskFts / webhook claims / email claims —

@@ -17,7 +17,68 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 const src = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'server.js'), 'utf8');
+const adapterSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'db-adapter.mjs'), 'utf8');
 const lineOf = index => src.slice(0, index).split('\n').length;
+
+/* NV6 (Phase 191): slice the doc-PUT transaction — from the PUT route anchor
+   to the post-tx refusal sentinel — so the pin tracks the route body only. */
+const putStart = src.indexOf("if (wsMatch && method === 'PUT') {");
+assert.ok(putStart !== -1, 'the workspace PUT route anchor must exist');
+const sentinelIdx = src.indexOf("if (refusal.code === 'workspaceNotFound') return fail", putStart);
+assert.ok(sentinelIdx !== -1, 'the post-tx workspaceNotFound sentinel must exist');
+const docPutSlice = src.slice(putStart, sentinelIdx);
+
+test('doc-PUT update carries the revision predicate before index writes (NV6)', () => {
+  /* The authoritative conditional update, bound to the client revision. */
+  assert.ok(
+    docPutSlice.includes('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ? and revision = ?'),
+    'the doc-PUT workspace update must carry the `and revision = ?` predicate',
+  );
+
+  /* The 0-row conflict check must precede syncTaskFts and BOTH claim helpers,
+     so a losing writer performs no index, webhook-claim, or email-claim
+     side effects. */
+  const conflictIdx = docPutSlice.indexOf('changes === 0');
+  assert.ok(conflictIdx !== -1, 'the doc-PUT tx must check upd.changes === 0');
+  for (const helper of ['syncTaskFts(', 'enqueueWebhookDeliveries(', 'queueNotifEmails(']) {
+    const helperIdx = docPutSlice.indexOf(helper);
+    assert.ok(helperIdx !== -1, `${helper} must still run inside the doc-PUT tx`);
+    assert.ok(conflictIdx < helperIdx, `the changes === 0 conflict check must precede ${helper}`);
+  }
+
+  /* The conflict path reads the FRESH revision for the 409 body. */
+  assert.ok(
+    docPutSlice.includes('select revision from workspaces where id = ?'),
+    'the conflict branch must read the fresh revision with a module-level db.get',
+  );
+});
+
+test('pg facade consults the AsyncLocalStorage ambient client (NV1, 191-01 pin)', () => {
+  /* Whole-file checks: the ambient client may be declared before or after the
+     pg functions. */
+  assert.ok(adapterSrc.includes("import { AsyncLocalStorage } from 'node:async_hooks'"), 'db-adapter.mjs must import AsyncLocalStorage');
+  assert.ok(/txClient\.getStore\(\) \?\? pool/.test(adapterSrc), 'the ambient query helper must fall back to the pool');
+
+  /* Each pg facade function routes through ambientQuery — none queries a pool
+     directly. */
+  const facadeStart = adapterSrc.indexOf('async function pgGet(');
+  const facadeEnd = adapterSrc.indexOf('function sqliteRun(');
+  assert.ok(facadeStart !== -1 && facadeEnd !== -1, 'the pg facade slice anchors must exist');
+  const facadeSlice = adapterSrc.slice(facadeStart, facadeEnd);
+  for (const fn of ['async function pgGet(', 'async function pgAll(', 'async function pgRun(']) {
+    assert.ok(facadeSlice.includes(fn), `${fn} must exist in the facade slice`);
+  }
+  for (const fn of ['pgGet', 'pgAll', 'pgRun']) {
+    const body = adapterSrc.slice(adapterSrc.indexOf(`async function ${fn}(`), facadeEnd);
+    assert.ok(body.includes('ambientQuery('), `pg ${fn} must query through the ambient client`);
+  }
+
+  /* pgTx enters the ambient store so module-level facade calls join the tx. */
+  const pgTxStart = adapterSrc.indexOf('async function pgTx(');
+  const pgTxEnd = adapterSrc.indexOf('function sqliteTxScope(');
+  assert.ok(pgTxStart !== -1 && pgTxEnd !== -1, 'the pgTx slice anchors must exist');
+  assert.ok(adapterSrc.slice(pgTxStart, pgTxEnd).includes('txClient.run('), 'pgTx must wrap the tx body in txClient.run');
+});
 
 test('zero db.prepare / db.exec sites remain in server.js (D-05)', () => {
   const matches = [...src.matchAll(/(^|[^.a-zA-Z_.])db\.(prepare|exec)\(/g)];

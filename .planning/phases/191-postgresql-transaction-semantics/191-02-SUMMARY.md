@@ -168,3 +168,8 @@ None — no stubs, placeholders, or unwired data sources in the touched files.
 ## Next
 
 Phase 191 complete (both plans have summaries) — ready for `/gsd-verify-work 191` and the next phase step.
+
+## Self-Check: PASSED
+
+- SUMMARY file exists on disk; all 4 task commits verified in history (`c211c1d8`, `3ba51cd2`, `04926c06`, `f3144ab4`).
+- Acceptance greps re-run: both named NV6 cells present in `test/pg-tx-semantics.test.mjs`; `server.js` carries `and revision = ?` and `changes === 0` (before `syncTaskFts`); static pins 6/6 pass, 0 fail.

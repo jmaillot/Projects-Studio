@@ -11,7 +11,7 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 ### PostgreSQL transaction semantics (NV1, NV6)
 
 - [x] **NV1** (`db-adapter.mjs:pgTx.scope-bypass`): PostgreSQL mode makes first-party `db.tx` bodies atomic — module-level `db.get`/`db.run`/`db.all` calls inside a `db.tx` callback join the checked-out transaction client (or all affected bodies use the tx scope). Verdict backed by a live local PostgreSQL observation: a mid-tx throw rolls back every write, and concurrent tx bodies do not interleave. Fixed with a named regression test failing without the fix, or accepted-risk with observed rationale.
-- [ ] **NV6** (`server.js:db.tx.put-revision-guard-nonatomic`): On PostgreSQL, concurrent same-revision doc PUTs commit exactly one winner — no lost update and no stale-snapshot wholesale deletion of concurrent creations, and search index/doc stay consistent on rollback. Verdict backed by a live local PostgreSQL concurrent test; fixed with a revision predicate or row lock plus a named regression test failing without the fix, or accepted-risk with observed rationale.
+- [x] **NV6** (`server.js:db.tx.put-revision-guard-nonatomic`): On PostgreSQL, concurrent same-revision doc PUTs commit exactly one winner — no lost update and no stale-snapshot wholesale deletion of concurrent creations, and search index/doc stay consistent on rollback. Verdict backed by a live local PostgreSQL concurrent test; fixed with a revision predicate or row lock plus a named regression test failing without the fix, or accepted-risk with observed rationale.
 
 ### Proxy / client identity (NV2, NV5)
 
@@ -60,7 +60,7 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 | NV3 | Phase 193 | Pending |
 | NV4 | Phase 194 | Pending |
 | NV5 | Phase 192 | Pending |
-| NV6 | Phase 191 | Pending |
+| NV6 | Phase 191 | Complete |
 | NV7 | Phase 194 | Pending |
 | NV8 | Phase 193 | Pending |
 | CI-01 | Phase 195 | Pending |

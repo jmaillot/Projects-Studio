@@ -4529,8 +4529,12 @@ async function runEmailDeliveryPassNow({ now: at, send: sendFn } = {}) {
 /* Test-only injectable fetch + DNS lookup for the internal route — the
    node:test harness pins claim/retry/SSRF/retention behavior with ZERO
    network and ZERO real timers. Body contract:
-     fetch:   { statusCode, retryAfter, throw }  (a Response or a throw)
-     lookup:  { hostname: [ip, ...] }            (fake dns.lookup(all)) */
+     fetch:   { statusCode, retryAfter, throw, delayMs }  (a Response or a throw)
+     lookup:  { hostname: [ip, ...] }            (fake dns.lookup(all))
+   delayMs is optional, must be finite and non-negative (other values are
+   ignored), and is clamped to 10 000 ms — a bounded in-flight hold so the
+   overlap suite can keep one pass's fetch mid-flight. Test-only: the knob
+   lives in this stub and never in the production pinnedFetch path. */
 function webhookTestFetch(spec = {}, calls = []) {
   return async (url, init) => {
     calls.push({
@@ -4544,6 +4548,9 @@ function webhookTestFetch(spec = {}, calls = []) {
       signature: init?.headers?.['x-projects-studio-signature'] || null,
       body: typeof init?.body === 'string' ? init.body : '',
     });
+    if (Number.isFinite(spec.delayMs) && spec.delayMs > 0) {
+      await new Promise(resolve => setTimeout(resolve, Math.min(spec.delayMs, 10_000)));
+    }
     if (spec.throw) throw new Error(String(spec.throw));
     return new Response(spec.body ?? '', {
       status: spec.statusCode ?? 200,

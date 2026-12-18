@@ -4054,8 +4054,7 @@ async function emitWebhookEvent(workspaceId, { projectId, event, subjectId, occu
         try {
           list = JSON.parse(hook.events);
         } catch {
-          /* an unparseable filter subscribes to nothing */
-          list = [];
+          /* an unparseable filter subscribes to nothing (initializer covers it) */
         }
         if (!Array.isArray(list) || !list.includes(event)) continue;
         const r = await enqueueWebhookDelivery({ hookId: hook.id, workspaceId, event, subjectId, occurrence, ctxJson });

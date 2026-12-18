@@ -2505,7 +2505,7 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
   {
     const viewerRows02 = wsId ? await db.all("select member_id from memberships where workspace_id = ? and role = 'viewer'", [wsId]) : [];
     const viewerIds02 = new Set(viewerRows02.map(r => r.member_id).filter(Boolean));
-    for (const m of stored?.data?.members || []) {
+    for (const m of Array.isArray(stored?.data?.members) ? stored.data.members : []) {
       if (m?.id && (m.role === 'Guest' || m.role === 'viewer')) viewerIds02.add(m.id);
     }
     const scopeOf02 = list => {
@@ -2938,7 +2938,11 @@ async function mergeClientDoc(incoming, stored, membership, wsId, refusals = [],
   const storedNotifById = new Map((storedData.notifs || []).map(n => [n?.id, n]).filter(([id]) => id));
   const dbMemberIds = (await db.all('select member_id from memberships where workspace_id = ?', [wsId])).map(r => r.member_id).filter(Boolean);
   const memberIds = new Set(
-    [...(storedData.members || []).map(m => m?.id), ...dbMemberIds, ...((isWorkspaceManager ? nextData.members : []) || []).map(m => m?.id)].filter(Boolean),
+    [
+      ...(Array.isArray(storedData.members) ? storedData.members : []).map(m => m?.id),
+      ...dbMemberIds,
+      ...(isWorkspaceManager && Array.isArray(nextData.members) ? nextData.members : []).map(m => m?.id),
+    ].filter(Boolean),
   );
   if (Array.isArray(nextData.notifs)) {
     nextData.notifs = nextData.notifs

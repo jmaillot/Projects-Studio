@@ -71,7 +71,10 @@ test('pg facade consults the AsyncLocalStorage ambient client (NV1, 191-01 pin)'
   assert.ok(aqSlice.includes('store.released'), 'the ambient query helper must refuse a handle released after the tx finished (WR-01)');
 
   /* Each pg facade function routes through ambientQuery — none queries a pool
-     directly. */
+     directly. WR-03: each function is pinned on its OWN slice (bounded by the
+     next declaration) — a cumulative slice running to the end of the facade
+     would still pass if an EARLIER function regressed to pool.query while a
+     later one stayed ambient. */
   const facadeStart = adapterSrc.indexOf('async function pgGet(');
   const facadeEnd = adapterSrc.indexOf('function sqliteRun(');
   assert.ok(facadeStart !== -1 && facadeEnd !== -1, 'the pg facade slice anchors must exist');
@@ -80,9 +83,18 @@ test('pg facade consults the AsyncLocalStorage ambient client (NV1, 191-01 pin)'
     assert.ok(facadeSlice.includes(fn), `${fn} must exist in the facade slice`);
   }
   for (const fn of ['pgGet', 'pgAll', 'pgRun']) {
-    const body = adapterSrc.slice(adapterSrc.indexOf(`async function ${fn}(`), facadeEnd);
+    const fnStart = adapterSrc.indexOf(`async function ${fn}(`);
+    assert.ok(fnStart !== -1, `async function ${fn}( must exist`);
+    const nextDecl = adapterSrc.slice(fnStart + 1).search(/\n(async function |function )/);
+    assert.ok(nextDecl !== -1, `a following declaration must bound pg ${fn}`);
+    const body = adapterSrc.slice(fnStart, fnStart + 1 + nextDecl);
     assert.ok(body.includes('ambientQuery('), `pg ${fn} must query through the ambient client`);
+    assert.ok(!body.includes('pool.query('), `pg ${fn} must never query a pool directly`);
   }
+  /* Whole-facade negative assertion: no pg facade function may touch
+     pool.query — the ambient seam (or pgTx's own checked-out client) is the
+     only query path. */
+  assert.ok(!facadeSlice.includes('pool.query('), 'no pg facade function may query a pool directly (ambient seam only)');
 
   /* pgTx enters the ambient store so module-level facade calls join the tx. */
   const pgTxStart = adapterSrc.indexOf('async function pgTx(');

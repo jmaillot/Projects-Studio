@@ -14,7 +14,7 @@
    POSTGRES_TEST_URL values, or any DSN. */
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { dropPgSchema, withPg } from './helpers/server.mjs';
+import { dropPgSchema, login, signup, startServer, withPg } from './helpers/server.mjs';
 import * as adapter from '../db-adapter.mjs';
 import { searchTerms } from '../search-terms.mjs';
 import { livePgGate, startLivePg } from './helpers/pg-live.mjs';
@@ -164,6 +164,125 @@ maybe('NV1: concurrent tx bodies do not interleave (ambient write invisible unti
     );
   } finally {
     await adapter.close();
+  }
+});
+
+/* Signup throttle (~5/hour/IP) — one account per cell with distinct emails;
+   the fresh schema per boot resets the counter. */
+const NV6_PASSWORD = 'tx-sem-password-9';
+
+/* Boot a server on the live pg target (clean schema, pg backend via DB_URL). */
+async function bootPgServer(live) {
+  await dropPgSchema(live.url);
+  return startServer({ env: { DB_URL: live.url, MASTER_KEY: 'pg-tx-master-key', REMINDER_TEST_TOKEN: 'pg-tx-reminder-token' } });
+}
+
+/* Register + login one account on the booted pg server; returns the
+   cookie-bearing client. */
+async function makeOwner(srv, email) {
+  const reg = await signup(srv.base, { name: 'Tx Sem', email, password: NV6_PASSWORD });
+  assert.equal(reg.status, 201, `signup ${email} → ${reg.status}`);
+  const logged = await login(srv.base, email, NV6_PASSWORD);
+  assert.equal(logged.status, 200, `login ${email} → ${logged.status}`);
+  return logged.client;
+}
+
+maybe('NV6: concurrent same-revision doc PUTs elect one winner', async () => {
+  const live = await getLive();
+  const srv = await bootPgServer(live);
+  try {
+    const owner = await makeOwner(srv, 'tx-race@test.local');
+
+    const created = await owner.post('/api/workspaces', { name: 'Race Ws', slug: 'race-ws' });
+    assert.equal(created.status, 201, `workspace create → ${created.status}`);
+
+    const read = await owner.get('/api/workspaces/race-ws');
+    assert.equal(read.status, 200, `doc read → ${read.status}`);
+    const revision = read.data.revision;
+    const doc = read.data.doc;
+
+    /* Two independent deep copies, each appending a distinct racer task. */
+    const docA = structuredClone(doc);
+    docA.data.tasks.push({ id: 'task-a', project: 'p1', title: 'Race alpha', desc: 'racer one' });
+    const docB = structuredClone(doc);
+    docB.data.tasks.push({ id: 'task-b', project: 'p1', title: 'Race beta', desc: 'racer two' });
+
+    /* Same revision R on both PUTs — the in-process JS compare cannot
+       arbitrate this race on live PostgreSQL.
+
+       Deterministic overlap: an external connection holds `for update` on the
+       workspace row while BOTH PUTs are in flight, so each tx's plain SELECT
+       (READ COMMITTED, no read locks) observes revision R and both pass the
+       JS compare before either UPDATE can apply — both writers are parked at
+       their UPDATE on the row lock. Releasing the lock then lets them race
+       for real: unfixed, the unguarded UPDATE re-applies after the winner
+       commits (lost update, R+2); fixed, the revision predicate re-evaluates
+       to 0 rows for the loser (409). */
+    let resA;
+    let resB;
+    await withPg(live.url, async lockPool => {
+      const lockClient = await lockPool.connect();
+      try {
+        await lockClient.query('begin');
+        await lockClient.query('select id from workspaces where slug = $1 for update', ['race-ws']);
+        const both = Promise.all([
+          owner.put('/api/workspaces/race-ws', { revision, doc: docA }),
+          owner.put('/api/workspaces/race-ws', { revision, doc: docB }),
+        ]);
+        /* Both PUTs have crossed the JS compare and are blocked at their
+           UPDATE on this row lock (server round trips are sub-millisecond on
+           loopback; 500 ms is orders of magnitude above the warm path). */
+        await new Promise(resolve => setTimeout(resolve, 500));
+        await lockClient.query('commit');
+        [resA, resB] = await both;
+      } finally {
+        lockClient.release();
+      }
+    });
+
+    const statuses = [resA.status, resB.status].sort((x, y) => x - y);
+    assert.deepEqual(statuses, [200, 409], `concurrent same-revision PUTs must sort to [200, 409] (got ${statuses})`);
+    const loser = resA.status === 409 ? resA : resB;
+    const winner = resA.status === 200 ? resA : resB;
+    assert.equal(loser.data.code, 'workspaceChanged', `the 409 body must carry code workspaceChanged (got ${loser.data.code})`);
+    assert.equal(loser.data.revision, revision + 1, `the 409 body must carry the fresh revision R+1 (got ${loser.data.revision})`);
+    assert.equal(winner.data.revision, revision + 1, `the 200 body must carry revision R+1 (got ${winner.data.revision})`);
+
+    const winnerTaskId = resA.status === 200 ? 'task-a' : 'task-b';
+    const absentTaskId = resA.status === 200 ? 'task-b' : 'task-a';
+
+    await withPg(live.url, async pool => {
+      const wsRes = await pool.query('select id, doc, revision from workspaces where slug = $1', ['race-ws']);
+      assert.equal(wsRes.rows.length, 1, 'one stored workspace row');
+      const stored = wsRes.rows[0];
+      assert.equal(stored.revision, revision + 1, `the stored revision must be R+1 (got ${stored.revision})`);
+      const storedTasks = JSON.parse(stored.doc).data.tasks.map(t => t.id);
+      assert.ok(
+        storedTasks.includes(winnerTaskId),
+        `the stored doc must contain the winner's task (got [${storedTasks}])`,
+      );
+      assert.ok(
+        !storedTasks.includes(absentTaskId),
+        `the stored doc must NOT contain the loser's task (got [${storedTasks}]) — no lost update may overwrite the winner`,
+      );
+
+      const proj = await pool.query('select task_id from task_search_projection where workspace_id = $1', [stored.id]);
+      const projIds = proj.rows.map(r => r.task_id);
+      assert.ok(
+        projIds.includes(winnerTaskId),
+        `the search projection must contain the winner's task (got [${projIds}])`,
+      );
+      assert.ok(
+        !projIds.includes(absentTaskId),
+        `the search projection must NOT contain the loser's task (got [${projIds}])`,
+      );
+      const docTaskSet = new Set(storedTasks);
+      for (const id of projIds) {
+        assert.ok(docTaskSet.has(id), `projection row ${id} must match a task in the stored doc`);
+      }
+    });
+  } finally {
+    await srv.stop();
   }
 });
 

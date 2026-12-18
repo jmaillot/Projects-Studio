@@ -245,12 +245,20 @@ maybe('CR-01: COMMIT of an aborted transaction fails closed (never a phantom suc
     /* The server already rolled back: no residue, and the CONNECTION is
        healthy — the next tx commits cleanly (no poisoned client). */
     const rows = await adapter.all('select id from tx_aborted order by id');
-    assert.deepEqual(rows.map(r => r.id), ['keep'], 'the aborted tx must leave zero writes');
+    assert.deepEqual(
+      rows.map(r => r.id),
+      ['keep'],
+      'the aborted tx must leave zero writes',
+    );
     await adapter.tx(async () => {
       await adapter.run('insert into tx_aborted (id) values (?)', ['after']);
     });
     const rowsAfter = await adapter.all('select id from tx_aborted order by id');
-    assert.deepEqual(rowsAfter.map(r => r.id), ['after', 'keep'], 'the connection must stay usable after a fail-closed aborted commit');
+    assert.deepEqual(
+      rowsAfter.map(r => r.id),
+      ['after', 'keep'],
+      'the connection must stay usable after a fail-closed aborted commit',
+    );
   } finally {
     await adapter.close();
   }

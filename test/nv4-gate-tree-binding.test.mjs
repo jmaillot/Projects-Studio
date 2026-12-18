@@ -382,6 +382,63 @@ test('NV4 fail-closed structural pin: the seal binding has no fail-open wrapper 
   assert.ok(helper.includes('git status failed:'), 'the git status call is wrapped');
 });
 
+test('NV4 structural pin: the drift check pins the untracked mode and refuses index-flag-hidden drift', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'scripts/qualify/gate.mjs'), 'utf8');
+  const helperAt = src.indexOf('export function treeIdentityProblems(');
+  const helperEnd = src.indexOf('function candidateFromSeal(');
+  const helper = src.slice(helperAt, helperEnd);
+  // untracked reporting is pinned ON the argv, not left to git config
+  assert.ok(helper.includes("'--untracked-files=normal'"), 'the status argv pins --untracked-files=normal');
+  assert.ok(!helper.includes("['status', '--porcelain', '--'"), 'no bare status --porcelain invocation without the pinned untracked mode');
+  // the index-flag refusal: ls-files -v, lowercase+S filter, named problems, wrapped failure
+  assert.ok(helper.includes("'ls-files'") && helper.includes("'-v'"), 'git ls-files -v is invoked on argv arrays');
+  assert.ok(helper.includes('/^[a-zS]/'), 'the filter rejects lowercase (assume-unchanged) and S (skip-worktree) tags');
+  assert.ok(helper.includes('index flags hide worktree drift'), 'flagged entries produce the named refusal problem');
+  assert.ok(helper.includes('git ls-files failed:'), 'an ls-files failure becomes a wrapped refusal problem, never a throw');
+});
+
+test('NV4 structural pin: the archive guard covers MILESTONES_ROOT while reads stay on ARCHIVE_ROOT', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'scripts/qualify/gate.mjs'), 'utf8');
+  assert.ok(
+    src.includes("const MILESTONES_ROOT = path.join(REPO_ROOT, '.planning', 'milestones');"),
+    'MILESTONES_ROOT points at the whole .planning/milestones tree',
+  );
+  const guardAt = src.indexOf('const insideArchive =');
+  const guardEnd = src.indexOf('};', guardAt);
+  const guard = src.slice(guardAt, guardEnd);
+  assert.ok(guard.includes('path.relative(MILESTONES_ROOT,'), 'insideArchive computes against MILESTONES_ROOT');
+  assert.ok(!guard.includes('ARCHIVE_ROOT'), 'insideArchive no longer scopes the write guard to the v3.24 archive only');
+  // read-side constants remain on ARCHIVE_ROOT
+  assert.ok(src.includes('path.join(ARCHIVE_ROOT, slug)'), 'resolvePhaseDir reads stay on ARCHIVE_ROOT');
+  assert.ok(src.includes('const READ_PHASE_DIR = resolvePhaseDir('), 'READ_PHASE_DIR resolves via ARCHIVE_ROOT-backed resolvePhaseDir');
+  assert.ok(src.includes("'evidence', '167-SEAL.json'"), 'SEAL_PATH still resolves under the archived read root');
+});
+
+test('NV4 structural pin: header and usage document the gitignored trust boundary (IN-02)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'scripts/qualify/gate.mjs'), 'utf8');
+  const header = src.slice(0, src.indexOf('import { createHash }'));
+  const usage = src.slice(src.indexOf('export function usageText()'), src.indexOf('function parseArgs('));
+  for (const [name, slice] of [
+    ['header', header],
+    ['usage', usage],
+  ]) {
+    assert.ok(slice.includes('node_modules'), `the ${name} names the gitignored node_modules path`);
+    assert.ok(slice.includes('lockfile'), `the ${name} states gitignored paths are assumed provisioned from the lockfile`);
+    assert.ok(slice.includes('PINNED_INPUTS'), `the ${name} states the binding covers PINNED_INPUTS`);
+    assert.ok(slice.includes('git-tracked') || slice.includes('git-TRACKED'), `the ${name} states the binding covers git-tracked non-.planning content`);
+    assert.ok(slice.includes('skip-worktree') || slice.includes('assume-unchanged'), `the ${name} mentions index-flag drift refusal`);
+  }
+  // the named boundary cells from the red-first commit are present
+  const testSrc = fs.readFileSync(path.join(ROOT, 'test/nv4-gate-tree-binding.test.mjs'), 'utf8');
+  for (const cell of [
+    'NV4 git config cannot hide untracked drift',
+    'NV4 index flags cannot hide modified tracked drift',
+    'NV4 CR-03 archive guard refuses sibling milestone write targets',
+  ]) {
+    assert.ok(testSrc.includes(`test('${cell}`), `the named cell "${cell}" is present`);
+  }
+});
+
 test('NV4 structural placement: identity check follows the CR-03 guard, wires the refusal, and precedes runGateCommands', () => {
   const src = fs.readFileSync(path.join(ROOT, 'scripts/qualify/gate.mjs'), 'utf8');
   const mainAt = src.indexOf('export async function main(');

@@ -354,6 +354,12 @@ test('NV3 malformed client av(): non-array members, null/primitive entries and n
     html = av('m_noname2');
     assert.match(html, /style="--c:#6B7280"/, 'an absent-c nameless member falls back to #6B7280');
     assert.ok(html.includes('></span>'), 'an absent-c nameless member renders empty initials');
+    /* An id-less object entry must not match an undefined lookup: av(undefined)
+       would otherwise render that member instead of the empty avatar. */
+    store.S.data = { members: [{ name: 'No Id', c: '#ABCDEF' }] };
+    assert.equal(mem(undefined), undefined, 'mem(undefined) does not match an id-less object entry');
+    html = av(undefined);
+    assert.ok(html.includes('class="av empty'), 'av(undefined) with an id-less object renders the empty avatar');
     /* An object entry past junk entries is still found and rendered. */
     store.S.data = { members: [null, 'x', 7, { id: 'm_ok', name: 'Okay Oka', c: '#ABCDEF' }] };
     html = av('m_ok');
@@ -406,6 +412,56 @@ test('NV3 malformed write: stored null/primitive roster tolerates the next admin
       stored.data.members.every(m => m && typeof m === 'object'),
       `junk PUT persists no null/string/number entry (got ${JSON.stringify(stored.data.members)})`,
     );
+    /* A directly stored non-array roster must not 500 the next admin PUT:
+       mergeClientDoc runs before docFromClient's guard. */
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(fresh.data.id);
+      const d = JSON.parse(row.doc);
+      d.data.members = 'not-an-array';
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), fresh.data.id);
+    });
+    const getNonArray = await s.client.get('/api/workspaces/acme');
+    assert.equal(getNonArray.status, 200, 'GET serves the stored non-array roster (read pass-through)');
+    const doc3 = JSON.parse(JSON.stringify(getNonArray.data.doc));
+    doc3.data.members = [{ id: 'm_back', name: 'Back Again', c: '#ABCDEF' }];
+    const put3 = await s.client.put('/api/workspaces/acme', { revision: getNonArray.data.revision, doc: doc3 });
+    assert.equal(put3.status, 200, 'the admin PUT after a stored non-array roster does not 500');
+    stored = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(getNonArray.data.id)).doc);
+    assert.ok(Array.isArray(stored.data.members), 'the persisted roster is an array after a stored non-array roster');
+    assert.ok(
+      stored.data.members.every(m => m && typeof m === 'object'),
+      `stored non-array recovery persists no junk entry (got ${JSON.stringify(stored.data.members)})`,
+    );
+    assert.equal(stored.data.members.find(m => m?.id === 'm_back')?.c, '#ABCDEF', 'the replacement object entry persists with its colour');
+    /* An incoming non-array roster is tolerated and the persisted roster is still objects only. */
+    const fresh2 = await s.client.get('/api/workspaces/acme');
+    assert.equal(fresh2.status, 200);
+    const doc4 = JSON.parse(JSON.stringify(fresh2.data.doc));
+    doc4.data.members = 'not-an-array';
+    const put4 = await s.client.put('/api/workspaces/acme', { revision: fresh2.data.revision, doc: doc4 });
+    assert.equal(put4.status, 200, 'an incoming non-array roster does not 500');
+    stored = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(fresh2.data.id)).doc);
+    assert.ok(Array.isArray(stored.data.members), 'the persisted roster is an array after an incoming non-array roster');
+    assert.ok(
+      stored.data.members.every(m => m && typeof m === 'object'),
+      `incoming non-array PUT persists no junk entry (got ${JSON.stringify(stored.data.members)})`,
+    );
+    /* A stored non-iterable object roster (e.g. {}) also tolerates the next PUT. */
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(fresh2.data.id);
+      const d = JSON.parse(row.doc);
+      d.data.members = {};
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), fresh2.data.id);
+    });
+    const getObjRoster = await s.client.get('/api/workspaces/acme');
+    assert.equal(getObjRoster.status, 200);
+    const doc5 = JSON.parse(JSON.stringify(getObjRoster.data.doc));
+    doc5.data.members = [{ id: 'm_obj', name: 'Object Back', c: '#ABCDEF' }];
+    const put5 = await s.client.put('/api/workspaces/acme', { revision: getObjRoster.data.revision, doc: doc5 });
+    assert.equal(put5.status, 200, 'the admin PUT after a stored non-iterable object roster does not 500');
+    stored = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(getObjRoster.data.id)).doc);
+    assert.ok(Array.isArray(stored.data.members), 'the persisted roster is an array after an object roster');
+    assert.equal(stored.data.members.find(m => m?.id === 'm_obj')?.c, '#ABCDEF', 'the object entry persists after an object roster');
   } finally {
     await server.stop();
   }

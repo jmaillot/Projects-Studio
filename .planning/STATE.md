@@ -5,16 +5,16 @@ milestone_name: Needs-Validation Verdicts
 current_phase: 193
 current_phase_name: Client & OIDC Surfaces
 status: executing
-stopped_at: Completed 193-03-PLAN.md
-last_updated: "2026-12-18T15:10:52.437Z"
+stopped_at: Completed 193-02-PLAN.md
+last_updated: "2026-12-18T15:40:09.715Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 193 execution started
-state_head: 6732252896aa0c2e992c62de2a303568ac2bc406
+state_head: 66edea3411cf02627d87c9ffeafc16855dadd690
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 8
-  completed_plans: 7
+  completed_plans: 8
 ---
 
 # STATE.md
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 ## Current Position
 
 Phase: 193 (Client & OIDC Surfaces) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-12-18 — Phase 193 execution started
 
@@ -108,8 +108,8 @@ Progress: [███░░░░░░░] 33%
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T15:09:58.540Z
-**Stopped at:** Completed 193-03-PLAN.md
+**Last session:** 2026-12-18T15:40:09.658Z
+**Stopped at:** Completed 193-02-PLAN.md
 **Resume file:** None
 
 - **Last action:** Phase 192 (Proxy & Client Identity) verified passed 24/24 (192-VERIFICATION.md) and marked complete; review disposition 5 fixed / 3 deferred (192-REVIEW-DISPOSITION.md). Full gate on settled tree: `npm run build`/`lint`/`format:check` exit 0; `npm test` 3871 tests / 3829 pass / 1 pre-existing unrelated fail (`test/release-identity.test.mjs`) / 41 skipped. ROADMAP/STATE/PROJECT evolved; local commits ahead of `origin/main` (unpushed; no release tag yet — milestone release is Phase 196).
@@ -147,6 +147,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 192 P02 | 25 min | 2 tasks | 3 files |
 | Phase 193 P01 | 19 min | 2 tasks | 3 files |
 | Phase 193 P03 | 5 min | 3 tasks | 5 files |
+| Phase 193 P02 | 13 min | 2 tasks | 5 files |
 
 ## Decisions
 
@@ -217,6 +218,9 @@ Progress: [███░░░░░░░] 33%
 - [Phase 192]: 192-03: NV2 marked complete in REQUIREMENTS.md; NV5 left to 192-02 per the shared-ID gate (192-02 declares NV5, no SUMMARY yet)
 - [Phase 192]: 192-02: per-account 2FA companion budgets (2fa-verify-acct shared by both enable routes, 2fa-login-acct on login, 5/15min) bound XFF-rotation code guessing; enable budgets failure-consumed, login companion cleared on success
 - [Phase 193]: NV8 docs leg: APP_URL documented mandatory under OIDC across env template, DEPLOY.md and both wiki SSO twins with the exact ${APP_URL}/api/auth/oidc/callback allowlist string pinned in test/oidc-docs.test.mjs
+- [Phase 193]: 193-02: NV8 fixed fail-closed at boot — OIDC.enabled && !APP_URL exits 1 naming OIDC_ENABLED and APP_URL, gate immediately after the byte-identical WR-04 MAILER block and before server.listen
+- [Phase 193]: 193-02: APP_URL 'https://app.test' pinned into every OIDC-enabled test boot (16 oidc-sso sites incl. FSV_ENV, domain-admission oidcEnv, groups oidcEnv/oidcEntraEnv); BASE_ENV deliberately NOT extended so the unset state stays exercisable
+- [Phase 193]: 193-02: redirect_uri expectation moved to the APP_URL-pinned https://app.test/api/auth/oidc/callback; the mock IdP does not validate redirect_uri (oidc-idp.mjs:209) so flows stay green; boot-refusal test captures+stops the boot instead of assert.rejects (a booted RED-state server's pipes measurably hang the finished test process)
 
 ## Deferred Items
 

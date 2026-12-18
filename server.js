@@ -4316,12 +4316,6 @@ async function deliverWebhook(d, atMs, fetchFn, lookup) {
   return await webhookFailDelivery(d, newAttempt, atMs, statusCode, errorText, retryAfterHeader, payloadHash);
 }
 
-/*
- * One delivery pass over webhook_deliveries. Injectable clock (`now`, an
- * epoch-ms number or Date), fetch and DNS lookup — the test harness drives
- * attempts without network or real timers. Starts with the D-07 retention
- * purge, then drains due rows. Fail-absent: resolves even when every
- * delivery throws. */
 /* NV7 (Phase 194): passes are SERIALIZED on a module-level promise chain,
    mirroring runEmailDeliveryPass / emailDeliveryChain. While pass A holds a
    fetch mid-flight, the row's status is still pending/failed — a second

@@ -110,12 +110,30 @@ const waitFor = async (pred, ms = 5000) => {
 
 /* -------------------------------- tests --------------------------------- */
 
+test('NV7 absent-body empty pass: runs before any seeded row — zero network, zero due, no purge', async () => {
+  /* WR-05: the uninjected empty passes run FIRST, while zero hook/delivery
+     rows exist — the pass selects nothing, performs no real DNS lookup or
+     outbound fetch, and purges no seeded row. */
+  const noBody = await trigger({});
+  assert.equal(noBody.status, 200, 'absent body fields resolve as an empty payload');
+  assert.equal(noBody.data.due, 0);
+  assert.equal(noBody.data.delivered, 0);
+  assert.equal(noBody.data.failed, 0);
+  assert.equal(callsOf(noBody).length, 0);
+  const nowOnly = await trigger({ now: NOW });
+  assert.equal(nowOnly.status, 200);
+  assert.equal(nowOnly.data.due, 0);
+  assert.equal(nowOnly.data.delivered, 0);
+  assert.equal(nowOnly.data.failed, 0);
+  assert.equal(callsOf(nowOnly).length, 0);
+});
+
 test('NV7 delayed fetch: a second concurrent pass cannot re-claim or double-send an in-flight delivery', async () => {
   insertHook({ id: 'wh-overlap' });
   insertDelivery({ id: 'd-overlap', hook: 'wh-overlap', subject: 't1', createdAt: NOW });
   const startA = Date.now();
   const a = trigger({ now: NOW, fetch: { statusCode: 200, delayMs: DELAYED }, lookup: LOOKUP });
-  await sleep(200);
+  await waitFor(() => deliveryRow('d-overlap')?.attempt === 1);
   const startB = Date.now();
   const b = trigger({ now: NOW, fetch: { statusCode: 200, delayMs: 0 }, lookup: LOOKUP });
   const [ra, rb] = await Promise.all([a, b]);
@@ -165,7 +183,7 @@ test("NV7 500-delayed outcome: first claimant's failed write is applied once and
   insertHook({ id: 'wh-overlap-500' });
   insertDelivery({ id: 'd-overlap-500', hook: 'wh-overlap-500', subject: 't1' });
   const a = trigger({ now: NOW, fetch: { statusCode: 500, delayMs: DELAYED }, lookup: LOOKUP });
-  await sleep(200);
+  await waitFor(() => deliveryRow('d-overlap-500')?.attempt === 1);
   const b = trigger({ now: NOW, fetch: { statusCode: 500, delayMs: 0 }, lookup: LOOKUP });
   const [ra, rb] = await Promise.all([a, b]);
   assert.equal(ra.status, 200);
@@ -213,10 +231,6 @@ test('NV7 empty input: an empty pass resolves with a zero-count tally and does n
   assert.equal(empty.data.delivered, 0);
   assert.equal(empty.data.failed, 0);
   assert.equal(callsOf(empty).length, 0);
-  const noBody = await trigger({});
-  assert.equal(noBody.status, 200, 'absent body fields resolve as an empty payload');
-  const nowOnly = await trigger({ now: NOW });
-  assert.equal(nowOnly.status, 200);
   /* The chain still works after the empty passes. */
   insertHook({ id: 'wh-empty' });
   insertDelivery({ id: 'd-empty', hook: 'wh-empty', subject: 't1', nextAt: null });
@@ -230,7 +244,7 @@ test('NV7 ordering: FIFO serialization waits for the earlier pass and equal crea
   insertHook({ id: 'wh-order' });
   insertDelivery({ id: 'd-order', hook: 'wh-order', subject: 't1' });
   const a = trigger({ now: NOW, fetch: { statusCode: 200, delayMs: DELAYED }, lookup: LOOKUP });
-  await sleep(200); // pass A confirmed in flight, invocation order established
+  await waitFor(() => deliveryRow('d-order')?.attempt === 1);
   const startB = Date.now();
   const b = trigger({ now: NOW, fetch: { statusCode: 200, delayMs: 0 }, lookup: LOOKUP });
   const [ra, rb] = await Promise.all([a, b]);
@@ -260,6 +274,14 @@ test('NV7 source pins: serialized wrapper, untouched call sites, test-only delay
   assert.ok(wrapper.includes('serializeWebhookWork(() => runWebhookDeliveryPassNow(opts))'), 'wrapper delegates through the shared chain helper');
   const serialize = src.slice(src.indexOf('function serializeWebhookWork('), src.indexOf('async function runWebhookDeliveryPass('));
   assert.match(serialize, /\.then\(\s*\(\) => \{\},\s*\(\) => \{\},\s*\)/, 'rejection-suppressing tail present on the shared helper');
+  assert.ok(!wrapper.includes('.then('), 'the wrapper no longer carries the chain tail itself');
+  assert.ok(src.includes('function serializeWebhookWork('), 'shared chain helper exists');
+  assert.ok(
+    src.includes('serializeWebhookWork(() => deliverWebhook(delivery, atMs, fetchFn, lookup))'),
+    'the test-send route delivers through the shared chain helper (no direct call site)',
+  );
+  const commentCount = (src.match(/One delivery pass over webhook_deliveries\. Injectable clock/g) || []).length;
+  assert.equal(commentCount, 1, 'the pass doc comment appears exactly once (above runWebhookDeliveryPassNow)');
   const catchSites = src.match(/runWebhookDeliveryPass\(\)\.catch/g) || [];
   assert.equal(catchSites.length, 2, 'post-commit kick + 30 s tick keep fire-and-forget catch handlers');
   assert.ok(src.includes('runWebhookDeliveryPass({ now: body?.now, fetch: fetchFn, lookup })'), 'route call unchanged');

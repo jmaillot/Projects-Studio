@@ -25,7 +25,7 @@ status: all_fixed
 
 ## Fixed Issues
 
-### CR-01: `pgTx` treats `COMMIT` of an aborted transaction as success (phantom 200)
+### CR-01: `pgTx` treats `COMMIT` of an aborted transaction as success (silent rollback + phantom 200)
 
 **Status:** fixed (verified live — see below)
 **Files modified:** `db-adapter.mjs`
@@ -48,13 +48,13 @@ status: all_fixed
 **Commit:** `d61dee05`
 **Applied fix:** the AsyncLocalStorage store now holds a guarded handle `{ client, released, savepoint }` instead of the raw pool client. `ambientQuery` throws `[db] ambient pg client used after transaction finished` when a detached continuation that inherited the store queries after `pgTx`'s finally; `handle.released` is flipped BEFORE `client.release(...)` so no query can start on a released lease. The static pin was updated to assert all three properties of the helper on its own slice (the old `?? pool` regex no longer matches the re-shaped helper).
 
-### WR-02: `pgTx` masks the original error on rollback failure and does not discard a poisoned client
+### WR-02: `pgTx` masks the original error on rollback failure and does not discard a poisoned client explicitly
 
 **Files modified:** `db-adapter.mjs`
 **Commit:** `3982ba6a` (fixed by the same commit as CR-01 — the error-discipline rewrite is inseparable from commit verification; both were one atomic change to `pgTx`)
 **Applied fix:** exactly the review's shape — rollback failures are logged with SQLSTATE and rethrow the ORIGINAL error; a `broken` flag releases the client with `new Error('pg tx connection poisoned')` so pg destroys it; rollback runs exactly once per failure mode (`rolledBack` flag), including after a failed commit.
 
-### WR-03: Static pin for pg facade is weaker than claimed
+### WR-03: Static pin for pg facade is weaker than claimed — `pgGet`/`pgAll` slices include each other
 
 **Files modified:** `test/static-db-audit.test.mjs`
 **Commit:** `29505ed2`

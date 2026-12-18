@@ -2,19 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.31
 milestone_name: Needs-Validation Verdicts
-current_phase: 193
-current_phase_name: Client & OIDC Surfaces
-status: executing
-stopped_at: Completed 193-04-PLAN.md
-last_updated: "2026-12-18T18:41:30.000Z"
+current_phase: 194
+current_phase_name: Delivery & Tooling Integrity
+status: planning
+stopped_at: Phase 193 complete, ready to plan Phase 194
+last_updated: "2026-12-18T19:19:31.874Z"
 last_activity: 2026-12-18
-last_activity_desc: Phase 193 execution started
-state_head: 8daa56bde9a3cd0b3463c5d5527a1a3179bd7f1e
+last_activity_desc: Phase 193 complete, transitioned to Phase 194
+state_head: fa5bc4c9de023d89275ff5a84bd57d0c10dcc4ae
 progress:
   total_phases: 6
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 9
   completed_plans: 9
+  percent: 50
 ---
 
 # STATE.md
@@ -25,16 +26,16 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 193 — Client & OIDC Surfaces
+**Current focus:** Phase 194 — Delivery & Tooling Integrity
 
 ## Current Position
 
-Phase: 193 (Client & OIDC Surfaces) — EXECUTING
-Plan: 4 of 4
-Status: Executing Phase 193 — all 4 plans executed
-Last activity: 2026-12-18 — 193-04 gap closure executed (NV3 malformed roster tolerance)
+Phase: 194 — Delivery & Tooling Integrity
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-18 — Phase 193 complete, transitioned to Phase 194
 
-Progress: [███░░░░░░░] 33%
+Progress: [█████░░░░░] 50%
 
 ## Milestone Phases
 
@@ -42,7 +43,7 @@ Progress: [███░░░░░░░] 33%
 |-------|------|--------------|--------|
 | 191 | PostgreSQL transaction semantics — reusable live-PG harness, NV1 db.tx facade atomicity, NV6 doc-PUT revision guard (live local Postgres container) | NV1, NV6 | Complete 2026-12-18 |
 | 192 | Proxy & client identity — compose TRUST_PROXY default + docs, X-Forwarded-For throttle evasion under TRUST_PROXY | NV2, NV5 | Complete 2026-12-18 |
-| 193 | Client & OIDC surfaces — member-color avatar style injection, OIDC redirect_uri derivation when APP_URL unset | NV3, NV8 | Pending |
+| 193 | Client & OIDC surfaces — member-color avatar style injection, OIDC redirect_uri derivation when APP_URL unset | NV3, NV8 | Complete 2026-12-18 |
 | 194 | Delivery & tooling integrity — qualification gate sealed-candidate tree binding, webhook delivery claim-overlap double-send | NV4, NV7 | Pending |
 | 195 | CI supply-chain pinning — pin all GitHub Actions to 40-hex SHAs, pinning guard test, close 26 semgrep accepted-risk rows | CI-01, CI-02 | Pending |
 | 196 | Campaign close — 8-row verdict ledger NV1–NV8 terminal, integrated gate, code-review disposition, release sequence | CLOSE-01 | Pending |
@@ -85,6 +86,12 @@ Progress: [███░░░░░░░] 33%
 
 ## Accumulated Context
 
+### Decisions (Phase 193, 2026-12-18)
+
+- NV3: present invalid member `c` normalises to `#6B7280` on both read (`normalizeDoc`) and write (`docFromClient`) funnels, absent `c` is never injected; client `av()` validates hex and escapes initials, guarded `mem()` rejects id-less/array entries; malformed stored rosters pass through the read funnel unchanged and are dropped on the write roster only.
+- NV8: `OIDC_ENABLED=true` with empty `APP_URL` refuses at boot (exit 1, names both variables), gate inserted after the WR-04 MAILER gate and before `server.listen`; `APP_URL` mandatory under OIDC documented in `.env.example`, `docs/DEPLOY.md`, EN/FR wiki twins.
+- Review disposition: CR-01/WR-02/WR-03 fixed red-first; WR-01 deferred, IN-01 deferred, IN-02 skipped (193-REVIEW-DISPOSITION.md, 0 open). UAT 17/17 prohibition checks passed with Docker HTTP/boot probes + diff checks.
+
 ### Decisions (entering this milestone)
 
 - Tag rule (v3.27/171): code-bearing pushes to `main` require a release tag; `.planning`-only pushes exempt.
@@ -108,12 +115,12 @@ Progress: [███░░░░░░░] 33%
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T18:41:30.000Z
-**Stopped at:** Completed 193-04-PLAN.md
+**Last session:** 2026-12-18T19:19:31.874Z
+**Stopped at:** Phase 193 complete, ready to plan Phase 194
 **Resume file:** None
 
-- **Last action:** 193-04 gap closure executed red-first — RED at `52c470df` (2 named failures: `D(...).members.find is not a function` on the client half, stored-null admin PUT 500 on the server half), fix `0d88ad7c` (guarded `mem()`/`av()`, WR-02 write-funnel object-only roster, read funnel pass-through unchanged), expansion pins `b910e485` (read pass-through + source invariants). Targeted suite 75/75, lint/format:check/build exit 0. Summary `193-04-SUMMARY.md`.
-- **Next action:** Re-run `/gsd-verify-work` (or phase verification) on Phase 193 to close truth #7, then disposition review, then Phase 194 (NV4 + NV7) per the roadmap order.
+- **Last action:** Phase 193 verified (27/27 must-haves) and completed; 17 unresolved prohibitions self-verified in Docker (image `projects-studio:phase193-uat`, HTTP write/read/malformed-roster probes 9/9, OIDC boot refusal exit 1, redirect_uri pinned to `APP_URL`, targeted suite 212/212) → UAT 17/17 pass, verification canonicalized to `passed`, phase.complete + transition to Phase 194.
+- **Next action:** Plan Phase 194 (NV4 qualification gate tree binding + NV7 webhook delivery claim overlap) — `/gsd-plan-phase 194`.
 - **Full context:** `.planning/ROADMAP.md` · `.planning/REQUIREMENTS.md` · `~/security-audit-skill/Projects-Studio/run-1/NEEDS-VALIDATION.md`
 
 ## Performance Metrics

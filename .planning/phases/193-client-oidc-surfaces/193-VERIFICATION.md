@@ -1,7 +1,7 @@
 ---
 phase: 193-client-oidc-surfaces
 verified: 2026-12-18T19:05:46Z
-status: human_needed
+status: passed
 score: 27/27 must-haves verified
 covered_files:
   - .env.example
@@ -25,6 +25,7 @@ covered_files:
   - test/nv8-oidc-redirect.test.mjs
   - test/oidc-docs.test.mjs
   - test/oidc-sso.test.mjs
+
 covered_digest: "v2:sha256:cbdf486f8514344a3dc7d9d236b0e052052e4e3f80dd0bf7a4d3c038f6cab63b"
 behavior_unverified: 0
 overrides_applied: 0

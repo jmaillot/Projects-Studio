@@ -12,7 +12,7 @@
 
 - [x] **Phase 191: PostgreSQL Transaction Semantics** - live-local-Postgres verdicts for NV1 (db.tx facade-bypass atomicity) and NV6 (doc-PUT revision-guard atomicity) with a reusable disposable-container harness (completed 2026-12-18)
 - [x] **Phase 192: Proxy & Client Identity** - NV2 (compose TRUST_PROXY default + docs) and NV5 (X-Forwarded-For throttle evasion under TRUST_PROXY) (completed 2026-12-18)
-- [ ] **Phase 193: Client & OIDC Surfaces** - NV3 (member-color avatar style injection) and NV8 (OIDC redirect_uri derivation when APP_URL is unset)
+- [x] **Phase 193: Client & OIDC Surfaces** - NV3 (member-color avatar style injection) and NV8 (OIDC redirect_uri derivation when APP_URL is unset) (completed 2026-12-18)
 - [ ] **Phase 194: Delivery & Tooling Integrity** - NV4 (qualification gate sealed-candidate tree binding) and NV7 (webhook delivery claim-overlap double-send)
 - [ ] **Phase 195: CI Supply-Chain Pinning** - pin every GitHub Actions reference to a full 40-hex commit SHA, add the pinning guard test, close the 26 semgrep accepted-risk rows
 - [ ] **Phase 196: Campaign Close** - 8-row verdict ledger (NV1–NV8 terminal, none needs-validation), integrated gate, code-review disposition, release sequence

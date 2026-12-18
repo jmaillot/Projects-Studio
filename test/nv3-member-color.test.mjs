@@ -51,6 +51,7 @@ globalThis.addEventListener = () => {};
 
 const store = await import('../src/core/store.js');
 const { av, avStack } = await import('../src/ui/helpers.js');
+const { mem } = store;
 
 /* The malicious payload: attribute breakout + an injected <img> handler. */
 const PAYLOAD = 'red"><img src=x onerror=window.__xss=1>';
@@ -311,6 +312,102 @@ test('NV3 client av(): valid hex passthrough, escaped initials, absent-c fallbac
     assert.ok(stack4.includes('>+2</span>'), 'overflow count unchanged');
   } finally {
     store.S.data = previous;
+  }
+});
+
+/* =====================================================================
+   Phase 193 gap-closure plan 193-04 (task 1, RED-FIRST): malformed
+   roster tolerance on the client half (mem()/av()) and the server
+   write half (docFromClient). Closes verification truth #7 / review
+   findings WR-02 + WR-03. RED-FIRST REQUIREMENT: both named tests
+   fail on the unfixed tree — av() throws through unguarded mem()
+   (D().members.find / m.name.split) and a directly stored null
+   roster 500s the next admin PUT — and pass only after the guards.
+   ===================================================================== */
+
+test('NV3 malformed client av(): non-array members, null/primitive entries and nameless object do not throw', () => {
+  const previous = store.S.data;
+  try {
+    /* Non-array members: mem()/av() must not throw and must render the
+       existing empty-avatar markup. */
+    store.S.data = { members: 'not-an-array' };
+    let html = av('m_ok');
+    assert.ok(html.includes('class="av empty'), 'a non-array roster renders the empty avatar');
+    assert.equal(mem('m_ok'), undefined, 'mem() returns undefined for a non-array roster');
+    /* Stored junk roster [null,'x',7]: av(undefined) is the argument the real
+       render path produces (m?.id on a null/primitive entry), the literal
+       lookups cover the direct call sites too. */
+    store.S.data = { members: [null, 'x', 7] };
+    for (const arg of [null, 'x', 7, undefined]) {
+      html = av(arg);
+      assert.ok(html.includes('class="av empty'), `av(${JSON.stringify(arg) ?? String(arg)}) renders the empty avatar`);
+      assert.equal(mem(arg), undefined, `mem(${JSON.stringify(arg) ?? String(arg)}) returns undefined`);
+    }
+    /* A member record without a string name renders a valid-hex avatar with
+       empty initials — never the literal "undefined" and never a throw. */
+    store.S.data = { members: [{ id: 'm_noname', c: '#ABCDEF' }] };
+    html = av('m_noname');
+    assert.match(html, /style="--c:#ABCDEF"/, 'a nameless member keeps its valid hex colour');
+    assert.ok(html.includes('></span>'), 'a nameless member renders empty initials');
+    assert.ok(!html.includes('undefined'), 'no literal undefined in the avatar output');
+    store.S.data = { members: [{ id: 'm_noname2' }] };
+    html = av('m_noname2');
+    assert.match(html, /style="--c:#6B7280"/, 'an absent-c nameless member falls back to #6B7280');
+    assert.ok(html.includes('></span>'), 'an absent-c nameless member renders empty initials');
+    /* An object entry past junk entries is still found and rendered. */
+    store.S.data = { members: [null, 'x', 7, { id: 'm_ok', name: 'Okay Oka', c: '#ABCDEF' }] };
+    html = av('m_ok');
+    assert.match(html, /style="--c:#ABCDEF"/, 'the object entry keeps its colour past junk entries');
+    assert.ok(html.includes('>OO</span>'), 'the object entry still renders its initials');
+  } finally {
+    store.S.data = previous;
+  }
+});
+
+test('NV3 malformed write: stored null/primitive roster tolerates the next admin PUT and persists only object entries', async () => {
+  const server = await startServer({});
+  try {
+    const s = await login(server.base, ADMIN.email, ADMIN.password);
+    assert.equal(s.status, 200);
+    const first = await s.client.get('/api/workspaces/acme');
+    assert.equal(first.status, 200);
+    /* Seed a directly stored malformed roster — the shape any restore or
+       migration can carry (the NV3 suite itself writes shapes like this). */
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(first.data.id);
+      const d = JSON.parse(row.doc);
+      d.data.members = [null, 'x', 7, { id: 'm_doc', name: 'Doc Only', c: '#ABCDEF' }];
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), first.data.id);
+    });
+    const get = await s.client.get('/api/workspaces/acme');
+    assert.equal(get.status, 200, 'GET serves the stored malformed roster (read pass-through)');
+    /* PUT the served snapshot back: the write funnel must not 500 on the
+       stored null and must not persist junk entries. */
+    const doc = JSON.parse(JSON.stringify(get.data.doc));
+    const put = await s.client.put('/api/workspaces/acme', { revision: get.data.revision, doc });
+    assert.equal(put.status, 200, 'the admin PUT after a stored null/primitive roster does not 500');
+    let stored = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(get.data.id)).doc);
+    assert.ok(Array.isArray(stored.data.members), 'the persisted roster is an array');
+    assert.ok(
+      stored.data.members.every(m => m && typeof m === 'object'),
+      `no null/string/number entry persisted (got ${JSON.stringify(stored.data.members)})`,
+    );
+    assert.equal(stored.data.members.find(m => m?.id === 'm_doc')?.c, '#ABCDEF', 'the object entry survives with its valid colour');
+    /* A junk-member PUT persists only object entries too. */
+    const fresh = await s.client.get('/api/workspaces/acme');
+    assert.equal(fresh.status, 200);
+    const doc2 = JSON.parse(JSON.stringify(fresh.data.doc));
+    doc2.data.members = [null, 'x', 7];
+    const put2 = await s.client.put('/api/workspaces/acme', { revision: fresh.data.revision, doc2 });
+    assert.equal(put2.status, 200, 'a junk-member PUT completes');
+    stored = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(fresh.data.id)).doc);
+    assert.ok(Array.isArray(stored.data.members), 'the persisted roster is an array after the junk PUT');
+    assert.ok(
+      stored.data.members.every(m => m && typeof m === 'object'),
+      `junk PUT persists no null/string/number entry (got ${JSON.stringify(stored.data.members)})`,
+    );
+  } finally {
+    await server.stop();
   }
 });
 

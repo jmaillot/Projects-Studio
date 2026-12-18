@@ -6,7 +6,15 @@ findings:
   - id: WR-01
     severity: warning
     disposition: open
-    title: "Test-send route enqueues the delivery outside the serialized chain — a queued pass can steal and deliver it with production fetch/clock"
+    title: "CR-03 archive write guard still scoped to `.planning/milestones/v3.24-phases` in `lane-runner.mjs` — sibling/future milestone write targets are accepted"
+  - id: IN-01
+    severity: info
+    disposition: open
+    title: "Dead `!result` guard in the test-send route"
+  - id: IN-02
+    severity: info
+    disposition: open
+    title: "Fail-closed `ls-files -v` refusal also rejects legitimate sparse-checkout `skip-worktree` entries"
   - id: WR-02
     severity: warning
     disposition: open
@@ -15,14 +23,6 @@ findings:
     severity: warning
     disposition: open
     title: "CR-03 archive guard only covers `.planning/milestones/v3.24-phases`, not `.planning/milestones/` as documented"
-  - id: IN-01
-    severity: info
-    disposition: open
-    title: "Test-send route now blocks the HTTP response behind an unbounded pass drain, and `atMs` is captured before the wait"
-  - id: IN-02
-    severity: info
-    disposition: open
-    title: "Gitignored files outside `.planning` remain outside the identity binding"
   - id: CR-01
     severity: critical
     disposition: open
@@ -41,7 +41,7 @@ findings:
     title: "NV7 overlap/FIFO tests establish \"pass A is in flight\" with a 200 ms `sleep` — ordering race under load"
 open: 9
 total: 9
-recorded: 2026-12-18T22:17:30.349Z
+recorded: 2026-12-18T23:36:15.584Z
 ---
 
 # Phase 194: Code Review Disposition
@@ -49,10 +49,10 @@ recorded: 2026-12-18T22:17:30.349Z
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
 | WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
-| WR-03 | warning | open | - |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
+| WR-02 | warning | open | - (not in the current review) |
+| WR-03 | warning | open | - (not in the current review) |
 | CR-01 | critical | open | - (not in the current review) |
 | WR-04 | warning | open | - (not in the current review) |
 | WR-05 | warning | open | - (not in the current review) |

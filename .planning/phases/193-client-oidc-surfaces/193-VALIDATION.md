@@ -3,9 +3,9 @@ phase: "193"
 slug: "client-oidc-surfaces"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-18"
 ---
 
@@ -42,15 +42,15 @@ created: "2026-12-18"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 193-01-T1 | 193-01 | 1 | NV3 | T-193-01 | Admin doc PUT with malicious member `c` stores/serves a safe 6-hex colour; payload absent from stored doc | integration (real server + SQLite) | `node --test test/nv3-member-color.test.mjs` | ❌ W0 | ⬜ pending |
-| 193-01-T1 | 193-01 | 1 | NV3 | T-193-01 | Pre-poisoned stored doc is healed on GET (read funnel) | integration (raw DB seed + GET) | `node --test test/nv3-member-color.test.mjs` | ❌ W0 | ⬜ pending |
-| 193-01-T1 | 193-01 | 1 | NV3 | T-193-01 | Client `av()` emits no attribute breakout/markup for malicious `c` and escapes initials | unit (real browser module import) | `node --test test/nv3-member-color.test.mjs` | ❌ W0 | ⬜ pending |
-| 193-02-T1 | 193-02 | 2 | NV8 | T-193-02 | `OIDC_ENABLED=true` without `APP_URL` refuses boot (exit 1, stderr names both vars) | integration (spawnSync + harness reject) | `node --test test/nv8-oidc-redirect.test.mjs` | ❌ W0 | ⬜ pending |
-| 193-02-T1 | 193-02 | 2 | NV8 | T-193-02 | With `APP_URL` set, forged `Host`/`x-forwarded-host` does not appear in authorize `redirect_uri` | integration (real server, Entra tenant mode) | `node --test test/nv8-oidc-redirect.test.mjs` | ❌ W0 | ⬜ pending |
-| 193-02-T2 | 193-02 | 2 | NV8 | T-193-02 | Existing OIDC flows stay green with `APP_URL` set | integration (existing suites) | `node --test test/oidc-sso.test.mjs test/domain-admission-sso.test.mjs test/groups-sso.test.mjs` | ✅ (update env) | ⬜ pending |
-| 193-03-T3 | 193-03 | 1 | NV8 | T-193-03 | `.env.example` + `DEPLOY.md` + wiki pins still pass after docs edits | doc/static | `node --test test/oidc-docs.test.mjs test/wiki-validation-134.test.mjs test/wiki-phase-gate.test.mjs test/notif-email-link.test.mjs` | ✅ | ⬜ pending |
-| 193-01-T1, 193-01-T2 | 193-01 | 1 | NV3 | T-193-01 | `helpers.js` stays i18n-clean; no new `data-a`/`data-v` sites | unit pins | `node --test test/i18n-ui-helpers.test.mjs test/i18n-shell.test.mjs` | ✅ | ⬜ pending |
-| 193-01-T2, 193-02-T2 | 193-01, 193-02 | 2 | NV3/NV8 | T-193-01, T-193-02 | Production build (i18n scan + vite build) exits 0 with edited `server.js` and bundled `src/ui/helpers.js` | build gate (ROADMAP SC4) | `npm run build` | ✅ | ⬜ pending |
+| 193-01-T1 | 193-01 | 1 | NV3 | T-193-01 | Admin doc PUT with malicious member `c` stores/serves a safe 6-hex colour; payload absent from stored doc | integration (real server + SQLite) | `node --test test/nv3-member-color.test.mjs` | ✅ | ✅ green |
+| 193-01-T1 | 193-01 | 1 | NV3 | T-193-01 | Pre-poisoned stored doc is healed on GET (read funnel) | integration (raw DB seed + GET) | `node --test test/nv3-member-color.test.mjs` | ✅ | ✅ green |
+| 193-01-T1 | 193-01 | 1 | NV3 | T-193-01 | Client `av()` emits no attribute breakout/markup for malicious `c` and escapes initials | unit (real browser module import) | `node --test test/nv3-member-color.test.mjs` | ✅ | ✅ green |
+| 193-02-T1 | 193-02 | 2 | NV8 | T-193-02 | `OIDC_ENABLED=true` without `APP_URL` refuses boot (exit 1, stderr names both vars) | integration (spawnSync + harness reject) | `node --test test/nv8-oidc-redirect.test.mjs` | ✅ | ✅ green |
+| 193-02-T1 | 193-02 | 2 | NV8 | T-193-02 | With `APP_URL` set, forged `Host`/`x-forwarded-host` does not appear in authorize `redirect_uri` | integration (real server, Entra tenant mode) | `node --test test/nv8-oidc-redirect.test.mjs` | ✅ | ✅ green |
+| 193-02-T2 | 193-02 | 2 | NV8 | T-193-02 | Existing OIDC flows stay green with `APP_URL` set | integration (existing suites) | `node --test test/oidc-sso.test.mjs test/domain-admission-sso.test.mjs test/groups-sso.test.mjs` | ✅ | ✅ green |
+| 193-03-T3 | 193-03 | 1 | NV8 | T-193-03 | `.env.example` + `DEPLOY.md` + wiki pins still pass after docs edits | doc/static | `node --test test/oidc-docs.test.mjs test/wiki-validation-134.test.mjs test/wiki-phase-gate.test.mjs test/notif-email-link.test.mjs` | ✅ | ✅ green |
+| 193-01-T1, 193-01-T2 | 193-01 | 1 | NV3 | T-193-01 | `helpers.js` stays i18n-clean; no new `data-a`/`data-v` sites | unit pins | `node --test test/i18n-ui-helpers.test.mjs test/i18n-shell.test.mjs` | ✅ | ✅ green |
+| 193-01-T2, 193-02-T2 | 193-01, 193-02 | 2 | NV3/NV8 | T-193-01, T-193-02 | Production build (i18n scan + vite build) exits 0 with edited `server.js` and bundled `src/ui/helpers.js` | build gate (ROADMAP SC4) | `npm run build` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -58,10 +58,10 @@ created: "2026-12-18"
 
 ## Wave 0 Requirements
 
-- [ ] `test/nv3-member-color.test.mjs` — NEW; covers NV3 server write normalisation, server read-heal, and client `av()` output (must be RED on HEAD).
-- [ ] `test/nv8-oidc-redirect.test.mjs` — NEW; covers NV8 boot refusal without `APP_URL` and forged-host positive control (must be RED on HEAD).
-- [ ] Existing OIDC suites (`test/oidc-sso.test.mjs`, `test/domain-admission-sso.test.mjs`, `test/groups-sso.test.mjs`) need `APP_URL` in their env helpers in the same wave as the boot gate.
-- [ ] No framework install needed (`node:test` built in); no shared fixture changes expected.
+- [x] `test/nv3-member-color.test.mjs` — NEW; covers NV3 server write normalisation, server read-heal, and client `av()` output (must be RED on HEAD).
+- [x] `test/nv8-oidc-redirect.test.mjs` — NEW; covers NV8 boot refusal without `APP_URL` and forged-host positive control (must be RED on HEAD).
+- [x] Existing OIDC suites (`test/oidc-sso.test.mjs`, `test/domain-admission-sso.test.mjs`, `test/groups-sso.test.mjs`) need `APP_URL` in their env helpers in the same wave as the boot gate.
+- [x] No framework install needed (`node:test` built in); no shared fixture changes expected.
 
 ---
 
@@ -77,11 +77,23 @@ created: "2026-12-18"
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 180s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 180s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved 2026-12-18
+
+---
+
+## Validation Audit 2026-12-18
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+All NV3/NV8 requirements are covered by the new suites (`test/nv3-member-color.test.mjs`, `test/nv8-oidc-redirect.test.mjs`) and the existing OIDC/doc/i18n pin suites — targeted run today: 13/13 + 109/109 + 112/112 pass; full `npm test` 3845/3887 pass with 1 pre-existing unrelated failure (`test/release-identity.test.mjs` CHANGELOG relative link); `npm run build` exits 0. No manual-only gaps remain.

@@ -460,21 +460,21 @@ test('compose defaults TRUST_PROXY to false (explicit opt-in, NV2)', () => {
 
 **If this table is empty:** not the case — A1/A2/A3 above are `[ASSUMED]` (design/regression-risk assumptions, not verified facts).
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Should `login-ip` stage-1 budget be re-sized after hop-aware identity?**
    - What we know: `login-ip|${clientIp(req)}` is 50/15 min (`server.js:8957`), sized for NAT/shared egress per the in-code comment; account stage remains 10/5 min.
    - What's unclear: Whether hop-aware resolution changes behavior for single-proxy deployments (it does not for valid single-value XFF or Traefik append: right-most = client as before docs claimed); only multi-hop chains change.
-   - Recommendation: Keep budgets unchanged — NV5 is about identity resolution, not thresholds; no test changes.
+   - RESOLVED: Keep budgets unchanged — NV5 is about identity resolution, not thresholds; no test changes.
 
 2. **Should `2fa/enable` and `2fa/factors/enable` share one account key (`2fa-verify-acct|user.id`)?**
    - What we know: both routes already share the exact same `2fa-verify|${clientIp(req)}|${user.email}` key (`server.js:9576`, `9825`) and both expire pending stages; a user has both routes only in distinct flows (first factor vs additional factor).
    - What's unclear: nothing functionally blocking; sharing keeps the existing budget semantics.
-   - Recommendation: Share the key.
+   - RESOLVED: Share the key (`2fa-verify-acct|user.id`) across both enable routes.
 
 3. **Does the repo want `TRUST_PROXY_HOPS` listed in `docker-compose.yml` `environment:`?**
    - What we know: `env_file: .env` passes all `.env` variables (`docker-compose.yml:43-46`); code default is 1; `environment:` entries override `env_file`.
-   - Recommendation: Do not add an `environment:` entry (minimal diff); document `TRUST_PROXY_HOPS=1` in `.env.example`. If added, use `${TRUST_PROXY_HOPS:-1}`.
+   - RESOLVED: Do not add an `environment:` entry (minimal diff); document `TRUST_PROXY_HOPS=1` in `.env.example`. If added, use `${TRUST_PROXY_HOPS:-1}`.
 
 ## Environment Availability
 

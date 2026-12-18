@@ -340,6 +340,13 @@ from the request's Host header — a hostile Host header would email invites poi
 attacker's domain. The server refuses to start in that configuration (exit 1, a message
 naming both variables); set `APP_URL` or unset `SMTP_HOST`.
 
+`APP_URL` is **mandatory** under OIDC as well: as soon as `OIDC_ENABLED=true`, the OIDC
+`redirect_uri` is `${APP_URL}/api/auth/oidc/callback`. Without `APP_URL` that base would
+come from the request's `Host`/`X-Forwarded-Host` header — a hostile header could point
+the OAuth callback at an attacker's domain. The server refuses to start in that
+configuration (exit 1, a message naming both `OIDC_ENABLED` and `APP_URL`); set
+`APP_URL` or disable OIDC.
+
 `SEED_DATA=false` creates a workspace with no sample projects, tasks, comments or activity —
 just your admin account (the default team categories are created on first use). It only
 applies when the database is first created; on an existing install:
@@ -664,10 +671,12 @@ IdP detail (see the no-UI-disclosure rule).
 `prompt=select_account` is hardcoded in the authorize request for every mode — harmless
 on Google and Authentik, kept to preserve Entra byte-identity.
 
-Each recipe below follows the same six steps. The redirect URI is always the exact
-origin you type plus `/api/auth/oidc/callback`; `http://localhost:<port>` and
-`http://127.0.0.1:<port>` are **different** allowlist strings, and `APP_URL` overrides
-the request host (`appBase`) when set.
+Each recipe below follows the same six steps. `APP_URL` is mandatory whenever
+`OIDC_ENABLED=true` — the boot refuses to start without it — and the redirect URI must
+be the exact `${APP_URL}/api/auth/oidc/callback` when `APP_URL` is set. The redirect
+URI is always the exact origin you type plus `/api/auth/oidc/callback`;
+`http://localhost:<port>` and `http://127.0.0.1:<port>` are **different** allowlist
+strings, and `APP_URL` overrides the request host (`appBase`) when set.
 
 ##### Google
 

@@ -4322,7 +4322,32 @@ async function deliverWebhook(d, atMs, fetchFn, lookup) {
  * attempts without network or real timers. Starts with the D-07 retention
  * purge, then drains due rows. Fail-absent: resolves even when every
  * delivery throws. */
-async function runWebhookDeliveryPass({ now: at, fetch: fetchFn, lookup } = {}) {
+/* NV7 (Phase 194): passes are SERIALIZED on a module-level promise chain,
+   mirroring runEmailDeliveryPass / emailDeliveryChain. While pass A holds a
+   fetch mid-flight, the row's status is still pending/failed — a second
+   concurrent pass (post-commit kick, 30 s tick, test route) re-selects the
+   row and re-claims it via the guarded attempt bump, double-sending. Chaining
+   passes FIFO closes that window without a lease column or schema change
+   (documented deployment is single-instance — docs/DEPLOY.md). The
+   rejection-suppressing tail keeps a failed pass from poisoning later
+   queued passes; every caller still gets its own full drain. */
+let webhookDeliveryChain = Promise.resolve();
+async function runWebhookDeliveryPass(opts = {}) {
+  const run = webhookDeliveryChain.then(() => runWebhookDeliveryPassNow(opts));
+  webhookDeliveryChain = run.then(
+    () => {},
+    () => {},
+  );
+  return run;
+}
+
+/*
+ * One delivery pass over webhook_deliveries. Injectable clock (`now`, an
+ * epoch-ms number or Date), fetch and DNS lookup — the test harness drives
+ * attempts without network or real timers. Starts with the D-07 retention
+ * purge, then drains due rows. Fail-absent: resolves even when every
+ * delivery throws. */
+async function runWebhookDeliveryPassNow({ now: at, fetch: fetchFn, lookup } = {}) {
   const atMs = at instanceof Date ? at.getTime() : Number.isFinite(at) ? at : now();
   const tally = { purged: 0, due: 0, delivered: 0, failed: 0, dead: 0, skipped: 0 };
   try {

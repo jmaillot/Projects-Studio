@@ -107,7 +107,7 @@ test('NV7 delayed fetch: a second concurrent pass cannot re-claim or double-send
   assert.ok(bElapsed >= 500, `pass B stayed queued until pass A's fetch finished (${bElapsed} ms >= 500)`);
   const row = deliveryRow('d-overlap');
   assert.equal(row.status, 'delivered');
-  assert.equal(row.attempt, 1, 'the first claimant\'s attempt write is the only one');
+  assert.equal(row.attempt, 1, "the first claimant's attempt write is the only one");
   assert.equal(row.delivered_at, NOW);
   assert.equal(row.last_status_code, 200);
   assert.equal(row.last_error, '');

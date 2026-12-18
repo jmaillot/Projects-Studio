@@ -455,8 +455,11 @@ test('accountExists maps the signup race: createUser wraps its insert in the TOC
 
 /* The login throttle keys on clientIp(); without the opt-in that is the socket address,
    so rotating X-Forwarded-For per request changes nothing — the 11th attempt is 429.
-   With the opt-in (the documented behind-proxy posture), each rotated header is a
-   different key and the throttle never trips in 11 attempts. */
+   With the opt-in (the documented behind-proxy posture), a single-value rotating
+   header still simulates distinct addresses — hop-aware clientIp (phase 192) with
+   the default TRUST_PROXY_HOPS=1 resolves a single element to that address. But the
+   11th attempt is a 429 either way: the login account-bound stage (login-acct|...,
+   phase 187) trips even while X-Forwarded-For rotates. */
 test('without the TRUST_PROXY opt-in, rotating X-Forwarded-For no longer escapes the login throttle (WR-03)', async () => {
   const server = await startServer({ env: { TRUST_PROXY: 'false' } });
   try {

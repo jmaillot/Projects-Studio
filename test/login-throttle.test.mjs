@@ -7,6 +7,9 @@
    clears neither counter) is pinned by test.
    TRUST_PROXY=true is set per server so X-Forwarded-For simulates distinct
    client IPs deterministically (clientIp only honors XFF behind TRUST_PROXY).
+   A single-value X-Forwarded-For resolves to that value under hop-aware
+   clientIp (phase 192) with the default hop count of 1 (TRUST_PROXY_HOPS
+   defaults to 1), so this harness is unchanged.
    Each test boots its own server process: the throttle map is in-memory, so
    isolation requires a fresh process per budget scenario. */
 import assert from 'node:assert/strict';

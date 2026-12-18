@@ -44,7 +44,7 @@ after(async () => {
   await new Promise(resolve => mockIdp.close(resolve));
 });
 
-const oidcEnv = () => ({ OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer });
+const oidcEnv = () => ({ OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer, APP_URL: 'https://app.test' });
 
 /* Phase 142 (D-09): entra-mode env — the entra selector (OIDC_TENANT_ID, no
    OIDC_ISSUER_URL) plus the test-only discovery-shim wiring (env-gated
@@ -54,6 +54,7 @@ const ENTRA_ISSUER = 'https://login.microsoftonline.com/t-1/v2.0';
 const SHIM_URL = new URL('./helpers/entra-disco-shim.mjs', import.meta.url).href;
 const oidcEntraEnv = () => ({
   OIDC_ENABLED: 'true',
+  APP_URL: 'https://app.test',
   OIDC_CLIENT_ID: 'cid',
   OIDC_CLIENT_SECRET: 'sec',
   OIDC_TENANT_ID: 't-1',

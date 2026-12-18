@@ -38,6 +38,7 @@ before(async () => {
   server = await startServer({
     env: {
       OIDC_ENABLED: 'true',
+      APP_URL: 'https://app.test',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
       OIDC_ISSUER_URL: idp.issuer,
@@ -67,7 +68,9 @@ test('the happy path: start → authorize URL → callback → session (SSO-01)'
   const q = queryOf(location);
   assert.equal(q.get('client_id'), 'cid');
   assert.equal(q.get('response_type'), 'code');
-  assert.equal(q.get('redirect_uri'), `${server.base}/api/auth/oidc/callback`);
+  /* NV8: the stored flow.redirectUri derives from APP_URL (mandatory under OIDC
+     since the NV8 boot gate), never from the request host. */
+  assert.equal(q.get('redirect_uri'), 'https://app.test/api/auth/oidc/callback');
   assert.equal(q.get('response_mode'), 'query');
   assert.equal(q.get('scope'), 'openid profile email');
   assert.equal(q.get('code_challenge_method'), 'S256');
@@ -132,7 +135,7 @@ let matrixServer = null;
 async function freshMatrixServer() {
   if (matrixServer) await matrixServer.stop();
   matrixServer = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer },
+    env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer, APP_URL: 'https://app.test' },
   });
   return matrixServer;
 }
@@ -416,6 +419,7 @@ async function freshCertServer() {
   return startServer({
     env: {
       OIDC_ENABLED: 'true',
+      APP_URL: 'https://app.test',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_CERT: FIXTURE_CERT,
       OIDC_CLIENT_KEY: FIXTURE_KEY,
@@ -563,6 +567,7 @@ test('SSO-05: a TOTP-enrolled account authenticating via SSO gets the challenge,
   tfaServer = await startServer({
     env: {
       OIDC_ENABLED: 'true',
+      APP_URL: 'https://app.test',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
       OIDC_ISSUER_URL: idp.issuer,
@@ -707,7 +712,7 @@ function seedInvite(db, email, role, { expired = false, teams = null, scope = nu
 
 test('SSO-07/D-06: a first-login SSO user with exactly one pending invite gets it auto-accepted', async () => {
   inviteServer = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer },
+    env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer, APP_URL: 'https://app.test' },
   });
   withDb(inviteServer.dbPath, db => seedInvite(db, 'invite.one@example.com', 'viewer', { teams: '["t-1"]', scope: '{"projects":["p-1"]}' }));
 
@@ -883,7 +888,7 @@ for (const [label, env] of GATING_ROWS) {
    server.js wires in (D-130-9). */
 test('gating: pkce mode (tenant + client id, NO credential vars) → SSO enabled, start redirects to the IdP (D-130-1)', async () => {
   const pkce = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid' },
+    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', APP_URL: 'https://app.test' },
   });
   try {
     const start = await nav(pkce.base, '/api/auth/oidc/start');
@@ -906,10 +911,10 @@ test('gating: pkce mode (tenant + client id, NO credential vars) → SSO enabled
 test('gating: /api/config carries the boot-derived oidcIdp enum (null disabled, entra tenant, generic issuer) (Phase 142/D-03)', async () => {
   const disabled = await startServer({ env: {} });
   const entra = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid' },
+    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', APP_URL: 'https://app.test' },
   });
   const generic = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: 'https://idp.example.com' },
+    env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: 'https://idp.example.com', APP_URL: 'https://app.test' },
   });
   try {
     for (const [srv, expected] of [
@@ -939,7 +944,7 @@ test('gating: /api/config carries the boot-derived oidcIdp enum (null disabled, 
 test('gating: anonymous /api/config carries the boot-derived oidcMode enum (null disabled, pkce enabled) and no credential field (D-133-3/D-133-4)', async () => {
   const disabled = await startServer({ env: {} });
   const pkceSrv = await startServer({
-    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid' },
+    env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', OIDC_CLIENT_ID: 'cid', APP_URL: 'https://app.test' },
   });
   try {
     for (const [srv, expected] of [
@@ -973,6 +978,7 @@ test('SSO-06 config row: oidcSsoOnly tracks the env when SSO is enabled', async 
   const sso = await startServer({
     env: {
       OIDC_ENABLED: 'true',
+      APP_URL: 'https://app.test',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
       OIDC_ISSUER_URL: idp.issuer,
@@ -992,6 +998,7 @@ test('SSO-06/D-07: /api/auth/login under SSO-only answers a bare 404 notFound �
   const sso = await startServer({
     env: {
       OIDC_ENABLED: 'true',
+      APP_URL: 'https://app.test',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
       OIDC_ISSUER_URL: idp.issuer,
@@ -1025,6 +1032,7 @@ test('SSO-06/Pitfall-6 coherence: tfa/login, logout and me stay functional under
   const sso = await startServer({
     env: {
       OIDC_ENABLED: 'true',
+      APP_URL: 'https://app.test',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
       OIDC_ISSUER_URL: idp.issuer,
@@ -1057,6 +1065,7 @@ test('SSO-06: signup remains governed by the existing ALLOW_SIGNUP flag (no new 
   const sso = await startServer({
     env: {
       OIDC_ENABLED: 'true',
+      APP_URL: 'https://app.test',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
       OIDC_ISSUER_URL: idp.issuer,
@@ -1077,7 +1086,7 @@ test('SSO-06/D-08: SSO-only is REVERSIBLE — clearing the flag reopens password
   const boot = extra =>
     startServer({
       dataDir: dir,
-      env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer, ...extra },
+      env: { OIDC_ENABLED: 'true', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 'sec', OIDC_ISSUER_URL: idp.issuer, APP_URL: 'https://app.test', ...extra },
     });
   const first = await boot({ OIDC_SSO_ONLY: 'true' });
   try {
@@ -1127,6 +1136,7 @@ test('a flow entry older than the TTL is rejected at the callback even though st
   const srv = await startServer({
     env: {
       OIDC_ENABLED: 'true',
+      APP_URL: 'https://app.test',
       OIDC_CLIENT_ID: 'cid',
       OIDC_CLIENT_SECRET: 'sec',
       OIDC_ISSUER_URL: idp.issuer,
@@ -1207,6 +1217,7 @@ function resetIdpCaptures() {
    module-load-time constant would freeze idp.issuer as null. */
 const FSV_ENV = {
   OIDC_ENABLED: 'true',
+  APP_URL: 'https://app.test',
   OIDC_CLIENT_ID: 'cid',
 };
 

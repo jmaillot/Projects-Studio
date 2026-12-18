@@ -72,3 +72,47 @@ test('NV8 positive control: APP_URL pins redirect_uri and ignores a forged x-for
     await server.stop();
   }
 });
+
+test('NV8 gate placement and variable naming: OIDC gate sits after the WR-04 MAILER gate and before server.listen', () => {
+  /* server.js cannot be imported by a test (it boots on load) — house static-
+     extraction pattern (cf. test/notif-email-link.test.mjs). The listener is
+     anchored as `server.listen(PORT` because a comment higher in the file also
+     mentions "server.listen()". */
+  const source = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  const mailerIdx = source.indexOf('if (MAILER.enabled && !APP_URL)');
+  const oidcIdx = source.indexOf('if (OIDC.enabled && !APP_URL)');
+  const listenIdx = source.indexOf('server.listen(PORT');
+  assert.ok(mailerIdx !== -1, 'the WR-04 MAILER boot gate moved');
+  assert.ok(oidcIdx !== -1, 'the NV8 OIDC boot gate is missing');
+  assert.ok(listenIdx !== -1, 'server.listen moved');
+  assert.ok(oidcIdx > mailerIdx, 'the OIDC gate must sit AFTER the WR-04 MAILER gate');
+  assert.ok(mailerIdx < listenIdx, 'the WR-04 gate stays before server.listen');
+  assert.ok(oidcIdx < listenIdx, 'the OIDC gate must fire BEFORE server.listen opens the port');
+  /* The gate block, from its `if` through the following process.exit(1), must
+     name both variables so the operator's stderr stays grep-able. */
+  const exitIdx = source.indexOf('process.exit(1)', oidcIdx);
+  assert.ok(exitIdx !== -1, 'the OIDC gate lost its fail-closed exit');
+  const gate = source.slice(oidcIdx, exitIdx + 'process.exit(1)'.length);
+  assert.match(gate, /process\.exit\(1\)/, 'the gate block keeps its process.exit(1)');
+  assert.match(gate, /OIDC_ENABLED/, 'the refusal names OIDC_ENABLED');
+  assert.match(gate, /APP_URL/, 'the refusal names APP_URL');
+});
+
+test('NV8 gate does not fire when OIDC is disabled or incomplete', async () => {
+  /* Disabled flag and incomplete config (tenant but no client id →
+     OIDC.enabled false) must both boot with APP_URL unset — the gate is
+     keyed on OIDC.enabled, never on OIDC_ENABLED alone. */
+  const disabled = await startServer({ env: { APP_URL: undefined } });
+  const incomplete = await startServer({ env: { OIDC_ENABLED: 'true', OIDC_TENANT_ID: 't-1', APP_URL: undefined } });
+  try {
+    for (const srv of [disabled, incomplete]) {
+      const res = await fetch(`${srv.base}/api/config`);
+      assert.equal(res.status, 200, 'the boot is not refused');
+      const body = await res.json();
+      assert.equal(body.oidcEnabled, false, 'OIDC stays disabled');
+    }
+  } finally {
+    await disabled.stop();
+    await incomplete.stop();
+  }
+});

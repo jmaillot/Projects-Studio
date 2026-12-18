@@ -16,6 +16,7 @@
    ===================================================================== */
 import fs from 'node:fs';
 import path from 'node:path';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { DatabaseSync } from 'node:sqlite';
 import { foldForSearch } from './search-terms.mjs';
 
@@ -650,16 +651,26 @@ function sqliteRows(row) {
   // both backends surface identical row shapes.
   return row ? { ...row } : undefined;
 }
+/* Phase 191 (NV1, T-191-01/T-191-02): module-level get/all/run inside a pg
+   db.tx body must join the CHECKED-OUT transaction client, not ride pool.query
+   (which autocommits outside the transaction and lets concurrent transactions
+   interleave). The ambient client is an AsyncLocalStorage — NEVER a
+   module-global variable (concurrent requests would cross-route onto each
+   other's client). pgTx enters the store for its callback only; the checked-out
+   client stays owned by pgTx and is released in finally. */
+const txClient = new AsyncLocalStorage();
+const ambientQuery = (sql, params) => (txClient.getStore() ?? pool).query(pgRewrite(sql), params);
+
 async function pgGet(sql, params) {
-  const { rows } = await pool.query(pgRewrite(sql), params);
+  const { rows } = await ambientQuery(sql, params);
   return rows[0];
 }
 async function pgAll(sql, params) {
-  const { rows } = await pool.query(pgRewrite(sql), params);
+  const { rows } = await ambientQuery(sql, params);
   return rows;
 }
 async function pgRun(sql, params) {
-  const res = await pool.query(pgRewrite(sql), params);
+  const res = await ambientQuery(sql, params);
   return { changes: res.rowCount }; // Pitfall 2: { changes } contract on BOTH backends
 }
 function sqliteRun(sql, params) {
@@ -740,7 +751,7 @@ async function pgTx(fn) {
         all: async (sql, params) => (await client.query(pgRewrite(sql), params)).rows,
         run: async (sql, params) => ({ changes: (await client.query(pgRewrite(sql), params)).rowCount }),
       };
-      const out = await fn(scope);
+      const out = await txClient.run(client, () => fn(scope));
       await client.query('commit');
       return out;
     } catch (err) {

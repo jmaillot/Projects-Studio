@@ -89,7 +89,7 @@ export async function startLivePg() {
     ]);
   } catch (err) {
     await stop();
-    throw new Error(`live pg harness: docker run failed (code=${err.code ?? 'NOSPAWN'})`);
+    throw new Error(`live pg harness: docker run failed (code=${err.code ?? 'NOSPAWN'})`, { cause: err });
   }
   if (!started.stdout.trim()) {
     await stop();
@@ -107,7 +107,7 @@ export async function startLivePg() {
     } catch (err) {
       if (Date.now() >= deadline) {
         await stop();
-        throw new Error(`live pg harness: readiness timeout (code=${err.code ?? 'NOREADY'})`);
+        throw new Error(`live pg harness: readiness timeout (code=${err.code ?? 'NOREADY'})`, { cause: err });
       }
       await new Promise(resolve => setTimeout(resolve, READINESS_INTERVAL_MS));
     }

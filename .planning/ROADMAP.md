@@ -13,7 +13,7 @@
 - [x] **Phase 191: PostgreSQL Transaction Semantics** - live-local-Postgres verdicts for NV1 (db.tx facade-bypass atomicity) and NV6 (doc-PUT revision-guard atomicity) with a reusable disposable-container harness (completed 2026-12-18)
 - [x] **Phase 192: Proxy & Client Identity** - NV2 (compose TRUST_PROXY default + docs) and NV5 (X-Forwarded-For throttle evasion under TRUST_PROXY) (completed 2026-12-18)
 - [x] **Phase 193: Client & OIDC Surfaces** - NV3 (member-color avatar style injection) and NV8 (OIDC redirect_uri derivation when APP_URL is unset) (completed 2026-12-18)
-- [ ] **Phase 194: Delivery & Tooling Integrity** - NV4 (qualification gate sealed-candidate tree binding) and NV7 (webhook delivery claim-overlap double-send)
+- [x] **Phase 194: Delivery & Tooling Integrity** - NV4 (qualification gate sealed-candidate tree binding) and NV7 (webhook delivery claim-overlap double-send) (completed 2026-12-19)
 - [ ] **Phase 195: CI Supply-Chain Pinning** - pin every GitHub Actions reference to a full 40-hex commit SHA, add the pinning guard test, close the 26 semgrep accepted-risk rows
 - [ ] **Phase 196: Campaign Close** - 8-row verdict ledger (NV1–NV8 terminal, none needs-validation), integrated gate, code-review disposition, release sequence
 
@@ -44,7 +44,12 @@
   - [x] 193-03-PLAN.md — APP_URL mandatory under OIDC_ENABLED in .env.example, DEPLOY.md, EN/FR wiki SSO pages + doc pins
   - [x] 193-04-PLAN.md — Gap closure: NV3 malformed roster tolerance (mem/av guards, write-funnel drop non-objects, read-funnel pass-through, red-first tests)
 - Phase 194: Delivery & Tooling Integrity
-  - [ ] TBD — plans created by `/gsd-plan-phase 194`
+  - [x] 194-01-PLAN.md — NV4 qualification gate executed-tree binding to the sealed candidate identity
+  - [x] 194-02-PLAN.md — NV7 webhook delivery pass serialization (claim-overlap double-send)
+  - [x] 194-03-PLAN.md — NV4 fail-closed seal binding gap closure
+  - [x] 194-04-PLAN.md — NV7 test-send route serialization gap closure
+  - [x] 194-05-PLAN.md — NV4 config/index-flag drift guards, archive-guard scope, trust-boundary docs
+  - [x] 194-06-PLAN.md — NV7 test-send route in-unit enqueue/read/clock/delivery
 - Phase 195: CI Supply-Chain Pinning
   - [ ] TBD — plans created by `/gsd-plan-phase 195`
 - Phase 196: Campaign Close
@@ -104,7 +109,7 @@
   3. Every fixed lead ships with a named regression test that fails without the fix, demonstrated red-then-green and recorded in the phase summary (or the accepted-risk rationale cites the observed evidence).
   4. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0; no lead remains `needs-validation`.
 
-**Plans:** 6/6 plans executed (194-05, 194-06 gap closure pending)
+**Plans:** 6/6 plans complete (194-05, 194-06 gap closure)
 - [x] 194-03-PLAN.md
 - [x] 194-04-PLAN.md
 - [x] 194-05-PLAN.md — NV4 config/index-flag drift guards, archive-guard scope, trust-boundary docs
@@ -151,7 +156,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 | 191. PostgreSQL Transaction Semantics | 2/2 | Complete    | 2026-12-18 |
 | 192. Proxy & Client Identity | 3/3 | Complete    | 2026-12-18 |
 | 193. Client & OIDC Surfaces | 4/4 | Complete    | 2026-12-18 |
-| 194. Delivery & Tooling Integrity | 6/6 | In Progress|  |
+| 194. Delivery & Tooling Integrity | 6/6 | Complete    | 2026-12-19 |
 | 195. CI Supply-Chain Pinning | 0/TBD | Not started | - |
 | 196. Campaign Close | 0/TBD | Not started | - |
 

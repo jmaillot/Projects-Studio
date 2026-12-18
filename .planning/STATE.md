@@ -2,39 +2,40 @@
 gsd_state_version: "1.0"
 milestone: v3.31
 milestone_name: Needs-Validation Verdicts
-current_phase: 194
-current_phase_name: Delivery & Tooling Integrity
-status: executing
-stopped_at: Completed 194-06-PLAN.md
-last_updated: "2026-12-18T23:18:22.352Z"
+current_phase: 195
+current_phase_name: CI Supply-Chain Pinning
+status: planning
+stopped_at: Phase 194 complete, ready to plan Phase 195
+last_updated: "2026-12-18T23:58:34.622Z"
 last_activity: 2026-12-19
-last_activity_desc: Phase 194 execution started
-state_head: f89930cf911fe8d96451f6bed90d04e77af12e92
+last_activity_desc: Phase 194 complete, transitioned to Phase 195
+state_head: fa02c48e03417b7105d63f949558a5609ecfabdd
 progress:
   total_phases: 6
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 15
-  completed_plans: 14
+  completed_plans: 15
+  percent: 67
 ---
 
 # STATE.md
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-18)
+See: .planning/PROJECT.md (updated 2026-12-19)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 194 — Delivery & Tooling Integrity
+**Current focus:** Phase 195 — CI Supply-Chain Pinning
 
 ## Current Position
 
-Phase: 194 (Delivery & Tooling Integrity) — EXECUTING
-Plan: 4 of 6
-Status: Ready to execute
-Last activity: 2026-12-19 — Phase 194 execution started
+Phase: 195 — CI Supply-Chain Pinning
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-19 — Phase 194 complete, transitioned to Phase 195
 
-Progress: [█████░░░░░] 50%
+Progress: [███████░░░] 67%
 
 ## Milestone Phases
 
@@ -43,7 +44,7 @@ Progress: [█████░░░░░] 50%
 | 191 | PostgreSQL transaction semantics — reusable live-PG harness, NV1 db.tx facade atomicity, NV6 doc-PUT revision guard (live local Postgres container) | NV1, NV6 | Complete 2026-12-18 |
 | 192 | Proxy & client identity — compose TRUST_PROXY default + docs, X-Forwarded-For throttle evasion under TRUST_PROXY | NV2, NV5 | Complete 2026-12-18 |
 | 193 | Client & OIDC surfaces — member-color avatar style injection, OIDC redirect_uri derivation when APP_URL unset | NV3, NV8 | Complete 2026-12-18 |
-| 194 | Delivery & tooling integrity — qualification gate sealed-candidate tree binding, webhook delivery claim-overlap double-send | NV4, NV7 | Pending |
+| 194 | Delivery & tooling integrity — qualification gate sealed-candidate tree binding, webhook delivery claim-overlap double-send | NV4, NV7 | Complete 2026-12-19 |
 | 195 | CI supply-chain pinning — pin all GitHub Actions to 40-hex SHAs, pinning guard test, close 26 semgrep accepted-risk rows | CI-01, CI-02 | Pending |
 | 196 | Campaign close — 8-row verdict ledger NV1–NV8 terminal, integrated gate, code-review disposition, release sequence | CLOSE-01 | Pending |
 
@@ -85,6 +86,14 @@ Progress: [█████░░░░░] 50%
 
 ## Accumulated Context
 
+### Decisions (Phase 194, 2026-12-19)
+
+- NV4: `treeIdentityProblems` binds the executed tree to the sealed candidate (`candidateSha`, `treeSha`, `PINNED_INPUTS` digests, absent/malformed seal refusal) before `runGateCommands`; refusal exits 1 with no child/row, archived seal read-only via `--seal <file>`.
+- NV4 residuals: `git status --porcelain --untracked-files=normal` pinned on argv, `git ls-files -v` refuses `assume-unchanged`/`skip-worktree` tags; CR-03 archive write guard widened to `.planning/milestones/` (reads stay `ARCHIVE_ROOT`); gitignored paths documented as outside the binding.
+- NV7: webhook passes serialized on `webhookDeliveryChain` via `serializeWebhookWork` (rejection-suppressing tail); test-send route runs enqueue, row read, token-gated injectables/clock, `deliverWebhook` and outcome read in ONE serialized unit; serialization-only, no DDL/lease column.
+- NV7 residuals: `delayMs` restricted to token-gated `webhookTestFetch` (finite, clamped 10 s); `/api/internal/webhook-pass` guard unchanged; fire-and-forget post-commit kick and 30 s tick keep `.catch`.
+- Review disposition 0 open: WR-01 sibling `scripts/qualify/lane-runner.mjs` archive guard deferred to Phase 196 ledger; IN-01 dead guard skipped; IN-02 sparse-checkout operator note deferred; UAT 6/6 prohibition checks passed with structural diff evidence.
+
 ### Decisions (Phase 193, 2026-12-18)
 
 - NV3: present invalid member `c` normalises to `#6B7280` on both read (`normalizeDoc`) and write (`docFromClient`) funnels, absent `c` is never injected; client `av()` validates hex and escapes initials, guarded `mem()` rejects id-less/array entries; malformed stored rosters pass through the read funnel unchanged and are dropped on the write roster only.
@@ -111,15 +120,17 @@ Progress: [█████░░░░░] 50%
 
 -
 - 191-01 discovery (pre-existing, out of scope): test/release-identity.test.mjs CHANGELOG-link test fails because archive commit b6cfeef4 moved .planning/v3.30-MILESTONE-AUDIT.md to .planning/milestones/ without updating 3 CHANGELOG links; fix queued in phases/191-postgresql-transaction-semantics/deferred-items.md
+- Phase 194 review residual (deferred to Phase 196 ledger): `scripts/qualify/lane-runner.mjs` still scopes the CR-03 archive write guard to `ARCHIVE_ROOT` instead of `.planning/milestones/`; out of phase-194 delta per plan 194-05 prohibition
+- Phase 194 IN-02 operator note (deferred): the fail-closed `git ls-files -v` refusal also rejects legitimate sparse-checkout `skip-worktree` entries; intentional per 194-05, no guard weakening
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T23:18:21.493Z
-**Stopped at:** Completed 194-06-PLAN.md
+**Last session:** 2026-12-18T23:59:25Z
+**Stopped at:** Phase 194 complete, ready to plan Phase 195
 **Resume file:** None
 
-- **Last action:** Phase 193 verified (27/27 must-haves) and completed; 17 unresolved prohibitions self-verified in Docker (image `projects-studio:phase193-uat`, HTTP write/read/malformed-roster probes 9/9, OIDC boot refusal exit 1, redirect_uri pinned to `APP_URL`, targeted suite 212/212) → UAT 17/17 pass, verification canonicalized to `passed`, phase.complete + transition to Phase 194.
-- **Next action:** Plan Phase 194 (NV4 qualification gate tree binding + NV7 webhook delivery claim overlap) — `/gsd-plan-phase 194`.
+- **Last action:** Phase 194 gap-closure wave 194-05/194-06 executed red-first and verified; re-review 0 critical / 1 warning / 2 info (all dispositioned, 0 open); post-merge gate `npm test` 3917 tests / 3875 pass / 1 pre-existing unrelated `test/release-identity.test.mjs` failure / 41 skipped; verifier 18/18 must-haves; UAT 6/6 prohibition checks pass; verification canonicalized to `passed`, phase.complete + transition to Phase 195.
+- **Next action:** Plan Phase 195 (CI supply-chain pinning + 26 semgrep accepted-risk rows) — `/gsd-plan-phase 195`.
 - **Full context:** `.planning/ROADMAP.md` · `.planning/REQUIREMENTS.md` · `~/security-audit-skill/Projects-Studio/run-1/NEEDS-VALIDATION.md`
 
 ## Performance Metrics
@@ -160,7 +171,6 @@ Progress: [█████░░░░░] 50%
 | Phase 194 P03 | 20m | 2 tasks | 2 files |
 | Phase 194 P04 | 35m | 2 tasks | 2 files |
 | Phase 194 P05 | 20 min | 2 tasks | 2 files |
-| Phase 194 P06 | 25 min | 2 tasks | 2 files |
 | Phase 194 P06 | 25 min | 2 tasks | 2 files |
 
 ## Decisions
@@ -262,4 +272,4 @@ Items acknowledged and deferred at prior milestone closes, still suppressed at t
 
 ## Operator Next Steps
 
-- Continue executing v3.31: run `/gsd-discuss-phase 192` then `/gsd-plan-phase 192`, then 193 → 194 → 195 → 196 (sequential on `main`). Phases 191 complete.
+- Continue executing v3.31: phases 191–194 complete; next run `/gsd-discuss-phase 195` (or `/gsd-plan-phase 195`), then 196 (sequential on `main`).

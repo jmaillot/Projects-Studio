@@ -10,7 +10,7 @@
 
 ## Phases
 
-- [ ] **Phase 191: PostgreSQL Transaction Semantics** - live-local-Postgres verdicts for NV1 (db.tx facade-bypass atomicity) and NV6 (doc-PUT revision-guard atomicity) with a reusable disposable-container harness
+- [x] **Phase 191: PostgreSQL Transaction Semantics** - live-local-Postgres verdicts for NV1 (db.tx facade-bypass atomicity) and NV6 (doc-PUT revision-guard atomicity) with a reusable disposable-container harness (completed 2026-12-18)
 - [ ] **Phase 192: Proxy & Client Identity** - NV2 (compose TRUST_PROXY default + docs) and NV5 (X-Forwarded-For throttle evasion under TRUST_PROXY)
 - [ ] **Phase 193: Client & OIDC Surfaces** - NV3 (member-color avatar style injection) and NV8 (OIDC redirect_uri derivation when APP_URL is unset)
 - [ ] **Phase 194: Delivery & Tooling Integrity** - NV4 (qualification gate sealed-candidate tree binding) and NV7 (webhook delivery claim-overlap double-send)
@@ -59,7 +59,7 @@
   4. Every fixed lead ships with a named regression test that fails without the fix, demonstrated red-then-green and recorded in the phase summary.
   5. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0 on the settled tree; no lead remains `needs-validation`.
 
-**Plans**: 2/2 plans executed (191-01, 191-02)
+**Plans**: 2/2 plans complete (191-01, 191-02)
 
 ### Phase 192: Proxy & Client Identity
 
@@ -135,7 +135,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 191. PostgreSQL Transaction Semantics | 1/2 | In Progress|  |
+| 191. PostgreSQL Transaction Semantics | 2/2 | Complete    | 2026-12-18 |
 | 192. Proxy & Client Identity | 0/TBD | Not started | - |
 | 193. Client & OIDC Surfaces | 0/TBD | Not started | - |
 | 194. Delivery & Tooling Integrity | 0/TBD | Not started | - |

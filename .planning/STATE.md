@@ -2,45 +2,46 @@
 gsd_state_version: "1.0"
 milestone: v3.31
 milestone_name: Needs-Validation Verdicts
-current_phase: 191
-current_phase_name: PostgreSQL Transaction Semantics
-status: verifying
-stopped_at: Completed 191-02-PLAN.md
-last_updated: "2026-12-18T07:29:50.511Z"
+current_phase: 192
+current_phase_name: Proxy & Client Identity
+status: planning
+stopped_at: Phase 191 complete, ready to plan Phase 192
+last_updated: "2026-12-18T08:19:43.390Z"
 last_activity: 2026-12-18
-last_activity_desc: Phase 191 execution started
-state_head: c8b9b4e19ee7eef8a87d3f4ccb51123c2688d469
+last_activity_desc: Phase 191 complete, transitioned to Phase 192
+state_head: b49e7100d883be6affaf8eade35605658321d85a
 progress:
   total_phases: 6
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 2
   completed_plans: 2
+  percent: 17
 ---
 
 # STATE.md
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-17)
+See: .planning/PROJECT.md (updated 2026-12-18)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 191 — PostgreSQL Transaction Semantics
+**Current focus:** Phase 192 — Proxy & Client Identity
 
 ## Current Position
 
-Phase: 191 (PostgreSQL Transaction Semantics) — EXECUTING
-Plan: 2 of 2
-Status: Phase complete — ready for verification
-Last activity: 2026-12-18 — Phase 191 execution started
+Phase: 192 — Proxy & Client Identity
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-18 — Phase 191 complete, transitioned to Phase 192
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██░░░░░░░░] 17%
 
 ## Milestone Phases
 
 | Phase | Goal | Requirements | Status |
 |-------|------|--------------|--------|
-| 191 | PostgreSQL transaction semantics — reusable live-PG harness, NV1 db.tx facade atomicity, NV6 doc-PUT revision guard (live local Postgres container) | NV1, NV6 | Pending |
+| 191 | PostgreSQL transaction semantics — reusable live-PG harness, NV1 db.tx facade atomicity, NV6 doc-PUT revision guard (live local Postgres container) | NV1, NV6 | Complete 2026-12-18 |
 | 192 | Proxy & client identity — compose TRUST_PROXY default + docs, X-Forwarded-For throttle evasion under TRUST_PROXY | NV2, NV5 | Pending |
 | 193 | Client & OIDC surfaces — member-color avatar style injection, OIDC redirect_uri derivation when APP_URL unset | NV3, NV8 | Pending |
 | 194 | Delivery & tooling integrity — qualification gate sealed-candidate tree binding, webhook delivery claim-overlap double-send | NV4, NV7 | Pending |
@@ -108,12 +109,12 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T07:29:50.478Z
-**Stopped at:** Completed 191-02-PLAN.md
+**Last session:** 2026-12-18T08:19:43Z
+**Stopped at:** Phase 191 complete, ready to plan Phase 192
 **Resume file:** None
 
-- **Last action:** Created the v3.31 roadmap — 6 phases (191–196): NV1+NV6, NV2+NV5, NV3+NV8, NV4+NV7, CI-01+CI-02, CLOSE-01; coverage 11/11, zero orphans; no commit (orchestrator commits after owner approval).
-- **Next action:** Run `/gsd-plan-phase 191`, then 192 → 193 → 194 → 195 → 196 (sequential on `main`).
+- **Last action:** Phase 191 transition tail — live-PG UAT 5/5 passed against a disposable `postgres:17-alpine` container (adjacency, empty, ordering, stale-replay idempotency with webhook/email claim rows, 3-writer concurrency), live-PG suite 7/7; verification passed (13/18 automated + 5/5 human backstops), nyquist 0 gaps (191-VALIDATION.md), security threats_open 0 (191-SECURITY.md), UAT complete 5/5 (191-UAT.md), ROADMAP/STATE/PROJECT evolved. Local commits ahead of `origin/main` (unpushed; no release tag yet — milestone release is Phase 196).
+- **Next action:** Discuss/plan Phase 192 — Proxy & Client Identity (NV2 compose `TRUST_PROXY` default + docs, NV5 X-Forwarded-For throttle keying under `TRUST_PROXY`); no CONTEXT.md yet.
 - **Full context:** `.planning/ROADMAP.md` · `.planning/REQUIREMENTS.md` · `~/security-audit-skill/Projects-Studio/run-1/NEEDS-VALIDATION.md`
 
 ## Performance Metrics
@@ -202,6 +203,9 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 191]: 191-01: NV1 fixed at the adapter seam (AsyncLocalStorage ambient client in db-adapter.mjs), not per-call-site scope threading — one seam covers all 39 module-level-only tx bodies plus helper trees
 - [Phase 191]: 191-01: live-PG harness test/helpers/pg-live.mjs supports PG_LIVE=1 (disposable postgres:17-alpine, freePort loopback, idempotent teardown) and POSTGRES_TEST_URL supplied mode; default npm test skips all live cells, exit 0, zero Docker
 - [Phase 191]: 191-01: GREEN commit uses fix(191-01) scope per plan-mandated message (RED 19e6368a verified RED_EVIDENCE_OK, GREEN d1ef1b8a); no REFACTOR needed
+- [Phase 191]: 191-02: NV6 fixed with conditional `update … where revision = ?` predicate; `changes === 0` returns `workspaceChanged` with fresh revision before `syncTaskFts`/webhook/email side effects; live concurrent cell holds an external `for update` row lock to force a deterministic RED
+- [Phase 191]: 191-verify: live-PG UAT 5/5 passed against a disposable postgres:17-alpine container; 7/7 live suite; verification passed; 191-SECURITY.md threats_open 0; 191-VALIDATION.md validated 0 gaps; 191-REVIEW-DISPOSITION.md 9/9 fixed
+- [Phase 191]: out-of-scope observation for Phase 196 ledger — `mcp.js` `writeDoc` and `server.js` `updateDoc` still lack a cross-writer revision predicate (concurrent writes there can lose updates as NV6 described)
 
 ## Deferred Items
 
@@ -216,4 +220,4 @@ Items acknowledged and deferred at prior milestone closes, still suppressed at t
 
 ## Operator Next Steps
 
-- Start executing v3.31: run `/gsd-plan-phase 191`, then 192 → 193 → 194 → 195 → 196 (sequential on `main`).
+- Continue executing v3.31: run `/gsd-discuss-phase 192` then `/gsd-plan-phase 192`, then 193 → 194 → 195 → 196 (sequential on `main`). Phases 191 complete.

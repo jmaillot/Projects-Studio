@@ -1,6 +1,6 @@
 # Projects Studio — project context
 
-*Last updated: 2026-12-17 — milestone v3.31 Needs-Validation Verdicts started*
+*Last updated: 2026-12-18 — Phase 191 (PostgreSQL Transaction Semantics) verified; NV1 + NV6 fixed with live-PG tests; 1/6 phases done, Phase 192 Proxy & Client Identity next*
 
 ## Current Milestone: v3.31 Needs-Validation Verdicts
 
@@ -17,6 +17,8 @@
 - **CI-SHA** — pin every GitHub Actions reference in `.github/workflows/` to an immutable full commit SHA
 
 **Evidence:** `~/security-audit-skill/Projects-Studio/run-1/NEEDS-VALIDATION.md` (NV1–NV8), semgrep triage (`milestones/v3.30-phases/190-campaign-close/evidence/semgrep-triage.md` — 26 accepted-risk rows, GitHub Actions mutable tag references). Requirements in [REQUIREMENTS.md](REQUIREMENTS.md).
+
+**Shipped (this milestone, verified):** Phase 191 PostgreSQL Transaction Semantics (NV1, NV6) — 2/2 plans. NV1 fixed at the adapter seam: `db-adapter.mjs` routes module-level `db.get/run/all` through an `AsyncLocalStorage` ambient tx client with a released-handle guard (39 module-level-only tx bodies covered by one seam); NV6 fixed with a conditional `update … where revision = ?` predicate whose `changes === 0` branch returns `workspaceChanged` with the fresh revision before any `syncTaskFts` / webhook / email side effects. Reusable live-PG harness `test/helpers/pg-live.mjs` (`PG_LIVE=1` disposable `postgres:17-alpine` container, or `POSTGRES_TEST_URL`), 7 named live cells in `test/pg-tx-semantics.test.mjs` green; verification 13/18 automated must-haves + 5/5 live-PG UAT backstop cells passed (191-VERIFICATION.md, 191-UAT.md); Nyquist 0 gaps (191-VALIDATION.md); threats_open 0 (191-SECURITY.md); review 9/9 findings fixed (191-REVIEW-DISPOSITION.md). Default `npm test` keeps zero live-PG dependency and still carries the pre-existing `test/release-identity.test.mjs` CHANGELOG-link failure (queued in phase 191 `deferred-items.md`).
 
 
 **Shipped (v3.30 SEC-06+ Medium/Low Campaign, 2026-12-17; releases `v3.30.0` + `v3.30.1` + `v3.30.2`):** 6 phases (185–190), 34 plans, 52 tasks. Closed the remaining 20 confirmed findings of security audit `projects-studio-run-1` (10 audit-medium + 10 audit-low, audit-severity corrected with stable IDs): the 20-row disposition ledger (`.planning/milestones/v3.30-MILESTONE-AUDIT.md`) is 20/20 `fixed` — SEC-06 MCP residual gates (MED-01..03), SEC-07 doc-PUT/merge integrity (MED-04, LOW-01..03), SEC-08 auth surfaces (MED-05..06, LOW-04), SEC-09 push/email hygiene (MED-07..08, LOW-05..08), SEC-10 upload retention + timer gate (MED-09, LOW-09) — each with a named regression test that fails without the fix. Phase 190 also fixed F15 in-transaction last-owner guards and F17 shared fail-closed per-run backup visibility (`src/core/backup-visibility.js`), flipped 185/186/187 VALIDATION to `validated`, and ran the whole-repo semgrep `--config auto` re-sweep (91 results triaged: 0 fixed / 26 accepted-risk / 65 false-positive, zero findings on touched surfaces). Post-v3.30.0 verification and code reviews raised 7 findings (v3.30.1) and 8 findings (v3.30.2), all fixed red-first by plans 190-09..190-18 — `.planning/milestones/v3.30-phases/190-campaign-close/190-REVIEW-DISPOSITION.md` is 0 open / 15 fixed. Integrated gate at the v3.30.2 candidate `6e8b208c`: `npm test` 3840 tests / 3806 pass / 0 fail / 34 skipped, exit 0; lint, format:check, build exit 0; annotated tags `v3.30.0`, `v3.30.1`, `v3.30.2` by explicit SHA; `docker-publish` confirmed success for each. Full record: [milestones/v3.30-ROADMAP.md](milestones/v3.30-ROADMAP.md) · [milestones/v3.30-MILESTONE-AUDIT.md](milestones/v3.30-MILESTONE-AUDIT.md).
@@ -1411,7 +1413,8 @@ No milestone is currently planned — scope v1.3 with `/gsd-new-milestone`.
 ### Active
 
 - **v3.31 Needs-Validation Verdicts (current milestone):**
-  - [ ] **NV1..NV8**: each needs-validation lead gets a terminal verdict (fix with red-first regression test or accept with observed evidence)
+  - [x] **NV1 + NV6** — fixed with live-PG red-first regression tests (Phase 191, `PG_LIVE=1 node --test test/pg-tx-semantics.test.mjs` 7/7)
+  - [ ] **NV2..NV5, NV7, NV8**: each remaining lead gets a terminal verdict (fix with red-first regression test or accept with observed evidence)
   - [ ] **CI-SHA**: every GitHub Actions reference in `.github/workflows/` pinned to a full commit SHA
 - **v3.14 Backlog Debt Clearance (superseded):**
   - [ ] **BK-01..03**: release bookkeeping — retroactive `3.13.0` CHANGELOG + `package.json` bump,

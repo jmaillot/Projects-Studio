@@ -3,7 +3,7 @@ gsd_state_version: "1.0"
 milestone: v3.31
 milestone_name: Needs-Validation Verdicts
 current_phase: 193
-current_phase_name: client-oidc-surfaces
+current_phase_name: Client & OIDC Surfaces
 status: executing
 stopped_at: Completed 193-02-PLAN.md
 last_updated: "2026-12-18T18:14:18.601Z"
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 
 ## Current Position
 
-Phase: 193 (client-oidc-surfaces) — READY TO EXECUTE
-Plan: 3 of 3
+Phase: 193 (Client & OIDC Surfaces) — READY TO EXECUTE
+Plan: 4 of 4
 Status: Ready to execute
 Last activity: 2026-12-18 — Phase 193 execution started
 

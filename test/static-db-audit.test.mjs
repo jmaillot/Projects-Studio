@@ -37,13 +37,19 @@ test('doc-PUT update carries the revision predicate before index writes (NV6)', 
 
   /* The 0-row conflict check must precede syncTaskFts and BOTH claim helpers,
      so a losing writer performs no index, webhook-claim, or email-claim
-     side effects. */
-  const conflictIdx = docPutSlice.indexOf('changes === 0');
+     side effects. WR-04: textual ordering alone is not control flow — the
+     conflict branch must also EXIT (`return null`) before the first helper
+     call; a branch that read the fresh revision and fell through would still
+     satisfy `conflictIdx < helperIdx`. */
+  const conflictIdx = docPutSlice.indexOf('if (upd.changes === 0)');
   assert.ok(conflictIdx !== -1, 'the doc-PUT tx must check upd.changes === 0');
+  const conflictReturnIdx = docPutSlice.indexOf('return null', conflictIdx);
+  assert.ok(conflictReturnIdx > conflictIdx, 'the conflict branch must return null');
   for (const helper of ['syncTaskFts(', 'enqueueWebhookDeliveries(', 'queueNotifEmails(']) {
     const helperIdx = docPutSlice.indexOf(helper);
     assert.ok(helperIdx !== -1, `${helper} must still run inside the doc-PUT tx`);
     assert.ok(conflictIdx < helperIdx, `the changes === 0 conflict check must precede ${helper}`);
+    assert.ok(conflictReturnIdx < helperIdx, `the conflict branch must exit (return null) before ${helper}`);
   }
 
   /* The conflict path reads the FRESH revision for the 409 body. */

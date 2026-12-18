@@ -5,16 +5,16 @@ milestone_name: Needs-Validation Verdicts
 current_phase: 194
 current_phase_name: Delivery & Tooling Integrity
 status: executing
-stopped_at: Completed 194-04-PLAN.md
-last_updated: "2026-12-18T23:06:37.886Z"
+stopped_at: Completed 194-05-PLAN.md
+last_updated: "2026-12-18T23:13:05.266Z"
 last_activity: 2026-12-19
 last_activity_desc: Phase 194 execution started
-state_head: 099e6dee91e60a29e0203d2967991ca46a727733
+state_head: 8af5f3d21cad734ffac8aee22d83cb92316a72a7
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 15
-  completed_plans: 13
+  completed_plans: 14
 ---
 
 # STATE.md
@@ -30,8 +30,8 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 ## Current Position
 
 Phase: 194 (Delivery & Tooling Integrity) — EXECUTING
-Plan: 1 of 6
-Status: Executing Phase 194
+Plan: 2 of 6
+Status: Ready to execute
 Last activity: 2026-12-19 — Phase 194 execution started
 
 Progress: [█████░░░░░] 50%
@@ -114,8 +114,8 @@ Progress: [█████░░░░░] 50%
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T22:01:05.958Z
-**Stopped at:** Completed 194-04-PLAN.md
+**Last session:** 2026-12-18T23:12:58.003Z
+**Stopped at:** Completed 194-05-PLAN.md
 **Resume file:** None
 
 - **Last action:** Phase 193 verified (27/27 must-haves) and completed; 17 unresolved prohibitions self-verified in Docker (image `projects-studio:phase193-uat`, HTTP write/read/malformed-roster probes 9/9, OIDC boot refusal exit 1, redirect_uri pinned to `APP_URL`, targeted suite 212/212) → UAT 17/17 pass, verification canonicalized to `passed`, phase.complete + transition to Phase 194.
@@ -159,6 +159,7 @@ Progress: [█████░░░░░] 50%
 | Phase 194 P02 | 5 min | 2 tasks | 2 files |
 | Phase 194 P03 | 20m | 2 tasks | 2 files |
 | Phase 194 P04 | 35m | 2 tasks | 2 files |
+| Phase 194 P05 | 20 min | 2 tasks | 2 files |
 
 ## Decisions
 
@@ -241,6 +242,9 @@ Progress: [█████░░░░░] 50%
 - [Phase 194]: NV7 red-first: pass B re-claimed in-flight row pre-fix (callsOf(rb) 1 !== 0); 46/46 targeted tests + lint/format/build exit 0 post-fix; release-identity CHANGELOG-link failure stays the Q1 pre-existing carve-out
 - [Phase 194]: 194-03: absent seal refuses even with explicit --candidate; extra non-pinned seal.files keys deliberately accepted (PINNED_INPUTS authoritative)
 - [Phase 194]: 194-04: test-send route delivers through serializeWebhookWork on the shared webhookDeliveryChain (NV7 trigger-wide, serialization-only, no DDL)
+- [Phase 194]: NV4 index-flag refusal accepts only normal H entries; lowercase/S tags refuse fail-closed, ls-files failures wrapped — T-194-10 mitigation; verified by temp-repo cells
+- [Phase 194]: CR-03 write guard widened to MILESTONES_ROOT (.planning/milestones/); reads stay on ARCHIVE_ROOT — WR-03; sibling milestone writes are preserved evidence
+- [Phase 194]: Gitignored paths documented as outside the NV4 binding (assumed provisioned from lockfile) — IN-02 policy edge flagged for review — Documentation-based trust boundary, not lockfile enforcement
 
 ## Deferred Items
 

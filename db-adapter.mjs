@@ -659,7 +659,20 @@ function sqliteRows(row) {
    other's client). pgTx enters the store for its callback only; the checked-out
    client stays owned by pgTx and is released in finally. */
 const txClient = new AsyncLocalStorage();
-const ambientQuery = (sql, params) => (txClient.getStore() ?? pool).query(pgRewrite(sql), params);
+/* WR-01 (Phase 191 review): the store holds a GUARDED HANDLE, not the raw
+   client. Any detached async continuation spawned inside a tx body (a
+   fire-and-forget pass, a timer) inherits the store and would otherwise
+   query a RELEASED pool client after pgTx's finally — a connection that may
+   already be idle or leased to another request's transaction. The released
+   flag makes that misuse fail loudly instead of racing the pool. */
+const ambientQuery = (sql, params) => {
+  const store = txClient.getStore();
+  if (store) {
+    if (store.released) throw new Error('[db] ambient pg client used after transaction finished');
+    return store.client.query(pgRewrite(sql), params);
+  }
+  return pool.query(pgRewrite(sql), params);
+};
 
 async function pgGet(sql, params) {
   const { rows } = await ambientQuery(sql, params);
@@ -752,6 +765,7 @@ function sqliteTx(fn) {
    poisoned at release so pg discards it instead of re-leasing it. */
 async function pgTx(fn) {
   const client = await pool.connect();
+  const handle = { client, released: false }; // WR-01: guarded ambient handle
   let rolledBack = false; // each failure mode must roll back exactly once
   let broken = false;
   try {
@@ -763,7 +777,7 @@ async function pgTx(fn) {
         all: async (sql, params) => (await client.query(pgRewrite(sql), params)).rows,
         run: async (sql, params) => ({ changes: (await client.query(pgRewrite(sql), params)).rowCount }),
       };
-      out = await txClient.run(client, () => fn(scope));
+      out = await txClient.run(handle, () => fn(scope));
     } catch (err) {
       if (!rolledBack) {
         try {
@@ -804,6 +818,7 @@ async function pgTx(fn) {
     }
     return out;
   } finally {
+    handle.released = true; // WR-01: flip BEFORE release — no query may start on a released lease
     client.release(broken ? new Error('pg tx connection poisoned') : undefined);
   }
 }

@@ -57,7 +57,18 @@ test('pg facade consults the AsyncLocalStorage ambient client (NV1, 191-01 pin)'
   /* Whole-file checks: the ambient client may be declared before or after the
      pg functions. */
   assert.ok(adapterSrc.includes("import { AsyncLocalStorage } from 'node:async_hooks'"), 'db-adapter.mjs must import AsyncLocalStorage');
-  assert.ok(/txClient\.getStore\(\) \?\? pool/.test(adapterSrc), 'the ambient query helper must fall back to the pool');
+  /* The ambient query helper consults the ALS store, falls back to the pool
+     outside a tx, and refuses a handle released after the tx finished
+     (WR-01). Asserted on its own slice so a re-shape of the helper cannot
+     silently drop any of the three properties. */
+  const aqStart = adapterSrc.indexOf('const ambientQuery = ');
+  assert.ok(aqStart !== -1, 'the ambient query helper must exist');
+  const aqEnd = adapterSrc.indexOf('async function pgGet(', aqStart);
+  assert.ok(aqEnd !== -1, 'pgGet must follow the ambient query helper');
+  const aqSlice = adapterSrc.slice(aqStart, aqEnd);
+  assert.ok(aqSlice.includes('txClient.getStore()'), 'the ambient query helper must consult the AsyncLocalStorage store');
+  assert.ok(aqSlice.includes('pool.query('), 'the ambient query helper must fall back to the pool outside a tx');
+  assert.ok(aqSlice.includes('store.released'), 'the ambient query helper must refuse a handle released after the tx finished (WR-01)');
 
   /* Each pg facade function routes through ambientQuery — none queries a pool
      directly. */

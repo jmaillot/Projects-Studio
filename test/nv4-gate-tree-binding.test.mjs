@@ -167,17 +167,141 @@ test('NV4 fabricated SHA and unreadable seal refuse', async () => {
       `an unreadable-seal problem is named: ${r.problems}`,
     );
 
-    // a nonexistent sealPath still validates commit resolution and drift
+    // an absent sealPath refuses even on a clean tree with an explicit 40-hex candidate — the seal is mandatory for binding
     const absent = path.join(seals, 'absent.json');
     r = mod.treeIdentityProblems({ root: dir, sealPath: absent, candidateSha: sha });
-    assert.equal(r.ok, true, 'a missing seal record falls back to git-only binding on a clean tree');
-    fs.appendFileSync(path.join(dir, 'server.js'), '\n// drift\n');
-    r = mod.treeIdentityProblems({ root: dir, sealPath: absent, candidateSha: sha });
-    assert.equal(r.ok, false, 'a missing seal record still refuses working-tree drift');
+    assert.equal(r.ok, false, 'an absent seal record refuses (fail-closed binding)');
+    assert.ok(
+      r.problems.some(p => p.includes('seal record is absent')),
+      `an absent-seal problem is named: ${r.problems}`,
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(seals, { recursive: true, force: true });
   }
+});
+
+test('NV4 malformed seal shapes refuse instead of throwing', async () => {
+  const mod = await import('../scripts/qualify/gate.mjs');
+  const dir = tempRepo();
+  const seals = sealDir();
+  try {
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'seal point']);
+    const sha = git(dir, ['rev-parse', 'HEAD']);
+    for (const [label, payload] of [['null', 'null'], ['array', '[]'], ['primitive', '"x"']]) {
+      const sealPath = path.join(seals, `shape-${label}.json`);
+      fs.writeFileSync(sealPath, payload);
+      let r;
+      try {
+        r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+      } catch (err) {
+        assert.fail(`a ${label} seal payload must refuse, not throw: ${err.message}`);
+      }
+      assert.equal(r.ok, false, `a ${label} seal payload refuses`);
+      assert.ok(
+        r.problems.some(p => p.includes('seal record is not a JSON object')),
+        `the ${label} refusal names the shape problem: ${r.problems}`,
+      );
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(seals, { recursive: true, force: true });
+  }
+});
+
+test('NV4 seal files map is driven from PINNED_INPUTS', async () => {
+  const mod = await import('../scripts/qualify/gate.mjs');
+  const dir = tempRepo();
+  const seals = sealDir();
+  try {
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'seal point']);
+    const sha = git(dir, ['rev-parse', 'HEAD']);
+    const tree = git(dir, ['rev-parse', 'HEAD^{tree}']);
+    const sealPath = path.join(seals, 'SEAL.json');
+    const base = { candidateSha: sha, treeSha: tree, files: pinFiles(dir, PINNED_INPUTS).files, missingInputs: [] };
+
+    // positive control: the valid seal binds
+    fs.writeFileSync(sealPath, JSON.stringify(base));
+    let r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, true, 'a valid seal still binds');
+    assert.deepEqual(r.problems, []);
+
+    // omitted server.js key
+    const withoutServer = { ...base };
+    delete withoutServer.files['server.js'];
+    fs.writeFileSync(sealPath, JSON.stringify(withoutServer));
+    r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, false, 'a seal omitting server.js refuses');
+    assert.ok(
+      r.problems.some(p => p.includes('does not pin required input: server.js')),
+      `the omitted server.js refusal names the input: ${r.problems}`,
+    );
+
+    // empty files map
+    fs.writeFileSync(sealPath, JSON.stringify({ ...base, files: {} }));
+    r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, false, 'a seal with files: {} refuses');
+    assert.ok(
+      r.problems.some(p => p.includes('does not pin required input')),
+      `the empty-files refusal names missing pinned inputs: ${r.problems}`,
+    );
+
+    // omitted .planning pinned input
+    const planningKey = '.planning/phases/164-flk-06-upload-completion-cleanup/diagnostics/upload-preload.mjs';
+    const withoutPlanning = { ...base };
+    delete withoutPlanning.files[planningKey];
+    fs.writeFileSync(sealPath, JSON.stringify(withoutPlanning));
+    r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, false, 'a seal omitting the .planning pinned input refuses');
+    assert.ok(
+      r.problems.some(p => p.includes(`does not pin required input: ${planningKey}`)),
+      `the omitted .planning input refusal names the key: ${r.problems}`,
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(seals, { recursive: true, force: true });
+  }
+});
+
+test('NV4 git status failure becomes a refusal problem', async () => {
+  const mod = await import('../scripts/qualify/gate.mjs');
+  const dir = tempRepo();
+  const seals = sealDir();
+  try {
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'seal point']);
+    const sha = git(dir, ['rev-parse', 'HEAD']);
+    const sealPath = path.join(seals, 'SEAL.json');
+    fs.writeFileSync(
+      sealPath,
+      JSON.stringify({ candidateSha: sha, treeSha: git(dir, ['rev-parse', 'HEAD^{tree}']), files: pinFiles(dir, PINNED_INPUTS).files }),
+    );
+    fs.writeFileSync(path.join(dir, '.git', 'index'), 'not a real git index');
+    let r;
+    try {
+      r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    } catch (err) {
+      assert.fail(`a failing git status must become a refusal problem, not throw: ${err.message}`);
+    }
+    assert.equal(r.ok, false, 'a git status failure refuses');
+    assert.ok(
+      r.problems.some(p => p.includes('git status failed')),
+      `the git-status failure problem is named: ${r.problems}`,
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(seals, { recursive: true, force: true });
+  }
+});
+
+test('NV4 direct invocation catches unexpected rejection', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'scripts/qualify/gate.mjs'), 'utf8');
+  const tail = src.slice(src.indexOf('const invokedDirectly'));
+  assert.ok(tail.includes('.catch('), 'the direct main() invocation has a .catch');
+  assert.match(tail, /console\.error\([^)]*gate:/, 'the catch prints a structured gate: message');
+  assert.ok(tail.includes('process.exitCode = 1'), 'the catch sets exit code 1');
 });
 
 test('NV4 seal binding: candidate mismatch, treeSha mismatch, and files-digest mismatch refuse', async () => {

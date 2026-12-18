@@ -17535,6 +17535,18 @@ async function main() {
     process.exit(1);
   }
 
+  /* NV8 (Phase 193): the OIDC authorize redirect_uri and the token-POST redirect_uri
+     are built from appBase(req); without APP_URL that base is the request Host /
+     x-forwarded-host — a request-controlled value. Fail closed at boot, mirroring
+     the SMTP_HOST gate above. */
+  if (OIDC.enabled && !APP_URL) {
+    logError('oidc: refusing to start — OIDC_ENABLED is set but APP_URL is empty.');
+    logError(
+      "The OIDC redirect_uri is built from APP_URL; without it a request Host or x-forwarded-host header could point the callback at an attacker's domain. Set APP_URL (e.g. https://projects.example.com) or disable OIDC.",
+    );
+    process.exit(1);
+  }
+
   /* REM-01 boot catch-up: reminder windows that opened while the server was
      down fire once here (window-open predicate + reminders_sent claim). Then
      D-27-2's 1-minute tick. The try/catch inside the interval callback is

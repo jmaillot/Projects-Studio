@@ -6066,6 +6066,11 @@ async function docFromClient(incoming, stored, ws, role, membership, refusals = 
     const incomingMembers = Array.isArray(next.data.members) ? next.data.members : storedMembers;
     next.data.members = incomingMembers
       .map(m => {
+        /* NV3 (Phase 193): a null/primitive roster entry rides through
+           unchanged — the doc-only spread below reads `m.tz` and would 500
+           on a crafted roster; normalizeMemberColors guards the same shapes
+           on its side (the existing filter still drops falsy). */
+        if (!m || typeof m !== 'object') return m;
         if (!m?.userId) {
           /* D-10 (G-44-3, WR-01): doc-only members pass through unpinned, but
              tz still goes through the resolveTz funnel — the wholly-unpinned

@@ -35,7 +35,9 @@
   - [x] 191-01-PLAN.md — Live-PG harness, NV1 ambient transaction client and isolation tests
   - [x] 191-02-PLAN.md — NV6 doc-PUT revision predicate, concurrent tests, static pins and gate
 - Phase 192: Proxy & Client Identity
-  - [ ] TBD — plans created by `/gsd-plan-phase 192`
+  - [ ] 192-01-PLAN.md — Hop-aware clientIp, TRUST_PROXY_HOPS, compose opt-in default, NV5 signup regression
+  - [ ] 192-02-PLAN.md — Per-account 2FA companion throttle budgets, red-first enable/login regressions
+  - [ ] 192-03-PLAN.md — .env.example, DEPLOY.md, and EN/FR wiki proxy guidance plus docs pin
 - Phase 193: Client & OIDC Surfaces
   - [ ] TBD — plans created by `/gsd-plan-phase 193`
 - Phase 194: Delivery & Tooling Integrity
@@ -73,7 +75,7 @@
   4. Named tests fail without each fix (or the accepted-risk rationale cites the observed evidence); no lead remains `needs-validation`.
   5. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0; existing proxy tests pinning superseded behavior are re-pinned to the new contract in the same commit as the fix.
 
-**Plans**: TBD
+**Plans**: 3 plans (192-01, 192-02, 192-03)
 
 ### Phase 193: Client & OIDC Surfaces
 

@@ -65,8 +65,13 @@ proxy that terminates TLS and forwards to it works, provided it:
   loses `Secure` and the login throttle keys on the proxy's address. With them, the app
   takes the client address `TRUST_PROXY_HOPS` hops (default `1` — the number of
   appending proxies in front) from the right of `X-Forwarded-For`, validated as an IP
-  literal with a socket-peer fallback, so the client-supplied left-most entries cannot
-  spoof the throttles;
+  literal with a socket-peer fallback — so the client-supplied left-most entries cannot
+  spoof the throttles **provided `TRUST_PROXY_HOPS` never exceeds the number of proxies
+  that actually append**: over-counting lets a client pad its own `X-Forwarded-For` so
+  the selector lands on a client-supplied entry, while under-counting is safe (it falls
+  back to the nearer proxy's address, a shared budget). The proxy must overwrite
+  `X-Forwarded-Host` and `X-Forwarded-Proto` (not append them) — the app reads their
+  first value;
 - does not buffer `GET /mcp` when the client asks for `text/event-stream` — that stream
   stays open to push MCP notifications, and a buffering proxy stalls it.
 
@@ -267,8 +272,14 @@ other value refuses to boot. With `TRUST_PROXY=true` the app resolves the client
 address from the `X-Forwarded-For` entry that many hops from the right — validated
 with `net.isIP`, falling back to the socket peer when the chain is shorter or the
 selected entry is not an IP literal — so the left-most entries, which are
-client-supplied, can never spoof the throttles. Raise the hop count only when that
-many proxies append (e.g. a CDN in front of Traefik → 2).
+client-supplied, cannot spoof the throttles **only as long as `TRUST_PROXY_HOPS` does
+not exceed the number of proxies that actually append**. Over-counting lets a client
+pad its own `X-Forwarded-For` so the selector reaches a client-supplied entry and the
+per-IP throttles can be evaded; under-counting is safe (it resolves to the nearer
+proxy's address, a shared budget). Raise the hop count only when that many proxies
+append (e.g. a CDN in front of Traefik → 2). The proxy must overwrite
+`X-Forwarded-Host` and `X-Forwarded-Proto` (not append them) — the app reads their
+first value.
 
 `MAX_BODY_BYTES=8388608` (8 MiB, the default) caps the size of a JSON request body — one whole
 workspace document is saved at a time. Raise it only if a workspace legitimately grows past

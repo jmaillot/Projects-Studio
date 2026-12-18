@@ -69,8 +69,14 @@ convient, à trois conditions :
   compte l’adresse du proxy. Avec eux, l’application prend l’adresse du client
   `TRUST_PROXY_HOPS` sauts (défaut `1` — le nombre de proxies qui ajoutent devant)
   depuis la droite de `X-Forwarded-For`, validée comme littéral IP avec repli sur le
-  pair de la socket, si bien que les entrées de gauche fournies par le client ne
-  peuvent pas usurper les limites ;
+  pair de la socket — si bien que les entrées de gauche fournies par le client ne
+  peuvent pas usurper les limites **à condition que `TRUST_PROXY_HOPS` ne dépasse
+  jamais le nombre de proxies qui ajoutent réellement** : un sur-comptage permet à un
+  client d’allonger son propre `X-Forwarded-For` pour que la sélection tombe sur une
+  entrée fournie par le client, tandis qu’un sous-comptage reste sûr (il retombe sur
+  l’adresse du proxy le plus proche, un budget partagé). Le proxy doit écraser
+  `X-Forwarded-Host` et `X-Forwarded-Proto` (non les ajouter) — l’application lit leur
+  première valeur ;
 - il ne tamponne pas `GET /mcp` quand le client demande `text/event-stream` — ce flux
   reste ouvert pour pousser les notifications MCP, et un proxy qui tamponne le bloque.
 
@@ -279,9 +285,15 @@ valeur refuse le démarrage. Avec `TRUST_PROXY=true`, l’application résout l�
 client depuis l’entrée de `X-Forwarded-For` située à ce nombre de sauts depuis la
 droite — validée avec `net.isIP`, avec repli sur le pair de la socket quand la chaîne
 est plus courte ou que l’entrée choisie n’est pas un littéral IP — si bien que les
-entrées de gauche, fournies par le client, ne peuvent jamais usurper les limites.
-Augmentez le nombre de sauts uniquement quand autant de proxies ajoutent l’en-tête
-(p. ex. un CDN devant Traefik → 2).
+entrées de gauche, fournies par le client, ne peuvent usurper les limites **qu’à
+condition que `TRUST_PROXY_HOPS` ne dépasse pas le nombre de proxies qui ajoutent
+réellement**. Un sur-comptage permet à un client d’allonger son `X-Forwarded-For` pour
+que la sélection atteigne une entrée fournie par le client et contourne les limites
+par IP ; un sous-comptage reste sûr (il retombe sur l’adresse du proxy le plus proche,
+un budget partagé). Augmentez le nombre de sauts uniquement quand autant de proxies
+ajoutent l’en-tête (p. ex. un CDN devant Traefik → 2). Le proxy doit écraser
+`X-Forwarded-Host` et `X-Forwarded-Proto` (non les ajouter) — l’application lit leur
+première valeur.
 
 `MAX_BODY_BYTES=8388608` (8 MiB, le défaut) plafonne la taille d’un corps de requête JSON
 — un document d’espace de travail entier est enregistré à la fois. Ne l’augmentez que si

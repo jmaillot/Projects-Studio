@@ -29,7 +29,9 @@ test('.env.example pins TRUST_PROXY=false and TRUST_PROXY_HOPS=1', () => {
   assert.match(env, /^TRUST_PROXY=false$/m, 'TRUST_PROXY must stay false in .env.example');
   assert.match(env, /^TRUST_PROXY_HOPS=1$/m, 'the TRUST_PROXY_HOPS=1 line must be present');
   assert.ok(env.includes('TRUST_PROXY_HOPS'), 'the hops variable is documented');
-  assert.match(env, /1.[-–to ]+10/, 'the accepted integer range 1 to 10 is documented');
+  const envText = env.replace(/^# ?/gm, '');
+  assert.match(envText, /integer from\s+1 to 10/, 'the accepted integer range 1 to 10 is documented');
+  assert.match(envText, /higher than the (?:real )?number of (?:actually )?appending proxies/i, 'the over-count spoofing hazard is documented');
   assert.match(env, /TRUST_PROXY_HOPS[^]*refuses? to boot/, 'the hops comment must state the boot refusal on values outside the range');
 });
 
@@ -49,6 +51,8 @@ test('wiki proxy pages pin the Nginx X-Forwarded-For directive and opt-in defaul
   }
   const en = read('docs/wiki/en/deploy-proxy-dns.md');
   const fr = read('docs/wiki/fr/deploy-proxy-dns.md');
+  assert.match(en, /never exceeds the number of proxies\s+that actually append/i, 'EN: the over-count warning must be present');
+  assert.match(fr, /ne dépasse\s+jamais le nombre de proxies qui ajoutent/i, 'FR: l’avertissement de sur-comptage doit être présent');
   assert.ok(!en.includes('passes `TRUST_PROXY=true` explicitly'), 'EN: the stale compose-passes-true claim must be gone');
   assert.ok(!fr.includes('passe `TRUST_PROXY=true` explicitement'), 'FR: the stale compose-passes-true claim must be gone');
   assert.match(en, /all four directives/i, 'EN: the Nginx snippet needs four directives');

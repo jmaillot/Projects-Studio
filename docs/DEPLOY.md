@@ -291,9 +291,7 @@ The bundled `docker-compose.yml` now defaults `TRUST_PROXY` to false
 `.env` opt-in, matching the code default — and `.env.example` ships `TRUST_PROXY=false`.
 The block above sets `true` because this section documents the Traefik deployment;
 set it to `false` only if you publish the container straight to the internet with
-no proxy. Behind a proxy without the opt-in, the login throttle keys on the proxy's
-address (a shared budget) and the `Secure` cookie flag is no longer detected from
-the request headers.
+no proxy.
 
 With `TRUST_PROXY=true` the app resolves the client address hop-aware from
 `X-Forwarded-For` via `TRUST_PROXY_HOPS` (default `1`). Supported proxies are
@@ -307,6 +305,14 @@ set `TRUST_PROXY_HOPS` to the number of proxies that append in front of the
 container (leave `1` for a single Traefik/Caddy/Nginx). Any token outside the
 integer range 1-10 refuses to boot with an error naming the variable and the
 accepted range.
+
+Never set `TRUST_PROXY_HOPS` higher than the number of proxies that actually
+append: an attacker can pad its own `X-Forwarded-For` with extra entries so the
+chain becomes exactly that long, at which point the selector reaches a
+client-supplied value and the per-IP throttles can be evaded. Under-counting
+(e.g. `1` behind two proxies) is safe — it resolves to the nearer proxy's
+address, a shared budget. The proxy must overwrite `X-Forwarded-Host` and
+`X-Forwarded-Proto` (not append them) — the app reads their first value.
 
 `MAX_BODY_BYTES=8388608` (8 MiB, the default) caps the size of a JSON request body — one whole
 workspace document is saved at a time. Raise it only if a workspace legitimately grows past

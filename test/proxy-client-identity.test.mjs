@@ -12,7 +12,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ADMIN, startServer } from './helpers/server.mjs';
+import { ADMIN, signup, startServer } from './helpers/server.mjs';
+import { totpAt } from '../totp.js';
 
 /* One direct child per invalid token (verbatim from test/creation-gate.test.mjs):
    exit code + captured output are the observable — a boot-refusing server never
@@ -236,4 +237,104 @@ test('NV5: server source keeps hop-aware selection, socket fallback, and first-v
   const refuseBlock = source.slice(refuseIdx, refuseIdx + 300);
   assert.match(refuseBlock, /TRUST_PROXY_HOPS/, 'the boot-refuse error names the variable');
   assert.match(refuseBlock, /1 to 10/, 'the boot-refuse error states the accepted range');
+});
+
+/* Raw POST helper: per-request x-forwarded-for and cookie headers, exactly as
+   the two 2FA rotation tests below need (the helpers' client pins one session
+   but not per-request spoofed headers). */
+async function post(base, pathname, body, { cookie, xff } = {}) {
+  const headers = { 'content-type': 'application/json' };
+  if (cookie) headers.cookie = cookie;
+  if (xff) headers['x-forwarded-for'] = xff;
+  const res = await fetch(`${base}${pathname}`, { method: 'POST', headers, body: JSON.stringify(body) });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* empty body */
+  }
+  return { status: res.status, data, cookies: res.headers.getSetCookie?.() || [] };
+}
+
+const challengeCookieOf = cookies => cookies.find(c => c.startsWith('projects_tfa_challenge='))?.split(';')[0] || null;
+
+test('NV5: rotating X-Forwarded-For cannot evade the 2FA enable account budget', async () => {
+  const server = await startServer({ env: { TRUST_PROXY: 'true' } });
+  try {
+    const s = await signup(server.base, { name: 'xffenable', email: 'xffenable@test.local', password: 'correct-horse-9' });
+    assert.equal(s.status, 201, 'signup succeeded');
+    const cookie = s.client.cookie();
+    const enroll = await post(server.base, '/api/auth/tfa/enroll', { currentPassword: 'correct-horse-9' }, {
+      cookie,
+      xff: '10.10.0.1',
+    });
+    assert.equal(enroll.status, 200, 'enroll returned a pending secret');
+    assert.ok(enroll.data.secret, 'enroll returned data.secret');
+
+    const attempts = [];
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      attempts.push(await post(server.base, '/api/auth/tfa/enable', { code: '000000' }, {
+        cookie,
+        xff: `10.10.0.${attempt}`,
+      }));
+    }
+    for (let i = 0; i < 5; i++) {
+      assert.equal(attempts[i].status, 400, `enable attempt ${i + 1} must be a code rejection, not throttled`);
+      assert.equal(attempts[i].data.code, 'codeRejected');
+    }
+    assert.equal(attempts[5].status, 429, 'the 6th enable attempt must hit the per-account companion budget');
+    assert.equal(attempts[5].data.code, 'tooManyAttempts');
+  } finally {
+    await server.stop();
+  }
+});
+
+test('NV5: rotating X-Forwarded-For cannot evade the 2FA login account budget', async () => {
+  const server = await startServer({ env: { TRUST_PROXY: 'true', MASTER_KEY: 'proxy-identity-suite-key' } });
+  try {
+    const EMAIL = 'xfflogin@test.local';
+    const PASSWORD = 'correct-horse-9';
+    const s = await signup(server.base, { name: 'xfflogin', email: EMAIL, password: PASSWORD });
+    assert.equal(s.status, 201, 'signup succeeded');
+    const cookie = s.client.cookie();
+    const enroll = await post(server.base, '/api/auth/tfa/enroll', { currentPassword: PASSWORD }, { cookie });
+    assert.equal(enroll.status, 200, 'enroll returned a pending secret');
+    const enabled = await post(server.base, '/api/auth/tfa/enable', { code: totpAt(enroll.data.secret, Date.now() / 1000) }, { cookie });
+    assert.equal(enabled.status, 200, '2FA enabled');
+
+    /* Challenge 1: attempts 1-4 (the 4th wrong code kills the challenge). */
+    const login1 = await post(server.base, '/api/auth/login', { email: EMAIL, password: PASSWORD }, { xff: '10.11.0.1' });
+    assert.equal(login1.status, 200, 'password login yielded a pending 2FA challenge');
+    assert.equal(login1.data.pending2fa, true);
+    const challenge1 = challengeCookieOf(login1.cookies);
+    assert.ok(challenge1, 'challenge 1 cookie captured');
+    const ch1 = [];
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      ch1.push(await post(server.base, '/api/auth/tfa/login', { code: '000000' }, {
+        cookie: challenge1,
+        xff: `10.11.0.${attempt}`,
+      }));
+    }
+    for (let i = 0; i < 3; i++) {
+      assert.equal(ch1[i].status, 400, `login attempt ${i + 1} must be an invalid-code rejection`);
+      assert.equal(ch1[i].data.code, 'invalidTfaCode');
+    }
+    assert.equal(ch1[3].status, 401, 'the 4th wrong code kills challenge 1');
+    assert.equal(ch1[3].data.code, 'challengeExpired');
+
+    /* Challenge 2: a fresh password login — the shared per-account counter carries. */
+    const login2 = await post(server.base, '/api/auth/login', { email: EMAIL, password: PASSWORD }, { xff: '10.11.0.5' });
+    assert.equal(login2.status, 200, 'second password login yielded a fresh challenge');
+    assert.equal(login2.data.pending2fa, true);
+    const challenge2 = challengeCookieOf(login2.cookies);
+    assert.ok(challenge2, 'challenge 2 cookie captured');
+    const attempt5 = await post(server.base, '/api/auth/tfa/login', { code: '000000' }, { cookie: challenge2, xff: '10.11.0.5' });
+    assert.equal(attempt5.status, 400, 'login attempt 5 (fresh challenge) is still an invalid-code rejection');
+    assert.equal(attempt5.data.code, 'invalidTfaCode');
+    const attempt6 = await post(server.base, '/api/auth/tfa/login', { code: '000000' }, { cookie: challenge2, xff: '10.11.0.6' });
+    assert.equal(attempt6.status, 429, 'the 6th submission must hit the shared per-account login budget');
+    assert.equal(attempt6.data.code, 'tooManyAttempts');
+  } finally {
+    await server.stop();
+  }
 });

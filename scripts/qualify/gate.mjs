@@ -12,7 +12,15 @@
         real commit; when a seal record is in play (see --seal), its
         candidateSha / treeSha / pinned `files` digests must match; the
         non-planning working tree must have no diff against the candidate
-        commit and no untracked/modified files outside .planning. Any
+        commit and no untracked/modified files outside .planning (untracked
+        reporting is pinned on the git command line — a
+        `status.showUntrackedFiles=no` config cannot hide it — and
+        `git ls-files -v` REFUSES worktree drift hidden by
+        assume-unchanged/skip-worktree index flags). TRUST BOUNDARY: the
+        binding covers git-TRACKED non-.planning content plus the
+        PINNED_INPUTS digests; gitignored paths (`node_modules/`, `dist/`,
+        `.env*`, `/data/`) are excluded and assumed provisioned from the
+        lockfile. Any
         mismatch refuses with `gate: IDENTITY REFUSED — ...` and exit 1
         BEFORE the first child — no gate command starts and no row is
         appended, so a drifted/untracked/mismatched tree can never record
@@ -107,6 +115,12 @@ const REPO_ROOT = path.resolve(path.dirname(MODULE_PATH), '..', '..');
  * layout that actually exists, falling back to the legacy path only
  * when the archived one is absent. */
 const ARCHIVE_ROOT = path.join(REPO_ROOT, '.planning', 'milestones', 'v3.24-phases');
+/* WR-03: the CR-03 WRITE guard covers the WHOLE .planning/milestones/ tree —
+ * a sibling milestone directory (e.g. v3.25-phases) is preserved evidence
+ * exactly like the v3.24 archive. READS (resolvePhaseDir, READ_PHASE_DIR,
+ * SEAL_PATH) stay on ARCHIVE_ROOT: v3.24-phases is the source of truth for
+ * sealed references. */
+const MILESTONES_ROOT = path.join(REPO_ROOT, '.planning', 'milestones');
 const resolvePhaseDir = slug => {
   const archived = path.join(ARCHIVE_ROOT, slug);
   return fs.existsSync(archived) ? archived : path.join(REPO_ROOT, '.planning', 'phases', slug);
@@ -135,9 +149,11 @@ const RAW_DIR_DEFAULT = path.join(EVIDENCE_OUT, 'gate-raw');
 const SKIP_REFERENCE_PATH = path.join(resolvePhaseDir('160-evidence-intake-baseline-freeze'), 'evidence', 'skip-reference', 'skip-multiset-33.txt');
 
 /* CR-03: the archive guard — a resolved path inside the milestone tree
- * (or the tree itself) is a write into git-tracked, preserved evidence. */
+ * (or the tree itself) is a write into git-tracked, preserved evidence.
+ * WR-03: scoped to MILESTONES_ROOT (.planning/milestones/) so a sibling
+ * milestone write target is refused too; reads remain on ARCHIVE_ROOT. */
 const insideArchive = p => {
-  const rel = path.relative(ARCHIVE_ROOT, path.resolve(p));
+  const rel = path.relative(MILESTONES_ROOT, path.resolve(p));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 };
 
@@ -199,7 +215,9 @@ export function usageText() {
     '                       <write-root>/167-GATE.md)',
     '  --allow-archive-write  permit write targets inside .planning/milestones/ —',
     '                       refused by default (CR-03: the archive preserves',
-    '                       prior evidence in place; writes must never truncate it)',
+    '                       prior evidence in place; writes must never truncate',
+    '                       it — the guard covers the WHOLE milestones tree,',
+    '                       sibling milestones included)',
     '  --help               this usage',
     '',
     'The WRITE root defaults to the calling phase',
@@ -217,7 +235,13 @@ export function usageText() {
     'the candidate SHA must resolve to a real commit; the seal record',
     '(candidateSha, treeSha, pinned files digests) must match it; the',
     'non-planning working tree must have no diff against the candidate and',
-    'no untracked/modified files outside .planning. Any mismatch prints',
+    'no untracked/modified files outside .planning — untracked reporting is',
+    'pinned on the git command line (--untracked-files=normal) and drift',
+    'hidden by assume-unchanged/skip-worktree index flags is refused.',
+    'Trust boundary (IN-02): the binding covers git-tracked non-.planning',
+    'content plus the PINNED_INPUTS digests; gitignored paths (node_modules/,',
+    'dist/, .env*, /data/) are excluded and assumed provisioned from the',
+    'lockfile. Any mismatch prints',
     '`gate: IDENTITY REFUSED — ...` and exits 1 — no gate command starts,',
     'no row is appended.',
   ].join('\n');
@@ -689,13 +713,31 @@ export function treeIdentityProblems({ root = REPO_ROOT, sealPath = SEAL_PATH, c
   } catch {
     problems.push(`working tree differs from candidate ${candidateSha} on non-planning paths`);
   }
-  /* WR-01: a failing git status becomes a refusal problem — never a throw. */
+  /* WR-01: a failing git status becomes a refusal problem — never a throw.
+   * T-194-10: untracked reporting is pinned ON THE COMMAND LINE
+   * (--untracked-files=normal) so a repo/global `status.showUntrackedFiles=no`
+   * config cannot hide untracked non-.planning drift from this check. */
   try {
-    if (gitOut(root, ['status', '--porcelain', '--', '.', ':!.planning']) !== '') {
+    if (gitOut(root, ['status', '--porcelain', '--untracked-files=normal', '--', '.', ':!.planning']) !== '') {
       problems.push('untracked or modified files exist outside .planning');
     }
   } catch (err) {
     problems.push(`git status failed: ${err && err.message ? err.message : err}`);
+  }
+  /* T-194-10: index flags can hide worktree drift from BOTH `git diff` and
+   * `git status` — a lowercase tag marks an --assume-unchanged entry and `S`
+   * marks a --skip-worktree entry; a normal `H` entry is accepted. Any
+   * flagged tracked non-.planning entry refuses (fail-closed): a flagged
+   * entry could carry uncommitted drift invisible to the checks above. */
+  try {
+    const flagged = gitOut(root, ['ls-files', '-v', '--', '.', ':!.planning'])
+      .split('\n')
+      .filter(l => l.length > 0 && /^[a-zS]/.test(l));
+    if (flagged.length > 0) {
+      problems.push(`index flags hide worktree drift: ${flagged.slice(0, 5).join(', ')}${flagged.length > 5 ? `, +${flagged.length - 5} more` : ''}`);
+    }
+  } catch (err) {
+    problems.push(`git ls-files failed: ${err && err.message ? err.message : err}`);
   }
   return { ok: problems.length === 0, problems };
 }

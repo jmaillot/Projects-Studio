@@ -6,6 +6,7 @@
    prove a second concurrent pass cannot re-claim or double-send an
    in-flight delivery and cannot drop the first claimant's outcome write. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { startServer, withDb, signup, client } from './helpers/server.mjs';
 
@@ -111,4 +112,116 @@ test('NV7 delayed fetch: a second concurrent pass cannot re-claim or double-send
   assert.equal(row.delivered_at, NOW);
   assert.equal(row.last_status_code, 200);
   assert.equal(row.last_error, '');
+});
+
+test("NV7 500-delayed outcome: first claimant's failed write is applied once and pass B never re-claims", async () => {
+  insertHook({ id: 'wh-overlap-500' });
+  insertDelivery({ id: 'd-overlap-500', hook: 'wh-overlap-500', subject: 't1' });
+  const a = trigger({ now: NOW, fetch: { statusCode: 500, delayMs: DELAYED }, lookup: LOOKUP });
+  await sleep(200);
+  const b = trigger({ now: NOW, fetch: { statusCode: 500, delayMs: 0 }, lookup: LOOKUP });
+  const [ra, rb] = await Promise.all([a, b]);
+  assert.equal(ra.status, 200);
+  assert.equal(rb.status, 200);
+  assert.equal(callsOf(ra).length, 1, 'pass A sent exactly one POST');
+  assert.equal(callsOf(rb).length, 0, 'pass B sent zero POSTs');
+  assert.equal(rb.data.failed, 0, 'pass B did not fail-claim the row');
+  assert.equal(ra.data.failed, 1, 'pass A reported the single failure');
+  const row = deliveryRow('d-overlap-500');
+  assert.equal(row.status, 'failed');
+  assert.equal(row.attempt, 1, "the first claimant's attempt write is the only one");
+  assert.equal(row.next_attempt_at, NOW + 60_000, 'rescheduled per D-05 backoff step 0');
+  assert.equal(row.last_status_code, 500);
+});
+
+test('NV7 adjacency: next_attempt_at equal to now is due, now+1 is not; distinct due rows stay separate', async () => {
+  insertHook({ id: 'wh-adj' });
+  insertDelivery({ id: 'd-adj-now', hook: 'wh-adj', subject: 'adj-now', nextAt: NOW });
+  insertDelivery({ id: 'd-adj-b', hook: 'wh-adj', subject: 'adj-b', nextAt: NOW });
+  insertDelivery({ id: 'd-adj-next', hook: 'wh-adj', subject: 'adj-next', nextAt: NOW + 1 });
+  const r = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP });
+  assert.equal(r.status, 200);
+  assert.equal(callsOf(r).length, 2, 'the two due rows were each delivered once');
+  for (const id of ['d-adj-now', 'd-adj-b']) {
+    const row = deliveryRow(id);
+    assert.equal(row.status, 'delivered', `${id} delivered`);
+    assert.equal(row.attempt, 1);
+  }
+  const pending = deliveryRow('d-adj-next');
+  assert.equal(pending.status, 'pending', 'now+1 is not due yet');
+  assert.equal(pending.attempt, 0);
+  const next = await trigger({ now: NOW + 1, fetch: { statusCode: 200 }, lookup: LOOKUP });
+  assert.equal(next.status, 200);
+  const row = deliveryRow('d-adj-next');
+  assert.equal(row.status, 'delivered', 'now+1 becomes due at the next clock tick');
+  assert.equal(row.attempt, 1);
+  const after = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP });
+  assert.equal(after.data.due, 0, 'a pass after all deliveries sees zero due rows');
+});
+
+test('NV7 empty input: an empty pass resolves with a zero-count tally and does not poison the chain', async () => {
+  const empty = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP });
+  assert.equal(empty.status, 200);
+  assert.equal(empty.data.due, 0);
+  assert.equal(empty.data.delivered, 0);
+  assert.equal(empty.data.failed, 0);
+  assert.equal(callsOf(empty).length, 0);
+  const noBody = await trigger({});
+  assert.equal(noBody.status, 200, 'absent body fields resolve as an empty payload');
+  const nowOnly = await trigger({ now: NOW });
+  assert.equal(nowOnly.status, 200);
+  /* The chain still works after the empty passes. */
+  insertHook({ id: 'wh-empty' });
+  insertDelivery({ id: 'd-empty', hook: 'wh-empty', subject: 't1', nextAt: null });
+  const r = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.delivered, 1, 'a later pass still delivers (chain not poisoned)');
+  assert.equal(deliveryRow('d-empty').status, 'delivered');
+});
+
+test('NV7 ordering: FIFO serialization waits for the earlier pass and equal created_at rows both deliver', async () => {
+  insertHook({ id: 'wh-order' });
+  insertDelivery({ id: 'd-order', hook: 'wh-order', subject: 't1' });
+  const a = trigger({ now: NOW, fetch: { statusCode: 200, delayMs: DELAYED }, lookup: LOOKUP });
+  await sleep(200); // pass A confirmed in flight, invocation order established
+  const startB = Date.now();
+  const b = trigger({ now: NOW, fetch: { statusCode: 200, delayMs: 0 }, lookup: LOOKUP });
+  const [ra, rb] = await Promise.all([a, b]);
+  const bElapsed = Date.now() - startB;
+  assert.equal(ra.status, 200);
+  assert.equal(rb.status, 200);
+  assert.ok(bElapsed >= 500, `pass B resolved only after pass A's hold (${bElapsed} ms >= 500)`);
+  assert.equal(callsOf(rb).length, 0, 'pass B sent zero POSTs');
+  /* Two rows with identical created_at both deliver exactly once (order
+     among equal timestamps is not asserted — documented assumption). */
+  insertDelivery({ id: 'd-eq-1', hook: 'wh-order', subject: 'eq-1', createdAt: NOW });
+  insertDelivery({ id: 'd-eq-2', hook: 'wh-order', subject: 'eq-2', createdAt: NOW });
+  const r = await trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP });
+  assert.equal(r.status, 200);
+  assert.equal(callsOf(r).length, 2, 'both equal-created_at rows delivered');
+  for (const id of ['d-eq-1', 'd-eq-2']) {
+    const row = deliveryRow(id);
+    assert.equal(row.status, 'delivered', `${id} delivered`);
+    assert.equal(row.attempt, 1);
+  }
+});
+
+test('NV7 source pins: serialized wrapper, untouched call sites, test-only delay knob, no DDL change', async () => {
+  const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  assert.match(src, /let webhookDeliveryChain = Promise\.resolve\(\);/, 'module-level chain declared');
+  const wrapper = src.slice(src.indexOf('async function runWebhookDeliveryPass('), src.indexOf('async function runWebhookDeliveryPassNow'));
+  assert.ok(wrapper.includes('runWebhookDeliveryPassNow('), 'wrapper delegates to the Now body');
+  assert.match(wrapper, /\.then\(\s*\(\) => \{\},\s*\(\) => \{\},\s*\)/, 'rejection-suppressing tail present');
+  const catchSites = src.match(/runWebhookDeliveryPass\(\)\.catch/g) || [];
+  assert.equal(catchSites.length, 2, 'post-commit kick + 30 s tick keep fire-and-forget catch handlers');
+  assert.ok(src.includes('runWebhookDeliveryPass({ now: body?.now, fetch: fetchFn, lookup })'), 'route call unchanged');
+  const stubSlice = src.slice(src.indexOf('function webhookTestFetch'), src.indexOf('function webhookTestLookup'));
+  assert.ok(stubSlice.includes('delayMs'), 'delayMs lives in the test-only fetch stub');
+  const deliverSlice = src.slice(src.indexOf('async function deliverWebhook'), src.indexOf('async function runWebhookDeliveryPassNow'));
+  assert.ok(deliverSlice.includes('AbortSignal.timeout(10_000)'), 'production timeout untouched');
+  assert.ok(!deliverSlice.includes('delayMs'), 'no delay knob in the production delivery path');
+  const ddl = src.slice(src.indexOf('create table if not exists webhook_deliveries'), src.indexOf('create index if not exists webhook_deliveries_due'));
+  assert.ok(!ddl.includes('claimed_until'), 'no lease/claim column added (Q3 serialization-only)');
+  const route = src.slice(src.indexOf("pathname === '/api/internal/webhook-pass'"));
+  assert.ok(route.includes('WEBHOOK_TEST_TOKEN') && route.includes('passTokenOk'), 'route token guard unchanged');
 });

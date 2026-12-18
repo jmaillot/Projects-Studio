@@ -86,7 +86,7 @@ test('NV4 drift boundaries: staged, committed, and untracked changes refuse', as
     git(dir, ['add', 'server.js']);
     let r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
     assert.equal(r.ok, false, 'staged drift refuses');
-    git(dir, ['checkout', '--', 'server.js']);
+    git(dir, ['reset', '--hard', '-q']);
 
     // committed drift: a new commit after the candidate (same candidate SHA, new HEAD)
     fs.appendFileSync(path.join(dir, 'server.js'), '\n// committed drift\n');
@@ -363,6 +363,23 @@ test('NV4 seal binding: candidate mismatch, treeSha mismatch, and files-digest m
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(seals, { recursive: true, force: true });
   }
+});
+
+test('NV4 fail-closed structural pin: the seal binding has no fail-open wrapper and drives the files loop from PINNED_INPUTS', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'scripts/qualify/gate.mjs'), 'utf8');
+  const helperAt = src.indexOf('export function treeIdentityProblems(');
+  const helperEnd = src.indexOf('function candidateFromSeal(');
+  const helper = src.slice(helperAt, helperEnd);
+  // the old fail-open wrapper is gone
+  assert.ok(!helper.includes('if (fs.existsSync(sealPath)) {'), 'no fail-open positive gate wraps the seal checks');
+  // the negative branch refuses with a named problem
+  assert.ok(helper.includes('!fs.existsSync(sealPath)'), 'the absent-seal negative branch exists');
+  assert.ok(helper.includes('seal record is absent'), 'the absent-seal branch names the refusal');
+  // shape validation and PINNED_INPUTS-driven files loop
+  assert.ok(helper.includes('seal record is not a JSON object'), 'the malformed-shape refusal exists');
+  assert.ok(helper.includes('for (const rel of PINNED_INPUTS)'), 'the files loop is driven from PINNED_INPUTS');
+  assert.ok(helper.includes('seal record carries no pinned files map'), 'a missing files map refuses');
+  assert.ok(helper.includes('git status failed:'), 'the git status call is wrapped');
 });
 
 test('NV4 structural placement: identity check follows the CR-03 guard, wires the refusal, and precedes runGateCommands', () => {

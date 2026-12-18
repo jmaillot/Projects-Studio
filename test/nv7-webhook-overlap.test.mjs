@@ -318,9 +318,38 @@ test('NV7 source pins: serialized wrapper, untouched call sites, test-only delay
   assert.match(serialize, /\.then\(\s*\(\) => \{\},\s*\(\) => \{\},\s*\)/, 'rejection-suppressing tail present on the shared helper');
   assert.ok(!wrapper.includes('.then('), 'the wrapper no longer carries the chain tail itself');
   assert.ok(src.includes('function serializeWebhookWork('), 'shared chain helper exists');
+  assert.ok(!src.includes('serializeWebhookWork(() => deliverWebhook('), 'the old direct-route shape is gone');
+  /* Route slice pins (gap closure 194-06): the test-send route's enqueue,
+     delivery-row read, atMs computation (IN-01), deliverWebhook call and
+     outcome read all sit inside ONE serializeWebhookWork unit. */
+  const routeSlice = src.slice(src.indexOf('const whTestMatch ='), src.indexOf('const sessionMatch ='));
+  assert.ok(routeSlice.includes('serializeWebhookWork(async () => {'), 'route delivers through one serialized async unit');
+  const unitIdx = routeSlice.indexOf('serializeWebhookWork(');
+  for (const needle of [
+    'enqueueWebhookDelivery(',
+    'db.tx(',
+    'select * from webhook_deliveries where dedup_key = ?',
+    'const atMs = tokenOk && Number.isFinite(body?.now) ? body.now : now();',
+    'deliverWebhook(delivery, atMs, fetchFn, lookup)',
+    'select status, last_status_code, last_error from webhook_deliveries where id = ?',
+  ]) {
+    assert.ok(routeSlice.indexOf(needle) > unitIdx, `in-unit ordering: ${needle.slice(0, 40)}… sits after the serialized-unit marker`);
+  }
+  assert.equal((routeSlice.match(/deliverWebhook\(/g) || []).length, 1, 'exactly one deliverWebhook call in the route');
   assert.ok(
-    src.includes('serializeWebhookWork(() => deliverWebhook(delivery, atMs, fetchFn, lookup))'),
-    'the test-send route delivers through the shared chain helper (no direct call site)',
+    routeSlice.includes("return fail(res, 500, 'webhookError', 'Could not enqueue the test delivery')"),
+    'existing 500 enqueue-failure response preserved',
+  );
+  assert.ok(
+    routeSlice.includes('sameOrigin(req)') && routeSlice.includes('canManageProject(project') && routeSlice.includes("hook.status !== 'active'"),
+    'route guards unchanged',
+  );
+  assert.ok(routeSlice.includes('tokenOk && body?.fetch') && routeSlice.includes('tokenOk && body?.lookup'), 'token-gated injectables unchanged');
+  assert.ok(
+    routeSlice.includes("ok: after?.status === 'delivered'") &&
+      routeSlice.includes('statusCode: after?.last_status_code ?? null') &&
+      routeSlice.includes('error: after?.last_error || null'),
+    'response shape unchanged',
   );
   const commentCount = (src.match(/One delivery pass over webhook_deliveries\. Injectable clock/g) || []).length;
   assert.equal(commentCount, 1, 'the pass doc comment appears exactly once (above runWebhookDeliveryPassNow)');

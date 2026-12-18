@@ -10603,31 +10603,40 @@ async function handleApi(req, res, url) {
       authorName: ctx.user.name || null,
     };
     const sampleSubject = `test-${uid()}`; // D-11: per-call nonce — each button press sends (exempt from the exactly-once subject dedup)
-    try {
-      await db.tx(async () => {
-        await enqueueWebhookDelivery({ hookId: hook.id, workspaceId: ctx.ws.id, event, subjectId: sampleSubject, ctxJson: JSON.stringify(sampleCtx) });
-      });
-    } catch (err) {
-      logWarn(`webhook test enqueue hook ${hook.id}: ${err.message}`);
-      return fail(res, 500, 'webhookError', 'Could not enqueue the test delivery');
-    }
-    const delivery = await db.get('select * from webhook_deliveries where dedup_key = ?', [`${hook.id}:${event}:${sampleSubject}`]);
-    if (!delivery) return fail(res, 500, 'webhookError', 'Could not enqueue the test delivery');
-    /* T-67-10: the test rides the IDENTICAL guarded pipeline as real
-       events — deliverWebhook re-checks ssrfOk per attempt, signs with the
-       hook secret, and the fetch carries the same 10 s timeout. No bypass
-       path exists. Awaited here: the caller wants the immediate result. */
-    const testTokenRejected = !process.env.WEBHOOK_TEST_TOKEN || !passTokenOk(req.headers['x-webhook-token'], process.env.WEBHOOK_TEST_TOKEN);
-    const tokenOk = !testTokenRejected;
-    const fetchFn = tokenOk && body?.fetch ? webhookTestFetch(body.fetch, []) : undefined;
-    const lookup = tokenOk && body?.lookup ? webhookTestLookup(body.lookup) : undefined;
-    const atMs = tokenOk && Number.isFinite(body?.now) ? body.now : now();
-    try {
-      await serializeWebhookWork(() => deliverWebhook(delivery, atMs, fetchFn, lookup));
-    } catch (err) {
-      logWarn(`webhook test delivery ${delivery.id}: ${err.message}`);
-    }
-    const after = await db.get('select status, last_status_code, last_error from webhook_deliveries where id = ?', [delivery.id]);
+    const result = await serializeWebhookWork(async () => {
+      /* NV7 gap closure (Phase 194 plan 06): the enqueue, delivery-row read,
+         token-gated injectables + clock computation (IN-01), delivery and
+         outcome read all live in ONE serialized unit so a pass queued ahead
+         of this unit cannot select or steal the just-enqueued test row. */
+      try {
+        await db.tx(async () => {
+          await enqueueWebhookDelivery({ hookId: hook.id, workspaceId: ctx.ws.id, event, subjectId: sampleSubject, ctxJson: JSON.stringify(sampleCtx) });
+        });
+      } catch (err) {
+        logWarn(`webhook test enqueue hook ${hook.id}: ${err.message}`);
+        return { enqueueFailed: true };
+      }
+      const delivery = await db.get('select * from webhook_deliveries where dedup_key = ?', [`${hook.id}:${event}:${sampleSubject}`]);
+      if (!delivery) return { enqueueFailed: true };
+      /* T-67-10: the test rides the IDENTICAL guarded pipeline as real
+         events — deliverWebhook re-checks ssrfOk per attempt, signs with the
+         hook secret, and the fetch carries the same 10 s timeout. No bypass
+         path exists. Awaited here: the caller wants the immediate result. */
+      const testTokenRejected = !process.env.WEBHOOK_TEST_TOKEN || !passTokenOk(req.headers['x-webhook-token'], process.env.WEBHOOK_TEST_TOKEN);
+      const tokenOk = !testTokenRejected;
+      const fetchFn = tokenOk && body?.fetch ? webhookTestFetch(body.fetch, []) : undefined;
+      const lookup = tokenOk && body?.lookup ? webhookTestLookup(body.lookup) : undefined;
+      const atMs = tokenOk && Number.isFinite(body?.now) ? body.now : now();
+      try {
+        await deliverWebhook(delivery, atMs, fetchFn, lookup);
+      } catch (err) {
+        logWarn(`webhook test delivery ${delivery.id}: ${err.message}`);
+      }
+      const after = await db.get('select status, last_status_code, last_error from webhook_deliveries where id = ?', [delivery.id]);
+      return { after };
+    });
+    if (!result || result.enqueueFailed) return fail(res, 500, 'webhookError', 'Could not enqueue the test delivery');
+    const after = result.after;
     /* the test delivery row stays for the badge/audit; D-07 purges it. */
     return json(res, 200, { ok: after?.status === 'delivered', statusCode: after?.last_status_code ?? null, error: after?.last_error || null });
   }

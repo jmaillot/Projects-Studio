@@ -1,7 +1,10 @@
 /* TFA enrollment suite (phase 16 plan 02): real server, real SQLite.
    Covers TFA-03 (enroll step-up D-49, pending secret memory-only D-46,
    verify-before-enable), TFA-04 (10 hashed recovery codes D-50/D-51/D-52,
-   D-53 rotation), and the D-11 '2fa-verify' throttle. No mocks. */
+   D-53 rotation), and the D-11 '2fa-verify' throttle. No mocks.
+   Phase 192: the D-11 throttle now also carries the per-account
+   '2fa-verify-acct' companion budget (5/15min, shared by both enable routes,
+   never cleared on enable success). */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -56,7 +59,10 @@ const GOOD = 'correct-horse-9';
 
 /* At most five signups: signup itself is IP-throttled at 5/hour, so each
    group shares a user where state allows. The tfa-enroll|user_id and
-   2fa-verify|ip|email throttle keys (D-11) stay isolated per user. */
+   2fa-verify|ip|email throttle keys (D-11) stay isolated per user. Phase 192:
+   the account-keyed 2fa-verify-acct companion is shared per user across the
+   suite's groups only when the same user object is reused — the existing
+   grouping guidance still holds. */
 async function makeUser(name) {
   const s = await signup(server.base, { name, email: `${name}@test.local`, password: GOOD });
   assert.equal(s.status, 201, `signup of ${name} succeeded`);

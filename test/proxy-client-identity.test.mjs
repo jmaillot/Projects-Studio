@@ -357,3 +357,22 @@ test('NV5: rotating X-Forwarded-For cannot evade the 2FA login account budget', 
     await server.stop();
   }
 });
+
+test('NV5: server source pins the 2FA account companion keys and the login success-clear', () => {
+  const source = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'server.js'), 'utf8');
+
+  /* Both enable routes share the per-account companion budget. */
+  const enableKeyCount = source.split('2fa-verify-acct|${user.id}').length - 1;
+  assert.ok(enableKeyCount >= 2, `both enable routes carry 2fa-verify-acct|user.id (found ${enableKeyCount})`);
+  assert.ok(source.includes('2fa-login-acct|${challenge.user_id}'), 'the login route carries 2fa-login-acct|challenge.user_id');
+  assert.ok(source.includes('`2fa-login-acct|${outcome.user.id}`'), 'the success-clear array deletes 2fa-login-acct|outcome.user.id');
+
+  /* The legacy enable route never clears any budget key: the slice between its
+     route start and the next route block contains no attempts.delete call. */
+  const routeStart = source.indexOf("pathname === '/api/auth/tfa/enable'");
+  assert.ok(routeStart !== -1, 'the tfa/enable route exists');
+  const nextRoute = source.indexOf('if (pathname ===', routeStart + 1);
+  assert.ok(nextRoute !== -1, 'a later route block exists');
+  const enableSlice = source.slice(routeStart, nextRoute);
+  assert.ok(!enableSlice.includes('attempts.delete'), 'the enable route never clears any throttle budget');
+});

@@ -86,13 +86,6 @@ export async function startLivePg() {
     }
   };
 
-  // Best-effort pre-clean of a stale container under the same name.
-  try {
-    await execFileAsync('docker', ['rm', '-f', name]);
-  } catch {
-    // nothing to clean
-  }
-
   let started;
   try {
     started = await execFileAsync('docker', [

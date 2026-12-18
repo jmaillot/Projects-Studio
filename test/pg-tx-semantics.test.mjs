@@ -218,6 +218,44 @@ maybe('NV1: concurrent tx bodies do not interleave (ambient write invisible unti
   }
 });
 
+maybe('CR-01: COMMIT of an aborted transaction fails closed (never a phantom success)', async () => {
+  const live = await getLive();
+  await connectPg(live);
+  try {
+    await adapter.run('drop table if exists tx_aborted');
+    await adapter.run('create table tx_aborted (id text primary key)');
+    await adapter.run('insert into tx_aborted (id) values (?)', ['keep']);
+
+    /* The fail-absent hazard in its raw form: a swallowed statement error
+       leaves the tx ABORTED on pg (catching the JS error does not un-abort
+       it). COMMIT of an aborted tx returns command tag ROLLBACK WITHOUT
+       raising — the unfixed pgTx resolved it as success and the caller saw a
+       phantom commit. Fixed: fail closed. */
+    await assert.rejects(
+      adapter.tx(async () => {
+        try {
+          await adapter.run('select * from missing_table_cr01');
+        } catch {
+          /* simulate the fail-absent pattern: the JS error is swallowed */
+        }
+      }),
+      /ROLLBACK/,
+    );
+
+    /* The server already rolled back: no residue, and the CONNECTION is
+       healthy — the next tx commits cleanly (no poisoned client). */
+    const rows = await adapter.all('select id from tx_aborted order by id');
+    assert.deepEqual(rows.map(r => r.id), ['keep'], 'the aborted tx must leave zero writes');
+    await adapter.tx(async () => {
+      await adapter.run('insert into tx_aborted (id) values (?)', ['after']);
+    });
+    const rowsAfter = await adapter.all('select id from tx_aborted order by id');
+    assert.deepEqual(rowsAfter.map(r => r.id), ['after', 'keep'], 'the connection must stay usable after a fail-closed aborted commit');
+  } finally {
+    await adapter.close();
+  }
+});
+
 /* Signup throttle (~5/hour/IP) — one account per cell with distinct emails;
    the fresh schema per boot resets the counter. */
 const NV6_PASSWORD = 'tx-sem-password-9';

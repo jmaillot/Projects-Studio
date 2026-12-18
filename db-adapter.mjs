@@ -741,25 +741,70 @@ function sqliteTx(fn) {
 
 /* Pattern 2 (RESEARCH): pg transactions run on a CHECKED-OUT pool client —
    never pool.query('BEGIN') (pg docs Alert). Release happens in finally. */
+/* WAL-02 discipline parity (Phase 191 review CR-01/WR-02): the commit boundary
+   is explicit and observable. PostgreSQL resolves COMMIT of an ABORTED
+   transaction WITHOUT raising — the command tag is ROLLBACK — so the commit
+   result is verified and that case FAILS CLOSED (a fail-absent helper that
+   left the tx aborted must never surface as a phantom 200 over a silently
+   rolled-back write). Commit failure is distinguished from body failure;
+   rollback runs exactly once per failure mode; a rollback failure is logged
+   and never masks the original error; a client left unusable is explicitly
+   poisoned at release so pg discards it instead of re-leasing it. */
 async function pgTx(fn) {
   const client = await pool.connect();
+  let rolledBack = false; // each failure mode must roll back exactly once
+  let broken = false;
   try {
     await client.query('begin');
+    let out;
     try {
       const scope = {
         get: async (sql, params) => (await client.query(pgRewrite(sql), params)).rows[0],
         all: async (sql, params) => (await client.query(pgRewrite(sql), params)).rows,
         run: async (sql, params) => ({ changes: (await client.query(pgRewrite(sql), params)).rowCount }),
       };
-      const out = await txClient.run(client, () => fn(scope));
-      await client.query('commit');
-      return out;
+      out = await txClient.run(client, () => fn(scope));
     } catch (err) {
-      await client.query('rollback');
-      throw err;
+      if (!rolledBack) {
+        try {
+          await client.query('rollback');
+          rolledBack = true;
+        } catch (rbErr) {
+          logLine('error', `[db] pg tx rollback failed (code=${rbErr.code ?? 'NOSQLSTATE'}): ${rbErr.message}`);
+          broken = true;
+        }
+      }
+      throw err; // the ORIGINAL body error propagates, never masked
     }
+    let commitRes;
+    try {
+      commitRes = await client.query('commit');
+    } catch (commitErr) {
+      logLine('error', `[db] pg tx commit failed (code=${commitErr.code ?? 'NOSQLSTATE'}): ${commitErr.message}`);
+      if (!rolledBack) {
+        try {
+          await client.query('rollback');
+          rolledBack = true;
+        } catch (rbErr) {
+          logLine('error', `[db] pg tx rollback after failed commit also failed (code=${rbErr.code ?? 'NOSQLSTATE'}): ${rbErr.message}`);
+          broken = true;
+        }
+      }
+      throw commitErr; // the ORIGINAL commit error propagates, never masked
+    }
+    if (commitRes.command === 'ROLLBACK') {
+      /* CR-01: the tx was aborted before commit (e.g. a swallowed statement
+         error) — COMMIT returned command tag ROLLBACK without raising and
+         NOTHING was persisted. The server already rolled back (no further
+         rollback, connection stays healthy); fail closed loudly. */
+      rolledBack = true;
+      const ambErr = new Error('[db] pg tx COMMIT resulted in ROLLBACK (transaction was aborted before commit) — failing closed');
+      logLine('error', ambErr.message);
+      throw ambErr;
+    }
+    return out;
   } finally {
-    client.release();
+    client.release(broken ? new Error('pg tx connection poisoned') : undefined);
   }
 }
 

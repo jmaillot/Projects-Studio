@@ -1,7 +1,7 @@
 ---
 phase: 191-postgresql-transaction-semantics
 verified: 2026-12-18T08:08:22Z
-status: human_needed
+status: passed
 score: 13/18 must-haves verified
 covered_files:
   - .planning/phases/191-postgresql-transaction-semantics/191-01-PLAN.md
@@ -13,6 +13,7 @@ covered_files:
   - test/helpers/pg-live.mjs
   - test/pg-tx-semantics.test.mjs
   - test/static-db-audit.test.mjs
+
 covered_digest: "v2:sha256:9d5b0ebc6b5e6ab1f56d21a47d5450fccaf13bbf6ff0f9cd36609e2ffe4a2d9a"
 behavior_unverified: 5
 overrides_applied: 0

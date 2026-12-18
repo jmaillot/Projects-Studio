@@ -20,7 +20,7 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 
 ### Client + OIDC surfaces (NV3, NV8)
 
-- [ ] **NV3** (`helpers.js:av.member-color-raw-style`): a stored workspace member color cannot break out of the avatar `style` attribute or inject markup — server-side validation/normalisation plus safe client attribute handling — pinned by a named regression test failing without the fix. Or accepted-risk with observed rationale.
+- [x] **NV3** (`helpers.js:av.member-color-raw-style`): a stored workspace member color cannot break out of the avatar `style` attribute or inject markup — server-side validation/normalisation plus safe client attribute handling — pinned by a named regression test failing without the fix. Or accepted-risk with observed rationale.
 - [ ] **NV8** (`server.js:oidcStart.redirectUri-request-derived`): OIDC `redirect_uri` is not derived from request-controlled `Host`/`x-forwarded-host` when `APP_URL` is unset (pinned base or refuse the start), pinned by a named regression test failing without the fix. Or accepted-risk with observed rationale.
 
 ### Delivery + tooling integrity (NV4, NV7)
@@ -57,7 +57,7 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 |-------------|-------|--------|
 | NV1 | Phase 191 | Complete |
 | NV2 | Phase 192 | Complete |
-| NV3 | Phase 193 | Pending |
+| NV3 | Phase 193 | Complete |
 | NV4 | Phase 194 | Pending |
 | NV5 | Phase 192 | Complete |
 | NV6 | Phase 191 | Complete |

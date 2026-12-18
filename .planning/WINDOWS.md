@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 4
+open_count: 5
 waived_count: 6
 fixed_count: 14
-total_count: 24
-last_updated: 2026-12-17T11:39:00.819Z
+total_count: 25
+last_updated: 2026-12-18T14:59:57.499Z
 ---
 
 # Broken Windows Ledger
@@ -39,6 +39,7 @@ last_updated: 2026-12-17T11:39:00.819Z
 | 22 | 190 | deviation | test/membership.test.mjs |  | F15 PATCH behavioral race replaced by invariant pin + static in-tx contract cell (bodied pipelined dispatch unobservable over HTTP, measured 200/403 x10 pre-fix) | open |  | 2026-12-17T07:20:47.191Z |  |
 | 23 | 190 | deviation | test/push-email-hygiene.test.mjs |  | WR-02 behavioral race unobservable over HTTP — pinned by red-first static in-tx contract cell (F15 precedent) | open |  | 2026-12-17T09:02:29.815Z |  |
 | 24 | 190 | deviation | e2e/flows.spec.mjs, e2e/time-timer-flows.spec.mjs |  | Tag run 50041332926 (v3.30.0) concluded failure via e2e job: 5 failed / 158 passed — 1x flows.spec.mjs:1098 (2FA pending2fa) + 4x time-timer-flows.spec.mjs 172-02-02 timer-bar specs; docker-publish success, unit gate green at the tree; deferred to next milestone | open |  | 2026-12-17T11:39:00.819Z |  |
+| 25 | 193 | deviation | server.js |  | Rule 1 auto-fix: docFromClient member map passes null/primitive entries through unchanged (crafted roster crashed the PUT with a 500 via resolveTz(m.tz) on null) — commit 3c6bf070 | open |  | 2026-12-18T14:59:57.499Z |  |
 
 ````json
 [
@@ -353,6 +354,19 @@ last_updated: 2026-12-17T11:39:00.819Z
     "recorded_at": "2026-12-17T11:39:00.819Z",
     "resolved_at": null,
     "milestone": "v3.30"
+  },
+  {
+    "id": 25,
+    "kind": "deviation",
+    "phase": "193",
+    "file": "server.js",
+    "line": null,
+    "description": "Rule 1 auto-fix: docFromClient member map passes null/primitive entries through unchanged (crafted roster crashed the PUT with a 500 via resolveTz(m.tz) on null) — commit 3c6bf070",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T14:59:57.499Z",
+    "resolved_at": null,
+    "milestone": "v3.31"
   }
 ]
 ````

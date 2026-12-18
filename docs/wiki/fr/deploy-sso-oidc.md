@@ -80,6 +80,11 @@ moindre trafic soit servi — le log de boot est la surface de validation :
 - un fichier de clé `_FILE` non owner-only (mode 0600), une cible `_FILE` illisible ou
   vide, ou une paire cert/key invalide (certificat expiré, clé non RSA ou <2048 bits,
   cert/key incompatibles) → refusé avec une raison nommée ; le boot sort
+- `OIDC_ENABLED=true` avec un `APP_URL` vide → refus au boot avec une erreur nommée
+  `oidc:` citant `OIDC_ENABLED` et `APP_URL` (exit 1, avant que le moindre trafic soit
+  servi) : le `redirect_uri` OIDC est construit à partir d’`APP_URL`, qui doit donc
+  être non vide ; le callback à enregistrer à l’IdP est la chaîne exacte
+  `${APP_URL}/api/auth/oidc/callback`
 
 ## Enregistrement de l’application dans le portail Azure (commun à chaque mode)
 
@@ -88,7 +93,10 @@ Entra admin center → Applications → App registrations → New registration :
 1. Nommez l’application, choisissez _Accounts in this organizational directory only_
    (tenant unique).
 2. Plateforme **Web**, URI de redirection : `https://<your-host>/api/auth/oidc/callback`
-   — ce chemin exact, HTTPS, sans slash final. **Remarque :** la plateforme Web est la
+   — ce chemin exact, HTTPS, sans slash final. Quand `APP_URL` est défini, l’URI de
+   redirection à enregistrer est la chaîne exacte `${APP_URL}/api/auth/oidc/callback` ;
+   `APP_URL` est obligatoire dès que le SSO OIDC est activé (le boot refuse de démarrer
+   sans elle). **Remarque :** la plateforme Web est la
    seule qui accepte une URI `https://` personnalisée (Mobile/desktop la rejette) — voir
    l’avertissement pkce ci-dessus pour ce que cela implique sur les tenants stricts.
 3. Copiez le Directory (tenant) ID et l’Application (client) ID de la page d’aperçu dans

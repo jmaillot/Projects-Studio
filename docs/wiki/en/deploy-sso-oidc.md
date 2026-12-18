@@ -77,6 +77,10 @@ served — the boot log is the validation surface:
 - a `_FILE` key file not owner-only (mode 0600), an unreadable or empty `_FILE` target,
   or an invalid cert/key pair (expired cert, non-RSA or <2048-bit key, cert/key
   mismatch) → refused with a named reason; the boot exits
+- `OIDC_ENABLED=true` with an empty `APP_URL` → a named `oidc:` refusal naming
+  `OIDC_ENABLED` and `APP_URL` (exit 1, before any traffic is served): the OIDC
+  `redirect_uri` is built from `APP_URL`, so it must be non-empty; the callback to
+  register at the IdP is the exact `${APP_URL}/api/auth/oidc/callback`
 
 ## Azure Portal app registration (common to every mode)
 
@@ -84,7 +88,10 @@ Entra admin center → Applications → App registrations → New registration:
 
 1. Name the app, select _Accounts in this organizational directory only_ (single tenant).
 2. Platform **Web**, redirect URI: `https://<your-host>/api/auth/oidc/callback` — this
-   exact path, HTTPS, no trailing slash. **Note:** the Web platform is the only one that
+   exact path, HTTPS, no trailing slash. When `APP_URL` is set, the redirect URI to
+   register is the exact `${APP_URL}/api/auth/oidc/callback`; `APP_URL` is mandatory
+   whenever OIDC is enabled (the boot refuses to start without it). **Note:** the Web
+   platform is the only one that
    accepts a custom `https://` URI (Mobile/desktop rejects it) — see the pkce caveat
    above for what that implies on strict tenants.
 3. Copy the Directory (tenant) ID and Application (client) ID from the overview page

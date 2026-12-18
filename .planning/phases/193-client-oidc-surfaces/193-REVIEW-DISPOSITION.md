@@ -3,30 +3,45 @@ phase: 193
 review: 193-REVIEW.md
 titles: json
 findings:
+  - id: CR-01
+    severity: critical
+    disposition: open
+    title: "Non-array `members` (stored or incoming) still 500s the admin doc PUT in `mergeClientDoc`, before the new `docFromClient` guard"
   - id: WR-01
     severity: warning
-    disposition: deferred
-    title: "Docs and pins claim APP_URL is mandatory \"whenever OIDC_ENABLED=true\", but the boot gate is keyed on resolved OIDC enablement"
+    disposition: open
+    title: "`me()`, `fmtComment()` and `notifyMembers()` still throw on the malformed rosters the read funnel now explicitly serves unchanged"
   - id: WR-02
     severity: warning
-    disposition: deferred
-    title: "Malformed-roster guard still 500s on a stored `null` member and persists primitive entries"
+    disposition: open
+    title: "`mem(undefined)` matches id-less roster entries (`undefined === undefined`), so `av(undefined)` renders a bogus member instead of the empty avatar"
+  - id: IN-01
+    severity: info
+    disposition: open
+    title: "Object filters in `mem()` and `docFromClient` admit arrays as roster entries"
+  - id: IN-02
+    severity: info
+    disposition: open
+    title: "`mem()` source pin slices up to the first `};`, which can silently truncate"
   - id: WR-03
     severity: warning
     disposition: deferred
     title: "`av()` throws on missing or non-string member `name`"
-open: 0
-total: 3
-recorded: 2026-12-18T16:45:00.000Z
+open: 5
+total: 6
+recorded: 2026-12-18T19:00:49.969Z
 ---
 
 # Phase 193: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | deferred | 193-REVIEW.md: plan 193-03 must_have prescribes the conservative "APP_URL mandatory whenever OIDC_ENABLED=true" wording; refusal firing only on a complete OIDC config is intentional per 193-02 (incomplete config boots SSO-off, pinned in test/nv8-oidc-redirect.test.mjs) — docs refinement follow-up |
-| WR-02 | warning | deferred | 193-REVIEW.md: plan 193-01 must_have says malformed entries pass through unchanged; stored-roster null 500 is pre-existing and outside the NV3 colour-normalisation scope |
-| WR-03 | warning | deferred | 193-REVIEW.md: pre-existing unguarded `name` access in av(); NV3 scope covers colour validation + escaped initials only — nameless-member render hardening is a follow-up |
+| CR-01 | critical | open | - |
+| WR-01 | warning | open | - |
+| WR-02 | warning | open | - |
+| IN-01 | info | open | - |
+| IN-02 | info | open | - |
+| WR-03 | warning | deferred | 193-REVIEW.md: pre-existing unguarded `name` access in av(); NV3 scope covers colour validation + escaped initials only — nameless-member render hardening is a follow-up (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

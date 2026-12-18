@@ -11,7 +11,7 @@
 ## Phases
 
 - [x] **Phase 191: PostgreSQL Transaction Semantics** - live-local-Postgres verdicts for NV1 (db.tx facade-bypass atomicity) and NV6 (doc-PUT revision-guard atomicity) with a reusable disposable-container harness (completed 2026-12-18)
-- [ ] **Phase 192: Proxy & Client Identity** - NV2 (compose TRUST_PROXY default + docs) and NV5 (X-Forwarded-For throttle evasion under TRUST_PROXY)
+- [x] **Phase 192: Proxy & Client Identity** - NV2 (compose TRUST_PROXY default + docs) and NV5 (X-Forwarded-For throttle evasion under TRUST_PROXY) (completed 2026-12-18)
 - [ ] **Phase 193: Client & OIDC Surfaces** - NV3 (member-color avatar style injection) and NV8 (OIDC redirect_uri derivation when APP_URL is unset)
 - [ ] **Phase 194: Delivery & Tooling Integrity** - NV4 (qualification gate sealed-candidate tree binding) and NV7 (webhook delivery claim-overlap double-send)
 - [ ] **Phase 195: CI Supply-Chain Pinning** - pin every GitHub Actions reference to a full 40-hex commit SHA, add the pinning guard test, close the 26 semgrep accepted-risk rows
@@ -75,7 +75,7 @@
   4. Named tests fail without each fix (or the accepted-risk rationale cites the observed evidence); no lead remains `needs-validation`.
   5. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0; existing proxy tests pinning superseded behavior are re-pinned to the new contract in the same commit as the fix.
 
-**Plans**: 3/3 plans executed (192-01, 192-02, 192-03)
+**Plans**: 3/3 plans complete (192-01, 192-02, 192-03)
 
 ### Phase 193: Client & OIDC Surfaces
 
@@ -138,7 +138,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 191. PostgreSQL Transaction Semantics | 2/2 | Complete    | 2026-12-18 |
-| 192. Proxy & Client Identity | 3/3 | In Progress|  |
+| 192. Proxy & Client Identity | 3/3 | Complete    | 2026-12-18 |
 | 193. Client & OIDC Surfaces | 0/TBD | Not started | - |
 | 194. Delivery & Tooling Integrity | 0/TBD | Not started | - |
 | 195. CI Supply-Chain Pinning | 0/TBD | Not started | - |

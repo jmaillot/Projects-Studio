@@ -2,19 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.31
 milestone_name: Needs-Validation Verdicts
-current_phase: 192
-current_phase_name: Proxy & Client Identity
-status: verifying
-stopped_at: Completed 192-02-PLAN.md
-last_updated: "2026-12-18T10:37:02.372Z"
+current_phase: 193
+current_phase_name: Client & OIDC Surfaces
+status: planning
+stopped_at: Phase 192 complete, ready to plan Phase 193
+last_updated: "2026-12-18T11:40:34.897Z"
 last_activity: 2026-12-18
-last_activity_desc: Phase 192 execution started
-state_head: 55af6a6c9c753a8aeeb2f280bed370707cf2599d
+last_activity_desc: Phase 192 complete, transitioned to Phase 193
+state_head: c5d4628c4b938c102f9cbadfaa35f932d364ccb5
 progress:
   total_phases: 6
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 5
   completed_plans: 5
+  percent: 33
 ---
 
 # STATE.md
@@ -29,12 +30,12 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 
 ## Current Position
 
-Phase: 192 (Proxy & Client Identity) — EXECUTING
-Plan: 3 of 3
-Status: Phase complete — ready for verification
-Last activity: 2026-12-18 — Phase 192 execution started
+Phase: 193 — Client & OIDC Surfaces
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-18 — Phase 192 complete, transitioned to Phase 193
 
-Progress: [██░░░░░░░░] 17%
+Progress: [███░░░░░░░] 33%
 
 ## Milestone Phases
 
@@ -109,7 +110,7 @@ Progress: [██░░░░░░░░] 17%
 ## Session Continuity
 
 **Last session:** 2026-12-18T10:37:02.327Z
-**Stopped at:** Completed 192-02-PLAN.md
+**Stopped at:** Phase 192 complete, ready to plan Phase 193
 **Resume file:** None
 
 - **Last action:** Phase 191 transition tail — live-PG UAT 5/5 passed against a disposable `postgres:17-alpine` container (adjacency, empty, ordering, stale-replay idempotency with webhook/email claim rows, 3-writer concurrency), live-PG suite 7/7; verification passed (13/18 automated + 5/5 human backstops), nyquist 0 gaps (191-VALIDATION.md), security threats_open 0 (191-SECURITY.md), UAT complete 5/5 (191-UAT.md), ROADMAP/STATE/PROJECT evolved. Local commits ahead of `origin/main` (unpushed; no release tag yet — milestone release is Phase 196).

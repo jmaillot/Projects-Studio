@@ -17,9 +17,13 @@
    virtual-icons loader harness (same idiom as test/i18n-search).
    ===================================================================== */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { register } from 'node:module';
 import { test } from 'node:test';
 import { ADMIN, login, startServer, withDb } from './helpers/server.mjs';
+import { createVisibilityFixtureDb, VIS_PASSWORD, VIS_WS } from './helpers/visibility-fixture.mjs';
 
 /* The sources import `virtual:icons` (a Vite virtual module), so the
    suite registers the resolver hook first and then imports the real
@@ -46,7 +50,7 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListe
 globalThis.addEventListener = () => {};
 
 const store = await import('../src/core/store.js');
-const { av } = await import('../src/ui/helpers.js');
+const { av, avStack } = await import('../src/ui/helpers.js');
 
 /* The malicious payload: attribute breakout + an injected <img> handler. */
 const PAYLOAD = 'red"><img src=x onerror=window.__xss=1>';
@@ -128,4 +132,205 @@ test('NV3 client: av() never breaks out of style or injects markup', () => {
   } finally {
     store.S.data = previous;
   }
+});
+
+/* =====================================================================
+   Phase 193 NV3 expansion pins (plan task 2): boundaries, absent-c
+   preservation, non-admin heal, malformed shapes, client passthrough/
+   escaping and the source/i18n invariants. These pin the ALREADY-fixed
+   tree — a failure here is a real defect, not a RED phase.
+   ===================================================================== */
+
+const NO_C_MEMBER = { id: 'm_noc', name: 'Noa Nocolour', title: 'Designer', role: 'Member', status: 'active', teams: [], last: 0, tz: 'Europe/Paris' };
+
+/* One admin doc-PUT round-trip with a fresh GET per iteration (each PUT
+   bumps the revision). Returns the stored doc JSON. */
+async function adminPutMember(server, session, mutate) {
+  const get = await session.get('/api/workspaces/acme');
+  assert.equal(get.status, 200);
+  const doc = JSON.parse(JSON.stringify(get.data.doc));
+  mutate(doc);
+  const put = await session.put('/api/workspaces/acme', { revision: get.data.revision, doc });
+  return { put, wsId: get.data.id };
+}
+
+const storedWsDoc = (server, id) => JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(id)).doc);
+
+test('NV3 boundaries: present valid hex passes through and present invalid values normalise to #6B7280', async () => {
+  const server = await startServer({});
+  try {
+    const s = await login(server.base, ADMIN.email, ADMIN.password);
+    assert.equal(s.status, 200);
+    const cases = [
+      { c: '#ABCDEF', expect: '#ABCDEF' },
+      { c: '#6b7280', expect: '#6b7280' },
+      { c: '#8B5F6', expect: '#6B7280' },
+      { c: '#GGGGGG', expect: '#6B7280' },
+      { c: 123, expect: '#6B7280' },
+      { c: {}, expect: '#6B7280' },
+      { c: null, expect: '#6B7280' },
+    ];
+    for (const { c, expect } of cases) {
+      const { put, wsId } = await adminPutMember(server, s.client, doc => {
+        doc.data.members = doc.data.members.filter(m => m?.id !== 'm_bound');
+        doc.data.members.push({ id: 'm_bound', name: 'Bound Bea', title: '', role: 'Member', tz: '', c });
+      });
+      assert.equal(put.status, 200, `PUT accepts member c=${JSON.stringify(c)}`);
+      const storedMember = storedWsDoc(server, wsId).data.members.find(m => m?.id === 'm_bound');
+      assert.equal(storedMember.c, expect, `stored c=${JSON.stringify(c)} → ${expect}`);
+      const served = await s.client.get('/api/workspaces/acme');
+      const servedMember = served.data.doc.data.members.find(m => m?.id === 'm_bound');
+      assert.equal(servedMember.c, expect, `served c=${JSON.stringify(c)} → ${expect}`);
+    }
+  } finally {
+    await server.stop();
+  }
+});
+
+test('NV3 absent-c preservation: a member without c keeps no c key on read and write', async () => {
+  const server = await startServer({});
+  try {
+    const s = await login(server.base, ADMIN.email, ADMIN.password);
+    assert.equal(s.status, 200);
+    const { put, wsId } = await adminPutMember(server, s.client, doc => {
+      doc.data.members.push({ ...NO_C_MEMBER });
+    });
+    assert.equal(put.status, 200);
+    const storedMember = storedWsDoc(server, wsId).data.members.find(m => m?.id === 'm_noc');
+    assert.ok(storedMember, 'member persisted');
+    assert.equal(Object.prototype.hasOwnProperty.call(storedMember, 'c'), false, 'no c key injected on write');
+    assert.deepEqual(storedMember, NO_C_MEMBER, 'the member keeps its seeded fields byte-for-byte');
+    const served = await s.client.get('/api/workspaces/acme');
+    const servedMember = served.data.doc.data.members.find(m => m?.id === 'm_noc');
+    assert.equal(Object.prototype.hasOwnProperty.call(servedMember, 'c'), false, 'no c key injected on read');
+    assert.deepEqual(servedMember, NO_C_MEMBER, 'the served member keeps its seeded fields byte-for-byte');
+  } finally {
+    await server.stop();
+  }
+});
+
+test('NV3 non-admin write: a pre-poisoned stored member is healed after a non-admin doc PUT', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'projects-nv3-nonadmin-'));
+  createVisibilityFixtureDb(dataDir);
+  const server = await startServer({ dataDir });
+  try {
+    const s = await login(server.base, 'plain@visfix.local', VIS_PASSWORD);
+    assert.equal(s.status, 200, 'plain member signs in');
+    const get = await s.client.get(`/api/workspaces/${VIS_WS.slug}`);
+    assert.equal(get.status, 200);
+    /* Pre-poison the doc-only profile directly in the stored row. */
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(VIS_WS.id);
+      const d = JSON.parse(row.doc);
+      const m = d.data.members.find(x => x?.id === 'm_doconly');
+      assert.ok(m, 'fixture doc-only member exists');
+      m.c = PAYLOAD;
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), VIS_WS.id);
+    });
+    /* The non-admin PUT replaces the roster with the stored (poisoned) one —
+       the write normaliser runs after the role gates and re-persists healed. */
+    const doc = JSON.parse(JSON.stringify(get.data.doc));
+    const put = await s.client.put(`/api/workspaces/${VIS_WS.slug}`, { revision: get.data.revision, doc });
+    assert.equal(put.status, 200);
+    const storedDoc = storedWsDoc(server, VIS_WS.id);
+    assert.equal(storedDoc.data.members.find(m => m?.id === 'm_doconly')?.c, '#6B7280', 'non-admin PUT re-persists the healed colour');
+    assert.ok(!JSON.stringify(storedDoc).includes('onerror'), 'payload never persisted');
+  } finally {
+    await server.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('NV3 malformed shapes: non-array members and null/primitive entries do not throw', async () => {
+  const server = await startServer({});
+  try {
+    const s = await login(server.base, ADMIN.email, ADMIN.password);
+    assert.equal(s.status, 200);
+    /* WRITE: null/primitive entries ride the doc-only branch without a 500. */
+    const { put } = await adminPutMember(server, s.client, doc => {
+      doc.data.members = [null, 'x', 7];
+    });
+    assert.equal(put.status, 200, 'PUT with junk member entries completes');
+    let served = await s.client.get('/api/workspaces/acme');
+    assert.equal(served.status, 200, 'GET after junk-member write completes');
+    assert.ok(Array.isArray(served.data.doc.data.projects), 'the rest of the doc round-trips');
+    /* READ: a stored non-array members value must not throw either. */
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(served.data.id);
+      const d = JSON.parse(row.doc);
+      d.data.members = 'not-an-array';
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), served.data.id);
+    });
+    served = await s.client.get('/api/workspaces/acme');
+    assert.equal(served.status, 200, 'GET with a non-array stored members completes');
+    assert.ok(Array.isArray(served.data.doc.data.projects), 'the doc still round-trips');
+    /* READ: stored null/primitive entries must not throw on the read funnel. */
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(served.data.id);
+      const d = JSON.parse(row.doc);
+      d.data.members = [null, 'x', 7];
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), served.data.id);
+    });
+    served = await s.client.get('/api/workspaces/acme');
+    assert.equal(served.status, 200, 'GET with stored null/primitive members completes');
+    assert.ok(Array.isArray(served.data.doc.data.projects), 'the doc still round-trips');
+  } finally {
+    await server.stop();
+  }
+});
+
+test('NV3 client av(): valid hex passthrough, escaped initials, absent-c fallback, and avStack untouched', () => {
+  const previous = store.S.data;
+  try {
+    store.S.data = {
+      members: [
+        { id: 'm_y', name: '<b> Evil' },
+        { id: 'm_hex', name: 'Hex Hal', c: '#ABCDEF' },
+        { id: 'm_z', name: 'Zed Nokey' },
+        { id: 'm_w', name: 'Wren Fourth' },
+      ],
+    };
+    const y = av('m_y');
+    assert.match(y, /style="--c:#6B7280"/, 'absent c falls back to #6B7280');
+    assert.ok(!y.includes('<b>'), 'no raw <b> tag in the output');
+    assert.ok(y.includes('&lt;'), 'initials escaped for an HTML-bearing name');
+    assert.ok(y.includes('aria-label="&lt;b&gt; Evil"'), 'the name stays escaped as before');
+    const hex = av('m_hex');
+    assert.match(hex, /style="--c:#ABCDEF"/, 'valid hex passes through unchanged');
+    assert.ok(hex.includes('>HH</span>'), 'initials render for a valid member');
+    assert.match(av('m_z'), /style="--c:#6B7280"/, 'a second absent-c member falls back too');
+    /* avStack keeps its pre-edit shape: the .avs wrapper, the per-avatar chips
+       and the +N overflow chip with the gray custom property. */
+    const stack2 = avStack(['m_hex', 'm_y']);
+    assert.ok(stack2.includes('<span class="avs">'), 'stack wrapper unchanged');
+    assert.equal((stack2.match(/class="av sm"/g) || []).length, 2, 'two per-avatar chips, same shape as before the edit');
+    assert.ok(!stack2.includes('more'), 'no overflow chip under max');
+    const stack4 = avStack(['m_hex', 'm_y', 'm_z', 'm_w'], 2);
+    assert.ok(stack4.includes('class="av sm more"'), 'overflow chip class unchanged');
+    assert.ok(stack4.includes('style="--c:var(--gray)"'), 'overflow chip keeps the gray custom property');
+    assert.ok(stack4.includes('>+2</span>'), 'overflow count unchanged');
+  } finally {
+    store.S.data = previous;
+  }
+});
+
+test('NV3 source pin: both funnels normalise only present invalid c and add no error code', () => {
+  const ROOT = path.join(import.meta.dirname, '..');
+  const serverSrc = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  const helpersSrc = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'helpers.js'), 'utf8');
+  /* Top-level function body: from the declaration to the next column-0 close. */
+  const bodyOf = (src, name) => {
+    const start = src.indexOf(`function ${name}(`);
+    assert.notEqual(start, -1, `${name} exists`);
+    return src.slice(start, src.indexOf('\n}', start));
+  };
+  assert.ok(bodyOf(serverSrc, 'normalizeDoc').includes('normalizeMemberColors(out.data.members);'), 'the read funnel calls the normaliser');
+  assert.ok(bodyOf(serverSrc, 'docFromClient').includes('normalizeMemberColors(next.data.members);'), 'the write funnel calls the normaliser');
+  const helperBody = bodyOf(serverSrc, 'normalizeMemberColors');
+  assert.ok(helperBody.includes("'c' in m"), 'guard: only a PRESENT c is rewritten');
+  assert.ok(helperBody.includes('isHexColor(m.c)'), 'guard: only an INVALID c is rewritten');
+  assert.ok(helperBody.includes('MEMBER_COLOR_FALLBACK'), 'rewrite target is the shared fallback constant');
+  assert.ok(!helperBody.includes('fail('), 'no error-code rejection in the normaliser');
+  assert.ok(helpersSrc.includes('/^#[0-9a-f]{6}$/i'), 'av() validates against the hex invariant');
+  assert.ok(helpersSrc.includes('esc(ini)'), 'av() escapes the initials');
 });

@@ -58,17 +58,23 @@ working setup, not a requirement — the app is a plain HTTP server on port 8080
 proxy that terminates TLS and forwards to it works, provided it:
 
 - reaches port 8080 inside the container (or a published loopback port);
-- sends `X-Forwarded-Proto` and `X-Forwarded-Host`, and you set `TRUST_PROXY=true` in
-  `.env`. Without them the session cookie loses `Secure` and the login throttle keys on
-  the proxy's address;
+- sends `X-Forwarded-Proto` and `X-Forwarded-Host`, **appends** its peer address to
+  `X-Forwarded-For` (Nginx does it with `$proxy_add_x_forwarded_for`; Traefik and Caddy
+  append by default — never pass client-supplied values through), and you set
+  `TRUST_PROXY=true` and `TRUST_PROXY_HOPS` in `.env`. Without them the session cookie
+  loses `Secure` and the login throttle keys on the proxy's address. With them, the app
+  takes the client address `TRUST_PROXY_HOPS` hops (default `1` — the number of
+  appending proxies in front) from the right of `X-Forwarded-For`, validated as an IP
+  literal with a socket-peer fallback, so the client-supplied left-most entries cannot
+  spoof the throttles;
 - does not buffer `GET /mcp` when the client asks for `text/event-stream` — that stream
   stays open to push MCP notifications, and a buffering proxy stalls it.
 
 | Proxy | What to change | Documentation |
 | ----- | -------------- | ------------- |
-| **Traefik** | nothing — use the bundled labels and network | <https://doc.traefik.io/traefik/> |
-| **Caddy** | drop the `labels:` and `networks:` blocks, publish `127.0.0.1:8080:8080`, add `flush_interval -1` | <https://caddyserver.com/docs/caddyfile/directives/reverse_proxy> |
-| **Nginx** | same, plus `proxy_set_header` for both forwarded headers and `proxy_buffering off` | <https://nginx.org/en/docs/http/ngx_http_proxy_module.html> |
+| **Traefik** | nothing — use the bundled labels and network (appends `X-Forwarded-For` by default) | <https://doc.traefik.io/traefik/> |
+| **Caddy** | drop the `labels:` and `networks:` blocks, publish `127.0.0.1:8080:8080`, add `flush_interval -1` (appends `X-Forwarded-For` by default) | <https://caddyserver.com/docs/caddyfile/directives/reverse_proxy> |
+| **Nginx** | same, plus `proxy_set_header` for all three forwarded headers (`X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Forwarded-For`) and `proxy_buffering off` | <https://nginx.org/en/docs/http/ngx_http_proxy_module.html> |
 
 For Caddy or Nginx, replace the service's networking in `docker-compose.yml` with a
 loopback publish:
@@ -90,13 +96,14 @@ projects.example.com {
 }
 ```
 
-And the Nginx location, which needs all three directives:
+And the Nginx location, which needs all four directives:
 
 ```nginx
 location / {
   proxy_pass http://127.0.0.1:8080;
   proxy_set_header X-Forwarded-Proto $scheme;
   proxy_set_header X-Forwarded-Host  $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_buffering off;
 }
 ```
@@ -251,8 +258,17 @@ so a directly exposed client cannot spoof its address and escape the per-IP thro
 `TRUST_PROXY=true` only when a proxy that overwrites these headers (e.g. Traefik) sits in
 front of the app. Behind a proxy without the opt-in, the login throttle keys on the proxy's
 address (a shared budget) and the `Secure` cookie flag is no longer detected from the
-request headers. The bundled docker-compose passes `TRUST_PROXY=true` explicitly for the
-Traefik deployment.
+request headers. The bundled docker-compose file now defaults `TRUST_PROXY` to false,
+so `TRUST_PROXY=true` is an explicit `.env` opt-in needed by the Traefik deployment.
+
+`TRUST_PROXY_HOPS` (default `1`) names the number of trusted proxies that append
+`X-Forwarded-For` in front of the container. It accepts an integer from 1 to 10; any
+other value refuses to boot. With `TRUST_PROXY=true` the app resolves the client
+address from the `X-Forwarded-For` entry that many hops from the right — validated
+with `net.isIP`, falling back to the socket peer when the chain is shorter or the
+selected entry is not an IP literal — so the left-most entries, which are
+client-supplied, can never spoof the throttles. Raise the hop count only when that
+many proxies append (e.g. a CDN in front of Traefik → 2).
 
 `MAX_BODY_BYTES=8388608` (8 MiB, the default) caps the size of a JSON request body — one whole
 workspace document is saved at a time. Raise it only if a workspace legitimately grows past

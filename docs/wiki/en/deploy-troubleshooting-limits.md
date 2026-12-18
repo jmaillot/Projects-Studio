@@ -93,10 +93,15 @@ docker compose exec projects node -e \
 - **The entrypoint** starts as root only long enough to make `/data` writable, then drops to
   `PUID:PGID` with `su-exec`. Because the image has no default `USER`, `docker compose exec`
   runs as root; use it for the documented CLI commands, nothing else.
-- **`TRUST_PROXY`** defaults to `false` in the code and must be opted into explicitly:
-  `true` makes the app trust `X-Forwarded-*`. Keep the container behind Traefik with
-  `TRUST_PROXY=true` (the bundled compose file sets it); direct exposure would let clients
-  spoof their IP for throttling — with the default off, header rotation cannot.
+- **`TRUST_PROXY`** defaults to `false` in the code and must be opted into explicitly —
+  the bundled compose file also defaults it to `false`, so `TRUST_PROXY=true` is an
+  explicit `.env` opt-in behind Traefik: `true` makes the app trust `X-Forwarded-*`.
+  Keep the container behind Traefik with `TRUST_PROXY=true`; direct exposure would let
+  clients spoof their IP for throttling — with the default off, header rotation cannot.
+  `TRUST_PROXY_HOPS` (default `1`) must match the number of proxies appending
+  `X-Forwarded-For` in front of the container; the app resolves the client address
+  from the right of that chain and falls back to the socket peer when the chain is
+  short or invalid.
 - **Rate limiting** is in memory and resets when the container restarts.
 - **File uploads are real.** Uploaded binaries are stored on disk under `DATA_DIR/files/`,
   capped by `MAX_UPLOAD_MB`; deleting a file record removes the binary in the same

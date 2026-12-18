@@ -61,17 +61,24 @@ convient, à trois conditions :
 
 - il atteint le port 8080 à l’intérieur du conteneur (ou un port publié sur la boucle
   locale) ;
-- il envoie `X-Forwarded-Proto` et `X-Forwarded-Host`, et vous posez `TRUST_PROXY=true`
-  dans `.env`. Sans eux, le cookie de session perd `Secure` et le limiteur de connexion
-  compte l’adresse du proxy ;
+- il envoie `X-Forwarded-Proto` et `X-Forwarded-Host`, **ajoute** l’adresse de son pair
+  à `X-Forwarded-For` (Nginx le fait avec `$proxy_add_x_forwarded_for` ; Traefik et
+  Caddy l’ajoutent par défaut — ne transmettez jamais telles quelles des valeurs
+  fournies par le client), et vous posez `TRUST_PROXY=true` et `TRUST_PROXY_HOPS` dans
+  `.env`. Sans eux, le cookie de session perd `Secure` et le limiteur de connexion
+  compte l’adresse du proxy. Avec eux, l’application prend l’adresse du client
+  `TRUST_PROXY_HOPS` sauts (défaut `1` — le nombre de proxies qui ajoutent devant)
+  depuis la droite de `X-Forwarded-For`, validée comme littéral IP avec repli sur le
+  pair de la socket, si bien que les entrées de gauche fournies par le client ne
+  peuvent pas usurper les limites ;
 - il ne tamponne pas `GET /mcp` quand le client demande `text/event-stream` — ce flux
   reste ouvert pour pousser les notifications MCP, et un proxy qui tamponne le bloque.
 
 | Proxy | Ce qu’il faut changer | Documentation |
 | ----- | --------------------- | ------------- |
-| **Traefik** | rien — utilisez les labels et le réseau fournis | <https://doc.traefik.io/traefik/> |
-| **Caddy** | retirez les blocs `labels:` et `networks:`, publiez `127.0.0.1:8080:8080`, ajoutez `flush_interval -1` | <https://caddyserver.com/docs/caddyfile/directives/reverse_proxy> |
-| **Nginx** | idem, plus `proxy_set_header` pour les deux en-têtes transmis et `proxy_buffering off` | <https://nginx.org/en/docs/http/ngx_http_proxy_module.html> |
+| **Traefik** | rien — utilisez les labels et le réseau fournis (ajoute `X-Forwarded-For` par défaut) | <https://doc.traefik.io/traefik/> |
+| **Caddy** | retirez les blocs `labels:` et `networks:`, publiez `127.0.0.1:8080:8080`, ajoutez `flush_interval -1` (ajoute `X-Forwarded-For` par défaut) | <https://caddyserver.com/docs/caddyfile/directives/reverse_proxy> |
+| **Nginx** | idem, plus `proxy_set_header` pour les trois en-têtes transmis (`X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Forwarded-For`) et `proxy_buffering off` | <https://nginx.org/en/docs/http/ngx_http_proxy_module.html> |
 
 Pour Caddy ou Nginx, remplacez le réseau du service dans `docker-compose.yml` par une
 publication sur la boucle locale :
@@ -93,13 +100,14 @@ projects.example.com {
 }
 ```
 
-Et l’emplacement Nginx, qui a besoin des trois directives :
+Et l’emplacement Nginx, qui a besoin des quatre directives :
 
 ```nginx
 location / {
   proxy_pass http://127.0.0.1:8080;
   proxy_set_header X-Forwarded-Proto $scheme;
   proxy_set_header X-Forwarded-Host  $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_buffering off;
 }
 ```
@@ -261,8 +269,19 @@ en-tête `X-Forwarded-*`, si bien qu’un client exposé directement ne peut pas
 adresse ni échapper aux limites par IP. Ne posez `TRUST_PROXY=true` que lorsqu’un proxy
 qui réécrit ces en-têtes (p. ex. Traefik) est devant l’application. Derrière un proxy
 sans cet opt-in, la limite de connexions porte sur l’adresse du proxy (budget partagé) et
-le flag `Secure` du cookie n’est plus détecté depuis les en-têtes de requête. Le
-docker-compose fourni passe `TRUST_PROXY=true` explicitement pour le déploiement Traefik.
+le flag `Secure` du cookie n’est plus détecté depuis les en-têtes de requête. Le fichier
+docker-compose fourni active désormais `TRUST_PROXY=false` par défaut ; `TRUST_PROXY=true`
+est donc un opt-in explicite dans `.env`, requis par le déploiement Traefik.
+
+`TRUST_PROXY_HOPS` (défaut `1`) nomme le nombre de proxies de confiance qui ajoutent
+`X-Forwarded-For` devant le conteneur. Il accepte un entier de 1 à 10 ; toute autre
+valeur refuse le démarrage. Avec `TRUST_PROXY=true`, l’application résout l’adresse du
+client depuis l’entrée de `X-Forwarded-For` située à ce nombre de sauts depuis la
+droite — validée avec `net.isIP`, avec repli sur le pair de la socket quand la chaîne
+est plus courte ou que l’entrée choisie n’est pas un littéral IP — si bien que les
+entrées de gauche, fournies par le client, ne peuvent jamais usurper les limites.
+Augmentez le nombre de sauts uniquement quand autant de proxies ajoutent l’en-tête
+(p. ex. un CDN devant Traefik → 2).
 
 `MAX_BODY_BYTES=8388608` (8 MiB, le défaut) plafonne la taille d’un corps de requête JSON
 — un document d’espace de travail entier est enregistré à la fois. Ne l’augmentez que si

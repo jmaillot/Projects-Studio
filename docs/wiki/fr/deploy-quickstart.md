@@ -85,8 +85,12 @@ SESSION_DAYS=30
 SECURE_COOKIE=auto
 # Derrière Traefik, cette valeur doit être true, sinon l’application ne voit
 # jamais X-Forwarded-Proto : les cookies perdent Secure et chaque requête
-# semble venir du proxy.
+# semble venir du proxy. Le docker-compose fourni active TRUST_PROXY=false
+# par défaut : true ici est un opt-in explicite dans .env derrière Traefik.
 TRUST_PROXY=true
+# Nombre de proxies qui ajoutent X-Forwarded-For devant l’application
+# (défaut 1 ; entier de 1 à 10). Voir Reverse Proxy, DNS & Domains.
+TRUST_PROXY_HOPS=1
 MAX_BODY_BYTES=8388608
 MAX_UPLOAD_MB=25
 # La 2FA et les clés API MCP restent indisponibles tant que cette valeur est

@@ -100,11 +100,15 @@ docker compose exec projects node -e \
   défaut, `docker compose exec` tourne en root ; utilisez-le pour les commandes CLI
   documentées, rien d’autre.
 - **`TRUST_PROXY`** vaut `false` par défaut dans le code et doit être activé
-  explicitement : `true` fait confiance aux en-têtes `X-Forwarded-*` à l’application.
-  Gardez le conteneur derrière Traefik avec `TRUST_PROXY=true` (le fichier compose
-  fourni le définit) ; une exposition directe permettrait aux clients d’usurper leur IP
-  pour le throttling — avec la valeur par défaut désactivée, la rotation des en-têtes
-  ne le peut pas.
+  explicitement — le fichier compose fourni l’active aussi à `false` par défaut, si bien
+  que `TRUST_PROXY=true` est un opt-in explicite dans `.env` derrière Traefik : `true`
+  fait confiance aux en-têtes `X-Forwarded-*` à l’application. Gardez le conteneur
+  derrière Traefik avec `TRUST_PROXY=true` ; une exposition directe permettrait aux
+  clients d’usurper leur IP pour le throttling — avec la valeur par défaut désactivée,
+  la rotation des en-têtes ne le peut pas. `TRUST_PROXY_HOPS` (défaut `1`) doit
+  correspondre au nombre de proxies qui ajoutent `X-Forwarded-For` devant le
+  conteneur ; l’application résout l’adresse du client depuis la droite de cette
+  chaîne et replie sur le pair de la socket quand la chaîne est courte ou invalide.
 - **La limitation de débit** est en mémoire et réinitialisée au redémarrage du
   conteneur.
 - **Les téléversements de fichiers sont réels.** Les binaires téléversés sont stockés

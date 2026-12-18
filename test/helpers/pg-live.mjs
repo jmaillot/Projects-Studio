@@ -21,7 +21,7 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
-import { freePort, withPg } from './server.mjs';
+import { freePort } from './server.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -37,6 +37,28 @@ export function livePgGate() {
   if (url) return { enabled: true, url, mode: 'supplied' };
   if (process.env.PG_LIVE === '1') return { enabled: true, url: null, mode: 'container' };
   return { enabled: false, url: null, mode: null };
+}
+
+/* WR-05: ONE bounded readiness probe. withPg's pool carries NO connect
+   timeout — a port that accepts TCP but never serves (wedged docker run,
+   half-open proxy) would hang pool.query past the deadline forever. The
+   probe pool caps the client connect (connectionTimeoutMillis) AND the query
+   (query_timeout client-side, statement_timeout server-side) at probeMs —
+   capped at the REMAINING readiness budget — and the pool is always closed. */
+async function probePgOnce(url, probeMs) {
+  const { Pool } = await import('pg');
+  const pool = new Pool({
+    connectionString: url,
+    max: 1,
+    connectionTimeoutMillis: probeMs,
+    query_timeout: probeMs,
+    statement_timeout: probeMs,
+  });
+  try {
+    await pool.query('select 1');
+  } finally {
+    await pool.end();
+  }
 }
 
 /* Boot one disposable postgres:17-alpine container (container mode) or wrap
@@ -99,10 +121,17 @@ export async function startLivePg() {
   const url = `postgres://postgres:postgres@127.0.0.1:${port}/postgres`;
 
   // Readiness: poll `select 1` with a bounded deadline — never sleep-and-assume.
+  // WR-05: each probe's connect + query are ALSO bounded (probePgOnce), so a
+  // TCP-accepting but wedged server cannot hang the harness past the deadline.
   const deadline = Date.now() + READINESS_TIMEOUT_MS;
   for (;;) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      await stop();
+      throw new Error('live pg harness: readiness timeout (code=NOREADY)');
+    }
     try {
-      await withPg(url, pool => pool.query('select 1'));
+      await probePgOnce(url, Math.min(READINESS_INTERVAL_MS * 5, remaining));
       break;
     } catch (err) {
       if (Date.now() >= deadline) {

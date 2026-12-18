@@ -14403,7 +14403,21 @@ async function handleApi(req, res, url) {
          /members/:uid/teams route, inside its own transaction. Doc writes can
          neither carry nor clobber membership. */
         const t = now();
-        await db.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?', [JSON.stringify(next), t, row.id]);
+        /* NV6 (Phase 191): the conditional revision predicate is the
+           AUTHORITATIVE concurrency guard — under READ COMMITTED a second
+           same-revision writer blocks on this row, then re-evaluates the
+           predicate against the committed R+1 and affects zero rows. The JS
+           compare above is only a cheap fast-path 409. */
+        const upd = await db.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ? and revision = ?', [JSON.stringify(next), t, row.id, revision]);
+        if (upd.changes === 0) {
+          /* Lost the race (or the row vanished): surface the FRESH revision
+             and bail out BEFORE syncTaskFts / webhook claims / email claims —
+             a losing writer performs no index or claim side effects. */
+          const fresh = await db.get('select revision from workspaces where id = ?', [row.id]);
+          refusal.code = fresh ? 'workspaceChanged' : 'workspaceNotFound';
+          refusal.revision = fresh ? fresh.revision : undefined;
+          return null;
+        }
         /* SEARCH (Phase 58, D-07): task_fts diff sync runs INSIDE this same
            transaction through the tx scope — a task written through the
            funnel is findable via db.searchTasks the moment this tx commits,

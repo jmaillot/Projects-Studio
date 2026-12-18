@@ -66,3 +66,210 @@ test('NV4 structural pin: main() invokes treeIdentityProblems before runGateComm
   assert.ok(bindAt > mainAt && bindAt < runAt, 'the identity check sits inside main() before runGateCommands');
   assert.ok(src.includes("import { PINNED_INPUTS, pinFiles } from './seal-candidate.mjs';"), 'the gate reuses the seal pin set');
 });
+
+test('NV4 drift boundaries: staged, committed, and untracked changes refuse', async () => {
+  const mod = await import('../scripts/qualify/gate.mjs');
+  const dir = tempRepo();
+  const seals = sealDir();
+  try {
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'seal point']);
+    const sha = git(dir, ['rev-parse', 'HEAD']);
+    const sealPath = path.join(seals, 'SEAL.json');
+    fs.writeFileSync(
+      sealPath,
+      JSON.stringify({ candidateSha: sha, treeSha: git(dir, ['rev-parse', 'HEAD^{tree}']), files: pinFiles(dir, PINNED_INPUTS).files }),
+    );
+
+    // staged drift
+    fs.appendFileSync(path.join(dir, 'server.js'), '\n// staged\n');
+    git(dir, ['add', 'server.js']);
+    let r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, false, 'staged drift refuses');
+    git(dir, ['checkout', '--', 'server.js']);
+
+    // committed drift: a new commit after the candidate (same candidate SHA, new HEAD)
+    fs.appendFileSync(path.join(dir, 'server.js'), '\n// committed drift\n');
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'drift commit']);
+    r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, false, 'committed drift after the candidate refuses');
+    git(dir, ['reset', '--hard', '-q', sha]);
+
+    // untracked drift outside .planning
+    fs.writeFileSync(path.join(dir, 'rogue.test.mjs'), '// untracked\n');
+    r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, false, 'an untracked file outside .planning refuses');
+    fs.rmSync(path.join(dir, 'rogue.test.mjs'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(seals, { recursive: true, force: true });
+  }
+});
+
+test('NV4 planning-only exemption: edits and untracked files under .planning do not refuse', async () => {
+  const mod = await import('../scripts/qualify/gate.mjs');
+  const dir = tempRepo();
+  const seals = sealDir();
+  try {
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'seal point']);
+    const sha = git(dir, ['rev-parse', 'HEAD']);
+    const sealPath = path.join(seals, 'SEAL.json');
+    fs.writeFileSync(
+      sealPath,
+      JSON.stringify({ candidateSha: sha, treeSha: git(dir, ['rev-parse', 'HEAD^{tree}']), files: pinFiles(dir, PINNED_INPUTS).files }),
+    );
+
+    // untracked planning-only file
+    fs.writeFileSync(path.join(dir, '.planning', 'notes.txt'), 'planning only\n');
+    let r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, true, 'an untracked .planning file is not drift');
+    assert.deepEqual(r.problems, []);
+
+    // committed planning-only change after the candidate
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'planning-only commit']);
+    r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, true, 'a planning-only commit after the seal is not drift');
+    assert.deepEqual(r.problems, []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(seals, { recursive: true, force: true });
+  }
+});
+
+test('NV4 fabricated SHA and unreadable seal refuse', async () => {
+  const mod = await import('../scripts/qualify/gate.mjs');
+  const dir = tempRepo();
+  const seals = sealDir();
+  try {
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'seal point']);
+    const sha = git(dir, ['rev-parse', 'HEAD']);
+
+    // fabricated 40-hex SHA that is not a commit
+    const fabricated = 'f'.repeat(40);
+    let r = mod.treeIdentityProblems({ root: dir, sealPath: path.join(seals, 'SEAL.json'), candidateSha: fabricated });
+    assert.equal(r.ok, false, 'a fabricated 40-hex SHA refuses');
+    assert.ok(
+      r.problems.some(p => p.includes('does not resolve to a commit')),
+      `a resolution problem is named: ${r.problems}`,
+    );
+
+    // malformed seal JSON
+    const badSeal = path.join(seals, 'bad.json');
+    fs.writeFileSync(badSeal, '{ not json !!');
+    r = mod.treeIdentityProblems({ root: dir, sealPath: badSeal, candidateSha: sha });
+    assert.equal(r.ok, false, 'an unreadable seal refuses');
+    assert.ok(
+      r.problems.some(p => p.includes('seal record unreadable')),
+      `an unreadable-seal problem is named: ${r.problems}`,
+    );
+
+    // a nonexistent sealPath still validates commit resolution and drift
+    const absent = path.join(seals, 'absent.json');
+    r = mod.treeIdentityProblems({ root: dir, sealPath: absent, candidateSha: sha });
+    assert.equal(r.ok, true, 'a missing seal record falls back to git-only binding on a clean tree');
+    fs.appendFileSync(path.join(dir, 'server.js'), '\n// drift\n');
+    r = mod.treeIdentityProblems({ root: dir, sealPath: absent, candidateSha: sha });
+    assert.equal(r.ok, false, 'a missing seal record still refuses working-tree drift');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(seals, { recursive: true, force: true });
+  }
+});
+
+test('NV4 seal binding: candidate mismatch, treeSha mismatch, and files-digest mismatch refuse', async () => {
+  const mod = await import('../scripts/qualify/gate.mjs');
+  const dir = tempRepo();
+  const seals = sealDir();
+  try {
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'first']);
+    const sha1 = git(dir, ['rev-parse', 'HEAD']);
+    fs.appendFileSync(path.join(dir, 'server.js'), '\n// second\n');
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'second']);
+    const sha2 = git(dir, ['rev-parse', 'HEAD']);
+    // work the tree back to the candidate commit sha1
+    git(dir, ['reset', '--hard', '-q', sha1]);
+    const tree1 = git(dir, ['rev-parse', `${sha1}^{tree}`]);
+    const sealPath = path.join(seals, 'SEAL.json');
+    const base = { candidateSha: sha1, treeSha: tree1, files: pinFiles(dir, PINNED_INPUTS).files, missingInputs: [] };
+
+    // positive control: the structurally matching seal (including {missing:true} entries) binds
+    fs.writeFileSync(sealPath, JSON.stringify(base));
+    let r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha1 });
+    assert.equal(r.ok, true, 'a seal built from pinFiles (with {missing:true} entries) structurally matches');
+    assert.deepEqual(r.problems, []);
+
+    // candidateSha mismatch
+    fs.writeFileSync(sealPath, JSON.stringify({ ...base, candidateSha: sha2 }));
+    r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha1 });
+    assert.equal(r.ok, false, 'a candidate differing from the seal candidateSha refuses');
+    assert.ok(
+      r.problems.some(p => p.includes('does not match the sealed candidate')),
+      `candidate mismatch named: ${r.problems}`,
+    );
+
+    // treeSha mismatch
+    fs.writeFileSync(sealPath, JSON.stringify({ ...base, treeSha: 'a'.repeat(40) }));
+    r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha1 });
+    assert.equal(r.ok, false, 'a seal treeSha differing from the candidate tree refuses');
+    assert.ok(
+      r.problems.some(p => p.includes('does not match candidate tree')),
+      `treeSha mismatch named: ${r.problems}`,
+    );
+
+    // files digest mismatch
+    const driftedFiles = { ...base.files, 'server.js': 'b'.repeat(64) };
+    fs.writeFileSync(sealPath, JSON.stringify({ ...base, files: driftedFiles }));
+    r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha1 });
+    assert.equal(r.ok, false, 'a pinned-input digest mismatch refuses');
+    assert.ok(
+      r.problems.some(p => p.includes('pinned input drifted: server.js')),
+      `digest mismatch named: ${r.problems}`,
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(seals, { recursive: true, force: true });
+  }
+});
+
+test('NV4 structural placement: identity check follows the CR-03 guard, wires the refusal, and precedes runGateCommands', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'scripts/qualify/gate.mjs'), 'utf8');
+  const mainAt = src.indexOf('export async function main(');
+  const bindAt = src.indexOf('treeIdentityProblems(', mainAt);
+  const runAt = src.indexOf('runGateCommands(', mainAt);
+  const mainBody = src.slice(mainAt, src.indexOf('const invokedDirectly', mainAt));
+
+  // placement: after the CR-03 archive guard, before runGateCommands
+  const guardAt = mainBody.indexOf("if (archiveTargets.length > 0 && !flags['allow-archive-write'])");
+  assert.ok(guardAt !== -1, 'the CR-03 archive guard sits inside main()');
+  const guardAbs = mainAt + guardAt;
+  assert.ok(bindAt > guardAbs && bindAt < runAt, 'the identity check follows the CR-03 archive guard and precedes runGateCommands');
+  assert.ok(mainBody.includes('treeIdentityProblems({ root: REPO_ROOT, sealPath, candidateSha })'), 'the identity call passes candidateSha and sealPath');
+  assert.equal(mainBody.split('runGateCommands(').length - 1, 1, 'runGateCommands appears exactly once inside main()');
+
+  // the refusal is WIRED: stderr message, per-problem lines, and return 1 before any child call
+  const refusalAt = mainBody.indexOf('IDENTITY REFUSED');
+  assert.ok(refusalAt > bindAt - mainAt, 'the refusal message lives in the identity branch');
+  const branch = mainBody.slice(bindAt - mainAt, runAt - mainAt);
+  assert.match(branch, /IDENTITY REFUSED/, 'the branch prints gate: IDENTITY REFUSED — ...');
+  assert.ok(branch.includes('console.error'), 'the refusal reaches stderr via console.error');
+  assert.match(branch, /return 1/, 'the refusal returns 1');
+  const refusalBranch = mainBody.slice(bindAt - mainAt, mainBody.indexOf('return 1;', refusalAt));
+  assert.ok(!refusalBranch.includes('runGateCommands('), 'no gate command starts on a refusal');
+
+  // the --seal seam
+  const valueFlagsAt = src.indexOf('const VALUE_FLAGS = [');
+  const valueFlags = src.slice(valueFlagsAt, src.indexOf(']', valueFlagsAt));
+  assert.ok(valueFlags.includes("'--seal'"), '--seal is a VALUE_FLAGS value');
+  assert.ok(mainBody.includes('values.seal ? path.resolve(values.seal) : SEAL_PATH'), 'values.seal resolves sealPath defaulting to SEAL_PATH');
+  assert.ok(mainBody.includes('candidateFromSeal(sealPath)'), 'candidateFromSeal receives the resolved sealPath');
+  const usage = src.slice(src.indexOf('export function usageText()'), src.indexOf('function parseArgs('));
+  assert.ok(usage.includes('--seal <file>') && usage.includes('seal-candidate.mjs --out'), 'usage documents --seal and the fresh-seal handoff');
+  const header = src.slice(0, src.indexOf('import { createHash }'));
+  assert.ok(header.includes('--seal') && header.includes('seal-candidate.mjs --out'), 'the header documents the seal seam and handoff');
+});

@@ -5,16 +5,16 @@ milestone_name: Needs-Validation Verdicts
 current_phase: 194
 current_phase_name: Delivery & Tooling Integrity
 status: executing
-stopped_at: Completed 194-02-PLAN.md
-last_updated: "2026-12-18T21:45:41.843Z"
+stopped_at: Completed 194-03-PLAN.md
+last_updated: "2026-12-18T21:55:41.943Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 194 execution started
-state_head: ae9d274ca63e607603205d64e22e8018ee7c3e0c
+state_head: 2ac6a942ea6a6ea6fb43a18ada8a1dd7765042bf
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 13
-  completed_plans: 11
+  completed_plans: 12
 ---
 
 # STATE.md
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 
 ## Current Position
 
-Phase: 194 (Delivery & Tooling Integrity) — READY TO EXECUTE
-Plan: 2 of 2
+Phase: 194 (Delivery & Tooling Integrity) — EXECUTING
+Plan: 2 of 4
 Status: Ready to execute
 Last activity: 2026-12-18 — Phase 194 execution started
 
@@ -114,8 +114,8 @@ Progress: [█████░░░░░] 50%
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T20:51:28.002Z
-**Stopped at:** Completed 194-02-PLAN.md
+**Last session:** 2026-12-18T21:55:41.872Z
+**Stopped at:** Completed 194-03-PLAN.md
 **Resume file:** None
 
 - **Last action:** Phase 193 verified (27/27 must-haves) and completed; 17 unresolved prohibitions self-verified in Docker (image `projects-studio:phase193-uat`, HTTP write/read/malformed-roster probes 9/9, OIDC boot refusal exit 1, redirect_uri pinned to `APP_URL`, targeted suite 212/212) → UAT 17/17 pass, verification canonicalized to `passed`, phase.complete + transition to Phase 194.
@@ -157,6 +157,7 @@ Progress: [█████░░░░░] 50%
 | Phase 193 P04 (gap closure) | 6 min | 2 tasks | 4 files |
 | Phase 194 P01 | 5 min | 2 tasks | 2 files |
 | Phase 194 P02 | 5 min | 2 tasks | 2 files |
+| Phase 194 P03 | 20m | 2 tasks | 2 files |
 
 ## Decisions
 
@@ -237,6 +238,7 @@ Progress: [█████░░░░░] 50%
 - [Phase 194]: NV4: read-only --seal <file> seam (default archived 167-SEAL.json); fresh-seal handoff via seal-candidate.mjs --out <dir> then --seal <dir>/167-SEAL.json — archived evidence never mutated; buildGateRow shape unchanged (Q5); sibling asserted-string sites (lane-runner/proof-gate/pg-contrast) are Phase 196 ledger observations (Q4); release-identity.test.mjs CHANGELOG-link failure stays a documented pre-existing carve-out (Q1)
 - [Phase 194]: NV7: webhook passes serialized on webhookDeliveryChain (emailDeliveryChain mirror, rejection-suppressing tail); Q3 serialization-only — no lease column/DDL/db-adapter change; delayMs knob test-only in webhookTestFetch, finite non-negative, clamped 10 000 ms
 - [Phase 194]: NV7 red-first: pass B re-claimed in-flight row pre-fix (callsOf(rb) 1 !== 0); 46/46 targeted tests + lint/format/build exit 0 post-fix; release-identity CHANGELOG-link failure stays the Q1 pre-existing carve-out
+- [Phase 194]: 194-03: absent seal refuses even with explicit --candidate; extra non-pinned seal.files keys deliberately accepted (PINNED_INPUTS authoritative)
 
 ## Deferred Items
 

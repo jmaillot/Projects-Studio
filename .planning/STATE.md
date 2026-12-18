@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** Phase 192 — Proxy & Client Identity
+**Current focus:** Phase 193 — Client & OIDC Surfaces
 
 ## Current Position
 
@@ -42,7 +42,7 @@ Progress: [███░░░░░░░] 33%
 | Phase | Goal | Requirements | Status |
 |-------|------|--------------|--------|
 | 191 | PostgreSQL transaction semantics — reusable live-PG harness, NV1 db.tx facade atomicity, NV6 doc-PUT revision guard (live local Postgres container) | NV1, NV6 | Complete 2026-12-18 |
-| 192 | Proxy & client identity — compose TRUST_PROXY default + docs, X-Forwarded-For throttle evasion under TRUST_PROXY | NV2, NV5 | Pending |
+| 192 | Proxy & client identity — compose TRUST_PROXY default + docs, X-Forwarded-For throttle evasion under TRUST_PROXY | NV2, NV5 | Complete 2026-12-18 |
 | 193 | Client & OIDC surfaces — member-color avatar style injection, OIDC redirect_uri derivation when APP_URL unset | NV3, NV8 | Pending |
 | 194 | Delivery & tooling integrity — qualification gate sealed-candidate tree binding, webhook delivery claim-overlap double-send | NV4, NV7 | Pending |
 | 195 | CI supply-chain pinning — pin all GitHub Actions to 40-hex SHAs, pinning guard test, close 26 semgrep accepted-risk rows | CI-01, CI-02 | Pending |
@@ -109,12 +109,12 @@ Progress: [███░░░░░░░] 33%
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T10:37:02.327Z
+**Last session:** 2026-12-18T11:45:00.000Z
 **Stopped at:** Phase 192 complete, ready to plan Phase 193
 **Resume file:** None
 
-- **Last action:** Phase 191 transition tail — live-PG UAT 5/5 passed against a disposable `postgres:17-alpine` container (adjacency, empty, ordering, stale-replay idempotency with webhook/email claim rows, 3-writer concurrency), live-PG suite 7/7; verification passed (13/18 automated + 5/5 human backstops), nyquist 0 gaps (191-VALIDATION.md), security threats_open 0 (191-SECURITY.md), UAT complete 5/5 (191-UAT.md), ROADMAP/STATE/PROJECT evolved. Local commits ahead of `origin/main` (unpushed; no release tag yet — milestone release is Phase 196).
-- **Next action:** Discuss/plan Phase 192 — Proxy & Client Identity (NV2 compose `TRUST_PROXY` default + docs, NV5 X-Forwarded-For throttle keying under `TRUST_PROXY`); no CONTEXT.md yet.
+- **Last action:** Phase 192 (Proxy & Client Identity) verified passed 24/24 (192-VERIFICATION.md) and marked complete; review disposition 5 fixed / 3 deferred (192-REVIEW-DISPOSITION.md). Full gate on settled tree: `npm run build`/`lint`/`format:check` exit 0; `npm test` 3871 tests / 3829 pass / 1 pre-existing unrelated fail (`test/release-identity.test.mjs`) / 41 skipped. ROADMAP/STATE/PROJECT evolved; local commits ahead of `origin/main` (unpushed; no release tag yet — milestone release is Phase 196).
+- **Next action:** Discuss/plan Phase 193 — Client & OIDC Surfaces (NV3 member-color avatar style injection, NV8 OIDC `redirect_uri` derivation when `APP_URL` is unset); no CONTEXT.md yet.
 - **Full context:** `.planning/ROADMAP.md` · `.planning/REQUIREMENTS.md` · `~/security-audit-skill/Projects-Studio/run-1/NEEDS-VALIDATION.md`
 
 ## Performance Metrics

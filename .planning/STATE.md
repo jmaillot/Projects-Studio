@@ -5,8 +5,8 @@ milestone_name: Needs-Validation Verdicts
 current_phase: 193
 current_phase_name: Client & OIDC Surfaces
 status: executing
-stopped_at: Completed 193-02-PLAN.md
-last_updated: "2026-12-18T18:34:15.423Z"
+stopped_at: Completed 193-04-PLAN.md
+last_updated: "2026-12-18T18:41:30.000Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 193 execution started
 state_head: 8daa56bde9a3cd0b3463c5d5527a1a3179bd7f1e
@@ -14,7 +14,7 @@ progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 9
-  completed_plans: 8
+  completed_plans: 9
 ---
 
 # STATE.md
@@ -31,8 +31,8 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 
 Phase: 193 (Client & OIDC Surfaces) — EXECUTING
 Plan: 4 of 4
-Status: Executing Phase 193
-Last activity: 2026-12-18 — Phase 193 execution started
+Status: Executing Phase 193 — all 4 plans executed
+Last activity: 2026-12-18 — 193-04 gap closure executed (NV3 malformed roster tolerance)
 
 Progress: [███░░░░░░░] 33%
 
@@ -108,12 +108,12 @@ Progress: [███░░░░░░░] 33%
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T15:40:09.658Z
-**Stopped at:** Completed 193-02-PLAN.md
+**Last session:** 2026-12-18T18:41:30.000Z
+**Stopped at:** Completed 193-04-PLAN.md
 **Resume file:** None
 
-- **Last action:** Phase 192 (Proxy & Client Identity) verified passed 24/24 (192-VERIFICATION.md) and marked complete; review disposition 5 fixed / 3 deferred (192-REVIEW-DISPOSITION.md). Full gate on settled tree: `npm run build`/`lint`/`format:check` exit 0; `npm test` 3871 tests / 3829 pass / 1 pre-existing unrelated fail (`test/release-identity.test.mjs`) / 41 skipped. ROADMAP/STATE/PROJECT evolved; local commits ahead of `origin/main` (unpushed; no release tag yet — milestone release is Phase 196).
-- **Next action:** Discuss/plan Phase 193 — Client & OIDC Surfaces (NV3 member-color avatar style injection, NV8 OIDC `redirect_uri` derivation when `APP_URL` is unset); no CONTEXT.md yet.
+- **Last action:** 193-04 gap closure executed red-first — RED at `52c470df` (2 named failures: `D(...).members.find is not a function` on the client half, stored-null admin PUT 500 on the server half), fix `0d88ad7c` (guarded `mem()`/`av()`, WR-02 write-funnel object-only roster, read funnel pass-through unchanged), expansion pins `b910e485` (read pass-through + source invariants). Targeted suite 75/75, lint/format:check/build exit 0. Summary `193-04-SUMMARY.md`.
+- **Next action:** Re-run `/gsd-verify-work` (or phase verification) on Phase 193 to close truth #7, then disposition review, then Phase 194 (NV4 + NV7) per the roadmap order.
 - **Full context:** `.planning/ROADMAP.md` · `.planning/REQUIREMENTS.md` · `~/security-audit-skill/Projects-Studio/run-1/NEEDS-VALIDATION.md`
 
 ## Performance Metrics
@@ -148,6 +148,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 193 P01 | 19 min | 2 tasks | 3 files |
 | Phase 193 P03 | 5 min | 3 tasks | 5 files |
 | Phase 193 P02 | 13 min | 2 tasks | 5 files |
+| Phase 193 P04 (gap closure) | 6 min | 2 tasks | 4 files |
 
 ## Decisions
 
@@ -221,6 +222,9 @@ Progress: [███░░░░░░░] 33%
 - [Phase 193]: 193-02: NV8 fixed fail-closed at boot — OIDC.enabled && !APP_URL exits 1 naming OIDC_ENABLED and APP_URL, gate immediately after the byte-identical WR-04 MAILER block and before server.listen
 - [Phase 193]: 193-02: APP_URL 'https://app.test' pinned into every OIDC-enabled test boot (16 oidc-sso sites incl. FSV_ENV, domain-admission oidcEnv, groups oidcEnv/oidcEntraEnv); BASE_ENV deliberately NOT extended so the unset state stays exercisable
 - [Phase 193]: 193-02: redirect_uri expectation moved to the APP_URL-pinned https://app.test/api/auth/oidc/callback; the mock IdP does not validate redirect_uri (oidc-idp.mjs:209) so flows stay green; boot-refusal test captures+stops the boot instead of assert.rejects (a booted RED-state server's pipes measurably hang the finished test process)
+- [Phase 193]: 193-04: NV3 malformed-roster closure — `mem()` guards Array.isArray + object entries (arrow const kept, `me()` left unguarded by design); `av()` coerces a non-string name to '' keeping the empty-avatar early return, hex fallback and esc() sites; `avStack()` byte-identical
+- [Phase 193]: 193-04: WR-02 reconciled — docFromClient drops non-object roster entries on WRITE only (Array.isArray stored guard + incoming filter); normalizeDoc/normalizeMemberColors still pass malformed entries through unchanged on READ; no new fail()/i18n key/400
+- [Phase 193]: 193-04: out-of-scope observation for the Phase 196 ledger — `pageMembers()` still indexes roster entries directly, so a stored `[null,'x',7]` roster (served unchanged by the read funnel by design) still throws at the members-page render; prohibition 4 forbids touching src/pages/members.js
 
 ## Deferred Items
 

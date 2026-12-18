@@ -9617,7 +9617,8 @@ async function handleApi(req, res, url) {
     if (!sameOrigin(req)) return fail(res, 403, 'crossOriginRejected', 'Cross-origin request rejected');
     const user = await requireUser(req, res);
     if (!user) return;
-    // D-11: this exact budget shape is what Phase 17's login second step reuses.
+    // D-11: this 5-per-15-min budget shape matches Phase 17's login second step,
+    // which uses its own `2fa-login|ip|email` key (see /api/auth/tfa/login).
     if (tooMany(`2fa-verify|${clientIp(req)}|${user.email}`, 5, 15 * 60 * 1000))
       return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
     // Phase 192 NV5: per-account companion budget — a rotating client-supplied
@@ -10049,7 +10050,8 @@ async function handleApi(req, res, url) {
     const body = await readJson(req);
     const code = String(body?.code || '');
     // D-67/Pitfall 22b: an empty code is rejected BEFORE the transaction — it
-    // consumes neither an attempt nor the challenge.
+    // consumes no DB attempt or challenge (the request budgets above are
+    // already charged before the body is read, by design).
     if (!code.trim()) return fail(res, 400, 'invalidTfaCode', 'That code is not valid');
 
     const outcome = await db.tx(async () => {

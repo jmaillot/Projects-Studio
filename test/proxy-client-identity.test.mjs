@@ -202,20 +202,39 @@ test('NV5: empty and whitespace TRUST_PROXY_HOPS tokens boot and behave as hop 1
 });
 
 test('NV5: server source keeps hop-aware selection, socket fallback, and first-value host discipline', () => {
-  const source = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'server.js'), 'utf8');
+  const rawSource = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'server.js'), 'utf8');
+  /* Strip comments before pinning so a string left in a comment (or a commented-out
+     call) cannot satisfy the assertion — only executable source counts. */
+  const source = rawSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.ok(source.includes('parts.length - TRUST_PROXY_HOPS'), 'hop-aware selection indexes from the right');
   assert.ok(source.includes('net.isIP(candidate)'), 'the selected candidate is validated with net.isIP');
 
-  /* Balanced-brace body extraction: finds the function's own closing brace. */
+  /* String/comment-aware balanced-brace body extraction: quotes and template
+     literals are skipped so a brace inside an error message or regex cannot
+     truncate the slice (which would let a negative assertion pass vacuously). */
   const bodyOf = name => {
     const start = source.indexOf(`function ${name}`);
     assert.ok(start !== -1, `function ${name} exists in server.js`);
     const open = source.indexOf('{', start);
     let depth = 0;
     let end = -1;
+    let quote = null;
     for (let i = open; i < source.length; i++) {
-      if (source[i] === '{') depth++;
-      else if (source[i] === '}') {
+      const ch = source[i];
+      if (quote) {
+        if (ch === '\\') {
+          i++;
+          continue;
+        }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') {
+        quote = ch;
+        continue;
+      }
+      if (ch === '{') depth++;
+      else if (ch === '}') {
         depth--;
         if (depth === 0) {
           end = i;
@@ -359,12 +378,15 @@ test('NV5: rotating X-Forwarded-For cannot evade the 2FA login account budget', 
 });
 
 test('NV5: server source pins the 2FA account companion keys and the login success-clear', () => {
-  const source = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'server.js'), 'utf8');
+  const rawSource = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'server.js'), 'utf8');
+  /* Strip comments and require call-shaped matches so a mention in a comment
+     cannot satisfy the pin and a dead/comment-only key cannot keep it green. */
+  const source = rawSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
   /* Both enable routes share the per-account companion budget. */
   const enableKeyCount = source.split('2fa-verify-acct|${user.id}').length - 1;
   assert.ok(enableKeyCount >= 2, `both enable routes carry 2fa-verify-acct|user.id (found ${enableKeyCount})`);
-  assert.ok(source.includes('2fa-login-acct|${challenge.user_id}'), 'the login route carries 2fa-login-acct|challenge.user_id');
+  assert.match(source, /tooMany\(`2fa-login-acct\|\$\{challenge\.user_id\}`, 5, 15 \* 60 \* 1000\)/, 'the login route checks the 2fa-login-acct budget');
   assert.ok(source.includes('`2fa-login-acct|${outcome.user.id}`'), 'the success-clear array deletes 2fa-login-acct|outcome.user.id');
 
   /* The legacy enable route never clears any budget key: the slice between its

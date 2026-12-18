@@ -84,8 +84,7 @@ function insertDelivery(d = {}) {
 }
 
 const deliveryRow = id => withDb(server.dbPath, db => db.prepare('select * from webhook_deliveries where id = ?').get(id));
-const deliveryRowByHook = hookId =>
-  withDb(server.dbPath, db => db.prepare('select * from webhook_deliveries where hook_id = ?').get(hookId));
+const deliveryRowByHook = hookId => withDb(server.dbPath, db => db.prepare('select * from webhook_deliveries where hook_id = ?').get(hookId));
 const callsOf = r => (Array.isArray(r.data?.calls) ? r.data.calls : []);
 
 /* /test calls with the owner cookie + test-token header so the fetch/lookup
@@ -258,8 +257,9 @@ test('NV7 source pins: serialized wrapper, untouched call sites, test-only delay
   const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
   assert.match(src, /let webhookDeliveryChain = Promise\.resolve\(\);/, 'module-level chain declared');
   const wrapper = src.slice(src.indexOf('async function runWebhookDeliveryPass('), src.indexOf('async function runWebhookDeliveryPassNow'));
-  assert.ok(wrapper.includes('runWebhookDeliveryPassNow('), 'wrapper delegates to the Now body');
-  assert.match(wrapper, /\.then\(\s*\(\) => \{\},\s*\(\) => \{\},\s*\)/, 'rejection-suppressing tail present');
+  assert.ok(wrapper.includes('serializeWebhookWork(() => runWebhookDeliveryPassNow(opts))'), 'wrapper delegates through the shared chain helper');
+  const serialize = src.slice(src.indexOf('function serializeWebhookWork('), src.indexOf('async function runWebhookDeliveryPass('));
+  assert.match(serialize, /\.then\(\s*\(\) => \{\},\s*\(\) => \{\},\s*\)/, 'rejection-suppressing tail present on the shared helper');
   const catchSites = src.match(/runWebhookDeliveryPass\(\)\.catch/g) || [];
   assert.equal(catchSites.length, 2, 'post-commit kick + 30 s tick keep fire-and-forget catch handlers');
   assert.ok(src.includes('runWebhookDeliveryPass({ now: body?.now, fetch: fetchFn, lookup })'), 'route call unchanged');

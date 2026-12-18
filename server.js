@@ -4332,13 +4332,21 @@ async function deliverWebhook(d, atMs, fetchFn, lookup) {
    rejection-suppressing tail keeps a failed pass from poisoning later
    queued passes; every caller still gets its own full drain. */
 let webhookDeliveryChain = Promise.resolve();
-async function runWebhookDeliveryPass(opts = {}) {
-  const run = webhookDeliveryChain.then(() => runWebhookDeliveryPassNow(opts));
+/* NV7 (Phase 194): shared chain gate — every deliverWebhook caller (delivery
+   passes AND the hook test-send route) queues its unit of work here, so no
+   production trigger can run a delivery outside the serialized FIFO. The
+   rejection-suppressing tail keeps a failed unit from poisoning later
+   queued work; each caller still gets its own result. */
+function serializeWebhookWork(fn) {
+  const run = webhookDeliveryChain.then(fn);
   webhookDeliveryChain = run.then(
     () => {},
     () => {},
   );
   return run;
+}
+async function runWebhookDeliveryPass(opts = {}) {
+  return serializeWebhookWork(() => runWebhookDeliveryPassNow(opts));
 }
 
 /*
@@ -10621,7 +10629,7 @@ async function handleApi(req, res, url) {
     const lookup = tokenOk && body?.lookup ? webhookTestLookup(body.lookup) : undefined;
     const atMs = tokenOk && Number.isFinite(body?.now) ? body.now : now();
     try {
-      await deliverWebhook(delivery, atMs, fetchFn, lookup);
+      await serializeWebhookWork(() => deliverWebhook(delivery, atMs, fetchFn, lookup));
     } catch (err) {
       logWarn(`webhook test delivery ${delivery.id}: ${err.message}`);
     }

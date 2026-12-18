@@ -17,8 +17,6 @@
    virtual-icons loader harness (same idiom as test/i18n-search).
    ===================================================================== */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { register } from 'node:module';
 import { test } from 'node:test';
 import { ADMIN, login, startServer, withDb } from './helpers/server.mjs';
@@ -64,11 +62,7 @@ test('NV3 server write: admin doc PUT with malicious member c stores a safe hex 
     const get = await s.client.get('/api/workspaces/acme');
     assert.equal(get.status, 200);
     /* The write-funnel cell must exercise the admin branch of docFromClient. */
-    assert.match(
-      String(get.data.role),
-      /owner|admin/i,
-      `seeded operator must be an admin/owner member (got ${get.data.role})`,
-    );
+    assert.match(String(get.data.role), /owner|admin/i, `seeded operator must be an admin/owner member (got ${get.data.role})`);
     assert.ok(Array.isArray(get.data.doc?.data?.members) && get.data.doc.data.members.length > 0, 'served doc carries a member roster');
     const doc = JSON.parse(JSON.stringify(get.data.doc));
     /* Account-backed profiles absent from the stored roster are dropped by the

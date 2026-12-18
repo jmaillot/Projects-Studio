@@ -5,6 +5,12 @@ import { ic } from '../core/icons.js';
 import { LB, PR, PSTAT, ST } from '../core/constants.js';
 import { D, mem, pColor, teamsList } from '../core/store.js';
 
+/* NV3 (Phase 193): the member colour is interpolated into the avatar style
+   attribute — validate it against the hex invariant and fall back to the
+   client default instead of emitting a raw stored value (attribute breakout).
+   Regex + hex literals only: the i18n scanner exempts them. */
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
 export function av(id, cls = '', tip = true) {
   const m = mem(id);
   if (!m) return `<span class="av empty ${cls}" ${tip ? `data-tip="${t('common.unassigned')}"` : ''}>${ic('user', 11)}</span>`;
@@ -13,7 +19,8 @@ export function av(id, cls = '', tip = true) {
     .map(x => x[0])
     .join('')
     .slice(0, 2);
-  return `<span class="av ${cls}" style="--c:${m.c}" ${tip ? `data-tip="${esc(m.name)}"` : ''} aria-label="${esc(m.name)}">${ini}</span>`;
+  const c = HEX_COLOR.test(String(m.c ?? '')) ? m.c : '#6B7280';
+  return `<span class="av ${cls}" style="--c:${c}" ${tip ? `data-tip="${esc(m.name)}"` : ''} aria-label="${esc(m.name)}">${esc(ini)}</span>`;
 }
 /* D-55-8: first `max` avatars overlapping, then a `+N` overflow chip whose tooltip names
    the remaining members. An empty array falls back to the single empty avatar so every

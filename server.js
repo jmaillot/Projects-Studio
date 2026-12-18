@@ -1668,6 +1668,21 @@ async function firstWorkspace() {
   return (await db.get('select * from workspaces where archived = 0 order by created_at, name collate nocase limit 1')) || null;
 }
 
+/* NV3 (Phase 193): member colours land in the avatar style attribute, so the
+   server owns the hex invariant at both doc funnels. A present-but-invalid `c`
+   is rewritten to the fallback; absence rides through untouched (fixtures that
+   omit `c` stay byte-stable; av() falls back client-side). Mirrors the legacy
+   workspace-colour heal (server.js:6784) — never a fail(): an invalid colour
+   normalises instead of erroring the PUT. */
+const MEMBER_COLOR_FALLBACK = '#6B7280';
+const isHexColor = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+function normalizeMemberColors(members) {
+  if (!Array.isArray(members)) return;
+  for (const m of members) {
+    if (m && typeof m === 'object' && 'c' in m && !isHexColor(m.c)) m.c = MEMBER_COLOR_FALLBACK;
+  }
+}
+
 /* Tenancy metadata is owned by the columns; the document never overrides it. */
 function normalizeDoc(doc, meta) {
   const out = doc && typeof doc === 'object' ? doc : {};
@@ -1714,6 +1729,9 @@ function normalizeDoc(doc, meta) {
      needs a resolved member roster: it runs where the roster is authoritative
      — docForClient (after syncProfiles) and mergeClientDoc — so a raw stored
      doc with an incomplete roster is never destructively stripped on migration. */
+  /* NV3: heal a poisoned member colour on every read (pre-poisoned stored
+     docs self-heal on the first GET). */
+  normalizeMemberColors(out.data.members);
   normalizeAssigneesData(out.data, []);
   /* [Phase 65, 65-01] Read-side subtask-tree heal — every task leaves this
      function carrying the canonical flat { id, parentId, position } shape. */
@@ -6112,6 +6130,11 @@ async function docFromClient(incoming, stored, ws, role, membership, refusals = 
       return definition;
     });
   }
+  /* NV3: the write funnel normalises member colours too, AFTER the role gates
+     and the self-tz carve-out — a non-admin PUT replaces next.data.members
+     with the stored roster, so a pre-poisoned stored `c` must be cleaned
+     here as well (Pitfall 3) and the healed value re-persists. */
+  normalizeMemberColors(next.data.members);
   normalizeProjects(next);
   return next;
 }
@@ -6333,6 +6356,10 @@ async function updateDoc(workspaceId, edit, { bumpRevision = true, scope = db, e
   if (!row) throw httpError(404, 'Workspace not found', 'workspaceNotFound');
   const doc = JSON.parse(row.doc);
   await edit(doc); // D-05 ripple: callbacks may be async (ensureMember facade await)
+  /* NV3 belt-and-braces: server-side member routes edit the doc through this
+     funnel — no path may persist an invalid member colour (docFromClient and
+     normalizeDoc already normalise independently). */
+  normalizeMemberColors(doc.data?.members);
   await scope.run(
     bumpRevision
       ? 'update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?'

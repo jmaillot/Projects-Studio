@@ -175,6 +175,7 @@ import {
   searchTasks,
   ftsSweep,
   isUniqueViolation,
+  inTxSavepoint as dbInTxSavepoint,
 } from './db-adapter.mjs';
 import { searchTerms, foldForSearch } from './search-terms.mjs';
 /* Phase 80 (GM-01): the group-mapping validators the save route consumes —
@@ -1109,11 +1110,15 @@ async function initDb() {
   // get/all/run/tx plus the close() handle. No sync passthrough remains.
   db = {
     close: dbClose,
-    // async facade (D-06): every region calls db.get/all/run/tx
+    // async facade (D-06): every db.get/all/run/tx callsite is async now
     get: dbGet,
     all: dbAll,
     run: dbRun,
     tx: dbTx,
+    /* CR-02 (Phase 191 review): savepoint seam for fail-absent helper blocks
+       whose db.* calls ride the ambient pg tx client under NV1 — see
+       db-adapter.mjs inTxSavepoint. */
+    inTxSavepoint: dbInTxSavepoint,
   };
   /* D-10: schema creation is dialect-owned — the adapter branches ONCE
      (runSchema): SQLite executes the SCHEMA above verbatim; pg executes
@@ -4032,22 +4037,32 @@ function enqueueWebhookDelivery({ hookId, workspaceId, event, subjectId, occurre
 async function emitWebhookEvent(workspaceId, { projectId, event, subjectId, occurrence, ctxJson }) {
   let claimed = 0;
   try {
-    const hooks = await db.all("select id, events from webhook_hooks where workspace_id = ? and project_id = ? and status = 'active'", [
-      workspaceId,
-      projectId,
-    ]);
-    for (const hook of hooks) {
-      let list = [];
-      try {
-        list = JSON.parse(hook.events);
-      } catch {
-        /* an unparseable filter subscribes to nothing */
-        list = [];
+    /* CR-02 (Phase 191 review): on pg these db.* calls ride the AMBIENT tx
+       client when the caller is inside a transaction (doc-PUT tx / reminder
+       claim tx) — a failed statement would abort the WHOLE tx. db.inTxSavepoint
+       confines the whole emission to a savepoint there; outside a tx (or on
+       SQLite) it is a plain call. Claims are counted inside the closure so a
+       mid-loop failure never overstates what actually claimed. */
+    claimed = await db.inTxSavepoint(async () => {
+      const hooks = await db.all("select id, events from webhook_hooks where workspace_id = ? and project_id = ? and status = 'active'", [
+        workspaceId,
+        projectId,
+      ]);
+      let n = 0;
+      for (const hook of hooks) {
+        let list = [];
+        try {
+          list = JSON.parse(hook.events);
+        } catch {
+          /* an unparseable filter subscribes to nothing */
+          list = [];
+        }
+        if (!Array.isArray(list) || !list.includes(event)) continue;
+        const r = await enqueueWebhookDelivery({ hookId: hook.id, workspaceId, event, subjectId, occurrence, ctxJson });
+        n += r?.changes || 0;
       }
-      if (!Array.isArray(list) || !list.includes(event)) continue;
-      const r = await enqueueWebhookDelivery({ hookId: hook.id, workspaceId, event, subjectId, occurrence, ctxJson });
-      claimed += r?.changes || 0;
-    }
+      return n;
+    });
   } catch (err) {
     logWarn(`webhook emit ${event}: ${err.message}`);
   }
@@ -4073,18 +4088,24 @@ async function enqueueWebhookDeliveries(workspaceId, next, events, { authorName 
   const docMemberName = new Map((Array.isArray(next?.data?.members) ? next.data.members : []).filter(m => m?.id).map(m => [m.id, m?.name || '']));
   /* D-14 mention resolution: member_id → account name + aad_oid. Defensive
      on the column (users.aad_oid is the D-13 additive migration — until it
-     exists the query still succeeds on name-only via the fallback below). */
+     exists the query still succeeds on name-only via the fallback below).
+     CR-02 (Phase 191 review): the lookup rides the ambient tx client on pg
+     and is EXPECTED to fail until the additive column exists — a bare catch
+     would leave the whole doc-PUT tx aborted. db.inTxSavepoint confines the
+     failure so the tx stays committable. */
   const resolveMentions = async memberIds => {
     const ids = (Array.isArray(memberIds) ? memberIds : []).filter(Boolean);
     if (!ids.length) return undefined;
     const byMember = new Map();
     try {
-      const rows = await db.all(
-        `select m.member_id, u.name, u.aad_oid from memberships m join users u on u.id = m.user_id
-           where m.workspace_id = ? and m.member_id in (${ids.map(() => '?').join(',')})`,
-        [workspaceId, ...ids],
-      );
-      for (const r of rows) byMember.set(r.member_id, r);
+      await db.inTxSavepoint(async () => {
+        const rows = await db.all(
+          `select m.member_id, u.name, u.aad_oid from memberships m join users u on u.id = m.user_id
+             where m.workspace_id = ? and m.member_id in (${ids.map(() => '?').join(',')})`,
+          [workspaceId, ...ids],
+        );
+        for (const r of rows) byMember.set(r.member_id, r);
+      });
     } catch (err) {
       logWarn(`webhook mention resolve: ${err.message}`);
     }
@@ -14439,7 +14460,16 @@ async function handleApi(req, res, url) {
         try {
           /* D-03: the event author (the PUT actor) is captured here, at diff
              time, into every envelope's context trio. */
-          webhookClaims = await enqueueWebhookDeliveries(row.id, next, diffWebhookEvents(storedDoc, next), { authorName: ctx.user?.name || null });
+          /* CR-02 (Phase 191 review): under NV1 this helper's db.* calls run
+             on the checked-out pg tx client — a failed statement aborts the
+             WHOLE transaction, and catching the JS error does not un-abort
+             it. scope.savepoint confines any failure to this optional block
+             (SAVEPOINT / ROLLBACK TO SAVEPOINT / RELEASE — portable to
+             SQLite) so the fail-absent contract survives on pg: the doc
+             write stays committed and the tx stays committable. */
+          webhookClaims = await scope.savepoint(() =>
+            enqueueWebhookDeliveries(row.id, next, diffWebhookEvents(storedDoc, next), { authorName: ctx.user?.name || null }),
+          );
         } catch (err) {
           logWarn(`webhook enqueue: ${err.message}`);
         }
@@ -14449,7 +14479,9 @@ async function handleApi(req, res, url) {
         let emailClaims = 0;
         if (MAILER.enabled && newNotifs.length) {
           try {
-            emailClaims = await queueNotifEmails(row, next, newNotifs);
+            /* CR-02: same savepoint confinement as the webhook twin —
+               queueNotifEmails' db.* claims ride the ambient tx client on pg. */
+            emailClaims = await scope.savepoint(() => queueNotifEmails(row, next, newNotifs));
           } catch (err) {
             logWarn(`email outbox enqueue: ${err.message}`);
           }

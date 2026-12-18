@@ -260,6 +260,67 @@ maybe('CR-01: COMMIT of an aborted transaction fails closed (never a phantom suc
    the fresh schema per boot resets the counter. */
 const NV6_PASSWORD = 'tx-sem-password-9';
 
+maybe('CR-02: a failing optional helper inside the doc-PUT tx cannot silently roll back the doc', async () => {
+  const live = await getLive();
+  const srv = await bootPgServer(live);
+  try {
+    const owner = await makeOwner(srv, 'tx-failabsent@test.local');
+
+    const created = await owner.post('/api/workspaces', { name: 'Fail-absent Ws', slug: 'failabsent-ws' });
+    assert.equal(created.status, 201, `workspace create → ${created.status}`);
+
+    const read = await owner.get('/api/workspaces/failabsent-ws');
+    assert.equal(read.status, 200, `doc read → ${read.status}`);
+    const revision = read.data.revision;
+    const doc = structuredClone(read.data.doc);
+    doc.data.tasks.push({ id: 'task-fa', project: 'p1', title: 'Fail-absent zephyr', desc: 'helper failure probe' });
+
+    /* Force enqueueWebhookDeliveries' first module-level query to fail INSIDE
+       the doc-PUT tx: with webhook_hooks renamed away, its
+       `select … from webhook_hooks` errors on the ambient tx client. On the
+       unfixed tree that leaves the tx aborted (a bare catch cannot un-abort
+       it) and COMMIT resolves as a silent ROLLBACK → 200 over an unpersisted
+       doc. Fixed: scope.savepoint confines the failure and the doc commits. */
+    await withPg(live.url, pool => pool.query('alter table webhook_hooks rename to webhook_hooks_cr02_gone'));
+    let put;
+    try {
+      put = await owner.put('/api/workspaces/failabsent-ws', { revision, doc });
+    } finally {
+      await withPg(live.url, pool => pool.query('alter table webhook_hooks_cr02_gone rename to webhook_hooks'));
+    }
+
+    /* The fail-absent contract is preserved: the PUT still succeeds… */
+    assert.equal(put.status, 200, `PUT with a failing optional helper → ${put.status}`);
+    assert.equal(put.data.revision, revision + 1, `the PUT must return R+1 (got ${put.data.revision})`);
+
+    /* …and the doc write is genuinely PERSISTED — never a phantom 200 over a
+       silently rolled-back tx (CR-01/CR-02 joint verdict). */
+    const after = await withPg(live.url, async pool => {
+      const ws = await pool.query('select doc, revision from workspaces where slug = $1', ['failabsent-ws']);
+      assert.equal(ws.rows.length, 1, 'one stored workspace row');
+      return { doc: ws.rows[0].doc, revision: ws.rows[0].revision };
+    });
+    assert.equal(after.revision, revision + 1, `the stored revision must be R+1 (got ${after.revision})`);
+    const storedTasks = JSON.parse(after.doc).data.tasks.map(t => t.id);
+    assert.ok(storedTasks.includes('task-fa'), `the doc write must survive the failing optional helper (got [${storedTasks}])`);
+
+    /* No poisoning: the savepoint healed the tx and released the client — the
+       very next transaction commits cleanly through the same server. */
+    const doc2 = structuredClone(JSON.parse(after.doc));
+    doc2.data.tasks.push({ id: 'task-fa2', project: 'p1', title: 'Follow-up zephyr', desc: 'post-failure probe' });
+    const second = await owner.put('/api/workspaces/failabsent-ws', { revision: revision + 1, doc: doc2 });
+    assert.equal(second.status, 200, `follow-up PUT after the healed failure → ${second.status}`);
+    assert.equal(second.data.revision, revision + 2, `follow-up PUT must return R+2 (got ${second.data.revision})`);
+    const followTasks = await withPg(live.url, async pool => {
+      const ws = await pool.query('select doc from workspaces where slug = $1', ['failabsent-ws']);
+      return JSON.parse(ws.rows[0].doc).data.tasks.map(t => t.id);
+    });
+    assert.ok(followTasks.includes('task-fa2'), `the follow-up write must persist (got [${followTasks}])`);
+  } finally {
+    await srv.stop();
+  }
+});
+
 /* Boot a server on the live pg target (clean schema, pg backend via DB_URL). */
 async function bootPgServer(live) {
   await dropPgSchema(live.url);

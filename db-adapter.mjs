@@ -765,17 +765,47 @@ function sqliteTx(fn) {
    poisoned at release so pg discards it instead of re-leasing it. */
 async function pgTx(fn) {
   const client = await pool.connect();
-  const handle = { client, released: false }; // WR-01: guarded ambient handle
+  const handle = { client, released: false, savepoint: null }; // WR-01: guarded ambient handle
   let rolledBack = false; // each failure mode must roll back exactly once
   let broken = false;
   try {
     await client.query('begin');
     let out;
     try {
+      /* CR-02 (Phase 191 review): the fail-absent seam. A failed statement on
+         pg ABORTS the whole transaction — catching the JS error does not
+         un-abort it — so an optional block (webhook/email helpers, mention
+         lookup) must be confined by a SAVEPOINT: on failure ROLLBACK TO
+         restores the tx to a usable state and the surrounding tx commits.
+         Names are unique per tx (a reused name would shadow an outer
+         savepoint). The ORIGINAL error is rethrown after the rollback so the
+         caller's existing fail-absent catch still sees it. */
+      let spSeq = 0;
+      const savepoint = async spFn => {
+        if (handle.released) throw new Error('[db] ambient pg client used after transaction finished');
+        const name = `ps_sp_${++spSeq}`;
+        await client.query(`savepoint ${name}`);
+        try {
+          const spOut = await spFn();
+          await client.query(`release savepoint ${name}`);
+          return spOut;
+        } catch (err) {
+          try {
+            await client.query(`rollback to savepoint ${name}`);
+            await client.query(`release savepoint ${name}`);
+          } catch (rbErr) {
+            logLine('error', `[db] pg tx savepoint rollback failed (code=${rbErr.code ?? 'NOSQLSTATE'}): ${rbErr.message}`);
+            broken = true;
+          }
+          throw err;
+        }
+      };
+      handle.savepoint = savepoint; // scope-less helpers reach the seam via the ambient store (db.inTxSavepoint)
       const scope = {
         get: async (sql, params) => (await client.query(pgRewrite(sql), params)).rows[0],
         all: async (sql, params) => (await client.query(pgRewrite(sql), params)).rows,
         run: async (sql, params) => ({ changes: (await client.query(pgRewrite(sql), params)).rowCount }),
+        savepoint,
       };
       out = await txClient.run(handle, () => fn(scope));
     } catch (err) {
@@ -824,6 +854,7 @@ async function pgTx(fn) {
 }
 
 function sqliteTxScope(fn) {
+  let spSeq = 0;
   const scope = {
     get: (sql, params) => sqliteRows(sqlite.prepare(sql).get(...params)),
     all: (sql, params) =>
@@ -832,6 +863,29 @@ function sqliteTxScope(fn) {
         .all(...params)
         .map(sqliteRows),
     run: (sql, params) => sqliteRun(sql, params),
+    /* CR-02 parity: the savepoint seam is PORTABLE — SQLite accepts the same
+       SAVEPOINT / ROLLBACK TO SAVEPOINT / RELEASE SAVEPOINT syntax, so a tx
+       body (or helper) using it needs no backend branching. A failed
+       statement never aborts a SQLite transaction, so here the seam is a
+       containment nicety (partial writes of the optional block), not a
+       correctness requirement. */
+    savepoint: async spFn => {
+      const name = `ps_sp_${++spSeq}`;
+      sqlite.exec(`savepoint ${name}`);
+      try {
+        const spOut = await spFn();
+        sqlite.exec(`release savepoint ${name}`);
+        return spOut;
+      } catch (err) {
+        try {
+          sqlite.exec(`rollback to savepoint ${name}`);
+          sqlite.exec(`release savepoint ${name}`);
+        } catch (rbErr) {
+          logLine('error', `[db] sqlite tx savepoint rollback failed (code=${rbErr.code ?? 'NOSQLSTATE'}): ${rbErr.message}`);
+        }
+        throw err;
+      }
+    },
   };
   return fn(scope);
 }
@@ -854,6 +908,23 @@ export async function run(sql, params = []) {
 export async function tx(fn) {
   if (backendKind === 'pg') return pgTx(fn);
   return sqliteTx(() => sqliteTxScope(fn));
+}
+
+/* CR-02 (Phase 191 review): the fail-absent seam for helpers whose db.*
+   calls may ride an ambient pg tx client (NV1). Inside a pg tx a failed
+   statement aborts the WHOLE transaction — the savepoint confines the
+   failure so the surrounding tx stays committable; outside a tx (pool
+   autocommit per statement) or on SQLite (a statement error never aborts
+   the surrounding tx) a plain call is already isolated. On failure the
+   savepoint is rolled back and the ORIGINAL error propagates to the
+   caller's existing fail-absent catch. */
+export async function inTxSavepoint(fn) {
+  if (backendKind === 'pg') {
+    const store = txClient.getStore();
+    if (store?.savepoint) return store.savepoint(fn);
+    return fn();
+  }
+  return fn();
 }
 
 /* ---- full-text search seam (Phase 58, SEARCH-01/03/04, D-07/D-09/D-11/D-12)

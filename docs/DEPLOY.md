@@ -206,8 +206,14 @@ SESSION_DAYS=30
 SECURE_COOKIE=auto
 # Behind a proxy, 'true' — otherwise the app never reads X-Forwarded-Proto, the
 # session cookie loses Secure, and every request looks like it comes from the
-# proxy (one shared login-throttle budget). See the note below the block.
+# proxy (one shared login-throttle budget). The bundled docker-compose.yml now
+# defaults TRUST_PROXY to false, so 'true' here is the explicit Traefik opt-in
+# through .env. See the note below the block.
 TRUST_PROXY=true
+# Number of trusted proxies appending X-Forwarded-For in front of the app
+# (default 1; set to the number of proxies that append; integer 1-10, any
+# other value refuses to boot). See the note below the block.
+TRUST_PROXY_HOPS=1
 MAX_BODY_BYTES=8388608
 MAX_UPLOAD_MB=25
 ```
@@ -280,12 +286,27 @@ front of the app. Behind a proxy without the opt-in, the login throttle keys on 
 address (a shared budget) and the `Secure` cookie flag is no longer detected from the
 request headers.
 
-The bundled `docker-compose.yml` interpolates `${TRUST_PROXY:-true}`, so it lands on `true`
-when the variable is unset **or empty** — but `.env.example` ships `TRUST_PROXY=false`,
-because the code default is false and an instance exposed directly must stay safe. A `.env`
-copied from `.env.example` therefore supplies `false` and the compose default never applies.
-The block above sets `true` because this section describes the Traefik deployment; set it to
-`false` only if you publish the container straight to the internet with no proxy.
+The bundled `docker-compose.yml` now defaults `TRUST_PROXY` to false
+(`${TRUST_PROXY:-false}`) when the variable is unset **or empty** — an explicit
+`.env` opt-in, matching the code default — and `.env.example` ships `TRUST_PROXY=false`.
+The block above sets `true` because this section documents the Traefik deployment;
+set it to `false` only if you publish the container straight to the internet with
+no proxy. Behind a proxy without the opt-in, the login throttle keys on the proxy's
+address (a shared budget) and the `Secure` cookie flag is no longer detected from
+the request headers.
+
+With `TRUST_PROXY=true` the app resolves the client address hop-aware from
+`X-Forwarded-For` via `TRUST_PROXY_HOPS` (default `1`). Supported proxies are
+append-only: Traefik and Caddy append their peer address to `X-Forwarded-For` by
+default, and Nginx does it with `proxy_set_header X-Forwarded-For
+$proxy_add_x_forwarded_for;`. The app takes the address `TRUST_PROXY_HOPS`
+entries from the right, validates it with `net.isIP`, and falls back to the
+socket peer when the chain is shorter than the hop count or the selected entry
+is not an IP literal. The left-most entries are client-supplied and never used —
+set `TRUST_PROXY_HOPS` to the number of proxies that append in front of the
+container (leave `1` for a single Traefik/Caddy/Nginx). Any token outside the
+integer range 1-10 refuses to boot with an error naming the variable and the
+accepted range.
 
 `MAX_BODY_BYTES=8388608` (8 MiB, the default) caps the size of a JSON request body — one whole
 workspace document is saved at a time. Raise it only if a workspace legitimately grows past
@@ -1377,10 +1398,15 @@ docker compose exec projects node -e \
 - **The entrypoint** starts as root only long enough to make `/data` writable, then drops to
   `PUID:PGID` with `su-exec`. Because the image has no default `USER`, `docker compose exec`
   runs as root; use it for the documented CLI commands, nothing else.
-- **`TRUST_PROXY`** defaults to `false` in the code and must be opted into explicitly:
-  `true` makes the app trust `X-Forwarded-*`. Keep the container behind Traefik with
-  `TRUST_PROXY=true`; direct exposure would let clients
+- **`TRUST_PROXY`** defaults to `false` in the code and must be opted into explicitly —
+  the bundled compose file also defaults it to `false`, so `true` is an explicit `.env`
+  opt-in behind Traefik: `true` makes the app trust `X-Forwarded-*`. Keep the container
+  behind Traefik with `TRUST_PROXY=true`; direct exposure would let clients
   spoof their IP for throttling — with the default off, header rotation cannot.
+  With the opt-in, `TRUST_PROXY_HOPS` (default `1`, integer 1-10) selects the
+  `X-Forwarded-For` entry that many hops from the right, validated with `net.isIP`,
+  falling back to the socket peer when the chain is short or the entry is invalid;
+  set it to the number of appending proxies in front of the container.
 - **Rate limiting** is in memory and resets when the container restarts.
 - **File uploads are real.** Uploaded binaries are stored on disk under `DATA_DIR/files/`,
   capped by `MAX_UPLOAD_MB`; deleting a file record removes the binary in the same

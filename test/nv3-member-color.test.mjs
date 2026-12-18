@@ -398,7 +398,7 @@ test('NV3 malformed write: stored null/primitive roster tolerates the next admin
     assert.equal(fresh.status, 200);
     const doc2 = JSON.parse(JSON.stringify(fresh.data.doc));
     doc2.data.members = [null, 'x', 7];
-    const put2 = await s.client.put('/api/workspaces/acme', { revision: fresh.data.revision, doc2 });
+    const put2 = await s.client.put('/api/workspaces/acme', { revision: fresh.data.revision, doc: doc2 });
     assert.equal(put2.status, 200, 'a junk-member PUT completes');
     stored = JSON.parse(withDb(server.dbPath, db => db.prepare('select doc from workspaces where id = ?').get(fresh.data.id)).doc);
     assert.ok(Array.isArray(stored.data.members), 'the persisted roster is an array after the junk PUT');

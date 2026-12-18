@@ -493,7 +493,11 @@ export function clearLocalCache() {
 /* ---------- lookups ---------- */
 export const D = () => S.data;
 export const me = () => D().members.find(m => m.id === D().me);
-export const mem = id => D().members.find(m => m.id === id);
+export const mem = id => {
+  const members = D()?.members;
+  if (!Array.isArray(members)) return undefined;
+  return members.find(m => m && typeof m === 'object' && m.id === id);
+};
 export const proj = id => D().projects.find(p => p.id === id);
 export const task = id => D().tasks.find(t => t.id === id);
 export const pColor = p => PCOLORS[p?.color] || PCOLORS.slate;

@@ -14,13 +14,15 @@ const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 export function av(id, cls = '', tip = true) {
   const m = mem(id);
   if (!m) return `<span class="av empty ${cls}" ${tip ? `data-tip="${t('common.unassigned')}"` : ''}>${ic('user', 11)}</span>`;
-  const ini = m.name
+  const name = typeof m?.name === 'string' ? m.name : '';
+  const ini = name
     .split(' ')
     .map(x => x[0])
+    .filter(Boolean)
     .join('')
     .slice(0, 2);
   const c = HEX_COLOR.test(String(m.c ?? '')) ? m.c : '#6B7280';
-  return `<span class="av ${cls}" style="--c:${c}" ${tip ? `data-tip="${esc(m.name)}"` : ''} aria-label="${esc(m.name)}">${esc(ini)}</span>`;
+  return `<span class="av ${cls}" style="--c:${c}" ${tip ? `data-tip="${esc(name)}"` : ''} aria-label="${esc(name)}">${esc(ini)}</span>`;
 }
 /* D-55-8: first `max` avatars overlapping, then a `+N` overflow chip whose tooltip names
    the remaining members. An empty array falls back to the single empty avatar so every

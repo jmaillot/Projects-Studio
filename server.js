@@ -6050,7 +6050,11 @@ async function docFromClient(incoming, stored, ws, role, membership, refusals = 
   next.data.me = null;
   next.data.ws = { name: ws.name, url: ws.slug, c: ws.color || '#1D1C1A', brand: true };
   // Membership edits stay with the roles that are allowed to make them.
-  const storedMembers = stored?.data?.members || [];
+  /* NV3 (WR-02, plan 193-04): a directly stored malformed roster must not
+     500 the next admin PUT — non-array is treated as [] and null/primitive
+     stored entries are dropped here so `official`, the `kept` loop and the
+     non-admin replacement never dereference them. */
+  const storedMembers = Array.isArray(stored?.data?.members) ? stored.data.members.filter(m => m && typeof m === 'object') : [];
   /* D-09/D-10 (Phase 44): a member may write exactly one field — their OWN tz.
      Capture it from the incoming snapshot before the role gates below; both
      the non-admin replacement and the admin pinning then let the carve-out
@@ -6065,12 +6069,10 @@ async function docFromClient(incoming, stored, ws, role, membership, refusals = 
     const official = new Map(storedMembers.filter(m => m.userId).map(m => [m.userId, m]));
     const incomingMembers = Array.isArray(next.data.members) ? next.data.members : storedMembers;
     next.data.members = incomingMembers
+      /* NV3 (WR-02): non-object roster entries are dropped on write —
+         the persisted roster never carries null/primitive entries. */
+      .filter(m => m && typeof m === 'object')
       .map(m => {
-        /* NV3 (Phase 193): a null/primitive roster entry rides through
-           unchanged — the doc-only spread below reads `m.tz` and would 500
-           on a crafted roster; normalizeMemberColors guards the same shapes
-           on its side (the existing filter still drops falsy). */
-        if (!m || typeof m !== 'object') return m;
         if (!m?.userId) {
           /* D-10 (G-44-3, WR-01): doc-only members pass through unpinned, but
              tz still goes through the resolveTz funnel — the wholly-unpinned

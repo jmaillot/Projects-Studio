@@ -179,6 +179,48 @@ test('NV7 test-send route: a concurrent pass cannot re-claim or double-send an i
   assert.equal(row.last_status_code, 200);
 });
 
+/* Red-first queued-pass-ahead cell (gap #2): pass A holds the chain, pass B
+   is queued AHEAD of the test-send route. Before the fix the route enqueued
+   its row BEFORE acquiring the chain slot, so pass B selected and delivered
+   the fresh route row with pass B's transport. After the fix the route's
+   enqueue/read/atMs/delivery live in ONE serialized unit — pass B sees no
+   due rows and the route reports its own injected outcome. */
+test('NV7 test-send route: a pass queued ahead cannot steal the just-enqueued test row', async () => {
+  insertHook({ id: 'wh-ahead' });
+  insertDelivery({ id: 'd-ahead-a', hook: 'wh-ahead', subject: 'ahead-a', createdAt: NOW });
+  insertHook({ id: 'wh-test-ahead', url: 'https://hook.test/flows/abc' });
+  /* Pass A holds the chain mid-fetch. Wait for its claimed state. */
+  const passA = trigger({ now: NOW, fetch: { statusCode: 200, delayMs: DELAYED }, lookup: LOOKUP });
+  await waitFor(() => deliveryRow('d-ahead-a')?.attempt === 1);
+  /* Pass B queues on the chain behind A. The 75 ms settle only sequences
+     the two localhost requests so B is queued ahead of the route request;
+     all delivery-state waits use waitFor. */
+  const passB = trigger({ now: NOW, fetch: { statusCode: 200, delayMs: 0 }, lookup: LOOKUP });
+  await sleep(75);
+  const routeReq = postTest(owner, '/api/workspaces/' + ws.slug + '/projects/p1/webhooks/wh-test-ahead/test', {
+    event: 'task.created',
+    fetch: { statusCode: 418, delayMs: 0 },
+    lookup: LOOKUP,
+    now: NOW,
+  });
+  const [ra, rb, routeRes] = await Promise.all([passA, passB, routeReq]);
+  assert.equal(ra.status, 200, `pass A ${ra.status} ${JSON.stringify(ra.data)}`);
+  assert.equal(callsOf(ra).length, 1, 'pass A delivered its own row');
+  assert.equal(rb.status, 200, `pass B ${rb.status} ${JSON.stringify(rb.data)}`);
+  assert.equal(callsOf(rb).length, 0, 'pass B made zero calls on the route row');
+  assert.equal(rb.data.due, 0, 'pass B saw zero due rows');
+  assert.equal(rb.data.delivered, 0);
+  assert.equal(routeRes.status, 200, `test-send route ${routeRes.status} ${JSON.stringify(routeRes.data)}`);
+  assert.equal(routeRes.data.statusCode, 418, 'the route reports its own injected statusCode');
+  assert.equal(routeRes.data.ok, false);
+  assert.equal(routeRes.data.error, 'http 418');
+  const row = deliveryRowByHook('wh-test-ahead');
+  assert.equal(row.status, 'failed', 'the route outcome write is preserved');
+  assert.equal(row.attempt, 1, 'exactly one attempt write by the route');
+  assert.equal(row.last_status_code, 418);
+  assert.equal(row.next_attempt_at, NOW + 60_000, 'rescheduled per D-05 backoff step 0');
+});
+
 test("NV7 500-delayed outcome: first claimant's failed write is applied once and pass B never re-claims", async () => {
   insertHook({ id: 'wh-overlap-500' });
   insertDelivery({ id: 'd-overlap-500', hook: 'wh-overlap-500', subject: 't1' });

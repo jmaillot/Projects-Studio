@@ -209,3 +209,11 @@ None - no external service configuration required.
 ---
 *Phase: 192-proxy-client-identity*
 *Completed: 2026-12-18*
+
+## Self-Check: PASSED
+
+- Created files verified on disk: `test/proxy-client-identity.test.mjs`, `docker-compose.yml`, `server.js` (modified), `test/compose-config.test.mjs`, `test/error-codes.test.mjs`, `test/login-throttle.test.mjs` (modified).
+- All 5 commits verified in git log: `3f3166b6`, `e94fb138`, `f1c95c84`, `e1931b75`, `25b4a7d2`.
+- All task-level acceptance criteria re-run: 13/13 + 7/7 + 44/44 targeted tests, lint exit 0, format:check exit 0.
+- Plan-level `<verification>` block executed and recorded above; known pre-existing `test/release-identity.test.mjs` failure documented (out of scope).
+

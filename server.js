@@ -27,6 +27,8 @@
      SECURE_COOKIE=auto     auto | true | false
      TRUST_PROXY=false      opt-in: read X-Forwarded-* (set true behind Traefik)
      MAX_BODY_BYTES=8388608
+     TRUST_PROXY_HOPS=1    trusted-hop count: the number of proxies that APPEND X-Forwarded-For
+                           (1-10; invalid refuses boot; short/invalid chains fall back to the socket peer)
      MAX_UPLOAD_MB=25       per-file upload cap in megabytes (raw-body uploads)
      SMTP_HOST              optional; enables automatic invite emails
      SMTP_PORT              587 (STARTTLS) or 465 (implicit TLS)
@@ -50,6 +52,7 @@
    ===================================================================== */
 import http from 'node:http';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
@@ -250,6 +253,17 @@ const APP_URL = String(process.env.APP_URL || '')
   .trim()
   .replace(/\/+$/, '');
 const TRUST_PROXY = process.env.TRUST_PROXY === 'true';
+/* Phase 192 (NV5, hop-aware client identity): the number of trusted proxies that
+   APPEND X-Forwarded-For in front of the app. Default 1 (the bundled single-proxy
+   Traefik posture); unset/empty = 1; any other token boot-refuses below — a typo
+   must never silently widen the trust boundary. */
+const _TRUST_PROXY_HOPS_RAW = String(process.env.TRUST_PROXY_HOPS ?? '').trim();
+const TRUST_PROXY_HOPS =
+  _TRUST_PROXY_HOPS_RAW === ''
+    ? 1
+    : /^\d+$/.test(_TRUST_PROXY_HOPS_RAW) && Number(_TRUST_PROXY_HOPS_RAW) >= 1 && Number(_TRUST_PROXY_HOPS_RAW) <= 10
+      ? Number(_TRUST_PROXY_HOPS_RAW)
+      : null;
 
 /* Phase 88 (D-88-11/13): the S3 destination env pair — boot-frozen like
    WORKSPACE_CREATION/MAILER. Read ONCE here; no process.env reads after boot.
@@ -338,6 +352,13 @@ if (SUPER_ACCESS === null) {
 }
 if (S3_PATH_STYLE === null) {
   logError(`S3_PATH_STYLE: invalid value ${JSON.stringify(_S3_PATH_STYLE_RAW)} — only 'true' or 'false' are accepted (unset defaults to true)`);
+  process.exit(1);
+}
+/* Phase 192 (NV5): an invalid TRUST_PROXY_HOPS token must never silently change
+   the trust depth — fail closed before listen, naming the variable, the rejected
+   raw value, and the accepted range. */
+if (TRUST_PROXY_HOPS === null) {
+  logError(`TRUST_PROXY_HOPS: invalid value ${JSON.stringify(_TRUST_PROXY_HOPS_RAW)} — must be an integer from 1 to 10 (unset or empty defaults to 1)`);
   process.exit(1);
 }
 
@@ -7666,8 +7687,32 @@ function validateGuestInviteShape(role, projects) {
   return null;
 }
 
+/* Phase 192 (NV5): under TRUST_PROXY, each trusted proxy APPENDS the address it
+   saw to X-Forwarded-For, so the client identity is the element TRUST_PROXY_HOPS
+   from the RIGHT. The old left-most value was client-supplied under every
+   supported proxy (nginx $proxy_add_x_forwarded_for, Caddy, Traefik default
+   append) and could be rotated per request to mint fresh address-keyed throttle
+   budgets. Short chains and non-IP values fall back to the socket peer — never
+   to a client-controlled element. Deployment guidance requires the proxy to
+   append or overwrite X-Forwarded-For; a pass-through proxy is unsupported. */
+function forwardedClientIp(req) {
+  const raw = req.headers['x-forwarded-for'];
+  if (!raw) return '';
+  const parts = String(raw)
+    .split(',')
+    .map(part => part.trim())
+    .filter(Boolean);
+  const idx = parts.length - TRUST_PROXY_HOPS;
+  if (idx < 0) return '';
+  const candidate = parts[idx];
+  return net.isIP(candidate) ? candidate : '';
+}
+
 function clientIp(req) {
-  if (TRUST_PROXY && firstForwardedValue(req, 'x-forwarded-for')) return firstForwardedValue(req, 'x-forwarded-for');
+  if (TRUST_PROXY) {
+    const forwarded = forwardedClientIp(req);
+    if (forwarded) return forwarded;
+  }
   return req.socket.remoteAddress || 'unknown';
 }
 
@@ -17496,7 +17541,10 @@ async function main() {
     /* Config summary at startup (Kanzo #9): the flags that change runtime
        behavior, one line each, so `docker logs` answers "how is this deployed". */
     logInfo(`log level: ${LOG_LEVEL} (LOG_LEVEL env: debug | info | warn | error)`);
-    logInfo(`sessions: ${SESSION_DAYS}d ttl · sign-ups: ${ALLOW_SIGNUP ? 'open' : 'closed'} · secure cookie: ${SECURE_COOKIE} · trust proxy: ${TRUST_PROXY}`);
+    logInfo(
+      `sessions: ${SESSION_DAYS}d ttl · sign-ups: ${ALLOW_SIGNUP ? 'open' : 'closed'} · secure cookie: ${SECURE_COOKIE} · trust proxy: ${TRUST_PROXY}` +
+        (TRUST_PROXY ? ` (hops: ${TRUST_PROXY_HOPS})` : ''),
+    );
     logInfo(`sso: ${OIDC.enabled ? `enabled via ${OIDC.config?.issuer || 'configured issuer'}${OIDC.ssoOnly ? ' (sso-only)' : ''}` : 'disabled'}`);
     logInfo(`due reminders: from 08:00 workspace-local, catch-up window all day · daily digest: opt-in, 08:00`);
     /* D-06 (Phase 75): one grep-able, source-tagged line per admission var —

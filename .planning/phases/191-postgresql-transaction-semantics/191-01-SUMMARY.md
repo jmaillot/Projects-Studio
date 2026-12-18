@@ -20,6 +20,7 @@ key-decisions:
   - "GREEN commit uses fix(191-01) scope per the plan-mandated message (TDD gate table nominally feat) — RED test(191-01) commit precedes it"
   - "No REFACTOR commit — implementation landed minimal (17 net lines in db-adapter.mjs), no cleanup needed"
   - "Harness errors attach { cause: err } to satisfy the repo's preserve-caught-error lint rule while staying DSN-safe"
+  - "Full default npm test shows 1 pre-existing failure (release-identity CHANGELOG links broken by archive commit b6cfeef4, before plan base ddfea806) — out of scope, logged to deferred-items.md"
 requirements-completed: [NV1]
 commits: 3
 plan_head_before: ddfea80665ea9bdb7b6c138cd6b165dc634ca05e
@@ -138,7 +139,9 @@ None — no stubs, placeholders, or unwired data sources in the touched files.
 
 ## Issues Encountered
 
-None beyond the lint deviation above. Node 24's default `spec` reporter on piped output required `--test-reporter=tap --test-reporter-destination=stdout` for the TAP-parseable RED evidence record (tooling note, not a defect).
+- **Pre-existing suite failure (out of plan scope, logged to `deferred-items.md`):** the full default `npm test` at the final plan HEAD reads **3843 tests / 3805 pass / 1 fail / 37 skipped** — the single failure is `test/release-identity.test.mjs:77` (CHANGELOG relative-link resolution): 3 CHANGELOG.md links point at `.planning/v3.30-MILESTONE-AUDIT.md`, which archive commit `b6cfeef4` moved to `.planning/milestones/` BEFORE this plan's base (`ddfea806`; file already absent at base, so not caused by this plan's changes). All plan-relevant suites are green: live-PG 3/3, quick default subset 39/0-fail, lint 0. The link fix is queued in `deferred-items.md` for the orchestrator.
+
+None beyond that. Node 24's default `spec` reporter on piped output required `--test-reporter=tap --test-reporter-destination=stdout` for the TAP-parseable RED evidence record (tooling note, not a defect).
 
 ## Next
 

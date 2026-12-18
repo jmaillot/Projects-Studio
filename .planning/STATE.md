@@ -6,10 +6,10 @@ current_phase: 191
 current_phase_name: PostgreSQL Transaction Semantics
 status: executing
 stopped_at: Completed 191-01-PLAN.md
-last_updated: "2026-12-18T06:53:34.381Z"
+last_updated: "2026-12-18T07:05:26.528Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 191 execution started
-state_head: bb298066b3e918216937b033be886830c5aedd9e
+state_head: 06806cbe6d9898351dc6c7d8dacef5d15971c133
 progress:
   total_phases: 6
   completed_phases: 0
@@ -103,7 +103,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Blockers
 
-- None.
+-
+- 191-01 discovery (pre-existing, out of scope): test/release-identity.test.mjs CHANGELOG-link test fails because archive commit b6cfeef4 moved .planning/v3.30-MILESTONE-AUDIT.md to .planning/milestones/ without updating 3 CHANGELOG links; fix queued in phases/191-postgresql-transaction-semantics/deferred-items.md
 
 ## Session Continuity
 

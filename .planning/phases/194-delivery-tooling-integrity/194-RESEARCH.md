@@ -660,32 +660,37 @@ assert.equal(row.last_status_code, 200);
 
 **If this table is empty:** All claims in this research were verified or cited — no user confirmation needed.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **`npm test` exit 0 versus the pre-existing `release-identity` failure (SC4).**
    - What we know: `test/release-identity.test.mjs:77-93` fails on the current tree (3 CHANGELOG links to `.planning/v3.30-MILESTONE-AUDIT.md`, moved by archive commit `b6cfeef4` to `.planning/milestones/v3.30-MILESTONE-AUDIT.md`); reproduced this session. It is logged at `.planning/STATE.md:114` and `phases/191-postgresql-transaction-semantics/deferred-items.md`; phases 191–193 verified SC4 as "phase scope" with this failure documented.
    - What's unclear: whether Phase 194 should fix the 3 CHANGELOG links (a 3-line docs edit, code-bearing for the release-tag rule, outside NV4/NV7 scope) or record the same documented carve-out in its verification.
    - Recommendation: surface to the user/planner early. Fixing the links is trivial and makes `npm test` genuinely exit 0 for SC4 and for the Phase 196 integrated gate, but it is outside the two lead verdicts; if done, isolate it in its own plan/commit and note it as a prerequisite hygiene fix rather than part of NV4/NV7.
+   - RESOLVED: documented pre-existing carve-out — do NOT fix the 3 `CHANGELOG.md` links in Phase 194 (verdict-scoped NV4/NV7 only, no opportunistic edits); plan gates run the affected suites directly plus `npm run lint` and `npm run format:check` (plus `npm run build` in 194-02); the pre-existing `test/release-identity.test.mjs` failure is recorded in both plan summaries; the 3-line fix stays queued for Phase 196 / milestone hygiene (matches phases 191–193 precedent).
 
 2. **`--candidate` override semantics when a seal record exists.**
    - What we know: `gate.mjs:628-633` allows `--candidate` to replace the seal-derived SHA; `candidateFromSeal` reads the archived `167-SEAL.json`.
    - What's unclear: whether a `--candidate` that differs from an existing seal should refuse (recommended, A2) or whether the check should bind to the passed candidate commit alone (ignoring the seal).
    - Recommendation: refuse on disagreement when the seal parses; bind tree + working-tree + pin digests to the seal when it matches. Log the decision.
+   - RESOLVED: refuse when `--candidate` disagrees with a parsable seal's `candidateSha`; bind `treeSha`, pinned `files` digests, and non-planning working-tree state to the seal (194-01). Add an optional read-only `--seal <file>` value flag (default the archived `SEAL_PATH`) wired into `candidateFromSeal(sealPath)` and `treeIdentityProblems({ sealPath })`, so a fresh one-shot seal written outside the archive via `seal-candidate.mjs --out <dir>` binds a new candidate without rewriting, deleting, or relocating the archived `167-SEAL.json`.
 
 3. **NV7: serialization only versus lease too.**
    - What we know: requirement allows "serialisation or lease/attempt guard"; email has both; deployment doc states single instance per `/data`.
    - What's unclear: whether the reviewer/owner wants cross-worker defense-in-depth now.
    - Recommendation: serialization only (minimum verdict-scoped fix, near-zero risk); if the review insists, add the lease surface listed in Pattern 2 in a follow-up plan (server SCHEMA + db-adapter twin + ensureColumn + claim predicate + outcome clears + WR-03 clock + three lease cells).
+   - RESOLVED: serialization only — module-level `webhookDeliveryChain` promise chain mirroring `emailDeliveryChain` (194-02); no lease column, no DDL/migration, no `db-adapter.mjs` change; the lease variant is explicitly out of scope (follow-up only if review insists).
 
 4. **NV4 scope: sibling asserted-string sites.**
    - What we know: the audit's NV4 source trace names `lane-runner.mjs:837-844`, `proof-gate.mjs:384-387`, `pg-contrast.mjs:535` as propagation evidence; the requirement fingerprint and SC1 target the gate's row refusal.
    - What's unclear: whether "binding enforced on the executed tree, not the asserted string" is intended to cover only `gate.mjs`.
    - Recommendation: keep the fix in `gate.mjs`; record the three sibling sites as Phase 196 ledger observations (mirroring how 191/193 recorded out-of-scope observations).
+   - RESOLVED: keep the fix in `scripts/qualify/gate.mjs` only; record `lane-runner.mjs:837-844`, `proof-gate.mjs:384-387`, and `pg-contrast.mjs:535` as Phase 196 ledger observations in the 194-01 plan summary.
 
 5. **Optional row durability (`treeSha` / binding evidence in the gate row).**
    - What we know: `buildGateRow` currently stores `candidateSha` only (`gate.mjs:506-531`); consumers key on it.
    - What's unclear: whether reviewers want the executed tree digest recorded in the green row as durable evidence.
    - Recommendation: not required by SC1; if added, keep additive (`treeSha`, `filesDigests`) and ensure `buildGateRow`'s unit test tolerates extra keys (it constructs with named fields at `test/qualify-gate-tools.test.mjs:1760-1775`).
+   - RESOLVED: keep `buildGateRow` shape unchanged; no `treeSha`/`filesDigests` row fields are added in Phase 194 (SC1 does not require them).
 
 ## Environment Availability
 

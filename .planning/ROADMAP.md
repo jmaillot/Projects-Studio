@@ -104,7 +104,11 @@
   3. Every fixed lead ships with a named regression test that fails without the fix, demonstrated red-then-green and recorded in the phase summary (or the accepted-risk rationale cites the observed evidence).
   4. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0; no lead remains `needs-validation`.
 
-**Plans**: TBD
+**Plans:** 2 plans
+
+**Wave 1**
+- [ ] 194-01-PLAN.md — NV4 qualification gate executed-tree binding to the sealed candidate identity
+- [ ] 194-02-PLAN.md — NV7 webhook delivery pass serialization (claim-overlap double-send)
 
 ### Phase 195: CI Supply-Chain Pinning
 

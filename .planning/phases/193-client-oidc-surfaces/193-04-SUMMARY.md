@@ -83,6 +83,17 @@ No other deviations — the fixes follow the plan's artifact specs and the WR-02
 - `npm run build` → exit 0 (`✓ built in 336ms`; the INEFFECTIVE_DYNAMIC_IMPORT notice on `src/core/download.js` is pre-existing, unrelated)
 - **Known pre-existing failure, out of scope, NOT fixed and NOT gated on:** `test/release-identity.test.mjs` fails on three `CHANGELOG.md` links to `.planning/v3.30-MILESTONE-AUDIT.md` (tracked since phase 191, queued in phase 191 `deferred-items.md`). Full `npm test` was intentionally not run as a gate per plan/project notes.
 
+## Post-Review Remediation (code-review gate, incremental re-review)
+
+The code-review gate re-reviewed the 193-04 delta (`ac68b230..HEAD`) at standard depth and reported 1 critical, 2 warning, 2 info. Two findings contradicted plan must-haves and were fixed immediately before phase verification:
+
+- **CR-01 (critical, fixed — `285d963f`)**: the first fix guarded only `docFromClient`, but `mergeClientDoc` runs earlier and dereferenced the roster unguarded at `server.js:2941` (`(storedData.members || []).map`) and `:2508` (`for (const m of stored?.data?.members || [])`). A stored or incoming non-array `members` value still returned 500. Both sites now guard with `Array.isArray(...)` (non-array → `[]`), and the red-first test cells added in `e606049c` cover: stored `'not-an-array'` roster then admin PUT (200, array of objects persisted, replacement entry survives), incoming `'not-an-array'` roster (200, objects only), and stored non-iterable `{}` roster (200).
+- **WR-02 (warning, fixed — `285d963f`)**: `mem(undefined)` matched an id-less object entry (`undefined === undefined`), so `av(undefined)` rendered a bogus avatar. `mem()` now returns `undefined` for a null/undefined id and rejects array entries; red test cell added in `e606049c`.
+- **WR-01 (warning, deferred — out of scope)**: `me()`/`notifyMembers()` in `src/core/store.js` and `fmtComment()` in `src/ui/helpers.js` still throw on malformed rosters served unchanged. `me()` is explicitly out of scope per the plan's scope boundary; the siblings are recorded here as follow-up observations, not opportunistically changed.
+- **IN-01 / IN-02 (info)**: `mem()` now rejects array entries; the `docFromClient` `.filter(m => typeof m === 'object')` expression stays as specified by the plan artifact; the source-pin slice remains as written (pin passes).
+
+Red evidence at `e606049c` (`node --test test/nv3-member-color.test.mjs`): 12 tests / 10 pass / 2 fail, exit 1 — `mem(undefined)` returned `{ name: 'No Id', c: '#ABCDEF' }` instead of `undefined`, and the admin PUT after a stored non-array roster returned `500 !== 200`. Green at `285d963f`: 12/12. Re-ran targeted suite → **75/75 pass, exit 0**; `npm run lint`, `npm run format:check`, `npm run build` all exit 0.
+
 ## Commits
 
 | Commit | Message | Content |
@@ -90,6 +101,8 @@ No other deviations — the fixes follow the plan's artifact specs and the WR-02
 | `52c470df` | test(193-04): add red-first NV3 malformed roster tolerance tests | the two named tests, RED on the unfixed tree (9 pre-existing tests green) |
 | `0d88ad7c` | fix(193-04): tolerate malformed member rosters in mem()/av() and docFromClient (NV3) | store/helpers/server guards + the `doc: doc2` test-harness correction |
 | `b910e485` | test(193-04): pin NV3 malformed roster read pass-through and source invariants | read pass-through test + extended source pin |
+| `e606049c` | test(193-04): add red-first cells for non-array rosters and id-less mem lookup (CR-01/WR-02) | review-gap red cells (RED on unfixed tree) |
+| `285d963f` | fix(193-04): guard mergeClientDoc non-array rosters and id-less mem lookup (CR-01/WR-02) | `mergeClientDoc` Array.isArray guards at :2508/:2941 + `mem()` null/undefined-id and array-entry guard |
 
 ## Known Stubs
 
@@ -97,11 +110,11 @@ None — no stub patterns, placeholders or skipped tests in the touched files; e
 
 ## Out-of-Scope Observation (not claimed by this plan)
 
-`me()` remains unguarded and `src/pages/members.js` `pageMembers()` indexes roster entries directly (`m.role` at :47, `m.id` at :77, `me()` at :50, `av(m.id)` at :105), so a stored `[null,'x',7]` roster — served unchanged by the read funnel by design — still throws at that page's render. Prohibition 4 forbids touching `src/pages/members.js`; this residual crash is recorded as a follow-up observation for the Phase 196 ledger, exactly as the plan's scope boundary states.
+`me()` remains unguarded and `src/pages/members.js` `pageMembers()` indexes roster entries directly (`m.role` at :47, `m.id` at :77, `me()` at :50, `av(m.id)` at :105), so a stored `[null,'x',7]` roster — served unchanged by the read funnel by design — still throws at that page's render. `notifyMembers()` (`src/core/store.js:549`) and `fmtComment()` (`src/ui/helpers.js:105`) have the same unguarded pattern (review finding WR-01). Prohibition 4 forbids touching `src/pages/members.js`; these residual crashes are recorded as follow-up observations for the Phase 196 ledger, exactly as the plan's scope boundary states.
 
 ## Self-Check: PASSED
 
 - [x] `server.js`, `src/core/store.js`, `src/ui/helpers.js`, `test/nv3-member-color.test.mjs` modified and committed
-- [x] Commits `52c470df`, `0d88ad7c`, `b910e485` present in `git log`
-- [x] RED output recorded above (2 named failures with the predicted signatures)
+- [x] Commits `52c470df`, `0d88ad7c`, `b910e485`, `e606049c`, `285d963f` present in `git log`
+- [x] RED output recorded above (original 2 named failures + 2 review-gap failures with the predicted signatures)
 - [x] Targeted suite 75/75, lint/format:check/build exit 0

@@ -3,9 +3,9 @@ phase: "194"
 slug: "delivery-tooling-integrity"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-18"
 ---
 
@@ -40,8 +40,11 @@ created: "2026-12-18"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 194-01-01 | 01 | 1 | NV4 | T-194-01 | Gate refuses a drifted / untracked / mismatched-tree working tree before running children or writing a green row | unit + structural | `node --test test/nv4-gate-tree-binding.test.mjs` | ❌ W0 | ⬜ pending |
-| 194-02-01 | 02 | 1 | NV7 | T-194-02 | Concurrent webhook delivery pass cannot re-claim / double-send an in-flight delivery; first claimant's outcome write applied | integration (delayed fetch stub) | `node --test test/nv7-webhook-overlap.test.mjs` | ❌ W0 | ⬜ pending |
+| 194-01-T1, 194-01-T2 | 194-01 | 1 | NV4 | T-194-01, T-194-03 | Gate refuses a drifted / untracked / mismatched-tree working tree before running children or writing a green row; `--seal` read-only seam; argv-array git calls, 40-hex validation | unit + structural | `node --test test/nv4-gate-tree-binding.test.mjs` | ✅ | ✅ green |
+| 194-01-T2 | 194-01 | 1 | NV4 | T-194-03 | Existing gate tooling exit-code pins (64-hex → 2, fabricated-SHA + archive → 2, usage → 2) remain green; archive `167-SEAL.json` untouched | existing pins | `node --test test/qualify-gate-tools.test.mjs test/qualify-tooling.test.mjs` | ✅ | ✅ green |
+| 194-02-T1, 194-02-T2 | 194-02 | 1 | NV7 | T-194-02, T-194-05 | Concurrent webhook delivery pass cannot re-claim / double-send an in-flight delivery; first claimant's outcome write applied; bounded test-only `delayMs` knob | integration (delayed fetch stub) + source pins | `node --test test/nv7-webhook-overlap.test.mjs` | ✅ | ✅ green |
+| 194-02-T2 | 194-02 | 1 | NV7 | T-194-02, T-194-05 | Existing webhook delivery, token-gate, and pass-token suites stay green | existing pins | `node --test test/webhook-delivery.test.mjs test/token-gate-pins.test.mjs test/pass-token.test.mjs` | ✅ | ✅ green |
+| 194-01-T2, 194-02-T2 | 194-01, 194-02 | 1 | NV4/NV7 | T-194-SC | No dependency/package change; lint, format, and production build exit 0 | build/static gate | `npm run lint && npm run format:check && npm run build` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -49,9 +52,9 @@ created: "2026-12-18"
 
 ## Wave 0 Requirements
 
-- [ ] `test/nv4-gate-tree-binding.test.mjs` — NEW: exercises the exported NV4 binding helper against temp git repos + structural source pin; must fail red without the gate fix without invoking `gateMain` into `runGateCommands`.
-- [ ] `test/nv7-webhook-overlap.test.mjs` — NEW: delayed-stub concurrent-pass regression (plus 500-delayed outcome cell); uses `startServer` + `withDb` + route trigger helpers copied from `test/webhook-delivery.test.mjs`.
-- [ ] `webhookTestFetch` `delayMs` knob (`server.js`) — test-only harness step committed before the serializer so the red run shows the actual double-send.
+- [x] `test/nv4-gate-tree-binding.test.mjs` — NEW: exercises the exported NV4 binding helper against temp git repos + structural source pin; committed red-first (`07327825`) before the gate fix (`9d38c8ec`).
+- [x] `test/nv7-webhook-overlap.test.mjs` — NEW: delayed-stub concurrent-pass regression (plus 500-delayed outcome cell); committed red-first (`a00ad930`) before the serializer (`c8a18c3b`).
+- [x] `webhookTestFetch` `delayMs` knob (`server.js`) — test-only harness step committed before the serializer so the red run showed the actual double-send.
 
 *No shared-fixture or framework install needed — existing harness (`test/helpers/server.mjs`) covers both suites.*
 
@@ -65,11 +68,23 @@ created: "2026-12-18"
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 180s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 180s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved 2026-12-18
+
+---
+
+## Validation Audit 2026-12-18
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | 0 |
+| Resolved | 0 |
+| Escalated | 0 |
+
+All NV4/NV7 requirements are covered by the new suites (`test/nv4-gate-tree-binding.test.mjs`, `test/nv7-webhook-overlap.test.mjs`) and the existing gate-tooling/webhook pin suites — targeted run today: `node --test test/nv4-gate-tree-binding.test.mjs test/nv7-webhook-overlap.test.mjs test/qualify-gate-tools.test.mjs test/webhook-delivery.test.mjs` → 109/109 pass, exit 0. Full `npm test` ran 3903 tests: 3861 pass, 41 skipped, 1 pre-existing unrelated failure (`test/release-identity.test.mjs` CHANGELOG relative link to `.planning/v3.30-MILESTONE-AUDIT.md`, documented carve-out per Q1). `npm run lint`, `npm run format:check`, and `npm run build` exit 0. No manual-only gaps remain.

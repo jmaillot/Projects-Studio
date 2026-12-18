@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 5
+open_count: 6
 waived_count: 6
 fixed_count: 14
-total_count: 25
-last_updated: 2026-12-18T14:59:57.499Z
+total_count: 26
+last_updated: 2026-12-18T15:40:15.188Z
 ---
 
 # Broken Windows Ledger
@@ -40,6 +40,7 @@ last_updated: 2026-12-18T14:59:57.499Z
 | 23 | 190 | deviation | test/push-email-hygiene.test.mjs |  | WR-02 behavioral race unobservable over HTTP — pinned by red-first static in-tx contract cell (F15 precedent) | open |  | 2026-12-17T09:02:29.815Z |  |
 | 24 | 190 | deviation | e2e/flows.spec.mjs, e2e/time-timer-flows.spec.mjs |  | Tag run 50041332926 (v3.30.0) concluded failure via e2e job: 5 failed / 158 passed — 1x flows.spec.mjs:1098 (2FA pending2fa) + 4x time-timer-flows.spec.mjs 172-02-02 timer-bar specs; docker-publish success, unit gate green at the tree; deferred to next milestone | open |  | 2026-12-17T11:39:00.819Z |  |
 | 25 | 193 | deviation | server.js |  | Rule 1 auto-fix: docFromClient member map passes null/primitive entries through unchanged (crafted roster crashed the PUT with a 500 via resolveTz(m.tz) on null) — commit 3c6bf070 | open |  | 2026-12-18T14:59:57.499Z |  |
+| 26 | 193 | deviation | test/nv8-oidc-redirect.test.mjs | 20 | Boot-refusal test captures+stops the boot instead of plan-literal assert.rejects — a booted RED-state server's pipes measurably hang the finished test process (193-02-SUMMARY deviation 1) | open |  | 2026-12-18T15:40:15.188Z |  |
 
 ````json
 [
@@ -365,6 +366,19 @@ last_updated: 2026-12-18T14:59:57.499Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-12-18T14:59:57.499Z",
+    "resolved_at": null,
+    "milestone": "v3.31"
+  },
+  {
+    "id": 26,
+    "kind": "deviation",
+    "phase": "193",
+    "file": "test/nv8-oidc-redirect.test.mjs",
+    "line": 20,
+    "description": "Boot-refusal test captures+stops the boot instead of plan-literal assert.rejects — a booted RED-state server's pipes measurably hang the finished test process (193-02-SUMMARY deviation 1)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-12-18T15:40:15.188Z",
     "resolved_at": null,
     "milestone": "v3.31"
   }

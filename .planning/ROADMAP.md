@@ -37,7 +37,7 @@
 - Phase 192: Proxy & Client Identity
   - [x] 192-01-PLAN.md — Hop-aware clientIp, TRUST_PROXY_HOPS, compose opt-in default, NV5 signup regression
   - [ ] 192-02-PLAN.md — Per-account 2FA companion throttle budgets, red-first enable/login regressions
-  - [ ] 192-03-PLAN.md — .env.example, DEPLOY.md, and EN/FR wiki proxy guidance plus docs pin
+  - [x] 192-03-PLAN.md — .env.example, DEPLOY.md, and EN/FR wiki proxy guidance plus docs pin
 - Phase 193: Client & OIDC Surfaces
   - [ ] TBD — plans created by `/gsd-plan-phase 193`
 - Phase 194: Delivery & Tooling Integrity
@@ -75,7 +75,7 @@
   4. Named tests fail without each fix (or the accepted-risk rationale cites the observed evidence); no lead remains `needs-validation`.
   5. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0; existing proxy tests pinning superseded behavior are re-pinned to the new contract in the same commit as the fix.
 
-**Plans**: 1/3 plans executed (192-01, 192-02, 192-03)
+**Plans**: 2/3 plans executed (192-01, 192-02, 192-03)
 
 ### Phase 193: Client & OIDC Surfaces
 
@@ -138,7 +138,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 191. PostgreSQL Transaction Semantics | 2/2 | Complete    | 2026-12-18 |
-| 192. Proxy & Client Identity | 1/3 | In Progress|  |
+| 192. Proxy & Client Identity | 2/3 | In Progress|  |
 | 193. Client & OIDC Surfaces | 0/TBD | Not started | - |
 | 194. Delivery & Tooling Integrity | 0/TBD | Not started | - |
 | 195. CI Supply-Chain Pinning | 0/TBD | Not started | - |

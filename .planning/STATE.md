@@ -5,16 +5,16 @@ milestone_name: Needs-Validation Verdicts
 current_phase: 192
 current_phase_name: Proxy & Client Identity
 status: executing
-stopped_at: Completed 192-01-PLAN.md
-last_updated: "2026-12-18T09:54:25.753Z"
+stopped_at: Completed 192-03-PLAN.md
+last_updated: "2026-12-18T10:03:39.419Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 192 execution started
-state_head: 25b4a7d2bd4c4e487492a1807f6d8e3fbe3f71b3
+state_head: a7514b223dbfc0f18f6750e66727d7ae3b409239
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 5
-  completed_plans: 3
+  completed_plans: 4
 ---
 
 # STATE.md
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 ## Current Position
 
 Phase: 192 (Proxy & Client Identity) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-12-18 — Phase 192 execution started
 
@@ -108,8 +108,8 @@ Progress: [██░░░░░░░░] 17%
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T09:54:25.710Z
-**Stopped at:** Completed 192-01-PLAN.md
+**Last session:** 2026-12-18T10:03:15.019Z
+**Stopped at:** Completed 192-03-PLAN.md
 **Resume file:** None
 
 - **Last action:** Phase 191 transition tail — live-PG UAT 5/5 passed against a disposable `postgres:17-alpine` container (adjacency, empty, ordering, stale-replay idempotency with webhook/email claim rows, 3-writer concurrency), live-PG suite 7/7; verification passed (13/18 automated + 5/5 human backstops), nyquist 0 gaps (191-VALIDATION.md), security threats_open 0 (191-SECURITY.md), UAT complete 5/5 (191-UAT.md), ROADMAP/STATE/PROJECT evolved. Local commits ahead of `origin/main` (unpushed; no release tag yet — milestone release is Phase 196).
@@ -143,6 +143,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 191 P01 | 5 min | 2 tasks | 3 files |
 | Phase 191-postgresql-transaction-semantics P02 | 20 min | 3 tasks | 3 files |
 | Phase 192 P01 | 12 min | 3 tasks | 6 files |
+| Phase 192 P03 | 7 min | 3 tasks | 9 files |
 
 ## Decisions
 
@@ -208,6 +209,9 @@ Progress: [██░░░░░░░░] 17%
 - [Phase 191]: out-of-scope observation for Phase 196 ledger — `mcp.js` `writeDoc` and `server.js` `updateDoc` still lack a cross-writer revision predicate (concurrent writes there can lose updates as NV6 described)
 - [Phase 192]: NV5 fixed at the single clientIp seam: hop-aware forwardedClientIp selects parts[parts.length - TRUST_PROXY_HOPS] (default 1, integer 1-10, empty=1, invalid boot-refuses) with net.isIP validation and socket-peer fallback — firstForwardedValue/proto/sameOrigin HARD-05 discipline untouched
 - [Phase 192]: NV2: compose TRUST_PROXY flipped to explicit opt-in ${TRUST_PROXY:-false}; no TRUST_PROXY_HOPS environment entry (env_file .env passthrough + code default 1, no shadowing)
+- [Phase 192]: 192-03: docs describe the 192-01 contract verbatim — compose TRUST_PROXY default false with explicit .env opt-in, TRUST_PROXY_HOPS default 1 (integer 1-10, boot-refuse, right-hop net.isIP selection, socket-peer fallback); the historic ${TRUST_PROXY:-true} literal is absent from docs/DEPLOY.md and pinned absent
+- [Phase 192]: 192-03: Nginx XFF directive ships as the exact pinned literal 'proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;' — snippet spacing amended into the wiki commit instead of loosening the pin
+- [Phase 192]: 192-03: NV2 marked complete in REQUIREMENTS.md; NV5 left to 192-02 per the shared-ID gate (192-02 declares NV5, no SUMMARY yet)
 
 ## Deferred Items
 

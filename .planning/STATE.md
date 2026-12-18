@@ -5,16 +5,16 @@ milestone_name: Needs-Validation Verdicts
 current_phase: 193
 current_phase_name: Client & OIDC Surfaces
 status: executing
-stopped_at: Completed 193-01-PLAN.md
-last_updated: "2026-12-18T15:01:04.845Z"
+stopped_at: Completed 193-03-PLAN.md
+last_updated: "2026-12-18T15:10:52.437Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 193 execution started
-state_head: f35424a60b3dc16ad825f1aed7867e8e38460349
+state_head: 6732252896aa0c2e992c62de2a303568ac2bc406
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 8
-  completed_plans: 6
+  completed_plans: 7
 ---
 
 # STATE.md
@@ -108,8 +108,8 @@ Progress: [███░░░░░░░] 33%
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T15:01:04.790Z
-**Stopped at:** Completed 193-01-PLAN.md
+**Last session:** 2026-12-18T15:09:58.540Z
+**Stopped at:** Completed 193-03-PLAN.md
 **Resume file:** None
 
 - **Last action:** Phase 192 (Proxy & Client Identity) verified passed 24/24 (192-VERIFICATION.md) and marked complete; review disposition 5 fixed / 3 deferred (192-REVIEW-DISPOSITION.md). Full gate on settled tree: `npm run build`/`lint`/`format:check` exit 0; `npm test` 3871 tests / 3829 pass / 1 pre-existing unrelated fail (`test/release-identity.test.mjs`) / 41 skipped. ROADMAP/STATE/PROJECT evolved; local commits ahead of `origin/main` (unpushed; no release tag yet — milestone release is Phase 196).
@@ -146,6 +146,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 192 P03 | 7 min | 3 tasks | 9 files |
 | Phase 192 P02 | 25 min | 2 tasks | 3 files |
 | Phase 193 P01 | 19 min | 2 tasks | 3 files |
+| Phase 193 P03 | 5 min | 3 tasks | 5 files |
 
 ## Decisions
 
@@ -215,6 +216,7 @@ Progress: [███░░░░░░░] 33%
 - [Phase 192]: 192-03: Nginx XFF directive ships as the exact pinned literal 'proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;' — snippet spacing amended into the wiki commit instead of loosening the pin
 - [Phase 192]: 192-03: NV2 marked complete in REQUIREMENTS.md; NV5 left to 192-02 per the shared-ID gate (192-02 declares NV5, no SUMMARY yet)
 - [Phase 192]: 192-02: per-account 2FA companion budgets (2fa-verify-acct shared by both enable routes, 2fa-login-acct on login, 5/15min) bound XFF-rotation code guessing; enable budgets failure-consumed, login companion cleared on success
+- [Phase 193]: NV8 docs leg: APP_URL documented mandatory under OIDC across env template, DEPLOY.md and both wiki SSO twins with the exact ${APP_URL}/api/auth/oidc/callback allowlist string pinned in test/oidc-docs.test.mjs
 
 ## Deferred Items
 

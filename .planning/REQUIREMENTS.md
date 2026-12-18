@@ -26,7 +26,7 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 ### Delivery + tooling integrity (NV4, NV7)
 
 - [x] **NV4** (`scripts/qualify/gate.mjs:buildGateRow`): the qualification gate refuses to record a green row when the executed tree drifts from the sealed candidate identity (treeSha / files-map binding), pinned by a named regression test failing without the fix. Or accepted-risk with observed rationale.
-- [ ] **NV7** (`server.js:deliverWebhook.claim-stale-attempt-overlap`): concurrent webhook delivery passes cannot re-claim and double-send an in-flight delivery (serialisation or lease/attempt guard), pinned by a delayed-stub regression test failing without the fix. Or accepted-risk with observed rationale.
+- [x] **NV7** (`server.js:deliverWebhook.claim-stale-attempt-overlap`): concurrent webhook delivery passes cannot re-claim and double-send an in-flight delivery (serialisation or lease/attempt guard), pinned by a delayed-stub regression test failing without the fix. Or accepted-risk with observed rationale.
 
 ### CI supply-chain pinning (CI)
 
@@ -61,7 +61,7 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 | NV4 | Phase 194 | Complete |
 | NV5 | Phase 192 | Complete |
 | NV6 | Phase 191 | Complete |
-| NV7 | Phase 194 | Gaps Found |
+| NV7 | Phase 194 | Complete |
 | NV8 | Phase 193 | Complete |
 | CI-01 | Phase 195 | Pending |
 | CI-02 | Phase 195 | Pending |

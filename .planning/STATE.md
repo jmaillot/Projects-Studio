@@ -4,17 +4,17 @@ milestone: v3.31
 milestone_name: Needs-Validation Verdicts
 current_phase: 194
 current_phase_name: Delivery & Tooling Integrity
-status: executing
-stopped_at: Completed 194-01-PLAN.md
-last_updated: "2026-12-18T20:44:17.837Z"
+status: verifying
+stopped_at: Completed 194-02-PLAN.md
+last_updated: "2026-12-18T20:51:28.074Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 194 execution started
-state_head: d9c3dd0ff5a6c57cc1a43f3a5e035c90738ce0f9
+state_head: 7b34d253fc1379b33fa0035c8fd87aabb5190f14
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 11
 ---
 
 # STATE.md
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 
 Phase: 194 (Delivery & Tooling Integrity) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-18 — Phase 194 execution started
 
 Progress: [█████░░░░░] 50%
@@ -114,8 +114,8 @@ Progress: [█████░░░░░] 50%
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T20:44:17.764Z
-**Stopped at:** Completed 194-01-PLAN.md
+**Last session:** 2026-12-18T20:51:28.002Z
+**Stopped at:** Completed 194-02-PLAN.md
 **Resume file:** None
 
 - **Last action:** Phase 193 verified (27/27 must-haves) and completed; 17 unresolved prohibitions self-verified in Docker (image `projects-studio:phase193-uat`, HTTP write/read/malformed-roster probes 9/9, OIDC boot refusal exit 1, redirect_uri pinned to `APP_URL`, targeted suite 212/212) → UAT 17/17 pass, verification canonicalized to `passed`, phase.complete + transition to Phase 194.
@@ -156,6 +156,7 @@ Progress: [█████░░░░░] 50%
 | Phase 193 P02 | 13 min | 2 tasks | 5 files |
 | Phase 193 P04 (gap closure) | 6 min | 2 tasks | 4 files |
 | Phase 194 P01 | 5 min | 2 tasks | 2 files |
+| Phase 194 P02 | 5 min | 2 tasks | 2 files |
 
 ## Decisions
 
@@ -234,6 +235,8 @@ Progress: [█████░░░░░] 50%
 - [Phase 193]: 193-04: out-of-scope observation for the Phase 196 ledger — `pageMembers()` still indexes roster entries directly, so a stored `[null,'x',7]` roster (served unchanged by the read funnel by design) still throws at the members-page render; prohibition 4 forbids touching src/pages/members.js
 - [Phase 194]: NV4: gate treeIdentityProblems binds the executed tree to the sealed candidate (commit resolution, seal candidateSha/treeSha/files, non-planning diff+untracked) before runGateCommands; refusal exits 1, no child, no row
 - [Phase 194]: NV4: read-only --seal <file> seam (default archived 167-SEAL.json); fresh-seal handoff via seal-candidate.mjs --out <dir> then --seal <dir>/167-SEAL.json — archived evidence never mutated; buildGateRow shape unchanged (Q5); sibling asserted-string sites (lane-runner/proof-gate/pg-contrast) are Phase 196 ledger observations (Q4); release-identity.test.mjs CHANGELOG-link failure stays a documented pre-existing carve-out (Q1)
+- [Phase 194]: NV7: webhook passes serialized on webhookDeliveryChain (emailDeliveryChain mirror, rejection-suppressing tail); Q3 serialization-only — no lease column/DDL/db-adapter change; delayMs knob test-only in webhookTestFetch, finite non-negative, clamped 10 000 ms
+- [Phase 194]: NV7 red-first: pass B re-claimed in-flight row pre-fix (callsOf(rb) 1 !== 0); 46/46 targeted tests + lint/format/build exit 0 post-fix; release-identity CHANGELOG-link failure stays the Q1 pre-existing carve-out
 
 ## Deferred Items
 

@@ -3,22 +3,30 @@ phase: 194
 review: 194-REVIEW.md
 titles: json
 findings:
+  - id: WR-01
+    severity: warning
+    disposition: open
+    title: "Test-send route enqueues the delivery outside the serialized chain — a queued pass can steal and deliver it with production fetch/clock"
+  - id: WR-02
+    severity: warning
+    disposition: open
+    title: "NV4 untracked-drift check depends on git config (`status.showUntrackedFiles`) and index flags — the guard silently no-ops"
+  - id: WR-03
+    severity: warning
+    disposition: open
+    title: "CR-03 archive guard only covers `.planning/milestones/v3.24-phases`, not `.planning/milestones/` as documented"
+  - id: IN-01
+    severity: info
+    disposition: open
+    title: "Test-send route now blocks the HTTP response behind an unbounded pass drain, and `atMs` is captured before the wait"
+  - id: IN-02
+    severity: info
+    disposition: open
+    title: "Gitignored files outside `.planning` remain outside the identity binding"
   - id: CR-01
     severity: critical
     disposition: open
     title: "An absent/mistyped `--seal` path silently skips the entire seal binding (fail-open)"
-  - id: WR-01
-    severity: warning
-    disposition: open
-    title: "`git status` failure throws out of `treeIdentityProblems`; `main()` has no catch — gate dies with an unhandled-rejection stack instead of the documented refusal / exit code"
-  - id: WR-02
-    severity: warning
-    disposition: open
-    title: "Relaxed seal JSON payload (`null`, primitive) is not validated and throws a `TypeError` instead of refusing"
-  - id: WR-03
-    severity: warning
-    disposition: open
-    title: "`seal.files` digest check iterates only the seal's own keys — a pinned input omitted from the seal is never verified"
   - id: WR-04
     severity: warning
     disposition: open
@@ -31,32 +39,24 @@ findings:
     severity: warning
     disposition: open
     title: "NV7 overlap/FIFO tests establish \"pass A is in flight\" with a 200 ms `sleep` — ordering race under load"
-  - id: IN-01
-    severity: info
-    disposition: open
-    title: "Duplicated and misplaced doc comment around the webhook pass wrapper"
-  - id: IN-02
-    severity: info
-    disposition: open
-    title: "`git checkout -- server.js` does not clear staged drift in the NV4 \"drift boundaries\" test setup"
 open: 9
 total: 9
-recorded: 2026-12-18T21:10:13.287Z
+recorded: 2026-12-18T22:17:30.349Z
 ---
 
 # Phase 194: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| CR-01 | critical | open | - |
 | WR-01 | warning | open | - |
 | WR-02 | warning | open | - |
 | WR-03 | warning | open | - |
-| WR-04 | warning | open | - |
-| WR-05 | warning | open | - |
-| WR-06 | warning | open | - |
 | IN-01 | info | open | - |
 | IN-02 | info | open | - |
+| CR-01 | critical | open | - (not in the current review) |
+| WR-04 | warning | open | - (not in the current review) |
+| WR-05 | warning | open | - (not in the current review) |
+| WR-06 | warning | open | - (not in the current review) |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
 Set `deferred` by hand and put the reason in the Source cell; both are preserved. A `|` in the reason is kept as prose and escaped on the next run.

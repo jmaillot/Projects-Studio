@@ -39,7 +39,9 @@
   - [x] 192-02-PLAN.md — Per-account 2FA companion throttle budgets, red-first enable/login regressions
   - [x] 192-03-PLAN.md — .env.example, DEPLOY.md, and EN/FR wiki proxy guidance plus docs pin
 - Phase 193: Client & OIDC Surfaces
-  - [ ] TBD — plans created by `/gsd-plan-phase 193`
+  - [ ] 193-01-PLAN.md — NV3 member colour normalisation at read/write funnels, av() hex validation + escaped initials, red-first tests
+  - [ ] 193-02-PLAN.md — NV8 OIDC boot refusal without APP_URL, forged-host positive control, OIDC test boots with APP_URL
+  - [ ] 193-03-PLAN.md — APP_URL mandatory under OIDC_ENABLED in .env.example, DEPLOY.md, EN/FR wiki SSO pages + doc pins
 - Phase 194: Delivery & Tooling Integrity
   - [ ] TBD — plans created by `/gsd-plan-phase 194`
 - Phase 195: CI Supply-Chain Pinning
@@ -88,7 +90,7 @@
   3. Every fixed lead ships with a named regression test that fails without the fix, demonstrated red-then-green and recorded in the phase summary (or the accepted-risk rationale cites the observed evidence).
   4. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0; no lead remains `needs-validation`.
 
-**Plans**: TBD
+**Plans**: 3 plans
 
 ### Phase 194: Delivery & Tooling Integrity
 
@@ -139,7 +141,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 |-------|----------------|--------|-----------|
 | 191. PostgreSQL Transaction Semantics | 2/2 | Complete    | 2026-12-18 |
 | 192. Proxy & Client Identity | 3/3 | Complete    | 2026-12-18 |
-| 193. Client & OIDC Surfaces | 0/TBD | Not started | - |
+| 193. Client & OIDC Surfaces | 0/3 | Not started | - |
 | 194. Delivery & Tooling Integrity | 0/TBD | Not started | - |
 | 195. CI Supply-Chain Pinning | 0/TBD | Not started | - |
 | 196. Campaign Close | 0/TBD | Not started | - |

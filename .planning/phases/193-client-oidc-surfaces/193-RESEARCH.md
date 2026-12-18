@@ -757,19 +757,19 @@ test('positive control: APP_URL pins redirect_uri and ignores a forged x-forward
 
 **Re-verification at plan time:** the planner should re-read the current line numbers before writing task actions (HEAD `3eebb942`, clean tree at research time).
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Should the client `av()` fallback be `'#6B7280'` or `var(--gray)`?**
+1. **Should the client `av()` fallback be `'#6B7280'` or `var(--gray)`?** — RESOLVED: use `'#6B7280'` for both the server normaliser and the client fallback (adopted in 193-01), so healed members match the existing default member colour (`src/actions/actions.js:2678`).
    - What we know: the client default colour for members is `'#6B7280'` (`src/actions/actions.js:2678`); `avStack`'s overflow chip uses `var(--gray)` (`src/ui/helpers.js:35`).
    - What's unclear: purely cosmetic; either renders a valid CSS value with no breakout.
    - Recommendation: use `'#6B7280'` for both server normaliser and client fallback so healed members match the existing default member colour.
-2. **Should the write funnel reject or normalise?**
+2. **Should the write funnel reject or normalise?** — RESOLVED: normalise to `#6B7280` at both `normalizeDoc` and `docFromClient` (adopted in 193-01); no new 400 rejection or `fail()` error code.
    - What we know: requirement permits either; normalisation mirrors `resolveTz` and avoids whole-PUT 400s (`server.js:14452-14454`); `invalidColor` exists if rejection is wanted.
    - Recommendation: normalise (A2). The red-first test asserts the stored/served value is a safe hex and the payload is absent — it fails on HEAD and passes after either fix; the test wording does not need to prescribe 400.
-3. **Should `docFromClient` heal non-admin stored members at write time too?**
+3. **Should `docFromClient` heal non-admin stored members at write time too?** — RESOLVED: yes — 193-01 places `normalizeMemberColors` after the role gates and self-tz carve-out so the stored-roster branch is healed too, and pins the non-admin/pre-poisoned path as an expansion assertion.
    - What we know: non-admin PUT copies `storedMembers` into `next.data.members` (`server.js:6042-6043`).
    - Recommendation: yes — placing the normaliser after the carve-out covers it; the plan's non-admin/pre-poisoned path is optional as an extra assertion.
-4. **Is a wiki `deploy-sso-oidc` (EN+FR) edit required by the milestone loop?**
+4. **Is a wiki `deploy-sso-oidc` (EN+FR) edit required by the milestone loop?** — RESOLVED: yes — 193-03 updates both `docs/wiki/en/deploy-sso-oidc.md` and `docs/wiki/fr/deploy-sso-oidc.md` with EN/FR parity alongside `.env.example` and `docs/DEPLOY.md`.
    - What we know: AGENTS.md requires docs updated at phase end and wiki EN/FR parity; the wiki SSO page is the operator guide derived from DEPLOY §5 and has boot-validation prose (`docs/wiki/en/deploy-sso-oidc.md:66-79`).
    - Recommendation: update both pages; no test forces it, but docs parity is a project rule.
 

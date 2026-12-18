@@ -42,14 +42,15 @@ created: "2026-12-18"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| TBD | 193-01 | 1 | NV3 | T-193-01 | Admin doc PUT with malicious member `c` stores/serves a safe 6-hex colour; payload absent from stored doc | integration (real server + SQLite) | `node --test test/nv3-member-color.test.mjs` | ❌ W0 | ⬜ pending |
-| TBD | 193-01 | 1 | NV3 | T-193-01 | Pre-poisoned stored doc is healed on GET (read funnel) | integration (raw DB seed + GET) | `node --test test/nv3-member-color.test.mjs` | ❌ W0 | ⬜ pending |
-| TBD | 193-01 | 1 | NV3 | T-193-01 | Client `av()` emits no attribute breakout/markup for malicious `c` and escapes initials | unit (real browser module import) | `node --test test/nv3-member-color.test.mjs` | ❌ W0 | ⬜ pending |
-| TBD | 193-02 | 1 | NV8 | T-193-02 | `OIDC_ENABLED=true` without `APP_URL` refuses boot (exit 1, stderr names both vars) | integration (spawnSync + harness reject) | `node --test test/nv8-oidc-redirect.test.mjs` | ❌ W0 | ⬜ pending |
-| TBD | 193-02 | 1 | NV8 | T-193-02 | With `APP_URL` set, forged `Host`/`x-forwarded-host` does not appear in authorize `redirect_uri` | integration (real server, Entra tenant mode) | `node --test test/nv8-oidc-redirect.test.mjs` | ❌ W0 | ⬜ pending |
-| TBD | 193-02 | 1 | NV8 | T-193-02 | Existing OIDC flows stay green with `APP_URL` set | integration (existing suites) | `node --test test/oidc-sso.test.mjs test/domain-admission-sso.test.mjs test/groups-sso.test.mjs` | ✅ (update env) | ⬜ pending |
-| TBD | 193-01, 193-02 | 1 | NV3/NV8 | T-193-03 | `.env.example` + `DEPLOY.md` + wiki pins still pass after docs edits | doc/static | `node --test test/oidc-docs.test.mjs test/wiki-validation-134.test.mjs test/wiki-phase-gate.test.mjs test/notif-email-link.test.mjs` | ✅ | ⬜ pending |
-| TBD | 193-01 | 1 | NV3 | T-193-01 | `helpers.js` stays i18n-clean; no new `data-a`/`data-v` sites | unit pins | `node --test test/i18n-ui-helpers.test.mjs test/i18n-shell.test.mjs` | ✅ | ⬜ pending |
+| 193-01-T1 | 193-01 | 1 | NV3 | T-193-01 | Admin doc PUT with malicious member `c` stores/serves a safe 6-hex colour; payload absent from stored doc | integration (real server + SQLite) | `node --test test/nv3-member-color.test.mjs` | ❌ W0 | ⬜ pending |
+| 193-01-T1 | 193-01 | 1 | NV3 | T-193-01 | Pre-poisoned stored doc is healed on GET (read funnel) | integration (raw DB seed + GET) | `node --test test/nv3-member-color.test.mjs` | ❌ W0 | ⬜ pending |
+| 193-01-T1 | 193-01 | 1 | NV3 | T-193-01 | Client `av()` emits no attribute breakout/markup for malicious `c` and escapes initials | unit (real browser module import) | `node --test test/nv3-member-color.test.mjs` | ❌ W0 | ⬜ pending |
+| 193-02-T1 | 193-02 | 2 | NV8 | T-193-02 | `OIDC_ENABLED=true` without `APP_URL` refuses boot (exit 1, stderr names both vars) | integration (spawnSync + harness reject) | `node --test test/nv8-oidc-redirect.test.mjs` | ❌ W0 | ⬜ pending |
+| 193-02-T1 | 193-02 | 2 | NV8 | T-193-02 | With `APP_URL` set, forged `Host`/`x-forwarded-host` does not appear in authorize `redirect_uri` | integration (real server, Entra tenant mode) | `node --test test/nv8-oidc-redirect.test.mjs` | ❌ W0 | ⬜ pending |
+| 193-02-T2 | 193-02 | 2 | NV8 | T-193-02 | Existing OIDC flows stay green with `APP_URL` set | integration (existing suites) | `node --test test/oidc-sso.test.mjs test/domain-admission-sso.test.mjs test/groups-sso.test.mjs` | ✅ (update env) | ⬜ pending |
+| 193-03-T3 | 193-03 | 1 | NV8 | T-193-03 | `.env.example` + `DEPLOY.md` + wiki pins still pass after docs edits | doc/static | `node --test test/oidc-docs.test.mjs test/wiki-validation-134.test.mjs test/wiki-phase-gate.test.mjs test/notif-email-link.test.mjs` | ✅ | ⬜ pending |
+| 193-01-T1, 193-01-T2 | 193-01 | 1 | NV3 | T-193-01 | `helpers.js` stays i18n-clean; no new `data-a`/`data-v` sites | unit pins | `node --test test/i18n-ui-helpers.test.mjs test/i18n-shell.test.mjs` | ✅ | ⬜ pending |
+| 193-01-T2, 193-02-T2 | 193-01, 193-02 | 2 | NV3/NV8 | T-193-01, T-193-02 | Production build (i18n scan + vite build) exits 0 with edited `server.js` and bundled `src/ui/helpers.js` | build gate (ROADMAP SC4) | `npm run build` | ✅ | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 

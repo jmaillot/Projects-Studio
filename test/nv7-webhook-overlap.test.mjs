@@ -324,6 +324,12 @@ test('NV7 source pins: serialized wrapper, untouched call sites, test-only delay
      outcome read all sit inside ONE serializeWebhookWork unit. */
   const routeSlice = src.slice(src.indexOf('const whTestMatch ='), src.indexOf('const sessionMatch ='));
   assert.ok(routeSlice.includes('serializeWebhookWork(async () => {'), 'route delivers through one serialized async unit');
+  assert.ok(!routeSlice.includes('serializeWebhookWork(() => deliverWebhook('), 'the old pre-chain route shape is absent from the route slice');
+  assert.ok(routeSlice.includes('const result = await serializeWebhookWork(async () => {'), 'the unit result is awaited by the route');
+  assert.ok(
+    routeSlice.includes('result.enqueueFailed') && routeSlice.includes('enqueueFailed: true'),
+    'in-unit enqueue failure maps to the existing 500 response',
+  );
   const unitIdx = routeSlice.indexOf('serializeWebhookWork(');
   for (const needle of [
     'enqueueWebhookDelivery(',

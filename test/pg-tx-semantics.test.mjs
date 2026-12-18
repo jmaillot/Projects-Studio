@@ -201,7 +201,11 @@ maybe('NV1: concurrent tx bodies do not interleave (ambient write invisible unti
        committed row survives — no residue from the rolled-back write. */
     await withPg(live.url, async pool => {
       const res = await pool.query('select id from tx_isolation order by id');
-      assert.deepEqual(res.rows.map(r => r.id), ['tx-b'], 'only the committed transaction row may survive');
+      assert.deepEqual(
+        res.rows.map(r => r.id),
+        ['tx-b'],
+        'only the committed transaction row may survive',
+      );
     });
     const rows = await adapter.all('select id from tx_isolation order by id');
     assert.deepEqual(
@@ -304,10 +308,7 @@ maybe('NV6: concurrent same-revision doc PUTs elect one winner', async () => {
       const stored = wsRes.rows[0];
       assert.equal(stored.revision, revision + 1, `the stored revision must be R+1 (got ${stored.revision})`);
       const storedTasks = JSON.parse(stored.doc).data.tasks.map(t => t.id);
-      assert.ok(
-        storedTasks.includes(winnerTaskId),
-        `the stored doc must contain the winner's task (got [${storedTasks}])`,
-      );
+      assert.ok(storedTasks.includes(winnerTaskId), `the stored doc must contain the winner's task (got [${storedTasks}])`);
       assert.ok(
         !storedTasks.includes(absentTaskId),
         `the stored doc must NOT contain the loser's task (got [${storedTasks}]) — no lost update may overwrite the winner`,
@@ -315,14 +316,8 @@ maybe('NV6: concurrent same-revision doc PUTs elect one winner', async () => {
 
       const proj = await pool.query('select task_id from task_search_projection where workspace_id = $1', [stored.id]);
       const projIds = proj.rows.map(r => r.task_id);
-      assert.ok(
-        projIds.includes(winnerTaskId),
-        `the search projection must contain the winner's task (got [${projIds}])`,
-      );
-      assert.ok(
-        !projIds.includes(absentTaskId),
-        `the search projection must NOT contain the loser's task (got [${projIds}])`,
-      );
+      assert.ok(projIds.includes(winnerTaskId), `the search projection must contain the winner's task (got [${projIds}])`);
+      assert.ok(!projIds.includes(absentTaskId), `the search projection must NOT contain the loser's task (got [${projIds}])`);
       const docTaskSet = new Set(storedTasks);
       for (const id of projIds) {
         assert.ok(docTaskSet.has(id), `projection row ${id} must match a task in the stored doc`);
@@ -346,10 +341,17 @@ maybe('NV1/NV6: rollback keeps workspaces doc and task_search_projection consist
 
     const doc = { data: { tasks: [{ id: 't-orig', project: 'p1', title: 'Original alpha', desc: 'stored body' }] } };
     const boot = Date.now();
-    await adapter.run(
-      'insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [wsId, 'tx-rollback-consistency', 'TX rollback consistency', null, JSON.stringify(doc), 1, boot, boot, 0],
-    );
+    await adapter.run('insert into workspaces (id, slug, name, color, doc, revision, created_at, updated_at, archived) values (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+      wsId,
+      'tx-rollback-consistency',
+      'TX rollback consistency',
+      null,
+      JSON.stringify(doc),
+      1,
+      boot,
+      boot,
+      0,
+    ]);
     const storedRow = await adapter.get('select doc, revision from workspaces where id = ?', [wsId]);
     const storedDocString = storedRow.doc;
     const storedRevision = storedRow.revision;
@@ -370,11 +372,7 @@ maybe('NV1/NV6: rollback keeps workspaces doc and task_search_projection consist
        both must commit or roll back TOGETHER. */
     await assert.rejects(
       adapter.tx(async scope => {
-        await adapter.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?', [
-          JSON.stringify(nextDoc),
-          Date.now(),
-          wsId,
-        ]);
+        await adapter.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?', [JSON.stringify(nextDoc), Date.now(), wsId]);
         await adapter.syncTaskFts(scope, wsId, storedDoc, nextDoc);
         throw new Error('forced rollback');
       }),
@@ -390,11 +388,7 @@ maybe('NV1/NV6: rollback keeps workspaces doc and task_search_projection consist
     /* Non-throwing twin commits doc and projection together. syncTaskFts is
        diff-based and skips the unchanged t-orig (never indexed by the seed). */
     await adapter.tx(async scope => {
-      await adapter.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?', [
-        JSON.stringify(nextDoc),
-        Date.now(),
-        wsId,
-      ]);
+      await adapter.run('update workspaces set doc = ?, revision = revision + 1, updated_at = ? where id = ?', [JSON.stringify(nextDoc), Date.now(), wsId]);
       await adapter.syncTaskFts(scope, wsId, storedDoc, nextDoc);
     });
 
@@ -402,7 +396,11 @@ maybe('NV1/NV6: rollback keeps workspaces doc and task_search_projection consist
     assert.equal(afterCommit.revision, 2);
     assert.equal(afterCommit.doc, JSON.stringify(nextDoc));
     const projRows = await adapter.all('select task_id from task_search_projection where workspace_id = ?', [wsId]);
-    assert.deepEqual(projRows.map(r => r.task_id), ['t-new'], 'the diff-based projection contains exactly the new task');
+    assert.deepEqual(
+      projRows.map(r => r.task_id),
+      ['t-new'],
+      'the diff-based projection contains exactly the new task',
+    );
     const hits = await adapter.searchTasks(wsId, searchTerms('zephyr'));
     assert.deepEqual(
       hits.map(h => h.task_id),

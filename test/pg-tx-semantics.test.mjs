@@ -37,6 +37,53 @@ after(async () => {
   await live?.stop();
 });
 
+maybe('NV6: retrying a stale revision is refused idempotently without side effects', async () => {
+  const live = await getLive();
+  const srv = await bootPgServer(live);
+  try {
+    const owner = await makeOwner(srv, 'tx-retry@test.local');
+
+    const created = await owner.post('/api/workspaces', { name: 'Retry Ws', slug: 'retry-ws' });
+    assert.equal(created.status, 201, `workspace create → ${created.status}`);
+
+    const read = await owner.get('/api/workspaces/retry-ws');
+    assert.equal(read.status, 200, `doc read → ${read.status}`);
+    const revision = read.data.revision;
+    const doc = structuredClone(read.data.doc);
+    doc.data.tasks.push({ id: 'task-r', project: 'p1', title: 'Retry zephyr', desc: 'stale retry probe' });
+
+    const body = { revision, doc };
+    const first = await owner.put('/api/workspaces/retry-ws', body);
+    assert.equal(first.status, 200, `first PUT → ${first.status}`);
+    assert.equal(first.data.revision, revision + 1, `first PUT must return R+1 (got ${first.data.revision})`);
+
+    /* Snapshot the committed state: stored doc string, revision, projection rows. */
+    const snapshot = async () =>
+      withPg(live.url, async pool => {
+        const ws = await pool.query('select id, doc, revision from workspaces where slug = $1', ['retry-ws']);
+        const proj = await pool.query('select task_id from task_search_projection where workspace_id = $1 order by task_id', [ws.rows[0].id]);
+        return { doc: ws.rows[0].doc, revision: ws.rows[0].revision, projIds: proj.rows.map(r => r.task_id) };
+      });
+    const before = await snapshot();
+    assert.ok(before.projIds.includes('task-r'), 'the committed PUT must have indexed its task');
+
+    /* Replay the EXACT same payload — stale revision R. */
+    const replay = await owner.put('/api/workspaces/retry-ws', body);
+    assert.equal(replay.status, 409, `stale replay must be refused (got ${replay.status})`);
+    assert.equal(replay.data.code, 'workspaceChanged', `replay body must carry code workspaceChanged (got ${replay.data.code})`);
+    assert.equal(replay.data.revision, revision + 1, `replay body must carry the fresh revision R+1 (got ${replay.data.revision})`);
+
+    /* Zero side effects: doc string, revision, and projection rows are
+       byte-identical before and after the replay (no duplicate index rows). */
+    const after = await snapshot();
+    assert.equal(after.doc, before.doc, 'the replay must not change the stored doc');
+    assert.equal(after.revision, before.revision, 'the replay must not change the stored revision');
+    assert.deepEqual(after.projIds, before.projIds, 'the replay must not duplicate or alter projection rows');
+  } finally {
+    await srv.stop();
+  }
+});
+
 /* Adapter session helper: clean schema, connect on the live target, build
    schema + search index. Each cell closes the adapter in its finally. */
 async function connectPg(live) {

@@ -391,3 +391,61 @@ test('DEPLOY.md trailing-slash note: strip for discovery only, exact compares un
     'the trailing-slash note is pinned',
   );
 });
+
+/* =====================================================================
+   Phase 193 (plan 193-03, NV8 docs leg) — APP_URL is mandatory whenever
+   OIDC_ENABLED=true: the OIDC redirect_uri is built from APP_URL and the
+   boot refuses to start (exit 1, naming both variables) when it is empty.
+   Pins the claim across the three operator surfaces (.env.example,
+   docs/DEPLOY.md, both wiki deploy-sso-oidc twins) so the docs cannot
+   drift from the 193-02 boot gate.
+   ===================================================================== */
+
+const OIDC_CALLBACK = '${APP_URL}/api/auth/oidc/callback';
+
+test('.env.example pins APP_URL as mandatory under OIDC_ENABLED', () => {
+  /* the APP_URL comment block: the mandatory rule covers OIDC_ENABLED=true */
+  const appUrlBlock = envExample.match(/# Absolute URL users see in share links[^]*?^APP_URL=$/m);
+  assert.ok(appUrlBlock, 'the APP_URL comment block must exist');
+  assert.ok(appUrlBlock[0].includes('OIDC_ENABLED=true'), 'the APP_URL mandatory rule must cover OIDC_ENABLED=true');
+  assert.match(appUrlBlock[0], /refuses to start/, 'the APP_URL block must state the boot refusal when APP_URL is empty');
+
+  /* the OIDC redirect-URI note: exact callback form + mandatory rule */
+  const start = envExample.indexOf('# Redirect URI to register in the IdP console:');
+  assert.ok(start >= 0, 'the redirect-URI note must exist');
+  const note = envExample.slice(start, envExample.indexOf('\nOIDC_ENABLED=', start));
+  assert.ok(note.includes('OIDC_ENABLED=true'), 'the redirect note must state the OIDC_ENABLED=true mandatory rule');
+  assert.ok(note.includes('/api/auth/oidc/callback'), 'the redirect note must name the callback path');
+  assert.ok(envExample.includes(OIDC_CALLBACK), `the literal ${OIDC_CALLBACK} must appear in .env.example`);
+});
+
+test('docs/DEPLOY.md pins the APP_URL mandatory rule for OIDC and the exact redirect URI', () => {
+  assert.match(
+    deploy,
+    /mandatory\*\* under OIDC as well: as soon as `OIDC_ENABLED=true`/,
+    'the APP_URL section must carry the OIDC_ENABLED=true mandatory rule',
+  );
+  assert.ok(deploy.includes(OIDC_CALLBACK), `DEPLOY.md must give the exact ${OIDC_CALLBACK} redirect URI`);
+  assert.match(deploy, /exit 1, a message naming both `OIDC_ENABLED` and `APP_URL`/, 'the refusal must be documented with exit 1 naming both variables');
+  /* §5 recipe lead: mandatory APP_URL + exact redirect URI, recipes untouched */
+  assert.match(
+    deploy,
+    /`APP_URL` is mandatory whenever\s*\n`OIDC_ENABLED=true` — the boot refuses to start without it — and the redirect URI must\s*\nbe the exact `\$\{APP_URL\}\/api\/auth\/oidc\/callback`/,
+    'the §5 recipe lead must state the mandatory APP_URL rule and the exact redirect URI',
+  );
+});
+
+test('wiki deploy-sso-oidc pages pin the APP_URL mandatory rule (EN + FR)', () => {
+  for (const lang of ['en', 'fr']) {
+    const body = read(path.join('docs', 'wiki', lang, 'deploy-sso-oidc.md'));
+    assert.ok(body.includes('APP_URL') && body.includes('OIDC_ENABLED'), `${lang}: APP_URL + OIDC_ENABLED must be named`);
+    assert.ok(body.includes('/api/auth/oidc/callback'), `${lang}: the callback path must be present`);
+    assert.match(body, /APP_URL[^]{0,300}refus/, `${lang}: a boot-refusal statement must sit near the APP_URL rule`);
+    assert.ok(body.includes(OIDC_CALLBACK), `${lang}: the exact ${OIDC_CALLBACK} redirect URI must be present`);
+  }
+  /* FR typography: the added sentences use U+2019, never ASCII apostrophes */
+  const fr = read('docs/wiki/fr/deploy-sso-oidc.md');
+  const bullet = fr.slice(fr.indexOf('`OIDC_ENABLED=true` avec un'), fr.indexOf('## Enregistrement'));
+  assert.ok(bullet.includes('APP_URL'), 'the FR APP_URL boot-validation bullet must exist');
+  assert.ok(!bullet.includes("'"), 'the FR APP_URL bullet must use U+2019, not ASCII apostrophes');
+});

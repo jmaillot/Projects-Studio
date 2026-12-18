@@ -64,8 +64,8 @@ maybe('NV6: retrying a stale revision is refused idempotently without side effec
         const proj = await pool.query('select task_id from task_search_projection where workspace_id = $1 order by task_id', [ws.rows[0].id]);
         return { doc: ws.rows[0].doc, revision: ws.rows[0].revision, projIds: proj.rows.map(r => r.task_id) };
       });
-    const before = await snapshot();
-    assert.ok(before.projIds.includes('task-r'), 'the committed PUT must have indexed its task');
+    const beforeReplay = await snapshot();
+    assert.ok(beforeReplay.projIds.includes('task-r'), 'the committed PUT must have indexed its task');
 
     /* Replay the EXACT same payload — stale revision R. */
     const replay = await owner.put('/api/workspaces/retry-ws', body);
@@ -75,10 +75,10 @@ maybe('NV6: retrying a stale revision is refused idempotently without side effec
 
     /* Zero side effects: doc string, revision, and projection rows are
        byte-identical before and after the replay (no duplicate index rows). */
-    const after = await snapshot();
-    assert.equal(after.doc, before.doc, 'the replay must not change the stored doc');
-    assert.equal(after.revision, before.revision, 'the replay must not change the stored revision');
-    assert.deepEqual(after.projIds, before.projIds, 'the replay must not duplicate or alter projection rows');
+    const afterReplay = await snapshot();
+    assert.equal(afterReplay.doc, beforeReplay.doc, 'the replay must not change the stored doc');
+    assert.equal(afterReplay.revision, beforeReplay.revision, 'the replay must not change the stored revision');
+    assert.deepEqual(afterReplay.projIds, beforeReplay.projIds, 'the replay must not duplicate or alter projection rows');
   } finally {
     await srv.stop();
   }
@@ -295,13 +295,13 @@ maybe('CR-02: a failing optional helper inside the doc-PUT tx cannot silently ro
 
     /* …and the doc write is genuinely PERSISTED — never a phantom 200 over a
        silently rolled-back tx (CR-01/CR-02 joint verdict). */
-    const after = await withPg(live.url, async pool => {
+    const afterHelper = await withPg(live.url, async pool => {
       const ws = await pool.query('select doc, revision from workspaces where slug = $1', ['failabsent-ws']);
       assert.equal(ws.rows.length, 1, 'one stored workspace row');
       return { doc: ws.rows[0].doc, revision: ws.rows[0].revision };
     });
-    assert.equal(after.revision, revision + 1, `the stored revision must be R+1 (got ${after.revision})`);
-    const storedTasks = JSON.parse(after.doc).data.tasks.map(t => t.id);
+    assert.equal(afterHelper.revision, revision + 1, `the stored revision must be R+1 (got ${afterHelper.revision})`);
+    const storedTasks = JSON.parse(afterHelper.doc).data.tasks.map(t => t.id);
     assert.ok(storedTasks.includes('task-fa'), `the doc write must survive the failing optional helper (got [${storedTasks}])`);
 
     /* No poisoning: the savepoint healed the tx and released the client — the

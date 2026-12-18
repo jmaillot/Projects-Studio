@@ -264,19 +264,31 @@ test('NV5: rotating X-Forwarded-For cannot evade the 2FA enable account budget',
     const s = await signup(server.base, { name: 'xffenable', email: 'xffenable@test.local', password: 'correct-horse-9' });
     assert.equal(s.status, 201, 'signup succeeded');
     const cookie = s.client.cookie();
-    const enroll = await post(server.base, '/api/auth/tfa/enroll', { currentPassword: 'correct-horse-9' }, {
-      cookie,
-      xff: '10.10.0.1',
-    });
+    const enroll = await post(
+      server.base,
+      '/api/auth/tfa/enroll',
+      { currentPassword: 'correct-horse-9' },
+      {
+        cookie,
+        xff: '10.10.0.1',
+      },
+    );
     assert.equal(enroll.status, 200, 'enroll returned a pending secret');
     assert.ok(enroll.data.secret, 'enroll returned data.secret');
 
     const attempts = [];
     for (let attempt = 1; attempt <= 6; attempt++) {
-      attempts.push(await post(server.base, '/api/auth/tfa/enable', { code: '000000' }, {
-        cookie,
-        xff: `10.10.0.${attempt}`,
-      }));
+      attempts.push(
+        await post(
+          server.base,
+          '/api/auth/tfa/enable',
+          { code: '000000' },
+          {
+            cookie,
+            xff: `10.10.0.${attempt}`,
+          },
+        ),
+      );
     }
     for (let i = 0; i < 5; i++) {
       assert.equal(attempts[i].status, 400, `enable attempt ${i + 1} must be a code rejection, not throttled`);
@@ -310,10 +322,17 @@ test('NV5: rotating X-Forwarded-For cannot evade the 2FA login account budget', 
     assert.ok(challenge1, 'challenge 1 cookie captured');
     const ch1 = [];
     for (let attempt = 1; attempt <= 4; attempt++) {
-      ch1.push(await post(server.base, '/api/auth/tfa/login', { code: '000000' }, {
-        cookie: challenge1,
-        xff: `10.11.0.${attempt}`,
-      }));
+      ch1.push(
+        await post(
+          server.base,
+          '/api/auth/tfa/login',
+          { code: '000000' },
+          {
+            cookie: challenge1,
+            xff: `10.11.0.${attempt}`,
+          },
+        ),
+      );
     }
     for (let i = 0; i < 3; i++) {
       assert.equal(ch1[i].status, 400, `login attempt ${i + 1} must be an invalid-code rejection`);

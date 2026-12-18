@@ -9620,6 +9620,11 @@ async function handleApi(req, res, url) {
     // D-11: this exact budget shape is what Phase 17's login second step reuses.
     if (tooMany(`2fa-verify|${clientIp(req)}|${user.email}`, 5, 15 * 60 * 1000))
       return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
+    // Phase 192 NV5: per-account companion budget — a rotating client-supplied
+    // X-Forwarded-For can mint fresh address keys, but it cannot mint fresh
+    // user ids, so code guessing stays bounded per account. Shared with the
+    // multi-factor enable route. Failure-consumed only (never cleared here).
+    if (tooMany(`2fa-verify-acct|${user.id}`, 5, 15 * 60 * 1000)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
     const body = await readJson(req);
     const code = String(body?.code || '');
     // TFA-03 verify-before-enable: no pending entry → no enable, no state change.
@@ -9869,6 +9874,10 @@ async function handleApi(req, res, url) {
     // D-11 budget shape — the same band the legacy enable route uses.
     if (tooMany(`2fa-verify|${clientIp(req)}|${user.email}`, 5, 15 * 60 * 1000))
       return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
+    // Phase 192 NV5: the same per-account companion budget as the legacy
+    // enable route — both enable routes share `2fa-verify-acct|user.id` so
+    // XFF rotation on either route cannot mint a fresh code-guessing budget.
+    if (tooMany(`2fa-verify-acct|${user.id}`, 5, 15 * 60 * 1000)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
     const body = await readJson(req);
     const code = String(body?.code || '').trim();
     const stagedId = String(body?.stagedId || '');
@@ -10033,6 +10042,10 @@ async function handleApi(req, res, url) {
     // D-11 budget shape, keyed 2fa-login|ip|email (constants match tfa/enable).
     if (tooMany(`2fa-login|${clientIp(req)}|${challenge.email}`, 5, 15 * 60 * 1000))
       return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
+    // Phase 192 NV5: per-account companion budget keyed on challenge.user_id —
+    // rotating XFF mints fresh address keys but never fresh account ids, and
+    // the counter carries across killed challenges (success clears it below).
+    if (tooMany(`2fa-login-acct|${challenge.user_id}`, 5, 15 * 60 * 1000)) return fail(res, 429, 'tooManyAttempts', 'Too many attempts. Try again later.');
     const body = await readJson(req);
     const code = String(body?.code || '');
     // D-67/Pitfall 22b: an empty code is rejected BEFORE the transaction — it
@@ -10125,8 +10138,11 @@ async function handleApi(req, res, url) {
     // failure-consumed only, and deleting it here used to clear whichever IP
     // sent the completion request, not the one that burned the budget
     // (MIN-04). The pending branch never reaches here, so the budget carries
-    // across the two steps.
-    for (const key of [`login-acct|${outcome.user.id}`, `2fa-login|${clientIp(req)}|${challenge.email}`]) attempts.delete(key);
+    // across the two steps. Phase 192 NV5: the 2fa-login-acct companion
+    // (challenge code budget) IS cleared on success — like login-acct — while
+    // the IP-keyed 2fa-login budget stays failure-consumed.
+    for (const key of [`login-acct|${outcome.user.id}`, `2fa-login|${clientIp(req)}|${challenge.email}`, `2fa-login-acct|${outcome.user.id}`])
+      attempts.delete(key);
     const payload = { user: await userPayload(outcome.user) };
     if (outcome.recoveryRemaining !== undefined) payload.recoveryRemaining = outcome.recoveryRemaining;
     return json(res, 200, payload);

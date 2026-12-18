@@ -44,10 +44,7 @@ test('NV4 red-first: a clean sealed tree binds and a drifted working tree refuse
     const sha = git(dir, ['rev-parse', 'HEAD']);
     const tree = git(dir, ['rev-parse', 'HEAD^{tree}']);
     const sealPath = path.join(seals, 'SEAL.json');
-    fs.writeFileSync(
-      sealPath,
-      JSON.stringify({ candidateSha: sha, treeSha: tree, files: pinFiles(dir, PINNED_INPUTS).files, missingInputs: [] }),
-    );
+    fs.writeFileSync(sealPath, JSON.stringify({ candidateSha: sha, treeSha: tree, files: pinFiles(dir, PINNED_INPUTS).files, missingInputs: [] }));
     const clean = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
     assert.equal(clean.ok, true, 'a clean sealed tree binds');
     assert.deepEqual(clean.problems, []);

@@ -6,6 +6,22 @@
    ordinary gate at the sealed candidate and record an honest verdict.
 
    What it does, in order:
+     0. IDENTITY BINDING (NV4) — after the CR-03 archive guard and BEFORE
+        any child process runs, bind the executed working tree to the
+        sealed candidate identity: the candidate SHA must resolve to a
+        real commit; when a seal record is in play (see --seal), its
+        candidateSha / treeSha / pinned `files` digests must match; the
+        non-planning working tree must have no diff against the candidate
+        commit and no untracked/modified files outside .planning. Any
+        mismatch refuses with `gate: IDENTITY REFUSED — ...` and exit 1
+        BEFORE the first child — no gate command starts and no row is
+        appended, so a drifted/untracked/mismatched tree can never record
+        a green promotion row under the sealed SHA. `--seal <file>` is a
+        READ-only target (default the archived evidence/167-SEAL.json);
+        a fresh one-shot seal written outside .planning/milestones/ by
+        `seal-candidate.mjs --out <dir>` binds a new candidate via
+        `--seal <dir>/167-SEAL.json` — the archived seal is never
+        rewritten, deleted, or relocated.
      1. PREFLIGHT — refuse to run unless every optional-backend opt-in
         (MINIO_*, VSFTPD_*, SAMBATEST_*, ambient DB_URL / POSTGRES_TEST_URL)
         and every WAL/FLK instrumentation variable (GSD_WAL_TRACE*,
@@ -52,11 +68,16 @@
 
    PINNED CLI (167-10 invokes this after the seal and cannot edit it):
      node scripts/qualify/gate.mjs --run --allowance <file> [--candidate <sha>] [--out <dir>]
-                                        [--manifest <file>] [--receipt <file>]
+                                        [--manifest <file>] [--receipt <file>] [--seal <file>]
      --help  prints the usage and exits 0
    `--candidate` defaults to the seal's candidateSha read from
    evidence/167-SEAL.json (asserted, never assumed). `--out` overrides the
    raw-output directory (default <write-root>/evidence/gate-raw/<candidateSha>/).
+   `--seal <file>` selects the READ-only seal record used for candidate
+   resolution and identity binding (default the archived
+   evidence/167-SEAL.json); to qualify a new candidate, seal it one-shot
+   outside the archive (`node scripts/qualify/seal-candidate.mjs --out <dir>`)
+   and pass `--seal <dir>/167-SEAL.json`.
    Every write target lives under the WRITE root — the calling phase
    (168-qualify-instrument-review-fixes) by default, moved wholesale by
    GSD_QUALIFY_EVIDENCE_ROOT, per-file by --manifest/--receipt; a write
@@ -69,7 +90,7 @@
    Zero installs: node: built-ins only (T-167-SC).
    ===================================================================== */
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -77,6 +98,7 @@ import console from 'node:console';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { parseTapSummary } from './lane-runner.mjs';
+import { PINNED_INPUTS, pinFiles } from './seal-candidate.mjs';
 
 const MODULE_PATH = fileURLToPath(import.meta.url);
 const REPO_ROOT = path.resolve(path.dirname(MODULE_PATH), '..', '..');
@@ -149,7 +171,7 @@ const PREFLIGHT_NAMES = ['DB_URL', 'POSTGRES_TEST_URL'];
 export function usageText() {
   return [
     'usage: node scripts/qualify/gate.mjs --run --allowance <file> [--candidate <sha>] [--out <dir>]',
-    '                                     [--manifest <file>] [--receipt <file>]',
+    '                                     [--manifest <file>] [--receipt <file>] [--seal <file>]',
     '',
     '  --run                explicit permission to execute the ~9-minute gate;',
     '                       without it this usage is printed and the tool exits 2',
@@ -161,6 +183,13 @@ export function usageText() {
     '  --candidate <sha>    the sealed candidate SHA the gate is judged at',
     '                       (default: candidateSha from evidence/167-SEAL.json —',
     '                       asserted, never assumed)',
+    '  --seal <file>        READ-only seal record used for candidate resolution',
+    '                       and identity binding (default: the archived',
+    '                       evidence/167-SEAL.json — never rewritten, deleted,',
+    '                       or relocated). Fresh-seal handoff: seal a new',
+    '                       candidate one-shot outside the archive with',
+    '                       `node scripts/qualify/seal-candidate.mjs --out <dir>`',
+    '                       and pass `--seal <dir>/167-SEAL.json`.',
     '  --out <dir>          raw-output directory (default: <write-root>/evidence/',
     '                       gate-raw/<candidateSha>/ — per-candidate, so a re-run',
     "                       never truncates a prior candidate's evidence)",
@@ -183,11 +212,19 @@ export function usageText() {
     'environment, reconciles the skip-name multiset against the sealed',
     '33-name reference, asserts the D-06 flake attestation EMPTY separately,',
     'and emits the gate row plus the GATE.md receipt.',
+    '',
+    'Identity precondition (NV4, enforced before the first child process):',
+    'the candidate SHA must resolve to a real commit; the seal record',
+    '(candidateSha, treeSha, pinned files digests) must match it; the',
+    'non-planning working tree must have no diff against the candidate and',
+    'no untracked/modified files outside .planning. Any mismatch prints',
+    '`gate: IDENTITY REFUSED — ...` and exits 1 — no gate command starts,',
+    'no row is appended.',
   ].join('\n');
 }
 
 function parseArgs(argv) {
-  const VALUE_FLAGS = ['--allowance', '--candidate', '--out', '--manifest', '--receipt'];
+  const VALUE_FLAGS = ['--allowance', '--candidate', '--out', '--manifest', '--receipt', '--seal'];
   const BOOL_FLAGS = ['--run', '--help', '-h', '--allow-archive-write'];
   const out = { flags: {}, values: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -579,10 +616,68 @@ export function renderGateMd({ row, results, referenceCount, added, removed, all
   ].join('\n');
 }
 
-function candidateFromSeal() {
-  if (!fs.existsSync(SEAL_PATH)) return null;
+/* NV4 (T-194-03): git subprocesses use argv ARRAYS only — never a shell
+ * string, never composed commands. Mirror of seal-candidate.mjs's git()
+ * with an injectable cwd so the binding check can target any root. */
+function gitOut(root, args) {
+  return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+/* NV4 (T-194-01): bind the executed working tree to the sealed candidate
+ * identity. Fail-closed — every check either passes or contributes a
+ * concrete problem; the caller refuses with exit 1 before any child runs
+ * (a drifted/untracked/mismatched tree can never record a green row under
+ * the sealed SHA). The seal record is a READ target only. */
+export function treeIdentityProblems({ root = REPO_ROOT, sealPath = SEAL_PATH, candidateSha } = {}) {
+  const problems = [];
+  if (typeof candidateSha !== 'string' || !/^[0-9a-f]{40}$/.test(candidateSha)) {
+    return { ok: false, problems: ['candidate is not a 40-hex SHA'] };
+  }
+  let candidateTree;
   try {
-    const seal = JSON.parse(fs.readFileSync(SEAL_PATH, 'utf8'));
+    gitOut(root, ['rev-parse', '--verify', `${candidateSha}^{commit}`]);
+    candidateTree = gitOut(root, ['rev-parse', `${candidateSha}^{tree}`]);
+  } catch {
+    problems.push(`candidate ${candidateSha} does not resolve to a commit in ${root}`);
+    return { ok: false, problems };
+  }
+  if (fs.existsSync(sealPath)) {
+    let seal;
+    try {
+      seal = JSON.parse(fs.readFileSync(sealPath, 'utf8'));
+    } catch (err) {
+      problems.push(`seal record unreadable at ${sealPath}: ${err && err.message ? err.message : err}`);
+      return { ok: false, problems };
+    }
+    if (seal.candidateSha !== candidateSha) {
+      problems.push(`candidate ${candidateSha} does not match the sealed candidate ${seal.candidateSha}`);
+    }
+    if (seal.treeSha !== candidateTree) {
+      problems.push(`sealed treeSha ${seal.treeSha} does not match candidate tree ${candidateTree}`);
+    }
+    /* Structural equality: values are 64-hex digests OR the honest
+     * {missing:true} marker (pinFiles) — string comparison would
+     * mishandle the marker, so compare JSON forms. */
+    const pinned = pinFiles(root, PINNED_INPUTS).files;
+    for (const [rel, want] of Object.entries(seal.files || {})) {
+      if (JSON.stringify(pinned[rel]) !== JSON.stringify(want)) problems.push(`pinned input drifted: ${rel}`);
+    }
+  }
+  try {
+    gitOut(root, ['diff', '--exit-code', candidateSha, '--', '.', ':!.planning']);
+  } catch {
+    problems.push(`working tree differs from candidate ${candidateSha} on non-planning paths`);
+  }
+  if (gitOut(root, ['status', '--porcelain', '--', '.', ':!.planning']) !== '') {
+    problems.push('untracked or modified files exist outside .planning');
+  }
+  return { ok: problems.length === 0, problems };
+}
+
+function candidateFromSeal(sealPath = SEAL_PATH) {
+  if (!fs.existsSync(sealPath)) return null;
+  try {
+    const seal = JSON.parse(fs.readFileSync(sealPath, 'utf8'));
     return typeof seal.candidateSha === 'string' && /^[0-9a-f]{40}$/.test(seal.candidateSha) ? seal.candidateSha : null;
   } catch {
     return null;
@@ -625,10 +720,13 @@ export async function main(argv) {
     console.error(`gate: the allowance file is absent: ${values.allowance}`);
     return 1;
   }
+  /* NV4: --seal selects the READ-only seal record for both candidate
+   * resolution and the identity binding below. */
+  const sealPath = values.seal ? path.resolve(values.seal) : SEAL_PATH;
   let candidateSha = values.candidate;
-  if (candidateSha === undefined) candidateSha = candidateFromSeal();
+  if (candidateSha === undefined) candidateSha = candidateFromSeal(sealPath);
   if (typeof candidateSha !== 'string' || !/^[0-9a-f]{40}$/.test(candidateSha)) {
-    console.error(`gate: --candidate must be a 40-hex git SHA (or a readable ${SEAL_PATH} carrying one), got "${values.candidate ?? '<none>'}"`);
+    console.error(`gate: --candidate must be a 40-hex git SHA (or a readable ${sealPath} carrying one), got "${values.candidate ?? '<none>'}"`);
     return 2;
   }
 
@@ -645,6 +743,20 @@ export async function main(argv) {
       `gate: refusing to write into the archived milestone — every write target must live outside .planning/milestones/ (pass --allow-archive-write to override): ${archiveTargets.join(', ')}`,
     );
     return 2;
+  }
+
+  /* NV4 (T-194-01): bind the executed tree to the sealed candidate identity
+   * BEFORE anything runs — after the CR-03 archive guard, before the
+   * allowance/skip-reference reads and runGateCommands. A refusal starts no
+   * child process and appends no gate row: a drifted, untracked, or
+   * seal-mismatched tree can never produce a green promotion row under the
+   * sealed SHA. */
+  const identity = treeIdentityProblems({ root: REPO_ROOT, sealPath, candidateSha });
+  if (!identity.ok) {
+    console.error(`gate: IDENTITY REFUSED — ${identity.problems.join('; ')}`);
+    for (const p of identity.problems) console.error(`  - ${p}`);
+    console.error('gate: no gate row emitted, no gate command started — the executed tree does not match the sealed identity.');
+    return 1;
   }
 
   const allowanceText = fs.readFileSync(values.allowance, 'utf8');

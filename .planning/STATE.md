@@ -4,17 +4,17 @@ milestone: v3.31
 milestone_name: Needs-Validation Verdicts
 current_phase: 192
 current_phase_name: Proxy & Client Identity
-status: executing
-stopped_at: Completed 192-03-PLAN.md
-last_updated: "2026-12-18T10:03:39.419Z"
+status: verifying
+stopped_at: Completed 192-02-PLAN.md
+last_updated: "2026-12-18T10:37:02.372Z"
 last_activity: 2026-12-18
 last_activity_desc: Phase 192 execution started
-state_head: a7514b223dbfc0f18f6750e66727d7ae3b409239
+state_head: 55af6a6c9c753a8aeeb2f280bed370707cf2599d
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 5
-  completed_plans: 4
+  completed_plans: 5
 ---
 
 # STATE.md
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-18)
 
 Phase: 192 (Proxy & Client Identity) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-18 — Phase 192 execution started
 
 Progress: [██░░░░░░░░] 17%
@@ -108,8 +108,8 @@ Progress: [██░░░░░░░░] 17%
 
 ## Session Continuity
 
-**Last session:** 2026-12-18T10:03:15.019Z
-**Stopped at:** Completed 192-03-PLAN.md
+**Last session:** 2026-12-18T10:37:02.327Z
+**Stopped at:** Completed 192-02-PLAN.md
 **Resume file:** None
 
 - **Last action:** Phase 191 transition tail — live-PG UAT 5/5 passed against a disposable `postgres:17-alpine` container (adjacency, empty, ordering, stale-replay idempotency with webhook/email claim rows, 3-writer concurrency), live-PG suite 7/7; verification passed (13/18 automated + 5/5 human backstops), nyquist 0 gaps (191-VALIDATION.md), security threats_open 0 (191-SECURITY.md), UAT complete 5/5 (191-UAT.md), ROADMAP/STATE/PROJECT evolved. Local commits ahead of `origin/main` (unpushed; no release tag yet — milestone release is Phase 196).
@@ -144,6 +144,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 191-postgresql-transaction-semantics P02 | 20 min | 3 tasks | 3 files |
 | Phase 192 P01 | 12 min | 3 tasks | 6 files |
 | Phase 192 P03 | 7 min | 3 tasks | 9 files |
+| Phase 192 P02 | 25 min | 2 tasks | 3 files |
 
 ## Decisions
 
@@ -212,6 +213,7 @@ Progress: [██░░░░░░░░] 17%
 - [Phase 192]: 192-03: docs describe the 192-01 contract verbatim — compose TRUST_PROXY default false with explicit .env opt-in, TRUST_PROXY_HOPS default 1 (integer 1-10, boot-refuse, right-hop net.isIP selection, socket-peer fallback); the historic ${TRUST_PROXY:-true} literal is absent from docs/DEPLOY.md and pinned absent
 - [Phase 192]: 192-03: Nginx XFF directive ships as the exact pinned literal 'proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;' — snippet spacing amended into the wiki commit instead of loosening the pin
 - [Phase 192]: 192-03: NV2 marked complete in REQUIREMENTS.md; NV5 left to 192-02 per the shared-ID gate (192-02 declares NV5, no SUMMARY yet)
+- [Phase 192]: 192-02: per-account 2FA companion budgets (2fa-verify-acct shared by both enable routes, 2fa-login-acct on login, 5/15min) bound XFF-rotation code guessing; enable budgets failure-consumed, login companion cleared on success
 
 ## Deferred Items
 

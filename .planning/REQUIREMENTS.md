@@ -16,7 +16,7 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 ### Proxy / client identity (NV2, NV5)
 
 - [x] **NV2** (`docker-compose.yml:services.projects.trust-proxy-default-shared-network`): the bundled compose file no longer enables `TRUST_PROXY` by default on the shared external `traefik` network (default false or explicit opt-in), with deployment docs updated; pinned by test/doc check. Or accepted-risk with observed rationale.
-- [ ] **NV5** (`server.js:clientIp.trust-proxy-first-xff-throttle-key`): address-keyed throttles (login, sign-up, invite accept, unsubscribe, OIDC start, second factor) cannot be evaded by rotating a client-supplied `X-Forwarded-For` value under `TRUST_PROXY` — hop-aware trusted identity or a per-account bound — with deployment guidance for the supported proxies and a named regression test failing without the fix. Or accepted-risk with observed rationale.
+- [x] **NV5** (`server.js:clientIp.trust-proxy-first-xff-throttle-key`): address-keyed throttles (login, sign-up, invite accept, unsubscribe, OIDC start, second factor) cannot be evaded by rotating a client-supplied `X-Forwarded-For` value under `TRUST_PROXY` — hop-aware trusted identity or a per-account bound — with deployment guidance for the supported proxies and a named regression test failing without the fix. Or accepted-risk with observed rationale.
 
 ### Client + OIDC surfaces (NV3, NV8)
 
@@ -59,7 +59,7 @@ Requirements for v3.31. Each maps to roadmap phases. Every lead reaches a termin
 | NV2 | Phase 192 | Complete |
 | NV3 | Phase 193 | Pending |
 | NV4 | Phase 194 | Pending |
-| NV5 | Phase 192 | Pending |
+| NV5 | Phase 192 | Complete |
 | NV6 | Phase 191 | Complete |
 | NV7 | Phase 194 | Pending |
 | NV8 | Phase 193 | Pending |

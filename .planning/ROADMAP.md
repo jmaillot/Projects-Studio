@@ -104,11 +104,11 @@
   3. Every fixed lead ships with a named regression test that fails without the fix, demonstrated red-then-green and recorded in the phase summary (or the accepted-risk rationale cites the observed evidence).
   4. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0; no lead remains `needs-validation`.
 
-**Plans:** 5/6 plans executed (194-05, 194-06 gap closure pending)
+**Plans:** 6/6 plans executed (194-05, 194-06 gap closure pending)
 - [x] 194-03-PLAN.md
 - [x] 194-04-PLAN.md
 - [x] 194-05-PLAN.md — NV4 config/index-flag drift guards, archive-guard scope, trust-boundary docs
-- [ ] 194-06-PLAN.md — NV7 test-send route in-unit enqueue/read/clock/delivery
+- [x] 194-06-PLAN.md — NV7 test-send route in-unit enqueue/read/clock/delivery
 
 **Wave 1**
 - [x] 194-01-PLAN.md — NV4 qualification gate executed-tree binding to the sealed candidate identity
@@ -151,7 +151,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 | 191. PostgreSQL Transaction Semantics | 2/2 | Complete    | 2026-12-18 |
 | 192. Proxy & Client Identity | 3/3 | Complete    | 2026-12-18 |
 | 193. Client & OIDC Surfaces | 4/4 | Complete    | 2026-12-18 |
-| 194. Delivery & Tooling Integrity | 5/6 | In Progress|  |
+| 194. Delivery & Tooling Integrity | 6/6 | In Progress|  |
 | 195. CI Supply-Chain Pinning | 0/TBD | Not started | - |
 | 196. Campaign Close | 0/TBD | Not started | - |
 

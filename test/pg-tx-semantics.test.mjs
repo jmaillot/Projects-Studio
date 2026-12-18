@@ -314,7 +314,7 @@ maybe('CR-02: a failing optional helper inside the doc-PUT tx cannot silently ro
 
     /* No poisoning: the savepoint healed the tx and released the client — the
        very next transaction commits cleanly through the same server. */
-    const doc2 = structuredClone(JSON.parse(after.doc));
+    const doc2 = structuredClone(JSON.parse(afterHelper.doc));
     doc2.data.tasks.push({ id: 'task-fa2', project: 'p1', title: 'Follow-up zephyr', desc: 'post-failure probe' });
     const second = await owner.put('/api/workspaces/failabsent-ws', { revision: revision + 1, doc: doc2 });
     assert.equal(second.status, 200, `follow-up PUT after the healed failure → ${second.status}`);

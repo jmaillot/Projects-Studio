@@ -5,16 +5,16 @@ milestone_name: Needs-Validation Verdicts
 current_phase: 191
 current_phase_name: PostgreSQL Transaction Semantics
 status: executing
-stopped_at: Milestone v3.31 roadmap created (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability) — Phases 191–196, 11/11 requirements mapped
-last_updated: "2026-12-17T23:52:09.650Z"
-last_activity: 2026-12-17
-last_activity_desc: Milestone v3.31 roadmap created (6 phases 191–196; 11/11 requirements mapped)
-state_head: fad1e8726340fe358a8d7488c5f6a397f177f9c9
+stopped_at: Completed 191-01-PLAN.md
+last_updated: "2026-12-18T06:53:34.381Z"
+last_activity: 2026-12-18
+last_activity_desc: Phase 191 execution started
+state_head: bb298066b3e918216937b033be886830c5aedd9e
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 2
-  completed_plans: 0
+  completed_plans: 1
 ---
 
 # STATE.md
@@ -25,14 +25,14 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 
 **Core value:** Self-hosted, zero-dependency, multi-tenant PM workspace — hand-rolled Node server (~14k lines), Vite SPA, dual-engine SQLite/PostgreSQL, backup/restore across local/S3/FTP/SMB, OIDC SSO multi-mode, bilingual wiki, MCP agent surface.
 
-**Current focus:** v3.31 Needs-Validation Verdicts — roadmap created; Phase 191 (PostgreSQL Transaction Semantics) ready to plan
+**Current focus:** Phase 191 — PostgreSQL Transaction Semantics
 
 ## Current Position
 
-Phase: 191 (PostgreSQL Transaction Semantics) — READY TO EXECUTE
-Plan: 0 of TBD in current phase
+Phase: 191 (PostgreSQL Transaction Semantics) — EXECUTING
+Plan: 2 of 2
 Status: Ready to execute
-Last activity: 2026-12-17 — Milestone v3.31 roadmap created (6 phases 191–196; 11/11 requirements mapped)
+Last activity: 2026-12-18 — Phase 191 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -107,8 +107,8 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-**Last session:** 2026-12-17T23:45:00Z
-**Stopped at:** Milestone v3.31 roadmap created (ROADMAP.md, STATE.md, REQUIREMENTS.md traceability) — Phases 191–196, 11/11 requirements mapped
+**Last session:** 2026-12-18T06:53:34.350Z
+**Stopped at:** Completed 191-01-PLAN.md
 **Resume file:** None
 
 - **Last action:** Created the v3.31 roadmap — 6 phases (191–196): NV1+NV6, NV2+NV5, NV3+NV8, NV4+NV7, CI-01+CI-02, CLOSE-01; coverage 11/11, zero orphans; no commit (orchestrator commits after owner approval).
@@ -139,6 +139,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 190 P06 | ~18 min | 2 tasks | 4 files |
 | Phase 190 P07 | ~25 min | 2 tasks | 6 files |
 | Phase 190 P08 | 18min | 2 tasks | 5 files |
+| Phase 191 P01 | 5 min | 2 tasks | 3 files |
 
 ## Decisions
 
@@ -196,6 +197,9 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 190, 2026-12-17]: the 7 190-REVIEW findings (CR-01, CR-02, WR-01..03, IN-01..02) are fixed red-first by plans 190-09..190-12; the disposition ledger is at 0 open / 7 fixed with each Source cell citing the fixing plan, real short SHA, test file and exact regression cell
 - [Phase 190, 2026-12-17]: v3.30.1 release sequence executed and observed — release-identity candidate (`92389391`, 3.30.1 across package/lock/pin/CHANGELOG, RED-first) → format-only prettier fix (`1e46016d`) → integrated gate green at the candidate (3832/3798/fail 0/34 skip, lint+format:check+build exit 0) → push main (`f2a867f5..1e46016d`, 24 commits) → annotated tag `v3.30.1` by explicit candidate SHA (object `004b803dffcb3e53b83c78f6d61d6ba6ebbb2274`, `^{commit}` = candidate, ls-remote match) → docker-publish confirmed via `gh run view` on tag-triggered run `50111573959` (docker-publish `success`, run conclusion `failure` via unrelated e2e — recorded verbatim)
 - [Phase 190, 2026-12-17]: v3.30.2 release sequence executed and observed — release-identity candidate (`6e8b208c`, 3.30.2 across package/lock/pin/CHANGELOG, RED-first) → integrated gate green at the candidate (3840/3806/fail 0/34 skip, lint+format:check+build exit 0) → push main (`be422444..6e8b208c`, 16 commits) → annotated tag `v3.30.2` by explicit candidate SHA (object `694ab1c5f371d57868d76a769b58f92bfcfd1874`, `^{commit}` = candidate, ls-remote match) → docker-publish confirmed via `gh run view` on tag-triggered run `50149495776` (docker-publish `success`, run conclusion `cancelled` via the cancelled e2e job — recorded verbatim); `.planning`-only closure-record push exempt from retagging
+- [Phase 191]: 191-01: NV1 fixed at the adapter seam (AsyncLocalStorage ambient client in db-adapter.mjs), not per-call-site scope threading — one seam covers all 39 module-level-only tx bodies plus helper trees
+- [Phase 191]: 191-01: live-PG harness test/helpers/pg-live.mjs supports PG_LIVE=1 (disposable postgres:17-alpine, freePort loopback, idempotent teardown) and POSTGRES_TEST_URL supplied mode; default npm test skips all live cells, exit 0, zero Docker
+- [Phase 191]: 191-01: GREEN commit uses fix(191-01) scope per plan-mandated message (RED 19e6368a verified RED_EVIDENCE_OK, GREEN d1ef1b8a); no REFACTOR needed
 
 ## Deferred Items
 

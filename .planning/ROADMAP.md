@@ -32,7 +32,7 @@
 ## Plans
 
 - Phase 191: PostgreSQL Transaction Semantics
-  - [ ] 191-01-PLAN.md — Live-PG harness, NV1 ambient transaction client and isolation tests
+  - [x] 191-01-PLAN.md — Live-PG harness, NV1 ambient transaction client and isolation tests
   - [ ] 191-02-PLAN.md — NV6 doc-PUT revision predicate, concurrent tests, static pins and gate
 - Phase 192: Proxy & Client Identity
   - [ ] TBD — plans created by `/gsd-plan-phase 192`
@@ -58,7 +58,8 @@
   3. NV6 reaches a terminal verdict — fixed with a revision predicate or row lock plus a named red-first regression test, or accepted-risk with observed rationale: the live-Postgres concurrent same-revision doc-PUT test shows exactly one winner, no lost update, no stale-snapshot deletion of a concurrent creation, and search index/doc consistency on rollback.
   4. Every fixed lead ships with a named regression test that fails without the fix, demonstrated red-then-green and recorded in the phase summary.
   5. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0 on the settled tree; no lead remains `needs-validation`.
-**Plans**: 2 plans (191-01, 191-02)
+
+**Plans**: 1/2 plans executed (191-01, 191-02)
 
 ### Phase 192: Proxy & Client Identity
 
@@ -71,6 +72,7 @@
   3. Deployment guidance names the supported proxy posture (which hop is trusted, header-overwrite requirement, supported proxy configurations) and matches the implemented trust rule.
   4. Named tests fail without each fix (or the accepted-risk rationale cites the observed evidence); no lead remains `needs-validation`.
   5. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0; existing proxy tests pinning superseded behavior are re-pinned to the new contract in the same commit as the fix.
+
 **Plans**: TBD
 
 ### Phase 193: Client & OIDC Surfaces
@@ -83,6 +85,7 @@
   2. NV8 reaches a terminal verdict — fixed with a named red-first regression test, or accepted-risk with observed rationale: with `APP_URL` unset, `GET /api/auth/oidc/start` carrying a forged `Host` (or `x-forwarded-host`) header does not emit an authorize URL whose `redirect_uri` uses the forged base — a pinned base is used or the start is refused.
   3. Every fixed lead ships with a named regression test that fails without the fix, demonstrated red-then-green and recorded in the phase summary (or the accepted-risk rationale cites the observed evidence).
   4. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0; no lead remains `needs-validation`.
+
 **Plans**: TBD
 
 ### Phase 194: Delivery & Tooling Integrity
@@ -95,6 +98,7 @@
   2. NV7 reaches a terminal verdict — fixed via serialisation or a lease/attempt guard with a named delayed-stub red-first regression test, or accepted-risk with observed rationale: with a delayed fetch stub holding pass A in flight, a second pass cannot re-claim or double-send the same delivery, and the first claimant's delivered/failed write is not silently dropped.
   3. Every fixed lead ships with a named regression test that fails without the fix, demonstrated red-then-green and recorded in the phase summary (or the accepted-risk rationale cites the observed evidence).
   4. `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` exit 0; no lead remains `needs-validation`.
+
 **Plans**: TBD
 
 ### Phase 195: CI Supply-Chain Pinning
@@ -107,6 +111,7 @@
   2. A repository test/check fails when any workflow reintroduces a mutable `uses: owner/action@vN` reference and passes on the pinned tree (red-first against the pre-fix tree, green after).
   3. The semgrep accepted-risk triage records the 26 GitHub Actions mutable-tag rows (rows 1–26 of the v3.30 sweep triage) as closed with the pinned-SHA evidence cited; the archived v3.30 triage artifact is annotated, not rewritten.
   4. `npm test`, `npm run lint`, and `npm run format:check` exit 0; workflows remain valid YAML and the `v*` tag trigger for `docker-publish` is unchanged.
+
 **Plans**: TBD
 
 ### Phase 196: Campaign Close
@@ -120,6 +125,7 @@
   3. CI pinning is verified at close: no mutable action tag remains in `.github/workflows/`, the pinning guard test is in the suite, and the 26 semgrep accepted-risk rows are recorded closed.
   4. Integrated gate at the release candidate: `npm test` (0 fail), `npm run lint`, `npm run format:check`, and `npm run build` all exit 0; code-review findings on the milestone diff are dispositioned (0 open) or documented with rationale.
   5. Release sequence executed per the repo tagging rule: `package.json` version synced (minor bump from v3.30.2), CHANGELOG updated, annotated tag created by explicit commit SHA and pushed, `docker-publish` confirmed success, and REQUIREMENTS/STATE/PROJECT/MILESTONES closed.
+
 **Plans**: TBD
 
 ## Progress
@@ -129,7 +135,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 191. PostgreSQL Transaction Semantics | 0/TBD | Not started | - |
+| 191. PostgreSQL Transaction Semantics | 1/2 | In Progress|  |
 | 192. Proxy & Client Identity | 0/TBD | Not started | - |
 | 193. Client & OIDC Surfaces | 0/TBD | Not started | - |
 | 194. Delivery & Tooling Integrity | 0/TBD | Not started | - |

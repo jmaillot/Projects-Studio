@@ -411,6 +411,45 @@ test('NV3 malformed write: stored null/primitive roster tolerates the next admin
   }
 });
 
+test('NV3 malformed read: stored non-array and null/primitive rosters are served unchanged on GET', async () => {
+  const server = await startServer({});
+  try {
+    const s = await login(server.base, ADMIN.email, ADMIN.password);
+    assert.equal(s.status, 200);
+    const first = await s.client.get('/api/workspaces/acme');
+    assert.equal(first.status, 200);
+    const id = first.data.id;
+    /* Stored junk roster: the read funnel (normalizeDoc -> normalizeMemberColors)
+       serves it unchanged — malformed entries are neither dropped nor rewritten. */
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(id);
+      const d = JSON.parse(row.doc);
+      d.data.members = [null, 'x', 7];
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), id);
+    });
+    let served = await s.client.get('/api/workspaces/acme');
+    assert.equal(served.status, 200);
+    assert.deepEqual(
+      (served.data.doc.data.members || []).filter(m => !m || typeof m !== 'object'),
+      [null, 'x', 7],
+      'the stored null/primitive entries are served unchanged',
+    );
+    /* Stored non-array members: the read funnel does not coerce, drop or
+       rewrite it — the served doc still carries the raw value. */
+    withDb(server.dbPath, db => {
+      const row = db.prepare('select doc from workspaces where id = ?').get(id);
+      const d = JSON.parse(row.doc);
+      d.data.members = 'not-an-array';
+      db.prepare('update workspaces set doc = ? where id = ?').run(JSON.stringify(d), id);
+    });
+    served = await s.client.get('/api/workspaces/acme');
+    assert.equal(served.status, 200);
+    assert.equal(served.data.doc.data.members, 'not-an-array', 'a stored non-array members value is served as-is');
+  } finally {
+    await server.stop();
+  }
+});
+
 test('NV3 source pin: both funnels normalise only present invalid c and add no error code', () => {
   const ROOT = path.join(import.meta.dirname, '..');
   const serverSrc = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
@@ -430,4 +469,20 @@ test('NV3 source pin: both funnels normalise only present invalid c and add no e
   assert.ok(!helperBody.includes('fail('), 'no error-code rejection in the normaliser');
   assert.ok(helpersSrc.includes('/^#[0-9a-f]{6}$/i'), 'av() validates against the hex invariant');
   assert.ok(helpersSrc.includes('esc(ini)'), 'av() escapes the initials');
+  /* 193-04 expansion pins: the malformed-roster guards at both halves. */
+  const storeSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'store.js'), 'utf8');
+  /* mem stays an arrow const — slice by the declaration marker, never
+     bodyOf (it matches `function ${name}(` and would fail the arrow form). */
+  const memStart = storeSrc.indexOf('const mem =');
+  assert.notEqual(memStart, -1, 'mem declaration exists');
+  const memSlice = storeSrc.slice(memStart, storeSrc.indexOf('};', memStart) + 2);
+  assert.ok(memSlice.includes('Array.isArray'), 'mem() guards a non-array members value');
+  assert.ok(memSlice.includes("typeof m === 'object'"), 'mem() matches only object entries');
+  assert.ok(bodyOf(helpersSrc, 'av').includes("typeof m?.name === 'string'"), 'av() coerces a missing/non-string name');
+  const docBody = bodyOf(serverSrc, 'docFromClient');
+  assert.ok(docBody.includes('Array.isArray(stored?.data?.members)'), 'docFromClient guards a non-array stored roster');
+  assert.ok(docBody.includes(".filter(m => m && typeof m === 'object')"), 'docFromClient drops non-object roster entries');
+  const normBody = bodyOf(serverSrc, 'normalizeMemberColors');
+  assert.ok(normBody.includes('!Array.isArray(members)'), 'the read normaliser still no-ops a non-array');
+  assert.ok(normBody.includes("m && typeof m === 'object'"), 'the read normaliser still guards non-object entries');
 });

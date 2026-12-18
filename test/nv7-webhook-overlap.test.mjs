@@ -84,7 +84,30 @@ function insertDelivery(d = {}) {
 }
 
 const deliveryRow = id => withDb(server.dbPath, db => db.prepare('select * from webhook_deliveries where id = ?').get(id));
+const deliveryRowByHook = hookId =>
+  withDb(server.dbPath, db => db.prepare('select * from webhook_deliveries where hook_id = ?').get(hookId));
 const callsOf = r => (Array.isArray(r.data?.calls) ? r.data.calls : []);
+
+/* /test calls with the owner cookie + test-token header so the fetch/lookup
+   injectables are honored — ZERO network in the suite (same shape as
+   test/webhook-routes.test.mjs). */
+const postTest = (cl, path, body) =>
+  fetch(server.base + path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: cl.cookie(), 'x-webhook-token': TOKEN },
+    body: JSON.stringify(body),
+  }).then(async r => ({ status: r.status, data: await r.json().catch(() => null) }));
+
+/* Bounded poll (WR-06): establish "in flight" from the claimed attempt
+   state, never a fixed sleep. */
+const waitFor = async (pred, ms = 5000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (pred()) return;
+    await sleep(25);
+  }
+  assert.fail('timed out waiting for the expected delivery state');
+};
 
 /* -------------------------------- tests --------------------------------- */
 
@@ -112,6 +135,31 @@ test('NV7 delayed fetch: a second concurrent pass cannot re-claim or double-send
   assert.equal(row.delivered_at, NOW);
   assert.equal(row.last_status_code, 200);
   assert.equal(row.last_error, '');
+});
+
+test('NV7 test-send route: a concurrent pass cannot re-claim or double-send an in-flight test delivery', async () => {
+  insertHook({ id: 'wh-test-overlap', url: 'https://hook.test/flows/abc' });
+  /* Start the route request WITHOUT awaiting: its delivery must be in
+     flight inside the delayed fetch before the concurrent pass fires. */
+  const routeReq = postTest(owner, '/api/workspaces/' + ws.slug + '/projects/p1/webhooks/wh-test-overlap/test', {
+    event: 'task.created',
+    fetch: { statusCode: 200, delayMs: DELAYED },
+    lookup: LOOKUP,
+    now: NOW,
+  });
+  await waitFor(() => deliveryRowByHook('wh-test-overlap')?.attempt === 1);
+  const passB = trigger({ now: NOW, fetch: { statusCode: 200 }, lookup: LOOKUP });
+  const [routeRes, passRes] = await Promise.all([routeReq, passB]);
+  assert.equal(routeRes.status, 200, `test-send route ${routeRes.status} ${JSON.stringify(routeRes.data)}`);
+  assert.equal(routeRes.data.ok, true, 'the route reports its own delivered outcome');
+  assert.equal(routeRes.data.statusCode, 200);
+  assert.equal(callsOf(passRes).length, 0, 'pass B sent zero POSTs (no re-claim, no double-send)');
+  assert.equal(passRes.data.due, 0, 'pass B found nothing due (route delivery already claimed)');
+  assert.equal(passRes.data.delivered, 0);
+  const row = deliveryRowByHook('wh-test-overlap');
+  assert.equal(row.status, 'delivered');
+  assert.equal(row.attempt, 1, "the route's claim is the only attempt write");
+  assert.equal(row.last_status_code, 200);
 });
 
 test("NV7 500-delayed outcome: first claimant's failed write is applied once and pass B never re-claims", async () => {

@@ -418,3 +418,112 @@ test('NV4 structural placement: identity check follows the CR-03 guard, wires th
   const header = src.slice(0, src.indexOf('import { createHash }'));
   assert.ok(header.includes('--seal') && header.includes('seal-candidate.mjs --out'), 'the header documents the seal seam and handoff');
 });
+
+test('NV4 git config cannot hide untracked drift', async () => {
+  const mod = await import('../scripts/qualify/gate.mjs');
+  const dir = tempRepo();
+  const seals = sealDir();
+  try {
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'seal point']);
+    const sha = git(dir, ['rev-parse', 'HEAD']);
+    const sealPath = path.join(seals, 'SEAL.json');
+    fs.writeFileSync(
+      sealPath,
+      JSON.stringify({ candidateSha: sha, treeSha: git(dir, ['rev-parse', 'HEAD^{tree}']), files: pinFiles(dir, PINNED_INPUTS).files }),
+    );
+
+    // sanity under default config: untracked drift outside .planning refuses
+    fs.writeFileSync(path.join(dir, 'rogue.test.mjs'), '// untracked\n');
+    let r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, false, 'an untracked file outside .planning refuses under default git config');
+    fs.rmSync(path.join(dir, 'rogue.test.mjs'));
+
+    // repo-local config cannot disable untracked reporting
+    git(dir, ['config', 'status.showUntrackedFiles', 'no']);
+    fs.writeFileSync(path.join(dir, 'rogue.test.mjs'), '// untracked\n');
+    r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, false, 'repo-local status.showUntrackedFiles=no cannot hide untracked drift');
+    assert.ok(
+      r.problems.some(p => p.includes('untracked or modified files exist outside .planning')),
+      `config-hidden untracked drift named: ${r.problems}`,
+    );
+    fs.rmSync(path.join(dir, 'rogue.test.mjs'));
+    r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(r.ok, true, 'the clean tree still binds under status.showUntrackedFiles=no');
+    assert.deepEqual(r.problems, []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(seals, { recursive: true, force: true });
+  }
+});
+
+test('NV4 index flags cannot hide modified tracked drift', async () => {
+  const mod = await import('../scripts/qualify/gate.mjs');
+  const dir = tempRepo();
+  const seals = sealDir();
+  try {
+    // a tracked, non-pinned file committed BEFORE the seal point
+    fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"nv4-temp"}\n');
+    git(dir, ['add', '-A']);
+    git(dir, ['commit', '-qm', 'seal point']);
+    const sha = git(dir, ['rev-parse', 'HEAD']);
+    const sealPath = path.join(seals, 'SEAL.json');
+    fs.writeFileSync(
+      sealPath,
+      JSON.stringify({ candidateSha: sha, treeSha: git(dir, ['rev-parse', 'HEAD^{tree}']), files: pinFiles(dir, PINNED_INPUTS).files }),
+    );
+
+    for (const [flag, clear] of [
+      ['--assume-unchanged', '--no-assume-unchanged'],
+      ['--skip-worktree', '--no-skip-worktree'],
+    ]) {
+      git(dir, ['update-index', flag, 'package.json']);
+      fs.appendFileSync(path.join(dir, 'package.json'), '\n');
+      let r;
+      try {
+        r = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+      } finally {
+        git(dir, ['update-index', clear, 'package.json']);
+        git(dir, ['reset', '--hard', '-q']);
+      }
+      assert.equal(r.ok, false, `${flag} cannot hide modified tracked drift`);
+      assert.ok(
+        r.problems.some(p => p.includes('index flags hide worktree drift')),
+        `${flag} refusal named: ${r.problems}`,
+      );
+    }
+
+    // positive controls: clean repo binds, planning-only edits exempt
+    const clean = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(clean.ok, true, 'a clean repo with normal H entries still binds');
+    assert.deepEqual(clean.problems, []);
+    fs.writeFileSync(path.join(dir, '.planning', 'notes.txt'), 'planning only\n');
+    const planningOnly = mod.treeIdentityProblems({ root: dir, sealPath, candidateSha: sha });
+    assert.equal(planningOnly.ok, true, 'a planning-only untracked file still does not refuse');
+    assert.deepEqual(planningOnly.problems, []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(seals, { recursive: true, force: true });
+  }
+});
+
+test('NV4 CR-03 archive guard refuses sibling milestone write targets', async () => {
+  const mod = await import('../scripts/qualify/gate.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nv4-allow-'));
+  try {
+    const allowancePath = path.join(tmp, 'allowance.txt');
+    fs.writeFileSync(allowancePath, '+1 x\n');
+    const targets = [
+      ['--out', path.join(ROOT, '.planning', 'milestones', 'v3.25-phases', 'foo')],
+      ['--manifest', path.join(ROOT, '.planning', 'milestones', 'v3.25-phases', 'manifest.jsonl')],
+      ['--receipt', path.join(ROOT, '.planning', 'milestones', 'v3.25-phases', 'GATE.md')],
+    ];
+    for (const [flag, target] of targets) {
+      const rc = await mod.main(['gate', '--run', '--allowance', allowancePath, '--candidate', 'a'.repeat(40), flag, target]);
+      assert.equal(rc, 2, `${flag} ${target} is refused with the CR-03 archive exit code 2`);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

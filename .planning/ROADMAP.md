@@ -14,7 +14,7 @@
 - [x] **Phase 192: Proxy & Client Identity** - NV2 (compose TRUST_PROXY default + docs) and NV5 (X-Forwarded-For throttle evasion under TRUST_PROXY) (completed 2026-12-18)
 - [x] **Phase 193: Client & OIDC Surfaces** - NV3 (member-color avatar style injection) and NV8 (OIDC redirect_uri derivation when APP_URL is unset) (completed 2026-12-18)
 - [x] **Phase 194: Delivery & Tooling Integrity** - NV4 (qualification gate sealed-candidate tree binding) and NV7 (webhook delivery claim-overlap double-send) (completed 2026-12-19)
-- [ ] **Phase 195: CI Supply-Chain Pinning** - pin every GitHub Actions reference to a full 40-hex commit SHA, add the pinning guard test, close the 26 semgrep accepted-risk rows
+- [x] **Phase 195: CI Supply-Chain Pinning** - pin every GitHub Actions reference to a full 40-hex commit SHA, add the pinning guard test, close the 26 semgrep accepted-risk rows (completed 2026-12-19)
 - [ ] **Phase 196: Campaign Close** - 8-row verdict ledger (NV1–NV8 terminal, none needs-validation), integrated gate, code-review disposition, release sequence
 
 <details>
@@ -131,7 +131,7 @@
   4. `npm test`, `npm run lint`, and `npm run format:check` exit 0; workflows remain valid YAML and the `v*` tag trigger for `docker-publish` is unchanged.
 
 **Plans**: TBD
-- [ ] 195-01-PLAN.md
+- [x] 195-01-PLAN.md
 
 ### Phase 196: Campaign Close
 
@@ -158,7 +158,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 | 192. Proxy & Client Identity | 3/3 | Complete    | 2026-12-18 |
 | 193. Client & OIDC Surfaces | 4/4 | Complete    | 2026-12-18 |
 | 194. Delivery & Tooling Integrity | 6/6 | Complete    | 2026-12-19 |
-| 195. CI Supply-Chain Pinning | 0/1 | Planned    |  |
+| 195. CI Supply-Chain Pinning | 1/1 | Complete    | 2026-12-19 |
 | 196. Campaign Close | 0/TBD | Not started | - |
 
 ## Backlog

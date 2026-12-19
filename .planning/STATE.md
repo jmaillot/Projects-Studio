@@ -2,19 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v3.31
 milestone_name: Needs-Validation Verdicts
-current_phase: 195
-current_phase_name: CI Supply-Chain Pinning
-status: executing
-stopped_at: Completed 195-01-PLAN.md
-last_updated: "2026-12-19T09:27:58.057Z"
+current_phase: 196
+current_phase_name: Campaign Close
+status: planning
+stopped_at: Phase 195 complete, ready to plan Phase 196
+last_updated: "2026-12-19T11:09:21.710Z"
 last_activity: 2026-12-19
-last_activity_desc: Phase 195 execution started
-state_head: 90fda02d80733db2a5f20ede576af74e4e2843c7
+last_activity_desc: Phase 195 complete, transitioned to Phase 196
+state_head: 6250f362d6d5caf88161ff323564f3f4ddd4498a
 progress:
   total_phases: 6
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 16
-  completed_plans: 15
+  completed_plans: 16
+  percent: 83
 ---
 
 # STATE.md
@@ -29,12 +30,12 @@ See: .planning/PROJECT.md (updated 2026-12-19)
 
 ## Current Position
 
-Phase: 195 (CI Supply-Chain Pinning) — EXECUTING
-Plan: 1 of 1
-Status: Executing Phase 195
-Last activity: 2026-12-19 — Phase 195 execution started
+Phase: 196 — Campaign Close
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-19 — Phase 195 complete, transitioned to Phase 196
 
-Progress: [███████░░░] 67%
+Progress: [████████░░] 83%
 
 ## Milestone Phases
 
@@ -125,7 +126,7 @@ Progress: [███████░░░] 67%
 ## Session Continuity
 
 **Last session:** 2026-12-19T09:27:57.968Z
-**Stopped at:** Completed 195-01-PLAN.md
+**Stopped at:** Phase 195 complete, ready to plan Phase 196
 **Resume file:** None
 
 - **Last action:** Phase 194 gap-closure wave 194-05/194-06 executed red-first and verified; re-review 0 critical / 1 warning / 2 info (all dispositioned, 0 open); post-merge gate `npm test` 3917 tests / 3875 pass / 1 pre-existing unrelated `test/release-identity.test.mjs` failure / 41 skipped; verifier 18/18 must-haves; UAT 6/6 prohibition checks pass; verification canonicalized to `passed`, phase.complete + transition to Phase 195.

@@ -2,7 +2,7 @@
 
 ## Milestones
 
-- ✅ **v3.31 Needs-Validation Verdicts** (started 2026-12-17, shipped 2026-12-19 as `v3.31.0`) — give each of the 8 needs-validation leads NV1–NV8 a terminal verdict (fixed with a named red-first regression test, or accepted-risk with observed rationale; NV1/NV6 validated against a live local PostgreSQL container) and pin every GitHub Actions reference in `.github/workflows/` to a full commit SHA (closing the 26 accepted-risk semgrep rows). 6 phases (191–196), 11 requirements. **Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md)
+- ✅ **v3.31 Needs-Validation Verdicts** (started 2026-12-17, shipped 2026-12-19 as `v3.31.0` + patch `v3.31.1`) — give each of the 8 needs-validation leads NV1–NV8 a terminal verdict (fixed with a named red-first regression test, or accepted-risk with observed rationale; NV1/NV6 validated against a live local PostgreSQL container) and pin every GitHub Actions reference in `.github/workflows/` to a full commit SHA (closing the 26 accepted-risk semgrep rows). 6 phases (191–196), 11 requirements. **Requirements:** [REQUIREMENTS.md](REQUIREMENTS.md)
 - ✅ **v3.30 SEC-06+ Medium/Low Campaign** (shipped 2026-12-17; releases `v3.30.0` + `v3.30.1` + `v3.30.2`) — close the remaining 20 confirmed findings of security audit `projects-studio-run-1` (10 medium + 10 low, audit-severity corrected; 6 phases 185–190, 34 plans). **Details:** [milestones/v3.30-ROADMAP.md](milestones/v3.30-ROADMAP.md) · **Ledger:** [milestones/v3.30-MILESTONE-AUDIT.md](milestones/v3.30-MILESTONE-AUDIT.md)
 - ✅ **v3.29 Security High Fixes** (shipped 2026-12-15) — fix every confirmed high finding of security audit `projects-studio-run-1` (source `bbcac375`): the 5 high findings plus all audit/review residuals, each with a regression test that fails without the fix. 6 phases (179–184), 9 plans, releases `v3.29.3` + `v3.29.4`. **Details:** [milestones/v3.29-ROADMAP.md](milestones/v3.29-ROADMAP.md)
 - ✅ **v3.28 Zero Open** (shipped 2026-12-13) — close without exception every remaining open or poorly-sealed point; `audit-open` structurally empty at close. 3 phases, 14 plans, release `v3.28.0`. **Details:** [milestones/v3.28-ROADMAP.md](milestones/v3.28-ROADMAP.md)
@@ -59,7 +59,7 @@
   - [x] 196-04-PLAN.md — One-way checkpoint, annotated v3.31.0 tag by explicit SHA, publish observation, closure bookkeeping
   - [x] 196-05-PLAN.md — Gap closure: fix 196 review findings WR-01..WR-03/IN-01/IN-02 red-first, close disposition ledger to 0 open
   - [x] 196-06-PLAN.md — Gap closure: red-first release-identity bump to 3.31.1, integrated gate at the candidate, record gate facts
-  - [ ] 196-07-PLAN.md — Gap closure: one-way checkpoint, annotated v3.31.1 tag by explicit SHA, publish observation, closure bookkeeping
+  - [x] 196-07-PLAN.md — Gap closure: one-way checkpoint, annotated v3.31.1 tag by explicit SHA, publish observation, closure bookkeeping
 
 ## Phase Details
 
@@ -151,8 +151,9 @@
   4. Integrated gate at the release candidate: `npm test` (0 fail), `npm run lint`, `npm run format:check`, and `npm run build` all exit 0; code-review findings on the milestone diff are dispositioned (0 open) or documented with rationale.
   5. Release sequence executed per the repo tagging rule: `package.json` version synced (minor bump from v3.30.2), CHANGELOG updated, annotated tag created by explicit commit SHA and pushed, `docker-publish` confirmed success, and REQUIREMENTS/STATE/PROJECT/MILESTONES closed.
 
-**Plans**: 6/7 plans executed (196-01..196-04; gap closure 196-05..196-07 planned)
+**Plans**: 7/7 plans complete (196-01..196-07)
 **Release**: v3.31.0 — annotated tag by explicit candidate SHA `07c4569c6596b75fdc9ec1b68ec74a49bd4b5611` (object `48a70f945a5b5218bc7986a7755af1a41e9088bf`), pushed 2026-12-19; tag-triggered run `50509049721` observed with `docker-publish` = `success` (overall `failure` via the unrelated e2e job) — `.planning/v3.31-MILESTONE-AUDIT.md` Release & Tag Facts + Publish Record
+**Release (patch)**: v3.31.1 — annotated tag by explicit candidate SHA `c2f78eebb11e575fceea274e814614f39656b541` (object `7af86b380a9e26fde5064913262e20f21eef8a3c`), pushed 2026-12-19; run `50536312944` docker-publish = `success` — `.planning/v3.31-MILESTONE-AUDIT.md` Gap Closure v3.31.1
 **Wave 1**
 - [x] 196-01-PLAN.md — v3.31 close record skeleton: 8-row NV1–NV8 verdict ledger, NV2 red re-observation, residual ledger
 
@@ -169,10 +170,10 @@
 - [x] 196-05-PLAN.md — Fix 196 review findings WR-01..WR-03/IN-01/IN-02 red-first and close the disposition ledger to 0 open
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 196-06-PLAN.md — Red-first release-identity bump to 3.31.1, chained integrated gate at the candidate, record gate facts
+- [x] 196-06-PLAN.md — Red-first release-identity bump to 3.31.1, chained integrated gate at the candidate, record gate facts
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 196-07-PLAN.md — One-way checkpoint, annotated v3.31.1 tag by explicit SHA, publish observation, closure bookkeeping
+- [x] 196-07-PLAN.md — One-way checkpoint, annotated v3.31.1 tag by explicit SHA, publish observation, closure bookkeeping
 
 ## Progress
 
@@ -186,7 +187,7 @@ Phases execute in numeric order: 191 → 192 → 193 → 194 → 195 → 196 (se
 | 193. Client & OIDC Surfaces | 4/4 | Complete    | 2026-12-18 |
 | 194. Delivery & Tooling Integrity | 6/6 | Complete    | 2026-12-19 |
 | 195. CI Supply-Chain Pinning | 1/1 | Complete    | 2026-12-19 |
-| 196. Campaign Close | 6/7 | In Progress|  |
+| 196. Campaign Close | 7/7 | Complete | 2026-12-19 |
 
 ## Backlog
 

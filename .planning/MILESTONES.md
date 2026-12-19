@@ -1,8 +1,9 @@
 # Milestones
 
 ## v3.31 Needs-Validation Verdicts (Shipped: 2026-12-19)
-**Release:** v3.31.0 (2026-12-19) — annotated tag at candidate `07c4569c`, `docker-publish` confirmed success (run `50509049721`)
-**Phases completed:** 6 phases (191–196), 20 plans (196-01..196-04)
+**Release:** v3.31.0 (2026-12-19) — annotated tag at candidate `07c4569c`, `docker-publish` confirmed success (run `50509049721`) + patch **v3.31.1** (2026-12-19) — annotated tag at candidate `c2f78eeb`, `docker-publish` confirmed success (run `50536312944`)
+**Phases completed:** 6 phases (191–196), 23 plans (196-01..196-07)
+**Gap closure (v3.31.1, 2026-12-19):** 196-VERIFICATION refresh (`gaps_found` 28/29) + 196-REVIEW opened 5 findings; plan 196-05 fixed all five red-first (WR-01..WR-03, IN-01, IN-02 — disposition 0 open / 5 fixed), plan 196-06 synced release identity to 3.31.1 red-first and ran the integrated gate green at candidate `c2f78eebb11e575fceea274e814614f39656b541`, plan 196-07 pushed `main`, created and pushed the annotated tag `v3.31.1` by explicit candidate SHA (object `7af86b38`) and observed run `50536312944` with `docker-publish` = `success` (image `ghcr.io/jmaillot/projects-studio:3.31.1`).
 
 **Key accomplishments:**
 - **191 — PostgreSQL transaction semantics (NV1, NV6):** reusable live-PG harness; NV1 `db.tx` facade atomicity; NV6 doc-PUT revision guard — validated against a local Postgres container.
